@@ -171,7 +171,7 @@ function RankingsSession({ ownerId, onTournament }: Props) {
               <small>{player.tournaments} tournoi{player.tournaments > 1 ? 's' : ''} · {player.finals} finale{player.finals > 1 ? 's' : ''}</small>
             </div>
             <div className={styles.score}><strong>{player.titles} titre{player.titles > 1 ? 's' : ''}</strong>
-              <small>Meilleur score : {points(player.bestScore)}</small>
+              <small>Record chronométré · {points(player.bestScore)}</small>
             </div>
           </li>)}
         </ol> : <p>Aucun résultat enregistré pour le moment.</p>}
@@ -180,6 +180,7 @@ function RankingsSession({ ownerId, onTournament }: Props) {
       <details className={styles.rules}>
         <summary>Lire le classement</summary>
         <p>Chaque classement affiche jusqu’à 50 joueurs. Seule la meilleure finale de la semaine de chaque joueur compte dans la course au fauteuil.</p>
+        <p>Le record chronométré cumule les manches jouées au chrono. Les anciennes éditions comptent aussi leur qualification chronométrée.</p>
         <p>Les points incluent le bonus de rapidité. Les égalités sont départagées par le nombre de réponses justes, puis le temps cumulé, puis le premier résultat enregistré.</p>
         <p>À la clôture, le meilleur challenger devient champion s’il dépasse le résultat du titulaire. À égalité parfaite de points, de réponses justes et de temps, le champion garde le fauteuil. Les bots et les replays ne gagnent ni titre ni place au classement.</p>
       </details>

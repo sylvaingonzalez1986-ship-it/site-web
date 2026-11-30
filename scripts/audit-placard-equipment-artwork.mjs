@@ -34,16 +34,25 @@ const inspectImages = async (selector, containerSelector, expectedCount, expecte
   const sources = [];
   for (const node of nodes) {
     await node.evaluate(image => image.scrollIntoView({ block: 'center', inline: 'nearest' }));
-    await node.evaluate(image => image.decode());
+    await node.evaluate(image => image instanceof HTMLImageElement ? image.decode() : undefined);
     await settle();
     const result = await node.evaluate((image, containerSelector) => {
       const box = image.getBoundingClientRect(), parent = image.closest(containerSelector).getBoundingClientRect();
-      return { src: image.getAttribute('src'), width: image.naturalWidth, height: image.naturalHeight,
+      const vector = image instanceof SVGSVGElement;
+      const drawing = vector && image.getBBox();
+      const view = vector && image.viewBox.baseVal;
+      return { src: vector ? 'model:' + image.dataset.warehouseProductArtwork : image.getAttribute('src'),
+        vector, width: image.naturalWidth, height: image.naturalHeight,
+        unclipped: vector && drawing.width > 0 && drawing.height > 0 && drawing.x >= view.x && drawing.y >= view.y
+          && drawing.x + drawing.width <= view.x + view.width && drawing.y + drawing.height <= view.y + view.height,
         fit: getComputedStyle(image).objectFit,
         contained: box.left >= parent.left - 1 && box.right <= parent.right + 1 && box.top >= parent.top - 1 && box.bottom <= parent.bottom + 1 };
     }, containerSelector);
-    assert.equal(result.width, 512, result.src);
-    assert.equal(result.height, 512, result.src);
+    if (result.vector) assert.equal(result.unclipped, true, 'The whole projected model fits: ' + result.src);
+    else {
+      assert.equal(result.width, 512, result.src);
+      assert.equal(result.height, 512, result.src);
+    }
     assert.equal(result.fit, 'contain', 'The entire object is shown: ' + result.src);
     assert.equal(result.contained, true, 'The image stays inside its card: ' + result.src);
     assets.add(result.src); sources.push(result.src);
@@ -61,13 +70,13 @@ try {
     await page.waitForSelector('[data-warehouse-shop]', { visible: true });
     for (const family of families) {
       await page.click(`[data-warehouse-shop-category="${family}"]`); await settle();
-      await inspectImages('[data-warehouse-product-artwork]', '[data-warehouse-shop-product]', 3);
+      await inspectImages('[data-warehouse-shop] [data-warehouse-product-artwork]', '[data-warehouse-shop-product]', 3);
       await fits();
       await page.$eval('[data-warehouse-shop-product]', node => node.scrollIntoView({ block: 'start' }));
       await settle();
       await page.screenshot({ path: resolve(output, `shop-${family}-${width}.png`) });
     }
-    checks.push(`${families.length} families / ${families.length * 3} distinct decoded images, complete objects, no overflow at ${width}px`);
+    checks.push(`${families.length} families / ${families.length * 3} distinct illustrations, complete objects, no overflow at ${width}px`);
     await page.click('[aria-label="Fermer la boutique"]');
     await page.waitForSelector('[data-warehouse-shop]', { hidden: true });
     await page.keyboard.press('Escape');

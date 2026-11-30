@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), client: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient: mocks.client }));
-import { getMonthlyReviewDraw } from "./monthly-review-draw-backend";
+import { getMonthlyReviewDraw, presentMonthlyDraw } from "./monthly-review-draw-backend";
 
 const customerId = "11111111-1111-4111-8111-111111111111";
-const reward = { claimId: "22222222-2222-4222-8222-222222222222", drawDate: "2026-11-01", status: "available" };
+const reward = { claimId: "22222222-2222-4222-8222-222222222222", drawDate: "2026-11-01", status: "available", consulted: true };
 const draw = {
   prizeGrams: 10, nextDrawDate: "2026-12-01", periodStartsOn: "2026-11-01",
-  eligible: true, approvedReviewCount: 2,
+  eligible: true, approvedReviewCount: 2, rulesVersion: "avis-v1", current: null, history: [],
   latestDraw: { drawDate: "2026-11-01", participantCount: 3, viewerWon: true }, rewards: [reward],
 };
 
@@ -58,5 +58,21 @@ describe("monthly review draw backend", () => {
   it("rejects malformed identities before making a service-role request", async () => {
     await expect(getMonthlyReviewDraw("bad-id")).rejects.toThrow("indisponible");
     expect(mocks.client).not.toHaveBeenCalled();
+  });
+  it("accepts v2 eligibility and a pending campaign independently of legacy review counts", async () => {
+    const clientDraw = { ...draw, approvedReviewCount: null, rulesVersion: "clients-v2",
+      current: { drawDate: "2027-01-01", state: "pending", outcome: null, reservationExpiresAt: null } };
+    mocks.rpc.mockResolvedValue({ data: clientDraw, error: null });
+    await expect(getMonthlyReviewDraw(customerId)).resolves.toEqual(clientDraw);
+  });
+  it("presents the authoritative response without exposing storage fields", async () => {
+    const reveal = { drawDate: "2027-01-01", state: "launched", outcome: "won", reservationExpiresAt: null, firstLaunch: true };
+    const attemptId = reward.claimId;
+    mocks.rpc.mockResolvedValue({ data: { ...reveal, winner: customerId, attemptId }, error: null });
+    await expect(presentMonthlyDraw(customerId, { drawDate: reveal.drawDate, action: "launch", attemptId }))
+      .resolves.toEqual({ reveal });
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("rpc_present_monthly_customer_draw", {
+      p_customer_id: customerId, p_draw_date: reveal.drawDate, p_action: "launch", p_attempt_id: attemptId,
+    });
   });
 });

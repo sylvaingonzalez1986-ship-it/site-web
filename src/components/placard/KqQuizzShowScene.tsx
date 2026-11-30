@@ -18,19 +18,20 @@ type Props = {
   mode: QuizzShowMode;
   seats?: readonly (KqTournamentPlayer | null)[];
   motion?: boolean;
+  featuredSeat?: number;
   focus?: QuizzShowDestination | null;
   onChoose?: (destination: QuizzShowDestination) => void;
 };
 
-export function KqQuizzShowScene({ mode, seats = emptySeats, motion = true, focus = null, onChoose }: Props) {
+export function KqQuizzShowScene({ mode, seats = emptySeats, motion = true, featuredSeat, focus = null, onChoose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const runtime = useRef<ReturnType<typeof createQuizzShowRenderer> | null>(null);
-  const latest = useRef({ seats, motion, onChoose, focus });
+  const latest = useRef({ seats, motion, onChoose, focus, featuredSeat });
   useEffect(() => {
-    latest.current = { seats, motion, onChoose, focus };
-    runtime.current?.update(seats, motion);
+    latest.current = { seats, motion, onChoose, focus, featuredSeat };
+    runtime.current?.update(seats, motion, featuredSeat);
     runtime.current?.focus(focus);
-  }, [seats, motion, onChoose, focus]);
+  }, [seats, motion, onChoose, focus, featuredSeat]);
 
   useEffect(() => {
     const node = canvas.current;
@@ -51,7 +52,7 @@ export function KqQuizzShowScene({ mode, seats = emptySeats, motion = true, focu
           ready: () => { target.dataset.live = "true"; },
           unavailable,
         });
-        runtime.current.update(latest.current.seats, latest.current.motion);
+        runtime.current.update(latest.current.seats, latest.current.motion, latest.current.featuredSeat);
         runtime.current.focus(latest.current.focus);
       } catch {
         unavailable();
@@ -72,7 +73,7 @@ export function KqQuizzShowScene({ mode, seats = emptySeats, motion = true, focu
     };
   }, [mode]);
 
-  return <div className={styles.frame} data-quizzshow-scene={mode} role="img" aria-label={descriptions[mode]}>
+  return <div className={styles.frame} data-quizzshow-scene={mode} data-featured-seat={featuredSeat} role="img" aria-label={descriptions[mode]}>
     <div className={styles.poster} style={{ backgroundImage: `url('/placard/school/isometric/${mode}.webp')` }}>
       {mode === "tournament" ? seats.map((player, index) => player &&
         <div key={index} className={styles.poster} style={{ backgroundImage: `url('/placard/school/isometric/seat-${index + 1}.webp')` }} />

@@ -1,0 +1,191 @@
+{
+  "date": "2026-11-28",
+  "navigateur": "Chrome sans fenêtre, avec clavier et profil isolé",
+  "recette": "output/boutique-decision/validation.mjs",
+  "conditions": "Compte, panier, relais, configuration Bitcoin et réponses de paiement simulés. Domaines externes bloqués. POST de confirmation d’âge autorisé pour le cookie du sas. Tous les POST de paiement interceptés avant le réseau.",
+  "cibles": [
+    {
+      "cible": "http://localhost:3000/boutique",
+      "cas": [
+        {
+          "dimensionsPx": [
+            390,
+            844
+          ],
+          "tactileEmule": true,
+          "emailInvalide": {
+            "focusSurChamp": true,
+            "ariaInvalid": true,
+            "messageAssocie": "Saisis une adresse e-mail valide, par exemple nom@exemple.fr.",
+            "demandesPaiement": 0
+          },
+          "relaisNonChoisi": {
+            "focusSurChamp": true,
+            "ariaInvalid": true,
+            "messageAssocie": "Choisis un point relais disponible dans le pays de livraison.",
+            "demandesPaiement": 0
+          },
+          "demandesIntercepteesApresCorrection": [
+            {
+              "moyen": "card",
+              "livraison": "home",
+              "relaisAttache": false
+            },
+            {
+              "moyen": "bitcoin_lightning",
+              "livraison": "relay",
+              "relaisAttache": true
+            }
+          ],
+          "panierVide": {
+            "focusApresRetrait": "DÉCOUVRIR LES PRODUITS",
+            "annoncesDuRetrait": 1,
+            "focusApresMajTab": "Fermer le panier",
+            "focusApresEchap": "Panier"
+          }
+        },
+        {
+          "dimensionsPx": [
+            1440,
+            900
+          ],
+          "tactileEmule": false,
+          "emailInvalide": {
+            "focusSurChamp": true,
+            "ariaInvalid": true,
+            "messageAssocie": "Saisis une adresse e-mail valide, par exemple nom@exemple.fr.",
+            "demandesPaiement": 0
+          },
+          "relaisNonChoisi": {
+            "focusSurChamp": true,
+            "ariaInvalid": true,
+            "messageAssocie": "Choisis un point relais disponible dans le pays de livraison.",
+            "demandesPaiement": 0
+          },
+          "demandesIntercepteesApresCorrection": [
+            {
+              "moyen": "card",
+              "livraison": "home",
+              "relaisAttache": false
+            },
+            {
+              "moyen": "bitcoin_lightning",
+              "livraison": "relay",
+              "relaisAttache": true
+            }
+          ],
+          "panierVide": {
+            "focusApresRetrait": "DÉCOUVRIR LES PRODUITS",
+            "annoncesDuRetrait": 1,
+            "focusApresMajTab": "Fermer le panier",
+            "focusApresEchap": "Panier"
+          }
+        }
+      ],
+      "totalNul": {
+        "dimensionsPx": [
+          1440,
+          900
+        ],
+        "boutonDesactive": true,
+        "moyensDesactives": true,
+        "message": "Le total doit être supérieur à 0 € pour lancer un paiement. Vérifie le récapitulatif.",
+        "demandesPaiement": 0
+      }
+    },
+    {
+      "cible": "https://www.leschanvriersbretons.com/boutique",
+      "cas": [
+        {
+          "dimensionsPx": [
+            390,
+            844
+          ],
+          "tactileEmule": true,
+          "emailInvalide": {
+            "focusSurChamp": true,
+            "ariaInvalid": true,
+            "messageAssocie": "Saisis une adresse e-mail valide, par exemple nom@exemple.fr.",
+            "demandesPaiement": 0
+          },
+          "relaisNonChoisi": {
+            "focusSurChamp": true,
+            "ariaInvalid": true,
+            "messageAssocie": "Choisis un point relais disponible dans le pays de livraison.",
+            "demandesPaiement": 0
+          },
+          "demandesIntercepteesApresCorrection": [
+            {
+              "moyen": "card",
+              "livraison": "home",
+              "relaisAttache": false
+            },
+            {
+              "moyen": "bitcoin_lightning",
+              "livraison": "relay",
+              "relaisAttache": true
+            }
+          ],
+          "panierVide": {
+            "focusApresRetrait": "DÉCOUVRIR LES PRODUITS",
+            "annoncesDuRetrait": 1,
+            "focusApresMajTab": "Fermer le panier",
+            "focusApresEchap": "Panier"
+          }
+        },
+        {
+          "dimensionsPx": [
+            1440,
+            900
+          ],
+          "tactileEmule": false,
+          "emailInvalide": {
+            "focusSurChamp": true,
+            "ariaInvalid": true,
+            "messageAssocie": "Saisis une adresse e-mail valide, par exemple nom@exemple.fr.",
+            "demandesPaiement": 0
+          },
+          "relaisNonChoisi": {
+            "focusSurChamp": true,
+            "ariaInvalid": true,
+            "messageAssocie": "Choisis un point relais disponible dans le pays de livraison.",
+            "demandesPaiement": 0
+          },
+          "demandesIntercepteesApresCorrection": [
+            {
+              "moyen": "card",
+              "livraison": "home",
+              "relaisAttache": false
+            },
+            {
+              "moyen": "bitcoin_lightning",
+              "livraison": "relay",
+              "relaisAttache": true
+            }
+          ],
+          "panierVide": {
+            "focusApresRetrait": "DÉCOUVRIR LES PRODUITS",
+            "annoncesDuRetrait": 1,
+            "focusApresMajTab": "Fermer le panier",
+            "focusApresEchap": "Panier"
+          }
+        }
+      ],
+      "totalNul": {
+        "dimensionsPx": [
+          1440,
+          900
+        ],
+        "boutonDesactive": true,
+        "moyensDesactives": true,
+        "message": "Le total doit être supérieur à 0 € pour lancer un paiement. Vérifie le récapitulatif.",
+        "demandesPaiement": 0
+      }
+    }
+  ],
+  "harnaisAnterieur": {
+    "fichier": "scripts/audit-checkout-continuity.mjs:285",
+    "ecart": "Attend un bouton désactivé avant choix du relais. Dans la recette ciblée, le bouton valide au clic. Sans relais, le focus revient au sélecteur et aucun POST de paiement n’est émis."
+  },
+  "limites": "La recette couvre le client avec API simulées. Le règlement chez le prestataire, la connexion effective, la reprise après redirection externe et la disponibilité réelle des relais restent à vérifier. Écran mobile émulé."
+}

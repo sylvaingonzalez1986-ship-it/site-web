@@ -201,7 +201,7 @@ function BuddiePackCounter({ embedded = false, onOpenCollection, onBusyChange, u
       {actionError && <p className={styles.error} role="alert">{actionError}</p>}
       {error && <p className={styles.error} role="alert">{error}{ticketsLoaded && !ticketsReady ? " Les derniers montants connus sont affich?s." : ""} <button type="button" disabled={busy || loading} onClick={() => void refreshAll()}>Actualiser</button></p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
-      <footer className={styles.footer}>{collectionLink}<Link href="/reglement-jeu-promo">Règles des packs</Link></footer>
+      <footer className={styles.footer}>{collectionLink}<Link href="/reglement-jeu-promo#cartes-a-collectionner">Règles des packs</Link></footer>
     </div>
     <PackOpeningFlowModal ticket={selectedTicket} onClose={() => setSelectedTicket(null)} onOpen={reveal} />
   </section>;

@@ -1,4 +1,4 @@
-.root { --hud-top: max(12px, env(safe-area-inset-top)); --hud-left: max(16px, env(safe-area-inset-left)); --hud-right: max(16px, env(safe-area-inset-right)); position: fixed; inset: 0; z-index: 70; isolation: isolate; overflow: hidden; color: #213e35; background: #159a9e; font-family: var(--font-body), system-ui, sans-serif; }
+.root { --hud-top: max(12px, env(safe-area-inset-top)); --hud-left: max(16px, env(safe-area-inset-left)); --hud-right: max(16px, env(safe-area-inset-right)); --camera-rail: 58px; position: fixed; inset: 0; z-index: 70; isolation: isolate; overflow: hidden; color: #213e35; background: #159a9e; font-family: var(--font-body), system-ui, sans-serif; }
 :global(#main-content):has(.root) { z-index: 80; }
 .header { position: absolute; top: var(--hud-top); left: var(--hud-left); z-index: 7; display: flex; align-items: flex-start; gap: 10px; pointer-events: none; }
 .headerActions { display: flex; align-items: stretch; gap: 4px; max-width: 100%; }
@@ -15,12 +15,12 @@
 }
 .headerActions .contextCommand:active { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); color: #fff5dc; }
 .headerActions > :is(button, a), .header dialog, .gameSummary { pointer-events: auto; }
-.root[data-activity-open]::after { content: ""; position: absolute; z-index: 1; inset: 0; background: #163d363d; backdrop-filter: blur(3px); pointer-events: none; }
+.root[data-activity-open]::after { content: ""; position: absolute; z-index: 1; inset: 0; background: #163d3666; pointer-events: none; }
 .control, .iconControl, .label, .activity { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border: 2px solid transparent; border-radius: 0; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #213e35; cursor: pointer; text-decoration: none; }
 .control { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 17px; min-height: 46px; font-size: 13px; font-weight: 700; }
 .iconControl { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 8px; }
 .root :where(button, a):focus-visible { outline: 3px solid #087b70; outline-offset: 4px; }
-.root :where(button, a):where(:not(.headerActions *)):hover:not(:disabled) { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.root :is(.control, .iconControl, .label, .activity):active:not(:disabled) { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); color: #fff5dc; }
 .root :where(button):disabled { opacity: .45; cursor: default; }
 .stage { position: absolute; inset: 0; isolation: isolate; }
 .stage[inert] :is(.labels, .cameraControls, .bubble, .bubbleTail) { visibility: hidden; }
@@ -33,8 +33,8 @@
 .gameSummary .control { padding: 5px 10px; min-height: 44px; }
 .gameSummary:has(.calendar) { max-width: none; gap: 0 12px; padding: 5px 7px 5px 12px; }
 .walletRow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.cash { display: grid; gap: 1px; line-height: 1.2; }
-.cash strong { color: #164e41; font: 850 clamp(18px, 2vw, 23px)/1 var(--font-display), Impact, sans-serif; }
+.cash { display: grid; gap: 2px; line-height: 1.2; padding-inline: 6px 2px; border-inline-start: 3px solid #bd7938; }
+.cash strong { color: #164e41; font: 850 clamp(20px, 2vw, 25px)/1 var(--font-display), Impact, sans-serif; font-variant-numeric: tabular-nums; }
 .gameSummary:has(.calendar) > .walletRow { padding-right: 10px; border-right: 1px solid #38534940; }
 .calendar { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .calendarBody { min-width: 148px; }
@@ -80,8 +80,19 @@
 .npcBubble .detailHeading { flex-shrink: 0; }
 .lifeChoices { max-height: calc(100dvh - var(--hud-top) - 75px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; padding: 5px; width: 210px; }
 .activityStatus { margin: 1px 5px 4px; font-size: 12px; }
-.cameraControls { position: absolute; z-index: 5; right: var(--hud-right); top: 50%; transform: translateY(-50%); display: grid; gap: 7px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.cameraControls > span { height: 5px; }
+.cameraControls {
+  position: absolute; z-index: 5; right: var(--hud-right); top: 50%; transform: translateY(-50%);
+  display: grid; gap: 3px; width: var(--camera-rail); min-width: 0; margin: 0; padding: 5px;
+  border: 2px solid transparent; background: transparent;
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+}
+.cameraControls .iconControl { --game-control-edge: 9px; }
+.cameraControls .iconControl:focus-visible { position: relative; z-index: 1; outline-offset: 1px; }
+.cameraControls .orientationToggle { display: none; }
+.orientationChoices { display: contents; }
+.cameraControls > span { height: 2px; margin-inline: 5px; background: #38534950; }
+.cameraControls [aria-pressed="false"] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff5dc; }
 @media (min-width: 1000px) {
   .root:has(:global([data-team-expanded])) .cameraControls { right: clamp(314px, calc(24vw + 24px), 378px); }
 }
@@ -92,7 +103,7 @@
 .bubbleTail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
 .bubbleTail path { fill: var(--game-surface-warm, #f6b76e); stroke: #213e35; stroke-width: 1.5; stroke-linejoin: round; }
 .detailHeading { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-.detailHeading h2 { font: 800 29px/1 var(--font-display), "Arial Narrow", sans-serif; margin: 0; }
+.detailHeading h2 { font: 850 29px/1 var(--font-display), "Arial Narrow", sans-serif; color: #164e41; margin: 0; }
 .detailHeading .iconControl { flex-shrink: 0; width: 44px; height: 44px; }
 .activities { display: grid; gap: 6px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; margin: 1px -6px -3px; }
 .activity { display: flex; gap: 9px; align-items: center; padding: 11px; min-height: 60px; text-align: left; }
@@ -100,7 +111,7 @@
 .activity > svg { flex-shrink: 0; }
 .activity > svg:last-child { margin-left: auto; }
 .activity > span { min-width: 0; font: 750 13px/1.3 var(--font-body), system-ui, sans-serif; }
-.activity small { display: block; font-size: 11px; font-weight: 450; line-height: 1.4; margin-top: 3px; }
+.activity small { display: block; font-size: 12px; font-weight: 500; line-height: 1.35; margin-top: 3px; }
 @keyframes bubbleArrival { from { opacity: 0; translate: 0 9px; scale: .96; } to { opacity: 1; translate: 0 0; scale: 1; } }
 @media (prefers-reduced-motion: reduce) { .bubbleSheet { animation: none; } }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: #112c2a; font-size: 15px; pointer-events: none; }
@@ -111,19 +122,18 @@
   .headerActions > button[aria-controls] { width: 104px; }
   .headerActions > :is(button, a) { --game-control-edge: 9px; gap: 4px; padding-inline: 6px; font-size: 14px; }
   .headerActions > :is(button, a) > [aria-hidden="true"] { --kq-menu-art-size: 24px; }
-  .cameraControls { top: var(--hud-top); transform: none; gap: 4px; }
-  .cameraControls > span { height: 2px; }
+  .cameraControls { top: var(--hud-top); transform: none; }
   .labels .label[data-village-building] { min-height: 26px; padding: 3px 6px; --game-control-edge: 8px; }
   .labels .label[data-village-building] small { display: none; }
   .bubbleSheet { padding: 9px; }
   .detailHeading h2 { font-size: 25px; }
   .activity { min-height: 54px; padding: 8px; gap: 6px; }
   .activity > span { font-size: 12px; }
-  .activity small { font-size: 10px; }
+  .activity small { font-size: 11px; }
   .activity > svg:first-child { width: 18px; height: 18px; }
 }
 @media (max-width: 620px) {
-  .header { flex-direction: column; gap: 4px; max-width: calc(100% - var(--hud-left) - var(--hud-right) - 50px); }
+  .header { flex-direction: column; gap: 4px; max-width: calc(100% - var(--hud-left) - var(--hud-right) - var(--camera-rail) - 4px); }
   .gameSummary { max-width: 100%; }
   .lifeChoices { max-height: calc(100dvh - var(--hud-top) - 175px - env(safe-area-inset-bottom)); }
   .stage[data-village-unavailable] { padding-top: calc(var(--hud-top) + 116px); }
@@ -148,14 +158,27 @@
   .gameSummary:has(.calendar) .lifeChoices { max-height: calc(100dvh - var(--hud-top) - 190px - env(safe-area-inset-bottom)); }
   .stage[data-village-unavailable] { padding-top: calc(var(--hud-top) + 152px); }
 }
-@media (max-height: 540px) and (min-width: 500px) {
-  .header { flex-direction: column; gap: 4px; max-width: calc(100% - var(--hud-left) - var(--hud-right) - 100px); }
+@media (max-height: 540px) and (min-width: 621px) {
+  .root { --camera-rail: 105px; }
+  .header { flex-direction: column; gap: 4px; max-width: calc(100% - var(--hud-left) - var(--hud-right) - var(--camera-rail) - 4px); }
+  .cameraControls { top: var(--hud-top); transform: none; grid-template-columns: repeat(2, 44px); }
+  .cameraControls > span { display: none; }
 }
-@media (max-height: 540px) {
-  .cameraControls { top: var(--hud-top); transform: none; grid-template-columns: repeat(2, 44px); gap: 4px; }
+
+@media (max-width: 620px) {
+  .cameraControls .orientationToggle { display: inline-grid; }
+  .orientationToggle[aria-expanded="true"] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff5dc; }
+  .orientationChoices { display: none; }
+  .orientationChoices[data-open] {
+    display: flex; gap: 3px; position: absolute; bottom: -2px; right: calc(100% + 6px); z-index: 1;
+    padding: 5px; border: 2px solid transparent; background: transparent;
+    border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+  }
   .cameraControls > span { display: none; }
 }
 
 @media (hover: hover) {
+  .root :is(.control, .iconControl, .label, .activity):not(:disabled, :active, [aria-pressed="false"], [aria-expanded="true"]):hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+  .cameraControls [aria-pressed="false"]:not(:active):hover { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); }
   .headerActions .contextCommand:not(:active):hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); }
 }

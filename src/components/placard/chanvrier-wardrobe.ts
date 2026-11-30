@@ -190,10 +190,10 @@ function mariniereArt(art: Assembly) {
   art.add(body, null);
   // The neckline rolls into the neck opening. Its upper and lower edges
   // share the drop of the sweater so it reads as knit binding on the shoulder.
-  const collar: Profile = [[.140, .500], [.138, .511], [.128, .523], [.114, .536], [.104, .540], [.098, .536], [.096, .527]];
-  art.add(openShell(collar, .79, () => 0, drape), knitPalette[0], [0, 0, .012]);
-  const neckSeam: Profile = [[.142, .501], [.140, .506], [.138, .509]];
-  art.add(openShell(neckSeam, .79, () => 0, drape), knitPalette[2], [0, 0, .003]);
+  const collar: Profile = [[.146, .497], [.141, .505], [.128, .517], [.114, .528], [.104, .532], [.098, .530], [.096, .522]];
+  art.add(openShell(collar, .79, () => 0, drape), knitPalette[0], [0, 0, .009]);
+  const neckSeam: Profile = [[.148, .499], [.144, .505], [.139, .510]];
+  art.add(openShell(neckSeam, .79, () => 0, drape), knitPalette[2], [0, 0, .011]);
 }
 
 function shirtCollarFlap(art: Assembly, side: -1 | 1, color: string, surface: FrontSurface) {
@@ -528,7 +528,7 @@ const shortSleeve: LimbCut = [
 const shortArm: LimbCut = [[.714, .063, .055], [.745, .062, .055], ...bareArm.slice(2)];
 
 const mariniereSleeve: LimbCut = [
-  [-.29, .032, .028], [-.17, .052, .051], [.03, .071, .066], [.24, .078, .071],
+  [-.37, .018, .018], [-.19, .042, .044], [.03, .065, .061], [.24, .078, .071],
   [.45, .075, .069], [.70, .071, .065], [.91, .066, .061], [1.09, .064, .058],
   [1.32, .064, .058], [1.55, .061, .053], [1.708, .054, .047], [1.75, .051, .045],
   [1.772, .057, .050], [1.815, .059, .052], [1.891, .058, .051], [1.921, .052, .045],
@@ -1068,7 +1068,7 @@ export function createChanvrierWardrobe(rig: Rig, material: THREE.Material) {
       return [mesh];
     });
     if (knitted) {
-      const palette = [colors.top, colors.stripe, tint(colors.top, ink, .12), colors.skin];
+      const palette = [colors.top, colors.stripe, tint(colors.top, ink, .24), colors.skin];
       for (const paint of knitMeshes.values()) paint(palette);
     } else if (knitMaterial) {
       releaseKnittedFabric();

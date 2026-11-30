@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { ArrowLeft, Hourglass } from "lucide-react";
+import { useRouter } from "@/components/navigation/NavigationFeedback";
 import { navigateWithDraftGuard } from "@/lib/navigation-guard";
 import { navigateAfterOverlays } from "@/lib/overlay-history";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -143,6 +144,7 @@ export function PlacardPlayerShell({ draftOwnerId, initialGuideOpen = false }: {
 }
 
 function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOwnerId?: string; initialGuideOpen: boolean }) {
+  const router = useRouter();
   const { isTutorial } = useKqTutorialApi();
   const [overviewOpen, setOverviewOpen] = useState(false);
   const location = useSyncExternalStore(subscribePlacardLocation, getPlacardLocation, () => "");
@@ -511,7 +513,7 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
     navigateWithDraftGuard(() => navigateAfterOverlays(() => {
       target.searchParams.set("world", "3d");
       target.search = normalizeKqVillageLocation(target.search);
-      if (target.pathname === window.location.pathname && target.search === window.location.search) return;
+      if (target.pathname === window.location.pathname && target.search === window.location.search && target.hash === window.location.hash) return;
       setOverviewOpen(false);
       window.dispatchEvent(new Event("game:navigate"));
       window.history.pushState({ ...window.history.state }, "", target.pathname + target.search + target.hash);
@@ -583,7 +585,7 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
           <KqSchool initialSection={schoolSection} initialModuleId={schoolModule} initialPassageId={schoolPassage} hasHallReturn={returnToSchoolHome && !fromRoom}
             onSectionChange={(section, moduleId, passageId?: string) => openView("school", { schoolSection: section, schoolModule: moduleId, schoolPassage: passageId, buddyCode, from: from === "shop" ? "shop" : undefined })}
             onOpenBuddy={(code, moduleId, passageId?: string) => openView("shop", { cardsTab: "collection", shopSection: "buddies", buddyCode: code, schoolModule: moduleId, schoolSection, schoolPassage: passageId ?? schoolPassage, from: "school" })}
-            onExit={() => openView("hub")} />
+            onExit={() => navigateWithDraftGuard(() => navigateAfterOverlays(() => router.push("/arene")))} />
         ) : view === "workshop" ? (
           <KqWarehouseEntry key={`${warehouseSection}:${requestedWorkshopTab}:${requestedEmployeeId ?? ""}:${requestedZoneId ?? ""}:${requestedFlowerId ?? ""}:${autoOpenEquipmentCatalog}:${autoOpenStorageEquipment}:${requestedEquipmentCode ?? ""}`} embedded draftOwnerId={draftOwnerId} initialZoneId={requestedZoneId} initialFlowerId={requestedFlowerId} initialShopOpen={autoOpenEquipmentCatalog} initialStorageEquipmentOpen={autoOpenStorageEquipment} initialEquipmentCode={requestedEquipmentCode} initialSection={warehouseSection} initialWorkshopTab={requestedWorkshopTab} initialEmployeeId={requestedEmployeeId} onClose={returnToParent} onOpenShop={openEquipmentCatalog} onOpenCulture={openWarehouseCulture}
             onReturnToVillage={closeWorldActivity}

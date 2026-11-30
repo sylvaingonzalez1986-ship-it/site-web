@@ -15,6 +15,7 @@ import type { Producer } from "@/types/store";
 import { isProductTastingStorefrontEnabled, isProductTastingNotebookLinkEnabled } from "@/lib/product-tasting-feature";
 import { getSiteUrl } from "@/lib/site-url";
 import { formatPrice } from "@/lib/utils";
+import { getShippingPricingConfig } from "@/lib/shipping";
 import { buildProductMetaDescription } from "@/lib/product-discovery";
 import { hasActiveProductPromo } from "@/lib/product-promo";
 import { isRemoteImageUrl } from "@/lib/image-source";
@@ -337,6 +338,7 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
               <ProductDetailActions
                 product={product}
                 lowStockThresholdGrams={lowStockThresholdGrams}
+                shippingConfig={getShippingPricingConfig()}
               />
 
               <div className={styles.backLinks}>

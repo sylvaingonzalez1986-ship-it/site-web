@@ -1,0 +1,203 @@
+[
+  {
+    "id": "hemp-q2-b01-finola-first-oilseed-registration-claim",
+    "reason": "La qualification de première vient de l’obtenteur et reste attribuée. La question est lourde et peut mieux différencier grandes familles d’usage.",
+    "patch": {
+      "prompt": "Dans son document de 2018, pour quel usage l’obtenteur de FINOLA dit-il que sa variété a été la première enregistrée ?",
+      "explanation": "Le document présente FINOLA comme la première variété de chanvre industriel enregistrée pour produire des graines riches en huile. Cette priorité est revendiquée par l’obtenteur."
+    }
+  },
+  {
+    "id": "hemp-q2-d01-adn-rouissage",
+    "reason": "Le mot « hydrolyse » explique directement le lien avec l’eau. Mettre ce lien dans la correction et situer le rouissage.",
+    "patch": {
+      "prompt": "Le rouissage à l’eau aide à séparer les fibres de la tige. Comment l’eau peut-elle fragiliser l’ADN d’un textile ancien ?",
+      "explanation": "L’eau peut participer à des réactions qui coupent l’ADN. On parle d’hydrolyse. Un textile peut ainsi rester visible longtemps alors que son ADN est fragmenté."
+    }
+  },
+  {
+    "id": "hemp-q2-d01-pollen-preuve-textile",
+    "reason": "Des vestiges attestent une présence dans le dépôt. Une culture sur le lieu de fouille ne s’en déduit pas à elle seule.",
+    "patch": {
+      "prompt": "Une fouille livre du pollen et des graines de chanvre. Quelle conclusion ces indices permettent-ils ?",
+      "options": [
+        "Une corderie fonctionnait sur le site",
+        "Les habitants tissaient des vêtements de chanvre",
+        "Les graines étaient pressées pour produire de l’huile",
+        "Les vestiges contiennent du chanvre et son usage reste ouvert"
+      ],
+      "explanation": "Les vestiges contiennent des traces et des graines de chanvre. Pour reconnaître un usage précis comme le tissage, il faudrait par exemple examiner des fragments de tissu ou des indices de fabrication."
+    }
+  },
+  {
+    "id": "hemp-q2-d-asanoha-voeu-enfant",
+    "reason": "Bonne illustration du sens culturel d’un motif. « Asanoha » peut être présenté à partir de son dessin de feuille.",
+    "patch": {
+      "prompt": "Au Japon, le motif asanoha évoque une feuille de chanvre. Quel souhait exprimait-il sur un vêtement de bébé ?",
+      "explanation": "Le Musée du jouet de Tokyo rapproche la pousse droite et rapide du chanvre du souhait de voir grandir l’enfant. Le dessin exprime ce vœu."
+    }
+  },
+  {
+    "id": "hemp-q2-rb02-reefer-film-culte",
+    "reason": "L’intérêt porte sur la réception changeante d’un document. Mettre le contexte avant la distinction film de prévention et film culte.",
+    "patch": {
+      "prompt": "À l’origine, « Reefer Madness » voulait effrayer le public à propos du cannabis. Comment le film a-t-il trouvé un autre public ?",
+      "explanation": "Les rediffusions tardives en ont fait un film culte. En changeant de public et de contexte, un même film peut susciter une réaction très différente."
+    }
+  },
+  {
+    "id": "hemp-q2-rb02-420-date-celebration",
+    "reason": "La correction devrait expliciter l’écriture américaine mois/jour pour rattacher le code et la date.",
+    "patch": {
+      "explanation": "Dans la notation américaine, on place le mois avant le jour. « 4/20 » se lit donc 20 avril. Le chiffre devenu code dans un groupe a ensuite servi de date de rassemblement."
+    }
+  },
+  {
+    "id": "hemp-q2-rb02-rastafari-reasoning",
+    "reason": "Le terme anglais gagne à être mis en situation. La bonne réponse qualifie le rôle de l’échange.",
+    "patch": {
+      "prompt": "Dans certaines communautés rastafari, des personnes se réunissent pour un « reasoning ». Que font-elles ensemble ?",
+      "explanation": "Les participants discutent de leur foi et de leur expérience. Le mémoire remis à la cour décrit cet échange collectif dans le contexte de pratiques rituelles autour du cannabis."
+    }
+  },
+  {
+    "id": "hemp-q2-rb02-holi-cannabis-tradition",
+    "reason": "Le mot bhang arrive sans définition. Ajouter un terme simple et préserver la diversité des traditions.",
+    "patch": {
+      "prompt": "Le bhang est une préparation traditionnelle à base de cannabis. À quelle fête est-il associé dans certaines traditions indiennes ?"
+    }
+  },
+  {
+    "id": "hemp-q2-rb02-jirzankal-selection-thc",
+    "reason": "Le résultat relève d’une inférence. Reformuler l’étape entre le résidu mesuré et les profils possibles.",
+    "patch": {
+      "prompt": "À Jirzankal, les chercheurs analysent des résidus dans des braseros anciens. Quel profil de cannabis leurs résultats suggèrent-ils ?",
+      "explanation": "Les chercheurs ont détecté du CBN, qui peut se former au cours de la dégradation du THC. Les résidus suggèrent un profil plus riche en THC que celui de plantes sauvages typiques. La teneur de départ reste inconnue."
+    }
+  },
+  {
+    "id": "hemp-q2-rb02-coffeeshop-sans-alcool",
+    "reason": "Le choix correct tranche la question mais répond à une question positive par une double négation. Une formulation directe facilite la lecture.",
+    "patch": {
+      "prompt": "Selon les critères nationaux néerlandais, quelle règle sur l’alcool s’applique aux coffeeshops ?",
+      "options": [
+        "Service de vin avec un repas",
+        "Interdiction de servir et de vendre de l’alcool",
+        "Service de bière uniquement",
+        "Service d’alcool avec une licence de bar"
+      ],
+      "explanation": "La tolérance de certaines ventes de cannabis impose des conditions. Les coffeeshops doivent notamment s’abstenir de servir ou de vendre des boissons alcoolisées."
+    }
+  },
+  {
+    "id": "hemp-q2-rb03-tea-pads-lieux-sociaux",
+    "reason": "Le rapport décrit consommation et vente dans certains tea-pads. L’option « lieu de vente » est donc également défendable.",
+    "patch": {
+      "prompt": "Dans le rapport LaGuardia sur New York, que faisaient ensemble des personnes dans les lieux appelés « tea-pads » ?",
+      "options": [
+        "Elles participaient à des essais médicaux",
+        "Elles se réunissaient pour déguster des infusions",
+        "Elles se réunissaient pour fumer du cannabis",
+        "Elles assistaient à des réunions de prévention"
+      ],
+      "explanation": "Le rapport décrit ces lieux comme des espaces de rencontre où des personnes fumaient du cannabis. La vente de cannabis y était aussi courante."
+    }
+  },
+  {
+    "id": "hemp-q2-rb04-harold-kumar-quete",
+    "reason": "Le synopsis évoque une envie de fast-food après consommation. Il faut retirer l’affirmation qu’ils partent chercher du cannabis.",
+    "patch": {
+      "prompt": "Dans une comédie de 2004, quel duo traverse une nuit mouvementée en essayant de rejoindre un restaurant de fast-food ?",
+      "explanation": "Harold et Kumar veulent manger chez White Castle après avoir consommé du cannabis. Leur trajet et les obstacles qu’ils rencontrent structurent la comédie."
+    }
+  },
+  {
+    "id": "hemp-q2-rb04-herba-indicae-resine1925",
+    "reason": "Le critère portant sur la résine définit le produit. Le terme « sommités » gagnerait à être expliqué.",
+    "patch": {
+      "prompt": "En 1925, « Herba Cannabis Indicae » désigne les sommités fleuries ou fructifiées des plantes femelles. Que précise le texte sur la résine ?",
+      "explanation": "La définition exige que ces parties de la plante conservent leur résine. Cette précision servait à décrire la matière première utilisée à l’époque."
+    }
+  },
+  {
+    "id": "hemp-q2-rb05-charlotte-web-prenom",
+    "reason": "Le lien à une histoire familiale reste attribué à la marque. Le texte doit borner les déductions médicales relatives au témoignage.",
+    "patch": {
+      "explanation": "Le récit de la marque relie son nom à Charlotte Figi et à sa famille. Leur histoire a contribué à médiatiser le CBD pédiatrique. La réponse décrit l’origine du nom commercial."
+    }
+  },
+  {
+    "id": "hemp-q2-rb05-leary-tax-auto-incrimination",
+    "reason": "Le terme « auto-incrimination » doit être expliqué en français courant dans la correction.",
+    "patch": {
+      "explanation": "La protection contre l’auto-incrimination permet de ne pas être obligé de fournir des éléments à charge contre soi. Selon la Cour, remplir les obligations fiscales exposait Leary à révéler sa possession de cannabis."
+    }
+  },
+  {
+    "id": "hemp-q2-rp04-weed-the-people-families",
+    "reason": "Le synopsis concerne un témoignage militant sensible. Clarifier la portée d’un documentaire pour l’évaluation d’un traitement.",
+    "patch": {
+      "explanation": "Le documentaire suit des familles d’enfants atteints de cancers à la recherche d’un accès à ces huiles. Il présente leur parcours et leurs espoirs. L’efficacité d’un traitement demande d’autres preuves."
+    }
+  },
+  {
+    "id": "hemp-hc-009",
+    "reason": "Exemple concret de valorisation d’un résidu. Définir la braie dans l’énoncé si le joueur n’a pas encore rencontré l’outil.",
+    "patch": {
+      "prompt": "Sur une braie, l’outil qui casse le bois de la tige de chanvre, tombent de petits éclats. À quoi servaient-ils dans des maisons bretonnes ?",
+      "explanation": "On pouvait garnir des matelas avec les éclats de bois. Les fibres séparées du bois servaient à d’autres travaux, comme la fabrication de fil."
+    }
+  },
+  {
+    "id": "hemp-hc-032",
+    "reason": "Événement de transition vers une fibre précise. L’explication circulaire doit donner le détail historique qui fait comprendre cette demande.",
+    "patch": {
+      "explanation": "Après 1955, l’atelier s’est tourné vers la recherche et la production de cordages en nylon pour la marine américaine. Il avait auparavant fabriqué des cordes végétales, notamment en chanvre."
+    }
+  },
+  {
+    "id": "hemp-hc-052",
+    "reason": "L’histoire illustre présence et acte de consommation. Supprimer l’ambiguïté pronominale du nom masculin « dawamesk » dans les options.",
+    "patch": {
+      "options": [
+        "Il le flaire puis refuse d’en prendre",
+        "Il en demande une seconde portion",
+        "Il en distribue aux autres invités",
+        "Il en emporte pour une expérience ultérieure"
+      ],
+      "explanation": "Dans le récit de Baudelaire, Balzac flaire le dawamesk puis refuse d’en prendre. Le passage documente chacune de ses réactions."
+    }
+  },
+  {
+    "id": "hemp-hs-hist-act-schedule",
+    "reason": "Le classement est clairement situé à l’origine. Le terme « schedule » gagne à être expliqué avant de parler des tableaux internationaux.",
+    "patch": {
+      "prompt": "Dans quelle catégorie fédérale le Controlled Substances Act des États-Unis classe-t-il initialement le cannabis en 1970 ?",
+      "explanation": "En 1970, le texte américain place d’emblée le cannabis dans la catégorie fédérale appelée Schedule I. Les tableaux des conventions des Nations unies relèvent d’un système distinct."
+    }
+  },
+  {
+    "id": "hemp-hs-hist-canada-federal",
+    "reason": "La résolution gouvernementale récapitule la procédure. L’énoncé devrait indiquer qu’elle revient sur l’enquête de 1893–1894.",
+    "patch": {
+      "prompt": "La résolution de 1895 revient sur l’enquête sur le chanvre indien prévue d’abord au Bengale. Jusqu’où l’enquête a-t-elle été étendue ?",
+      "explanation": "L’enquête de 1893–1894 est étendue à l’ensemble de l’Inde coloniale. Selon les territoires, la commission a pu recueillir des informations sur place ou par d’autres moyens."
+    }
+  },
+  {
+    "id": "hemp-hc-045",
+    "reason": "Le repère de 2 500 ans devrait figurer dans l’énoncé si l’on veut tester une conversion de période et non un rappel d’article.",
+    "patch": {
+      "prompt": "Le cimetière de Jirzankal a environ 2 500 ans. Vers quelle période ce repère renvoie-t-il ?",
+      "explanation": "Il y a 2 500 ans nous ramène vers 500 avant notre ère. C’est le milieu du premier millénaire avant notre ère."
+    }
+  },
+  {
+    "id": "hemp-hs-hist-vote-numbers",
+    "reason": "La marge du vote est un détail à deviner. Donner les résultats chiffrés permettrait de tester leur lecture.",
+    "patch": {
+      "prompt": "À l’ONU en 2020, le retrait du cannabis du tableau IV recueille 27 voix pour, 25 contre et 1 abstention. Quel est le résultat ?",
+      "explanation": "Le retrait est approuvé par deux voix de plus que les votes contre. Une personne s’est abstenue. Le retrait concernait le tableau IV et les contrôles du tableau I subsistaient."
+    }
+  }
+]

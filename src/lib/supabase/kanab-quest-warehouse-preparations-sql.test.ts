@@ -104,6 +104,32 @@ describe("warehouse preparation transactions", () => {
     await db.exec(migration("20261122000310_kq_warehouse_airlock_preparation"));
   }, 30_000);
 
+  it("preserves legacy service, honours chosen connections and protects live mixture reservations", async () => {
+    // Exercise an actual upgrade and reverse it in this disposable database.
+    await db.exec("BEGIN");
+    try {
+      const user = await addPlayer();
+      await buy(user, base, 4);
+      await command(user, {action:"program", stationId:"water",zoneId:"main",quantities:{[base]:2}});
+      await db.exec(migration("20261128000100_kq_warehouse_station_links").replace(/^BEGIN;|COMMIT;\s*$/g, ""));
+      expect((await read(user)).programs).toHaveLength(1);
+      const changed = (zoneIds:string[], x:number) => getKqWarehouseQuote({...paid.nextState,
+        stationPlacements:[{...stations[0],x,zoneIds},stations[1]]},paid.nextState).nextState;
+      const move = (plan:typeof paid.nextState) => db.query("UPDATE public.kq_warehouse_layouts SET state=$2 WHERE user_id=$1",[user,plan]);
+      await move(changed(["main"],6));
+      expect((await read(user)).programs).toHaveLength(1);
+      await db.exec("SAVEPOINT disconnect");
+      await expect(move(changed([],6))).rejects.toThrow("warehouse_station_program_in_use");
+      await db.exec("ROLLBACK TO disconnect");
+      expect(count(await read(user),base).reservedQuantity).toBe(2);
+      await command(user, {action:"program",stationId:"water",zoneId:"main",quantities:{}});
+      await move(changed([],6));
+      const after = await read(user);
+      expect(after.coverage[0].stations.some(s => s.kind === "irrigation")).toBe(false);
+      expect(count(after,base).availableQuantity).toBe(4);
+    } finally { await db.exec("ROLLBACK"); }
+  });
+
   it("applies purchases once, books both timed cleaning steps and respects independent expiry", async () => {
     const user = await addPlayer();
     const key = randomUUID();

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CmsPage } from "@/types/cms-pages";
 
 function toParagraphs(text: string): string[] {
@@ -17,7 +18,7 @@ function sectionStyleClass(style: CmsPage["sections"][number]["style"]): string 
   return "bg-cream";
 }
 
-export function CmsPageRenderer({ page }: { page: CmsPage }) {
+export function CmsPageRenderer({ page, children }: { page: CmsPage; children?: ReactNode }) {
   return (
     <section className="section-band bg-cream halftone-overlay paper-grain pt-32">
       <div className="retro-container">
@@ -47,6 +48,7 @@ export function CmsPageRenderer({ page }: { page: CmsPage }) {
                 </section>
               ))
             )}
+            {children}
           </div>
         </article>
       </div>

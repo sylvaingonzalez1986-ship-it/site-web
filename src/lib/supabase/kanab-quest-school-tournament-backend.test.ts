@@ -104,6 +104,31 @@ describe('tournament service-role boundary', () => {
     value.room!.reveal = { question: value.room!.question, ...entry.answer, answers: [] };
     expect((await getKqSchoolTournament(owner)).room?.reveal?.question.sources).toEqual([citation]);
   });
+  it('rebuilds the qualification DTO and withholds current and future verdicts through the format gate', async () => {
+    const value = playing(), item = {
+      questionId: 'qs-01', bankRevision: 'v1', format: 'duo', submitted: 'Réponse', skipped: false,
+      correct: true, points: 1, answer: 'Réponse', explanation: 'Explication privée', sourceUrl: 'https://example.test/source',
+    };
+    value.room!.question = null;
+    value.room!.closesAt = null;
+    const rawQuestion = { id: 'qs-01', prompt: 'Énoncé', theme: 'Thème', bankRevision: 'v1',
+      options: [{ id: 'a', text: 'Réponse' }, { id: 'b', text: 'Variante' }], acceptedAnswers: ['Secret'] };
+    const rawQualification = { phase: 'format', position: 1, score: 0, maxScore: 10, seats: 3, qualified: null, readyForNextRound: false,
+      format: null, question: rawQuestion, results: [item], nextQuestion: 'Deuxième énoncé' };
+    const read = async (qualification: object) => {
+      rpc.mockResolvedValue({ data: { ...value, room: { ...value.room, qualification } }, error: null });
+      return (await getKqSchoolTournament(owner)).room?.qualification;
+    };
+    const format = await read(rawQualification);
+    expect(format?.results).toEqual([]);
+    expect(format?.question).toEqual({ id: 'qs-01', prompt: 'Énoncé', theme: 'Thème', bankRevision: 'v1', options: [] });
+    expect(format).not.toHaveProperty('nextQuestion');
+    const locked = await read({ ...rawQualification, phase: 'answer', format: 'duo' });
+    expect(locked?.question?.options).toEqual(rawQuestion.options);
+    expect(locked?.results).toEqual([]);
+    const verdict = await read({ ...rawQualification, phase: 'reveal', format: 'duo', score: 1 });
+    expect(verdict?.results).toEqual([item]);
+  });
   it('refuses premature corrections, cross-owner rooms and inconsistent values', async () => {
     const early = playing();
     early.room!.reveal = { question: entry.question, correctOptionId: 'a', explanation: 'Private until closed', answers: [] };

@@ -1,0 +1,115 @@
+[
+  {
+    "id": "hemp-q2-ra01-oral-cbd-no-detected-thc-bioconversion",
+    "decision": "reformuler",
+    "reason": "Remplacer le rappel d’un résultat par son interprétation limitée à un essai.",
+    "patch": {
+      "prompt": "Après une prise orale de CBD, ni le delta-8 ni le delta-9-THC ne sont détectés dans le plasma des volontaires. Que montre cet essai ?",
+      "options": [
+        "La conversion du CBD en ces deux THC n’a pas été détectée",
+        "Tout le CBD a été éliminé avant le prélèvement",
+        "Le CBD reste dans le tube digestif après ingestion",
+        "Les deux formes de THC échappent à toute analyse sanguine"
+      ],
+      "answer": 0,
+      "explanation": "Les analyses cherchaient précisément ces deux formes de THC. Ce résultat concerne la préparation et les conditions testées chez ces volontaires."
+    }
+  },
+  {
+    "id": "hemp-q2-ra03-ulcerative-colitis-symptoms-not-inflammation",
+    "decision": "reformuler",
+    "reason": "Le titre de l’étude tenait lieu de question. Faire distinguer ressenti et mesure.",
+    "patch": {
+      "prompt": "Dans l’essai de Naftali, les symptômes reculent, mais les examens ne montrent pas de baisse de l’inflammation face au placebo. Quel bilan tirer ?",
+      "options": [
+        "Le soulagement est observé, la baisse de l’inflammation reste à établir",
+        "Les deux mesures démontrent une rémission de la maladie",
+        "Le ressenti suffit pour mesurer le recul de l’inflammation",
+        "Les examens invalident le soulagement décrit par les patients"
+      ],
+      "answer": 0
+    }
+  },
+  {
+    "id": "hemp-hs-sci-anandamide-tissue",
+    "decision": "reformuler",
+    "reason": "Le seul lieu du prélèvement ne permettait pas de déduire une liaison au récepteur.",
+    "patch": {
+      "prompt": "Une molécule isolée dans le cerveau du porc se lie à un récepteur cannabinoïde. Pourquoi parler de ligand endogène ?",
+      "options": [
+        "Elle vient de l’organisme et se fixe au récepteur",
+        "Elle ne peut se fixer qu’aux récepteurs du porc",
+        "Elle est fabriquée seulement dans le cerveau",
+        "Elle provient nécessairement du cannabis ingéré"
+      ]
+    }
+  },
+  {
+    "id": "hemp-evidence-cannabinoide",
+    "decision": "reformuler",
+    "reason": "Seul le bon choix était écrit sous forme de sigle.",
+    "patch": {
+      "options": [
+        "Le limonène",
+        "Le linalol",
+        "L’humulène",
+        "Le cannabigérol"
+      ],
+      "explanation": "Le cannabigérol, aussi appelé CBG, est un cannabinoïde. Les trois autres noms désignent des composés de la famille des terpènes ou de leurs dérivés."
+    }
+  },
+  {
+    "id": "hemp-hs-sci-2ag-1995",
+    "decision": "reformuler",
+    "reason": "Accord grammatical incompatible avec 2-AG ; préciser le lien à tester.",
+    "patch": {
+      "prompt": "Des chercheurs isolent le 2-AG dans un tissu animal. Quel test permet de savoir si cette molécule est un ligand d’un récepteur cannabinoïde ?",
+      "options": [
+        "Mesurer la taille du dépôt formé au séchage",
+        "Compter les cellules dans le tissu prélevé",
+        "Comparer sa quantité à celle du THC dans une fleur",
+        "Mesurer sa liaison au récepteur étudié"
+      ]
+    }
+  },
+  {
+    "id": "hemp-q2-c-thcas-cofacteur-fad",
+    "decision": "désactiver",
+    "reason": "Noms de cofacteurs et de résidus à mémoriser sans donnée pour les départager."
+  },
+  {
+    "id": "hemp-q2-ra04-cbg-alpha2-adrenoceptor-agonism",
+    "decision": "désactiver",
+    "reason": "Identifier une cible précise d’un modèle murin exige de connaître le papier de Cascio."
+  },
+  {
+    "id": "hemp-q2-ra04-cbd-trpv1-cellular-activation",
+    "decision": "désactiver",
+    "reason": "Même geste que la question sur le CBG chez Cascio : réciter un nom de récepteur d’un essai cellulaire."
+  },
+  {
+    "id": "hemp-hs-sci-cbd-not-thc",
+    "decision": "désactiver",
+    "reason": "Les quatre lipides requièrent une nomenclature biochimique spécialisée sans indice à interpréter."
+  },
+  {
+    "id": "hemp-hs-sci-osaughnessy",
+    "decision": "désactiver",
+    "reason": "La seule opération est de se souvenir du signataire d’un mémoire médical."
+  },
+  {
+    "id": "hemp-hs-sci-2ag-study-assay",
+    "decision": "désactiver",
+    "reason": "Nomenclature spécialisée de la GOT ; la question sur le précurseur CBGA couvre déjà cette voie."
+  },
+  {
+    "id": "hemp-hs-sci-cbd-mn-vs-indian",
+    "decision": "désactiver",
+    "reason": "Double liaison d’un cycle dans la révision historique de 1963 : détail sans schéma exploitable."
+  },
+  {
+    "id": "hemp-hs-sci-mechoulam-country",
+    "decision": "désactiver",
+    "reason": "Chronologie de deux publications déjà enseignée par les questions sur la structure du THC et du CBD."
+  }
+]

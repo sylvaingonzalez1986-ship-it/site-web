@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { KqTournamentPlayer } from "@/lib/kanab-quest-school-tournament";
 import type { createQuizzShowCandidates } from "./quizzshow-candidates";
 import { disposeInteriorArt } from "./interior-art";
-import { makeQuizzShowSet, QUIZZSHOW_VIEWS, type QuizzShowMode } from "./quizzshow-set";
+import { makeQuizzShowSet, QUIZZSHOW_SEATS, QUIZZSHOW_VIEWS, type QuizzShowMode } from "./quizzshow-set";
 
 export type QuizzShowDestination = "tournament" | "learn" | "ranking";
 type Events = { choose: (destination: QuizzShowDestination) => void; ready: () => void; unavailable: () => void };
@@ -40,6 +40,8 @@ export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzSh
   scene.add(set, people, key, rim, new THREE.HemisphereLight("#e1e9ea", "#ab8364", 1.25));
   const stage = mode === "hall" || mode === "tournament";
   const globe = set.getObjectByName("globe-de-lecture");
+  const featuredLight = mode === "tournament" ? new THREE.SpotLight("#ffe7b5", 0, 6, .37, .65, 2) : null;
+  if (featuredLight) scene.add(featuredLight, featuredLight.target);
   if (stage) {
     // The two inner lamps of the overhead batten throw overlapping pools onto the lecterns.
     for (const [x, aimX] of [[-4.12,-4.7],[-1.38,-1.0]]) {
@@ -164,13 +166,22 @@ export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzSh
 
   return {
     focus,
-    update(next: readonly (KqTournamentPlayer | null)[], nextMotion: boolean) {
+    update(next: readonly (KqTournamentPlayer | null)[], nextMotion: boolean, featuredSeat?: number) {
       motion = nextMotion;
       if (!motion) { stop(); poseStart = 0; }
       seats = next;
+      if (featuredLight) {
+        const seat = featuredSeat === undefined ? undefined : QUIZZSHOW_SEATS[featuredSeat - 1];
+        featuredLight.intensity = seat ? 16 : 0;
+        if (seat) {
+          const [x, y, z] = seat.position;
+          featuredLight.position.set(x, y + 3.1, z + .9);
+          featuredLight.target.position.set(x, y + .8, z);
+        }
+      }
       signals.forEach((light, i) => { if (light) light.visible = Boolean(seats[i]?.answered); });
       if (candidates) candidates.update(seats);
-      else if (!loadingCandidates && seats.some(Boolean)) {
+      else if (!loadingCandidates && mode === "tournament") {
         loadingCandidates = true;
         void import("./quizzshow-candidates").then(module => {
           if (disposed) return;

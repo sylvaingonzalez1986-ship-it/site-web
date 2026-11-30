@@ -1,0 +1,310 @@
+{
+  "date": "2026-11-28",
+  "navigateur": "Chrome/158.0.8127.37",
+  "cible": "http://localhost:3000",
+  "parcours": [
+    {
+      "largeur": 390,
+      "hauteur": 844,
+      "tactile": true,
+      "accueil": {
+        "reference": "Caramelo",
+        "cartes": 4,
+        "precedent": {
+          "active": "Voir Caramelo",
+          "focus": true,
+          "offset": 400,
+          "delta": 0
+        },
+        "retour": {
+          "active": "Voir Caramelo",
+          "focus": true,
+          "offset": 400,
+          "delta": 0
+        },
+        "apresFicheSuivante": {
+          "active": "Voir Caramelo",
+          "focus": true,
+          "offset": 400,
+          "delta": 0
+        }
+      },
+      "marche": {
+        "reference": "Skunk",
+        "cartes": 4,
+        "precedent": {
+          "active": "Voir Skunk",
+          "focus": true,
+          "offset": 400,
+          "delta": 0
+        },
+        "retour": {
+          "active": "Voir Skunk",
+          "focus": true,
+          "offset": 400,
+          "delta": 0
+        },
+        "filtres": {
+          "hidden": false,
+          "pressed": [
+            "Toutes les catégories",
+            "Greenhouse"
+          ]
+        },
+        "clicsConsecutifs": {
+          "afterNeighbors": {
+            "query": "?selection=neighbors",
+            "neighborsPressed": "false",
+            "filtersExpanded": "false"
+          },
+          "afterFilters": {
+            "query": "?selection=neighbors&filtres=ouverts",
+            "neighborsPressed": "false",
+            "filtersExpanded": "false"
+          }
+        }
+      },
+      "producteur": {
+        "before": {
+          "id": "producer-1773869866555-1494",
+          "label": "Découvrir la fiche de La Vaca Del Diablo",
+          "offset": 206
+        },
+        "opened": {
+          "label": "Fiche producteur La Vaca Del Diablo",
+          "url": "/boutique?selection=all&producteur=producer-1773869866555-1494",
+          "focusInside": true,
+          "cards": 2
+        },
+        "closed": {
+          "url": "/boutique",
+          "focus": true,
+          "delta": 0
+        }
+      }
+    },
+    {
+      "largeur": 1440,
+      "hauteur": 900,
+      "tactile": false,
+      "accueil": {
+        "reference": "Caramelo",
+        "cartes": 4,
+        "precedent": {
+          "active": "Voir Caramelo",
+          "focus": true,
+          "offset": 428,
+          "delta": 0
+        },
+        "retour": {
+          "active": "Voir Caramelo",
+          "focus": true,
+          "offset": 428,
+          "delta": 0
+        },
+        "apresFicheSuivante": {
+          "active": "Voir Caramelo",
+          "focus": true,
+          "offset": 428,
+          "delta": 0
+        }
+      },
+      "marche": {
+        "reference": "Skunk",
+        "cartes": 4,
+        "precedent": {
+          "active": "Voir Skunk",
+          "focus": true,
+          "offset": 428,
+          "delta": 0
+        },
+        "retour": {
+          "active": "Voir Skunk",
+          "focus": true,
+          "offset": 428,
+          "delta": 0
+        },
+        "filtres": {
+          "hidden": false,
+          "pressed": [
+            "Toutes les catégories",
+            "Greenhouse"
+          ]
+        },
+        "clicsConsecutifs": {
+          "afterNeighbors": {
+            "query": "?selection=neighbors",
+            "neighborsPressed": "false",
+            "filtersExpanded": "false"
+          },
+          "afterFilters": {
+            "query": "?selection=neighbors&filtres=ouverts",
+            "neighborsPressed": "false",
+            "filtersExpanded": "false"
+          }
+        }
+      },
+      "producteur": {
+        "before": {
+          "id": "producer-1773869866555-1494",
+          "label": "Découvrir la fiche de La Vaca Del Diablo",
+          "offset": 233
+        },
+        "opened": {
+          "label": "Fiche producteur La Vaca Del Diablo",
+          "url": "/boutique?selection=all&producteur=producer-1773869866555-1494",
+          "focusInside": true,
+          "cards": 2
+        },
+        "closed": {
+          "url": "/boutique",
+          "focus": true,
+          "delta": 0
+        }
+      }
+    }
+  ],
+  "relecturePageshowAvecImageRetardee": [
+    {
+      "width": 1440,
+      "height": 900,
+      "before": {
+        "id": "shop-card-market-product-1788596868038",
+        "index": 3,
+        "y": 428
+      },
+      "after": {
+        "index": 0,
+        "y": 428,
+        "focus": true
+      },
+      "stable": {
+        "index": 0,
+        "y": 428,
+        "focus": true
+      },
+      "completedImages": 1,
+      "missing": {
+        "title": "Produits des voisins",
+        "url": "/boutique?selection=neighbors&culture=greenhouse"
+      },
+      "respected": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "before": {
+        "id": "shop-card-market-product-1788596868038",
+        "index": 3,
+        "y": 400
+      },
+      "after": {
+        "index": 0,
+        "y": 399,
+        "focus": true
+      },
+      "stable": {
+        "index": 0,
+        "y": 399,
+        "focus": true
+      },
+      "completedImages": 1,
+      "missing": {
+        "title": "Produits des voisins",
+        "url": "/boutique?selection=neighbors&culture=greenhouse"
+      },
+      "respected": true
+    }
+  ],
+  "gestesMobiles": {
+    "navigateur": "Chrome/158.0.8127.37",
+    "cible": "http://localhost:3000",
+    "viewport": "390 × 844, tactile",
+    "erreurs": [],
+    "fleur": {
+      "id": "shop-card-market-product-1775333841673",
+      "nom": "Small Bud Mix",
+      "tarif": "1,00 € / g  TTC"
+    },
+    "cibleZoom": {
+      "cible": "BUTTON",
+      "surLeBouton": true
+    },
+    "zoom": {
+      "libelle": "Photo de Small Bud Mix",
+      "imageChargee": true
+    },
+    "panier": {
+      "ligne": "Quantite Small Bud Mix",
+      "quantite": "1",
+      "recapitulatif": "LE RÉCAPITULATIF  TA COMMANDE Total panier 1,00 € TTC LIVRAISON: DOMICILE Les frais sont calculés selon le mode de livraison choisi."
+    },
+    "autresZooms": [
+      {
+        "nom": "Legendary Platinium",
+        "imageChargee": true
+      }
+    ],
+    "imagesEchouees": [],
+    "variantes": {
+      "cartes": 0
+    },
+    "bretagne": {
+      "url": "/boutique?selection=regions&region=Bretagne",
+      "produits": 9,
+      "premier": "Small Bud Mix"
+    }
+  },
+  "buildFinalLocal": [
+    {
+      "width": 1440,
+      "height": 900,
+      "before": {
+        "id": "shop-card-market-product-1788596868038",
+        "index": 3,
+        "y": 428
+      },
+      "after": {
+        "index": 0,
+        "y": 428,
+        "focus": true
+      },
+      "stable": {
+        "index": 0,
+        "y": 428,
+        "focus": true
+      },
+      "completedImages": 1,
+      "missing": {
+        "title": "Produits des voisins",
+        "url": "/boutique?selection=neighbors&culture=greenhouse"
+      },
+      "respected": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "before": {
+        "id": "shop-card-market-product-1788596868038",
+        "index": 3,
+        "y": 400
+      },
+      "after": {
+        "index": 0,
+        "y": 399,
+        "focus": true
+      },
+      "stable": {
+        "index": 0,
+        "y": 399,
+        "focus": true
+      },
+      "completedImages": 1,
+      "missing": {
+        "title": "Produits des voisins",
+        "url": "/boutique?selection=neighbors&culture=greenhouse"
+      },
+      "respected": true
+    }
+  ]
+}

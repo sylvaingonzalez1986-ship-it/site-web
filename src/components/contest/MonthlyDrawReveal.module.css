@@ -1,0 +1,130 @@
+.dialog:global([data-app-dialog]) {
+  width: min(460px, calc(100vw - 16px));
+  border-image-source: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp"));
+}
+
+.header h2 { margin: 0; font: inherit; }
+.body { padding: 10px clamp(8px, 4vw, 22px) 13px; }
+.stage {
+  --coin-size: clamp(110px, 20dvh, 156px);
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  height: calc(var(--coin-size) + 52px);
+  perspective: 630px;
+}
+
+.flight { position: relative; z-index: 1; transform-style: preserve-3d; }
+.coin {
+  position: relative;
+  width: var(--coin-size);
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  transform: rotateX(7deg) rotateY(-12deg) rotateZ(-8deg);
+}
+
+.face, .edge { position: absolute; inset: 0; border-radius: 50%; }
+.face {
+  display: grid;
+  place-items: center;
+  border: 2px solid #55391b;
+  background: radial-gradient(circle at 34% 26%, #ffebac, transparent 48%), linear-gradient(148deg, #f8d77f, #d59238 68%, #a66329);
+  box-shadow: inset 0 0 0 4px #f9d783, inset 0 0 0 6px #9a5c2a, inset 0 0 0 9px #f5ce70;
+  backface-visibility: hidden;
+}
+
+.face::before {
+  position: absolute;
+  inset: 12px;
+  border: 1px dashed #7e4c24;
+  border-radius: 50%;
+  content: "";
+}
+
+.front { transform: translateZ(6px); }
+.back { transform: rotateY(180deg) translateZ(6px); }
+.edge { border: 2px solid #644323; background: repeating-conic-gradient(#945c28 0 3deg, #d49b50 3deg 6deg); }
+.edge[data-layer="1"] { transform: translateZ(-5px); }
+.edge[data-layer="3"] { transform: translateZ(5px); }
+.mark {
+  width: 61%;
+  aspect-ratio: 1;
+  background: linear-gradient(160deg, #5f381d, #855626);
+  mask: url("/les-chanvriers-bretons-logo.png") center / contain no-repeat;
+}
+
+.face strong {
+  z-index: 1;
+  font: 900 clamp(28px, calc(var(--coin-size) / 3), 49px)/1 var(--font-display), Impact, sans-serif;
+  text-shadow: 0 1px #fff0bb;
+}
+
+.won { color: #173c2e; }
+.face .lost { color: #58371f; font-size: clamp(23px, calc(var(--coin-size) / 4.1), 38px); }
+.shadow {
+  position: absolute;
+  top: calc(50% + var(--coin-size) * .46);
+  width: calc(var(--coin-size) * 1.14);
+  height: 23px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #3e29185c, transparent 72%);
+}
+
+.stage[data-phase="spinning"] .flight { animation: flip-flight 3.2s cubic-bezier(.27,.57,.53,.98) both; }
+.stage[data-phase="spinning"] .coin { animation: flip-turn 3.2s cubic-bezier(.18,.59,.56,1) both; }
+.stage[data-phase="spinning"] .shadow { animation: flip-shadow 3.2s ease-out both; }
+.stage[data-phase="result"] .coin { transform: rotateX(5deg) rotateY(-5deg); }
+
+@keyframes flip-flight {
+  0%, 100% { transform: translateY(0); }
+  24% { transform: translateY(-30px) scale(1.07); }
+  56% { transform: translateY(2px); }
+  73% { transform: translateY(-10px); }
+  90% { transform: translateY(1px); }
+}
+
+@keyframes flip-turn {
+  from { transform: rotateX(7deg) rotateY(-12deg) rotateZ(-8deg); }
+  42% { transform: rotateX(24deg) rotateY(1000deg) rotateZ(10deg); }
+  to { transform: rotateX(5deg) rotateY(1435deg) rotateZ(0deg); }
+}
+
+@keyframes flip-shadow { 24% { transform: scale(.65); opacity: .55; } 73% { transform: scale(.88); opacity: .85; } }
+.sparkles { position: absolute; inset: 0; pointer-events: none; }
+.sparkles i {
+  position: absolute;
+  width: 13px;
+  aspect-ratio: 1;
+  background: #87571d;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: glint 650ms ease-out both;
+}
+.sparkles i:nth-child(1) { top: 16%; left: 24%; }
+.sparkles i:nth-child(2) { top: 27%; right: 23%; animation-delay: 50ms; }
+.sparkles i:nth-child(3) { top: 67%; left: 23%; animation-delay: 100ms; }
+.sparkles i:nth-child(4) { top: 70%; right: 24%; animation-delay: 150ms; }
+@keyframes glint { 0%, 100% { opacity: 0; transform: scale(.4); } 38% { opacity: 1; transform: scale(1.1); } }
+
+.result { display: grid; justify-items: center; gap: 7px; text-align: center; }
+.message { margin: 0 0 3px; font-size: clamp(14px, 4vw, 17px); font-weight: 750; line-height: 1.45; }
+.action, .rules { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; }
+.action {
+  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+  padding: 8px 18px;
+  border: 2px solid transparent;
+  border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
+  background: transparent;
+  box-shadow: none;
+  color: #fff1d6;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rules { padding-inline: 8px; color: #244835; font-size: 13px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.result :focus-visible { outline: 3px solid #173c2e; outline-offset: 3px; }
+@media (hover: hover) { .action:hover { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .body { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); align-items: center; }
+  .stage { --coin-size: clamp(74px, 30dvh, 116px); height: calc(var(--coin-size) + 38px); }
+}
+@media (prefers-reduced-motion: reduce) { .stage *, .stage[data-phase="spinning"] * { animation: none; } }

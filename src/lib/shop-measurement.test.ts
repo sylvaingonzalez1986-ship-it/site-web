@@ -68,6 +68,14 @@ describe("shop measurement preview", () => {
     after.set("culture", "outdoor");
     expect(getShopListFilters(before)).not.toEqual(getShopListFilters(after));
   });
+
+  it("distinguishes the global Market default from the explicit house selection", () => {
+    expect(getShopListFilters(new URLSearchParams()).selection).toBe("all");
+    expect(getShopListFilters(new URLSearchParams("selection=all")).selection).toBe("all");
+    expect(getShopListFilters(new URLSearchParams("selection=products")).selection).toBe("products");
+    expect(getShopListFilters(new URLSearchParams("culture=greenhouse")).selection).toBe("products");
+    expect(getShopListFilters(new URLSearchParams("selection=unknown&culture=greenhouse")).selection).toBe("all");
+  });
 });
 
 describe("Vercel Analytics URL filtering", () => {

@@ -1,0 +1,259 @@
+{
+  "browser": "Chrome/158.0.8127.37",
+  "setup": "Une page Chromium. Démarrage Vite et cache navigateur chauffés sur les deux ports avant les mesures. Jour 1, 12 h, zoom initial. Émulation tactile à DPR 1. Trois essais par variante dans un ordre alterné.",
+  "trials": [
+    {
+      "stage": "avant",
+      "viewport": "bureau",
+      "readyMs": 2328,
+      "fps": 60.182294918217,
+      "p95Ms": 17.5,
+      "maxMs": 18.2,
+      "above50Ms": 0,
+      "submitP95Ms": 4.3,
+      "drawCalls": 227,
+      "triangles": 518015,
+      "textures": 14,
+      "buffer": [
+        1440,
+        798
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "apres",
+      "viewport": "bureau",
+      "readyMs": 2268,
+      "fps": 60.152252589541995,
+      "p95Ms": 17.5,
+      "maxMs": 18.1,
+      "above50Ms": 0,
+      "submitP95Ms": 5.4,
+      "drawCalls": 229,
+      "triangles": 517547,
+      "textures": 14,
+      "buffer": [
+        1440,
+        798
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "apres",
+      "viewport": "bureau",
+      "readyMs": 2743,
+      "fps": 56.35769681562453,
+      "p95Ms": 32.3,
+      "maxMs": 34.5,
+      "above50Ms": 0,
+      "submitP95Ms": 7.4,
+      "drawCalls": 229,
+      "triangles": 517547,
+      "textures": 14,
+      "buffer": [
+        1440,
+        798
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "avant",
+      "viewport": "bureau",
+      "readyMs": 4188,
+      "fps": 57.400983303929024,
+      "p95Ms": 21,
+      "maxMs": 23.3,
+      "above50Ms": 0,
+      "submitP95Ms": 5.4,
+      "drawCalls": 227,
+      "triangles": 518015,
+      "textures": 14,
+      "buffer": [
+        1440,
+        798
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "avant",
+      "viewport": "bureau",
+      "readyMs": 3083,
+      "fps": 59.65604173431291,
+      "p95Ms": 18.7,
+      "maxMs": 36.1,
+      "above50Ms": 0,
+      "submitP95Ms": 6.9,
+      "drawCalls": 227,
+      "triangles": 518015,
+      "textures": 14,
+      "buffer": [
+        1440,
+        798
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "apres",
+      "viewport": "bureau",
+      "readyMs": 2313,
+      "fps": 60.12974051896207,
+      "p95Ms": 17.2,
+      "maxMs": 17.5,
+      "above50Ms": 0,
+      "submitP95Ms": 3.6,
+      "drawCalls": 229,
+      "triangles": 517547,
+      "textures": 14,
+      "buffer": [
+        1440,
+        798
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "avant",
+      "viewport": "mobile",
+      "readyMs": 2126,
+      "fps": 29.95581517268724,
+      "p95Ms": 34,
+      "maxMs": 67.2,
+      "above50Ms": 1,
+      "submitP95Ms": 4.1,
+      "drawCalls": 227,
+      "triangles": 516615,
+      "textures": 14,
+      "buffer": [
+        390,
+        708
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "apres",
+      "viewport": "mobile",
+      "readyMs": 2710,
+      "fps": 30.17832647462277,
+      "p95Ms": 33.9,
+      "maxMs": 35,
+      "above50Ms": 0,
+      "submitP95Ms": 4.2,
+      "drawCalls": 229,
+      "triangles": 516147,
+      "textures": 14,
+      "buffer": [
+        390,
+        708
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "apres",
+      "viewport": "mobile",
+      "readyMs": 2851,
+      "fps": 29.943108094664755,
+      "p95Ms": 34.6,
+      "maxMs": 35.5,
+      "above50Ms": 0,
+      "submitP95Ms": 4.6,
+      "drawCalls": 229,
+      "triangles": 516147,
+      "textures": 14,
+      "buffer": [
+        390,
+        708
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "avant",
+      "viewport": "mobile",
+      "readyMs": 1651,
+      "fps": 30.133233719337568,
+      "p95Ms": 34,
+      "maxMs": 35.2,
+      "above50Ms": 0,
+      "submitP95Ms": 3.6,
+      "drawCalls": 227,
+      "triangles": 516615,
+      "textures": 14,
+      "buffer": [
+        390,
+        708
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "avant",
+      "viewport": "mobile",
+      "readyMs": 2003,
+      "fps": 30.097256423672288,
+      "p95Ms": 34.3,
+      "maxMs": 35,
+      "above50Ms": 0,
+      "submitP95Ms": 3,
+      "drawCalls": 227,
+      "triangles": 516615,
+      "textures": 14,
+      "buffer": [
+        390,
+        708
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    },
+    {
+      "stage": "apres",
+      "viewport": "mobile",
+      "readyMs": 1803,
+      "fps": 30.21525245960392,
+      "p95Ms": 33.9,
+      "maxMs": 35.1,
+      "above50Ms": 0,
+      "submitP95Ms": 3.5,
+      "drawCalls": 229,
+      "triangles": 516147,
+      "textures": 14,
+      "buffer": [
+        390,
+        708
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageBytes": 0,
+      "images": 20
+    }
+  ],
+  "errors": [],
+  "failedResources": [
+    {
+      "port": "36775",
+      "pathname": "/favicon.ico",
+      "status": 404
+    },
+    {
+      "port": "36779",
+      "pathname": "/favicon.ico",
+      "status": 404
+    }
+  ]
+}

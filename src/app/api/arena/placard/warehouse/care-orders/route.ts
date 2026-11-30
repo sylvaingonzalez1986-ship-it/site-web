@@ -1,0 +1,76 @@
+import { NextResponse } from "next/server";
+import { readRequestBody } from "@/lib/body-size-guard";
+import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
+import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
+import { KQ_WAREHOUSE_CARE_ACCOUNT_HEADER, KQ_WAREHOUSE_CARE_SETPOINT, type KqWarehouseCareCommand } from "@/lib/kanab-quest-warehouse-care";
+import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
+import { getKqWarehouseCare } from "@/lib/supabase/kanab-quest-warehouse-care-backend";
+
+export const runtime = "nodejs";
+const headers = { "Cache-Control": "private, no-store, max-age=0" };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const validId = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 80;
+const validUuid = (value: unknown): value is string => typeof value === "string" && uuid.test(value);
+const validZones = (value: unknown): value is string[] => Array.isArray(value)
+  && value.length > 0 && value.length <= 52 && value.every(validId) && new Set(value).size === value.length;
+
+function readCommand(value: unknown): KqWarehouseCareCommand | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  const { action, kind, zoneIds, requestKey, expectedQuoteKey, missionId, direction, zoneId, targetPercent, stationId, enabled } = body;
+  const careKind = kind === "water" || kind === "nutrition";
+  if (action === "quote") return careKind && validZones(zoneIds) ? { action, kind, zoneIds } : null;
+  if (!validUuid(requestKey)) return null;
+  switch (action) {
+    case "enqueue":
+      return careKind && validZones(zoneIds) && typeof expectedQuoteKey === "string" && /^[a-f0-9]{32}$/.test(expectedQuoteKey)
+        ? { action, kind, zoneIds, requestKey, expectedQuoteKey } : null;
+    case "cancel":
+      return validUuid(missionId) ? { action, missionId, requestKey } : null;
+    case "reorder":
+      return validUuid(missionId) && (direction === "up" || direction === "down") ? { action, missionId, direction, requestKey } : null;
+    case "setpoint":
+      return validId(zoneId) && typeof targetPercent === "number" && Number.isInteger(targetPercent)
+        && targetPercent >= KQ_WAREHOUSE_CARE_SETPOINT.min && targetPercent <= KQ_WAREHOUSE_CARE_SETPOINT.max
+        ? { action, zoneId, targetPercent, requestKey } : null;
+    case "station":
+      return validId(stationId) && validId(zoneId) && typeof enabled === "boolean" ? { action, stationId, zoneId, enabled, requestKey } : null;
+    default: return null;
+  }
+}
+
+async function handle(request?: Request) {
+  if (!await isKqGameRequestEnabled()) return NextResponse.json({ error: "Introuvable." }, { status: 404, headers });
+  const session = await getCurrentCustomerSessionByBackend("identity");
+  if (!session) return NextResponse.json({ error: "Non autorisé." }, { status: 401, headers });
+  const scoped = { ...headers, [KQ_WAREHOUSE_CARE_ACCOUNT_HEADER]: session.customerId };
+  const expected = request?.headers.get(KQ_WAREHOUSE_CARE_ACCOUNT_HEADER);
+  if (expected != null && expected !== session.customerId) {
+    return NextResponse.json({ error: "Le compte a changé. Relis la file du compte connecté." }, { status: 409, headers: scoped });
+  }
+  try {
+    let command: KqWarehouseCareCommand | undefined;
+    if (request) {
+      const ip = getRequestIp(request);
+      const key = `kq_warehouse_care:${session.customerId}:${ip}`;
+      const rate = await hitRateLimit({ key, windowSeconds: 60, maxHits: 30 });
+      if (!rate.allowed) {
+        logRateLimitRejection({ endpoint: "POST /api/arena/placard/warehouse/care-orders", key, ip, retryAfterSeconds: rate.retryAfterSeconds, maxHits: 30, windowSeconds: 60 });
+        return NextResponse.json({ error: "Trop de demandes. Réessaie dans un instant." }, { status: 429, headers: { ...scoped, "Retry-After": String(rate.retryAfterSeconds) } });
+      }
+      const bounded = await readRequestBody(request);
+      if (!bounded.ok) return bounded.response;
+      const received = readCommand(await bounded.body.json().catch(() => null));
+      if (!received) return NextResponse.json({ error: "Demande de soin invalide." }, { status: 400, headers: scoped });
+      command = received;
+    }
+    return NextResponse.json(await getKqWarehouseCare(session.customerId, command), { headers: scoped });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "[supabase]";
+    if (message.startsWith("[supabase")) return NextResponse.json({ error: "Suivi des soins momentanément indisponible." }, { status: 503, headers: scoped });
+    return NextResponse.json({ error: message }, { status: 409, headers: scoped });
+  }
+}
+
+export async function GET() { return handle(); }
+export async function POST(request: Request) { return handle(request); }

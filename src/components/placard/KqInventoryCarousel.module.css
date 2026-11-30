@@ -1,7 +1,12 @@
 .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; color: #172923; font-size: .78rem; }
 .toolbar nav { display: flex; flex-wrap: wrap; gap: 6px; }
 .toolbar button { min-height: 44px; padding: 8px 12px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #172923; cursor: pointer; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.toolbar button[aria-pressed="true"] { color: #172923; border-color: transparent; box-shadow: none; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; }
+.toolbar button[aria-pressed="true"] { color: #fff5dc; font-weight: 800; --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); }
+.toolbar button[aria-pressed="true"] b { color: #172923; }
+.toolbar button:active:not(:disabled), .quantity button:active:not(:disabled) { color: #fff5dc; --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); }
+@media (hover: hover) {
+  .toolbar button:not([aria-pressed="true"], :disabled, :active):hover, .quantity button:not(:disabled, :active):hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+}
 .card > .artwork { position: relative; display: block; width: 100%; padding: 0; margin: 0 0 12px; border: 0; background: transparent; color: #172923; border-radius: 10px; overflow: hidden; }
 .card > .artwork:hover { background: transparent; }
 .artwork img { display: block; width: 100%; height: auto; }

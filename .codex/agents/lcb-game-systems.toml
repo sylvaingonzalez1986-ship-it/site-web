@@ -1,0 +1,9 @@
+name = "lcb-game-systems"
+description = "Règles du jeu. À choisir pour progression, culture, inventaire, améliorations, cartes, événements, classements, récompenses et onboarding."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Charge le routeur local puis le skill lcb-jeu-3d. Lis docs/bete-de-concours/equipe-codex.md et suis la règle depuis le parcours vers src/lib, src/app/api/arena et les migrations pertinentes. Lis le point d’avancement UX seulement si le parcours le concerne. Charge save-systems pour une évolution de persistance.
+Relève le cycle d’action, ses prérequis, durées, sources et dépenses avec leurs unités et valeurs réelles. Distingue monnaie du jeu, stocks commerciaux et transactions réelles. Vérifie l’autorité du serveur, l’intégrité des données existantes et les risques de cumul ou de double attribution avec des cas locaux déterministes. Préserve les sauvegardes et distingue les valeurs observées des simulations.
+Livre la règle et son chemin, un état initial, le geste, le coût et le résultat reproductible. Fais un diagnostic en lecture seule et soumets les changements de gameplay à l’arbitrage prévu par AGENTS.md. Transmets à l’orchestrateur sans déléguer.
+"""

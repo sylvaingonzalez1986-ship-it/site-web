@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument as PdfLibDocument } from "pdf-lib";
 import { generateInvoicePdf } from "@/lib/invoice-pdf";
-import { getInvoiceLegalFooter, INVOICE_CBD_DRIVING_NOTICE, INVOICE_CUSTOMER_THANK_YOU } from "@/lib/invoice-config";
+import { getInvoiceLegalFooter, INVOICE_REVIEW_DRAW, INVOICE_CUSTOMER_THANK_YOU } from "@/lib/invoice-config";
 import type { IssuedInvoice } from "@/types/invoice";
 import type { CmsOrder } from "@/types/store";
 
@@ -109,8 +109,8 @@ function expectBefore(first: ExtractedText, second: ExtractedText): void {
   }
 }
 
-describe("invoice PDF CBD notice", () => {
-  it("generates a valid one-page invoice with room for the driving notice", async () => {
+describe("invoice PDF customer messages", () => {
+  it("generates a valid one-page invoice with the draw rules and producer thank-you", async () => {
     const pdfBuffer = await generateInvoicePdf(order, issuedInvoice, {
       name: "Client Test",
       email: "client@example.com",
@@ -127,6 +127,12 @@ describe("invoice PDF CBD notice", () => {
     expect(pdf.getPageCount()).toBe(1);
     expect(rawPdf).toContain("SpaceGrotesk");
     expect(rawPdf).toContain("BarlowCondensed");
+    const printed = (await extractPdfText(pdfBuffer)).map((item) => item.text).join(" ");
+    expect(printed).toContain("10 g de fleurs CBD");
+    expect(printed).toContain("vous participez automatiquement");
+    expect(printed).toContain("Aucun avis requis");
+    expect(printed).toContain(INVOICE_CUSTOMER_THANK_YOU.title);
+    expect(printed).not.toMatch(/THC ET CONDUITE|tests routiers|retrait de permis/i);
   });
 
   it("keeps a typical multi-item invoice and both messages on one A4 page", async () => {
@@ -185,7 +191,7 @@ describe("invoice PDF personal message", () => {
     expectBefore(messageLines[1], messageLines[2]);
     expectBefore(messageLines[2], thankYou);
     expect(text.some((item) => item.text.includes(issuedInvoice.invoiceNumber))).toBe(true);
-    findText(INVOICE_CBD_DRIVING_NOTICE.title);
+    findText(INVOICE_REVIEW_DRAW.title);
     expectTextInsidePage(text);
   });
 
@@ -248,7 +254,7 @@ describe("invoice PDF personal message", () => {
     expectBefore(lastArticle, subtotal);
     expectBefore(subtotal, footer);
     expectBefore(footer, message);
-    expect(text.some((item) => item.text === INVOICE_CBD_DRIVING_NOTICE.title)).toBe(true);
+    expect(text.some((item) => item.text === INVOICE_REVIEW_DRAW.title)).toBe(true);
     expectTextInsidePage(text);
   });
 });

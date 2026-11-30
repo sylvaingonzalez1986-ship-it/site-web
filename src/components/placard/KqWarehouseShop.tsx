@@ -15,6 +15,7 @@ import { isKqWarehouseStationCode, KQ_WAREHOUSE_STATIONS } from "@/lib/kanab-que
 import { KQ_ENTRANCE_AIRLOCK_PREVENTION_PERCENT } from "@/lib/kanab-quest-warehouse-preparations";
 import { getKqWarehouseAirRange } from "@/lib/kanab-quest-warehouse-air";
 import { KqChapterHeading } from "./KqChapterHeading";
+import { hasWarehouseEquipmentModel, WarehouseEquipmentIllustration } from "./KqGrowRoomEquipmentOverlay";
 import styles from "./KqWarehouseShop.module.css";
 import { KqWarehouseSupplies } from "./KqWarehouseSupplies";
 import KqWarehouseSecurity from "./KqWarehouseSecurity";
@@ -237,8 +238,10 @@ export function KqWarehouseShop({
           return <article className={styles.product} key={product.code} tabIndex={-1} data-warehouse-shop-product={product.code}
             data-tier={product.tier} data-chosen={chosen} data-targeted={targetedCode === product.code || undefined}>
             {artwork && <div className={styles.productArt}>
-              <Image src={artwork.src} alt="" width={512} height={512} sizes="(max-width: 740px) 160px, 128px"
-                className={styles.productImage} data-warehouse-product-artwork={product.code} />
+              {hasWarehouseEquipmentModel(product.code)
+                ? <WarehouseEquipmentIllustration code={product.code} className={styles.productImage} />
+                : <Image src={artwork.src} alt="" width={512} height={512} sizes="(max-width: 740px) 160px, 128px"
+                  className={styles.productImage} data-warehouse-product-artwork={product.code} />}
             </div>}
             <div className={styles.productHeading}>
               {!handlingCode && !isAirlock && !zoneDevice && <small>{KQ_WAREHOUSE_TIERS.find(tier => tier.code === product.tier)?.label}</small>}

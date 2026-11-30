@@ -1,0 +1,130 @@
+[
+  {
+    "id": "hemp-q2-b01-panama-ace-terpinolene-nearly-half-profile",
+    "decision": "reformuler",
+    "reason": "Faire interpréter le dénominateur du profil au lieu de demander une valeur de mémoire.",
+    "patch": {
+      "prompt": "Un tableau répartit les terpènes mesurés dans une fleur. Le terpinolène compte pour 50 %. Que représente ce pourcentage ?",
+      "options": [
+        "La moitié de la masse de la fleur",
+        "La moitié des cannabinoïdes mesurés",
+        "La moitié des terpènes de ce tableau",
+        "La moitié de l’eau de la fleur"
+      ],
+      "explanation": "Le tableau compare les terpènes entre eux. Si on pesait la fleur entière, on compterait aussi l’eau, les fibres et bien d’autres constituants. La proportion aurait alors un autre dénominateur."
+    }
+  },
+  {
+    "id": "hemp-q2-ra01-thc-itself-odorless",
+    "decision": "reformuler",
+    "reason": "La formulation mélangeait la molécule isolée et la fleur entière.",
+    "patch": {
+      "prompt": "À température ambiante, quelle odeur le THC pur dégage-t-il ?",
+      "options": [
+        "Une odeur de résine",
+        "Une odeur de citron",
+        "Une odeur soufrée",
+        "Aucune odeur caractéristique"
+      ]
+    }
+  },
+  {
+    "id": "hemp-molecules-gpp",
+    "decision": "reformuler",
+    "reason": "Le terme « alimente » admettait aussi un précurseur en amont.",
+    "patch": {
+      "prompt": "Un monoterpène compte dix carbones. Quel composé à dix carbones les enzymes du chanvre utilisent-elles directement pour le former ?"
+    }
+  },
+  {
+    "id": "hemp-molecules-fpp",
+    "decision": "reformuler",
+    "reason": "Un précurseur peut être direct ou indirect. Préciser le rôle demandé.",
+    "patch": {
+      "prompt": "Quel composé à quinze carbones sert directement de point de départ à de nombreux sesquiterpènes du chanvre ?"
+    }
+  },
+  {
+    "id": "hemp-en-2-09",
+    "decision": "reformuler",
+    "reason": "Un mot courant à reconnaître ne nécessite pas une étape intermédiaire.",
+    "patch": {
+      "level": 1
+    }
+  },
+  {
+    "id": "hemp-q2-a01-medical-mass-miel",
+    "decision": "désactiver",
+    "reason": "Comparer la douceur à un aliment précis répète le geste déjà couvert par Solomatic."
+  },
+  {
+    "id": "hemp-q2-a01-canna-cheese-profil-sale",
+    "decision": "désactiver",
+    "reason": "Retrouver une paire de mets de la fiche Mephisto est une devinette sans la fiche."
+  },
+  {
+    "id": "hemp-q2-a01-thumper-profil-aromatique",
+    "decision": "désactiver",
+    "reason": "Quatre bouquets de catalogue arbitraires, sans indice sensoriel fourni."
+  },
+  {
+    "id": "hemp-q2-a01-charlotte-angel-aromes",
+    "decision": "désactiver",
+    "reason": "Nouvelle liste commerciale de quatre arômes à restituer."
+  },
+  {
+    "id": "hemp-q2-a01-auto-angel-parent-aromes",
+    "decision": "désactiver",
+    "reason": "Comparaison entre deux fiches absentes ; seule la clé donne une troisième note."
+  },
+  {
+    "id": "hemp-q2-b01-zamaldelica-ace-leading-monoterpenes",
+    "decision": "désactiver",
+    "reason": "Paire dominante d’un profil commercial à retenir, sans données de mesure."
+  },
+  {
+    "id": "hemp-q2-b04-erdpurt-colourful-fruity-bouquet",
+    "decision": "désactiver",
+    "reason": "Deviner les deux fruits d’une fiche commerciale à partir de la couleur du phénotype."
+  },
+  {
+    "id": "hemp-q2-b04-orient-express-main-monoterpenes",
+    "decision": "désactiver",
+    "reason": "Liste des monoterpènes d’une seule sélection sans le profil sous les yeux."
+  },
+  {
+    "id": "hemp-q2-b04-orient-express-nerolidol-sesquiterpenes",
+    "decision": "désactiver",
+    "reason": "Même sélection et même opération de rappel que la question sur ses monoterpènes."
+  },
+  {
+    "id": "hemp-q2-ra05-maui-waui-nirvana-tropical-aroma",
+    "decision": "désactiver",
+    "reason": "Nouvelle paire de fruits à mémoriser dans une notice de marque."
+  },
+  {
+    "id": "hemp-q2-rb06-power-plant-profil-boise",
+    "decision": "désactiver",
+    "reason": "Nouvelle liste commerciale de notes olfactives sans information à interpréter."
+  },
+  {
+    "id": "hemp-q2-rb06-chocolope-note-cafe",
+    "decision": "désactiver",
+    "reason": "La question demande un mot du catalogue de Chocolope parmi quatre odeurs également plausibles."
+  },
+  {
+    "id": "hemp-en-2-12",
+    "decision": "désactiver",
+    "reason": "Nom chimique long et attribution provisoire à une odeur, sans tableau fourni."
+  },
+  {
+    "id": "hemp-en-2-13",
+    "decision": "désactiver",
+    "reason": "Reconnaissance d’une identification provisoire entre quatre composés dont trois noms rares."
+  },
+  {
+    "id": "hemp-en-2-14",
+    "decision": "désactiver",
+    "reason": "Quatre noms de thiols presque identiques ; la question sur la famille soufrée enseigne déjà le phénomène."
+  }
+]

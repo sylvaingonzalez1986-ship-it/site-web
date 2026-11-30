@@ -38,6 +38,17 @@ export default function FidelitePage() {
         />
 
         <article className="cartoon-border bg-cream p-6">
+          <h2 className="font-display text-3xl text-ink">Tirage mensuel des clients</h2>
+          <p className="mt-3 text-sm text-charcoal">
+            Dès le 1er janvier 2027, une commande admissible payée dans les six mois calendaires précédant
+            la clôture te fait participer automatiquement, quel que soit ton palier. Aucun avis n’est requis.
+          </p>
+          <Link href="/reglement-jeu-promo#tirage-mensuel" className="mt-3 inline-block text-sm underline">
+            Consulter le règlement du tirage
+          </Link>
+        </article>
+
+        <article className="cartoon-border bg-cream p-6">
           <h2 className="font-display text-3xl text-ink">Aller plus loin</h2>
           <p className="mt-3 text-sm text-charcoal">
             Connecte-toi pour suivre ta progression en direct, tes points, ton palier actuel et

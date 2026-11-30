@@ -1,0 +1,68 @@
+[
+  {
+    "id": "hemp-q2-d05-cold-pressed-oil-may-be-filtered",
+    "decision": "corriger",
+    "reason": "Une opération ultérieure ne contredit pas forcément la méthode de pressage initiale.",
+    "patch": {
+      "prompt": "Dans leur étude sur l’huile de chanvre, quelle opération Lo Turco et ses collègues ont-ils appliquée à une partie de l’huile après pressage à froid ?"
+    }
+  },
+  {
+    "id": "hemp-q2-d-chenevis-saveur-noix",
+    "decision": "corriger",
+    "reason": "Une saveur appréciée ne constitue pas à elle seule un critère de qualité.",
+    "patch": {
+      "prompt": "Quelle saveur légère le guide agricole de l’Alberta décrit-il pour les graines de chanvre alimentaires ?"
+    }
+  },
+  {
+    "id": "hemp-q2-rm01-seed-essential-amino-acids-present",
+    "decision": "désactiver",
+    "reason": "Le profil complet des neuf acides aminés essentiels ne figure pas dans la référence rattachée."
+  },
+  {
+    "id": "hemp-q2-d04-kanepju-sviests-portable-work-provision",
+    "decision": "désactiver",
+    "reason": "Le contexte de consommation dans une notice déjà exploitée cinq fois exige un détail de mémoire."
+  },
+  {
+    "id": "hemp-q2-d04-kanepju-sviests-interwar-poverty-association",
+    "decision": "désactiver",
+    "reason": "Le même document et la même histoire alimentaire sont déjà exploités par la question sur le substitut du beurre."
+  },
+  {
+    "id": "hemp-q2-d-kanepju-sviests-lettonie",
+    "decision": "désactiver",
+    "reason": "Le pays est déjà donné dans des questions sur le geste et l’emploi de cette pâte."
+  },
+  {
+    "id": "hemp-q2-d04-kaddu-meethi-hemp-pumpkin-chutney",
+    "decision": "désactiver",
+    "reason": "Reconnaître un légume d’une seule recette sans description ni indice."
+  },
+  {
+    "id": "hemp-q2-d04-samogitia-hemp-food-regional-heritage",
+    "decision": "désactiver",
+    "reason": "Reconnaître deux noms puis leur attribuer une région sans indication."
+  },
+  {
+    "id": "hemp-q2-d04-siemieniotka-thickened-ground-millet",
+    "decision": "désactiver",
+    "reason": "La céréale d’une version précise de la soupe est indéductible sans recette."
+  },
+  {
+    "id": "hemp-q2-d04-spirgyne-linseed-alternative-to-hempseed",
+    "decision": "désactiver",
+    "reason": "La substitution d’une seule notice répète le rappel de recette."
+  },
+  {
+    "id": "hemp-seeds-edestine",
+    "decision": "désactiver",
+    "reason": "Le nombre de sous-unités sans dessin ni mesure est une devinette pour le public."
+  },
+  {
+    "id": "hemp-q2-rm02-seed-oil-beta-sitosterol",
+    "decision": "désactiver",
+    "reason": "Le stérol dominant est demandé sans profil de mesure ni information permettant la comparaison."
+  }
+]

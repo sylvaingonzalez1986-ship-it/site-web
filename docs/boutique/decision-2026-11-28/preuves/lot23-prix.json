@@ -1,0 +1,248 @@
+{
+  "navigateur": "Chrome/158.0.8127.37",
+  "cible": "Build Next local",
+  "ecrans": [
+    {
+      "largeur": 320,
+      "hauteur": 740,
+      "erreurs": [],
+      "produits": [
+        {
+          "nom": "Small Bud Mix",
+          "quantite1": "Sous-total produits 1,00 € TTC 1 g × 1,00 €/g",
+          "quantite2": "Sous-total produits 2,00 € TTC 2 g × 1,00 €/g",
+          "barreMobile": "2,00 € TTC",
+          "livraison": "Frais et délai d’expédition Estimation pour cette sélection en France métropolitaine, avant remises et avantages au panier. Point relais 4,90 € Total estimé 6,90 € TTC À domicile 6,90 € Total estimé 8,90 € TTC Point relais offert dès 89,00 € d’achats après remises. Expédition sous 3 jours ouvrés à titre indicatif après confirmation du paiement. Le transport s’ajoute à ce délai. Le panier confirme les modes disponibles et le montant selon l’adresse et tes avantages. Conditions de livraison",
+          "panier": {
+            "domicile": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 2,00 € TTC LIVRAISON: DOMICILE Les frais sont calculés selon le mode de livraison choisi. Plus que 87 EUR avant le point relais offert. Livraison 6,90 € Total estimé 8,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            },
+            "relais": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 2,00 € TTC LIVRAISON: POINT RELAIS Les frais sont calculés selon le mode de livraison choisi. Plus que 87 EUR avant le point relais offert. Livraison 4,90 € Total estimé 6,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            }
+          }
+        },
+        {
+          "nom": "Cake Brulée",
+          "quantite1": "Sous-total produits 4,00 € TTC 1 g × 4,00 €/g",
+          "quantite2": "Sous-total produits 8,00 € TTC 2 g × 4,00 €/g",
+          "barreMobile": "8,00 € TTC",
+          "livraison": "Frais et délai d’expédition Estimation pour cette sélection en France métropolitaine, avant remises et avantages au panier. Point relais 4,90 € Total estimé 12,90 € TTC À domicile 6,90 € Total estimé 14,90 € TTC Point relais offert dès 89,00 € d’achats après remises. Expédition sous 3 jours ouvrés à titre indicatif après confirmation du paiement. Le transport s’ajoute à ce délai. Le panier confirme les modes disponibles et le montant selon l’adresse et tes avantages. Conditions de livraison",
+          "panier": {
+            "domicile": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                },
+                {
+                  "nom": "Cake Brulée",
+                  "quantite": 2,
+                  "contenu": "FLEURS CAKE BRULÉE 4,00 € TTC 8,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 10,00 € TTC LIVRAISON: DOMICILE Les frais sont calculés selon le mode de livraison choisi. Plus que 79 EUR avant le point relais offert. Livraison 6,90 € Total estimé 16,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            },
+            "relais": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                },
+                {
+                  "nom": "Cake Brulée",
+                  "quantite": 2,
+                  "contenu": "FLEURS CAKE BRULÉE 4,00 € TTC 8,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 10,00 € TTC LIVRAISON: POINT RELAIS Les frais sont calculés selon le mode de livraison choisi. Plus que 79 EUR avant le point relais offert. Livraison 4,90 € Total estimé 14,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "largeur": 390,
+      "hauteur": 844,
+      "erreurs": [],
+      "produits": [
+        {
+          "nom": "Small Bud Mix",
+          "quantite1": "Sous-total produits 1,00 € TTC 1 g × 1,00 €/g",
+          "quantite2": "Sous-total produits 2,00 € TTC 2 g × 1,00 €/g",
+          "barreMobile": "2,00 € TTC",
+          "livraison": "Frais et délai d’expédition Estimation pour cette sélection en France métropolitaine, avant remises et avantages au panier. Point relais 4,90 € Total estimé 6,90 € TTC À domicile 6,90 € Total estimé 8,90 € TTC Point relais offert dès 89,00 € d’achats après remises. Expédition sous 3 jours ouvrés à titre indicatif après confirmation du paiement. Le transport s’ajoute à ce délai. Le panier confirme les modes disponibles et le montant selon l’adresse et tes avantages. Conditions de livraison",
+          "panier": {
+            "domicile": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 2,00 € TTC LIVRAISON: DOMICILE Les frais sont calculés selon le mode de livraison choisi. Plus que 87 EUR avant le point relais offert. Livraison 6,90 € Total estimé 8,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            },
+            "relais": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 2,00 € TTC LIVRAISON: POINT RELAIS Les frais sont calculés selon le mode de livraison choisi. Plus que 87 EUR avant le point relais offert. Livraison 4,90 € Total estimé 6,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            }
+          }
+        },
+        {
+          "nom": "Cake Brulée",
+          "quantite1": "Sous-total produits 4,00 € TTC 1 g × 4,00 €/g",
+          "quantite2": "Sous-total produits 8,00 € TTC 2 g × 4,00 €/g",
+          "barreMobile": "8,00 € TTC",
+          "livraison": "Frais et délai d’expédition Estimation pour cette sélection en France métropolitaine, avant remises et avantages au panier. Point relais 4,90 € Total estimé 12,90 € TTC À domicile 6,90 € Total estimé 14,90 € TTC Point relais offert dès 89,00 € d’achats après remises. Expédition sous 3 jours ouvrés à titre indicatif après confirmation du paiement. Le transport s’ajoute à ce délai. Le panier confirme les modes disponibles et le montant selon l’adresse et tes avantages. Conditions de livraison",
+          "panier": {
+            "domicile": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                },
+                {
+                  "nom": "Cake Brulée",
+                  "quantite": 2,
+                  "contenu": "FLEURS CAKE BRULÉE 4,00 € TTC 8,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 10,00 € TTC LIVRAISON: DOMICILE Les frais sont calculés selon le mode de livraison choisi. Plus que 79 EUR avant le point relais offert. Livraison 6,90 € Total estimé 16,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            },
+            "relais": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                },
+                {
+                  "nom": "Cake Brulée",
+                  "quantite": 2,
+                  "contenu": "FLEURS CAKE BRULÉE 4,00 € TTC 8,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 10,00 € TTC LIVRAISON: POINT RELAIS Les frais sont calculés selon le mode de livraison choisi. Plus que 79 EUR avant le point relais offert. Livraison 4,90 € Total estimé 14,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            }
+          }
+        }
+      ],
+      "catalogue": {
+        "fichesAvecChoixDeFormat": 0,
+        "rupture": {
+          "titre": "HEAVEN",
+          "quantite": null,
+          "panneau": "CHOISIR ET COMMANDER RUPTURE DE STOCK 📄 VOIR L'ANALYSE LABORATOIREComment lire ce document ?",
+          "sortie": null,
+          "barreVisible": false,
+          "largeurDocument": 390,
+          "largeurFenetre": 390,
+          "largeurPanneau": 315,
+          "largeurContenuPanneau": 315,
+          "ajout": {
+            "libelle": "RUPTURE DE STOCK",
+            "desactive": true
+          }
+        },
+        "quantiteMaxSmallBudMix": 16
+      }
+    },
+    {
+      "largeur": 1440,
+      "hauteur": 900,
+      "erreurs": [],
+      "produits": [
+        {
+          "nom": "Small Bud Mix",
+          "quantite1": "Sous-total produits 1,00 € TTC 1 g × 1,00 €/g",
+          "quantite2": "Sous-total produits 2,00 € TTC 2 g × 1,00 €/g",
+          "livraison": "Frais et délai d’expédition Estimation pour cette sélection en France métropolitaine, avant remises et avantages au panier. Point relais 4,90 € Total estimé 6,90 € TTC À domicile 6,90 € Total estimé 8,90 € TTC Point relais offert dès 89,00 € d’achats après remises. Expédition sous 3 jours ouvrés à titre indicatif après confirmation du paiement. Le transport s’ajoute à ce délai. Le panier confirme les modes disponibles et le montant selon l’adresse et tes avantages. Conditions de livraison",
+          "panier": {
+            "domicile": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 2,00 € TTC LIVRAISON: DOMICILE Les frais sont calculés selon le mode de livraison choisi. Plus que 87 EUR avant le point relais offert. Livraison 6,90 € Total estimé 8,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            },
+            "relais": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 2,00 € TTC LIVRAISON: POINT RELAIS Les frais sont calculés selon le mode de livraison choisi. Plus que 87 EUR avant le point relais offert. Livraison 4,90 € Total estimé 6,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            }
+          }
+        },
+        {
+          "nom": "Cake Brulée",
+          "quantite1": "Sous-total produits 4,00 € TTC 1 g × 4,00 €/g",
+          "quantite2": "Sous-total produits 8,00 € TTC 2 g × 4,00 €/g",
+          "livraison": "Frais et délai d’expédition Estimation pour cette sélection en France métropolitaine, avant remises et avantages au panier. Point relais 4,90 € Total estimé 12,90 € TTC À domicile 6,90 € Total estimé 14,90 € TTC Point relais offert dès 89,00 € d’achats après remises. Expédition sous 3 jours ouvrés à titre indicatif après confirmation du paiement. Le transport s’ajoute à ce délai. Le panier confirme les modes disponibles et le montant selon l’adresse et tes avantages. Conditions de livraison",
+          "panier": {
+            "domicile": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                },
+                {
+                  "nom": "Cake Brulée",
+                  "quantite": 2,
+                  "contenu": "FLEURS CAKE BRULÉE 4,00 € TTC 8,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 10,00 € TTC LIVRAISON: DOMICILE Les frais sont calculés selon le mode de livraison choisi. Plus que 79 EUR avant le point relais offert. Livraison 6,90 € Total estimé 16,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            },
+            "relais": {
+              "lignes": [
+                {
+                  "nom": "Small Bud Mix",
+                  "quantite": 2,
+                  "contenu": "FLEURS SMALL BUD MIX 1,00 € TTC 2,00 € TTC"
+                },
+                {
+                  "nom": "Cake Brulée",
+                  "quantite": 2,
+                  "contenu": "FLEURS CAKE BRULÉE 4,00 € TTC 8,00 € TTC"
+                }
+              ],
+              "recapitulatif": "LE RÉCAPITULATIF TA COMMANDE Total panier 10,00 € TTC LIVRAISON: POINT RELAIS Les frais sont calculés selon le mode de livraison choisi. Plus que 79 EUR avant le point relais offert. Livraison 4,90 € Total estimé 14,90 € TTC Domicile Point relais Ton panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande. CONTINUER MA COMMANDEContinuer mes achats"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

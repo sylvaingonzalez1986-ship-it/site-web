@@ -68,38 +68,49 @@ async function main() {
   });
 
   const users = await listAllUsers(supabase);
-  const userIdByEmail = new Map();
+  const usersByEmail = new Map();
+  const activeIds = new Set();
   for (const user of users) {
+    if (!user.id || user.deleted_at) continue;
+    activeIds.add(user.id);
     const email = (user.email ?? "").trim().toLowerCase();
-    if (!email || !user.id) continue;
-    userIdByEmail.set(email, user.id);
-  }
-
-  const ordersResult = await supabase
-    .from("orders")
-    .select("id, customer_id, customer_email")
-    .is("customer_id", null)
-    .not("customer_email", "is", null);
-
-  if (ordersResult.error) {
-    throw new Error(`select orders failed: ${ordersResult.error.message}`);
+    if (!email || !user.email_confirmed_at) continue;
+    const matches = usersByEmail.get(email) ?? [];
+    matches.push(user);
+    usersByEmail.set(email, matches);
   }
 
   let linked = 0;
-  for (const order of ordersResult.data ?? []) {
-    const email = String(order.customer_email ?? "").trim().toLowerCase();
-    if (!email) continue;
-    const userId = userIdByEmail.get(email);
-    if (!userId) continue;
-
-    const update = await supabase
-      .from("orders")
-      .update({ customer_id: userId })
-      .eq("id", order.id);
-    if (update.error) {
-      throw new Error(`update order ${order.id} failed: ${update.error.message}`);
+  let cursor;
+  for (;;) {
+    let query = supabase.from("orders").select("id, created_at, legacy_customer_id, customer_email")
+      .is("customer_id", null).order("id").limit(500);
+    if (cursor) query = query.gt("id", cursor);
+    const result = await query;
+    if (result.error) throw new Error(`select orders failed: ${result.error.message}`);
+    if (!result.data?.length) break;
+    for (const order of result.data) {
+      cursor = order.id;
+      const email = String(order.customer_email ?? "").trim().toLowerCase();
+      const matches = usersByEmail.get(email) ?? [];
+      const user = matches.length === 1 ? matches[0] : null;
+      // The bulk importer has no pre-migration email history. An account updated
+      // since purchase needs independent reconciliation before writing a durable link.
+      const orderedAt = Date.parse(order.created_at);
+      const verified = user && Date.parse(user.email_confirmed_at) <= orderedAt
+        && Date.parse(user.updated_at) <= orderedAt;
+      const userId = order.legacy_customer_id
+        ? (activeIds.has(order.legacy_customer_id) ? order.legacy_customer_id : null)
+        : (verified ? user.id : null);
+      if (!userId) continue;
+      let update = supabase.from("orders").update({ customer_id: userId }, { count: "exact" })
+        .eq("id", order.id).is("customer_id", null);
+      update = order.legacy_customer_id ? update.eq("legacy_customer_id", userId)
+        : update.is("legacy_customer_id", null).eq("customer_email", order.customer_email);
+      const applied = await update;
+      if (applied.error) throw new Error(`update order ${order.id} failed: ${applied.error.message}`);
+      linked += applied.count ?? 0;
     }
-    linked += 1;
   }
 
   console.log(`Order linkage completed. linked=${linked}`);

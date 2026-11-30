@@ -13,7 +13,9 @@ describe("Home game entry", () => {
     expect(html).toContain('href="/arene/placard"');
     expect(html).not.toContain("Pot de la Canopée");
     expect(html).not.toContain("Comment sont attribués les lots");
-    expect(html).toContain("Le tirage du Carnet");
+    expect(html).toContain("Tirage mensuel des clients");
+    expect(html).toContain("sans avis à déposer");
+    expect(html).toContain('href="/reglement-jeu-promo#tirage-mensuel"');
   });
 
   it("displays the prize terms when the prize season opens", () => {

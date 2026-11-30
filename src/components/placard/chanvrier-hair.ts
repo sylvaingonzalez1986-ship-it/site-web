@@ -131,14 +131,14 @@ function hairSurface(scalp: ChanvrierScalp, style: Hair, hat: Hat) {
   const tied = style === "braids" || style === "bun" || style === "ponytail";
   const shorn = style === "buzz" || style === "mohawk";
   const coiled = style === "curls" || style === "afro";
-  const crop = style === "crop", quiff = style === "quiff", swept = quiff;
+  const crop = style === "crop", quiff = style === "quiff", swept = crop || quiff;
   const ringlets = coiled ? curlyRelief(style === "afro") : undefined;
   const parted = draped || tied;
   const loft = shorn ? .002 : style === "afro" ? .088 : coiled ? .032 : quiff ? .037 : draped || crop ? .028 : .022;
   const bulk = shorn ? .0024 : style === "afro" ? .070 : coiled ? .035 : draped ? .025 : crop ? .020 : .014;
   return (angle: number, t: number) => {
     const a = Math.atan2(Math.sin(angle), Math.cos(angle)), abs = Math.abs(a), front = Math.cos(a);
-    const fringe = swept ? .012 * Math.sin(a * 2.1 + .4) - .011 * Math.exp(-((a + .70) ** 2) / .085) : 0;
+    const fringe = swept ? .012 * Math.sin(a * 2.1 + .4) - .015 * Math.exp(-((a + .62) ** 2) / .14) : 0;
     const asym = crop ? -.012 * Math.sin(a * 2) * Math.max(front, 0) : (parted ? .006 : .009) * Math.sin(3 * a + .4) * Math.max(front, 0);
     const roots = hairline(style, a) + fringe + asym;
     const behindEar = smoothstep(abs + .047 * Math.sin(a * 2.4), .92, 1.70);
@@ -165,12 +165,12 @@ function hairSurface(scalp: ChanvrierScalp, style: Hair, hat: Hat) {
       a + .79 * (1 - t) + .13 * Math.sin(a * 1.5 + t * 2.9);
     const ring = Math.sin(t * Math.PI * .51);
     const across = Math.sin(a) * ring, forward = Math.cos(a) * ring;
-    const partLine = -.24 - .22 * forward + .09 * forward ** 2;
+    const partLine = .24 + .23 * forward - .06 * forward ** 2;
     const fromPart = across - partLine;
     const trough = swept ? Math.exp(-((fromPart / .073) ** 2)) * smoothstep(forward, -.62, -.11) * (1 - smoothstep(t, .88, 1)) : 0;
-    const trail = forward - (.55 * Math.max(0, fromPart) ** .86 + .38 * Math.max(0, -fromPart) ** .86) + .09 * across ** 2;
+    const trail = forward - (.37 * Math.max(0, fromPart) ** .86 + .57 * Math.max(0, -fromPart) ** .86) + .09 * across ** 2;
     const bend = smoothstep(forward, .13, .58) * smoothstep(t, .18, .44);
-    const templeSweep = t + .142 * a + .040 * Math.sin(a * 2.4);
+    const templeSweep = t + .18 * a + .034 * Math.sin(a * 2.4);
     // Lines travel across the dome from the displaced part, with the lift
     // folded into the same mesh where the forelock meets the temple.
     const channel = swept ? Math.cos(lerp(trail * 18 - .8 * across, templeSweep * 28 - 8.7, bend) + .29 * Math.sin(trail * 8))
@@ -178,12 +178,14 @@ function hairSurface(scalp: ChanvrierScalp, style: Hair, hat: Hat) {
     const curl = ringlets?.(a, t) ?? 0;
     const ridge = coiled ? curl : (channel + 1) / 2;
     const fullness = Math.sin(t * Math.PI * .70) * (coiled ? 1 - .48 * smoothstep(t, .91, 1) : 1);
-    radius += .0018 + room * fullness * (bulk + (shorn ? 0 : coiled ? (style === "afro" ? .046 : .040) * curl : (crop ? .0035 : .0065) * (ridge - .4)));
-    const frontLock = swept ? smoothstep(a, -1.32, -.44) * (1 - smoothstep(a, .76, 1.51))
-      * Math.exp(-((t - (.87 - .26 * smoothstep(a, -.89, .92))) ** 2) / .023) * (.90 + .10 * ridge) * (1 - trough * .63) : 0;
-    radius += room * ((quiff ? .024 : .025) * frontLock - .0038 * trough);
+    const edgeTaper = swept ? 1 - .54 * smoothstep(t, .82, 1) : 1;
+    radius += .0018 + room * fullness * edgeTaper * (bulk + (shorn ? 0 : coiled ? (style === "afro" ? .046 : .040) * curl : (crop ? .005 : .0065) * (ridge - .4)));
+    const frontLock = swept ? smoothstep(a, -1.40, -.60) * (1 - smoothstep(a, .47, 1.24))
+      * Math.exp(-((t - (.80 - .24 * smoothstep(a, -.9, .8))) ** 2) / .044)
+      * edgeTaper * (.91 + .09 * ridge) : 0;
+    radius += room * ((quiff ? .034 : .018) * frontLock - .0038 * trough);
     const yLift = room * (loft * (1 - t) ** .85 + (coiled ? .034 * curl * Math.sin(t * Math.PI) ** .6 : 0)
-      + (quiff ? .046 : .032) * frontLock - .0055 * trough);
+      + (quiff ? .082 : .034) * frontLock - .0035 * trough);
     const partShift = shorn ? 0 : (parted ? -.033 : .018) * (1 - t) ** 2;
     const drift = draped ? .012 * Math.sin(5 * a + 2.4 * t) * freeFall : 0;
     const x = Math.sin(a) * radius + partShift * room, rawZ = Math.cos(a) * radius * headDepth + drift;
@@ -206,7 +208,7 @@ function sculpture(art: Assembly, surface: Surface, style: Hair, pigment: Pigmen
     }
     const crest = Math.pow(ridge, 2.5) * (.76 - .20 * depth) * (.38 + .62 * Math.sin(Math.PI * t) ** .65);
     const root = .16 * depth * (1 - ridge) * (style === "curls" || style === "afro" ? .3 : 1);
-    return color.lerp(pigment.light, crest * (style === "crop" ? .48 : 1 - trough * .55)).lerp(skinColor, root + .21 * trough);
+    return color.lerp(pigment.light, crest * (style === "crop" ? .67 : 1 - trough * .55)).lerp(skinColor, root + .16 * trough);
   };
   const coiled = style === "curls" || style === "afro";
   const columns = coiled ? 128 : 96;
@@ -230,49 +232,6 @@ function sculpture(art: Assembly, surface: Surface, style: Hair, pigment: Pigmen
       return { p, color: colorAt(a, t, ridge).lerp(pigment.shadow, .44) };
     }), null);
   }
-}
-
-function sweptCrop(art: Assembly, scalp: ChanvrierScalp, pigment: Pigment) {
-  // Each lock grows from the part into a different section of the silhouette.
-  // Hide roots in the cap and lift the tips rather than embossing the cap.
-  const locks: { knots: [x: number, y: number, z: number][]; widths: number[]; depth: number[] }[] = [
-    {
-      knots: [[.121, .287, .004], [.079, .333, .039], [.006, .353, .063], [-.079, .338, .094], [-.153, .307, .116], [-.177, .318, .126]],
-      widths: [0, .040, .048, .040, .022, 0], depth: [0, .021, .029, .028, .019, 0],
-    },
-    {
-      knots: [[.120, .284, .065], [.097, .311, .109], [.039, .325, .145], [-.035, .306, .165], [-.113, .279, .161], [-.190, .270, .130]],
-      widths: [0, .028, .050, .047, .030, 0], depth: [0, .023, .038, .039, .025, 0],
-    },
-    {
-      knots: [[.098, .287, .084], [.142, .289, .066], [.171, .270, .047], [.195, .229, .040], [.195, .185, .045], [.177, .124, .076]],
-      widths: [0, .032, .044, .042, .025, 0], depth: [0, .018, .027, .023, .016, 0],
-    },
-    {
-      knots: [[.113, .278, -.004], [.153, .290, -.024], [.180, .269, -.054], [.193, .217, -.080], [.189, .159, -.106], [.145, .087, -.102]],
-      widths: [0, .031, .046, .043, .026, 0], depth: [0, .016, .026, .020, .014, 0],
-    },
-    {
-      knots: [[-.087, .315, .063], [-.141, .286, .105], [-.179, .240, .120], [-.196, .188, .093], [-.189, .130, .077]],
-      widths: [0, .031, .036, .024, 0], depth: [0, .025, .025, .014, 0],
-    },
-  ];
-  const widthScale = scalp.radius(.17 * scalp.height) / .199;
-  for (const { knots, widths, depth } of locks) {
-    const path = knots.map(([x, y, z]) => vec(x * widthScale, y * scalp.height, z * widthScale));
-    strand(art, path, widths, depth, pigment, undefined, false, true);
-  }
-}
-
-function rolledQuiff(art: Assembly, scalp: ChanvrierScalp, pigment: Pigment) {
-  const fit = scalp.radius(.17 * scalp.height) / .199;
-  const at = ([x, y, z]: number[]) => vec(x * fit, y * scalp.height, z * fit);
-  const roll = [[.143, .275, -.010], [.116, .335, .071], [.038, .368, .137], [-.047, .362, .156],
-    [-.114, .332, .171], [-.151, .319, .172]].map(at);
-  strand(art, roll, [0, .036, .048, .046, .023, 0], [0, .022, .035, .038, .025, 0], pigment, undefined, false, true);
-  const side = [[.067, .330, -.040], [.010, .355, .018], [-.081, .345, .042], [-.144, .305, .064],
-    [-.183, .251, .068], [-.189, .217, .065]].map(at);
-  strand(art, side, [0, .037, .045, .046, .026, 0], [0, .019, .025, .026, .016, 0], pigment, undefined, false, true);
 }
 
 function bangs(art: Assembly, surface: Surface, pigment: Pigment) {
@@ -412,8 +371,6 @@ export function createChanvrierHair(art: Assembly, scalp: ChanvrierScalp, style:
   const pigment = hairPigment(color), surface = hairSurface(scalp, style, hat);
   sculpture(art, surface, style, pigment, skin);
   switch (style) {
-    case "crop": if (hat === "none") sweptCrop(art, scalp, pigment); break;
-    case "quiff": if (hat === "none") rolledQuiff(art, scalp, pigment); break;
     case "pixie": if (hat === "none") bangs(art, surface, pigment); break;
     case "mohawk": if (hat === "none") crest(art, surface, pigment); break;
     case "curls": case "afro": curlAccents(art, surface, pigment, style === "afro"); break;

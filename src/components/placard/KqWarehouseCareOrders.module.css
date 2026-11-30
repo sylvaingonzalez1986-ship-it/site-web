@@ -1,0 +1,28 @@
+.sheet, .bar { color:#193d36; min-width:0; font:inherit; }
+.sheet { padding:clamp(12px,2vw,20px); border:2px solid transparent; background:transparent; box-shadow:none;
+  border-image:var(--game-panel-paper,url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch; }
+.sheet h3, .sheet h4 { margin:.35em 0; font-family:var(--font-display),sans-serif; }
+.sheet h3, .bar, .actions { display:flex; align-items:center; gap:.45rem; flex-wrap:wrap; }
+.sheet p { margin:.55em 0; line-height:1.4; }
+.sheet ul,.sheet ol { margin:.5rem 0; padding:0; list-style:none; }
+.sheet li { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.35rem; padding:.4rem 0; border-bottom:1px solid #28564c44; }
+.sheet li label,.sheet legend,.sheet summary { font-weight:700; }
+.sheet label { display:inline-flex; align-items:center; gap:.5rem; min-height:46px; }
+.sheet fieldset > label { display:flex; flex-wrap:wrap; }
+.sheet select { max-width:100%; min-height:44px; min-width:0; }
+.sheet small { display:block; font-size:.86em; font-weight:500; }
+.sheet input[type=checkbox] { width:20px; height:20px; flex-shrink:0; accent-color:#126052; }
+.sheet fieldset { margin:0; padding:0; border:0; min-width:0; }
+.sheet summary { min-height:46px; padding:.6rem 0; cursor:pointer; }
+.sheet button,.bar button { display:inline-flex; align-items:center; justify-content:center; gap:.3rem;
+  min-height:48px; min-width:48px; max-width:100%; line-height:1.15; padding:.5em .8em; cursor:pointer; color:#193d36;
+  border:2px solid transparent; background:transparent; box-shadow:none; font:inherit; font-weight:700;
+  --game-control-art:var(--game-control-paper,url("/placard/ui/control-paper-v2.webp"));
+  border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; }
+.sheet button:hover:not(:disabled),.sheet button[data-primary],.bar button:hover { color:#fff7e4; --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp")); }
+.sheet button:disabled { opacity:.65; cursor:default; }
+.sheet :is(button,input,select,summary):focus-visible,.bar button:focus-visible { outline:3px solid #064c75; outline-offset:2px; }
+.bar { justify-content:space-between; }
+.bar p { margin:.25rem 0; }
+.notice { padding:.5rem; border-left:3px solid #256a81; }
+@media(max-width:480px) { .bar { gap:.15rem .4rem; } .sheet { font-size:15px; } }

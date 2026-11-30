@@ -17,3 +17,6 @@ export const HEMP_QUIZ_LEVELS = [
   { id: 3, label: 'Difficile', description: 'Les particularités de la plante et de ses composés.' },
   { id: 4, label: 'Expert', description: 'Des connaissances précises sur le chanvre.' },
 ] as const;
+
+// The third round and the title challenge share an advanced learning level.
+export const HEMP_TOURNAMENT_LEVEL_LABELS = { 1: 'Découverte', 2: 'Intermédiaire', 3: 'Avancé', 4: 'Avancé' } as const;

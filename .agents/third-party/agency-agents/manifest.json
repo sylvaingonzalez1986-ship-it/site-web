@@ -1,0 +1,161 @@
+{
+  "repository": "https://github.com/msitarzewski/agency-agents",
+  "revision": "8ae6164602c95ca78828b148b9052460ee426885",
+  "archive": "https://codeload.github.com/msitarzewski/agency-agents/tar.gz/8ae6164602c95ca78828b148b9052460ee426885",
+  "license": {
+    "spdx": "MIT",
+    "path": "LICENSE",
+    "gitBlob": "523078c01624b9b1b1c551e75054b9d3a9f953ab",
+    "sha256": "9a45258434d5cedf0af73c9ad4771373701225038d246c49219026c33677f66f"
+  },
+  "activeProfiles": ".codex/agents",
+  "method": "Archive du commit récupérée dans un cache temporaire séparé. Seuls les profils sélectionnés et la licence ont été extraits. Chaque fichier a été comparé au blob de l’arbre Git du commit. Les rôles actifs sont des adaptations locales.",
+  "update": "Pour réviser la sélection, épingler le commit choisi, extraire les chemins relevés dans un emplacement séparé, comparer leurs empreintes et examiner le diff avant de modifier les profils natifs et ce manifeste.",
+  "roles": {
+    "lcb-web-commerce": {
+      "sources": [
+        {
+          "path": "engineering/engineering-frontend-developer.md",
+          "gitBlob": "7fc1a355bf6cc53b5f2b8b58db52ae2860fc0616",
+          "sha256": "1ae4cc10b2e0163bd3ed921ad54080b865cd02e591becd8919b64b73fab06dad"
+        },
+        {
+          "path": "engineering/engineering-backend-architect.md",
+          "gitBlob": "e9272ed505b03f8487fc78715d69847b9a7c0d06",
+          "sha256": "ac717bde4848d7663fff8a3c7edc711fd119256de6a7ce38c036619372f42c99"
+        },
+        {
+          "path": "engineering/engineering-payments-billing-engineer.md",
+          "gitBlob": "4ffffc09e63586aced1c715607d11bf6eb13b036",
+          "sha256": "ce47609b6805087e2f731ea62f69edffaf61e1968049042e2ca3d225d4392b40"
+        },
+        {
+          "path": "engineering/engineering-database-optimizer.md",
+          "gitBlob": "d1c0198598a7ad154175cc3e5fbc2904bdb5cff4",
+          "sha256": "6d773003e3b9251068ab537be94d6827c118201e0e17c11d789cb29dc245bf99"
+        }
+      ],
+      "adaptation": "Parcours Next.js, autorité serveur et droits Supabase. Conservation de Viva et de Bitcoin/Lightning, contrôle des reprises et des effets en double."
+    },
+    "lcb-ui-ux": {
+      "sources": [
+        {
+          "path": "design/design-ux-researcher.md",
+          "gitBlob": "0e8a2480dc9bb11a47c19621a9013bdc3466865a",
+          "sha256": "25f59c4333df2d0f1170ff7a1b11ea8415fd3d0ef80c3e0985209aeb4018680f"
+        },
+        {
+          "path": "design/design-ui-designer.md",
+          "gitBlob": "6744e81bf2d64a4b22881eace74d8438045dca6e",
+          "sha256": "4dc51255ffcb47e2bf4289a7d49a7cc224238af759f9e6e3c56771c698575d6d"
+        },
+        {
+          "path": "design/design-brand-guardian.md",
+          "gitBlob": "c6c6feda374146d84c46087e6707994d1f17ef5c",
+          "sha256": "d1d5c78af85d4d35be94b93d5c011d17e3cf5dcb69b2037a3ebf3059803b893e"
+        }
+      ],
+      "adaptation": "Parcours réel et états d’interface, DA constatée et hypothèses distinguées des études."
+    },
+    "lcb-seo": {
+      "sources": [
+        {
+          "path": "marketing/marketing-seo-specialist.md",
+          "gitBlob": "35cb5e3c0a7f285d2669176ad03a2ed11252e176",
+          "sha256": "cfa35eb3626230e1bc96ab3d434b42005b092fd4de8f517efe4a4b3f8fca60d0"
+        },
+        {
+          "path": "marketing/marketing-ai-citation-strategist.md",
+          "gitBlob": "f4cc136a1c1a9b4479cd01520a8c088b887eca16",
+          "sha256": "1d23c94aced61beb0e7a3151ad4c14ccb8205a95e48d4bc6c0fda6739c2e356d"
+        }
+      ],
+      "adaptation": "Suppression du seuil automatique de désaveu et du diagnostic mécanique de cannibalisation. Fonctions des robots vérifiées auprès des éditeurs. Mesures datées, formats expérimentaux facultatifs."
+    },
+    "lcb-game-systems": {
+      "sources": [
+        {
+          "path": "game-development/game-designer.md",
+          "gitBlob": "64f719fac09531dfeea308c258ade32d1d74db3c",
+          "sha256": "203c4d7f0358a628ea21e3b9c16980f28003bd035b5cfd41a2daec04f6b84e5a"
+        },
+        {
+          "path": "game-development/economy-designer.md",
+          "gitBlob": "f965052a867bd93dfb4996b779add5787d175aa2",
+          "sha256": "a6767b808ef0c155d85f5569e9e53285c97dce4c9df25aa24a09a65246967998"
+        }
+      ],
+      "adaptation": "Boucle de jeu et flux de ressources vérifiables. Autorité serveur, sauvegardes et séparation de l’économie du jeu et du commerce."
+    },
+    "lcb-game-art": {
+      "sources": [
+        {
+          "path": "game-development/technical-artist.md",
+          "gitBlob": "d47b0f3bbb088c5cf62f8fa2de95a5fd5a43bd9a",
+          "sha256": "9b7e75b629b7b1c87a0bc37e6abaec91e0ad7ae02e8a091c5a876e2bea817742"
+        }
+      ],
+      "adaptation": "Rendu vérifié avec Three.js et React Three Fiber. Formats et budgets déterminés selon la scène et la mesure mobile."
+    },
+    "lcb-editorial": {
+      "sources": [
+        {
+          "path": "game-development/narrative-designer.md",
+          "gitBlob": "261a5d792c14ad46af144d06e01e21fe5a41db89",
+          "sha256": "7a5489c7b0502aa167030018137e3f349d2c32505c0ad7b9ec1de066a9a93f0d"
+        },
+        {
+          "path": "research/research-synthesist.md",
+          "gitBlob": "ff5741421e8cdbc953a930f9b54aff78f3715677",
+          "sha256": "3618b4a2a73523147731ae38ac4096cea0e83a7de930f55ea9ea6c69e3c77f30"
+        },
+        {
+          "path": "marketing/marketing-book-co-author.md",
+          "gitBlob": "a8ec749f5c27f273dfcf6f7b12958cf7f98f8deb",
+          "sha256": "09ea2fb4770180b072c92100be84b808367c40ef8a3f2119cfd059206aa4c717"
+        },
+        {
+          "path": "marketing/marketing-content-creator.md",
+          "gitBlob": "4beedb05f5e4f8754c63125649ac8a9763609330",
+          "sha256": "26ddce44f057068a3935c13d53becd3c57385fb47fcdcfdd891b80269070b3d5"
+        }
+      ],
+      "adaptation": "Registre des faits et limites, voix originales, fiction identifiée et relecture selon le circuit du Quartier."
+    },
+    "lcb-quality": {
+      "sources": [
+        {
+          "path": "design/design-ui-finish-gate-reviewer.md",
+          "gitBlob": "cefcf1a9787c6d5735b740f348b2b73a282cc439",
+          "sha256": "cc2cc803782a791797b63530bfd46ee676148f05bc1db7c614c8860f9798bc86"
+        }
+      ],
+      "adaptation": "Preuves selon le risque et le moteur concerné. Reprises motivées par des écarts précis."
+    },
+    "lcb-analytics": {
+      "sources": [
+        {
+          "path": "support/support-analytics-reporter.md",
+          "gitBlob": "6ffc5033afd72f37f5a1e000d87c2f9d48663114",
+          "sha256": "eec3a4afdb04cc6617c452e3c67fbfc8eea070e96055b6a39dae62be5c07a452"
+        },
+        {
+          "path": "product/product-feedback-synthesizer.md",
+          "gitBlob": "c36d9a913dea536b9ab922ae3d0da427528b153c",
+          "sha256": "9f7bc1474bf8bf95c0573c20df5e3d8ae70c3b9659ec5ea7958cc4692b958270"
+        }
+      ],
+      "adaptation": "Données autorisées, indicateurs définis, anonymat dans les rapports et mesures existantes en priorité."
+    }
+  },
+  "excluded": [
+    {
+      "path": "game-development/blender/blender-addon-engineer.md",
+      "gitBlob": "db7de69a1fcddcd8c765eaf1bb802d20021ca94d",
+      "sha256": "e9a778fb9a78c31b6c2e2d8a0912cccd32652c1627be4794ae70f5ceb0021076",
+      "reason": "Aucun exécutable Blender sur le PATH et aucun pipeline Blender identifié dans le dépôt. Le rôle s’appuie sur le moteur web en place."
+    },
+    "Carousel Growth Engine",
+    "Consignes de publication automatique, faux avis, biographies fictives, notes et benchmarks non démontrés"
+  ]
+}

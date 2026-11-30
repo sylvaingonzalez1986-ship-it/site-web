@@ -3,14 +3,20 @@
 import Image from 'next/image';
 import { createClientRequestKey } from '@/lib/client-request-key';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, CalendarDays, Check, Circle, Clock, Crown, Diamond, LogOut, Square, Triangle, Trophy, Users, X } from 'lucide-react';
-import { KQ_TOURNAMENT_QUESTION_MS, KQ_TOURNAMENT_STAGES, KQ_TOURNAMENT_VERSION, parseKqSchoolTournamentCommand, type KqTournamentChampion, type KqTournamentCommand, type KqTournamentIdentity, type KqTournamentPlayer, type KqTournamentRoom, type KqTournamentSnapshot } from '@/lib/kanab-quest-school-tournament';
+import { ArrowRight, BookOpen, CalendarDays, Check, Circle, Clock, Crown, Diamond, DoorOpen, LogOut, Square, Triangle, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { KQ_TOURNAMENT_QUESTION_MS, KQ_TOURNAMENT_STAGES, KQ_TOURNAMENT_VERSION, parseKqSchoolTournamentCommand, type KqTournamentChampion, type KqTournamentCommand, type KqTournamentIdentity, type KqTournamentPlayer, type KqTournamentRoom, type KqTournamentSnapshot, type KqTournamentReveal } from '@/lib/kanab-quest-school-tournament';
+import { getKqQuizShowHostLine } from '@/lib/kq-quiz-show-host';
 import { KqQuizzShowScene } from './KqQuizzShowScene';
+import { KqQuizShowPresenter } from './KqQuizShowPresenter';
+import { KqSchoolQualification, QualificationRecap, QualificationRule } from './KqSchoolQualification';
+import { KqChapterHeading } from './KqChapterHeading';
+import { KqBarChart } from './KqVisuals';
+import { useKqQuizShowAudio } from './useKqQuizShowAudio';
 import { ChanvrierAvatar } from '../contest/ChanvrierAvatar';
-import { HEMP_QUIZ_BANK_SIZE } from '@/lib/kanab-quest-hemp-quiz-meta';
+import { HEMP_QUIZ_BANK_SIZE, HEMP_TOURNAMENT_LEVEL_LABELS, HEMP_QUIZ_TOPICS } from '@/lib/kanab-quest-hemp-quiz-meta';
 import styles from './KqSchoolTournament.module.css';
 
-type Props = { ownerId?: string; onEncyclopedia: () => void; onOpen: (module: string, passage: string) => void };
+type Props = { ownerId?: string; onEncyclopedia: () => void; onOpen: (module: string, passage: string) => void; onExit: () => void };
 const endpoint = '/api/arena/placard/school/tournament';
 const shapes = [Triangle, Diamond, Circle, Square];
 const points = (value: number) => `${value.toLocaleString('fr-FR')} pts`;
@@ -47,6 +53,31 @@ function savePending(owner: string, command: KqTournamentCommand | null) {
   } catch { /* A failed write never submits an extra command. */ }
 }
 
+function confirmsQualification(room: KqTournamentRoom, command: KqTournamentCommand) {
+  const qualification = room.qualification;
+  if (!qualification) return false;
+  if (command.action === 'qualification_start') return qualification.phase !== 'intro';
+  if (command.action === 'qualification_continue') return qualification.readyForNextRound || room.stage > 1;
+  if (command.action === 'qualification_lock') return (qualification.question?.id === command.questionId && qualification.format === command.format)
+    || qualification.results.some(result => result.questionId === command.questionId && result.format === command.format);
+  if (command.action === 'qualification_next') return qualification.results.some(result => result.questionId === command.questionId)
+    && (qualification.phase !== 'reveal' || qualification.results[qualification.position - 1]?.questionId !== command.questionId);
+  if (command.action === 'qualification_skip') return qualification.results.some(result => result.questionId === command.questionId && result.skipped);
+  if (command.action === 'qualification_answer') return qualification.results.some(result => result.questionId === command.questionId && !result.skipped);
+  return false;
+}
+
+function canRetryQualification(room: KqTournamentRoom, command: KqTournamentCommand) {
+  if (room.stage !== 1 || !room.qualification) return false;
+  const { phase, question, results, position, qualified } = room.qualification;
+  if (command.action === 'qualification_start') return phase === 'intro';
+  if (command.action === 'qualification_continue') return phase === 'summary' && qualified === true && !room.qualification.readyForNextRound;
+  if (command.action === 'qualification_lock') return phase === 'format' && question?.id === command.questionId;
+  if (command.action === 'qualification_next') return phase === 'reveal' && results[position - 1]?.questionId === command.questionId;
+  if (command.action === 'qualification_answer' || command.action === 'qualification_skip') return phase === 'answer' && question?.id === command.questionId;
+  return false;
+}
+
 function Avatar({ player }: { player: KqTournamentIdentity }) {
   const [failed, setFailed] = useState(false);
   const profile = profileOf(player);
@@ -60,10 +91,20 @@ function Contestants({ seats, room, ownerId, waiting, closed }: {
 }) {
   return <ol className={styles.podiums} aria-label="Les quatre pupitres">{seats.map((player, index) => {
     const feedback = room?.status === 'reveal' ? room.reveal?.answers.find(answer => answer.userId === player?.userId) : undefined;
+    const own = Boolean(player && player.userId === ownerId);
+    const qualification = room?.stage === 1 ? room.qualification : null;
     let state = 'En jeu';
-    if (room?.status === 'complete' || room?.status === 'cancelled') state = 'Parcours terminé';
+    if (player && qualification?.qualified !== null && qualification?.qualified !== undefined) state = player.isActive ? 'Qualifié' : 'Éliminé';
+    else if (room?.status === 'complete' || room?.status === 'cancelled') state = 'Parcours terminé';
     else if (!player?.isActive) state = 'Spectateur';
     else if (room?.status === 'lobby') state = player.ready ? 'Prêt' : 'En attente';
+    else if (qualification) {
+      if (own && qualification.phase === 'reveal') state = 'Résultat au pupitre';
+      else if (own && qualification.phase === 'waiting') state = 'Deux questions jouées';
+      else if (own) state = 'À toi de jouer';
+      else if (player.isBot || player.isReplay) state = 'Performance enregistrée';
+      else state = 'En qualification';
+    }
     else if (waiting) state = 'Prêt';
     else if (feedback) state = feedback.isCorrect ? 'Bonne réponse' : 'Réponse manquée';
     else if (room?.status === 'question') {
@@ -72,14 +113,15 @@ function Contestants({ seats, room, ownerId, waiting, closed }: {
       else if (player.userId === ownerId) state = 'À toi de jouer';
       else state = player.isReplay ? 'Replay en cours' : 'Réfléchit…';
     }
-    const own = Boolean(player && player.userId === ownerId);
     return <li key={index} className={styles.contestant} data-tournament-seat={index + 1} data-tournament-player={player?.userId} data-replay={player?.isReplay ?? false} data-bot={player?.isBot ?? false} data-eliminated={Boolean(player && !player.isActive)} data-own={own}>
       <span className={styles.seatNumber}><span className={styles.visuallyHidden}>Pupitre </span>{index + 1}</span>
       <div><strong>{player?.displayName ?? 'Place libre'}{own ? ' · toi' : ''}</strong>
         {player ? <>
-          <span>{player.isBot ? 'Bot d’entraînement' : player.isReplay ? 'Replay' : player.connected ? 'En direct' : 'Hors connexion'}{player.isReplay && player.replayRecordedAt ? ` du ${new Date(player.replayRecordedAt).toLocaleDateString('fr-FR')}` : ''}</span>
+          <span>{player.isBot ? 'Personnage simulé' : player.isReplay ? 'Replay' : player.connected ? 'En direct' : 'Hors connexion'}{player.isReplay && player.replayRecordedAt ? ` du ${new Date(player.replayRecordedAt).toLocaleDateString('fr-FR')}` : ''}</span>
           <span>{state}{feedback ? ` · +${points(feedback.awardedPoints)}` : ''}</span>
-          {room?.status !== 'lobby' ? <small className={styles.podiumScore}>{points(player.isActive ? player.stageScore : player.score)} {player.isActive ? 'dans la manche' : 'au total'}</small> : null}
+          {room?.status !== 'lobby' ? <small className={styles.podiumScore}>{qualification
+            ? `${player.stageScore} / ${qualification.maxScore} pts`
+            : `${points(player.isActive ? player.stageScore : player.score)} ${player.isActive ? 'dans la manche' : 'au chrono'}`}</small> : null}
         </> : null}
       </div>
     </li>;
@@ -95,17 +137,21 @@ function Champion({ champion, compact = false }: { champion: KqTournamentChampio
   </section>;
 }
 
-function Path({ stage }: { stage?: number }) {
+function Path({ stage, legacy }: { stage?: number; legacy: boolean }) {
   return <ol className={styles.path} aria-label="Parcours du tournoi">{KQ_TOURNAMENT_STAGES.map(item => <li key={item.stage} aria-current={item.stage === stage ? 'step' : undefined} data-passed={stage !== undefined && item.stage < stage}>
-    <span className={styles.pathNumber}>{item.entrants === 1 ? <Crown size={22} aria-hidden/> : item.entrants}</span><span><strong>{item.stage === 4 ? 'Le fauteuil' : `${item.entrants} joueurs`}</strong><small>3 questions</small></span>
+    <span className={styles.pathNumber}>{item.entrants === 1 ? <Crown size={22} aria-hidden/> : item.entrants}</span><span><strong>{item.title}</strong><small>{item.stage === 1 && !legacy ? 2 : 3} questions</small></span>
   </li>)}</ol>;
 }
 
 function Standings({ room, ownerId }: { room: KqTournamentRoom; ownerId?: string }) {
-  const players = [...room.players].sort((a, b) => Number(b.isActive) - Number(a.isActive) || b.score - a.score || a.seat - b.seat);
+  const qualification = room.stage === 1 ? room.qualification : null;
+  const scoreOf = (player: KqTournamentPlayer) => qualification ? player.stageScore : player.score;
+  const players = [...room.players].sort((a, b) => Number(b.isActive) - Number(a.isActive) || scoreOf(b) - scoreOf(a) || a.seat - b.seat);
   return <section className={styles.standings} data-tournament-standings><h3>Les joueurs</h3><ul>{players.map(player => <li key={player.userId} data-own={player.userId === ownerId} data-eliminated={!player.isActive}>
     <Avatar player={player}/><div className={styles.playerName}><strong>{player.displayName}{player.userId === ownerId ? ' · toi' : ''}</strong><small>{player.isBot ? 'Bot · ' : isReplay(player) ? 'Replay · ' : ''}{!player.isActive ? 'Spectateur' : player.answered && room.status === 'question' ? isReplay(player) ? 'Performance rejouée' : 'Réponse enregistrée' : isReplay(player) ? 'Performance enregistrée' : !player.isBot && !player.connected ? 'Hors connexion' : 'En jeu'}</small></div>
-    <div className={styles.playerPoints}>{player.isActive ? <strong>{points(player.stageScore)}<small>cette manche</small></strong> : null}<span>{points(player.score)}<small>au total</small></span></div>
+    <div className={styles.playerPoints}>{qualification ? <strong>{player.stageScore} / {qualification.maxScore}<small>points de qualification</small></strong> : <>
+      {player.isActive ? <strong>{points(player.stageScore)}<small>cette manche</small></strong> : null}<span>{points(player.score)}<small>cumul chronométré</small></span>
+    </>}</div>
   </li>)}</ul></section>;
 }
 
@@ -114,15 +160,18 @@ export function KqSchoolTournament(props: Props) {
   return <TournamentSession key={props.ownerId || 'guest'} {...props}/>;
 }
 
-function TournamentSession({ ownerId, onEncyclopedia, onOpen }: Props) {
+function TournamentSession({ ownerId, onEncyclopedia, onOpen, onExit }: Props) {
   const [snapshot, setSnapshot] = useState<KqTournamentSnapshot | null>(null);
   const [pending, setPending] = useState<KqTournamentCommand | null>(() => restorePending(ownerId));
+  const [notebook, setNotebook] = useState<{ roomId: string; pages: KqTournamentReveal[] }>();
   const [loading, setLoading] = useState(Boolean(ownerId));
   const [busy, setBusy] = useState(false);
   const [connectionError, setConnectionError] = useState('');
   const [commandError, setCommandError] = useState('');
   const [rejected, setRejected] = useState(false);
   const [animations, setAnimations] = useState(true);
+  const { sound, play, toggle: toggleSound, arm } = useKqQuizShowAudio();
+  const lastSound = useRef('');
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [tick, setTick] = useState(0);
   const mounted = useRef(true), sequence = useRef(0);
@@ -137,10 +186,15 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen }: Props) {
   const revealPanel = useRef<HTMLDivElement>(null);
   const leaveButton = useRef<HTMLButtonElement>(null);
   const stayButton = useRef<HTMLButtonElement>(null);
+  const commandAlert = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (confirmLeave) stayButton.current?.focus();
   }, [confirmLeave]);
+
+  useEffect(() => {
+    if (commandError && !document.hidden) commandAlert.current?.focus();
+  }, [commandError]);
 
   function stayInRoom() {
     setConfirmLeave(false);
@@ -157,6 +211,14 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen }: Props) {
     clock.current = { server: Date.parse(value.serverNow), client: performance.now() };
     setTick(performance.now()); latest.current = value; setSnapshot(value);
     const command = pendingRef.current, room = value.room;
+    const correction = room?.reveal;
+    if (room?.status === 'reveal' && correction) {
+      setNotebook(previous => {
+        const pages = previous?.roomId === room.id ? previous.pages : [];
+        if (pages.some(page => page.question.id === correction.question.id)) return previous;
+        return { roomId: room.id, pages: [...pages, correction] };
+      });
+    }
     const self = room?.players.find(player => player.userId === ownerId);
     // A read can confirm an action, but never sends or replays one.
     if (command && (
@@ -164,7 +226,8 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen }: Props) {
       (command.action === 'leave' && (!room || room.id !== command.roomId || !self)) ||
       (command.action === 'ready' && room?.id === command.roomId && self?.ready === command.ready) ||
       ((command.action === 'fill_replays' || command.action === 'fill_opponents') && room?.id === command.roomId && room.players.length === 4) ||
-      (command.action === 'answer' && room?.id === command.roomId && ((room.question?.id === command.questionId && room.ownAnswerId === command.optionId) || (room.reveal?.question.id === command.questionId && room.reveal.answers.some(answer => answer.userId === ownerId && answer.optionId === command.optionId))))
+      (command.action === 'answer' && room?.id === command.roomId && ((room.question?.id === command.questionId && room.ownAnswerId === command.optionId) || (room.reveal?.question.id === command.questionId && room.reveal.answers.some(answer => answer.userId === ownerId && answer.optionId === command.optionId)))) ||
+      (command.action !== 'join' && room?.id === command.roomId && confirmsQualification(room, command))
     )) clearPending();
   }, [ownerId, clearPending]);
 
@@ -200,9 +263,12 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen }: Props) {
   const players = room?.players;
   const seats = useMemo(() => Array.from({ length: 4 }, (_, index) => players?.find(player => player.seat === index + 1) ?? null), [players]);
   const status = room?.status;
+  const qualification = room?.qualification;
+  const terminal = status === 'complete' || status === 'cancelled';
+  const onQualification = Boolean(qualification && room?.stage === 1 && status !== 'lobby' && (!terminal || room.reason === 'qualification_eliminated'));
   const serverNow = clock.current.server + Math.max(0, tick - clock.current.client);
   const startsIn = room?.openedAt ? Math.max(0, Date.parse(room.openedAt) - serverNow) : 0;
-  const questionOpen = status === 'question' && Boolean(room?.openedAt) && startsIn <= 0;
+  const questionOpen = !onQualification && status === 'question' && Boolean(room?.openedAt) && startsIn <= 0;
   useEffect(() => {
     if (!ownerId) return;
     let timer: ReturnType<typeof setTimeout>;
@@ -220,14 +286,14 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen }: Props) {
   }, [ownerId, load, status]);
 
   useEffect(() => {
-    if (!ownerId) return;
+    if (!ownerId || (onQualification && qualification?.phase !== 'intro')) return;
     const timer = setInterval(() => { if (!document.hidden) setTick(performance.now()); }, status === 'question' ? 200 : 1000);
     return () => clearInterval(timer);
-  }, [room?.id, status, ownerId]);
+  }, [room?.id, status, ownerId, onQualification, qualification?.phase]);
 
   const questionId = room?.question?.id || room?.reveal?.question.id;
   useEffect(() => {
-    if (!status || status === 'lobby' || document.hidden) return;
+    if (!status || status === 'lobby' || onQualification || document.hidden) return;
     const panel = status === 'question' && questionOpen ? questionPanel.current : status === 'reveal' ? revealPanel.current : phaseFocus.current;
     const focusTarget = status === 'question' && questionOpen ? questionHeading.current : panel;
     const shellHeader = panel?.closest('[data-placard-view]')?.querySelector<HTMLElement>('#placard-content > header');
@@ -235,11 +301,11 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen }: Props) {
     const margin = (shellHeader?.getBoundingClientRect().height || 74) + 10;
     const firstAnswer = (panel.querySelector('[data-tournament-answer]') ?? panel.querySelector('h3'))?.getBoundingClientRect();
     const showSet = !firstAnswer || firstAnswer.bottom - studio.current.getBoundingClientRect().top <= window.innerHeight - margin;
-    const anchor = showSet ? studio.current : panel;
+    const anchor = status !== 'reveal' && showSet ? studio.current : panel;
     anchor.style.scrollMarginTop = `${margin}px`;
     focusTarget?.focus({ preventScroll: true });
     anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
-  }, [room?.id, status, questionId, questionOpen]);
+  }, [room?.id, status, questionId, questionOpen, onQualification]);
 
   const submit = async (command: KqTournamentCommand) => {
     if (!ownerId || request.current?.kind === 'write' || (pendingRef.current && pendingRef.current.requestKey !== command.requestKey)) return;
@@ -248,6 +314,10 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen }: Props) {
     if (command.action === 'answer') {
       const currentTime = clock.current.server + Math.max(0, performance.now() - clock.current.client);
       if (currentRoom?.status !== 'question' || currentRoom.question?.id !== command.questionId || !currentRoom.openedAt || currentTime < Date.parse(currentRoom.openedAt) || !currentRoom.closesAt || currentTime >= Date.parse(currentRoom.closesAt)) return;
+    }
+    if (sound) {
+      arm();
+      if (command.action === 'qualification_answer' || command.action === 'qualification_skip') play('submit');
     }
     request.current?.controller.abort();
     const controller = new AbortController(), token = ++sequence.current;
@@ -273,77 +343,148 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen }: Props) {
   const remaining = room?.closesAt ? Math.max(0, Date.parse(room.closesAt) - serverNow) : 0;
   const seconds = Math.ceil(remaining / 1000);
   const nextSeconds = room?.nextAt ? Math.max(0, Math.ceil((Date.parse(room.nextAt) - serverNow) / 1000)) : null;
-  const activeQuestion = status === 'question';
+  const activeQuestion = status === 'question' && !onQualification;
   const reveal = status === 'reveal' ? room?.reveal : null;
   const question = activeQuestion ? room?.question : null;
-  const terminal = status === 'complete' || status === 'cancelled';
   const titleHolder = snapshot?.champion?.userId === ownerId;
+  const legacyEntry = snapshot?.qualificationEnabled === false;
   const eventOpen = Boolean(snapshot?.event.isOpen && serverNow < Date.parse(snapshot.event.closesAt));
   const fillingSeconds = room?.autofillAt ? Math.max(0, Math.ceil((Date.parse(room.autofillAt) - serverNow) / 1000)) : null;
   const stage = KQ_TOURNAMENT_STAGES.find(item => item.stage === room?.stage);
   const selected = room?.ownAnswerId || (pending?.action === 'answer' && pending.questionId === question?.id ? pending.optionId : null);
-  const pendingFits = Boolean(snapshot && pending && !rejected && (pending.action === 'join' ? (!room || terminal) && !titleHolder && eventOpen : room?.id === pending.roomId && (pending.action === 'answer' ? questionOpen && question?.id === pending.questionId && remaining > 0 : pending.action === 'ready' || pending.action === 'fill_replays' || pending.action === 'fill_opponents' ? status === 'lobby' : !terminal)));
+  const pendingFits = Boolean(snapshot && pending && !rejected && (pending.action === 'join'
+    ? (!room || terminal) && !titleHolder && eventOpen
+    : room && room.id === pending.roomId && (pending.action === 'answer' ? questionOpen && question?.id === pending.questionId && remaining > 0
+      : pending.action === 'ready' || pending.action === 'fill_replays' || pending.action === 'fill_opponents' ? status === 'lobby'
+        : pending.action === 'leave' ? !terminal : canRetryQualification(room, pending))));
   const activePlayers = room?.players.filter(player => player.isActive) || [];
   const finalist = room?.players.find(player => player.userId === room.winnerId) || (room?.stage === 4 && activePlayers.length === 1 ? activePlayers[0] : undefined);
   const ownFeedback = reveal?.answers.find(answer => answer.userId === ownerId);
   const humans = room?.players.filter(player => !player.isReplay && !player.isBot) || [];
   const weeklyResult = room?.reason === 'weekly_recorded';
   const titleDecided = weeklyResult || room?.titleWon || room?.reason === 'champion_defended';
+  const playerAnswered = Boolean(qualification?.results.some(result => !result.skipped) || reveal?.answers.some(answer => answer.userId === ownerId && answer.optionId !== null));
+  const showBilan = onQualification && (qualification?.phase === 'waiting' || qualification?.phase === 'summary');
   const leave = () => { if (room) void submit({ action: 'leave', requestKey: createClientRequestKey(), roomId: room.id }); };
+  const phase = qualification?.phase;
+  const earned = qualification?.results[(qualification?.position ?? 1) - 1]?.points;
 
-  return <section className={styles.tournament} data-school-tournament data-tutorial-ready={!!snapshot && !loading && !connectionError} data-guide-school-answered={!commandError && !connectionError && room?.status === 'reveal' && room.reveal?.answers.some(answer => answer.userId === ownerId && answer.optionId !== null) || undefined} data-motion={animations ? 'on' : 'off'} aria-label="Tournoi du fauteuil">
+  useEffect(() => {
+    if (!room?.id) return;
+    const key = `${room.id}:${room.stage}:${status}:${phase}:${qualification?.position}:${room.questionNumber}`;
+    if (lastSound.current === key) return;
+    lastSound.current = key;
+    if (!sound) return;
+    if (terminal) play('finale');
+    else if (status === 'lobby' || phase === 'intro' || (room.stage > 1 && status === 'question' && room.questionNumber === 1)) play('arrival');
+    else if (onQualification && phase === 'answer') play('lock');
+    else if (onQualification && phase === 'reveal' && earned) play('gain');
+    else if (onQualification && phase === 'summary' && qualification?.qualified) play('qualify');
+    else if (status === 'reveal') play(ownFeedback?.isCorrect ? 'gain' : 'submit');
+  }, [room?.id, room?.stage, room?.questionNumber, status, phase, qualification?.position, qualification?.qualified, earned, ownFeedback?.isCorrect, onQualification, terminal, sound, play]);
+
+  return <section className={styles.tournament} data-school-tournament data-tutorial-ready={!!snapshot && !loading && !connectionError} data-guide-school-answered={!commandError && !connectionError && playerAnswered || undefined} data-motion={animations ? 'on' : 'off'} aria-label="Tournoi du fauteuil">
     {connectionError ? <div className={styles.error} role="alert"><p>{connectionError}</p><button type="button" data-tournament-retry disabled={busy} onClick={() => void load()}>Actualiser la connexion</button></div> : null}
-    {commandError ? <p className={styles.error} role="alert">{commandError}</p> : null}
+    {commandError ? <p className={styles.error} ref={commandAlert} tabIndex={-1} role="alert">{commandError}</p> : null}
     {pending ? <div className={styles.pending} role="status"><p>{busy ? 'Enregistrement en cours…' : !snapshot ? 'Vérification de ton action précédente…' : pendingFits ? 'Une action attend sa confirmation.' : 'Cette action n’est plus disponible dans l’état actuel du tournoi.'}</p>{!busy && snapshot ? pendingFits
       ? <button type="button" data-tournament-retry onClick={() => void submit(pending)}>Retrouver cette validation</button>
       : <button type="button" data-tournament-retry onClick={() => { clearPending(); void load(); }}>Retrouver le tournoi enregistré</button> : null}</div> : null}
     {!ownerId ? <p>Connecte-toi pour rejoindre le tournoi et retrouver ton classement.</p> : null}
     {loading && !snapshot ? <p role="status">Ouverture du tournoi…</p> : null}
 
-    {!room || status === 'lobby' ? <header className={styles.intro}>
-      <h2>Le tournoi du champion</h2>
-      <p data-tournament-question-bank>{HEMP_QUIZ_BANK_SIZE} questions sur le cannabis récréatif et le CBD</p>
-    </header> : null}
+    {!room || status === 'lobby' ? <KqChapterHeading title="Le tournoi du fauteuil" compact>
+      <p data-tournament-question-bank>Quatre pupitres et un fauteuil à conquérir · {HEMP_QUIZ_BANK_SIZE} questions en réserve</p>
+    </KqChapterHeading> : null}
+    <div className={styles.broadcastControls}>
+      <strong className={styles.attempt}>Tournoi officiel</strong>
+      <button type="button" className={styles.motionToggle} aria-label="Son du Quiz Show" aria-pressed={sound} data-quiz-show-sound onClick={toggleSound}>
+        {sound ? <Volume2 size={17} aria-hidden /> : <VolumeX size={17} aria-hidden />} {sound ? 'Son activé' : 'Mode silencieux'}
+      </button>
+      <button type="button" className={styles.motionToggle} aria-label="Animations" aria-pressed={animations} onClick={() => setAnimations(value => !value)}>Animations {animations ? 'activées' : 'réduites'}</button>
+    </div>
     <div ref={studio} className={styles.studio}>
-      <div className={styles.set}><KqQuizzShowScene mode="tournament" seats={seats} motion={animations}/></div>
       <div className={styles.broadcast}>
         {snapshot && (!room || status === 'lobby') ? <div data-tournament-lobby>
           {room ? <section className={styles.lobby}><div className={styles.sectionTop}><h3>Le plateau se remplit</h3><span role="status">{room.players.length} / 4 participants · {humans.length} joueur{humans.length > 1 ? 's' : ''} en direct</span></div><div className={styles.matchmaking} data-tournament-matchmaking><Users size={26} aria-hidden/><div><strong>{fillingSeconds !== null && fillingSeconds > 0 ? 'Recherche de joueurs' : 'Préparation du plateau…'}</strong><p>Les places libres seront complétées automatiquement avec les replays de la semaine, puis des bots.</p></div>{fillingSeconds !== null && fillingSeconds > 0 ? <span className={styles.searchCountdown} role="timer" aria-label={"Remplissage automatique dans " + fillingSeconds + " secondes"}>{fillingSeconds} s</span> : null}</div><div className={styles.actions}><button type="button" data-tournament-leave disabled={busy || Boolean(pending)} onClick={leave}>Quitter le salon<LogOut size={17} aria-hidden/></button></div></section>
-            : <div className={styles.join}>{titleHolder ? <p className={styles.holder}>Tu détiens le fauteuil. Ton score reste à battre cette semaine. Le meilleur challenger prendra le fauteuil dimanche à minuit s’il fait mieux que toi.</p> : eventOpen ? <><h3>Prendre un pupitre</h3><p>Quatre candidats, trois manches éliminatoires et une finale pour décrocher le fauteuil.</p><button type="button" className={styles.primary} data-tournament-join disabled={busy || Boolean(pending)} onClick={() => void submit({ action: 'join', requestKey: createClientRequestKey() })}>Participer au tournoi<ArrowRight size={20} aria-hidden/></button><p>3 questions par manche · 20 s par réponse</p></> : <p>Le plateau est en cours d’actualisation.</p>}</div>}
+            : <div className={styles.join}>{titleHolder ? <p className={styles.holder}>Tu détiens le fauteuil. Ton score reste à battre cette semaine. Le meilleur challenger prendra le fauteuil dimanche à minuit s’il fait mieux que toi.</p> : eventOpen ? <>
+              <KqQuizShowPresenter line={getKqQuizShowHostLine({ kind: 'welcome' }, ownerId)} />
+              <h3>Prendre un pupitre</h3>
+              {legacyEntry ? <p>Trois questions par manche et 20 secondes pour répondre. Les trois premiers candidats de la qualification passent en demi-finale.</p> : <>
+                <p>Deux questions. Duo pour 1 point, Carré pour 2 ou Réponse libre pour 5.</p>
+                <QualificationRule />
+              </>}
+              <button type="button" className={styles.primary} data-tournament-join disabled={busy || Boolean(pending)} onClick={() => void submit({ action: 'join', requestKey: createClientRequestKey() })}>Participer au tournoi<ArrowRight size={20} aria-hidden/></button>
+            </> : <p>Le plateau est en cours d’actualisation.</p>}</div>}
         </div> : null}
-        {room && status !== 'lobby' ? <div ref={phaseFocus} tabIndex={-1} className={styles.phase} data-answering={activeQuestion}>
+        {room && onQualification && qualification ? <KqSchoolQualification qualification={qualification} roomId={room.id} startsIn={startsIn} disabled={busy || Boolean(pending)}
+          onExit={onExit} onReplay={terminal && eventOpen && !titleHolder ? () => void submit({ action: 'join', requestKey: createClientRequestKey() }) : undefined}
+          onCommand={command => void submit({ ...command, roomId: room.id, requestKey: createClientRequestKey() })} /> : null}
+        {room && status !== 'lobby' && !onQualification ? <div ref={phaseFocus} tabIndex={-1} className={styles.phase} data-answering={activeQuestion}>
           {!terminal ? <header className={styles.roundHeader}><div><h2>{stage?.title || 'Le tournoi'}</h2><p>{room.stage === 4 ? 'Défi hors ligne contre un score enregistré' : `${activePlayers.length} joueur${activePlayers.length > 1 ? 's' : ''} en jeu`}</p></div><dl><div><dt>{self?.isActive ? 'Ta manche' : 'Ta dernière manche'}</dt><dd>{self ? points(self.stageScore) : '—'}</dd></div><div><dt>Ton total</dt><dd>{self ? points(self.score) : '—'}</dd></div></dl></header> : null}
           {self && !self.isActive && !terminal ? <p className={styles.spectator} role="status">Tu es éliminé. Tu peux suivre la suite comme spectateur.</p> : null}
-          {room.stage === 4 && !terminal ? <><Champion champion={room.championTarget} compact/><p className={styles.small}>Reste dans le tournoi jusqu’au résultat pour prendre le fauteuil.</p></> : null}
+          {!terminal && room.stage > 1 && (room.questionNumber === 1 || room.stage === 4) ? <div className={styles.roundHost}>
+            <KqQuizShowPresenter line={room.stage === 4 && !room.championTarget
+              ? 'Trois questions pour inscrire ton score de finale au tableau de la semaine.'
+              : getKqQuizShowHostLine(room.stage === 2 || room.stage === 3 ? { kind: 'round', number: room.stage } : { kind: 'final' }, room.id)} />
+          </div> : null}
+          {room.stage === 4 && !terminal ? <><Champion champion={room.championTarget} compact/><p className={styles.small}>Reste jusqu’au résultat pour enregistrer ta finale.</p></> : null}
 
           {question && !questionOpen ? <div className={styles.countdown} data-tournament-countdown><h3>La question arrive</h3><strong role="timer" aria-label={`Départ dans ${Math.ceil(startsIn / 1000)} secondes`}>{Math.ceil(startsIn / 1000)}</strong><p>Prépare-toi : 20 secondes pour répondre.</p></div> : null}
           {question && questionOpen ? <div ref={questionPanel} className={styles.questionPanel} data-tournament-question={question.id}>
-            <div className={styles.questionMeta}><span>Question {room.questionNumber} / 3</span><span>{room.stage === 4 ? 'Niveau expert' : `Manche ${room.stage} / 3`}</span></div>
+            <div className={styles.questionMeta}><span>Question {room.questionNumber} / 3</span><span>{HEMP_QUIZ_TOPICS.find(topic => topic.id === question.themeId)?.title} · {HEMP_TOURNAMENT_LEVEL_LABELS[question.level]}</span></div>
             <div className={styles.timer} data-expired={remaining <= 0}><div><Clock size={19} aria-hidden/><span>{remaining > 0 ? 'Temps pour répondre' : 'Temps écoulé'}</span><strong role="timer" aria-label={`${seconds} secondes restantes`}>{seconds} s</strong></div><div className={styles.timerTrack} aria-hidden><span style={{ width: `${Math.min(100, remaining / KQ_TOURNAMENT_QUESTION_MS * 100)}%` }}/></div></div>
             <h3 ref={questionHeading} tabIndex={-1} className={styles.prompt}>{question.prompt}</h3>
             <p className={styles.answerHint} role="status">{selected ? 'Ton choix est enregistré ou en cours de confirmation. La correction arrive à la clôture.' : !self?.isActive ? 'Observe les réponses. La correction sera dévoilée à la clôture.' : remaining <= 0 ? 'Les réponses sont fermées. En attente de la correction…' : 'Choisis une réponse. Ton choix est définitif.'}</p>
             <div className={styles.options} role="group" aria-label="Les quatre réponses">{question.options.map((option, index) => { const Shape = shapes[index] || Square; return <button key={option.id} type="button" className={styles.option} data-tournament-answer={option.id} data-tone={index + 1} data-selected={selected === option.id} aria-pressed={selected === option.id} disabled={busy || Boolean(pending) || !self?.isActive || Boolean(room.ownAnswerId) || Boolean(self?.answered) || remaining <= 0} onClick={() => void submit({ action: 'answer', requestKey: createClientRequestKey(), roomId: room.id, questionId: question.id, optionId: option.id })}><span className={styles.answerMarker} aria-hidden><Shape size={24}/><span>{index + 1}</span></span><span>{option.text}{selected === option.id ? <small>Ton choix</small> : null}</span></button>; })}</div>
           </div> : null}
 
-          {reveal ? <div ref={revealPanel} tabIndex={-1} className={styles.reveal} data-tournament-reveal><div className={styles.verdict}><h3>{ownFeedback ? ownFeedback.isCorrect ? 'Bonne réponse !' : ownFeedback.optionId ? 'La bonne réponse était…' : 'Temps écoulé' : 'La correction'}</h3>{ownFeedback ? <strong>{points(ownFeedback.awardedPoints)}</strong> : null}</div><p className={styles.revealPrompt}>{reveal.question.prompt}</p><ul className={styles.options} aria-label="Correction des réponses">{reveal.question.options.map((option, index) => { const Shape = shapes[index] || Square, correct = option.id === reveal.correctOptionId, own = option.id === ownFeedback?.optionId; return <li key={option.id} className={styles.option} data-outcome={correct ? 'correct' : own ? 'incorrect' : 'unused'}><span className={styles.answerMarker} aria-hidden><Shape size={24}/><span>{index + 1}</span></span><span>{option.text}{correct || own ? <small>{correct ? <Check size={17} aria-hidden/> : <X size={17} aria-hidden/>}{correct ? 'Bonne réponse' : 'Ton choix'}</small> : null}</span></li>; })}</ul><p className={styles.explanation}>{reveal.explanation}</p><p className={styles.next} role="status">{nextSeconds ? `La suite dans ${nextSeconds} s` : 'Le serveur prépare la suite…'}</p><details><summary>Lire la fiche après cette question</summary><button type="button" onClick={() => onOpen(reveal.question.lessonId, reveal.question.sectionId)}><BookOpen size={17} aria-hidden/>Ouvrir l’encyclopédie</button><p className={styles.small}>Le tournoi continue pendant ta lecture.</p></details></div> : null}
+          {reveal ? <div ref={revealPanel} tabIndex={-1} className={styles.reveal} data-tournament-reveal><div className={styles.verdict}><h3>{ownFeedback ? ownFeedback.isCorrect ? 'Bonne réponse !' : ownFeedback.optionId ? 'La bonne réponse était…' : 'Temps écoulé' : 'La correction'}</h3>{ownFeedback ? <strong>{points(ownFeedback.awardedPoints)}</strong> : null}</div><p><strong>{reveal.question.options.find(option => option.id === reveal.correctOptionId)?.text}</strong></p><p className={styles.explanation}>{reveal.explanation}</p><p className={styles.revealPrompt}>{reveal.question.prompt}</p><ul className={styles.options} aria-label="Correction des réponses">{reveal.question.options.map((option, index) => { const Shape = shapes[index] || Square, correct = option.id === reveal.correctOptionId, own = option.id === ownFeedback?.optionId; return <li key={option.id} className={styles.option} data-outcome={correct ? 'correct' : own ? 'incorrect' : 'unused'}><span className={styles.answerMarker} aria-hidden><Shape size={24}/><span>{index + 1}</span></span><span>{option.text}{correct || own ? <small>{correct ? <Check size={17} aria-hidden/> : <X size={17} aria-hidden/>}{correct ? 'Bonne réponse' : 'Ton choix'}</small> : null}</span></li>; })}</ul><p className={styles.next} role="timer">{nextSeconds ? `La suite dans ${nextSeconds} s` : 'Le serveur prépare la suite…'}</p><details><summary>Lire la fiche après cette question</summary><button type="button" onClick={() => onOpen(reveal.question.lessonId, reveal.question.sectionId)}><BookOpen size={17} aria-hidden/>Ouvrir l’encyclopédie</button><p className={styles.small}>Le tournoi continue pendant ta lecture.</p></details></div> : null}
 
           {status === 'stage_result' ? <section className={styles.stageResult} data-tournament-result><Trophy size={42} aria-hidden/><h3>{room.stage === 4 ? 'Le défi est terminé' : 'Manche terminée'}</h3><p>{room.stage === 4 ? 'Les trois réponses sont enregistrées. Ta finale est inscrite au classement de la semaine.' : self?.isActive ? room.stage === 3 ? 'Tu accèdes au défi du fauteuil.' : 'Tu passes à la manche suivante.' : 'Ton parcours s’arrête ici. Tu peux suivre les autres joueurs.'}</p><div className={styles.survivors}>{activePlayers.map(player => <div key={player.userId}><Avatar player={player}/><strong>{player.displayName}</strong><span>{points(player.stageScore)}</span></div>)}</div><p className={styles.next} role="status">{nextSeconds ? `${room.stage === 4 ? 'Le résultat' : 'La prochaine étape'} dans ${nextSeconds} s` : 'Préparation de la suite…'}</p></section> : null}
 
           {status === 'champion_wait' ? <section className={styles.stageResult}><Crown size={42} aria-hidden/><h3>Le fauteuil se prépare</h3><p>Un autre finaliste termine son défi. Ton salon attend son tour.</p><p className={styles.small} role="status">La disponibilité est vérifiée automatiquement. Reste dans le salon pour commencer.</p></section> : null}
 
-          {status === 'complete' ? <section className={styles.result} data-tournament-result><Trophy size={40} aria-hidden/><h2>{weeklyResult ? 'Finale enregistrée !' : room.reason === 'bots_won' ? 'Les bots remportent cette partie' : room.reason === 'replay_won' ? 'Les replays remportent cette partie' : room.titleWon && finalist ? `${finalist.displayName} prend le fauteuil !` : room.reason === 'champion_defended' && room.championTarget ? `${room.championTarget.displayName} garde le fauteuil` : 'Tournoi terminé'}</h2>{finalist && titleDecided ? <div className={styles.finalComparison}><div><Avatar player={finalist}/><strong>{finalist.displayName}</strong><span>{finalist.stageScore} / 450 pts</span><small>{finalist.correctCount} / 3 réponses justes · {duration(finalist.stageElapsedMs)}</small></div>{room.championTarget ? <div><Avatar player={room.championTarget}/><strong>{room.championTarget.displayName}</strong><span>{room.championTarget.score} / 450 pts</span><small>{room.championTarget.correctCount} / 3 réponses justes · {duration(room.championTarget.elapsedMs)}</small></div> : null}</div> : null}<p>{weeklyResult ? 'Ton meilleur résultat de finale compte pour le titre de la semaine. Les points incluent déjà le bonus de rapidité ; le titre sera attribué à la clôture.' : room.reason === 'bots_won' ? 'Retente ta chance ! Les bots ne gagnent ni titre ni place au classement. Tes réponses restent enregistrées.' : room.reason === 'replay_won' ? 'Aucun joueur en direct n’accède au fauteuil. Aucun titre n’est attribué aux performances rejouées.' : titleDecided ? 'Le défi compare deux scores enregistrés sur trois questions de niveau expert, avec des questions différentes.' : endReasons[room.reason || ''] || 'Le tournoi est terminé.'}</p>{weeklyResult && room.resultEditionDate ? <p className={styles.small} data-tournament-result-edition>Clôture : {editionDate(room.resultEditionDate)} à minuit, heure de Paris.</p> : null}{titleHolder ? <p className={styles.holder}>Tu détiens le fauteuil. Ton score reste à défendre ; l’encyclopédie reste accessible.</p> : eventOpen ? <button type="button" className={styles.primary} data-tournament-join disabled={busy || Boolean(pending)} onClick={() => void submit({ action: 'join', requestKey: createClientRequestKey() })}>Rejouer<ArrowRight size={19} aria-hidden/></button> : <p>Prochain tournoi : {snapshot ? editionDate(snapshot.event.nextOpensAt) : 'dimanche'}.</p>}</section> : null}
+          {status === 'complete' ? <section className={styles.result} data-tournament-result><Trophy size={40} aria-hidden/><h2>{weeklyResult ? 'Finale enregistrée !' : room.reason === 'bots_won' ? 'Les bots remportent cette partie' : room.reason === 'replay_won' ? 'Les replays remportent cette partie' : room.titleWon && finalist ? `${finalist.displayName} prend le fauteuil !` : room.reason === 'champion_defended' && room.championTarget ? `${room.championTarget.displayName} garde le fauteuil` : 'Tournoi terminé'}</h2>{finalist && titleDecided ? <div className={styles.finalComparison}><div><Avatar player={finalist}/><strong>{finalist.displayName}</strong><span>{finalist.stageScore} / 450 pts</span><small>{finalist.correctCount} / 3 réponses justes · {duration(finalist.stageElapsedMs)}</small></div>{room.championTarget ? <div><Avatar player={room.championTarget}/><strong>{room.championTarget.displayName}</strong><span>{room.championTarget.score} / 450 pts</span><small>{room.championTarget.correctCount} / 3 réponses justes · {duration(room.championTarget.elapsedMs)}</small></div> : null}</div> : null}<p>{weeklyResult ? 'Ton meilleur résultat de finale compte pour le titre de la semaine. Les points incluent déjà le bonus de rapidité ; le titre sera attribué à la clôture.' : room.reason === 'bots_won' ? 'Retente ta chance ! Les bots ne gagnent ni titre ni place au classement. Tes réponses restent enregistrées.' : room.reason === 'replay_won' ? 'Aucun joueur en direct n’accède au fauteuil. Aucun titre n’est attribué aux performances rejouées.' : titleDecided ? 'Le défi compare deux scores enregistrés sur trois questions de niveau avancé, avec des questions différentes.' : endReasons[room.reason || ''] || 'Le tournoi est terminé.'}</p>{weeklyResult && room.resultEditionDate ? <p className={styles.small} data-tournament-result-edition>Clôture : {editionDate(room.resultEditionDate)} à minuit, heure de Paris.</p> : null}{titleHolder ? <p className={styles.holder}>Tu détiens le fauteuil. Ton score reste à défendre ; l’encyclopédie reste accessible.</p> : eventOpen ? <button type="button" className={styles.primary} data-tournament-join disabled={busy || Boolean(pending)} onClick={() => void submit({ action: 'join', requestKey: createClientRequestKey() })}>Rejouer<ArrowRight size={19} aria-hidden/></button> : <p>Prochain tournoi : {snapshot ? editionDate(snapshot.event.nextOpensAt) : 'dimanche'}.</p>}</section> : null}
+          {terminal && notebook?.roomId === room.id && <section className={styles.reveal} aria-label="Corrections du tournoi">
+            <h3>Revoir les corrections affichées</h3>
+            {notebook.pages.map(page => {
+              const answer = page.answers.find(item => item.userId === ownerId);
+              return <details key={page.question.id}>
+                <summary>{answer?.isCorrect ? 'Réussi' : answer ? 'À revoir' : 'En spectateur'} · {page.question.prompt}</summary>
+                <p><strong>{page.question.options.find(option => option.id === page.correctOptionId)?.text}</strong></p>
+                <p>{page.explanation}</p>
+                <button type="button" onClick={() => onOpen(page.question.lessonId, page.question.sectionId)}>Relire la fiche</button>
+              </details>;
+            })}
+          </section>}
 
-          {status === 'cancelled' ? <section className={styles.result} data-tournament-result><h2>Tournoi interrompu</h2><p>{endReasons[room.reason || ''] || 'Ce salon ne peut plus continuer.'}</p>{titleHolder ? <p className={styles.holder}>Tu détiens le fauteuil. L’encyclopédie reste accessible.</p> : eventOpen ? <button type="button" className={styles.primary} data-tournament-join disabled={busy || Boolean(pending)} onClick={() => void submit({ action: 'join', requestKey: createClientRequestKey() })}>Rejouer</button> : <p>Le tournoi revient dimanche prochain.</p>}</section> : null}
+          {status === 'cancelled' ? <section className={styles.result} data-tournament-result><h2>Tournoi interrompu</h2><p>{endReasons[room.reason || ''] || 'Ce salon ne peut plus continuer.'}</p>{titleHolder ? <p className={styles.holder}>Tu détiens le fauteuil. L’encyclopédie reste accessible.</p> : eventOpen ? <button type="button" className={styles.primary} data-tournament-join disabled={busy || Boolean(pending)} onClick={() => void submit({ action: 'join', requestKey: createClientRequestKey() })}>Rejouer</button> : <p>Prochain tournoi : {snapshot ? editionDate(snapshot.event.nextOpensAt) : 'dimanche'}.</p>}</section> : null}
+          {terminal ? <section className={styles.roundHost}>
+            <KqQuizShowPresenter line={getKqQuizShowHostLine({ kind: 'closing' }, room.id)} />
+            <button type="button" data-quiz-show-exit onClick={onExit}>Retour à l’Arène <DoorOpen size={18} aria-hidden /></button>
+          </section> : null}
         </div> : null}
       </div>
+      <div className={styles.set}><KqQuizzShowScene mode="tournament" seats={seats} motion={animations}
+        featuredSeat={onQualification && (phase === 'format' || phase === 'answer' || phase === 'reveal') ? self?.seat : undefined} /></div>
       {snapshot ? <Contestants room={room} ownerId={ownerId} seats={seats} waiting={activeQuestion && !questionOpen} closed={activeQuestion && remaining <= 0}/> : null}
     </div>
 
-    {snapshot ? <Path stage={room && status !== 'lobby' ? room.stage : undefined}/> : null}
+    {showBilan && room && qualification ? <div className={styles.qualificationBoard}>
+      <KqBarChart title={qualification.phase === 'summary' ? 'Résultats des qualifications' : 'Scores provisoires des qualifications'} scaleMax={qualification.maxScore}
+        items={[...room.players].sort((a, b) => (qualification.phase === 'summary' ? Number(b.isActive) - Number(a.isActive) : 0) || b.stageScore - a.stageScore).map(player => ({ label: `${player.displayName}${player.userId === ownerId ? ' · toi' : ''}${qualification.phase === 'summary' && player.isActive ? ' · qualifié' : ''}`,
+          value: player.stageScore, displayValue: `${player.stageScore} / ${qualification.maxScore} pts`, tone: player.userId === ownerId ? 'teal' : 'gold' }))} />
+    </div> : null}
+    {room && room.stage > 1 && qualification?.results.length ? <details className={styles.rules}>
+      <summary>Qualification {qualification.qualified ? 'obtenue' : 'manquée'} · {qualification.score} / {qualification.maxScore} points</summary>
+      <QualificationRecap results={qualification.results} />
+      <QualificationRule seats={qualification.seats} />
+    </details> : null}
+    {snapshot ? <Path stage={room && status !== 'lobby' ? room.stage : undefined} legacy={legacyEntry || Boolean(room && status !== 'lobby' && !qualification)} /> : null}
     {snapshot && (!room || status === 'lobby' || terminal) ? <section className={styles.eventCard} data-tournament-event data-open={eventOpen} aria-label="Attribution du prochain titre"><CalendarDays size={38} aria-hidden/><div><h3>{editionDate(snapshot.event.editionDate)}</h3><p>Clôture des finales dimanche à minuit · heure de Paris</p></div><strong role="status">Ouvert toute la semaine</strong></section> : null}
     {snapshot && (!room || status === 'lobby') ? <Champion champion={snapshot.champion} compact/> : null}
     {room && status !== 'lobby' ? <>
-      <Standings room={room} ownerId={ownerId}/>
+      {!onQualification ? <Standings room={room} ownerId={ownerId}/> : null}
       {!terminal ? <div className={styles.leave}>
         <button type="button" ref={leaveButton} data-tournament-leave aria-expanded={confirmLeave}
           disabled={busy || Boolean(pending)} onClick={() => setConfirmLeave(value => !value)}>
@@ -366,8 +507,19 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen }: Props) {
 
     {snapshot && (!room || status === 'lobby' || terminal) ? <section className={styles.leaderboard} data-tournament-weekly-ranking><h3>La course au fauteuil</h3><p className={styles.small}>Meilleure finale par joueur · points et rapidité · titre dimanche à minuit</p>{snapshot.weeklyLeaderboard.length ? <ol>{snapshot.weeklyLeaderboard.map(player => <li key={player.userId} data-own={player.userId === ownerId}><span className={styles.rank}>{player.rank}</span><Avatar player={player}/><div className={styles.playerName}><strong>{player.displayName}{player.userId === ownerId ? ' · toi' : ''}</strong><small>{player.correctCount} / 3 réponses justes · {duration(player.elapsedMs)}</small></div><div className={styles.rankingScore}><strong>{points(player.score)}</strong><small>sur 450 points</small></div></li>)}</ol> : <p>Aucune finale enregistrée cette semaine.</p>}</section> : null}
 
-    {snapshot && (!room || status === 'lobby' || terminal) ? <section className={styles.leaderboard}><h3>Le palmarès</h3>{snapshot.leaderboard.length ? <ol>{snapshot.leaderboard.map(player => <li key={player.userId}><span className={styles.rank}>{player.rank}</span><Avatar player={player}/><div className={styles.playerName}><strong>{player.displayName}</strong><small>{player.tournaments} tournoi{player.tournaments > 1 ? 's' : ''} · {player.finals} finale{player.finals > 1 ? 's' : ''}</small></div><div className={styles.rankingScore}><strong>{player.titles} titre{player.titles > 1 ? 's' : ''}</strong><small>Meilleur score : {points(player.bestScore)}</small></div></li>)}</ol> : <p>Aucun résultat enregistré pour le moment.</p>}</section> : null}
-    {!activeQuestion ? <div className={styles.footer}><button type="button" onClick={onEncyclopedia}><BookOpen size={18} aria-hidden/>Explorer l’encyclopédie</button><button type="button" className={styles.motionToggle} aria-label="Animations" aria-pressed={animations} onClick={() => setAnimations(value => !value)}>Animations {animations ? 'activées' : 'réduites'}</button></div> : <button type="button" className={styles.motionToggle} aria-label="Animations" aria-pressed={animations} onClick={() => setAnimations(value => !value)}>Animations {animations ? 'activées' : 'réduites'}</button>}
-    <details className={styles.rules}><summary>Les règles et les départages</summary><p>Le tournoi est ouvert tous les jours. La semaine de compétition va du lundi à 0 h au dimanche à minuit, à l’heure de Paris. Un clic suffit : le plateau recherche des joueurs pendant quinze secondes, puis se complète automatiquement avec les replays de cette édition et des bots si nécessaire. Quatre joueurs présents démarrent sans attendre. Une partie continue normalement au changement de semaine. L’heure serveur de la dernière réponse de la finale détermine la semaine de ton résultat. Trois questions par manche : les trois meilleurs passent, puis les deux meilleurs, puis un finaliste.</p><p>Une réponse juste rapporte 100 points, avec jusqu’à 50 points de rapidité. Après 20 secondes, la réponse est fermée. Le score de manche repart de zéro ; le total reste affiché.</p><p>Les replays reproduisent la réussite et le rythme d’une ancienne session sur des questions différentes, de même niveau. Tes sessions terminées cette semaine peuvent aussi être rejouées avec ton personnage, sans ajouter de points à ton classement. Les anciennes éditions restent archivées ; une nouvelle finale est nécessaire pour figurer au classement de la nouvelle semaine. Une réponse historique donnée après 20 secondes ne rapporte aucun point dans ce format. Les bots ont leur propre personnage et des réponses simulées. Ni les bots ni les replays ne gagnent de titre ou de points au classement. Ton parcours complet de 12 questions pourra servir de replay ; une partie interrompue reste enregistrée, sans inventer les réponses manquantes.</p><p>À égalité dans une manche : nombre de réponses justes, puis temps cumulé, puis tirage au sort.</p><p>Le finaliste répond à trois questions de niveau expert et défie le score enregistré du champion, hors ligne. Le titre est attribué uniquement à minuit à la fin du dimanche. Seule ta meilleure finale de la semaine compte : points avec bonus de rapidité, puis bonnes réponses, puis temps cumulé. Entre deux challengers parfaitement à égalité, le premier résultat enregistré passe devant. Le meilleur challenger devient champion seulement s’il dépasse le score de référence du titulaire ; sinon le champion garde son fauteuil. Les deux séries ont le même niveau, mais des questions différentes ; le score à battre est fixé au début du défi. À égalité parfaite de score, de bonnes réponses et de temps, le champion garde le fauteuil.</p></details>
+    {snapshot && (!room || status === 'lobby' || terminal) ? <section className={styles.leaderboard}><h3>Le palmarès</h3>{snapshot.leaderboard.length ? <ol>{snapshot.leaderboard.map(player => <li key={player.userId}><span className={styles.rank}>{player.rank}</span><Avatar player={player}/><div className={styles.playerName}><strong>{player.displayName}</strong><small>{player.tournaments} tournoi{player.tournaments > 1 ? 's' : ''} · {player.finals} finale{player.finals > 1 ? 's' : ''}</small></div><div className={styles.rankingScore}><strong>{player.titles} titre{player.titles > 1 ? 's' : ''}</strong><small>Record chronométré · {points(player.bestScore)}</small></div></li>)}</ol> : <p>Aucun résultat enregistré pour le moment.</p>}</section> : null}
+    {!activeQuestion && !onQualification ? <div className={styles.footer}><button type="button" onClick={onEncyclopedia}><BookOpen size={18} aria-hidden/>Explorer l’encyclopédie</button></div> : null}
+    <details className={styles.rules}><summary>Les règles et les départages</summary>
+      <p>Le plateau cherche quatre candidats pendant quinze secondes. Les performances rejouées de la semaine, puis les personnages simulés du Quartier, complètent les places libres. Les personnages et les performances rejouées figurent aux pupitres avec leur mention.</p>
+      {legacyEntry || (room && !qualification) ? <p>Les trois meilleurs après trois questions passent en demi-finale.</p> : <>
+        <p>En qualification, chacun lit deux questions et choisit sa formule avant de voir ses choix. Une réponse juste rapporte 1 point en Duo, 2 en Carré ou 5 en réponse libre. Une réponse fausse ou passée rapporte 0 point.</p>
+        <QualificationRule />
+      </>}
+      <p>Les deux meilleurs de la demi-finale passent à la finale, puis un finaliste accède au fauteuil. Ces manches durent trois questions chacune. Une réponse juste rapporte 100 points et jusqu’à 50 points de rapidité. Les réponses ferment après 20 secondes. En cas d’égalité, le nombre de bonnes réponses départage les candidats, puis le temps cumulé et enfin un tirage au sort.</p>
+      <p>Une performance rejouée reproduit la réussite et le rythme d’une session précédente sur des questions de même niveau. Le titre et les points du classement hebdomadaire sont réservés aux candidats en direct.</p>
+      <p>Le tournoi est ouvert tous les jours et la semaine de compétition se termine dimanche à minuit, heure de Paris. L’heure serveur de la dernière réponse du défi fixe la semaine du résultat.</p>
+      <p>Le record chronométré cumule les manches jouées au chrono. Les anciennes éditions comptent aussi leur qualification chronométrée. La course au fauteuil compare uniquement les finales sur 450 points.</p>
+      <p>Le dernier candidat répond à trois questions avancées et affronte le score enregistré du champion. Chaque joueur conserve sa meilleure finale de la semaine selon les points, les bonnes réponses puis le temps cumulé. Entre challengers parfaitement à égalité, la première finale enregistrée prime. Dimanche à minuit, le meilleur challenger remporte le titre s’il dépasse le score de référence du champion. À égalité parfaite, le champion garde le fauteuil.</p>
+    </details>
   </section>;
 }

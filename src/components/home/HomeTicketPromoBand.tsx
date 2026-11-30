@@ -39,7 +39,7 @@ export function HomeTicketPromoBand({ zIndex }: HomeTicketPromoBandProps) {
               Autres lots a gagner
             </span>
             <Link
-              href="/reglement-jeu-promo"
+              href="/reglement-jeu-promo#cartes-a-collectionner"
               className="btn-cartoon btn-secondary inline-flex h-9 items-center justify-center px-3 text-xs leading-none"
             >
               Voir le reglement

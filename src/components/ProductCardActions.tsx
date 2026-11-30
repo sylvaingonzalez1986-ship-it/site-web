@@ -9,6 +9,8 @@ import { Plus } from "lucide-react";
 import { QuantitySelector } from "@/components/QuantitySelector";
 import { useCart } from "@/context/CartContext";
 import type { Product } from "@/data/products";
+import { formatRemainingGrams } from "@/lib/product-stock";
+import { getShopCardPrice } from "@/lib/shop-price-sort";
 import { formatPrice } from "@/lib/utils";
 import styles from "./ProductCardActions.module.css";
 
@@ -39,6 +41,8 @@ type ProductCardActionsProps = {
   requiresVariantChoice: boolean;
   maxPurchasableQty?: number;
   hasPromo: boolean;
+  compactMarket?: boolean;
+  remainingLowStockGrams?: number | null;
 };
 
 export function ProductCardActions({
@@ -50,6 +54,8 @@ export function ProductCardActions({
   requiresVariantChoice,
   maxPurchasableQty,
   hasPromo,
+  compactMarket = false,
+  remainingLowStockGrams = null,
 }: ProductCardActionsProps) {
   const { addToCart, cartLoading } = useCart();
   const [analysisOpen, setAnalysisOpen] = useState(false);
@@ -81,60 +87,89 @@ export function ProductCardActions({
     setStockError("Ce format n’est plus disponible. Choisis un autre produit ou format.");
   };
 
-  return (
+  const displaysFormatPrice = compactMarket || Boolean(origin?.priceSort);
+  const price = displaysFormatPrice ? getShopCardPrice(product) : product.price;
+  const isSoldByWeight = !product.isPack && !requiresVariantChoice &&
+    (product.category === "fleurs" || product.category === "resines");
+  let priceUnit = "";
+  if (displaysFormatPrice && isSoldByWeight && product.weightGrams && product.weightGrams > 0) {
+    priceUnit = product.weightGrams === 1 ? " / g" : ` les ${product.weightGrams.toLocaleString("fr-FR")} g`;
+  } else if (!displaysFormatPrice && product.category === "fleurs") {
+    priceUnit = " / g";
+  }
+
+  const feedback = (
     <>
       {added && <p role="status" className="mt-2 text-xs font-semibold text-teal">Ajouté au panier. <button type="button" className="underline min-h-11" onClick={() => window.dispatchEvent(new Event("shop:open-cart"))}>Voir mon panier</button></p>}
       {stockError && (
-        <p className="mt-3 text-sm font-semibold text-[#7f1d1d]">{stockError}</p>
+        <p role={compactMarket ? "alert" : undefined} className="mt-3 text-sm font-semibold text-[#7f1d1d]">{stockError}</p>
       )}
-      {(product.analysisPdf || product.videoUrl) && (
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-[#1a1a1a]/25 pb-4 pt-3">
-          {product.analysisPdf && (
-            <button data-ui-commerce="analysis-control" data-ui-shape="control"
-              type="button"
-              onClick={() => setAnalysisOpen(true)}
-              className="inline-flex min-h-[38px] items-center border-2 border-[#1a1a1a] bg-[#e8f7f2] px-3 py-1 text-[11px] font-black uppercase tracking-[0.1em] text-[#0a7b61] transition-colors hover:bg-[#d7f0e8]"
-            >
-              Analyse
-            </button>
-          )}
-          {product.videoUrl && (
-            <button data-ui-commerce="video-control" data-ui-shape="control"
-              type="button"
-              onClick={() => setVideoOpen(true)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 border-2 border-[#d35400] bg-[#fff3e8] px-3 py-1 text-[11px] font-black uppercase tracking-[0.1em] text-[#d35400] transition-colors hover:bg-[#ffe8d0]"
-            >
-              <span aria-hidden="true">▶</span> Vidéo
-            </button>
-          )}
-        </div>
+    </>
+  );
+  const secondaryControls = (product.analysisPdf || product.videoUrl) && (
+    <div className={`mt-4 flex flex-wrap gap-2 border-t border-[#1a1a1a]/25 pb-4 pt-3${compactMarket ? ` ${styles.compactSecondary}` : ""}`}>
+      {product.analysisPdf && (
+        <button data-ui-commerce="analysis-control" data-ui-shape="control"
+          type="button"
+          onClick={() => setAnalysisOpen(true)}
+          className="inline-flex min-h-[38px] items-center border-2 border-[#1a1a1a] bg-[#e8f7f2] px-3 py-1 text-[11px] font-black uppercase tracking-[0.1em] text-[#0a7b61] transition-colors hover:bg-[#d7f0e8]"
+        >
+          Analyse
+        </button>
       )}
+      {product.videoUrl && (
+        <button data-ui-commerce="video-control" data-ui-shape="control"
+          type="button"
+          onClick={() => setVideoOpen(true)}
+          className="inline-flex min-h-[38px] items-center gap-1.5 border-2 border-[#d35400] bg-[#fff3e8] px-3 py-1 text-[11px] font-black uppercase tracking-[0.1em] text-[#d35400] transition-colors hover:bg-[#ffe8d0]"
+        >
+          <span aria-hidden="true">▶</span> Vidéo
+        </button>
+      )}
+    </div>
+  );
+  const viewProduct = (
+    <ShopProductLink data-ui-commerce="secondary" data-ui-shape="control"
+      href={productHref}
+      origin={origin}
+      control="view"
+      aria-label={`Voir ${product.name}`}
+      className="btn-cartoon btn-secondary inline-flex min-h-[44px] flex-1 items-center justify-center px-4 py-3 text-xs"
+    >
+      Voir
+    </ShopProductLink>
+  );
 
-      <div className={`mt-auto border-t-2 border-[#1a1a1a] pt-4 ${styles.purchase}`}>
-        {hasPromo ? (
+  return (
+    <>
+      {!compactMarket && feedback}
+      {!compactMarket && secondaryControls}
+
+      <div className={`mt-auto border-t-2 border-[#1a1a1a] pt-4 ${styles.purchase}${compactMarket ? ` ${styles.compactPurchase}` : ""}`}>
+        {price !== null && (hasPromo ? (
           <div className="flex items-end gap-3" data-shop-impression-price>
-            <span className="price-original text-sm">{formatPrice(product.originalPrice!)}{product.category === "fleurs" && " / g"}</span>
+            <span className="price-original text-sm">{formatPrice(product.originalPrice!)}{priceUnit}</span>
             <div className="flex items-end gap-2">
-              <span className="price-promo font-display text-2xl">{formatPrice(product.price)}{product.category === "fleurs" && " / g"}</span>
+              <span className="price-promo font-display text-2xl">{formatPrice(price)}{priceUnit}</span>
               <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-charcoal">TTC</span>
             </div>
           </div>
         ) : (
           <div className="flex items-end gap-2" data-shop-impression-price>
-            <p className="font-display text-2xl font-black text-ink">{formatPrice(product.price)}{product.category === "fleurs" && " / g"}</p>
+            <p className="font-display text-2xl font-black text-ink">
+              {displaysFormatPrice && requiresVariantChoice && <span className={styles.fromPrice}>Dès </span>}
+              {formatPrice(price)}{priceUnit}
+            </p>
             <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-charcoal">TTC</span>
           </div>
+        ))}
+        {compactMarket && (
+          <p className={styles.stock} data-limited={!inStock || remainingLowStockGrams !== null || undefined}>
+            {!inStock ? "Rupture" : remainingLowStockGrams !== null ? `Plus que ${formatRemainingGrams(remainingLowStockGrams)}` : "En stock"}
+          </p>
         )}
         <div className={`mt-3 flex flex-wrap items-center gap-2 ${styles.controls}`}>
-          <ShopProductLink data-ui-commerce="secondary" data-ui-shape="control"
-            href={productHref}
-            origin={origin}
-            control="view"
-            aria-label={`Voir ${product.name}`}
-            className="btn-cartoon btn-secondary inline-flex min-h-[44px] flex-1 items-center justify-center px-4 py-3 text-xs"
-          >
-            Voir
-          </ShopProductLink>
+          {!compactMarket && viewProduct}
           {!requiresVariantChoice && inStock && (
             <QuantitySelector
               value={qty}
@@ -154,7 +189,7 @@ export function ProductCardActions({
             className="btn-cartoon btn-primary inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 px-4 py-3 text-xs"
           >
             Choisir format
-          </ShopProductLink> : <button data-ui-commerce="primary" data-ui-shape="control"
+          </ShopProductLink> : (!compactMarket || inStock) && <button data-ui-commerce="primary" data-ui-shape="control"
             type="button"
             onClick={handleAddToCart}
             disabled={cartLoading || !inStock}
@@ -163,8 +198,12 @@ export function ProductCardActions({
             <Plus size={15} />{" "}
             {inStock ? addButtonLabel : "Rupture"}
           </button>}
+          {compactMarket && viewProduct}
         </div>
       </div>
+
+      {compactMarket && feedback}
+      {compactMarket && secondaryControls}
 
       {product.analysisPdf && (
         <ProductAnalysisModal

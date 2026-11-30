@@ -72,13 +72,17 @@ class LandscapeParts {
 
   foliage(color: string, at: XYZ, size: XYZ, salt: number, layer: Layer = "evergreen") {
     const geometry = new THREE.IcosahedronGeometry(1, 1);
-    const positions = geometry.getAttribute("position"), shade = new THREE.Color(color), low = new THREE.Color(C.leafDark);
+    const positions = geometry.getAttribute("position"), shade = new THREE.Color(color), low = new THREE.Color("#1e584c"), tip = new THREE.Color("#abc66b");
+    if (layer === "summer-blossom") { low.set("#506c94"); tip.set("#d0c1e4"); }
     const rgb = new Float32Array(positions.count * 3);
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
-      const cut = 1 + Math.sin(x * 5.6 + y * 8.6 + z * 4.4 + salt) * 0.11;
+      // Broad asymmetric lobes stay legible in the map camera.
+      const lobe = Math.cos(Math.atan2(z, x) * 3 + salt) * (1 - y * y);
+      const cut = 1 + 0.12 * lobe + 0.055 * Math.sin(x * 5.6 + y * 8.6 + z * 4.4 + salt);
       positions.setXYZ(i, x * cut, y * cut, z * cut);
-      this.color.copy(shade).lerp(low, (1 - y) * 0.21).multiplyScalar(0.96 + cut * 0.055).toArray(rgb, i * 3);
+      const sun = THREE.MathUtils.smoothstep(y - x * 0.38 + z * 0.18, -0.4, 1);
+      this.color.copy(low).lerp(shade, 0.22 + sun * 0.78).lerp(tip, sun * sun * 0.27).toArray(rgb, i * 3);
     }
     geometry.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
     this.add(geometry, color, at, size, [0.04, salt * 0.32, -0.12], layer);

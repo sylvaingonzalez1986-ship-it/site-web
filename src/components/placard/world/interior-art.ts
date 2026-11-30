@@ -677,12 +677,21 @@ function makeCutaway(room: InteriorRoom, palette: NonNullable<(typeof cutawayPal
   const tileSize = bank ? 1.12 : 0.82;
   const nx = Math.ceil(w / (palette.tiles ? tileSize : 0.4)), nz = Math.ceil(d / (palette.tiles ? tileSize : 2.9));
   const tw = w / nx, td = d / nz;
-  for (let ix = 0; ix < nx; ix++) for (let iz = 0; iz < nz; iz++) {
-    const tone = 0.94 + ((ix * 7 + iz * 3) % 5) * 0.013;
-    const accent = room.id === "shop" ? (ix + iz) % 2 : Number((ix * 3 + iz) % 7 === 0);
-    const seam = bank ? 0.008 : 0.015;
-    a.box(tw - seam, 0.025, td - seam, left + (ix + 0.5) * tw, 0, rear + (iz + 0.5) * td, palette.floor[accent], ZERO, tone);
+  for (let ix = 0; ix < nx; ix++) {
+    const shift = !palette.tiles && ix % 2 ? 0.5 : 0;
+    for (let iz = 0; iz < nz + (shift ? 1 : 0); iz++) {
+      const start = Math.max(0, iz - shift), end = Math.min(nz, iz + 1 - shift);
+      const tone = 0.92 + ((ix * 7 + iz * 3) % 5) * 0.019;
+      const accent = room.id === "shop" ? (ix + iz) % 2 : Number((ix * 3 + iz) % 7 === 0);
+      const seam = bank ? 0.008 : 0.015;
+      a.box(tw - seam, 0.025, (end - start) * td - seam, left + (ix + 0.5) * tw,
+        0, rear + (start + end) * td / 2, palette.floor[accent], ZERO, tone);
+    }
   }
+  // The exposed edge of a cutaway reads like a painted model base.
+  // Keep all inlay on the vertical fascia, clear of floor targets.
+  a.box(w + 0.12, 0.032, 0.02, 0, -0.08, d / 2 + 0.125, "honey");
+  a.box(0.02, 0.032, d + 0.12, w / 2 + 0.125, -0.08, 0, "honey");
   const sideHeight = room.id === "market" || room.id === "arena" ? 1.15 : 2.12;
   a.box(w + 0.16, h, 0.16, 0, h / 2, rear - 0.02, palette.wall);
   a.box(0.16, sideHeight, d, left - 0.02, sideHeight / 2, 0, palette.wall);

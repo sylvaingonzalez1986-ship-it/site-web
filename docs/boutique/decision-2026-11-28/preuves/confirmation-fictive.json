@@ -1,0 +1,82 @@
+{
+  "passed": true,
+  "widths": [
+    320,
+    1440
+  ],
+  "results": [
+    {
+      "name": "mobile-summary-focuses-payment-methods",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "name": "card-remains-usable-while-bitcoin-availability-is-checked",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "name": "existing-bitcoin-checkout-offers-explicit-resume-without-snapshot",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "name": "method-conflict-offers-explicit-resume-without-redirect",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "name": "archived-checkout-renews-once-and-busy-reuses-the-fresh-key",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "name": "confirmed-bitcoin-keeps-changed-cart",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "name": "card-remains-usable-when-bitcoin-availability-fails",
+      "width": 320,
+      "passed": true
+    },
+    {
+      "name": "card-remains-usable-while-bitcoin-availability-is-checked",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "name": "existing-bitcoin-checkout-offers-explicit-resume-without-snapshot",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "name": "method-conflict-offers-explicit-resume-without-redirect",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "name": "archived-checkout-renews-once-and-busy-reuses-the-fresh-key",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "name": "confirmed-bitcoin-clears-matching-cart",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "name": "card-remains-usable-when-bitcoin-availability-fails",
+      "width": 1440,
+      "passed": true
+    },
+    {
+      "name": "profile-shows-confirmation-in-list-and-open-detail",
+      "width": 1440,
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "blockedRequests": [],
+  "unexpectedApis": []
+}

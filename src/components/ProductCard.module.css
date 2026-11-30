@@ -231,6 +231,65 @@
   .media > span:nth-of-type(2):not(:global(.bottom-3)) { top: 38px; }
 }
 
+.compactMarket .media { aspect-ratio: 4 / 3 !important; }
+
+.compactMarket .body {
+  gap: 6px;
+  padding: clamp(8px, 4.5cqi, 16px);
+}
+
+.compactMarket .titleRow { margin-top: 0; }
+
+.compactMarket .title {
+  font-size: clamp(18px, 10.5cqi, 30px);
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+
+.compactMarket .producer {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.farmName,
+.farmLocation {
+  color: var(--charcoal);
+  font-size: clamp(11px, 4cqi, 14px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.farmName { color: var(--ink); font-weight: 700; }
+
+.compactMarket .categoryRow {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.compactMarket .categoryRow :global(.product-culture-badge) {
+  min-height: 19px;
+  padding: 2px 5px;
+  border-width: 1px;
+  font-size: 9px;
+}
+
+.compactMarket .actions { flex: initial; }
+
+.reviewLink {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  color: var(--market-green);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card, .tastingChevron {
     transition: none;

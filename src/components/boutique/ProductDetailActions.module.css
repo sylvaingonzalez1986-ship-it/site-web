@@ -36,6 +36,46 @@
   gap: 0.75rem;
 }
 
+.selectionTotal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-block: 1px solid var(--market-green, var(--teal));
+  background: var(--market-paper, var(--cream));
+  color: var(--ink);
+}
+
+.selectionLabel { font-size: 0.875rem; font-weight: 800; }
+.selectionTotal strong { font-size: clamp(1.15rem, 4vw, 1.45rem); font-variant-numeric: tabular-nums; }
+.selectionTotal strong span { font-size: 0.7rem; }
+.calculation { grid-column: 1 / -1; color: var(--charcoal); font-size: 0.875rem; overflow-wrap: anywhere; }
+
+.delivery {
+  border-block: 1px solid var(--market-green, var(--teal));
+  color: var(--charcoal);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.delivery summary {
+  align-content: center;
+  min-height: 44px;
+  padding-block: 0.5rem;
+  color: var(--market-green, var(--teal));
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.delivery p { margin-block: 0 0.65rem; }
+.delivery a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 0.18em; }
+.deliveryOptions { margin-block: 0 0.65rem; }
+.deliveryOptions > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 0.5rem; border-block-start: 1px solid currentColor; padding-block: 0.45rem; }
+.deliveryOptions dt { font-weight: 700; }
+.deliveryOptions dd { text-align: end; }
+.deliveryOptions .deliveryTotal { grid-column: 1 / -1; font-size: 0.8rem; }
+
 .add {
   min-height: 48px;
   flex: 1 1 190px;

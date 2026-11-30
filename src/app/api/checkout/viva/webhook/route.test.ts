@@ -97,6 +97,35 @@ afterEach(() => {
 });
 
 describe("Viva webhook payment verification and recovery", () => {
+  const originalId = "84ed1080-d4ce-486f-ba22-d783957147bc";
+  const refund = { ...verifiedTransaction, amountInMinorUnits: -1200, parentTransactionId: originalId,
+    transactionDate: "2026-12-31T23:59:59+01:00", sourceCode: "Default" };
+  const capture = { ...verifiedTransaction, transactionId: originalId, statusId: "R" };
+  function refundedOrder() {
+    mocks.getOrder.mockResolvedValue({ ...paidOrder, vivaOrderCode: orderCode, paymentProvider: "viva", vivaTransactionId: originalId });
+  }
+  it("records a verified refund with its effective timestamp without replaying paid order effects", async () => {
+    refundedOrder();
+    mocks.retrieveTransaction.mockResolvedValueOnce(refund).mockResolvedValueOnce(capture);
+    const response = await POST(callback(undefined, orderCode, 1797));
+    expect(response.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("rpc_record_order_refund", {
+      p_order_id: paidOrder.id, p_reference: "viva:" + transactionId, p_amount_cents: 1200, p_refunded_at: refund.transactionDate,
+    });
+    expect(mocks.finalizePayment).not.toHaveBeenCalled();
+    expect(mocks.mintTickets).not.toHaveBeenCalled();
+  });
+  it.each([
+    [{ ...refund, parentTransactionId: transactionId }, capture],
+    [{ ...refund, transactionDate: "" }, capture],
+    [{ ...refund, amountInMinorUnits: 1200 }, capture],
+    [refund, { ...capture, sourceCode: "support" }],
+  ])("requires the shop capture and authenticated reversal evidence", async (reversal, original) => {
+    refundedOrder();
+    mocks.retrieveTransaction.mockResolvedValueOnce(reversal).mockResolvedValueOnce(original);
+    expect((await POST(callback(undefined, orderCode, 1797))).status).toBe(503);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
   it("leaves the configured support source to its own ledger without shop effects", async () => {
     vi.stubEnv("VIVA_SUPPORT_SOURCE_CODE", "4321");
     const response = await POST(new Request("http://localhost/api/checkout/viva/webhook", { method: "POST", headers: { "content-type": "application/json" },

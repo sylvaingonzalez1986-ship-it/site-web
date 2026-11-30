@@ -1,0 +1,30 @@
+[
+  {
+    "id": "hemp-evidence-cbd-thc-isomeres",
+    "decision": "reformuler",
+    "reason": "Quatre termes spécialisés transformaient une comparaison de structures en exercice de vocabulaire.",
+    "patch": {
+      "prompt": "Les fiches du CBD et du THC indiquent toutes deux C21H30O2. Que faut-il comparer pour distinguer ces deux molécules ?",
+      "options": ["Le nombre d’atomes d’oxygène", "Le rapport entre carbone et hydrogène", "La masse calculée avec la formule brute", "La façon dont les atomes sont reliés"],
+      "explanation": "La formule compte les atomes de chaque élément. Un schéma des liaisons montre que ces mêmes atomes sont assemblés différemment dans le CBD et le THC. Les chimistes parlent d’isomères de constitution."
+    }
+  },
+  {
+    "id": "hemp-q2-rm02-shiv-solubles-delay-binder",
+    "decision": "reformuler",
+    "reason": "L’énoncé cumulait trois termes techniques et seule la bonne option ajoutait un exemple.",
+    "patch": {
+      "prompt": "Walker et Pavía mélangent la partie boisée du chanvre à un liant à la chaux. Quelle fraction du bois ralentit la prise dans leur essai ?",
+      "options": ["Les substances solubles dans l’eau", "La cellulose des parois", "La lignine du bois", "Les cires de surface"],
+      "explanation": "Une partie des constituants de la chènevotte passe dans l’eau du mélange. Avec la chaux et la pouzzolane utilisées dans cet essai, ces substances retardent la prise. La résistance finale reste comparable."
+    }
+  },
+  {
+    "id": "hemp-q2-ra04-dronabinol-alzheimer-agitation-trial-signal",
+    "decision": "corriger",
+    "reason": "La question présentait un effet certain alors qu’une seule des deux mesures principales était statistiquement significative.",
+    "patch": {
+      "prompt": "Dans l’essai THC-AD sur la maladie d’Alzheimer, quel symptôme s’est amélioré sous dronabinol selon l’une des deux mesures principales ?"
+    }
+  }
+]

@@ -1,4 +1,54 @@
 {
+  "deploiementVentesEtLots20261130": {
+    "migrations": ["20261122000800", "20261122001200", "20261122001300"],
+    "verification": "Trois versions confirmées dans le registre Supabase distant le 30 novembre 2026. Solde des factures sur les reçus, classement des nouvelles lignes de vente, droits serveur et contrainte des commandes de lot à 0 € vérifiés en lecture seule.",
+    "suite": "À l’activation d’une saison rétroactive, rapprocher les anciennes ventes de fleurs dont la catégorie Concours est inconnue."
+  },
+  "entrepotContextuel20261128": {
+    "deploiement": "Les migrations 20261128000100 (raccordements) et 20261128000200 (soins) ont été appliquées le 28 novembre 2026 et vérifiées dans le registre Supabase distant.",
+    "livraison": "Arc et liste sur la scène, aperçu puis devis, raccordements par centrale, consignes d’eau et file du personnage avec arrosoir et nutrition.",
+    "preuves": ["specs/entrepot-contextuel/recette.md", "output/entrepot-contextuel/apres/rapport-apres.json", "output/warehouse-v4/contextual/report.json", "output/entrepot-contextuel/concurrence/rapport.json"],
+    "verification": "Chrome bureau et mobile émulé, trajets et gestes Three.js, migrations locales, reprise après absence et concurrence PostgreSQL à deux connexions.",
+    "suite": "Sur un téléphone physique, vérifier le confort du pouce près des bords et la lisibilité du geste d’arrosage."
+  },
+  "quizShowQualification20261127": {
+    "livraison": "Deux questions individuelles, choix verrouillé Duo 1 / Carré 2 / Réponse libre 5, qualification de trois candidats sur quatre. Présentateur Noé, son facultatif et reprise au pupitre.",
+    "preuves": ["specs/quiz-show-qualification/recette.md", "output/quiz-show-qualification/apres/rapport.json", "output/quiz-show-qualification/bundles.json"],
+    "verification": "Parcours Chrome du plateau au fauteuil et retour à l’Arène, bureau et mobile émulé. PostgreSQL natif à deux connexions, PGlite, 52 tests Vitest ciblés et contrôle des permissions. Migration 20261127000100 appliquée le 27 novembre 2026 et confirmée dans le registre Supabase distant.",
+    "suite": "Essayer la saisie libre et la validation avec les claviers système iOS et Android sur téléphone physique."
+  },
+  "premierGesteFerme20261127": {
+    "verification": "Toucher La ferme depuis le village prêt, profil fictif avec culture active. Chrome tactile émulé, DPR 2, Intel Iris Xe. Du pointerdown au panneau positionné observé dans une frame : 70 ms à 320 × 640, 71 ms à 390 × 844, un essai par taille. Pancarte 66 × 26 px CSS, texte 12 px. À 320 px, Entrer visible et Reprendre ma culture partiellement visible.",
+    "preuve": "output/village-premier-geste/mesures.json",
+    "suite": "Tester la précision du toucher sur les bords de la pancarte sur un téléphone physique."
+  },
+  "questionsTournoi20261127": {
+    "revision": "2026-11-27.hemp873.783f2d81d2e1",
+    "bilan": "1 000 questions relues individuellement, 873 jouables, 127 suspendues. Les trois niveaux sont affichés au pupitre. Les corrections observées sont consultables au résultat.",
+    "preuves": ["docs/quiz-audit-2026-11-27/registre.jsonl", "docs/quiz-audit-2026-11-27/inventaire.json", "output/quiz-audit-2026-11-27/ui/report.json", "output/quiz-audit-2026-11-27/tournoi-complet/report.json"],
+    "suite": "Après une éventuelle publication autorisée, comparer les taux de réussite par niveau si des statistiques agrégées sont disponibles."
+  },
+  "poseBanquier20261127": {
+    "livraison": "Banquier assis derrière son bureau, pieds au sol. Visuel de secours réexporté depuis le canvas de jour et illustration du carnet corrigée.",
+    "verification": "Banque WebGL de jour dans Chromium, fenêtre 1440 × 900, profil fictif. Capture dans output/placard-navigation/banquier-assis.png. Les 24 tests des intérieurs passent.",
+    "illustration": "ImageGen intégré, retouche de public/placard/bureau-bank-sylvain-v3.webp.",
+    "prompt": "Retouche uniquement la pose du banquier. Assis droit derrière son bureau, les pieds au sol et les jambes entièrement cachées sous le plateau. Conserve le personnage moustachu, la main avec le contrat, le cigare, le décor, le cadrage 3:2 et le dessin original. Reconstitue le sous-main et le coffre là où étaient les chaussures."
+  },
+  "finitionCartoon20261127": {
+    "livraison": "Lucarnes de ferme et de bureau, drapé des auvents, feuillages, nuit et parquets. Visage, marinière et coiffures du modèle partagé. Commandes de caméra et écrans secondaires adaptés au toucher.",
+    "preuve": "docs/bete-de-concours/quartier-cartoon/recette.md",
+    "verification": "Comparaisons du village, du personnage, de l’atelier et du marché dans Chromium sur Iris Xe, profil fictif. L’atelier vérifie le rechargement des choix. La coupe courte en marche économise 5 280 triangles.",
+    "pointDeReprise": "Essayer le compas et l’atelier sur un téléphone physique, avec les réglages d’agrandissement du système."
+  },
+  "narrationQuartier20261126": {
+    "livraison": "L’entrée Réseaux sociaux du marché ouvre directement Instagram, X et les partenariats. L’option Discussions du Quartier a été retirée. Les trois leçons et les trente exercices sont accessibles dans QuizzShow. Douze des mille questions du tournoi ont été révisées.",
+    "preuve": "docs/bete-de-concours/narration/livraison.md",
+    "verificationReseaux": "Chromium à 320 et 1440 px, Commerce → Communiquer, Instagram et X, offres de partenariat et anciens liens. Trente exercices corrigés au clavier à 320 px. Aucune requête aux discussions. Rapport dans output/placard-navigation/social-networks-report.json.",
+    "revisionTournoi": "2026-11-26.hemp1000.48fb321b3643",
+    "equipe": "Cinq profils Sol 6.2 lancés par leur nom après redémarrage, trois compétences éditoriales et dialogue-systems chargés.",
+    "migration": "20261126000100_kq_social_discussions.sql appliquée seule au projet Supabase lié le 26 novembre 2026. Version vérifiée dans le registre distant.",
+    "pointDeReprise": "Pour un prochain lot social, travailler sur les publications et les réponses du fil Instagram ou X. Les quatre questions du tournoi à relire sont recensées dans narration/tournoi.md."
+  },
   "refontePersonnages3D20261125": {
     "livraison": "Maël en marinière, visages animés, coiffures et pilosités, quatre tenues principales, étoffes recolorables et rayure indépendante du foulard. Essais d’expression et zoom dans l’atelier.",
     "preuve": "docs/bete-de-concours/refonte-personnages/recette.md",

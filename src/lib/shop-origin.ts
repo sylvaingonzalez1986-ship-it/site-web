@@ -2,8 +2,25 @@ import { FRENCH_REGIONS, FRENCH_REGION_LABELS, type FrenchRegion } from "@/data/
 import { categoryLabels, PRODUCT_CULTURE_TYPES, PRODUCT_CULTURE_LABELS, type ProductCategory, type ProductCultureType } from "@/data/products";
 import { getCatalogCategoryBySlug } from "@/lib/catalog-categories";
 
-const surfaces = { market: "marche", category: "categorie", producer: "producteur", region: "region" } as const;
-const selections = { products: "Mes produits", neighbors: "Mes voisins", copains: "Les copains", regions: "Par région" };
+const surfaces = { market: "marche", category: "categorie", producer: "producteur", region: "region", home: "accueil", comparison: "comparatif" } as const;
+const marketSelections = { all: "Tout le Marché", products: "Nos produits", neighbors: "Mes voisins", copains: "Les copains", regions: "Par région" };
+const selections = { ...marketSelections, featured: "Disponibles maintenant · Accueil", "by-price": "Comparatif des prix au gramme" };
+export type ShopMarketSelection = keyof typeof marketSelections;
+export type ShopPriceSort = "prix-croissant" | "prix-decroissant";
+
+export function getShopPriceSort(value: string | null): ShopPriceSort | undefined {
+  if (value === "prix-croissant" || value === "prix-decroissant") return value;
+}
+
+export function getShopMarketSelection(params: Pick<URLSearchParams, "get">): ShopMarketSelection {
+  const selection = params.get("selection");
+  if (selection !== null) {
+    return Object.hasOwn(marketSelections, selection) ? selection as ShopMarketSelection : "all";
+  }
+  // Older Market URLs with filters targeted the house selection.
+  return ["categorie", "culture", "producteur"].some(key => params.get(key) !== null) ? "products" : "all";
+}
+
 export type ShopOrigin = {
   surface: keyof typeof surfaces;
   selection: keyof typeof selections;
@@ -14,6 +31,8 @@ export type ShopOrigin = {
   producer?: string;
   region?: FrenchRegion;
   resume?: string;
+  filtersOpen?: boolean;
+  priceSort?: ShopPriceSort;
 };
 
 type PageQuery = Record<string, string | string[] | undefined>;
@@ -28,14 +47,14 @@ export function shopSearchParams(query: PageQuery): URLSearchParams {
 
 const publicId = /^[\w-]{1,160}$/;
 const resumeId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
-const originKeys = ["depuis", "entree", "selection", "categorie", "culture", "rayon", "producteur", "region", "resume"];
+const originKeys = ["depuis", "entree", "selection", "categorie", "culture", "rayon", "producteur", "region", "resume", "filtres", "tri"];
 
 export function parseShopOrigin(params: URLSearchParams): ShopOrigin | null {
   if (originKeys.some(key => params.getAll(key).length > 1)) return null;
   const source = params.get("depuis");
   const surface = (Object.keys(surfaces) as ShopOrigin["surface"][]).find(key => surfaces[key] === source);
   const entry = params.get("entree");
-  const selection = params.get("selection") ?? "products";
+  const selection = params.get("selection") ?? (surface === "home" ? "featured" : surface === "comparison" ? "by-price" : "products");
   if (!surface || !entry || !publicId.test(entry) || !Object.hasOwn(selections, selection)) return null;
 
   const categorie = params.get("categorie") ?? "all";
@@ -44,11 +63,20 @@ export function parseShopOrigin(params: URLSearchParams): ShopOrigin | null {
   const producer = params.get("producteur");
   const categorySlug = params.get("rayon");
   const resume = params.get("resume");
+  const filters = params.get("filtres");
+  const sort = params.get("tri");
+  const priceSort = getShopPriceSort(sort);
   if (categorie !== "all" && categorie !== "promos" && !Object.hasOwn(categoryLabels, categorie)) return null;
   if (culture !== "all" && !PRODUCT_CULTURE_TYPES.some(value => value === culture)) return null;
   if (producer !== null && !publicId.test(producer)) return null;
   if (region !== null && !FRENCH_REGIONS.some(value => value === region)) return null;
   if (resume !== null && !resumeId.test(resume)) return null;
+  if (filters !== null && (filters !== "ouverts" || (surface !== "market" && surface !== "producer"))) return null;
+  if (sort !== null && (!priceSort || (surface !== "market" && surface !== "producer" && surface !== "region"))) return null;
+  if ((surface === "home") !== (selection === "featured")) return null;
+  if ((surface === "comparison") !== (selection === "by-price")) return null;
+  if ((surface === "home" || surface === "comparison") && (params.has("categorie") || params.has("culture"))) return null;
+  if (selection === "all" && surface !== "market" && surface !== "producer") return null;
   if ((surface === "region") !== (selection === "regions") || (surface === "region") !== Boolean(region)) return null;
   if (surface === "producer" && !producer) return null;
   if (producer && surface !== "producer" && surface !== "region") return null;
@@ -62,16 +90,22 @@ export function parseShopOrigin(params: URLSearchParams): ShopOrigin | null {
     ...(culture === "all" ? {} : { culture: culture as ProductCultureType }),
     ...(region && { region: region as FrenchRegion }), ...(producer && { producer }),
     ...(categorySlug && { categorySlug }), ...(resume && { resume }),
+    ...(filters && { filtersOpen: true }),
+    ...(priceSort && { priceSort }),
   };
 }
 
 function listParams(origin: ShopOrigin): URLSearchParams {
   const params = new URLSearchParams();
-  if (origin.selection !== "products") params.set("selection", origin.selection);
+  if (origin.surface === "market" || (origin.selection !== "products" && origin.selection !== "featured" && origin.selection !== "by-price")) {
+    params.set("selection", origin.selection);
+  }
   if (origin.categorie && origin.categorie !== "all") params.set("categorie", origin.categorie);
   if (origin.culture && origin.culture !== "all") params.set("culture", origin.culture);
   if (origin.region) params.set("region", origin.region);
   if (origin.producer) params.set("producteur", origin.producer);
+  if (origin.filtersOpen) params.set("filtres", "ouverts");
+  if (origin.priceSort) params.set("tri", origin.priceSort);
   if (origin.resume) params.set("resume", origin.resume);
   return params;
 }
@@ -94,7 +128,9 @@ export function shopCardId(origin: ShopOrigin): string {
 }
 
 export function shopResultsHref(origin: ShopOrigin): string {
-  const path = origin.surface === "category" ? `/boutique/${origin.categorySlug}` : "/boutique";
+  const path = origin.surface === "home" ? "/"
+    : origin.surface === "comparison" ? "/cbd-pas-cher"
+    : origin.surface === "category" ? `/boutique/${origin.categorySlug}` : "/boutique";
   const query = listParams(origin).toString();
   return path + (query ? "?" + query : "") + "#" + shopCardId(origin);
 }

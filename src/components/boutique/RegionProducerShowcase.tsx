@@ -5,6 +5,7 @@ import styles from "./RegionMarket.module.css";
 import { ProductCard, type ShopCardOrigin } from "@/components/ProductCard";
 import { FranceRegionMap } from "@/components/boutique/FranceRegionMap";
 import { ProducerTcgShowcase } from "@/components/boutique/ProducerTcgShowcase";
+import { ShopPriceSortControl } from "@/components/boutique/ShopPriceSortControl";
 import { RegionCarouselOverlay } from "@/components/boutique/RegionCarouselOverlay";
 import { focusShopResults, hasShopResultsRestore, REGION_RESULTS_ID } from "@/components/boutique/ShopResultsRestore";
 import {
@@ -19,11 +20,10 @@ import { changeShopUrl } from "@/lib/shop-panel-history";
 import type { Producer } from "@/types/store";
 
 type RegionProducerShowcaseProps = {
-  originFilters: Pick<ShopCardOrigin, "categorie" | "culture">;
+  originFilters: Pick<ShopCardOrigin, "categorie" | "culture" | "priceSort">;
   selectedRegion: FrenchRegion | null;
   selectedProducerId: string | null;
   onSelectProducer: (producerId: string | null) => void;
-  rotationDay: number;
   catalogue: RegionCatalogue;
   ownProducer: Producer;
   addButtonLabel: string;
@@ -45,7 +45,6 @@ export function RegionProducerShowcase({
   selectedRegion,
   selectedProducerId,
   onSelectProducer,
-  rotationDay,
   catalogue,
   ownProducer,
   addButtonLabel,
@@ -187,6 +186,7 @@ export function RegionProducerShowcase({
   const productGrid = origin && productCount > 0 ? (
     <div className={styles.productResults}>
       <h4 id={REGION_RESULTS_ID} tabIndex={-1}>Produits · {selectedLabel}</h4>
+      <ShopPriceSortControl value={origin.priceSort} inRegion />
       <div data-shop-list-view="region" className="region-showcase-grid">
         {selectedProducts.map(product => (
           <ProductCard
@@ -316,10 +316,8 @@ export function RegionProducerShowcase({
                   origin={origin}
                   selectedProducerId={selectedProducerId}
                   onSelectProducer={onSelectProducer}
-                  rotationDay={rotationDay}
                   className="region-showcase-cards"
                   producers={selectedProducers}
-                  products={selectedProducts}
                   productsByProducerId={selectedProductsByProducerId}
                   addButtonLabel={addButtonLabel}
                   lowStockThresholdGrams={lowStockThresholdGrams}

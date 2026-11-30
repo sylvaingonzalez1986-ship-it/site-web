@@ -18,10 +18,20 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
+function MonthlyDrawPrivacy() {
+  return (
+    <section id="tirage-mensuel" className="scroll-mt-32 text-sm leading-relaxed text-ink">
+      <h2 className="font-display text-2xl">Données du Tirage mensuel des clients</h2>
+      <p className="mt-2">Pour contrôler les conditions de participation et attribuer le lot, Les Champs Bretons traite l’identifiant du compte, les références et l’état des commandes admissibles, et les éléments nécessaires à la vérification d’un éventuel rattachement d’une commande invitée. Le résultat, le suivi de sa consultation et les références du bon permettent de retrouver le résultat, de remettre le gain et de justifier l’attribution.</p>
+      <p className="mt-2">Les références des avis restent liées aux tirages antérieurs au 1er janvier 2027 pour en conserver la preuve. Pour les règles de participation et de remise, consulte le <Link className="underline" href="/reglement-jeu-promo#tirage-mensuel">règlement du tirage</Link>.</p>
+    </section>
+  );
+}
+
 export default async function PolitiqueConfidentialitePage() {
   const cmsPage = await getStaticCmsPageBySlug(CMS_SLUG);
   if (cmsPage) {
-    return <CmsPageRenderer page={cmsPage} />;
+    return <CmsPageRenderer page={cmsPage}><MonthlyDrawPrivacy /></CmsPageRenderer>;
   }
   return (
     <section className="section-band bg-cream halftone-overlay paper-grain pt-32">
@@ -274,12 +284,13 @@ export default async function PolitiqueConfidentialitePage() {
               </p>
               <p className="mt-2">
                 Le detail des conditions du jeu est disponible sur la page{" "}
-                <Link href="/reglement-jeu-promo" className="underline">
+                <Link href="/reglement-jeu-promo#cartes-a-collectionner" className="underline">
                   Règlement du jeu promotionnel
                 </Link>
                 .
               </p>
             </section>
+            <MonthlyDrawPrivacy />
           </div>
 
           <p className="mt-8 text-xs text-charcoal">Tous droits reserves - Fevrier 2026</p>

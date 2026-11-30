@@ -1,0 +1,102 @@
+[
+  {
+    "id": "hemp-q2-rp03-canada-edible-alcohol-cap",
+    "decision": "corriger",
+    "reason": "Les deux réductions minimales se recouvraient.",
+    "patch": {
+      "options": [
+        "Réduire au moins par dix sa teneur en éthanol",
+        "Diviser exactement par deux sa teneur en éthanol",
+        "Réduire le volume de la bouteille, à teneur identique",
+        "Réduire la quantité de THC par bouteille"
+      ],
+      "explanation": "Diviser 5 % par dix donne 0,5 % en masse, le plafond canadien pour ce produit. Une division par deux laisserait 2,5 %. Changer la taille de la bouteille ne change pas la concentration."
+    }
+  },
+  {
+    "id": "hemp-q2-en02-sober-return-driver",
+    "decision": "corriger",
+    "reason": "Deux distracteurs décrivaient une personne qui avait bu.",
+    "patch": {
+      "options": [
+        "Une personne qui a consommé les deux et connaît bien la route",
+        "Une personne qui a consommé du cannabis sans boire",
+        "Une personne qui a bu de l’alcool mais évité le cannabis",
+        "Une personne qui n’a consommé ni alcool ni drogue"
+      ]
+    }
+  },
+  {
+    "id": "hemp-q2-ra02-france-cbd-flowers-2022-blanket-ban-annulled",
+    "decision": "corriger",
+    "reason": "Le corrigé attribuait le caractère général et absolu à la commercialisation.",
+    "patch": {
+      "explanation": "Le Conseil d’État a annulé l’interdiction générale de vendre les fleurs et feuilles brutes à faible teneur en THC. Les règles propres à chaque usage continuent de s’appliquer."
+    }
+  },
+  {
+    "id": "hemp-q2-en02-canada-border-domestic-legal",
+    "decision": "corriger",
+    "reason": "La forme de la seule réponse négative donnait la clé.",
+    "patch": {
+      "options": [
+        "Oui, si le voyageur déclare son achat",
+        "Non, même si les deux pays en autorisent l’usage",
+        "Oui, avec la facture et l’emballage d’origine",
+        "Non, sauf si la quantité est petite"
+      ]
+    }
+  },
+  {
+    "id": "hemp-q2-rp03-cannabutter-active-butter",
+    "decision": "corriger",
+    "reason": "La présence de traces ne distingue pas un beurre au cannabis d’une pâte de graines.",
+    "patch": {
+      "options": [
+        "Il s’agit d’une huile aromatique distillée",
+        "Il se compose uniquement de graines broyées",
+        "C’est un beurre préparé avec du cannabis",
+        "Il contient surtout de la farine de graines"
+      ],
+      "explanation": "Le cannabutter est du beurre auquel on a incorporé du cannabis. Le beurre de graines de chanvre est une pâte obtenue en broyant les graines. Le mot « beurre » décrit alors sa consistance.",
+      "sourceIds": [
+        "q2-rp03-who-product-descriptions",
+        "q2-d-natencyclopedia-hemp-spread"
+      ]
+    }
+  },
+  {
+    "id": "hemp-q2-en02-adverse-event-reporting-portal",
+    "decision": "corriger",
+    "reason": "Trois noms courts permettaient d’isoler le seul intitulé sanitaire long.",
+    "patch": {
+      "options": [
+        "Le site des rappels de produits",
+        "Le portail des contenus illicites en ligne",
+        "Le portail de signalement sanitaire",
+        "Le service des litiges de consommation"
+      ]
+    }
+  },
+  {
+    "id": "hemp-q2-ra06-nida-gateway-not-inevitable",
+    "decision": "corriger",
+    "reason": "La clé renvoyait à une action par un pronom sans référent clair.",
+    "patch": {
+      "options": [
+        "Le passage à ces substances est le parcours le plus fréquent",
+        "Les études ne retrouvent pas d’association entre ces usages",
+        "Les associations observées établissent un effet causal du cannabis",
+        "La plupart ne passent pas ensuite à des drogues plus dures"
+      ]
+    }
+  },
+  {
+    "id": "hemp-q2-rp02-canada-standard-symbol-thc",
+    "decision": "corriger",
+    "reason": "La correction omettait la contribution potentielle du THCA au calcul du seuil.",
+    "patch": {
+      "explanation": "Au Canada, le seuil qui déclenche l’affichage du symbole tient aussi compte du THC que le THCA peut produire. Le symbole avertit de la présence de THC. Il ne certifie pas la qualité du produit."
+    }
+  }
+]

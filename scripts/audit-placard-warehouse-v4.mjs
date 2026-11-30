@@ -36,6 +36,7 @@ const modules = {
     if(query.has('full')) state=getKqWarehouseQuote({...state,serviceZones:[],zones:[{...state.zones[0],x:0,y:0,width:query.has('compact')?10:40,height:query.has('compact')?10:25,name:'Toute la chambre'}]}).nextState;
     if(query.has('legacy')){state={...state};delete state.serviceZones;}
     if(query.has('fragmented'))state=getKqWarehouseQuote({...state,serviceZones:state.serviceZones.map(zone=>zone.kind==='storage'?{...zone,width:2,deviceCode:'CURTEC-60L'}:zone)}).nextState;
+    if(query.has('contextRotation'))state=getKqWarehouseQuote({...state,serviceZones:state.serviceZones.map(zone=>zone.kind==='storage'?{...zone,x:2,y:6,width:2,height:1}:zone)}).nextState;
     window.__snapshot={state,revision:1,cashCents:query.has('poor')?100:1500000,activeRun:query.has('active'),legacyActiveRun:false,migrationCreditCents:0,stockGrams:100,storageReservedGrams:query.has('fragmented')?24000:undefined,salesGramsPerDay:30,context:{available:true}};
     if(query.has('compact'))Object.assign(window.__snapshot,{activeRuns:[],completedRuns:[]});
     if(query.has('cultures')||query.has('campaign')||query.has('readyCampaign')){
@@ -44,6 +45,7 @@ const modules = {
       window.__snapshot={...window.__snapshot,state,activeRun:true,activeRuns:[{runId:'11111111-1111-4111-8111-111111111111',zoneId:'starter',buddieCode:'HH2026-002',stageIndex:2,phase:'ready',startedAt:'2026-10-13T12:00:00Z'}],completedRuns:[]};
       if(query.has('campaign'))window.__snapshot.activeRuns=[{runId:'11111111-1111-4111-8111-111111111111',zoneId:'starter',buddieCode:'HH2026-003'},{runId:'22222222-2222-4222-8222-222222222222',zoneId:'third',buddieCode:'HH2026-004'}].map(run=>({...run,stageIndex:2,phase:'ready',startedAt:'2026-10-13T12:00:00Z',campaignId:'99999999-9999-4999-8999-999999999999',leaderRunId:'11111111-1111-4111-8111-111111111111'}));
       if(query.has('readyCampaign')){window.__snapshot.activeRun=false;window.__snapshot.activeRuns=[];}
+      if(query.has('outage'))window.__snapshot.activeRuns[0].powerOutage=true;
     }
     window.__requests=[];window.__apiCalls=[];window.__receipts={};window.__failOnce=false;window.__hold=false;
     const persistenceKey=query.has('persist')?'warehouse-audit-'+query.get('persist'):null;
@@ -140,7 +142,7 @@ const modules = {
       return Response.json(window.__snapshot);
     };
     window.__closeCount=0;
-    function Fixture(){const [closed,setClosed]=React.useState(false);return closed?<p data-warehouse-closed>Entrepôt fermé</p>:<KqWarehouse embedded={!query.has('modal')} onClose={()=>{window.__closeCount++;setClosed(true);}}/>;}
+    function Fixture(){const [closed,setClosed]=React.useState(false);return closed?<p data-warehouse-closed>Entrepôt fermé</p>:<KqWarehouse embedded={!query.has('modal')} draftOwnerId={persistenceKey ?? undefined} onClose={()=>{window.__closeCount++;setClosed(true);}}/>;}
     createRoot(document.getElementById('root')).render(<Fixture/>);
   `,
 };

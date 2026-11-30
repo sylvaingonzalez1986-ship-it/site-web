@@ -24,6 +24,33 @@ function browser(path: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("shop panel history", () => {
+  it("opens a partner from the whole market and goes back to the original URL", () => {
+    const { history, location } = browser("/boutique");
+    changeShopUrl({ producteur: "ty-kanna" }, "open");
+    expect(location.href).toBe("https://shop.test/boutique?selection=all&producteur=ty-kanna");
+    changeShopUrl({ producteur: null }, "close");
+    expect(history.back).toHaveBeenCalledOnce();
+    expect(location.href).toBe("https://shop.test/boutique");
+  });
+
+  it("uses the current URL when the filters open immediately after a scope change", () => {
+    const { location } = browser("/boutique");
+    changeShopUrl({ selection: "neighbors" });
+    changeShopUrl({ filtres: "ouverts" });
+    expect(location.href).toBe("https://shop.test/boutique?selection=neighbors&filtres=ouverts");
+  });
+
+  it("keeps the Market selection and filters when changing the price sort", () => {
+    const { history, location } = browser("/boutique?selection=neighbors&culture=greenhouse&filtres=ouverts&resume=old#shop-card-market-a");
+    changeShopUrl({ tri: "prix-croissant" });
+    expect(location.href).toBe("https://shop.test/boutique?selection=neighbors&culture=greenhouse&filtres=ouverts&tri=prix-croissant");
+
+    changeShopUrl({ tri: null });
+    expect(location.href).toBe("https://shop.test/boutique?selection=neighbors&culture=greenhouse&filtres=ouverts");
+    history.back();
+    expect(location.href).toContain("tri=prix-croissant");
+  });
+
   it("gives each nested panel one entry and keeps that entry when switching producers", () => {
     const { history, location } = browser("/boutique?selection=regions");
     changeShopUrl({ region: "bretagne" }, "open");

@@ -13,7 +13,7 @@ describe('Hemp quiz factual bank', () => {
     const selection = JSON.parse(readFileSync('docs/quiz-2000/release-selection.json','utf8')) as {
       selected: {id:string;domain:string}[]; excluded: {id:string}[];
     };
-    expect(new Set(HEMP_QUIZ_BANK.map(item=>item.id))).toEqual(new Set(selection.selected.map(item=>item.id)));
+    expect(new Set(HEMP_QUIZ_BANK.map(item=>item.id))).toEqual(new Set(selection.selected.map(item=>item.id).filter(id => !(additions.suspendedIds as string[]).includes(id))));
     const domains = new Map(selection.selected.map(item=>[item.id,item.domain]));
     for (const question of HEMP_QUIZ_BANK) expect(question.domain,question.id).toBe(domains.get(question.id));
     for (const archived of selection.excluded) expect(HEMP_QUIZ_BANK.some(item=>item.id===archived.id)).toBe(false);

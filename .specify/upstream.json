@@ -1,0 +1,41 @@
+{
+  "repository": "https://github.com/github/spec-kit",
+  "commit": "f2010547121b3351e4923fe467205079e4593a32",
+  "archive": "https://codeload.github.com/github/spec-kit/zip/f2010547121b3351e4923fe467205079e4593a32",
+  "archiveSha256": "c74b3cff33e03451cbfea4a82922c5064e8eb90aae23ce686a2794bd1e9f153",
+  "license": "MIT",
+  "preset": {
+    "id": "lean",
+    "name": "Lean Workflow",
+    "version": "1.0.0",
+    "publisher": "github",
+    "catalog": "presets/catalog.json",
+    "sourceDirectory": "presets/lean",
+    "localDirectory": ".specify/presets/lean",
+    "fileSha256": {
+      "preset.yml": "d316b3ad5f41988d51fe2b7faedab9c942edc68b44cf6970d5e26ef5a8522751",
+      "README.md": "7f7291892edc0fadcc18a027c7bc06ff6767ce08f21039876cd7f455be200536",
+      "commands/speckit.constitution.md": "56ca2ffc2938d04285adc8e0a7cc33164d7f0b8538d5b8aa70791de6ddb9f0a0",
+      "commands/speckit.implement.md": "d50654ebfad997092a939d7020e546c48be47aa676c7ddeb90eb70b5cf20767c",
+      "commands/speckit.plan.md": "d4dbd594dc8ea9853583353cfc556ac419ffedf2300c207d4ce75c24debe2ab9",
+      "commands/speckit.specify.md": "9d68997ce418cc3293f66f946681bed0a33328c64a05757c0554ded19eec0ce2",
+      "commands/speckit.tasks.md": "b363acd5cdbc3312b2fa03c763913515947feb214702281fe13355401ebd0210"
+    },
+    "adaptation": "Codex project skills read the unchanged Lean prompts and apply repository-local path, selection and task-tracking conventions. The three feature documents are authored directly. The single project constitution is populated separately."
+  },
+  "reviewed": {
+    "codexIntegration": "docs/integrations/codex.md",
+    "optionalCoreCommands": [
+      "templates/commands/analyze.md",
+      "templates/commands/converge.md"
+    ],
+    "scriptContracts": [
+      "scripts/powershell/check-prerequisites.ps1",
+      "scripts/powershell/common.ps1",
+      "scripts/powershell/create-new-feature.ps1",
+      "scripts/powershell/setup-plan.ps1",
+      "scripts/powershell/setup-tasks.ps1"
+    ]
+  },
+  "adaptation": "Local Node.js helper preserves upstream artifact naming, feature_directory pointer and environment conventions, with opt-in pointer writes. The preset is loaded through native repository skills. No upstream executable, hooks, extensions, workflow, catalog or Git integration installed."
+}

@@ -34,8 +34,8 @@ const dusk: VillagePalette = {
   clear: "#83697f", water: [1.20, .49, .64], lamps: .31,
 };
 const night: VillagePalette = {
-  exposure: .99, ambient: .14, sky: "#97b5eb", ground: "#7786a5", hemi: .71,
-  key: { color: "#a8c4f0", power: .44 }, rim: { color: "#9ebcf6", power: .48 },
+  exposure: 1.04, ambient: .18, sky: "#abcbea", ground: "#8299a3", hemi: .87,
+  key: { color: "#c4dafa", power: .61 }, rim: { color: "#a9c8eb", power: .55 },
   clear: "#152f53", water: [.12, .22, .44], lamps: 1,
 };
 

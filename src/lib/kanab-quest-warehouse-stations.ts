@@ -10,7 +10,12 @@ export const KQ_WAREHOUSE_STATIONS = {
 
 type Cell = { x: number; y: number };
 export type KqWarehouseStationCode = keyof typeof KQ_WAREHOUSE_STATIONS;
-export type KqWarehouseStationPlacement = Cell & { id: string; code: KqWarehouseStationCode };
+export type KqWarehouseStationPlacement = Cell & {
+  id: string;
+  code: KqWarehouseStationCode;
+  /** Undefined preserves the automatic allocation of previously installed stations. */
+  zoneIds?: string[];
+};
 export type KqWarehouseStationZoneCoverage = { waterAreaM2: number; hygieneAreaM2: number };
 export type KqWarehouseStationService = Record<string, KqWarehouseStationZoneCoverage>;
 type StationPlan = Pick<KqWarehouseState, "zones" | "serviceZones" | "partitions" | "airPlacements" | "stationPlacements">;
@@ -53,6 +58,11 @@ export function validateKqWarehouseStationPlacements(value: unknown, dimensions:
       errors.add("Chaque poste commun doit avoir un identifiant, un modèle et une case valides.");
       continue;
     }
+    if (item.zoneIds !== undefined && (item.code !== "SIM-WATER-03" || !Array.isArray(item.zoneIds)
+      || item.zoneIds.length > plan.zones.length || new Set(item.zoneIds).size !== item.zoneIds.length
+      || !item.zoneIds.every((id: unknown) => typeof id === "string" && plan.zones.some(zone => zone.id === id)))) {
+      errors.add("Chaque raccordement doit désigner une zone de culture présente une seule fois.");
+    }
     const key = `${item.x},${item.y}`;
     if (zoneIds.has(item.id) || ids.has(item.id)) errors.add("Chaque poste commun doit avoir un identifiant unique.");
     ids.add(item.id);
@@ -81,7 +91,8 @@ export function getKqWarehouseStationCoverage(plan: StationPlan) {
     const water = placement.code === "SIM-WATER-03";
     const prefix = water ? "SIM-WATER-" : "SIM-HYGIENE-";
     const occupied = assigned[placement.code];
-    const eligible = plan.zones.filter(zone => !zone.optionCodes?.some(code => code.startsWith(prefix)))
+    const eligible = plan.zones.filter(zone => (!placement.zoneIds || placement.zoneIds.includes(zone.id))
+      && !zone.optionCodes?.some(code => code.startsWith(prefix)))
       .flatMap(zone => Array.from({ length: zone.width * zone.height }, (_, i) => ({
         x: zone.x + i % zone.width, y: zone.y + Math.floor(i / zone.width), zoneId: zone.id, active: zone.active,
       })))

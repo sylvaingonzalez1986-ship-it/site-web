@@ -146,6 +146,20 @@ export function getKqWarehousePlanChanges(previousState: KqWarehouseState, draft
     oldStations.delete(station.id);
   }
   for (const station of oldStations.values()) otherChanges.push(`${KQ_WAREHOUSE_STATIONS[station.code].name} remis en réserve · colonne ${station.x + 1}, ligne ${station.y + 1}`);
+  const beforeWater = getKqWarehouseStationCoverage(previousState);
+  const afterWater = getKqWarehouseStationCoverage(draftState);
+  for (const station of draftState.stationPlacements ?? []) {
+    const old = previousState.stationPlacements?.find(item => item.id === station.id);
+    if (station.zoneIds && (old?.zoneIds === undefined || sorted(old.zoneIds) !== sorted(station.zoneIds))) {
+      const names = draftState.zones.filter(zone => station.zoneIds!.includes(zone.id)).map(zone => zone.name);
+      otherChanges.push(`Raccordements de la centrale · ${names.length ? names.join(", ") : "aucune zone"}`);
+    }
+  }
+  for (const zone of draftState.zones) {
+    const before = beforeWater?.zones[zone.id]?.waterAreaM2 ?? 0;
+    const after = afterWater?.zones[zone.id]?.waterAreaM2 ?? 0;
+    if (before !== after) otherChanges.push(`${zone.name} · irrigation partagée de ${before} à ${after} m²`);
+  }
   const previousPartitions = previousState.partitions ?? [];
   const draftPartitions = draftState.partitions ?? previousPartitions;
   const previousPartitionsById = new Map(previousPartitions.map(partition => [partition.id, partition]));

@@ -1,9 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), draw: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), draw: vi.fn(), present: vi.fn() }));
 vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend: mocks.session }));
-vi.mock("@/lib/supabase/monthly-review-draw-backend", () => ({ getMonthlyReviewDraw: mocks.draw }));
-import { GET } from "./route";
+vi.mock("@/lib/supabase/monthly-review-draw-backend", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/supabase/monthly-review-draw-backend")>(),
+  getMonthlyReviewDraw: mocks.draw,
+  presentMonthlyDraw: mocks.present,
+}));
+import { GET, POST } from "./route";
+
+const launch = { drawDate: "2027-01-01", action: "launch", attemptId: "22222222-2222-4222-8222-222222222222" };
+function request(payload: unknown, origin = "https://shop.example") {
+  return new Request("https://shop.example/api/contest/monthly-draw", {
+    method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(payload),
+  });
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -29,11 +40,10 @@ describe("monthly review draw API", () => {
     expect((await GET()).status).toBe(200);
     expect(mocks.draw).toHaveBeenCalledWith(null);
   });
-  it("respects the notebook feature switch", async () => {
+  it("keeps the customer draw independent of the notebook feature switch", async () => {
     vi.stubEnv("CONTEST_NOTEBOOK_ENABLED", "false");
-    expect((await GET()).status).toBe(404);
-    expect(mocks.session).not.toHaveBeenCalled();
-    expect(mocks.draw).not.toHaveBeenCalled();
+    expect((await GET()).status).toBe(200);
+    expect(mocks.draw).toHaveBeenCalledWith("session-customer");
   });
   it("reports unavailability without leaking database errors or reporting zero participants", async () => {
     mocks.draw.mockRejectedValue(new Error("private SQL candidates"));
@@ -46,5 +56,24 @@ describe("monthly review draw API", () => {
     mocks.session.mockRejectedValue(new Error("auth unavailable"));
     expect((await GET()).status).toBe(503);
     expect(mocks.draw).not.toHaveBeenCalled();
+  });
+  it("uses only the session identity when presenting a result", async () => {
+    const result = { reveal: { drawDate: launch.drawDate, state: "launched", outcome: "lost", firstLaunch: true } };
+    mocks.present.mockResolvedValue(result);
+    const response = await POST(request({ ...launch, customerId: "another-user", outcome: "won" }));
+    expect(await response.json()).toEqual(result);
+    expect(mocks.present).toHaveBeenCalledExactlyOnceWith("session-customer", launch);
+  });
+  it("refuses cross-origin mutation, anonymous presentation and invalid transitions", async () => {
+    expect((await POST(request(launch, "https://other.example"))).status).toBe(403);
+    expect((await POST(request({ ...launch, attemptId: null }))).status).toBe(400);
+    expect((await POST(request({ ...launch, padding: " ".repeat(1024) }))).status).toBe(413);
+    mocks.session.mockResolvedValue(null);
+    expect((await POST(request(launch))).status).toBe(401);
+    expect(mocks.present).not.toHaveBeenCalled();
+  });
+  it.each([["not-found", 404], ["busy", 409]])("returns %s as a distinct status", async (error, status) => {
+    mocks.present.mockResolvedValue({ error });
+    expect((await POST(request(launch))).status).toBe(status);
   });
 });

@@ -1,0 +1,175 @@
+{
+    "repository":  "https://github.com/addyosmani/agent-skills",
+    "commit":  "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
+    "license":  "MIT",
+    "hashAlgorithm":  "sha256-lf",
+    "files":  [
+                  {
+                      "source":  "skills/accessibility-engineering/references/shared/accessibility-checklist.md",
+                      "sourceSha256":  "290870b5d6b00d4e359c28c0fb98ea5ac625cd651bde3cbe276d61a39e69d743",
+                      "installed":  ".agents/skills/accessibility-engineering/references/shared/accessibility-checklist.md",
+                      "installedSha256":  "306ca5d95599b35c49ec1cca4b5b7f8f2d3edf7ad229a13ecdaf667449762274",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/accessibility-engineering/scripts/audit-a11y.sh",
+                      "sourceSha256":  "cee1d6a07eba48006da838edbda72d0682aa688616ec9bb61d5555ba5ac811e0",
+                      "status":  "excluded",
+                      "reason":  "Script reviewed and left inactive because it fetches npm executables at runtime. The local skill uses existing browser and accessibility tools."
+                  },
+                  {
+                      "source":  "skills/accessibility-engineering/SKILL.md",
+                      "sourceSha256":  "75890ff5b6ec110606d023905a2905294b5fd87de60ae7b5f675099ee24dcebe",
+                      "installed":  ".agents/skills/accessibility-engineering/SKILL.md",
+                      "installedSha256":  "91e9b017e13f29aaf70018f92611654001964b56ab6681b0d9428f61179e4881",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/api-and-interface-design/SKILL.md",
+                      "sourceSha256":  "cc5e2166c484b2c297e8253f56e7525e5031f81d66101ca4e760ef378ea6bad0",
+                      "installed":  ".agents/skills/api-and-interface-design/SKILL.md",
+                      "installedSha256":  "b658a64289f62fce958d31796fb9ba1f15939496f8ed021dd107e219e5dfc677",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/browser-testing-with-devtools/SKILL.md",
+                      "sourceSha256":  "e28dd45416e6df93f0db6fffeb3aa2477a0e48a22f8e05fd5bb1892484115bb6",
+                      "installed":  ".agents/skills/browser-testing-with-devtools/SKILL.md",
+                      "installedSha256":  "5d2b486ccb258588e53a7ff9d421ec24c36e9e1cee504a79765ecc0ff1c77885",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/code-review-and-quality/references/shared/performance-checklist.md",
+                      "sourceSha256":  "ce946457d4a502846e781a2747cf6af50bcc79b1957a66dc024f50557e8982e1",
+                      "installed":  ".agents/skills/web-performance-optimization/references/shared/performance-checklist.md",
+                      "installedSha256":  "59e03989b1e1cd3b90caa890c4a75415ce51732d649c3858f7bec3ced31821f4",
+                      "status":  "shared-reference"
+                  },
+                  {
+                      "source":  "skills/code-review-and-quality/references/shared/security-checklist.md",
+                      "sourceSha256":  "594615c28ae13b90c53bf723aa5d43fd96dc2f0e707b3f56727dc91243a2815a",
+                      "installed":  ".agents/skills/security-and-hardening/references/shared/security-checklist.md",
+                      "installedSha256":  "83cbee93ec887656f5dc8ebc4a3672d6689363dd80106ee6f209467ff0741483",
+                      "status":  "shared-reference"
+                  },
+                  {
+                      "source":  "skills/code-review-and-quality/SKILL.md",
+                      "sourceSha256":  "bf8aed920c98c5636a6d3417a09ab23cc33b0e5fc05853fc9744e12f36183366",
+                      "installed":  ".agents/skills/code-review-and-quality/SKILL.md",
+                      "installedSha256":  "6c3fa26bde2c7d06c11bb5f2d0abdb85821074b54515ef424a9425c1e6a350d3",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/context-engineering/SKILL.md",
+                      "sourceSha256":  "5ee2929d3aded01587aa24fc9907693c8820f87f807ea0c52a263af718b62d0b",
+                      "installed":  ".agents/skills/context-engineering/SKILL.md",
+                      "installedSha256":  "6c7b088cebe42789c080a53a03d992032e393c15ae68fe41495f49211153cb82",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/debugging-and-error-recovery/SKILL.md",
+                      "sourceSha256":  "95e393819043b50b3ba6f4d89f0fea620d03e560eb52b592b3eb7a41836aaea1",
+                      "installed":  ".agents/skills/debugging-and-error-recovery/SKILL.md",
+                      "installedSha256":  "ab31eff48d564c30d6e9d11e87e77be134e094f3a630ac84918ee55c5b770364",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/frontend-ui-engineering/references/shared/accessibility-checklist.md",
+                      "sourceSha256":  "290870b5d6b00d4e359c28c0fb98ea5ac625cd651bde3cbe276d61a39e69d743",
+                      "installed":  ".agents/skills/accessibility-engineering/references/shared/accessibility-checklist.md",
+                      "installedSha256":  "306ca5d95599b35c49ec1cca4b5b7f8f2d3edf7ad229a13ecdaf667449762274",
+                      "status":  "shared-reference"
+                  },
+                  {
+                      "source":  "skills/frontend-ui-engineering/SKILL.md",
+                      "sourceSha256":  "f433fd2f53ed5310855e6c4135a0ba073818f2266e92f64b4ad561da046ff21a",
+                      "installed":  ".agents/skills/frontend-ui-engineering/SKILL.md",
+                      "installedSha256":  "3cdfd811fc5f0ff27adfd2497ec258c1a8c93f9b859be62a1bc01ca808cadb4d",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/incremental-implementation/references/shared/definition-of-done.md",
+                      "sourceSha256":  "d1c75d2ae65d2c7a9cd01f93fa8de63e00e75f2fe5d08be224d576157054dcee",
+                      "installed":  ".agents/skills/incremental-implementation/references/shared/definition-of-done.md",
+                      "installedSha256":  "b4403515d8b4f6c01fb6719e4ff6db31301cfc31118c35fd3a81799a3c696587",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/incremental-implementation/SKILL.md",
+                      "sourceSha256":  "91364c5768309c0787a17f017de877cab40d199f1c2f320b007fc1f05188da72",
+                      "installed":  ".agents/skills/incremental-implementation/SKILL.md",
+                      "installedSha256":  "8332d9111d8cf956f01875bb28c8310424558ee24a358610d1f81b1f66bd348c",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "LICENSE",
+                      "sourceSha256":  "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
+                      "installed":  ".agents/third-party/addyosmani-agent-skills/LICENSE",
+                      "installedSha256":  "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
+                      "status":  "unchanged"
+                  },
+                  {
+                      "source":  "skills/performance-optimization/references/optimization-patterns.md",
+                      "sourceSha256":  "2960077018e29187de159ba026ce4e7e74fd18d52fdef7046f352fc184f78b80",
+                      "installed":  ".agents/skills/web-performance-optimization/references/optimization-patterns.md",
+                      "installedSha256":  "f535138612357b3b3e969e061ec5b7905688d07b19e375d98a18c68f9e8aa93c",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/performance-optimization/references/shared/performance-checklist.md",
+                      "sourceSha256":  "ce946457d4a502846e781a2747cf6af50bcc79b1957a66dc024f50557e8982e1",
+                      "installed":  ".agents/skills/web-performance-optimization/references/shared/performance-checklist.md",
+                      "installedSha256":  "59e03989b1e1cd3b90caa890c4a75415ce51732d649c3858f7bec3ced31821f4",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/performance-optimization/SKILL.md",
+                      "sourceSha256":  "5f1e070d962230de8bab53768da2a72300a4ea2f11a7a81bbdf5b0e3c297d0e0",
+                      "installed":  ".agents/skills/web-performance-optimization/SKILL.md",
+                      "installedSha256":  "cc0227b68c79b85fcf4cbbabdb5be93b710ada7717ce1194f80ef4d818daafc9",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/security-and-hardening/references/hardening-patterns.md",
+                      "sourceSha256":  "873ee9a5a7471c09e828923975acb5f2acde3ccabbe53f6d68380e3f8c7508a5",
+                      "installed":  ".agents/skills/security-and-hardening/references/hardening-patterns.md",
+                      "installedSha256":  "cb8c8898b2d57ea6361556d8759697dc36aea8a6a4191c67c6c2766048bbe0a8",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/security-and-hardening/references/shared/security-checklist.md",
+                      "sourceSha256":  "594615c28ae13b90c53bf723aa5d43fd96dc2f0e707b3f56727dc91243a2815a",
+                      "installed":  ".agents/skills/security-and-hardening/references/shared/security-checklist.md",
+                      "installedSha256":  "83cbee93ec887656f5dc8ebc4a3672d6689363dd80106ee6f209467ff0741483",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/security-and-hardening/SKILL.md",
+                      "sourceSha256":  "61eb8050566ffab5ab0f891c247cacae615f685b83f0d9e02283561761ea692b",
+                      "installed":  ".agents/skills/security-and-hardening/SKILL.md",
+                      "installedSha256":  "fcf96ed42f906829831375d30fb67a2b5c10d742f1154a2f8dcfba096ce32679",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/source-driven-development/SKILL.md",
+                      "sourceSha256":  "df38a852658679a67c7a9e4840160570c95094a13a63307e834045ddbf8aa287",
+                      "installed":  ".agents/skills/source-driven-development/SKILL.md",
+                      "installedSha256":  "619b18e3b1edb515facc6cdb066374aa17c4656db2f9ef0c8e1fc0b0467c134e",
+                      "status":  "adapted"
+                  },
+                  {
+                      "source":  "skills/test-driven-development/references/shared/testing-patterns.md",
+                      "sourceSha256":  "8607fda9150f639eae3097d322399e08c5978cce56fe3a3c6291553cb89edf88",
+                      "installed":  ".agents/skills/test-driven-development/references/shared/testing-patterns.md",
+                      "installedSha256":  "8607fda9150f639eae3097d322399e08c5978cce56fe3a3c6291553cb89edf88",
+                      "status":  "unchanged"
+                  },
+                  {
+                      "source":  "skills/test-driven-development/SKILL.md",
+                      "sourceSha256":  "e091e4569a448c03bce50e2eef565f10c04a24d58392b454ae625804132f2ac0",
+                      "installed":  ".agents/skills/test-driven-development/SKILL.md",
+                      "installedSha256":  "85e2e5dff34531cdfb06ae03d1ba4e2b1338c80a8e62f381958069bed6b5d003",
+                      "status":  "adapted"
+                  }
+              ]
+}

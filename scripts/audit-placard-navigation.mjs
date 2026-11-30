@@ -52,11 +52,13 @@ const schoolQuizFlow=process.argv.includes('--school-quiz-flow');
 const schoolHarvest=process.argv.includes('--school-harvest');
 const schoolProducts=process.argv.includes('--school-products');
 const schoolSoil=process.argv.includes('--school-soil');
-const schoolReal=process.argv.includes('--school-real')||schoolVisual||schoolHistory||schoolBotany||schoolTerpenes||schoolCannabinoids||schoolCultivation||schoolHealth||schoolSoil||schoolProducts||schoolHarvest||schoolQuizFlow||schoolChallenge;
+const socialNetworks=process.argv.includes('--social-networks');
+const schoolReal=process.argv.includes('--school-real')||schoolVisual||schoolHistory||schoolBotany||schoolTerpenes||schoolCannabinoids||schoolCultivation||schoolHealth||schoolSoil||schoolProducts||schoolHarvest||schoolQuizFlow||schoolChallenge||socialNetworks;
+const socialAudit=socialNetworks?await import('./audit-social-networks.mjs'):null;
 const schoolFixture=schoolReal?await createSchoolFixture():null;
 const schoolPlayerFixtures=new Map([[1,Promise.resolve(schoolFixture)]]);
 let tournamentFixturePromise;
-const reportName=quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
+const reportName=socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
 const MAP_ASSET='/placard/map/placard-world-quizzshow-v9.webp';
 const BUILDING_IDS=['warehouse','bank','office','market','shop','arena','missions','collection'];
 // Independently inspected landmarks in the 1536 x 1024 v6 painting. These do
@@ -120,6 +122,7 @@ async function previewApi(req,res,url){
 // school sources inaccessible through ordinary, ?raw, or /@fs module URLs.
 const privatePreviewFiles=['.env','.env.*','*.{crt,pem,key,p12,pfx,cer,der}','.npmrc','.yarnrc.yml','**/.git/**','**/.vercel/**','**/scripts/**','**/kanab-quest-school-answers.*','**/kanab-quest-school-*-answers.*','**/kanab-quest-school-server.*','**/kanab-quest-school-challenge-server.*','**/kanab-quest-school-tournament-server.*','**/kanab-quest-hemp-quiz-bank.*','**/kanab-quest-hemp-quiz-biology.*','**/kanab-quest-hemp-quiz-uses.*','**/kanab-quest-hemp-quiz-history-culture.*','**/kanab-quest-hemp-quiz-history-science.*','**/kanab-quest-hemp-quiz-expansion-nature.*'];
 privatePreviewFiles.push('**/kanab-quest-hemp-quiz-additions.json', '**/kanab-quest-hemp-quiz-reviewed.json', '**/docs/quiz-2000/**', '**/docs/quiz-rebalance-*/**');
+privatePreviewFiles.push('**/kanab-quest-school-qualification-bank*', '**/specs/quiz-show-qualification/**');
 const stub=(name,body)=>`import React from 'react';export function ${name}(props){return <section data-destination="${name}" style={{padding:24}}><p data-simulated-destination>Destination simulée · vérification de navigation uniquement.</p>${body}</section>}`;
 const destinations={
  './KqSchool':stub('KqSchool','<h2>QuizzShow</h2><p data-school-section>{props.initialSection}</p><p data-school-module>{props.initialModuleId}</p><button data-school-read-buddy onClick={()=>props.onOpenBuddy("HH2026-001",props.initialModuleId||"plant")}>Lire sa fiche</button><button data-school-quiz onClick={()=>props.onSectionChange("quiz","plant")}>Quiz</button><button data-school-exit onClick={props.onExit}>Quartier</button>'),
@@ -134,6 +137,7 @@ const destinations={
  './KqMissionCenter':stub('KqMissionCenter','<h1>Missions</h1><button onClick={()=>props.onOpen("shop")}>Mes packs</button>'),
 };
 if(schoolReal)delete destinations['./KqSchool'];
+if(socialAudit)delete destinations['./KqSocialNetworks'];
 if(world3d)destinations['./KqStaffDesk']=stub('KqStaffDesk','<h1>Personnel</h1><button onClick={()=>props.onOpenTrim("fixture-employee")}>Trim dans l’Atelier</button><ol>{Array.from({length:18},(_,i)=><li key={i} style={{padding:12}}>Affectation locale {i+1} · horaires et coût du travail simulés.</li>)}</ol><button data-world-panel-end onClick={()=>props.onOpenTrim("fixture-last-employee")}>Ouvrir la dernière affectation</button>');
 if(buildingRooms){
  delete destinations['./KqTreasuryBank'];
@@ -151,7 +155,8 @@ if(world3d){
  modules['entry']=`import {QuarterCharacterGate} from '/src/components/contest/QuarterCharacterGate';${modules['entry'].replace('<PlacardPlayerShell/>','{new URLSearchParams(location.search).has("entryGate")?<QuarterCharacterGate ownerId="world-audit-player"><PlacardPlayerShell draftOwnerId="world-audit-player"/></QuarterCharacterGate>:<PlacardPlayerShell draftOwnerId="world-audit-player"/>}')}`;
  if(warehousePlayer) modules['entry']=`import { _roots } from '@react-three/fiber'; window.villagePlayerScene=()=>_roots.get(document.querySelector('canvas[data-village-ready]'))?.store.getState().scene;${modules['entry']}`;
 }
-if(quarterMenu){
+const servesArenaHub=quarterMenu||(preview&&schoolReal);
+if(servesArenaHub){
  modules['next/link']=`import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,onClick,onNavigate,...props}){return <a {...props} onClick={event=>{onClick?.(event);if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||props.download||props.target&&props.target!=='_self'||new URL(props.href,location.href).origin!==location.origin)return;onNavigate?.({preventDefault:()=>event.preventDefault()});}}/>}`;
  modules['next/navigation']=`export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);export const useRouter=()=>({push:path=>location.assign(path),replace:path=>location.replace(path),back:()=>history.back(),forward:()=>history.forward(),refresh:()=>location.reload()});`;
  modules['arena-entry']=`import React from 'react';import {createRoot} from 'react-dom/client';import '/src/app/globals.css';import {ContestArenaHub} from '/src/components/contest/ContestArenaHub';createRoot(document.getElementById('root')).render(<><p role="note">Aperçu local de l’Arène · compte de démonstration</p><ContestArenaHub guest/></>);`;
@@ -168,7 +173,7 @@ const server=await createServer({root,configFile:false,envDir:false,cacheDir:res
  const privateOutput=/\/output(?:\/|$)/i.test(path)&&!/\/output\/placard-navigation\/vite-cache(?:-world-3d)?\//i.test(path);
  if(privateOutput||/(?:^|\/)(?:scripts\/|\.vercel(?:\/|$)|kanab-quest-school-(?:answers|server|(?:history|botany|terpenes|cannabinoids|cultivation|health|soil|products|harvest)(?:-[a-z-]+)?-answers)\.)/i.test(path)){res.statusCode=403;res.end('Source privée de la démo');return;}
  if(preview&&(url.pathname==='/api'||url.pathname.startsWith('/api/'))){void previewApi(req,res,url);return;}
- const entry=quarterMenu&&url.pathname==='/arene'?'arena-entry':quarterMenu&&url.pathname==='/menu-indisponible'?'menu-unavailable-entry':['/','/arene/placard'].includes(url.pathname)?'entry':null;
+ const entry=servesArenaHub&&url.pathname==='/arene'?'arena-entry':quarterMenu&&url.pathname==='/menu-indisponible'?'menu-unavailable-entry':['/','/arene/placard'].includes(url.pathname)?'entry':null;
  if(!entry)return next();
  res.setHeader('Content-Type','text/html');
  if(preview)res.setHeader('Content-Security-Policy',"connect-src 'self'; form-action 'none'; frame-src 'none'");
@@ -176,9 +181,12 @@ const server=await createServer({root,configFile:false,envDir:false,cacheDir:res
  });}}],server:{host:'127.0.0.1',port,strictPort:true,hmr:false,watch:null,fs:{deny:privatePreviewFiles}}});
 ﻿let browser, scenario='starter', failed=false;
 const errors=[], requests=[], results=[];
+const socialSnapshot=socialAudit?(await server.ssrLoadModule('/src/lib/kanab-quest-social.ts')).createKqSocialSnapshot(Date.now()):null;
 const staffEngine = await server.ssrLoadModule('/src/lib/kanab-quest-staff.ts');
 const roomFinance = buildingRooms ? (await server.ssrLoadModule('/src/lib/kanab-quest-treasury-tutorial.ts')).createKqTreasuryTutorial() : null;
 async function readFixture(url,scenario) {
+ if(socialSnapshot&&url.pathname==='/api/arena/placard/social')return socialSnapshot;
+ if(socialSnapshot&&url.pathname==='/api/arena/placard/social/player')return {firstName:'Camille',profile:null};
  const payload = fixturePayload(url.pathname,scenario);
  if (payload || !roomFinance) return payload;
  const response = await roomFinance.request(url.pathname + url.search);
@@ -391,7 +399,9 @@ else try {
   assert.equal(await page.$eval('[data-map-building="warehouse"]',element=>element===document.activeElement),true,'Keyboard activation restores the original building after Escape');
   return {geometry,landmarks};
  };
- if(coast){
+ if(socialAudit){
+   await socialAudit.auditSocialNetworks({page,visit,click,screenshot,assertNoOverflow,results,requests});
+ }else if(coast){
    const {auditVillageCoast}=await import('./audit-village-coast.mjs');
    await auditVillageCoast({page,visit,results,baseline:coastBaseline,output,corner:coastCorner});
  }else if(quarterTeam){

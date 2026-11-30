@@ -202,6 +202,9 @@ export async function middleware(request: NextRequest) {
     }
     return response;
   };
+  if (process.env.NODE_ENV !== "development" && /^\/dev\/tirage-mensuel\/?$/.test(pathname)) {
+    return secure(new NextResponse(null, { status: 404 }));
+  }
   const customerAuthenticated = hasCustomerSession(request);
   const ageVerified = await verifyAgeGateCookie(request);
   const isCrawler = isCrawlerRequest(request);

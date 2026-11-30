@@ -181,6 +181,23 @@
 
 .planToolbar { justify-content: space-between; }
 .planToolbar small { color: var(--board-muted); font-size: 12px; line-height: 1.35; }
+.draftBar, .placementBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-block: 4px;
+  border-block-start: 1px solid var(--board-rule);
+}
+.draftBar > span, .placementBar > div:first-child { margin-inline-end: auto; }
+.draftBar > span, .placementBar span { color: var(--board-muted); font-size: 12px; }
+.placementBar > div:first-child { display: grid; gap: 2px; }
+.placementActions { display: flex; gap: 4px; flex-wrap: wrap; }
+.draftBar .control, .placementActions .control, .planToolbar .control { min-height: 44px; }
+.draftBar .control[aria-label] { min-width: 44px; padding-inline: 6px; }
+.secondaryControls { min-width: 0; border-block-start: 1px solid var(--board-rule); }
+.secondaryControls > summary { padding: 12px 4px; font-weight: 700; cursor: pointer; }
+.board[data-warehouse-editing] .modeLabel { display: none; }
 .planStatus { position: sticky; z-index: 3; top: 0; justify-content: space-between; padding: 6px 11px; margin-block: 5px 9px; }
 .planStatus[data-dirty] { --game-panel-art: var(--game-panel-apricot, url("/placard/ui/panel-apricot-v1.webp")); }
 .planStatus span { font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -203,6 +220,7 @@
   .floor { grid-template-columns: minmax(0, 1fr) minmax(250px, 33%); gap: 8px; }
 }
 @media (max-width: 680px) {
+  .placementBar { align-items: flex-start; flex-direction: column; }
   .board { padding: 6px; }
   .floor { grid-template-columns: minmax(0, 1fr); }
   .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3px; margin-block: 5px 7px; }

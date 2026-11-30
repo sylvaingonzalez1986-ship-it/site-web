@@ -113,6 +113,30 @@ describe("player in the shared grow room renderer", () => {
       expect(actor.getPose().state).toBe("idle");
     } finally { actor.dispose(); }
   });
+  it("reaches a crop and starts watering through slow frames during the server's work phase", () => {
+    const actor = createGrowRoomActor(new THREE.Group(), () => {});
+    const paths = createGrowRoomPaths(layout);
+    const input = { ...base, targetId: "herbes" };
+    const event = { zoneId: "herbes", gesture: "water", id: "mission" } as const;
+    try {
+      actor.update({ ...input, event: { ...event, carePhase: "travel" } });
+      let last = actor.getPose();
+      let watered = false;
+      for (let t = 0; t <= 9000; t += 650) {
+        if (t === 3250) actor.update({ ...input, event: { ...event, carePhase: "working" } });
+        actor.tick(t);
+        const pose = actor.getPose();
+        expect(paths.canWalk(last, pose)).toBe(true);
+        expect(Math.hypot(pose.x - last.x, pose.z - last.z)).toBeLessThanOrEqual(1.48 * .65 + .001);
+        if (pose.state === "water") {
+          expect(t).toBeGreaterThanOrEqual(3250);
+          watered = true;
+        }
+        last = pose;
+      }
+      expect(watered).toBe(true);
+    } finally { actor.dispose(); }
+  });
   it.each(["pbi", "spread", "pour"] as const)("finishes the accepted %s on the aisle facing the selected cell", gesture => {
     const actor = createGrowRoomActor(new THREE.Group(), () => {});
     const bed = { ...layout.items[0], width: 3, depth: 3 };

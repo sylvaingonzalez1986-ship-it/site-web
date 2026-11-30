@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+
 import { POST as verifyAge } from "@/app/api/age-gate/verify/route";
 import {
   middleware,
@@ -11,6 +12,13 @@ import {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+it("keeps the monthly draw demonstration out of production before rendering", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  const response = await middleware(new NextRequest("https://example.test/dev/tirage-mensuel"));
+  expect(response.status).toBe(404);
+  expect(await response.text()).toBe("");
 });
 
 function parsePolicy(policy: string) {

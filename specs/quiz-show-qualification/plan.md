@@ -1,0 +1,6 @@
+# Réalisation
+
+1. Partir du tournoi connecté, de sa RPC PostgreSQL et de son historique. La salle porte sa version. Les commandes et les projections privées rattachent les deux questions et la formule à chaque participant. Valider la concurrence, les limites de score, les égalités, la reprise, la transition et le traitement des données historiques sur base locale.
+2. Monter un corpus de découverte fermé avec ses sources primaires, les variantes exactes, une explication et trois distracteurs. Le présentateur dispose d’un module de répliques séparé, utilisable dans le navigateur. Une relecture indépendante précède la livraison.
+3. Brancher la projection serveur dans le composant du tournoi existant. Réutiliser les assets, le plateau et les matériaux du Quartier. Conserver un chemin explicite pour la réponse vide, le silence, le retour après interruption, la progression et la sortie.
+4. Exercer le geste joué sur la prévisualisation du Quartier avec ses composants React et la RPC dans PGlite. Conserver les captures et mesures dans `output/quiz-show-qualification/`. Tester les types, les droits SQL, les anciens parcours et les transitions restantes. Donner un lien d’essai local et les conditions de mesure dans le bilan.

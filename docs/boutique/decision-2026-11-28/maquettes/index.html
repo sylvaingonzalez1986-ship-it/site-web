@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Le Marché · Les Chanvriers Bretons</title>
+  <link rel="stylesheet" href="marche.css">
+  <script src="catalogue.js" defer></script>
+  <script src="marche.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main-content">Aller au contenu</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="?" data-route class="wordmark" aria-label="Les Chanvriers Bretons, accueil du Marché">Les Chanvriers <strong>Bretons</strong></a>
+      <button id="cart-open" class="cart-open" type="button">Panier <span id="cart-count" aria-hidden="true">0</span></button>
+    </div>
+  </header>
+  <main class="shell" id="main-content" tabindex="-1">
+    <p class="initial" role="status">Chargement du Marché…</p>
+    <noscript><p>Activez JavaScript pour explorer la maquette.</p></noscript>
+  </main>
+  <footer class="site-footer"><div class="shell">Les Chanvriers Bretons <span>·</span> Échantillon de catalogue pour la maquette</div></footer>
+  <dialog id="cart" aria-labelledby="cart-heading">
+    <div id="cart-content" class="cart-content"></div>
+    <p id="cart-announcement" role="status" class="sr-only"></p>
+  </dialog>
+  <dialog id="gallery" aria-labelledby="gallery-heading"></dialog>
+  <p id="announcement" role="status" class="sr-only"></p>
+</body>
+</html>

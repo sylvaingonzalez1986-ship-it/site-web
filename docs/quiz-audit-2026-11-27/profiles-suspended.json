@@ -1,0 +1,67 @@
+[
+  {
+    "id": "hemp-q2-b01-finola-developed-finland",
+    "decision": "désactiver",
+    "reason": "Pays de provenance indiqué par le nom et déjà documenté dans la fiche. Le mot est un rappel, sans comparaison ni distinction."
+  },
+  {
+    "id": "hemp-q2-b01-finola2-seeds-larger-than-finola",
+    "decision": "désactiver",
+    "reason": "Comparaison d’une seule propriété, qui dépend uniquement de la mémorisation de la fiche commerciale."
+  },
+  {
+    "id": "hemp-q2-b01-autoduck-frisianduck-auto-whitewidow",
+    "decision": "désactiver",
+    "reason": "Mémorisation d’un pedigree de catalogue. La correction peut servir dans un exercice où le croisement est lisible dans l’énoncé."
+  },
+  {
+    "id": "hemp-q2-b01-frisianduck-frisiandew-ducksfoot",
+    "decision": "désactiver",
+    "reason": "Second rappel de croisements dans le même récit Duck. Il n’ajoute pas une opération pédagogique."
+  },
+  {
+    "id": "hemp-q2-b01-ak47-claimed-creator-serious-seeds",
+    "decision": "désactiver",
+    "reason": "Reconnaître un semencier de catalogue ne démontre aucune compréhension. Le contexte d’homonymie est mieux traité ailleurs."
+  },
+  {
+    "id": "hemp-q2-b01-ak47-claimed-colombian-mexican-thai-afghan",
+    "decision": "désactiver",
+    "reason": "Liste de quatre origines à réciter. Les sources de l’ascendance sont clairement attribuées, mais la forme relève d’un quiz de catalogue."
+  },
+  {
+    "id": "hemp-q2-b01-bubblegum-serious-history-indiana",
+    "decision": "désactiver",
+    "reason": "Le récit lui-même qualifie ses limites. L’énoncé retient surtout un lieu à mémoriser."
+  },
+  {
+    "id": "hemp-q2-b01-whiterussian-serious-ak47-whitewidow",
+    "decision": "désactiver",
+    "reason": "Rappel d’un croisement déjà présenté avec les mêmes rôles dans d’autres fiches. Le nom seul ne donne aucun indice."
+  },
+  {
+    "id": "hemp-q2-b01-zamal-ace-reunion-island",
+    "decision": "désactiver",
+    "reason": "Simple repère géographique d’une attribution d’obtenteur. L’objet utile est mieux représenté par l’item de fécondation Zamaldelica."
+  },
+  {
+    "id": "hemp-q2-b01-guawi-ace-oldmalawikiller-tikal-f5",
+    "decision": "désactiver",
+    "reason": "Rappel d’un croisement et d’un code F5 sans indice ni opération transférable."
+  },
+  {
+    "id": "hemp-q2-b01-bediol-brand-elida-chemovar",
+    "decision": "désactiver",
+    "reason": "Rappel arbitraire de marque et de chimiovar. L’item voisin sur le concept est plus utile."
+  },
+  {
+    "id": "hemp-q2-b01-henola-grain-oil-destination",
+    "decision": "désactiver",
+    "reason": "Rappel d’une fiche pour une destination oléagineuse. L’exemple Codimono propose une notion plus intéressante."
+  },
+  {
+    "id": "hemp-q2-b01-tygra-fibre-technical-uses",
+    "decision": "désactiver",
+    "reason": "« Usages techniques » est une catégorie trop vaste face à trois exemples textiles. La bonne option ne décrit aucun débouché concret."
+  }
+]

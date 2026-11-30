@@ -132,6 +132,7 @@
   font: 800 10px/13px var(--font-body, sans-serif); font-variant-numeric: tabular-nums;
 }
 .isoLabel[data-selected="true"] { outline: 1px solid #ffdb70; }
+.waterLabel { position:absolute; top:100%; left:50%; transform:translateX(-50%); white-space:nowrap; padding:2px 4px; color:#fef9df; background:#17586a; border-radius:3px; font:700 10px/1.2 system-ui,sans-serif; }
 .zonePortrait { display: block; width: 13px; height: 13px; background-size: cover; background-position: center; border: 1px solid #34483e; border-radius: 50%; }
 .isoOverlay polygon:not([fill]) { fill: transparent; stroke: transparent; }
 .isoOverlay[data-alt-plan="true"] polygon:not([fill]) { stroke: #52685b; stroke-width: 1.3; fill: #aac098; }
@@ -169,7 +170,10 @@
 .isoFrame .isoOverlay [data-lighting-focused] [data-lighting-beam] { stroke: #fff0a8; stroke-width: 1.3px; }
 .isoFrame .isoOverlay [data-equipment-target] { stroke: #785214; stroke-width: 2px; stroke-dasharray: 7 3; }
 .isoFrame .isoOverlay polygon[data-air-invalid] { fill: #e18b7277; stroke: #7b2724; stroke-dasharray: 3 2; }
-.isoOverlay [data-equipment-ghost] { opacity: .76; }
+.isoOverlay [data-equipment-ghost] { opacity: .62; }
+.contextAnchor, .stationLink circle { fill: #27678d; stroke: #fff5d6; stroke-width: 2px; }
+.stationLink line { stroke: #14598a; stroke-width: 3px; stroke-dasharray: 6 3; }
+.equipmentList summary { padding: 7px 4px; cursor: pointer; font-size: .83rem; font-weight: 700; }
 .isoOverlay [data-air-flow] path { fill: none; stroke: #07594d; stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; }
 .isoOverlay [data-air-flow] [data-flow-halo] { stroke: #fff4d5; stroke-width: 4.5px; }
 .isoOverlay [data-air-flow][data-flow-motion] [data-flow-track] { stroke-dasharray: 6 3; animation: airflow 2s linear infinite; }

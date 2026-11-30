@@ -1,0 +1,63 @@
+[
+  {
+    "id": "hemp-hc-009",
+    "prompt": "Après le teillage, il reste un tas d’éclats de bois sous la braie. Quel usage en faisait-on dans les maisons bretonnes ?",
+    "explanation": "On pouvait en garnir les matelas. Le fil à repriser se tire de la partie fibreuse de la tige. Les petits éclats ramassés sous l’outil, eux, pouvaient servir de rembourrage."
+  },
+  {
+    "id": "hemp-hc-021",
+    "prompt": "Sur une carte des toiles bretonnes, quel nom désigne les toiles de chanvre tissées autour de Locronan ?",
+    "explanation": "Les Olonnes viennent des environs de Locronan. Les Noyales sont aussi des toiles de chanvre, mais leur centre de fabrication se trouve à Noyal-sur-Vilaine."
+  },
+  {
+    "id": "hemp-hc-022",
+    "prompt": "Sous Louis XV, des tisserands fournissent des toiles de chanvre à la Marine royale. À quel centre l’inventaire du patrimoine les rattache-t-il ?",
+    "explanation": "À Noyal-sur-Vilaine, qui a donné son nom aux Noyales. La fiche sur le chanvre textile situe cet approvisionnement sous Louis XV, page 15. À Locronan, les toiles de chanvre s’appelaient Olonnes.",
+    "sourceIds": ["qh-culture-bretagne-fibres", "products-tool-textile"]
+  },
+  {
+    "id": "hemp-hc-023",
+    "prompt": "Le canevas d’un récit et celui d’une brodeuse portent le même nom. Quelle plante se cache dans l’histoire de ce mot ?",
+    "explanation": "Le mot remonte à d’anciens noms formés sur celui du chanvre. On peut très bien broder sur un canevas de lin aujourd’hui. L’étymologie raconte le mot, l’étiquette renseigne sur la toile."
+  },
+  {
+    "id": "hemp-hc-024",
+    "prompt": "Un charpentier de marine reçoit de l’étoupe de chanvre, faite de fibres courtes. Pour quel travail la met-il de côté ?",
+    "explanation": "Le calfatage consiste à garnir les joints de la coque pour en assurer l’étanchéité. Des fibres courtes peuvent remplir cet interstice tandis que la longue filasse se prête au filage."
+  },
+  {
+    "id": "hemp-hc-032",
+    "prompt": "Après 1955, la corderie de Charlestown reçoit une nouvelle mission. Quelle fibre synthétique doit-elle étudier et transformer en cordages ?",
+    "explanation": "Le nylon. Les autres fibres proposées sont également synthétiques. Pour départager les réponses, il faut retrouver la mission confiée à cet atelier précis par la marine américaine."
+  },
+  {
+    "id": "hemp-hc-033",
+    "prompt": "À la corderie de Charlestown, comment assemble-t-on les fils puis les torons pour que la corde garde sa tenue ?",
+    "explanation": "À chaque étage de l’assemblage, on inverse le sens de torsion. Les fils forment un toron, puis les torons forment la corde. Cette alternance l’empêche de se défaire facilement."
+  },
+  {
+    "id": "hemp-hc-038",
+    "prompt": "Dans un atelier breton, les tiges ont déjà passé la broye. Quel travail fait-on ensuite avec la pesselle ?",
+    "explanation": "On frotte les fibres contre cette lame de bois pour les assouplir et en détacher des restes de paille. Le filage et le tissage interviennent plus loin dans la chaîne."
+  },
+  {
+    "id": "hemp-hc-039",
+    "prompt": "Une gerbe de chanvre repose en travers d’un chevalet. On abaisse sa partie mobile pour casser le bois des tiges. Quel est cet outil breton ?",
+    "explanation": "C’est la braie, aussi appelée broye. Sa partie mobile brise le bois. La pesselle, autre outil du teillage, sert ensuite à frotter les fibres dégagées."
+  },
+  {
+    "id": "hemp-hc-040",
+    "prompt": "Après la broye et la pesselle, des éclats de bois restent pris dans les fibres. Quel outil emploie-t-on pour les déloger ?",
+    "explanation": "Les dents de métal du peigne passent entre les fibres et en chassent les derniers fragments de bois. La broye a déjà fait le gros du travail en cassant la partie ligneuse."
+  },
+  {
+    "id": "hemp-hc-055",
+    "prompt": "À Charlestown, les cordiers passent le chanvre au goudron avant de l’envoyer en mer. Quel est le but de ce traitement ?",
+    "explanation": "Protéger le chanvre de l’eau. À Charlestown, les cordiers l’enduisaient de goudron dans un bâtiment voisin de la corderie. Le frottement dans les poulies est une autre contrainte du travail en mer."
+  },
+  {
+    "id": "hemp-profiles-teillage",
+    "prompt": "À la sortie du teillage du chanvre, deux matières issues de la tige sont recueillies à part. Lesquelles ?",
+    "explanation": "Les fibres entourent le cœur boisé de la tige. Le teillage les en détache. Les fragments de ce cœur s’appellent la chènevotte. Les graines, elles, ne font pas partie de la tige."
+  }
+]

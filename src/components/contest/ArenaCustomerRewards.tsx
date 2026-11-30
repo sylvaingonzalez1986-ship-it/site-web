@@ -262,6 +262,7 @@ export function ArenaCustomerRewardPot({
         </div>
       </details> : null}
       </details>
+      <Link className="underline" href="/reglement-jeu-promo#pot-de-la-canopee">Règlement du Pot de la Canopée</Link>
     </section>
   );
 }

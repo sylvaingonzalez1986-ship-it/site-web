@@ -1,7 +1,6 @@
 import type { CmsOrder } from "@/types/store";
 import type { IssuedInvoice } from "@/types/invoice";
 import {
-  INVOICE_CBD_DRIVING_NOTICE,
   INVOICE_COMPANY,
   INVOICE_CUSTOMER_THANK_YOU,
   INVOICE_REVIEW_DRAW,
@@ -426,7 +425,7 @@ export async function generateInvoicePdf(
       .text(personalMessage, 48, doc.y + 5, textOptions);
   }
 
-  // --- Monthly review draw, customer thank-you and CBD driving notice ---
+  // --- Monthly customer draw and producer thank-you ---
   const messageX = 48;
   const messageWidth = 499;
   const messagePadding = 8;
@@ -463,45 +462,10 @@ export async function generateInvoicePdf(
   const thankYouContentHeight = Math.max(thankYouImageSize, 20 + thankYouBodyHeight);
   const thankYouHeight = messagePadding + thankYouContentHeight + messagePadding;
 
-  const noticeBody = INVOICE_CBD_DRIVING_NOTICE.paragraphs
-    .map((paragraph) => `- ${paragraph}`)
-    .join("\n");
-
-  doc.font(bodyFont).fontSize(7.5);
-  const noticeBodyHeight = doc.heightOfString(noticeBody, {
-    width: messageTextWidth,
-    lineGap: 1,
-  });
-  doc.font(displayFont).fontSize(8.2);
-  const noticeProcedureTitleHeight = doc.heightOfString(
-    INVOICE_CBD_DRIVING_NOTICE.procedureTitle,
-    { width: messageTextWidth },
-  );
-  doc.font(bodyFont).fontSize(7.5);
-  const noticeProcedureHeight = doc.heightOfString(INVOICE_CBD_DRIVING_NOTICE.procedure, {
-    width: messageTextWidth,
-    lineGap: 1,
-  });
-  doc.font(bodyFont).fontSize(6.5);
-  const noticeSourceHeight = doc.heightOfString(INVOICE_CBD_DRIVING_NOTICE.source, {
-    width: messageTextWidth,
-  });
-  const noticeHeight =
-    messagePadding +
-    12 +
-    5 +
-    noticeBodyHeight +
-    4 +
-    noticeProcedureTitleHeight +
-    2 +
-    noticeProcedureHeight +
-    5 +
-    noticeSourceHeight +
-    messagePadding;
   const messageGap = 6;
   let reviewY = doc.y + 8;
 
-  if (reviewY + reviewHeight + messageGap + thankYouHeight + messageGap + noticeHeight > pageBottom) {
+  if (reviewY + reviewHeight + messageGap + thankYouHeight > pageBottom) {
     doc.addPage();
     doc.fillColor(INK_COLOR);
     reviewY = 48;
@@ -510,9 +474,9 @@ export async function generateInvoicePdf(
   // A dedicated, prominent frame keeps the invitation separate from the thanks.
   doc.save();
   doc
-    .lineWidth(1.8)
+    .lineWidth(0.8)
     .roundedRect(messageX, reviewY, messageWidth, reviewHeight, 8)
-    .fillAndStroke("#EDF7F5", "#006F70");
+    .stroke("#006F70");
   let reviewTextY = reviewY + reviewPadding;
   doc
     .fillColor("#006F70")
@@ -581,51 +545,6 @@ export async function generateInvoicePdf(
       },
     );
   doc.restore();
-
-  const noticeY = thankYouY + thankYouHeight + messageGap;
-  doc.save();
-  doc
-    .roundedRect(messageX, noticeY, messageWidth, noticeHeight, 8)
-    .fillAndStroke("#FFF4D6", INK_COLOR);
-  doc
-    .fillColor(INK_COLOR)
-    .font(displayFont)
-    .fontSize(10)
-    .text(INVOICE_CBD_DRIVING_NOTICE.title, messageX + messagePadding, noticeY + messagePadding, {
-      width: messageTextWidth,
-    });
-  let noticeTextY = noticeY + messagePadding + 17;
-  doc
-    .font(bodyFont)
-    .fontSize(7.5)
-    .text(noticeBody, messageX + messagePadding, noticeTextY, {
-      width: messageTextWidth,
-      lineGap: 1,
-    });
-  noticeTextY += noticeBodyHeight + 4;
-  doc
-    .font(displayFont)
-    .fontSize(8.2)
-    .text(INVOICE_CBD_DRIVING_NOTICE.procedureTitle, messageX + messagePadding, noticeTextY, {
-      width: messageTextWidth,
-    });
-  noticeTextY += noticeProcedureTitleHeight + 2;
-  doc
-    .font(bodyFont)
-    .fontSize(7.5)
-    .text(INVOICE_CBD_DRIVING_NOTICE.procedure, messageX + messagePadding, noticeTextY, {
-      width: messageTextWidth,
-      lineGap: 1,
-    });
-  noticeTextY += noticeProcedureHeight + 5;
-  doc
-    .font(bodyFont)
-    .fontSize(6.5)
-    .text(INVOICE_CBD_DRIVING_NOTICE.source, messageX + messagePadding, noticeTextY, {
-      width: messageTextWidth,
-    });
-  doc.restore();
-  doc.y = noticeY + noticeHeight;
 
   doc.end();
   return pdfPromise;

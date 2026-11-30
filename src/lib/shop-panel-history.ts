@@ -1,4 +1,6 @@
-type ShopParameter = "selection" | "categorie" | "culture" | "region" | "producteur";
+import { getShopMarketSelection } from "./shop-origin";
+
+type ShopParameter = "selection" | "categorie" | "culture" | "region" | "producteur" | "filtres" | "tri";
 type PanelAction = "open" | "switch" | "close";
 
 const PARENT = "lcbShopPanelParent";
@@ -6,6 +8,7 @@ const PARENT = "lcbShopPanelParent";
 function panelPath(url: URL) {
   const params = new URLSearchParams(url.search);
   params.delete("resume");
+  if (url.pathname === "/boutique") params.set("selection", getShopMarketSelection(params));
   params.sort();
   const search = params.toString();
   return `${url.pathname}${search ? `?${search}` : ""}`;
@@ -15,6 +18,10 @@ export function changeShopUrl(changes: Partial<Record<ShopParameter, string | nu
   const current = new URL(window.location.href);
   const next = new URL(current.href);
   next.searchParams.delete("resume");
+  // Preserve the live scope even between a history update and the next React render.
+  if (current.pathname === "/boutique" && !next.searchParams.has("selection") && !Object.hasOwn(changes, "selection")) {
+    next.searchParams.set("selection", getShopMarketSelection(current.searchParams));
+  }
   if (next.hash.startsWith("#shop-card-")) next.hash = "";
   for (const [key, value] of Object.entries(changes)) {
     if (value) next.searchParams.set(key, value);

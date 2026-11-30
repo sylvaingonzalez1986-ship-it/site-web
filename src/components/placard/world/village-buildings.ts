@@ -6,21 +6,21 @@ import { HEMP_FARM, HEMP_FARM_ID } from "./village-layout";
 export type VillageBuildingKind = "warehouse" | "bank" | "office" | "market" | "shop" | "arena" | "missions" | "collection";
 
 const C = {
-  cream: "#f6e6bc", light: "#fff2cf", slate: "#344c56", tile: "#516872",
-  slateGreen: "#37564e", slateViolet: "#51566a", lime: "#f4e2bc",
+  cream: "#f6e6bc", light: "#fff2cf", slate: "#485d6c", tile: "#586b77",
+  slateGreen: "#476265", slateViolet: "#635f78", lime: "#f4e2bc",
   teal: "#008f8c", tealDark: "#00615f", wood: "#ad713d", woodLight: "#d99a57",
-  gold: "#efb33b", lantern: "#efb33b", ink: "#243b37", stone: "#bcb092", granite: "#93988a", glass: "#3b7777", window: "#3b7777",
+  gold: "#efb33b", lantern: "#efb33b", ochreCanvas: "#edac48", creamCanvas: "#fff0cf", tealCanvas: "#298e84", ink: "#243b37", stone: "#bcb092", granite: "#93988a", glass: "#3b7777", window: "#3b7777",
   paper: "#fff4d6", red: "#ba503b", green: "#477c50", white: "#fff9e7",
 } as const;
 type Paint = keyof typeof C;
 type XYZ = readonly [number, number, number];
 type RoofSlate = "slate" | "slateGreen" | "slateViolet";
-type MaterialFamily = "masonry" | "roof" | "joinery" | "metal" | "solid" | "window" | "lantern";
+type MaterialFamily = "masonry" | "roof" | "joinery" | "metal" | "canvas" | "solid" | "window" | "lantern";
 
 const familyByPaint: Partial<Record<Paint, MaterialFamily>> = {
   lime: "masonry", stone: "masonry", granite: "masonry", slate: "roof", tile: "roof", slateGreen: "roof", slateViolet: "roof",
   wood: "joinery", woodLight: "joinery", teal: "joinery", tealDark: "joinery", gold: "metal",
-  window: "window", lantern: "lantern",
+  window: "window", lantern: "lantern", ochreCanvas: "canvas", creamCanvas: "canvas", tealCanvas: "canvas",
 };
 const surfaceByFamily: Partial<Record<MaterialFamily, VillageSurface>> = { masonry: "granite", roof: "slate", joinery: "timber" };
 
@@ -122,10 +122,20 @@ class BuildingParts {
       geometries.forEach(geometry => geometry.dispose());
       if (!merged) throw new Error(`Unable to merge village ${name}/${family}`);
       merged.computeBoundingSphere();
+      // A cool foot and sun-warmed limewash give the large wall faces depth
+      // even when the village uses its cached shadow map.
+      if (family === "masonry") {
+        const positions = merged.getAttribute("position"), colors = merged.getAttribute("color");
+        for (let i = 0; i < positions.count; i++) {
+          const light = THREE.MathUtils.smoothstep(positions.getY(i) + this.origin[1], 0.15, 1.9);
+          colors.setXYZ(i, colors.getX(i) * (0.74 + 0.29 * light),
+            colors.getY(i) * (0.83 + 0.17 * light), colors.getZ(i) * (0.94 + 0.02 * light));
+        }
+      }
       const surface = surfaceByFamily[family];
       if (surface) projectVillageSurface(merged, surface);
       const material = villageMaterial({
-        vertexColors: true, roughness: 0.92, metalness: family === "metal" || family === "lantern" ? 0.2 : 0, flatShading: true,
+        vertexColors: true, roughness: 0.92, metalness: family === "metal" || family === "lantern" ? 0.2 : 0, flatShading: family !== "canvas", side: family === "canvas" ? THREE.DoubleSide : THREE.FrontSide,
       }, surface);
       if (family === "lantern" || family === "window") material.name = `village-${family}`;
       const mesh = new THREE.Mesh(merged, material);
@@ -249,6 +259,33 @@ function roof(p: BuildingParts, width: number, depth: number, base: number, rise
   const caps = Math.ceil(depth / 0.37), capLength = depth / caps;
   for (let i = 0; i < caps; i++) p.cylinder(0.12, capLength - 0.016, [0, base + rise + 0.1, -depth / 2 + (i + 0.5) * capLength],
     i % 4 ? slate : "tile", [Math.PI / 2, 0, 0], 0.112);
+}
+
+/** Ridge perpendicular to the main roof. The cheeks disappear into its slope. */
+function dormer(p: BuildingParts, at: XYZ, vent: boolean) {
+  p.facing(at, Math.PI / 2, face => {
+    const gable = new THREE.Shape();
+    gable.moveTo(-0.52, -0.13);
+    gable.lineTo(0.52, -0.13);
+    gable.lineTo(0.52, 0.51);
+    gable.lineTo(0, 0.83);
+    gable.lineTo(-0.52, 0.51);
+    gable.closePath();
+    face.shape(gable, 1.13, [0, 0, -1.13], vent ? "wood" : "light", 0.012);
+    for (const side of [-1, 1]) {
+      face.box([0.76, 0.09, 1.31], [side * 0.29, 0.69, -0.54], "slate", [0, 0, -side * 0.55]);
+      face.beam([0, 0.88, 0.125], [side * 0.62, 0.5, 0.125], 0.075, "light");
+    }
+    face.box([0.72, 0.48, 0.045], [0, 0.27, 0.026], "tealDark");
+    face.box([0.57, 0.39, 0.038], [0, 0.27, 0.058], vent ? "ink" : "window");
+    if (vent) {
+      for (const y of [0.15, 0.27, 0.39]) face.box([0.6, 0.07, 0.09], [0, y, 0.09], "woodLight", [0.22, 0, 0]);
+    } else {
+      face.box([0.045, 0.4, 0.032], [0, 0.27, 0.089], "light");
+      face.box([0.58, 0.04, 0.032], [0, 0.28, 0.089], "light");
+    }
+    face.box([0.88, 0.085, 0.2], [0, 0.035, 0.06], "stone");
+  });
 }
 
 function chimney(p: BuildingParts, x: number, y: number, z: number) {
@@ -422,15 +459,33 @@ function plantPot(p: BuildingParts, x: number, y: number, z: number, scale = 1) 
   }
 }
 
-function canopy(p: BuildingParts, width: number, y: number, z: number, stripe: Paint, strips = 7, length = 1.2) {
+function canopy(p: BuildingParts, width: number, y: number, z: number, stripe: "ochreCanvas" | "tealCanvas", strips = 7, length = 1.2) {
   const unit = width / strips, frontY = y - Math.sin(0.24) * length / 2;
   for (let i = 0; i < strips; i++) {
-    const x = -width / 2 + unit * (i + 0.5), paint = i % 2 === 0 ? stripe : "paper";
-    for (let fold = 0; fold < 4; fold++) {
-      const along = (fold + 0.5) / 4 - 0.5, belly = Math.sin((fold + 0.5) / 4 * Math.PI) * 0.07;
-      p.box([unit + 0.012, 0.06, length / 4 + 0.025], [x, y - Math.sin(0.24) * length * along + belly, z + Math.cos(0.24) * length * along], paint, [0.24 - Math.cos((fold + 0.5) / 4 * Math.PI) * 0.14, 0, 0], 0.96 + fold % 2 * 0.04);
-      p.box([0.012, 0.013, length / 4 + 0.022], [x - unit / 2 + 0.018, y - Math.sin(0.24) * length * along + belly + 0.037, z + Math.cos(0.24) * length * along], i % 2 ? "stone" : "light", [0.24 - Math.cos((fold + 0.5) / 4 * Math.PI) * 0.14, 0, 0]);
+    const x = -width / 2 + unit * (i + 0.5), paint = i % 2 === 0 ? stripe : "creamCanvas";
+    // Sewn gores share their endpoints. A continuous waist and a rolled hem
+    // catch light across the span without a separate mesh per fold.
+    const positions: number[] = [], indices: number[] = [];
+    for (let row = 0; row <= 6; row++) {
+      const t = row / 6;
+      const arc = Math.sin(t * Math.PI);
+      for (let col = 0; col <= 4; col++) {
+        const u = col / 4;
+        const fluting = Math.sin(u * Math.PI) * (0.018 + 0.046 * t);
+        positions.push((u - 0.5) * unit,
+          (0.5 - t) * Math.sin(0.24) * length - arc * length * 0.075 + fluting,
+          (t - 0.5) * Math.cos(0.24) * length);
+        if (row < 6 && col < 4) {
+          const n = row * 5 + col;
+          indices.push(n, n + 5, n + 1, n + 1, n + 5, n + 6);
+        }
+      }
     }
+    const cloth = new THREE.BufferGeometry();
+    cloth.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    cloth.setIndex(indices);
+    cloth.computeVertexNormals();
+    p.add(cloth, paint, [x, y, z]);
     const scallop = new THREE.Shape();
     scallop.moveTo(-unit / 2, 0.09); scallop.lineTo(unit / 2, 0.09);
     scallop.lineTo(unit / 2, -0.11); scallop.quadraticCurveTo(0, -0.4, -unit / 2, -0.11); scallop.closePath();
@@ -544,6 +599,7 @@ function juryActivity(p: BuildingParts) {
 
 function warehouse(p: BuildingParts) {
   wall(p, 4.35, 3.1, 2.52, 1.42, true); roof(p, 4.85, 3.65, 2.65, 1.44, "slateGreen");
+  dormer(p, [1.76, 3.19, 0.22], true);
   // Breathing boards close the two gables of the barn over the limewashed masonry.
   for (const face of [-1, 1]) for (let col = -7; col <= 7; col++) {
     const x = col * 0.255;
@@ -652,6 +708,7 @@ function bank(p: BuildingParts) {
 
 function office(p: BuildingParts) {
   wall(p, 4.15, 3.05, 2.55, 1.35); roof(p, 4.65, 3.55, 2.68, 1.37);
+  dormer(p, [1.73, 3.18, 0.29], false);
   cottageDetails(p, 4.15, 3.05, 2.55, 1.35);
   door(p, 0, 1.56, 0.85, 1.86);
   window(p, -1.18, 1.03, 1.56); window(p, 1.19, 1.03, 1.56);
@@ -690,7 +747,7 @@ function market(p: BuildingParts) {
   p.box([4.5, 0.16, 2.9], [0, 0.1, 0], "wood");
   for (const x of [-1.95, 1.95]) for (const z of [-0.96, 1.05]) p.box([0.15, 2.65, 0.15], [x, 1.41, z], "wood");
   p.box([4.07, 0.18, 0.18], [0, 2.92, -0.96], "woodLight");
-  canopy(p, 4.4, 2.72, 0.2, "gold", 9, 2.6);
+  canopy(p, 4.4, 2.72, 0.2, "ochreCanvas", 9, 2.6);
   p.box([4.05, 0.2, 1.13], [0, 1.02, 0.8], "woodLight");
   p.box([3.85, 0.75, 0.17], [0, 0.6, 1.27], "wood");
   for (let i = 0; i < 9; i++) p.box([0.025, 0.74, 0.03], [-1.7 + i * 0.42, 0.6, 1.37], "woodLight");
@@ -809,7 +866,7 @@ function shop(p: BuildingParts) {
   p.box([1.61, 0.055, 0.08], [0.59, 1.91, 1.72], "woodLight");
   for (const x of [-0.25, 1.43]) p.box([0.08, 1.18, 0.12], [x, 1.3, 1.7], "wood");
   p.box([1.84, 0.12, 0.27], [0.58, 0.65, 1.68], "woodLight");
-  canopy(p, 3.83, 2.59, 1.83, "teal");
+  canopy(p, 3.83, 2.59, 1.83, "tealCanvas");
   p.beam([1.7, 2.93, 0.57], [2.66, 3.04, 0.57], 0.1, "ink");
   p.movable("shop-sign", [2.49, 3.02, 0.57], sign => {
     sign.beam([2.49, 3.02, 0.57], [2.49, 2.69, 0.57], 0.035, "ink");

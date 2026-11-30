@@ -60,7 +60,7 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
     }
     input = next;
     const e = next.event?.zoneId === next.targetId ? next.event : null;
-    const eventToken = e ? JSON.stringify([e.zoneId, e.id, e.gesture]) : "";
+    const eventToken = e ? JSON.stringify([e.zoneId, e.id, e.gesture, e.carePhase]) : "";
     const newEvent = !!e && !seenEvents.has(eventToken);
     const targetChanged = prev?.targetId !== next.targetId;
     if (rebuilt || targetChanged || newEvent || !next.visible || !next.motion || !next.inspectAtRest) cancelInspectionTimer();
@@ -81,7 +81,7 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
       // On redirection, keep the actual feet position and replace the abandoned
       // route. Inspecting a plant is visual. Work gestures follow receipts.
       if (e && newEvent) {
-        acting = e.gesture;
+        acting = e.carePhase === "travel" ? null : e.gesture;
         seenEvents.add(eventToken);
         if (seenEvents.size > 32) seenEvents.delete(seenEvents.values().next().value!);
       } else if (targetChanged) {
@@ -120,15 +120,7 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
     return Math.abs(diff) > speeds.turn * dt + .003;
   }
 
-  function tick(now: number) {
-    if (!worker || !input || !input.motion || !input.visible || state === "blocked") {
-      time = null;
-      return false;
-    }
-    // Keep a slow renderer's walking speed close to wall time. Each step is
-    // bounded by the next waypoint, and resuming a hidden scene resets time.
-    const dt = time === null ? 0 : THREE.MathUtils.clamp((now - time) / 1000, 0, .18);
-    time = now;
+  function advance(dt: number, event: KqGrowRoomEvent | null | undefined) {
     poseTime += dt;
     while (waypoint < route.length && Math.hypot(route[waypoint].x - pos.x, route[waypoint].z - pos.z) < .001) waypoint++;
     let more = true, activity: Gesture | null = null, phase = 0, step = 0;
@@ -156,7 +148,9 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
       elapsed += dt;
       phase = Math.min(1, elapsed / growRoomGestureDuration(acting));
       if (workReceipt?.gesture === activity && workReceipt.target && phase >= .55) deposited = workReceipt;
-      if (phase === 1) {
+      if (phase === 1 && event?.carePhase === "working") {
+        elapsed = 0;
+      } else if (phase === 1) {
         acting = null;
         state = "idle";
         more = false;
@@ -167,6 +161,25 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
     }
     if (dt > 0) speed = step / dt;
     walk = villageWalkBlend(walk, speed, dt);
+    return { more, activity, phase };
+  }
+
+  function tick(now: number) {
+    if (!worker || !input || !input.motion || !input.visible || state === "blocked") {
+      time = null;
+      return false;
+    }
+    // Advance through each waypoint at walking speed even if the renderer drops
+    // frames. The mesh is posed once, after the small simulation steps.
+    let remaining = time === null ? 0 : THREE.MathUtils.clamp((now - time) / 1000, 0, 1);
+    time = now;
+    let progress;
+    do {
+      const step = Math.min(.18, remaining);
+      progress = advance(step, input.event);
+      remaining -= step;
+    } while (progress.more && remaining > 0);
+    const { more, activity, phase } = progress;
     worker.object.position.set(pos.x, 0, pos.z);
     worker.object.rotation.y = yaw;
     worker.pose(distance, walk, activity, phase, input.stage, deviceCode, poseTime);
