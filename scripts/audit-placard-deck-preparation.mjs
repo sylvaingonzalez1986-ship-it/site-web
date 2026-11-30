@@ -7,7 +7,7 @@ import tailwindcss from "@tailwindcss/postcss";
 import { Launcher } from "chrome-launcher";
 import puppeteer from "puppeteer-core";
 
-const root = process.cwd(), output = resolve(root, "output/placard-deck-preparation");
+const root = process.cwd(), output = resolve(root, process.env.DECK_PREPARATION_AUDIT_DIR ?? "output/placard-deck-preparation");
 const port = Number(process.env.DECK_PREPARATION_AUDIT_PORT ?? 3395), origin = `http://127.0.0.1:${port}`;
 const entry = `
 import React from"react";import{createRoot}from"react-dom/client";import"/src/app/globals.css";
@@ -106,6 +106,11 @@ try {
     assert.equal(await page.$$eval(`${panel} [role="meter"]`, elements => elements.length), 6); await layout(); await shot(`compatibility-${width}`);
     const filters = `${cards} details:has([aria-label="Filtrer par catégorie"])`;
     await page.focus(`${filters} > summary`); await page.keyboard.press('Enter');
+    if (process.argv.includes('--inventory-visual')) {
+      await page.$eval('#inventory-carousel-title', element => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await page.screenshot({ path: resolve(output, `inventaire-${width}.png`) });
+    }
     await page.focus(`${filters} [aria-label="Filtrer par catégorie"] button:nth-child(3)`); await page.keyboard.press('Enter');
     await page.focus(`${filters} select`); await page.keyboard.press('Home'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     await page.focus(`${filters} > summary`); await page.keyboard.press('Enter');

@@ -4,7 +4,7 @@ import Link from "@/components/navigation/NavigationLink";
 import { getActiveCatalogCategories } from "@/lib/catalog-categories";
 import { BreadcrumbJsonLd, CollectionPageJsonLd } from "@/components/JsonLd";
 import { getSiteUrl } from "@/lib/site-url";
-import { getOwnProducer } from "@/lib/own-producer";
+import { getOwnProducer, isOwnProduct } from "@/lib/own-producer";
 import { readPublicStoreByBackend } from "@/lib/data-backend";
 import {
   isPrintfulProduct,
@@ -28,10 +28,10 @@ export default async function BoutiquePage({ searchParams }: PageProps<"/boutiqu
   const ownProducer = getOwnProducer(boutique);
 
   const ownProducts = uniqueProducts.filter(
-    (p) => !p.producerId && !isPrintfulProduct(p),
+    (p) => isOwnProduct(p) && !isPrintfulProduct(p),
   );
   const partnerProducts = uniqueProducts.filter(
-    (p) => p.producerId && !isPrintfulProduct(p),
+    (p) => !isOwnProduct(p) && !isPrintfulProduct(p),
   );
   const neighborProducerIds = computeNeighborProducerIds(store.producers);
   const voisinProducts = partnerProducts.filter(
@@ -61,7 +61,7 @@ export default async function BoutiquePage({ searchParams }: PageProps<"/boutiqu
     <BoutiquePageClient
       initialSearch={shopSearchParams({
         selection: query.selection, categorie: query.categorie, culture: query.culture,
-        region: query.region, producteur: query.producteur,
+        region: query.region, producteur: query.producteur, filtres: query.filtres, tri: query.tri,
       }).toString()}
       rotationDay={rotationDay}
       boutique={boutique}

@@ -1,0 +1,19 @@
+.presenter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding-block: 2px 7px;
+  border-bottom: 1px solid #17292344;
+  color: #215445;
+}
+.presenter img {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--game-surface-warm, #ffad5c);
+}
+.presenter p { margin: 0 !important; font-size: .875rem; line-height: 1.35; }
+.presenter strong { display: block; color: #172923; }

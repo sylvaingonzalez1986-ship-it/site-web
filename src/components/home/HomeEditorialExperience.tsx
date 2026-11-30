@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Suspense } from "react";
 import Link from "@/components/navigation/NavigationLink";
 import {
   ArrowDownRight,
@@ -16,6 +17,7 @@ import {
 import { ContactEmailButton } from "@/components/ContactEmailButton";
 import { CustomSection } from "@/components/CustomSection";
 import { ProductCard } from "@/components/ProductCard";
+import { ShopResultsRestore } from "@/components/boutique/ShopResultsRestore";
 import { HomeBadgePromoBand } from "@/components/home/HomeBadgePromoBand";
 import { HomeSeasonGallery } from "@/components/home/HomeSeasonGallery";
 import { HomeRewardsSection } from "@/components/home/HomeRewardsSection";
@@ -66,6 +68,7 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
   const { content, products, sections } = initialStore;
   const home = content.home;
   const homeSections = sections.home;
+  const showFeaturedProducts = isSectionVisible(homeSections, "products");
   const featuredProducts = getHomeFeaturedProducts(products, rotationDay);
   const producerById = new Map(initialStore.producers.map(producer => [producer.id, producer]));
   const ownProducer = getOwnProducer(content.boutique);
@@ -78,12 +81,15 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
 
   return (
     <div className={styles.page}>
+      <Suspense fallback={null}>
+        <ShopResultsRestore fallbackHeadingId={showFeaturedProducts ? "produits-title" : "accueil-titre"} />
+      </Suspense>
       <section className={styles.hero} data-tutorial="home-hero">
         <div className={styles.heroNoise} aria-hidden="true" />
         <div className={`retro-container ${styles.heroGrid}`}>
           <div className={styles.heroCopy}>
             <p className={styles.eyebrow} data-ui-shape="panel"><Sprout size={16} aria-hidden="true" /> De la graine au marché</p>
-            <h1 className={styles.heroTitle}>
+            <h1 id="accueil-titre" tabIndex={-1} className={styles.heroTitle}>
               Du CBD vrai.
               <span>Au prix juste.</span>
             </h1>
@@ -144,22 +150,21 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
         </div>
       </section>
 
-      {isSectionVisible(homeSections, "products") && (
+      {showFeaturedProducts && (
         <section id="products" className={styles.products} aria-labelledby="produits-title">
           <div className="retro-container">
             <div className={styles.productsHeader}>
               <div>
                 <p className={styles.kicker}>À découvrir maintenant</p>
-                <h2 id="produits-title" className={styles.sectionTitle}>
+                <h2 id="produits-title" tabIndex={-1} className={styles.sectionTitle}>
                   Disponibles <span>maintenant.</span>
                 </h2>
               </div>
               <Link href="/boutique" className={styles.textLink} data-ui-shape="control">
-                Tout voir <ArrowRight aria-hidden="true" />
+                Voir tout le Marché <ArrowRight aria-hidden="true" />
               </Link>
             </div>
 
-            <p className={styles.selectionLead}>Notre sélection en stock, avec le producteur et le prix affichés sur chaque produit.</p>
             {featuredProducts.length > 0 ? (
               <div className={styles.productGrid}>
                 {featuredProducts.map((product, index) => (
@@ -170,6 +175,7 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
                     addButtonLabel={home.productsAddButtonLabel.trim() || "Ajouter au panier"}
                     lowStockThresholdGrams={content.boutique.lowStockThresholdGrams}
                     imagePriority={index === 0}
+                    origin={{ surface: "home", selection: "featured" }}
                   />
                 ))}
               </div>

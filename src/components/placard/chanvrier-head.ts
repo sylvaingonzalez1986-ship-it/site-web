@@ -66,7 +66,7 @@ export function createChanvrierScalp(face: Face, nose: ChanvrierAppearance["nose
       const philtrum = .0016 * ovalWeight(x, y, 0, .051, .020, .027);
       const tipRadius = (x / (tip.width * 1.38)) ** 2 + ((y - tip.y) / (tip.height * 1.38)) ** 2;
       const noseTip = tip.depth * Math.max(0, 1 - tipRadius * (.57 + .43 * tipRadius)) ** 1.65;
-      const bridge = tip.bridge * ovalWeight(x, y, 0, .137, tip.width * .93, .058);
+      const bridge = tip.bridge * softWeight(x, y, 0, .135, tip.width * .65, .041);
       return z + jawSet + (cheek + corner - socket + brow + chin + muzzle - philtrum + noseTip + bridge)
         * THREE.MathUtils.smoothstep(z, .018, .112);
     },
@@ -167,18 +167,18 @@ function drawSkin(art: Assembly, scalp: ChanvrierScalp, face: Face, skin: string
 function paintSkin(geometry: THREE.BufferGeometry, scalp: ChanvrierScalp, skin: string, nose: ChanvrierAppearance["nose"]) {
   const vertices = geometry.getAttribute("position"), colors = new Float32Array(vertices.count * 3);
   const base = new THREE.Color(skin), tint = new THREE.Color();
-  const rouge = base.clone().lerp(new THREE.Color("#e97859"), .41);
+  const rouge = base.clone().lerp(new THREE.Color("#e8836d"), .48);
   const shadow = base.clone().lerp(new THREE.Color("#915e58"), .25).multiplyScalar(.91);
   const light = base.clone().lerp(new THREE.Color("#f9d0ad"), .24);
   const tip = noseShapes[nose];
-  const tipLight = base.clone().multiplyScalar(1.17).lerp(new THREE.Color("#f8b985"), .042);
-  const tipShade = base.clone().lerp(new THREE.Color("#b0714c"), .16).multiplyScalar(.98);
+  const tipLight = base.clone().multiplyScalar(1.25).lerp(new THREE.Color("#f6c49e"), .075);
+  const tipShade = base.clone().lerp(new THREE.Color("#a75d4e"), .25).multiplyScalar(.93);
   for (let i = 0; i < vertices.count; i++) {
     const x = Math.abs(vertices.getX(i)), y = vertices.getY(i) / scalp.height, z = vertices.getZ(i);
     const front = THREE.MathUtils.smoothstep(z, .022, .123);
-    const cheeks = .55 * softWeight(x, y, .132, .085, .067, .060);
-    const noseLight = ovalWeight(x, y, 0, tip.y + .009, tip.width * 1.08, .031);
-    const noseShade = .50 * ovalWeight(x, y, 0, tip.y - .025, tip.width * 1.08, .025);
+    const cheeks = .66 * softWeight(x, y, .121, .088, .049, .039);
+    const noseLight = .76 * softWeight(x, y, 0, tip.y + .014, tip.width * .54, .045);
+    const noseShade = .60 * ovalWeight(x, y, tip.width * .49, tip.y - .019, tip.width * .56, .019);
     const temple = .16 * ovalWeight(x, y, .142, .181, .095, .101);
     const eyes = .13 * ovalWeight(x, y, .074, eyeHeight, .073, .067);
     const jaw = .08 * softWeight(x, y, .126, -.025, .076, .063);
@@ -237,17 +237,19 @@ function ellipse(x: number, y: number, width: number, height: number) {
 }
 
 const eyeShapes = {
-  almond: { width: .032, top: .043, bottom: .040, taper: 1.05 },
-  round: { width: .032, top: .035, bottom: .034, taper: 1 },
-  relaxed: { width: .032, top: .025, bottom: .026, taper: 1.23 },
-  bright: { width: .032, top: .044, bottom: .040, taper: 1.03 },
+  almond: { width: .034, top: .043, bottom: .040, taper: 1.05 },
+  round: { width: .034, top: .035, bottom: .034, taper: 1 },
+  relaxed: { width: .034, top: .025, bottom: .026, taper: 1.23 },
+  bright: { width: .034, top: .044, bottom: .040, taper: 1.03 },
 };
 
 function drawEyes(art: Assembly, look: ChanvrierAppearance, color: string, scalp: ChanvrierScalp, layer: "iris" | "lids", expression: ChanvrierExpression) {
   const eye = eyeShapes[look.eyes];
   const pose = CHANVRIER_FACE_POSES[expression];
   const { width, taper } = eye, top = eye.top * pose.eyeTop, bottom = eye.bottom * pose.eyeBottom;
-  const pupil = new THREE.Color("#2b1c16"), irisColor = new THREE.Color(color), tint = new THREE.Color();
+  const pupil = new THREE.Color("#261b18"), irisColor = new THREE.Color(color), tint = new THREE.Color();
+  const irisLight = irisColor.clone().lerp(new THREE.Color("#dec597"), .28);
+  const sclera = new THREE.Color(ivory), lidShade = new THREE.Color("#ac8375");
   for (const side of [-1, 1]) {
     const x = side * eyeSpacing;
     const shape = (angle: number, centerX: number, sizeX: number, sizeY: number): FacePoint => {
@@ -261,22 +263,25 @@ function drawEyes(art: Assembly, look: ChanvrierAppearance, color: string, scalp
     };
     if (layer === "iris") {
       const irisX = x - side * width * .115;
-      patch(art, scalp, [irisX, eyeHeight], a => shape(a, irisX, .80, .92), (px, py) => bulge(px, py) + .0013, (r, a) => {
+      patch(art, scalp, [irisX, eyeHeight], a => shape(a, irisX, .73, .83), (px, py) => bulge(px, py) + .0013, (r, a) => {
         const lowerLight = 1 - THREE.MathUtils.smoothstep(Math.sin(a), -.85, .3);
-        const ring = THREE.MathUtils.smoothstep(r, .52, .85) * (1 - .65 * THREE.MathUtils.smoothstep(r, .88, 1));
-        return tint.copy(pupil).lerp(irisColor, ring * (.18 + .48 * lowerLight));
+        const ring = THREE.MathUtils.smoothstep(r, .41, .69) * (1 - .84 * THREE.MathUtils.smoothstep(r, .84, 1));
+        return tint.copy(irisColor).lerp(irisLight, lowerLight).lerp(pupil, 1 - ring * (.63 + .37 * lowerLight));
       }, eyeHeight, [28, 7]);
-      const catchlightX = irisX - width * .21, catchlightY = eyeHeight + top * .48;
-      patch(art, scalp, [catchlightX, catchlightY], ellipse(catchlightX, catchlightY, .0049, .0058),
+      const catchlightX = irisX - width * .18, catchlightY = eyeHeight + top * .43;
+      patch(art, scalp, [catchlightX, catchlightY], ellipse(catchlightX, catchlightY, .0045, .0052),
         (px, py) => bulge(px, py) + .0027, "#fff8e9", eyeHeight, [14, 1]);
       continue;
     }
-    patch(art, scalp, [x, eyeHeight], a => shape(a, x, 1, 1), bulge, ivory, eyeHeight, [28, 5]);
+    patch(art, scalp, [x, eyeHeight], a => shape(a, x, 1, 1), bulge, (r, a) => {
+      const upperShadow = .16 + .27 * Math.max(0, Math.sin(a));
+      return tint.copy(sclera).lerp(lidShade, upperShadow * THREE.MathUtils.smoothstep(r, .58, 1));
+    }, eyeHeight, [28, 5]);
     const lidPoints = Array.from({ length: 9 }, (_, i): CharacterPoint => {
       const [px, py] = shape(i * Math.PI / 8, x, 1, 1);
       return [px, (py - eyeHeight) * scalp.height, surface(scalp, px, py) + bulge(px, py) + .0004];
     });
-    art.sweep(lidPoints, [0, .0008, .0017, .0022, .0024, .0022, .0017, .0008, 0], ink, 7);
+    art.sweep(lidPoints, [0, .0011, .0019, .0022, .0025, .0022, .0019, .0011, 0], ink, 7);
   }
 }
 
@@ -316,8 +321,8 @@ function mouthStrip(
 function drawMouth(art: Assembly, scalp: ChanvrierScalp, mouth: ChanvrierAppearance["mouth"], skin: string, expression: ChanvrierExpression) {
   const calm = mouth === "calm", grin = mouth === "grin";
   const parameters = {
-    neutral: { width: calm ? .043 : grin ? .074 : .065, y: .017, arc: calm ? .006 : .036, top: grin ? .004 : .0030, bottom: grin ? .016 : .0032 },
-    smile: { width: .082, y: .021, arc: .048, top: grin ? .006 : .0042, bottom: grin ? .020 : .006 },
+    neutral: { width: calm ? .043 : grin ? .078 : .070, y: .017, arc: calm ? .006 : .038, top: grin ? .004 : .0030, bottom: grin ? .016 : .0042 },
+    smile: { width: .087, y: .021, arc: .051, top: grin ? .006 : .0042, bottom: grin ? .020 : .007 },
     surprise: { width: .024, y: .014, arc: .001, top: .020, bottom: .027 },
     focus: { width: .050, y: .016, arc: -.007, top: .0021, bottom: .0026 },
   }[expression];

@@ -12,6 +12,7 @@ import type { ShopOrigin } from "./shop-origin";
 export const readProductCatalog = cache(readPublicStoreByBackend);
 
 export function productReturnContext(origin: ShopOrigin | null, product: Product, store: PublicStoreResponse) {
+  if (origin?.surface === "comparison" && product.category !== "fleurs") return { origin: null };
   if (origin?.surface === "category" && !PUBLIC_CATALOG_CATEGORIES.some(
     item => item.category === product.category && item.slug === origin.categorySlug,
   )) return { origin: null };
@@ -20,6 +21,7 @@ export function productReturnContext(origin: ShopOrigin | null, product: Product
   const own = getOwnProducer(store.content.boutique);
   const producer = producerId === own.id ? own : store.producers.find(item => item.id === producerId);
   if (!producer) return { origin: null };
+  if (origin.selection === "all") return { origin, originProducerName: producer.name };
   const group = producerId === own.id ? "products" :
     computeNeighborProducerIds(store.producers).has(producerId) ? "neighbors" : "copains";
   const valid = origin.region ? resolveFrenchRegion(producer.region) === origin.region : group === origin.selection;

@@ -9,7 +9,7 @@ import Image from "next/image";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqWarehouseInputPack, KQ_ENTRANCE_AIRLOCK_PREVENTION_PERCENT, KQ_WAREHOUSE_PREPARATION_CATALOG as catalog, type KqWarehouseCleaningRecord, type KqWarehousePreparationItem, type KqWarehousePreparations, type KqWarehouseInputCode } from "@/lib/kanab-quest-warehouse-preparations";
 import type { KqWarehouseState } from "@/lib/kanab-quest-warehouse";
-import { KQ_WAREHOUSE_STATIONS } from "@/lib/kanab-quest-warehouse-stations";
+import { KQ_WAREHOUSE_STATIONS, type getKqWarehouseStationCoverage } from "@/lib/kanab-quest-warehouse-stations";
 import { useWarehousePreparations } from "./useWarehousePreparations";
 import { KqAllocationBar, KqProgressMeter } from "./KqVisuals";
 import styles from "./KqWarehouseSupplies.module.css";
@@ -222,6 +222,7 @@ function StationProgram({ register, zoneId, stationId, served, area, name, stati
     {program ? <p><strong>{program.quantities[base] ?? 0} doses de base et {program.quantities[supplement] ?? 0} de complément</strong> · du {firstDate} au {lastDate}</p>
       : <p>Aucun mélange préparé pour cette zone.</p>}
     <p className={styles.note}>Stock mobilisable · {available === undefined ? "base indisponible" : `${doseCount(available)} de base`} · {extraAvailable === undefined ? "complément indisponible" : `${doseCount(extraAvailable)} de complément`}.</p>
+    {!reason && <p>Pour {name}, {doseCount(count)} de base{hasInjector && extraCount > 0 ? ` et ${doseCount(extraCount)} de complément` : ""} seront réservées maintenant et consommées au prochain semis éligible.</p>}
     {reason && <p className={styles.note}>{reason}</p>}
     <div className={styles.actions}>
       <label>Doses de base<input type="number" inputMode="numeric" min={1} max={Math.max(1, maxBase)} value={amount} disabled={editingDisabled || zoneInUse || zonePaused || !maxBase} onChange={event => setAmount(event.target.value)} /></label>
@@ -242,6 +243,35 @@ function StationProgram({ register, zoneId, stationId, served, area, name, stati
       {state.cashCents < injectorCost && <small>Trésorerie insuffisante pour cet injecteur.</small>}</div>}
     </details>
   </section>;
+}
+
+export function KqWarehouseDraftMixture({ register, layout, coverage, stationId }: {
+  register: Register; layout: KqWarehouseState; coverage: ReturnType<typeof getKqWarehouseStationCoverage>;
+  stationId?: string;
+}) {
+  const [code, setCode] = useState<typeof base | typeof supplement>(base);
+  const item = register.state?.items.find(candidate => candidate.code === code);
+  const cells = coverage?.cells.filter(cell => cell.code === irrigationCode && (!stationId || cell.placementId === stationId)) ?? [];
+  const zones = layout.zones.flatMap(zone => {
+    const served = cells.filter(cell => cell.zoneId === zone.id).length;
+    return served ? [{zone, served}] : [];
+  });
+  return <details className={`${styles.panel} ${styles.inline} ${styles.registerLine}`} data-station-draft-inputs>
+    <summary>Consulter les intrants du mélange</summary>
+    <RegisterStatus register={register} />
+    <label>Intrant <select value={code} onChange={event => setCode(event.target.value === supplement ? supplement : base)}>
+      {([base, supplement] as const).map(product => <option key={product} value={product}>{catalog[product].name}</option>)}
+    </select></label>
+    <strong>{getKqWarehouseInputPack(code)?.name}</strong>
+    <p>{item ? `${doseCount(item.availableQuantity)} disponibles · ${doseCount(item.reservedQuantity)} réservées` : "Stock indisponible."}</p>
+    {code === supplement && <p>Le complément exige un injecteur sur la centrale et au moins autant de doses de base.</p>}
+    {zones.length ? <ul>{zones.map(({zone, served}) => <li key={zone.id}>{zone.name || zone.id} · {served} m² desservis
+      {zone.active === false ? " · zone en pause" : register.state?.runs.some(run => !run.zoneId || run.zoneId === zone.id)
+        ? " · attendre la fin du cycle" : ` · jusqu’à ${doseCount(served)} de base au prochain semis`}</li>)}</ul>
+      : <p>Raccorde une zone à portée pour y préparer un mélange.</p>}
+    <p>Après l’enregistrement du plan, préparer un mélange réserve les doses pour la zone choisie. Son prochain semis éligible les consomme.</p>
+    <p>Les amendements se déposent sur le substrat. Les auxiliaires ciblent le foyer de ravageurs depuis Santé.</p>
+  </details>;
 }
 
 export function KqWarehouseIrrigationPanel({ register, layout, stationId, onOpenShop, onSelectZone, inline = true }: {
@@ -266,13 +296,17 @@ export function KqWarehouseIrrigationPanel({ register, layout, stationId, onOpen
       {layout && selectedCount > 0 && <KqProgressMeter label={stationId ? "Capacité de la centrale" : `Capacité · ${selectedCount} centrale${selectedCount > 1 ? "s" : ""}`}
         value={selectedArea} max={selectedCount * KQ_WAREHOUSE_STATIONS[irrigationCode].capacityM2}
         valueLabel={`${selectedArea} / ${selectedCount * KQ_WAREHOUSE_STATIONS[irrigationCode].capacityM2} m² desservis`} />}
+      <details><summary>Quels intrants passent en centrale ?</summary>
+        <p>La nutrition de base alimente le mélange d’une zone. Le complément demande un injecteur et un apport de base.</p>
+        <p>Les amendements se déposent au substrat, les auxiliaires au foyer de ravageurs. Les pièges, le filet et les fournitures se posent directement sur la zone. Retrouve leurs cibles dans Intrants et dans Santé.</p>
+      </details>
       {served.length ? served.map(station => {
         const zone = layout?.zones.find(candidate => candidate.id === station.zoneId);
         return <StationProgram key={`${station.stationId}/${station.zoneId}`} register={register} {...station}
           served={station.servedM2} name={zone?.name ?? station.zoneId} stationName={!stationId ? stationNames.get(station.stationId) : undefined}
           zonePaused={zone?.active === false} onOpenShop={onOpenShop} onSelectZone={onSelectZone} inline={inline} />;
       }) : <div className={styles.registerLine}>
-        <p>{selectedCount ? "Aucune zone de culture desservie. Rapproche la centrale d’une zone active en mode Aménager."
+        <p>{selectedCount ? "Aucune zone desservie. Dans Aménager, sélectionne la centrale puis Raccordements pour choisir une zone à portée."
           : "Installe une centrale à portée d’une zone de culture et confirme le devis pour préparer un mélange."}</p>
         {onOpenShop && !selectedCount && <div className={styles.actions}><button type="button" data-primary onClick={() => onOpenShop(irrigationCode)}>Voir la centrale en boutique</button></div>}
       </div>}

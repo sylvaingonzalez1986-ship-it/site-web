@@ -1,0 +1,240 @@
+[
+  {
+    "id": "hemp-q2-b01-bedrolite-bedrocan-cbd-dominant-profile",
+    "reason": "Les valeurs de catalogue permettent une vraie comparaison. Les fournir dans l’exercice plutôt que demander d’apprendre les marques. Le joueur compare des teneurs en CBD et en THC.",
+    "patch": {
+      "prompt": "Le catalogue Bedrocan compare des teneurs moyennes. Dans quel exemple le CBD domine-t-il ?",
+      "options": [
+        "Bedrolite®, 8,1 % de CBD et moins de 1 % de THC",
+        "Bedrobinol®, moins de 1 % de CBD et 13,5 % de THC",
+        "Bedica®, moins de 1 % de CBD et 14,4 % de THC",
+        "Bedrocan®, moins de 1 % de CBD et 22 % de THC"
+      ],
+      "explanation": "Avec 8,1 % de CBD et moins de 1 % de THC, le profil moyen de Bedrolite® est à dominante CBD. Les valeurs du catalogue sont des moyennes. Le certificat d’analyse renseigne sur chaque lot.",
+      "topicId": "evidence"
+    }
+  },
+  {
+    "id": "hemp-q2-b01-bediol-bedrocan-balanced-profile",
+    "reason": "Le choix entre marques est mémoriel. Fournir les proportions rend l’opération autonome et conserve le cas équilibré. Le joueur retrouve un profil équilibré à partir des proportions de cannabinoïdes.",
+    "patch": {
+      "prompt": "Le catalogue Bedrocan indique les teneurs moyennes en THC et CBD. Dans quel exemple sont-elles les plus proches ?",
+      "options": [
+        "Bedica®, 14,4 % de THC et moins de 1 % de CBD",
+        "Bediol®, 6,3 % de THC et 8,8 % de CBD",
+        "Bedrobinol®, 13,5 % de THC et moins de 1 % de CBD",
+        "Bedrocan® forte, 25 % de THC et moins de 1 % de CBD"
+      ],
+      "explanation": "Bediol® présente les valeurs les plus proches dans cette liste. Le fabricant le classe « équilibré ». Ce terme décrit les proportions, et la différence n’a pas besoin d’être exactement nulle.",
+      "topicId": "evidence"
+    }
+  },
+  {
+    "id": "hemp-q2-b03-crea-fibranova-bark-hurd-ratio-interpretation",
+    "reason": "Vrai raisonnement sur un rapport, lié à deux variétés matérielles. Le mot chènevotte et l’unité doivent permettre la comparaison.",
+    "patch": {
+      "prompt": "Pour 1 kg d’écorce, le CREA indique 2 à 3 kg de chènevotte chez Fibranova et 5 à 6 chez Carmagnola. À chènevotte égale, que déduire ?",
+      "explanation": "Pour obtenir autant de chènevotte, le rapport conduit à compter plus d’écorce chez Fibranova. C’est une comparaison de proportions entre parties de tige. Un rendement s’exprime par unité de surface."
+    }
+  },
+  {
+    "id": "hemp-q2-b03-rutgers-fibre-bundle-strength-pressley-tester",
+    "reason": "Application d’un rapport à la rupture, avec difficulté légitime. Le terme masse linéique doit être défini dans le contexte.",
+    "patch": {
+      "prompt": "Deux faisceaux rompent sous la même force. Pour une même longueur, B pèse deux fois plus que A. Que vaut sa résistance en cN/tex ?",
+      "explanation": "La résistance en cN/tex divise la force de rupture par la masse par unité de longueur. Ici, la force est identique et cette masse double. La résistance exprimée en cN/tex est divisée par deux."
+    }
+  },
+  {
+    "id": "hemp-q2-b03-rutgers-high-fibre-diameter-cv-within-sample",
+    "reason": "Le terme coefficient de variation bloque un novice. Expliquer qu’il compare l’écart entre fibres à la valeur moyenne.",
+    "patch": {
+      "prompt": "Dans l’essai Rutgers, l’écart type des diamètres dépasse 40 % du diamètre moyen. Que dit cette mesure sur les fibres observées ?",
+      "explanation": "L’écart type décrit la dispersion des mesures autour de leur moyenne. Un écart type supérieur à 40 % de la moyenne indique ici des diamètres assez dispersés au sein des échantillons."
+    }
+  },
+  {
+    "id": "hemp-q2-b04-fibror-higher-bast-fraction",
+    "reason": "Le résultat chiffré vaut dans l’essai précisé. Fournir les deux fractions rend la comparaison accessible et distincte du rendement.",
+    "patch": {
+      "prompt": "Les fibres du liber représentent 36,0 % de la masse des tiges chez Fibror 79 et 28,9 % chez Futura 75. Quelle comparaison est correcte ?",
+      "explanation": "La part moyenne de fibres du liber est plus élevée chez Fibror 79 dans cet essai. C’est une mesure de composition. Le rendement à l’hectare tient aussi compte de la quantité de tiges produites.",
+      "options": [
+        "Futura 75 a la part de fibres la plus élevée",
+        "Fibror 79 a la part de fibres la plus élevée",
+        "Les deux variétés ont la même part de fibres",
+        "Ces chiffres donnent le rendement en fibres par hectare"
+      ]
+    }
+  },
+  {
+    "id": "hemp-q2-d01-fibrilles-z-s",
+    "reason": "L’orientation Z/S est une mesure d’identification. Définir les microfibrilles pour situer la différence avec un fil.",
+    "patch": {
+      "prompt": "Le test de Herzog révèle une orientation des microfibrilles en Z ou en S. Quelle attribution correspond au chanvre et au lin ?",
+      "explanation": "Les microfibrilles sont de minuscules structures internes de la fibre. Pour les deux plantes comparées, l’orientation Z correspond au chanvre et l’orientation S au lin. Certaines autres plantes, dont l’ortie, présentent aussi S."
+    }
+  },
+  {
+    "id": "hemp-q2-d01-composite-profils-volatils",
+    "reason": "Les noms des composés ne sont pas nécessaires pour reconnaître une étude du vieillissement par analyse chimique.",
+    "patch": {
+      "prompt": "L’équipe de Badji analyse les molécules libérées par un composite de chanvre qui vieillit. Qu’est-ce que ces mesures aident à comprendre ?",
+      "options": [
+        "Sa résistance après vieillissement",
+        "Son bilan carbone sur tout le cycle de vie",
+        "Sa proportion initiale de fibres",
+        "Les réactions chimiques qui le dégradent"
+      ],
+      "explanation": "Les composés émis et leur évolution donnent des indices sur les réactions qui dégradent le matériau. Pour mesurer sa résistance, il faut un essai mécanique."
+    }
+  },
+  {
+    "id": "hemp-q2-rm01-hemp-cottonization-purpose",
+    "reason": "L’exemple rend compréhensible l’adaptation d’une fibre à une filature. L’option correcte est nettement plus longue que les distracteurs.",
+    "patch": {
+      "options": [
+        "Elle affine les faisceaux pour une filature de type coton",
+        "Elle allonge des faisceaux pour produire des fils continus",
+        "Elle réunit des faisceaux en rubans pour une filature de type lin",
+        "Elle défait complètement les faisceaux en pâte à papier"
+      ],
+      "explanation": "La cotonisation sépare les faisceaux de chanvre en éléments plus fins pour les filatures conçues pour le coton. Le nom désigne donc une préparation de la fibre."
+    }
+  },
+  {
+    "id": "hemp-q2-rm01-hemp-wall-gypsum-acoustic-difference",
+    "reason": "Vraie différence entre absorption dans la pièce et bruit transmis. Préciser ces notions avant d’énumérer le couple de résultats.",
+    "patch": {
+      "prompt": "Pour un mur en béton de chanvre avec parement en gypse, que dit le guide sur le son transmis et le son absorbé dans la pièce ?",
+      "options": [
+        "Peu de réduction du bruit transmis et bonne absorption",
+        "Bonne réduction du bruit transmis et bonne absorption",
+        "Peu de réduction du bruit transmis et moindre absorption",
+        "Bonne réduction du bruit transmis et moindre absorption"
+      ],
+      "explanation": "Selon le guide, le parement réduit bien le bruit qui traverse la paroi. L’absorption du son dans la pièce est moins favorable."
+    }
+  },
+  {
+    "id": "hemp-q2-rm01-hemp-wall-first-rain-protection",
+    "reason": "Le mot « gobetis » mérite une définition en langue courante. La question oppose pluie et migration de vapeur.",
+    "patch": {
+      "prompt": "Le gobetis est une première couche d’enduit. Selon le guide du béton de chanvre, contre quoi protège-t-il surtout à l’extérieur ?",
+      "explanation": "Le gobetis protège la paroi des reprises d’eau pendant le séchage, en particulier lors des intempéries. Une finition doit aussi permettre à la vapeur d’eau de circuler."
+    }
+  },
+  {
+    "id": "hemp-q2-rm02-hemp-lime-directional-performance",
+    "reason": "Comparaison de mesures directionnelles du matériau. Clarifier l’écart de température et la direction du flux de chaleur.",
+    "patch": {
+      "prompt": "À densité égale, dans quel sens le béton de chanvre sec conduit-il le mieux la chaleur dans l’essai de Williams ?",
+      "options": [
+        "Perpendiculairement au sens du compactage",
+        "Parallèlement au sens du compactage",
+        "Autant dans les deux sens car les densités sont égales",
+        "Autant dans les deux sens car le béton est sec"
+      ],
+      "explanation": "Dans l’essai, le béton sec conduit en moyenne davantage la chaleur quand elle circule perpendiculairement au compactage. Le sens dans lequel les particules sont orientées influence la mesure."
+    }
+  },
+  {
+    "id": "hemp-profiles-beton",
+    "reason": "« À la base d’un » peut être lu comme une définition universelle. Cibler le mélange chanvre-chaux et préserver la place de l’eau.",
+    "patch": {
+      "prompt": "Dans un mur en béton de chanvre à base de chaux, quelle partie de la tige mélange-t-on au liant ?",
+      "explanation": "La chènevotte est la partie boisée de la tige. Elle se mélange à un liant à base de chaux et à de l’eau. Dans les murs à ossature, le mélange sert souvent de remplissage isolant.",
+      "options": [
+        "La paille entière et ses feuilles",
+        "La chènevotte, issue du cœur boisé",
+        "Les fibres longues de la filasse",
+        "La moelle séparée du reste de la tige"
+      ]
+    }
+  },
+  {
+    "id": "hemp-en-3-03",
+    "reason": "Le mot « réalisé » peut laisser entendre une production commerciale aboutie. Préciser qu’il s’agit d’un type de feuilles expérimentales.",
+    "patch": {
+      "prompt": "Naithani et ses collègues ont fabriqué des feuilles expérimentales avec du bois et de la chènevotte. Quel papier étudiaient-ils ?",
+      "explanation": "Les feuilles expérimentales étaient destinées à des papiers absorbants, dont les essuie-tout. L’équipe a testé des mélanges de pâte de bois et de chènevotte, la partie boisée de la tige."
+    }
+  },
+  {
+    "id": "hemp-en-3-07",
+    "reason": "Comparaison de longueur rattachée à deux parties de la tige. Un énoncé plus accessible doit introduire le mot liber.",
+    "patch": {
+      "prompt": "Le liber est la partie fibreuse autour du cœur boisé de la tige. Comment les longueurs des fibres de ces deux zones se comparent-elles ?"
+    }
+  },
+  {
+    "id": "hemp-en-3-18",
+    "reason": "Difficulté tirée de noms de couches anatomiques. La position spatiale de la lamelle moyenne rend la notion utile.",
+    "patch": {
+      "prompt": "Deux cellules voisines d’un faisceau de fibres se tiennent grâce à une couche riche en pectines. Quel est son nom ?",
+      "explanation": "La lamelle moyenne se trouve entre les parois de deux cellules voisines. Elle contient des pectines qui contribuent à la cohésion du faisceau. Leur dégradation aide à libérer les fibres."
+    }
+  },
+  {
+    "id": "hemp-profiles-position-fibres",
+    "reason": "Le mot liber peut être expliqué pour permettre de se repérer dans la coupe d’une tige.",
+    "patch": {
+      "prompt": "Où sont rassemblées les fibres de la tige de chanvre utilisées pour faire du fil ?",
+      "options": [
+        "Dans le liber, une zone périphérique",
+        "Dans la moelle, au centre de la tige",
+        "Dans les vaisseaux du bois",
+        "Dans la cuticule, tout à l’extérieur"
+      ],
+      "explanation": "Les faisceaux utilisés en filature sont dans le liber, autour du cœur boisé de la tige. Cet emplacement explique qu’on puisse séparer les fibres du bois lors du teillage."
+    }
+  },
+  {
+    "id": "hemp-q2-b01-finola-cultivar-versus-food-trademark",
+    "decision": "corriger",
+    "reason": "L’exercice distingue le nom de la variété et la marque d’aliments.",
+    "patch": {
+      "topicId": "genetics"
+    }
+  },
+  {
+    "id": "hemp-q2-b01-panama-ace-three-panamanian-lines",
+    "decision": "corriger",
+    "reason": "L’exercice porte sur les lignées qui composent l’ascendance déclarée.",
+    "patch": {
+      "topicId": "genetics"
+    }
+  },
+  {
+    "id": "hemp-q2-b01-bedrocan-chemovar-chemical-variant",
+    "decision": "corriger",
+    "reason": "Le joueur distingue une variante chimique par sa composition, comme dans les exemples de teneurs en cannabinoïdes du catalogue.",
+    "patch": {
+      "topicId": "evidence"
+    }
+  },
+  {
+    "id": "hemp-q2-b01-afina-shared-bedrocan-forte-products",
+    "decision": "corriger",
+    "reason": "L’exercice relie deux références commerciales au même nom de chimiovar.",
+    "patch": {
+      "topicId": "genetics"
+    }
+  },
+  {
+    "id": "hemp-q2-b01-bedrocan-flos-whole-dried-flower",
+    "decision": "corriger",
+    "reason": "La question porte sur la forme de présentation de fleurs répertoriées par composition en cannabinoïdes.",
+    "patch": {
+      "topicId": "evidence"
+    }
+  },
+  {
+    "id": "hemp-q2-b01-bedrocan-cutflos-reduced-not-powder",
+    "decision": "corriger",
+    "reason": "La question porte sur le format d’une fleur commercialisée comme produit à cannabinoïdes.",
+    "patch": {
+      "topicId": "evidence"
+    }
+  }
+]

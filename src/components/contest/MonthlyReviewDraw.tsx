@@ -3,85 +3,145 @@
 import { useEffect, useId, useState } from "react";
 import Link from "@/components/navigation/NavigationLink";
 import { ArrowRight, CalendarDays, Check, Gift, RefreshCw } from "lucide-react";
-import { KqProgressMeter } from "@/components/placard/KqVisuals";
+import { useCart } from "@/context/CartContext";
 import type { MonthlyReviewDraw as DrawStatus } from "@/lib/monthly-review-draw";
+import type { LotteryRewardClaimStatus } from "@/types/lottery";
+import { formatDrawDate, fetchMonthlyDraw, MONTHLY_DRAW_ACCOUNT_LINK, MONTHLY_DRAW_CHANGED, MONTHLY_DRAW_OPEN, MONTHLY_DRAW_RULES_LINK, updateMonthlyDraw } from "./monthly-draw-client";
 import styles from "./MonthlyReviewDraw.module.css";
 
-function drawDate(value: string): string {
-  return new Intl.DateTimeFormat("fr-FR", {
-    day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris",
-  }).format(new Date(`${value}T12:00:00Z`));
+const claimLabels: Record<LotteryRewardClaimStatus, string> = {
+  available: "Bon disponible dans le panier",
+  reserved: "Réservé sur une commande en cours",
+  used: "Utilisé sur une commande",
+  fulfilled: "Remis",
+  cancelled: "Annulé",
+};
+
+export function MonthlyReviewDraw({ account = false, loginHref = "/compte/connexion?next=%2Fprofil%23tirage-mensuel" }: {
+  account?: boolean;
+  loginHref?: string;
+}) {
+  const { user, sessionLoading } = useCart();
+  return <MonthlyDrawRequest key={user?.id ?? "public"} account={account} loginHref={loginHref} sessionLoading={sessionLoading} />;
 }
 
-export function MonthlyReviewDraw({ loginHref = "/compte/connexion?next=%2Farene%2Fcarnet%2Fregular", onChooseFlower }: { loginHref?: string; onChooseFlower?: () => void }) {
-  const titleId = useId();
+function MonthlyDrawRequest({ account, loginHref, sessionLoading }: { account: boolean; loginHref: string; sessionLoading: boolean }) {
   const [draw, setDraw] = useState<DrawStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
+    const refresh = () => setRefreshKey(value => value + 1);
+    window.addEventListener(MONTHLY_DRAW_CHANGED, refresh);
+    return () => window.removeEventListener(MONTHLY_DRAW_CHANGED, refresh);
+  }, []);
+
+  useEffect(() => {
+    if (sessionLoading) return;
     const controller = new AbortController();
-    const refresh = async () => {
-      setLoading(true);
+    void fetchMonthlyDraw(controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      setDraw(result);
       setError(false);
-      try {
-        const response = await fetch("/api/contest/monthly-draw", { cache: "no-store", credentials: "include", signal: controller.signal });
-        const payload = await response.json() as { draw?: DrawStatus };
-        if (!response.ok || !payload.draw) throw new Error("unavailable");
-        if (!controller.signal.aborted) setDraw(payload.draw);
-      } catch {
-        if (!controller.signal.aborted) {
-          setDraw(null);
-          setError(true);
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    };
-    void refresh();
+      setLoading(false);
+    }, () => {
+      if (controller.signal.aborted) return;
+      setError(true);
+      setLoading(false);
+    });
     return () => controller.abort();
-  }, [refreshKey]);
+  }, [refreshKey, sessionLoading]);
 
-  const availableRewards = draw?.rewards.filter((reward) => reward.status === "available") ?? [];
-  const reservedRewards = draw?.rewards.filter((reward) => reward.status === "reserved") ?? [];
+  return <MonthlyDrawSummary account={account} draw={draw} error={error} loading={loading} loginHref={loginHref}
+    onRefresh={() => { setLoading(true); setRefreshKey(value => value + 1); }} />;
+}
 
-  return <section className={styles.panel} aria-labelledby={titleId} data-monthly-review-draw>
+export function MonthlyDrawSummary({ account = false, draw, error = false, loading = false, loginHref = "/compte/connexion", onRefresh, onOpen, onConsult }: {
+  account?: boolean;
+  draw: DrawStatus | null;
+  error?: boolean;
+  loading?: boolean;
+  loginHref?: string;
+  onRefresh: () => void;
+  onOpen?: () => void;
+  onConsult?: (drawDate: string) => Promise<void>;
+}) {
+  const titleId = useId();
+  const [consulting, setConsulting] = useState<string | null>(null);
+  const [consultError, setConsultError] = useState(false);
+  const Title = account ? "h2" : "h3";
+  const current = draw?.current;
+  const legacy = draw?.rulesVersion === "avis-v1";
+  const availableReward = draw?.rewards.some(reward => reward.status === "available");
+  const hasOlderGain = draw?.rewards.some(reward => reward.drawDate !== current?.drawDate && !reward.consulted);
+  const consult = async (drawDate: string) => {
+    if (consulting) return;
+    setConsulting(drawDate);
+    setConsultError(false);
+    try {
+      if (onConsult) await onConsult(drawDate);
+      else {
+        await updateMonthlyDraw({ drawDate, action: "consult" });
+        window.dispatchEvent(new Event(MONTHLY_DRAW_CHANGED));
+      }
+    } catch { setConsultError(true); }
+    finally { setConsulting(null); }
+  };
+
+  return <section id={account ? "tirage-mensuel" : undefined} className={styles.panel} aria-labelledby={titleId} data-monthly-review-draw>
     <header className={styles.header}>
       <Gift size={25} aria-hidden="true" />
-      <h3 id={titleId}>{draw ? `${draw.prizeGrams} g` : "10 g"} de fleurs à gagner</h3>
+      <Title id={titleId}>Tirage mensuel des clients</Title>
     </header>
-    <p>Chaque 1er du mois : un gagnant parmi les joueurs ayant déjà fait valider un avis sur une fleur achetée.</p>
-    {loading ? <p role="status">Vérification du prochain tirage…</p> : null}
-    {error ? <p className={styles.error} role="alert">Le tirage est momentanément indisponible. Ta participation n’a pas pu être vérifiée.</p> : null}
-    {draw && !loading ? <>
-      <p className={styles.date}><CalendarDays size={18} aria-hidden="true" /><span>Prochain tirage : <strong><time dateTime={draw.nextDrawDate}>{drawDate(draw.nextDrawDate)}</time></strong><small>Chaque 1er du mois · heure de Paris</small></span></p>
-      {draw.approvedReviewCount !== null ? <KqProgressMeter label="Participation au tirage" value={Math.min(draw.approvedReviewCount, 1)} max={1} valueLabel={`${Math.min(draw.approvedReviewCount, 1)} / 1 avis validé requis`} /> : null}
-      <p className={styles.participation}>{draw.eligible === true
-        ? <><Check size={17} aria-hidden="true" /> Tu remplis les conditions : une chance au prochain tirage.</>
-        : draw.eligible === false
-          ? "Note une fleur achetée : ton avis devra être validé avant le tirage."
-          : "Connecte-toi pour vérifier ta participation et tes gains."}</p>
-      {draw.eligible !== null ? <p className={styles.detail}>Tes anciens avis comptent. Un seul avis validé suffit pour participer chaque mois.</p> : null}
-      {draw.eligible !== null && onChooseFlower ? <button type="button" className={styles.action} onClick={onChooseFlower}>{draw.eligible ? "Continuer mes dégustations" : "Choisir une fleur à noter"} <ArrowRight size={17} aria-hidden="true" /></button> : null}
-      {availableRewards.length > 0 ? <div className={styles.win}>
-        <strong><Gift size={18} aria-hidden="true" /> Tu as gagné !</strong>
-        <ul>{availableRewards.map((reward) => <li key={reward.claimId}>{draw.prizeGrams} g de fleurs · tirage du <time dateTime={reward.drawDate}>{drawDate(reward.drawDate)}</time></li>)}</ul>
-        <p>Dans ton panier, choisis ton gain dans « Bon / cadeau », puis clique sur « Utiliser ». Les fleurs seront jointes à ta commande payée.</p>
-        <Link href="/boutique" className={styles.action}>Préparer ma commande <ArrowRight size={17} aria-hidden="true" /></Link>
+    <p>Un gagnant reçoit un bon pour 10 g de fleurs CBD chaque mois où il y a des participants.</p>
+    {loading ? <p role="status">Vérification du tirage…</p> : null}
+    {error ? <p className={styles.error} role="alert">Le tirage est momentanément indisponible.</p> : null}
+    {draw ? <>
+      {current ? <div className={styles.current}>
+        <p><strong>Tirage de <time dateTime={current.drawDate}>{formatDrawDate(current.drawDate, true)}</time></strong></p>
+        {current.state === "pending" ? <p>Le tirage est en attente. Le résultat apparaîtra ici dès qu’il sera prêt.</p> : null}
+        {current.state === "not-participant" ? <p>Ton compte ne remplissait pas les conditions à la clôture de ce tirage.</p> : null}
+        {current.state === "unrevealed" ? <>
+          <p>Ton résultat est prêt.</p>
+          {account ? <button type="button" className={styles.action} onClick={onOpen ?? (() => window.dispatchEvent(new Event(MONTHLY_DRAW_OPEN)))}>Voir le tirage <ArrowRight size={17} aria-hidden="true" /></button>
+            : <Link className={styles.action} href={MONTHLY_DRAW_ACCOUNT_LINK}>Voir le tirage dans mon compte <ArrowRight size={17} aria-hidden="true" /></Link>}
+        </> : null}
+        {current.state === "reserved" ? <p>La révélation est en préparation. Si elle a été interrompue, réessaie dans quelques instants.</p> : null}
+        {current.outcome ? <>
+          <p role="status"><strong>{current.outcome === "won" ? "Gagné · 10 g de fleurs CBD" : "Perdu pour ce tirage"}</strong></p>
+          {current.state !== "revealed" ? <button type="button" className={styles.refresh} disabled={Boolean(consulting)} onClick={() => void consult(current.drawDate)}>Marquer le résultat comme lu</button> : null}
+        </> : null}
       </div> : null}
-      {reservedRewards.length > 0 ? <p className={styles.detail}>Ton gain est réservé sur une commande en cours de paiement. Il reste lié à cette commande tant que sa réservation est active.</p> : null}
-      {draw.latestDraw ? <p className={styles.detail}>Tirage du {drawDate(draw.latestDraw.drawDate)} : {draw.latestDraw.participantCount === 0
-        ? "aucun participant éligible, aucun lot attribué."
-        : draw.latestDraw.viewerWon ? "ton compte a été tiré au sort." : `${draw.latestDraw.participantCount} participant${draw.latestDraw.participantCount > 1 ? "s" : ""}, un gagnant.`}</p> : null}
+      {consultError ? <p role="alert" className={styles.error}>Le résultat reste accessible. Tu peux réessayer de le marquer comme lu.</p> : null}
+      <p className={styles.date}><CalendarDays size={18} aria-hidden="true" /><span>Prochain tirage <strong><time dateTime={draw.nextDrawDate}>{formatDrawDate(draw.nextDrawDate)}</time></strong><small>Clôture à 00 h, heure de Paris</small>
+        {!legacy ? <small>Commandes à partir du <time dateTime={draw.periodStartsOn}>{formatDrawDate(draw.periodStartsOn)}</time></small> : null}
+      </span></p>
+      {draw.eligible !== null ? <p className={styles.participation}>{draw.eligible
+        ? <><Check size={17} aria-hidden="true" /> Les conditions du prochain tirage sont remplies à ce jour.</>
+        : legacy ? "Ton compte ne remplit pas encore les conditions du prochain tirage." : "Tu n’as pas de commande admissible pour le prochain tirage à ce jour."}</p> : null}
+      {legacy ? <p className={styles.detail}>Le prochain tirage suit le règlement des avis. À compter du 1er janvier 2027, la participation dépend des commandes admissibles des six derniers mois.</p>
+        : <p className={styles.detail}>À la clôture, chaque compte ayant au moins une commande admissible dans les six derniers mois participe une fois.</p>}
+      {draw.rewards.length > 0 ? <div className={styles.win}>
+        <strong><Gift size={18} aria-hidden="true" /> Mes gains du tirage</strong>
+        {hasOlderGain ? <p>Tu as un gain d’un tirage précédent à consulter.</p> : null}
+        <ul>{draw.rewards.map(reward => <li key={reward.claimId}>{draw.prizeGrams} g de fleurs · <time dateTime={reward.drawDate}>{formatDrawDate(reward.drawDate, true)}</time> · {claimLabels[reward.status]}
+          {reward.drawDate !== current?.drawDate && !reward.consulted ? <button type="button" className={styles.refresh} disabled={Boolean(consulting)} onClick={() => void consult(reward.drawDate)}>Marquer ce gain comme lu</button> : null}
+        </li>)}</ul>
+        {availableReward ? <><p>Dans le panier, choisis ton bon de 10 g dans « Bon / cadeau », puis sélectionne « Utiliser ». Les fleurs seront jointes à ta commande payée.</p>
+          <Link href="/boutique" className={styles.action}>Aller à la boutique <ArrowRight size={17} aria-hidden="true" /></Link></> : null}
+      </div> : null}
+      {draw.latestDraw ? <p className={styles.detail}>Tirage du <time dateTime={draw.latestDraw.drawDate}>{formatDrawDate(draw.latestDraw.drawDate)}</time> · {draw.latestDraw.participantCount === 0
+        ? "aucun participant, aucun lot attribué" : `${draw.latestDraw.participantCount} participant${draw.latestDraw.participantCount > 1 ? "s" : ""}, un gagnant`}</p> : null}
+      {draw.history.length > 0 ? <details className={styles.rules}>
+        <summary>Mes résultats précédents</summary>
+        <ul className={styles.history}>{draw.history.map(result => <li key={result.drawDate}><time dateTime={result.drawDate}>{formatDrawDate(result.drawDate, true)}</time> <strong>{result.outcome === "won" ? "Gagné · 10 g" : "Perdu"}</strong></li>)}</ul>
+      </details> : null}
       {draw.eligible === null ? <Link href={loginHref} className={styles.action}>Vérifier ma participation <ArrowRight size={17} aria-hidden="true" /></Link> : null}
     </> : null}
-    <button type="button" className={styles.refresh} disabled={loading} onClick={() => setRefreshKey((value) => value + 1)}><RefreshCw size={15} aria-hidden="true" />{error ? "Réessayer" : "Actualiser ma participation"}</button>
-    <details className={styles.rules}>
-      <summary>Comment participer et récupérer le lot ?</summary>
-      <p>Il suffit d’avoir au moins un avis validé sur une fleur achetée, Regular ou Concours, avant 00 h le 1er du mois (heure de Paris). Tous les anciens avis comptent. L’achat doit être payé et non annulé. Les avis en attente ou refusés ne comptent pas.</p>
-      <p>La participation est automatique chaque mois, sans nouvel avis obligatoire. Une seule chance par compte, quel que soit le nombre d’avis ou la note attribuée. Un avis critique a les mêmes chances qu’un avis enthousiaste.</p>
-      <p>Un gagnant reçoit un bon pour 10 g de fleurs CBD, à réclamer avec une commande payée. Aucune expédition automatique. Le bon est à sélectionner dans le panier et n’est pas cumulable avec un code promo.</p>
-    </details>
+    <div className={styles.links}>
+      <button type="button" className={styles.refresh} disabled={loading} onClick={onRefresh}><RefreshCw size={15} aria-hidden="true" />{error ? "Réessayer" : "Actualiser"}</button>
+      <Link href={MONTHLY_DRAW_RULES_LINK} className={styles.ruleLink}>Règlement du tirage</Link>
+    </div>
   </section>;
 }

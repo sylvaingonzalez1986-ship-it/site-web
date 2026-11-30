@@ -106,7 +106,7 @@ function FooterContent() {
       { href: "/politique-cookies", label: "Politique cookies" },
       { href: "/cgv", label: "Conditions générales de vente" },
       { href: "/a-propos", label: "À propos et méthode" },
-      { href: "/reglement-jeu-promo", label: "Règlement jeu promo" },
+      { href: "/reglement-jeu-promo", label: "Règlement des jeux et récompenses" },
       ...dynamicFooterLinks,
     ],
     [dynamicFooterLinks, footer.legalLabel, footer.privacyLabel],

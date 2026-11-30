@@ -5,7 +5,7 @@ import {existsSync} from 'node:fs';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {authorModule} from './audit-school-scenarios.mjs';
 import {finalQuizReviewer, loadQuizEditorialBatches, loadQuizReleaseSelection} from './lib/quiz-editorial-input.mjs';
-import {applyQuizAudit} from './lib/quiz-audit.mjs';
+import {applyQuizAudit, applyTeachingReview} from './lib/quiz-audit.mjs';
 
 const root = 'docs/quiz-2000';
 const json = async path => JSON.parse(await readFile(path, 'utf8'));
@@ -133,7 +133,8 @@ if (selection) {
 }
 const reviewedRuntime = question => ({...question,subjectKey:question.editorial.subjectKey,
   ...(selection?.byId.has(question.id) ? {domain:selection.byId.get(question.id).domain} : {})});
-const audited = await applyQuizAudit(selectedApproved.map(reviewedRuntime), sources, articleIds);
+const documented = await applyQuizAudit(selectedApproved.map(reviewedRuntime), sources, articleIds);
+const audited = await applyTeachingReview(documented, sources);
 const auditedById = new Map(audited.map(question => [question.id, question]));
 
 // Cheap candidate selection. A high score only asks for review, never proves a duplicate.
@@ -170,6 +171,7 @@ if (process.argv.includes('--release') || process.argv.includes('--active')) {
   const legacyById = new Map(legacy.map(question=>[question.id,question]));
   const legacyIds = new Set(legacy.map(question => question.id));
   for (const question of active) {
+    if (!auditedById.has(question.id)) { check(false, question.id + ': suspended or unreviewed'); continue; }
     if (selection) check(selection.byId.has(question.id), `${question.id}: active outside the reviewed release selection`);
     check(legacyIds.has(question.id) || accepted.has(question.id), `${question.id}: active without independent approval`);
     if (!legacyIds.has(question.id) && approvedById.has(question.id)) {
@@ -182,13 +184,13 @@ if (process.argv.includes('--release') || process.argv.includes('--active')) {
     }
   }
   if (process.argv.includes('--release')) {
-    check(active.length === target, `Release requires exactly ${target} active questions; found ${active.length}`);
+    check(selectedApproved.length === target && active.length === audited.length, 'Release must include every approved and unsuspended question');
     check(relevantPending.length === 0, `Release has ${relevantPending.length} pending candidates`);
     if (domainQuotas) {
       check(Boolean(selection), 'The new domain quotas require an independently reviewed release selection');
-      for (const [domain,expected] of Object.entries(domainQuotas)) check(active.filter(question=>question.domain===domain).length===expected,`${domain}: release requires exactly ${expected} questions`);
+      for (const [domain,expected] of Object.entries(domainQuotas)) check(active.filter(question=>question.domain===domain).length + selectedApproved.filter(q=>selection.byId.get(q.id)?.domain===domain && !auditedById.has(q.id)).length===expected,`${domain}: release requires exactly ${expected} questions`);
     }
-    if (selection) check(selectedApproved.length === selection.selected.length && active.length === selectedApproved.length, 'Release must integrate every selected approval, without archived entries');
+    if (selection) check(selectedApproved.length === selection.selected.length && active.length === audited.length, 'Release must integrate every selected approval, without archived entries');
     const decisionsPath = `${root}/legacy-validation.json`;
     const decisions = existsSync(decisionsPath) ? await json(decisionsPath) : [];
     const validatedLegacy = new Map(decisions.filter(item => item.status === 'approved').map(item => [item.id,item]));
@@ -205,10 +207,34 @@ if (process.argv.includes('--release') || process.argv.includes('--active')) {
     for (const pair of near) check(resolved.has([...pair.ids].sort().join('|')), `Semantic pair unresolved: ${pair.ids.join(', ')}`);
   }
 }
-const distribution = key => Object.fromEntries([...new Set(selectedApproved.map(key))].sort().map(value => [value,selectedApproved.filter(question => key(question) === value).length]));
-const report = {target,baseline:legacy.length,candidates:questions.filter(question=>!excluded.has(question.id)).length,independentlyApproved:selectedApproved.length,reviewedAcrossArchive:approved.length,excludedByScope:excluded.size,pending:relevantPending.length,active:active?.length ?? null,domainQuotas:domainQuotas ?? null,domainCounts:selection ? distribution(question=>selection.byId.get(question.id).domain) : null,categoryCounts:distribution(question=>question.editorial.category),levelCounts:distribution(question=>auditedById.get(question.id).level),issues,pendingQuestions:relevantPending,semanticCandidates:near};
+const playableApproved = selectedApproved.filter(question => auditedById.has(question.id));
+const distribution = key => Object.fromEntries([...new Set(playableApproved.map(key))].sort().map(value => [value,playableApproved.filter(question => key(question) === value).length]));
+const report = {target,baseline:legacy.length,candidates:questions.filter(question=>!excluded.has(question.id)).length,independentlyApproved:selectedApproved.length,reviewedAcrossArchive:approved.length,excludedByScope:excluded.size,pending:relevantPending.length,active:active?.length ?? null,domainQuotas:domainQuotas ?? null,domainCounts:selection ? Object.fromEntries(Object.keys(domainQuotas).map(domain=>[domain,audited.filter(q=>q.domain===domain).length])) : null,categoryCounts:distribution(question=>question.editorial.category),levelCounts:Object.fromEntries([1,2,3,4].map(level=>[level,audited.filter(q=>q.level===level).length])),issues,pendingQuestions:relevantPending,semanticCandidates:near};
 await mkdir('output/quiz-2000',{recursive:true});
 await writeFile('output/quiz-2000/check.json', JSON.stringify(report,null,2)+'\n');
+if (active) {
+  const copyEdits = await json('docs/bete-de-concours/narration/tournoi-textes.json');
+  const editedIds = new Set(copyEdits.map(edit => edit.id));
+  const revision = (await json('src/lib/kanab-quest-hemp-quiz-release.json')).revision;
+  const rows = active.map(question => {
+    const otherLengths = question.options.filter((_, index) => index !== question.answer).map(option => option.length);
+    const correctLength = question.options[question.answer].length;
+    const longestDistractor = Math.max(...otherLengths);
+    return {
+      id: question.id, topic: question.topicId, level: question.level, article: question.articleId,
+      revisedInThisBatch: editedIds.has(question.id),
+      correctOptionLongest: correctLength > longestDistractor,
+      checkLengthClue: correctLength >= 1.35 * longestDistractor,
+    };
+  });
+  const inventory = {
+    revision, total: rows.length, revised: editedIds.size,
+    lengthCandidates: rows.filter(row => row.checkLengthClue).length,
+    interpretation: 'Un écart de longueur signale une piste à examiner en contexte. Seuls les IDs du lot ont reçu une nouvelle relecture littéraire.',
+    rows,
+  };
+  await writeFile('output/quiz-2000/inventaire-narratif.json', JSON.stringify(inventory, null, 2) + '\n');
+}
 const approvedIds = new Set(approved.map(question=>question.id));
 const pendingById = new Map(pending.map(item=>[item.id,item.status]));
 const factIndex = all.map(({question})=>({id:question.id,status:retiredIds.has(question.id)?'retired':excluded.has(question.id)?'excluded-by-scope':approvedIds.has(question.id)?(selection&&!selection.byId.has(question.id)?'approved-not-selected':'approved'):pendingById.get(question.id)??'legacy-awaiting-validation',domain:selection?.byId.get(question.id)?.domain??question.editorial?.domain??null,category:question.editorial?.category??null,level:question.level,subjectKey:question.editorial?.subjectKey??null,factKey:question.editorial?.factKey??null,property:question.editorial?.property??null,prompt:question.prompt,expectedAnswer:question.options[question.answer],learningObjective:question.editorial?.learningObjective??null}));

@@ -141,7 +141,7 @@ export function LotterySection() {
 
       <p className="mt-1 text-xs text-charcoal">
         Chaque booster revele 3 cartes de la collection {collectionTitle}. Reglement complet:{" "}
-        <Link href="/reglement-jeu-promo" className="underline hover:text-[#d35400]">
+        <Link href="/reglement-jeu-promo#cartes-a-collectionner" className="underline hover:text-[#d35400]">
           Reglement du jeu
         </Link>
         .

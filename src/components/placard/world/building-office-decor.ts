@@ -120,10 +120,12 @@ function banker(room: Art, x: number, z: number) {
     a.bevelBox(.081, .066, .045, .011, x + side * .045, 1.373, z + .177, "paper", [-.35, 0, -.31 * side]);
     a.rod([x + side * .19, 1.346, z + .157], [x + side * .071, 1.09, z + .276], .073, "darkTeal");
     a.sphere(0.03, x + side * 0.09, 0.98, z + 0.294, "brass");
-    a.rod([x + side * 0.135, 0.89, z + 0.12], [x + side * 0.25, 1.15, z + 0.72], 0.24, "suit");
-    a.rod([x + side * 0.25, 1.15, z + 0.72], [x + side * 0.25, 1.18, z + 1.02], 0.19, "suit");
-    a.bevelBox(0.19, 0.31, 0.26, 0.063, x + side * 0.25, 1.26, z + 1.02, "ink", [0.27, 0, side * -0.12]);
-    a.bevelBox(0.172, 0.24, 0.035, 0.015, x + side * 0.25, 1.276, z + 1.145, "forgedIron", [0.27, 0, side * -0.12]);
+    const legX = x + side * 0.21;
+    const knee: [number, number, number] = [legX, 0.62, z + 0.48];
+    a.rod([x + side * 0.15, 0.74, z + 0.04], knee, 0.23, "suit");
+    a.rod(knee, [legX, 0.12, z + 0.43], 0.18, "suit");
+    a.bevelBox(0.2, 0.14, 0.32, 0.048, legX, 0.10, z + 0.50, "ink");
+    a.bevelBox(0.21, 0.04, 0.33, 0.015, legX, 0.035, z + 0.50, "forgedIron");
   }
   a.rod([x - 0.32, 1.26, z], [x - 0.43, 1.32, z + 0.22], 0.2, "suit");
   const hand = a.pivot("bank-banker-hand", [x - 0.43, 1.32, z + 0.22]);
@@ -305,8 +307,8 @@ function cryptoDesk(a: Art, w: number, d: number) {
 export function furnishOfficeStation(a: Art, id: string, w: number, d: number): boolean {
   if (id === "bank") {
     bankDesk(a, 0, .46, w, 1.43);
-    chair(a, -.52, -.49, "leather");
-    banker(a, -.52, -.33);
+    chair(a, -.38, -.80, "leather");
+    banker(a, -.38, -.69);
     lamp(a, -w * .38, .99, .43, "green");
     a.box(.38, .057, .4, .3, 1.05, .74, "paper", [0, -.14, 0]);
     return true;

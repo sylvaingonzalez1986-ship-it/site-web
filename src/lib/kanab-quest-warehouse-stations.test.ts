@@ -14,6 +14,20 @@ const empty = createKqWarehouseEmpty();
 const patch = { ...starter.zones[0], id: "bed", x: 5, y: 6, width: 4, height: 1 };
 
 describe("warehouse service stations", () => {
+  it("isolates explicit connections, shares one funded pump and preserves automatic historical layouts", () => {
+    const zones = [patch, { ...patch, id:"near", x:2, y:2, width:2, height:1 }];
+    const automatic = getKqWarehouseQuote({ ...empty, zones, stationPlacements:[water] }).nextState;
+    expect(automatic.stationService?.near.waterAreaM2).toBe(2);
+    const link = (zoneIds:string[]) => getKqWarehouseQuote({ ...automatic,
+      stationPlacements:[{ ...water, zoneIds }] }, automatic);
+    expect(link([]).nextState.stationService?.bed.waterAreaM2).toBe(0);
+    expect(link(["near"]).nextState.stationService?.bed.waterAreaM2).toBe(0);
+    const shared = link(["bed","near"]);
+    expect(shared.totalCostCents).toBe(0);
+    expect(shared.nextState.stationService).toEqual(automatic.stationService);
+    expect(() => link(["missing"])).toThrow();
+    expect(() => link(["bed","bed"])).toThrow();
+  });
   it("funds irrigation flooring and installation and fits the airlock to the existing entrance", () => {
     const draft = { ...empty, stationPlacements: [water, sas] };
     const paid = getKqWarehouseQuote(draft, empty);

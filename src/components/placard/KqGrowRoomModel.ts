@@ -24,12 +24,14 @@ export type KqGrowRoomZone = {
   protectedSectors?: readonly KqCareSector[];
   inputSectors?: readonly KqCareSector[];
   attention?: string;
+  waterLabel?: string;
   areaM2?: number;
 };
 
 export type KqGrowRoomEvent = {
   id: string | number;
   zoneId: string;
+  carePhase?: "travel" | "working";
   gesture: "inspect" | "water" | "tend" | "harvest" | "repair" | "card" | "dice" | "dry" | "store" | "pbi" | "sweep" | "spread" | "pour";
   target?: KqCareSector;
 };

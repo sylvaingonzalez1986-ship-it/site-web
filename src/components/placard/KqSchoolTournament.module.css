@@ -6,13 +6,13 @@
 .tournament p { margin:10px 0; }
 .tournament button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; min-width:0; padding:12px 18px; font:inherit; font-weight:700; color:inherit; border:2px solid transparent; background:transparent; border-radius:0; box-shadow:none; --game-control-art:var(--game-control-paper,url('/placard/ui/control-paper-v2.webp')); border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; cursor:pointer; scroll-margin-block:90px; }
 .tournament button.primary { --game-control-art:var(--game-control-teal,url('/placard/ui/control-teal-v2.webp')); color:#fff8e7; }
-.tournament button:hover:not(:disabled) { --game-control-art:var(--game-control-gold,url('/placard/ui/control-gold-v2.webp')); color:#172923; }
+@media (hover:hover) {
+  .tournament button:hover:not(:disabled) { --game-control-art:var(--game-control-gold,url('/placard/ui/control-gold-v2.webp')); color:#172923; }
+}
 .tournament button:disabled { opacity:.6; cursor:default; }
 .tournament :is(button,summary,a):focus-visible,.phase:focus-visible,.prompt:focus-visible,.reveal:focus-visible { outline:3px solid #087b70; outline-offset:4px; }
 .tournament summary { cursor:pointer; min-height:44px; padding:12px 0; font-weight:700; }
 .tournament small,.small { font-size:13px; line-height:1.5; }
-.intro { margin:8px 0 14px; }
-.intro p { margin:4px 0 0; font-size:14px; }
 .eventCard { display:flex; align-items:center; gap:16px; padding:22px; margin:10px 0 24px; border:2px solid transparent; background:transparent; --game-panel-art:var(--game-panel-paper,url('/placard/ui/panel-paper-v1.webp')); border-image:var(--game-panel-art) var(--game-panel-slice,48) fill / var(--game-panel-edge,18px) / 0 stretch; }
 .eventCard>svg { flex-shrink:0; color:#00685c; }
 .eventCard>div { flex:1; min-width:0; }
@@ -43,8 +43,12 @@
 .avatar { flex:0 0 48px; width:48px; height:48px; border-radius:50%; overflow:hidden; display:grid; place-items:center; color:#fff8e7; background:#087b70; border:2px solid #172923; font-size:18px; font-weight:800; }
 .avatar img { display:block; width:100%; height:100%; object-fit:cover; }
 .avatar canvas { display:block; width:100%; height:100%; object-fit:contain; }
-.studio { display:grid; grid-template-areas:"scene" "action" "seats"; gap:14px; align-items:start; margin:12px 0 24px; }
+.studio { display:grid; grid-template-areas:"action" "scene" "seats"; gap:14px; align-items:start; margin:12px 0 24px; }
 .set { grid-area:scene; min-width:0; }
+.set > :global([data-quizzshow-scene="tournament"]) {
+  background: radial-gradient(ellipse at 47% 44%, #2b7262 0%, #184c43 54%, #102f2c 100%);
+  border: 1px solid #204c41;
+}
 .broadcast { grid-area:action; min-width:0; container:quiz-action / inline-size; }
 .broadcast:empty { display:none; }
 .podiums { grid-area:seats; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 14px; align-self:start; list-style:none; margin:0; padding:0; }
@@ -60,7 +64,7 @@
 .contestant .podiumScore { font-weight:700; color:#005c51; }
 .contestant[data-own=true] { border-top:2px solid #006357; }
 @container quiz (min-width:750px) {
-  .studio { grid-template-areas:"scene action" "seats action"; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); grid-template-rows:auto 1fr; gap:12px clamp(16px,2vw,28px); }
+  .studio { grid-template-areas:"scene action" "seats action"; grid-template-columns:minmax(0,1fr) minmax(0,1.22fr); grid-template-rows:auto 1fr; gap:12px clamp(16px,2vw,28px); }
 }
 .holder { max-width:65ch; margin-inline:auto !important; font-size:15px !important; }
 .path { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; padding:0; margin:20px 0 26px; list-style:none; }
@@ -89,7 +93,7 @@
 .roundHeader dd { font-size:26px; font-weight:800; margin:3px 0 0; white-space:nowrap; color:#00685c; }
 .spectator { border-left:3px solid #087b70; padding:10px 14px; }
 .questionMeta { display:flex; justify-content:space-between; gap:10px; font-size:14px; margin-bottom:14px; }
-.questionMeta>span:first-child { font-weight:700; }
+.questionMeta>span:first-child { padding-inline-start:7px; border-inline-start:3px solid #bd7938; font-weight:800; font-variant-numeric:tabular-nums; }
 .timer { margin-bottom:18px; }
 .timer>div:first-child { display:flex; align-items:center; gap:8px; font-size:14px; }
 .timer strong { margin-left:auto; white-space:nowrap; font-size:25px; font-variant-numeric:tabular-nums; }
@@ -107,7 +111,11 @@
 .tournament .option[data-tone="2"] { --game-control-art:var(--game-control-gold,url('/placard/ui/control-gold-v2.webp')); }
 .tournament .option[data-tone="3"] { --game-control-art:var(--game-control-apricot,url('/placard/ui/control-apricot-v2.webp')); }
 .tournament .option[data-tone="4"] { --game-control-art:var(--game-control-ink,url('/placard/ui/control-ink-v2.webp')); color:#fff8e7; }
-.tournament button.option:hover:not(:disabled),.tournament .option[data-selected=true] { --game-control-art:var(--game-control-paper,url('/placard/ui/control-paper-v2.webp')); color:#172923; }
+@media (hover:hover) {
+  .tournament button.option:hover:not(:disabled) { --game-control-art:var(--game-control-paper,url('/placard/ui/control-paper-v2.webp')); color:#172923; }
+}
+.tournament .option[data-selected=true] { --game-control-art:var(--game-control-paper,url('/placard/ui/control-paper-v2.webp')); color:#172923; }
+.tournament button.option:active:not(:disabled) { --game-control-art:var(--game-control-ink,url('/placard/ui/control-ink-v2.webp')); color:#fff8e7; }
 .tournament .option:disabled { opacity:1; }
 .answerMarker { display:grid; gap:3px; justify-items:center; font-size:14px; }
 .answerMarker svg { fill:currentColor; }
@@ -152,10 +160,33 @@
 .confirm { padding:16px 0; border-block:1px solid #17292333; margin-top:12px; }
 .confirm button { margin:5px 8px 5px 0; }
 .footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:24px 0; }
+.broadcastControls {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:3px 9px;
+  border-block:1px solid #39685740;
+  margin-block:12px;
+}
+.attempt { margin-inline-end:auto; font-size:.875rem; color:#005d50; }
+@container quiz (max-width:340px) {
+  .attempt { flex-basis:100%; }
+}
+.roundHost, .qualificationBoard {
+  border:2px solid transparent;
+  background:transparent;
+  --game-panel-art:var(--game-panel-gold,url('/placard/ui/panel-gold-v1.webp'));
+  border-image:var(--game-panel-art) var(--game-panel-slice,48) fill / var(--game-panel-edge,18px) / 0 stretch;
+}
+.roundHost { padding:10px 13px; margin-block:7px 13px; }
+.roundHost > button { margin-top:8px; }
+.qualificationBoard { padding:13px 18px; margin-bottom:13px; }
 .tournament .motionToggle { font-size:12px; min-height:44px; padding:10px; margin-block:8px; }
+.broadcastControls .motionToggle { margin-block:0; }
 .rules { margin:18px 0; border-top:1px solid #17292333; font-size:14px; }
 .rules p { max-width:80ch; }
-.error { border-block:2px solid #8c3b20; color:#742f17; padding:12px 0; margin:12px 0; }
+.error { border-block:2px solid #8c3b20; color:#742f17; padding:12px 0; margin:12px 0; scroll-margin-block:90px 15px; }
+.error:focus-visible { outline:3px solid #087b70; outline-offset:4px; }
 .pending { border-block:1px solid #17292333; padding:12px 0; margin-bottom:18px; }
 @keyframes arrive { from { opacity:.7; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
 @keyframes reveal { 0% { transform:scale(.97); } 55% { transform:scale(1.025); } 100% { transform:scale(1); } }
@@ -173,7 +204,6 @@
 }
 @media(max-width:560px) {
   .tournament h2 { font-size:31px; }
-  .intro p { font-size:14px; }
   .championIdentity { flex-direction:row; }
   .champion .benchmark { font-size:39px; }
   .champion h3 { font-size:26px; }
@@ -213,6 +243,9 @@
   .rankingScore small { max-width:none; }
   .result>.primary,.join .primary { width:100%; }
   .footer>button { width:100%; }
+}
+@container quiz (max-width:340px) {
+  .path { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(prefers-reduced-motion:reduce) { .tournament * { animation:none !important; transition:none !important; } }
 

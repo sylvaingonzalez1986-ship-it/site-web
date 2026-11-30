@@ -1,0 +1,251 @@
+{
+  "date": "2026-11-28",
+  "cible": "http://localhost:3000",
+  "navigateur": "Chrome/158.0.8127.37",
+  "ecrans": [
+    {
+      "width": 390,
+      "height": 844,
+      "contenu": 390,
+      "defilement": 0,
+      "navigationBas": 73,
+      "titreY": 104,
+      "panneauY": 88,
+      "colonnes": 2,
+      "filtres": "false",
+      "titre": "TOUS LES PRODUITS",
+      "references": 19,
+      "uniques": 19,
+      "cartes": [
+        {
+          "nom": "SMALL BUD MIX",
+          "imageY": 499,
+          "chargee": true,
+          "prix": "1,00 € / g TTC",
+          "prixY": 719,
+          "prixBas": 739
+        },
+        {
+          "nom": "LEGENDARY PLATINIUM",
+          "imageY": 499,
+          "chargee": true,
+          "prix": "4,00 € / g TTC",
+          "prixY": 732,
+          "prixBas": 752
+        }
+      ]
+    },
+    {
+      "width": 320,
+      "height": 740,
+      "contenu": 320,
+      "defilement": 0,
+      "navigationBas": 73,
+      "titreY": 104,
+      "panneauY": 88,
+      "colonnes": 2,
+      "filtres": "false",
+      "titre": "TOUS LES PRODUITS",
+      "references": 19,
+      "uniques": 19,
+      "cartes": [
+        {
+          "nom": "SMALL BUD MIX",
+          "imageY": 569,
+          "chargee": true,
+          "prix": "1,00 € / g TTC",
+          "prixY": 764,
+          "prixBas": 784
+        },
+        {
+          "nom": "LEGENDARY PLATINIUM",
+          "imageY": 569,
+          "chargee": true,
+          "prix": "4,00 € / g TTC",
+          "prixY": 796,
+          "prixBas": 816
+        }
+      ]
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "contenu": 360,
+      "defilement": 0,
+      "navigationBas": 73,
+      "titreY": 104,
+      "panneauY": 88,
+      "colonnes": 2,
+      "filtres": "false",
+      "titre": "TOUS LES PRODUITS",
+      "references": 19,
+      "uniques": 19,
+      "cartes": [
+        {
+          "nom": "SMALL BUD MIX",
+          "imageY": 499,
+          "chargee": true,
+          "prix": "1,00 € / g TTC",
+          "prixY": 708,
+          "prixBas": 728
+        },
+        {
+          "nom": "LEGENDARY PLATINIUM",
+          "imageY": 499,
+          "chargee": true,
+          "prix": "4,00 € / g TTC",
+          "prixY": 722,
+          "prixBas": 742
+        }
+      ]
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "contenu": 430,
+      "defilement": 0,
+      "navigationBas": 73,
+      "titreY": 104,
+      "panneauY": 88,
+      "colonnes": 2,
+      "filtres": "false",
+      "titre": "TOUS LES PRODUITS",
+      "references": 19,
+      "uniques": 19,
+      "cartes": [
+        {
+          "nom": "SMALL BUD MIX",
+          "imageY": 499,
+          "chargee": true,
+          "prix": "1,00 € / g TTC",
+          "prixY": 735,
+          "prixBas": 757
+        },
+        {
+          "nom": "LEGENDARY PLATINIUM",
+          "imageY": 499,
+          "chargee": true,
+          "prix": "4,00 € / g TTC",
+          "prixY": 749,
+          "prixBas": 771
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "contenu": 768,
+      "defilement": 0,
+      "navigationBas": 69,
+      "titreY": 100,
+      "panneauY": 80,
+      "colonnes": 3,
+      "filtres": "false",
+      "titre": "TOUS LES PRODUITS",
+      "references": 19,
+      "uniques": 19,
+      "cartes": [
+        {
+          "nom": "SMALL BUD MIX",
+          "imageY": 433,
+          "chargee": true,
+          "prix": "1,00 € / g TTC",
+          "prixY": 697,
+          "prixBas": 722
+        },
+        {
+          "nom": "LEGENDARY PLATINIUM",
+          "imageY": 433,
+          "chargee": true,
+          "prix": "4,00 € / g TTC",
+          "prixY": 697,
+          "prixBas": 722
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "contenu": 1440,
+      "defilement": 0,
+      "navigationBas": 69,
+      "titreY": 112,
+      "panneauY": 80,
+      "colonnes": 4,
+      "filtres": "false",
+      "titre": "TOUS LES PRODUITS",
+      "references": 19,
+      "uniques": 19,
+      "cartes": [
+        {
+          "nom": "SMALL BUD MIX",
+          "imageY": 509,
+          "chargee": true,
+          "prix": "1,00 € / g TTC",
+          "prixY": 836,
+          "prixBas": 862
+        },
+        {
+          "nom": "LEGENDARY PLATINIUM",
+          "imageY": 509,
+          "chargee": true,
+          "prix": "4,00 € / g TTC",
+          "prixY": 836,
+          "prixBas": 862
+        }
+      ]
+    }
+  ],
+  "selections": {
+    "all": [
+      "product-1775333841673",
+      "product-1785789994800",
+      "product-1773870609046",
+      "product-1788596868038",
+      "product-1773871822760",
+      "product-1773870065552",
+      "product-1784378979737",
+      "product-1787247334187",
+      "product-1795269223044",
+      "product-1790013054742",
+      "product-1773870383362",
+      "product-1785787553459",
+      "product-1775333135261",
+      "product-1793171523177",
+      "product-1788597425269",
+      "product-1778010711652",
+      "product-1784378769542",
+      "product-1791486846758",
+      "product-1782391212934"
+    ],
+    "products": [
+      "product-1775333841673",
+      "product-1782391212934"
+    ],
+    "neighbors": [
+      "product-1788597425269",
+      "product-1793171523177",
+      "product-1795269223044",
+      "product-1784378769542",
+      "product-1778010711652",
+      "product-1773870383362",
+      "product-1791486846758",
+      "product-1788596868038"
+    ],
+    "copains": [
+      "product-1790013054742",
+      "product-1787247334187",
+      "product-1785789994800",
+      "product-1785787553459",
+      "product-1784378979737",
+      "product-1773871822760",
+      "product-1773870065552",
+      "product-1773870609046",
+      "product-1775333135261"
+    ]
+  },
+  "lienAncien": [
+    "TOUTES LES CATÉGORIES",
+    "Greenhouse"
+  ]
+}

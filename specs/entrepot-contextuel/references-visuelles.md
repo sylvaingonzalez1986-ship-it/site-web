@@ -1,0 +1,12 @@
+# Références visuelles du matériel de l’entrepôt
+
+Les illustrations de la centrale, du sas et des trois extracteurs proviennent des mêmes primitives projetées que les objets en scène, y compris leur aperçu. Le catalogue emploie un cadrage rapproché. Les dessins et le maillage de l’arrosoir ont été créés pour le jeu à partir de références fonctionnelles. Les photographies, logos et dessins industriels des fabricants restent chez leurs éditeurs.
+
+| Équipement | Référence | Éléments repris dans le jeu |
+| --- | --- | --- |
+| Centrale d’irrigation | [Netafim, manuel FertiKit 3G, légende et vues d’assemblage](https://www.netafim.com/globalassets/digital-farming/fertigation/fertikit-3g/new-files/fertikit-3g-user-manual.pdf), [Grundfos, guide SCALA2](https://www.grundfos.com/content/dam/local/en-us/activity-assets/domestic-cold-water/downloads/SCALA2%20Leaflet_0324.pdf) | Socle à deux patins de 0,89 × 0,83 m dans la case de 1 m², cuve bleue à nervures, pompe compacte et pupitre à hauteur de lecture. Une conduite basse relie la cuve à la pompe et une autre mène à la sortie de service. Le module latéral ocre apparaît sur une centrale qui possède un injecteur. |
+| Extracteurs | [AC Infinity, CLOUDLINE S4](https://acinfinity.com/cloudline-s4-quiet-inline-fan-4-with-speed-controller/) | Carter en ligne turquoise, collerettes et turbine visibles, platine de fixation. Les trois modèles diffèrent par le diamètre du carter et, pour le modèle haut de gamme, par sa longueur. L’orientation du carter suit la face murale choisie par le joueur. |
+| Sas d’entretien | [Elpress, DZW-HDT](https://www.elpress.com/personal-hygiene/hygienic-entrances/sole-cleaning-and-hand-disinfection/) | Passage ouvert avec plateau bas, rouleaux pour les semelles, garde-corps et distributeur latéral. |
+| Arrosoir du personnage | [Haws, The Bearwood Brook](https://haws.co.uk/products/the-bearwood-brook-green-one-gallon) | Cuve métallique peinte, ouverture de remplissage, deux poignées et pomme en laiton. Le jet de la scène part de la pomme dans les gestes d’arrosage et d’apport. |
+
+Le bleu identifie l’eau, le turquoise l’extraction et l’ocre le matériel d’entretien ou le module d’injection. La forme de chaque appareil et le libellé des commandes complètent ces repères. La préparation en cours allume l’écran de la centrale et anime sa conduite lorsque les animations sont actives. Les dimensions décrivent le dessin dans la grille du jeu.

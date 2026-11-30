@@ -29,7 +29,7 @@ createRoot(document.getElementById("main-content")).render(room==="ferme" ?
   <div style={{width:"100vw",height:"100vh",background:"#eeddb9",display:"grid",alignContent:"center"}}><KqQuizzShowScene mode="hall" onChoose={id=>document.body.dataset.destination=id}/></div> :
   <QuarterCharacterContext.Provider value={profile}><VillagePrototype/></QuarterCharacterContext.Provider>);`;
 
-const root = resolve('output/village-faune');
+const root = resolve(process.env.VILLAGE_WORLD_FINISH_DIR ?? 'output/village-faune');
 const ready = 'canvas[data-village-ready="true"][data-motion-state="running"]';
 const baseline = process.argv.includes('--baseline');
 const moving = process.argv.includes('--moving');

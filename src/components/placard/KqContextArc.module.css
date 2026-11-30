@@ -1,0 +1,81 @@
+.arc {
+  --arc-tone: #795422;
+  position: absolute;
+  display: grid;
+  gap: 5px;
+  z-index: 6;
+  color: #172923;
+  touch-action: manipulation;
+  pointer-events: none;
+}
+.arc[data-tone="culture"] { --arc-tone: #255739; }
+.arc[data-tone="water"] { --arc-tone: #1b5479; }
+.arc[data-tone="air"] { --arc-tone: #185e54; }
+.arc[data-tone="storage"] { --arc-tone: #885019; }
+.actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 2px;
+  min-height: 67px;
+}
+.arc button {
+  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  pointer-events: auto;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px;
+  border: var(--game-control-border-width, 2px) solid transparent;
+  border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
+  background: transparent;
+  box-shadow: none;
+  color: #172923;
+  cursor: pointer;
+  font: 700 12px/1.1 var(--font-body, Arial), sans-serif;
+  overflow-wrap: anywhere;
+}
+.arc button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+}
+.arc button:focus-visible { outline: 2px solid #17352e; outline-offset: 1px; }
+.arc .actions button { display: grid; place-items: center; gap: 3px; margin-top: var(--arc-rise); }
+.arc .actions svg { color: var(--arc-tone); }
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  max-width: 100%;
+  gap: 3px;
+}
+.caption span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  color: #fff9e4;
+  background: var(--arc-tone);
+  font: 700 12px/1.15 var(--font-body, Arial), sans-serif;
+  overflow-wrap: anywhere;
+}
+.caption svg { flex-shrink: 0; }
+.caption button { width: 48px; flex: 0 0 48px; display: grid; place-items: center; }
+.arc[data-below] .caption { order: -1; }
+.arc::after {
+  content: "";
+  position: absolute;
+  left: var(--arc-anchor);
+  bottom: -8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  border: 2px solid #fff9e4;
+  background: var(--arc-tone);
+  transform: translateX(-50%);
+}
+.arc[data-below]::after { bottom: auto; top: -8px; }
+.arc[data-list] .actions { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+.arc[data-list] .actions button { display: flex; justify-content: center; align-items: center; gap: 4px; margin: 0; }
+.arc[data-list]{ top: 6px !important; }
+.arc[data-list]::after { display: none; }

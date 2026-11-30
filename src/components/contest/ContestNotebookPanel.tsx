@@ -1920,15 +1920,18 @@ function ContestNotebookEditor({
                 />
               </div>
               {isReviewReadOnly ? null : (
-                <button
-                  type="button"
-                  onClick={submitReview}
-                  data-notebook-submit
-                  disabled={isPending || isSubmitting}
-                  className={`${styles.actionButton} ${styles.actionButtonPrimary}`}
-                >
-                  {isPending || isSubmitting ? "Envoi..." : viewerReview?.status === "rejected" && isEditingReview ? "Renvoyer mon avis corrigé" : isEditingReview ? "Enregistrer mes modifications" : "Envoyer mon avis"}
-                </button>
+                <>
+                  <p className={styles.bookScoreCaption}>Un avis validé peut rapporter des points de dégustation et débloquer des avantages du Carnet, quelle que soit la note. <Link className="underline" href="/reglement-jeu-promo#autres-avantages">Règles des récompenses du Carnet</Link>.</p>
+                  <button
+                    type="button"
+                    onClick={submitReview}
+                    data-notebook-submit
+                    disabled={isPending || isSubmitting}
+                    className={`${styles.actionButton} ${styles.actionButtonPrimary}`}
+                  >
+                    {isPending || isSubmitting ? "Envoi..." : viewerReview?.status === "rejected" && isEditingReview ? "Renvoyer mon avis corrigé" : isEditingReview ? "Enregistrer mes modifications" : "Envoyer mon avis"}
+                  </button>
+                </>
               )}
             </>
           }

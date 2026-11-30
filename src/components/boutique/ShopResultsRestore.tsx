@@ -10,6 +10,7 @@ const SNAPSHOTS = "lcbShopResultsSnapshots";
 const ENTRY_SNAPSHOT = "lcbShopResultsSnapshot";
 const CARD_PREFIX = "shop-card-";
 const PANEL_SCROLL_SELECTOR = "[data-shop-scroll-container], [data-app-dialog-body]";
+const HORIZONTAL_SCROLL_SELECTOR = "[data-shop-horizontal-scroll]";
 const CONTROL_SELECTOR = "[data-shop-product-control]";
 export const REGION_RESULTS_ID = "boutique-resultats-region";
 
@@ -22,6 +23,7 @@ type Snapshot = {
   inPanel: boolean;
   offset: number;
   pageY: number;
+  scrollLeft?: number;
 };
 
 function resultsUrl(url: URL) {
@@ -51,6 +53,7 @@ export function saveShopResults(control: HTMLAnchorElement, origin: ShopOrigin, 
     source.searchParams.set("resume", id);
   }
   const container = control.closest<HTMLElement>(PANEL_SCROLL_SELECTOR);
+  const horizontalScroll = control.closest<HTMLElement>(HORIZONTAL_SCROLL_SELECTOR);
   const snapshot: Snapshot = {
     id,
     source: source.href,
@@ -60,6 +63,7 @@ export function saveShopResults(control: HTMLAnchorElement, origin: ShopOrigin, 
     inPanel: !!container,
     offset: control.getBoundingClientRect().top - (container?.getBoundingClientRect().top ?? 0),
     pageY: window.scrollY,
+    scrollLeft: horizontalScroll?.scrollLeft,
   };
   try {
     // Retain the App Router's state for native Back and Forward navigation.
@@ -121,6 +125,10 @@ function restoreCard(request: NonNullable<ReturnType<typeof restoreRequest>>, pa
   if (request.snapshot?.inPanel && Math.abs(window.scrollY - request.snapshot.pageY) > 2) {
     window.scrollTo({ top: request.snapshot.pageY, behavior: "instant" });
   }
+  const horizontalScroll = control.closest<HTMLElement>(HORIZONTAL_SCROLL_SELECTOR);
+  if (horizontalScroll && request.snapshot?.scrollLeft !== undefined) {
+    horizontalScroll.scrollTo({ left: request.snapshot.scrollLeft, behavior: "instant" });
+  }
   positionControl(control, request.snapshot);
   return control;
 }
@@ -137,18 +145,27 @@ export function focusShopResults(id: string): boolean {
   return true;
 }
 
-export function ShopResultsRestore() {
+export function ShopResultsRestore({ fallbackHeadingId }: { fallbackHeadingId?: string } = {}) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
 
   useEffect(() => {
     let frame = 0;
     let start = 0;
-    const cancel = () => cancelAnimationFrame(frame);
+    let onPageShow: (() => void) | undefined;
+    const cancel = () => {
+      cancelAnimationFrame(frame);
+      if (onPageShow) window.removeEventListener("pageshow", onPageShow);
+      onPageShow = undefined;
+    };
+    const afterBrowserScroll = (apply: () => void) => {
+      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(apply); });
+    };
     const schedule = () => {
       cancel();
       const request = restoreRequest();
       if (!request) return;
+      const source = window.location.href;
       start = performance.now();
 
       const apply = () => {
@@ -157,20 +174,34 @@ export function ShopResultsRestore() {
           frame = requestAnimationFrame(() => {
             if (document.activeElement === document.body && control.isConnected) control.focus({ preventScroll: true });
           });
+          if (document.readyState !== "complete") {
+            // A slow initial load can let native scrolling run after the first restoration.
+            onPageShow = () => {
+              cancel();
+              afterBrowserScroll(() => {
+                if (window.location.href === source && (document.activeElement === control || document.activeElement === document.body)) {
+                  restoreCard(request);
+                }
+              });
+            };
+            window.addEventListener("pageshow", onPageShow, { once: true });
+          }
           return;
         }
         if (performance.now() - start < 1400) {
           frame = requestAnimationFrame(apply);
           return;
         }
-        const heading = document.querySelector<HTMLElement>("dialog[open] [data-shop-panel-results]")
-          ?? document.querySelector<HTMLElement>("[data-shop-panel-results]")
-          ?? document.getElementById("boutique-resultats");
+        const heading = fallbackHeadingId
+          ? document.getElementById(fallbackHeadingId)
+          : document.querySelector<HTMLElement>("dialog[open] [data-shop-panel-results]")
+            ?? document.querySelector<HTMLElement>("[data-shop-panel-results]")
+            ?? document.getElementById("boutique-resultats");
         if (heading) positionControl(heading);
       };
 
       // Give the browser and Next their initial scroll before correcting a stale position.
-      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(apply); });
+      afterBrowserScroll(apply);
     };
 
     const interactions = ["pointerdown", "keydown", "wheel", "touchstart"];
@@ -184,7 +215,7 @@ export function ShopResultsRestore() {
       window.removeEventListener("popstate", schedule);
       window.removeEventListener("hashchange", schedule);
     };
-  }, [pathname, search]);
+  }, [pathname, search, fallbackHeadingId]);
 
   return null;
 }

@@ -1,6 +1,8 @@
 import { resolveFrenchRegion, type FrenchRegion } from "@/data/france-geo";
 import type { Product } from "@/data/products";
 import { rotateProductsForDay } from "@/lib/product-rotation";
+import type { ShopPriceSort } from "@/lib/shop-origin";
+import { sortShopProductsByPrice } from "@/lib/shop-price-sort";
 import type { Producer } from "@/types/store";
 
 export function buildRegionCatalogue(
@@ -10,6 +12,7 @@ export function buildRegionCatalogue(
   ownProducer: Producer,
   ownProducts: Product[],
   rotationDay: number,
+  priceSort?: ShopPriceSort,
 ) {
   const producerById = new Map<string, Producer>();
   const producerCountByRegion: Partial<Record<FrenchRegion, number>> = {};
@@ -39,10 +42,10 @@ export function buildRegionCatalogue(
     producerById,
     producerCountByRegion,
     selectedProducers,
-    selectedProducts: rotateProductsForDay(selectedProducts, rotationDay, `region:${region}`, { ownProductsFirst: true }),
+    selectedProducts: sortShopProductsByPrice(rotateProductsForDay(selectedProducts, rotationDay, `region:${region}`, { ownProductsFirst: true }), priceSort),
     selectedProductsByProducerId: new Map([...grouped].map(([producerId, producerProducts]) => [
       producerId,
-      rotateProductsForDay(producerProducts, rotationDay, `producer:${producerId}`),
+      sortShopProductsByPrice(rotateProductsForDay(producerProducts, rotationDay, `producer:${producerId}`), priceSort),
     ])),
   };
 }

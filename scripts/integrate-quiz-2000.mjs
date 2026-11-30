@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
 import {readFile, writeFile} from 'node:fs/promises';
 import {finalQuizReviewer, loadQuizEditorialBatches, loadQuizReleaseSelection} from './lib/quiz-editorial-input.mjs';
-import {applyQuizAudit} from './lib/quiz-audit.mjs';
+import {applyQuizAudit, applyTeachingReview} from './lib/quiz-audit.mjs';
 
 if (existsSync('docs/quiz-2000/release-selection.json')) await import('./select-quiz-2000.mjs');
 await import('./check-quiz-2000.mjs');
@@ -43,11 +43,12 @@ for (const batch of batches) {
 }
 const catalog = await read('docs/encyclopedia-revision/baseline-catalog.json');
 const articleIds = new Set([...catalog.articles, ...catalog.records].map(article => article.id));
-const entries = await applyQuizAudit(approvedEntries, sources, articleIds);
-if (process.argv.includes('--pilot')) assert.equal(entries.filter(entry => batches.filter(batch=>batch.batchId.startsWith('pilot-')).some(batch=>batch.questions.some(question=>question.id===entry.id))).length,30,'All 30 pilot questions require independent approval');
+const documented = await applyQuizAudit(approvedEntries, sources, articleIds);
+const entries = await applyTeachingReview(documented, sources);
+if (process.argv.includes('--pilot')) assert.equal(documented.filter(entry => batches.filter(batch=>batch.batchId.startsWith('pilot-')).some(batch=>batch.questions.some(question=>question.id===entry.id))).length,30,'All 30 pilot questions require independent approval');
 const articleSourceIds = {};
-for (const entry of entries) articleSourceIds[entry.articleId] = [...new Set([...(articleSourceIds[entry.articleId] ?? []), ...entry.sourceIds])];
-const used = new Set(entries.flatMap(entry=>entry.sourceIds));
+for (const entry of [...documented, ...entries]) articleSourceIds[entry.articleId] = [...new Set([...(articleSourceIds[entry.articleId] ?? []), ...entry.sourceIds])];
+const used = new Set(Object.values(articleSourceIds).flat());
 const publicSources = [...used].sort().map(id => {
   const source = sources.get(id);
   const {title,organization,url,verifiedAt,author,published,passage,access,documentKind,limitation} = source;
@@ -65,26 +66,30 @@ assert(new Set(retiredIds).size === retiredIds.length && retiredIds.every(id=>in
 const additions = entries.filter(entry=>!legacyIds.has(entry.id));
 const revisions = entries.filter(entry=>legacyIds.has(entry.id));
 assert(entries.every(entry=>!retiredIds.includes(entry.id)), 'A retired question cannot also be approved for activation');
-if (selection) assert.equal(entries.length,selection.selected.length,'Every selected question must have an unchanged independent approval');
+if (selection) assert.equal(approvedEntries.length,selection.selected.length,'Every selected baseline question requires independent approval');
+const playable = new Set(entries.map(entry => entry.id));
+const suspendedIds = approvedEntries.filter(entry => !playable.has(entry.id)).map(entry => entry.id);
+const activeMetadata = metadata.filter(item => playable.has(item.id));
 const activeCount = selection ? entries.length : initial.length - retiredIds.length + additions.length;
 assert(activeCount <= target, `Integration would exceed the requested ${target} questions`);
-const revisionDate = entries === approvedEntries ? '2026-11-17' : '2026-11-19';
+const revisionDate = entries === approvedEntries ? '2026-11-17' : (await read('docs/quiz-audit-2026-11-27/release.json')).date;
 const revision = `${revisionDate}.hemp${activeCount}.${hash({entries,retiredIds,publicSources}).slice(0,12)}`;
 const validatedActive = additions.length + revisions.length;
-const countBy = key => Object.fromEntries([...new Set(metadata.map(item=>item[key]))].sort().map(value=>[value,metadata.filter(item=>item[key]===value).length]));
+const countBy = key => Object.fromEntries([...new Set(activeMetadata.map(item=>item[key]))].sort().map(value=>[value,activeMetadata.filter(item=>item[key]===value).length]));
 const levelCounts = Object.fromEntries([1,2,3,4].map(level=>[level,entries.filter(entry=>entry.level===level).length]));
-const retained = metadata.filter(item=>item.legacyAction==='retain').length;
-const corrected = metadata.filter(item=>item.legacyAction==='correct').length;
-const legacyAwaitingValidation = selection ? selection.selected.filter(item=>legacyIds.has(item.id)).length-revisions.length : initial.length-retiredIds.length-revisions.length;
-const scopeReport = selection ? {selectionRevision:selection.revision,domainQuotas:selection.quotas,domainCounts:countBy('domain'),excludedByScope:selection.excluded.length} : {};
-await save('src/lib/kanab-quest-hemp-quiz-additions.json', {questions:additions,revisions,retiredIds,...(selection ? {activeIds:entries.map(entry=>entry.id)} : {})});
+const retained = activeMetadata.filter(item=>item.legacyAction==='retain').length;
+const corrected = activeMetadata.filter(item=>item.legacyAction==='correct').length;
+const legacyAwaitingValidation = selection ? selection.selected.filter(item=>legacyIds.has(item.id) && playable.has(item.id)).length-revisions.length : initial.length-retiredIds.length-revisions.length;
+const scopeReport = selection ? {selectionRevision:selection.revision,domainQuotas:selection.quotas,domainCounts:countBy('domain'),excludedByScope:selection.excluded.length,suspendedIds} : {};
+await save('src/lib/kanab-quest-hemp-quiz-additions.json', {questions:additions,revisions,retiredIds,...(selection ? {activeIds:entries.map(entry=>entry.id),suspendedIds} : {})});
 await save('src/lib/kanab-quest-hemp-quiz-public-sources.json', {sources:publicSources,articleSourceIds});
 await save('src/lib/kanab-quest-hemp-quiz-release.json', {activeCount,revision});
 await save(`${root}/integrated-editorial.json`,metadata);
 await save(`${root}/legacy-validation.json`,approvedEntries.filter(entry=>legacyIds.has(entry.id)).map(entry=>({id:entry.id,status:'approved',runtimeHash:runtimeHash(entry),reviewer:metadata.find(item=>item.id===entry.id).reviewer})));
-await save(`${root}/integration.json`,{target,activeCount,validatedActive,approvedAdditions:additions.length,validatedLegacy:revisions.length,retained,corrected,retired:retiredIds.length,legacyAwaitingValidation,remainingValidatedToTarget:target-validatedActive,validatedCategoryCounts:countBy('category'),validatedLevelCounts:levelCounts,...scopeReport,legacyValidation:'See legacy-validation.json; historical membership does not imply fresh validation.',revision,deployed:false,remoteDatabaseWritten:false});
+await save(`${root}/integration.json`,{target,activeCount,validatedActive,approvedAdditions:additions.length,validatedLegacy:revisions.length,retained,corrected,retired:retiredIds.length,legacyAwaitingValidation,remainingValidatedToTarget:target-validatedActive-suspendedIds.length,validatedCategoryCounts:countBy('category'),validatedLevelCounts:levelCounts,...scopeReport,legacyValidation:'See legacy-validation.json; historical membership does not imply fresh validation.',revision,deployed:false,remoteDatabaseWritten:false});
 const checkpointPath = `${root}/progress.json`;
-if (existsSync(checkpointPath)) {
+// This checkpoint describes delivery against the November 17 quotas.
+if (existsSync(checkpointPath) && !suspendedIds.length) {
   const checkpoint = await read(checkpointPath);
   await save(checkpointPath,{...checkpoint,target,newValidated:additions.length,validatedLegacy:revisions.length,validatedActive,activeCount,legacyAwaitingValidation,remainingValidatedToTarget:target-validatedActive,retained,corrected,retired:retiredIds.length,...scopeReport,evidence:{...checkpoint.evidence,editorial:`${validatedActive} approved: ${additions.length} new, ${retained} retained and ${corrected} corrected legacy questions; exact question/source hashes checked`}});
 }
@@ -102,7 +107,7 @@ if (existsSync(auditPath)) {
   const legacyReview = existsSync(legacyReviewPath) ? await read(legacyReviewPath) : {items:[]};
   const reviewed = new Map(legacyReview.items.map(item=>[item.id,item]));
   const validated = new Set(revisions.map(entry=>entry.id));
-  const queue = audit.filter(item=>!validated.has(item.id) && !retiredIds.includes(item.id) && !selection?.excludedById.has(item.id)).map(item=>{
+  const queue = audit.filter(item=>!suspendedIds.includes(item.id) && !validated.has(item.id) && !retiredIds.includes(item.id) && !selection?.excludedById.has(item.id)).map(item=>{
     const decision = reviewed.get(item.id);
     return {id:item.id,topicId:item.topicId,initialAction:item.action,currentDecision:decision?.status ?? 'not-reviewed',reason:decision?.comment ?? item.reason,identityImpact:item.identityImpact,assignedBatch:batches.find(batch=>batch.questions.some(question=>question.id===item.id))?.batchId ?? null};
   });

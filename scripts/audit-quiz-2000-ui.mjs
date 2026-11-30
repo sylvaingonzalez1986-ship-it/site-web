@@ -5,9 +5,11 @@ import puppeteer from 'puppeteer-core';
 import {Launcher} from 'chrome-launcher';
 import {authorModule} from './audit-school-scenarios.mjs';
 import {createTournamentFixture,tournamentFixtureOwner} from './school-tournament-fixture.mjs';
+const teachingAudit=process.argv.includes('--teaching-audit');
 const editorialAudit=process.argv.includes('--editorial-audit');
-const out=editorialAudit?'output/quiz-audit-2026-11-19/ui':process.argv.includes('--rebalance')?'output/quiz-rebalance-2026-11-17/ui':'output/quiz-2000/ui'; await mkdir(out,{recursive:true});
-const fixture=await createTournamentFixture({now:'2026-11-22T12:00:00+01:00'}),owner=tournamentFixtureOwner(1),checks=[],errors=[];
+const out=teachingAudit?'output/quiz-audit-2026-11-27/ui':editorialAudit?'output/quiz-audit-2026-11-19/ui':process.argv.includes('--rebalance')?'output/quiz-rebalance-2026-11-17/ui':'output/quiz-2000/ui'; await mkdir(out,{recursive:true});
+// Reopen a room from the audited edition and verify its original, timed first question.
+const fixture=await createTournamentFixture({now:'2026-11-22T12:00:00+01:00',legacy:true}),owner=tournamentFixtureOwner(1),checks=[],errors=[];
 const {createKqSchoolTournamentPlan}=await authorModule('kanab-quest-school-tournament-server.ts');
 const {HEMP_QUIZ_BANK_SIZE}=await authorModule('kanab-quest-hemp-quiz-meta.ts');
 let plan;
@@ -17,9 +19,17 @@ if(editorialAudit){
  const content=await readFile('docs/quiz-audit-2026-11-19/prevention.jsonl','utf8');
  for(const row of content.trim().split(/\r?\n/).map(JSON.parse)) if(row.patch.prompt&&row.patch.options&&row.after===1)audited.set(row.id,row.patch);
 }
+if(teachingAudit){
+ const rows=JSON.parse(await readFile('docs/quiz-audit-2026-11-27/prevention-patches.json','utf8'));
+ const bank=await authorModule('kanab-quest-hemp-quiz-bank.ts');
+ for(const row of rows){
+  const entry=bank.HEMP_QUIZ_BANK.find(entry=>entry.id===row.id && entry.level===1);
+  if(entry && row.patch.options) audited.set(entry.id,{...entry,...row.patch});
+ }
+}
 for(let seed=0;seed<2000;seed++){
  const candidate=createKqSchoolTournamentPlan('quiz-2000-ui-'+seed),first=candidate.questions[0].question;
- if(editorialAudit?audited.has(first.id):first.id.startsWith(prefix)){plan=candidate;break;}
+ if((editorialAudit||teachingAudit)?audited.has(first.id):first.id.startsWith(prefix)){plan=candidate;break;}
 }
 assert(plan,'An independently reviewed new question must be reachable in the opening stage');
 let browser;
@@ -53,7 +63,7 @@ try{
  assert.equal(snapshot.room.players.filter(p=>p.isBot).length,3);
  assert(!JSON.stringify(snapshot).includes('correctOptionId'));
  checks.push('Actual SQL tournament draws a reviewed new question with three bots; answer remains private');
- if(editorialAudit){
+ if(editorialAudit||teachingAudit){
   const patch=audited.get(snapshot.room.question.id);
   assert.equal(await page.$eval('[data-tournament-question] h3',el=>el.textContent),patch.prompt);
   const labels=await page.$$eval('[data-tournament-answer] > span:last-child',els=>els.map(el=>el.textContent));

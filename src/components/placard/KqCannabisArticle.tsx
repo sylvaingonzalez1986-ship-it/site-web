@@ -8,6 +8,8 @@ import styles from "./KqCannabisArticle.module.css";
 import { KqTerpeneArticleCard } from './KqTerpeneCards';
 import { KqPrintedArt } from './KqPrintedArt';
 import { cannabisArticleReferences } from '@/lib/kanab-quest-cannabis-citations';
+import { FORMATION_PRACTICE } from '@/lib/kanab-quest-formation-practice';
+import { KqFormationPractice } from './KqFormationPractice';
 
 export type KqCannabisArticleProps = {
   article: CannabisReferenceArticle;
@@ -27,6 +29,7 @@ export function KqCannabisArticle({ article, sources, relatedArticles, topic, on
   const sectionId = (id: string) => `cannabis-${article.id}-${id}`;
   const { references, numbers } = cannabisArticleReferences(article, sources);
   const related = relatedArticles.filter(item => item.id !== article.id);
+  const practice = Object.hasOwn(FORMATION_PRACTICE, article.id) ? FORMATION_PRACTICE[article.id] : undefined;
   const showImage = !article.diagram || Boolean(article.image.kind);
   const showInfobox = showImage || Boolean(article.facts?.length);
   useEffect(() => {
@@ -61,6 +64,7 @@ export function KqCannabisArticle({ article, sources, relatedArticles, topic, on
   }
   const contents = <nav aria-label="Sommaire de l’article"><ol>
     {article.sections.map(section => <li key={section.id}><a href={`#${sectionId(section.id)}`}>{section.title}</a></li>)}
+    {practice ? <li><a href={`#${sectionId('practice')}`}>S’entraîner</a></li> : null}
     {related.length ? <li><a href={`#${sectionId("related")}`}>Articles connexes</a></li> : null}
     <li><a href={`#${sectionId("references")}`}>Références</a></li>
   </ol></nav>;
@@ -108,6 +112,8 @@ export function KqCannabisArticle({ article, sources, relatedArticles, topic, on
             {section.details.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}{index === section.details!.paragraphs.length - 1 ? referenceLinks(section.details!.sourceIds) : null}</p>)}
           </details> : null}
         </section>{section.id === diagramAfter || section.anchorIds?.includes(diagramAfter || '') ? diagramFigure : null}</Fragment>)}
+        {practice ? <KqFormationPractice id={sectionId('practice')} questions={practice} sources={references}
+          sectionHref={id => `#${sectionId(id)}`}/> : null}
         {related.length ? <section id={sectionId("related")} className={styles.related}><h3>Articles connexes</h3><ul>{related.map(item => <li key={item.id}><a href={articleHref(item.id)} onClick={event => openArticle(event, item.id)}>{item.title}</a></li>)}</ul></section> : null}
         <section id={sectionId("references")} className={styles.references} aria-labelledby={sectionId("references-title")}>
           <h3 id={sectionId("references-title")}>Références</h3>

@@ -4,9 +4,12 @@ import {readFile} from 'node:fs/promises';
 import {authorModule} from './audit-school-scenarios.mjs';
 
 export const tournamentFixtureOwner=slot=>`00000000-0000-4000-8000-${String(slot).padStart(12,'0')}`;
-export async function createTournamentFixture({seedReplays=false,now=null}={}){
- const db=new PGlite();
- await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS; CREATE SCHEMA auth; CREATE TABLE auth.users(id UUID PRIMARY KEY); CREATE TABLE public.contest_profiles(customer_id UUID PRIMARY KEY,pseudo TEXT);');
+export async function createTournamentFixture({seedReplays=false,now=null,legacy=false,database=null}={}){
+ const db=database??new PGlite();
+ await db.exec(`DO $$ BEGIN CREATE ROLE "anon"; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+ DO $$ BEGIN CREATE ROLE "authenticated"; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+ DO $$ BEGIN CREATE ROLE "service_role" BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+ CREATE SCHEMA auth; CREATE TABLE auth.users(id UUID PRIMARY KEY); CREATE TABLE public.contest_profiles(customer_id UUID PRIMARY KEY,pseudo TEXT);`);
  const names=['Camille','Loïc','Maëlle','Yann','Nolwenn','Arthur','Lou','Robin'];
  for(let index=0;index<names.length;index++){
   const id=tournamentFixtureOwner(index+1);
@@ -26,6 +29,7 @@ export async function createTournamentFixture({seedReplays=false,now=null}={}){
  ON CONFLICT(jobname) DO UPDATE SET schedule=EXCLUDED.schedule,command=EXCLUDED.command RETURNING jobid INTO result; RETURN result; END $$;`);
  const weeklySql=await readFile('supabase/migrations/20261114000400_kq_school_tournament_weekly_champion.sql','utf8');
  await db.exec(weeklySql.replace('CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;',''));
+ await db.exec(await readFile('supabase/migrations/20261127000100_kq_school_quiz_show.sql','utf8'));
  // This clock replacement exists only in this isolated in-memory fixture.
  // Production has no client clock parameter or calendar bypass.
  const setTime=async instant=>{
@@ -36,7 +40,7 @@ export async function createTournamentFixture({seedReplays=false,now=null}={}){
  };
  if(now!==null)await setTime(now);
  const tournamentModule=await authorModule('kanab-quest-school-tournament-server.ts');
- const factory=tournamentModule.createKqSchoolTournamentPlan;
+ const factory=legacy?tournamentModule.createKqSchoolTournamentPlan:tournamentModule.createKqSchoolQuizShowPlan;
  if(typeof factory!=='function')throw new Error('Tournament plan factory missing');
  const {DEFAULT_CHANVRIER_APPEARANCE}=await authorModule('arena-chanvrier.ts');
  const appearances=[
@@ -66,6 +70,7 @@ export async function createTournamentFixture({seedReplays=false,now=null}={}){
   }
  }
  const {getKqTournamentBot}=await authorModule('kanab-quest-school-tournament-bots.ts');
+ const {projectKqSchoolTournamentSnapshot}=await authorModule('kanab-quest-school-tournament-snapshot.ts');
  const addAvatar=person=>person?{...person,avatar:person.isBot?getKqTournamentBot(person.botCode)?.avatar||null:avatars.get(person.userId)||null}:null;
  const present=snapshot=>({...snapshot,champion:addAvatar(snapshot.champion),leaderboard:snapshot.leaderboard.map(addAvatar),weeklyLeaderboard:snapshot.weeklyLeaderboard.map(addAvatar),room:snapshot.room?{...snapshot.room,championTarget:addAvatar(snapshot.room.championTarget),players:snapshot.room.players.map(addAvatar)}:null});
  return {db,setTime,async request(method,input,owner){
@@ -73,11 +78,11 @@ export async function createTournamentFixture({seedReplays=false,now=null}={}){
    const command=method==='GET'?null:input;
    const plan=command?.action==='join'?factory():null;
    const result=await db.query('SELECT public.rpc_kq_school_tournament($1,$2,$3) AS snapshot',[owner,command,plan]);
-   return {status:200,body:present(result.rows[0].snapshot)};
+   return {status:200,body:present(projectKqSchoolTournamentSnapshot(result.rows[0].snapshot,owner))};
   }catch(error){
    const code=/\b(school_tournament_[a-z_]+)\b/.exec(error.message)?.[1];
    if(!code)throw error;
    return {status:code.includes('invalid')?400:409,body:{error:'Cette action ne correspond plus au tournoi. Retrouve le plateau enregistré.',code}};
   }
- },close:()=>db.close()};
+ },close:()=>database?Promise.resolve():db.close()};
 }

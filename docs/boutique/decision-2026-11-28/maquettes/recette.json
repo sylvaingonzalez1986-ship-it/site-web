@@ -1,0 +1,574 @@
+{
+  "browser": "Chrome/158.0.8127.37",
+  "date": "2026-11-28",
+  "observations": [
+    {
+      "width": 320,
+      "height": 700,
+      "mobileEmulation": true,
+      "market": {
+        "viewport": 320,
+        "document": 320,
+        "firstVisualTop": 377,
+        "firstVisualHeight": 105,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / g",
+            "bottom": 650
+          },
+          {
+            "text": "5,00 € / g",
+            "bottom": 650
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/pineapple-mimosa-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/sour-space-candy-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/lemon-flambe-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "detail": {
+        "viewport": 320,
+        "document": 320,
+        "firstVisualTop": 308,
+        "firstVisualHeight": 166,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 293
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 750
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "checkout": {
+        "viewport": 320,
+        "document": 320,
+        "firstVisualTop": 308,
+        "firstVisualHeight": 166,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": -85
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 372
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "explicitDelta": 0,
+      "browserDelta": 0,
+      "paginationDelta": 0
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "mobileEmulation": true,
+      "market": {
+        "viewport": 360,
+        "document": 360,
+        "firstVisualTop": 359,
+        "firstVisualHeight": 120,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / g",
+            "bottom": 627
+          },
+          {
+            "text": "5,00 € / g",
+            "bottom": 627
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/pineapple-mimosa-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/sour-space-candy-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/lemon-flambe-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "detail": {
+        "viewport": 360,
+        "document": 360,
+        "firstVisualTop": 308,
+        "firstVisualHeight": 189,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 293
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 773
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "checkout": {
+        "viewport": 360,
+        "document": 360,
+        "firstVisualTop": 308,
+        "firstVisualHeight": 189,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 263
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 743
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "explicitDelta": 0,
+      "browserDelta": 0,
+      "paginationDelta": 0
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "mobileEmulation": true,
+      "market": {
+        "viewport": 390,
+        "document": 390,
+        "firstVisualTop": 359,
+        "firstVisualHeight": 131,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / g",
+            "bottom": 639
+          },
+          {
+            "text": "5,00 € / g",
+            "bottom": 639
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/pineapple-mimosa-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/sour-space-candy-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/lemon-flambe-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "detail": {
+        "viewport": 390,
+        "document": 390,
+        "firstVisualTop": 310,
+        "firstVisualHeight": 206,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 295
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 792
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "checkout": {
+        "viewport": 390,
+        "document": 390,
+        "firstVisualTop": 310,
+        "firstVisualHeight": 206,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 290
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 787
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "explicitDelta": 0,
+      "browserDelta": 0,
+      "paginationDelta": 0,
+      "extraStates": [
+        "filtres et producteur choisis dans le panneau, puis fiche apparentée avec retour",
+        "vide réinitialisé",
+        "en rupture",
+        "erreur avec reprise",
+        "chargement puis catalogue",
+        "nouvel onglet avec ancre",
+        "zoom clavier et retour du focus"
+      ]
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "mobileEmulation": true,
+      "market": {
+        "viewport": 430,
+        "document": 430,
+        "firstVisualTop": 358,
+        "firstVisualHeight": 146,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / g",
+            "bottom": 656
+          },
+          {
+            "text": "5,00 € / g",
+            "bottom": 656
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/pineapple-mimosa-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/sour-space-candy-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/lemon-flambe-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "detail": {
+        "viewport": 430,
+        "document": 430,
+        "firstVisualTop": 315,
+        "firstVisualHeight": 229,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 300
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 819
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "checkout": {
+        "viewport": 430,
+        "document": 430,
+        "firstVisualTop": 315,
+        "firstVisualHeight": 229,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 300
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 819
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "explicitDelta": 0,
+      "browserDelta": 0,
+      "paginationDelta": 0
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "mobileEmulation": false,
+      "market": {
+        "viewport": 768,
+        "document": 768,
+        "firstVisualTop": 376,
+        "firstVisualHeight": 168,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / g",
+            "bottom": 765
+          },
+          {
+            "text": "5,00 € / g",
+            "bottom": 765
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/pineapple-mimosa-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/sour-space-candy-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/lemon-flambe-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "detail": {
+        "viewport": 768,
+        "document": 768,
+        "firstVisualTop": 346,
+        "firstVisualHeight": 405,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 331
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 1005
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "checkout": {
+        "viewport": 768,
+        "document": 768,
+        "firstVisualTop": 346,
+        "firstVisualHeight": 405,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 293
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 967
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "explicitDelta": 0,
+      "browserDelta": 0,
+      "paginationDelta": 0
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "mobileEmulation": false,
+      "market": {
+        "viewport": 1440,
+        "document": 1440,
+        "firstVisualTop": 435,
+        "firstVisualHeight": 201,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / g",
+            "bottom": 826
+          },
+          {
+            "text": "5,00 € / g",
+            "bottom": 826
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/pineapple-mimosa-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/sour-space-candy-card.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/lemon-flambe-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "detail": {
+        "viewport": 1440,
+        "document": 1440,
+        "firstVisualTop": 172,
+        "firstVisualHeight": 452,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 362
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 623
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "checkout": {
+        "viewport": 1440,
+        "document": 1440,
+        "firstVisualTop": 172,
+        "firstVisualHeight": 452,
+        "primaryVisible": [
+          {
+            "text": "4,00 € / gTTC · Prix fixe dès 1 gEn stock",
+            "bottom": 362
+          },
+          {
+            "text": "Ajouter au panier",
+            "bottom": 623
+          }
+        ],
+        "imagesInView": [
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-detail.webp"
+          },
+          {
+            "loaded": true,
+            "url": "assets/cake-brulee-card.webp"
+          }
+        ],
+        "fonts": true
+      },
+      "explicitDelta": 0,
+      "browserDelta": 0,
+      "paginationDelta": 0
+    }
+  ],
+  "errors": []
+}

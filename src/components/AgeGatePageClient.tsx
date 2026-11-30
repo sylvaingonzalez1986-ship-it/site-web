@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { sanitizeNextPath } from "@/lib/safe-next-path";
 import styles from "@/components/FirstVisitExperience.module.css";
@@ -15,6 +15,11 @@ export function AgeGatePageClient({ nextPathParam }: AgeGatePageClientProps) {
   const [denied, setDenied] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const refusalHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (denied) refusalHeading.current?.focus();
+  }, [denied]);
 
   const confirmMajority = async () => {
     setLoading(true);
@@ -87,11 +92,11 @@ export function AgeGatePageClient({ nextPathParam }: AgeGatePageClientProps) {
             </>
           ) : (
             <div className={`${styles.notice} mt-6`} data-ui-shape="panel">
-              <p className="font-semibold text-ink">
-                Ce site est reserve aux personnes majeures.
-              </p>
+              <h2 ref={refusalHeading} tabIndex={-1} className="font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-4">
+                Ce site est réservé aux personnes majeures.
+              </h2>
               <p className="mt-2 text-sm text-charcoal">
-                Vous ne pouvez pas acceder au contenu CBD tant que vous n&apos;avez pas l&apos;age legal.
+                Vous ne pouvez pas accéder au contenu CBD tant que vous n&apos;avez pas l&apos;âge légal.
               </p>
             </div>
           )}

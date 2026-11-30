@@ -6,6 +6,7 @@ import {
   updateOrderPaymentByVivaOrderCodeByBackend,
 } from "@/lib/order-backend";
 import { processPaidOrder } from "@/lib/order-paid-effects";
+import { recordVerifiedVivaRefund } from "@/lib/order-refund";
 import { logAuditEvent } from "@/lib/audit-log";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
 import {
@@ -173,7 +174,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, ignored: true, reason: "support_source" });
   }
   const paymentState = determinePaymentState(parsed);
-  if (!paymentState) {
+  const isRefund = parsed.eventTypeId === 1797;
+  if (!paymentState && !isRefund) {
     return NextResponse.json(
       { ok: true, ignored: true, reason: "event_not_supported" },
       { status: 200 },
@@ -188,7 +190,7 @@ export async function POST(request: Request) {
     console.error("Viva webhook configuration error:", config.configurationError);
     return NextResponse.json({ error: "Webhook Viva indisponible." }, { status: 503 });
   }
-  if (parsed.sourceCode && parsed.sourceCode !== config.sourceCode) {
+  if (!isRefund && parsed.sourceCode && parsed.sourceCode !== config.sourceCode) {
     return NextResponse.json({ error: "SourceCode webhook invalide." }, { status: 403 });
   }
 
@@ -196,6 +198,16 @@ export async function POST(request: Request) {
   if (!order) {
     // Returning a retryable status avoids permanently losing an early provider callback.
     return NextResponse.json({ error: "Commande pas encore disponible." }, { status: 503 });
+  }
+
+  if (isRefund) {
+    try {
+      await recordVerifiedVivaRefund(config, order, parsed.transactionId);
+      return NextResponse.json({ ok: true });
+    } catch {
+      logAuditEvent({ eventType: "viva_webhook_verification_failed", ip, metadata: { orderId: order.id } });
+      return NextResponse.json({ error: "Remboursement à rapprocher." }, { status: 503 });
+    }
   }
 
   let verified;

@@ -1,11 +1,12 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { MousePointer2, Move, Scaling } from "lucide-react";
-import { doKqWarehouseZonesOverlap, type KqWarehouseState, type KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
+import { doKqWarehouseZonesOverlap, type KqWarehousePartition, type KqWarehouseState, type KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
 import type { getKqWarehouseAirCoverage, getKqWarehouseAirPlacements, KqWarehouseAirPlacement } from "@/lib/kanab-quest-warehouse-air";
 import { getKqWarehouseStationEntrance, type getKqWarehouseStationCoverage, type KqWarehouseStationPlacement } from "@/lib/kanab-quest-warehouse-stations";
 import type { WarehouseSpatialLayout } from "@/lib/kanab-quest-warehouse-spatial";
 import type { KqWarehouseHandlingCode } from "@/lib/kanab-quest-warehouse-handling";
 import type { KqWarehouseCamera } from "@/lib/kanab-quest-warehouse-security";
+import type { KqContextSelection } from "./KqContextArc";
 import styles from "./KqGrowRoom.module.css";
 
 export type RoomPoint = { x: number; y: number };
@@ -31,6 +32,16 @@ export type KqGrowRoomWarehouseEditor = {
   placingBuddie?: boolean;
   buddieDrop?: { zoneId: string | null; allowed: boolean } | null;
   interactionHint?: string;
+  contextSelection?: KqContextSelection | null;
+  onSelectFloor?: (point: RoomPoint) => void;
+  fixtureCell?: RoomPoint | null;
+  placementOrigin?: RoomPoint | null;
+  partitionPreview?: KqWarehousePartition;
+  partitionError?: string;
+  placementControls?: ReactNode;
+  linkedStationId?: string | null;
+  locateZone?: { id: string; sequence: number } | null;
+  rotateZone?: { id: string; sequence: number } | null;
   handlingTarget?: { id: string; code: KqWarehouseHandlingCode; initialCell?: RoomPoint };
   previewHandling?: (point: RoomPoint) => string | undefined;
   onMoveHandling?: (code: string) => void;
@@ -56,6 +67,7 @@ export type KqGrowRoomWarehouseEditor = {
   cleaningPlayer?: boolean;
   cleaningStartedAt?: string;
   irrigationPreparing?: string;
+  irrigationInjectorIds?: readonly string[];
   onOpenZoneMenu: (id: string) => void;
   onDrawZone: (start: RoomPoint, end: RoomPoint, kind: ZoneKind) => boolean;
   onTransformZone: (id: string, patch: Rectangle) => boolean;
@@ -81,6 +93,11 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
   const [anchor, setAnchor] = useState<RoomPoint | null>(null);
   const [cursor, setCursor] = useState<RoomPoint | null>(null);
   const [pointerPreview, setPointerPreview] = useState<Rectangle | null>(null);
+  const [pending, setPending] = useState<
+    { kind: "draw"; start: RoomPoint; end: RoomPoint; zoneKind: ZoneKind }
+    | { kind: "move" | "resize"; id: string; rectangle: Rectangle }
+    | null
+  >(null);
   const [notice, setNotice] = useState("");
   const gesture = useRef<Gesture | null>(null);
   const zones = [...plan.zones, ...(plan.serviceZones ?? [])];
@@ -92,18 +109,30 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
   const activeTool = drawing ? "draw" : transformDisabled ? "inspect" : tool;
   const cellEquipment = editor?.airTarget ?? editor?.stationTarget ?? editor?.handlingTarget;
   const mount = editor?.airTarget?.mount;
-  const mode = cellEquipment ? `${cellEquipment.id}:${mount?.face ?? ""}:${mount?.partitionId ?? ""}` : editor?.placementCode;
+  const mode = cellEquipment ? `${cellEquipment.id}:${mount?.face ?? ""}:${mount?.partitionId ?? ""}`
+    : `${editor?.placementCode ?? ""}:${selected?.id ?? ""}`;
   const [previousMode, setPreviousMode] = useState(mode);
+  const [previousRotation, setPreviousRotation] = useState(0);
   if (previousMode !== mode) {
     setPreviousMode(mode);
     setNotice("");
     setAnchor(null);
+    setPending(null);
     const moving = [...(editor?.airPlacements ?? []), ...(plan.stationPlacements ?? [])].find(item => item.id === cellEquipment?.id);
     const entrance = editor?.stationTarget?.code === "SIM-HYGIENE-03"
       ? getKqWarehouseStationEntrance({ columns: layout.width, rows: layout.depth }) : null;
-    setCursor(cellEquipment?.initialCell ?? (moving ? { x: moving.x, y: moving.y } : entrance ?? (cellEquipment ? { x: 0, y: 0 } : null)));
+    setCursor(cellEquipment?.initialCell ?? (moving ? { x: moving.x, y: moving.y } : entrance ?? editor?.placementOrigin ?? null));
     setPointerPreview(null);
     setTool("inspect");
+  }
+  const rotation = editor?.rotateZone;
+  if (rotation && rotation.sequence !== previousRotation) {
+    setPreviousRotation(rotation.sequence);
+    if (selected?.id === rotation.id && !transformDisabled && selected.width !== selected.height) {
+      setTool("move");
+      setNotice("");
+      setPending({ kind: "move", id: selected.id, rectangle: { x: selected.x, y: selected.y, width: selected.height, height: selected.width } });
+    }
   }
   const cell = (point: RoomPoint) => ({ x: clamp(Math.floor(point.x), layout.width - 1), y: clamp(Math.floor(point.y), layout.depth - 1) });
   const inside = (point: RoomPoint) => point.x >= 0 && point.x < layout.width && point.y >= 0 && point.y < layout.depth;
@@ -132,39 +161,38 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
   function chooseTool(next: Tool) {
     clearGesture();
     setNotice("");
+    setPending(null);
     setTool(next);
   }
   function cancel() {
     chooseTool("inspect");
     editor?.onCancel?.();
   }
-  function commitDraw(start: RoomPoint, end: RoomPoint) {
+  function stageDraw(start: RoomPoint, end: RoomPoint) {
     if (!editor || !drawing) return;
     clearGesture();
     const target = start.x === end.x && start.y === end.y ? zoneAt(start) : undefined;
-    if (target && editor.onTargetZone) {
-      if (!editor.onTargetZone(target.id)) setNotice("Choisis une zone disponible du même type ou une case libre.");
-      return;
-    }
-    if (overlaps(rectangleBetween(start, end))) {
-      setNotice("Le tracé chevauche une zone ou une paroi.");
-      return;
-    }
-    editor.onDrawZone(start, end, drawing);
+    if (target && !editor.targetZoneIds?.includes(target.id)) setNotice("Choisis une zone disponible du même type ou une case libre.");
+    else setNotice("");
+    setPending({ kind: "draw", start, end, zoneKind: drawing });
   }
-  function commitTransform(rectangle: Rectangle) {
+  function stageTransform(rectangle: Rectangle) {
     if (!editor || transformDisabled || !selected || sameRectangle(rectangle, selected)) return;
-    if (overlaps(rectangle, selected.id)) {
-      setNotice("Le nouvel emplacement chevauche une zone ou une paroi.");
-      return;
-    }
-    if (editor.onTransformZone(selected.id, rectangle)) {
-      setNotice(activeTool === "move" ? "Zone déplacée. Enregistre pour confirmer." : "Surface modifiée. Vérifie le devis.");
+    if (activeTool !== "move" && activeTool !== "resize") return;
+    setPending({ kind: activeTool, id: selected.id, rectangle });
+  }
+  function confirm() {
+    if (!editor || !pending || !valid || disabled) return;
+    if (pending.kind === "draw") {
+      const target = pending.start.x === pending.end.x && pending.start.y === pending.end.y ? zoneAt(pending.start) : undefined;
+      const success = target ? editor.onTargetZone?.(target.id) : editor.onDrawZone(pending.start, pending.end, pending.zoneKind);
+      if (success) setPending(null);
+    } else if (selected?.id === pending.id && !transformDisabled && editor.onTransformZone(pending.id, pending.rectangle)) {
+      chooseTool("inspect");
     }
   }
   function begin(id: number, screen: RoomPoint, floor: RoomPoint, handle: boolean) {
     const at = { id, floor, screen, moved: false };
-    if (!disabled && cellEquipment && inside(floor)) setCursor(cell(floor));
     if (drawing && inside(floor)) {
       gesture.current = { ...at, kind: "draw", zoneKind: drawing };
       setPointerPreview(rectangleBetween(anchor ?? cell(floor), cell(floor)));
@@ -181,7 +209,7 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
   function movePointer(id: number, screen: RoomPoint, floor: RoomPoint) {
     const current = gesture.current;
     if (!current || current.id !== id) {
-      if (!current && (drawing || cellEquipment) && inside(floor)) {
+      if (!current && !editor?.fixtureCell && (drawing || editor?.onChooseCell) && inside(floor)) {
         const next = cell(floor);
         setCursor(old => old?.x === next.x && old.y === next.y ? old : next);
       }
@@ -205,13 +233,13 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
     const moved = current.moved || Math.hypot(current.screen.x - screen.x, current.screen.y - screen.y) > 5;
     if (current.kind === "draw") {
       const start = cell(current.floor), end = cell(floor);
-      if (inside(floor)) commitDraw(start, end);
+      if (!moved || inside(floor)) stageDraw(anchor ?? start, end);
     } else if (moved) {
-      commitTransform(transform(current.origin, Math.round(floor.x - current.floor.x), Math.round(floor.y - current.floor.y)));
+      stageTransform(transform(current.origin, Math.round(floor.x - current.floor.x), Math.round(floor.y - current.floor.y)));
     }
     return true;
   }
-  const keyboardCell = cursor ?? anchor ?? { x: 0, y: 0 };
+  const keyboardCell = editor?.fixtureCell ?? cursor ?? anchor ?? { x: 0, y: 0 };
   function key(key: string, shift: boolean, inspect: (point: RoomPoint) => void) {
     if (!editor) return false;
     if (key === "Escape") { cancel(); return true; }
@@ -220,35 +248,54 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
     const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
     if (dx || dy) {
       if (activeTool === "inspect" && (!editor.onChooseCell || disabled)) return false;
-      if (selected && (activeTool === "move" || activeTool === "resize")) commitTransform(transform(selected, dx, dy));
-      else setCursor(cell({ x: keyboardCell.x + dx, y: keyboardCell.y + dy }));
+      if (selected && (activeTool === "move" || activeTool === "resize")) {
+        const next = transform(pending && pending.kind !== "draw" ? pending.rectangle : selected, dx, dy);
+        if (sameRectangle(next, selected)) setPending(null);
+        else stageTransform(next);
+      }
+      else {
+        const next = cell({ x: keyboardCell.x + dx, y: keyboardCell.y + dy });
+        if (editor.fixtureCell) editor.onChooseCell?.(next);
+        else setCursor(next);
+      }
       return true;
     }
     if (key !== "Enter" && key !== " ") return false;
     if (drawing) {
-      if (anchor) commitDraw(anchor, keyboardCell);
+      if (anchor) stageDraw(anchor, keyboardCell);
       else { setNotice(""); setAnchor(keyboardCell); }
     } else if (activeTool === "inspect" && selected && !cursor && !editor.onChooseCell) editor.onOpenZoneMenu(selected.id);
     else if (activeTool === "inspect") inspect(keyboardCell);
     return true;
   }
+  const pendingRectangle = pending?.kind === "draw" ? rectangleBetween(pending.start, pending.end) : pending?.rectangle;
   const preview = activeTool === "inspect" ? null : pointerPreview ??
-    (drawing && anchor ? rectangleBetween(anchor, keyboardCell) : null);
-  const cursorRectangle = drawing || cursor && activeTool === "inspect" && editor?.onChooseCell ? rectangleBetween(keyboardCell, keyboardCell) : null;
+    (drawing && anchor ? rectangleBetween(anchor, keyboardCell) : pendingRectangle ?? null);
+  const activeCell = editor?.fixtureCell ?? cursor;
+  const cursorRectangle = drawing || activeCell && activeTool === "inspect" && editor?.onChooseCell
+    ? rectangleBetween(activeCell ?? keyboardCell, activeCell ?? keyboardCell) : null;
   const previewTarget = drawing && preview?.width === 1 && preview.height === 1 ? zoneAt(preview) : undefined;
-  const valid = previewTarget ? !!editor?.targetZoneIds?.includes(previewTarget.id) : !preview || !overlaps(preview, drawing ? undefined : selected?.id);
-  return { activeTool, drawing, disabled, transformDisabled, managing, selected, preview, valid, cursorRectangle, cursor, anchor, notice,
-    chooseTool, cancel, clearGesture, begin, movePointer, end, key, zoneAt, inside };
+  const valid = previewTarget ? !!editor?.targetZoneIds?.includes(previewTarget.id) : !preview ||
+    preview.x + preview.width <= layout.width && preview.y + preview.height <= layout.depth && !overlaps(preview, drawing ? undefined : selected?.id);
+  return { activeTool, drawing, disabled, transformDisabled, managing, selected, preview, valid, cursorRectangle, cursor: activeCell, anchor, notice,
+    pending, confirm, chooseTool, cancel, clearGesture, begin, movePointer, end, key, zoneAt, inside };
 }
 
 export function WarehouseEditControls({ room, focusMap }: { room: ReturnType<typeof useGrowRoomWarehouseEditor>; focusMap: () => void }) {
-  if (!room.managing || !room.selected || room.drawing || room.transformDisabled) return null;
+  const showTools = room.managing && room.selected && !room.drawing && !room.transformDisabled;
+  if (!showTools && !room.pending) return null;
   return <div className={styles.warehouseEditor}>
-    <div className={styles.editorGroup} role="group" aria-label="Outils du plan">
+    {showTools && <div className={styles.editorGroup} role="group" aria-label="Outils du plan">
       {tools.map(({ code, label, name, icon: Icon }) => <button key={code}
         type="button" data-warehouse-tool={code} className={styles.stationChoice} aria-label={name}
           disabled={code !== "inspect" && room.transformDisabled} aria-pressed={room.activeTool === code}
           onClick={() => { room.chooseTool(code); focusMap(); }}><Icon size={15} aria-hidden="true" />{label}</button>)}
-    </div>
+    </div>}
+    {room.pending && <div className={styles.editorGroup} role="group" aria-label="Aperçu de la zone">
+      <button type="button" className={styles.stationChoice} data-warehouse-confirm-zone="" disabled={!room.valid || room.disabled} onClick={room.confirm}>
+        Confirmer au brouillon
+      </button>
+      <button type="button" className={styles.stationChoice} onClick={room.cancel}>Annuler l’aperçu</button>
+    </div>}
   </div>;
 }

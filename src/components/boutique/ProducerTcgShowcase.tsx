@@ -1,20 +1,16 @@
 "use client";
 
-import { useMemo } from "react";
 import type { ShopCardOrigin } from "@/components/ProductCard";
 import { ProducerCarousel } from "@/components/boutique/ProducerCarousel";
 import { ProducerTcgCard } from "@/components/boutique/ProducerTcgCard";
 import { ProducerTcgModal } from "@/components/boutique/ProducerTcgModal";
 import type { Product } from "@/data/products";
 import type { PublicContestProductTastingSummary } from "@/lib/contest-public-api";
-import { rotateProductsForDay } from "@/lib/product-rotation";
 import type { Producer } from "@/types/store";
 
 type ProducerTcgShowcaseProps = {
   producers: Producer[];
-  products: Product[];
-  rotationDay: number;
-  productsByProducerId?: Map<string, Product[]>;
+  productsByProducerId: Map<string, Product[]>;
   addButtonLabel: string;
   lowStockThresholdGrams: number;
   producerPartnerLabel: string;
@@ -28,9 +24,7 @@ type ProducerTcgShowcaseProps = {
 
 export function ProducerTcgShowcase({
   producers,
-  products,
-  rotationDay,
-  productsByProducerId: productsByProducerIdOverride,
+  productsByProducerId,
   addButtonLabel,
   lowStockThresholdGrams,
   producerPartnerLabel,
@@ -41,31 +35,6 @@ export function ProducerTcgShowcase({
   selectedProducerId,
   onSelectProducer,
 }: ProducerTcgShowcaseProps) {
-
-  const groupedProductsByProducerId = useMemo(() => {
-    const grouped = new Map<string, Product[]>();
-
-    for (const product of products) {
-      if (!product.producerId) {
-        continue;
-      }
-
-      const list = grouped.get(product.producerId) ?? [];
-      list.push(product);
-      grouped.set(product.producerId, list);
-    }
-
-    for (const [producerId, producerProducts] of grouped) {
-      grouped.set(
-        producerId,
-        rotateProductsForDay(producerProducts, rotationDay, `producer:${producerId}`),
-      );
-    }
-
-    return grouped;
-  }, [products, rotationDay]);
-
-  const productsByProducerId = productsByProducerIdOverride ?? groupedProductsByProducerId;
 
   if (producers.length === 0) {
     return null;

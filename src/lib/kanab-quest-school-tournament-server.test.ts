@@ -3,7 +3,8 @@ import { createKqSchoolQuestionPlan } from './kanab-quest-school-challenge-serve
 import { HEMP_QUIZ_BANK, HEMP_QUIZ_SOURCES } from './kanab-quest-hemp-quiz-bank';
 import { HEMP_QUIZ_TOPICS } from './kanab-quest-hemp-quiz-meta';
 import type { HempQuizEntry } from './kanab-quest-hemp-quiz-types';
-import { createKqSchoolTournamentPlan } from './kanab-quest-school-tournament-server';
+import { createKqSchoolQuizShowPlan, createKqSchoolTournamentPlan } from './kanab-quest-school-tournament-server';
+import { KQ_SCHOOL_QUALIFICATION_QUESTIONS } from './kanab-quest-school-qualification-bank';
 import { KQ_TOURNAMENT_VERSION } from './kanab-quest-school-tournament';
 
 const legacyEntry = (level: number): HempQuizEntry => ({ ...HEMP_QUIZ_BANK.find(item => item.level === level)!, domain: undefined });
@@ -18,6 +19,20 @@ const classifiedPool = (): HempQuizEntry[] => ([1, 2, 3, 4] as const).flatMap(le
   }))));
 
 describe('private tournament draw', () => {
+  it('balances qualification pairs and lets the first seat see all eight questions across draws', () => {
+    const firstSeat = new Set<string>();
+    for (let index = 0; index < 24; index++) {
+      const plan = createKqSchoolQuizShowPlan(`qualification-${index}`);
+      expect(plan.qualification).toHaveLength(4);
+      expect(new Set(plan.qualification.flat().map(item => item.question.id)).size).toBe(8);
+      for (const pair of plan.qualification) {
+        expect(pair).toHaveLength(2);
+        expect(pair[0].question.theme).not.toBe(pair[1].question.theme);
+      }
+      plan.qualification[0].forEach(item => firstSeat.add(item.question.id));
+    }
+    expect(firstSeat).toEqual(new Set(KQ_SCHOOL_QUALIFICATION_QUESTIONS.map(item => item.id)));
+  });
   it('sends citations without the factual excerpts or extra metadata from the source registry', () => {
     const source = HEMP_QUIZ_SOURCES.values().next().value!;
     const enriched = { ...source, passage: 'private-evidence-sentinel', note: 'private-evidence-sentinel', editorialAnswer: 'private-evidence-sentinel' };
@@ -34,6 +49,7 @@ describe('private tournament draw', () => {
     for (let index = 0; index < 10; index++) {
       const seed = 'tournament-' + index, plan = createKqSchoolTournamentPlan(seed);
       expect(plan.contentVersion).toBe(KQ_TOURNAMENT_VERSION);
+      expect(plan.questions.every(item => /^\d{4}-\d{2}-\d{2}\.hemp\d+\.[a-f0-9]+$/.test(item.question.bankRevision ?? ''))).toBe(true);
       expect(plan.questions).toHaveLength(12);
       expect(new Set(plan.questions.map(item => item.question.id)).size).toBe(12);
       const counts = domainCounts(plan, HEMP_QUIZ_BANK);

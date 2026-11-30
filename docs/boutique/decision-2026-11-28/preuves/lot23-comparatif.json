@@ -1,0 +1,146 @@
+{
+  "date": "2026-11-28",
+  "cible": "http://127.0.0.1:53334",
+  "navigateur": "Chrome/158.0.8127.37",
+  "ecrans": [
+    {
+      "width": 320,
+      "height": 740,
+      "depart": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 45,
+        "y": 361,
+        "gauche": 365,
+        "largeurContenu": 320
+      },
+      "canonique": "/boutique/fleurs-cbd/product-1787247334187",
+      "retourPartage": "/cbd-pas-cher#shop-card-comparison-product-1787247334187",
+      "precedent": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 45,
+        "y": 361,
+        "gauche": 365,
+        "largeurContenu": 320
+      },
+      "retour": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 45,
+        "y": 361,
+        "gauche": 365,
+        "largeurContenu": 320
+      },
+      "apresAutreFiche": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 45,
+        "y": 361,
+        "gauche": 365,
+        "largeurContenu": 320
+      },
+      "nouvelOnglet": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 45,
+        "y": 84,
+        "gauche": 0,
+        "largeurContenu": 320
+      },
+      "autreOnglet": {
+        "focus": true,
+        "bouton": "Small Bud Mix",
+        "x": 45,
+        "y": 361,
+        "gauche": 104,
+        "largeurContenu": 320
+      },
+      "ongletInitial": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 45,
+        "y": 361,
+        "gauche": 365,
+        "largeurContenu": 320
+      },
+      "referenceRetiree": "Fleurs CBD pas chères : comparer le prix au gramme"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "depart": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 47,
+        "y": 413,
+        "gauche": 299,
+        "largeurContenu": 390
+      },
+      "canonique": "/boutique/fleurs-cbd/product-1787247334187",
+      "retourPartage": "/cbd-pas-cher#shop-card-comparison-product-1787247334187",
+      "precedent": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 47,
+        "y": 413,
+        "gauche": 299,
+        "largeurContenu": 390
+      },
+      "retour": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 47,
+        "y": 413,
+        "gauche": 299,
+        "largeurContenu": 390
+      },
+      "apresAutreFiche": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 47,
+        "y": 413,
+        "gauche": 299,
+        "largeurContenu": 390
+      }
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "depart": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 147,
+        "y": 441,
+        "gauche": 0,
+        "largeurContenu": 1440
+      },
+      "canonique": "/boutique/fleurs-cbd/product-1787247334187",
+      "retourPartage": "/cbd-pas-cher#shop-card-comparison-product-1787247334187",
+      "precedent": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 147,
+        "y": 441,
+        "gauche": 0,
+        "largeurContenu": 1440
+      },
+      "retour": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 147,
+        "y": 441,
+        "gauche": 0,
+        "largeurContenu": 1440
+      },
+      "apresAutreFiche": {
+        "focus": true,
+        "bouton": "Caramelo",
+        "x": 147,
+        "y": 441,
+        "gauche": 0,
+        "largeurContenu": 1440
+      }
+    }
+  ]
+}

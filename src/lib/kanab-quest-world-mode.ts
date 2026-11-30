@@ -23,11 +23,13 @@ export function normalizeKqVillageLocation(search: string): string {
   const worlds = params.getAll("world");
   const legacyWorld = worlds.length > 1 || (worlds.length === 1 && worlds[0] !== "3d");
   const movedAccounts = params.get("view") === "treasury" && params.get("pole") === "accounting";
-  if (!legacyWorld && !params.has("room") && !movedAccounts) return search;
+  const retiredDiscussion = params.has("discussion");
+  if (!legacyWorld && !params.has("room") && !movedAccounts && !retiredDiscussion) return search;
+  params.delete("discussion");
   if (legacyWorld) params.set("world", "3d");
   const room = params.get("room");
   if (params.get("view") === "hub" && isIsometricBuilding(room)) {
-    if (!legacyWorld && params.getAll("room").length === 1) return search;
+    if (!legacyWorld && !retiredDiscussion && params.getAll("room").length === 1) return search;
     params.set("room", room);
   } else {
     const view = isIsometricBuilding(room) ? BUILDING_VIEWS[room] : room === "warehouse" ? "workshop" : room === "collection" ? "school" : undefined;

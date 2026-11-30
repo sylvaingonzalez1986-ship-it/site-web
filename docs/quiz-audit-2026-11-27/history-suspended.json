@@ -1,0 +1,212 @@
+[
+  {
+    "id": "hemp-q2-a01-tatanka-hommage",
+    "decision": "désactiver",
+    "reason": "Le nom commémoratif est sourcé par le vendeur. Le niveau 3 repose entièrement sur la mémorisation d’un nom."
+  },
+  {
+    "id": "hemp-q2-a01-critical-cure-collaboration",
+    "decision": "désactiver",
+    "reason": "La collaboration n’est lisible que dans une page de catalogue. Un autre exemple peut faire comprendre les rôles des partenaires."
+  },
+  {
+    "id": "hemp-q2-d-met-accessoire-pieds",
+    "decision": "désactiver",
+    "reason": "Le type d’objet manque de contexte. La datation d’un objet précis n’aide pas à déduire sa fonction."
+  },
+  {
+    "id": "hemp-q2-ra06-granddaddy-purple-ken-estes",
+    "decision": "désactiver",
+    "reason": "Le souvenir d’un nom et d’une date pèse davantage que le rôle historique. On pourrait exploiter l’entretien pour distinguer création et diffusion."
+  },
+  {
+    "id": "hemp-q2-ra06-gsc-cookies-san-francisco",
+    "decision": "désactiver",
+    "reason": "Question de lieu sans indice ni notion à comprendre. Sous ce format, elle répète d’autres quiz de marques californiennes."
+  },
+  {
+    "id": "hemp-q2-rb02-cheech-chong-duo",
+    "decision": "désactiver",
+    "reason": "Le titre et l’année aboutissent au simple rappel du duo. L’item voisin sur le genre exploite le film de façon plus riche."
+  },
+  {
+    "id": "hemp-q2-rb02-waldos-californie",
+    "decision": "désactiver",
+    "reason": "Répète l’origine rapportée par les mêmes témoins après l’exercice sur l’heure du rendez-vous."
+  },
+  {
+    "id": "hemp-q2-rb02-sinclair-lennon-ono",
+    "decision": "désactiver",
+    "reason": "Rappel de noms dans un deuxième exercice sur le même rassemblement, après celui sur son motif."
+  },
+  {
+    "id": "hemp-q2-rb03-gysin-contribution-toklas",
+    "decision": "désactiver",
+    "reason": "Question de rappel d’un contributeur avec distracteurs proches. La compléter avec des rôles autour d’un même livre aiderait à dépasser le nom."
+  },
+  {
+    "id": "hemp-q2-rb03-mccartney-financement-annonce",
+    "decision": "désactiver",
+    "reason": "Le nom précis du financeur ne change pas la compréhension de la campagne. Le sujet est déjà couvert par l’appel."
+  },
+  {
+    "id": "hemp-q2-rb03-pineapple-consommateur-dealer",
+    "decision": "désactiver",
+    "reason": "L’item sur les rôles des personnages ressemble à plusieurs autres résumés de comédies. Son lien pédagogique avec le thème est mince."
+  },
+  {
+    "id": "hemp-q2-rb03-ginsberg-marijuana-hoax",
+    "decision": "désactiver",
+    "reason": "Le titre et le mouvement littéraire conduisent au rappel d’un nom. La correction peut porter utilement sur le contenu du texte."
+  },
+  {
+    "id": "hemp-q2-rb03-freak-brothers-bd",
+    "decision": "désactiver",
+    "reason": "Rappel d’un trio lié à une sous-culture de la bande dessinée. Distinguer davantage sa portée éditoriale."
+  },
+  {
+    "id": "hemp-q2-rb04-how-high-harvard",
+    "decision": "désactiver",
+    "reason": "Détail d’intrigue scolaire à deviner sans avoir vu le film, dans une longue série d’items de même forme."
+  },
+  {
+    "id": "hemp-q2-rb05-lebowski-dude",
+    "decision": "désactiver",
+    "reason": "Le détail d’intrigue sur le bowling et l’homonymie ne teste aucun lien précis avec le cannabis."
+  },
+  {
+    "id": "hemp-q2-rb05-gentlemen-domaine-heritage",
+    "decision": "désactiver",
+    "reason": "Détail de synopsis en série. L’enjeu familial pourrait être traité en comparaison avec un autre genre."
+  },
+  {
+    "id": "hemp-q2-rb05-super-high-me-benson",
+    "decision": "désactiver",
+    "reason": "Seule la notice de programmation révèle le nom. La mention de 16 h 20 ne répond pas à la question."
+  },
+  {
+    "id": "hemp-q2-rb05-willie-snoop-duo",
+    "decision": "désactiver",
+    "reason": "Repère de croisement entre deux genres, mais difficulté fournie surtout par la mémorisation des crédits."
+  },
+  {
+    "id": "hemp-q2-rb06-sublime-smoke-two-joints",
+    "decision": "désactiver",
+    "reason": "La question est surtout un rappel de piste d’album. Déplacer l’intérêt vers la circulation d’une chanson entre scènes."
+  },
+  {
+    "id": "hemp-q2-rb06-toklas-film-sellers",
+    "decision": "désactiver",
+    "reason": "Le retour sur le titre Toklas ne justifie pas une question de casting isolée au niveau 3."
+  },
+  {
+    "id": "hemp-q2-rb06-emerald-triangle-comtes",
+    "decision": "désactiver",
+    "reason": "Le nom de la région et la carte sont utiles, mais réciter trois comtés relève d’une difficulté de mémoire."
+  },
+  {
+    "id": "hemp-q2-rb06-hash-bash-ann-arbor",
+    "decision": "désactiver",
+    "reason": "Le nom d’une ville d’événement est déjà très représenté dans ce rayonnage. Intérêt faible sans contexte des revendications."
+  },
+  {
+    "id": "hemp-q2-rp04-last-prisoner-project-mission",
+    "decision": "désactiver",
+    "reason": "Le nom exact est à mémoriser, mais la mission ressemble à l’intitulé. L’intérêt serait de distinguer réinsertion et réforme générale."
+  },
+  {
+    "id": "hemp-q2-rp05-chemdog-grateful-dead-concert",
+    "decision": "désactiver",
+    "reason": "Le témoignage donne un repère de diffusion culturelle. Le rappel du groupe n’explique aucun élément propre à cette diffusion."
+  },
+  {
+    "id": "hemp-q2-rp05-picasso-paris-hashish-account",
+    "decision": "désactiver",
+    "reason": "Fait biographique isolé relié à un récit indirect. Le choix d’attribution peut être remplacé par une lecture de source plus sûre."
+  },
+  {
+    "id": "hemp-hc-002",
+    "decision": "désactiver",
+    "reason": "Le nom de l’hôtel est un détail peu transférable, avec la même source que plusieurs autres questions du thème."
+  },
+  {
+    "id": "hemp-hc-005",
+    "decision": "désactiver",
+    "reason": "Compléter un titre exact dépend de la mémoire d’un catalogue. Le thème médical fait déjà l’objet de l’item précédent."
+  },
+  {
+    "id": "hemp-hc-011",
+    "decision": "désactiver",
+    "reason": "La carte situe l’étude, mais le nom de la région requiert un rappel isolé dans une longue série Jirzankal."
+  },
+  {
+    "id": "hemp-hc-014",
+    "decision": "désactiver",
+    "reason": "Le nom à rallonge de la bonne option constitue un indice. Le propriétaire précis de l’appartement est déjà évoqué dans les archives du groupe."
+  },
+  {
+    "id": "hemp-hc-015",
+    "decision": "désactiver",
+    "reason": "Le nom de la revue répète la question sur la première forme de publication. Sa correction est bien meilleure que l’exercice de rappel."
+  },
+  {
+    "id": "hemp-hs-hist-hempfilm",
+    "decision": "désactiver",
+    "reason": "Le titre et le crédit précis du ministère donnent un détail rapidement mémorisé. L’usage du chanvre en période de guerre figure dans la correction."
+  },
+  {
+    "id": "hemp-hs-hist-hemp-archival-date",
+    "decision": "désactiver",
+    "reason": "Question de rappel du nom d’une loi. Le cadre médical peut rester avec les repères chronologiques déjà présents."
+  },
+  {
+    "id": "hemp-hc-021",
+    "decision": "désactiver",
+    "reason": "Le nom des toiles et leur lieu sont documentés, mais le joueur mémorise un vocabulaire régional sans indice."
+  },
+  {
+    "id": "hemp-hc-022",
+    "decision": "désactiver",
+    "reason": "La paire Olonnes/Noyales est déjà citée. La meilleure opération relie l’approvisionnement et l’usage naval."
+  },
+  {
+    "id": "hemp-hc-025",
+    "decision": "désactiver",
+    "reason": "Le lieu s’apprend d’un rappel isolé. L’histoire des cordages à Rochefort est couverte par une question plus directement liée à la matière."
+  },
+  {
+    "id": "hemp-hc-031",
+    "decision": "désactiver",
+    "reason": "Doublon d’auteur entre cette question de titre et l’exercice sur le genre du récit de Ludlow."
+  },
+  {
+    "id": "hemp-hc-043",
+    "decision": "désactiver",
+    "reason": "La microgéographie d’une tombe ne se déduit pas de son contexte. L’analyse botanique Yanghai fournit déjà le cas important."
+  },
+  {
+    "id": "hemp-hc-053",
+    "decision": "désactiver",
+    "reason": "Détail de chronologie des réunions déjà traitées. Les noms et dates complexes freinent le raisonnement."
+  },
+  {
+    "id": "hemp-hs-hist-uruguay-law",
+    "decision": "désactiver",
+    "reason": "Le pays correspondant au numéro de loi est un rappel de cote. La finalité et l’institution uruguayennes sont déjà mieux exploitées."
+  },
+  {
+    "id": "hemp-hs-hist-uruguay-control",
+    "decision": "désactiver",
+    "reason": "L’institution est reconnaissable par les mots mêmes de la question. L’utilité du fait demeure si l’énoncé demande son rôle."
+  },
+  {
+    "id": "hemp-hs-hist-1971-subject",
+    "decision": "désactiver",
+    "reason": "Le seul titre exact mobilise une mémoire de catalogue. La recommandation est déjà demandée dans l’item Shafer."
+  },
+  {
+    "id": "hemp-hs-hist-csa-5schedules",
+    "decision": "désactiver",
+    "reason": "Question de répartition financière très spécialisée. Elle demande de réciter deux collectivités sans éclairer l’histoire de l’enquête."
+  }
+]

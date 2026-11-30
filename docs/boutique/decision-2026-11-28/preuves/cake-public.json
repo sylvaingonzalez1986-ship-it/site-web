@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-28",
+  "site": "https://www.leschanvriersbretons.com",
+  "navigateur": "Chrome/158.0.8127.37",
+  "parcours": {
+    "fiche": {
+      "nom": "CAKE BRULÉE",
+      "url": "https://www.leschanvriersbretons.com/boutique/fleurs-cbd/product-1784378769542",
+      "titreY": 490,
+      "img": "Cake Brulée",
+      "empreintesJS": [
+        "/_next/static/immutable/chunks/33fcdn7r_40o1.js",
+        "/_next/static/immutable/chunks/0z39kuuivyylh.js",
+        "/_next/static/immutable/chunks/1h2hdkqrc4kvb.js"
+      ],
+      "buildId": null,
+      "actionY": 1134
+    },
+    "panier": {
+      "contenu": "LES CHANVRIERS BRETONS · LE MARCHÉ\n\nTON PANIER\n2\n\nFLEURS\n\nCAKE BRULÉE\n\n4,00 € TTC\n\n8,00 € TTC\n\nLE RÉCAPITULATIF\n\nTA COMMANDE\nTotal panier\n8,00 € TTC\nLIVRAISON: POINT RELAIS\nLes frais sont calculés selon le mode de livraison choisi.\nPlus que 81 EUR avant le point relais offert.\nLivraison\n4,90 €\nTotal estimé\n12,90 € TTC\nDomicile\nPoint relais\n\nTon panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande.\n\nCONTINUER MA COMMANDEContinuer mes achats",
+      "mode": "Point relais",
+      "grammes": 2
+    }
+  }
+}

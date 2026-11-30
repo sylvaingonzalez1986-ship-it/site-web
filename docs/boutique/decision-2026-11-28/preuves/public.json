@@ -1,0 +1,494 @@
+{
+  "date": "2026-11-28",
+  "site": "https://www.leschanvriersbretons.com",
+  "navigateur": "Chrome/158.0.8127.37",
+  "parcours": {
+    "grille": [
+      {
+        "w": 320,
+        "h": 710,
+        "document": 320,
+        "vue": 320,
+        "carteY": 1303,
+        "photoY": 1313,
+        "titreY": 1550,
+        "raccourci": {
+          "y": 661,
+          "h": 48,
+          "libelle": "Voir les 2 produits"
+        },
+        "n": 2
+      },
+      {
+        "w": 360,
+        "h": 800,
+        "document": 360,
+        "vue": 360,
+        "carteY": 1312,
+        "photoY": 1322,
+        "titreY": 1579,
+        "raccourci": {
+          "y": 653,
+          "h": 48,
+          "libelle": "Voir les 2 produits"
+        },
+        "n": 2
+      },
+      {
+        "w": 390,
+        "h": 844,
+        "document": 390,
+        "vue": 390,
+        "carteY": 1260,
+        "photoY": 1270,
+        "titreY": 1541,
+        "raccourci": {
+          "y": 601,
+          "h": 48,
+          "libelle": "Voir les 2 produits"
+        },
+        "n": 2
+      },
+      {
+        "w": 430,
+        "h": 932,
+        "document": 430,
+        "vue": 430,
+        "carteY": 1260,
+        "photoY": 1270,
+        "titreY": 1560,
+        "raccourci": {
+          "y": 601,
+          "h": 48,
+          "libelle": "Voir les 2 produits"
+        },
+        "n": 2
+      },
+      {
+        "w": 768,
+        "h": 1024,
+        "document": 768,
+        "vue": 768,
+        "carteY": 1323,
+        "photoY": 1333,
+        "titreY": 1713,
+        "raccourci": {
+          "y": 642,
+          "h": 48,
+          "libelle": "Voir les 2 produits"
+        },
+        "n": 2
+      },
+      {
+        "w": 1440,
+        "h": 900,
+        "document": 1440,
+        "vue": 1440,
+        "carteY": 1414,
+        "photoY": 1424,
+        "titreY": 1847,
+        "raccourci": {
+          "y": 699,
+          "h": 48,
+          "libelle": "Voir les 2 produits"
+        },
+        "n": 2
+      }
+    ],
+    "greenhouse-bouton": {
+      "origine": "product-1784378769542",
+      "avant": {
+        "selection": "/boutique?selection=neighbors&culture=greenhouse",
+        "produits": [
+          "product-1788597425269",
+          "product-1795269223044",
+          "product-1784378769542",
+          "product-1788596868038"
+        ],
+        "position": 400,
+        "focus": true,
+        "scrollPage": 2545
+      },
+      "apres": {
+        "selection": "/boutique?selection=neighbors&culture=greenhouse&resume=301411bf-2dad-4df2-9170-0a31c59e161f",
+        "produits": [
+          "product-1788597425269",
+          "product-1795269223044",
+          "product-1784378769542",
+          "product-1788596868038"
+        ],
+        "position": 400,
+        "focus": true,
+        "scrollPage": 2545
+      }
+    },
+    "greenhouse-precedent": {
+      "origine": "product-1784378769542",
+      "avant": {
+        "selection": "/boutique?selection=neighbors&culture=greenhouse",
+        "produits": [
+          "product-1788597425269",
+          "product-1795269223044",
+          "product-1784378769542",
+          "product-1788596868038"
+        ],
+        "position": 400,
+        "focus": true,
+        "scrollPage": 2545
+      },
+      "apres": {
+        "selection": "/boutique?selection=neighbors&culture=greenhouse",
+        "produits": [
+          "product-1788597425269",
+          "product-1795269223044",
+          "product-1784378769542",
+          "product-1788596868038"
+        ],
+        "position": 400,
+        "focus": true,
+        "scrollPage": 2545
+      }
+    },
+    "portrait-bouton": {
+      "origine": "product-1773870383362",
+      "avant": {
+        "selection": "/boutique?selection=neighbors&producteur=producer-1773870264609-7958",
+        "produits": [
+          "product-1784378769542",
+          "product-1773870383362",
+          "product-1793171523177"
+        ],
+        "position": 432,
+        "focus": true,
+        "panneau": "Fiche producteur Ty Kanna",
+        "scrollPage": 0,
+        "scrollPanneau": 3030
+      },
+      "apres": {
+        "selection": "/boutique?selection=neighbors&producteur=producer-1773870264609-7958&resume=1c508446-5da4-4711-96c7-100157c3dcbb",
+        "produits": [
+          "product-1784378769542",
+          "product-1773870383362",
+          "product-1793171523177"
+        ],
+        "position": 442,
+        "focus": true,
+        "panneau": "Fiche producteur Ty Kanna",
+        "scrollPage": 0,
+        "scrollPanneau": 3020
+      }
+    },
+    "portrait-precedent": {
+      "origine": "product-1773870383362",
+      "avant": {
+        "selection": "/boutique?selection=neighbors&producteur=producer-1773870264609-7958",
+        "produits": [
+          "product-1784378769542",
+          "product-1773870383362",
+          "product-1793171523177"
+        ],
+        "position": 432,
+        "focus": true,
+        "panneau": "Fiche producteur Ty Kanna",
+        "scrollPage": 0,
+        "scrollPanneau": 3030
+      },
+      "apres": {
+        "selection": "/boutique?selection=neighbors&producteur=producer-1773870264609-7958",
+        "produits": [
+          "product-1784378769542",
+          "product-1773870383362",
+          "product-1793171523177"
+        ],
+        "position": 442,
+        "focus": true,
+        "panneau": "Fiche producteur Ty Kanna",
+        "scrollPage": 0,
+        "scrollPanneau": 3020
+      }
+    },
+    "region-bouton": {
+      "origine": "product-1775333841673",
+      "avant": {
+        "selection": "/boutique?selection=regions&region=Bretagne&producteur=les-chanvriers-bretons",
+        "produits": [
+          "product-1775333841673",
+          "product-1782391212934"
+        ],
+        "position": 432,
+        "focus": true,
+        "panneau": "Fiche producteur Les Chanvriers Bretons",
+        "scrollPage": 0,
+        "scrollPanneau": 1273
+      },
+      "apres": {
+        "selection": "/boutique?selection=regions&region=Bretagne&producteur=les-chanvriers-bretons&resume=9afb8eab-ff8f-42ae-a0c6-52d14a5cd72a",
+        "produits": [
+          "product-1775333841673",
+          "product-1782391212934"
+        ],
+        "position": 442,
+        "focus": true,
+        "panneau": "Fiche producteur Les Chanvriers Bretons",
+        "scrollPage": 0,
+        "scrollPanneau": 1263
+      }
+    },
+    "region-precedent": {
+      "origine": "product-1775333841673",
+      "avant": {
+        "selection": "/boutique?selection=regions&region=Bretagne&producteur=les-chanvriers-bretons",
+        "produits": [
+          "product-1775333841673",
+          "product-1782391212934"
+        ],
+        "position": 432,
+        "focus": true,
+        "panneau": "Fiche producteur Les Chanvriers Bretons",
+        "scrollPage": 0,
+        "scrollPanneau": 1273
+      },
+      "apres": {
+        "selection": "/boutique?selection=regions&region=Bretagne&producteur=les-chanvriers-bretons",
+        "produits": [
+          "product-1775333841673",
+          "product-1782391212934"
+        ],
+        "position": 442,
+        "focus": true,
+        "panneau": "Fiche producteur Les Chanvriers Bretons",
+        "scrollPage": 0,
+        "scrollPanneau": 1263
+      }
+    },
+    "fiche-panier": {
+      "liens": [
+        [
+          "VOIR LES FLEURS CBD",
+          "/boutique/fleurs-cbd"
+        ]
+      ],
+      "commande": {
+        "texte": "CHOISIR ET COMMANDER\n\nAJOUTER AU PANIER\n\nAucune analyse de laboratoire publiée pour cette référence.",
+        "q": "2"
+      },
+      "panier": "LES CHANVRIERS BRETONS · LE MARCHÉ\n\nTON PANIER\n2\n\nFLEURS\n\nSMALL BUD MIX\n\n1,00 € TTC\n\n2,00 € TTC\n\nLE RÉCAPITULATIF\n\nTA COMMANDE\nTotal panier\n2,00 € TTC\nLIVRAISON: DOMICILE\nLes frais sont calculés selon le mode de livraison choisi.\nPlus que 87 EUR avant le point relais offert.\nLivraison\n6,90 €\nTotal estimé\n8,90 € TTC\nDomicile\nPoint relais\n\nTon panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande.\n\nCONTINUER MA COMMANDEContinuer mes achats",
+      "apres": {
+        "focus": "DÉCOUVRIR LES PRODUITS",
+        "annonce": "Dernier article retiré du panier."
+      }
+    },
+    "entrees": [
+      {
+        "nom": "accueil",
+        "h1": "DU CBD VRAI.\nAU PRIX JUSTE.",
+        "referrer": "",
+        "liens": [
+          [
+            "VOIR LA BOUTIQUE",
+            "/boutique"
+          ],
+          [
+            "TOUT VOIR",
+            "/boutique"
+          ],
+          [
+            "SMALL BUD MIX",
+            "/boutique/fleurs-cbd/product-1775333841673"
+          ],
+          [
+            "VOIR",
+            "/boutique/fleurs-cbd/product-1775333841673"
+          ],
+          [
+            "LEMON FLAMBÉ",
+            "/boutique/fleurs-cbd/product-1793171523177"
+          ],
+          [
+            "VOIR",
+            "/boutique/fleurs-cbd/product-1793171523177"
+          ],
+          [
+            "PINK INDICA",
+            "/boutique/fleurs-cbd/product-1778010711652"
+          ],
+          [
+            "VOIR",
+            "/boutique/fleurs-cbd/product-1778010711652"
+          ],
+          [
+            "CARAMELO",
+            "/boutique/fleurs-cbd/product-1787247334187"
+          ],
+          [
+            "VOIR",
+            "/boutique/fleurs-cbd/product-1787247334187"
+          ],
+          [
+            "VOIR LES FLEURS CBD",
+            "/boutique/fleurs-cbd"
+          ],
+          [
+            "Fleurs CBD",
+            "/boutique/fleurs-cbd"
+          ]
+        ],
+        "fleurs": 4
+      },
+      {
+        "nom": "categorieMoteur",
+        "h1": "FLEURS CBD",
+        "referrer": "https://www.google.fr/",
+        "liens": [
+          [
+            "Boutique",
+            "/boutique"
+          ],
+          [
+            "SMALL BUD MIX",
+            "/boutique/fleurs-cbd/product-1775333841673"
+          ],
+          [
+            "VOIR",
+            "/boutique/fleurs-cbd/product-1775333841673"
+          ],
+          [
+            "SHIVA'S NECTAR",
+            "/boutique/fleurs-cbd/product-1773871822760"
+          ],
+          [
+            "",
+            "/boutique/fleurs-cbd/product-1773871822760"
+          ],
+          [
+            "VOIR",
+            "/boutique/fleurs-cbd/product-1773871822760"
+          ],
+          [
+            "PINK INDICA",
+            "/boutique/fleurs-cbd/product-1778010711652"
+          ],
+          [
+            "",
+            "/boutique/fleurs-cbd/product-1778010711652"
+          ],
+          [
+            "VOIR",
+            "/boutique/fleurs-cbd/product-1778010711652"
+          ],
+          [
+            "CARAMELO",
+            "/boutique/fleurs-cbd/product-1787247334187"
+          ],
+          [
+            "",
+            "/boutique/fleurs-cbd/product-1787247334187"
+          ],
+          [
+            "VOIR",
+            "/boutique/fleurs-cbd/product-1787247334187"
+          ],
+          [
+            "LEGENDARY PLATINIUM",
+            "/boutique/fleurs-cbd/product-1785789994800"
+          ],
+          [
+            "",
+            "/boutique/fleurs-cbd/product-1785789994800"
+          ],
+          [
+            "VOIR",
+            "/boutique/fleurs-cbd/product-1785789994800"
+          ]
+        ],
+        "fleurs": 19
+      },
+      {
+        "nom": "ficheSociale",
+        "h1": "SMALL BUD MIX",
+        "referrer": "https://www.instagram.com/",
+        "liens": [
+          [
+            "LE MARCHÉ",
+            "/boutique"
+          ],
+          [
+            "FLEURS CBD",
+            "/boutique/fleurs-cbd"
+          ],
+          [
+            "VOIR LES FLEURS CBD",
+            "/boutique/fleurs-cbd"
+          ],
+          [
+            "ACCUEIL DU MARCHÉ",
+            "/boutique"
+          ],
+          [
+            "‹ PRÉCÉDENT",
+            "/boutique/fleurs-cbd/product-1782391212934"
+          ],
+          [
+            "SUIVANT ›",
+            "/boutique/fleurs-cbd/product-1784378769542"
+          ],
+          [
+            "Fleurs CBD",
+            "/boutique/fleurs-cbd"
+          ]
+        ],
+        "fleurs": 0
+      }
+    ],
+    "performances": [
+      {
+        "nom": "catalogue",
+        "n": 1,
+        "lcp": 1428,
+        "cls": 0,
+        "domMs": 1285,
+        "octetsRessources": 801910
+      },
+      {
+        "nom": "catalogue",
+        "n": 2,
+        "lcp": 1492,
+        "cls": 0,
+        "domMs": 1336,
+        "octetsRessources": 801910
+      },
+      {
+        "nom": "catalogue",
+        "n": 3,
+        "lcp": 1712,
+        "cls": 0,
+        "domMs": 1675,
+        "octetsRessources": 801905
+      },
+      {
+        "nom": "fiche",
+        "n": 1,
+        "lcp": 628,
+        "cls": 0,
+        "domMs": 523,
+        "octetsRessources": 710939
+      },
+      {
+        "nom": "fiche",
+        "n": 2,
+        "lcp": 860,
+        "cls": 0,
+        "domMs": 537,
+        "octetsRessources": 710931
+      },
+      {
+        "nom": "fiche",
+        "n": 3,
+        "lcp": 608,
+        "cls": 0,
+        "domMs": 489,
+        "octetsRessources": 710910
+      }
+    ]
+  }
+}

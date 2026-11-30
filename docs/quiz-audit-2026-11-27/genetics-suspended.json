@@ -1,0 +1,147 @@
+[
+  {
+    "id": "hemp-q2-a01-joanne-session-architecture",
+    "decision": "désactiver",
+    "reason": "Souvenir d’un détail de catalogue. L’intérêt se limite au projet d’un semencier qui fournit déjà l’exemple voisin sur la généalogie."
+  },
+  {
+    "id": "hemp-q2-a01-jacky-consanguinite",
+    "decision": "désactiver",
+    "reason": "La raison rapportée est sourcée, mais le terme qui fait toute la difficulté n’est jamais expliqué. Tester le sens du terme demande une nouvelle version."
+  },
+  {
+    "id": "hemp-q2-a01-blue-auto-selection-architecture",
+    "decision": "désactiver",
+    "reason": "Détail d’architecture d’un catalogue déjà utilisé pour un meilleur exercice sur la diversité d’une population."
+  },
+  {
+    "id": "hemp-q2-a01-charlotte-angel-pedigree",
+    "decision": "désactiver",
+    "reason": "Négation et variation du même test d’attribution que Joanne’s CBD et OG Kush. L’idée mérite une seule question représentative."
+  },
+  {
+    "id": "hemp-q2-b01-zamaldelica-feminized-f3-semistabilized",
+    "decision": "désactiver",
+    "reason": "Doublon du sens de « F4 » dans l’exercice Ravenberry, avec changement de chiffre et de nom."
+  },
+  {
+    "id": "hemp-q2-b04-seriotica-serious-mimosa-cookies-cross",
+    "decision": "désactiver",
+    "reason": "Mémorisation d’un pedigree commercial. Les choix ne permettent aucune déduction sans la fiche."
+  },
+  {
+    "id": "hemp-q2-b04-erdpurt-erdbeer-ticinensis-cross",
+    "decision": "désactiver",
+    "reason": "La bonne réponse répète littéralement ce que l’énoncé dit déjà. Exercice de lecture de catalogue redondant."
+  },
+  {
+    "id": "hemp-q2-b04-orient-express-vietnam-yunnan-cross",
+    "decision": "désactiver",
+    "reason": "Même vérification du symbole × que Thumper Therapy, sans nouvel enjeu."
+  },
+  {
+    "id": "hemp-q2-ra05-super-skunk-afghani-addition",
+    "decision": "désactiver",
+    "reason": "Le parent est donné comme tel dans la question. L’item double la lecture d’un croisement déjà traitée."
+  },
+  {
+    "id": "hemp-q2-ra05-runtz-barneys-original-z-gelato",
+    "decision": "désactiver",
+    "reason": "Même preuve de composition par dosage que Tatanka, avec changement d’étiquette et sans notion additionnelle."
+  },
+  {
+    "id": "hemp-q2-ra05-la-confidential-dna-parentage",
+    "decision": "désactiver",
+    "reason": "Intention pertinente de distinguer preuve clinique et fiche de sélection. L’énoncé doit éviter de donner de la publicité à une allégation et lier à un contenu sur les preuves."
+  },
+  {
+    "id": "hemp-q2-ra05-og-kush-hso-parentage",
+    "decision": "désactiver",
+    "reason": "Même raisonnement d’attribution que Joanne’s CBD, avec changement de semencier et de nom."
+  },
+  {
+    "id": "hemp-q2-ra06-bubba-kush-hso-pedigree",
+    "decision": "désactiver",
+    "reason": "Le passage répète un exercice d’attribution déjà représenté. La réponse se lit dans la question."
+  },
+  {
+    "id": "hemp-q2-ra06-pineapple-express-barneys-pedigree",
+    "decision": "désactiver",
+    "reason": "La question ne définit jamais « landrace ». Elle demande de repérer quel nom suit le mot et comporte une distraction sur le film."
+  },
+  {
+    "id": "hemp-q2-ra06-lsd-barneys-pedigree",
+    "decision": "désactiver",
+    "reason": "L’énoncé dit déjà que LSD désigne une sélection. Il rend le seul choix possible repérable sans réflexion."
+  },
+  {
+    "id": "hemp-q2-rb04-northern-lights-ascendances",
+    "decision": "désactiver",
+    "reason": "Souvenir de deux origines annoncées sans information à interpréter. Le cas White Widow travaille la notion de provenance avec un énoncé autonome."
+  },
+  {
+    "id": "hemp-q2-rb04-blueberry-dj-short",
+    "decision": "désactiver",
+    "reason": "Noms de professionnels à mémoriser. La correction rapporte une collaboration du catalogue, avec un objectif pédagogique peu partagé par la question."
+  },
+  {
+    "id": "hemp-q2-rb04-durban-poison-afrique-sud",
+    "decision": "désactiver",
+    "reason": "Indice transparent pour qui connaît Durban. Le rappel de provenance n’apporte pas de notion distincte des autres cas régionaux."
+  },
+  {
+    "id": "hemp-q2-rb04-hindu-kush-provenance",
+    "decision": "désactiver",
+    "reason": "Question de géographie presque donnée par le nom de la lignée. Limiter cette série aux meilleurs exemples de provenance."
+  },
+  {
+    "id": "hemp-q2-rb05-ssh-trio",
+    "decision": "désactiver",
+    "reason": "Même manque d’ordre dans une liste parentale que Black Domina, avec les noms changés."
+  },
+  {
+    "id": "hemp-q2-rb05-cheese-skunk-selection",
+    "decision": "désactiver",
+    "reason": "Détail de généalogie à mémoriser et deuxième item sur la même histoire de Cheese. Le cas de circulation par boutures conserve l’intérêt."
+  },
+  {
+    "id": "hemp-q2-rb05-lowryder-joint-doctor",
+    "decision": "désactiver",
+    "reason": "Rappel d’un pseudonyme de sélectionneur. L’incertitude sur Mexican Rudy utilise le même entretien pour une opération plus riche."
+  },
+  {
+    "id": "hemp-q2-rb06-super-lemon-haze-parentage",
+    "decision": "désactiver",
+    "reason": "Leçon déjà couverte par la distinction nom et preuve de parenté. Deux distracteurs ajoutent « toujours » ou « forcément » comme indices."
+  },
+  {
+    "id": "hemp-q2-rb06-chocolope-parentage",
+    "decision": "désactiver",
+    "reason": "Doublon du choix de la bonne fiche selon la version, déjà couvert avec Jack Flash et Joanne’s CBD."
+  },
+  {
+    "id": "hemp-q2-rb06-amnesia-haze-asie-sud-est",
+    "decision": "désactiver",
+    "reason": "Liste de trois pays à mémoriser. L’ascendance composite se travaille de façon autonome avec Skunk #1."
+  },
+  {
+    "id": "hemp-q2-rb06-orange-bud-selection-skunk",
+    "decision": "désactiver",
+    "reason": "Rappel isolé d’une famille du catalogue. Aucune distinction à construire."
+  },
+  {
+    "id": "hemp-q2-rb06-power-plant-afrique-sud",
+    "decision": "désactiver",
+    "reason": "Rappel isolé d’un pays et doublon de l’opération utilisée sur Durban Poison."
+  },
+  {
+    "id": "hemp-q2-rb06-sensi-star-paradise",
+    "decision": "désactiver",
+    "reason": "Le simple rappel pousse vers la fausse piste du mot Sensi. La source est une page de place de marché attribuée à Paradise Seeds."
+  },
+  {
+    "id": "hemp-q2-rp05-kali-mist-serious-seeds",
+    "decision": "désactiver",
+    "reason": "Rappel du nom d’un semencier parmi quatre, sans retour pédagogique transférable."
+  }
+]

@@ -26,6 +26,7 @@ export type VivaVerifiedTransaction = {
   amountInMinorUnits: number;
   currencyCode: string;
   parentTransactionId?: string | null;
+  transactionDate?: string;
   merchantTrns?: string;
 };
 
@@ -297,6 +298,7 @@ export async function retrieveVivaTransaction(input: {
     amountInMinorUnits: Math.round(amount * 100),
     currencyCode: readString(data.currencyCode ?? data.CurrencyCode, 8),
     ...(input.includeReversals ? {
+      transactionDate: readString(data.insDate ?? data.InsDate, 64),
       parentTransactionId: readString(data.parentId ?? data.ParentId, 64) || null,
       merchantTrns: readString(data.merchantTrns ?? data.MerchantTrns, 2048),
     } : {}),

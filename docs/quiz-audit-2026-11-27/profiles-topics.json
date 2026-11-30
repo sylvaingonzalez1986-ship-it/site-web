@@ -1,0 +1,42 @@
+[
+  {
+    "id": "hemp-q2-b01-finola-cultivar-versus-food-trademark",
+    "topicId": "genetics",
+    "reason": "L’exercice distingue le nom de la variété et la marque d’aliments."
+  },
+  {
+    "id": "hemp-q2-b01-panama-ace-three-panamanian-lines",
+    "topicId": "genetics",
+    "reason": "L’exercice porte sur les lignées qui composent l’ascendance déclarée."
+  },
+  {
+    "id": "hemp-q2-b01-bedrocan-chemovar-chemical-variant",
+    "topicId": "evidence",
+    "reason": "Le joueur distingue une variante chimique par sa composition, comme dans les exemples de teneurs en cannabinoïdes du catalogue."
+  },
+  {
+    "id": "hemp-q2-b01-bedrolite-bedrocan-cbd-dominant-profile",
+    "topicId": "evidence",
+    "reason": "Le joueur compare des teneurs en CBD et en THC."
+  },
+  {
+    "id": "hemp-q2-b01-bediol-bedrocan-balanced-profile",
+    "topicId": "evidence",
+    "reason": "Le joueur retrouve un profil équilibré à partir des proportions de cannabinoïdes."
+  },
+  {
+    "id": "hemp-q2-b01-afina-shared-bedrocan-forte-products",
+    "topicId": "genetics",
+    "reason": "L’exercice relie deux références commerciales au même nom de chimiovar."
+  },
+  {
+    "id": "hemp-q2-b01-bedrocan-flos-whole-dried-flower",
+    "topicId": "evidence",
+    "reason": "La question porte sur la forme de présentation de fleurs répertoriées par composition en cannabinoïdes."
+  },
+  {
+    "id": "hemp-q2-b01-bedrocan-cutflos-reduced-not-powder",
+    "topicId": "evidence",
+    "reason": "La question porte sur le format d’une fleur commercialisée comme produit à cannabinoïdes."
+  }
+]

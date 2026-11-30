@@ -15,7 +15,7 @@ export function CategoryFilter({ selected, filters, onChange }: CategoryFilterPr
   return (
     <div className="flex flex-wrap gap-2" data-tutorial="category-filter">
       {filters.map((filter) => {
-        const label = filter === "all" ? "Tout" : filter === "promos" ? "Promos" : categoryLabels[filter];
+        const label = filter === "all" ? "Toutes les catégories" : filter === "promos" ? "Promos" : categoryLabels[filter];
 
         return (
           <button

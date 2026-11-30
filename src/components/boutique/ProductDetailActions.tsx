@@ -11,6 +11,7 @@ import { useCart } from "@/context/CartContext";
 import { formatPrice } from "@/lib/utils";
 import { normalizeAnalysisUrl } from "@/lib/product-analysis-url";
 import { reportShopCartAddition } from "@/lib/shop-measurement";
+import { computeShippingFee, type DeliveryMethod, type ShippingPricingConfig } from "@/lib/shipping";
 import type { Product } from "@/data/products";
 import {
   formatRemainingGrams,
@@ -18,12 +19,46 @@ import {
   getStockDisplayInfo,
   isVariantOptionPurchasable,
 } from "@/lib/product-stock";
+import { describeProductSelection } from "./product-selection-price";
 import styles from "./ProductDetailActions.module.css";
 
 type ProductDetailActionsProps = {
   product: Product;
   lowStockThresholdGrams?: number;
+  shippingConfig?: ShippingPricingConfig;
 };
+
+const deliveryOptions: { method: DeliveryMethod; label: string }[] = [
+  { method: "relay", label: "Point relais" },
+  { method: "home", label: "À domicile" },
+];
+
+function ProductDeliveryEstimate({ subtotal, config }: { subtotal: number; config: ShippingPricingConfig }) {
+  return (
+    <details className={styles.delivery} data-product-delivery-estimate>
+      <summary>Frais et délai d’expédition</summary>
+      <p>Estimation pour cette sélection en France métropolitaine, avant remises et avantages au panier.</p>
+      <dl className={styles.deliveryOptions}>
+        {deliveryOptions.map(({ method, label }) => {
+          const fee = computeShippingFee({ method, subtotalAfterDiscount: subtotal, config });
+          return (
+            <div key={method}>
+              <dt>{label}</dt>
+              <dd><strong>{fee === 0 ? "Offert" : formatPrice(fee)}</strong></dd>
+              <dd className={styles.deliveryTotal}>Total estimé {formatPrice(subtotal + fee)} TTC</dd>
+            </div>
+          );
+        })}
+      </dl>
+      {config.freeShippingThresholdEur > 0 && (
+        <p>Point relais offert dès {formatPrice(config.freeShippingThresholdEur)} d’achats après remises.</p>
+      )}
+      <p>Expédition sous 3 jours ouvrés à titre indicatif après confirmation du paiement. Le transport s’ajoute à ce délai.</p>
+      <p>Le panier confirme les modes disponibles et le montant selon l’adresse et tes avantages.</p>
+      <Link href="/cgv#livraison">Conditions de livraison</Link>
+    </details>
+  );
+}
 
 function buildStockLimitMessage(productName: string, maxAvailable?: number): string {
   if (typeof maxAvailable === "number" && maxAvailable > 0) {
@@ -36,6 +71,7 @@ function buildStockLimitMessage(productName: string, maxAvailable?: number): str
 export function ProductDetailActions({
   product,
   lowStockThresholdGrams = 0,
+  shippingConfig,
 }: ProductDetailActionsProps) {
   const { addToCart, cartLoading } = useCart();
   const [qty, setQty] = useState(1);
@@ -57,6 +93,7 @@ export function ProductDetailActions({
     selectableVariants[0];
   const stockInfo = getStockDisplayInfo(product, lowStockThresholdGrams, selectedVariant?.id);
   const inStock = hasVariants ? Boolean(selectedVariant) : !stockInfo.isOutOfStock;
+  const selection = inStock ? describeProductSelection(product, qty, selectedVariant) : null;
   const analysisUrl = normalizeAnalysisUrl(product.analysisPdf);
 
   useEffect(() => {
@@ -128,6 +165,14 @@ export function ProductDetailActions({
       {added && <p role="status" className="mt-2 text-xs font-semibold text-teal">Ajouté au panier. <button type="button" className="underline min-h-11" onClick={() => window.dispatchEvent(new Event("shop:open-cart"))}>Voir mon panier</button></p>}
       {stockError && <p role="alert" className="text-sm font-semibold text-[#7f1d1d]">{stockError}</p>}
 
+      {selection && (
+        <output data-product-selection-total className={styles.selectionTotal} aria-live="polite" aria-atomic="true">
+          <span className={styles.selectionLabel}>Sous-total produits</span>
+          <strong>{formatPrice(selection.amount)} <span>TTC</span></strong>
+          <span className={styles.calculation}>{selection.calculation}</span>
+        </output>
+      )}
+
       <div className={styles.controls}>
         {inStock && (
           <QuantitySelector
@@ -149,6 +194,8 @@ export function ProductDetailActions({
           <Plus size={16} /> {inStock ? "Ajouter au panier" : "Rupture de stock"}
         </button>
       </div>
+
+      {selection && shippingConfig && <ProductDeliveryEstimate subtotal={selection.amount} config={shippingConfig} />}
 
       {inStock && product.category === "fleurs" && !product.isPack && !product.variantOptions?.length
         && typeof product.weightGrams === "number" && product.weightGrams > 0 ? <NotebookQuantityBonusPreview
@@ -186,9 +233,9 @@ export function ProductDetailActions({
         </>
       ) : <p className="text-sm text-charcoal">Aucune analyse de laboratoire publiée pour cette référence.</p>}
       </div>
-      {showMobileAction && inStock && typeof document !== "undefined" && createPortal(
+      {showMobileAction && selection && typeof document !== "undefined" && createPortal(
         <div data-ui-commerce="product-mobile" className={styles.mobileAction} aria-label="Commander ce produit">
-          <div><span>{selectedVariant?.label || product.name}</span><strong>{formatPrice(selectedVariant?.price ?? product.price)} TTC</strong></div>
+          <div><span>Sous-total · {selectedVariant?.label || product.name}</span><strong>{formatPrice(selection.amount)} TTC</strong></div>
           <button data-ui-commerce="mobile-control" data-ui-shape="control" type="button" onClick={() => {
             panelRef.current?.scrollIntoView({ block: "center" });
             const target = hasVariants ? panelRef.current?.querySelector("select") : addButtonRef.current;

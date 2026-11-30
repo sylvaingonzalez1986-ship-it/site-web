@@ -8,32 +8,24 @@ export function HomeRewardsSection({ gameOpen, seasonPrizesOpen }: { gameOpen: b
       <div className="retro-container">
         <header className={styles.heading}>
           <p className={styles.kicker}>Le petit plus du Quartier</p>
-          <h2 id="bonus-title">Tes avis, du jeu.<span>Et des cadeaux.</span></h2>
-          <p className={styles.lead}>Partage tes découvertes dans le Carnet, fais grandir ton activité dans le jeu et complète ton album. À chaque aventure, ses récompenses.</p>
+          <h2 id="bonus-title">Jeux et récompenses</h2>
+          <p className={styles.lead}>Retrouve le tirage mensuel, les récompenses du Quartier et les cadeaux de ton album.</p>
         </header>
 
         <article className={styles.draw} aria-labelledby="home-draw-title">
           <div className={styles.prize}>
-            <p className={styles.eyebrow}>Le tirage du Carnet</p>
             <p className={styles.grams}>10 <span>g</span></p>
             <p className={styles.prizeLabel}>de fleurs CBD à gagner</p>
-            <div className={styles.calendar}><CalendarDays size={23} aria-hidden="true" /><p><strong>Chaque 1er du mois</strong><span>Un gagnant · une chance par joueur</span></p></div>
+            <div className={styles.calendar}><CalendarDays size={23} aria-hidden="true" /><p><strong>Chaque 1er du mois</strong><span>Un gagnant si le tirage compte des participants</span></p></div>
           </div>
           <div className={styles.drawCopy}>
-            <p className={styles.eyebrow}>01 · Tes dégustations récompensées</p>
-            <h3 id="home-draw-title">Un avis validé.<br />Une chance chaque mois.</h3>
-            <p>Note une fleur que tu as achetée. Dès qu’au moins un de tes avis est validé, ton compte participe automatiquement aux tirages mensuels.</p>
-            <ol className={styles.steps} aria-label="Les étapes pour participer">
-              <li><span aria-hidden="true">1</span>Une fleur achetée</li>
-              <li><span aria-hidden="true">2</span>Ton avis validé</li>
-              <li><span aria-hidden="true">3</span>Tu participes chaque mois</li>
-            </ol>
-            <p className={styles.reminder}><strong>Tes anciens avis comptent aussi.</strong> Une seule chance par compte, quel que soit le nombre d’avis ou la note donnée.</p>
+            <h3 id="home-draw-title">Tirage mensuel des clients</h3>
+            <p>Dès le 1er janvier 2027, une commande admissible payée au cours des six mois calendaires précédents te fait participer automatiquement. Une chance par client, sans avis à déposer.</p>
             <p className={styles.claim}><ShoppingBag size={20} aria-hidden="true" /><span>Si tu gagnes, sélectionne tes <strong>10 g offerts dans le panier, lors d’une commande.</strong></span></p>
-            <Link href="/arene/carnet/regular" className={styles.action}>Noter mes fleurs <ArrowRight size={19} aria-hidden="true" /></Link>
+            <Link href="/reglement-jeu-promo#tirage-mensuel" className={styles.action}>Voir le règlement du tirage <ArrowRight size={19} aria-hidden="true" /></Link>
             <details className={styles.rules}>
               <summary>Les conditions du tirage</summary>
-              <p>Les avis Regular et Concours comptent, même anciens. Il faut au moins un avis validé sur une fleur achetée et payée, non annulée, avant 00 h le 1er du mois, heure de Paris. Les avis en attente ou refusés ne comptent pas.</p>
+              <p>La clôture a lieu le 1er du mois à 0 h, heure de Paris. La commande doit être payée, non annulée et non intégralement remboursée à cette date. Le tirage du 1er décembre 2026 suit encore <Link href="/reglement-jeu-promo#historique" className={styles.textLink}>les règles du tirage des avis</Link>.</p>
               <p>Le lot est à utiliser avec une commande payée : choisis le bon dans « Bon / cadeau », puis « Utiliser ». Il n’est pas cumulable avec un code promo. Les fleurs sont jointes à cette commande, sans expédition automatique.</p>
             </details>
           </div>
@@ -41,7 +33,7 @@ export function HomeRewardsSection({ gameOpen, seasonPrizesOpen }: { gameOpen: b
 
         <div className={styles.activities}>
           <article className={styles.card} aria-labelledby="home-game-title">
-            <header><p className={styles.eyebrow}>02 · Kanab Quest, le jeu du Quartier</p><h3 id="home-game-title">Cultive. Entreprends.<br />Fais-toi un nom.</h3></header>
+            <header><h3 id="home-game-title">Kanab Quest, le jeu du Quartier</h3></header>
             <p>Cultive, récolte, vends et développe ton entreprise virtuelle. Tes dégustations, tes duels et ton activité font progresser ton classement.</p>
             {seasonPrizesOpen && <div className={styles.rewardLine}>
               <strong>Le Pot de la Canopée</strong>
@@ -54,12 +46,12 @@ export function HomeRewardsSection({ gameOpen, seasonPrizesOpen }: { gameOpen: b
             {seasonPrizesOpen && <details className={styles.rules}>
               <summary>Comment sont attribués les lots ?</summary>
               <p>Le montant des lots dépend du pot de la saison. Pour être éligible, il faut au moins une dégustation validée dans la saison ou trois duels humains. Le classement tient aussi compte du développement de ton entreprise.</p>
-              <p>Les fleurs gagnées sont à réclamer lors d’une commande. Ce classement de saison et le tirage mensuel du Carnet sont deux récompenses distinctes.</p>
+              <p>Après attribution, la remise des lots se fait selon les conditions de la saison. <Link href="/reglement-jeu-promo#pot-de-la-canopee" className={styles.textLink}>Voir le règlement du Pot de la Canopée</Link>.</p>
             </details>}
           </article>
 
           <article className={styles.card} aria-labelledby="home-album-title">
-            <header><p className={styles.eyebrow}>03 · Mon Album, les boosters</p><h3 id="home-album-title">Collectionne les cartes.<br />Débloque des cadeaux.</h3></header>
+            <header><h3 id="home-album-title">Mon Album</h3></header>
             <p>Tes commandes payées te donnent des boosters de <strong>3 cartes</strong>. Complète les pages de ton album ou recycle tes doublons pour obtenir des récompenses.</p>
             <div className={styles.rewardLine}>
               <strong>Page Légendaire complète : 600 € en bons d’achat</strong>
@@ -67,7 +59,7 @@ export function HomeRewardsSection({ gameOpen, seasonPrizesOpen }: { gameOpen: b
             </div>
             <div className={styles.cardActions}>
               <Link href="/profil/collection" className={styles.action}>Ouvrir mon album <ArrowRight size={19} aria-hidden="true" /></Link>
-              <Link href="/reglement-jeu-promo" className={styles.textLink}>Voir le règlement des boosters</Link>
+              <Link href="/reglement-jeu-promo#cartes-a-collectionner" className={styles.textLink}>Voir le règlement des boosters</Link>
             </div>
             <details className={styles.rules}>
               <summary>Boosters, pages et doublons</summary>

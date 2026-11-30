@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-28",
+  "site": "http://localhost:3000",
+  "navigateur": "Chrome/158.0.8127.37",
+  "parcours": {
+    "sans-interaction": {
+      "dest": "/boutique?selection=neighbors&culture=greenhouse#shop-card-market-reference-retiree-recette",
+      "immediat": "BODY",
+      "apres": "boutique-resultats",
+      "page": "/boutique"
+    },
+    "clavier": {
+      "dest": "/boutique?selection=neighbors&culture=greenhouse#shop-card-market-reference-retiree-recette",
+      "immediat": "tab-mes-voisins",
+      "apres": "tab-mes-voisins",
+      "page": "/boutique"
+    }
+  }
+}

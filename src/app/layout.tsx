@@ -16,6 +16,7 @@ import { COOKIE_CONSENT_COOKIE_NAME } from "@/components/cookies/cookie-consent-
 import { parseConsentCookieValue } from "@/components/cookies/cookie-consent-utils";
 import { VercelAnalytics } from "@/components/VercelAnalytics";
 import { PendingPaymentRecoveryModal } from "@/components/checkout/PendingPaymentRecoveryModal";
+import { MonthlyDrawVisit } from "@/components/contest/MonthlyDrawVisit";
 import { WebVitals } from "@/components/WebVitals";
 import { CartProvider } from "@/context/CartContext";
 import { SiteUiMaterials } from "@/components/site-preview/SiteUiMaterials";
@@ -251,6 +252,7 @@ export default async function RootLayout({
             <SupabaseRecoveryRedirect />
             <VercelAnalytics />
             <PendingPaymentRecoveryModal />
+            <MonthlyDrawVisit />
             <div className="site-background min-h-screen">
               <Navbar arenaOpen={isContestFeatureEnabledServer()} />
               <main id="main-content" tabIndex={-1} className="relative z-0">{children}</main>

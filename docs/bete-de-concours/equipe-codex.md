@@ -13,6 +13,8 @@ Dans VS Code, ouvre le dépôt dans un espace de travail approuvé par Codex et 
 
 ## Déléguer une mission
 
+Pour les discussions fictives, les leçons et les QCM, les [cinq rôles éditoriaux et leur mode d’emploi](narration/production.md) complètent cette équipe. Leur lancement par nom a été exercé dans le projet le 26 novembre 2026.
+
 Garde un seul agent pour une question ciblée. Pour les travaux qui gagnent à être menés en parallèle, donne à chaque spécialiste une question distincte, ses fichiers, sa preuve attendue et son droit d’écriture éventuel. Le coordinateur tranche les choix partagés, intègre les résultats et vérifie le parcours complet. Pour une interaction en scène, les rôles jeu et interface examinent le même geste dans la même situation. Un diagnostic se fait en lecture seule.
 
 Les procédures `$lcb-jeu-3d`, `$lcb-ui-ux` et `$lcb-seo` sont découvertes dans [`.agents/skills`](../../.agents/skills). Utilise ces compétences pour charger le contexte du métier au moment de la mission. [Documentation des compétences locales](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)

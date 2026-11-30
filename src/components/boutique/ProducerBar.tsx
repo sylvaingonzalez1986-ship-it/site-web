@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
-import { ProductCard, type ShopCardOrigin } from "@/components/ProductCard";
+import { useMemo } from "react";
+import type { ShopCardOrigin } from "@/components/ProductCard";
 import { ProducerTcgShowcase } from "@/components/boutique/ProducerTcgShowcase";
 import type { Product } from "@/data/products";
 import type { PublicContestProductTastingSummary } from "@/lib/contest-public-api";
+import { isPrintfulProduct } from "@/lib/boutique-helpers";
+import { isOwnProduct } from "@/lib/own-producer";
+import { rotateProductsForDay } from "@/lib/product-rotation";
 import type { Producer } from "@/types/store";
 
 type ProducerBarProps = {
@@ -16,7 +19,8 @@ type ProducerBarProps = {
   producerPartnerLabel: string;
   producerWebsiteLabel: string;
   tastingSummariesByProductId: Record<string, PublicContestProductTastingSummary>;
-  resultsHeading: ReactNode;
+  ownProducer: Producer;
+  ownProducerLabel: string;
   origin: ShopCardOrigin;
   selectedProducerId: string | null;
   onSelectProducer: (producerId: string | null) => void;
@@ -31,60 +35,50 @@ export function ProducerBar({
   producerPartnerLabel,
   producerWebsiteLabel,
   tastingSummariesByProductId,
-  resultsHeading,
+  ownProducer,
+  ownProducerLabel,
   origin,
   selectedProducerId,
   onSelectProducer,
 }: ProducerBarProps) {
-  const producerById = useMemo(
-    () => new Map(producers.map((producer) => [producer.id, producer])),
-    [producers],
-  );
-
-  const producersWithProducts = useMemo(() => {
-    const availableProducerIds = new Set(
-      products
-        .map((product) => product.producerId)
-        .filter((producerId): producerId is string => Boolean(producerId)),
-    );
-
-    return producers.filter((producer) => availableProducerIds.has(producer.id));
-  }, [producers, products]);
+  const groups = useMemo(() => {
+    const grouped = new Map<string, Product[]>();
+    for (const product of products) {
+      if (isPrintfulProduct(product)) continue;
+      const id = isOwnProduct(product) ? ownProducer.id : product.producerId;
+      if (!id) continue;
+      const list = grouped.get(id) ?? [];
+      list.push(product);
+      grouped.set(id, list);
+    }
+    if (!origin.priceSort) {
+      for (const [id, list] of grouped) {
+        grouped.set(id, rotateProductsForDay(list, rotationDay, `producer:${id}`));
+      }
+    }
+    return grouped;
+  }, [ownProducer.id, products, rotationDay, origin.priceSort]);
+  const producersWithProducts = [ownProducer, ...producers.filter(producer => producer.id !== ownProducer.id)]
+    .filter(producer => groups.has(producer.id));
 
   if (producersWithProducts.length === 0) {
     return null;
   }
 
   return (
-    <div className="mt-6">
+    <div id="producteurs" className="mt-8 scroll-mt-28">
       <ProducerTcgShowcase
         origin={origin}
         selectedProducerId={selectedProducerId}
         onSelectProducer={onSelectProducer}
         producers={producersWithProducts}
-        products={products}
-        rotationDay={rotationDay}
+        productsByProducerId={groups}
         addButtonLabel={addButtonLabel}
         lowStockThresholdGrams={lowStockThresholdGrams}
-        producerPartnerLabel={producerPartnerLabel}
+        producerPartnerLabel={selectedProducerId === ownProducer.id ? ownProducerLabel : producerPartnerLabel}
         producerWebsiteLabel={producerWebsiteLabel}
         tastingSummariesByProductId={tastingSummariesByProductId}
       />
-
-      {resultsHeading}
-      <div data-shop-list-view="market" className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
-        {products.map((product) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-            origin={origin}
-            producer={product.producerId ? producerById.get(product.producerId) : undefined}
-            addButtonLabel={addButtonLabel}
-            lowStockThresholdGrams={lowStockThresholdGrams}
-            tastingSummary={tastingSummariesByProductId[product.id]}
-          />
-        ))}
-      </div>
     </div>
   );
 }

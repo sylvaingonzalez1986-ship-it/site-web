@@ -2,12 +2,20 @@ import type { Group } from "three";
 import type { ChanvrierAvatarProfile } from "@/lib/arena-chanvrier";
 import type { KqTournamentPlayer } from "@/lib/kanab-quest-school-tournament";
 import { createGrowWorker } from "../kq-grow-worker-model";
-import { QUIZZSHOW_SEATS } from "./quizzshow-set";
+import { KQ_QUIZ_SHOW_HOST } from "../../../lib/kq-quiz-show-host";
+import { QUIZZSHOW_PRESENTER, QUIZZSHOW_SEATS } from "./quizzshow-set";
 
 // Older entrants can have a name and no saved Chanvrier. They get the house costume.
 const houseProfile: ChanvrierAvatarProfile = { gender: "male", clothing: "teal", skin: "honey" };
 
 export function createQuizzShowCandidates(group: Group) {
+  const host = createGrowWorker(KQ_QUIZ_SHOW_HOST.avatar, { tools: false });
+  host.object.name = "Noé-présentateur";
+  host.object.position.fromArray(QUIZZSHOW_PRESENTER.position);
+  host.object.rotation.y = QUIZZSHOW_PRESENTER.yaw;
+  host.setExpression("smile");
+  host.pose(0, 0, null, 0, null);
+  group.add(host.object);
   const actors = new Map<number, {
     model: ReturnType<typeof createGrowWorker>; appearance: string;
     userId: string; active: boolean; answered: boolean; buzzedAt: number;
@@ -53,6 +61,7 @@ export function createQuizzShowCandidates(group: Group) {
     },
     get moving() { return Array.from(actors.values()).some(actor => actor.active); },
     dispose() {
+      host.dispose();
       actors.forEach(actor => actor.model.dispose());
       actors.clear();
     },

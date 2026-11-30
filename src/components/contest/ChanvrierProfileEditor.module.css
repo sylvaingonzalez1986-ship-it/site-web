@@ -5,9 +5,12 @@
   --muted: #455748;
   --rule: #17292340;
   --workshop-rule: #087b7085;
-  width: min(1120px, calc(100vw - 28px));
-  max-width: calc(100vw - 28px);
-  max-height: 94dvh;
+  --editor-screen-width: calc(100vw - max(14px, env(safe-area-inset-left)) - max(14px, env(safe-area-inset-right)));
+  --editor-screen-gap: 3dvh;
+  --editor-screen-height: calc(100dvh - max(var(--editor-screen-gap), env(safe-area-inset-top)) - max(var(--editor-screen-gap), env(safe-area-inset-bottom)));
+  width: min(1120px, var(--editor-screen-width));
+  max-width: var(--editor-screen-width);
+  max-height: var(--editor-screen-height);
   margin: auto;
   padding: 10px;
   color: var(--ink);
@@ -146,7 +149,12 @@
 .walkButton { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .walkButton svg { flex-shrink: 0; }
 .walkButton span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.zoomControls { position: absolute; inset: auto 4px 4px auto; display: flex; align-items: center; gap: 2px; cursor: default; }
+.zoomControls {
+  position: absolute; inset: auto 4px 4px auto; display: flex; align-items: center; gap: 2px; cursor: default;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-image: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice, 48) fill / 8px / 0 stretch;
+}
 .zoomControls button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; cursor: pointer; }
 .zoomLevel { color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; padding: 4px; }
 .stageHint { min-height: 14px; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.35; text-align: center; }
@@ -320,7 +328,7 @@
 }
 
 @media (max-width: 680px) {
-  .dialog { width: calc(100vw - 12px); max-width: calc(100vw - 12px); max-height: 96dvh; padding: 5px; }
+  .dialog { --editor-screen-width: calc(100vw - max(6px, env(safe-area-inset-left)) - max(6px, env(safe-area-inset-right))); --editor-screen-gap: 2dvh; width: var(--editor-screen-width); padding: 5px; }
   .dialog[data-profile-step="look"][open] { height: 96dvh; }
   .topbar { gap: 5px; padding: 0 4px 3px; }
   .progress { gap: 4px 7px; }
@@ -418,7 +426,7 @@
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
-  .dialog { max-height: 98dvh; padding-block: 4px; }
+  .dialog { --editor-screen-gap: 1dvh; padding-block: 4px; }
   .dialog[data-profile-step="look"][open] { height: 98dvh; }
   .topbar { padding-block: 0 2px; }
   .layout[data-workshop="true"] .stepHeading { min-height: 52px; margin-bottom: 6px; }

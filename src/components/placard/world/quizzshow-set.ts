@@ -13,6 +13,10 @@ const stations = [
   { x: -1.96, z: .43, yaw: .07 }, { x: -.38, z: .16, yaw: -.07 },
 ];
 const deck = .38;
+const hostDeck = .26;
+const hostX = -2.75;
+const hostZ = -.76;
+export const QUIZZSHOW_PRESENTER = { position: world(hostX, deck + hostDeck, hostZ), yaw: yaw + .2 };
 export const QUIZZSHOW_SEATS = stations.map(station => ({
   position: world(station.x - Math.sin(station.yaw) * .57, deck + .005, station.z - Math.cos(station.yaw) * .57),
   yaw: yaw + station.yaw,
@@ -404,6 +408,16 @@ export function makeQuizzShowSet(mode: QuizzShowMode): THREE.Group {
   }
   if (mode === "hall" || mode === "tournament") {
     destination(paint("plateau",set,material,zero,stage),"tournament");
+    if (mode === "tournament") {
+      // A small raised rostrum lets the host address all four desks from the back of the set.
+      paint("estrade-noe", set, material, [hostX, deck, hostZ], a => {
+        pedestal(a, zero, 1.26, .94, .21, .16, p.deep);
+        pedestal(a, [0, .21, 0], 1.27, .95, hostDeck - .21, .16, p.brass);
+        a.rod([-.42, hostDeck, .28], [-.42, 1.26, .24], .018, p.ink);
+        a.rod([-.42, 1.26, .24], [-.23, 1.38, .11], .018, p.brass);
+        a.ball([-.22, 1.39, .10], .063, p.ink, [1, 1, 1.28]);
+      });
+    }
     const velvet = new THREE.MeshStandardMaterial({vertexColors:true, roughness:1});
     paint("rideaux-de-velours",set,velvet,zero,a => {
       for(const side of [-1,1]) sideCurtain(a,-2.75 + side*3.44,side);

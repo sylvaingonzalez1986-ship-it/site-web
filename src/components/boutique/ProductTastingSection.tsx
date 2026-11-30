@@ -112,9 +112,10 @@ export function ProductTastingSection({ summary, showArenaLink }: ProductTasting
           ) : null}
 
           <p className={styles.sourceNote}><BookOpen size={18} aria-hidden="true" /><span>Ces notes et critiques concernent le lot indiqué. La moyenne prend en compte tous les avis publiés après modération.</span></p>
+          <p className={styles.sourceNote}><span>Un avis validé peut donner des points de dégustation et compter dans les parcours du Carnet. <Link className="underline" href="/reglement-jeu-promo#autres-avantages">Récompenses du Carnet</Link>.</span></p>
           {showArenaLink ? (
             <>
-              <p className={styles.sourceNote}><span><strong>10 g de fleurs à gagner chaque mois.</strong> Un seul avis validé sur une fleur achetée te fait participer aux tirages du 1er de chaque mois, quelle que soit ta note. Tes anciens avis comptent aussi. Un gagnant, un bon à réclamer avec une commande. Règles dans le Carnet.</span></p>
+              <p className={styles.sourceNote}><span>Dès le 1er janvier 2027, le tirage mensuel dépend des commandes admissibles des six mois précédents, sans avis requis. <Link className="underline" href="/reglement-jeu-promo#tirage-mensuel">Règlement du tirage</Link>.</span></p>
               <Link href={getProductTastingNotebookHref(entry, true)} className={styles.carnetLink}>
                 Noter cette fleur <ArrowUpRight size={17} aria-hidden="true" />
               </Link>

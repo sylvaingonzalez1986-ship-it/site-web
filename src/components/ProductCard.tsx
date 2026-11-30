@@ -55,6 +55,7 @@ type ProductCardProps = {
   imagePriority?: boolean;
   tastingSummary?: PublicContestProductTastingSummary;
   origin?: ShopCardOrigin;
+  compactMarket?: boolean;
 };
 
 export function ProductCard({
@@ -65,13 +66,15 @@ export function ProductCard({
   imagePriority = false,
   tastingSummary,
   origin: listOrigin,
+  compactMarket = false,
 }: ProductCardProps) {
   const allImages = product.images?.length ? product.images : [product.image];
   const firstImage = allImages[0];
   const hasMultipleImages = allImages.length > 1;
-  const hasPromo = hasActiveProductPromo(product);
   const inStock = isProductInStock(product);
   const requiresVariantChoice = (product.variantOptions?.length ?? 0) > 0;
+  const displaysFormatPrice = compactMarket || Boolean(listOrigin?.priceSort);
+  const hasPromo = hasActiveProductPromo(product) && (!displaysFormatPrice || !requiresVariantChoice);
   const stockInfo = getStockDisplayInfo(product, lowStockThresholdGrams);
   const producerLocation = producer
     ? [producer.department, producer.region].filter(Boolean).join(", ") || producer.location
@@ -81,7 +84,7 @@ export function ProductCard({
   const showCultureBadge =
     isProductCultureModeEligible(product.category) && Boolean(product.cultureMode);
   const tastingEntry = tastingSummary?.entry;
-  const tastingCriteria = tastingEntry
+  const tastingCriteria = tastingEntry && !compactMarket
     ? (["appearance", "cold_aroma", "flavor", "overall_impression"] as const).flatMap((criterion) => {
         const score = tastingEntry.stats.criterionAverages[criterion];
         return typeof score === "number" ? [{ criterion, score }] : [];
@@ -93,8 +96,41 @@ export function ProductCard({
       ? Math.floor(Number(product.bonusPoints))
       : 0;
 
+  const category = (
+    <div className={styles.categoryRow}>
+      <p className={styles.category}>{categoryLabels[product.category]}</p>
+      {showCultureBadge && (
+        <ProductCultureBadge
+          cultureMode={product.cultureMode!}
+          className="text-[10px] md:text-[11px]"
+        />
+      )}
+    </div>
+  );
+  const producerInfo = producer && (
+    <div className={styles.producer}>
+      {!compactMarket && (
+        <div className={styles.producerImage}>
+          <Image
+            src={producer.image}
+            alt={producer.name}
+            fill
+            sizes="32px"
+            className="object-cover"
+          />
+        </div>
+      )}
+      <div className="min-w-0">
+        <p className={compactMarket ? styles.farmName : "truncate text-[11px] font-black uppercase tracking-[0.08em] text-ink"}>{producer.name}</p>
+        {(!compactMarket || producerLocation) && (
+          <p className={compactMarket ? styles.farmLocation : "mt-0.5 truncate text-[11px] text-charcoal"}>{producerLocation}</p>
+        )}
+      </div>
+    </div>
+  );
+
   return (
-    <article id={origin ? shopCardId(origin) : undefined} data-shop-product-id={product.id} data-ui-commerce="product-card" data-ui-shape="panel" className={`product-card group ${styles.card}`} data-world="market">
+    <article id={origin ? shopCardId(origin) : undefined} data-shop-product-id={product.id} data-ui-commerce="product-card" data-ui-shape="panel" className={`product-card group ${styles.card}${compactMarket ? ` ${styles.compactMarket}` : ""}`} data-world="market">
       {/* Keep the single photo server-rendered; its zoom trigger is interactive. */}
       {hasMultipleImages ? (
         <ProductImageCarousel
@@ -115,7 +151,7 @@ export function ProductCard({
               alt={product.name}
               fill
               sizes={IMAGE_SIZES}
-              priority={imagePriority}
+              preload={imagePriority}
               className={`object-cover transition-transform duration-300 group-hover:scale-105 ${photoStyles.image}`}
             />
           </div>
@@ -139,46 +175,19 @@ export function ProductCard({
       )}
 
       <div className={styles.body}>
-        <div className={styles.categoryRow}>
-          <p className={styles.category}>
-            {categoryLabels[product.category]}
-          </p>
-          {showCultureBadge && (
-            <ProductCultureBadge
-              cultureMode={product.cultureMode!}
-              className="text-[10px] md:text-[11px]"
-            />
-          )}
-        </div>
-        {producer && (
-          <div className={styles.producer}>
-            <div className={styles.producerImage}>
-              <Image
-                src={producer.image}
-                alt={producer.name}
-                fill
-                sizes="32px"
-                className="object-cover"
-              />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-[11px] font-black uppercase tracking-[0.08em] text-ink">{producer.name}</p>
-              <p className="mt-0.5 truncate text-[11px] text-charcoal">{producerLocation}</p>
-            </div>
-          </div>
-        )}
+        {!compactMarket && <>{category}{producerInfo}</>}
         <div className={styles.titleRow}>
           <h3 className={styles.title} data-shop-impression-title>
             <ShopProductLink href={productHref} origin={origin} control="title" className="hover:underline">
               {product.name}
             </ShopProductLink>
           </h3>
-          {!inStock && (
+          {!compactMarket && !inStock && (
             <span className={`${styles.status} bg-[#f8d7da] text-[#7f1d1d]`}>
               Rupture
             </span>
           )}
-          {inStock && stockInfo.isLowStock && stockInfo.remainingGrams !== null && (
+          {!compactMarket && inStock && stockInfo.isLowStock && stockInfo.remainingGrams !== null && (
             <span className={`${styles.status} bg-[#f8d7da] text-[#7f1d1d]`}>
               Plus que {formatRemainingGrams(stockInfo.remainingGrams)}
             </span>
@@ -189,9 +198,9 @@ export function ProductCard({
             </span>
           )}
         </div>
-        <div className={styles.description}>{product.description}</div>
+        {compactMarket ? <>{producerInfo}{category}</> : <div className={styles.description}>{product.description}</div>}
 
-        {tastingSummary && tastingEntry ? (
+        {!compactMarket && tastingSummary && tastingEntry ? (
           <details data-ui-commerce="paper" data-ui-shape="panel" className={styles.tasting}>
             <summary data-ui-commerce="tasting-summary" data-ui-shape="control" className={styles.tastingSummary}>
               <span className={styles.tastingHeading}>
@@ -265,7 +274,7 @@ export function ProductCard({
           </details>
         ) : null}
 
-        {tastingSummary?.notebookHref ? (
+        {!compactMarket && tastingSummary?.notebookHref ? (
           <Link data-ui-commerce="notebook-link" data-ui-shape="control"
             href={tastingSummary.notebookHref}
             className={`${styles.tastingLink} ${styles.notebookLink}`}
@@ -287,8 +296,21 @@ export function ProductCard({
             requiresVariantChoice={requiresVariantChoice}
             maxPurchasableQty={stockInfo.maxPurchasableQty}
             hasPromo={hasPromo}
+            compactMarket={compactMarket}
+            remainingLowStockGrams={stockInfo.isLowStock ? stockInfo.remainingGrams : null}
           />
         </div>
+        {compactMarket && tastingEntry && tastingEntry.stats.approvedReviewCount > 0 && (
+          <ShopProductLink
+            href={`${productHref}#avis-degustation`}
+            origin={origin}
+            control="reviews"
+            aria-label={`Lire les avis sur ${product.name}`}
+            className={styles.reviewLink}
+          >
+            {tastingEntry.stats.approvedReviewCount} avis
+          </ShopProductLink>
+        )}
       </div>
     </article>
   );

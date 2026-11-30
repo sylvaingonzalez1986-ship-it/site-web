@@ -146,7 +146,7 @@ export default async function MentionsLegalesPage() {
               <p className="mt-2">
                 Les conditions de participation, la liste des lots et les modalites d&apos;attribution
                 sont decrites dans le{" "}
-                <Link href="/reglement-jeu-promo" className="underline">
+                <Link href="/reglement-jeu-promo#cartes-a-collectionner" className="underline">
                   Règlement du jeu promotionnel
                 </Link>
                 .

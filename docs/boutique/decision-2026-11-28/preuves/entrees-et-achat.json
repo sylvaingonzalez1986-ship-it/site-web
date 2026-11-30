@@ -1,0 +1,900 @@
+{
+  "date": "2026-11-28",
+  "site": "https://www.leschanvriersbretons.com",
+  "navigateur": "Chrome/158.0.8127.37",
+  "parcours": {
+    "budget-lien": {
+      "before": {
+        "source": "/cbd-pas-cher",
+        "id": "product-1787247334187",
+        "href": "/boutique/fleurs-cbd/product-1787247334187",
+        "y": 413,
+        "scroll": 900,
+        "text": "Caramelo"
+      },
+      "dest": {
+        "texte": "VOIR LES FLEURS CBD",
+        "route": "/boutique/fleurs-cbd"
+      },
+      "after": {
+        "route": "/boutique/fleurs-cbd",
+        "y": null,
+        "scroll": 0,
+        "focus": false
+      }
+    },
+    "budget-historique": {
+      "before": {
+        "source": "/cbd-pas-cher",
+        "id": "product-1787247334187",
+        "href": "/boutique/fleurs-cbd/product-1787247334187",
+        "y": 413,
+        "scroll": 900,
+        "text": "Caramelo"
+      },
+      "dest": {
+        "texte": "VOIR LES FLEURS CBD",
+        "route": "/boutique/fleurs-cbd"
+      },
+      "after": {
+        "route": "/cbd-pas-cher",
+        "y": 413,
+        "scroll": 900,
+        "focus": false
+      }
+    },
+    "accueil-lien": {
+      "before": {
+        "source": "/",
+        "id": "product-1778010711652",
+        "href": "/boutique/fleurs-cbd/product-1778010711652",
+        "y": 400,
+        "scroll": 2042,
+        "text": "VOIR"
+      },
+      "dest": {
+        "texte": "VOIR LES FLEURS CBD",
+        "route": "/boutique/fleurs-cbd"
+      },
+      "after": {
+        "route": "/boutique/fleurs-cbd",
+        "y": 2020,
+        "scroll": 0,
+        "focus": false
+      }
+    },
+    "accueil-historique": {
+      "before": {
+        "source": "/",
+        "id": "product-1778010711652",
+        "href": "/boutique/fleurs-cbd/product-1778010711652",
+        "y": 400,
+        "scroll": 2042,
+        "text": "VOIR"
+      },
+      "dest": {
+        "texte": "VOIR LES FLEURS CBD",
+        "route": "/boutique/fleurs-cbd"
+      },
+      "after": {
+        "route": "/",
+        "y": 400,
+        "scroll": 2042,
+        "focus": false
+      }
+    },
+    "categorie-lien": {
+      "before": {
+        "source": "/boutique/fleurs-cbd",
+        "id": "product-1778010711652",
+        "href": "/boutique/fleurs-cbd/product-1778010711652?depuis=categorie&entree=product-1778010711652&rayon=fleurs-cbd",
+        "y": 400,
+        "scroll": 1620,
+        "text": "VOIR"
+      },
+      "dest": {
+        "texte": "← RETOUR AUX RÉSULTATS",
+        "route": "/boutique/fleurs-cbd"
+      },
+      "after": {
+        "route": "/boutique/fleurs-cbd",
+        "y": 398,
+        "scroll": 1620,
+        "focus": true
+      }
+    },
+    "categorie-historique": {
+      "before": {
+        "source": "/boutique/fleurs-cbd",
+        "id": "product-1778010711652",
+        "href": "/boutique/fleurs-cbd/product-1778010711652?depuis=categorie&entree=product-1778010711652&rayon=fleurs-cbd",
+        "y": 400,
+        "scroll": 1620,
+        "text": "VOIR"
+      },
+      "dest": {
+        "texte": "← RETOUR AUX RÉSULTATS",
+        "route": "/boutique/fleurs-cbd"
+      },
+      "after": {
+        "route": "/boutique/fleurs-cbd",
+        "y": 400,
+        "scroll": 1620,
+        "focus": true
+      }
+    },
+    "prix-et-profils": [
+      {
+        "nom": "SMALL BUD MIX",
+        "prix": "1,00 € / g",
+        "profil": "",
+        "photo": [
+          179,
+          179
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "SHIVA'S NECTAR",
+        "prix": "2,50 € / g",
+        "profil": "Profil terpénique et aromatique Arômes dominants : Ail, gaz (diesel), cannelle épicée, avec une douceur rappelant les bonbons Hot Tamal",
+        "photo": [
+          179,
+          388
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "PINK INDICA",
+        "prix": "2,50 € / g",
+        "profil": "Une des petites nouvelles de l’année, elle se situe dans la lignée de la Painted Lady de 2023 (pour ceux qui étaient déjà là) Un goût f",
+        "photo": [
+          179,
+          224
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "CARAMELO",
+        "prix": "2,50 € / g",
+        "profil": "CARAMELO séduit par son profil aromatique unique, où la douceur s’invite dès la première inspiration. Ses effluves rappellent subtileme",
+        "photo": [
+          179,
+          269
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "LEGENDARY PLATINIUM",
+        "prix": "4,00 € / g",
+        "profil": "La Legendary Platinium offre un profil aromatique profond mêlant notes terreuses, boisées et légèrement épicées. Une variété au caractè",
+        "photo": [
+          179,
+          269
+        ],
+        "rect": [
+          177,
+          805
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "BLOOD LIME",
+        "prix": "2,50 € / g",
+        "profil": "Arôme : Odeur crémeuse et douce de citron sur une pointe Gazzy Orange. Aspect : Plus ou moins violette. Goût : Fruit acidulé, citron cr",
+        "photo": [
+          179,
+          397
+        ],
+        "rect": [
+          177,
+          805
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "SHAOLIN",
+        "prix": "4,00 € / g",
+        "profil": "La Shaolin ne fait pas dans la discrétion. Dès l’ouverture du sachet, elle libère un nez puissant et franchement gazy, accompagné de no",
+        "photo": [
+          179,
+          260
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "SOUR RNA",
+        "prix": "2,50 € / g",
+        "profil": "La Sour RNA CBD offre un profil intense, acidulé et fruité, avec des notes d’agrumes et une légère touche gazeuse. Une fleur expressive",
+        "photo": [
+          179,
+          269
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "SKUNK",
+        "prix": "2,50 € / g",
+        "profil": "Cette célèbre variété se distingue par une structure florale aérée mais richement recouverte de résine. CBD+CBDV, elle développe un bou",
+        "photo": [
+          0,
+          0
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "WHITE CBG",
+        "prix": "4,00 € / g",
+        "profil": "Avec un taux de CBG atteignant 11%, la White CBG séduit par son profil aromatique rafraîchissant, où se mêlent les notes florales de la",
+        "photo": [
+          0,
+          0
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "PINEAPPLE MIMOSA",
+        "prix": "5,00 € / g",
+        "profil": "Pineapple Mimosa libère une vague d’arômes tropicaux entre ananas, fleur de mimosa Citron confit et biscuit crème.",
+        "photo": [
+          0,
+          0
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "PINK PINEAPPLE",
+        "prix": "2,50 € / g",
+        "profil": "La Pink Pineapple dévoile un profil aromatique gourmand dominé par l’ananas mûr et les fruits tropicaux. Des fleurs résineuses, riches ",
+        "photo": [
+          0,
+          0
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "STRAWNANA OG",
+        "prix": "4,00 € / g",
+        "profil": "Une explosion de fruits avec une touche crémeuse. La Strawnana OG CBD séduit dès l’ouverture du sachet par son profil aromatique génére",
+        "photo": [
+          0,
+          0
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "LEMON FLAMBÉ",
+        "prix": "6,00 € / g",
+        "profil": "La Lemon Flambée CBD mêle un citron vif et acidulé à de douces notes de cookie. Un profil frais et gourmand, complété par de subtiles t",
+        "photo": [
+          179,
+          320
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "SOUR SPACE CANDY",
+        "prix": "2,50 € / g",
+        "profil": "Sour Space Candy, fleurs outdoor denses et résineuses avec un parfum de citron vert et des arômes d'agrumes.",
+        "photo": [
+          0,
+          0
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "BLACK BERSERKER",
+        "prix": "7,00 € / g",
+        "profil": "Kush, terreux, épicé, avec des notes de gaz.",
+        "photo": [
+          0,
+          0
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "SUVER HAZE",
+        "prix": "2,50 € / g",
+        "profil": "La Suver Haze dévoile un parfum frais dominé par les agrumes et les aiguilles de pin, accompagné de notes boisées et légèrement poivrée",
+        "photo": [
+          0,
+          0
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "CAKE BRULÉE",
+        "prix": "4,00 € / g",
+        "profil": "La Cakeberry Brûlée Greenhouse révèle des arômes de baies avec des notes crémeuses. Bien denses et résineuses, les fleurs présentes des",
+        "photo": [
+          0,
+          0
+        ],
+        "rect": [
+          177,
+          783
+        ],
+        "quantite": "1"
+      },
+      {
+        "nom": "HEAVEN",
+        "prix": "2,50 € / g",
+        "profil": "La Heaven est une variété de CBD au profil doux et gourmand, avec des arômes floraux, fruités et une légère touche sucrée. Ses fleurs s",
+        "photo": [
+          0,
+          0
+        ],
+        "rect": [
+          177,
+          736
+        ],
+        "quantite": null
+      }
+    ],
+    "fiche-quantite-livraison": {
+      "fiche": {
+        "prix": [
+          "Localisation du producteur · Ille-et-Vilaine, Bretagne. Vendue par Les Chanvriers Bretons et expédiée de Bretagne.",
+          "1,00 € / g"
+        ],
+        "qty": "2"
+      },
+      "relay": "LES CHANVRIERS BRETONS · LE MARCHÉ\n\nTON PANIER\n2\n\nFLEURS\n\nSMALL BUD MIX\n\n1,00 € TTC\n\n2,00 € TTC\n\nLE RÉCAPITULATIF\n\nTA COMMANDE\nTotal panier\n2,00 € TTC\nLIVRAISON: POINT RELAIS\nLes frais sont calculés selon le mode de livraison choisi.\nPlus que 87 EUR avant le point relais offert.\nLivraison\n4,90 €\nTotal estimé\n6,90 € TTC\nDomicile\nPoint relais\n\nTon panier est conservé sur ce navigateur pendant 48 h. Connecte-toi ou crée ton compte pour poursuivre la commande.\n\nCONTINUER MA COMMANDEContinuer mes achats",
+      "continuation": "https://www.leschanvriersbretons.com/compte/connexion?next=%2Fboutique%2Ffleurs-cbd%2Fproduct-1775333841673%3Fpanier%3D1",
+      "titre": "CONNEXION"
+    },
+    "plages": [
+      {
+        "w": 320,
+        "fiche": {
+          "largeur": 320,
+          "largeurPage": 320,
+          "zone": 254,
+          "scrollZone": 250,
+          "client": 250,
+          "controles": [
+            {
+              "nom": "Quantite",
+              "w": 64,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter la quantite",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "AJOUTER AU PANIER",
+              "w": 218,
+              "h": 44
+            }
+          ]
+        },
+        "panier": {
+          "largeur": 320,
+          "largeurPage": 320,
+          "zone": 320,
+          "scrollZone": 320,
+          "client": 320,
+          "controles": [
+            {
+              "nom": "Fermer le panier",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Retirer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Diminuer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Quantite Small Bud Mix",
+              "w": 48,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Domicile",
+              "w": 125,
+              "h": 46
+            },
+            {
+              "nom": "Point relais",
+              "w": 125,
+              "h": 46
+            },
+            {
+              "nom": "CONTINUER MA COMMANDE",
+              "w": 256,
+              "h": 52
+            },
+            {
+              "nom": "Continuer mes achats",
+              "w": 256,
+              "h": 44
+            }
+          ]
+        }
+      },
+      {
+        "w": 360,
+        "fiche": {
+          "largeur": 360,
+          "largeurPage": 360,
+          "zone": 291,
+          "scrollZone": 287,
+          "client": 287,
+          "controles": [
+            {
+              "nom": "Quantite",
+              "w": 64,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter la quantite",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "AJOUTER AU PANIER",
+              "w": 255,
+              "h": 44
+            }
+          ]
+        },
+        "panier": {
+          "largeur": 360,
+          "largeurPage": 360,
+          "zone": 360,
+          "scrollZone": 360,
+          "client": 360,
+          "controles": [
+            {
+              "nom": "Fermer le panier",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Retirer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Diminuer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Quantite Small Bud Mix",
+              "w": 48,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Domicile",
+              "w": 145,
+              "h": 46
+            },
+            {
+              "nom": "Point relais",
+              "w": 145,
+              "h": 46
+            },
+            {
+              "nom": "CONTINUER MA COMMANDE",
+              "w": 296,
+              "h": 52
+            },
+            {
+              "nom": "Continuer mes achats",
+              "w": 296,
+              "h": 44
+            },
+            {
+              "nom": "Récapitulatif",
+              "w": 112,
+              "h": 48
+            }
+          ]
+        }
+      },
+      {
+        "w": 390,
+        "fiche": {
+          "largeur": 390,
+          "largeurPage": 390,
+          "zone": 319,
+          "scrollZone": 315,
+          "client": 315,
+          "controles": [
+            {
+              "nom": "Quantite",
+              "w": 64,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter la quantite",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "AJOUTER AU PANIER",
+              "w": 283,
+              "h": 44
+            }
+          ]
+        },
+        "panier": {
+          "largeur": 390,
+          "largeurPage": 390,
+          "zone": 390,
+          "scrollZone": 390,
+          "client": 390,
+          "controles": [
+            {
+              "nom": "Fermer le panier",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Retirer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Diminuer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Quantite Small Bud Mix",
+              "w": 48,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Domicile",
+              "w": 160,
+              "h": 46
+            },
+            {
+              "nom": "Point relais",
+              "w": 160,
+              "h": 46
+            },
+            {
+              "nom": "CONTINUER MA COMMANDE",
+              "w": 326,
+              "h": 52
+            },
+            {
+              "nom": "Continuer mes achats",
+              "w": 326,
+              "h": 44
+            }
+          ]
+        }
+      },
+      {
+        "w": 430,
+        "fiche": {
+          "largeur": 430,
+          "largeurPage": 430,
+          "zone": 357,
+          "scrollZone": 353,
+          "client": 353,
+          "controles": [
+            {
+              "nom": "Quantite",
+              "w": 64,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter la quantite",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "AJOUTER AU PANIER",
+              "w": 321,
+              "h": 44
+            }
+          ]
+        },
+        "panier": {
+          "largeur": 430,
+          "largeurPage": 430,
+          "zone": 430,
+          "scrollZone": 430,
+          "client": 430,
+          "controles": [
+            {
+              "nom": "Fermer le panier",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Retirer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Diminuer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Quantite Small Bud Mix",
+              "w": 48,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Domicile",
+              "w": 180,
+              "h": 46
+            },
+            {
+              "nom": "Point relais",
+              "w": 180,
+              "h": 46
+            },
+            {
+              "nom": "CONTINUER MA COMMANDE",
+              "w": 366,
+              "h": 52
+            },
+            {
+              "nom": "Continuer mes achats",
+              "w": 366,
+              "h": 44
+            }
+          ]
+        }
+      },
+      {
+        "w": 768,
+        "fiche": {
+          "largeur": 768,
+          "largeurPage": 768,
+          "zone": 656,
+          "scrollZone": 652,
+          "client": 652,
+          "controles": [
+            {
+              "nom": "Quantite",
+              "w": 64,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter la quantite",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "AJOUTER AU PANIER",
+              "w": 448,
+              "h": 44
+            }
+          ]
+        },
+        "panier": {
+          "largeur": 768,
+          "largeurPage": 768,
+          "zone": 768,
+          "scrollZone": 766,
+          "client": 766,
+          "controles": [
+            {
+              "nom": "Fermer le panier",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Retirer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Diminuer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Quantite Small Bud Mix",
+              "w": 48,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Domicile",
+              "w": 334,
+              "h": 46
+            },
+            {
+              "nom": "Point relais",
+              "w": 334,
+              "h": 46
+            },
+            {
+              "nom": "CONTINUER MA COMMANDE",
+              "w": 674,
+              "h": 52
+            },
+            {
+              "nom": "Continuer mes achats",
+              "w": 674,
+              "h": 44
+            }
+          ]
+        }
+      },
+      {
+        "w": 1440,
+        "fiche": {
+          "largeur": 1440,
+          "largeurPage": 1440,
+          "zone": 485,
+          "scrollZone": 481,
+          "client": 481,
+          "controles": [
+            {
+              "nom": "Quantite",
+              "w": 64,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter la quantite",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "AJOUTER AU PANIER",
+              "w": 277,
+              "h": 44
+            }
+          ]
+        },
+        "panier": {
+          "largeur": 1440,
+          "largeurPage": 1440,
+          "zone": 900,
+          "scrollZone": 898,
+          "client": 898,
+          "controles": [
+            {
+              "nom": "Fermer le panier",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Retirer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Diminuer Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Quantite Small Bud Mix",
+              "w": 48,
+              "h": 44
+            },
+            {
+              "nom": "Augmenter Small Bud Mix",
+              "w": 44,
+              "h": 44
+            },
+            {
+              "nom": "Domicile",
+              "w": 125,
+              "h": 46
+            },
+            {
+              "nom": "Point relais",
+              "w": 125,
+              "h": 46
+            },
+            {
+              "nom": "CONTINUER MA COMMANDE",
+              "w": 256,
+              "h": 52
+            },
+            {
+              "nom": "Continuer mes achats",
+              "w": 256,
+              "h": 44
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

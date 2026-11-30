@@ -31,6 +31,14 @@ describe("village links", () => {
     expect(normalizeKqVillageLocation("?room=bank&pole=accounting")).toBe("?view=staff&section=accounting");
   });
 
+  it.each([
+    ["?view=social&discussion=fil", "?view=social"],
+    ["?view=school&section=learn&discussion=ancien&module=atelier&passage=exercice", "?view=school&section=learn&module=atelier&passage=exercice"],
+    ["?view=hub&room=market&discussion=fil", "?view=hub&room=market"],
+  ])("removes the retired discussion from %s and keeps the destination", (search, destination) => {
+    expect(normalizeKqVillageLocation(search)).toBe(destination);
+  });
+
   it.each(["world=2d", "world=3d&world=2d", "world=2d&world=3d", "world=", "world=unknown"])("replaces %s with a single 3D world and preserves activity context", world => {
     const params = new URLSearchParams(normalizeKqVillageLocation(`?view=game&${world}&zone=a%2Bb&zone=c`));
     expect(params.getAll("world")).toEqual(["3d"]);

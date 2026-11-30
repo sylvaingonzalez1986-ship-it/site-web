@@ -103,7 +103,7 @@ describe("3D Chanvrier", () => {
     second.dispose();
   });
 
-  it("fits each oversized iris inside its blinkable eye opening", () => {
+  it("keeps the iris readable and leaves visible sclera in each blinkable eye opening", () => {
     const worker = createGrowWorker(profile, { tools: false });
     const rightEyeBounds = (name: string) => {
       const bounds = new THREE.Box3();
@@ -123,8 +123,10 @@ describe("3D Chanvrier", () => {
       expect(iris.max.x).toBeLessThan(opening.max.x);
       expect(iris.min.y).toBeGreaterThan(opening.min.y);
       expect(iris.max.y).toBeLessThan(opening.max.y);
-      expect(irisSize.x / openingSize.x).toBeGreaterThan(.73);
-      expect(irisSize.y / openingSize.y).toBeGreaterThan(.83);
+      expect(irisSize.x / openingSize.x).toBeGreaterThan(.68);
+      expect(irisSize.x / openingSize.x).toBeLessThan(.77);
+      expect(irisSize.y / openingSize.y).toBeGreaterThan(.77);
+      expect(irisSize.y / openingSize.y).toBeLessThan(.88);
     }
     worker.dispose();
   });
@@ -269,6 +271,30 @@ describe("3D Chanvrier", () => {
       const ankle = worker.object.getObjectByName(`chanvrier-ankle-${side}`)!.getWorldPosition(new THREE.Vector3());
       expect(hip.distanceTo(knee)).toBeCloseTo(.35, 5);
       expect(knee.distanceTo(ankle)).toBeCloseTo(.35, 5);
+    }
+    worker.dispose();
+  });
+
+  it("tilts the same watering can and releases water during both watering gestures", () => {
+    const worker = createGrowWorker(profile);
+    const can = worker.object.getObjectByName("water")!;
+    const drops = worker.object.getObjectByName("falling-input") as THREE.InstancedMesh;
+    for (const gesture of ["water", "pour"] as const) {
+      worker.pose(0, 0, gesture, .15, 0);
+      expect(drops.visible).toBe(false);
+      worker.pose(0, 0, gesture, .50, 0);
+      worker.object.updateMatrixWorld(true);
+      expect(can.visible).toBe(true);
+      expect(drops.visible).toBe(true);
+      const rose = can.localToWorld(new THREE.Vector3(0, -.037, .308));
+      const handle = can.localToWorld(new THREE.Vector3(0, 0, -.021));
+      expect(rose.y).toBeLessThan(handle.y);
+      const drop = new THREE.Matrix4();
+      drops.getMatrixAt(1, drop);
+      expect(new THREE.Vector3().setFromMatrixPosition(drop).y).toBeLessThan(rose.y);
+      worker.pose(0, 0, null, 0, 0);
+      expect(can.visible).toBe(false);
+      expect(drops.visible).toBe(false);
     }
     worker.dispose();
   });

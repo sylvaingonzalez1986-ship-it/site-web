@@ -10,6 +10,7 @@ import { LoyaltyBadgeSummary } from "@/components/account/LoyaltyBadgeSummary";
 import { LoyaltyBadgeIllustration } from "@/components/account/LoyaltyBadgeIllustration";
 import { MissionsSection } from "@/components/account/MissionsSection";
 import { OrderDetailModal } from "@/components/account/OrderDetailModal";
+import { MonthlyReviewDraw } from "@/components/contest/MonthlyReviewDraw";
 import { useCmsStore } from "@/hooks/useCmsStore";
 import { useCustomerSession } from "@/hooks/useCustomerSession";
 import {
@@ -583,6 +584,7 @@ export function ProfilePanel() {
           <div><span>Commandes éligibles</span><strong>{loyalty.eligibleOrdersCount}</strong></div>
           <div><span>Achats comptabilisés</span><strong>{formatPrice(loyalty.totalEligibleSpend)}</strong></div>
         </div>
+        <MonthlyReviewDraw account />
         <div className={styles.sectionLabel}><span>Ton espace personnel</span><span>À toi de jouer <ArrowDown size={13} /></span></div>
         <div className={styles.tabs} role="tablist" aria-label="Sections du profil">
           {profileTabs.map((tab) => {

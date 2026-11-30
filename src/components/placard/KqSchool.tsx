@@ -19,7 +19,7 @@ export type { KqSchoolSection } from '@/lib/kanab-quest-school-navigation';
 export function SchoolSources({ sources }: { sources: readonly KqSchoolSource[] }) {
   return <details><summary>Sources</summary><ul className={styles.sources}>{sources.map(source => <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a> — {source.organization}.</li>)}</ul></details>;
 }
-export function KqSchool({ initialSection, initialModuleId, initialPassageId, onSectionChange, hasHallReturn = false }: {
+export function KqSchool({ initialSection, initialModuleId, initialPassageId, onSectionChange, onExit, hasHallReturn = false }: {
   initialSection?: KqSchoolSection | 'quiz' | 'workshops'; initialModuleId?: string; initialPassageId?: string;
   onSectionChange: (section: KqSchoolSection, moduleId?: string, passageId?: string) => void;
   onOpenBuddy: (buddyCode: string, moduleId: string, passageId?: string) => void;
@@ -78,7 +78,7 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
     {section === 'home' ? <KqSchoolHome onChoose={navigate}/> : section === 'learn' ? <Reference moduleId={initialModuleId} passageId={initialPassageId} onOpen={(module, passage) => navigate('learn', module, passage)} onHome={() => navigate('learn')}/>
       : error && !snapshot ? null
       : section === 'ranking' ? loading && !snapshot ? <p role="status">Connexion au classement…</p> : <Rankings ownerId={snapshot?.ownerId} onTournament={() => navigate('tournament')}/>
-      : loading && !snapshot ? <p role="status">Connexion à QuizzShow…</p> : <Tournament key={'tournament:'+(snapshot?.ownerId || 'guest')} ownerId={snapshot?.ownerId} onEncyclopedia={() => navigate('learn')} onOpen={(module, passage) => navigate('learn', module, passage)}/>}
+      : loading && !snapshot ? <p role="status">Connexion à QuizzShow…</p> : <Tournament key={'tournament:'+(snapshot?.ownerId || 'guest')} ownerId={snapshot?.ownerId} onEncyclopedia={() => navigate('learn')} onOpen={(module, passage) => navigate('learn', module, passage)} onExit={onExit}/>}
     {snapshot && snapshot.totalPaidCents > 0 ? <details><summary>Mes gains déjà reçus</summary><p>{formatKqCash(snapshot.totalPaidCents)} déjà versés.</p></details> : null}
   </div>;
 }

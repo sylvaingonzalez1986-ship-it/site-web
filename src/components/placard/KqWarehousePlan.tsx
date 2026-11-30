@@ -13,6 +13,7 @@ import { getKqWarehouseStationCoverage, getKqWarehouseStationReach, KQ_WAREHOUSE
 import { KQ_ENTRANCE_AIRLOCK_PREVENTION_PERCENT } from "@/lib/kanab-quest-warehouse-preparations";
 import { getKqWarehouseDevice } from "@/lib/kanab-quest-warehouse-catalog";
 import { getKqWarehouseProductArtwork } from "@/lib/kanab-quest-warehouse-product-artwork";
+import { WarehouseEquipmentIllustration } from "./KqGrowRoomEquipmentOverlay";
 import { KqWarehousePlanFixtures, SceneDefinitions } from "./KqWarehousePlanArt";
 export { KqWarehouseObject, KqWarehouseModuleObject } from "./KqWarehousePlanArt";
 import styles from "./KqWarehousePlan.module.css";
@@ -708,15 +709,18 @@ export function KqWarehousePlan({ zones, serviceZones, dimensions, roomArtwork, 
           return <rect key={key} x={GRID.x + cell.x * GRID.cell} y={GRID.y + cell.y * GRID.cell} width={GRID.cell} height={GRID.cell}
             fill={covered ? "#00bba85e" : "#f6cb4d26"} stroke={covered ? "#075c55" : "#81641b"} strokeWidth="1" strokeDasharray={covered ? undefined : "3 3"} pointerEvents="none" />;
         })}
-        {airPlacements?.map(placement => <use key={placement.id} data-air-marker={placement.id} data-equipment-code={placement.code}
-          href={`#${id}-air`} x={GRID.x + (placement.x + .3) * GRID.cell} y={GRID.y + (placement.y + .3) * GRID.cell}
-          width={GRID.cell * .4} height={GRID.cell * .4} pointerEvents="none" />)}
+        {airPlacements?.map(placement => <g key={placement.id} data-air-marker={placement.id} data-equipment-code={placement.code} pointerEvents="none">
+          <WarehouseEquipmentIllustration code={placement.code} x={GRID.x + (placement.x + .14) * GRID.cell}
+            y={GRID.y + (placement.y + .14) * GRID.cell} width={GRID.cell * .72} height={GRID.cell * .72} />
+        </g>)}
         {handlingPlacements?.map(item => <image key={item.code} data-handling-marker={item.code} href={getKqWarehouseProductArtwork(item.code)?.src}
           x={GRID.x + item.x * GRID.cell} y={GRID.y + item.y * GRID.cell} width={GRID.cell} height={GRID.cell} pointerEvents="none">
           <title>{KQ_WAREHOUSE_HANDLING[item.code].name}</title></image>)}
-        {stationPlacements?.map(item => <image key={item.id} data-station-marker={item.id} href={getKqWarehouseProductArtwork(item.code)?.src}
-          x={GRID.x + item.x * GRID.cell} y={GRID.y + item.y * GRID.cell} width={GRID.cell} height={GRID.cell} pointerEvents="none">
-          <title>{KQ_WAREHOUSE_STATIONS[item.code].name}</title></image>)}
+        {stationPlacements?.map(item => <g key={item.id} data-station-marker={item.id} pointerEvents="none">
+          <title>{KQ_WAREHOUSE_STATIONS[item.code].name}</title>
+          <WarehouseEquipmentIllustration code={item.code}
+            x={GRID.x + item.x * GRID.cell} y={GRID.y + item.y * GRID.cell} width={GRID.cell} height={GRID.cell} />
+        </g>)}
         {transform && <g pointerEvents="none" data-warehouse-transform-preview data-valid={transform.valid}><rect x={GRID.x + transform.rectangle.x * GRID.cell} y={GRID.y + transform.rectangle.y * GRID.cell} width={transform.rectangle.width * GRID.cell} height={transform.rectangle.height * GRID.cell} fill={transform.valid ? "#c9d7a842" : "#ec735b55"} stroke={transform.valid ? "#f4cf80" : "#ff8f76"} strokeWidth="3" strokeDasharray="7 5" vectorEffect="non-scaling-stroke" /></g>}
         {handleZone && tool === "resize" && !selectedLocked && !drawing && <g data-warehouse-resize-handle className={styles.resizeHandle}><title>Glisser pour redimensionner la zone sélectionnée</title><rect x={GRID.x + (handleZone.x + handleZone.width) * GRID.cell - 22 * markerScale} y={GRID.y + (handleZone.y + handleZone.height) * GRID.cell - 22 * markerScale} width={44 * markerScale} height={44 * markerScale} rx={6 * markerScale} fill="#f1cd86" stroke="#283c30" strokeWidth="2" vectorEffect="non-scaling-stroke" /><path d={`M${GRID.x + (handleZone.x + handleZone.width) * GRID.cell - 8 * markerScale} ${GRID.y + (handleZone.y + handleZone.height) * GRID.cell + 8 * markerScale}l${16 * markerScale} ${-16 * markerScale}`} stroke="#283c30" strokeWidth="2" vectorEffect="non-scaling-stroke" pointerEvents="none" /></g>}
         {drawing && drawingRectangle && <g data-warehouse-draw-preview data-valid={drawPreview?.valid ?? true} data-width={drawingRectangle.width} data-height={drawingRectangle.height} data-area={selectionArea} pointerEvents="none"><rect x={GRID.x + drawingRectangle.x * GRID.cell} y={GRID.y + drawingRectangle.y * GRID.cell} width={drawingRectangle.width * GRID.cell} height={drawingRectangle.height * GRID.cell} fill={drawPreview?.valid === false ? "#ec735b55" : "#efc86755"} stroke={drawPreview?.valid === false ? "#a62d20" : "#6b4613"} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeDasharray="6 3" /></g>}

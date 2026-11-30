@@ -159,7 +159,7 @@ export function ContestReviewSkillRadar({
   return (
     <div className={rootClassName} aria-label="Graphique des notes par critère">
       <svg className="contest-review-skill-radar" viewBox="0 0 300 300" role="img" aria-labelledby={titleId} aria-describedby={descriptionId}>
-        <title id={titleId}>Graphique étoile des notes de dégustation sur {CONTEST_SCORE_MAX}</title>
+        <title id={titleId}>{`Graphique étoile des notes de dégustation sur ${CONTEST_SCORE_MAX}`}</title>
         <desc id={descriptionId}>
           {orderedScores.map(({ criterion, score }) => `${CONTEST_SCORE_CRITERION_LABELS[criterion]} : ${score === null ? "non renseigné" : `${formatContestAverage(score)} sur ${CONTEST_SCORE_MAX}`}`).join(". ")}
           {hasComparisonScores ? ` Moyenne du lot : ${comparisonOrderedScores.map(({ criterion, score }) => `${CONTEST_SCORE_CRITERION_LABELS[criterion]} : ${formatContestAverage(score)} sur ${CONTEST_SCORE_MAX}`).join(". ")}` : ""}

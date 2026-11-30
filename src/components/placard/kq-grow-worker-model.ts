@@ -15,6 +15,7 @@ export type { ChanvrierExpression } from "./chanvrier-expression";
 
 type Gesture = KqGrowRoomEvent["gesture"];
 const ink = "#2b3736";
+const wateringOutlet = [0, -.037, .308] as const;
 const turned = (points: number[][], depth = 1, segments = 18) =>
   new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments).scale(1, 1, depth);
 
@@ -78,9 +79,18 @@ function createGrowWorkerTools(root: THREE.Group, hand: THREE.Group, material: T
   root.add(grains);
   const particle = new THREE.Object3D(), outlet = new THREE.Vector3();
   tool("water", a => {
-    a.add(turned([[0, -.20], [.081, -.19], [.087, -.045], [.061, -.032]], .78), "#728f86", [0, 0, .052]);
-    a.rod([0, -.14, .10], [0, -.057, .255], .023, "#899c92", .014);
-    a.add(new THREE.TorusGeometry(.052, .009, 6, 14).rotateY(Math.PI / 2), "#778d82", [0, -.032, .04]);
+    const shell = "#268578", rim = "#5fb6a1";
+    a.add(turned([[0, -.221], [.086, -.221], [.097, -.205], [.095, -.086],
+      [.081, -.071], [.055, -.065]], 1.2), shell, [0, 0, -.006]);
+    a.add(new THREE.CylinderGeometry(.055, .055, .005, 16), "#1f514c", [0, -.068, -.006]);
+    a.add(new THREE.TorusGeometry(.055, .006, 6, 16).rotateX(Math.PI / 2), rim, [0, -.065, -.006]);
+    a.sweep([[0, -.083, -.101], [0, -.029, -.082], [0, 0, -.021],
+      [0, -.019, .045], [0, -.086, .084]], [.011, .013, .014, .013, .011], rim);
+    a.sweep([[0, -.118, -.117], [0, -.117, -.153], [0, -.162, -.168],
+      [0, -.198, -.141], [0, -.201, -.108]], [.01, .012, .012, .012, .01], shell);
+    a.rod([0, -.181, .076], [0, -.048, .287], .030, shell, .014);
+    a.rod([0, -.048, .287], [...wateringOutlet], .021, "#c28b43", .045);
+    a.rod([0, -.040, .303], [...wateringOutlet], .045, "#edc06e", .042);
   });
   tool("harvest", a => {
     for (const s of [-1, 1]) {
@@ -254,8 +264,8 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
     const shift = Math.sin(time * 1.37) * idle;
     const jarTray = gesture === "store" && deviceCode === "LP-SUPER-1L";
     const barrel = gesture === "store" && (deviceCode === "CURTEC-60L" || deviceCode === "SIM-STORAGE-03");
-    const spreading = gesture === "spread", pouring = gesture === "pour";
-    const low = jarTray || gesture === "water" || gesture === "pbi" || spreading || pouring || ((gesture === "inspect" || gesture === "tend") && (stage ?? 2) <= 1);
+    const spreading = gesture === "spread", pouring = gesture === "pour" || gesture === "water";
+    const low = jarTray || gesture === "pbi" || spreading || pouring || ((gesture === "inspect" || gesture === "tend") && (stage ?? 2) <= 1);
     const bend = low ? .38 : gesture === "harvest" ? .18 : .10;
     const crouch = reach * (low ? .105 : .024);
     torso.position.y = .79 + gaitHeight - crouch + breath * .007;
@@ -297,7 +307,7 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
       torso.updateMatrix();
       torsoInverse.copy(torso.matrix).invert();
     }
-    const goalY = gesture === "dry" ? .34 : gesture === "water" || pouring || spreading ? -.13 : gesture === "pbi" || jarTray ? -.23 : barrel ? .064 : gesture === "store" ? .13
+    const goalY = gesture === "dry" ? .34 : pouring || spreading ? -.13 : gesture === "pbi" || jarTray ? -.23 : barrel ? .064 : gesture === "store" ? .13
       : gesture === "repair" ? .34 : gesture === "dice" || gesture === "card" ? .13 : cropHandHeight[stage ?? 2] ?? .16;
     const supporting = gesture === "harvest" || gesture === "tend" ? .83 : .20;
     const shoulderWidth = shape.chest * silhouette.shoulder;
@@ -319,7 +329,7 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
       const elbowX = s * (.255 * shoulderWidth + grip * .038), elbowY = .207 * shape.height + grip * (goalY * .57 - .06);
       const elbowZ = -.01 + swing * .072 + grip * .16;
       hand.position.set(handX, handY, handZ);
-      hand.rotation.x = pouring ? .72 * reach : spreading ? work * .56 : gesture === "water" ? -.9 * reach + work * .23 : -.28 * grip;
+      hand.rotation.x = pouring ? .67 * grip + .055 * work : spreading ? work * .56 : -.28 * grip;
       hand.rotation.z = gesture === "repair" ? work * .52 : gesture === "harvest" ? work * .16 : 0;
 
       shoulder.set(s * .199 * shoulderWidth, .414 * shape.height, .003);
@@ -329,7 +339,7 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
       if (sweeping) gripAxis.copy(shaftDirection).transformDirection(torsoInverse);
       else {
         if (spreading) gripAxis.set(0, -.14, 1);
-        else if (carried === "water") gripAxis.set(0, .80, .60);
+        else if (carried === "water") gripAxis.set(0, 0, 1);
         else if (carried === "inspect" || carried === "repair") gripAxis.set(0, 1, .56);
         else gripAxis.copy(armUp);
         gripAxis.applyQuaternion(hand.quaternion);
@@ -353,18 +363,20 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
     shadow.update();
     if (!tools) return;
     const { grains, particle, outlet } = tools;
-    grains.visible = (pouring || spreading) && phase > .22 && phase < .83;
+    grains.visible = holding && (pouring || spreading) && phase > .22 && phase < .83;
     if (grains.visible) {
       torso.updateMatrix(); hands[1].updateMatrix();
-      outlet.set(0, pouring ? -.057 : -.01, pouring ? .255 : .27).applyMatrix4(hands[1].matrix).applyMatrix4(torso.matrix);
-      grains.material.color.set(pouring ? "#73bab8" : "#865638");
+      if (pouring) outlet.set(...wateringOutlet);
+      else outlet.set(0, -.01, .27);
+      outlet.applyMatrix4(hands[1].matrix).applyMatrix4(torso.matrix);
+      grains.material.color.set(pouring ? "#75c5d3" : "#865638");
       for (let i = 0; i < grains.count; i++) {
         const fall = (phase * 5 + i / grains.count) % 1;
         particle.position.copy(outlet);
-        particle.position.x += spreading ? fall * Math.sin(i * 4) * .19 : 0;
+        particle.position.x += fall * Math.sin(i * 4) * (spreading ? .19 : .05);
         particle.position.z += fall * (spreading ? .43 : .13);
         particle.position.y += (spreading ? .13 * Math.sin(fall * Math.PI) : 0) - fall * fall * Math.max(.06, outlet.y - .13);
-        particle.scale.set(1, pouring ? 1.7 : .8, 1);
+        particle.scale.set(pouring ? .57 : 1, pouring ? 1.7 : .8, pouring ? .62 : 1);
         particle.updateMatrix();
         grains.setMatrixAt(i, particle.matrix);
       }

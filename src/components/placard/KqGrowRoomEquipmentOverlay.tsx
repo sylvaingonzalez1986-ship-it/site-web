@@ -1,5 +1,6 @@
 import type { KqWarehouseAirPlacement } from "@/lib/kanab-quest-warehouse-air";
 import type { KqWarehouseStationPlacement } from "@/lib/kanab-quest-warehouse-stations";
+import { CAMERA_HEIGHT, OVERVIEW, projectRoomPoint } from "./KqGrowRoomProjection";
 
 type Point = { x: number; y: number };
 type Project = (x: number, elevation: number, y: number) => Point;
@@ -21,36 +22,87 @@ export function airAnchor(item: Pick<KqWarehouseAirPlacement, "x" | "y" | "mount
 const points = (project: Project, vertices: Vertex[]) =>
   vertices.map(vertex => { const p = project(...vertex); return `${p.x},${p.y}`; }).join(" ");
 
-function Cabinet({ project, x, y, base, height, width, depth, color }: {
-  project: Project; x: number; y: number; base: number; height: number; width: number; depth: number; color: string;
+const ink = "#173b3b";
+const steel = ["#52747a", "#78979c", "#b8d2d0"] as const;
+const scaleOf = (project: Project) => Math.abs(project(1, 0, 0).x - project(0, 0, 0).x) / .8;
+const offsetProject = (project: Project, x: number, y: number): Project =>
+  (localX, elevation, localY) => project(x + localX, elevation, y + localY);
+
+function Cabinet({ project, x, y, base, height, width, depth, colors = steel }: {
+  project: Project; x: number; y: number; base: number; height: number; width: number; depth: number;
+  colors?: readonly [string, string, string];
 }) {
   const l = x - width / 2, r = x + width / 2, b = y - depth / 2, f = y + depth / 2, top = base + height;
-  return <g stroke="#23382f" strokeWidth="1" strokeLinejoin="round">
-    <polygon points={points(project, [[r, top, b], [r, base, b], [r, base, f], [r, top, f]])} fill="#315c56" />
-    <polygon points={points(project, [[l, top, f], [r, top, f], [r, base, f], [l, base, f]])} fill={color} />
-    <polygon points={points(project, [[l, top, b], [r, top, b], [r, top, f], [l, top, f]])} fill="#a9c5ae" />
+  return <g stroke={ink} strokeWidth={scaleOf(project) * .018} strokeLinejoin="round">
+    <polygon points={points(project, [[r, top, b], [r, base, b], [r, base, f], [r, top, f]])} fill={colors[0]} />
+    <polygon points={points(project, [[l, top, f], [r, top, f], [r, base, f], [l, base, f]])} fill={colors[1]} />
+    <polygon points={points(project, [[l, top, b], [r, top, b], [r, top, f], [l, top, f]])} fill={colors[2]} />
   </g>;
+}
+
+const airRadii: Readonly<Partial<Record<string, number>>> = {
+  "SIM-AIR-01": .115,
+  "SJ-DF16E350": .135,
+  "SIM-AIR-03": .155,
+};
+
+const round = (vertexAt: (sin: number, cos: number) => Vertex) =>
+  Array.from({ length: 20 }, (_, i) => {
+    const angle = i * Math.PI / 10;
+    return vertexAt(Math.sin(angle), Math.cos(angle));
+  });
+
+function FloorShadow({ project, width, depth }: { project: Project; width: number; depth: number }) {
+  return <polygon fill="#172a27" opacity=".19"
+    points={points(project, round((s, c) => [.035 + width * s, .012, .035 + depth * c]))} />;
 }
 
 export function RoomAirModel({ item, project, flat, running, animate }: {
   item: KqWarehouseAirPlacement; project: Project; flat: boolean; running: boolean; animate: boolean;
 }) {
-  const anchor = airAnchor(item), point = project(...anchor);
+  const [x, height, y] = airAnchor(item);
   const [dx, dy] = item.mount ? direction[item.mount.face] : [0, 1];
-  const front = project(anchor[0] + dx * .4, anchor[1], anchor[2] + dy * .4);
-  const angle = Math.atan2(front.y - point.y, front.x - point.x) * 180 / Math.PI;
+  const view: Project = (u, v, w) => project(x + u * dy + w * dx, height + v, y - u * dx + w * dy);
+  const radius = airRadii[item.code] ?? .135;
+  const length = item.code === "SIM-AIR-03" ? .43 : .32;
+  const cut = dx + dy < 0 ? -1 : 1;
+  const rim = (depth: number, r: number) => round((s, c) => [r * s, r * c, depth * cut]);
+  const ring = (depth: number, r: number) => points(view, rim(depth, r));
+  const band = (start: number, end: number, r: number, fill: string) => {
+    const backRing = rim(start, r), frontRing = rim(end, r);
+    const low = project(0, 0, 0), high = project(0, 1, 0);
+    const p = frontRing.map(vertex => view(...vertex));
+    const behind = view(0, 0, start * cut), ahead = view(0, 0, end * cut);
+    const axisX = ahead.x - behind.x, axisY = ahead.y - behind.y;
+    const perpendicular = p.map(point => -axisY * point.x + axisX * point.y);
+    const a = perpendicular.indexOf(Math.min(...perpendicular)), b = perpendicular.indexOf(Math.max(...perpendicular));
+    return <g strokeWidth={Math.abs(high.y - low.y) * .022}>
+      <polygon points={points(view, backRing)} fill={fill} />
+      <polygon points={points(view, [backRing[a], frontRing[a], frontRing[b], backRing[b]])} fill={fill} />
+      <polygon points={points(view, frontRing)} fill={fill} />
+    </g>;
+  };
+  const face = view(0, 0, length / 2 * cut);
+  const bladeSize = scaleOf(project) * radius;
   const cutaway = item.mount && (flat || item.mount.partitionId || item.mount.face === "north" || item.mount.face === "west");
-  return <g>
-    {!item.mount && <Cabinet project={project} x={anchor[0]} y={anchor[2]} base={0} height={.24} width={.52} depth={.55} color="#6d9a8d" />}
-    {cutaway && <Cabinet project={project} x={anchor[0] - dx * .08} y={anchor[2] - dy * .08}
-      base={flat ? 0 : .28} height={flat ? 2.2 : 1.92} width={.11} depth={.11} color="#668c7f" />}
-    {item.mount && <Cabinet project={project} x={anchor[0]} y={anchor[2]} base={2} height={.4} width={dx ? .18 : .58} depth={dx ? .58 : .18} color="#79a697" />}
-    <g transform={`translate(${point.x} ${point.y}) rotate(${angle})`}>
-      <rect x={-9} y={-7} width={18} height={14} rx={3} fill="#d5dbc2" stroke="#17382f" strokeWidth="1.5" />
-      <circle cx={-1} r={4.6} fill={running ? "#176453" : "#204a42"} />
-      <g transform="translate(-1 0)"><path data-air-rotor={running ? "running" : "still"} data-air-moving={running && animate || undefined}
-        d="M0-4v8m-4-4h8m-7-3 6 6m-6 0 6-6" stroke={running ? "#f9ecc4" : "#b2c5ab"} fill="none" strokeWidth=".85" /></g>
-      {item.mount && <path d="M10-3 6 0 10 3" stroke="#1f6459" strokeWidth="1.7" fill="none" />}
+  return <g data-warehouse-model={item.code}>
+    {!item.mount && <FloorShadow project={offsetProject(project, x, y)} width={.19} depth={.24} />}
+    {!item.mount && <Cabinet project={project} x={x} y={y} base={0} height={height - radius + .02} width={.29} depth={.23} />}
+    {cutaway && <Cabinet project={project} x={x - dx * .13} y={y - dy * .13}
+      base={flat ? 0 : .28} height={flat ? 2.2 : 1.92} width={.07} depth={.07} />}
+    {item.mount && <Cabinet project={project} x={x - dx * .13} y={y - dy * .13}
+      base={2} height={.33} width={dx ? .12 : .39} depth={dx ? .39 : .12} />}
+    <g stroke={ink} strokeLinejoin="round" strokeWidth={scaleOf(project) * .018}>
+      {band(-length / 2, length / 2 - .028, radius * .84, "#5da9aa")}
+      {band(-length / 2 + .06, length / 2 - .06, radius, "#247a7b")}
+      {band(length / 2 - .052, length / 2, radius * .9, "#8bceca")}
+      <polygon points={ring(length / 2, radius * .72)} fill="#183c43" />
+    </g>
+    <g transform={`translate(${face.x} ${face.y}) scale(${bladeSize * .55} ${bladeSize * .7})`}>
+      <path data-air-rotor={running ? "running" : "still"} data-air-moving={running && animate || undefined}
+        fill={running ? "#f9ecc4" : "#a2cbbe"}
+        d="M0 0Q-.8-.25-.21-.89Q.21-.88.14-.24Q.55-.72.94-.15Q.95.2.28.14Q.73.53.15.84Q-.22.83-.18.27Q-.67.74-.95.15Q-.91-.17-.25-.14Z" />
+      <circle r=".19" fill="#e2c181" />
     </g>
   </g>;
 }
@@ -93,26 +145,129 @@ export function stationAnchor(item: KqWarehouseStationPlacement): Vertex {
   return [item.x + .5, item.code === "SIM-HYGIENE-03" ? 1.42 : .6, item.y + .5];
 }
 
-export function RoomStationModel({ item, project, preparing, animate }: {
-  item: KqWarehouseStationPlacement; project: Project; preparing: boolean; animate: boolean;
+function Pipe({ project, vertices, color = "#7ec1c5", diameter = .052, flowing = false }: {
+  project: Project; vertices: Vertex[]; color?: string; diameter?: number; flowing?: boolean;
+}) {
+  const path = points(project, vertices), unit = scaleOf(project);
+  return <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points={path} stroke={ink} strokeWidth={diameter * unit} />
+    <polyline points={path} stroke={color} strokeWidth={diameter * unit * .67} />
+    {flowing && <polyline points={path} stroke="#fff0b1" strokeWidth={diameter * unit * .32} data-irrigation-flow />}
+  </g>;
+}
+
+function Tank({ project }: { project: Project }) {
+  const ring = (height: number, radius: number) => round((s, c) => [-.15 + radius * s, height, -.10 + radius * c]);
+  const bottom = ring(.13, .244);
+  const shoulder = ring(.83, .267);
+  const neck = ring(.95, .215);
+  const side = (near: Vertex[], far: Vertex[], fill: string) => <polygon fill={fill}
+    points={points(project, [...near.slice(17), ...near.slice(0, 8), ...far.slice(0, 8).reverse(), ...far.slice(17).reverse()])} />;
+  return <g stroke={ink} strokeWidth={scaleOf(project) * .018} strokeLinejoin="round">
+    <polygon points={points(project, bottom)} fill="#195b80" />
+    {side(bottom, shoulder, "#287eaa")}
+    {side(shoulder, neck, "#4d9dbc")}
+    <polygon points={points(project, neck)} fill="#83c0d1" />
+    {[.34, .67].map(height => <g key={height}>
+      {side(ring(height, .268), ring(height + .032, .27), "#226889")}
+    </g>)}
+    {side(ring(.953, .082), ring(.995, .082), "#244653")}
+    <polygon points={points(project, ring(.995, .082))} fill="#526d74" />
+    <Pipe project={project} vertices={[[-.295, .24, .096], [-.286, .81, .11]]}
+      color="#99d2d9" diameter={.028} />
+  </g>;
+}
+
+function IrrigationStation({ project, preparing, animate, injector }: {
+  project: Project; preparing: boolean; animate: boolean; injector: boolean;
+}) {
+  const flow = preparing && animate;
+  return <g data-irrigation-preparing={preparing || undefined}>
+    <FloorShadow project={project} width={.47} depth={.43} />
+    {[-.31, .31].map(y =>
+      <Cabinet key={y} project={project} x={0} y={y} base={.012} height={.077} width={.89} depth={.095} />)}
+    <Cabinet project={project} x={0} y={0} base={.085} height={.042} width={.88} depth={.83} />
+    <Cabinet project={project} x={.29} y={-.28} base={.127} height={.83} width={.074} depth={.071} />
+    <Tank project={project} />
+    <Cabinet project={project} x={.261} y={-.276} base={.75} height={.26} width={.24} depth={.121}
+      colors={["#6d827d", "#c0d4c2", "#dbebcc"]} />
+    <polygon points={points(project, [[.166, .97, -.213], [.353, .97, -.213], [.353, .87, -.213], [.166, .87, -.213]])}
+      fill={preparing ? "#f6c359" : "#204e5a"} />
+    <Pipe project={project} vertices={[[.20, .82, -.212], [.22, .82, -.212]]} diameter={.041} color="#20967e" />
+    <Pipe project={project} vertices={[[.288, .82, -.212], [.308, .82, -.212]]} diameter={.041} color="#f4b34f" />
+    <Pipe project={project} vertices={[[.29, .75, -.243], [.29, .38, -.243], [.23, .38, -.16], [.23, .29, -.08]]}
+      color="#698282" diameter={.026} />
+    <Pipe project={project} vertices={[[-.19, .22, .145], [-.19, .22, .261], [-.118, .205, .326], [.05, .205, .326]]}
+      flowing={flow} />
+    <Pipe project={project} vertices={[[-.19, .22, .145], [-.19, .22, .197]]} color="#b5c8b3" diameter={.083} />
+    <Cabinet project={project} x={.217} y={.253} base={.134} height={.062} width={.36} depth={.234} />
+    <Cabinet project={project} x={.217} y={.228} base={.177} height={.194} width={.31} depth={.255}
+      colors={["#25494f", "#355c63", "#679095"]} />
+    <Pipe project={project} vertices={[[.065, .314, .353], [.351, .314, .353]]} diameter={.025} color="#e2a053" />
+    {[.215, .27, .325].map(x => <Pipe key={x} project={project} vertices={[[x, .216, .358], [x, .274, .358]]}
+      diameter={.022} color="#89aca9" />)}
+    <Pipe project={project} vertices={[[.33, .363, .196], [.33, .44, .196], [.407, .484, .196], [.407, .48, -.26]]}
+      flowing={flow} diameter={.065} />
+    {injector && <g data-irrigation-injector>
+      <Pipe project={project} vertices={[[.407, .48, .071], [.407, .48, -.083]]} color="#e9b451" diameter={.134} />
+      <Pipe project={project} vertices={[[.397, .48, -.006], [.305, .54, -.006], [.19, .55, -.006], [.19, .35, -.006]]}
+        color="#e9b451" diameter={.038} />
+      <Cabinet project={project} x={.156} y={-.002} base={.136} height={.199} width={.15} depth={.126}
+        colors={["#9b702f", "#dab46b", "#efd395"]} />
+    </g>}
+    <Pipe project={project} vertices={[[.407, .48, -.248], [.407, .48, -.353]]} color="#b6d0c9" diameter={.101} />
+    <Pipe project={project} vertices={[[.363, .55, -.225], [.443, .55, -.225]]} color="#efac50" diameter={.052} />
+  </g>;
+}
+
+function HygieneStation({ project }: { project: Project }) {
+  const gold = ["#946334", "#cb9551", "#f5cf83"] as const;
+  return <>
+    <FloorShadow project={project} width={.46} depth={.46} />
+    <Cabinet project={project} x={0} y={0} base={.01} height={.052} width={.9} depth={.92} />
+    <Cabinet project={project} x={0} y={0} base={.062} height={.025} width={.72} depth={.73}
+      colors={["#294a49", "#395a51", "#517763"]} />
+    {[-.26, -.13, 0, .13, .26].map(y => <Pipe key={y} project={project} vertices={[[-.28, .09, y], [.28, .09, y]]}
+      diameter={.028} color="#a1be8b" />)}
+    {[-.37, .37].map(x => <g key={x}>
+      <Cabinet project={project} x={x} y={-.32} base={.08} height={1.06} width={.071} depth={.075} />
+      <Cabinet project={project} x={x} y={.31} base={.08} height={1.06} width={.071} depth={.075} />
+      <Pipe project={project} vertices={[[x, 1.139, -.36], [x, 1.139, .355]]} diameter={.086} color="#e6b870" />
+    </g>)}
+    <Cabinet project={project} x={.349} y={-.22} base={.93} height={.36} width={.192} depth={.27} colors={gold} />
+    <Pipe project={project} vertices={[[.35, 1.058, -.078], [.35, .97, -.078]]} color="#a6c4b4" diameter={.03} />
+  </>;
+}
+
+export function RoomStationModel({ item, project, preparing, animate, injector = false }: {
+  item: KqWarehouseStationPlacement; project: Project; preparing: boolean; animate: boolean; injector?: boolean;
 }) {
   const [x, , y] = stationAnchor(item);
-  if (item.code === "SIM-HYGIENE-03") return <g>
-    <polygon fill="#e7d39a" stroke="#4b4932" strokeWidth="1.3"
-      points={points(project, [[x - .44, .022, y - .49], [x + .44, .022, y - .49], [x + .44, .022, y + .49], [x - .44, .022, y + .49]])} />
-    {[-.32, .32].flatMap(offset => [-.32, .32].map(depth =>
-      <Cabinet key={`${offset},${depth}`} project={project} x={x + offset} y={y + depth} base={0} height={1.52} width={.1} depth={.1} color="#729582" />))}
-    <Cabinet project={project} x={x} y={y + .29} base={1.42} height={.2} width={.8} depth={.14} color="#d8a85d" />
-    <polygon fill="#e8f2d055" stroke="#729582" strokeWidth="1"
-      points={points(project, [[x - .34, 1.44, y - .33], [x + .34, 1.44, y - .33], [x + .34, 1.44, y + .33], [x - .34, 1.44, y + .33]])} />
+  const local = offsetProject(project, x, y);
+  return <g data-warehouse-model={item.code}>
+    {item.code === "SIM-HYGIENE-03" ? <HygieneStation project={local} />
+      : <IrrigationStation project={local} preparing={preparing} animate={animate} injector={injector} />}
   </g>;
-  return <g data-irrigation-preparing={preparing || undefined}>
-    <Cabinet project={project} x={x} y={y} base={0} height={.14} width={.83} depth={.78} color="#769485" />
-    <Cabinet project={project} x={x - .15} y={y - .06} base={.14} height={.77} width={.47} depth={.55} color="#377c76" />
-    <Cabinet project={project} x={x + .22} y={y + .09} base={.14} height={.53} width={.23} depth={.5} color="#e6c489" />
-    <polyline fill="none" stroke="#224c43" strokeWidth="3.5" strokeLinecap="round"
-      points={points(project, [[x - .11, .91, y], [x - .11, 1.02, y], [x + .23, 1.02, y], [x + .23, .67, y]])} />
-    <polyline fill="none" stroke={preparing ? "#ffe7a3" : "#86bdba"} strokeWidth="1.6" strokeLinecap="round" data-irrigation-flow={preparing && animate || undefined}
-      points={points(project, [[x - .11, .91, y], [x - .11, 1.02, y], [x + .23, 1.02, y], [x + .23, .67, y]])} />
-  </g>;
+}
+
+export function hasWarehouseEquipmentModel(code: string) {
+  return code === "SIM-WATER-03" || code === "SIM-HYGIENE-03" || Object.hasOwn(airRadii, code);
+}
+
+export function WarehouseEquipmentIllustration({ code, className, injector, x, y, width, height, label }: {
+  code: string; className?: string; injector?: boolean;
+  x?: number; y?: number; width?: number; height?: number; label?: string;
+}) {
+  if (!hasWarehouseEquipmentModel(code)) return null;
+  const air = Object.hasOwn(airRadii, code);
+  const scale = air ? 137 : code === "SIM-HYGIENE-03" ? 61 : 72;
+  const iconProject: Project = (u, v, w) =>
+    projectRoomPoint(u - .5, v + CAMERA_HEIGHT, w - .5, OVERVIEW, scale, 104, 156);
+  return <svg x={x} y={y} width={width} height={height} viewBox="0 0 104 104"
+    className={className} data-warehouse-product-artwork={code} aria-hidden={label ? undefined : true}
+    role={label ? "img" : undefined} aria-label={label} focusable="false">
+    {air ? <RoomAirModel item={{ id: code, code, x: 0, y: 0 }} project={iconProject} flat={false} running={false} animate={false} />
+      : (code === "SIM-WATER-03" || code === "SIM-HYGIENE-03") &&
+        <RoomStationModel item={{ id: code, code, x: 0, y: 0 }} project={iconProject} preparing={false} animate={false} injector={injector} />}
+  </svg>;
 }

@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Component, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { BookOpen, House, Landmark, Mail, Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan, Settings, ShoppingBag, Sprout, Store, Swords, Target, UsersRound } from "lucide-react";
+import { Component, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { BookOpen, Compass, House, Landmark, Mail, Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan, Settings, ShoppingBag, Sprout, Store, Swords, Target, UsersRound } from "lucide-react";
 import { QuarterAppearanceEditorContext, QuarterCharacterContext } from "../../contest/QuarterCharacterContext";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_FARM_GUIDE_OPEN_EVENT } from "@/lib/kanab-quest-guide-navigation";
@@ -83,6 +83,9 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   const [reaction, setReaction] = useState<{ building: VillageBuildingKind; sequence: number } | null>(null);
   const [selected, setSelected] = useState<VillagePlaceId | null>(null);
   const [camera, setCamera] = useState(DEFAULT_CAMERA);
+  const [orientationOpen, setOrientationOpen] = useState(false);
+  const orientationId = useId();
+  const orientationTrigger = useRef<HTMLButtonElement>(null);
   const [marketOpen, setMarketOpen] = useState(false);
   const [korriganReaction, setKorriganReaction] = useState<KorriganReaction>("idle");
   const [ready, setReady] = useState(false);
@@ -270,14 +273,26 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
           aria-haspopup="dialog" onClick={openGuide}>Loïc · Tutoriel</button>
       </div>}
 
-      {!unavailable ? <fieldset className={styles.cameraControls} aria-label="Caméra du village">
-        <button className={styles.iconControl} type="button" aria-label="Tourner à gauche" onClick={() => rotate(-1)}><RotateCcw size={19} /></button>
-        <button className={styles.iconControl} type="button" aria-label="Tourner à droite" onClick={() => rotate(1)}><RotateCw size={19} /></button>
-        <span />
+      {!unavailable ? <fieldset className={styles.cameraControls} aria-label="Caméra du village" onBlur={event => {
+        if (orientationOpen && !event.currentTarget.contains(event.relatedTarget)) setOrientationOpen(false);
+      }} onKeyDown={event => {
+        if (event.key === "Escape" && orientationOpen && orientationTrigger.current?.offsetWidth) {
+          event.stopPropagation();
+          setOrientationOpen(false);
+          orientationTrigger.current.focus();
+        }
+      }}>
         <button className={styles.iconControl} type="button" aria-label="Agrandir le village" onClick={() => zoom(0.2)} disabled={camera.zoom >= 2.5}><Plus size={20} /></button>
         <button className={styles.iconControl} type="button" aria-label="Réduire le village" onClick={() => zoom(-0.2)} disabled={camera.zoom <= 0.7}><Minus size={20} /></button>
         <button className={styles.iconControl} type="button" aria-label="Recentrer la vue isométrique" onClick={reset}><Scan size={19} /></button>
         <button className={styles.iconControl} type="button" data-village-motion-toggle aria-label={motionStopped ? "Lancer les animations" : "Mettre les animations en pause"} aria-pressed={!motionStopped} onClick={toggleMotion}>{motionStopped ? <Play size={18} /> : <Pause size={18} />}</button>
+        <span />
+        <button ref={orientationTrigger} className={`${styles.iconControl} ${styles.orientationToggle}`} type="button" aria-label="Orientation de la caméra" aria-expanded={orientationOpen} aria-controls={orientationId}
+          onClick={() => setOrientationOpen(open => !open)}><Compass size={20} aria-hidden="true" /></button>
+        <div id={orientationId} className={styles.orientationChoices} data-open={orientationOpen || undefined}>
+          <button className={styles.iconControl} type="button" aria-label="Tourner à gauche" onClick={() => rotate(-1)}><RotateCcw size={19} /></button>
+          <button className={styles.iconControl} type="button" aria-label="Tourner à droite" onClick={() => rotate(1)}><RotateCw size={19} /></button>
+        </div>
       </fieldset> : null}
 
       {selectedPlace ? <>

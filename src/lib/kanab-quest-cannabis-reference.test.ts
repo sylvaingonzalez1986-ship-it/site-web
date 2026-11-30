@@ -2,6 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cannabisReferenceTopic, findCannabisReferenceArticle, loadCannabisReferenceCatalog, normalizeCannabisSearch } from './kanab-quest-cannabis-reference';
 import { loadSchoolEncyclopediaIndex } from './kanab-quest-school-encyclopedia';
+import { FORMATION_FIBRES, FORMATION_AROMA, FORMATION_BOTANY } from './kanab-quest-formation';
+import { FORMATION_PRACTICE } from './kanab-quest-formation-practice';
+import { HEMP_QUIZ_LEVELS, HEMP_QUIZ_TOPICS } from './kanab-quest-hemp-quiz-meta';
 
 describe('Cannabis reference encyclopedia', () => {
   it('publishes factual articles and detailed records with complete navigation and source references', async () => {
@@ -10,8 +13,8 @@ describe('Cannabis reference encyclopedia', () => {
     const ids = new Set(articles.map(article => article.id));
     const sources = new Set(catalog.sources.map(source => source.id));
     expect(catalog.topics).toHaveLength(9);
-    expect(catalog.articles).toHaveLength(52);
-    expect(catalog.articles.filter(article => article.topicId === 'history').map(article => article.id)).toEqual(['ref-histoire-culture', 'ref-histoire-politiques']);
+    expect(catalog.articles).toHaveLength(55);
+    expect(catalog.articles.filter(article => article.topicId === 'history').map(article => article.id)).toEqual(['ref-histoire-culture', 'ref-histoire-politiques', FORMATION_FIBRES]);
     expect(catalog.records).toHaveLength(137);
     expect(catalog.records.filter(article => article.topicId === 'terpenes')).toHaveLength(28);
     expect(ids.size).toBe(articles.length);
@@ -89,7 +92,7 @@ describe('Cannabis reference encyclopedia', () => {
     expect(cannabisReferenceTopic('law')).toBe('quality');
     expect(findCannabisReferenceArticle(catalog, 'law', 'law-3')?.id).toBe('ref-reglementation-produits');
   });
-  it('keeps educational completion and activity UI out of every encyclopedia route', () => {
+  it('keeps historical curriculum completion and activity UI out of the encyclopedic routes', () => {
     const parent = readFileSync('src/components/placard/KqSchool.tsx', 'utf8');
     const host = readFileSync('src/components/placard/KqCannabisReference.tsx', 'utf8');
     const reader = readFileSync('src/components/placard/KqCannabisArticle.tsx', 'utf8');
@@ -100,5 +103,36 @@ describe('Cannabis reference encyclopedia', () => {
     const clientData = JSON.parse(readFileSync('src/lib/kanab-quest-cannabis-reviewed.json', 'utf8'));
     expect(Object.keys(clientData).sort()).toEqual(['articles', 'sources', 'terms', 'terpeneCards']);
     expect(JSON.stringify(clientData)).not.toMatch(/"answer"\s*:|"quizPatches"\s*:/);
+  });
+  it('publishes three practice series with distinct IDs and evidence in their linked sections', async () => {
+    const catalog = await loadCannabisReferenceCatalog();
+    const routes = [['history', FORMATION_FIBRES], ['molecules', FORMATION_AROMA], ['plant', FORMATION_BOTANY]] as const;
+    expect(Object.keys(FORMATION_PRACTICE).sort()).toEqual(routes.map(([, id]) => id).sort());
+    const questions = routes.flatMap(([module, passage]) => {
+      const article = findCannabisReferenceArticle(catalog, module, passage);
+      expect(article?.id).toBe(passage);
+      const items = FORMATION_PRACTICE[passage];
+      expect(items).toHaveLength(10);
+      expect(new Set(items.map(item => item.level))).toEqual(new Set(HEMP_QUIZ_LEVELS.map(level => level.id)));
+      for (const item of items) {
+        const section = article?.sections.find(section => section.id === item.sectionId);
+        expect(section, item.id).toBeDefined();
+        expect(item.options, item.id).toHaveLength(4);
+        expect(new Set(item.options.map(normalizeCannabisSearch)).size, item.id).toBe(4);
+        expect(item.prompt.length, item.id).toBeLessThanOrEqual(150);
+        expect(item.options.every(option => option.length <= 75), item.id).toBe(true);
+        expect(item.explanation.length, item.id).toBeLessThanOrEqual(240);
+        expect(item.options[item.answer], item.id).toBeTruthy();
+        expect(item.notion && item.operation, item.id).toBeTruthy();
+        for (const id of item.sourceIds) {
+          expect(section?.sourceIds, item.id).toContain(id);
+          expect(catalog.sources.some(source => source.id === id && source.access !== 'unavailable'), item.id).toBe(true);
+        }
+      }
+      return items;
+    });
+    expect(new Set(questions.map(item => item.id)).size).toBe(30);
+    expect(new Set(questions.map(item => normalizeCannabisSearch(item.prompt))).size).toBe(30);
+    for (const topic of HEMP_QUIZ_TOPICS) expect(questions.filter(question => question.topicId === topic.id), topic.id).toHaveLength(3);
   });
 });

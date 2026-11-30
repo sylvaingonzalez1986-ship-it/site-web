@@ -123,6 +123,7 @@ function databaseError(message: string): never {
     ["warehouse_insufficient_cash", "Trésorerie insuffisante pour cet aménagement.", 400],
     ["warehouse_inventory_loss", "Les appareils possédés doivent rester disponibles dans la réserve.", 400],
     ["warehouse_options_invalid", "Les modules de simulation ou leur réserve sont invalides.", 400],
+    ["warehouse_station_program_in_use", "Une zone perdrait son mélange réservé. Ouvre Eau et intrants, retire le programme concerné, puis valide le plan.", 409],
     ["warehouse_options_missing", "Le devis doit financer les modules de chaque zone avant de lancer la culture.", 409],
     ["warehouse_invalid_request", "Demande d’aménagement invalide.", 400],
     ["warehouse_workshop_purchase", "Achète et améliore les machines dans l’atelier de transformation.", 400],
@@ -173,7 +174,9 @@ function cleanState(value: unknown, trustedDerivedFields = false): KqWarehouseSt
         ...(mount.partitionId === undefined ? {} : { partitionId: mount.partitionId }) } } : {}),
     })) } : {}),
     ...(trustedDerivedFields && value.airService !== undefined ? { airService: value.airService } : {}),
-    ...(value.stationPlacements !== undefined ? { stationPlacements: value.stationPlacements.map(({ id, code, x, y }) => ({ id, code, x, y })) } : {}),
+    ...(value.stationPlacements !== undefined ? { stationPlacements: value.stationPlacements.map(({ id, code, x, y, zoneIds }) => ({
+      id, code, x, y, ...(zoneIds === undefined ? {} : { zoneIds: [...zoneIds].sort() }),
+    })) } : {}),
     ...(value.handlingPlacements !== undefined ? { handlingPlacements: value.handlingPlacements.map(({ code, x, y }) => ({ code, x, y })) } : {}),
     ...(trustedDerivedFields && value.stationService !== undefined ? { stationService: value.stationService } : {}),
     ...(value.floor ? { floor: { ...value.floor } } : {}),
@@ -370,7 +373,11 @@ export async function saveKqWarehouseLayout(input: {
   if (current.legacyActiveRun || (current.activeRun && !current.activeRuns?.length)) databaseError("warehouse_active_run");
   // A legacy client may omit the spatial fields already installed on the floor.
   const effectiveAir = candidate.airPlacements ?? current.state.airPlacements;
-  const effectiveStations = candidate.stationPlacements ?? current.state.stationPlacements;
+  const previousStationsById = new Map(current.state.stationPlacements?.map(station => [station.id, station]));
+  const effectiveStations = candidate.stationPlacements?.map(station => {
+    const links = previousStationsById.get(station.id)?.zoneIds;
+    return station.zoneIds === undefined && links ? { ...station, zoneIds: links } : station;
+  }) ?? current.state.stationPlacements;
   const effectiveHandling = candidate.handlingPlacements ?? current.state.handlingPlacements;
   const effectivePartitions = candidate.partitions ?? current.state.partitions;
   const effective = { ...candidate, ...(effectiveAir !== undefined ? { airPlacements: effectiveAir } : {}),
@@ -496,6 +503,9 @@ async function removalSnapshot(input: { userId: string; zoneId: string; expected
   if (current.legacyActiveRun || (current.activeRun && !current.activeRuns?.length) || current.activeRuns?.some(run => !run.zoneId || run.zoneId === input.zoneId)) databaseError("warehouse_zone_busy");
   if (current.productionReservation?.zoneId === input.zoneId) databaseError("staff_production_occupied");
   if (!current.state.zones.some(zone => zone.id === input.zoneId)) throw new KqWarehouseError("Cette zone de culture n’existe plus.", 409);
+  if (current.state.stationPlacements?.some(station => station.zoneIds?.includes(input.zoneId))) {
+    throw new KqWarehouseError("Décoche cette zone dans les raccordements de la centrale et enregistre le plan avant de la retirer.", 409);
+  }
   return { ...current, state: current.state, cultureEquipment: current.cultureEquipment };
 }
 

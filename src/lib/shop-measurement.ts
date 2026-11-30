@@ -1,10 +1,11 @@
+import { getShopMarketSelection, type ShopMarketSelection } from "./shop-origin";
+
 export const SHOP_MEASUREMENT_PREVIEW_EVENT = "shop:measurement-preview";
 export const SHOP_IMPRESSION_THRESHOLD = 0.5;
 export const SHOP_IMPRESSION_DELAY_MS = 1_000;
 
 export const SHOP_LIST_SURFACES = ["market", "category", "region", "producer-panel"] as const;
 export const SHOP_PRODUCT_CONTROLS = ["title", "view", "format", "reviews"] as const;
-export const SHOP_MARKET_SELECTIONS = ["products", "neighbors", "copains", "regions"] as const;
 
 export type ShopListSurface = typeof SHOP_LIST_SURFACES[number];
 export type ShopProductControl = typeof SHOP_PRODUCT_CONTROLS[number];
@@ -12,7 +13,7 @@ export type ShopProductControl = typeof SHOP_PRODUCT_CONTROLS[number];
 export type ShopListContext = {
   surface: ShopListSurface;
   position: number;
-  selection?: typeof SHOP_MARKET_SELECTIONS[number];
+  selection?: ShopMarketSelection;
 };
 
 export type ShopMeasurementEvent =
@@ -35,7 +36,7 @@ export function isLocalShopMeasurementHost(host: string): boolean {
 }
 
 export function getShopListFilters(params: Pick<URLSearchParams, "get">) {
-  const selection = SHOP_MARKET_SELECTIONS.find((item) => item === params.get("selection")) ?? "products";
+  const selection = getShopMarketSelection(params);
   const filters = ["categorie", "culture", "producteur", "region"].map((key) => {
     const value = params.get(key);
     return isShopCatalogId(value) && value !== "all" ? value : null;

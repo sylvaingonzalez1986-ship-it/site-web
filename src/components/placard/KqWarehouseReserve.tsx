@@ -6,6 +6,7 @@ import type { KqWarehouseCondition } from "@/lib/kanab-quest-warehouse-condition
 import { getKqWarehouseReserveView, type KqWarehouseReserveWearGroup } from "@/lib/kanab-quest-warehouse-reserve-view";
 import { WarehouseBars } from "./KqWarehouseCharts";
 import styles from "./KqWarehouseReserve.module.css";
+import board from "./KqWarehousePilotage.module.css";
 
 const DEVICE_GROUPS: { kind: KqWarehouseDevice["kind"] | "control"; label: string }[] = [
   { kind: "lighting", label: "Éclairage" },
@@ -29,7 +30,7 @@ function WearGroups({ groups, unit = "appareil" }: { groups: KqWarehouseReserveW
   </li>)}</ul>;
 }
 
-export function KqWarehouseReserve({ summary, condition, mode = "current" }: { summary: KqWarehouseSummary; condition?: KqWarehouseCondition | null; mode?: "current" | "preview" }) {
+export function KqWarehouseReserve({ summary, condition, mode = "current", onPlace }: { summary: KqWarehouseSummary; condition?: KqWarehouseCondition | null; mode?: "current" | "preview"; onPlace?: (code: string) => void }) {
   const { hardware, modules, stations } = getKqWarehouseReserveView(summary, condition);
   const hardwareTotal = hardware.reduce((sum, item) => sum + item.quantity, 0);
   const hardwareRows = DEVICE_GROUPS.map(group => {
@@ -43,6 +44,9 @@ export function KqWarehouseReserve({ summary, condition, mode = "current" }: { s
   const stationTotal = stations.reduce((sum, item) => sum + item.quantity, 0);
   const stationRows = stations.map(item => ({ id: item.code, label: item.name, value: item.quantity,
     displayValue: units(item.quantity, "poste"), tone: "green" as const }));
+  function place(code: string, name: string) {
+    return onPlace && mode === "current" && <button type="button" className={board.control} aria-label={`Placer ${name}`} onClick={() => onPlace(code)}>Placer</button>;
+  }
 
   return <section className={styles.reserve} aria-label={mode === "current" ? "Matériel et modules actuellement en réserve" : "Aperçu du matériel et des modules après installation"} data-warehouse-reserve data-warehouse-reserve-mode={mode}>
     <header className={styles.heading}>
@@ -59,6 +63,7 @@ export function KqWarehouseReserve({ summary, condition, mode = "current" }: { s
           <ul className={styles.register}>{hardware.map(item => <li key={item.code} data-warehouse-reserve-model={item.code}>
             <div className={styles.modelHeading}><strong>{item.name}</strong><span>{units(item.quantity, "appareil")}</span></div>
             <WearGroups groups={item.wearGroups} />
+            {item.kind && ["lighting", "air", "drying", "storage"].includes(item.kind) && place(item.code, item.name)}
           </li>)}</ul>
           <details className={styles.details}><summary>Répartition par type<ChevronDown size={17} aria-hidden="true" /></summary><WarehouseBars label="Nombre d’appareils en réserve par type" rows={hardwareRows} /></details>
         </> : <p className={styles.empty}>{mode === "current" ? "Aucun appareil en réserve. Tu peux conserver ici le matériel retiré d’une zone." : "Aucun appareil ne restera en réserve après installation."}</p>}
@@ -71,6 +76,7 @@ export function KqWarehouseReserve({ summary, condition, mode = "current" }: { s
         <ul className={styles.register}>{stations.map(item => <li key={item.code} data-warehouse-reserve-model={item.code}>
           <div className={styles.modelHeading}><strong>{item.name}</strong><span>{units(item.quantity, "poste")}</span></div>
           <WearGroups groups={item.wearGroups} unit="poste" />
+          {place(item.code, item.name)}
         </li>)}</ul>
         {stations.length > 1 && <details className={styles.details}><summary>Répartition par poste<ChevronDown size={17} aria-hidden="true" /></summary><WarehouseBars label="Nombre de postes communs en réserve" rows={stationRows} /></details>}
       </article>}
@@ -83,6 +89,7 @@ export function KqWarehouseReserve({ summary, condition, mode = "current" }: { s
           <ul className={styles.register}>{modules.map(item => <li key={item.code} data-warehouse-reserve-model={item.code}>
             <div className={styles.modelHeading}><strong>{item.option?.name ?? item.code}</strong><span>{units(item.quantity, "m²")}</span></div>
             <WearGroups groups={item.wearGroups} unit="m²" />
+            {item.option && place(item.code, item.option.name)}
           </li>)}</ul>
           <p className={styles.caption}>Chaque famille peut équiper la même zone. Leurs surfaces ne s’additionnent pas.</p>
           <details className={styles.details}><summary>Couverture par famille<ChevronDown size={17} aria-hidden="true" /></summary><WarehouseBars label="Couverture disponible par famille de modules, en mètres carrés" rows={moduleRows} /></details>

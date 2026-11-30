@@ -1,0 +1,78 @@
+{
+  "date": "2026-11-27",
+  "before": "2a23acd6902eb380360c9f5ad920bab90105eb38c724ccf211564e05d5ff68f9",
+  "lots": [
+    {
+      "file": "pilot.json",
+      "author": "Coordination",
+      "reviewer": "lcb-quality",
+      "sha256": "93e638128c5956aae35d1016eef5d8f67f3f11f5defeca7fb1303ca9fa901bf0"
+    },
+    {
+      "file": "genetics-patches.json",
+      "author": "lcb-editorial",
+      "reviewer": "lcb-editorial-reviewer et lcb-quality",
+      "sha256": "0d2e8d97cf92d972861556f33b5e809d6da223deaf15876c8040494167a93e59"
+    },
+    {
+      "file": "genetics-suspended.json",
+      "author": "lcb-editorial",
+      "reviewer": "lcb-editorial-reviewer",
+      "sha256": "fd3c9f575b88683c5ff49389128f3e355abc37321da3f619275cc45060798f3b"
+    },
+    {
+      "file": "evidence-patches.json",
+      "author": "Coordination",
+      "reviewer": "lcb-quality",
+      "sha256": "fbcc8b0203a01bfca5254a2e0504b912c4bafd0f6a5e98839f03d18a158fabb5"
+    },
+    {
+      "file": "botany-patches.json",
+      "author": "Coordination",
+      "reviewer": "lcb-quality",
+      "sha256": "bb28df9a5913abf63223aa1c4c05b840e4959b8ac19892937c3de53b87b2eda0"
+    },
+    {
+      "file": "prevention-patches.json",
+      "author": "Coordination",
+      "reviewer": "lcb-quality",
+      "sha256": "faecc71a7d9ffa0c316ed6cf74c53125b101c6c76788d74c7d564f48617d4493"
+    },
+    {
+      "file": "seeds-patches.json",
+      "author": "Coordination",
+      "reviewer": "lcb-quality",
+      "sha256": "91467432aa00b72b48db07434dc5c454abfbd84331d272871a44dd50823a1b42"
+    },
+    {
+      "file": "molecules-patches.json",
+      "author": "Coordination",
+      "reviewer": "lcb-editorial-reviewer",
+      "sha256": "dcf1c9e416f25a772f3aa4cb0ba157219d45e37031488286f5df0ed12c2054a9"
+    },
+    {
+      "file": "history-patches.json",
+      "author": "lcb-editorial",
+      "reviewer": "lcb-editorial-reviewer",
+      "sha256": "8534365066f651d98f56723db5a7cdda052f1e116f5f11d0daca6a3ba116fbf9"
+    },
+    {
+      "file": "history-suspended.json",
+      "author": "lcb-editorial",
+      "reviewer": "lcb-editorial-reviewer",
+      "sha256": "1855879b5a6e93603d6a6b09b6ef251fe393eb783ae5a9f0de9037f26dfb7854"
+    },
+    {
+      "file": "profiles-patches.json",
+      "author": "lcb-editorial",
+      "reviewer": "lcb-editorial-reviewer",
+      "sha256": "e19942eb4e7d652a2b1aaa668f866acbe0344918a9f8ddb0749c5f125bb44415"
+    },
+    {
+      "file": "profiles-suspended.json",
+      "author": "lcb-editorial",
+      "reviewer": "lcb-editorial-reviewer",
+      "sha256": "0a60d908f7872fa19db873639803185109d6bf2706500030e92506374f52387e"
+    }
+  ]
+}

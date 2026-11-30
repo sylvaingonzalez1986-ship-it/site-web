@@ -121,6 +121,11 @@ export async function run({ origin, output }) {
         extra.object.removeFromParent(); actors.push(extra);
       }
       const second = createGrowWorker(ref, { tools: false });
+      const quiff = createGrowWorker(makeProfile({ hair: 'quiff' }), { tools: false });
+      scene.add(quiff.object);
+      frame(1.44, .61, 0); photo('banane-face'); inspect(quiff, 'banane');
+      frame(1.44, .61, .64); photo('banane-trois-quarts');
+      quiff.dispose();
       second.object.position.x = .39; actor.object.position.x = -.39;
       scene.add(actor.object, second.object); frame(.91, 1.98, 0, 460);
       const half = document.createElement('canvas');

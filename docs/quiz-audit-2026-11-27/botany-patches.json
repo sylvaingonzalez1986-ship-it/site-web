@@ -1,0 +1,81 @@
+[
+  {
+    "id": "hemp-q2-ra04-canada-survey-licensed-less-pesticides",
+    "decision": "corriger",
+    "reason": "Le choix répondait par une fréquence à une question demandant un groupe ; deux distracteurs pouvaient se recouvrir.",
+    "patch": {
+      "prompt": "Santé Canada a recherché des résidus de pesticides dans 50 échantillons légaux et 50 illicites. Que montre son enquête de 2025 ?",
+      "options": [
+        "Des résidus plus fréquents dans le groupe illicite",
+        "Des résidus plus fréquents dans le groupe légal",
+        "La même fréquence de résidus dans les deux groupes",
+        "Des résidus uniquement dans le groupe illicite"
+      ]
+    }
+  },
+  {
+    "id": "hemp-q2-b01-autoduck-webbed-leaf-mutation",
+    "decision": "corriger",
+    "reason": "L’expression « folioles reliées » figurait à la fois dans la question et dans la clé.",
+    "patch": {
+      "prompt": "Sur une feuille d’Auto Duck, du tissu relie les petites divisions de la feuille. À quoi le semencier compare-t-il sa forme ?",
+      "options": [
+        "À plusieurs rubans étroits",
+        "À une aiguille",
+        "À une patte palmée",
+        "À un cœur sans découpes"
+      ],
+      "level": 1
+    }
+  },
+  {
+    "id": "hemp-q2-b01-frisianduck-upper-leaves-can-revert-common-shape",
+    "decision": "désactiver",
+    "reason": "Nouvelle question de catalogue sur des folioles de la série Duck, sans observation à interpréter."
+  },
+  {
+    "id": "hemp-q2-b01-panama-ace-reddish-pinkish-pistils",
+    "decision": "désactiver",
+    "reason": "Couleur d’une sélection à apprendre dans une fiche commerciale."
+  },
+  {
+    "id": "hemp-q2-b04-erdpurt-columnar-little-branching",
+    "decision": "désactiver",
+    "reason": "Port d’une variété à mémoriser, déjà traité sur plusieurs fiches."
+  },
+  {
+    "id": "hemp-q2-b04-kali-china-habit-environment-description",
+    "decision": "désactiver",
+    "reason": "Nouvelle variante du rappel de la silhouette commerciale."
+  },
+  {
+    "id": "hemp-q2-b04-orient-express-short-branching",
+    "decision": "désactiver",
+    "reason": "Répète le rappel du port annoncé par le même semencier."
+  },
+  {
+    "id": "hemp-q2-b04-seriotica-leaves-flowers-colour",
+    "decision": "désactiver",
+    "reason": "Détail chromatique déclaré au catalogue sans valeur générale."
+  },
+  {
+    "id": "hemp-q2-rb05-grinspoon-fleurs-perles",
+    "decision": "désactiver",
+    "reason": "Comparaison publicitaire à mémoriser sans observation proposée."
+  },
+  {
+    "id": "hemp-q2-c-trichomes-disques-cellules",
+    "decision": "désactiver",
+    "reason": "Le nombre précis de cellules est demandé sans image ou données à comparer."
+  },
+  {
+    "id": "hemp-q2-rp04-purple-flower-keracyanin",
+    "decision": "désactiver",
+    "reason": "Le nom du pigment propre à un essai est exigé sans schéma ni indices."
+  },
+  {
+    "id": "hemp-q2-rp04-dynavap-no-integrated-battery",
+    "decision": "désactiver",
+    "reason": "La question fait mémoriser un détail de catalogue et généralise à la marque."
+  }
+]

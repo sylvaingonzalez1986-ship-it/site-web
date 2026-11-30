@@ -17,6 +17,7 @@
     "test:crypto:sql": "node scripts/test-placard-crypto-daily.mjs",
     "test:bank:sql": "node scripts/test-placard-bank.mjs",
     "test:monthly-review-draw:sql": "node scripts/test-monthly-review-draw.mjs",
+    "test:monthly-customer-draw:concurrency": "node scripts/test-monthly-customer-draw-concurrency.mjs",
     "test:social:sql": "node scripts/test-placard-social.mjs && node scripts/test-placard-social-v2.mjs",
     "test:staff:sql": "node scripts/test-placard-staff.mjs && node scripts/test-placard-staff-trim.mjs && node scripts/test-placard-staff-accounting.mjs && node scripts/test-placard-shared-trim.mjs",
     "test:staff-benefits:sql": "node scripts/test-placard-staff-benefits.mjs",

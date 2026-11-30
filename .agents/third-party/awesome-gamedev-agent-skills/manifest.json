@@ -14,6 +14,7 @@
                       "threejs":  "Direct rendering and lighting are used in src/components/placard/world/building-isometric-renderer.ts and src/components/placard/world/building-room-lighting.ts. Fiber is used in src/components/placard/world/VillageCanvas.tsx.",
                       "gltf":  "threejs-gltf-loading was omitted because the game has no GLTFLoader, useGLTF, GLB or glTF usage.",
                       "folders": {
+                          "skills/disciplines/dialogue-systems": "Branching choices, prerequisites, memories and terminal scenes in the Quartier.",
                           "router": "Resolve this partial installation and the three project specialists.",
                           "skills/disciplines/game-ui-ux": "Review the character editor, touch controls, menus and focus.",
                           "skills/disciplines/create-game-assets": "Track the existing illustrated plates, procedural models and their editable sources.",
@@ -65,6 +66,7 @@
     "rollback":  {
                      "procedure":  "Revert the isolated import commit if available. For a manual rollback, verify the installed hashes before removing the listed files and this manifest. Remove an import directory only after checking it is empty.",
                      "directories":  [
+                                         ".agents/skills/dialogue-systems",
                                          ".agents/skills/router",
                                          ".agents/skills/game-ui-ux",
                                          ".agents/skills/create-game-assets",
@@ -80,6 +82,9 @@
                      "manifest":  ".agents/third-party/awesome-gamedev-agent-skills/manifest.json"
                  },
     "files":  [
+                  {"source": "skills/disciplines/dialogue-systems/SKILL.md", "destination": ".agents/skills/dialogue-systems/SKILL.md", "sourceGitBlobSha1": "4589deb1170d1de032bf19d02109c701e7f0e707", "sourceSha256": "4df2872fc43e66c9f1844ffceb1479a08d670cff6a7e01e46454fda455a2c621", "sha256": "4df2872fc43e66c9f1844ffceb1479a08d670cff6a7e01e46454fda455a2c621", "sourceGitMode": "100644", "gitMode": "100644"},
+                  {"source": "skills/disciplines/dialogue-systems/references/ink-and-yarn.md", "destination": ".agents/skills/dialogue-systems/references/ink-and-yarn.md", "sourceGitBlobSha1": "80b2a455aee890d5daf0b85d870f73af0299615b", "sourceSha256": "498a8704056a482fb34234133967d1c6f130724610f9c9fa8f3195206e5ba0e4", "sha256": "498a8704056a482fb34234133967d1c6f130724610f9c9fa8f3195206e5ba0e4", "sourceGitMode": "100644", "gitMode": "100644"},
+                  {"source": "skills/disciplines/dialogue-systems/references/runner.md", "destination": ".agents/skills/dialogue-systems/references/runner.md", "sourceGitBlobSha1": "eafe14283d0f47d6015e9b52accdb073168c8ffb", "sourceSha256": "ce5e5985865dcf4aaf08f3f461ba0f51c5e56c935c7277300050c65e8a24af81", "sha256": "ce5e5985865dcf4aaf08f3f461ba0f51c5e56c935c7277300050c65e8a24af81", "sourceGitMode": "100644", "gitMode": "100644"},
                   {
                       "source":  "skills/disciplines/camera-systems/references/follow-and-framing.md",
                       "destination":  ".agents/skills/camera-systems/references/follow-and-framing.md",

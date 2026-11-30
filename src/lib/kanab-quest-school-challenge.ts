@@ -5,7 +5,7 @@ import { isKqSchoolUuid } from "./kanab-quest-school";
 export const KQ_SCHOOL_CHALLENGE_VERSION = "2026-11-13.hemp2";
 export const KQ_SCHOOL_CHALLENGE_LENGTH = 20;
 export type KqSchoolChallengeLevel = 1 | 2 | 3 | 4;
-export type KqSchoolChallengeQuestion = KqSchoolQuestion & { themeId: string; level: KqSchoolChallengeLevel };
+export type KqSchoolChallengeQuestion = KqSchoolQuestion & { themeId: string; level: KqSchoolChallengeLevel; bankRevision?: string };
 export type KqSchoolChallengeFeedback = KqSchoolCorrection & {
   question: KqSchoolChallengeQuestion; level: KqSchoolChallengeLevel; basePoints: number; bonusPoints: number; awardedPoints: number; elapsedMs: number;
 };
