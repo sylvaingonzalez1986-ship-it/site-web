@@ -6,7 +6,11 @@ La seule proposition admissible est la variante `find-report` du guide `/analyse
 
 Après activation, **Publication SEO restreinte** consulte le registre sur `master` et ouvre une seule PR depuis `seo/candidat/find-report` si la variation manque. `github-actions[bot]` crée le commit du sélecteur et la branche avec son jeton natif. Les ouvertures suivantes réutilisent la même PR. Une PR fermée garde le lot fermé, y compris après un retour arrière. L’identité qui propose des contenus conserve un accès de lecture.
 
+Si `master` a avancé pendant que la PR du robot était ouverte, le workflow vérifie l’ancien candidat avant de l’actualiser. Le nouveau commit reprend l’arbre de `master` avec le seul changement de sélecteur. Son premier parent est le `master` courant et son second parent conserve l’ancien candidat vérifié. La branche de la PR avance sans écrasement. Le contrôle Vercel et la CI portent sur le nouveau SHA. Après épuisement des deux tentatives, cette actualisation attend la reprise explicite du propriétaire.
+
 Le workflow confirme la preview Vercel sur le SHA exact et le déploiement précédent. Il exécute ensuite la CI du dépôt sur ce SHA, le build et le rendu Next avec catalogue fictif sur boucle locale. Tout échec bloque la publication. Le déclenchement à la demande reste en lecture seule. Pour la recette locale, `node scripts/seo-release/prepare.mjs <SHA-master> find-report` renvoie un SHA et laisse les branches et le répertoire de travail intacts.
+
+Sur un aperçu Vercel isolé sans aucune configuration Supabase, le sitemap permet de vérifier les URL statiques et locales, dont celle du guide. Les entrées issues du catalogue et du journal se vérifient sur un environnement raccordé. En production, une panne du backend continue à faire échouer le contrôle.
 
 ## Activation par le propriétaire
 

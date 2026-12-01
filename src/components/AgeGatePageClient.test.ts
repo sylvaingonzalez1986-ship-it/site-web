@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({ assign: vi.fn(), dispatchEvent: vi.fn(), reque
 
 vi.mock("react", async (importOriginal) => ({
   ...await importOriginal<typeof import("react")>(),
+  useEffect: vi.fn(),
+  useRef: <T>(initial: T) => ({ current: initial }),
   useState: <T>(initial: T) => [initial, vi.fn()],
 }));
 

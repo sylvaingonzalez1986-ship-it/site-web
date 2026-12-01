@@ -66,18 +66,74 @@ export function proposedSelection() {
   return `${JSON.stringify({ variants: [variant.id] }, null, 2)}\n`;
 }
 
-export function validateCandidate(base, head) {
-  assertSha(base);
+const maxCandidateCommits = 16;
+const selectorPaths = selector.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"));
+
+function candidateParents(head) {
   assertSha(head);
-  if (git("rev-list", "--parents", "-n", "1", head) !== `${head} ${base}`) {
-    throw new Error("Le candidat doit être un commit unique construit sur le master courant.");
+  const [commit, ...parents] = git("rev-list", "--parents", "-n", "1", head).split(" ");
+  if (commit !== head || parents.length < 1 || parents.length > 2) {
+    throw new Error("Parents du candidat inattendus.");
   }
-  const changed = git("diff-tree", "--no-commit-id", "--name-only", "--no-renames", "-r", "-z", base, head);
-  if (changed !== `${selector}\0`) throw new Error("Seul le sélecteur SEO peut être modifié.");
+  return parents;
+}
+
+function requireEarlierBase(earlier, later) {
+  if (earlier === later || git("merge-base", earlier, later) !== earlier) {
+    throw new Error("La base précédente du candidat doit être un ancêtre strict du master courant.");
+  }
+}
+
+function validateSelectionDiff(base, head) {
+  const changed = git("diff-tree", "--no-commit-id", "--name-only", "--no-renames", "--ignore-submodules=none",
+    "-r", "-t", "-z", base, head).split("\0");
+  if (changed.length !== selectorPaths.length + 1 || selectorPaths.some((path) => !changed.includes(path))) {
+    throw new Error("Seul le sélecteur SEO peut être modifié.");
+  }
 
   if (!isPending(base) || readSelection(head)[0] !== variant.id) {
     throw new Error("Le lot doit ajouter la variation approuvée, une seule fois.");
   }
+}
+
+function attemptedCandidates() {
+  const commits = git("for-each-ref", "--format=%(objectname) %(*objectname)", `refs/tags/${ledgerPrefix}`);
+  return new Set(commits.split(/\s+/));
+}
+
+function validateCandidateHistory(head, parents, limit, attempted = new Set()) {
+  for (let count = 0; count < limit; count += 1) {
+    const [base, previous] = parents;
+    if (attempted.has(head)) throw new Error("Un commit du candidat a déjà fait l’objet d’une tentative de publication.");
+    validateSelectionDiff(base, head);
+    if (!previous) return;
+    const previousParents = candidateParents(previous);
+    requireEarlierBase(previousParents[0], base);
+    head = previous;
+    parents = previousParents;
+  }
+  throw new Error("Historique du candidat SEO trop long.");
+}
+
+export function validateCandidate(base, head, { requireUnattempted = false } = {}) {
+  assertSha(base);
+  const parents = candidateParents(head);
+  if (parents[0] !== base) throw new Error("Le premier parent du candidat doit être le master courant.");
+  validateCandidateHistory(head, parents, maxCandidateCommits, requireUnattempted ? attemptedCandidates() : undefined);
+  return parents;
+}
+
+export function candidateNeedsRefresh(base, head) {
+  assertSha(base);
+  const parents = candidateParents(head);
+  if (parents[0] === base) {
+    validateCandidateHistory(head, parents, maxCandidateCommits);
+    return false;
+  }
+  requireEarlierBase(parents[0], base);
+  if (!isPending(base)) throw new Error("La variante autorisée est déjà active sur master.");
+  validateCandidateHistory(head, parents, maxCandidateCommits - 1, attemptedCandidates());
+  return true;
 }
 
 function mondayAtParis(date) {
