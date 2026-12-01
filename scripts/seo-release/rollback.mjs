@@ -11,7 +11,9 @@ try {
 
   const [, firstParent, source, ...otherParents] = git("rev-list", "--parents", "-n", "1", published).split(" ");
   if (firstParent !== base || otherParents.length) throw new Error("Parent de publication inattendu.");
-  const candidate = source ?? published;
+  // A GitHub merge points to a candidate based on this same master.
+  // A refreshed candidate instead points to the candidate from an older base.
+  const candidate = source && git("rev-parse", `${source}^`) === base ? source : published;
   validateCandidate(base, candidate);
   if (git("rev-parse", `${published}^{tree}`) !== git("rev-parse", `${candidate}^{tree}`)) {
     throw new Error("Le rollback ciblé exige l’arbre du candidat validé.");

@@ -2,7 +2,7 @@ import { appendFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { checkVariant, findDeployment, github, productionOrigin, repository } from "./deployment.mjs";
 import { readAttempts, recordAttempt } from "./preflight.mjs";
-import { createProposal, isNativeProposal, proposals } from "./proposal.mjs";
+import { createProposal, proposals, requireOpenProposal } from "./proposal.mjs";
 import {
   assertSha, candidateBranch, enforceLimits, git, isPending, ledgerPrefix, limits, primaryBranch,
   publicationTag, readLedger, requireResolvedPublications, resolvedPrefix, route, selectPublicationPath, validateCandidate,
@@ -41,24 +41,12 @@ function requireSchedule() {
   }
 }
 
-function confirmProposal(pr) {
+function confirmProposal(base, pr) {
   const pilot = process.env.GITHUB_EVENT_NAME === "workflow_dispatch"
     && /^[1-9]\d*$/.test(process.env.SEO_RELEASE_PROPOSER_ID ?? "")
     && String(pr.user?.id) === process.env.SEO_RELEASE_PROPOSER_ID;
-  if (!Number.isSafeInteger(pr.number) || pr.state !== "open" || pr.draft || pr.base.repo?.full_name !== repository
-    || pr.head.repo?.full_name !== repository || pr.head.ref !== candidateBranch || pr.base.ref !== primaryBranch
-    || (!isNativeProposal(pr) && !pilot)) {
-    throw new Error("La PR doit être ouverte, prête et issue de la branche et du compte autorisés.");
-  }
-  assertSha(pr.base.sha);
-  assertSha(pr.head.sha);
-  if (pr.base.sha !== process.env.GITHUB_SHA) {
-    throw new Error("Master a changé. Une nouvelle validation est requise.");
-  }
-  validateCandidate(pr.base.sha, pr.head.sha);
-  if (git("tag", "--points-at", pr.head.sha, "--list", `${ledgerPrefix}*`)) {
-    throw new Error("Ce candidat a déjà fait l’objet d’une tentative de publication.");
-  }
+  requireOpenProposal(pr, pilot);
+  validateCandidate(base, pr.head.sha, { requireUnattempted: true });
   enforceLimits(readLedger());
 }
 
@@ -83,9 +71,10 @@ async function propose() {
   checkCost();
   await publicationPath(base);
   enforceLimits(readLedger());
-  const { pr, created } = await createProposal(base, request, validateCandidate);
-  summary(created ? `PR #${pr.number} créée sur ${pr.head.sha}.`
-    : `PR #${pr.number} déjà enregistrée (${pr.state}).`);
+  const { pr, created, updated } = await createProposal(base, request, validateCandidate);
+  if (created) summary(`PR #${pr.number} créée sur ${pr.head.sha}.`);
+  else if (updated) summary(`PR #${pr.number} mise à jour sur ${pr.head.sha}.`);
+  else summary(`PR #${pr.number} déjà enregistrée (${pr.state}).`);
   output("execution", execution);
 }
 
@@ -99,19 +88,20 @@ async function publicationPath(base) {
 
 async function plan() {
   requireResolvedPublications();
+  const base = process.env.GITHUB_SHA;
   const pr = await proposals(request);
-  if (!pr || pr.state !== "open" || !isPending(process.env.GITHUB_SHA)) {
+  if (!pr || pr.state !== "open" || !isPending(base)) {
     summary(pr?.state === "closed" ? `PR #${pr.number} fermée. Le lot reste fermé.` : "Aucune PR SEO à traiter.");
     output("ready", "false");
     return;
   }
-  confirmProposal(pr);
-  const path = await publicationPath(pr.base.sha);
+  const path = await publicationPath(base);
+  confirmProposal(base, pr);
   output("number", pr.number);
   output("head", pr.head.sha);
-  output("base", pr.base.sha);
+  output("base", base);
   output("ready", "true");
-  summary(`PR #${pr.number}. Candidat ${pr.head.sha}, base ${pr.base.sha}. Chemin GitHub ${path}.`);
+  summary(`PR #${pr.number}. Candidat ${pr.head.sha}, base ${base}. Chemin GitHub ${path}.`);
 }
 
 function crawl(origin, preview = false) {
@@ -136,23 +126,25 @@ async function merge(number, head) {
   requireResolvedPublications();
   if (!/^[1-9]\d*$/.test(number ?? "")) throw new Error("Numéro de PR GitHub requis.");
   assertSha(head);
+  const base = process.env.GITHUB_SHA;
   const pr = await github(`pulls/${number}`, GITHUB_TOKEN);
-  confirmProposal(pr);
+  confirmProposal(base, pr);
   if (pr.head.sha !== head || pr.mergeable !== true) {
     throw new Error("Verdict GitHub favorable et SHA inchangé requis avant fusion.");
   }
 
-  const before = await findDeployment(pr.base.sha, "Production", primaryBranch, GITHUB_TOKEN);
+  await publicationPath(base);
+  const before = await findDeployment(base, "Production", primaryBranch, GITHUB_TOKEN);
   await checkVariant(productionOrigin, false);
   const fresh = await github(`pulls/${number}`, GITHUB_TOKEN);
-  confirmProposal(fresh);
-  if (fresh.head.sha !== head || fresh.base.sha !== pr.base.sha || fresh.mergeable !== true) {
+  confirmProposal(base, fresh);
+  if (fresh.head.sha !== head || fresh.mergeable !== true) {
     throw new Error("La PR ou sa base a évolué. Relancer les contrôles.");
   }
-  const path = await publicationPath(pr.base.sha);
+  const path = await publicationPath(base);
   const allowableStates = path === "advance" ? ["clean", "unstable"] : ["clean"];
   if (!allowableStates.includes(fresh.mergeable_state)) throw new Error("La PR est bloquée par GitHub.");
-  summary(`Avant fusion, référence de retour arrière ${before.origin} (GitHub Deployment ${before.id}, Git ${pr.base.sha}).`);
+  summary(`Avant fusion, référence de retour arrière ${before.origin} (GitHub Deployment ${before.id}, Git ${base}).`);
 
   // The native merge keeps GitHub branch rules in force. Reserve a slot before the merge to fail closed on interruption.
   const now = new Date();
@@ -165,7 +157,7 @@ async function merge(number, head) {
 
   let published;
   if (path === "advance") {
-    // The candidate has the validated base as its sole parent. GitHub rejects an advance over a newer master.
+    // The first parent is the validated master; any other parent is a verified earlier candidate.
     const result = await github(`git/refs/heads/${primaryBranch}`, GITHUB_TOKEN, {
       method: "PATCH", body: { sha: head, force: false },
     });
@@ -198,8 +190,10 @@ async function production(base, head, merged, reservation) {
   }
   const commit = await github(`git/commits/${merged}`, GITHUB_TOKEN);
   const candidate = await github(`git/commits/${head}`, GITHUB_TOKEN);
-  const expectedParents = merged === head ? base : `${base} ${head}`;
-  if (commit.parents?.map(({ sha }) => sha).join(" ") !== expectedParents || commit.tree?.sha !== candidate.tree?.sha) {
+  const candidateParents = validateCandidate(base, head);
+  const expectedParents = merged === head ? candidateParents : [base, head];
+  if (commit.parents?.map(({ sha }) => sha).join(" ") !== expectedParents.join(" ")
+    || commit.tree?.sha !== git("rev-parse", `${head}^{tree}`) || commit.tree?.sha !== candidate.tree?.sha) {
     throw new Error("Le commit publié doit reprendre exactement l’arbre validé et les parents attendus.");
   }
   await findDeployment(merged, "Production", primaryBranch, GITHUB_TOKEN, 32);

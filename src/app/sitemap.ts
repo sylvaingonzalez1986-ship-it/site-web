@@ -24,11 +24,18 @@ const categorySlugs: Record<string, string> = {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getSiteUrl();
-  const [posts, cmsPages, store] = await Promise.all([
-    getPublishedBlogPostsByBackend(),
-    readPublishedCmsPagesByBackend(),
-    readPublicStoreByBackend(),
-  ]);
+  const isIsolatedVercelPreview =
+    process.env.VERCEL_ENV === "preview" &&
+    !process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
+    !process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const [posts, cmsPages, store] = isIsolatedVercelPreview
+    ? [[], [], { products: [] }]
+    : await Promise.all([
+        getPublishedBlogPostsByBackend(),
+        readPublishedCmsPagesByBackend(),
+        readPublicStoreByBackend(),
+      ]);
 
   const staticPages: MetadataRoute.Sitemap = [
     {

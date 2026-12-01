@@ -63,6 +63,7 @@ jobs:
       - run: npm run test:bank:sql
       - run: npm run test:harvest-tiers:sql
       - run: npm run test:harvest-tiers:campaigns
+      - run: node --test scripts/seo-release/policy.test.mjs
       - run: npm run test:ci
 
   audit:
