@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { session, rate, enabled, rpc } = vi.hoisted(() => ({ session: vi.fn(), rate: vi.fn(), enabled: vi.fn(), rpc: vi.fn() }));
+const logRejection = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend: session }));
-vi.mock("@/lib/security-rate-limit", () => ({ hitRateLimit: rate }));
+vi.mock("@/lib/security-rate-limit", () => ({
+  hitRateLimit: rate, getRequestIp: () => "192.0.2.1", logRateLimitRejection: logRejection,
+}));
 vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqGameRequestEnabled: enabled }));
 vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient: () => ({ rpc }) }));
 
@@ -42,6 +45,19 @@ describe("discussion requests", () => {
     expect((await write(command, { "X-Kq-Discussion-Owner": "another-account" })).status).toBe(409);
     session.mockResolvedValue(null);
     expect((await GET(new Request(url))).status).toBe(401);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each(["GET", "POST"])("logs a rate-limited %s and returns the retry delay", async (method) => {
+    rate.mockResolvedValue({ allowed: false, retryAfterSeconds: 17 });
+    const response = method === "GET" ? await GET(new Request(url)) : await write();
+    const limit = { key: `kq_social_discussions:${ownerId}`, maxHits: 60, windowSeconds: 60 };
+    expect(rate).toHaveBeenCalledExactlyOnceWith(limit);
+    expect(logRejection).toHaveBeenCalledExactlyOnceWith({
+      ...limit, endpoint: `${method} /api/arena/placard/social/discussions`, ip: "192.0.2.1", retryAfterSeconds: 17,
+    });
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("17");
     expect(rpc).not.toHaveBeenCalled();
   });
 
