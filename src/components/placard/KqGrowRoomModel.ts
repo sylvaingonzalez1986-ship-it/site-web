@@ -32,6 +32,7 @@ export type KqGrowRoomEvent = {
   id: string | number;
   zoneId: string;
   carePhase?: "travel" | "working";
+  viaSupply?: boolean;
   gesture: "inspect" | "water" | "tend" | "harvest" | "repair" | "card" | "dice" | "dry" | "store" | "pbi" | "sweep" | "spread" | "pour";
   target?: KqCareSector;
 };

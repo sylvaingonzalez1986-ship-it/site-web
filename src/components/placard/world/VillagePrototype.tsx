@@ -20,7 +20,7 @@ import { VillageActivities } from "./VillageActivities";
 import { useVillageActivity, useVillageMotionPreference, villageBuildingStatus } from "./useVillageActivity";
 import { useVillageCalendar } from "./useVillageCalendar";
 import { VillageCalendarSign } from "./VillageCalendarSign";
-import { VillageNightContext } from "./VillageNightContext";
+import { VillageNightContext, VillageOutdoorContext } from "./VillageNightContext";
 import retro from "../../contest/ArenaRetro.module.css";
 import styles from "./VillagePrototype.module.css";
 
@@ -302,7 +302,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     </section>
     {marketOpen && !activityOpen && <KorriganMarket isNight={isNight} onClose={closeMarket} onReaction={setKorriganReaction}
       onOpenStock={() => openDestination("/arene/placard?view=harvests&section=storage")} />}
-    <VillageNightContext.Provider value={isNight}>{children}</VillageNightContext.Provider>
+    <VillageOutdoorContext.Provider value={calendar}><VillageNightContext.Provider value={isNight}>{children}</VillageNightContext.Provider></VillageOutdoorContext.Provider>
     <span className={styles.srOnly} role="status">{selectedPlace ? `${selectedPlace.name} sélectionné. ${selectedPlace.description}` : unavailable ? null : ready ? "Village 3D prêt. Choisis un bâtiment dans le village ou avec la touche Tab." : "Chargement du village."}</span>
   </div>;
 }

@@ -62,22 +62,27 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
     const e = next.event?.zoneId === next.targetId ? next.event : null;
     const eventToken = e ? JSON.stringify([e.zoneId, e.id, e.gesture, e.carePhase]) : "";
     const newEvent = !!e && !seenEvents.has(eventToken);
+    const progressingCare = e?.carePhase === "working" && prev?.event?.id === e.id && prev.event.carePhase === "travel";
+    const endedCare = !!prev?.event?.carePhase && !e?.carePhase;
     const targetChanged = prev?.targetId !== next.targetId;
     if (rebuilt || targetChanged || newEvent || !next.visible || !next.motion || !next.inspectAtRest) cancelInspectionTimer();
-    if (rebuilt || targetChanged || newEvent) {
+    if (rebuilt || targetChanged || newEvent || endedCare) {
       if (targetChanged || newEvent) {
         workReceipt = newEvent ? e : null;
         deposited = null;
       }
+      const pickup = newEvent && e?.viaSupply && e.carePhase === "travel" ? paths!.routeToEntry(pos) : null;
       const routeTo = workReceipt?.gesture === "sweep" ? paths!.sweep(pos)
-        : next.targetId ? paths!.route(pos, next.targetId, workReceipt?.target) : null;
+        : next.targetId ? paths!.route(pickup ? next.layout.entry : pos, next.targetId, workReceipt?.target) : null;
       const station = next.layout.items.find(item => item.id === next.targetId);
       name = workReceipt?.gesture === "sweep" ? "l’allée" : station?.name ?? "";
       deviceCode = station?.deviceCode;
       blockedUnderFurniture = !paths!.canWalk(pos, pos);
-      route = routeTo?.points ?? [];
-      waypoint = 0;
-      targetYaw = routeTo?.yaw ?? yaw;
+      if (rebuilt || !progressingCare) {
+        route = routeTo ? [...(pickup ?? []), ...routeTo.points] : [];
+        waypoint = 0;
+        targetYaw = routeTo?.yaw ?? yaw;
+      }
       // On redirection, keep the actual feet position and replace the abandoned
       // route. Inspecting a plant is visual. Work gestures follow receipts.
       if (e && newEvent) {
@@ -86,14 +91,26 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
         if (seenEvents.size > 32) seenEvents.delete(seenEvents.values().next().value!);
       } else if (targetChanged) {
         acting = next.inspectAtRest || (prev && station?.kind === "culture" && next.stage !== null && next.stage < 5) ? "inspect" : null;
+      } else if (endedCare) {
+        workReceipt = null;
+        deposited = null;
+        acting = null;
+        route = [];
       }
       elapsed = 0;
       speed = 0;
       state = next.targetId && !routeTo ? "blocked" : "idle";
+      const resumedAt = newEvent && e?.viaSupply && e.carePhase === "working" && !progressingCare && route.at(-1);
+      if (resumedAt) {
+        pos = resumedAt;
+        yaw = targetYaw;
+        waypoint = route.length;
+      }
       if (!routeTo) { walk = 0; worker.pose(distance, 0, null, 0, next.stage); }
     }
     if (!prev || prev.motion !== next.motion || prev.visible !== next.visible) time = null;
-    const staticDestination = next.reducedMotion && route.at(-1);
+    const staticDestination = next.reducedMotion && (e?.viaSupply && e.carePhase === "travel" && paths!.canWalk(next.layout.entry, next.layout.entry)
+      ? next.layout.entry : route.at(-1));
     if (staticDestination) {
       pos = { x: staticDestination.x, z: staticDestination.z };
       yaw = targetYaw;
@@ -108,7 +125,7 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
     if (!next.motion) {
       speed = 0;
       walk = 0;
-      const gesture = staticDestination ? e?.gesture ?? (next.inspectAtRest ? "inspect" : null) : null;
+      const gesture = staticDestination && e?.carePhase !== "travel" ? e?.gesture ?? (next.inspectAtRest ? "inspect" : null) : null;
       worker.pose(distance, 0, gesture, gesture ? .5 : 0, next.stage, deviceCode);
     }
     requestFrame();

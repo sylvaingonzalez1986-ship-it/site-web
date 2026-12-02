@@ -52,6 +52,17 @@ function InputCard({ item, pack, register }: { item: Input; pack: Pack; register
   </article>;
 }
 
+export function KqWarehouseInputPurchase({ register, code }: { register: Register; code: string }) {
+  const item = register.state?.items.find(entry => entry.code === code);
+  const pack = getKqWarehouseInputPack(code);
+  return <>
+    {register.error && <p role="alert">{register.error}</p>}
+    {register.error && <button type="button" disabled={register.busy} onClick={register.refresh}>{register.uncertain ? "Vérifier le même achat" : "Actualiser le stock"}</button>}
+    {item?.kind === "consumable" && pack ? <InputCard item={item} pack={pack} register={register} /> :
+      <p>{register.state ? "Ce conditionnement est indisponible." : "Lecture du stock…"}</p>}
+  </>;
+}
+
 export function KqWarehouseInputCatalog({ register, initialCode }: { register: Register; initialCode?: string }) {
   const [family, setFamily] = useState<"all" | keyof typeof families>("all");
   const [query, setQuery] = useState("");

@@ -87,9 +87,8 @@ describe("POST /api/arena/placard/runs/[runId]/actions", () => {
     expect(applyKqPlayerRunAction).toHaveBeenCalledExactlyOnceWith(customerId, runId, "roll", { workChoice, expectedStageIndex: 2 });
   });
 
-  it.each(["resolve", "advance", "redraw", "heritage", "heritage-swap"])("does not allow roll-only options on %s", async action => {
+  it.each(["resolve", "advance", "redraw", "heritage", "heritage-swap"])("rejects a work choice on %s", async action => {
     expect((await POST(request({ action, workChoice: "player", handIndex: 0, reserveIndex: 0 }), context)).status).toBe(400);
-    expect((await POST(request({ action, expectedStageIndex: 0, handIndex: 0, reserveIndex: 0 }), context)).status).toBe(400);
     expect(applyKqPlayerRunAction).not.toHaveBeenCalled();
   });
 

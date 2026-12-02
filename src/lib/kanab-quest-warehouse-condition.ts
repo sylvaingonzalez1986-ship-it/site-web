@@ -163,7 +163,11 @@ export function removeKqWarehouseZone(state: KqWarehouseState, condition: KqWare
   const reduce = (kind: KqWarehouseAsset["kind"], items: KqWarehouseState["equipment"]) => items.map(item => ({ ...item,
     quantity: item.quantity - sold.filter(asset => asset.kind === kind && asset.code === item.code).reduce((sum, asset) => sum + asset.quantity, 0) })).filter(item => item.quantity > 0);
   const next: KqWarehouseState = { ...state, zones: state.zones.filter(zone => zone.id !== zoneId), equipment: reduce("device", state.equipment),
-    ...(state.optionInventory === undefined ? {} : { optionInventory: reduce("option", state.optionInventory) }) };
+    ...(state.optionInventory === undefined ? {} : { optionInventory: reduce("option", state.optionInventory) }),
+    ...(state.stationPlacements === undefined ? {} : {
+      stationPlacements: state.stationPlacements.map(station => station.code === "SIM-WATER-03" && station.zoneIds?.includes(zoneId)
+        ? { ...station, zoneIds: station.zoneIds.filter(id => id !== zoneId) } : station),
+    }) };
   assertKqWarehouseCondition(next, remaining);
   return { state: withKqWarehouseStationService(withKqWarehouseAirService(next)), condition: remaining, sold };
 }

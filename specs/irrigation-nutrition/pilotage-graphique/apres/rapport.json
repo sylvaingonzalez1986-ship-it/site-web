@@ -1,0 +1,199 @@
+{
+  "measurements": [
+    {
+      "width": 320,
+      "browser": "Chrome/158.0.8127.37",
+      "touch": true,
+      "reduced": true,
+      "tankBefore": 60,
+      "tankAfter": 54
+    },
+    {
+      "width": 390,
+      "browser": "Chrome/158.0.8127.37",
+      "touch": true,
+      "reduced": false,
+      "tankBefore": 60,
+      "tankAfter": 54
+    },
+    {
+      "width": 1440,
+      "browser": "Chrome/158.0.8127.37",
+      "touch": false,
+      "reduced": false,
+      "tankBefore": 60,
+      "tankAfter": 54
+    }
+  ],
+  "checks": [
+    {
+      "name": "Ordre manuel localisé et un seul débit de 6 L pour la culture ouest",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Prix affiché, achat unique, pose séparée et raccordement confirmé après aperçu gratuit",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cuve de 60 à 54 L, flux limité à la desserte validée, arrêt à la fin du cycle",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cuve vide, blocage local persistant au rechargement, aucun nouveau débit",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Préparation avec zones et produits illustrés, consultation sans débit du stock",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Zones et équipement consultables en l’absence de culture en soins",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Première zone accessible depuis l’état vide",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Ordre manuel localisé et un seul débit de 6 L pour la culture ouest",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Prix affiché, achat unique, pose séparée et raccordement confirmé après aperçu gratuit",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cuve de 60 à 54 L, flux limité à la desserte validée, arrêt à la fin du cycle",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cuve vide, blocage local persistant au rechargement, aucun nouveau débit",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Préparation avec zones et produits illustrés, consultation sans débit du stock",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Zones et équipement consultables en l’absence de culture en soins",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Première zone accessible depuis l’état vide",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Ordre manuel localisé et un seul débit de 6 L pour la culture ouest",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Prix affiché, achat unique, pose séparée et raccordement confirmé après aperçu gratuit",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cuve de 60 à 54 L, flux limité à la desserte validée, arrêt à la fin du cycle",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cuve vide, blocage local persistant au rechargement, aucun nouveau débit",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Préparation avec zones et produits illustrés, consultation sans débit du stock",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Zones et équipement consultables en l’absence de culture en soins",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Première zone accessible depuis l’état vide",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    }
+  ],
+  "errors": []
+}

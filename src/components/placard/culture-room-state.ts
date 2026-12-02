@@ -1,4 +1,5 @@
 import { getKqCareProduct } from "@/lib/kanab-quest-care";
+import { KQ_CULTURE_EVENTS, type KqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
 import { getKqCareProblemPlants } from "@/lib/kanab-quest-care-spatial";
 import { getKqCarePresentation, getKqRoomCare } from "@/lib/kanab-quest-care-presentation";
 import { getKqEquipmentDefinition } from "@/lib/kanab-quest-equipment";
@@ -26,6 +27,11 @@ export type CultureRoomSnapshot = {
   productionReservation?: { zoneId: string } | null;
 };
 
+function plantStage(cycle: KqCultureCycle | undefined, historicalStage: number) {
+  if (!cycle || historicalStage >= 5) return historicalStage;
+  return KQ_CULTURE_EVENTS.indexOf(cycle.stage);
+}
+
 /** Contents are counted per room by the game. Never assign a lot or a weight
  * to a specific shelf unless its location can be established. */
 export function getWarehouseRoomZones(plan: KqWarehouseState, runs: readonly KqWarehouseActiveRun[] | undefined,
@@ -38,9 +44,11 @@ export function getWarehouseRoomZones(plan: KqWarehouseState, runs: readonly KqW
     if (!runs && zone.active) return { ...bay, status: "unknown" };
     const run = runs?.find(item => item.zoneId === zone.id);
     if (!run) return bay;
-    const action = run.phase === "rolled" ? "Lancer à valider" : run.phase === "resolved" ? "Étape à poursuivre" : undefined;
+    const action = run.phase === "rolled" ? "Lancer à valider"
+      : run.cultureCycle?.events.some(event => event.status === "available") ? "Dés disponibles"
+      : !run.cultureCycle && run.phase === "resolved" ? "Étape à poursuivre" : undefined;
     const care = run.roomCare;
-    return { ...bay, status: "growing", stageIndex: run.stageIndex,
+    return { ...bay, status: "growing", stageIndex: plantStage(run.cultureCycle, run.stageIndex),
       powered: run.powerOutage === undefined ? undefined : !run.powerOutage,
       variety: KQ_BUDDIES.find(buddie => buddie.code === run.buddieCode)?.name,
       effects: [...(care?.effects ?? []), ...(run.powerOutage ? ["Coupure de courant"] : [])],
@@ -87,7 +95,7 @@ export function getCultureRoomZones(state: KqGameState): KqGrowRoomZone[] {
     const observed = care && getKqRoomCare(health.stageIndex, care, zoneId);
     return {
       status: state.cultureDead ? "dead" : state.phase === "complete" ? "complete" : "growing",
-      stageIndex: health.stageIndex, variety: state.varietyName, powered: !state.powerOutage,
+      stageIndex: plantStage(state.cultureCycle, health.stageIndex), variety: state.varietyName, powered: !state.powerOutage,
       effects: [...(observed?.effects ?? []), ...effects], affectedPlants: observed?.affectedPlants, protectedSectors: observed?.protectedSectors, inputSectors: observed?.inputSectors,
       attention: state.phase !== "complete" && observed?.attention ? `${observed.attention} · ${observed.vitality}/100` : undefined,
     };

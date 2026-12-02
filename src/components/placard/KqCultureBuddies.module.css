@@ -1,18 +1,24 @@
 .section { min-width: 0; color: #172923; }
-.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: .65rem; }
 .header h2 { margin: 0; font-family: var(--font-display), sans-serif; font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.1; }
 .summary { margin: 5px 0 0; font-size: .8rem; line-height: 1.4; }
 .intro { margin: 8px 0 12px; font-size: .8rem; line-height: 1.5; }
 .reservation { margin: 5px 0 0; font-size: .75rem; line-height: 1.4; }
-.section :is(.header, .actions, .empty, .unavailable, .feedback, .pickerBar) :is(button, a) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 12px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #172923; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; box-shadow: none; --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.section :is(.header, .actions, .empty, .unavailable, .feedback, .pickerBar) :is(button, a):hover:not(:disabled):not([aria-disabled="true"]) { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; border-color: transparent; color: #172923; }
-.section :is(.header, .actions, .empty, .unavailable, .feedback, .pickerBar) button:disabled { opacity: .55; cursor: default; }
+.section :is(.header, .actions, .empty, .noFree, .unavailable, .feedback, .pickerBar) :is(button, a) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: var(--game-control-border-width, 2px) solid transparent; border-radius: 0; color: #172923; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; box-shadow: none; --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); background: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.section :is(.header, .actions, .empty, .noFree, .unavailable, .feedback, .pickerBar) :is(button, a):hover:not(:disabled):not([aria-disabled="true"]) { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; border-color: transparent; color: #172923; }
+.section :is(.header, .actions, .empty, .noFree, .unavailable, .feedback, .pickerBar) button:disabled { opacity: .55; cursor: default; }
 .section :is(button, a):focus-visible { outline: 3px solid #076c61; outline-offset: 3px; }
 .section [tabindex]:focus-visible { outline: 3px solid #076c61; outline-offset: 3px; }
 .section button.secondary { background: transparent; box-shadow: none; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
 .zone { display: flex; min-width: 0; gap: 12px; padding: 12px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .zone[data-open] { --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.occupied { flex-wrap: wrap; align-items: center; border: 0; border-top: 1px solid #17292345; border-image: none; }
+.occupied .state { margin-bottom: 0; }
+.section .occupied .actions :is(button, a) { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); }
+.section .occupied .actions :is(button, a):hover:not(:disabled):not([aria-disabled="true"]) { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.noFree { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin-block: .65rem; font-size: .85rem; }
+.noFree p { margin: 0; }
 .illustration { flex: 0 0 64px; display: flex; align-items: center; justify-content: center; align-self: center; overflow: hidden; width: 64px; min-height: 90px; border-radius: 8px; background: #bfe9db; }
 .illustration > span, .illustration > img { display: block; width: 100%; height: auto; }
 .illustration img { max-width: 100%; height: auto; }

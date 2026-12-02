@@ -8,7 +8,7 @@ import { rarityLabels } from "@/lib/lottery-card-ui";
 import type { KqBuddie } from "@/lib/kanab-quest-game";
 import { getKqBuddieRotationRemaining, KQ_BUDDIE_ROTATION_REQUIRED, type KqBuddieRotation } from "@/lib/kanab-quest-buddie-rotation";
 import { KqCardCarousel } from "./KqCardCarousel";
-import { KqBuddieFlavors } from "./KqBuddieFlavors";
+import { KqBuddieCultivationStats, type KqBuddieSelectionContext } from "./KqBuddieCultivationStats";
 import { KqBuddieVarietyPopover } from "./KqBuddieVarietyPopover";
 import shared from "./KqCardCarousel.module.css";
 import styles from "./KqBuddieCarousel.module.css";
@@ -25,9 +25,10 @@ type Props = {
   title?: string;
   id?: string;
   compactRotation?: boolean;
+  cultivationContext?: KqBuddieSelectionContext;
 };
 export function KqBuddieCarousel({ buddies, artwork, selectedCode, rotation, onSelect, onInspect, disabled = false,
-  unavailableReasons, title = "1. Ton Buddie", id: headingId = "placard-preparation", compactRotation = false }: Props) {
+  unavailableReasons, title = "Ton Buddie", id: headingId = "placard-preparation", compactRotation = false, cultivationContext }: Props) {
   const id = useId();
   const [inspected, setInspected] = useState<{ code: string; trigger: HTMLButtonElement; anchor: HTMLElement } | null>(null);
   const rotationEnabled = rotation !== undefined;
@@ -69,17 +70,19 @@ export function KqBuddieCarousel({ buddies, artwork, selectedCode, rotation, onS
               : <span className={styles.placeholder}><Leaf size={48} aria-hidden="true" /><strong>{buddie.name}</strong><span>Buddie #{buddie.cardNumber}</span></span>}
           </button>
         </div>
-        <KqBuddieFlavors varietyCode={buddie.code} />
-        <div className={styles.metadata}>
-          <span className={shared.timing}>#{buddie.cardNumber} · {rarityLabels[buddie.rarity]}{illustration?.ownedCopies ? ` · ×${illustration.ownedCopies}` : ""}</span>
-          {selected ? <span className={styles.selected}><Check size={14} aria-hidden="true" /> Choisi</span> : null}
+        <div className={styles.cardDetails}>
+          <div className={styles.metadata}>
+            <span className={shared.timing}>#{buddie.cardNumber} · {rarityLabels[buddie.rarity]}{illustration?.ownedCopies ? ` · ×${illustration.ownedCopies}` : ""}</span>
+            {selected ? <span className={styles.selected}><Check size={14} aria-hidden="true" /> Choisi</span> : null}
+          </div>
+          <h3>{buddie.name}</h3>
+          <KqBuddieCultivationStats code={buddie.code} context={cultivationContext} />
+          {locked ? <p id={availabilityId} className={styles.rotationStatus}><LockKeyhole size={14} aria-hidden="true" />{availabilityLabel}</p> : null}
         </div>
-        <h3>{buddie.name}</h3><p>{buddie.ability}</p>
-        {locked ? <p id={availabilityId} className={styles.rotationStatus}><LockKeyhole size={14} aria-hidden="true" />{availabilityLabel}</p> : null}
         <button type="button" data-buddie-select={buddie.code} data-sylvain-target={!selected ? "prepare-choice" : undefined} disabled={locked} aria-label={`${locked ? "Indisponible" : selected ? "Sélectionné" : "Choisir"} : ${buddie.name}`} aria-describedby={locked ? availabilityId : undefined} aria-pressed={selected} onClick={() => { if (!locked) onSelect(buddie.code); }}>{locked ? disabled || reason ? "Indisponible" : "Buddie en rotation" : selected ? "Sélectionné" : "Choisir ce Buddie"}</button>
       </article>;
     })}
   </KqCardCarousel>
-    {inspectedBuddie && inspected && <KqBuddieVarietyPopover key={inspectedBuddie.code} id={`${id}-variety`} buddie={inspectedBuddie} anchor={inspected.anchor} trigger={inspected.trigger} onClose={() => setInspected(null)} unavailableReason={inspectedUnavailable} onChoose={() => { if (!inspectedUnavailable) onSelect(inspectedBuddie.code); }} />}
+    {inspectedBuddie && inspected && <KqBuddieVarietyPopover key={inspectedBuddie.code} id={`${id}-variety`} buddie={inspectedBuddie} imageUrl={artwork[inspectedBuddie.code]?.imageUrl} anchor={inspected.anchor} trigger={inspected.trigger} cultivationContext={cultivationContext} onClose={() => setInspected(null)} unavailableReason={inspectedUnavailable} onChoose={() => { if (!inspectedUnavailable) onSelect(inspectedBuddie.code); }} />}
   </>;
 }

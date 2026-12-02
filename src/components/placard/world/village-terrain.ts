@@ -5,7 +5,7 @@ import { paintingToGround, VILLAGE_KORRIGAN_GLADE, VILLAGE_MAILBOX_POSITION, VIL
 import { createVillageMainland } from "./village-mainland";
 import { VILLAGE_SHEEP_PASTURE } from "./village-sheep-pasture";
 import { projectVillageSurface, villageGraniteBlock, villageMaterial, type VillageSurface } from "./village-surfaces";
-import { applyVillageSeason, registerVillagePigments, type VillageSeasonPigment } from "./village-seasons";
+import { applyVillageSeason, registerVillagePigments, registerVillageLeafClusters, type VillageSeasonPigment } from "./village-seasons";
 
 type Point = readonly [number, number];
 type XYZ = readonly [number, number, number];
@@ -16,6 +16,7 @@ const surfaces: Partial<Record<Layer, VillageSurface>> = { ground: "turf", track
 const seasonalPigments: Partial<Record<Layer, VillageSeasonPigment>> = {
   ground: "turf", grass: "grass", crown: "crown", crownWarm: "crownWarm", evergreen: "evergreen",
 };
+const growingLayers = new Set<Layer>(["crown", "crownWarm", "spring-blossom", "summer-blossom", "wildflowers", "autumn-litter"]);
 const C = {
   turf: "#a6bc7c", grass: "#759653", grassLight: "#c4d28c", grassDark: "#4b7749",
   leaf: "#397856", leafLight: "#62985e", leafDark: "#265d49", leafTip: "#82aa68",
@@ -105,6 +106,7 @@ class LandscapeParts {
     let triangles = 0;
     for (const [layer, geometries] of this.batches) {
       const geometry = mergeGeometries(geometries, false);
+      if (geometry && growingLayers.has(layer)) registerVillageLeafClusters(geometry, geometries);
       geometries.forEach(part => part.dispose());
       if (!geometry) throw new Error("Unable to merge village terrain " + layer);
       geometry.computeBoundingSphere();
@@ -447,7 +449,7 @@ export function createVillageTerrain() {
         const tip: XYZ = [branch[0] + Math.cos(yaw) * size * .42, branch[1] + size * (.38 + side * .1), branch[2] + Math.sin(yaw) * size * .42];
         p.beam(C.woodDark, branch, tip, size * .045);
       }
-      for (let blossom = 0; blossom < 12; blossom++) {
+      for (let blossom = 0; canopy === "crownWarm" && blossom < 12; blossom++) {
         const angle = blossom * 2.4 + a;
         const reach = (.52 + blossom % 4 * .075) * size;
         const rise = i % 2 === 0 ? .82 : .56;

@@ -1,4 +1,5 @@
-import { getKqBusinessClock, KQ_GAME_DAY_MS } from "@/lib/kanab-quest-business";
+import { KQ_GAME_DAY_MS } from "@/lib/kanab-quest-business";
+import { getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 
 const MINUTES_PER_DAY = 24 * 60;
 export const VILLAGE_GAME_MINUTE_MS = KQ_GAME_DAY_MS / MINUTES_PER_DAY;
@@ -6,32 +7,37 @@ export const VILLAGE_GAME_MINUTE_MS = KQ_GAME_DAY_MS / MINUTES_PER_DAY;
 export const VILLAGE_PHASE_START = { dawn: 300, day: 480, dusk: 1080, night: 1260 } as const;
 
 export type VillageCalendar = {
+  year: number;
   day: number;
   month: number;
   dayOfMonth: number;
   minuteOfDay: number;
   progress: number;
   season: "spring" | "summer" | "autumn" | "winter";
+  /** Fractional month in [0,12), used only to interpolate landscape art. */
+  landscapeMonth: number;
+  weather: "clear" | "rain";
   phase: keyof typeof VILLAGE_PHASE_START;
 };
 
-function describeDay(day: number, month: number, dayOfMonth: number, elapsedTodayMs: number): VillageCalendar {
-  // Months 1–3 are spring, 4–6 summer, 7–9 autumn and 10–12 winter, repeating each year.
-  const seasons = ["spring", "summer", "autumn", "winter"] as const;
-  const season = seasons[Math.floor(((month - 1) % 12) / 3)];
+function describeDay(date: ReturnType<typeof getKqFarmDate>, elapsedTodayMs: number): VillageCalendar {
   const progress = elapsedTodayMs / KQ_GAME_DAY_MS;
   const minuteOfDay = Math.floor(elapsedTodayMs / VILLAGE_GAME_MINUTE_MS);
   const { dawn, day: daylight, dusk, night } = VILLAGE_PHASE_START;
   const phase = minuteOfDay < dawn || minuteOfDay >= night ? "night"
     : minuteOfDay < daylight ? "dawn" : minuteOfDay < dusk ? "day" : "dusk";
-  return { day, month, dayOfMonth, minuteOfDay, progress, season, phase };
+  const monthLength = new Date(Date.UTC(date.year, date.month, 0)).getUTCDate();
+  // Two-day coastal fronts are a scenery convention. They never deliver irrigation.
+  const front = Math.floor((date.day - 1) / 2);
+  const weather = (Math.imul(front ^ (front >>> 4), 2654435761) >>> 0) % 7 < 2 ? "rain" : "clear";
+  return { ...date, minuteOfDay, progress, phase, weather,
+    landscapeMonth: date.month - 1 + (date.dayOfMonth - 1) / monthLength };
 }
 
 export function getVillageCalendar(startedAt: string, nowMs: number): VillageCalendar | null {
   const origin = Date.parse(startedAt);
   if (!Number.isFinite(origin) || !Number.isFinite(nowMs)) return null;
-  const { day, month, dayOfMonth } = getKqBusinessClock(startedAt, nowMs);
-  return describeDay(day, month, dayOfMonth, Math.max(0, nowMs - origin) % KQ_GAME_DAY_MS);
+  return describeDay(getKqFarmDate(startedAt, nowMs), Math.max(0, nowMs - origin) % KQ_GAME_DAY_MS);
 }
 
 export function getVillageCalendarPreview(search: string): VillageCalendar | null {
@@ -42,6 +48,8 @@ export function getVillageCalendarPreview(search: string): VillageCalendar | nul
   const day = Number(rawDay);
   const minute = Number(rawMinute);
   const simulatedTime = ((day - 1) * MINUTES_PER_DAY + minute) * VILLAGE_GAME_MINUTE_MS;
-  if (!Number.isSafeInteger(day) || day < 1 || minute >= MINUTES_PER_DAY || simulatedTime > 8.64e15 - KQ_GAME_DAY_MS) return null;
-  return getVillageCalendar("1970-01-01T00:00:00.000Z", simulatedTime);
+  if (!Number.isSafeInteger(day) || day < 1 || minute >= MINUTES_PER_DAY || day > 99_000_000) return null;
+  const calendar = getVillageCalendar("1970-01-01T00:00:00.000Z", simulatedTime);
+  const weather = params.get("villageWeather");
+  return calendar && (weather === "clear" || weather === "rain") ? { ...calendar, weather } : calendar;
 }

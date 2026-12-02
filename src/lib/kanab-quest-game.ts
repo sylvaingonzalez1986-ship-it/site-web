@@ -152,6 +152,7 @@ export type KqStageDecision = {
 };
 
 export type KqGameState = {
+  cultureCycle?: import("./kanab-quest-culture-cycle").KqCultureCycle;
   warehouse?: KqWarehouseRunSnapshot;
   warehousePreparations?: KqWarehouseRunPreparations;
   rulesVersion?: 2 | 3;
@@ -219,6 +220,7 @@ export type KqGameState = {
     target: number;
     outcome: KqOutcome;
     trait: string;
+    expired?: true;
     dangers?: number;
     sparks?: number;
     pressureAfter?: number;
@@ -570,8 +572,12 @@ function leastRecentSituations(pool: KqSituation[], history: string[]) {
   return pool.filter(situation => recency(situation) === oldest);
 }
 
-export function buildKqScenarioPath(seed: number, recentSituationCodes: string[] = [], requiredTags: KqSituationTag[] = [], allowedPests: KqPest[] = [], domiciliation?: KqDomiciliation) {
-  const pools = KQ_STAGES.map(stage => KQ_SITUATIONS.filter(situation => situation.stage === stage));
+export function buildKqScenarioPath(seed: number, recentSituationCodes: string[] = [], requiredTags: KqSituationTag[] = [], allowedPests: KqPest[] = [], domiciliation?: KqDomiciliation, timedCulture = false) {
+  const stages = KQ_STAGES.map(stage => KQ_SITUATIONS.filter(situation => situation.stage === stage));
+  const floralTransitionCodes = ["SIT-035", "SIT-046"];
+  const pools = timedCulture ? [[...stages[0], ...stages[1]], stages[2],
+    stages[3].filter(situation => floralTransitionCodes.includes(situation.code)),
+    stages[3].filter(situation => !floralTransitionCodes.includes(situation.code)), stages[4], stages[5]] : stages;
   const path = pools.map((pool, stageIndex) => {
     if (domiciliation && KQ_STAGES[stageIndex] === "Récolte") {
       const theft = pool.find(situation => situation.incident === "crop-theft")!;
@@ -634,7 +640,7 @@ export function buildKqScenarioPath(seed: number, recentSituationCodes: string[]
 // for older scenario replays and the prepared, fixed teaching scenarios.
 export function startKqGame(
   seed = Date.now(),
-  config: { cultivationProfile?: KqBuddieCultivationProfile; warehouse?: KqWarehouseRunSnapshot; rulesVersion?: 2 | 3; domiciliation?: KqDomiciliation; varietyCode?: string; deckCodes?: string[]; collectionCodes?: string[]; recentSituationCodes?: string[]; challengeDayKey?: string; requiredSituationTags?: KqSituationTag[]; allowedPests?: KqPest[]; startingXp?: number; startedAt?: string; firstCultureRescue?: boolean; heritageCode?: string; heritageCard?: KqHeritageCard; equipmentCodes?: string[]; equipmentLevels?: Record<string, number>; energyMode?: KqEnergyMode; productionUnits?: number; equipmentTents?: KqTentEquipmentProfile[]; equipmentShared?: KqSharedEquipmentRunProfile; equipmentScope?: "installation" | "tent" | "building" } = {},
+  config: { cultivationProfile?: KqBuddieCultivationProfile; cultureCycle?: KqGameState["cultureCycle"]; warehouse?: KqWarehouseRunSnapshot; rulesVersion?: 2 | 3; domiciliation?: KqDomiciliation; varietyCode?: string; deckCodes?: string[]; collectionCodes?: string[]; recentSituationCodes?: string[]; challengeDayKey?: string; requiredSituationTags?: KqSituationTag[]; allowedPests?: KqPest[]; startingXp?: number; startedAt?: string; firstCultureRescue?: boolean; heritageCode?: string; heritageCard?: KqHeritageCard; equipmentCodes?: string[]; equipmentLevels?: Record<string, number>; energyMode?: KqEnergyMode; productionUnits?: number; equipmentTents?: KqTentEquipmentProfile[]; equipmentShared?: KqSharedEquipmentRunProfile; equipmentScope?: "installation" | "tent" | "building" } = {},
 ): KqGameState {
   if (config.warehouse && (!isKqWarehouseRunSnapshot(config.warehouse) || config.warehouse.activeAreaM2 <= 0)) {
     throw new Error("Aménage et active une zone de culture avant de lancer.");
@@ -653,7 +659,7 @@ export function startKqGame(
     .map((code) => KQ_CARDS.find((card) => card.code === code))
     .filter((card): card is KqSupportCard => Boolean(card) && card?.category !== "pbi" && (rulesVersion === 2 || !isKqCareReplacedCard(card!.code)));
   const deckCodes = requestedCards.map((card) => card.code);
-  const situationCodes = buildKqScenarioPath(clampSeed(seed), config.recentSituationCodes, config.requiredSituationTags, config.allowedPests, config.domiciliation);
+  const situationCodes = buildKqScenarioPath(clampSeed(seed), config.recentSituationCodes, config.requiredSituationTags, config.allowedPests, config.domiciliation, Boolean(config.cultureCycle));
   const heritage = config.heritageCard
     ?? KQ_HERITAGE_CARDS.find((card) => card.code === config.heritageCode);
   const heritageStartingXp = heritage
@@ -684,6 +690,7 @@ export function startKqGame(
   const energy = warehouse ? quoteKqWarehouseEnergy(warehouse)
     : config.energyMode ? quoteKqEnergy(equipmentCodes, levels, config.energyMode, productionUnits, tents, config.equipmentScope) : undefined;
   const initialState: KqGameState = {
+    ...(config.cultureCycle ? { cultureCycle: config.cultureCycle } : {}),
     ...(warehouse ? { warehouse } : {}),
     ...(config.cultivationProfile ? { cultivationProfile: structuredClone(config.cultivationProfile) } : {}),
     rulesVersion,
@@ -870,6 +877,10 @@ export function swapKqHeritageHandCard(state: KqGameState, handIndex: number, re
   };
 }
 
+function usesTimedKqMilestones(state: KqGameState) {
+  return Boolean(state.cultureCycle && !state.cultureCycle.migratedAt);
+}
+
 export function canActivateKqHeritage(state: KqGameState) {
   const heritage = getKqStateHeritage(state);
   if (!heritage) return { allowed: false, reason: "Aucun Héritage équipé." };
@@ -887,16 +898,18 @@ export function canActivateKqHeritage(state: KqGameState) {
       : { allowed: false, reason: "À activer avant ou après le lancer." };
   }
   if (state.phase !== "rolled" || !state.dice) return { allowed: false, reason: "À activer après le lancer." };
+  const timed = usesTimedKqMilestones(state);
+  const flowering = state.stageIndex === 3 || (timed && state.stageIndex === 2);
   if (heritage.effect === "germination-lowest-to-strong" && state.stageIndex !== 0) return { allowed: false, reason: "Réservé à la Germination." };
   if (heritage.effect === "germination-lowest-to-strong" && state.dice.every((die) => die >= 5)) return { allowed: false, reason: "Tous les dés valent déjà au moins 5." };
-  if (heritage.effect === "rooting-pressure-reset" && state.stageIndex !== 1) return { allowed: false, reason: "Réservé à l’Enracinement." };
+  if (heritage.effect === "rooting-pressure-reset" && state.stageIndex !== (timed ? 0 : 1)) return { allowed: false, reason: timed ? "Réservé à l’Installation." : "Réservé à l’Enracinement." };
   if (heritage.effect === "rooting-pressure-reset" && state.pressure <= 0 && state.dice.every((die) => die >= 4)) return { allowed: false, reason: "La Pression est à zéro et tous les dés sont déjà des réussites." };
-  if (heritage.effect === "growth-danger-reroll" && state.stageIndex !== 2) return { allowed: false, reason: "Réservé à la Croissance." };
+  if (heritage.effect === "growth-danger-reroll" && state.stageIndex !== (timed ? 1 : 2)) return { allowed: false, reason: "Réservé à la Croissance." };
   if (heritage.effect === "growth-danger-reroll" && state.dice.every((die) => die >= 4)) return { allowed: false, reason: "Tous les dés sont déjà des réussites." };
-  if (heritage.effect === "flower-success-to-spark" && state.stageIndex !== 3) return { allowed: false, reason: "Réservé à la Floraison." };
-  if (heritage.effect === "flower-lowest-plus-three" && KQ_STAGES[state.stageIndex] !== "Floraison") return { allowed: false, reason: "Réservé à la Floraison." };
+  if (heritage.effect === "flower-success-to-spark" && !flowering) return { allowed: false, reason: "Réservé à la Floraison." };
+  if (heritage.effect === "flower-lowest-plus-three" && !flowering) return { allowed: false, reason: "Réservé à la Floraison." };
   if (heritage.effect === "flower-lowest-plus-three" && state.dice.every((die) => die === 6)) return { allowed: false, reason: "Les trois dés valent déjà 6." };
-  if (heritage.effect === "flower-neutrals-to-success" && KQ_STAGES[state.stageIndex] !== "Floraison") return { allowed: false, reason: "Réservé à la Floraison." };
+  if (heritage.effect === "flower-neutrals-to-success" && !flowering) return { allowed: false, reason: "Réservé à la Floraison." };
   if (heritage.effect === "drying-lowest-to-spark" && state.stageIndex !== KQ_STAGES.length - 1) return { allowed: false, reason: "Réservé au séchage." };
   if (["neutral-to-spark", "drying-lowest-to-spark", "flower-success-to-spark"].includes(heritage.effect) && state.dice.every((die) => die === 6)) return { allowed: false, reason: "Les trois dés sont déjà des Étincelles." };
   if (heritage.effect === "flower-neutrals-to-success" && state.dice.every((die) => die >= 4)) return { allowed: false, reason: "Tous les dés sont déjà des réussites." };
@@ -1179,7 +1192,7 @@ export function rollKqDice(state: KqGameState): KqGameState {
   const openingHandConsumed = !state.heritageUsed && heritage?.effect === "opening-hand-reserve" && state.stageIndex === 0;
   const rootSpark = !state.heritageUsed
     && heritage?.effect === "root-danger-to-spark"
-    && KQ_STAGES[state.stageIndex] === "Enracinement"
+    && state.stageIndex === (usesTimedKqMilestones(state) ? 0 : 1)
     && dice.some((die) => die < 6);
   const climateSpark = !state.heritageUsed
     && heritage?.effect === "climate-danger-to-spark"
@@ -1563,8 +1576,8 @@ function calculateKqInstallationHarvest(state: KqGameState, quality: number, suc
     const preparation = state.warehouse.zoneId ? state.warehousePreparations?.[state.warehouse.zoneId] : undefined;
     const effects = getKqWarehousePreparationEffects(state.warehouse.activeAreaM2, preparation);
     const harvest = calculateKqWarehouseHarvest({ warehouse: state.warehouse, quality, successfulStages,
-      inputBonusPercent: (state.care?.yieldBonusPercent ?? 0) + effects.yieldBonusPercent,
-      healthLossPercent: state.care?.yieldLossPercent ?? 0,
+      inputBonusPercent: (state.care?.yieldBonusPercent ?? 0) + (state.warehouse.preparationVersion === 2 ? 0 : effects.yieldBonusPercent),
+      healthLossPercent: Math.min(40, (state.care?.yieldLossPercent ?? 0) + (preparation?.waterStressLossPercent ?? 0)),
       incidentLossPercent: lossPercent });
     return { ...harvest, beforeCultivationGrams: harvest.finalGrams,
       finalGrams: applyKqBuddieYield(harvest.finalGrams, state.cultivationProfile) };

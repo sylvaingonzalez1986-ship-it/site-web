@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type Ref } from "react";
 import { MousePointer2, Move, Scaling } from "lucide-react";
 import { doKqWarehouseZonesOverlap, type KqWarehousePartition, type KqWarehouseState, type KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
 import type { getKqWarehouseAirCoverage, getKqWarehouseAirPlacements, KqWarehouseAirPlacement } from "@/lib/kanab-quest-warehouse-air";
@@ -6,16 +6,30 @@ import { getKqWarehouseStationEntrance, type getKqWarehouseStationCoverage, type
 import type { WarehouseSpatialLayout } from "@/lib/kanab-quest-warehouse-spatial";
 import type { KqWarehouseHandlingCode } from "@/lib/kanab-quest-warehouse-handling";
 import type { KqWarehouseCamera } from "@/lib/kanab-quest-warehouse-security";
+import type { KqWarehouseIrrigationNetwork } from "@/lib/kanab-quest-warehouse-care";
 import type { KqContextSelection } from "./KqContextArc";
 import styles from "./KqGrowRoom.module.css";
 
 export type RoomPoint = { x: number; y: number };
+export type KqCareSceneTarget = { kind: "zone" | "station"; id: string };
+export type KqCareScene = {
+  active: boolean;
+  hover: KqCareSceneTarget | null;
+  selected: KqCareSceneTarget | null;
+  compatible: readonly string[];
+  compatibleStations: readonly string[];
+  statuses: Readonly<Record<string, { label: string; tone: "need" | "warning" | "working";
+    progress?: { start: number; end: number; observedAt: number } }>>;
+  onSelect: (target: KqCareSceneTarget) => void;
+  targetResolver: Ref<{ at: (x: number, y: number) => KqCareSceneTarget | null }>;
+};
 type Rectangle = Pick<KqWarehouseZone, "x" | "y" | "width" | "height">;
 type ZoneKind = "culture" | "drying" | "storage";
 type Tool = "inspect" | "move" | "resize";
 type Gesture = { id: number; floor: RoomPoint; screen: RoomPoint; moved: boolean } &
   ({ kind: "draw"; zoneKind: ZoneKind } | { kind: "move" | "resize"; origin: Rectangle & { id: string } });
 export type KqGrowRoomWarehouseEditor = {
+  careScene?: KqCareScene;
   selectedId: string | null;
   drawingKind?: ZoneKind | null;
   placementCode?: string;
@@ -68,6 +82,7 @@ export type KqGrowRoomWarehouseEditor = {
   cleaningStartedAt?: string;
   irrigationPreparing?: string;
   irrigationInjectorIds?: readonly string[];
+  irrigationNetwork?: KqWarehouseIrrigationNetwork;
   onOpenZoneMenu: (id: string) => void;
   onDrawZone: (start: RoomPoint, end: RoomPoint, kind: ZoneKind) => boolean;
   onTransformZone: (id: string, patch: Rectangle) => boolean;

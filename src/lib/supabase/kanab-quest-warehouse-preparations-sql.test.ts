@@ -8,6 +8,7 @@ import { proposeFirstWarehousePlan } from "../kanab-quest-warehouse-first-plan";
 import { getKqCampaignMemberState, getKqCampaignParticipants } from "../kanab-quest-campaign";
 import { KQ_BUDDIES, startKqGame } from "../kanab-quest-game";
 import { encodeKqSave, parseKqGameSave } from "../kanab-quest-persistence";
+import { initializeKqWarehouseCondition, removeKqWarehouseZone } from "../kanab-quest-warehouse-condition";
 
 let db: PGlite;
 const migration = (file: string) => readFileSync(`supabase/migrations/${file}.sql`, "utf8");
@@ -102,7 +103,68 @@ describe("warehouse preparation transactions", () => {
     await db.exec("SET check_function_bodies=on");
     await db.exec(migration("20261121001020_kq_warehouse_preparations_runs"));
     await db.exec(migration("20261122000310_kq_warehouse_airlock_preparation"));
+    await db.exec(migration("20261201000300_kq_irrigation_launch_balance"));
   }, 30_000);
+
+  it("replays the yield of a paid drip kit on an old crop and bills no passive feeding on a new crop", async () => {
+    const zone = { ...nextZone, optionCodes: ["SIM-WATER-02"] };
+    const plan = getKqWarehouseQuote({ ...empty, zones: [zone] }, empty).nextState;
+    const old = getKqWarehouseRunSnapshot(plan, 1, zone.id, 2, 2, 2, undefined, 1);
+    const current = getKqWarehouseRunSnapshot(plan, 1, zone.id, 2, 2, 2, undefined, 2);
+    expect(current.estimatedHarvestGrams).toBeLessThan(old.estimatedHarvestGrams);
+    expect(current.consumablesCostCents).toBeLessThan(old.consumablesCostCents);
+    for (const snapshot of [old, current]) {
+      await db.query("SELECT kq_warehouse_validate_options_before_condition($1)", [snapshot]);
+    }
+  });
+
+  it("removes exactly the obsolete water link when deleting a culture zone", async () => {
+    await db.exec("BEGIN");
+    try {
+      await db.exec(`
+        ALTER TABLE public.kq_warehouse_layouts ADD COLUMN revision integer DEFAULT 1, ADD COLUMN culture_assets jsonb, ADD COLUMN updated_at timestamptz;
+        ALTER TABLE public.kq_commerce_accounts ADD COLUMN revision integer DEFAULT 1;
+        CREATE TABLE public.kq_treasury_assets(id uuid, user_id uuid, source_key text, retired_at timestamptz, cost_cents bigint, recognized_cents bigint);
+        CREATE TABLE public.kq_warehouse_receipts(user_id uuid,request_key uuid,request jsonb,receipt jsonb);
+        CREATE FUNCTION public.rpc_kq_warehouse_receipt(uuid,uuid,jsonb) RETURNS jsonb LANGUAGE sql
+          AS 'SELECT receipt FROM public.kq_warehouse_receipts WHERE user_id=$1 AND request_key=$2 AND request=$3';
+        CREATE FUNCTION public.kq_warehouse_snapshot(uuid) RETURNS jsonb LANGUAGE sql
+          AS 'SELECT jsonb_build_object(''state'',state,''revision'',revision) FROM public.kq_warehouse_layouts WHERE user_id=$1';
+        CREATE FUNCTION public.kq_business_settle(uuid) RETURNS void LANGUAGE sql AS 'SELECT null::void';
+        CREATE FUNCTION public.kq_treasury_refresh(uuid) RETURNS void LANGUAGE sql AS 'SELECT null::void';
+        CREATE FUNCTION public.kq_treasury_post(uuid,text,text,timestamptz,jsonb,text) RETURNS void LANGUAGE sql AS 'SELECT null::void';
+        CREATE FUNCTION public.kq_warehouse_validate_service_change(uuid,jsonb,jsonb) RETURNS void LANGUAGE sql AS 'SELECT null::void';`);
+      await install("20261013000300_kq_warehouse_starter_floor", "kq_warehouse_validate_floor");
+      await install("20261013000100_kq_zone_cultures", "kq_warehouse_validate_busy_zones");
+      for (const file of ["20261128000100_kq_warehouse_station_links", "20261201000900_kq_irrigation_remove_zone_legacy_links"]) {
+        await db.exec(migration(file).replace(/^BEGIN;|COMMIT;\s*$/g, ""));
+      }
+      const keep = { ...nextZone, id: "keep", x: 2, y: 6, width: 2 };
+      const previous = getKqWarehouseQuote({ ...empty, zones: [nextZone, keep], stationPlacements: [
+        { ...stations[0], zoneIds: [keep.id, nextZone.id] }, stations[1],
+      ] }, empty).nextState;
+      const condition = initializeKqWarehouseCondition(previous);
+      const next = removeKqWarehouseZone(previous, condition, nextZone.id, false);
+      const player = await addPlayer(previous);
+      await db.query("UPDATE public.kq_warehouse_layouts SET culture_assets=$2 WHERE user_id=$1", [player, JSON.stringify(condition.assets)]);
+      const remove = (plan = next.state) => sql<{state: typeof previous; revision: number}>(
+        "SELECT public.rpc_kq_warehouse_remove_zone($1,$2,$3,1,$4,$5,$6,$7,0) value",
+        [player, randomUUID(), { action: "remove-zone", zoneId: nextZone.id, expectedResaleCents: 0 },
+          previous, JSON.stringify(condition.assets), plan, JSON.stringify(next.condition.assets)]);
+      for (const stationPlacements of [
+        previous.stationPlacements,
+        [{ ...stations[0], zoneIds: [] }, stations[1]],
+        [{ ...stations[0], x: 4, zoneIds: [keep.id] }, stations[1]],
+        [stations[1], { ...stations[0], zoneIds: [keep.id] }],
+      ]) {
+        await db.exec("SAVEPOINT candidate");
+        await expect(remove({ ...next.state, stationPlacements })).rejects.toThrow("warehouse_invalid_request");
+        await db.exec("ROLLBACK TO candidate");
+      }
+      expect(await remove()).toMatchObject({ revision: 2, state: { zones: [keep],
+        stationPlacements: [{ ...stations[0], zoneIds: [keep.id] }, stations[1]] } });
+    } finally { await db.exec("ROLLBACK"); }
+  });
 
   it("preserves legacy service, honours chosen connections and protects live mixture reservations", async () => {
     // Exercise an actual upgrade and reverse it in this disposable database.

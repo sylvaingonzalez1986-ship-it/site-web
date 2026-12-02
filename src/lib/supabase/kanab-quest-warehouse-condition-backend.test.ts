@@ -48,6 +48,20 @@ describe("authoritative warehouse condition boundary", () => {
     expect(args.p_next_state.zones).toEqual([]);
     expect(args.p_next_assets).toEqual([]);
   });
+  it("quotes and removes a zone with a saved legacy irrigation link", async () => {
+    const linked = getKqWarehouseQuote({ ...state, stationPlacements: [
+      { id: "water", code: "SIM-WATER-03", x: 0, y: 1, zoneIds: [zoneId] },
+    ] }, state).nextState;
+    const snapshot = { ...current(), state: linked, cultureEquipment: initializeKqWarehouseCondition(linked) };
+    const rpc = vi.fn().mockImplementation((name: string, args: Record<string, unknown>) => Promise.resolve({ error: null,
+      data: name === "rpc_kq_warehouse_receipt" ? null : name === "rpc_kq_warehouse_remove_zone"
+        ? { ...snapshot, state: args.p_next_state, cultureEquipment: { version: 1, assets: args.p_next_assets }, revision: 4 } : snapshot }));
+    client.mockReturnValue({ rpc });
+    await expect(quoteKqWarehouseZoneRemoval(input)).resolves.toMatchObject({ zoneId, revision: 3 });
+    const result = await removeKqWarehouseCultureZone({ ...input, requestKey, resellEquipment: false, expectedResaleCents: 0 });
+    expect(result.state).toMatchObject({ zones: [], stationPlacements: [{ id: "water", zoneIds: [] }] });
+    expect(rpc.mock.calls.find(([name]) => name === "rpc_kq_warehouse_remove_zone")?.[1].p_previous_state).toEqual(linked);
+  });
   it("returns an old receipt before checking a zone which has already been removed", async () => {
     const receipt = { requestKey, resaleCents: 10000, soldCount: 2, keptCount: 0, replayed: true };
     const rpc = vi.fn().mockResolvedValue({ error: null, data: { ...current(), state: { ...state, zones: [] }, receipt } }); client.mockReturnValue({ rpc });

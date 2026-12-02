@@ -1,14 +1,18 @@
 export const KQ_WAREHOUSE_CARE_ACCOUNT_HEADER = "X-Kq-Warehouse-Care-Account";
 export const KQ_WAREHOUSE_CARE_SETPOINT = { min: 55, max: 90, initial: 75 } as const;
+export const KQ_WAREHOUSE_MANUAL_DOSE_LIMIT = 3;
 
 export type KqWarehouseCareKind = "water" | "nutrition";
+export type KqWarehouseNutritionCode = "WAREHOUSE-NUTRITION-BASE" | "WAREHOUSE-NUTRITION-SUPPLEMENT";
 export type KqWarehouseCareMissionStatus = "queued" | "travel" | "working" | "completed" | "blocked" | "cancelled";
 export type KqWarehouseCareNeed = {
   zoneId: string;
   runId: string;
   waterPercent: number;
   targetPercent: number;
-  status: "good" | "watch" | "care";
+  status: "good" | "watch" | "care" | "excess";
+  stageIndex?: number;
+  nutritionStatus?: "due" | "recent" | "unavailable";
   pending: "queued" | "travel" | "working" | "scheduled" | null;
   nutritionAvailable: number;
 };
@@ -19,6 +23,7 @@ export type KqWarehouseCareMission = {
   zoneId: string;
   runId: string;
   kind: KqWarehouseCareKind;
+  actorId?: string;
   status: KqWarehouseCareMissionStatus;
   reason: string | null;
   startsAt: string | null;
@@ -39,21 +44,88 @@ export type KqWarehouseCareQuote = {
   durationSeconds: number;
   workHours: number;
   inputDoses: number;
-  targets: { zoneId: string; accepted: boolean; reason: string | null; waterLitres: number; inputDoses: number }[];
+  preparedInputDoses?: number;
+  targets: { zoneId: string; accepted: boolean; reason: string | null; waterLitres: number; inputDoses: number; maxInputDoses?: number }[];
+};
+
+export type KqWarehouseIrrigationNetwork = {
+  cashCents: number | null;
+  lineUnitsOwned: number;
+  lineUnitsAvailable: number;
+  linePriceCents: number;
+  spareInjectors: number;
+  nutritionDosesAvailable: number;
+  nutritionStock: Record<KqWarehouseNutritionCode, number>;
+  nutritionReserved: Record<KqWarehouseNutritionCode, number>;
+  stations: {
+    stationId: string;
+    capacityLitres: number;
+    remainingLitres: number;
+    recipe: KqWarehouseCareKind | null;
+    productCode: KqWarehouseNutritionCode | null;
+    inputDoses: number;
+    injectorInstalled: boolean;
+    preparationWorkHours: number;
+    status: "empty" | "ready" | "cleaning" | "unpowered";
+    x: number;
+    y: number;
+    nextAt: string | null;
+  }[];
+  zones: {
+    zoneId: string;
+    stationId: string | null;
+    route: { x: number; y: number }[] | null;
+    lineUnits: number;
+    requiredLineUnits: number;
+    status: "manual" | "incomplete" | "laid" | "connected" | "invalid";
+    nextAt: string | null;
+    programEnabled: boolean;
+    programKind: KqWarehouseCareKind | null;
+    reason: string | null;
+    lastNutritionAt: string | null;
+    lastNutritionProduct: KqWarehouseNutritionCode | null;
+  }[];
+  cycles: {
+    id: string;
+    stationId: string;
+    zoneId: string;
+    startsAt: string;
+    endsAt: string;
+    status: "queued" | "running" | "completed" | "blocked";
+    reason: string | null;
+  }[];
+  history: {
+    id: string;
+    at: string;
+    stationId: string | null;
+    zoneId: string | null;
+    kind: "prepared" | "distributed" | "discarded" | "blocked" | "migrated";
+    waterLitres: number;
+    inputDoses: number;
+    reason: string | null;
+  }[];
 };
 
 export type KqWarehouseCareSnapshot = {
   serverNow: string;
+  operators?: { actorId: string; name: string }[];
   needs: KqWarehouseCareNeed[];
   missions: KqWarehouseCareMission[];
   programs: KqWarehouseCareProgram[];
+  network: KqWarehouseIrrigationNetwork;
   quote?: KqWarehouseCareQuote;
 };
 
 export type KqWarehouseCareCommand =
-  | { action: "quote"; kind: KqWarehouseCareKind; zoneIds: string[] }
-  | { action: "enqueue"; kind: KqWarehouseCareKind; zoneIds: string[]; expectedQuoteKey: string; requestKey: string }
+  | { action: "quote"; kind: KqWarehouseCareKind; zoneIds: readonly string[]; productCode?: KqWarehouseNutritionCode; actorId?: string; inputDoses?: number; stationId?: string }
+  | { action: "enqueue"; kind: KqWarehouseCareKind; zoneIds: readonly string[]; productCode?: KqWarehouseNutritionCode; actorId?: string; inputDoses?: number; stationId?: string; expectedQuoteKey: string; requestKey: string }
   | { action: "cancel"; missionId: string; requestKey: string }
   | { action: "reorder"; missionId: string; direction: "up" | "down"; requestKey: string }
   | { action: "setpoint"; zoneId: string; targetPercent: number; requestKey: string }
-  | { action: "station"; stationId: string; zoneId: string; enabled: boolean; requestKey: string };
+  | { action: "station"; stationId: string; zoneId: string; enabled: boolean; requestKey: string }
+  | { action: "buy-lines"; quantity: number; expectedCents: number; expectedLineUnitsOwned: number; requestKey: string }
+  | { action: "lay-lines" | "release-lines" | "connect" | "disconnect"; stationId: string; zoneId: string; requestKey: string }
+  | { action: "fill"; stationId: string; kind: KqWarehouseCareKind; zoneIds: readonly string[]; productCode?: KqWarehouseNutritionCode; requestKey: string }
+  | { action: "flush"; stationId: string; requestKey: string }
+  | { action: "cycle"; stationId: string; zoneIds: readonly string[]; requestKey: string }
+  | { action: "program"; stationId: string; zoneId: string; enabled: boolean; kind?: KqWarehouseCareKind; requestKey: string };

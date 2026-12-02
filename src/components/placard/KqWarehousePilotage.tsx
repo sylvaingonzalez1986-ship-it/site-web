@@ -1,11 +1,13 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowRight, BrushCleaning, Check, CircleAlert, Droplets, Factory, Fan, Leaf, Package, Ruler, Shield, Sprout, Wind, Zap } from "lucide-react";
+import { ArrowRight, BrushCleaning, Check, CircleAlert, Droplets, Factory, Fan, Package, Ruler, Shield, Sprout, Wind, Zap } from "lucide-react";
+import { KqCultureTimeline } from "./KqCultureTimeline";
 import { KQ_STAGES } from "@/lib/kanab-quest-game";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import type { KqWarehouseSummary } from "@/lib/kanab-quest-warehouse";
 import { warehouseCultureStage, type KqWarehouseCultureSummary } from "./KqWarehouseCulture";
 import { KqAllocationBar, KqProgressMeter } from "./KqVisuals";
+import { KqPrintedArt } from "./KqPrintedArt";
 import styles from "./KqWarehousePilotage.module.css";
 
 export const WAREHOUSE_MODULES = [
@@ -13,8 +15,7 @@ export const WAREHOUSE_MODULES = [
   { id: "cleaning", label: "Nettoyage", icon: BrushCleaning },
   { id: "security", label: "Sécurité", icon: Shield },
   { id: "ventilation", label: "Ventilation", icon: Fan },
-  { id: "irrigation", label: "Irrigation", icon: Droplets },
-  { id: "inputs", label: "Intrants", icon: Leaf },
+  { id: "irrigation", label: "Irrigation & nutrition", icon: Droplets },
   { id: "drying", label: "Séchage", icon: Wind, room: "drying" },
   { id: "storage", label: "Stockage", icon: Package, room: "storage" },
   { id: "processing", label: "Atelier", icon: Factory, room: "processing" },
@@ -60,8 +61,14 @@ export function WarehouseModules({ id, active, disabled, onOpen }: { id: string;
       aria-selected={active === item.id} tabIndex={active === item.id ? 0 : -1} disabled={disabled}
       data-warehouse-module={item.id} data-warehouse-room={"room" in item ? item.room : undefined} data-warehouse-action={item.id === "cleaning" ? "cleaning" : undefined}
       data-sylvain-target={active === item.id ? undefined : MODULE_GUIDE_TARGETS[item.id] ?? item.id}
-      onClick={() => onOpen(item.id)} onKeyDown={event => onKeyDown(event, index)}>
-      <item.icon size={18} aria-hidden="true" /> <span>{item.label}</span>
+      onClick={event => {
+        onOpen(item.id);
+        if (item.id === "irrigation" && event.detail > 0 && window.matchMedia("(max-width: 640px)").matches) {
+          requestAnimationFrame(() => document.getElementById(`${id}-module-panel`)?.scrollIntoView({ block: "start", behavior: "instant" }));
+        }
+      }} onKeyDown={event => onKeyDown(event, index)}>
+      {item.id === "irrigation" ? <span className={styles.moduleArt}><KqPrintedArt kind="culture-tab-care" sizes="24px" /></span> : <item.icon size={18} aria-hidden="true" />}
+      <span className={styles.moduleLabel}>{item.label}</span>
     </button>)}
   </nav>;
 }
@@ -126,8 +133,8 @@ export function WarehouseSurface({ summary, onOpen }: { summary: KqWarehouseSumm
   </section>;
 }
 
-export function WarehouseProduction({ runs, lots, selectedZoneId, labelZone, onSelectZone, onSelectLot, official, children }: {
-  runs: readonly KqWarehouseCultureSummary[]; lots?: KqStorageSnapshot["lots"]; selectedZoneId: string | null;
+export function WarehouseProduction({ serverNowMs, runs, lots, selectedZoneId, labelZone, onSelectZone, onSelectLot, official, children }: {
+  serverNowMs?: number; runs: readonly KqWarehouseCultureSummary[]; lots?: KqStorageSnapshot["lots"]; selectedZoneId: string | null;
   labelZone: (id: string) => string; onSelectZone: (id: string) => void; onSelectLot: (id: string) => void; official?: boolean; children?: ReactNode;
 }) {
   const curing = lots?.filter(lot => lot.projection.stage === "curing") ?? [];
@@ -137,8 +144,10 @@ export function WarehouseProduction({ runs, lots, selectedZoneId, labelZone, onS
     {runs.length === 0 && curing.length === 0 && <p>Aucune étape en cours dans cet entrepôt.</p>}
     {runs.length + curing.length > 0 && <ul className={styles.timeline}>
       {runs.map(run => <li key={run.runId}>
-        <KqProgressMeter label={run.zoneId ? labelZone(run.zoneId) : "Culture"} value={run.stageIndex + 1} max={KQ_STAGES.length}
-          valueLabel={warehouseCultureStage(run)} hint={`Étape ${run.stageIndex + 1} sur ${KQ_STAGES.length}`} />
+        {run.cultureCycle && Number.isFinite(serverNowMs) && run.stageIndex < 5
+          ? <><strong>{run.zoneId ? labelZone(run.zoneId) : "Culture"}</strong><KqCultureTimeline compact cycle={run.cultureCycle} serverNowMs={serverNowMs!} /></>
+          : <KqProgressMeter label={run.zoneId ? labelZone(run.zoneId) : "Culture"} value={run.stageIndex + 1} max={KQ_STAGES.length}
+          valueLabel={warehouseCultureStage(run)} hint={`Étape ${run.stageIndex + 1} sur ${KQ_STAGES.length}`} />}
         {run.zoneId && <button type="button" data-warehouse-stage-zone={run.zoneId} className={styles.control} aria-pressed={selectedZoneId === run.zoneId}
           onClick={() => onSelectZone(run.zoneId!)}>Localiser<ArrowRight size={14} aria-hidden="true" /></button>}
       </li>)}

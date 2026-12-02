@@ -59,4 +59,24 @@ describe("Buddie rotation in culture preparation", () => {
     const local = renderToStaticMarkup(createElement(KqBuddieCarousel, props));
     expect(cards(local).every(card => !card.includes('disabled=""'))).toBe(true);
   });
+
+  it("uses the selected zone to compare the same cards and gives a dry-weight estimate", () => {
+    const html = renderToStaticMarkup(createElement(KqBuddieCarousel, {
+      ...props,
+      cultivationContext: { plantedOn: "2024-06-15", zoneLabel: "Zone 2", controlledLighting: true, areaM2: 6, estimatedHarvestGrams: 250 },
+    }));
+    for (const card of cards(html)) {
+      expect(card).toContain("Durée");
+      expect(card).toContain("Potentiel");
+      expect(card).toContain("Exigence");
+      expect(card).toContain("g secs/m²");
+      expect(card).toContain("Zone 2 · 6 m² · ≈");
+    }
+    const unlit = renderToStaticMarkup(createElement(KqBuddieCarousel, {
+      ...props,
+      cultivationContext: { plantedOn: "2024-06-15", zoneLabel: "Zone 2", controlledLighting: false, areaM2: 6 },
+    }));
+    expect(unlit).toContain("Zone 2 · Éclairage à équiper");
+    expect(unlit).not.toContain("≈");
+  });
 });

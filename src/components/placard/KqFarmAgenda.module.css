@@ -1,0 +1,14 @@
+.dialog { color: #233d35; }
+.agenda { display: grid; gap: .75rem; min-width: 0; }
+.agenda h3,.agenda p { margin: 0; }
+.agenda ul { list-style: none; margin: 0; padding: 0; }
+.agenda li { display: flex; align-items: center; gap: .65rem; padding-block: .35rem; border-bottom: 1px solid #576d5966; }
+.agenda small { display: block; }
+.navigation { display: flex; gap: .4rem; align-items: center; justify-content: center; }
+.navigation select { font: inherit; max-width: 60%; }
+.days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; text-align: center; }
+.days button { min-width: 0; padding: 2px; min-height: 36px; font: inherit; color: inherit; cursor: pointer; border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-control-paper,url("/placard/ui/control-paper-v2.webp")) 40 fill / 8px; }
+.days button[aria-current="date"] { font-weight: bold; text-decoration: underline; }
+.days button[aria-pressed="true"],.days button:hover { border-image-source: var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); }
+.days button span { display: flex; justify-content: center; flex-wrap: wrap; }
+.days button:focus-visible { outline: 2px solid #175849; outline-offset: 0; }

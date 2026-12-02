@@ -17,6 +17,12 @@ import { getKqWarehouseRunSnapshot } from "./kanab-quest-warehouse-backend";
 import { getKqWarehouseRunSnapshot as deriveWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
 import { isKqWarehouseCampaignInputs, isKqWarehouseInputQuantities, type KqWarehouseCampaignInputs, type KqWarehouseInputQuantities } from "@/lib/kanab-quest-warehouse-preparations";
 import { getKqWarehousePreparationError } from "./kanab-quest-warehouse-preparations-backend";
+import { getKqWarehouseCare } from "./kanab-quest-warehouse-care-backend";
+import { assessKqIrrigation } from "../kanab-quest-irrigation-health";
+import { getKqBuddieCultivationProfile } from "@/lib/kanab-quest-buddie-cultivation";
+import { createKqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
+import { assessKqCycleOpeningConditions, assertKqCultureCycleAction, recordKqCultureCycleAction } from "@/lib/kanab-quest-culture-cycle-engine";
+import { settleKqCultureCycles } from "./kanab-quest-culture-cycle-backend";
 import { getKqWarehouseSecurityForIncident } from "./kanab-quest-warehouse-security-backend";
 import type { KqWarehouseSecurityDecision } from "@/lib/kanab-quest-warehouse-security";
 import { getKqStorageRecords, projectKqStoredStorageLot, type KqStoredStorageLot } from "./kanab-quest-storage-backend";
@@ -45,7 +51,7 @@ import { calculateKqPlacardScore } from "@/lib/kanab-quest-reputation";
 import { ARENA_FORMULA_VERSION, type ArenaRankingCategory } from "@/lib/arena-ranking";
 import { KQ_REWARD_BALANCE } from "@/lib/kanab-quest-reward-balance";
 import { KQ_ACTIVE_CARDS } from "@/lib/kanab-quest-game";
-import { getKqCampaignParticipants, getKqCampaignTotals, getKqCampaignMemberState, type KqCampaignMember } from "@/lib/kanab-quest-campaign";
+import { getKqCampaignMemberState } from "@/lib/kanab-quest-campaign";
 
 const BOTTE_COLLECTION_CODE = "BOTTE_DU_CHANVRIER_2026";
 const KQ_INITIAL_SEASON_CODE = "KQ-2026-S1";
@@ -1011,6 +1017,7 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
   if ((input.campaign || input.zoneId !== undefined) && input.deckCodes.some(code => !KQ_ACTIVE_CARDS.some(card => card.code === code && card.category !== "pbi"))) {
     throw new Error("Le deck contient une carte indisponible pour cette culture.");
   }
+  if (input.campaign) throw new Error("Choisis une zone pour lancer son lot et réserver son rendez-vous de culture.");
   let heritageCard: KqHeritageCard | undefined;
   if (heritageCode) {
     if (!/^HERITAGE-[0-9]{3,6}$/.test(heritageCode)) throw new Error("Héritage invalide.");
@@ -1054,16 +1061,8 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
     && input.expectedProductionReservedZoneId !== (storedWarehouse?.productionReservedZoneId ?? null)) {
     throw new Error("La zone réservée à la production autonome a changé. Actualise la préparation avant de lancer.");
   }
-  const participants = input.campaign && storedWarehouse
-    ? getKqCampaignParticipants(storedWarehouse.sourceState, storedWarehouse.revision, storedWarehouse.cultureEquipment, storedWarehouse.productionReservedZoneId, 1) : [];
-  if (input.campaign && (!participants.length || participants[0].buddieCode !== input.buddieCode)) {
-    throw new Error("Affecte tes Buddies aux zones, puis actualise la préparation de la campagne.");
-  }
-  if (input.campaign && new Set(participants.map(member => member.buddieCode)).size !== participants.length) {
-    throw new Error("Chaque Buddie doit occuper une seule zone dans la campagne.");
-  }
-  const warehouse = input.campaign ? participants[0].warehouse : storedWarehouse && input.zoneId !== undefined
-    ? { ...deriveWarehouseRunSnapshot(storedWarehouse.sourceState, storedWarehouse.revision, input.zoneId, 2, 2, 2, storedWarehouse.cultureEquipment, 1),
+  const warehouse = storedWarehouse && input.zoneId !== undefined
+    ? { ...deriveWarehouseRunSnapshot(storedWarehouse.sourceState, storedWarehouse.revision, input.zoneId, 2, 2, 2, storedWarehouse.cultureEquipment, 2),
         ...(storedWarehouse.productionReservedZoneId !== undefined ? { productionReservedZoneId: storedWarehouse.productionReservedZoneId } : {}) }
     : storedWarehouse;
   const remainingBuddies = getKqBuddieRotationRemaining(input.buddieCode, buddieRotation.recentBuddieCodes);
@@ -1083,9 +1082,12 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
     .filter(([, copies]) => copies > 0)
     .map(([code]) => code);
   const seed = crypto.getRandomValues(new Uint32Array(1))[0] % 100000;
+  const cultivationProfile = getKqBuddieCultivationProfile(input.buddieCode, 2);
+  const plantedAt = Date.now();
   const state = startKqGame(seed, {
     ...(warehouse ? { warehouse } : {}),
-    ...(input.campaign ? { cultivationProfile: participants[0].cultivationProfile } : {}),
+    cultivationProfile,
+    cultureCycle: createKqCultureCycle({ profile: cultivationProfile, businessStartedAt: business.startedAt, plantedAt }),
     recentSituationCodes,
     domiciliation,
     varietyCode: input.buddieCode,
@@ -1102,23 +1104,9 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
     productionUnits: equipmentShop.productionUnits,
     energyMode: input.energyMode ?? "balanced",
   });
-  let members: KqCampaignMember[] = [];
-  if (input.campaign) {
-    members = participants.map(member => ({ ...member, runId: crypto.randomUUID() }));
-    state.campaign = { version: 1, id: crypto.randomUUID(), leaderRunId: members[0].runId, members };
-    const sharedAdvantage = Math.max(...members.map(member => KQ_BUDDIES.find(buddie => buddie.code === member.buddieCode)!.advantageLevel));
-    const leaderAdvantage = KQ_BUDDIES.find(buddie => buddie.code === input.buddieCode)!.advantageLevel;
-    state.xp += sharedAdvantage - leaderAdvantage;
-    state.effectNotices = [...(state.effectNotices ?? []).filter(notice => !notice.includes("XP au départ.")),
-      `Campagne commune : ${members.length} Buddies · avantage partagé +${sharedAdvantage} XP.`];
-  }
   if (equipmentShop.strength === "green-thumb") state.effectNotices = [...(state.effectNotices ?? []), "Main Verte : +2 XP pour cette culture."];
-  if (input.expectedEnergyCents !== undefined && input.expectedEnergyCents !== (input.campaign ? getKqCampaignTotals(members).energyCostCents : state.energy?.totalCents)) throw new Error("L’installation a changé. Actualise le devis électrique avant de lancer.");
-  const result = input.campaign ? await supabase.rpc("rpc_kq_start_campaign", {
-    p_user_id: ownerId, p_request_key: input.requestKey, p_request: intention,
-    p_members: members.map(member => ({ runId: member.runId, state: getKqCampaignMemberState(state, member) })),
-    p_culture_tokens: cultureTokens, p_heritage_code: heritageCode ?? null,
-  }) : await supabase.rpc(intention ? "rpc_kq_start_zone_run" : "rpc_kq_start_run_with_heritage", {
+  if (input.expectedEnergyCents !== undefined && input.expectedEnergyCents !== state.energy?.totalCents) throw new Error("L’installation a changé. Actualise le devis électrique avant de lancer.");
+  const result = await supabase.rpc(intention ? "rpc_kq_start_zone_run" : "rpc_kq_start_run_with_heritage", {
     p_user_id: ownerId,
     p_buddie_code: input.buddieCode,
     p_seed: state.seed,
@@ -1265,8 +1253,9 @@ async function readKqPlayerRunsSnapshot(ownerId: string, selection: KqRunSelecti
 
 export async function getKqPlayerRunsSnapshot(ownerId: string, selection: KqRunSelection = {}) {
   if (!/^[0-9a-f-]{36}$/i.test(ownerId)) throw new Error("Compte Kanab Quest invalide.");
+  const clock = await settleKqCultureCycles(ownerId);
   await settleKqStaffIfAvailable(ownerId);
-  return readKqPlayerRunsSnapshot(ownerId, selection);
+  return { ...await readKqPlayerRunsSnapshot(ownerId, selection), ...clock };
 }
 
 export async function getKqAdminActiveRuns(adminEmail: string) {
@@ -1551,6 +1540,7 @@ export function mapKqChallengeClaimKeys(rows: unknown) {
 
 export async function getKqPlayerCoreSnapshot(ownerId: string, selection: KqRunSelection = {}) {
   if (!/^[0-9a-f-]{36}$/i.test(ownerId)) throw new Error("Compte Kanab Quest invalide.");
+  await settleKqCultureCycles(ownerId);
   // Complete staff work before parallel readers observe culture and balances.
   const staff = await settleKqStaffIfAvailable(ownerId);
   const trim = createKqFlowerTrimReader(staff);
@@ -2666,6 +2656,7 @@ export async function playKqPlayerCard(
   if (!/^[0-9a-f-]{36}$/i.test(runId)) throw new Error("Culture invalide.");
   validateKqCardStage(options.expectedStageIndex);
 
+  const clock = await settleKqCultureCycles(ownerId);
   await settleKqStaffIfAvailable(ownerId);
   const supabase = createSupabaseServiceClient();
   const runResult = await supabase
@@ -2685,6 +2676,7 @@ export async function playKqPlayerCard(
     throw new Error("La culture a changé d’étape. Vérifie la culture avant de jouer une carte.");
   }
   if (state.campaign && state.campaign.leaderRunId !== runId) throw new Error("Ouvre la campagne commune pour jouer cette carte.");
+  assertKqCultureCycleAction(state, "card", Date.parse(clock.serverNow));
   const { nextState, useKind } = prepareKqCardPlay(state, cardCode);
   const result = await supabase.rpc("rpc_kq_play_support_card", {
     p_user_id: ownerId,
@@ -2697,6 +2689,8 @@ export async function playKqPlayerCard(
   });
   if (result.error) {
     const message = result.error.message || "Utilisation de carte impossible.";
+    if (message.includes("kq_cycle_waiting")) throw new Error("La fenêtre de ce rendez-vous est terminée.");
+    if (message.includes("kq_cycle_drying")) throw new Error("Ce lot est encore au séchoir.");
     if (message.includes("kq_stale_run")) throw new Error("La culture a évolué. Recharge la partie.");
     if (message.includes("kq_card_copy_unavailable")) throw new Error("Aucune copie physique disponible.");
     if (message.includes("kq_card_already_played")) throw new Error("Cette carte a déjà été jouée à cette étape.");
@@ -2743,6 +2737,7 @@ export async function applyKqPlayerRunAction(
   if (!/^[0-9a-f-]{36}$/i.test(ownerId)) throw new Error("Compte Kanab Quest invalide.");
   if (!/^[0-9a-f-]{36}$/i.test(runId)) throw new Error("Culture invalide.");
   if (options?.workChoice !== undefined && (action !== "roll" || !isKqCultureWorkChoice(options.workChoice))) throw new Error("culture_work_changed");
+  const clock = await settleKqCultureCycles(ownerId);
   await settleKqStaffIfAvailable(ownerId);
   const supabase = createSupabaseServiceClient();
   const runResult = await supabase.from("kq_runs").select("state,status,updated_at")
@@ -2752,26 +2747,37 @@ export async function applyKqPlayerRunAction(
   const state = parseKqGameSave(encodeKqSave(runResult.data.state));
   if (!state) throw new Error("État de culture invalide.");
   if (state.campaign && state.campaign.leaderRunId !== runId) throw new Error("Ouvre la campagne commune pour poursuivre ces cultures.");
-  if (action === "roll" && options?.expectedStageIndex !== undefined && options.expectedStageIndex !== state.stageIndex) throw new Error("L’étape de culture a changé. Actualise avant de confirmer le lancer.");
+  if (options?.expectedStageIndex !== undefined && options.expectedStageIndex !== state.stageIndex) throw new Error("L’étape de culture a changé. Actualise avant de confirmer.");
   // A lost final response must return the stored harvests, never create them again.
-  if (state.campaign && state.phase === "complete" && runResult.data.status !== "active" && (action === "advance" || action === "resolve")) {
+  if (state.phase === "complete" && runResult.data.status !== "active" && (action === "advance" || action === "resolve")) {
+    const memberIds = state.campaign?.members.map(member => member.runId) ?? [runId];
     const stored = await supabase.from("kq_flowers").select("id,run_id,status,created_at")
-      .eq("owner_id", ownerId).in("run_id", state.campaign.members.map(member => member.runId));
-    if (stored.error) throw new Error(`[supabase:campaign-flowers] ${stored.error.message}`);
-    if (!isKqCultureDead(state) && stored.data?.length !== state.campaign.members.length) throw new Error("Le reçu de récolte de la campagne est incomplet.");
+      .eq("owner_id", ownerId).in("run_id", memberIds);
+    if (stored.error) throw new Error(`[supabase:kq-run-flowers] ${stored.error.message}`);
+    if (!isKqCultureDead(state) && stored.data?.length !== memberIds.length) throw new Error("Le reçu de récolte est incomplet.");
     const persistedFlowers = (stored.data ?? []).map(entry => ({ id: String(entry.id), runId: String(entry.run_id),
-      zoneId: state.campaign!.members.find(member => member.runId === entry.run_id)?.zoneId ?? null,
+      zoneId: state.campaign?.members.find(member => member.runId === entry.run_id)?.zoneId ?? null,
       status: String(entry.status), createdAt: String(entry.created_at) }));
     const leaderFlower = persistedFlowers.find(entry => entry.runId === runId);
-    return { state, persistedFlowers, persistedFlower: leaderFlower
+    return { state, ...(state.campaign ? { persistedFlowers } : {}), persistedFlower: leaderFlower
       ? { id: leaderFlower.id, status: leaderFlower.status, createdAt: leaderFlower.createdAt } : null, replayed: true };
   }
   if (runResult.data.status !== "active") throw new Error("Culture active introuvable.");
   // A retry of a confirmed stage must not roll or spend another half-hour.
   if (action === "roll" && state.phase !== "prepare") return { state, persistedFlower: null, replayed: true };
+  const now = Date.parse(clock.serverNow);
+  assertKqCultureCycleAction(state, action, now);
   const warehouseSecurity = action === "resolve" && state.phase === "rolled" && state.warehouse && getKqSituation(state).incident === "crop-theft"
     ? await getKqWarehouseSecurityForIncident(ownerId, getKqTheftZones(state).map(zone => zone.id)) : undefined;
-  const nextState = applyKqRunAction(state, action, { ...options, warehouseSecurity });
+  // Settle visits under their original growth stage before changing its water demand.
+  const irrigation = !state.cultureCycle && state.warehousePreparations && state.stageIndex < 5
+    && ((action === "resolve" && state.phase === "rolled") || (action === "advance" && state.phase === "resolved"))
+    ? await getKqWarehouseCare(ownerId) : undefined;
+  const assessed = action === "resolve"
+    ? state.cultureCycle ? assessKqCycleOpeningConditions(state)
+      : irrigation ? assessKqIrrigation(state, irrigation) : state
+    : state;
+  const nextState = recordKqCultureCycleAction(state, applyKqRunAction(assessed, action, { ...options, warehouseSecurity }), action, now);
   const flower = nextState.phase === "complete" && !isKqCultureDead(nextState) ? createKqFlower(nextState) : null;
   const flowerPayload = (memberState: KqGameState, memberFlower: KqFlowerCard | null) => memberFlower ? {
     varietyCode: memberState.varietyCode, varietyName: memberFlower.variety, quality: memberState.quality,
@@ -2819,6 +2825,8 @@ export async function applyKqPlayerRunAction(
       });
   if (result.error) {
     const message = result.error.message || "Action impossible.";
+    if (message.includes("kq_cycle_waiting")) throw new Error("La fenêtre de ce rendez-vous est terminée.");
+    if (message.includes("kq_cycle_drying")) throw new Error("Ce lot est encore au séchoir.");
     if (message.includes("kq_stale_run")) throw new Error("La culture a évolué. Recharge la partie.");
     throw new Error(`[supabase:rpc_kq_update_run_state] ${message}`);
   }

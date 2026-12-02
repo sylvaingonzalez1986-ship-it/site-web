@@ -1,0 +1,29 @@
+{
+  "ok": true,
+  "browser": "Chrome/158.0.8127.37",
+  "viewport": "390 × 844, mobile tactile émulé",
+  "profile": "fictif local, données en mémoire",
+  "request": {
+    "buddieCode": "HH2026-010",
+    "deckCodes": [
+      "BOTTE-003",
+      "BOTTE-005",
+      "BOTTE-006"
+    ],
+    "cultureTokens": 0,
+    "energyMode": "balanced",
+    "expectedEnergyCents": 4470,
+    "expectedWarehouseRevision": 2,
+    "expectedProductionReservedZoneId": null,
+    "zoneId": "culture-2",
+    "warehouseInputs": {},
+    "expectedPreparationKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "requestKeyFormat": "UUID v4"
+  },
+  "wholePlanEnergyCents": 8940,
+  "postCount": 1,
+  "timeline": "5 rendez-vous à venir, scène fermée",
+  "returnUrl": "?scenario=multi&view=workshop&section=irrigation&zone=culture-2&from=game",
+  "errors": [],
+  "forbiddenRequests": []
+}

@@ -57,21 +57,21 @@ export async function POST(request: Request, context: { params: Promise<{ runId:
   if (body.workChoice !== undefined && (action !== "roll" || !isKqCultureWorkChoice(body.workChoice))) {
     return NextResponse.json({ error: "Prise en charge invalide." }, { status: 400 });
   }
-  const options: { handIndex?: number; reserveIndex?: number; expectedStageIndex?: number; workChoice?: KqCultureWorkChoice } | undefined = action === "heritage-swap"
-    ? { handIndex: Number(body.handIndex), reserveIndex: Number(body.reserveIndex) }
-    : action === "roll" ? {
-      ...(body.expectedStageIndex !== undefined ? { expectedStageIndex: Number(body.expectedStageIndex) } : {}),
-      ...(body.workChoice !== undefined ? { workChoice: body.workChoice as KqCultureWorkChoice } : {}),
-    } : undefined;
-  if (body.expectedStageIndex !== undefined && (action !== "roll" || typeof body.expectedStageIndex !== "number" || !Number.isInteger(body.expectedStageIndex) || body.expectedStageIndex < 0 || body.expectedStageIndex > 5)) return NextResponse.json({ error: "Étape de culture invalide." }, { status: 400 });
+  if (body.expectedStageIndex !== undefined && (typeof body.expectedStageIndex !== "number" || !Number.isInteger(body.expectedStageIndex) || body.expectedStageIndex < 0 || body.expectedStageIndex > 5)) return NextResponse.json({ error: "Étape de culture invalide." }, { status: 400 });
+  const options: { handIndex?: number; reserveIndex?: number; expectedStageIndex?: number; workChoice?: KqCultureWorkChoice } = {
+    ...(action === "heritage-swap" ? { handIndex: Number(body.handIndex), reserveIndex: Number(body.reserveIndex) } : {}),
+    ...(typeof body.expectedStageIndex === "number" ? { expectedStageIndex: body.expectedStageIndex } : {}),
+    ...(body.workChoice !== undefined ? { workChoice: body.workChoice as KqCultureWorkChoice } : {}),
+  };
   if (action === "heritage-swap"
     && (!Number.isInteger(options?.handIndex) || !Number.isInteger(options?.reserveIndex))) {
     return NextResponse.json({ error: "Emplacements de cartes invalides." }, { status: 400 });
   }
   const { runId } = await context.params;
   try {
-    const result = await applyKqPlayerRunAction(session.customerId, runId, action, options);
-    return NextResponse.json(result, {
+    const result = await applyKqPlayerRunAction(session.customerId, runId, action,
+      action === "roll" || Object.keys(options).length ? options : undefined);
+    return NextResponse.json({ ...result, serverNow: new Date().toISOString() }, {
       headers: {
         "Cache-Control": "private, no-store, max-age=0",
         "Server-Timing": `auth;dur=${(authenticatedAt - startedAt).toFixed(1)}, action;dur=${(performance.now() - authenticatedAt).toFixed(1)}`,

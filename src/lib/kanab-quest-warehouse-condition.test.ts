@@ -52,6 +52,21 @@ describe("warehouse equipment condition and resale", () => {
     const removed = removeKqWarehouseZone(quote.nextState, next, zoneId, true);
     expect(removed.condition.assets.filter(asset => asset.zoneId === "second")).toEqual(next.assets.filter(asset => asset.zoneId === "second"));
   });
+  it("removes the deleted zone from legacy irrigation lists and preserves other placements", () => {
+    const remaining = { ...starter.zones[0], id: "remaining", x: 7, y: 7 };
+    const previous = getKqWarehouseQuote({ ...starter, zones: [...starter.zones, remaining], stationPlacements: [
+      { id: "shared-water", code: "SIM-WATER-03", x: 0, y: 1, zoneIds: [remaining.id, zoneId] },
+      { id: "single-water", code: "SIM-WATER-03", x: 0, y: 2, zoneIds: [zoneId] },
+      { id: "automatic-water", code: "SIM-WATER-03", x: 0, y: 3 },
+    ] }, starter).nextState;
+    const removed = removeKqWarehouseZone(previous, initializeKqWarehouseCondition(previous), zoneId, false);
+    expect(removed.state.stationPlacements).toEqual([
+      { ...previous.stationPlacements![0], zoneIds: [remaining.id] },
+      { ...previous.stationPlacements![1], zoneIds: [] },
+      previous.stationPlacements![2],
+    ]);
+    expect(previous.stationPlacements?.map(station => station.zoneIds)).toEqual([[remaining.id, zoneId], [zoneId], undefined]);
+  });
   it("rejects missing, duplicated and misassigned inventory", () => {
     const condition = paid();
     expect(() => assertKqWarehouseCondition(starter, { version: 1, assets: [] })).toThrow();

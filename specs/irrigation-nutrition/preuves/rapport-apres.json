@@ -1,0 +1,141 @@
+{
+  "measurements": [
+    {
+      "width": 1440,
+      "browser": "Chrome/158.0.8127.37",
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "touch": false,
+      "reduced": false,
+      "tankBefore": 60,
+      "tankAfter": 54,
+      "flowAnimation": "_irrigation-network-flow_oxgdf_1"
+    },
+    {
+      "width": 390,
+      "browser": "Chrome/158.0.8127.37",
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "touch": true,
+      "reduced": false,
+      "tankBefore": 60,
+      "tankAfter": 54,
+      "flowAnimation": "_irrigation-network-flow_oxgdf_1"
+    },
+    {
+      "width": 320,
+      "browser": "Chrome/158.0.8127.37",
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "touch": true,
+      "reduced": true,
+      "tankBefore": 60,
+      "tankAfter": 54,
+      "flowAnimation": "none"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Besoin détecté, ordre manuel, geste réel et effet local sur une seule culture",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Pose de centrale, achat d’éléments, pose puis raccordement distincts depuis Piloter",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cycle immédiat, goutteurs sur la zone ciblée seulement, niveau de cuve débité",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Programme suspendu avec cuve vide, historique durable et aucun effet visuel rejoué au rechargement",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Besoin détecté, ordre manuel, geste réel et effet local sur une seule culture",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Pose de centrale, achat d’éléments, pose puis raccordement distincts depuis Piloter",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cycle immédiat, goutteurs sur la zone ciblée seulement, niveau de cuve débité",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Programme suspendu avec cuve vide, historique durable et aucun effet visuel rejoué au rechargement",
+      "width": 390,
+      "result": "ok",
+      "reduced": false,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Mon réseau s’ouvre et rend le focus au clavier à 320 px",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Besoin détecté, ordre manuel, geste réel et effet local sur une seule culture",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Pose de centrale, achat d’éléments, pose puis raccordement distincts depuis Piloter",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cycle immédiat, goutteurs sur la zone ciblée seulement, niveau de cuve débité",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Programme suspendu avec cuve vide, historique durable et aucun effet visuel rejoué au rechargement",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    }
+  ],
+  "errors": []
+}

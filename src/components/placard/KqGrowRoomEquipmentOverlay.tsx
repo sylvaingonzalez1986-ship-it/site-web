@@ -1,5 +1,6 @@
 import type { KqWarehouseAirPlacement } from "@/lib/kanab-quest-warehouse-air";
 import type { KqWarehouseStationPlacement } from "@/lib/kanab-quest-warehouse-stations";
+import type { KqWarehouseIrrigationNetwork } from "@/lib/kanab-quest-warehouse-care";
 import { CAMERA_HEIGHT, OVERVIEW, projectRoomPoint } from "./KqGrowRoomProjection";
 
 type Point = { x: number; y: number };
@@ -156,13 +157,16 @@ function Pipe({ project, vertices, color = "#7ec1c5", diameter = .052, flowing =
   </g>;
 }
 
-function Tank({ project }: { project: Project }) {
+type IrrigationTank = KqWarehouseIrrigationNetwork["stations"][number];
+function Tank({ project, tank }: { project: Project; tank?: IrrigationTank }) {
   const ring = (height: number, radius: number) => round((s, c) => [-.15 + radius * s, height, -.10 + radius * c]);
   const bottom = ring(.13, .244);
   const shoulder = ring(.83, .267);
   const neck = ring(.95, .215);
   const side = (near: Vertex[], far: Vertex[], fill: string) => <polygon fill={fill}
     points={points(project, [...near.slice(17), ...near.slice(0, 8), ...far.slice(0, 8).reverse(), ...far.slice(17).reverse()])} />;
+  const fraction = tank && tank.capacityLitres > 0 ? Math.min(1, Math.max(0, tank.remainingLitres / tank.capacityLitres)) : undefined;
+  const gauge = (height: number): Vertex => [-.26, height, .16];
   return <g stroke={ink} strokeWidth={scaleOf(project) * .018} strokeLinejoin="round">
     <polygon points={points(project, bottom)} fill="#195b80" />
     {side(bottom, shoulder, "#287eaa")}
@@ -173,33 +177,74 @@ function Tank({ project }: { project: Project }) {
     </g>)}
     {side(ring(.953, .082), ring(.995, .082), "#244653")}
     <polygon points={points(project, ring(.995, .082))} fill="#526d74" />
-    <Pipe project={project} vertices={[[-.295, .24, .096], [-.286, .81, .11]]}
-      color="#99d2d9" diameter={.028} />
+    <g data-irrigation-tank-level={tank?.remainingLitres} data-irrigation-tank-capacity={tank?.capacityLitres}>
+      <Pipe project={project} vertices={[gauge(.24), gauge(.83)]} color="#c7d7ca" diameter={.062} />
+      {fraction !== undefined && fraction > 0 && <Pipe project={project} vertices={[gauge(.24), gauge(.24 + .59 * fraction)]}
+        color={tank?.recipe === "nutrition" ? "#e5aa3f" : "#31ced2"} diameter={.051} />}
+      {[.24, .43, .63, .83].map(height =>
+        <polyline key={height} points={points(project, [[-.218, height, .16], [-.182, height, .16]])} stroke="#f4e3ba" />)}
+    </g>
   </g>;
 }
 
-function IrrigationStation({ project, preparing, animate, injector }: {
-  project: Project; preparing: boolean; animate: boolean; injector: boolean;
+function Injector({ project }: { project: Project }) {
+  return <g data-irrigation-injector="">
+    <Pipe project={project} vertices={[[-.12, .48, .06], [.18, .48, .06]]} color="#e9b451" diameter={.11} />
+    <Pipe project={project} vertices={[[-.003, .48, .06], [-.003, .61, .06], [-.19, .64, .06], [-.19, .22, .06]]}
+      color="#eed098" diameter={.038} />
+    <Cabinet project={project} x={-.19} y={.06} base={.033} height={.193} width={.174} depth={.14}
+      colors={["#9b702f", "#dab46b", "#efd395"]} />
+  </g>;
+}
+
+function HandSprayer({ project }: { project: Project }) {
+  return <g data-irrigation-sprayer="">
+    <FloorShadow project={project} width={.38} depth={.35} />
+    <Cabinet project={project} x={-.072} y={.02} base={.027} height={.54} width={.34} depth={.29}
+      colors={["#97623b", "#dba94f", "#f7d58a"]} />
+    <Pipe project={project} vertices={[[-.15, .55, .02], [-.15, .7, .02], [.01, .7, .02], [.01, .57, .02]]}
+      color="#2a5551" diameter={.071} />
+    <Pipe project={project} vertices={[[.046, .52, .12], [.24, .37, .25], [.26, .07, .27], [.36, .12, .22], [.36, .52, .14]]}
+      color="#526f61" />
+    <Pipe project={project} vertices={[[.36, .45, .14], [.36, .83, .14], [.34, .869, .22]]} color="#b4c7b9" />
+  </g>;
+}
+
+function DripKit({ project }: { project: Project }) {
+  return <g data-irrigation-line-kit="">
+    <FloorShadow project={project} width={.39} depth={.33} />
+    {[.33, .28, .23, .18].map(radius => <Pipe key={radius} project={project}
+      vertices={round((s, c) => [radius * s, .05, radius * c]).concat([[0, .05, radius]])}
+      color="#6ba699" diameter={.043} />)}
+    <Pipe project={project} vertices={[[.29, .07, .15], [.34, .07, .22], [.43, .07, .22]]} color="#e9b451" diameter={.084} />
+  </g>;
+}
+
+function IrrigationStation({ project, preparing, running, animate, injector, tank }: {
+  project: Project; preparing: boolean; running: boolean; animate: boolean; injector: boolean; tank?: IrrigationTank;
 }) {
-  const flow = preparing && animate;
-  return <g data-irrigation-preparing={preparing || undefined}>
+  const flow = (preparing || running) && animate;
+  return <g data-irrigation-preparing={preparing || undefined} data-irrigation-station-active={running || undefined} data-irrigation-station-status={tank?.status}>
     <FloorShadow project={project} width={.47} depth={.43} />
     {[-.31, .31].map(y =>
       <Cabinet key={y} project={project} x={0} y={y} base={.012} height={.077} width={.89} depth={.095} />)}
     <Cabinet project={project} x={0} y={0} base={.085} height={.042} width={.88} depth={.83} />
     <Cabinet project={project} x={.29} y={-.28} base={.127} height={.83} width={.074} depth={.071} />
-    <Tank project={project} />
+    <Tank project={project} tank={tank} />
     <Cabinet project={project} x={.261} y={-.276} base={.75} height={.26} width={.24} depth={.121}
       colors={["#6d827d", "#c0d4c2", "#dbebcc"]} />
     <polygon points={points(project, [[.166, .97, -.213], [.353, .97, -.213], [.353, .87, -.213], [.166, .87, -.213]])}
-      fill={preparing ? "#f6c359" : "#204e5a"} />
+      fill={preparing ? "#f6c359" : running ? "#7ce6d0" : tank?.status === "unpowered" ? "#536160" : "#204e5a"} />
     <Pipe project={project} vertices={[[.20, .82, -.212], [.22, .82, -.212]]} diameter={.041} color="#20967e" />
     <Pipe project={project} vertices={[[.288, .82, -.212], [.308, .82, -.212]]} diameter={.041} color="#f4b34f" />
     <Pipe project={project} vertices={[[.29, .75, -.243], [.29, .38, -.243], [.23, .38, -.16], [.23, .29, -.08]]}
       color="#698282" diameter={.026} />
     <Pipe project={project} vertices={[[-.19, .22, .145], [-.19, .22, .261], [-.118, .205, .326], [.05, .205, .326]]}
       flowing={flow} />
-    <Pipe project={project} vertices={[[-.19, .22, .145], [-.19, .22, .197]]} color="#b5c8b3" diameter={.083} />
+    <g data-irrigation-filter="">
+      <Pipe project={project} vertices={[[-.157, .205, .29], [-.157, .33, .29]]} color="#e6c27a" diameter={.12} />
+      <Pipe project={project} vertices={[[-.157, .193, .29], [-.157, .226, .29]]} color="#b5c8b3" diameter={.104} />
+    </g>
     <Cabinet project={project} x={.217} y={.253} base={.134} height={.062} width={.36} depth={.234} />
     <Cabinet project={project} x={.217} y={.228} base={.177} height={.194} width={.31} depth={.255}
       colors={["#25494f", "#355c63", "#679095"]} />
@@ -217,6 +262,10 @@ function IrrigationStation({ project, preparing, animate, injector }: {
     </g>}
     <Pipe project={project} vertices={[[.407, .48, -.248], [.407, .48, -.353]]} color="#b6d0c9" diameter={.101} />
     <Pipe project={project} vertices={[[.363, .55, -.225], [.443, .55, -.225]]} color="#efac50" diameter={.052} />
+    <g data-irrigation-manifold="">
+      {[-.33, -.24, -.15].map(z => <Pipe key={z} project={project}
+        vertices={[[.405, .48, z], [.454, .48, z]]} color="#edc881" diameter={.052} />)}
+    </g>
   </g>;
 }
 
@@ -239,19 +288,19 @@ function HygieneStation({ project }: { project: Project }) {
   </>;
 }
 
-export function RoomStationModel({ item, project, preparing, animate, injector = false }: {
-  item: KqWarehouseStationPlacement; project: Project; preparing: boolean; animate: boolean; injector?: boolean;
+export function RoomStationModel({ item, project, preparing, running = false, animate, injector = false, tank }: {
+  item: KqWarehouseStationPlacement; project: Project; preparing: boolean; running?: boolean; animate: boolean; injector?: boolean; tank?: IrrigationTank;
 }) {
   const [x, , y] = stationAnchor(item);
   const local = offsetProject(project, x, y);
   return <g data-warehouse-model={item.code}>
     {item.code === "SIM-HYGIENE-03" ? <HygieneStation project={local} />
-      : <IrrigationStation project={local} preparing={preparing} animate={animate} injector={injector} />}
+      : <IrrigationStation project={local} preparing={preparing} running={running} animate={animate} injector={injector} tank={tank} />}
   </g>;
 }
 
 export function hasWarehouseEquipmentModel(code: string) {
-  return code === "SIM-WATER-03" || code === "SIM-HYGIENE-03" || Object.hasOwn(airRadii, code);
+  return ["SIM-WATER-01", "SIM-WATER-02", "SIM-WATER-03", "SIM-HYGIENE-03", "WAREHOUSE-INJECTOR"].includes(code) || Object.hasOwn(airRadii, code);
 }
 
 export function WarehouseEquipmentIllustration({ code, className, injector, x, y, width, height, label }: {
@@ -269,5 +318,8 @@ export function WarehouseEquipmentIllustration({ code, className, injector, x, y
     {air ? <RoomAirModel item={{ id: code, code, x: 0, y: 0 }} project={iconProject} flat={false} running={false} animate={false} />
       : (code === "SIM-WATER-03" || code === "SIM-HYGIENE-03") &&
         <RoomStationModel item={{ id: code, code, x: 0, y: 0 }} project={iconProject} preparing={false} animate={false} injector={injector} />}
+    {code === "SIM-WATER-01" && <HandSprayer project={offsetProject(iconProject, .5, .5)} />}
+    {code === "SIM-WATER-02" && <DripKit project={offsetProject(iconProject, .5, .5)} />}
+    {code === "WAREHOUSE-INJECTOR" && <Injector project={offsetProject(iconProject, .5, .5)} />}
   </svg>;
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { getKqCareFocusSectors } from "@/lib/kanab-quest-care-reserve";
 
 import { applyKqCareProduct, canApplyKqCareProduct, canPerformKqBasicCare, getKqCarePricing, getKqCareProduct, KQ_CARE_PRODUCTS, performKqBasicCare } from "@/lib/kanab-quest-care";
 import { isKqCarePurchaseId, isKqCarePurchasesPage, type KqCarePurchasesPage } from "@/lib/kanab-quest-care-purchases";
@@ -66,6 +67,7 @@ export async function purchaseKqCareProduct(input: { userId: string; productCode
 }
 
 export async function applyKqPlayerCare(input: {
+  confirmedFocus?: true;
   userId: string; runId: string; productCode?: string; action?: "basic"; basicPriceCents?: number; target?: KqCareSector; requestKey: string; expectedUpdatedAt?: string;
 }): Promise<KqCareInterventionResult> {
   assertId(input.userId);
@@ -116,6 +118,13 @@ export async function applyKqPlayerCare(input: {
   }
   const permission = productCode === null ? canPerformKqBasicCare(state) : canApplyKqCareProduct(state, productCode, target);
   if (!permission.allowed) return replayOrReject(permission.reason);
+  if (input.confirmedFocus && productCode && target) {
+    const product = getKqCareProduct(productCode);
+    if (!product || !getKqCareFocusSectors(state, product, true).some(cell =>
+      cell.zoneId === target.zoneId && cell.x === target.x && cell.y === target.y)) {
+      return replayOrReject("Le diagnostic de cette case a changé. Vérifie le foyer avant le soin.");
+    }
+  }
   // Only the server computes this transition. The browser quote confirms a
   // known price; it never sets the charge. SQL rechecks price/version under lock.
   const nextState = productCode === null ? performKqBasicCare(state) : applyKqCareProduct(state, productCode, target);

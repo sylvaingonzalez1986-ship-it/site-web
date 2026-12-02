@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { VILLAGE_PHASE_START } from "./village-calendar";
+import { VILLAGE_PHASE_START, type VillageCalendar } from "./village-calendar";
 
 /** Default daylight on the village map and its isometric preview in the fitting room. */
 export const VILLAGE_LIGHT = {
@@ -39,8 +39,7 @@ const night: VillagePalette = {
   clear: "#152f53", water: [.12, .22, .44], lamps: 1,
 };
 
-/** Keep the direction fixed so the map can reuse its cached shadow texture. */
-export function sampleVillageLighting(minute: number | null) {
+export function sampleVillageLighting(minute: number | null, month = 6.5, weather: VillageCalendar["weather"] = "clear") {
   const { dawn: dawnStart, day: dayStart, dusk: duskStart, night: nightStart } = VILLAGE_PHASE_START;
   const dawnPeak = (dawnStart + dayStart) / 2;
   const duskPeak = (duskStart + nightStart) / 2;
@@ -60,16 +59,21 @@ export function sampleVillageLighting(minute: number | null) {
   }
   const blend = (a: number, b: number) => THREE.MathUtils.lerp(a, b, mix);
   const tint = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), mix);
+  const summer = (1 + Math.cos((month - 6.5) * Math.PI / 6)) / 2;
+  const rain = weather === "rain";
+  const skyLight = tint(from.sky, to.sky).lerp(new THREE.Color("#b1c8ce"), rain ? .48 : (1 - summer) * .19);
+  const keyColor = tint(from.key.color, to.key.color).lerp(new THREE.Color("#c6d6ef"), (1 - summer) * .38 + (rain ? .19 : 0));
   return {
+    altitude: 16 + 14 * summer,
     exposure: blend(from.exposure, to.exposure),
     ambient: blend(from.ambient, to.ambient),
-    sky: tint(from.sky, to.sky),
+    sky: skyLight,
     ground: tint(from.ground, to.ground),
     hemi: blend(from.hemi, to.hemi),
-    key: { color: tint(from.key.color, to.key.color), power: blend(from.key.power, to.key.power) },
+    key: { color: keyColor, power: blend(from.key.power, to.key.power) * (.84 + .16 * summer) * (rain ? .65 : 1) },
     rim: { color: tint(from.rim.color, to.rim.color), power: blend(from.rim.power, to.rim.power) },
-    clear: tint(from.clear, to.clear),
-    water: [blend(from.water[0], to.water[0]), blend(from.water[1], to.water[1]), blend(from.water[2], to.water[2])] as const,
+    clear: tint(from.clear, to.clear).lerp(new THREE.Color("#759096"), (rain ? .42 : (1 - summer) * .14) * (1 - blend(from.lamps, to.lamps))),
+    water: [blend(from.water[0], to.water[0]) * (rain ? .76 : 1), blend(from.water[1], to.water[1]) * (rain ? .81 : 1), blend(from.water[2], to.water[2]) * (1.05 - .05 * summer)] as const,
     lamps: blend(from.lamps, to.lamps),
   };
 }

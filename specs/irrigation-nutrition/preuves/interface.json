@@ -1,0 +1,20 @@
+[
+  {
+    "width": 1440,
+    "artWidth": 24,
+    "labelFits": true,
+    "hasStagePreview": true,
+    "asideHidden": true,
+    "overflow": 0,
+    "injector": "request and local fixture receipt"
+  },
+  {
+    "width": 320,
+    "artWidth": 24,
+    "labelFits": true,
+    "hasStagePreview": true,
+    "asideHidden": true,
+    "overflow": 0,
+    "injector": "request and local fixture receipt"
+  }
+]

@@ -10,7 +10,13 @@ import { useGameViewport } from "@/hooks/useGameViewport";
 import { getKqProductionUnits } from "@/lib/kanab-quest-production";
 import { KqEnergyPanel } from "./KqEnergyPanel";
 import { KqBuddieCarousel } from "./KqBuddieCarousel";
-import { KqCultureBuddies } from "./KqCultureBuddies";
+import { KqCultureOverview, getKqCultureOverviewCount } from "./KqCultureOverview";
+import { KqCultureBuddies, hasKqFreePreparationZone } from "./KqCultureBuddies";
+import { getKqBuddieSelectionContext, KqBuddieCultivationStats } from "./KqBuddieCultivationStats";
+import { KqCultureTimeline, formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
+import { formatKqFarmDate, getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
+import { KQ_PLAYER_DAILY_HOURS } from "@/lib/kanab-quest-player-work";
+import { BuddieCard } from "@/components/lottery/BuddieCard";
 import type { KqBuddieAssignmentSnapshot } from "@/lib/kanab-quest-buddie-assignment";
 import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import { getKqBuddieRotationMessage, getKqBuddieRotationRemaining, KQ_BUDDIE_ROTATION_REQUIRED, recordKqBuddieUse, type KqBuddieRotation } from "@/lib/kanab-quest-buddie-rotation";
@@ -50,7 +56,7 @@ import Image from "next/image";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import Link from "@/components/navigation/NavigationLink";
-import { ArrowRight, Banknote, Check, ChevronDown, CircleHelp, Dices, Flame, Layers3, Leaf, RotateCcw, Scale, ShoppingBag, Sparkles, Star, Swords, Target, Trophy, X, Zap } from "lucide-react";
+import { ArrowRight, Banknote, CalendarDays, Check, ChevronDown, CircleHelp, Dices, Flame, Layers3, Leaf, RotateCcw, Scale, ShoppingBag, Sparkles, Star, Swords, Target, Trophy, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { playKqDiceAnimation } from "@/lib/kanab-quest-dice-animation";
 import {
@@ -248,6 +254,8 @@ type OfficialBattleResult = {
   };
 };
 type PlayerSessionPayload = {
+  serverNow?: string;
+  businessStartedAt?: string | null;
   buddieRotation?: KqBuddieRotation | null;
   warnings?: string[];
   activeRun?: Awaited<ReturnType<typeof getKqRemoteActiveRun>>["activeRun"];
@@ -397,10 +405,15 @@ function HarvestScoreSheet({ state }: { state: KqGameState }) {
       </div>
       <HarvestYieldBreakdown state={state} />
       <ol className={styles.harvestStageLedger}>
-        {state.history.map((entry, index) => <li key={entry.stage} data-outcome={entry.outcome}><b>{index + 1}</b><span><strong>{getKqStageDisplayName(entry.stage)}</strong><small>{entry.situation} · dés {entry.dice.join("-")}</small></span><em>{KQ_OUTCOME_LABELS[entry.outcome]}</em><mark data-negative={(entry.qualityDelta ?? 0) < 0 || undefined}>{entry.qualityDelta === undefined ? "Ancien reçu" : `${signed(entry.qualityDelta)} qualité · +${entry.xpGain ?? 0} XP`}</mark></li>)}
+        {state.history.map((entry, index) => <li key={`${entry.stage}-${index}`} data-outcome={entry.expired ? undefined : entry.outcome}><b>{index + 1}</b><span><strong>{recordedStageLabel(state, index)}</strong>{!entry.expired && <small>{entry.situation} · dés {entry.dice.join("-")}</small>}</span><em>{entry.expired ? "Fenêtre passée" : KQ_OUTCOME_LABELS[entry.outcome]}</em>{!entry.expired && <mark data-negative={(entry.qualityDelta ?? 0) < 0 || undefined}>{entry.qualityDelta === undefined ? "Ancien reçu" : `${signed(entry.qualityDelta)} qualité · +${entry.xpGain ?? 0} XP`}</mark>}</li>)}
       </ol>
     </section>
   );
+}
+
+function recordedStageLabel(state: KqGameState, index: number) {
+  const event = state.cultureCycle?.events[index];
+  return event ? getKqCultureEventLabel(event.kind) : getKqStageDisplayName(state.history[index].stage);
 }
 
 type KqDiceProps = {
@@ -415,7 +428,9 @@ type KqDiceProps = {
   onOpenStorage?: (flowerId?: string) => void;
   onOpenTrim?: (flowerId: string) => void;
   onOpenRun?: (selection: KqClientRunSelection) => void;
+  onOpenPilotage?: (selection: KqClientRunSelection) => void;
   onOpenWarehouse?: (zoneId?: string) => void;
+  onOpenCultureStation?: (station: "irrigation" | "equipment" | "postHarvest", zoneId?: string) => void;
   onOpenBuddiePacks?: () => void;
   showWarehouseNavigation?: boolean;
   initialFlowerId?: string;
@@ -423,6 +438,10 @@ type KqDiceProps = {
   initialRunId?: string;
   initialCampaign?: boolean;
   chooseVariety?: boolean;
+  cultureSection?: "active" | "prepare";
+  focusedRunId?: string;
+  focusedAction?: "culture" | "pilotage";
+  onCultureSection?: (section: "active" | "prepare") => void;
   tutorial?: KqPlayableLessonPort;
   isolatedStorage?: { persistent: Pick<Storage, "getItem" | "setItem" | "removeItem">; session: Pick<Storage, "getItem" | "setItem" | "removeItem"> };
   onPreparationChange?: (preparation: KqPreparationSelection) => void;
@@ -451,8 +470,11 @@ function KqGameSession({
   initialRunId,
   initialCampaign = false,
   chooseVariety = false,
+  cultureSection, focusedRunId, focusedAction, onCultureSection,
   onOpenRun,
+  onOpenPilotage,
   onOpenWarehouse,
+  onOpenCultureStation,
   onOpenBuddiePacks,
   tutorial,
   isolatedStorage,
@@ -479,6 +501,9 @@ function KqGameSession({
   const isPlayerMode = !tutorial && apiScope === "player";
   const playerPresentation = isPlayerMode || Boolean(tutorial);
   const practiceSession = Boolean(tutorial) || api.isTutorial;
+  const individualLaunch = isPlayerMode && !practiceSession;
+  const cultureHome = individualLaunch && viewMode === "game" && !!onCultureSection;
+  const browseAllRuns = cultureHome && !initialRunId && !initialZoneId && !initialCampaign;
   const showAdminOperations = !tutorial && requestedAdminOperations;
   const lifecycle = useRef<{ mounted: boolean; controller: AbortController | null }>({ mounted: false, controller: null });
   useEffect(() => {
@@ -506,6 +531,9 @@ function KqGameSession({
   const sessionStoragePrefix = isPlayerMode ? `kq-player${initialZoneId ? `-zone-${initialZoneId}` : initialRunId ? `-run-${initialRunId}` : ""}` : "kq-admin";
   const [zoneContext, setZoneContext] = useState<KqWarehouseZone | null>(null);
   const [campaignParticipants, setCampaignParticipants] = useState<ReturnType<typeof getKqCampaignParticipants>>([]);
+  const [preferredLaunchZone, setPreferredLaunchZone] = useState<string>();
+  const [farmClock, setFarmClock] = useState<{ nowMs: number; origin: string | null } | null>(null);
+  const [deferredEvent, setDeferredEvent] = useState<string>();
   const [preparationWarehouse, setPreparationWarehouse] = useState<KqBuddieAssignmentSnapshot | null>(null);
   const [buddieAssignmentBlocked, setBuddieAssignmentBlocked] = useState(false);
   const [selectionReady, setSelectionReady] = useState(!isPlayerMode);
@@ -554,6 +582,7 @@ function KqGameSession({
   const [selectedCards, setSelectedCards] = useState<string[]>(() => [...(initialPreparation?.deckCodes ?? tutorial?.initialGame.deckCodes ?? ["BOTTE-003", "BOTTE-017", "BOTTE-005", "BOTTE-006"])]);
   const [selectedHeritage, setSelectedHeritage] = useState(initialPreparation?.heritageCode ?? "");
   const [preparationNotice, setPreparationNotice] = useState("");
+  const [heritageNotice, setHeritageNotice] = useState("");
   const preparationCallbacks = useRef({ change: onPreparationChange, consumed: onPreparationConsumed });
   const publishedPreparation = useRef<string | null>(null);
   const consumedPreparationRun = useRef<string | null>(null);
@@ -751,24 +780,42 @@ function KqGameSession({
     [routePlan],
   );
 
-  const preparationBuddie = isPlayerMode ? campaignParticipants[0]?.buddieCode ?? "" : selectedBuddie;
-  const unavailableParticipant = campaignParticipants.find(member => !ownedBuddieCodes.includes(member.buddieCode)
+  const readyZoneChoices = campaignParticipants.filter(member => member.warehouse.activeAreaM2 > 0 && !activeRuns.some(run => getKqClientRunZoneId(run) === member.zoneId
+    || run.state.campaign?.members.some(active => active.zoneId === member.zoneId)));
+  const availableZone = readyZoneChoices.find(member => ownedBuddieCodes.includes(member.buddieCode)
+    && !getKqBuddieRotationRemaining(member.buddieCode, buddieRotation?.recentBuddieCodes ?? []));
+  const preferredZone = readyZoneChoices.find(member => member.zoneId === preferredLaunchZone);
+  const launchZone = individualLaunch ? initialZoneId || preferredZone?.zoneId || availableZone?.zoneId || readyZoneChoices[0]?.zoneId : undefined;
+  const launchParticipants = individualLaunch ? readyZoneChoices.filter(member => member.zoneId === launchZone) : campaignParticipants;
+  const preparationBuddie = isPlayerMode ? launchParticipants[0]?.buddieCode ?? "" : selectedBuddie;
+  const unavailableParticipant = launchParticipants.find(member => !ownedBuddieCodes.includes(member.buddieCode)
     || getKqBuddieRotationRemaining(member.buddieCode, buddieRotation?.recentBuddieCodes ?? []) > 0);
+  const plantedOn = farmClock?.origin && Number.isFinite(Date.parse(farmClock.origin)) ? getKqFarmDate(farmClock.origin, farmClock.nowMs).isoDate : undefined;
+  const cycleNowMs = farmClock?.nowMs ?? (state.cultureCycle ? Date.parse(state.cultureCycle.plantedAt) : 0);
+  const cycleView = state.cultureCycle;
+  const currentEvent = cycleView?.events[state.stageIndex];
+  const currentOccurrence = currentEvent && `${remoteRunId}:${currentEvent.id}`;
+  const { decisionAvailable: cycleDecisionAvailable, harvestReady: cycleHarvestReady, dryingReadyTime,
+    drying: cycleDrying, open: cycleSceneOpen } = getKqCultureScene(state, cycleNowMs, deferredEvent !== undefined && deferredEvent === currentOccurrence);
+  const pendingCycleRuns = activeRuns.flatMap(run => {
+    const next = getKqNextConfirmedCultureEvent(run.runId === remoteRunId ? cycleView : run.state.cultureCycle);
+    return next?.status === "available" ? [{ run, next }] : [];
+  }).sort((left, right) => left.next.closesAt.localeCompare(right.next.closesAt));
   const selectedBuddieRemaining = remoteBurnsEnabled && buddieRotation
     ? getKqBuddieRotationRemaining(preparationBuddie, buddieRotation.recentBuddieCodes) : 0;
   const buddieStartBlockReason = isPlayerMode && (!selectionReady || selectionError)
     ? selectionError || "Chargement de la zone…"
     : isPlayerMode && buddieAssignmentBlocked
       ? "Vérifie l’enregistrement de tes Buddies avant de commencer."
-    : isPlayerMode && activeRuns.length > 0
+    : isPlayerMode && (individualLaunch ? activeRuns.some(run => !getKqClientRunZoneId(run) && !run.state.campaign) : activeRuns.length > 0)
       ? "Termine tes cultures en cours avant de lancer une nouvelle campagne."
       : isPlayerMode && !remoteCollection.loading && !remoteCollection.error && ownedBuddieCodes.length === 0
         ? "Il te faut au moins un Buddie dans ta collection. Les Packs Buddies sont accessibles ci-dessus."
-      : isPlayerMode && !campaignParticipants.length
+      : isPlayerMode && !launchParticipants.length
         ? preparationWarehouse?.productionReservation && !preparationWarehouse.state.zones.some(zone => zone.active && zone.id !== preparationWarehouse.productionReservation?.zoneId)
-          ? "Ta zone active est réservée au personnel. Ajoute une autre zone pour lancer une campagne."
-          : "Choisis un Buddie ci-dessus pour au moins une zone active."
-      : isPlayerMode && new Set(campaignParticipants.map(member => member.buddieCode)).size !== campaignParticipants.length
+          ? "Ta zone active est réservée au personnel. Ajoute une zone pour cultiver."
+          : individualLaunch && initialZoneId ? "Affecte un Buddie à cette zone pour semer." : "Choisis un Buddie pour une zone libre."
+      : isPlayerMode && new Set(launchParticipants.map(member => member.buddieCode)).size !== launchParticipants.length
         ? "Choisis un Buddie différent pour chaque zone."
     : remoteBurnsEnabled && (remoteCollection.loading || remoteCollection.error || !buddieRotation)
     ? remoteCollection.error || "Vérification des Buddies disponibles. Actualise la page si le chargement échoue."
@@ -809,16 +856,17 @@ function KqGameSession({
     const generation = cardSyncGeneration.current;
     if (!isPlayerMode) return payload;
     let resolved = payload;
-    if (initialZoneId || initialRunId) {
+    if (individualLaunch || initialZoneId || initialRunId) {
       const params = new URLSearchParams();
       if (initialZoneId) params.set("zoneId", initialZoneId);
       if (initialRunId) params.set("runId", initialRunId);
       const response = await remoteRequest(`/api/admin/placard/runs?${params}`, { cache: "no-store", signal });
       const runs = await response.json() as PlayerSessionPayload & { error?: string };
       if (!response.ok) throw new Error(runs.error || "Cette culture est indisponible.");
-      resolved = { ...payload, activeRun: runs.activeRun, activeRuns: runs.activeRuns };
+      if (!Array.isArray(runs.activeRuns) && runs.activeRun === undefined) throw new Error("La liste des cultures est indisponible.");
+      resolved = { ...payload, activeRun: runs.activeRun, activeRuns: runs.activeRuns ?? (runs.activeRun ? [runs.activeRun] : []), serverNow: runs.serverNow, businessStartedAt: runs.businessStartedAt };
     }
-    const selected = selectKqClientRun(resolved, { zoneId: initialZoneId, runId: initialRunId, campaign: initialCampaign });
+    const selected = browseAllRuns ? null : selectKqClientRun(resolved, { zoneId: initialZoneId, runId: initialRunId, campaign: initialCampaign });
     let zone: KqWarehouseZone | null = null;
     let participants: ReturnType<typeof getKqCampaignParticipants> = [];
     let confirmedWarehouse: KqBuddieAssignmentSnapshot | null = null;
@@ -827,7 +875,7 @@ function KqGameSession({
       zone = selected.state.campaign?.members.find(member => member.zoneId === initialZoneId)?.warehouse.zones[0]
         ?? selected.state.warehouse?.zones.find(item => item.id === zoneId) ?? null;
     } else if (initialRunId) {
-      throw new Error("Cette culture n’est plus disponible dans la zone choisie. Reviens à l’entrepôt.");
+      throw new Error("Ce lot ne figure plus dans cette zone.");
     } else {
       const response = await remoteRequest("/api/admin/placard/warehouse", { cache: "no-store", signal });
       const warehouse = await response.json() as KqBuddieAssignmentSnapshot & { error?: string };
@@ -837,7 +885,7 @@ function KqGameSession({
       confirmedWarehouse = warehouse;
       zone = warehouse.state.zones.find(item => item.id === initialZoneId) ?? null;
       if (initialZoneId && !zone) throw new Error("Cette zone n’existe plus. Choisis une zone dans l’entrepôt.");
-      participants = getKqCampaignParticipants(warehouse.state, warehouse.revision ?? 0, undefined, warehouse.productionReservation?.zoneId ?? null, practiceSession ? undefined : 1);
+      participants = getKqCampaignParticipants(warehouse.state, warehouse.revision ?? 0, undefined, warehouse.productionReservation?.zoneId ?? null, practiceSession ? undefined : 2);
     }
     if (signal.aborted || !lifecycle.current.mounted || generation !== cardSyncGeneration.current || cardOperation.current || cardRecoveryRef.current) throw new DOMException("Culture fermée", "AbortError");
     const recoveredZoneId = selected ? getKqClientRunZoneId(selected) : undefined;
@@ -850,19 +898,21 @@ function KqGameSession({
     setSelectionError("");
     setSelectionReady(true);
     return { ...resolved, activeRun: selected };
-  }, [initialCampaign, initialRunId, initialZoneId, isolatedStorage?.session, isPlayerMode, practiceSession, remoteRequest]);
+  }, [browseAllRuns, individualLaunch, initialCampaign, initialRunId, initialZoneId, isolatedStorage?.session, isPlayerMode, practiceSession, remoteRequest]);
 
   const applyBuddieAssignment = useCallback((snapshot: KqBuddieAssignmentSnapshot) => {
     setPreparationWarehouse(snapshot);
-    setCampaignParticipants(getKqCampaignParticipants(snapshot.state, snapshot.revision, undefined, snapshot.productionReservation?.zoneId ?? null, practiceSession ? undefined : 1));
+    setCampaignParticipants(getKqCampaignParticipants(snapshot.state, snapshot.revision, undefined, snapshot.productionReservation?.zoneId ?? null, practiceSession ? undefined : 2));
     setZoneContext(snapshot.state.zones.find(zone => zone.id === initialZoneId) ?? null);
     setEnergyEstimate(null);
   }, [initialZoneId, practiceSession]);
 
   const applyOfficialSessionPayload = useCallback((payload: PlayerSessionPayload) => {
     if (!lifecycle.current.mounted || cardOperation.current || cardRecoveryRef.current) return;
+    const nowMs = Date.parse(payload.serverNow ?? "");
+    if (Number.isFinite(nowMs)) setFarmClock(current => ({ nowMs, origin: payload.businessStartedAt ?? current?.origin ?? null }));
     if (payload.buddieRotation !== undefined) setBuddieRotation(payload.buddieRotation);
-    const activeRun = isPlayerMode ? selectKqClientRun(payload, { zoneId: initialZoneId, runId: initialRunId, campaign: initialCampaign }) : payload.activeRun ?? null;
+    const activeRun = payload.activeRun ?? null;
     setActiveRuns(payload.activeRuns ?? (payload.activeRun ? [payload.activeRun] : []));
     const flowers = payload.flowers ?? [];
     setOfficialFlowers(flowers);
@@ -900,7 +950,7 @@ function KqGameSession({
       (isolatedStorage?.session ?? window.sessionStorage).removeItem(`${sessionStoragePrefix}-remote-flower-id`);
     }
     if ((payload.warnings?.length ?? 0) > 0) setRemoteNotice(payload.warnings!.join(" · "));
-  }, [initialCampaign, initialRunId, initialZoneId, isolatedStorage?.session, isPlayerMode, sessionStoragePrefix]);
+  }, [isolatedStorage?.session, isPlayerMode, sessionStoragePrefix]);
 
   useEffect(() => {
     if (tutorial) return;
@@ -1281,7 +1331,8 @@ function KqGameSession({
 
   useEffect(() => {
     if (!hydrated || !setupOpen || viewMode === "arena"
-      || isPlayerMode && (!selectionReady || selectionError || remoteRunId || activeRuns.length > 0)) return;
+      || browseAllRuns && (cultureSection === "active" || !cultureSection && !chooseVariety && activeRuns.length > 0)
+      || isPlayerMode && (!selectionReady || selectionError || remoteRunId || (!individualLaunch && activeRuns.length > 0))) return;
     if (remoteBurnsEnabled && (remoteCollection.loading || remoteCollection.error || !remoteInventoryVerifiedRef.current)) return;
     const current = { deckCodes: selectedCards, heritageCode: selectedHeritage || null };
     const reconciled = reconcileKqPreparationSelection(current,
@@ -1290,22 +1341,16 @@ function KqGameSession({
     if (reconciled.removedCopies || reconciled.removedHeritage) {
       if (reconciled.removedCopies) setSelectedCards(reconciled.selection.deckCodes);
       if (reconciled.removedHeritage) setSelectedHeritage("");
-      setPreparationNotice([
-        reconciled.removedCopies ? `${reconciled.removedCopies} copie${reconciled.removedCopies > 1 ? "s" : ""} de soutien indisponible${reconciled.removedCopies > 1 ? "s" : ""} retirée${reconciled.removedCopies > 1 ? "s" : ""}.` : "",
-        reconciled.removedHeritage ? "L’Héritage indisponible a été retiré de la préparation." : "",
-      ].filter(Boolean).join(" "));
+      if (reconciled.removedCopies) setPreparationNotice(reconciled.removedCopies === 1
+        ? "1 copie de soutien indisponible retirée." : `${reconciled.removedCopies} copies de soutien indisponibles retirées.`);
+      if (reconciled.removedHeritage) setHeritageNotice("L’Héritage indisponible a été retiré de la préparation.");
       return;
     }
     const signature = JSON.stringify(current);
     if (publishedPreparation.current === signature) return;
     publishedPreparation.current = signature;
     preparationCallbacks.current.change?.({ deckCodes: [...selectedCards], heritageCode: current.heritageCode });
-  }, [activeRuns.length, hydrated, inventory, isPlayerMode, remoteAvailableInventory, remoteBurnsEnabled, remoteCollection.error, remoteCollection.loading, remoteHeritageOwnedCodes, remoteHeritageVerified, remoteRunId, selectedCards, selectedHeritage, selectionError, selectionReady, setupOpen, viewMode]);
-
-  useEffect(() => {
-    if (isPlayerMode && hydrated && selectionReady && !selectionError && !setupOpen && remoteRunId
-      && state.phase !== "complete" && viewMode !== "arena") consumePreparation(remoteRunId);
-  }, [consumePreparation, hydrated, isPlayerMode, remoteRunId, selectionError, selectionReady, setupOpen, state.phase, viewMode]);
+  }, [activeRuns.length, browseAllRuns, chooseVariety, cultureSection, hydrated, individualLaunch, inventory, isPlayerMode, remoteAvailableInventory, remoteBurnsEnabled, remoteCollection.error, remoteCollection.loading, remoteHeritageOwnedCodes, remoteHeritageVerified, remoteRunId, selectedCards, selectedHeritage, selectionError, selectionReady, setupOpen, viewMode]);
 
   useEffect(() => () => {
     rollPresentation.current?.abort();
@@ -1361,6 +1406,37 @@ function KqGameSession({
   const supportDeckSize = state.deckCodes.filter((code) => !["substrate", "pbi"].includes(KQ_CARDS.find((card) => card.code === code)?.category ?? "")).length;
   const burnedSupportCount = state.usedCards.filter((code) => !["substrate", "pbi"].includes(KQ_CARDS.find((card) => card.code === code)?.category ?? "")).length;
   const handAdjustmentBusy = remoteAction !== null || careBusy || rolling || diceVisualSyncing || (remoteBurnsEnabled && remoteCollection.loading);
+  const cycleRefreshPaused = handAdjustmentBusy || contractBusy || Boolean(careChoice || pendingBurnCode || cardRecovery || pendingStart);
+  const hasTimedRuns = Boolean((state.phase !== "complete" && state.cultureCycle) || activeRuns.some(run => run.state.cultureCycle));
+  const nextEvents = [getKqNextConfirmedCultureEvent(cycleView), ...activeRuns.filter(run => run.runId !== remoteRunId)
+    .map(run => getKqNextConfirmedCultureEvent(run.state.cultureCycle))];
+  const nextCycleBoundary = Math.min(cycleDrying ? dryingReadyTime : Infinity, ...nextEvents.flatMap(event => event
+    ? [Date.parse(event.status === "available" ? event.closesAt : event.opensAt)] : []));
+  const cycleRefreshInterval = Math.max(1_000, Math.min(60_000, nextCycleBoundary - cycleNowMs));
+  const cycleRefreshDelay = useRef(cycleRefreshInterval);
+  useLayoutEffect(() => { cycleRefreshDelay.current = cycleRefreshInterval; }, [cycleRefreshInterval]);
+  const cycleRunUpdatedAt = useRef<string>(undefined);
+  useEffect(() => {
+    if (!remoteBurnsEnabled || practiceSession || viewMode === "arena" || !hasTimedRuns || cycleRefreshPaused) return;
+    const controller = new AbortController();
+    const request: typeof fetch = (input, init) => remoteRequest(input, { ...init, signal: controller.signal });
+    const polling = startArenaVisiblePolling(async () => {
+      if (document.querySelector("dialog[open], [data-buddie-variety-popover]") || cardOperation.current || rollInFlightRef.current) return;
+      const generation = cardSyncGeneration.current;
+      const snapshot = await getKqRemoteActiveRun(request, remoteRunId ? { runId: remoteRunId } : {});
+      if (controller.signal.aborted || generation !== cardSyncGeneration.current || cardOperation.current || rollInFlightRef.current
+        || document.querySelector("dialog[open], [data-buddie-variety-popover]")) return;
+      const nowMs = Date.parse(snapshot.serverNow ?? "");
+      if (Number.isFinite(nowMs)) setFarmClock(current => ({ nowMs, origin: snapshot.businessStartedAt ?? current?.origin ?? null }));
+      setActiveRuns(snapshot.activeRuns);
+      const refreshed = snapshot.activeRun;
+      if (remoteRunId && refreshed?.runId === remoteRunId && refreshed.state.cultureCycle && refreshed.updatedAt !== cycleRunUpdatedAt.current) {
+        cycleRunUpdatedAt.current = refreshed.updatedAt;
+        setState(refreshed.state);
+      }
+    }, () => cycleRefreshDelay.current);
+    return () => { controller.abort(); polling(); };
+  }, [cycleRefreshPaused, hasTimedRuns, practiceSession, remoteBurnsEnabled, remoteRequest, remoteRunId, viewMode]);
   const handAdjustmentBlockedReason = cardRecovery ? "Vérifie la culture avant d’ajuster ta main."
     : pendingBurnCode ? "Ferme la carte consultée avant d’ajuster ta main."
       : rolling || diceVisualSyncing ? "Attends la fin du lancer."
@@ -1453,11 +1529,14 @@ function KqGameSession({
     }
     setRemoteAction("game");
     try {
-      const result = await applyKqRemoteAction(remoteRunId, action, remoteRequest, action === "roll" ? {
-        expectedStageIndex: state.stageIndex, ...(cultureWorkEnabled ? { workChoice: cultureWork.choice } : {}),
-      } : undefined);
+      const result = await applyKqRemoteAction(remoteRunId, action, remoteRequest, {
+        expectedStageIndex: state.stageIndex, ...(action === "roll" && cultureWorkEnabled ? { workChoice: cultureWork.choice } : {}),
+      });
       if (!lifecycle.current.mounted || context !== cardContext.current) return null;
       setState(result.state);
+      if (result.state.cultureCycle) cycleRunUpdatedAt.current = undefined;
+      const nowMs = Date.parse(result.serverNow ?? "");
+      if (Number.isFinite(nowMs)) setFarmClock(current => ({ nowMs, origin: current?.origin ?? null }));
       presentConfirmedAction(result.state);
       if (result.state.phase === "complete") {
         setRemoteRunId(null);
@@ -1518,8 +1597,8 @@ function KqGameSession({
       let nextState: KqGameState;
       if (remoteBurnsEnabled && remoteRunId) {
         const result = exchange
-          ? await swapKqRemoteHeritageCard(remoteRunId, exchange.handIndex, exchange.reserveIndex, remoteRequest)
-          : await applyKqRemoteAction(remoteRunId, "redraw", remoteRequest);
+          ? await swapKqRemoteHeritageCard(remoteRunId, exchange.handIndex, exchange.reserveIndex, remoteRequest, state.stageIndex)
+          : await applyKqRemoteAction(remoteRunId, "redraw", remoteRequest, { expectedStageIndex: state.stageIndex });
         nextState = result.state;
       } else {
         const next = exchange ? swapKqHeritageHandCard(state, exchange.handIndex, exchange.reserveIndex) : redrawKqHand(state);
@@ -1541,7 +1620,8 @@ function KqGameSession({
   };
 
   const roll = async () => {
-    if (cardOperation.current || cardRecoveryRef.current || rollInFlightRef.current || rolling || remoteAction !== null || careBusy || state.phase !== "prepare" || cultureRollBlocked) return;
+    if (cardOperation.current || cardRecoveryRef.current || rollInFlightRef.current || rolling || remoteAction !== null || careBusy || state.phase !== "prepare" || cultureRollBlocked
+      || (cycleView && (cycleDrying || (state.stageIndex < 5 && !cycleDecisionAvailable)))) return;
     rollInFlightRef.current = true;
     cardSyncGeneration.current += 1;
     const presentation = new AbortController();
@@ -2025,15 +2105,17 @@ function KqGameSession({
           cultureTokens: 0,
           energyMode,
           expectedEnergyCents: isPlayerMode ? energyEstimate?.totalCents : undefined,
-          expectedWarehouseRevision: isPlayerMode ? campaignParticipants[0]?.warehouse.revision : undefined,
+          expectedWarehouseRevision: isPlayerMode ? launchParticipants[0]?.warehouse.revision : undefined,
           expectedProductionReservedZoneId: isPlayerMode ? preparationWarehouse?.productionReservation?.zoneId ?? null : undefined,
           heritageCode: selectedHeritage || undefined,
-          ...(isPlayerMode ? { campaign: true } : {}),
-          ...(isPlayerMode && !practiceSession ? {
+          ...(individualLaunch ? {
+            zoneId: launchZone,
+            warehouseInputs: {},
             expectedPreparationKey: preparationKey ?? undefined,
-          } : {}),
+          } : isPlayerMode ? { campaign: true } : {}),
         };
-        const requestKey = isPlayerMode ? getKqZoneStartRequestKey((isolatedStorage?.session ?? window.sessionStorage), KQ_CAMPAIGN_START_SCOPE, { ...input, participants: campaignParticipants }, createClientRequestKey) : undefined;
+        const requestScope = launchZone ?? KQ_CAMPAIGN_START_SCOPE;
+        const requestKey = isPlayerMode ? getKqZoneStartRequestKey((isolatedStorage?.session ?? window.sessionStorage), requestScope, input, createClientRequestKey) : undefined;
         const result = await startKqRemoteRun({ ...input, ...(requestKey ? { requestKey } : {}) }, remoteRequest);
         if (!lifecycle.current.mounted) return;
         setBuddieRotation((current) => result.buddieRotation ?? {
@@ -2042,6 +2124,8 @@ function KqGameSession({
         });
         const nextInventory = remoteInventory;
         setState(result.state);
+        const nowMs = Date.parse(result.serverNow ?? "");
+        if (Number.isFinite(nowMs)) setFarmClock(current => ({ nowMs, origin: current?.origin ?? null }));
         setBattle(null);
         remoteInventoryRef.current = nextInventory;
         setRemoteInventory(nextInventory);
@@ -2053,13 +2137,13 @@ function KqGameSession({
         if (!isPlayerMode) void repositoryRef.current?.saveGame(result.state);
         setRemoteRunId(result.runId);
         (isolatedStorage?.session ?? window.sessionStorage).setItem(`${sessionStoragePrefix}-remote-run-id`, result.runId);
-        setRemoteNotice(result.state.campaign ? "Campagne lancée · un seul parcours pour tous tes Buddies." : "Culture lancée sur sol vivant · aucune carte Botte du Chanvrier consommée au départ.");
+        setRemoteNotice(result.state.campaign ? "Campagne lancée." : "Lot semé sur sol vivant.");
         setPendingStart(false);
         setSetupOpen(false);
         if (isPlayerMode) {
           consumePreparation(result.runId);
-          clearKqZoneStartRequestKey((isolatedStorage?.session ?? window.sessionStorage), KQ_CAMPAIGN_START_SCOPE);
-          onOpenRun?.({ campaign: !!result.state.campaign, runId: result.state.campaign?.leaderRunId ?? result.runId });
+          clearKqZoneStartRequestKey((isolatedStorage?.session ?? window.sessionStorage), requestScope);
+          onOpenRun?.({ campaign: !!result.state.campaign, runId: result.state.campaign?.leaderRunId ?? result.runId, zoneId: launchZone });
         }
       } catch (error) {
         setRemoteNotice(error instanceof Error ? error.message : "Démarrage distant impossible.");
@@ -2413,6 +2497,35 @@ function KqGameSession({
   const contextPlan = preparationWarehouse?.state ?? state.warehouse?.sourceState;
   const contextZoneIdentity = contextPlan && zoneContext ? getKqZoneIdentity(contextPlan, zoneContext.id) : null;
   const contextZoneLabel = contextZoneIdentity && zoneContext ? `${contextZoneIdentity.label} · ${zoneContext.width * zoneContext.height} m²` : null;
+  const openCultureStation = (station: "irrigation" | "equipment" | "postHarvest") => {
+    const zoneId = zoneContext?.id ?? initialZoneId;
+    if (onOpenCultureStation) { onOpenCultureStation(station, zoneId); return; }
+    const params = new URLSearchParams({ view: "workshop", from: "game" });
+    if (zoneId) params.set("zone", zoneId);
+    if (station === "equipment") params.set("catalog", "equipment");
+    else params.set("section", station === "postHarvest" ? "storage" : "irrigation");
+    router.push(`/arene/placard?${params}`);
+  };
+  const openDiceScene = () => {
+    setDeferredEvent(undefined);
+    setCulturePanel("play");
+    window.requestAnimationFrame(() => {
+      const scene = gameViewportRef.current?.querySelector<HTMLElement>("[data-culture-decision]");
+      scene?.focus({ preventScroll: true });
+      scene?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+  };
+  const openQueuedRun = (run: NonNullable<PlayerSessionPayload["activeRun"]>) => {
+    if (run.runId === remoteRunId) { openDiceScene(); return; }
+    const zoneId = getKqClientRunZoneId(run);
+    if (onOpenRun) onOpenRun({ runId: run.runId, zoneId });
+    else router.push(`/arene/placard?view=game&run=${encodeURIComponent(run.runId)}${zoneId ? `&zone=${encodeURIComponent(zoneId)}` : ""}`);
+  };
+  const cultureQueue = pendingCycleRuns.length > 0 ? <details className={styles.cycleQueue} data-culture-event-queue>
+    <summary><Dices size={16} aria-hidden="true" />{pendingCycleRuns.length} rendez-vous disponible{pendingCycleRuns.length > 1 ? "s" : ""}</summary>
+    <ul>{pendingCycleRuns.map(({ run, next }) => <li key={run.runId}><button type="button" className={styles.primaryButton}
+      disabled={cycleRefreshPaused} onClick={() => openQueuedRun(run)}>{run.state.varietyName} · {getKqCultureEventLabel(next.kind)}</button></li>)}</ul>
+  </details> : null;
   const confirmedGuideRun = isPlayerMode && remoteBurnsEnabled && !practiceSession && !cardRecovery && remoteRunId ? remoteRunId : undefined;
   let guidePreparationRecovery: "install" | "prepare" | undefined;
   if (isPlayerMode && !practiceSession && preparationWarehouse && !buddieAssignmentBlocked && activeRuns.length === 0) {
@@ -2423,12 +2536,45 @@ function KqGameSession({
       guidePreparationRecovery = "prepare";
     }
   }
+  if (cultureHome && (!hydrated || !selectionReady || selectionError)) {
+    return <main className={styles.cultureDirectory} data-culture-selection>
+      <section className={styles.directoryStatus} aria-busy={!selectionError}>
+        <h2>{selectionError ? "Culture indisponible" : "Ouverture de la culture…"}</h2>
+        <p role={selectionError ? "alert" : "status"}>{selectionError || "Lecture des lots et des zones."}</p>
+        {selectionError && <button className={styles.primaryButton} type="button" onClick={() => { setSelectionReady(false); setSelectionError(""); setCollectionRefreshNonce(value => value + 1); }}>Réessayer</button>}
+      </section>
+    </main>;
+  }
   if (!hydrated) return <main data-culture-run={state.campaign?.leaderRunId ?? remoteRunId ?? initialRunId} data-culture-campaign={state.campaign?.id} data-culture-zone={zoneContext?.id} data-culture-phase={state.phase} data-culture-stage={state.stageIndex} data-culture-variety={state.varietyCode} ref={gameViewportRef} className={styles.page}><div className={styles.loading}>Ouverture de Botte du Chanvrier…</div></main>;
 
   if (isPlayerMode && viewMode !== "arena" && (!selectionReady || selectionError)) {
     return <section className={styles.zoneSelection} data-culture-selection><h2>{selectionError ? "Culture indisponible" : "Ouverture de la culture…"}</h2><p role={selectionError ? "alert" : "status"}>{selectionError || "Vérification de la zone et de ta sauvegarde."}</p>{selectionError ? <button type="button" onClick={() => setCollectionRefreshNonce(value => value + 1)}>Réessayer</button> : null}</section>;
   }
-  if (isPlayerMode && viewMode !== "arena" && setupOpen && activeRuns.length > 0) {
+  const visibleRuns = activeRuns.filter(run => run.state.phase !== "complete");
+  const cultureCount = getKqCultureOverviewCount(visibleRuns);
+  const showingActive = cultureSection === "active" || (!cultureSection && !chooseVariety && !initialZoneId && cultureCount > 0);
+  const directory = cultureHome && setupOpen;
+  const noFreeZone = directory && !!preparationWarehouse && !hasKqFreePreparationZone(preparationWarehouse, visibleRuns);
+  const cultureNavigation = directory && <div className={styles.directoryBar}><nav className={styles.cultureNavigation} aria-label="Mes cultures">
+    <button type="button" aria-current={showingActive ? "page" : undefined} onClick={() => onCultureSection?.("active")}>
+      {showingActive && <Check size={16} aria-hidden="true" />} En cours <b>{cultureCount}</b>
+    </button>
+    <button type="button" aria-current={!showingActive ? "page" : undefined} onClick={() => onCultureSection?.("prepare")}>
+      {!showingActive && <Check size={16} aria-hidden="true" />} Préparer
+    </button>
+  </nav>
+    {plantedOn && farmClock?.origin && <span className={styles.directoryDate}>
+      <CalendarDays size={16} aria-hidden="true" />
+      <span>En jeu · <time dateTime={plantedOn}>{formatKqFarmDate(farmClock.origin, farmClock.nowMs)}</time></span>
+    </span>}
+  </div>;
+  if (directory && showingActive) return <main className={styles.cultureDirectory} data-culture-view="active">
+    {cultureNavigation}
+    {cultureCount ? <KqCultureOverview runs={visibleRuns} warehouse={preparationWarehouse?.state} artwork={ownedBuddieArtwork}
+      serverNowMs={farmClock?.nowMs} onOpen={onOpenRun} onOpenPilotage={onOpenPilotage} focusedRunId={focusedRunId} focusedAction={focusedAction} /> : <section className={styles.directoryStatus}><h2>Aucune culture en cours</h2><p>Dans Préparer, choisis une zone et son Buddie pour semer un lot.</p></section>}
+  </main>;
+
+  if (!individualLaunch && isPlayerMode && viewMode !== "arena" && setupOpen && activeRuns.length > 0) {
     return <section className={styles.zoneSelection} data-culture-selection><h2>Mes cultures</h2>
       <KqCultureRunPicker runs={activeRuns} onOpen={onOpenRun} />
       {onOpenWarehouse ? <button type="button" onClick={() => onOpenWarehouse()}>Ouvrir l’entrepôt</button> : <Link href="/arene/placard?view=workshop">Ouvrir l’entrepôt</Link>}</section>;
@@ -2438,6 +2584,11 @@ function KqGameSession({
     const supportCards = KQ_ACTIVE_CARDS.filter((card) => (deckFilter === "all" || card.category === deckFilter) && (deckRarity === "all" || card.rarity === deckRarity));
     const ownedBotteCount = KQ_ACTIVE_CARDS.filter((card) => (activeInventory[card.code] ?? 0) > 0).length;
     const totalBotteCopies = KQ_ACTIVE_CARDS.reduce((sum, card) => sum + (activeInventory[card.code] ?? 0), 0);
+    const seedMember = individualLaunch ? launchParticipants[0] : undefined;
+    const seedLabel = seedMember && [
+      getKqZoneIdentity(seedMember.warehouse.sourceState, seedMember.zoneId)?.label ?? seedMember.zoneId,
+      KQ_BUDDIES.find(buddie => buddie.code === seedMember.buddieCode)?.name ?? seedMember.buddieCode,
+    ].join(" · ");
     const selectedReferenceCount = new Set(selectedCards).size;
     const deckCoverage = getKqDeckCoverage(selectedCards);
     const seasonBoard = (<KqSeasonBoard
@@ -2457,13 +2608,14 @@ function KqGameSession({
     const mostBurned = Object.entries(burnHistory.reduce<Record<string, number>>((counts, receipt) => ({ ...counts, [receipt.cardCode]: (counts[receipt.cardCode] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
     return (
       <main data-culture-run={state.campaign?.leaderRunId ?? remoteRunId ?? initialRunId} data-culture-campaign={state.campaign?.id} data-culture-zone={zoneContext?.id} data-culture-phase={state.phase} data-culture-stage={state.stageIndex} data-culture-variety={state.varietyCode} ref={gameViewportRef} className={styles.page} data-player-mode={playerPresentation || undefined} data-playable-lesson={Boolean(tutorial) || undefined} data-admin-operations={showAdminOperations || undefined} data-view-mode={viewMode}>
-        <section className={styles.setupPanel}
+        {cultureNavigation}
+        <section className={styles.setupPanel} data-culture-view={directory ? "prepare" : undefined}
           data-sylvain-culture-setup={isPlayerMode && !practiceSession && viewMode !== "arena" || undefined}
           data-sylvain-culture-recovery={viewMode !== "arena" ? guidePreparationRecovery : undefined}
           data-preparation-deck={setupOpen && viewMode !== "arena" ? selectedCards.join(",") : undefined}
           data-preparation-heritage={setupOpen && viewMode !== "arena" ? selectedHeritage : undefined}>
           {isPlayerMode && viewMode !== "arena"
-            ? <h1 className={styles.preparationTitle} data-culture-intro>Préparer mes cultures</h1>
+            ? <h2 className={styles.preparationTitle} data-culture-intro>Préparer mes cultures</h2>
             : <h1 className={styles.cultureIntroTitle} data-culture-intro>{contextZoneLabel ?? "Cultures"}</h1>}
           <details className={styles.setupRules} data-culture-setup-help>
             <summary><CircleHelp size={16} aria-hidden="true" />Aide<ChevronDown size={14} aria-hidden="true" /></summary>
@@ -2507,15 +2659,21 @@ function KqGameSession({
           {lastBooster.length > 0 ? <div className={styles.boosterReveal} aria-live="polite">{lastBooster.map((card, index) => <article key={`${card.code}-${index}`} data-rarity={card.rarity}><CardArtwork code={card.code} name={card.name} /><span>{getKqCardRarityLabel(card.rarity)}</span><strong>{card.name}</strong><small>{remoteBurnsEnabled ? "Aperçu local · aucune copie enregistrée" : `Tu en possèdes maintenant ${inventory[card.code] ?? 0}`}</small></article>)}</div> : null}
           {burnHistory.length > 0 ? <div className={styles.burnArchive}><Flame /><span><small>Registre permanent · {burnHistory.length} burns</small><strong>Cartes les plus utilisées</strong><div>{mostBurned.map(([code, count]) => <b key={code}>{KQ_CARDS.find((card) => card.code === code)?.name ?? code} ×{count}</b>)}</div></span></div> : null}
           {playerPresentation ? <div className={styles.setupChoices} data-culture-setup-choices>
-            {preparationNotice ? <p className={styles.preparationNotice} role="status" data-preparation-adjusted>{preparationNotice}</p> : null}
-            {isPlayerMode ? <div data-arena-tour="culture"><KqCultureBuddies snapshot={preparationWarehouse} chooseVariety={chooseVariety} preferredZoneId={initialZoneId}
+            {individualLaunch && !initialZoneId && readyZoneChoices.length > 1 && <label className={styles.launchZoneChoice}>Zone à semer
+              <select value={launchZone} disabled={remoteAction !== null || careBusy || contractBusy || pendingStart} onChange={event => {
+                setPreferredLaunchZone(event.target.value);
+                setEnergyEstimate(null);
+                setPreparationKey(null);
+              }}>{readyZoneChoices.map(member => <option key={member.zoneId} value={member.zoneId}>{getKqZoneIdentity(member.warehouse.sourceState, member.zoneId)?.label ?? member.zoneId} · {KQ_BUDDIES.find(buddie => buddie.code === member.buddieCode)?.name ?? member.buddieCode}</option>)}</select>
+            </label>}
+            {isPlayerMode ? <div data-arena-tour="culture"><KqCultureBuddies snapshot={preparationWarehouse} activeRuns={visibleRuns} onOpenRun={onOpenRun} chooseVariety={chooseVariety} preferredZoneId={initialZoneId} plantedOn={plantedOn} individual={individualLaunch}
               ownedCodes={remoteCollection.loading || remoteCollection.error ? null : ownedBuddieCodes}
               artwork={ownedBuddieArtwork} rotation={buddieRotation} loading={remoteCollection.loading} disabled={remoteAction !== null || careBusy || pendingStart}
               onSaved={applyBuddieAssignment} onBlockedChange={setBuddieAssignmentBlocked}
               onOpenWarehouse={() => onOpenWarehouse ? onOpenWarehouse(initialZoneId) : router.push("/arene/placard?view=workshop")}
               onOpenBuddiePacks={onOpenBuddiePacks}
               onRefresh={() => setCollectionRefreshNonce(value => value + 1)} />
-              {campaignParticipants.length > 0 ? <details className={styles.cultureDisclosure} data-preparation-projections><summary>Rendements et profils estimés</summary><KqCampaignSummary participants={campaignParticipants} /></details> : null}
+              {!individualLaunch && campaignParticipants.length > 0 ? <details className={styles.cultureDisclosure} data-preparation-projections><summary>Rendements et profils estimés</summary><KqCampaignSummary participants={campaignParticipants} /></details> : null}
             </div> : <details className={styles.setupChoice} open={setupSection === "buddie"} data-setup-choice="buddie" data-arena-tour="culture">
               <summary onClick={event => { event.preventDefault(); setSetupSection(setupSection === "buddie" ? null : "buddie"); }}>
                 <span className={styles.setupChoiceIcon}><Leaf aria-hidden="true" /></span>
@@ -2529,10 +2687,13 @@ function KqGameSession({
             <details className={styles.setupChoice} open={setupSection === "cards"} data-setup-choice="cards">
               <summary onClick={event => { event.preventDefault(); setSetupSection(setupSection === "cards" ? null : "cards"); }}>
                 <span className={styles.setupChoiceIcon}><Layers3 aria-hidden="true" /></span>
-                <span><small>2 · Tes cartes de soutien · facultatif</small><strong>{selectedCards.length ? `${selectedCards.length} carte${selectedCards.length > 1 ? "s" : ""} choisie${selectedCards.length > 1 ? "s" : ""}` : "Sans carte de soutien"}</strong><em>Seules les copies jouées pendant la culture seront consommées.</em></span>
+                <span><small data-game-caption>Cartes de soutien · facultatif</small><strong data-game-caption>{selectedCards.length ? `${selectedCards.length} carte${selectedCards.length > 1 ? "s" : ""} choisie${selectedCards.length > 1 ? "s" : ""}` : "Sans carte de soutien"}</strong>{selectedCards.length > 0 && <span className={styles.supportThumbnails} aria-hidden="true">{Array.from(new Set(selectedCards)).slice(0, 5).map(code =>
+                  <CardArtwork key={code} code={code} name={KQ_CARDS.find(card => card.code === code)?.name ?? code} />)}</span>}
+                {preparationNotice && <em role="status" data-game-caption data-preparation-adjusted>{preparationNotice}</em>}</span>
                 <span className={styles.setupChoiceEdit}>{setupSection === "cards" ? "Fermer" : "Modifier"}<ChevronDown size={16} aria-hidden="true" /></span>
               </summary>
               {setupSection === "cards" ? <div className={styles.setupChoiceContent}>
+                <p>Seules les copies jouées pendant la culture seront consommées.</p>
                 <KqDeckPreparation deckCodes={selectedCards} inventory={remoteBurnsEnabled && (remoteCollection.loading || remoteCollection.error) ? null : activeInventory}
                   startingXp={preparationStartingXp} loading={remoteBurnsEnabled && remoteCollection.loading} error={remoteBurnsEnabled ? remoteCollection.error : ""} />
                 {isPlayerMode ? <KqSupportRecovery inventory={remoteCollection.loading || remoteCollection.error ? null : activeInventory}
@@ -2542,17 +2703,17 @@ function KqGameSession({
                 {deckNotice ? <p role="status">{deckNotice}</p> : null}
                 <KqInventoryCarousel inventory={activeInventory} selectedCodes={selectedCards} onAdd={addCardCopy} onRemove={removeCardCopy}
                   loading={remoteBurnsEnabled && remoteCollection.loading} error={remoteBurnsEnabled ? remoteCollection.error : ""} />
-                <button type="button" className={styles.setupChoiceDone} data-culture-keep-choice onClick={() => { setSetupSection(null); document.querySelector<HTMLElement>('[data-setup-choice="cards"] > summary')?.focus(); }}><Check size={16} aria-hidden="true" /> Garder ces cartes</button></div> : null}
+                <button type="button" className={styles.setupChoiceDone} data-culture-keep-choice onClick={() => { setPreparationNotice(""); setSetupSection(null); document.querySelector<HTMLElement>('[data-setup-choice="cards"] > summary')?.focus(); }}><Check size={16} aria-hidden="true" /> Garder ces cartes</button></div> : null}
             </details>
             <details className={styles.setupChoice} open={setupSection === "heritage"} data-setup-choice="heritage">
               <summary onClick={event => { event.preventDefault(); setSetupSection(setupSection === "heritage" ? null : "heritage"); }}>
                 <span className={styles.setupChoiceIcon}><Sparkles aria-hidden="true" /></span>
-                <span><small>3 · Ton Héritage · facultatif</small><strong>{selectedHeritageCard?.name ?? (selectedHeritage ? "Héritage à vérifier" : "Sans Héritage")}</strong><em>{selectedHeritageCard ? "Son pouvoir t’accompagne. La carte est conservée." : selectedHeritage ? "Ton choix est conservé pendant la vérification." : "Tu peux commencer sans ce bonus."}</em></span>
+                <span><small data-game-caption>Héritage · facultatif</small><strong data-game-caption>{selectedHeritageCard?.name ?? (selectedHeritage ? "Héritage à vérifier" : "Sans héritage")}</strong>{heritageNotice && <em data-game-caption role="status">{heritageNotice}</em>}</span>
                 <span className={styles.setupChoiceEdit}>{setupSection === "heritage" ? "Fermer" : "Modifier"}<ChevronDown size={16} aria-hidden="true" /></span>
               </summary>
               {setupSection === "heritage" ? <div className={styles.setupChoiceContent}><KqHeritageCarousel cards={selectableHeritageCards} ownedCodes={remoteHeritageOwnedCodes}
                 ownershipRequired={remoteBurnsEnabled} producerNames={remoteHeritageProducerNames}
-                selectedCode={selectedHeritage} onSelect={setSelectedHeritage}
+                selectedCode={selectedHeritage} onSelect={code => { setSelectedHeritage(code); setHeritageNotice(""); }}
                 renderArtwork={(card, producerLabel) => <CardArtwork code={card.code} name={card.name} producerName={producerLabel} imageUrl={card.imageUrl} />} />
                 <button type="button" className={styles.setupChoiceDone} data-culture-keep-choice onClick={() => { setSetupSection(null); document.querySelector<HTMLElement>('[data-setup-choice="heritage"] > summary')?.focus(); }}><Check size={16} aria-hidden="true" /> Garder ce choix</button></div> : null}
             </details>
@@ -2569,15 +2730,18 @@ function KqGameSession({
           <div className={styles.deckChoices}>{supportCards.map((card) => { const challengeFit = getKqCardChallengeFit(card, rewardableDailyChallenges.map((challenge) => challenge.code)); const selectedCopies = selectedCards.filter((code) => code === card.code).length; const ownedCopies = activeInventory[card.code] ?? 0; const drawChance = getKqOpeningHandChance(selectedCards.length, selectedCopies); return <article key={card.code} className={styles.deckChoiceCard} data-selected={selectedCopies > 0 || undefined} data-empty={ownedCopies <= 0 || undefined} data-challenge-fit={challengeFit || undefined}><CardArtwork code={card.code} name={card.name} /><span>{CATEGORY_LABELS[card.category]}</span>{challengeFit ? <i className={styles.challengeFit}><Star /> Aide défi</i> : null}<strong>{card.name}</strong><CardEffectGuide card={card} /><em>{ownedCopies} copie(s) · {card.xpCost} XP</em>{selectedCopies > 0 ? <small className={styles.drawChance}>{drawChance}% dans la première main</small> : null}<div><button type="button" aria-label={`Retirer une copie de ${card.name}`} disabled={selectedCopies <= 0} onClick={() => removeCardCopy(card.code)}>−</button><b>{selectedCopies} / {ownedCopies}</b><button type="button" aria-label={`Ajouter une copie de ${card.name}`} disabled={selectedCopies >= ownedCopies} onClick={() => addCardCopy(card.code)}>+</button></div></article>; })}</div>
           <div className={styles.pbiReserve}><span>Suivi vivant · intrants et protection biologique</span><p>Observation gratuite dans Santé. Les intrants et auxiliaires s’y achètent et restent hors du deck.</p></div>
           {isPlayerMode && !api.isTutorial ? <KqCultureContract disabled={remoteAction !== null || careBusy || pendingStart} onBusyChange={setContractBusy} /> : null}
-          {playerPresentation ? <section className={styles.setupLaunch} data-culture-preparation aria-labelledby="culture-preparation-title"
+          {noFreeZone ? null : playerPresentation ? <section className={styles.setupLaunch} data-culture-preparation aria-labelledby="culture-preparation-title"
             data-sylvain-preparation={isPlayerMode && !practiceSession && !buddieStartBlockReason && campaignParticipants.length > 0 ? "ready" : undefined}>
-            <div><h2 id="culture-preparation-title">Prêt à cultiver ?</h2><p>{isPlayerMode ? "6 étapes communes. Dés, cartes et soins font avancer tous tes Buddies." : "6 étapes à jouer. Le sol vivant est inclus ; le coût d’énergie sera présenté avant de commencer."}</p>{buddieStartBlockReason ? <p className={styles.setupLaunchWarning} role="status">{buddieStartBlockReason}</p> : null}</div>
-            <button type="button" data-culture-start-review data-sylvain-target="supplies-open" disabled={Boolean(buddieStartBlockReason) || remoteAction !== null || careBusy || contractBusy} onClick={() => { setEnergyEstimate(null); setPendingStart(true); }}>{remoteAction !== null || careBusy || contractBusy ? "Action en cours…" : isPlayerMode ? "Vérifier et lancer" : "Lancer ma culture"}<ArrowRight size={20} aria-hidden="true" /></button>
+            <div><h2 id="culture-preparation-title">{individualLaunch ? "Semer un lot" : "Prêt à cultiver ?"}</h2><p>{individualLaunch ? seedLabel ? `${seedLabel} · ${selectedCards.length} carte${selectedCards.length > 1 ? "s" : ""} de soutien` : "Choisis une zone et son Buddie pour vérifier le devis." : isPlayerMode ? "6 étapes communes de dés, cartes et soins." : "6 étapes à jouer. Le sol vivant est inclus."}</p>{buddieStartBlockReason ? <p className={styles.setupLaunchWarning} role="status">{buddieStartBlockReason}</p> : null}</div>
+            {individualLaunch && launchParticipants[0] && <KqBuddieCultivationStats code={preparationBuddie} context={plantedOn ? getKqBuddieSelectionContext(
+              launchParticipants[0].warehouse.sourceState, launchParticipants[0].zoneId, plantedOn, getKqZoneIdentity(launchParticipants[0].warehouse.sourceState, launchParticipants[0].zoneId)?.label ?? "Zone sélectionnée",
+            ) : undefined} />}
+            <button type="button" data-culture-start-review data-sylvain-target="supplies-open" disabled={Boolean(buddieStartBlockReason) || remoteAction !== null || careBusy || contractBusy} onClick={() => { setEnergyEstimate(null); setPendingStart(true); }}>{remoteAction !== null || careBusy || contractBusy ? "Action en cours…" : individualLaunch ? "Voir le devis" : isPlayerMode ? "Vérifier et lancer" : "Lancer ma culture"}<ArrowRight size={20} aria-hidden="true" /></button>
             <details><summary>Comment se déroule une étape ?</summary><KqHelpDashboard>
               <KqHelpSteps art="help-culture" steps={[
                 { label: "Lire la situation", detail: "Carte ou soin facultatif.", art: "help-plan" },
                 { label: "Lancer les dés", detail: "Une réaction reste possible.", art: "help-training" },
-                { label: "Valider le résultat", detail: "Puis passer à l’étape suivante." },
+                { label: "Valider le résultat", detail: individualLaunch ? "Les prochains dés s’ouvrent au jalon suivant." : "Puis passer à l’étape suivante." },
               ]} />
               <KqHelpNote>Achats et cartes consommées demandent toujours ton action.</KqHelpNote>
             </KqHelpDashboard></details>
@@ -2706,19 +2870,19 @@ function KqGameSession({
           <article><Trophy /><b>6. Réinvestis intelligemment</b><p>Utilise ton argent pour améliorer tente, lumière et machines. La qualité vendue augmente aussi ta <strong>réputation</strong> et départage le classement.</p></article>
         </div><button type="button" className={styles.primaryButton} onClick={closeOnboarding}>C’est parti · préparer mon atelier</button></section></div> : null}
           {pendingStart ? <AppDialog open onClose={() => setPendingStart(false)}
-            title={<span id="culture-system-burn-title">{isPlayerMode ? "Lancer mes cultures ?" : "Commencer la culture ?"}</span>}
+            title={<span id="culture-system-burn-title">{individualLaunch ? "Semer ce lot ?" : isPlayerMode ? "Lancer mes cultures ?" : "Commencer la culture ?"}</span>}
             labelledBy="culture-system-burn-title" className={styles.verdictDialog} bodyClassName={styles.startConfirm}>
             {isPlayerMode && !practiceSession && <div data-farm-guide-host />}
             {practiceSession ? <p className={styles.startTrialNotice}>Essai · cartes et budget fictifs</p> : null}
-            {isPlayerMode && campaignParticipants.length > 0 ? <p className={styles.startScope} data-culture-launch-scope><strong>{campaignParticipants.length} Buddie{campaignParticipants.length > 1 ? "s" : ""} · {getKqCampaignTotals(campaignParticipants).areaM2.toLocaleString("fr-FR")} m²</strong></p> : null}
-            {playerPresentation ? <KqEnergyPanel campaign={isPlayerMode} campaignZoneCount={campaignParticipants.length} disabled={(remoteAction !== null || careBusy)} selectedMode={energyMode} onModeChange={setEnergyMode} onQuoteChange={setEnergyEstimate} /> : null}
-            {isPlayerMode && !practiceSession && <KqWarehouseLaunchSupplies members={campaignParticipants} onReady={setPreparationKey} />}
-            {isPlayerMode && campaignParticipants.length > 0 ? <details data-culture-launch-participants><summary>Buddies et zones</summary>
-              <ul className={styles.startParticipants}>{campaignParticipants.map(member => <li key={member.zoneId}>
+            {isPlayerMode && launchParticipants.length > 0 ? <p className={styles.startScope} data-culture-launch-scope>{seedLabel && <strong>{seedLabel} · </strong>}<strong>{launchParticipants.length} Buddie{launchParticipants.length > 1 ? "s" : ""} · {getKqCampaignTotals(launchParticipants).areaM2.toLocaleString("fr-FR")} m²</strong></p> : null}
+            {playerPresentation ? <KqEnergyPanel zoneId={launchZone} campaign={isPlayerMode && !individualLaunch} campaignZoneCount={launchParticipants.length} disabled={(remoteAction !== null || careBusy)} selectedMode={energyMode} onModeChange={setEnergyMode} onQuoteChange={setEnergyEstimate} /> : null}
+            {individualLaunch && <KqWarehouseLaunchSupplies members={launchParticipants} onReady={setPreparationKey} />}
+            {isPlayerMode && launchParticipants.length > 0 ? <details data-culture-launch-participants><summary>{individualLaunch ? "Buddie et zone" : "Buddies et zones"}</summary>
+              <ul className={styles.startParticipants}>{launchParticipants.map(member => <li key={member.zoneId}>
                 <strong>{KQ_BUDDIES.find(buddie => buddie.code === member.buddieCode)?.name ?? member.buddieCode}</strong>
                 <span>{getKqZoneIdentity(member.warehouse.sourceState, member.zoneId)?.label ?? member.warehouse.zones[0]?.name ?? "Zone"} · {member.warehouse.activeAreaM2.toLocaleString("fr-FR")} m²</span>
               </li>)}</ul>
-              <p>Ces Buddies, leurs zones et leur équipement sont figés au lancement. Ils partagent les mêmes étapes et les mêmes cartes.</p>
+              <p>{individualLaunch ? "Le profil du Buddie et la zone sont enregistrés au semis." : "Les Buddies partagent les mêmes étapes et les mêmes cartes."}</p>
             </details> : null}
             <p>Sol vivant inclus. <strong>Aucune carte consommée au départ.</strong></p>
             {playerPresentation ? <p data-culture-timing>{practiceSession
@@ -2729,7 +2893,7 @@ function KqGameSession({
                 { label: "Dans ton deck", value: `${selectedCards.length} cartes choisies`, detail: "Disponibles pendant la culture." },
                 { label: "Copies consommées", value: "Seulement celles jouées" },
               ]} />
-              <KqHelpNote>Avance à ton rythme, étape par étape.</KqHelpNote>
+              <KqHelpNote>{individualLaunch ? "Les rendez-vous de dés s’ouvrent au fil du cycle." : "Avance à ton rythme, étape par étape."}</KqHelpNote>
             </KqHelpDashboard></details>
             {buddieStartBlockReason || remoteNotice ? <p className={styles.modalNotice} role="status" data-sylvain-launch-reason>{buddieStartBlockReason || remoteNotice}</p> : null}
             {isPlayerMode && remoteNotice && remoteAction === null ? <button type="button" className={styles.startRecovery} data-culture-refresh-preparation data-sylvain-target="launch-refresh" disabled={careBusy || contractBusy} onClick={() => {
@@ -2741,7 +2905,7 @@ function KqGameSession({
             <div className={styles.startConfirmActions}>
               <button type="button" onClick={() => setPendingStart(false)}>{remoteAction === "start" ? "Fermer" : "Annuler"}</button>
               <button type="button" disabled={(remoteAction !== null || careBusy) || Boolean(buddieStartBlockReason) || (isPlayerMode && !practiceSession && !preparationKey) || (playerPresentation && (!energyEstimate || energyEstimate.mode !== energyMode))}
-                data-culture-confirm-start data-sylvain-target="launch" onClick={() => void startSelectedGame()}>{remoteAction === "start" ? "Confirmation…" : isPlayerMode ? "Lancer mes cultures" : "Commencer"}<ArrowRight size={18} aria-hidden="true" /></button>
+                data-culture-confirm-start data-sylvain-target="launch" onClick={() => void startSelectedGame()}>{remoteAction === "start" ? "Confirmation…" : individualLaunch ? "Semer ce lot" : isPlayerMode ? "Lancer mes cultures" : "Commencer"}<ArrowRight size={18} aria-hidden="true" /></button>
             </div>
           </AppDialog> : null}
           {pendingRandomQueueFlowerId ? <AppDialog open onClose={() => { juryPresentation.current = false; setPendingRandomQueueFlowerId(null); }} title="Le jury" labelledBy="random-queue-title" className={styles.verdictDialog} bodyClassName={styles.burnConfirm}><Swords /><span>{practiceSession ? "Duel classé d’essai" : "Duel aléatoire · classé"}</span><h2 id="random-queue-title">Entrer dans le duel classé ?</h2><p data-jury-confirm-flower={pendingRandomQueueFlowerId}>{officialFlowers.find(flower => flower.id === pendingRandomQueueFlowerId)?.varietyName} · Fleur {pendingRandomQueueFlowerId.slice(0, 8)}</p><p>Une Fleur d’un autre joueur est tirée au hasard, quelle que soit sa qualité. Tu peux retirer la tienne pendant l’attente. Dès qu’un adversaire est trouvé, le verdict est automatique et les deux Fleurs d’Arène sont définitivement consommées.</p><p data-jury-stock-consequence>Ton stock récolté{practiceSession ? " dans cet essai" : ""} est conservé. Le verdict ouvre ses possibilités de vente ; la Fleur d’Arène ne pourra plus servir en duel.</p><small>Gain garanti au verdict : {KQ_REWARD_BALANCE.pvp.directSeasonPoints.min} à {KQ_REWARD_BALANCE.pvp.directSeasonPoints.max} points de saison directs et {KQ_REWARD_BALANCE.pvp.arenaExperience.min} à {KQ_REWARD_BALANCE.pvp.arenaExperience.max} EXP. Le gagnant reçoit {KQ_REWARD_BALANCE.pvp.winnerCardCount} cartes Botte du Chanvrier.</small>{remoteNotice ? <small className={styles.modalNotice}>{remoteNotice}</small> : null}<div><button type="button" onClick={() => { juryPresentation.current = false; setPendingRandomQueueFlowerId(null); }}>{matchmakingLoading ? "Fermer" : "Annuler"}</button><button type="button" className={styles.burnButton} disabled={matchmakingLoading || juryCheckNeeded} onClick={() => void joinRandomBattleQueue(pendingRandomQueueFlowerId)}><Swords /> {matchmakingLoading ? "Recherche…" : "Entrer dans la file"}</button></div>{matchmakingLoading ? <p className={styles.modalNotice}>Tu peux fermer cette fenêtre : l’action soumise au jury continue.</p> : null}{juryCheckNeeded ? juryRecovery : null}</AppDialog> : null}
@@ -2847,9 +3011,9 @@ function KqGameSession({
             <KqChapterHeading title="L’histoire de cette culture" compact /><KqCultureRecap state={state} />
             <ol className={styles.cultureDeathHistory} aria-label="Résultats des étapes validées">
               {state.history.map((entry, index) => (
-                <li key={entry.stage} data-zero={entry.total === 0 && !entry.rescued || undefined} data-rescued={entry.rescued || undefined}>
-                  <span><strong>{index + 1}. {getKqStageDisplayName(entry.stage)}</strong><small>{entry.situation}</small></span>
-                  <b>{entry.total} réussite{entry.total === 1 ? "" : "s"}{entry.rescued ? " · secours utilisé" : ""}</b>
+                <li key={`${entry.stage}-${index}`} data-zero={!entry.expired && entry.total === 0 && !entry.rescued || undefined} data-rescued={entry.rescued || undefined}>
+                  <span><strong>{index + 1}. {recordedStageLabel(state, index)}</strong>{!entry.expired && <small>{entry.situation}</small>}</span>
+                  {entry.expired ? <b>Fenêtre passée</b> : <b>{entry.total} réussite{entry.total === 1 ? "" : "s"}{entry.rescued ? " · secours utilisé" : ""}</b>}
                 </li>
               ))}
             </ol>
@@ -3038,6 +3202,9 @@ function KqGameSession({
     }
     if (primaryAction === "roll") {
       await roll();
+    } else if (cycleView && primaryAction === "advance" && state.stageIndex < 4) {
+      setDeferredEvent(currentOccurrence);
+      window.requestAnimationFrame(() => gameViewportRef.current?.querySelector<HTMLElement>("[data-culture-waiting]")?.focus({ preventScroll: true }));
     } else {
       const nextState = await applyGameAction(primaryAction);
       if (nextState?.phase === "prepare") focusTurnElement("[data-culture-situation]");
@@ -3080,6 +3247,10 @@ function KqGameSession({
     requestAnimationFrame(() => returnToProduct.current?.focus());
   };
   const turnControls = <div className={styles.turnActions} data-culture-actionbar data-suspended={Boolean(pendingBurnCode) || undefined}>
+            {cycleDecisionAvailable && <button type="button" className={styles.turnOptionsLink} disabled={cycleRefreshPaused} onClick={() => {
+              setDeferredEvent(currentOccurrence);
+              window.requestAnimationFrame(() => gameViewportRef.current?.querySelector<HTMLElement>("[data-culture-waiting]")?.focus({ preventScroll: true }));
+            }}>Jouer plus tard</button>}
             {culturePanel === "care" || culturePanel === "cards" ? <button type="button" className={styles.turnOptionsLink} data-culture-show-room onClick={showRoom}>Voir la salle</button> : state.phase !== "resolved" ? <button type="button" className={styles.turnOptionsLink} data-culture-options-action={cardChoices.playableCount > 0 ? "cards" : "options"} onClick={showTurnOptions}>{cardChoices.playableCount > 0 ? "Cartes" : "Soins"} <KqActionBadge count={cardChoices.playableCount > 0 ? playableActionCount : careActionCount} /></button> : null}
             <small className={styles.turnActionContext} data-warning={!rolling && state.phase === "rolled" && (turnPreview?.dead || turnPreview?.rescued || preview?.total === 0) || undefined}>{actionContext}</small>
             <button type="button" className={state.phase === "prepare" ? styles.rollButton : styles.primaryButton}
@@ -3095,7 +3266,7 @@ function KqGameSession({
               {state.phase === "prepare" ? <Dices aria-hidden="true" /> : null}
               {cardRecovery ? "Culture à vérifier" : rolling ? "Les dés roulent…" : diceVisualSyncing ? "Mise à jour des dés…" : (remoteAction !== null || careBusy) ? "Confirmation…"
                 : culturePanel !== "play" ? "Revenir aux dés" : state.phase === "prepare" ? cultureRollBlocked ? cultureWork.quote?.source === "blocked" ? "Culture en attente" : "Heures à vérifier" : "Lancer les dés" : state.phase === "rolled" ? "Valider le résultat"
-                  : state.stageIndex === KQ_STAGES.length - 1 ? "Révéler la Récolte" : "Étape suivante"}
+                  : state.stageIndex === KQ_STAGES.length - 1 ? "Révéler la Récolte" : cycleView ? state.stageIndex === 4 ? "Lancer la récolte" : "Fermer le résultat" : "Étape suivante"}
             </button>
   </div>;
 
@@ -3105,24 +3276,53 @@ function KqGameSession({
       data-sylvain-care-confirmed={confirmedGuideRun && state.care?.history.some(event => event.kind === "intervention") || undefined}
       data-guide-card-played={isPlayerMode && remoteBurnsEnabled && !!remoteRunId && !api.isTutorial && !cardRecovery && state.usedCards.length > 0 || undefined}
       data-guide-culture-started={isPlayerMode && remoteBurnsEnabled && !!remoteRunId && !api.isTutorial || undefined}
-      data-guide-turn-resolved={isPlayerMode && remoteBurnsEnabled && !!remoteRunId && !api.isTutorial && state.history.length > 0 || undefined}>
+      data-guide-turn-resolved={isPlayerMode && remoteBurnsEnabled && !!remoteRunId && !api.isTutorial && state.history.some(entry => !entry.expired) || undefined}>
       <header className={styles.topbar}>
-        <div className={styles.gameBrand}><span>{tutorial ? "Culture d’essai" : isPlayerMode ? "Culture officielle" : "Prototype local"}</span><h1>{state.campaign ? "Ma campagne" : contextZoneLabel ?? "Ma culture"}</h1></div>
+        <div className={styles.gameBrand}>{!cycleView && <span>{tutorial ? "Culture d’essai" : isPlayerMode ? "Culture officielle" : "Prototype local"}</span>}<h1>{cycleView ? state.varietyName : state.campaign ? "Ma campagne" : contextZoneLabel ?? "Ma culture"}</h1>{cycleView && contextZoneLabel && <small>{contextZoneLabel}</small>}</div>
         <div className={styles.resources}><span><Zap />{cardRecovery ? "XP à vérifier" : `${state.xp} XP`}</span><span data-culture-quality><Star /> Qualité de culture · {runProjection.projectedQuality} pts estimés</span><span>Pression {state.pressure}/4</span>{!isPlayerMode ? <button type="button" onClick={reset}><RotateCcw /> Recommencer</button> : null}</div>
       </header>
 
+      {state.cultureCycle && <KqCultureTimeline cycle={state.cultureCycle} serverNowMs={cycleNowMs} businessStartedAt={farmClock?.origin} />}
+      {cycleView && cultureQueue}
+      {!cycleSceneOpen && <section className={styles.cycleWaiting} data-culture-waiting tabIndex={-1}>
+        {(() => {
+          const buddie = KQ_BUDDIES.find(item => item.code === state.varietyCode);
+          return buddie ? <BuddieCard code={buddie.code} name={buddie.name} rarity={buddie.rarity} cardNumber={buddie.cardNumber} imageUrl={ownedBuddieArtwork[buddie.code]?.imageUrl} sizes="64px" /> : null;
+        })()}
+        <div>
+          <KqChapterHeading title={cycleDrying ? "Séchage en cours" : cycleHarvestReady ? "Récolte à organiser" : cycleDecisionAvailable ? "Dés disponibles" : "Préparer la suite"} compact />
+          {state.care && <p>Vitalité · {state.care.vitality} sur 100</p>}
+          {cycleDrying && <p>Fin du séchage dans {formatKqCultureRealDelay(dryingReadyTime - cycleNowMs)} (temps réel).</p>}
+          {cultureWork.playerRemainingHours !== undefined && <KqProgressMeter label="Travail disponible aujourd’hui"
+            value={cultureWork.playerRemainingHours} max={KQ_PLAYER_DAILY_HOURS}
+            valueLabel={`${cultureWork.playerRemainingHours.toLocaleString("fr-FR")} h restantes`} tone="teal" />}
+          {cycleHarvestReady ? <p>Le lot peut être récolté. Vérifie la place au séchoir avant de lancer.</p> : null}
+          <div className={styles.cycleActions}>
+            {cycleDecisionAvailable && <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={openDiceScene}>Ouvrir les dés</button>}
+            {cycleHarvestReady && <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused || remoteAction !== null} onClick={() => void applyGameAction("advance")}>Lancer la récolte</button>}
+            {cycleView?.stage === "harvest" || cycleView?.stage === "maturation"
+              ? <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("postHarvest")}>Séchoir et capacités</button>
+              : <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("irrigation")}>Irrigation &amp; nutrition</button>}
+          </div>
+          <details className={styles.cycleQueue}><summary>Autres actions</summary><ul>
+            <li><button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("equipment")}>Matériel de la zone</button></li>
+            <li><button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation(cycleView?.stage === "harvest" || cycleView?.stage === "maturation" ? "irrigation" : "postHarvest")}>{cycleView?.stage === "harvest" || cycleView?.stage === "maturation" ? "Irrigation & nutrition" : "Séchoir et capacités"}</button></li>
+          </ul></details>
+        </div>
+      </section>}
+
       <KqCultureRoom state={state} initialZoneId={initialZoneId} observe={isPlayerMode} treatment={treatment && { ...treatment, choose: deposit, cancel: cancelCareSelection }} />
-      {!treatment && <nav className={styles.roomShortcuts} aria-label="Actions de culture sur mobile">
+      {!treatment && cycleSceneOpen && <nav className={styles.roomShortcuts} aria-label="Actions de culture sur mobile">
         <button type="button" onClick={() => focusTurnElement("[data-culture-options]")}>Santé</button>
         <button type="button" data-room-show-dice onClick={() => focusTurnElement("[data-culture-decision]")}>Voir les dés</button>
       </nav>}
       <KqCardRecoveryNotice pending={Boolean(cardRecovery)} checking={cardChecking} message={cardRecoveryMessage}
         result={cardRecoveryResult} onCheck={() => void checkCardRecovery()} />
-
-      <nav className={styles.stageTrack} aria-label="Étapes de production">
+      {!state.cultureCycle && <nav className={styles.stageTrack} aria-label="Étapes de production">
         {KQ_STAGES.map((stage, index) => <span key={stage} data-current={index === state.stageIndex || undefined} data-done={index < state.stageIndex || undefined} aria-current={index === state.stageIndex ? "step" : undefined}><b>{index + 1}</b><small>{getKqStageDisplayName(stage)}</small></span>)}
-      </nav>
+      </nav>}
 
+      {cycleSceneOpen && <>
       {!state.care && state.firstCultureRescue ? <aside className={styles.rescueNotice} data-culture-rescue data-status={firstCultureRescueAvailable ? "available" : "used"} role="status">
         <strong>{firstCultureRescueAvailable ? "Première culture · 1 secours gratuit disponible" : `Secours utilisé à l’étape ${rescuedStageIndex + 1}`}</strong>
         <span>{firstCultureRescueAvailable
@@ -3139,10 +3339,10 @@ function KqGameSession({
       <KqCultureCarousel activeId={culturePanel} onChange={setCulturePanel}
         disabled={Boolean(pendingBurnCode) || remoteAction !== null || careBusy || rolling || diceVisualSyncing}
         panels={[
-          { id: "play", label: "Jouer", detail: `Étape ${state.stageIndex + 1}/6`, content: (
+          { id: "play", label: "Jouer", detail: currentEvent ? getKqCultureEventLabel(currentEvent.kind) : `Étape ${state.stageIndex + 1}/6`, content: (
       <section className={styles.gameGrid}>
         <div className={styles.situationCard} data-culture-situation tabIndex={-1}>
-          <span className={styles.stepLabel}>Étape {state.stageIndex + 1}/6 · {getKqStageDisplayName(situation.stage)}</span>
+          <span className={styles.stepLabel}>{currentEvent ? getKqCultureEventLabel(currentEvent.kind) : `Étape ${state.stageIndex + 1}/6 · ${getKqStageDisplayName(situation.stage)}`}</span>
           {situation.incident ? <span className={styles.incidentLabel}>{INCIDENT_LABELS[situation.incident]}</span> : null}
           <div className={styles.situationArt}>
             <Image
@@ -3345,7 +3545,7 @@ function KqGameSession({
               <KqChapterHeading title="Journal de culture" compact />
         <section className={styles.cultureSheet}>
 
-          {state.history.length > 0 ? <ol className={styles.cultureHistory}>{state.history.map((entry, index) => <li key={entry.stage}><span><strong>{index + 1}. {getKqStageDisplayName(entry.stage)} · {KQ_OUTCOME_LABELS[entry.outcome]}{entry.rescued ? " · secours utilisé" : ""}</strong><small>{entry.situation} · dés {entry.dice.join("–")}</small></span><b>{entry.qualityDelta === undefined ? "Ancien reçu" : `${entry.qualityDelta > 0 ? "+" : ""}${entry.qualityDelta} qualité · +${entry.xpGain ?? 0} XP`}</b></li>)}</ol> : <p className={styles.cultureHelp}>Aucune étape validée pour le moment.</p>}
+          {state.history.length > 0 ? <ol className={styles.cultureHistory}>{state.history.map((entry, index) => <li key={`${entry.stage}-${index}`}><span><strong>{index + 1}. {recordedStageLabel(state, index)} · {entry.expired ? "Fenêtre passée" : KQ_OUTCOME_LABELS[entry.outcome]}{entry.rescued ? " · secours utilisé" : ""}</strong>{!entry.expired && <small>{entry.situation} · dés {entry.dice.join("–")}</small>}</span>{!entry.expired && <b>{entry.qualityDelta === undefined ? "Ancien reçu" : `${entry.qualityDelta > 0 ? "+" : ""}${entry.qualityDelta} qualité · +${entry.xpGain ?? 0} XP`}</b>}</li>)}</ol> : <p className={styles.cultureHelp}>Aucune étape validée pour le moment.</p>}
           <div className={styles.ashes}><Flame /><span><small>Cendres de cette culture · {state.usedCards.length} copie{state.usedCards.length === 1 ? "" : "s"} brûlée{state.usedCards.length === 1 ? "" : "s"}</small><div>{state.usedCards.map((code, index) => <b key={`${code}-${index}`}>{KQ_CARDS.find((card) => card.code === code)?.name ?? code}</b>)}</div></span></div>
         </section>
         <details className={styles.cultureDisclosure}>
@@ -3391,6 +3591,7 @@ function KqGameSession({
         ]} />
           {(state.effectNotices?.length ?? 0) > 0 ? <div className={styles.effectNotices} role="status" aria-live="polite" aria-atomic="true"><strong><Sparkles /> Résultat des effets</strong>{state.effectNotices?.map((notice, index) => { const kind = getKqEffectNoticeKind(notice); return <p key={`${notice}-${index}`} data-kind={kind}>{kind === "applied" ? "✓" : "○"} {notice}</p>; })}</div> : null}
       {culturePanel !== "play" && turnControls}
+      </>}
 
       {pendingBurnCode ? (() => {
         const card = KQ_CARDS.find((item) => item.code === pendingBurnCode);

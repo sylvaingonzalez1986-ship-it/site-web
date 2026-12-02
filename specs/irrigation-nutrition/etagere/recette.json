@@ -1,0 +1,288 @@
+{
+  "environnement": [
+    {
+      "width": 1440,
+      "height": 900,
+      "touch": false,
+      "initialDose": 2,
+      "browser": "Chrome/158.0.8127.37",
+      "renderer": "webgl"
+    },
+    {
+      "width": 390,
+      "height": 710,
+      "touch": true,
+      "initialDose": 2,
+      "browser": "Chrome/158.0.8127.37",
+      "renderer": "webgl"
+    },
+    {
+      "width": 320,
+      "height": 710,
+      "touch": true,
+      "initialDose": 2,
+      "browser": "Chrome/158.0.8127.37",
+      "renderer": "webgl"
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "touch": true,
+      "initialDose": 2,
+      "browser": "Chrome/158.0.8127.37",
+      "renderer": "webgl"
+    }
+  ],
+  "gestes": [
+    {
+      "width": 1440,
+      "name": "Parcourir les familles préserve le stock et garde les réglages fermés",
+      "result": "ok"
+    },
+    {
+      "width": 1440,
+      "name": "Déposer hors cible rend le produit et conserve les ressources",
+      "result": "ok"
+    },
+    {
+      "width": 1440,
+      "name": "Le dépôt ouvre le devis de la culture ciblée. Échap conserve les 40 doses",
+      "result": "ok"
+    },
+    {
+      "width": 1440,
+      "name": "Le parcours produit puis cible engage une seule intervention",
+      "result": "ok"
+    },
+    {
+      "width": 1440,
+      "name": "L’amendement et le lâcher utilisent le secteur diagnostiqué avec le moteur Santé et une API de recette",
+      "result": "ok"
+    },
+    {
+      "width": 390,
+      "name": "Parcourir les familles préserve le stock et garde les réglages fermés",
+      "result": "ok"
+    },
+    {
+      "width": 390,
+      "name": "Déposer hors cible rend le produit et conserve les ressources",
+      "result": "ok"
+    },
+    {
+      "width": 390,
+      "name": "Le dépôt ouvre le devis de la culture ciblée. Échap conserve les 40 doses",
+      "result": "ok"
+    },
+    {
+      "width": 390,
+      "name": "Le parcours produit puis cible engage une seule intervention",
+      "result": "ok"
+    },
+    {
+      "width": 390,
+      "name": "L’amendement et le lâcher utilisent le secteur diagnostiqué avec le moteur Santé et une API de recette",
+      "result": "ok"
+    },
+    {
+      "width": 320,
+      "name": "Parcourir les familles préserve le stock et garde les réglages fermés",
+      "result": "ok"
+    },
+    {
+      "width": 320,
+      "name": "Déposer hors cible rend le produit et conserve les ressources",
+      "result": "ok"
+    },
+    {
+      "width": 320,
+      "name": "Le dépôt ouvre le devis de la culture ciblée. Échap conserve les 40 doses",
+      "result": "ok"
+    },
+    {
+      "width": 320,
+      "name": "Le parcours produit puis cible engage une seule intervention",
+      "result": "ok"
+    },
+    {
+      "width": 320,
+      "name": "L’amendement et le lâcher utilisent le secteur diagnostiqué avec le moteur Santé et une API de recette",
+      "result": "ok"
+    },
+    {
+      "width": 844,
+      "name": "Parcourir les familles préserve le stock et garde les réglages fermés",
+      "result": "ok"
+    },
+    {
+      "width": 844,
+      "name": "Déposer hors cible rend le produit et conserve les ressources",
+      "result": "ok"
+    },
+    {
+      "width": 844,
+      "name": "Le dépôt ouvre le devis de la culture ciblée. Échap conserve les 40 doses",
+      "result": "ok"
+    },
+    {
+      "width": 844,
+      "name": "Le parcours produit puis cible engage une seule intervention",
+      "result": "ok"
+    },
+    {
+      "width": 844,
+      "name": "L’amendement et le lâcher utilisent le secteur diagnostiqué avec le moteur Santé et une API de recette",
+      "result": "ok"
+    }
+  ],
+  "irrigation": [
+    {
+      "name": "Ordre manuel localisé et un seul débit de 6 L pour la culture ouest",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Prix affiché, achat unique, pose séparée et raccordement confirmé après aperçu gratuit",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Dépôt sur la centrale, choix explicite de la zone est, 6 L et 0 €, annulation sans mutation",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cuve de 60 à 54 L, flux limité à la desserte validée, arrêt à la fin du cycle",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cuve vide, blocage local persistant au rechargement, aucun nouveau débit",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Préparation avec zones et produits illustrés, consultation sans débit du stock",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Zones et équipement consultables en l’absence de culture en soins",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Première zone accessible depuis l’état vide",
+      "width": 320,
+      "result": "ok",
+      "reduced": true,
+      "touch": true,
+      "db": "PGlite"
+    },
+    {
+      "name": "Ordre manuel localisé et un seul débit de 6 L pour la culture ouest",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Prix affiché, achat unique, pose séparée et raccordement confirmé après aperçu gratuit",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Dépôt sur la centrale, choix explicite de la zone est, 6 L et 0 €, annulation sans mutation",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cuve de 60 à 54 L, flux limité à la desserte validée, arrêt à la fin du cycle",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Cuve vide, blocage local persistant au rechargement, aucun nouveau débit",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Préparation avec zones et produits illustrés, consultation sans débit du stock",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Zones et équipement consultables en l’absence de culture en soins",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    },
+    {
+      "name": "Première zone accessible depuis l’état vide",
+      "width": 1440,
+      "result": "ok",
+      "reduced": false,
+      "touch": false,
+      "db": "PGlite"
+    }
+  ],
+  "concurrence": {
+    "postgres": "PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit",
+    "scenarios": [
+      "Même ordre de nutrition en double",
+      "Liquidation simultanée de la nutrition",
+      "Deux onglets confirment le même achat de lignes",
+      "Deux devis distincts lisent le même stock de lignes",
+      "Même affectation salariée depuis deux onglets",
+      "Mutation différente avec la même clé",
+      "Concurrence entre deux commandes pour la dernière dose",
+      "Deux onglets engagent le même apport par réseau",
+      "Réception du même lot vivant dans deux onglets",
+      "Le nettoyage démarre avant l’arrosage",
+      "L’arrosage démarre avant le nettoyage",
+      "Deux onglets ouvrent le même rendez-vous de culture",
+      "Deux onglets expirent le même rendez-vous de culture",
+      "Deux onglets valident le même lancer de culture"
+    ]
+  },
+  "essaiHumain": false
+}

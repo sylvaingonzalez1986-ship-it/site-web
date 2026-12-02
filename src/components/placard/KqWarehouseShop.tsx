@@ -29,8 +29,8 @@ const DEPARTMENTS: { code: KqWarehouseDepartment; label: string; icon: LucideIco
   { code: "substrate", label: "Support", icon: Flower2 },
   { code: "lighting", label: "Éclairage", icon: LampDesk },
   { code: "air", label: "Extraction", icon: Fan },
-  ...KQ_WAREHOUSE_OPTION_FAMILIES.filter(family => family.code !== "substrate").map(family =>
-    ({ code: family.code, label: family.code === "nutrition" ? "Intrants et provisions" : family.code === "hygiene" ? "Nettoyage" : family.label, icon: FAMILY_ICONS[family.code] })),
+  ...KQ_WAREHOUSE_OPTION_FAMILIES.filter(family => family.code !== "substrate" && family.code !== "water" && family.code !== "nutrition").map(family =>
+    ({ code: family.code, label: family.code === "hygiene" ? "Nettoyage" : family.label, icon: FAMILY_ICONS[family.code] })),
   { code: "drying", label: "Séchage", icon: Wind },
   { code: "storage", label: "Stockage", icon: Package },
   { code: "workshop", label: "Machines d’atelier", icon: Wrench },
@@ -76,8 +76,6 @@ function ProductMetrics({ product, modern, handling, owned }: { product: Product
       <div><dt>Emprise au sol</dt><dd>1 m²</dd></div>
       <div><dt>Portée sur la grille</dt><dd>{station.rangeM} m</dd></div>
       <div><dt>Surface desservie</dt><dd>Jusqu’à {station.capacityM2} m²</dd></div>
-      <div><dt>Volume préparé par zone</dt><dd>1 dose / m² servi</dd></div>
-      <div><dt>Validité du mélange</dt><dd>7 jours de jeu</dd></div>
     </dl>;
   }
 
@@ -168,7 +166,7 @@ export function KqWarehouseShop({
   const legacyReserve = zoneDevices ? [...(reserve ?? [])].filter(([code, quantity]) =>
     quantity > 0 && isKqWarehouseLegacyZoneOption(code) && getKqWarehouseOption(code)?.family === department) : [];
   const products: Product[] = [
-    ...KQ_WAREHOUSE_OPTIONS.filter(option => option.family === department && option.family !== "security" && option.family !== "nutrition"
+    ...KQ_WAREHOUSE_OPTIONS.filter(option => option.family === department && option.family !== "security" && option.family !== "nutrition" && option.family !== "water"
       && (option.family !== "hygiene" || isKqWarehouseStationCode(option.code))),
     ...KQ_WAREHOUSE_CATALOG.filter(device => device.purchasable !== false
       && (device.kind === department && (device.kind === "lighting" || device.kind === "air" || !!device.zoneLayout)
@@ -208,7 +206,7 @@ export function KqWarehouseShop({
         </button>)}
       </div>}
       <section ref={content} className={styles.content} role={cameraPlacement ? undefined : "tabpanel"} id={`${id}-products`} aria-labelledby={cameraPlacement ? undefined : `${id}-${department}`}>
-        {open && (department === "nutrition" || department === "hygiene" || department === "water") && <KqWarehouseSupplies section={department} initialCode={targetedCode} layout={installedState} onPaid={onPaid} />}
+        {open && department === "hygiene" && <KqWarehouseSupplies initialCode={targetedCode} onPaid={onPaid} />}
         {open && department === "security" && <KqWarehouseSecurity onChanged={onPaid} onPlacementChange={setCameraPlacement} />}
         {zoneDevices && <details className={styles.fittingCosts}><summary>Comment se calcule le devis ?</summary>
           <p>Choisis une zone sur le plan. Le devis compte les appareils entiers nécessaires à sa surface et utilise d’abord la réserve. La préparation du sol coûte {formatKqCash(KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2)}/m² supplémentaire à aménager.</p>
@@ -257,7 +255,6 @@ export function KqWarehouseShop({
             {!isModule && product.kind === "lighting" && <p className={styles.usage}>Les lampes se placent en rangées au-dessus de toute la zone. Le devis ajuste leur nombre à sa surface.</p>}
             {!isModule && product.kind === "air" && <p className={styles.usage}>Au sol, l’extracteur aspire l’air autour de lui. Sur un mur ou une cloison, il aspire du côté choisi. Les flèches suivent l’air jusqu’à la bouche.</p>}
             {isAirlock && <p className={styles.usage}>Place le sas au seuil de la porte sud. Il protège chaque nouvelle culture dès le semis, même sans nettoyage.</p>}
-            {station?.code === "SIM-WATER-03" && <p className={styles.usage}>À installer sur une case libre. Les cloisons arrêtent la portée. Un module local de la même famille équipe sa zone en priorité.</p>}
             {!isModule && (product.zoneLayout || product.kind === "climate") && <p className={styles.usage}>{product.specification}</p>}
             {handlingCode ? <p className={styles.stock} data-warehouse-shop-owned={handlingOwned ? product.code : undefined}>
               {location ? `${handlingOwned ? "Possédé" : "Au devis"} · colonne ${location.x + 1}, ligne ${location.y + 1}` : handlingOwned ? "Possédé · à placer" : legacyHandling ? "L’ancienne installation reste active jusqu’à la fin du cycle." : "1 case libre · sans frais de pose"}

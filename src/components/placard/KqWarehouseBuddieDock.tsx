@@ -6,9 +6,11 @@ import { createPortal } from "react-dom";
 import { BuddieCard } from "@/components/lottery/BuddieCard";
 import { KQ_BUDDIES, type KqBuddie } from "@/lib/kanab-quest-game";
 import { getKqBuddieRotationRemaining } from "@/lib/kanab-quest-buddie-rotation";
-import type { KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
+import type { KqWarehouseState, KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
+import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import type { KqWarehouseBuddies, KqWarehouseCultureSummary } from "./KqWarehouseCulture";
 import { KqBuddieVarietyPopover } from "./KqBuddieVarietyPopover";
+import { getKqBuddieSelectionContext } from "./KqBuddieCultivationStats";
 import styles from "./KqWarehouseBuddieDock.module.css";
 
 export type KqWarehouseBuddiePoint = { x: number; y: number };
@@ -20,6 +22,9 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedCode?: string | null;
+  previewZoneId?: string;
+  plantedOn?: string;
+  warehouse?: KqWarehouseState;
   onPick: (code: string | null) => void;
   /** Viewport coordinates, identical to PointerEvent.clientX/clientY. */
   onDragPoint: (point: KqWarehouseBuddiePoint | null) => void;
@@ -39,7 +44,7 @@ function Artwork({ buddie }: { buddie: KqBuddie }) {
   return <BuddieCard code={buddie.code} name={buddie.name} rarity={buddie.rarity} cardNumber={buddie.cardNumber} sizes="88px" />;
 }
 
-export function KqWarehouseBuddieDock({ buddies, runs, zones, disabled, open, onOpenChange, selectedCode = null, onPick, onDragPoint, onDrop }: Props) {
+export function KqWarehouseBuddieDock({ buddies, runs, zones, disabled, open, onOpenChange, selectedCode = null, previewZoneId, plantedOn, warehouse, onPick, onDragPoint, onDrop }: Props) {
   const id = useId();
   const dock = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -55,6 +60,9 @@ export function KqWarehouseBuddieDock({ buddies, runs, zones, disabled, open, on
   const owned = KQ_BUDDIES.filter(buddie => buddies?.ownedBuddieCodes.includes(buddie.code));
   const draggedBuddie = ghost ? KQ_BUDDIES.find(buddie => buddie.code === ghost.code) : undefined;
   const inspectedBuddie = open && inspected ? owned.find(buddie => buddie.code === inspected.code) : undefined;
+  const cultivationContext = inspectedBuddie && warehouse && plantedOn && previewZoneId
+    ? getKqBuddieSelectionContext(warehouse, previewZoneId, plantedOn, getKqZoneIdentity(warehouse, previewZoneId)?.label ?? "Zone sélectionnée")
+    : undefined;
   const inspectedRotation = inspectedBuddie ? getKqBuddieRotationRemaining(inspectedBuddie.code, buddies?.buddieRotation?.recentBuddieCodes ?? []) : 0;
   const inspectedUnavailable = disabled ? "Le placement est indisponible pour le moment."
     : runs.some(run => run.buddieCode === inspectedBuddie?.code) ? "Ce Buddie est déjà en culture."
@@ -245,7 +253,7 @@ export function KqWarehouseBuddieDock({ buddies, runs, zones, disabled, open, on
     </div>
     </>}
     </div>
-    {inspectedBuddie && inspected && dock.current && <KqBuddieVarietyPopover key={inspectedBuddie.code} id={`${id}-variety`} buddie={inspectedBuddie} anchor={dock.current} trigger={inspected.trigger} onClose={() => setInspected(null)} unavailableReason={inspectedUnavailable} chooseLabel="Placer ce Buddie" onChoose={() => onPick(inspectedBuddie.code)} />}
+    {inspectedBuddie && inspected && dock.current && <KqBuddieVarietyPopover key={inspectedBuddie.code} id={`${id}-variety`} buddie={inspectedBuddie} anchor={dock.current} trigger={inspected.trigger} cultivationContext={cultivationContext} onClose={() => setInspected(null)} unavailableReason={inspectedUnavailable} chooseLabel="Placer ce Buddie" onChoose={() => onPick(inspectedBuddie.code)} />}
     {ghost && draggedBuddie && typeof document !== "undefined" ? createPortal(<div className={styles.ghost} data-warehouse-buddie-ghost={ghost.code} aria-hidden="true" style={{ left: Math.max(8, Math.min(ghost.point.x + 16, window.innerWidth - 96)), top: Math.max(8, ghost.point.y - 144) }}><Artwork buddie={draggedBuddie} /></div>, document.fullscreenElement ?? document.body) : null}
   </section>;
 }

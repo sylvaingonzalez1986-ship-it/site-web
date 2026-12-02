@@ -4,7 +4,9 @@ import { addContactShadows, createStationHalo } from "./building-station-feedbac
 import { addBuildingWallPrint } from "./building-wall-prints";
 import { createInteriorObjectArt, createInteriorRoomArt, disposeInteriorArt } from "./interior-art";
 import type { InteriorRoom } from "./interior-types";
-import { VILLAGE_LIGHT } from "./village-lighting";
+import { sampleVillageLighting, VILLAGE_LIGHT } from "./village-lighting";
+import type { VillageCalendar } from "./village-calendar";
+import { getVillageWindowFoliage } from "./village-seasons";
 import { createVillageLoic } from "./village-loic";
 import type { VillageNpcRig } from "./village-npc-types";
 
@@ -21,6 +23,7 @@ type BuildingIsometricRenderer = {
   activate: (id: string) => void;
   setMotion: (enabled: boolean) => void;
   setNight: (night: boolean) => void;
+  setOutside: (calendar: VillageCalendar | null) => void;
 };
 
 const ROOM_GESTURES: Partial<Record<InteriorRoom["id"], { pivot: string; pitch: number; yaw: number; hand: number; rest: number }>> = {
@@ -68,6 +71,8 @@ export function createBuildingIsometricRenderer(
 ): BuildingIsometricRenderer {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
   const model = new THREE.Group();
+  let windowCrown: THREE.Object3D | undefined;
+  const crownPaints: THREE.MeshStandardMaterial[] = [];
   const scene = new THREE.Scene();
   const key = new THREE.DirectionalLight(VILLAGE_LIGHT.key.color, VILLAGE_LIGHT.key.power);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
@@ -93,6 +98,13 @@ export function createBuildingIsometricRenderer(
 
     scene.add(model);
     model.add(createInteriorRoomArt(room, { cutaway: true }));
+    windowCrown = model.getObjectByName("window-headland-foliage");
+    windowCrown?.traverse(child => {
+      if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial) {
+        child.material = child.material.clone();
+        crownPaints.push(child.material);
+      }
+    });
     if (room.id === "missions") {
       guide = createVillageLoic();
       guide.object.name = "daytime-resident";
@@ -404,6 +416,20 @@ export function createBuildingIsometricRenderer(
 
   return {
     activate,
+    setOutside(calendar) {
+      if (disposed || !calendar) return;
+      const palette = sampleVillageLighting(calendar.minuteOfDay, calendar.landscapeMonth, calendar.weather);
+      key.color.copy(palette.key.color);
+      if (windowCrown) {
+        const view = getVillageWindowFoliage(calendar.landscapeMonth);
+        windowCrown.scale.setScalar(view.size);
+        windowCrown.visible = view.size > .035;
+        crownPaints.forEach(material => material.color.copy(view.color));
+      }
+      canvas.dataset.outdoorWeather = calendar.weather;
+      canvas.dataset.outdoorSeason = calendar.season;
+      invalidate();
+    },
     setNight(value) {
       if (night === value || disposed) return;
       night = value;

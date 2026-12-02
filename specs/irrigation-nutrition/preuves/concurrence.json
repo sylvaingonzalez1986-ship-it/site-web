@@ -1,0 +1,112 @@
+{
+  "database": "PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit",
+  "cases": [
+    {
+      "name": "Même ordre de nutrition en double",
+      "blockingPid": 20276,
+      "waitingPid": 31508,
+      "blocked": true,
+      "rejection": null
+    },
+    {
+      "name": "Liquidation simultanée de la nutrition",
+      "blockingPid": 20276,
+      "waitingPid": 31508,
+      "blocked": true,
+      "rejection": null
+    },
+    {
+      "name": "Deux onglets confirment le même achat de lignes",
+      "blockingPid": 20276,
+      "waitingPid": 31508,
+      "blocked": true,
+      "rejection": null
+    },
+    {
+      "name": "Deux devis distincts lisent le même stock de lignes",
+      "blockingPid": 20276,
+      "waitingPid": 31508,
+      "blocked": true,
+      "rejection": "kq_irrigation_line_stock_changed"
+    },
+    {
+      "name": "Même affectation salariée depuis deux onglets",
+      "blockingPid": 20276,
+      "waitingPid": 31508,
+      "blocked": true,
+      "rejection": null
+    },
+    {
+      "name": "Mutation différente avec la même clé",
+      "blockingPid": 20276,
+      "waitingPid": 31508,
+      "blocked": true,
+      "rejection": "kq_care_order_conflict"
+    },
+    {
+      "name": "Concurrence entre deux commandes pour la dernière dose",
+      "blockingPid": 20276,
+      "waitingPid": 31508,
+      "blocked": true,
+      "rejection": "kq_care_order_quote_changed"
+    },
+    {
+      "name": "Le nettoyage démarre avant l’arrosage",
+      "blockingPid": 20276,
+      "waitingPid": 31508,
+      "blocked": true,
+      "rejection": null
+    },
+    {
+      "name": "L’arrosage démarre avant le nettoyage",
+      "blockingPid": 20276,
+      "waitingPid": 31508,
+      "blocked": true,
+      "rejection": "kq_preparation_clean_running"
+    }
+  ],
+  "reserve": {
+    "afterBooking": {
+      "stock": 2,
+      "free": 1,
+      "held": 1,
+      "receipts": 1,
+      "missions": 1
+    },
+    "afterSettlement": {
+      "stock": 1,
+      "free": 1,
+      "debits": 1,
+      "runDoses": 1
+    },
+    "lastDose": {
+      "stock": 1,
+      "free": 0,
+      "held": 1,
+      "receipts": 1,
+      "missions": 1
+    }
+  },
+  "checkedAt": "2026-12-01T18:24:21.503Z",
+  "rootVolume": {
+    "afterOneHour": [
+      66.95,
+      68,
+      68.7
+    ]
+  },
+  "actorExclusion": {
+    "cleaningFirst": {
+      "wateringWhileCleaning": "queued",
+      "hoursWhileCleaning": 0.5,
+      "wateringStartsAtCleaningEnd": true,
+      "hoursAfterWateringStarts": 1
+    },
+    "wateringFirst": {
+      "extraHoursCharged": 0,
+      "cleaningReceipts": 0,
+      "cleaningBookings": 0
+    },
+    "clock": "Cleaning end is advanced in the fixture to check resumption; booking and charging use the production SQL functions."
+  }
+}

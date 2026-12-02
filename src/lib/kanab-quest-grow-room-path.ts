@@ -92,6 +92,36 @@ export function createGrowRoomPaths(layout: WarehouseSpatialLayout) {
     return { queue, parent, steps };
   }
 
+  function shorten(from: GrowPoint, path: GrowPoint[]) {
+    const points: GrowPoint[] = [];
+    let anchor = from;
+    for (let i = 0; i < path.length;) {
+      let furthest = path.length - 1;
+      while (furthest > i && !canWalk(anchor, path[furthest])) furthest--;
+      anchor = path[furthest];
+      points.push(anchor);
+      i = furthest + 1;
+    }
+    return points;
+  }
+
+  function routeToEntry(from: GrowPoint) {
+    if (canWalk(from, layout.entry)) return [layout.entry];
+    const { queue, parent, steps } = reachableFrom(from);
+    let end = -1, best = Infinity;
+    for (const i of queue) {
+      const gap = distance(nodes[i], layout.entry);
+      if (gap <= .8 && steps[i] + gap < best && canWalk(nodes[i], layout.entry)) {
+        end = i;
+        best = steps[i] + gap;
+      }
+    }
+    if (end < 0) return null;
+    const path = [layout.entry];
+    for (let i = end; i >= 0; i = parent[i]) path.push(nodes[i]);
+    return shorten(from, path.reverse());
+  }
+
   /** Stand inside the room on an aisle connected to the south doorway. */
   function indoorStart(): GrowPoint {
     const preferred = { x: layout.entry.x, z: layout.depth / 2 - 2 };
@@ -151,16 +181,7 @@ export function createGrowRoomPaths(layout: WarehouseSpatialLayout) {
     const path: GrowPoint[] = [goal];
     for (let i = end; i >= 0; i = parent[i]) path.push(nodes[i]);
     path.reverse();
-    const points: GrowPoint[] = [];
-    let anchor = from;
-    for (let i = 0; i < path.length;) {
-      let furthest = path.length - 1;
-      while (furthest > i && !canWalk(anchor, path[furthest])) furthest--;
-      anchor = path[furthest];
-      points.push(anchor);
-      i = furthest + 1;
-    }
-    return { points, yaw: facing(goal) };
+    return { points: shorten(from, path), yaw: facing(goal) };
   }
   /** Choose a nearby stretch of aisle with room for the whole broom stroke. */
   function sweep(from: GrowPoint) {
@@ -191,5 +212,5 @@ export function createGrowRoomPaths(layout: WarehouseSpatialLayout) {
     }
     return goal;
   }
-  return { canWalk, indoorStart, route, sweep };
+  return { canWalk, indoorStart, route, routeToEntry, sweep };
 }

@@ -42,6 +42,12 @@ export function GrowRoomDefinitions({ id }: { id: string }) {
     <pattern id={id+"-timber"} width="48" height="9" patternUnits="userSpaceOnUse">
       <rect width="48" height="9" fill="#b98759"/><path d="M0 2q12-1 21 .5T48 2M8 7q7-2 13-1m5-2 6 .3" strokeWidth=".65" stroke="#7c6247" fill="none"/>
     </pattern>
+    <CropDefinitions id={id} />
+  </defs>;
+}
+
+function CropDefinitions({ id }: { id: string }) {
+  return <>
     <g id={id+"-leaf"} strokeLinejoin="round">
       <path d="M0 0Q4-5 8-6l-1 2 5-3-1 2 5-2-1 2 6-1q-2 5-6 7l1-2-5 3 .4-2Q5 3 0 0Z" fill="var(--leaf)" stroke="#315744" strokeWidth=".8"/>
       <path d="M1 0q9-.6 19-6" stroke="#cadb92" strokeWidth=".6" fill="none"/>
@@ -50,7 +56,7 @@ export function GrowRoomDefinitions({ id }: { id: string }) {
       <path d="M0 1q-5-1-4-5-3-1-1-4-1-3 2-4 0-3 2-4 4 2 3 5 3 0 2 4 3 4 0 6Z" fill="var(--bud)"/>
       <path d="m-3-5 3-2m-2-2 2-2m.2 8 2-2" stroke="#f4c981" fill="none"/>
     </g>
-  </defs>;
+  </>;
 }
 
 export function GrowRoomShell({ id, left, width, count }: { id: string; left: number; width: number; count: number }) {
@@ -155,6 +161,18 @@ function Pot({ x, z, support }: { x: number; z: number; support?: string }) {
     <ellipse cy="-12" rx="10" ry="3.6" fill={support ? "#819886" : "#d89462"}/>
     <ellipse cy="-12" rx="7.7" ry="2" fill="#594738" stroke="none"/>
   </g>;
+}
+
+export function GrowRoomCropPreview({ id, zone, className }: { id: string; zone: KqGrowRoomZone; className?: string }) {
+  const stage = plantStage(zone);
+  if (typeof stage !== "number" || stage === 5) return null;
+  const [x, y] = point(0, 0, 29);
+  return <svg viewBox="-32 125 64 79" className={className} aria-hidden="true"
+    style={{ "--leaf": "#78a467", "--bud": "#d2ab73" } as CSSProperties}>
+    <defs><CropDefinitions id={id} /></defs>
+    <Pot x={0} z={0} support={zone.supportCode} />
+    <g transform={`translate(${x} ${y})`}><Plant id={id} stage={stage} variant={plantSeed(zone.variety || zone.id) % 17} /></g>
+  </svg>;
 }
 
 function DryingRail({ id, complete }: { id: string; complete: boolean }) {

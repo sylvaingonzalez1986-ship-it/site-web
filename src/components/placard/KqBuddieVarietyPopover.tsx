@@ -3,25 +3,29 @@
 import { Sprout, X } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { BuddieCard } from "@/components/lottery/BuddieCard";
 import { getKqBuddieVariety } from "@/lib/kanab-quest-buddie-varieties";
 import type { KqBuddie } from "@/lib/kanab-quest-game";
 import { rarityLabels } from "@/lib/lottery-card-ui";
 import { KqBuddieFlavors } from "./KqBuddieFlavors";
+import { KqBuddieCultivationStats, type KqBuddieSelectionContext } from "./KqBuddieCultivationStats";
 import styles from "./KqBuddieVarietyPopover.module.css";
 
 type Props = {
   id: string;
   buddie: KqBuddie;
+  imageUrl?: string;
   anchor: HTMLElement;
   trigger: HTMLElement;
   onClose: () => void;
   onChoose?: () => void;
   chooseLabel?: string;
   unavailableReason?: string;
+  cultivationContext?: KqBuddieSelectionContext;
 };
 
 /** A non-modal reading card. The carousel remains usable underneath it. */
-export function KqBuddieVarietyPopover({ id, buddie, anchor, trigger, onClose, onChoose, chooseLabel = "Choisir ce Buddie", unavailableReason }: Props) {
+export function KqBuddieVarietyPopover({ id, buddie, imageUrl, anchor, trigger, onClose, onChoose, chooseLabel = "Choisir ce Buddie", unavailableReason, cultivationContext }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const closeCallback = useRef(onClose);
@@ -33,22 +37,6 @@ export function KqBuddieVarietyPopover({ id, buddie, anchor, trigger, onClose, o
     const element = panel.current;
     if (!element) return;
 
-    // A scrolled preparation carousel may be at the very top of the screen.
-    // Reveal a little space above it without locking page or fullscreen scrolling.
-    const desiredSpace = Math.min(520, window.innerHeight * .65);
-    if (anchor.getBoundingClientRect().top < desiredSpace) {
-      let parent = anchor.parentElement;
-      while (parent && anchor.getBoundingClientRect().top < desiredSpace) {
-        if (parent.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(parent).overflowY)) {
-          parent.scrollBy({ top: anchor.getBoundingClientRect().top - desiredSpace, behavior: "instant" });
-        }
-        parent = parent.parentElement;
-      }
-      if (anchor.getBoundingClientRect().top < desiredSpace && window.scrollY > 0) {
-        window.scrollBy({ top: anchor.getBoundingClientRect().top - desiredSpace, behavior: "instant" });
-      }
-    }
-
     const place = () => {
       if (!anchor.isConnected || !trigger.isConnected) { closeCallback.current(); return; }
       const viewport = window.visualViewport;
@@ -58,12 +46,16 @@ export function KqBuddieVarietyPopover({ id, buddie, anchor, trigger, onClose, o
       const viewportHeight = viewport?.height ?? window.innerHeight;
       const bounds = anchor.getBoundingClientRect();
       const width = Math.min(490, viewportWidth - 16);
-      const bottom = Math.min(bounds.top - 8, viewportTop + viewportHeight - 8);
+      const viewportBottom = viewportTop + viewportHeight - 8;
+      const anchorBottom = Math.min(bounds.top - 8, viewportBottom);
+      const bottomSheet = viewportWidth <= 600 || anchorBottom - viewportTop < 350;
+      const bottom = bottomSheet ? viewportBottom : anchorBottom;
       const availableHeight = Math.max(80, bottom - viewportTop - 8);
       element.style.width = `${width}px`;
       element.style.maxHeight = `${Math.min(580, availableHeight)}px`;
       element.dataset.compactHeight = String(availableHeight < 230);
-      element.style.left = `${Math.max(viewportLeft + 8, Math.min(bounds.left + bounds.width / 2 - width / 2, viewportLeft + viewportWidth - width - 8))}px`;
+      const targetLeft = bottomSheet ? viewportLeft + (viewportWidth - width) / 2 : bounds.left + (bounds.width - width) / 2;
+      element.style.left = `${Math.max(viewportLeft + 8, Math.min(targetLeft, viewportLeft + viewportWidth - width - 8))}px`;
       element.style.top = `${Math.max(viewportTop + 8, bottom - element.getBoundingClientRect().height)}px`;
       element.style.visibility = "visible";
     };
@@ -115,13 +107,19 @@ export function KqBuddieVarietyPopover({ id, buddie, anchor, trigger, onClose, o
 
   return createPortal(<div ref={panel} id={id} popover="manual" role="dialog" aria-labelledby={`${id}-title`} className={styles.popover} data-buddie-variety-popover={buddie.code}>
     <header className={styles.header}>
+      <div className={styles.portrait} aria-hidden="true"><BuddieCard code={buddie.code} name={buddie.name}
+        rarity={buddie.rarity} cardNumber={buddie.cardNumber} imageUrl={imageUrl} sizes="64px" /></div>
       <div><span className={styles.eyebrow}>{rarityLabels[buddie.rarity]}</span><h3 id={`${id}-title`}>{buddie.name}</h3></div>
       <button ref={closeButton} type="button" className={styles.close} data-buddie-variety-close aria-label={`Fermer la fiche de ${buddie.name}`} onClick={close}><X size={20} aria-hidden="true" /></button>
     </header>
     <div className={styles.body}>
+      <KqBuddieCultivationStats code={buddie.code} context={cultivationContext} detailed />
+      <details className={styles.collectionDetails}>
+        <summary>Collection et histoire</summary>
       <section className={styles.flavors} aria-label="Les goûts du Buddie">
         <KqBuddieFlavors varietyCode={buddie.code} compact />
       </section>
+      <p>{buddie.ability}</p>
       {variety ? <>
         <section className={styles.story}><h4>Histoire</h4><p>{variety.history}</p></section>
         {(variety.origin || variety.lineage) && <dl className={styles.origins}>
@@ -129,6 +127,7 @@ export function KqBuddieVarietyPopover({ id, buddie, anchor, trigger, onClose, o
           {variety.lineage && <div><dt>Généalogie</dt><dd>{variety.lineage}</dd></div>}
         </dl>}
       </> : null}
+      </details>
     </div>
     <footer className={styles.footer}>
       {unavailableReason ? <p>{unavailableReason}</p> : onChoose && <button type="button" data-buddie-variety-choose onClick={() => { close(); onChoose(); }}><Sprout size={18} aria-hidden="true" />{chooseLabel}</button>}

@@ -172,7 +172,7 @@ export async function purchaseKqRemoteCareProduct(input: { productCode: string; 
   }));
 }
 
-export async function applyKqRemoteCare(runId: string, input: { productCode?: string; action?: "basic"; basicPriceCents?: number; target?: KqCareSector; requestKey: string; expectedUpdatedAt?: string }, request: typeof fetch = fetch) {
+export async function applyKqRemoteCare(runId: string, input: { productCode?: string; action?: "basic"; basicPriceCents?: number; target?: KqCareSector; confirmedFocus?: true; requestKey: string; expectedUpdatedAt?: string }, request: typeof fetch = fetch) {
   return readKqResponse<{ state: KqGameState; updatedAt: string; cashCents: number; chargedCents: number; inventory: KqCareInventory; replayed: boolean }>(await request(`/api/admin/placard/runs/${encodeURIComponent(runId)}/care`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input),
   }));
@@ -189,7 +189,7 @@ export async function startKqRemoteRun(
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input),
   });
-  return readKqResponse<{ runId: string; state: KqGameState; burnReceipt: KqApiBurnReceipt | null; freeSubstrate: boolean; cultureTokenBalance: number; buddieRotation: KqBuddieRotation; replayed?: boolean }>(response);
+  return readKqResponse<{ runId: string; state: KqGameState; burnReceipt: KqApiBurnReceipt | null; freeSubstrate: boolean; cultureTokenBalance: number; buddieRotation: KqBuddieRotation; replayed?: boolean; serverNow?: string }>(response);
 }
 
 export type KqRemoteActiveRun = {
@@ -203,7 +203,7 @@ export async function getKqRemoteActiveRun(request: typeof fetch = fetch, select
   if (selection.runId !== undefined) query.set("runId", selection.runId);
   if (selection.zoneId !== undefined) query.set("zoneId", selection.zoneId);
   const response = await request(`/api/admin/placard/runs${query.size ? `?${query}` : ""}`, { cache: "no-store" });
-  return readKqResponse<{ activeRun: KqRemoteActiveRun | null; activeRuns: KqRemoteActiveRun[] }>(response);
+  return readKqResponse<{ activeRun: KqRemoteActiveRun | null; activeRuns: KqRemoteActiveRun[]; serverNow?: string; businessStartedAt?: string | null }>(response);
 }
 
 export async function getKqRemoteFlowers(request: typeof fetch = fetch) {
@@ -328,10 +328,11 @@ export async function applyKqRemoteAction(
   options: { expectedStageIndex?: number; workChoice?: KqCultureWorkChoice } = {},
 ) {
   const response = await request(`/api/admin/placard/runs/${encodeURIComponent(runId)}/actions`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, ...(action === "roll" ? options : {}) }),
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, ...options }),
   });
   return readKqResponse<{
     state: KqGameState;
+    serverNow?: string;
     cultureWork?: KqCultureWorkQuote;
     replayed?: boolean;
     persistedFlower: null | { id: string; status: string; createdAt: string };
@@ -344,11 +345,12 @@ export async function swapKqRemoteHeritageCard(
   handIndex: number,
   reserveIndex: number,
   request: typeof fetch = fetch,
+  expectedStageIndex?: number,
 ) {
   const response = await request(`/api/admin/placard/runs/${encodeURIComponent(runId)}/actions`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action: "heritage-swap", handIndex, reserveIndex }),
+    body: JSON.stringify({ action: "heritage-swap", handIndex, reserveIndex, expectedStageIndex }),
   });
   return readKqResponse<{ state: KqGameState; persistedFlower: null }>(response);
 }

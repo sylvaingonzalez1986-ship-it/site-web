@@ -1,0 +1,163 @@
+{
+  "passed": true,
+  "renderer": "Chromium SwiftShader",
+  "browser": "Chrome/158.0.8127.37",
+  "viewports": [
+    [
+      1280,
+      800
+    ],
+    [
+      320,
+      680
+    ],
+    [
+      844,
+      390
+    ]
+  ],
+  "scenarios": [
+    [
+      "printemps",
+      106,
+      720,
+      "spring",
+      "day"
+    ],
+    [
+      "ete",
+      198,
+      720,
+      "summer",
+      "day"
+    ],
+    [
+      "automne",
+      290,
+      720,
+      "autumn",
+      "day"
+    ],
+    [
+      "hiver",
+      16,
+      720,
+      "winter",
+      "day"
+    ],
+    [
+      "aube",
+      198,
+      390,
+      "summer",
+      "dawn"
+    ],
+    [
+      "soir",
+      198,
+      1170,
+      "summer",
+      "dusk"
+    ],
+    [
+      "nuit",
+      198,
+      1380,
+      "summer",
+      "night"
+    ]
+  ],
+  "midnight": true,
+  "seasonChange": true,
+  "transitionDifferences": [
+    {
+      "adjacent": 0.3371472448057814,
+      "full": 5.426989159891599
+    },
+    {
+      "adjacent": 0.42502439024390243,
+      "full": 6.77287172538392
+    }
+  ],
+  "rainDifference": 15.030329719963866,
+  "indoorWeatherSync": true,
+  "reload": true,
+  "longAbsence": true,
+  "sameCanvas": true,
+  "keyboardAtNight": true,
+  "reducedMotion": true,
+  "dayColor": [
+    156.44907407407408,
+    156.69675925925927,
+    134.4814814814815
+  ],
+  "nightColor": [
+    67.10185185185185,
+    83.19907407407408,
+    86.38194444444444
+  ],
+  "restoredColor": [
+    66.61342592592592,
+    82.55555555555556,
+    85.50231481481481
+  ],
+  "metrics": {
+    "frames": [
+      {
+        "intervalMs": 33.5,
+        "submitMs": 3.5
+      },
+      {
+        "intervalMs": 33.9,
+        "submitMs": 4.7
+      },
+      {
+        "intervalMs": 32.9,
+        "submitMs": 12
+      },
+      {
+        "intervalMs": 33.5,
+        "submitMs": 3.6
+      },
+      {
+        "intervalMs": 33.1,
+        "submitMs": 3.7
+      },
+      {
+        "intervalMs": 33.3,
+        "submitMs": 3.5
+      },
+      {
+        "intervalMs": 33.3,
+        "submitMs": 3.2
+      },
+      {
+        "intervalMs": 33.6,
+        "submitMs": 3.5
+      },
+      {
+        "intervalMs": 33,
+        "submitMs": 4.1
+      },
+      {
+        "intervalMs": 33.9,
+        "submitMs": 4
+      },
+      {
+        "intervalMs": 33,
+        "submitMs": 3.2
+      },
+      {
+        "intervalMs": 33,
+        "submitMs": 3.2
+      }
+    ],
+    "drawCalls": 219,
+    "triangles": 511825,
+    "geometries": 204,
+    "textures": 9,
+    "dpr": 1
+  },
+  "writes": [],
+  "errors": []
+}

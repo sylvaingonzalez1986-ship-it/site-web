@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { KqBarChart } from "./KqVisuals";
 import { KqHelpDashboard, KqHelpGrid } from "./KqHelpDashboard";
@@ -7,7 +7,7 @@ import type { KqHarvestMarketSection } from "@/lib/kanab-quest-harvests";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Bell, Check, CircleAlert, Clock3, Droplets, Fan, FlaskConical, Gauge, Link2, LoaderCircle, Move, Package, Redo2, RefreshCw, RotateCw, Ruler, Save, Scissors, ShoppingBag, Sprout, Trash2, Undo2, Wrench, X, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, Check, CircleAlert, Droplets, Fan, FlaskConical, Gauge, LoaderCircle, Move, Package, Redo2, RefreshCw, RotateCw, Ruler, Save, Scissors, ShoppingBag, Sprout, Trash2, Undo2, Wrench, X, Zap } from "lucide-react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { AppDialog, useDialogNavigation } from "@/components/ui/AppDialog";
 import { navigateWithDraftGuard, registerNavigationGuard } from "@/lib/navigation-guard";
@@ -34,21 +34,24 @@ import { KqWarehouseEntry } from "./KqWarehouseEntry";
 import type { KqGrowRoomWarehouseEditor } from "./KqGrowRoom";
 import { KqWarehouseCultureRoom } from "./KqWarehouseCultureRoom";
 import { KqWarehouseCareOrders, type WarehouseCareTarget } from "./KqWarehouseCareOrders";
-import type { KqWarehouseCareNeed, KqWarehouseCareProgram } from "@/lib/kanab-quest-warehouse-care";
+import { useWarehouseCareOrders } from "./useWarehouseCareOrders";
 import type { KqGrowRoomEvent } from "./KqGrowRoomModel";
 import { KqWarehouseCellMenu } from "./KqWarehouseCellMenu";
 import type { KqContextAction, KqContextSelection } from "./KqContextArc";
-import { KqWarehouseStationLinks } from "./KqWarehouseStationLinks";
 import { KqWorkshopTrimDesk } from "./KqWorkshopTrimDesk";
 import { KqWarehousePostHarvest } from "./KqWarehousePostHarvest";
 import { KqHarvestStorage } from "./KqHarvestStorage";
 import { KqEquipmentCatalogModal } from "./KqEquipmentCatalogModal";
 import { KqWarehouseCoverageDetails, type WarehouseCoverageSelection } from "./KqWarehouseCoverageDetails";
-import { KqWarehouseCleaningPanel, KqWarehouseDraftMixture, KqWarehouseInputsPanel, KqWarehouseIrrigationPanel } from "./KqWarehouseSupplies";
+import { KqWarehouseCleaningPanel } from "./KqWarehouseSupplies";
 import { useWarehousePreparations } from "./useWarehousePreparations";
 import KqWarehouseSecurity from "./KqWarehouseSecurity";
 import type { KqWarehouseSecuritySnapshot } from "@/lib/kanab-quest-warehouse-security";
-import { getKqBusinessClock, KQ_GAME_DAY_MS } from "@/lib/kanab-quest-business";
+import { getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
+import { getKqBuddieSelectionContext } from "./KqBuddieCultivationStats";
+import { KqFarmAgenda } from "./KqFarmAgenda";
+import { KqWarehouseDiceQueue } from "./KqWarehouseDiceQueue";
+import { KQ_GAME_DAY_MS } from "@/lib/kanab-quest-business";
 import { KqChapterHeading } from "./KqChapterHeading";
 import { KqProgressMeter } from "./KqVisuals";
 import { WarehouseMetrics, WarehouseModules, WarehousePriorities, WarehouseProduction, WarehouseSurface, type KqWarehouseAlert, type KqWarehouseFloorModule, type KqWarehouseModule } from "./KqWarehousePilotage";
@@ -73,6 +76,8 @@ import board from "./KqWarehousePilotage.module.css";
 
 type Room = "culture" | "drying" | "processing" | "storage";
 export type KqWarehouseViewSnapshot = {
+  businessStartedAt?: string | null;
+  serverNow?: string;
   state: KqWarehouseState;
   revision: number;
   cashCents: number;
@@ -116,8 +121,8 @@ function ZoneDialogAction({ onClick, children, disabled, action, className, leav
   return <button type="button" className={className} disabled={disabled} data-warehouse-zone-action={action} onClick={() => leave ? navigate(onClick) : onClick()}>{children}</button>;
 }
 
-export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, initialEmployeeId, initialEquipmentCode, initialZoneId, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onClose, onReturnToVillage, contextNavigation }: {
-  embedded?: boolean; draftOwnerId?: string; initialSection?: "equipment" | "storage" | "processing"; initialWorkshopTab?: "trim" | "machines"; initialFlowerId?: string; initialEmployeeId?: string; initialEquipmentCode?: string | null; initialZoneId?: string | null; initialShopOpen?: boolean; initialStorageEquipmentOpen?: boolean; onClose: () => void;
+export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onClose, onReturnToVillage, contextNavigation }: {
+  embedded?: boolean; draftOwnerId?: string; initialSection?: "equipment" | "storage" | "processing" | "irrigation" | "drying"; initialWorkshopTab?: "trim" | "machines"; initialFlowerId?: string; initialEmployeeId?: string; initialEquipmentCode?: string | null; initialZoneId?: string | null; initialCareOverview?: boolean; initialShopOpen?: boolean; initialStorageEquipmentOpen?: boolean; onClose: () => void;
   draftStore?: { read: (revision: number) => KqWarehouseState | null; write: (state: KqWarehouseState) => void };
   initialShopDepartment?: KqWarehouseDepartment;
   onOpenCulture?: (href: string) => void;
@@ -131,12 +136,15 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   const router = useRouter();
   const id = useId().replaceAll(":", "");
   const initialTarget = getKqWarehouseShopTarget(initialEquipmentCode);
+  const initialCare = initialSection === "irrigation" || initialShopDepartment === "water" || initialShopDepartment === "nutrition"
+    || initialTarget?.kind === "catalog" && (initialTarget.department === "water" || initialTarget.department === "nutrition")
+    || initialEquipmentCode?.startsWith("SIM-WATER-");
   const initialWorkshopCode = initialTarget?.kind === "workshop" ? initialTarget.code : undefined;
   const initialWorkshopShop = !!initialWorkshopCode;
   const initialDevice = initialEquipmentCode ? getKqWarehouseDevice(initialEquipmentCode) ?? KQ_WAREHOUSE_CATALOG.find(item => item.legacyCode === initialEquipmentCode) : undefined;
-  const [room, setRoom] = useState<Room>(initialSection === "storage" ? "storage" : initialSection === "processing" || initialWorkshopShop ? "processing" : initialDevice?.kind === "drying" ? "drying" : initialDevice?.room ?? "culture");
+  const [room, setRoom] = useState<Room>(initialSection === "drying" ? "drying" : initialSection === "storage" ? "storage" : initialSection === "processing" || initialWorkshopShop ? "processing" : initialDevice?.kind === "drying" ? "drying" : initialDevice?.room ?? "culture");
   const [workshopTab, setWorkshopTab] = useState<"trim" | "extracts" | "machines">(initialWorkshopShop ? "machines" : initialWorkshopTab);
-  const [floorModule, setFloorModule] = useState<KqWarehouseFloorModule>("production");
+  const [floorModule, setFloorModule] = useState<KqWarehouseFloorModule>(initialCare ? "irrigation" : "production");
   const activeModule: KqWarehouseModule = room === "culture" ? floorModule : room;
   const [productionView, setProductionView] = useState<"priorities" | "surface" | "timeline" | "selection">(initialZoneId ? "selection" : "priorities");
   const [storageFlowerId, setStorageFlowerId] = useState(initialFlowerId);
@@ -165,7 +173,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   const acceptWallet = useCallback((cashCents: number) => {
     if (Number.isSafeInteger(cashCents)) setSnapshot(current => current ? { ...current, cashCents } : current);
   }, []);
-  const operationsAvailable = !!snapshot && (!api.isTutorial || ["cleaning", "irrigation", "inputs"].includes(activeModule));
+  const operationsAvailable = !!snapshot && (!api.isTutorial || ["cleaning", "irrigation"].includes(activeModule));
   const preparations = useWarehousePreparations(acceptWallet, operationsAvailable);
   const [draftState, setDraftState] = useState<DraftHistory>({ past: [], present: null, future: [] });
   const draft = draftState.present;
@@ -189,10 +197,11 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   const [selectedId, setSelectedId] = useState<string | null>(initialZoneId ?? null);
   const [managing, setManaging] = useState<boolean | null>(null);
   const [roomEvent, setRoomEvent] = useState<KqGrowRoomEvent | null>(null);
-  const [careTarget, setCareTarget] = useState<WarehouseCareTarget | null>(null);
-  const [careEvent, setCareEvent] = useState<KqGrowRoomEvent | null>(null);
-  const [careNeeds, setCareNeeds] = useState<KqWarehouseCareNeed[]>([]);
-  const [carePrograms, setCarePrograms] = useState<KqWarehouseCareProgram[] | null>(null);
+  const [careTarget, setCareTarget] = useState<WarehouseCareTarget | null>(() => initialCare ? {
+    key: 0, zoneId: initialZoneId ?? undefined, section: initialTarget?.kind === "catalog" && initialTarget.department === "nutrition" ? "restock" : initialZoneId && !initialEquipmentCode ? initialCareOverview ? "object" : "manual" : "network",
+    productCode: initialEquipmentCode ?? undefined,
+  } : null);
+  const [centralPlacement, setCentralPlacement] = useState(false);
   const [zoneDialogId, setZoneDialogId] = useState<string | null>(null);
   const [zoneMenuId, setZoneMenuId] = useState<string | null>(null);
   const [zoneMenuPage, setZoneMenuPage] = useState<"actions" | "buddies" | "remove">("actions");
@@ -205,7 +214,6 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   const [sceneTarget, setSceneTarget] = useState<SceneTarget | null>(null);
   const [locateZone, setLocateZone] = useState<{ id: string; sequence: number } | null>(null);
   const [rotateZone, setRotateZone] = useState<{ id: string; sequence: number } | null>(null);
-  const [stationLinksId, setStationLinksId] = useState<string | null>(null);
   const [fixtureToStore, setFixtureToStore] = useState<{ kind: "station" | "air" | "handling"; id: string } | null>(null);
   const [coverageSelection, setCoverageSelection] = useState<WarehouseCoverageSelection | null>(null);
   const stationTarget = fixtureTarget && isKqWarehouseStationCode(fixtureTarget.code) ? { ...fixtureTarget, code: fixtureTarget.code } : null;
@@ -251,7 +259,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   const [workshopShop, setWorkshopShop] = useState(initialShopOpen && initialWorkshopShop);
   const [resumeExtraction, setResumeExtraction] = useState(false);
   const [extractionLot, setExtractionLot] = useState({ flowerId: initialFlowerId, lotId: undefined as string | undefined });
-  const [shopOpen, setShopOpen] = useState(initialShopOpen && !initialWorkshopShop && initialTarget?.kind !== "storage-climate");
+  const [shopOpen, setShopOpen] = useState(initialShopOpen && !initialCare && !initialWorkshopShop && initialTarget?.kind !== "storage-climate");
   const [shopVisit, setShopVisit] = useState({ id: 0, department: initialShopDepartment ?? getKqWarehouseDepartment(room), equipmentCode: initialShopOpen ? initialEquipmentCode : undefined });
   const [workshopEquipmentCode, setWorkshopEquipmentCode] = useState<string | undefined>(initialWorkshopCode);
   const [workshopBusy, setWorkshopBusy] = useState(false);
@@ -356,7 +364,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   const selected = planZones.find(zone => zone.id === selectedId);
   const menuZone = planZones.find(zone => zone.id === zoneMenuId);
   useEffect(() => {
-    if (!initialZoneId || initialShopOpen || initialSection === "storage" || room !== "culture" || !snapshot || selected?.id !== initialZoneId || focusedInitialZone.current) return;
+    if (!initialZoneId || initialCare || initialShopOpen || initialSection === "storage" || room !== "culture" || !snapshot || selected?.id !== initialZoneId || focusedInitialZone.current) return;
     const frame = requestAnimationFrame(() => {
       const panel = inspector.current;
       if (!panel) return;
@@ -366,7 +374,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
       action.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [initialZoneId, initialShopOpen, initialSection, room, snapshot, selected?.id]);
+  }, [initialZoneId, initialCare, initialShopOpen, initialSection, room, snapshot, selected?.id]);
   const initialClimateCode = initialTarget?.kind === "storage-climate" ? initialTarget.code : undefined;
   useEffect(() => {
     if (!initialClimateCode || !snapshot || !storageEquipmentOpen || room !== "storage" || focusedInitialEquipment.current) return;
@@ -419,6 +427,15 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   }, [dirty, api.isTutorial, router]);
   const zoneCultures = Array.isArray(snapshot?.activeRuns);
   const activeRuns = snapshot?.activeRuns ?? [];
+  const orders = useWarehouseCareOrders([owner, snapshot?.revision, ...activeRuns.map(run => run.runId)].join("/"), !!snapshot && !api.isTutorial, acceptWallet);
+  const careNeeds = orders.error ? undefined : orders.state?.needs;
+  const activeCare = !orders.error && orders.state?.missions.find(mission => (!mission.actorId || mission.actorId === "player") &&
+    (mission.status === "working" || mission.status === "travel"));
+  const careEvent: KqGrowRoomEvent | null = activeCare ? {
+    id: activeCare.id, zoneId: activeCare.zoneId, viaSupply: true,
+    gesture: activeCare.status === "travel" ? "inspect" : activeCare.kind === "water" ? "water" : "pour",
+    carePhase: activeCare.status === "travel" ? "travel" : "working",
+  } : null;
   const directPreparation = !api.isTutorial;
   const editing = dirty || (managing ?? (!directPreparation && (!zoneCultures || Boolean(initialZoneId || initialEquipmentCode) || !draft?.zones.some(zone => zone.buddieCode) && !activeRuns.length)));
   const firstInstallationConfirmed = directPreparation && firstInstallationRevision !== null
@@ -511,6 +528,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
       if (!isKqWarehouseState(result.state) || !Number.isSafeInteger(result.revision) || result.revision <= snapshot.revision || !Number.isSafeInteger(result.cashCents) || result.cashCents < 0 || result.productionReservation !== undefined && !isKqProductionReservation(result.productionReservation)) throw new Error("Le reçu est incomplet. Réessaie la même confirmation pour vérifier son résultat.");
       if (mounted.current) {
         setSnapshot(result); setDraft(result.state); setPlacementCode(null); setFixtureTarget(null);
+        if (centralPlacement) { setCentralPlacement(false); setManaging(false); focusCare(); }
         if (directPreparation && !snapshot.state.zones.some(zone => zone.id !== reservation?.zoneId && isKqWarehouseZoneOperational(zone))
           && result.state.zones.some((zone: KqWarehouseZone) => zone.id !== result.productionReservation?.zoneId && isKqWarehouseZoneOperational(zone))) {
           setFirstInstallationRevision(result.revision);
@@ -671,6 +689,9 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   }
   function chooseProduct(code: string) {
     if (!draft || locked) return;
+    if (code.startsWith("SIM-WATER-") || code.startsWith("SIM-NUTRI-")) {
+      setShopOpen(false); openCare({ section: "network" }); return;
+    }
     const device = getKqWarehouseDevice(code);
     setShopOpen(false); setZoneMenuId(null); setZoneDialogId(null); setCoverageSelection(null); setMovingBuild(null); setCellBuild(null);
     setSelectedPartitionId(null); setFixtureTarget(null); setFixtureCell(null); setWallAxis(null); setPlacementCode(null); setSceneTarget(null);
@@ -710,7 +731,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   }
   function placeDevice(device: KqWarehouseDevice) { chooseProduct(device.code); }
   function startFixture(target: FixtureTarget) {
-    setFixtureTarget(target); setFixtureCell(target.initialCell ?? null); setWallAxis(null); setCoverageSelection(null); setStationLinksId(null); setSceneTarget(null);
+    setFixtureTarget(target); setFixtureCell(target.initialCell ?? null); setWallAxis(null); setCoverageSelection(null); setSceneTarget(null);
     const destinationModule = target.code === "SIM-HYGIENE-03" ? "cleaning" : isKqWarehouseStationCode(target.code) ? "irrigation" : isKqWarehouseHandlingCode(target.code) ? "production" : "ventilation";
     setFloorModule(destinationModule); setShowAirCoverage(destinationModule === "ventilation"); setManaging(true); setPlacementCode(null);
     setMovingBuild(null); setSelectedPartitionId(null); setRoom("culture"); setSecurityCoverage(false); pickBuddie(null);
@@ -746,7 +767,8 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   }
   function cancelFixture() {
     setFixtureTarget(null); setFixtureCell(null); setWallAxis(null); setPlacementOrigin(null); setError("");
-    restoreZoneFocus();
+    if (centralPlacement) { setCentralPlacement(false); if (!dirty) setManaging(false); focusCare(); }
+    else restoreZoneFocus();
   }
   function placeFixture(point: Point) {
     if (locked || !fixtureTarget) return;
@@ -763,9 +785,11 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
       setNotice("Sas placé à la porte sud dans le brouillon. Confirme le devis pour l’installer.");
       reviewPlan(); return;
     }
-    inspectCoverage(stationTarget ? "station" : "air", fixtureTarget.id);
-    if (stationTarget?.code === "SIM-WATER-03") { setStationLinksId(fixtureTarget.id); focusContext(); }
-    else restoreZoneFocus();
+    if (stationTarget?.code === "SIM-WATER-03") {
+      setCareTarget({ key: Date.now(), section: "network", stationId: fixtureTarget.id }); reviewPlan();
+    } else {
+      inspectCoverage(stationTarget ? "station" : "air", fixtureTarget.id); restoreZoneFocus();
+    }
     setNotice("Emplacement ajouté au devis.");
   }
   function removeFixture(kind: "station" | "air" | "handling", id: string) {
@@ -777,7 +801,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     const problem = validateWarehouseDraft(next, snapshot?.state)[0];
     if (problem) { setError(problem); return; }
     updateDraft(next);
-    setFixtureToStore(null); setFixtureTarget(null); setCoverageSelection(null); setStationLinksId(null); setError("");
+    setFixtureToStore(null); setFixtureTarget(null); setCoverageSelection(null); setError("");
     setNotice("Retrait dans le brouillon. Le matériel reviendra en réserve à l’enregistrement.");
   }
   function configureZone(zoneId: string) {
@@ -965,7 +989,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     navigateAfterOverlays(() => { setPendingLeave(null); action(); });
   }
   function clearCoverage() {
-    setCoverageSelection(null); setStationLinksId(null); setShowAirCoverage(false); setSecurityCoverage(false);
+    setCoverageSelection(null); setShowAirCoverage(false); setSecurityCoverage(false);
   }
   function openModule(next: KqWarehouseModule) {
     if (workshopBusy || storageBusy || securityBusy || preparations.irrigationPreparing) return;
@@ -978,6 +1002,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     setMovingBuild(null);
     setRoomEvent(null); clearCoverage();
     if (nextRoom === "culture") {
+      if (next === "irrigation" && !dirty) setManaging(false);
       setFloorModule(next as KqWarehouseFloorModule);
       if (next === "production") setProductionView("timeline");
     }
@@ -1050,6 +1075,9 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     });
   }
   function openTargetedShop(department: KqWarehouseDepartment, equipmentCode?: string) {
+    if (department === "water" || department === "nutrition") {
+      openCare({ section: department === "water" ? "network" : "restock", productCode: equipmentCode }); return;
+    }
     rememberZoneFocus();
     setShopVisit(current => ({ id: current.id + 1, department, equipmentCode }));
     setShopOpen(true);
@@ -1100,9 +1128,12 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
 
   const workInProgress = pending || workshopBusy || storageBusy || securityBusy || !!preparations.irrigationPreparing;
   const guidePlanReady = !api.isTutorial && !!snapshot && !loading && !error && saveOutcome === "idle";
+  const refreshDice = useCallback(() => load(undefined, true), [load]);
   const guideCleanPlan = guidePlanReady && !dirty;
-  const calendarOrigin = preparations.state?.calendarOrigin;
-  const sampledTime = preparations.state?.serverNow ?? storage?.serverNow;
+  const calendarOrigin = snapshot?.businessStartedAt ?? preparations.state?.calendarOrigin;
+  const sampledTime = [snapshot?.serverNow, preparations.state?.serverNow, storage?.serverNow, orders.state?.serverNow]
+    .filter((time): time is string => !!time && Number.isFinite(Date.parse(time)))
+    .sort((a,b) => Date.parse(b) - Date.parse(a))[0];
   const [clockSample, setClockSample] = useState<{ sampledTime: string; now: number } | null>(null);
   useEffect(() => {
     if (!sampledTime) return;
@@ -1115,7 +1146,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [sampledTime]);
   const serverTime = clockSample && clockSample.sampledTime === sampledTime ? clockSample.now : Date.parse(sampledTime ?? "");
-  const calendar = calendarOrigin && Number.isFinite(Date.parse(calendarOrigin)) && Number.isFinite(serverTime) ? getKqBusinessClock(calendarOrigin, serverTime) : null;
+  const calendar = calendarOrigin && Number.isFinite(Date.parse(calendarOrigin)) && Number.isFinite(serverTime) ? getKqFarmDate(calendarOrigin, serverTime) : null;
   const cleaning = preparations.state?.cleaning;
   const cleaningStep = cleaning?.vacuum.pending ? "vacuum" : cleaning?.mop.pending ? "mop" : undefined;
   const cleaningPending = cleaningStep ? cleaning?.[cleaningStep].pending : null;
@@ -1292,8 +1323,21 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     setSelectedId(null); setSelectedPartitionId(null); clearCoverage();
     setSceneTarget({ kind, id });
   }
-  function openStationLinks(stationId: string) {
-    inspectCoverage("station", stationId); setStationLinksId(stationId); focusContext();
+  function focusCare() {
+    requestAnimationFrame(() => {
+      const target = page.current?.querySelector<HTMLElement>("[data-irrigation-dashboard] h2");
+      target?.setAttribute("tabindex", "-1"); target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "start" });
+    });
+  }
+  function openCare(target: Omit<WarehouseCareTarget, "key"> = {}) {
+    openModule("irrigation"); setCareTarget({ ...target, key: Date.now(), section: target.section ?? "manual" });
+    if (!dirty) focusCare();
+  }
+  function placeCentral(stationId?: string) {
+    const existing = snapshot?.state.stationPlacements?.find(item => item.id === stationId && item.code === "SIM-WATER-03");
+    const target = { id: existing?.id ?? createClientRequestKey(), code: "SIM-WATER-03", initialCell: existing ?? undefined };
+    setCentralPlacement(true); startFixture(target);
   }
   function stageAt(point: Point) {
     setFixtureCell(point); setError("");
@@ -1326,11 +1370,8 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
       const zone = planZones.find(item => item.id === targetId);
       if (!zone) return null;
       const actions = [action("needs", "Voir la zone", Gauge, focusContext)];
-      const stationId = stationCoverage?.cells.find(cell => cell.zoneId === zone.id && cell.code === "SIM-WATER-03")?.placementId;
-      if (!("kind" in zone)) {
-        if (stationId) actions.push(action("zone-station", "Station d’eau", Droplets, () => openStationLinks(stationId)));
-        else if (editing) actions.push(action("zone-station", "Irrigation", Droplets, () => { openModule("irrigation"); focusContext(); }));
-      }
+      const stationId = orders.state?.network?.zones.find(link => link.zoneId === zone.id)?.stationId;
+      if (!("kind" in zone) && !api.isTutorial) actions.push(action("zone-station", "Réseau d’eau", Droplets, () => openCare({ zoneId: zone.id, section: "network", stationId: stationId ?? undefined })));
       if (editing) {
         if (!selectedEquipmentLocked) actions.push(action("equip", "Équiper", ShoppingBag, () => openZoneEquipment(zone)));
         if (zone.width !== zone.height && !lockedZoneIds.includes(zone.id)) actions.push(action("rotate-zone", "Pivoter", RotateCw, () => {
@@ -1339,8 +1380,8 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
         }));
         actions.push(action("zone-actions", "Actions de la zone", Wrench, () => openZoneMenu(zone.id)));
       } else if (!api.isTutorial && !("kind" in zone) && activeRuns.some(run => run.zoneId === targetId && run.stageIndex < 5)) {
-        actions.push(action("water", "Arroser", Droplets, () => setCareTarget({ zoneId: targetId, kind: "water", key: Date.now() })));
-        actions.push(action("nutrition", "Nutrition", FlaskConical, () => setCareTarget({ zoneId: targetId, kind: "nutrition", key: Date.now() })));
+        actions.push(action("water", "Arroser", Droplets, () => openCare({ zoneId: targetId, kind: "water" })));
+        actions.push(action("nutrition", "Nutrition", FlaskConical, () => openCare({ zoneId: targetId, kind: "nutrition" })));
       }
       return { id: targetId, label: draft ? getKqZoneIdentity(draft, zone.id)?.label ?? zone.name : zone.name,
         tone: "kind" in zone ? "storage" : "culture", point: { x: zone.x + zone.width / 2, y: zone.y + zone.height / 2 },
@@ -1353,13 +1394,10 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     const label = isKqWarehouseStationCode(item.code) ? KQ_WAREHOUSE_STATIONS[item.code].name
       : isKqWarehouseHandlingCode(item.code) ? KQ_WAREHOUSE_HANDLING[item.code].name : getKqWarehouseDevice(item.code)?.name ?? "Équipement";
     const actions: KqContextAction[] = [];
-    if (irrigation) {
-      actions.push(action("water-inputs", "Eau et intrants", Droplets, () => { setStationLinksId(null); inspectCoverage("station", targetId); focusContext(); }));
-      actions.push(action("links", "Raccordements", Link2, () => openStationLinks(targetId)));
-    }
-    if (kind !== "handling") actions.push(action("status", kind === "air" ? "Portée" : "État", kind === "air" ? Fan : Gauge,
-      () => { setStationLinksId(null); inspectCoverage(kind, targetId); focusContext(); }));
-    if (editing) {
+    if (irrigation) actions.push(action("water-inputs", "Irrigation & nutrition", Droplets, () => openCare({ section: "network", stationId: targetId })));
+    if (kind !== "handling" && !irrigation) actions.push(action("status", kind === "air" ? "Portée" : "État", kind === "air" ? Fan : Gauge,
+      () => { inspectCoverage(kind, targetId); focusContext(); }));
+    if (editing && !irrigation) {
       actions.push(action("move", "Déplacer", Move, () => startFixture({ ...item, id: targetId, initialCell: item })));
       actions.push(action("store", "Ranger", Package, () => setFixtureToStore({ kind, id: targetId })));
     }
@@ -1420,7 +1458,6 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     partitionPreview: partitionPreview?.wall,
     partitionError: partitionPreview?.error,
     placementControls: fixtureConfirmation,
-    linkedStationId: stationLinksId,
     locateZone,
     rotateZone,
     interactionHint: handlingTarget ? "Choisis une case libre. Au clavier, utilise les flèches puis Entrée." : airTarget ? "Choisis une case pour le ventilateur. Au clavier, utilise les flèches puis Entrée." : movingBuild || placementCode === "PARTITION" ? "Choisis une case pour la paroi. Au clavier, utilise les flèches puis Entrée." : undefined,
@@ -1463,7 +1500,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     cleaning: cleaningStep,
     cleaningPlayer: cleaningPending?.workChoice === "player",
     cleaningStartedAt: cleaningPending?.startsAt,
-    irrigationPreparing: preparations.irrigationPreparing,
+    irrigationNetwork: orders.error ? undefined : orders.state?.network,
     irrigationInjectorIds: preparations.state?.injectors?.flatMap(injector => injector.stationId ? [injector.stationId] : []),
     previewAir: airTarget ? point => {
       const preview = previewAirPlacement(point);
@@ -1507,9 +1544,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
               </div> : null;
 
   const installedAirlock = savedPlan?.stationPlacements?.find(station => station.code === "SIM-HYGIENE-03");
-  const selectedStation = coverageSelection?.kind === "station" ? stationCoverage?.placements.find(station => station.id === coverageSelection.id) : undefined;
   const airlock = stationCoverage?.placements.find(station => station.code === "SIM-HYGIENE-03");
-  const irrigators = stationCoverage?.placements.filter(station => station.code === "SIM-WATER-03") ?? [];
   const coverageDetails = draft && coverageSelection && !fixtureTarget && !issues.length && <KqWarehouseCoverageDetails state={draft}
     selection={coverageSelection} air={airCoverage} stations={stationCoverage} condition={previewCondition} onInspectLamp={inspectLighting} onClose={clearCoverage} />;
   const labelZone = (id: string) => draft ? getKqZoneIdentity(draft, id)?.label ?? "Zone de culture" : "Zone de culture";
@@ -1532,7 +1567,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
         {editing && !selected && <button type="button" className={board.control} data-primary disabled={!canPlace} onClick={openShop}><ShoppingBag size={16} aria-hidden="true" />Installer du matériel</button>}
       </>}
       {!editing && (productionView === "timeline" || productionView === "priorities" && (activeRuns.length > 0 || storage?.lots.some(lot => lot.projection.stage === "curing"))) &&
-        <WarehouseProduction runs={activeRuns} lots={storageError ? undefined : storage?.lots} selectedZoneId={selectedId} labelZone={labelZone} official={guidePlanReady}
+        <WarehouseProduction serverNowMs={serverTime} runs={activeRuns} lots={storageError ? undefined : storage?.lots} selectedZoneId={selectedId} labelZone={labelZone} official={guidePlanReady}
           onSelectZone={id => { selectProductionZone(id); showDrawingPlan(); }} onSelectLot={selectLot}>
           {storageError && <p>{storageError}</p>}
         </WarehouseProduction>}
@@ -1579,52 +1614,6 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
       {placementReason && <p>{placementReason}</p>}
     </section>}
 
-    {activeModule === "irrigation" && <section className={board.contextSection} aria-label="Irrigation" data-station-register>
-      <h3>Irrigation</h3>
-      {stationLinksId && <KqWarehouseStationLinks plan={editing ? draft : snapshot.state} stationId={stationLinksId}
-        editable={editing} disabled={locked || workInProgress} onChange={zoneIds => {
-          updateDraft(current => ({ ...current, stationPlacements: current.stationPlacements?.map(item =>
-            item.id === stationLinksId ? { ...item, zoneIds } : item) }));
-          setNotice("Raccordements ajoutés au devis.");
-        }} onSelectZone={zoneId => {
-          setSelectedId(zoneId); setLocateZone(current => ({ id: zoneId, sequence: (current?.sequence ?? 0) + 1 })); showDrawingPlan();
-        }} />}
-      {coverageDetails}
-      {irrigators.length > 0 && <ul className={board.register}>{irrigators.map(station => <li key={station.id} data-station-placement={station.id}>
-        <div><strong>{KQ_WAREHOUSE_STATIONS[station.code].name}</strong><small>{station.coveredAreaM2} / {station.capacityM2} m² desservis · portée {station.rangeM} m</small></div>
-        <div className={board.moduleActions}>
-          <button type="button" className={board.control} data-station-inspect disabled={!!fixtureTarget} onClick={() => openStationLinks(station.id)}>Raccordements</button>
-          {!editing && !api.isTutorial && activeRuns.flatMap(run => {
-            const zoneId = run.zoneId;
-            if (!zoneId || !careNeeds.some(need => need.runId === run.runId) ||
-              !stationCoverage?.cells.some(cell => cell.placementId === station.id && cell.zoneId === zoneId)) return [];
-            const program = carePrograms?.find(item => item.zoneId === zoneId && item.stationId === station.id);
-            return [<div key={run.runId}><small>{labelZone(zoneId)} · {carePrograms === null ? "Lecture du programme…" :
-              program ? program.reason || "Arrosage programmé" : "Aucun arrosage programmé"}</small>
-              <button type="button" className={board.control} onClick={() => setCareTarget({zoneId,kind:"water",key:Date.now(),stationSettings:true})}>
-                Régler l’arrosage</button></div>];
-          })}
-          <button type="button" className={board.control} data-station-move disabled={!canPlace} onClick={() => startFixture({ ...station, initialCell: { x: station.x, y: station.y } })}>Déplacer</button>
-          {editing && <button type="button" className={board.control} data-station-remove disabled={!canPlace} onClick={() => setFixtureToStore({ kind: "station", id: station.id })}>Remettre en réserve</button>}
-        </div>
-      </li>)}</ul>}
-      {dirty ? <KqWarehouseDraftMixture register={preparations} layout={draft} coverage={stationCoverage} stationId={selectedStation?.id} /> : <KqWarehouseIrrigationPanel register={preparations} layout={snapshot.state}
-        stationId={selectedStation?.id} onSelectZone={setSelectedId} onOpenShop={code => openTargetedShop(getKqWarehouseShopTarget(code)?.kind === "catalog" && code !== "SIM-WATER-03" ? "nutrition" : "water", code)} />}
-      {irrigators.length > 0 && <button type="button" className={board.control} disabled={!canPlace} onClick={() => openTargetedShop("water", "SIM-WATER-03")}>Choisir une centrale</button>}
-      {placementReason && <p>{placementReason}</p>}
-    </section>}
-
-    {activeModule === "inputs" && <section className={board.contextSection}><h3>Intrants</h3>
-      <KqWarehouseInputsPanel register={preparations} runs={activeRuns.map(run => ({ ...run, name: run.zoneId ? labelZone(run.zoneId) : "Culture en cours" }))}
-        selectedRunId={selectedRun?.runId} onSelectRun={runId => setSelectedId(activeRuns.find(run => run.runId === runId)?.zoneId ?? null)}
-        onOpenShop={code => openTargetedShop("nutrition", code)} onOpenIrrigation={() => openModule("irrigation")}
-        onOpenCulture={(runId, zoneId) => {
-          const run = activeRuns.find(item => item.runId === runId);
-          const href = zoneId ? warehouseCultureHref(zoneId, run?.leaderRunId ?? runId) : warehouseCampaignHref(run?.leaderRunId ?? runId);
-          navigateWithDraftGuard(() => onOpenCulture ? onOpenCulture(href) : router.push(href));
-        }} />
-    </section>}
-
     {(room === "drying" || room === "storage") && <section className={board.contextSection}>
       <h3>{room === "drying" ? "Capacité de séchage" : "Place en stockage"}</h3>
       {room === "drying" && <KqProgressMeter label="Capacité par récolte" value={summary.dryingCapacityGrams} max={Math.max(summary.dryingCapacityGrams, summary.estimatedHarvestGrams)}
@@ -1663,7 +1652,8 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     }}>
       <div className={board.masthead} data-arena-tour="warehouse">
         <KqChapterHeading title={room === "processing" ? "Atelier" : "Entrepôt"} titleId={`${id}-title`} compact actions={<div className={board.headingActions}>
-          {calendar && <span className={board.clock}><Clock3 size={15} aria-hidden="true" />Jour {calendar.dayOfMonth} · Mois {calendar.month}</span>}
+          {calendar && calendarOrigin && <KqFarmAgenda origin={calendarOrigin} now={serverTime} runs={activeRuns} preparations={preparations.state}
+            care={orders.error ? undefined : orders.state} lots={storageError ? undefined : storage?.lots} labelZone={labelZone} dryingCapacityGrams={installedSummary?.dryingCapacityGrams} />}
           <div className={board.wallet}><small>Trésorerie</small><strong>{snapshot ? formatKqCash(snapshot.cashCents) : "—"}</strong></div>
           <button className={board.control} type="button" data-warehouse-priorities data-alert-count={alerts.length ? "positive" : undefined} disabled={!snapshot || workInProgress} onClick={openPriorities}>
             <Bell size={16} aria-hidden="true" />{alerts.length ? `${alerts.length} priorité${alerts.length > 1 ? "s" : ""}` : "Priorités"}
@@ -1676,6 +1666,10 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
           </span>}
           {!embedded && <button ref={close} className={styles.iconButton} type="button" onClick={() => navigateWithDraftGuard(onClose)} aria-label="Fermer l’entrepôt"><X size={18} aria-hidden="true" /></button>}
         </div>} />
+        {calendar && !api.isTutorial && onOpenCulture && <KqWarehouseDiceQueue runs={activeRuns} now={serverTime}
+          blocked={workInProgress || editing || !!fixtureTarget || !!placementCode || shopOpen || buddiesOpen || dashboardOpen ||
+            orders.busy || activeModule !== "production" || !!zoneMenuId || !!pickedBuddie || removalBusy || loading || !!error}
+          refresh={refreshDice} open={onOpenCulture} />}
         <div className={board.modeBar} role={room === "processing" ? "group" : undefined}
           aria-label={room === "processing" ? "Navigation de l’atelier" : undefined}>
           {room === "processing" ? <button type="button" className={board.control} data-workshop-return disabled={workInProgress} onClick={() => {
@@ -1683,11 +1677,11 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
             requestAnimationFrame(() => page.current?.querySelector<HTMLButtonElement>('[data-warehouse-mode][aria-pressed="true"]')?.focus({ preventScroll: true }));
           }}><ArrowLeft size={16} aria-hidden="true" />Entrepôt</button> : <div className={board.modeChooser}>
             <span className={board.modeLabel} aria-hidden="true">Mode de l’entrepôt</span>
-            <div className={board.modeSwitch} role="group" aria-label="Mode du plan" data-warehouse-mode-switch={editing ? "arrangement" : "pilotage"}>
+            {centralPlacement ? <p role="status">Irrigation &amp; nutrition · Placement de la centrale</p> : <div className={board.modeSwitch} role="group" aria-label="Mode du plan" data-warehouse-mode-switch={editing ? "arrangement" : "pilotage"}>
               <button type="button" data-warehouse-mode="pilotage" aria-pressed={!editing} disabled={workInProgress || pending || dirty}
                 aria-labelledby={`${id}-mode-pilotage`} aria-describedby={`${id}-mode-pilotage-detail`} onClick={() => setMode(false)}>
                 <Gauge size={20} aria-hidden="true" />
-                <span className={board.modeText}><strong id={`${id}-mode-pilotage`}>Pilotage</strong>
+                <span className={board.modeText}><strong id={`${id}-mode-pilotage`}>Piloter</strong>
                   <small id={`${id}-mode-pilotage-detail`}>{dirty ? "Brouillon en cours" : "Suivre l’activité"}</small></span>
               </button>
               <button type="button" data-warehouse-mode="arrangement" data-warehouse-build-shop={!editing || undefined} data-sylvain-target={!editing ? "install-shop" : undefined} aria-pressed={editing} disabled={workInProgress || locked}
@@ -1696,8 +1690,8 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
                 <span className={board.modeText}><strong id={`${id}-mode-arrangement`}>Aménager</strong>
                   <small id={`${id}-mode-arrangement-detail`}>Modifier le plan</small></span>
               </button>
-            </div>
-            {firstPlan && <button type="button" className={board.control} data-primary data-warehouse-first-plan data-sylvain-target="install-first" disabled={locked || workInProgress} onClick={() => {
+            </div>}
+            {!centralPlacement && firstPlan && (editing || activeModule !== "irrigation") && <button type="button" className={board.control} data-primary data-warehouse-first-plan data-sylvain-target="install-first" disabled={locked || workInProgress} onClick={() => {
               updateDraft(firstPlan); setSelectedId(firstPlan.zones[0].id); setError("");
               setRoom("culture"); setFloorModule("production"); setProductionView("selection");
               setNotice("1 m² éclairé, un filet et des bocaux. Tu peux déplacer le matériel, vérifier le devis ou annuler.");
@@ -1736,7 +1730,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
               }}>Revoir mon plan</button>
             </div>
           </div>}
-          {room !== "processing" && !editing && <WarehouseMetrics summary={installedSummary} count={zoneCultures ? activeRuns.length : Number(snapshot.activeRun)}
+          {room !== "processing" && activeModule !== "irrigation" && !editing && <WarehouseMetrics summary={installedSummary} count={zoneCultures ? activeRuns.length : Number(snapshot.activeRun)}
             stock={stock} stockFree={availableStorage} disabled={workInProgress}
             onSurface={() => { openModule("production"); setProductionView("surface"); focusContext(); }}
             onProduction={() => { openModule("production"); focusContext(); }}
@@ -1746,22 +1740,25 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
           {room !== "processing" && !editing && <WarehouseModules id={id} active={activeModule} disabled={workInProgress || pending} onOpen={openModule} />}
           {notice && !dirty && !firstInstallationConfirmed && <p className={styles.notice} role="status"><Check size={17} aria-hidden="true" />{notice}</p>}
           <div role={room === "processing" ? undefined : "tabpanel"} id={`${id}-module-panel`} aria-labelledby={room === "processing" ? undefined : `${id}-${activeModule}-tab`}>
-            {room !== "processing" && <div className={board.floor} ref={workspace} data-warehouse-cultures={zoneCultures || undefined} data-warehouse-managing={editing || undefined}>
+            {!editing && activeModule === "irrigation" && !api.isTutorial && <KqWarehouseCareOrders
+              plan={snapshot.state} runs={activeRuns} orders={orders} register={preparations} target={careTarget} cashCents={snapshot.cashCents}
+              roomEditor={warehouseEditor} roomRef={workspace} roomEvent={careEvent}
+              onHealthChanged={() => { void load(undefined, true); }}
+              onCreateZone={() => { setMode(true); openTargetedShop("substrate"); }}
+              disabled={locked || workInProgress} canPlace={canPlace} centralPriceCents={KQ_WAREHOUSE_STATIONS["SIM-WATER-03"].priceCents}
+              onLocate={zoneId => {
+                setSelectedId(zoneId); setLocateZone(current => ({ id: zoneId, sequence: (current?.sequence ?? 0) + 1 }));
+                showDrawingPlan();
+              }} onInstall={() => placeCentral()} onMove={placeCentral}
+              onInspect={stationId => { setCoverageSelection({ kind: "station", id: stationId }); showDrawingPlan(); }} /> }
+            {editing && activeModule === "irrigation" && !centralPlacement && <section className={board.contextSection}>
+              <p>{dirty ? "Enregistre le brouillon pour ouvrir Irrigation & nutrition dans Piloter." : "Ouvre Piloter pour gérer les interventions et le réseau."}</p>
+              {!dirty && <button type="button" className={board.control} onClick={() => openCare({ section: "network" })}>Ouvrir Irrigation &amp; nutrition</button>}
+            </section>}
+            {room !== "processing" && (editing || activeModule !== "irrigation" || api.isTutorial) && <div className={board.floor} ref={workspace} data-warehouse-cultures={zoneCultures || undefined} data-warehouse-managing={editing || undefined}
+              data-irrigation-floor={activeModule === "irrigation" && !editing || undefined}>
               <div className={board.sceneColumn}>
-                {!editing && room === "culture" && !api.isTutorial && activeRuns.some(run => run.zoneId) && <KqWarehouseCareOrders
-                  plan={snapshot.state} scope={[owner, snapshot.revision, ...activeRuns.map(run => run.runId)].join("/")} target={careTarget}
-                  onLocate={(zoneId, scroll = true, showActions = true) => {
-                    setSelectedId(zoneId); setLocateZone(current => ({id:zoneId, sequence:(current?.sequence ?? 0)+1}));
-                    setSceneTarget(showActions ? {kind:"zone", id:zoneId} : null);
-                    if (scroll) showDrawingPlan();
-                  }}
-                  onProducts={zoneId => {
-                    const run = activeRuns.find(r => r.zoneId === zoneId);
-                    if (!run) return;
-                    const href = warehouseCultureHref(zoneId, run.leaderRunId ?? run.runId);
-                    if (onOpenCulture) onOpenCulture(href); else router.push(href);
-                  }} onEvent={setCareEvent} onNeeds={setCareNeeds} onPrograms={setCarePrograms} />}
-                {editing && !isPlacingCell && !placementCode && <div className={board.planToolbar}>
+                {editing && !centralPlacement && !isPlacingCell && !placementCode && <div className={board.planToolbar}>
                   <button type="button" className={board.control} data-primary data-warehouse-build-shop data-warehouse-action="shop" aria-haspopup="dialog" disabled={!canPlace}
                     onClick={() => { setPlacementOrigin(null); setSceneTarget(null); openTargetedShop(getKqWarehouseDepartment(room)); }}>
                     <ShoppingBag size={17} aria-hidden="true" />Ajouter du matériel</button>
@@ -1786,7 +1783,8 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
                 </details>}
                 {!zoneCultures && !dirty && !snapshot.legacyActiveRun && <Link className={board.control} href="/arene/placard?view=game">{snapshot.activeRun ? "Reprendre" : "Cultiver"}<ArrowRight size={15} aria-hidden="true" /></Link>}
               </div>
-              <aside ref={context} tabIndex={-1} className={board.context} aria-label="Détails de l’entrepôt" data-warehouse-context>
+              <aside ref={context} tabIndex={-1} className={board.context} aria-label="Détails de l’entrepôt" data-warehouse-context
+                hidden={activeModule === "irrigation" && !fixtureTarget && !placementCode}>
                 {fixtureTarget && <section className={styles.airPanel} data-fixture-placement={fixtureTarget.code} aria-label="Placement sur le plan">
                   <h3>{handlingTarget ? KQ_WAREHOUSE_HANDLING[handlingTarget.code].name : stationTarget ? KQ_WAREHOUSE_STATIONS[stationTarget.code].name : getKqWarehouseDevice(fixtureTarget.code)?.name}</h3>
                   {airTarget && <KqWarehouseAirMountPicker dimensions={dimensions} partitions={draft.partitions} mount={airTarget.mount} disabled={locked}
@@ -1795,8 +1793,8 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
                     ? "Sas déjà acquis · pose gratuite"
                     : `${formatKqCash(KQ_WAREHOUSE_STATIONS[stationTarget.code].priceCents)} · pose comprise`}</strong></p>}
                   <p>{handlingTarget ? "Choisis une case libre, puis confirme l’emplacement." : airTarget?.mount ? "Choisis un point d’accroche sur le mur ou la paroi indiquée." : stationTarget?.code === "SIM-HYGIENE-03" ? `Place le sas à la porte sud, puis confirme le devis. Dès le prochain semis, le risque d’infections, de ravageurs et de virus diminue de ${KQ_ENTRANCE_AIRLOCK_PREVENTION_PERCENT} % dans tout l’entrepôt.` : stationTarget?.code === "SIM-WATER-03" ? "Choisis une case libre. Les raccordements peuvent être réglés après confirmation de l’emplacement." : "Choisis une case sur le plan pour voir la portée de l’appareil."}</p>
-                  {stationTarget?.code === "SIM-WATER-03" && !!draft.stationPlacements?.find(item => item.id === stationTarget.id)?.zoneIds?.length &&
-                    <p>Les raccordements du brouillon sont conservés. La surface desservie dépend de la portée au nouvel emplacement.</p>}
+                  {stationTarget?.code === "SIM-WATER-03" && firstFreeCell && <button type="button" data-irrigation-suggest-location className={styles.secondary}
+                    disabled={locked} onClick={() => stageAt(firstFreeCell)}>Suggérer une case libre</button>}
                   {stationTarget?.code === "SIM-HYGIENE-03" && <button type="button" data-station-install-entrance className={styles.primary} disabled={locked} onClick={() => { stageAt(getKqWarehouseStationEntrance(dimensions)); showDrawingPlan(); }}>Choisir l’entrée</button>}
                   {stationTarget && draft.stationPlacements === undefined && draft.zones.some(zone => zone.optionCodes?.some(isKqWarehouseStationCode)) &&
                     <p>Au passage aux postes physiques, les anciens modules Centrale de distribution et Sas d’entretien retourneront en réserve. Le devis détaille les zones modifiées.</p>}
@@ -1829,7 +1827,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
                     onChanged={acceptWallet} onBusyChange={setSecurityBusy} onSelectZone={id => { setSelectedId(id); showDrawingPlan(); }} calendarOrigin={calendarOrigin} />
                 </div>}
               </aside>
-              {showBuddieDock && <KqWarehouseBuddieDock buddies={buddies} runs={activeRuns} zones={draft.zones} disabled={locked} open={buddiesOpen} onOpenChange={setBuddiesOpen} selectedCode={pickedBuddie} onPick={pickBuddie} onDragPoint={dragBuddie} onDrop={dropBuddie} />}
+              {showBuddieDock && <KqWarehouseBuddieDock warehouse={draft} previewZoneId={selectedId ?? undefined} plantedOn={calendar?.isoDate} buddies={buddies} runs={activeRuns} zones={draft.zones} disabled={locked} open={buddiesOpen} onOpenChange={setBuddiesOpen} selectedCode={pickedBuddie} onPick={pickBuddie} onDragPoint={dragBuddie} onDrop={dropBuddie} />}
               {mainPlanReview}
             </div>}
             {room !== "culture" && <div className={board.wideActivity} id={`${id}-activity`} data-warehouse-wide-activity>
@@ -1925,7 +1923,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
             </KqHelpDashboard></details>}
           </> : zoneMenuPage === "buddies" && !("kind" in menuZone) ? <div data-warehouse-zone-buddies>
             <p>Le Buddie choisi sera affecté à cette zone. Enregistre le plan pour valider.</p>
-            <KqBuddieCarousel buddies={KQ_BUDDIES.filter(buddie => buddies?.ownedBuddieCodes.includes(buddie.code))} artwork={{}} selectedCode={menuZone.buddieCode ?? ""} rotation={buddies?.buddieRotation ?? null} compactRotation title="Choisir un Buddie" id={`${id}-zone-buddies`} disabled={selectedLocked} unavailableReasons={Object.fromEntries(activeRuns.map(run => [run.buddieCode, "Ce Buddie est déjà en culture."]))} onSelect={code => assignBuddie(code, menuZone, true)} />
+            <KqBuddieCarousel cultivationContext={calendar && draft ? getKqBuddieSelectionContext(draft, menuZone.id, calendar.isoDate, labelZone(menuZone.id)) : undefined} buddies={KQ_BUDDIES.filter(buddie => buddies?.ownedBuddieCodes.includes(buddie.code))} artwork={{}} selectedCode={menuZone.buddieCode ?? ""} rotation={buddies?.buddieRotation ?? null} compactRotation title="Choisir un Buddie" id={`${id}-zone-buddies`} disabled={selectedLocked} unavailableReasons={Object.fromEntries(activeRuns.map(run => [run.buddieCode, "Ce Buddie est déjà en culture."]))} onSelect={code => assignBuddie(code, menuZone, true)} />
             {notice && <p role="status" data-warehouse-buddie-save-status>{notice}</p>}
             {dirty && quoteReview(<button type="button" className={styles.primary} data-warehouse-zone-save-buddie disabled={saveLocked || !!selectedRun || !!selectedProduction || !quote || !affordable || adoptionBlocked || occupiedServiceChanged || productionInstallationBlocked} onClick={async () => {
               buddieSaveFocus.current = menuZone.id;

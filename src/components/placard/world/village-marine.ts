@@ -121,6 +121,7 @@ function waterMaterial(river = false, foam = false) {
     uniforms: {
       uTime: { value: 0 }, uRiver: { value: river ? 1 : 0 }, uFoam: { value: foam ? 1 : 0 }, uDetail: { value: 1 },
       uWaterLight: { value: new THREE.Vector3(1, 1, 1) },
+      uRain: { value: 0 },
       uDeepColor: { value: new THREE.Color(river ? "#218d86" : "#176c7c") },
       uWaterColor: { value: new THREE.Color(river ? "#3ca79a" : "#279ba1") },
       uShallowColor: { value: new THREE.Color("#79c4aa") }, uFoamColor: { value: new THREE.Color("#e2efd6") },
@@ -140,6 +141,7 @@ function waterMaterial(river = false, foam = false) {
       uniform float uTime; uniform float uRiver; uniform float uFoam; uniform float uDetail;
       uniform vec3 uDeepColor; uniform vec3 uWaterColor; uniform vec3 uShallowColor; uniform vec3 uFoamColor;
       uniform vec3 uWaterLight;
+      uniform float uRain;
       varying vec2 vWater; varying float vCoast;
       ${waveGLSL}
       float hash21(vec2 p) {
@@ -180,7 +182,8 @@ function waterMaterial(river = false, foam = false) {
           color = mix(color, uShallowColor, (1. - smoothstep(.15, 4.6, bed))*(.63 + patches*.28));
           float ripple = sin(dot(vWater, vec2(5.4, 2.1)) - uTime*1.42)
             * sin(dot(vWater, vec2(-1.7, 4.2)) - uTime*.65);
-          vec3 normal = normalize(vec3(-waves.y - ripple*.007*uDetail, 1., -waves.z));
+          float rings = sin(length(fract(vWater * 1.65) - .5) * 32. - uTime * 5.);
+          vec3 normal = normalize(vec3(-waves.y - ripple*.007*uDetail - rings*.032*uRain, 1., -waves.z));
           float light = dot(normal, vec3(-.58, .77, .27));
           color *= .73 + light*.33 + .05*(warp - .5);
           // Short, tapered reflections drift on two slightly different headings.
@@ -291,10 +294,11 @@ function wakeMaterial() {
   });
 }
 
-export function applyVillageWaterLight(marine: THREE.Object3D, light: readonly [number, number, number]) {
+export function applyVillageWaterLight(marine: THREE.Object3D, light: readonly [number, number, number], rain = false) {
   for (const object of marine.children) {
     if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.ShaderMaterial)) continue;
     object.material.uniforms.uWaterLight?.value.fromArray(light);
+    if (object.material.uniforms.uRain) object.material.uniforms.uRain.value = Number(rain);
   }
 }
 

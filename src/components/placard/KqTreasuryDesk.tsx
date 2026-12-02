@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarClock, ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, FileText, LoaderCircle, ReceiptText, RefreshCw, Search, Wallet } from "lucide-react";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqBusinessClock } from "@/lib/kanab-quest-business";
+import { formatKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { KQ_TREASURY_ACCOUNTS, KQ_TREASURY_EXPENSE_ACCOUNTS, KQ_TREASURY_REVENUE_ACCOUNTS, KQ_TREASURY_PERIODS, getKqTreasuryEntryLabel, getKqTreasuryReport, isKqTreasurySnapshot, type KqTreasuryAccount, type KqTreasuryEntry, type KqTreasuryLine, type KqTreasuryPeriod, type KqTreasurySnapshot } from "@/lib/kanab-quest-treasury";
 import { KqTreasuryManagement } from "./KqTreasuryManagement";
 import { KqChapterHeading } from "./KqChapterHeading";
@@ -34,8 +35,8 @@ function TreasuryClock({ startedAt, serverNow }: { startedAt: string; serverNow:
     const timer = window.setInterval(() => setElapsed(Math.max(0, performance.now() - received)), 15000);
     return () => window.clearInterval(timer);
   }, []);
-  const clock = getKqBusinessClock(startedAt, Date.parse(serverNow) + elapsed);
-  return <span className={styles.clock}><CalendarClock size={19} aria-hidden="true" /><span><strong>Mois {clock.month} · Jour {clock.dayOfMonth}</strong><small>1 jour = 4 h réelles · 1 mois = 5 jours réels</small></span></span>;
+  const today = formatKqFarmDate(startedAt, Date.parse(serverNow) + elapsed);
+  return <span className={styles.clock}><CalendarClock size={19} aria-hidden="true" /><span><strong>{today}</strong><small>1 jour de jeu = 4 h réelles</small></span></span>;
 }
 
 function CashChart({ data }: { data: KqTreasurySnapshot }) {
@@ -51,7 +52,7 @@ function CashChart({ data }: { data: KqTreasurySnapshot }) {
   const y = (cents: number) => bottom - cents / maximum * (height - pad * 2);
   const path = points.map((point, position) => `${position ? "L" : "M"}${x(position)},${y(point.cashClosingCents)}`).join(" ");
   const barWidth = Math.min(22, (width - 2 * pad) / Math.max(1, points.length) / 2.6);
-  const label = (position: number) => data.period.key === "all" ? `Mois ${getKqBusinessClock(data.businessStartedAt, Date.parse(points[position].from)).month}` : `Jour ${getKqBusinessClock(data.businessStartedAt, Date.parse(points[position].from)).dayOfMonth}`;
+  const label = (position: number) => data.period.key === "all" ? `Période ${getKqBusinessClock(data.businessStartedAt, Date.parse(points[position].from)).month}` : `Jour ${getKqBusinessClock(data.businessStartedAt, Date.parse(points[position].from)).dayOfMonth}`;
   return <section className={styles.card} aria-label="Évolution de la trésorerie"><header className={styles.cardHeader}><div><h2>Évolution de la trésorerie</h2></div><div className={styles.toggle} aria-label="Données du graphique"><button type="button" aria-pressed={mode === "balance"} onClick={() => setMode("balance")}>Solde</button><button type="button" aria-pressed={mode === "flows"} onClick={() => setMode("flows")}>Entrées / sorties</button></div></header>
     <div className={styles.chartSummary} aria-live="polite"><span>{label(index)} · {shortDate(active.from)}</span><strong>{mode === "balance" ? money(active.cashClosingCents) : `${money(active.inflowsCents)} / ${money(active.outflowsCents)}`}</strong><small>{mode === "balance" ? `Solde au début : ${money(active.cashOpeningCents)}` : "Entrées / sorties de trésorerie"}</small></div>
     <div className={styles.plot}><div className={styles.axis} aria-hidden="true"><span>{money(maximum)}</span><span>{money(Math.round(maximum / 2))}</span><span>0 €</span></div><svg role="img" aria-label={`${mode === "balance" ? "Solde disponible" : "Encaissements et décaissements"}, de ${shortDate(points[0].from)} à ${shortDate(points.at(-1)!.to)}. Données détaillées dans le tableau ci-dessous.`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" onPointerMove={event => {

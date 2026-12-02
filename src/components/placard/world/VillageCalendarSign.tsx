@@ -1,9 +1,9 @@
 import { Moon, Sun, Sunrise, Sunset } from "lucide-react";
 import { KqProgressMeter } from "../KqVisuals";
+import { KQ_MONTH_NAMES, KQ_SEASON_NAMES } from "@/lib/kanab-quest-farm-calendar";
 import type { VillageCalendar } from "./village-calendar";
 import styles from "./VillagePrototype.module.css";
 
-const seasons = { spring: "Printemps", summer: "Été", autumn: "Automne", winter: "Hiver" };
 const phases = {
   dawn: { label: "Aube", Icon: Sunrise },
   day: { label: "Journée", Icon: Sun },
@@ -20,7 +20,7 @@ export function VillageCalendarSign({ calendar }: { calendar: VillageCalendar })
     data-village-season={season} data-village-phase={phase} data-sylvain-target="quarter" tabIndex={-1}>
     <Icon className={styles.calendarIcon} size={24} aria-hidden="true" strokeWidth={1.75} />
     <div className={styles.calendarBody}>
-      <div className={styles.calendarDate}><b>Mois {month} · Jour {dayOfMonth}</b><span>{seasons[season]}</span></div>
+      <div className={styles.calendarDate}><b>{dayOfMonth} {KQ_MONTH_NAMES[month - 1]} {calendar.year}</b><span>{KQ_SEASON_NAMES[season]}</span></div>
       <KqProgressMeter label={label} value={minuteOfDay} max={1440} valueLabel={`${hours} h ${minutes}`} />
     </div>
   </section>;

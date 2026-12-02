@@ -345,7 +345,7 @@ function TeamDesk({ initialTab = "overview", onOpenTrim }: TeamDeskProps) {
       <KqStaffHandbook />
       <details className={styles.panel}><summary>Comment fonctionnent les contrats et la progression ?</summary><KqHelpDashboard>
         <KqHelpGrid art="help-team" items={[
-          { label: "Un jour de jeu", value: "4 h réelles", detail: "Paie : 1 mois = 5 jours réels. Dates en heure réelle.", art: "help-time" },
+          { label: "Un jour de jeu", value: "4 h réelles", detail: "Paie : période de 30 jours de jeu (5 jours réels). Dates en heure réelle.", art: "help-time" },
           { label: "Semaine salariée", value: "7 h / jour travaillé", detail: "7 h : lundi ; 14 h : lundi–mardi ; jusqu’à 35 h : lundi–vendredi. Week-end au repos.", art: "help-plan" },
           { label: "Brut mensuel", value: "Tarif × heures × 52 / 12", detail: "Heures contractuelles par semaine. Charges du jeu estimées à 35 %.", art: "help-accounts" },
           { label: "Paie due", value: "Montant du serveur", detail: "Heures ajoutées et indemnités enregistrées incluses.", art: "help-accounts" },

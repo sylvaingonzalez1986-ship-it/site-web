@@ -58,7 +58,12 @@ export function getKqRoomCare(stage: number, care: KqCareState, zoneId?: string 
   const inputSectors = active.flatMap(i => i.target && getKqCareProduct(i.productCode)?.kind === "input" ? [i.target] : []);
   const affectedPlants = stage < 5 ? localProblems.flatMap(problem => (problem.plants ?? [])
     .map(plant => ({ ...plant, label: getKqCareProblem(problem.code)?.name }))) : [];
-  return { vitality: care.vitality, attention, effects, ...(affectedPlants.length ? { affectedPlants } : {}),
+  const observations = stage < 5 ? localProblems.map(problem => {
+    const definition = getKqCareProblem(problem.code);
+    return problem.status === "suspected" || !definition ? { status: "suspected" as const }
+      : { status: "confirmed" as const, label: definition.name, code: definition.code, target: definition.target, family: definition.family };
+  }) : [];
+  return { vitality: care.vitality, attention, effects, ...(observations.length ? { observations } : {}), ...(affectedPlants.length ? { affectedPlants } : {}),
     ...(protectedSectors.length ? { protectedSectors } : {}), ...(inputSectors.length ? { inputSectors } : {}) };
 }
 

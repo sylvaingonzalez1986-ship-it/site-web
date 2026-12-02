@@ -1,0 +1,11 @@
+.profile { display: grid; min-width: 0; gap: .45rem; color: var(--game-ink, #172923); }
+.metrics { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.metrics > div { min-width: 0; border-top: 1px solid #728271; padding-top: .25rem; }
+.metrics dt { display: flex; flex-wrap: wrap; align-items: center; gap: .18rem .28rem; font-size: .73rem; font-weight: 750; }
+.metrics dd { margin: .15rem 0 0; overflow-wrap: anywhere; font-size: .86rem; font-weight: 800; line-height: 1.2; }
+.traits { display: flex; flex-wrap: wrap; gap: .15rem .65rem; }
+.profile .traits, .profile .context, .details p { margin: 0; font-size: .75rem; line-height: 1.35; }
+.traits > :first-child { color: #075950; font-weight: 750; }
+.context { font-weight: 700; }
+.details summary { width: fit-content; min-height: 2rem; padding-block: .35rem; cursor: pointer; font-weight: 750; }
+.details p + p { margin-top: .35rem; }

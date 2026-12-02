@@ -8,12 +8,15 @@ import puppeteer from 'puppeteer-core';
 const baseline = process.argv.includes('--avant');
 const phase = baseline ? 'avant' : 'apres';
 const preview = process.argv.includes('--essayer');
-const contextual = preview || process.argv.includes('--contextuel');
+const shelf = process.argv.includes('--etagere');
+const irrigation = shelf || process.argv.includes('--irrigation');
+const contextual = preview || irrigation || process.argv.includes('--contextuel');
 if (preview && baseline) throw new Error('Utilise --essayer avec la version actuelle de l’entrepôt.');
 if (baseline && contextual && (await readFile('src/components/placard/KqWarehouse.tsx','utf8')).includes('KqWarehouseDraftMixture')) {
   throw new Error('La capture avant se prend sur la version antérieure de l’entrepôt. Le rapport de référence est conservé.');
 }
-const output = resolve(process.env.KQ_WAREHOUSE_PILOTAGE_OUTPUT ?? (contextual ? 'output/entrepot-contextuel/' + phase : 'output/warehouse-pilotage'));
+const output = resolve(process.env.KQ_WAREHOUSE_PILOTAGE_OUTPUT ?? (shelf ? 'output/irrigation-nutrition/etagere' : irrigation ? 'output/irrigation-nutrition/pilotage-graphique/' + phase :
+  contextual ? 'output/entrepot-contextuel/' + phase : 'output/warehouse-pilotage'));
 await mkdir(output, { recursive: true });
 const fixtureOutput = preview ? await mkdtemp(resolve(output, 'essai-')) : output;
 const retail = JSON.parse(await readFile('src/lib/kanab-quest-warehouse-retail-supplies.json', 'utf8'));
@@ -40,10 +43,11 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
     import {KqContextArc} from '/src/components/placard/KqContextArc';
     window.__arcFixture={createElement:createArcElement,createRoot:createArcRoot,flushSync:flushArc,KqContextArc};` : ''}
     const query=new URLSearchParams(location.search);`)
-  .replace('render(<Fixture/>);', `render(${contextual} && query.get('scenario')==='manuel'
+  .replace('render(<Fixture/>);', `render(${contextual} && ['manuel','irrigation'].includes(query.get('scenario'))
     ? <QuarterCharacterContext.Provider value={{gender:'female',skin:'copper',clothing:'berry'}}><Fixture/></QuarterCharacterContext.Provider> : <Fixture/>);`)
   .replace('    window.__closeCount=0;', `
     const scenario=query.get('scenario');
+    const irrigationScenario=${irrigation} && scenario==='irrigation';
     const empty=scenario==='vide';
     const alert=scenario==='alertes';
     const clock=Date.now();
@@ -52,18 +56,19 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
     const layout=empty?createKqWarehouseEmpty():getKqWarehouseQuote({...pilotageStarter,
       zones:[
         {...pilotageStarter.zones[0],x:1,y:2,width:2,height:3,name:'Culture ouest',buddieCode:'HH2026-002'},
-        {...pilotageStarter.zones[0],id:'est',x:scenario==='installation'?3:6,y:scenario==='installation'?1:3,width:2,height:3,name:'Culture est'},
+        {...pilotageStarter.zones[0],id:'est',x:scenario==='installation'?3:6,y:scenario==='installation'?1:3,width:2,height:3,name:'Culture est',
+          ...(irrigationScenario || scenario==='repos' ? {optionCodes:['SIM-SUBSTRATE-02']} : {})},
       ],
       airPlacements:[{...pilotageStarter.airPlacements[0],x:1,y:2}],
-      stationPlacements:${contextual} && ['manuel','installation'].includes(scenario) ? [] : [{id:'centrale',code:'SIM-WATER-03',x:1,y:7}],
+      stationPlacements:irrigationScenario || ${contextual} && ['manuel','installation'].includes(scenario) ? [] : [{id:'centrale',code:'SIM-WATER-03',x:1,y:7}],
     }).nextState;
     const runId=scenario==='centrale'?'44444444-4444-4444-8444-444444444444':'11111111-1111-4111-8111-111111111111';
     const activeRuns=empty?[]:[{runId,zoneId:'starter',buddieCode:'HH2026-002',stageIndex:2,phase:'ready',startedAt:date(-2)}];
-    if (${contextual} && scenario==='manuel') {
+    if (irrigationScenario || ${contextual} && scenario==='manuel') {
       activeRuns[0].runId='33333333-3333-4333-8333-333333333333';
       activeRuns.push({...activeRuns[0],runId:'22222222-2222-4222-8222-222222222222',zoneId:'est'});
     }
-    if (${contextual} && scenario==='installation') activeRuns.length=0;
+    if (${contextual} && ['installation','repos'].includes(scenario)) activeRuns.length=0;
     window.__snapshot={...window.__snapshot,state:layout,cashCents:3000000,activeRun:!empty,activeRuns,completedRuns:[],
       stockGrams:empty?0:100,storageReservedGrams:empty?0:120,storageCapacityGrams:empty?0:500};
     if (${contextual}) {
@@ -84,7 +89,8 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
     });
     const preparations={cashCents:window.__snapshot.cashCents,serverNow:date(0),calendarOrigin:date(-20),
       items:empty?[]:[item('WAREHOUSE-VACUUM',1,0),item('WAREHOUSE-MOP',1,0),
-        item('WAREHOUSE-NUTRITION-BASE',40,0),item(input,185,30)],
+        item('WAREHOUSE-NUTRITION-BASE',40,0),item(input,185,30),
+        ...(${shelf} ? ['CARE-VERMICOMPOST','CARE-PERLITE','CARE-IRON','CARE-PHYTOSEIULUS','CARE-APHIDIUS','CARE-ORIUS','CARE-CHRYSOPERLA','CARE-SWIRSKII','CARE-COCCINELLA','CARE-BLUE-TRAPS'].map(code=>item(code,2,0)) : [])],
       runs:empty?[]:[{runId,zoneId:'starter',reserved:{[input]:30},consumed:{[input]:10},available:{[input]:100}}],
       programs:[],coverage,cleaning:{vacuum:empty?never:cleaned,mop:empty?never:cleaned}};
     const fixtureFetch=window.fetch;
@@ -492,14 +498,16 @@ try {
   browser = await puppeteer.launch({
     executablePath: Launcher.getInstallations()[0],
     headless: true,
-    args: contextual ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    args: irrigation ? ['--no-sandbox', '--enable-unsafe-swiftshader']
+      : contextual ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
       : ['--no-sandbox', '--disable-gpu'],
   });
-  for (const width of [1440, 320]) {
-    const mobile = width === 320;
+  const widths = irrigation ? (process.env.KQ_WAREHOUSE_IRRIGATION_WIDTHS ?? (shelf ? '1440,390,320,844' : '1440,390,320')).split(',').map(Number) : [1440, 320];
+  for (const width of widths) {
+    const mobile = width <= 390 || shelf && width === 844;
     const page = await browser.newPage();
     page.setDefaultTimeout(10000);
-    await page.setViewport({width, height:mobile?710:900, isMobile:mobile, hasTouch:mobile});
+    await page.setViewport({width, height:width === 844 ? 390 : mobile?710:900, isMobile:mobile, hasTouch:mobile});
     await page.emulateMediaFeatures([{ name:'prefers-reduced-motion', value:'reduce' }]);
     await page.setRequestInterception(true);
     page.on('request', request => void (request.url().startsWith(origin + '/') || request.url().startsWith('data:')
@@ -513,6 +521,16 @@ try {
     });
     page.on('pageerror', error => errors.push(error.message));
     try {
+      if (shelf) {
+        const { checkCareShelf } = await import('./lib/warehouse-shelf-browser.mjs');
+        await checkCareShelf({page, origin, output, width, checks, measurements});
+        continue;
+      }
+      if (irrigation) {
+        const { checkIrrigationJourney } = await import('./lib/warehouse-irrigation-browser.mjs');
+        await checkIrrigationJourney({page, origin, output, width, measurements, checks});
+        continue;
+      }
       if (contextual) {
         const { checkWarehouseContext } = await import('./lib/warehouse-context-check.mjs');
         await checkWarehouseContext({page, origin, output, width, baseline, measurements, checks});
@@ -544,6 +562,10 @@ try {
     }
   }
   assert.deepEqual(errors, []);
+  if (shelf && measurements.length === 4) {
+    const { writeShelfReview } = await import('./lib/warehouse-shelf-review.mjs');
+    await writeShelfReview(output, measurements);
+  }
   assert.deepEqual(checks.filter(check => check.result === 'échec').map(check => [check.width, check.name, check.error]), []);
 } finally {
   await writeFile(resolve(output, `rapport-${phase}.json`), JSON.stringify({ measurements, checks, errors }, null, 2) + '\n');

@@ -1,6 +1,6 @@
 "use client";
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { BrushCleaning, Camera, Check, ChevronDown, Focus, Minus, Pause, Play, Plus, Siren } from "lucide-react";
+import { lazy, Suspense, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { BrushCleaning, Camera, Check, ChevronDown, Droplets, Focus, Minus, Pause, Play, Plus, Siren } from "lucide-react";
 import type { ChanvrierAvatarProfile } from "@/lib/arena-chanvrier";
 import type { KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { getBuddieArtwork } from "@/lib/buddie-artwork";
@@ -20,6 +20,7 @@ import { OVERVIEW, cameraScale, clampCamera, projectedFootprint, projectRoomPoin
 import styles from "./KqGrowRoom.module.css";
 import { getGrowRoomShellRegistration } from "./KqGrowRoomShellRegistration";
 import { airAnchor, RoomAirFlow, RoomAirModel, RoomStationModel, stationAnchor } from "./KqGrowRoomEquipmentOverlay";
+import { RoomIrrigationNetwork } from "./KqGrowRoomIrrigationOverlay";
 import { findLightingAt, getRoomLightingRows, projectLightingHit, RoomLightingOverlay, type LightingZone } from "./KqGrowRoomLightingOverlay";
 import { useGrowRoomWarehouseEditor, WarehouseEditControls, type KqGrowRoomWarehouseEditor } from "./KqGrowRoomWarehouseEditor";
 import { KqContextArc } from "./KqContextArc";
@@ -33,6 +34,24 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const cellKey = (cell: Point) => `${cell.x},${cell.y}`;
 const markerOffsets = [0, -44, 44, -88, 88].flatMap(x => [0, -44, 44, -88, 88].map(y => [x, y]))
   .sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+
+function CareProgress({ start, end, observedAt }: { start: number; end: number; observedAt: number }) {
+  const [reading, setReading] = useState<{ observedAt: number; elapsed: number } | null>(null);
+  useEffect(() => {
+    if (observedAt >= end) return;
+    const began = performance.now();
+    const timer = window.setInterval(() => {
+      const elapsed = performance.now() - began;
+      setReading({ observedAt, elapsed });
+      if (observedAt + elapsed >= end) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [observedAt, end]);
+  const now = observedAt + (reading?.observedAt === observedAt ? reading.elapsed : 0);
+  const value = Math.min(100, Math.max(0, 100 * (now - start) / (end - start)));
+  return <progress aria-label="Avancement de l’intervention" value={value} max={100} />;
+}
+
 export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, event, motion, visible, reducedMotion, onKey, affectedPlants, pbiTargeting, warehouseEditor, paused, onTogglePause }: {
   plan: KqWarehouseState; zones: readonly KqGrowRoomZone[]; selected: string | null; onSelect: (index: number) => void;
   profile?: ChanvrierAvatarProfile | null; event?: KqGrowRoomEvent | null; motion: boolean; visible: boolean; reducedMotion: boolean;
@@ -53,6 +72,9 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
   const stationsId = useId();
   const pointers = useRef(new Map<number, DragPoint>()), dragged = useRef(false);
   const inspectionReady = useRef<{ point: Point; endedAt: number } | null>(null);
+  const [highlight, setHighlight] = useState<Point | null>(null);
+  const armedCell = useRef<string | null>(null);
+  const touchInspection = useRef<{ start: Point; cell: Point | null; cancelled: boolean } | null>(null);
   const activeItem = layout.items.find(x => x.id === selected);
   const observing = !warehouseEditor?.managing && !pbiTargeting;
   const actorTargetId = event?.zoneId ?? (observing
@@ -63,6 +85,7 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
   const scale = cameraScale(layout, size.width, size.height, camera.zoom);
   const shell = useMemo(() => getGrowRoomShellRegistration(layout), [layout]);
   const editor = useGrowRoomWarehouseEditor(warehouseEditor, plan, layout);
+  const careScene = warehouseEditor?.careScene;
   const locateZone = warehouseEditor?.locateZone;
   const [lastLocation, setLastLocation] = useState(locateZone?.sequence ?? 0);
   if (locateZone && locateZone.sequence !== lastLocation) {
@@ -100,7 +123,7 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
   }, [plan.zones, zones]);
   const runningAir = useMemo(() => new Set(installedAirCoverage?.cells.flatMap(cell =>
     cell.placementId && operatingCultures.has(cell.zoneId) ? [cell.placementId] : [])), [installedAirCoverage, operatingCultures]);
-  const animateActivity = motion && visible && !paused;
+  const animateActivity = motion && visible && !paused && !reducedMotion;
   const airCursor = warehouseEditor?.airTarget ? editor.cursor : null;
   const previewAir = warehouseEditor?.previewAir;
   const airPreview = useMemo(() => airCursor ? previewAir?.(airCursor) : undefined, [airCursor, previewAir]);
@@ -141,20 +164,23 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
     ? [...installedStations.filter(item => item.id !== stationPreview.placement?.id), stationPreview.placement] : installedStations;
   const focusedStation = stationPreview?.error ? undefined
     : stationPreview?.placement ?? visibleStations.find(item => item.id === (warehouseEditor?.stationTarget?.id ?? warehouseEditor?.selectedStationId));
+  const irrigationNetwork = warehouseEditor?.irrigationNetwork;
   const airlockFocused = focusedStation?.code === "SIM-HYGIENE-03";
   const irrigation = focusedStation?.code === "SIM-WATER-03" ? focusedStation : undefined;
-  const stationCoverage = irrigation ? stationPreview?.coverage ?? getKqWarehouseStationCoverage(plan) : undefined;
-  const stationReach = irrigation ? getKqWarehouseStationReach(irrigation, dimensions, plan.partitions) : [];
+  const stationCoverage = irrigation && !irrigationNetwork ? stationPreview?.coverage ?? getKqWarehouseStationCoverage(plan) : undefined;
+  const stationReach = irrigation && !irrigationNetwork ? getKqWarehouseStationReach(irrigation, dimensions, plan.partitions) : [];
+  const connectedArea = irrigationNetwork?.zones.reduce((sum, link) =>
+    sum + (link.status === "connected" && link.stationId === irrigation?.id ? link.requiredLineUnits : 0), 0);
   const stationCells = new Set(stationCoverage?.cells.filter(cell => cell.placementId === focusedStation?.id).map(cellKey));
   const stationEffect = airlockFocused ? `Tout l’entrepôt · Risque sanitaire −${KQ_ENTRANCE_AIRLOCK_PREVENTION_PERCENT} %`
-    : `${stationCells.size} m² servis · ${stationReach.length} m² à portée`;
+    : irrigationNetwork ? `${connectedArea} m² raccordés` : `${stationCells.size} m² servis · ${stationReach.length} m² à portée`;
   const entrance = warehouseEditor?.stationTarget?.code === "SIM-HYGIENE-03" ? getKqWarehouseStationEntrance(dimensions) : null;
   const projectEquipment = (x: number, elevation: number, y: number) => projectRoomPoint(
     x - layout.width / 2, elevation, y - layout.depth / 2, camera, scale, size.width, size.height);
   const selection = warehouseEditor?.contextSelection;
   const selectionAnchor = selection ? projectEquipment(selection.point.x, .04, selection.point.y) : null;
   const wallCandidate = warehouseEditor?.partitionPreview;
-  const linkedStation = installedStations.find(item => item.id === warehouseEditor?.linkedStationId);
+  const linkedStation = irrigationNetwork ? undefined : installedStations.find(item => item.id === warehouseEditor?.linkedStationId);
   const linkedZoneIds = linkedStation ? new Set(linkedStation.zoneIds ?? getKqWarehouseStationCoverage(plan)?.cells
     .filter(cell => cell.placementId === linkedStation.id).map(cell => cell.zoneId) ?? []) : new Set<string>();
   const lightingRows = useMemo(() => plan.zones.map(zone => ({ zone, lamps: getRoomLightingRows(zone) })), [plan.zones]);
@@ -285,6 +311,17 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
       return true;
     });
   }, [plan.zones, zones, layout.items, camera, scale, size, selected, actorTargetId]);
+  const careStationMarkers = new Map<string, { anchor: Point; position: Point }>();
+  if (careScene) for (const { item, center } of hitTargets) {
+    if (!("code" in item) || item.code !== "SIM-WATER-03") continue;
+    const position = markerOffsets.map(([x, y]) => ({ x: center.x + x, y: center.y + y })).find(point =>
+      point.x >= 22 && point.x <= size.width - 22 && point.y >= 22 && point.y <= size.height - 22
+      && !labels.some(label => {
+        const halfWidth = careScene.statuses[label.id] ? Math.min(42, size.width * .12) : 22;
+        return Math.abs(label.x - point.x) < halfWidth + 24 && Math.abs(label.y - 8 - point.y) < 44;
+      }) && ![...careStationMarkers.values()].some(marker => dist(marker.position, point) < 44));
+    if (position) careStationMarkers.set(item.id, { anchor: center, position });
+  }
   useEffect(() => {
     const el = host.current; if (!el) return;
     const resize = () => { const width = el.clientWidth, height = el.clientHeight; if (width && height) setSize(s => s.width === width && s.height === height ? s : { width, height }); };
@@ -341,6 +378,49 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
     const ground = unprojectFloor(p.x, p.y, camera, scale, size.width, size.height);
     return { x: ground.x + layout.width / 2, y: ground.z + layout.depth / 2 };
   }
+  useImperativeHandle(careScene?.targetResolver ?? null, () => ({
+    at(x, y) {
+      const bounds = host.current?.getBoundingClientRect();
+      if (!bounds || x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return null;
+      const point = { x: x - bounds.left, y: y - bounds.top };
+      const hitId = renderMode === "webgl" ? runtime.current?.pick(point.x / size.width * 2 - 1, 1 - point.y / size.height * 2) : null;
+      const zoneId = hitId ?? editor.zoneAt(floorPoint(point))?.id;
+      return zoneId && plan.zones.some(zone => zone.id === zoneId) ? { kind: "zone", id: zoneId } : null;
+    },
+  }));
+  const previewInspection = !!warehouseEditor && editor.activeTool === "inspect" && !editor.drawing && !careScene?.active
+    && !warehouseEditor.onChooseCell && !warehouseEditor.placingBuddie && !pbiTargeting;
+  function inspectionCell(event: PointerEvent<HTMLDivElement>) {
+    const target = event.target as Element;
+    const hotspot = target.closest<HTMLElement>("[data-inspect-x]");
+    if (!hotspot && target.closest("button, [data-warehouse-context-arc]")) return null;
+    const floor = hotspot ? { x: Number(hotspot.dataset.inspectX), y: Number(hotspot.dataset.inspectY) } : floorPoint(local(event));
+    return editor.inside(floor) ? { x: Math.floor(floor.x), y: Math.floor(floor.y) } : null;
+  }
+  function markCell(cell: Point | null) {
+    setHighlight(previous => previous?.x === cell?.x && previous?.y === cell?.y ? previous : cell);
+  }
+  function previewDown(event: PointerEvent<HTMLDivElement>) {
+    if (!previewInspection || (event.target as Element).closest("[data-warehouse-context-arc]")) return;
+    if (!event.isPrimary) {
+      if (touchInspection.current) touchInspection.current.cancelled = true;
+      armedCell.current = null;
+      return;
+    }
+    const cell = inspectionCell(event);
+    markCell(cell);
+    touchInspection.current = event.pointerType === "mouse" ? null : { start: local(event), cell, cancelled: false };
+    if (!cell || event.pointerType === "mouse") armedCell.current = null;
+  }
+  function previewMove(event: PointerEvent<HTMLDivElement>) {
+    if (!previewInspection) return;
+    if (event.pointerType === "mouse" && !event.buttons) markCell(inspectionCell(event));
+    const tap = touchInspection.current;
+    if (tap && dist(tap.start, local(event)) > 5) {
+      tap.cancelled = true;
+      armedCell.current = null;
+    }
+  }
   function footprint(rectangle: { x: number; y: number; width: number; height: number }) {
     return projectedFootprint({
       x: rectangle.x + (rectangle.width - layout.width) / 2, z: rectangle.y + (rectangle.height - layout.depth) / 2,
@@ -393,6 +473,11 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
   }
   function inspectFloor(point: Point) {
     if (!warehouseEditor || editor.drawing) return;
+    if (careScene) {
+      const zone = editor.zoneAt(point);
+      if (zone && plan.zones.some(item => item.id === zone.id)) careScene.onSelect({ kind: "zone", id: zone.id });
+      return;
+    }
     if (!editor.inside(point)) {
       if (!warehouseEditor.locked && !warehouseEditor.placingBuddie && !warehouseEditor.onChooseCell) warehouseEditor.onDeselect?.();
       return;
@@ -422,6 +507,12 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
     if (warehouseEditor) {
       const point = floorPoint(p);
       if (editor.activeTool !== "inspect") return;
+      if (careScene) {
+        const zoneId = (renderMode === "webgl" ? runtime.current?.pick(p.x / size.width * 2 - 1, 1 - p.y / size.height * 2) : null)
+          ?? editor.zoneAt(point)?.id;
+        if (zoneId && plan.zones.some(zone => zone.id === zoneId)) careScene.onSelect({ kind: "zone", id: zoneId });
+        return;
+      }
       if (inspectNearbyLamp(p)) return;
       const id = renderMode === "webgl" ? runtime.current?.pick(p.x / size.width * 2 - 1, 1 - p.y / size.height * 2) : null;
       const index = zones.findIndex(zone => zone.id === id);
@@ -454,6 +545,8 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
     }
   }
   function cameraKey(e: KeyboardEvent<HTMLDivElement>) {
+    if (careScene?.active && e.key === "Escape") return;
+    if (careScene && (e.target as Element).closest("[data-care-zone-marker], [data-care-target-station]")) return;
     if (warehouseEditor && !(e.repeat && (e.key === "Enter" || e.key === " ")) &&
       editor.key(e.key, e.shiftKey, point => inspectFloor({ x: point.x + .5, y: point.y + .5 }))) {
       e.preventDefault();
@@ -474,25 +567,40 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
   const broom = event?.gesture === "sweep" && staticResult
     ? projectRoomPoint(layout.entry.x, 0, layout.entry.z, camera, scale, size.width, size.height) : null;
   const cleaning = warehouseEditor?.cleaning && projectRoomPoint(layout.entry.x, .8, layout.entry.z, camera, scale, size.width, size.height);
+  const supply = irrigationNetwork && projectRoomPoint(layout.entry.x + .55, .4, layout.entry.z, camera, scale, size.width, size.height);
   return <div data-grow-isometric="" className={styles.iso} data-warehouse-map-viewport={warehouseEditor ? "" : undefined}
     data-warehouse-iso-viewport={warehouseEditor ? "" : undefined}>
     <div className={styles.isoFrame} ref={host} data-grow-camera="" data-zoomed={camera.zoom > 1} data-zoom={camera.zoom.toFixed(3)} data-pan-x={camera.x.toFixed(3)} data-pan-z={camera.z.toFixed(3)} data-renderer={renderMode}
-      data-warehouse-overview={warehouseEditor?.managing === false || undefined}
+      data-warehouse-overview={warehouseEditor?.managing === false || undefined} data-care-map={careScene ? "" : undefined}
       tabIndex={0} role="group" aria-label={warehouseEditor?.airTarget || warehouseEditor?.stationTarget || warehouseEditor?.handlingTarget
         ? "Emplacement de l’équipement. Toucher une case ou utiliser les flèches puis Entrée. Échap annule."
         : pbiTargeting ? "Cases à traiter. Toucher une case hachurée pour y appliquer le produit, ou utiliser la liste Case à traiter."
-          : editor.managing ? "Plan de l’entrepôt. Toucher le sol libre, une zone ou un équipement pour afficher les actions. Au clavier, utiliser les boutons et les listes."
+          : editor.managing ? "Plan de l’entrepôt. Survoler une case pour la repérer. Sur écran tactile, toucher la même case deux fois pour afficher ses actions. Au clavier, utiliser les boutons et les listes."
           : "Vue de l’entrepôt. Toucher un poste pour le sélectionner. Pincer pour agrandir. Au clavier, utiliser plus, moins et les flèches."}
       data-warehouse-map={warehouseEditor ? "" : undefined} data-warehouse-iso-map={warehouseEditor ? "" : undefined}
       data-warehouse-editor-tool={warehouseEditor ? editor.activeTool : undefined} data-drawing={warehouseEditor ? !!editor.drawing : undefined}
-      aria-describedby={warehouseEditor ? stationsId + "-help" : undefined}
+      aria-describedby={warehouseEditor && !careScene ? stationsId + "-help" : undefined}
+      onPointerDownCapture={previewDown} onPointerMoveCapture={previewMove}
+      onPointerLeave={event => { if (event.pointerType === "mouse") markCell(null); }}
+      onClickCapture={event => {
+        if (!previewInspection || !event.detail || (event.target as Element).closest("[data-warehouse-context-arc]")) return;
+        const tap = touchInspection.current;
+        touchInspection.current = null;
+        if (!tap) return;
+        const key = tap.cell && cellKey(tap.cell);
+        if (!tap.cancelled && (!key || key === armedCell.current)) { armedCell.current = null; return; }
+        event.stopPropagation();
+        inspectionReady.current = null;
+        armedCell.current = tap.cancelled ? null : key;
+        if (!tap.cancelled) warehouseEditor?.contextSelection?.onClose();
+      }}
       onClick={warehouseEditor ? () => {
         const ready = inspectionReady.current;
         inspectionReady.current = null;
         if (ready && performance.now() - ready.endedAt < 1000) selectAt(ready.point);
       } : undefined}
       onKeyDown={cameraKey} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={e => {
-        pointers.current.delete(e.pointerId); dragged.current = true; if (warehouseEditor) editor.clearGesture();
+        pointers.current.delete(e.pointerId); dragged.current = true; armedCell.current = null; touchInspection.current = null; markCell(null); if (warehouseEditor) editor.clearGesture();
       }}
       onLostPointerCapture={e => {
         if (e.target === e.currentTarget && pointers.current.delete(e.pointerId)) {
@@ -529,6 +637,18 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
           data-equipment-target={warehouseEditor?.targetZoneIds?.includes(item.id) || undefined}
           data-buddie-drop={warehouseEditor?.placingBuddie && warehouseEditor.buddieDrop?.zoneId === item.id ? warehouseEditor.buddieDrop.allowed ? "valid" : "invalid" : undefined}
           points={projectedFootprint(item, camera, scale, size.width, size.height)} />)}
+        {careScene && layout.items.filter(item => item.kind === "culture").map(item => {
+          const hovered = careScene.hover?.kind === "zone" && careScene.hover.id === item.id;
+          const selected = careScene.selected?.kind === "zone" && careScene.selected.id === item.id;
+          const compatible = careScene.compatible.includes(item.id);
+          const working = careScene.statuses[item.id]?.tone === "working";
+          return <polygon key={item.id} data-care-target-zone={item.id}
+            data-care-target-state={hovered ? compatible ? "active" : "invalid" : selected ? "active" : working ? "working" : careScene.active && compatible ? "available" : undefined}
+            points={projectedFootprint(item, camera, scale, size.width, size.height)}
+            pointerEvents={careScene.active ? "all" : "none"}
+            onPointerDown={event => event.stopPropagation()}
+            onClick={event => { event.stopPropagation(); careScene.onSelect({ kind: "zone", id: item.id }); }} />;
+        })}
         {securityCells.map(cell => <polygon key={cellKey(cell)} data-security-coverage-cell={cellKey(cell)}
           data-security-filmed={cell.filmed} points={footprint({ ...cell, width: 1, height: 1 })} />)}
         {lightingRows.filter(({ zone }) => zone.id !== lightingPreview?.id).map(({ zone, lamps }) => {
@@ -582,6 +702,14 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
             <circle cx={destination.x} cy={destination.y} r={5} />
           </g>;
         })}
+        {irrigationNetwork && <RoomIrrigationNetwork network={irrigationNetwork} zones={plan.zones}
+          stations={installedStations} project={projectEquipment} animate={animateActivity}
+          previewStationId={stationPreview?.placement?.id} />}
+        {supply && <g aria-hidden="true" data-irrigation-supply="" transform={`translate(${supply.x} ${supply.y})`}>
+          <title>Point d’eau et de préparation</title>
+          <path d="M-7 8v-9h4v-3h-2v-3h10v3H3v3h3v3H2v-1h-5v7Z" fill="#ecc773" stroke="#264943" strokeLinejoin="round" />
+          <path d="M6 3.8c-3 3.5-2 5 0 5s3-1.5 0-5Z" fill="#bbebea" stroke="#264943" />
+        </g>}
         {visibleAir.map(item => <g key={item.id} data-air-marker={item.id} data-air-mount={item.mount?.kind ?? "floor"} data-air-elevation={airAnchor(item)[1]}
           data-air-face={item.mount?.face} data-air-partition={item.mount?.partitionId}
           data-equipment-ghost={item.id === airPreview?.placement?.id || undefined}
@@ -589,12 +717,21 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
           <RoomAirModel item={item} project={projectEquipment} flat={renderMode === "plan"}
             running={runningAir.has(item.id) && item.id !== warehouseEditor?.airTarget?.id} animate={animateActivity} />
         </g>)}
-        {visibleStations.map(item => <g key={item.id} data-station-marker={item.id} data-station-model={item.code}
-          data-equipment-ghost={item.id === stationPreview?.placement?.id || undefined}>
-          <RoomStationModel item={item} project={projectEquipment}
-            injector={warehouseEditor?.irrigationInjectorIds?.includes(item.id)}
-            preparing={item.id === warehouseEditor?.irrigationPreparing && item.id !== warehouseEditor?.stationTarget?.id} animate={animateActivity} />
-        </g>)}
+        {visibleStations.map(item => {
+          const ghost = item.id === stationPreview?.placement?.id;
+          const tank = ghost ? undefined : irrigationNetwork?.stations.find(station => station.stationId === item.id);
+          const running = tank?.status === "ready" && irrigationNetwork?.cycles.some(cycle => {
+            const link = irrigationNetwork.zones.find(link => link.zoneId === cycle.zoneId);
+            return cycle.stationId === item.id && cycle.status === "running" && link?.stationId === item.id
+              && link.status === "connected" && tank.remainingLitres >= link.requiredLineUnits;
+          });
+          return <g key={item.id} data-station-marker={item.id} data-station-model={item.code} data-equipment-ghost={ghost || undefined}>
+            <RoomStationModel item={item} project={projectEquipment}
+              injector={tank?.injectorInstalled ?? warehouseEditor?.irrigationInjectorIds?.includes(item.id)}
+              tank={tank} running={running} preparing={item.id === warehouseEditor?.irrigationPreparing && !ghost}
+              animate={animateActivity} />
+          </g>;
+        })}
         {visibleHandling.map(item => {
           const floor = projectEquipment(item.x + .5, .02, item.y + .5);
           const side = Math.max(36, scale * 1.35);
@@ -609,6 +746,10 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
             height: wallCandidate.axis === "y" ? wallCandidate.length : 1 })} />
           : editor.cursorRectangle && <polygon data-warehouse-cursor="" data-air-invalid={!!airPreview?.error || !!stationPreview?.error || !!handlingIssue || undefined} points={footprint(editor.cursorRectangle)} />}
         {editor.preview && <polygon data-warehouse-preview="" data-valid={editor.valid} points={footprint(editor.preview)} />}
+        {[...careStationMarkers].map(([stationId, { anchor, position }]) => dist(anchor, position) > 2
+          && <line key={stationId} data-care-station-leader x1={anchor.x} x2={position.x} y1={anchor.y} y2={position.y} />)}
+        {previewInspection && highlight && <polygon data-warehouse-highlight={cellKey(highlight)}
+          points={footprint({ ...highlight, width: 1, height: 1 })} pointerEvents="none" />}
         {resizeHandle && <g data-warehouse-resize-handle="" transform={`translate(${resizeHandle.x} ${resizeHandle.y})`}>
           <circle r={12}/><path d="M-5 5 5-5 M0-5h5v5 M-5 0v5h5" />
         </g>}
@@ -648,7 +789,7 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
             || hitTargets.some(hit => dist(hit.center, center) < 27)) return null;
           return <button key={zone.id} type="button" className={styles.equipmentHotspot} style={{ left: center.x, top: center.y }}
             aria-label={`Examiner l’éclairage · ${zones.find(item => item.id === zone.id)?.name ?? zone.name}`}
-            aria-pressed={zone.id === warehouseEditor?.lightingZoneId} data-lighting-hit={zone.id}
+            aria-pressed={zone.id === warehouseEditor?.lightingZoneId} data-lighting-hit={zone.id} data-inspect-x={lamp.center.x} data-inspect-y={lamp.center.y}
             data-lighting-hotspot-selected={zone.id === warehouseEditor?.lightingZoneId && lamp.index === warehouseEditor?.lightingIndex || undefined}
             onPointerDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}
             onClick={event => {
@@ -658,14 +799,33 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
               warehouseEditor?.onInspectLighting?.(zone.id);
             }} />;
         })}
-      {hitTargets.map(({ item, center, active, label, inspect }) => center.x >= 22 && center.x <= size.width - 22
-        && center.y >= 22 && center.y <= size.height - 22 &&
-        <button key={item.id} type="button" className={styles.equipmentHotspot} style={{ left: center.x, top: center.y }}
+      {hitTargets.map(({ item, center, active, label, inspect }) => {
+        const position = careStationMarkers.get(item.id)?.position ?? center;
+        if (position.x < 22 || position.x > size.width - 22 || position.y < 22 || position.y > size.height - 22) return null;
+        return <button key={item.id} type="button" className={styles.equipmentHotspot} style={{ left: position.x, top: position.y }}
           aria-label={`Actions · ${label} · colonne ${item.x + 1}, ligne ${item.y + 1}`} aria-pressed={active || selection?.id === item.id}
-          data-warehouse-equipment-hit={item.id}
-          onPointerDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}
-          onClick={event => { event.stopPropagation(); inspect?.(item.id); }} />)}
-      {renderMode !== "loading" && !pbiTargeting && labels.filter(label => label.id !== warehouseEditor?.lightingZoneId).map(label => <span key={label.id} aria-hidden="true" data-grow-zone-label={label.id} data-selected={label.selected}
+          data-warehouse-equipment-hit={item.id} data-inspect-x={item.x} data-inspect-y={item.y}
+          data-care-target-station={careScene && "code" in item && item.code === "SIM-WATER-03" ? item.id : undefined}
+          data-care-station-active={careScene?.compatibleStations.includes(item.id) || undefined}
+          data-care-station-hovered={careScene?.hover?.kind === "station" && careScene.hover.id === item.id || undefined}
+          onPointerDown={event => event.stopPropagation()} onKeyDown={event => {
+            if (!careScene || event.key !== "Escape") event.stopPropagation();
+          }}
+          onClick={event => { event.stopPropagation(); inspect?.(item.id); }}>{careScene && "code" in item && item.code === "SIM-WATER-03" && <Droplets size={18} aria-hidden="true" />}</button>;
+      })}
+      {careScene && renderMode !== "loading" && labels.filter(label => plan.zones.some(zone => zone.id === label.id)).map(label => {
+        const status = careScene.statuses[label.id];
+        const name = plan.zones.find(zone => zone.id === label.id)?.name;
+        const number = String(label.index + 1).padStart(2, "0");
+        return <button key={label.id} type="button" className={styles.careMarker} style={{ left: label.x, top: label.y }}
+          data-care-zone-marker={label.id} data-care-target-zone={label.id} data-care-zone-tone={status?.tone}
+          aria-label={[name, status?.label].filter(Boolean).join(" · ")}
+          onPointerDown={event => event.stopPropagation()}
+          onClick={event => { event.stopPropagation(); careScene.onSelect({ kind: "zone", id: label.id }); }}>
+          <strong>{number}</strong>{status && <span>{status.label}{status.progress && <CareProgress {...status.progress} />}</span>}
+        </button>;
+      })}
+      {!careScene && renderMode !== "loading" && !pbiTargeting && labels.filter(label => label.id !== warehouseEditor?.lightingZoneId).map(label => <span key={label.id} aria-hidden="true" data-grow-zone-label={label.id} data-selected={label.selected}
         className={styles.isoLabel} style={{ left: label.x, top: label.y, backgroundColor: getKqZonePalette(label.index).color }}>
         {String(label.index + 1).padStart(2, "0")}{label.portrait && <span className={styles.zonePortrait} style={{ backgroundImage: `url("${label.portrait}")` }} />}
         {label.waterLabel && label.waterLabel !== "Eau suffisante" && <small className={styles.waterLabel}>◈ {label.waterLabel}</small>}
@@ -679,6 +839,7 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
     <div className={styles.cameraBar}>
       <span>{layout.width} × {layout.depth} m{renderMode === "plan" ? " · Vue illustrée" : ""}
         {cleaning && ` · ${warehouseEditor?.cleaning === "vacuum" ? "Aspiration" : "Lavage"} en cours`}
+        {event?.viaSupply && event.carePhase === "travel" && " · Trajet par le point d’eau"}
         {warehouseEditor?.irrigationPreparing && " · Mélange en préparation"}</span>
       <div className={styles.tools}>
         <button data-grow-zoom-out="" type="button" disabled={camera.zoom <= 1.001} aria-label="Dézoomer" onClick={() => zoomBy(1 / 1.4)}><Minus size={16} /></button>
@@ -690,7 +851,8 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
     </div>
     {(airCoverage || focusedStation) && <ul className={styles.coverageLegend} aria-label="Légende de la couverture">
       {airlockFocused && <li><span data-swatch="airlock" />Tout l’entrepôt protégé par le sas</li>}
-      {(irrigation || airCoverage) && <><li><span data-swatch="served" />Surface servie</li>
+      {irrigation && irrigationNetwork && <li><span data-swatch="served" />Liaisons raccordées sur le plan</li>}
+      {(airCoverage || irrigation && !irrigationNetwork) && <><li><span data-swatch="served" />Surface servie</li>
         <li><span data-swatch="potential" />Portée possible</li></>}
       {airCoverage && <li><span data-swatch="unserved" />Culture non desservie</li>}
       {airCoverage && hasOverlap && <li><span data-swatch="overlap" />Portées superposées</li>}
@@ -700,27 +862,27 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
         {focusedCamera?.placement === null ? "En réserve" : `${securityCoverage.visible.size} m² filmés`}</li>
       {securityCoverage.zones.some(zone => zone.covered < zone.area) && <li><span data-swatch="unfilmed" />Culture hors champ</li>}
     </ul>}
-    {warehouseEditor && <p id={stationsId + "-help"} className={styles.editorHint} role="status">
+    {warehouseEditor && !careScene && <p id={stationsId + "-help"} className={styles.editorHint} role="status">
       {equipmentNotice ?? warehouseEditor.interactionHint ?? (editor.preview
         ? `${editor.preview.width} × ${editor.preview.height} m · ${editor.preview.width * editor.preview.height} m²${editor.valid ? "" : " · Chevauchement"}`
         : editor.notice || (editor.drawing
           ? "Touche pour prévisualiser 1 m². Glisse pour tracer une surface. Au clavier, marque les deux coins avec Entrée et les flèches."
           : editor.activeTool === "move" ? "Glisse la zone ou déplace-la avec les flèches."
           : editor.activeTool === "resize" ? "Glisse la poignée ou ajuste la surface avec les flèches."
-          : editor.managing ? "Touche le sol libre, une zone ou un équipement pour afficher ses actions."
+          : editor.managing ? "Survole une case, puis clique pour voir ses actions. Au toucher, le premier appui souligne le m², le second ouvre ses actions."
           : zones.length ? "Sélectionne un poste dans la vue ou dans la liste." : "Ouvre Aménager pour choisir ton premier équipement."))}
     </p>}
-    {zones.length > 4 && !pbiTargeting && !warehouseEditor?.onChooseCell && !editor.drawing && <button type="button" data-grow-toggle-posts="" className={`${styles.stationChoice} ${styles.stationDisclosure}`}
+    {zones.length > 4 && !careScene && !pbiTargeting && !warehouseEditor?.onChooseCell && !editor.drawing && <button type="button" data-grow-toggle-posts="" className={`${styles.stationChoice} ${styles.stationDisclosure}`}
       aria-expanded={stationsExpanded} aria-controls={stationsId} onClick={() => setStationsExpanded(!stationsExpanded)}>
       {zones.length} postes <ChevronDown size={16} aria-hidden="true"/>
     </button>}
-    {zones.length > 0 && !pbiTargeting && !warehouseEditor?.onChooseCell && !editor.drawing && <div id={stationsId} className={styles.posts} data-grow-posts="" data-collapsed={zones.length > 4 && !stationsExpanded} role="group" aria-label="Postes de l’entrepôt">
+    {zones.length > 0 && !careScene && !pbiTargeting && !warehouseEditor?.onChooseCell && !editor.drawing && <div id={stationsId} className={styles.posts} data-grow-posts="" data-collapsed={zones.length > 4 && !stationsExpanded} role="group" aria-label="Postes de l’entrepôt">
       {zones.map((zone, i) => <button type="button" key={zone.id} data-grow-pick={zone.id} data-warehouse-zone-chip={warehouseEditor ? zone.id : undefined} data-station-kind={zone.kind ?? "culture"}
         className={styles.stationChoice} aria-pressed={selected === zone.id} aria-label={zone.name + " · " + (zone.kind === "drying" ? "Séchoir" : zone.kind === "storage" ? "Stockage" : "Culture")}
         disabled={!!editor.drawing || !!warehouseEditor?.onChooseCell} onClick={() => select(i)}
         onKeyDown={warehouseEditor ? undefined : e => onKey(e, i)}>{selected === zone.id && <Check size={13} aria-hidden="true" />}{zone.name}</button>)}
     </div>}
-    {!!hitTargets.length && <details className={styles.equipmentList}>
+    {!careScene && !!hitTargets.length && <details className={styles.equipmentList}>
       <summary>Équipements sur le plan</summary>
       <div className={styles.posts} role="group" aria-label="Choisir un équipement">
         {hitTargets.map(({ item, label, inspect }) => <button key={item.id} type="button" className={styles.stationChoice}

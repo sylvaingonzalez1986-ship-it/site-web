@@ -1,0 +1,17 @@
+{
+  "baseline": false,
+  "sources": [],
+  "browser": "Chrome/158.0.8127.37",
+  "renderer": "SwiftShader",
+  "browserCache": "fresh browser context, HTTP cache disabled",
+  "view": "summer clear noon, reduced motion, 1280×800 DPR 1",
+  "navigationToReadyMs": 3447,
+  "geometry": {
+    "geometries": 283,
+    "buffers": 1032,
+    "bytes": 54448076,
+    "morphBytes": 44736,
+    "seasonPositionCacheBytes": 2011248,
+    "aspect": 1.6
+  }
+}

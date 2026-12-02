@@ -78,6 +78,11 @@ export async function POST(request: Request) {
     ? (isKqWarehouseCampaignInputs(body.warehouseInputs) ? body.warehouseInputs : undefined)
     : (typeof body.zoneId === "string" && isKqWarehouseInputQuantities(body.warehouseInputs) ? body.warehouseInputs : undefined);
   if (body.warehouseInputs !== undefined && !warehouseInputs) return NextResponse.json({ error: "Préparation des fournitures invalide." }, { status: 400 });
+  const selections = body.campaign === true && isKqWarehouseCampaignInputs(warehouseInputs)
+    ? Object.values(warehouseInputs) : isKqWarehouseInputQuantities(warehouseInputs) ? [warehouseInputs] : [];
+  if (selections.some(selection => Object.entries(selection).some(([code, quantity]) => code.startsWith("WAREHOUSE-NUTRITION-") && quantity > 0))) {
+    return NextResponse.json({ error: "Prépare les apports pendant la culture dans Piloter → Irrigation & nutrition." }, { status: 409 });
+  }
   if (body.expectedPreparationKey !== undefined && (typeof body.expectedPreparationKey !== "string" || !/^[a-f0-9]{32}$/.test(body.expectedPreparationKey)
     || (body.campaign !== true && typeof body.zoneId !== "string"))) return NextResponse.json({ error: "Devis de préparation invalide." }, { status: 400 });
   const input = {
@@ -97,7 +102,7 @@ export async function POST(request: Request) {
   };
   try {
     const result = await startKqPlayerRun(session.customerId, input);
-    return NextResponse.json(result, {
+    return NextResponse.json({ ...result, serverNow: new Date().toISOString() }, {
       status: 201,
       headers: { "Cache-Control": "private, no-store, max-age=0" },
     });

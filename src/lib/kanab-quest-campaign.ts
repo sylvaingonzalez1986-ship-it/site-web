@@ -1,6 +1,6 @@
 import { KQ_BUDDIES, getKqRunProjection, isKqCultureDead, type KqGameState } from "./kanab-quest-game";
 import { getKqBuddieCultivationProfile, isKqBuddieCultivationProfile, type KqBuddieCultivationProfile } from "./kanab-quest-buddie-cultivation";
-import { getKqWarehouseRunSnapshot, isKqWarehouseRunSnapshot, type KqWarehouseRunSnapshot, type KqWarehouseState } from "./kanab-quest-warehouse";
+import { getKqWarehouseRunSnapshot, isKqWarehouseRunSnapshot, isKqWarehouseZoneOperational, type KqWarehouseRunSnapshot, type KqWarehouseState } from "./kanab-quest-warehouse";
 import { quoteKqWarehouseEnergy } from "./kanab-quest-warehouse-run";
 import type { KqWarehouseCondition } from "./kanab-quest-warehouse-condition";
 
@@ -14,9 +14,9 @@ export type KqCampaignMember = KqCampaignParticipant & { runId: string };
 export type KqCampaign = { version: 1; id: string; leaderRunId: string; members: KqCampaignMember[] };
 
 /** All available assigned zones join together; the paid plan stays intact. */
-export function getKqCampaignParticipants(state: KqWarehouseState, revision: number, condition?: KqWarehouseCondition, reservedZoneId?: string | null, preparationVersion?: 1): KqCampaignParticipant[] {
+export function getKqCampaignParticipants(state: KqWarehouseState, revision: number, condition?: KqWarehouseCondition, reservedZoneId?: string | null, preparationVersion?: 1 | 2): KqCampaignParticipant[] {
   if (reservedZoneId != null && !state.zones.some(zone => zone.id === reservedZoneId)) throw new Error("La réservation de production ne correspond plus au plan. Actualise la préparation.");
-  return state.zones.filter(zone => zone.active && zone.buddieCode && zone.id !== reservedZoneId)
+  return state.zones.filter(zone => isKqWarehouseZoneOperational(zone) && zone.buddieCode && zone.id !== reservedZoneId)
     .sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
     .map(zone => ({ zoneId: zone.id, buddieCode: zone.buddieCode!,
       warehouse: { ...getKqWarehouseRunSnapshot(state, revision, zone.id, 2, 2, 2, condition, preparationVersion),

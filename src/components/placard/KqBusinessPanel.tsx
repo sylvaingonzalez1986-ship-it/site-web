@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CalendarClock, Check, ChevronDown, FlaskConical, Monitor, ReceiptText, Store, Wallet } from "lucide-react";
 import { KQ_GAME_MONTH_MS, KQ_LAB_ANALYSIS_CENTS, KQ_SHOP_CREATION_CENTS, KQ_SHOP_MONTHLY_CENTS, getKqBusinessClock } from "@/lib/kanab-quest-business";
+import { formatKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KqOnlineBusiness, type KqOnlineBusinessTab, type KqOnlineBusinessView, type KqOnlineUpgradeView } from "./KqOnlineBusiness";
@@ -33,7 +34,7 @@ function ShopNameForm({ name, busy, canCreate, onAsk, now }: { name: string | nu
     if (!valid || busy || (!name && !canCreate)) return;
     onAsk(name ? "Renommer ton shop" : "Créer ton site internet", name
       ? `Ton shop s’appellera « ${normalized} ». Le changement de nom est gratuit et conserve la date de renouvellement.`
-      : `« ${normalized} » : création à ${formatKqCash(KQ_SHOP_CREATION_CENTS)}, premier mois de jeu inclus. Puis ${formatKqCash(KQ_SHOP_MONTHLY_CENTS)} tous les 30 jours de jeu (5 jours réels), à partir du ${dateLabel(now + KQ_GAME_MONTH_MS)}. Reconduction automatique désactivable à tout moment.`,
+      : `« ${normalized} » : création à ${formatKqCash(KQ_SHOP_CREATION_CENTS)}, 30 premiers jours de jeu inclus. Puis ${formatKqCash(KQ_SHOP_MONTHLY_CENTS)} tous les 30 jours de jeu (5 jours réels), à partir du ${dateLabel(now + KQ_GAME_MONTH_MS)}. Reconduction automatique désactivable à tout moment.`,
     { action: name ? "rename-shop" : "create-shop", name: normalized }, name ? 0 : KQ_SHOP_CREATION_CENTS);
   }}>
     <label>Nom de ton shop<input type="text" value={value} onChange={event => setValue(event.target.value)} maxLength={80} placeholder="Le nom de ta boutique" autoComplete="off" disabled={busy} aria-describedby="kq-shop-name-help" /></label>
@@ -61,7 +62,7 @@ export function KqBusinessPanel({ data, now: liveNow, busy, onAsk, onOpenShop, o
   const active = data.online?.site.active ?? (shop.active && Boolean(shop.paidUntil && Date.parse(shop.paidUntil) > now));
   const missing = Math.max(0, KQ_SHOP_CREATION_CENTS - data.cashCents);
   const invoices = lab.invoices.filter(invoice => invoice.remainingCents > 0).toSorted((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
-  const calendarPanel = <details className={styles.clockDetails}><summary><CalendarClock size={18} aria-hidden="true" />Calendrier du jeu · Mois {calendar.month}, jour {calendar.dayOfMonth}</summary><div className={styles.calendar}><div><strong>Mois {calendar.month} · Jour {calendar.dayOfMonth}</strong><span>1 jour = 4 h réelles · 1 mois = 5 jours réels</span></div><div className={styles.nextDay}><span>Prochain jour</span><Deadline at={calendar.nextDayAt} now={now} /></div></div><KqHelpGrid items={[
+  const calendarPanel = <details className={styles.clockDetails}><summary><CalendarClock size={18} aria-hidden="true" />Calendrier du jeu · {formatKqFarmDate(business.startedAt, now)}</summary><div className={styles.calendar}><div><strong>Période comptable {calendar.month} · Jour {calendar.dayOfMonth}</strong><span>30 jours de jeu par période · 5 jours réels</span></div><div className={styles.nextDay}><span>Prochain jour</span><Deadline at={calendar.nextDayAt} now={now} /></div></div><KqHelpGrid items={[
     { art: "help-time" as const, label: "Calendrier", value: "Toujours actif", detail: "Même hors connexion." },
     { art: "commerce" as const, label: "Ventes", value: data.online ? "En ligne, même absent" : "Pendant le jeu", detail: data.online ? "Commandes estimées par jour réel." : "Abonnements, publicités et factures suivent le temps réel." },
   ]} /></details>;

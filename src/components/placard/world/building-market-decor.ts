@@ -139,6 +139,14 @@ function shopWindow(a: Art) {
   a.box(1.42, .12, .018, x, y - .53, z + .054, "blue");
   silhouette(a, [[-.71, -.47], [-.71, -.29], [-.47, -.21], [-.2, -.33], [.12, -.26], [.35, -.1], [.56, -.15], [.71, -.31], [.71, -.52]], x, y, z + .061, "green");
   a.box(.1, .37, .023, x + .37, y - .12, z + .078, "paper");
+  // The headland and its lighthouse stay visible through the shop's arched window.
+  const treeX = x - .38, treeY = y + .02, treeZ = z + .084;
+  a.rod([treeX, treeY - .33, treeZ], [treeX, treeY + .15, treeZ], .018, "wood");
+  for (const side of [-1, 1]) a.rod([treeX, treeY - .1, treeZ],
+    [treeX + side * .17, treeY + .12, treeZ], .012, "wood");
+  const foliage = a.pivot("window-headland-foliage", [treeX, treeY + .13, treeZ]);
+  silhouette(foliage, [[-.29, -.05], [-.24, .12], [-.13, .13], [-.06, .23], [.09, .24],
+    [.19, .13], [.25, .12], [.29, 0], [.11, -.09], [-.12, -.1]], 0, 0, 0, "glass");
   a.box(.13, .09, .024, x + .37, y + .08, z + .08, "ink");
   silhouette(a, [[-.084, 0], [.084, 0], [0, .103]], x + .37, y + .125, z + .096, "red");
   a.box(.055, 1.28, .08, x, y + .02, z + .099, "teal");

@@ -1,0 +1,42 @@
+{
+  "browser": "Chrome/158.0.8127.37",
+  "results": [
+    {
+      "width": 320,
+      "documentWidth": 320,
+      "headings": [
+        "Ma culture",
+        "Préparer mes cultures",
+        "Tes Buddies",
+        "Semer un lot"
+      ],
+      "openedButtons": []
+    },
+    {
+      "width": 390,
+      "documentWidth": 390,
+      "headings": [
+        "Ma culture",
+        "Préparer mes cultures",
+        "Tes Buddies",
+        "Semer un lot"
+      ],
+      "openedButtons": []
+    },
+    {
+      "width": 1440,
+      "documentWidth": 1440,
+      "headings": [
+        "Ma culture",
+        "Préparer mes cultures",
+        "Tes Buddies",
+        "Semer un lot"
+      ],
+      "openedButtons": []
+    }
+  ],
+  "errors": [],
+  "forbidden": [],
+  "responses": [],
+  "parcours": []
+}

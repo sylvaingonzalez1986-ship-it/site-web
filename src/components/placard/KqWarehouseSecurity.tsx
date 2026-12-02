@@ -4,7 +4,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSPrope
 import { Camera, RadioTower, Siren } from "lucide-react";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
-import { getKqBusinessClock, KQ_GAME_DAY_MS } from "@/lib/kanab-quest-business";
+import { KQ_GAME_DAY_MS } from "@/lib/kanab-quest-business";
+import { formatKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { getKqWarehouseDimensions, type KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { getKqWarehouseStationEntrance } from "@/lib/kanab-quest-warehouse-stations";
 import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
@@ -268,7 +269,7 @@ export default function KqWarehouseSecurity({ onChanged, onPlacementChange, acti
   const activeArea = activeZones.reduce((total, zone) => total + zone.area, 0);
   const filmedArea = activeZones.reduce((total, zone) => total + zone.covered, 0);
   const needsCoverage = activeZones.filter(zone => zone.covered < zone.area);
-  const gameDeadline = calendarOrigin && monitoring.paidUntil ? getKqBusinessClock(calendarOrigin, expiry) : null;
+  const gameDeadline = calendarOrigin && monitoring.paidUntil ? formatKqFarmDate(calendarOrigin, expiry) : null;
   const placementPlan = variant === "full" || planOpen ? <CameraPlan key={snapshot.layoutRevision} layout={layout} cameras={cameras}
     selectedId={selected?.id ?? ""} draft={draft} alarm={alarm === "installed"} onSelect={(x, y, cameraId) => {
       if (blocked) return;
@@ -403,7 +404,7 @@ export default function KqWarehouseSecurity({ onChanged, onPlacementChange, acti
         <h4 id={`${id}-monitoring`}><RadioTower size={22} aria-hidden="true" /> Télésurveillance</h4>
         <p><strong>{formatKqCash(prices.monitoringCents)} / mois de jeu</strong> · {monitoringLabel}</p>
         {monitoring.paidUntil && <p>{hasPaidPeriod ? "Échéance payée" : "Dernière échéance"} · <time dateTime={monitoring.paidUntil}>
-          {gameDeadline && `jour ${gameDeadline.dayOfMonth} du mois ${gameDeadline.month} · `}{dates.format(new Date(monitoring.paidUntil))}</time> (Paris)
+          {gameDeadline && `${gameDeadline} en jeu · `}{dates.format(new Date(monitoring.paidUntil))}</time> (Paris)
           {hasPaidPeriod && expiry - readAt <= KQ_GAME_DAY_MS && " · Moins d’un jour de jeu restant"}</p>}
         {alarm !== "installed" ? <p>Installe d’abord l’alarme.</p> : <p>Réduit les pertes de vol de 25 % supplémentaires tant que le service est actif.</p>}
         {monitoring.status === "suspended" && hasPaidPeriod && <p>La période payée reste disponible. Reprise sans nouveau débit.</p>}

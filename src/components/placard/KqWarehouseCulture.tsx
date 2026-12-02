@@ -9,7 +9,7 @@ import { getBuddieArtwork } from "@/lib/buddie-artwork";
 import { getKqBuddieRotationRemaining, type KqBuddieRotation } from "@/lib/kanab-quest-buddie-rotation";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqWarehouseZoneQuote, type KqWarehouseState, type KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
-import { applyKqBuddieYield, getKqBuddieCultivationProfile } from "@/lib/kanab-quest-buddie-cultivation";
+import { applyKqBuddieYield, getKqBuddieCultivationProfile, KQ_CULTIVATION_EVENTS } from "@/lib/kanab-quest-buddie-cultivation";
 import type { KqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import type { KqWarehouseCondition } from "@/lib/kanab-quest-warehouse-condition";
 import { getKqWarehouseStationCoverage } from "@/lib/kanab-quest-warehouse-stations";
@@ -23,7 +23,12 @@ import type { KqWarehouseActiveRun as KqWarehouseCultureSummary } from "@/lib/su
 export type KqWarehouseBuddies = { ownedBuddieCodes: string[]; buddieRotation?: KqBuddieRotation };
 export const warehouseCultureHref = (zoneId: string, runId?: string) => `/arene/placard?view=game&zone=${encodeURIComponent(zoneId)}${runId ? `&run=${encodeURIComponent(runId)}` : "&campaign=1"}`;
 export const warehouseCampaignHref = (runId?: string, chooseVariety = false, zoneId?: string) => `/arene/placard?view=game&campaign=1${runId ? `&run=${encodeURIComponent(runId)}` : chooseVariety ? "&focus=variety" : ""}${zoneId ? `&zone=${encodeURIComponent(zoneId)}` : ""}`;
-export const warehouseCultureStage = (run: KqWarehouseCultureSummary) => KQ_STAGES[run.stageIndex]?.replace("Séchage & affinage", "Séchage") ?? "En cours";
+export function warehouseCultureStage(run: KqWarehouseCultureSummary) {
+  if (run.cultureCycle && run.stageIndex < 5) {
+    return KQ_CULTIVATION_EVENTS.find(event => event.id === run.cultureCycle?.stage)?.label ?? "En culture";
+  }
+  return KQ_STAGES[run.stageIndex]?.replace("Séchage & affinage", "Séchage") ?? "En cours";
+}
 
 export function KqWarehouseCulture({ zone, state, zoneIdentity, run, runs, buddies, disabled, dirty, legacy, onReviewPlan, onManage, onEquipment, completedRunId, previewBuddieCode, condition, productionReservation, prepareAction, showBuddieDock }: {
   state: KqWarehouseState; zone: KqWarehouseZone; run?: KqWarehouseCultureSummary; runs: KqWarehouseCultureSummary[];

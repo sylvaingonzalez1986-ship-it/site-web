@@ -30,9 +30,10 @@ export function getKqCareSectorLabel(state: KqGameState, target: KqCareSector) {
   return `${zone?.label ?? target.zoneId}${name && name !== zone?.label ? ` · ${name}` : ""}, case ${target.x + 1}, ${target.y + 1}`;
 }
 
-export function getKqCareFocusSectors(state: KqGameState, product: KqCareProduct) {
+export function getKqCareFocusSectors(state: KqGameState, product: KqCareProduct, confirmedOnly = false) {
   const sectors = new Map<string, KqCareSector>();
   for (const problem of state.care?.problems ?? []) {
+    if (confirmedOnly && problem.status !== "confirmed") continue;
     const definition = getKqCareProblem(problem.code);
     if (!definition || !kqCareProductMatchesProblem(product, definition)) continue;
     for (const { zoneId, x, y } of getKqCareProblemPlants(state, problem)) {

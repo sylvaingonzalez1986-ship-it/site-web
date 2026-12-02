@@ -51,6 +51,7 @@
 .lifeMenu summary:focus-visible { outline: 3px solid #087b70; outline-offset: 3px; }
 .lifeMenu summary::-webkit-details-marker { display: none; }
 .lifeChoices { position: absolute; z-index: 8; top: calc(100% + 6px); left: 0; display: grid; gap: 3px; width: 180px; }
+.lifeMenu:not([open]) > .lifeChoices { display: none; }
 .lifeChoices .control { justify-content: flex-start; text-align: left; }
 .lifeChoices [aria-pressed="true"] { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
 .stage[data-village-unavailable] { overflow-y: auto; padding: calc(var(--hud-top) + 60px) clamp(14px, 4vw, 48px) max(80px, env(safe-area-inset-bottom)); background: #f5ead1; }

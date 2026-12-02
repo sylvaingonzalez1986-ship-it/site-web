@@ -7,7 +7,7 @@ import { KqChapterHeading } from "../KqChapterHeading";
 import { createInteriorRoom } from "./interior-rooms";
 import type { createBuildingIsometricRenderer } from "./building-isometric-renderer";
 import styles from "./BuildingRoom.module.css";
-import { VillageNightContext } from "./VillageNightContext";
+import { VillageNightContext, VillageOutdoorContext } from "./VillageNightContext";
 
 const ROOM_DESCRIPTIONS: Record<IsometricBuilding, string> = {
   bank: "Le banquier reçoit les demandes de prêt. Une tirelire cochon repose sur son bureau, un panneau CAC 40 est accroché au mur et un ordinateur affiche le signe Bitcoin.",
@@ -21,6 +21,12 @@ const VILLAGE_HREF = "/arene/placard?view=hub";
 
 export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding; onNavigate: (href: string) => void }) {
   const night = useContext(VillageNightContext);
+  const outdoors = useContext(VillageOutdoorContext);
+  const outdoorRef = useRef(outdoors);
+  useEffect(() => {
+    outdoorRef.current = outdoors;
+    runtime.current?.setOutside(outdoors);
+  }, [outdoors]);
   const room = useMemo(() => createInteriorRoom(id), [id]);
   const destinations = useMemo(() => room.objects.flatMap(object => object.href
     ? [{ ...object, href: `${object.href}&fromRoom=${id}` }] : []), [room, id]);
@@ -67,6 +73,7 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
       });
       runtime.current.setMotion(playback.current);
       runtime.current.setNight(nightRef.current);
+      runtime.current.setOutside(outdoorRef.current);
       runtime.current.setFocus(section?.querySelector<HTMLElement>("a:focus-visible")?.dataset.buildingObject ?? null);
     }).catch(() => { if (mounted) unavailable(); });
     return () => { mounted = false; runtime.current?.dispose(); runtime.current = null; unavailable(); };

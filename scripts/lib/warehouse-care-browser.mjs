@@ -4,19 +4,28 @@ import {resolve} from 'node:path';
 import {PGlite} from '@electric-sql/pglite';
 import {installWarehouseCareFixture} from './warehouse-care-fixture.mjs';
 
-export async function connectCareRegister(page) {
-  const register = await createCareRegister({captureWindow:true});
+export async function connectCareRegister(page, {network = false} = {}) {
+  const register = await createCareRegister({captureWindow:!network, network});
+  const revisions = new Map();
   await page.exposeFunction('careRegister', async (scenario, snapshot, command) => {
-    await register.seed(scenario, snapshot);
+    await register.seed(scenario, snapshot, network ? 40 : 0);
+    if (network && snapshot.revision > (revisions.get(scenario) ?? 1)) {
+      await register.db.transaction(async tx => {
+        const owner = register.owners.get(scenario);
+        await tx.query('UPDATE kq_warehouse_layouts SET state=$2 WHERE user_id=$1', [owner, snapshot.state]);
+        await tx.query('UPDATE kq_equipment_wallets SET cash_cents=$2 WHERE user_id=$1', [owner, snapshot.cashCents]);
+      });
+      revisions.set(scenario, snapshot.revision);
+    }
     return register.request(scenario, command);
   });
   return register;
 }
 
-export async function createCareRegister({captureWindow = false} = {}) {
+export async function createCareRegister({captureWindow = false, network = false} = {}) {
   const db = new PGlite();
   try {
-    await installWarehouseCareFixture(db);
+    await installWarehouseCareFixture(db, {network});
   } catch (error) {
     await db.close();
     throw error;

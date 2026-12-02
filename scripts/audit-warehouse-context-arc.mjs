@@ -67,6 +67,10 @@ try {
     for (const offset of [45, 62, 30, 75, 0]) {
       const point = { x: anchor.x, y: Math.min(anchor.y + offset, height - 10) };
       if (mobile) await page.touchscreen.tap(point.x, point.y);
+      else await page.mouse.move(point.x, point.y);
+      assert.equal(await page.$(arc), null, "Previewing the square keeps its actions closed");
+      if (!await page.$("[data-warehouse-highlight]")) continue;
+      if (mobile) await page.touchscreen.tap(point.x, point.y);
       else await page.mouse.click(point.x, point.y);
       if (await page.$(equipment)) break;
       await page.keyboard.press("Escape");

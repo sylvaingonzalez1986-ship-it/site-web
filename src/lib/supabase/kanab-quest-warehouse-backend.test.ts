@@ -28,7 +28,8 @@ describe("warehouse service boundary", () => {
   it("reads each active campaign once for the owner and discards health from a different phase", async () => {
     const run = { runId: requestKey, leaderRunId: requestKey, zoneId: "a", stageIndex: 2, phase: "rolled", buddieCode: "HH2026-002", startedAt: "2026-11-17T08:00:00Z" };
     const snapshot = { ...current(), activeRun: true, activeRuns: [run, { ...run, runId: userId, zoneId: "b" }] };
-    const rpc = vi.fn().mockResolvedValue({ error: null, data: snapshot });
+    const rpc = vi.fn().mockImplementation(async (name) => ({ error: null, data: name === "rpc_kq_culture_cycle_clock"
+      ? { serverNow: "2026-11-17T08:00:00Z", businessStartedAt: null, pending: [] } : snapshot }));
     const eq = vi.fn();
     const care = { ...createKqCareState(), vitality: 24 };
     const row = { id: requestKey, stage: 2, phase: "rolled", care, outage: true };
@@ -95,6 +96,7 @@ describe("warehouse service boundary", () => {
       state: { ...candidate, airPlacements: [{ ...fan, mount: { ...mount, invented: true } }],
         stationService: { invented: { waterAreaM2: 99, hygieneAreaM2: 99 } } } });
     expect(saved.state.airPlacements).toEqual([fan]);
+    expect(saved.state.stationPlacements?.[0].zoneIds).toEqual([]);
     expect(saved.state.stationService).toEqual({});
   });
 

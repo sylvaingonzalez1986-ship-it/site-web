@@ -215,7 +215,7 @@ export type KqWarehouseRunSnapshot = {
   /** New crop captures use the stronger drying tiers; historical runs keep theirs. */
   postHarvestBalanceVersion?: 2;
   /** Active preparations replace automatic nutrition and hygiene charges. */
-  preparationVersion?: 1;
+  preparationVersion?: 1 | 2;
   revision: number;
   sourceState: KqWarehouseState;
   zones: KqWarehouseZone[];
@@ -444,7 +444,7 @@ function deviceLine(code: string, quantity: number): KqWarehouseDeviceLine {
   return { code, quantity, device, totalCents: device.priceCents * quantity, powerWatts: device.watts * quantity };
 }
 
-export function getKqWarehouseZoneQuote(zone: KqWarehouseZone, balanceVersion: 1 | 2 = 2, condition?: KqWarehouseCondition, airCoverage?: KqWarehouseAirZoneCoverage, stationCoverage?: KqWarehouseStationZoneCoverage, preparationVersion?: 1): KqWarehouseZoneQuote {
+export function getKqWarehouseZoneQuote(zone: KqWarehouseZone, balanceVersion: 1 | 2 = 2, condition?: KqWarehouseCondition, airCoverage?: KqWarehouseAirZoneCoverage, stationCoverage?: KqWarehouseStationZoneCoverage, preparationVersion?: 1 | 2): KqWarehouseZoneQuote {
   const errors = validateKqWarehouseZones([zone]);
   if (errors.length) throw new Error(errors.join(" "));
   const areaM2 = zone.width * zone.height;
@@ -457,7 +457,7 @@ export function getKqWarehouseZoneQuote(zone: KqWarehouseZone, balanceVersion: 1
   const options = (zone.optionCodes ?? []).map(code => getKqWarehouseOptionLine(code, getKqWarehouseZoneOptionQuantity(code, areaM2),
     code === KQ_WAREHOUSE_HANDLING_CART ? 1 : balanceVersion, areaM2));
   const runningOptions = preparationVersion ? options.filter(({ option }) => !["nutrition", "hygiene"].includes(option.family)
-    && option.code !== "SIM-WATER-03") : options;
+    && option.code !== "SIM-WATER-03" && !(preparationVersion === 2 && option.family === "water")) : options;
   const moduleEffects = runningOptions.map(line => getKqWarehouseZoneModuleEffect(line.option, airCoverage !== undefined));
   const optionEquipmentCostCents = options.reduce((sum, line) => sum + line.totalCents, 0);
   const limits = balanceVersion === 1 ? KQ_WAREHOUSE_LEGACY_OPTION_LIMITS : KQ_WAREHOUSE_OPTION_LIMITS;
@@ -670,7 +670,7 @@ export function getKqWarehouseStorageClimateQuote(state: KqWarehouseState) {
   return { code, areaM2, kwhPerM2, monthlyKwh: kwhPerM2 * areaM2, monthlyCents: centsPerM2 * areaM2, centsPerM2 };
 }
 
-export function getKqWarehouseSummary(state: KqWarehouseState, balanceVersion: 1 | 2 = 2, climateBillingVersion: 1 | 2 = 2, condition?: KqWarehouseCondition, zoneId?: string, preparationVersion?: 1): KqWarehouseSummary {
+export function getKqWarehouseSummary(state: KqWarehouseState, balanceVersion: 1 | 2 = 2, climateBillingVersion: 1 | 2 = 2, condition?: KqWarehouseCondition, zoneId?: string, preparationVersion?: 1 | 2): KqWarehouseSummary {
   assertState(state);
   const dimensions = getKqWarehouseDimensions(state);
   const totalAreaM2 = dimensions.columns * dimensions.rows;
@@ -774,7 +774,7 @@ export function compactKqWarehouseToStarterFloor(state: KqWarehouseState): KqWar
   return isKqWarehouseState(next) ? next : null;
 }
 
-export function getKqWarehouseRunSnapshot(state: KqWarehouseState, revision = 0, zoneId?: string, balanceVersion: 1 | 2 = 2, climateBillingVersion: 1 | 2 = 2, postHarvestBalanceVersion: 1 | 2 = 2, condition?: KqWarehouseCondition, preparationVersion?: 1): KqWarehouseRunSnapshot {
+export function getKqWarehouseRunSnapshot(state: KqWarehouseState, revision = 0, zoneId?: string, balanceVersion: 1 | 2 = 2, climateBillingVersion: 1 | 2 = 2, postHarvestBalanceVersion: 1 | 2 = 2, condition?: KqWarehouseCondition, preparationVersion?: 1 | 2): KqWarehouseRunSnapshot {
   if (!natural(revision)) throw new Error("Révision de l’entrepôt invalide.");
   const fullSummary = getKqWarehouseSummary(state, balanceVersion, climateBillingVersion, undefined, undefined, preparationVersion);
   const demand = getKqWarehouseEquipmentDemand(state.zones, state.serviceZones, state.storageClimateCode, state.airPlacements);
@@ -842,12 +842,12 @@ export function isKqWarehouseRunSnapshot(value: unknown): value is KqWarehouseRu
   if (value.balanceVersion !== undefined && value.balanceVersion !== 2) return false;
   if (value.climateBillingVersion !== undefined && value.climateBillingVersion !== 2) return false;
   if (value.postHarvestBalanceVersion !== undefined && value.postHarvestBalanceVersion !== 2) return false;
-  if (value.preparationVersion !== undefined && (value.preparationVersion !== 1 || value.balanceVersion !== 2)) return false;
+  if (value.preparationVersion !== undefined && ((value.preparationVersion !== 1 && value.preparationVersion !== 2) || value.balanceVersion !== 2)) return false;
   if (value.wearVersion !== undefined ? value.wearVersion !== 1 || !isKqWarehouseCondition(value.cultureEquipment) : value.cultureEquipment !== undefined || value.yieldFactor !== undefined) return false;
   if (value.version === 2 ? typeof value.zoneId !== "string" || !value.zoneId : value.version !== 1 || value.zoneId !== undefined) return false;
   try {
     const expected = getKqWarehouseRunSnapshot(value.sourceState, value.revision, value.version === 2 ? value.zoneId as string : undefined,
-      value.balanceVersion === 2 ? 2 : 1, value.climateBillingVersion === 2 ? 2 : 1, value.postHarvestBalanceVersion === 2 ? 2 : 1, value.wearVersion === 1 ? value.cultureEquipment as KqWarehouseCondition : undefined, value.preparationVersion === 1 ? 1 : undefined);
+      value.balanceVersion === 2 ? 2 : 1, value.climateBillingVersion === 2 ? 2 : 1, value.postHarvestBalanceVersion === 2 ? 2 : 1, value.wearVersion === 1 ? value.cultureEquipment as KqWarehouseCondition : undefined, value.preparationVersion === 2 ? 2 : value.preparationVersion === 1 ? 1 : undefined);
     const fields = ["activeAreaM2", "estimatedHarvestGrams", "powerWatts", "energyKwh", "energyCostCents", "consumablesCostCents", "operatingCostCents", "dryingCapacityGrams", "storageCapacityGrams"] as const;
     return matchesAirService(value.sourceState.airService, expected.sourceState.airService)
       && matchesStationService(value.sourceState.stationService, expected.sourceState.stationService)

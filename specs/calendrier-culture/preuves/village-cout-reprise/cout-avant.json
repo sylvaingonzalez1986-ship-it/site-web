@@ -1,0 +1,23 @@
+{
+  "baseline": true,
+  "sources": [
+    "src\\components\\placard\\world\\VillageCanvas.tsx",
+    "src\\components\\placard\\world\\village-terrain.ts",
+    "src\\components\\placard\\world\\village-seasons.ts",
+    "src\\components\\placard\\world\\village-marine.ts",
+    "src\\components\\placard\\world\\village-lighting.ts"
+  ],
+  "browser": "Chrome/158.0.8127.37",
+  "renderer": "SwiftShader",
+  "browserCache": "fresh browser context, HTTP cache disabled",
+  "view": "summer clear noon, reduced motion, 1280×800 DPR 1",
+  "navigationToReadyMs": 5086,
+  "geometry": {
+    "geometries": 283,
+    "buffers": 1032,
+    "bytes": 54966476,
+    "morphBytes": 44736,
+    "seasonPositionCacheBytes": 0,
+    "aspect": 1.6
+  }
+}

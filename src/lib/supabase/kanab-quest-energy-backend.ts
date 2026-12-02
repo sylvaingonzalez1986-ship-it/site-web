@@ -25,7 +25,7 @@ export async function getKqEnergySnapshot(userId: string, selection: KqRunSelect
       : selection.zoneId ? getKqWarehouseRunSnapshot(userId, selection.zoneId) : getKqWarehouseRunSnapshot(userId),
   ]);
   const campaignMembers = selected?.state.campaign?.members ?? (selection.campaign && storedWarehouse
-    ? getKqCampaignParticipants(storedWarehouse.sourceState, storedWarehouse.revision, storedWarehouse.cultureEquipment, storedWarehouse.productionReservedZoneId, 1) : null);
+    ? getKqCampaignParticipants(storedWarehouse.sourceState, storedWarehouse.revision, storedWarehouse.cultureEquipment, storedWarehouse.productionReservedZoneId, 2) : null);
   const aggregate = campaignMembers ? getKqCampaignWarehouse(campaignMembers) : storedWarehouse;
   const totals = campaignMembers ? getKqCampaignTotals(campaignMembers) : null;
   const warehouse = aggregate && totals ? { ...aggregate, energyCostCents: totals.energyCostCents, consumablesCostCents: totals.consumablesCostCents,

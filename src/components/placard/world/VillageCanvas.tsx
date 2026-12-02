@@ -8,7 +8,7 @@ import { createVillageWalkSurface } from "./village-walk-surface";
 import { applyVillageEmissives, sampleVillageLighting, VILLAGE_LIGHT as light } from "./village-lighting";
 import type { VillageCalendar } from "./village-calendar";
 import { applyVillageWaterLight } from "./village-marine";
-import { applyVillageSeason } from "./village-seasons";
+import { applyVillageSeason, applyCoastalWeather } from "./village-seasons";
 import type { ChanvrierAvatarProfile } from "@/lib/arena-chanvrier";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createVillageBuilding, createVillageHempFarm, createVillageMailbox } from "./village-buildings";
@@ -313,13 +313,16 @@ function VillageWorld({ calendar, profile, playerIndoors, selected, keyboardFocu
   const layoutDirty = useRef(true);
   const ready = useRef(false);
   const season = calendar?.season;
+  const landscapeMonth = calendar?.landscapeMonth;
+  const weather = calendar?.weather;
   const night = calendar?.phase === "night";
   useLayoutEffect(() => {
     if (!season) return;
-    applyVillageSeason(terrain, season);
+    applyVillageSeason(terrain, season, landscapeMonth);
+    applyCoastalWeather(terrain, weather === "rain");
     get().gl.shadowMap.needsUpdate = true;
     invalidate();
-  }, [get, invalidate, season, terrain]);
+  }, [get, invalidate, season, landscapeMonth, weather, terrain]);
   useEffect(() => () => {
     disposeVillageObject(terrain);
     disposeVillageObject(mailbox);
@@ -429,7 +432,7 @@ function VillageWorld({ calendar, profile, playerIndoors, selected, keyboardFocu
   </>;
 }
 
-function VillageLighting({ minute }: { minute: number | null }) {
+function VillageLighting({ calendar }: { calendar?: VillageCalendar | null }) {
   const ambient = useRef<THREE.AmbientLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const rim = useRef<THREE.DirectionalLight>(null);
@@ -438,7 +441,7 @@ function VillageLighting({ minute }: { minute: number | null }) {
   useLayoutEffect(() => {
     if (!ambient.current || !hemi.current || !rim.current || !key.current) return;
     const { gl, invalidate, scene } = get();
-    const palette = sampleVillageLighting(minute);
+    const palette = sampleVillageLighting(calendar?.minuteOfDay ?? null, calendar?.landscapeMonth, calendar?.weather);
     ambient.current.intensity = palette.ambient;
     hemi.current.intensity = palette.hemi;
     hemi.current.color.copy(palette.sky);
@@ -447,13 +450,17 @@ function VillageLighting({ minute }: { minute: number | null }) {
     rim.current.color.copy(palette.rim.color);
     key.current.intensity = palette.key.power;
     key.current.color.copy(palette.key.color);
+    if (key.current.position.y !== palette.altitude) {
+      key.current.position.y = palette.altitude;
+      gl.shadowMap.needsUpdate = true;
+    }
     gl.toneMappingExposure = palette.exposure;
     gl.setClearColor(palette.clear, 1);
     const marine = scene.getObjectByName("village-marine");
-    if (marine) applyVillageWaterLight(marine, palette.water);
+    if (marine) applyVillageWaterLight(marine, palette.water, calendar?.weather === "rain");
     applyVillageEmissives(scene, palette.lamps);
     invalidate();
-  }, [get, minute]);
+  }, [get, calendar]);
   return <>
     <ambientLight ref={ambient} />
     <hemisphereLight ref={hemi} />
@@ -523,6 +530,6 @@ export default function VillageCanvas(props: Props) {
     <ContextRecovery onUnavailable={props.onUnavailable} />
     <RenderMetrics onDprChange={setDpr} />
     <VillageWorld {...props} />
-    <VillageLighting minute={props.calendar?.minuteOfDay ?? null} />
+    <VillageLighting calendar={props.calendar} />
   </Canvas>;
 }

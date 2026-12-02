@@ -57,7 +57,12 @@ export type KqWarehousePreparationItem = { [Code in KqWarehousePreparationCode]:
   code: Code;
   availableQuantity: number;
   reservedQuantity: number;
-} & (Catalog[Code]["kind"] extends "consumable" ? { packPriceCents?: number; chargesPerPack?: number; legacyPassQuantity?: number } : unknown) }[KqWarehousePreparationCode];
+} & (Catalog[Code]["kind"] extends "consumable" ? {
+  packPriceCents?: number;
+  chargesPerPack?: number;
+  legacyPassQuantity?: number;
+  liveUseBy?: string;
+} : unknown) }[KqWarehousePreparationCode];
 
 export type KqWarehousePreparationCoverage = {
   zoneId: string;
@@ -105,6 +110,9 @@ export type KqWarehousePreparations = {
 
 export type KqWarehouseRunPreparation = {
   used: KqWarehouseInputQuantities;
+  /** One local water-stress assessment per resolved growing stage. */
+  waterStressLossPercent?: number;
+  assessedNutritionAt?: string;
   vacuum: boolean;
   mop: boolean;
   /** Frozen for the entire warehouse at sowing. Older runs used local hygiene coverage. */

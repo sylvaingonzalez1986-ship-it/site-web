@@ -1,0 +1,101 @@
+import { getKqBuddieCultivationProfile } from "./kanab-quest-buddie-cultivation";
+import { createKqCultureCycle, type KqCultureCycle, type KqCultureEvent, type KqCultureEventStatus } from "./kanab-quest-culture-cycle";
+import { advanceKqStage, getKqSituation, type KqGameState } from "./kanab-quest-game";
+import { assessKqIrrigation } from "./kanab-quest-irrigation-health";
+import { KQ_PRODUCTION_DRYING_MS } from "./kanab-quest-staff-production";
+
+type KqCultureCycleBoundary = { kind: "open" | "expire"; at: string; state: KqGameState; index: number };
+
+function updateEvent(cycle: KqCultureCycle, index: number, patch: Partial<KqCultureEvent>): KqCultureCycle {
+  return { ...cycle, events: cycle.events.map((event, eventIndex) => eventIndex === index ? { ...event, ...patch } : event) };
+}
+
+export function migrateKqCultureCycle(state: KqGameState, businessStartedAt: string, previousStartedAt: string, now: number): KqGameState {
+  if (state.cultureCycle || state.campaign || state.phase === "complete") return state;
+  const profile = getKqBuddieCultivationProfile(state.varietyCode, 2);
+  const initial = createKqCultureCycle({ profile, businessStartedAt, plantedAt: now });
+  const currentIndex = Math.min(4, state.stageIndex);
+  const elapsedAtStage = Date.parse(initial.events[currentIndex].opensAt) - now;
+  const reconstructed = now - elapsedAtStage;
+  // An old click-only lot can be younger than the age its confirmed stage
+  // implies. Keep its actual receipt timestamp separately from simulated age.
+  const shift = (date: string) => new Date(Date.parse(date) - elapsedAtStage).toISOString();
+  const migratedAt = new Date(now).toISOString();
+  const events = initial.events.map((event, index): KqCultureEvent => {
+    const alreadyResolved = index < state.stageIndex || (index === state.stageIndex && state.phase === "resolved");
+    const inProgress = index === state.stageIndex && state.phase === "rolled";
+    const status: KqCultureEventStatus = alreadyResolved ? "resolved" : inProgress ? "available" : "upcoming";
+    return { ...event, status, opensAt: shift(event.opensAt), closesAt: shift(event.closesAt),
+      ...(inProgress ? { openedAt: shift(event.opensAt) } : {}), ...(alreadyResolved ? { settledAt: migratedAt } : {}) };
+  });
+  return { ...state, cultureCycle: { ...initial, plantedAt: new Date(reconstructed).toISOString(), migratedAt, legacyStartedAt: previousStartedAt,
+    stage: events[currentIndex].kind, events } };
+}
+
+/** At most ten transitions per lot. Each instant can be settled atomically. */
+export function getKqCultureCycleBoundary(state: KqGameState, now: number): KqCultureCycleBoundary | null {
+  const cycle = state.cultureCycle;
+  if (!cycle || state.phase === "complete" || state.stageIndex >= 5) return null;
+  const index = cycle.events.findIndex(event => event.status !== "resolved" && event.status !== "expired");
+  if (index < 0) return null;
+  const event = cycle.events[index];
+  if (event.status === "upcoming") {
+    if (Date.parse(event.opensAt) > now) return null;
+    const open = state.stageIndex < index ? advanceKqStage(state) : state;
+    // Migration can move a reconstructed opening before the actual cutover.
+    const at = cycle.migratedAt && Date.parse(cycle.migratedAt) > Date.parse(event.opensAt) ? cycle.migratedAt : event.opensAt;
+    const next = updateEvent(cycle, index, { status: "available", openedAt: at });
+    return { kind: "open", at, index, state: { ...open, cultureCycle: { ...next, stage: event.kind } } };
+  }
+  if (Date.parse(event.closesAt) > now) return null;
+  const situation = getKqSituation(state);
+  const outcome = {
+    stage: situation.stage, situation: situation.name, dice: [1, 1, 1] as [number, number, number],
+    total: 1, target: 1, outcome: "fragile" as const, trait: "Fenêtre passée", expired: true as const, xpGain: 0, qualityDelta: 0,
+  };
+  const next = updateEvent(cycle, index, { status: "expired", settledAt: event.closesAt });
+  return { kind: "expire", at: event.closesAt, index, state: { ...assessKqCycleOpeningConditions(state), cultureCycle: next,
+    phase: "resolved", dice: null, bonusDie: null, lastOutcome: null, history: [...state.history, outcome] } };
+}
+
+export function assessKqCycleOpeningConditions(state: KqGameState): KqGameState {
+  const cycle = state.cultureCycle;
+  const sample = cycle?.events[state.stageIndex]?.irrigation;
+  if (!cycle || !sample) return state;
+  const { zoneId, waterPercent, nutritionStatus, lastNutritionAt, lastNutritionProduct } = sample;
+  const profile = state.cultivationProfile?.version === cycle.profileVersion ? state.cultivationProfile
+    : getKqBuddieCultivationProfile(state.varietyCode, cycle.profileVersion);
+  return assessKqIrrigation(state, {
+    needs: [{ zoneId, waterPercent, status: waterPercent >= 90 ? "excess" : "good", nutritionStatus: nutritionStatus ?? undefined }],
+    network: { zones: [{ zoneId, lastNutritionAt: lastNutritionAt ?? null, lastNutritionProduct: lastNutritionProduct ?? null }] },
+  }, profile);
+}
+
+export function recordKqCultureCycleAction(previous: KqGameState, next: KqGameState, action: string, now: number): KqGameState {
+  const cycle = previous.cultureCycle;
+  if (!cycle || previous.stageIndex >= 5) return next;
+  if (action === "resolve") {
+    return { ...next, cultureCycle: updateEvent(cycle, previous.stageIndex, { status: "resolved", settledAt: new Date(now).toISOString() }) };
+  }
+  if (action === "advance" && previous.stageIndex === 4) {
+    return { ...next, cultureCycle: { ...cycle, harvestedAt: new Date(now).toISOString(),
+      dryingReadyAt: new Date(now + KQ_PRODUCTION_DRYING_MS).toISOString() } };
+  }
+  return next;
+}
+
+export function assertKqCultureCycleAction(state: KqGameState, action: string, now: number) {
+  if (!state.cultureCycle) return;
+  if (state.stageIndex >= 5) {
+    if (state.cultureCycle.dryingReadyAt && now < Date.parse(state.cultureCycle.dryingReadyAt)) {
+      throw new Error("Ce lot est encore au séchoir.");
+    }
+    return;
+  }
+  if (action === "advance" && state.stageIndex < 4) throw new Error("Le prochain rendez-vous s’ouvre à la date prévue.");
+  if (action === "advance") return;
+  const event = state.cultureCycle.events[state.stageIndex];
+  if (event.status !== "available" || now < Date.parse(event.opensAt) || now >= Date.parse(event.closesAt)) {
+    throw new Error("Ce rendez-vous de culture n’est pas disponible.");
+  }
+}

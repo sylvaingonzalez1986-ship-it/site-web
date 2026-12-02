@@ -37,6 +37,19 @@ describe("server-authoritative care transitions", () => {
     await expect(applyKqPlayerCare({ ...input, expectedUpdatedAt: "older" })).rejects.toThrow("La culture a évolué");
     expect(mocks.rpc.mock.calls.map(([name]) => name)).toEqual(["rpc_kq_care_intervention_receipt","rpc_kq_care_intervention_receipt"]);
   });
+  it("checks a warehouse release against the confirmed focus before consuming a charge", async () => {
+    const state = startKqGame(31, { warehouse: getKqWarehouseRunSnapshot(createKqWarehouseStarter(), 0, "starter") });
+    const issue = problem("THRIPS");
+    issue.status = "suspected";
+    state.care!.problems = [issue];
+    mocks.maybeSingle.mockResolvedValue({ data: { state, status: "active", updated_at: "version" }, error: null });
+    const command = { ...input, productCode: "CARE-ORIUS", confirmedFocus: true as const, target: { zoneId: "starter", x: 0, y: 0 } };
+    await expect(applyKqPlayerCare(command)).rejects.toThrow(/diagnostic/);
+    expect(mocks.rpc.mock.calls.some(([name]) => name === "rpc_kq_apply_care")).toBe(false);
+    issue.status = "confirmed";
+    await applyKqPlayerCare(command);
+    expect(mocks.rpc).toHaveBeenLastCalledWith("rpc_kq_apply_care", expect.objectContaining({ p_run_id: runId }));
+  });
   it.each(["CARE-ORIUS", ...KQ_CARE_PRODUCTS.filter(product => product.kind === "input").map(product => product.code)])("binds the frozen culture cell to replay and persisted state for %s", async productCode => {
     const state = startKqGame(31, { warehouse: getKqWarehouseRunSnapshot(createKqWarehouseStarter(), 0, "starter") });
     const product = KQ_CARE_PRODUCTS.find(item => item.code === productCode)!;

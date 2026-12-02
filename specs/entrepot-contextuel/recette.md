@@ -1,5 +1,7 @@
 # Recette de l’entrepôt contextuel
 
+La [recette Irrigation & nutrition du 1er décembre 2026](../irrigation-nutrition/recette.md) décrit le parcours actuel des soins, des raccordements et des intrants.
+
 ## Essayer dans le jeu
 
 Pour jouer sur un profil fictif local, depuis la racine du dépôt, lancer la commande suivante. Le terminal affiche un lien pour le scénario sans station et un autre pour la centrale. Les soins utilisent PostgreSQL embarqué en mémoire. Ctrl+C termine la démonstration.

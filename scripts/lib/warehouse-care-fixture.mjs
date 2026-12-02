@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 const migrations = {
+  staff: "20261107000100_kq_staff",
   workday: "20261107000500_kq_player_workday",
   stations: "20261120000600_kq_warehouse_service_stations",
   prep: "20261121001000_kq_warehouse_preparations",
@@ -8,10 +9,12 @@ const migrations = {
   launch: "20261121001020_kq_warehouse_preparations_runs",
   schedule: "20261121001210_kq_cleaning_work_schedule",
   injectors: "20261121001400_kq_warehouse_injectors",
+  retail: "20261121002200_kq_warehouse_retail_prices",
   packs: "20261122000500_kq_warehouse_supply_packs",
   packClock: "20261122000510_kq_supply_clock_after_lock",
   links: "20261128000100_kq_warehouse_station_links",
   care: "20261128000200_kq_warehouse_care_orders",
+  network: "20261201000100_kq_irrigation_network",
 };
 const migration = (name) => readFileSync("supabase/migrations/" + migrations[name] + ".sql", "utf8");
 async function install(db, file, fn) {
@@ -38,7 +41,7 @@ async function installCleaning(db) {
   await db.exec(patch + "\n" + charge);
 }
 
-export async function installWarehouseCareFixture(db, { cleaning = false } = {}) {
+export async function installWarehouseCareFixture(db, { cleaning = false, network = false } = {}) {
   await db.exec(
     "CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;" +
     "CREATE TABLE kq_equipment_wallets(user_id uuid PRIMARY KEY,cash_cents bigint DEFAULT 10000,created_at timestamptz DEFAULT now()-interval '1 hour');" +
@@ -48,6 +51,7 @@ export async function installWarehouseCareFixture(db, { cleaning = false } = {})
     "CREATE TABLE kq_staff_accounts(user_id uuid PRIMARY KEY,state jsonb,revision int DEFAULT 0,updated_at timestamptz);" +
     "CREATE TABLE kq_processing_jobs(user_id uuid,segments jsonb);" +
     "CREATE TABLE kq_care_inventory(user_id uuid,product_code text,quantity int,area_quantity int,updated_at timestamptz);" +
+    "CREATE TABLE kq_care_purchases(user_id uuid,request_key uuid,PRIMARY KEY(user_id,request_key));" +
     "CREATE FUNCTION kq_care_pricing(jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS 'SELECT jsonb_build_object(''pricingUnits'',1)';" +
     "CREATE FUNCTION kq_care_price(text) RETURNS integer LANGUAGE sql IMMUTABLE AS 'SELECT 300';" +
     "CREATE FUNCTION kq_team_work_before_cleaning(uuid) RETURNS jsonb LANGUAGE sql STABLE AS 'SELECT ''[]''::jsonb';",
@@ -70,4 +74,28 @@ export async function installWarehouseCareFixture(db, { cleaning = false } = {})
   await db.exec("CREATE TRIGGER kq_warehouse_clear_moved_programs AFTER UPDATE OF state ON kq_warehouse_layouts FOR EACH ROW EXECUTE FUNCTION kq_warehouse_clear_moved_programs();");
   await db.exec(migration("links"));
   await db.exec(migration("care"));
+  if (network) await installWarehouseIrrigationFixture(db);
+}
+
+export async function installWarehouseIrrigationFixture(db) {
+  const injectorTable = migration("injectors").split("ALTER FUNCTION public.rpc_kq_warehouse_preparations(uuid)")[0].replace(/^BEGIN;\s*/, "");
+  await db.exec(injectorTable);
+  await install(db, "retail", "kq_warehouse_retail_price");
+  await db.exec(
+    "ALTER TABLE kq_equipment_wallets ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();" +
+    "CREATE FUNCTION kq_treasury_initialize(uuid) RETURNS void LANGUAGE sql AS 'SELECT NULL::void';" +
+    "CREATE FUNCTION kq_treasury_pair(uuid,text,text,timestamptz,text,text,bigint,text DEFAULT NULL) RETURNS void LANGUAGE sql AS 'SELECT NULL::void';",
+  );
+  await db.exec(migration("network"));
+  await db.exec(
+    "CREATE FUNCTION kq_business_settle(uuid) RETURNS void LANGUAGE sql AS 'SELECT NULL::void';" +
+    "CREATE FUNCTION kq_staff_snapshot(uuid) RETURNS jsonb LANGUAGE sql AS 'SELECT state FROM kq_staff_accounts WHERE user_id=$1';",
+  );
+  await install(db, "staff", "rpc_kq_staff_snapshot");
+  for (const file of ["20261201000400_kq_irrigation_root_volume", "20261201000500_kq_irrigation_employees",
+    "20261201000600_kq_irrigation_legacy_inputs", "20261201000800_kq_irrigation_line_resale",
+    "20261201001000_kq_irrigation_manual_timeline", "20261202000100_kq_manual_nutrition_dosage",
+    "20261202000200_kq_live_care_shelf_life"]) {
+    await db.exec(readFileSync("supabase/migrations/" + file + ".sql", "utf8"));
+  }
 }

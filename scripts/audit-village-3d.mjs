@@ -1,5 +1,6 @@
 /** Actual 3D components, isolated from account APIs; --preview keeps a local viewer open. */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { createServer, transformWithOxc } from 'vite';
@@ -17,7 +18,9 @@ const life = process.argv.includes('--life');
 const npcs = process.argv.includes('--npcs');
 const characterQuality = process.argv.includes('--character-quality');
 const worldFinish = process.argv.includes('--world-finish');
-const calendar = process.argv.includes('--calendar');
+const calendarCost = process.argv.includes('--calendar-cost');
+const calendarBaseline = calendarCost && process.argv.includes('--baseline');
+const calendar = calendarCost || process.argv.includes('--calendar');
 const korriganPg = process.argv.includes('--korrigans-postgres');
 const korrigans = process.argv.includes('--korrigans') || korriganPg;
 const port = Number(process.env.VILLAGE_PREVIEW_PORT ?? 3618), origin = `http://127.0.0.1:${port}`;
@@ -41,11 +44,10 @@ if (life && !process.argv.includes('--baseline')) modules.entry = `
   root.render(village);
 `;
 if (npcs || characterQuality) modules.entry = (await import('./audit-village-npcs.mjs')).npcAuditEntry;
-if (calendar) modules.entry = `import React from 'react';import {createRoot} from 'react-dom/client';
-  import {VillagePrototype} from '/src/components/placard/world/VillagePrototype';
-  import {KqQuarterTeamAccess} from '/src/components/placard/KqQuarterTeamAccess';
-  import {KqStaffRecoveryProvider} from '/src/components/placard/KqStaffRecoveryContext';
-  const noop=()=>{};createRoot(document.getElementById('main-content')).render(<KqStaffRecoveryProvider ownerId="world-audit-player"><VillagePrototype onNavigate={noop} onOpenOverview={noop}><KqQuarterTeamAccess onAvailabilityChange={noop}/></VillagePrototype></KqStaffRecoveryProvider>);`;
+if (calendar) {
+  const { calendarAuditEntry, calendarCostProbe } = await import('./audit-village-calendar.mjs');
+  modules.entry = calendarAuditEntry + (calendarCost ? calendarCostProbe : '');
+}
 if (studio) modules.entry = (await import('./audit-chanvrier-studio.mjs')).entry;
 if (turntable) {
   modules.entry = 'export {}';
@@ -64,12 +66,17 @@ const beforeCharacters = characterQuality && process.argv.includes('--baseline')
 const worldDirectory = resolve(root, 'src/components/placard/world');
 const characterSnapshot = resolve(root, process.env.VILLAGE_CHARACTER_AUDIT_DIR ?? 'output/village-character-quality', 'source-before');
 const worldPrefix = `${worldDirectory.replaceAll('\\', '/')}/`;
+const calendarBaselineSources = new Map(calendarBaseline ? [
+  'VillageCanvas.tsx', 'village-terrain.ts', 'village-seasons.ts', 'village-marine.ts', 'village-lighting.ts',
+].map(file => [worldPrefix + file,
+  execFileSync('git', ['show', `HEAD:src/components/placard/world/${file}`], { cwd: root, encoding: 'utf8' })]) : []);
 const snapshotPrefix = `${characterSnapshot.replaceAll('\\', '/')}/`;
 const playerSnapshotPrefix = `${resolve(characterSnapshot, '../player-before').replaceAll('\\', '/')}/`;
 await mkdir(output, { recursive: true });
 const server = await createServer({ root, configFile: false, envDir: false, publicDir: resolve(root, 'public'), cacheDir: resolve(output, 'vite-cache'),
   resolve: { alias: { ...(korrigans && { '@/context/CartContext': 'audit-korrigan-account' }), '@': resolve(root, 'src') }, dedupe: ['react', 'react-dom', 'three'] },
-  optimizeDeps: { ...(studio && { entries: ['src/components/contest/ChanvrierProfileEditor.tsx'] }), include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three', '@react-three/fiber', 'three/addons/controls/OrbitControls.js', 'three/addons/utils/BufferGeometryUtils.js'] },
+  optimizeDeps: { ...(studio && { entries: ['src/components/contest/ChanvrierProfileEditor.tsx'] }), include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three', '@react-three/fiber', 'three/addons/controls/OrbitControls.js', 'three/addons/utils/BufferGeometryUtils.js',
+    ...(calendar ? ['three/addons/geometries/RoundedBoxGeometry.js'] : [])] },
   css: { postcss: { plugins: [] } },
   plugins: [{ name: 'isolated-village', enforce: 'pre',
     resolveId(id, importer) {
@@ -87,6 +94,7 @@ const server = await createServer({ root, configFile: false, envDir: false, publ
     },
     async load(id) {
       if (id.startsWith('\0') && modules[id.slice(1)]) return (await transformWithOxc(modules[id.slice(1)], id + '.tsx', { lang: 'tsx', jsx: { runtime: 'automatic' } })).code;
+      if (calendarBaselineSources.has(id)) return calendarBaselineSources.get(id);
       if (worldFinish && process.argv.includes('--baseline') && id.startsWith(worldPrefix) && !id.includes('?'))
         return readFile(resolve(root, 'output/village-faune/source-before', relative(worldDirectory, id)), 'utf8');
       if (worldFinish && process.argv.includes('--baseline') && id.replaceAll('\\','/').endsWith('/src/components/placard/KqGrowRoomGeometry.ts'))
@@ -113,7 +121,11 @@ if (preview) {
 } else if (korrigans) {
   try { await (await import('./audit-korrigan-market.mjs')).auditKorriganMarket(origin); } finally { await server.close(); }
 } else if (calendar) {
-  try { await (await import('./audit-village-calendar.mjs')).auditVillageCalendar(origin, server); } finally { await server.close(); }
+  try {
+    const audit = await import('./audit-village-calendar.mjs');
+    if (calendarCost) await audit.auditVillageCalendarCost(origin, calendarBaseline, [...calendarBaselineSources.keys()].map(id => relative(root, id)));
+    else await audit.auditVillageCalendar(origin, server);
+  } finally { await server.close(); }
 } else if (turntable) {
   try { await (await import('./audit-chanvrier-turntable.mjs')).run({ origin, output }); } finally { await server.close(); }
 } else if (studio) {

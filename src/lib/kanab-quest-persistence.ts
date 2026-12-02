@@ -1,4 +1,5 @@
 import { isKqEnergyQuoteValid } from "@/lib/kanab-quest-energy";
+import { isKqCultureCycle } from "./kanab-quest-culture-cycle";
 import { KQ_RETIRED_SUBSTRATE_CODES, isKqRetiredSubstrate, getKqHandCodes, getKqStateHeritage, getKqBuildingHarvestLosses, getKqBuildingLossAverage, getKqBuildingIncidentLosses, getKqTheftLoss, getKqTheftZones, KQ_CARDS, KQ_HAND_SIZE, KQ_HERITAGE_RESERVE_SIZE, KQ_SITUATIONS, KQ_STAGES, type KqGameState, type KqSharedEquipmentRunProfile } from "@/lib/kanab-quest-game";
 import { isKqHeritageEffect, isKqHeritageTiming } from "@/lib/kanab-quest-heritage";
 import { getKqEquipmentDefinition, isKqProcessingEquipment, summarizeKqEquipmentLoadout } from "@/lib/kanab-quest-equipment";
@@ -33,6 +34,7 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
     if (!isRecord(envelope) || envelope.version !== 1 || !isRecord(envelope.payload)) return null;
     const state = envelope.payload;
     if (state.warehouse !== undefined && !isKqWarehouseRunSnapshot(state.warehouse)) return null;
+    if (state.cultureCycle !== undefined && !isKqCultureCycle(state.cultureCycle)) return null;
     const warehouse = isKqWarehouseRunSnapshot(state.warehouse) ? state.warehouse : undefined;
     if (warehouse && (warehouse.activeAreaM2 <= 0 || !isRecord(state.equipment)
       || !Array.isArray(state.equipment.codes) || state.equipment.codes.length !== 0
@@ -53,7 +55,7 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
         || JSON.stringify(member.warehouse) !== JSON.stringify(warehouse)) return null;
     }
     if (state.warehousePreparations !== undefined) {
-      if (warehouse?.preparationVersion !== 1 || warehouse.version !== 2 || !isRecord(state.warehousePreparations)
+      if (!warehouse?.preparationVersion || warehouse.version !== 2 || !isRecord(state.warehousePreparations)
         || Array.isArray(state.warehousePreparations)) return null;
       const zones = isKqCampaign(state.campaign) ? state.campaign.members.map(member => member.warehouse) : [warehouse];
       const preparations = state.warehousePreparations;
@@ -66,6 +68,9 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
           || (item.entranceAirlock !== undefined && typeof item.entranceAirlock !== "boolean")
           || !isRecord(leaderPreparation) || item.entranceAirlock !== leaderPreparation.entranceAirlock
           || !count(item.hygieneM2) || !count(item.irrigatedM2) || !isKqWarehouseInputQuantities(item.used)
+          || (item.waterStressLossPercent !== undefined && (typeof item.waterStressLossPercent !== "number"
+            || !Number.isInteger(item.waterStressLossPercent) || item.waterStressLossPercent < 0 || item.waterStressLossPercent > 5))
+          || (item.assessedNutritionAt !== undefined && (typeof item.assessedNutritionAt !== "string" || !Number.isFinite(Date.parse(item.assessedNutritionAt))))
           || Object.values(item.used).some(value => !count(value));
       })) return null;
     }

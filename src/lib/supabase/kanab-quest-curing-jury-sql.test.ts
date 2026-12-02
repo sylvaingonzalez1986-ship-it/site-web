@@ -2,6 +2,12 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyKqStorageToJury, projectKqStorageLot, type KqStorageLot } from "../kanab-quest-storage";
+import { getKqBuddieCultivationProfile } from "../kanab-quest-buddie-cultivation";
+import { createKqCultureCycle } from "../kanab-quest-culture-cycle";
+import { assertKqCultureCycleAction, getKqCultureCycleBoundary, recordKqCultureCycleAction } from "../kanab-quest-culture-cycle-engine";
+import { advanceKqStage, resolveKqStage, rollKqDice, startKqGame } from "../kanab-quest-game";
+import { performKqBasicCare } from "../kanab-quest-care";
+import { createKqFlower, createKqOpponent, lockKqBattle, resolveKqBattle } from "../kanab-quest-battle";
 
 let db: PGlite;
 let serial = 0;
@@ -184,5 +190,61 @@ describe("SQL harvest → storage → jury lifecycle", () => {
         has_function_privilege($1,'public.rpc_kq_jury_readiness(uuid)','EXECUTE') AS readiness`, [role])).rows[0];
       expect(permission).toEqual({ entry: role === "service_role", helper: false, readiness: role === "service_role" });
     }
+  });
+
+  it("carries the same timed crop through care, explicit harvest, drying, trim, jury and one weighed stock entry", async () => {
+    const user = id(), flower = id(), run = id();
+    const origin = "2026-01-02T03:04:05.000Z";
+    const profile = getKqBuddieCultivationProfile("HH2026-022", 2);
+    const cycle = createKqCultureCycle({ profile, businessStartedAt: origin, plantedAt: Date.parse(origin) });
+    let game = startKqGame(901, { varietyCode: profile.buddieCode, startingXp: 12, cultivationProfile: profile, cultureCycle: cycle });
+    for (const [index, event] of cycle.events.entries()) {
+      const now = Date.parse(event.opensAt);
+      if (index < 4) game = performKqBasicCare(game);
+      game = getKqCultureCycleBoundary(game, now)!.state;
+      assertKqCultureCycleAction(game, "roll", now);
+      const rolled = rollKqDice(game);
+      game = recordKqCultureCycleAction(rolled, resolveKqStage(rolled), "resolve", now);
+      expect(game.cultureCycle?.events[index].status).toBe("resolved");
+    }
+    expect(game.harvestGrams).toBeUndefined();
+    expect(game.care?.history.some(event => event.kind === "intervention")).toBe(true);
+    const harvestAt = Date.parse(cycle.events[4].opensAt);
+    game = recordKqCultureCycleAction(game, advanceKqStage(game), "advance", harvestAt);
+    const driedAt = Date.parse(game.cultureCycle!.dryingReadyAt!);
+    expect(() => assertKqCultureCycleAction(game, "roll", driedAt - 1)).toThrow("séchoir");
+    assertKqCultureCycleAction(game, "roll", driedAt);
+    game = advanceKqStage(resolveKqStage(rollKqDice(game)));
+    expect(game.phase).toBe("complete");
+    expect(game.harvestGrams).toBeGreaterThan(0);
+    const harvested = createKqFlower(game);
+
+    const trimFile = "20261107000200_kq_staff_trim";
+    const trimSql = readFileSync(`supabase/migrations/${trimFile}.sql`, "utf8");
+    await db.exec("CREATE SCHEMA auth; CREATE TABLE auth.users(id UUID PRIMARY KEY);");
+    await db.exec(trimSql.slice(trimSql.indexOf("CREATE TABLE public.kq_staff_trim_lots"), trimSql.indexOf("CREATE FUNCTION public.kq_staff_trim_after_harvest")));
+    for (const name of ["kq_staff_trim_after_harvest", "kq_staff_apply_trim", "kq_staff_assert_trim"] as const) {
+      await db.exec(definition(trimFile, name));
+    }
+    await db.exec("CREATE TRIGGER aaa_kq_staff_trim_after_harvest AFTER INSERT ON public.kq_flowers FOR EACH ROW EXECUTE FUNCTION public.kq_staff_trim_after_harvest();");
+    await db.query("INSERT INTO auth.users VALUES($1)", [user]);
+    await db.query("INSERT INTO public.kq_runs(id,user_id,state,status,completed_at) VALUES($1,$2,$3,'completed',now())", [run, user, game]);
+    await db.query(`INSERT INTO public.kq_flowers(id,owner_id,run_id,variety_code,variety_name,battle_stats,status,quality)
+      VALUES($1,$2,$3,$4,$5,$6,'available',$7)`, [flower, user, run, game.varietyCode, game.varietyName, harvested.stats, game.quality]);
+    const stock = async () => (await db.query<{ rows: number; units: number }>(`SELECT count(*)::int AS rows,
+      sum(original_units)::int AS units FROM public.kq_storage_lots WHERE flower_id=$1`, [flower])).rows[0];
+    const mass = Math.round(game.harvestGrams! * 10);
+    expect(await stock()).toEqual({ rows: 1, units: mass });
+    await expect(prepare(user, flower)).rejects.toThrow("kq_curing_required");
+    await db.query("SELECT public.kq_staff_apply_trim($1,$2,'{}')", [user, { flowerId: flower, work: 6, qualityDelta: 1, mode: "manual" }]);
+    await db.query("SELECT public.kq_staff_assert_trim($1)", [flower]);
+    await mature(flower);
+    const { battleStats } = await prepare(user, flower);
+    const contestant = { ...harvested, stats: battleStats };
+    const jury = resolveKqBattle(lockKqBattle(contestant, createKqOpponent(703, { rulesVersion: 3 }), 703), 703);
+    expect(jury.rounds.length).toBeGreaterThan(0);
+    await db.query("UPDATE public.kq_flowers SET status='burned',burned_at=now() WHERE id=$1", [flower]);
+    await db.query("SELECT public.kq_storage_create_lot($1)", [flower]);
+    expect(await stock()).toEqual({ rows: 1, units: mass });
   });
 });

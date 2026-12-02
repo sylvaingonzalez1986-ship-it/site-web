@@ -1,0 +1,705 @@
+{
+  "browser": "Chrome/158.0.8127.37",
+  "platform": "win32",
+  "conditions": "Composants et assets du dépôt dans le serveur Vite de recette. API fictive en mémoire, réseau applicatif bloqué. Dimensions CSS DPR 1, moteur Chromium. Plein écran Chromium lancé par le banc de recette. Texte agrandi par 200 % sur la racine CSS. Les barres et encoches natives iOS nécessitent du matériel physique.",
+  "sources": [
+    "rapport.json",
+    "rapport-complement.json",
+    "rapport-fin.json",
+    "rapport-paysage.json"
+  ],
+  "checks": [
+    {
+      "name": "320",
+      "pass": true,
+      "observation": {
+        "firstActionBottom": 401,
+        "firstActionHit": true,
+        "reducedMotion": true,
+        "fullscreen": false
+      }
+    },
+    {
+      "name": "390",
+      "pass": true,
+      "observation": {
+        "firstActionBottom": 425,
+        "firstActionHit": true,
+        "reducedMotion": true,
+        "fullscreen": false
+      }
+    },
+    {
+      "name": "1440",
+      "pass": true,
+      "observation": {
+        "firstActionBottom": 451,
+        "firstActionHit": true,
+        "reducedMotion": true,
+        "fullscreen": false
+      }
+    },
+    {
+      "name": "paysage",
+      "pass": true,
+      "observation": {
+        "firstActionBottom": 315,
+        "firstActionHit": true,
+        "reducedMotion": true,
+        "fullscreen": false
+      }
+    },
+    {
+      "name": "paysage-chrome",
+      "pass": true,
+      "observation": {
+        "firstActionBottom": 280,
+        "firstActionHit": true,
+        "reducedMotion": true,
+        "fullscreen": false
+      }
+    },
+    {
+      "name": "plein-ecran",
+      "pass": true,
+      "observation": {
+        "firstActionBottom": 315,
+        "firstActionHit": true,
+        "reducedMotion": true,
+        "fullscreen": true
+      }
+    },
+    {
+      "name": "texte-200",
+      "pass": true,
+      "observation": {
+        "firstActionBottom": 760,
+        "firstActionHit": true,
+        "reducedMotion": true,
+        "fullscreen": false
+      }
+    },
+    {
+      "name": "etats-simultanes-et-croissance",
+      "pass": true,
+      "observation": [
+        "ACDC\nNº 05\nOr\n\nZone 01 · 1 m²\n\nACDC\n\nInstallation\n\nDé disponible\nArrosage conseillé\nApport nutritif à prévoir\nOUVRIR LA CULTURE\nPILOTER LES SOINS\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+        "RINGO’S GIFT\nNº 12\nArgent\n\nZone 02 · 1 m²\n\nRingo’s Gift\n\nInstallation\n\nProchain dé\nDans 24 h (temps réel)\nOUVRIR LA CULTURE\nCYCLE DU LOT\nFICHE VARIÉTÉ"
+      ]
+    },
+    {
+      "name": "intervention-et-indisponibilite",
+      "pass": true,
+      "observation": [
+        "ACDC\nNº 05\nOr\n\nZone 01 · 1 m²\n\nACDC\n\nInstallation\n\nDé disponible\nBesoin en eau\nApport nutritif à prévoir\nArrosage en cours\nFin prévue dans 10 min (temps réel)\nOUVRIR LA CULTURE\nPILOTER LES SOINS\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+        "RINGO’S GIFT\nNº 12\nArgent\n\nZone 02 · 1 m²\n\nRingo’s Gift\n\nInstallation\n\nProchain dé\nDans 24 h (temps réel)\nProgramme d’irrigation suspendu\nCuve vide\nArrosage conseillé\nOUVRIR LA CULTURE\nPILOTER LES SOINS\nCYCLE DU LOT\nFICHE VARIÉTÉ"
+      ]
+    },
+    {
+      "name": "piloter-retour",
+      "pass": true,
+      "observation": {
+        "runId": "00000000-0000-4000-8000-000000000057",
+        "zoneId": "culture-2"
+      }
+    },
+    {
+      "name": "fiche-clavier-et-focus",
+      "pass": true
+    },
+    {
+      "name": "lots-homonymes-retour-lien-direct",
+      "pass": true,
+      "observation": [
+        "Ouvrir la culture de ACDC · Zone 01",
+        "Ouvrir la culture de ACDC · Zone 02"
+      ]
+    },
+    {
+      "name": "preparer-historique-zones-occupees",
+      "pass": true
+    },
+    {
+      "name": "aucune-culture",
+      "pass": true
+    },
+    {
+      "name": "chargement",
+      "pass": true
+    },
+    {
+      "name": "erreur-de-liste",
+      "pass": true
+    },
+    {
+      "name": "soutien-indisponible",
+      "pass": true
+    },
+    {
+      "name": "ancien-lot-termine",
+      "pass": true
+    },
+    {
+      "name": "ancienne-campagne-52-zones",
+      "pass": true,
+      "observation": {
+        "cards": 52,
+        "last": {
+          "runId": "00000000-0000-4000-8000-000000000107",
+          "zoneId": "culture-52"
+        }
+      }
+    }
+  ],
+  "layout": [
+    {
+      "format": "320",
+      "viewport": [
+        320,
+        844
+      ],
+      "actualViewport": [
+        320,
+        844
+      ],
+      "fullscreen": false,
+      "reducedMotion": true,
+      "documentWidth": 320,
+      "rootFont": "16px",
+      "cards": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000056",
+          "box": {
+            "left": 24,
+            "top": 226,
+            "right": 296,
+            "bottom": 470,
+            "width": 272,
+            "height": 244
+          },
+          "heading": "ACDC",
+          "action": {
+            "left": 36,
+            "top": 357,
+            "right": 284,
+            "bottom": 401,
+            "width": 248,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 1,
+          "text": "ACDC\nNº 05\nOr\n\nZone 01 · 1 m²\n\nACDC\n\nInstallation\n\nDé disponible\nOUVRIR LA CULTURE\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Dé disponible"
+          ]
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000057",
+          "box": {
+            "left": 24,
+            "top": 481,
+            "right": 296,
+            "bottom": 829,
+            "width": 272,
+            "height": 349
+          },
+          "heading": "Ringo’s Gift",
+          "action": {
+            "left": 36,
+            "top": 666,
+            "right": 284,
+            "bottom": 710,
+            "width": 248,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 2,
+          "text": "RINGO’S GIFT\nNº 12\nArgent\n\nZone 02 · 1 m²\n\nRingo’s Gift\n\nInstallation\n\nProchain dé\nDans 24 h (temps réel)\nArrosage conseillé\nOUVRIR LA CULTURE\nPILOTER LES SOINS\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Prochain dé\nDans 24 h (temps réel)"
+          ]
+        }
+      ]
+    },
+    {
+      "format": "390",
+      "viewport": [
+        390,
+        844
+      ],
+      "actualViewport": [
+        390,
+        844
+      ],
+      "fullscreen": false,
+      "reducedMotion": true,
+      "documentWidth": 390,
+      "rootFont": "16px",
+      "cards": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000056",
+          "box": {
+            "left": 24,
+            "top": 226,
+            "right": 366,
+            "bottom": 494,
+            "width": 342,
+            "height": 268
+          },
+          "heading": "ACDC",
+          "action": {
+            "left": 36,
+            "top": 381,
+            "right": 354,
+            "bottom": 425,
+            "width": 318,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 1,
+          "text": "ACDC\nNº 05\nOr\n\nZone 01 · 1 m²\n\nACDC\n\nInstallation\n\nDé disponible\nOUVRIR LA CULTURE\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Dé disponible"
+          ]
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000057",
+          "box": {
+            "left": 24,
+            "top": 505,
+            "right": 366,
+            "bottom": 857,
+            "width": 342,
+            "height": 352
+          },
+          "heading": "Ringo’s Gift",
+          "action": {
+            "left": 36,
+            "top": 694,
+            "right": 354,
+            "bottom": 738,
+            "width": 318,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 2,
+          "text": "RINGO’S GIFT\nNº 12\nArgent\n\nZone 02 · 1 m²\n\nRingo’s Gift\n\nInstallation\n\nProchain dé\nDans 24 h (temps réel)\nArrosage conseillé\nOUVRIR LA CULTURE\nPILOTER LES SOINS\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Prochain dé\nDans 24 h (temps réel)"
+          ]
+        }
+      ]
+    },
+    {
+      "format": "1440",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "actualViewport": [
+        1440,
+        1000
+      ],
+      "fullscreen": false,
+      "reducedMotion": true,
+      "documentWidth": 1440,
+      "rootFont": "16px",
+      "cards": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000056",
+          "box": {
+            "left": 142,
+            "top": 222,
+            "right": 704,
+            "bottom": 620,
+            "width": 562,
+            "height": 398
+          },
+          "heading": "ACDC",
+          "action": {
+            "left": 159,
+            "top": 407,
+            "right": 687,
+            "bottom": 451,
+            "width": 528,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 1,
+          "text": "ACDC\nNº 05\nOr\n\nZone 01 · 1 m²\n\nACDC\n\nInstallation\n\nDé disponible\nOUVRIR LA CULTURE\n\nCycle du lot\n\nInstallation\nDé disponible\nCroissance\nÀ venir\nTransition florale\nÀ venir\nMaturation\nÀ venir\nRécolte\nÀ venir\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Dé disponible"
+          ]
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000057",
+          "box": {
+            "left": 721,
+            "top": 222,
+            "right": 1283,
+            "bottom": 654,
+            "width": 562,
+            "height": 433
+          },
+          "heading": "Ringo’s Gift",
+          "action": {
+            "left": 738,
+            "top": 441,
+            "right": 1028,
+            "bottom": 485,
+            "width": 290,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 2,
+          "text": "RINGO’S GIFT\nNº 12\nArgent\n\nZone 02 · 1 m²\n\nRingo’s Gift\n\nInstallation\n\nProchain dé\nDans 24 h (temps réel)\nArrosage conseillé\nOUVRIR LA CULTURE\nPILOTER LES SOINS\n\nCycle du lot\n\nInstallation\nProchain\nCroissance\nÀ venir\nTransition florale\nÀ venir\nMaturation\nÀ venir\nRécolte\nÀ venir\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Prochain dé\nDans 24 h (temps réel)"
+          ]
+        }
+      ]
+    },
+    {
+      "format": "paysage",
+      "viewport": [
+        844,
+        390
+      ],
+      "actualViewport": [
+        844,
+        390
+      ],
+      "fullscreen": false,
+      "reducedMotion": true,
+      "documentWidth": 844,
+      "rootFont": "16px",
+      "cards": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000056",
+          "box": {
+            "left": 56,
+            "top": 147,
+            "right": 415,
+            "bottom": 380,
+            "width": 360,
+            "height": 233
+          },
+          "heading": "ACDC",
+          "action": {
+            "left": 66,
+            "top": 271,
+            "right": 405,
+            "bottom": 315,
+            "width": 340,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 1,
+          "text": "ACDC\nNº 05\nOr\n\nZone 01 · 1 m²\n\nACDC\n\nInstallation\n\nDé disponible\nOUVRIR LA CULTURE\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Dé disponible"
+          ]
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000057",
+          "box": {
+            "left": 429,
+            "top": 147,
+            "right": 788,
+            "bottom": 418,
+            "width": 360,
+            "height": 271
+          },
+          "heading": "Ringo’s Gift",
+          "action": {
+            "left": 439,
+            "top": 309,
+            "right": 617,
+            "bottom": 353,
+            "width": 179,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 2,
+          "text": "RINGO’S GIFT\nNº 12\nArgent\n\nZone 02 · 1 m²\n\nRingo’s Gift\n\nInstallation\n\nProchain dé\nDans 24 h (temps réel)\nArrosage conseillé\nOUVRIR LA CULTURE\nPILOTER LES SOINS\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Prochain dé\nDans 24 h (temps réel)"
+          ]
+        }
+      ]
+    },
+    {
+      "format": "paysage-chrome",
+      "viewport": [
+        844,
+        320
+      ],
+      "actualViewport": [
+        844,
+        320
+      ],
+      "fullscreen": false,
+      "reducedMotion": true,
+      "documentWidth": 844,
+      "rootFont": "16px",
+      "cards": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000056",
+          "box": {
+            "left": 269,
+            "top": 126,
+            "right": 788,
+            "bottom": 343,
+            "width": 519,
+            "height": 216
+          },
+          "heading": "ACDC",
+          "action": {
+            "left": 279,
+            "top": 236,
+            "right": 778,
+            "bottom": 280,
+            "width": 499,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 1,
+          "text": "ACDC\nNº 05\nOr\n\nZone 01 · 1 m²\n\nACDC\n\nInstallation\n\nDé disponible\nOUVRIR LA CULTURE\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Dé disponible"
+          ]
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000057",
+          "box": {
+            "left": 269,
+            "top": 356,
+            "right": 788,
+            "bottom": 612,
+            "width": 519,
+            "height": 256
+          },
+          "heading": "Ringo’s Gift",
+          "action": {
+            "left": 279,
+            "top": 506,
+            "right": 543,
+            "bottom": 550,
+            "width": 264,
+            "height": 44
+          },
+          "clickCenter": false,
+          "cleanArtwork": 2,
+          "text": "RINGO’S GIFT\nNº 12\nArgent\n\nZone 02 · 1 m²\n\nRingo’s Gift\n\nInstallation\n\nProchain dé\nDans 24 h (temps réel)\nArrosage conseillé\nOUVRIR LA CULTURE\nPILOTER LES SOINS\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Prochain dé\nDans 24 h (temps réel)"
+          ]
+        }
+      ]
+    },
+    {
+      "format": "plein-ecran",
+      "viewport": [
+        844,
+        390
+      ],
+      "actualViewport": [
+        844,
+        390
+      ],
+      "fullscreen": true,
+      "reducedMotion": true,
+      "documentWidth": 844,
+      "rootFont": "16px",
+      "cards": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000056",
+          "box": {
+            "left": 56,
+            "top": 147,
+            "right": 415,
+            "bottom": 380,
+            "width": 360,
+            "height": 233
+          },
+          "heading": "ACDC",
+          "action": {
+            "left": 66,
+            "top": 271,
+            "right": 405,
+            "bottom": 315,
+            "width": 340,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 1,
+          "text": "ACDC\nNº 05\nOr\n\nZone 01 · 1 m²\n\nACDC\n\nInstallation\n\nDé disponible\nOUVRIR LA CULTURE\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Dé disponible"
+          ]
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000057",
+          "box": {
+            "left": 429,
+            "top": 147,
+            "right": 788,
+            "bottom": 418,
+            "width": 360,
+            "height": 271
+          },
+          "heading": "Ringo’s Gift",
+          "action": {
+            "left": 439,
+            "top": 309,
+            "right": 617,
+            "bottom": 353,
+            "width": 179,
+            "height": 44
+          },
+          "clickCenter": true,
+          "cleanArtwork": 2,
+          "text": "RINGO’S GIFT\nNº 12\nArgent\n\nZone 02 · 1 m²\n\nRingo’s Gift\n\nInstallation\n\nProchain dé\nDans 24 h (temps réel)\nArrosage conseillé\nOUVRIR LA CULTURE\nPILOTER LES SOINS\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Prochain dé\nDans 24 h (temps réel)"
+          ]
+        }
+      ]
+    },
+    {
+      "format": "texte-200",
+      "viewport": [
+        390,
+        844
+      ],
+      "actualViewport": [
+        390,
+        844
+      ],
+      "fullscreen": false,
+      "reducedMotion": true,
+      "documentWidth": 390,
+      "rootFont": "32px",
+      "cards": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000056",
+          "box": {
+            "left": 33,
+            "top": 389,
+            "right": 357,
+            "bottom": 923,
+            "width": 325,
+            "height": 534
+          },
+          "heading": "ACDC",
+          "action": {
+            "left": 55,
+            "top": 655,
+            "right": 335,
+            "bottom": 760,
+            "width": 279,
+            "height": 104
+          },
+          "clickCenter": true,
+          "cleanArtwork": 1,
+          "text": "ACDC\nNº 05\nOr\n\nZone 01 · 1 m²\n\nACDC\n\nInstallation\n\nDé disponible\nOUVRIR LA CULTURE\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Dé disponible"
+          ]
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000057",
+          "box": {
+            "left": 33,
+            "top": 944,
+            "right": 357,
+            "bottom": 1793,
+            "width": 325,
+            "height": 849
+          },
+          "heading": "Ringo’s Gift",
+          "action": {
+            "left": 55,
+            "top": 1419,
+            "right": 335,
+            "bottom": 1524,
+            "width": 279,
+            "height": 104
+          },
+          "clickCenter": false,
+          "cleanArtwork": 2,
+          "text": "RINGO’S GIFT\nNº 12\nArgent\n\nZone 02 · 1 m²\n\nRingo’s Gift\n\nInstallation\n\nProchain dé\nDans 24 h (temps réel)\nArrosage conseillé\nOUVRIR LA CULTURE\nPILOTER LES SOINS\nCYCLE DU LOT\nFICHE VARIÉTÉ",
+          "statuses": [
+            "Prochain dé\nDans 24 h (temps réel)"
+          ]
+        }
+      ]
+    }
+  ],
+  "motion": {
+    "browser": "Chrome/158.0.8127.37",
+    "defaultMotion": {
+      "matches": false,
+      "transition": "0.11s"
+    },
+    "reducedMotion": {
+      "matches": true,
+      "transition": "0s"
+    },
+    "focusOrder": [
+      {
+        "text": "Préparer",
+        "label": null,
+        "outline": "solid",
+        "first": false
+      },
+      {
+        "text": "Ouvrir la culture",
+        "label": "Ouvrir la culture de ACDC · Zone 01",
+        "outline": "solid",
+        "first": true
+      }
+    ],
+    "cycle200Percent": "Ouverture au clavier sans débordement horizontal"
+  },
+  "shots": [
+    "320.png",
+    "390.png",
+    "1440.png",
+    "paysage.png",
+    "paysage-chrome.png",
+    "plein-ecran.png",
+    "texte-200.png",
+    "simultanes.png",
+    "intervention.png",
+    "agir-zone-02.png",
+    "piloter-zone-02.png",
+    "retour-zone-02.png",
+    "fiche-buddie.png",
+    "preparation-occupee.png",
+    "aucune-culture.png",
+    "chargement.png",
+    "erreur.png",
+    "preparation-soutien.png",
+    "campagne-52-retour.png"
+  ],
+  "errors": [],
+  "forbidden": [],
+  "commands": [
+    "node output/culture-finition/recette-reference.mjs --snapshot --extended",
+    "node output/culture-finition/recette-reference.mjs --extended",
+    "node output/culture-finition/mouvement-clavier.mjs",
+    "node scripts/test-placard-zone-cultures.mjs",
+    "node node_modules/vitest/vitest.mjs run src/lib/kanab-quest-culture-cycle.test.ts src/components/placard/KqCultureTimeline.test.ts src/app/api/arena/placard/runs/[runId]/actions/route.test.ts"
+  ],
+  "persistence": {
+    "local": "PGlite",
+    "checks": 782,
+    "scope": "Opérations de début, jeu et fin, limites, rejeu, conservation et droits"
+  },
+  "vitest": {
+    "files": 3,
+    "checks": 48
+  },
+  "repertoireDeRecette": "output/culture-finition/apres/"
+}

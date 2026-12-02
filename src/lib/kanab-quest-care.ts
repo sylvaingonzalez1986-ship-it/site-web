@@ -283,7 +283,7 @@ export function observeKqCareStage(state: KqGameState, situation: KqSituation): 
   // This seeded draw is independent of the situation card and of real elapsed
   // time. One observation per stage, with recovery room after a difficult check.
   const ambientFamily = choice % 5 === 0 ? "nutrition" : choice % 5 === 1
-    ? (state.warehouse?.preparationVersion === 1 && (choice >>> 12) % 4 === 0 ? "disease" : "pest") : undefined;
+    ? (state.warehouse?.preparationVersion && (choice >>> 12) % 4 === 0 ? "disease" : "pest") : undefined;
   const candidates = KQ_CARE_PROBLEMS.filter(item => item.family === ambientFamily
     && (item.code !== "VIRUS" || hasKqEntranceAirlockSnapshot(state))
     && !care.problems.some(problem => problem.code === item.code));

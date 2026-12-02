@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyKqBuddieYield, getKqBuddieCultivationProfile, isKqBuddieCultivationProfile } from "./kanab-quest-buddie-cultivation";
+import { applyKqBuddieYield, getKqBuddieCultivationProfile, getKqCultivationSchedule, getKqCultivationSelection,
+  isKqBuddieCultivationProfile, KQ_CULTIVATION_EVENTS } from "./kanab-quest-buddie-cultivation";
+import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
 import { advanceKqStage, getKqHarvestBreakdown, getKqRunProjection, KQ_BUDDIES, resolveKqStage, rollKqDice, startKqGame, type KqGameState } from "./kanab-quest-game";
 import { getKqCannabinoidReport, getKqTerpeneReport } from "./kanab-quest-care";
 import { createKqFlower } from "./kanab-quest-battle";
@@ -153,5 +155,67 @@ describe("frozen fictional Buddie profiles", () => {
     wrong.campaign.members[0].buddieCode = "HH2026-004";
     expect(parseKqGameSave(encodeKqSave(wrong))).toBeNull();
     expect(createKqIntegrityCode(initial)).not.toBe(createKqIntegrityCode({ ...initial, campaign: undefined }));
+  });
+});
+
+describe("Buddie development profiles", () => {
+  const reference = { mode: "indoor", plantedOn: "2024-06-01", controlledLighting: true } as const;
+  const seasonal = (plantedOn: string) => ({ mode: "outdoor", plantedOn }) as const;
+  const flowerDate = (plantedOn: string, age: number) => {
+    const date = new Date(`${plantedOn}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + age);
+    return date.toISOString().slice(0, 10);
+  };
+
+  it("adds versioned development to all known cards, preserving their production snapshots", () => {
+    for (const buddie of KQ_BUDDIES) {
+      const historical = getKqBuddieCultivationProfile(buddie.code);
+      const active = getKqBuddieCultivationProfile(buddie.code, 2);
+      const { development, ...production } = active;
+      expect({ ...production, version: 1 }).toEqual(historical);
+      expect(isKqBuddieCultivationProfile(active)).toBe(true);
+      expect(isKqBuddieCultivationProfile({ ...active, development: { ...development, installationDay: 0 } })).toBe(false);
+      const windows = getKqCultivationSchedule(active, reference);
+      expect(windows.map(window => window.id)).toEqual(KQ_CULTIVATION_EVENTS.map(event => event.id));
+      windows.forEach((window, index) => {
+        expect(window.closesDay - window.opensDay).toBe(KQ_CULTIVATION_EVENTS[index].windowDays);
+        if (index > 0) expect(window.opensDay).toBeGreaterThan(windows[index - 1].closesDay);
+      });
+    }
+  });
+
+  it("converges eligible outdoor lots, preserves differing thresholds, and uses age under control", () => {
+    const long = getKqBuddieCultivationProfile("HH2026-001", 2);
+    const early = getKqBuddieCultivationProfile("HH2026-002", 2);
+    const auto = getKqBuddieCultivationProfile("HH2026-003", 2);
+    const plantingDates = ["2024-05-01", "2024-06-01"];
+    const floweringAges = plantingDates.map(date => getKqCultivationSchedule(long, seasonal(date))[2].opensDay);
+    expect(floweringAges[0]).toBeGreaterThan(floweringAges[1]);
+    expect(flowerDate(plantingDates[0], floweringAges[0])).toBe(flowerDate(plantingDates[1], floweringAges[1]));
+    expect(getKqCultivationSchedule(early, seasonal(plantingDates[0]))[2].opensDay).toBeLessThan(floweringAges[0]);
+    expect(getKqCultivationSchedule(auto, seasonal(plantingDates[0]))).toEqual(getKqCultivationSchedule(auto, seasonal(plantingDates[1])));
+    expect(getKqCultivationSchedule(long, reference)).toEqual(getKqCultivationSchedule(long, { ...reference, plantedOn: "2024-12-01" }));
+    expect(getKqCultivationSchedule(long, { ...reference, mode: "greenhouse", controlledLighting: false }))
+      .toEqual(getKqCultivationSchedule(long, seasonal(reference.plantedOn)));
+    const latePlanting = "2024-09-10";
+    const longWait = getKqCultivationSchedule(long, seasonal(latePlanting))[2].opensDay;
+    expect(flowerDate(latePlanting, longWait)).toMatch(/^2025-08-/);
+  });
+
+  it("exposes comparable dry reference and distinct occupancy, throughput and water trade-offs", () => {
+    const zone = { areaM2: 6, estimatedHarvestGrams: 1_500 };
+    const [yielding, balanced, quick] = ["001", "002", "003"].map(code =>
+      getKqCultivationSelection(getKqBuddieCultivationProfile(`HH2026-${code}`, 2), reference, zone));
+    expect(yielding.estimatedDryGrams!).toBeGreaterThan(balanced.estimatedDryGrams!);
+    expect(balanced.estimatedDryGrams!).toBeGreaterThan(quick.estimatedDryGrams!);
+    expect(yielding.durationDays).toBeGreaterThan(balanced.durationDays);
+    expect(balanced.durationDays).toBeGreaterThan(quick.durationDays);
+    expect(yielding.estimatedDryGrams! * Math.floor(365 / yielding.durationDays))
+      .toBeLessThan(quick.estimatedDryGrams! * Math.floor(365 / quick.durationDays));
+    expect(balanced.deficitAtPercent).toBeLessThan(yielding.deficitAtPercent);
+    expect(balanced.excessAtPercent).toBeGreaterThan(quick.excessAtPercent);
+    expect(yielding.realHours * 3_600_000).toBe(yielding.durationDays * KQ_GAME_DAY_MS);
+    expect(yielding.referenceDryGramsPerM2).toBeCloseTo(yielding.estimatedDryGrams! / zone.areaM2, 0);
+    expect(getKqCultivationSelection(getKqBuddieCultivationProfile("HH2026-001", 2), reference).estimatedDryGrams).toBeUndefined();
   });
 });

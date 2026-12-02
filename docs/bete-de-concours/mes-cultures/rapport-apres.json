@@ -1,0 +1,144 @@
+{
+  "browser": "Chrome/158.0.8127.37",
+  "results": [
+    {
+      "width": 320,
+      "documentWidth": 320,
+      "headings": [
+        "Mes cultures",
+        "ACDC",
+        "Ringo’s Gift"
+      ],
+      "openedButtons": [
+        {
+          "label": "Ouvrir la culture de ACDC · Zone 01",
+          "height": 44,
+          "top": 430.40625
+        },
+        {
+          "label": "Ouvrir la culture de Ringo’s Gift · Zone 02",
+          "height": 44,
+          "top": 828.046875
+        }
+      ],
+      "layout": [
+        {
+          "x": 24,
+          "y": 206,
+          "width": 272,
+          "targetHeight": 44,
+          "targetBottom": 474,
+          "images": 1,
+          "phaseCount": 2
+        },
+        {
+          "x": 24,
+          "y": 556,
+          "width": 272,
+          "targetHeight": 44,
+          "targetBottom": 872,
+          "images": 1,
+          "phaseCount": 2
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "documentWidth": 390,
+      "headings": [
+        "Mes cultures",
+        "ACDC",
+        "Ringo’s Gift"
+      ],
+      "openedButtons": [
+        {
+          "label": "Ouvrir la culture de ACDC · Zone 01",
+          "height": 44,
+          "top": 443.984375
+        },
+        {
+          "label": "Ouvrir la culture de Ringo’s Gift · Zone 02",
+          "height": 44,
+          "top": 855.203125
+        }
+      ],
+      "layout": [
+        {
+          "x": 24,
+          "y": 206,
+          "width": 342,
+          "targetHeight": 44,
+          "targetBottom": 488,
+          "images": 1,
+          "phaseCount": 2
+        },
+        {
+          "x": 24,
+          "y": 569,
+          "width": 342,
+          "targetHeight": 44,
+          "targetBottom": 899,
+          "images": 1,
+          "phaseCount": 2
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "documentWidth": 1440,
+      "headings": [
+        "Mes cultures",
+        "ACDC",
+        "Ringo’s Gift"
+      ],
+      "openedButtons": [
+        {
+          "label": "Ouvrir la culture de ACDC · Zone 01",
+          "height": 44,
+          "top": 658.046875
+        },
+        {
+          "label": "Ouvrir la culture de Ringo’s Gift · Zone 02",
+          "height": 44,
+          "top": 658.046875
+        }
+      ],
+      "layout": [
+        {
+          "x": 142,
+          "y": 225,
+          "width": 560,
+          "targetHeight": 44,
+          "targetBottom": 702,
+          "images": 1,
+          "phaseCount": 2
+        },
+        {
+          "x": 724,
+          "y": 225,
+          "width": 560,
+          "targetHeight": 44,
+          "targetBottom": 702,
+          "images": 1,
+          "phaseCount": 2
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "forbidden": [],
+  "responses": [],
+  "parcours": [
+    "ouverture des deux lots et absence d’écriture",
+    "touches Entrée, retour du focus et clic tactile",
+    "URL complète et rechargement",
+    "préparation et zones occupées",
+    "historique navigateur",
+    "aucune culture",
+    "Buddie présent deux fois",
+    "chargement sans clignotement",
+    "erreur de liste",
+    "copies de soutien indisponibles",
+    "lot terminé"
+  ]
+}

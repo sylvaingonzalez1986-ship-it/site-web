@@ -1,4 +1,39 @@
 {
+  "etagereNutrition20261202": {
+    "livraison": "Dans Piloter, la réserve se parcourt sur une planche sous l’entrepôt. Le produit et la zone ouvrent le devis. Les apports, les soins de case et les lâchers utilisent les registres du jeu.",
+    "verification": "Chrome et WebGL avec deux cultures fictives, à 1440 × 900, 390 × 710, 320 × 710 et 844 × 390. Souris, clavier et tactile émulé. Registre de nutrition sur PGlite et contrôle concurrent sur PostgreSQL natif.",
+    "preuves": ["specs/irrigation-nutrition/etagere/revue.html", "specs/irrigation-nutrition/etagere/produits.md", "specs/irrigation-nutrition/etagere/recette.json"],
+    "suite": "Essai sans consigne avec un joueur, sur téléphone physique."
+  },
+  "surbrillanceEntrepot20261202": {
+    "livraison": "Le survol à la souris ou le premier appui tactile souligne la case de 1 m². Un clic ou un second appui sur la même case ouvre ses actions.",
+    "verification": "Chrome local avec profil fictif à 1440 × 900 et tactile émulé à 320 × 640 et 568 × 320. Surbrillance, ouverture différée et fermeture par Échap vérifiées.",
+    "suite": "Confirmer le geste sur téléphone physique."
+  },
+  "mesCultures20261202": {
+    "finition": "Le rendez-vous, les besoins simultanés et les interventions se lisent sur la carte. Piloter cible la zone et le retour restitue son raccourci. Fiche variété et cycle restent consultables. La préparation nomme le lot sur le devis.",
+    "recetteFinition": "19 scénarios sous Chrome, formats tactiles jusqu’à 844 × 320 en paysage, lecture à 200 %, clavier, mouvement réduit, campagne de 52 zones et 782 contrôles métier sur PGlite. Comparaison avant/après dans docs/bete-de-concours/mes-cultures/revue-culture.html, détails dans docs/bete-de-concours/mes-cultures/recette-finition.json.",
+    "livraison": "Mes cultures ouvre le suivi des lots actifs. Préparer réunit les zones libres, les soutiens, l’héritage et le devis existant. L’ouverture d’un lot conserve le brouillon de préparation.",
+    "verification": "Chrome local avec profil fictif et réponses API en mémoire, à 320, 390 et 1440 px. Clavier, tactile émulé, historique, lien direct, lots homonymes, états de calendrier et de soin, soutien indisponible et semis en seconde zone.",
+    "preuves": ["docs/bete-de-concours/mes-cultures/rapport-apres.json", "docs/bete-de-concours/mes-cultures/avant-390.png", "docs/bete-de-concours/mes-cultures/apres-390.png", "output/calendrier-culture/seconde-zone/rapport.json"],
+    "suite": "Prise en main à confirmer avec un joueur, puis essai sur iPhone physique sous Safari."
+  },
+  "calendrierCultureEtSaisons20261201": {
+    "semisDeuxiemeZone": "Lorsqu’une autre zone cultive déjà, la préparation vérifie les soutiens contre les copies encore disponibles. Régression reproduite dans Chrome tactile à 390 px avec un lot en zone 1 et une seule copie libre pour la zone 2. Rapport dans output/calendrier-culture/seconde-zone/rapport.json.",
+    "livraison": "Calendrier grégorien de l’exploitation, 52 fiches Buddies, cinq occurrences par nouveau lot zoné et quatre saisons dans la scène Fiber.",
+    "preuves": ["specs/calendrier-culture/recette.md", "docs/bete-de-concours/calendrier-culture.md", "specs/calendrier-culture/profils-buddies.csv", "specs/calendrier-culture/saisons-recette.md", "specs/calendrier-culture/preuves/rapport-semis.json"],
+    "verification": "Temps contrôlé, moteur de dés, stockage PGlite, Chrome sur bureau et émulation tactile. Comparaison du village sans particules et de la sélection à 320 et 1440 px.",
+    "compatibilite": "Les campagnes collectives historiques terminent leur journal commun. Les nouveaux lots utilisent une zone par lancement.",
+    "suite": "Confirmer le coût du village et le confort de la fiche sur téléphone physique."
+  },
+  "irrigationNutrition20261201": {
+    "pilotageGraphique": "L’installation sélectionnable remplace le formulaire de réseau. Châssis, table de culture, lignes et intrants reprennent le matériel du jeu. Captures comparables à 320, 390 et 1440 px dans specs/irrigation-nutrition/pilotage-graphique/recette.md.",
+    "livraison": "Piloter réunit cultures prioritaires, tournée manuelle, salarié, stock des apports, centrale, pose, raccordement et cycles par zone.",
+    "verification": "13 contrôles Chrome à 320, 390 et 1440 px. La zone de 6 m² reçoit 6 L et la cuve passe de 60 à 54 L. Neuf scénarios concurrents en PostgreSQL natif. Migration et stocks vérifiés localement.",
+    "preuves": ["specs/irrigation-nutrition/recette.md", "output/irrigation-nutrition/apres/rapport-apres.json", "output/irrigation-nutrition/ui-spot/rapport.json", "output/irrigation-nutrition/concurrence/rapport.json"],
+    "deploiement": "Les neuf migrations d’irrigation du 1er décembre 2026 sont appliquées. Leurs versions locales et distantes concordent dans le registre du projet Supabase lié.",
+    "suite": "Confirmer le confort tactile sur téléphone physique."
+  },
   "deploiementVentesEtLots20261130": {
     "migrations": ["20261122000800", "20261122001200", "20261122001300"],
     "verification": "Trois versions confirmées dans le registre Supabase distant le 30 novembre 2026. Solde des factures sur les reçus, classement des nouvelles lignes de vente, droits serveur et contrainte des commandes de lot à 0 € vérifiés en lecture seule.",

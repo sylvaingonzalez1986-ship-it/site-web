@@ -1,0 +1,36 @@
+{
+  "outil": "ImageGen intégré, édition avec références visuelles.",
+  "destination": "public/placard/irrigation-v1",
+  "usage": "Centrale et feuillages de Piloter. Les supports et les lignes utilisent le résolveur du catalogue du jeu. Réserve, connexions, parcours et goutteurs restent des états interactifs.",
+  "traitement": "Détourage alpha conservé, export WebP. Cadrage 640 × 480 pour la centrale et 384 × 384 pour chaque feuillage.",
+  "modeles": {
+    "centrale.webp": {
+      "references": [
+        "public/placard/equipment-real-v2/water-3.webp",
+        "public/placard/equipment-sylvain-v1/water-3.webp"
+      ],
+      "prompt": "Extend the FIRST image, the actual warehouse catalogue item SIM-WATER-03, into a usable irrigation station illustration for the same French game. KEEP THE FIRST SOURCE EQUIPMENT EXACTLY RECOGNIZABLE: silver extruded-aluminium rectangular open skid, blue pump at the bottom, slate grey PVC pipes and couplings, small round dial on the left upright, light grey electric cabinet with red and black buttons to the right, tilted grey display above. Retain the equipment drawing's real-model shapes, hardware, natural colors, clean outlined illustrated finish and viewing angle. Add ONE connected common 60-litre reservoir immediately to the LEFT of that original unit, about the height of the pump skid, slightly shorter than the display. Plain contemporary cream-milky translucent tank, restrained turquoise screw lid, a prominent empty vertical sight-glass with an ivory interior on the front, flat straight sides and a vertical bezel suitable for an animated fill overlay. Keep the centre of sight glass unobstructed. A short right-facing outlet from the skid is clearly visible. Closely integrated, equipment alone on transparent background. No text, no numbers, no scene, no background. The SECOND reference is the comic game's INK / crispness / vivid warmth example ONLY, do not transplant its two cylinders, yellow pipes, gold metal or twin dials. The first is the authoritative object. Side by side coherent station, graphic not photoreal. Composition tightly framed in a horizontal 4:3 aspect ratio, ample silhouette separation for a small UI."
+    },
+    "semis.webp": {
+      "references": [
+        "public/placard/equipment-sylvain-v1/scene-plants.webp",
+        "public/placard/equipment-sylvain-v1/substrate-1.webp"
+      ],
+      "prompt": "Derive ONE isolated tiny hemp seedling sprite for exactly the cartoon game of the references. Botanical markmaking from the first reference: use the same bold near-black outlines, thick-and-thin contour and flat fresh yellow-green leaf accents, the second is only a scale and art-direction reference. Design exactly one small sprout seen from slightly above/front, two cotyledons and two small true leaves on a short stem. Entire plant only down to base of stem. No pot, no dirt, no planter as it will be overlaid over the actual catalogue container. TRUE transparent background. No text. Sharp, confident edges and hand-colored flat shadows as if drawn by the artist of the supplied sprite. No texture-heavy painterly effect."
+    },
+    "croissance.webp": {
+      "references": [
+        "public/placard/equipment-sylvain-v1/scene-plants.webp",
+        "public/placard/equipment-sylvain-v1/substrate-1.webp"
+      ],
+      "prompt": "Create a single isolated individual foliage sprite derived from ONE of the four leafy plants in the first reference, slightly lift the camera to a front three-quarter view compatible with the pots in the second reference. Same boldly inked leaf shapes, leaf proportions, broadly fluted yellow-green highlights, dark green edges and two-tone shadows. Slightly bushy vegetative cannabis plant, readable overlapping fan leaves, single central stem ending at bottom. Preserve the exact humorous cartoon item series style, no photo or painterly texture. Plant only, no pot, soil, wooden square, roots, tubing or accessories. TRUE transparent background. No text or border. This sprite will be placed into the supplied catalogue equipment in the live game."
+    },
+    "floraison.webp": {
+      "references": [
+        "public/placard/equipment-sylvain-v1/scene-plants.webp",
+        "public/placard/equipment-sylvain-v1/substrate-1.webp"
+      ],
+      "prompt": "Make one flowering-stage sprite from ONE leafy plant in reference one for the very same cartoon game. Keep same leaf outlines, vivid golden-green and deep teal-green shapes and sparse stippled shadows, same plump hand-inked design, but now give it just a few clear fat pale-green and ochre flowering tips rising from the bushy canopy. Three-quarter slightly overhead, stem base visible at bottom to nest in the equipment shown as reference two. Exactly one single plant. True transparent background; no containers, soil, scene, stand, label, frame, text or photo textures. Do not copy the whole bed. The original catalogue pot will be composited by the game."
+    }
+  }
+}

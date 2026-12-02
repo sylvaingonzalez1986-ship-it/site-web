@@ -78,6 +78,10 @@ export async function POST(request: Request) {
     if (!bounded.ok) return bounded.response;
     const command = readCommand(await bounded.body.json().catch(() => null));
     if (!command) return NextResponse.json({ error: "Préparation invalide." }, { status: 400, headers });
+    if (command.action === "program" || (command.action === "use" && Object.entries(command.quantities)
+      .some(([code, quantity]) => code.startsWith("WAREHOUSE-NUTRITION-") && quantity > 0))) {
+      return NextResponse.json({ error: "Ouvre Piloter → Irrigation & nutrition pour préparer cet apport pendant la culture." }, { status: 409, headers: scopedHeaders });
+    }
     return NextResponse.json(await commitKqWarehousePreparation(session.customerId, command), { headers: scopedHeaders });
   } catch (error) {
     const message = error instanceof Error ? error.message : "[supabase]";
