@@ -56,6 +56,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const currentKey = active === "collection" ? "shop" : active;
+  const atelierActive = currentKey === "workshop" && locationLabel === "L’Atelier";
   const currentLabel = locationLabel ?? destinations[currentKey].short;
   const history = useOverlayHistory(open, () => {
     drawer.current?.close();
@@ -107,7 +108,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   function destination(key: DestinationKey, quick = false) {
     const item = destinations[key];
     const reason = unavailable?.[key];
-    const current = currentKey === key && !(key === "workshop" && onOpenWorkshop && locationLabel === "L’Atelier");
+    const current = currentKey === key && !(key === "workshop" && onOpenWorkshop && atelierActive);
     return <button type="button" key={key} className={styles.navDestination} data-placard-nav={key}
       aria-current={current ? "page" : undefined} disabled={!!reason} title={reason}
       aria-label={reason ? `${item.label} · ${reason}` : undefined} data-placard-unavailable={reason ? true : undefined}
@@ -127,9 +128,10 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
         <p className={styles.navGroupLabel}>{group.label}</p>
         {group.keys.map(key => destination(key))}
         {group.keys.some(key => key === "workshop") && onOpenWorkshop ? <button type="button" className={styles.navDestination} data-placard-nav-workshop
-          aria-current={currentKey === "workshop" && locationLabel === "L’Atelier" ? "page" : undefined}
+          aria-current={atelierActive ? "page" : undefined}
           onClick={() => { if (open) history.navigate(onOpenWorkshop); else onOpenWorkshop(); }}>
           <KqPrintedArt kind="help-workshop" variant="menu" className={styles.navArt} /><span className={styles.navLabel}>Atelier</span>
+          {atelierActive && <Check className={styles.navState} size={14} strokeWidth={3} aria-hidden="true" />}
         </button> : null}
       </div>)}
     </nav>

@@ -8,7 +8,7 @@ export type KqPrintedArtKind = "school" | "quarter" | "culture" | "harvest" | "w
 
 const menuDestinations = new Set<KqPrintedArtKind>([
   "quarter", "culture", "harvest", "commerce", "warehouse", "accounts",
-  "staff", "social", "school", "missions", "card-shop",
+  "staff", "social", "school", "missions", "card-shop", "help-workshop",
 ]);
 
 /** Decorative printed vignettes. Labels, amounts and actions stay in accessible HTML. */
@@ -20,7 +20,7 @@ export function KqPrintedArt({ kind, className = "", sizes = "(max-width: 600px)
 }) {
   if (kind === "arena" || kind === "menu" || kind === "game-summary" || (variant === "menu" && menuDestinations.has(kind))) {
     return <span className={`${styles.art} ${styles.menuArt} ${className}`} aria-hidden="true">
-      <Image src={`/placard/ui/navigation/${kind}-v1.webp`} alt="" width={112} height={112} unoptimized />
+      <Image src={kind === "help-workshop" ? "/placard/ui/help-workshop-v1.webp" : `/placard/ui/navigation/${kind}-v1.webp`} alt="" width={112} height={112} unoptimized />
     </span>;
   }
   if (kind === "school-library") return <span className={`${styles.art} ${className}`} aria-hidden="true">
