@@ -1266,7 +1266,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
                 </div>;
 
   const firstPlan = !dirty && !placementCode && !fixtureTarget && !staleDraft && draft ? proposeFirstWarehousePlan(draft) : null;
-  const pilotageMetrics = installedSummary && room !== "processing" && activeModule !== "irrigation" && !editing ? (
+  const pilotageMetrics = snapshot && installedSummary && room !== "processing" && activeModule !== "irrigation" && !editing ? (
     <WarehouseMetrics summary={installedSummary} count={zoneCultures ? activeRuns.length : Number(snapshot.activeRun)}
             stock={stock} stockFree={availableStorage} disabled={workInProgress}
             onSurface={() => { openModule("production"); setProductionView("surface"); focusContext(); }}
