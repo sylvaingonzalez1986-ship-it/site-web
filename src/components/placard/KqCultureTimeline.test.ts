@@ -28,6 +28,25 @@ describe("frise du lot", () => {
     expect(render()).not.toContain('data-status="available"');
     expect(scene().open).toBe(false);
   });
+  it("montre le temps écoulé jusqu’au prochain jalon sans illustrations ni ouverture prématurée", () => {
+    const businessStartedAt = "2026-03-01T10:00:00.000Z";
+    const cycle = createKqCultureCycle({
+      profile: getKqBuddieCultivationProfile("HH2026-001", 2),
+      businessStartedAt, plantedAt: Date.parse(businessStartedAt),
+    });
+    cycle.events[0].status = "resolved";
+    const from = Date.parse(cycle.events[0].opensAt);
+    const to = Date.parse(cycle.events[1].opensAt);
+    const render = (elapsed: number) => renderToStaticMarkup(createElement(KqCultureTimeline, {
+      cycle, serverNowMs: from + (to - from) * elapsed, businessStartedAt,
+    }));
+    expect(render(.5)).toContain('data-fill="50"');
+    expect(render(.75)).toContain('data-fill="75"');
+    expect(render(.5)).toContain("Prochain lancer dans");
+    expect(render(.5)).not.toContain("<img");
+    expect(render(1)).toContain("ouverture à confirmer");
+    expect(render(1)).not.toContain('data-status="available"');
+  });
   it("affiche le délai réel et l’heure de Paris sans déverrouiller sur la seule horloge", () => {
     const businessStartedAt = "2026-03-01T10:00:00.000Z";
     const cycle = createKqCultureCycle({

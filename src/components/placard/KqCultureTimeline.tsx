@@ -4,20 +4,15 @@ import { KQ_CULTIVATION_EVENTS, type KqCultivationEventId } from "@/lib/kanab-qu
 import type { KqCultureCycle, KqCultureEventStatus } from "@/lib/kanab-quest-culture-cycle";
 import { getKqFarmDate, KQ_MONTH_NAMES } from "@/lib/kanab-quest-farm-calendar";
 import type { KqGameState } from "@/lib/kanab-quest-game";
-import { KqPrintedArt, type KqPrintedArtKind } from "./KqPrintedArt";
 import styles from "./KqCultureTimeline.module.css";
 
-const art: Record<KqCultivationEventId, KqPrintedArtKind> = {
-  installation: "help-plan", growth: "help-culture", flowering: "culture",
-  maturation: "help-quality", harvest: "harvest",
-};
 const shortLabels: Record<KqCultivationEventId, string> = {
   installation: "Install.", growth: "Croiss.", flowering: "Floraison", maturation: "Matur.", harvest: "Récolte",
 };
 const statuses: Record<KqCultureEventStatus, { label: string; icon: typeof Dices }> = {
   upcoming: { label: "À venir", icon: CalendarClock },
-  available: { label: "Disponible", icon: Dices },
-  resolved: { label: "Résolu", icon: Check },
+  available: { label: "Dés disponibles", icon: Dices },
+  resolved: { label: "Joué", icon: Check },
   expired: { label: "Expiré", icon: Minus },
 };
 const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
@@ -85,31 +80,48 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
   const closesIn = next ? Date.parse(next.closesAt) - serverNowMs : 0;
   const nextLabel = next?.status === "available" ? "dés disponibles" : wait === 0 ? "ouverture à confirmer"
     : wait < KQ_GAME_DAY_MS ? "dans moins d’un jour de jeu" : `dans ${Math.ceil(wait / KQ_GAME_DAY_MS)} j de jeu`;
+  // The pending segment shows time elapsed to the next opening, not a crop score
+  // or an entitlement to play. Only the server can mark a milestone available.
+  function segmentFill(event: KqCultureCycle["events"][number], index: number) {
+    if (event.status === "resolved" || event.status === "expired" || event.status === "available") return 100;
+    if (next !== event) return 0;
+    const start = Date.parse(cycle.events[index - 1]?.opensAt ?? cycle.plantedAt);
+    const end = Date.parse(event.opensAt);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(serverNowMs) || end <= start) return 0;
+    return Math.max(0, Math.min(100, Math.round((serverNowMs - start) / (end - start) * 100)));
+  }
   return <section className={styles.timeline} data-culture-timeline data-compact={compact || undefined} aria-label="Cycle de la culture">
     <div className={styles.status}>
       <strong>{cycle.harvestedAt ? "Récolte effectuée" : getKqCultureEventLabel(cycle.stage)}</strong>
       <span>{ageDays} j depuis le semis{plantedDate && !compact ? ` · ${plantedDate}` : ""}</span>
     </div>
     <ol className={styles.steps} aria-label="Jalons de la culture">
-      {cycle.events.map(event => {
+      {cycle.events.map((event, index) => {
         const status = statuses[event.status];
         const Icon = status.icon;
         const current = cycle.stage === event.kind;
+        const fill = segmentFill(event, index);
         const label = event.kind === "flowering" ? "Floraison" : getKqCultureEventLabel(event.kind);
-        return <li key={event.id} data-status={event.status} data-current={current || undefined} aria-current={current ? "step" : undefined} aria-label={`${label} · ${status.label}`}>
-          <KqPrintedArt kind={art[event.kind]} className={styles.icon} sizes={compact ? "24px" : "40px"} />
+        return <li key={event.id} data-status={event.status} data-current={current || undefined} data-next={next === event || undefined} aria-current={current ? "step" : undefined} aria-label={`${label} · ${status.label}`}>
+          <span className={styles.node} aria-hidden="true">{event.status === "upcoming" ? index + 1 : <Icon size={13} />}</span>
+          <span className={styles.track} aria-hidden="true"><span data-fill={fill} style={{ width: `${fill}%` }} /></span>
           <span className={styles.longLabel} aria-hidden="true">{label}</span>
           <span className={styles.shortLabel} aria-hidden="true">{shortLabels[event.kind]}</span>
-          <span className={styles.eventStatus} aria-hidden="true"><Icon size={14} /><span className={styles.longLabel}>{status.label}</span><span className={styles.shortLabel}>{event.status === "available" ? "Dispo" : status.label}</span></span>
         </li>;
       })}
     </ol>
-    {next ? <details className={styles.details}>
-      <summary><Hourglass size={15} aria-hidden="true" />{getKqCultureEventLabel(next.kind)} · {nextLabel}</summary>
-      <p>{next.status === "upcoming" ? wait ? `Ouverture prévue dans ${formatKqCultureRealDelay(wait)} (temps réel).` : "Le délai estimé est écoulé. Vérification à la prochaine actualisation."
-        : closesIn > 0 ? `Il reste ${formatKqCultureRealDelay(closesIn)} (temps réel).` : "Clôture à confirmer."}</p>
-      {getSimulatedDate(next.opensAt, businessStartedAt) && <p>Fenêtre du {getSimulatedDate(next.opensAt, businessStartedAt)} au {getSimulatedDate(next.closesAt, businessStartedAt)}.</p>}
-    </details> : null}
+    {next ? <div className={styles.next} data-culture-next-event>
+      <Hourglass size={15} aria-hidden="true" />
+      <div>
+        <strong>{getKqCultureEventLabel(next.kind)} · {nextLabel}</strong>
+        <p>{next.status === "upcoming" ? wait ? `Prochain lancer dans ${wait < 60_000 ? "moins d’une minute" : formatKqCultureRealDelay(wait)} (temps réel).` : "Le délai estimé est écoulé. Vérification à la prochaine actualisation."
+          : closesIn > 0 ? `Il reste ${formatKqCultureRealDelay(closesIn)} (temps réel).` : "Clôture à confirmer."}</p>
+        {getSimulatedDate(next.opensAt, businessStartedAt) && <details className={styles.details}>
+          <summary>Dates en jeu</summary>
+          <p>Fenêtre du {getSimulatedDate(next.opensAt, businessStartedAt)} au {getSimulatedDate(next.closesAt, businessStartedAt)}.</p>
+        </details>}
+      </div>
+    </div> : null}
     {expiredCount > 0 && <p className={styles.absence}>{number.format(expiredCount)} rendez-vous expiré{expiredCount === 1 ? "" : "s"} · résolution de base</p>}
   </section>;
 }
