@@ -73,8 +73,10 @@ try{
   await page.goBack();await page.waitForSelector('[aria-label="Tes lots"]');assert.equal(params().has('lot'),false);await page.goForward();await page.waitForSelector('[data-commerce-lot="fixture-second-stock"]');
   await page.reload({waitUntil:'networkidle0'});await page.waitForSelector('[data-commerce-lot="fixture-second-stock"]');
   await visit(`view=market&section=sales&business=marketing&${contextQuery}`);await page.waitForSelector('[data-commerce-lot]');
+  if (width <= 980) await click('[data-market-tools]');
   await click('[data-market-section="management"]');await selected('marketing');
   await visit(`view=market&section=dashboard&${contextQuery}`);await page.waitForSelector('[data-online-listing] form');
+  if (width <= 980) await click('[data-market-tools]');
   await click('[data-market-section="management"]');await selected('site');await click('[data-shop-view="merch"]');await page.goBack();await selected('site');await page.goBack();await page.waitForSelector('[data-online-listing] form');checkContext(context);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'No document overflow');await noWrites();
   results.push({width,history:true,reload:true,keyboard:true,equipmentReturn:true,storageReturn:true,exactLot:true,sameFlowerVariants:true,targetedListing:true});

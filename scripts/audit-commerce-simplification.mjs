@@ -96,7 +96,7 @@ try{
  const shot=async(name)=>{await page.evaluate(async()=>{await Promise.allSettled(document.getAnimations().filter(animation=>animation.effect?.getComputedTiming().iterations!==Infinity).map(animation=>animation.finished))});await page.screenshot({path:resolve(output,name+'.png'),fullPage:true})};
  if(!motionOnly)for(const width of [320,390,1440]){
   await page.setViewport({width,height:900,isMobile:width<700,hasTouch:width<700});await page.goto(origin,{waitUntil:'networkidle0',timeout:60000});await page.waitForSelector('[data-shop-overview]');await settled();
-  assert.equal(await page.$$eval('[data-market-section]',items=>items.filter(item=>item.getClientRects().length).length),3,'Three main destinations remain visible');
+  assert.equal(await page.$$eval('[data-market-section]',items=>items.filter(item=>item.getClientRects().length).length),width < 700 ? 2 : 3,'Keep selling and listed stock visible on mobile');
   assert.equal(await page.$$eval('[data-shop-overview] [aria-label="Les chiffres de ma boutique"] > *',items=>items.length),3,'Overview has three figures');
   assert.equal(await page.$('[data-shop-analysis]'),null,'No empty analysis panel');
   await fit('Empty overview');const emptyHeight=await page.evaluate(()=>document.documentElement.scrollHeight);assert(emptyHeight<1400,'Empty overview stays short: '+emptyHeight);await shot('empty-'+width);
@@ -105,7 +105,14 @@ try{
   await click('Demandes clients');await page.waitForSelector('[data-screen="demands"]');await fit('Client demands');
   await click('Retour à mes lots');await page.waitForSelector('[data-screen="lots"]');
   await click('Mon stock en vente','nav');await page.waitForSelector('[data-online-listings-heading]');await fit('Empty announcements');
-  await click('Développer','nav');await page.waitForSelector('[data-shop-view="site"]');
+  if (width < 700) {
+    await click('Outils du commerce','nav');
+    assert.equal(await page.$eval('[data-market-tools]',node=>node.getAttribute('aria-expanded')),'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.$eval('[data-market-tools]',node=>node.getAttribute('aria-expanded')),'false');
+    await click('Outils du commerce','nav');
+  }
+  await click('Développer ma boutique','nav');await page.waitForSelector('[data-shop-view="site"]');
   assert.equal(await page.$$eval('[data-shop-view="activity"],[data-shop-view="pricing"]',items=>items.length),0,'Duplicated activity and pricing tabs removed');
   await fit('Develop');assert.deepEqual(await page.evaluate(()=>window.posts),[],'Navigation never mutates commerce');
   await mount('lots','sales','flower');await page.waitForSelector('[data-commerce-flower]');assert.equal(await page.$eval('#commerce-step-title',node=>node.textContent),'Préparer ma récolte','Harvest destination stays precise');assert.deepEqual(await page.evaluate(()=>window.posts),[]);

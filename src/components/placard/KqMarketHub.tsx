@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, FlaskConical, LayoutDashboard, Settings2, ShoppingBag, TrendingUp } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, ChevronDown, FlaskConical, LayoutDashboard, Settings2, ShoppingBag, TrendingUp } from "lucide-react";
 import { KqCommerceDesk } from "./KqCommerceDesk";
 import { KqTreasuryManagement } from "./KqTreasuryManagement";
 import type { KqOnlineBusinessTab } from "./KqOnlineBusiness";
@@ -11,10 +11,9 @@ import styles from "./KqMarketHub.module.css";
 /** Keep the existing section URLs and tutorial destinations. */
 export type KqMarketSection = "overview" | "demands" | "sales" | "dashboard" | "management";
 
-const sections = [
+const primarySections = [
   { code: "sales", label: "Vendre", icon: FlaskConical },
   { code: "dashboard", label: "Mon stock en vente", icon: ShoppingBag },
-  { code: "management", label: "Développer", icon: Settings2 },
 ] as const;
 
 export function KqMarketHub({ onOpenShop, onOpenTreasury, onOpenStorage, onOpenCulture, section, onSectionChange, managementView, onManagementViewChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId }: {
@@ -42,6 +41,10 @@ export function KqMarketHub({ onOpenShop, onOpenTreasury, onOpenStorage, onOpenC
     setListingSelection({ entry: initialListingId, value: initialListingId });
   }
   const selectedListingId = listingSelection.entry === initialListingId ? listingSelection.value : initialListingId;
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const marketToolsId = useId();
+  const toolsTrigger = useRef<HTMLButtonElement>(null);
+  const toolsPanel = useRef<HTMLDivElement>(null);
   const managementHeading = useRef<HTMLHeadingElement>(null);
   const commercePanel = useRef<HTMLDivElement>(null);
   const focusDestination = useRef<KqMarketSection | null>(null);
@@ -58,7 +61,10 @@ export function KqMarketHub({ onOpenShop, onOpenTreasury, onOpenStorage, onOpenC
   function select(next: KqMarketSection, destination?: KqOnlineBusinessTab, listingId?: string) {
     if (destination) setLocalManagementView(destination);
     if (next === "dashboard") setListingSelection({ entry: initialListingId, value: listingId });
-    focusDestination.current = next;
+    if (next === activeSection && toolsTrigger.current?.getClientRects().length
+      && toolsPanel.current?.contains(document.activeElement)) toolsTrigger.current.focus();
+    setToolsOpen(false);
+    focusDestination.current = next === activeSection ? null : next;
     setLocalSection(next);
     onSectionChange?.(next, listingId, destination ?? managementDestination);
   }
@@ -67,16 +73,26 @@ export function KqMarketHub({ onOpenShop, onOpenTreasury, onOpenStorage, onOpenC
   }
   return <div className={styles.hub}>
     <div className={styles.workspace}>
-      <nav className={styles.navigation} aria-label="Commerce">
-        <div className={styles.navigationHeading}>
-          <strong className={styles.identity}>Commerce</strong>
-          <button type="button" className={styles.summaryLink} aria-current={activeSection === "overview" ? "page" : undefined} onClick={() => select("overview")}><LayoutDashboard size={16} aria-hidden="true" />Synthèse</button>
-        </div>
-        <div className={styles.tabs}>{sections.map(item => {
+      <nav className={styles.navigation} aria-label="Commerce" onKeyDown={event => {
+        if (event.key !== "Escape" || !toolsOpen || !toolsTrigger.current?.getClientRects().length) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setToolsOpen(false);
+        toolsTrigger.current.focus();
+      }}>
+        <strong className={styles.identity}>Commerce</strong>
+        <div className={styles.tabs}>{primarySections.map(item => {
           const Icon = item.icon;
           const active = item.code === activeSection || (item.code === "sales" && activeSection === "demands");
           return <button key={item.code} type="button" data-market-section={item.code} aria-current={active ? "page" : undefined} onClick={() => item.code === "dashboard" ? viewSales() : select(item.code)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button>;
         })}</div>
+        <button ref={toolsTrigger} type="button" className={styles.menuToggle} data-market-tools aria-expanded={toolsOpen} aria-controls={marketToolsId} onClick={() => setToolsOpen(open => !open)}>
+          Outils du commerce <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        <div ref={toolsPanel} className={styles.tools} id={marketToolsId} data-open={toolsOpen || undefined}>
+          <button type="button" className={styles.summaryLink} aria-current={activeSection === "overview" ? "page" : undefined} onClick={() => select("overview")}><LayoutDashboard size={16} aria-hidden="true" />Synthèse</button>
+          <button type="button" className={styles.summaryLink} data-market-section="management" aria-current={activeSection === "management" ? "page" : undefined} onClick={() => select("management")}><Settings2 size={16} aria-hidden="true" />Développer ma boutique</button>
+        </div>
       </nav>
       {activeSection !== "management" ? <div className={styles.content} ref={commercePanel}>
         {activeSection === "sales" ? <div className={styles.contextLinks}><button type="button" className={styles.back} onClick={() => select("demands")}><TrendingUp size={16} aria-hidden="true" />Demandes clients · voir les primes<ArrowRight size={16} aria-hidden="true" /></button></div> : activeSection === "demands" ? <button type="button" className={styles.back} onClick={() => select("sales")}><ArrowLeft size={16} aria-hidden="true" />Retour à mes lots</button> : null}

@@ -24,8 +24,10 @@
 
 .identity { display: block; padding: 0 6px 20px; font: 900 1.3rem/1.1 var(--font-display), Impact, sans-serif; text-transform: uppercase; }
 .menuToggle { display: none; }
-.summaryLink { display: inline-flex; align-items: center; gap: 7px; padding: 8px 10px; margin-bottom: 14px; color: #172923; cursor: pointer; font: 750 .74rem/1.35 var(--font-body), Arial, sans-serif; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.summaryLink { display: inline-flex; align-items: center; gap: 7px; padding: 8px 10px; text-align: left; color: #172923; cursor: pointer; font: 750 .74rem/1.35 var(--font-body), Arial, sans-serif; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .summaryLink[aria-current="page"] { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.tools { display: grid; gap: 7px; margin-top: 12px; }
+.summaryLink > svg { flex-shrink: 0; }
 .contextLinks { display: flex; justify-content: flex-end; }
 
 .tabs { display: grid; gap: 10px; padding-top: 14px; border-top: 3px double #172923; }
@@ -76,26 +78,29 @@
 @media (max-width: 980px) {
   .workspace { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 18px; }
   .navigation { padding: 0 0 14px; border-right: 0; border-bottom: 1px solid #17292350; }
-  .navigationHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .summaryLink { margin-bottom: 0; }
   .identity { padding: 0; font-size: 1.25rem; }
-  .menuToggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; padding: 9px 10px; border: 2px solid transparent; color: #172923; font: 800 .72rem/1.3 var(--font-body), Arial, sans-serif; cursor: pointer; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border-color: transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+  .menuToggle { display: flex; width: 100%; margin-top: 7px; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; padding: 9px 10px; border: 2px solid transparent; color: #172923; font: 800 .72rem/1.3 var(--font-body), Arial, sans-serif; cursor: pointer; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border-color: transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
   .menuToggle[aria-expanded="true"] {
     --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
     background: transparent; }
   .menuToggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
-  .tabs { grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr) minmax(0, 1fr); gap: 7px; padding-top: 11px; margin-top: 13px; }
+  .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding-top: 0; margin-top: 8px; border-top: 0; }
   .tabs button { justify-content: center; min-height: 54px; padding: 9px 11px; text-align: center; border-color: transparent; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; }
   .tabs button[aria-current="page"] { border-color: transparent; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; }
+}
+
+@media (max-width: 980px) {
+  .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tools:not([data-open]) { display: none; }
 }
 
 @media (max-width: 600px) {
   .workspace { gap: 20px; padding: 12px 14px 30px; }
   .navigation { padding: 0 0 12px; }
-  .navigationHeading { gap: 8px; }
+  .tools { margin-top: 5px; }
   .identity { font-size: 1.1rem; }
   .menuToggle { gap: 4px; padding-inline: 8px; font-size: .67rem; }
-  .tabs button { flex-direction: column; gap: 5px; padding: 9px 6px; font-size: .7rem; }
+  .tabs button { min-height: 48px; gap: 5px; padding: 7px 6px; font-size: .7rem; }
   .tabs button > svg { width: 16px; height: 16px; }
   .content > main[data-screen] > :first-child[aria-hidden="true"] { height: 115px; margin-bottom: 18px; }
 }
