@@ -83,7 +83,7 @@ window.fetch = async (input, init = {}) => {
     const bonus = { vitality:0,terpenes:0,yieldPercent:0,cannabinoids:0 };
     return json({version:1,runId:workRun,stageIndex,day:1,phase,source:'player',paid:phase!=='prepare',
       stepHours:0.5,playerRemainingHours:Math.max(0,12-0.5*(stageIndex+Number(phase!=='prepare'))),employee:null,
-      bonus,workChoice:'player',choices:[{choice:'player',source:'player',available:true,employee:null,bonus}]});
+      bonus,workChoice:url.searchParams.get('workChoice') ?? 'auto',choices:[{choice:'player',source:'player',available:true,employee:null,bonus}]});
   }
   if (path.endsWith('/preparations')) {
     const seedTools = new URLSearchParams(location.search).has('cleaning');
