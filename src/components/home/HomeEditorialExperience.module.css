@@ -1047,3 +1047,70 @@
 }
 :global(html[data-site-ui="quartier"]) .eyebrow,
 :global(html[data-site-ui="quartier"]) .roundIcon { --site-ui-edge: 9px; }
+
+/* The home keeps Quartier materials; only its editorial rhythm changes. */
+.hero { padding-bottom: clamp(1.25rem, 3vw, 2.4rem); }
+.heroGrid { gap: clamp(1.2rem, 3.4vw, 3.5rem); }
+.heroStage { min-height: clamp(255px, 30vw, 410px); overflow: clip; }
+.heroTitle { font-size: clamp(3.8rem, 6vw, 6.35rem); }
+.heroRule { margin-top: 1rem; }
+.heroLead { margin-top: 1rem; }
+.heroActions { align-items: center; margin-top: 1.15rem; }
+.heroRewardsLink { display: inline-flex; gap: .35rem; align-items: center; min-height: 44px; font-size: .84rem; font-weight: 850; text-decoration: underline; text-underline-offset: .24em; }
+.heroRewardsLink svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.heroProofs { margin-top: .9rem; gap: .42rem 1rem; }
+.products { padding-block: clamp(1.35rem, 3vw, 2.7rem); }
+.productsHeader { align-items: center; gap: .5rem 1rem; padding-bottom: .65rem; }
+.productsHeader .sectionTitle { font-size: clamp(2.4rem, 5vw, 4.7rem); }
+.productGrid { grid-template-columns: repeat(3, minmax(0,1fr)); margin-top: .8rem; gap: .75rem; }
+.productGrid > article { min-width: 0; }
+.farm { padding: clamp(1.4rem, 4vw, 3.4rem) 0; background: var(--poster-sage); border-top: 2px solid var(--poster-green); scroll-margin-top: 7rem; }
+.farmGrid { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); align-items: start; gap: clamp(1rem, 4vw, 3rem); }
+.farmNoPhoto { grid-template-columns: 1fr; }
+.farmCopy { min-width: 0; max-width: 68ch; }
+.farmCopy > p:not(.kicker) { line-height: 1.55; margin: .55rem 0; }
+.farmCopy .sectionTitle { font-size: clamp(2.1rem, 4.75vw, 4.55rem); }
+.farmCopy .sectionTitle span { display: inline; }
+.farmPhoto { margin: 0; position: relative; scroll-margin-top: 7rem; border: 2px solid var(--poster-green-dark); box-shadow: 4px 4px 0 var(--poster-green-dark); background: var(--poster-cream); }
+.farmPhoto img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.farmPhoto figcaption { padding: .35rem .65rem; font-size: .78rem; font-weight: 800; overflow-wrap: anywhere; }
+.farmLinks { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .85rem; margin-block: .65rem; }
+.farmLinks > a:not(.textLink), .guideLinks a, .farmContact { display: inline-flex; align-items: center; min-height: 44px; font-size: .81rem; font-weight: 750; text-decoration: underline; text-underline-offset: .22em; }
+.farmGuides { border-top: 1px solid var(--poster-green); }
+.farmGuides summary { min-height: 44px; align-content: center; cursor: pointer; font-size: .83rem; font-weight: 750; }
+.farmGuides p { font-size: .83rem; line-height: 1.5; }
+.guideLinks { display: flex; flex-wrap: wrap; gap: 0 .85rem; align-items: center; }
+
+@media (max-width: 767px) {
+  .hero { padding-top: 7.6rem; padding-bottom: .95rem; }
+  .heroTitle { margin-top: .65rem; font-size: clamp(2.75rem, 13vw, 4.45rem); }
+  .heroCopy { display: grid; grid-template-columns: minmax(0, 1fr) clamp(70px, 24vw, 112px); column-gap: .55rem; }
+  .heroCopy > :is(.eyebrow, .heroTitle, .heroLead, .heroProofs) { grid-column: 1 / -1; }
+  .heroCopy .eyebrow { justify-self: start; padding: .3rem .6rem; }
+  .heroLead { margin-top: .6rem; font-size: .91rem; }
+  .heroActions { grid-column: 1; grid-row: 4; display: grid; gap: 0; margin-top: .7rem; }
+  .heroActions .primaryCta { padding: .55rem .65rem; min-height: 46px; }
+  .heroRewardsLink { justify-content: center; }
+  .mobileHeroStage { grid-column: 2; grid-row: 4; align-self: stretch; min-height: 0; margin: .7rem 0 0; box-shadow: none; }
+  .mobileHeroStage .mobilePriceStamp { display: none; }
+  .mobileHeroStage .mobileHeroMascot { top: 0; right: 0; bottom: auto; width: 100%; height: 100%; object-fit: contain; }
+  .mobileHeroStage .mobileSun { top: 13%; right: 9%; width: 84%; }
+  .heroProofs { display: flex; font-size: .63rem; margin-top: .2rem; }
+  .heroProofs svg { width: 14px; height: 14px; }
+  .productsHeader { flex-direction: row; flex-wrap: wrap; }
+  .productsHeader .textLink { padding: .35rem .42rem; }
+  .productGrid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .55rem; }
+  .farmGrid { grid-template-columns: 1fr; }
+  .farmPhoto img { aspect-ratio: 2 / 1; }
+}
+.loyaltyCompact { display:flex; gap:.5rem; border-top:1px solid #003f3033; padding-top:.48rem; scroll-margin-top:7rem; }
+.loyaltyCompact > svg { flex:0 0 auto; }
+.loyaltyCompact h4 { margin:0; font-size:.95rem; font-weight:850; }
+.loyaltyCompact p { margin:0; font-size:.85rem; line-height:1.43; color:var(--poster-charcoal); }
+.loyaltyCompactMedals { display:flex; flex-wrap:wrap; gap:.22rem; list-style:none; margin:.3rem 0 0; padding:0; }
+.loyaltyCompact a { display:inline-flex; align-items:center; min-height:44px; font-size:.78rem; font-weight:750; text-decoration:underline; text-underline-offset:.2em; }
+@media (min-width: 1030px) {
+  .heroStage { min-height: min(29vw, 370px); }
+  .heroTitle { font-size: clamp(4rem, 5.55vw, 6.05rem); }
+  .productGrid > article > :global([data-product-photo]) { aspect-ratio: 16 / 9 !important; }
+}

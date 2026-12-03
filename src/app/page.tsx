@@ -2,7 +2,9 @@
 import { HomeEditorialExperience } from "@/components/home/HomeEditorialExperience";
 import { readPublicStoreByBackend } from "@/lib/data-backend";
 import { getCurrentProductRotationDay } from "@/lib/product-rotation-server";
-import { isKqGameOpen, isKqPublicPlayerApiEnabled } from "@/lib/kanab-quest-player-access";
+import { isKqGameOpen } from "@/lib/kanab-quest-player-access";
+
+import { hasOpenHomeRewardSeason } from "@/lib/supabase/home-reward-season";
 
 export const metadata: Metadata = {
   title: "CBD naturel en Bretagne | Production et partenaires identifiés",
@@ -20,11 +22,12 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [store, rotationDay] = await Promise.all([
+  const [store, rotationDay, seasonPrizesOpen] = await Promise.all([
     readPublicStoreByBackend(),
     getCurrentProductRotationDay(),
+    hasOpenHomeRewardSeason(),
   ]);
 
   return <HomeEditorialExperience initialStore={store} rotationDay={rotationDay}
-    gameOpen={isKqGameOpen()} seasonPrizesOpen={isKqPublicPlayerApiEnabled()} />;
+    gameOpen={isKqGameOpen()} seasonPrizesOpen={seasonPrizesOpen} />;
 }

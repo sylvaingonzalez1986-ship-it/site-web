@@ -24,30 +24,10 @@ const baseLinks = [
   { href: "/blog", label: "Le Journal" },
 ];
 
-const announcementMessage =
-  "Ici, rien que du chanvre naturel — sans cannabinoïdes de synthèse ni artifices. Votre santé passe avant tout. Tous nos produits sont traçables jusqu’à leur producteur.";
+const announcementMessage = "Du chanvre. Des copains. Des origines claires.";
 
 function AnnouncementBanner() {
-  const repeatedMessages = Array.from({ length: 3 }, (_, index) => (
-    <span className="announcement-banner__item" key={index}>
-      <span>{announcementMessage}</span>
-      <span className="announcement-banner__separator" aria-hidden="true">
-        ✦
-      </span>
-    </span>
-  ));
-
-  return (
-    <aside
-      className="announcement-banner"
-      aria-label={announcementMessage}
-    >
-      <div className="announcement-banner__track" aria-hidden="true">
-        <div className="announcement-banner__group">{repeatedMessages}</div>
-        <div className="announcement-banner__group">{repeatedMessages}</div>
-      </div>
-    </aside>
-  );
+  return <aside className="announcement-banner"><p className={styles.announcementStatic}>{announcementMessage}</p></aside>;
 }
 
 export function Navbar({ arenaOpen = true }: { arenaOpen?: boolean }) {

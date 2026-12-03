@@ -19,7 +19,7 @@ describe("home featured products", () => {
   it("prefers available own products and limits the selection", () => {
     const products = Array.from({ length: 5 }, (_, i) => ({ ...flower, id: "partner-" + i, name: "Fleur " + i, producerId: "farm" }));
     const result = getHomeFeaturedProducts([...products, flower], day);
-    expect(result).toHaveLength(4);
+    expect(result).toHaveLength(3);
     expect(result[0].id).toBe("home");
   });
   it("excludes products with no purchasable format", () => {
@@ -36,7 +36,7 @@ describe("home featured products", () => {
     expect(getHomeFeaturedProducts([available], day)).toEqual([available]);
   });
 
-  it("deduplicates available products before selecting the four cards", () => {
+  it("deduplicates available products before selecting the three cards", () => {
     const ownProducts = makeOwnProducts(4);
     const products = [
       { ...ownProducts[0], id: "unavailable-copy", stockQuantity: 0 },
@@ -45,8 +45,10 @@ describe("home featured products", () => {
     ];
 
     for (let offset = 0; offset < ownProducts.length; offset++) {
-      expect(getHomeFeaturedProducts(products, day + offset).map(product => product.id).sort())
-        .toEqual(ownProducts.map(product => product.id).sort());
+      const selection = getHomeFeaturedProducts(products, day + offset);
+      expect(selection).toHaveLength(3);
+      expect(selection.every(product => ownProducts.some(own => own.id === product.id))).toBe(true);
+      expect(new Set(selection.map(product => product.name)).size).toBe(3);
     }
   });
 
@@ -64,7 +66,7 @@ describe("home featured products", () => {
 
     for (let offset = 0; offset < products.length; offset++) {
       const selection = getHomeFeaturedProducts(products, day + offset);
-      expect(selection).toHaveLength(4);
+      expect(selection).toHaveLength(3);
       firstProducts.add(selection[0].id);
       for (const product of selection) {
         appearances.set(product.id, appearances.get(product.id)! + 1);
@@ -72,7 +74,7 @@ describe("home featured products", () => {
     }
 
     expect(firstProducts.size).toBe(products.length);
-    expect([...appearances.values()]).toEqual(products.map(() => 4));
+    expect([...appearances.values()]).toEqual(products.map(() => 3));
   });
 
   it("includes added products and excludes removed ones in the next complete cycle", () => {
@@ -92,7 +94,7 @@ describe("home featured products", () => {
       }
     }
 
-    expect([...appearances.values()]).toEqual(products.map(() => 4));
+    expect([...appearances.values()]).toEqual(products.map(() => 3));
   });
 
   it("rotates partners through the remaining places after own products", () => {
@@ -111,6 +113,6 @@ describe("home featured products", () => {
       }
     }
 
-    expect([...appearances.values()]).toEqual(partners.map(() => 3));
+    expect([...appearances.values()]).toEqual(partners.map(() => 2));
   });
 });

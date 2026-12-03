@@ -12,11 +12,31 @@ const loyaltyBadges = buildEmptyLoyaltySummary().badges;
 
 type HomeBadgePromoBandProps = {
   zIndex?: number;
+  compact?: boolean;
 };
 
-export function HomeBadgePromoBand({ zIndex }: HomeBadgePromoBandProps) {
+export function HomeBadgePromoBand({ zIndex, compact = false }: HomeBadgePromoBandProps) {
   const { isAuthenticated, authLoading } = useCart();
   const badgeCtaHref = !authLoading && isAuthenticated ? "/profil?tab=fidelite" : "/fidelite";
+
+  if (compact) return (
+    <div id="badge-fidelite-home" data-tutorial="badge-promo-band" className={styles.loyaltyCompact}>
+      <Award size={20} aria-hidden="true" />
+      <div>
+        <h4>Fidélité</h4>
+        <p><strong>1 € dépensé = 1 point.</strong> Des remises et des avantages de livraison selon ton palier.</p>
+        <ol className={styles.loyaltyCompactMedals} aria-label="Les cinq paliers de fidélité">
+          {loyaltyBadges.map((badge) => (
+            <li key={badge.id} title={badge.label}>
+              <LoyaltyBadgeIllustration badgeId={badge.id} unlocked size="xs" />
+              <span className="sr-only">{badge.label}</span>
+            </li>
+          ))}
+        </ol>
+        <Link href={badgeCtaHref}>Voir les paliers</Link>
+      </div>
+    </div>
+  );
 
   return (
     <section

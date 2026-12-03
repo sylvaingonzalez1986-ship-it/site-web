@@ -9,5 +9,5 @@ export function getHomeFeaturedProducts(products: Product[], day: number): Produ
     day,
     "home:featured",
     { ownProductsFirst: true },
-  ).slice(0, 4);
+  ).slice(0, 3);
 }

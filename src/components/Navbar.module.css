@@ -89,3 +89,16 @@
   :global(html[data-site-navigation-ui="quartier"]) .header .cartButton { --site-ui-material: url("#site-ui-fill-f4c43d"); }
   :global(html[data-site-navigation-ui="quartier"]) .header .cartCount { --site-ui-material: url("#site-ui-fill-fffaf1"); }
 }
+
+.announcementStatic {
+  min-height: 2.25rem;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding-inline: .5rem;
+  color: #fffaf1;
+  font: 900 clamp(.68rem, 2.4vw, .83rem)/1.15 var(--font-display), "Arial Narrow", sans-serif;
+  letter-spacing: .08em;
+  text-align: center;
+  text-transform: uppercase;
+}

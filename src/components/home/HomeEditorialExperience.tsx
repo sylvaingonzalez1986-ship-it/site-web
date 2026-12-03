@@ -1,28 +1,15 @@
 import Image from "next/image";
 import { Suspense } from "react";
 import Link from "@/components/navigation/NavigationLink";
-import {
-  ArrowDownRight,
-  ArrowRight,
-  Check,
-  FlaskConical,
-  Heart,
-  Leaf,
-  MapPin,
-  Scale,
-  ShieldCheck,
-  Sprout,
-  UsersRound,
-} from "lucide-react";
+import { ArrowDownRight, ArrowRight, Check, Sprout } from "lucide-react";
 import { ContactEmailButton } from "@/components/ContactEmailButton";
 import { CustomSection } from "@/components/CustomSection";
 import { ProductCard } from "@/components/ProductCard";
 import { ShopResultsRestore } from "@/components/boutique/ShopResultsRestore";
-import { HomeBadgePromoBand } from "@/components/home/HomeBadgePromoBand";
-import { HomeSeasonGallery } from "@/components/home/HomeSeasonGallery";
 import { HomeRewardsSection } from "@/components/home/HomeRewardsSection";
 import { CBD_NATUREL_CANONICAL_ANSWER } from "@/lib/cbd-natural-answer";
 import { getOwnProducer, resolveProductProducer } from "@/lib/own-producer";
+import { isRenderableImageSource } from "@/lib/image-source";
 import { getHomeFeaturedProducts } from "@/lib/home-featured-products";
 import type { HomeSection, PublicStoreResponse } from "@/types/store";
 import styles from "./HomeEditorialExperience.module.css";
@@ -33,31 +20,6 @@ type HomeEditorialExperienceProps = {
   gameOpen: boolean;
   seasonPrizesOpen: boolean;
 };
-
-const sellingPoints = [
-  {
-    icon: Sprout,
-    title: "Direct producteur",
-    text: "Notre production bretonne et celle de nos copains français, sans intermédiaire inutile.",
-  },
-  {
-    icon: FlaskConical,
-    title: "Traçabilité lisible",
-    text: "Origine, producteur, composition et analyses disponibles clairement présentés.",
-  },
-  {
-    icon: Scale,
-    title: "On vend juste",
-    text: "Pas de prix gonflés ni de fausses promotions : le bon prix, dès le premier gramme.",
-  },
-] as const;
-
-const philosophy = [
-  { icon: Scale, label: "Un prix juste", detail: "dès 1 gramme" },
-  { icon: Leaf, label: "Des origines", detail: "producteurs identifiés" },
-  { icon: MapPin, label: "Du local", detail: "breton et français" },
-  { icon: Heart, label: "Du respect", detail: "pas du blabla" },
-] as const;
 
 function isSectionVisible(sections: HomeSection[], type: string) {
   const section = sections.find((candidate) => candidate.type === type);
@@ -78,9 +40,14 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
   );
 
   const shopLabel = home.heroPrimaryCtaLabel.trim() || "Voir le marché";
+  const seasonPhoto = isSectionVisible(homeSections, "hero")
+    ? home.seasonGalleryImages.find(isRenderableImageSource)
+    : undefined;
+  const showPriceGuide = isSectionVisible(homeSections, "legal");
+
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-home-editorial>
       <Suspense fallback={null}>
         <ShopResultsRestore fallbackHeadingId={showFeaturedProducts ? "produits-title" : "accueil-titre"} />
       </Suspense>
@@ -94,7 +61,7 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
               <span>Au prix juste.</span>
             </h1>
 
-            <p className={styles.heroLead}>Notre production bretonne et les récoltes de producteurs français identifiés. Un prix juste, dès le premier gramme.</p>
+            <p className={styles.heroLead}>Notre récolte bretonne et celles des copains cultivateurs. Un prix juste, dès le premier gramme.</p>
             <div className={styles.heroRule} aria-hidden="true" />
 
             <div className={styles.mobileHeroStage} data-ui-shape="panel" aria-hidden="true">
@@ -108,7 +75,7 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
                 alt=""
                 width={1122}
                 height={1402}
-                sizes="76vw"
+                sizes="112px"
                 className={styles.mobileHeroMascot}
               />
             </div>
@@ -118,8 +85,8 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
                 {shopLabel}
                 <ArrowRight aria-hidden="true" />
               </Link>
-              <Link href="#notre-philosophie" className={styles.secondaryCta} data-ui-shape="control">
-                Notre philosophie
+              <Link href="#ticket-grattage-home" className={styles.heroRewardsLink}>
+                Jeux &amp; avantages
                 <ArrowDownRight aria-hidden="true" />
               </Link>
             </div>
@@ -155,9 +122,8 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
           <div className="retro-container">
             <div className={styles.productsHeader}>
               <div>
-                <p className={styles.kicker}>À découvrir maintenant</p>
                 <h2 id="produits-title" tabIndex={-1} className={styles.sectionTitle}>
-                  Disponibles <span>maintenant.</span>
+                  Sur <span>l’étal.</span>
                 </h2>
               </div>
               <Link href="/boutique" className={styles.textLink} data-ui-shape="control">
@@ -171,6 +137,7 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
                   <ProductCard
                     key={product.id}
                     product={product}
+                    compactMarket
                     producer={resolveProductProducer(product, producerById, ownProducer)}
                     addButtonLabel={home.productsAddButtonLabel.trim() || "Ajouter au panier"}
                     lowStockThresholdGrams={content.boutique.lowStockThresholdGrams}
@@ -188,157 +155,44 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
         </section>
       )}
 
-      {isSectionVisible(homeSections, "legal") && (
-        <section className={styles.promise} aria-labelledby="prix-juste-title">
-          <div className={`retro-container ${styles.promiseGrid}`}>
-            <div className={styles.promiseHeading}>
-              <p className={styles.kicker}>Pourquoi pas de prix dégressifs ?</p>
-              <h2 id="prix-juste-title">
-                Parce qu&apos;on pense aussi aux <span>petits budgets.</span>
-              </h2>
-              <p>
-                Pourquoi payer plus cher son premier gramme simplement parce qu&apos;on ne peut
-                pas en acheter cinquante ? Chez nous, le meilleur prix commence dès le début.
-              </p>
-            </div>
-
-            <div className={styles.promiseMascotStage} aria-hidden="true">
-              <span className={styles.thinkingHalo} />
-              <Image
-                src="/mascots/home-thinking.png"
-                alt=""
-                width={1122}
-                height={1402}
-                sizes="(max-width: 767px) 58vw, 24vw"
-                className={styles.promiseMascot}
-              />
-            </div>
-
-            <div className={styles.promiseList}>
-              {sellingPoints.map(({ icon: Icon, title, text }, index) => (
-                <article key={title} className={styles.promiseItem}>
-                  <span className={styles.number}>0{index + 1}</span>
-                  <span className={styles.roundIcon} data-ui-shape="panel"><Icon aria-hidden="true" /></span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{text}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section id="notre-philosophie" className={styles.philosophy} aria-labelledby="philosophie-title">
-        <div className={`retro-container ${styles.philosophyGrid}`}>
-          <div>
-            <p className={styles.kicker}>Simple comme bonjour</p>
-            <h2 id="philosophie-title" className={styles.sectionTitle}>
-              Notre <span>philosophie.</span>
-            </h2>
-            <div className={styles.checkList}>
-              {philosophy.map(({ icon: Icon, label, detail }) => (
-                <div key={label} className={styles.checkRow}>
-                  <span className={styles.roundIcon} data-ui-shape="panel"><Icon aria-hidden="true" /></span>
-                  <p><strong>{label}.</strong> {detail}.</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className={styles.philosophyStage}>
-            <span className={styles.greenDisc} aria-hidden="true" />
-            <Image
-              src="/mascots/home-philosophy.png"
-              alt="Le producteur présente la philosophie des Chanvriers Bretons"
-              width={1122}
-              height={1402}
-              sizes="(max-width: 767px) 60vw, 38vw"
-              className={styles.philosophyMascot}
-            />
-            <p className={styles.handNote}>du clair, du français,<br />du traçable.</p>
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.transparency} aria-labelledby="transparence-title">
-        <div className={`retro-container ${styles.transparencyGrid}`}>
-          <div className={styles.transparencyIllustration}>
-            <Image
-              src="/mascots/home-producer.png"
-              alt="Producteur de chanvre présentant une récolte et son contrôle laboratoire"
-              width={1122}
-              height={1402}
-              sizes="(max-width: 767px) 55vw, 31vw"
-              className={styles.transparencyMascot}
-            />
-          </div>
-          <div>
-            <p className={styles.kicker}>Cultivé ici et chez nos collègues</p>
-            <h2 id="transparence-title" className={styles.sectionTitle}>
-              Notre récolte. <span>Et celle de producteurs qu&apos;on connaît.</span>
-            </h2>
-            <p className={styles.transparencyLead}>
-              Des fleurs cultivées chez nous, en Bretagne, ou sélectionnées auprès de collègues
-              producteurs français. Plusieurs terroirs, plusieurs profils, les mêmes exigences.
-            </p>
-            <div className={styles.transparencyPoints}>
-              <p><ShieldCheck aria-hidden="true" /><span><strong>Traçabilité.</strong> Des origines claires et les analyses disponibles sur les fiches.</span></p>
-              <p><UsersRound aria-hidden="true" /><span><strong>Circuit court.</strong> Nos produits, ceux de nos voisins et de producteurs français choisis.</span></p>
-              <p><Leaf aria-hidden="true" /><span><strong>Transparence.</strong> Pas de marketing trompeur, simplement ce qu&apos;il y a dans le sachet.</span></p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-
-
       <HomeRewardsSection gameOpen={gameOpen} seasonPrizesOpen={seasonPrizesOpen} />
 
-      <HomeBadgePromoBand />
-
-      {isSectionVisible(homeSections, "hero") && home.seasonGalleryImages.length > 0 && (
-        <HomeSeasonGallery
-          title={home.seasonGalleryTitle.trim() || "En direct de nos cultures"}
-          images={home.seasonGalleryImages}
-          zIndex={1}
-          decorativeBackgroundSrc="/legal-circle-bg.png"
-          mascotSrc="/sylvain.png"
-        />
-      )}
+      <section id="notre-philosophie" className={styles.farm} aria-labelledby="philosophie-title">
+        <div className={`retro-container ${styles.farmGrid}${seasonPhoto ? "" : ` ${styles.farmNoPhoto}`}`}>
+          {seasonPhoto && (
+            <figure id="cultures-saison" className={styles.farmPhoto}>
+              <Image src={seasonPhoto} alt="Le chanvre dans nos cultures en Bretagne" width={720} height={420}
+                sizes="(max-width: 767px) 94vw, 42vw" />
+              <figcaption>{home.seasonGalleryTitle.trim() || "En direct de nos cultures"}</figcaption>
+            </figure>
+          )}
+          <div className={styles.farmCopy}>
+            <p className={styles.kicker}>Au rythme des saisons</p>
+            <h2 id="philosophie-title" className={styles.sectionTitle}>La ferme <span>et les copains.</span></h2>
+            <p>On cultive en Bretagne et on choisit les fleurs de producteurs qu&apos;on connaît. Sur chaque fiche, tu peux retrouver le producteur, l&apos;origine et l&apos;analyse lorsqu&apos;elle est publiée.</p>
+            <div className={styles.farmLinks}>
+              <Link href="/blog" className={styles.textLink} data-ui-shape="control">Lire le Journal <ArrowRight aria-hidden="true" /></Link>
+              <Link href="/a-propos#notre-ferme">Rencontrer les producteurs</Link>
+            </div>
+            <details className={styles.farmGuides}>
+              <summary>Comprendre l’origine, les analyses et nos prix</summary>
+              <p>{CBD_NATUREL_CANONICAL_ANSWER}</p>
+              <div className={styles.guideLinks}>
+                <Link href="/cbd-naturel">Vérifier l’origine et le lot</Link>
+                <Link href="/cbd-breton">Comprendre l’origine bretonne</Link>
+                {showPriceGuide && <Link id="prix-juste-title" href="/cbd-pas-cher">Comprendre notre prix juste</Link>}
+                <Link href="/boutique/fleurs-cbd">Toutes les fleurs CBD</Link>
+                <ContactEmailButton label="Parler avec nous" buttonClassName={styles.farmContact} statusClassName={styles.contactStatus} />
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
 
       {customSections.map((section) => (
         <CustomSection key={section.id} id={section.id} custom={section.custom} variant="band" />
       ))}
 
-      <section className={styles.seoSection} aria-labelledby="seo-home-title">
-        <div className="retro-container">
-          <div className={styles.seoCard} data-ui-shape="panel">
-            <h2 id="seo-home-title">Les fleurs du Marché, de la récolte au sachet</h2>
-            <div className={styles.seoColumns}>
-              <p>{CBD_NATUREL_CANONICAL_ANSWER}</p>
-              <p>
-                On vous propose les fleurs de notre récolte en Bretagne et celles qu&apos;on choisit chez des
-                collègues. Ouvrez une fiche pour voir qui a cultivé la fleur, quels formats sont disponibles
-                et si un rapport est publié. On prépare ensuite vos commandes en Bretagne.
-              </p>
-            </div>
-            <div className={styles.seoActions}>
-              <Link href="/boutique/fleurs-cbd" data-ui-shape="control">Voir les fleurs CBD</Link>
-              <Link href="/a-propos#notre-ferme" data-ui-shape="control">Rencontrer les producteurs</Link>
-              <Link href="/cbd-naturel" data-ui-shape="control">Vérifier l’origine et le lot</Link>
-              <Link href="/cbd-breton">Comprendre l’origine bretonne</Link>
-              <Link href="/cbd-pas-cher" data-ui-shape="control">Comprendre notre prix juste</Link>
-              <ContactEmailButton
-                label="Parler avec nous"
-                buttonClassName={styles.contactLink}
-                statusClassName={styles.contactStatus}
-              />
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }
