@@ -45,7 +45,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   install: {
     title: "Aménager tes premières zones",
     instruction: "Choisis le plan de départ si tu veux aller vite. Tu peux aussi aménager à la main. Rien n’est payé avant la confirmation du devis.",
-    body: "Dans l’entrepôt vide, « Proposer un plan de départ » place une zone de culture avec support et lampe, une zone de séchage et une zone de stockage. Pour les aménager à la main, ouvre Aménager puis « Ajouter du matériel ». Au rayon Séchage, choisis un filet et place-le sur une case libre du plan. Rouvre « Ajouter du matériel », choisis des bocaux au rayon Stockage et place-les sur une autre case libre. Vérifie le devis et ton solde avant d’enregistrer le plan.",
+    body: "Dans l’entrepôt vide, « Voir mes achats de départ » propose une zone de culture avec support et lampe, une zone de séchage et une zone de stockage. Pour les aménager à la main, ouvre Aménager puis « Ajouter du matériel ». Au rayon Séchage, choisis un filet et place-le sur une case libre du plan. Rouvre « Ajouter du matériel », choisis des bocaux au rayon Stockage et place-les sur une autre case libre. Vérifie le devis et ton solde avant d’enregistrer le plan.",
     action: "Repérer l’aménagement", targets: ["install-confirm", "install-review", "install-placement", "install-lighting", "install-support", "install-first", "install-shop", "install-empty"], destination: WAREHOUSE,
   },
   prepare: {

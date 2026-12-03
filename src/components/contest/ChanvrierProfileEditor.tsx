@@ -208,7 +208,7 @@ function ProfileDialog({ profile, onSaved, onClose, onDiscard, draftScope, owner
           {isArrival ? <div className={styles.starterKit}>
             <h3>Le plan de départ</h3>
             <dl className={styles.starterAreas}><div><dt>Culture</dt><dd>1 m²</dd></div><div><dt>Séchage</dt><dd>1 m²</dd></div><div><dt>Stockage</dt><dd>1 m²</dd></div></dl>
-            <p>Si ta grange est vide, Loïc te proposera un plan d’aménagement. Son prix s’affichera avant que tu décides de l’installer.</p>
+            <p>Dans la grange vide, Loïc te montre le matériel essentiel à acheter. C’est toi qui valides le devis avec l’argent du jeu.</p>
           </div> : null}
           {profile ? <p className={styles.note}>Ton surnom et ton apparence restent modifiables. Ta spécialité est conservée.</p> : <div className={styles.confirmation}>
             <label className={styles.confirmChoice}><input type="checkbox" name="confirm-strength" checked={confirmedStrength} disabled={busy} onChange={event => setConfirmedStrength(event.target.checked)} /><span>Je choisis <strong>{strength.name}</strong> et je comprends que ma spécialité sera définitive.</span></label>

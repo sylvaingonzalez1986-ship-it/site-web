@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { KqWarehousePlanQuote } from "../components/placard/KqWarehousePlanQuote";
+import { KQ_STARTING_CASH_CENTS } from "./kanab-quest-equipment";
 import { KQ_BUDDIES } from "./kanab-quest-game";
 import { createKqWarehouseEmpty, createKqWarehouseStarter, getKqWarehouseQuote, type KqWarehouseQuote, type KqWarehouseState } from "./kanab-quest-warehouse";
 import { proposeFirstWarehousePlan } from "./kanab-quest-warehouse-first-plan";
@@ -21,10 +22,31 @@ describe("warehouse plan review", () => {
     const quote = getKqWarehouseQuote(proposeFirstWarehousePlan(empty)!, empty);
     const payment = getKqWarehousePlanPayment(quote, 100000, 0);
     const budget = getKqWarehousePlanCultureBudget(quote.nextState);
-    expect(payment).toMatchObject({ payableCents: 78674, cashAfterCents: 21326 });
-    expect(budget).toEqual({ lotCount: 1, energyCostCents: 6000, consumablesCostCents: 2360,
-      committedCents: 8360, analysisCents: 4500, reserveCents: 12860 });
-    expect(payment.cashAfterCents! - budget.reserveCents).toBe(8466);
+    expect(payment).toMatchObject({ payableCents: 91935, cashAfterCents: 8065 });
+    expect(budget).toEqual({ lotCount: 1, energyCostCents: 6720, consumablesCostCents: 2360,
+      committedCents: 9080, analysisCents: 4500, reserveCents: 13580 });
+    expect(payment.cashAfterCents! - budget.reserveCents).toBe(-5515);
+  });
+
+  it("shows paid essential purchases before confirmation and leaves enough for a full first cycle", () => {
+    const empty = createKqWarehouseEmpty();
+    const draft = proposeFirstWarehousePlan(empty)!;
+    const quote = getKqWarehouseQuote(draft, empty);
+    const cultureBudget = getKqWarehousePlanCultureBudget(quote.nextState);
+    const cashCents = KQ_STARTING_CASH_CENTS;
+    const payment = getKqWarehousePlanPayment(quote, cashCents, 0);
+    expect(empty.equipment).toEqual([]);
+    expect(payment).toMatchObject({ payableCents: 91935, affordable: true, cashAfterCents: 108065 });
+    expect(payment.cashAfterCents! - cultureBudget.reserveCents).toBe(94485);
+    const html = renderToStaticMarkup(createElement(KqWarehousePlanQuote, {
+      previousState: empty, draftState: draft, quote, cashCents, migrationCreditCents: 0, cultureBudget, firstPurchase: true,
+    }));
+    expect(html).toContain("Tes achats pour démarrer");
+    expect(html).toContain("À garder pour le premier cycle");
+    expect(html).toContain('data-warehouse-plan-cash-after-reserve-cents="94485"');
+    for (const purchase of quote.purchases) expect(html).toContain(purchase.device.name);
+    expect(html.indexOf("Matériel à acheter")).toBeLessThan(html.indexOf("<details"));
+    expect(html.match(/Matériel à acheter/g)).toHaveLength(1);
   });
 
   it("reserves analyses by active lot and excludes a zone reserved to production", () => {

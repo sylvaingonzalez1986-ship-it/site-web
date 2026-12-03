@@ -1100,7 +1100,8 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   const adoptionBlocked = typeof requiredStorage === "number" && Math.max(0, requiredStorage - storageCapacity) > Math.max(0, requiredStorage - savedActualStorageCapacity);
   const selectedCapacity = zoneQuote ? "capacityGrams" in zoneQuote ? zoneQuote.capacityGrams : zoneQuote.estimatedHarvestGrams : 0;
   const selectedCapacityPerM2 = zoneQuote ? "capacityGramsPerM2" in zoneQuote ? zoneQuote.capacityGramsPerM2 : selectedCapacity / zoneQuote.areaM2 : 0;
-  const installLabel = saveOutcome === "unknown" ? "Vérifier / réessayer la confirmation" : payable === null ? "Devis à vérifier" : payable > 0 ? `Installer le plan · ${formatKqCash(payable)}` : "Enregistrer le plan · 0 €";
+  const firstPurchase = Boolean(snapshot && draft && proposeFirstWarehousePlan(snapshot.state) && draft.zones.some(zone => zone.id === "premiere-zone"));
+  const installLabel = saveOutcome === "unknown" ? "Vérifier / réessayer la confirmation" : payable === null ? "Devis à vérifier" : payable > 0 ? `${firstPurchase ? "Acheter et installer" : "Installer le plan"} · ${formatKqCash(payable)}` : "Enregistrer le plan · 0 €";
   const draftClimateCost = draft ? getKqWarehouseStorageClimateQuote(draft).monthlyCents : 0;
   const installedClimateCost = snapshot ? getKqWarehouseStorageClimateQuote(snapshot.state).monthlyCents : 0;
   const protectionLot = storage?.lots.find(lot => lot.flowerId === protectionFlowerId);
@@ -1274,7 +1275,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     {room === "culture" && <button className={styles.secondary} type="button" data-warehouse-continue-shop disabled={locked} onClick={openShop}><ShoppingBag size={15} /> Continuer en boutique</button>}
     <button className={styles.secondary} type="button" disabled={pending || saveOutcome !== "idle"} data-warehouse-action="reset" onClick={resetDraft}>Annuler les modifications du plan</button>
   </div>;
-  const quoteReview = (actions: ReactNode, compact = false) => snapshot && draft ? <KqWarehousePlanQuote previousState={snapshot.state} draftState={draft} quote={quote} cashCents={snapshot.cashCents} migrationCreditCents={snapshot.migrationCreditCents ?? 0} cultureBudget={cultureBudget} installedCultureBudget={installedCultureBudget} potentialGrams={summary && installedSummary ? { installed: installedSummary.estimatedHarvestGrams, proposed: summary.estimatedHarvestGrams } : undefined} compact={compact} aside={<>
+  const quoteReview = (actions: ReactNode, compact = false) => snapshot && draft ? <KqWarehousePlanQuote previousState={snapshot.state} draftState={draft} quote={quote} cashCents={snapshot.cashCents} migrationCreditCents={snapshot.migrationCreditCents ?? 0} cultureBudget={cultureBudget} installedCultureBudget={installedCultureBudget} potentialGrams={summary && installedSummary ? { installed: installedSummary.estimatedHarvestGrams, proposed: summary.estimatedHarvestGrams } : undefined} compact={compact} firstPurchase={firstPurchase} aside={<>
     {zoneDialogError && <p className={styles.error} role="alert">{zoneDialogError}</p>}
     {planSaveError && planSaveError.draft === draft && <p className={styles.error} role="alert" data-warehouse-plan-error>{planSaveError.message}</p>}
     {occupiedServiceChanged && <p role="status">Attends la fin des cultures dont la couverture change pour installer ce plan.</p>}
@@ -1295,7 +1296,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     </div>}
     {quote && (draftClimateCost > 0 || installedClimateCost > 0) && <p className={styles.basketClimateCost}><Zap size={13} aria-hidden="true" />Climatisation après installation : {formatKqCash(draftClimateCost)} / mois de jeu{draftClimateCost !== installedClimateCost ? ` (actuellement ${formatKqCash(installedClimateCost)})` : ""}. Facturée séparément.</p>}
   </>}>{actions}</KqWarehousePlanQuote> : null;
-  const mainPlanReview = dirty && <div className={styles.planActions} ref={planReview} tabIndex={-1} data-warehouse-plan-actions data-warehouse-plan-review aria-label="Devis de toutes les modifications du plan">{quoteReview(purchaseActions)}</div>;
+  const mainPlanReview = dirty && <div className={styles.planActions} ref={planReview} tabIndex={-1} data-warehouse-plan-actions data-warehouse-plan-review aria-label={firstPurchase ? "Liste d’achats du premier plan" : "Devis de toutes les modifications du plan"}>{quoteReview(purchaseActions)}</div>;
 
   function closeSceneMenu() {
     setSceneTarget(null);
@@ -1709,9 +1710,9 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
             {!centralPlacement && firstPlan && (editing || activeModule === "production") && <button type="button" className={board.control} data-primary data-warehouse-first-plan data-sylvain-target="install-first" disabled={locked || workInProgress} onClick={() => {
               setMode(true); updateDraft(firstPlan); setSelectedId(firstPlan.zones[0].id); setError("");
               setRoom("culture"); setFloorModule("production"); setProductionView("selection");
-              setNotice("1 m² éclairé, un filet et des bocaux. Tu peux déplacer le matériel, vérifier le devis ou annuler.");
-              showDrawingPlan();
-            }}>Proposer un plan de départ</button>}
+              setNotice("Vérifie les achats et le budget du premier cycle. Rien n’est payé avant ta confirmation.");
+              reviewPlan();
+            }}>Voir mes achats de départ</button>}
           </div>}
           <div className={board.modeActions}>
             <button type="button" className={board.control} data-warehouse-action="reserve" aria-controls={`${id}-dashboard`} disabled={!installedSummary || loading} onClick={() => { setPlacementOrigin(null); openDashboard("reserve"); }}>

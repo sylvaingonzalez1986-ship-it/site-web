@@ -16,7 +16,8 @@ describe("Première installation du Quartier", () => {
     expect(summary.estimatedHarvestGrams).toBeGreaterThan(0);
     expect(summary.storageCapacityGrams).toBeGreaterThanOrEqual(summary.estimatedHarvestGrams);
     expect(summary.dryingCapacityGrams).toBeGreaterThanOrEqual(summary.estimatedHarvestGrams);
-    expect(draft.airPlacements).toEqual([]);
+    expect(draft.airPlacements).toMatchObject([{ code: "SIM-AIR-01" }]);
+    expect(quote.purchases.some(item => item.code === "SIM-AIR-01")).toBe(true);
     expect(quote.totalCostCents + summary.operatingCostCents).toBeLessThanOrEqual(KQ_STARTING_CASH_CENTS);
     expect(empty).toEqual(createKqWarehouseEmpty());
     expect(draft.equipment).toEqual([]);

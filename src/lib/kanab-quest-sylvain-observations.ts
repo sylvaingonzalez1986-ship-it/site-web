@@ -100,7 +100,7 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
   } else if (controls("install-placement")) {
     hints.install = "Choisis une case libre pour tracer une zone, ou une zone existante pour y ajouter le matériel.";
   } else if (controls("install-first")) {
-    hints.install = "Touche « Proposer un plan de départ » pour préparer une zone de culture, un filet de séchage et des bocaux. Tu verras le devis avant de décider.";
+    hints.install = "Touche « Voir mes achats de départ » pour voir la liste et les prix : matériel de culture, filet de séchage et bocaux. Rien n’est acheté avant ta confirmation.";
   } else if (warehouse?.getAttribute("data-sylvain-warehouse-draft") === "true") {
     hints.install = "Tu as un brouillon. Vérifie les zones, leur éclairage et le montant dans le devis avant d’enregistrer.";
   } else if (Number(warehouse?.getAttribute("data-sylvain-draft-zone-count")) > 0 && !achieved.includes("install")) {

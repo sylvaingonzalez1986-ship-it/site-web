@@ -9,6 +9,7 @@ export function proposeFirstWarehousePlan(state: KqWarehouseState): KqWarehouseS
     ...state,
     zones: [{ id: "premiere-zone", name: "Première zone", x: 1, y: 2, width: 1, height: 1,
       active: true, lightingCode: "SIM-LIGHT-02", airCode: "SIM-AIR-01", optionCodes: ["SIM-SUBSTRATE-01"] }],
+    airPlacements: [{ id: "premiere-extraction", code: "SIM-AIR-01", x: 0, y: 2, mount: { kind: "wall", face: "east" } }],
     serviceZones: [
       { id: "premier-sechage", name: "Filet de séchage", x: 3, y: 5, width: 1, height: 1, kind: "drying", deviceCode: "SJ-DRYIT90" },
       { id: "premier-stockage", name: "Premiers bocaux", x: 5, y: 5, width: 1, height: 1, kind: "storage", deviceCode: "LP-SUPER-1L" },

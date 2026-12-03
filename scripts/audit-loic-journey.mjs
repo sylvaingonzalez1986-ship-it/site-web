@@ -203,13 +203,13 @@ async function journey(browser, origin, target, viewport, welcome) {
     firstDraftGestures.push('Aménager');
     if (hasTouch) await assertOnScreen('[data-warehouse-first-plan]:enabled');
     await act('[data-warehouse-first-plan]:enabled');
-    firstDraftGestures.push('Proposer un plan de départ');
+    firstDraftGestures.push('Voir mes achats de départ');
     const review = await page.$('[data-sylvain-target~=install-review]:enabled');
     if (review) await act('[data-sylvain-target~=install-review]:enabled');
     await review?.dispose();
     await wait('[data-warehouse-plan-payable-cents]');
     const price = Number(await page.$eval('[data-warehouse-plan-payable-cents]', node => node.dataset.warehousePlanPayableCents));
-    assert.equal(price, 78_674, 'Le devis payable en euros correspond au plan de départ');
+    assert.equal(price, 91_935, 'Le devis payable en euros correspond au plan de départ');
     const cashAfterInstallation = baseline.production.cashCents - price;
     for (const [name, cents] of Object.entries({ 'cash-after': cashAfterInstallation, 'operating-cost': 8_360, analysis: 4_500, 'cash-after-reserve': cashAfterInstallation - 8_360 - 4_500 })) {
       const value = await wait(`[data-warehouse-plan-quote] [data-warehouse-plan-${name}-cents="${cents}"]`);
