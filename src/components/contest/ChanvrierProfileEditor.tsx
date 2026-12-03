@@ -206,9 +206,9 @@ function ProfileDialog({ profile, onSaved, onClose, onDiscard, draftScope, owner
           <button type="button" className={styles.editLink} onClick={() => changeStep("look")} disabled={busy}>Modifier mon personnage</button>
           <details className={styles.bonus}><summary>Le détail de ma spécialité</summary><p>{strength.description}</p></details>
           {isArrival ? <div className={styles.starterKit}>
-            <h3>De quoi démarrer dans la grange</h3>
+            <h3>Le plan de départ</h3>
             <dl className={styles.starterAreas}><div><dt>Culture</dt><dd>1 m²</dd></div><div><dt>Séchage</dt><dd>1 m²</dd></div><div><dt>Stockage</dt><dd>1 m²</dd></div></dl>
-            <p>Ton kit de départ est offert, avec le matériel installé. Tu pourras agrandir ta ferme au fil de ton aventure.</p>
+            <p>Si ta grange est vide, Loïc te proposera un plan d’aménagement. Son prix s’affichera avant que tu décides de l’installer.</p>
           </div> : null}
           {profile ? <p className={styles.note}>Ton surnom et ton apparence restent modifiables. Ta spécialité est conservée.</p> : <div className={styles.confirmation}>
             <label className={styles.confirmChoice}><input type="checkbox" name="confirm-strength" checked={confirmedStrength} disabled={busy} onChange={event => setConfirmedStrength(event.target.checked)} /><span>Je choisis <strong>{strength.name}</strong> et je comprends que ma spécialité sera définitive.</span></label>
