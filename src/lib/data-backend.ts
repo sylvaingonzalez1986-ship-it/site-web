@@ -1,6 +1,8 @@
 import "server-only";
 
 import { revalidateTag, unstable_cache } from "next/cache";
+import { readPreviewStore } from "@/lib/storefront-preview-data";
+import { isReadOnlyStorefrontPreview } from "@/lib/storefront-preview-mode";
 
 import {
   getBlogPostBySlugFromSupabase,
@@ -46,7 +48,7 @@ export async function readStoreByBackend(): Promise<CmsStore> {
 }
 
 export async function readPublicStoreByBackend(): Promise<PublicStoreResponse> {
-  return readPublicStoreCached();
+  return isReadOnlyStorefrontPreview() ? readPreviewStore() : readPublicStoreCached();
 }
 
 export async function writeStoreByBackend(nextStore: CmsStore): Promise<CmsStore> {

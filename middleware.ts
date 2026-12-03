@@ -1,3 +1,4 @@
+import { getAgeGateSecret, isReadOnlyStorefrontPreview } from "@/lib/storefront-preview-mode";
 import { verifyArenaBetaRequest, type ArenaSessionCookie } from "@/lib/arena-beta-request";
 import { NextResponse, type NextRequest } from "next/server";
 import { isArenaPrelaunch, isArenaActivityApi, getArenaClosedPageMode, ARENA_OPENING_AT, ARENA_OPENING_MESSAGE } from "@/lib/arena-opening";
@@ -74,10 +75,7 @@ let cachedAgeGateKeyPromise: Promise<CryptoKey> | null = null;
 
 function getAgeGateSigningKey(): Promise<CryptoKey> {
   if (!cachedAgeGateKeyPromise) {
-    const secret = process.env.ADMIN_SESSION_SECRET?.trim();
-    if (!secret) {
-      return Promise.reject(new Error("ADMIN_SESSION_SECRET manquant."));
-    }
+    const secret = getAgeGateSecret();
     cachedAgeGateKeyPromise = crypto.subtle.importKey(
       "raw",
       new TextEncoder().encode(secret),
@@ -202,6 +200,10 @@ export async function middleware(request: NextRequest) {
     }
     return response;
   };
+  if (isReadOnlyStorefrontPreview() && MUTATIVE_METHODS.has(request.method) &&
+      pathname !== "/api/age-gate/verify") {
+    return secure(NextResponse.json({ error: "Aperçu en lecture seule." }, { status: 405 }));
+  }
   if (process.env.NODE_ENV !== "development" && /^\/dev\/tirage-mensuel\/?$/.test(pathname)) {
     return secure(new NextResponse(null, { status: 404 }));
   }

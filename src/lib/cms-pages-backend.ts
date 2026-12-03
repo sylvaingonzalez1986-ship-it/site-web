@@ -1,6 +1,8 @@
 import "server-only";
 
 import { revalidateTag, unstable_cache } from "next/cache";
+import { readPreviewCmsPages } from "@/lib/storefront-preview-data";
+import { isReadOnlyStorefrontPreview } from "@/lib/storefront-preview-mode";
 
 import {
   isCmsSlugReserved,
@@ -57,7 +59,7 @@ export async function readPublishedCmsPagesByBackend(): Promise<CmsPage[]> {
     return [];
   }
 
-  return readPublishedCmsPagesCached();
+  return isReadOnlyStorefrontPreview() ? readPreviewCmsPages() : readPublishedCmsPagesCached();
 }
 
 export async function getPublishedCmsPageBySlugByBackend(

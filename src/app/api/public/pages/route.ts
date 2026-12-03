@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isReadOnlyStorefrontPreview } from "@/lib/storefront-preview-mode";
 import { isCmsPagesEnabledServer } from "@/lib/cms-pages-feature";
 import { readPublishedCmsPagesByBackend } from "@/lib/cms-pages-backend";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
@@ -6,6 +7,11 @@ import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/securit
 const PUBLIC_API_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=300";
 
 export async function GET(request: Request) {
+  if (isReadOnlyStorefrontPreview()) {
+    return NextResponse.json({ pages: await readPublishedCmsPagesByBackend() }, {
+      headers: { "Cache-Control": PUBLIC_API_CACHE_CONTROL },
+    });
+  }
   const ip = getRequestIp(request);
   const rateLimitKey = `public_pages:${ip}`;
   const rateLimit = await hitRateLimit({ key: rateLimitKey, windowSeconds: 60, maxHits: 60 });
