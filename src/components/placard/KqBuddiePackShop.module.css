@@ -50,3 +50,10 @@
 @media (max-width: 500px) { .shop { padding: 16px 13px; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; } .presentation { gap: 16px; } .packArt { flex-basis: 96px; padding: 10px 2px 16px; } .packArt img { max-height: 130px; } .intro h3 { font-size: 31px; } .intro p { font-size: 12px; } .eyebrow { font-size: 9px; gap: 4px; } .eyebrow svg { width: 12px; } .price { font-size: 25px; } .price small { font-size: 10px; } .counter { gap: 14px; } .purchase { justify-content: center; } .purchase > button { flex-basis: 100%; } .ready { padding: 12px 10px; } .open { flex: 1 1 100%; } .welcome { width: 100%; } .footer { gap: 2px; } }
 .buyOptions{min-width:0;border-top:1px solid #173d3333}.buyOptions summary{min-height:44px;display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.86rem;font-weight:750}.buyOptions summary::before{content:"▸"}.buyOptions[open] summary::before{content:"▾"}.buyOptions summary:focus-visible{outline:3px solid #172923;outline-offset:3px}.buyOptions .purchase{margin-bottom:8px}
 @media(max-width:900px){.shop[data-embedded] .presentation{grid-row:2}.shop[data-embedded] .counter{grid-row:1}}
+@media (orientation:landscape) and (max-height:520px) {
+  .shop[data-embedded] {padding:8px;gap:14px}
+  .shop[data-embedded] .counter {gap:8px}
+  .shop[data-embedded] .summary {padding-bottom:4px}
+  .shop[data-embedded] .summary > span {display:flex;align-items:baseline;gap:6px}
+  .shop[data-embedded] .summary strong {font-size:14px}
+}

@@ -57,3 +57,13 @@
 @media (max-width: 500px) { .shopDialog { padding: 7px; } .counter { padding: 18px 14px; } }
 .secondary{min-width:0;border-top:1px solid #173d3333}.secondary summary{min-height:44px;display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.86rem;font-weight:750}.secondary summary::before{content:"▸"}.secondary[open] summary::before{content:"▾"}.secondary[open]>.actions{padding-bottom:10px}.primary small{font-weight:600}.backdrop[data-embedded] .interior{border-bottom:0;border-top:2px solid #172923;max-height:230px}
 @media (max-width:900px){.backdrop[data-embedded] .counter>.presentation{grid-row:2}.backdrop[data-embedded] .counter>.actions{grid-row:1}.backdrop[data-embedded] .interior{max-height:130px}}
+@media (orientation:landscape) and (max-height:520px) {
+  .embeddedShop {padding: 0 12px 18px}
+  .backdrop[data-embedded] .header {position:absolute;inset:8px 8px auto auto;z-index:1;padding:0;border:0;background:transparent}
+  .backdrop[data-embedded] .header h2 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .backdrop[data-embedded] .headerActions .exit {transform:none}
+  .backdrop[data-embedded] .shelves {padding:8px}
+  .backdrop[data-embedded] .tabs {margin-bottom:5px;padding-right:52px;gap:6px}
+  .backdrop[data-embedded] .tabs button {min-height:44px;padding-block:5px}
+  .backdrop[data-embedded] .counter {padding:8px;gap:14px}
+}

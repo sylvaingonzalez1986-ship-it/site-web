@@ -301,3 +301,7 @@
     background: transparent;
   }
 }
+@media (orientation:landscape) and (max-height:520px) {
+  .cardsTabs {padding:4px 12px 6px}
+  .cardsTabs button {min-height:44px;padding-block:6px}
+}
