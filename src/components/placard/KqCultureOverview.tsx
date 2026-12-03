@@ -12,7 +12,7 @@ import type { KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import type { KqWarehouseCareSnapshot } from "@/lib/kanab-quest-warehouse-care";
 import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import { KqBuddieVarietyPopover } from "./KqBuddieVarietyPopover";
-import { formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
+import { formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqDiceWaiting, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
 import { KqPrintedArt } from "./KqPrintedArt";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { useWarehouseCareOrders } from "./useWarehouseCareOrders";
@@ -40,18 +40,18 @@ function getNextAction(state: KqGameState, serverNowMs?: number) {
     detail: `Fin prévue dans ${formatKqCultureRealDelay(scene.dryingReadyTime - serverNowMs)} (temps réel)`,
   };
   if (scene.decisionAvailable || (!cycle && phase === "prepare") || (stageIndex >= 5 && phase === "prepare"))
-    return { title: "Dé disponible", button: "Accéder au lancer", icon: Dices, kind: "ready" };
+    return { title: "Dé disponible", button: "Accéder au lancer", icon: Dices, kind: "ready",
+      detail: scene.decisionAvailable && cycle ? getKqCultureEventLabel(cycle.events[stageIndex].kind) : undefined };
   if (!cycle || stageIndex >= 5) return { title: "Étape à poursuivre", icon: ArrowRight, kind: "quiet" };
   const next = getKqNextConfirmedCultureEvent(cycle);
   if (!next) return { title: "Cycle à consulter", icon: CalendarClock, kind: "quiet" };
-  if (next.status === "available") return { title: "Dé disponible", button: "Accéder au lancer", icon: Dices, kind: "ready", detail: getKqCultureEventLabel(next.kind) };
-  const wait = serverNowMs === undefined ? Number.NaN : Date.parse(next.opensAt) - serverNowMs;
-  const eventLabel = getKqCultureEventLabel(next.kind);
-  const nextStage = next.kind === cycle.stage ? "" : `${eventLabel} · `;
+  if (next.status === "available") return { title: "Cycle à consulter", icon: CalendarClock, kind: "quiet" };
+  const waiting = getKqDiceWaiting(cycle, serverNowMs);
   return {
-    title: Number.isFinite(wait) && wait <= 0 ? "Ouverture à confirmer" : "Prochain dé",
-    detail: Number.isFinite(wait) && wait > 0
-      ? `${nextStage}${nextStage ? "dans" : "Dans"} ${formatKqCultureRealDelay(wait)} (temps réel)` : eventLabel,
+    title: waiting?.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles",
+    detail: waiting?.checking ? "L’heure prévue est passée. Attends la confirmation du jeu."
+      : waiting?.delay ? `Prochain lancer dans ${waiting.delay} (temps réel)`
+      : waiting ? `Prévu ${waiting.date} (heure de Paris)` : getKqCultureEventLabel(next.kind),
     icon: CalendarClock, kind: "quiet",
   };
 }

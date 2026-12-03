@@ -13,7 +13,7 @@ import { KqBuddieCarousel } from "./KqBuddieCarousel";
 import { KqCultureOverview, getKqCultureOverviewCount } from "./KqCultureOverview";
 import { KqCultureBuddies, hasKqFreePreparationZone } from "./KqCultureBuddies";
 import { getKqBuddieSelectionContext, KqBuddieCultivationStats } from "./KqBuddieCultivationStats";
-import { KqCultureTimeline, formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
+import { KqCultureTimeline, formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqDiceWaiting, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
 import { formatKqFarmDate, getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { KQ_PLAYER_DAILY_HOURS } from "@/lib/kanab-quest-player-work";
 import { BuddieCard } from "@/components/lottery/BuddieCard";
@@ -797,6 +797,8 @@ function KqGameSession({
   const currentOccurrence = currentEvent && `${remoteRunId}:${currentEvent.id}`;
   const { decisionAvailable: cycleDecisionAvailable, harvestReady: cycleHarvestReady, dryingReadyTime,
     drying: cycleDrying, open: cycleSceneOpen } = getKqCultureScene(state, cycleNowMs, deferredEvent !== undefined && deferredEvent === currentOccurrence);
+  const diceWaiting = !cycleSceneOpen && !cycleDrying && !cycleHarvestReady
+    ? getKqDiceWaiting(cycleView, farmClock?.nowMs) : null;
   const pendingCycleRuns = activeRuns.flatMap(run => {
     const next = getKqNextConfirmedCultureEvent(run.runId === remoteRunId ? cycleView : run.state.cultureCycle);
     return next?.status === "available" ? [{ run, next }] : [];
@@ -3282,15 +3284,20 @@ function KqGameSession({
         <div className={styles.resources}><span><Zap />{cardRecovery ? "XP à vérifier" : `${state.xp} XP`}</span><span data-culture-quality><Star /> Qualité de culture · {runProjection.projectedQuality} pts estimés</span><span>Pression {state.pressure}/4</span>{!isPlayerMode ? <button type="button" onClick={reset}><RotateCcw /> Recommencer</button> : null}</div>
       </header>
 
-      {state.cultureCycle && <KqCultureTimeline cycle={state.cultureCycle} serverNowMs={cycleNowMs} businessStartedAt={farmClock?.origin} />}
-      {cycleView && cultureQueue}
       {!cycleSceneOpen && <section className={styles.cycleWaiting} data-culture-waiting tabIndex={-1}>
         {(() => {
           const buddie = KQ_BUDDIES.find(item => item.code === state.varietyCode);
           return buddie ? <BuddieCard code={buddie.code} name={buddie.name} rarity={buddie.rarity} cardNumber={buddie.cardNumber} imageUrl={ownedBuddieArtwork[buddie.code]?.imageUrl} sizes="64px" /> : null;
         })()}
         <div>
-          <KqChapterHeading title={cycleDrying ? "Séchage en cours" : cycleHarvestReady ? "Récolte à organiser" : cycleDecisionAvailable ? "Dés disponibles" : "Préparer la suite"} compact />
+          <KqChapterHeading title={cycleDrying ? "Séchage en cours" : cycleHarvestReady ? "Récolte à organiser" : cycleDecisionAvailable ? "Dés disponibles" : diceWaiting ? diceWaiting.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles" : "Préparer la suite"} compact />
+          {diceWaiting && <div data-culture-dice-waiting>
+            <p>{diceWaiting.checking
+              ? "L’heure prévue est passée. Le jeu doit encore confirmer que les dés sont disponibles."
+              : "Il faut laisser passer du temps réel avant de pouvoir lancer les dés."}</p>
+            <p><strong>{diceWaiting.checking ? "Ouverture prévue" : diceWaiting.delay ? `Prochain lancer dans ${diceWaiting.delay}` : "Prochain lancer prévu"}</strong>
+              {" · "}{diceWaiting.stage} · <time dateTime={diceWaiting.opensAt}>{diceWaiting.date}</time> (heure de Paris).</p>
+          </div>}
           {state.care && <p>Vitalité · {state.care.vitality} sur 100</p>}
           {cycleDrying && <p>Fin du séchage dans {formatKqCultureRealDelay(dryingReadyTime - cycleNowMs)} (temps réel).</p>}
           {cultureWork.playerRemainingHours !== undefined && <KqProgressMeter label="Travail disponible aujourd’hui"
@@ -3311,6 +3318,8 @@ function KqGameSession({
         </div>
       </section>}
 
+      {state.cultureCycle && <KqCultureTimeline cycle={state.cultureCycle} serverNowMs={cycleNowMs} businessStartedAt={farmClock?.origin} />}
+      {cycleView && cultureQueue}
       <KqCultureRoom state={state} initialZoneId={initialZoneId} observe={isPlayerMode} treatment={treatment && { ...treatment, choose: deposit, cancel: cancelCareSelection }} />
       {!treatment && cycleSceneOpen && <nav className={styles.roomShortcuts} aria-label="Actions de culture sur mobile">
         <button type="button" onClick={() => focusTurnElement("[data-culture-options]")}>Santé</button>

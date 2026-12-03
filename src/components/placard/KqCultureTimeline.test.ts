@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { getKqBuddieCultivationProfile } from "@/lib/kanab-quest-buddie-cultivation";
 import { createKqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
-import { getKqCultureScene, KqCultureTimeline } from "./KqCultureTimeline";
+import { getKqCultureScene, getKqDiceWaiting, KqCultureTimeline } from "./KqCultureTimeline";
 
 describe("frise du lot", () => {
   it("affiche les rendez-vous confirmés et distingue le dépassement d’une prévision", () => {
@@ -28,4 +28,22 @@ describe("frise du lot", () => {
     expect(render()).not.toContain('data-status="available"');
     expect(scene().open).toBe(false);
   });
+  it("affiche le délai réel et l’heure de Paris sans déverrouiller sur la seule horloge", () => {
+    const businessStartedAt = "2026-03-01T10:00:00.000Z";
+    const cycle = createKqCultureCycle({
+      profile: getKqBuddieCultivationProfile("HH2026-001", 2),
+      businessStartedAt, plantedAt: Date.parse(businessStartedAt),
+    });
+    const opens = Date.parse(cycle.events[0].opensAt);
+    expect(getKqDiceWaiting(cycle, opens - 65_000)).toMatchObject({ delay: "2 min", checking: false, opensAt: cycle.events[0].opensAt });
+    expect(getKqDiceWaiting(cycle, opens - 500)?.delay).toBe("moins d’une minute");
+    expect(getKqDiceWaiting(cycle, opens)).toMatchObject({ delay: null, checking: true });
+    expect(getKqDiceWaiting(cycle)).toMatchObject({ delay: null, checking: false });
+    expect(getKqDiceWaiting(cycle)?.date).toContain("mars");
+    expect(getKqCultureScene({ cultureCycle: cycle, stageIndex: 0, phase: "prepare" }, opens + 1, false).open).toBe(false);
+    cycle.events[0].status = "available";
+    expect(getKqDiceWaiting(cycle, opens + 1)).toBeNull();
+    expect(getKqCultureScene({ cultureCycle: cycle, stageIndex: 0, phase: "prepare" }, opens + 1, false).open).toBe(true);
+  });
+
 });

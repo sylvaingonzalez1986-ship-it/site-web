@@ -51,6 +51,26 @@ export function formatKqCultureRealDelay(ms: number) {
   return [hours ? `${hours} h` : "", minutes % 60 ? `${minutes % 60} min` : ""].filter(Boolean).join(" ") || "immédiat";
 }
 
+const realOpeningDate = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris",
+});
+
+export function getKqDiceWaiting(cycle: KqCultureCycle | undefined, serverNowMs?: number) {
+  const event = getKqNextConfirmedCultureEvent(cycle);
+  if (event?.status !== "upcoming") return null;
+  const opens = Date.parse(event.opensAt);
+  if (!Number.isFinite(opens)) return null;
+  const wait = opens - (serverNowMs ?? Number.NaN);
+  const checking = wait <= 0;
+  return {
+    opensAt: event.opensAt,
+    date: realOpeningDate.format(opens),
+    checking,
+    delay: wait > 0 ? wait < 60_000 ? "moins d’une minute" : formatKqCultureRealDelay(wait) : null,
+    stage: getKqCultureEventLabel(event.kind),
+  };
+}
+
 export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compact = false }: {
   cycle: KqCultureCycle;
   serverNowMs: number;

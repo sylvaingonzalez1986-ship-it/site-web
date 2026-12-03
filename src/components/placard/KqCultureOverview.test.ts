@@ -13,14 +13,15 @@ const runId = "lot-1";
 const zoneId = "zone-1";
 const buddieCode = "HH2026-005";
 const startedAt = "2026-03-01T10:00:00Z";
-function renderOverview() {
+function renderOverview(clock?: number, available = false) {
   const state = startKqGame(1, { varietyCode: buddieCode });
   state.cultureCycle = createKqCultureCycle({
     profile: getKqBuddieCultivationProfile(buddieCode, 2),
     businessStartedAt: startedAt, plantedAt: Date.parse(startedAt),
   });
+  if (available) state.cultureCycle.events[0].status = "available";
   return renderToStaticMarkup(createElement(KqCultureOverview, {
-    artwork: {}, onOpen: vi.fn(), onOpenPilotage: vi.fn(),
+    serverNowMs: clock, artwork: {}, onOpen: vi.fn(), onOpenPilotage: vi.fn(),
     runs: [{ runId, zoneId, buddieCode, startedAt, updatedAt: startedAt, burnReceipts: [], state }],
   }));
 }
@@ -43,8 +44,18 @@ describe("aperçu d’un lot", () => {
     readCare.mockReturnValue({ state: null, error: "Suivi des soins indisponible." });
     const html = renderOverview();
     expect(html).toContain("Actualiser le suivi");
-    expect(html).toContain("Ouvrir la culture de ACDC");
-    expect(html).toContain("Prochain dé");
+    expect(html).toContain("Suivre la culture · ACDC");
+    expect(html).toContain("Dés pas encore disponibles");
     expect(html).not.toContain("(temps réel)");
   });
+  it("ne propose le lancer qu’après confirmation de la disponibilité", () => {
+    readCare.mockReturnValue({ state: null });
+    const clock = Date.parse(startedAt) - 65_000;
+    const waiting = renderOverview(clock);
+    expect(waiting).toContain("Prochain lancer dans");
+    expect(waiting).toContain("(temps réel)");
+    expect(waiting).not.toContain("Accéder au lancer");
+    expect(renderOverview(Date.parse(startedAt), true)).toContain("Accéder au lancer");
+  });
+
 });
