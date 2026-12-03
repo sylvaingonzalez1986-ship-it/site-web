@@ -73,6 +73,33 @@ export function getKqHarvestActions(row: KqHarvestRow): HarvestAction[] {
   return actions;
 }
 
+/** Explain the gate without turning a forecast into a confirmed jury entry. */
+export function getKqHarvestJuryCue(row: KqHarvestRow, serverNow?: string) {
+  const projection = row.lot?.projection ?? row.flower?.storage;
+  const status = row.lot?.flowerStatus ?? row.flower?.status;
+  if (status !== "available") return null;
+  const trim = normalizeKqFlowerTrim(row.lot ? row.lot.trim : row.flower?.trim);
+  if (projection?.stage === "curing") {
+    const readyAt = Date.parse(projection.readyAt);
+    const received = Date.parse(serverNow ?? projection.serverNow ?? "");
+    const checking = Number.isFinite(received) && readyAt <= received;
+    return {
+      message: checking ? "L’heure prévue est passée. Le jeu doit encore confirmer la fin de l’affinage."
+        : trim.status === "ready" ? "Le trim est terminé. Le jury attend la fin de l’affinage."
+        : trim.status === "unknown" ? "Le jury attend la fin de l’affinage et la confirmation du trim."
+        : "Le jury attend la fin de l’affinage. Tu peux faire le trim (retirer les petites feuilles) pendant ce temps.",
+      date: !checking && Number.isFinite(readyAt) ? projection.readyAt : null,
+    };
+  }
+  if (projection?.stage !== "ready") return { message: "Vérifie l’état de l’affinage avant de passer au jury.", date: null };
+  if (trim.status === "ready") return { message: "Affinage et trim terminés. Le jury juge la Fleur d’Arène ; tu gardes ton stock.", date: null };
+  return {
+    message: trim.status === "unknown" ? "L’affinage est terminé. Le jeu doit encore confirmer le trim avant le jury."
+      : "L’affinage est terminé. Termine le trim (retire les petites feuilles) pour accéder au jury.",
+    date: null,
+  };
+}
+
 type StorageLot = KqStorageSnapshot["lots"][number];
 export type KqStorageHarvestAdvice = { kind: "curing"; lot: StorageLot; readyAt: string }
   | { kind: "overflow" | "ready" | "refresh"; lot: StorageLot; readyAt: null };

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, PackageCheck, RefreshCw, Sprout, Swords } from "lucide-react";
 import type { KqOfficialFlower, KqStorageSnapshot } from "@/lib/kanab-quest-api";
-import { getKqHarvestActions, getKqHarvestRows, isKqHarvestAtJury, type KqHarvestMarketSection } from "@/lib/kanab-quest-harvests";
+import { getKqHarvestActions, getKqHarvestJuryCue, getKqHarvestRows, isKqHarvestAtJury, type KqHarvestMarketSection, type KqHarvestRow } from "@/lib/kanab-quest-harvests";
 import { startArenaVisiblePolling } from "@/lib/arena-visible-polling";
 import { getKqStorageRefreshDelay } from "@/lib/kanab-quest-storage-refresh";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
@@ -15,6 +15,10 @@ import { KqChapterHeading } from "./KqChapterHeading";
 import { KqHelpDashboard, KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
 import { getKqTrimHref } from "@/lib/kanab-quest-jury-readiness";
 import styles from "./KqHarvests.module.css";
+
+const parisDate = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris",
+});
 
 export function KqHarvests({ section, initialFlowerId, onSectionChange, onOpenArena, onOpenMarket, onOpenGame, onOpenWarehouse }: {
   section: "overview" | "storage";
@@ -106,6 +110,31 @@ export function KqHarvests({ section, initialFlowerId, onSectionChange, onOpenAr
     focusedFlower.current = null;
     void polling.current?.refresh();
   }
+  function harvestCard(row: KqHarvestRow) {
+    const [mainAction, ...otherActions] = getKqHarvestActions(row);
+    const cue = getKqHarvestJuryCue(row, storage?.serverNow);
+    function control(action: NonNullable<typeof mainAction>, primary = false) {
+      const label = primary && action.destination === "storage" && row.state === "curing" && cue ? "Suivre l’affinage" : action.label;
+      return action.destination === "trim"
+        ? <Link key="trim" href={getKqTrimHref(row.id, "harvests")} className={primary ? styles.primary : undefined} data-harvest-action="trim">{label}{primary && <ArrowRight size={16} aria-hidden="true" />}</Link>
+        : <button key={action.destination} type="button" className={primary ? styles.primary : undefined}
+          data-harvest-open-storage={action.destination === "storage" ? row.id : undefined} data-harvest-action={action.destination}
+          onClick={() => action.destination === "storage" ? openStorage(row.id) : action.destination === "arena" ? onOpenArena(row.id) : onOpenMarket(row.id, action.section)}>
+          {action.destination === "arena" ? <Swords size={16} aria-hidden="true" /> : null}{label}{primary && <ArrowRight size={16} aria-hidden="true" />}
+        </button>;
+    }
+    return <KqLotSummary source={{ kind: "harvest", row }} selected={row.id === targetFlowerId} artwork={row.lot ? <PackageCheck size={27} /> : <Sprout size={27} />}
+      lead={cue ? <div className={styles.nextStep} data-harvest-next-step>
+        <p>{cue.message}</p>
+        {cue.date ? <p><strong>Fin d’affinage prévue</strong> : <time dateTime={cue.date}>{parisDate.format(Date.parse(cue.date))}</time> (heure de Paris).</p> : null}
+        {mainAction ? <div className={styles.actions}>{control(mainAction, true)}</div> : null}
+      </div> : undefined}>
+      {!cue && mainAction ? <div className={styles.actions}>{control(mainAction, true)}</div> : null}
+      {otherActions.length > 0 ? <details className={styles.otherActions}><summary>Autres actions</summary>
+        <div className={styles.actions}>{otherActions.map(action => control(action))}</div>
+      </details> : null}
+    </KqLotSummary>;
+  }
   const juryCount = rows.filter(row => isKqHarvestAtJury(row)).length;
   const filterLabel = (label: string, count: number) => !loaded ? label
     : `${label} · ${count}${errors.length ? ` connue${count > 1 ? "s" : ""}` : ""}`;
@@ -132,18 +161,13 @@ export function KqHarvests({ section, initialFlowerId, onSectionChange, onOpenAr
       {errors.map(error => <p role="alert" key={error} className={styles.error}>{error} <button type="button" onClick={() => void polling.current?.refresh()}>Réessayer</button></p>)}
       {targetFlowerId && selection !== "selected" ? <div ref={selectionNotice} className={styles.selectionNotice} data-harvest-selection={selection} tabIndex={-1} role={selection === "unavailable" ? "alert" : "status"}><div><strong>Lot {targetFlowerId.slice(0, 8)}</strong><p>{selection === "loading" ? "Recherche dans tes récoltes…" : selection === "unavailable" ? "Impossible de retrouver ce lot tant que les données sont indisponibles." : "Ce lot n’apparaît plus dans tes récoltes. Il a pu être vendu ou transformé."}</p></div>{selection !== "loading" ? <button type="button" data-harvest-selection-retry onClick={retrySelection}><RefreshCw size={15} aria-hidden="true" /> Réessayer</button> : null}</div> : null}
       {!loaded ? <p role="status" className={styles.empty}>Ouverture de tes récoltes…</p> : visible.length ? <ul className={styles.list}>{visible.map(row => <li key={row.id} data-harvest-id={row.id} data-harvest-state={row.state} data-selected={row.id === targetFlowerId || undefined} tabIndex={-1} aria-label={`Lot ${row.name} · ${row.id.slice(0, 8)}`}>
-        <KqLotSummary source={{ kind: "harvest", row }} selected={row.id === targetFlowerId} artwork={row.lot ? <PackageCheck size={27} /> : <Sprout size={27} />}>
-        <div className={styles.actions}>{getKqHarvestActions(row).map((action, index) => action.destination === "trim" ? <Link key="trim" href={getKqTrimHref(row.id, "harvests")} className={index === 0 ? styles.primary : undefined} data-harvest-action="trim">{action.label}{index === 0 ? <ArrowRight size={16} aria-hidden="true" /> : null}</Link> : <button key={action.destination} type="button" className={index === 0 ? styles.primary : undefined}
-          data-harvest-open-storage={action.destination === "storage" ? row.id : undefined}
-          data-harvest-action={action.destination}
-          onClick={() => action.destination === "storage" ? openStorage(row.id) : action.destination === "arena" ? onOpenArena(row.id) : onOpenMarket(row.id, action.section)}>
-          {action.destination === "arena" ? <Swords size={16} aria-hidden="true" /> : null}{action.label}{index === 0 ? <ArrowRight size={16} aria-hidden="true" /> : null}
-        </button>)}</div></KqLotSummary>
+        {harvestCard(row)}
       </li>)}</ul> : !errors.length ? <div className={styles.empty}><Sprout size={32} aria-hidden="true" /><h3>{filter === "all" ? "Aucune récolte" : "Aucune récolte dans cette catégorie"}</h3><p>{filter === "all" ? "Tes récoltes apparaîtront ici jusqu’à leur vente." : "Essaie un autre filtre."}</p><button type="button" className={styles.primary} onClick={filter === "all" ? onOpenGame : () => setFilter("all")}>{filter === "all" ? "Commencer une culture" : "Voir toutes mes récoltes"}<ArrowRight size={16} /></button></div> : null}
       {loaded && rows.length > 0 ? <details className={styles.distribution} data-harvest-distribution><summary>Répartition par étape</summary><KqAllocationBar label={errors.length ? "Récoltes disponibles · données partielles" : `${rows.length} récolte${rows.length > 1 ? "s" : ""} par étape`} items={harvestCounts.map(item => ({ ...item, displayValue: String(item.value) }))} />{rows.some(row => row.state === "overflow" && isKqHarvestAtJury(row)) ? <p>Chaque récolte est comptée une seule fois. Un lot avec surplus figure dans « Surplus à protéger », même pendant son passage au jury.</p> : null}</details> : null}
       <details className={styles.note}><summary>De la récolte à la vente</summary><KqHelpDashboard>
         <KqHelpSteps art="help-culture" steps={[
-          { label: "Ranger par variété", detail: "Affinage : 6 h réelles dès récolte, même hors connexion.", art: "help-time" },
+          { label: "Terminer le séchage", detail: "Cette dernière étape se joue dans Mes cultures.", art: "help-time" },
+          { label: "Ranger et affiner", detail: "Une fois le lot récolté, l’affinage prend 6 heures réelles, même hors connexion.", art: "warehouse" },
           { label: "Trimer dans l’Atelier", detail: "Toi ou un employé, pendant l’affinage.", art: "help-workshop" },
           { label: "Passer le jury", detail: "Après trim et affinage. Conservation prise en compte.", art: "help-quality" },
           { label: "Vendre le stock", detail: "Stock conservé, sans nouvel affinage.", art: "commerce" },

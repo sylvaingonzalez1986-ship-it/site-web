@@ -45,7 +45,7 @@ export function KqHarvestMoment({ state, flowers, runId, artwork, fresh, onConti
   const description = lost
     ? "Regarde où la culture s’est arrêtée avant de préparer le prochain semis."
     : reserveConfirmed
-      ? `${result.confirmedFlowers === 1 ? "Ta Fleur d’Arène est enregistrée" : `${result.confirmedFlowers} Fleurs d’Arène sont enregistrées`}. Choisis les contenants de chaque variété et prépare le trim à l’Atelier. L’affinage dure 6 heures réelles dès la récolte ; affinage et trim doivent être terminés avant le jury.`
+      ? `${result.confirmedFlowers === 1 ? "Ta Fleur d’Arène est enregistrée" : `${result.confirmedFlowers} Fleurs d’Arène sont enregistrées`}. Le séchage est terminé. Passe au stockage pour ranger et suivre l’affinage. Tu pourras faire le trim à l’Atelier pendant l’attente.`
       : alive
         ? "Retrouve le détail de la récolte dans le bilan."
         : "Les valeurs de cette récolte ne sont pas encore disponibles.";

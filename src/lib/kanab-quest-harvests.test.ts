@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { KqOfficialFlower, KqStorageSnapshot } from "./kanab-quest-api";
-import { getKqHarvestActions, getKqHarvestRows, getKqStorageHarvestOverview, isKqHarvestAtJury } from "./kanab-quest-harvests";
+import { getKqHarvestActions, getKqHarvestJuryCue, getKqHarvestRows, getKqStorageHarvestOverview, isKqHarvestAtJury } from "./kanab-quest-harvests";
 import { createKqOperationsLesson, getKqOperationsStorage } from "./kanab-quest-operations-lesson";
 import { createKqStorageLot, planKqStorageAllocation, projectKqStorageLot } from "./kanab-quest-storage";
 
@@ -203,5 +203,39 @@ describe("storage's next useful lot", () => {
     const sameTime = structuredClone(storage.lots[0]); sameTime.flowerId = "same-time";
     storage.lots = [unknown, storage.lots[0], sameTime];
     expect(getKqStorageHarvestOverview(storage).lots.map(lot => lot.flowerId)).toEqual(["curing", "same-time", "unknown"]);
+  });
+});
+
+describe("indications de la récolte au jury", () => {
+  it("affiche l’heure de fin annoncée et propose le trim sans débloquer le jury", () => {
+    const data = snapshot();
+    const lot = { ...data.lots[0], flowerStatus: "available", trim: { status: "required" as const, totalGrams: 50, completedGrams: 0 } };
+    data.lots = [lot];
+    const row = getKqHarvestRows([], data)[0];
+    const cue = getKqHarvestJuryCue(row, data.serverNow);
+    expect(cue?.date).toBe(lot.projection.readyAt);
+    expect(cue?.message).toContain("retirer les petites feuilles");
+    expect(getKqHarvestActions(row)[0].destination).toBe("trim");
+    expect(getKqHarvestActions(row).some(a => a.destination === "arena")).toBe(false);
+  });
+
+  it("demande la confirmation du jeu après l’heure prévue et garde le jury fermé", () => {
+    const data = snapshot();
+    data.lots = [{ ...data.lots[0], flowerStatus: "available" }];
+    const row = getKqHarvestRows([], data)[0];
+    expect(getKqHarvestJuryCue(row, data.lots[0].projection.readyAt)).toMatchObject({ date: null, message: expect.stringContaining("encore confirmer") });
+    expect(isKqHarvestAtJury(row)).toBe(false);
+  });
+
+  it("ne donne accès au jury que sur le bon lot, avec affinage et trim confirmés", () => {
+    const data = snapshot();
+    const ready = { ...data.lots[1], flowerStatus: "available" };
+    data.lots = [ready, { ...ready, flowerId: "autre-lot", trim: { status: "unknown", totalGrams: null, completedGrams: null } }];
+    const rows = getKqHarvestRows([], data);
+    const find = (id: string) => rows.find(row => row.id === id)!;
+    expect(getKqHarvestJuryCue(find("ready"))?.message).toContain("tu gardes ton stock");
+    expect(getKqHarvestActions(find("ready"))[0].destination).toBe("arena");
+    expect(getKqHarvestJuryCue(find("autre-lot"))?.message).toContain("confirmer le trim");
+    expect(getKqHarvestActions(find("autre-lot")).some(a => a.destination === "arena")).toBe(false);
   });
 });
