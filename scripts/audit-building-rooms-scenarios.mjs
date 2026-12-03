@@ -192,7 +192,7 @@ export async function auditBuildingRooms({page, visit, click, assertNoOverflow, 
       label: node.textContent.trim(),
       href: node.getAttribute('href'),
       subtitle: Boolean(node.querySelector('small')),
-    })), {label: 'Entrer', href: `${path}?${query}`, subtitle: false}, `${id}: the first link opens the building`);
+    })), {label: 'Entrer dans le bâtiment', href: `${path}?${query}`, subtitle: false}, `${id}: the first link opens the building`);
     if (id === 'bank' || id === 'office') {
       const activities = roomActivities[id];
       const shortcuts = id === 'bank' ? Object.values(activities) : [activities.team, activities.accounts];

@@ -133,6 +133,34 @@
   .activity small { font-size: 11px; }
   .activity > svg:first-child { width: 18px; height: 18px; }
 }
+/* Keep the selected place's actions in one predictable thumb zone instead of
+   projecting a tall speech bubble over the model. Desktop keeps the roof anchor. */
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 540px), (pointer: coarse) and (max-height: 540px) {
+  .buildingBubble:not([data-fallback]) {
+    inset: auto var(--hud-right) max(10px, env(safe-area-inset-bottom)) var(--hud-left);
+    width: auto !important;
+    max-width: 600px;
+    max-height: 58% !important;
+    margin-inline: auto;
+    transform: none !important;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .buildingBubble[data-fallback] { width: min(100%, 600px); }
+  .stage > [data-village-bubble-tail] { display: none; }
+  .buildingBubble .detailHeading { flex-shrink: 0; }
+  .buildingBubble .activityStatus { flex-shrink: 0; }
+  .buildingBubble .activities { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .buildingBubble .activity:first-child { grid-column: 1 / -1; }
+  .buildingBubble .activity { min-height: 48px; }
+  .buildingBubble .activity > span { font-size: 13px; overflow-wrap: anywhere; }
+  .buildingBubble .activity small,
+  .buildingBubble .activity:not(:first-child) > svg:last-child { display: none; }
+}
+@media (621px <= width <= 1000px) and (max-height: 430px), (pointer: coarse) and (max-height: 430px) and (min-width: 621px) {
+  .buildingBubble .activities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .buildingBubble .activity:first-child { grid-column: auto; }
+}
 @media (max-width: 620px) {
   .header { flex-direction: column; gap: 4px; max-width: calc(100% - var(--hud-left) - var(--hud-right) - var(--camera-rail) - 4px); }
   .gameSummary { max-width: 100%; }

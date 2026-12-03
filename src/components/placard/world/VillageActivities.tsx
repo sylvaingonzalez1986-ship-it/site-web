@@ -14,15 +14,15 @@ type Activity = { label: string; detail: string; href: string; Icon: LucideIcon 
 // Unknown player state keeps neutral wording until the shared snapshot arrives.
 const ACTIVITIES: Record<VillageBuildingKind, readonly Activity[]> = {
   warehouse: [
-    { label: "Entrer", detail: "", href: "/arene/placard?view=workshop", Icon: DoorOpen },
+    { label: "Aménager mon entrepôt", detail: "", href: "/arene/placard?view=workshop", Icon: Warehouse },
     { label: "Ma culture", detail: "Cultiver et récolter", href: "/arene/placard?view=game", Icon: Sprout },
     { label: "Ouvrir l’Atelier", detail: "Trim et machines", href: "/arene/placard?view=workshop&section=processing", Icon: Warehouse },
     { label: "Mes récoltes", detail: "Stockage, affinage et jury", href: "/arene/placard?view=harvests", Icon: PackageCheck },
   ],
   market: [
     { label: "Préparer mes ventes", detail: "Formats, prix et débouchés", href: "/arene/placard?view=market&section=sales", Icon: Store },
-    { label: "Mon stock en vente", detail: "Paquets, annonces et commandes", href: "/arene/placard?view=market&section=dashboard", Icon: PackageCheck },
-    { label: "Développer mon commerce", detail: "Boutique en ligne, marque et audience", href: "/arene/placard?view=market&section=management", Icon: Target },
+    { label: "Stock en vente", detail: "Paquets, annonces et commandes", href: "/arene/placard?view=market&section=dashboard", Icon: PackageCheck },
+    { label: "Gérer ma boutique", detail: "Boutique en ligne, marque et audience", href: "/arene/placard?view=market&section=management", Icon: Target },
     { label: "Communiquer", detail: "Réseaux sociaux et partenariats", href: "/arene/placard?view=social", Icon: Megaphone },
   ],
   bank: [
@@ -41,7 +41,7 @@ const ACTIVITIES: Record<VillageBuildingKind, readonly Activity[]> = {
   ],
   arena: [{ label: "Jury & duels", detail: "Présenter mes Fleurs et participer aux duels", href: "/arene/placard?view=arena", Icon: Swords }],
   missions: [{ label: "Mes missions", detail: "Défis et récompenses", href: "/arene/placard?view=missions", Icon: Target }],
-  collection: [{ label: "Entrer", detail: "", href: "/arene/placard?view=school", Icon: DoorOpen }],
+  collection: [{ label: "Ouvrir le QuizzShow", detail: "", href: "/arene/placard?view=school", Icon: DoorOpen }],
 };
 
 export function VillageActivities({ id, name, nodeRef, fallback, onClose, snapshot, onNavigate }: {
@@ -55,16 +55,17 @@ export function VillageActivities({ id, name, nodeRef, fallback, onClose, snapsh
 }) {
   useEffect(() => { nodeRef.current?.querySelector<HTMLAnchorElement>("a")?.focus({ preventScroll: true }); }, [id, nodeRef]);
   const activities = isIsometricBuilding(id)
-    ? [{ label: "Entrer", detail: "", href: buildingRoomHref(id), Icon: DoorOpen }, ...ACTIVITIES[id]]
+    ? [{ label: "Entrer dans le bâtiment", detail: "", href: buildingRoomHref(id), Icon: DoorOpen }, ...ACTIVITIES[id]]
     : ACTIVITIES[id];
-  return <aside ref={nodeRef} id="village-building-activities" className={styles.bubble} data-building={id} data-fallback={fallback || undefined}
+  const status = villageBuildingStatus(id, snapshot);
+  return <aside ref={nodeRef} id="village-building-activities" className={`${styles.bubble} ${styles.buildingBubble}`} data-building={id} data-fallback={fallback || undefined}
     aria-label={`Lieu sélectionné : ${name}`}>
     <div className={styles.bubbleSheet}>
       <div className={styles.detailHeading}>
         <h2>{name}</h2>
         <button type="button" className={styles.iconControl} aria-label="Fermer les activités du bâtiment" onClick={onClose}><X size={18} aria-hidden="true" /></button>
       </div>
-      {villageBuildingStatus(id, snapshot) ? <p className={styles.activityStatus}>{villageBuildingStatus(id, snapshot)}</p> : null}
+      {status && <p className={styles.activityStatus}>{status}</p>}
       <nav className={styles.activities} aria-label={`Activités · ${name}`}>
         {activities.map(({ label, detail, href, Icon }) => <Link className={styles.activity} href={href} key={href} prefetch={false} onClick={event => {
           if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

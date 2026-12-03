@@ -169,7 +169,7 @@ try {
     const press = key => page.keyboard.press(key);
     const enter = async () => {
       await page.waitForSelector(villageEntry);
-      assert.equal((await page.$eval(villageEntry, node => node.innerText)).trim(), 'Entrer');
+      assert.equal((await page.$eval(villageEntry, node => node.innerText)).trim(), 'Aménager mon entrepôt');
       await page.$eval(villageEntry, async node => {
         await Promise.all(node.closest('aside').getAnimations({ subtree: true }).map(animation => animation.finished));
       });
