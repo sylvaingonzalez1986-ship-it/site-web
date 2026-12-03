@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowRight, BrushCleaning, Check, CircleAlert, Droplets, Factory, Fan, Package, Ruler, Shield, Sprout, Wind, Zap } from "lucide-react";
+import { ArrowRight, BrushCleaning, Check, ChevronDown, CircleAlert, Droplets, Factory, Fan, Package, Ruler, Shield, Sprout, Wind, Zap } from "lucide-react";
 import { KqCultureTimeline } from "./KqCultureTimeline";
 import { KQ_STAGES } from "@/lib/kanab-quest-game";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
@@ -23,6 +23,9 @@ export const WAREHOUSE_MODULES = [
 
 export type KqWarehouseModule = (typeof WAREHOUSE_MODULES)[number]["id"];
 export type KqWarehouseFloorModule = Exclude<KqWarehouseModule, "drying" | "storage" | "processing">;
+const mobilePilotageOrder: readonly KqWarehouseFloorModule[] = ["production", "irrigation", "ventilation", "cleaning", "security"];
+const mobilePilotageModules = mobilePilotageOrder.map(id => WAREHOUSE_MODULES.find(item => item.id === id)!);
+
 const MODULE_GUIDE_TARGETS: Partial<Record<KqWarehouseModule, string>> = {
   production: "zones next-open",
   ventilation: "air coverage",
@@ -55,7 +58,24 @@ export function WarehouseModules({ id, active, disabled, onOpen }: { id: string;
     onOpen(WAREHOUSE_MODULES[next].id);
     buttons.current[next]?.focus();
   }
-  return <nav className={styles.modules} aria-label="Activités de l’entrepôt" role="tablist">
+  const inPilotage = mobilePilotageModules.some(item => item.id === active);
+  const mobileTargets = mobilePilotageModules.filter(item => item.id !== active).map(item => MODULE_GUIDE_TARGETS[item.id] ?? item.id).join(" ");
+  return <>
+  {inPilotage ? <label className={styles.mobileModules}>
+    <span className={styles.modulePrompt}>Vue du pilotage</span>
+    <select value={active} disabled={disabled} data-warehouse-module-select data-sylvain-target={mobileTargets}
+      aria-controls={`${id}-module-panel`} onChange={event => {
+        const requested = mobilePilotageModules.find(item => item.id === event.target.value);
+        if (!requested) return;
+        onOpen(requested.id);
+        if (requested.id === "irrigation") requestAnimationFrame(() => document.getElementById(`${id}-module-panel`)?.scrollIntoView({ block: "start", behavior: "instant" }));
+      }}>
+      {mobilePilotageModules.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+    </select>
+    <ChevronDown size={18} aria-hidden="true" />
+  </label> : <button type="button" className={`${styles.control} ${styles.mobilePilotageReturn}`} disabled={disabled}
+    onClick={() => onOpen("production")}><ArrowRight size={16} aria-hidden="true" />Revenir au pilotage</button>}
+  <nav className={styles.modules} aria-label="Activités de l’entrepôt" role="tablist">
     {WAREHOUSE_MODULES.map((item, index) => <button type="button" role="tab" key={item.id}
       ref={node => { buttons.current[index] = node; }} id={`${id}-${item.id}-tab`} aria-controls={`${id}-module-panel`}
       aria-selected={active === item.id} tabIndex={active === item.id ? 0 : -1} disabled={disabled}
@@ -70,7 +90,8 @@ export function WarehouseModules({ id, active, disabled, onOpen }: { id: string;
       {item.id === "irrigation" ? <span className={styles.moduleArt}><KqPrintedArt kind="culture-tab-care" sizes="24px" /></span> : <item.icon size={18} aria-hidden="true" />}
       <span className={styles.moduleLabel}>{item.label}</span>
     </button>)}
-  </nav>;
+  </nav>
+  </>;
 }
 
 export function WarehouseMetrics({ summary, count, stock, stockFree, disabled, onSurface, onProduction, onStorage, onCosts }: {

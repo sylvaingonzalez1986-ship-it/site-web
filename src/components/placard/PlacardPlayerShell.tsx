@@ -460,7 +460,7 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
   const menuLocation = menuView === "arena" ? "Jury & duels" : supportOpen ? "Producteurs"
     : collectionOpen ? "Collection" : overviewOpen && view === "hub" && !room ? "Ma partie" : undefined;
   const currentTitle =
-    view === "hub" ? "Mon quartier" : view === "harvests" ? "Mes récoltes" : view === "workshop" ? (warehouseSection === "processing" ? "L’Atelier" : warehouseSection === "storage" ? "Entrepôt · Stockage" : "L’Entrepôt") : view === "shop" ? "Maison des cartes" : view === "school" ? "QuizzShow" : view === "game" ? requestedRunId ? "Culture" : "Mes cultures" : view === "market" ? "Mon commerce" : view === "social" ? "Mes réseaux" : view === "staff" ? "Personnel" : view === "treasury" ? KQ_BANK_DESK_LABELS[bankDesk] : view === "missions" ? "Mes missions" : "Jury & duels";
+    view === "hub" ? "Mon quartier" : view === "harvests" ? "Mes récoltes" : view === "workshop" ? (warehouseSection === "processing" ? "L’Atelier" : warehouseSection === "storage" ? "Entrepôt · Stockage" : warehouseSection === "drying" ? "Entrepôt · Séchage" : "L’Entrepôt") : view === "shop" ? "Maison des cartes" : view === "school" ? "QuizzShow" : view === "game" ? requestedRunId ? "Culture" : "Mes cultures" : view === "market" ? "Mon commerce" : view === "social" ? "Mes réseaux" : view === "staff" ? "Personnel" : view === "treasury" ? KQ_BANK_DESK_LABELS[bankDesk] : view === "missions" ? "Mes missions" : "Jury & duels";
 
   const returnToCulture = (view === "workshop" || view === "shop") && from === "game";
   const returnToPreparation = returnToCulture && !requestedRunId && !!preparation;
@@ -594,6 +594,7 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
             from: isPlacardView(from) ? from : undefined, fromSection: sourceSection(fromSection), fromFlowerId, fromLotId, fromListingId, fromBusinessView })}
             onOpenArena={flowerId => openView("arena", { flowerId, from: "harvests", fromSection: harvestSection === "storage" ? "storage" : undefined, fromFlowerId: flowerId })}
             onOpenMarket={(flowerId, marketSection = "sales") => openView("market", { flowerId, marketSection, from: "harvests", fromSection: harvestSection === "storage" ? "storage" : undefined, fromFlowerId: flowerId })}
+            onOpenDrying={flowerId => openView("workshop", { warehouseSection: "drying", from: "harvests", fromSection: "storage", fromFlowerId: flowerId })}
             onOpenWarehouse={flowerId => openView("workshop", { warehouseSection: "storage", configureStorage: true, flowerId, from: "harvests", fromSection: "storage", fromFlowerId: flowerId })} onOpenGame={() => openView("game")} />
         ) : view === "shop" ? (
           <>

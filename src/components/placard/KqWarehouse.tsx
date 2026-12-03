@@ -1266,6 +1266,14 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
                 </div>;
 
   const firstPlan = !dirty && !placementCode && !fixtureTarget && !staleDraft && draft ? proposeFirstWarehousePlan(draft) : null;
+  const pilotageMetrics = installedSummary && room !== "processing" && activeModule !== "irrigation" && !editing ? (
+    <WarehouseMetrics summary={installedSummary} count={zoneCultures ? activeRuns.length : Number(snapshot.activeRun)}
+            stock={stock} stockFree={availableStorage} disabled={workInProgress}
+            onSurface={() => { openModule("production"); setProductionView("surface"); focusContext(); }}
+            onProduction={() => { openModule("production"); focusContext(); }}
+            onStorage={() => { openModule("storage"); focusContext(); }}
+            onCosts={() => openDashboard("costs")} />
+  ) : null;
   const firstPreparationHref = warehouseCampaignHref(undefined, true);
   const firstPreparationAction = { ref: (node: HTMLElement | null) => { firstInstallationAction.current = node; },
     className: styles.primary, "data-warehouse-campaign-action": "start", "data-sylvain-target": "prepare-open" };
@@ -1718,7 +1726,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
             <button type="button" className={board.control} data-warehouse-action="reserve" aria-controls={`${id}-dashboard`} disabled={!installedSummary || loading} onClick={() => { setPlacementOrigin(null); openDashboard("reserve"); }}>
               <Package size={15} aria-hidden="true" />Réserve
             </button>
-            <button className={styles.iconButton} type="button" data-warehouse-refresh aria-label="Actualiser l’entrepôt" disabled={pending || removalBusy || loading || dirty || workInProgress || !!removalAttempt.current}
+            <button className={styles.iconButton} type="button" data-warehouse-refresh data-needs-refresh={!!error || (!loading && !snapshot) || undefined} aria-label="Actualiser l’entrepôt" disabled={pending || removalBusy || loading || dirty || workInProgress || !!removalAttempt.current}
               onClick={() => { void load(); if (operationsAvailable && !preparations.uncertain) preparations.refresh(); }}><RefreshCw size={16} aria-hidden="true" /></button>
           </div>
         </div>
@@ -1746,14 +1754,12 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
               }}>Revoir mon plan</button>
             </div>
           </div>}
-          {room !== "processing" && activeModule !== "irrigation" && !editing && <WarehouseMetrics summary={installedSummary} count={zoneCultures ? activeRuns.length : Number(snapshot.activeRun)}
-            stock={stock} stockFree={availableStorage} disabled={workInProgress}
-            onSurface={() => { openModule("production"); setProductionView("surface"); focusContext(); }}
-            onProduction={() => { openModule("production"); focusContext(); }}
-            onStorage={() => { openModule("storage"); focusContext(); }}
-            onCosts={() => openDashboard("costs")} />}
-          {showCultureShortcut && cultureAccess && <div className={styles.cultureShortcut}>{cultureAccess}</div>}
           {room !== "processing" && !editing && <WarehouseModules id={id} active={activeModule} disabled={workInProgress || pending} onOpen={openModule} />}
+          {pilotageMetrics && <>
+            <div className={board.desktopMetrics}>{pilotageMetrics}</div>
+            <details className={board.mobileMetrics}><summary>Chiffres de l’entrepôt</summary>{pilotageMetrics}</details>
+          </>}
+          {showCultureShortcut && cultureAccess && <div className={styles.cultureShortcut}>{cultureAccess}</div>}
           {notice && !dirty && !firstInstallationConfirmed && <p className={styles.notice} role="status"><Check size={17} aria-hidden="true" />{notice}</p>}
           <div role={room === "processing" ? undefined : "tabpanel"} id={`${id}-module-panel`} aria-labelledby={room === "processing" ? undefined : `${id}-${activeModule}-tab`}>
             {!editing && activeModule === "irrigation" && !api.isTutorial && <KqWarehouseCareOrders

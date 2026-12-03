@@ -37,7 +37,7 @@ const activityGroups = [
 const mobileKeys = ["hub", "game", "harvests", "market"] as const;
 const arenaHref = "/arene";
 
-export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false }: {
+export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false, onOpenWorkshop }: {
   active: PlacardNavKey;
   locationLabel?: string;
   onNavigate: (key: PlacardNavKey) => void;
@@ -48,6 +48,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   drawerOnly?: boolean;
   contextAction?: ReactNode;
   keepArenaInMenu?: boolean;
+  onOpenWorkshop?: () => void;
 }) {
   const router = useRouter();
   const drawerId = useId();
@@ -106,7 +107,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   function destination(key: DestinationKey, quick = false) {
     const item = destinations[key];
     const reason = unavailable?.[key];
-    const current = currentKey === key;
+    const current = currentKey === key && !(key === "workshop" && onOpenWorkshop && locationLabel === "L’Atelier");
     return <button type="button" key={key} className={styles.navDestination} data-placard-nav={key}
       aria-current={current ? "page" : undefined} disabled={!!reason} title={reason}
       aria-label={reason ? `${item.label} · ${reason}` : undefined} data-placard-unavailable={reason ? true : undefined}
@@ -125,6 +126,11 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       {activityGroups.map(group => <div className={styles.navGroup} role="group" aria-label={group.label} key={group.label}>
         <p className={styles.navGroupLabel}>{group.label}</p>
         {group.keys.map(key => destination(key))}
+        {group.keys.some(key => key === "workshop") && onOpenWorkshop ? <button type="button" className={styles.navDestination} data-placard-nav-workshop
+          aria-current={currentKey === "workshop" && locationLabel === "L’Atelier" ? "page" : undefined}
+          onClick={() => { if (open) history.navigate(onOpenWorkshop); else onOpenWorkshop(); }}>
+          <KqPrintedArt kind="help-workshop" variant="menu" className={styles.navArt} /><span className={styles.navLabel}>Atelier</span>
+        </button> : null}
       </div>)}
     </nav>
     {unavailable && [...new Set(Object.values(unavailable))].map(reason => <p key={reason} className={styles.availabilityNote}><LockKeyhole size={13} aria-hidden="true" />{reason}</p>)}

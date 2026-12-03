@@ -126,6 +126,7 @@
 .metricArrow { position: absolute; top: 11px; right: 13px; opacity: .6; }
 .metrics button:enabled:hover .metricArrow { opacity: 1; }
 
+.mobileModules,.control.mobilePilotageReturn,.mobileMetrics { display: none; }
 .modules { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); align-items: stretch; gap: 4px; margin-block: 6px 10px; }
 .modules button { min-width: 0; min-height: 44px; padding-inline: 5px; overflow-wrap: anywhere; }
 .modules .moduleArt { display:grid; place-items:center; flex:0 0 24px; width:24px; height:24px; overflow:hidden; }
@@ -234,7 +235,20 @@
   .metricLabel,.metrics small { font-size: 10.5px; }
   .metricLabel { gap: 4px; }
   .metricLabel svg { width: 12px; }
-  .modules { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2px; margin-block: 5px 8px; }
+  .modules,.desktopMetrics { display: none; }
+  .mobileMetrics { display: block; margin-block: 0 5px; }
+  .mobileMetrics summary { min-height: 36px; padding: 6px 3px; cursor: pointer; color: var(--board-muted); font-weight: 700; }
+  .mobileModules { display: grid; position: relative; gap: 3px; margin: 4px 0 7px; min-width: 0; }
+  .modulePrompt { padding-inline: 3px; color: var(--board-muted); font: 700 12px/1.35 var(--font-body), sans-serif; }
+  .mobileModules select { appearance: none; width: 100%; min-height: 44px; padding: 7px 40px 7px 12px; color: inherit; background: #f5df99; border: 1px solid #536957; border-radius: 7px; font: 750 16px/1.2 var(--font-body), sans-serif; }
+  .mobileModules select:focus-visible { outline: 2px solid #185746; outline-offset: 2px; }
+  .mobileModules > svg { position: absolute; pointer-events: none; bottom: 13px; inset-inline-end: 12px; }
+  .control.mobilePilotageReturn { display: inline-flex; margin-block: 4px 7px; min-height: 44px; }
+  .mobilePilotageReturn > svg { transform: rotate(180deg); }
+  .board:not([data-warehouse-editing]) .modeActions [data-warehouse-action="reserve"],
+  .modeActions [data-warehouse-refresh]:not([data-needs-refresh]) { display: none; }
+  .board:not([data-warehouse-editing]) .modeActions:not(:has([data-needs-refresh])) { display: none; }
+  .modeLabel { display: none; }
   .modules button,.control { min-height: 42px; }
   .modeBar,.headingActions { gap: 4px; }
   .headingActions { justify-content: start; }
@@ -255,7 +269,4 @@
   .sceneFrame { padding: 2px; }
   .context { padding: 12px 11px; }
   .planStatus { gap: 4px; }
-}
-@media (max-width: 360px) {
-  .modules { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }

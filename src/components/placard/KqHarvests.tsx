@@ -20,7 +20,7 @@ const parisDate = new Intl.DateTimeFormat("fr-FR", {
   weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris",
 });
 
-export function KqHarvests({ section, initialFlowerId, onSectionChange, onOpenArena, onOpenMarket, onOpenGame, onOpenWarehouse }: {
+export function KqHarvests({ section, initialFlowerId, onSectionChange, onOpenArena, onOpenMarket, onOpenGame, onOpenWarehouse, onOpenDrying }: {
   section: "overview" | "storage";
   initialFlowerId?: string;
   draftOwnerId?: string;
@@ -30,6 +30,7 @@ export function KqHarvests({ section, initialFlowerId, onSectionChange, onOpenAr
   onOpenGame: () => void;
   onOpenCulture?: (href: string) => void;
   onOpenWarehouse?: (flowerId?: string) => void;
+  onOpenDrying?: (flowerId?: string) => void;
 }) {
   const api = useKqTutorialApi();
   const [flowers, setFlowers] = useState<KqOfficialFlower[] | null>(null);
@@ -155,7 +156,9 @@ export function KqHarvests({ section, initialFlowerId, onSectionChange, onOpenAr
       <button type="button" aria-current={section === "storage" ? "page" : undefined} onClick={() => onSectionChange("storage", targetFlowerId)}>Stockage & affinage</button>
       <button type="button" onClick={() => onOpenArena()}>Jury & duels</button>
     </nav>
-    {section === "storage" ? <KqHarvestStorage initialFlowerId={targetFlowerId} onOpenMarket={onOpenMarket} onOpenArena={onOpenArena} onOpenOverview={flowerId => onSectionChange("overview", flowerId)} onOpenWarehouse={onOpenWarehouse} showOverviewLink={false} /> : <>
+    {section === "storage" ? <>
+      {onOpenDrying ? <div className={styles.actions}><button type="button" data-harvest-drying onClick={() => onOpenDrying(targetFlowerId)}>Voir le séchoir <ArrowRight size={16} aria-hidden="true" /></button></div> : null}
+      <KqHarvestStorage initialFlowerId={targetFlowerId} onOpenMarket={onOpenMarket} onOpenArena={onOpenArena} onOpenOverview={flowerId => onSectionChange("overview", flowerId)} onOpenWarehouse={onOpenWarehouse} showOverviewLink={false} /></> : <>
       <div className={styles.toolbar}><label className={styles.filterControl}><span className={styles.visuallyHidden}>Filtrer les récoltes</span><select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">{filterLabel("Toutes les récoltes", rows.length)}</option><option value="jury">{filterLabel("Jury et duels", juryCount)}</option><option value="stock">{filterLabel("Préparation et vente", rows.length - juryCount)}</option></select><ChevronDown size={18} className={styles.filterChevron} aria-hidden="true" /></label><button type="button" aria-label="Actualiser les récoltes" onClick={() => void polling.current?.refresh()}><RefreshCw size={18} aria-hidden="true" /></button></div>
       {loaded && rows.length > 0 && errors.length ? <p className={styles.partialSummary} data-harvest-summary-unavailable>Liste partielle : seules les récoltes retrouvées sont comptées.</p> : null}
       {errors.map(error => <p role="alert" key={error} className={styles.error}>{error} <button type="button" onClick={() => void polling.current?.refresh()}>Réessayer</button></p>)}
