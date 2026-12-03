@@ -5,6 +5,7 @@ import { createClientRequestKey } from '@/lib/client-request-key';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, CalendarDays, Check, Circle, Clock, Crown, Diamond, DoorOpen, LogOut, Square, Triangle, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import { KQ_TOURNAMENT_QUESTION_MS, KQ_TOURNAMENT_STAGES, KQ_TOURNAMENT_VERSION, parseKqSchoolTournamentCommand, type KqTournamentChampion, type KqTournamentCommand, type KqTournamentIdentity, type KqTournamentPlayer, type KqTournamentRoom, type KqTournamentSnapshot, type KqTournamentReveal } from '@/lib/kanab-quest-school-tournament';
+import { getKqTournamentEntryState, formatKqTournamentOpening } from '@/lib/kanab-quest-school-entry';
 import { getKqQuizShowHostLine } from '@/lib/kq-quiz-show-host';
 import { KqQuizzShowScene } from './KqQuizzShowScene';
 import { KqQuizShowPresenter } from './KqQuizShowPresenter';
@@ -348,7 +349,8 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen, onExit }: Props) {
   const question = activeQuestion ? room?.question : null;
   const titleHolder = snapshot?.champion?.userId === ownerId;
   const legacyEntry = snapshot?.qualificationEnabled === false;
-  const eventOpen = Boolean(snapshot?.event.isOpen && serverNow < Date.parse(snapshot.event.closesAt));
+  const entry = getKqTournamentEntryState(snapshot?.event, serverNow);
+  const eventOpen = entry.kind === 'open';
   const fillingSeconds = room?.autofillAt ? Math.max(0, Math.ceil((Date.parse(room.autofillAt) - serverNow) / 1000)) : null;
   const stage = KQ_TOURNAMENT_STAGES.find(item => item.stage === room?.stage);
   const selected = room?.ownAnswerId || (pending?.action === 'answer' && pending.questionId === question?.id ? pending.optionId : null);
@@ -383,6 +385,14 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen, onExit }: Props) {
     else if (status === 'reveal') play(ownFeedback?.isCorrect ? 'gain' : 'submit');
   }, [room?.id, room?.stage, room?.questionNumber, status, phase, qualification?.position, qualification?.qualified, earned, ownFeedback?.isCorrect, onQualification, terminal, sound, play]);
 
+  const controls = <div className={styles.broadcastControls}>
+      <strong className={styles.attempt}>Tournoi officiel</strong>
+      <button type="button" className={styles.motionToggle} aria-label="Son du Quiz Show" aria-pressed={sound} data-quiz-show-sound onClick={toggleSound}>
+        {sound ? <Volume2 size={17} aria-hidden /> : <VolumeX size={17} aria-hidden />} {sound ? 'Son activé' : 'Mode silencieux'}
+      </button>
+      <button type="button" className={styles.motionToggle} aria-label="Animations" aria-pressed={animations} onClick={() => setAnimations(value => !value)}>Animations {animations ? 'activées' : 'réduites'}</button>
+    </div>;
+
   return <section className={styles.tournament} data-school-tournament data-tutorial-ready={!!snapshot && !loading && !connectionError} data-guide-school-answered={!commandError && !connectionError && playerAnswered || undefined} data-motion={animations ? 'on' : 'off'} aria-label="Tournoi du fauteuil">
     {connectionError ? <div className={styles.error} role="alert"><p>{connectionError}</p><button type="button" data-tournament-retry disabled={busy} onClick={() => void load()}>Actualiser la connexion</button></div> : null}
     {commandError ? <p className={styles.error} ref={commandAlert} tabIndex={-1} role="alert">{commandError}</p> : null}
@@ -395,26 +405,26 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen, onExit }: Props) {
     {!room || status === 'lobby' ? <KqChapterHeading title="Le tournoi du fauteuil" compact>
       <p data-tournament-question-bank>Quatre pupitres et un fauteuil à conquérir · {HEMP_QUIZ_BANK_SIZE} questions en réserve</p>
     </KqChapterHeading> : null}
-    <div className={styles.broadcastControls}>
-      <strong className={styles.attempt}>Tournoi officiel</strong>
-      <button type="button" className={styles.motionToggle} aria-label="Son du Quiz Show" aria-pressed={sound} data-quiz-show-sound onClick={toggleSound}>
-        {sound ? <Volume2 size={17} aria-hidden /> : <VolumeX size={17} aria-hidden />} {sound ? 'Son activé' : 'Mode silencieux'}
-      </button>
-      <button type="button" className={styles.motionToggle} aria-label="Animations" aria-pressed={animations} onClick={() => setAnimations(value => !value)}>Animations {animations ? 'activées' : 'réduites'}</button>
-    </div>
+    {room ? controls : null}
     <div ref={studio} className={styles.studio}>
       <div className={styles.broadcast}>
         {snapshot && (!room || status === 'lobby') ? <div data-tournament-lobby>
           {room ? <section className={styles.lobby}><div className={styles.sectionTop}><h3>Le plateau se remplit</h3><span role="status">{room.players.length} / 4 participants · {humans.length} joueur{humans.length > 1 ? 's' : ''} en direct</span></div><div className={styles.matchmaking} data-tournament-matchmaking><Users size={26} aria-hidden/><div><strong>{fillingSeconds !== null && fillingSeconds > 0 ? 'Recherche de joueurs' : 'Préparation du plateau…'}</strong><p>Les places libres seront complétées automatiquement avec les replays de la semaine, puis des bots.</p></div>{fillingSeconds !== null && fillingSeconds > 0 ? <span className={styles.searchCountdown} role="timer" aria-label={"Remplissage automatique dans " + fillingSeconds + " secondes"}>{fillingSeconds} s</span> : null}</div><div className={styles.actions}><button type="button" data-tournament-leave disabled={busy || Boolean(pending)} onClick={leave}>Quitter le salon<LogOut size={17} aria-hidden/></button></div></section>
             : <div className={styles.join}>{titleHolder ? <p className={styles.holder}>Tu détiens le fauteuil. Ton score reste à battre cette semaine. Le meilleur challenger prendra le fauteuil dimanche à minuit s’il fait mieux que toi.</p> : eventOpen ? <>
+              <button type="button" className={styles.primary} data-tournament-join disabled={busy || Boolean(pending) || !!connectionError} onClick={() => void submit({ action: 'join', requestKey: createClientRequestKey() })}>Participer au tournoi<ArrowRight size={20} aria-hidden/></button>
+              <p>{legacyEntry ? 'Commence par les qualifications : trois questions, 20 secondes pour chacune.' : 'Commence par les qualifications : deux questions, trois façons de répondre.'}</p>
+              <details className={styles.entryRules}><summary>Voir les règles des qualifications</summary>
+                {legacyEntry ? <p>Les trois premiers candidats de la qualification passent en demi-finale.</p> : <>
+                  <p>Duo pour 1 point, Carré pour 2 ou Réponse libre pour 5.</p><QualificationRule />
+                </>}
+              </details>
               <KqQuizShowPresenter line={getKqQuizShowHostLine({ kind: 'welcome' }, ownerId)} />
-              <h3>Prendre un pupitre</h3>
-              {legacyEntry ? <p>Trois questions par manche et 20 secondes pour répondre. Les trois premiers candidats de la qualification passent en demi-finale.</p> : <>
-                <p>Deux questions. Duo pour 1 point, Carré pour 2 ou Réponse libre pour 5.</p>
-                <QualificationRule />
-              </>}
-              <button type="button" className={styles.primary} data-tournament-join disabled={busy || Boolean(pending)} onClick={() => void submit({ action: 'join', requestKey: createClientRequestKey() })}>Participer au tournoi<ArrowRight size={20} aria-hidden/></button>
-            </> : <p>Le plateau est en cours d’actualisation.</p>}</div>}
+            </> : <>
+              <h3 data-tournament-entry={entry.kind}>{entry.kind === 'closed' ? 'Inscriptions fermées' : 'Vérification de la nouvelle édition'}</h3>
+              {entry.kind === 'closed' && entry.opensAt ? <p>Prochaine ouverture : <time dateTime={entry.opensAt}>{formatKqTournamentOpening(entry.opensAt)}</time> (heure de Paris).</p> : null}
+              {entry.kind === 'checking' ? <p>Le jeu doit confirmer que tu peux rejoindre le plateau.</p> : null}
+              <button type="button" className={styles.primary} onClick={onEncyclopedia}><BookOpen size={18} aria-hidden/>Réviser avec l’encyclopédie</button>
+            </>}</div>}
         </div> : null}
         {room && onQualification && qualification ? <KqSchoolQualification qualification={qualification} roomId={room.id} startsIn={startsIn} disabled={busy || Boolean(pending)}
           onExit={onExit} onReplay={terminal && eventOpen && !titleHolder ? () => void submit({ action: 'join', requestKey: createClientRequestKey() }) : undefined}
@@ -470,6 +480,7 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen, onExit }: Props) {
       {snapshot ? <Contestants room={room} ownerId={ownerId} seats={seats} waiting={activeQuestion && !questionOpen} closed={activeQuestion && remaining <= 0}/> : null}
     </div>
 
+    {!room ? controls : null}
     {showBilan && room && qualification ? <div className={styles.qualificationBoard}>
       <KqBarChart title={qualification.phase === 'summary' ? 'Résultats des qualifications' : 'Scores provisoires des qualifications'} scaleMax={qualification.maxScore}
         items={[...room.players].sort((a, b) => (qualification.phase === 'summary' ? Number(b.isActive) - Number(a.isActive) : 0) || b.stageScore - a.stageScore).map(player => ({ label: `${player.displayName}${player.userId === ownerId ? ' · toi' : ''}${qualification.phase === 'summary' && player.isActive ? ' · qualifié' : ''}`,
@@ -481,7 +492,7 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen, onExit }: Props) {
       <QualificationRule seats={qualification.seats} />
     </details> : null}
     {snapshot ? <Path stage={room && status !== 'lobby' ? room.stage : undefined} legacy={legacyEntry || Boolean(room && status !== 'lobby' && !qualification)} /> : null}
-    {snapshot && (!room || status === 'lobby' || terminal) ? <section className={styles.eventCard} data-tournament-event data-open={eventOpen} aria-label="Attribution du prochain titre"><CalendarDays size={38} aria-hidden/><div><h3>{editionDate(snapshot.event.editionDate)}</h3><p>Clôture des finales dimanche à minuit · heure de Paris</p></div><strong role="status">Ouvert toute la semaine</strong></section> : null}
+    {snapshot && (!room || status === 'lobby' || terminal) ? <section className={styles.eventCard} data-tournament-event data-open={eventOpen} aria-label="Attribution du prochain titre"><CalendarDays size={38} aria-hidden/><div><h3>{editionDate(snapshot.event.editionDate)}</h3><p>Clôture des finales dimanche à minuit · heure de Paris</p></div><strong role="status">{eventOpen ? "Inscriptions ouvertes" : entry.kind === "closed" ? "Inscriptions fermées" : "Ouverture à confirmer"}</strong></section> : null}
     {snapshot && (!room || status === 'lobby') ? <Champion champion={snapshot.champion} compact/> : null}
     {room && status !== 'lobby' ? <>
       {!onQualification ? <Standings room={room} ownerId={ownerId}/> : null}

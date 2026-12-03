@@ -276,3 +276,7 @@
   .tournament .option { grid-template-columns:22px minmax(0,1fr); gap:8px; padding:14px; min-height:64px; font-size:16px; }
   .tournament .prompt { font-size:clamp(22px,5.2cqi,27px); padding:15px; }
 }
+.entryRules {width:100%;border-block:1px solid #173d3333}.entryRules summary{min-height:44px;color:#172923}.entryRules p{padding:0 0 8px}
+@media (orientation:landscape) and (max-height:520px) {
+  .tournament>[data-kq-chapter]{padding-block:3px;margin-block:0}.studio{margin-top:5px}.join{padding:8px;gap:6px}
+}
