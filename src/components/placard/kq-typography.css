@@ -1,0 +1,32 @@
+@font-face {
+  font-family: "KQ Baloo 2";
+  src: url("/placard/typography/baloo2-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+}
+
+/* Scope the lettering to the playable Quartier and its arrival screen.
+   Keep the shared body and display tokens unchanged for data and prices. */
+:is([data-placard-world="3d"], [data-quarter-character-gate]) {
+  --kq-sign-font: var(--kq-sign-font-override, "KQ Baloo 2", var(--font-display, system-ui), sans-serif);
+  --kq-sign-case: var(--kq-sign-case-override, none);
+}
+
+:is([data-placard-world="3d"], [data-quarter-character-gate]) :is(h1, h2, h3) {
+  font-family: var(--kq-sign-font) !important;
+  text-transform: var(--kq-sign-case) !important;
+  letter-spacing: normal;
+}
+
+:is([data-placard-world="3d"], [data-quarter-character-gate]) :is(button, a[href], [role="button"], summary):not([data-game-caption]),
+:is([data-placard-world="3d"], [data-quarter-character-gate]) :is(button, a[href], [role="button"], summary) :is(span, strong, b, em):not([data-game-caption], [data-game-caption] *) {
+  font-family: var(--kq-sign-font) !important;
+  text-transform: var(--kq-sign-case) !important;
+  letter-spacing: normal;
+}
+
+[data-placard-world="3d"] :is(button, a[href], [role="button"], summary) small:not([data-game-caption]) {
+  font-family: var(--font-body), system-ui, sans-serif !important;
+  text-transform: none !important;
+}

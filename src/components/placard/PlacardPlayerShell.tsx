@@ -1,5 +1,7 @@
 "use client";
 
+import "./kq-typography.css";
+
 import dynamic from "next/dynamic";
 import { ArrowLeft, Hourglass } from "lucide-react";
 import { useRouter } from "@/components/navigation/NavigationFeedback";
