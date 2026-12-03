@@ -84,3 +84,7 @@
   .heading h3 { font-size: 26px; }
   .amountPresets { gap: 6px; }
 }
+
+.priorityLabel { margin: 0 0 8px; color: #40584b; font-weight: 750; }
+.cashLine { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; border-top: 1px solid #17292335; margin: 12px 0 0; padding-top: 8px; }
+.cashLine strong { font-variant-numeric: tabular-nums; }

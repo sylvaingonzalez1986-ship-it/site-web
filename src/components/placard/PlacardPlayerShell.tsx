@@ -634,7 +634,7 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
             </details>
           </>
         ) : view === "treasury" ? (
-          <KqTreasuryBank desk={bankDesk} />
+          <KqTreasuryBank desk={bankDesk} onOpenCulture={() => openView("game", { from: "treasury" })} />
         ) : view === "staff" ? (
           <KqStaffDesk embedded initialTab={staffSection} onAccountingChange={open => openView("staff", { staffSection: open ? "accounting" : undefined })} onOpenShop={openEquipmentCatalog} onOpenTrim={employeeId => openView("workshop", { warehouseSection: "processing", employeeId, from: "staff" })} />
         ) : view === "market" ? (

@@ -17,7 +17,7 @@ import styles from "./KqBankLoans.module.css";
 const euros = (cents: number) => (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 const percent = (bps: number) => (bps / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " %";
 const date = (value: string) => new Date(value).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-export function KqBankLoans() {
+export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = {}) {
   const api = useKqTutorialApi();
   const recovery = useKqFinanceRecovery("bank"); const { requireLogin } = recovery;
   const [data, setData] = useState<KqBankSnapshot | null>(null);
@@ -118,17 +118,13 @@ export function KqBankLoans() {
 
   return <section className={styles.bank} aria-labelledby="bank-loans-title" data-sylvain-target="bank"
     data-sylvain-seen={!api.isTutorial && data && !busy && !error ? "bank" : undefined} tabIndex={-1}>
-    <header className={styles.heading}><Landmark aria-hidden="true" size={25} /><h3 id="bank-loans-title">{loan ? "Mon prêt" : "Emprunter"}</h3><button type="button" className={styles.refresh} disabled={busy} aria-label="Actualiser le dossier bancaire" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={18} aria-hidden="true" /></button></header>
+    <header className={styles.heading}><Landmark aria-hidden="true" size={25} /><h3 id="bank-loans-title">{loan ? "Mon prêt" : "Prêts"}</h3><button type="button" className={styles.refresh} disabled={busy} aria-label="Actualiser le dossier bancaire" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={18} aria-hidden="true" /></button></header>
     {!data && !error ? <p role="status">Le banquier examine ton dossier…</p> : null}
     {error && !draft ? <p className={styles.error} role="alert">{error}</p> : null}
     <KqFinanceRecoveryNotice recovery={recovery} resume={() => void confirm()} />
     <p ref={noticeElement} className={styles.notice} role="status" tabIndex={-1} data-bank-notice>{notice ? <><BadgeCheck size={18} aria-hidden="true" />{notice}</> : null}</p>
     {data && scenario ? <>
       {loan && loanSummary ? <div className={styles.loan} data-bank-active-loan>
-        <dl className={styles.keyNumbers}>
-          <div><dt>Restant à rembourser</dt><dd>{euros(loan.remainingCents)}</dd></div>
-          <div data-bank-cash><dt>Trésorerie disponible</dt><dd>{euros(data.cashCents)}</dd></div>
-        </dl>
         {next ? <div className={styles.nextPayment} data-bank-next-installment data-state={next.status}>
           <span>{next.status === "overdue" ? "Échéance à régulariser" : "Prochaine échéance"} · {next.number}/{loanSummary.installmentCount}</span>
           <strong>{euros(next.remainingCents)}{next.paidCents > 0 ? <small>restant sur {euros(next.amountCents)}</small> : null}</strong>
@@ -136,7 +132,10 @@ export function KqBankLoans() {
         </div> : <p className={styles.hint}>Toutes les échéances sont réglées.</p>}
         {loanSummary.overdueCents > 0 ? <p className={styles.error} role="status" data-bank-overdue><strong>{euros(loanSummary.overdueCents)} en retard au total.</strong> Les fonds disponibles régularisent ces échéances pendant le jeu. Aucun intérêt supplémentaire.</p>
           : next ? <p className={styles.hint}>Les échéances sont prélevées automatiquement pendant le jeu, à partir de leur date.</p> : null}
-        <p className={styles.fixedTerms}>Taux signé : <strong>{percent(loan.rateBps)} fixe</strong> pour ce contrat. Les intérêts convenus restent dus même si tu soldes maintenant.</p>
+        <dl className={styles.keyNumbers}>
+          <div><dt>Restant à rembourser</dt><dd>{euros(loan.remainingCents)}</dd></div>
+          <div data-bank-cash><dt>Trésorerie disponible</dt><dd>{euros(data.cashCents)}</dd></div>
+        </dl>
         <button type="button" className={styles.primary} data-bank-repay disabled={busy || !loanSummary.canRepay}
           aria-describedby="bank-repay-funds" onClick={() => review({ action: "repay", loanId: loan.id, amountCents: loan.remainingCents })}>Solder le prêt · {euros(loan.remainingCents)}</button>
         <p className={styles.hint} id="bank-repay-funds">{loanSummary.missingCents > 0
@@ -146,6 +145,7 @@ export function KqBankLoans() {
         <KqProgressMeter label="Remboursement" value={loan.paidCents} max={loan.totalCents} valueLabel={euros(loan.paidCents) + " réglés sur " + euros(loan.totalCents)} hint={loanSummary.paidInstallments + " échéance" + (loanSummary.paidInstallments > 1 ? "s" : "") + " réglée" + (loanSummary.paidInstallments > 1 ? "s" : "") + " sur " + loanSummary.installmentCount} />
         <details className={styles.details} data-bank-schedule-details>
           <summary>Échéancier et contrat <ChevronDown size={16} aria-hidden="true" /></summary>
+        <p className={styles.fixedTerms}>Taux signé : <strong>{percent(loan.rateBps)} fixe</strong> pour ce contrat. Les intérêts convenus restent dus même si tu soldes maintenant.</p>
           <KqBankRepaymentChart installments={loan.schedule} serverNow={data.serverNow} />
           <KqHelpGrid items={[
             { art: "help-accounts" as const, label: "Capital reçu", value: euros(loan.principalCents) },
@@ -155,6 +155,7 @@ export function KqBankLoans() {
           <ol className={styles.schedule}>{loan.schedule.map((item, i) => <li key={item.at}><span><strong>Échéance {i + 1}</strong><time dateTime={item.at}>{date(item.at)}</time></span><span><strong>{euros(item.amountCents)}</strong><small>{euros(item.paidCents)} réglés · {euros(item.amountCents - item.paidCents)} restant</small></span></li>)}</ol>
         </details>
       </div> : offer ? <div className={styles.offer} data-bank-offer>
+        <p className={styles.priorityLabel}>Un prêt est disponible. Choisis un montant pour voir son coût.</p>
         <dl className={styles.keyNumbers}>
           <div><dt>Plafond autorisé</dt><dd id="bank-personal-limit">{euros(offer.maxCents)}</dd></div>
           <div data-bank-cash><dt>Trésorerie disponible</dt><dd>{euros(data.cashCents)}</dd></div>
@@ -185,10 +186,13 @@ export function KqBankLoans() {
           <KqHelpNote>Repères « J + » en jours de jeu : 30 jours de jeu = 5 jours réels.</KqHelpNote>
         </details> : null}
       </div> : <div className={styles.eligibility} data-bank-blocked-reason>
-        <h4>{data.blockedReason === "reputation" ? "Réputation à développer" : data.blockedReason === "experience" ? "Encore un peu d’expérience" : "Dossier à actualiser"}</h4>
+        <p className={styles.priorityLabel}>Aucun prêt disponible pour le moment</p>
+        <h4>{data.blockedReason === "reputation" ? "Gagne de la réputation" : data.blockedReason === "experience" ? data.eligibleAt ? "Attends l’ouverture de ton dossier" : "Termine ta première culture" : "Vérifie ton dossier"}</h4>
         <p>{blockedReason}</p>
         {data.blockedReason === "reputation" ? <KqProgressMeter label="Réputation pour un premier prêt" value={data.reputation} max={minimumReputation} valueLabel={data.reputation.toLocaleString("fr-FR") + " / " + minimumReputation + " points"} /> : null}
-        <p className={styles.hint}>Il faut aussi une réputation d’au moins {minimumReputation} points et une première culture terminée depuis 24 heures.</p>
+        {data.blockedReason === "reputation" || (data.blockedReason === "experience" && !data.eligibleAt) ? <p className={styles.hint}>Un prêt n’est pas nécessaire pour commencer ta ferme.</p> : null}
+        {data.blockedReason === "experience" && !data.eligibleAt && onOpenCulture ? <button className={styles.primary} type="button" disabled={busy || !!error} onClick={onOpenCulture}>Ouvrir mes cultures</button> : null}
+        <p className={styles.cashLine} data-bank-cash>Trésorerie disponible <strong>{euros(data.cashCents)}</strong></p>
       </div>}
 
       <details className={styles.details} data-bank-market>

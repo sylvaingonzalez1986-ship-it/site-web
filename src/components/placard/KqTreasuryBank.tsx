@@ -51,18 +51,18 @@ function SavingsDesk() {
   </div>;
 }
 
-function BankDeskContent({ desk }: { desk: KqBankDesk }) {
+function BankDeskContent({ desk, onOpenCulture }: { desk: KqBankDesk; onOpenCulture?: () => void }) {
   switch (desk) {
-    case "loans": return <KqBankLoans />;
+    case "loans": return <KqBankLoans onOpenCulture={onOpenCulture} />;
     case "savings": return <SavingsDesk />;
     case "stocks": return <KqStockMarket />;
     case "crypto": return <KqCryptoMarket />;
   }
 }
 
-export function KqTreasuryBank({ desk }: { desk: KqBankDesk }) {
+export function KqTreasuryBank({ desk, onOpenCulture }: { desk: KqBankDesk; onOpenCulture?: () => void }) {
   return <section id={`bank-panel-${desk}`} role="region" className={`${officeStyles.page} ${officeStyles.embedded} ${styles.bank}`} aria-label={KQ_BANK_DESK_LABELS[desk]} data-treasury-bank>
-    <BankDeskContent desk={desk} />
+    <BankDeskContent desk={desk} onOpenCulture={onOpenCulture} />
   </section>;
 }
 

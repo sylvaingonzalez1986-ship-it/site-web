@@ -34,13 +34,17 @@ export function KqStaffDashboard({ snapshot, disabled, stale, onOpenTeam, onRecr
   const next = payrollDue
     ? { title: "La paie attend ton règlement", description: `${formatKqCash(snapshot.outstandingCents)} de salaires échus. ${payrollAdministrator ? `Tu peux confier une mission Administration à ${payrollAdministrator.name} pour appliquer les règles de paiement autorisées.` : "Règle-les pour confier de nouveaux travaux aux salariés. Tu peux travailler toi-même."}`, label: "Voir la paie", run: onPayroll }
     : !team.length
-      ? { title: "Construis ton équipe", description: "Tu peux travailler seul ou recruter pour partager les tâches de la ferme.", label: "Voir les candidats", run: onRecruit }
+      ? { title: "Tu peux commencer seul", description: "Recruter est facultatif. Un salarié peut partager le travail quand tes cultures se développent.", label: "Voir les candidats", run: onRecruit }
       : snapshot.calendar.weekend || (remaining === 0 && player.remainingHours === 0)
         ? { title: snapshot.calendar.weekend ? "L’équipe est au repos ce week-end" : "Toutes les heures sont réservées", description: weeklySupported ? "Prépare la semaine type : elle organisera les prochains jours travaillés." : "Consulte les contrats et les travaux déjà réservés avant la prochaine journée.", label: weeklySupported ? "Organiser la semaine" : "Voir l’équipe", run: () => weeklySupported ? onOpenWeekly(weeklyEmployee.id) : onOpenTeam() }
         : { title: available ? `${available} salarié${available > 1 ? "s" : ""} disponible${available > 1 ? "s" : ""}` : "Ta journée peut continuer", description: "Choisis une personne, puis son poste. Les heures sont réservées après confirmation.", label: "Répartir le travail", run: onOpenTeam };
 
   return <section className={styles.dashboard} aria-label="Tableau de bord du personnel" data-staff-dashboard data-stale={stale || undefined}>
     {stale ? <p className={styles.stale}>Dernières données reçues · actualise pour connaître les disponibilités actuelles.</p> : null}
+    <div className={styles.nextAction} data-staff-next-action>
+      <div><small className={styles.actionEyebrow}>À faire ensuite</small><h2>{stale ? "Actualise le tableau de bord" : next.title}</h2><p>{stale ? "Les chiffres affichés correspondent au dernier chargement réussi." : next.description}</p></div>
+      <button type="button" disabled={disabled || stale} onClick={next.run}>{next.label}<ArrowRight size={17} aria-hidden="true" /></button>
+    </div>
     <dl className={styles.metrics}>
       <div className={styles.metric} data-staff-metric="player">
         <dt><Clock3 size={18} aria-hidden="true" />Ton temps</dt>
@@ -54,6 +58,11 @@ export function KqStaffDashboard({ snapshot, disabled, stale, onOpenTeam, onRecr
         {total > 0 ? <div className={styles.meter}><KqProgressMeter label="Heures salariées non réservées" value={remaining} max={total} valueLabel={`${team.length} salarié${team.length > 1 ? "s" : ""} dans l’équipe`} /></div> : null}
         <small>{!team.length ? "Aucun salarié dans ton équipe" : total === 0 ? rest : payrollDue ? payrollAdministrator ? "Administration autorisée pour régler la paie" : "Affectations bloquées jusqu’au règlement de la paie" : `${available} salarié${available > 1 ? "s" : ""} avec des heures disponibles`}</small></dd>
       </div>
+    </dl>
+    <details className={styles.manageDetails} data-staff-manage-details>
+      <summary>Coûts, paie et bilan</summary>
+      <div className={styles.manageContent}>
+    <dl className={styles.metrics}>
       <div className={styles.metric} data-staff-metric="monthly">
         <dt><Wallet size={18} aria-hidden="true" />Coût de l’équipe</dt>
         <dd className={styles.metricBody}><div className={styles.value}><strong data-staff-metric-value>{formatKqCash(snapshot.monthlyEmployerCostCents)}</strong></div>
@@ -65,10 +74,6 @@ export function KqStaffDashboard({ snapshot, disabled, stale, onOpenTeam, onRecr
         <small>{payrollDue ? "Salaires échus · règlement à vérifier" : "À jour · aucune échéance impayée"}</small></dd>
       </div>
     </dl>
-    <div className={styles.nextAction} data-staff-next-action>
-      <div><h2>{stale ? "Actualise le tableau de bord" : next.title}</h2><p>{stale ? "Les chiffres ci-dessus correspondent au dernier chargement réussi." : next.description}</p></div>
-      <button type="button" disabled={disabled || stale} onClick={next.run}>{next.label}<ArrowRight size={17} aria-hidden="true" /></button>
-    </div>
     <div className={styles.footer}>
       <span><CalendarDays size={16} aria-hidden="true" />{!team.length ? "Semaine type après recrutement" : weeklySupported ? `${weekly} / ${team.length} semaines types actives` : "Semaines types à vérifier"}</span>
       <span>Trésorerie disponible <strong>{formatKqCash(snapshot.cashCents)}</strong></span>
@@ -98,5 +103,7 @@ export function KqStaffDashboard({ snapshot, disabled, stale, onOpenTeam, onRecr
         </> : <p className={styles.benefitScope}>Données chiffrées indisponibles. Les résultats déjà reçus restent consultables dans « Travaux & résultats ».</p>}
       </details>
     </KqStaffImpactDashboard>
+      </div>
+    </details>
   </section>;
 }
