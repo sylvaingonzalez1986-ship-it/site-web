@@ -251,7 +251,7 @@
   }
 }
 
-.pilot {
+.pilot:not(.open) {
   --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp"));
   scroll-margin-block: 4rem 1rem;
 }

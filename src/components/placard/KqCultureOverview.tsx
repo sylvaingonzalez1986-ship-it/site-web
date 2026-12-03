@@ -28,23 +28,23 @@ export function getKqCultureOverviewCount(runs: readonly KqRemoteActiveRun[]) {
 function getNextAction(state: KqGameState, serverNowMs?: number) {
   const { cultureCycle: cycle, phase, stageIndex } = state;
   const scene = getKqCultureScene(state, serverNowMs ?? Number.NaN, false);
-  if (state.cultureDead) return { title: "Culture arrêtée", icon: CircleAlert, kind: "blocked" };
-  if (phase === "complete") return { title: "Culture terminée", icon: Check, kind: "quiet" };
-  if (phase === "rolled") return { title: "Lancer à valider", icon: Dices, kind: "ready" };
-  if (scene.harvestReady) return { title: "Récolte à effectuer", icon: Leaf, kind: "ready" };
-  if (phase === "resolved") return { title: "Résultat à consulter", icon: Check, kind: "ready" };
+  if (state.cultureDead) return { title: "Culture arrêtée", button: "Voir le bilan", icon: CircleAlert, kind: "blocked" };
+  if (phase === "complete") return { title: "Culture terminée", button: "Voir le bilan", icon: Check, kind: "quiet" };
+  if (phase === "rolled") return { title: "Lancer à valider", button: "Voir le lancer", icon: Dices, kind: "ready" };
+  if (scene.harvestReady) return { title: "Récolte à effectuer", button: "Ouvrir la récolte", icon: Leaf, kind: "ready" };
+  if (phase === "resolved") return { title: "Résultat à consulter", button: "Voir le résultat", icon: Check, kind: "ready" };
   if (stageIndex >= 5 && phase === "prepare" && cycle?.dryingReadyAt && !Number.isFinite(serverNowMs))
-    return { title: "Séchage à vérifier", icon: Hourglass, kind: "quiet" };
+    return { title: "Séchage à vérifier", button: "Vérifier le séchage", icon: Hourglass, kind: "quiet" };
   if (scene.drying && serverNowMs !== undefined) return {
-    title: "Séchage en cours", icon: Hourglass, kind: "quiet",
+    title: "Séchage en cours", button: "Suivre le séchage", icon: Hourglass, kind: "quiet",
     detail: `Fin prévue dans ${formatKqCultureRealDelay(scene.dryingReadyTime - serverNowMs)} (temps réel)`,
   };
   if (scene.decisionAvailable || (!cycle && phase === "prepare") || (stageIndex >= 5 && phase === "prepare"))
-    return { title: "Dé disponible", icon: Dices, kind: "ready" };
+    return { title: "Dé disponible", button: "Accéder au lancer", icon: Dices, kind: "ready" };
   if (!cycle || stageIndex >= 5) return { title: "Étape à poursuivre", icon: ArrowRight, kind: "quiet" };
   const next = getKqNextConfirmedCultureEvent(cycle);
   if (!next) return { title: "Cycle à consulter", icon: CalendarClock, kind: "quiet" };
-  if (next.status === "available") return { title: "Dé disponible", icon: Dices, kind: "ready", detail: getKqCultureEventLabel(next.kind) };
+  if (next.status === "available") return { title: "Dé disponible", button: "Accéder au lancer", icon: Dices, kind: "ready", detail: getKqCultureEventLabel(next.kind) };
   const wait = serverNowMs === undefined ? Number.NaN : Date.parse(next.opensAt) - serverNowMs;
   const eventLabel = getKqCultureEventLabel(next.kind);
   const nextStage = next.kind === cycle.stage ? "" : `${eventLabel} · `;
@@ -62,6 +62,7 @@ type CareNotice = {
   icon: typeof Droplet;
   kind: "need" | "alert" | "ongoing" | "blocked";
   detail?: string;
+  actionable?: boolean;
 };
 
 function getCareNotices(state: KqGameState, runId: string, zoneId: string | undefined, snapshot?: KqWarehouseCareSnapshot | null) {
@@ -97,9 +98,9 @@ function getCareNotices(state: KqGameState, runId: string, zoneId: string | unde
       notices.push({ id: mission.id, text: `${label} bloqué`, detail: mission.reason ?? undefined, icon: CircleAlert, kind: "blocked" });
     }
   }
-  if (need?.status === "care") notices.push({ id: "water", text: waterHandled ? "Besoin en eau" : "Arrosage conseillé", icon: Droplet, kind: "need" });
-  if (need?.status === "excess") notices.push({ id: "water", text: "Drainage à vérifier", icon: Droplet, kind: "need" });
-  if (need?.nutritionStatus === "due") notices.push({ id: "nutrition", text: nutritionHandled ? "Besoin nutritif" : "Apport nutritif à prévoir", icon: Leaf, kind: "need" });
+  if (need?.status === "care") notices.push({ id: "water", text: waterHandled ? "Besoin en eau" : "Arrosage conseillé", icon: Droplet, kind: "need", actionable: !waterHandled });
+  if (need?.status === "excess") notices.push({ id: "water", text: "Drainage à vérifier", icon: Droplet, kind: "need", actionable: !waterHandled });
+  if (need?.nutritionStatus === "due") notices.push({ id: "nutrition", text: nutritionHandled ? "Besoin nutritif" : "Apport nutritif à prévoir", icon: Leaf, kind: "need", actionable: !nutritionHandled });
   if (state.powerOutage) notices.push({ id: "power", text: "Coupure de courant", icon: Zap, kind: "alert" });
   if (roomCare?.attention === "À surveiller") notices.push({ id: "health", text: roomCare.attention, icon: CircleAlert, kind: "alert" });
   for (const [mission, label] of interventions) {
@@ -228,7 +229,7 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
             : getKqCultureEventLabel(run.state.cultureCycle.stage);
         const action = getNextAction(run.state, serverNowMs);
         const { notices, pilot } = getCareNotices(run.state, runId, zoneId, orders.error && !orders.retry ? null : orders.state);
-        const label = `Ouvrir la culture de ${name} · ${zoneLabel}`;
+        const label = `${action.button ?? "Suivre la culture"} · ${name} · ${zoneLabel}`;
         const selection = { runId, zoneId, ...(run.state.campaign ? { campaign: true } : {}) };
         const href = `/arene/placard?view=game&run=${encodeURIComponent(runId)}${zoneId ? `&zone=${encodeURIComponent(zoneId)}` : ""}`;
         const varietyId = `${overviewId}-variety-${runId}`;
@@ -237,6 +238,25 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
           if (node) actions.current.set(runId, node);
           else actions.current.delete(runId);
         };
+        // A need already covered by an intervention must not retake priority.
+        const careFirst = Boolean(pilot && onOpenPilotage && notices.some(notice => notice.actionable || notice.kind === "blocked"));
+        const cultureText = action.button ?? "Suivre la culture";
+        const cultureClass = `${styles.control} ${!careFirst ? styles.open : ""}`;
+        const cultureAction = onOpen ? <button className={cultureClass} ref={setAction} type="button" aria-label={label}
+          data-culture-open data-culture-primary={!careFirst || undefined} onClick={() => onOpen(selection)}>
+          {cultureText} <ArrowRight size={17} aria-hidden="true" />
+        </button> : <Link className={cultureClass} ref={setAction} href={href} aria-label={label} data-culture-open data-culture-primary={!careFirst || undefined}>
+          {cultureText} <ArrowRight size={17} aria-hidden="true" />
+        </Link>;
+        const pilotAction = pilot && onOpenPilotage ? <button className={`${styles.control} ${styles.pilot} ${careFirst ? styles.open : ""}`}
+          type="button" data-culture-pilot data-culture-primary={careFirst || undefined}
+          ref={node => {
+            if (node) pilotActions.current.set(runId, node);
+            else pilotActions.current.delete(runId);
+          }}
+          aria-label={`Piloter les soins de ${name} · ${zoneLabel}`} onClick={() => onOpenPilotage(selection)}>
+          <KqPrintedArt kind="help-care" className={styles.pilotArt} sizes="24px" /> Piloter les soins
+        </button> : null;
         return <li key={runId}>
           <article className={styles.card} data-culture-overview-run={runId} data-zone={zoneId} data-rendezvous={action.kind}>
             <div className={styles.hero}>
@@ -254,26 +274,14 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
                 <div><strong>{action.title}</strong>{action.detail && <small>{action.detail}</small>}</div>
               </div>
             </div>
+            <div className={styles.actions}>
+              {careFirst ? <>{pilotAction}{cultureAction}</> : <>{cultureAction}{pilotAction}</>}
+            </div>
             {!!notices.length && <ul className={styles.status} aria-label={`Suivi de ${zoneLabel}`}>
               {notices.map(notice => <li key={notice.id} className={styles.care} data-culture-care={notice.kind}>
                 <notice.icon size={16} aria-hidden="true" /><span><strong>{notice.text}</strong>{notice.detail && <small>{notice.detail}</small>}</span>
               </li>)}
             </ul>}
-            <div className={styles.actions}>
-              {onOpen ? <button className={`${styles.control} ${styles.open}`} ref={setAction} type="button" aria-label={label} onClick={() => onOpen(selection)}>
-                Ouvrir la culture <ArrowRight size={17} aria-hidden="true" />
-              </button> : <Link className={`${styles.control} ${styles.open}`} ref={setAction} href={href} aria-label={label}>
-                Ouvrir la culture <ArrowRight size={17} aria-hidden="true" />
-              </Link>}
-              {pilot && onOpenPilotage && <button className={`${styles.control} ${styles.pilot}`} type="button" data-culture-pilot
-                ref={node => {
-                  if (node) pilotActions.current.set(runId, node);
-                  else pilotActions.current.delete(runId);
-                }}
-                aria-label={`Piloter les soins de ${name} · ${zoneLabel}`} onClick={() => onOpenPilotage(selection)}>
-                <KqPrintedArt kind="help-care" className={styles.pilotArt} sizes="24px" /> Piloter les soins
-              </button>}
-            </div>
             <div className={styles.reference}>
               <div className={styles.desktopCycle}>
                 <p>Cycle du lot</p>
