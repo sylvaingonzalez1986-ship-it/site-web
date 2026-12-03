@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/navigation/NavigationLink";
 import { notFound, permanentRedirect } from "next/navigation";
 import { BreadcrumbJsonLd, ProductJsonLd } from "@/components/JsonLd";
+import { ProductAromas } from "@/components/boutique/ProductAromas";
 import { ProductDetailActions } from "@/components/boutique/ProductDetailActions";
 import { ProductImageGallery } from "@/components/boutique/ProductImageGallery";
 import { ProductReviewAnchor } from "@/components/boutique/ProductReviewAnchor";
@@ -328,18 +329,25 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
                 </div>
               )}
 
-              <p className={styles.description}>
-                {product.description}
-              </p>
-
-              {tastingSummary ? <ProductTastingBadge summary={tastingSummary} /> : null}
-
+              <ProductAromas product={product} />
+              {product.category !== "fleurs" && (
+                <p className={styles.description}>{product.description}</p>
+              )}
+              {product.category !== "fleurs" && tastingSummary ? <ProductTastingBadge summary={tastingSummary} /> : null}
 
               <ProductDetailActions
                 product={product}
                 lowStockThresholdGrams={lowStockThresholdGrams}
                 shippingConfig={getShippingPricingConfig()}
+                afterOffer={product.category === "fleurs" && product.description?.trim() ? (
+                  <section aria-label="Profil de la fleur" data-product-profile-details className={styles.profileDetails}>
+                    <h2 className={styles.profileHeading}>Le profil en détail</h2>
+                    <p className={styles.description}>{product.description}</p>
+                  </section>
+                ) : null}
+                showDeliverySummary={product.category === "fleurs"}
               />
+              {product.category === "fleurs" && tastingSummary ? <ProductTastingBadge summary={tastingSummary} /> : null}
 
               <div className={styles.backLinks}>
                 {origin && <p className="w-full text-sm font-semibold">{[shopOriginLabel(origin), originProducerName].filter(Boolean).join(" · ")}</p>}

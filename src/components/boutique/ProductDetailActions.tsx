@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "@/components/navigation/NavigationLink";
 import { Plus } from "lucide-react";
@@ -26,6 +26,8 @@ type ProductDetailActionsProps = {
   product: Product;
   lowStockThresholdGrams?: number;
   shippingConfig?: ShippingPricingConfig;
+  afterOffer?: ReactNode;
+  showDeliverySummary?: boolean;
 };
 
 const deliveryOptions: { method: DeliveryMethod; label: string }[] = [
@@ -33,30 +35,52 @@ const deliveryOptions: { method: DeliveryMethod; label: string }[] = [
   { method: "home", label: "À domicile" },
 ];
 
-function ProductDeliveryEstimate({ subtotal, config }: { subtotal: number; config: ShippingPricingConfig }) {
+function ProductDeliveryEstimate({ subtotal, config, showSummary }: { subtotal: number; config: ShippingPricingConfig; showSummary: boolean }) {
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("relay");
+  const fees = deliveryOptions.map(option => ({
+    ...option,
+    fee: computeShippingFee({ method: option.method, subtotalAfterDiscount: subtotal, config }),
+  }));
+  const selectedFee = fees.find(option => option.method === deliveryMethod)?.fee ?? 0;
   return (
-    <details className={styles.delivery} data-product-delivery-estimate>
-      <summary>Frais et délai d’expédition</summary>
-      <p>Estimation pour cette sélection en France métropolitaine, avant remises et avantages au panier.</p>
-      <dl className={styles.deliveryOptions}>
-        {deliveryOptions.map(({ method, label }) => {
-          const fee = computeShippingFee({ method, subtotalAfterDiscount: subtotal, config });
-          return (
+    <div data-product-delivery-estimate>
+      {showSummary && (
+        <div className={styles.deliveryPreview} data-product-delivery-summary>
+          <div className={styles.deliveryHead}>
+            <div className={styles.deliveryChoice} role="group" aria-label="Mode utilisé pour l’estimation de livraison">
+              {fees.map(({ method, label, fee }) => (
+                <button type="button" className={styles.deliveryChoiceButton} key={method} aria-pressed={method === deliveryMethod} onClick={() => setDeliveryMethod(method)}>
+                  {label} · {fee === 0 ? "offert" : `+${formatPrice(fee)}`}
+                </button>
+              ))}
+            </div>
+            <output className={styles.estimate} aria-live="polite" aria-atomic="true">
+              <span>Total livré estimé</span> <strong>{formatPrice(subtotal + selectedFee)} TTC</strong>
+            </output>
+          </div>
+          <p>France métropolitaine. Le panier confirme le montant selon ton adresse et tes avantages.</p>
+        </div>
+      )}
+      <details className={styles.delivery}>
+        <summary>Frais et délai d’expédition</summary>
+        <p>Estimation pour cette sélection en France métropolitaine, avant remises et avantages au panier.</p>
+        {!showSummary && <dl className={styles.deliveryOptions}>
+          {fees.map(({ method, label, fee }) => (
             <div key={method}>
               <dt>{label}</dt>
               <dd><strong>{fee === 0 ? "Offert" : formatPrice(fee)}</strong></dd>
               <dd className={styles.deliveryTotal}>Total estimé {formatPrice(subtotal + fee)} TTC</dd>
             </div>
-          );
-        })}
-      </dl>
-      {config.freeShippingThresholdEur > 0 && (
-        <p>Point relais offert dès {formatPrice(config.freeShippingThresholdEur)} d’achats après remises.</p>
-      )}
-      <p>Expédition sous 3 jours ouvrés à titre indicatif après confirmation du paiement. Le transport s’ajoute à ce délai.</p>
-      <p>Le panier confirme les modes disponibles et le montant selon l’adresse et tes avantages.</p>
-      <Link href="/cgv#livraison">Conditions de livraison</Link>
-    </details>
+          ))}
+        </dl>}
+        {config.freeShippingThresholdEur > 0 && (
+          <p>Point relais offert dès {formatPrice(config.freeShippingThresholdEur)} d’achats après remises.</p>
+        )}
+        <p>Expédition sous 3 jours ouvrés à titre indicatif après confirmation du paiement. Le transport s’ajoute à ce délai.</p>
+        <p>Le panier confirme les modes disponibles et le montant selon l’adresse et tes avantages.</p>
+        <Link href="/cgv#livraison">Conditions de livraison</Link>
+      </details>
+    </div>
   );
 }
 
@@ -72,6 +96,8 @@ export function ProductDetailActions({
   product,
   lowStockThresholdGrams = 0,
   shippingConfig,
+  afterOffer,
+  showDeliverySummary = false,
 }: ProductDetailActionsProps) {
   const { addToCart, cartLoading } = useCart();
   const [qty, setQty] = useState(1);
@@ -195,13 +221,15 @@ export function ProductDetailActions({
         </button>
       </div>
 
-      {selection && shippingConfig && <ProductDeliveryEstimate subtotal={selection.amount} config={shippingConfig} />}
+      {selection && shippingConfig && <ProductDeliveryEstimate subtotal={selection.amount} config={shippingConfig} showSummary={showDeliverySummary} />}
 
       {inStock && product.category === "fleurs" && !product.isPack && !product.variantOptions?.length
         && typeof product.weightGrams === "number" && product.weightGrams > 0 ? <NotebookQuantityBonusPreview
           productId={product.id}
           grams={qty * product.weightGrams}
         /> : null}
+
+      {afterOffer}
 
       {analysisUrl ? (
         <>

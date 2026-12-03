@@ -105,3 +105,16 @@
   :global(body:has(input:focus, textarea:focus, select:focus)) .mobileAction { display: none; }
 }
 @media (max-height: 450px) { .mobileAction { display: none; } }
+
+.deliveryPreview { padding: .6rem .65rem; border: 1px solid var(--market-green, var(--teal)); background: var(--market-paper, var(--cream)); }
+.deliveryHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem .65rem; }
+.deliveryChoice { display: flex; flex-wrap: wrap; gap: .3rem; }
+.deliveryChoiceButton {
+  min-height: 44px; padding: .15rem .4rem; border: 1px solid var(--market-green, var(--teal));
+  color: var(--ink); background: transparent; font-size: .73rem; font-weight: 800;
+}
+.deliveryChoiceButton[aria-pressed="true"] { background: var(--market-green, var(--teal)); color: var(--market-paper, var(--cream)); }
+.deliveryChoiceButton:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.estimate { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .4rem; color: var(--ink); font-size: .8rem; }
+.estimate strong { font-size: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deliveryPreview p { margin-top: .35rem; font-size: .75rem; color: var(--charcoal); }

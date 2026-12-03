@@ -6,6 +6,7 @@ import photoStyles from "@/components/boutique/ProductPhoto.module.css";
 import { ProductImageCarousel } from "@/components/boutique/ProductImageCarousel";
 import { ProductImageZoom } from "@/components/boutique/ProductImageZoom";
 import { ProductCardActions } from "@/components/ProductCardActions";
+import { ProductAromas } from "@/components/boutique/ProductAromas";
 import { ProductCultureBadge } from "@/components/ProductCultureBadge";
 import { ShopProductLink } from "@/components/boutique/ShopProductLink";
 import { shopCardId, type ShopOrigin } from "@/lib/shop-origin";
@@ -198,7 +199,7 @@ export function ProductCard({
             </span>
           )}
         </div>
-        {compactMarket ? <>{producerInfo}{category}</> : <div className={styles.description}>{product.description}</div>}
+        {compactMarket ? <>{producerInfo}{category}<ProductAromas product={product} compact /></> : <div className={styles.description}>{product.description}</div>}
 
         {!compactMarket && tastingSummary && tastingEntry ? (
           <details data-ui-commerce="paper" data-ui-shape="panel" className={styles.tasting}>

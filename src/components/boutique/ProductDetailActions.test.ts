@@ -52,4 +52,17 @@ describe("ProductDetailActions server-rendered offer controls", () => {
     expect(html).not.toMatch(/99,00\s*€/u);
     expect(html).toContain("Aucune analyse de laboratoire publiée");
   });
+  it("shows a real shipping estimate after the add button and before the profile and analysis", () => {
+    const html = renderToStaticMarkup(createElement(ProductDetailActions, {
+      product: { ...product, variantOptions: undefined, price: 4, analysisPdf: "/analyses/lot.pdf" },
+      shippingConfig: { relayFeeEur: 4.9, homeFeeEur: 6.9, freeShippingThresholdEur: 89 },
+      showDeliverySummary: true,
+      afterOffer: createElement("h2", null, "Le profil en détail"),
+    }));
+    expect(html).toMatch(/Total livré estimé<\/span> <strong>8,90\s*€/u);
+    expect(html.indexOf("Ajouter au panier")).toBeLessThan(html.indexOf("Total livré estimé"));
+    expect(html.indexOf("Total livré estimé")).toBeLessThan(html.indexOf("Le profil en détail"));
+    expect(html.indexOf("Le profil en détail")).toBeLessThan(html.indexOf('/analyses/lot.pdf'));
+  });
+
 });
