@@ -100,7 +100,7 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
   } else if (controls("install-placement")) {
     hints.install = "Choisis une case libre pour tracer une zone, ou une zone existante pour y ajouter le matériel.";
   } else if (controls("install-first")) {
-    hints.install = "Le plan de départ place les trois zones. Pour choisir toi-même leurs emplacements, ouvre « Ajouter du matériel ». Place un filet du rayon Séchage sur une case libre, puis des bocaux du rayon Stockage sur une autre. Vérifie le devis avant de confirmer.";
+    hints.install = "Touche « Proposer un plan de départ » pour préparer une zone de culture, un filet de séchage et des bocaux. Tu verras le devis avant de décider.";
   } else if (warehouse?.getAttribute("data-sylvain-warehouse-draft") === "true") {
     hints.install = "Tu as un brouillon. Vérifie les zones, leur éclairage et le montant dans le devis avant d’enregistrer.";
   } else if (Number(warehouse?.getAttribute("data-sylvain-draft-zone-count")) > 0 && !achieved.includes("install")) {
@@ -109,7 +109,7 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
 
   if (controls("prepare-pack-open")) hints.prepare = "Tu as un pack prêt à ouvrir. Après avoir découvert tes cartes, choisis Terminer, puis reviens à ta préparation pour choisir un Buddie.";
   else if (controls("prepare-pack-welcome")) hints.prepare = "Récupère ton pack de bienvenue offert, puis ouvre-le pour ajouter tes premiers Buddies à ton album.";
-  else if (find("[data-empty-buddie-collection]")) hints.prepare = "Ta collection est vide. Découvre les Packs Buddies, puis reviens affecter une variété à ta zone.";
+  else if (find("[data-empty-buddie-collection]")) hints.prepare = "Il te faut un Buddie. Passe par les Packs Buddies pour ouvrir ton pack offert s’il est disponible, puis reviens à ta préparation.";
   else if (find("[data-culture-buddies][aria-busy=true]")) hints.prepare = "L’affectation est en cours d’enregistrement.";
   else if (controls("prepare-choice")) hints.prepare = "Choisis un Buddie disponible dans le carrousel de ta zone.";
   else if (controls("prepare-buddie")) hints.prepare = "Ouvre « Choisir » sur la zone à laquelle tu veux affecter une variété.";

@@ -1264,7 +1264,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
                         : <button type="button" className={styles.primary} disabled>{directPreparation ? "Préparer mes cultures" : "Lancer mes cultures"}</button>}
                 </div>;
 
-  const firstPlan = editing && !dirty && !placementCode && !fixtureTarget && !staleDraft && draft ? proposeFirstWarehousePlan(draft) : null;
+  const firstPlan = !dirty && !placementCode && !fixtureTarget && !staleDraft && draft ? proposeFirstWarehousePlan(draft) : null;
   const firstPreparationHref = warehouseCampaignHref(undefined, true);
   const firstPreparationAction = { ref: (node: HTMLElement | null) => { firstInstallationAction.current = node; },
     className: styles.primary, "data-warehouse-campaign-action": "start", "data-sylvain-target": "prepare-open" };
@@ -1706,8 +1706,8 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
                   <small id={`${id}-mode-arrangement-detail`}>Modifier le plan</small></span>
               </button>
             </div>}
-            {!centralPlacement && firstPlan && (editing || activeModule !== "irrigation") && <button type="button" className={board.control} data-primary data-warehouse-first-plan data-sylvain-target="install-first" disabled={locked || workInProgress} onClick={() => {
-              updateDraft(firstPlan); setSelectedId(firstPlan.zones[0].id); setError("");
+            {!centralPlacement && firstPlan && (editing || activeModule === "production") && <button type="button" className={board.control} data-primary data-warehouse-first-plan data-sylvain-target="install-first" disabled={locked || workInProgress} onClick={() => {
+              setMode(true); updateDraft(firstPlan); setSelectedId(firstPlan.zones[0].id); setError("");
               setRoom("culture"); setFloorModule("production"); setProductionView("selection");
               setNotice("1 m² éclairé, un filet et des bocaux. Tu peux déplacer le matériel, vérifier le devis ou annuler.");
               showDrawingPlan();

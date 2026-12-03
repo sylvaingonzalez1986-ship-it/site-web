@@ -44,7 +44,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   install: {
     title: "Aménager tes premières zones",
-    instruction: "Ouvre Aménager, puis « Ajouter du matériel ». Place un filet du rayon Séchage sur une case libre et des bocaux du rayon Stockage sur une autre.",
+    instruction: "Choisis le plan de départ si tu veux aller vite. Tu peux aussi aménager à la main. Rien n’est payé avant la confirmation du devis.",
     body: "Dans l’entrepôt vide, « Proposer un plan de départ » place une zone de culture avec support et lampe, une zone de séchage et une zone de stockage. Pour les aménager à la main, ouvre Aménager puis « Ajouter du matériel ». Au rayon Séchage, choisis un filet et place-le sur une case libre du plan. Rouvre « Ajouter du matériel », choisis des bocaux au rayon Stockage et place-les sur une autre case libre. Vérifie le devis et ton solde avant d’enregistrer le plan.",
     action: "Repérer l’aménagement", targets: ["install-confirm", "install-review", "install-placement", "install-lighting", "install-support", "install-first", "install-shop", "install-empty"], destination: WAREHOUSE,
   },
@@ -56,8 +56,8 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   supplies: {
     title: "Vérifier les stocks avant le semis",
-    instruction: "Dans le récapitulatif, ouvre « Doses avant le semis ».",
-    body: "Dans le récapitulatif du semis, ouvre « Doses avant le semis ». Regarde les quantités disponibles et les charges prévues. Les soins en culture dépendent des réserves disponibles au semis.",
+    instruction: "Vérifie le devis du semis. Ajouter des doses est facultatif.",
+    body: "Dans le récapitulatif du semis, ouvre « Doses avant le semis ». Regarde les quantités et les charges prévues. Tu peux semer sans intrants ; tes soins restent accessibles pendant la culture.",
     action: "Repérer le récapitulatif", targets: ["supplies", "supplies-open", "prepare-buddie", "prepare-open"], destination: CAMPAIGN,
   },
   launch: {
