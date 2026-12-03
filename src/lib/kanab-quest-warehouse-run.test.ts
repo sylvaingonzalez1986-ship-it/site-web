@@ -54,6 +54,24 @@ describe("physical warehouse through the shared culture", () => {
     expect(parseKqGameSave(encodeKqSave({ ...finish(game), harvestGrams: 250.1 }))).toBeNull();
   });
 
+  it("uses newly installed lighting only when the zone starts another cycle", () => {
+    const starter = createKqWarehouseStarter();
+    const zone = starter.zones[0];
+    const frozen = getKqWarehouseRunSnapshot(starter, 1, zone.id);
+    const first = startKqGame(300, { warehouse: frozen });
+    const saved = encodeKqSave(first);
+    const modified = getKqWarehouseQuote({ ...starter, zones: [{ ...zone, lightingCode: "SIM-LIGHT-02" }] }, starter).nextState;
+    const updated = getKqWarehouseRunSnapshot(modified, 2, zone.id);
+    const next = startKqGame(300, { warehouse: updated });
+    const resumed = parseKqGameSave(saved)!;
+    expect(resumed.energy).toEqual(first.energy);
+    expect(finish(resumed).harvestGrams).toEqual(finish(first).harvestGrams);
+    expect(resumed.warehouse?.zones[0].lightingCode).toBe(zone.lightingCode);
+    expect(next.warehouse?.zones[0].lightingCode).toBe("SIM-LIGHT-02");
+    expect(next.warehouse?.qualityBonus ?? 0).toBeGreaterThan(resumed.warehouse?.qualityBonus ?? 0);
+    expect(next.energy?.totalCents).not.toEqual(resumed.energy?.totalCents);
+  });
+
   it("keeps a failed room at zero and preserves the frozen operating costs", () => {
     const initial = startKqGame(300, { warehouse: room() });
     initial.care!.vitality = 1;

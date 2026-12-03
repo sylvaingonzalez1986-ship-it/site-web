@@ -176,8 +176,31 @@ try {
   assert(await page.$(footprint('second')+'[data-selected="true"]'),'The requested zone remains selected while the assignment is reviewed');await noMutation();await capture('buddies-390');
   const save='[data-warehouse-zone-save-buddie]';await page.waitForSelector(save);await page.click(save);await page.waitForFunction(()=>window.__snapshot.revision===2);const requests=await page.evaluate(()=>window.__requests);assert.equal(requests.length,1);assert.equal(requests[0].state.zones.find(zone=>zone.id==='second').buddieCode,'HH2026-003');assert.equal(requests[0].state.zones.find(zone=>zone.id==='starter').buddieCode,undefined);return {zoneId:'second',buddieCode:'HH2026-003',requests:1};
  });
- await run('active-zone-actions-locked',async()=>{
-  await visit('occupied');await openMenu('starter',true);for(const value of ['furnish','buddies','remove'])assert.equal(await page.$eval(action(value),node=>node.disabled),true,'Active zone locks '+value);assert.match(await page.$eval(menu,node=>node.innerText),/culture/i);await noMutation();await close();await openMenu('second',true);assert.equal(await page.$eval(action('furnish'),node=>node.disabled),false,'Other zones remain editable');await noMutation();return {lockedZone:'starter',freeZone:'second'};
+ await run('active-zone-equipment-next-cycle',async()=>{
+  await visit('occupied');
+  const initial=await page.evaluate(()=>structuredClone(window.__snapshot));
+  const chip='[data-grow-pick="starter"]';await page.$eval(chip,node=>node.scrollIntoView({block:'center',behavior:'instant'}));await page.tap(chip);
+  const zoneActions='[data-warehouse-context-action="zone-actions"]';
+  await page.waitForSelector(zoneActions,{visible:true});await page.tap(zoneActions);await page.waitForSelector(menu);
+  for(const value of ['dimensions','buddies','remove'])assert.equal(await page.$eval(action(value),node=>node.disabled),true,'Active zone locks '+value);
+  assert.match(await page.$eval(menu,node=>node.innerText),/bonus.*prochain cycle/i);
+  await page.click(action('furnish'));await page.waitForSelector(shop);
+  const choose=shop+' [data-warehouse-shop-choose="SIM-LIGHT-02"]';
+  await page.$eval(choose,node=>node.scrollIntoView({block:'center',behavior:'instant'}));await page.click(choose);
+  const target='[data-warehouse-build-target="starter"]';await page.waitForSelector(target);
+  assert.match(await page.$eval(target,node=>node.textContent),/prochain cycle/i);
+  await page.$eval(target,node=>node.scrollIntoView({block:'center',behavior:'instant'}));await page.click(target);
+  await settle();await noMutation();
+  const save=await page.waitForFunction(()=>[...document.querySelectorAll('[data-warehouse-action="save"]')].find(node=>node.checkVisibility()&&!node.disabled)||false);
+  assert.match(await page.$eval('body',node=>node.innerText),/bonus.*prochain cycle/i);
+  await save.asElement().click();await save.dispose();
+  await page.waitForFunction(()=>window.__snapshot.revision===2);
+  const saved=await page.evaluate(()=>({snapshot:window.__snapshot,requests:window.__requests}));
+  assert.deepEqual(saved.snapshot.activeRuns,initial.activeRuns);
+  assert.equal(saved.snapshot.state.zones.find(zone=>zone.id==='starter').lightingCode,'SIM-LIGHT-02');
+  assert.deepEqual(saved.snapshot.state.zones.find(zone=>zone.id==='second'),initial.state.zones.find(zone=>zone.id==='second'));
+  assert.equal(saved.requests.length,1);assert(saved.requests[0].expectedCostCents>0);
+  return {zoneId:'starter',priceCents:saved.requests[0].expectedCostCents,activeRunUnchanged:true};
  });
  const openRemoval=async()=>{await openMenu('starter',true);await page.click(action('remove'));await page.waitForSelector(removal);await page.waitForFunction(()=>window.__removalQuotes.length===1);await page.waitForFunction(()=>document.querySelector('[data-warehouse-remove-confirm]')?.disabled===false);await settle();};
  const resell=async value=>{const selector=removal+' input[type="radio"]';assert.equal(await page.$$eval(selector,nodes=>nodes.length),2,'Explicit keep/resale choices');const handles=await page.$$(selector);await handles[value?1:0].click();await settle();};

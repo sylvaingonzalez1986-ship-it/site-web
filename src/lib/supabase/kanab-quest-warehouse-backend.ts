@@ -115,9 +115,10 @@ function databaseError(message: string): never {
     ["warehouse_purchase_basis_unknown", "Le prix d’achat de ce matériel est inconnu. Garde-le en réserve.", 409],
     ["warehouse_resale_changed", "Le montant de reprise a changé. Consulte le nouveau devis avant de confirmer.", 409],
     ["warehouse_removal_invalid", "Cette suppression ne correspond plus au matériel de la zone. Actualise le devis.", 409],
-    ["warehouse_zone_busy", "Cette zone accueille une culture. Termine-la avant de modifier son aménagement.", 409],
+    ["warehouse_zone_busy", "Attends la récolte pour déplacer, redimensionner ou supprimer cette zone, ou changer son Buddie.", 409],
+    ["warehouse_equipment_in_cycle", "Une culture utilise encore ce lot de matériel. Attends la récolte avant de le diviser ou de le revendre.", 409],
     ["kq_buddie_not_owned", "Choisis un Buddie présent dans ta collection.", 400],
-    ["warehouse_zone_in_use", "Cette zone accueille une culture. Termine-la avant de modifier son aménagement.", 409],
+    ["warehouse_zone_in_use", "Attends la récolte pour déplacer, redimensionner ou supprimer cette zone, ou changer son Buddie.", 409],
     ["warehouse_buddie_not_owned", "Choisis un Buddie présent dans ta collection.", 400],
     ["warehouse_revision_changed", "Le plan a changé dans une autre fenêtre. Actualise l’entrepôt avant de confirmer.", 409],
     ["warehouse_floor_changed", "Les dimensions de l’entrepôt ont changé. Actualise le plan avant de confirmer.", 409],
@@ -431,8 +432,9 @@ export async function saveKqWarehouseLayout(input: {
   for (const run of current.activeRuns ?? []) {
     const before = current.state.zones.find(zone => zone.id === run.zoneId);
     const after = candidate.zones.find(zone => zone.id === run.zoneId);
-    if (!run.zoneId || !before || !after || airChangedFor(run.zoneId) || irrigationChangedFor(run.zoneId)
-      || JSON.stringify(cleanState({ ...current.state, zones: [before] }).zones[0]) !== JSON.stringify(cleanState({ ...candidate, zones: [after] }).zones[0])) databaseError("warehouse_zone_in_use");
+    // A planted lot uses its immutable launch snapshot, not the current layout.
+    if (!run.zoneId || !before || !after
+      || JSON.stringify(withoutKqProductionEquipment(before)) !== JSON.stringify(withoutKqProductionEquipment(after))) databaseError("warehouse_zone_in_use");
   }
   if (current.state.serviceZones !== undefined && candidate.serviceZones === undefined) databaseError("warehouse_service_plan_required");
   if (candidate.serviceZones === undefined && candidate.equipment.some(item => {

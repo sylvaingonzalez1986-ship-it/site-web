@@ -132,7 +132,8 @@ const modules = {
       if(window.__receipts[body.requestKey])return Response.json(window.__receipts[body.requestKey]);
       const snapshot=window.__snapshot;
       if((snapshot.activeRun&&!snapshot.activeRuns)||body.expectedRevision!==snapshot.revision)return Response.json({error:'Plan modifié. Actualise.'},{status:409});
-      if(snapshot.activeRuns?.some(run=>JSON.stringify(snapshot.state.zones.find(zone=>zone.id===run.zoneId))!==JSON.stringify(body.state.zones.find(zone=>zone.id===run.zoneId))))return Response.json({error:'Cette zone est en culture.'},{status:409});
+      const zoneIdentity=zone=>zone&&Object.fromEntries(Object.entries(zone).filter(([field])=>!['lightingCode','airCode','optionCodes'].includes(field)));
+      if(snapshot.activeRuns?.some(run=>JSON.stringify(zoneIdentity(snapshot.state.zones.find(zone=>zone.id===run.zoneId)))!==JSON.stringify(zoneIdentity(body.state.zones.find(zone=>zone.id===run.zoneId)))))return Response.json({error:'Cette zone est en culture.'},{status:409});
       const quote=getKqWarehouseQuote(body.state,snapshot.state);
       if(quote.totalCostCents!==body.expectedCostCents||quote.totalCostCents>snapshot.cashCents)return Response.json({error:'Devis invalide.'},{status:400});
       window.__snapshot={...snapshot,state:quote.nextState,cashCents:snapshot.cashCents-quote.totalCostCents,revision:snapshot.revision+1};
@@ -942,7 +943,7 @@ if(process.argv.includes('--preview')){
         assert.equal(await page.$eval('[data-warehouse-zone-settings] input',node=>node.disabled),true,'Occupied zone is immutable');
         assert.equal(await page.$eval('[data-warehouse-tool="move"]',node=>node.disabled),true,'Occupied zone cannot move');
         await clickAction('shop');
-        assert.equal(await page.$eval('[data-warehouse-shop-product][data-tier="premium"] button[data-warehouse-shop-choose]',node=>node.disabled),true,'The occupied zone cannot acquire replacement equipment');
+        assert.equal(await page.$eval('[data-warehouse-shop-product][data-tier="premium"] button[data-warehouse-shop-choose]',node=>node.disabled),false,'The occupied zone can prepare replacement equipment for the next cycle');
         await page.click('[data-warehouse-shop-category="storage"]');
         assert.equal(await page.$eval('[data-warehouse-shop-product][data-tier="premium"] button[data-warehouse-shop-choose]',node=>node.disabled),false,'Shared storage can expand while a culture is active');
         await page.click('[aria-label="Fermer la boutique"]');

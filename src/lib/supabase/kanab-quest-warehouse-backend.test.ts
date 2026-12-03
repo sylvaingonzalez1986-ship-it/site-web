@@ -490,6 +490,26 @@ describe("warehouse service boundary", () => {
     expect(args.p_next_state.zones[1].buddieCode).toBe("HH2026-002");
   });
 
+  it("installs a new lamp during an active crop without writing to that crop", async () => {
+    const activeRuns = [{ runId: "run", zoneId: starter.zones[0].id, buddieCode: "HH2026-001", stageIndex: 2, phase: "prepare", startedAt: "now" }];
+    const owned = { ...current(), activeRun: true, activeRuns, cultureEquipment: initializeKqWarehouseCondition(starter) };
+    const candidate = { ...starter, zones: starter.zones.map(zone => ({ ...zone, lightingCode: "SIM-LIGHT-02" })) };
+    const quote = getKqWarehouseQuote(candidate, starter);
+    const rpc = vi.fn().mockImplementation(async (name, args) => ({ error: null,
+      data: name === "rpc_kq_warehouse_receipt" ? null : name === "rpc_kq_warehouse_save_condition"
+        ? { ...owned, revision: 2, state: args.p_next_state, cultureEquipment: { version: 1, assets: args.p_next_assets } } : owned }));
+    const from = vi.fn();
+    createSupabaseServiceClient.mockReturnValue({ rpc, from });
+    const result = await saveKqWarehouseLayout({ userId, requestKey, expectedRevision: 1, state: candidate, expectedCostCents: quote.totalCostCents });
+    expect(result.state.zones[0].lightingCode).toBe("SIM-LIGHT-02");
+    expect(result.activeRuns).toEqual(activeRuns);
+    expect(from).not.toHaveBeenCalled();
+    const args = rpc.mock.calls.find(([name]) => name === "rpc_kq_warehouse_save_condition")![1];
+    const originalLamp = owned.cultureEquipment.assets.find(asset => asset.code === starter.zones[0].lightingCode)!;
+    expect(args.p_next_assets).toContainEqual({ ...originalLamp, zoneId: null });
+    expect(args.p_next_assets).toContainEqual(expect.objectContaining({ code: "SIM-LIGHT-02", zoneId: starter.zones[0].id, wearPercent: 0 }));
+  });
+
   it.each([{ active: false }, { buddieCode: "HH2026-002" }, { name: "Renommée" }])("rejects changes to an occupied zone before spending: %j", async change => {
     const rpc = vi.fn().mockImplementation(async name => ({ error: null, data: name === "rpc_kq_warehouse_receipt" ? null : { ...current(), activeRun: true,
       activeRuns: [{ runId: "run", zoneId: starter.zones[0].id, buddieCode: "HH2026-001", stageIndex: 0, phase: "planning", startedAt: "now" }] } }));
