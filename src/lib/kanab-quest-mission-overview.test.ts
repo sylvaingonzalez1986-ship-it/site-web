@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KQ_MISSION_DEFINITIONS, type KqMission, type KqMissionCode } from "./kanab-quest-missions";
-import { getKqMissionOverview, isKqMissionRewardUnavailable } from "./kanab-quest-mission-overview";
+import { getKqMissionOverview, getKqMissionSpotlight, isKqMissionRewardUnavailable } from "./kanab-quest-mission-overview";
 
 function mission(code: KqMissionCode, changes: Partial<KqMission> = {}): KqMission {
   const definition = KQ_MISSION_DEFINITIONS.find(item => item.code === code)!;
@@ -42,5 +42,22 @@ describe("mission overview", () => {
   });
   it("returns an empty overview for an empty server snapshot", () => {
     expect(overview([])).toEqual({ tracks: [], claimed: 0, ready: 0, unavailable: 0, total: 0 });
+  });
+});
+
+describe("priorité à l’arrivée", () => {
+  it("met une récompense prête devant un autre défi épinglé", () => {
+    const data = overview([mission("first-harvest"), mission("first-online-sale", { claimable: true, progress: 1 })]);
+    expect(getKqMissionSpotlight(data, "first-harvest")?.current?.code).toBe("first-online-sale");
+  });
+  it("conserve l’objectif épinglé tant qu’il est actif et qu’aucune récompense n’attend", () => {
+    const data = overview([mission("first-harvest"), mission("beautiful-flower")]);
+    expect(getKqMissionSpotlight(data)?.current?.code).toBe("first-harvest");
+    expect(getKqMissionSpotlight(data, "beautiful-flower")?.current?.code).toBe("beautiful-flower");
+  });
+  it("n’invente pas d’action pour une récompense indisponible ou une étape verrouillée", () => {
+    const data = overview([mission("first-harvest", { unlocked: false, claimable: true }), mission("beautiful-flower", { claimable: true, rewardAvailable: false })]);
+    expect(getKqMissionSpotlight(data, "beautiful-flower")).toBeNull();
+    expect(getKqMissionSpotlight(overview([]))).toBeNull();
   });
 });

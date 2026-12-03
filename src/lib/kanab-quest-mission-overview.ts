@@ -1,4 +1,4 @@
-import { KQ_MISSION_TRACKS, type KqMission, type KqMissionSnapshot } from "./kanab-quest-missions";
+import { KQ_MISSION_TRACKS, type KqMission, type KqMissionCode, type KqMissionSnapshot } from "./kanab-quest-missions";
 
 export function isKqMissionRewardUnavailable(mission: Pick<KqMission, "reward" | "rewardAvailable">, collectionActive: boolean) {
   const kind = mission.reward?.kind ?? "pack";
@@ -24,4 +24,13 @@ export function getKqMissionOverview(snapshot: KqMissionSnapshot) {
     unavailable: tracks.filter(track => track.state === "unavailable").length,
     total: snapshot.missions.length,
   };
+}
+
+/** Keep the player’s chosen goal when actionable, but surface earned rewards first. */
+export function getKqMissionSpotlight(overview: ReturnType<typeof getKqMissionOverview>, pinned?: KqMissionCode | null) {
+  const relevant = overview.tracks.filter(item => item.state === "ready" || item.state === "active");
+  return relevant.find(item => item.state === "ready" && item.current?.code === pinned)
+    ?? relevant.find(item => item.state === "ready")
+    ?? relevant.find(item => item.current?.code === pinned)
+    ?? relevant[0] ?? null;
 }

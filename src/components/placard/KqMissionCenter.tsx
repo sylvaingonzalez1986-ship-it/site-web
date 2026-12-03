@@ -12,8 +12,8 @@ import { KqSupportPackOpening, requestKqSupportPackOpening, type KqOpenedSupport
 import { KqAllocationBar, KqProgressMeter } from "./KqVisuals";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
 import { KqChapterHeading } from "./KqChapterHeading";
-import { KqMissionFocusNotice, KqMissionPinButton } from "./KqPinnedMission";
-import { getKqMissionOverview, isKqMissionRewardUnavailable as isRewardUnavailable } from "@/lib/kanab-quest-mission-overview";
+import { KqMissionFocusNotice, KqMissionPinButton, useKqPinnedMissionCode } from "./KqPinnedMission";
+import { getKqMissionOverview, getKqMissionSpotlight, isKqMissionRewardUnavailable as isRewardUnavailable } from "@/lib/kanab-quest-mission-overview";
 import { KqMissionRewardArtwork as RewardArtwork } from "./KqMissionRewardArtwork";
 import { KqMissionProgression } from "./KqMissionProgression";
 
@@ -42,8 +42,9 @@ function missionReward(mission: { reward?: KqMissionReward; cardCount: number })
 
 export function KqMissionCenter({ onOpen, initialSection = "challenges", initialTrack = "all", focusInitialTrack = false }: { onOpen: (view: KqMissionDestination, missionCode?: KqMissionCode) => void; initialSection?: "community" | "challenges"; initialTrack?: KqMissionTrack | "all"; focusInitialTrack?: boolean }) {
   const api = useKqTutorialApi();
+  const pinnedCode = useKqPinnedMissionCode();
   const [section, setSection] = useState(initialSection);
-  const [selectedTrack, setSelectedTrack] = useState<KqMissionTrack | "all" | "ready">(initialTrack);
+  const [selectedTrack, setSelectedTrack] = useState<KqMissionTrack | "all" | "ready" | "focus">(initialTrack === "all" && !api.isTutorial ? "focus" : initialTrack);
   const [data, setData] = useState<KqMissionSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -173,8 +174,11 @@ export function KqMissionCenter({ onOpen, initialSection = "challenges", initial
   const ready = overview?.ready ?? 0;
   const unavailable = overview?.unavailable ?? 0;
   const total = overview?.total ?? 0;
-  const visibleTracks = overview?.tracks.filter(item => selectedTrack === "all" || (selectedTrack === "ready" ? item.state === "ready" : item.track === selectedTrack)) ?? [];
+  const spotlight = overview ? getKqMissionSpotlight(overview, pinnedCode) : null;
+  const focused = selectedTrack === "focus" && spotlight !== null;
+  const visibleTracks = focused ? [spotlight] : overview?.tracks.filter(item => selectedTrack === "all" || selectedTrack === "focus" || (selectedTrack === "ready" ? item.state === "ready" : item.track === selectedTrack)) ?? [];
   const progression = isKqMissionProgression(data?.progression) ? data.progression : null;
+  const levelRewardsReady = progression?.rewards.filter(item => item.claimable && !item.claimed && !isRewardUnavailable(item, data?.collectionActive === true)).length ?? 0;
   const availableMissions = [...(data?.missions ?? []), ...(progression?.rewards ?? [])].filter((mission) => mission.packAvailable && mission.entitlementId && !openedEntitlements.includes(mission.entitlementId));
   const availablePacks = availableMissions.length;
   const nextPack = availableMissions[0];
@@ -197,20 +201,6 @@ export function KqMissionCenter({ onOpen, initialSection = "challenges", initial
     <KqChapterHeading title="Mes défis" level={1} compact />
     <nav className={styles.sections} aria-label="Parcours des missions"><button type="button" aria-pressed={section === "challenges"} onClick={() => setSection("challenges")}><Trophy size={18} aria-hidden="true" />Mes défis{availablePacks > 0 ? <span>{availablePacks} pack{availablePacks > 1 ? "s" : ""}</span> : null}</button><button type="button" aria-pressed={section === "community"} onClick={() => setSection("community")}><Users size={18} aria-hidden="true" />Communauté</button></nav>
     {section === "community" ? <><CommunityMissionWelcome /><CommunityMissionsBoard /></> : <>
-    {progression ? <KqMissionProgression progression={progression} disabled={loading || busy !== null || opening || !!error}
-      stale={!!error} busy={busy} onClaim={item => void claim(item)}
-      onOpenPack={item => { if (item.entitlementId) void openPack({ entitlementId: item.entitlementId, cardCount: item.cardCount, code: item.code }); }} />
-      : data && !api.isTutorial ? <p className={styles.unavailable} data-progression-unavailable>Niveau et XP indisponibles. Tes défis restent accessibles.</p> : null}
-    {overview ? <p className={styles.summary} data-mission-summary>{claimed} / {total} étapes accomplies{ready > 0 ? <> · <strong>{ready} récompense{ready > 1 ? "s" : ""} prête{ready > 1 ? "s" : ""}</strong></> : null}{unavailable > 0 ? <> · {unavailable} récompense{unavailable > 1 ? "s" : ""} temporairement indisponible{unavailable > 1 ? "s" : ""}</> : null}{error ? " · Dernier état connu" : null}</p> : null}
-    <div className={styles.toolbar}>
-      <label className={styles.trackFilter}><select ref={trackFilter} aria-label="Filtrer les parcours" value={selectedTrack} disabled={!data} onChange={event => setSelectedTrack(event.target.value as typeof selectedTrack)}>
-        <option value="all">Tous les parcours</option>
-        <option value="ready">Récompenses prêtes{overview ? ` (${ready})` : ""}</option>
-        {KQ_MISSION_TRACKS.map(track => <option key={track} value={track}>{TRACK_TITLES[track]}</option>)}
-      </select><ChevronDown size={18} aria-hidden="true" /></label>
-      <button type="button" aria-label={loading ? "Actualisation des objectifs" : "Actualiser les objectifs"} disabled={loading || busy !== null || opening} onClick={() => void refresh()}><RefreshCw size={18} aria-hidden="true" /></button>
-    </div>
-    <KqMissionFocusNotice />
     {error ? <div className={styles.error} role="alert"><p>{error}</p>{signedOut ? <Link href="/compte/connexion?next=%2Farene%2Fplacard%3Fview%3Dmissions">Me connecter</Link> : <button type="button" disabled={loading || busy !== null} onClick={() => void refresh()}>Réessayer</button>}</div> : null}
     {nextPack?.entitlementId && !(receiptPack && !rewardOpened) ? <div className={styles.packs} data-mission-packs><button type="button" disabled={opening || busy !== null || loading || !!error} onClick={() => void openPack({ entitlementId: nextPack.entitlementId!, cardCount: nextPack.cardCount, code: nextPack.code })}><Gift size={19} aria-hidden="true" />{availablePacks} pack{availablePacks > 1 ? "s" : ""} de mission à ouvrir<ArrowRight size={18} aria-hidden="true" /></button></div> : null}
     {reward && receivedReward ? <section className={styles.receipt} aria-label="Ta récompense et la suite" data-mission-receipt data-receipt-fresh={reward.replayed === false || undefined}>
@@ -233,11 +223,22 @@ export function KqMissionCenter({ onOpen, initialSection = "challenges", initial
           <button type="button" disabled={loading || busy !== null || opening} onClick={() => void refresh()}><RefreshCw size={17} aria-hidden="true" />Actualiser mes objectifs</button></>}
       </div>}
     </section> : null}
+    {overview ? <p className={styles.summary} data-mission-summary>{claimed} / {total} étapes accomplies{ready > 0 ? <> · <strong>{ready} récompense{ready > 1 ? "s" : ""} prête{ready > 1 ? "s" : ""}</strong></> : null}{unavailable > 0 ? <> · {unavailable} récompense{unavailable > 1 ? "s" : ""} temporairement indisponible{unavailable > 1 ? "s" : ""}</> : null}{error ? " · Dernier état connu" : null}</p> : null}
+    <div className={styles.toolbar}>
+      <label className={styles.trackFilter}><select ref={trackFilter} aria-label="Filtrer les parcours" value={selectedTrack} disabled={!data} onChange={event => setSelectedTrack(event.target.value as typeof selectedTrack)}>
+        {!api.isTutorial ? <option value="focus">À faire maintenant</option> : null}
+        <option value="all">Tous les parcours</option>
+        <option value="ready">Récompenses prêtes{overview ? ` (${ready})` : ""}</option>
+        {KQ_MISSION_TRACKS.map(track => <option key={track} value={track}>{TRACK_TITLES[track]}</option>)}
+      </select><ChevronDown size={18} aria-hidden="true" /></label>
+      <button type="button" aria-label={loading ? "Actualisation des objectifs" : "Actualiser les objectifs"} disabled={loading || busy !== null || opening} onClick={() => void refresh()}><RefreshCw size={18} aria-hidden="true" /></button>
+    </div>
     {loading && !data ? <p role="status" className={styles.loading}>On retrouve ta progression…</p> : null}
     {data ? <>
       {!data.collectionActive ? <p className={styles.error}>Les cartes et packs Botte du Chanvrier sont momentanément indisponibles. Tu peux toujours récupérer l’argent du jeu ; toute ta progression est conservée.</p> : null}
       {total === 0 ? <p className={styles.empty} data-mission-empty>Aucun défi disponible. Actualise tes objectifs.</p> : visibleTracks.length === 0 ? <div className={styles.empty} data-mission-empty-filter><p>{selectedTrack === "ready" ? "Aucune récompense prête à récupérer." : "Aucun défi disponible dans ce parcours."}</p><button type="button" onClick={chooseAnotherTrack}>Voir tous les parcours</button></div> : null}
-      <div className={styles.tracks}>
+      {focused ? <p className={styles.spotlightLabel} data-mission-spotlight>{error ? "Dernier défi connu" : spotlight.state === "ready" ? "Récompense à récupérer" : spotlight.current?.code === pinnedCode ? "Ton objectif épinglé" : "Un défi à poursuivre"}</p> : null}
+      <div className={styles.tracks} data-mission-focused={focused || undefined}>
         {visibleTracks.map(({ track, missions, current, state }) => {
           const title = TRACK_TITLES[track];
           const copy = current ? KQ_MISSION_COPY[current.code] : null;
@@ -248,14 +249,15 @@ export function KqMissionCenter({ onOpen, initialSection = "challenges", initial
             <div className={styles.body}>
               {current && copy && currentReward ? <>
                 <div className={styles.stepHeading}><span className={styles.eyebrow}>Étape {current.step} / {missions.length}</span><span className={styles.difficulty} data-level={copy.difficulty}>{typeof current.xp === "number" ? `+${current.xp} XP` : KQ_MISSION_DIFFICULTIES[copy.difficulty]}</span></div>
-                <h2 ref={track === initialTrack ? entryHeading : undefined} tabIndex={-1}>{copy.title}</h2><p className={styles.description}>{copy.description}</p>
-                {state === "locked" ? <p className={styles.unavailable}>Étape verrouillée. Récupère la récompense précédente pour la débloquer.</p> : current.claimable ? <span className={styles.reached}><Check size={16} aria-hidden="true" />{rewardUnavailable ? "Objectif atteint · récompense indisponible" : "Récompense prête à récupérer"}</span> : null}
+                <h2 ref={track === initialTrack ? entryHeading : undefined} tabIndex={-1}>{copy.title}</h2>
+                {state === "locked" ? <p className={styles.unavailable}>Étape verrouillée. Récupère la récompense précédente pour la débloquer.</p> : current.claimable ? <span className={styles.reached}><Check size={16} aria-hidden="true" />{rewardUnavailable ? "Objectif atteint · récompense indisponible" : `À récupérer · ${getKqMissionRewardLabel(currentReward)}`}</span> : null}
+                {state === "locked" ? null : current.claimable ? <button type="button" data-mission-claim={current.code} className={styles.claim} disabled={rewardUnavailable || busy !== null || loading || opening || !!error} onClick={() => void claim(current)}><Gift size={18} aria-hidden="true" />{busy === current.code ? "Récupération…" : currentReward.kind === "pack" ? "Récupérer mon pack" : currentReward.kind === "card" ? "Récupérer ma carte" : "Récupérer ma récompense"}</button>
+                  : <button type="button" className={styles.action} disabled={busy !== null || opening || loading || !!error} onClick={() => onOpen(copy.destination, current.code)}>{copy.action}<ArrowRight size={18} aria-hidden="true" /></button>}
+                <p className={styles.description}>{copy.description}</p>
                 <div className={styles.missionMeter}><KqProgressMeter label={copy.progressLabel} value={current.progress} max={current.target}
                   valueLabel={`${current.progress.toLocaleString("fr-FR")} / ${current.target.toLocaleString("fr-FR")}`}
                   tone={current.claimable ? "gold" : "teal"} /></div>
                 <div className={styles.reward} data-kind={currentReward.kind}><RewardArtwork reward={currentReward} /><span><small>{current.claimable ? "Récompense" : "À gagner"}</small><strong>{getKqMissionRewardLabel(currentReward)}</strong></span></div>
-                {state === "locked" ? null : current.claimable ? <button type="button" data-mission-claim={current.code} className={styles.claim} disabled={rewardUnavailable || busy !== null || loading || opening || !!error} onClick={() => void claim(current)}><Gift size={18} aria-hidden="true" />{busy === current.code ? "Récupération…" : currentReward.kind === "pack" ? "Récupérer mon pack" : currentReward.kind === "card" ? "Récupérer ma carte" : "Récupérer ma récompense"}</button>
-                  : <button type="button" className={styles.action} disabled={busy !== null || opening} onClick={() => onOpen(copy.destination, current.code)}>{copy.action}<ArrowRight size={18} aria-hidden="true" /></button>}
                 <KqMissionPinButton mission={current} disabled={busy !== null || opening || loading || !!error} />
                 {current.claimable && rewardUnavailable ? <p className={styles.unavailable}>Récompense temporairement indisponible. Ton objectif reste enregistré.</p> : null}
               </> : <div className={styles.complete}><Trophy size={38} aria-hidden="true" /><h2 ref={track === initialTrack ? entryHeading : undefined} tabIndex={-1}>Parcours terminé !</h2><p>Tu as remporté toutes les récompenses de ce parcours.</p></div>}
@@ -270,6 +272,14 @@ export function KqMissionCenter({ onOpen, initialSection = "challenges", initial
           </section>;
         })}
       </div>
+      {focused ? <div className={styles.empty}><button data-mission-all type="button" onClick={chooseAnotherTrack}>Voir tous les parcours<ArrowRight size={17} aria-hidden="true" /></button></div> : null}
+      <KqMissionFocusNotice />
+      {progression ? <details data-mission-level-details className={styles.levelDetails} open={levelRewardsReady > 0 || undefined}>
+        <summary>Niveau {progression.level}{levelRewardsReady ? ` · ${levelRewardsReady} récompense${levelRewardsReady > 1 ? "s" : ""} à récupérer` : " · Expérience et récompenses"}<ChevronDown size={18} aria-hidden="true" /></summary>
+        <KqMissionProgression progression={progression} disabled={loading || busy !== null || opening || !!error}
+      stale={!!error} busy={busy} onClaim={item => void claim(item)}
+      onOpenPack={item => { if (item.entitlementId) void openPack({ entitlementId: item.entitlementId, cardCount: item.cardCount, code: item.code }); }} />
+      </details> : data && !api.isTutorial ? <p className={styles.unavailable} data-progression-unavailable>Niveau et XP indisponibles. Tes défis restent accessibles.</p> : null}
       <footer className={styles.footer}>
         <details data-mission-overview><summary>Bilan des défis<ChevronDown size={18} aria-hidden="true" /></summary>
           <section className={styles.overview} aria-label="Progression de tes défis">

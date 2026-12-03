@@ -36,6 +36,10 @@ export function KqMissionFocusProvider({ ownerId, children }: { ownerId?: string
   return <FocusContext value={{ ...state, choose }}>{children}</FocusContext>;
 }
 
+export function useKqPinnedMissionCode() {
+  return useContext(FocusContext)?.code ?? null;
+}
+
 export function KqMissionPinButton({ mission, disabled = false }: { mission: KqMission; disabled?: boolean }) {
   const focus = useContext(FocusContext), api = useKqTutorialApi();
   if (!focus || api.isTutorial || mission.claimed || !mission.unlocked) return null;
