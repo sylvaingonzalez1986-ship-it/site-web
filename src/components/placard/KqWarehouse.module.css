@@ -389,3 +389,12 @@
 .workshopTabs > button:focus-visible { outline: 3px solid #087b70; outline-offset: 4px; }
 .workshopTabs > button:disabled { opacity: .65; cursor: wait; }
 @media (max-width: 420px) { .workshopTabs { gap: 8px; } .workshopTabs > button { gap: 7px; padding: 12px; } .workshopTabs svg { width: 16px; } }
+
+.zoneEquipment, .zoneCareShortcut { min-width: 0; display: grid; gap: .45rem; }
+.zoneEquipment { border-top: 1px solid var(--line, #17292340); padding-top: .5rem; }
+.zoneEquipment h4, .zoneEquipment dl, .zoneEquipment dd, .zoneCareShortcut p { margin: 0; }
+.zoneEquipment dl > div { display: grid; grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 2fr); gap: .45rem; padding: .3rem 0; border-bottom: 1px solid var(--line, #17292340); font-size: .79rem; }
+.zoneEquipment dt { font-weight: 700; }
+.zoneEquipment dd { overflow-wrap: anywhere; }
+.zoneEquipment dd small { display: block; font-size: .74rem; }
+.zoneEquipment button, .zoneCareShortcut button { width: 100%; min-height: 44px; justify-content: center; }

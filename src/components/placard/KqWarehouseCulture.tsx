@@ -8,12 +8,15 @@ import { KQ_BUDDIES, KQ_STAGES } from "@/lib/kanab-quest-game";
 import { getBuddieArtwork } from "@/lib/buddie-artwork";
 import { getKqBuddieRotationRemaining, type KqBuddieRotation } from "@/lib/kanab-quest-buddie-rotation";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
-import { getKqWarehouseZoneQuote, type KqWarehouseState, type KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
+import { getKqWarehouseZoneQuote, KQ_WAREHOUSE_UNLIT_CODE, type KqWarehouseState, type KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
 import { applyKqBuddieYield, getKqBuddieCultivationProfile, KQ_CULTIVATION_EVENTS } from "@/lib/kanab-quest-buddie-cultivation";
 import type { KqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import type { KqWarehouseCondition } from "@/lib/kanab-quest-warehouse-condition";
 import { getKqWarehouseStationCoverage } from "@/lib/kanab-quest-warehouse-stations";
 import { getKqWarehouseAirCoverage } from "@/lib/kanab-quest-warehouse-air";
+import { getKqWarehouseDevice, KQ_WAREHOUSE_TIERS } from "@/lib/kanab-quest-warehouse-catalog";
+import { getKqWarehouseOption, KQ_WAREHOUSE_OPTION_FAMILIES } from "@/lib/kanab-quest-warehouse-options";
+import type { KqWarehouseCareNeed, KqWarehouseIrrigationNetwork } from "@/lib/kanab-quest-warehouse-care";
 import styles from "./KqWarehouse.module.css";
 import { KqPrintedArt } from "./KqPrintedArt";
 import type { KqProductionReservation } from "@/lib/kanab-quest-production-reservation";
@@ -30,7 +33,64 @@ export function warehouseCultureStage(run: KqWarehouseCultureSummary) {
   return KQ_STAGES[run.stageIndex]?.replace("Séchage & affinage", "Séchage") ?? "En cours";
 }
 
-export function KqWarehouseCulture({ zone, state, zoneIdentity, run, runs, buddies, disabled, dirty, legacy, onReviewPlan, onManage, onEquipment, completedRunId, previewBuddieCode, condition, productionReservation, prepareAction, showBuddieDock }: {
+const tierLabel = (tier: (typeof KQ_WAREHOUSE_TIERS)[number]["code"]) =>
+  KQ_WAREHOUSE_TIERS.find(level => level.code === tier)?.label;
+
+export function KqZoneInstalledEquipment({ state, zoneId, network, onAir }: {
+  state: KqWarehouseState; zoneId: string; network?: KqWarehouseIrrigationNetwork; onAir?: () => void;
+}) {
+  const zone = state.zones.find(item => item.id === zoneId);
+  if (!zone) return <p>Matériel au devis, pas encore installé.</p>;
+  const light = getKqWarehouseDevice(zone.lightingCode);
+  const air = getKqWarehouseAirCoverage(state);
+  const coverage = air?.zones[zoneId];
+  const airCodes = Array.from(new Set(air
+    ? air.cells.flatMap(cell => cell.zoneId === zoneId && cell.code ? [cell.code] : [])
+    : [zone.airCode]));
+  const airModels = airCodes.flatMap(code => {
+    const device = getKqWarehouseDevice(code);
+    return device ? [`${device.name} · ${tierLabel(device.tier)}`] : [];
+  });
+  const link = network?.zones.find(item => item.zoneId === zoneId);
+  const station = network?.stations.find(item => item.stationId === link?.stationId);
+  const options = (zone.optionCodes ?? []).flatMap(code => {
+    const option = getKqWarehouseOption(code);
+    return option && option.family !== "water" ? [option] : [];
+  });
+  return <section className={styles.zoneEquipment} aria-label="Matériel installé" data-culture-zone-equipment={zoneId}>
+    <h4>Matériel installé</h4>
+    <dl>
+      <div><dt>Éclairage</dt><dd>{light ? `${light.name} · ${tierLabel(light.tier)}` : zone.lightingCode === KQ_WAREHOUSE_UNLIT_CODE ? "Non installé" : "Modèle indisponible"}</dd></div>
+      <div><dt>Ventilation</dt><dd>{coverage ? `${coverage.coveredAreaM2} / ${coverage.areaM2} m² desservis`
+        : airModels.length ? "Extracteur de la zone" : "Aucun extracteur identifié"}
+        {airModels.length > 0 && <small>{airModels.join(" ; ")}</small>}</dd></div>
+      <div><dt>Irrigation</dt><dd>{!network ? "Raccordement non vérifié" : link?.status === "connected" && station
+        ? station.status === "unpowered" ? "Centrale raccordée, hors tension" : "Centrale raccordée"
+        : "Manuelle · pas de centrale raccordée"}</dd></div>
+      {options.map(option => <div key={option.code}><dt>{KQ_WAREHOUSE_OPTION_FAMILIES.find(item => item.code === option.family)?.label}</dt>
+        <dd>{option.name}<small>Gamme : {tierLabel(option.tier)}</small></dd></div>)}
+    </dl>
+    {onAir && coverage && <button className={styles.secondary} type="button" onClick={onAir}>Voir le flux d’air</button>}
+  </section>;
+}
+
+export function KqZoneCareShortcut({ run, need, onCare }: {
+  run?: KqWarehouseCultureSummary; need?: KqWarehouseCareNeed; onCare?: (action: "water" | "nutrition" | "details") => void;
+}) {
+  if (!run) return null;
+  const action = need?.pending || need?.status === "excess" ? "details"
+    : need?.status === "care" ? "water" : need?.nutritionStatus === "due" ? "nutrition" : "details";
+  const status = need?.pending ? "Soin déjà prévu"
+    : need?.status === "excess" ? "Drainage à vérifier"
+      : action === "water" ? "Arrosage à prévoir" : action === "nutrition" ? "Apport à prévoir" : null;
+  return <div className={styles.zoneCareShortcut} data-culture-zone-status>
+    <p><strong>{warehouseCultureStage(run)}</strong>{status ? ` · ${status}` : ""}</p>
+    {onCare && <button type="button" className={status && action !== "details" ? styles.primary : styles.secondary}
+      onClick={() => onCare(action)}>{action === "water" ? "Arroser" : action === "nutrition" ? "Préparer un apport" : "Voir les soins"}</button>}
+  </div>;
+}
+
+export function KqWarehouseCulture({ zone, state, zoneIdentity, run, runs, buddies, disabled, dirty, legacy, onReviewPlan, onManage, onEquipment, completedRunId, previewBuddieCode, condition, productionReservation, prepareAction, showBuddieDock, installedState, network, need, onCare, onAir }: {
   state: KqWarehouseState; zone: KqWarehouseZone; run?: KqWarehouseCultureSummary; runs: KqWarehouseCultureSummary[];
   zoneIdentity: KqZoneIdentity | null;
   buddies: KqWarehouseBuddies | null; disabled: boolean; dirty: boolean; legacy: boolean;
@@ -41,12 +101,18 @@ export function KqWarehouseCulture({ zone, state, zoneIdentity, run, runs, buddi
   productionReservation?: KqProductionReservation | null;
   prepareAction?: ReactNode;
   showBuddieDock?: boolean;
+  installedState: KqWarehouseState;
+  network?: KqWarehouseIrrigationNetwork;
+  need?: KqWarehouseCareNeed;
+  onCare?: (action: "water" | "nutrition" | "details") => void;
+  onAir?: () => void;
 }) {
   const air = state.airPlacements ? getKqWarehouseAirCoverage(state)?.zones[zone.id] : undefined;
   const quote = getKqWarehouseZoneQuote(zone, 2, condition, air, getKqWarehouseStationCoverage(state)?.zones[zone.id], 1);
   if (productionReservation?.zoneId === zone.id) return <div className={styles.culturePanel} data-warehouse-production-zone={zone.id}>
     <KqPrintedArt kind="staff-production" sizes="320px" />
     <div className={styles.cultureIdentity}><small>{zoneIdentity?.label} · {zone.width * zone.height} m²</small><h3>Production autonome</h3></div>
+    <KqZoneInstalledEquipment state={installedState} zoneId={zone.id} network={network} onAir={onAir} />
     <p className={styles.help}>{productionReservation.enabled ? "Cette zone est gérée par le personnel." : "Circuit en pause : la zone reste réservée aux lots ou tâches à terminer."} Elle ne participe pas aux campagnes ni aux concours.</p>
     <div className={styles.cultureCosts}><span>Potentiel matériel / cycle<strong>{quote.estimatedHarvestGrams.toLocaleString("fr-FR")} g</strong></span><span>Charges / cycle<strong>{formatKqCash(quote.operatingCostCents)}</strong></span></div>
     <p className={styles.help}>Bonus qualité du matériel : +{quote.qualityBonus} pts. La récolte dépend aussi de la compétence du salarié.{dirty ? " Aperçu du devis, avant installation." : ""}</p>
@@ -61,10 +127,11 @@ export function KqWarehouseCulture({ zone, state, zoneIdentity, run, runs, buddi
   const artwork = buddie ? getBuddieArtwork(buddie.code) : "";
   const identity = <div className={styles.cultureIdentity}><small><b className={styles.zoneNumber} style={{ background: zoneIdentity?.color }} aria-label={zoneIdentity?.label ?? "Zone"} data-zone-number={zoneIdentity?.number}>{zoneIdentity?.number ?? "Zone"}</b> · {zone.width * zone.height} m²</small><h3>{buddie?.name ?? "Choisis ton Buddie"}</h3></div>;
   return <div className={styles.culturePanel} data-warehouse-culture={zone.id}>
-    {prepareAction && <>{identity}{prepareAction}</>}
-    <div className={styles.culturePortrait}>{artwork ? <Image src={artwork} alt={buddie!.name} width={320} height={240} /> : <Sprout size={48} />}<span>{run ? warehouseCultureStage(run) : "À préparer"}</span></div>
-    {!prepareAction && identity}
-    {air && <p className={styles.help}>Extraction · {air.coveredAreaM2} m² desservis sur {air.areaM2} m²</p>}
+    {identity}
+    <KqZoneCareShortcut run={run} need={need} onCare={onCare} />
+    {prepareAction}
+    <KqZoneInstalledEquipment state={installedState} zoneId={zone.id} network={network} onAir={onAir} />
+    <div className={styles.culturePortrait}>{artwork ? <Image src={artwork} alt={buddie!.name} width={320} height={240} /> : <Sprout size={48} />}{!run && <span>{zone.active ? "À préparer" : "En pause"}</span>}</div>
     {profile && <div className={styles.buddieProfile} data-warehouse-buddie-profile={profile.buddieCode}>
       <dl><div><dt>Rendement estimé</dt><dd>{(applyKqBuddieYield(quote.estimatedHarvestGrams, profile) / quote.areaM2).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g/m²</dd></div><div><dt>CBD potentiel</dt><dd>{profile.cannabinoidTargets.cbd.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %</dd></div><div><dt>Terpènes potentiels</dt><dd>{profile.terpenePotentialPercent.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %</dd></div></dl>
       <small>{profile.terpeneNotes.join(" · ")} · simulation{previewBuddieCode ? " · Choisis sa zone sur le plan" : ""}</small>

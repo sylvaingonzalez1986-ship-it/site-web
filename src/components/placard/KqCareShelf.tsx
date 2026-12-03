@@ -18,6 +18,7 @@ export type KqCareShelfProduct = {
   name: string;
   family: CareShelfFamily;
   stockLabel: string;
+  method?: string;
   available: boolean;
   shape?: "bottle" | "jug" | "bag" | "box" | "sachet";
 };
@@ -258,6 +259,7 @@ export function KqCareShelf({ products, selectedProductId, onSelect, onUnavailab
               <span className={styles.art}><ProductSilhouette product={product} /></span>
               <span className={styles.name}>{product.name}</span>
               <span className={styles.stock}>{product.stockLabel}</span>
+              {product.method && <span className={styles.productMethod}>{product.method}</span>}
             </button>)}
           </div>
         </div>

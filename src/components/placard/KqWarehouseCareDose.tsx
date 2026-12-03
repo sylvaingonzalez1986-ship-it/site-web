@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { KQ_BUDDIES } from "@/lib/kanab-quest-game";
-import { KQ_WAREHOUSE_MANUAL_DOSE_LIMIT, type KqWarehouseCareCommand, type KqWarehouseCareNeed, type KqWarehouseCareQuote } from "@/lib/kanab-quest-warehouse-care";
+import { KQ_WAREHOUSE_MANUAL_DOSE_LIMIT, type KqWarehouseCareCommand, type KqWarehouseCareQuote } from "@/lib/kanab-quest-warehouse-care";
 import type { KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import type { KqCareSceneTarget } from "./KqGrowRoomWarehouseEditor";
@@ -12,15 +12,8 @@ import type { KqWarehouseCultureSummary } from "./KqWarehouseCulture";
 import { careProductExplanation, type StockArticle } from "./KqWarehouseCareStock";
 import { irrigationAmount, irrigationKey } from "./KqWarehouseStationLinks";
 import type { useWarehouseCareOrders } from "./useWarehouseCareOrders";
+import { nutritionNeedReason, tankNutritionBlock } from "@/lib/kq-warehouse-care-presentation";
 import styles from "./KqWarehouseCareOrders.module.css";
-
-export function nutritionNeedReason(need: KqWarehouseCareNeed | undefined) {
-  if (!need) return "Choisis une culture en phase de soins.";
-  if (need.nutritionStatus === "recent") return "La culture a reçu un apport récemment. Suis son évolution.";
-  if (need.status === "excess") return "Le substrat est trop humide. Vérifie le drainage.";
-  if (need.nutritionStatus !== "due") return "L’apport est indisponible pour ce stade.";
-  return null;
-}
 
 type Props = {
   product: StockArticle;
@@ -61,7 +54,7 @@ export function KqWarehouseCareDose({ product, artRef, target, plan, runs, order
     station.status === "unpowered" ? "La centrale est hors tension. Choisis l’apport manuel." :
       activeCycle ? "Un cycle est déjà engagé sur cette zone." :
         awaitingCycle ? station.remainingLitres < area ? "Le reliquat est insuffisant pour cette zone. Consulte la cuve." : null :
-          station.status === "cleaning" || station.remainingLitres > 0 ? "La cuve contient déjà une préparation ou doit être rincée. Consulte la centrale ou choisis l’apport manuel." :
+          station.status === "cleaning" || station.remainingLitres > 0 ? tankNutritionBlock(station, 1, 1) :
             area > station.capacityLitres ? "La surface dépasse la capacité de la cuve. Choisis l’apport manuel." : null;
   const stock = product.recipe ? state?.network.nutritionStock[product.recipe] ?? product.quantity : product.quantity;
   const maxDose = Math.min(KQ_WAREHOUSE_MANUAL_DOSE_LIMIT, stock, area, quote?.targets[0]?.maxInputDoses ?? Infinity);

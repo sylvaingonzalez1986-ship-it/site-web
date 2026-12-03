@@ -4,7 +4,11 @@ import type { KqWarehouseCareSnapshot, KqWarehouseNutritionCode } from "@/lib/ka
 import type { KqCareShelfProduct } from "./KqCareShelf";
 
 export type StockArticle = KqCareShelfProduct & { quantity: number; method: string; recipe?: KqWarehouseNutritionCode; problem?: string; liveUseBy?: string };
-const nutritionCodes = ["WAREHOUSE-NUTRITION-BASE", "WAREHOUSE-NUTRITION-SUPPLEMENT"] as const;
+export const nutritionProducts = {
+  "WAREHOUSE-NUTRITION-BASE": "NovaMax Grow",
+  "WAREHOUSE-NUTRITION-SUPPLEMENT": "BioBizz CalMag",
+} satisfies Record<KqWarehouseNutritionCode, string>;
+const nutritionCodes = Object.keys(nutritionProducts) as KqWarehouseNutritionCode[];
 const secondary = {
   "CARE-COMPOST-TEA": ["Substrats", "jug", "Application directe au substrat", "Racines fragilisées"],
   "CARE-VERMICOMPOST": ["Substrats", "bag", "Incorporation au substrat", "Trouble nutritif identifié"],
@@ -24,8 +28,8 @@ export function getWarehouseCareShelfProducts(state: KqWarehouseCareSnapshot, st
     const prepared = !quantity && state.network.stations.some(station =>
       station.status === "ready" && station.productCode === code && station.remainingLitres > 0);
     return {
-      id: code, recipe: code, name: index === 0 ? "NovaMax Grow" : "BioBizz CalMag", family: "Nourrir",
-      shape: index === 0 ? "jug" : "bottle", method: "Apport racinaire", quantity, available: quantity > 0 || prepared,
+      id: code, recipe: code, name: nutritionProducts[code], family: "Nourrir",
+      shape: index === 0 ? "jug" : "bottle", method: "En cuve ou au pied", quantity, available: quantity > 0 || prepared,
       stockLabel: prepared ? "Solution en cuve" : `${quantity} dose${quantity === 1 ? "" : "s"}`,
     };
   });

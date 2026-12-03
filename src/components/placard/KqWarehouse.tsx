@@ -61,7 +61,7 @@ import { KqWarehouseShop } from "./KqWarehouseShop";
 import { proposeFirstWarehousePlan } from "@/lib/kanab-quest-warehouse-first-plan";
 import { KqWarehousePlanQuote } from "./KqWarehousePlanQuote";
 import { describeKqWarehouseAirMount, getKqWarehousePlanCultureBudget, getKqWarehousePlanPayment } from "@/lib/kanab-quest-warehouse-plan-review";
-import { KqWarehouseCulture, warehouseCultureHref, warehouseCampaignHref, warehouseCultureStage, type KqWarehouseCultureSummary, type KqWarehouseBuddies } from "./KqWarehouseCulture";
+import { KqWarehouseCulture, KqZoneCareShortcut, KqZoneInstalledEquipment, warehouseCultureHref, warehouseCampaignHref, warehouseCultureStage, type KqWarehouseCultureSummary, type KqWarehouseBuddies } from "./KqWarehouseCulture";
 import { KqWarehouseDashboard, type KqWarehouseDashboardTab } from "./KqWarehouseDashboard";
 import { KqWarehouseBuddieDock } from "./KqWarehouseBuddieDock";
 import { KqBuddieCarousel } from "./KqBuddieCarousel";
@@ -1323,16 +1323,28 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     setSelectedId(null); setSelectedPartitionId(null); clearCoverage();
     setSceneTarget({ kind, id });
   }
-  function focusCare() {
+  function focusCare(zoneFirst = false) {
     requestAnimationFrame(() => {
-      const target = page.current?.querySelector<HTMLElement>("[data-irrigation-dashboard] h2");
+      const target = (zoneFirst && page.current?.querySelector<HTMLElement>("[data-care-context-heading]"))
+        || page.current?.querySelector<HTMLElement>("[data-irrigation-dashboard] h2");
       target?.setAttribute("tabindex", "-1"); target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: "start" });
     });
   }
-  function openCare(target: Omit<WarehouseCareTarget, "key"> = {}) {
+  function openCare(target: Omit<WarehouseCareTarget, "key"> = {}, zoneFirst = false) {
     openModule("irrigation"); setCareTarget({ ...target, key: Date.now(), section: target.section ?? "manual" });
-    if (!dirty) focusCare();
+    if (!dirty) focusCare(zoneFirst);
+  }
+  function openZoneCare(zoneId: string, action: "water" | "nutrition" | "details") {
+    openCare({ zoneId, section: action === "water" ? "manual" : action === "nutrition" ? "products" : "object", kind: "water" }, true);
+  }
+  function showZoneAir(zoneId: string) {
+    openModule("ventilation");
+    setSelectedId(zoneId);
+    setCoverageSelection({ kind: "zone", id: zoneId });
+    setShowAirCoverage(true);
+    setLocateZone(current => ({ id: zoneId, sequence: (current?.sequence ?? 0) + 1 }));
+    showDrawingPlan();
   }
   function placeCentral(stationId?: string) {
     const existing = snapshot?.state.stationPlacements?.find(item => item.id === stationId && item.code === "SIM-WATER-03");
@@ -1531,7 +1543,10 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     ? <button {...zonePreparationProps} type="button" onClick={() => onOpenCulture(zonePreparationHref)}>{zonePreparationLabel}</button>
     : <Link {...zonePreparationProps} href={zonePreparationHref}>{zonePreparationLabel}</Link>);
   const zoneInspector = snapshot && draft ? <div className={styles.inspector} ref={inspector} tabIndex={-1} data-warehouse-zone-inspector data-warehouse-zone-summary={editing && !!selected || undefined}>
-                {selected && !("kind" in selected) && (!editing || selectedProduction) ? <KqWarehouseCulture key={selected.id} state={draft} zone={selected} productionReservation={selectedProduction} condition={previewCondition} zoneIdentity={selectedIdentity} run={selectedRun} previewBuddieCode={pickedBuddie} runs={activeRuns} buddies={buddies} disabled={selectedProduction ? locked : locked || !affordable || adoptionBlocked} dirty={dirty} legacy={!!snapshot.legacyActiveRun} onReviewPlan={reviewPlan} onManage={openShop} onEquipment={() => openZoneEquipment(selected)} completedRunId={snapshot.completedRuns?.find(run => run.zoneId === selected.id)?.runId} prepareAction={zonePreparation} showBuddieDock={showBuddieDock} /> : selected ? <><div className={styles.inspectorHeader} style={{ backgroundColor: selectedIdentity?.tint }}><div><h3><b className={styles.zoneNumber} style={{ backgroundColor: selectedIdentity?.color }} aria-label={selectedIdentity?.label}>{selectedIdentity?.number ?? "—"}</b> {ZONE_LABELS[selectedKind]} · {selected.width * selected.height} m²</h3><span>{![...snapshot.state.zones, ...(snapshot.state.serviceZones ?? [])].some(zone => zone.id === selected.id) ? "Au devis" : "lightingCode" in selected && selected.lightingCode === KQ_WAREHOUSE_UNLIT_CODE ? "Éclairage à installer" : selectedKind === "culture" ? (zoneCultures ? !!selectedRun : snapshot.activeRun) && "active" in selected && selected.active ? "Culture en cours" : "active" in selected && !selected.active ? "En pause" : "Zone active" : "Zone installée"}</span></div></div><div className={styles.inspectorBody}>
+                {selected && !("kind" in selected) && (!editing || selectedProduction) ? <KqWarehouseCulture key={selected.id} state={draft} zone={selected} productionReservation={selectedProduction} condition={previewCondition} zoneIdentity={selectedIdentity} run={selectedRun} previewBuddieCode={pickedBuddie} runs={activeRuns} buddies={buddies} disabled={selectedProduction ? locked : locked || !affordable || adoptionBlocked} dirty={dirty} legacy={!!snapshot.legacyActiveRun} onReviewPlan={reviewPlan} onManage={openShop} onEquipment={() => openZoneEquipment(selected)} completedRunId={snapshot.completedRuns?.find(run => run.zoneId === selected.id)?.runId} prepareAction={zonePreparation} showBuddieDock={showBuddieDock}
+                  installedState={snapshot.state} network={orders.state?.network} need={orders.state?.needs.find(item => item.zoneId === selected.id)}
+                  onCare={!api.isTutorial && !locked && !dirty && !workInProgress ? action => openZoneCare(selected.id, action) : undefined}
+                  onAir={!locked && !dirty ? () => showZoneAir(selected.id) : undefined} /> : selected ? <><div className={styles.inspectorHeader} style={{ backgroundColor: selectedIdentity?.tint }}><div><h3><b className={styles.zoneNumber} style={{ backgroundColor: selectedIdentity?.color }} aria-label={selectedIdentity?.label}>{selectedIdentity?.number ?? "—"}</b> {ZONE_LABELS[selectedKind]} · {selected.width * selected.height} m²</h3><span>{![...snapshot.state.zones, ...(snapshot.state.serviceZones ?? [])].some(zone => zone.id === selected.id) ? "Au devis" : "lightingCode" in selected && selected.lightingCode === KQ_WAREHOUSE_UNLIT_CODE ? "Éclairage à installer" : selectedKind === "culture" ? (zoneCultures ? !!selectedRun : snapshot.activeRun) && "active" in selected && selected.active ? "Culture en cours" : "active" in selected && !selected.active ? "En pause" : "Zone active" : "Zone installée"}</span></div></div><div className={styles.inspectorBody}>
                   {zonePreparation}
                   <button type="button" className={styles.primary} disabled={!!placementCode || !!fixtureTarget} data-warehouse-action="configure-selected" aria-haspopup="dialog" onClick={() => openZoneMenu(selected.id)}>Actions de la zone</button>
                   <button type="button" className={styles.secondary} data-zone-effect disabled={!!fixtureTarget || !!placementCode} onClick={() => inspectCoverage("zone", selected.id, true)}>Voir la surface équipée</button>
@@ -1895,6 +1910,15 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
           {zoneMenuPage !== "actions" && <button type="button" className={styles.secondary} data-warehouse-zone-back disabled={removalBusy} onClick={() => setZoneMenuPage("actions")}>Retour aux actions de la zone</button>}
           {zoneMenuPage === "actions" ? <>
             {removalAttempt.current && <p role="status">Une suppression reste à vérifier. Rouvre Supprimer dans la zone concernée avant de modifier le plan.</p>}
+            {!("kind" in menuZone) && <>
+              <KqZoneCareShortcut run={activeRuns.find(run => run.zoneId === menuZone.id)}
+                need={orders.state?.needs.find(item => item.zoneId === menuZone.id)}
+                onCare={!api.isTutorial && !locked && !dirty && !workInProgress ? action => {
+                  setZoneMenuId(null); openZoneCare(menuZone.id, action);
+                } : undefined} />
+              <KqZoneInstalledEquipment state={snapshot.state} zoneId={menuZone.id} network={orders.state?.network}
+                onAir={!locked && !dirty ? () => { setZoneMenuId(null); showZoneAir(menuZone.id); } : undefined} />
+            </>}
             {selectedRun ? <p role="status">Culture en cours : le matériel et le Buddie restent en place jusqu’à la récolte.</p> : null}
             {selectedProduction && <p role="status" data-warehouse-production-status><strong>Production autonome</strong> · {selectedProduction.enabled ? "Zone gérée par le personnel." : "Circuit en pause, lots ou tâches à terminer."} Choisis le matériel et consulte son devis. L’installation est possible une fois le circuit vide ; la zone reste dédiée au personnel.</p>}
             {menuCondition && <dl className={styles.zoneCondition} data-warehouse-zone-condition><div><dt>Usure du matériel</dt><dd>{menuCondition.wearPercent === null ? menuSaved ? "Indisponible" : "Zone à installer" : `${decimal(menuCondition.wearPercent)} %`}</dd></div><div><dt>Rendement lié au matériel</dt><dd>{menuCondition.yieldPercent === null ? "À vérifier" : `${decimal(menuCondition.yieldPercent)} %`}</dd></div></dl>}

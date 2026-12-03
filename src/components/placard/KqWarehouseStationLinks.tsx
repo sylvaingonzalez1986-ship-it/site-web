@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Image from "next/image";
 import { CircleHelp, Clock3, Droplet, Droplets, FlaskConical, Gauge, Play, Wrench } from "lucide-react";
 import { createClientRequestKey } from "@/lib/client-request-key";
@@ -7,6 +7,8 @@ import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import type { KqWarehouseCareCommand, KqWarehouseCareKind, KqWarehouseCareNeed, KqWarehouseIrrigationNetwork, KqWarehouseNutritionCode } from "@/lib/kanab-quest-warehouse-care";
 import type { KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
 import type { useWarehousePreparations } from "./useWarehousePreparations";
+import { nutritionNeedReason, tankNutritionBlock } from "@/lib/kq-warehouse-care-presentation";
+import { nutritionProducts } from "./KqWarehouseCareStock";
 import styles from "./KqWarehouseCareOrders.module.css";
 
 type Network = KqWarehouseIrrigationNetwork;
@@ -16,10 +18,6 @@ export const irrigationAmount = (value: number) => value.toLocaleString("fr-FR",
 export const irrigationUses = (value: number) => `${irrigationAmount(value)} utilisation${value === 1 ? "" : "s"}`;
 export const irrigationDate = (value: string) => new Date(value).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const baseNutrition = "WAREHOUSE-NUTRITION-BASE";
-export const nutritionProducts = {
-  [baseNutrition]: "Nutrition de base",
-  "WAREHOUSE-NUTRITION-SUPPLEMENT": "Complément nutritif",
-} satisfies Record<KqWarehouseNutritionCode, string>;
 const productCodes = Object.keys(nutritionProducts) as KqWarehouseNutritionCode[];
 
 export function IrrigationProducts({ network, product, compatible = true, onChange, onRestock }: {
@@ -91,16 +89,17 @@ export function KqWarehouseStationLinks({
   const [product, setProduct] = useState<KqWarehouseNutritionCode>(baseNutrition);
   const [flushConfirm, setFlushConfirm] = useState(false);
   const primary = useRef<HTMLButtonElement>(null);
+  const nutritionHelpId = useId();
   const connected = zones.filter(zone => network.zones.some(link =>
     link.stationId === station.stationId && link.status === "connected" && link.zoneId === zone.id));
+  const eligible = connected.filter(zone => !nutritionNeedReason(needs.find(need => need.zoneId === zone.id)));
+  const nutritionBlock = tankNutritionBlock(station, connected.length, eligible.length);
   const options = connected.map(zone => {
     const need = needs.find(item => item.zoneId === zone.id);
     return {
       id: zone.id,
       label: zone.name,
-      reason: !need ? "Hors phase de soins" : mix === "nutrition" && need.nutritionStatus !== "due"
-        ? (need.nutritionStatus === "recent" ? "Apport récent" : need.status === "excess" ? "Drainage à vérifier" : "Apport indisponible")
-        : undefined,
+      reason: (mix === "nutrition" ? nutritionNeedReason(need) : !need ? "Hors phase de soins" : null) ?? undefined,
     };
   });
   const selected = (targets ?? options.filter(item => !item.reason).slice(0, 1).map(item => item.id))
@@ -133,7 +132,8 @@ export function KqWarehouseStationLinks({
     }
   }}>
     {station.status === "unpowered" && <p className={styles.notice}>Alimentation indisponible. Les cultures restent accessibles en manuel.</p>}
-    {!canServe && connected.length > 0 && <p>Hors phase de soins</p>}
+    {!mix && !flushConfirm && <p>Cuve : <strong>{irrigationAmount(station.remainingLitres)} / {irrigationAmount(station.capacityLitres)} L</strong>
+      {station.remainingLitres > 0 && (station.recipe === "water" ? " · Eau" : " · Solution nutritive")}</p>}
     {activeCycles.length > 0 && <ul className={styles.rows} aria-label="Distribution">
       {activeCycles.map(cycle => <li key={cycle.id}>
         <strong>{zones.find(zone => zone.id === cycle.zoneId)?.name}</strong>
@@ -163,10 +163,11 @@ export function KqWarehouseStationLinks({
           {mix === "nutrition" && prepWorkHours > 0 && <small>{irrigationAmount(prepWorkHours)} h de travail en jeu</small>}
         </div>
       </div>
+      {!selected.length && <p className={styles.notice}>Sélectionne une zone disponible pour continuer.</p>}
       {mix === "nutrition" && selected.length > stock && <p className={styles.notice}>Stock insuffisant pour les zones choisies.</p>}
       <div className={styles.actions}>
         <button type="button" data-primary data-irrigation-fill
-          disabled={!selected.length || (mix === "water" ? !canFillWater : !canPrepare || selected.length > stock || register.busy || register.uncertain)}
+          disabled={!selected.length || (mix === "water" ? !canFillWater : !canPrepare || nutritionBlock !== null || selected.length > stock || register.busy || register.uncertain)}
           onClick={async () => {
             if (await onAct({ action: "fill", kind: mix, stationId: station.stationId, zoneIds: selected, productCode: mix === "nutrition" ? product : undefined, ...irrigationKey() })) {
               returnToTank();
@@ -176,15 +177,18 @@ export function KqWarehouseStationLinks({
       </div>
     </fieldset> : <div className={styles.actions}>
       {!canServe && station.status !== "cleaning" ? <button ref={primary} type="button" data-primary data-irrigation-zone-picker disabled={locked || !zones.length} onClick={onPickZone}>
-        <Gauge size={17} aria-hidden="true" /> {connected.length === zones.length ? "Voir les zones" : "Équiper une zone"}
+        <Gauge size={17} aria-hidden="true" /> {connected.length > 0 ? "Voir les cultures" : "Voir le raccordement"}
       </button>
         : station.status === "ready" && canServe ? <button ref={primary} type="button" data-primary data-irrigation-cycle disabled={locked || !selected.length || targetsInCycle}
           onClick={() => void onAct({ action: "cycle", stationId: station.stationId, zoneIds: selected, ...irrigationKey() })}>
-          {targetsInCycle ? <><Clock3 size={17} aria-hidden="true" /> Cycle en cours</> : <><Play size={17} aria-hidden="true" /> Lancer</>}
+          {targetsInCycle ? <><Clock3 size={17} aria-hidden="true" /> Cycle en cours</> : <><Play size={17} aria-hidden="true" /> {station.recipe === "water" ? "Arroser" : "Distribuer l’apport"}</>}
         </button>
-        : canPrepare && canServe ? <button ref={primary} type="button" data-primary data-irrigation-prepare-water disabled={locked} onClick={() => setMixMode("water")}><Droplet size={17} aria-hidden="true" /> Remplir</button>
+        : canPrepare && canServe ? <button ref={primary} type="button" data-primary data-irrigation-prepare-water disabled={locked} onClick={() => setMixMode("water")}><Droplet size={17} aria-hidden="true" /> Remplir d’eau</button>
         : station.status === "cleaning" && <button ref={primary} type="button" data-primary data-irrigation-flush disabled={locked} onClick={() => setFlushConfirm(true)}><Wrench size={17} aria-hidden="true" /> Rincer</button>}
-      {canPrepare && canServe && <button type="button" data-irrigation-prepare-nutrition disabled={locked} onClick={() => setMixMode("nutrition")}><FlaskConical size={17} aria-hidden="true" /> Préparer un apport</button>}
+      <button type="button" data-irrigation-prepare-nutrition disabled={locked || !!nutritionBlock || !canPrepare}
+        aria-describedby={nutritionBlock ? nutritionHelpId : undefined} onClick={() => setMixMode("nutrition")}><FlaskConical size={17} aria-hidden="true" /> Préparer un apport</button>
+      {nutritionBlock && <p id={nutritionHelpId} className={styles.notice}>{nutritionBlock}</p>}
+      {station.remainingLitres > 0 && station.status === "ready" && <button type="button" data-irrigation-flush disabled={locked} onClick={() => setFlushConfirm(true)}>Vider et rincer</button>}
       {canFillWater && station.remainingLitres > 0 && canServe && <button type="button" disabled={locked} onClick={() => setMixMode("water")}>Compléter la cuve</button>}
     </div>}
     {!mix && !flushConfirm && station.status === "ready" && canServe && <details className={styles.help}>
@@ -197,7 +201,6 @@ export function KqWarehouseStationLinks({
     {!mix && !flushConfirm && <details className={styles.help}>
       <summary>Entretien et équipement</summary>
       <div className={styles.stack}>
-        {station.remainingLitres > 0 && station.status !== "cleaning" && <button type="button" data-irrigation-flush disabled={locked} onClick={() => setFlushConfirm(true)}>Vider et rincer</button>}
         {injectorInstalled ? <p>Injecteur installé</p> : <div className={styles.stack}>
           <button type="button" data-irrigation-injector disabled={locked || register.busy || register.uncertain || !injectorAffordable}
             onClick={() => { if (typeof injectorPrice === "number") register.act({ action: "injector", stationId: station.stationId, expectedCents: injectorPrice }); }}>

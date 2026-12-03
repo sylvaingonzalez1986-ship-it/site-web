@@ -91,7 +91,7 @@
   flex: 0 0 clamp(6.7rem, 12vw, 9.1rem);
   width: clamp(6.7rem, 12vw, 9.1rem);
   display: grid;
-  grid-template-rows: var(--shelf-art-height) auto 1fr;
+  grid-template-rows: var(--shelf-art-height) auto auto 1fr;
   align-items: start;
   min-width: 0;
   padding: 0 .24rem .12rem;
@@ -281,3 +281,5 @@
   .shelf { --shelf-art-height: 3.5rem; }
   .silhouette { scale: .76; transform-origin: bottom; }
 }
+
+.productMethod { display: block; font-size: .67rem; line-height: 1.15; }
