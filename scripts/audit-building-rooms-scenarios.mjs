@@ -130,7 +130,7 @@ export async function assertBankService(page, section) {
   await page.waitForSelector(`#bank-panel-${section}[role="region"]`, {visible: true});
   assert.deepEqual(await page.$$eval('[id^="bank-panel-"]', nodes => nodes.map(node => node.id)), [`bank-panel-${section}`]);
   assert.equal(await page.$('[id^="bank-desk-"], [aria-label="Guichets de la banque"], img[src*="bureau-bank-"]'), null);
-  const shortcuts = `${activityPanel} a[href*="view=treasury"], button[aria-label="Ouvrir le menu du quartier"], button[aria-label="Revenir au village 3D"]`;
+  const shortcuts = `${activityPanel} a[href*="view=treasury"], button[aria-label="Ouvrir le menu du quartier"], button[data-village-toolbar-return]`;
   assert.deepEqual(await page.$$eval(shortcuts, nodes => nodes.filter(node => node.checkVisibility()).map(node => node.textContent)), []);
   const headerControls = await page.$$eval(`${activityPanel} > header :is(a,button)`, nodes => nodes.filter(node => node.checkVisibility()).map(node => ({
     label: node.textContent.trim(), name: node.getAttribute('aria-label') || node.textContent.trim(), href: node.getAttribute('href'),

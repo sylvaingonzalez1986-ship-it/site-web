@@ -66,7 +66,7 @@ export async function auditSupportCampaign({ page, load, button, keyClick, scree
   await page.waitForSelector(district);
   await page.waitForSelector(shortcuts + ' ' + farm + '[data-offscreen="false"]');
   assert.equal(await page.$(support), null);
-  await keyClick('[aria-label="Ouvrir le bilan de ma partie"]');
+  await keyClick('[data-village-objective-trigger]');
   await page.waitForSelector('[data-village-activity-panel] [data-placard-lobby]', { visible: true });
   assert.equal(await page.$(support), null, 'The overview does not duplicate support');
   await page.keyboard.press('Escape');
@@ -279,7 +279,7 @@ export async function auditSupportCampaign({ page, load, button, keyClick, scree
   }
   await load('financial-support-tutorial', 390, 'view=hub&support=1');
   await page.waitForSelector('dialog[data-sylvain-library][open]', { visible: true });
-  await button('Commencer avec Loïc', 'dialog[data-sylvain-library][open]');
+  await button('Commencer ma culture', 'dialog[data-sylvain-library][open]');
   await page.waitForSelector('[data-sylvain-guide][data-mode="active"]', { visible: true });
   assert.equal(await page.$(panel), null);
   results.push({ scenario: 'guide actif', supportAbsent: true });

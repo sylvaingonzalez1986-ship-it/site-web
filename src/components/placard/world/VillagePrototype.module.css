@@ -183,3 +183,22 @@
   .cameraControls [aria-pressed="false"]:not(:active):hover { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); }
   .headerActions .contextCommand:not(:active):hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); }
 }
+
+/* The compact objective shares the existing lobby state; map interactions keep their space. */
+.objectiveSlot {
+  position: absolute;
+  z-index: 4;
+  inset-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  inset-block-end: max(8px, env(safe-area-inset-bottom));
+  width: min(390px, calc(100% - 20px));
+  pointer-events: none;
+}
+.objectiveSlot[hidden], .objectiveSlot:empty { display: none; }
+@media (min-width: 1001px) and (hover: hover) {
+  .objectiveSlot { display: none; }
+}
+@media (max-width: 1000px), (hover: none) {
+  .root:has(.objectiveSlot:not([hidden], :empty)) .stage[data-village-unavailable] {
+    padding-bottom: max(116px, calc(108px + env(safe-area-inset-bottom)));
+  }
+}

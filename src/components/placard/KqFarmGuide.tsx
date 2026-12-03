@@ -59,7 +59,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
   initialOpen?: boolean;
   destination: FarmGuideDestination;
   onNavigate: (destination: FarmGuideDestination & { flowerId?: string }) => void;
-  onActiveChange: (active: boolean, started: boolean, completed: boolean) => void;
+  onActiveChange: (active: boolean, started: boolean, completed: boolean, shown: boolean) => void;
 }) {
   const accountId = ownerId ?? "guest";
   const [state, setState] = useState(() => readSylvainState(browserStorage, accountId));
@@ -145,8 +145,8 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
   });
 
   useEffect(() => {
-    onActiveChange(active, started, guide.initialComplete);
-  }, [active, started, guide.initialComplete, onActiveChange]);
+    onActiveChange(active, started, guide.initialComplete, shown);
+  }, [active, started, guide.initialComplete, shown, onActiveChange]);
 
   useEffect(() => {
     if (!active || !ownerId) return;

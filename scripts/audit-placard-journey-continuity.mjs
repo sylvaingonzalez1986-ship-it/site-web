@@ -1778,7 +1778,7 @@ if ((loic || prizeDelivery) && !preview) {
 
     for (const width of [320, 390, 1440]) {
       await load('workday', width, 'view=hub');
-      await keyClick('button[aria-label="Ouvrir le bilan de ma partie"]');
+      await keyClick('button[data-village-objective-trigger]');
       await page.waitForSelector('[data-placard-next-action][data-priority="new-culture"][data-tone="ready"]');
       await page.evaluate(() => window.__control.workHours(0.5));
       assert.equal(await page.$('[data-player-work-status]'), null, 'The workday notice comes from the suggested action');

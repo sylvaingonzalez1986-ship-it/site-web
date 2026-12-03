@@ -1,7 +1,7 @@
 export const SYLVAIN_INVITATION = {
-  title: "Un coup de main de Loïc ?",
-  body: "Je peux t’accompagner jusqu’à ton premier semis.",
-  action: "Commencer avec Loïc",
+  title: "Lance ta première culture",
+  body: "Loïc te montre où préparer ta zone, puis comment semer.",
+  action: "Commencer ma culture",
 };
 
 const INITIAL_LESSONS = ["warehouse", "install", "prepare", "supplies", "launch", "next"] as const;

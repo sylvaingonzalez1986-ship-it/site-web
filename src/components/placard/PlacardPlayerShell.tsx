@@ -148,6 +148,8 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
   const router = useRouter();
   const { isTutorial } = useKqTutorialApi();
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const [objectiveHost, setObjectiveHost] = useState<HTMLDivElement | null>(null);
+  const [guideShown, setGuideShown] = useState(true);
   const location = useSyncExternalStore(subscribePlacardLocation, getPlacardLocation, () => "");
   const activityLocation = normalizeKqVillageLocation(location);
   const params = useMemo(() => new URLSearchParams(activityLocation), [activityLocation]);
@@ -162,7 +164,8 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
   const guideSection = params.get("section") ?? undefined;
   const guidedVisit = params.get("guide") === "1";
   const [allowShopWelcome, setAllowShopWelcome] = useState(false);
-  const updateGuideActive = useCallback((active: boolean, started: boolean) => {
+  const updateGuideActive = useCallback((active: boolean, started: boolean, _completed: boolean, shown: boolean) => {
+    setGuideShown(shown);
     setAllowShopWelcome(!active && !started);
     if (!active && new URLSearchParams(window.location.search).has("guide")) {
       const url = new URL(window.location.href);
@@ -580,7 +583,7 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
         {view === "hub" ? <ArenaJourneyEntry /> : null}
         <div className={styles.viewStage} key={view} data-placard-stage={view}>
         {view === "hub" ? (
-          <KqPlacardLobby onOpen={openView} workAvailability={workAvailability} visitOwnerId={panelOpen ? draftOwnerId : undefined}
+          <KqPlacardLobby onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && !guideShown ? objectiveHost : null} visitOwnerId={panelOpen ? draftOwnerId : undefined}
             teamPanel={panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} /> : undefined}>
             <KqPinnedMission onChoose={() => openView("missions")} onContinue={code => { const target = getKqMissionTarget(code); if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, target.options); }} />
           </KqPlacardLobby>
@@ -695,7 +698,7 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
       <VillageWorld activeNav={activeNav} locationLabel={menuLocation}
         onNavigate={key => { if (key !== "hub" || view !== "hub" || room) navigate(key); else if (supportOpen) closeWorldActivity(); else setOverviewOpen(false); }}
         onNavigateHref={openWorldHref} onOpenSupport={openSupport} supportOpen={supportOpen} restoreSupportView={params.get("supportReturn") === "1"}
-        activityOpen={panelOpen} onOpenOverview={() => setOverviewOpen(true)} onCloseActivity={closeWorldActivity}>
+        activityOpen={panelOpen} onOpenOverview={() => setOverviewOpen(true)} onCloseActivity={closeWorldActivity} onObjectiveHost={setObjectiveHost}>
         {content}
         {view === "hub" && !panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} /> : null}
       </VillageWorld>

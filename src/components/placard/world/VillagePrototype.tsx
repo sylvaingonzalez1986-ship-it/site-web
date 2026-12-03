@@ -53,7 +53,7 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: () => void
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, activeNav = "hub", locationLabel, activityOpen = false, onOpenOverview, onOpenSupport, onCloseActivity, supportOpen, restoreSupportView, children }: {
+export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, activeNav = "hub", locationLabel, activityOpen = false, onOpenOverview, onOpenSupport, onCloseActivity, supportOpen, restoreSupportView, onObjectiveHost, children }: {
   onNavigateHref?: (href: string) => void;
   onNavigate?: (key: PlacardNavKey) => void;
   activeNav?: PlacardNavKey;
@@ -64,6 +64,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   onCloseActivity?: () => void;
   supportOpen?: boolean;
   restoreSupportView?: boolean;
+  onObjectiveHost?: (node: HTMLDivElement | null) => void;
   children?: ReactNode;
 } = {}) {
   const router = useRouter();
@@ -196,10 +197,10 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     <header ref={headerNode} className={styles.header}>
       <h1 className={styles.srOnly} hidden={activityOpen}>Mon quartier</h1>
       <nav className={styles.headerActions} aria-label="Commandes du quartier">
-        <KqPlacardNavigation active={activeNav} locationLabel={locationLabel} onNavigate={navigate} onHighlight={highlight} drawerOnly contextAction={
-          onOpenOverview ? <button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} aria-label={activityOpen ? "Revenir au village 3D" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
-            <KqPrintedArt kind={activityOpen ? "quarter" : "game-summary"} variant="menu" /><span>{activityOpen ? "Au village" : "Ma partie"}</span>
-          </button> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqPrintedArt kind="quarter" variant="menu" /><span>Retour au jeu</span></Link>
+        <KqPlacardNavigation active={activeNav} locationLabel={locationLabel} onNavigate={navigate} onHighlight={highlight} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
+          onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqPrintedArt kind="quarter" variant="menu" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
+            <KqPrintedArt kind={activityOpen ? "quarter" : "game-summary"} variant="menu" /><span>{activityOpen ? "Quartier" : onObjectiveHost ? "Objectif" : "Ma partie"}</span>
+          </button></> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqPrintedArt kind="quarter" variant="menu" /><span>Retour au jeu</span></Link>
         } />
       </nav>
       <div className={styles.gameSummary} data-village-activity-state={status} hidden={activityOpen}>
@@ -300,6 +301,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
         <VillageActivities key={selectedPlace.id} id={selectedPlace.id} name={selectedPlace.name} nodeRef={bubble} fallback={unavailable} onClose={closeActivities} snapshot={snapshot} onNavigate={onNavigateHref} />
       </> : null}
     </section>
+    {onObjectiveHost && <div ref={onObjectiveHost} className={styles.objectiveSlot} hidden={activityOpen || !!selected || marketOpen} />}
     {marketOpen && !activityOpen && <KorriganMarket isNight={isNight} onClose={closeMarket} onReaction={setKorriganReaction}
       onOpenStock={() => openDestination("/arene/placard?view=harvests&section=storage")} />}
     <VillageOutdoorContext.Provider value={calendar}><VillageNightContext.Provider value={isNight}>{children}</VillageNightContext.Provider></VillageOutdoorContext.Provider>

@@ -19,8 +19,8 @@ export async function auditQuarterMenu({page, visit, setScenario, assertNoOverfl
     await mkdir(output, {recursive: true});
   }
   const trigger = 'button[aria-label="Ouvrir le menu du quartier"]';
-  const summary = 'button[aria-label="Ouvrir le bilan de ma partie"]';
-  const villageBack = 'button[aria-label="Revenir au village 3D"]';
+  const summary = 'button[data-village-objective-trigger]';
+  const villageBack = 'button[data-village-toolbar-return]';
   const menu = 'dialog[aria-label="Menu de Kanab Quest"][open]';
   const returnLink = 'a[href="/arene"][aria-label="Retour à l’Arène"]';
   const readyCanvas = 'canvas[data-village-ready="true"]';
@@ -310,7 +310,7 @@ export async function auditWorld3d({page,visit,click,screenshot,assertNoOverflow
     if(await page.$('[data-placard-view="treasury"]')){
       await click(bankReturnLink);await page.waitForSelector(bankRoom,{visible:true});
       await click(`${bankRoom} a[href="/arene/placard?view=hub"]`);
-    }else await click('button[aria-label="Revenir au village 3D"]');
+    }else await click('button[data-village-toolbar-return]');
     await waitView('hub');await sameCanvas();
   };
   const chooseActivity=async(building,href)=>{
@@ -374,7 +374,7 @@ export async function auditWorld3d({page,visit,click,screenshot,assertNoOverflow
     const {registerNavigationGuard}=await import('/src/lib/navigation-guard.ts');
     window.__worldDraftGuardCleanup=registerNavigationGuard(next=>{window.__worldDraftContinue=next;});
   });
-  await click('button[aria-label="Revenir au village 3D"]');
+  await click('button[data-village-toolbar-return]');
   assert.equal(await page.evaluate(()=>typeof window.__worldDraftContinue),'function');
   await waitView('market');await sameCanvas();
   await page.evaluate(()=>{
@@ -444,7 +444,7 @@ export async function auditWorld3d({page,visit,click,screenshot,assertNoOverflow
     await page.waitForSelector('[data-placard-collections]');await close();
     results.push({scenario:'world-3d-building-destinations',width,bank:true,commerceManagement:true,processing:true,jury:true,collection:true});
 
-    await click('button[aria-label="Ouvrir le bilan de ma partie"]');
+    await click('button[data-village-objective-trigger]');
     await page.waitForSelector(`${panel} [data-placard-next-action]`);
     await page.waitForSelector(`${panel} [data-chanvrier-card] button`);
     assert.equal(await page.$eval('[data-placard-lobby]',node=>node.checkVisibility()),true,'The authoritative resume summary remains available');
@@ -454,7 +454,7 @@ export async function auditWorld3d({page,visit,click,screenshot,assertNoOverflow
     await click('[data-chanvrier-palmares] footer a[href="/arene/placard?view=missions"]');
     await waitView('missions');await sameCanvas();
     await close();
-    await click('button[aria-label="Ouvrir le bilan de ma partie"]');
+    await click('button[data-village-objective-trigger]');
     await page.waitForSelector(`${panel} [data-placard-next-action] button`);
     await click(`${panel} [data-placard-next-action] button`);await waitView('game');await sameCanvas();
     await close();

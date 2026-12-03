@@ -39,3 +39,32 @@
   .loading { min-height: 126px; }
 }
 @media (prefers-reduced-motion: reduce) { .nextAction :is(button, a) { transition: none; } }
+
+.worldObjective {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  color: #fff4d8;
+  background: #153d33;
+  border: 2px solid #e8ca76;
+  border-radius: 8px;
+  box-shadow: 0 3px 10px #0e28208f;
+}
+.worldObjective span { color: #f6da86; font-size: .75rem; font-weight: 750; }
+.worldObjective h2 { margin: 0; font: 800 1.15rem/1.12 var(--font-display), sans-serif; overflow-wrap: anywhere; }
+.worldObjective :is(button, a) {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; max-width: 128px; padding: 4px 10px;
+  border: 2px solid transparent; border-radius: 0;
+  border-image: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")) var(--game-control-slice, 40) fill / 12px / 0 stretch;
+  background: transparent; color: #19382d; text-decoration: none; text-align: center;
+  font: 750 .875rem/1.18 var(--font-body), sans-serif; cursor: pointer;
+}
+.worldObjective :is(button, a):focus-visible { outline: 2px solid #fff4d8; outline-offset: 2px; }
+@media (max-width: 350px) {
+  .worldObjective h2 { font-size: 1.04rem; }
+  .worldObjective :is(button, a) { max-width: 112px; padding-inline: 5px; }
+}

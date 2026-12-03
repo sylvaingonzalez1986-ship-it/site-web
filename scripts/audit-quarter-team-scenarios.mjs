@@ -191,7 +191,7 @@ export async function auditQuarterTeam({ page, visit, screenshot, assertNoOverfl
     await page.keyboard.press('Escape'); await page.waitForSelector(durationDialog, { hidden: true });
     await activate("[data-team-close]");await page.waitForSelector("[data-team-open]");
     await page.waitForFunction(()=>document.activeElement===document.querySelector("[data-team-open]"));
-    await activate('button[aria-label="Ouvrir le bilan de ma partie"]');
+    await activate('button[data-village-objective-trigger]');
     const overview = '[data-placard-stage="hub"]';
     await page.waitForSelector(overview + ' [data-team-panel]', { visible: true });
     assert.equal(await page.$('[data-player-work-status]'), null, 'The overview shows hours only in Mon équipe');

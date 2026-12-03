@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 const scene = '[data-village-prototype] canvas[data-village-ready="true"]';
 const menu = 'button[aria-label="Ouvrir le menu du quartier"]';
-const overview = 'button[aria-label="Ouvrir le bilan de ma partie"]';
+const overview = 'button[data-village-objective-trigger]';
 const settings = '[data-village-settings] > summary';
 const team = '[data-village-prototype] > [data-team-panel]';
 const sizes = [['bureau', 1440, 900], ['portrait', 390, 844], ['paysage', 844, 390], ['petit', 320, 568]];
@@ -114,7 +114,7 @@ export async function auditVillageCoast({page, visit, results, baseline, output,
     await page.click(overview);
     await page.waitForSelector('[data-village-activity-panel]', {visible:true});
     if (device === 'paysage') await page.screenshot({path: resolve(output, 'littoral-paysage-bilan.png')});
-    await page.click('[aria-label="Revenir au village 3D"]');
+    await page.click('[data-village-toolbar-return]');
     await page.waitForSelector('[data-village-activity-panel]', {hidden:true});
     await page.waitForSelector(team);
     if (await page.$(collapseTeam)) await page.click(collapseTeam);

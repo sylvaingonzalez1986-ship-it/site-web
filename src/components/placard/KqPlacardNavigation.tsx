@@ -37,7 +37,7 @@ const activityGroups = [
 const mobileKeys = ["hub", "game", "harvests", "market"] as const;
 const arenaHref = "/arene";
 
-export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction }: {
+export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false }: {
   active: PlacardNavKey;
   locationLabel?: string;
   onNavigate: (key: PlacardNavKey) => void;
@@ -47,6 +47,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   showLearning?: boolean;
   drawerOnly?: boolean;
   contextAction?: ReactNode;
+  keepArenaInMenu?: boolean;
 }) {
   const router = useRouter();
   const drawerId = useId();
@@ -131,7 +132,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   </div>;
 
   return <>
-    {drawerOnly ? <>{menuTrigger()}{contextAction}{arenaLink(true)}</> : <>
+    {drawerOnly ? <>{menuTrigger()}{contextAction}{!keepArenaInMenu && arenaLink(true)}</> : <>
       <aside className={styles.sidebar}>
         <div className={styles.drawerHeader}><h2>Destinations</h2></div>
         {directory()}

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getKqPlacardResume } from "@/lib/kanab-quest-hub";
@@ -28,12 +29,13 @@ type LobbySnapshot = {
   cashCents: number;
 };
 
-export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, visitOwnerId }: {
+export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, visitOwnerId, objectiveHost }: {
   visitOwnerId?: string;
   onOpen: PlacardMapOpen;
   workAvailability?: KqPlayerWorkAvailability;
   children?: ReactNode;
   teamPanel?: ReactNode;
+  objectiveHost?: HTMLDivElement | null;
 }) {
   const api = useKqTutorialApi();
   const tentNumber = useKqTentSelection();
@@ -132,6 +134,14 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   const nextAction = resume.primary;
   const loading = !storageLoaded || (!snapshot && !error);
   const openResumeView = onOpen;
+  const openPrimary = () => {
+    if (!nextAction) return;
+    if (resume.kind === "storage") { onOpen("harvests", { harvestSection: "storage" }); return; }
+    const { destination, options } = nextAction;
+    openResumeView(destination === "shop" || destination === "storage" ? "workshop" : destination,
+      options ?? (destination === "storage" ? { warehouseSection: "storage" } : destination === "shop" ? { catalog: true }
+        : destination === "market" ? { marketSection: "sales" } : undefined));
+  };
   const retrySummary = async () => {
     if (refreshing) return;
     const origin = document.activeElement instanceof HTMLElement && document.activeElement.hasAttribute("data-resume-retry") ? document.activeElement : null;
@@ -146,7 +156,17 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     return <li key={fact}>{action?.href ? <a className={styles.factAction} data-resume-notice={action.id} href={action.href}>{fact}<ArrowRight size={15} aria-hidden="true" /></a> : action ? <button className={styles.factAction} type="button" data-resume-notice={action.id} onClick={() => openResumeView(action.destination, action.options)}>{fact}<ArrowRight size={15} aria-hidden="true" /></button> : <>{fact}{fact === resume.attentionStatus && resume.canRefreshAttention ? <button className={styles.factAction} type="button" data-resume-refresh onClick={() => void attentionPolling.current?.refresh()}>Actualiser le suivi<ArrowRight size={15} aria-hidden="true" /></button> : null}</>}</li>;
   };
 
-  return <main className={styles.lobby} data-placard-lobby aria-label="Mon quartier" tabIndex={-1}>
+  const compact = objectiveHost && createPortal(
+    <section className={styles.worldObjective} aria-label="Objectif du Quartier" data-world-objective data-tone={loading ? "unknown" : resume.tone}>
+      <div aria-live="polite">
+        <span>{loading ? "Ma partie" : nextAction?.eyebrow ?? "Suivi de la partie"}</span>
+        <h2>{loading ? "Vérification en cours…" : nextAction?.title ?? "Objectif à vérifier"}</h2>
+      </div>
+      {!loading && (nextAction?.href ? <a href={nextAction.href}>{nextAction.buttonLabel}</a>
+        : nextAction ? <button type="button" onClick={openPrimary}>{nextAction.buttonLabel}</button>
+          : <button type="button" disabled={refreshing} onClick={() => void retrySummary()}>{refreshing ? "Vérification…" : "Réessayer"}</button>)}
+    </section>, objectiveHost);
+  return <>{compact}<main className={styles.lobby} data-placard-lobby aria-label="Mon quartier" tabIndex={-1}>
     <div className={styles.dayBrief}>
     {teamPanel}
     {visitOwnerId && !api.isTutorial && snapshot && storage && !error ?
@@ -155,7 +175,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     {loading ? <div className={styles.loading} role="status">Vérification de tes activités et de ton stockage…</div> : <section className={styles.nextAction} aria-label={resume.tone === "attention" ? "À faire maintenant" : resume.tone === "waiting" ? "Attente automatique" : "Reprendre ma partie"} data-placard-next-action data-priority={resume.kind} data-tone={resume.tone}>
       <span className={styles.guidePortrait} aria-hidden="true"><Image src="/sylvain.png" alt="" width={88} height={88} /></span>
       <div className={styles.actionCopy}><span>{nextAction?.eyebrow ?? "Informations à vérifier"}</span><h2 ref={resumeHeading} tabIndex={-1}>{nextAction?.title ?? "Ton résumé est indisponible"}</h2></div>
-      {nextAction?.href ? <a href={nextAction.href} data-resume-trim>{nextAction.buttonLabel}<ArrowRight size={17} aria-hidden="true" /></a> : nextAction ? <button type="button" onClick={() => resume.kind === "storage" ? onOpen("harvests", { harvestSection: "storage" }) : openResumeView(nextAction.destination === "shop" || nextAction.destination === "storage" ? "workshop" : nextAction.destination, nextAction.options ?? (nextAction.destination === "storage" ? { warehouseSection: "storage" } : nextAction.destination === "shop" ? { catalog: true } : nextAction.destination === "market" ? { marketSection: "sales" } : undefined))}>{nextAction.buttonLabel}<ArrowRight size={17} aria-hidden="true" /></button> : <button type="button" data-resume-retry disabled={refreshing} onClick={() => void retrySummary()}>{refreshing ? "Vérification…" : "Réessayer"}<ArrowRight size={17} aria-hidden="true" /></button>}
+      {nextAction?.href ? <a href={nextAction.href} data-resume-trim>{nextAction.buttonLabel}<ArrowRight size={17} aria-hidden="true" /></a> : nextAction ? <button type="button" onClick={openPrimary}>{nextAction.buttonLabel}<ArrowRight size={17} aria-hidden="true" /></button> : <button type="button" data-resume-retry disabled={refreshing} onClick={() => void retrySummary()}>{refreshing ? "Vérification…" : "Réessayer"}<ArrowRight size={17} aria-hidden="true" /></button>}
       <p className={styles.actionDescription} data-village-reply>{nextAction?.description ?? "Les activités restent accessibles. Réessaie pour confirmer ce qui est prêt et ce qui demande une intervention."}</p>
       {resume.workNotice ? <p className={styles.actionDescription} data-resume-work-notice>{resume.workNotice}</p> : null}
       {nextAction && (error || !storage || refreshing) ? <div className={styles.recovery}><p>Résumé partiel : {error ? "les activités" : "le stockage"} {error ? "restent" : "reste"} à vérifier.</p><button type="button" data-resume-retry disabled={refreshing} onClick={() => void retrySummary()}>{refreshing ? "Vérification…" : "Actualiser le résumé"}</button></div> : null}
@@ -164,5 +184,5 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     </section>}
     {children}
     </div>
-  </main>;
+  </main></>;
 }
