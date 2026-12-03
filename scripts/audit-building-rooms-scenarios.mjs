@@ -23,6 +23,20 @@ const roomSelector = id => `[data-building-room="${id}"]`;
 const link = query => `a[href="${path}?${query}"]`;
 const fromRoom = (id, query) => `${query}&fromRoom=${id}`;
 const liveCanvas = 'canvas[data-live="true"]';
+const firstRoomAction = {office: 'team', market: 'sales', missions: 'missions', arena: 'jury', shop: 'collection'};
+const expandRoomActions = async (page, id) => {
+  const selector = `${roomSelector(id)} [data-room-more]`;
+  const disclosure = await page.$(selector);
+  if (!disclosure || !(await disclosure.isVisible())) return;
+  if (await disclosure.evaluate(node => node.getAttribute('aria-expanded') === 'false')) {
+    const room = roomSelector(id);
+    assert.equal(await page.$eval(`${room} [data-room-primary]`, node => node.dataset.buildingObject), firstRoomAction[id]);
+    assert(await page.$eval(`${room} ${link('view=hub')}`, node => node.getBoundingClientRect().height >= 44), 'The village exit is visible with other actions folded');
+    assert(await page.$eval(selector, node => document.getElementById(node.getAttribute('aria-controls')).getBoundingClientRect().height === 0));
+    await disclosure.click();
+    assert.equal(await disclosure.evaluate(node => node.getAttribute('aria-expanded')), 'true');
+  }
+};
 export const bankReturnLink = `${activityPanel} ${link(roomQuery('bank'))}`;
 
 export async function auditNightBuildingRooms({page, visit, results, output, exportPosters, exportDayPosters}) {
@@ -58,6 +72,7 @@ export async function auditNightBuildingRooms({page, visit, results, output, exp
   const enterService = async (id, destinations) => {
     const [object, query] = Object.entries(destinations)[0];
     const sign = `${roomSelector(id)} [data-building-object="${object}"]`;
+    await expandRoomActions(page, id);
     await page.focus(sign);
     await page.keyboard.press('Enter');
     const url = new URLSearchParams(fromRoom(id, query));
@@ -232,6 +247,7 @@ export async function auditBuildingRooms({page, visit, click, assertNoOverflow, 
   const checkRoom = async (id, activities) => {
     const room = roomSelector(id);
     await page.waitForSelector(room, {visible: true});
+    await expandRoomActions(page, id);
     await assertNoOverflow(`${id} room`);
     assert.deepEqual(await page.$$eval(`${room} [data-building-object]`, nodes => nodes.map(node => node.dataset.buildingObject).sort()), Object.keys(activities).sort());
     for (const [object, query] of Object.entries(activities)) {
