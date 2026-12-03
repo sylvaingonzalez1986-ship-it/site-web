@@ -47,7 +47,7 @@ type TentUiState = {
 };
 const EMPTY_TENT_UI: TentUiState = { slot: "tent", selectedCode: null, pending: null, override: null, error: "", notice: "" };
 
-export function KqEquipmentInventoryModal({ownedCodes,purchasedCodes,equippedCodes,levels,cashCents,career,chanvrierProfile,storageCapacity,expansionEnergyCents,productionUnits=1,tentNumber=1,tents=[],buildings=[],equipmentScopeVersion=2,sharedEquipment,onSelectTent,production,maintenance={},cultureWear={},activeRun=false,inventoryKnown=true,loading,loadError,onClose,onOpenShop,onRetry,onBusyChange,embedded=false,workshopOnly=false,showWorkshopHeading=true,initialSlot:requestedInitialSlot="tent",initialSection="equipment"}:{
+export function KqEquipmentInventoryModal({ownedCodes,purchasedCodes,equippedCodes,levels,cashCents,career,chanvrierProfile,storageCapacity,expansionEnergyCents,productionUnits=1,tentNumber=1,tents=[],buildings=[],equipmentScopeVersion=2,sharedEquipment,onSelectTent,production,maintenance={},cultureWear={},activeRun=false,inventoryKnown=true,loading,loadError,onClose,onOpenShop,onOpenTransform,onRetry,onBusyChange,embedded=false,workshopOnly=false,showWorkshopHeading=true,initialSlot:requestedInitialSlot="tent",initialSection="equipment"}:{
   embedded?:boolean;
   workshopOnly?:boolean;
   showWorkshopHeading?:boolean;
@@ -69,7 +69,7 @@ export function KqEquipmentInventoryModal({ownedCodes,purchasedCodes,equippedCod
   activeRun?:boolean;
   inventoryKnown?:boolean;
   ownedCodes:string[];purchasedCodes:string[];equippedCodes:string[];levels:Record<string,number>;cashCents:number;loading:boolean;loadError:string;
-  onClose:()=>void;onOpenShop:(equipmentCode?:string)=>void;onRetry:()=>void;
+  onClose:()=>void;onOpenShop:(equipmentCode?:string)=>void;onOpenTransform?:()=>void;onRetry:()=>void;
   initialSlot?:KqEquipmentSlot;
   initialSection?:"equipment"|"storage";
 }) {
@@ -224,6 +224,7 @@ export function KqEquipmentInventoryModal({ownedCodes,purchasedCodes,equippedCod
               {!requirement.compatible?<p className={styles.error}>Prérequis : {requirement.missing.map(r=>r.label).join(", ")}</p>:null}
               {!isInstalled?<button type="button" data-workshop-place={workshopOnly ? item.code : undefined} disabled={!purchasedCodes.includes(item.code)||!requirement.compatible||busy||loading||cultureWear[item.code]?.due} onClick={()=>void equip(item)}>{pending===item.code?"Installation…":cultureWear[item.code]?.due?"À remplacer avant installation":workshopOnly?"Placer dans l’atelier de transformation":sharedSlot?"Installer dans l’atelier commun":buildingSlot?`Installer · entrepôt ${buildingNumber}`:`Installer · tente ${tentNumber}`}</button>:null}
 
+              {workshopMachine&&isInstalled&&onOpenTransform?<button type="button" className={styles.secondary} data-workshop-transform disabled={busy||loading} onClick={onOpenTransform}>Choisir un lot à transformer</button>:null}
               {workshopMachine?<KqWorkshopMachineResults key={item.code} code={item.code} level={levels[item.code]??1} history/>:null}
               {workshopMachine?<KqWorkshopMachineSummary code={item.code} level={levels[item.code]??1} condition={maintenance[item.code]} cashCents={cashCents} career={career} installed={isInstalled} tentNumber={tentNumber} productionUnits={units} equipmentScopeVersion={equipmentScopeVersion} disabled={busy||loading} onUpdated={onRetry} onBusyChange={setUpgradeBusy}/>:null}
               {cultureWear[item.code]?<KqCultureEquipmentWear equipmentScopeVersion={equipmentScopeVersion} tentNumber={tentNumber} productionUnits={units} code={item.code} name={item.name} condition={cultureWear[item.code]} cashCents={cashCents} activeRun={activeRun} disabled={busy||loading} onUpdated={onRetry}/>:null}

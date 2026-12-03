@@ -152,7 +152,7 @@ const channelTradeoffs: Record<KqSalesChannel, { advantage: string; drawback: st
 
 export type KqCommerceMode = "overview" | "demands" | "sales" | "dashboard";
 
-export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onOpenMerch, onOpenStorage, onOpenCulture, mode, onModeChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId, workshop = false, onBusyChange }: { onOpenShop: (equipmentCode?: string, flowerId?: string) => void; onOpenTreasury?: () => void; onOpenBusiness?: () => void; onOpenMerch?: () => void; onOpenStorage?: (flowerId?: string, lotId?: string) => void; onOpenCulture?: () => void; mode?: KqCommerceMode; onModeChange?: (mode: KqCommerceMode, listingId?: string) => void; initialFlowerId?: string; initialLotId?: string; onLotSelectionChange?: (selectedId: string | undefined, flowerId?: string) => void; initialReceipt?: KqCommerceReceipt; initialListingId?: string; workshop?: boolean; onBusyChange?: (busy: boolean) => void }) {
+export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onOpenMerch, onOpenStorage, onOpenCulture, onOpenHarvests, mode, onModeChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId, workshop = false, onBusyChange }: { onOpenShop: (equipmentCode?: string, flowerId?: string) => void; onOpenTreasury?: () => void; onOpenBusiness?: () => void; onOpenMerch?: () => void; onOpenStorage?: (flowerId?: string, lotId?: string) => void; onOpenCulture?: () => void; onOpenHarvests?: () => void; mode?: KqCommerceMode; onModeChange?: (mode: KqCommerceMode, listingId?: string) => void; initialFlowerId?: string; initialLotId?: string; onLotSelectionChange?: (selectedId: string | undefined, flowerId?: string) => void; initialReceipt?: KqCommerceReceipt; initialListingId?: string; workshop?: boolean; onBusyChange?: (busy: boolean) => void }) {
   const api = useKqTutorialApi();
   const heading = useRef<HTMLHeadingElement>(null);
   const focusMode = useRef(false);
@@ -453,23 +453,40 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     } finally { setBusy(false); }
   }
   const emptyComptoir = Boolean(data && !data.rawLots.length && !data.stocks.length);
-  const title = workshop ? missingRequestedLot ? "Lot indisponible" : stock ? "Suivi de l’extraction" : raw ? "Préparer une extraction" : "Extractions de l’atelier"
+  const title = workshop ? missingRequestedLot ? "Lot indisponible" : stock ? "Suivi de la transformation" : raw ? "Préparer une extraction" : "Extractions de l’atelier"
     : dashboard ? "Mon stock en vente" : missingRequestedLot ? "Lot indisponible" : saleComplete ? "Vente terminée" : onlineScreen ? "Préparer une annonce en ligne" : stock ? channel ? KQ_CHANNELS[channel].name : "Choisir où vendre" : raw ? "Préparer ma récolte" : emptyComptoir ? "Préparer une vente" : "Quelle récolte veux-tu vendre ?";
   const currentStep = saleComplete ? 4 : stock ? channel ? 3 : 2 : raw ? 1 : 0;
   const extracts = workshop ? data?.stocks.filter(item => item.route !== "raw" && item.route !== "biomass") ?? [] : [];
-  const extractionLots = workshop && data && <>
-    {extracts.length === 0 && data.rawLots.length === 0 ? <p>Présente un lot au jury pour ouvrir les extractions de l’atelier.</p> : <div className={styles.lotList} aria-label="Lots de l’atelier">
-      {extracts.map(item => <button type="button" key={item.id} disabled={workshopBusy} onClick={() => choose(item.id)}>
-        <span className={styles.lotIcon}><Clock3 size={20} aria-hidden="true" /></span><span className={styles.lotText}><strong>{item.name}</strong>
-          <small>{productName(item.route)} · {item.processingWork ? item.processingWork.status === "completed" ? "Terminé" : item.processingWork.status === "blocked" ? "Heures à attribuer" : "En cours" : item.processingReadyAt && (liveNow === undefined || Date.parse(item.processingReadyAt) > liveNow) ? "Disponibilité à vérifier" : "En stock"}</small></span>
-        <span>Suivre <ArrowRight size={16} aria-hidden="true" /></span>
-      </button>)}
-      {data.rawLots.map(item => <button type="button" key={item.flowerId} disabled={workshopBusy} onClick={() => choose(`raw:${item.flowerId}`)}>
-        <span className={styles.lotIcon}><Leaf size={20} aria-hidden="true" /></span><span className={styles.lotText}><strong>{item.varietyName}</strong><small>{item.harvestGrams.toLocaleString("fr-FR")} g · Jury {qualityScore(item.juryScore)}</small></span>
-        <span>Préparer <ArrowRight size={16} aria-hidden="true" /></span>
-      </button>)}
-    </div>}
-  </>;
+  const extractionLots = workshop && data && <div className={styles.extractionGuide}>
+    <p>Choisis une récolte pour voir les produits possibles, le coût et la durée avant de confirmer.</p>
+    <section aria-label="Récoltes à transformer" data-workshop-ready>
+      <h4>À transformer <small>{data.rawLots.length}</small></h4>
+      {!data.rawLots.length ? <><p>Aucune récolte disponible. Un lot doit passer au jury avant de pouvoir être transformé.</p>
+        {onOpenHarvests ? <button className={styles.back} type="button" onClick={onOpenHarvests}>Voir mes récoltes <ArrowRight size={16} aria-hidden="true" /></button> : null}
+      </> : <div className={styles.lotList}>
+        {data.rawLots.map(item => <button type="button" key={item.flowerId} disabled={workshopBusy} onClick={() => choose(`raw:${item.flowerId}`)}>
+          <span className={styles.lotIcon}><Leaf size={20} aria-hidden="true" /></span><span className={styles.lotText}><strong>{item.varietyName}</strong><small>{item.harvestGrams.toLocaleString("fr-FR")} g · Jury {qualityScore(item.juryScore)}</small></span>
+          <span>Choisir <ArrowRight size={16} aria-hidden="true" /></span>
+        </button>)}
+      </div>}
+    </section>
+    <section aria-label="Suivre mes transformations" data-workshop-tracking>
+      <h4>Suivre mes transformations <small>{extracts.length}</small></h4>
+      {!extracts.length ? <p>Une fois lancée, ta transformation apparaîtra ici.</p> : <div className={styles.lotList}>
+        {extracts.map(item => {
+          const status = item.processingWork?.status;
+          const readyAt = item.processingReadyAt ? Date.parse(item.processingReadyAt) : null;
+          const completed = status === "completed" || (!status && (readyAt === null || (liveNow !== undefined && readyAt <= liveNow)));
+          const label = completed ? "Terminé" : status === "blocked" ? "Heures à attribuer" : "En cours";
+          return <button type="button" key={item.id} disabled={workshopBusy} onClick={() => choose(item.id)}>
+            <span className={styles.lotIcon}>{completed ? <Check size={20} aria-hidden="true" /> : <Clock3 size={20} aria-hidden="true" />}</span>
+            <span className={styles.lotText}><strong>{item.name}</strong><small>{productName(item.route)} · {label}</small></span>
+            <span>{completed ? "Résultat" : "Suivre"} <ArrowRight size={16} aria-hidden="true" /></span>
+          </button>;
+        })}
+      </div>}
+    </section>
+  </div>;
   if (activeMode === "overview") return <KqShopOverview data={data} loading={loading} refreshing={refreshing} error={error || loadError} now={liveNow} headingRef={heading} onRefresh={() => void load()} onPrepareStock={browseDemandLots} onViewSales={listingId => changeMode("dashboard", listingId)} onViewDemands={() => changeMode("demands")} onOpenBusiness={onOpenBusiness} onOpenMerch={onOpenMerch} onOpenTreasury={onOpenTreasury} onOpenCulture={onOpenCulture} />;
   return <main className={styles.page} data-screen={screen} data-warehouse-extracts={workshop || undefined} data-commerce-flower={raw?.flowerId ?? stock?.flowerId} data-commerce-lot={raw || stock ? selectedId : undefined} data-commerce-missing-flower={missingRequestedLot ? initialFlowerId : undefined} data-commerce-missing-lot={missingRequestedLot ? initialLotId ?? selectedId : undefined}
     data-sylvain-target={workshop ? "processing" : "commerce"} data-sylvain-seen={!api.isTutorial && !loading && !refreshing && !error && !loadError && (raw || stock) ? workshop ? "processing" : "commerce" : undefined} tabIndex={-1}
@@ -527,7 +544,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
           {!canPrepare && !overflowUnits ? <p role="status" className={styles.error}>{processingQuoteUnavailable ? workQuote?.blockedReason ?? "Devis de travail indisponible. Actualise ce lot avant de confirmer." : activeProduct.blockedReason ?? "Ce produit ne peut pas encore être préparé."}</p> : null}
           {processingQuoteUnavailable ? <button type="button" disabled={busy || refreshing} onClick={() => void load()}>Actualiser les heures</button> : null}
           {cost > data.cashCents ? <p role="status" className={styles.error}>Il manque {formatKqCash(cost - data.cashCents)}. Trésorerie disponible : {formatKqCash(data.cashCents)}.</p> : null}
-          <button className={styles.primary} data-prepare-lot={raw.flowerId} disabled={busy || !!loadError || !canPrepare || cost > data.cashCents} onClick={askPreparation}>{cost > data.cashCents ? "Trésorerie insuffisante" : workshop ? "Lancer l’extraction" : activeProduct.route === "raw" ? "Préparer les fleurs et continuer" : activeProduct.route === "biomass" ? "Préparer la biomasse et continuer" : "Transformer et continuer"} <ArrowRight size={18} aria-hidden="true" /></button>
+          <button className={styles.primary} data-prepare-lot={raw.flowerId} disabled={busy || !!loadError || !canPrepare || cost > data.cashCents} onClick={askPreparation}>{cost > data.cashCents ? "Trésorerie insuffisante" : workshop ? "Vérifier et lancer" : activeProduct.route === "raw" ? "Préparer les fleurs et continuer" : activeProduct.route === "biomass" ? "Préparer la biomasse et continuer" : "Transformer et continuer"} <ArrowRight size={18} aria-hidden="true" /></button>
           {workshop && !activeProduct.available && <button className={styles.back} type="button" disabled={workshopBusy} onClick={() => onOpenShop()}>Voir les machines de l’atelier</button>}
           <details className={styles.preparationDetails} data-preparation-details><summary>Détails du produit</summary><KqHelpGrid items={[
   { art: "help-workshop" as const, label: "Produit", value: productName(activeProduct.route), detail: activeProduct.route === "raw" ? "Fleurs entières, sans transformation." : activeProduct.description },

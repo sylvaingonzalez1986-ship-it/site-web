@@ -198,3 +198,10 @@
 .page :where(button,input,select){max-width:100%}
 
 .lotSheet { min-width: 0; margin-block: 16px 24px; padding-bottom: 20px; border-bottom: 1px solid #17292335; }
+
+/* The extraction desk leads with the next action; finished batches stay below it. */
+.extractionGuide { display: grid; gap: .85rem; min-width: 0; }
+.extractionGuide > p, .extractionGuide section > p { margin: 0; line-height: 1.4; }
+.extractionGuide section { display: grid; gap: .55rem; min-width: 0; padding: clamp(.55rem, 3vw, 1rem); border: 1px solid currentColor; border-radius: .75rem; }
+.extractionGuide h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem; margin: 0; font-size: 1rem; }
+.extractionGuide h4 small { padding-inline: .45em; border: 1px solid currentColor; border-radius: 1em; }

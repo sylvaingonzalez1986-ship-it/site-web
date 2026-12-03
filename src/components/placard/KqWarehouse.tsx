@@ -1858,13 +1858,13 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
                   {workshopTab === "trim" ? <KqWorkshopTrimDesk initialFlowerId={initialFlowerId} initialEmployeeId={initialEmployeeId}
                     onBusyChange={setWorkshopBusy} disabled={pending || loading} onOpenHarvests={onOpenHarvests} />
                     : workshopTab === "extracts" ? <KqCommerceDesk workshop initialFlowerId={extractionLot.flowerId} initialLotId={extractionLot.lotId}
-                      onLotSelectionChange={(lotId, flowerId) => setExtractionLot({ lotId, flowerId })} onBusyChange={setWorkshopBusy}
+                      onLotSelectionChange={(lotId, flowerId) => setExtractionLot({ lotId, flowerId })} onBusyChange={setWorkshopBusy} onOpenHarvests={onOpenHarvests ? () => onOpenHarvests() : undefined}
                       onOpenShop={code => openWorkshopShop(code, true)} onOpenStorage={flowerId => flowerId ? selectLot(flowerId) : openModule("storage")} />
                     : workshopShop ? workshopEquipmentCode === "COMPUTER" ? <>
                       <button className={board.control} type="button" disabled={workshopBusy} onClick={closeWorkshopShop}>{resumeExtraction ? "Retour à l’extraction" : "Retour à mes machines"}</button>
                       <KqCommerceComputer onBusyChange={setWorkshopBusy} />
                     </> : <KqEquipmentCatalogModal embedded workshopOnly workshopBackToExtraction={resumeExtraction} initialEquipmentCode={workshopEquipmentCode} onBusyChange={setWorkshopBusy} onClose={closeWorkshopShop} />
-                    : <KqWarehouseEntry embedded workshopOnly showWorkshopHeading={false} initialEquipmentCode={workshopEquipmentCode} onBusyChange={setWorkshopBusy} onClose={() => openModule("storage")} onOpenShop={openWorkshopShop} />}
+                    : <KqWarehouseEntry embedded workshopOnly showWorkshopHeading={false} initialEquipmentCode={workshopEquipmentCode} onBusyChange={setWorkshopBusy} onClose={() => openModule("storage")} onOpenShop={openWorkshopShop} onOpenTransform={() => { setExtractionLot({ flowerId: undefined, lotId: undefined }); setWorkshopTab("extracts"); }} />}
                 </div>}
               </>}
               {room === "storage" && <div>

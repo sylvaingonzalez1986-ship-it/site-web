@@ -16,7 +16,7 @@ import type { ChanvrierProfile } from "@/lib/arena-chanvrier";
 
 type Snapshot={chanvrierProfile?:ChanvrierProfile|null;equipmentScopeVersion?:2|3;career?:ChanvrierCareerSnapshot;storageCapacity?:{freeUnits:number;totalUnits:number}|null;expansionEnergyCents?:number;tentNumber?:number;tents?:KqTentOverview[];buildings?:KqBuildingEquipmentOverview[];sharedEquipment?:KqSharedEquipmentOverview;ownedCodes:string[];purchasedCodes:string[];equippedCodes:string[];levels:Record<string,number>;cashCents:number;productionUnits?:number;production?:KqProductionSnapshot;maintenance?:Record<string,KqMachineCondition>;cultureWear?:Record<string,KqCultureEquipmentCondition>;activeRun?:boolean};
 const EMPTY:Snapshot={ownedCodes:[],purchasedCodes:[],equippedCodes:[],levels:{},cashCents:0};
-type WarehouseEntryProps = {draftOwnerId?:string;embedded?:boolean;workshopOnly?:boolean;showWorkshopHeading?:boolean;initialZoneId?:string|null;initialCareOverview?:boolean;initialFlowerId?:string;initialEmployeeId?:string;initialShopOpen?:boolean;initialStorageEquipmentOpen?:boolean;initialEquipmentCode?:string|null;initialSection?:"equipment"|"storage"|"processing"|"irrigation"|"drying";initialWorkshopTab?:"trim"|"machines";onClose:()=>void;onReturnToVillage?:()=>void;onOpenShop?:(code?:string)=>void;onOpenCulture?:(href:string)=>void;onOpenMarket?: (flowerId?: string, section?: KqHarvestMarketSection) => void;onOpenHarvests?:(flowerId?:string)=>void;onOpenStaff?:()=>void;onBusyChange?:(busy:boolean)=>void;contextNavigation?:ReactNode};
+type WarehouseEntryProps = {draftOwnerId?:string;embedded?:boolean;workshopOnly?:boolean;showWorkshopHeading?:boolean;initialZoneId?:string|null;initialCareOverview?:boolean;initialFlowerId?:string;initialEmployeeId?:string;initialShopOpen?:boolean;initialStorageEquipmentOpen?:boolean;initialEquipmentCode?:string|null;initialSection?:"equipment"|"storage"|"processing"|"irrigation"|"drying";initialWorkshopTab?:"trim"|"machines";onClose:()=>void;onReturnToVillage?:()=>void;onOpenShop?:(code?:string)=>void;onOpenTransform?:()=>void;onOpenCulture?:(href:string)=>void;onOpenMarket?: (flowerId?: string, section?: KqHarvestMarketSection) => void;onOpenHarvests?:(flowerId?:string)=>void;onOpenStaff?:()=>void;onBusyChange?:(busy:boolean)=>void;contextNavigation?:ReactNode};
 
 /** Existing teaching sessions keep their isolated equipment fixture and never migrate an account. */
 export function KqWarehouseEntry(props: WarehouseEntryProps) {
@@ -24,7 +24,7 @@ export function KqWarehouseEntry(props: WarehouseEntryProps) {
   return (api.isTutorial && !api.nativeWarehouse) || props.workshopOnly ? <LegacyKqWarehouseEntry {...props} /> : <KqWarehouse key={props.draftOwnerId ?? "local"} {...props} draftStore={api.warehouseDraftStore} onOpenCulture={props.onOpenCulture ?? api.onOpenCulture} />;
 }
 
-function LegacyKqWarehouseEntry({embedded=false,workshopOnly=false,showWorkshopHeading,initialEquipmentCode,initialSection="equipment",onClose,onOpenShop=()=>{},onBusyChange}:WarehouseEntryProps){
+function LegacyKqWarehouseEntry({embedded=false,workshopOnly=false,showWorkshopHeading,initialEquipmentCode,initialSection="equipment",onClose,onOpenShop=()=>{},onOpenTransform,onBusyChange}:WarehouseEntryProps){
   const api=useKqTutorialApi();
   const selectKqTent=useKqSelectTent();
   const selectedTentNumber=useKqTentSelection();
@@ -70,6 +70,6 @@ function LegacyKqWarehouseEntry({embedded=false,workshopOnly=false,showWorkshopH
     levels={{...selected?.levels,...building?.levels,...shared?.levels}}
     maintenance={{...selected?.maintenance,...building?.maintenance,...shared?.maintenance}} cultureWear={{...selected?.cultureWear,...building?.cultureWear}}
     tentNumber={tentNumber} tents={snapshot.tents??[]} onSelectTent={selectTent}
-    loading={loading} loadError={error||(snapshotKnown&&!selected?"L’inventaire de cet emplacement n’est pas disponible.":"")} onRetry={refresh} onClose={onClose} onOpenShop={onOpenShop}
+    loading={loading} loadError={error||(snapshotKnown&&!selected?"L’inventaire de cet emplacement n’est pas disponible.":"")} onRetry={refresh} onClose={onClose} onOpenShop={onOpenShop} onOpenTransform={onOpenTransform}
     initialSection={workshopOnly||initialSection==="processing"||initialSection==="irrigation"||initialSection==="drying"?"equipment":initialSection} initialSlot={getKqEquipmentDefinition(initialEquipmentCode??"")?.slot}/>;
 }
