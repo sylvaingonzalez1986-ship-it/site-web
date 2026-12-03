@@ -599,7 +599,7 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
           <>
           <nav className={styles.cardsTabs} aria-label="Maison des cartes">
             <button type="button" data-cards-tab="packs" aria-current={!collectionOpen ? "page" : undefined} onClick={() => openPacks(shopSection)}>Packs</button>
-            <button type="button" data-cards-tab="collection" aria-current={collectionOpen ? "page" : undefined} onClick={() => openCollection(shopSection)}>Collection</button>
+            <button type="button" data-cards-tab="collection" aria-current={collectionOpen ? "page" : undefined} onClick={() => openCollection(shopSection)}>Mes cartes</button>
           </nav>
           {collectionOpen ? <KqBotteCollection key={buddyCode ?? "album"} embedded initialSection={shopSection} initialBuddyCode={buddyCode}
             onClose={returnToParent} onOpenShop={openPacks} onSectionChange={openCollection}

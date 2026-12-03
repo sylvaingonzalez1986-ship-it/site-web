@@ -174,6 +174,15 @@ function BuddiePackCounter({ embedded = false, onOpenCollection, onBusyChange, u
     }
   };
 
+  const purchaseControls = <>
+    <div className={styles.purchase}>
+      <div role="group" aria-label="Nombre de packs Buddies"><QuantitySelector value={count} max={Math.max(1, maxPacks)} onChange={setQuantity} disabled={unavailable || busy || !!purchaseCheck || !!error} /></div>
+      <button type="button" className={styles.primary} data-buddie-pack-purchase disabled={unavailable || busy || !!error || !!purchaseCheck || maxPacks < 1} onClick={() => void buy()}>
+        {pending === "buy" ? "Achat…" : `Acheter ${count} pack${count > 1 ? "s" : ""}`}<small>{totalPoints.toLocaleString("fr-FR")} points fidélité</small>
+      </button>
+    </div>
+    {!unavailable && maxPacks < 1 && !purchaseCheck ? <p className={styles.hint}>Il te manque {Math.max(0, LOTTERY_POINTS_PACK_COST - loyalty.spendablePoints)} points pour ce pack.</p> : null}
+  </>;
   const collectionLink = onOpenCollection
     ? <button type="button" className={styles.album} disabled={busy} onClick={onOpenCollection}><BookOpen size={17} aria-hidden="true" /> Mon album Buddies</button>
     : <Link className={styles.album} href="/profil/collection"><BookOpen size={17} aria-hidden="true" /> Mon album Buddies</Link>;
@@ -187,19 +196,19 @@ function BuddiePackCounter({ embedded = false, onOpenCollection, onBusyChange, u
       <div className={styles.summary}><span><small>Ta cagnotte</small><strong data-buddie-pack-points>{authLoading || loading ? "…" : ticketsLoaded ? loyalty.spendablePoints.toLocaleString("fr-FR") : "Indisponibles"} <small>points fidélité</small></strong></span><span><small>Dans ton album</small><strong>{loading ? "…" : `${inventory?.uniqueOwned ?? 0} / ${inventory?.totalCards || 52}`}</strong></span></div>
       {authLoading || loading ? <p className={styles.notice} role="status">Chargement de tes packs…</p> : !isAuthenticated ? <Link className={styles.primary} href="/compte/connexion?next=/arene/placard%3Fview%3Dshop">Me connecter</Link> : <>
         {!config?.isActive && <p className={styles.notice} role="status">Les packs Buddies sont momentanément indisponibles.</p>}
+        {available.length > 0 ? <div className={styles.ready}><span><strong data-buddie-pack-available>{ticketsLoaded ? available.length : "?"}</strong> pack{available.length > 1 ? "s" : ""} à ouvrir</span><button type="button" data-buddie-pack-open data-sylvain-target={guideNeedsBuddy ? "prepare-pack-open" : undefined}
+          className={styles.open} disabled={unavailable || busy || available.length === 0} onClick={() => { if (!actionLock.current && available[0]) setSelectedTicket(available[0]); }}><PackageOpen size={19} aria-hidden="true" /> Ouvrir un pack</button></div> : null}
         {welcomeEligible && <div className={styles.welcomeOffer}>
           <div><strong>Ton départ offert</strong><p>3 Buddies communs différents, garantis dans ton pack de bienvenue, pour alterner tes cultures.</p></div>
           <button type="button" className={styles.welcome} data-buddie-pack-welcome data-sylvain-target={guideNeedsBuddy ? "prepare-pack-welcome" : undefined}
             disabled={unavailable || busy} onClick={() => void claimWelcome()}><Gift size={18} aria-hidden="true" />{pending === "welcome" ? "Récupération…" : "Récupérer mon pack offert"}</button>
         </div>}
-        <div className={styles.purchase}><div role="group" aria-label="Nombre de packs Buddies"><QuantitySelector value={count} max={Math.max(1, maxPacks)} onChange={setQuantity} disabled={unavailable || busy || !!purchaseCheck || !!error} /></div><button type="button" className={styles.primary} data-buddie-pack-purchase disabled={unavailable || busy || !!error || !!purchaseCheck || maxPacks < 1} onClick={() => void buy()}>{pending === "buy" ? "Achat…" : `Acheter ${count} pack${count > 1 ? "s" : ""}`}<small>{totalPoints.toLocaleString("fr-FR")} points fidélité</small></button></div>
-        {!unavailable && maxPacks < 1 && !purchaseCheck && <p className={styles.hint}>Il te manque {Math.max(0, LOTTERY_POINTS_PACK_COST - loyalty.spendablePoints)} points pour ce pack.</p>}
         {purchaseCheck && pending !== "buy" && <div className={styles.verification}><p>L’achat de {purchaseCheck.packCount} pack{purchaseCheck.packCount > 1 ? "s" : ""} reste à vérifier.</p><button type="button" data-buddie-pack-verify disabled={busy} onClick={() => void verifyPurchase()}><RefreshCw size={16} aria-hidden="true" />{pending === "verify" ? "Vérification…" : "Vérifier mes packs"}</button></div>}
-        <div className={styles.ready}><span><strong data-buddie-pack-available>{ticketsLoaded ? available.length : "?"}</strong> pack{available.length > 1 ? "s" : ""} à ouvrir</span><button type="button" data-buddie-pack-open data-sylvain-target={guideNeedsBuddy ? "prepare-pack-open" : undefined}
-          className={styles.open} disabled={unavailable || busy || available.length === 0} onClick={() => { if (!actionLock.current && available[0]) setSelectedTicket(available[0]); }}><PackageOpen size={19} aria-hidden="true" /> Ouvrir un pack</button></div>
+        {ticketsReady && available.length === 0 && !welcomeEligible ? <p className={styles.notice}><strong data-buddie-pack-available>0</strong> pack à ouvrir. Tes cartes sont dans ton album Buddies.</p> : null}
+        {embedded ? <details className={styles.buyOptions} data-cards-buy-options><summary>Acheter des packs</summary>{purchaseControls}</details> : purchaseControls}
       </>}
       {actionError && <p className={styles.error} role="alert">{actionError}</p>}
-      {error && <p className={styles.error} role="alert">{error}{ticketsLoaded && !ticketsReady ? " Les derniers montants connus sont affich?s." : ""} <button type="button" disabled={busy || loading} onClick={() => void refreshAll()}>Actualiser</button></p>}
+      {error && <p className={styles.error} role="alert">{error}{ticketsLoaded && !ticketsReady ? " Les derniers montants connus sont affichés." : ""} <button type="button" disabled={busy || loading} onClick={() => void refreshAll()}>Actualiser</button></p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       <footer className={styles.footer}>{collectionLink}<Link href="/reglement-jeu-promo#cartes-a-collectionner">Règles des packs</Link></footer>
     </div>

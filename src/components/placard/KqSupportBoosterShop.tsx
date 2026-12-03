@@ -33,6 +33,10 @@ export function splitShopEntitlements(entitlements: ShopEntitlement[]) {
   };
 }
 
+export function getKqNextShopEntitlement(shopPacks: ShopEntitlement[], duelRewards: ShopEntitlement[]) {
+  return shopPacks.find(item => item.source === "welcome_pack") ?? shopPacks[0] ?? duelRewards[0];
+}
+
 type KqSupportBoosterShopProps = {
   autoOpen?: boolean; embedded?: boolean; initialSection?: ShopSection;
   onSectionChange?: (section: ShopSection) => void;
@@ -189,8 +193,20 @@ function KqSupportBoosterCounter({
     else setLocalSection(next);
   };
   const { duelRewards, shopPacks } = splitShopEntitlements(shop?.availableEntitlements ?? []);
-  const nextShopPack = shopPacks.find(item => item.source === "welcome_pack") ?? shopPacks[0];
   const canAct = !!shop?.collectionActive && pending === null && (api.isTutorial || userId !== null);
+  const availableCount = shopPacks.length + duelRewards.length;
+  const welcomeAvailable = Boolean(shop?.collectionActive && !shop.welcomeClaimed);
+  const primaryPack = getKqNextShopEntitlement(shopPacks, duelRewards);
+  const primaryIsDuel = primaryPack?.source === "pvp_win";
+  const purchaseControls = <>
+    <div className={styles.wallet}><span>Mes points</span><strong>{shop ? shop.spendablePoints.toLocaleString("fr-FR") : "…"}</strong></div>
+    <button type="button" data-support-pack-purchase data-support-pack-verify={purchaseRetry || undefined}
+      className={styles.primary} disabled={!canAct || (!purchaseRetry && (shop?.spendablePoints ?? 0) < (shop?.costPerPack ?? Infinity))} onClick={() => void purchase()}>
+      {pending === "buy" ? "Vérification…" : purchaseRetry ? "Vérifier l’achat" : <>Acheter un pack{shop && <small>{shop.costPerPack} points · 10 cartes</small>}</>}
+    </button>
+    {shop && shop.spendablePoints < shop.costPerPack && !purchaseRetry ? <p className={styles.hint}>Points insuffisants.</p> : null}
+  </>;
+  const interior = <Image className={styles.interior} src={shopArt} alt={night ? "Les packs sont exposés en vitrine." : "Loïc montre un pack Buddies à la Maison des cartes."} width={1536} height={512} sizes="(max-width: 768px) 100vw, 1100px" />;
   const closeReveal = () => { setOpenedCards([]); setOpenedConfirmed(false); };
 
   return <section id="boutique-la-botte" className={styles.embeddedShop} data-shop-page={embedded || undefined}>
@@ -213,11 +229,11 @@ function KqSupportBoosterCounter({
         <header className={styles.header}>
           <h2 id="kq-shop-title">Packs de cartes</h2>
           <div className={styles.headerActions}>
-            {onOpenCollection ? <button type="button" disabled={busy} onClick={() => onOpenCollection(section)} aria-haspopup={embedded ? undefined : "dialog"}><BookOpen size={18} aria-hidden="true" /><span>Collection</span></button> : null}
+            {onOpenCollection && !embedded ? <button type="button" disabled={busy} onClick={() => onOpenCollection(section)} aria-haspopup={embedded ? undefined : "dialog"}><BookOpen size={18} aria-hidden="true" /><span>Collection</span></button> : null}
             <button type="button" className={styles.exit} disabled={busy} aria-label="Quitter la boutique" onClick={closeShop}><X aria-hidden="true" /></button>
           </div>
         </header>
-        <Image className={styles.interior} src={shopArt} alt={night ? "Les packs sont exposés en vitrine." : "Loïc montre un pack Buddies illustré d’un champ de cannabis. Deux cartes de la collection sont exposées sur le comptoir."} width={1536} height={512} priority sizes="(max-width: 768px) 100vw, 1100px" />
+        {!embedded ? interior : null}
         <div className={styles.shelves}>
           <nav className={styles.tabs} aria-label="Rayons de la boutique">
             <button type="button" data-shop-section="botte" aria-pressed={section === "botte"} disabled={busy} onClick={() => selectSection("botte")}>Botte du Chanvrier</button>
@@ -235,22 +251,23 @@ function KqSupportBoosterCounter({
                 </div>
               </div>
               <div className={styles.actions}>
-                <div className={styles.wallet}><span>Mes points</span><strong>{shop ? shop.spendablePoints.toLocaleString("fr-FR") : "…"}</strong></div>
-                <button type="button" data-support-pack-purchase data-support-pack-verify={purchaseRetry || undefined}
-                  className={styles.primary} disabled={!canAct || (!purchaseRetry && (shop?.spendablePoints ?? 0) < (shop?.costPerPack ?? Infinity))} onClick={() => void purchase()}>
-                  {pending === "buy" ? "Vérification…" : purchaseRetry ? "Vérifier l’achat" : "Acheter un pack"}
-                </button>
-                {shop && shop.spendablePoints < shop.costPerPack && !purchaseRetry ? <p className={styles.hint}>Points insuffisants.</p> : null}
-                <div className={styles.ready}>
-                  <span><PackageOpen size={20} aria-hidden="true" /><strong>{shopPacks.length}</strong> pack{shopPacks.length === 1 ? "" : "s"} à ouvrir</span>
-                  <button type="button" data-support-pack-open disabled={!canAct || !nextShopPack || !!openingRetry} onClick={() => void openEntitlement(nextShopPack)}>{pending === "open" ? "Ouverture…" : "Ouvrir"}</button>
-                </div>
-                <div className={styles.duels}>
-                  <span><Trophy size={19} aria-hidden="true" />Gains de duel <b>{duelRewards.length}</b></span>
-                  <button type="button" disabled={!canAct || !duelRewards.length || !!openingRetry} onClick={() => void openEntitlement(duelRewards[0])} aria-label="Ouvrir un pack de duel">Ouvrir</button>
-                </div>
-                {shop?.collectionActive && !shop.welcomeClaimed ? <button type="button" className={styles.welcome} disabled={pending !== null} onClick={() => void claimWelcome()}><Gift size={17} aria-hidden="true" />Mon pack de bienvenue</button> : null}
-                {openingRetry ? <button type="button" className={styles.welcome} disabled={pending !== null} onClick={() => void openEntitlement(openingRetry)}>Retrouver mon pack</button> : null}
+                {openingRetry ? <button type="button" className={styles.primary} disabled={pending !== null} onClick={() => void openEntitlement(openingRetry)}>Retrouver mon pack</button>
+                  : primaryPack ? <div className={styles.ready} data-cards-next="open">
+                    <span><PackageOpen size={20} aria-hidden="true" /><strong>{availableCount}</strong> pack{availableCount === 1 ? "" : "s"} à ouvrir</span>
+                    <button type="button" data-support-pack-open={primaryIsDuel ? undefined : true} disabled={!canAct}
+                      onClick={() => void openEntitlement(primaryPack)}>{pending === "open" ? "Ouverture…" : primaryIsDuel ? "Ouvrir mon pack de duel" : "Ouvrir un pack"}</button>
+                  </div>
+                  : welcomeAvailable ? <button type="button" className={styles.primary} disabled={pending !== null} onClick={() => void claimWelcome()}><Gift size={17} aria-hidden="true" />Mon pack de bienvenue</button>
+                  : shop ? <div className={styles.ready} data-cards-next="album"><span>Aucun pack à ouvrir.</span>
+                    {onOpenCollection ? <button type="button" disabled={busy} onClick={() => onOpenCollection("botte")}>Voir mes cartes</button> : null}</div> : null}
+                {!primaryIsDuel && !openingRetry && duelRewards.length > 0 ? <details className={styles.secondary}>
+                  <summary><Trophy size={17} aria-hidden="true" /> Packs gagnés en duel ({duelRewards.length})</summary>
+                  <button type="button" className={styles.welcome} disabled={!canAct} onClick={() => void openEntitlement(duelRewards[0])}>Ouvrir mon pack de duel</button>
+                </details> : null}
+                {primaryPack && welcomeAvailable ? <button type="button" className={styles.welcome} disabled={pending !== null} onClick={() => void claimWelcome()}><Gift size={17} aria-hidden="true" />Mon pack de bienvenue</button> : null}
+                {embedded && !purchaseRetry ? <details className={styles.secondary} data-cards-buy-options>
+                  <summary>Acheter des packs</summary><div className={styles.actions}>{purchaseControls}</div>
+                </details> : purchaseControls}
                 {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
                 {pending === "load" ? <p role="status" className={styles.hint}>Chargement des packs…</p> : null}
                 {!shop && pending === null ? <button type="button" className={styles.welcome} onClick={() => { setPending("load"); void refresh().then(() => setNotice("")).catch(() => setNotice("Boutique indisponible.")).finally(() => setPending(null)); }}>Actualiser</button> : null}
@@ -262,7 +279,7 @@ function KqSupportBoosterCounter({
                   <KqAllocationBar label="Probabilités de chaque emplacement suivant" items={Object.entries(KQ_SUPPORT_RARITY_WEIGHTS).map(([rarity, weight]) => ({ label: getKqCardRarityLabel(rarity), value: weight, displayValue: `${weight} %` }))} />
                   <KqHelpNote>Doublons possibles. Une seule épique jouée par culture.</KqHelpNote>
                 </KqHelpDashboard></details>
-                {onOpenCollection ? <button type="button" disabled={busy} onClick={() => onOpenCollection("botte")}><BookOpen size={17} aria-hidden="true" />Mon album</button> : null}
+                {onOpenCollection && (!shop || primaryPack || welcomeAvailable) ? <button type="button" disabled={busy} onClick={() => onOpenCollection("botte")}><BookOpen size={17} aria-hidden="true" />Mon album</button> : null}
               </footer>
             </div>
             {!shop?.collectionActive && localPreview ? <button type="button" className={styles.preview} onClick={() => {
@@ -273,6 +290,7 @@ function KqSupportBoosterCounter({
           </div>
           {!api.isTutorial && (buddiesVisited || section === "buddies") ? <div hidden={section !== "buddies"} data-shop-panel="buddies"><KqBuddiePackShop embedded onOpenCollection={onOpenCollection ? () => onOpenCollection("buddies") : undefined} onBusyChange={setBuddieBusy} /></div> : null}
         </div>
+        {embedded ? interior : null}
       </section>
     </div> : null}
     {openedCards.length ? <KqSupportPackOpening confirmed={openedConfirmed} cards={openedCards} cardCount={openedCards.length} busy={false} error="" canRetry={false} onRetry={() => {}} onClose={closeReveal} onContinue={closeReveal} continueLabel="Retour à la boutique" /> : null}

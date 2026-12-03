@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitShopEntitlements } from "@/components/placard/KqSupportBoosterShop";
+import { getKqNextShopEntitlement, splitShopEntitlements } from "@/components/placard/KqSupportBoosterShop";
 
 describe("KqSupportBoosterShop", () => {
   it("reserves the left counter item for PvP duel rewards", () => {
@@ -17,4 +17,13 @@ describe("KqSupportBoosterShop", () => {
     expect(result.duelRewards.every((item) => item.cardCount === 3)).toBe(true);
     expect(result.shopPacks.map((item) => item.id)).toEqual(["welcome-1", "purchase-1", "mission-1"]);
   });
+  it("propose d’abord un pack de bienvenue déjà reçu, puis un autre pack disponible", () => {
+    const make = (source: string) => ({ id: source, source, cardCount: 10, createdAt: "2026-08-14T09:00:00Z" });
+    const mission = make("mission_reward"), welcome = make("welcome_pack"), duel = make("pvp_win");
+    expect(getKqNextShopEntitlement([mission, welcome], [duel])).toBe(welcome);
+    expect(getKqNextShopEntitlement([mission], [duel])).toBe(mission);
+    expect(getKqNextShopEntitlement([], [duel])).toBe(duel);
+    expect(getKqNextShopEntitlement([], [])).toBeUndefined();
+  });
+
 });

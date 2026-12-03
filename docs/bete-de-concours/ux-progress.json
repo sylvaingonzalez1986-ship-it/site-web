@@ -1,4 +1,16 @@
 {
+  "maisonCartesMobile20261203": {
+    "livraison": "Les packs déjà disponibles passent avant l’achat dans les deux rayons. Les achats se déplient sur demande, avec le prix en points. L’album reste à un clic et les reprises d’action restent accessibles.",
+    "suite": "Confirmer la lisibilité et la découverte du premier pack sur iPhone."
+  },
+  "recoltesAuJuryMobile20261203": {
+    "livraison": "Le bilan distingue séchage et affinage. Mes récoltes explique l’attente et propose une action prioritaire par lot : suivre l’affinage, faire le trim à l’Atelier ou présenter au jury. Délais, coûts et confirmations inchangés.",
+    "verification": "69 tests ciblés. Chrome à 320 × 640 et 844 × 390, quatre récoltes fictives. Lot exact vérifié au stockage, à l’Atelier et au jury ; aucun verdict ni vente."
+  },
+  "attenteDesMobile20261203": {
+    "livraison": "Mes cultures affiche le délai réel. Le détail explique l’attente et indique la date et l’heure de Paris avant la frise. Aucun changement de rythme ou de disponibilité.",
+    "verification": "10 tests ciblés et Chrome à 320 × 640 et 844 × 390."
+  },
   "etagereNutrition20261202": {
     "livraison": "Dans Piloter, la réserve se parcourt sur une planche sous l’entrepôt. Le produit et la zone ouvrent le devis. Les apports, les soins de case et les lâchers utilisent les registres du jeu.",
     "verification": "Chrome et WebGL avec deux cultures fictives, à 1440 × 900, 390 × 710, 320 × 710 et 844 × 390. Souris, clavier et tactile émulé. Registre de nutrition sur PGlite et contrôle concurrent sur PostgreSQL natif.",
