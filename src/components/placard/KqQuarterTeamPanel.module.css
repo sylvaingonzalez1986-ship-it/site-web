@@ -139,6 +139,10 @@
   .budget li { font-size: .77rem; }
   .actions button, .mode button { min-height: 46px; }
 }
+/* The building card owns the bottom edge while it is displayed as a sheet. */
+@media (max-width: 760px), (max-width: 999px) and (max-height: 540px) {
+  :global([data-village-prototype][data-village-building-open]) > .host:not([data-team-expanded]) { display: none; }
+}
 @media (max-width: 999px) and (orientation: landscape) {
   :global([data-village-prototype]) > .host { left: auto; right: var(--hud-right); translate: none; }
 }

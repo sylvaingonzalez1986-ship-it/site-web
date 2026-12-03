@@ -188,7 +188,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     return () => previous.forEach(({ node, inert }) => { node.inert = inert; });
   }, []);
 
-  return <div className={`${styles.root} ${retro.surface}`} data-village-prototype data-village-integrated={!!navigateGame || undefined} data-activity-open={activityOpen || undefined} onKeyDown={event => {
+  return <div className={`${styles.root} ${retro.surface}`} data-village-prototype data-village-integrated={!!navigateGame || undefined} data-activity-open={activityOpen || undefined} data-village-building-open={!activityOpen && !!selectedPlace || undefined} onKeyDown={event => {
     if (event.key === "Escape" && !event.defaultPrevented && !(event.target as Element).closest("dialog")) {
       if (activityOpen) { event.stopPropagation(); onCloseActivity?.(); }
       else if (selected) { event.stopPropagation(); closeActivities(); }
