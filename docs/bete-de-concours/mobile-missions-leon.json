@@ -1,0 +1,7 @@
+{
+  "missionsMobile20261203": {
+    "livraison": "L’entrée affiche une seule mission active ou sa récompense confirmée. L’objectif épinglé reste prioritaire hors récompense. Les autres parcours, le niveau et la communauté restent accessibles; aucune règle n’est modifiée.",
+    "verification": "28 tests Vitest ciblés, TypeScript et ESLint.",
+    "suite": "Valider la compréhension sur téléphone physique avec un nouveau joueur."
+  }
+}

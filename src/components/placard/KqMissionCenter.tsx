@@ -196,6 +196,19 @@ export function KqMissionCenter({ onOpen, initialSection = "challenges", initial
       : rewardOpened ? "Ton pack est ouvert." : reward.replayed ? "Ton pack est déjà récupéré." : `Bravo ! Un pack de ${reward.cardCount} cartes gagné.`
     : "";
 
+  const trackControls = <>
+    {overview ? <p className={styles.summary} data-mission-summary>{claimed} / {total} étapes accomplies{ready > 0 ? <> · <strong>{ready} récompense{ready > 1 ? "s" : ""} prête{ready > 1 ? "s" : ""}</strong></> : null}{unavailable > 0 ? <> · {unavailable} récompense{unavailable > 1 ? "s" : ""} temporairement indisponible{unavailable > 1 ? "s" : ""}</> : null}{error ? " · Dernier état connu" : null}</p> : null}
+    <div className={styles.toolbar}>
+      <label className={styles.trackFilter}><select ref={trackFilter} aria-label="Filtrer les parcours" value={selectedTrack} disabled={!data} onChange={event => setSelectedTrack(event.target.value as typeof selectedTrack)}>
+        {!api.isTutorial ? <option value="focus">À faire maintenant</option> : null}
+        <option value="all">Tous les parcours</option>
+        <option value="ready">Récompenses prêtes{overview ? ` (${ready})` : ""}</option>
+        {KQ_MISSION_TRACKS.map(track => <option key={track} value={track}>{TRACK_TITLES[track]}</option>)}
+      </select><ChevronDown size={18} aria-hidden="true" /></label>
+      <button type="button" aria-label={loading ? "Actualisation des objectifs" : "Actualiser les objectifs"} disabled={loading || busy !== null || opening} onClick={() => void refresh()}><RefreshCw size={18} aria-hidden="true" /></button>
+    </div>
+  </>;
+
   return <main className={styles.center} data-sylvain-target="missions"
     data-sylvain-seen={!api.isTutorial && section === "challenges" && overview && !loading && !error && total > 0 ? "missions" : undefined} tabIndex={-1}>
     <KqChapterHeading title="Mes défis" level={1} compact />
@@ -223,16 +236,7 @@ export function KqMissionCenter({ onOpen, initialSection = "challenges", initial
           <button type="button" disabled={loading || busy !== null || opening} onClick={() => void refresh()}><RefreshCw size={17} aria-hidden="true" />Actualiser mes objectifs</button></>}
       </div>}
     </section> : null}
-    {overview ? <p className={styles.summary} data-mission-summary>{claimed} / {total} étapes accomplies{ready > 0 ? <> · <strong>{ready} récompense{ready > 1 ? "s" : ""} prête{ready > 1 ? "s" : ""}</strong></> : null}{unavailable > 0 ? <> · {unavailable} récompense{unavailable > 1 ? "s" : ""} temporairement indisponible{unavailable > 1 ? "s" : ""}</> : null}{error ? " · Dernier état connu" : null}</p> : null}
-    <div className={styles.toolbar}>
-      <label className={styles.trackFilter}><select ref={trackFilter} aria-label="Filtrer les parcours" value={selectedTrack} disabled={!data} onChange={event => setSelectedTrack(event.target.value as typeof selectedTrack)}>
-        {!api.isTutorial ? <option value="focus">À faire maintenant</option> : null}
-        <option value="all">Tous les parcours</option>
-        <option value="ready">Récompenses prêtes{overview ? ` (${ready})` : ""}</option>
-        {KQ_MISSION_TRACKS.map(track => <option key={track} value={track}>{TRACK_TITLES[track]}</option>)}
-      </select><ChevronDown size={18} aria-hidden="true" /></label>
-      <button type="button" aria-label={loading ? "Actualisation des objectifs" : "Actualiser les objectifs"} disabled={loading || busy !== null || opening} onClick={() => void refresh()}><RefreshCw size={18} aria-hidden="true" /></button>
-    </div>
+    {!focused ? trackControls : null}
     {loading && !data ? <p role="status" className={styles.loading}>On retrouve ta progression…</p> : null}
     {data ? <>
       {!data.collectionActive ? <p className={styles.error}>Les cartes et packs Botte du Chanvrier sont momentanément indisponibles. Tu peux toujours récupérer l’argent du jeu ; toute ta progression est conservée.</p> : null}
@@ -273,6 +277,7 @@ export function KqMissionCenter({ onOpen, initialSection = "challenges", initial
         })}
       </div>
       {focused ? <div className={styles.empty}><button data-mission-all type="button" onClick={chooseAnotherTrack}>Voir tous les parcours<ArrowRight size={17} aria-hidden="true" /></button></div> : null}
+      {focused ? trackControls : null}
       <KqMissionFocusNotice />
       {progression ? <details data-mission-level-details className={styles.levelDetails} open={levelRewardsReady > 0 || undefined}>
         <summary>Niveau {progression.level}{levelRewardsReady ? ` · ${levelRewardsReady} récompense${levelRewardsReady > 1 ? "s" : ""} à récupérer` : " · Expérience et récompenses"}<ChevronDown size={18} aria-hidden="true" /></summary>
