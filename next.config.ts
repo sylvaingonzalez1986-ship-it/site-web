@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@napi-rs/canvas"],
   async redirects() {
     return [{
+      source: "/a-propos",
+      destination: "/",
+      permanent: false,
+    }, {
       source: "/boutique/alimentaire-cbd",
       destination: "/boutique/tisane-cbd",
       permanent: true,

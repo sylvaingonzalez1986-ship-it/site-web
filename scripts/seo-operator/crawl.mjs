@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 
 export const SITE = "https://www.leschanvriersbretons.com";
 const AGENT = "LCB-SEO-Operator";
-const SEEDS = ["/", "/cbd-breton", "/cbd-naturel", "/analyse-laboratoire-cbd", "/boutique", "/boutique/fleurs-cbd", "/blog", "/a-propos"];
+const SEEDS = ["/", "/cbd-breton", "/cbd-naturel", "/analyse-laboratoire-cbd", "/boutique", "/boutique/fleurs-cbd", "/blog"];
 const STATIC_PATHS = new Set([...SEEDS, "/cbd-pas-cher", "/glossaire-cbd"]);
 const CATEGORIES = new Set(["fleurs-cbd", "resines-cbd", "huiles-cbd", "e-liquide-cbd", "cosmetiques-cbd", "tisane-cbd", "miam-cbd", "accessoires-cbd"]);
 const CITY_PATHS = new Set(["/cbd-rennes", "/cbd-quimper", "/cbd-brest", "/cbd-vannes", "/cbd-lorient", "/cbd-saint-brieuc", "/cbd-saint-malo", "/cbd-fougeres", "/cbd-vitre", "/cbd-redon"]);

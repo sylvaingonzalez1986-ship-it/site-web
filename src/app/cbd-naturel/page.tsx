@@ -319,7 +319,7 @@ export default async function CbdNaturelPage() {
           </nav>
           <p className="mt-4 text-sm text-charcoal">
             Contenu publié par{" "}
-            <Link href="/a-propos" className="underline hover:text-ink">
+            <Link href="/mentions-legales" className="underline hover:text-ink">
               Les Chanvriers Bretons
             </Link>{" "}
             · Parcours de traçabilité mis à jour le <time dateTime={LAST_REVIEWED}>19 novembre 2026</time>
@@ -654,7 +654,7 @@ export default async function CbdNaturelPage() {
               aussi être une sélection. Regardez l&apos;origine déclarée pour connaître le parcours du produit.
             </p>
             <p>
-              Retrouvez <Link href="/a-propos#notre-ferme" className="font-bold underline">notre ferme et nos partenaires</Link>,
+              Retrouvez <Link href="/boutique?selection=regions#producteurs" className="font-bold underline">les producteurs du Marché</Link>,
               puis ouvrez les <Link href="/boutique/fleurs-cbd" className="font-bold underline">fiches des fleurs</Link> pour comparer
               l&apos;origine déclarée, le mode de culture et les formats disponibles.
             </p>

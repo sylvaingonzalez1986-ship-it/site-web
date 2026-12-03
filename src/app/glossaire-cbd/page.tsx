@@ -105,7 +105,7 @@ export default async function CbdGlossaryPage() {
             à effectuer avant de comparer deux produits.
           </p>
           <p className="mt-4 text-sm text-charcoal">
-            Contenu publié par <Link href="/a-propos" className="underline hover:text-ink">Les Chanvriers Bretons</Link>
+            Contenu publié par <Link href="/mentions-legales" className="underline hover:text-ink">Les Chanvriers Bretons</Link>
             {" · "}<time dateTime={CBD_GLOSSARY_LAST_REVIEWED}>Vérifié le 23 août 2026</time>
           </p>
         </div>

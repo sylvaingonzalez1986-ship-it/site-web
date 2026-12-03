@@ -29,7 +29,7 @@ Identité : ${BUSINESS_IDENTITY.brandName}, marque éditée par ${BUSINESS_IDENT
 
 ## Identité et preuves externes
 
-- [Présentation et méthode éditoriale](${baseUrl}/a-propos): éditeur, responsable de publication, méthode et distinction des producteurs.
+- [Mentions légales](${baseUrl}/mentions-legales): éditeur et responsable de publication.
 - [Annuaire des entreprises](${BUSINESS_IDENTITY.officialRegistryUrl}): fiche officielle de l'éditeur légal.
 - [Fiche d'entreprise externe](${BUSINESS_IDENTITY.externalRegistryUrl}): identité légale recoupable.
 - [CBDMAPS — Les Chanvriers Bretons](${BUSINESS_IDENTITY.externalMentions[0].url}): mention sectorielle externe de la marque.

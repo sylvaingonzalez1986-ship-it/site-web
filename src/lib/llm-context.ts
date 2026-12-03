@@ -49,7 +49,7 @@ Cette définition est la réponse éditoriale commune à toutes les versions du 
 - [Lire une analyse de laboratoire CBD](${baseUrl}/analyse-laboratoire-cbd)
 - [CBD breton et origine géographique](${baseUrl}/cbd-breton)
 - [Catalogue public](${baseUrl}/boutique)
-- [Identité et méthode éditoriale](${baseUrl}/a-propos)
+- [Mentions légales](${baseUrl}/mentions-legales)
 
 ## Sources publiques
 
@@ -92,7 +92,7 @@ Zone desservie : France
 - Création de l'entreprise : ${BUSINESS_IDENTITY.foundingDate}
 - Siège social : ${BUSINESS_IDENTITY.address.streetAddress}, ${BUSINESS_IDENTITY.address.postalCode} ${BUSINESS_IDENTITY.address.addressLocality}, France
 - Fiche officielle : ${BUSINESS_IDENTITY.officialRegistryUrl}
-- Présentation et méthode éditoriale : ${baseUrl}/a-propos
+- Mentions légales : ${baseUrl}/mentions-legales
 
 ${buildCbdNaturelSections(baseUrl)}
 

@@ -209,9 +209,8 @@ export async function LocalCityLandingPage({ slug }: LocalCityPageProps) {
             ))}
           </div>
           <p className="mt-5 text-sm leading-relaxed text-charcoal">
-            Pour approfondir, consultez notre guide sur le <Link className="underline" href="/cbd-naturel">CBD naturel</Link>,
-            notre méthode pour <Link className="underline" href="/analyse-laboratoire-cbd">lire une analyse de laboratoire</Link>
-            et la page <Link className="underline" href="/a-propos">qui sommes-nous</Link>.
+            Pour approfondir, consultez notre guide sur le <Link className="underline" href="/cbd-naturel">CBD naturel</Link>
+            et notre méthode pour <Link className="underline" href="/analyse-laboratoire-cbd">lire une analyse de laboratoire</Link>.
           </p>
         </div>
 

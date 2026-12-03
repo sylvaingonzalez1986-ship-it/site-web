@@ -205,7 +205,7 @@ export default async function CbdBretonPage() {
             d’informations vérifiables et comment nous séparons notre production des références partenaires.
           </p>
           <p className="mt-4 text-sm text-charcoal">
-            Publié par <Link href="/a-propos" className="underline hover:text-ink">Les Chanvriers Bretons</Link>
+            Publié par <Link href="/mentions-legales" className="underline hover:text-ink">Les Chanvriers Bretons</Link>
             {" · "}<time dateTime={LAST_REVIEWED}>Vérifié le 23 août 2026</time>
           </p>
         </header>
@@ -261,7 +261,6 @@ export default async function CbdBretonPage() {
             </div>
           </div>
           <p className="mt-6 leading-relaxed text-charcoal">
-            Cette séparation est également expliquée dans notre page <Link href="/a-propos" className="font-bold underline hover:text-ink">À propos et méthode éditoriale</Link>.
             Pour comprendre le terme « naturel » indépendamment de l’origine géographique, consultez notre guide
             sur le <Link href="/cbd-naturel" className="font-bold underline hover:text-ink">CBD naturel</Link>.
           </p>

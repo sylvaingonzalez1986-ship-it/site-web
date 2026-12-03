@@ -59,7 +59,8 @@ export async function readPublishedCmsPagesByBackend(): Promise<CmsPage[]> {
     return [];
   }
 
-  return isReadOnlyStorefrontPreview() ? readPreviewCmsPages() : readPublishedCmsPagesCached();
+  const pages = await (isReadOnlyStorefrontPreview() ? readPreviewCmsPages() : readPublishedCmsPagesCached());
+  return pages.filter(({ slug }) => slug !== "a-propos");
 }
 
 export async function getPublishedCmsPageBySlugByBackend(

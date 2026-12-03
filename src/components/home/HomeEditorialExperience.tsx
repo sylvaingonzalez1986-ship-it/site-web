@@ -172,7 +172,7 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
             <p>On cultive en Bretagne et on choisit les fleurs de producteurs qu&apos;on connaît. Sur chaque fiche, tu peux retrouver le producteur, l&apos;origine et l&apos;analyse lorsqu&apos;elle est publiée.</p>
             <div className={styles.farmLinks}>
               <Link href="/blog" className={styles.textLink} data-ui-shape="control">Lire le Journal <ArrowRight aria-hidden="true" /></Link>
-              <Link href="/a-propos#notre-ferme">Rencontrer les producteurs</Link>
+              <Link href="/boutique?selection=regions#producteurs">Rencontrer les producteurs</Link>
             </div>
             <details className={styles.farmGuides}>
               <summary>Comprendre l’origine, les analyses et nos prix</summary>

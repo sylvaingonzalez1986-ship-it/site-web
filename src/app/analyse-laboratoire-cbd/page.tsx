@@ -134,7 +134,7 @@ export default function CbdAnalysisGuidePage() {
             familles réellement recherchées.
           </p>
           <p className="mt-4 text-sm text-charcoal">
-            Publié par <Link href="/a-propos" className="underline hover:text-ink">Les Chanvriers Bretons</Link>
+            Publié par <Link href="/mentions-legales" className="underline hover:text-ink">Les Chanvriers Bretons</Link>
             {" · "}<time dateTime={LAST_REVIEWED}>Vérifié le 22 août 2026</time>
           </p>
         </article>

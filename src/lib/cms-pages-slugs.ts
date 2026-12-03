@@ -1,4 +1,5 @@
 const RESERVED_SLUGS = [
+  "a-propos",
   "admin",
   "age-gate",
   "api",
