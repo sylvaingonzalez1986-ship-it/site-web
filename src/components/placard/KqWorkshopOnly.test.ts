@@ -36,7 +36,7 @@ describe("processing workshop embedded in the warehouse", () => {
   it("shows the lab and its six register entries without opening a popup for an old cultivation deep link", () => {
     const html = renderToStaticMarkup(createElement(KqEquipmentInventoryModal, { ...inventory, initialSlot: "lighting" }));
     expect([...html.matchAll(/data-warehouse-slot="([^"]+)"/g)].map(match => match[1])).toEqual([
-      "sifting", "washing", "filtration", "static-separation", "press", "drying",
+      "washing", "press", "sifting", "filtration", "static-separation", "drying",
     ]);
     expect(html).toContain('aria-label="Machines de l’atelier"');
     expect(html).toContain('data-inventory-balance="known"');
@@ -81,10 +81,11 @@ describe("processing workshop embedded in the warehouse", () => {
     const html = renderToStaticMarkup(createElement(KqWorkshopScene, {
       purchasedCodes: codes, equippedCodes: ["PRESS-0600"], levels: { "PRESS-0600": 3 }, onSelect: vi.fn(),
     }));
-    expect([...html.matchAll(/data-lab-sprite="([^"]+)"/g)].map(match => match[1]).sort()).toEqual([...codes].sort());
+    expect([...html.matchAll(/data-lab-sprite="([^"]+)"/g)].map(match => match[1]).sort()).toEqual(["PRESS-0600"]);
     expect([...html.matchAll(/data-warehouse-slot="([^"]+)"/g)]).toHaveLength(6);
-    expect(html).not.toContain("data-lab-empty=");
+    expect([...html.matchAll(/data-lab-empty="([^"]+)"/g)]).toHaveLength(5);
     expect(html).toContain("En réserve");
+    expect(html).toContain("Placer au poste");
     expect(html).toContain("Installée");
     expect(html).toContain("à vérifier");
     expect(html).not.toContain("100 %");

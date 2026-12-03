@@ -28,12 +28,12 @@ const FAMILY_ICONS: Record<KqWarehouseOptionFamily, LucideIcon> = {
 const DEPARTMENTS: { code: KqWarehouseDepartment; label: string; icon: LucideIcon }[] = [
   { code: "substrate", label: "Support", icon: Flower2 },
   { code: "lighting", label: "Éclairage", icon: LampDesk },
-  { code: "air", label: "Extraction", icon: Fan },
+  { code: "air", label: "Ventilation", icon: Fan },
   ...KQ_WAREHOUSE_OPTION_FAMILIES.filter(family => family.code !== "substrate" && family.code !== "water" && family.code !== "nutrition").map(family =>
     ({ code: family.code, label: family.code === "hygiene" ? "Nettoyage" : family.label, icon: FAMILY_ICONS[family.code] })),
   { code: "drying", label: "Séchage", icon: Wind },
   { code: "storage", label: "Stockage", icon: Package },
-  { code: "workshop", label: "Machines d’atelier", icon: Wrench },
+  { code: "workshop", label: "Transformation", icon: Wrench },
 ];
 const number = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 const mass = (grams: number) => grams >= 1000 ? `${number(grams / 1000)} kg` : `${number(grams)} g`;
@@ -195,6 +195,13 @@ export function KqWarehouseShop({
       <KqChapterHeading title={cameraPlacement ? "Plan de l’entrepôt" : "Aménager"} titleId={`${id}-title`} compact />
       <button type="button" className={styles.close} aria-label="Fermer le catalogue" onClick={onClose}><X size={22} /></button>
     </div>
+    {!cameraPlacement ? <div className={styles.shopStart} data-warehouse-shop-choice>
+      <p>Pour la culture, choisis un rayon et place le matériel sur le plan. Vérifie le devis avant de confirmer.</p>
+      {department !== "workshop" ? <button type="button" data-warehouse-shop-machines onClick={() => changeDepartment("workshop")}><Wrench size={17} aria-hidden="true" />Machines de transformation<ArrowRight size={17} aria-hidden="true" /></button> : null}
+      <label className={styles.mobileDepartment}>Rayon<select value={department} data-sylvain-target={department === "substrate" ? "install-lighting" : "install-support"} onChange={event => changeDepartment(event.target.value as KqWarehouseDepartment)}>
+        {DEPARTMENTS.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+      </select></label>
+    </div> : null}
     <div className={styles.layout} data-camera-placement={cameraPlacement || undefined}>
       {!cameraPlacement && <div role="tablist" aria-label="Rayons" className={styles.departments}>
         {DEPARTMENTS.map(({ code, label, icon: Icon }, index) => <button key={code} type="button" role="tab"
@@ -215,7 +222,8 @@ export function KqWarehouseShop({
           <p>Seule la surface supplémentaire à préparer est facturée. Les équipements communs de manutention et les articles repris de la réserve sont dispensés de frais de pose.</p>
         </details>}
         {department === "workshop" ? <div className={styles.workshop}>
-          <button type="button" data-warehouse-shop-workshop onClick={onOpenWorkshop}>Ouvrir l’atelier <ArrowRight size={16} /></button>
+          <h3>Machines de transformation</h3><p>Choisis ta machine et sa gamme, vérifie le prix, puis place-la à son poste dans l’atelier. L’achat ne l’installe pas automatiquement.</p>
+          <button type="button" data-warehouse-shop-workshop onClick={onOpenWorkshop}>Voir les machines et les prix <ArrowRight size={16} aria-hidden="true" /></button>
         </div> : <div className={styles.products}>{products.map(product => {
           const handlingCode = isKqWarehouseHandlingCode(product.code) ? product.code : undefined;
           const handlingOwned = !!handlingCode && hasKqWarehouseHandling(installedState, handlingCode);
@@ -272,7 +280,7 @@ export function KqWarehouseShop({
             <div className={styles.productActions}>
               <button type="button" data-warehouse-shop-choose={product.code} data-sylvain-target={isModule ? "install-support" : product.kind === "lighting" ? "install-lighting" : undefined} disabled={locked || legacyHandling || needsStorage || sasPlaced}
                 onClick={() => onChooseProduct(product.code)}>
-                {handlingCode ? location ? "Déplacer" : handlingOwned ? "Placer" : legacyHandling ? "Conversion en attente" : "Acheter" : sasPlaced ? "Sas déjà placé" : needsStorage ? "Rangement à placer d’abord" : !isModule && product.kind === "climate" ? "Équiper le stockage" : stock > 0 ? "Placer" : "Acheter"}
+                {handlingCode ? location ? "Déplacer" : handlingOwned ? "Placer" : legacyHandling ? "Conversion en attente" : "Choisir et placer" : sasPlaced ? "Sas déjà placé" : needsStorage ? "Rangement à placer d’abord" : !isModule && product.kind === "climate" ? "Équiper le stockage" : stock > 0 ? "Placer" : "Choisir et placer"}
                 {!chosen && <ArrowRight size={16} aria-hidden="true" />}
               </button>
             </div>

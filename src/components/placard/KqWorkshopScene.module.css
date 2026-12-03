@@ -63,3 +63,4 @@
   .marker, .footprints polygon { transition: filter .16s ease, fill .16s ease; }
   .station:hover .marker { filter: brightness(1.04); }
 }
+.start{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:8px 0 12px;border-bottom:1px solid #173d3333}.start h3{margin:0 0 4px;font-size:1.04rem}.start p{max-width:48ch;margin:0;font-size:.84rem;line-height:1.45}.start button{min-height:44px}.machine[data-owned=true][data-installed=false]{--game-control-art:var(--game-control-gold,url('/placard/ui/control-gold-v2.webp'))}

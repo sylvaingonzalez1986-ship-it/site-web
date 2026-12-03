@@ -28,6 +28,7 @@ import { KqCareerProgress } from "./KqCareerProgress";
 import { KqWorkshopScene } from "./KqWorkshopScene";
 import { KqWorkshopMachineDialog } from "./KqWorkshopMachineDialog";
 import { KqWorkshopTiers } from "./KqWorkshopTiers";
+import { KqWorkshopMachineResults } from "./KqWorkshopMachineResults";
 import { KqWorkshopMachineSummary } from "./KqWorkshopMachineSummary";
 
 const WAREHOUSE_GROUPS: readonly { code: string; label: string; slots: readonly KqEquipmentSlot[] }[] = [
@@ -219,15 +220,17 @@ export function KqEquipmentInventoryModal({ownedCodes,purchasedCodes,equippedCod
               {artwork?<Image src={artwork.src} alt="" width={512} height={512} sizes="180px" className={styles.machineArtwork} data-workshop-inventory-artwork={item.code}/>:null}
               <ul>{getKqEquipmentImpactLabels(item).map(label=><li key={label}>{label}</li>)}</ul><small>{item.tradeoff}</small>
               </>}
-              {workshopMachine?<KqWorkshopMachineSummary code={item.code} level={levels[item.code]??1} condition={maintenance[item.code]} cashCents={cashCents} career={career} installed={isInstalled} tentNumber={tentNumber} productionUnits={units} equipmentScopeVersion={equipmentScopeVersion} disabled={busy||loading} onUpdated={onRetry} onBusyChange={setUpgradeBusy}/>:null}
               {!isInstalled&&installed?<p>Remplace {installed.name}, qui reste en réserve.</p>:null}
               {!requirement.compatible?<p className={styles.error}>Prérequis : {requirement.missing.map(r=>r.label).join(", ")}</p>:null}
-              {!isInstalled?<button type="button" disabled={!purchasedCodes.includes(item.code)||!requirement.compatible||busy||loading||cultureWear[item.code]?.due} onClick={()=>void equip(item)}>{pending===item.code?"Installation…":cultureWear[item.code]?.due?"À remplacer avant installation":sharedSlot?"Installer dans l’atelier commun":buildingSlot?`Installer · entrepôt ${buildingNumber}`:`Installer · tente ${tentNumber}`}</button>:null}
+              {!isInstalled?<button type="button" data-workshop-place={workshopOnly ? item.code : undefined} disabled={!purchasedCodes.includes(item.code)||!requirement.compatible||busy||loading||cultureWear[item.code]?.due} onClick={()=>void equip(item)}>{pending===item.code?"Installation…":cultureWear[item.code]?.due?"À remplacer avant installation":workshopOnly?"Placer dans l’atelier de transformation":sharedSlot?"Installer dans l’atelier commun":buildingSlot?`Installer · entrepôt ${buildingNumber}`:`Installer · tente ${tentNumber}`}</button>:null}
+
+              {workshopMachine?<KqWorkshopMachineResults key={item.code} code={item.code} level={levels[item.code]??1} history/>:null}
+              {workshopMachine?<KqWorkshopMachineSummary code={item.code} level={levels[item.code]??1} condition={maintenance[item.code]} cashCents={cashCents} career={career} installed={isInstalled} tentNumber={tentNumber} productionUnits={units} equipmentScopeVersion={equipmentScopeVersion} disabled={busy||loading} onUpdated={onRetry} onBusyChange={setUpgradeBusy}/>:null}
               {cultureWear[item.code]?<KqCultureEquipmentWear equipmentScopeVersion={equipmentScopeVersion} tentNumber={tentNumber} productionUnits={units} code={item.code} name={item.name} condition={cultureWear[item.code]} cashCents={cashCents} activeRun={activeRun} disabled={busy||loading} onUpdated={onRetry}/>:null}
               {!workshopMachine&&item.purchasable&&purchasedCodes.includes(item.code)&&!cultureWear[item.code]?.due?<KqEquipmentUpgrade workshopOnly={workshopOnly} maintenanceDue={maintenance[item.code]?.due} onBusyChange={setUpgradeBusy} equipmentScopeVersion={equipmentScopeVersion} career={career} code={item.code} level={levels[item.code]??1} cashCents={cashCents} tentNumber={tentNumber} productionUnits={units} disabled={busy||loading} onUpdated={onRetry}/>:null}
               {!workshopMachine&&maintenance[item.code]?<KqMachineMaintenance onBusyChange={setMaintenanceBusy} tentNumber={tentNumber} productionUnits={units} code={item.code} condition={maintenance[item.code]} cashCents={cashCents} disabled={busy||loading} onUpdated={onRetry}/>:null}
             </article>;}):null}
-            {!choices.length?<><p className={styles.empty}><PackageOpen/>{workshopOnly?"Cette machine n’est pas encore acquise. Choisis sa gamme pour l’ajouter à ton atelier.":"Cet emplacement est prêt à accueillir ton matériel."}</p>{workshopOnly&&suggestion?<KqWorkshopTiers key={suggestion.code} code={suggestion.code} cashCents={cashCents} career={career} disabled={busy||loading} onUpdated={onRetry} onBusyChange={setUpgradeBusy}/>:null}</>:null}
+            {!choices.length?<><p className={styles.empty}><PackageOpen/>{workshopOnly?"Cette machine n’est pas encore acquise. Compare les produits et les prix, achète une gamme puis place-la à ce poste.":"Cet emplacement est prêt à accueillir ton matériel."}</p>{workshopOnly&&suggestion?<KqWorkshopMachineResults code={suggestion.code} level={1}/>:null}{workshopOnly&&suggestion?<KqWorkshopTiers key={suggestion.code} code={suggestion.code} cashCents={cashCents} career={career} disabled={busy||loading} onUpdated={onRetry} onBusyChange={setUpgradeBusy}/>:null}</>:null}
             <button type="button" className={styles.shopButton} disabled={busy} onClick={()=>openShop(workshopOnly?selectedEquipment?.code??suggestion?.code:suggestion?.code)}><ShoppingBag size={17}/>{sharedSlot?"Matériel de l’atelier commun":buildingSlot?`Matériel de l’entrepôt ${buildingNumber}`:slot==="flower-drying"&&suggestion?`Aménager le séchoir · ${formatKqCash(suggestion.priceCents)}`:`Acheter du matériel · tente ${tentNumber}`}</button>
           </>}
           <small className={styles.rule}>{workshopOnly?"Un modèle actif par emplacement. Les niveaux et l’entretien de tes machines sont conservés.":sharedSlot?"Un seul achat pour toutes les tentes. Installation, niveau et entretien communs.":buildingSlot?`Un seul achat pour les tentes ${buildingNumber===1?"1 à 4":"5 à 8"}. Installation, niveau et usure partagés dans cet entrepôt.`:<>Matériel et niveaux propres à la tente {tentNumber}. Les changements s’appliquent à la prochaine culture commune.</>}</small>
@@ -267,7 +270,7 @@ export function KqEquipmentInventoryModal({ownedCodes,purchasedCodes,equippedCod
             </div>}
             <KqWorkshopScene purchasedCodes={purchasedCodes} equippedCodes={sharedCodes} levels={levels} maintenance={maintenance}
               selectedSlot={machineDialogOpen ? slot : undefined} disabled={loading || !!loadError || busy} onSelect={select}
-              onOpenShop={() => openShop(selectedEquipment?.code ?? suggestion?.code)} />
+              onOpenShop={() => openShop()} />
           </>:listView?<div className={styles.listView}>
             <div className={styles.listHeading}><strong>{workshopOnly?"Choisir une machine":"Choisir un emplacement"}</strong>{!workshopOnly&&<button type="button" data-warehouse-view-toggle onClick={()=>changeView(false)}><ImageIcon size={16} aria-hidden="true"/>Voir le décor</button>}</div>
             {!workshopOnly&&<KqTentSelector equipmentScopeVersion={equipmentScopeVersion} tents={tents} tentNumber={tentNumber} disabled={!tents.length||productionPending} onSelect={onSelectTent}/>}
