@@ -458,7 +458,8 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
   const menuView = room ? BUILDING_VIEWS[room] : view;
   const activeNav: PlacardNavKey = menuView === "arena" ? "harvests" : menuView;
   const menuLocation = menuView === "arena" ? "Jury & duels" : supportOpen ? "Producteurs"
-    : collectionOpen ? "Collection" : overviewOpen && view === "hub" && !room ? "Ma partie" : undefined;
+    : collectionOpen ? "Collection" : overviewOpen && view === "hub" && !room ? "Ma partie"
+      : !room && menuView === "workshop" && warehouseSection === "processing" ? "L’Atelier" : undefined;
   const currentTitle =
     view === "hub" ? "Mon quartier" : view === "harvests" ? "Mes récoltes" : view === "workshop" ? (warehouseSection === "processing" ? "L’Atelier" : warehouseSection === "storage" ? "Entrepôt · Stockage" : warehouseSection === "drying" ? "Entrepôt · Séchage" : "L’Entrepôt") : view === "shop" ? "Maison des cartes" : view === "school" ? "QuizzShow" : view === "game" ? requestedRunId ? "Culture" : "Mes cultures" : view === "market" ? "Mon commerce" : view === "social" ? "Mes réseaux" : view === "staff" ? "Personnel" : view === "treasury" ? KQ_BANK_DESK_LABELS[bankDesk] : view === "missions" ? "Mes missions" : "Jury & duels";
 
