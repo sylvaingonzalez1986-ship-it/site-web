@@ -1,0 +1,70 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding: .8rem 1rem;
+  color: #172923;
+  border: 2px solid transparent;
+  border-image: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+}
+.card {
+  display: block;
+  flex: 0 0 76px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.card > span { display: block; width: 100%; }
+.card:focus-visible, .reset:focus-visible { outline: 2px solid #146356; outline-offset: 3px; }
+.summary { flex: 1 1 0; min-width: 0; }
+.summary h1 {
+  margin: 0;
+  color: inherit;
+  font: 900 clamp(1.35rem, 3vw, 2.15rem)/1.02 var(--font-display), sans-serif;
+  overflow-wrap: anywhere;
+}
+.zone, .eyebrow { margin: .25rem 0 0; line-height: 1.3; }
+.zone { color: #39534a; font-size: .82rem; font-weight: 650; }
+.eyebrow { margin: 0 0 .25rem; font-size: .67rem; font-weight: 800; color: #39534a; }
+.stats {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  max-width: 26rem;
+  gap: 0;
+  margin: .55rem 0 0;
+  padding-top: .48rem;
+  border-top: 1px solid #214e433e;
+}
+.stats > div { min-width: 0; padding: 0 .46rem; }
+.stats > div:first-child { padding-left: 0; }
+.stats > div + div { border-inline-start: 1px solid #214e4330; }
+.stats dt { font-size: .72rem; color: #39534a; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.stats dd { margin: .12rem 0 0; font-size: .93rem; font-weight: 850; line-height: 1.18; }
+.stats dd small { font-size: .72rem; font-weight: 700; }
+.stats [data-pressure="high"] dd { color: #922b19; }
+.header .reset {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .25rem .4rem;
+  color: #174e42;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-size: .75rem;
+  font-weight: 750;
+}
+.reset svg { width: .9rem; height: .9rem; }
+@media (max-width: 760px) {
+  .header { gap: .55rem; padding: .65rem .65rem; }
+  .card { flex-basis: 57px; }
+  .eyebrow { display: none; }
+  .stats { margin-top: .42rem; padding-top: .36rem; }
+  .stats > div { padding-inline: .33rem; }
+  .reset { margin-inline-start: auto; }
+}

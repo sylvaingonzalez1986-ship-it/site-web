@@ -16,7 +16,7 @@ import { getKqBuddieSelectionContext, KqBuddieCultivationStats } from "./KqBuddi
 import { KqCultureTimeline, formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqDiceWaiting, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
 import { formatKqFarmDate, getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { KQ_PLAYER_DAILY_HOURS } from "@/lib/kanab-quest-player-work";
-import { BuddieCard } from "@/components/lottery/BuddieCard";
+import { KqCultureRunHeader } from "./KqCultureRunHeader";
 import type { KqBuddieAssignmentSnapshot } from "@/lib/kanab-quest-buddie-assignment";
 import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import { getKqBuddieRotationMessage, getKqBuddieRotationRemaining, KQ_BUDDIE_ROTATION_REQUIRED, recordKqBuddieUse, type KqBuddieRotation } from "@/lib/kanab-quest-buddie-rotation";
@@ -3272,6 +3272,8 @@ function KqGameSession({
             </button>
   </div>;
 
+  const showRunVariety = Boolean(cycleView) || (state.campaign?.members.length ?? 1) === 1;
+
   return (
     <main data-culture-run={state.campaign?.leaderRunId ?? remoteRunId ?? initialRunId} data-culture-campaign={state.campaign?.id} data-culture-zone={zoneContext?.id} data-culture-phase={state.phase} data-culture-stage={state.stageIndex} data-culture-variety={state.varietyCode} ref={gameViewportRef} className={styles.page} data-view-mode={viewMode} data-player-mode={playerPresentation || undefined} data-playable-lesson={Boolean(tutorial) || undefined} data-culture-play data-choosing-pbi={!!treatment || undefined}
       data-sylvain-run={confirmedGuideRun}
@@ -3279,16 +3281,20 @@ function KqGameSession({
       data-guide-card-played={isPlayerMode && remoteBurnsEnabled && !!remoteRunId && !api.isTutorial && !cardRecovery && state.usedCards.length > 0 || undefined}
       data-guide-culture-started={isPlayerMode && remoteBurnsEnabled && !!remoteRunId && !api.isTutorial || undefined}
       data-guide-turn-resolved={isPlayerMode && remoteBurnsEnabled && !!remoteRunId && !api.isTutorial && state.history.some(entry => !entry.expired) || undefined}>
-      <header className={styles.topbar}>
-        <div className={styles.gameBrand}>{!cycleView && <span>{tutorial ? "Culture d’essai" : isPlayerMode ? "Culture officielle" : "Prototype local"}</span>}<h1>{cycleView ? state.varietyName : state.campaign ? "Ma campagne" : contextZoneLabel ?? "Ma culture"}</h1>{cycleView && contextZoneLabel && <small>{contextZoneLabel}</small>}</div>
-        <div className={styles.resources}><span><Zap />{cardRecovery ? "XP à vérifier" : `${state.xp} XP`}</span><span data-culture-quality><Star /> Qualité de culture · {runProjection.projectedQuality} pts estimés</span><span>Pression {state.pressure}/4</span>{!isPlayerMode ? <button type="button" onClick={reset}><RotateCcw /> Recommencer</button> : null}</div>
-      </header>
+      <KqCultureRunHeader
+        key={state.varietyCode}
+        title={showRunVariety ? state.varietyName : "Ma campagne"}
+        zoneLabel={showRunVariety ? contextZoneLabel : null}
+        contextLabel={!cycleView ? tutorial ? "Culture d’essai" : isPlayerMode ? "Culture officielle" : "Prototype local" : undefined}
+        buddie={showRunVariety ? KQ_BUDDIES.find(item => item.code === state.varietyCode) : undefined}
+        imageUrl={ownedBuddieArtwork[state.varietyCode]?.imageUrl}
+        xp={cardRecovery ? null : state.xp}
+        projectedQuality={runProjection.projectedQuality}
+        pressure={state.pressure}
+        onReset={!isPlayerMode ? reset : undefined}
+      />
 
       {!cycleSceneOpen && <section className={styles.cycleWaiting} data-culture-waiting tabIndex={-1}>
-        {(() => {
-          const buddie = KQ_BUDDIES.find(item => item.code === state.varietyCode);
-          return buddie ? <BuddieCard code={buddie.code} name={buddie.name} rarity={buddie.rarity} cardNumber={buddie.cardNumber} imageUrl={ownedBuddieArtwork[buddie.code]?.imageUrl} sizes="64px" /> : null;
-        })()}
         <div>
           <KqChapterHeading title={cycleDrying ? "Séchage en cours" : cycleHarvestReady ? "Récolte à organiser" : cycleDecisionAvailable ? "Dés disponibles" : diceWaiting ? diceWaiting.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles" : "Préparer la suite"} compact />
           {diceWaiting && <div data-culture-dice-waiting>

@@ -9,7 +9,9 @@ const baseline = process.argv.includes('--avant');
 const phase = baseline ? 'avant' : 'apres';
 const preview = process.argv.includes('--essayer');
 const shelf = process.argv.includes('--etagere');
-const irrigation = shelf || process.argv.includes('--irrigation');
+const mixedWater = process.argv.includes('--arrosage-mixte');
+const quickWater = mixedWater || process.argv.includes('--arrosage-rapide');
+const irrigation = quickWater || shelf || process.argv.includes('--irrigation');
 const contextual = preview || irrigation || process.argv.includes('--contextuel');
 if (preview && baseline) throw new Error('Utilise --essayer avec la version actuelle de l’entrepôt.');
 if (baseline && contextual && (await readFile('src/components/placard/KqWarehouse.tsx','utf8')).includes('KqWarehouseDraftMixture')) {
@@ -64,7 +66,7 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
     }).nextState;
     const runId=scenario==='centrale'?'44444444-4444-4444-8444-444444444444':'11111111-1111-4111-8111-111111111111';
     const activeRuns=empty?[]:[{runId,zoneId:'starter',buddieCode:'HH2026-002',stageIndex:2,phase:'ready',startedAt:date(-2)}];
-    if (irrigationScenario || ${contextual} && scenario==='manuel') {
+    if (irrigationScenario || ${contextual} && ['manuel','cuve-pleine'].includes(scenario)) {
       activeRuns[0].runId='33333333-3333-4333-8333-333333333333';
       activeRuns.push({...activeRuns[0],runId:'22222222-2222-4222-8222-222222222222',zoneId:'est'});
     }
@@ -527,8 +529,8 @@ try {
         continue;
       }
       if (irrigation) {
-        const { checkIrrigationJourney } = await import('./lib/warehouse-irrigation-browser.mjs');
-        await checkIrrigationJourney({page, origin, output, width, measurements, checks});
+        const { checkIrrigationJourney, checkQuickWater } = await import('./lib/warehouse-irrigation-browser.mjs');
+        await (quickWater ? checkQuickWater : checkIrrigationJourney)({page, origin, output, width, measurements, checks, mixed: mixedWater});
         continue;
       }
       if (contextual) {

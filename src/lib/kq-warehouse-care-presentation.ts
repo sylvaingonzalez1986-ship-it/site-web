@@ -19,3 +19,15 @@ export function tankNutritionBlock(tank: Pick<Tank, "status" | "recipe" | "remai
   if (!eligible) return "Aucune zone raccordée n’a besoin d’un apport maintenant. Vérifie l’état des cultures.";
   return null;
 }
+
+export function hasActiveIrrigationCare(need: KqWarehouseCareNeed | undefined) {
+  return !!need?.pending && need.pending !== "scheduled";
+}
+
+export function irrigationNeedSummary(need: KqWarehouseCareNeed | undefined) {
+  if (!need) return "Pas de soin à ce stade";
+  if (hasActiveIrrigationCare(need)) return "Soin déjà prévu";
+  if (need.status === "care") return "À arroser";
+  if (need.status === "excess") return "Trop humide · Vérifie le drainage";
+  return need.status === "watch" ? "Humidité à surveiller" : "Pas besoin d’eau pour l’instant";
+}

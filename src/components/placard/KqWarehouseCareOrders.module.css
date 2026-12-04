@@ -227,13 +227,30 @@
 .feedback:empty { position: absolute; }
 .feedback:not(:empty) { font-size: .85em; font-weight: 700; }
 
-@container (min-width: 44rem) {
-  .layout { grid-template-columns: minmax(0, 1fr) minmax(14rem, 26%); }
-}
-
 @container (max-width: 22rem) {
   .palette { padding-inline: .5rem; }
   .palette button, .secondary button { padding-inline: .5rem; }
   .resources { gap: .2rem; }
   .resources > span { padding-inline: .28rem; }
 }
+
+/* The day-to-day controls come first; editing and graphical tools are optional. */
+.tools { min-width: 0; border-top: 1px solid #28564c44; }
+.tools summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 700; }
+.tools[open] > :is(.installation, .careDesk, .secondary) { margin-top: .5rem; }
+.tankStatus {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .5rem .65rem;
+  border-radius: .4rem;
+  background: #e5e9d4;
+  color: #193d36;
+}
+.tankStatus svg { flex: none; }
+.quickWater { display: grid; gap: .55rem; width: 100%; }
+.zoneChoices .targets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .25rem .75rem; }
+.zoneChoices .target { border-bottom: 1px solid #28564c44; padding: .2rem .25rem; }
+.zoneChoices .target input { flex: none; }
+.recap { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .55rem; border-inline-start: 3px solid #326954; background: #e9ebd9; }
+.recap p { flex: 1 1 100%; }

@@ -7,12 +7,16 @@ const dashboard = "[data-irrigation-dashboard]";
 const station = "[data-irrigation-station]";
 const zone = id => `[data-irrigation-zone="${id}"]`;
 const link = id => `[data-irrigation-link="${id}"]`;
+const tools = "[data-irrigation-tools]";
+const nutrition = "[data-irrigation-nutrition]";
+const equipment = "[data-irrigation-equipment]";
+const zoneSettings = "[data-irrigation-zone-settings]";
 const flow = "[data-irrigation-flow-zone]";
 
 export async function checkIrrigationJourney({ page, origin, output, width, measurements, checks }) {
   const reduced = width === 320;
   const touch = width <= 390;
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(35000);
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }]);
   const { db, owners } = await connectCareRegister(page, { network: true });
   const errors = [];
@@ -27,6 +31,17 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
       else await handle.tap();
     } finally { await handle.dispose(); }
   }
+  async function openModule(name) {
+    const picker = "[data-warehouse-module-select]";
+    if (await page.$eval(picker, el => el.getClientRects().length > 0).catch(() => false)) {
+      await page.select(picker, name);
+    } else await activate(`[data-warehouse-module=${name}]`);
+  }
+  async function expand(selector) {
+    await rendered(selector + " > summary");
+    if (!await page.$eval(selector, el => el.open)) await activate(selector + " > summary");
+  }
+  async function confirmCycle() { await activate("[data-irrigation-confirm-cycle]"); }
   async function snap(name) {
     await page.$eval(dashboard, el => el.scrollIntoView({ block: "start", behavior: "instant" }));
     await page.evaluate(() => document.fonts.ready);
@@ -44,8 +59,11 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
   }
   async function open(scenario = "irrigation") {
     await page.goto(`${origin}/?compact&scenario=${scenario}&persist=${scenario}`, { waitUntil: "domcontentloaded", timeout: 90000 });
-    await activate("[data-warehouse-module=irrigation]");
+    await page.waitForSelector("[data-warehouse-module-select], [data-warehouse-module=irrigation]");
+    await openModule("irrigation");
     await rendered(dashboard);
+    assert.equal(await page.$eval(tools, el => el.open), false);
+    await expand(tools);
   }
   const scalar = async (sql, args) => (await db.query(sql, args)).rows[0].value;
   const distributed = (owner, zoneId) => scalar("SELECT coalesce(sum(litres),0)::int value FROM kq_warehouse_irrigation_history WHERE user_id=$1 AND zone_id=$2 AND kind='distributed'", [owner, zoneId]);
@@ -59,7 +77,7 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     await rendered("[data-care-shelf]");
     await snap("tableau");
     step = "fiche de la zone";
-    await activate("[data-warehouse-module=production]");
+    await openModule("production");
     await activate('[data-warehouse-stage-zone="starter"]');
     const card = '[data-warehouse-culture="starter"]';
     await rendered(card);
@@ -71,6 +89,7 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     await rendered('[data-irrigation-section=zone]');
     pass("La fiche de zone affiche le stade et le matériel ; son raccourci rouvre les soins");
     step = "ordre manuel";
+    await expand(tools);
     await selectZone("starter");
     await activate("[data-irrigation-manual]");
     await page.keyboard.press("Escape");
@@ -90,16 +109,18 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     await activate("[data-irrigation-suggest-location]");
     await activate("[data-warehouse-confirm-placement]");
     await activate("[data-warehouse-plan-review] [data-warehouse-action=save]");
+    await expand(tools);
     await rendered('[data-irrigation-station]:not([data-irrigation-station=""])');
     await activate(station);
-    const explanation = '[data-station-links] [data-irrigation-prepare-nutrition]';
-    await rendered(explanation);
-    assert.equal(await page.$eval(explanation, element => element.disabled), true);
-    assert.match(await page.$eval(explanation, element => document.getElementById(element.getAttribute("aria-describedby"))?.textContent ?? ""), /Aucune zone raccordée/);
+    await expand(nutrition);
+    assert.match(await page.$eval(nutrition, element => element.textContent), /Aucune zone raccordée/);
+    assert.equal(await page.$('[data-irrigation-prepare-nutrition]'), null);
+    await expand(equipment);
     await rendered("[data-irrigation-zone-picker]", true);
     pass("Centrale non raccordée : raison et accès au raccordement visibles");
     step = "achat et pose des lignes";
     await selectZone("est");
+    await expand(zoneSettings);
     await activate("[data-irrigation-equip]");
     const cash = () => scalar("SELECT cash_cents::int value FROM kq_equipment_wallets WHERE user_id=$1", [owner]);
     const initialCash = await cash();
@@ -130,6 +151,7 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     const popup = "[data-care-dose-dialog][open]";
     const stationChoice = '[data-care-map] [data-care-target-station]';
     await selectZone("est");
+    await expand('[data-irrigation-section=zone] details:has([data-care-open-products])');
     await activate("[data-care-open-products]");
     await activate('[data-care-zone-product="WAREHOUSE-NUTRITION-BASE"]');
     await rendered(popup);
@@ -158,15 +180,21 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     step = "remplissage";
     await activate(station);
     await activate("[data-irrigation-prepare-water]");
+    const boxes = "[data-station-links] fieldset input[type=checkbox]";
+    if (!await page.$eval(boxes, el => el.checked)) await page.click(boxes);
     await activate("[data-irrigation-fill]");
     await rendered('[data-irrigation-litres="60"]');
-    await rendered(explanation);
-    assert.equal(await page.$eval(explanation, element => element.disabled), true);
-    assert.match(await page.$eval(explanation, element => document.getElementById(element.getAttribute("aria-describedby"))?.textContent ?? ""), /contient de l’eau/);
+    assert.equal(await page.$eval(nutrition, element => element.open), false);
+    await expand(nutrition);
+    assert.match(await page.$eval(nutrition, element => element.textContent), /contient de l’eau/);
+    await expand(equipment);
     await rendered("[data-irrigation-flush]", true);
-    pass("Cuve pleine d’eau : motif et commande de rinçage visibles sans menu");
+    pass("Cuve pleine d’eau : motif dans Nutrition, rinçage dans Gérer la centrale");
     step = "distribution";
     await activate("[data-irrigation-cycle]");
+    assert.match(await page.$eval('[aria-label="Récapitulatif de la distribution"]', el => el.textContent), /Culture est/);
+    assert.equal(await page.$(flow), null);
+    await confirmCycle();
     await rendered('[data-irrigation-flow-zone="est"]');
     assert.equal(await page.$('[data-irrigation-flow-zone="starter"]'), null);
     if (reduced) assert.equal(await page.$eval(flow, el => el.getAnimations({ subtree: true }).length), 0);
@@ -180,6 +208,7 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     await activate('[data-irrigation-section=network] details:has([data-irrigation-program]) > summary');
     await activate("[data-irrigation-program]");
     await activate(station);
+    await expand(equipment);
     await activate("[data-irrigation-flush]");
     await activate("[data-irrigation-confirm-flush]");
     await rendered('[data-irrigation-litres="0"]');
@@ -194,6 +223,7 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     pass("Cuve vide, blocage local persistant au rechargement, aucun nouveau débit");
     step = "préparation nutritive";
     await activate(station);
+    await expand(nutrition);
     await activate("[data-irrigation-prepare-nutrition]");
     await rendered('[aria-label="Produits pour l’apport"] img');
     await rendered('[aria-label="Aperçu de la préparation"]');
@@ -204,6 +234,9 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     await rendered('[data-irrigation-litres="6"]');
     assert.equal(await storedNutrition(), 39);
     await activate("[data-irrigation-cycle]");
+    assert.match(await page.$eval('[aria-label="Récapitulatif de la distribution"]', el => el.textContent), /Culture est/);
+    assert.equal(await page.$(flow), null);
+    await confirmCycle();
     await rendered('[data-irrigation-flow-zone="est"]');
     await rendered('[data-irrigation-litres="0"]');
     assert.equal(await distributed(owner, "est"), 12);
@@ -228,5 +261,116 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
   } catch (error) {
     const visible = await page.evaluate(() => [...document.querySelectorAll('[data-irrigation-dashboard] button,[data-irrigation-dashboard] summary')].filter(el => el.getClientRects().length).map(el => el.textContent.trim()).slice(-28));
     throw new Error(`${step} · ${error.message} · ${JSON.stringify(visible)} · ${errors.join(", ")}`, { cause: error });
+  } finally { await db.close(); }
+}
+
+export async function checkQuickWater({ page, origin, output, width, checks, measurements, mixed = false }) {
+  const { db, owners, request } = await connectCareRegister(page, { network: true });
+  const scenario = "cuve-pleine";
+  const label = '[data-station-links] label:has(input)';
+  const wantedZone = mixed ? "est" : "starter";
+  const wantedCrop = mixed ? "Culture est" : "Culture ouest";
+  const excludedCrop = mixed ? "Culture ouest" : "Culture est";
+  const otherCrops = "[data-irrigation-other-crops]";
+  const action = "[data-irrigation-cycle]";
+  const confirm = "[data-irrigation-confirm-cycle]";
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.setDefaultTimeout(45000);
+  const ok = name => checks.push({ name, width, result: "ok", db: "PGlite" });
+  async function open() {
+    await page.goto(`${origin}/?compact&scenario=${scenario}`, { waitUntil: "domcontentloaded" });
+    const picker = "[data-warehouse-module-select]";
+    await page.waitForSelector(picker + ", [data-warehouse-module=irrigation]");
+    if (await page.$eval(picker, el => el.getClientRects().length > 0).catch(() => false)) await page.select(picker, "irrigation");
+    else await page.click("[data-warehouse-module=irrigation]");
+  }
+  async function toggle(selector) {
+    await page.waitForSelector(selector, { visible: true });
+    if (page.viewport().hasTouch) await page.tap(selector);
+    else await page.click(selector);
+  }
+  try {
+    await open();
+    await page.waitForSelector("[data-irrigation-manual]", { visible: true });
+    assert.equal(await page.$eval(tools, el => el.open), false);
+    await page.select('[aria-label="Choisir une culture"]', "starter");
+    await toggle("[data-irrigation-manual]");
+    await toggle("[data-care-order-preview]");
+    await page.waitForSelector("[data-care-order-quote]");
+    assert.match(await page.$eval("[data-care-order-quote]", el => el.textContent), /Culture ouest/);
+    assert.doesNotMatch(await page.$eval("[data-care-order-quote]", el => el.textContent), /Culture est/);
+    ok("Arrosage manuel d’une seule culture, sans ouvrir le plan");
+
+    const owner = owners.get(scenario);
+    assert.ok(owner);
+    // Seed the chosen topology in an isolated copy of the real database.
+    // Reuse the production geometry so invalid links cannot pass the test.
+    await db.query("UPDATE kq_runs SET warehouse_water_percent=50, warehouse_water_at=now() WHERE user_id=$1", [owner]);
+    const links = await db.query(`INSERT INTO kq_warehouse_irrigation_links(user_id,zone_id,station_id,line_units,geometry,connected)
+      SELECT user_id,z->>'id','centrale',kq_irrigation_line_units(z),kq_irrigation_geometry(state,z->>'id','centrale'),true
+      FROM kq_warehouse_layouts CROSS JOIN LATERAL jsonb_array_elements(state->'zones') z
+      WHERE user_id=$1 AND z->>'id'=ANY($2::text[]) RETURNING zone_id`, [owner, mixed ? [wantedZone] : ['starter','est']]);
+    assert.equal(links.rows.length, mixed ? 1 : 2);
+    await db.query("INSERT INTO kq_warehouse_irrigation_tanks VALUES($1,'centrale','water',NULL,60,$2::text[])", [owner, mixed ? [wantedZone] : ['starter','est']]);
+    await open();
+    await page.waitForSelector(action, { visible: true });
+    assert.equal(await page.$eval(tools, el => el.open), false);
+    assert.equal(await page.$eval(nutrition, el => el.open), false);
+    assert.equal(await page.$eval(equipment, el => el.open), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    assert.equal(await page.$$eval(label, els => els.filter(el => el.querySelector("input").checked).length), mixed ? 1 : 2);
+    if (mixed) {
+      assert.equal(await page.$$eval(label, els => els.length), 1);
+      await toggle(otherCrops + " > summary");
+      assert.match(await page.$eval(otherCrops, el => el.textContent), /Culture ouest/);
+      await toggle(otherCrops + " > summary");
+    } else await page.$$eval(label, els => els.find(el => el.textContent.includes("Culture est")).querySelector("input").click());
+    assert.match(await page.$eval(action, el => el.textContent), new RegExp(`Arroser · ${wantedCrop}`));
+    await page.evaluate(() => document.fonts.ready);
+    const panel = await page.$(dashboard);
+    await panel.screenshot({path: resolve(output, `irrigation-simple-${width}.png`)});
+    await toggle(action);
+    const recap = '[aria-label="Récapitulatif de la distribution"]';
+    assert.match(await page.$eval(recap, el => el.textContent), new RegExp(wantedCrop));
+    assert.doesNotMatch(await page.$eval(recap, el => el.textContent), new RegExp(excludedCrop));
+    assert.equal((await db.query("SELECT count(*)::int count FROM kq_warehouse_irrigation_cycles WHERE user_id=$1", [owner])).rows[0].count, 0);
+    await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, confirm);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(confirm, { hidden: true });
+    await toggle(action);
+    await toggle(confirm);
+    await page.waitForFunction(crop => document.querySelector('[data-station-links] [aria-label="Distribution"]')?.textContent.includes(crop), {}, wantedCrop);
+    const cycles = (await db.query("SELECT zone_id FROM kq_warehouse_irrigation_cycles WHERE user_id=$1", [owner])).rows;
+    assert.deepEqual(cycles, [{ zone_id: wantedZone }]);
+    // Wait for the real 14-second cycle to settle rather than simulating a volume.
+    await page.waitForFunction(() => document.querySelector('[data-station-links]')?.textContent.includes("54 / 60 L"), { timeout: 35000 });
+    const settled = await request(scenario, null);
+    assert.deepEqual(settled.body.network.history.filter(item => item.kind === "distributed").map(item => [item.zoneId, item.waterLitres]), [[wantedZone, 6]]);
+    ok("Une seule culture arrosée après confirmation, 6 L consommés, rien sur la deuxième");
+
+    await toggle(nutrition + " > summary");
+    assert.match(await page.$eval(nutrition, el => el.textContent), /contient de l’eau/);
+    assert.equal(await page.$("[data-irrigation-prepare-nutrition]"), null);
+    ok("Cuve pleine : explication dans Nutrition, sans bouton grisé");
+    if (mixed) {
+      // The dry manual crop stays reachable without switching the central circuit.
+      await toggle(otherCrops + " > summary");
+      await toggle(otherCrops + " button");
+      assert.match(await page.$eval("[data-irrigation-section=zone]", el => el.textContent), /Arrosage manuel/);
+      await toggle("[data-irrigation-manual]");
+      await toggle("[data-care-order-preview]");
+      await page.waitForSelector("[data-care-order-quote]");
+      assert.match(await page.$eval("[data-care-order-quote]", el => el.textContent), /Culture ouest/);
+      assert.doesNotMatch(await page.$eval("[data-care-order-quote]", el => el.textContent), /Culture est/);
+      await toggle("[data-care-order-enqueue]");
+      await page.waitForSelector("[data-irrigation-section=zone]");
+      const afterManual = await request(scenario, null);
+      assert.deepEqual(afterManual.body.missions.map(item => [item.kind, item.zoneId]), [["water", "starter"]]);
+      assert.equal(afterManual.body.network.stations[0].remainingLitres, 54);
+      ok("Le soin à la main ne vise que l’autre culture et ne débite pas la centrale");
+    }
+    assert.deepEqual(errors, []);
+    measurements.push({ width, browser: await page.browser().version(), tankBefore: 60, tankAfter: 54 });
   } finally { await db.close(); }
 }

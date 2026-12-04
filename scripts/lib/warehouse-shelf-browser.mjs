@@ -34,8 +34,11 @@ export async function checkCareShelf({ page, origin, output, width, checks, meas
   }
   try {
     await page.goto(origin+"/?compact&scenario=irrigation",{waitUntil:"domcontentloaded"});
-    await page.waitForSelector("[data-warehouse-module=irrigation]");
-    await act("[data-warehouse-module=irrigation]");
+    const picker = "[data-warehouse-module-select]";
+    await page.waitForSelector(picker + ", [data-warehouse-module=irrigation]");
+    if (await page.$eval(picker, el => el.getClientRects().length > 0).catch(() => false)) await page.select(picker, "irrigation");
+    else await act("[data-warehouse-module=irrigation]");
+    await act("[data-irrigation-tools] > summary");
     await page.waitForSelector(product,{visible:true,timeout:35000});
     await page.waitForSelector("[data-warehouse-iso-map]:is([data-renderer=webgl],[data-renderer=plan])");
     // The nutrition ledger uses PostgreSQL. These two fixture endpoints exercise the
