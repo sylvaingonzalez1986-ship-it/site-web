@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game design systémique"
+  short_description: "Concevoir les décisions et boucles de L’Arène"
+  default_prompt: "Utilise $lcb-game-design-systemique sur le chantier L’Arène demandé."

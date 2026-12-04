@@ -1,0 +1,4 @@
+interface:
+  display_name: "UX et tests joueurs"
+  short_description: "Vérifier la clarté du jeu sur mobile et PC"
+  default_prompt: "Utilise $lcb-ux-tests-jeu sur le chantier L’Arène demandé."

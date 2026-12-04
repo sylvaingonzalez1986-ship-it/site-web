@@ -1,0 +1,4 @@
+interface:
+  display_name: "Économie tycoon"
+  short_description: "Comparer coûts et progression de L’Arène"
+  default_prompt: "Utilise $lcb-economie-tycoon sur le chantier L’Arène demandé."

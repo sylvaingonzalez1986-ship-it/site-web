@@ -17,6 +17,15 @@ Ouvrir la racine du dépôt dans VS Code et démarrer une conversation dans ce p
 
 L’orchestrateur choisit le rôle métier ou un spécialiste existant selon le résultat demandé. Une recette HUD peut aller directement à `interface_mobile`, une mesure de rendu à `performance`, un QCM à `lcb-quiz-designer`. Pour un lot pédagogique, appliquer la répartition et la relecture déjà prévues. Un diagnostic ciblé tient dans un seul fil d’exécution. Chaque brief donne objectif, périmètre de lecture ou d’écriture, propriétaire des fichiers et preuve attendue. [Équipe du Quartier](bete-de-concours/equipe-codex.md) · [Production éditoriale](bete-de-concours/narration/production.md)
 
+## Laboratoire de conception de L’Arène
+Pour une demande de game design, charger seulement la discipline qui répond à la décision :
+- `$lcb-game-design-systemique` : boucles, choix et critères de réussite.
+- `$lcb-economie-tycoon` : trajectoires de trésorerie et de capacité.
+- `$lcb-simulation-reproductible` : règles, temps, dés et persistance.
+- `$lcb-ux-tests-jeu` : parcours joués et compréhension, en complément de `$lcb-ui-ux`.
+
+Les versions projet et personnelles répondent à deux périmètres différents. Dans ce dépôt, privilégier la version projet correspondante afin de garder références et outils alignés sur la branche. Voir [la recette du laboratoire](bete-de-concours/design-lab/parcours.md). Le chargement de ces compétences n’autorise ni le déploiement, ni un changement de règles du jeu.
+
 ## Repères du projet
 
 - **Commerce.** Next.js App Router 16.4.6, React 19.2.3, TypeScript, Tailwind 4 et Supabase. Partir de `src/app/boutique/`, `src/lib/shop-origin.ts`, `src/components/CheckoutButton.tsx`, `src/components/checkout/` et `src/lib/supabase/`. Viva et Bitcoin Lightning ont des parcours distincts. Pour les dons, suivre `src/app/soutenir/`. Vérifier les montants, l’état final serveur et les droits déclarés par migration. Sylvain fixe le prix juste dès 1 g, les formats et toute décision de remise. Distinguer stock marchand, achats réels et monnaie du jeu.

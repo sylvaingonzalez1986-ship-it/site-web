@@ -1,0 +1,4 @@
+interface:
+  display_name: "Simulation reproductible"
+  short_description: "Vérifier horloge, hasard et effets persistants"
+  default_prompt: "Utilise $lcb-simulation-reproductible sur le chantier L’Arène demandé."
