@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 // Local PostgreSQL integration checks. No credentials or remote writes.
 // As in the social fixture, PGlite tests CAS/replay on one connection, not
 // multi-connection lock contention. Accounting/social/care code is production SQL.
@@ -12,7 +13,10 @@ const main = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(p
 const db = main ? new PGlite() : null;
 const query = (sql, values = []) => db.query(sql, values);
 const scalar = async (sql, values = []) => Object.values((await query(sql, values)).rows[0])[0];
-const migration = name => readFile(path.resolve("supabase/migrations", name), "utf8");
+const migration = name => readFile(path.resolve("supabase/migrations", name), "utf8").catch(error => {
+  if (error.code !== "ENOENT") throw error;
+  return execFileSync("git", ["show", "HEAD:supabase/migrations/" + name], { encoding: "utf8" });
+});
 const checks = [];
 const check = (name, actual, expected) => { assert.deepEqual(actual, expected, name); checks.push(name); };
 const rejects = async (name, call, pattern) => { await assert.rejects(call, pattern, name); checks.push(name); };

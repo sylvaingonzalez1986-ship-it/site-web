@@ -2696,7 +2696,7 @@ try {
       assert.equal(before.context.shopPartners, 125); assert.equal(before.state.prospecting.brest, 30);
       assert.deepEqual(await page.$$eval('[data-staff-assignment-panel] [data-prospecting-department]', nodes => [...new Set(nodes.map(node => node.dataset.prospectingDepartment))].sort()), ['22', '29', '35', '56']);
       await disclosure('[data-staff-assignment-panel] [data-prospecting-city-list]', true);
-      assert.equal(await page.$$eval('[data-staff-assignment-panel] [data-prospecting-city]', nodes => nodes.length), 8);
+      assert.equal(await page.$$eval('[data-staff-assignment-panel] [data-prospecting-city]', nodes => nodes.length), 17);
       assert(await page.$$eval('[data-staff-assignment-panel] [data-prospecting-city]', nodes => nodes.every(node => { const box = node.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; })), 'Every city has a usable touch target');
       assert(await page.$$eval('[data-staff-assignment-panel] [data-prospecting-map-pin]', nodes => nodes.length === 8 && nodes.every(node => { const box = node.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; })), 'Geographic map points remain usable at every width');
       if (width < 500) {
@@ -2707,6 +2707,22 @@ try {
       assert.equal(await page.$eval('[data-staff-assignment-panel] [data-prospecting-map-pin="brest"]', node => node.getAttribute('aria-pressed')), 'true');
       assert.equal(Number((await page.$eval('[data-staff-assignment-panel] [data-prospecting-city-details="brest"] dl dd', node => node.textContent)).replace(/[^\d,.-]/g, '').replace(',', '.')), 60);
       assert.equal((await calls()).length, 0, 'A direct map point selects Brest and its offered price without creating a mission');
+      await chooseCity('caen', width < 500);
+      assert.match(await page.$eval('[data-prospecting-city-details="caen"]', node => node.textContent), /Calvados/);
+      assert.equal(Number((await page.$eval('[data-prospecting-city-details="caen"] dl dd', node => node.textContent)).replace(/[^\d,.-]/g, '').replace(',', '.')), 78);
+      assert.equal((await calls()).length, 0, 'Selecting an outside destination does not send a mission');
+      const tourScope = '[data-staff-assignment-panel] [data-tour-quote]';
+      await disclosure(tourScope, true);
+      const appointmentSelect = await page.waitForSelector(tourScope + ' select', { visible: true });
+      await appointmentSelect.select('3');
+      await appointmentSelect.dispose();
+      const quoteTotal = async () => page.$eval(tourScope + ' dl dd', node => Number(node.textContent.replace(/[^\d,.-]/g, '').replace(',', '.')));
+      assert.equal(await quoteTotal(), 178.96);
+      await page.select(tourScope + ' select:has(option[value="premium"])', 'premium');
+      assert.equal(await quoteTotal(), 228.96);
+      assert.equal((await calls()).length, 0, 'Changing an hotel category updates the draft, without a staff action');
+      await disclosure(tourScope, false);
+
       const flavors = new Set(), products = new Set();
       for (const [index, cityId] of ['saint-brieuc', 'brest', 'vannes', 'rennes'].entries()) {
         await chooseCity(cityId, width < 500 && index % 2 === 0, index === 0);

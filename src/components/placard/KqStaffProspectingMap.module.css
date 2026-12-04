@@ -25,9 +25,10 @@
 .north { fill: #24594e; font: 750 18px var(--font-body, sans-serif); }
 .north path { fill: none; stroke: #24594e; stroke-width: 2px; }
 .mapSheet figcaption { margin-top: 4px; color: #506155; font-size: .72rem; line-height: 1.4; }
-.prospecting .mapPin, .prospecting .cities button { font: inherit; color: #172923; cursor: pointer; min-height: 44px; border: var(--game-control-border-width, 2px) solid transparent; border-radius: 0; background: transparent; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.prospecting .mapPin, .prospecting .cities button, .prospecting .tourConfirm { font: inherit; color: #172923; cursor: pointer; min-height: 44px; border: var(--game-control-border-width, 2px) solid transparent; border-radius: 0; background: transparent; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .prospecting .mapPin { position: absolute; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 44px; padding: 0; transform: translate(-50%, -50%); font-size: .82rem; font-weight: 850; }
 .prospecting button[aria-pressed="true"] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff1d6; }
+.cityList .groupLabel { margin: 5px 0; font-size: .79rem; font-weight: 750; }
 .cities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; }
 .prospecting .cities button { display: grid; align-content: center; justify-content: start; gap: 5px; min-width: 0; padding: 11px 12px; text-align: left; font-size: .84rem; }
 .cityName { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-weight: 750; }
@@ -70,3 +71,17 @@
 @container prospecting (max-width: 600px) { .mapBoard { width: 480px; } }
 @container prospecting (max-width: 350px) { .prospecting .cities button { padding: 10px; font-size: .79rem; } .cityNumber { display: none; } .selection { gap: 8px 12px; } .cityHeading h5 { font-size: 1.1rem; } .cityHeading p { font-size: .73rem; } }
 @media (hover: hover) { .prospecting button:hover:not(:disabled) { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); color: #172923; } }
+.tourQuote { border-top: 1px solid #17292325; }
+.tourQuote summary { cursor: pointer; min-height: 44px; padding: 12px 0; font-size: .82rem; font-weight: 750; }
+.tourBody { display: grid; gap: 8px; font-size: .84rem; min-width: 0; }
+.tourNote { color: #506155; }
+.tourControl { display: grid; gap: 3px; min-width: 0; }
+.tourControl select { font: inherit; max-width: 100%; min-width: 0; min-height: 44px; }
+.tourCosts { margin: 0; }
+.tourCosts > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.tourCosts dd { margin: 0; white-space: nowrap; }
+.tourDays { margin: 0; padding-inline-start: 20px; }
+.tourDays > li { margin-block: 8px; }
+.tourDays ul { padding-inline-start: 16px; }
+
+.tourConfirm { justify-self: start; padding: 8px 18px; }

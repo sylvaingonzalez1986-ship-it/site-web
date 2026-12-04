@@ -1,0 +1,4 @@
+.slider{display:grid;min-width:0;gap:2px;margin:10px 0;color:var(--game-ink,#172923);font-weight:750}
+.slider input[type="range"]{display:block;width:100%;max-width:520px;min-height:44px;margin:0;padding:0;accent-color:#196655;border:0;background:transparent;box-shadow:none}
+.slider input[type="range"]:focus-visible{outline:2px solid #196655;outline-offset:3px}
+.slider small{font-weight:500;line-height:1.4}

@@ -1,3 +1,4 @@
+import type { KqTourHotel, KqTourStep } from "./kanab-quest-tour-quote";
 import type { KqStaffProductionState, KqProductionEffect, KqProductionFacilityInput, KqProductionRulesCommand, KqProductionStep } from "./kanab-quest-staff-production-types";
 import type { KqWarehouseHandling } from "./kanab-quest-warehouse-handling";
 
@@ -45,6 +46,7 @@ export type KqStaffTaskKind = KqStaffSkill | "training" | "trim" | "countryside"
 export type KqStaffTaskResult = {
   version: 1; xpGained?: number; cultureUsedHours?: number; processingUsedHours?: number;
   trimGrams?: number; salesAttempts?: number; partnersGained?: number; reputationGained?: number;
+  tourVisits?: Array<{ number: number; success: boolean; shopId?: string }>;
   /** Offered before authoritative account caps; never a receipt for gained followers. */
   followersOffered?: number;
   supplierDiscountPercent?: number; supplierDiscountUntil?: string;
@@ -75,6 +77,11 @@ export type KqStaffTask = {
   productionReason?: string;
   /** Versioned per-mission count; legacy tasks retain exactly one attempt. */
   salesAttempts?: number;
+  tour?: {
+    id: string; part: number; parts: number; hotel: KqTourHotel | null;
+    steps: Array<KqTourStep & { startedAt: string; completesAt: string }>;
+    appointments: Array<{ number: number; chance: number }>;
+  };
   result?: KqStaffTaskResult;
   /** Daily culture budget, consumed atomically by played stages rather than elapsed time. */
   cultureShift?: true; cultureUsedHours?: number;
@@ -121,6 +128,7 @@ export type KqStaffContext = {
   staffBenefitsVersion?: 1;
   productionVersion?: 1;
   dayPlanVersion?: 1;
+  tourBookingVersion?: 1;
   productionFacility?: KqProductionFacilityInput;
   /** Conservative game post abstraction: one role shares the ordinary CDD waiting period. */
   contractCooldowns?: Partial<Record<KqStaffRole, string>>;
@@ -155,6 +163,7 @@ type KqStaffWorkCommand =
   | { action: "convert-cdi"; employeeId: string; expectedEndsAt: string; expectedMonthlyCostCents: number }
   | { action: "rehire"; sourceContractId: string; contract: KqStaffContractKind; weeklyHours: number; durationMonths: number; reason: KqStaffEmployee["reason"]; expectedMonthlyCostCents: number }
   | { action: "assign"; employeeId: string; kind: KqStaffSkill; hours: number; targetId?: string; cityId?: string; expectedCostCents?: number }
+  | { action: "book-tour"; employeeId: string | null; cityId: string; appointments: number; hotel: KqTourHotel; expectedDay: number; expectedCostCents: number }
   | { action: "player-assign"; kind: KqStaffSkill | "countryside"; hours: number; targetId?: string; cityId?: string; department?: string; expectedCostCents: number }
   | { action: "train"; employeeId: string; skill: KqStaffSkill; hours: number; expectedCostCents: number }
   | { action: "extra-hours"; employeeId: string; hours: number; expectedGrossCents: number }

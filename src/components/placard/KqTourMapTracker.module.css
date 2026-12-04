@@ -1,0 +1,27 @@
+.tracker { min-width: 0; border-block: 1px solid #47625860; padding-block: 3px 8px; }
+.tracker summary { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; min-height: 44px; cursor: pointer; color: #174e43; }
+.tracker summary span { font-size: .82rem; margin-inline-start: auto; color: #3a5549; }
+.select { display: grid; gap: .25rem; max-width: 19rem; }
+.select select { min-width: 0; min-height: 44px; font: inherit; }
+.status { display: grid; gap: 2px; margin: 4px 0 9px; color: #18382c; }
+.status span { font-size: .88rem; }
+.figure { margin: 0; max-width: 620px; width: 100%; }
+.board { position: relative; isolation: isolate; background: #d3ebe6; border: 1px solid #426b63; border-radius: 6px; margin-top: 6px; }
+.map { display: block; position: absolute; width: 100%; height: 100%; inset: 0; }
+.land { fill: #eee3b8; stroke: #727d5f; stroke-width: 1; }
+.shadow { fill: none; stroke: #fbf3d9; stroke-width: 8; }
+.route { fill: none; stroke: #28655b; stroke-dasharray: 8 6; stroke-width: 4; }
+.home { fill: #b25d25; background: #b25d25; stroke: #fff3d4; stroke-width: 3; }
+.city { fill: #174e45; background: #174e45; stroke: #fff3d4; stroke-width: 3; }
+.marker { position: absolute; width: 40px; height: 40px; border: 2px solid #18574f; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: #fff1d6; color: #18574f; transform: translate(-50%, -78%); z-index: 1; }
+.board[data-moving="true"] .marker { transition: top 1s linear, left 1s linear; }
+.marker canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+.marker:has(canvas[data-avatar-state="ready"]) .fallback { visibility: hidden; }
+.hotel { position: absolute; z-index: 2; transform: translate(4px, -2px); width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: #f3cb70; color: #184137; }
+.legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: 5px; font-size: .82rem; }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend i { width: .65rem; height: .65rem; border-radius: 50%; }
+.note { font-size: .73rem; margin: 4px 0 0; }
+@media(prefers-reduced-motion: reduce) {
+  .board[data-moving="true"] .marker { display: none; transition: none; }
+}

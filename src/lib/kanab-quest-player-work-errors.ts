@@ -9,6 +9,7 @@ export function getKqPlayerWorkErrorMessage(error: unknown): string | null {
   if (/\bstaff_production_(changed|invalid)\b/.test(message)) return "Les conditions de production ont changé. Actualise Personnel et vérifie les règles avant de confirmer.";
   if (/\bculture_work_exhausted\b/.test(message)) return "La réserve Culture de l’employé ne permet plus cette étape. Ajoute des heures dans Personnel ou attends le prochain jour travaillé. Aucune heure n’a été débitée.";
   if (/\bculture_work_changed\b/.test(message)) return "La prise en charge ou l’étape de culture a changé. Actualise avant de confirmer le lancer.";
+  if (/\bplayer_tour_busy\b/.test(message)) return "Ton personnage est en tournée. Attends son retour ou délègue cette action.";
   if (/\bplayer_work_exhausted\b/.test(message)) return "Il ne te reste pas assez d’heures sur tes 12 h de travail personnel. Délègue cette tâche ou attends la prochaine journée du jeu. Aucune heure ni dépense n’a été débitée.";
   if (/\bplayer_work_changed\b/.test(message)) return "Ta journée ou ton temps disponible a changé. Actualise le planning avant de confirmer.";
   return null;

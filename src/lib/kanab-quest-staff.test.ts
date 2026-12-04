@@ -1,9 +1,11 @@
+import { getKqProspectedShops } from "./kanab-quest-prospected-shops";
+import { KQ_SHOP_CATALOG } from "./kanab-quest-shop-catalog";
 import { describe, expect, it } from "vitest";
 import { KQ_GAME_DAY_MS, KQ_GAME_MONTH_MS } from "./kanab-quest-business";
 import {
   advanceKqStaff, applyKqStaffCommand, createKqStaffState, getKqStaffCalendar,
   getKqStaffCapacity, getKqStaffExtraQuote, getKqStaffLeave, getKqStaffLevel,
-  getKqStaffMonthlyCost, getKqStaffProspectChance, getKqStaffTrainingCost,
+  getKqStaffMonthlyCost, getKqStaffProspectChance, getKqStaffTrainingCost, planKqStaffTour,
   isKqStaffState, KQ_STAFF_CANDIDATES, KQ_STAFF_CITIES, parseKqStaffCommand, projectKqStaffSnapshot,
   type KqStaffCommand, type KqStaffContractKind, type KqStaffEmployee,
   type KqStaffRawSnapshot, type KqStaffState,
@@ -311,6 +313,83 @@ describe("staff missions, learning and prospecting", () => {
     expect(repeat.state.tasks[0].successChance).toBeLessThanOrEqual(90);
     expect(repeat.debitCents).toBe(city.travelCents);
     expect(repeat.state.prospecting[city.id]).toBe(1000);
+  });
+
+  it("keeps all 100 named shops reachable from destinations in the game", () => {
+    expect(KQ_STAFF_CITIES.map(city => [city.id, city.name])).toEqual(KQ_SHOP_CATALOG.map(city => [city.id, city.city]));
+    expect(KQ_SHOP_CATALOG.reduce((n, city) => n + city.names.length, 0)).toBe(100);
+  });
+
+  it.each(KQ_SHOP_CATALOG.slice(8))("unlocks a first named shop in $city after a successful player visit", ({ id, names }) => {
+    const city = KQ_STAFF_CITIES.find(row => row.id === id)!;
+    const raw = snapshot(hired());
+    const command: KqStaffCommand = { action: "player-assign", kind: "sales", cityId: id, hours: 2, expectedCostCents: city.travelCents };
+    const trip = applyKqStaffCommand(raw, command, "first-visit-" + id);
+    expect(trip.debitCents).toBe(city.travelCents);
+    expect(getKqProspectedShops(trip.state.prospecting, [])).toEqual([]);
+    const task = trip.state.tasks[0];
+    const end = { ...raw, state: trip.state, serverNow: task.completesAt };
+    // Same mission and destination; compare the two boundaries of the draw.
+    task.successChance = 0;
+    expect(getKqProspectedShops(advanceKqStaff(end).state.prospecting, [])).toEqual([]);
+    task.successChance = 100;
+    const settled = advanceKqStaff(end);
+    expect(getKqProspectedShops(settled.state.prospecting, [])).toEqual([
+      expect.objectContaining({ id: id + ":1", name: names[0], city: city.name }),
+    ]);
+    const replay = advanceKqStaff({ ...end, state: settled.state });
+    expect(replay.effects).toEqual([]);
+    expect(replay.state.prospecting[id]).toBe(1);
+  });
+
+  it("books Caen over two days and resolves three appointments without rerolling", () => {
+    const raw = snapshot(); raw.context.tourBookingVersion = 1; raw.context.staffBenefitsVersion = 1;
+    const command: KqStaffCommand = { action: "book-tour", employeeId: null, cityId: "caen", appointments: 3, hotel: "comfort", expectedDay: 1, expectedCostCents: 19_896 };
+    expect(parseKqStaffCommand(command)).toEqual(command);
+    const booking = applyKqStaffCommand(raw, command, "caen-tour");
+    expect(booking.debitCents).toBe(19_896);
+    expect(booking.state.playerWorkDays).toEqual({ "1": { usedHours: 7.5 }, "2": { usedHours: 5.5 } });
+    expect(booking.state.tasks.map(task => [task.day, task.tour?.appointments.length])).toEqual([[1, 2], [2, 1]]);
+    const [leg1, leg2] = booking.state.tasks;
+    expect(leg2.tour!.appointments[0].chance - leg1.tour!.appointments[0].chance).toBe(5);
+    expect(() => applyKqStaffCommand({ ...raw, state: booking.state }, command, "extra-tour")).toThrow(/indisponible/);
+    const first = advanceKqStaff({ ...raw, state: booking.state, serverNow: leg1.completesAt });
+    expect(first.state.tasks.find(task => task.id === leg1.id)?.result?.salesAttempts).toBe(2);
+    expect(first.state.tasks.find(task => task.id === leg2.id)?.status).toBe("running");
+    const final = advanceKqStaff({ ...raw, state: first.state, serverNow: leg2.completesAt });
+    const direct = advanceKqStaff({ ...raw, state: booking.state, serverNow: leg2.completesAt });
+    expect(final.state).toEqual(direct.state);
+    expect(final.state.tasks.map(task => task.result?.salesAttempts)).toEqual([2, 1]);
+    expect(final.state.tasks.flatMap(task => task.result?.tourVisits ?? []).map(visit => visit.number)).toEqual([1, 2, 3]);
+    expect([...first.effects, ...final.effects]).toEqual(direct.effects);
+    const replay = advanceKqStaff({ ...raw, state: final.state, serverNow: leg2.completesAt });
+    expect(replay.effects).toEqual([]);
+  });
+
+  it("refuses a second-day conflict without consuming the first day", () => {
+    const raw = snapshot(createKqStaffState(dayAt(1))); raw.context.tourBookingVersion = 1;
+    raw.state!.playerWorkDays["2"] = { usedHours: 8 };
+    const before = structuredClone(raw);
+    const command: KqStaffCommand = { action: "book-tour", employeeId: null, cityId: "caen", appointments: 3, hotel: "budget", expectedDay: 1, expectedCostCents: 17_896 };
+    expect(() => applyKqStaffCommand(raw, command, "conflict")).toThrow(/Jour 2 indisponible/);
+    expect(raw).toEqual(before);
+    expect(() => applyKqStaffCommand(raw, { ...command, expectedCostCents: 100 }, "stale-price")).toThrow(/prix a changé/);
+  });
+
+  it("uses the employee workday, enforces contract end and prevents overlapping work", () => {
+    const raw = snapshot(hired(35, "ines"));
+    raw.context.tourBookingVersion = 1;
+    const member = raw.state!.employees[0];
+    const input = { employeeId: member.id, cityId: "caen", appointments: 2, hotel: "comfort" as const };
+    const quote = planKqStaffTour(raw, input);
+    expect(quote.blocked).toBeNull();
+    expect(quote.legs.map(leg => [leg.day, leg.hours])).toEqual([[1, 5.5], [2, 5.5]]);
+    member.endsAt = dayAt(2, 3);
+    expect(planKqStaffTour(raw, input).blocked).toMatch(/contrat/);
+    member.endsAt = null;
+    const booked = applyKqStaffCommand(raw, { action: "book-tour", ...input, expectedDay: 1, expectedCostCents: quote.quote.totalCents }, "employee-tour");
+    expect(booked.state.employees[0].workDays["2"]?.usedHours).toBe(5.5);
+    expect(() => applyKqStaffCommand({ ...raw, state: booked.state }, { action: "assign", employeeId: member.id, kind: "communication", hours: 2 }, "additional-work")).toThrow(/mobilisé en tournée/);
   });
 
   it("uses local activity as a chance bonus, while a failed visit does not invent a partner", () => {

@@ -88,7 +88,7 @@ const BuildingRoom = dynamic(() => import("./world/BuildingRoom"), { loading: Pl
 
 type PlacardView = "harvests" | "hub" | "shop" | "school" | "game" | "arena" | "market" | "social" | "treasury" | "staff" | "missions" | "workshop";
 type CardSection = "botte" | "buddies";
-type PlacardNavigationOptions = { employeeId?: string; equipmentCode?: string; catalog?: boolean; shopSection?: CardSection; cardsTab?: "packs" | "collection"; buddyCode?: string; schoolModule?: string; schoolSection?: SchoolSection; schoolPassage?: string; from?: PlacardView; fromMarketSection?: KqMarketSection; fromSection?: KqMarketSection | "storage" | "processing" | "accounting" | "active"; fromFlowerId?: string; fromLotId?: string; fromListingId?: string; fromBusinessView?: KqOnlineBusinessTab; fromGame?: "missions"; bankDesk?: KqBankDesk; staffSection?: "accounting"; marketSection?: KqMarketSection; businessView?: KqOnlineBusinessTab; warehouseSection?: "storage" | "processing" | "irrigation" | "drying"; configureStorage?: boolean; harvestSection?: "storage"; flowerId?: string; lotId?: string; listingId?: string; zoneId?: string; runId?: string; campaign?: boolean; chooseVariety?: boolean; focusCare?: boolean };
+type PlacardNavigationOptions = { employeeId?: string; equipmentCode?: string; catalog?: boolean; shopSection?: CardSection; cardsTab?: "packs" | "collection"; buddyCode?: string; schoolModule?: string; schoolSection?: SchoolSection; schoolPassage?: string; from?: PlacardView; fromMarketSection?: KqMarketSection; fromSection?: KqMarketSection | "storage" | "processing" | "accounting" | "active"; fromFlowerId?: string; fromLotId?: string; fromListingId?: string; fromBusinessView?: KqOnlineBusinessTab; fromGame?: "missions"; bankDesk?: KqBankDesk; staffSection?: "accounting"; marketSection?: KqMarketSection; businessView?: KqOnlineBusinessTab; warehouseSection?: "storage" | "processing" | "irrigation" | "drying"; configureStorage?: boolean; harvestSection?: "storage"; flowerId?: string; lotId?: string; listingId?: string; contactId?: string; zoneId?: string; runId?: string; campaign?: boolean; chooseVariety?: boolean; focusCare?: boolean };
 const LOCATION_EVENT = "kq:placard-location";
 
 function isPlacardView(value: string | null): value is PlacardView {
@@ -229,6 +229,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const requestedEmployeeId = params.get("employee") ?? undefined;
   const requestedLotId = params.get("lot") ?? undefined;
   const requestedListingId = params.get("listing") ?? undefined;
+  const requestedContactId = params.get("contact") ?? undefined;
   const requestedZoneId = params.get("zone") ?? undefined;
   const requestedRunId = params.get("run") ?? undefined;
   const cultureSection = guideSection === "active" || guideSection === "prepare" ? guideSection : undefined;
@@ -277,7 +278,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     if (nextView === "shop" && options.catalog) nextView = "workshop";
     const url = new URL(window.location.href);
     if (nextView !== url.searchParams.get("view")) url.searchParams.delete("fromRoom");
-    for (const key of ["view", "support", "supportReturn", "catalog", "configure", "equipment", "from", "fromSection", "fromFlower", "fromLot", "fromListing", "fromBusiness", "fromGame", "pole", "staff", "workshop", "employee", "section", "business", "flower", "lot", "listing", "zone", "run", "campaign", "focus", "tab", "buddy", "module", "schoolModule", "schoolSection", "passage", "schoolPassage"]) url.searchParams.delete(key);
+    for (const key of ["view", "support", "supportReturn", "catalog", "configure", "equipment", "from", "fromSection", "fromFlower", "fromLot", "fromListing", "fromBusiness", "fromGame", "pole", "staff", "workshop", "employee", "section", "business", "flower", "lot", "listing", "contact", "zone", "run", "campaign", "focus", "tab", "buddy", "module", "schoolModule", "schoolSection", "passage", "schoolPassage"]) url.searchParams.delete(key);
     url.searchParams.delete("room");
     if (nextView !== "hub") url.searchParams.set("view", nextView);
     if (nextView === "treasury") {
@@ -306,6 +307,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     if (nextView === "harvests" && options.harvestSection) url.searchParams.set("section", options.harvestSection);
     if (options.flowerId && (nextView === "arena" || nextView === "market" || nextView === "harvests" || nextView === "workshop")) url.searchParams.set("flower", options.flowerId);
     if (options.lotId && nextView === "market") url.searchParams.set("lot", options.lotId);
+    if (options.contactId && nextView === "market") url.searchParams.set("contact", options.contactId);
     if (options.listingId && nextView === "market") url.searchParams.set("listing", options.listingId);
     if (options.zoneId && (nextView === "game" || nextView === "workshop" || (nextView === "shop" && options.from === "game"))) url.searchParams.set("zone", options.zoneId);
     if (options.runId && (nextView === "game" || ((nextView === "shop" || nextView === "workshop") && options.from === "game"))) url.searchParams.set("run", options.runId);
@@ -525,7 +527,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   };
 
   const marketContext: PlacardNavigationOptions = {
-    marketSection, businessView: managementView, flowerId: requestedFlowerId, lotId: requestedLotId, listingId: requestedListingId,
+    marketSection, businessView: managementView, flowerId: requestedFlowerId, lotId: requestedLotId, listingId: requestedListingId, contactId: requestedContactId,
     from: isPlacardView(from) ? from : undefined, fromSection: sourceSection(fromSection),
     fromFlowerId, fromLotId, fromListingId, fromBusinessView,
   };
@@ -646,7 +648,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
         ) : view === "staff" ? (
           <KqStaffDesk embedded initialTab={staffSection} onAccountingChange={open => openView("staff", { staffSection: open ? "accounting" : undefined })} onOpenShop={openEquipmentCatalog} onOpenTrim={employeeId => openView("workshop", { warehouseSection: "processing", employeeId, from: "staff" })} />
         ) : view === "market" ? (
-          <KqMarketDesk embedded section={marketSection} managementView={managementView} initialFlowerId={requestedFlowerId} initialLotId={requestedLotId} initialListingId={requestedListingId}
+          <KqMarketDesk embedded section={marketSection} managementView={managementView} initialFlowerId={requestedFlowerId} initialLotId={requestedLotId} initialListingId={requestedListingId} initialContactId={requestedContactId}
             onSectionChange={(next, listingId, businessView) => openView("market", { ...marketContext, marketSection: next,
               listingId: next === "dashboard" ? listingId : requestedListingId, businessView: businessView ?? managementView })}
             onManagementViewChange={businessView => openView("market", { ...marketContext, marketSection: "management", businessView })}

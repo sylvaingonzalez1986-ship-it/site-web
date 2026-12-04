@@ -7,6 +7,7 @@ import { settleKqStaffIfAvailable } from "./kanab-quest-staff-backend";
 import { getKqMarketSnapshot } from "./kanab-quest-market-backend";
 import { getKqEnergySummary } from "./kanab-quest-energy-backend";
 import { getKqCommerceStockQuality, KQ_SALES_CHANNELS, quoteKqCommerce, type KqCommerceState, type KqSalesChannel, type KqOnlinePrice } from "../kanab-quest-commerce";
+import { getKqProspectedShops, quoteKqProspectedShop } from "../kanab-quest-prospected-shops";
 import { isKqAdvertisingKind, normalizeKqShopName, previewKqBusinessPayment } from "../kanab-quest-business";
 import { isKqStorageLot, projectKqStorageLot } from "../kanab-quest-storage";
 import { KQ_ONLINE_MARKETING_MISSIONS, KQ_ONLINE_PACKAGING, KQ_ONLINE_SITE_TIERS, KQ_ONLINE_UPGRADES } from "../kanab-quest-online";
@@ -175,6 +176,19 @@ export async function quoteKqKorriganShopValue(userId: string, stockId: string, 
   return offer.units === units ? offer.payoutCents : null;
 }
 
+const isMissingShopRpc = (code?: string) => code === "PGRST202";
+async function getProspectedShops(userId: string) {
+  const result = await createSupabaseServiceClient().rpc("rpc_kq_prospected_shop_snapshot", { p_user_id: userId });
+  if (result.error) {
+    if (isMissingShopRpc(result.error.code)) return undefined;
+    databaseError(result.error.message);
+  }
+  const value = result.data;
+  if (!value || typeof value.prospecting !== "object" || !value.prospecting || !Array.isArray(value.used)
+    || !value.used.every((id: unknown) => typeof id === "string")) return undefined;
+  return getKqProspectedShops(value.prospecting, value.used);
+}
+
 export async function getKqCommerceSnapshot(userId: string, shopOnly = false) {
   uuid(userId);
   await settleKqStaffIfAvailable(userId);
@@ -188,7 +202,8 @@ export async function getKqCommerceSnapshot(userId: string, shopOnly = false) {
   }
   // Previewing raw lots does not change the account, so reuse its fresh snapshot.
   const energy = await getKqEnergySummary(userId);
-  return { ...initial, rawLots, electricityOutstandingCents: energy.outstandingCents };
+  const prospectedShops = shopOnly ? undefined : await getProspectedShops(userId);
+  return { ...initial, rawLots, electricityOutstandingCents: energy.outstandingCents, ...(prospectedShops ? { prospectedShops } : {}) };
 }
 export async function handleKqCommerceAction(userId: string, body: Record<string, unknown>) {
   uuid(userId);
@@ -223,7 +238,13 @@ export async function handleKqCommerceAction(userId: string, body: Record<string
     if (body.channel === "online" && current.online?.version === 1) databaseError("online_legacy_sale");
     const stock = current.stocks.find(s => s.id === stockId);
     if (!stock) throw new Error("Ce stock n’est plus disponible.");
-    const offer = quoteKqCommerce(current, stock, body.channel as KqSalesChannel, body.policy as KqOnlinePrice, units);
+    const wantsNamedShop = body.prospectedShopId !== undefined;
+    if (wantsNamedShop && (body.channel !== "cbd-shop" || typeof body.prospectedShopId !== "string" || body.prospectedShopId.length > 40)) throw new Error("Choisis une boutique de ton réseau.");
+    const partner = wantsNamedShop ? (await getProspectedShops(userId))?.find(shop => shop.id === body.prospectedShopId) : undefined;
+    if (wantsNamedShop && !partner) throw new Error("Cette boutique n’est pas dans tes contacts de prospection.");
+    const offer = partner
+      ? { ...quoteKqProspectedShop(current, stock, partner, units), prospectedShopId: partner.id }
+      : quoteKqCommerce(current, stock, body.channel as KqSalesChannel, body.policy as KqOnlinePrice, units);
     const quoteId = randomUUID();
     const business = current.business!;
     const serverNow = Date.parse(business.serverNow);
@@ -242,7 +263,7 @@ export async function handleKqCommerceAction(userId: string, body: Record<string
         storage_revision: stock.storageRevision, offer, expires_at: expiresAt });
       if (stored.error) databaseError(stored.error.message);
     }
-    return { quoteId, offer, expiresAt, ...payment,
+    return { quoteId, offer, expiresAt, ...payment, ...(partner ? { partner } : {}),
       stock: { name: stock.name, route: stock.route, remainingUnits: stock.remainingUnits, quality: getKqCommerceStockQuality(stock) } };
   }
   const requestKey = uuid(body.requestKey);
@@ -293,6 +314,18 @@ export async function handleKqCommerceAction(userId: string, body: Record<string
   if (action === "prepare") {
     if (actorId === undefined) await getKqMarketSnapshot(userId, [String(payload.flowerId)]);
     else await getKqMarketSnapshot(userId, [String(payload.flowerId)], { processingActorId: actorId as string });
+  }
+  if (action === "sell") {
+    const named = await db.rpc("rpc_kq_sell_with_prospected_shop", { p_user_id: userId, p_payload: payload, p_request_key: requestKey });
+    if (!named.error) return named.data;
+    if (!isMissingShopRpc(named.error.code)) databaseError(named.error.message);
+    // A cold schema cache must never route a named quote through the legacy sale.
+    const existingQuote = await db.from("kq_commerce_quotes").select("offer")
+      .eq("user_id", userId).eq("id", String(payload.quoteId)).maybeSingle();
+    if (existingQuote.error) databaseError(existingQuote.error.message);
+    if (existingQuote.data?.offer?.prospectedShopId) throw new KqCommerceOfferChangedError(
+      "La vente à cette boutique est temporairement indisponible. Actualise le devis.", "commerce_offer_changed");
+
   }
   const result = await db.rpc("rpc_kq_commerce_command", { p_user_id: userId, p_action: action, p_payload: payload, p_request_key: requestKey });
   if (result.error) databaseError(result.error.message);

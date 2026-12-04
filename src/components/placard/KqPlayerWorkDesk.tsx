@@ -50,6 +50,7 @@ export function KqPlayerWorkDesk({ snapshot, disabled, prepare, fixedKind }: Pro
   const minimum = kind === "sales" ? 2 : .5;
   const validHours = Number.isFinite(hours) && hours >= minimum && hours <= KQ_PLAYER_DAILY_HOURS && Number.isInteger(hours * 2);
   const benefit = validHours ? getKqStaffBenefitPreview({ actor: { skills }, kind, hours, context: snapshot.context, cityId }) : null;
+  const tourChance = benefit?.metrics.find(metric => metric.label === "Réussite par tentative")?.value;
   const city = KQ_STAFF_CITIES.find(item => item.id === cityId)!;
   const selectedDepartment = KQ_PROSPECTING_DEPARTMENTS.find(item => item.code === department)!;
   const debitCents = rural ? KQ_PLAYER_COUNTRYSIDE_COST_CENTS : kind === "sales" ? city.travelCents : 0;
@@ -87,12 +88,12 @@ export function KqPlayerWorkDesk({ snapshot, disabled, prepare, fixedKind }: Pro
     <form className={styles.form} data-player-work-form data-player-work-kind={kind} data-tutorial-observation={!disabled ? "personal-work" : undefined} onSubmit={submit}>
       <fieldset className={styles.form} disabled={disabled}>
         {fixedKind === "sales" ? <div className={styles.actions} role="group" aria-label="Type de prospection"><button type="button" data-player-prospecting-mode="city" aria-pressed={!rural} onClick={() => setProspectingMode("city")}>En ville</button><button type="button" data-player-prospecting-mode="countryside" aria-pressed={rural} onClick={() => setProspectingMode("countryside")}>Sillonner les campagnes</button></div> : null}
-        <dl className={`${styles.numbers} ${styles.workQuote}`}><div><dt>{kind === "sales" || rural ? "Trajet à payer au départ" : "Paiement immédiat"}</dt><dd>{formatKqCash(debitCents)}</dd></div>{validHours ? <div><dt>Fin estimée · heure réelle</dt><dd>{dateTime(estimatedEnd)}</dd></div> : null}</dl>
+        <dl className={`${styles.numbers} ${styles.workQuote}`}><div><dt>{kind === "sales" && snapshot.context.tourBookingVersion === 1 ? "Forfait de la sortie simple" : kind === "sales" || rural ? "Trajet à payer au départ" : "Paiement immédiat"}</dt><dd>{formatKqCash(debitCents)}</dd></div>{validHours ? <div><dt>Fin estimée · heure réelle</dt><dd>{dateTime(estimatedEnd)}</dd></div> : null}</dl>
         {rural ? <p>Durée de la tournée <strong>{hoursLabel(KQ_PLAYER_DAILY_HOURS)}</strong></p> :
           <KqActivityDuration label="Tes heures à réserver" hours={hours} availableHours={workday.remainingHours} minimumHours={minimum} disabled={disabled} onChange={setChosenHours} />}
         {kind === "culture" ? <label>Ta culture à accompagner<select value={runId} required onChange={event => setRunId(event.target.value)}><option value="" disabled>Choisir une culture</option>{snapshot.context.activeRuns.map(run => <option value={run.id} key={run.id}>{run.name}</option>)}</select></label> : null}
         {kind === "processing" ? <label>Ton lot en séchage ou affinage<select value={flowerId} required onChange={event => setFlowerId(event.target.value)}><option value="" disabled>Choisir un lot</option>{batches.map(batch => <option value={batch.flowerId} key={batch.flowerId}>{batch.name}</option>)}</select></label> : null}
-        {kind === "sales" ? <KqStaffProspectingMap cityId={cityId} onCityChange={setCityId} disabled={disabled} prospecting={snapshot.state.prospecting} networkPartners={snapshot.context.shopPartners} /> : null}
+        {kind === "sales" ? <KqStaffProspectingMap cityId={cityId} onCityChange={setCityId} disabled={disabled} prospecting={snapshot.state.prospecting} networkPartners={snapshot.context.shopPartners} tourPreview={tourChance === undefined ? undefined : { baseChance: tourChance, cashCents: snapshot.cashCents, booking: { snapshot, prepare, disabled, employeeId: null } }} /> : null}
         {rural ? <label>Département à sillonner<select value={department} onChange={event => setDepartment(event.target.value)}>{KQ_PROSPECTING_DEPARTMENTS.map(item => <option value={item.code} key={item.code}>{item.code} · {item.name}</option>)}</select></label> : null}
         <p className={styles.muted}>{descriptions[kind]}</p>
         {benefit ? <KqStaffBenefits preview={benefit} /> : null}

@@ -17,7 +17,7 @@ const primarySections = [
   { code: "dashboard", label: "Mon stock en vente", icon: ShoppingBag },
 ] as const;
 
-export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOpenStorage, onOpenCulture, section, onSectionChange, managementView, onManagementViewChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId }: {
+export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOpenStorage, onOpenCulture, section, onSectionChange, managementView, onManagementViewChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId, initialContactId }: {
   embedded?: boolean;
   onOpenShop: (equipmentCode?: string, flowerId?: string) => void;
   onOpenTreasury?: () => void;
@@ -32,6 +32,7 @@ export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOp
   onLotSelectionChange?: (selectedId: string | undefined, flowerId?: string) => void;
   initialReceipt?: KqCommerceReceipt;
   initialListingId?: string;
+  initialContactId?: string;
 }) {
   const [localSection, setLocalSection] = useState<KqMarketSection>(initialListingId ? "dashboard" : initialFlowerId || initialLotId ? "sales" : "overview");
   const [localManagementView, setLocalManagementView] = useState<KqOnlineBusinessTab>("site");
@@ -98,7 +99,7 @@ export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOp
       </nav>
       {activeSection !== "management" ? <div className={styles.content} ref={commercePanel}>
         {activeSection === "sales" ? <div className={styles.contextLinks}><button type="button" className={styles.back} onClick={() => select("demands")}><TrendingUp size={16} aria-hidden="true" />Demandes clients · voir les primes<ArrowRight size={16} aria-hidden="true" /></button></div> : activeSection === "demands" ? <button type="button" className={styles.back} onClick={() => select("sales")}><ArrowLeft size={16} aria-hidden="true" />Retour à mes lots</button> : null}
-        <KqCommerceDesk initialFlowerId={initialFlowerId} initialLotId={initialLotId} onLotSelectionChange={onLotSelectionChange} initialReceipt={initialReceipt} initialListingId={selectedListingId} mode={activeSection} onModeChange={(next, listingId) => select(next, undefined, listingId)} onOpenShop={onOpenShop} onOpenTreasury={onOpenTreasury} onOpenStorage={onOpenStorage} onOpenCulture={onOpenCulture} onOpenBusiness={() => select("management")} onOpenMerch={() => select("management", "merch")} />
+        <KqCommerceDesk initialFlowerId={initialFlowerId} initialLotId={initialLotId} onLotSelectionChange={onLotSelectionChange} initialReceipt={initialReceipt} initialListingId={selectedListingId} initialContactId={initialContactId} mode={activeSection} onModeChange={(next, listingId) => select(next, undefined, listingId)} onOpenShop={onOpenShop} onOpenTreasury={onOpenTreasury} onOpenStorage={onOpenStorage} onOpenCulture={onOpenCulture} onOpenBusiness={() => select("management")} onOpenMerch={() => select("management", "merch")} />
       </div> : <div className={styles.content}>
         <main className={styles.management}>
           <h1 className="sr-only" ref={managementHeading} tabIndex={-1}>Développer ma boutique</h1>

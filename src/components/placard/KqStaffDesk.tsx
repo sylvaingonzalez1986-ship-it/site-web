@@ -18,6 +18,7 @@ import { KqChapterHeading } from "./KqChapterHeading";
 import { KqTreasuryDesk } from "./KqTreasuryDesk";
 import { KqStaffHandbook } from "./KqStaffHandbook";
 import { KqStaffWorkPlan, type KqStaffStation } from "./KqStaffWorkPlan";
+import { KqTourMapTracker } from "./KqTourMapTracker";
 import { KqStaffProspectingMap } from "./KqStaffProspectingMap";
 import { KqPlayerWorkDesk } from "./KqPlayerWorkDesk";
 import { KqStaffArchive } from "./KqStaffArchive";
@@ -146,6 +147,7 @@ function EmployeeWork({ employee, snapshot, prepare, disabled, fixedKind, onOpen
   const minimumHours = kind === "training" || kind === "sales" ? 2 : .5;
   const validHours = Number.isFinite(hours) && hours >= minimumHours && hours <= 7 && Number.isInteger(hours * 2);
   const benefit = validHours ? getKqStaffBenefitPreview({ actor: employee, kind, hours, context: snapshot.context, cityId, skill }) : null;
+  const tourChance = benefit?.metrics.find(metric => metric.label === "Réussite par tentative")?.value;
   const trainingCost = kind === "training" && validHours ? getKqStaffTrainingCost(hours) : 0;
   const debitCents = kind === "sales" ? city.travelCents : trainingCost;
   const skillMaxed = kind === "training" && getKqStaffLevel(employee.skills[skill]) >= 10;
@@ -167,12 +169,12 @@ function EmployeeWork({ employee, snapshot, prepare, disabled, fixedKind, onOpen
     {weeklyLocked ? <div className={styles.form}><p className={styles.callout}>La semaine type est active. Mets-la en pause avant de réserver une mission à la journée. Les tâches déjà réservées continueront.</p><div className={styles.actions}><KqStaffWeeklyPause employee={employee} snapshot={snapshot} prepare={prepare} disabled={disabled} />{onOpenWeekly ? <button type="button" disabled={disabled} onClick={onOpenWeekly}>Voir la semaine type</button> : null}</div></div> : null}
     {unavailable ? <p className={styles.callout} role="status">{unavailable} Consulte son planning avant de lui confier une nouvelle tâche.</p> : null}
     <form className={styles.form} data-staff-work-form={employee.id} data-staff-work-kind={kind} onSubmit={submit}>{!fixedKind ? <h4>Confier du travail</h4> : null}<fieldset className={styles.form} disabled={disabled || weeklyLocked || capacity.remainingHours === 0}>
-      <dl className={`${styles.numbers} ${styles.workQuote}`}><div><dt>{kind === "sales" ? "Trajet à payer au départ" : "Paiement immédiat"}</dt><dd>{kind === "training" && !validHours ? "Durée à préciser" : money(debitCents)}</dd></div><div><dt>Heures disponibles aujourd’hui</dt><dd>{hoursLabel(capacity.remainingHours)}</dd></div></dl>
+      <dl className={`${styles.numbers} ${styles.workQuote}`}><div><dt>{kind === "sales" && snapshot.context.tourBookingVersion === 1 ? "Forfait de la sortie simple" : kind === "sales" ? "Trajet à payer au départ" : "Paiement immédiat"}</dt><dd>{kind === "training" && !validHours ? "Durée à préciser" : money(debitCents)}</dd></div><div><dt>Heures disponibles aujourd’hui</dt><dd>{hoursLabel(capacity.remainingHours)}</dd></div></dl>
       <div className={fixedKind ? styles.form : styles.fields}>{!fixedKind ? <label>Activité<select value={kind} onChange={event => { const next = event.target.value as KqStaffSkill | "training"; setKind(next); if (next === "administration") setHourInput("0.5"); else if ((next === "training" || next === "sales") && hours < 2) setHourInput("2"); }}>{skillKeys.map(item => <option value={item} key={item}>{KQ_STAFF_SKILLS[item]}</option>)}<option value="training">Formation</option></select></label> : null}<label>Temps à réserver<input type="number" min={minimumHours} max={Math.min(7, capacity.remainingHours)} step={.5} value={hourInput} required onChange={event => setHourInput(event.target.value)} /></label></div>
       {kind === "culture" ? <label>Culture à accompagner<select value={runId} onChange={event => setRunId(event.target.value)} required={!cultureReservations}><option value="" disabled={!cultureReservations}>{cultureReservations ? "Toutes les cultures" : "Choisir une culture"}</option>{snapshot.context.activeRuns.map(run => <option value={run.id} key={run.id}>{run.name}</option>)}</select></label> : null}
       {kind === "processing" ? <label>{processingReservations ? "Transformation à accompagner" : "Lot en séchage ou affinage"}<select value={flowerId} onChange={event => setFlowerId(event.target.value)} required={!processingReservations}><option value="" disabled={!processingReservations}>{processingReservations ? "Toutes les transformations" : "Choisir un lot"}</option>{processingBatches.map(batch => <option value={batch.flowerId} key={batch.flowerId}>{batch.name}</option>)}</select></label> : null}
       {kind === "training" ? <label>Compétence à apprendre<select value={skill} onChange={event => setSkill(event.target.value as KqStaffSkill)}>{skillKeys.map(item => <option value={item} key={item}>{KQ_STAFF_SKILLS[item]} · niveau {getKqStaffLevel(employee.skills[item])}</option>)}</select></label> : null}
-      {kind === "sales" ? <KqStaffProspectingMap cityId={cityId} onCityChange={setCityId} disabled={disabled || capacity.remainingHours === 0} prospecting={snapshot.state.prospecting} networkPartners={snapshot.context.shopPartners} /> : null}
+      {kind === "sales" ? <KqStaffProspectingMap cityId={cityId} onCityChange={setCityId} disabled={disabled || capacity.remainingHours === 0} prospecting={snapshot.state.prospecting} networkPartners={snapshot.context.shopPartners} tourPreview={tourChance === undefined ? undefined : { baseChance: tourChance, cashCents: snapshot.cashCents, booking: { snapshot, prepare, disabled, employeeId: employee.id } }} /> : null}
       <p className={styles.muted}>{description}</p>
       {benefit ? <KqStaffBenefits preview={benefit} /> : null}
       {kind === "administration" ? <p className={styles.muted}>0,5 h suffit pour la remise. Une mission plus longue apporte davantage d’XP et laisse du temps pour les paiements autorisés dans les règles de gestion.</p> : null}
@@ -359,6 +361,11 @@ function TeamDesk({ initialTab = "overview", onOpenTrim }: TeamDeskProps) {
       </KqHelpDashboard></details>
     </> },
     { id: "team", label: "Journée", art: "help-team", content: <section className={styles.form} aria-label="Ton équipe">
+        <KqTourMapTracker snapshot={snapshot} receivedAt={controller.snapshotReceivedAt} inactive={tab !== "team" || !!employeeSheet} renderActor={id => {
+          if (id === "player") return player.profile ? <ChanvrierAvatar profile={player.profile} view="portrait" /> : null;
+          const member = snapshot.state.employees.find(employee => employee.id === id);
+          return member ? <KqStaffPortrait person={member} /> : null;
+        }} />
         <KqStaffWorkPlan snapshot={snapshot} snapshotReceivedAt={controller.snapshotReceivedAt} disabled={locked} motionPaused={tab !== "team" || planMotionPaused || !!employeeSheet} onToggleMotion={() => setPlanMotionPaused(value => !value)} selectedStation={assignment?.station} onSelectActor={() => { if (!locked) { setAssignment(null); setEmployeeId(null); } }} onOpenEmployee={openEmployeeSheet} onOpenPlanning={(id, mode) => openEmployeePlanning(mode, id)} employeeSheetDisabled={busy || !!controller.pending} onAssign={assignToPost} renderPortrait={employee => <KqStaffPortrait person={employee} />} renderScenePortrait={employee => <KqStaffPortrait person={employee} view="full" />} renderPlayerPortrait={player.profile ? <ChanvrierAvatar profile={player.profile} view="portrait" /> : undefined} renderPlayerScenePortrait={player.profile ? <ChanvrierAvatar profile={player.profile} view="full" /> : undefined} />
         {assignment ? <section className={styles.panel} data-staff-assignment-panel data-assignment-station={assignment.station} aria-labelledby="staff-assignment-heading">
           <header className={styles.sectionHeader}><h3 ref={assignmentHeading} id="staff-assignment-heading" tabIndex={-1}>{assignment.employeeId === "player" ? "Toi" : assignedEmployee?.name ?? "Salarié indisponible"} · {assignment.station === "training" ? "Formation" : KQ_STAFF_SKILLS[assignment.station]}</h3><button type="button" disabled={locked} onClick={() => { const station = assignment.station; setAssignment(null); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-staff-station="${station}"]`)?.focus()); }}>Annuler l’affectation</button></header>

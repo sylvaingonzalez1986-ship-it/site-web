@@ -9,6 +9,8 @@ import { getKqStaffPlannedTaskCost, getKqStaffWeeklyCost, isKqStaffWeeklyPlan, K
 export type * from "./kanab-quest-staff-types";
 import { getKqStaffRecruitment } from "./kanab-quest-staff-recruitment";
 export { getKqStaffRecruitment, KQ_STAFF_CANDIDATES, KQ_STAFF_RECRUITMENT_DAYS } from "./kanab-quest-staff-recruitment";
+import { KQ_SHOP_CATALOG } from "./kanab-quest-shop-catalog";
+import { KQ_TOUR_HOTELS, quoteKqTour, type KqTourHotel } from "./kanab-quest-tour-quote";
 import { KQ_PROSPECTING_DEPARTMENTS, KQ_STAFF_CITIES } from "./kanab-quest-prospecting";
 import { getKqPlayerSkills, KQ_PLAYER_COUNTRYSIDE_COST_CENTS, KQ_PLAYER_DAILY_HOURS } from "./kanab-quest-player-work";
 import { getKqStaffContractOptions, getKqStaffPersonId, getKqStaffRehireBlock, getKqStaffRoleContractBlock, isKqStaffContractHistory } from "./kanab-quest-staff-contracts";
@@ -214,6 +216,14 @@ export function parseKqStaffCommand(raw: unknown): KqStaffCommand {
       return { action: "renew-contract", employeeId: employeeId(), months, expectedEndsAt: expectedEnd(), expectedMonthlyCostCents: num("expectedMonthlyCostCents") };
     }
     case "convert-cdi": return { action: "convert-cdi", employeeId: employeeId(), expectedEndsAt: expectedEnd(), expectedMonthlyCostCents: num("expectedMonthlyCostCents") };
+    case "book-tour": {
+      const hotel = str("hotel")!;
+      assert(Object.hasOwn(KQ_TOUR_HOTELS, hotel), "Choisis une catégorie d’hôtel.");
+      number(body.appointments, 1, 3); number(body.expectedDay, 1, 2_147_483_647);
+      number(body.expectedCostCents, 0, 100_000_000);
+      return { action: "book-tour", employeeId: body.employeeId === null ? null : employeeId(), cityId: str("cityId")!,
+        hotel: hotel as KqTourHotel, appointments: body.appointments, expectedDay: body.expectedDay, expectedCostCents: body.expectedCostCents };
+    }
     case "assign": return { action: "assign", employeeId: employeeId(), kind: skill("kind"), hours: num("hours"), ...(body.targetId !== undefined ? { targetId: str("targetId") } : {}), ...(body.cityId !== undefined ? { cityId: str("cityId") } : {}), ...(body.expectedCostCents !== undefined ? { expectedCostCents: num("expectedCostCents") } : {}) };
     case "player-assign": return { action: "player-assign", kind: body.kind === "countryside" ? "countryside" : skill("kind"), hours: num("hours"), expectedCostCents: num("expectedCostCents"),
       ...(body.targetId !== undefined ? { targetId: str("targetId") } : {}), ...(body.cityId !== undefined ? { cityId: str("cityId") } : {}), ...(body.department !== undefined ? { department: str("department") } : {}) };
@@ -315,7 +325,7 @@ function completeTask(state: KqStaffState, task: KqStaffTask, raw: KqStaffRawSna
   const employee = state.employees.find(item => item.id === task.employeeId);
   if (!employee && task.employeeId !== "player") return;
   const level = task.skillLevel, careful = employee?.trait === "meticulous" ? 1.2 : 1;
-  const gain = Math.round(task.hours * (task.kind === "training" ? 60 : 12) * (employee?.trait === "learner" ? 1.25 : 1));
+  const gain = Math.round((task.tour ? task.tour.appointments.length * 2 : task.hours) * (task.kind === "training" ? 60 : 12) * (employee?.trait === "learner" ? 1.25 : 1));
   const actualGain = Math.min(gain, Math.max(0, 8100 - (employee?.skills[task.skill] ?? getKqPlayerSkills(state)[task.skill])));
   if (employee) { employee.skills[task.skill] = Math.min(8100, employee.skills[task.skill] + gain); employee.completedTasks++; }
   else {
@@ -344,17 +354,29 @@ function completeTask(state: KqStaffState, task: KqStaffTask, raw: KqStaffRawSna
     task.outcome += ` Publication terminée : jusqu’à ${followers} abonnés Instagram, dans la limite du compte.`;
   } else if (task.kind === "sales") {
     const city = KQ_STAFF_CITIES.find(row => row.id === task.cityId);
-    const attempts = task.salesAttempts ?? 1;
+    const visits = task.tour?.appointments;
+    const namedSlots = city && visits ? KQ_SHOP_CATALOG.find(row => row.id === city.id)?.names.length ?? 0 : 0;
+    const attempts = visits?.length ?? task.salesAttempts ?? 1;
     let contacts = 0;
+    const tourVisits: NonNullable<KqStaffTaskResult["tourVisits"]> = [];
     for (let attempt = 0; attempt < attempts; attempt++) {
       // Preserve the original draw for the first attempt and every legacy mission.
-      if (city && randomFraction(attempt === 0 ? task.id : `${attempt}:sales:${task.id}`) * 100 < (task.successChance ?? 0)) {
+      const visit = visits?.[attempt];
+      const seed = task.tour && visit ? `visit:${visit.number}:tour:${task.tour.id}` : attempt === 0 ? task.id : `${attempt}:sales:${task.id}`;
+      const success = !!city && randomFraction(seed) * 100 < (visit?.chance ?? task.successChance ?? 0);
+      if (visit) {
+        const ordinal = success && city ? (state.prospecting[city.id] ?? 0) + contacts + 1 : 0;
+        tourVisits.push({ number: visit.number, success, ...(city && ordinal > 0 && ordinal <= namedSlots ? { shopId: `${city.id}:${ordinal}` } : {}) });
+      }
+      if (success) {
         effects.push({ kind: "sales", shopPartners: 1, reputation: 5 }); contacts++;
       }
     }
     if (city && contacts) state.prospecting[city.id] = (state.prospecting[city.id] ?? 0) + contacts;
-    recordResult({ salesAttempts: attempts, partnersGained: contacts, reputationGained: contacts * 5 });
-    task.outcome += contacts > 0
+    recordResult({ salesAttempts: attempts, partnersGained: contacts, reputationGained: contacts * 5, ...(task.tour ? { tourVisits } : {}) });
+    if (task.tour) task.outcome += attempts === 0 ? " Retour de tournée, sans rendez-vous."
+      : ` ${city?.name ?? "Tournée"} : ${contacts} contrat${contacts > 1 ? "s" : ""} pour ${attempts} rendez-vous.`;
+    else task.outcome += contacts > 0
       ? ` ${attempts} tentative${attempts > 1 ? "s" : ""} : ${contacts} boutique${contacts > 1 ? "s" : ""} partenaire${contacts > 1 ? "s" : ""} recrutée${contacts > 1 ? "s" : ""}${city ? ` à ${city.name}` : ""}.`
       : ` ${attempts} tentative${attempts > 1 ? "s" : ""} effectuée${attempts > 1 ? "s" : ""}, sans nouveau contrat cette fois.`;
   } else if (task.kind === "countryside") {
@@ -458,6 +480,62 @@ function settledKqStaffContractState(raw: KqStaffRawSnapshot) {
   return { state, effects: [] as KqStaffEffect[] };
 }
 
+type KqBookTour = Extract<KqStaffCommand, { action: "book-tour" }>;
+const tourTime = (ms: number) => new Date(ms).toISOString();
+const tourMinutesMs = (minutes: number) => Math.round(minutes * HOUR_MS / 60);
+
+export function planKqStaffTour(raw: KqStaffRawSnapshot, input: Pick<KqBookTour, "employeeId" | "cityId" | "appointments" | "hotel">) {
+  const state = raw.state ?? createKqStaffState(raw.serverNow);
+  const employee = input.employeeId === null ? undefined : state.employees.find(row => row.id === input.employeeId && row.status === "active");
+  assert(input.employeeId === null || employee, "Ce salarié n’a plus de contrat actif.");
+  const city = KQ_STAFF_CITIES.find(row => row.id === input.cityId);
+  assert(city, "Choisis une destination de prospection disponible.");
+  const level = employee ? effectiveLevel(employee, "sales") : getKqStaffLevel(getKqPlayerSkills(state).sales);
+  const chance = Math.round(Math.min(90, getKqStaffProspectChance(level, raw.context.reputation, raw.context.instagramFollowers, employee?.trait === "outgoing") + city.prospectIntensity / 2));
+  const quote = quoteKqTour({ ...input, worker: employee ? "staff" : "player", baseChance: chance, budgetCents: Math.max(0, raw.cashCents) });
+  const calendar = getKqStaffCalendar(raw.context.businessStartedAt, raw.serverNow), worker = employee?.id ?? "player";
+  const legs = quote.schedule.map((day, index) => {
+    const start = index === 0 ? slotStartAt(raw.serverNow) : slotStartAt(calendar.nextDayAt) + (index - 1) * KQ_GAME_DAY_MS;
+    const date = getKqStaffCalendar(raw.context.businessStartedAt, tourTime(start));
+    const hours = Math.ceil((day.minutes - day.breakMinutes) / 30) / 2;
+    const timeline = [...day.steps];
+    if (day.breakMinutes) {
+      // The route estimate is independent of bank/booking. Lay out a lunch
+      // between tasks, near the middle of the working day.
+      const pivot = timeline.reduce((best, step, index) => {
+        const before = timeline.slice(0, index + 1).reduce((sum, item) => sum + item.minutes, 0);
+        const bestBefore = timeline.slice(0, best + 1).reduce((sum, item) => sum + item.minutes, 0);
+        return index < timeline.length - 1 && Math.abs(before - 210) < Math.abs(bestBefore - 210) ? index : best;
+      }, 0);
+      timeline.splice(pivot + 1, 0, { label: "Pause repas", kind: "meal", minutes: day.breakMinutes });
+    }
+    let elapsed = 0;
+    const steps = timeline.map(step => {
+      const startedAt = tourTime(start + tourMinutesMs(elapsed));
+      elapsed += step.minutes;
+      return { ...step, startedAt, completesAt: tourTime(start + tourMinutesMs(elapsed)) };
+    });
+    return { day: date.day, hours, startedAt: tourTime(start), completesAt: tourTime(start + tourMinutesMs(day.minutes)), steps, appointments: day.appointments, date };
+  });
+  let blocked: string | null = null;
+  if (quote.missingCents) blocked = "Trésorerie insuffisante pour cette tournée.";
+  else if (employee && employee.weeklyPlan?.enabled) blocked = "Mets d’abord en pause la semaine type de ce salarié.";
+  else if (employee && state.payroll.some(row => row.paidCents < row.totalCents)) blocked = "Règle les salaires échus avant de réserver une tournée.";
+  else for (const leg of legs) {
+    const hoursAvailable = employee ? getKqStaffCapacity(employee, leg.date, state.dayPlans).remainingHours
+      : KQ_PLAYER_DAILY_HOURS - (state.playerWorkDays?.[String(leg.day)]?.usedHours ?? 0) - getKqTeamReservedHours(state.dayPlans, worker, leg.day);
+    if (at(leg.completesAt) > at(leg.date.nextDayAt)) { blocked = "Départ trop tard aujourd’hui. Réduis le nombre de rendez-vous ou reviens au prochain jour."; break; }
+    if (employee?.endsAt && at(leg.completesAt) > at(employee.endsAt)) { blocked = "Le contrat prend fin avant le retour."; break; }
+    if (hoursAvailable < leg.hours || state.dayPlans?.some(plan => plan.assigneeId === worker && plan.day === leg.day)
+      || (leg.day === calendar.day && getKqWorkerBusyUntil(raw.context, worker) > at(leg.startedAt))
+      || state.tasks.some(task => task.employeeId === worker && task.status === "running" &&
+        (task.day === leg.day || at(task.startedAt) < at(leg.completesAt) && at(task.completesAt) > at(leg.startedAt)))) {
+      blocked = `Jour ${leg.day} indisponible : vérifie les heures, les congés et le planning.`; break;
+    }
+  }
+  return { quote, legs, blocked, worker, level };
+}
+
 /** IDs come from server crypto.randomUUID, independent of the client's replay key. */
 function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffCommand, id: string) {
   const contractAction = command.action === "renew-contract" || command.action === "convert-cdi" || command.action === "rehire";
@@ -467,8 +545,12 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
   const unpaid = () => state.payroll.reduce((sum, row) => sum + row.totalCents - row.paidCents, 0);
   const employee = "employeeId" in command ? state.employees.find(row => row.id === command.employeeId && row.status === "active") : undefined;
   if ("employeeId" in command && command.employeeId !== null) assert(employee, "Ce salarié n’a plus de contrat actif.");
+  function tourOccupies(worker: string) {
+    return state.tasks.some(task => task.tour && task.employeeId === worker && task.status === "running");
+  }
   function consume(hours: number) {
     assert(employee, "Salarié introuvable."); number(hours, 0.5, 10, 0.5);
+    assert(!tourOccupies(employee.id), "Ce salarié est déjà mobilisé en tournée.");
     const payrollAdministration = raw.context.staffBenefitsVersion === 1 && command.action === "assign"
       && canKqStaffAssignWithOutstandingPayroll(state, employee.id, command.kind);
     assert(unpaid() === 0 || payrollAdministration, "Règle les salaires échus avant de programmer de nouvelles tâches.");
@@ -485,6 +567,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
   }
   function consumePlayer(hours: number) {
     number(hours, 0.5, KQ_PLAYER_DAILY_HOURS, 0.5);
+    assert(!tourOccupies("player"), "Ton retour de tournée doit être terminé.");
     const today = state.playerWorkDays[String(calendar.day)] ?? { usedHours: 0 };
     assert(today.usedHours + getKqTeamReservedHours(state.dayPlans, "player", calendar.day) + hours <= KQ_PLAYER_DAILY_HOURS, "Tes 12 h de travail personnel sont partagées entre toutes les activités. Vérifie les heures déjà réservées.");
     state.playerWorkDays[String(calendar.day)] = { ...today, usedHours: today.usedHours + hours };
@@ -515,6 +598,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     const changed = !previous || Object.entries(rules).some(([key, value]) => previous[key as keyof typeof rules] !== value);
     if (changed) state.administrationRules = { ...rules, updatedAt: state.lastSettledAt };
   } else if (command.action === "set-weekly-plan") {
+    assert(!command.enabled || !tourOccupies(command.employeeId), "Attends le retour de la tournée avant de réactiver la semaine type.");
     assert(employee, "Salarié introuvable.");
     assert(typeof command.enabled === "boolean", "Choisis la gestion à la journée ou la semaine type.");
     assert(raw.context.weeklyPlanVersion === 1, "Le planning hebdomadaire nécessite la mise à jour de Personnel.");
@@ -577,6 +661,25 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     else consumePlayer(command.hours);
     state.tasks.push({ id, employeeId: workerId, kind: "trim", skill: "processing", skillLevel: level, hours: command.hours, day: calendar.day, startedAt: new Date(queuedUntil).toISOString(), completesAt, status: "running", trainingCostCents: 0,
       targetId: lot.flowerId, trimMode: command.mode, trimWork: quote.work, trimQualityDelta: quote.qualityDelta });
+  } else if (command.action === "book-tour") {
+    assert(raw.context.tourBookingVersion === 1, "La réservation de tournée nécessite la mise à jour du serveur.");
+    assert(command.expectedDay === calendar.day, "La journée a changé. Relis le devis de tournée.");
+    const plan = planKqStaffTour({ ...raw, state }, command);
+    assert(plan.quote.totalCents === command.expectedCostCents, "Le prix a changé. Relis le devis de tournée.");
+    assert(!plan.blocked, plan.blocked ?? "");
+    debitCents = plan.quote.totalCents;
+    for (const [index, leg] of plan.legs.entries()) {
+      if (employee) {
+        const record = employee.workDays[String(leg.day)] ?? { usedHours: 0, extraHours: 0 };
+        employee.workDays[String(leg.day)] = { ...record, usedHours: record.usedHours + leg.hours };
+      } else {
+        const record = state.playerWorkDays[String(leg.day)] ?? { usedHours: 0 };
+        state.playerWorkDays[String(leg.day)] = { ...record, usedHours: record.usedHours + leg.hours };
+      }
+      state.tasks.push({ id: index === 0 ? id : `${id}:${index + 1}`, employeeId: plan.worker, kind: "sales", skill: "sales", skillLevel: plan.level,
+        hours: leg.hours, startedAt: leg.startedAt, completesAt: leg.completesAt, day: leg.day, cityId: command.cityId, status: "running", trainingCostCents: 0,
+        tour: { id, part: index + 1, parts: plan.legs.length, hotel: plan.quote.hotel, steps: leg.steps, appointments: leg.appointments } });
+    }
   } else if (command.action === "player-assign") {
     const kind = command.kind;
     assert(kind === "countryside" || Object.hasOwn(KQ_STAFF_SKILLS, kind), "Activité personnelle inconnue.");
@@ -595,7 +698,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
       assert(raw.context.processingBatches.some(batch => batch.flowerId === command.targetId && at(batch.startedAt) <= at(raw.serverNow) && at(batch.readyAt) > at(completesAt)), "Choisis un lot déjà en transformation qui sera encore en cours à la fin de la mission."); task.targetId = command.targetId;
     } else if (kind === "sales") {
       const city = KQ_STAFF_CITIES.find(row => row.id === command.cityId);
-      assert(city, "Choisis une ville dans un département breton.");
+      assert(city, "Choisis une destination de prospection disponible.");
       assert(command.hours >= 2, "Une tournée de prospection demande au moins deux heures.");
       debitCents = city.travelCents; task.cityId = city.id;
       if (raw.context.staffBenefitsVersion === 1) task.salesAttempts = Math.min(6, Math.max(1, Math.floor(command.hours / 2)));
@@ -695,7 +798,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     }
     else if (kind === "sales") {
       const city = KQ_STAFF_CITIES.find(row => row.id === command.cityId);
-      assert(city, "Choisis une ville dans un département breton."); assert(command.hours >= 2, "Une tournée de prospection demande au moins deux heures.");
+      assert(city, "Choisis une destination de prospection disponible."); assert(command.hours >= 2, "Une tournée de prospection demande au moins deux heures.");
       debitCents = city.travelCents; task.cityId = city.id;
       if (raw.context.staffBenefitsVersion === 1) task.salesAttempts = Math.min(3, Math.max(1, Math.floor(command.hours / 2)));
       assert(command.expectedCostCents === debitCents, "Le budget de déplacement a changé. Relis la proposition.");
@@ -715,6 +818,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     assert(days > 0, "Un week-end de repos ne consomme aucun congé.");
     assert(days <= getKqStaffLeave(employee, raw.serverNow).availableDays, "Le solde de congés acquis est insuffisant.");
     assert(!employee.leave.some(row => row.startDay <= period.endDay && row.endDay >= command.startDay), "Ces dates recouvrent un congé déjà prévu.");
+    assert(!state.tasks.some(task => task.tour && task.employeeId === employee.id && task.status === "running" && task.day >= command.startDay && task.day <= period.endDay), "Une tournée confirmée est déjà prévue à ces dates.");
     assert(!state.dayPlans?.some(plan => plan.assigneeId === employee.id && plan.day >= command.startDay && plan.day <= period.endDay), "Retire ou reporte les tâches prévues pendant ce congé.");
     assert(!employee.endsAt || at(raw.context.businessStartedAt) + period.endDay * KQ_GAME_DAY_MS <= at(employee.endsAt), "Le congé dépasse la fin du contrat.");
     employee.leave.push({ id, startDay: command.startDay, endDay: period.endDay, days });
@@ -921,6 +1025,7 @@ function applyKqTeamPlan(raw: KqStaffRawSnapshot, command: KqTeamPlanCommand, id
     const entry = next.find(item => item.id === (original?.id ?? id))!;
     // Run each reserved assignment through its real pricing, target, contract,
     // budget and queue rules on a disposable snapshot. Quotes never grant effects.
+    assert(!state.tasks.some(task => task.tour && task.status === "running" && task.employeeId === entry.assigneeId && task.day === entry.day), "Une tournée est déjà réservée ce jour.");
     const own = next.filter(item => item.day === entry.day && item.assigneeId === entry.assigneeId);
     const serverNow = entry.day === today ? raw.serverNow : new Date(slotStartAt(raw.context.businessStartedAt) + (entry.day - 1) * KQ_GAME_DAY_MS).toISOString();
     const member = state.employees.find(employee => employee.id === entry.assigneeId);

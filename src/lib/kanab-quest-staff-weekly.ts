@@ -28,7 +28,7 @@ export function parseKqStaffWeeklyDays(value: unknown): KqStaffPlannedTask[][] {
         return field;
       };
       if ((kind === "culture" || kind === "processing") && row.targetId !== undefined) task.targetId = text("targetId");
-      if (kind === "sales") { task.cityId = text("cityId"); check(KQ_STAFF_CITIES.some(city => city.id === task.cityId), "Choisis une ville bretonne disponible."); }
+      if (kind === "sales") { task.cityId = text("cityId"); check(KQ_STAFF_CITIES.some(city => city.id === task.cityId), "Choisis une destination de prospection disponible."); }
       if (kind === "training") { const skill = text("skill"); check(skills.includes(skill as KqStaffSkill), "Compétence de formation inconnue."); task.skill = skill as KqStaffSkill; }
       if (kind === "trim") { check(row.trimMode === "manual" || row.trimMode === "machine", "Choisis le trim manuel ou mécanique."); task.trimMode = row.trimMode; }
       return task;
@@ -40,7 +40,7 @@ export function getKqStaffPlannedTaskCost(task: KqStaffPlannedTask) {
   if (task.kind === "training") return Math.round(task.hours * KQ_STAFF_TRAINING_HOURLY_CENTS);
   if (task.kind === "sales") {
     const city = KQ_STAFF_CITIES.find(city => city.id === task.cityId);
-    check(city, "Choisis une ville bretonne disponible.");
+    check(city, "Choisis une destination de prospection disponible.");
     return city.travelCents;
   }
   return 0;

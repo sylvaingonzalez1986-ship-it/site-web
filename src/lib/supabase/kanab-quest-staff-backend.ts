@@ -17,6 +17,7 @@ function databaseError(error: { message: string; code?: string }): never {
   if (error.message.includes("staff_profile")) throw new StaffProfileUnavailable("Ouvre d’abord ta ferme avant de recruter.");
   const known: Record<string, string> = {
     team_plan_changed: "La journée a changé. Actualise le planning avant de confirmer.",
+    staff_tour_changed: "Le devis ou le planning a changé. Vérifie la tournée avant de confirmer.",
     staff_invalid: "Demande de personnel invalide. Actualise le bureau.",
     staff_profile: "Ouvre d’abord ta ferme avant de recruter.",
     staff_changed: "Le planning ou les comptes ont changé. Actualise avant de confirmer.",

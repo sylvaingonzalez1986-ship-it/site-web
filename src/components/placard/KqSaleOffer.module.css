@@ -10,6 +10,7 @@
 .quantity { margin-top: 16px; }
 .quantity label { display: block; font-size: .85rem; font-weight: 750; margin-bottom: 8px; }
 .inputRow { display: flex; gap: 10px; align-items: center; }
+.inputRow select { width: 100%; min-width: 0; min-height: 44px; padding: 6px; background: #fff3d8; color: #172923; font: inherit; }
 .inputRow input, .inputRow button {
   min-height: 48px; color: #172923; padding: 10px 14px; font: inherit;
   --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));

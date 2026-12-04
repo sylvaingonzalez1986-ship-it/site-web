@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 // Local PostgreSQL integration of the real staff transition, migration, receipts
 // and accounting. Ordinary warehouse occupancy is an explicit fixture boundary.
 import assert from 'node:assert/strict';
@@ -13,7 +14,13 @@ let vite;
 const checks = [];
 const query = (sql, params = []) => db.query(sql, params);
 const scalar = async (sql, params = []) => Object.values((await query(sql, params)).rows[0])[0];
-const migration = async name => (await readFile(path.resolve('supabase/migrations', name), 'utf8')).replaceAll('\r\n', '\n');
+const migration = async name => {
+  const relative = 'supabase/migrations/' + name;
+  return (await readFile(path.resolve(relative), 'utf8').catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+    return execFileSync('git', ['show', 'HEAD:' + relative], {encoding:'utf8'});
+  })).replaceAll('\r\n', '\n');
+};
 function section(text, first, last) {
   const start = text.indexOf(first), end = text.indexOf(last, start + first.length);
   assert(start >= 0 && end > start, first); return text.slice(start, end);
@@ -91,6 +98,7 @@ async function setup() {
     ALTER FUNCTION kq_mission_metrics(UUID) SET search_path=public;`);
   await db.exec(await migration('20261110000100_kq_staff_production.sql'));
   await db.exec(await migration('20261118000200_kq_team_day_plans.sql'));
+  await db.exec(await migration('20261204000300_kq_book_prospecting_tours.sql'));
   console.log('Production SQL fixture: new migration installed');
 }
 try {
@@ -119,6 +127,39 @@ try {
     const command = { action: 'hire', candidateCode: 'mael', contract: 'cdi', weeklyHours: 35, durationMonths: 0, reason: 'permanent', expectedMonthlyCostCents: staff.getKqStaffMonthlyCost(staff.KQ_STAFF_CANDIDATES[1],35).totalCents };
     await commit(id, snapshot, command, staff.applyKqStaffCommand(snapshot, command, randomUUID()));
     return id;
+  }
+  {
+    const touring = await player();
+    const before = await read(touring);
+    const input = { employeeId:null, cityId:'caen', appointments:3, hotel:'comfort' };
+    const plan = staff.planKqStaffTour(before,input);
+    const command = { action:'book-tour', ...input, expectedDay:plan.legs[0].day, expectedCostCents:plan.quote.totalCents };
+    check('Tour execution is advertised by the migrated snapshot',before.context.tourBookingVersion,1);
+    const written = staff.applyKqStaffCommand(before,command,randomUUID()), key = randomUUID();
+    const forged = structuredClone(written);
+    forged.state.playerWorkDays['2'].usedHours -= .5;
+    await rejects('SQL refuses a missing next-day work debit',()=>commit(touring,before,command,forged),/staff_tour_changed/);
+    check('Rejected booking leaves the wallet and planning intact',(await read(touring)).cashCents,before.cashCents);
+    const booked = await commit(touring,before,command,written,key);
+    check('Caen is debited once upon confirmation',booked.cashCents,before.cashCents-19896);
+    check('Both days and three appointments are durable',booked.state.tasks.filter(t=>t.tour).map(t=>[t.day,t.tour.appointments.length]),[[1,2],[2,1]]);
+    const replay = await commit(touring,before,command,written,key);
+    check('Replayed confirmation neither books nor debits again',[replay.replayed,replay.cashCents,replay.state.tasks.filter(t=>t.tour).length],[true,booked.cashCents,2]);
+    await rejects('A second request with the obsolete revision fails',()=>commit(touring,before,command,written),/staff_changed/);
+    await rejects('Personal work is unavailable while traveling',()=>query('SELECT kq_player_work_charge($1,.5)',[touring]),/player_tour_busy/);
+    check('Only the service can read the advertised capability',await scalar("SELECT has_function_privilege('authenticated','rpc_kq_staff_snapshot(uuid)','EXECUTE')"),false);
+  }
+  {
+    const touring = await player(), before = await read(touring), member = before.state.employees[0];
+    const command = { action:'book-tour', employeeId:member.id, cityId:'caen', appointments:2, hotel:'budget', expectedDay:1, expectedCostCents:0 };
+    const plan = staff.planKqStaffTour(before,command);
+    command.expectedCostCents = plan.quote.totalCents;
+    const transition = staff.applyKqStaffCommand(before,command,randomUUID());
+    const booked = await commit(touring,before,command,transition);
+    check('Employee hours are persisted on both days without using player time',
+      [booked.state.employees[0].workDays['1'].usedHours,booked.state.employees[0].workDays['2'].usedHours,booked.state.playerWorkDays],
+      [5.5,5.5,{}]);
+    check('Employee booking deducts only the quoted travel cost',booked.cashCents,before.cashCents-command.expectedCostCents);
   }
   const user = await player(), other = await player();
   {
