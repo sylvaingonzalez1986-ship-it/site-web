@@ -85,6 +85,10 @@ export function ProductCard({
   const showCultureBadge =
     isProductCultureModeEligible(product.category) && Boolean(product.cultureMode);
   const tastingEntry = tastingSummary?.entry;
+  const compactReviewCount = compactMarket ? tastingEntry?.stats.approvedReviewCount ?? 0 : 0;
+  const compactAverage = compactReviewCount > 0 && Number.isFinite(tastingEntry?.stats.averageScore)
+    ? formatContestAverage(tastingEntry?.stats.averageScore)
+    : null;
   const tastingCriteria = tastingEntry && !compactMarket
     ? (["appearance", "cold_aroma", "flavor", "overall_impression"] as const).flatMap((criterion) => {
         const score = tastingEntry.stats.criterionAverages[criterion];
@@ -301,15 +305,19 @@ export function ProductCard({
             remainingLowStockGrams={stockInfo.isLowStock ? stockInfo.remainingGrams : null}
           />
         </div>
-        {compactMarket && tastingEntry && tastingEntry.stats.approvedReviewCount > 0 && (
+        {compactReviewCount > 0 && (
           <ShopProductLink
             href={`${productHref}#avis-degustation`}
             origin={origin}
             control="reviews"
-            aria-label={`Lire les avis sur ${product.name}`}
+            aria-label={`Lire les avis sur ${product.name} : ${compactReviewCount} avis${compactAverage === null ? "" : `, note moyenne ${compactAverage} sur ${CONTEST_SCORE_MAX}`}`}
             className={styles.reviewLink}
           >
-            {tastingEntry.stats.approvedReviewCount} avis
+            {compactAverage !== null && <>
+              <span className={styles.reviewAverage}><Star size={13} fill="currentColor" aria-hidden="true" /> {compactAverage}/{CONTEST_SCORE_MAX}</span>
+              <span aria-hidden="true">·</span>
+            </>}
+            <span className={styles.reviewLinkCount}>{compactReviewCount}&nbsp;avis</span>
           </ShopProductLink>
         )}
       </div>
