@@ -29,13 +29,14 @@ type LobbySnapshot = {
   cashCents: number;
 };
 
-export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, visitOwnerId, objectiveHost }: {
+export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, visitOwnerId, objectiveHost, onFollowObjective }: {
   visitOwnerId?: string;
   onOpen: PlacardMapOpen;
   workAvailability?: KqPlayerWorkAvailability;
   children?: ReactNode;
   teamPanel?: ReactNode;
   objectiveHost?: HTMLDivElement | null;
+  onFollowObjective?: () => void;
 }) {
   const api = useKqTutorialApi();
   const tentNumber = useKqTentSelection();
@@ -162,8 +163,8 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
         <span>{loading ? "Ma partie" : nextAction?.eyebrow ?? "Suivi de la partie"}</span>
         <h2>{loading ? "Vérification en cours…" : nextAction?.title ?? "Objectif à vérifier"}</h2>
       </div>
-      {!loading && (nextAction?.href ? <a href={nextAction.href}>{nextAction.buttonLabel}</a>
-        : nextAction ? <button type="button" onClick={openPrimary}>{nextAction.buttonLabel}</button>
+      {!loading && (nextAction?.href ? <a href={nextAction.href} onClick={onFollowObjective}>{nextAction.buttonLabel}</a>
+        : nextAction ? <button type="button" onClick={() => { onFollowObjective?.(); openPrimary(); }}>{nextAction.buttonLabel}</button>
           : <button type="button" disabled={refreshing} onClick={() => void retrySummary()}>{refreshing ? "Vérification…" : "Réessayer"}</button>)}
     </section>, objectiveHost);
   return <>{compact}<main className={styles.lobby} data-placard-lobby aria-label="Mon quartier" tabIndex={-1}>

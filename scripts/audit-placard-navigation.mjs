@@ -25,6 +25,7 @@ import {auditQuarterTeam,createQuarterTeamFixture} from './audit-quarter-team-sc
 const root=process.cwd(), output=resolve(root,'output/placard-navigation'), port=Number(process.env.NAVIGATION_AUDIT_PORT??3248), origin=`http://127.0.0.1:${port}`, preview=process.argv.includes('--preview');
 const clarityOnly=process.argv.includes('--clarity-only');
 const quarterTeam=process.argv.includes('--quarter-team');
+const resumeOnce=process.argv.includes('--resume-once');
 const coastCorner=process.argv.includes('--coast-corner');
 const coast=coastCorner||process.argv.includes('--coast');
 const coastBaseline=coast&&process.argv.includes('--baseline');
@@ -36,7 +37,7 @@ const exportDayPosters=buildingRoomsNight&&process.argv.includes('--export-day-p
 const buildingRooms=buildingRoomsNight||bankOfficeOnly||process.argv.includes('--building-rooms');
 const warehousePlayer=process.argv.includes('--warehouse-player');
 const quarterMenu=process.argv.includes('--quarter-menu');
-const world3d=coast||quarterTeam||buildingRooms||warehousePlayer||quarterMenu||process.argv.includes('--world-3d');
+const world3d=resumeOnce||coast||quarterTeam||buildingRooms||warehousePlayer||quarterMenu||process.argv.includes('--world-3d');
 const motionOnly=process.argv.includes('--motion-only');
 const focusOnly=process.argv.includes('--focus-only');
 const cardsOnly=process.argv.includes('--cards-only');
@@ -58,7 +59,7 @@ const socialAudit=socialNetworks?await import('./audit-social-networks.mjs'):nul
 const schoolFixture=schoolReal?await createSchoolFixture():null;
 const schoolPlayerFixtures=new Map([[1,Promise.resolve(schoolFixture)]]);
 let tournamentFixturePromise;
-const reportName=socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
+const reportName=resumeOnce?'resume-once-report.json':socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
 const MAP_ASSET='/placard/map/placard-world-quizzshow-v9.webp';
 const BUILDING_IDS=['warehouse','bank','office','market','shop','arena','missions','collection'];
 // Independently inspected landmarks in the 1536 x 1024 v6 painting. These do
@@ -153,6 +154,12 @@ const modules={
 };
 if(world3d){
  modules['entry']=`import {QuarterCharacterGate} from '/src/components/contest/QuarterCharacterGate';${modules['entry'].replace('<PlacardPlayerShell/>','{new URLSearchParams(location.search).has("entryGate")?<QuarterCharacterGate ownerId="world-audit-player"><PlacardPlayerShell draftOwnerId="world-audit-player"/></QuarterCharacterGate>:<PlacardPlayerShell draftOwnerId="world-audit-player"/>}')}`;
+ if(resumeOnce) {
+   modules.entry=modules.entry.replaceAll('<PlacardPlayerShell draftOwnerId="world-audit-player"/>',
+     '<PlacardPlayerShell draftOwnerId="world-audit-player" connectionKey={new URLSearchParams(location.search).get("connection")}/>');
+   // Keep the actual shell, HUD and team panel, without software WebGL in this layout test.
+   modules['resume-canvas']=`import React from 'react';export default function Scene({onReady}){React.useEffect(()=>onReady(),[onReady]);return <canvas aria-hidden="true" style={{position:"absolute",inset:0,width:"100%",height:"100%"}}/>}`;
+ }
  if(warehousePlayer) modules['entry']=`import { _roots } from '@react-three/fiber'; window.villagePlayerScene=()=>_roots.get(document.querySelector('canvas[data-village-ready]'))?.store.getState().scene;${modules['entry']}`;
 }
 const servesArenaHub=quarterMenu||(preview&&schoolReal);
@@ -167,10 +174,10 @@ modules['navigation-consent']='export const useCookieConsent=()=>({showBanner:fa
 const fonts=`@font-face{font-family:Display;src:url('/src/app/fonts/BarlowCondensed-Latin-Black.woff2');font-weight:900}@font-face{font-family:Body;src:url('/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2');font-weight:300 700}:root{--font-display:Display;--font-body:Body;--font-sans:Body}body{margin:0;background:#003f30}button{cursor:pointer}`;
 // This isolated navigation fixture has no hosting environment or payment destination.
 modules['entry'] = `window.process={env:{NEXT_PUBLIC_KQ_FINANCIAL_SUPPORT_URL:''}};${modules['entry']}`;
-const server=await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,world3d?'vite-cache-world-3d':'vite-cache'),publicDir:resolve(root,'public'),optimizeDeps:{include:['react','react-dom','react-dom/client','lucide-react',...(world3d||schoolReal?['react/jsx-runtime','three','@react-three/fiber','three/addons/controls/OrbitControls.js','three/addons/utils/BufferGeometryUtils.js','three/addons/geometries/RoundedBoxGeometry.js']:[])]},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom',...(world3d?['three']:[])]},css:{postcss:{plugins:[tailwindcss({base:root})]}},plugins:[{name:'placard-clarity',enforce:'pre',resolveId(id,importer){if(id.replaceAll('\\','/').endsWith('/CookieConsentProvider'))return '\0navigation-consent';if(importer?.replaceAll('\\','/').endsWith('/PlacardPlayerShell.tsx')&&id in destinations)return '\0destination:'+id;if(id in modules)return '\0'+id;},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code;},configureServer(vite){vite.middlewares.use((req,res,next)=>{
+const server=await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,resumeOnce?'vite-cache-resume-once':world3d?'vite-cache-world-3d':'vite-cache'),publicDir:resolve(root,'public'),optimizeDeps:{...(resumeOnce&&{noDiscovery:true}),include:['react','react-dom','react-dom/client','lucide-react',...(resumeOnce?['react/jsx-dev-runtime']:[]),...(world3d||schoolReal?['react/jsx-runtime','three','@react-three/fiber','three/addons/controls/OrbitControls.js','three/addons/utils/BufferGeometryUtils.js','three/addons/geometries/RoundedBoxGeometry.js']:[])]},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom',...(world3d?['three']:[])]},css:{postcss:{plugins:[tailwindcss({base:root})]}},plugins:[{name:'placard-clarity',enforce:'pre',resolveId(id,importer){if(resumeOnce&&id==='./VillageCanvas'&&importer?.endsWith('/VillagePrototype.tsx'))return '\0resume-canvas';if(id.replaceAll('\\','/').endsWith('/CookieConsentProvider'))return '\0navigation-consent';if(importer?.replaceAll('\\','/').endsWith('/PlacardPlayerShell.tsx')&&id in destinations)return '\0destination:'+id;if(id in modules)return '\0'+id;},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code;},configureServer(vite){vite.middlewares.use((req,res,next)=>{
  const url=new URL(req.url||'/',origin);
  const path=decodeURIComponent(url.pathname).replaceAll('\\','/');
- const privateOutput=/\/output(?:\/|$)/i.test(path)&&!/\/output\/placard-navigation\/vite-cache(?:-world-3d)?\//i.test(path);
+ const privateOutput=/\/output(?:\/|$)/i.test(path)&&!/\/output\/placard-navigation\/vite-cache(?:-world-3d|-resume-once)?\//i.test(path);
  if(privateOutput||/(?:^|\/)(?:scripts\/|\.vercel(?:\/|$)|kanab-quest-school-(?:answers|server|(?:history|botany|terpenes|cannabinoids|cultivation|health|soil|products|harvest)(?:-[a-z-]+)?-answers)\.)/i.test(path)){res.statusCode=403;res.end('Source privée de la démo');return;}
  if(preview&&(url.pathname==='/api'||url.pathname.startsWith('/api/'))){void previewApi(req,res,url);return;}
  const entry=servesArenaHub&&url.pathname==='/arene'?'arena-entry':quarterMenu&&url.pathname==='/menu-indisponible'?'menu-unavailable-entry':['/','/arene/placard'].includes(url.pathname)?'entry':null;
@@ -242,6 +249,7 @@ else try {
    });
    return;
   }
+  if(resumeOnce){await page.goto(url,{waitUntil:'domcontentloaded'});return;}
   await page.goto(url,{waitUntil:'networkidle0'});await page.evaluate(()=>document.fonts.ready);
  };
  const view=async destination=>{await page.waitForSelector(`[data-placard-view="${destination}"]`);if(destination!=='hub')await page.waitForSelector('[data-destination], [data-placard-collections], [data-school]');else{await page.waitForSelector('[data-map-zoom-toggle]');assert.equal(await page.$('[data-placard-map] [aria-label="Aide du quartier"], [data-placard-map] [data-help-facts], [data-map-motion-toggle]'),null,'The map help panel and manual animation control are absent');}};
@@ -401,6 +409,53 @@ else try {
  };
  if(socialAudit){
    await socialAudit.auditSocialNetworks({page,visit,click,screenshot,assertNoOverflow,results,requests});
+ }else if(resumeOnce){
+   page.setDefaultTimeout(20000);
+   await page.evaluateOnNewDocument(origin=>{
+     if(location.origin===origin) localStorage.setItem('kq:sylvain-guide:v1:world-audit-player',JSON.stringify({mode:'off'}));
+   },origin);
+   const shortcut='[data-world-objective]';
+   const command=shortcut+' > button';
+   const team='[data-village-prototype] > [data-team-panel]';
+   const teamButton=team+' [data-team-open]';
+   const clickable=async selector=>page.$eval(selector,el=>{
+     const r=el.getBoundingClientRect();
+     return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+   });
+   for(const [w,h] of [[320,568],[390,844],[844,390]]){
+     await page.setViewport({width:w,height:h,isMobile:true,hasTouch:true,isLandscape:w>h});
+     const credentials=key=>'connection='+w+'-'+key;
+     await visit('active',credentials('first'));
+     await page.waitForSelector(command,{visible:true}).catch(async error=>{
+       console.error(await page.evaluate(()=>document.body.innerText.slice(0,2000)), errors);throw error;
+     });
+     await page.waitForSelector(team+' [data-team-player-time]',{visible:true});
+     assert.equal(await page.$eval(command,el=>el.textContent),'Reprendre');
+     for(const selector of [command,teamButton])assert(await clickable(selector),selector+' receives the touch');
+     await assertNoOverflow('Le raccourci de reprise et Mon équipe');
+     await page.tap(command);
+     await page.waitForSelector('[data-placard-view=game]');
+     await page.waitForSelector('[data-village-toolbar-return]',{visible:true});
+     await page.tap('[data-village-toolbar-return]');
+     await page.waitForSelector(teamButton,{visible:true});
+     assert.equal(await page.$(shortcut),null,'No shortcut on return to the Quartier');
+     assert.equal(await page.evaluate(()=>localStorage.getItem('kq:world-resume:v1:world-audit-player')),w+'-first');
+     assert(await clickable(teamButton));
+     await page.tap(teamButton);
+     await page.waitForSelector('dialog[open] [data-team-close]',{visible:true});
+     await page.tap('[data-team-close]');
+     await page.waitForSelector(teamButton,{visible:true});
+     await page.tap('[data-village-objective-trigger]');
+     await page.waitForSelector('[data-village-activity-panel] [data-placard-next-action]',{visible:true});
+     await page.tap('[data-village-toolbar-return]');
+     await visit('active',credentials('first'));
+     await page.waitForSelector(teamButton,{visible:true});
+     assert.equal(await page.$(shortcut),null,'Reload does not reset a connection');
+     await visit('active',credentials('second'));
+     await page.waitForSelector(command,{visible:true});
+     assert(await clickable(teamButton));
+     results.push({scenario:'resume-once',width:w,height:h,initialButton:true,teamClickable:true,returnHidden:true,reloadHidden:true,newConnectionVisible:true});
+   }
  }else if(coast){
    const {auditVillageCoast}=await import('./audit-village-coast.mjs');
    await auditVillageCoast({page,visit,results,baseline:coastBaseline,output,corner:coastCorner});

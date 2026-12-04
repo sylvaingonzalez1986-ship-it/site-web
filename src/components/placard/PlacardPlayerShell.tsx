@@ -10,6 +10,7 @@ import { navigateAfterOverlays } from "@/lib/overlay-history";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { KqPlacardLobby } from "./KqPlacardLobby";
 import type { PlacardNavKey } from "./KqPlacardNavigation";
+import { useKqWorldResume } from "./useKqWorldResume";
 import { useGameViewport } from "@/hooks/useGameViewport";
 import { useGamePanelScroll } from "@/hooks/useGamePanelScroll";
 import { BUILDING_VIEWS, buildingForActivity, buildingRoomHref, isIsometricBuilding, normalizeKqVillageLocation } from "@/lib/kanab-quest-world-mode";
@@ -142,14 +143,17 @@ const PLACARD_RETURN_LABELS: Record<PlacardView, { label: string; accessibleLabe
   school: { label: "QuizzShow", accessibleLabel: "Retour à QuizzShow" },
 };
 
-export function PlacardPlayerShell({ draftOwnerId, initialGuideOpen = false }: { draftOwnerId?: string; initialGuideOpen?: boolean } = {}) {
-  return <KqMissionFocusProvider key={draftOwnerId ?? "guest"} ownerId={draftOwnerId}><KqStaffRecoveryProvider ownerId={draftOwnerId}><PlacardPlayerShellContent draftOwnerId={draftOwnerId} initialGuideOpen={initialGuideOpen} /></KqStaffRecoveryProvider></KqMissionFocusProvider>;
+type PlayerShellProps = { draftOwnerId?: string; connectionKey?: string | null; initialGuideOpen?: boolean };
+
+export function PlacardPlayerShell({ draftOwnerId, connectionKey, initialGuideOpen = false }: PlayerShellProps = {}) {
+  return <KqMissionFocusProvider key={draftOwnerId ?? "guest"} ownerId={draftOwnerId}><KqStaffRecoveryProvider ownerId={draftOwnerId}><PlacardPlayerShellContent draftOwnerId={draftOwnerId} connectionKey={connectionKey} initialGuideOpen={initialGuideOpen} /></KqStaffRecoveryProvider></KqMissionFocusProvider>;
 }
 
-function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOwnerId?: string; initialGuideOpen: boolean }) {
+function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOpen = false }: PlayerShellProps) {
   const router = useRouter();
   const { isTutorial } = useKqTutorialApi();
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const { dismissed: resumeDismissed, dismiss: dismissResume } = useKqWorldResume(draftOwnerId, connectionKey);
   const [objectiveHost, setObjectiveHost] = useState<HTMLDivElement | null>(null);
   const [guideShown, setGuideShown] = useState(true);
   const location = useSyncExternalStore(subscribePlacardLocation, getPlacardLocation, () => "");
@@ -586,7 +590,7 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
         {view === "hub" ? <ArenaJourneyEntry /> : null}
         <div className={styles.viewStage} key={view} data-placard-stage={view}>
         {view === "hub" ? (
-          <KqPlacardLobby onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && !guideShown ? objectiveHost : null} visitOwnerId={panelOpen ? draftOwnerId : undefined}
+          <KqPlacardLobby onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && !guideShown && !resumeDismissed ? objectiveHost : null} onFollowObjective={dismissResume} visitOwnerId={panelOpen ? draftOwnerId : undefined}
             teamPanel={panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} /> : undefined}>
             <KqPinnedMission onChoose={() => openView("missions")} onContinue={code => { const target = getKqMissionTarget(code); if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, target.options); }} />
           </KqPlacardLobby>
@@ -695,6 +699,7 @@ function PlacardPlayerShellContent({ draftOwnerId, initialGuideOpen }: { draftOw
       if (link.matches("[data-reference-entry], [data-reference-read]") || link.closest("[data-cannabis-article]")) return;
       const target = new URL(link.href, window.location.href);
       if (target.origin !== window.location.origin || target.pathname !== "/arene/placard") return;
+      if (link.closest("[data-world-objective]")) dismissResume();
       event.preventDefault(); event.stopPropagation(); openWorldHref(link.href);
     }}>
       <a className={styles.skipLink} href="#placard-content" onClick={!panelOpen ? () => setOverviewOpen(true) : undefined}>Aller à l’activité</a>

@@ -33,6 +33,7 @@ export default async function PlacardPlayerPage({ searchParams }: {
     redirect(`/compte/connexion?next=${encodeURIComponent(nextPath)}`);
   }
   if (!gameOpen && !await isKqPlayerRequestEnabled()) notFound();
-  const betaConnectionKey = gameOpen ? null : await getArenaBetaConnectionKey(session.customerId);
-  return <ArenaGameEntry key={session.customerId} userId={session.customerId} betaConnectionKey={betaConnectionKey} />;
+  const connectionKey = await getArenaBetaConnectionKey(session.customerId);
+  return <ArenaGameEntry key={session.customerId} userId={session.customerId} connectionKey={connectionKey}
+    betaConnectionKey={gameOpen ? null : connectionKey} />;
 }

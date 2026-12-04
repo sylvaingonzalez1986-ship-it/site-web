@@ -104,7 +104,7 @@ describe("Placard page entry", () => {
     mocks.session.mockResolvedValue({ customerId: "ordinary-id", customer: { email: "ordinary@example.test", contestBetaEnabled: false } });
     const entry = await renderPage();
     expect(entry.key).toBe("ordinary-id");
-    expect(entry.props).toEqual({ userId: "ordinary-id", betaConnectionKey: null });
+    expect(entry.props).toEqual({ userId: "ordinary-id", connectionKey: "test-connection", betaConnectionKey: null });
     expect(mocks.session).toHaveBeenCalledExactlyOnceWith("identity");
   });
 
@@ -112,7 +112,7 @@ describe("Placard page entry", () => {
     mocks.session.mockResolvedValue({ customerId: "verified-id", customer: { email: "player@example.test", contestBetaEnabled: true } });
     const entry = await renderPage();
     expect(mocks.introduction).not.toHaveBeenCalled();
-    expect(entry.props).toEqual({ userId: "verified-id", betaConnectionKey: "test-connection" });
+    expect(entry.props).toEqual({ userId: "verified-id", connectionKey: "test-connection", betaConnectionKey: "test-connection" });
     expect(entry.key).toBe("verified-id");
   });
 
