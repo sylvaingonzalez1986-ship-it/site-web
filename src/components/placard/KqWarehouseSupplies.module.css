@@ -73,3 +73,17 @@
   .filters button { padding-inline: 10px; }
   .searchRow { gap: 4px 10px; }
 }
+
+.launchChecklist { min-width: 0; display: grid; gap: .45rem; }
+.launchChecklist p { margin: 0; }
+.launchTiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: 0; }
+.launchTiles > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; gap: 0 .4rem; padding: .5rem; background: #e4ecdd; border-radius: .35rem; }
+.launchTiles svg { grid-row: span 2; color: #075f54; }
+.launchTiles dt { color: #38564a; font-size: .75rem; }
+.launchTiles dd { margin: 0; font-weight: 750; line-height: 1.25; }
+.launchDetails { border-block-start: 1px solid #17292338; }
+.launchDetails > summary { min-block-size: 44px; display: flex; align-items: center; justify-content: space-between; gap: .5rem; cursor: pointer; font-weight: 750; }
+.launchDetails > summary::-webkit-details-marker { display: none; }
+.launchDetails[open] > summary svg { transform: rotate(180deg); }
+.launchDetails > div { display: grid; gap: .45rem; padding-block-end: .5rem; }
+.launchDetails a { display: inline-flex; align-items: center; min-block-size: 44px; color: #075f54; font-weight: 750; }

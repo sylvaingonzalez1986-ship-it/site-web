@@ -7,7 +7,8 @@ import tailwindcss from "@tailwindcss/postcss";
 import { Launcher } from "chrome-launcher";
 import puppeteer from "puppeteer-core";
 
-const root = process.cwd(), output = resolve(root, "output/clarity-lot8/culture-observe", process.env.KQ_CULTURE_CLARITY_PHASE ?? "after");
+const sowingOnly = process.argv.includes("--sowing-only");
+const root = process.cwd(), output = resolve(root, sowingOnly ? "output/sowing-confirmation" : "output/clarity-lot8/culture-observe", process.env.KQ_CULTURE_CLARITY_PHASE ?? "after");
 const port = Number(process.env.CULTURE_OBSERVE_LOT8_PORT ?? 3588), origin = `http://127.0.0.1:${port}`;
 const entry = `
 import React from"react";import{createRoot}from"react-dom/client";import"/src/app/globals.css";
@@ -47,14 +48,20 @@ if(scenario.startsWith('panel-')){
  if(scenario==='empty-buddies')production={...production,ownedBuddies:[],warehouse:{...production.warehouse,zones:production.warehouse.zones.map(zone=>{const emptyZone={...zone};delete emptyZone.buddieCode;return emptyZone;})}};
  production={...production,heritageCode:scenario==='unknown-heritage'?'HERITAGE-999':scenario==='absent-heritage'?'HERITAGE-006':production.heritageCode};
  const transport=createReleveCultureTransport({getState:()=>production,setState:next=>{production=next;window.__production=next;}});
+ const single=scenario.startsWith("sowing");
+ const never={completedAt:null,expiresAt:null,pending:null};
  const pending=new Map();let equipmentMode=scenario==='equipment-pending'?'pending':scenario==='equipment-invalid'?'invalid':'known';
  let bootstrapMode=scenario==='stock-loading'?'pending':scenario==='stock-error'?'error':'known';
  let energyStatus=scenario;window.__recoverEnergy=()=>{energyStatus='known'};
- const request=async(input,init)=>{const url=new URL(String(input),location.origin),path=url.pathname,method=init?.method||'GET';window.__calls.push({path,method,signal:init?.signal});if(method!=='GET')throw new Error('Read-only audit: no culture launch or transaction');
+ const preparation={serverNow:new Date(production.clock).toISOString(),items:[{code:'CARE-TEST',name:'Dose de la recette', kind:'consumable',availableQuantity:0,reservedQuantity:0}],programs:[],coverage:[],runs:[],cleaning:{vacuum:{...never,expiresAt:new Date(production.clock+3600000).toISOString()},mop:never},entranceAirlock:false,cashCents:production.cashCents,quoteKey:'sowing-fixture-key'};
+ const request=async(input,init)=>{const url=new URL(String(input),location.origin),path=url.pathname,method=init?.method||'GET';window.__calls.push({path,method,signal:init?.signal,body:init?.body ? JSON.parse(init.body) : undefined});
+  if(single&&method==='POST'&&path.endsWith('/runs'))return Response.json({error:'Le plan a changé. Actualise avant de semer.'},{status:409});
+  if(single&&method==='GET'&&path.endsWith('/warehouse/preparations'))return Response.json(preparation);
+  if(method!=='GET')throw new Error('Read-only audit: no culture launch or transaction');
   if(path.endsWith('/equipment')){if(equipmentMode==='pending'){const id=window.__calls.length;window.__pending.push(id);return await new Promise(resolve=>pending.set(id,resolve));}if(equipmentMode==='error')return Response.json({error:'indisponible'},{status:503});if(equipmentMode==='invalid')return Response.json({strength:'not-a-strength'});if(equipmentMode==='green')return Response.json({strength:'green-thumb'});}
   if(path.endsWith('/bootstrap')){if(bootstrapMode==='pending'){window.__bootstrapPending=true;return await new Promise(resolve=>pending.set('bootstrap',resolve));}if(bootstrapMode==='error')return Response.json({error:'Stock indisponible'},{status:503});if(bootstrapMode==='collection-error'){const payload=await(await transport(input,init)).json();return Response.json({...payload,collection:null});}if(scenario==='heritage-unavailable'){const payload=await(await transport(input,init)).json();return Response.json({...payload,heritage:null});}}
   if(path.includes('/contracts'))return Response.json({error:'Not in fixture'},{status:404});
-  if(path.endsWith('/energy')&&energyStatus==='energy-error')return Response.json({error:'Devis temporairement indisponible'},{status:503});
+  if(path.endsWith('/energy')&&['energy-error','sowing-error'].includes(energyStatus))return Response.json({error:'Devis temporairement indisponible'},{status:503});
   if(path.endsWith('/energy')&&energyStatus==='energy-loading')return await new Promise(resolve=>{window.__resolveEnergy=async()=>{energyStatus='known';resolve(await transport(input,init));}});
   return transport(input,init);
  };
@@ -62,7 +69,7 @@ if(scenario.startsWith('panel-')){
  window.__control={equipment:mode=>{equipmentMode=mode;api.notify('kq:equipment-updated');},resolve:(id,strength)=>{pending.get(id)?.(Response.json({strength}));pending.delete(id);},bootstrap:async()=>{bootstrapMode='known';pending.get('bootstrap')?.(await transport('/api/arena/placard/bootstrap'));window.__bootstrapPending=false;},stock:mode=>{bootstrapMode=mode;api.notify('kq:collection-updated');},refresh:()=>api.notify('kq:collection-updated')};
  const participants=getKqCampaignParticipants(production.warehouse,production.revision);
  window.__fixture={deck:production.deckCodes,heritageCode:production.heritageCode,participants:participants.map(member=>member.buddieCode),expectedXp:getKqPreparationStartingXp({source:'official',buddieCodes:participants.map(member=>member.buddieCode),heritageCard:KQ_HERITAGE_CARDS.find(card=>card.code===production.heritageCode),chanvrierStrength:null}),expectedXpWithoutHeritage:getKqPreparationStartingXp({source:'official',buddieCodes:participants.map(member=>member.buddieCode),heritageCard:null,chanvrierStrength:null}),stock:production.supportInventory};window.__production=production;
- createRoot(document.getElementById('root')).render(<div className={retro.surface}><KqTutorialApiProvider api={api}><KanabQuestDicePrototype apiScope="player" initialCampaign showAdminOperations={false} showWarehouseNavigation={false} initialPreparation={{deckCodes:production.deckCodes,heritageCode:production.heritageCode}} isolatedStorage={storage} onOpenBuddiePacks={()=>window.__callbacks.push('buddie-packs')} onOpenWarehouse={()=>window.__callbacks.push('warehouse')}/></KqTutorialApiProvider></div>);
+ createRoot(document.getElementById('root')).render(<div className={retro.surface}><KqTutorialApiProvider api={api}><KanabQuestDicePrototype apiScope="player" initialCampaign={!single} initialZoneId={single?zones[0].id:undefined} showAdminOperations={false} showWarehouseNavigation={false} initialPreparation={{deckCodes:production.deckCodes,heritageCode:production.heritageCode}} isolatedStorage={storage} onOpenBuddiePacks={()=>window.__callbacks.push('buddie-packs')} onOpenWarehouse={()=>window.__callbacks.push('warehouse')}/></KqTutorialApiProvider></div>);
 }
 `;
 const modules = {
@@ -83,10 +90,54 @@ const server = await createServer({ root, configFile: false, envDir: false, cach
 });
 let browser,page;const results=[],errors=[],external=[];
 try{
- await mkdir(output,{recursive:true});await server.listen();browser=await puppeteer.launch({executablePath:Launcher.getInstallations()[0],headless:true,args:['--no-sandbox','--disable-gpu']});page=await browser.newPage();page.setDefaultTimeout(25000);page.setDefaultNavigationTimeout(90000);page.on('pageerror',e=>errors.push(e.message));
+ await mkdir(output,{recursive:true});await server.listen();browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || Launcher.getInstallations()[0],headless:true,args:['--no-sandbox','--disable-gpu']});page=await browser.newPage();page.setDefaultTimeout(25000);page.setDefaultNavigationTimeout(90000);page.on('pageerror',e=>errors.push(e.message));
  await page.setRequestInterception(true);page.on('request',r=>{const u=new URL(r.url());if(['data:','blob:'].includes(u.protocol)||u.origin===origin&&!u.pathname.startsWith('/api/'))void r.continue();else{external.push(r.url());void r.abort();}});await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
  const shot=async(name,fullPage=false)=>page.screenshot({path:resolve(output,name+'.png'),fullPage});
  const enter=async selector=>{const e=await page.waitForSelector(selector,{visible:true});await e.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));await e.focus();await page.keyboard.press('Enter');};
+ if(sowingOnly){
+  const confirm='[data-culture-confirm-start]', dialog='[data-sowing-confirmation]', budget='[data-sowing-budget]';
+  for(const [width,height] of [[320,568],[390,844],[844,390],[1280,900]]){
+   await page.setViewport({width,height,isMobile:width<500,hasTouch:width<500});
+   await page.goto(origin+'/?scenario=sowing',{waitUntil:'networkidle0'});
+   await enter('[data-culture-start-review]');
+   await page.waitForSelector(confirm+':enabled');
+   await page.evaluate(()=>document.fonts.ready);
+   const measurements=await page.$eval(dialog, node=>{
+    const button=node.querySelector('[data-culture-confirm-start]'),body=node.querySelector('[data-app-dialog-body]'),price=node.querySelector('[data-sowing-budget]');
+    const visible=e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.right<=document.documentElement.clientWidth+1;};
+    return{cost:price.innerText,button:button.innerText,visible:visible(button)&&visible(price),bodyFits:body.scrollHeight<=body.clientHeight+1,
+     text:body.innerText,hasImage:!!node.querySelector('[data-culture-launch-scope] img'),detailsClosed:[...body.querySelectorAll('details')].every(e=>!e.open)};
+   });
+   assert.match(measurements.cost,/66,70\s*€/);
+   assert.match(measurements.button,/Semer le lot/i);
+   assert(measurements.visible);assert(measurements.bodyFits);assert(measurements.hasImage);assert(measurements.detailsClosed);
+   assert.match(measurements.text,/Protection/i);assert.match(measurements.text,/Facultatifs/i);
+   assert.doesNotMatch(measurements.text,/Aspiration|affinage|Aucune carte|porte sud|indisponibles/);
+   await shot('semis-'+width);
+   await enter('[data-sylvain-target="supplies"]');
+   assert.match(await page.$eval('[data-launch-supplies] details',node=>node.innerText),/Aucune dose en stock/);
+   assert(await page.$eval(confirm,node=>node.getBoundingClientRect().bottom<=innerHeight));
+   await page.keyboard.press('Escape');
+   await page.waitForSelector(dialog,{hidden:true});
+   assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-culture-start-review')),true);
+   assert((await page.evaluate(()=>window.__calls)).every(c=>c.method==='GET'));
+   results.push({width,height,...measurements,detailsAndKeyboard:true,noWrite:true});
+  }
+  await page.setViewport({width:390,height:844});
+  await page.goto(origin+'/?scenario=sowing-error',{waitUntil:'networkidle0'});await enter('[data-culture-start-review]');
+  await page.waitForFunction(()=>document.querySelector('[data-sowing-confirmation]')?.innerText.includes('Devis indisponible'));
+  assert.equal(await page.$eval(confirm,node=>node.disabled),true);assert.equal(await page.$(budget),null);
+  await page.evaluate(()=>window.__recoverEnergy());await enter('[data-sowing-charges] > summary');await enter('[aria-label="Actualiser les charges"]');
+  await page.waitForSelector(confirm+':enabled');
+  assert.match(await page.$eval(budget,node=>node.innerText),/66,70\s*€/);
+  await enter(confirm);
+  await page.waitForFunction(()=>document.querySelector('[data-sylvain-launch-reason]')?.innerText.includes('Le plan a changé'));
+  const posted=await page.evaluate(()=>window.__calls.filter(r=>r.method==='POST'));
+  assert.equal(posted.length,1);assert.equal(posted[0].path,'/api/arena/placard/runs');
+  assert.equal(posted[0].body.expectedPreparationKey,'sowing-fixture-key');assert.ok(posted[0].body.zoneId);assert.ok(posted[0].body.expectedEnergyCents>0);
+  assert.equal(await page.evaluate(()=>window.__production.game),null);
+  results.push({scenario:'devis absent puis actualisé',recovered:true,oneIsolatedConfirmation:true,unchangedQuoteAndZone:true});
+ }else{
  for(const size of [{width:320,height:844,name:'320'},{width:390,height:844,name:'390'},{width:320,height:422,name:'reflow-640-at-200'},{width:1440,height:844,name:'1440'}]){
   await page.setViewport({width:size.width,height:size.height});await page.goto(origin+'/?scenario=official',{waitUntil:'networkidle0'});await page.waitForSelector('[data-culture-start-review]');await page.evaluate(()=>document.fonts.ready);await shot('preparation-'+size.name,true);
   const start=await page.$eval('[data-culture-start-review]',e=>({top:e.getBoundingClientRect().top+scrollY,height:e.getBoundingClientRect().height,text:e.textContent}));
@@ -119,7 +170,8 @@ try{
   await page.setViewport({width,height:844});await page.goto(origin+'/?scenario=empty-buddies',{waitUntil:'networkidle0'});await page.waitForSelector('[data-empty-buddie-collection]');await shot('empty-buddies-'+width,true);assert.equal(await page.$eval('[data-culture-start-review]',e=>e.disabled),true);
   await enter('[data-empty-buddie-collection] button');assert.deepEqual(await page.evaluate(()=>window.__callbacks),['buddie-packs']);assert.equal(await page.evaluate(()=>window.__production.game),null);assert((await page.evaluate(()=>window.__calls)).every(c=>c.method==='GET'));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);results.push({scenario:'empty-buddies',width,exactCallback:true,noLaunch:true});
  }
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- await writeFile(resolve(output,'report.json'),JSON.stringify({createdAt:new Date().toISOString(),scope:'Actual player preparation component; local official-style GET transport; no launch; reflow case uses320×422CSSpx, equivalent available layout at200% of640×844, not native browser zoom',results,errors,external},null,2));console.log(JSON.stringify({observed:results.length,errors,external,output}));
+ await writeFile(resolve(output,'report.json'),JSON.stringify({createdAt:new Date().toISOString(),scope:sowingOnly?'Confirmation du semis : composants réels, réponses locales, aucun effet sur la production.':'Actual player preparation component; local official-style GET transport; no launch; reflow case uses320×422CSSpx, equivalent available layout at200% of640×844, not native browser zoom',results,errors,external},null,2));console.log(JSON.stringify({observed:results.length,errors,external,output}));
 }catch(e){await page?.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{});throw e;}
 finally{const timer=setTimeout(()=>{browser?.process()?.kill();server.httpServer?.closeAllConnections();},5000);try{await browser?.close();server.httpServer?.closeAllConnections();await server.close();}finally{clearTimeout(timer);}}

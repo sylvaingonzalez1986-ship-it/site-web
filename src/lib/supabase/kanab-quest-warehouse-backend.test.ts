@@ -490,32 +490,45 @@ describe("warehouse service boundary", () => {
     expect(args.p_next_state.zones[1].buddieCode).toBe("HH2026-002");
   });
 
-  it("installs a new lamp during an active crop without writing to that crop", async () => {
+  it("installs a new lamp on an occupied zone returned in JSONB key order, without writing to the crop", async () => {
     const activeRuns = [{ runId: "run", zoneId: starter.zones[0].id, buddieCode: "HH2026-001", stageIndex: 2, phase: "prepare", startedAt: "now" }];
-    const owned = { ...current(), activeRun: true, activeRuns, cultureEquipment: initializeKqWarehouseCondition(starter) };
+    const stored = { ...starter, zones: starter.zones.map(zone => {
+      // PostgreSQL JSONB does not preserve the insertion order of client keys.
+      const fields = Object.entries(zone).sort(([a], [b]) => a.length - b.length || a.localeCompare(b));
+      return Object.fromEntries(fields) as typeof zone;
+    }) };
+    expect(JSON.stringify(stored.zones[0])).not.toBe(JSON.stringify(starter.zones[0]));
+    let owned = { ...current(), state: stored, activeRun: true, activeRuns, cultureEquipment: initializeKqWarehouseCondition(starter) };
+    const installedBefore = owned.cultureEquipment.assets.find(asset => asset.code === starter.zones[0].lightingCode)!;
     const candidate = { ...starter, zones: starter.zones.map(zone => ({ ...zone, lightingCode: "SIM-LIGHT-02" })) };
     const quote = getKqWarehouseQuote(candidate, starter);
-    const rpc = vi.fn().mockImplementation(async (name, args) => ({ error: null,
-      data: name === "rpc_kq_warehouse_receipt" ? null : name === "rpc_kq_warehouse_save_condition"
-        ? { ...owned, revision: 2, state: args.p_next_state, cultureEquipment: { version: 1, assets: args.p_next_assets } } : owned }));
+    const rpc = vi.fn().mockImplementation(async (name, args) => {
+      if (name === "rpc_kq_warehouse_save_condition") {
+        owned = { ...owned, revision: 2, state: args.p_next_state, cultureEquipment: { version: 1, assets: args.p_next_assets } };
+      }
+      return { error: null, data: name === "rpc_kq_warehouse_receipt" ? null : owned };
+    });
     const from = vi.fn();
     createSupabaseServiceClient.mockReturnValue({ rpc, from });
+    const frozenAtLaunch = await getKqWarehouseRunSnapshot(userId, starter.zones[0].id);
     const result = await saveKqWarehouseLayout({ userId, requestKey, expectedRevision: 1, state: candidate, expectedCostCents: quote.totalCostCents });
     expect(result.state.zones[0].lightingCode).toBe("SIM-LIGHT-02");
     expect(result.activeRuns).toEqual(activeRuns);
     expect(from).not.toHaveBeenCalled();
     const args = rpc.mock.calls.find(([name]) => name === "rpc_kq_warehouse_save_condition")![1];
-    const originalLamp = owned.cultureEquipment.assets.find(asset => asset.code === starter.zones[0].lightingCode)!;
-    expect(args.p_next_assets).toContainEqual({ ...originalLamp, zoneId: null });
+    expect(args.p_next_assets).toContainEqual({ ...installedBefore, zoneId: null });
+    expect(args.p_previous_state).toEqual(stored);
+    expect(frozenAtLaunch?.zones[0].lightingCode).toBe(starter.zones[0].lightingCode);
+    expect((await getKqWarehouseRunSnapshot(userId, starter.zones[0].id))?.zones[0].lightingCode).toBe("SIM-LIGHT-02");
     expect(args.p_next_assets).toContainEqual(expect.objectContaining({ code: "SIM-LIGHT-02", zoneId: starter.zones[0].id, wearPercent: 0 }));
   });
 
-  it.each([{ active: false }, { buddieCode: "HH2026-002" }, { name: "Renommée" }])("rejects changes to an occupied zone before spending: %j", async change => {
+  it.each([{ active: false }, { buddieCode: "HH2026-002" }, { name: "Renommée" }, { x: 2 }, { width: 3 }])("rejects changes to an occupied zone before spending: %j", async change => {
     const rpc = vi.fn().mockImplementation(async name => ({ error: null, data: name === "rpc_kq_warehouse_receipt" ? null : { ...current(), activeRun: true,
       activeRuns: [{ runId: "run", zoneId: starter.zones[0].id, buddieCode: "HH2026-001", stageIndex: 0, phase: "planning", startedAt: "now" }] } }));
     createSupabaseServiceClient.mockReturnValue({ rpc });
     const candidate = { ...starter, zones: starter.zones.map(zone => ({ ...zone, ...change })) };
-    await expect(saveKqWarehouseLayout({ userId, requestKey, expectedRevision: 1, state: candidate, expectedCostCents: 0 })).rejects.toMatchObject({ status: 409 });
+    await expect(saveKqWarehouseLayout({ userId, requestKey, expectedRevision: 1, state: candidate, expectedCostCents: 0 })).rejects.toMatchObject({ status: 409, requiresPlanReload: false });
     expect(rpc.mock.calls.some(([name]) => name === "rpc_kq_warehouse_save")).toBe(false);
   });
 

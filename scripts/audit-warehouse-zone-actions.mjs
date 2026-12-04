@@ -77,7 +77,7 @@ const checks=only?(previous.checks??[]).filter(check=>!matches(check.name)):[],e
 let browser,page,cdp;
 const report=()=>writeFile(resolve(output,'report.json'),JSON.stringify({passed:checks.every(item=>item.passed)&&errors.length===0&&blocked.length===0,checks,errors,blocked,mode:'Real KqWarehouse / plan / shop / carousel / removal dialogs; in-memory synthetic server responses; no external traffic or actual transactions.'},null,2));
 try {
- browser=await puppeteer.launch({executablePath:Launcher.getInstallations()[0],headless:true,protocolTimeout:30000,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || Launcher.getInstallations()[0],headless:true,protocolTimeout:30000,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  page=await browser.newPage();cdp=await page.createCDPSession();page.setDefaultTimeout(12000);page.setDefaultNavigationTimeout(60000);
  await page.evaluateOnNewDocument(()=>{
   if(!new URLSearchParams(location.search).has('noWebGL'))return;
@@ -176,12 +176,14 @@ try {
   assert(await page.$(footprint('second')+'[data-selected="true"]'),'The requested zone remains selected while the assignment is reviewed');await noMutation();await capture('buddies-390');
   const save='[data-warehouse-zone-save-buddie]';await page.waitForSelector(save);await page.click(save);await page.waitForFunction(()=>window.__snapshot.revision===2);const requests=await page.evaluate(()=>window.__requests);assert.equal(requests.length,1);assert.equal(requests[0].state.zones.find(zone=>zone.id==='second').buddieCode,'HH2026-003');assert.equal(requests[0].state.zones.find(zone=>zone.id==='starter').buddieCode,undefined);return {zoneId:'second',buddieCode:'HH2026-003',requests:1};
  });
- await run('active-zone-equipment-next-cycle',async()=>{
+ for(const [width,height,stale] of [[390,844,false],[1280,900,false],[1280,900,true]]) await run(stale?'active-zone-equipment-next-cycle-stale':width===390?'active-zone-equipment-next-cycle':'active-zone-equipment-next-cycle-pc',async()=>{
+  const touch=width===390;
+  await page.setViewport({width,height,isMobile:touch,hasTouch:touch});
   await visit('occupied');
   const initial=await page.evaluate(()=>structuredClone(window.__snapshot));
-  const chip='[data-grow-pick="starter"]';await page.$eval(chip,node=>node.scrollIntoView({block:'center',behavior:'instant'}));await page.tap(chip);
+  const chip='[data-grow-pick="starter"]';await page.$eval(chip,node=>node.scrollIntoView({block:'center',behavior:'instant'}));if(touch)await page.tap(chip);else await page.click(chip);
   const zoneActions='[data-warehouse-context-action="zone-actions"]';
-  await page.waitForSelector(zoneActions,{visible:true});await page.tap(zoneActions);await page.waitForSelector(menu);
+  await page.waitForSelector(zoneActions,{visible:true});if(touch)await page.tap(zoneActions);else await page.click(zoneActions);await page.waitForSelector(menu);
   for(const value of ['dimensions','buddies','remove'])assert.equal(await page.$eval(action(value),node=>node.disabled),true,'Active zone locks '+value);
   assert.match(await page.$eval(menu,node=>node.innerText),/bonus.*prochain cycle/i);
   await page.click(action('furnish'));await page.waitForSelector(shop);
@@ -189,18 +191,36 @@ try {
   await page.$eval(choose,node=>node.scrollIntoView({block:'center',behavior:'instant'}));await page.click(choose);
   const target='[data-warehouse-build-target="starter"]';await page.waitForSelector(target);
   assert.match(await page.$eval(target,node=>node.textContent),/prochain cycle/i);
-  await page.$eval(target,node=>node.scrollIntoView({block:'center',behavior:'instant'}));await page.click(target);
+  await page.focus(target);await page.keyboard.press('Enter');
+  await page.waitForSelector('[data-warehouse-plan-review]',{visible:true});
   await settle();await noMutation();
-  const save=await page.waitForFunction(()=>[...document.querySelectorAll('[data-warehouse-action="save"]')].find(node=>node.checkVisibility()&&!node.disabled)||false);
+  const save=()=>page.waitForFunction(()=>[...document.querySelectorAll('[data-warehouse-action="save"]')].find(node=>node.checkVisibility()&&!node.disabled)||false);
+  const confirm=async()=>{const control=await save();await control.asElement().click();await control.dispose();};
   assert.match(await page.$eval('body',node=>node.innerText),/bonus.*prochain cycle/i);
-  await save.asElement().click();await save.dispose();
+  if(stale){
+    await page.evaluate(()=>{window.__snapshot.revision++;});
+    await confirm();
+    await page.waitForSelector('[data-warehouse-reconcile]',{visible:true});
+    assert.equal(await page.evaluate(()=>window.__snapshot.cashCents),initial.cashCents);
+    assert.deepEqual(await page.evaluate(()=>window.__snapshot.state.zones),initial.state.zones);
+    assert(await page.$$eval('[data-warehouse-action="save"]',buttons=>buttons.filter(node=>node.checkVisibility()).every(node=>node.disabled)));
+    return {width,trueRevisionConflict:true,reloadOffered:true,noDebit:true};
+  }
+  await page.evaluate(()=>{window.__rejectZoneOnce=true;});
+  await confirm();
+  await page.waitForSelector('[data-warehouse-plan-error]',{visible:true});
+  assert.match(await page.$eval('[data-warehouse-plan-error]',node=>node.innerText),/en culture/i);
+  assert.equal(await page.$('[data-warehouse-reconcile]'),null);
+  assert.equal(await page.evaluate(()=>window.__snapshot.cashCents),initial.cashCents);
+  await confirm();
   await page.waitForFunction(()=>window.__snapshot.revision===2);
   const saved=await page.evaluate(()=>({snapshot:window.__snapshot,requests:window.__requests}));
   assert.deepEqual(saved.snapshot.activeRuns,initial.activeRuns);
   assert.equal(saved.snapshot.state.zones.find(zone=>zone.id==='starter').lightingCode,'SIM-LIGHT-02');
   assert.deepEqual(saved.snapshot.state.zones.find(zone=>zone.id==='second'),initial.state.zones.find(zone=>zone.id==='second'));
-  assert.equal(saved.requests.length,1);assert(saved.requests[0].expectedCostCents>0);
-  return {zoneId:'starter',priceCents:saved.requests[0].expectedCostCents,activeRunUnchanged:true};
+  assert.equal(saved.requests.length,2);assert(saved.requests[1].expectedCostCents>0);
+  assert.equal(saved.snapshot.cashCents,initial.cashCents-saved.requests[1].expectedCostCents);
+  return {width,zoneId:'starter',priceCents:saved.requests[1].expectedCostCents,activeRunUnchanged:true,oneDebit:true,noReloadForZoneRejection:true};
  });
  const openRemoval=async()=>{await openMenu('starter',true);await page.click(action('remove'));await page.waitForSelector(removal);await page.waitForFunction(()=>window.__removalQuotes.length===1);await page.waitForFunction(()=>document.querySelector('[data-warehouse-remove-confirm]')?.disabled===false);await settle();};
  const resell=async value=>{const selector=removal+' input[type="radio"]';assert.equal(await page.$$eval(selector,nodes=>nodes.length),2,'Explicit keep/resale choices');const handles=await page.$$(selector);await handles[value?1:0].click();await settle();};

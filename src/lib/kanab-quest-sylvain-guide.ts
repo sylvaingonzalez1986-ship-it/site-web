@@ -57,7 +57,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   supplies: {
     title: "Vérifier les stocks avant le semis",
     instruction: "Vérifie le devis du semis. Ajouter des doses est facultatif.",
-    body: "Dans le récapitulatif du semis, ouvre « Doses avant le semis ». Regarde les quantités et les charges prévues. Tu peux semer sans intrants ; tes soins restent accessibles pendant la culture.",
+    body: "Dans le récapitulatif du semis, ouvre « Détails de préparation » pour voir les quantités. Les charges prévues sont à côté du bouton de semis. Tu peux semer sans intrants ; tes soins restent accessibles pendant la culture.",
     action: "Repérer le récapitulatif", targets: ["supplies", "supplies-open", "prepare-buddie", "prepare-open"], destination: CAMPAIGN,
   },
   launch: {

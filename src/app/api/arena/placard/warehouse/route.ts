@@ -9,7 +9,7 @@ const MAX_BODY_BYTES = 300_000;
 const noStore = { "Cache-Control": "no-store" };
 
 function failure(error: unknown) {
-  if (error instanceof KqWarehouseError) return NextResponse.json({ error: error.message }, { status: error.status, headers: noStore });
+  if (error instanceof KqWarehouseError) return NextResponse.json({ error: error.message, ...(error.requiresPlanReload ? { requiresPlanReload: true } : {}) }, { status: error.status, headers: noStore });
   return NextResponse.json({ error: "Entrepôt momentanément indisponible." }, { status: 500, headers: noStore });
 }
 

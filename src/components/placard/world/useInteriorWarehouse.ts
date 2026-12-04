@@ -221,7 +221,7 @@ export function useInteriorWarehouse(enabled: boolean, suspended: boolean) {
       const result = await response.json();
       if (!response.ok) {
         definiteRejection = response.status >= 400 && response.status < 500 && response.status !== 408;
-        if (alive.current) { setConflict(response.status === 409); setUncertain(!definiteRejection); }
+        if (alive.current) { setConflict(response.status === 409 && result?.requiresPlanReload === true); setUncertain(!definiteRejection); }
         throw new Error(typeof result?.error === "string" ? result.error : "Aménagement refusé.");
       }
       if (!validSnapshot(result) || result.revision <= body.expectedRevision) throw new Error("Reçu incomplet. Vérifie le plan enregistré avant une autre modification.");

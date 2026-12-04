@@ -36,7 +36,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const MAX_INTEGER = 2_147_483_647;
 
 export class KqWarehouseError extends Error {
-  constructor(message: string, public readonly status: number = 400) { super(message); }
+  constructor(message: string, public readonly status: number = 400, public readonly requiresPlanReload = false) { super(message); }
 }
 
 export type KqWarehouseReceipt = {
@@ -98,6 +98,11 @@ function assertUuid(value: unknown): asserts value is string {
   if (typeof value !== "string" || !UUID.test(value)) throw new KqWarehouseError("Identifiant d’entrepôt invalide.");
 }
 
+const PLAN_RELOAD_REASONS = new Set([
+  "warehouse_revision_changed", "warehouse_floor_changed", "warehouse_price_changed",
+  "warehouse_condition_required", "warehouse_condition_changed", "warehouse_condition_inventory",
+]);
+
 function databaseError(message: string): never {
   const workError = getKqPlayerWorkErrorMessage(message);
   if (workError) throw new KqWarehouseError(workError, 409);
@@ -143,7 +148,7 @@ function databaseError(message: string): never {
     ["warehouse_legacy_equipment_archived", "L’ancien matériel est archivé. Utilise les trois pièces du nouvel entrepôt.", 409],
   ];
   const failure = failures.find(([code]) => message.includes(code));
-  if (failure) throw new KqWarehouseError(failure[1], failure[2]);
+  if (failure) throw new KqWarehouseError(failure[1], failure[2], PLAN_RELOAD_REASONS.has(failure[0]));
   throw new Error(`[supabase:warehouse] ${message}`);
 }
 
@@ -429,8 +434,12 @@ export async function saveKqWarehouseLayout(input: {
         || !productionStaff.state?.production?.facility || productionStaff.state.production.lots.length || productionStaff.state.production.jobs.length) databaseError("staff_production_equipment_busy");
     }
   }
-  for (const run of current.activeRuns ?? []) {
-    const before = current.state.zones.find(zone => zone.id === run.zoneId);
+  // The loaded JSONB plan and a client draft can encode identical zone fields
+  // in different key orders. Canonicalize both sides before comparing identities.
+  const occupiedRuns = current.activeRuns ?? [];
+  const installedZones = occupiedRuns.length ? cleanState(current.state).zones : [];
+  for (const run of occupiedRuns) {
+    const before = installedZones.find(zone => zone.id === run.zoneId);
     const after = candidate.zones.find(zone => zone.id === run.zoneId);
     // A planted lot uses its immutable launch snapshot, not the current layout.
     if (!run.zoneId || !before || !after

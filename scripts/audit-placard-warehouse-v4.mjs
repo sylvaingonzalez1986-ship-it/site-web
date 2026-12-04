@@ -131,8 +131,9 @@ const modules = {
       if(window.__failOnce){window.__failOnce=false;throw Error('Connexion interrompue. Réessaie.');}
       if(window.__receipts[body.requestKey])return Response.json(window.__receipts[body.requestKey]);
       const snapshot=window.__snapshot;
-      if((snapshot.activeRun&&!snapshot.activeRuns)||body.expectedRevision!==snapshot.revision)return Response.json({error:'Plan modifié. Actualise.'},{status:409});
-      const zoneIdentity=zone=>zone&&Object.fromEntries(Object.entries(zone).filter(([field])=>!['lightingCode','airCode','optionCodes'].includes(field)));
+      if(body.expectedRevision!==snapshot.revision)return Response.json({error:'Plan modifié. Actualise.',requiresPlanReload:true},{status:409});
+      if(snapshot.activeRun&&!snapshot.activeRuns||window.__rejectZoneOnce){window.__rejectZoneOnce=false;return Response.json({error:'Cette zone est en culture.'},{status:409});}
+      const zoneIdentity=zone=>zone&&Object.fromEntries(Object.entries(zone).filter(([field])=>!['lightingCode','airCode','optionCodes'].includes(field)).sort(([a],[b])=>a.localeCompare(b)));
       if(snapshot.activeRuns?.some(run=>JSON.stringify(zoneIdentity(snapshot.state.zones.find(zone=>zone.id===run.zoneId)))!==JSON.stringify(zoneIdentity(body.state.zones.find(zone=>zone.id===run.zoneId)))))return Response.json({error:'Cette zone est en culture.'},{status:409});
       const quote=getKqWarehouseQuote(body.state,snapshot.state);
       if(quote.totalCostCents!==body.expectedCostCents||quote.totalCostCents>snapshot.cashCents)return Response.json({error:'Devis invalide.'},{status:400});

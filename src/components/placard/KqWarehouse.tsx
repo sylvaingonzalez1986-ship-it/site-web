@@ -522,8 +522,8 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     try {
       const response = await api.request("/api/arena/placard/warehouse", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: attempt.body, signal: AbortSignal.timeout(20_000) });
       rejected = !response.ok && response.status >= 400 && response.status < 500 && response.status !== 408;
-      conflict = response.status === 409;
       const result = await response.json();
+      conflict = response.status === 409 && result?.requiresPlanReload === true;
       if (!response.ok) throw new Error(result.error || "Cet aménagement n’a pas pu être enregistré.");
       if (!isKqWarehouseState(result.state) || !Number.isSafeInteger(result.revision) || result.revision <= snapshot.revision || !Number.isSafeInteger(result.cashCents) || result.cashCents < 0 || result.productionReservation !== undefined && !isKqProductionReservation(result.productionReservation)) throw new Error("Le reçu est incomplet. Réessaie la même confirmation pour vérifier son résultat.");
       if (mounted.current) {
@@ -1288,7 +1288,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     {planSaveError && planSaveError.draft === draft && <p className={styles.error} role="alert" data-warehouse-plan-error>{planSaveError.message}</p>}
     {affectsNextCycle && <p role="status">Installe le matériel maintenant. Ses bonus s’appliqueront au prochain cycle de chaque zone concernée.</p>}
     {saveOutcome === "unknown" && <p role="status">La réponse est incertaine. Réessaie la même confirmation pour vérifier si le plan a été enregistré. L’aperçu reste verrouillé jusque-là.</p>}
-    {saveOutcome === "conflict" && <div><p role="alert">Le plan enregistré a changé. Ton aperçu est conservé ; recharge le plan actuel avant de continuer.</p><button type="button" className={styles.secondary} data-warehouse-reconcile disabled={pending} onClick={() => setReloadPlanOpen(true)}>Recharger le plan enregistré</button></div>}
+    {saveOutcome === "conflict" && <div><p role="alert">Le plan ou le devis a changé. Recharge le plan enregistré avant de confirmer à nouveau.</p><button type="button" className={styles.secondary} data-warehouse-reconcile disabled={pending} onClick={() => setReloadPlanOpen(true)}>Recharger le plan enregistré</button></div>}
     {productionEquipmentChanged && <div data-production-equipment-review>
       <p>Le matériel choisi s’appliquera automatiquement aux prochains cycles autonomes.</p>
       {productionInstallationBlocked && <><p role="status">{reservation?.equipmentEditable === false ? "Des lots ou tâches utilisent encore le circuit. Suspends les nouveaux cycles dans Personnel, puis laisse terminer et vendre les lots avant d’installer le matériel." : "La disponibilité du circuit doit être vérifiée avant l’installation."} Ton choix reste dans le devis.</p>

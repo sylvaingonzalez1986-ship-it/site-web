@@ -22,7 +22,11 @@ import { KqAllocationBar, KqBarChart, KqProgressMeter } from "./KqVisuals";
 const kwh = (wattHours: number) => `${(wattHours / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kWh`;
 const finiteNonNegative = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
-export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, lockedQuote, lockedTents, lockedScope, lockedWarehouse, runId, zoneId, campaign = false, campaignMembers, campaignZoneCount, productionUnits = 1, disabled = false }: {
+export type KqSowingBudget =
+  | { status: "loading" | "unavailable" }
+  | { status: "ready"; totalCents: number };
+
+export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSowingBudgetChange, lockedQuote, lockedTents, lockedScope, lockedWarehouse, runId, zoneId, campaign = false, campaignMembers, campaignZoneCount, productionUnits = 1, disabled = false }: {
   campaign?: boolean;
   campaignMembers?: KqCampaignMember[];
   campaignZoneCount?: number;
@@ -32,6 +36,7 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, locke
   selectedMode?: KqEnergyMode;
   onModeChange?: (mode: KqEnergyMode) => void;
   onQuoteChange?: (quote: KqEnergyQuote | null) => void;
+  onSowingBudgetChange?: (budget: KqSowingBudget) => void;
   lockedQuote?: KqEnergyQuote;
   lockedTents?: KqTentEquipmentProfile[];
   lockedScope?: "tent" | "installation" | "building";
@@ -126,7 +131,16 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, locke
   const wearCostCents = wearPreviews.reduce((sum, item) => sum + item.wearCostCents, 0);
   const brokenEquipment = wearProfiles.flatMap(tent => tent.equippedCodes.filter(code => tent.cultureWear[code]?.due).map(code => scopedEquipmentName(tent.destination, code)));
   const fallbackEquipment = wearProfiles.flatMap(tent => tent.cultureOperationalCodes.filter(code => !tent.equippedCodes.includes(code)).map(code => scopedEquipmentName(tent.destination, code)));
-  useEffect(() => { onQuoteChange?.(error || campaignQuoteIncomplete || campaign && !recordedCampaign && loading ? null : quote ?? null); }, [quote, error, campaignQuoteIncomplete, campaign, recordedCampaign, loading, onQuoteChange]);
+  const sowingCost = warehouse?.operatingCostCents;
+  const sowingConsumables = warehouse?.consumablesCostCents;
+  const sowingBudgetReady = !!quote && finiteNonNegative(sowingCost)
+    && finiteNonNegative(sowingConsumables) && sowingCost === quote.totalCents + sowingConsumables;
+  useEffect(() => {
+    onQuoteChange?.(error || campaignQuoteIncomplete || campaign && !recordedCampaign && loading
+      || onSowingBudgetChange && (loading || !sowingBudgetReady) ? null : quote ?? null);
+    onSowingBudgetChange?.(loading ? { status: "loading" } : error || !sowingBudgetReady || sowingCost === undefined
+      ? { status: "unavailable" } : { status: "ready", totalCents: sowingCost });
+  }, [quote, error, campaignQuoteIncomplete, campaign, recordedCampaign, loading, onQuoteChange, onSowingBudgetChange, sowingBudgetReady, sowingCost]);
   const invoice = snapshot?.invoices?.find((item) => item.runId === runId);
   const supplierInvoice = lockedQuote ? snapshot?.supplierInvoices?.find(item => item.runId === runId)
     ?? (snapshot?.supplierInvoice && snapshot.supplierInvoice.runId === runId ? snapshot.supplierInvoice : null) : null;

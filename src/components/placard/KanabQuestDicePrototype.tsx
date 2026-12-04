@@ -8,7 +8,8 @@ import { navigateAfterOverlays } from "@/lib/overlay-history";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { useGameViewport } from "@/hooks/useGameViewport";
 import { getKqProductionUnits } from "@/lib/kanab-quest-production";
-import { KqEnergyPanel } from "./KqEnergyPanel";
+import { KqEnergyPanel, type KqSowingBudget } from "./KqEnergyPanel";
+import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KqBuddieCarousel } from "./KqBuddieCarousel";
 import { KqCultureOverview, getKqCultureOverviewCount } from "./KqCultureOverview";
 import { KqCultureZoneWater } from "./KqCultureZoneWater";
@@ -57,7 +58,7 @@ import Image from "next/image";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import Link from "@/components/navigation/NavigationLink";
-import { ArrowRight, Banknote, CalendarDays, Check, ChevronDown, CircleHelp, Dices, Flame, Layers3, Leaf, RotateCcw, Scale, ShoppingBag, Sparkles, Star, Swords, Target, Trophy, X, Zap } from "lucide-react";
+import { ArrowRight, Banknote, CalendarDays, Check, ChevronDown, CircleHelp, Dices, Flame, Layers3, Leaf, RotateCcw, Scale, ShoppingBag, Sparkles, Sprout, Star, Swords, Target, Trophy, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { playKqDiceAnimation } from "@/lib/kanab-quest-dice-animation";
 import {
@@ -112,6 +113,7 @@ import { applyKqBattleToRanking, createKqRankProfile, getKqLocalLeaderboard, get
 import { createLocalKqRepository, type KqBurnReceipt, type KqFavoriteDeck, type KqRepository } from "@/lib/kanab-quest-repository";
 import { KQ_HERITAGE_CARDS, type KqHeritageCard } from "@/lib/kanab-quest-heritage";
 import { getKqCardArtwork } from "@/lib/kanab-quest-artwork";
+import { getBuddieArtwork } from "@/lib/buddie-artwork";
 import { getKqSituationArtwork } from "@/lib/kanab-quest-situation-artwork";
 import { getKqOutcomeArtwork, KQ_OUTCOME_LABELS } from "@/lib/kanab-quest-outcome-artwork";
 import { getKqFeedbackTone } from "@/lib/kanab-quest-feedback";
@@ -702,6 +704,7 @@ function KqGameSession({
   const [remoteBurnsEnabled, setRemoteBurnsEnabled] = useState(isPlayerMode);
   const [energyMode, setEnergyMode] = useState<KqEnergyMode>("balanced");
   const [energyEstimate, setEnergyEstimate] = useState<KqEnergyQuote | null>(null);
+  const [sowingBudget, setSowingBudget] = useState<KqSowingBudget>({ status: "loading" });
   const [remoteRunId, setRemoteRunId] = useState<string | null>(null);
   const cultureWorkEnabled = isPlayerMode && !practiceSession && remoteBurnsEnabled;
   const cultureWork = useKqCultureWorkQuote({ enabled: cultureWorkEnabled, runId: remoteRunId, stageIndex: state.stageIndex, phase: state.phase, request: remoteRequest });
@@ -2622,6 +2625,7 @@ function KqGameSession({
     const ownedBotteCount = KQ_ACTIVE_CARDS.filter((card) => (activeInventory[card.code] ?? 0) > 0).length;
     const totalBotteCopies = KQ_ACTIVE_CARDS.reduce((sum, card) => sum + (activeInventory[card.code] ?? 0), 0);
     const seedMember = individualLaunch ? launchParticipants[0] : undefined;
+    const seedArtwork = seedMember ? getBuddieArtwork(seedMember.buddieCode, getKqCardArtwork(seedMember.buddieCode) ?? "") : "";
     const seedLabel = seedMember && [
       getKqZoneIdentity(seedMember.warehouse.sourceState, seedMember.zoneId)?.label ?? seedMember.zoneId,
       KQ_BUDDIES.find(buddie => buddie.code === seedMember.buddieCode)?.name ?? seedMember.buddieCode,
@@ -2773,7 +2777,7 @@ function KqGameSession({
             {individualLaunch && launchParticipants[0] && <KqBuddieCultivationStats code={preparationBuddie} context={plantedOn ? getKqBuddieSelectionContext(
               launchParticipants[0].warehouse.sourceState, launchParticipants[0].zoneId, plantedOn, getKqZoneIdentity(launchParticipants[0].warehouse.sourceState, launchParticipants[0].zoneId)?.label ?? "Zone sélectionnée",
             ) : undefined} />}
-            <button type="button" data-culture-start-review data-sylvain-target="supplies-open" disabled={Boolean(buddieStartBlockReason) || remoteAction !== null || careBusy || contractBusy} onClick={() => { setEnergyEstimate(null); setPendingStart(true); }}>{remoteAction !== null || careBusy || contractBusy ? "Action en cours…" : individualLaunch ? "Voir le devis" : isPlayerMode ? "Vérifier et lancer" : "Lancer ma culture"}<ArrowRight size={20} aria-hidden="true" /></button>
+            <button type="button" data-culture-start-review data-sylvain-target="supplies-open" disabled={Boolean(buddieStartBlockReason) || remoteAction !== null || careBusy || contractBusy} onClick={() => { setEnergyEstimate(null); setSowingBudget({ status: "loading" }); setPendingStart(true); }}>{remoteAction !== null || careBusy || contractBusy ? "Action en cours…" : individualLaunch ? "Voir le devis" : isPlayerMode ? "Vérifier et lancer" : "Lancer ma culture"}<ArrowRight size={20} aria-hidden="true" /></button>
             <details><summary>Comment se déroule une étape ?</summary><KqHelpDashboard>
               <KqHelpSteps art="help-culture" steps={[
                 { label: "Lire la situation", detail: "Carte ou soin facultatif.", art: "help-plan" },
@@ -2908,30 +2912,59 @@ function KqGameSession({
         </div><button type="button" className={styles.primaryButton} onClick={closeOnboarding}>C’est parti · préparer mon atelier</button></section></div> : null}
           {pendingStart ? <AppDialog open onClose={() => setPendingStart(false)}
             title={<span id="culture-system-burn-title">{individualLaunch ? "Semer ce lot ?" : isPlayerMode ? "Lancer mes cultures ?" : "Commencer la culture ?"}</span>}
-            labelledBy="culture-system-burn-title" className={styles.verdictDialog} bodyClassName={styles.startConfirm}>
+            labelledBy="culture-system-burn-title" className={styles.verdictDialog} bodyClassName={styles.startConfirm}
+            dialogProps={individualLaunch ? { "data-sowing-confirmation": true } : undefined}
+            footer={individualLaunch ? <div className={styles.sowingFooter}>
+              <div className={styles.sowingCost} aria-live="polite">
+                <span>Énergie + fournitures</span>
+                {sowingBudget.status === "ready" && energyEstimate?.mode === energyMode
+                  ? <><strong data-sowing-budget>{formatKqCash(sowingBudget.totalCents)}</strong><small>Pas de débit au semis</small></>
+                  : <strong>{sowingBudget.status === "unavailable" ? "Devis indisponible" : "Calcul…"}</strong>}
+              </div>
+              <button type="button" disabled={remoteAction !== null || careBusy || contractBusy || Boolean(buddieStartBlockReason)
+                || (!practiceSession && !preparationKey) || sowingBudget.status !== "ready" || !energyEstimate || energyEstimate.mode !== energyMode}
+                data-culture-confirm-start data-sylvain-target="launch" onClick={() => void startSelectedGame()}>
+                <Sprout size={18} aria-hidden="true" />{remoteAction === "start" ? "Semis en cours…" : "Semer le lot"}
+              </button>
+            </div> : undefined}>
             {isPlayerMode && !practiceSession && <div data-farm-guide-host />}
             {practiceSession ? <p className={styles.startTrialNotice}>Essai · cartes et budget fictifs</p> : null}
-            {isPlayerMode && launchParticipants.length > 0 ? <p className={styles.startScope} data-culture-launch-scope>{seedLabel && <strong>{seedLabel} · </strong>}<strong>{launchParticipants.length} Buddie{launchParticipants.length > 1 ? "s" : ""} · {getKqCampaignTotals(launchParticipants).areaM2.toLocaleString("fr-FR")} m²</strong></p> : null}
-            {playerPresentation ? <KqEnergyPanel zoneId={launchZone} campaign={isPlayerMode && !individualLaunch} campaignZoneCount={launchParticipants.length} disabled={(remoteAction !== null || careBusy)} selectedMode={energyMode} onModeChange={setEnergyMode} onQuoteChange={setEnergyEstimate} /> : null}
-            {individualLaunch && <KqWarehouseLaunchSupplies members={launchParticipants} onReady={setPreparationKey} />}
-            {isPlayerMode && launchParticipants.length > 0 ? <details data-culture-launch-participants><summary>{individualLaunch ? "Buddie et zone" : "Buddies et zones"}</summary>
-              <ul className={styles.startParticipants}>{launchParticipants.map(member => <li key={member.zoneId}>
-                <strong>{KQ_BUDDIES.find(buddie => buddie.code === member.buddieCode)?.name ?? member.buddieCode}</strong>
-                <span>{getKqZoneIdentity(member.warehouse.sourceState, member.zoneId)?.label ?? member.warehouse.zones[0]?.name ?? "Zone"} · {member.warehouse.activeAreaM2.toLocaleString("fr-FR")} m²</span>
-              </li>)}</ul>
-              <p>{individualLaunch ? "Le profil du Buddie et la zone sont enregistrés au semis." : "Les Buddies partagent les mêmes étapes et les mêmes cartes."}</p>
-            </details> : null}
-            <p>Sol vivant inclus. <strong>Aucune carte consommée au départ.</strong></p>
-            {playerPresentation ? <p data-culture-timing>{practiceSession
-              ? "Dans ta partie personnelle : 6 heures réelles d’affinage après la récolte, avant le jury et la vente."
-              : "Après la récolte : 6 heures réelles d’affinage avant le jury et la vente, même hors connexion."}</p> : null}
-            <details data-culture-launch-cards><summary>Cartes et déroulement</summary><KqHelpDashboard>
-              <KqHelpGrid art="collection" items={[
-                { label: "Dans ton deck", value: `${selectedCards.length} cartes choisies`, detail: "Disponibles pendant la culture." },
-                { label: "Copies consommées", value: "Seulement celles jouées" },
-              ]} />
-              <KqHelpNote>{individualLaunch ? "Les rendez-vous de dés s’ouvrent au fil du cycle." : "Avance à ton rythme, étape par étape."}</KqHelpNote>
-            </KqHelpDashboard></details>
+            {individualLaunch ? <>
+              {seedMember && <div className={styles.sowingIdentity} data-culture-launch-scope>
+                <span className={styles.sowingCard} aria-hidden="true">{seedArtwork ? <CardArtwork code={seedMember.buddieCode} name={preparationBuddie} imageUrl={seedArtwork} /> : <Sprout size={24} />}</span>
+                <div><strong>{KQ_BUDDIES.find(buddie => buddie.code === seedMember.buddieCode)?.name ?? seedMember.buddieCode}</strong>
+                  <span>{getKqZoneIdentity(seedMember.warehouse.sourceState, seedMember.zoneId)?.label ?? seedMember.warehouse.zones[0]?.name ?? "Zone"} · {seedMember.warehouse.activeAreaM2.toLocaleString("fr-FR")} m²</span>
+                </div>
+              </div>}
+              <KqWarehouseLaunchSupplies members={launchParticipants} onReady={setPreparationKey} />
+              <details className={styles.sowingCharges} data-sowing-charges>
+                <summary>Charges et échéances <ChevronDown size={16} aria-hidden="true" /></summary>
+                <KqEnergyPanel zoneId={launchZone} disabled={remoteAction !== null || careBusy}
+                  selectedMode={energyMode} onModeChange={setEnergyMode} onQuoteChange={setEnergyEstimate} onSowingBudgetChange={setSowingBudget} />
+              </details>
+              {sowingBudget.status === "unavailable" && <p className={styles.modalNotice} role="status">Ouvre « Charges et échéances » pour actualiser le devis.</p>}
+            </> : <>
+              {isPlayerMode && launchParticipants.length > 0 ? <p className={styles.startScope} data-culture-launch-scope>{seedLabel && <strong>{seedLabel} · </strong>}<strong>{launchParticipants.length} Buddie{launchParticipants.length > 1 ? "s" : ""} · {getKqCampaignTotals(launchParticipants).areaM2.toLocaleString("fr-FR")} m²</strong></p> : null}
+              {playerPresentation ? <KqEnergyPanel zoneId={launchZone} campaign={isPlayerMode} campaignZoneCount={launchParticipants.length} disabled={(remoteAction !== null || careBusy)} selectedMode={energyMode} onModeChange={setEnergyMode} onQuoteChange={setEnergyEstimate} /> : null}
+              {isPlayerMode && launchParticipants.length > 0 ? <details data-culture-launch-participants><summary>Buddies et zones</summary>
+                <ul className={styles.startParticipants}>{launchParticipants.map(member => <li key={member.zoneId}>
+                  <strong>{KQ_BUDDIES.find(buddie => buddie.code === member.buddieCode)?.name ?? member.buddieCode}</strong>
+                  <span>{getKqZoneIdentity(member.warehouse.sourceState, member.zoneId)?.label ?? member.warehouse.zones[0]?.name ?? "Zone"} · {member.warehouse.activeAreaM2.toLocaleString("fr-FR")} m²</span>
+                </li>)}</ul>
+                <p>Les Buddies partagent les mêmes étapes et les mêmes cartes.</p>
+              </details> : null}
+              <p>Sol vivant inclus. <strong>Aucune carte consommée au départ.</strong></p>
+              {playerPresentation ? <p data-culture-timing>{practiceSession
+                ? "Dans ta partie personnelle : 6 heures réelles d’affinage après la récolte, avant le jury et la vente."
+                : "Après la récolte : 6 heures réelles d’affinage avant le jury et la vente, même hors connexion."}</p> : null}
+              <details data-culture-launch-cards><summary>Cartes et déroulement</summary><KqHelpDashboard>
+                <KqHelpGrid art="collection" items={[
+                  { label: "Dans ton deck", value: `${selectedCards.length} cartes choisies`, detail: "Disponibles pendant la culture." },
+                  { label: "Copies consommées", value: "Seulement celles jouées" },
+                ]} />
+                <KqHelpNote>Avance à ton rythme, étape par étape.</KqHelpNote>
+              </KqHelpDashboard></details>
+            </>}
             {buddieStartBlockReason || remoteNotice ? <p className={styles.modalNotice} role="status" data-sylvain-launch-reason>{buddieStartBlockReason || remoteNotice}</p> : null}
             {isPlayerMode && remoteNotice && remoteAction === null ? <button type="button" className={styles.startRecovery} data-culture-refresh-preparation data-sylvain-target="launch-refresh" disabled={careBusy || contractBusy} onClick={() => {
               setPendingStart(false);
@@ -2939,11 +2972,11 @@ function KqGameSession({
               setEnergyEstimate(null);
               setCollectionRefreshNonce(value => value + 1);
             }}>Actualiser la préparation</button> : null}
-            <div className={styles.startConfirmActions}>
+            {!individualLaunch && <div className={styles.startConfirmActions}>
               <button type="button" onClick={() => setPendingStart(false)}>{remoteAction === "start" ? "Fermer" : "Annuler"}</button>
               <button type="button" disabled={(remoteAction !== null || careBusy) || Boolean(buddieStartBlockReason) || (isPlayerMode && !practiceSession && !preparationKey) || (playerPresentation && (!energyEstimate || energyEstimate.mode !== energyMode))}
-                data-culture-confirm-start data-sylvain-target="launch" onClick={() => void startSelectedGame()}>{remoteAction === "start" ? "Confirmation…" : individualLaunch ? "Semer ce lot" : isPlayerMode ? "Lancer mes cultures" : "Commencer"}<ArrowRight size={18} aria-hidden="true" /></button>
-            </div>
+                data-culture-confirm-start data-sylvain-target="launch" onClick={() => void startSelectedGame()}>{remoteAction === "start" ? "Confirmation…" : isPlayerMode ? "Lancer mes cultures" : "Commencer"}<ArrowRight size={18} aria-hidden="true" /></button>
+            </div>}
           </AppDialog> : null}
           {pendingRandomQueueFlowerId ? <AppDialog open onClose={() => { juryPresentation.current = false; setPendingRandomQueueFlowerId(null); }} title="Le jury" labelledBy="random-queue-title" className={styles.verdictDialog} bodyClassName={styles.burnConfirm}><Swords /><span>{practiceSession ? "Duel classé d’essai" : "Duel aléatoire · classé"}</span><h2 id="random-queue-title">Entrer dans le duel classé ?</h2><p data-jury-confirm-flower={pendingRandomQueueFlowerId}>{officialFlowers.find(flower => flower.id === pendingRandomQueueFlowerId)?.varietyName} · Fleur {pendingRandomQueueFlowerId.slice(0, 8)}</p><p>Une Fleur d’un autre joueur est tirée au hasard, quelle que soit sa qualité. Tu peux retirer la tienne pendant l’attente. Dès qu’un adversaire est trouvé, le verdict est automatique et les deux Fleurs d’Arène sont définitivement consommées.</p><p data-jury-stock-consequence>Ton stock récolté{practiceSession ? " dans cet essai" : ""} est conservé. Le verdict ouvre ses possibilités de vente ; la Fleur d’Arène ne pourra plus servir en duel.</p><small>Gain garanti au verdict : {KQ_REWARD_BALANCE.pvp.directSeasonPoints.min} à {KQ_REWARD_BALANCE.pvp.directSeasonPoints.max} points de saison directs et {KQ_REWARD_BALANCE.pvp.arenaExperience.min} à {KQ_REWARD_BALANCE.pvp.arenaExperience.max} EXP. Le gagnant reçoit {KQ_REWARD_BALANCE.pvp.winnerCardCount} cartes Botte du Chanvrier.</small>{remoteNotice ? <small className={styles.modalNotice}>{remoteNotice}</small> : null}<div><button type="button" onClick={() => { juryPresentation.current = false; setPendingRandomQueueFlowerId(null); }}>{matchmakingLoading ? "Fermer" : "Annuler"}</button><button type="button" className={styles.burnButton} disabled={matchmakingLoading || juryCheckNeeded} onClick={() => void joinRandomBattleQueue(pendingRandomQueueFlowerId)}><Swords /> {matchmakingLoading ? "Recherche…" : "Entrer dans la file"}</button></div>{matchmakingLoading ? <p className={styles.modalNotice}>Tu peux fermer cette fenêtre : l’action soumise au jury continue.</p> : null}{juryCheckNeeded ? juryRecovery : null}</AppDialog> : null}
           {pendingTrainingFlowerId ? <AppDialog open onClose={() => { juryPresentation.current = false; setPendingTrainingFlowerId(null); }} title="Le jury" labelledBy="remote-battle-title" className={styles.verdictDialog} bodyClassName={styles.burnConfirm}><Swords /><span>{practiceSession ? "Entraînement d’essai" : "Entraînement immédiat"}</span><h2 id="remote-battle-title">Évaluer cette Fleur ?</h2><p data-jury-confirm-flower={pendingTrainingFlowerId}>{officialFlowers.find(flower => flower.id === pendingTrainingFlowerId)?.varietyName} · Fleur {pendingTrainingFlowerId.slice(0, 8)}</p><p data-jury-stock-consequence>Ton stock récolté{practiceSession ? " dans cet essai" : ""} est conservé. La Fleur d’Arène sera définitivement consommée : elle ne pourra plus servir en duel.</p><p>Verdict immédiat contre un adversaire automatique tiré au hasard. Le lot pourra ensuite être vendu selon les offres disponibles.</p><small>{KQ_REWARD_BALANCE.training.arenaExperience.min.toLocaleString("fr-FR")} EXP d’Arène · 1 carte si victoire. Sans effet sur ton Elo ni ta série.</small><details><summary>Défis du jour</summary><KqHelpGrid art="missions" items={[{ label: "Défis validés", value: "Points de saison en plus", detail: "Selon les conditions du défi." }]} /></details>{remoteNotice ? <small className={styles.modalNotice}>{remoteNotice}</small> : null}<div><button type="button" onClick={() => { juryPresentation.current = false; setPendingTrainingFlowerId(null); }}>{matchmakingLoading ? "Fermer" : "Annuler"}</button><button type="button" className={styles.burnButton} disabled={matchmakingLoading || juryCheckNeeded} data-culture-confirm-training onClick={() => void confirmRemoteBattle()}><Swords /> {matchmakingLoading ? "Tirage et jury…" : "Lancer l’entraînement"}</button></div>{matchmakingLoading ? <p className={styles.modalNotice}>Tu peux fermer cette fenêtre : l’action soumise au jury continue.</p> : null}{juryCheckNeeded ? juryRecovery : null}</AppDialog> : null}

@@ -9,9 +9,10 @@ vi.mock("@/lib/supabase/kanab-quest-warehouse-backend", () => ({
   getKqWarehouseSnapshot: mocks.snapshot, observeKqWarehouseRoom: mocks.observe, saveKqWarehouseLayout: mocks.save,
   quoteKqWarehouseZoneRemoval: mocks.quote, removeKqWarehouseCultureZone: mocks.remove,
   KqWarehouseError: class extends Error {
-    constructor(message: string, public status = 400) { super(message); }
+    constructor(message: string, public status = 400, public requiresPlanReload = false) { super(message); }
   },
 }));
+import { KqWarehouseError } from "@/lib/supabase/kanab-quest-warehouse-backend";
 import { GET, PATCH, POST } from "./route";
 
 beforeEach(() => {
@@ -78,6 +79,13 @@ describe("warehouse API access", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(mocks.save).toHaveBeenCalledWith({ userId: "authenticated-owner", state, expectedRevision: 1, expectedCostCents: 15, requestKey: "key" });
+  });
+
+  it.each([false, true])("only asks to reload the plan when required (%s)", async requiresPlanReload => {
+    mocks.save.mockRejectedValue(new KqWarehouseError("Modification refusée", 409, requiresPlanReload));
+    const response = await PATCH(new Request("https://example.test/api/arena/placard/warehouse", { method: "PATCH", body: "{}" }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "Modification refusée", ...(requiresPlanReload ? { requiresPlanReload: true } : {}) });
   });
 
   it("bounds the actual received body even when no content length was supplied", async () => {

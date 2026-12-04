@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { ChevronDown, FlaskConical, ShieldCheck } from "lucide-react";
 import type { KqCampaignParticipant } from "@/lib/kanab-quest-campaign";
-import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import { getKqWarehousePreparationEffects } from "@/lib/kanab-quest-warehouse-preparations";
 import { preparationDate, RegisterStatus } from "./KqWarehouseSupplies";
 import { useWarehousePreparations } from "./useWarehousePreparations";
@@ -21,37 +21,36 @@ export function KqWarehouseLaunchSupplies({ members, onReady }: {
   const stockKnown = !!items?.length && items.every(item => [item.availableQuantity, item.reservedQuantity]
     .every(quantity => Number.isSafeInteger(quantity) && quantity >= 0));
   const inStock = items?.filter(item => item.availableQuantity > 0 || item.reservedQuantity > 0 || (item.legacyPassQuantity ?? 0) > 0) ?? [];
+  const member = members[0];
+  const zone = state?.coverage.find(item => item.zoneId === member?.zoneId);
+  const hygieneM2 = zone?.stations.filter(s => s.kind === "hygiene").reduce((sum, s) => sum + s.servedM2, 0) ?? 0;
+  const prevention = quoteKey && state && member ? getKqWarehousePreparationEffects(member.warehouse.activeAreaM2, {
+    used: {}, vacuum: cleaningActive("vacuum"), mop: cleaningActive("mop"), entranceAirlock: state.entranceAirlock, hygieneM2, irrigatedM2: 0,
+  }).preventionPercent : null;
   useEffect(() => { onReady(quoteKey); return () => onReady(null); }, [quoteKey, onReady]);
-  return <section className={styles.panel} aria-label="Préparation des zones" data-launch-supplies>
-    <h3>Préparation au semis</h3><RegisterStatus register={register} />
-    {state && <>
-      <p>Tu peux semer sans intrants. Pendant la culture, ouvre Irrigation &amp; nutrition pour arroser ou préparer un apport.</p>
-      {stockKnown && !register.error ? <details className={styles.sheet} data-sylvain-supplies-ready={quoteKey && members.length > 0 || undefined}>
-        <summary data-sylvain-target="supplies">Doses avant le semis{inStock.length === 0 ? " · aucune dose" : ""}</summary>
-        {inStock.length > 0 && <p>Les soins ciblés et les fournitures de prévention utilisent le stock accessible au semis.</p>}
-        {inStock.length ? <ul className={styles.launchStock}>{inStock.map(item => <li key={item.code}>
+  return <section className={styles.launchChecklist} aria-label="Préparation de la zone" data-launch-supplies>
+    <dl className={styles.launchTiles}>
+      <div><ShieldCheck size={19} aria-hidden="true" /><dt>Protection</dt>
+        <dd>{prevention === null ? "À vérifier" : prevention > 0 ? `Risque −${prevention.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %` : "Aucun bonus"}</dd></div>
+      <div><FlaskConical size={19} aria-hidden="true" /><dt>Intrants</dt><dd>Facultatifs</dd></div>
+    </dl>
+    {(register.busy || register.error) && <RegisterStatus register={register} />}
+    {!register.busy && !register.error && !quoteKey && <p role="status">Préparation à vérifier. <button type="button" onClick={register.refresh}>Actualiser</button></p>}
+    <details className={styles.launchDetails} data-sylvain-supplies-ready={quoteKey && !!member || undefined}>
+      <summary data-sylvain-target="supplies">Détails de préparation <ChevronDown size={16} aria-hidden="true" /></summary>
+      {state && <div>
+        {stockKnown ? inStock.length ? <ul className={styles.launchStock}>{inStock.map(item => <li key={item.code}>
           <strong>{item.name}</strong> · {item.availableQuantity.toLocaleString("fr-FR")} libres · {item.reservedQuantity.toLocaleString("fr-FR")} réservées
           {item.legacyPassQuantity ? ` · ${item.legacyPassQuantity.toLocaleString("fr-FR")} traitement(s) de zone en réserve` : ""}
-        </li>)}</ul> : <p>Aucune dose en stock. Tu peux semer dès que le reste est prêt.</p>}
-      </details> : !register.busy && !register.error ? <p>Les quantités par produit sont indisponibles.</p> : null}
-      {typeof state.entranceAirlock === "boolean" && <p>{state.entranceAirlock ? "Sas installé à la porte sud · toutes les zones sont protégées." : "Aucun sas installé à la porte sud."}</p>}
-      <Link href="/arene/placard?view=workshop&section=irrigation">Ouvrir Irrigation &amp; nutrition</Link>
-      {members.map(member => {
-        const { zoneId } = member;
-        const zone = state.coverage.find(z => z.zoneId === zoneId);
-        const hygieneM2 = zone?.stations.filter(s => s.kind === "hygiene").reduce((sum, s) => sum + s.servedM2, 0) ?? 0;
-        const effects = getKqWarehousePreparationEffects(member.warehouse.activeAreaM2, {
-          used: {},
-          vacuum: cleaningActive("vacuum"), mop: cleaningActive("mop"), entranceAirlock: state.entranceAirlock, hygieneM2, irrigatedM2: 0,
-        });
-        return <section className={styles.sheet} key={zoneId}><h4>{getKqZoneIdentity(member.warehouse.sourceState, zoneId)?.label ?? zoneId} · {member.warehouse.activeAreaM2} m²</h4>
-          <p>Risques d’infection, de ravageurs et de virus au semis · réduction de {effects.preventionPercent.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %.</p>
-          </section>;
-      })}
-      <div>{(["vacuum", "mop"] as const).map(step => {
-        const record = state.cleaning[step];
-        return <p key={step}>{step === "vacuum" ? "Aspiration" : "Lavage"} · {record.expiresAt && cleaningActive(step) ? `valide jusqu’au ${preparationDate(record.expiresAt, state)}` : "sans protection au départ"}</p>;
-      })}</div>
-    </>}
+        </li>)}</ul> : <p>Aucune dose en stock. Tu peux semer sans intrants.</p> : <p>Les quantités par produit sont indisponibles.</p>}
+        {prevention !== null && <p>La protection réduit les risques d’infection, de ravageurs et de virus au semis.</p>}
+        {typeof state.entranceAirlock === "boolean" && <p>Sas à la porte sud : {state.entranceAirlock ? "installé" : "non installé"}.</p>}
+        {(["vacuum", "mop"] as const).map(step => {
+          const record = state.cleaning[step];
+          return <p key={step}>{step === "vacuum" ? "Aspiration" : "Lavage"} · {record.expiresAt && cleaningActive(step) ? `valide jusqu’au ${preparationDate(record.expiresAt, state)}` : "sans protection au départ"}</p>;
+        })}
+        <Link href="/arene/placard?view=workshop&section=irrigation">Ouvrir Irrigation &amp; nutrition</Link>
+      </div>}
+    </details>
   </section>;
 }

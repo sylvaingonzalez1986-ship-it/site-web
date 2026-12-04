@@ -1320,3 +1320,36 @@ dialog.verdictDialog { width: min(480px, calc(100vw - 24px)); background: #fffaf
 .zoneFollowupToggle:focus-visible { outline: 2px solid #82712a; outline-offset: 2px; }
 .turnFollowupLink { margin: 0; font-size: .85rem; }
 .turnFollowupLink button, .zoneFollowup [data-culture-followup-return] { min-block-size: 44px; }
+
+dialog.verdictDialog[data-sowing-confirmation] { background: transparent; }
+.sowingIdentity { display: flex; align-items: center; gap: .75rem; min-inline-size: 0; margin-block-end: .65rem; }
+.sowingIdentity > div { display: grid; min-inline-size: 0; }
+.sowingIdentity strong { font: 900 1.5rem/1.1 var(--font-display), sans-serif; overflow-wrap: anywhere; }
+.sowingIdentity > div > span { color: #35584c; font-weight: 650; }
+.sowingCard { display: block; flex: 0 0 38px; block-size: 53px; }
+.sowingCard > [data-game-card-artwork] { display: block; inline-size: 100%; block-size: 100%; min-block-size: 0; }
+.sowingCard img { object-fit: contain; }
+.startConfirm .sowingCharges > summary { justify-content: space-between; font-weight: 750; }
+.startConfirm .sowingCharges > summary::before { content: none; }
+.sowingCharges[open] > summary svg { transform: rotate(180deg); }
+.sowingFooter { display: flex; gap: .65rem; align-items: center; justify-content: space-between; min-inline-size: 0; }
+.sowingCost { display: grid; min-inline-size: 0; font-size: .78rem; line-height: 1.25; color: #35584c; }
+.sowingCost small { font-size: .75rem; }
+.sowingCost strong { color: #172923; font-size: 1.05rem; overflow-wrap: anywhere; }
+.sowingFooter > button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; flex: 0 1 auto;
+  min-block-size: 46px; padding: .5rem .85rem; font: 750 .875rem/1.15 var(--font-body), sans-serif; cursor: pointer; color: #172923;
+  border: 2px solid transparent; background: transparent; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+  border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.sowingFooter > button svg { flex: 0 0 auto; }
+.sowingFooter > button:disabled { opacity: .58; cursor: not-allowed; }
+.sowingFooter > button:focus-visible { outline: 3px solid #172923; outline-offset: 2px; }
+.startConfirm [data-launch-supplies] details > summary {
+  display: flex; flex-direction: row; justify-content: space-between; align-items: center; text-align: start;
+}
+@media (max-height: 430px) {
+  dialog.verdictDialog[data-sowing-confirmation] > header { min-block-size: 0; padding-block: 4px; }
+  dialog.verdictDialog[data-sowing-confirmation] > footer { padding-block: 6px; }
+  dialog.verdictDialog[data-sowing-confirmation] .startConfirm { padding-block: 6px; }
+  .sowingIdentity { margin-block-end: .4rem; }
+  .sowingCard { flex-basis: 31px; block-size: 45px; }
+}
