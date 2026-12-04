@@ -100,7 +100,7 @@ import {
 } from "@/lib/kanab-quest-game";
 import { createKqFlower, createKqOpponent, getKqJuryProgram, lockKqBattle, resolveKqBattle, type KqBattle } from "@/lib/kanab-quest-battle";
 import { KqCultureCarePanel } from "./KqCultureCarePanel";
-import { getKqCultureFollowup, getKqCultureHealthGauge } from "@/lib/kanab-quest-culture-followup";
+import { getKqCultureFollowup, getKqCultureHealthGauge, getKqCultureVisibleClue } from "@/lib/kanab-quest-culture-followup";
 import { KqCultureRoom } from "./KqCultureRoom";
 import type { KqCareSector } from "@/lib/kanab-quest-care-spatial";
 import { KqCultureRunPicker } from "./KqCultureRunPicker";
@@ -3372,6 +3372,8 @@ function KqGameSession({
   const careZone = zoneContext ?? (careZoneId ? contextPlan?.zones.find(zone => zone.id === careZoneId) : undefined);
   const hasZoneWater = individualLaunch && viewMode === "game" && !state.cultureDead
     && state.stageIndex < 5 && !!careZoneId && !!careRunId && (!state.campaign || !!initialZoneId);
+  const hasFollowupSummary = Boolean(zoneFollowup && followup && zoneHealth && !treatment);
+  const visibleClue = hasFollowupSummary && followup?.action === "Examiner" ? getKqCultureVisibleClue(state.incidentView) : null;
   const showRunVariety = Boolean(cycleView) || (state.campaign?.members.length ?? 1) === 1;
 
   return (
@@ -3394,6 +3396,49 @@ function KqGameSession({
         onReset={!isPlayerMode ? reset : undefined}
       />
 
+      {zoneFollowup && followup && zoneHealth && <section className={`${styles.cultureSheet} ${styles.zoneFollowup}`} data-culture-followup data-culture-at-a-glance data-tone={followup.tone}
+        aria-labelledby={`${followupId}-heading`} hidden={Boolean(treatment)}>
+        <div className={styles.zoneFollowupSummary}>
+          <div className={styles.zoneFollowupHealth}>
+            <h2 id={`${followupId}-heading`}>Santé de la culture</h2>
+            <div className={styles.zoneHealthGauge} data-tone={zoneHealth.tone}>
+              <span className={styles.zoneHealthTrack} data-culture-health role="meter" aria-label="Santé de la culture"
+                aria-valuemin={0} aria-valuemax={100} aria-valuenow={zoneHealth.value} aria-valuetext={zoneHealth.label}>
+                {Array.from({ length: 10 }, (_, index) => <span className={styles.zoneHealthSegment} key={index} aria-hidden="true">
+                  <i style={{ inlineSize: `${Math.min(100, Math.max(0, (zoneHealth.value - index * 10) * 10))}%` }} />
+                </span>)}
+              </span>
+              <span aria-hidden="true">{zoneHealth.label}</span>
+            </div>
+          </div>
+          <button type="button" className={styles.zoneFollowupToggle} data-culture-followup-toggle data-sylvain-target="care"
+            aria-expanded={followupOpen} aria-controls={followupId} disabled={careBusy}
+            onClick={() => setFollowupOpen(open => !open)}>{followupOpen ? "Replier" : followup.action}</button>
+        </div>
+        {(visibleClue || followup.label !== "En forme" && followup.label !== "Vitalité à surveiller") && (
+          <div className={styles.zoneFollowupClue} aria-live="polite">
+            <strong data-culture-followup-status>{followup.label}</strong>
+            {visibleClue && <p data-culture-first-clue>{visibleClue}</p>}
+          </div>
+        )}
+        {diceWaiting ? <div className={styles.zoneFollowupDate} data-culture-dice-waiting>
+          <strong>{diceWaiting.checking ? "Ouverture des dés à confirmer" : diceWaiting.delay ? `Prochain lancer dans ${diceWaiting.delay}` : "Prochain lancer prévu"}</strong>
+          <small>{diceWaiting.stage} · <time dateTime={diceWaiting.opensAt}>{diceWaiting.date}</time> (heure de Paris){diceWaiting.checking ? "" : " · temps réel"}</small>
+        </div> : cycleSceneOpen && cycleDecisionAvailable ? <p className={styles.zoneFollowupDate}>Prochaine action : les dés sont disponibles.</p> : null}
+        <div id={followupId} data-culture-options tabIndex={-1} hidden={!followupOpen} inert={!followupOpen}>
+          <KqCultureCarePanel compact presentation="followup" active={followupOpen && !treatment} state={state} request={remoteRequest}
+            storage={careStorage} runId={remoteRunId} disabled={actionHintsBusy} onStateChange={setState} onBusyChange={setCareBusy}
+            onChooseCareSector={chooseCareSector} onMaintenance={() => requestAnimationFrame(showRoom)} />
+          {remoteRunId && <details className={styles.cultureDisclosure} onToggle={event => {
+            if (event.currentTarget.open) setZoneSuppliesVisited(true);
+          }}><summary>Nutrition et prévention de la zone</summary>
+            {zoneSuppliesVisited && <WarehouseRunSupplies locked={actionHintsBusy} runs={[{ runId: remoteRunId, name: contextZoneIdentity?.label ?? state.varietyName }]} />}
+          </details>}
+          {cycleSceneOpen && <button className={styles.turnOptionsLink} data-culture-followup-return type="button" disabled={careBusy}
+            onClick={returnFromFollowup}>Revenir au lancer</button>}
+        </div>
+      </section>}
+
       {!zoneFollowup && !cycleSceneOpen && !treatment && state.stageIndex < 5 && (
         (state.care?.investigationVersion === 1 && state.care.problems.length > 0)
         || state.incidentView?.observations.some(observation => observation.stage !== "controlled")
@@ -3411,8 +3456,8 @@ function KqGameSession({
 
       {!cycleSceneOpen && <section className={styles.cycleWaiting} data-culture-waiting tabIndex={-1}>
         <div>
-          <KqChapterHeading title={cycleDrying ? "Séchage en cours" : cycleHarvestReady ? "Récolte à organiser" : cycleDecisionAvailable ? "Dés disponibles" : diceWaiting ? diceWaiting.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles" : "Préparer la suite"} compact />
-          {diceWaiting && <div data-culture-dice-waiting>
+          {!(hasFollowupSummary && diceWaiting) && <KqChapterHeading title={cycleDrying ? "Séchage en cours" : cycleHarvestReady ? "Récolte à organiser" : cycleDecisionAvailable ? "Dés disponibles" : diceWaiting ? diceWaiting.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles" : "Préparer la suite"} compact />}
+          {diceWaiting && !hasFollowupSummary && <div data-culture-dice-waiting>
             <p>{diceWaiting.checking
               ? "L’heure prévue est passée. Le jeu doit encore confirmer que les dés sont disponibles."
               : "Il faut laisser passer du temps réel avant de pouvoir lancer les dés."}</p>
@@ -3440,41 +3485,7 @@ function KqGameSession({
         </div>
       </section>}
 
-      {state.cultureCycle && <KqCultureTimeline cycle={state.cultureCycle} serverNowMs={cycleNowMs} businessStartedAt={farmClock?.origin} />}
-      {zoneFollowup && followup && zoneHealth && <section className={`${styles.cultureSheet} ${styles.zoneFollowup}`} data-culture-followup data-tone={followup.tone}
-        aria-labelledby={`${followupId}-heading`} hidden={Boolean(treatment)}>
-        <div className={styles.zoneFollowupSummary}>
-          <div className={styles.zoneFollowupHealth}>
-            <h2 id={`${followupId}-heading`}>Suivi de la zone</h2>
-            <div className={styles.zoneHealthGauge} data-tone={zoneHealth.tone}>
-              <span className={styles.zoneHealthTrack} data-culture-health role="meter" aria-label="Santé de la culture"
-                aria-valuemin={0} aria-valuemax={100} aria-valuenow={zoneHealth.value} aria-valuetext={zoneHealth.label}>
-                {Array.from({ length: 10 }, (_, index) => <span className={styles.zoneHealthSegment} key={index} aria-hidden="true">
-                  <i style={{ inlineSize: `${Math.min(100, Math.max(0, (zoneHealth.value - index * 10) * 10))}%` }} />
-                </span>)}
-              </span>
-              <span aria-hidden="true">{zoneHealth.label}</span>
-            </div>
-            {followup.label !== "En forme" && followup.label !== "Vitalité à surveiller" &&
-              <p data-culture-followup-status aria-live="polite">{followup.label}</p>}
-          </div>
-          <button type="button" className={styles.zoneFollowupToggle} data-culture-followup-toggle data-sylvain-target="care"
-            aria-expanded={followupOpen} aria-controls={followupId} disabled={careBusy}
-            onClick={() => setFollowupOpen(open => !open)}>{followupOpen ? "Replier" : followup.action}</button>
-        </div>
-        <div id={followupId} data-culture-options tabIndex={-1} hidden={!followupOpen} inert={!followupOpen}>
-          <KqCultureCarePanel compact presentation="followup" active={followupOpen && !treatment} state={state} request={remoteRequest}
-            storage={careStorage} runId={remoteRunId} disabled={actionHintsBusy} onStateChange={setState} onBusyChange={setCareBusy}
-            onChooseCareSector={chooseCareSector} onMaintenance={() => requestAnimationFrame(showRoom)} />
-          {remoteRunId && <details className={styles.cultureDisclosure} onToggle={event => {
-            if (event.currentTarget.open) setZoneSuppliesVisited(true);
-          }}><summary>Nutrition et prévention de la zone</summary>
-            {zoneSuppliesVisited && <WarehouseRunSupplies locked={actionHintsBusy} runs={[{ runId: remoteRunId, name: contextZoneIdentity?.label ?? state.varietyName }]} />}
-          </details>}
-          {cycleSceneOpen && <button className={styles.turnOptionsLink} data-culture-followup-return type="button" disabled={careBusy}
-            onClick={returnFromFollowup}>Revenir au lancer</button>}
-        </div>
-      </section>}
+      {state.cultureCycle && <KqCultureTimeline cycle={state.cultureCycle} serverNowMs={cycleNowMs} businessStartedAt={farmClock?.origin} waitingSummaryVisible={Boolean(diceWaiting)} />}
       {cycleView && cultureQueue}
       <KqCultureRoom state={state} initialZoneId={initialZoneId} observe={isPlayerMode} treatment={treatment && { ...treatment, choose: deposit, cancel: cancelCareSelection }} />
       {!treatment && cycleSceneOpen && <nav className={styles.roomShortcuts} aria-label="Actions de culture sur mobile">

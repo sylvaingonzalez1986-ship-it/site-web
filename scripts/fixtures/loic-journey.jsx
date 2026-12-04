@@ -27,7 +27,8 @@ const params = new URLSearchParams(location.search);
 const welcome = params.has('welcome');
 const avatar = params.has('avatar');
 const zoneChoice = params.has('zone-choice');
-const starter = zoneChoice ? getKqWarehouseQuote(proposeFirstWarehousePlan(empty), empty) : null;
+const firstPlan = proposeFirstWarehousePlan(empty);
+const starter = zoneChoice ? getKqWarehouseQuote(params.has('manual-plan') ? { ...empty, zones: firstPlan.zones } : firstPlan, empty) : null;
 if (zoneChoice && !localStorage.getItem(sylvainStorageKey(key))) {
   localStorage.setItem(sylvainStorageKey(key), JSON.stringify({ mode: 'active', completed: ['warehouse', 'install'], skipped: [] }));
 }

@@ -111,3 +111,5 @@
 @media (max-width: 580px) { .overview { grid-template-columns: minmax(0, 1fr); gap: 10px; } .cash { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; } .overviewStatus .barHeader > div { flex-basis: 140px; } .overviewStatus .barHeader small { font-size: .72rem; } }
 @media (max-width: 420px) { .workQuote { grid-template-columns: minmax(0, 1fr); gap: 0; } .workQuote > div { display: flex; } .workQuote dd { text-align: right; } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+.page[data-embedded] { background: transparent; padding-block-start: 12px; }

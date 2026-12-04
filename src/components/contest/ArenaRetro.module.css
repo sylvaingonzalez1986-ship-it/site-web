@@ -45,6 +45,7 @@
   justify-content: center;
   gap: .45rem;
   min-width: 0;
+  max-width: 100%;
   min-height: var(--game-action-height, 44px);
   padding: .5rem .8rem;
   border: 2px solid transparent;
@@ -57,18 +58,27 @@
   font: 800 1rem/1.15 var(--game-control-font-family, var(--font-display)), Impact, sans-serif;
   text-align: center;
   text-transform: uppercase;
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
 }
 .sectionSign svg { flex: none; }
-.sectionSign:is([aria-selected=true], [aria-current=page]) {
+.sectionSign:is([aria-selected=true], [aria-current=page], [aria-pressed=true]) {
   --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
   text-decoration: underline;
   text-underline-offset: .22em;
 }
 @media (hover: hover) {
-  button.sectionSign:not(:disabled):hover {
+  button.sectionSign:not(:disabled, [aria-selected=true], [aria-current=page], [aria-pressed=true]):hover {
     --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp"));
     color: var(--arcade-ink, #172923);
   }
+}
+.sectionSign:focus-visible { outline: 3px solid #00685e; outline-offset: 3px; }
+.sectionSign:disabled { opacity: .6; cursor: not-allowed; }
+@media (forced-colors: active) {
+  .sectionSign { border-image: none; border-color: ButtonText; }
+  .sectionSign:is([aria-selected=true], [aria-current=page], [aria-pressed=true]) { border-color: Highlight; }
+  .sectionSign:focus-visible { outline-color: Highlight; }
 }
 @media (prefers-reduced-motion: no-preference) {
   button.sectionSign { transition: translate var(--game-press-duration) var(--game-ease-out); }

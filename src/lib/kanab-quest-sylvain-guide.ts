@@ -43,9 +43,9 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     action: "Repérer le Pilotage", targets: ["warehouse"], destination: WAREHOUSE,
   },
   install: {
-    title: "Aménager tes premières zones",
-    instruction: "Choisis le plan de départ si tu veux aller vite. Tu peux aussi aménager à la main. Rien n’est payé avant la confirmation du devis.",
-    body: "Dans l’entrepôt vide, « Voir mes achats de départ » propose une zone de culture avec support et lampe, une zone de séchage et une zone de stockage. Pour les aménager à la main, ouvre Aménager puis « Ajouter du matériel ». Au rayon Séchage, choisis un filet et place-le sur une case libre du plan. Rouvre « Ajouter du matériel », choisis des bocaux au rayon Stockage et place-les sur une autre case libre. Vérifie le devis et ton solde avant d’enregistrer le plan.",
+    title: "Équiper une zone pour semer",
+    instruction: "Ouvre la liste d’achats ou équipe ta zone à la main. Vérifie le devis avant de payer.",
+    body: "Pour semer, équipe une zone de culture. Le filet et les bocaux seront utiles à la récolte, pas au semis. « Voir mes achats de départ » propose les trois à la fois. Si tu préfères choisir le matériel pièce par pièce, utilise Aménager puis « Ajouter du matériel ». Vérifie le devis et ton solde avant de confirmer.",
     action: "Repérer l’aménagement", targets: ["install-confirm", "install-review", "install-placement", "install-lighting", "install-support", "install-first", "install-shop", "install-empty"], destination: WAREHOUSE,
   },
   prepare: {

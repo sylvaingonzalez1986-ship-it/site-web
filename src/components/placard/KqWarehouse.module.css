@@ -398,3 +398,7 @@
 .zoneEquipment dd { overflow-wrap: anywhere; }
 .zoneEquipment dd small { display: block; font-size: .74rem; }
 .zoneEquipment button, .zoneCareShortcut button { width: 100%; min-height: 44px; justify-content: center; }
+
+.firstInstallation { flex: 1 1 250px; min-width: 0; display: grid; gap: 3px; }
+.firstInstallation > span { display: grid; gap: 3px; }
+.firstInstallation [data-first-harvest-preparation] { margin: 4px 0 0; font-size: .85rem; overflow-wrap: anywhere; }

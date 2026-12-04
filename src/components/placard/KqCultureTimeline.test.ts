@@ -37,13 +37,17 @@ describe("frise du lot", () => {
     cycle.events[0].status = "resolved";
     const from = Date.parse(cycle.events[0].opensAt);
     const to = Date.parse(cycle.events[1].opensAt);
-    const render = (elapsed: number) => renderToStaticMarkup(createElement(KqCultureTimeline, {
-      cycle, serverNowMs: from + (to - from) * elapsed, businessStartedAt,
+    const render = (elapsed: number, waitingSummaryVisible = false) => renderToStaticMarkup(createElement(KqCultureTimeline, {
+      cycle, serverNowMs: from + (to - from) * elapsed, businessStartedAt, waitingSummaryVisible,
     }));
     expect(render(.5)).toContain('data-fill="50"');
     expect(render(.75)).toContain('data-fill="75"');
     expect(render(.5)).toContain("Prochain lancer dans");
     expect(render(.5)).not.toContain("<img");
+    expect(render(.5, true)).toContain('data-fill="50"');
+    expect(render(.5, true)).toContain("de jeu");
+    expect(render(.5, true)).not.toContain("Prochain lancer dans");
+    expect(render(1, true)).toContain("ouverture à confirmer");
     expect(render(1)).toContain("ouverture à confirmer");
     expect(render(1)).not.toContain('data-status="available"');
   });

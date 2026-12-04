@@ -7,6 +7,7 @@ import { KqTreasuryManagement } from "./KqTreasuryManagement";
 import type { KqOnlineBusinessTab } from "./KqOnlineBusiness";
 import type { KqCommerceReceipt } from "@/lib/kanab-quest-commerce";
 import styles from "./KqMarketHub.module.css";
+import retro from "../contest/ArenaRetro.module.css";
 
 /** Keep the existing section URLs and tutorial destinations. */
 export type KqMarketSection = "overview" | "demands" | "sales" | "dashboard" | "management";
@@ -16,7 +17,8 @@ const primarySections = [
   { code: "dashboard", label: "Mon stock en vente", icon: ShoppingBag },
 ] as const;
 
-export function KqMarketHub({ onOpenShop, onOpenTreasury, onOpenStorage, onOpenCulture, section, onSectionChange, managementView, onManagementViewChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId }: {
+export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOpenStorage, onOpenCulture, section, onSectionChange, managementView, onManagementViewChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId }: {
+  embedded?: boolean;
   onOpenShop: (equipmentCode?: string, flowerId?: string) => void;
   onOpenTreasury?: () => void;
   onOpenStorage?: (flowerId?: string, lotId?: string) => void;
@@ -71,7 +73,7 @@ export function KqMarketHub({ onOpenShop, onOpenTreasury, onOpenStorage, onOpenC
   function viewSales(listingId?: string) {
     select("dashboard", undefined, listingId);
   }
-  return <div className={styles.hub}>
+  return <div className={styles.hub} data-embedded={embedded || undefined}>
     <div className={styles.workspace}>
       <nav className={styles.navigation} aria-label="Commerce" onKeyDown={event => {
         if (event.key !== "Escape" || !toolsOpen || !toolsTrigger.current?.getClientRects().length) return;
@@ -80,18 +82,18 @@ export function KqMarketHub({ onOpenShop, onOpenTreasury, onOpenStorage, onOpenC
         setToolsOpen(false);
         toolsTrigger.current.focus();
       }}>
-        <strong className={styles.identity}>Commerce</strong>
+        {!embedded && <strong className={styles.identity}>Commerce</strong>}
         <div className={styles.tabs}>{primarySections.map(item => {
           const Icon = item.icon;
           const active = item.code === activeSection || (item.code === "sales" && activeSection === "demands");
-          return <button key={item.code} type="button" data-market-section={item.code} aria-current={active ? "page" : undefined} onClick={() => item.code === "dashboard" ? viewSales() : select(item.code)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button>;
+          return <button key={item.code} type="button" className={retro.sectionSign} data-market-section={item.code} aria-current={active ? "page" : undefined} onClick={() => item.code === "dashboard" ? viewSales() : select(item.code)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button>;
         })}</div>
         <button ref={toolsTrigger} type="button" className={styles.menuToggle} data-market-tools aria-expanded={toolsOpen} aria-controls={marketToolsId} onClick={() => setToolsOpen(open => !open)}>
           Outils du commerce <ChevronDown size={16} aria-hidden="true" />
         </button>
         <div ref={toolsPanel} className={styles.tools} id={marketToolsId} data-open={toolsOpen || undefined}>
-          <button type="button" className={styles.summaryLink} aria-current={activeSection === "overview" ? "page" : undefined} onClick={() => select("overview")}><LayoutDashboard size={16} aria-hidden="true" />Synthèse</button>
-          <button type="button" className={styles.summaryLink} data-market-section="management" aria-current={activeSection === "management" ? "page" : undefined} onClick={() => select("management")}><Settings2 size={16} aria-hidden="true" />Développer ma boutique</button>
+          <button type="button" className={`${styles.summaryLink} ${retro.sectionSign}`} aria-current={activeSection === "overview" ? "page" : undefined} onClick={() => select("overview")}><LayoutDashboard size={16} aria-hidden="true" />Synthèse</button>
+          <button type="button" className={`${styles.summaryLink} ${retro.sectionSign}`} data-market-section="management" aria-current={activeSection === "management" ? "page" : undefined} onClick={() => select("management")}><Settings2 size={16} aria-hidden="true" />Développer ma boutique</button>
         </div>
       </nav>
       {activeSection !== "management" ? <div className={styles.content} ref={commercePanel}>

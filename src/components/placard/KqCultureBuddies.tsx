@@ -1,5 +1,6 @@
 "use client";
 
+import { getKqFirstHarvestPreparation } from "@/lib/kanab-quest-warehouse-first-plan";
 import { isKqWarehouseZoneOperational } from "@/lib/kanab-quest-warehouse";
 import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
@@ -252,6 +253,9 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
     onRefresh();
   }
 
+  const harvestMissing = snapshot && freeZones.length > 0 && activeRuns.length === 0 && !snapshot.activeRun && !snapshot.legacyActiveRun
+    ? getKqFirstHarvestPreparation(snapshot.state).missing : [];
+
   return <section ref={section} tabIndex={-1} className={styles.section} data-culture-buddies aria-labelledby={`${id}-title`} aria-busy={status === "saving"}
     data-guide-saved-zone-count={snapshot?.state.zones.filter(isKqWarehouseZoneOperational).length}
     data-guide-assigned-zone-count={snapshot ? assignedZones.length : undefined}>
@@ -265,6 +269,9 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
       <button type="button" className={styles.secondary} data-preparation-edit-plan disabled={disabled || blocked}
         onClick={onOpenWarehouse}><Pencil size={15} aria-hidden="true" /> Aménager</button>
     </header>
+    {harvestMissing.length > 0 && <p className={styles.intro} data-first-harvest-preparation>
+      <strong>À prévoir pour la récolte :</strong> {harvestMissing.join(" et ")}. Tu peux semer sans les installer maintenant.
+    </p>}
     {!individual && <p className={styles.intro}>Un Buddie par zone, les mêmes cartes pour toutes. Les zones vides ou réservées au personnel ne participent pas à la campagne.</p>}
     {individual && snapshot && zones.length > 0 && !freeZones.length && <div className={styles.noFree}>
       <p>{zones.every(zone => occupied(zone.id))

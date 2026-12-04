@@ -1301,7 +1301,13 @@ dialog.verdictDialog { width: min(480px, calc(100vw - 24px)); background: #fffaf
   .zoneHealthSegment i { forced-color-adjust: none; background: Highlight; }
   .zoneHealthTrack { border-color: CanvasText; }
 }
-.zoneFollowup[data-tone="notice"] .zoneFollowupSummary p { color: #854226; }
+
+.zoneFollowupClue, .zoneFollowupDate { margin: .55rem 0 0; border-top: 1px solid #26423838; padding-top: .45rem; line-height: 1.35; overflow-wrap: anywhere; }
+.zoneFollowupClue strong, .zoneFollowupDate strong { display: block; font-size: .83rem; }
+.zoneFollowupClue p, .zoneFollowupDate small { display: block; margin: .15rem 0 0; font-size: .8rem; }
+.zoneFollowupDate { font-size: .83rem; }
+.zoneFollowup[data-tone="notice"] .zoneFollowupClue strong { color: #854226; }
+
 .zoneFollowupToggle {
   --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
   min-block-size: 44px;

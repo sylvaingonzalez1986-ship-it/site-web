@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, PackageCheck, RefreshCw, Sprout, Swords } from "lucide-react";
 import type { KqOfficialFlower, KqStorageSnapshot } from "@/lib/kanab-quest-api";
-import { getKqHarvestActions, getKqHarvestJuryCue, getKqHarvestRows, isKqHarvestAtJury, type KqHarvestMarketSection, type KqHarvestRow } from "@/lib/kanab-quest-harvests";
+import { getKqHarvestJourney, getKqHarvestRows, isKqHarvestAtJury, type KqHarvestMarketSection, type KqHarvestRow } from "@/lib/kanab-quest-harvests";
 import { startArenaVisiblePolling } from "@/lib/arena-visible-polling";
 import { getKqStorageRefreshDelay } from "@/lib/kanab-quest-storage-refresh";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
@@ -15,12 +15,14 @@ import { KqChapterHeading } from "./KqChapterHeading";
 import { KqHelpDashboard, KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
 import { getKqTrimHref } from "@/lib/kanab-quest-jury-readiness";
 import styles from "./KqHarvests.module.css";
+import retro from "../contest/ArenaRetro.module.css";
 
 const parisDate = new Intl.DateTimeFormat("fr-FR", {
   weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris",
 });
 
-export function KqHarvests({ section, initialFlowerId, onSectionChange, onOpenArena, onOpenMarket, onOpenGame, onOpenWarehouse, onOpenDrying }: {
+export function KqHarvests({ embedded = false, section, initialFlowerId, onSectionChange, onOpenArena, onOpenMarket, onOpenGame, onOpenWarehouse, onOpenDrying }: {
+  embedded?: boolean;
   section: "overview" | "storage";
   initialFlowerId?: string;
   draftOwnerId?: string;
@@ -112,29 +114,27 @@ export function KqHarvests({ section, initialFlowerId, onSectionChange, onOpenAr
     void polling.current?.refresh();
   }
   function harvestCard(row: KqHarvestRow) {
-    const [mainAction, ...otherActions] = getKqHarvestActions(row);
-    const cue = getKqHarvestJuryCue(row, storage?.serverNow);
+    const { primary: mainAction, alternatives, reason, deadline, state } = getKqHarvestJourney(row, storage?.serverNow);
     function control(action: NonNullable<typeof mainAction>, primary = false) {
-      const label = primary && action.destination === "storage" && row.state === "curing" && cue ? "Suivre l’affinage" : action.label;
+      const label = action.label;
       return action.destination === "trim"
-        ? <Link key="trim" href={getKqTrimHref(row.id, "harvests")} className={primary ? styles.primary : undefined} data-harvest-action="trim">{label}{primary && <ArrowRight size={16} aria-hidden="true" />}</Link>
+        ? <Link key="trim" href={getKqTrimHref(row.id, "harvests")} className={primary ? styles.primary : undefined} data-harvest-action="trim" data-harvest-primary={primary || undefined}>{label}{primary && <ArrowRight size={16} aria-hidden="true" />}</Link>
         : <button key={action.destination} type="button" className={primary ? styles.primary : undefined}
-          data-harvest-open-storage={action.destination === "storage" ? row.id : undefined} data-harvest-action={action.destination}
+          data-harvest-open-storage={action.destination === "storage" ? row.id : undefined} data-harvest-action={action.destination} data-harvest-primary={primary || undefined}
           onClick={() => action.destination === "storage" ? openStorage(row.id) : action.destination === "arena" ? onOpenArena(row.id) : onOpenMarket(row.id, action.section)}>
           {action.destination === "arena" ? <Swords size={16} aria-hidden="true" /> : null}{label}{primary && <ArrowRight size={16} aria-hidden="true" />}
         </button>;
     }
-    return <KqLotSummary source={{ kind: "harvest", row }} selected={row.id === targetFlowerId} artwork={row.lot ? <PackageCheck size={27} /> : <Sprout size={27} />}
-      lead={cue ? <div className={styles.nextStep} data-harvest-next-step>
-        <p>{cue.message}</p>
-        {cue.date ? <p><strong>Fin d’affinage prévue</strong> : <time dateTime={cue.date}>{parisDate.format(Date.parse(cue.date))}</time> (heure de Paris).</p> : null}
-        {mainAction ? <div className={styles.actions}>{control(mainAction, true)}</div> : null}
-      </div> : undefined}>
-      {!cue && mainAction ? <div className={styles.actions}>{control(mainAction, true)}</div> : null}
-      {otherActions.length > 0 ? <details className={styles.otherActions}><summary>Autres actions</summary>
-        <div className={styles.actions}>{otherActions.map(action => control(action))}</div>
-      </details> : null}
-    </KqLotSummary>;
+    return <KqLotSummary source={{ kind: "harvest", row }} selected={row.id === targetFlowerId} artwork={row.lot ? <PackageCheck size={24} /> : <Sprout size={24} />}
+      journey={{
+        state,
+        notice: reason || deadline ? <div className={styles.journeyCue} data-harvest-next-step>
+          {reason && <p>{reason}</p>}
+          {deadline && <p>{deadline.label} : <time dateTime={deadline.value}>{parisDate.format(Date.parse(deadline.value))}</time></p>}
+        </div> : undefined,
+        primary: mainAction ? <div className={styles.actions}>{control(mainAction, true)}</div> : undefined,
+        alternatives: alternatives.length ? <div className={styles.actions}>{alternatives.map(action => control(action))}</div> : undefined,
+      }} />;
   }
   const juryCount = rows.filter(row => isKqHarvestAtJury(row)).length;
   const filterLabel = (label: string, count: number) => !loaded ? label
@@ -149,12 +149,12 @@ export function KqHarvests({ section, initialFlowerId, onSectionChange, onOpenAr
       { label: "Sans vrac restant", value: rows.filter(row => row.state === "empty").length, tone: "ink" as const },
       { label: "Surplus à protéger", value: rows.filter(row => row.state === "overflow").length, tone: "red" as const },
   ].filter(item => item.value > 0);
-  return <main ref={page} className={styles.page} data-placard-harvests>
-    <KqChapterHeading title="Mes récoltes" />
+  return <main ref={page} className={styles.page} data-placard-harvests data-embedded={embedded || undefined}>
+    {!embedded && <KqChapterHeading title="Mes récoltes" />}
     <nav className={styles.tabs} aria-label="Parcours des récoltes">
-      <button type="button" data-harvest-overview aria-current={section === "overview" ? "page" : undefined} onClick={() => onSectionChange("overview", targetFlowerId)}>Toutes mes récoltes</button>
-      <button type="button" aria-current={section === "storage" ? "page" : undefined} onClick={() => onSectionChange("storage", targetFlowerId)}>Stockage & affinage</button>
-      <button type="button" onClick={() => onOpenArena()}>Jury & duels</button>
+      <button className={retro.sectionSign} type="button" data-harvest-overview aria-current={section === "overview" ? "page" : undefined} onClick={() => onSectionChange("overview", targetFlowerId)}>Toutes mes récoltes</button>
+      <button className={retro.sectionSign} type="button" aria-current={section === "storage" ? "page" : undefined} onClick={() => onSectionChange("storage", targetFlowerId)}>Stockage & affinage</button>
+      <button className={retro.sectionSign} type="button" onClick={() => onOpenArena(targetFlowerId)}>Jury & duels</button>
     </nav>
     {section === "storage" ? <>
       {onOpenDrying ? <div className={styles.actions}><button type="button" data-harvest-drying onClick={() => onOpenDrying(targetFlowerId)}>Voir le séchoir <ArrowRight size={16} aria-hidden="true" /></button></div> : null}

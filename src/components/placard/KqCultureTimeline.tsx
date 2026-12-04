@@ -66,11 +66,12 @@ export function getKqDiceWaiting(cycle: KqCultureCycle | undefined, serverNowMs?
   };
 }
 
-export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compact = false }: {
+export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compact = false, waitingSummaryVisible = false }: {
   cycle: KqCultureCycle;
   serverNowMs: number;
   businessStartedAt?: string | null;
   compact?: boolean;
+  waitingSummaryVisible?: boolean;
 }) {
   const next = getKqNextConfirmedCultureEvent(cycle);
   const ageDays = Math.floor(Math.max(0, serverNowMs - Date.parse(cycle.plantedAt)) / KQ_GAME_DAY_MS);
@@ -114,8 +115,8 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
       <Hourglass size={15} aria-hidden="true" />
       <div>
         <strong>{getKqCultureEventLabel(next.kind)} · {nextLabel}</strong>
-        <p>{next.status === "upcoming" ? wait ? `Prochain lancer dans ${wait < 60_000 ? "moins d’une minute" : formatKqCultureRealDelay(wait)} (temps réel).` : "Le délai estimé est écoulé. Vérification à la prochaine actualisation."
-          : closesIn > 0 ? `Il reste ${formatKqCultureRealDelay(closesIn)} (temps réel).` : "Clôture à confirmer."}</p>
+        {(next.status !== "upcoming" || !waitingSummaryVisible) && <p>{next.status === "upcoming" ? wait ? `Prochain lancer dans ${wait < 60_000 ? "moins d’une minute" : formatKqCultureRealDelay(wait)} (temps réel).` : "Le délai estimé est écoulé. Vérification à la prochaine actualisation."
+          : closesIn > 0 ? `Il reste ${formatKqCultureRealDelay(closesIn)} (temps réel).` : "Clôture à confirmer."}</p>}
         {getSimulatedDate(next.opensAt, businessStartedAt) && <details className={styles.details}>
           <summary>Dates en jeu</summary>
           <p>Fenêtre du {getSimulatedDate(next.opensAt, businessStartedAt)} au {getSimulatedDate(next.closesAt, businessStartedAt)}.</p>

@@ -166,3 +166,9 @@ describe("Quartier resume priorities", () => {
     expect(getKqPlacardResume(null, null)).toMatchObject({ kind: "unknown", tone: "unknown", primary: null });
   });
 });
+
+it("opens the exposed lot directly only when one lot is flagged", () => {
+  const exposed = { ...stored(350), flowerId: "lot-expose" };
+  expect(getKqPlacardResume(idle, storage(stored(0), exposed)).primary?.options?.flowerId).toBe("lot-expose");
+  expect(getKqPlacardResume(idle, storage(exposed, { ...stored(50), flowerId: "second" })).primary?.options).toBeUndefined();
+});

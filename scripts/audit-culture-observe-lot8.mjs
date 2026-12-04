@@ -53,7 +53,7 @@ if(scenario.startsWith('panel-')){
  const pending=new Map();let equipmentMode=scenario==='equipment-pending'?'pending':scenario==='equipment-invalid'?'invalid':'known';
  let bootstrapMode=scenario==='stock-loading'?'pending':scenario==='stock-error'?'error':'known';
  let energyStatus=scenario;window.__recoverEnergy=()=>{energyStatus='known'};
- const preparation={serverNow:new Date(production.clock).toISOString(),items:[{code:'CARE-TEST',name:'Dose de la recette', kind:'consumable',availableQuantity:0,reservedQuantity:0}],programs:[],coverage:[],runs:[],cleaning:{vacuum:{...never,expiresAt:new Date(production.clock+3600000).toISOString()},mop:never},entranceAirlock:false,cashCents:production.cashCents,quoteKey:'sowing-fixture-key'};
+ const preparation={serverNow:new Date(production.clock).toISOString(),items:[{code:'CARE-TEST',name:'Dose de la recette', kind:'consumable',availableQuantity:0,reservedQuantity:0}],programs:[],coverage:[],runs:[],cleaning:{vacuum:{...never,expiresAt:new Date(production.clock+3600000).toISOString()},mop:never},entranceAirlock:scenario==='sowing-airlock',cashCents:production.cashCents,quoteKey:'sowing-fixture-key'};
  const request=async(input,init)=>{const url=new URL(String(input),location.origin),path=url.pathname,method=init?.method||'GET';window.__calls.push({path,method,signal:init?.signal,body:init?.body ? JSON.parse(init.body) : undefined});
   if(single&&method==='POST'&&path.endsWith('/runs'))return Response.json({error:'Le plan a changé. Actualise avant de semer.'},{status:409});
   if(single&&method==='GET'&&path.endsWith('/warehouse/preparations'))return Response.json(preparation);
@@ -98,7 +98,7 @@ try{
   const confirm='[data-culture-confirm-start]', dialog='[data-sowing-confirmation]', budget='[data-sowing-budget]';
   for(const [width,height] of [[320,568],[390,844],[844,390],[1280,900]]){
    await page.setViewport({width,height,isMobile:width<500,hasTouch:width<500});
-   await page.goto(origin+'/?scenario=sowing',{waitUntil:'networkidle0'});
+   await page.goto(origin+'/?scenario='+(width===390?'sowing-airlock':'sowing'),{waitUntil:'networkidle0'});
    await enter('[data-culture-start-review]');
    await page.waitForSelector(confirm+':enabled');
    await page.evaluate(()=>document.fonts.ready);
@@ -111,11 +111,17 @@ try{
    assert.match(measurements.cost,/66,70\s*€/);
    assert.match(measurements.button,/Semer le lot/i);
    assert(measurements.visible);assert(measurements.bodyFits);assert(measurements.hasImage);assert(measurements.detailsClosed);
-   assert.match(measurements.text,/Protection/i);assert.match(measurements.text,/Facultatifs/i);
-   assert.doesNotMatch(measurements.text,/Aspiration|affinage|Aucune carte|porte sud|indisponibles/);
+   assert.match(measurements.text,/Hygiène/i);assert.match(measurements.text,/Facultatifs/i);
+   assert.match(measurements.text,width===390?/Sas installé/i:/Aspiration à jour/i);
+   assert.doesNotMatch(measurements.text,/risque|%/i);
+   assert.doesNotMatch(measurements.text,/valide jusqu|affinage|Aucune carte|porte sud|indisponibles/);
    await shot('semis-'+width);
    await enter('[data-sylvain-target="supplies"]');
-   assert.match(await page.$eval('[data-launch-supplies] details',node=>node.innerText),/Aucune dose en stock/);
+   const details=await page.$eval('[data-launch-supplies] details',node=>node.innerText);
+   assert.match(details,/Aucune dose en stock/);
+   assert.match(details,width===390?/Sas à la porte sud : installé/:/Sas à la porte sud : non installé/);
+   assert.match(details,/Aspiration · valide jusqu’au/);
+   assert.doesNotMatch(details,/risque|%/i);
    assert(await page.$eval(confirm,node=>node.getBoundingClientRect().bottom<=innerHeight));
    await page.keyboard.press('Escape');
    await page.waitForSelector(dialog,{hidden:true});

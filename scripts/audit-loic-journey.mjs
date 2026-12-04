@@ -211,7 +211,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     const price = Number(await page.$eval('[data-warehouse-plan-payable-cents]', node => node.dataset.warehousePlanPayableCents));
     assert.equal(price, 91_935, 'Le devis payable en euros correspond au plan de départ');
     const cashAfterInstallation = baseline.production.cashCents - price;
-    for (const [name, cents] of Object.entries({ 'cash-after': cashAfterInstallation, 'operating-cost': 8_360, analysis: 4_500, 'cash-after-reserve': cashAfterInstallation - 8_360 - 4_500 })) {
+    for (const [name, cents] of Object.entries({ 'cash-after': cashAfterInstallation, 'operating-cost': 9_080, analysis: 4_500, 'cash-after-reserve': cashAfterInstallation - 9_080 - 4_500 })) {
       const value = await wait(`[data-warehouse-plan-quote] [data-warehouse-plan-${name}-cents="${cents}"]`);
       await value.dispose();
     }
@@ -249,6 +249,9 @@ async function journey(browser, origin, target, viewport, welcome) {
 
     phase = 'revoir le plan enregistré puis ouvrir directement le choix de variété';
     const installedPrepare = '[data-warehouse-first-installation] [data-warehouse-campaign-action=start]';
+    await wait(`[data-warehouse-first-installation] [data-first-installation-cash="${cashAfterInstallation}"]`);
+    assert.match(await page.$eval('[data-warehouse-first-installation]', element => element.textContent), /Zone équipée pour semer/);
+    assert.match(await page.$eval('[data-warehouse-first-installation] [data-first-harvest-preparation]', element => element.textContent), /Matériel de récolte installé.*séchage.*stockage/);
     await focused(installedPrepare);
     await capture('confirmation-travaux');
     await act('[data-warehouse-review-installed]');
@@ -489,7 +492,7 @@ export async function auditLoicZoneChoice({ origin, output, browser }) {
     try {
       const page = await context.newPage();
       await page.setViewport({ width: 968, height: 536, deviceScaleFactor: 1, isMobile: hasTouch, hasTouch });
-      await page.goto(`${origin}/arene/placard?view=workshop&zone=premiere-zone&zone-choice${hasTouch ? '&welcome&empty&poor&persist' : ''}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${origin}/arene/placard?view=workshop&zone=premiere-zone&zone-choice${hasTouch ? '&welcome&empty&poor&persist&manual-plan' : ''}`, { waitUntil: 'domcontentloaded' });
       const zoneAction = '[data-warehouse-zone-prepare]';
       const locate = `${guide}[data-lesson=prepare] ${control('locate')}`;
       await page.waitForSelector(`${zoneAction}[data-sylvain-highlight]`, { visible: true });
@@ -515,6 +518,11 @@ export async function auditLoicZoneChoice({ origin, output, browser }) {
       const destination = hasTouch ? '[data-empty-buddie-collection] [data-sylvain-target=prepare-packs]' : '[data-culture-buddie-picker=premiere-zone] [data-buddie-select]';
       await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, destination);
       await unobscured(destination);
+      const note = '[data-culture-buddies] [data-first-harvest-preparation]';
+      if (hasTouch) {
+        await page.waitForSelector(note, { visible: true });
+        assert.match(await page.$eval(note, element => element.textContent), /espace de séchage.*contenants de stockage.*peux semer/);
+      } else assert.equal(await page.$(note), null, 'A complete installation does not show a missing-capacity reminder');
       const layout = await page.$eval(destination, element => {
         const box = element.getBoundingClientRect();
         const guideBottom = document.querySelector('[data-sylvain-guide]')?.getBoundingClientRect().bottom ?? 0;
@@ -528,6 +536,44 @@ export async function auditLoicZoneChoice({ origin, output, browser }) {
     } finally {
       await context.close();
     }
+  }
+  for (const [width, height] of [[320, 710], [1280, 900]]) {
+    const context = await browser.createBrowserContext();
+    try {
+      const page = await context.newPage();
+      const touch = width < 500;
+      await page.setViewport({ width, height, isMobile: touch, hasTouch: touch });
+      await page.evaluateOnNewDocument(() => localStorage.setItem('kq:sylvain-guide:v1:loic-local-fixture', JSON.stringify({ mode: 'off' })));
+      const activate = async selector => {
+        const handle = await page.waitForSelector(selector, { visible: true });
+        await handle.scrollIntoView();
+        if (touch) await handle.tap(); else { await handle.focus(); await page.keyboard.press('Enter'); }
+      };
+      await page.goto(`${origin}/arene/placard?view=workshop`, { waitUntil: 'domcontentloaded' });
+      await activate('[data-warehouse-first-plan]:enabled');
+      await page.waitForSelector('[data-warehouse-plan-payable-cents="91935"]', { visible: true });
+      const before = await fixtureState(page);
+      assert.equal(before.production.cashCents, 200_000);
+      assert.equal(before.production.warehouse.zones.length, 0);
+      await activate('[data-warehouse-action=save]:enabled');
+      const receipt = '[data-warehouse-first-installation]';
+      await page.waitForSelector(`${receipt} [data-first-installation-cash="108065"]`, { visible: true });
+      assert.match(await page.$eval(receipt, node => node.textContent), /Zone équipée pour semer.*Matériel de récolte installé.*séchage.*stockage/);
+      const after = await fixtureState(page);
+      assert.equal(after.production.cashCents, 108_065);
+      assert.equal(after.calls.filter(call => call.method === 'PATCH' && call.path.endsWith('/warehouse')).length, 1);
+      const prepare = receipt + ' [data-warehouse-campaign-action=start]';
+      await page.$eval(prepare, element => element.scrollIntoView({ block: 'center' }));
+      assert(await page.$eval(prepare, element => {
+        const box = element.getBoundingClientRect();
+        return document.documentElement.scrollWidth <= innerWidth && element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }), 'The secondary information does not obstruct the primary action');
+      await page.screenshot({ path: resolve(target, `recu-plan-complet-${width}.png`) });
+      await activate(prepare);
+      await page.waitForSelector('[data-culture-buddies]', { visible: true });
+      assert.deepEqual((await fixtureState(page)).production, after.production, 'Entering Buddie selection does not debit again');
+      results.push({ viewport: `${width} × ${height}`, plan: 'complet', paidCents: 91_935, cashCents: 108_065, couldChooseBuddie: true });
+    } finally { await context.close(); }
   }
   await writeFile(resolve(target, 'rapport.json'), JSON.stringify(results, null, 2));
 }

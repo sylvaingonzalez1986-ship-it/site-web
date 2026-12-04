@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { startKqGame, type KqGameState } from "./kanab-quest-game";
 import type { KqIncidentView } from "./kanab-quest-incident-run";
-import { getKqCultureFollowup, getKqCultureHealthGauge } from "./kanab-quest-culture-followup";
+import { getKqCultureFollowup, getKqCultureHealthGauge, getKqCultureVisibleClue } from "./kanab-quest-culture-followup";
 
 function fixture(): KqGameState {
   const state = startKqGame(119);
@@ -36,6 +36,20 @@ describe("Suivi de la zone hors du lancer", () => {
   it("s’arrête à la récolte et laisse le bilan prendre le relais", () => {
     expect(getKqCultureFollowup({ ...fixture(), phase: "complete" })).toBeNull();
     expect(getKqCultureFollowup({ ...fixture(), stageIndex: 5 })).toBeNull();
+  });
+});
+
+describe("Premier signe visible", () => {
+  it("n’utilise que le premier indice du foyer à examiner", () => {
+    const incidentView = view("early");
+    incidentView.observations[0].symptoms.push("Autre indice dans l’inspection");
+    expect(getKqCultureVisibleClue(incidentView)).toBe("Un signe public");
+  });
+  it("ne remonte ni le foyer maîtrisé ni un soin déjà en attente", () => {
+    expect(getKqCultureVisibleClue(view("controlled"))).toBeNull();
+    expect(getKqCultureVisibleClue(view("early", true, 1))).toBeNull();
+    expect(getKqCultureVisibleClue(view("early", true))).toBe("Un signe public");
+    expect(getKqCultureVisibleClue(undefined)).toBeNull();
   });
 });
 

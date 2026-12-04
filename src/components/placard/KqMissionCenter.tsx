@@ -7,6 +7,7 @@ import { KQ_MISSION_COPY, KQ_MISSION_DIFFICULTIES, KQ_MISSION_TRACKS, getKqMissi
 import { isKqMissionProgression, type KqLevelReward, type KqLevelRewardCode } from "@/lib/kanab-quest-mission-progression";
 import { CommunityMissionWelcome, CommunityMissionsBoard } from "@/components/missions/CommunityMissionsBoard";
 import styles from "./KqMissionCenter.module.css";
+import retro from "../contest/ArenaRetro.module.css";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { KqSupportPackOpening, requestKqSupportPackOpening, type KqOpenedSupportCard } from "./KqSupportPackOpening";
 import { KqAllocationBar, KqProgressMeter } from "./KqVisuals";
@@ -40,7 +41,7 @@ function missionReward(mission: { reward?: KqMissionReward; cardCount: number })
   return mission.reward ?? { kind: "pack", cardCount: mission.cardCount };
 }
 
-export function KqMissionCenter({ onOpen, initialSection = "challenges", initialTrack = "all", focusInitialTrack = false }: { onOpen: (view: KqMissionDestination, missionCode?: KqMissionCode) => void; initialSection?: "community" | "challenges"; initialTrack?: KqMissionTrack | "all"; focusInitialTrack?: boolean }) {
+export function KqMissionCenter({ embedded = false, onOpen, initialSection = "challenges", initialTrack = "all", focusInitialTrack = false }: { embedded?: boolean; onOpen: (view: KqMissionDestination, missionCode?: KqMissionCode) => void; initialSection?: "community" | "challenges"; initialTrack?: KqMissionTrack | "all"; focusInitialTrack?: boolean }) {
   const api = useKqTutorialApi();
   const pinnedCode = useKqPinnedMissionCode();
   const [section, setSection] = useState(initialSection);
@@ -209,11 +210,11 @@ export function KqMissionCenter({ onOpen, initialSection = "challenges", initial
     </div>
   </>;
 
-  return <main className={styles.center} data-sylvain-target="missions"
+  return <main className={styles.center} data-sylvain-target="missions" data-embedded={embedded || undefined}
     data-sylvain-seen={!api.isTutorial && section === "challenges" && overview && !loading && !error && total > 0 ? "missions" : undefined} tabIndex={-1}>
-    <KqChapterHeading title="Mes défis" level={1} compact />
-    <nav className={styles.sections} aria-label="Parcours des missions"><button type="button" aria-pressed={section === "challenges"} onClick={() => setSection("challenges")}><Trophy size={18} aria-hidden="true" />Mes défis{availablePacks > 0 ? <span>{availablePacks} pack{availablePacks > 1 ? "s" : ""}</span> : null}</button><button type="button" aria-pressed={section === "community"} onClick={() => setSection("community")}><Users size={18} aria-hidden="true" />Communauté</button></nav>
-    {section === "community" ? <><CommunityMissionWelcome /><CommunityMissionsBoard /></> : <>
+    {!embedded && section === "challenges" && <KqChapterHeading title="Mes missions" level={1} compact />}
+    <nav className={styles.sections} aria-label="Parcours des missions"><button className={retro.sectionSign} type="button" aria-pressed={section === "challenges"} onClick={() => setSection("challenges")}><Trophy size={18} aria-hidden="true" />Mes défis{availablePacks > 0 ? <span>{availablePacks} pack{availablePacks > 1 ? "s" : ""}</span> : null}</button><button className={retro.sectionSign} type="button" aria-pressed={section === "community"} onClick={() => setSection("community")}><Users size={18} aria-hidden="true" />Communauté</button></nav>
+    {section === "community" ? <>{!embedded && <CommunityMissionWelcome />}<CommunityMissionsBoard /></> : <>
     {error ? <div className={styles.error} role="alert"><p>{error}</p>{signedOut ? <Link href="/compte/connexion?next=%2Farene%2Fplacard%3Fview%3Dmissions">Me connecter</Link> : <button type="button" disabled={loading || busy !== null} onClick={() => void refresh()}>Réessayer</button>}</div> : null}
     {nextPack?.entitlementId && !(receiptPack && !rewardOpened) ? <div className={styles.packs} data-mission-packs><button type="button" disabled={opening || busy !== null || loading || !!error} onClick={() => void openPack({ entitlementId: nextPack.entitlementId!, cardCount: nextPack.cardCount, code: nextPack.code })}><Gift size={19} aria-hidden="true" />{availablePacks} pack{availablePacks > 1 ? "s" : ""} de mission à ouvrir<ArrowRight size={18} aria-hidden="true" /></button></div> : null}
     {reward && receivedReward ? <section className={styles.receipt} aria-label="Ta récompense et la suite" data-mission-receipt data-receipt-fresh={reward.replayed === false || undefined}>

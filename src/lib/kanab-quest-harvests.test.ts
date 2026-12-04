@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { KqOfficialFlower, KqStorageSnapshot } from "./kanab-quest-api";
-import { getKqHarvestActions, getKqHarvestJuryCue, getKqHarvestRows, getKqStorageHarvestOverview, isKqHarvestAtJury } from "./kanab-quest-harvests";
+import { getKqHarvestActions, getKqHarvestJuryCue, getKqHarvestJourney, getKqHarvestRows, getKqStorageHarvestOverview, isKqHarvestAtJury } from "./kanab-quest-harvests";
 import { createKqOperationsLesson, getKqOperationsStorage } from "./kanab-quest-operations-lesson";
 import { createKqStorageLot, planKqStorageAllocation, projectKqStorageLot } from "./kanab-quest-storage";
 
@@ -237,5 +237,48 @@ describe("indications de la récolte au jury", () => {
     expect(getKqHarvestActions(find("ready"))[0].destination).toBe("arena");
     expect(getKqHarvestJuryCue(find("autre-lot"))?.message).toContain("confirmer le trim");
     expect(getKqHarvestActions(find("autre-lot")).some(a => a.destination === "arena")).toBe(false);
+  });
+});
+
+
+describe("une étape et une action par lot", () => {
+  it("affiche l’échéance du surplus sans substituer la vente au rangement", () => {
+    const data = snapshot();
+    const row = getKqHarvestRows([], data)[0];
+    const cue = getKqHarvestJourney(row, data.serverNow);
+    expect(cue).toMatchObject({
+      state: "Surplus à protéger", primary: { destination: "storage" },
+      deadline: { label: "Échéance du surplus", value: row.lot?.projection.capacity?.overflowDeadlineAt },
+    });
+    expect(cue.alternatives).toContainEqual({ destination: "market", section: "sales", label: "Voir l’offre grossiste" });
+  });
+
+  it("utilise la date serveur, sans débloquer le jury à l’heure estimée", () => {
+    const data = snapshot();
+    const [lot] = data.lots;
+    data.lots = [{ ...lot, flowerStatus: "available" }];
+    const [row] = getKqHarvestRows([], data);
+    vi.useFakeTimers(); vi.setSystemTime(new Date("2099-12-31T23:59:59Z"));
+    expect(getKqHarvestJourney(row, data.serverNow)).toMatchObject({
+      primary: { destination: "storage", label: "Suivre l’affinage" }, deadline: { value: lot.projection.readyAt },
+    });
+    expect(getKqHarvestJourney(row, lot.projection.readyAt)).toMatchObject({
+      primary: { destination: "storage", label: "Vérifier l’affinage" }, reason: "La fin de l’affinage reste à confirmer.", deadline: null,
+    });
+  });
+
+  it("recommande le trim pendant l’attente s’il est confirmé comme nécessaire", () => {
+    const data = snapshot();
+    const [lot] = data.lots;
+    data.lots = [{ ...lot, flowerStatus: "available", trim: { status: "required", completedGrams: 0, totalGrams: 50 } }];
+    const [row] = getKqHarvestRows([], data);
+    expect(getKqHarvestJourney(row, data.serverNow)).toMatchObject({
+      primary: { destination: "trim" }, deadline: { value: lot.projection.readyAt },
+    });
+  });
+
+  it("fait vérifier le stockage manquant avant de suggérer le trim comme action principale", () => {
+    const [row] = getKqHarvestRows([{ ...flower("missing", "available"), trim: undefined, storage: undefined }], null);
+    expect(getKqHarvestJourney(row)).toMatchObject({ primary: { destination: "storage" }, alternatives: [{ destination: "trim" }] });
   });
 });

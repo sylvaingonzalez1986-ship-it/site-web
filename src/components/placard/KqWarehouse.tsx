@@ -58,7 +58,7 @@ import { WarehouseMetrics, WarehouseModules, WarehousePriorities, WarehouseProdu
 import { getKqWarehouseLightingCount } from "@/lib/kanab-quest-warehouse-fixtures";
 import { KqWarehouseAirMountPicker } from "./KqWarehouseAirMountPicker";
 import { KqWarehouseShop } from "./KqWarehouseShop";
-import { proposeFirstWarehousePlan } from "@/lib/kanab-quest-warehouse-first-plan";
+import { getKqFirstHarvestPreparation, proposeFirstWarehousePlan } from "@/lib/kanab-quest-warehouse-first-plan";
 import { KqWarehousePlanQuote } from "./KqWarehousePlanQuote";
 import { describeKqWarehouseAirMount, getKqWarehousePlanCultureBudget, getKqWarehousePlanPayment } from "@/lib/kanab-quest-warehouse-plan-review";
 import { KqWarehouseCulture, KqZoneCareShortcut, KqZoneInstalledEquipment, warehouseCultureHref, warehouseCampaignHref, warehouseCultureStage, type KqWarehouseCultureSummary, type KqWarehouseBuddies } from "./KqWarehouseCulture";
@@ -1274,6 +1274,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
             onStorage={() => { openModule("storage"); focusContext(); }}
             onCosts={() => openDashboard("costs")} />
   ) : null;
+  const firstHarvest = firstInstallationConfirmed && snapshot ? getKqFirstHarvestPreparation(snapshot.state) : null;
   const firstPreparationHref = warehouseCampaignHref(undefined, true);
   const firstPreparationAction = { ref: (node: HTMLElement | null) => { firstInstallationAction.current = node; },
     className: styles.primary, "data-warehouse-campaign-action": "start", "data-sylvain-target": "prepare-open" };
@@ -1744,7 +1745,14 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
         ? <><LoaderCircle size={25} aria-hidden="true" />Chargement de ton installation…</>
         : "L’entrepôt n’est pas disponible. Tu peux réessayer avec le bouton Actualiser."}</div> : <>
           {firstInstallationConfirmed && <div className={`${styles.campaignLaunch} ${styles.preparationAccess}`} data-warehouse-first-installation>
-            <span role="status"><strong>Plan installé</strong>{notice && <small>{notice}</small>}</span>
+            <div className={styles.firstInstallation}>
+              <span role="status"><strong>Zone équipée pour semer</strong>{notice && <small>{notice}</small>}</span>
+              <small data-first-installation-cash={snapshot.cashCents}>En caisse : {formatKqCash(snapshot.cashCents)}</small>
+              {firstHarvest && <p data-first-harvest-preparation>
+                {firstHarvest.missing.length ? <>À prévoir pour la récolte : {firstHarvest.missing.join(" et ")}. Tu peux choisir ta variété maintenant.</>
+                  : <>Matériel de récolte installé : séchage {mass(firstHarvest.drying)} · stockage {mass(firstHarvest.storage)}.</>}
+              </p>}
+            </div>
             <div className={styles.buttons}>
               {onOpenCulture ? <button type="button" {...firstPreparationAction} onClick={() => onOpenCulture(firstPreparationHref)}>{firstPreparationLabel}</button>
                 : <Link {...firstPreparationAction} href={firstPreparationHref}>{firstPreparationLabel}</Link>}

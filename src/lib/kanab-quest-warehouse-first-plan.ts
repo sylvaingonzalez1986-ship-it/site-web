@@ -1,4 +1,4 @@
-import type { KqWarehouseState } from "./kanab-quest-warehouse";
+import { getKqWarehouseSummary, type KqWarehouseState } from "./kanab-quest-warehouse";
 
 /** A draft for an empty, modern warehouse. Ownership and charges come from the normal quote. */
 export function proposeFirstWarehousePlan(state: KqWarehouseState): KqWarehouseState | null {
@@ -15,4 +15,13 @@ export function proposeFirstWarehousePlan(state: KqWarehouseState): KqWarehouseS
       { id: "premier-stockage", name: "Premiers bocaux", x: 5, y: 5, width: 1, height: 1, kind: "storage", deviceCode: "LP-SUPER-1L" },
     ],
   };
+}
+
+/** Installed capacity only, not a guarantee of how much free space a future lot will have. */
+export function getKqFirstHarvestPreparation(state: KqWarehouseState) {
+  const { dryingCapacityGrams: drying, storageCapacityGrams: storage } = getKqWarehouseSummary(state);
+  return { drying, storage, missing: [
+    ...(drying === 0 ? ["un espace de séchage"] : []),
+    ...(storage === 0 ? ["des contenants de stockage"] : []),
+  ] };
 }

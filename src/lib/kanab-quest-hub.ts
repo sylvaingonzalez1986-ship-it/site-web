@@ -16,6 +16,7 @@ export type KqPlacardNextAction = {
 
 type KqResumeOptions = Omit<KqHubAttentionNotice["options"], "marketSection"> & {
   runId?: string;
+  flowerId?: string;
   focusCare?: boolean;
   marketSection?: "sales" | "dashboard" | "management";
 };
@@ -90,6 +91,7 @@ export type KqPlacardResumeStorage = {
   serverNow: string;
   lots: readonly {
     flowerStatus: string;
+    flowerId?: string;
     projection: {
       stage: "curing" | "ready";
       readyAt: string;
@@ -152,6 +154,7 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
     }).sort((a, b) => Date.parse(a) - Date.parse(b));
     primary = {
       destination: "storage", eyebrow: "À protéger",
+      options: exposed.length === 1 && exposed[0].flowerId ? { flowerId: exposed[0].flowerId } : undefined,
       title: `${(overflowUnits / 10).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g sans contenant`,
       description: `Volume en équivalent fleurs. ${deadlines[0] ? `Prochaine vente automatique au grossiste prévue le ${realDate(deadlines[0])} (heure de Paris).` : "Consulte les lots exposés et leurs conditions de stockage."}`,
       buttonLabel: "Ranger mes récoltes",

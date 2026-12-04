@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { ChevronDown, FlaskConical, ShieldCheck } from "lucide-react";
 import type { KqCampaignParticipant } from "@/lib/kanab-quest-campaign";
-import { getKqWarehousePreparationEffects } from "@/lib/kanab-quest-warehouse-preparations";
 import { preparationDate, RegisterStatus } from "./KqWarehouseSupplies";
 import { useWarehousePreparations } from "./useWarehousePreparations";
 import styles from "./KqWarehouseSupplies.module.css";
@@ -24,14 +23,19 @@ export function KqWarehouseLaunchSupplies({ members, onReady }: {
   const member = members[0];
   const zone = state?.coverage.find(item => item.zoneId === member?.zoneId);
   const hygieneM2 = zone?.stations.filter(s => s.kind === "hygiene").reduce((sum, s) => sum + s.servedM2, 0) ?? 0;
-  const prevention = quoteKey && state && member ? getKqWarehousePreparationEffects(member.warehouse.activeAreaM2, {
-    used: {}, vacuum: cleaningActive("vacuum"), mop: cleaningActive("mop"), entranceAirlock: state.entranceAirlock, hygieneM2, irrigatedM2: 0,
-  }).preventionPercent : null;
+  const vacuumActive = cleaningActive("vacuum");
+  const mopActive = cleaningActive("mop");
+  const hygieneLabel = !quoteKey || !state || !member ? "À vérifier"
+    : state.entranceAirlock ? "Sas installé"
+      : vacuumActive && mopActive ? "Nettoyage à jour"
+        : vacuumActive ? "Aspiration à jour"
+          : mopActive ? "Lavage à jour"
+            : hygieneM2 > 0 ? "Poste d’hygiène en place"
+              : state.entranceAirlock === undefined ? "À vérifier" : "Rien d’actif";
   useEffect(() => { onReady(quoteKey); return () => onReady(null); }, [quoteKey, onReady]);
   return <section className={styles.launchChecklist} aria-label="Préparation de la zone" data-launch-supplies>
     <dl className={styles.launchTiles}>
-      <div><ShieldCheck size={19} aria-hidden="true" /><dt>Protection</dt>
-        <dd>{prevention === null ? "À vérifier" : prevention > 0 ? `Risque −${prevention.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %` : "Aucun bonus"}</dd></div>
+      <div><ShieldCheck size={19} aria-hidden="true" /><dt>Hygiène</dt><dd>{hygieneLabel}</dd></div>
       <div><FlaskConical size={19} aria-hidden="true" /><dt>Intrants</dt><dd>Facultatifs</dd></div>
     </dl>
     {(register.busy || register.error) && <RegisterStatus register={register} />}
@@ -43,11 +47,11 @@ export function KqWarehouseLaunchSupplies({ members, onReady }: {
           <strong>{item.name}</strong> · {item.availableQuantity.toLocaleString("fr-FR")} libres · {item.reservedQuantity.toLocaleString("fr-FR")} réservées
           {item.legacyPassQuantity ? ` · ${item.legacyPassQuantity.toLocaleString("fr-FR")} traitement(s) de zone en réserve` : ""}
         </li>)}</ul> : <p>Aucune dose en stock. Tu peux semer sans intrants.</p> : <p>Les quantités par produit sont indisponibles.</p>}
-        {prevention !== null && <p>La protection réduit les risques d’infection, de ravageurs et de virus au semis.</p>}
         {typeof state.entranceAirlock === "boolean" && <p>Sas à la porte sud : {state.entranceAirlock ? "installé" : "non installé"}.</p>}
+        {hygieneM2 > 0 && <p>Surface desservie par les postes d’hygiène : {hygieneM2.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} m².</p>}
         {(["vacuum", "mop"] as const).map(step => {
           const record = state.cleaning[step];
-          return <p key={step}>{step === "vacuum" ? "Aspiration" : "Lavage"} · {record.expiresAt && cleaningActive(step) ? `valide jusqu’au ${preparationDate(record.expiresAt, state)}` : "sans protection au départ"}</p>;
+          return <p key={step}>{step === "vacuum" ? "Aspiration" : "Lavage"} · {record.expiresAt && cleaningActive(step) ? `valide jusqu’au ${preparationDate(record.expiresAt, state)}` : "aucun passage en cours de validité"}</p>;
         })}
         <Link href="/arene/placard?view=workshop&section=irrigation">Ouvrir Irrigation &amp; nutrition</Link>
       </div>}

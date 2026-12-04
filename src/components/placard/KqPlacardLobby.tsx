@@ -151,7 +151,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   const openResumeView = onOpen;
   const openPrimary = () => {
     if (!nextAction) return;
-    if (resume.kind === "storage") { onOpen("harvests", { harvestSection: "storage" }); return; }
+    if (resume.kind === "storage") { onOpen("harvests", { harvestSection: "storage", flowerId: nextAction.options?.flowerId }); return; }
     const { destination, options } = nextAction;
     openResumeView(destination === "shop" || destination === "storage" ? "workshop" : destination,
       options ?? (destination === "storage" ? { warehouseSection: "storage" } : destination === "shop" ? { catalog: true }
@@ -171,15 +171,15 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     return <li key={fact}>{action?.href ? <a className={styles.factAction} data-resume-notice={action.id} href={action.href}>{fact}<ArrowRight size={15} aria-hidden="true" /></a> : action ? <button className={styles.factAction} type="button" data-resume-notice={action.id} onClick={() => openResumeView(action.destination, action.options)}>{fact}<ArrowRight size={15} aria-hidden="true" /></button> : <>{fact}{fact === resume.attentionStatus && resume.canRefreshAttention ? <button className={styles.factAction} type="button" data-resume-refresh onClick={() => void attentionPolling.current?.refresh()}>Actualiser le suivi<ArrowRight size={15} aria-hidden="true" /></button> : null}</>}</li>;
   };
 
-  const compact = objectiveHost && createPortal(
-    <section className={styles.worldObjective} aria-label="Objectif du Quartier" data-world-objective data-tone={loading ? "unknown" : resume.tone}>
+  // Automatic waits and incomplete data belong behind Objectif, not over the map.
+  const compact = objectiveHost && !loading && nextAction && resume.tone !== "waiting" && createPortal(
+    <section className={styles.worldObjective} aria-label="Objectif du Quartier" data-world-objective data-tone={resume.tone}>
       <div aria-live="polite">
-        <span>{loading ? "Ma partie" : nextAction?.eyebrow ?? "Suivi de la partie"}</span>
-        <h2>{loading ? "Vérification en cours…" : nextAction?.title ?? "Objectif à vérifier"}</h2>
+        <span>{nextAction.eyebrow}</span>
+        <h2>{nextAction.title}</h2>
       </div>
-      {!loading && (nextAction?.href ? <a href={nextAction.href} onClick={onFollowObjective}>{nextAction.buttonLabel}</a>
-        : nextAction ? <button type="button" onClick={() => { onFollowObjective?.(); openPrimary(); }}>{nextAction.buttonLabel}</button>
-          : <button type="button" disabled={refreshing} onClick={() => void retrySummary()}>{refreshing ? "Vérification…" : "Réessayer"}</button>)}
+      {nextAction.href ? <a href={nextAction.href} onClick={onFollowObjective}>{nextAction.buttonLabel}</a>
+        : <button type="button" onClick={() => { onFollowObjective?.(); openPrimary(); }}>{nextAction.buttonLabel}</button>}
     </section>, objectiveHost);
   return <>{compact}<main className={styles.lobby} data-placard-lobby aria-label="Mon quartier" tabIndex={-1}>
     <div className={styles.dayBrief}>

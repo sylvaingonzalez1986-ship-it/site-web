@@ -8,12 +8,35 @@ const number = (value: number) => value.toLocaleString("fr-FR", { maximumFractio
 const dateLabel = (value: string) => new Date(value).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** A shared, unframed lot sheet. Screen-specific decisions stay beside their own costs. */
-export function KqLotSummary({ source, level = 3, artwork, selected = false, compact = false, lead, children }: {
+export function KqLotSummary({ source, level = 3, artwork, selected = false, compact = false, lead, children, journey }: {
   source: KqLotSummarySource; level?: 3 | 4; artwork?: ReactNode; selected?: boolean; compact?: boolean; lead?: ReactNode; children?: ReactNode;
+  journey?: { state?: string; notice?: ReactNode; primary?: ReactNode; alternatives?: ReactNode };
 }) {
   const lot = getKqLotSummary(source);
   const varietyCode = source.kind === "product" ? source.stock.varietyCode : source.kind === "raw" ? source.lot.varietyCode : undefined;
   const Heading = level === 4 ? "h4" : "h3";
+  if (journey) return <div className={styles.journeySheet} data-lot-summary={lot.flowerId}>
+    <header className={styles.journeyHeader}>
+      {artwork ? <div className={styles.journeyArt} aria-hidden="true">{artwork}</div> : null}
+      <div><Heading>{lot.name}</Heading><p className={styles.reference}>Lot {lot.flowerId.slice(0, 8)}{selected ? " · sélectionné" : ""}</p></div>
+    </header>
+    <div className={styles.journeyStatus}>
+      <strong className={styles.journeyState} data-lot-state data-curing-status>{journey.state ?? lot.state}</strong>
+      {journey.notice}
+    </div>
+    {journey.primary ? <div className={styles.journeyPrimary}>{journey.primary}</div> : null}
+    <details className={styles.journeyDetails} data-harvest-lot-details>
+      <summary>Détails du lot{journey.alternatives ? " et autres actions" : ""}</summary>
+      {lot.harvestedAt && <p>Récolté le <time dateTime={lot.harvestedAt}>{dateLabel(lot.harvestedAt)}</time></p>}
+      <dl className={styles.facts} data-harvest-facts>
+        <div><dt>{lot.quantity.label}</dt><dd>{lot.quantity.grams === null ? "À confirmer" : <>{number(lot.quantity.grams)} g{lot.quantity.equivalent ? <small>équivalent fleurs</small> : null}</>}</dd></div>
+        <div data-lot-quality><dt>{lot.quality.label}</dt><dd>{lot.quality.value === null ? "À confirmer" : <>{number(lot.quality.value)} <span>{lot.quality.unit}</span></>}</dd></div>
+      </dl>
+      {lot.progress !== null ? <div className={styles.progress} data-curing-progress><KqProgressMeter label="Affinage" value={lot.progress} max={100} valueLabel={`${Math.floor(lot.progress)} %`} /></div> : null}
+      {lot.quantity.equivalent ? <p className={styles.scope}>Hors paquets déjà emballés dans Commerce.</p> : null}
+      {journey.alternatives}
+    </details>
+  </div>;
   const details = <>
     {compact ? <p className={styles.reference}>Lot {lot.flowerId.slice(0, 8)}{lot.productId ? ` · produit ${lot.productId.slice(0, 8)}` : ""}{lot.harvestedAt ? <> · récolté le <time dateTime={lot.harvestedAt}>{dateLabel(lot.harvestedAt)}</time></> : " · date de récolte à confirmer"}</p> : null}
     {!lead ? <p className={styles.next}>{lot.next}</p> : null}

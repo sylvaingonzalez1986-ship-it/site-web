@@ -100,6 +100,65 @@ export function getKqHarvestJuryCue(row: KqHarvestRow, serverNow?: string) {
   };
 }
 
+type KqHarvestJourneyDeadline = { label: string; value: string };
+
+/** A single recommended action. The existing per-lot routes remain available as alternatives. */
+export function getKqHarvestJourney(row: KqHarvestRow, serverNow?: string) {
+  const projection = row.lot?.projection ?? row.flower?.storage;
+  const trim = normalizeKqFlowerTrim(row.lot ? row.lot.trim : row.flower?.trim);
+  const candidates = getKqHarvestActions(row);
+  const received = Date.parse(serverNow ?? projection?.serverNow ?? "");
+  const future = (value: string | null | undefined): value is string =>
+    typeof value === "string" && Number.isFinite(received) && Date.parse(value) > received;
+  let primary = candidates[0];
+  let reason: string | null = null;
+  let deadline: KqHarvestJourneyDeadline | null = null;
+  let state: string | undefined;
+  switch (row.state) {
+    case "overflow": {
+      state = "Surplus à protéger";
+      const exposed = projection?.capacity?.overflowUnits;
+      reason = knownAmount(exposed) && exposed > 0
+        ? `${(exposed / 10).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g équiv. fleurs sans contenant.`
+        : "Une partie du lot reste sans contenant.";
+      const cutoff = projection?.capacity?.overflowDeadlineAt;
+      if (future(cutoff)) deadline = { label: "Échéance du surplus", value: cutoff };
+      break;
+    }
+    case "storage":
+      primary = candidates.find(action => action.destination === "storage") ?? primary;
+      reason = "Le stockage doit être confirmé avant la suite.";
+      break;
+    case "curing": {
+      const readyAt = projection?.readyAt;
+      if (future(readyAt)) deadline = { label: "Fin d’affinage prévue", value: readyAt };
+      else reason = "La fin de l’affinage reste à confirmer.";
+      if (trim.status === "unknown" || trim.status === "ready") {
+        primary = candidates.find(action => action.destination === "storage") ?? primary;
+      }
+      break;
+    }
+    case "trim": {
+      const completed = trim.completedGrams, total = trim.totalGrams;
+      reason = trim.status === "in-progress" && completed !== null && total !== null
+        ? `${completed.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g sur ${total.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g trimés.`
+        : "Le jury attend la fin du trim.";
+      break;
+    }
+    case "trim-check": reason = "Le trim doit être confirmé avant le jury."; break;
+    case "jury": reason = "La Fleur d’Arène est jugée ; le stock reste à toi."; break;
+    case "queued": reason = "Le jeu recherche un adversaire. Ton stock est conservé."; break;
+    case "duel": reason = "La vente s’ouvrira après le verdict."; break;
+    case "ready": reason = "Compare les offres de ce lot avant de vendre."; break;
+    case "empty": reason = "Les paquets déjà préparés restent dans ton stock en vente."; break;
+  }
+  const alternatives = candidates.filter(action => action !== primary);
+  if (primary?.destination === "storage" && row.state === "curing") {
+    primary = { ...primary, label: deadline ? "Suivre l’affinage" : "Vérifier l’affinage" };
+  }
+  return { primary, alternatives, reason, deadline, state };
+}
+
 type StorageLot = KqStorageSnapshot["lots"][number];
 export type KqStorageHarvestAdvice = { kind: "curing"; lot: StorageLot; readyAt: string }
   | { kind: "overflow" | "ready" | "refresh"; lot: StorageLot; readyAt: null };

@@ -76,6 +76,7 @@ function fixturePayload(path,scenario){
  if(world3d){const worldPayload=world3dFixturePayload(path);if(worldPayload)return worldPayload;}
  if(path==='/api/arena/placard/staff')return baseStaffSnapshot;
  if(path==='/api/arena/placard/equipment')return {tentNumber:1,tents:[{tentNumber:1,equippedCodes:[],levels:{}}],productionUnits:scenario==='active'?4:1,ownedCodes:[],purchasedCodes:[],equippedCodes:[],cashCents:scenario==='investment'?500000:0,levels:{},reputation:0,activeRun:scenario.startsWith('resume-')&&scenario!=='resume-first'||scenario==='active'||scenario==='motion'||scenario.startsWith('overflow')||scenario==='storage-error',readyLotCount:scenario==='resume-inspect'||scenario==='resume-sale'||scenario==='lots'||scenario==='motion'?2:0,availableFlowerCount:scenario==='jury'||scenario==='motion'?1:0,routeMasteries:[],routePlan:null};
+ if(path==='/api/arena/placard/storage'&&scenario==='resume-overflow')return {serverNow:'2026-10-11T12:00:00.000Z',lots:[{flowerId:'first',flowerStatus:'available',projection:{stage:'curing',readyAt:'2026-10-11T16:00:00.000Z',nextChangeAt:'2026-10-11T12:30:00.000Z',capacity:{overflowUnits:1250,overflowDeadlineAt:'2026-10-11T12:30:00.000Z'}}}]};
  if(path==='/api/arena/placard/storage')return scenario==='storage-error'?null:{serverNow:'2026-10-11T12:00:00.000Z',lots:scenario.startsWith('overflow')?[{flowerId:'first',flowerStatus:'available',projection:{stage:'curing',readyAt:'2026-10-11T16:00:00.000Z',nextChangeAt:'2026-10-11T12:30:00.000Z',capacity:{overflowUnits:1250,overflowDeadlineAt:'2026-10-11T12:30:00.000Z'}}},{flowerId:'second',flowerStatus:'available',projection:{stage:'curing',readyAt:'2026-10-11T16:00:00.000Z',nextChangeAt:'2026-10-11T14:00:00.000Z',capacity:{overflowUnits:2500,overflowDeadlineAt:'2026-10-11T14:00:00.000Z'}}}]:[]};
  if(path==='/api/arena/placard/collection')return {collection:{cards:[]}};
  if(path==='/api/account/collection')return scenario==='cards-unavailable'?null:{pages:scenario==='cards'?[{slots:[{code:'HH2026-001',cardNumber:1,name:'L’Arbre Mère',rarity:'legendary',ownedCount:0,burnableCount:0,description:'Figure fondatrice de l’univers fictif du jeu, sans ancêtre botanique réel revendiqué.'},{code:'HH2026-004',cardNumber:4,name:'Orange Bud',rarity:'epic',ownedCount:2,burnableCount:1,description:'Description existante de la fiche.'},...((schoolCultivation||schoolHealth||schoolSoil||schoolProducts||schoolHarvest)?[{code:'HH2026-045',cardNumber:45,name:'Carmagnola',rarity:'common',ownedCount:0,burnableCount:0,description:'Fiche publique existante ; aucun exemplaire possédé dans ce test.'}]:[]),...(schoolCannabinoids?[{code:'HH2026-002',cardNumber:2,name:'Charlotte’s Web',rarity:'epic',ownedCount:0,burnableCount:0,description:'Fiche publique pour vérifier un accès sans possession.'}]:[])]}]:[],summary:{totalCards:0,ownedUnique:0,totalOwnedCopies:0,duplicateCopies:0},availableClaims:[]};
@@ -435,12 +436,18 @@ else try {
        const press=selector=>w<1000?page.tap(selector):page.click(selector);
        for(const [state,label,destination] of [
          ['resume-first','Préparer la culture','game'],['resume-inspect','Examiner la culture','game'],
-         ['resume-sale','Vendre mes lots','market'],['resume-wait','Voir la culture','game'],
+         ['resume-sale','Vendre mes lots','market'],['resume-wait',null,'game'],
+         ['resume-overflow','Ranger mes récoltes','harvests'],
        ]){
          await visit(state,'connection='+w+'-'+state);
-         await page.waitForFunction((selector,label)=>document.querySelector(selector)?.textContent===label,{},command,label);
-         assert(await clickable(command),'Priority action receives pointer/touch');
          await page.waitForSelector(teamTarget,{visible:true});
+         if(label){
+           await page.waitForFunction((selector,label)=>document.querySelector(selector)?.textContent===label,{},command,label);
+           assert(await clickable(command),'Priority action receives pointer/touch');
+         }else{
+           await page.waitForFunction(()=>document.querySelector('[data-placard-next-action]')?.getAttribute('data-priority')==='culture-waiting');
+           assert.equal(await page.$(shortcut),null,'An automatic wait does not cover the Quartier');
+         }
          assert(await clickable(teamTarget),'Mon équipe remains available');
          await assertNoOverflow('Reprise du village');
          await screenshot(state+'-'+w);
@@ -459,6 +466,20 @@ else try {
            assert.equal(await page.$(shortcut),null,'No banner overlap after return');
            await press('[data-village-objective-trigger]');
            await page.waitForFunction(()=>document.querySelector('[data-resume-notice=ready-lots]')?.textContent?.includes('Commerce'));
+         }else if(state==='resume-wait'){
+           await press('[data-village-objective-trigger]');
+           const waiting='[data-placard-next-action][data-priority=culture-waiting]';
+           await page.waitForSelector(waiting,{visible:true});
+           assert.match(await page.$eval(waiting,element=>element.textContent),/Prochain lancer prévu/);
+           await press(waiting+' > button');
+           await page.waitForSelector('[data-placard-view=game]');
+           assert.equal(new URL(page.url()).searchParams.get('run'),inspectedRunId);
+         }else if(state==='resume-overflow'){
+           await press(command);
+           await page.waitForSelector('[data-placard-view=harvests]');
+           const query=new URL(page.url()).searchParams;
+           assert.equal(query.get('section'),'storage');
+           assert.equal(query.get('flower'),'first');
          }else if(state==='resume-sale'){
            await press(command);
            await page.waitForSelector('[data-placard-view='+destination+']');

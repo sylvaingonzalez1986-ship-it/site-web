@@ -31,6 +31,7 @@ import { getKqStaffBenefitPreview } from "@/lib/kanab-quest-staff-benefits";
 import { getKqStaffBenefitRows, KqStaffBenefits } from "./KqStaffBenefits";
 import { KqStaffWeeklyPlanner, KqStaffWeeklyPlanStatus, KqStaffWeeklyPause } from "./KqStaffWeeklyPlanner";
 import styles from "./KqStaffDesk.module.css";
+import retro from "../contest/ArenaRetro.module.css";
 
 const money = formatKqCash;
 const skillKeys = Object.keys(KQ_STAFF_SKILLS) as KqStaffSkill[];
@@ -208,11 +209,11 @@ export function KqStaffDesk({ embedded = false, initialTab = "overview", onOpenT
     if (code) params.set("equipment", code);
     router.push(`/arene/placard?${params}`);
   });
-  return <main className={styles.page}>
+  return <main className={styles.page} data-embedded={embedded || undefined}>
     {!embedded ? <KqChapterHeading title="Personnel" level={1} /> : null}
-    <nav className={`${styles.desk} ${styles.departments}`} aria-label="Rubriques du personnel">
-      <button type="button" data-staff-department="team" aria-pressed={!accounting} onClick={() => selectAccounting(false)}>Équipe</button>
-      <button type="button" data-staff-department="accounting" aria-pressed={accounting} onClick={() => selectAccounting(true)}>Comptabilité</button>
+    <nav className={styles.departments} aria-label="Rubriques du personnel">
+      <button type="button" className={retro.sectionSign} data-staff-department="team" aria-pressed={!accounting} onClick={() => selectAccounting(false)}>Équipe</button>
+      <button type="button" className={retro.sectionSign} data-staff-department="accounting" aria-pressed={accounting} onClick={() => selectAccounting(true)}>Comptabilité</button>
     </nav>
     {accounting ? <KqTreasuryDesk embedded onOpenShop={openShop} /> : <TeamDesk key={initialTab} initialTab={initialTab === "accounting" ? "overview" : initialTab} onOpenTrim={onOpenTrim} />}
   </main>;

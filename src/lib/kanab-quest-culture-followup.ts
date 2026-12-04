@@ -16,6 +16,13 @@ export function getKqCultureFollowup(state: Pick<KqGameState, "phase" | "stageIn
     : { tone: "calm" as const, label: "En forme", action: "Voir le suivi", vitality: care.vitality };
 }
 
+/** Reuse only the first already visible sign. The inspection reveals the other clues. */
+export function getKqCultureVisibleClue(view: KqGameState["incidentView"]) {
+  const active = view?.observations.filter(item => item.stage !== "controlled") ?? [];
+  const first = active.find(item => (!item.awaitingEffect || item.observedDay === undefined) && item.symptoms[0]?.trim());
+  return first?.symptoms[0] ?? null;
+}
+
 export function getKqCultureHealthGauge(vitality: number) {
   const value = Number.isFinite(vitality) ? Math.min(100, Math.max(0, vitality)) : 0;
   if (value <= 30) return { value, tone: "poor", label: "En difficulté" } as const;

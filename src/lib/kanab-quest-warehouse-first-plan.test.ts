@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { KQ_STARTING_CASH_CENTS } from "./kanab-quest-equipment";
-import { createKqWarehouseEmpty, getKqWarehouseQuote, getKqWarehouseSummary, validateKqWarehouseState } from "./kanab-quest-warehouse";
+import { createKqWarehouseEmpty, getKqWarehouseQuote, getKqWarehouseSummary, isKqWarehouseZoneOperational, validateKqWarehouseState } from "./kanab-quest-warehouse";
 import { validateKqWarehouseSpatialTransition } from "./kanab-quest-warehouse-spatial";
-import { proposeFirstWarehousePlan } from "./kanab-quest-warehouse-first-plan";
+import { getKqFirstHarvestPreparation, proposeFirstWarehousePlan } from "./kanab-quest-warehouse-first-plan";
 
 describe("Première installation du Quartier", () => {
   it("fits the starting wallet, the whole first cycle and both harvest capacities", () => {
@@ -19,9 +19,29 @@ describe("Première installation du Quartier", () => {
     expect(draft.airPlacements).toMatchObject([{ code: "SIM-AIR-01" }]);
     expect(quote.purchases.some(item => item.code === "SIM-AIR-01")).toBe(true);
     expect(quote.totalCostCents + summary.operatingCostCents).toBeLessThanOrEqual(KQ_STARTING_CASH_CENTS);
+    expect(getKqFirstHarvestPreparation(quote.nextState)).toMatchObject({ missing: [] });
     expect(empty).toEqual(createKqWarehouseEmpty());
     expect(draft.equipment).toEqual([]);
     expect(proposeFirstWarehousePlan(quote.nextState)).toBeNull();
     expect(getKqWarehouseQuote(quote.nextState, quote.nextState).totalCostCents).toBe(0);
+  });
+
+  it("distinguishes a manually equipped zone from the post-harvest plan, using the same wallet", () => {
+    const empty = createKqWarehouseEmpty();
+    const complete = proposeFirstWarehousePlan(empty)!;
+    const manual = { ...empty, zones: complete.zones };
+    const manualQuote = getKqWarehouseQuote(manual, empty);
+    expect(manualQuote.nextState.zones.some(isKqWarehouseZoneOperational)).toBe(true);
+    expect(getKqFirstHarvestPreparation(manualQuote.nextState)).toEqual({
+      drying: 0, storage: 0, missing: ["un espace de séchage", "des contenants de stockage"],
+    });
+    const upgrade = getKqWarehouseQuote({
+      ...manualQuote.nextState, serviceZones: complete.serviceZones,
+    }, manualQuote.nextState);
+    const completeQuote = getKqWarehouseQuote(complete, empty);
+    expect(manualQuote.totalCostCents).toBeLessThan(completeQuote.totalCostCents);
+    const afterManualAndServices = KQ_STARTING_CASH_CENTS - manualQuote.totalCostCents - upgrade.totalCostCents;
+    expect(afterManualAndServices).toBeGreaterThan(getKqWarehouseSummary(upgrade.nextState).operatingCostCents);
+    expect(getKqFirstHarvestPreparation(upgrade.nextState).missing).toEqual([]);
   });
 });
