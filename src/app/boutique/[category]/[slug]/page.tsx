@@ -17,7 +17,7 @@ import { isProductTastingStorefrontEnabled, isProductTastingNotebookLinkEnabled 
 import { getSiteUrl } from "@/lib/site-url";
 import { formatPrice } from "@/lib/utils";
 import { getShippingPricingConfig } from "@/lib/shipping";
-import { buildProductMetaDescription } from "@/lib/product-discovery";
+import { buildProductMetaDescription, withProductDetailDescription } from "@/lib/product-discovery";
 import { hasActiveProductPromo } from "@/lib/product-promo";
 import { isRemoteImageUrl } from "@/lib/image-source";
 import { isProductCultureModeEligible, type Product } from "@/data/products";
@@ -66,8 +66,9 @@ async function findProduct(
   origin: ShopOrigin | null = null,
 ): Promise<FindProductResult | null> {
   const store = await readProductCatalog();
-  const product = store.products.find((p) => p.id === slug);
-  if (!product) return null;
+  const catalogProduct = store.products.find((p) => p.id === slug);
+  if (!catalogProduct) return null;
+  const product = withProductDetailDescription(catalogProduct);
 
   const ownProducer = getOwnProducer(store.content.boutique);
   const producer = isOwnProduct(product)

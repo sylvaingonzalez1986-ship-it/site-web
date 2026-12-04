@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/navigation/NavigationLink";
-import { BreadcrumbJsonLd, FaqJsonLd, ProductListJsonLd, WebPageJsonLd } from "@/components/JsonLd";
+import { BreadcrumbJsonLd, FaqJsonLd, WebPageJsonLd } from "@/components/JsonLd";
 import { ProductCard } from "@/components/ProductCard";
 import { FlowerPriceComparison } from "@/components/seo/FlowerPriceComparison";
 import { formatEuro, getAffordableProducts, getFlowerPriceComparison } from "@/lib/product-discovery";
@@ -64,10 +64,10 @@ export default async function CbdPasCherPage() {
         name="CBD pas cher et naturel au prix juste"
         description="Comparer les prix et les formats de CBD naturel avec une origine, une traçabilité et des analyses clairement présentées."
         url={pageUrl}
+        products={affordableProducts}
         about={["CBD pas cher", "Prix du CBD", "CBD naturel", "Circuit court breton"]}
       />
       <FaqJsonLd questions={FAQ_ITEMS} />
-      <ProductListJsonLd products={affordableProducts} producers={store.producers} />
       <div className="retro-container">
         <div className="cartoon-border bg-cream p-8">
           <nav className="mb-4 text-sm text-charcoal" aria-label="Fil d'Ariane"><Link href="/" className="underline hover:text-ink">Accueil</Link>{" > "}<span className="font-bold text-ink">CBD pas cher</span></nav>

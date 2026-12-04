@@ -274,19 +274,21 @@ export async function WebPageJsonLd({
   description,
   url,
   about,
+  products,
   dateModified,
 }: {
   name: string;
   description: string;
   url: string;
   about: string[];
+  products?: Product[];
   dateModified?: string;
 }) {
   const nonce = await getNonce();
   const baseUrl = getSiteUrl();
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "WebPage",
+    "@type": products ? "CollectionPage" : "WebPage",
     "@id": url,
     url,
     name,
@@ -296,6 +298,7 @@ export async function WebPageJsonLd({
     isPartOf: { "@id": websiteId(baseUrl) },
     publisher: { "@id": organizationId(baseUrl) },
     about: about.map((nameValue) => ({ "@type": "Thing", name: nameValue })),
+    ...(products ? { mainEntity: productLinksJsonLd(name, products, baseUrl) } : {}),
   };
 
   return <JsonLdScript nonce={nonce} data={jsonLd} />;
@@ -405,6 +408,19 @@ export async function CityServiceJsonLd({
   return <JsonLdScript nonce={nonce} data={jsonLd} />;
 }
 
+function productLinksJsonLd(name: string, products: Product[], baseUrl: string) {
+  return {
+    "@type": "ItemList",
+    name,
+    numberOfItems: products.length,
+    itemListElement: products.map((product, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      url: getProductUrl(baseUrl, product),
+    })),
+  };
+}
+
 export async function CollectionPageJsonLd({
   name,
   description,
@@ -425,16 +441,7 @@ export async function CollectionPageJsonLd({
     name,
     description,
     url,
-    mainEntity: {
-      "@type": "ItemList",
-      name,
-      numberOfItems: products.length,
-      itemListElement: products.map((product, index) => ({
-        "@type": "ListItem",
-        position: index + 1,
-        url: getProductUrl(baseUrl, product),
-      })),
-    },
+    mainEntity: productLinksJsonLd(name, products, baseUrl),
   };
 
   return <JsonLdScript nonce={nonce} data={jsonLd} />;

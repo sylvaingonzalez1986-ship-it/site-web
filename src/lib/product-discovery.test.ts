@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "@/data/products";
-import { buildProductMetaDescription, getAffordableProducts, getFlowerPriceComparison, getPurchasableFormats } from "./product-discovery";
+import { buildProductMetaDescription, getAffordableProducts, getFlowerPriceComparison, getPurchasableFormats, withProductDetailDescription } from "./product-discovery";
 
 const flower = (overrides: Partial<Product> = {}): Product => ({ id: "flower", name: "Fleur", category: "fleurs", price: 10, weightGrams: 2, image: "/flower.jpg", description: "Fleur", ...overrides });
 
@@ -31,5 +31,17 @@ describe("catalogue price discovery", () => {
     expect(buildProductMetaDescription(flower(), "Producteur")).not.toContain("Analyse consultable");
     expect(buildProductMetaDescription(flower({ analysisPdf: "/test.pdf" }), "Producteur")).toContain("Analyse consultable");
     expect(buildProductMetaDescription(flower({ name: "Fleur ".repeat(50) }), "Producteur").length).toBeLessThanOrEqual(160);
+  });
+});
+
+describe("product detail description", () => {
+  it("adds a factual fallback only for Small Bud Mix when blank", () => {
+    const product = flower({ id: "product-1775333841673", description: " " });
+    expect(withProductDetailDescription(product).description).toContain("mélange de petites têtes");
+    expect(product.description).toBe(" ");
+    const updated = { ...product, description: "Nouvelle description du catalogue" };
+    expect(withProductDetailDescription(updated)).toBe(updated);
+    const another = flower({ description: "" });
+    expect(withProductDetailDescription(another)).toBe(another);
   });
 });

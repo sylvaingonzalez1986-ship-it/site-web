@@ -70,6 +70,15 @@ export function getFlowerPriceComparison(products: Product[], limit = 12) {
     .slice(0, limit);
 }
 
+const SMALL_BUD_MIX_ID = "product-1775333841673";
+
+// Display this on the product page as well as in structured data, until the
+// catalogue has its own description. Never replace an editor's description.
+export function withProductDetailDescription(product: Product): Product {
+  if (product.id !== SMALL_BUD_MIX_ID || product.description?.trim()) return product;
+  return { ...product, description: "Un mélange de petites têtes de fleurs CBD des Chanvriers Bretons." };
+}
+
 export function buildProductMetaDescription(product: Product, producer?: string): string {
   const format = getPurchasableFormats(product)[0];
   const price = format ? `Dès ${formatEuro(format.price)}${format.weightGrams ? ` les ${format.label}` : ""}.` : "Actuellement indisponible.";

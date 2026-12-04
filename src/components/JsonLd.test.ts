@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Product } from "@/data/products";
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
-import { ProductJsonLd } from "./JsonLd";
+import { ProductJsonLd, WebPageJsonLd } from "./JsonLd";
 
 const product: Product = { id: "test", name: "Fleur", category: "fleurs", price: 3, image: "/flower.jpg", description: "Fleur test" };
 async function data(overrides: Partial<Product>) {
@@ -35,5 +35,37 @@ describe("product structured data availability", () => {
     expect((await data({ analysisPdf: "/analyses/lot.pdf" })).subjectOf.url).toMatch(/\/analyses\/lot\.pdf$/);
     expect((await data({ analysisPdf: "//other.example/lot.pdf" })).subjectOf).toBeUndefined();
     expect((await data({ analysisPdf: "javascript:alert(1)" })).subjectOf).toBeUndefined();
+  });
+});
+
+describe("landing page product links", () => {
+  it("keeps collection product URLs without advertising separate Product entities", async () => {
+    const page = await WebPageJsonLd({
+      name: "CBD pas cher",
+      description: "Comparatif",
+      url: "https://www.leschanvriersbretons.com/cbd-pas-cher",
+      about: ["Prix du CBD"],
+      products: [product, { ...product, id: "second" }],
+    });
+    const schema = page.props.data;
+    expect(schema["@type"]).toBe("CollectionPage");
+    expect(schema.mainEntity.itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, url: expect.stringMatching(/[/]boutique[/]fleurs-cbd[/]test$/) },
+      { "@type": "ListItem", position: 2, url: expect.stringMatching(/[/]boutique[/]fleurs-cbd[/]second$/) },
+    ]);
+    expect(schema.about).toEqual([{ "@type": "Thing", name: "Prix du CBD" }]);
+  });
+
+  it("leaves a regular information page unchanged without a products prop", async () => {
+    const page = await WebPageJsonLd({ name: "Guide", description: "Guide", url: "https://example.test/guide", about: [] });
+    expect(page.props.data["@type"]).toBe("WebPage");
+    expect(page.props.data).not.toHaveProperty("mainEntity");
+  });
+
+  it("includes the real score only when supplied to the product detail schema", async () => {
+    const rated = await ProductJsonLd({ product, aggregateRating: { ratingValue: 75.8, ratingCount: 1, bestRating: 100 } });
+    expect(rated.props.data.aggregateRating).toMatchObject({ ratingValue: 75.8, ratingCount: 1, bestRating: 100 });
+    expect((await data({})).aggregateRating).toBeUndefined();
+    expect(await data({})).not.toHaveProperty("review");
   });
 });
