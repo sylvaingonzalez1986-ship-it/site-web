@@ -58,7 +58,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import Link from "@/components/navigation/NavigationLink";
 import { ArrowRight, Banknote, CalendarDays, Check, ChevronDown, CircleHelp, Dices, Flame, Layers3, Leaf, RotateCcw, Scale, ShoppingBag, Sparkles, Star, Swords, Target, Trophy, X, Zap } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { playKqDiceAnimation } from "@/lib/kanab-quest-dice-animation";
 import {
   advanceKqStage,
@@ -99,6 +99,7 @@ import {
 } from "@/lib/kanab-quest-game";
 import { createKqFlower, createKqOpponent, getKqJuryProgram, lockKqBattle, resolveKqBattle, type KqBattle } from "@/lib/kanab-quest-battle";
 import { KqCultureCarePanel } from "./KqCultureCarePanel";
+import { getKqCultureFollowup, getKqCultureHealthGauge } from "@/lib/kanab-quest-culture-followup";
 import { KqCultureRoom } from "./KqCultureRoom";
 import type { KqCareSector } from "@/lib/kanab-quest-care-spatial";
 import { KqCultureRunPicker } from "./KqCultureRunPicker";
@@ -395,15 +396,25 @@ function HarvestScoreSheet({ state }: { state: KqGameState }) {
   const breakdown = getKqHarvestBreakdown(state);
   const signed = (value: number) => `${value > 0 ? "+" : ""}${value}`;
   const zone = state.warehouse?.version === 2 ? getKqZoneIdentity(state.warehouse.sourceState, state.warehouse.zoneId) : null;
+  const finalIncidentImpact = state.phase === "complete" ? state.incidentView?.impact : undefined;
+  const lostQuality = finalIncidentImpact && state.incidentHarvestQualityBase !== undefined
+    ? Math.max(0, state.incidentHarvestQualityBase - breakdown.finalQuality) : 0;
+  const permanentDamage = !!finalIncidentImpact && (finalIncidentImpact.yieldLoss > 0 || lostQuality > 0 || finalIncidentImpact.terpeneLoss > 0);
   return (
     <section className={styles.harvestScoreSheet} aria-label="Bulletin de la récolte">
       <header><span><Trophy aria-hidden="true" /><strong>Détail de la qualité de culture</strong></span><p>Des points de culture, distincts de la future note du jury sur 10.</p></header>
       {state.campaign ? <p className={styles.harvestNote} data-harvest-score-scope>Calcul pour {state.varietyName}{zone ? ` · ${zone.label}` : ""}. Les quantités et qualités des autres variétés figurent dans « Tes récoltes ».</p> : null}
       <div className={styles.qualityEquation} aria-label={`${breakdown.stageQuality} points de culture plus ${breakdown.equipmentQualityBonus} points de matériel donnent ${breakdown.finalQuality} points de qualité`}>
-        <article><small>Résultats des {state.history.length} étapes</small><strong>{signed(breakdown.stageQuality)} pts</strong></article><b>+</b>
+        <article><small>{lostQuality > 0 ? "Étapes après dégâts" : `Résultats des ${state.history.length} étapes`}</small><strong>{signed(breakdown.stageQuality)} pts</strong></article><b>+</b>
         <article><small>Matériel durable</small><strong>{signed(breakdown.equipmentQualityBonus)} pts</strong></article><b>=</b>
         <article data-final><small>Qualité de culture</small><strong>{breakdown.finalQuality} pts</strong></article>
       </div>
+      {permanentDamage && <p className={styles.harvestNote} data-harvest-incident-impact>
+        <strong>Dégâts de culture conservés.</strong>
+        {lostQuality > 0 ? ` −${lostQuality} pt${lostQuality > 1 ? "s" : ""} de qualité, déjà déduit${lostQuality > 1 ? "s" : ""} ci-dessus.` : ""}
+        {finalIncidentImpact.yieldLoss > 0 ? " La baisse de rendement est déjà incluse dans les pertes du lot." : ""}
+        {finalIncidentImpact.terpeneLoss > 0 ? " Le relevé de terpènes tient compte des dégâts." : ""}
+      </p>}
       <HarvestYieldBreakdown state={state} />
       <ol className={styles.harvestStageLedger}>
         {state.history.map((entry, index) => <li key={`${entry.stage}-${index}`} data-outcome={entry.expired ? undefined : entry.outcome}><b>{index + 1}</b><span><strong>{recordedStageLabel(state, index)}</strong>{!entry.expired && <small>{entry.situation} · dés {entry.dice.join("-")}</small>}</span><em>{entry.expired ? "Fenêtre passée" : KQ_OUTCOME_LABELS[entry.outcome]}</em>{!entry.expired && <mark data-negative={(entry.qualityDelta ?? 0) < 0 || undefined}>{entry.qualityDelta === undefined ? "Ancien reçu" : `${signed(entry.qualityDelta)} qualité · +${entry.xpGain ?? 0} XP`}</mark>}</li>)}
@@ -564,7 +575,11 @@ function KqGameSession({
   const [fastDice, setFastDice] = useState(false);
   const [gameActionError, setGameActionError] = useState("");
   const [directDiceResult, setDirectDiceResult] = useState(false);
-  const [culturePanel, setCulturePanel] = useState<KqCulturePanelId>(focusCare ? "care" : "play");
+  const [culturePanel, setCulturePanel] = useState<KqCulturePanelId>(focusCare && !individualLaunch ? "care" : "play");
+  const [followupOpen, setFollowupOpen] = useState(focusCare);
+  const [zoneSuppliesVisited, setZoneSuppliesVisited] = useState(false);
+  const followupId = useId();
+  const followupReturn = useRef<HTMLElement | null>(null);
   const [careChoice, setCareChoice] = useState<{ code: string; eligible: KqCareSector[]; scope: string; submit: (cell: KqCareSector) => Promise<void>; busy: boolean; error: string; attempted?: KqCareSector } | null>(null);
   const depositing = useRef(false);
   const returnToProduct = useRef<HTMLElement | null>(null);
@@ -2541,18 +2556,22 @@ function KqGameSession({
       guidePreparationRecovery = "prepare";
     }
   }
+  const followup = getKqCultureFollowup(state);
+  const zoneFollowup = individualLaunch && viewMode === "game" && !state.campaign;
   const followedCare = useRef(false);
   useEffect(() => {
-    if (!focusCare || !hydrated || !selectionReady || !state.incidentView || followedCare.current) return;
+    if (!focusCare || !hydrated || !selectionReady || followedCare.current || !state.care) return;
     const frame = requestAnimationFrame(() => {
-      const panel = gameViewportRef.current?.querySelector<HTMLElement>("[data-living-incidents]");
-      if (!panel) return;
+      const current = gameViewportRef.current;
+      const panel = current?.querySelector<HTMLElement>("[data-living-incidents]:not([hidden])")
+        ?? current?.querySelector<HTMLElement>("[data-culture-followup-toggle]");
+      if (!panel?.getClientRects().length) return;
       followedCare.current = true;
       panel.focus({ preventScroll: true });
       panel.scrollIntoView({ block: "nearest", behavior: "instant" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusCare, hydrated, selectionReady, state.incidentView, gameViewportRef]);
+  }, [focusCare, hydrated, selectionReady, state.care, state.incidentView, gameViewportRef]);
 
   if (cultureHome && (!hydrated || !selectionReady || selectionError)) {
     return <main className={styles.cultureDirectory} data-culture-selection>
@@ -3204,7 +3223,33 @@ function KqGameSession({
           : "0 réussite : valider comptera comme une première étape à risque."
         : `${preview.total}/${preview.target} réussites · ${cardChoices.label.toLowerCase()}`
       : `${lastStageReward ? KQ_OUTCOME_LABELS[lastStageReward.outcome] : "Étape validée"} · ${state.xp} XP disponibles`;
+  const zoneHealth = followup ? getKqCultureHealthGauge(followup.vitality) : null;
+  const openZoneFollowup = () => {
+    followupReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setFollowupOpen(true);
+    requestAnimationFrame(() => {
+      const button = gameViewportRef.current?.querySelector<HTMLElement>("[data-culture-followup-toggle]");
+      button?.focus({ preventScroll: true });
+      button?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+  };
+  const returnFromFollowup = () => {
+    setFollowupOpen(false);
+    requestAnimationFrame(() => {
+      const previous = followupReturn.current;
+      const current = gameViewportRef.current;
+      const destination = previous?.isConnected && previous.getClientRects().length ? previous
+        : current?.querySelector<HTMLElement>('[data-culture-tab][aria-selected="true"]')
+          ?? current?.querySelector<HTMLElement>("[data-culture-decision]");
+      destination?.focus({ preventScroll: true });
+      destination?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
+  };
   const focusTurnElement = (selector: string) => {
+    if (zoneFollowup && selector.includes("options")) {
+      openZoneFollowup();
+      return;
+    }
     setCulturePanel(selector.includes("hand") ? "cards" : selector.includes("options") ? "care" : "play");
     window.requestAnimationFrame(() => {
       const element = gameViewportRef.current?.querySelector<HTMLElement>(selector);
@@ -3269,7 +3314,7 @@ function KqGameSession({
               setDeferredEvent(currentOccurrence);
               window.requestAnimationFrame(() => gameViewportRef.current?.querySelector<HTMLElement>("[data-culture-waiting]")?.focus({ preventScroll: true }));
             }}>Jouer plus tard</button>}
-            {culturePanel === "care" || culturePanel === "cards" ? <button type="button" className={styles.turnOptionsLink} data-culture-show-room onClick={showRoom}>Voir la salle</button> : state.phase !== "resolved" ? <button type="button" className={styles.turnOptionsLink} data-culture-options-action={cardChoices.playableCount > 0 ? "cards" : "options"} onClick={showTurnOptions}>{cardChoices.playableCount > 0 ? "Cartes" : "Soins"} <KqActionBadge count={cardChoices.playableCount > 0 ? playableActionCount : careActionCount} /></button> : null}
+            {culturePanel === "care" || culturePanel === "cards" ? <button type="button" className={styles.turnOptionsLink} data-culture-show-room onClick={showRoom}>Voir la salle</button> : state.phase !== "resolved" && (!zoneFollowup || cardChoices.playableCount > 0) ? <button type="button" className={styles.turnOptionsLink} data-culture-options-action={cardChoices.playableCount > 0 ? "cards" : "options"} onClick={showTurnOptions}>{cardChoices.playableCount > 0 ? "Cartes" : "Soins"} <KqActionBadge count={cardChoices.playableCount > 0 ? playableActionCount : careActionCount} /></button> : null}
             <small className={styles.turnActionContext} data-warning={!rolling && state.phase === "rolled" && (turnPreview?.dead || turnPreview?.rescued || preview?.total === 0) || undefined}>{actionContext}</small>
             <button type="button" className={state.phase === "prepare" ? styles.rollButton : styles.primaryButton}
               data-culture-primary-action data-action={primaryAction}
@@ -3316,7 +3361,7 @@ function KqGameSession({
         onReset={!isPlayerMode ? reset : undefined}
       />
 
-      {!cycleSceneOpen && !treatment && state.stageIndex < 5 && (
+      {!zoneFollowup && !cycleSceneOpen && !treatment && state.stageIndex < 5 && (
         (state.care?.investigationVersion === 1 && state.care.problems.length > 0)
         || state.incidentView?.observations.some(observation => observation.stage !== "controlled")
         || (focusCare && state.incidentView)) &&
@@ -3341,7 +3386,7 @@ function KqGameSession({
             <p><strong>{diceWaiting.checking ? "Ouverture prévue" : diceWaiting.delay ? `Prochain lancer dans ${diceWaiting.delay}` : "Prochain lancer prévu"}</strong>
               {" · "}{diceWaiting.stage} · <time dateTime={diceWaiting.opensAt}>{diceWaiting.date}</time> (heure de Paris).</p>
           </div>}
-          {state.care && <p>Vitalité · {state.care.vitality} sur 100</p>}
+          {state.care && !zoneFollowup && <p>Vitalité · {state.care.vitality} sur 100</p>}
           {cycleDrying && <p>Fin du séchage dans {formatKqCultureRealDelay(dryingReadyTime - cycleNowMs)} (temps réel).</p>}
           {cultureWork.playerRemainingHours !== undefined && <KqProgressMeter label="Travail disponible aujourd’hui"
             value={cultureWork.playerRemainingHours} max={KQ_PLAYER_DAILY_HOURS}
@@ -3363,10 +3408,44 @@ function KqGameSession({
       </section>}
 
       {state.cultureCycle && <KqCultureTimeline cycle={state.cultureCycle} serverNowMs={cycleNowMs} businessStartedAt={farmClock?.origin} />}
+      {zoneFollowup && followup && zoneHealth && <section className={`${styles.cultureSheet} ${styles.zoneFollowup}`} data-culture-followup data-tone={followup.tone}
+        aria-labelledby={`${followupId}-heading`} hidden={Boolean(treatment)}>
+        <div className={styles.zoneFollowupSummary}>
+          <div className={styles.zoneFollowupHealth}>
+            <h2 id={`${followupId}-heading`}>Suivi de la zone</h2>
+            <div className={styles.zoneHealthGauge} data-tone={zoneHealth.tone}>
+              <span className={styles.zoneHealthTrack} data-culture-health role="meter" aria-label="Santé de la culture"
+                aria-valuemin={0} aria-valuemax={100} aria-valuenow={zoneHealth.value} aria-valuetext={zoneHealth.label}>
+                {Array.from({ length: 10 }, (_, index) => <span className={styles.zoneHealthSegment} key={index} aria-hidden="true">
+                  <i style={{ inlineSize: `${Math.min(100, Math.max(0, (zoneHealth.value - index * 10) * 10))}%` }} />
+                </span>)}
+              </span>
+              <span aria-hidden="true">{zoneHealth.label}</span>
+            </div>
+            {followup.label !== "En forme" && followup.label !== "Vitalité à surveiller" &&
+              <p data-culture-followup-status aria-live="polite">{followup.label}</p>}
+          </div>
+          <button type="button" className={styles.zoneFollowupToggle} data-culture-followup-toggle data-sylvain-target="care"
+            aria-expanded={followupOpen} aria-controls={followupId} disabled={careBusy}
+            onClick={() => setFollowupOpen(open => !open)}>{followupOpen ? "Replier" : followup.action}</button>
+        </div>
+        <div id={followupId} data-culture-options tabIndex={-1} hidden={!followupOpen} inert={!followupOpen}>
+          <KqCultureCarePanel compact presentation="followup" active={followupOpen && !treatment} state={state} request={remoteRequest}
+            storage={careStorage} runId={remoteRunId} disabled={actionHintsBusy} onStateChange={setState} onBusyChange={setCareBusy}
+            onChooseCareSector={chooseCareSector} onMaintenance={() => requestAnimationFrame(showRoom)} />
+          {remoteRunId && <details className={styles.cultureDisclosure} onToggle={event => {
+            if (event.currentTarget.open) setZoneSuppliesVisited(true);
+          }}><summary>Nutrition et prévention de la zone</summary>
+            {zoneSuppliesVisited && <WarehouseRunSupplies locked={actionHintsBusy} runs={[{ runId: remoteRunId, name: contextZoneIdentity?.label ?? state.varietyName }]} />}
+          </details>}
+          {cycleSceneOpen && <button className={styles.turnOptionsLink} data-culture-followup-return type="button" disabled={careBusy}
+            onClick={returnFromFollowup}>Revenir au lancer</button>}
+        </div>
+      </section>}
       {cycleView && cultureQueue}
       <KqCultureRoom state={state} initialZoneId={initialZoneId} observe={isPlayerMode} treatment={treatment && { ...treatment, choose: deposit, cancel: cancelCareSelection }} />
       {!treatment && cycleSceneOpen && <nav className={styles.roomShortcuts} aria-label="Actions de culture sur mobile">
-        <button type="button" onClick={() => focusTurnElement("[data-culture-options]")}>Santé</button>
+        {!zoneFollowup && <button type="button" onClick={() => focusTurnElement("[data-culture-options]")}>Santé</button>}
         <button type="button" data-room-show-dice onClick={() => focusTurnElement("[data-culture-decision]")}>Voir les dés</button>
       </nav>}
       <KqCardRecoveryNotice pending={Boolean(cardRecovery)} checking={cardChecking} message={cardRecoveryMessage}
@@ -3389,7 +3468,10 @@ function KqGameSession({
             selectionDisabled={state.phase !== "prepare" || remoteAction !== null || careBusy || !!pendingBurnCode || rolling || handAdjustmentBusy} /> : null}
       </div>
       {contractRun}
-      <KqCultureCarousel activeId={culturePanel} onChange={setCulturePanel}
+      {zoneFollowup && followup && (followup.tone === "notice" || followup.tone === "waiting") && !treatment &&
+        <p data-culture-turn-followup className={styles.turnFollowupLink}>{followup.label} · <button type="button"
+          className={styles.turnOptionsLink} disabled={careBusy} onClick={openZoneFollowup}>{followup.action}</button></p>}
+      <KqCultureCarousel activeId={zoneFollowup && culturePanel === "care" ? "play" : culturePanel} onChange={setCulturePanel}
         disabled={Boolean(pendingBurnCode) || remoteAction !== null || careBusy || rolling || diceVisualSyncing}
         panels={[
           { id: "play", label: "Jouer", detail: currentEvent ? getKqCultureEventLabel(currentEvent.kind) : `Étape ${state.stageIndex + 1}/6`, content: (
@@ -3480,14 +3562,14 @@ function KqGameSession({
         </div>
       </section>
           ) },
-          { id: "care", label: "Santé", detail: state.care ? `${state.care.vitality}/100 santé` : "Suivi", actionCount: careActionCount, content: (
+          ...(!zoneFollowup ? [{ id: "care" as const, label: "Santé", detail: state.care ? `${state.care.vitality}/100 santé` : "Suivi", actionCount: careActionCount, content: (
             <section className={styles.cultureSheet} data-culture-options tabIndex={-1} aria-label="Soins et suivi">
             <KqCultureCarePanel compact presentation="carousel" active={culturePanel === "care"} state={state} request={remoteRequest} storage={careStorage} runId={remoteRunId} disabled={Boolean(cardRecovery) || careBusy || remoteAction !== null || rolling || diceVisualSyncing || Boolean(pendingBurnCode)} onStateChange={setState} onBusyChange={setCareBusy} onOpenHarvest={openCultureQuality} onAvailabilityChange={setCareAvailability} onChooseCareSector={chooseCareSector} onMaintenance={() => requestAnimationFrame(showRoom)} />
             {isPlayerMode && !practiceSession && remoteRunId && <details className={styles.cultureDisclosure}><summary>Nutrition et prévention de la zone</summary>
               <WarehouseRunSupplies locked={Boolean(cardRecovery) || careBusy || remoteAction !== null || rolling || diceVisualSyncing || Boolean(pendingBurnCode)} runs={state.campaign?.members.map(member => ({ runId: member.runId, name: getKqZoneIdentity(member.warehouse.sourceState, member.zoneId)?.label ?? member.zoneId })) ?? [{ runId: remoteRunId, name: state.varietyName }]} />
             </details>}
             </section>
-          ) },
+          ) }] : []),
           { id: "cards", label: "Cartes", detail: cardChoices.label, actionCount: playableActionCount, content: (
             <div className={styles.cultureCards}>
           <section className={styles.handDetails} data-culture-hand tabIndex={-1}>
@@ -3627,7 +3709,7 @@ function KqGameSession({
               { label: "Avant de valider", detail: "Carte de réaction, selon son effet." },
             ]} />
             <KqHelpNote>Une carte Botte jouée brûle une copie de l’album. Coût, avantage et risque sont présentés avant confirmation.</KqHelpNote>
-            {state.care ? <KqHelpNote>La vitalité suit les opérations et les problèmes. Observer est gratuit ; intrants et auxiliaires sont dans le panneau de santé.</KqHelpNote> : null}
+            {state.care ? <KqHelpNote>La vitalité suit les opérations et les problèmes. Observer est gratuit ; retrouve les soins dans le suivi de la culture.</KqHelpNote> : null}
           </KqHelpDashboard>
           <label className={styles.dicePreferences}>Animation du lancer
             <select value={directDiceResult ? "direct" : fastDice ? "fast" : "normal"} onChange={event => setDicePreference(event.target.value)}>

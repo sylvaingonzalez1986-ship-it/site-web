@@ -27,15 +27,17 @@ const formatCash = (cents: number) => (cents / 100).toLocaleString("fr-FR", { st
 type CareSection = "overview" | "intervention" | "quality";
 
 export function KqCultureCarePanel({ state, request, storage, runId, disabled, compact = false, initiallyExpanded = false, active = true, presentation: layout = "disclosure", onStateChange, onBusyChange, onOpenHarvest, onAvailabilityChange, onChooseCareSector, onMaintenance }: {
-  state: KqGameState; request: typeof fetch; storage?: KqCareStorage; runId?: string | null; disabled?: boolean; compact?: boolean; initiallyExpanded?: boolean; active?: boolean; presentation?: "disclosure" | "carousel";
+  state: KqGameState; request: typeof fetch; storage?: KqCareStorage; runId?: string | null; disabled?: boolean; compact?: boolean; initiallyExpanded?: boolean; active?: boolean; presentation?: "disclosure" | "carousel" | "followup";
   onStateChange: (state: KqGameState) => void; onBusyChange: (busy: boolean) => void; onOpenHarvest?: () => void;
   onAvailabilityChange?: (availability: KqCareAvailabilityNotice) => void;
   onChooseCareSector?: (code: string, eligible: KqCareSector[], submit: (cell: KqCareSector) => Promise<void>) => void;
   onMaintenance?: () => void;
 }) {
   const carousel = layout === "carousel";
+  const followup = layout === "followup";
+  const InterventionSection = followup ? "details" : "div";
   const api = useKqTutorialApi();
-  const [expanded, setExpanded] = useState(carousel || initiallyExpanded);
+  const [expanded, setExpanded] = useState(carousel || followup || initiallyExpanded);
   const [careSection, setCareSection] = useState<CareSection>("overview");
   const [shopOpen, setShopOpen] = useState(false);
   const [shopVisited, setShopVisited] = useState(false);
@@ -181,7 +183,7 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
   const presentation = getKqCarePresentation(state);
   const postHarvest = presentation.condition === "harvested";
   const dead = !!state.cultureDead;
-  const hasOwnQuality = !dead && !state.campaign;
+  const hasOwnQuality = !followup && !dead && !state.campaign;
   const careSections: readonly CareSection[] = hasOwnQuality ? ["overview", "intervention", "quality"] : ["overview", "intervention"];
   const visibleSection = careSections.includes(careSection) ? careSection : "overview";
   const result = presentation.latestResult;
@@ -196,8 +198,8 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
   const showHealthyCareChoice = basicCareWindow && permission.allowed && !retryBasic && quotedPriceReady && !insufficientCash
     && care.vitality >= 90 && problems.length === 0 && liveCount === 0;
   return <section className={styles.panel} aria-label="Suivi vivant de la culture" data-culture-care data-presentation={layout} data-compact={compact || undefined} data-expanded={expanded} data-critical={critical || undefined} data-condition={presentation.condition} aria-busy={busyNow}
-    data-sylvain-target="care" tabIndex={-1}>
-    <div className={styles.summary}>
+    data-sylvain-target={!followup ? "care" : undefined} tabIndex={-1}>
+    {!followup && <div className={styles.summary}>
       <div className={styles.portrait}>
         <Image src={presentation.artwork.src} alt={presentation.artwork.alt} width={240} height={240} sizes="(max-width: 600px) 80px, 120px" data-care-portrait />
         <span className={styles.portraitName}>Loïc</span>
@@ -213,7 +215,7 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
         </div>
       </div>
       {!carousel ? <button className={styles.toggle} type="button" aria-expanded={expanded} aria-controls={contentId} disabled={busyNow} onClick={() => { if (!busy.current.care && !busy.current.shop) { setExpanded(!expanded); if (expanded) setShopOpen(false); } }} data-care-toggle><span>{expanded ? "Replier" : compact ? "Soins et suivi" : "Voir le suivi"}</span><ChevronDown size={18} aria-hidden="true" /></button> : null}
-    </div>
+    </div>}
     <div id={contentId} hidden={!expanded} data-care-content>
       {expanded ? <div className={styles.content}>
         {carousel ? <div className={styles.sectionNav}>
@@ -229,15 +231,17 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
         {state.campaign && !dead && onOpenHarvest ? <button type="button" className={styles.qualityLink} data-care-quality-link disabled={busyNow} onClick={onOpenHarvest}>Qualité des variétés <ArrowUpRight size={17} aria-hidden="true" /></button> : null}
         </div> : null}
         <div id={`${contentId}-overview`} role={carousel ? "tabpanel" : undefined} aria-labelledby={carousel ? `${contentId}-tab-overview` : undefined} hidden={carousel && visibleSection !== "overview"} inert={carousel && visibleSection !== "overview"}>
-        <div className={styles.stageContext}>
+        {!followup && <div className={styles.stageContext}>
           <div className={styles.stageNote}>{dead ? <TriangleAlert size={20} aria-hidden="true" /> : postHarvest ? <PackageOpen size={20} aria-hidden="true" /> : <Sprout size={20} aria-hidden="true" />}<p>{presentation.stageCaption}</p></div>
           <ol className={styles.stageTrack} aria-label="Progression de la culture">{KQ_STAGES.map((stage, index) => <li key={stage} aria-current={index === presentation.stageIndex ? "step" : undefined} data-reached={index < presentation.stageIndex || undefined} title={getKqStageDisplayName(stage)}><span aria-hidden="true">{index < presentation.stageIndex ? <Check size={12} /> : index + 1}</span><span>{getKqStageDisplayName(stage)}</span></li>)}</ol>
           {result ? <div className={styles.lastResult} data-care-result data-outcome={result.outcome}><span><small>Dernière opération · {result.stageLabel}</small><b>{result.label}</b></span>{typeof result.vitalityDelta === "number" ? <strong data-negative={result.vitalityDelta < 0 || undefined}><Heart size={14} aria-hidden="true" />{result.vitalityDelta === 0 ? "Santé stable" : `${result.vitalityDelta > 0 ? "+" : ""}${result.vitalityDelta} santé`}</strong> : null}</div> : null}
           {lastHealthCheck ? <details className={styles.basicCareDetails} data-care-last-check><summary>Lire le bilan de santé</summary><p>{lastHealthCheck.message}</p></details> : null}
-        </div>
+        </div>}
         {liveView ? <KqLivingIncidentPanel view={liveView} canAct={!completed && !postHarvest && !dead && !!runId}
           busy={busyNow || !!disabled} onProducts={() => {
             if (carousel) setCareSection("intervention");
+            const details = document.getElementById(`${contentId}-intervention`);
+            if (details instanceof HTMLDetailsElement) details.open = true;
             setShopVisited(true); setShopOpen(true);
             requestAnimationFrame(() => document.getElementById(`${reserveId}-toggle`)?.focus());
           }} onAct={async (id, action) => {
@@ -273,9 +277,12 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
           </article>;
         }) : <p className={styles.calm}><ShieldCheck size={22} aria-hidden="true" />{dead ? "Le suivi est clos. Retrouve les événements dans le journal." : postHarvest ? "Les observations sur la plante sont closes. Les événements restent dans le journal." : "Aucun problème actif observé."}</p>}</div> : null}
         {investigation && primaryProblem ? <KqCareFieldGuide /> : null}
-        {carousel && primaryProblem && basicCareWindow ? <button type="button" className={styles.qualityLink} data-care-open-products
+        {(carousel || followup) && !liveView && primaryProblem && basicCareWindow ? <button type="button" className={styles.qualityLink} data-care-open-products
           disabled={busyNow} onClick={() => {
-            setCareSection("intervention"); setShopVisited(true); setShopOpen(true);
+            setCareSection("intervention");
+            const details = document.getElementById(`${contentId}-intervention`);
+            if (details instanceof HTMLDetailsElement) details.open = true;
+            setShopVisited(true); setShopOpen(true);
             requestAnimationFrame(() => document.getElementById(`${reserveId}-toggle`)?.focus());
           }}>{investigation ? "Choisir un soin dans ma réserve" : "Voir les soins compatibles en stock"} <ArrowUpRight size={15} aria-hidden="true" /></button> : null}
         <details className={styles.basicCareDetails}><summary>Comment évolue le suivi ?</summary><KqHelpDashboard>
@@ -298,7 +305,9 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
           return <li key={careApplicationKey(item)}>{artwork ? <Image src={artwork.src} alt="" width={52} height={52} sizes="52px" /> : <ShieldCheck size={24} aria-hidden="true" />}<div><b>{product?.name ?? item.productCode}</b><span>{item.status === "installing" && investigation ? "Effet à vérifier au prochain bilan" : item.status === "installing" ? firstCheck : "Action suivie"}{item.target ? ` · ${zone ?? item.target.zoneId}, case ${item.target.x + 1}, ${item.target.y + 1}` : ""}</span><small><Clock3 size={12} aria-hidden="true" />{item.remainingSteps} {item.remainingSteps > 1 ? "bilans restants" : "bilan restant"}</small></div></li>;
         })}</ul></div> : null}
         </div>
-        <div id={`${contentId}-intervention`} role={carousel ? "tabpanel" : undefined} aria-labelledby={carousel ? `${contentId}-tab-intervention` : undefined} hidden={carousel && visibleSection !== "intervention"} inert={carousel && visibleSection !== "intervention"}>
+        <InterventionSection {...(followup ? { className: styles.followupIntervention } : {})}
+          id={`${contentId}-intervention`} role={carousel ? "tabpanel" : undefined} aria-labelledby={carousel ? `${contentId}-tab-intervention` : undefined} hidden={carousel && visibleSection !== "intervention"} inert={carousel && visibleSection !== "intervention"}>
+        {followup && <summary>Soins et entretien</summary>}
         {!completed && !dead ? <div className={styles.careActions}>
           {notice && (!shopOpen || !feedback?.productCode) ? <p role="status" className={styles.notice} data-care-feedback>{notice}</p> : null}
           <button className={styles.reserveToggle} id={`${reserveId}-toggle`} type="button" aria-expanded={shopOpen} aria-controls={reserveId} onClick={() => { if (!busy.current.care && !busy.current.shop) { setShopVisited(true); setShopOpen(!shopOpen); } }} disabled={busyNow} data-care-reserve-toggle><PackageOpen size={24} aria-hidden="true" /><span><b>Produits de soin <KqActionBadge count={actions?.products} label={actions?.products === 1 ? "produit utilisable" : "produits utilisables"} /></b><small>{shopOpen ? "Replier les produits" : "Choisir un produit et consulter ma réserve"}</small></span><ChevronDown size={18} aria-hidden="true" /></button>
@@ -337,7 +346,7 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
           </div>
         </div> : null}
         {completed || dead ? <p>Le suivi est terminé. Les interventions sont conservées dans le journal.</p> : null}
-        </div>
+        </InterventionSection>
         {hasOwnQuality ? <div id={`${contentId}-quality`} role={carousel ? "tabpanel" : undefined} aria-labelledby={carousel ? `${contentId}-tab-quality` : undefined} hidden={carousel && visibleSection !== "quality"} inert={carousel && visibleSection !== "quality"}>
         {!dead && !state.campaign ? <div className={styles.quality}><h3>{completed ? "Qualité obtenue" : "Qualité en développement"}</h3><div className={styles.metrics}><div><Flower2 size={18} aria-hidden="true" /><span>Arômes · terpènes</span><b>{care.terpenes}<small>/99</small></b><span className={styles.statTrack} aria-hidden="true"><i style={{ width: `${care.terpenes / 99 * 100}%` }} /></span></div><div><FlaskConical size={18} aria-hidden="true" /><span>Potentiel cannabinoïde</span><b>{care.cannabinoidExpression}<small>/99</small></b><span className={styles.statTrack} aria-hidden="true"><i style={{ width: `${care.cannabinoidExpression / 99 * 100}%` }} /></span></div><div><Wheat size={18} aria-hidden="true" /><span>Soutien de production</span><b>+{care.yieldBonusPercent}<small>%</small></b><small>Bonus accumulé</small></div><div data-loss={care.yieldLossPercent > 0 || undefined}><PackageOpen size={18} aria-hidden="true" /><span>Pertes enregistrées</span><b>−{care.yieldLossPercent}<small>%</small></b><small>Déjà subies</small></div></div><p className={styles.hint}>Le potentiel cannabinoïde est un indice de jeu : il suit ce que ta variété a développé puis conservé. Les taux de CBD, CBG et THC sont affichés séparément en %.</p><KqCannabinoidReport report={getKqCannabinoidReport(state)} provisional={!completed} /></div> : null}
         </div> : null}

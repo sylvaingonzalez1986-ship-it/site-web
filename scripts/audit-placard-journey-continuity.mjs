@@ -89,20 +89,23 @@ for(let index=0;index<3;index++)act({type:'reveal-buddie'});
 act({type:'assign',zoneId:production.warehouse.zones[0].id,buddieCode:production.ownedBuddies[0]});act({type:'save-plan'});
 if(scenario.startsWith('culture-carousel')){
  act({type:'launch'});production.game={...production.game,xp:20};
- if(scenario==='culture-carousel-complete')for(let index=0;index<6;index++){act({type:'roll'});act({type:'assist'});act({type:'resolve'});act({type:'advance'});}
+ if(scenario==='culture-carousel-complete'||scenario==='culture-carousel-solo-complete')for(let index=0;index<6;index++){act({type:'roll'});act({type:'assist'});act({type:'resolve'});act({type:'advance'});}
  if(scenario==='culture-carousel-dead')production.game={...production.game,phase:'complete',cultureDead:true,harvestGrams:0,completedAt:new Date(production.clock).toISOString(),care:{...production.game.care,vitality:0}};
 }
-if(scenario==='resume-care'){
+if(scenario.startsWith('resume-care')){
  act({type:'launch'});
  const now=production.clock;
  const zoneId=production.warehouse.zones[0].id;
  const warehouse=getKqWarehouseRunSnapshot(production.warehouse,production.revision,zoneId);
  const state=production.game;
  const cultureCycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile(state.varietyCode),businessStartedAt:new Date(now).toISOString(),plantedAt:now-3600000});
- const incidentSimulation=seedKqIncident(createKqIncidentState(0),{id:'resume-care-fixture',zoneId,day:0,cause:'MITES'});
+ let incidentSimulation=createKqIncidentState(0);
+ if(scenario!=='resume-care-calm'&&scenario!=='resume-care-fragile')incidentSimulation=seedKqIncident(incidentSimulation,{id:'resume-care-fixture',zoneId,day:0,cause:'MITES'});
  cultureCycle.stage='growth';
  cultureCycle.events[0]={...cultureCycle.events[0],status:'resolved',settledAt:new Date(now).toISOString()};
- production.game={...state,stageIndex:1,warehouse,cultureCycle,incidentVersion:1,incidentSimulation};
+ const ready=scenario==='resume-care-ready';
+ if(ready)cultureCycle.events[1]={...cultureCycle.events[1],status:'available',opensAt:new Date(now-60000).toISOString(),openedAt:new Date(now-60000).toISOString()};
+ production.game={...state,stageIndex:1,warehouse,cultureCycle,incidentVersion:1,incidentSimulation,care:{...state.care,vitality:scenario==='resume-care-fragile'?46:100}};
 }
 if(${cultureBadgesOnly}&&badgeCase){
  const hand=['BOTTE-005','BOTTE-005','BOTTE-017','BOTTE-003','BOTTE-006','BOTTE-024'];
@@ -182,11 +185,11 @@ const workQuote=(workChoice='auto')=>{
 const transport=createReleveCultureTransport({getState:()=>production,setState:next=>production=next});
 const response=(body,status=200)=>Response.json(body,{status});
 const projectSoloSession=payload=>{
- if(scenario==='culture-carousel-solo'||scenario==='resume-care')for(const run of [payload.activeRun,...payload.activeRuns??[]])if(run){
+ if(scenario.startsWith('culture-carousel-solo')||scenario.startsWith('resume-care'))for(const run of [payload.activeRun,...payload.activeRuns??[]])if(run){
    delete run.state.campaign;
-   if(scenario==='resume-care')run.state=publicKqIncidentRun(run.state);
+   if(scenario.startsWith('resume-care'))run.state=publicKqIncidentRun(run.state);
  }
- if(scenario==='resume-care')payload.serverNow=new Date(production.clock).toISOString();
+ if(scenario.startsWith('resume-care'))payload.serverNow=new Date(production.clock).toISOString();
  return payload;
 };
 const request=async(input,init={})=>{
@@ -250,7 +253,7 @@ const request=async(input,init={})=>{
  }
  if(path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),...(workdayScenario?{activeRun:false,readyLotCount:0,availableFlowerCount:0,curingFlowerCount:0,trimFlowerCount:0}:{}),...(workshopScenario?{cashCents:production.cashCents}:{}),routePlan:null,strength:null});
  if(workdayScenario&&path.endsWith('/commerce'))return response({});
- if(scenario==='resume-care' && method==='GET' && path==='/api/arena/placard/warehouse/care-orders')return response({serverNow:new Date(production.clock).toISOString(),needs:[],missions:[],programs:[]});
+ if(scenario.startsWith('resume-care') && method==='GET' && path==='/api/arena/placard/warehouse/care-orders')return response({serverNow:new Date(production.clock).toISOString(),needs:[],missions:[],programs:[]});
  if(path.endsWith('/contracts'))return response({error:'Contrats hors périmètre de cette recette.'},404);
  if((${financialSupportOnly}||${guideOnly})&&path.endsWith('/commerce'))return response({error:'Finances hors périmètre de cette recette.'},503);
  if(path.endsWith('/bootstrap')){
@@ -280,7 +283,7 @@ const request=async(input,init={})=>{
  const received=await transport(input,init);
  if(${trimJourneyOnly}&&method==='GET'&&path.endsWith('/session'))return response({...await received.json(),flowers:journeyFlowers()},received.status);
  if(${cultureBadgesOnly}&&permittedPlay&&path.endsWith('/care')&&careMutationMode==='lost'&&received.ok){careMutationMode='known';throw Error('Réponse de soin interrompue après validation locale.');}
- if((scenario==='culture-carousel-solo'||scenario==='resume-care')&&method==='GET'&&(/\\/(session|runs)$/.test(path)))return response(projectSoloSession(await received.json()),received.status);
+ if((scenario.startsWith('culture-carousel-solo')||scenario.startsWith('resume-care'))&&method==='GET'&&(/\\/(session|runs)$/.test(path)))return response(projectSoloSession(await received.json()),received.status);
  if(permittedPlay&&received.ok&&body?.action==='roll'&&workKey&&!cultureWorkSteps.has(workKey)){
   cultureWorkSteps.add(workKey);
   if(rollWork?.source==='employee')staffRaw.state.tasks.find(task=>task.id===rollWork.employee.taskId).cultureUsedHours+=.5;
@@ -442,17 +445,69 @@ if ((loic || prizeDelivery) && !preview) {
   }
   if (resumeCareOnly) {
     const runId='61000000-0000-4000-8000-000000000001';
-    for (const width of [320,390,1280]) {
+    const gauge='[data-culture-health]', toggle='[data-culture-followup-toggle]';
+    const assertHealth=async (value,label,segments)=>{
+      await page.waitForSelector(gauge,{visible:true});
+      const health=await page.$eval(gauge,node=>({
+        value:node.getAttribute('aria-valuenow'),label:node.getAttribute('aria-valuetext'),
+        visible:node.parentElement.textContent.trim(),
+        segments:[...node.querySelectorAll('i')].map(part=>part.style.inlineSize),
+      }));
+      assert.deepEqual(health,{value:String(value),label,visible:label,segments});
+    };
+    for (const width of [320,390,844,1280]) {
       await load('resume-care',width,`view=game&run=${runId}&focus=care`);
       await page.waitForSelector('[data-culture-dice-waiting]',{visible:true});
       const surface='[data-living-incidents]';
       await page.waitForSelector(surface,{visible:true});
       await page.waitForFunction(()=>document.activeElement?.hasAttribute('data-living-incidents'));
       assert.match(await page.$eval(surface,node=>node.textContent),/Examiner de plus près/);
+      await assertHealth(100,'En forme',Array(10).fill('100%'));
+      assert.equal(await page.$eval('[data-culture-followup-status]', node=>node.textContent), 'Des signes à examiner');
       assert.equal(await page.$('[data-culture-decision]'),null,'The dice did not open to enable inspection');
       assert.equal((await mutations()).length,0,'Following a village alert does not inspect or spend');
-      await layout(); await screenshot(`resume-care-${width}`);
+      assert.equal(await page.$eval(surface,node=>!!node.closest('[data-culture-followup]')),true);
+      await layout(); await screenshot(`followup-waiting-${width}`);
       results.push({width,waitingForDice:true,focusOnActualCarePanel:true,inspectionAvailable:true,noMutations:true});
+    }
+    await load('resume-care-calm',320,`view=game&run=${runId}`);
+    await assertHealth(100,'En forme',Array(10).fill('100%'));
+    assert.equal(await page.$eval(toggle,node=>node.getAttribute('aria-expanded')),'false');
+    assert.equal(await page.$('[data-culture-tab=care]'),null);
+    assert.equal((await mutations()).length,0);
+    await layout(); await screenshot('followup-calm-320');
+    results.push({width:320,healthyCollapsed:true,noCareBadge:true,graphicalHealth:true});
+    await load('resume-care-fragile',390,`view=game&run=${runId}`);
+    await assertHealth(46,'Fragilisée',['100%','100%','100%','100%','60%','0%','0%','0%','0%','0%']);
+    assert.equal(await page.$eval(toggle,node=>node.getAttribute('aria-expanded')),'false');
+    assert.equal((await mutations()).length,0);
+    await layout(); await screenshot('followup-fragile-390');
+    results.push({width:390,partialGauge:true,graphicalHealth:true,noMutations:true});
+    for (const width of [390,1280]) {
+      await load('resume-care-ready',width,`view=game&run=${runId}`);
+      const cardsTab='[data-culture-tab=cards]', diceLink='[data-culture-turn-followup] button';
+      const activate=async selector=>{
+        await page.waitForSelector(selector,{visible:true});
+        await page.$eval(selector,node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+        if(width<1000)await page.tap(selector);else await page.click(selector);
+      };
+      await page.waitForSelector('[data-culture-decision]',{visible:true});
+      assert.equal(await page.$('[data-culture-tab=care]'),null,'No health tab in the dice carousel');
+      await activate(cardsTab);
+      await page.waitForSelector('[data-culture-hand]',{visible:true});
+      const turn=await page.$eval('[data-culture-play]',node=>[node.dataset.cultureStage,node.dataset.culturePhase]);
+      const hand=await page.$eval('[data-hand-capacity]',node=>node.textContent);
+      await activate(diceLink);
+      await page.waitForSelector('[data-living-incidents]',{visible:true});
+      assert.equal(await page.$eval(toggle,node=>node.getAttribute('aria-expanded')),'true');
+      await activate('[data-culture-followup-return]');
+      await page.waitForFunction(()=>document.activeElement?.closest('[data-culture-turn-followup]'));
+      assert.equal(await page.$eval(cardsTab,node=>node.getAttribute('aria-selected')),'true');
+      assert.deepEqual(await page.$eval('[data-culture-play]',node=>[node.dataset.cultureStage,node.dataset.culturePhase]),turn);
+      assert.equal(await page.$eval('[data-hand-capacity]',node=>node.textContent),hand);
+      assert.equal((await mutations()).length,0);
+      await layout(); await screenshot(`followup-back-to-turn-${width}`);
+      results.push({width,readyTurn:true,sameHand:true,samePhase:true,focusRestored:true,noMutations:true});
     }
   } else if (trimJourneyOnly) {
     const row = id => `[data-harvest-id="${id}"]`;
@@ -733,7 +788,7 @@ if ((loic || prizeDelivery) && !preview) {
       assert.match(await page.$eval('[data-culture-panel="harvest"]', node => node.textContent), /CBD|CBG|THC/, 'The destination includes actual variety analyses');
       await layout();
     }
-    for (const width of [320, 390, 1440]) {
+    for (const width of (process.env.KQ_QUALITY_AUDIT_WIDTHS?.split(',').map(Number) ?? [320, 390, 1440])) {
       await load('culture-carousel', width, runQuery);
       await page.waitForSelector('[data-culture-carousel]');
       const before = await snapshot();
@@ -774,15 +829,20 @@ if ((loic || prizeDelivery) && !preview) {
       assert.equal((await mutations()).length, 0); await layout();
       results.push({ width, deadCampaignNoQualityLinkOrTab: true, noMutations: true });
 
-      await load('culture-carousel-solo', width, runQuery); await panel('care');
-      assert.deepEqual(await careTabs(), ['overview', 'intervention', 'quality'], 'Solo care retains its substantive quality tab');
-      assert.equal(await page.$(qualityLink), null);
+      await load('culture-carousel-solo', width, runQuery);
+      await page.waitForSelector('[data-culture-followup-toggle]', { visible: true });
+      assert.equal(await page.$('[data-culture-tab="care"]'), null, 'Solo health is outside the dice carousel');
+      await keyClick('[data-culture-followup-toggle]');
+      assert.equal(await page.$('[data-care-section="quality"]'), null, 'The estimate remains on the header; the full analysis belongs to harvest');
+      assert.equal((await mutations()).length, 0); await layout();
+      await load('culture-carousel-solo-complete', width, runQuery); await panel('care');
+      assert.deepEqual(await careTabs(), ['overview', 'intervention', 'quality'], 'Solo harvest retains its actual quality and analysis');
       await keyClick('[data-care-section="quality"]');
       const visibleQuality = await page.$eval('[data-care-section="quality"]', node => { const panel = document.getElementById(node.getAttribute('aria-controls')); return { visible: panel.checkVisibility(), text: panel.textContent }; });
-      assert.equal(visibleQuality.visible, true); assert.match(visibleQuality.text, /Qualité en développement/); assert.match(visibleQuality.text, /CBD|CBG|THC/);
+      assert.equal(visibleQuality.visible, true); assert.match(visibleQuality.text, /Qualité obtenue/); assert.match(visibleQuality.text, /CBD|CBG|THC/);
       assert.equal((await mutations()).length, 0); await layout(); await screenshot(`culture-quality-solo-${width}`);
       assert.deepEqual(await page.evaluate(() => window.__unexpected), []);
-      results.push({ width, soloQualityAndAnalysisRetained: true, noMutations: true });
+      results.push({ width, soloQualityRetainedAtHarvest: true, noMutations: true });
     }
   } else if (cultureCarouselOnly) {
     const ids = ['play', 'care', 'cards', 'harvest', 'journal', 'rules'];

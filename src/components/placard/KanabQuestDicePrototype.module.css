@@ -1281,3 +1281,42 @@ dialog.verdictDialog { width: min(480px, calc(100vw - 24px)); background: #fffaf
   .cultureDirectory[data-culture-view] { padding-block-start: 0; }
   .cultureDirectory .directoryBar { margin-block-end: .15rem; }
 }
+
+.zoneFollowup { min-inline-size: 0; }
+.zoneFollowup[hidden], .zoneFollowup [hidden] { display: none; }
+.zoneFollowupSummary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .7rem; }
+.zoneFollowupSummary h2, .zoneFollowupSummary p { margin: 0; }
+.zoneFollowupSummary h2 { font-size: 1.05rem; }
+.zoneFollowupSummary p { font-size: .85rem; }
+.zoneFollowupHealth { flex: 1 1 10rem; min-inline-size: 0; display: grid; gap: .3rem; }
+.zoneHealthGauge { --zone-health-fill: #087c68; display: grid; gap: .2rem; max-inline-size: 17rem; font-size: .79rem; font-weight: 750; line-height: 1.15; }
+.zoneHealthGauge[data-tone="fragile"] { --zone-health-fill: #a56a11; }
+.zoneHealthGauge[data-tone="poor"] { --zone-health-fill: #a13e31; }
+.zoneHealthTrack { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; padding: 2px;
+  min-block-size: .82rem; border: 1px solid #264238; border-radius: 4px; background: #d3cab0; }
+.zoneHealthSegment { display: block; min-inline-size: 0; border-radius: 1px; overflow: hidden; background: #f7eed4; }
+.zoneHealthSegment i { display: block; block-size: 100%; background: var(--zone-health-fill);
+  box-shadow: inset 0 1px rgb(255 255 255 / 24%); }
+@media (forced-colors: active) {
+  .zoneHealthSegment i { forced-color-adjust: none; background: Highlight; }
+  .zoneHealthTrack { border-color: CanvasText; }
+}
+.zoneFollowup[data-tone="notice"] .zoneFollowupSummary p { color: #854226; }
+.zoneFollowupToggle {
+  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  min-block-size: 44px;
+  padding: .35rem .85rem;
+  color: #172923;
+  font-weight: 750;
+  border: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
+  scroll-margin-block-start: 4.5rem;
+}
+.zoneFollowup[data-tone="notice"] .zoneFollowupToggle,
+.zoneFollowupToggle:hover:not(:disabled) { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.zoneFollowupToggle:focus-visible { outline: 2px solid #82712a; outline-offset: 2px; }
+.turnFollowupLink { margin: 0; font-size: .85rem; }
+.turnFollowupLink button, .zoneFollowup [data-culture-followup-return] { min-block-size: 44px; }

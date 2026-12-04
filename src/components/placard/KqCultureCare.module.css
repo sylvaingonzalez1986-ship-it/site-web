@@ -299,3 +299,15 @@
 .panel .livingIncidents .basicCare:hover:not(:disabled) {
   --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
 }
+
+.panel[data-presentation="followup"] {
+  margin: 0;
+  border: 0;
+  border-image: none;
+  overflow: visible;
+}
+.panel[data-presentation="followup"] .content { padding: .25rem 0 0; }
+.panel[data-presentation="followup"] .livingIncidents { scroll-margin-block: 4.5rem 1rem; }
+.followupIntervention { border-block-start: 1px solid #17292330; margin-block-start: .5rem; }
+.followupIntervention > summary { cursor: pointer; min-block-size: 44px; padding-block: .7rem; font-weight: 750; }
+.followupIntervention .careActions { margin-top: 0; }

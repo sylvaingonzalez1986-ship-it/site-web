@@ -1,0 +1,11 @@
+# Le suivi dans la fiche de la zone
+Pour une culture individuelle officielle, le calendrier et le suivi partagent la fiche. La santé apparaît sous forme de jauge à dix segments, sans score visible. Les libellés « En forme », « Fragilisée » (60 ou moins) et « En difficulté » (30 ou moins) reprennent la vitalité existante sans modifier les règles du jeu. Les lecteurs d’écran reçoivent le libellé de santé. La jauge et les symptômes sont indépendants : des signes peuvent apparaître avant une baisse de vitalité. En cas de signe, « Examiner » mène aux observations, sans révéler la cause. Les soins, la réserve et la nutrition restent disponibles sur demande. Le compteur de choix en stock n’est plus montré comme un nombre d’alertes. La centrale ne change pas de place.
+
+Le carrousel du lancer conserve ses panneaux Jouer et Cartes. Le lien de suivi d’une alerte n’effectue aucune action de jeu : la phase, les dés et la main restent en mémoire, et le retour restitue le focus. Le raccourci du village ouvre le même suivi, même en dehors de la fenêtre des dés. Les traitements et la confirmation de leur cible utilisent la réserve et les appels existants.
+
+Le chiffre de qualité reste estimé sur la fiche. Le bulletin de récolte conserve le détail, en précisant que les dégâts permanents éventuels sont déjà inclus dans le résultat. Les anciens groupes de cultures, l’essai et les écrans administratifs conservent leurs parcours. Pas de modification des règles, de l’horloge, des coûts ni du schéma de base.
+
+## Vérification
+- `CHROME_PATH=/chemin/vers/chromium node scripts/audit-placard-journey-continuity.mjs --resume-care` : ouverture depuis le lien d’une zone en attente, résumé sain replié, jauge pleine avec alerte et jauge partielle, aller-retour entre la main et le suivi sans action de jeu. Composants joués et réponses de test isolées. Les captures reprennent le préfixe `followup-`.
+- `CHROME_PATH=/chemin/vers/chromium node scripts/audit-culture-care.mjs --incidents-vivants` : inspection, encyclopédie et choix de soin, avec état fictif et sans appel de production.
+- `./node_modules/.bin/vitest run src/lib/kanab-quest-culture-followup.test.ts src/components/placard/KqCultureOverview.test.ts src/lib/kanab-quest-{village-activity,hub,incident-schedule,incidents}.test.ts` : décisions de présentation et non-régression moteur.
