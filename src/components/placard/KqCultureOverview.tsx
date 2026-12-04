@@ -1,5 +1,5 @@
-import { kqIncidentNear } from "@/lib/kanab-quest-incident-schedule";
 "use client";
+import { kqIncidentNear } from "@/lib/kanab-quest-incident-schedule";
 
 import { ArrowRight, BookOpen, CalendarClock, Check, CircleAlert, Dices, Droplet, Hourglass, Leaf, MapPin, Minus, Wrench, Zap } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
