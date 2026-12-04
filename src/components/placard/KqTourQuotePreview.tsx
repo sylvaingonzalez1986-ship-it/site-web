@@ -1,31 +1,68 @@
 "use client";
 
-import { useState } from "react";
-import { KQ_TOUR_HOTELS, quoteKqTour, type KqTourHotel } from "@/lib/kanab-quest-tour-quote";
+import { useId, useState } from "react";
+import { CalendarCheck, Car, ChevronRight, Hotel, Moon, RotateCcw, Utensils } from "lucide-react";
+import { KQ_TOUR_HOTELS, KQ_TOUR_RULES, kqTourStepsWithBreak, quoteKqTour, type KqTourHotel } from "@/lib/kanab-quest-tour-quote";
+import { getKqTourBudgetAlternative, limitKqTourEnvelope, type KqTourSelection } from "@/lib/kanab-quest-tour-budget";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { planKqStaffTour, type KqStaffSnapshot } from "@/lib/kanab-quest-staff";
+import { KQ_STAFF_CITIES } from "@/lib/kanab-quest-prospecting";
 import type { KqStaffConfirmationDraft } from "./KqStaffOperations";
-import styles from "./KqStaffProspectingMap.module.css";
+import styles from "./KqTourPlanner.module.css";
 
 const hotels = Object.keys(KQ_TOUR_HOTELS) as KqTourHotel[];
 const time = (minutes: number) => minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+const date = (value: string) => new Date(value).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+const stepStyles = {
+  outbound: { Icon: Car, name: "Aller" },
+  return: { Icon: RotateCcw, name: "Retour" },
+  meal: { Icon: Utensils, name: "Repas" },
+  appointment: { Icon: CalendarCheck, name: "RDV" },
+} as const;
 
 export type KqTourPreviewProps = {
   cityId: string; baseChance: number; cashCents: number;
+  onCityChange?: (cityId: string) => void;
   initiallyOpen?: boolean;
   booking?: { snapshot: KqStaffSnapshot; employeeId: string | null; prepare: (draft: KqStaffConfirmationDraft) => void; disabled?: boolean };
 };
-export function KqTourQuotePreview({ cityId, baseChance, cashCents, booking, initiallyOpen = false }: KqTourPreviewProps) {
+export function KqTourQuotePreview({ cityId, baseChance, cashCents, booking, onCityChange, initiallyOpen = false }: KqTourPreviewProps) {
   const [open, setOpen] = useState(initiallyOpen);
   const [appointments, setAppointments] = useState(2);
   const [hotel, setHotel] = useState<KqTourHotel>("budget");
+  const [draftEnvelope, setDraftEnvelope] = useState<number | null>(null);
+  const budgetId = useId();
   const selection = { cityId, appointments, hotel };
   const enabled = booking?.snapshot.context.tourBookingVersion === 1;
+  const disabled = !!booking?.disabled;
+  const { maxCents, envelopeCents } = limitKqTourEnvelope(cashCents, draftEnvelope);
   const plan = enabled && booking ? planKqStaffTour(booking.snapshot, { ...selection, employeeId: booking.employeeId }) : null;
-  const quote = plan?.quote ?? quoteKqTour({ ...selection, baseChance, budgetCents: Math.max(0, cashCents) });
-  const date = (value: string) => new Date(value).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+  const quote = plan?.quote ?? quoteKqTour({ ...selection, baseChance, budgetCents: maxCents });
+  const firstLaterVisit = quote.schedule.slice(1).flatMap(day => day.appointments)[0];
+  const missing = Math.max(0, quote.totalCents - envelopeCents);
+  const remaining = Math.max(0, envelopeCents - quote.totalCents);
+  const adjustment = missing && open ? getKqTourBudgetAlternative(selection, quote, envelopeCents, choice => {
+    if (choice.cityId !== cityId && !onCityChange) return null;
+    if (enabled && booking) {
+      const offer = planKqStaffTour(booking.snapshot, { ...choice, employeeId: booking.employeeId });
+      return offer.blocked ? null : offer.quote;
+    }
+    return quoteKqTour({ ...choice, budgetCents: maxCents, baseChance });
+  }) : null;
+  const suggested = adjustment?.selection;
+  const suggestionParts = suggested ? [
+    ...(suggested.cityId !== cityId ? [KQ_STAFF_CITIES.find(city => city.id === suggested.cityId)?.name] : []),
+    ...(suggested.appointments !== appointments ? [`${suggested.appointments} RDV`] : []),
+    ...(suggested.hotel !== hotel && adjustment?.quote.nights ? [`Hôtel ${KQ_TOUR_HOTELS[suggested.hotel].label.toLocaleLowerCase("fr")}`] : []),
+  ].filter(Boolean) : [];
+  function applySuggestion(choice: KqTourSelection) {
+    if (disabled) return;
+    if (choice.cityId !== cityId) onCityChange?.(choice.cityId);
+    setAppointments(choice.appointments);
+    setHotel(choice.hotel);
+  }
   function prepareTrip() {
-    if (!booking || !plan || plan.blocked || booking.disabled) return;
+    if (!booking || !plan || plan.blocked || disabled || missing > 0) return;
     booking.prepare({
       title: `Confirmer la tournée à ${quote.city.name}`,
       description: "Le budget est débité une seule fois, à la réservation. Les heures de chaque jour sont réservées. Aucun contrat n’est garanti.",
@@ -43,43 +80,92 @@ export function KqTourQuotePreview({ cityId, baseChance, cashCents, booking, ini
       confirmLabel: "Payer et réserver la tournée",
     });
   }
-
-  const laterVisits = quote.schedule.slice(1).flatMap(day => day.appointments);
-  const laterChance = laterVisits[0]?.chance;
-
-  return <details className={styles.tourQuote} open={open} onToggle={event => setOpen(event.currentTarget.open)} data-tour-quote>
-    <summary>{enabled ? "Préparer une tournée avec rendez-vous" : "Simuler une tournée détaillée"}</summary>
-    <div className={styles.tourBody}>
-      <p className={styles.tourNote}>{enabled ? "Le trajet et les rendez-vous sont réservés au départ. La nuit ne consomme pas d’heures de travail." : "Simulation : aucun départ ni débit. La mission actuelle utilise encore son forfait."}</p>
-      <label className={styles.tourControl}>Rendez-vous<select value={appointments} onChange={event => setAppointments(Number(event.target.value))}>
-        {[1, 2, 3].map(count => <option key={count} value={count}>{count}</option>)}
-      </select></label>
-      {quote.nights ? <label className={styles.tourControl}>Catégorie d’hôtel<select value={hotel} onChange={event => setHotel(event.target.value as KqTourHotel)}>
-        {hotels.map(key => <option key={key} value={key}>{KQ_TOUR_HOTELS[key].label} · {formatKqCash(KQ_TOUR_HOTELS[key].cents)}/nuit</option>)}
-      </select></label> : null}
-      <dl className={styles.tourCosts} aria-live="polite">
-        <div><dt>Total estimé</dt><dd><strong>{formatKqCash(quote.totalCents)}</strong></dd></div>
-        <div><dt>Transport · {quote.km} km</dt><dd>{formatKqCash(quote.transportCents)}</dd></div>
-        <div><dt>Repas</dt><dd>{formatKqCash(quote.mealCents)}</dd></div>
-        {quote.nights ? <div><dt>Hôtel · {quote.nights} nuit{quote.nights > 1 ? "s" : ""}</dt><dd>{formatKqCash(quote.hotelCents)}</dd></div> : null}
-      </dl>
-      {quote.missingCents ? <p role="status">Il manque {formatKqCash(quote.missingCents)} pour ce scénario.</p> : null}
-      {laterChance !== undefined ? <p aria-live="polite">
-        Avant la nuit : <strong>{quote.schedule[0].appointments[0]?.chance ?? baseChance} %</strong>. Après la nuit : <strong>{laterChance} %</strong> par rendez-vous.
-      </p> : quote.nights ? <p>Après la nuit, il ne reste que le retour : un meilleur hôtel n’améliore aucun rendez-vous.</p> : null}
-      <details>
-        <summary>Déroulé et chances de réussite</summary>
-        <p>Conduite prévue : {time(quote.driveMinutes)}. L’hôtel ne change que les rendez-vous après la nuit, sans garantir de contrat.</p>
-        <ol className={styles.tourDays}>
-          {quote.schedule.map((day, index) => <li key={index}><strong>Jour {index + 1} · {time(day.minutes)}</strong>
-            <ul>{day.steps.map(step => <li key={step.label}>{step.label} · {time(step.minutes)}
-              {step.appointment === undefined ? null : ` · ${day.appointments.find(visit => visit.number === step.appointment)?.chance} % de réussite`}</li>)}
-              {day.breakMinutes ? <li>Pause repas · {time(day.breakMinutes)}</li> : null}</ul>
-          </li>)}
-        </ol>
+  const segments = [
+    { key: "transport", label: "Transport", cents: quote.transportCents, Icon: Car },
+    { key: "meals", label: "Repas", cents: quote.mealCents, Icon: Utensils },
+    { key: "hotel", label: "Hôtel", cents: quote.hotelCents, Icon: Hotel },
+  ].filter(item => item.cents > 0);
+  const scale = Math.max(1, envelopeCents, quote.totalCents);
+  const baseLater = quote.schedule.flatMap(day => day.appointments)[0]?.chance ?? baseChance;
+  const duration = time(quote.schedule.reduce((sum, day) => sum + day.minutes, 0));
+  return <details className={styles.planner} open={open} onToggle={event => setOpen(event.currentTarget.open)} data-tour-quote>
+    <summary>{enabled ? initiallyOpen ? "Rendez-vous et budget" : "Préparer une tournée avec rendez-vous" : "Simuler une tournée détaillée"}</summary>
+    <div className={styles.body}>
+      {!enabled ? <p className={styles.note}>Simulation sans débit. La sortie simple garde son forfait.</p> : null}
+      <fieldset className={styles.choice} data-tour-meetings>
+        <legend>Rendez-vous</legend>
+        <div className={styles.meetings}>{[1, 2, 3].map(count => <button type="button" className={styles.plate} key={count}
+          aria-label={`${count} rendez-vous`} aria-pressed={appointments === count} data-tour-choice={count} disabled={disabled}
+          onClick={() => setAppointments(count)}><CalendarCheck size={16} aria-hidden="true" /><strong>{count}</strong></button>)}</div>
+      </fieldset>
+      {quote.nights ? <fieldset className={styles.choice} data-tour-hotels>
+        <legend>Hôtel · {quote.nights} nuit{quote.nights > 1 ? "s" : ""}</legend>
+        <div className={styles.hotels}>{hotels.map((key, index) => {
+          const points = Math.max(0, Math.min(KQ_TOUR_RULES.maxChance, baseLater + KQ_TOUR_HOTELS[key].points) - baseLater);
+          return <button className={styles.plate} type="button" key={key} aria-pressed={hotel === key} data-tour-hotel={key} disabled={disabled}
+            onClick={() => setHotel(key)}>
+            <span className={styles.hotelArt} style={{ backgroundPositionX: `${index * 50}%` }} aria-hidden="true" />
+            <strong>{KQ_TOUR_HOTELS[key].label}</strong>
+            <span>{formatKqCash(KQ_TOUR_HOTELS[key].cents)}/nuit</span>
+            {firstLaterVisit ? <small>{points ? `+${points} pt${points > 1 ? "s" : ""} aux RDV après la nuit` : "Sans bonus"}</small> : null}
+          </button>;
+        })}</div>
+        {!firstLaterVisit ? <p className={styles.note}>Il ne reste que le retour après la nuit. Payer plus n’apporte aucun bonus.</p> : null}
+      </fieldset> : null}
+      <section className={styles.budget} aria-label="Budget de la tournée" data-tour-budget>
+        <label htmlFor={budgetId}><strong>Budget max</strong><output>{formatKqCash(envelopeCents)}</output></label>
+        <input id={budgetId} type="range" min={0} max={Math.ceil(maxCents / 100)} step={1} value={Math.ceil(envelopeCents / 100)}
+          disabled={disabled || maxCents <= 0} aria-valuetext={formatKqCash(envelopeCents)}
+          onChange={event => setDraftEnvelope(Math.min(maxCents, Number(event.currentTarget.value) * 100))} />
+        <div className={styles.allocation} aria-hidden="true">
+          {segments.map(({ key, cents }) => <span key={key} data-kind={key} style={{ width: `${100 * cents / scale}%` }} />)}
+          {missing ? <i style={{ left: `${100 * envelopeCents / scale}%` }} /> : null}
+        </div>
+        <ul className={styles.breakdown} aria-label="Répartition de la dépense">
+          {segments.map(({ key, label, cents, Icon }) => <li key={key} data-kind={key}><Icon size={15} aria-hidden="true" /><span>{label}</span> <strong>{formatKqCash(cents)}</strong></li>)}
+        </ul>
+        <p data-tour-budget-status className={missing ? styles.overBudget : styles.note} aria-live="polite">
+          {missing ? `Dépasse l’enveloppe de ${formatKqCash(missing)}.` : `${formatKqCash(remaining)} de marge sur l’enveloppe.`}
+          {" "}Aucun débit avant confirmation.
+        </p>
+        {suggested && adjustment && suggestionParts.length ? <button className={styles.plate} type="button" data-tour-suggestion disabled={disabled}
+          onClick={() => applySuggestion(suggested)}>
+          {suggestionParts.join(" · ")} · {formatKqCash(adjustment.quote.totalCents)} <ChevronRight size={15} aria-hidden="true" />
+        </button> : missing ? <small>Essaie une autre destination ou augmente ton enveloppe si ta caisse le permet.</small> : null}
+      </section>
+      <section className={styles.itinerary} aria-label="Aperçu de la tournée" data-tour-timeline>
+        {quote.schedule.map((day, index) => <div key={index} className={styles.day}>
+          <div className={styles.dayTitle}><strong>Jour {index + 1}</strong><span>{time(day.minutes)}</span></div>
+          <ol>{kqTourStepsWithBreak(day.steps, day.breakMinutes).map(step => {
+            const { Icon, name } = stepStyles[step.kind ?? "appointment"];
+            const chance = day.appointments.find(visit => visit.number === step.appointment)?.chance;
+            return <li key={step.label} title={`${step.label} · ${time(step.minutes)}`}>
+              <Icon size={19} aria-hidden="true" />
+              <span>{name}{step.appointment ? ` ${step.appointment}` : ""}</span>
+              {chance !== undefined ? <strong aria-label={`${chance} % de réussite`}>{chance} %</strong> : null}
+            </li>;
+          })}</ol>
+          {index < quote.nights ? <p className={styles.night}><Moon size={14} aria-hidden="true" />
+            Nuit à l’hôtel{quote.schedule[index + 1].steps.every(step => step.kind === "return") ? " · retour seulement le lendemain" : ""}
+          </p> : null}
+        </div>)}
+      </section>
+      {plan?.blocked && !quote.missingCents ? <p className={styles.overBudget} role="status">{plan.blocked}</p> : null}
+      <div className={styles.total} data-tour-total>
+        <div><small>Total estimé</small><strong>{formatKqCash(quote.totalCents)}</strong><small>{quote.nights ? `${quote.schedule.length} jours · ` : ""}{duration}{quote.nights ? " hors nuit" : ""}</small></div>
+        {plan ? <button className={styles.plate} type="button" disabled={disabled || !!plan.blocked || missing > 0} onClick={prepareTrip}>Vérifier et réserver</button> : null}
+      </div>
+      <details className={styles.details}>
+        <summary>Détail des horaires et du trajet</summary>
+        <p>Transport : {quote.km} km, {time(quote.driveMinutes)} de conduite. Une réservation n’assure pas de contrat.</p>
+        {quote.schedule.map((day, index) => <div key={index}>
+          <strong>Jour {index + 1} · {time(day.minutes)}</strong>
+          <ul>{(plan?.legs[index]?.steps ?? kqTourStepsWithBreak(day.steps, day.breakMinutes)).map(step => <li key={step.label}>
+            {step.label} · {time(step.minutes)}{"startedAt" in step && "completesAt" in step
+              ? ` · ${date(String(step.startedAt))} → ${date(String(step.completesAt))}` : ""}
+          </li>)}</ul>
+        </div>)}
       </details>
-      {plan?.blocked && !quote.missingCents ? <p role="status">{plan.blocked}</p> : null}
-      {plan ? <button className={styles.tourConfirm} type="button" disabled={booking?.disabled || !!plan.blocked} onClick={prepareTrip}>Vérifier et réserver</button> : null}
     </div>
   </details>;
 }

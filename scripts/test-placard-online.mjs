@@ -401,6 +401,9 @@ try {
    getKqShopPriceCeiling(shop,quality,rep),'SQL and UI agree on the ceiling');
  }
  await scalar('SELECT rpc_kq_commerce_state($1)',[negotiator.user]);
+ // Keep the 60 g assertion independent of wall-clock market events and aromatics.
+ await db.query("UPDATE kq_commerce_campaigns SET event='normal' WHERE user_id=$1",[negotiator.user]);
+ await db.query("UPDATE kq_flowers SET variety_code='FIXTURE-NO-AROMA' WHERE id=$1",[negotiator.flower]);
  await db.query('UPDATE kq_commerce_accounts SET shop_demand_debt=.85,demand_updated_at=now() WHERE user_id=$1',[negotiator.user]);
  const quoteData=await scalar('SELECT rpc_kq_commerce_state($1)',[negotiator.user]);
  const quoteStock=quoteData.stocks.find(s=>s.id===negotiator.stock);

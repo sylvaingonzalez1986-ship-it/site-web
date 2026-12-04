@@ -21,6 +21,24 @@ export const KQ_TOUR_RULES = {
 } as const;
 
 export type KqTourStep = { label: string; minutes: number; appointment?: number; kind?: "outbound" | "return" | "meal" | "appointment" };
+/** Display and reserve the meal at the same point in the itinerary. */
+export function kqTourStepsWithBreak(steps: readonly KqTourStep[], breakMinutes: number) {
+  const timeline = [...steps];
+  if (!breakMinutes) return timeline;
+  let elapsed = 0;
+  let distance = Infinity;
+  let after = 0;
+  for (let index = 0; index < timeline.length - 1; index++) {
+    elapsed += timeline[index].minutes;
+    if (Math.abs(elapsed - 210) < distance) {
+      distance = Math.abs(elapsed - 210);
+      after = index + 1;
+    }
+  }
+  timeline.splice(after || 1, 0, { label: "Pause repas", kind: "meal", minutes: breakMinutes });
+  return timeline;
+}
+
 const lunchBreak = (minutes: number) => minutes >= KQ_TOUR_RULES.mealThresholdMinutes ? KQ_TOUR_RULES.lunchBreakMinutes : 0;
 
 export function quoteKqTour(input: { cityId: string; hotel: KqTourHotel; appointments: number; budgetCents: number; baseChance: number; worker?: "player" | "staff" }) {

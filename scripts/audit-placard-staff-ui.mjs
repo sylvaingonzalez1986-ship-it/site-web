@@ -7,7 +7,8 @@ import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
 const root = process.cwd(), output = resolve(root, 'output/placard-staff-ui');
-const origin = 'http://127.0.0.1:3438';
+const port = Number(process.env.KQ_STAFF_AUDIT_PORT ?? 3438);
+const origin = `http://127.0.0.1:${port}`;
 const recoveryOnly = process.argv.includes('--recovery-only');
 const reauthOnly = process.argv.includes('--reauth-only');
 const carouselOnly = process.argv.includes('--carousel-only');
@@ -104,7 +105,7 @@ if(${commerceProspecting}){
 }
 if(${prospectingOnly}){
  const candidate=projectKqStaffSnapshot(raw).candidates.find(candidate=>candidate.code==='ines');raw.state=applyKqStaffCommand(raw,{action:'hire',candidateCode:candidate.code,contract:'cdi',weeklyHours:35,durationMonths:0,reason:'permanent',expectedMonthlyCostCents:getKqStaffMonthlyCost(candidate,35).totalCents},'prospecting-ines').state;
- raw.context.shopPartners=125;raw.state.prospecting={rennes:50,brest:30};
+ raw.context.shopPartners=125;raw.context.staffBenefitsVersion=1;raw.state.prospecting={rennes:50,brest:30};
  // Stable request IDs keep the real prospecting draw reproducible; the engine's chance is unchanged.
  let sequence=0;crypto.randomUUID=()=>('22222222-2222-4222-8222-'+String(++sequence).padStart(12,'0'));
 }
@@ -279,7 +280,7 @@ Object.assign(window.__staff,{condition:condition=>{if(condition==='weekend')raw
 Object.assign(window.__staff,{personalCondition:condition=>{if(condition==='late')raw.serverNow=new Date(Date.parse(now)+3*60*60*1000).toISOString();if(condition==='weekend-unpaid'){raw.serverNow=new Date(Date.parse(now)+5*KQ_GAME_DAY_MS).toISOString();raw.state.payroll.push({id:'personal-unpaid',employeeId:'former-employee',dueAt:now,grossCents:10000,employerCents:3500,indemnityCents:0,totalCents:13500,paidCents:0})}}});
 Object.assign(window.__staff,{personalDay:()=>{raw.serverNow=projectKqStaffSnapshot(raw).calendar.nextDayAt;api.notify('kq:staff-updated')},personalSocialHours:hours=>{const day=String(projectKqStaffSnapshot(raw).calendar.day);raw.state.playerWorkDays[day]={usedHours:(raw.state.playerWorkDays[day]?.usedHours??0)+hours};api.notify('kq:social-updated')},personalAvailability:value=>{unavailable=!value;api.notify('kq:staff-updated')}});
 Object.assign(window.__staff,{personalSkills:xp=>{raw.state.playerSkills={culture:xp,processing:xp,communication:xp,sales:xp,administration:xp};raw.state.playerProcessingXp=xp;api.notify('kq:staff-updated')}});
-function Fixture(){const[view,setView]=useState('staff'),[busy,setBusy]=useState(false),[disabled,setDisabled]=useState(false),[trimEmployee,setTrimEmployee]=useState(undefined);return <KqTutorialApiProvider api={api}><nav aria-label="Navigation de recette"><button disabled={busy} onClick={()=>setView('staff')}>Personnel</button><button disabled={busy} onClick={()=>setView('workshop')}>Atelier</button><button disabled={busy} onClick={()=>setDisabled(value=>!value)}>{disabled?'Déverrouiller le parent':'Verrouiller le parent'}</button></nav>{view==='staff'?<KqStaffDesk onOpenTrim={employeeId=>{setTrimEmployee(employeeId);setView('workshop')}}/>:<main style={{padding:'24px 16px',maxWidth:1180,margin:'auto'}}><KqWorkshopTrimDesk initialFlowerId={${workPlanOnly}&&trimEmployee?undefined:'trim-manual'} initialEmployeeId={trimEmployee} disabled={disabled} onBusyChange={setBusy} onOpenHarvests={flowerId=>openedHarvests.push(flowerId)}/></main>}</KqTutorialApiProvider>}
+function Fixture(){const[view,setView]=useState('staff'),[busy,setBusy]=useState(false),[disabled,setDisabled]=useState(false),[trimEmployee,setTrimEmployee]=useState(undefined);return <KqTutorialApiProvider api={api}><nav aria-label="Navigation de recette"><button disabled={busy} onClick={()=>setView('staff')}>Personnel</button><button disabled={busy} onClick={()=>setView('workshop')}>Atelier</button><button disabled={busy} onClick={()=>setDisabled(value=>!value)}>{disabled?'Déverrouiller le parent':'Verrouiller le parent'}</button></nav>{view==='staff'?<KqStaffDesk initialTab={${prospectingOnly} ? "team" : "overview"} onOpenTrim={employeeId=>{setTrimEmployee(employeeId);setView('workshop')}}/>:<main style={{padding:'24px 16px',maxWidth:1180,margin:'auto'}}><KqWorkshopTrimDesk initialFlowerId={${workPlanOnly}&&trimEmployee?undefined:'trim-manual'} initialEmployeeId={trimEmployee} disabled={disabled} onBusyChange={setBusy} onOpenHarvests={flowerId=>openedHarvests.push(flowerId)}/></main>}</KqTutorialApiProvider>}
 function RecoveryFixture(){
  const params=new URLSearchParams(location.search);
  const[owner,setOwner]=useState(recoveryOwner),[view,setView]=useState(${reauthOnly}?params.get('view')??'staff':'staff'),[epoch,setEpoch]=useState(0),[mounted,setMounted]=useState(true);
@@ -325,7 +326,7 @@ const server = await createServer({ root, configFile: false, envDir: false, cach
   plugins: [{ name: 'staff-audit', enforce: 'pre', resolveId(id) { if (id in modules) return '\0' + id; if (id.startsWith('\0') && id.slice(1) in modules) return id; },
     async load(id) { if (id.startsWith('\0') && modules[id.slice(1)]) return (await transformWithOxc(modules[id.slice(1)], id + '.tsx', { lang: 'tsx', jsx: { runtime: 'automatic' } })).code; },
     configureServer(vite) { vite.middlewares.use((req, res, next) => { if (req.url?.startsWith('/api/')) { res.statusCode = 403; res.end('Live API disabled'); return; } if (!(reauthOnly ? ['/', '/arene/placard', '/compte/connexion'] : ['/']).includes(req.url?.split('?')[0])) return next(); res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Personnel · recette isolée</title><style>${fonts}</style><div id="root"></div><script type="module" src="/@id/__x00__entry"></script></html>`); }); },
-  }], server: { host: '127.0.0.1', port: 3438, strictPort: true, hmr: false, watch: null },
+  }], server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null },
 });
 await mkdir(output, { recursive: true });
 const errors = [], forbiddenRequests = [], results = [];
@@ -339,7 +340,7 @@ try {
   await page.setRequestInterception(true); page.on('request', request => { const url = new URL(request.url()); if (['data:', 'blob:'].includes(url.protocol)) return void request.continue(); if (url.origin !== origin || url.pathname.startsWith('/api/')) { forbiddenRequests.push(request.url()); return void request.abort(); } void request.continue(); });
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   async function button(label, scope = 'body') { const handle = await page.waitForFunction((label, scope) => [...document.querySelectorAll(scope + ' button')].find(node => node.textContent.trim() === label && !node.disabled && node.getClientRects().length), {}, label, scope); await handle.asElement().focus(); await page.keyboard.press('Enter'); await handle.dispose(); }
-  async function select(label, value) { if (label === 'Ville à prospecter') { const activeScope = await page.$('[data-staff-work-form]') ? '[data-staff-work-form]' : '[data-player-work-desk]'; await disclosure(activeScope + ' [data-prospecting-city-list]', true); const selector = `${activeScope} [data-prospecting-city="${value}"]`; await page.waitForSelector(selector, { visible: true }); await page.focus(selector); await page.keyboard.press('Enter'); return; } const handle = await page.waitForFunction(label => [...document.querySelectorAll('label')].find(node => node.childNodes[0]?.textContent.trim() === label && node.checkVisibility())?.querySelector('select'), {}, label); await handle.asElement().select(value); await handle.dispose(); }
+  async function select(label, value) { if (label === 'Ville à prospecter') { const activeScope = await page.$('[data-staff-work-form]') ? '[data-staff-work-form]' : '[data-player-work-desk]'; const selector = `${activeScope} [data-prospecting-map-pin="${value}"]`; await page.waitForSelector(selector, { visible: true }); await page.focus(selector); await page.keyboard.press('Enter'); return; } const handle = await page.waitForFunction(label => [...document.querySelectorAll('label')].find(node => node.childNodes[0]?.textContent.trim() === label && node.checkVisibility())?.querySelector('select'), {}, label); await handle.asElement().select(value); await handle.dispose(); }
   const durationDialog = 'dialog[data-activity-duration-dialog][open]';
   const durationRange = `${durationDialog} input[type="range"]`;
   async function chooseDuration(value) {
@@ -2128,7 +2129,8 @@ try {
       await personalActivity('sales');
       assert.equal(await page.$$eval('[data-player-work-form], [data-staff-work-form]', nodes => nodes.length), 1, 'Choosing a player activity exposes one form');
       await page.waitForSelector('[data-staff-assignment-panel] [data-staff-prospecting-map]', { visible: true });
-      assert(await page.$$eval('[data-prospecting-city-list], [data-prospecting-profile]', nodes => nodes.length === 2 && nodes.every(node => !node.open)), 'Duplicate city choices and market details remain secondary until requested');
+      assert.equal(await page.$('[data-prospecting-city-list]'),null,'No second destination picker');
+      assert.equal(await page.$eval('[data-prospecting-profile]', node=>node.open),false,'Market details remain secondary until requested');
       await keyActivate('[data-player-prospecting-mode="countryside"]');
       assert.equal(await page.$('[data-staff-prospecting-map]'), null, 'The countryside mode removes the unrelated city map');
       await keyActivate('[data-player-prospecting-mode="city"]');
@@ -2681,19 +2683,70 @@ try {
   }
   if (commerceProspecting) {
     await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"no-preference"}]);
-    for (const width of [320,390,1440]) {
-      const mobile=width<700;
-      await page.setViewport({width,height:mobile?844:1050,isMobile:mobile,hasTouch:mobile});
+    for (const width of [320,390,844,1440]) {
+      const mobile=width<900;
+      await page.setViewport({width,height:width===844?390:mobile?844:1050,isMobile:mobile,hasTouch:mobile});
       await page.goto(origin,{waitUntil:'networkidle0'});
       const touch=async selector=>{await page.waitForSelector(selector,{visible:true});return mobile?page.tap(selector):page.click(selector);};
       await touch('[data-market-section="prospecting"]');
-      await page.waitForSelector('[data-commerce-prospecting] [data-prospecting-city-list]');
+      await page.waitForSelector('[data-commerce-prospecting] [data-prospecting-map-viewport]');
       assert.equal(await page.$eval('[data-market-section="prospecting"]',element=>element.getAttribute('aria-current')),'page');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-      await touch('[data-prospecting-city-list] > summary');
-      await touch('[data-prospecting-city="caen"]');
-      await select('Rendez-vous','3');await select('Catégorie d’hôtel','comfort');
-      assert.match(await page.$eval('[data-tour-quote]',e=>e.innerText),/198,96/);
+      const pins=await page.$$eval('[data-commerce-prospecting] [data-prospecting-map-pin]', nodes=>nodes.map(node=>{
+        const {left,right,top,bottom,width,height}=node.getBoundingClientRect();
+        return {id:node.dataset.prospectingMapPin,left,right,top,bottom,width,height};
+      }));
+      assert.equal(new Set(pins.map(pin=>pin.id)).size,17);
+      assert.equal(await page.$('[data-prospecting-city-list]'),null);
+      assert(pins.every(pin=>pin.width>=44&&pin.height>=44),'All destinations have large hit targets');
+      for(const pin of pins)for(const other of pins)if(pin.id!==other.id){
+        assert(pin.right<=other.left || other.right<=pin.left || pin.bottom<=other.top || other.bottom<=pin.top,`Pins overlap: ${pin.id} / ${other.id}`);
+      }
+      if(width<=390){
+        await page.$eval('[data-prospecting-map-viewport]', el=>el.scrollLeft=0);
+        await touch('button[aria-label="Déplacer la carte vers l’est"]');
+        assert(await page.$eval('[data-prospecting-map-viewport]', el=>el.scrollLeft>100));
+      }
+      // Visit every point by touch/click, including the eastern edge of the map.
+      for(const id of pins.map(pin=>pin.id).filter(id=>id!=='caen').concat('caen')){
+        await touch(`[data-prospecting-map-pin="${id}"]`);
+        assert.equal(await page.$eval('[data-prospecting-city-details]',el=>el.dataset.prospectingCityDetails),id);
+      }
+      assert(await page.$eval('[data-prospecting-city-details] img',async img=>{await img.decode();return img.naturalWidth>0;}),'Generated vignette loads');
+      await page.focus('[data-prospecting-map-pin="angers"]');await page.keyboard.press('Enter');
+      await page.waitForSelector('[data-prospecting-city-details="angers"]');
+      await touch('[data-prospecting-map-pin="caen"]');
+      await touch('[data-tour-choice="3"]');await touch('[data-tour-hotel="budget"]');
+      const probability=()=>page.$$eval('[data-tour-timeline] li strong',nodes=>nodes.map(node=>Number(node.textContent.replace(/[^0-9]/g,''))));
+      const basic=await probability();
+      await touch('[data-tour-hotel="comfort"]');
+      const comfy=await probability();
+      assert.deepEqual(comfy,[basic[0],basic[1],basic[2]+5]);
+      assert.match(await page.$eval('[data-tour-total]',e=>e.innerText),/198,96/);
+      await select('Qui part ?','prospecting-ines');
+      assert.match(await page.$eval('[data-tour-total]',e=>e.innerText),/281,96/);
+      assert.match(await page.$eval('[data-tour-timeline]',e=>e.innerText),/retour seulement le lendemain/i);
+      assert.match(await page.$eval('[data-tour-budget] li[data-kind="hotel"]',e=>e.innerText),/130/);
+      assert.equal((await calls()).length,0);
+      await select('Qui part ?','player');
+      const range=await page.waitForSelector('[data-tour-budget] input[type="range"]');
+      await range.evaluate(el=>el.scrollIntoView({block:'center'}));const r=await range.boundingBox();
+      const x=r.x+8+(r.width-16)*.38,y=r.y+r.height/2;
+      if(mobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+      await page.waitForFunction(()=>document.querySelector('[data-tour-budget-status]')?.textContent.includes('Dépasse'));
+      assert((await page.$eval('[data-tour-total] button',e=>e.disabled)));
+      assert.match(await page.$eval('[data-tour-suggestion]',e=>e.innerText),/178,96/);
+      assert.equal((await calls()).length,0,'The slider and hotel cards cannot debit the wallet');
+      await touch('[data-tour-suggestion]');
+      assert.equal(await page.$eval('[data-tour-hotel="budget"]',e=>e.getAttribute('aria-pressed')),'true');
+      assert.match(await page.$eval('[data-tour-total]',e=>e.innerText),/178,96/);
+      assert.equal(await page.$eval('[data-tour-total] button',e=>e.disabled),false);
+      await range.focus();await page.keyboard.press('End');await range.dispose();
+      await touch('[data-tour-hotel="comfort"]');
+      assert.match(await page.$eval('[data-tour-total]',e=>e.innerText),/198,96/);
+      const map=await page.$('[data-staff-prospecting-map]');
+      await map.screenshot({path:resolve(output,'tournee-planificateur-'+width+'.png')});
+      await map.dispose();
       const cashBefore=(await raw()).cashCents;
       await button('Vérifier et réserver');
       await page.waitForSelector('[data-staff-confirmation][open]');
@@ -2725,7 +2778,7 @@ try {
       await page.waitForFunction(()=>window.__staff.raw().state.tasks.every(task=>task.status==='completed'));
       await page.evaluate(()=>{const summary=[...document.querySelectorAll('[data-commerce-prospecting] summary')].find(el=>el.textContent.includes('Journal des sorties'));summary.click();});
       assert.match(await page.$eval('[data-commerce-prospecting]',e=>e.innerText),/Rendez-vous 1/i);
-      results.push({width,touch:mobile,prospectingTab:true,confirmation:true,quotedCents:19896,reopenShowsTour:true,namedContact:true});
+      results.push({width,touch:mobile,prospectingTab:true,mapDestinations:17,allPinsActivated:true,noPinOverlaps:true,interactiveBudget:true,cheapHotelSuggestion:true,nightBonusOnly:true,confirmation:true,quotedCents:19896,reopenShowsTour:true,namedContact:true});
     }
     assert.deepEqual(errors,[]);
     assert.deepEqual(forbiddenRequests,[]);
@@ -2745,14 +2798,12 @@ try {
       await page.waitForSelector('[data-staff-assignment-panel] [data-staff-prospecting-map]', { visible: true });
       assert.equal(await page.$eval('[data-staff-work-form]', node => node.dataset.staffWorkForm), 'prospecting-ines');
     }
-    async function chooseCity(cityId, touch = false, pin = false) {
-      const selector = `[data-staff-assignment-panel] [${pin ? 'data-prospecting-map-pin' : 'data-prospecting-city'}="${cityId}"]`;
-      if (pin) {
-        const control = await page.waitForSelector(selector, { visible: true });
-        await control.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'center' }));
-        if (touch) await control.tap(); else await control.click();
-        await control.dispose();
-      } else { await disclosure('[data-staff-assignment-panel] [data-prospecting-city-list]', true); await activate(selector, touch); }
+    async function chooseCity(cityId, touch = false) {
+      const selector = `[data-staff-assignment-panel] [data-prospecting-map-pin="${cityId}"]`;
+      const control = await page.waitForSelector(selector, { visible: true });
+      await control.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'center' }));
+      if (touch) await control.tap(); else await control.click();
+      await control.dispose();
       await page.waitForSelector(`[data-staff-assignment-panel] [data-prospecting-city-details="${cityId}"]`, { visible: true });
     }
     for (const width of [320, 390, 1440]) {
@@ -2762,10 +2813,8 @@ try {
       const before = await raw();
       assert.equal(before.context.shopPartners, 125); assert.equal(before.state.prospecting.brest, 30);
       assert.deepEqual(await page.$$eval('[data-staff-assignment-panel] [data-prospecting-department]', nodes => [...new Set(nodes.map(node => node.dataset.prospectingDepartment))].sort()), ['22', '29', '35', '56']);
-      await disclosure('[data-staff-assignment-panel] [data-prospecting-city-list]', true);
-      assert.equal(await page.$$eval('[data-staff-assignment-panel] [data-prospecting-city]', nodes => nodes.length), 17);
-      assert(await page.$$eval('[data-staff-assignment-panel] [data-prospecting-city]', nodes => nodes.every(node => { const box = node.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; })), 'Every city has a usable touch target');
-      assert(await page.$$eval('[data-staff-assignment-panel] [data-prospecting-map-pin]', nodes => nodes.length === 8 && nodes.every(node => { const box = node.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; })), 'Geographic map points remain usable at every width');
+      assert.equal(await page.$('[data-prospecting-city-list]'),null);
+      assert(await page.$$eval('[data-staff-assignment-panel] [data-prospecting-map-pin]', nodes => nodes.length === 17 && nodes.every(node => { const box = node.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; })), 'Geographic map points remain usable at every width');
       if (width < 500) {
         await page.focus('[data-staff-assignment-panel] [data-prospecting-map-viewport]'); await page.keyboard.press('End');
         assert(await page.$eval('[data-staff-assignment-panel] [data-prospecting-map-viewport]', node => node.scrollLeft > 100), 'The map pans independently of the page on mobile');
@@ -2780,12 +2829,10 @@ try {
       assert.equal((await calls()).length, 0, 'Selecting an outside destination does not send a mission');
       const tourScope = '[data-staff-assignment-panel] [data-tour-quote]';
       await disclosure(tourScope, true);
-      const appointmentSelect = await page.waitForSelector(tourScope + ' select', { visible: true });
-      await appointmentSelect.select('3');
-      await appointmentSelect.dispose();
-      const quoteTotal = async () => page.$eval(tourScope + ' dl dd', node => Number(node.textContent.replace(/[^\d,.-]/g, '').replace(',', '.')));
+      await activate(tourScope + ' [data-tour-choice="3"]', width < 500);
+      const quoteTotal = async () => page.$eval(tourScope + ' [data-tour-total] strong', node => Number(node.textContent.replace(/[^\d,.-]/g, '').replace(',', '.')));
       assert.equal(await quoteTotal(), 178.96);
-      await page.select(tourScope + ' select:has(option[value="premium"])', 'premium');
+      await activate(tourScope + ' [data-tour-hotel="premium"]', width < 500);
       assert.equal(await quoteTotal(), 228.96);
       assert.equal((await calls()).length, 0, 'Changing an hotel category updates the draft, without a staff action');
       await disclosure(tourScope, false);
@@ -2803,7 +2850,6 @@ try {
       assert.equal(flavors.size, 4, 'Cities across the four departments have distinct visible flavor profiles');
       assert(products.size > 1, 'Product interests and examples change with the selected city');
       await chooseCity('brest', width < 500);
-      await disclosure('[data-staff-assignment-panel] [data-prospecting-city-list]', false);
       await disclosure('[data-staff-assignment-panel] [data-prospecting-profile]', false);
       await page.$eval('[data-staff-assignment-panel] [data-staff-prospecting-map]', node => node.scrollIntoView({ block: 'start' })); await shot(`prospecting-map-${width}`);
       await disclosure('[data-staff-assignment-panel] [data-prospecting-profile]', true);

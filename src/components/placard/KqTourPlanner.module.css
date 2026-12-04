@@ -1,0 +1,59 @@
+.planner { border-top: 1px solid #17292332; min-width: 0; color: #172923; }
+.planner summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-size: .86rem; font-weight: 750; }
+.body { display: grid; min-width: 0; gap: 12px; max-width: 720px; font-size: .84rem; }
+.body p { margin: 0; }
+.body :is(button,input,summary):focus-visible { outline: 3px solid #136a5d; outline-offset: 3px; }
+.choice { min-width: 0; margin: 0; padding: 0; border: 0; }
+.choice legend { padding: 0 0 6px; font-weight: 800; }
+.meetings,.hotels { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.body .plate {
+  --game-control-art: var(--game-control-paper,url("/placard/ui/control-paper-v2.webp"));
+  display: inline-flex; gap: 5px; align-items: center; justify-content: center;
+  font: inherit; font-weight: 750; line-height: 1.22;
+  min-height: 44px; min-width: 0; padding: 8px; color: #172923;
+  border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none;
+  border-image: var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,12px) / 0 stretch;
+  cursor: pointer;
+}
+.body .plate[aria-pressed="true"],.body .total .plate:not(:disabled) {
+  --game-control-art: var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+  color: #172923;
+}
+.body .plate:disabled { opacity: .58; cursor: not-allowed; }
+.body .hotels .plate { display: flex; flex-direction: column; font-size: .75rem; padding: 7px 4px; overflow-wrap: anywhere; }
+.hotels button span:not(.hotelArt) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hotels button small { font-size: .67rem; text-wrap: balance; }
+.hotelArt { display: block; width: min(100%,108px); aspect-ratio: 1; background: url("/placard/ui/prospection-hotels.webp") no-repeat 0 center / 300% 100%; }
+.budget { display: grid; min-width: 0; gap: 4px; }
+.budget label { display: flex; justify-content: space-between; align-items: baseline; gap: 5px; }
+.budget output { font-weight: 850; font-variant-numeric: tabular-nums; }
+.budget input[type="range"] { width: 100%; margin: 0; min-height: 44px; accent-color: #166c5f; cursor: pointer; }
+.allocation { display: flex; position: relative; height: 11px; background: #1936291a; border-radius: 8px; overflow: hidden; }
+.allocation span { display: block; height: 100%; }
+.allocation [data-kind="transport"] { background: #287c6e; }
+.allocation [data-kind="meals"] { background: #bd7825; }
+.allocation [data-kind="hotel"] { background: #526982; }
+.allocation i { position: absolute; transform: translateX(-50%); top: 0; height: 100%; width: 4px; background: #7d2721; }
+.breakdown { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 1px; margin: 0; padding: 3px 0; list-style: none; }
+.breakdown li { display: flex; align-items: center; gap: 4px; font-size: .72rem; white-space: nowrap; }
+.breakdown [data-kind="transport"] svg { color: #176557; }
+.breakdown [data-kind="meals"] svg { color: #8d5216; }
+.breakdown [data-kind="hotel"] svg { color: #465f79; }
+.budget .plate { justify-self: start; text-align: left; }
+.note,.night { color: #485e50; font-size: .76rem; }
+.overBudget { color: #8b3328; font-weight: 750; font-size: .78rem; }
+.itinerary { display: grid; gap: 4px; padding-block: 6px; }
+.dayTitle { display: flex; align-items: baseline; justify-content: space-between; font-size: .79rem; }
+.day ol { display: flex; flex-wrap: wrap; gap: 3px 2px; margin: 3px 0 5px; padding: 0; list-style: none; }
+.day li { display: grid; align-content: start; justify-items: center; gap: 2px; min-width: 36px; flex: 1 1 36px; max-width: 80px; position: relative; text-align: center; line-height: 1.2; font-size: .68rem; }
+.day li svg { color: #245c51; }
+.day li:not(:last-child)::after { content: ""; height: 1px; position: absolute; top: 9px; left: calc(50% + 13px); width: calc(100% - 23px); background: #245c5155; pointer-events: none; }
+.day li strong { color: #10584e; }
+.night { display: flex; gap: 5px; align-items: center; padding: 3px 0 6px; }
+.total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; border-block: 1px solid #17292336; padding-block: 9px; min-width: 0; }
+.total > div { display: grid; gap: 2px; }
+.total strong { font-size: 1.2rem; }
+.total small { font-size: .72rem; }
+.details { border-bottom: 1px solid #17292325; }
+.details > div { margin-block: 4px 9px; }
+.details ul { padding-inline-start: 18px; margin: 4px 0; }

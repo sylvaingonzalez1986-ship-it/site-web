@@ -10,7 +10,7 @@ export type * from "./kanab-quest-staff-types";
 import { getKqStaffRecruitment } from "./kanab-quest-staff-recruitment";
 export { getKqStaffRecruitment, KQ_STAFF_CANDIDATES, KQ_STAFF_RECRUITMENT_DAYS } from "./kanab-quest-staff-recruitment";
 import { KQ_SHOP_CATALOG } from "./kanab-quest-shop-catalog";
-import { KQ_TOUR_HOTELS, quoteKqTour, type KqTourHotel } from "./kanab-quest-tour-quote";
+import { KQ_TOUR_HOTELS, kqTourStepsWithBreak, quoteKqTour, type KqTourHotel } from "./kanab-quest-tour-quote";
 import { KQ_PROSPECTING_DEPARTMENTS, KQ_STAFF_CITIES } from "./kanab-quest-prospecting";
 import { getKqPlayerSkills, KQ_PLAYER_COUNTRYSIDE_COST_CENTS, KQ_PLAYER_DAILY_HOURS } from "./kanab-quest-player-work";
 import { getKqStaffContractOptions, getKqStaffPersonId, getKqStaffRehireBlock, getKqStaffRoleContractBlock, isKqStaffContractHistory } from "./kanab-quest-staff-contracts";
@@ -498,17 +498,7 @@ export function planKqStaffTour(raw: KqStaffRawSnapshot, input: Pick<KqBookTour,
     const start = index === 0 ? slotStartAt(raw.serverNow) : slotStartAt(calendar.nextDayAt) + (index - 1) * KQ_GAME_DAY_MS;
     const date = getKqStaffCalendar(raw.context.businessStartedAt, tourTime(start));
     const hours = Math.ceil((day.minutes - day.breakMinutes) / 30) / 2;
-    const timeline = [...day.steps];
-    if (day.breakMinutes) {
-      // The route estimate is independent of bank/booking. Lay out a lunch
-      // between tasks, near the middle of the working day.
-      const pivot = timeline.reduce((best, step, index) => {
-        const before = timeline.slice(0, index + 1).reduce((sum, item) => sum + item.minutes, 0);
-        const bestBefore = timeline.slice(0, best + 1).reduce((sum, item) => sum + item.minutes, 0);
-        return index < timeline.length - 1 && Math.abs(before - 210) < Math.abs(bestBefore - 210) ? index : best;
-      }, 0);
-      timeline.splice(pivot + 1, 0, { label: "Pause repas", kind: "meal", minutes: day.breakMinutes });
-    }
+    const timeline = kqTourStepsWithBreak(day.steps, day.breakMinutes);
     let elapsed = 0;
     const steps = timeline.map(step => {
       const startedAt = tourTime(start + tourMinutesMs(elapsed));
