@@ -23,6 +23,7 @@ export type KqStaffProspectingMapProps = {
   disabled?: boolean;
   prospecting: Record<string, number>;
   networkPartners: number;
+  bookingOnly?: boolean;
   tourPreview?: Omit<KqTourPreviewProps, "cityId">;
 };
 
@@ -35,7 +36,7 @@ function Products({ products, city = false }: { products: readonly KqProspecting
 }
 
 /** Controlled city selection. Costs and the prospecting command are confirmed by the parent form. */
-export function KqStaffProspectingMap({ cityId, onCityChange, disabled = false, prospecting, networkPartners, tourPreview }: KqStaffProspectingMapProps) {
+export function KqStaffProspectingMap({ cityId, onCityChange, disabled = false, prospecting, networkPartners, tourPreview, bookingOnly = false }: KqStaffProspectingMapProps) {
   const titleId = useId(), mapId = useId(), mapHelpId = useId();
   const mapViewportRef = useRef<HTMLDivElement>(null);
   const mapBoardRef = useRef<HTMLDivElement>(null);
@@ -64,7 +65,7 @@ export function KqStaffProspectingMap({ cityId, onCityChange, disabled = false, 
     <header className={styles.heading}><h4 id={titleId}>Choisir une destination</h4></header>
     <div className={styles.content} data-prospecting-city-details={city?.id ?? "none"} data-tutorial-observation={city && !disabled ? "staff-prospecting" : undefined}>
       {city ? <>
-        <div className={styles.selection}><header className={styles.cityHeading}><MapPin size={22} aria-hidden="true" /><div><h5>{city.name}</h5><p>{city.department} · {city.departmentName}</p></div></header><dl className={styles.numbers}><div><dt>Frais de déplacement</dt><dd>{formatKqCash(city.travelCents)}</dd></div></dl></div>
+        <div className={styles.selection}><header className={styles.cityHeading}><MapPin size={22} aria-hidden="true" /><div><h5>{city.name}</h5><p>{city.department} · {city.departmentName}</p></div></header>{!bookingOnly ? <dl className={styles.numbers}><div><dt>Frais de déplacement</dt><dd>{formatKqCash(city.travelCents)}</dd></div></dl> : null}</div>
         <dl className={styles.network}><div><dt>Partenariats signés ici</dt><dd>{(prospecting[city.id] ?? 0).toLocaleString("fr-FR")}</dd></div><div><dt>Réseau actuel de la ferme</dt><dd>{networkPartners.toLocaleString("fr-FR")} boutique{networkPartners > 1 ? "s" : ""}</dd></div></dl>
       </> : <p>Choisis une ville pour connaître le coût du trajet.</p>}
       <div className={styles.geography}>
@@ -102,13 +103,13 @@ export function KqStaffProspectingMap({ cityId, onCityChange, disabled = false, 
               const pin = mappedCities.indexOf(item);
               return <button type="button" key={item.id} data-prospecting-city={item.id} aria-pressed={item.id === cityId} disabled={disabled} onClick={() => selectCity(item.id)}>
                 <span className={styles.cityName}>{pin >= 0 ? <span className={styles.cityNumber} aria-hidden="true">{pin + 1}</span> : null}{item.name}{item.id === cityId ? <Check size={16} aria-hidden="true" /> : null}</span>
-                <small>{item.department} · trajet {formatKqCash(item.travelCents)}</small>
+                <small>{item.department} · {bookingOnly ? item.departmentName : `trajet ${formatKqCash(item.travelCents)}`}</small>
               </button>;
             })}</div>
           </div>)}
         </details>
       </div>
-      {city && tourPreview ? <KqTourQuotePreview cityId={city.id} {...tourPreview} /> : null}
+      {city && tourPreview ? <KqTourQuotePreview cityId={city.id} initiallyOpen={bookingOnly} {...tourPreview} /> : null}
       {city ? <details className={styles.marketProfile} data-prospecting-profile><summary>Goûts et produits recherchés</summary><div className={styles.profileContent}>
           <p className={styles.description}>{city.description}</p>
           <Flavors flavors={city.flavors} city />
@@ -127,6 +128,6 @@ export function KqStaffProspectingMap({ cityId, onCityChange, disabled = false, 
       ]} />
       <KqHelpNote>Géométrie simplifiée pour l’affichage.</KqHelpNote>
     </KqHelpDashboard></details>
-    <p className={styles.srOnly} role="status" aria-live="polite">{city ? city.name + " sélectionnée, " + city.departmentName + ". Trajet : " + formatKqCash(city.travelCents) + "." : "Aucune ville sélectionnée."}</p>
+    <p className={styles.srOnly} role="status" aria-live="polite">{city ? city.name + " sélectionnée, " + city.departmentName + (bookingOnly ? "." : ". Trajet : " + formatKqCash(city.travelCents) + ".") : "Aucune ville sélectionnée."}</p>
   </section>;
 }

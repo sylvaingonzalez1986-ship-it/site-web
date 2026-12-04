@@ -75,9 +75,11 @@ export type KqCommerceReceipt = {
   expertiseBonus?: number; clientsAfter?: number; remainingUnits?: number; replayed?: boolean;
 };
 export type KqCommerceRawLot = { flowerId: string; varietyCode?: string; varietyName: string; juryScore: number; harvestGrams: number; options: KqMarketQuote[]; storage?: KqStorageProjection };
-export type KqCommerceSnapshot = KqCommerceState & { prospectedShops?: import("./kanab-quest-prospected-shops").KqProspectedShop[]; rawLots: KqCommerceRawLot[]; electricityOutstandingCents: number };
+export type KqCommerceSnapshot = KqCommerceState & { prospectedShops?: import("./kanab-quest-prospected-shops").KqProspectedShop[]; shopPricingVersion?: 1; rawLots: KqCommerceRawLot[]; electricityOutstandingCents: number };
 export type KqCustomerSatisfaction = "satisfied" | "neutral" | "disappointed" | "not-applicable";
 export type KqCommerceOffer = {
+  /** Negotiated price in cents TTC per gram, before any aroma premium. */
+  shopAskCentsPerGram?: number;
   customerDemand?: KqAppliedCustomerDemand;
   /** Professional raw-flower tariff, in cents per kg; absent on legacy snapshots. */
   retailPriceCentsPerKg?: number;
@@ -146,7 +148,7 @@ export function getKqWholesalePricePercent(route: KqMarketRouteCode, quality: nu
 export function getKqRawShopUnitCents() {
   return KQ_INDOOR_SHOP_CENTS_PER_GRAM;
 }
-export function quoteKqCommerce(state: KqCommerceState, stock: KqCommerceStock, channel: KqSalesChannel, policy: KqOnlinePrice = "advised", requestedUnits?: number, nowMs?: number): KqCommerceOffer {
+export function quoteKqCommerce(state: KqCommerceState, stock: KqCommerceStock, channel: KqSalesChannel, policy: KqOnlinePrice = "advised", requestedUnits?: number, nowMs?: number, shopAskCentsPerGram?: number): KqCommerceOffer {
   const commercialQuality = getKqCommerceStockQuality(stock);
   const salesMultiplier = getChanvrierSalesMultiplier(state.strength);
   const campaign = state.campaign;
@@ -205,7 +207,7 @@ export function quoteKqCommerce(state: KqCommerceState, stock: KqCommerceStock, 
   const oldUnitCents = salvage ? salesMultiplier * stock.baseUnitCents : channel === "online" ? salesMultiplier * stock.baseUnitCents * onlinePrice
     : professionalUnitCents(stock.baseUnitCents, professionalPercent, salesMultiplier);
   const baseUnitCents = round6(boundedRawTariff
-    ? channel === "cbd-shop" ? getKqRawShopUnitCents()
+    ? channel === "cbd-shop" ? shopAskCentsPerGram ?? getKqRawShopUnitCents()
       : commercialQuality >= 6.5 ? KQ_INDOOR_WHOLESALE_CENTS_PER_GRAM : Math.min(oldUnitCents, 30)
     : oldUnitCents);
   const customerRequest = state.online?.version === 1 && channel !== "online" && isKqCustomerDemandProduct(stock.route) && isKqCommerceStockMature(stock, storageNow)

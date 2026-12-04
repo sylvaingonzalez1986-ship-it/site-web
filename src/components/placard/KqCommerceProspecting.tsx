@@ -1,0 +1,72 @@
+"use client";
+
+import { useState, type RefCallback } from "react";
+import Link from "next/link";
+import { ChanvrierAvatar } from "../contest/ChanvrierAvatar";
+import { getKqProspectedShops } from "@/lib/kanab-quest-prospected-shops";
+import { KqStaffPortrait } from "./KqStaffPortrait";
+import { KqStaffProspectingMap } from "./KqStaffProspectingMap";
+import { KqStaffOperationsConfirmation, KqStaffOperationsStatus, KqStaffTaskList, useKqStaffOperations } from "./KqStaffOperations";
+import { useKqSocialPlayer } from "./useKqSocialPlayer";
+import { KqTourMapTracker } from "./KqTourMapTracker";
+import retro from "../contest/ArenaRetro.module.css";
+import styles from "./KqCommerceProspecting.module.css";
+
+export function KqCommerceProspecting({ headingRef, onOpenContact }: {
+  headingRef?: RefCallback<HTMLHeadingElement>; onOpenContact?: (id: string) => void;
+}) {
+  const [cityId, setCityId] = useState("rennes");
+  const [actorId, setActorId] = useState("player");
+  const controller = useKqStaffOperations("Prospection", undefined, { refreshTeamDay: true });
+  const player = useKqSocialPlayer();
+  const { snapshot, snapshotReceivedAt, prepare } = controller;
+  const disabled = controller.loading || controller.busy || !!(controller.error || controller.pending || controller.recovery || controller.recoveryError || controller.authProblem);
+  const employees = snapshot?.state.employees.filter(person => person.status === "active") ?? [];
+  const selected = employees.find(person => person.id === actorId);
+  const tours = snapshot?.state.tasks.filter(task => task.kind === "sales" || task.kind === "countryside") ?? [];
+  // The commerce desk checks the exact eligibility and quota for each contact.
+  const contacts = getKqProspectedShops(snapshot?.state.prospecting ?? {}, []);
+  const [cityFilter, setCityFilter] = useState("");
+  const cities = [...new Set(contacts.map(shop => shop.city))].sort((a, b) => a.localeCompare(b, "fr"));
+  const shown = contacts.filter(shop => !cityFilter || shop.city === cityFilter);
+  return <main className={styles.page} data-commerce-prospecting>
+    <header><h2 ref={headingRef} tabIndex={-1} data-prospecting-heading>Prospection</h2>
+      <p>Pars rencontrer des boutiques et retrouve ici tes contacts pour leur proposer un lot.</p>
+    </header>
+    <KqStaffOperationsStatus controller={controller} label="Prospection" disabled={!!controller.pending} />
+    {snapshot ? <>
+      <KqTourMapTracker snapshot={snapshot} receivedAt={snapshotReceivedAt} inactive={!!controller.pending} renderActor={id => {
+        if (id === "player") return player.profile ? <ChanvrierAvatar profile={player.profile} view="portrait" /> : null;
+        const employee = snapshot.state.employees.find(person => person.id === id);
+        return employee ? <KqStaffPortrait person={employee} /> : null;
+      }} />
+      <section aria-label="Nouvelle tournée" className={styles.booking}>
+        <h3>Préparer une tournée</h3>
+        <label className={styles.field}>Qui part ?
+          <select value={selected?.id ?? "player"} onChange={event => setActorId(event.target.value)} disabled={disabled}>
+            <option value="player">Moi-même</option>
+            {employees.map(person => <option value={person.id} key={person.id}>{person.name}</option>)}
+          </select>
+        </label>
+        {snapshot.context.tourBookingVersion === 1 ? <KqStaffProspectingMap bookingOnly cityId={cityId} onCityChange={setCityId}
+          disabled={disabled} prospecting={snapshot.state.prospecting} networkPartners={snapshot.context.shopPartners}
+          tourPreview={{ baseChance: 0, cashCents: snapshot.cashCents, booking: { snapshot, employeeId: selected?.id ?? null, prepare, disabled } }} />
+          : <p role="status">La réservation de tournées est temporairement indisponible.</p>}
+      </section>
+      <details className={styles.register}>
+        <summary>Contacts obtenus · {contacts.length}</summary>
+        {contacts.length ? <>
+          {cities.length > 1 ? <label className={styles.field}>Ville<select value={cityFilter} onChange={event => setCityFilter(event.target.value)}>
+            <option value="">Toutes les villes</option>{cities.map(city => <option key={city}>{city}</option>)}
+          </select></label> : null}
+          <ul>{shown.map(shop => <li key={shop.id}><div><strong>{shop.name}</strong><small>{shop.city} · jusqu’à {shop.capacityUnits / 10} g</small></div>
+            {onOpenContact ? <button className={retro.sectionSign} disabled={disabled} onClick={() => onOpenContact(shop.id)}>Proposer un lot</button>
+              : <Link className={retro.sectionSign} prefetch={false} href={`/arene/placard?view=market&section=sales&contact=${encodeURIComponent(shop.id)}`}>Proposer un lot</Link>}
+          </li>)}</ul>
+        </> : <p>Pas encore de contact. Un rendez-vous réussi peut ouvrir ta première boutique.</p>}
+      </details>
+      {tours.length ? <details className={styles.register}><summary>Journal des sorties</summary><KqStaffTaskList snapshot={snapshot} tasks={tours} title="Rendez-vous et résultats" /></details> : null}
+    </> : null}
+    <KqStaffOperationsConfirmation controller={controller} />
+  </main>;
+}

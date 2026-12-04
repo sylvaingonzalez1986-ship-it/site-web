@@ -17,8 +17,19 @@ beforeEach(() => {
 });
 describe("commerce cost boundaries", () => {
   it("opens the account once and only previews raw lots when browsing", async () => {
+    const account = { rawFlowerIds: [flower], cashCents: 8500, stocks: [], business: createKqBusinessPreview(Date.parse("2026-09-21T12:00:00Z")) };
+    mocks.rpc.mockResolvedValueOnce({ data: account, error: null }).mockResolvedValueOnce({
+      data: { prospecting: { rennes: 2 }, used: ["rennes:1"], pricingVersion: 1 }, error: null,
+    });
     const result = await getKqCommerceSnapshot(user);
-    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc.mock.calls).toEqual([
+      ["rpc_kq_commerce_state", { p_user_id: user }],
+      ["rpc_kq_prospected_shop_snapshot", { p_user_id: user }],
+    ]);
+    expect(result.shopPricingVersion).toBe(1);
+    expect(result.prospectedShops?.map(({ id, served }) => ({ id, served }))).toEqual([
+      { id: "rennes:1", served: true }, { id: "rennes:2", served: false },
+    ]);
     expect(mocks.market).toHaveBeenCalledWith(user, [flower], { previewOnly: true });
     expect(result.cashCents).toBe(8500);
     expect(result.rawLots).toHaveLength(1);

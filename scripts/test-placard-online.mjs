@@ -125,6 +125,7 @@ try {
  // Minimal staff table for Commerce; a controlled staff mission feeds the Caen fixture.
  await db.exec("CREATE TABLE kq_staff_accounts(user_id UUID PRIMARY KEY REFERENCES auth.users(id), state JSONB)");
  await db.exec(await sql('20261204000200_kq_prospected_shop_sales.sql'));
+ await db.exec(await sql('20261204000400_kq_named_shop_pricing.sql'));
  await db.exec('BEGIN');
  const now = await scalar('SELECT now()');
  async function player() {
@@ -345,15 +346,15 @@ try {
  const {quoteKqCommerce}=await vite.ssrLoadModule('/src/lib/kanab-quest-commerce.ts');
  const {projectKqStorageLot}=await vite.ssrLoadModule('/src/lib/kanab-quest-storage.ts');
  const {previewKqBusinessPayment}=await vite.ssrLoadModule('/src/lib/kanab-quest-business.ts');
- const {getKqProspectedShops,quoteKqProspectedShop}=await vite.ssrLoadModule('/src/lib/kanab-quest-prospected-shops.ts');
+ const {getKqProspectedShops,quoteKqProspectedShop,previewKqShopNetwork,getKqShopPriceCeiling,parseKqShopAskPrice}=await vite.ssrLoadModule('/src/lib/kanab-quest-prospected-shops.ts');
  const contactSnapshot=user=>scalar('SELECT rpc_kq_prospected_shop_snapshot($1)',[user]);
  const contacts=async user=>{const row=await contactSnapshot(user);return getKqProspectedShops(row.prospecting,row.used);};
  const namedSell=(user,quote,key=randomUUID(),expected=quote.offer.payoutCents)=>scalar('SELECT rpc_kq_sell_with_prospected_shop($1,$2::jsonb,$3)',[user,JSON.stringify({quoteId:quote.quoteId,expectedPayoutCents:expected}),key]);
- async function storedQuote(account,channel,units,partner) {
+ async function storedQuote(account,channel,units,partner,ask) {
   const snapshot=await scalar('SELECT rpc_kq_commerce_state($1)',[account.user]);
   const rawStock=snapshot.stocks.find(s=>s.id===account.stock);
   const stock={...rawStock,storage:projectKqStorageLot(rawStock.storageState,Date.parse(now),rawStock.juryScore)};
-  const offer=partner?{...quoteKqProspectedShop(snapshot,stock,partner,units,Date.parse(now)),prospectedShopId:partner.id}:quoteKqCommerce(snapshot,stock,channel,'advised',units,Date.parse(now));
+  const offer=partner?{...quoteKqProspectedShop(snapshot,stock,partner,units,Date.parse(now),ask),prospectedShopId:partner.id}:quoteKqCommerce(snapshot,stock,channel,'advised',units,Date.parse(now));
   Object.assign(offer,previewKqBusinessPayment(offer.payoutCents,snapshot.business,0));
   const quoteId=randomUUID();
   await db.query(`INSERT INTO kq_commerce_quotes(id,user_id,stock_id,account_revision,campaign_id,campaign_revision,stock_units,reputation,offer,expires_at,storage_revision)
@@ -390,6 +391,45 @@ try {
  equal(await scalar('SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1',[localMerchant.user]),before+6250,'invalid second confirmation credits nothing');
  equal((await contacts(localMerchant.user)).find(x=>x.id===first.id).served,true,'contact is marked after reloading');
  equal((await contacts(stranger.user)).length,0,'another player has no access to the contacts');
+ const negotiator=await player();
+ await db.query("INSERT INTO kq_staff_accounts VALUES($1,'{\"prospecting\":{\"rennes\":3}}')",[negotiator.user]);
+ equal((await contactSnapshot(negotiator.user)).pricingVersion,1,'snapshot advertises negotiated quotes after migration');
+ const negotiatedRoster=await contacts(negotiator.user);
+ equal([parseKqShopAskPrice('3,50'),parseKqShopAskPrice('3.50'),parseKqShopAskPrice('3.509'),parseKqShopAskPrice('5.01')],[350,350,undefined,undefined],'exact cents and French decimal separator, no rounding invalid values');
+ for(const [index,shop] of negotiatedRoster.entries()) for(const quality of [6.5,7.99,9,10]) for(const rep of [0,99,100,900,4500]){
+  equal(await scalar('SELECT kq_named_shop_price_ceiling($1,$2,$3)',[index+1,quality,rep]),
+   getKqShopPriceCeiling(shop,quality,rep),'SQL and UI agree on the ceiling');
+ }
+ await scalar('SELECT rpc_kq_commerce_state($1)',[negotiator.user]);
+ await db.query('UPDATE kq_commerce_accounts SET shop_demand_debt=.85,demand_updated_at=now() WHERE user_id=$1',[negotiator.user]);
+ const quoteData=await scalar('SELECT rpc_kq_commerce_state($1)',[negotiator.user]);
+ const quoteStock=quoteData.stocks.find(s=>s.id===negotiator.stock);
+ const graded={...quoteStock,storage:projectKqStorageLot(quoteStock.storageState,Date.parse(now),quoteStock.juryScore)};
+ const standard=previewKqShopNetwork(quoteData,graded,negotiatedRoster,300,Date.parse(now));
+ equal([standard.interested.length,standard.maxUnits],[3,600],'145 g individual capacity is limited by the shared 60 g quota');
+ equal(previewKqShopNetwork(quoteData,graded,negotiatedRoster,380,Date.parse(now)).interested.map(s=>s.id),['rennes:3'],'ambitious price reduces the pool on the same lot');
+ equal(previewKqShopNetwork({...quoteData,reputation:900},graded,negotiatedRoster,380,Date.parse(now)).interested.length,3,'reputation brings more shops at the same price');
+ equal(previewKqShopNetwork({...quoteData,reputation:900},{...graded,juryScore:7},negotiatedRoster,380,Date.parse(now)).interested.length,0,'reputation cannot bypass quality gates or make a poor lot premium');
+ const reserved=await storedQuote(negotiator,'cbd-shop',800,negotiatedRoster[1],350);
+ const rival=await storedQuote(negotiator,'cbd-shop',250,negotiatedRoster[0],350);
+ equal([reserved.offer.units,reserved.offer.shopAskCentsPerGram,reserved.offer.payoutCents],[600,350,21000],'named quote validates 60 g at 3.50 TTC');
+ const customKey=randomUUID(), customBefore=await scalar('SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1',[negotiator.user]);
+ await reject(()=>scalar("SELECT rpc_kq_commerce_command($1,'sell',$2::jsonb,$3)",[negotiator.user,JSON.stringify({quoteId:reserved.quoteId,expectedPayoutCents:reserved.offer.payoutCents}),randomUUID()]),'commerce_offer_changed');
+ await db.query("UPDATE kq_commerce_quotes SET offer=jsonb_set(offer,'{shopAskCentsPerGram}',to_jsonb(501)) WHERE id=$1",[rival.quoteId]);
+ await reject(()=>namedSell(negotiator.user,rival),'commerce_offer_changed');
+ await db.query("UPDATE kq_commerce_quotes SET offer=jsonb_set(offer,'{shopAskCentsPerGram}',to_jsonb(380)) WHERE id=$1",[rival.quoteId]);
+ await reject(()=>namedSell(negotiator.user,rival),'commerce_offer_changed');
+ equal((await contactSnapshot(negotiator.user)).used,[],'invalid prices and wrong paths never reserve a buyer');
+ const askedSale=await namedSell(negotiator.user,reserved,customKey);
+ equal([askedSale.prospectedShopId,askedSale.payoutCents,askedSale.netPayoutCents],['rennes:2',21000,17500],'receipt uses agreed price with VAT reserve');
+ equal(await namedSell(negotiator.user,reserved,customKey),{...askedSale,replayed:true},'a custom settlement still replays the original receipt');
+ await reject(()=>namedSell(negotiator.user,rival),'commerce_offer_changed');
+ equal(await scalar('SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1',[negotiator.user]),customBefore+17500,'stale quote and retry do not credit the wallet twice');
+ const afterNegotiation=await scalar('SELECT rpc_kq_commerce_state($1)',[negotiator.user]);
+ const remainder=afterNegotiation.stocks.find(s=>s.id===negotiator.stock);
+ const none=previewKqShopNetwork(afterNegotiation,{...remainder,storage:projectKqStorageLot(remainder.storageState,Date.parse(now),remainder.juryScore)},await contacts(negotiator.user),300,Date.parse(now));
+ equal([none.interested.length,none.maxUnits,remainder.remainingUnits],[0,0,400],'the shared quota is exhausted but unsold flowers remain');
+ equal(await scalar("SELECT has_function_privilege('authenticated','public.kq_named_shop_price_ceiling(integer,numeric,integer)','EXECUTE')"),false,'the balancing function is not a public RPC');
  const awayMerchant=await player();
  const {applyKqStaffCommand,advanceKqStaff,createKqStaffState}=await vite.ssrLoadModule('/src/lib/kanab-quest-staff.ts');
  const {groupKqTours,projectKqTourMap}=await vite.ssrLoadModule('/src/lib/kanab-quest-tour-map.ts');

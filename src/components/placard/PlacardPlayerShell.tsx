@@ -100,7 +100,7 @@ function businessTab(value: string | null): KqOnlineBusinessTab {
 }
 
 function sourceSection(value: string | null): KqMarketSection | "storage" | "processing" | undefined {
-  return value === "overview" || value === "demands" || value === "sales" || value === "dashboard" || value === "management" || value === "storage" || value === "processing" ? value : undefined;
+  return value === "overview" || value === "demands" || value === "sales" || value === "dashboard" || value === "prospecting" || value === "management" || value === "storage" || value === "processing" ? value : undefined;
 }
 
 const getPlacardLocation = () => window.location.search;
@@ -214,6 +214,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const staffSection = guideSection === "team" || guideSection === "candidates" || guideSection === "accounting" ? guideSection : "overview";
   const missionSection = guideSection === "community" ? "community" : "challenges";
   const marketSection: KqMarketSection = legacyManagement || params.get("section") === "management" ? "management"
+    : params.get("section") === "prospecting" ? "prospecting"
     : params.get("section") === "dashboard" || (!params.get("section") && params.get("listing")) ? "dashboard" : params.get("section") === "demands" ? "demands"
       : params.get("section") === "overview" ? "overview" : params.get("section") === "sales" || params.get("flower") || params.get("lot") ? "sales" : "overview";
   const managementView = businessTab(params.get("business"));
@@ -268,6 +269,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const fromBusinessView = params.has("fromBusiness") ? businessTab(params.get("fromBusiness")) : undefined;
   const shopReturnView: PlacardView = from === "market" && params.get("fromSection") === "social" ? "social" : isPlacardView(from) && from !== "shop" ? from : "hub";
   const shopReturnMarketSection: KqMarketSection = params.get("fromSection") === "management" ? "management"
+    : params.get("fromSection") === "prospecting" ? "prospecting"
     : params.get("fromSection") === "dashboard" ? "dashboard" : params.get("fromSection") === "sales" ? "sales"
       : params.get("fromSection") === "demands" ? "demands" : "overview";
 
@@ -648,7 +650,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
         ) : view === "staff" ? (
           <KqStaffDesk embedded initialTab={staffSection} onAccountingChange={open => openView("staff", { staffSection: open ? "accounting" : undefined })} onOpenShop={openEquipmentCatalog} onOpenTrim={employeeId => openView("workshop", { warehouseSection: "processing", employeeId, from: "staff" })} />
         ) : view === "market" ? (
-          <KqMarketDesk embedded section={marketSection} managementView={managementView} initialFlowerId={requestedFlowerId} initialLotId={requestedLotId} initialListingId={requestedListingId} initialContactId={requestedContactId}
+          <KqMarketDesk embedded onOpenContact={contactId => openView("market", { ...marketContext, marketSection: "sales", contactId, lotId: undefined, flowerId: undefined })} section={marketSection} managementView={managementView} initialFlowerId={requestedFlowerId} initialLotId={requestedLotId} initialListingId={requestedListingId} initialContactId={requestedContactId}
             onSectionChange={(next, listingId, businessView) => openView("market", { ...marketContext, marketSection: next,
               listingId: next === "dashboard" ? listingId : requestedListingId, businessView: businessView ?? managementView })}
             onManagementViewChange={businessView => openView("market", { ...marketContext, marketSection: "management", businessView })}

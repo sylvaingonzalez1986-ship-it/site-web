@@ -7,7 +7,7 @@ import { settleKqStaffIfAvailable } from "./kanab-quest-staff-backend";
 import { getKqMarketSnapshot } from "./kanab-quest-market-backend";
 import { getKqEnergySummary } from "./kanab-quest-energy-backend";
 import { getKqCommerceStockQuality, KQ_SALES_CHANNELS, quoteKqCommerce, type KqCommerceState, type KqSalesChannel, type KqOnlinePrice } from "../kanab-quest-commerce";
-import { getKqProspectedShops, quoteKqProspectedShop } from "../kanab-quest-prospected-shops";
+import { getKqProspectedShops, isKqShopAskPrice, quoteKqProspectedShop } from "../kanab-quest-prospected-shops";
 import { isKqAdvertisingKind, normalizeKqShopName, previewKqBusinessPayment } from "../kanab-quest-business";
 import { isKqStorageLot, projectKqStorageLot } from "../kanab-quest-storage";
 import { KQ_ONLINE_MARKETING_MISSIONS, KQ_ONLINE_PACKAGING, KQ_ONLINE_SITE_TIERS, KQ_ONLINE_UPGRADES } from "../kanab-quest-online";
@@ -186,7 +186,7 @@ async function getProspectedShops(userId: string) {
   const value = result.data;
   if (!value || typeof value.prospecting !== "object" || !value.prospecting || !Array.isArray(value.used)
     || !value.used.every((id: unknown) => typeof id === "string")) return undefined;
-  return getKqProspectedShops(value.prospecting, value.used);
+  return { contacts: getKqProspectedShops(value.prospecting, value.used), pricing: value.pricingVersion === 1 };
 }
 
 export async function getKqCommerceSnapshot(userId: string, shopOnly = false) {
@@ -203,7 +203,7 @@ export async function getKqCommerceSnapshot(userId: string, shopOnly = false) {
   // Previewing raw lots does not change the account, so reuse its fresh snapshot.
   const energy = await getKqEnergySummary(userId);
   const prospectedShops = shopOnly ? undefined : await getProspectedShops(userId);
-  return { ...initial, rawLots, electricityOutstandingCents: energy.outstandingCents, ...(prospectedShops ? { prospectedShops } : {}) };
+  return { ...initial, rawLots, electricityOutstandingCents: energy.outstandingCents, ...(prospectedShops ? { prospectedShops: prospectedShops.contacts, ...(prospectedShops.pricing ? { shopPricingVersion: 1 as const } : {}) } : {}) };
 }
 export async function handleKqCommerceAction(userId: string, body: Record<string, unknown>) {
   uuid(userId);
@@ -240,10 +240,15 @@ export async function handleKqCommerceAction(userId: string, body: Record<string
     if (!stock) throw new Error("Ce stock n’est plus disponible.");
     const wantsNamedShop = body.prospectedShopId !== undefined;
     if (wantsNamedShop && (body.channel !== "cbd-shop" || typeof body.prospectedShopId !== "string" || body.prospectedShopId.length > 40)) throw new Error("Choisis une boutique de ton réseau.");
-    const partner = wantsNamedShop ? (await getProspectedShops(userId))?.find(shop => shop.id === body.prospectedShopId) : undefined;
+    const network = wantsNamedShop ? await getProspectedShops(userId) : undefined;
+    const partner = network?.contacts.find(shop => shop.id === body.prospectedShopId);
+    const ask = body.shopAskCentsPerGram;
+    if (ask !== undefined && (!partner || !network?.pricing || !isKqShopAskPrice(ask))) {
+      throw new Error("Choisis un contact et un prix compris entre 2,10 € et 5,00 € TTC/g.");
+    }
     if (wantsNamedShop && !partner) throw new Error("Cette boutique n’est pas dans tes contacts de prospection.");
     const offer = partner
-      ? { ...quoteKqProspectedShop(current, stock, partner, units), prospectedShopId: partner.id }
+      ? { ...quoteKqProspectedShop(current, stock, partner, units, undefined, ask), prospectedShopId: partner.id }
       : quoteKqCommerce(current, stock, body.channel as KqSalesChannel, body.policy as KqOnlinePrice, units);
     const quoteId = randomUUID();
     const business = current.business!;

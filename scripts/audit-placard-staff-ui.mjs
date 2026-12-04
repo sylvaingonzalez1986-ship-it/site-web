@@ -18,6 +18,7 @@ const workPlanOnly = process.argv.includes('--work-plan-only');
 const workSceneOnly = process.argv.includes('--work-scene-only');
 const workScenePreview = workSceneOnly && process.argv.includes('--preview');
 const prospectingOnly = process.argv.includes('--prospecting-only');
+const commerceProspecting = process.argv.includes('--commerce-prospecting');
 const playerWorkOnly = process.argv.includes('--player-work-only');
 const visualClarityOnly = process.argv.includes('--visual-clarity-only');
 const helpOnly = process.argv.includes('--help-dashboards-only');
@@ -35,10 +36,11 @@ const processingQuotesOnly = process.argv.includes('--processing-quotes-only');
 const processingWorkOnly = processingQuotesOnly || process.argv.includes('--processing-work-only');
 const sharedTrimEdgeOnly = process.argv.includes('--shared-trim-edge-only');
 const sharedTrimOnly = process.argv.includes('--shared-trim-only') || sharedTrimEdgeOnly || trimMotionAlias;
-const reportName = reauthOnly ? 'reauth-report.json' : recoveryOnly ? 'recovery-report.json' : carouselOnly ? 'carousel-report.json' : productionOnly ? 'production-report.json' : impactDashboardOnly ? 'impact-dashboard-report.json' : benefitsOnly ? 'benefits-report.json' : contractLifecycleOnly ? 'contract-lifecycle-report.json' : helpOnly ? 'help-dashboard-report.json' : dashboardOnly ? 'dashboard-report.json' : processingWorkOnly ? 'processing-work-report.json' : cultureWorkOnly ? 'culture-work-report.json' : weeklyPlanOnly ? 'weekly-plan-report.json' : employeeSheetOnly ? 'employee-sheet-report.json' : sharedTrimEdgeOnly ? 'shared-trim-edge-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : archiveOnly ? 'archive-report.json' : workScenePreview ? 'work-scene-preview-report.json' : workSceneOnly ? 'work-scene-report.json' : staffMomentsOnly ? 'staff-moments-report.json' : visualClarityOnly ? 'visual-clarity-report.json' : playerWorkOnly ? 'player-work-report.json' : prospectingOnly ? 'prospecting-report.json' : workPlanOnly ? 'work-plan-report.json' : 'report.json';
+const reportName = commerceProspecting ? 'commerce-prospecting-report.json' : reauthOnly ? 'reauth-report.json' : recoveryOnly ? 'recovery-report.json' : carouselOnly ? 'carousel-report.json' : productionOnly ? 'production-report.json' : impactDashboardOnly ? 'impact-dashboard-report.json' : benefitsOnly ? 'benefits-report.json' : contractLifecycleOnly ? 'contract-lifecycle-report.json' : helpOnly ? 'help-dashboard-report.json' : dashboardOnly ? 'dashboard-report.json' : processingWorkOnly ? 'processing-work-report.json' : cultureWorkOnly ? 'culture-work-report.json' : weeklyPlanOnly ? 'weekly-plan-report.json' : employeeSheetOnly ? 'employee-sheet-report.json' : sharedTrimEdgeOnly ? 'shared-trim-edge-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : archiveOnly ? 'archive-report.json' : workScenePreview ? 'work-scene-preview-report.json' : workSceneOnly ? 'work-scene-report.json' : staffMomentsOnly ? 'staff-moments-report.json' : visualClarityOnly ? 'visual-clarity-report.json' : playerWorkOnly ? 'player-work-report.json' : prospectingOnly ? 'prospecting-report.json' : workPlanOnly ? 'work-plan-report.json' : 'report.json';
 const entry = `
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
 import {KqStaffDesk} from '/src/components/placard/KqStaffDesk';
+import {KqMarketHub} from '/src/components/placard/KqMarketHub';
 import {KqStaffRecoveryProvider} from '/src/components/placard/KqStaffRecoveryContext';
 ${reauthOnly ? "import {AccountLoginForm} from '/src/components/account/AccountLoginForm';" : ''}
 import {KqCultureWorkStatus,useKqCultureWorkQuote} from '/src/components/placard/KqCultureWorkStatus';
@@ -95,6 +97,11 @@ if(${dashboardOnly}){
 let cultureMode=new URLSearchParams(location.search).get('culture-status')??'employee',cultureReads=0;
 const cultureQuote=()=>({version:1,runId:'test-run',stageIndex:0,day:1,phase:cultureMode==='legacy'?'rolled':'prepare',source:cultureMode==='blocked'?'blocked':cultureMode==='player'||cultureMode==='legacy'?'player':'employee',paid:false,stepHours:cultureMode==='invalid'?1:0.5,playerRemainingHours:10,employee:cultureMode==='player'||cultureMode==='legacy'?null:{id:'work-plan-anna',name:'Anna',code:'anna',level:2,role:'worker',taskId:'culture-budget',allocatedHours:2,usedHours:cultureMode==='blocked'?2:.5,remainingHours:cultureMode==='blocked'?0:1.5},bonus:{vitality:1,terpenes:1,yieldPercent:2,cannabinoids:1},reason:cultureMode==='legacy'?'Étape déjà engagée avant ce suivi : aucun nouveau débit.':cultureMode==='blocked'?'La réserve Culture est épuisée.':undefined});
 if(${weeklyPlanOnly}){if(!new URLSearchParams(location.search).has('no-weekly'))raw.context.weeklyPlanVersion=1;raw.context.activeRuns.forEach(run=>run.startedAt=now)}
+if(${commerceProspecting}){
+ const candidate=projectKqStaffSnapshot(raw).candidates.find(candidate=>candidate.code==='ines');
+ raw.state=applyKqStaffCommand(raw,{action:'hire',candidateCode:candidate.code,contract:'cdi',weeklyHours:35,durationMonths:0,reason:'permanent',expectedMonthlyCostCents:getKqStaffMonthlyCost(candidate,35).totalCents},'prospecting-ines').state;
+ raw.context.tourBookingVersion=1;raw.context.staffBenefitsVersion=1;raw.context.activeRuns=[];raw.context.processingBatches=[];raw.state.prospecting={"saint-malo":1};
+}
 if(${prospectingOnly}){
  const candidate=projectKqStaffSnapshot(raw).candidates.find(candidate=>candidate.code==='ines');raw.state=applyKqStaffCommand(raw,{action:'hire',candidateCode:candidate.code,contract:'cdi',weeklyHours:35,durationMonths:0,reason:'permanent',expectedMonthlyCostCents:getKqStaffMonthlyCost(candidate,35).totalCents},'prospecting-ines').state;
  raw.context.shopPartners=125;raw.state.prospecting={rennes:50,brest:30};
@@ -222,6 +229,7 @@ const request=async(input,init={})=>{
   return Response.json({employee:structuredClone(source),snapshot:projectKqStaffSnapshot(raw)});
  }
  if(path==='/api/arena/placard/social/player'&&method==='GET'){profileReads++;return profileState==='error'?Response.json({error:'Profil temporairement indisponible'},{status:503}):Response.json({firstName:'Sylvain',profile:profileState==='null'?null:playerProfile})}
+ if(${commerceProspecting}&&path==='/api/arena/placard/commerce')return Response.json({cashCents:25000,reputation:0,revision:0,clients:0,receipts:[],stocks:[],rawLots:[],shopPartners:0,electricityOutstandingCents:0,marketVolumes:{},ownVolumes:{},routeSales:{}});
  if(path!=='/api/arena/placard/staff')throw Error('Unexpected API '+path);
  const body=method==='POST'?JSON.parse(init.body):null;
  if(${reauthOnly}){
@@ -241,6 +249,7 @@ const request=async(input,init={})=>{
  reads++;if(!holdSettlement)settle();return Response.json(projectKqStaffSnapshot(raw));
 };
 const api=createKqTutorialApi(request);
+if(${commerceProspecting})api.isTutorial=false;
 if(${recoveryOnly || reauthOnly})api.isTutorial=new URLSearchParams(location.search).has('tutorial');
 if(${recoveryOnly || reauthOnly})window.__recovery={fail:mode=>recoveryFailure=mode,release:()=>recoveryHeld.shift()?.(),held:()=>recoveryHeld.length,owner:()=>recoveryOwner,persist:saveRecoveryServer,budget:value=>{raw.cashCents=value;saveRecoveryServer();api.notify('kq:staff-updated')}};
 if(${reauthOnly}){
@@ -293,8 +302,12 @@ function processingSnapshot(){const snapshot=structuredClone(processingBase);sna
 const processingApi=createKqTutorialApi(async(input,init={})=>{if(new URL(String(input),location.origin).pathname!=='/api/arena/placard/commerce')throw Error('Unexpected processing API');if(!init.method||init.method==='GET')return Response.json(processingSnapshot());const body=JSON.parse(init.body);processingCalls.push(body);if(body.action==='processing-quote')return Response.json({quote:processingQuote()});if(processingFail){processingFail=false;return Response.json({error:'Connexion interrompue. Réessaie cette demande.'},{status:503})}if(body.action==='prepare'||body.action==='processing-work'){assertProcessingToken(body);processingMode='running';return Response.json({action:body.action,stockId:'processing-stock',flowerId:processingFlower,message:'Travail réservé.'})}throw Error('Unexpected mutation '+body.action)});
 function assertProcessingToken(body){if(body.expectedWork!==processingQuote().token)throw Error('Missing expected work token')}
 window.__processing={calls:processingCalls,mode:value=>{processingMode=value;processingApi.notify('kq:storage-updated')},available:value=>{processingAvailable=value},fail:()=>{processingFail=true}};
+function CommerceProspectingFixture(){
+ const [section,setSection]=useState('overview');
+ return <KqStaffRecoveryProvider ownerId="staff-owner-a"><KqTutorialApiProvider api={api}><KqMarketHub section={section} onSectionChange={setSection} onOpenShop={()=>{}} onOpenContact={id=>{window.__chosenShop=id}}/></KqTutorialApiProvider></KqStaffRecoveryProvider>;
+}
 function ProcessingFixture(){return <KqTutorialApiProvider api={processingApi}><main style={{maxWidth:980,margin:'24px auto',padding:16}}><KqCommerceDesk mode='sales' initialFlowerId={processingFlower} onOpenShop={()=>{}}/></main></KqTutorialApiProvider>}
-createRoot(document.getElementById('root')).render(${reauthOnly}&&location.pathname==='/compte/connexion'?<main style={{maxWidth:480,margin:'24px auto',padding:16}}><h1>Connexion</h1><AccountLoginForm nextUrl={new URLSearchParams(location.search).get('next')??'/profil'}/></main>:${recoveryOnly || reauthOnly}?<RecoveryFixture/>:${processingWorkOnly}&&new URLSearchParams(location.search).has('processing')?<ProcessingFixture/>:${cultureWorkOnly}&&new URLSearchParams(location.search).has('culture-status')?<KqTutorialApiProvider api={api}><main style={{maxWidth:680,margin:'24px auto',padding:16}}><CultureStatusFixture/></main></KqTutorialApiProvider>:<Fixture/>);
+createRoot(document.getElementById('root')).render(${commerceProspecting}?<CommerceProspectingFixture/>:${reauthOnly}&&location.pathname==='/compte/connexion'?<main style={{maxWidth:480,margin:'24px auto',padding:16}}><h1>Connexion</h1><AccountLoginForm nextUrl={new URLSearchParams(location.search).get('next')??'/profil'}/></main>:${recoveryOnly || reauthOnly}?<RecoveryFixture/>:${processingWorkOnly}&&new URLSearchParams(location.search).has('processing')?<ProcessingFixture/>:${cultureWorkOnly}&&new URLSearchParams(location.search).has('culture-status')?<KqTutorialApiProvider api={api}><main style={{maxWidth:680,margin:'24px auto',padding:16}}><CultureStatusFixture/></main></KqTutorialApiProvider>:<Fixture/>);
 `;
 const modules = {
   entry,
@@ -320,7 +333,7 @@ let browser, page;
 try {
   await server.listen();
   const trimSoftwareGl = sharedTrimOnly ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
-  browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu', ...trimSoftwareGl] });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu', ...trimSoftwareGl] });
   page = await browser.newPage(); page.setDefaultTimeout(30000); page.setDefaultNavigationTimeout(120000);
   page.on('pageerror', error => errors.push(error.message));
   await page.setRequestInterception(true); page.on('request', request => { const url = new URL(request.url()); if (['data:', 'blob:'].includes(url.protocol)) return void request.continue(); if (url.origin !== origin || url.pathname.startsWith('/api/')) { forbiddenRequests.push(request.url()); return void request.abort(); } void request.continue(); });
@@ -2665,6 +2678,60 @@ try {
     assert.equal((await raw()).cashCents, beforeMotion.cashCents);
     await shot('work-plan-motion-after-reduced');
     results.push({ width: 1440, scope: 'work plan motion', checks: ['finite normal portrait pickup', 'speculative drop preview cannot confirm', 'live reduced-motion during active pointer drag', 'snapshot-only finite task arrival', 'real working and queued states', 'server hours and cash unchanged by motion', 'refresh and remount never replay arrival', 'reduced motion keeps confirmation readable'], mutations: (await calls()).length });
+  }
+  if (commerceProspecting) {
+    await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"no-preference"}]);
+    for (const width of [320,390,1440]) {
+      const mobile=width<700;
+      await page.setViewport({width,height:mobile?844:1050,isMobile:mobile,hasTouch:mobile});
+      await page.goto(origin,{waitUntil:'networkidle0'});
+      const touch=async selector=>{await page.waitForSelector(selector,{visible:true});return mobile?page.tap(selector):page.click(selector);};
+      await touch('[data-market-section="prospecting"]');
+      await page.waitForSelector('[data-commerce-prospecting] [data-prospecting-city-list]');
+      assert.equal(await page.$eval('[data-market-section="prospecting"]',element=>element.getAttribute('aria-current')),'page');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      await touch('[data-prospecting-city-list] > summary');
+      await touch('[data-prospecting-city="caen"]');
+      await select('Rendez-vous','3');await select('Catégorie d’hôtel','comfort');
+      assert.match(await page.$eval('[data-tour-quote]',e=>e.innerText),/198,96/);
+      const cashBefore=(await raw()).cashCents;
+      await button('Vérifier et réserver');
+      await page.waitForSelector('[data-staff-confirmation][open]');
+      assert.match(await page.$eval('[data-staff-confirmation]',e=>e.innerText),/Caen.*Toi.*198,96/s);
+      assert.equal((await calls()).length,0);
+      await button('Annuler','[data-staff-confirmation]');
+      assert.equal((await raw()).cashCents,cashBefore);
+      await button('Vérifier et réserver');
+      await button('Payer et réserver la tournée','[data-staff-confirmation]');
+      await page.waitForSelector('dialog[data-staff-confirmation]',{hidden:true});
+      await page.waitForSelector('[data-kq-tour-tracker] [data-tour-marker]',{visible:true});
+      await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
+      assert.match(await page.$eval('[data-kq-tour-tracker] > summary',element=>element.innerText),/Tournée à Caen/i);
+      await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"no-preference"}]);
+      assert.equal((await raw()).cashCents,cashBefore-19896);
+      assert.equal((await calls()).length,1);
+      const [command]=await calls();
+      assert.deepEqual(Object.fromEntries(['action','cityId','employeeId','hotel','appointments'].map(key=>[key,command[key]])),{action:'book-tour',cityId:'caen',employeeId:null,hotel:'comfort',appointments:3});
+      await touch('[data-market-section="sales"]');
+      await touch('[data-market-section="prospecting"]');
+      await page.waitForSelector('[data-kq-tour-tracker]');
+      assert.equal((await calls()).length,1);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      await page.screenshot({path:resolve(output,'commerce-prospection-'+width+'.png'),fullPage:true});
+      await page.evaluate(()=>{const summary=[...document.querySelectorAll('[data-commerce-prospecting] summary')].find(el=>el.textContent.includes('Contacts obtenus'));summary.click();});
+      await button('Proposer un lot','[data-commerce-prospecting]');
+      assert.equal(await page.evaluate(()=>window.__chosenShop),'saint-malo:1');
+      await page.evaluate(()=>window.__staff.finish());await button('Actualiser','[data-commerce-prospecting]');
+      await page.waitForFunction(()=>window.__staff.raw().state.tasks.every(task=>task.status==='completed'));
+      await page.evaluate(()=>{const summary=[...document.querySelectorAll('[data-commerce-prospecting] summary')].find(el=>el.textContent.includes('Journal des sorties'));summary.click();});
+      assert.match(await page.$eval('[data-commerce-prospecting]',e=>e.innerText),/Rendez-vous 1/i);
+      results.push({width,touch:mobile,prospectingTab:true,confirmation:true,quotedCents:19896,reopenShowsTour:true,namedContact:true});
+    }
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(forbiddenRequests,[]);
+    await writeFile(resolve(output,reportName),JSON.stringify({results,errors,forbiddenRequests},null,2));
+    console.log(JSON.stringify({results,errors,forbiddenRequests}));
+    await browser.close(); await server.close(); process.exit(0);
   }
   if (prospectingOnly) {
     async function activate(selector, touch = false) {

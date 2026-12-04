@@ -37,3 +37,10 @@
 @media (max-width: 700px) { .offer { padding: 18px 16px; } }
 @media (max-width: 500px) { .estimate { grid-template-columns: 1fr; gap: 18px; } }
 @media (max-width: 400px) { .inputRow input { flex: 1; width: 100px; } .offer [data-sale-review] { width: 100%; } }
+.shopPrice { border-block: 1px solid #17292335; margin-block: 16px; padding-block: 14px; }
+.shopPrice .quantity { margin-top: 0; }
+.shopPrice label.shopPriceSlider { margin-top: 10px; margin-bottom: 0; }
+.shopPrice input.shopPriceSlider { display: block; width: 100%; margin: 0; min-height: 44px; accent-color: #12675e; }
+.shopDemand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 12px 0 0; }
+.shopDemand strong { color: #14574d; }
+.shopDemand small { flex: 0 0 100%; }

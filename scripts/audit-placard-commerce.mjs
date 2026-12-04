@@ -7,9 +7,10 @@ import tailwindcss from '@tailwindcss/postcss';
 import {Launcher} from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 const quoteRecovery=process.argv.includes('--quote-recovery');
+const shopPricing=process.argv.includes('--shop-pricing');
 const processingChoiceOnly=process.argv.includes('--processing-choice-only');
-const root=process.cwd(), output=resolve(root,processingChoiceOnly?'output/placard-processing-choice':quoteRecovery?'output/placard-commerce-quote-recovery':'output/placard-commerce');
-const port=Number(process.env.KQ_COMMERCE_AUDIT_PORT??(processingChoiceOnly?3445:quoteRecovery?3430:3201)), origin=`http://127.0.0.1:${port}`;
+const root=process.cwd(), output=resolve(root,shopPricing?'output/placard-shop-pricing':processingChoiceOnly?'output/placard-processing-choice':quoteRecovery?'output/placard-commerce-quote-recovery':'output/placard-commerce');
+const port=Number(process.env.KQ_COMMERCE_AUDIT_PORT??(shopPricing?3460:processingChoiceOnly?3445:quoteRecovery?3430:3201)), origin=`http://127.0.0.1:${port}`;
 const modules={
   'warehouse-assets': `export default ${await readFile(resolve(root,'public/placard/warehouse-v2/manifest.json'),'utf8')};`,
   'workshop-entry': `import React from 'react'; import {createRoot} from 'react-dom/client'; import '/src/app/globals.css';
@@ -17,6 +18,8 @@ const modules={
     import {KqEquipmentCatalogModal} from '/src/components/placard/KqEquipmentCatalogModal';
     import {quoteKqMarketRoutes} from '/src/lib/kanab-quest-market'; import {KQ_EQUIPMENT_CATALOG} from '/src/lib/kanab-quest-equipment';
     import {quoteKqCommerce} from '/src/lib/kanab-quest-commerce';
+    import {getKqProspectedShops,quoteKqProspectedShop} from '/src/lib/kanab-quest-prospected-shops';
+    import {createKqBusinessPreview,previewKqBusinessPayment} from '/src/lib/kanab-quest-business';
     import {createKqProcessingPlan} from '/src/lib/kanab-quest-processing-profiles';
     import arena from '/src/components/contest/ArenaRetro.module.css';
     const processingChoice=new URLSearchParams(location.search).has('processing');
@@ -41,8 +44,13 @@ const modules={
       ];
     }
     const recovery=new URLSearchParams(location.search).get('recovery');
+    const pricing=recovery==='pricing';
     if(processingChoice){snapshot.rawLots[0].flowerId=processingFlower;const product=options.find(option=>option.route==='dry-sift');Object.assign(product,{available:true,blockedReason:undefined,processingWork:{...workPlan,quote:workQuote()}});}
     if(recovery){snapshot.demand={serverNow:new Date().toISOString(),updatedAt:new Date().toISOString(),onlineDebt:0,shopDebt:0,growthResetsAt:new Date(Date.now()+86400000).toISOString()};snapshot.rawLots=[];snapshot.stocks=[{id:'stock',flowerId:'flower-test',name:'Récolte des embruns',route:'raw',batchRoute:'raw',juryScore,initialUnits:1200,remainingUnits:1200,equivalentUnits:1200,originalUnits:1200,baseUnitCents:180,repExact:0,repRounded:0,professionalUnits:0,counted:false}];}
+    if(pricing){
+      snapshot.online={version:1,confidence:50,followers:0,listingCount:0,loyalCustomers:0,site:{feePercent:2.5}};snapshot.shopPricingVersion=1;snapshot.prospectedShops=getKqProspectedShops({rennes:3},[]);
+      snapshot.demand.shopDebt=.85;
+    }
     const originalFetch=window.fetch.bind(window), quotes=new Map(), receipts=new Map();window.__sales=[];window.__quotes=[];window.__mutations=0;
     const control={conflict:recovery==='storage'?'commerce_storage_changed':recovery==='offer'?'commerce_offer_changed':null,failQuotes:0,loseSaleResponse:recovery==='network'};
     window.__control=control;window.__snapshot=()=>structuredClone(snapshot);
@@ -68,8 +76,13 @@ const modules={
         if(body.action==='quote'){
           window.__quotes.push(body);
           if(control.failQuotes>0){control.failQuotes--;return Response.json({error:'Le calcul est momentanément indisponible.'},{status:503});}
-          const offer=quoteKqCommerce(snapshot,snapshot.stocks.find(s=>s.id===body.stockId),body.channel,body.policy,body.units),quoteId=crypto.randomUUID();quotes.set(quoteId,offer);
-          return new Response(JSON.stringify({quoteId,offer,electricityPaidCents:0,netPayoutCents:offer.payoutCents,expiresAt:new Date(Date.now()+600000).toISOString()}));
+          const stock=snapshot.stocks.find(s=>s.id===body.stockId);
+          const partner=pricing?snapshot.prospectedShops.find(s=>s.id===body.prospectedShopId):undefined;
+          const offer=partner?{...quoteKqProspectedShop(snapshot,stock,partner,body.units,undefined,body.shopAskCentsPerGram),prospectedShopId:partner.id}:quoteKqCommerce(snapshot,stock,body.channel,body.policy,body.units);
+          const quoteId=crypto.randomUUID();quotes.set(quoteId,offer);
+          const payment=pricing?previewKqBusinessPayment(offer.payoutCents,createKqBusinessPreview(Date.now()),0):{electricityPaidCents:0,netPayoutCents:offer.payoutCents};
+          if(pricing)Object.assign(offer,payment);
+          return new Response(JSON.stringify({quoteId,offer,partner,...payment,expiresAt:new Date(Date.now()+600000).toISOString()}));
         }
         if(body.action==='prepare'){
           const q=options.find(q=>q.route===body.route);window.__preparedRoute=body.route;
@@ -90,6 +103,11 @@ const modules={
           snapshot.shopPartners=offer.shopPartnersAfter;snapshot.shopRecruitment=offer.shopRecruitmentAfter;snapshot.shopChurn=offer.shopChurnAfter;snapshot.campaign.shopGoodUnits=offer.shopGoodUnitsAfter;snapshot.campaign.shopBadUnits=offer.shopBadUnitsAfter;
           snapshot.cashCents+=offer.payoutCents;snapshot.clients=offer.clientsAfter;snapshot.reputation+=offer.reputationDelta;
           result={...result,satisfaction:offer.satisfaction,clientsBefore:offer.clientsBefore,shopPartnersBefore:offer.shopPartnersBefore,shopPartnersAfter:offer.shopPartnersAfter,shopPartnersDelta:offer.shopPartnersAfter-offer.shopPartnersBefore,shopPricePercent:offer.shopPricePercent,stockId:stock.id,channel:offer.channel,units:offer.units,payoutCents:offer.payoutCents,netPayoutCents:offer.payoutCents,reputationGain:offer.reputationDelta,clientsAfter:offer.clientsAfter,remainingUnits:stock.remainingUnits};
+          if(pricing&&offer.prospectedShopId){
+            snapshot.demand.shopDebt=Math.min(1,snapshot.demand.shopDebt+offer.shopCost/4000);snapshot.demand.updatedAt=new Date().toISOString();
+            snapshot.prospectedShops.find(s=>s.id===offer.prospectedShopId).served=true;
+            result={...result,netPayoutCents:offer.netPayoutCents,prospectedShopId:offer.prospectedShopId};
+          }
           snapshot.stocks=snapshot.stocks.filter(s=>s.remainingUnits>0);
         }
         result.cashAfterCents=snapshot.cashCents;snapshot.revision++;snapshot.receipts.unshift(result);
@@ -111,7 +129,7 @@ const server=await createServer({root,cacheDir:resolve(output,"vite-cache"),opti
 let browser;const errors=[],results=[];
 try {
  await mkdir(output,{recursive:true});await server.listen();
- browser=await puppeteer.launch({executablePath:Launcher.getInstallations()[0],headless:true,args:['--no-sandbox','--disable-gpu']});
+ browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || Launcher.getInstallations()[0],headless:true,args:['--no-sandbox','--disable-gpu']});
  const page=await browser.newPage();page.setDefaultNavigationTimeout(60000);page.on('pageerror',e=>{errors.push(e.message);console.error('Browser error:',e.message);});
  await page.setRequestInterception(true);page.on('request',r=>{const u=new URL(r.url());if(u.protocol==='data:'||(u.origin===origin))void r.continue();else void r.abort();});
  const click=async(text)=>{const handle=await page.evaluateHandle(t=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t||b.textContent.trim().startsWith(t)),text);const el=handle.asElement();assert(el,`Button missing: ${text}`);await el.scrollIntoView();await el.click();};
@@ -135,7 +153,40 @@ try {
    assert((await visibleText()).includes('min. 6,5/10'));
    assert((await visibleText()).includes('Toute qualité acceptée'));
  };
- if(processingChoiceOnly){
+ if(shopPricing){
+  for(const width of [320,390,1440]){
+   const mobile=width<700;
+   await page.setViewport({width,height:mobile?844:1050,isMobile:mobile,hasTouch:mobile});
+   await page.goto(origin+'/?recovery=pricing',{waitUntil:'networkidle0'});
+   await page.waitForSelector('[aria-label="Tes lots"] button');
+   const press=async selector=>{await page.waitForSelector(selector,{visible:true});return mobile?page.tap(selector):page.click(selector);};
+   await press('[aria-label="Tes lots"] button');
+   await press('[aria-label="Voir l’offre CBD shops"]');
+   await page.waitForSelector('#kq-shop-price-slider');
+   assert.match(await page.$eval('[data-shop-price]',element=>element.innerText),/3 boutiques intéressées.*60 g maximum au total/s);
+   await noOverflow();await shot('prix-base-'+width);
+   await page.focus('#kq-shop-price-slider');await page.keyboard.press('End');
+   await page.waitForFunction(()=>document.querySelector('[data-shop-price]')?.innerText.includes('0 boutiques intéressées'));
+   assert.equal(await page.$('[data-sale-review]'),null);
+   const enter=async value=>{await page.focus('#kq-shop-price');await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.keyboard.press('Backspace');await page.type('#kq-shop-price',value);};
+   await enter('3,80');
+   assert.match(await page.$eval('[data-shop-price]',element=>element.innerText),/1 boutique intéressée.*40 g maximum au total/s);
+   await shot('prix-ambitieux-'+width);
+   await enter('3,50');
+   await page.select('#kq-prospected-shop','rennes:2');
+   assert.match(await page.$eval('[data-sale-estimate]',element=>element.innerText),/210.*3,50/s);
+   assert.equal(await page.evaluate(()=>window.__quotes.length),0,'Moving the slider and changing selections never writes a quote');
+   await press('[data-sale-review]');await page.waitForSelector('dialog[open]');
+   assert.match(await page.$eval('dialog[open]',element=>element.innerText),/210.*175/s);
+   assert.equal(await page.evaluate(()=>window.__quotes[0].shopAskCentsPerGram),350);
+   assert.equal(await page.evaluate(()=>window.__sales.length),0);
+   await noOverflow();await shot('confirmation-'+width);
+   await click('Confirmer');await page.waitForSelector('[data-commerce-receipt-shop]');
+   assert.equal(await page.evaluate(()=>window.__sales.length),1);
+   await noOverflow();
+   results.push({width,touch:mobile,keyboardSlider:true,buyersAtThree:3,buyersAtThreeEighty:1,sharedMaxGrams:60,quotedTTC:210,net:175,namedReceipt:true});
+  }
+ }else if(processingChoiceOnly){
   const openProcessing=async width=>{
     await page.setViewport({width,height:width<700?844:1000});await page.goto(origin+'/?hash&processing',{waitUntil:'networkidle0'});
     await page.waitForSelector('[aria-label="Tes lots"] button');await page.$eval('[aria-label="Tes lots"] button',element=>element.click());
@@ -369,7 +420,7 @@ try {
  assert((await visibleText()).includes('Dernier palier atteint'));
  }
  assert.deepEqual(errors,[]);
- const report={passed:true,results,...(processingChoiceOnly?{processingActorChoice:true}:quoteRecovery?{quoteRecovery:true}:{computerPurchase:true,internetActivation:true,preparedStockResumed:true,hashTransformation:true,reducedMotion:true,customerFeedback:true,shopPartners:true,commerceOverview:true}),errors};
+ const report={passed:true,results,...(shopPricing?{shopPricing:true}:processingChoiceOnly?{processingActorChoice:true}:quoteRecovery?{quoteRecovery:true}:{computerPurchase:true,internetActivation:true,preparedStockResumed:true,hashTransformation:true,reducedMotion:true,customerFeedback:true,shopPartners:true,commerceOverview:true}),errors};
  await writeFile(resolve(output,'report.json'),JSON.stringify(report,null,2));
  console.log(JSON.stringify({...report,output}));
 }catch(error){

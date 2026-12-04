@@ -1,0 +1,12 @@
+.page { display: grid; align-content: start; gap: 14px; max-width: 930px; min-width: 0; }
+.page h2, .page h3 { margin: 0; }
+.page h2:focus { outline-offset: 4px; }
+.page header p { margin: 5px 0 0; }
+.booking { display: grid; gap: 12px; min-width: 0; }
+.field { display: grid; gap: 5px; max-width: 320px; font-weight: 700; font-size: .85rem; }
+.field select { width: 100%; min-height: 44px; padding: 6px 10px; font: inherit; color: #172923; background: #fff3d8; }
+.register { min-width: 0; border-top: 1px solid #17292335; }
+.register > summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-weight: 750; }
+.register > ul { margin: 4px 0; padding: 0; list-style: none; }
+.register > ul > li { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-block: 9px; align-items: center; justify-content: space-between; border-bottom: 1px solid #17292322; }
+.register li small { display: block; }

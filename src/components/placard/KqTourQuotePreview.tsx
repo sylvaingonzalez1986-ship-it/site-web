@@ -12,9 +12,11 @@ const time = (minutes: number) => minutes < 60 ? `${minutes} min` : `${Math.floo
 
 export type KqTourPreviewProps = {
   cityId: string; baseChance: number; cashCents: number;
+  initiallyOpen?: boolean;
   booking?: { snapshot: KqStaffSnapshot; employeeId: string | null; prepare: (draft: KqStaffConfirmationDraft) => void; disabled?: boolean };
 };
-export function KqTourQuotePreview({ cityId, baseChance, cashCents, booking }: KqTourPreviewProps) {
+export function KqTourQuotePreview({ cityId, baseChance, cashCents, booking, initiallyOpen = false }: KqTourPreviewProps) {
+  const [open, setOpen] = useState(initiallyOpen);
   const [appointments, setAppointments] = useState(2);
   const [hotel, setHotel] = useState<KqTourHotel>("budget");
   const selection = { cityId, appointments, hotel };
@@ -26,9 +28,10 @@ export function KqTourQuotePreview({ cityId, baseChance, cashCents, booking }: K
     if (!booking || !plan || plan.blocked || booking.disabled) return;
     booking.prepare({
       title: `Confirmer la tournée à ${quote.city.name}`,
-      description: "Le budget est débité une seule fois au départ. Les heures de chaque jour sont réservées. Aucun contrat n’est garanti.",
+      description: "Le budget est débité une seule fois, à la réservation. Les heures de chaque jour sont réservées. Aucun contrat n’est garanti.",
       rows: [
         ["Destination", quote.city.name],
+        ["Prospection assurée par", booking.employeeId === null ? "Toi" : booking.snapshot.state.employees.find(person => person.id === booking.employeeId)?.name ?? "Salarié"],
         ["Rendez-vous", String(appointments)],
         ...plan.legs.map((leg): [string, string] => [`Jour ${leg.day} · ${leg.hours.toLocaleString("fr-FR")} h réservées`, `${date(leg.startedAt)} → ${date(leg.completesAt)}`]),
         ["Transport", formatKqCash(quote.transportCents)], ["Repas", formatKqCash(quote.mealCents)],
@@ -44,7 +47,7 @@ export function KqTourQuotePreview({ cityId, baseChance, cashCents, booking }: K
   const laterVisits = quote.schedule.slice(1).flatMap(day => day.appointments);
   const laterChance = laterVisits[0]?.chance;
 
-  return <details className={styles.tourQuote} data-tour-quote>
+  return <details className={styles.tourQuote} open={open} onToggle={event => setOpen(event.currentTarget.open)} data-tour-quote>
     <summary>{enabled ? "Préparer une tournée avec rendez-vous" : "Simuler une tournée détaillée"}</summary>
     <div className={styles.tourBody}>
       <p className={styles.tourNote}>{enabled ? "Le trajet et les rendez-vous sont réservés au départ. La nuit ne consomme pas d’heures de travail." : "Simulation : aucun départ ni débit. La mission actuelle utilise encore son forfait."}</p>

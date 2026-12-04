@@ -79,3 +79,9 @@
 .hub[data-embedded] { background: transparent; }
 .hub[data-embedded] .workspace { padding-block-start: 12px; }
 .hub[data-embedded] .tabs { border-top: 0; margin-top: 0; padding-top: 0; }
+@media (max-width: 980px) {
+  .tabs:not([data-lesson]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+  .tabs:not([data-lesson]) button { flex-direction: column; gap: 4px; padding-inline: 5px; font-size: .73rem; line-height: 1.15; }
+}

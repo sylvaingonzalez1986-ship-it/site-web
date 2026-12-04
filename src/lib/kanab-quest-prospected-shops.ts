@@ -1,11 +1,11 @@
-import { quoteKqCommerce, type KqCommerceState, type KqCommerceStock } from "./kanab-quest-commerce";
+import { getKqCommerceStockQuality, getKqRawShopUnitCents, quoteKqCommerce, type KqCommerceOffer, type KqCommerceState, type KqCommerceStock } from "./kanab-quest-commerce";
 import { KQ_SHOP_CATALOG } from "./kanab-quest-shop-catalog";
 
 const profiles = [
-  ["Commerce de quartier", 250, 6.5],
-  ["Boutique à fort débit", 800, 7.5],
-  ["Boutique spécialisée", 400, 8],
-  ["Boutique indépendante", 600, 7],
+  ["Commerce de quartier", 250, 6.5, 0],
+  ["Boutique à fort débit", 800, 7.5, 12],
+  ["Boutique spécialisée", 400, 8, 30],
+  ["Boutique indépendante", 600, 7, 6],
 ] as const;
 export type KqProspectedShop = { id: string; name: string; city: string; profile: string; capacityUnits: number; minimumQuality: number; served: boolean };
 
@@ -27,11 +27,55 @@ export function getKqProspectedShops(prospecting: Record<string, unknown>, used:
   });
 }
 
-export function quoteKqProspectedShop(state: KqCommerceState, stock: KqCommerceStock, shop: KqProspectedShop, units?: number, now?: number) {
-  const offer = quoteKqCommerce(state, stock, "cbd-shop", "advised", Math.min(units ?? shop.capacityUnits, shop.capacityUnits), now);
-  const reason = offer.reason ?? (shop.served ? "Cette boutique a déjà été livrée sur ce cycle."
+
+export const KQ_SHOP_PRICE_MIN_CENTS = 210;
+export const KQ_SHOP_PRICE_MAX_CENTS = 500;
+export const KQ_SHOP_PRICE_REFERENCE_CENTS = getKqRawShopUnitCents();
+
+export function isKqShopAskPrice(cents: unknown): cents is number {
+  return typeof cents === "number" && Number.isSafeInteger(cents)
+    && cents >= KQ_SHOP_PRICE_MIN_CENTS && cents <= KQ_SHOP_PRICE_MAX_CENTS;
+}
+
+export function parseKqShopAskPrice(value: string) {
+  const match = /^(\d{1,2})(?:[.,](\d{1,2}))?$/.exec(value.trim());
+  if (!match) return undefined;
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return isKqShopAskPrice(cents) ? cents : undefined;
+}
+
+/** Integer cents mirror kq_named_shop_price_ceiling. This is a balancing rule,
+ * not a prediction about actual retailers. All eligible buyers accept €3 TTC. */
+export function getKqShopPriceCeiling(shop: KqProspectedShop, quality: number, reputation: number) {
+  const index = Number(shop.id.split(":")[1]) - 1;
+  const profilePremium = profiles[index % profiles.length]?.[3] ?? 0;
+  return KQ_SHOP_PRICE_REFERENCE_CENTS + profilePremium
+    + Math.floor(Math.max(0, Math.round(quality * 100) - 700) * 30 / 100)
+    + Math.min(45, Math.max(0, Math.floor(reputation / 100)) * 5);
+}
+
+function getKqShopRejection(state: KqCommerceState, stock: KqCommerceStock, shop: KqProspectedShop, ask?: number) {
+  return shop.served ? "Cette boutique a déjà été livrée sur ce cycle."
     : stock.route !== "raw" ? "Cette boutique reprend uniquement des fleurs entières."
-      : stock.juryScore < shop.minimumQuality ? `Il faut une note du jury d’au moins ${shop.minimumQuality.toLocaleString("fr-FR")}/10 pour cette boutique.` : null);
-  return reason ? {...offer, reason, units:0, maxUnits:0, payoutCents:0}
-    : {...offer, maxUnits:Math.min(offer.maxUnits, shop.capacityUnits)};
+    : stock.juryScore < shop.minimumQuality ? `Il faut une note du jury d’au moins ${shop.minimumQuality.toLocaleString("fr-FR")}/10 pour cette boutique.`
+    : ask !== undefined && (!state.online || state.online.version !== 1 || !isKqShopAskPrice(ask)) ? "Ce prix ne peut pas être utilisé pour ce lot."
+    : ask !== undefined && ask > getKqShopPriceCeiling(shop, getKqCommerceStockQuality(stock), state.reputation)
+      ? "Cette boutique ne reprend pas ce lot au prix proposé." : null;
+}
+
+export function quoteKqProspectedShop(state: KqCommerceState, stock: KqCommerceStock, shop: KqProspectedShop, units?: number, now?: number, ask?: number): KqCommerceOffer {
+  const reason = getKqShopRejection(state, stock, shop, ask);
+  const offer = quoteKqCommerce(state, stock, "cbd-shop", "advised", reason ? 0 : Math.min(units ?? shop.capacityUnits, shop.capacityUnits), now,
+    reason ? undefined : ask);
+  return reason || offer.reason ? {...offer, reason: offer.reason ?? reason, units:0, maxUnits:0, payoutCents:0}
+    : {...offer, ...(ask !== undefined ? {shopAskCentsPerGram:ask} : {}), maxUnits:Math.min(offer.maxUnits, shop.capacityUnits)};
+}
+
+export function previewKqShopNetwork(state: KqCommerceState, stock: KqCommerceStock, shops: KqProspectedShop[], ask: number, now?: number) {
+  const base = quoteKqCommerce(state, stock, "cbd-shop", "advised", 0, now);
+  const interested = base.reason ? [] : shops.filter(shop => !getKqShopRejection(state, stock, shop, ask));
+  return {
+    interested,
+    maxUnits: Math.min(base.maxUnits, interested.reduce((sum, shop) => sum + shop.capacityUnits, 0)),
+  };
 }
