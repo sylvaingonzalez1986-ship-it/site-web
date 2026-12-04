@@ -36,7 +36,7 @@ describe("Quartier attention preserves priorities and exact destinations", () =>
     expect(result.kind).toBe("storage");
     expect(result.facts).toEqual([invoice.summary, sale.summary]);
     expect(result.factActions.slice(0, 2).map(notice => notice.options)).toEqual([{ staffSection: "accounting" }, { marketSection: "dashboard", listingId: "listing-exact" }]);
-    expect(result.additionalFacts).toContain("Ta culture est sauvegardée et prête à reprendre.");
+    expect(result.additionalFacts).toContain("Ta culture est sauvegardée. Tu peux consulter son suivi.");
   });
 
   it("shows a due invoice before blocked sales and keeps the saved culture discoverable", () => {

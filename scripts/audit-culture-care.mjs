@@ -8,7 +8,9 @@ import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
 const root = process.cwd();
-const output = resolve(root, 'output/culture-care');
+const investigationAudit = process.argv.includes('--enquetes');
+const livingAudit = process.argv.includes('--incidents-vivants');
+const output = resolve(root, livingAudit ? 'output/incidents-vivants-ui' : investigationAudit ? 'output/culture-enquetes' : 'output/culture-care');
 const origin = 'http://127.0.0.1:3247';
 const modules = {
   'next/image': `import React from 'react';export default function Image({src,fill,preload,priority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return <img {...props} src={src} style={{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}}/>;}`,
@@ -19,12 +21,19 @@ import {KqCultureCarePanel} from '/src/components/placard/KqCultureCarePanel';
 import {startKqGame,resolveKqStage,advanceKqStage,KQ_STAGES,KQ_SITUATIONS,getKqStageDisplayName} from '/src/lib/kanab-quest-game';
 import {parseKqGameSave} from '/src/lib/kanab-quest-persistence';
 import {performKqBasicCare,canPerformKqBasicCare,getKqCareProduct,KQ_CARE_PRODUCTS} from '/src/lib/kanab-quest-care';
+import {advanceKqIncidents,createKqIncidentState,queueKqIncidentIntervention,seedKqIncident} from '/src/lib/kanab-quest-incidents';
+import {publicKqIncidentRun} from '/src/lib/kanab-quest-incident-run';
+import {createKqWarehouseStarter,getKqWarehouseQuote,getKqWarehouseRunSnapshot} from '/src/lib/kanab-quest-warehouse';
 import gameStyles from '/src/components/placard/KanabQuestDicePrototype.module.css';
 const remoteMode=new URLSearchParams(location.search).has('remote');
 const fixture=new URLSearchParams(location.search).get('fixture');
 const params=new URLSearchParams(location.search);
+const living=fixture==='living-incidents';
+const livingKey='kq-audit-living-v1:'+params.get('viewport');
+const observationId='audit-observation-1';
 const BASIC_PRICE=fixture==='remote-surface'?12500:500;
 const walletKey='kanab-quest-care-simulation-v1';
+if(fixture==='investigation')localStorage.setItem(walletKey,JSON.stringify({cashCents:35000,inventory:{'CARE-IRON':2}}));
 // This payment fixture has its own balance; the game's starter budget is tested separately.
 if(!localStorage.getItem(walletKey))localStorage.setItem(walletKey,JSON.stringify({cashCents:35000,inventory:{}}));
 if(fixture?.startsWith('wallet-')){
@@ -56,10 +65,42 @@ let serverGame,charges=0,lostResponse=false;
 const requests=[],receipts=new Map();
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
 window.__careRemoteSnapshot=()=>({wallet,requests,charges,receipts:[...receipts.keys()],serverGame});
+function livingStart(){
+  const first=createKqWarehouseStarter();
+  const layout=getKqWarehouseQuote({...first,zones:[{...first.zones[0],id:'zone-audit',name:'Culture témoin',width:1,height:1}]}).nextState;
+  const warehouse=getKqWarehouseRunSnapshot(layout,0,'zone-audit');
+  if(!warehouse)throw Error('Missing living fixture layout');
+  const state=startKqGame(442,{warehouse,careInvestigations:true});
+  const incidentSimulation=seedKqIncident(createKqIncidentState(9),{id:observationId,zoneId:'zone-audit',cause:'THRIPS',day:9});
+  return {...state,stageIndex:3,incidentVersion:1,incidentSimulation};
+}
+let mockLiving=living?JSON.parse(localStorage.getItem(livingKey)??'null'):null;
+if(living && !mockLiving)mockLiving={state:livingStart(),stock:2,inspect:0,apply:0};
+const saveLiving=(state)=>{mockLiving.state=state;localStorage.setItem(livingKey,JSON.stringify(mockLiving));return publicKqIncidentRun(state);};
+const livingWallet=()=>({...wallet,inventory:[{productCode:'CARE-IRON',quantity:mockLiving.stock}]});
+window.__auditAdvanceLiving=day=>saveLiving({...mockLiving.state,incidentSimulation:advanceKqIncidents(mockLiving.state.incidentSimulation,day,[])});
+window.__auditLivingSnapshot=()=>({stock:mockLiving.stock,inspect:mockLiving.inspect,apply:mockLiving.apply,requests});
 const request=async(url,init)=>{
   if(!remoteMode)throw Error('Unexpected API access');
   const input=init?.body?JSON.parse(init.body):null;
   requests.push({method:init?.method??'GET',url:String(url),input});
+  if(living){
+    if(url.endsWith('/incidents')&&init?.method==='POST'){
+      if(input.id!==observationId||input.action!=='inspect')return response({error:'Observation de recette invalide'},409);
+      mockLiving.inspect++;
+      const incidentSimulation=queueKqIncidentIntervention(mockLiving.state.incidentSimulation,{id:'inspect:'+input.id,incidentId:input.id,action:input.action});
+      return response({state:saveLiving({...mockLiving.state,incidentSimulation})});
+    }
+    if(url.endsWith('/runs/audit-run/care')&&init?.method==='POST'){
+      if(input.productCode!=='CARE-IRON'||!input.target||input.target.zoneId!=='zone-audit'||input.target.x!==0||input.target.y!==0||typeof input.requestKey!=='string')return response({error:'Cible de recette incorrecte'},409);
+      if(mockLiving.apply!==0)return response({error:'Le test n’autorise qu’une application'},409);
+      mockLiving.apply++;mockLiving.stock--;
+      const incidentSimulation=queueKqIncidentIntervention(mockLiving.state.incidentSimulation,{id:input.requestKey,incidentId:observationId,action:input.productCode,roll:'critical'});
+      const state=saveLiving({...mockLiving.state,incidentSimulation});
+      return response({state,updatedAt:new Date().toISOString(),cashCents:wallet.cashCents,chargedCents:0,inventory:livingWallet().inventory,replayed:false});
+    }
+    return response(livingWallet());
+  }
   if(init?.method==='POST'){
     if(input.action==='basic'){
       if(input.basicPriceCents!==BASIC_PRICE)return response({error:'Le prix doit être accepté avant de payer cet entretien.'},409);
@@ -86,9 +127,16 @@ const request=async(url,init)=>{
 };
 function App(){
   const [state,setState]=useState(()=>{
+    if(living)return publicKqIncidentRun(mockLiving.state);
     const saved=!remoteMode&&!fixture&&parseKqGameSave(localStorage.getItem('kanab-quest-dice-prototype-v7'));
     if(saved)return saved;
     if(fixture==='visual')return visualState();
+    if(fixture==='investigation'){
+      const state=visualState({stage:3});
+      state.care.investigationVersion=1;
+      state.care.problems=[{code:'MAGNESIUM',severity:1,status:'suspected',trend:'stable',appearedAt:3,variant:0}];
+      return state;
+    }
     const game=startKqGame(100);
     game.care.problems=[{code:'APHIDS',severity:2,status:'confirmed',trend:'stable',appearedAt:0,variant:0}];
     if(fixture==='harvest')game.stageIndex=4;
@@ -111,7 +159,7 @@ function App(){
   return <main className={gameStyles.page} data-player-mode style={{maxWidth:1100,margin:'auto',padding:12}}>
     <KqCultureCarePanel presentation={params.get('carousel')==='1'?'carousel':'disclosure'} state={state} request={request} storage={remoteMode?undefined:localStorage} runId={remoteMode?'audit-run':undefined} disabled={busy} onBusyChange={setBusy} onStateChange={setState}/>
     <button id="advance" disabled={busy} onClick={()=>setState(advanceKqStage(resolveKqStage({...state,phase:'rolled',dice:[4,4,4]})))}>Valider une opération</button>
-    {fixture==='visual'?<div data-audit-actions><button id="resolve-only" disabled={busy} onClick={()=>setState(resolveKqStage({...state,phase:'rolled',dice:[6,6,6]}))}>Valider sans avancer</button><button id="advance-only" disabled={busy||state.phase!=='resolved'} onClick={()=>setState(advanceKqStage(state))}>Passer à la prochaine étape</button></div>:null}
+    {(fixture==='visual'||fixture==='investigation')?<div data-audit-actions><button id="resolve-only" disabled={busy} onClick={()=>setState(resolveKqStage({...state,phase:'rolled',dice:[6,6,6]}))}>Valider sans avancer</button><button id="advance-only" disabled={busy||state.phase!=='resolved'} onClick={()=>setState(advanceKqStage(state))}>Passer à la prochaine étape</button></div>:null}
   </main>;
 }
 createRoot(document.getElementById('root')).render(<App/>);`,
@@ -143,7 +191,7 @@ const pass = name => checks.push(name);
 try {
   await mkdir(output, { recursive: true });
   await server.listen();
-  browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu'] });
   page = await browser.newPage();
   page.setDefaultTimeout(20000);
   page.setDefaultNavigationTimeout(90000);
@@ -159,6 +207,111 @@ try {
     }
     void request.continue();
   });
+  if (livingAudit) {
+    const sizes = [{width:320,height:710,isMobile:true,hasTouch:true}, {width:390,height:844,isMobile:true,hasTouch:true},
+      {width:844,height:390,isMobile:true,hasTouch:true,isLandscape:true}, {width:1280,height:900}];
+    const surface = '[data-living-incidents]';
+    const observation = surface + ' [data-incident-observation]';
+    const hasText = (selector, pattern) => page.$eval(selector, (node, re) => new RegExp(re, 'i').test(node.innerText), pattern);
+    const snap = label => page.evaluate(() => window.__auditLivingSnapshot()).then(snapshot => ({label, ...snapshot}));
+    for (const viewport of sizes) {
+      await page.setViewport(viewport);
+      await page.goto(`${origin}/?fixture=living-incidents&carousel=1&remote=1&viewport=${viewport.width}`, {waitUntil:'domcontentloaded'});
+      await page.waitForSelector(observation);
+      assert.equal(await hasText(observation, 'traces claires'), true, 'initial symptom');
+      assert.equal(await hasText(observation, 'Thrips|stries argentées'), false, 'no diagnosis nor unobserved clue');
+      const inspect = await page.waitForSelector(`${observation} button`);
+      await inspect.evaluate(node => node.scrollIntoView({block:'center', inline:'nearest'}));
+      const actionable = await inspect.evaluate(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth
+          && node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      });
+      assert.equal(actionable, true, 'inspect is visible and not covered');
+      if (viewport.hasTouch) await inspect.tap(); else await inspect.click();
+      await page.waitForFunction(selector => document.querySelector(selector)?.innerText.includes('stries argentées'), {}, observation);
+      assert.equal(await hasText(observation, 'Thrips'), false);
+      const guide = await page.waitForSelector(`${surface} [data-care-field-guide] > summary`);
+      if (viewport.hasTouch) await guide.tap(); else await guide.click();
+      await page.locator(`${surface} [data-care-field-guide] input`).fill('stries argentées');
+      assert.equal(await hasText(surface + ' [data-care-field-guide]', 'Thrips'), true, 'first lead');
+      assert.equal(await hasText(surface + ' [data-care-field-guide]', 'Tétranyques'), true, 'comparison lead');
+      if (viewport.hasTouch) await guide.tap(); else await guide.click();
+      assert.equal(await hasText(observation, 'stries argentées'), true, 'clue persists when closing guide');
+      await page.reload({waitUntil:'domcontentloaded'});
+      await page.waitForSelector(observation);
+      assert.equal(await hasText(observation, 'stries argentées'), true, 'clue persists on reload from mocked server state');
+      assert.equal((await snap('after reload')).inspect, 1, 'no replay on reload');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no horizontal overflow');
+      await page.screenshot({path:resolve(output,`enquete-${viewport.width}.png`),fullPage:true});
+      pass(`${viewport.width} × ${viewport.height}: ${viewport.hasTouch ? 'toucher' : 'clic'} → indice → deux pistes → retour → indice conservé au rechargement`);
+    }
+    await page.setViewport(sizes[1]);
+    await page.goto(`${origin}/?fixture=living-incidents&carousel=1&remote=1&viewport=390`, {waitUntil:'domcontentloaded'});
+    const openProducts = await page.waitForSelector(`${surface} > button`);
+    await openProducts.tap();
+    await page.waitForSelector('[data-care-reserve-status="ready"]', {visible:true});
+    assert.equal(await page.$('[data-care-rayon="context"]'), null, 'no compatible products shortcut');
+    const wrong = await page.waitForSelector('[data-care-product="CARE-IRON"] [data-care-product-use]:enabled');
+    assert.match(await wrong.evaluate(node => node.textContent), /1 charge/);
+    await wrong.tap();
+    await page.waitForFunction(() => window.__auditLivingSnapshot().stock === 1);
+    const spent = await snap('after application');
+    assert.equal(spent.apply, 1);
+    assert.equal(spent.requests.filter(entry => entry.method === 'POST' && entry.url.endsWith('/care')).length, 1);
+    await page.evaluate(() => window.__auditAdvanceLiving(14));
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.waitForSelector('[data-incident-losses]');
+    assert.equal(await hasText(observation, 'définitivement perdue'), true);
+    assert.equal(await hasText(observation, 'stries argentées'), true);
+    assert.equal((await snap('after later reload')).stock, 1);
+    const log = await page.waitForSelector(`${surface} > details:not([data-care-field-guide]) > summary`);
+    await log.tap();
+    assert.equal(await hasText(surface, 'Aucune amélioration liée à ce geste'), true);
+    await page.screenshot({path:resolve(output,'soin-inadapte-390.png'),fullPage:true});
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(blockedRequests,[]);
+    pass('390 px : soin inadapté possible, coût d’une charge, effet nul malgré le jet favorable du montage, pertes affichées au retour');
+    await writeFile(resolve(output,'result.json'), JSON.stringify({passed:true,scope:'Composants réels; réseau, réserve et reconnexion simulés sur état fictif; moteur TS réel pour le temps et les symptômes. Aucun serveur Supabase ni vrai compte.',checks,errors,blockedRequests},null,2));
+    console.log(JSON.stringify({checks}));
+  } else if (investigationAudit) {
+    await page.setViewport({width:320,height:780,isMobile:true,hasTouch:true});
+    await page.goto(`${origin}/?fixture=investigation&carousel=1`, {waitUntil:'networkidle0'});
+    await page.waitForSelector('[data-care-field-guide]');
+    assert.match(await page.$eval('[data-care-alert]', node => node.innerText), /à examiner/);
+    assert.doesNotMatch(await page.$eval('[data-care-alert]', node => node.innerText), /magnésium/);
+    assert.equal(await page.$('[data-care-rayon="context"]'), null);
+    await page.locator('[data-care-field-guide] > summary').click();
+    await page.locator('[data-care-field-guide] input').fill('nervures');
+    assert.match(await page.$eval('[data-care-field-guide]', node => node.innerText), /Carence en fer/i);
+    assert.match(await page.$eval('[data-care-field-guide]', node => node.innerText), /Carence en magnésium/i);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    pass('320 px : diagnostic masqué, deux hypothèses retrouvées par symptôme');
+    await page.screenshot({path:resolve(output,'enquete-320.png'),fullPage:true});
+    await page.locator('[data-care-open-products]').click();
+    await page.waitForSelector('[data-care-product="CARE-IRON"] [data-care-product-use]:enabled');
+    assert.equal(await page.$('[data-care-rayon="context"]'), null);
+    await page.locator('[data-care-product="CARE-IRON"] [data-care-product-use]').click();
+    await page.waitForFunction(()=>window.__careState.care.applications.some(item=>item.productCode==='CARE-IRON'));
+    await page.locator('#resolve-only').click();
+    await page.waitForFunction(()=>window.__careState.phase==='resolved');
+    const result = await page.evaluate(()=>({outcome:window.__careState.lastOutcome,
+      severity:window.__careState.care.problems.find(problem=>problem.code==='MAGNESIUM')?.severity,
+      stock:JSON.parse(localStorage.getItem('kanab-quest-care-simulation-v1')).inventory['CARE-IRON']}));
+    assert.deepEqual(result, {outcome:'critical',severity:2,stock:1});
+    await page.locator('[data-care-section="overview"]').click();
+    await page.locator('[data-care-last-check] > summary').click();
+    assert.match(await page.$eval('[data-care-last-check]', node=>node.innerText), /l’intervention ne traite pas la cause/);
+    for (const width of [390,1280]) {
+      await page.setViewport({width,height:900});
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    }
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(blockedRequests,[]);
+    pass('Réussite parfaite et soin inadapté : une charge débitée, gravité 2, bilan visible');
+    await writeFile(resolve(output,'result.json'), JSON.stringify({passed:true,checks,result},null,2));
+    console.log(JSON.stringify({checks,result}));
+  } else {
   await page.setViewport({ width: 390, height: 844 });
   await page.goto(origin, { waitUntil: 'networkidle0' });
   await page.waitForSelector('[data-care-toggle]');
@@ -680,6 +833,7 @@ try {
   pass('no browser errors');
   await writeFile(resolve(output, 'result.json'), JSON.stringify({ passed: true, checks, compactHeights, blockedRequests, errors }, null, 2));
   console.log(`Care browser audit: ${checks.length} checks passed.`);
+  }
 } catch (error) {
   await page?.screenshot({ path: resolve(output, 'failure.png'), fullPage: true }).catch(() => undefined);
   await writeFile(resolve(output, 'result.json'), JSON.stringify({ passed: false, checks, compactHeights, blockedRequests, errors, failure: error.stack }, null, 2));

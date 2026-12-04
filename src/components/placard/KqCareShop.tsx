@@ -29,10 +29,11 @@ const INPUT_EFFECTS: Record<string, string> = {
 };
 const formatPrice = (cents: number) => (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 
-export function KqCareShop({ request, storage, state, runId, disabled, embedded, refreshKey, reserveState, applicationNotice, onApply, onChooseSector, onBusyChange, onPurchased, onClose, onRecoveryChange }: {
+export function KqCareShop({ request, storage, state, runId, disabled, embedded, refreshKey, reserveState, applicationNotice, onApply, onChooseSector, blindDiagnosis = false, onBusyChange, onPurchased, onClose, onRecoveryChange }: {
   request: typeof fetch; storage?: KqCareStorage; state?: KqGameState; runId?: string | null; disabled?: boolean;
   embedded?: boolean; refreshKey?: number; onPurchased?: (cashCents: number) => void;
   onApply?: (productCode: string, target?: KqCareSector) => Promise<void>; onBusyChange?: (busy: boolean) => void; onClose?: () => void;
+  blindDiagnosis?: boolean;
   onChooseSector?: (code: string, eligible: KqCareSector[]) => void;
   onRecoveryChange?: (recovering: boolean) => void;
   applicationNotice?: { code: string; text: string };
@@ -43,7 +44,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
   const warehouseShop = !state && !storage;
   const cropSectors = state ? getKqCareSectors(state) : [];
   const spatial = cropSectors.length > 0;
-  const [view, setView] = useState<"context" | "input" | "pbi">(reserveView ? "context" : "input");
+  const [view, setView] = useState<"context" | "input" | "pbi">(reserveView && !blindDiagnosis ? "context" : "input");
   const [localWallet, setWallet] = useState<KqCareReserveSnapshot | null>(null);
   const [localLoading, setLoading] = useState(true);
   const [localError, setLoadError] = useState("");
@@ -125,7 +126,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
     }
     finally { lock.current = false; setPending(null); onBusyChange?.(false); }
   };
-  const matches = getKqCareReserveProducts(state);
+  const matches = blindDiagnosis ? [] : getKqCareReserveProducts(state);
   const known = !!wallet && !loading && !loadError;
   const products = view === "context" ? matches.filter(({ product }) => !cycleStock || !known
     || (wallet.inventory[product.code] ?? 0) > 0 || retryApply === product.code).map(match => match.product) : KQ_CARE_PRODUCTS.filter(product => product.kind === view);
@@ -145,7 +146,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
     {loading ? <p role="status">Vérification des stocks et de la trésorerie…</p> : loadError ? <p role="alert" className={styles.error}>{loadError}</p> : null}
     {notice && !products.some(product => product.code === notice.code) ? <p role="status" className={styles.notice} data-care-feedback>{notice.text}</p> : null}
     <div className={styles.tabs} role="group" aria-label="Rayon">
-      {reserveView ? <button type="button" data-care-rayon="context" disabled={!!pending} aria-pressed={view === "context"} onClick={() => setView("context")}><span>Pour cette culture</span><KqActionBadge count={actions?.usable.context} label={badgeLabel(actions?.usable.context)} /></button> : null}
+      {reserveView && !blindDiagnosis ? <button type="button" data-care-rayon="context" disabled={!!pending} aria-pressed={view === "context"} onClick={() => setView("context")}><span>Pour cette culture</span><KqActionBadge count={actions?.usable.context} label={badgeLabel(actions?.usable.context)} /></button> : null}
       <button type="button" data-care-rayon="input" disabled={!!pending} aria-pressed={view === "input"} onClick={() => setView("input")}><Leaf size={17} aria-hidden="true" /><span>Intrants</span><KqActionBadge count={rayonCounts?.input} label={badgeLabel(rayonCounts?.input)} /></button>
       <button type="button" data-care-rayon="pbi" disabled={!!pending} aria-pressed={view === "pbi"} onClick={() => setView("pbi")}><Bug size={17} aria-hidden="true" /><span>Auxiliaires</span><KqActionBadge count={rayonCounts?.pbi} label={badgeLabel(rayonCounts?.pbi)} /></button>
     </div>
@@ -187,7 +188,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
         </div>
         {reserveView ? <p className={styles.productEffect} data-care-product-effect>
           {observedTargets?.length ? <strong>{observedTargets.join(" · ")}. </strong> : null}
-          {product.pbi ? `1er bilan · ${product.pbi.reductions[0] ? `gravité −${product.pbi.reductions[0]}` : "foyer contenu"}. 2e bilan · gravité −${product.pbi.reductions[1]} si le foyer persiste.` : INPUT_EFFECTS[product.code] ?? product.description}
+          {state?.incidentVersion === 1 ? "Effet différé dans le jeu. Le délai et l’état du foyer comptent." : product.pbi ? `1er bilan · ${product.pbi.reductions[0] ? `gravité −${product.pbi.reductions[0]}` : "foyer contenu"}. 2e bilan · gravité −${product.pbi.reductions[1]} si le foyer persiste.` : INPUT_EFFECTS[product.code] ?? product.description}
         </p> : null}
         <footer className={styles.productActions}>
           {directlyTargeted && state && target ? <div className={styles.focusTarget}>

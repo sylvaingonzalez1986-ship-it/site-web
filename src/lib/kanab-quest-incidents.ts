@@ -1,0 +1,286 @@
+/**
+ * Fictional incident simulation. All values are points and days of the game.
+ * Never use them as biological rates, application timings or predicted yields.
+ * The caller resolves the authoritative game day, geometry, stock and dice.
+ */
+type Roll = "critical" | "success" | "fragile" | "failure";
+type Route = "nearby" | "air" | "tools";
+type Stats = { yieldLoss: number; qualityLoss: number; cbdLoss: number; terpeneLoss: number };
+type Stage = "early" | "established" | "advanced" | "lasting" | "controlled";
+type Trend = "new" | "worsening" | "stable" | "improving" | "controlled";
+type Rule = { growth: number; routes: readonly Route[]; spreadAt: number; damage: Stats; symptoms: readonly [string, string, string] };
+const none: readonly Route[] = [];
+const damage = (yieldLoss: number, qualityLoss = 0, terpeneLoss = 0): Stats => ({ yieldLoss, qualityLoss, cbdLoss: 0, terpeneLoss });
+const rules = {
+  NITROGEN: { growth: 13, routes: none, spreadAt: 101, damage: damage(3), symptoms: ["Les feuilles du bas pâlissent.", "Le jaunissement est assez uniforme sur les feuilles anciennes.", "La pousse ralentit et les nouvelles feuilles restent plus vertes que celles du bas."] },
+  PHOSPHORUS: { growth: 12, routes: none, spreadAt: 101, damage: damage(2), symptoms: ["Les nouvelles pousses avancent moins vite.", "De petites marques apparaissent sur du feuillage ancien.", "Les marques s’étendent sur les feuilles âgées, sans traces de passage d’insectes."] },
+  POTASSIUM: { growth: 12, routes: none, spreadAt: 101, damage: damage(2, 1), symptoms: ["Quelques feuilles âgées se décolorent aux bords.", "Les marques progressent depuis le bord vers l’intérieur des feuilles.", "Les bordures atteintes sèchent avant le milieu des feuilles."] },
+  MAGNESIUM: { growth: 12, routes: none, spreadAt: 101, damage: damage(2), symptoms: ["Des plages claires se dessinent sur les feuilles du bas.", "Les nervures restent vertes sur le feuillage ancien.", "Le réseau de nervures contraste de plus en plus avec les zones claires."] },
+  CALCIUM: { growth: 11, routes: none, spreadAt: 101, damage: damage(2, 2), symptoms: ["Le feuillage qui vient de sortir se déforme.", "De petites parties des feuilles jeunes s’abîment.", "La pousse devient irrégulière sur les extrémités, pas seulement sur les feuilles du bas."] },
+  IRON: { growth: 11, routes: none, spreadAt: 101, damage: damage(2), symptoms: ["Les dernières feuilles ouvertes éclaircissent.", "Les nervures restent plus vertes sur le feuillage jeune.", "Les jeunes feuilles pâlissent nettement tandis que les feuilles du bas restent plus vertes."] },
+  APHIDS: { growth: 15, routes: ["nearby"], spreadAt: 60, damage: damage(3, 1), symptoms: ["De petits points se rassemblent sous certaines feuilles.", "Sous les feuilles, les insectes se tiennent en groupes avec des traces collantes.", "Les nouvelles feuilles les plus touchées se recroquevillent."] },
+  MITES: { growth: 16, routes: ["nearby"], spreadAt: 65, damage: damage(4, 2), symptoms: ["Une feuille présente de très fines ponctuations claires.", "Sous les feuilles marquées, des points minuscules se déplacent.", "De fins fils se voient près des feuilles les plus touchées."] },
+  THRIPS: { growth: 17, routes: ["nearby", "air"], spreadAt: 61, damage: damage(4, 2), symptoms: ["De petites traces claires accrochent la lumière.", "Des stries argentées sont ponctuées de petites taches sombres.", "Des insectes minces et mobiles se cachent près des replis."] },
+  MILDEW: { growth: 15, routes: ["air"], spreadAt: 65, damage: damage(2, 3, 1), symptoms: ["Quelques marques claires apparaissent sur les feuilles.", "Les marques ont un aspect poudreux en surface.", "De nouvelles plaques poudreuses s’étendent sur des feuilles voisines."] },
+  VIRUS: { growth: 10, routes: ["tools"], spreadAt: 64, damage: damage(4, 3), symptoms: ["Une pousse se développe de façon irrégulière.", "Plusieurs feuilles récentes sont déformées et la pousse garde du retard.", "Même après l’entretien, le motif irrégulier persiste sur les nouvelles feuilles."] },
+  ROOTS: { growth: 13, routes: none, spreadAt: 101, damage: damage(3), symptoms: ["La pousse ralentit et la motte reste humide.", "Des feuilles s’affaissent alors que la motte est encore humide.", "Le jaunissement accompagne un ralentissement net de la pousse."] },
+  SALTS: { growth: 12, routes: none, spreadAt: 101, damage: damage(3, 1), symptoms: ["Certaines pointes brunissent.", "Des dépôts clairs apparaissent en surface et les pointes sèchent.", "Le flétrissement persiste malgré un substrat encore humide."] },
+  HEAT: { growth: 14, routes: none, spreadAt: 101, damage: damage(2, 1), symptoms: ["Les feuilles perdent de leur tenue par moments.", "Les parties les plus exposées s’affaissent d’abord.", "Certaines marques restent visibles même lorsque les feuilles retrouvent de la tenue."] },
+} satisfies Record<string, Rule>;
+
+export type KqIncidentCause = keyof typeof rules;
+type Intervention = { id: string; incidentId: string; action: string; day: number; dueDay: number; roll?: Roll; effect: "pending" | "effective" | "unmatched" | "contained" };
+export type KqIncident = {
+  id: string; zoneId: string; cause: KqIncidentCause; appearedDay: number; lastDay: number; sourceId?: string;
+  pressure: number; trend: Trend; isolationUntil: number; protectUntil: number; inspectedDay?: number;
+  permanent: Stats; recoverableStress: number;
+};
+export type KqIncidentExposureEdge = { from: string; to: string; route?: Route };
+export type KqIncidentState = {
+  version: 1; day: number; incidents: KqIncident[]; interventions: Intervention[]; lastGeneratedId: number; seedKey?: number; recapFrom?: number;
+};
+export const KQ_INCIDENT_RULES = rules;
+export const KQ_INCIDENT_BALANCE = {
+  startPressure: 19, minDaysBeforeSpread: 4, spreadCadenceDays: 3, dayLossStartsAt: 3, pressureLossStartsAt: 48, advancedPressure: 69,
+  earlyDays: 2, advancedDays: 5, maxPressure: 100, maxStress: 8, maxZoneLoss: 32, ordinaryDelay: 1,
+  maxCatchupDays: 4096, maxInterventions: 4096, maxIncidents: 1024, recoveryPerDay: 3,
+} as const;
+const B = KQ_INCIDENT_BALANCE;
+const zero: Stats = damage(0);
+const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
+export const isKqIncidentCause = (cause: string): cause is KqIncidentCause => own(rules, cause);
+
+type ActionEffect = { causes: readonly KqIncidentCause[]; strength: number; delay: number; containDays?: number };
+const nutritional: readonly KqIncidentCause[] = ["NITROGEN", "PHOSPHORUS", "POTASSIUM"];
+const actions: Record<string, ActionEffect> = {
+  "CARE-IRON": { causes: ["IRON"], strength: 48, delay: B.ordinaryDelay },
+  "nutrition-supplement": { causes: ["CALCIUM", "MAGNESIUM"], strength: 49, delay: B.ordinaryDelay },
+  "CARE-VERMICOMPOST": { causes: nutritional, strength: 46, delay: 2 },
+  "CARE-ORGANIC-FEED": { causes: nutritional, strength: 49, delay: B.ordinaryDelay },
+  "CARE-PERLITE": { causes: ["ROOTS"], strength: 48, delay: B.ordinaryDelay },
+  "CARE-COMPOST-TEA": { causes: ["ROOTS"], strength: 39, delay: 2 },
+  "CARE-SEAWEED": { causes: ["HEAT"], strength: 32, delay: B.ordinaryDelay },
+  "CARE-SHADE": { causes: ["HEAT"], strength: 51, delay: B.ordinaryDelay },
+  "CARE-APHIDIUS": { causes: ["APHIDS"], strength: 51, delay: 2, containDays: 2 },
+  "CARE-PHYTOSEIULUS": { causes: ["MITES"], strength: 56, delay: 2, containDays: 3 },
+  "CARE-SWIRSKII": { causes: ["THRIPS"], strength: 42, delay: 2, containDays: 2 },
+  "CARE-ORIUS": { causes: ["THRIPS"], strength: 61, delay: 2, containDays: 3 },
+  "CARE-CHRYSOPERLA": { causes: ["APHIDS", "THRIPS"], strength: 43, delay: 2, containDays: 2 },
+  "CARE-COCCINELLA": { causes: ["APHIDS"], strength: 56, delay: B.ordinaryDelay, containDays: 2 },
+  "CARE-BLUE-TRAPS": { causes: ["THRIPS"], strength: 0, delay: B.ordinaryDelay, containDays: 3 },
+  "water": { causes: [], strength: 0, delay: B.ordinaryDelay },
+  "maintain": { causes: ["APHIDS", "MITES", "THRIPS", "MILDEW", "VIRUS"], strength: 0, delay: B.ordinaryDelay, containDays: 2 },
+  "prune": { causes: [], strength: 0, delay: B.ordinaryDelay },
+  "defoliate": { causes: ["MILDEW"], strength: 43, delay: B.ordinaryDelay, containDays: 2 },
+  "rinse": { causes: ["SALTS"], strength: 52, delay: B.ordinaryDelay },
+  "airflow": { causes: ["MILDEW"], strength: 48, delay: B.ordinaryDelay, containDays: 3 },
+};
+const dayIsValid = (day: number) => Number.isSafeInteger(day) && day >= 0;
+const maxAge = (age: number) => Math.min(age, B.advancedDays);
+const rollEffect: Record<Roll, number> = { critical: 110, success: 100, fragile: 92, failure: 80 };
+const routeAllowed = (rule: Rule, route: Route | undefined) => rule.routes.includes(route ?? "nearby");
+const hasId = (id: string) => id.length > 0 && id.length <= 160;
+
+const objectRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+const inRange = (value: unknown, min: number, max: number): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+const validId = (value: unknown): value is string => typeof value === "string" && hasId(value);
+const validTrend = (value: unknown) =>
+  value === "new" || value === "worsening" || value === "stable" || value === "improving" || value === "controlled";
+
+/** Checks persisted incident snapshots without transforming them. Source IDs
+ * may belong to another run; intervention targets must exist in this save. */
+export function isKqIncidentState(value: unknown): value is KqIncidentState {
+  if (!objectRecord(value) || value.version !== 1 || !inRange(value.day, 0, Number.MAX_SAFE_INTEGER)
+    || !inRange(value.lastGeneratedId, 0, Number.MAX_SAFE_INTEGER) || !Array.isArray(value.incidents)
+    || (value.seedKey !== undefined && !inRange(value.seedKey, 0, 0xffffffff))
+    || (value.recapFrom !== undefined && !inRange(value.recapFrom, 1, Number(value.day) - 2))
+    || !Array.isArray(value.interventions) || value.incidents.length > B.maxIncidents
+    || value.interventions.length > B.maxInterventions) return false;
+  const { day } = value;
+  const known = new Map<string, number>();
+  for (const i of value.incidents as unknown[]) {
+    if (!objectRecord(i) || !validId(i.id) || known.has(i.id) || !validId(i.zoneId)
+      || typeof i.cause !== "string" || !isKqIncidentCause(i.cause) || !inRange(i.appearedDay, 0, day)
+      || i.lastDay !== day || !inRange(i.pressure, 0, B.maxPressure) || !validTrend(i.trend)
+      || !inRange(i.isolationUntil, -1, day + 4)
+      || !inRange(i.protectUntil, -1, day + 3)
+      || (i.inspectedDay !== undefined && !inRange(i.inspectedDay, i.appearedDay, day))
+      || (i.sourceId !== undefined && (!validId(i.sourceId) || i.sourceId === i.id))
+      || !objectRecord(i.permanent) || !inRange(i.recoverableStress, 0, B.maxStress)) return false;
+    const { yieldLoss, qualityLoss, cbdLoss, terpeneLoss } = i.permanent;
+    if (![yieldLoss, qualityLoss, cbdLoss, terpeneLoss].every(x => inRange(x, 0, B.maxZoneLoss))) return false;
+    known.set(i.id, i.appearedDay);
+  }
+  const receipts = new Set<string>();
+  for (const i of value.interventions as unknown[]) {
+    if (!objectRecord(i) || !validId(i.id) || receipts.has(i.id) || !validId(i.incidentId)
+      || typeof i.action !== "string" || (i.roll !== undefined && (typeof i.roll !== "string" || !own(rollEffect, i.roll)))) return false;
+    const appearedDay = known.get(i.incidentId);
+    if (appearedDay === undefined || !inRange(i.day, appearedDay, day)) return false;
+    const action = own(actions, i.action) ? actions[i.action] : undefined;
+    if (!action && i.action !== "inspect" && i.action !== "isolate") return false;
+    if (i.dueDay !== i.day + (action?.delay ?? 0)) return false;
+    if (i.effect === "pending") {
+      if (!action || i.dueDay <= day) return false;
+    } else if (i.dueDay > day || (i.effect !== "unmatched" && i.effect !== "effective" && i.effect !== "contained")) return false;
+    receipts.add(i.id);
+  }
+  return true;
+}
+
+export function createKqIncidentState(day: number): KqIncidentState {
+  if (!dayIsValid(day)) throw new Error("Jour de culture invalide.");
+  return { version: 1, day, incidents: [], interventions: [], lastGeneratedId: 0 };
+}
+function newIncident(id: string, zoneId: string, cause: KqIncidentCause, day: number, sourceId?: string): KqIncident {
+  return { id, zoneId, cause, appearedDay: day, lastDay: day, ...(sourceId === undefined ? {} : { sourceId }), pressure: B.startPressure,
+    trend: "new", isolationUntil: -1, protectUntil: -1, permanent: { ...zero }, recoverableStress: 0 };
+}
+
+export function seedKqIncident(state: KqIncidentState, input: { id: string; zoneId: string; cause: KqIncidentCause; day: number }): KqIncidentState {
+  if (input.day !== state.day || !hasId(input.id) || !hasId(input.zoneId) || !isKqIncidentCause(input.cause)
+    || state.incidents.length >= B.maxIncidents
+    || state.incidents.some(i => i.id === input.id || (i.zoneId === input.zoneId && i.cause === input.cause && i.pressure > 0))) return state;
+  return { ...state, incidents: [...state.incidents, newIncident(input.id, input.zoneId, input.cause, state.day)] };
+}
+export function queueKqIncidentIntervention(
+  state: KqIncidentState,
+  input: { id: string; incidentId: string; action: string; roll?: Roll },
+): KqIncidentState {
+  const { action, incidentId, roll } = input;
+  const incident = state.incidents.find(i => i.id === incidentId);
+  if (!hasId(input.id) || !incident || state.interventions.length >= B.maxInterventions
+    || state.interventions.some(i => i.id === input.id) || (roll && !own(rollEffect, roll))) return state;
+  const observation = action === "inspect";
+  if (observation && incident.inspectedDay !== undefined) return state;
+  if (!observation && !incident.pressure) return state;
+  const isolation = action === "isolate";
+  if (!observation && !isolation && !own(actions, action)) return state;
+  if (isolation && incident.isolationUntil > state.day) return state;
+  const effect = observation || isolation ? undefined : actions[action];
+  if (effect && state.interventions.some(i => i.incidentId === incidentId && i.effect === "pending")) return state;
+  const match = effect?.causes.includes(incident.cause);
+  const updated = {
+    ...incident,
+    ...(observation ? { inspectedDay: state.day } : {}),
+    isolationUntil: isolation ? state.day + 4 : incident.isolationUntil,
+    protectUntil: match && effect?.containDays ? Math.max(incident.protectUntil, state.day + effect.containDays) : incident.protectUntil,
+  };
+  const entry: Intervention = { ...input, day: state.day, dueDay: state.day + (effect?.delay ?? 0),
+    effect: observation ? "effective" : isolation ? "contained" : "pending" };
+  return { ...state, incidents: state.incidents.map(i => i.id === incidentId ? updated : i), interventions: [...state.interventions, entry] };
+}
+function getStage(incident: KqIncident): Stage {
+  if (!incident.pressure) return "controlled";
+  if (incident.permanent.yieldLoss + incident.permanent.qualityLoss > 0 && incident.pressure >= B.advancedPressure) return "lasting";
+  const age = incident.lastDay - incident.appearedDay;
+  if (age >= B.advancedDays || incident.pressure >= B.advancedPressure) return "advanced";
+  return age >= B.earlyDays ? "established" : "early";
+}
+
+export function inspectKqIncident(incident: KqIncident) {
+  const rule = rules[incident.cause];
+  const controlled = incident.pressure === 0;
+  const symptoms = controlled ? ["Aucun nouveau signe depuis le dernier contrôle."] : [
+    rule.symptoms[0],
+    ...(incident.inspectedDay !== undefined ? [rule.symptoms[1]] : []),
+    ...(incident.lastDay - incident.appearedDay >= B.advancedDays ? [rule.symptoms[2]] : []),
+  ];
+  return {
+    id: incident.id, zoneId: incident.zoneId, appearedDay: incident.appearedDay, observedDay: incident.inspectedDay,
+    stage: getStage(incident), trend: incident.trend, symptoms, permanent: { ...incident.permanent },
+    recoverableStress: incident.recoverableStress, isolationUntil: incident.isolationUntil >= incident.lastDay ? incident.isolationUntil : undefined,
+  };
+}
+
+function addLoss(a: Stats, b: Stats): Stats {
+  const bounded = (x: number) => Math.min(x, B.maxZoneLoss);
+  return { yieldLoss: bounded(a.yieldLoss + b.yieldLoss), qualityLoss: bounded(a.qualityLoss + b.qualityLoss),
+    cbdLoss: bounded(a.cbdLoss + b.cbdLoss), terpeneLoss: bounded(a.terpeneLoss + b.terpeneLoss) };
+}
+export function getKqIncidentZoneImpact(state: KqIncidentState, zoneId: string) {
+  return state.incidents.filter(i => i.zoneId === zoneId).reduce((total, i) => ({
+    ...addLoss(total, i.permanent), recoverableStress: Math.min(B.maxStress, total.recoverableStress + i.recoverableStress),
+  }), { ...zero, recoverableStress: 0 });
+}
+function applyDailyUpdate(incident: KqIncident, day: number, interventions: Intervention[], result: Map<string, Intervention["effect"]>): KqIncident {
+  const rule = rules[incident.cause];
+  const age = day - incident.appearedDay;
+  const before = incident.pressure;
+  let reduction = 0;
+  for (const i of interventions) {
+    const action = actions[i.action];
+    if (!action?.causes.includes(incident.cause)) {
+      result.set(i.id, "unmatched");
+      continue;
+    }
+    const ageAtApplication = maxAge(i.day - incident.appearedDay);
+    const efficiency = 100 - 12 * ageAtApplication;
+    reduction += Math.round(action.strength * efficiency * (i.roll ? rollEffect[i.roll] : 100) / 10000);
+    result.set(i.id, action.strength ? "effective" : "contained");
+  }
+  const inControl = before === 0;
+  const recoveringFromTreatment = before > 0 && reduction > 0;
+  // No growth on the day a matching reduction lands. A surviving active case
+  // can start gaining pressure again as the game clock advances.
+  const pressure = inControl ? 0 : Math.max(0, Math.min(B.maxPressure,
+    before + (recoveringFromTreatment ? 0 : rule.growth) - reduction));
+  const irreversible = age >= B.dayLossStartsAt && pressure >= B.pressureLossStartsAt;
+  const permanent = irreversible ? addLoss(incident.permanent, rule.damage) : incident.permanent;
+  const recoverableStress = Math.min(B.maxStress, Math.max(0, incident.recoverableStress
+    + (pressure === 0 || pressure < before ? -B.recoveryPerDay : 1)));
+  const trend: Trend = pressure === 0 ? "controlled" : pressure < before ? "improving"
+    : pressure === before ? "stable" : "worsening";
+  return { ...incident, lastDay: day, pressure, recoverableStress, permanent, trend };
+}
+export function advanceKqIncidents(state: KqIncidentState, throughDay: number, exposureEdges: readonly KqIncidentExposureEdge[]): KqIncidentState {
+  if (!dayIsValid(throughDay) || throughDay <= state.day) return state;
+  // Reject malformed jumps rather than spending CPU or silently skipping days.
+  if (throughDay - state.day > B.maxCatchupDays) throw new Error("Rattrapage de culture hors limites.");
+  const edges = [...exposureEdges].filter(e => hasId(e.from) && hasId(e.to) && e.from !== e.to)
+    .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : a.to > b.to ? 1
+      : (a.route ?? "") < (b.route ?? "") ? -1 : (a.route ?? "") > (b.route ?? "") ? 1 : 0);
+  let { incidents, interventions, lastGeneratedId } = state;
+  for (let day = state.day + 1; day <= throughDay; day += 1) {
+    const due = new Map<string, Intervention[]>();
+    for (const i of interventions) {
+      if (i.effect !== "pending" || i.dueDay > day) continue;
+      const list = due.get(i.incidentId) ?? [];
+      list.push(i);
+      due.set(i.incidentId, list);
+    }
+    const result = new Map<string, Intervention["effect"]>();
+    const continued = incidents.map(i => applyDailyUpdate(i, day, due.get(i.id) ?? [], result));
+    if (result.size) interventions = interventions.map(i => result.has(i.id) ? { ...i, effect: result.get(i.id)! } : i);
+    const spread: KqIncident[] = [];
+    const key = (zoneId: string, cause: KqIncidentCause) => JSON.stringify([zoneId, cause]);
+    // Never seed twice from duplicated graph edges or multiple sources in the same day.
+    const active = new Set(continued.filter(i => i.pressure > 0).map(i => key(i.zoneId, i.cause)));
+    const usedIds = new Set(continued.map(i => i.id));
+    const isolatedZones = new Set(continued.filter(i => i.isolationUntil >= day).map(i => i.zoneId));
+    // Pressure crosses a threshold and later opportunities follow a fixed cadence.
+    // Missing a window does not backfill it: containment can buy time.
+    const previousPressures = new Map(incidents.map(i => [i.id, i.pressure]));
+    for (const source of continued) {
+      const rule = rules[source.cause];
+      if (!rule.routes.length || day - source.appearedDay < B.minDaysBeforeSpread
+        || source.pressure < rule.spreadAt || isolatedZones.has(source.zoneId) || source.protectUntil >= day
+        || ((day - source.appearedDay - B.minDaysBeforeSpread) % B.spreadCadenceDays !== 0
+          && (previousPressures.get(source.id) ?? 0) >= rule.spreadAt)) continue;
+      for (const edge of edges) {
+        const exposure = key(edge.to, source.cause);
+        if (continued.length + spread.length >= B.maxIncidents) break;
+        if (edge.from !== source.zoneId || !routeAllowed(rule, edge.route) || active.has(exposure) || isolatedZones.has(edge.to)) continue;
+        let id: string;
+        do { id = "linked-" + (++lastGeneratedId); } while (usedIds.has(id));
+        usedIds.add(id);
+        spread.push(newIncident(id, edge.to, source.cause, day, source.id));
+        active.add(exposure);
+      }
+    }
+    incidents = [...continued, ...spread];
+  }
+  return { ...state, day: throughDay, incidents, interventions, lastGeneratedId };
+}

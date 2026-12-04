@@ -7,7 +7,7 @@ import { createClientRequestKey } from "@/lib/client-request-key";
 import { KQ_BUDDIES } from "@/lib/kanab-quest-game";
 import { canApplyKqCareProduct, getKqCareProduct } from "@/lib/kanab-quest-care";
 import { getKqCareFocusSectors, getKqCareSectorLabel, getKqCareZoneStock, parseKqCareReserveSnapshot } from "@/lib/kanab-quest-care-reserve";
-import { sectorKey } from "@/lib/kanab-quest-care-spatial";
+import { getKqCareSectors, sectorKey } from "@/lib/kanab-quest-care-spatial";
 import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import type { KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import type { KqWarehouseCultureSummary } from "./KqWarehouseCulture";
@@ -56,12 +56,13 @@ export function KqWarehouseHealthDose({product, artRef, target, plan, runs, disa
     return () => { active = false; };
   }, [api, product.id, target.id, runId, refresh]);
 
-  const sectors = record && definition ? getKqCareFocusSectors(record.run.state,definition,true)
+  const investigation = record?.run.state.care?.investigationVersion === 1;
+  const sectors = record && definition ? (investigation ? getKqCareSectors(record.run.state) : getKqCareFocusSectors(record.run.state,definition,true))
     .filter(cell => cell.zoneId === target.id && canApplyKqCareProduct(record.run.state,product.id,cell).allowed) : [];
   const selected = sectors.find(cell => sectorKey(cell) === choice) ?? sectors[0];
   const permission = record && canApplyKqCareProduct(record.run.state,product.id);
   const refusal = !runId ? "Choisis une culture active." : !record ? null :
-    !selected ? permission && !permission.allowed ? permission.reason : "Aucun foyer compatible dans cette zone. Consulte les observations de Santé." :
+    !selected ? permission && !permission.allowed ? permission.reason : investigation ? "Aucune case disponible dans cette zone pour ce bilan." : "Aucun foyer compatible dans cette zone. Consulte les observations de Santé." :
     record.stock < 1 ? "Aucune charge utilisable pour ce lot." : null;
   async function apply() {
     if (!runId || !record || !selected || refusal || disabled || sending.current) return;
@@ -72,7 +73,7 @@ export function KqWarehouseHealthDose({product, artRef, target, plan, runs, disa
       const sector = sectorKey(selected);
       if (receipt.current?.sector !== sector) receipt.current = {key:createClientRequestKey(),sector};
       await applyKqRemoteCare(runId,{requestKey:receipt.current.key,expectedUpdatedAt:record.run.updatedAt,
-        productCode:product.id,target:selected,confirmedFocus:true},createKqScopedRequest("player",api.request));
+        productCode:product.id,target:selected,...(!investigation ? {confirmedFocus:true as const} : {})},createKqScopedRequest("player",api.request));
       onSuccess(target.id);
     } catch (e) { setError(e instanceof Error ? e.message : "Impossible de vérifier le soin."); }
     finally { sending.current = false; setBusy(false); }

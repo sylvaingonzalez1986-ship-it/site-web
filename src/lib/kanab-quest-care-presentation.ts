@@ -57,13 +57,13 @@ export function getKqRoomCare(stage: number, care: KqCareState, zoneId?: string 
   const protectedSectors = active.flatMap(i => i.target && getKqCareProduct(i.productCode)?.kind === "pbi" ? [i.target] : []);
   const inputSectors = active.flatMap(i => i.target && getKqCareProduct(i.productCode)?.kind === "input" ? [i.target] : []);
   const affectedPlants = stage < 5 ? localProblems.flatMap(problem => (problem.plants ?? [])
-    .map(plant => ({ ...plant, label: getKqCareProblem(problem.code)?.name }))) : [];
+    .map(plant => ({ ...plant, label: care.investigationVersion ? "Signes à examiner" : getKqCareProblem(problem.code)?.name }))) : [];
   const observations = stage < 5 ? localProblems.map(problem => {
     const definition = getKqCareProblem(problem.code);
-    return problem.status === "suspected" || !definition ? { status: "suspected" as const }
+    return care.investigationVersion || problem.status === "suspected" || !definition ? { status: "suspected" as const }
       : { status: "confirmed" as const, label: definition.name, code: definition.code, target: definition.target, family: definition.family };
   }) : [];
-  return { vitality: care.vitality, attention, effects, ...(observations.length ? { observations } : {}), ...(affectedPlants.length ? { affectedPlants } : {}),
+  return { vitality: care.vitality, attention, effects, ...(care.investigationVersion ? { investigation: true as const } : {}), ...(observations.length ? { observations } : {}), ...(affectedPlants.length ? { affectedPlants } : {}),
     ...(protectedSectors.length ? { protectedSectors } : {}), ...(inputSectors.length ? { inputSectors } : {}) };
 }
 
@@ -86,7 +86,10 @@ export function getKqCarePresentation(state: KqGameState): KqCarePresentation {
     ...(resolution ? { vitalityDelta: resolution.vitalityDelta } : {}),
   } : null;
 
-  const { severity, healthCritical, healthFragile, critical, watch } = careFlags(state.care);
+  const flags = careFlags(state.care);
+  const { severity, healthCritical, healthFragile } = flags;
+  const critical = flags.critical || state.incidentView?.observations.some(o => o.stage === "lasting");
+  const watch = flags.watch || state.incidentView?.observations.some(o => o.stage !== "controlled");
   const harvested = stageIndex >= 5;
   const condition: KqCarePresentation["condition"] = state.cultureDead ? "dead"
     : harvested ? "harvested" : critical ? "critical" : watch ? "watch" : "healthy";

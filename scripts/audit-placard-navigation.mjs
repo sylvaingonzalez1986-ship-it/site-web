@@ -25,7 +25,8 @@ import {auditQuarterTeam,createQuarterTeamFixture} from './audit-quarter-team-sc
 const root=process.cwd(), output=resolve(root,'output/placard-navigation'), port=Number(process.env.NAVIGATION_AUDIT_PORT??3248), origin=`http://127.0.0.1:${port}`, preview=process.argv.includes('--preview');
 const clarityOnly=process.argv.includes('--clarity-only');
 const quarterTeam=process.argv.includes('--quarter-team');
-const resumeOnce=process.argv.includes('--resume-once');
+const resumeActivities=process.argv.includes('--resume-activities');
+const resumeOnce=resumeActivities||process.argv.includes('--resume-once');
 const coastCorner=process.argv.includes('--coast-corner');
 const coast=coastCorner||process.argv.includes('--coast');
 const coastBaseline=coast&&process.argv.includes('--baseline');
@@ -59,17 +60,22 @@ const socialAudit=socialNetworks?await import('./audit-social-networks.mjs'):nul
 const schoolFixture=schoolReal?await createSchoolFixture():null;
 const schoolPlayerFixtures=new Map([[1,Promise.resolve(schoolFixture)]]);
 let tournamentFixturePromise;
-const reportName=resumeOnce?'resume-once-report.json':socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
+const reportName=resumeActivities?'resume-activities-report.json':resumeOnce?'resume-once-report.json':socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
 const MAP_ASSET='/placard/map/placard-world-quizzshow-v9.webp';
 const BUILDING_IDS=['warehouse','bank','office','market','shop','arena','missions','collection'];
 // Independently inspected landmarks in the 1536 x 1024 v6 painting. These do
 // not come from the app's polygons, so a wrongly traced mask cannot self-pass.
 const MAP_LANDMARKS={warehouse:[365,255],bank:[800,221],office:[1180,320],market:[275,551],shop:[809,796],arena:[1235,619],missions:[753,453],collection:[284,831]};
 const MAP_GROUND_POINTS=[[950,320],[530,410]];
+const inspectedRunId='11111111-1111-4111-8111-111111111111';
 function fixturePayload(path,scenario){
+ if(resumeActivities&&path==='/api/arena/placard/runs'){
+   if(scenario==='resume-inspect')return {cultureActivity:{kind:'inspect',runId:inspectedRunId}};
+   if(scenario==='resume-sale'||scenario==='resume-wait')return {cultureActivity:{kind:'waiting',runId:inspectedRunId,until:'2026-10-11T13:00:00.000Z',waitingFor:'dice'}};
+ }
  if(world3d){const worldPayload=world3dFixturePayload(path);if(worldPayload)return worldPayload;}
  if(path==='/api/arena/placard/staff')return baseStaffSnapshot;
- if(path==='/api/arena/placard/equipment')return {tentNumber:1,tents:[{tentNumber:1,equippedCodes:[],levels:{}}],productionUnits:scenario==='active'?4:1,ownedCodes:[],purchasedCodes:[],equippedCodes:[],cashCents:scenario==='investment'?500000:0,levels:{},reputation:0,activeRun:scenario==='active'||scenario==='motion'||scenario.startsWith('overflow')||scenario==='storage-error',readyLotCount:scenario==='lots'||scenario==='motion'?2:0,availableFlowerCount:scenario==='jury'||scenario==='motion'?1:0,routeMasteries:[],routePlan:null};
+ if(path==='/api/arena/placard/equipment')return {tentNumber:1,tents:[{tentNumber:1,equippedCodes:[],levels:{}}],productionUnits:scenario==='active'?4:1,ownedCodes:[],purchasedCodes:[],equippedCodes:[],cashCents:scenario==='investment'?500000:0,levels:{},reputation:0,activeRun:scenario.startsWith('resume-')&&scenario!=='resume-first'||scenario==='active'||scenario==='motion'||scenario.startsWith('overflow')||scenario==='storage-error',readyLotCount:scenario==='resume-inspect'||scenario==='resume-sale'||scenario==='lots'||scenario==='motion'?2:0,availableFlowerCount:scenario==='jury'||scenario==='motion'?1:0,routeMasteries:[],routePlan:null};
  if(path==='/api/arena/placard/storage')return scenario==='storage-error'?null:{serverNow:'2026-10-11T12:00:00.000Z',lots:scenario.startsWith('overflow')?[{flowerId:'first',flowerStatus:'available',projection:{stage:'curing',readyAt:'2026-10-11T16:00:00.000Z',nextChangeAt:'2026-10-11T12:30:00.000Z',capacity:{overflowUnits:1250,overflowDeadlineAt:'2026-10-11T12:30:00.000Z'}}},{flowerId:'second',flowerStatus:'available',projection:{stage:'curing',readyAt:'2026-10-11T16:00:00.000Z',nextChangeAt:'2026-10-11T14:00:00.000Z',capacity:{overflowUnits:2500,overflowDeadlineAt:'2026-10-11T14:00:00.000Z'}}}]:[]};
  if(path==='/api/arena/placard/collection')return {collection:{cards:[]}};
  if(path==='/api/account/collection')return scenario==='cards-unavailable'?null:{pages:scenario==='cards'?[{slots:[{code:'HH2026-001',cardNumber:1,name:'L’Arbre Mère',rarity:'legendary',ownedCount:0,burnableCount:0,description:'Figure fondatrice de l’univers fictif du jeu, sans ancêtre botanique réel revendiqué.'},{code:'HH2026-004',cardNumber:4,name:'Orange Bud',rarity:'epic',ownedCount:2,burnableCount:1,description:'Description existante de la fiche.'},...((schoolCultivation||schoolHealth||schoolSoil||schoolProducts||schoolHarvest)?[{code:'HH2026-045',cardNumber:45,name:'Carmagnola',rarity:'common',ownedCount:0,burnableCount:0,description:'Fiche publique existante ; aucun exemplaire possédé dans ce test.'}]:[]),...(schoolCannabinoids?[{code:'HH2026-002',cardNumber:2,name:'Charlotte’s Web',rarity:'epic',ownedCount:0,burnableCount:0,description:'Fiche publique pour vérifier un accès sans possession.'}]:[])]}]:[],summary:{totalCards:0,ownedUnique:0,totalOwnedCopies:0,duplicateCopies:0},availableClaims:[]};
@@ -212,7 +218,7 @@ if(preview){
 }
 else try {
  await server.listen();
- browser=await puppeteer.launch({executablePath:Launcher.getInstallations()[0],headless:true,args:world3d?['--no-sandbox','--enable-unsafe-swiftshader']:['--no-sandbox','--disable-gpu']});
+ browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || Launcher.getInstallations()[0],headless:true,args:world3d?['--no-sandbox','--enable-unsafe-swiftshader']:['--no-sandbox','--disable-gpu']});
  const page=await browser.newPage(); page.setDefaultTimeout(60000); page.setDefaultNavigationTimeout(90000);
  const teamFixture=quarterTeam?await createQuarterTeamFixture(server):null;
  page.on('pageerror',error=>errors.push(error.message));
@@ -422,6 +428,46 @@ else try {
      const r=el.getBoundingClientRect();
      return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
    });
+   if(resumeActivities){
+     for(const [w,h] of [[320,568],[390,844],[844,390],[1280,900]]){
+       await page.setViewport({width:w,height:h,isMobile:w<1000,hasTouch:w<1000,isLandscape:w>h});
+       const teamTarget=w<1000?teamButton:team+' [data-team-person="player"]';
+       const press=selector=>w<1000?page.tap(selector):page.click(selector);
+       for(const [state,label,destination] of [
+         ['resume-first','Préparer la culture','game'],['resume-inspect','Examiner la culture','game'],
+         ['resume-sale','Vendre mes lots','market'],['resume-wait','Voir la culture','game'],
+       ]){
+         await visit(state,'connection='+w+'-'+state);
+         await page.waitForFunction((selector,label)=>document.querySelector(selector)?.textContent===label,{},command,label);
+         assert(await clickable(command),'Priority action receives pointer/touch');
+         await page.waitForSelector(teamTarget,{visible:true});
+         assert(await clickable(teamTarget),'Mon équipe remains available');
+         await assertNoOverflow('Reprise du village');
+         await screenshot(state+'-'+w);
+         if(state==='resume-inspect'){
+           const lookupsBefore=requests.filter(item=>item.path==='/api/arena/placard/runs').length;
+           await press(command);
+           await page.waitForSelector('[data-placard-view=game]');
+           const query=new URL(page.url()).searchParams;
+           assert.equal(query.get('run'),inspectedRunId);
+           assert.equal(query.get('focus'),'care');
+           await page.waitForSelector('[data-simulated-destination]');
+           assert(!requests.some(item=>item.path.includes('/incidents')&&item.method!=='GET'),'Navigation never inspects on behalf of the player');
+           assert(lookupsBefore>0);
+           await press('[data-village-toolbar-return]');
+           await page.waitForSelector(teamTarget,{visible:true});
+           assert.equal(await page.$(shortcut),null,'No banner overlap after return');
+           await press('[data-village-objective-trigger]');
+           await page.waitForFunction(()=>document.querySelector('[data-resume-notice=ready-lots]')?.textContent?.includes('Commerce'));
+         }else if(state==='resume-sale'){
+           await press(command);
+           await page.waitForSelector('[data-placard-view='+destination+']');
+           assert.equal(new URL(page.url()).searchParams.get('section'),'sales');
+         }
+         results.push({scenario:state,width:w,height:h,priority:label,teamAvailable:true});
+       }
+     }
+   } else
    for(const [w,h] of [[320,568],[390,844],[844,390]]){
      await page.setViewport({width:w,height:h,isMobile:true,hasTouch:true,isLandscape:w>h});
      const credentials=key=>'connection='+w+'-'+key;

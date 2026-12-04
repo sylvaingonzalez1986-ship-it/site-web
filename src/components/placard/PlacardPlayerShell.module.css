@@ -25,11 +25,11 @@
 @media (max-width: 680px) {
   .worldPanel[data-warehouse-activity-panel] { width: calc(100% - 12px); padding: 3px 3px 10px; scrollbar-gutter: auto; }
 }
-.worldShell:has(> :global([data-sylvain-guide]:not([hidden]))) {
+.worldShell:has(> [data-sylvain-guide]:not([hidden]), > [data-placard-beta]) {
   position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column;
   min-height: 0; background: var(--game-surface-warm, #ffbd84);
 }
-.worldShell:has(> :global([data-sylvain-guide]:not([hidden]))) > :global([data-village-prototype]) {
+.worldShell:has(> [data-sylvain-guide]:not([hidden]), > [data-placard-beta]) > :global([data-village-prototype]) {
   position: relative; inset: auto; flex: 1; min-height: 0;
 }
 @media (max-width: 760px) {

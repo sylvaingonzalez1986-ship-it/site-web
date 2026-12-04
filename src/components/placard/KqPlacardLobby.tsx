@@ -4,6 +4,7 @@ import Image from "next/image";
 import { createPortal } from "react-dom";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { parseKqVillageCultureActivity, type KqVillageCultureActivity } from "@/lib/kanab-quest-village-activity";
 import { getKqPlacardResume } from "@/lib/kanab-quest-hub";
 import type { KqPlacardResumeAttention } from "@/lib/kanab-quest-hub";
 import type { KqPlayerWorkAvailability } from "@/lib/kanab-quest-player-work";
@@ -41,6 +42,8 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   const api = useKqTutorialApi();
   const tentNumber = useKqTentSelection();
   const [snapshot, setSnapshot] = useState<LobbySnapshot | null>(null);
+  const [cultureState, setCultureState] = useState<{ api: typeof api; tent: number; value: KqVillageCultureActivity | null } | null>(null);
+  const culture = cultureState?.api === api && cultureState.tent === tentNumber ? cultureState.value : null;
   const [storage, setStorage] = useState<KqStorageSnapshot | null>(null);
   const [storageLoaded, setStorageLoaded] = useState(false);
   const [error, setError] = useState(false);
@@ -84,9 +87,20 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
           || !Number.isSafeInteger(data.availableFlowerCount) || data.availableFlowerCount < 0
           || (data.curingFlowerCount !== undefined && (!Number.isSafeInteger(data.curingFlowerCount) || data.curingFlowerCount < 0))
           || (data.trimFlowerCount !== undefined && (!Number.isSafeInteger(data.trimFlowerCount) || data.trimFlowerCount < 0))) throw new Error("Résumé incomplet");
-        if (!controller.signal.aborted) { setSnapshot(data); setError(false); }
+        if (controller.signal.aborted) return;
+        setSnapshot(data);
+        setError(false);
+        let value: KqVillageCultureActivity | null = null;
+        if (data.activeRun && !api.isTutorial) {
+          try {
+            const activity = await api.request("/api/arena/placard/runs?resume=1", { cache: "no-store",
+              signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6_000)]) });
+            if (activity.ok) value = parseKqVillageCultureActivity((await activity.json())?.cultureActivity);
+          } catch { /* Optional context: the base summary stays available. */ }
+        }
+        if (!controller.signal.aborted) setCultureState({ api, tent: tentNumber, value });
       } catch {
-        if (!controller.signal.aborted) { setSnapshot(null); setError(true); }
+        if (!controller.signal.aborted) { setSnapshot(null); setCultureState(null); setError(true); }
       }
     };
     const polling = startArenaVisiblePolling(refresh, KQ_STORAGE_REFRESH_MS);
@@ -131,7 +145,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     return () => { controller.abort(); polling(); unsubscribe(); storagePolling.current = null; };
   }, [api]);
 
-  const resume = getKqPlacardResume(snapshot, storage, attention, workAvailability);
+  const resume = getKqPlacardResume(snapshot, storage, attention, workAvailability, culture);
   const nextAction = resume.primary;
   const loading = !storageLoaded || (!snapshot && !error);
   const openResumeView = onOpen;

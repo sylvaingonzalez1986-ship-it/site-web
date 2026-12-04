@@ -162,7 +162,7 @@ export function KqWarehouseCareOrders({
     const run = runs.find(item => item.zoneId === destination.id && item.stageIndex < 5);
     if (!run) return "Choisis une culture en cours.";
     const definition = getKqCareProduct(code);
-    if (definition?.kind === "pbi" && run.roomCare) {
+    if (definition?.kind === "pbi" && run.roomCare && !run.roomCare.investigation) {
       const observations = run.roomCare.observations ?? [];
       if (!observations.some(item => item.status === "confirmed" && definition.targets.includes(item.target))) {
         return observations.some(item => item.status === "suspected") ? "Un foyer est suspecté. Inspecte d’abord la culture dans Santé."
@@ -525,7 +525,7 @@ export function KqWarehouseCareOrders({
             {plan.zones.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>}
           <p className={styles.tankStatus}><Droplet size={18} aria-hidden="true" /> <span><strong>{irrigationNeedSummary(need)}</strong> · {connected ? "Raccordée" : "Arrosage manuel"}</span></p>
-          {need && !hasActiveIrrigationCare(need) && !pending.length && need.status !== "excess" && <div className={styles.actions}>
+          {need?.status === "care" && !need.pending && !pending.length && <div className={styles.actions}>
             {connected && station && station.status !== "unpowered" && station.recipe !== "nutrition" &&
               <button type="button" data-primary disabled={locked} onClick={() => {
                 setStationTargets(current => ({ ...current, [station.stationId]: [zone.id] }));

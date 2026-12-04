@@ -10,7 +10,7 @@ export type KqOutcomeArtwork = {
 };
 
 export const KQ_OUTCOME_LABELS: Record<KqOutcome, string> = {
-  critical: "Réussite exceptionnelle",
+  critical: "Réussite parfaite",
   success: "Réussite",
   fragile: "Fragile",
   failure: "Échec",

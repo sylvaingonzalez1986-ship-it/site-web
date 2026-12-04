@@ -1,3 +1,4 @@
+import { getKqPendingIncidentSectors } from "./kanab-quest-incident-run";
 import retailSupplies from "./kanab-quest-warehouse-retail-supplies.json";
 import type { KqGameState, KqOutcome, KqPest, KqSituation } from "./kanab-quest-game";
 import { careApplicationKey, getKqCareProblemPlants, getKqCareSectors, hasKqEntranceAirlockSnapshot, isKqCareSector, isKqRunSector, isKqWarehouseProtectedCarePlant, plantKey, resolveKqPlantFocus, sameKqCareSector, sectorKey, type KqCarePlant, type KqCareSector } from "./kanab-quest-care-spatial";
@@ -163,7 +164,7 @@ export type KqCareProblem = { code: string; severity: 1 | 2 | 3; status: "suspec
 export type KqCareIntervention = { productCode: string; stageIndex: number; remainingSteps: number; status: "installing" | "active"; target?: KqCareSector };
 export type KqCareEvent = { stageIndex: number; kind: "observation" | "intervention" | "resolution"; message: string; vitalityDelta: number; terpenesDelta: number; cannabinoidDelta?: number; productCode?: string };
 export type KqCareState = {
-  version: 1; vitality: number; terpenes: number; cannabinoidExpression: number;
+  version: 1; investigationVersion?: 1; vitality: number; terpenes: number; cannabinoidExpression: number;
   cannabinoidConversion: number; cannabinoidOxidation: number; yieldBonusPercent: number; yieldLossPercent: number;
   problems: KqCareProblem[]; interventions: KqCareIntervention[];
   applications: { productCode: string; stageIndex: number; target?: KqCareSector }[];
@@ -187,8 +188,8 @@ export function getKqCarePricing(state?: Pick<KqGameState, "warehouse" | "campai
  * visible, up to one new problem per living-plant stage (five in total).
  * Keep the persistence ceiling aligned with kq_care_state_valid in SQL. */
 export const KQ_CARE_MAX_PROBLEMS = 5;
-export function createKqCareState(): KqCareState {
-  return { version: 1, vitality: 100, terpenes: 55, cannabinoidExpression: 55, cannabinoidConversion: 5, cannabinoidOxidation: 0, yieldBonusPercent: 0, yieldLossPercent: 0, problems: [], interventions: [], applications: [], lastBasicCareStage: null, history: [] };
+export function createKqCareState(investigations = false): KqCareState {
+  return { version: 1, ...(investigations ? { investigationVersion: 1 as const } : {}), vitality: 100, terpenes: 55, cannabinoidExpression: 55, cannabinoidConversion: 5, cannabinoidOxidation: 0, yieldBonusPercent: 0, yieldLossPercent: 0, problems: [], interventions: [], applications: [], lastBasicCareStage: null, history: [] };
 }
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const appendEvent = (care: KqCareState, event: KqCareEvent): KqCareState => ({ ...care, history: [...care.history, event].slice(-48) });
@@ -202,6 +203,7 @@ const maxCareEntries = KQ_CARE_PRODUCTS.length * 1000 * 5;
 function canIntervene(state: KqGameState) {
   if (state.rulesVersion !== 3 || !state.care) return permission(false, "Cette culture conserve ses règles historiques.");
   if (state.phase === "complete" || state.cultureDead) return permission(false, "Cette culture est terminée.");
+  if (state.care.investigationVersion && state.phase === "rolled") return permission(false, "Le lancer est en cours. Tu pourras choisir un soin pour l’étape suivante après le bilan.");
   if (interventionStage(state) >= 5) return permission(false, "Après récolte, le suivi concerne la conservation du lot.");
   return permission(true, "Disponible entre les opérations ; le prochain bilan applique les effets.");
 }
@@ -211,6 +213,9 @@ export function canApplyKqCareProduct(state: KqGameState, code: string, target?:
   const product = getKqCareProduct(code);
   if (!product) return permission(false, "Produit inconnu.");
   if (target !== undefined && !isKqRunSector(state, target)) return permission(false, "Choisis une case cultivée de cette partie.");
+  if (state.incidentVersion === 1 && target && getKqPendingIncidentSectors(state).some(cell => sameKqCareSector(target, cell))) {
+    return permission(false, "Une intervention est en attente d’effet sur cette case.");
+  }
   const stageIndex = interventionStage(state);
   const { interventions, applications } = state.care;
   if (product.kind === "input" && applications.some(item => item.productCode === code && item.stageIndex !== stageIndex)) {
@@ -226,14 +231,19 @@ export function canApplyKqCareProduct(state: KqGameState, code: string, target?:
     const blocked = new Set(conflicts.flatMap(group => group.entries.map(item => item.target && sectorKey(item.target))));
     if (blocked.has(undefined) || !getKqCareSectors(state).some(cell => !blocked.has(sectorKey(cell)))) return permission(false, conflict.reason);
   }
-  if (product.kind === "input") {
-    if ((code === "CARE-ORGANIC-FEED" || code === "CARE-IRON") && state.care.problems.some(item => item.code === "SALTS")) return permission(false, "Un stress salin est présent : cet apport est inadapté.");
-  } else {
-    if (stageIndex >= 4) return permission(false, "Trop tard pour une nouvelle PBI : ses deux bilans doivent tenir avant la fin de la récolte. La charge reste en réserve.");
-    if (code === "CARE-PHYTOSEIULUS" && state.care.problems.some(item => item.code === "HEAT")) return permission(false, "Stress thermique actif : Phytoseiulus ne peut pas s’installer. Attends le rétablissement ; la charge reste en réserve.");
-    const targets = state.care.problems.map(item => getKqCareProblem(item.code)?.target);
-    if (!product.targets.some(target => targets.includes(target))) return permission(false, "Aucun foyer compatible observé dans cette culture.");
+  const investigation = state.care.investigationVersion === 1;
+  if (investigation && state.incidentVersion !== 1 && target && applications.some(item => item.stageIndex === stageIndex && item.target && sameKqCareSector(item.target, target))) {
+    return permission(false, "Une intervention est déjà notée sur cette case pour ce bilan.");
   }
+  if (product.kind === "input") {
+    if (!investigation && (code === "CARE-ORGANIC-FEED" || code === "CARE-IRON") && state.care.problems.some(item => item.code === "SALTS")) return permission(false, "Un stress salin est présent : cet apport est inadapté.");
+  } else {
+    if (stageIndex >= 4 && state.incidentVersion !== 1) return permission(false, "Trop tard pour une nouvelle PBI : ses deux bilans doivent tenir avant la fin de la récolte. La charge reste en réserve.");
+    if (!investigation && code === "CARE-PHYTOSEIULUS" && state.care.problems.some(item => item.code === "HEAT")) return permission(false, "Stress thermique actif : Phytoseiulus ne peut pas s’installer. Attends le rétablissement ; la charge reste en réserve.");
+    const targets = state.care.problems.map(item => getKqCareProblem(item.code)?.target);
+    if (!investigation && !product.targets.some(target => targets.includes(target))) return permission(false, "Aucun foyer compatible observé dans cette culture.");
+  }
+  if (investigation) return permission(true, state.incidentVersion === 1 ? "Effet à vérifier au fil du temps de jeu." : "Effet à vérifier au prochain bilan.");
   return permission(true, product.pbi
     ? `${state.warehouse || state.campaign ? "1 m²" : "Une charge"}, deux bilans. ${product.pbi.reductions[0] ? "Recul du foyer dès le premier bilan." : "Installation puis recul du foyer au second bilan."}`
     : state.warehouse || state.campaign ? "1 charge pour la case de 1 m². Effet au prochain bilan."
@@ -268,7 +278,7 @@ export function performKqBasicCare(state: KqGameState): KqGameState {
 
 /** Entering a stage reveals an observation once. Reading the panel never advances it. */
 export function observeKqCareStage(state: KqGameState, situation: KqSituation): KqGameState {
-  if (state.rulesVersion !== 3 || !state.care || state.stageIndex >= 5) return state;
+  if (state.rulesVersion !== 3 || !state.care || state.stageIndex >= 5 || state.incidentVersion === 1) return state;
   const { care, stageIndex } = state;
   if (care.history.some(item => item.kind === "observation" && item.stageIndex === stageIndex)) return state;
   // Avalanche both the seed and stage before choosing a family: a linear
@@ -311,6 +321,7 @@ export function observeKqCareStage(state: KqGameState, situation: KqSituation): 
 export function resolveKqCareStage(state: KqGameState, situation: KqSituation, outcome: KqOutcome, relevantOperation: boolean): KqCareState | undefined {
   if (state.rulesVersion !== 3 || !state.care) return state.care;
   const care = state.care;
+  const investigation = care.investigationVersion === 1;
   const won = outcome === "success" || outcome === "critical";
   const biological = !situation.incident && !situation.tags.some(tag => tag === "compliance" || tag === "security" || tag === "energy");
   const lot = state.stageIndex >= 5;
@@ -325,6 +336,8 @@ export function resolveKqCareStage(state: KqGameState, situation: KqSituation, o
   for (const intervention of active) {
     const product = getKqCareProduct(intervention.productCode)!;
     if (product.kind !== "input" || product.targetedCare || lot) continue;
+    if (investigation && (product.code === "CARE-ORGANIC-FEED" || product.code === "CARE-IRON")
+      && care.problems.some(p => p.code === "SALTS" && (!intervention.target || focusPlants.get(p.code)?.some(plant => sameKqCareSector(plant, intervention.target))))) continue;
     const matches = care.problems.filter(problem => {
       const definition = getKqCareProblem(problem.code)!;
       return product.targets.includes(definition.target) || product.targets.includes(definition.family);
@@ -347,11 +360,38 @@ export function resolveKqCareStage(state: KqGameState, situation: KqSituation, o
   const support = Math.round(supportPointsM2 / area);
   const yieldBonus = Math.min(10, care.yieldBonusPercent + Math.round(yieldPointsM2 / area));
   let damage = 0;
+  let missedNutrition = false;
+  let missedPest = false;
+  let supportedNutrition = false;
+  let supportedProtection = false;
   const problems = lot ? [] : care.problems.flatMap(problem => {
     const definition = getKqCareProblem(problem.code)!;
     const previous = focusPlants.get(problem.code)!;
+    const here = (item: KqCareIntervention, plant?: KqCarePlant) => !item.target || !!plant && sameKqCareSector(item.target, plant);
+    const validUse = (item: KqCareIntervention) => {
+      const chosen = getKqCareProduct(item.productCode)!;
+      if (!kqCareProductMatchesProblem(chosen, definition)) return false;
+      if (!investigation) return true;
+      return !care.problems.some(p => (
+        (chosen.code === "CARE-PHYTOSEIULUS" && p.code === "HEAT") ||
+        ((chosen.code === "CARE-ORGANIC-FEED" || chosen.code === "CARE-IRON") && p.code === "SALTS")
+      ) && (!item.target || focusPlants.get(p.code)?.some(plant => here(item, plant))));
+    };
+    const attempted = active.filter(item => item.stageIndex === state.stageIndex);
+    const wrong = (plant?: KqCarePlant) => investigation && attempted.some(item => here(item, plant) && !validUse(item));
+    if (previous.some(plant => wrong(plant)) || (!previous.length && wrong())) {
+      notes.push(`${definition.name} : l’intervention ne traite pas la cause sur la case choisie.`);
+    }
     const pest = definition.family === "pest";
-    const matching = active.filter(item => kqCareProductMatchesProblem(getKqCareProduct(item.productCode)!, definition));
+    const matching = active.filter(validUse);
+    if (investigation) {
+      const missed = previous.length ? previous.some(plant => wrong(plant)) : wrong();
+      const helped = matching.some(item => previous.length ? previous.some(plant => here(item, plant)) : here(item));
+      missedNutrition ||= missed && definition.family === "nutrition";
+      missedPest ||= missed && pest;
+      supportedNutrition ||= helped && !missed && definition.family === "nutrition";
+      supportedProtection ||= helped && !missed && pest;
+    }
     // Each pest gets the strongest compatible protection on its square.
     // Zero still contains the pest while an auxiliary establishes.
     let globalPbiReduction: number | undefined;
@@ -360,7 +400,7 @@ export function resolveKqCareStage(state: KqGameState, situation: KqSituation, o
     for (const item of matching) {
       const product = getKqCareProduct(item.productCode)!;
       if (!product.pbi) continue;
-      const blocked = product.code === "CARE-PHYTOSEIULUS" && care.problems.some(p => p.code === "HEAT");
+      const blocked = !investigation && product.code === "CARE-PHYTOSEIULUS" && care.problems.some(p => p.code === "HEAT");
       const reduction = product.pbi.reductions[item.status === "installing" ? 0 : 1];
       if (blocked) {
         if (!previous.length) notes.push(`${product.name} · ${definition.name} : action perturbée par le stress thermique.`);
@@ -392,8 +432,8 @@ export function resolveKqCareStage(state: KqGameState, situation: KqSituation, o
         if (treatmentFor(plant)?.containsFailure) return { reduction: 0 };
       };
       const helpTag = pest ? "pest" : definition.target === "hygiene" ? "hygiene" : "climate";
-      const help = biological && won && (basic || relevantOperation || situation.tags.includes(helpTag));
-      const { plants, spread } = resolveKqPlantFocus(state, problem, protection, help, biological && outcome === "failure" && !basic, pest);
+      const help = !investigation && biological && won && (basic || relevantOperation || situation.tags.includes(helpTag));
+      const { plants, spread } = resolveKqPlantFocus(state, problem, protection, help, biological && outcome === "failure" && !basic, pest, wrong);
       if (!plants.length) { notes.push(`${definition.name} résorbé.`); return []; }
       const severity = Math.max(...plants.map(p => p.severity)) as KqCarePlant["severity"];
       damage += Math.max(0, ...previous.map(p => p.severity * 3 - Number(!!protection(p)) * 3 - Number(basic) * 2));
@@ -403,14 +443,14 @@ export function resolveKqCareStage(state: KqGameState, situation: KqSituation, o
     const pbiEstablished = globalPbiReduction !== undefined;
     const treatingInputs = matching.filter(item => inputCodes.has(item.productCode) && !getKqCareProduct(item.productCode)!.targetedCare);
     const nutritionHelp = definition.family === "nutrition" && treatingInputs.some(item => !item.target);
-    const operationHelp = biological && won && (basic || relevantOperation || situation.tags.includes(definition.family === "pest" ? "pest" : definition.target === "roots" ? "roots" : "climate"));
+    const operationHelp = !investigation && biological && won && (basic || relevantOperation || situation.tags.includes(definition.family === "pest" ? "pest" : definition.target === "roots" ? "roots" : "climate"));
     const reduction = (globalPbiReduction ?? 0) + Number(operationHelp || (nutritionHelp && won));
     const increase = biological && outcome === "failure" && !basic && !pbiEstablished ? 1 : 0;
     const severityAfterCheck = (severity: number, plant?: KqCarePlant) => {
       const treatment = treatmentFor(plant);
       const treatmentReduction = won ? treatment?.success : outcome === "fragile" ? treatment?.fragile : 0;
       const helped = won && plant && treatingInputs.some(item => item.target && sameKqCareSector(item.target, plant));
-      return severity + (treatment?.containsFailure ? 0 : increase) - Math.max(reduction, Number(!!helped), treatmentReduction ?? 0);
+      return severity + (wrong(plant) ? 1 : treatment?.containsFailure ? 0 : increase) - Math.max(reduction, Number(!!helped), treatmentReduction ?? 0);
     };
     // Non-contagious problems stay on their affected plants. A successful
     // input helps only its treated squares. Global historical inputs retain
@@ -423,7 +463,7 @@ export function resolveKqCareStage(state: KqGameState, situation: KqSituation, o
     if (nextSeverity <= 0) { notes.push(`${definition.name} : problème résorbé ; les pertes antérieures restent enregistrées.`); return []; }
     damage += Math.max(0, problem.severity * 3 - Number(pbiEstablished) * 3 - Number(basic) * 2);
     const recovering = reduction > 0 || nextSeverity < problem.severity || survivingPlants.length < previous.length;
-    const worsening = treatments.length ? nextSeverity > problem.severity : increase > 0;
+    const worsening = investigation || treatments.length ? nextSeverity > problem.severity : increase > 0;
     return [{ ...problem, ...(previous.length ? { plants: survivingPlants } : {}), severity: clamp(nextSeverity, 1, 3) as 1 | 2 | 3, status: "confirmed" as const, trend: recovering ? "recovering" as const : worsening ? "worsening" as const : "stable" as const }];
   });
   const operationDelta = biological ? outcome === "critical" ? 7 : won ? 4 : outcome === "fragile" ? -4 : -16 : 0;
@@ -432,20 +472,22 @@ export function resolveKqCareStage(state: KqGameState, situation: KqSituation, o
   // general vitality is not used as a substitute for a terpene measurement.
   const aromatic = biological && state.stageIndex >= 3;
   const terpDelta = aromatic ? (outcome === "critical" ? 10 : won ? 7 : outcome === "fragile" ? -2 : -8) + (won && relevantOperation ? 2 : 0) : 0;
-  const terpenes = clamp(care.terpenes + terpDelta, 35, 99);
+  const careTier = outcome === "critical" ? 3 : outcome === "success" ? 2 : outcome === "fragile" ? 1 : 0;
+  const protectionDelta = aromatic ? supportedProtection ? careTier : missedPest ? -2 : 0 : 0;
+  const terpenes = clamp(care.terpenes + terpDelta + protectionDelta, 35, 99);
   // Fidelity to the fictional genetic potential, not a competition for THC.
-  // Inputs never increase this expression directly. An operation's outcome,
-  // maturation and preservation are the only game contributions.
+  // A validated, relevant intervention may preserve some of this fictional potential.
   const cannabinoidDelta = aromatic ? lot ? (outcome === "failure" ? -5 : outcome === "fragile" ? -2 : 0)
     : (outcome === "critical" ? 20 : won ? 14 : outcome === "fragile" ? 0 : -5) + (won && relevantOperation ? 2 : 0) : 0;
-  const cannabinoidExpression = clamp(care.cannabinoidExpression + cannabinoidDelta, 35, 99);
+  const nutritionDelta = aromatic && !lot && supportedNutrition ? careTier : 0;
+  const cannabinoidExpression = clamp(care.cannabinoidExpression + cannabinoidDelta + nutritionDelta, 35, 99);
   // These percentages are abstract game-state coefficients. They represent
   // postharvest redistribution and aging, not real temperature/time settings.
   const cannabinoidConversion = lot && biological ? clamp(care.cannabinoidConversion + (outcome === "critical" ? 2 : won ? 3 : outcome === "fragile" ? 6 : 10), 0, 20) : care.cannabinoidConversion;
   const cannabinoidOxidation = lot && biological ? clamp(care.cannabinoidOxidation + (outcome === "failure" ? 8 : outcome === "fragile" ? 3 : 0), 0, 20) : care.cannabinoidOxidation;
   if (lot && biological) notes.push("Répartition acides/neutres modifiée dans le lot ; un taux neutre en hausse ne signifie pas un gain de qualité.");
   if (cannabinoidOxidation > care.cannabinoidOxidation) notes.push("Vieillissement du profil : formation simulée de CBN/CBNA à partir d’une partie du THC/THCA, sans bonus de qualité.");
-  const yieldLossPercent = lot ? care.yieldLossPercent : clamp(care.yieldLossPercent + (biological && outcome === "failure" ? 3 : 0) + (damage >= 8 ? 2 : 0), 0, 40);
+  const yieldLossPercent = lot ? care.yieldLossPercent : clamp(care.yieldLossPercent + (biological && outcome === "failure" ? 3 : 0) + (damage >= 8 || missedNutrition ? 2 : 0), 0, 40);
   const next = { ...care, vitality, terpenes, cannabinoidExpression, cannabinoidConversion, cannabinoidOxidation, yieldBonusPercent: yieldBonus, yieldLossPercent, problems,
     interventions: lot ? [] : active.filter(item => item.remainingSteps > 1).map(item => ({ ...item, remainingSteps: item.remainingSteps - 1, status: "active" as const })) };
   return appendEvent(next, { stageIndex: state.stageIndex, kind: "resolution", message: `${lot ? "État du lot" : "Vitalité"} : ${vitality - care.vitality >= 0 ? "+" : ""}${vitality - care.vitality}. Expression des terpènes : ${terpenes - care.terpenes >= 0 ? "+" : ""}${terpenes - care.terpenes}. Expression cannabinoïde : ${cannabinoidExpression - care.cannabinoidExpression >= 0 ? "+" : ""}${cannabinoidExpression - care.cannabinoidExpression}. ${notes.join(" ")}`.trim(), vitalityDelta: vitality - care.vitality, terpenesDelta: terpenes - care.terpenes, cannabinoidDelta: cannabinoidExpression - care.cannabinoidExpression });
@@ -454,7 +496,7 @@ export function resolveKqCareStage(state: KqGameState, situation: KqSituation, o
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const int = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && Number(value) >= min && Number(value) <= max;
 export function isKqCareState(value: unknown): value is KqCareState {
-  if (!record(value) || value.version !== 1 || !int(value.vitality, 0, 100) || !int(value.terpenes, 35, 99) || !int(value.cannabinoidExpression, 35, 99)
+  if (!record(value) || value.version !== 1 || (value.investigationVersion !== undefined && value.investigationVersion !== 1) || !int(value.vitality, 0, 100) || !int(value.terpenes, 35, 99) || !int(value.cannabinoidExpression, 35, 99)
     || !int(value.cannabinoidConversion, 0, 20) || !int(value.cannabinoidOxidation, 0, 20)
     || !int(value.yieldBonusPercent, 0, 10) || !int(value.yieldLossPercent, 0, 40)
     || !(value.lastBasicCareStage === null || int(value.lastBasicCareStage, 0, 4))) return false;

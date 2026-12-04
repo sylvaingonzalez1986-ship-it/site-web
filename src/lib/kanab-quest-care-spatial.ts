@@ -62,7 +62,7 @@ export function getKqCareProblemPlants(state: Layout & {seed: number}, problem: 
 /** A single frontier advances per operation. Adjacent pots can share a cell or
  * touch across two cultivated cells. Empty aisles and other runs break contact. */
 export function resolveKqPlantFocus(state: KqGameState, problem: KqCareProblem,
-  protection: (p: KqCarePlant) => { reduction: number } | undefined, generalHelp: boolean, failed: boolean, pest = true) {
+  protection: (p: KqCarePlant) => { reduction: number } | undefined, generalHelp: boolean, failed: boolean, pest = true, wrong: (p: KqCarePlant) => boolean = () => false) {
   const plants = getKqCareProblemPlants(state, problem);
   const zones = cropZones(state);
   const occupied = new Set(plants.map(plantKey));
@@ -73,7 +73,7 @@ export function resolveKqPlantFocus(state: KqGameState, problem: KqCareProblem,
     const zone = zones.find(z => z.id === p.zoneId);
     if (!zone) continue;
     const shield = protection(p);
-    const next = p.severity + Number(failed && !shield && !isKqWarehouseProtectedCarePlant(state, problem.code, p, "worsening", pest))
+    const next = p.severity + Number(!shield && (wrong(p) || (failed && !isKqWarehouseProtectedCarePlant(state, problem.code, p, "worsening", pest))))
       - (shield?.reduction ?? 0) - Number(generalHelp);
     if (next > 0) survivors.push({ ...p, severity: Math.min(3, next) as KqCarePlant["severity"] });
     const col = (zone.x + p.x) * 2 + p.slot % 2, row = (zone.y + p.y) * 2 + Math.floor(p.slot / 2);

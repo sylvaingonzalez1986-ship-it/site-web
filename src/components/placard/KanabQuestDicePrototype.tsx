@@ -11,6 +11,7 @@ import { getKqProductionUnits } from "@/lib/kanab-quest-production";
 import { KqEnergyPanel } from "./KqEnergyPanel";
 import { KqBuddieCarousel } from "./KqBuddieCarousel";
 import { KqCultureOverview, getKqCultureOverviewCount } from "./KqCultureOverview";
+import { KqCultureZoneWater } from "./KqCultureZoneWater";
 import { KqCultureBuddies, hasKqFreePreparationZone } from "./KqCultureBuddies";
 import { getKqBuddieSelectionContext, KqBuddieCultivationStats } from "./KqBuddieCultivationStats";
 import { KqCultureTimeline, formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqDiceWaiting, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
@@ -438,6 +439,7 @@ type KqDiceProps = {
   initialRunId?: string;
   initialCampaign?: boolean;
   chooseVariety?: boolean;
+  focusCare?: boolean;
   cultureSection?: "active" | "prepare";
   focusedRunId?: string;
   focusedAction?: "culture" | "pilotage";
@@ -451,7 +453,7 @@ type KqDiceProps = {
 
 export function KanabQuestDicePrototype(props: KqDiceProps) {
   const warehouseHref = `/arene/placard?view=workshop${props.initialZoneId ? `&zone=${encodeURIComponent(props.initialZoneId)}` : ""}`;
-  return <>{props.showWarehouseNavigation !== false && props.apiScope === "player" && !props.tutorial && props.viewMode !== "arena" ? <nav className={styles.zoneNavigation} aria-label="Navigation de la culture">{props.onOpenWarehouse ? <button type="button" onClick={() => props.onOpenWarehouse?.(props.initialZoneId)}>← L’entrepôt</button> : <Link href={warehouseHref}>← L’entrepôt</Link>}</nav> : null}<KqGameSession key={`${props.apiScope ?? "admin"}:${props.initialZoneId ?? ""}:${props.initialRunId ?? ""}:${props.initialCampaign ? "campaign" : "single"}`} {...props} /></>;
+  return <>{props.showWarehouseNavigation !== false && props.apiScope === "player" && !props.tutorial && props.viewMode !== "arena" ? <nav className={styles.zoneNavigation} aria-label="Navigation de la culture">{props.onOpenWarehouse ? <button type="button" onClick={() => props.onOpenWarehouse?.(props.initialZoneId)}>← L’entrepôt</button> : <Link href={warehouseHref}>← L’entrepôt</Link>}</nav> : null}<KqGameSession key={`${props.apiScope ?? "admin"}:${props.initialZoneId ?? ""}:${props.initialRunId ?? ""}:${props.initialCampaign ? "campaign" : "single"}:${props.focusCare ? "care" : "default"}`} {...props} /></>;
 }
 
 function KqGameSession({
@@ -470,6 +472,7 @@ function KqGameSession({
   initialRunId,
   initialCampaign = false,
   chooseVariety = false,
+  focusCare = false,
   cultureSection, focusedRunId, focusedAction, onCultureSection,
   onOpenRun,
   onOpenPilotage,
@@ -561,7 +564,7 @@ function KqGameSession({
   const [fastDice, setFastDice] = useState(false);
   const [gameActionError, setGameActionError] = useState("");
   const [directDiceResult, setDirectDiceResult] = useState(false);
-  const [culturePanel, setCulturePanel] = useState<KqCulturePanelId>("play");
+  const [culturePanel, setCulturePanel] = useState<KqCulturePanelId>(focusCare ? "care" : "play");
   const [careChoice, setCareChoice] = useState<{ code: string; eligible: KqCareSector[]; scope: string; submit: (cell: KqCareSector) => Promise<void>; busy: boolean; error: string; attempted?: KqCareSector } | null>(null);
   const depositing = useRef(false);
   const returnToProduct = useRef<HTMLElement | null>(null);
@@ -2538,6 +2541,19 @@ function KqGameSession({
       guidePreparationRecovery = "prepare";
     }
   }
+  const followedCare = useRef(false);
+  useEffect(() => {
+    if (!focusCare || !hydrated || !selectionReady || !state.incidentView || followedCare.current) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = gameViewportRef.current?.querySelector<HTMLElement>("[data-living-incidents]");
+      if (!panel) return;
+      followedCare.current = true;
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusCare, hydrated, selectionReady, state.incidentView, gameViewportRef]);
+
   if (cultureHome && (!hydrated || !selectionReady || selectionError)) {
     return <main className={styles.cultureDirectory} data-culture-selection>
       <section className={styles.directoryStatus} aria-busy={!selectionError}>
@@ -3272,6 +3288,12 @@ function KqGameSession({
             </button>
   </div>;
 
+  const careZoneId = zoneContext?.id ?? initialZoneId;
+  const careMember = state.campaign?.members.find(member => member.zoneId === careZoneId);
+  const careRunId = state.campaign ? careMember?.runId : remoteRunId ?? initialRunId;
+  const careZone = zoneContext ?? (careZoneId ? contextPlan?.zones.find(zone => zone.id === careZoneId) : undefined);
+  const hasZoneWater = individualLaunch && viewMode === "game" && !state.cultureDead
+    && state.stageIndex < 5 && !!careZoneId && !!careRunId && (!state.campaign || !!initialZoneId);
   const showRunVariety = Boolean(cycleView) || (state.campaign?.members.length ?? 1) === 1;
 
   return (
@@ -3294,6 +3316,21 @@ function KqGameSession({
         onReset={!isPlayerMode ? reset : undefined}
       />
 
+      {!cycleSceneOpen && !treatment && state.stageIndex < 5 && (
+        (state.care?.investigationVersion === 1 && state.care.problems.length > 0)
+        || state.incidentView?.observations.some(observation => observation.stage !== "controlled")
+        || (focusCare && state.incidentView)) &&
+        <KqCultureCarePanel compact initiallyExpanded={focusCare} state={state} request={remoteRequest} storage={careStorage} runId={remoteRunId}
+          disabled={cycleRefreshPaused || remoteAction !== null || careBusy || rolling}
+          onStateChange={setState} onBusyChange={setCareBusy}
+          onChooseCareSector={chooseCareSector} />}
+
+      {hasZoneWater && careRunId && careZoneId && !treatment && <KqCultureZoneWater key={`${careRunId}:${careZoneId}`}
+        target={{ runId: careRunId, zoneId: careZoneId, area: careZone ? careZone.width * careZone.height : undefined }}
+        label={contextZoneIdentity?.label ?? careZone?.name ?? "Cette zone"}
+        disabled={cycleRefreshPaused || remoteAction !== null || careBusy || rolling}
+        onManage={() => openCultureStation("irrigation")} />}
+
       {!cycleSceneOpen && <section className={styles.cycleWaiting} data-culture-waiting tabIndex={-1}>
         <div>
           <KqChapterHeading title={cycleDrying ? "Séchage en cours" : cycleHarvestReady ? "Récolte à organiser" : cycleDecisionAvailable ? "Dés disponibles" : diceWaiting ? diceWaiting.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles" : "Préparer la suite"} compact />
@@ -3315,9 +3352,10 @@ function KqGameSession({
             {cycleHarvestReady && <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused || remoteAction !== null} onClick={() => void applyGameAction("advance")}>Lancer la récolte</button>}
             {cycleView?.stage === "harvest" || cycleView?.stage === "maturation"
               ? <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("postHarvest")}>Séchoir et capacités</button>
-              : <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("irrigation")}>Irrigation &amp; nutrition</button>}
+              : !hasZoneWater ? <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("irrigation")}>Irrigation &amp; nutrition</button> : null}
           </div>
           <details className={styles.cycleQueue}><summary>Autres actions</summary><ul>
+            {hasZoneWater && cycleView?.stage !== "harvest" && cycleView?.stage !== "maturation" && <li><button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("irrigation")}>Nutrition et réglages</button></li>}
             <li><button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("equipment")}>Matériel de la zone</button></li>
             <li><button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation(cycleView?.stage === "harvest" || cycleView?.stage === "maturation" ? "irrigation" : "postHarvest")}>{cycleView?.stage === "harvest" || cycleView?.stage === "maturation" ? "Irrigation & nutrition" : "Séchoir et capacités"}</button></li>
           </ul></details>
@@ -3365,13 +3403,13 @@ function KqGameSession({
               width={768}
               height={768}
               sizes="(max-width: 760px) 100vw, 380px"
-              alt={situationArtwork.alt}
+              alt={state.care?.investigationVersion && situation.pest && state.phase !== "resolved" ? "" : situationArtwork.alt}
               priority={state.stageIndex === 0}
             />
           </div>
           <div className={styles.situationCopy}>
-            <h2>{situation.name}</h2>
-            <p>{situation.story}</p>
+            <h2>{state.care?.investigationVersion && situation.pest && state.phase !== "resolved" ? "Des traces sur le feuillage" : situation.name}</h2>
+            <p>{state.care?.investigationVersion && situation.pest && state.phase !== "resolved" ? "Quelque chose a changé sur tes plants. Ouvre Santé pour noter les signes et consulter l’encyclopédie." : situation.story}</p>
             <div className={styles.tags}>{situation.tags.map((tag) => <span key={tag}>{tag === "pest" ? state.care ? "Ravageur suivi dans le panneau de santé" : state.revealedPest ? `Ravageur : ${PEST_LABELS[state.revealedPest]}` : "Ravageur non identifié" : SITUATION_TAG_LABELS[tag] ?? tag}</span>)}</div>
           </div>
           <div className={styles.target}><small>Réussites requises</small><strong>{stageTarget}</strong></div>
@@ -3626,7 +3664,7 @@ function KqGameSession({
         }
         const target = state.campaign ? `Campagne · ${state.campaign.members.length} zone${state.campaign.members.length === 1 ? "" : "s"}` : [contextZoneLabel, state.varietyName].filter(Boolean).join(" · ");
         return <KqCardChoiceDialog card={card} copies={handStockKnown ? activeInventory[card.code] ?? 0 : null} xp={state.xp}
-          target={target} situation={`${getKqStageDisplayName(situation.stage)} · ${situation.name}`}
+          target={target} situation={`${getKqStageDisplayName(situation.stage)} · ${state.care?.investigationVersion && situation.pest && state.phase !== "resolved" ? "Des traces sur le feuillage" : situation.name}`}
           preview={cardPreview} blockedReason={blockedReason} teachingAssistance={teachingAssistance}
           confirming={remoteAction === "card"} notice={cardRecovery ? cardRecoveryMessage : remoteNotice}
           recovery={cardRecovery ? { checking: cardChecking, onCheck: () => void checkCardRecovery() } : undefined}

@@ -10,6 +10,7 @@ import { KqTerpeneCardDeck, KqTerpeneCardDialog } from './KqTerpeneCards';
 import { TERPENE_CARDS } from '@/lib/kanab-quest-terpene-cards';
 import { KqChapterHeading } from './KqChapterHeading';
 import { KqQuizzShowScene } from './KqQuizzShowScene';
+import { KqCareFieldGuide } from './KqCareFieldGuide';
 
 const HistoryTimeline = dynamic(() => import('./KqHistoryTimeline').then(module => module.KqHistoryTimeline), { ssr: false, loading: () => <p role="status">Ouverture de la frise historique…</p> });
 
@@ -180,6 +181,7 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId }: KqSchoolEncyclo
         </> : null}
         {view === "topic" && topic ? <>
           {topic.id !== 'terpenes' && topic.id !== 'history' ? <header className={styles.topicHeader}><h3>{topic.title}</h3><p>{topic.description}</p></header> : null}
+          {topic.id === 'health' || topic.id === 'cultivation' ? <KqCareFieldGuide /> : null}
           {topic.id === 'history' ? <><HistoryTimeline/><details className={styles.topicReading}><summary>Articles de synthèse</summary>{articleList(topicArticles, false, true)}</details></> : topic.id === 'terpenes' ? <><KqTerpeneCardDeck onOpen={(id, ids) => setTerpeneCard({ id, ids })}/><details className={styles.topicReading}><summary>Comprendre les arômes · {topicArticles.length} articles</summary>{articleList(topicArticles, false, true)}</details></> : <>
             {allTopicRecords.length ? <nav className={styles.topicNav} aria-label={`Explorer ${topic.title}`}><button type="button" aria-current={state.topicSection !== 'records' ? 'page' : undefined} onClick={() => setState(previous => ({ ...previous, topicSection: 'articles', returnTo: undefined }))}>Articles · {topicArticles.length}</button><button type="button" aria-current={state.topicSection === 'records' ? 'page' : undefined} onClick={() => setState(previous => ({ ...previous, topicSection: 'records', returnTo: undefined }))}>Fiches de référence · {allTopicRecords.length}</button></nav> : null}
             {state.topicSection !== 'records' || !allTopicRecords.length ? articleList(topicArticles, false, true) : <section className={styles.records}><h3 ref={recordHeading} tabIndex={-1}>Fiches de référence</h3><label className={styles.recordSearch} htmlFor={recordSearchId}>Rechercher une fiche<input id={recordSearchId} type="search" value={recordQuery} maxLength={100} onChange={event => setState(previous => ({ ...previous, recordQuery: event.target.value, recordPage: 1, returnTo: undefined }))}/></label><p className={styles.meta} role="status">{topicRecords.length} fiche{topicRecords.length > 1 ? "s" : ""}</p>{articleList(pageItems(topicRecords, recordPage), false, true)}{!topicRecords.length ? <p>Aucune fiche ne correspond à ce mot.</p> : null}{pagination(topicRecords.length, true)}</section>}

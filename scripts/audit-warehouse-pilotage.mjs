@@ -9,8 +9,9 @@ const baseline = process.argv.includes('--avant');
 const phase = baseline ? 'avant' : 'apres';
 const preview = process.argv.includes('--essayer');
 const shelf = process.argv.includes('--etagere');
+const cultureWater = process.argv.includes('--fiche-culture');
 const mixedWater = process.argv.includes('--arrosage-mixte');
-const quickWater = mixedWater || process.argv.includes('--arrosage-rapide');
+const quickWater = cultureWater || mixedWater || process.argv.includes('--arrosage-rapide');
 const irrigation = quickWater || shelf || process.argv.includes('--irrigation');
 const contextual = preview || irrigation || process.argv.includes('--contextuel');
 if (preview && baseline) throw new Error('Utilise --essayer avec la version actuelle de l’entrepôt.');
@@ -45,6 +46,35 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
     import {KqContextArc} from '/src/components/placard/KqContextArc';
     window.__arcFixture={createElement:createArcElement,createRoot:createArcRoot,flushSync:flushArc,KqContextArc};` : ''}
     const query=new URLSearchParams(location.search);`)
+  .replace("    const query=new URLSearchParams(location.search);", `
+    ${cultureWater ? `import {KqCultureOverview} from '/src/components/placard/KqCultureOverview';
+    import {KqCultureZoneWater} from '/src/components/placard/KqCultureZoneWater';
+    import {startKqGame} from '/src/lib/kanab-quest-game';
+    import {createKqCultureCycle} from '/src/lib/kanab-quest-culture-cycle';
+    import {getKqBuddieCultivationProfile} from '/src/lib/kanab-quest-buddie-cultivation';` : ''}
+    const query=new URLSearchParams(location.search);`)
+  .replace("    createRoot(document.getElementById('root')).render(<Fixture/>);", `
+    ${cultureWater ? `
+    function CultureFixture(){
+      const [selection,setSelection]=React.useState(null);
+      const [returned,setReturned]=React.useState(null);
+      const plan=window.__snapshot.state;
+      const runs=React.useMemo(()=>activeRuns.map(run=>{
+        const state=startKqGame(1,{varietyCode:run.buddieCode});
+        state.cultureCycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile(run.buddieCode,2),businessStartedAt:run.startedAt,plantedAt:Date.parse(run.startedAt)});
+        return {...run,state,burnReceipts:[],updatedAt:run.startedAt};
+      }),[]);
+      const zone=plan.zones.find(zone=>zone.id===selection?.zoneId);
+      return <main data-culture-audit style={{background:'#fff1d6',padding:12,borderRadius:8}}>
+        {selection && zone ? <><button type="button" onClick={()=>{setReturned(selection);setSelection(null)}}>Mes cultures</button>
+          <h1>{zone.name}</h1>
+          <KqCultureZoneWater target={{...selection,area:zone.width*zone.height}} label={zone.name} onManage={()=>{}} /></>
+          : <KqCultureOverview runs={runs} warehouse={plan} artwork={{}} serverNowMs={clock} onOpen={setSelection}
+            focusedRunId={returned?.runId} focusedZoneId={returned?.zoneId} focusedAction="culture" />}
+      </main>;
+    }` : ''}
+    createRoot(document.getElementById('root')).render(<${cultureWater ? 'CultureFixture' : 'Fixture'}/>);
+  `)
   .replace('render(<Fixture/>);', `render(${contextual} && ['manuel','irrigation'].includes(query.get('scenario'))
     ? <QuarterCharacterContext.Provider value={{gender:'female',skin:'copper',clothing:'berry'}}><Fixture/></QuarterCharacterContext.Provider> : <Fixture/>);`)
   .replace('    window.__closeCount=0;', `
@@ -506,7 +536,7 @@ try {
   });
   const widths = irrigation ? (process.env.KQ_WAREHOUSE_IRRIGATION_WIDTHS ?? (shelf ? '1440,390,320,844' : '1440,390,320')).split(',').map(Number) : [1440, 320];
   for (const width of widths) {
-    const mobile = width <= 390 || shelf && width === 844;
+    const mobile = width <= 390 || (shelf || cultureWater) && width === 844;
     const page = await browser.newPage();
     page.setDefaultTimeout(10000);
     await page.setViewport({width, height:width === 844 ? 390 : mobile?710:900, isMobile:mobile, hasTouch:mobile});
@@ -529,8 +559,8 @@ try {
         continue;
       }
       if (irrigation) {
-        const { checkIrrigationJourney, checkQuickWater } = await import('./lib/warehouse-irrigation-browser.mjs');
-        await (quickWater ? checkQuickWater : checkIrrigationJourney)({page, origin, output, width, measurements, checks, mixed: mixedWater});
+        const { checkIrrigationJourney, checkQuickWater, checkCultureZoneWater } = await import('./lib/warehouse-irrigation-browser.mjs');
+        await (cultureWater ? checkCultureZoneWater : quickWater ? checkQuickWater : checkIrrigationJourney)({page, origin, output, width, measurements, checks, mixed: mixedWater});
         continue;
       }
       if (contextual) {

@@ -30,7 +30,7 @@ export type KqCultureStory = {
 };
 
 const LABELS: Record<KqOutcome, string> = {
-  critical: "Réussite exceptionnelle", success: "Réussite", fragile: "Résultat fragile", failure: "Échec",
+  critical: "Réussite parfaite", success: "Réussite", fragile: "Résultat fragile", failure: "Échec",
 };
 const signed = (value: number) => `${value > 0 ? "+" : "−"}${Math.abs(value)}`;
 const points = (value: number) => `${Math.abs(value)} point${Math.abs(value) === 1 ? "" : "s"}`;

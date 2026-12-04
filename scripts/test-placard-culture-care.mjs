@@ -803,6 +803,103 @@ try {
       await reject(code+" remains incompatible with saline stress",()=>apply(distinctOwner,saline,
         forceInput(saline.state,code,firstCell),code),"kq_care_invalid_request");
     }
+    {
+      // Continue on top of the historical/production stock and workday SQL above.
+      // These two flower columns already exist in production via shared-campaign SQL.
+      await db.exec("ALTER TABLE kq_flowers ADD COLUMN cultivation_profile jsonb, ADD COLUMN terpene_report jsonb");
+      await db.exec(await migration("20261204000100_kq_incident_persistence.sql"));
+      const livingOwner = await player();
+      const wrongProduct = "CARE-ORIUS";
+      await query("INSERT INTO kq_warehouse_layouts VALUES($1,$2)", [livingOwner,{zones:[zone,{...zone,id:newZone}]}]);
+      await pack(livingOwner,wrongProduct,offers[wrongProduct].packPriceCents);
+      const sim = (day) => ({version:1,day,incidents:[],interventions:[],lastGeneratedId:0});
+      const living = {...sectorState,incidentVersion:1,incidentSimulation:sim(1),care:{...sectorState.care,investigationVersion:1,
+        problems:[{...sectorState.care.problems[0],code:"MITES", plants:[{...firstCell,slot:0,severity:2}]}]}};
+      const aRun = await seed(livingOwner,zone.id,living);
+      const bRun = await seed(livingOwner,newZone,{...living,care:{...living.care,problems:[]}});
+      const batch = (left,right,day) => [left,right].map(r=>({id:r.id,updatedAt:r.updated_at,simulation:sim(day)}));
+      const settle = (owner,entries) => scalar("SELECT rpc_kq_settle_incidents($1,$2)",[owner,JSON.stringify(entries)]);
+      await reject("refuse a malformed incident batch",()=>settle(livingOwner,null),"kq_incident_invalid_batch");
+      await reject("refuse duplicate run in incident batch",()=>settle(livingOwner,batch(aRun,aRun,2)),"kq_incident_invalid_batch");
+      check("an incomplete batch changes no rows",await settle(livingOwner,batch(aRun,bRun,2).slice(0,1)),false);
+      check("cannot advance another player’s incidents",await settle(openingOwner,batch(aRun,bRun,2)),false);
+      check("two independent new runs advance atomically",await settle(livingOwner,batch(aRun,bRun,2)),true);
+      check("a stale batch cannot be replayed",await settle(livingOwner,batch(aRun,bRun,3)),false);
+      const aNow=await runRow(aRun.id), bNow=await runRow(bRun.id);
+      check("both incident states store exactly one advance",[aNow.state.incidentSimulation.day,bNow.state.incidentSimulation.day],[2,2]);
+      check("same incident slice is accepted without changing the revision",await settle(livingOwner,batch(aNow,bNow,2)),true);
+      check("identical incident slice preserves revision",(await runRow(aNow.id)).updated_at,aNow.updated_at);
+      const inspect = (owner,run,simulation) => scalar("SELECT rpc_kq_record_incident_action($1,$2,$3,$4)",
+        [owner,run.id,run.updated_at,JSON.stringify(simulation)]);
+      const observed={...sim(2),lastGeneratedId:3};
+      check("inspection cannot access another owner’s run",await inspect(openingOwner,aNow,observed),false);
+      await reject("inspection does not advance calendar",()=>inspect(livingOwner,aNow,sim(3)),"kq_incident_invalid_simulation");
+      check("inspection only changes current run",await inspect(livingOwner,aNow,observed),true);
+      check("stale inspection cannot overwrite another action",await inspect(livingOwner,aNow,sim(2)),false);
+      const inspected=await runRow(aNow.id);
+      check("inspection stores the new slice without touching unrelated state",
+        inspected.state,{...aNow.state,incidentSimulation:observed});
+      const next = applyKqCareProduct(inspected.state,wrongProduct,firstCell), careKey=randomUUID();
+      check("a wrong materially possible product reaches the stock wrapper",next.care.applications.at(-1)?.productCode,wrongProduct);
+      const care = (simulation) => scalar("SELECT rpc_kq_apply_incident_care($1,$2,$3,$4,$5,$6,$7,NULL)",
+         [livingOwner,inspected.id,wrongProduct,careKey,inspected.updated_at,JSON.stringify(next),JSON.stringify(simulation)]);
+      const before = reserve(await health(livingOwner,inspected.id),wrongProduct).quantity;
+      const beforeWork = await scalar("SELECT COALESCE((SELECT hours FROM fixture_work WHERE user_id=$1),0)::float",[livingOwner]);
+      await reject("invalid incident update rolls back dose and receipt",()=>care(sim(-1)),"kq_incident_invalid_simulation");
+      check("rollback preserved stock, work, receipt and incident state",
+        [reserve(await health(livingOwner,inspected.id),wrongProduct).quantity,
+         await scalar("SELECT COALESCE((SELECT hours FROM fixture_work WHERE user_id=$1),0)::float",[livingOwner]),
+         await scalar("SELECT count(*)::int FROM kq_care_interventions WHERE user_id=$1 AND request_key=$2",[livingOwner,careKey]),
+         (await runRow(inspected.id)).state.incidentSimulation],
+        [before,beforeWork,0,observed]);
+      const newSim={...observed,interventions:[{id:careKey,action:wrongProduct,effect:"pending"}]};
+      const [action1,action2]=await Promise.all([care(newSim),care(newSim)]);
+      check("two equivalent requests consume exactly one unit and persist this zone’s symptom intervention",
+        [action1.replayed,action2.replayed,reserve(action1,wrongProduct).quantity,action1.state.incidentSimulation,
+         (await runRow(bNow.id)).state.incidentSimulation], [false,true,before-1,newSim,sim(2)]);
+      check("a later receipt replay returns the persisted simulation without spending again",
+        [(await care(sim(99))).state.incidentSimulation,reserve(await health(livingOwner,inspected.id),wrongProduct).quantity],
+        [newSim,before-1]);
+      const lateOwner=await player();
+      await query("INSERT INTO kq_warehouse_layouts VALUES($1,$2)",[lateOwner,{zones:[zone]}]);
+      await pack(lateOwner,wrongProduct,offers[wrongProduct].packPriceCents);
+      const lateRun=await seed(lateOwner,zone.id,{...living,stageIndex:4});
+      const lateNext=applyKqCareProduct(lateRun.state,wrongProduct,firstCell);
+      const lateKey=randomUUID(), lateSim={...sim(1),interventions:[{id:lateKey,action:wrongProduct,effect:"pending"}]};
+      const lateReceipt=await scalar("SELECT rpc_kq_apply_incident_care($1,$2,$3,$4,$5,$6,$7,NULL)",
+         [lateOwner,lateRun.id,wrongProduct,lateKey,lateRun.updated_at,JSON.stringify(lateNext),JSON.stringify(lateSim)]);
+      check("new incidents accept a feasible choice at the harvest stage where legacy PBI was blocked",
+        [lateReceipt.replayed,lateReceipt.state.incidentSimulation,reserve(lateReceipt,wrongProduct).quantity],
+        [false,lateSim,offers[wrongProduct].chargesPerPack-1]);
+      const oldOwner=await player();
+      await query("INSERT INTO kq_warehouse_layouts VALUES($1,$2)",[oldOwner,{zones:[zone]}]);
+      await pack(oldOwner,wrongProduct,offers[wrongProduct].packPriceCents);
+      const oldRun=await seed(oldOwner,zone.id,{...sectorState,stageIndex:4,
+        care:{...sectorState.care,problems:[{...living.care.problems[0],code:"THRIPS"}]}});
+      const oldNext={...oldRun.state,care:{...oldRun.state.care,applications:lateNext.care.applications,
+        interventions:lateNext.care.interventions,history:lateNext.care.history}};
+      await reject("previous cultures keep their historical late-PBI guard",
+        ()=>apply(oldOwner,oldRun,oldNext,wrongProduct),"kq_care_invalid_request");
+      const { getKqBuddieCultivationProfile } = await vite.ssrLoadModule("/src/lib/kanab-quest-buddie-cultivation.ts");
+      const { getKqTerpeneReport } = await vite.ssrLoadModule("/src/lib/kanab-quest-care.ts");
+      const harvestOwner=await player(), baseHarvest=startKqGame(31,{varietyCode:"HH2026-002"});
+      const cultivationProfile=getKqBuddieCultivationProfile(baseHarvest.varietyCode,2);
+      const harvestRun=await createRun(harvestOwner,{...baseHarvest,cultivationProfile,incidentVersion:1,incidentSimulation:sim(4)});
+      const mature={...harvestRun.state,phase:"complete",care:{...harvestRun.state.care,terpenes:41}};
+      const picked=await update(harvestRun,mature,flower(mature,{...stats,cannabinoids:mature.care.cannabinoidExpression}));
+      check("a harvested opted-in flower stores its exact final terpene report",
+        [picked.flower.cultivation_profile,picked.flower.terpene_report],
+        [cultivationProfile,getKqTerpeneReport(mature)]);
+      const legacyHarvest=await createRun(harvestOwner,{...baseHarvest,cultivationProfile});
+      const legacyMature={...legacyHarvest.state,phase:"complete"};
+      const legacyPicked=await update(legacyHarvest,legacyMature,
+        flower(legacyMature,{...stats,cannabinoids:legacyMature.care.cannabinoidExpression}));
+      check("an old run never gains an invented terpene receipt",legacyPicked.flower.terpene_report,null);
+      for (const role of ["anon","authenticated"]) for (const signature of [
+        "rpc_kq_settle_incidents(uuid,jsonb)","rpc_kq_apply_incident_care(uuid,uuid,text,uuid,timestamptz,jsonb,jsonb,integer)",
+        "rpc_kq_record_incident_action(uuid,uuid,timestamptz,jsonb)",
+      ]) check(role+" cannot call "+signature,await scalar("SELECT has_function_privilege($1,$2,$3)",[role,signature,"EXECUTE"]),false);
+    }
   }
   console.log(JSON.stringify({result:"passed",checks:checks.length,details:checks,engine:"PGlite isolated PostgreSQL",concurrency:"Retry calls submitted together; PGlite serializes on one connection. CAS and row/advisory locks are explicitly verified."},null,2));
 } catch(error) {

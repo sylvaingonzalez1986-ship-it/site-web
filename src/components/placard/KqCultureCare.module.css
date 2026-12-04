@@ -258,3 +258,44 @@
 
 .sectionTabs > button { display: flex; align-items: center; justify-content: center; gap: .3rem; flex-wrap: wrap; }
 .reserveToggle b { display: flex; align-items: center; gap: .4rem; }
+
+.guideSearch {
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  margin:.25rem 0 .65rem;
+  padding:.42rem .62rem;
+  border:1px solid currentColor;
+  border-radius:.4rem;
+  font:inherit;
+}
+
+.guideEntries {
+  display:grid;
+  min-width:0;
+  gap:.35rem;
+}
+
+.livingIncidents {
+  display: grid;
+  gap: .6rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.livingIncidents h3, .livingIncidents h4, .livingIncidents p { margin: 0; }
+.livingIncidents ul { padding-inline-start: 1.15rem; margin-block: .25rem; }
+.livingIncidents .actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.livingIncidents button { min-height: 44px; max-width: 100%; }
+.panel .livingIncidents .basicCare {
+  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  border: var(--game-control-border-width, 2px) solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
+}
+.panel .livingIncidents .basicCare[data-incident-inspect],
+.panel .livingIncidents .basicCare:hover:not(:disabled) {
+  --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+}

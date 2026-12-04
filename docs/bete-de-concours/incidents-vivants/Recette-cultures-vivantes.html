@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L’Arène · Cultures vivantes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f0dc;color:#14352c;font:1rem/1.5 system-ui,sans-serif}
+main{width:min(100% - 2rem,58rem);margin:2rem auto 3rem}h1{font-size:clamp(2rem,6vw,3.8rem);line-height:1.04;margin:.25rem 0 1rem}
+h2{font-size:1.27rem}.status{border-left:.3rem solid #a85824;padding:.5rem .85rem;background:#fff7e2}.scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.8rem;margin:1.3rem 0}
+article{min-width:0;background:#fffdf3;border:1px solid #9fa998;border-radius:.65rem;padding:1rem}article:first-child{border-top:.4rem solid #286754}article:not(:first-child){border-top:.4rem solid #be7447}
+h3,p,dl{margin:.25rem 0 .75rem}.grams{font-weight:850;font-size:2rem}dt{font-weight:700}dd{margin:0 0 .35rem}ul{padding-inline-start:1.2rem}a{color:#145c52}
+</style>
+<main>
+<p><strong>L’Arène · Rapport de recette</strong></p>
+<h1>Le même foyer, trois décisions</h1>
+<p>Trois cultures fictives. Même foyer initial sur la zone A, même soin, même jet <strong>Réussite parfaite</strong>. On change uniquement le délai d’intervention. L’horloge de cette comparaison est contrôlée.</p>
+<div class="scores">
+<article><h3>Agir dès les premiers signes</h3><p>Jour 0 après l’apparition</p><p class="grams">179,7 g</p><dl><dt>Note de qualité de la zone A</dt><dd>20 points</dd><dt>Zones touchées sur 3</dt><dd>1 : le foyer initial</dd></dl></article>
+<article><h3>Attendre qu’il s’installe</h3><p>Jour 3 après l’apparition</p><p class="grams">143,8 g</p><dl><dt>Note de qualité de la zone A</dt><dd>10 points</dd><dt>Zones touchées sur 3</dt><dd>2, dont une voisine</dd></dl></article>
+<article><h3>Intervenir tard</h3><p>Jour 5 après l’apparition</p><p class="grams">136,6 g</p><dl><dt>Note de qualité de la zone A</dt><dd>8 points</dd><dt>Zones touchées sur 3</dt><dd>3, dont deux voisines</dd></dl></article>
+</div>
+<p>Les grammes et la note ci-dessus concernent uniquement la zone A, au jour 8 après l’apparition. Ce sont les résultats du calcul de récolte du jeu sur les données du test, pas des prédictions de culture réelle.</p>
+<h2>Ce qu’un joueur voit</h2>
+<p>Un signe à examiner, sa case, depuis quand il est visible et comment il évolue. L’inspection ajoute un indice. Le guide aide à départager plusieurs causes, et c’est le joueur qui choisit le soin dans sa réserve. La dose est annoncée avant confirmation.</p>
+<p>Un mauvais soin ne devient pas efficace grâce aux dés. Une action tardive peut encore empêcher une contamination suivante dans certains cas, mais ne rend jamais les grammes perdus.</p>
+<h2>Ce qui a été vérifié</h2>
+<ul><li>184 tests ciblés sur le moteur, ses sauvegardes, la récolte et l’ancien régime.</li>
+<li>395 assertions de recette SQL sur PostgreSQL embarqué, dont dépense unique, annulation atomique si erreur, protection entre joueurs et reçu de terpènes.</li>
+<li>Composants réels audités dans Chromium, toucher émulé à 320 et 390 px en portrait et à 844 × 390 en paysage, souris à 1280 × 900. Le serveur du test navigateur est simulé.</li></ul>
+<p>Il reste à faire le même trajet depuis un vrai semis sur Supabase de recette, à deux onglets. La taille libre n’a pas de nouveau parcours dans ce lot; l’effeuillage existant est relié. L’apport via la centrale est pris en compte au bilan.</p>
+<h2>Sources des indices</h2>
+<p><a href="https://ipm.ucanr.edu/home-and-landscape/spider-mites/">UC IPM · tétranyques, cultures de jardin</a>,
+<a href="https://ipm.ucanr.edu/home-and-landscape/thrips/">UC IPM · thrips, cultures de jardin</a>,
+<a href="https://content.ces.ncsu.edu/cannabis-aphid-in-industrial-hemp">NC State Extension · puceron du chanvre</a>,
+<a href="https://www.mdpi.com/2076-3417/9/20/4432">Cockson et al. · symptômes de carences du chanvre</a>.
+Les délais, coefficients et conséquences chiffrées sont fictifs.</p>
+<p class="status"><strong>Statut :</strong> code et migration en recette locale. Ni publication sur master, ni migration appliquée en production. Les cas historiques ne sont pas recalculés.</p>
+</main>
+</html>

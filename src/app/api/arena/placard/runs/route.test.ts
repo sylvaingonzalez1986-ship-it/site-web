@@ -63,6 +63,21 @@ describe("POST /api/arena/placard/runs", () => {
     expect(getKqPlayerRunsSnapshot).toHaveBeenCalledWith(customerId, {});
   });
 
+  it("returns only navigation context for the signed-in owner's village", async () => {
+    const runId = "11111111-1111-4111-8111-111111111111";
+    getKqPlayerRunsSnapshot.mockResolvedValue({
+      serverNow: "2026-12-04T10:00:00Z",
+      activeRuns: [{ runId, state: { phase: "prepare", stageIndex: 1,
+        incidentSimulation: { hiddenCause: "hidden" },
+        incidentView: { observations: [{ stage: "early" }], pendingSectors: [] },
+      } }],
+    });
+    const response = await GET(new Request("http://localhost/api/arena/placard/runs?resume=1&userId=foreign"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ cultureActivity: { kind: "inspect", runId } });
+    expect(getKqPlayerRunsSnapshot).toHaveBeenCalledWith(customerId, {});
+  });
+
   it("requires authentication before parsing or mutating", async () => {
     getCurrentCustomerSessionByBackend.mockResolvedValue(null);
     expect((await POST(request({}))).status).toBe(401);

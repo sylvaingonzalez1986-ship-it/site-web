@@ -1,5 +1,9 @@
 import "server-only";
+import { kqLivingIncidentsEnabled } from "@/lib/kanab-quest-incident-release";
 import { createHash } from "node:crypto";
+import { publicKqIncidentRun, kqDay } from "@/lib/kanab-quest-incident-run";
+import { createKqIncidentState } from "@/lib/kanab-quest-incidents";
+import { kqQueueRunCare, settleKqIncidents } from "./kanab-quest-incidents-backend";
 import { settleKqStaffIfAvailable } from "./kanab-quest-staff-backend";
 import type { KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
 import { createKqFlowerTrimReader } from "@/lib/kanab-quest-flower-trim";
@@ -1011,7 +1015,7 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
     if (replay.data) {
       const state = parseKqGameSave(encodeKqSave(replay.data.run?.state));
       if (!state) throw new Error("[supabase:zone-run-receipt] État de culture invalide.");
-      return { ...mapKqStartRunResult(replay.data), state, buddieRotation: await getKqPlayerBuddieRotation(ownerId) };
+      return { ...mapKqStartRunResult(replay.data), state: publicKqIncidentRun(state), buddieRotation: await getKqPlayerBuddieRotation(ownerId) };
     }
   }
   if ((input.campaign || input.zoneId !== undefined) && input.deckCodes.some(code => !KQ_ACTIVE_CARDS.some(card => card.code === code && card.category !== "pbi"))) {
@@ -1083,8 +1087,12 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
     .map(([code]) => code);
   const seed = crypto.getRandomValues(new Uint32Array(1))[0] % 100000;
   const cultivationProfile = getKqBuddieCultivationProfile(input.buddieCode, 2);
-  const plantedAt = Date.now();
+  const livingIncidents = Boolean(intention && warehouse?.version === 2 && kqLivingIncidentsEnabled(process.env.KQ_LIVING_INCIDENTS, process.env.VERCEL_ENV));
+  const plantedAt = livingIncidents ? Date.parse(business.serverNow) || Date.now() : Date.now();
   const state = startKqGame(seed, {
+    // Opt in only at the creation of a single run; shared campaigns keep
+    // their historic care until zone-local results can be persisted by the RPC.
+    careInvestigations: livingIncidents || !!intention && process.env.KQ_CARE_INVESTIGATIONS === "1",
     ...(warehouse ? { warehouse } : {}),
     cultivationProfile,
     cultureCycle: createKqCultureCycle({ profile: cultivationProfile, businessStartedAt: business.startedAt, plantedAt }),
@@ -1104,6 +1112,14 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
     productionUnits: equipmentShop.productionUnits,
     energyMode: input.energyMode ?? "balanced",
   });
+  if (livingIncidents) {
+    state.incidentVersion = 1;
+    state.incidentSimulation = { ...createKqIncidentState(kqDay(business.startedAt, plantedAt)),
+      seedKey: crypto.getRandomValues(new Uint32Array(1))[0] };
+    // The scenario and the secret daily incident are independent. Do not retain
+    // the first pre-opt-in observation from startKqGame.
+    if (state.care) state.care = { ...state.care, problems: [], history: state.care.history.filter(e => e.kind !== "observation") };
+  }
   if (equipmentShop.strength === "green-thumb") state.effectNotices = [...(state.effectNotices ?? []), "Main Verte : +2 XP pour cette culture."];
   if (input.expectedEnergyCents !== undefined && input.expectedEnergyCents !== state.energy?.totalCents) throw new Error("L’installation a changé. Actualise le devis électrique avant de lancer.");
   const result = await supabase.rpc(intention ? "rpc_kq_start_zone_run" : "rpc_kq_start_run_with_heritage", {
@@ -1159,7 +1175,7 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
   const persistedState = parseKqGameSave(encodeKqSave(result.data?.run?.state));
   if (!persistedState) throw new Error("[supabase:rpc_kq_start_run] État de culture persisté invalide.");
   return {
-    ...mapKqStartRunResult(result.data), state: persistedState,
+    ...mapKqStartRunResult(result.data), state: publicKqIncidentRun(persistedState),
     buddieRotation: intention ? await getKqPlayerBuddieRotation(ownerId)
       : { ...buddieRotation, recentBuddieCodes: recordKqBuddieUse(input.buddieCode, buddieRotation.recentBuddieCodes) },
   };
@@ -1221,7 +1237,7 @@ async function readKqPlayerRuns(ownerId: string, selection?: KqRunSelection) {
     runId: String(run.id),
     zoneId: state.warehouse?.version === 2 ? state.warehouse.zoneId : null,
     buddieCode: state.varietyCode,
-    state,
+    state: publicKqIncidentRun(state),
     startedAt: String(run.started_at),
     updatedAt: String(run.updated_at),
     burnReceipts: (receiptsResult.data ?? []).filter(receipt => receipt.run_id === run.id).map((receipt) => ({
@@ -1255,6 +1271,7 @@ export async function getKqPlayerRunsSnapshot(ownerId: string, selection: KqRunS
   if (!/^[0-9a-f-]{36}$/i.test(ownerId)) throw new Error("Compte Kanab Quest invalide.");
   const clock = await settleKqCultureCycles(ownerId);
   await settleKqStaffIfAvailable(ownerId);
+  await settleKqIncidents(ownerId, clock);
   return { ...await readKqPlayerRunsSnapshot(ownerId, selection), ...clock };
 }
 
@@ -1540,9 +1557,10 @@ export function mapKqChallengeClaimKeys(rows: unknown) {
 
 export async function getKqPlayerCoreSnapshot(ownerId: string, selection: KqRunSelection = {}) {
   if (!/^[0-9a-f-]{36}$/i.test(ownerId)) throw new Error("Compte Kanab Quest invalide.");
-  await settleKqCultureCycles(ownerId);
+  const clock = await settleKqCultureCycles(ownerId);
   // Complete staff work before parallel readers observe culture and balances.
   const staff = await settleKqStaffIfAvailable(ownerId);
+  await settleKqIncidents(ownerId, clock);
   const trim = createKqFlowerTrimReader(staff);
   const supabase = createSupabaseServiceClient();
   const [result, queueResult, claimsResult, runs, storage] = await Promise.all([
@@ -2627,7 +2645,7 @@ export function mapKqCardBurnResult(data: unknown) {
     throw new Error("Reçu de carte Supabase invalide.");
   }
   return {
-    state: payload.state as KqGameState,
+    state: publicKqIncidentRun(payload.state as KqGameState),
     burnReceipt: {
       id: String(receipt.id),
       cardInstanceId: String(receipt.card_instance_id),
@@ -2739,6 +2757,7 @@ export async function applyKqPlayerRunAction(
   if (options?.workChoice !== undefined && (action !== "roll" || !isKqCultureWorkChoice(options.workChoice))) throw new Error("culture_work_changed");
   const clock = await settleKqCultureCycles(ownerId);
   await settleKqStaffIfAvailable(ownerId);
+  await settleKqIncidents(ownerId, clock);
   const supabase = createSupabaseServiceClient();
   const runResult = await supabase.from("kq_runs").select("state,status,updated_at")
     .eq("id", runId).eq("user_id", ownerId).maybeSingle();
@@ -2759,12 +2778,12 @@ export async function applyKqPlayerRunAction(
       zoneId: state.campaign?.members.find(member => member.runId === entry.run_id)?.zoneId ?? null,
       status: String(entry.status), createdAt: String(entry.created_at) }));
     const leaderFlower = persistedFlowers.find(entry => entry.runId === runId);
-    return { state, ...(state.campaign ? { persistedFlowers } : {}), persistedFlower: leaderFlower
+    return { state: publicKqIncidentRun(state), ...(state.campaign ? { persistedFlowers } : {}), persistedFlower: leaderFlower
       ? { id: leaderFlower.id, status: leaderFlower.status, createdAt: leaderFlower.createdAt } : null, replayed: true };
   }
   if (runResult.data.status !== "active") throw new Error("Culture active introuvable.");
   // A retry of a confirmed stage must not roll or spend another half-hour.
-  if (action === "roll" && state.phase !== "prepare") return { state, persistedFlower: null, replayed: true };
+  if (action === "roll" && state.phase !== "prepare") return { state: publicKqIncidentRun(state), persistedFlower: null, replayed: true };
   const now = Date.parse(clock.serverNow);
   assertKqCultureCycleAction(state, action, now);
   const warehouseSecurity = action === "resolve" && state.phase === "rolled" && state.warehouse && getKqSituation(state).incident === "crop-theft"
@@ -2778,6 +2797,24 @@ export async function applyKqPlayerRunAction(
       : irrigation ? assessKqIrrigation(state, irrigation) : state
     : state;
   const nextState = recordKqCultureCycleAction(state, applyKqRunAction(assessed, action, { ...options, warehouseSecurity }), action, now);
+  if (action === "resolve" && nextState.incidentSimulation) {
+    const zone = state.warehouse?.zoneId;
+    const before = zone ? state.warehousePreparations?.[zone]?.assessedNutritionAt : undefined;
+    const after = zone ? assessed.warehousePreparations?.[zone]?.assessedNutritionAt : undefined;
+    const sample = state.cultureCycle?.events[state.stageIndex]?.irrigation;
+    if (after && after !== before && sample?.lastNutritionProduct) {
+      nextState.incidentSimulation = kqQueueRunCare(nextState,
+        sample.lastNutritionProduct === "WAREHOUSE-NUTRITION-SUPPLEMENT" ? "nutrition-supplement" : "CARE-ORGANIC-FEED",
+        "nutrition:" + after) ?? nextState.incidentSimulation;
+    }
+    const roll = nextState.lastOutcome;
+    if (state.playedThisStage.includes("BOTTE-029")) {
+      nextState.incidentSimulation = kqQueueRunCare(nextState, "defoliate", "card:" + state.stageIndex) ?? nextState.incidentSimulation;
+    }
+    if (roll) nextState.incidentSimulation = { ...nextState.incidentSimulation,
+      interventions: nextState.incidentSimulation.interventions.map(entry =>
+        entry.effect === "pending" && !entry.roll ? { ...entry, roll } : entry) };
+  }
   const flower = nextState.phase === "complete" && !isKqCultureDead(nextState) ? createKqFlower(nextState) : null;
   const flowerPayload = (memberState: KqGameState, memberFlower: KqFlowerCard | null) => memberFlower ? {
     varietyCode: memberState.varietyCode, varietyName: memberFlower.variety, quality: memberState.quality,
@@ -2836,7 +2873,7 @@ export async function applyKqPlayerRunAction(
   const persistedFlower = payload.flower && typeof payload.flower === "object"
     ? payload.flower as Record<string, unknown> : null;
   return {
-    state: payload.state as KqGameState,
+    state: publicKqIncidentRun(payload.state as KqGameState),
     ...(isKqCultureWorkQuote(payload.cultureWork) ? { cultureWork: payload.cultureWork } : {}),
     ...(payload.replayed === true ? { replayed: true } : {}),
     ...(Array.isArray(payload.flowers) ? { persistedFlowers: payload.flowers.map((entry: Record<string, unknown>) => ({

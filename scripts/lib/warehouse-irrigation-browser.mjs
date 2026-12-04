@@ -374,3 +374,77 @@ export async function checkQuickWater({ page, origin, output, width, checks, mea
     measurements.push({ width, browser: await page.browser().version(), tankBefore: 60, tankAfter: 54 });
   } finally { await db.close(); }
 }
+
+export async function checkCultureZoneWater({ page, origin, output, width, checks, measurements }) {
+  const { db, owners, request } = await connectCareRegister(page, { network: true });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.setDefaultTimeout(45000);
+  const scenario = "cuve-pleine";
+  const url = `${origin}/?compact&scenario=${scenario}`;
+  const panel = "[data-culture-zone-water]";
+  const button = async (label, area = "main") => {
+    const handle = await page.waitForFunction((text, root) => [...document.querySelectorAll(root+" button")]
+      .find(node => node.textContent.trim() === text && !node.disabled && node.getClientRects().length), {}, label, area);
+    const el = handle.asElement();
+    if (page.viewport().hasTouch) await el.tap(); else await el.click();
+    await handle.dispose();
+  };
+  const action = async (selector) => {
+    await page.waitForSelector(selector, { visible: true });
+    if (page.viewport().hasTouch) await page.tap(selector); else await page.click(selector);
+  };
+  try {
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll("[data-culture-overview-run]").length === 2);
+    await page.waitForFunction(() => !document.body.innerText.includes("Soins à vérifier"));
+    const owner = owners.get(scenario); assert.ok(owner);
+    // One healthy crop and one thirsty crop. Real geometry and real care RPC in an isolated database.
+    await db.query("UPDATE kq_runs SET warehouse_water_percent=CASE WHEN warehouse_zone_id='est' THEN 50 ELSE 80 END, warehouse_water_at=now() WHERE user_id=$1", [owner]);
+    const links = await db.query(`INSERT INTO kq_warehouse_irrigation_links(user_id,zone_id,station_id,line_units,geometry,connected)
+      SELECT user_id,z->>'id','centrale',kq_irrigation_line_units(z),kq_irrigation_geometry(state,z->>'id','centrale'),true
+      FROM kq_warehouse_layouts CROSS JOIN LATERAL jsonb_array_elements(state->'zones') z
+      WHERE user_id=$1 AND z->>'id'='est' RETURNING zone_id`, [owner]);
+    assert.deepEqual(links.rows, [{zone_id:"est"}]);
+    await db.query("INSERT INTO kq_warehouse_irrigation_tanks VALUES($1,'centrale','water',NULL,60,ARRAY['est'])", [owner]);
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.waitForFunction(() => document.querySelector('[data-zone="est"]')?.innerText.includes("Arrosage conseillé"));
+    assert(!(await page.$eval('[data-zone="starter"]', node=>node.innerText.includes("Arrosage conseillé"))));
+    assert(await page.$eval('[data-zone="starter"]', node=>node.innerText.includes("Prochain lancer dans")));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.screenshot({path:resolve(output,`mes-cultures-${width}.png`)});
+    await action('[data-zone="starter"] [data-culture-open]');
+    await page.waitForSelector(`${panel}[data-state="quiet"]`);
+    assert(!await page.$(`${panel} button`));
+    await button("Mes cultures");
+    await page.waitForFunction(()=>document.activeElement?.closest('[data-zone="starter"]')?.hasAttribute("data-culture-overview-run"));
+    if (!await page.$eval('[aria-controls$="-plan"]', el => el.getAttribute("aria-expanded") === "true")) await button("Plan");
+    await action('[data-culture-plan-zone="est"]');
+    await page.waitForSelector(`${panel}[data-culture-zone-water="est"][data-state="ready"]`);
+    await button("Arroser via la centrale",panel);
+    assert.match(await page.$eval("[data-zone-water-confirm]", el => el.textContent), /Culture est uniquement.*6 L de la cuve/);
+    assert.equal((await db.query("SELECT count(*)::int count FROM kq_warehouse_irrigation_cycles WHERE user_id=$1",[owner])).rows[0].count,0);
+    await button("Confirmer l’arrosage",panel);
+    await page.waitForSelector('[data-water-result="success"]');
+    assert.deepEqual((await db.query("SELECT zone_id FROM kq_warehouse_irrigation_cycles WHERE user_id=$1",[owner])).rows,[{zone_id:"est"}]);
+    await page.waitForFunction(()=>!Array.from(document.querySelectorAll('[data-culture-zone-water] button')).some(b=>b.textContent.includes("Arroser via")));
+    // Wait for settlement rather than deriving or simulating the actual water volume on the client.
+    await page.waitForFunction(()=>document.querySelector('[data-culture-zone-water]')?.getAttribute("data-state")==="quiet",{timeout:35000});
+    const settled=await request(scenario,null);
+    assert.deepEqual(settled.body.network.history.filter(item=>item.kind==="distributed").map(item=>[item.zoneId,item.waterLitres]),[["est",6]]);
+    assert.equal(settled.body.network.stations[0].remainingLitres,54);
+    await db.query("UPDATE kq_runs SET warehouse_water_percent=50, warehouse_water_at=now() WHERE user_id=$1 AND warehouse_zone_id='starter'",[owner]);
+    await button("Mes cultures");
+    await action('[data-zone="starter"] [data-culture-open]');
+    await button("Arroser à la main",panel);
+    assert.match(await page.$eval("[data-zone-water-confirm]", el => el.textContent), /Culture ouest uniquement.*travail en jeu/);
+    await button("Confirmer l’arrosage",panel);
+    await page.waitForSelector('[data-water-result="success"]');
+    const manual=await request(scenario,null);
+    assert.deepEqual(manual.body.missions.map(item=>[item.kind,item.zoneId]),[["water","starter"]]);
+    assert.equal(manual.body.network.stations[0].remainingLitres,54);
+    assert.deepEqual(errors,[]);
+    checks.push({name:"Liste et plan, zone calme sans bouton, centrale et manuel sur les zones exactes, résultat dans la fiche",width,result:"ok",db:"PGlite"});
+    measurements.push({width,tankBefore:60,tankAfter:54,centralZone:"est",manualZone:"starter"});
+  } finally { await db.close(); }
+}

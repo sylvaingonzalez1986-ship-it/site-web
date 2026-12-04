@@ -37,7 +37,8 @@ describe("aperçu d’un lot", () => {
     expect(html).toContain("Arrosage en cours");
     expect(html).toContain("Apport nutritif à prévoir");
     expect(html).not.toContain("Arrosage conseillé");
-    expect(html).toContain("Piloter les soins");
+    expect(html).toContain("Nutrition et réglages");
+    expect(html).toContain("Ouvrir la zone · ACDC");
   });
 
   it("garde le lot consultable si le suivi des soins et l’heure serveur sont indisponibles", () => {
@@ -47,6 +48,16 @@ describe("aperçu d’un lot", () => {
     expect(html).toContain("Suivre la culture · ACDC");
     expect(html).toContain("Dés pas encore disponibles");
     expect(html).not.toContain("(temps réel)");
+  });
+  it("distingue une zone calme d’un suivi non chargé", () => {
+    readCare.mockReturnValue({ state: {
+      needs: [{ zoneId, runId, status: "good" }], missions: [], programs: [], serverNow: startedAt,
+    } });
+    expect(renderOverview()).toContain("Rien à faire côté arrosage");
+    readCare.mockReturnValue({ state: null });
+    const waiting = renderOverview();
+    expect(waiting).toContain("Soins à vérifier");
+    expect(waiting).not.toContain("Rien à faire côté arrosage");
   });
   it("ne propose le lancer qu’après confirmation de la disponibilité", () => {
     readCare.mockReturnValue({ state: null });

@@ -1,3 +1,4 @@
+import { isKqIncidentSimulation } from "./kanab-quest-incident-run";
 import { isKqEnergyQuoteValid } from "@/lib/kanab-quest-energy";
 import { isKqCultureCycle } from "./kanab-quest-culture-cycle";
 import { KQ_RETIRED_SUBSTRATE_CODES, isKqRetiredSubstrate, getKqHandCodes, getKqStateHeritage, getKqBuildingHarvestLosses, getKqBuildingLossAverage, getKqBuildingIncidentLosses, getKqTheftLoss, getKqTheftZones, KQ_CARDS, KQ_HAND_SIZE, KQ_HERITAGE_RESERVE_SIZE, KQ_SITUATIONS, KQ_STAGES, type KqGameState, type KqSharedEquipmentRunProfile } from "@/lib/kanab-quest-game";
@@ -35,6 +36,8 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
     const state = envelope.payload;
     if (state.warehouse !== undefined && !isKqWarehouseRunSnapshot(state.warehouse)) return null;
     if (state.cultureCycle !== undefined && !isKqCultureCycle(state.cultureCycle)) return null;
+    if (state.incidentVersion !== undefined && state.incidentVersion !== 1) return null;
+    if (state.incidentSimulation !== undefined && (state.incidentVersion !== 1 || !isKqIncidentSimulation(state.incidentSimulation))) return null;
     const warehouse = isKqWarehouseRunSnapshot(state.warehouse) ? state.warehouse : undefined;
     if (warehouse && (warehouse.activeAreaM2 <= 0 || !isRecord(state.equipment)
       || !Array.isArray(state.equipment.codes) || state.equipment.codes.length !== 0

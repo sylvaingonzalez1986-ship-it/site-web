@@ -1,3 +1,4 @@
+import type { KqVillageCultureActivity } from "./kanab-quest-village-activity";
 import type { KqHubAttentionNotice, KqHubAttentionResult } from "./kanab-quest-hub-attention";
 import type { KqPlayerWorkAvailability } from "./kanab-quest-player-work";
 
@@ -13,9 +14,15 @@ export type KqPlacardNextAction = {
   href?: string;
 };
 
+type KqResumeOptions = Omit<KqHubAttentionNotice["options"], "marketSection"> & {
+  runId?: string;
+  focusCare?: boolean;
+  marketSection?: "sales" | "dashboard" | "management";
+};
+
 type KqPlacardResumeAction = Omit<KqPlacardNextAction, "destination"> & {
   destination: KqPlacardHubDestination | "staff";
-  options?: KqHubAttentionNotice["options"];
+  options?: KqResumeOptions;
 };
 
 export type KqPlacardHubSnapshot = {
@@ -92,16 +99,16 @@ export type KqPlacardResumeStorage = {
 };
 export type KqPlacardResume = {
   primary: KqPlacardResumeAction | null;
-  kind: "storage" | "culture" | "market" | "trim" | "jury" | "curing" | "new-culture" | "finance" | "sales" | "workday" | "unknown";
+  kind: "storage" | "culture" | "market" | "trim" | "jury" | "curing" | "new-culture" | "finance" | "sales" | "workday" | "inspection" | "culture-waiting" | "unknown";
   tone: "attention" | "ready" | "waiting" | "unknown";
   facts: string[];
   additionalFacts: string[];
   factActions: {
     id: string;
     summary: string;
-    destination: "game" | "arena" | "market" | "workshop" | "staff";
+    destination: "game" | "arena" | "market" | "workshop" | "staff" | "missions" | "school";
     href?: string;
-    options?: { marketSection?: "sales" | "dashboard" | "management"; staffSection?: "accounting"; listingId?: string; warehouseSection?: "storage" };
+    options?: KqResumeOptions & { warehouseSection?: "storage" };
   }[];
   attentionStatus: string | null;
   canRefreshAttention: boolean;
@@ -118,7 +125,7 @@ const realDate = (date: string) => new Intl.DateTimeFormat("fr-FR", {
   day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris",
 }).format(new Date(date));
 
-export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storage: KqPlacardResumeStorage | null, attention?: KqPlacardResumeAttention, work?: KqPlayerWorkAvailability): KqPlacardResume {
+export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storage: KqPlacardResumeStorage | null, attention?: KqPlacardResumeAttention, work?: KqPlayerWorkAvailability, culture?: KqVillageCultureActivity | null): KqPlacardResume {
   const exposed = storage?.lots.filter(lot => typeof lot.projection.capacity?.overflowUnits === "number" && lot.projection.capacity.overflowUnits > 0) ?? [];
   const overflowUnits = exposed.reduce((total, lot) => total + lot.projection.capacity!.overflowUnits, 0);
   const serverNow = storage ? Date.parse(storage.serverNow) : NaN;
@@ -150,10 +157,27 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
       buttonLabel: "Ranger mes récoltes",
     };
   } else if (snapshot) {
-    primary = getKqPlacardNextAction({ ...snapshot, curingFlowerCount: curingCount });
-    kind = snapshot.activeRun ? "culture" : snapshot.readyLotCount > 0 ? "market" : (snapshot.trimFlowerCount ?? 0) > 0 ? "trim" : snapshot.availableFlowerCount > 0 ? "jury" : curingCount > 0 ? "curing" : "new-culture";
+    const waiting = snapshot.activeRun && culture?.kind === "waiting";
+    const activeRun = snapshot.activeRun && !waiting;
+    primary = getKqPlacardNextAction({ ...snapshot, activeRun, curingFlowerCount: curingCount });
+    kind = activeRun ? "culture" : snapshot.readyLotCount > 0 ? "market" : (snapshot.trimFlowerCount ?? 0) > 0 ? "trim" : snapshot.availableFlowerCount > 0 ? "jury" : curingCount > 0 ? "curing" : "new-culture";
     tone = "ready";
-    if (kind === "curing") {
+    if (snapshot.activeRun && culture?.kind === "inspect") {
+      kind = "inspection"; tone = "attention";
+      primary = { destination: "game", options: { runId: culture.runId, focusCare: true },
+        eyebrow: "Suivi de culture", title: "Des signes à examiner",
+        description: "Ouvre la culture concernée pour observer les indices. Pas besoin d’attendre le prochain lancer.",
+        buttonLabel: "Examiner la culture" };
+    } else if (snapshot.activeRun && culture?.kind === "ready") {
+      primary = { ...primary, options: { runId: culture.runId }, title: "Une étape de culture à jouer",
+        description: "Ouvre la culture pour poursuivre l’étape en cours." };
+    } else if (waiting && (kind === "new-culture" || kind === "curing")) {
+      kind = "culture-waiting"; tone = "waiting";
+      primary = { destination: "game", options: { runId: culture.runId },
+        eyebrow: "Attente automatique", title: culture.waitingFor === "dice" ? "Le prochain dé n’est pas encore prêt" : "Ta récolte sèche",
+        description: `${culture.waitingFor === "dice" ? "Prochain lancer" : "Fin du séchage"} prévu${culture.waitingFor === "dice" ? "" : "e"} le ${realDate(culture.until)} (heure de Paris).`,
+        buttonLabel: "Voir la culture" };
+    } else if (kind === "curing") {
       tone = protectedCuring ? "waiting" : "unknown";
       primary = { ...primary, eyebrow: protectedCuring ? "Attente automatique" : "Affinage à vérifier",
         title: protectedCuring ? curingCount === 1 ? "Ta récolte s’affine" : "Tes récoltes s’affinent" : "Vérifie le suivi de tes récoltes",
@@ -168,7 +192,7 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
   let selectedNotice: KqHubAttentionNotice | null = null;
   if (kind !== "storage") {
     if (finance?.severity === "urgent") selectedNotice = finance;
-    else if (sales) selectedNotice = sales;
+    else if (sales && kind !== "inspection") selectedNotice = sales;
     else if (finance && (kind === "new-culture" || tone === "waiting" || primary === null)) selectedNotice = finance;
   }
   if (selectedNotice) {
@@ -219,10 +243,20 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
   const addActivity = (action: KqPlacardResume["factActions"][number]) => { facts.push(action.summary); factActions.push(action); };
   if (!snapshot) facts.push("Le suivi des activités est indisponible ; aucune activité n’est supposée terminée.");
   if (!storage && kind !== "curing") facts.push("Le rangement des récoltes n’a pas pu être vérifié.");
-  if (snapshot?.activeRun && kind !== "culture") addActivity({ id: "culture", destination: "game", summary: "Ta culture est sauvegardée et prête à reprendre." });
+  if (snapshot?.activeRun && !["culture", "inspection", "culture-waiting"].includes(kind)) {
+    if (culture?.kind === "inspect") addActivity({ id: "culture", destination: "game", options: { runId: culture.runId, focusCare: true }, summary: "Des signes à examiner dans une culture." });
+    else if (culture?.kind === "waiting") addActivity({ id: "culture", destination: "game", options: { runId: culture.runId },
+      summary: `${culture.waitingFor === "dice" ? "Prochain lancer" : "Fin du séchage"} : ${realDate(culture.until)} (Paris).` });
+    else addActivity({ id: "culture", destination: "game", options: culture?.kind === "ready" ? { runId: culture.runId } : undefined,
+      summary: "Ta culture est sauvegardée. Tu peux consulter son suivi." });
+  }
   if (snapshot && snapshot.readyLotCount > 0 && kind !== "market") addActivity({ id: "ready-lots", destination: "market", options: { marketSection: "sales" }, summary: `${snapshot.readyLotCount} lot${snapshot.readyLotCount > 1 ? "s prêts" : " prêt"} à vendre dans Commerce.` });
   if (snapshot && snapshot.availableFlowerCount > 0 && kind !== "jury") addActivity({ id: "jury", destination: "arena", summary: `${snapshot.availableFlowerCount} Fleur${snapshot.availableFlowerCount > 1 ? "s d’Arène prêtes" : " d’Arène prête"} pour le jury.` });
   if (curingCount > 0 && kind !== "curing") addActivity({ id: "curing", destination: "workshop", options: { warehouseSection: "storage" }, summary: protectedCuring && readyAt ? `Affinage automatique : ${curingCount} lot${curingCount > 1 ? "s rangés" : " rangé"}, ${curingCount > 1 ? "première fin" : "fin"} le ${realDate(readyAt)} (Paris).` : readyAt ? `Affinage : fin prévue le ${realDate(readyAt)} (Paris), rangement à vérifier.` : `${curingCount} lot${curingCount > 1 ? "s" : ""} en affinage ; rangement et échéance à vérifier.` });
+  if (kind === "culture-waiting") {
+    addActivity({ id: "waiting-missions", destination: "missions", summary: "Voir mes missions pendant l’attente." });
+    addActivity({ id: "waiting-school", destination: "school", summary: "Ouvrir QuizzShow pendant l’attente." });
+  }
   const missingFinance = attention && attention.finance?.complete !== true;
   const missingSales = attention && attention.sales?.complete !== true;
   const attentionStatus = !attention ? null : attention.loading ? "Factures et ventes en cours de vérification."

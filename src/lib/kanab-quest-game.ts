@@ -1,3 +1,4 @@
+import { getKqRunIncidentImpact } from "./kanab-quest-incident-run";
 import { quoteKqEnergy, applyKqEnergyHarvest, KQ_ENERGY_MODES, type KqEnergyMode, type KqEnergyQuote } from "@/lib/kanab-quest-energy";
 import type { KqDomiciliation } from "./kanab-quest-business";
 import { getKqProductionUnits, type KqTentEquipmentProfile } from "./kanab-quest-production-scale";
@@ -152,6 +153,11 @@ export type KqStageDecision = {
 };
 
 export type KqGameState = {
+  incidentVersion?: 1;
+  /** Private authoritative state; strip before returning this run to a player. */
+  incidentSimulation?: import("./kanab-quest-incidents").KqIncidentState;
+  incidentView?: import("./kanab-quest-incident-run").KqIncidentView;
+  incidentHarvestQualityBase?: number;
   cultureCycle?: import("./kanab-quest-culture-cycle").KqCultureCycle;
   warehouse?: KqWarehouseRunSnapshot;
   warehousePreparations?: KqWarehouseRunPreparations;
@@ -640,7 +646,7 @@ export function buildKqScenarioPath(seed: number, recentSituationCodes: string[]
 // for older scenario replays and the prepared, fixed teaching scenarios.
 export function startKqGame(
   seed = Date.now(),
-  config: { cultivationProfile?: KqBuddieCultivationProfile; cultureCycle?: KqGameState["cultureCycle"]; warehouse?: KqWarehouseRunSnapshot; rulesVersion?: 2 | 3; domiciliation?: KqDomiciliation; varietyCode?: string; deckCodes?: string[]; collectionCodes?: string[]; recentSituationCodes?: string[]; challengeDayKey?: string; requiredSituationTags?: KqSituationTag[]; allowedPests?: KqPest[]; startingXp?: number; startedAt?: string; firstCultureRescue?: boolean; heritageCode?: string; heritageCard?: KqHeritageCard; equipmentCodes?: string[]; equipmentLevels?: Record<string, number>; energyMode?: KqEnergyMode; productionUnits?: number; equipmentTents?: KqTentEquipmentProfile[]; equipmentShared?: KqSharedEquipmentRunProfile; equipmentScope?: "installation" | "tent" | "building" } = {},
+  config: { careInvestigations?: boolean; cultivationProfile?: KqBuddieCultivationProfile; cultureCycle?: KqGameState["cultureCycle"]; warehouse?: KqWarehouseRunSnapshot; rulesVersion?: 2 | 3; domiciliation?: KqDomiciliation; varietyCode?: string; deckCodes?: string[]; collectionCodes?: string[]; recentSituationCodes?: string[]; challengeDayKey?: string; requiredSituationTags?: KqSituationTag[]; allowedPests?: KqPest[]; startingXp?: number; startedAt?: string; firstCultureRescue?: boolean; heritageCode?: string; heritageCard?: KqHeritageCard; equipmentCodes?: string[]; equipmentLevels?: Record<string, number>; energyMode?: KqEnergyMode; productionUnits?: number; equipmentTents?: KqTentEquipmentProfile[]; equipmentShared?: KqSharedEquipmentRunProfile; equipmentScope?: "installation" | "tent" | "building" } = {},
 ): KqGameState {
   if (config.warehouse && (!isKqWarehouseRunSnapshot(config.warehouse) || config.warehouse.activeAreaM2 <= 0)) {
     throw new Error("Aménage et active une zone de culture avant de lancer.");
@@ -694,7 +700,7 @@ export function startKqGame(
     ...(warehouse ? { warehouse } : {}),
     ...(config.cultivationProfile ? { cultivationProfile: structuredClone(config.cultivationProfile) } : {}),
     rulesVersion,
-    ...(rulesVersion === 3 ? { care: createKqCareState() } : {}),
+    ...(rulesVersion === 3 ? { care: createKqCareState(config.careInvestigations) } : {}),
     ...(config.firstCultureRescue === true ? { firstCultureRescue: true } : {}),
     ...(config.domiciliation ? { domiciliation: config.domiciliation } : {}),
     ...(energy ? { energy } : {}),
@@ -1472,6 +1478,10 @@ export function advanceKqStage(state: KqGameState): KqGameState {
       ...state,
       phase: "complete",
       quality,
+      ...(state.incidentVersion === 1 ? { incidentHarvestQualityBase: state.quality + equipmentQualityBonus } : {}),
+      ...(state.care && getKqRunIncidentImpact(state)?.terpeneLoss ? { care: {
+        ...state.care, terpenes: Math.max(35, state.care.terpenes - getKqRunIncidentImpact(state)!.terpeneLoss),
+      } } : {}),
       equipmentQualityBonus,
       harvestGrams,
       effectNotices: appendKqEffectNotice(state.effectNotices, equipmentNotice),
@@ -1536,12 +1546,14 @@ export function getKqRunProjection(state: KqGameState): KqRunProjection {
   const equipmentQualityBonus = cultureDead ? 0 : state.phase === "complete"
     ? state.equipmentQualityBonus ?? 0
     : calculateKqEquipmentQualityBonus(state.equipment?.qualityMaxBonus ?? 0, successfulStages);
-  const projectedQuality = state.phase === "complete" ? state.quality : state.quality + equipmentQualityBonus;
+  const incidentQualityLoss = getKqRunIncidentImpact(state)?.qualityLoss ?? 0;
+  const preIncidentQuality = state.quality + (state.phase === "complete" ? 0 : equipmentQualityBonus);
+  const projectedQuality = state.phase === "complete" ? state.quality : Math.max(0, preIncidentQuality - incidentQualityLoss);
   const tierProgress = getKqHarvestTierProgress(projectedQuality, state);
   const harvestLossPercent = getKqProjectedHarvestLoss(state);
   const harvestGrams = cultureDead ? 0 : state.phase === "complete" && state.harvestGrams !== undefined
     ? state.harvestGrams
-    : calculateKqInstallationHarvest(state, projectedQuality, successfulStages, harvestLossPercent).finalGrams;
+    : calculateKqInstallationHarvest(state, preIncidentQuality, successfulStages, harvestLossPercent).finalGrams;
 
   return {
     currentQuality: state.quality,
@@ -1577,7 +1589,7 @@ function calculateKqInstallationHarvest(state: KqGameState, quality: number, suc
     const effects = getKqWarehousePreparationEffects(state.warehouse.activeAreaM2, preparation);
     const harvest = calculateKqWarehouseHarvest({ warehouse: state.warehouse, quality, successfulStages,
       inputBonusPercent: (state.care?.yieldBonusPercent ?? 0) + (state.warehouse.preparationVersion === 2 ? 0 : effects.yieldBonusPercent),
-      healthLossPercent: Math.min(40, (state.care?.yieldLossPercent ?? 0) + (preparation?.waterStressLossPercent ?? 0)),
+      healthLossPercent: Math.min(40, (state.care?.yieldLossPercent ?? 0) + (preparation?.waterStressLossPercent ?? 0) + (getKqRunIncidentImpact(state)?.yieldLoss ?? 0)),
       incidentLossPercent: lossPercent });
     return { ...harvest, beforeCultivationGrams: harvest.finalGrams,
       finalGrams: applyKqBuddieYield(harvest.finalGrams, state.cultivationProfile) };
@@ -1623,11 +1635,13 @@ export function getKqHarvestBreakdown(state: KqGameState): KqHarvestBreakdown {
   const successfulStages = state.history.filter((entry) => entry.outcome === "success" || entry.outcome === "critical").length;
   const equipmentQualityBonus = cultureDead ? 0 : (state.equipmentQualityBonus
     ?? calculateKqEquipmentQualityBonus(state.equipment?.qualityMaxBonus ?? 0, successfulStages));
-  const finalQuality = state.phase === "complete" ? state.quality : state.quality + equipmentQualityBonus;
+  const incidentImpact = getKqRunIncidentImpact(state);
+  const beforeIncidents = state.phase === "complete" ? state.incidentHarvestQualityBase ?? state.quality : state.quality + equipmentQualityBonus;
+  const finalQuality = state.phase === "complete" ? state.quality : Math.max(0, beforeIncidents - (incidentImpact?.qualityLoss ?? 0));
   const quantityPercent = state.equipment?.quantityPercent ?? 0;
   const harvestLossPercent = getKqProjectedHarvestLoss(state);
   const harvest = cultureDead ? { grossGrams: 0, afterIncidentGrams: 0, beforeCultivationGrams: 0, finalGrams: 0, tentHarvests: [] }
-    : calculateKqInstallationHarvest(state, finalQuality, successfulStages, harvestLossPercent);
+    : calculateKqInstallationHarvest(state, beforeIncidents, successfulStages, harvestLossPercent);
   const { grossGrams: grossHarvestGrams, afterIncidentGrams, finalGrams: calculatedFinalGrams } = harvest;
   const finalHarvestGrams = cultureDead ? 0 : state.phase === "complete" && state.harvestGrams !== undefined
     ? state.harvestGrams

@@ -1,3 +1,4 @@
+import { getKqVillageCultureActivity } from "@/lib/kanab-quest-village-activity";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getKqPlayerWorkErrorMessage } from "@/lib/kanab-quest-player-work-errors";
 import { isKqEnergyMode } from "@/lib/kanab-quest-energy";
@@ -21,7 +22,11 @@ export async function GET(request: Request) {
   try { selection = readKqRunSelection(request); }
   catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Sélection invalide." }, { status: 400 }); }
   try {
-    return NextResponse.json(await getKqPlayerRunsSnapshot(session.customerId, selection), {
+    const snapshot = await getKqPlayerRunsSnapshot(session.customerId, selection);
+    const payload = new URL(request.url).searchParams.get("resume") === "1"
+      ? { cultureActivity: getKqVillageCultureActivity(snapshot.activeRuns, snapshot.serverNow) }
+      : snapshot;
+    return NextResponse.json(payload, {
       headers: { "Cache-Control": "private, no-store, max-age=0" },
     });
   } catch {

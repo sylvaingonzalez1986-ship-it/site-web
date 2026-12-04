@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/postcss';
 import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
+const resumeCareOnly = process.argv.includes('--resume-care');
 const loicCleaning = process.argv.includes('--loic-cleaning');
 const loicWelcome = process.argv.includes('--loic-welcome');
 const loicZoneChoice = process.argv.includes('--loic-zone-choice');
@@ -30,7 +31,7 @@ const cultureCarouselVisualOnly = process.argv.includes('--culture-carousel-visu
 const cultureQualityOnly = process.argv.includes('--culture-quality-only');
 const cultureBadgesOnly = process.argv.includes('--culture-badges-only');
 const cultureCarouselOnly = cultureBadgesOnly || cultureQualityOnly || cultureCarouselVisualOnly || process.argv.includes('--culture-carousel-only');
-const reportName = trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
+const reportName = resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
 const targetId = 'c0a00002-0000-4000-8000-000000000002', decoyId = 'c0a00001-0000-4000-8000-000000000001';
 const planEmployeeId = 'c0a00003-0000-4000-8000-000000000003';
 const supportCheckoutUrls = {
@@ -53,6 +54,11 @@ import{FARM_GUIDE_STEPS}from'/src/lib/kanab-quest-farm-progress';
 import{FARM_GUIDE_CHAPTERS}from'/src/lib/kanab-quest-farm-guide';
 import{encodeKqSave,parseKqGameSave}from'/src/lib/kanab-quest-persistence';
 import{createKqFlowerTrimReader}from'/src/lib/kanab-quest-flower-trim';
+import{createKqCultureCycle}from'/src/lib/kanab-quest-culture-cycle';
+import{getKqBuddieCultivationProfile}from'/src/lib/kanab-quest-buddie-cultivation';
+import{createKqIncidentState,seedKqIncident}from'/src/lib/kanab-quest-incidents';
+import{publicKqIncidentRun}from'/src/lib/kanab-quest-incident-run';
+import{getKqWarehouseRunSnapshot}from'/src/lib/kanab-quest-warehouse';
 window.__guideIds={steps:FARM_GUIDE_STEPS.map(step=>step.id),chapters:FARM_GUIDE_CHAPTERS.map(chapter=>chapter.id)};
 const scenario=new URLSearchParams(location.search).get('scenario')||'preparation';
 window.__supportState=scenario==='financial-support-return-legacy'?'creating':scenario==='financial-support-return-wrong'?'paid':'ready';
@@ -85,6 +91,18 @@ if(scenario.startsWith('culture-carousel')){
  act({type:'launch'});production.game={...production.game,xp:20};
  if(scenario==='culture-carousel-complete')for(let index=0;index<6;index++){act({type:'roll'});act({type:'assist'});act({type:'resolve'});act({type:'advance'});}
  if(scenario==='culture-carousel-dead')production.game={...production.game,phase:'complete',cultureDead:true,harvestGrams:0,completedAt:new Date(production.clock).toISOString(),care:{...production.game.care,vitality:0}};
+}
+if(scenario==='resume-care'){
+ act({type:'launch'});
+ const now=production.clock;
+ const zoneId=production.warehouse.zones[0].id;
+ const warehouse=getKqWarehouseRunSnapshot(production.warehouse,production.revision,zoneId);
+ const state=production.game;
+ const cultureCycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile(state.varietyCode),businessStartedAt:new Date(now).toISOString(),plantedAt:now-3600000});
+ const incidentSimulation=seedKqIncident(createKqIncidentState(0),{id:'resume-care-fixture',zoneId,day:0,cause:'MITES'});
+ cultureCycle.stage='growth';
+ cultureCycle.events[0]={...cultureCycle.events[0],status:'resolved',settledAt:new Date(now).toISOString()};
+ production.game={...state,stageIndex:1,warehouse,cultureCycle,incidentVersion:1,incidentSimulation};
 }
 if(${cultureBadgesOnly}&&badgeCase){
  const hand=['BOTTE-005','BOTTE-005','BOTTE-017','BOTTE-003','BOTTE-006','BOTTE-024'];
@@ -163,7 +181,14 @@ const workQuote=(workChoice='auto')=>{
 };
 const transport=createReleveCultureTransport({getState:()=>production,setState:next=>production=next});
 const response=(body,status=200)=>Response.json(body,{status});
-const projectSoloSession=payload=>{if(scenario==='culture-carousel-solo')for(const run of [payload.activeRun,...payload.activeRuns??[]])if(run)delete run.state.campaign;return payload};
+const projectSoloSession=payload=>{
+ if(scenario==='culture-carousel-solo'||scenario==='resume-care')for(const run of [payload.activeRun,...payload.activeRuns??[]])if(run){
+   delete run.state.campaign;
+   if(scenario==='resume-care')run.state=publicKqIncidentRun(run.state);
+ }
+ if(scenario==='resume-care')payload.serverNow=new Date(production.clock).toISOString();
+ return payload;
+};
 const request=async(input,init={})=>{
  const url=new URL(typeof input==='string'?input:input.url,location.origin),path=url.pathname,method=init.method??'GET',body=init.body?JSON.parse(init.body):null;
  window.__calls.push({path,method,body,...(${cultureBadgesOnly || cultureRelayOnly}?{query:url.search}:{})});
@@ -225,6 +250,7 @@ const request=async(input,init={})=>{
  }
  if(path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),...(workdayScenario?{activeRun:false,readyLotCount:0,availableFlowerCount:0,curingFlowerCount:0,trimFlowerCount:0}:{}),...(workshopScenario?{cashCents:production.cashCents}:{}),routePlan:null,strength:null});
  if(workdayScenario&&path.endsWith('/commerce'))return response({});
+ if(scenario==='resume-care' && method==='GET' && path==='/api/arena/placard/warehouse/care-orders')return response({serverNow:new Date(production.clock).toISOString(),needs:[],missions:[],programs:[]});
  if(path.endsWith('/contracts'))return response({error:'Contrats hors périmètre de cette recette.'},404);
  if((${financialSupportOnly}||${guideOnly})&&path.endsWith('/commerce'))return response({error:'Finances hors périmètre de cette recette.'},503);
  if(path.endsWith('/bootstrap')){
@@ -254,7 +280,7 @@ const request=async(input,init={})=>{
  const received=await transport(input,init);
  if(${trimJourneyOnly}&&method==='GET'&&path.endsWith('/session'))return response({...await received.json(),flowers:journeyFlowers()},received.status);
  if(${cultureBadgesOnly}&&permittedPlay&&path.endsWith('/care')&&careMutationMode==='lost'&&received.ok){careMutationMode='known';throw Error('Réponse de soin interrompue après validation locale.');}
- if(scenario==='culture-carousel-solo'&&method==='GET'&&(/\\/(session|runs)$/.test(path)))return response(projectSoloSession(await received.json()),received.status);
+ if((scenario==='culture-carousel-solo'||scenario==='resume-care')&&method==='GET'&&(/\\/(session|runs)$/.test(path)))return response(projectSoloSession(await received.json()),received.status);
  if(permittedPlay&&received.ok&&body?.action==='roll'&&workKey&&!cultureWorkSteps.has(workKey)){
   cultureWorkSteps.add(workKey);
   if(rollWork?.source==='employee')staffRaw.state.tasks.find(task=>task.id===rollWork.employee.taskId).cultureUsedHours+=.5;
@@ -340,7 +366,7 @@ await mkdir(output, { recursive: true }); await server.listen();
 origin = 'http://127.0.0.1:' + server.httpServer.address().port;
 if ((loic || prizeDelivery) && !preview) {
   try {
-    browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+    browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
     if (prizeDelivery) await (await import('./audit-arena-prize-delivery.mjs')).auditArenaPrizeDelivery({ origin, output, browser });
     else if (loicCleaning) await (await import('./audit-loic-cleaning.mjs')).auditLoicCleaning({ origin, output, browser });
     else if (loicZoneChoice) await (await import('./audit-loic-journey.mjs')).auditLoicZoneChoice({ origin, output, browser });
@@ -350,7 +376,7 @@ if ((loic || prizeDelivery) && !preview) {
   console.log(`Local journey continuity demo: ${origin} (PID ${process.pid}). In-memory data only.`);
   await new Promise(resolveStop => { const stop = () => { void server.close().then(resolveStop); }; process.once('SIGINT', stop); process.once('SIGTERM', stop); });
 } else try {
-  browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', financialSupportOnly ? '--enable-unsafe-swiftshader' : '--disable-gpu'] });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', financialSupportOnly ? '--enable-unsafe-swiftshader' : '--disable-gpu'] });
   page = await browser.newPage(); page.setDefaultTimeout(financialSupportOnly ? 60000 : 30000); page.setDefaultNavigationTimeout(120000);
   page.on('pageerror', error => errors.push(error.message));
   await page.setRequestInterception(true);
@@ -373,7 +399,7 @@ if ((loic || prizeDelivery) && !preview) {
   const mutations = () => page.evaluate(() => window.__calls.filter(call => call.method !== 'GET'));
   async function load(scenario, width = 390, query = '') {
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => {});
-    await page.setViewport({ width, height: width === 320 ? 720 : width === 390 ? 844 : 1000, ...(financialSupportOnly && width <= 390 ? { isMobile: true, hasTouch: true } : {}) });
+    await page.setViewport({ width, height: width === 320 ? 720 : width === 390 ? 844 : 1000, ...((financialSupportOnly || resumeCareOnly) && width <= 390 ? { isMobile: true, hasTouch: true } : {}) });
     const navigation = cultureBadgesOnly || financialSupportOnly ? { waitUntil: 'domcontentloaded', timeout: 360000 } : { waitUntil: 'networkidle0' };
     const path = scenario.startsWith('financial-support-return') ? '/soutenir/retour' : scenario === 'financial-support-standalone' ? '/soutenir' : guideOnly || financialSupportOnly ? '/arene/placard' : '/';
     await page.goto(`${origin}${path}?scenario=${scenario}${query ? '&' + query : ''}`, navigation); await page.evaluate(() => document.fonts.ready);
@@ -414,7 +440,21 @@ if ((loic || prizeDelivery) && !preview) {
     assert.equal((await fixture()).production.game, null); assert.equal((await mutations()).length, 0);
     await layout();
   }
-  if (trimJourneyOnly) {
+  if (resumeCareOnly) {
+    const runId='61000000-0000-4000-8000-000000000001';
+    for (const width of [320,390,1280]) {
+      await load('resume-care',width,`view=game&run=${runId}&focus=care`);
+      await page.waitForSelector('[data-culture-dice-waiting]',{visible:true});
+      const surface='[data-living-incidents]';
+      await page.waitForSelector(surface,{visible:true});
+      await page.waitForFunction(()=>document.activeElement?.hasAttribute('data-living-incidents'));
+      assert.match(await page.$eval(surface,node=>node.textContent),/Examiner de plus près/);
+      assert.equal(await page.$('[data-culture-decision]'),null,'The dice did not open to enable inspection');
+      assert.equal((await mutations()).length,0,'Following a village alert does not inspect or spend');
+      await layout(); await screenshot(`resume-care-${width}`);
+      results.push({width,waitingForDice:true,focusOnActualCarePanel:true,inspectionAvailable:true,noMutations:true});
+    }
+  } else if (trimJourneyOnly) {
     const row = id => `[data-harvest-id="${id}"]`;
     const marker = id => `[data-guide-trim-flower-id="${id}"]`;
     const selected = row(targetId);
@@ -1813,7 +1853,7 @@ if ((loic || prizeDelivery) && !preview) {
     assert.equal((await mutations()).length, 0);
     results.push({ unreadableSavePreserved: true });
   }
-  if (!trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !storageOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
+  if (!resumeCareOnly && !trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !storageOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
   for (const width of [1440, 390, 320]) {
     await load('preparation', width); const expected = await prepare(); await openPlan(); await layout();
     await screenshot('plan-return-' + width); await keyClick('[data-placard-back="game"]');
@@ -1866,7 +1906,7 @@ if ((loic || prizeDelivery) && !preview) {
   assert.deepEqual((await fixture()).production.game, launched); assert.equal((await mutations()).length, 0);
   results.push({ scenario: 'a culture already started elsewhere is resumed without applying the remembered preparation' });
   }
-  if (!trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !preparationOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
+  if (!resumeCareOnly && !trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !preparationOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
   for (const width of [1440, 390, 320]) {
     await load('storage', width); await page.waitForSelector(`[data-harvest-open-storage="${targetId}"]`);
     const before = await fixture(); await page.evaluate(() => window.__control.storageDelay(220));

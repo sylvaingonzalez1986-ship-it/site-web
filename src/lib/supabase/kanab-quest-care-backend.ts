@@ -1,4 +1,7 @@
 import "server-only";
+import { publicKqIncidentRun } from "@/lib/kanab-quest-incident-run";
+import { settleKqIncidents, kqQueueRunCare } from "./kanab-quest-incidents-backend";
+import { settleKqCultureCycles } from "./kanab-quest-culture-cycle-backend";
 import { getKqCareFocusSectors } from "@/lib/kanab-quest-care-reserve";
 
 import { applyKqCareProduct, canApplyKqCareProduct, canPerformKqBasicCare, getKqCarePricing, getKqCareProduct, KQ_CARE_PRODUCTS, performKqBasicCare } from "@/lib/kanab-quest-care";
@@ -88,7 +91,8 @@ export async function applyKqPlayerCare(input: {
       ...(target ? { p_target: target } : {}),
     });
     if (receipt.error) careError("rpc_kq_care_intervention_receipt", receipt.error);
-    return receipt.data as KqCareInterventionResult | null;
+    const stored = receipt.data as KqCareInterventionResult | null;
+    return stored ? { ...stored, state: publicKqIncidentRun(stored.state) } : null;
   };
   const replay = await readReceipt();
   if (replay) return replay;
@@ -103,8 +107,14 @@ export async function applyKqPlayerCare(input: {
   if (productCode === null && (!Number.isSafeInteger(input.basicPriceCents) || (input.basicPriceCents ?? 0) <= 0)) careError("rpc_kq_apply_care", { message: "kq_care_price_changed" });
 
   await settleKqStaffIfAvailable(input.userId);
-  const run = await supabase.from("kq_runs").select("state,status,updated_at")
+  const loadRun = () => supabase.from("kq_runs").select("state,status,updated_at")
     .eq("id", input.runId).eq("user_id", input.userId).maybeSingle();
+  let run = await loadRun();
+  if (run.data?.state?.incidentVersion === 1) {
+    const clock = await settleKqCultureCycles(input.userId);
+    await settleKqIncidents(input.userId, clock);
+    run = await loadRun();
+  }
   if (run.error) careError("kq_runs:care", run.error);
   if (!run.data || run.data.status !== "active") return replayOrReject("Culture active introuvable.");
   if (input.expectedUpdatedAt && input.expectedUpdatedAt !== run.data.updated_at) return replayOrReject("La culture a évolué. Recharge son suivi avant d’intervenir.");
@@ -118,7 +128,7 @@ export async function applyKqPlayerCare(input: {
   }
   const permission = productCode === null ? canPerformKqBasicCare(state) : canApplyKqCareProduct(state, productCode, target);
   if (!permission.allowed) return replayOrReject(permission.reason);
-  if (input.confirmedFocus && productCode && target) {
+  if (state.incidentVersion !== 1 && input.confirmedFocus && productCode && target) {
     const product = getKqCareProduct(productCode);
     if (!product || !getKqCareFocusSectors(state, product, true).some(cell =>
       cell.zoneId === target.zoneId && cell.x === target.x && cell.y === target.y)) {
@@ -128,13 +138,18 @@ export async function applyKqPlayerCare(input: {
   // Only the server computes this transition. The browser quote confirms a
   // known price; it never sets the charge. SQL rechecks price/version under lock.
   const nextState = productCode === null ? performKqBasicCare(state) : applyKqCareProduct(state, productCode, target);
-  const result = await supabase.rpc("rpc_kq_apply_care", {
+  const args = {
     p_user_id: input.userId, p_run_id: input.runId, p_product_code: productCode,
     p_request_key: input.requestKey, p_expected_updated_at: run.data.updated_at, p_next_state: nextState,
     ...(productCode === null ? { p_basic_price_cents: input.basicPriceCents } : {}),
-  });
+  };
+  const simulation = kqQueueRunCare(state, productCode ?? "maintain", input.requestKey, target);
+  const result = simulation
+    ? await supabase.rpc("rpc_kq_apply_incident_care", { ...args, p_simulation: simulation })
+    : await supabase.rpc("rpc_kq_apply_care", args);
   if (result.error) careError("rpc_kq_apply_care", result.error);
-  return result.data as KqCareInterventionResult;
+  const stored = result.data as KqCareInterventionResult;
+  return { ...stored, state: publicKqIncidentRun(stored.state) };
 }
 
 export async function getKqCarePurchaseRegister(userId: string, before?: string): Promise<KqCarePurchasesPage> {

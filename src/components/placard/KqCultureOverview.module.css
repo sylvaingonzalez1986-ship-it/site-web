@@ -1,6 +1,6 @@
-﻿.grid {
+.grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   align-items: start;
   gap: clamp(.65rem, 1.6vw, 1.05rem);
   margin: 0;
@@ -23,7 +23,7 @@
   --culture-accent: #1d6458;
   --culture-wash: #4a9d8622;
   display: grid;
-  gap: .55rem;
+  gap: .25rem;
   min-width: 0;
   padding: clamp(.65rem, 2.7cqw, 1.1rem);
   border: 2px solid transparent;
@@ -41,15 +41,6 @@
 .card[data-rendezvous="blocked"] {
   --culture-accent: #862d29;
   --culture-wash: #b63a2223;
-}
-
-.hero {
-  display: grid;
-  grid-template:
-    "portrait identity" auto
-    "portrait event" auto / clamp(66px, 26cqw, 106px) minmax(0, 1fr);
-  column-gap: clamp(.55rem, 3cqw, 1rem);
-  min-width: 0;
 }
 
 .portrait {
@@ -105,7 +96,6 @@
 .stage { color: #15574b; }
 
 .event {
-  grid-area: event;
   align-self: start;
   display: flex;
   align-items: center;
@@ -191,13 +181,6 @@
 
 .careError svg { flex: none; }
 
-.actions,
-.reference {
-  display: grid;
-  gap: .35rem;
-  min-width: 0;
-}
-
 .control {
   --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
   display: flex;
@@ -258,30 +241,10 @@
 
 .pilotArt { flex: none; width: 1.4rem; }
 
-.reference {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  padding-top: .2rem;
-  border-top: 1px dashed var(--culture-rule);
-}
-
-.reference .control {
-  --game-control-edge: 10px;
-  font-family: inherit;
-  font-size: .79rem;
-  font-weight: 680;
-  line-height: 1.1;
-}
-
-.desktopCycle { display: none; }
-.cycle summary { list-style: none; }
-.cycle summary::-webkit-details-marker { display: none; }
-.cycle[open] summary svg { transform: rotate(180deg); }
-
 .steps {
   display: grid;
   box-sizing: border-box;
-  width: calc(200% + .35rem);
+  width: 100%;
   margin: .38rem 0 0;
   padding: 0;
   list-style: none;
@@ -304,71 +267,14 @@
 .steps li[data-state="available"] { background: #f9e3ac; font-weight: 750; }
 .steps li[data-next] { border-bottom-style: dashed; font-weight: 720; }
 
-@container (min-width: 29rem) {
-  .actions:has(.pilot) { grid-template-columns: 1.25fr 1fr; }
-}
-
-@container (max-width: 13em) {
-  .hero {
-    grid-template:
-      "portrait identity" auto
-      "event event" auto / min(24cqw, 76px) minmax(0, 1fr);
-  }
-  .identity { align-self: center; }
-}
-
-@media (min-width: 1000px) and (min-height: 501px) {
-  .cycle { display: none; }
-  .desktopCycle {
-    display: block;
-    grid-column: 1 / -1;
-    min-width: 0;
-  }
-  .desktopCycle p {
-    margin: .25rem .25rem 0;
-    color: var(--culture-muted);
-    font-size: .8rem;
-    font-weight: 720;
-  }
-  .desktopCycle .steps {
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    gap: .2rem;
-    width: auto;
-  }
-  .desktopCycle .steps li {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    align-content: start;
-    gap: .2rem;
-    text-align: center;
-    font-size: .74rem;
-  }
-  .desktopCycle .steps li span:last-child {
-    font-size: .69rem;
-  }
-  .desktopCycle .steps li:not([aria-current]):not([data-next]):not([data-state="available"]) span:last-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .variety { justify-self: start; }
-}
-
 @media (orientation: landscape) and (max-height: 500px) {
   .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr)); }
   .card { gap: .42rem; padding: .5rem; }
-  .hero { grid-template-columns: clamp(52px, 17cqw, 68px) minmax(0, 1fr); }
   .event { margin-top: .25rem; }
-  .actions:has(.pilot) { grid-template-columns: 1.15fr 1fr; }
 }
 
 @media (orientation: landscape) and (max-height: 350px) {
   .card { gap: .28rem; padding-top: .32rem; }
-  .hero { grid-template-columns: clamp(46px, 15cqw, 54px) minmax(0, 1fr); }
-  .identity h2 { margin-block: .06rem .14rem; }
   .event { margin-top: .13rem; padding-block: 0; }
   .eventIcon { height: 24px; }
 }
@@ -377,3 +283,108 @@
   .control { transition: none; }
   .control:active { transform: none; }
 }
+
+.overviewHeader, .priority {
+  --culture-ink: var(--game-ink, #172923);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem .7rem;
+  margin-block: .4rem .7rem;
+}
+.overviewHeader h2, .zoneWater h2 { margin: 0; font: 800 1.65rem/1.1 var(--font-display), sans-serif; }
+.overviewHeader p, .zonePlan p, .zoneWater p { margin: .2rem 0 0; }
+.priority {
+  --game-panel-art: var(--game-panel-warm, url("/placard/ui/panel-paper-v1.webp"));
+  padding: .6rem .8rem;
+  border: 2px solid transparent;
+  border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+}
+.priority small, .zoneWater small { display: block; font-size: .79rem; }
+.priority strong { font-size: 1.05rem; }
+.listStatus { margin: .24rem 0 0; font-size: .78rem; font-weight: 760; color: #15574b; }
+.secondaryInfo, .zonePlan { min-width: 0; }
+.secondaryInfo > summary {
+  display: list-item;
+  min-height: 44px;
+  padding: .68rem .25rem;
+  font-size: .83rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.secondaryInfo > :not(summary) { margin-block: .35rem; }
+.overviewLayout { display: grid; gap: .65rem; }
+.zonePlan {
+  padding: .6rem;
+  border: 1px solid #486658;
+  background: #e8eed5;
+}
+.zonePlan p { font-weight: 750; margin-bottom: .35rem; }
+.zoneMap {
+  display: grid;
+  grid-template-columns: repeat(var(--plan-columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--plan-rows), minmax(0, 1fr));
+  aspect-ratio: var(--plan-columns) / var(--plan-rows);
+  background: #f7e6bd;
+  background-image: linear-gradient(90deg, #51725b32 1px, transparent 1px), linear-gradient(#51725b32 1px, transparent 1px);
+  background-size: calc(100% / var(--plan-columns)) calc(100% / var(--plan-rows));
+}
+.zoneMapMarker {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #15574b;
+  background: #cde2bb;
+  color: #152f28;
+  padding: 0;
+  font: 730 clamp(.55rem, 2vw, .9rem)/1 var(--font-display), sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.zoneMapMarker[data-priority] { background: #f9cf73; border-color: #704300; }
+.zoneWater {
+  --culture-ink: var(--game-ink, #172923);
+  display: grid;
+  min-width: 0;
+  gap: .45rem;
+  padding: clamp(.65rem, 2vw, 1.05rem);
+  margin-block: .55rem;
+  border: 2px solid transparent;
+  border-image: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+  overflow-wrap: anywhere;
+}
+.zoneWater h2 { display: flex; align-items: center; gap: .42rem; font-size: 1.2rem; }
+.waterActions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; }
+.waterActions > small { flex-basis: 100%; }
+.textControl { min-height: 44px; padding: .25rem; text-decoration: underline; font-weight: 700; }
+.waterMessage { padding: .5rem; border-inline-start: 2px solid #246450; background: #6ea87e22; }
+.waterMessage[data-water-result="error"] { border-color: #762f24; background: #b63a2223; }
+.waterMessage p + p { margin-bottom: .35rem; }
+@media (min-width: 780px) {
+  .overviewLayout[data-plan-open] { grid-template-columns: minmax(12rem, .7fr) minmax(0, 1.3fr); align-items: start; }
+}
+.tile {
+  display: grid;
+  grid-template: "portrait identity arrow" auto / 58px minmax(0, 1fr) 24px;
+  min-height: 64px;
+  width: 100%;
+  gap: .55rem;
+  align-items: center;
+  text-align: left;
+  text-decoration: none;
+  padding: .18rem .22rem;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.tile:focus-visible { outline: 3px solid #087b70; outline-offset: 2px; }
+.tile .portrait { width: 52px; max-height: 78px; }
+.tile .identity { align-self: center; }
+.tileTitle { display: block; margin: .12rem 0; font: 800 1.4rem/1.05 var(--font-display), sans-serif; }
+.tile .listStatus { display: block; }
+.tileArrow { grid-area: arrow; justify-self: center; color: #15574b; }
+.tile + .event { margin-top: 0; }
+@media (hover: hover) { .tile:hover { background: #327b6815; } }
