@@ -7,6 +7,7 @@ export type KqSocialCadenceOptions = {
   legacyCadence?: boolean;
   inferLegacyPublications?: boolean;
   replayFirstDebates?: boolean;
+  unified?: boolean;
 };
 const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: KQ_SOCIAL_PUBLICATION_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 export function getKqSocialPublicationDay(now: number): string {

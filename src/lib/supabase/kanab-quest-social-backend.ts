@@ -55,7 +55,7 @@ export async function getKqSocialCulture(userId: string, now: number): Promise<K
   } catch { return createKqSocialCultureContext(now); }
 }
 
-export async function getKqSocial(userId: string, command?: KqSocialCommand): Promise<KqSocialSnapshot> {
+export async function getKqSocial(userId: string, command?: KqSocialCommand, unified = false): Promise<KqSocialSnapshot> {
   const parsed = command === undefined ? null : parseKqSocialCommand(command);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)
     || (command !== undefined && !parsed)) throw new KqSocialError(errors.social_invalid[0], 400);
@@ -68,7 +68,7 @@ export async function getKqSocial(userId: string, command?: KqSocialCommand): Pr
   if (current.snapshot.replayed) return current.snapshot;
   if (!parsed) return current.snapshot;
   let next: KqSocialSnapshot;
-  try { next = applyKqSocialCommand(current.snapshot, parsed, current.now, current.reputation, randomInt(0, 101), false, false, false, false, { publicationNow: current.now }); }
+  try { next = applyKqSocialCommand(current.snapshot, parsed, current.now, current.reputation, randomInt(0, 101), false, false, false, false, { publicationNow: current.now, unified }); }
   catch (error) { throw new KqSocialError(error instanceof Error ? error.message : "Ce choix n’est plus disponible.", 409); }
   const reward = next.sponsors.earnedCents - current.snapshot.sponsors.earnedCents;
   if (current.cashCents + reward > 2147483647) throw new KqSocialError(errors.social_wallet_limit[0], 409);

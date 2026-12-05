@@ -74,10 +74,11 @@ export function useKqPlayerActionTime(domain: KqPlayerActionDomain, action: stri
   const availability = useContext(KqPlayerWorkAvailabilityContext);
   const experience = availability?.status === "ready" ? availability.skills?.communication : undefined;
   if (typeof experience !== "number" || !Number.isFinite(experience) || experience < 0) {
+    const baseMinutes = Math.round(getKqPlayerActionHours(domain, action) * 60);
     return {
       hours: null,
       communicationLevel: null,
-      label: "Temps joueur à confirmer · 1 h au niveau 1 → 0,1 h (6 min) au niveau 10 de Communication.",
+      label: baseMinutes ? `Temps exact à confirmer · jusqu’à ${baseMinutes} min selon ton niveau.` : "Temps joueur à confirmer.",
     };
   }
   const communicationLevel = getKqCommunicationActionLevel(experience);

@@ -129,6 +129,9 @@ export function getKqSocialFeed(scene: KqSocialScenario, memory: Record<string, 
 
 /** Old receipts retain their original journal outcome; never rewrite their published message. */
 export function getKqSocialFeedOutcome(entry: KqSocialHistoryEntry, player: KqSocialPlayer = DEFAULT_KQ_SOCIAL_PLAYER): { author: KqSocialFeedPerson; text: string; comments: KqSocialFeedMessage[]; image: KqSocialFeedPresentation["image"]; imageAlt: string; artwork?: KqSocialArtwork; action?: "publish" | "reply" | "ignore"; thread?: KqSocialFeedThread } | null {
+  if (entry.choiceId === "fil-publish" && entry.filText && entry.action === "publish") {
+    return {author:player,text:entry.filText,comments:[],image:"workshop",imageAlt:"Les coulisses de la ferme"};
+  }
   if (entry.narrativeVersion === 3) {
     if (!entry.subject || !entry.platform || !Number.isSafeInteger(entry.trustDelta)) return null;
     if (!KQ_SOCIAL_SCENARIOS.some(scene => scene.id === entry.scenarioId && scene.platform === entry.platform)) return null;
@@ -139,8 +142,8 @@ export function getKqSocialFeedOutcome(entry: KqSocialHistoryEntry, player: KqSo
     const thread = getDiscussionThread(story, entry.previousChoice, entry.subject, player, entry.scenarioId, entry.parentChoice);
     if (action !== "publish" && !thread) return null;
     const artwork = getKqSocialProducerArtwork(entry.subject);
-    return { author: player, text: personalize(renderKqSocialSubject(choice.post, entry.subject), player),
-      comments: commentsForPlayer(choice.replies.map((reply, index) => ({ ...reply, id: `${entry.id}:reply:${index}`, text: renderKqSocialSubject(reply.text, entry.subject) })), player),
+    return { author: player, text: entry.filText ?? personalize(renderKqSocialSubject(choice.post, entry.subject), player),
+      comments: entry.filText ? [] : commentsForPlayer(choice.replies.map((reply, index) => ({ ...reply, id: `${entry.id}:reply:${index}`, text: renderKqSocialSubject(reply.text, entry.subject) })), player),
       image: story.image, imageAlt: artwork?.alt ?? getArtworkAlt(story.image, player), artwork,
       ...(action !== "publish" ? { action, thread } : {}) };
   }

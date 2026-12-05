@@ -13,13 +13,13 @@ export type KqSocialAccount = { followers: number; haters: number; moderation: n
   publishedDay?: string | null;
   story?: { startId: string; subject: KqSocialSubject };
   lastIntent: KqSocialIntent | null; intentStreak: number; memory: Record<string, string>; pressureUpdatedAt: string };
-export type KqSocialHistoryEntry = { id: string; narrativeVersion?: 2 | 3; subject?: KqSocialSubject; previousChoice?: string; parentChoice?: string; action?: KqSocialAction; platform: KqSocialPlatform | null; scenarioId: string; choiceId: string; createdAt: string; outcome: string; followersDelta: number; hatersDelta: number; moderationDelta: number; energyDelta: number; trustDelta?: number; rewardCents?: number; reasons?: string[] };
+export type KqSocialHistoryEntry = { id: string; filText?: string; filRootId?: string; filIntegrated?: boolean; narrativeVersion?: 2 | 3; subject?: KqSocialSubject; previousChoice?: string; parentChoice?: string; action?: KqSocialAction; platform: KqSocialPlatform | null; scenarioId: string; choiceId: string; createdAt: string; outcome: string; followersDelta: number; hatersDelta: number; moderationDelta: number; energyDelta: number; trustDelta?: number; rewardCents?: number; reasons?: string[] };
 export type KqSocialSponsorDefinition = { id: string; name: string; contact: string; platform: KqSocialPlatform; minimumFollowers: number; minimumTrust: number; maxHaters: number; maxModeration: number; rewardCents: number; brief: string; requiredTags: [KqSocialTag, KqSocialTag]; publicationBudget: 4; tradeoff: string; completionText: string;
   sector?: string; pricingVersion?: 1; maxRewardCents?: number; deliverables?: Partial<Record<KqSocialTag, { title: string; description: string }>> };
 export type KqSocialSponsorPricing = { version: 1; followers: number; haters: number; trust: number; baseCents: number; audienceBonusCents: number; hatersPenaltyCents: number; roundingCents: number; rewardCents: number };
 export type KqSocialPartnership = { sponsorId: string; platform: KqSocialPlatform; progressTags: KqSocialTag[]; publicationsLeft: number; rewardCents: number; startedAt: string; pricing?: KqSocialSponsorPricing };
 export type KqSocialSnapshot = { version: 2; storyCatalogVersion?: 2; narrativeVersion?: 2 | 3; serverNow: string; revision: number; energy: number; energyUpdatedAt: string; recoverReadyAt: string | null;
-  cadenceVersion?: 1; publicationNow?: string;
+  cadenceVersion?: 1; publicationNow?: string; filDay?: string; filSeen?: string[]; filEnabled?: boolean; filReactions?: import("./kq-social-unified").KqFilReaction[];
   culture?: KqSocialCultureContext;
   audienceFollowers: number; socialFollowers: number; additionalVisitsPerDay: number; siteActive: boolean;
   platforms: Record<KqSocialPlatform, KqSocialAccount>; history: KqSocialHistoryEntry[]; replayed?: boolean;
@@ -27,7 +27,9 @@ export type KqSocialSnapshot = { version: 2; storyCatalogVersion?: 2; narrativeV
 };
 type CommandBase = { modelVersion: 2; requestKey: string; expectedRevision: number };
 export type KqSocialCommand = CommandBase & (
-  { action: "choose"; platform: KqSocialPlatform; scenarioId: string; choiceId: string; narrativeVersion?: 3; subjectId?: string; contextKey?: string }
+  { action: "choose"; platform: KqSocialPlatform; scenarioId: string; choiceId: string; narrativeVersion?: 3; subjectId?: string; contextKey?: string; filText?: string }
+  | { action: "fil-publish"; platform: KqSocialPlatform; topicId: string; text: string }
+  | { action: "fil-reply"; rootId: string; text: string }
   | { action: "recover" }
   | { action: "sponsor-accept"; sponsorId: string; expectedRewardCents?: number }
   | { action: "sponsor-decline"; sponsorId: string }

@@ -10,7 +10,9 @@ import { KqBarChart, KqProgressMeter } from "./KqVisuals";
 import { getKqSocialFeed } from "@/lib/kanab-quest-social-feed";
 import { KqSocialDraft, KqSocialFeed, KqSocialPublishedPost } from "./KqSocialFeed";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
-import { KqSocialBeta } from "./KqSocialBeta";
+import { KqFilThread } from "./KqFilThread";
+import { getKqSocialPublicationDay } from "@/lib/kanab-quest-social-daily";
+import { hasKqFilPost, kqFilText, kqFilTopics, KQ_FIL_POST_ENERGY } from "@/lib/kq-social-unified";
 import { useKqSocialPlayer } from "./useKqSocialPlayer";
 import { useKqPlayerActionTime } from "./KqPlayerActionTime";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote } from "./KqHelpDashboard";
@@ -58,11 +60,14 @@ function SponsorPricing({ pricing, signedContract = false }: { pricing: NonNulla
 type Props = { busy?: boolean; initialTutorialResultId?: string; onTutorialResultRead?: (entryId: string) => Promise<void>; onTutorialPartnershipRead?: (sponsorId: string) => Promise<void> };
 export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResultId, onTutorialResultRead, onTutorialPartnershipRead }: Props) {
   const api = useKqTutorialApi(), id = useId(), timeKind = api.isTutorial ? "fictives" : "réelles";
+  const filPostTime = useKqPlayerActionTime("social", "fil-publish");
   const sponsorTime = useKqPlayerActionTime("social", "sponsor-post");
   const player = useKqSocialPlayer();
   const [snapshot, setSnapshot] = useState<KqSocialSnapshot | null>(null);
   const [platform, setPlatform] = useState<KqSocialPlatform>("instagram");
   const [subjectSelection, setSubjectSelection] = useState<{ sceneId: string; subjectId: string } | null>(null);
+  const [filTopicId, setFilTopicId] = useState("");
+  const [filDraft, setFilDraft] = useState("");
   const [view, setView] = useState<"story" | "sponsors">("story");
   const [loading, setLoading] = useState(true), [refreshing, setRefreshing] = useState(false), [mutating, setMutating] = useState(false);
   const [loadError, setLoadError] = useState(""), [actionError, setActionError] = useState(""), [notice, setNotice] = useState("");
@@ -142,12 +147,18 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
       if (mounted.current) {
         acceptSnapshot(data); setLoadError(""); setPending(null); setConfirmationOpen(false);
         const result = data.history.find(entry => entry.id === action.command.requestKey);
+        if (result?.filIntegrated) setFilDraft("");
         if (result) setSpotlightId(result.id); else setNotice("Ton action est enregistrée. Tes réseaux et ton journal sont à jour.");
       }
       api.notify("kq:commerce-updated"); api.notify("kq:social-updated"); if (action.command.action === "sponsor-claim") api.notify("kq:treasury-updated");
     } catch (error) { if (mounted.current) setActionError(error instanceof Error ? error.message : "Ton choix n’a pas pu être confirmé."); }
     finally { inFlight.current = false; if (mounted.current) { setMutating(false); if (!receivedSnapshot) void load(); } }
   }
+  useEffect(() => {
+    if (!snapshot?.filEnabled || !spotlightId || !snapshot.history.some(e=>e.id===spotlightId && e.filIntegrated)) return;
+    const pend = [2500, 6500, 12500, 19000].map(wait=>window.setTimeout(()=>void load(),wait));
+    return () => pend.forEach(timer=>window.clearTimeout(timer));
+  }, [spotlightId, snapshot?.filEnabled, load]);
   if (!snapshot) return <section className={styles.social} aria-label="Réseaux sociaux" aria-busy={loading} data-social-networks><header className={styles.header}><div><h3>Dans le fil.</h3></div></header>{loading ? <p role="status">Ton fil se prépare…</p> : <div className={styles.error} role="alert"><p>{loadError}</p><button type="button" className={styles.secondary} disabled={refreshing} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" />{refreshing ? "Chargement…" : "Réessayer"}</button></div>}</section>;
   const availableAdventure = getKqSocialAdventure(snapshot, platform);
   const adventure = subjectSelection?.sceneId === availableAdventure.scene.id && availableAdventure.subjects.some(subject => subject.id === subjectSelection.subjectId)
@@ -165,6 +176,12 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   const partnershipReady = !!(active && sponsor && sponsor.requiredTags.every(tag => active.progressTags.includes(tag)));
   const sponsorWait = active ? remaining(snapshot.platforms[active.platform].nextPostAt, publicationNow) : "";
   const spotlight = snapshot.history.find(entry => entry.id === spotlightId);
+  const filEnabled = snapshot.filEnabled === true && !api.isTutorial;
+  const filTopics = filEnabled ? kqFilTopics(snapshot.filSeen) : [];
+  const filTopic = filTopics.find(topic=>topic.id===filTopicId);
+  const filLocked = filEnabled && hasKqFilPost(snapshot,getKqSocialPublicationDay(publicationNow || Date.parse(snapshot.serverNow)));
+  const recentFil = filEnabled ? snapshot.history.find(e=>e.filIntegrated && e.platform===platform && e.action==="publish") : undefined;
+  const filBlocked = disabled || filLocked || !!postWait || snapshot.energy<KQ_FIL_POST_ENERGY;
   const followup = scenario.followups?.some(item => state.memory[item.fromScenarioId] === item.fromChoiceId);
   const baseCommand = () => ({ modelVersion: 2 as const, requestKey: createClientRequestKey(), expectedRevision: snapshot.revision });
   const openSponsors = () => { setView("sponsors"); sponsorsRef.current?.focus(); };
@@ -173,11 +190,11 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
     const action: Pending = { command, title, description, facts, risk, attempted: false }; setActionError(""); setNotice("");
     if (confirm) { setPending(action); setConfirmationOpen(true); } else void execute(action);
   }
-  function choose(choice: KqSocialChoice) {
-    if (((choice.action ?? "publish") === "publish" && postWait) || !snapshot || !adventure.subject) return;
+  function choose(choice: KqSocialChoice, filText?: string) {
+    if (((choice.action ?? "publish") === "publish" && (postWait || filLocked)) || !snapshot || !adventure.subject) return;
     if (snapshot.energy + getKqSocialChoicePreview(snapshot, platform, choice).energy < 0) return;
     start({ ...baseCommand(), action: "choose", platform, scenarioId: scenario.id, choiceId: choice.id,
-      narrativeVersion: 3, subjectId: adventure.subject.id, contextKey: adventure.contextKey }, choice.label);
+      narrativeVersion: 3, subjectId: adventure.subject.id, contextKey: adventure.contextKey, ...(filText ? { filText } : {}) }, choice.label);
   }
   function acceptOffer(offer: KqSocialSponsorOffer) {
     if (!offer.eligible || offer.rewardCents === null) return;
@@ -202,28 +219,48 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
     {actionError && !confirmationOpen ? <p className={styles.error} role="alert">{actionError}</p> : null}
     {pending && !confirmationOpen ? <div className={styles.notice}><p>{mutating ? "Ton choix est en cours d’enregistrement." : "Le résultat reste à vérifier. Reprendre cette action ne la compte pas une seconde fois."}</p><button type="button" className={styles.secondary} disabled={mutating || parentBusy} onClick={() => void execute(pending)} data-social-retry>{mutating ? "Enregistrement…" : "Vérifier le résultat"}</button></div> : null}
     <div className={styles.modes} role="group" aria-label="Explorer les réseaux"><button type="button" aria-pressed={view === "story"} onClick={() => setView("story")} data-social-view="story"><BookOpen size={16} aria-hidden="true" />L’aventure</button><button type="button" ref={sponsorsRef} aria-pressed={view === "sponsors"} onClick={() => setView("sponsors")} data-social-view="sponsors"><Handshake size={16} aria-hidden="true" />Partenariats{availableOffers || active ? <span className={styles.modeCount}>{availableOffers + (active ? 1 : 0)}</span> : null}</button></div>
-    {spotlight ? <section ref={resultRef} tabIndex={-1} className={styles.result} aria-label="Conséquences de ton choix" data-social-result data-social-result-id={spotlight.id} data-social-result-platform={spotlight.platform ?? undefined}><div className={styles.resultHeader}><Check size={18} aria-hidden="true" />Ce que ton choix a changé</div><p>{spotlight.outcome}</p><Changes entry={spotlight} /><KqSocialPublishedPost entry={spotlight} player={player} />{spotlight.reasons?.length ? <ul className={styles.reasons}>{spotlight.reasons.map((reason, i) => <li key={i}>{reason}</li>)}</ul> : null}<div className={styles.resultActions}><small>Résultat enregistré · {date(spotlight.createdAt)}</small><button type="button" className={styles.secondary} disabled={reading || parentBusy} data-social-result-continue onClick={continueResult}>Continuer<ArrowRight size={15} aria-hidden="true" /></button></div></section> : null}
-    {view === "story" && !api.isTutorial ? <KqSocialBeta /> : null}
+    {spotlight ? <section ref={resultRef} tabIndex={-1} className={styles.result} aria-label="Conséquences de ton choix" data-social-result data-social-result-id={spotlight.id} data-social-result-platform={spotlight.platform ?? undefined}><div className={styles.resultHeader}><Check size={18} aria-hidden="true" />Ce que ton choix a changé</div><p>{spotlight.outcome}</p><Changes entry={spotlight} />{!spotlight.filIntegrated ? <KqSocialPublishedPost entry={spotlight} player={player} /> : null}{spotlight.reasons?.length ? <ul className={styles.reasons}>{spotlight.reasons.map((reason, i) => <li key={i}>{reason}</li>)}</ul> : null}<div className={styles.resultActions}><small>Résultat enregistré · {date(spotlight.createdAt)}</small><button type="button" className={styles.secondary} disabled={reading || parentBusy} data-social-result-continue onClick={continueResult}>Continuer<ArrowRight size={15} aria-hidden="true" /></button></div></section> : null}
     {view === "story" ? <>
       <div className={styles.networkTabs} role="group" aria-label="Choisir ton réseau">{(["instagram", "x"] as const).map(network => <button type="button" key={network} aria-pressed={platform === network} onClick={() => setPlatform(network)} data-platform={network}><span className={styles.networkIcon} aria-hidden="true">{network === "instagram" ? <Instagram size={23} /> : "𝕏"}</span><span className={styles.networkData}><strong>{networkName(network)}</strong><small>{number(snapshot.platforms[network].followers)} abonnés</small></span>{platform === network ? <Check size={16} aria-hidden="true" /> : null}</button>)}</div>
       <div className={styles.layout}><div className={styles.main}><section ref={sceneRef} tabIndex={-1} className={styles.scene} data-network={platform} aria-labelledby={`${id}-story`} data-social-scene={scenario.id}>
+        {recentFil ? <KqFilThread key={recentFil.id} root={recentFil} snapshot={snapshot} player={player} busy={disabled}
+          onReply={(rootId,text)=>start({...baseCommand(),action:"fil-reply",rootId,text},"Répondre")} /> : null}
+        {filEnabled ? <fieldset className={styles.subjects} disabled={disabled}><legend>Sujets du jour · un seul post</legend>
+          <button type="button" className={styles.secondary} aria-pressed={!filTopic} onClick={()=>{setFilTopicId("");setFilDraft("");}}>{scenario.title}</button>
+          {filTopics.map(topic=><button type="button" key={topic.id} className={styles.secondary} aria-pressed={filTopicId===topic.id} onClick={()=>{setFilTopicId(topic.id);setFilDraft("");}}>{topic.title}</button>)}
+          {filLocked ? <p role="status">Sujet du jour déjà publié. Tu peux encore répondre sous ton post.</p> : null}
+        </fieldset> : null}
+        {filTopic ? <>
+          <header className={styles.sceneHeading}><div className={styles.speaker}><span>{filTopic.axis}</span><h4 id={`${id}-story`}>{filTopic.title}</h4></div></header>
+          <div className={styles.sceneContext}><p>{filTopic.scene}</p>
+          <div className={styles.subjects}>{filTopic.options.map((option,i)=><button type="button" key={option} className={styles.secondary} disabled={filBlocked} onClick={()=>setFilDraft(option)}>Texte {i+1}</button>)}</div>
+          <form className={styles.filComposer} onSubmit={e=>{e.preventDefault(); const text=kqFilText(filDraft);
+            if(!filBlocked&&text) start({...baseCommand(),action:"fil-publish",platform,topicId:filTopic.id,text},"Publier");}}>
+            <label>Ton post<textarea maxLength={420} value={filDraft} onChange={e=>setFilDraft(e.target.value)} disabled={filBlocked} placeholder="Choisis un texte ou écris le tien."/></label>
+            <button type="submit" className={styles.primary} disabled={filBlocked || !kqFilText(filDraft)}>Publier · {KQ_FIL_POST_ENERGY} pts de mental</button><small>{filPostTime.label}</small>
+          </form></div>
+        </> : <>
         <header className={styles.sceneHeading}><div className={styles.speaker}><span>{scenario.arc}{followup ? " · la suite de tes choix" : ""}</span><h4 id={`${id}-story`}>{scenario.title}</h4></div><div className={styles.episode} aria-label={`Épisode ${scenario.episode} sur 3`}>{[1, 2, 3].map(e => <span key={e} data-current={e === scenario.episode} data-done={e < scenario.episode} aria-hidden="true">{e < scenario.episode ? <Check size={12} /> : e}</span>)}</div></header>
         {adventure.subjects.length > 1 ? <fieldset className={styles.subjects} disabled={disabled} data-social-subjects><legend>Quelle culture veux-tu raconter ?</legend>{adventure.subjects.map(subject => <button key={subject.id} data-social-subject={subject.id} type="button" className={styles.secondary} aria-pressed={adventure.subject?.id === subject.id} onClick={() => setSubjectSelection({ sceneId: scenario.id, subjectId: subject.id })}>{subject.variety}{subject.zone ? ` · ${subject.zone}` : ""}{subject.stage ? ` · ${subject.stage}` : ""}{subject.harvestedAt ? ` · Récolte du ${date(subject.harvestedAt)}` : ""}</button>)}</fieldset> : null}
         <div className={styles.sceneContext} data-social-context><h5>La situation</h5>{adventure.subject?.variety ? <strong>{adventure.subject.variety}{adventure.subject.zone ? ` · ${adventure.subject.zone}` : ""}</strong> : null}<div className={styles.prose}>{scenario.body.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div><span className={styles.audienceHint}><Users size={14} aria-hidden="true" />{scenario.audience}</span></div>
         <p className={styles.cooldown} role="status" data-social-cooldown={postWait || undefined}><Clock3 size={16} aria-hidden="true" />{postWait ? `Post du jour déjà publié sur ${networkName(platform)}. Prochain post à minuit, heure de Paris (dans ${postWait}). Tu peux encore répondre aux commentaires.` : `Ton post du jour est disponible sur ${networkName(platform)}. Plusieurs réponses aux commentaires sont possibles dans la journée.`}</p>
-        <KqSocialFeed player={player} platform={platform} scenarioId={scenario.id} media={feed}>{scenario.choices.map(choice => {
+        <KqSocialFeed player={player} platform={platform} scenarioId={scenario.id} media={feed}>{(filEnabled && !feed.thread ? scenario.choices.slice(0,2) : scenario.choices).map(choice => {
           const preview = getKqSocialChoicePreview(snapshot, platform, choice), tooTired = snapshot.energy + preview.energy < 0;
           const action = choice.action ?? "publish";
-          const waitingToPublish = action === "publish" && !!postWait;
+          const waitingToPublish = action === "publish" && (!!postWait || filLocked);
           const reason = !adventure.subject ? "Choisis la culture à raconter avant de publier."
-            : waitingToPublish ? `Prochain post à minuit, heure de Paris, dans ${postWait} réelles.`
+            : waitingToPublish ? "Prochain sujet à minuit, heure de Paris."
             : tooTired ? `Il manque ${Math.abs(snapshot.energy + preview.energy)} points d’énergie mentale.`
             : action === "ignore" ? "Aucun message publié. Le commentaire reste visible."
             : action === "reply" ? "Ta réponse restera sous ce post. Elle ne compte pas comme une publication de partenariat."
             : active?.platform === platform && !partnershipReady ? `Compte dans les ${active.publicationsLeft} publications restantes de ton partenariat.`
             : "Ce brouillon sera publié seulement si tu le choisis.";
           return <KqSocialDraft player={player} key={`${scenario.id}-${choice.id}`} platform={platform} text={feed.choicePosts[choice.id]} choice={choice} cost={Math.abs(preview.energy)} disabled={disabled || waitingToPublish || tooTired || !adventure.subject} reason={reason} replyTo={feed.thread?.comments.find(comment => comment.id === feed.thread?.targetCommentId)?.author.handle} onPublish={() => choose(choice)}><Forecast preview={preview} /></KqSocialDraft>;
-        })}</KqSocialFeed>
+        })}{filEnabled && !feed.thread && scenario.choices[0] ? <form className={styles.filComposer} onSubmit={e=>{e.preventDefault();const text=kqFilText(filDraft); if(text&&!filBlocked) choose(scenario.choices[0],text);}}>
+          <label>Écrire mon propre texte<textarea maxLength={420} value={filDraft} onChange={e=>setFilDraft(e.target.value)} disabled={filBlocked}/></label>
+          <button type="submit" className={styles.primary} disabled={filBlocked || !kqFilText(filDraft)}>Publier le texte libre</button>
+        </form> : null}</KqSocialFeed></>}
+
       </section></div><aside className={styles.rail} aria-label="Ta communauté et tes engagements">{contractCard}
         <section className={styles.railCard} aria-label={`État de ton compte ${networkName(platform)}`}><div className={styles.profileTop}><strong>{networkName(platform)}</strong><span>{number(state.followers)} abonnés</span></div><KqProgressMeter label="Confiance" value={state.trust} max={100} valueLabel={`${state.trust} / 100`} tone="teal" /><KqProgressMeter label="Pression des haters" value={state.haters} max={100} valueLabel={`${state.haters} / 100`} tone={state.haters >= 40 ? "red" : "gold"} />{platform === "instagram" ? <span className={styles.moderation}><ShieldAlert size={15} aria-hidden="true" /><span>{state.moderation} / 5 alertes de modération{state.moderation >= 3 ? " · visibilité réduite" : ""}</span></span> : null}<p>{platform === "instagram" ? "Les publications sur le cannabis risquent la modération du jeu." : "La polémique accroît la pression et coûte davantage de mental."}</p>{state.intentStreak >= 2 ? <p>Tu as choisi « {intentions[state.lastIntent ?? "care"]} » {state.intentStreak} fois de suite. Ton public remarque la répétition.</p> : null}</section>
         {!active ? <section className={styles.railCard}><span className={styles.eyebrow}><Handshake size={15} aria-hidden="true" />Partenariats</span><p>{availableOffers ? `${availableOffers} proposition${availableOffers > 1 ? "s" : ""} correspond${availableOffers > 1 ? "ent" : ""} à ta communauté.` : "Construis une audience et sa confiance pour intéresser les premières marques."}</p><button type="button" className={styles.textButton} onClick={openSponsors}>Voir les partenariats<ArrowRight size={14} aria-hidden="true" /></button></section> : null}
@@ -248,15 +285,15 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   { art: "help-social" as const, label: "Audience totale de la boutique", value: `${number(snapshot.audienceFollowers)} abonnés` },
   { art: "commerce" as const, label: "Visites potentielles des réseaux", value: `+${number(snapshot.additionalVisitsPerDay)} / jour`, detail: "Ventes selon les stocks, les prix et le site." },
 ]} /></div></div></details>
-    <details className={styles.details} data-social-journal><summary>Ton journal · {snapshot.history.length} événement{snapshot.history.length > 1 ? "s" : ""}</summary>{snapshot.history.length ? <ol className={styles.journal}>{snapshot.history.map(entry => <li key={entry.id}><div className={styles.historyTop}><span>{entry.platform ? networkName(entry.platform) : "Dans les coulisses"}</span><time dateTime={entry.createdAt}>{date(entry.createdAt)}</time></div><p>{entry.outcome}</p><Changes entry={entry} />{entry.scenarioId.includes("-debate-") ? <details><summary>Revoir {entry.action === "reply" || entry.action === "ignore" ? "la discussion" : "la publication"}</summary><KqSocialPublishedPost entry={entry} player={player} /></details> : null}{entry.reasons?.length ? <ul className={styles.reasons}>{entry.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul> : null}</li>)}</ol> : <p className={styles.empty}>Ton premier choix ouvrira ce journal.</p>}</details>
+    <details className={styles.details} data-social-journal><summary>Ton journal · {snapshot.history.length} événement{snapshot.history.length > 1 ? "s" : ""}</summary>{snapshot.history.length ? <ol className={styles.journal}>{snapshot.history.map(entry => <li key={entry.id}><div className={styles.historyTop}><span>{entry.platform ? networkName(entry.platform) : "Dans les coulisses"}</span><time dateTime={entry.createdAt}>{date(entry.createdAt)}</time></div><p>{entry.outcome}</p><Changes entry={entry} />{entry.filIntegrated && entry.action==="publish" ? <details><summary>Revoir la discussion</summary><KqFilThread root={entry} snapshot={snapshot} player={player} busy={disabled} /></details> : entry.scenarioId.includes("-debate-") ? <details><summary>Revoir {entry.action === "reply" || entry.action === "ignore" ? "la discussion" : "la publication"}</summary><KqSocialPublishedPost entry={entry} player={player} /></details> : null}{entry.reasons?.length ? <ul className={styles.reasons}>{entry.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul> : null}</li>)}</ol> : <p className={styles.empty}>Ton premier choix ouvrira ce journal.</p>}</details>
     <details className={styles.details}><summary>Comment se joue cette aventure</summary><KqHelpDashboard><KqHelpGrid items={[
       { art: "social" as const, label: "Histoires en 3 épisodes", value: KQ_SOCIAL_SCENARIOS.filter(scene => scene.episode === 1).length, detail: `${KQ_SOCIAL_SCENARIOS.length} situations : ${KQ_SOCIAL_SCENARIOS.filter(scene => scene.platform === "instagram").length} Instagram et ${KQ_SOCIAL_SCENARIOS.filter(scene => scene.platform === "x").length} X.` },
       { art: "help-plan" as const, label: "Par situation", value: "3 choix", detail: "La suite change selon le choix. Contenu, confiance, modération et habitudes comptent. Estimation avant ; résultat au journal." },
-      { art: "help-time" as const, label: "Posts / jour réel", value: "1 Instagram + 1 X", detail: "Partenariats inclus. Recharge à minuit, heure de Paris." },
+      { art: "help-time" as const, label: "Posts / jour réel", value: filEnabled ? "Un sujet sur Instagram ou X" : "1 Instagram + 1 X", detail: "Recharge à minuit, heure de Paris." },
       { art: "help-social" as const, label: "Réponses aux commentaires", value: "Selon ton mental", detail: "Plusieurs par jour. Ignorer préserve le post du jour." },
       { art: "help-rest" as const, label: "Mental", value: "+1 point / 5 min", detail: `Pause : jusqu’à +30 points toutes les 4 h. Durées ${timeKind}.` },
       { art: "help-rest" as const, label: "Pression des haters", value: "−2 points / heure", detail: `Heure ${api.isTutorial ? "fictive" : "réelle"} ; indice sur 100, pas un nombre de personnes.` },
-    ]} />{api.isTutorial ? <KqHelpNote>Avancer le temps fictif de l’essai ne débloque pas un autre post.</KqHelpNote> : null}<KqHelpNote>Réseaux et marques simulés. Aucun compte externe connecté, aucune publication sur les vrais réseaux.</KqHelpNote></KqHelpDashboard></details>
+    ]} />{api.isTutorial ? <KqHelpNote>Avancer le temps fictif de l’essai ne débloque pas un autre post.</KqHelpNote> : null}{filEnabled ? <KqHelpNote>Le texte nécessaire à la réponse est traité par un service d’IA. N’y mets pas de données personnelles. Les échanges restent dans le journal de ta partie.</KqHelpNote> : null}<KqHelpNote>Réseaux et marques simulés. Aucun compte externe connecté, aucune publication sur les vrais réseaux.</KqHelpNote></KqHelpDashboard></details>
     <AppDialog open={confirmationOpen && !!pending} onClose={closeConfirmation} title="Confirmer ta décision" className={styles.dialog} bodyClassName={styles.dialogBody} dialogProps={{ "data-social-confirm": true }} footer={<div className={styles.dialogActions}><button type="button" className={styles.secondary} onClick={closeConfirmation}>{pending?.attempted ? "Fermer" : "Revenir"}</button><button type="button" className={styles.primary} disabled={mutating || parentBusy} onClick={() => { if (pending) void execute(pending); }} data-social-confirm-action>{mutating ? "Enregistrement…" : pending?.attempted ? "Vérifier le résultat" : "Confirmer"}</button></div>}>
       {pending ? <><h4>{pending.title}</h4><p>{pending.description}</p>{pending.facts.length ? <ul>{pending.facts.map((f, i) => <li key={i}>{f}</li>)}</ul> : null}{pending.risk ? <p className={styles.confirmRisk}>{pending.risk}</p> : null}{pending.attempted && !mutating ? <p>Le résultat reste à vérifier. Réessayer vérifie la même action.</p> : null}{actionError ? <p className={styles.error} role="alert">{actionError}</p> : null}{mutating ? <p role="status">Tu peux fermer cette fenêtre ; l’enregistrement continue.</p> : null}</> : null}
     </AppDialog>

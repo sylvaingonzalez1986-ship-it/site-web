@@ -1,3 +1,4 @@
+import { hasKqFilPost, kqFilChildren, kqFilNextTopic, kqFilText, KQ_FIL_POST_ENERGY, KQ_FIL_REPLY_ENERGY, KQ_FIL_REPLY_LIMIT } from "./kq-social-unified";
 import { KQ_SOCIAL_LEGACY_SCENARIOS, KQ_SOCIAL_ORIGINAL_SCENARIOS, KQ_SOCIAL_SCENARIOS, KQ_SOCIAL_SPONSORS, KQ_SOCIAL_SPONSOR_REGISTRY, KQ_SOCIAL_V2_SCENARIOS, KQ_SOCIAL_PRE_DAILY_SCENARIOS } from "./kanab-quest-social-stories";
 import { getKqSocialAdventure } from "./kanab-quest-social-adventure";
 import { isKqSocialSubject } from "./kanab-quest-social-producer";
@@ -28,11 +29,21 @@ export function parseKqSocialCommand(v: unknown): KqSocialCommand | null {
   if (!object(v) || v.modelVersion !== 2 || !isKqSocialUuid(v.requestKey) || !integer(v.expectedRevision, 2147483646)) return null;
   const base = { modelVersion: 2 as const, requestKey: v.requestKey, expectedRevision: v.expectedRevision };
   const allowed = ["modelVersion", "action", "requestKey", "expectedRevision"];
-  if (v.action === "choose") allowed.push("platform", "scenarioId", "choiceId", "narrativeVersion", "subjectId", "contextKey");
+  if (v.action === "choose") allowed.push("platform", "scenarioId", "choiceId", "narrativeVersion", "subjectId", "contextKey", "filText");
   if (v.action === "sponsor-accept" || v.action === "sponsor-decline") allowed.push("sponsorId");
   if (v.action === "sponsor-accept") allowed.push("expectedRewardCents");
   if (v.action === "sponsor-post") allowed.push("tag");
+  if (v.action === "fil-publish") allowed.push("platform", "topicId", "text");
+  if (v.action === "fil-reply") allowed.push("rootId", "text");
   if (Object.keys(v).some(key => !allowed.includes(key))) return null;
+  if (v.action === "fil-publish" || v.action === "fil-reply") {
+    const text = kqFilText(v.text);
+    if (!text) return null;
+    if (v.action === "fil-publish" && platforms.includes(v.platform as KqSocialPlatform) &&
+        typeof v.topicId === "string" && /^[a-z0-9-]{1,60}$/.test(v.topicId)) return {...base, action:v.action, topicId:v.topicId, platform:v.platform as KqSocialPlatform, text};
+    if (v.action === "fil-reply" && isKqSocialUuid(v.rootId)) return {...base, action:v.action, rootId:v.rootId, text};
+    return null;
+  }
   if (v.action === "recover" || v.action === "sponsor-claim" || v.action === "sponsor-cancel") return { ...base, action: v.action };
   if (v.action === "sponsor-accept" || v.action === "sponsor-decline") {
     if (typeof v.sponsorId !== "string" || !KQ_SOCIAL_SPONSOR_REGISTRY.some(s => s.id === v.sponsorId)) return null;
@@ -48,13 +59,21 @@ export function parseKqSocialCommand(v: unknown): KqSocialCommand | null {
     if (v.subjectId !== undefined || v.contextKey !== undefined) return null;
   } else if (v.narrativeVersion !== 3 || typeof v.subjectId !== "string" || !v.subjectId.length || v.subjectId.length > 180
     || typeof v.contextKey !== "string" || !/^v3-[a-z0-9]{1,8}$/.test(v.contextKey)) return null;
-  return { ...base, action: "choose", platform: v.platform as KqSocialPlatform, scenarioId: v.scenarioId, choiceId: v.choiceId,
+  const filText = kqFilText(v.filText);
+  if (v.filText !== undefined && (!filText || v.narrativeVersion !== 3)) return null;
+  return { ...base, ...(filText ? { filText } : {}), action: "choose", platform: v.platform as KqSocialPlatform, scenarioId: v.scenarioId, choiceId: v.choiceId,
     ...(v.narrativeVersion === 3 ? { narrativeVersion: 3 as const, subjectId: v.subjectId as string, contextKey: v.contextKey as string } : {}) };
 }
 
 export function isKqSocialSnapshot(v: unknown): v is KqSocialSnapshot {
   if (!object(v) || v.version !== 2 || !integer(v.revision) || !time(v.serverNow) || !integer(v.energy, 100) || !time(v.energyUpdatedAt) || !nullableTime(v.recoverReadyAt)
     || !integer(v.audienceFollowers, 100000) || !integer(v.socialFollowers, 100000) || typeof v.siteActive !== "boolean" || typeof v.additionalVisitsPerDay !== "number" || !Number.isFinite(v.additionalVisitsPerDay) || v.additionalVisitsPerDay < 0 || !object(v.platforms)) return false;
+  if (v.filDay !== undefined && !isKqSocialPublicationDay(v.filDay)) return false;
+  if (v.filSeen !== undefined && (!strings(v.filSeen) || v.filSeen.length > 200 || v.filSeen.some(id => !/^[a-z0-9-]{1,60}$/.test(id)))) return false;
+  if (v.filEnabled !== undefined && typeof v.filEnabled !== "boolean") return false;
+  if (v.filReactions !== undefined && (!Array.isArray(v.filReactions) || v.filReactions.length > 20 ||
+      !v.filReactions.every(r => object(r) && isKqSocialUuid(r.entryId) && typeof r.name === "string" && r.name.length <= 60 &&
+        typeof r.person === "string" && r.person.length <= 32 && typeof r.text === "string" && r.text.length <= 450))) return false;
   if (v.storyCatalogVersion !== undefined && v.storyCatalogVersion !== 2) return false;
   if (v.narrativeVersion !== undefined && v.narrativeVersion !== 2 && v.narrativeVersion !== 3) return false;
   if (v.cadenceVersion !== undefined && v.cadenceVersion !== 1 || v.publicationNow !== undefined && !time(v.publicationNow)) return false;
@@ -76,6 +95,9 @@ export function isKqSocialSnapshot(v: unknown): v is KqSocialSnapshot {
   if (!Array.isArray(v.history) || v.history.length > 20 || !v.history.every(h => object(h) && typeof h.id === "string" && (h.platform === null || platforms.includes(h.platform as KqSocialPlatform))
     && typeof h.scenarioId === "string" && typeof h.choiceId === "string" && time(h.createdAt) && typeof h.outcome === "string" && [h.followersDelta, h.hatersDelta, h.moderationDelta, h.energyDelta].every(Number.isSafeInteger)
     && (h.narrativeVersion === undefined || h.narrativeVersion === 2 || h.narrativeVersion === 3)
+    && (h.filText === undefined || kqFilText(h.filText) === h.filText)
+    && (h.filRootId === undefined || isKqSocialUuid(h.filRootId))
+    && (h.filIntegrated === undefined || typeof h.filIntegrated === "boolean")
     && (h.action === undefined || h.action === "publish" || h.action === "reply" || h.action === "ignore")
     && (h.subject === undefined || isKqSocialSubject(h.subject)) && (h.previousChoice === undefined || typeof h.previousChoice === "string" && h.previousChoice.length <= 100)
     && (h.parentChoice === undefined || typeof h.parentChoice === "string" && h.parentChoice.length <= 100)
@@ -252,6 +274,8 @@ export function getKqSocialLocalRoll(requestKey: string): number {
 
 export function applyKqSocialCommand(snapshot: KqSocialSnapshot | V1Snapshot, command: KqSocialCommand, now: number, reputation = 0, roll = 50, replayOriginalCatalog = false, replayLegacyNarrative = false, replayV2Narrative = false, replayV3Catalog = false, cadence: KqSocialCadenceOptions = {}): KqSocialSnapshot {
   if (!parseKqSocialCommand(command)) throw new Error("Choix de réseau social invalide.");
+  if (!cadence.unified && (command.action === "fil-publish" || command.action === "fil-reply" ||
+      command.action === "choose" && command.filText !== undefined)) throw new Error("Ce mode de publication n’est pas disponible.");
   if (!integer(roll, 100)) throw new Error("Résolution de la publication invalide.");
   // Internal replay flags are never accepted in a player command. Preserve the
   // actual old text and rules instead of relabelling a saved choice as a new story.
@@ -263,7 +287,41 @@ export function applyKqSocialCommand(snapshot: KqSocialSnapshot | V1Snapshot, co
     ? { ...snapshot, ...(replayOriginalCatalog ? { storyCatalogVersion: 2 as const } : {}), narrativeVersion: 2 } : snapshot, now, reputation, replay ? 2 : 3, timing);
   if (next.revision !== command.expectedRevision) throw new Error("La situation a changé. Actualise les réseaux avant de choisir.");
   const entry: KqSocialHistoryEntry = { id: command.requestKey, platform: null, scenarioId: command.action, choiceId: command.action, createdAt: next.serverNow, outcome: "", followersDelta: 0, hatersDelta: 0, moderationDelta: 0, energyDelta: 0, trustDelta: 0, rewardCents: 0, reasons: [] };
-  if (command.action === "recover") {
+  const day = getKqSocialPublicationDay(timing.publicationNow);
+  const checkDailyFil = () => {
+    if (hasKqFilPost(next, day)) throw new Error("Tu as déjà choisi ton sujet du jour. Le prochain est disponible à minuit, heure de Paris.");
+  };
+  if (command.action === "fil-publish") {
+    checkDailyFil();
+    const topic = kqFilNextTopic(next, command.topicId);
+    if (!topic) throw new Error("Ce sujet a changé. Actualise ton fil.");
+    const account = next.platforms[command.platform];
+    if (account.publishedDay === day) throw new Error("Tu as déjà publié aujourd’hui sur ce réseau.");
+    if (next.energy < KQ_FIL_POST_ENERGY) throw new Error("Tu manques d’énergie mentale pour publier.");
+    next.energy -= KQ_FIL_POST_ENERGY;
+    next.filDay = day;
+    next.filSeen = [...(next.filSeen ?? []), topic.id];
+    account.publishedDay = day;
+    Object.assign(entry, {platform:command.platform, scenarioId:topic.id, choiceId:"fil-publish", action:"publish",
+      outcome:"Ton post est publié dans le fil.", energyDelta:-KQ_FIL_POST_ENERGY, filText:command.text, filIntegrated:true});
+    const active = next.sponsors.active;
+    if (active?.platform === command.platform) {
+      const def = KQ_SOCIAL_SPONSOR_REGISTRY.find(s => s.id === active.sponsorId)!;
+      if (!def.requiredTags.every(tag => active.progressTags.includes(tag))) {
+        active.publicationsLeft = Math.max(0, active.publicationsLeft - 1);
+        if (!active.publicationsLeft) { next.sponsors.declinedIds.push(def.id); next.sponsors.active = null;
+          entry.reasons!.push("Partenariat clos sans prime ni dette : les publications prévues sont passées."); }
+        else entry.reasons!.push(`${active.publicationsLeft} publication(s) restante(s) pour terminer le brief.`);
+      }
+    }
+  } else if (command.action === "fil-reply") {
+    const root = next.history.find(e => e.id === command.rootId && e.action === "publish" && e.filIntegrated && e.platform);
+    if (!root || kqFilChildren(next.history, root.id).length >= KQ_FIL_REPLY_LIMIT) throw new Error("Ce fil n’accepte plus de réponses.");
+    if (next.energy < KQ_FIL_REPLY_ENERGY) throw new Error("Tu manques d’énergie mentale pour répondre.");
+    next.energy -= KQ_FIL_REPLY_ENERGY;
+    Object.assign(entry,{platform:root.platform, scenarioId:root.scenarioId, choiceId:"fil-reply", action:"reply",
+      outcome:"Ta réponse est publiée sous le post.", energyDelta:-KQ_FIL_REPLY_ENERGY, filRootId:root.id, filText:command.text, filIntegrated:true});
+  } else if (command.action === "recover") {
     if (next.recoverReadyAt && Date.parse(next.recoverReadyAt) > now) throw new Error("Ta prochaine pause sera disponible après le délai indiqué.");
     if (next.energy === 100) throw new Error("Ton énergie mentale est déjà au maximum.");
     entry.energyDelta = Math.min(30, 100 - next.energy); next.energy += entry.energyDelta;
@@ -311,6 +369,11 @@ export function applyKqSocialCommand(snapshot: KqSocialSnapshot | V1Snapshot, co
     const selected = command.action === "choose" ? scene.choices.find(c => c.id === command.choiceId) : command.action === "sponsor-post" ? sponsorChoice(next, command.tag) : undefined;
     if (!selected || (command.action === "choose" && command.scenarioId !== scene.id)) throw new Error("Cette histoire a changé. Actualise avant de choisir.");
     const action = selected.action ?? "publish";
+    if (cadence.unified && command.action === "choose" && action === "publish") { checkDailyFil(); next.filDay = day; entry.filIntegrated = true; }
+    if (command.action === "choose" && command.filText !== undefined) {
+      if (action !== "publish") throw new Error("Ce texte ne peut pas remplacer une réponse de scénario.");
+      entry.filText = command.filText;
+    }
     if (action === "publish" && account.nextPostAt && Date.parse(account.nextPostAt) > (timing.legacyCadence ? now : timing.publicationNow)) {
       throw new Error(timing.legacyCadence ? "Laisse vivre ta publication avant de continuer sur ce réseau." : "Tu as déjà publié aujourd’hui sur ce réseau. Prochaine publication à minuit, heure de Paris. Tu peux continuer à répondre aux commentaires.");
     }

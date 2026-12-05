@@ -190,6 +190,7 @@ END $$;`);
     REVOKE ALL ON FUNCTION public.rpc_kq_commerce_command(UUID,TEXT,JSONB,UUID) FROM PUBLIC,anon,authenticated,service_role;
     GRANT EXECUTE ON FUNCTION public.rpc_kq_commerce_command(UUID,TEXT,JSONB,UUID) TO service_role;`);
   await db.exec(await migration("20261108000600_kq_communication_work_speed.sql"));
+  await db.exec(await migration("20261205001500_kq_social_unified.sql"));
   for (const signature of ["kq_player_work_cost(uuid,text,text)", "kq_player_work_skill(text,text)"]) {
     check(`Skill-aware helper remains private: ${signature}`, await scalar(`SELECT jsonb_build_array(
       has_function_privilege('service_role',$1,'EXECUTE'),has_function_privilege('anon',$1,'EXECUTE'),
@@ -337,6 +338,23 @@ END $$;`);
   const secondSocial = await socialInput();
   await rejectUnchanged("Over-cap real social action rolls back audience, revision and receipt", socialUser,
     () => socialCommit(secondSocial), /player_work_exhausted/);
+
+  const unifiedAuthor = await player();
+  await socialCommit(await socialInput(unifiedAuthor, "fil-publish"));
+  check("Unified post books 18 minutes exactly once", await hours(unifiedAuthor), 0.30);
+  const unifiedReply = await socialInput(unifiedAuthor, "fil-reply");
+  await socialCommit(unifiedReply);
+  check("Unified reply books another six minutes", await hours(unifiedAuthor), 0.40);
+  check("Unified reply replay is idempotent", (await socialCommit(unifiedReply)).replayed, true);
+  check("Unified replay does not charge again", await hours(unifiedAuthor), 0.40);
+  check("Private AI results are not exposed to the player database roles",
+    await scalar(`SELECT jsonb_build_array(has_table_privilege('anon','public.kq_social_fil_reactions','SELECT'),
+    has_table_privilege('authenticated','public.kq_social_fil_reactions','SELECT'),
+    has_table_privilege('service_role','public.kq_social_fil_reactions','INSERT'))`), [false,false,true]);
+  const reactionReceipt = randomUUID();
+  await query("INSERT INTO kq_social_fil_reactions(user_id,entry_id) VALUES($1,$2)",[unifiedAuthor,reactionReceipt]);
+  await query("INSERT INTO kq_social_fil_reactions(user_id,entry_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[unifiedAuthor,reactionReceipt]);
+  check("Reaction reservation is unique", Number(await scalar("SELECT count(*) FROM kq_social_fil_reactions WHERE user_id=$1 AND entry_id=$2",[unifiedAuthor,reactionReceipt])),1);
 
   const setSkills = async (actor, skills, employees = []) => {
     const snapshot = await read(actor);

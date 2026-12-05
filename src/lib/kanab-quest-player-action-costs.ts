@@ -6,7 +6,7 @@ export const KQ_PLAYER_ACTION_COSTS = {
   culture: { start: 0, roll: 0.5, resolve: 0, advance: 0, redraw: 0, heritage: 0, card: 0, "heritage-swap": 0, care: 0, "buy-care": 0.5 },
   commerce: { prepare: 1, sell: 0.5, "create-shop": 0.5, "rename-shop": 0.5, advertise: 1, "pay-lab": 0.5, "pay-supplier": 0.5, "pay-all-invoices": 0.5, "buy-computer": 0.5, "renew-shop": 0.5 },
   online: { "buy-packaging": 0.5, "create-listing": 1, "update-listing": 0.5, "upgrade-site": 0.5, "buy-upgrade": 0.5, "buy-studio-level": 0.5, "choose-studio-style": 0.5, "buy-merch-module": 0.5, "buy-merch-stock": 0.5, "update-merch": 0.5, "start-marketing": 1 },
-  social: { choose: 0.5, "sponsor-accept": 0.5, "sponsor-post": 1 },
+  social: { "fil-publish": 0.30, "fil-reply": 0.10, choose: 0.5, "sponsor-accept": 0.5, "sponsor-post": 1 },
   storage: { buy: 0.5, assign: 0.5, place: 0.5, "sell-overflow": 0.5 },
   warehouse: { save: 0.5, "remove-zone": 0.5 },
   equipment: { purchase: 0.5, upgrade: 0.5, repair: 0.5, replace: 0.5, install: 0.5, "workshop-tier": 0.5 },
@@ -18,7 +18,7 @@ export type KqPlayerActionDomain = keyof typeof KQ_PLAYER_ACTION_COSTS;
 export const KQ_PLAYER_ACTION_SKILLS = {
   commerce: { prepare: "processing", sell: "sales", "create-shop": "administration", "rename-shop": "administration", advertise: "communication", "pay-lab": "administration", "pay-supplier": "administration", "pay-all-invoices": "administration", "buy-computer": "administration", "renew-shop": "administration" },
   online: { "buy-packaging": "administration", "create-listing": "sales", "update-listing": "sales", "upgrade-site": "administration", "buy-upgrade": "administration", "buy-studio-level": "administration", "choose-studio-style": "administration", "buy-merch-module": "administration", "buy-merch-stock": "administration", "update-merch": "sales", "start-marketing": "communication" },
-  social: { choose: "communication", "sponsor-accept": "communication", "sponsor-post": "communication" },
+  social: { "fil-publish": "communication", "fil-reply": "communication", choose: "communication", "sponsor-accept": "communication", "sponsor-post": "communication" },
   storage: { buy: "administration", assign: "processing", place: "processing", "sell-overflow": "sales" },
   warehouse: { save: "administration", "remove-zone": "administration" },
   equipment: { purchase: "administration", upgrade: "administration", repair: "processing", replace: "processing", install: "processing", "workshop-tier": "administration" },

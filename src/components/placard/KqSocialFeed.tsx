@@ -71,7 +71,7 @@ export function KqSocialDraft({ platform, text, choice, cost, disabled, reason, 
   </article>;
 }
 
-export function KqSocialPublishedPost({ entry, player }: { entry: KqSocialHistoryEntry; player: KqSocialPlayer }) {
+export function KqSocialPublishedPost({ entry, player, children }: { entry: KqSocialHistoryEntry; player: KqSocialPlayer; children?: ReactNode }) {
   const publication = getKqSocialFeedOutcome(entry, player);
   if (!publication || !entry.platform) return null;
   if (publication.thread) {
@@ -84,6 +84,6 @@ export function KqSocialPublishedPost({ entry, player }: { entry: KqSocialHistor
   }
   return <div className={`${styles.feed} ${styles.published}`} data-social-feed={entry.platform} data-social-published={entry.id}>
     <header className={styles.publishedHeading}><span>Ta publication enregistrée</span><small>Kanab Quest · simulation</small></header>
-    <article className={styles.originalPost}><header className={styles.postHeader}><Identity author={publication.author} player={player} ring={entry.platform === "instagram"} /><Send size={17} aria-hidden="true" /></header>{entry.platform === "instagram" ? <Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /> : null}<div className={styles.postBody}><p className={styles.caption}>{publication.text}</p>{entry.platform === "x" ? <div className={styles.attachment} data-social-attachment><Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /></div> : null}<PostGlyphs platform={entry.platform} /></div><Comments comments={publication.comments} platform={entry.platform} player={player} /></article>
+    <article className={styles.originalPost}><header className={styles.postHeader}><Identity author={publication.author} player={player} ring={entry.platform === "instagram"} /><Send size={17} aria-hidden="true" /></header>{entry.platform === "instagram" ? <Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /> : null}<div className={styles.postBody}><p className={styles.caption}>{publication.text}</p>{entry.platform === "x" ? <div className={styles.attachment} data-social-attachment><Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /></div> : null}<PostGlyphs platform={entry.platform} /></div><Comments comments={publication.comments} platform={entry.platform} player={player} />{children}</article>
   </div>;
 }

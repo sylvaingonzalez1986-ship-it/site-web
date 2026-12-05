@@ -26,3 +26,8 @@
 .feed .replyContext { padding: 10px 18px; border-top: 1px solid #17292340; font-size: .75rem; line-height: 1.5; overflow-wrap: anywhere; }
 .draftBadge { white-space: normal; max-width: 45%; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .feed { padding: 5px; } .draft { padding: 15px 12px; } }
+
+.filReply { display:grid; gap:.6rem; padding:.7rem; }
+.filReply label { display:grid; gap:.3rem; }
+.filReply textarea { width:100%; min-height:5rem; box-sizing:border-box; font:inherit; border:1px solid currentColor; padding:.55rem; background:#fffaf0; color:#172923; }
+.filReply button { min-height:44px; justify-self:start; }

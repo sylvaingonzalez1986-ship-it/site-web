@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { isKqSameOriginRequest } from "@/lib/kanab-quest-request-origin";
@@ -6,6 +6,9 @@ import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/securit
 import { parseKqSocialCommand } from "@/lib/kanab-quest-social";
 import { getKqSocial, KqSocialError } from "@/lib/supabase/kanab-quest-social-backend";
 
+import { isAllowedAdminEmail } from "@/lib/admin-allowlist";
+import { generateKqFilReaction, readKqFilReactions } from "@/lib/supabase/kq-social-fil-reactions";
+export const maxDuration = 30;
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
@@ -27,7 +30,12 @@ async function handle(request: Request, mutation = false) {
         status: 429, headers: { ...headers, "Retry-After": String(rate.retryAfterSeconds) },
       });
     }
-    if (!mutation) return NextResponse.json(await getKqSocial(session.customerId), { headers });
+    const unified = process.env.KQ_SOCIAL_UNIFIED_ENABLED !== "false" && isAllowedAdminEmail(session.customer.email);
+    async function respond(user: string, snapshot: Awaited<ReturnType<typeof getKqSocial>>) {
+      const filReactions = unified ? await readKqFilReactions(user, snapshot).catch(() => []) : [];
+      return NextResponse.json(unified ? { ...snapshot, filEnabled: true, filReactions } : snapshot, { headers });
+    }
+    if (!mutation) return respond(session.customerId, await getKqSocial(session.customerId));
     if (Number(request.headers.get("content-length")) > 2048) {
       return NextResponse.json({ error: "Choix trop volumineux." }, { status: 413, headers });
     }
@@ -50,7 +58,10 @@ async function handle(request: Request, mutation = false) {
     catch { return NextResponse.json({ error: "Choix invalide." }, { status: 400, headers }); }
     const command = parseKqSocialCommand(value);
     if (!command) return NextResponse.json({ error: "Choix invalide." }, { status: 400, headers });
-    return NextResponse.json(await getKqSocial(session.customerId, command), { headers });
+    const snapshot = await getKqSocial(session.customerId, command, unified);
+    const committed = unified && !snapshot.replayed ? snapshot.history.find(e=>e.id===command.requestKey) : undefined;
+    if(committed?.filIntegrated) after(() => generateKqFilReaction(session.customerId,snapshot,committed).catch(() => undefined));
+    return respond(session.customerId, snapshot);
   } catch (error) {
     if (error instanceof KqSocialError) return NextResponse.json({ error: error.message }, { status: error.status, headers });
     return NextResponse.json({ error: "Les réseaux sont momentanément indisponibles. Réessaie dans un instant." }, { status: 503, headers });
