@@ -70,7 +70,7 @@ export function getFlowerPriceComparison(products: Product[], limit = 12) {
     .slice(0, limit);
 }
 
-const SMALL_BUD_MIX_ID = "product-1775333841673";
+export const SMALL_BUD_MIX_ID = "product-1775333841673";
 
 // Display this on the product page as well as in structured data, until the
 // catalogue has its own description. Never replace an editor's description.
