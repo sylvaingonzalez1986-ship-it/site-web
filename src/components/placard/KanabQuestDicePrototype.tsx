@@ -11,6 +11,7 @@ import { getKqProductionUnits } from "@/lib/kanab-quest-production";
 import { KqEnergyPanel, type KqSowingBudget } from "./KqEnergyPanel";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KqBuddieCarousel } from "./KqBuddieCarousel";
+import { KqCultureLoading } from "./KqCultureLoading";
 import { KqCultureOverview, getKqCultureOverviewCount } from "./KqCultureOverview";
 import { KqCultureZoneWater } from "./KqCultureZoneWater";
 import { KqCultureBuddies, hasKqFreePreparationZone } from "./KqCultureBuddies";
@@ -2577,19 +2578,29 @@ function KqGameSession({
     return () => cancelAnimationFrame(frame);
   }, [focusCare, hydrated, selectionReady, state.care, state.incidentView, gameViewportRef]);
 
+  function retryCultureSelection() {
+    setSelectionReady(false);
+    setSelectionError("");
+    setCollectionRefreshNonce(value => value + 1);
+  }
+
   if (cultureHome && (!hydrated || !selectionReady || selectionError)) {
     return <main className={styles.cultureDirectory} data-culture-selection>
       <section className={styles.directoryStatus} aria-busy={!selectionError}>
-        <h2>{selectionError ? "Culture indisponible" : "Ouverture de la culture…"}</h2>
-        <p role={selectionError ? "alert" : "status"}>{selectionError || "Lecture des lots et des zones."}</p>
-        {selectionError && <button className={styles.primaryButton} type="button" onClick={() => { setSelectionReady(false); setSelectionError(""); setCollectionRefreshNonce(value => value + 1); }}>Réessayer</button>}
+        {selectionError ? <><h2>Culture indisponible</h2><p role="alert">{selectionError}</p>
+          <button className={styles.primaryButton} type="button" onClick={retryCultureSelection}>Réessayer</button>
+        </> : <KqCultureLoading detail="Lecture des lots et des zones." />}
       </section>
     </main>;
   }
   if (!hydrated) return <main data-culture-run={state.campaign?.leaderRunId ?? remoteRunId ?? initialRunId} data-culture-campaign={state.campaign?.id} data-culture-zone={zoneContext?.id} data-culture-phase={state.phase} data-culture-stage={state.stageIndex} data-culture-variety={state.varietyCode} ref={gameViewportRef} className={styles.page}><div className={styles.loading}>Ouverture de Botte du Chanvrier…</div></main>;
 
   if (isPlayerMode && viewMode !== "arena" && (!selectionReady || selectionError)) {
-    return <section className={styles.zoneSelection} data-culture-selection><h2>{selectionError ? "Culture indisponible" : "Ouverture de la culture…"}</h2><p role={selectionError ? "alert" : "status"}>{selectionError || "Vérification de la zone et de ta sauvegarde."}</p>{selectionError ? <button type="button" onClick={() => setCollectionRefreshNonce(value => value + 1)}>Réessayer</button> : null}</section>;
+    return <section className={styles.zoneSelection} data-culture-selection aria-busy={!selectionError}>
+      {selectionError ? <><h2>Culture indisponible</h2><p role="alert">{selectionError}</p>
+        <button type="button" onClick={retryCultureSelection}>Réessayer</button>
+      </> : <KqCultureLoading detail="Vérification de la zone et de ta sauvegarde." />}
+    </section>;
   }
   const visibleRuns = activeRuns.filter(run => run.state.phase !== "complete");
   const cultureCount = getKqCultureOverviewCount(visibleRuns);

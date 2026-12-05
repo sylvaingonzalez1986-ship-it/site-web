@@ -1,0 +1,54 @@
+.loader {
+  display: grid;
+  justify-items: start;
+  gap: .45rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.illustration {
+  position: relative;
+  display: block;
+  inline-size: clamp(5.5rem, 26vw, 8rem);
+  aspect-ratio: 9 / 7;
+  margin-block-end: .1rem;
+  visibility: hidden;
+  animation: show-sprout 0s linear .28s forwards;
+}
+.pose {
+  position: absolute;
+  inset: 0;
+  background: url("/placard/ui/culture-sprout-poses-v1.webp") no-repeat;
+  background-size: 200% 200%;
+}
+.seed, .shoot, .leaves { opacity: 0; }
+.seed { background-position: left top; }
+.shoot { background-position: right top; }
+.leaves { background-position: left bottom; }
+.plant { background-position: right bottom; }
+.glint {
+  position: absolute;
+  width: .44rem;
+  height: .44rem;
+  border-radius: 50%;
+  background: #d3a542;
+  box-shadow: .24rem .12rem 0 -.16rem #d3a542;
+  inset-block-start: 27%;
+  inset-inline-start: 73%;
+  opacity: 0;
+}
+@keyframes show-sprout { to { visibility: visible; } }
+@media (prefers-reduced-motion: no-preference) {
+  .seed { animation: sprout-frame-in .30s linear .28s both; }
+  .shoot { animation: sprout-frame .30s linear .54s both; }
+  .leaves { animation: sprout-frame .32s linear .80s both; }
+  .plant { animation: sprout-frame-last .22s ease-out 1.06s both; }
+  .glint { animation: sprout-glint 2.45s ease-in-out 1.22s infinite both; }
+  @keyframes sprout-frame-in { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes sprout-frame { 0%, 100% { opacity: 0; } 13%, 85% { opacity: 1; } }
+  @keyframes sprout-frame-last { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sprout-glint {
+    0%,100% { transform: translateY(3px) scale(.5); opacity: 0; }
+    45% { opacity: .8; }
+    70% { transform: translateY(-4px) scale(1); opacity: .12; }
+  }
+}
