@@ -1,0 +1,28 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pilote Bitcoin | Les Chanvriers Bretons</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:18px;background:#edf2e8;color:#152f26;font:16px/1.5 system-ui}
+main{width:min(100%,36rem);padding:clamp(20px,5vw,36px);border:1px solid #becbb9;border-radius:20px;background:#fff}
+h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.1;margin:.6em 0}.label{font-weight:700;color:#315d42}
+button{border:0;border-radius:8px;padding:.65rem 1rem;margin:0 .4rem .5rem 0;background:#315d42;color:#fff;font:inherit;cursor:pointer}
+button:disabled{opacity:.55} button:focus-visible{outline:3px solid #af680a;outline-offset:3px}
+output{display:block;border-top:1px solid #d5dad4;padding-top:1rem;font-weight:600;margin-top:.7rem;overflow-wrap:anywhere}
+</style></head>
+<body><main><p class="label">Les Chanvriers Bretons · Préproduction locale</p>
+<h1>Paiement Bitcoin via Sattle</h1><p>Commande fictive de 12,99 €. Aucun bitcoin ne circule. Les boutons ci-dessous simulent le parcours.</p>
+<button data-url="/api/invoice">Créer la facture</button><button data-url="/api/simulate">Simuler un paiement</button>
+<button data-url="/api/status">Vérifier le statut</button><output aria-live="polite">Aucune facture créée.</output></main>
+<script>
+const labels={waiting:"Aucune facture créée",creating:"Facture en préparation",open:"Facture créée, en attente du paiement",paid:"Paiement confirmé",expired:"Facture expirée",unavailable:"Paiement indisponible"};
+const observation=document.querySelector("output"),buttons=[...document.querySelectorAll("button")];
+for(const b of buttons)b.addEventListener("click",async()=>{
+  for(const item of buttons)item.disabled=true;
+  try {
+    const response=await fetch(b.dataset.url,{method:b.dataset.url==="/api/status"?"GET":"POST"});
+    if(!response.ok) throw new Error();
+    const data=await response.json();
+    observation.textContent=(labels[data.state]||"Statut indisponible")+" · "+data.receipts+" reçu(s) · "+data.effects+" validation(s)";
+  } catch {observation.textContent="Le pilote n’a pas répondu.";}
+  finally {for(const item of buttons)item.disabled=false;}
+});
+</script></body></html>
