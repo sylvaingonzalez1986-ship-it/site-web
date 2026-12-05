@@ -17,6 +17,7 @@
     { "path": "/api/cron/placard-crypto", "schedule": "0 19 * * *" },
     { "path": "/api/cron/placard-crypto", "schedule": "0 20 * * *" },
     { "path": "/api/cron/placard-online", "schedule": "15 * * * *" },
+    { "path": "/api/cron/lot-league", "schedule": "*/5 * * * *" },
     { "path": "/api/cron/swiss-bitcoin-pay", "schedule": "*/5 * * * *" },
     { "path": "/api/cron/support-payments", "schedule": "*/5 * * * *" }
   ]

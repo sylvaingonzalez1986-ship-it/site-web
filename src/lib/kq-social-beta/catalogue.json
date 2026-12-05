@@ -1,0 +1,362 @@
+[
+  {
+    "id": "terrain-0",
+    "axis": "À la ferme",
+    "title": "Ça donne quoi, cette année ?",
+    "scene": "L’été sec se voit sur les pieds, plus petits que l’an dernier. Un habitué repartage une vieille photo et croit que tu auras autant de stock. Nora doit remplir son rayon samedi. Tu ne connais pas encore les quantités disponibles.",
+    "options": [
+      "Si vous comparez avec l’an dernier, oui, les pieds sont plus petits. L’été a tapé. Ça ne veut pas dire que la fleur est mauvaise, mais je vais pas vous promettre autant de stock avec une photo qui date de l’année dernière.",
+      "Je sais que vous attendez son retour. Moi aussi. J’ai pas encore le volume, et j’en ai marre de voir des « bientôt dispo » qui restent en ligne trois semaines. Je vous montre la récolte, pour le reste je vous redis quand je sais."
+    ]
+  },
+  {
+    "id": "terrain-1",
+    "axis": "Relations métier",
+    "title": "Tout le monde solde, et vous ?",
+    "scene": "Un habitué t’envoie la capture d’une grosse remise chez un revendeur. Un collègue producteur pense devoir s’aligner pour faire ses ventes du week-end. Toi, tu affiches le même prix depuis des semaines.",
+    "options": [
+      "On ne fait pas le Black Friday. Pas parce qu’on n’a pas vu les promos des autres. Parce que le prix que je t’annonce le lundi, j’ai envie de pouvoir te le défendre le vendredi aussi.",
+      "Si tu veux juste goûter sans y mettre la moitié de ton budget, je comprends. Je préfère qu’on prépare un petit format plutôt que de te faire croire que t’économises de l’argent en prenant trois sachets dont t’avais pas besoin."
+    ]
+  },
+  {
+    "id": "terrain-2",
+    "axis": "Dans le fil public",
+    "title": "Fort, ça veut dire quoi ?",
+    "scene": "Quelqu’un raconte avoir demandé au comptoir ce qui donnait son côté « fort » à un produit vendu comme du CBD. Il n’a pas eu de réponse. Dans le même fil, une autre personne propose de confier une future filière du cannabis aux seuls buralistes.",
+    "options": [
+      "Tu demandes ce qu’il y a dedans, on te répond que c’est « fort ». Fort, c’est pas une composition. Et moi, derrière mon écran, je vais pas te donner le nom d’une molécule que je connais pas. Ce que je veux, c’est que la personne en face sache ce qu’elle te vend.",
+      "À chaque fois qu’on discute de légalisation, on commence par choisir qui va tenir la caisse. Moi, j’aimerais bien qu’on demande d’abord à ceux qui cultivent comment ils bossent, et à ceux qui achètent ce qu’ils veulent pouvoir demander au comptoir."
+    ]
+  },
+  {
+    "id": "terrain-3",
+    "axis": "À la ferme",
+    "title": "Celle qui sent pas pareil",
+    "scene": "Une habituée demande si la nouvelle récolte a exactement le même nez que celle qu’elle aimait. Même nom, nouvelle saison. Mila se rappelle surtout une note poivrée, alors que sur ton carnet tu as d’abord écrit « boisé ».",
+    "options": [
+      "J’ai rouvert mon carnet de l’année dernière : j’avais noté le poivre avant tout le reste. Là, c’est le bois qui me vient en premier. C’est la même variété, pas une photocopie. Si c’était précisément le poivre que tu venais chercher, je préfère te le dire.",
+      "Je vais laisser la description de l’ancienne récolte à part. Sinon on va lire « poivré » sur les deux alors que c’est peut-être juste la phrase qu’on a gardée sur le site. Je vous donne mon impression sur celle-ci, pas celle que j’ai recopiée."
+    ]
+  },
+  {
+    "id": "terrain-4",
+    "axis": "Relations métier",
+    "title": "Le budget pour essayer",
+    "scene": "Une cliente veut découvrir la fleur, pas acheter de quoi tenir un mois. Nora doit arrêter son assortiment de samedi. Elle hésite entre un petit format et un retrait à l’unité sur place.",
+    "options": [
+      "Entre un gros sachet moins cher au gramme et un petit que tu peux réellement te permettre, tout le monde ne fera pas le même calcul. Je regarde ce qu’on peut proposer sans que le petit finisse par coûter presque aussi cher que le reste.",
+      "Avant de préparer toute une série de petits sachets, j’ai envie de voir si les gens qui hésitent veulent juste passer en boutique et en prendre un peu. En ligne, les frais peuvent plomber un petit panier, même quand la fleur n’est pas chère."
+    ]
+  },
+  {
+    "id": "terrain-5",
+    "axis": "Dans le fil public",
+    "title": "Le fil connaît déjà la molécule",
+    "scene": "Sous un récit de comptoir, des comptes affirment connaître la molécule sans montrer de document. Dans la même discussion, quelqu’un demande si ça implique que toutes les fleurs de CBD sont synthétiques. Cléo hésite à faire un récapitulatif.",
+    "options": [
+      "Une fleur de chanvre et un produit vendu comme « CBD fort », c’est pas la même information. Le premier décrit ce qu’on vend, le second donne une impression. Dans ce cas précis, je sais toujours pas ce qu’il y a dedans et j’ai pas envie de faire semblant.",
+      "Je voudrais bien qu’on sorte du concours de celui qui devine le mieux la molécule. Quand tu vends un produit, tu dois au moins savoir quoi répondre à quelqu’un qui te demande ce qu’il achète. C’est de ça que j’ai envie de parler."
+    ]
+  },
+  {
+    "id": "terrain-6",
+    "axis": "À la ferme",
+    "title": "La place du samedi",
+    "scene": "Nora prépare son rayon pour le week-end. De ton côté, des habitués voudraient pouvoir retrouver ta récolte sans passer par une boutique. Tu dois lui dire si tu proposes une petite place tout de suite ou si tu repousses.",
+    "options": [
+      "Je préfère te proposer une petite place en rayon et le dire clairement plutôt que de remplir toute l’étagère et d’être à sec derrière. Il faut que les habitués de la ferme sachent aussi ce qu’ils pourront retrouver en direct.",
+      "Je préfère te laisser faire ton samedi avec une ferme qui a déjà du stock prêt. Si je dis oui juste pour pas perdre une place, tu vas passer la journée à expliquer à tes clients pourquoi j’ai pas livré."
+    ]
+  },
+  {
+    "id": "terrain-7",
+    "axis": "Relations métier",
+    "title": "Chez lui aussi",
+    "scene": "Tu présentes la fleur d’un producteur partenaire. Un habitué te demande en commentaire si ça vous arrange qu’il commande chez vous, alors que le collègue a son propre site. Un autre client préfère regrouper ses achats pour éviter deux livraisons.",
+    "options": [
+      "Oui, la fleur est chez nous. Oui, tu peux aussi aller chez lui. Si c’est son travail qui t’intéresse, va voir ce qu’il fait : il a pas besoin qu’on garde son adresse pour nous.",
+      "Si tu veux découvrir plusieurs fermes sans faire trois commandes, la sélection sert à ça. Si tu veux celle-là et que tu connais le collègue, son site est là aussi. Je vois pas pourquoi on devrait te faire choisir à l’aveugle."
+    ]
+  },
+  {
+    "id": "terrain-8",
+    "axis": "Dans le fil public",
+    "title": "Qui décide dans la coop ?",
+    "scene": "Après le débat sur les buralistes, un producteur propose une coopérative pour que les petites fermes parlent ensemble. Un collègue objecte que les grosses fermes mettent plus de volume et devraient donc peser davantage dans les décisions.",
+    "options": [
+      "Si on fait une coop pour que les petites fermes aient enfin leur mot à dire, je vois pas l’intérêt de donner des voix en fonction du volume. On peut discuter de qui paie quoi, mais je veux pas que les décisions se prennent au poids.",
+      "Je veux savoir ce qu’on demanderait à une ferme qui démarre et à une qui vend déjà partout. Si l’entrée coûte trop cher, on peut écrire « une ferme, une voix » en haut de la page : les petits auront même pas franchi la porte."
+    ]
+  },
+  {
+    "id": "terrain-9",
+    "axis": "À la ferme",
+    "title": "Quand on te demande une photo flatteuse",
+    "scene": "Un habitué dit qu’il ne reconnaît pas la fleur après avoir vu une photo très éclairée. Une autre personne demande une image plus proche de ce qu’elle verrait sur sa table. Tu as des photos de la même récolte prises à deux endroits.",
+    "options": [
+      "C’est la même fleur sur les deux photos. Dans l’atelier elle sort plus sombre ; près de la fenêtre on voit autre chose. Je garde les deux, sinon on va encore passer une heure à parler d’une couleur qui dépend surtout de l’endroit où j’ai posé le téléphone.",
+      "Je remplace la photo qui fait trop studio. J’ai pas envie que tu déballes ta commande en te demandant si je t’ai envoyé la bonne fleur juste parce que j’ai voulu une image plus jolie sur le site."
+    ]
+  },
+  {
+    "id": "terrain-10",
+    "axis": "Relations métier",
+    "title": "Le premier retour qui pique",
+    "scene": "Dans la fiction, un client dit avoir acheté en boutique une fleur du partenariat. Il la trouve moins parfumée que ce qu’il attendait. Nora veut une réponse qui ne le traite ni de menteur ni d’expert.",
+    "options": [
+      "Si tu venais chercher le même nez que la dernière fois et que tu l’as pas retrouvé, je comprends la remarque. Je vais pas te dire que tu l’as mal sentie. Si tu veux me dire ce qui t’a manqué, ça m’intéresse, même si tu veux pas en racheter.",
+      "Je vais d’abord relire ce qu’on a écrit en boutique. Si notre description faisait attendre un truc que personne n’a vraiment trouvé dans la fleur, c’est chez nous qu’il faut corriger, pas chez le client."
+    ]
+  },
+  {
+    "id": "terrain-11",
+    "axis": "Dans le fil public",
+    "title": "On répond à qui ?",
+    "scene": "Cléo veut revenir sur le débat de la semaine. Elle a une minute : soit donner la parole à une personne qui achète du CBD et ne sait pas toujours quoi demander, soit interroger les acteurs sur la place de la vente directe.",
+    "options": [
+      "Avant de refaire un débat entre gens qui vendent, j’aimerais entendre quelqu’un qui est sorti d’un comptoir sans avoir compris sa réponse. Qu’on l’écoute, sans lui demander de se transformer en chimiste pour pouvoir acheter.",
+      "La question que je veux entendre, c’est : dans votre projet, est-ce qu’un producteur pourrait vendre en direct, et qu’est-ce qu’il devrait assumer quand il le fait ? Sinon chacun va parler de « filière responsable » et personne va répondre."
+    ]
+  },
+  {
+    "id": "ferme-voisins",
+    "axis": "À la ferme",
+    "title": "Viens voir avant de commenter",
+    "scene": "Après une photo de tes rangs, un riverain demande ce que tu cultives. Un autre affirme déjà qu’il n’y a aucune différence avec ce qu’il imagine. Tu croises le premier régulièrement.",
+    "options": [
+      "On se croise tous les dimanches, on peut en parler cinq minutes plutôt que de se faire des films sous une photo. J’ai plus de chances de te répondre correctement au bord du champ qu’en majuscules ici.",
+      "C’est du chanvre qu’on cultive ici, pas une photo prise sur Internet. Si tu veux savoir ce qu’on produit et pour qui, je peux te le dire. Je vais pas passer la soirée à répondre à des gens qui m’expliquent ce que je fais dans mon champ."
+    ]
+  },
+  {
+    "id": "ferme-deux-parcelles",
+    "axis": "À la ferme",
+    "title": "Deux bouts de champ, deux histoires",
+    "scene": "Deux parcelles de la ferme ont donné des fleurs différentes cette saison. Un habitué veut savoir pourquoi tu ne les présentes pas ensemble : elles portent le même nom.",
+    "options": [
+      "Je pourrais faire une seule fiche parce que le nom est le même. Sauf que quand j’ouvre les deux, je ne retrouve pas la même chose. Autant vous montrer la différence plutôt que de vous faire croire que tout sort de la même caisse.",
+      "Je présente celle que je peux vraiment vous faire découvrir maintenant. L’autre reste de côté. Deux récoltes sur une photo, ça peut faire joli ; deux annonces alors qu’il n’y en a qu’une de prête, ça fait surtout des questions."
+    ]
+  },
+  {
+    "id": "ferme-heure-perdue",
+    "axis": "À la ferme",
+    "title": "Une heure au champ ou une heure à filmer",
+    "scene": "Des abonnés réclament une vidéo. La seule personne qui peut te tenir la caméra n’est disponible que quand tu étais censé avancer sur le tri de la récolte.",
+    "options": [
+      "J’ai dix minutes et pas de cameraman. Vous allez voir le tas qui reste à trier, pas un plan au drone avec une musique de fin du monde. Si vous voulez savoir pourquoi j’ai pas répondu aux messages hier, c’est là.",
+      "La vidéo attendra. Il y a quelqu’un qui attend de savoir ce qui est prêt, et je vais pas lui répondre « lundi » pour refaire quatre fois un plan. Je filmerai quand j’aurai quelque chose à raconter sans vous faire perdre votre temps."
+    ]
+  },
+  {
+    "id": "ferme-chevreuils",
+    "axis": "À la ferme",
+    "title": "La bordure visitée",
+    "scene": "Au bord du champ, certaines têtes ont disparu. Tu as vu des traces dans la terre, sans voir l’animal. Sous la première photo, tout le monde a déjà son coupable.",
+    "options": [
+      "On a des traces et un bout de bordure qui a pris. Je vais pas accuser le chevreuil du coin sur une empreinte et trois commentaires. Ce que je peux montrer, c’est la différence entre le bord et le milieu.",
+      "Je mets une photo de côté et on en reparle dans le bilan. Sur le moment on a l’impression que le champ entier y est passé. À la récolte, je pourrai vous dire ce qui a vraiment manqué."
+    ]
+  },
+  {
+    "id": "ferme-bi-activite",
+    "axis": "À la ferme",
+    "title": "Je rentre du boulot, la ferme m’attend",
+    "scene": "Tu as travaillé ailleurs toute la journée et tu dois encore préparer ce qui part demain. Un abonné te demande pourquoi tu ne réponds pas à tous les messages dans l’heure.",
+    "options": [
+      "J’ai un autre boulot à côté. Quand je rentre je prépare les colis, et je lis vos messages ensuite. Si c’est urgent pour une commande, dites-le dès le début : j’ai pas toujours le courage de remonter trente messages à minuit.",
+      "On m’a demandé quinze fois quand ça revient. Je vais faire un point ici dès que j’en sais plus. Si je réponds un par un en rentrant du boulot, les premiers auront une date et les suivants une autre."
+    ]
+  },
+  {
+    "id": "ferme-ce-qu-on-garde",
+    "axis": "À la ferme",
+    "title": "Pas de grande annonce sur celle-là",
+    "scene": "Une variété que tu avais présentée au printemps ne t’a pas convaincu une fois la récolte ouverte. Un abonné se souvient du teaser et attend la suite.",
+    "options": [
+      "J’en avais parlé au printemps. Je l’ai retrouvée après récolte et j’ai pas eu envie de la remettre au programme. Y a pas de drame : on peut avoir envie d’essayer un truc et ne pas avoir envie de vivre avec tous les ans.",
+      "Plutôt que de vous dire qu’elle était formidable parce que j’en ai parlé il y a six mois, je veux montrer ce qui m’a fait changer d’avis. Il y a une différence entre ce que j’espérais et ce que j’ai retrouvé dans la fleur."
+    ]
+  },
+  {
+    "id": "ferme-portrait-collegue",
+    "axis": "À la ferme",
+    "title": "Un collègue vient parler de son coin",
+    "scene": "Une productrice partenaire t’envoie une photo prise dans sa ferme. Certains la partagent comme si c’était la tienne. Elle est d’accord pour raconter la saison, mais tu ne veux pas parler à sa place.",
+    "options": [
+      "C’est pas chez moi sur la photo. Si vous voulez savoir pourquoi elle produit là et pas ailleurs, je préfère qu’elle vous le raconte elle-même. Je peux vous dire ce que j’ai aimé dans sa fleur, pas vous faire sa bio.",
+      "On travaille ensemble, on fait pas les mêmes choses et c’est l’intérêt. Je montre son champ et le mien à part. Après on peut parler de ce qui vous plaît dans les deux sans inventer une recette commune."
+    ]
+  },
+  {
+    "id": "ferme-apres-saison",
+    "axis": "À la ferme",
+    "title": "Le premier carnet qu’on ressort",
+    "scene": "Tu prépares le bilan de saison. Les photos propres sont déjà connues. Dans le carnet, il y a aussi un passage où tu hésitais à tenir une date annoncée.",
+    "options": [
+      "Je pourrais vous remettre la plus belle photo et dire que tout s’est bien passé. En vrai il y a eu une semaine où je savais pas si je tiendrais ce que j’avais annoncé. C’est celle-là que j’ai envie de garder dans le bilan.",
+      "La prochaine fois, il y a un truc que je ne ferai plus : annoncer le retour dès que j’ai une photo qui rend bien. J’attendrai d’avoir de quoi répondre à la question la plus bête : quand est-ce que ça sera réellement prêt ?"
+    ]
+  },
+  {
+    "id": "metier-port",
+    "axis": "Relations métier",
+    "title": "Le panier qui double presque au port",
+    "scene": "Un client voulait surtout essayer une fleur de ton collègue. Il abandonne quand il voit les frais du petit panier et demande si la livraison est offerte ailleurs.",
+    "options": [
+      "Je vois pourquoi t’as fermé le panier. Tu regardais une fleur et tu t’es retrouvé à comparer des modes de livraison. On va mettre les frais là où tu peux les voir avant de remplir tout le formulaire.",
+      "Je vais pas te dire d’ajouter des trucs pour amortir le port. Si tu peux passer à une boutique qui a la fleur, c’est plus simple. Si elle ne l’a plus, je préfère te prévenir avant que tu fasses la route."
+    ]
+  },
+  {
+    "id": "metier-achat-gros",
+    "axis": "Relations métier",
+    "title": "Tout prendre, payer plus tard",
+    "scene": "Un grossiste fictif peut prendre une grosse partie de ta récolte. Il propose de payer après avoir revendu. Une petite boutique prendrait moins, mais veut décider clairement à la livraison.",
+    "options": [
+      "Ce qui m’intéresse, c’est pas le nombre de caisses qu’il peut me faire enlever. C’est le moment où ça rentre. Entre-temps j’ai le travail de la ferme à payer. S’il veut prendre gros, qu’on commence par parler paiement.",
+      "Je laisse pas partir presque toute la récolte sur « on règlera quand ça tourne ». Je préfère commencer avec une boutique qui prend moins et avec qui on sait quand on se retrouve pour faire les comptes."
+    ]
+  },
+  {
+    "id": "metier-argent-stock",
+    "axis": "Relations métier",
+    "title": "Le prix n’est pas le seul risque",
+    "scene": "Un collègue veut caler son prix sur toi, mais il a passé beaucoup plus de temps à préparer la même quantité. Il te demande publiquement si c’est lui qui vend trop cher.",
+    "options": [
+      "Je peux te dire comment j’arrive à mon prix. Je peux pas décider du tien en regardant le poids et deux photos. Si tu as passé deux soirs à préparer ce que j’ai fait en un, c’est du temps que quelqu’un paie.",
+      "Avant de dire que l’un de nous vend trop cher, regardons ce que chacun vend : la quantité, le format, la ferme et les frais. Le client voit deux prix. Moi, si je veux lui répondre, il faut lui donner de quoi comparer."
+    ]
+  },
+  {
+    "id": "metier-vendre-partenaire",
+    "axis": "Relations métier",
+    "title": "Le partenaire est en rupture",
+    "scene": "La référence d’une ferme partenaire s’est bien vendue. Des clients demandent une nouvelle date, mais la ferme ne t’en donne pas. Une autre variété ressemble sur le papier à celle qu’ils attendent.",
+    "options": [
+      "Celle-là est partie, et j’ai pas de date. Je peux vous montrer une autre fleur de la même ferme si ça vous intéresse. Je vais pas l’appeler le retour de la première parce que ça m’arrange.",
+      "Je vous redirai quand la ferme me confirme quelque chose. En attendant je ne prends pas d’argent pour réserver une fleur dont je n’ai même pas la date."
+    ]
+  },
+  {
+    "id": "metier-tour",
+    "axis": "Relations métier",
+    "title": "Trois boutiques, un aller-retour",
+    "scene": "Deux commerces éloignés peuvent te recevoir le même jour. Le troisième propose un créneau à l’autre bout de la tournée et ne veut pas confirmer. Tu peux perdre ta journée à essayer de tout caser.",
+    "options": [
+      "Je pars pour deux rendez-vous confirmés, pas pour suivre un « passe quand tu peux » à l’autre bout de la route. Si le troisième veut qu’on parle, on s’appelle avant que je fasse le détour.",
+      "Je préfère décaler et regrouper les rendez-vous plutôt que de faire deux fois la route. Si quelqu’un veut juste voir une fiche avant de me recevoir, je peux déjà lui envoyer ça."
+    ]
+  },
+  {
+    "id": "metier-petit-stock",
+    "axis": "Relations métier",
+    "title": "Le premier lot à partager",
+    "scene": "Ton stock permet d’alimenter une boutique ou d’ouvrir le retour en direct auprès des habitués, mais pas de promettre le plein aux deux en même temps.",
+    "options": [
+      "Je peux mettre un peu en rayon et un peu en direct. Mais je vais l’annoncer honnêtement aux deux : si je fais comme si chacun avait la récolte entière, je vais surtout fabriquer deux déceptions.",
+      "J’ai annoncé le retour aux gens qui achètent en direct avant de parler de ce rayon. Je préfère tenir cette première annonce et dire non à la seconde plutôt que d’expliquer après que je n’ai pas fait le calcul."
+    ]
+  },
+  {
+    "id": "metier-renvoi-client",
+    "axis": "Relations métier",
+    "title": "Le retour traverse deux boutiques",
+    "scene": "Une cliente est passée par une boutique partenaire puis t’a écrit pour une question sur son achat. Pour l’instant chacun pensait que l’autre répondrait. Elle attend depuis plusieurs jours.",
+    "options": [
+      "Elle a pas acheté un service où il faut deviner quelle ferme appeler. Nora va la rappeler pour son achat et je lui donne de quoi répondre sur la récolte. Je reste joignable si sa question porte sur ce qu’on a produit.",
+      "Je réponds maintenant sur ce que je sais. Pour le reste je demande à Nora de reprendre avec elle. On a discuté du rayon et du prix, et on a oublié de se demander ce qui se passerait si quelqu’un avait une vraie question après."
+    ]
+  },
+  {
+    "id": "metier-contrat-saison",
+    "axis": "Relations métier",
+    "title": "Le fournisseur « toute l’année »",
+    "scene": "Un nouveau point de vente veut annoncer un fournisseur permanent. Tu peux t’engager sur les arrivages que tu connais, pas sur tout ce que donnera la saison suivante.",
+    "options": [
+      "Je peux te dire ce que je suis capable d’amener maintenant et sur quoi je te tiens au courant. « Toute l’année » fait joli sur l’affiche, mais je vais pas faire passer la météo de l’an prochain pour un stock réservé.",
+      "On peut décider quand on se parle et quand je te préviens si ça ne rentre pas. Pour les volumes, on s’engage quand on les a. Je préfère une mauvaise nouvelle tôt qu’une bonne promise trop vite."
+    ]
+  },
+  {
+    "id": "debat-autoproduction",
+    "axis": "Dans le fil public",
+    "title": "Cultiver chez soi, qu’est-ce que ça change ?",
+    "scene": "Dans un débat fictif sur une éventuelle réforme, quelqu’un dit que les producteurs devraient s’opposer à l’autoproduction. Un autre répond qu’un cadre devrait faire de la place aux deux.",
+    "options": [
+      "Que quelqu’un veuille avoir ses propres plantes, je vais pas le prendre comme un achat qu’on m’a volé. Le rôle d’une ferme, c’est de faire vivre son travail, pas d’exiger que les gens ne puissent jamais rien faire chez eux.",
+      "Dans cette discussion on mélange déjà ce qu’une personne ferait pour elle et ce qu’un commerce vendrait à des inconnus. Je veux bien qu’on discute des deux, mais pas qu’on prétende que c’est forcément la même responsabilité."
+    ]
+  },
+  {
+    "id": "debat-chemie",
+    "axis": "Dans le fil public",
+    "title": "Fleur ou produit présenté comme fort ?",
+    "scene": "Après un post critique sur un produit vendu comme « fort », plusieurs lecteurs te demandent si tu mets dans le même sac le CBD issu du chanvre, les synthétiques et tout usage médical.",
+    "options": [
+      "Je parle de produits grand public présentés sans réponse claire sur ce qu’ils contiennent. Je ne suis pas en train de dire qu’un médicament et un produit vendu au comptoir posent la même question. Et une étiquette « fort », ça ne me dit toujours pas ce qui est dedans.",
+      "On peut continuer à débattre de ce qu’on veut voir vendre. Mais si quelqu’un me demande quelle molécule précise il y avait dans ce produit, je n’en sais rien. Et un screenshot reposté vingt fois ne me donne pas une preuve de plus."
+    ]
+  },
+  {
+    "id": "debat-indoor-terroir",
+    "axis": "Dans le fil public",
+    "title": "Le lieu de production, pas la médaille",
+    "scene": "Dans un échange, des consommateurs opposent le plein champ breton et des fleurs produites en intérieur. Un compte annonce que tout ce qui vient d’une région est forcément meilleur.",
+    "options": [
+      "Le terroir, pour moi, ça raconte d’où vient une culture et comment elle a traversé sa saison. C’est pas un tampon « meilleur » qu’on colle sur une fleur. Et quelqu’un qui bosse en intérieur peut très bien avoir fait du bon boulot.",
+      "Je veux pouvoir comprendre comment une fleur a été produite sans que le mot « local » fasse toute la description. Si c’est du plein champ on le dit, si c’est de l’intérieur on le dit aussi. Après les gens peuvent se faire leur préférence."
+    ]
+  },
+  {
+    "id": "debat-termes",
+    "axis": "Dans le fil public",
+    "title": "Quand « premium » ne raconte rien",
+    "scene": "Un lecteur ironise sur les boutiques où toutes les fleurs finissent « premium ». Un autre répond qu’un prix élevé prouve toujours la qualité. Tu peux choisir de parler des descriptions ou du prix.",
+    "options": [
+      "Si tout est premium, c’est juste devenu un mot de plus à côté du prix. Moi je veux que tu puisses comprendre pourquoi je présente cette fleur et pourquoi une autre peut te plaire davantage, même si elle coûte moins cher.",
+      "Le prix peut tenir au temps passé, à la quantité ou au canal. Ça me dit pas à lui tout seul si c’est la fleur que tu vas aimer. Si j’ai besoin du prix pour prouver qu’elle est bonne, c’est que j’ai pas raconté grand-chose."
+    ]
+  },
+  {
+    "id": "debat-controle",
+    "axis": "Dans le fil public",
+    "title": "Un contrôle qui peut répondre à quoi ?",
+    "scene": "Une discussion fictive revient sur l’idée de contrôler davantage les produits. Les réponses se divisent entre contrôles à la ferme et vérifications chez les vendeurs. Personne n’a expliqué ce qu’il cherche à vérifier.",
+    "options": [
+      "Contrôler la ferme et savoir ce qu’un comptoir vend sous un nom vague, ce sont pas les mêmes vérifications. Si on ne dit pas ce qu’on veut vérifier et à quel moment, on va promettre de résoudre les deux avec le même papier.",
+      "Je voudrais qu’on prenne une personne qui achète et lui demande ce qu’elle peut connaître avant de payer. On pourra seulement ensuite discuter de qui doit apporter cette réponse : ferme, boutique ou organisme indépendant."
+    ]
+  },
+  {
+    "id": "debat-revendeurs",
+    "axis": "Dans le fil public",
+    "title": "La place des boutiques spécialisées",
+    "scene": "Un producteur affirme qu’une filière centrée sur la ferme n’a besoin d’aucune boutique. Une commerçante répond que tout le monde n’a pas une ferme devant chez lui. La discussion mélange vente et conseil.",
+    "options": [
+      "Je veux pouvoir vendre ce que je produis. Je veux pas pour autant que chaque client soit obligé de venir jusqu’à la ferme. Si une boutique connaît le travail et répond aux gens, elle apporte quelque chose. Ça ne veut pas dire qu’elle doit être le seul passage.",
+      "Avant de choisir qui a le droit de tenir le rayon dans une filière imaginaire, disons ce qu’on lui demande de savoir. Si la seule réponse à « et derrière, qui l’a fait ? » c’est « c’est du premium », j’ai pas envie de lui confier tout le circuit."
+    ]
+  },
+  {
+    "id": "debat-direct-distance",
+    "axis": "Dans le fil public",
+    "title": "Le circuit court quand on habite loin",
+    "scene": "Dans les commentaires, quelqu’un reproche à la vente directe de ne servir que les gens près des fermes. Un client à l’autre bout de la France répond qu’il achète précisément pour choisir le producteur.",
+    "options": [
+      "Je peux raconter ma ferme à quelqu’un qui habite loin. Lui faire croire qu’il profite du même accès que les gens du coin, non. Si je parle de vente directe, je parle de qui vend et à qui tu peux revenir, pas de kilomètres qu’on efface.",
+      "Un achat en ligne ne devient pas local parce que la ferme est française. Il peut être direct et venir de loin. Moi j’ai envie qu’on puisse savoir d’où ça part et décider si ça vaut le coup, sans que je vous fasse une leçon sur vos paniers."
+    ]
+  },
+  {
+    "id": "debat-peur-voisin",
+    "axis": "Dans le fil public",
+    "title": "On parle comme si tout le monde connaissait le secteur",
+    "scene": "Un voisin lit une discussion sur une filière future et dit qu’il ne comprend plus ce qui relève du CBD actuel et ce qui relève d’un projet de légalisation. Les deux sujets se répondent sous le même post.",
+    "options": [
+      "Quand je parle de ce que je cultive, je parle de mon boulot actuel. Quand je parle de légalisation, je parle de ce que j’aimerais voir arriver, pas d’une règle qui a déjà changé. Si on mélange les deux, les gens découvrent le débat au milieu d’une phrase.",
+      "Je préfère commencer par ce qui existe ici : une ferme, une récolte et des gens qui veulent savoir ce qu’ils achètent. Après on peut se disputer sur ce que serait une autre filière. Les deux n’ont pas besoin d’être dans le même paragraphe."
+    ]
+  }
+]

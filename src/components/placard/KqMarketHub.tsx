@@ -22,7 +22,7 @@ const primarySections = [
   { code: "prospecting", label: "Prospection", icon: MapPin },
 ] as const;
 
-export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOpenStorage, onOpenCulture, section, onSectionChange, managementView, onManagementViewChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId, initialContactId, onOpenContact }: {
+export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOpenStorage, onOpenCulture, section, onSectionChange, managementView, onManagementViewChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId, initialContactId, initialTourId, onOpenContact }: {
   embedded?: boolean;
   onOpenShop: (equipmentCode?: string, flowerId?: string) => void;
   onOpenTreasury?: () => void;
@@ -38,6 +38,7 @@ export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOp
   initialReceipt?: KqCommerceReceipt;
   initialListingId?: string;
   initialContactId?: string;
+  initialTourId?: string;
   onOpenContact?: (id: string) => void;
 }) {
   const [localSection, setLocalSection] = useState<KqMarketSection>(initialListingId ? "dashboard" : initialFlowerId || initialLotId ? "sales" : "overview");
@@ -108,7 +109,7 @@ export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOp
           <button type="button" className={`${styles.summaryLink} ${retro.sectionSign}`} data-market-section="management" aria-current={activeSection === "management" ? "page" : undefined} onClick={() => select("management")}><Settings2 size={16} aria-hidden="true" />Développer ma boutique</button>
         </div>
       </nav>
-      {activeSection === "prospecting" ? <div className={styles.content} ref={commercePanel}><KqCommerceProspecting headingRef={prospectingHeading} onOpenContact={onOpenContact} /></div>
+      {activeSection === "prospecting" ? <div className={styles.content} ref={commercePanel}><KqCommerceProspecting initialTourId={initialTourId} headingRef={prospectingHeading} onOpenContact={onOpenContact} /></div>
       : activeSection !== "management" ? <div className={styles.content} ref={commercePanel}>
         {activeSection === "sales" ? <div className={styles.contextLinks}><button type="button" className={styles.back} onClick={() => select("demands")}><TrendingUp size={16} aria-hidden="true" />Demandes clients · voir les primes<ArrowRight size={16} aria-hidden="true" /></button></div> : activeSection === "demands" ? <button type="button" className={styles.back} onClick={() => select("sales")}><ArrowLeft size={16} aria-hidden="true" />Retour à mes lots</button> : null}
         <KqCommerceDesk initialFlowerId={initialFlowerId} initialLotId={initialLotId} onLotSelectionChange={onLotSelectionChange} initialReceipt={initialReceipt} initialListingId={selectedListingId} initialContactId={initialContactId} mode={activeSection} onModeChange={(next, listingId) => select(next, undefined, listingId)} onOpenShop={onOpenShop} onOpenTreasury={onOpenTreasury} onOpenStorage={onOpenStorage} onOpenCulture={onOpenCulture} onOpenBusiness={() => select("management")} onOpenMerch={() => select("management", "merch")} />

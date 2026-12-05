@@ -139,6 +139,7 @@ import { KqActionBadge } from "./KqActionBadge";
 import { getKqPressureHint, getKqTurnPreview } from "@/lib/kanab-quest-turn-preview";
 import { KqTurnPreview } from "./KqTurnPreview";
 import { KqCultureRecap, KqJuryRecap } from "./KqPersonalRecap";
+import { KqLotLeague } from "./KqLotLeague";
 import { clearKqZoneStartRequestKey, getKqClientRunZoneId, getKqZoneStartRequestKey, KQ_CAMPAIGN_START_SCOPE, selectKqClientRun, type KqClientRunSelection } from "@/lib/kanab-quest-client-run-selection";
 import { getKqCampaignMemberState, getKqCampaignParticipants, getKqCampaignTotals } from "@/lib/kanab-quest-campaign";
 import { KqCampaignSummary } from "./KqCampaignSummary";
@@ -2687,6 +2688,7 @@ function KqGameSession({
           {viewMode === "arena" ? (
             <div className={styles.arenaModeHero}><KqChapterHeading title="Jury & duels" level={1} compact><p>Après l’affinage et le trim, fais juger ta Fleur d’Arène. Le stock récolté reste disponible pour la vente.</p></KqChapterHeading></div>
           ) : null}
+          {viewMode === "arena" && isPlayerMode && !practiceSession ? <KqLotLeague /> : null}
           {viewMode !== "arena" ? seasonBoard : null}
           <details className={styles.packFormat}>
             <summary><span>Deux collections · deux parcours</span><strong>Les boosters Buddies restent inchangés</strong><small>Botte du Chanvrier possède sa boutique dans L’Arène.</small></summary>

@@ -1,4 +1,11 @@
 {
+  "villageRetourTournee20261205": {
+    "livraison": "Un seul retour de tournée dans l’emplacement Objectif du village, sans masquer Mon équipe. Réutilise les reçus Personnel : attend tous les jours du voyage, y compris le trajet de retour. Le bilan ouvre la tournée exacte dans Commerce → Prospection et ses raccourcis vers les contacts obtenus.",
+    "regles": "Dernière tournée fiable terminée depuis sept jours réels au plus. Aucune carte sans fait nouveau, ni succès inventé. Fermeture ou ouverture du bilan mémorisée par compte sur ce navigateur. Aucun changement de serveur, de prix ou de récompense.",
+    "verification": "93 tests ciblés. Recette Chromium du village et du bilan à 320 et 390 px en portrait, 844 × 390 en paysage et 1440 px sur ordinateur, avec données fictives. Clic tactile/clavier, résultat exact et raccourci contact, rechargement, fermeture et focus, absence de chevauchement avec Mon équipe et aucune écriture réseau.",
+    "reproduction": "node scripts/audit-kq-tour-return.mjs (CHROME_PATH facultatif). Rapport et captures : output/tour-return/.",
+    "suite": "Non publié. Essai sur téléphone physique et contrôle sur une ferme réelle seulement après accord."
+  },
   "maisonCartesMobile20261203": {
     "livraison": "Les packs déjà disponibles passent avant l’achat dans les deux rayons. Les achats se déplient sur demande, avec le prix en points. L’album reste à un clic et les reprises d’action restent accessibles.",
     "suite": "Confirmer la lisibilité et la découverte du premier pack sur iPhone."

@@ -68,3 +68,13 @@
   .worldObjective h2 { font-size: 1.04rem; }
   .worldObjective :is(button, a) { max-width: 112px; padding-inline: 5px; }
 }
+
+.tourReturn { grid-template-columns: 44px minmax(0, 1fr) 44px; column-gap: 8px; row-gap: 3px; }
+.tourReturn > span { width: 44px; }
+.tourReturn p { color: #f6da86; margin: 3px 0 0; font-size: .79rem; line-height: 1.2; }
+.tourReturn .tourClose { color: inherit; border-image: none; width: 44px; padding: 0; }
+.tourReturn .tourAction { grid-column: 2 / -1; justify-self: start; gap: 5px; max-width: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .tourReturn { animation: tourReturnIn .2s ease-out both; }
+  @keyframes tourReturnIn { from { opacity: 0; transform: translateY(6px); } }
+}

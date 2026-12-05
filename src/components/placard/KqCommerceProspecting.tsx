@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type RefCallback } from "react";
+import { useEffect, useRef, useState, type RefCallback } from "react";
 import Link from "next/link";
 import { ChanvrierAvatar } from "../contest/ChanvrierAvatar";
 import { getKqProspectedShops } from "@/lib/kanab-quest-prospected-shops";
@@ -12,7 +12,8 @@ import { KqTourMapTracker } from "./KqTourMapTracker";
 import retro from "../contest/ArenaRetro.module.css";
 import styles from "./KqCommerceProspecting.module.css";
 
-export function KqCommerceProspecting({ headingRef, onOpenContact }: {
+export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId }: {
+  initialTourId?: string;
   headingRef?: RefCallback<HTMLHeadingElement>; onOpenContact?: (id: string) => void;
 }) {
   const [cityId, setCityId] = useState("rennes");
@@ -24,6 +25,17 @@ export function KqCommerceProspecting({ headingRef, onOpenContact }: {
   const employees = snapshot?.state.employees.filter(person => person.status === "active") ?? [];
   const selected = employees.find(person => person.id === actorId);
   const tours = snapshot?.state.tasks.filter(task => task.kind === "sales" || task.kind === "countryside") ?? [];
+  const selectedTour = initialTourId ? tours.filter(task => task.tour?.id === initialTourId) : [];
+  const selectedTourHeading = useRef<HTMLHeadingElement>(null);
+  const focusedTour = useRef<string | null>(null);
+  const hasSelectedTour = selectedTour.length > 0;
+  useEffect(() => {
+    if (!initialTourId || !hasSelectedTour || focusedTour.current === initialTourId) return;
+    const heading = selectedTourHeading.current;
+    if (!heading) return;
+    focusedTour.current = initialTourId;
+    heading.focus();
+  }, [initialTourId, hasSelectedTour]);
   // The commerce desk checks the exact eligibility and quota for each contact.
   const contacts = getKqProspectedShops(snapshot?.state.prospecting ?? {}, []);
   const [cityFilter, setCityFilter] = useState("");
@@ -35,6 +47,10 @@ export function KqCommerceProspecting({ headingRef, onOpenContact }: {
     </header>
     <KqStaffOperationsStatus controller={controller} label="Prospection" disabled={!!controller.pending} />
     {snapshot ? <>
+      {hasSelectedTour ? <section className={styles.register} aria-labelledby="selected-tour-heading" data-selected-tour={initialTourId}>
+        <h3 id="selected-tour-heading" ref={selectedTourHeading} tabIndex={-1}>Bilan de ta tournée</h3>
+        <KqStaffTaskList snapshot={snapshot} tasks={selectedTour} title="Rendez-vous et résultats" />
+      </section> : initialTourId ? <p role="status">Ce bilan n’est plus dans les sorties récentes.</p> : null}
       <KqTourMapTracker snapshot={snapshot} receivedAt={snapshotReceivedAt} inactive={!!controller.pending} renderActor={id => {
         if (id === "player") return player.profile ? <ChanvrierAvatar profile={player.profile} view="portrait" /> : null;
         const employee = snapshot.state.employees.find(person => person.id === id);
