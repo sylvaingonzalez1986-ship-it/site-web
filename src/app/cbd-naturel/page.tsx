@@ -5,7 +5,7 @@ import {
   BreadcrumbJsonLd,
   DatasetJsonLd,
   FaqJsonLd,
-  ProductListJsonLd,
+  ProductLinksJsonLd,
   WebPageJsonLd,
 } from "@/components/JsonLd";
 import { ProductCard } from "@/components/ProductCard";
@@ -294,7 +294,7 @@ export default async function CbdNaturelPage() {
         ]}
       />
       <FaqJsonLd questions={FAQ_ITEMS} />
-      <ProductListJsonLd products={featuredProducts} producers={store.producers} />
+      <ProductLinksJsonLd products={featuredProducts} />
 
       <div className="retro-container">
         {/* Hero */}

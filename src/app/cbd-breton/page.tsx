@@ -4,7 +4,7 @@ import {
   ArticleJsonLd,
   BreadcrumbJsonLd,
   FaqJsonLd,
-  ProductListJsonLd,
+  ProductLinksJsonLd,
   WebPageJsonLd,
 } from "@/components/JsonLd";
 import { ProductCard } from "@/components/ProductCard";
@@ -188,7 +188,7 @@ export default async function CbdBretonPage() {
       />
       <FaqJsonLd questions={FAQ_ITEMS} />
       {featuredProducts.length > 0 ? (
-        <ProductListJsonLd products={featuredProducts} producers={[ownProducer, ...store.producers]} />
+        <ProductLinksJsonLd products={featuredProducts} />
       ) : null}
 
       <div className="retro-container">

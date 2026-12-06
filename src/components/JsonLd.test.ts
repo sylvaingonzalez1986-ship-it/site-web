@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Product } from "@/data/products";
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
-import { ProductJsonLd, WebPageJsonLd } from "./JsonLd";
+import { ProductJsonLd, ProductLinksJsonLd, WebPageJsonLd } from "./JsonLd";
 
 const product: Product = { id: "test", name: "Fleur", category: "fleurs", price: 3, image: "/flower.jpg", description: "Fleur test" };
 async function data(overrides: Partial<Product>) {
@@ -39,6 +39,24 @@ describe("product structured data availability", () => {
 });
 
 describe("landing page product links", () => {
+  it("uses links only for the shared guides, even when the featured product has a valid offer", async () => {
+    const featured = { ...product, description: "", price: 1 };
+    const guide = (await ProductLinksJsonLd({ products: [featured, { ...product, id: "another" }] })).props.data;
+    expect(guide).toMatchObject({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      numberOfItems: 2,
+    });
+    expect(guide.itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, url: expect.stringMatching(/[/]boutique[/]fleurs-cbd[/]test$/) },
+      { "@type": "ListItem", position: 2, url: expect.stringMatching(/[/]boutique[/]fleurs-cbd[/]another$/) },
+    ]);
+    const detail = await data(featured);
+    expect(detail["@type"]).toBe("Product");
+    expect(detail.offers).toMatchObject({ price: 1, priceCurrency: "EUR", availability: "https://schema.org/InStock" });
+  });
+
+
   it("keeps collection product URLs without advertising separate Product entities", async () => {
     const page = await WebPageJsonLd({
       name: "CBD pas cher",

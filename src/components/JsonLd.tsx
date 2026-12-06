@@ -3,9 +3,7 @@ import type { Product } from "@/data/products";
 import { BUSINESS_IDENTITY } from "@/lib/business-identity";
 import { getSiteUrl } from "@/lib/site-url";
 import { normalizeAnalysisUrl } from "@/lib/product-analysis-url";
-import { isOwnProduct } from "@/lib/own-producer";
 import { getPublicVariantOptions, isProductInStock, isVariantOptionPurchasable } from "@/lib/product-stock";
-import type { Producer } from "@/types/store";
 
 type ArticleJsonLdProps = {
   title: string;
@@ -447,43 +445,13 @@ export async function CollectionPageJsonLd({
   return <JsonLdScript nonce={nonce} data={jsonLd} />;
 }
 
-export async function ProductListJsonLd({
-  products,
-  producers = [],
-}: {
-  products: Product[];
-  producers?: Producer[];
-}) {
+/** Guides expose links to canonical product pages, not duplicate offers or reviews. */
+export async function ProductLinksJsonLd({ products }: { products: Product[] }) {
   const nonce = await getNonce();
   const baseUrl = getSiteUrl();
-  const producerById = new Map(producers.map((producer) => [producer.id, producer]));
-
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "ItemList",
-    name: "Produits CBD - Les Chanvriers Bretons",
-    numberOfItems: products.length,
-    itemListElement: products.map((product, index) => {
-      const productUrl = getProductUrl(baseUrl, product);
-      const brandName = isOwnProduct(product) ? BUSINESS_NAME : producerById.get(product.producerId ?? "")?.name;
-
-      return {
-        "@type": "ListItem",
-        position: index + 1,
-        item: {
-          "@type": "Product",
-          "@id": `${productUrl}#product`,
-          sku: product.id,
-          name: product.name,
-          description: product.description,
-          image: absoluteUrl(baseUrl, product.images?.[0] ?? product.image),
-          url: productUrl,
-          category: CATEGORY_NAMES[product.category],
-          brand: brandName ? { "@type": "Brand", name: brandName } : undefined,
-          offers: buildProductOffers(product, productUrl, baseUrl),
-        },
-      };
-    }),
+    ...productLinksJsonLd("Produits CBD - Les Chanvriers Bretons", products, baseUrl),
   };
 
   return <JsonLdScript nonce={nonce} data={jsonLd} />;
