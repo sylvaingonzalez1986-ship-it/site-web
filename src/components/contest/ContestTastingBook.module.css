@@ -272,3 +272,33 @@
   .frontispiece { padding: 18px 22px; gap: 12px; }
   .chapterScene figcaption { font-size: 21px; margin-top: 8px; }
 }
+
+.landing { display: grid; align-content: start; gap: 16px; }
+.landing p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.landing > .helpButton { justify-self: start; }
+.homeTask, .homeExplorer { display: grid; gap: 8px; min-width: 0; }
+.homeTask > .primary { width: 100%; }
+.homeExplorer > label, label.homeExplorer { font-size: 13px; font-weight: 800; }
+.homeExplorer input, .homeExplorer select { font: inherit; width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; color: var(--ink); background: var(--paper); border: 1px solid var(--muted); border-radius: 2px; }
+.homeExplorer input { font-size: 16px; }
+.homeLinks { display: flex; flex-wrap: wrap; gap: 8px; }
+.homeSecondary { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; min-width: 0; padding: 8px 12px; font-size: 12px; font-weight: 800; }
+.homeLinks > *, .homeTask > .homeSecondary { flex: 1 1 135px; text-align: center; }
+.homeSecondary, .quickRow { border: 2px solid transparent; border-radius: 0; color: var(--ink); text-decoration: none; background: transparent; border-image: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.quickList { list-style: none; display: grid; gap: 6px; margin: 0; padding: 0; }
+.quickRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: center; text-align: left; width: 100%; min-height: 48px; padding: 9px 12px; }
+.quickRow > span:first-child { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.quickRow strong { font-size: 14px; }
+.quickRow small, .quickStatus { font-size: 11px; color: var(--muted); }
+.quickStatus { grid-column: 1; font-weight: 800; }
+.quickRow > svg { grid-column: 2; grid-row: 1 / span 2; }
+.flowerActions .primary { text-decoration: none; }
+.flowerAvailability { font-size: 13px; line-height: 1.45; color: var(--muted); margin: -10px 0 16px; }
+.pageShortcuts { display: flex; flex: none; gap: 2px; }
+@media (max-height: 480px) and (orientation: landscape) {
+  .desk[data-notebook-view="home"] .pageHeading, .desk[data-notebook-view="personal"] .pageHeading { padding-block: 5px; }
+  .desk[data-notebook-view="home"] .pageContent, .desk[data-notebook-view="personal"] .pageContent { padding-block: 8px; }
+  .landing { gap: 8px; }
+}
+.flowerPage > .flowerActions { margin-bottom: 8px; }
+.flowerPage > .flowerAvailability { margin: 0 0 9px; }

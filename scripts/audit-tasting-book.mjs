@@ -10,6 +10,7 @@ import { buildKqProducerRewardProgress } from "../src/lib/kanab-quest-producer-r
 
 const root = process.cwd();
 const reportDir = resolve(root, "output/tasting-book");
+const homeOnly = process.argv.includes('--home-only');
 const notesOnly = process.argv.includes('--notes-only');
 const rewardsOnly = process.argv.includes('--rewards-only');
 const previewFonts = `
@@ -55,6 +56,7 @@ const modules = {
     const unlocks = entries.filter(e=>e.id.endsWith('-0')).map(e=>({entryId:e.id,unlockedAt:'2026-09-10',review:params.has('review') ? {
       id:'review-'+e.id,entryId:e.id,seasonId:'season',pseudo:'Sylvain',consumptionMethod:'vaporizer',comment:'Mes notes enregistrées sur cette fleur.'+(params.has('reviewDistinct')?' '+e.id:''),status:params.get('review'),adminNote:'',qualityMark:'standard',createdAt:'2026-09-10',updatedAt:'2026-09-10',scores:CONTEST_SCORE_CRITERIA.map(criterion=>({criterion,score:92})),aromaTags:[],terpeneGuesses:[]
     } : undefined}));
+    if (params.has('linked')) entries.find(e=>e.id==='regular-outdoor-0').product={id:'product-0',name:'Douceur de Bretagne',category:'fleurs',price:5,image:'/product_flower.jpg'};
     createRoot(document.getElementById('root')).render(React.createElement(ContestTastingBook,{entries:visible,unlocks:params.has('locked')?[]:unlocks,viewerProfile:params.has('missingProfile') ? null : {pseudo:'Sylvain',createdAt:'2026-09-10',updatedAt:'2026-09-10'},badges:[],isAuthenticated:!params.has('anonymous'),draftOwnerId:params.get('owner'),initialEntryId:params.get('entry'),initialEditNotes:params.get('edit')==='notes'||params.get('view')==='notes',seasonLabel:'Les dégustations de l’Arène · Saison 2026',initialTrack:params.get('initialTrack') || 'regular',initialCategory:params.get('category') || 'outdoor'}));
   `,
   "next/image": `import React from 'react'; export default function Image({src,fill,priority,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}) { return React.createElement('img', {...props, src: typeof src === 'string' ? src : src.src, style: {...(fill ? {position:'absolute',inset:0,width:'100%',height:'100%'} : {}), ...props.style}}); }`,
@@ -172,11 +174,20 @@ try {
   // Reused synthetic Chrome profiles must not carry drafts between audit runs.
   await page.goto('http://127.0.0.1:3197/',{waitUntil:'networkidle0'});
   await page.evaluate(()=>localStorage.clear());
+  const finishInputIfOpen = async () => {
+    const finish = await page.$('[data-tasting-book][data-book-input-open="true"] [data-book-finish-input]');
+    if (finish && await finish.isVisible()) {
+      await finish.click();
+      await page.waitForFunction(()=>document.querySelector('[data-tasting-book]')?.dataset.bookInputOpen!=='true');
+    }
+  };
   const click = async (label) => {
+    if (label === 'Table des matières') await finishInputIfOpen();
     const handle = await page.waitForFunction(text => [...document.querySelectorAll('button[aria-label]')]
       .find(button=>button.getAttribute('aria-label')===text && button.getClientRects().length && !button.closest('[hidden]')), {}, label);
     await handle.asElement().click(); await handle.dispose();
   };
+  const explore = () => page.locator('::-p-text(Explorer les fleurs)').click();
   const trackLabels = { regular: 'Regular', concours: 'Concours' };
   const categoryLabels = { outdoor: 'Outdoor', greenhouse: 'Greenhouse', indoor: 'Indoor' };
   const chapters = ['regular','concours'].flatMap(track=>['outdoor','greenhouse','indoor'].map(category=>({track,category})));
@@ -199,13 +210,76 @@ try {
     const overflowing=[...book.querySelectorAll('button,a,input,textarea')].filter(e=>e.getClientRects().length && !e.closest('[hidden]')).filter(e=>{const r=e.getBoundingClientRect();return r.left < -1 || r.right>innerWidth+1;});
     return {width:innerWidth,height:innerHeight,overflow:document.documentElement.scrollWidth>innerWidth+1,outside:overflowing.map(e=>e.textContent.slice(0,50)),bottom:rect.bottom};
   });
-  if (!notesOnly && !rewardsOnly) {
+  if (homeOnly) {
+    const base='http://127.0.0.1:3197/';
+    const evidence=[];
+    for (const [width,height] of [[320,700],[390,844],[844,390],[1440,900]]) {
+      const touch=width<900;
+      await page.setViewport({width,height,isMobile:touch,hasTouch:touch,deviceScaleFactor:1});
+      await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+      const act=async selector => {
+        if (touch) await page.tap(selector);
+        else { await page.focus(selector); await page.keyboard.press('Enter'); }
+      };
+      const owner='home-test-'+width;
+      await page.goto(base+'?owner='+owner+'&entry=regular-outdoor-0&view=notes',{waitUntil:'networkidle0'});
+      await click('Étape 5 : Verdict');
+      const draftText='Brouillon de preuve '+width;
+      await page.type('[data-notebook-comment]',draftText);
+      await page.waitForFunction(owner=>Object.keys(localStorage).some(key=>key.includes(owner)),{},owner);
+      await page.goto(base+'?owner='+owner,{waitUntil:'networkidle0'});
+      await page.waitForSelector('[data-notebook-resume]',{visible:true});
+      await shot('home-resume-'+width);
+      const initial=await checkLayout(); assert.equal(initial.overflow,false); assert.deepEqual(initial.outside,[]);
+      await act('[data-notebook-resume]');
+      await page.waitForFunction(text=>[...document.querySelectorAll('[data-notebook-comment]')].some(e=>e.getClientRects().length&&e.value===text),{},draftText);
+      await click('Accueil du carnet');
+      await act('[data-notebook-personal]');
+      await page.waitForSelector('[data-notebook-personal-view]',{visible:true});
+      assert(await page.$eval('[data-notebook-personal-view]',e=>e.innerText.includes('Brouillon sur cet appareil')));
+      await shot('home-personal-'+width);
+      await act('[data-notebook-quick-entry="regular-outdoor-0"]');
+      await page.waitForFunction(text=>[...document.querySelectorAll('[data-notebook-comment]')].some(e=>e.getClientRects().length&&e.value===text),{},draftText);
+      await page.goto(base+'?owner=another-'+width,{waitUntil:'networkidle0'});
+      assert.equal(await page.$('[data-notebook-resume]'),null);
+      evidence.push({width,height,oneAction:true,twoActionsViaPersonal:true,accountIsolation:true,touchEmulation:touch});
+    }
+    await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+    await page.goto(base+'?anonymous=1',{waitUntil:'networkidle0'});
+    await page.waitForSelector('[data-notebook-home]',{visible:true});
+    assert.equal(await page.$('[data-notebook-personal]'),null);
+    await page.type('input[type="search"]','Jardin de Sylvain');
+    assert(await page.$('[data-notebook-quick-entry]'));
+    await finishInputIfOpen();
+    await page.tap('[data-notebook-quick-entry="regular-outdoor-0"]');
+    const login=await page.$eval('a[href^="/compte/connexion"]',e=>new URL(e.href).searchParams.get('next'));
+    assert(login.includes('entry=regular-outdoor-0'));
+    await page.goto(base+'?entry=regular-outdoor-0&locked=1',{waitUntil:'networkidle0'});
+    assert(await page.$eval('[data-book-scroll]',e=>e.innerText.includes('Aucun lien boutique')));
+    assert.equal(await page.$('[data-notebook-flower-notes]'),null);
+    await page.goto(base+'?entry=regular-outdoor-0&locked=1&linked=1',{waitUntil:'networkidle0'});
+    assert(await page.$eval('[data-book-scroll] a[href="/boutique/fleurs-cbd/product-0"]',e=>e.innerText.toLowerCase().includes('voir le lot en boutique')));
+    await page.goto(base+'?entry=regular-outdoor-0&missingProfile=1',{waitUntil:'networkidle0'});
+    assert(await page.$eval('[data-notebook-flower-notes]',e=>e.innerText.toLowerCase().includes('choisir mon pseudo')));
+    await page.tap('[data-notebook-flower-notes]');
+    await page.waitForSelector('input[id$="-pseudo"]',{visible:true});
+    for (const [status,label] of [['pending','En vérification'],['rejected','À corriger'],['approved','Validé']]) {
+      await page.goto(base+'?review='+status,{waitUntil:'networkidle0'});
+      await page.tap('[data-notebook-personal]');
+      assert(await page.$eval('[data-notebook-quick-entry="regular-outdoor-0"]',(e, text)=>e.innerText.toLowerCase().includes(text.toLowerCase()),label));
+    }
+    assert.deepEqual(submissions,[],'The audit must not submit an actual or mocked review');
+    assert.deepEqual(errors,[]);
+    await writeFile(resolve(reportDir,'home-report.json'),JSON.stringify(evidence,null,2));
+    console.log(JSON.stringify({passed:true,homeOnly,widths:evidence.map(x=>x.width)}));
+  }
+  if (!homeOnly && !notesOnly && !rewardsOnly) {
   for (const width of [320,390,768,1440]) {
     await page.setViewport({width,height:width<700?844:1000,deviceScaleFactor:1,hasTouch:width<700,isMobile:width<700});
     await page.goto('http://127.0.0.1:3197/',{waitUntil:'networkidle0'});
     await page.waitForSelector('[data-tasting-book]', { visible: true, timeout: 60000 });
     await shot(`cover-${width}`);
-    await click('Ouvrir mon carnet de dégustation');
+    await explore();
     await new Promise(r=>setTimeout(r,750)); await shot(`contents-${width}`);
     assert.equal(await page.$eval('#site-footer',e=>getComputedStyle(e).visibility),'hidden');
     assert.equal(await page.locator('h2').map(e=>e.textContent).wait(),'Table des matières');
@@ -245,7 +319,7 @@ try {
       await click('Fleur précédente');
     }
     await shot(`flower-${width}`);
-    await page.locator('::-p-text(Déguster cette fleur)').click();
+    await page.locator('[data-notebook-flower-notes]').click();
     await page.waitForSelector('[data-book-scroll] > div:not([hidden]) [data-tasting-scroll]',{visible:true});
     await shot(`tasting-start-${width}`);
     await click('Étape 2 : Aspect');
@@ -259,14 +333,14 @@ try {
     if (width === 390) {
       await click('Table des matières'); await openChapter('concours','outdoor');
       await page.click('[data-book-entry="concours-outdoor-0"]');
-      await page.locator('::-p-text(Déguster cette fleur)').click();
+      await page.locator('[data-notebook-flower-notes]').click();
       await page.waitForSelector('[data-book-scroll] > div:not([hidden]) [data-tasting-scroll]',{visible:true});
       await click('Étape 5 : Verdict');
       await page.type('[data-book-scroll] > div:not([hidden]) textarea','Mes impressions Concours restent distinctes.');
     }
     await click('Table des matières'); await openChapter('regular','outdoor');
     await page.click('[data-book-entry="regular-outdoor-0"]');
-    await page.locator('::-p-text(Déguster cette fleur)').click();
+    await page.locator('[data-notebook-flower-notes]').click();
     assert.equal(await page.$eval('[data-book-scroll] > div:not([hidden]) textarea',e=>e.value),'Mes impressions restent dans le carnet.');
     await assessAllCriteria();
     await page.locator('::-p-text(Envoyer mon avis)').click();
@@ -275,17 +349,18 @@ try {
     assert.equal(submissions.at(-1).entryId,'regular-outdoor-0');
     assert.equal(submissions.at(-1).comment,'Mes impressions restent dans le carnet.');
     if(width===390) {
+      await finishInputIfOpen();
       await page.keyboard.press('Escape');
-      await page.waitForFunction(()=>document.querySelector('h2').textContent==='Douceur de Bretagne' && document.body.textContent.includes('La fiche botanique'));
-      await page.locator('::-p-text(Déguster cette fleur)').click();
+      await page.waitForSelector('[data-notebook-view="flower"]');
+      await page.locator('[data-notebook-flower-notes]').click();
       assert.equal(await page.$eval('[data-book-scroll] > div:not([hidden]) textarea',e=>e.value),'Mes impressions restent dans le carnet.');
       await click('Table des matières'); await openChapter('concours','outdoor');
       await page.click('[data-book-entry="concours-outdoor-0"]');
-      await page.locator('::-p-text(Déguster cette fleur)').click();
+      await page.locator('[data-notebook-flower-notes]').click();
       assert.equal(await page.$eval('[data-book-scroll] > div:not([hidden]) textarea',e=>e.value),'Mes impressions Concours restent distinctes.');
       await click('Table des matières'); await openChapter('regular','outdoor');
       await page.click('[data-book-entry="regular-outdoor-0"]');
-      await page.locator('::-p-text(Déguster cette fleur)').click();
+      await page.locator('[data-notebook-flower-notes]').click();
       await page.setViewport({width:390,height:480,isMobile:true,hasTouch:true});
       await page.waitForFunction(()=>innerHeight===480
         && document.querySelector('[data-book-scroll] > div:not([hidden]) [data-tasting-scroll] + footer')?.getBoundingClientRect().bottom<=480);
@@ -297,13 +372,13 @@ try {
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   for (const initialTrack of ['regular','concours']) {
     await page.goto(`http://127.0.0.1:3197/?initialTrack=${initialTrack}&category=greenhouse`,{waitUntil:'networkidle0'});
-    await click('Ouvrir mon carnet de dégustation');
+    await explore();
     await click(`Explorer ${trackLabels[initialTrack]} · Greenhouse`);
     assert.equal(await page.$eval('h2',heading=>heading.textContent),'Greenhouse');
     await assertChapterEntries(initialTrack,'greenhouse');
   }
   await page.click('[data-book-entry="concours-greenhouse-0"]');
-  await page.locator('::-p-text(Déguster cette fleur)').click();
+  await page.locator('[data-notebook-flower-notes]').click();
   await page.waitForSelector('[data-book-scroll] > div:not([hidden]) [data-tasting-scroll]',{visible:true});
   await click('Étape 5 : Verdict');
   await page.type('[data-book-scroll] > div:not([hidden]) textarea','Ma dégustation Concours compte dans le même carnet.');
@@ -313,7 +388,7 @@ try {
   assert.equal(submissions.at(-1).entryId,'concours-greenhouse-0');
   assert.equal(submissions.at(-1).comment,'Ma dégustation Concours compte dans le même carnet.');
   await page.goto('http://127.0.0.1:3197/',{waitUntil:'networkidle0'});
-  await click('Ouvrir mon carnet de dégustation');
+  await explore();
   await openChapter('regular','outdoor');
   await page.click('[data-book-entry="regular-outdoor-0"]');
   await click('Voir les récompenses de cette fleur');
@@ -325,21 +400,21 @@ try {
   assert.deepEqual((await checkLayout()).outside,[]);
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   await page.goto('http://127.0.0.1:3197/?empty=1&locked=1',{waitUntil:'networkidle0'});
-  await click('Ouvrir mon carnet de dégustation');
+  await explore();
   await openChapter('regular','indoor',0); await shot('empty-390');
   assert(await page.locator('[data-book-scroll]').map(e=>e.textContent.includes('encore en culture')).wait());
   await click('Table des matières'); await openChapter('regular','outdoor');
   await page.click('[data-book-entry="regular-outdoor-0"]');
-  await page.locator('::-p-text(Déguster cette fleur)').click();
-  await page.waitForFunction(()=>document.body.textContent.includes('ayant acheté ce lot'));
+  await page.waitForFunction(()=>document.body.textContent.includes('Il faut avoir acheté ce lot pour le noter.'));
+  assert.equal(await page.$('[data-notebook-flower-notes]'),null);
   assert.equal(await page.$$eval('[data-book-scroll] > div:not([hidden]) textarea',els=>els.length),0);
   await shot('locked-390');
-  await click('Fermer le carnet');
+  await page.locator('header > button[aria-label="Replier le carnet"]').click();
   await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Ouvrir mon carnet de dégustation');
   for (const width of [320,390,1440]) {
     await page.setViewport({width,height:width<700?844:1000,isMobile:width<700,hasTouch:width<700});
     await page.goto('http://127.0.0.1:3197/?images=1',{waitUntil:'networkidle0'});
-    await click('Ouvrir mon carnet de dégustation'); await openChapter('regular','outdoor');
+    await explore(); await openChapter('regular','outdoor');
     const assertImage = async (selector, expected) => page.waitForFunction((selector, expected) => {
       const image=document.querySelector(selector);
       if (!image || !image.complete || image.naturalWidth===0) return false;
@@ -373,7 +448,7 @@ try {
     imageResults.push({width,primary404UsesProduct:true,product404UsesGallery:true,all404UsesAccessibleIcon:true,thumbnailAndDetail:true,entrySwitchResetsCandidates:true,layout});
   }
   }
-  if (!rewardsOnly) {
+  if (!homeOnly && !rewardsOnly) {
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   const draftUrl = 'http://127.0.0.1:3197/?owner=alice&entry=regular-outdoor-0&edit=notes';
   await page.goto(draftUrl,{waitUntil:'networkidle0'});
@@ -450,10 +525,10 @@ try {
   for (const width of [320,390,1440]) for (const status of ['approved','pending','rejected']) {
     await page.setViewport({width,height:width<700?844:1000,isMobile:width<700,hasTouch:width<700});
     await page.goto(`http://127.0.0.1:3197/?review=${status}`,{waitUntil:'networkidle0'});
-    await click('Ouvrir mon carnet de dégustation');
+    await explore();
     await openChapter('regular','outdoor');
     await page.click('[data-book-entry="regular-outdoor-0"]');
-    await page.locator('::-p-text(Retrouver mes notes)').click();
+    await page.locator('[data-notebook-flower-notes]').click();
     await page.waitForSelector('[data-book-notes]',{visible:true});
     assert.equal(await page.$eval('[data-score="player"] strong',e=>e.textContent),'92,0/100');
     assert.equal(await page.$eval('[data-score="community"] strong',e=>e.textContent),'74,0/100');
@@ -480,35 +555,35 @@ try {
     if(status!=='approved') assert(await page.$eval('[data-book-notes]',e=>e.textContent.includes('Modification conservée.')));
     await page.locator('::-p-text(Retour à la fleur)').click();
     assert(await page.$eval('[data-tasting-book]',e=>e.dataset.open==='true'));
-    await page.locator('::-p-text(Retrouver mes notes)').click();
+    await page.locator('[data-notebook-flower-notes]').click();
     await page.waitForSelector('[data-book-notes]',{visible:true});
     assert.equal(new URL(page.url()).searchParams.get('review'),status);
     assert.equal(await page.$$eval('[role="dialog"]',els=>els.length),0);
   }
   await page.goto('http://127.0.0.1:3197/?review=pending&noAverage=1',{waitUntil:'networkidle0'});
-  await click('Ouvrir mon carnet de dégustation'); await openChapter('regular','outdoor');
+  await explore(); await openChapter('regular','outdoor');
   await page.click('[data-book-entry="regular-outdoor-0"]');
-  await page.locator('::-p-text(Retrouver mes notes)').click(); await page.waitForSelector('[data-book-notes]',{visible:true});
+  await page.locator('[data-notebook-flower-notes]').click(); await page.waitForSelector('[data-book-notes]',{visible:true});
   assert.equal(await page.$$eval('.contest-review-skill-area-average',els=>els.length),0);
   assert.equal(await page.$eval('[data-score="community"] strong',e=>e.textContent),'—');
   await page.goto('http://127.0.0.1:3197/?review=approved&reviewDistinct=1',{waitUntil:'networkidle0'});
-  await click('Ouvrir mon carnet de dégustation');
+  await explore();
   for (const track of ['regular','concours','regular']) {
     await openChapter(track,'outdoor');
     const id=`${track}-outdoor-0`;
     await page.click(`[data-book-entry="${id}"]`);
-    await page.locator('::-p-text(Retrouver mes notes)').click();
+    await page.locator('[data-notebook-flower-notes]').click();
     await page.waitForFunction(id=>[...document.querySelectorAll('[data-book-notes]')]
       .some(notes=>!notes.closest('[hidden]') && notes.textContent.includes(id)),{},id);
     await click('Table des matières');
   }
   }
-  if (!notesOnly) {
+  if (!homeOnly && !notesOnly) {
     collectionApiRequests.length = 0;
     const removedMissionCopy = ['Missions de dégustation','Deux défis, deux packs','Critique élaborée','Les bons terpènes et goûts'];
     const openRewards = async (entryId) => {
       await page.goto('http://127.0.0.1:3197/',{waitUntil:'networkidle0'});
-      await click('Ouvrir mon carnet de dégustation'); await openChapter(entryId.startsWith('concours-') ? 'concours' : 'regular','outdoor');
+      await explore(); await openChapter(entryId.startsWith('concours-') ? 'concours' : 'regular','outdoor');
       await page.click(`[data-book-entry="${entryId}"]`); await click('Voir les récompenses de cette fleur');
       await page.waitForSelector('progress[aria-label="Fleurs dégustées avec un avis validé"]',{visible:true});
       await page.waitForFunction(()=>!document.querySelector('[data-opening]'));
@@ -688,6 +763,6 @@ try {
   }
   assert.deepEqual(errors,[]);
   const notesChecks={errors,notesStayInBook:true,notesStatuses:['approved','pending','rejected'],playerAndCommunityScores:true,missingAverage:true,crossTrackReviewsPreserved:true,draftSurvivesReload:true,draftOwnerIsolation:true,serverReviewWinsOverDraft:true,untouchedScoresBlocked:true,reviewAndPseudoDoubleClicksBlocked:true,successClearsDraft:true,rejectedReviewCorrectable:true,loginRetainsFlower:true};
-  await writeFile(resolve(reportDir,rewardsOnly?'rewards-report.json':notesOnly?'notes-report.json':'report.json'),JSON.stringify(rewardsOnly?{errors,rewardResults,collectionApiRequests}:notesOnly?notesChecks:{results,...notesChecks,chapters:6,tracksSeparated:true,chapterBoundaries:true,flowerBoundaries:true,crossTrackDraftsPreserved:true,concoursSubmission:true,initialTrackRespected:true,imageResults,empty:true,locked:true,reducedMotion:true,swipe:true,keyboardBack:true,rewards:true,rewardResults,collectionApiRequests,siteChromeHidden:true},null,2));
-  console.log(JSON.stringify({passed:true,notesOnly,rewardsOnly,widths:rewardsOnly?[320,390,1440]:notesOnly?[320,390,1440]:results.map(x=>x.width),screenshots:reportDir}));
+  if (!homeOnly) await writeFile(resolve(reportDir,rewardsOnly?'rewards-report.json':notesOnly?'notes-report.json':'report.json'),JSON.stringify(rewardsOnly?{errors,rewardResults,collectionApiRequests}:notesOnly?notesChecks:{results,...notesChecks,chapters:6,tracksSeparated:true,chapterBoundaries:true,flowerBoundaries:true,crossTrackDraftsPreserved:true,concoursSubmission:true,initialTrackRespected:true,imageResults,empty:true,locked:true,reducedMotion:true,swipe:true,keyboardBack:true,rewards:true,rewardResults,collectionApiRequests,siteChromeHidden:true},null,2));
+  if (!homeOnly) console.log(JSON.stringify({passed:true,notesOnly,rewardsOnly,widths:rewardsOnly?[320,390,1440]:notesOnly?[320,390,1440]:results.map(x=>x.width),screenshots:reportDir}));
 } finally { await browser?.close(); await server.close(); }

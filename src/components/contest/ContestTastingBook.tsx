@@ -6,10 +6,12 @@ import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
 import dynamic from "next/dynamic";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type TouchEvent } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Gift, Leaf, List, LockKeyhole, Sprout, Sun, Trophy, Warehouse, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Gift, House, Leaf, List, LockKeyhole, Sprout, Sun, Trophy, Warehouse, X } from "lucide-react";
 import type { PublicContestNotebookUnlock, PublicContestProfile, PublicContestProfileBadge } from "@/lib/contest-public-api";
 import type { ContestBundleOffer, ContestBundleRewards } from "@/lib/contest-bundle-rewards";
 import { getContestProductHref } from "@/lib/contest-ui";
+import { contestDraftKey, readContestDraft } from "@/lib/contest-notebook-draft";
+import { getNotebookFlowerAction, getNotebookPersonalStatus, normalizeNotebookSearch, NOTEBOOK_PERSONAL_LABELS, type NotebookPersonalStatus } from "@/lib/contest-notebook-home";
 import { getContestEntryAnalysisUrl } from "@/lib/contest-analysis";
 import { CONTEST_ENTRY_CATEGORIES, CONTEST_ENTRY_CATEGORY_LABELS, CONTEST_ENTRY_TRACKS, CONTEST_ENTRY_TRACK_LABELS, type ContestEntryCategory, type ContestEntrySummary, type ContestEntryTrack, type ContestReviewEligibility } from "@/types/contest";
 import { ContestFlowerImage } from "./ContestFlowerImage";
@@ -25,7 +27,7 @@ const NotebookRewards = dynamic(() => import("./ContestHubClient").then((module)
   loading: () => <p role="status" className={styles.loading}>Ouverture de tes récompenses…</p>,
 });
 
-type View = "contents" | "flowers" | "flower" | "tasting" | "rewards";
+type View = "home" | "personal" | "contents" | "flowers" | "flower" | "tasting" | "rewards";
 type Chapter = { track: ContestEntryTrack; category: ContestEntryCategory };
 type Props = {
   entries: ContestEntrySummary[];
@@ -64,19 +66,62 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
   const coverBonusId = useId();
   const contentsBonusId = useId();
   const [contentsBonusOpen, setContentsBonusOpen] = useState(false);
-  const [open, setOpen] = useState(Boolean(initialEntry));
+  const landingView: View = api.isTutorial ? "contents" : "home";
+  const [open, setOpen] = useState(Boolean(initialEntry) || !api.isTutorial);
   const [opening, setOpening] = useState(false);
-  const [view, setView] = useState<View>(initialEntry ? initialEditNotes ? "tasting" : "flower" : "contents");
+  const [view, setView] = useState<View>(initialEntry ? initialEditNotes ? "tasting" : "flower" : landingView);
   const [chapter, setChapter] = useState<Chapter>({ track: initialEntry?.track ?? initialTrack, category: initialEntry?.category ?? initialCategory });
   const [entryId, setEntryId] = useState<string | null>(initialEntry?.id ?? null);
   const [visitedNotes, setVisitedNotes] = useState<string[]>(initialEntry && initialEditNotes ? [initialEntry.id] : []);
   const [turn, setTurn] = useState(0);
+  const [flowerBack, setFlowerBack] = useState<"home" | "personal" | "flowers">("flowers");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<NotebookPersonalStatus | "all">("all");
+  const [localDrafts, setLocalDrafts] = useState<{ owner: string; dates: ReadonlyMap<string, number> } | null>(null);
   const deskRef = useRef<HTMLElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const coverRef = useRef<HTMLButtonElement>(null);
   const touchRef = useRef<{ x: number; y: number } | null>(null);
   const unlockById = useMemo(() => new Map(unlocks.map((unlock) => [unlock.entryId, unlock])), [unlocks]);
+  useEffect(() => {
+    if (!isAuthenticated || !draftOwnerId || api.isTutorial) return;
+    const owner = draftOwnerId;
+    const read = () => {
+      const dates = new Map<string, number>();
+      try {
+        for (const item of entries) {
+          const unlock = unlockById.get(item.id);
+          if (!unlock) continue;
+          const review = unlock.review ?? null;
+          const draft = readContestDraft(window.localStorage.getItem(contestDraftKey(owner, item.id)), owner, item.id, review);
+          if (draft) dates.set(item.id, draft.savedAt);
+        }
+      } catch { /* Local storage may be unavailable; server reviews still show. */ }
+      setLocalDrafts({ owner, dates });
+    };
+    const frame = window.requestAnimationFrame(read);
+    window.addEventListener("storage", read);
+    window.addEventListener("focus", read);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("storage", read);
+      window.removeEventListener("focus", read);
+    };
+  }, [api.isTutorial, draftOwnerId, entries, isAuthenticated, unlockById, view, open]);
+  const draftDates = isAuthenticated && localDrafts?.owner === draftOwnerId ? localDrafts?.dates : undefined;
+  const personal = (isAuthenticated || api.isTutorial ? entries : []).flatMap(item => {
+    const unlock = unlockById.get(item.id);
+    const draftDate = draftDates?.get(item.id);
+    const status = getNotebookPersonalStatus(Boolean(unlock), unlock?.review?.status, draftDate !== undefined);
+    return status ? [{ item, status, draftDate }] : [];
+  });
+  const latestDraft = personal.filter(row => row.status === "draft").sort((a, b) => (b.draftDate ?? 0) - (a.draftDate ?? 0))[0];
+  const personalRows = personal.filter(row => filter === "all" || row.status === filter);
+  const normalizedQuery = normalizeNotebookSearch(query);
+  const foundFlowers = normalizedQuery ? entries.filter(item =>
+    normalizeNotebookSearch(`${item.title} ${item.producer?.name ?? ""}`).includes(normalizedQuery),
+  ) : [];
   const bundleFlowerEntries = useMemo(() => entries.filter((item) => item.track === "concours").map((item) => ({ productId: item.productId, entryId: item.id })), [entries]);
   const flowers = useMemo(() => entries.filter((entry) => entry.track === chapter.track && entry.category === chapter.category), [entries, chapter.track, chapter.category]);
   const entry = flowers.find((item) => item.id === entryId);
@@ -86,7 +131,8 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
   const CultureIcon = CULTURES[chapter.category].icon;
   const hasContestBundleOffer = Boolean(contestBundleOffer?.progress?.rewarded || (contestBundleOffer?.available && contestBundleOffer.flowers.length > 0));
   const inFlower = view === "flower" || view === "tasting" || view === "rewards";
-  const pageTitle = view === "contents" ? "Table des matières" : view === "flowers" ? CONTEST_ENTRY_CATEGORY_LABELS[chapter.category] : entry?.title ?? "Ta fleur";
+  const isLanding = view === "home" || view === "personal";
+  const pageTitle = view === "home" ? "Mon carnet" : view === "personal" ? "Mes dégustations" : view === "contents" ? "Table des matières" : view === "flowers" ? CONTEST_ENTRY_CATEGORY_LABELS[chapter.category] : entry?.title ?? "Ta fleur";
 
   useBodyScrollLock(true);
 
@@ -269,14 +315,28 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
 
   const go = (next: View) => { setView(next); setTurn((value) => value + 1); };
   const openChapter = (next: Chapter) => { setChapter(next); setEntryId(null); go("flowers"); };
-  const openFlower = (id: string) => {
+  const openFlower = (id: string, from: "home" | "personal" | "flowers" = "flowers", notes = false) => {
     const next = entries.find((item) => item.id === id);
     if (!next) return;
     setChapter({ track: next.track, category: next.category });
     setEntryId(id);
-    go("flower");
+    setFlowerBack(from);
+    if (notes) setVisitedNotes(previous => previous.includes(id) ? previous : [...previous, id]);
+    go(notes ? "tasting" : "flower");
   };
   const close = () => { setOpening(false); setOpen(false); requestAnimationFrame(() => coverRef.current?.focus({ preventScroll: true })); };
+  const goBack = () => {
+    if (view === "home" || (api.isTutorial && view === "contents")) close();
+    else if (view === "tasting" || view === "rewards") go("flower");
+    else if (view === "flower") go(flowerBack);
+    else if (view === "flowers") go("contents");
+    else go("home");
+  };
+  const backLabel = view === "home" || (api.isTutorial && view === "contents") ? "Replier le carnet"
+    : view === "tasting" || view === "rewards" ? "Retour à la fleur"
+    : view === "flower" && flowerBack === "personal" ? "Revenir à mes dégustations"
+    : view === "flower" && flowerBack === "flowers" ? "Revenir aux fleurs"
+    : view === "flowers" ? "Revenir au sommaire" : "Revenir à l’accueil du carnet";
   const startNotes = () => {
     if (!entry) return;
     setVisitedNotes((previous) => previous.includes(entry.id) ? previous : [...previous, entry.id]);
@@ -318,6 +378,17 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
     return `/compte/connexion?next=${encodeURIComponent(`/arene/carnet/${item.track}?${params.toString()}`)}`;
   };
 
+  const entryStatus = entry ? personal.find(row => row.item.id === entry.id)?.status ?? null : null;
+  const flowerAction = entry ? getNotebookFlowerAction(eligibilityFor(entry).reason, entryStatus, Boolean(getContestProductHref(entry.product))) : null;
+  const renderQuickRow = (item: ContestEntrySummary, source: "home" | "personal", status?: NotebookPersonalStatus) => (
+    <li key={item.id}><button type="button" className={styles.quickRow} data-notebook-quick-entry={item.id}
+      onClick={() => openFlower(item.id, source, source === "personal" && status !== "to-review")}>
+      <span><strong>{item.title}</strong><small>{item.producer?.name ? `${item.producer.name} · ` : ""}{CONTEST_ENTRY_TRACK_LABELS[item.track]}</small></span>
+      {status && <span className={styles.quickStatus}>{NOTEBOOK_PERSONAL_LABELS[status]}</span>}
+      <ChevronRight size={17} aria-hidden="true" />
+    </button></li>
+  );
+
   return <section ref={deskRef} className={styles.desk} data-world="arena" data-tasting-book data-notebook-view={open ? view : "closed"} data-open={open || undefined}
     onKeyDown={(event) => {
       if (event.key !== "Escape") return;
@@ -328,8 +399,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
         return;
       }
       if (!open) return;
-      if (view === "contents") close();
-      else go(view === "tasting" || view === "rewards" ? "flower" : view === "flower" ? "flowers" : "contents");
+      goBack();
     }}>
     <header className={styles.deskHeader}>
       {api.isTutorial ? <button type="button" className={styles.tutorialExit} onClick={onExitTutorial}><ArrowLeft size={17} aria-hidden="true" /> Retour au carnet</button> : <Link href="/arene" className={styles.arenaExit}><ArrowLeft size={17} aria-hidden="true" /> Retour à l’Arène</Link>}
@@ -345,7 +415,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
 
     <h1 className={styles.srOnly}>Mon carnet de dégustation</h1>
     {!open || opening ? <div className={styles.closedStage} data-opening={opening || undefined} aria-hidden={open || undefined}>
-      <button ref={coverRef} data-arena-tour="notebook" type="button" className={styles.cover} tabIndex={open ? -1 : 0} onClick={() => { setOpening(true); setOpen(true); go("contents"); }} aria-label="Ouvrir mon carnet de dégustation" aria-describedby={hasContestBundleOffer ? coverBonusId : undefined}>
+      <button ref={coverRef} data-arena-tour="notebook" type="button" className={styles.cover} tabIndex={open ? -1 : 0} onClick={() => { setOpening(true); setOpen(true); go(landingView); }} aria-label="Ouvrir mon carnet de dégustation" aria-describedby={hasContestBundleOffer ? coverBonusId : undefined}>
         <span className={styles.coverBorder}>
           <span className={styles.coverEmblem}><Image src="/contest/mascot/tasting/tasting-start.png" alt="La mascotte avec son carnet" width={390} height={463} sizes="(max-width: 600px) 140px, 190px" preload /></span>
           <span className={styles.coverTitle}>Mon carnet<span>de dégustation</span></span>
@@ -364,26 +434,62 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
     <div className={styles.bookStage} hidden={!open}>
       <div className={styles.book}>
         <aside className={styles.frontispiece} aria-label="Repères du carnet">
-          <p className={styles.asideTitle}>{view === "contents" ? <>À chaque fleur,<br /><em>sa découverte !</em></> : <>Les fleurs {CONTEST_ENTRY_TRACK_LABELS[chapter.track]}<br /><em>{CONTEST_ENTRY_CATEGORY_LABELS[chapter.category]}</em></>}</p>
+          <p className={styles.asideTitle}>{view === "contents" || isLanding ? <>À chaque fleur,<br /><em>sa découverte !</em></> : <>Les fleurs {CONTEST_ENTRY_TRACK_LABELS[chapter.track]}<br /><em>{CONTEST_ENTRY_CATEGORY_LABELS[chapter.category]}</em></>}</p>
           <figure className={styles.chapterScene}>
             <Image src="/contest/mascot/arena-scene-carnet-v1.png" alt="Loïc prend ses notes de dégustation à son bureau, entouré de bocaux et de fiches botaniques." width={1536} height={1024} sizes="(min-width: 900px) 500px, 1px" />
             <figcaption>Prendre le temps. Suivre mes sens.</figcaption>
           </figure>
-          <p>{view === "contents" ? PRODUCER_REWARD_RULE : CULTURES[chapter.category].subtitle}</p>
+          <p>{view === "contents" || isLanding ? PRODUCER_REWARD_RULE : CULTURES[chapter.category].subtitle}</p>
           <span className={styles.asideSignature}>{viewerProfile?.pseudo ? `Le carnet de ${viewerProfile.pseudo}` : "Observer · Sentir · Déguster"}</span>
           <span className={styles.ribbon} aria-hidden="true" />
         </aside>
         <div className={styles.page} onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={() => { touchRef.current = null; }}>
           <header className={styles.pageHeader}>
-            <button type="button" onClick={() => view === "contents" ? close() : go(inFlower ? "flowers" : "contents")} aria-label={view === "contents" ? "Replier le carnet" : inFlower ? "Revenir aux fleurs" : "Revenir au sommaire"}><ChevronLeft size={20} aria-hidden="true" /></button>
-            <span>{view === "contents" ? "Première page" : chapterLabel}</span>
-            <button type="button" onClick={() => go("contents")} aria-label="Table des matières"><List size={19} aria-hidden="true" /></button>
+            <button type="button" onClick={goBack} aria-label={backLabel}><ChevronLeft size={20} aria-hidden="true" /></button>
+            <span>{isLanding ? seasonLabel : view === "contents" ? "Explorer les fleurs" : chapterLabel}</span>
+            <div className={styles.pageShortcuts}>
+              {!api.isTutorial && view !== "home" && <button type="button" onClick={() => go("home")} aria-label="Accueil du carnet" title="Accueil du carnet"><House size={18} aria-hidden="true" /></button>}
+              <button type="button" onClick={() => go("contents")} aria-label="Table des matières" title="Table des matières"><List size={19} aria-hidden="true" /></button>
+            </div>
           </header>
           <div className={styles.pageHeading}>
             {inFlower ? <p>{view === "tasting" ? "Dégustation" : view === "rewards" ? "Récompenses" : "Fiche botanique"}</p> : null}
             <h2 ref={headingRef} tabIndex={-1}>{pageTitle}</h2>
           </div>
           <div ref={pageRef} className={`${styles.pageContent} ${view === "tasting" ? styles.tastingContent : ""}`} data-book-scroll>
+            {view === "home" && <div className={styles.landing} data-notebook-home>
+              {isAuthenticated ? <section className={styles.homeTask} aria-label="Tes dégustations">
+                {latestDraft ? <button type="button" className={styles.primary} data-notebook-resume
+                  onClick={() => openFlower(latestDraft.item.id, "home", true)}><BookOpen size={18} aria-hidden="true" /> Reprendre mes notes <ArrowRight size={18} aria-hidden="true" /></button> : null}
+                {latestDraft && <p><strong>{latestDraft.item.title}</strong> · Brouillon sur cet appareil</p>}
+                <button type="button" className={styles.homeSecondary} data-notebook-personal onClick={() => { setFilter("all"); go("personal"); }}><BookOpen size={18} aria-hidden="true" /> Mes dégustations</button>
+                {!personal.length && <p>Les fleurs que tu peux noter et tes avis apparaîtront ici.</p>}
+              </section> : <p>Découvre les fleurs et leurs avis. Connecte-toi pour noter un lot que tu as acheté.</p>}
+              <section className={styles.homeExplorer} aria-label="Explorer le carnet">
+                <label htmlFor={`${coverBonusId}-search`}>Chercher une fleur ou un producteur</label>
+                <input id={`${coverBonusId}-search`} type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+                {normalizedQuery && (foundFlowers.length
+                  ? <ul className={styles.quickList} aria-label="Fleurs trouvées">{foundFlowers.map(item => renderQuickRow(item, "home"))}</ul>
+                  : <p role="status">Aucune fleur trouvée dans cette saison.</p>)}
+                <nav aria-label="Explorer les fleurs" className={styles.homeLinks}>
+                  <button type="button" className={isAuthenticated ? styles.homeSecondary : styles.primary} onClick={() => { setQuery(""); go("contents"); }}><List size={18} aria-hidden="true" /> Explorer les fleurs</button>
+                  <Link className={styles.homeSecondary} href="/arene/carnet/classement"><Trophy size={18} aria-hidden="true" /> Classement des fleurs</Link>
+                </nav>
+                {hasContestBundleOffer && <button type="button" className={styles.homeSecondary}
+                  onClick={() => { setContentsBonusOpen(true); go("contents"); }}><Gift size={18} aria-hidden="true" /> Voir le bonus Concours</button>}
+              </section>
+              <ContestNotebookHelp className={styles.helpButton} />
+            </div>}
+            {view === "personal" && isAuthenticated && <div className={styles.landing} data-notebook-personal-view>
+              <label className={styles.homeExplorer}>Afficher
+                <select value={filter} onChange={(event) => setFilter(event.target.value as NotebookPersonalStatus | "all")}>
+                  <option value="all">Toutes mes dégustations</option>
+                  {Object.entries(NOTEBOOK_PERSONAL_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </label>
+              {personalRows.length ? <ul className={styles.quickList}>{personalRows.map(({ item, status }) => renderQuickRow(item, "personal", status))}</ul>
+                : <p role="status">Aucune dégustation dans cette catégorie.</p>}
+            </div>}
             {view === "contents" ? <div key={`contents-${turn}`} className={styles.pageTurn}>
               <div className={styles.sylvainWelcome}>
                 <Image src="/contest/mascot/tasting/tasting-start.png" alt="Ton guide de dégustation" width={390} height={463} sizes="84px" />
@@ -424,17 +530,23 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
               {chapter.track === "concours" && <ContestBundleNotebookNote offer={contestBundleOffer} flowerEntries={bundleFlowerEntries} onSelectFlower={openFlower} onOfferChange={updateBundleOffer} loginHref={bundleLoginHref} />}
               <p className={styles.caption}>{flowers.length ? `${flowers.length} ${flowers.length === 1 ? "fleur" : "fleurs"} dans le chapitre ${chapterLabel}. Choisis une fleur pour retrouver sa fiche et écrire tes impressions.` : `Le chapitre ${chapterLabel} attend ses premières fleurs. Reviens bientôt ou explore une autre culture ou section.`}</p>
               {!flowers.length ? <div className={styles.empty}><CultureIcon size={44} strokeWidth={1} aria-hidden="true" /><p>La prochaine découverte<br />est encore en culture.</p><button type="button" onClick={() => go("contents")}>Explorer le sommaire <ArrowRight size={16} /></button></div> : <div className={styles.flowerList}>{flowers.map((item, index) => {
-                const unlock = unlockById.get(item.id);
+                const status = personal.find(row => row.item.id === item.id)?.status;
                 return <button type="button" key={item.id} className={styles.flowerRow} data-book-entry={item.id} data-track={item.track} onClick={() => openFlower(item.id)}>
                   <span className={styles.flowerImage}><ContestFlowerImage entry={item} alt="" sizes="80px" /></span>
-                  <span className={styles.flowerCopy}><small>Fleur {String(index + 1).padStart(2, "0")} · {item.producer?.name || "Producteur non renseigné"} · {CONTEST_ENTRY_TRACK_LABELS[item.track]}</small><strong>{item.title}</strong><span className={styles.flowerStatus} data-status={unlock?.review ? "reviewed" : unlock ? "unlocked" : "locked"}>{unlock?.review ? <><Check size={13} /> Mes notes</> : unlock ? <><BookOpen size={13} /> À déguster</> : <><LockKeyhole size={12} /> À découvrir</>}</span></span><ChevronRight size={18} aria-hidden="true" />
+                  <span className={styles.flowerCopy}><small>Fleur {String(index + 1).padStart(2, "0")} · {item.producer?.name || "Producteur non renseigné"} · {CONTEST_ENTRY_TRACK_LABELS[item.track]}</small><strong>{item.title}</strong><span className={styles.flowerStatus} data-status={status ? "unlocked" : "locked"}>{status ? <>{status === "approved" ? <Check size={13} aria-hidden="true" /> : <BookOpen size={13} aria-hidden="true" />} {NOTEBOOK_PERSONAL_LABELS[status]}</> : <><LockKeyhole size={12} aria-hidden="true" /> À découvrir</>}</span></span><ChevronRight size={18} aria-hidden="true" />
                 </button>;
               })}</div>}
             </div> : null}
 
             {view === "flower" && entry ? <article key={`flower-${turn}`} className={`${styles.flowerPage} ${styles.pageTurn}`}>
+              <div className={styles.flowerActions}>
+                {flowerAction?.kind === "notes" && <button type="button" className={styles.primary} data-notebook-flower-notes onClick={startNotes}><BookOpen size={18} aria-hidden="true" />{flowerAction.label}<ArrowRight size={18} aria-hidden="true" /></button>}
+                {flowerAction?.kind === "login" && <Link className={styles.primary} href={loginHrefFor(entry)}>{flowerAction.label}<ArrowRight size={18} aria-hidden="true" /></Link>}
+                {flowerAction?.kind === "product" && <Link className={styles.primary} href={getContestProductHref(entry.product)!}>{flowerAction.label}<ArrowRight size={18} aria-hidden="true" /></Link>}
+                <button type="button" className={styles.rewardButton} onClick={() => go("rewards")} aria-label="Voir les récompenses de cette fleur"><Gift size={19} aria-hidden="true" /></button>
+              </div>
+              {flowerAction && "hint" in flowerAction && <p className={styles.flowerAvailability}>{flowerAction.hint}</p>}
               <div className={styles.specimen}><ContestFlowerImage entry={entry} alt={entry.title} sizes="(max-width: 767px) 85vw, 450px" fallbackSize={90} /><span><CultureIcon size={14} /> {CONTEST_ENTRY_CATEGORY_LABELS[entry.category]}</span></div>
-              <div className={styles.flowerActions}><button type="button" className={styles.primary} onClick={startNotes}><BookOpen size={18} />{unlockById.get(entry.id)?.review ? "Retrouver mes notes" : "Déguster cette fleur"}<ArrowRight size={18} /></button><button type="button" className={styles.rewardButton} onClick={() => go("rewards")} aria-label="Voir les récompenses de cette fleur"><Gift size={19} /></button></div>
               {entry.track === "concours" && (contestBundleOffer?.progress?.rewarded || contestBundleOffer?.flowers.some((flower) => flower.productId === entry.productId)) && <ContestBundleNotebookNote offer={contestBundleOffer} flowerEntries={bundleFlowerEntries} onSelectFlower={openFlower} onOfferChange={updateBundleOffer} loginHref={bundleLoginHref} compact />}
               <dl className={styles.facts}>
                 <div><dt>Producteur</dt><dd>{entry.producer?.name || "Non renseigné"}</dd></div>
@@ -460,7 +572,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
                 {entry.technicalSheet.notes ? <p>{entry.technicalSheet.notes}</p> : null}
               </details>
               {entry.story ? <div className={styles.story}><h3>L’histoire de cette fleur</h3><p>{entry.story}</p></div> : null}
-              {!api.isTutorial ? <nav className={styles.flowerLinks} aria-label="Informations de la fleur">{getContestProductHref(entry.product) ? <Link href={getContestProductHref(entry.product)!}>Voir en boutique <ArrowRight size={14} /></Link> : null}{getContestEntryAnalysisUrl(entry) ? <a href={getContestEntryAnalysisUrl(entry)!} target="_blank" rel="noopener noreferrer">Analyse du lot ↗</a> : null}</nav> : null}
+              {!api.isTutorial ? <nav className={styles.flowerLinks} aria-label="Informations de la fleur">{flowerAction?.kind !== "product" && getContestProductHref(entry.product) ? <Link href={getContestProductHref(entry.product)!}>Voir en boutique <ArrowRight size={14} /></Link> : null}{getContestEntryAnalysisUrl(entry) ? <a href={getContestEntryAnalysisUrl(entry)!} target="_blank" rel="noopener noreferrer">Analyse du lot ↗</a> : null}</nav> : null}
             </article> : null}
 
             {/* Keep visited forms mounted so turning back to a flower never discards notes. */}
@@ -473,7 +585,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
             })}
             {view === "rewards" && entry ? <div className={styles.rewardsPage}><NotebookRewards isAuthenticated={isAuthenticated} badges={badges} entryId={entry.id} entryTitle={entry.title} entryTrack={entry.track} reviewApproved={unlockById.get(entry.id)?.review?.status === "approved"} /></div> : null}
           </div>
-          {view !== "tasting" ? <footer className={styles.pageFooter}>
+          {view !== "tasting" && !isLanding ? <footer className={styles.pageFooter}>
             <button type="button" onClick={() => flip(-1)} disabled={view === "contents" || view === "rewards" || (view === "flowers" ? chapterIndex === 0 : flowerIndex <= 0)} aria-label={view === "flower" ? "Fleur précédente" : "Chapitre précédent"}><ChevronLeft size={18} /></button>
             <button type="button" className={styles.footerIndex} onClick={() => go("contents")}><span>{view === "contents" ? "01 · Sommaire" : view === "flowers" ? `${String(chapterIndex + 2).padStart(2, "0")} · ${chapterLabel}` : `${Math.max(1, flowerIndex + 1)} / ${flowers.length} · ${view === "rewards" ? "Récompenses" : "Fleurs"}`}</span><small>{view === "contents" ? "Deux sections · six chapitres" : inFlower ? `${chapterLabel} · Sommaire` : "Revenir au sommaire"}</small></button>
             <button type="button" onClick={() => view === "contents" ? openChapter(chapter) : flip(1)} disabled={view === "rewards" || (view === "flowers" ? chapterIndex === CHAPTERS.length - 1 : view === "flower" && flowerIndex >= flowers.length - 1)} aria-label={view === "contents" ? `Explorer ${chapterLabel}` : view === "flower" ? "Fleur suivante" : "Chapitre suivant"}><ChevronRight size={18} /></button>
