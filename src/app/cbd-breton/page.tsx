@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
 import {
   ArticleJsonLd,
@@ -9,6 +10,7 @@ import {
 } from "@/components/JsonLd";
 import { ProductCard } from "@/components/ProductCard";
 import { readPublicStoreByBackend } from "@/lib/data-backend";
+import { isRenderableImageSource } from "@/lib/image-source";
 import { bretonCities } from "@/lib/local-seo-data";
 import { getOwnProducer, isOwnProduct } from "@/lib/own-producer";
 import { dedupeProducts } from "@/lib/product-dedup";
@@ -16,7 +18,7 @@ import { getSiteUrl } from "@/lib/site-url";
 
 const PAGE_SLUG = "cbd-breton";
 const FIRST_PUBLISHED = "2026-08-23";
-const LAST_REVIEWED = "2026-08-23";
+const LAST_REVIEWED = "2026-12-06";
 
 const PUBLIC_SOURCES = [
   {
@@ -101,7 +103,7 @@ const FAQ_ITEMS = [
 export const metadata: Metadata = {
   title: "CBD breton : production, origine et traçabilité",
   description:
-    "Comprendre ce que signifie CBD breton : chanvre cultivé, transformé ou expédié de Bretagne. Production propre et producteurs partenaires clairement distingués.",
+    "Découvrez notre chanvre cultivé en Bretagne, le travail de la ferme et comment vérifier le producteur, l’origine et les analyses de nos fleurs CBD.",
   alternates: {
     canonical: `https://www.leschanvriersbretons.com/${PAGE_SLUG}`,
   },
@@ -159,6 +161,9 @@ export default async function CbdBretonPage() {
   const store = await readPublicStoreByBackend();
   const ownProducer = getOwnProducer(store.content.boutique);
   const featuredProducts = selectBretonProducts(store.products);
+  const seasonPhoto = store.sections.home.find((section) => section.type === "hero")?.visible !== false
+    ? store.content.home.seasonGalleryImages.find(isRenderableImageSource)
+    : undefined;
 
   return (
     <section className="section-band bg-mint halftone-overlay paper-grain pt-32">
@@ -198,17 +203,45 @@ export default async function CbdBretonPage() {
             {" > "}
             <span className="font-bold text-ink">CBD breton</span>
           </nav>
-          <h1 className="section-title text-ink">CBD breton : quelle origine réelle ?</h1>
+          <h1 className="section-title text-ink">CBD breton : du champ au lot</h1>
           <p className="mt-4 max-w-4xl text-lg leading-relaxed text-charcoal">
-            Une marque bretonne, un colis expédié de Bretagne et un chanvre cultivé en Bretagne ne décrivent
-            pas la même chose. Cette page explique comment reconnaître un <strong>CBD breton</strong> à partir
-            d’informations vérifiables et comment nous séparons notre production des références partenaires.
+            On cultive du chanvre en Bretagne. Au Marché, nos récoltes côtoient celles de producteurs qu’on
+            connaît. Sur chaque fiche, l’origine reste celle du producteur : on ne présente pas une fleur
+            comme bretonne parce que le colis part de Bretagne.
           </p>
           <p className="mt-4 text-sm text-charcoal">
             Publié par <Link href="/mentions-legales" className="underline hover:text-ink">Les Chanvriers Bretons</Link>
-            {" · "}<time dateTime={LAST_REVIEWED}>Vérifié le 23 août 2026</time>
+            {" · "}<time dateTime={LAST_REVIEWED}>Mis à jour le 6 décembre 2026</time>
           </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link href="#nos-recoltes" className="btn-cartoon btn-primary inline-flex items-center px-5 py-3 text-sm">Voir nos récoltes</Link>
+            <Link href="/blog" className="inline-flex min-h-11 items-center text-sm font-bold text-ink underline underline-offset-4">Lire le Journal</Link>
+          </div>
         </header>
+
+        <section className="cartoon-border mt-8 bg-white p-5 sm:p-8" aria-labelledby="culture-bretagne">
+          <div className={seasonPhoto ? "grid items-start gap-6 md:grid-cols-2" : undefined}>
+            <div>
+              <h2 id="culture-bretagne" className="mb-4 text-3xl font-display text-ink">Le travail à la ferme</h2>
+              <p className="leading-relaxed text-charcoal">
+                En plein champ, on compose avec la météo jusqu’à la récolte. Après la coupe, le travail continue :
+                séchage, tri des fleurs, puis suivi par lot. Une photo raconte une saison ; elle ne remplace pas
+                les informations qui permettent de retrouver l’origine d’une fleur.
+              </p>
+              <p className="mt-4 leading-relaxed text-charcoal">
+                Pour vérifier ce que tu as dans le sachet, pars de la fiche : regarde le producteur et le mode de
+                culture indiqué, puis rapproche le numéro de lot du document d’analyse, quand il est publié.
+              </p>
+            </div>
+            {seasonPhoto && (
+              <figure>
+                <Image src={seasonPhoto} alt="Le chanvre dans nos cultures en Bretagne" width={720} height={420}
+                  sizes="(max-width: 767px) 90vw, 42vw" className="aspect-video h-auto w-full rounded-md object-cover" />
+                <figcaption className="mt-2 text-sm text-charcoal">Photo de notre galerie des cultures de la saison.</figcaption>
+              </figure>
+            )}
+          </div>
+        </section>
 
         <div className="cartoon-border mt-8 bg-white p-8" aria-labelledby="reponse-cbd-breton">
           <h2 id="reponse-cbd-breton" className="mb-4 text-3xl font-display text-ink">Le CBD breton en bref</h2>
@@ -287,8 +320,8 @@ export default async function CbdBretonPage() {
           </div>
         </div>
 
-        <div className="cartoon-border mt-8 bg-cream p-8">
-          <h2 className="mb-3 text-3xl font-display text-ink">Références rattachées à notre production</h2>
+        <div id="nos-recoltes" className="cartoon-border mt-8 scroll-mt-32 bg-cream p-8">
+          <h2 className="mb-3 text-3xl font-display text-ink">Nos récoltes et références maison</h2>
           <p className="max-w-4xl leading-relaxed text-charcoal">Cette sélection automatique n’inclut que les produits rattachés aux Chanvriers Bretons dans le catalogue actuel. Consultez chaque fiche pour vérifier les informations propres au lot et le stock.</p>
         </div>
 

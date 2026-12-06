@@ -85,7 +85,6 @@ export default async function BoutiquePage({ searchParams }: PageProps<"/boutiqu
         <nav aria-label="Guides pour choisir votre CBD" className="mt-6 flex flex-wrap gap-5 text-sm font-bold text-ink">
           <Link href="/cbd-pas-cher" className="underline underline-offset-4">CBD pas cher : comparer les prix</Link>
           <Link href="/cbd-naturel" className="underline underline-offset-4">CBD naturel : origine et composition</Link>
-          <Link href="/cbd-breton" className="underline underline-offset-4">Notre production et le CBD breton</Link>
         </nav>
       </div>
     </section>

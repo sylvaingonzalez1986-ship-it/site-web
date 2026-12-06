@@ -172,6 +172,7 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
             <p>On cultive en Bretagne et on choisit les fleurs de producteurs qu&apos;on connaît. Sur chaque fiche, tu peux retrouver le producteur, l&apos;origine et l&apos;analyse lorsqu&apos;elle est publiée.</p>
             <div className={styles.farmLinks}>
               <Link href="/blog" className={styles.textLink} data-ui-shape="control">Lire le Journal <ArrowRight aria-hidden="true" /></Link>
+              <Link href="/cbd-breton">Notre chanvre cultivé en Bretagne</Link>
               <Link href="/boutique?selection=regions#producteurs">Rencontrer les producteurs</Link>
             </div>
             <details className={styles.farmGuides}>
@@ -179,7 +180,6 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
               <p>{CBD_NATUREL_CANONICAL_ANSWER}</p>
               <div className={styles.guideLinks}>
                 <Link href="/cbd-naturel">Vérifier l’origine et le lot</Link>
-                <Link href="/cbd-breton">Comprendre l’origine bretonne</Link>
                 {showPriceGuide && <Link id="prix-juste-title" href="/cbd-pas-cher">Comprendre notre prix juste</Link>}
                 <Link href="/boutique/fleurs-cbd">Toutes les fleurs CBD</Link>
                 <ContactEmailButton label="Parler avec nous" buttonClassName={styles.farmContact} statusClassName={styles.contactStatus} />

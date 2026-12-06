@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import Link from "@/components/navigation/NavigationLink";
 import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { CategoryFilter } from "@/components/CategoryFilter";
@@ -233,6 +234,7 @@ export function BoutiquePageClient({
               <p className={styles.heroDescription}>
                 {boutique.description.trim() || "Notre chanvre breton et les récoltes de producteurs français. Prix juste dès 1 g pour les fleurs."}
               </p>
+              <Link href="/cbd-breton" className={styles.originGuide}>Notre chanvre cultivé en Bretagne</Link>
             </div>
             <div className={styles.heroCharacter}>
               <Image src="/mascots/boutique-market.png" alt="" fill

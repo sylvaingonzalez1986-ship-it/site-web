@@ -122,3 +122,13 @@
   .catalogueHeading span { font-size: .6rem; }
   .catalogueHeading { gap: 8px; margin: 0 0 12px; }
 }
+
+.originGuide {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: .85rem;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
