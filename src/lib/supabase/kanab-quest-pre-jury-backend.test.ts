@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// This suite exercises run/commerce operations after the culture clock has settled.
+vi.mock("./kanab-quest-culture-cycle-backend", () => ({
+  settleKqCultureCycles: vi.fn(async () => ({
+    serverNow: "2026-10-13T12:00:00.000Z",
+    businessStartedAt: null,
+  })),
+}));
 vi.mock("./kanab-quest-staff-backend", () => ({ settleKqStaffIfAvailable: mocks.staff }));
 import { applyKqStorageToJury, createKqStorageLot } from "../kanab-quest-storage";
 

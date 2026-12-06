@@ -57,7 +57,7 @@ describe("personal work shared across the farm", () => {
   });
   it("refuses changed travel budgets, unknown targets, partial rural days and late departures", () => {
     expect(() => applyKqStaffCommand(raw(), { ...city(), expectedCostCents: 0 } as KqStaffCommand, "a")).toThrow(/budget/);
-    expect(() => applyKqStaffCommand(raw(), { ...city(), cityId: "paris" } as KqStaffCommand, "a")).toThrow(/ville/);
+    expect(() => applyKqStaffCommand(raw(), { ...city(), cityId: "paris" } as KqStaffCommand, "a")).toThrow(/destination de prospection/);
     expect(() => applyKqStaffCommand(raw(), rural("44"), "a")).toThrow(/département/);
     expect(() => applyKqStaffCommand(raw(), { ...rural(), hours: 6 } as KqStaffCommand, "a")).toThrow(/journée entière/);
     expect(() => applyKqStaffCommand(raw(null, day(1, 13)), rural(), "a")).toThrow(/trop peu de temps/);

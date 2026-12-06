@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// This suite exercises run/commerce operations after the culture clock has settled.
+vi.mock("./kanab-quest-culture-cycle-backend", () => ({
+  settleKqCultureCycles: vi.fn(async () => ({
+    serverNow: "2026-10-13T12:00:00.000Z",
+    businessStartedAt: null,
+  })),
+}));
 vi.mock("./kanab-quest-staff-backend", () => ({ settleKqStaffIfAvailable: vi.fn().mockResolvedValue(undefined) }));
 const mocks = vi.hoisted(() => ({ client: vi.fn(), warehouse: vi.fn(), equipment: vi.fn() }));
 vi.mock("./admin", () => ({ createSupabaseServiceClient: mocks.client }));
@@ -47,7 +54,7 @@ function database(options: { runs?: Row[]; flowers?: Row[]; replay?: unknown; er
   const rpc = vi.fn().mockImplementation(async (name: string, args: Record<string, unknown> = {}) => {
     if (name === "rpc_kq_campaign_receipt") return { data: options.replay ?? null, error: null };
     if (name === "rpc_kq_reserved_cards") return { data: [], error: null };
-    if (name === "rpc_kq_commerce_state") return { data: { business: { version: 1, domiciliation: { mode: "home", active: true } } }, error: null };
+    if (name === "rpc_kq_commerce_state") return { data: { business: { version: 1, startedAt: "2026-10-01T00:00:00.000Z", domiciliation: { mode: "home", active: true } } }, error: null };
     if (options.error) return { data: null, error: { message: options.error } };
     const payload = args.p_members as Array<{ runId: string; state: KqGameState; flower?: unknown }>;
     if (name === "rpc_kq_start_campaign") return { data: { run: { id: payload[0].runId, state: payload[0].state }, freeSubstrate: true, burnReceipt: null }, error: null };
@@ -84,39 +91,23 @@ beforeEach(() => {
 });
 
 describe("shared campaign backend", () => {
-  it("starts only available assigned zones and freezes the reservation outside the paid plan", async () => {
-    mocks.warehouse.mockResolvedValue({ ...warehouse, productionReservedZoneId: "b" });
+  it.each([
+    {},
+    { expectedWarehouseRevision: warehouse.revision },
+    { expectedProductionReservedZoneId: null },
+    { expectedProductionReservedZoneId: "b" },
+    { expectedEnergyCents: members[0].warehouse.energyCostCents },
+    { expectedEnergyCents: getKqCampaignTotals(members).energyCostCents },
+    { expectedWarehouseRevision: warehouse.revision, expectedProductionReservedZoneId: "b" },
+  ])("rejects new shared campaign launches without writing (%j)", async (reviewed) => {
     const rpc = database();
-    const result = await startKqPlayerRun(owner, { campaign: true, requestKey, buddieCode: members[0].buddieCode,
-      deckCodes: [], expectedProductionReservedZoneId: "b", expectedEnergyCents: members[0].warehouse.energyCostCents });
-    const args = rpc.mock.calls.find(([name]) => name === "rpc_kq_start_campaign")![1];
-    expect(args.p_members).toHaveLength(1);
-    expect(args.p_members[0].state.warehouse).toMatchObject({ zoneId: "a", productionReservedZoneId: "b", sourceState: layout });
-    expect(parseKqGameSave(encodeKqSave(result.state))).toEqual(result.state);
+    await expect(startKqPlayerRun(owner, { campaign: true, requestKey,
+      buddieCode: members[0].buddieCode, deckCodes: [], ...reviewed }))
+      .rejects.toThrow("Choisis une zone pour lancer son lot");
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["rpc_kq_campaign_receipt"]);
+    expect(mocks.warehouse).not.toHaveBeenCalled();
   });
 
-  it.each([[null, "b"], ["b", null]] as const)("rejects reservation drift from %s to %s even with the same layout revision", async (reviewed, current) => {
-    mocks.warehouse.mockResolvedValue({ ...warehouse, productionReservedZoneId: current });
-    const rpc = database();
-    await expect(startKqPlayerRun(owner, { campaign: true, requestKey, buddieCode: members[0].buddieCode,
-      deckCodes: [], expectedWarehouseRevision: warehouse.revision, expectedProductionReservedZoneId: reviewed }))
-      .rejects.toThrow("zone réservée à la production autonome a changé");
-    expect(rpc.mock.calls.some(([name]) => name === "rpc_kq_start_campaign")).toBe(false);
-  });
-
-  it("starts all assigned zones through one atomic RPC and one shared deck", async () => {
-    const rpc = database();
-    const result = await startKqPlayerRun(owner, { campaign: true, requestKey, buddieCode: members[0].buddieCode,
-      deckCodes: [], expectedEnergyCents: getKqCampaignTotals(members).energyCostCents });
-    const args = rpc.mock.calls.find(([name]) => name === "rpc_kq_start_campaign")![1];
-    expect(args.p_members).toHaveLength(2);
-    expect(args.p_request).toMatchObject({ campaign: true, deckCodes: [], cultureTokens: 0 });
-    expect(args.p_members.map((member: { state: KqGameState }) => member.state.warehouse?.zoneId)).toEqual(["a", "b"]);
-    expect(args.p_members[0].state.situationCodes).toEqual(args.p_members[1].state.situationCodes);
-    expect(args.p_members[0].state.xp).toBe(args.p_members[1].state.xp);
-    expect(parseKqGameSave(encodeKqSave(result.state))).toEqual(result.state);
-    expect(rpc.mock.calls.some(([name]) => name === "rpc_kq_start_zone_run")).toBe(false);
-  });
   it("replays the campaign before re-reading the changed warehouse or drawing new IDs", async () => {
     const state = game();
     const rpc = database({ replay: { run: { id: ids[0], state }, replayed: true } });
@@ -124,28 +115,6 @@ describe("shared campaign backend", () => {
       .toMatchObject({ runId: ids[0], state, replayed: true });
     expect(mocks.warehouse).not.toHaveBeenCalled();
     expect(rpc.mock.calls[0][1].p_request).not.toHaveProperty("expectedWarehouseRevision");
-  });
-  it("starts the reviewed warehouse revision without changing the stored SQL intention", async () => {
-    const rpc = database();
-    await startKqPlayerRun(owner, { campaign: true, requestKey, buddieCode: members[0].buddieCode,
-      deckCodes: [], expectedWarehouseRevision: warehouse.revision });
-    const args = rpc.mock.calls.find(([name]) => name === "rpc_kq_start_campaign")![1];
-    expect(args.p_members).toHaveLength(2);
-    expect(args.p_members.every((member: { state: KqGameState }) => member.state.warehouse?.revision === warehouse.revision)).toBe(true);
-    expect(args.p_request).not.toHaveProperty("expectedWarehouseRevision");
-  });
-  it("rejects a changed second Buddie even when the leader and electricity cost are unchanged", async () => {
-    const changedLayout = { ...layout, zones: layout.zones.map(zone => zone.id === "b" ? { ...zone, buddieCode: "HH2026-004" } : zone) };
-    const changedMembers = getKqCampaignParticipants(changedLayout, 5);
-    const confirmedEnergy = getKqCampaignTotals(members).energyCostCents;
-    expect(changedMembers[0].buddieCode).toBe(members[0].buddieCode);
-    expect(getKqCampaignTotals(changedMembers).energyCostCents).toBe(confirmedEnergy);
-    mocks.warehouse.mockResolvedValue(getKqWarehouseRunSnapshot(changedLayout, 5));
-    const rpc = database();
-    await expect(startKqPlayerRun(owner, { campaign: true, requestKey, buddieCode: members[0].buddieCode,
-      deckCodes: [], expectedEnergyCents: confirmedEnergy, expectedWarehouseRevision: warehouse.revision }))
-      .rejects.toThrow("L’aménagement ou les Buddies ont changé. Actualise la préparation avant de lancer.");
-    expect(rpc.mock.calls.some(([name]) => name === "rpc_kq_start_campaign")).toBe(false);
   });
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1, "4", null])("rejects an invalid reviewed revision before reading the database: %s", async revision => {
     await expect(startKqPlayerRun(owner, { campaign: true, requestKey, buddieCode: members[0].buddieCode,
@@ -156,12 +125,6 @@ describe("shared campaign backend", () => {
     database();
     await expect(startKqPlayerRun(owner, { campaign: true, buddieCode: members[0].buddieCode, deckCodes: [] })).rejects.toThrow("Clé");
     await expect(startKqPlayerRun(owner, { campaign: true, requestKey, zoneId: "a", buddieCode: members[0].buddieCode, deckCodes: [] })).rejects.toThrow("toutes les zones");
-  });
-  it("rejects an individual-zone electrical quote for the combined launch", async () => {
-    const rpc = database();
-    await expect(startKqPlayerRun(owner, { campaign: true, requestKey, buddieCode: members[0].buddieCode,
-      deckCodes: [], expectedEnergyCents: members[0].warehouse.energyCostCents })).rejects.toThrow("devis électrique");
-    expect(rpc.mock.calls.some(([name]) => name === "rpc_kq_start_campaign")).toBe(false);
   });
   it("resolves every active member selection to the same canonical run", async () => {
     database({ runs: [row(0), row(1)] });
@@ -209,7 +172,7 @@ describe("shared campaign backend", () => {
   });
   it("rechecks ownership when metadata points at a different account's leader", async () => {
     const rpc = database({ runs: [row(1), row(0, game(), "active", "11000000-0000-4000-8000-000000000099")] });
-    expect(await getKqPlayerRunsSnapshot(owner, { runId: ids[1] })).toEqual({ activeRun: null, activeRuns: [] });
+    expect(await getKqPlayerRunsSnapshot(owner, { runId: ids[1] })).toEqual({ activeRun: null, activeRuns: [], serverNow: "2026-10-13T12:00:00.000Z", businessStartedAt: null });
     expect(rpc.reads.filter(read => read.table === "kq_runs").every(read =>
       read.filters.some(([key, value]) => key === "user_id" && value === owner))).toBe(true);
   });

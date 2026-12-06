@@ -16,7 +16,7 @@ describe("server-authoritative care transitions", () => {
     vi.clearAllMocks();
     const chain = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle: mocks.maybeSingle };
     mocks.from.mockReturnValue(chain);
-    mocks.rpc.mockImplementation(async (name: string) => ({ data: name === "rpc_kq_care_intervention_receipt" ? null : { replayed: false }, error: null }));
+    mocks.rpc.mockImplementation(async (name: string, args?: { p_next_state: unknown }) => ({ data: name === "rpc_kq_care_intervention_receipt" ? null : { state: args?.p_next_state, replayed: false }, error: null }));
     mocks.maybeSingle.mockResolvedValue({ data: { state: startKqGame(31), status: "active", updated_at: "2026-10-10T10:00:00.123456+00:00" }, error: null });
   });
   it("computes the next state from the persisted run and preserves its exact version", async () => {
@@ -67,7 +67,7 @@ describe("server-authoritative care transitions", () => {
   });
   it("returns a matching receipt committed between the initial lookup and run read", async () => {
     const target = { zoneId: "starter", x: 0, y: 0 };
-    const saved = { inventory: [], replayed: true };
+    const saved = { state: startKqGame(31), inventory: [], replayed: true };
     mocks.rpc.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: saved, error: null });
     expect(await applyKqPlayerCare({ ...input, productCode: "CARE-ORIUS", target, expectedUpdatedAt: "older" })).toEqual(saved);
     expect(mocks.rpc.mock.calls).toHaveLength(2);

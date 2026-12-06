@@ -20,7 +20,7 @@ function database(options: {
 } = {}) {
   const reads: Array<[string, ...unknown[]]> = [];
   const rpc = vi.fn().mockImplementation((name: string, args?: { p_initial_state?: unknown }) => Promise.resolve(name === "rpc_kq_reserved_cards" ? { data: [], error: null } : name === "rpc_kq_commerce_state"
-    ? { error: null, data: { business: { version: 1, domiciliation: options.domiciliation ?? { mode: "home", active: true } } } }
+    ? { error: null, data: { business: { version: 1, startedAt: "2026-10-01T00:00:00.000Z", domiciliation: options.domiciliation ?? { mode: "home", active: true } } } }
     : { error: options.startError ?? null, data: { run: { id: "run-new", state: args?.p_initial_state }, burnReceipt: null } }));
   mocks.equipment.mockResolvedValue({
     strength: "green-thumb", equippedCodes: [], levels: {},
@@ -106,7 +106,7 @@ describe("persisted Buddie rotation", () => {
     database({ domiciliation: { mode: "home", active: false, retired: true } });
     const { state } = await startKqPlayerRun(ownerId, startInput);
     expect(state.domiciliation).toBe("external");
-    expect(state.situationCodes).toEqual(buildKqScenarioPath(state.seed, [], [], [], "retired"));
+    expect(state.situationCodes).toEqual(buildKqScenarioPath(state.seed, [], [], [], "retired", true));
     const restored = parseKqGameSave(encodeKqSave(state))!;
     expect(restored).toEqual(state);
     const next = resolveKqStage(rollKqDice(restored));

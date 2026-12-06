@@ -387,7 +387,13 @@ describe("Kanab Quest player page access", () => {
   it("cannot locally reset an active official culture", () => {
     expect(gameClient).toContain('if (isPlayerMode && remoteRunId && state.phase !== "complete")');
     expect(gameClient).toContain("Ta culture officielle est toujours active");
-    expect(gameClient).toContain("{!isPlayerMode ? <button type=\"button\" onClick={reset}");
+    const reset = findAstNode(gameClientAst, (node): node is ts.VariableDeclaration =>
+      ts.isVariableDeclaration(node) && node.name.getText(gameClientAst) === "reset");
+    const guard = findAstNode(reset, (node): node is ts.IfStatement =>
+      ts.isIfStatement(node) && node.expression.getText(gameClientAst) === 'isPlayerMode && remoteRunId && state.phase !== "complete"');
+    expect(guard.thenStatement.getText(gameClientAst)).toContain("return;");
+    expect(reset.getText(gameClientAst).indexOf(guard.getText(gameClientAst)))
+      .toBeLessThan(reset.getText(gameClientAst).indexOf("setSetupOpen(true)"));
   });
 
   it("never restores or persists official game state through localStorage", () => {

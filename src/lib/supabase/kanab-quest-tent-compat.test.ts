@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// This suite exercises run/commerce operations after the culture clock has settled.
+vi.mock("./kanab-quest-culture-cycle-backend", () => ({
+  settleKqCultureCycles: vi.fn(async () => ({
+    serverNow: "2026-10-13T12:00:00.000Z",
+    businessStartedAt: null,
+  })),
+}));
 vi.mock("./kanab-quest-staff-backend", () => ({ settleKqStaffIfAvailable: vi.fn().mockResolvedValue(undefined) }));
 import productionFixture from "@/test/fixtures/kq-asymmetric-tents.json";
 
@@ -34,7 +41,7 @@ function database(fixture = structuredClone(productionFixture), equipmentScopeVe
     data: name === "rpc_kq_jury_readiness" ? { availableFlowerCount: 0, curingFlowerCount: 0 } : name === "rpc_kq_reserved_cards" ? [] : name === "rpc_kq_chanvrier_career"
       ? createChanvrierCareerSnapshot()
       : name === "rpc_kq_commerce_state"
-      ? { business: { version: 1, domiciliation: { mode: "home", active: true } } }
+      ? { business: { version: 1, startedAt: "2026-10-01T00:00:00.000Z", domiciliation: { mode: "home", active: true } } }
       : name === "rpc_kq_energy_snapshot"
         ? { outstandingCents: 0, invoiceCount: 0, bestGramsPerKwh: null, invoices: [] }
         : { run: { id: "run-compat", state: args?.p_initial_state }, burnReceipt: null },

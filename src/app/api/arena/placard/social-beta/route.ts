@@ -3,7 +3,7 @@ import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isAllowedAdminEmail } from "@/lib/admin-allowlist";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { isKqSameOriginRequest } from "@/lib/kanab-quest-request-origin";
-import { hitRateLimit } from "@/lib/security-rate-limit";
+import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
 import { pilotReply, strongModel } from "@/lib/kq-social-beta/dialogue.mjs";
 import { planReaction } from "@/lib/kq-social-beta/reaction-angle.mjs";
 import { neighbors } from "@/lib/kq-social-beta/dist/neighbors.mjs";
@@ -72,12 +72,19 @@ export async function POST(request: Request) {
     const person = data.person ?? planned.person?.id;
     if (!person) return json({ kind: "silent" });
     // These counters are durable across Vercel instances. Fail closed if Supabase is unavailable.
-    const short = await hitRateLimit({ key: "kq-social-beta-minute:" + session.customerId, windowSeconds: 60, maxHits: 3 });
-    if (!short.allowed) return json({ kind: "paused" }, 429);
-    const daily = await hitRateLimit({ key: "kq-social-beta-daily", windowSeconds: 86400, maxHits: 16 });
-    if (!daily.allowed) return json({ kind: "paused" }, 429);
-    const once = await hitRateLimit({ key: "kq-social-beta:" + session.customerId + ":" + digest, windowSeconds: 86400, maxHits: 1 });
-    if (!once.allowed) return json({ kind: "duplicate" }, 409);
+    const quotas = [
+      { key: "kq-social-beta-minute:" + session.customerId, label: "minute", windowSeconds: 60, maxHits: 3, status: 429, kind: "paused" },
+      { key: "kq-social-beta-daily", label: "daily", windowSeconds: 86400, maxHits: 16, status: 429, kind: "paused" },
+      { key: "kq-social-beta:" + session.customerId + ":" + digest, label: "duplicate", windowSeconds: 86400, maxHits: 1, status: 409, kind: "duplicate" },
+    ];
+    for (const { key: quotaKey, label, windowSeconds, maxHits, status, kind } of quotas) {
+      const rate = await hitRateLimit({ key: quotaKey, windowSeconds, maxHits });
+      if (!rate.allowed) {
+        logRateLimitRejection({ endpoint: "POST /api/arena/placard/social-beta", key: "kq-social-beta:" + label,
+          ip: getRequestIp(request), windowSeconds, maxHits, retryAfterSeconds: rate.retryAfterSeconds });
+        return Response.json({ kind }, { status, headers: { ...headers, "Retry-After": String(rate.retryAfterSeconds) } });
+      }
+    }
     const result = await pilotReply({
       key: digest, post: data.post, character: person, exchange: data.exchange, proactive: !data.exchange,
       facts: ["Fil fictif de L’Arène. Aucun résultat commercial confirmé."], allowQuestion: false, closing: true,

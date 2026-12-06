@@ -12,7 +12,7 @@ const userId = "11000000-0000-4000-8000-000000000001";
 function database(history: unknown[], error: { message: string } | null = null) {
   const historyCalls: Array<[string, ...unknown[]]> = [];
   const rpc = vi.fn().mockImplementation((name: string, args?: { p_initial_state?: unknown }) => Promise.resolve({ error: null, data: name === "rpc_kq_reserved_cards" ? [] : name === "rpc_kq_commerce_state"
-    ? { business: { version: 1, domiciliation: { mode: "home", active: true } } }
+    ? { business: { version: 1, startedAt: "2026-10-01T00:00:00.000Z", domiciliation: { mode: "home", active: true } } }
     : { run: { id: "new-run", state: args?.p_initial_state }, burnReceipt: null } }));
   mocks.equipment.mockResolvedValue({
     strength: "green-thumb", equippedCodes: [], levels: {},
@@ -63,11 +63,11 @@ describe("server culture scenario history", () => {
   });
 
   it("uses this history when preparing the authoritative start RPC", async () => {
-    const previous = buildKqScenarioPath(42, [], [], [], "home");
+    const previous = buildKqScenarioPath(42, [], [], [], "home", true);
     const { rpc } = database([{ scenario_codes: previous, status: "completed", state: {} }]);
     vi.stubGlobal("crypto", { getRandomValues: (array: Uint32Array) => { array[0] = 42; return array; } });
     const result = await startKqPlayerRun(userId, { buddieCode: KQ_BUDDIES[0].code, deckCodes: [] });
-    expect(result.state.situationCodes).toEqual(buildKqScenarioPath(42, previous, [], [], "home"));
+    expect(result.state.situationCodes).toEqual(buildKqScenarioPath(42, previous, [], [], "home", true));
     expect(result.state.situationCodes.every((code, stage) => KQ_STAGES[stage] === "Récolte" || code !== previous[stage])).toBe(true);
     expect(rpc).toHaveBeenCalledWith("rpc_kq_start_run_with_heritage", expect.objectContaining({
       p_user_id: userId, p_scenario_codes: result.state.situationCodes,

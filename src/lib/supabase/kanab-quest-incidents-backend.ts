@@ -45,7 +45,7 @@ export function kqQueueRunCare(state: KqGameState, action: string, key: string, 
   return simulation;
 }
 
-export async function useKqIncidentAction(userId: string, runId: string, incidentId: string, action: "inspect" | "isolate", clock: Clock) {
+export async function applyKqIncidentAction(userId: string, runId: string, incidentId: string, action: "inspect" | "isolate", clock: Clock) {
   if (!uuid.test(userId) || !uuid.test(runId) || !/^[\w-]{1,80}$/.test(incidentId)) throw new Error("Observation invalide.");
   await settleKqIncidents(userId, clock);
   const supabase = createSupabaseServiceClient();

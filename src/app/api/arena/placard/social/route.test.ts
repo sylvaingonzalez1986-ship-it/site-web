@@ -13,6 +13,7 @@ const request = (body: unknown = command, headers?: Record<string, string>) => n
   method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body),
 });
 beforeEach(() => {
+  vi.stubEnv("KQ_SOCIAL_UNIFIED_ENABLED", "false");
   vi.clearAllMocks(); enabled.mockResolvedValue(true); session.mockResolvedValue({ customerId: "owner", customer: { email: "player@example.test" } });
   rate.mockResolvedValue({ allowed: true }); social.mockResolvedValue({ version: 1 });
 });
@@ -25,7 +26,7 @@ describe("social adventure API", () => {
   });
   it("returns a private snapshot and uses only session ownership", async () => {
     const read = await GET(getRequest()); expect(read.status).toBe(200); expect(social).toHaveBeenCalledWith("owner");
-    const write = await POST(request()); expect(write.status).toBe(200); expect(social).toHaveBeenCalledWith("owner", command);
+    const write = await POST(request()); expect(write.status).toBe(200); expect(social).toHaveBeenCalledWith("owner", command, false);
     expect(read.headers.get("Cache-Control")).toContain("private, no-store");
     expect(write.headers.get("Cache-Control")).toContain("private, no-store");
   });
@@ -46,7 +47,7 @@ describe("social adventure API", () => {
       body: JSON.stringify(publication),
     }));
     expect(response.status).toBe(200);
-    expect(social).toHaveBeenCalledWith("owner", publication);
+    expect(social).toHaveBeenCalledWith("owner", publication, false);
   });
   it("limits actual body bytes even without a Content-Length header", async () => {
     expect((await POST(request({ ...command, padding: "x".repeat(3000) }))).status).toBe(413); expect(social).not.toHaveBeenCalled();

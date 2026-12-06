@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// This suite exercises run/commerce operations after the culture clock has settled.
+vi.mock("./kanab-quest-culture-cycle-backend", () => ({
+  settleKqCultureCycles: vi.fn(async () => ({
+    serverNow: "2026-10-13T12:00:00.000Z",
+    businessStartedAt: null,
+  })),
+}));
 
 const db = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), market: vi.fn(), storage: vi.fn() }));
 vi.mock("./admin", () => ({ createSupabaseServiceClient: () => ({ rpc: db.rpc, from: db.from }) }));
@@ -126,7 +133,7 @@ describe("staff completion before game operations", () => {
 
   it("settles the run list before its first read", async () => {
     readyTask("culture");
-    expect(await getKqPlayerRunsSnapshot(user)).toEqual({ activeRun: null, activeRuns: [] });
+    expect(await getKqPlayerRunsSnapshot(user)).toEqual({ activeRun: null, activeRuns: [], serverNow: "2026-10-13T12:00:00.000Z", businessStartedAt: null });
     expect(events).toEqual(["rpc_kq_staff_snapshot", "rpc_kq_staff_commit", "kq_runs:list"]);
   });
 

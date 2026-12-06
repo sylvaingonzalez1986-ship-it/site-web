@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// This suite exercises run/commerce operations after the culture clock has settled.
+vi.mock("./kanab-quest-culture-cycle-backend", () => ({
+  settleKqCultureCycles: vi.fn(async () => ({
+    serverNow: "2026-10-13T12:00:00.000Z",
+    businessStartedAt: null,
+  })),
+}));
 vi.mock("./kanab-quest-staff-backend", () => ({ settleKqStaffIfAvailable: vi.fn().mockResolvedValue(undefined) }));
 
 const mocks = vi.hoisted(() => ({ client: vi.fn(), warehouse: vi.fn(), equipment: vi.fn() }));
@@ -32,7 +39,7 @@ function database(options: { runs?: Row[]; replay?: unknown; receiptError?: stri
   const rpc = vi.fn().mockImplementation(async (name: string, args: Record<string, unknown> = {}) => {
     if (name === "rpc_kq_zone_run_receipt") return { data: options.replay ?? null, error: options.receiptError ? { message: options.receiptError } : null };
     if (name === "rpc_kq_reserved_cards") return { data: [], error: null };
-    if (name === "rpc_kq_commerce_state") return { data: { business: { version: 1, domiciliation: { mode: "home", active: true } } }, error: null };
+    if (name === "rpc_kq_commerce_state") return { data: { business: { version: 1, startedAt: "2026-10-01T00:00:00.000Z", domiciliation: { mode: "home", active: true } } }, error: null };
     return { data: { run: { id: firstId, state: args.p_initial_state }, burnReceipt: null, replayed: false }, error: options.startError ? { message: options.startError } : null };
   });
   mocks.client.mockReturnValue({ rpc, from: (table: string) => {
@@ -74,7 +81,7 @@ describe("owned zone culture reads", () => {
   it("reopens a completed owned run without adding it to active runs or exposing another account", async () => {
     database({ runs: [row(firstId, zoneId, owner, "completed"), row(secondId, "other", stranger, "completed")] });
     expect(await getKqPlayerRunsSnapshot(owner, { runId: firstId })).toMatchObject({ activeRun: { runId: firstId }, activeRuns: [] });
-    expect(await getKqPlayerRunsSnapshot(owner, { runId: secondId })).toEqual({ activeRun: null, activeRuns: [] });
+    expect(await getKqPlayerRunsSnapshot(owner, { runId: secondId })).toEqual({ activeRun: null, activeRuns: [], serverNow: "2026-10-13T12:00:00.000Z", businessStartedAt: null });
   });
 
   it("applies the same explicit selection to consolidated snapshots", () => {

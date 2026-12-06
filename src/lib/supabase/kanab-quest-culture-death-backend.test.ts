@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// This suite exercises run/commerce operations after the culture clock has settled.
+vi.mock("./kanab-quest-culture-cycle-backend", () => ({
+  settleKqCultureCycles: vi.fn(async () => ({
+    serverNow: "2026-10-13T12:00:00.000Z",
+    businessStartedAt: null,
+  })),
+}));
 vi.mock("./kanab-quest-staff-backend", () => ({ settleKqStaffIfAvailable: vi.fn().mockResolvedValue(undefined) }));
 
 const mocks = vi.hoisted(() => ({ client: vi.fn() }));
@@ -21,7 +28,7 @@ function database(state: KqGameState, status = "active") {
     eq: () => query,
     maybeSingle: async () => ({ data: { state, status, updated_at: updatedAt }, error: null }),
   };
-  mocks.client.mockReturnValue({ from: () => query, rpc });
+  mocks.client.mockReturnValue({ from: (table: string) => table === "kq_flowers" ? { ...query, select: () => ({ eq: () => ({ in: async () => ({ data: [], error: null }) }) }) } : query, rpc });
   return rpc;
 }
 
@@ -70,7 +77,7 @@ describe("server culture death persistence", () => {
     const dead = afterStage(advanceKqStage(firstFailure), [2, 2, 3]);
     const rpc = database(dead, "abandoned");
 
-    await expect(applyKqPlayerRunAction(userId, runId, "resolve")).rejects.toThrow("Culture active introuvable");
+    expect(await applyKqPlayerRunAction(userId, runId, "resolve")).toMatchObject({ state: { phase: "complete", cultureDead: true, harvestGrams: 0, history: dead.history }, persistedFlower: null, replayed: true });
     expect(rpc).not.toHaveBeenCalled();
   });
 
