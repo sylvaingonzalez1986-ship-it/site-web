@@ -788,11 +788,11 @@ try {
       await shot(`producer-rewards-partial-${width}`);
 
       rewardFixture.completed = true; rewardFixture.heritageGranted = true; rewardFixture.failAction = 'completion';
-      await openRewards(entryId); await claimButton('Récupérer mon bonus');
+      await openRewards(entryId); await claimButton('Récupérer mon bonus de dégustation');
       await page.waitForFunction(()=>document.body.textContent.includes('ta progression est conservée'));
       assert.equal(rewardFixture.completionGranted,false);
       assert.equal(await page.$eval('progress',progress=>progress.value),flowerCount);
-      await claimButton('Récupérer mon bonus');
+      await claimButton('Récupérer mon bonus de dégustation');
       await assertCompletionAmount(completionEuros,true);
       assert.equal(rewardFixture.completionGranted,true);
       assert.equal(rewardFixture.completionCashCents,completionEuros*100);
