@@ -23,6 +23,35 @@ const copy = {
 
 const actionClass = "btn-cartoon inline-flex min-h-12 max-w-full items-center justify-center px-5 text-center";
 
+function SattleLightningQr({ invoice }: { invoice: string }) {
+  const uri = `lightning:${invoice}`;
+  const [image, setImage] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void import("qrcode").then(qr => qr.toDataURL(invoice.toUpperCase(), {width: 240, margin: 3}))
+      .then(data => { if (!cancelled) setImage(data); }).catch(() => {});
+    return () => {cancelled = true;};
+  }, [invoice]);
+  return <section className="mt-4 flex flex-col items-start gap-3" aria-label="Facture Lightning Sattle.me">
+    {image && (
+      // eslint-disable-next-line @next/next/no-img-element -- Blob-free local QR, no third-party image service.
+      <img src={image} alt="QR code de la facture Lightning" width={240} height={240} />
+    )}
+    <div className="flex flex-wrap gap-3">
+      <a href={uri} className={`${actionClass} btn-primary`}>Ouvrir mon portefeuille Lightning</a>
+      <button className={`${actionClass} btn-secondary`} type="button" onClick={() =>
+        void navigator.clipboard.writeText(invoice).then(()=>setCopied(true)).catch(()=>setCopied(false))}>
+        {copied ? "Facture copiée" : "Copier la facture"}
+      </button>
+    </div>
+    <details className="max-w-full">
+      <summary>Afficher la facture Lightning</summary>
+      <p className="break-all text-sm">{invoice}</p>
+    </details>
+  </section>;
+}
+
 export function BitcoinPaymentPage({ orderId }: { orderId: string }) {
   const { cartLoading, items, clearCart, refreshSession } = useCart();
   const endpoint = `/api/checkout/bitcoin/${encodeURIComponent(orderId)}`;
@@ -162,6 +191,7 @@ export function BitcoinPaymentPage({ orderId }: { orderId: string }) {
                 </h2>
                 <p className="mt-1">{payment.resumeCardUrl
                   ? "Le paiement par carte est disponible pour cette commande."
+                  : payment.lightningInvoice && !error ? "Scanne le QR code ou ouvre ton portefeuille Lightning pour payer via Sattle.me."
                   : copy[payment.archiveRequested ? "closing" : payment.state][1]}</p>
               </>
             )}
@@ -173,6 +203,9 @@ export function BitcoinPaymentPage({ orderId }: { orderId: string }) {
             <p className="mt-2 text-sm text-charcoal">
               Lien valable jusqu’au <time dateTime={payment?.expiresAt}>{expiresAt.toLocaleString("fr-FR")}</time>.
             </p>
+          )}
+          {!error && payment?.state === "pending" && payment.lightningInvoice && (
+            <SattleLightningQr key={payment.lightningInvoice} invoice={payment.lightningInvoice} />
           )}
           {error && <p role="alert" className="mt-3 text-sm font-bold text-red-700">{error}</p>}
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">

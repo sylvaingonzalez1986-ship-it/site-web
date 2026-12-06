@@ -22,13 +22,19 @@ import type {
 } from "@/lib/swiss-bitcoin-pay-types";
 import { beginWebhookEvent, completeWebhookEvent, failWebhookEvent } from "@/lib/webhook-idempotency";
 import type { CmsOrder } from "@/types/store";
+import type { DeclaredInvoice, Invoice } from "@sattleme/checkout";
+import { findSattleShopInvoices, makeSattleShopInvoice, checkSattleShopInvoice, isSattleShopEnabled, wantsSattleShop } from "@/lib/sattle-lightning";
+import { validateSattleInvoice, verifySattleProof } from "./sattle-lightning-policy.mjs";
 
 export type { SwissBitcoinPaymentSummary } from "@/lib/swiss-bitcoin-pay-types";
 
 const attemptsTable = "swiss_bitcoin_payment_attempts";
-const attemptColumns = "id,order_id,invoice_id,expected_eur_minor,state,checkout_url,created_at,expires_at,last_checked_at,next_check_at,paid_at,paid_sats,payment_reference,issue,effects_pending,provider_status";
+const attemptColumns = "id,order_id,invoice_id,expected_eur_minor,state,checkout_url,created_at,expires_at,last_checked_at,next_check_at,paid_at,paid_sats,payment_reference,issue,effects_pending,provider_status,bitcoin_network,sattle_invoice";
 
+type SattleInvoice = Pick<DeclaredInvoice,"ref"|"fiat"|"createdAt"|"expiresAt"|"sats"|"bolt11"|"paymentHash"|"verifyUrl"|"onchainAddress">;
 type Attempt = {
+  bitcoin_network?: "swiss_bitcoin_pay" | "sattle";
+  sattle_invoice?: SattleInvoice | null;
   id: string;
   order_id: string;
   invoice_id: string | null;
@@ -104,18 +110,37 @@ export async function listSwissBitcoinPayments(orderIds: string[]): Promise<Reco
 }
 
 export async function prepareSwissBitcoinPayment(orderId: string, retry = false): Promise<void> {
-  if (!isSwissBitcoinPayEnabled()) return;
+  if (!isSwissBitcoinPayEnabled() && !isSattleShopEnabled()) return;
   const result = await rpc<{
     action: "create" | "existing" | "blocked";
     attempt_id?: string;
     expected_eur_minor?: number;
-  }>("rpc_begin_swiss_bitcoin_payment", { p_order_id: orderId, p_retry: retry });
+    network?: "swiss_bitcoin_pay" | "sattle";
+  }>("rpc_begin_shop_bitcoin_payment", { p_order_id: orderId, p_retry: retry });
   if (result.action !== "create") return;
   const attemptId = swissBitcoinId(result.attempt_id);
   if (!attemptId || typeof result.expected_eur_minor !== "number") {
     throw new Error("Invalid Swiss Bitcoin Pay attempt allocation");
   }
 
+  if (result.network === "sattle") {
+    if (!isSattleShopEnabled()) {
+      await rpc("rpc_note_swiss_bitcoin_creation", { p_attempt_id: attemptId, p_definitive: true });
+      return;
+    }
+    try {
+      await attachSattleInvoice(attemptId, result.expected_eur_minor, await makeSattleShopInvoice(attemptId, result.expected_eur_minor));
+    } catch {
+      // The registry can outlive a timed-out creation or attachment; keep
+      // the attempt queued (do not create a replacement).
+      console.warn("[sattle] invoice creation deferred");
+    }
+    return;
+  }
+  if (!isSwissBitcoinPayEnabled() || wantsSattleShop()) {
+    await rpc("rpc_note_swiss_bitcoin_creation", { p_attempt_id: attemptId, p_definitive: true });
+    return;
+  }
   let invoice;
   try {
     invoice = await createSwissBitcoinInvoice(orderId, attemptId, result.expected_eur_minor);
@@ -138,6 +163,44 @@ export async function prepareSwissBitcoinPayment(orderId: string, retry = false)
   if (!attached) throw new Error("Swiss Bitcoin Pay invoice association failed");
 }
 
+async function attachSattleInvoice(attemptId: string, minor: number, entry: DeclaredInvoice | Invoice) {
+  validateSattleInvoice(entry, {ref: attemptId, minor});
+  const {ref,fiat,createdAt,expiresAt,sats,bolt11,paymentHash,verifyUrl}=entry;
+  const invoice = {ref,fiat,createdAt,expiresAt,sats,bolt11,paymentHash,verifyUrl,onchainAddress:null};
+  const args = {p_attempt_id:attemptId,p_invoice:invoice};
+  if (!await rpc<boolean>("rpc_attach_sattle_shop_invoice",args)
+    .catch(()=>rpc<boolean>("rpc_attach_sattle_shop_invoice",args))) throw new Error("sattle_attach_failed");
+  return invoice;
+}
+
+async function observeSattle(attempt: Attempt) {
+  let invoice = attempt.sattle_invoice;
+  if (!invoice) {
+    // No repeat POST after a timeout. Recover only this signed declaration.
+    const entries = await findSattleShopInvoices(attempt.id);
+    const lightningEntries = entries.filter(row => row.bolt11 !== null);
+    if (lightningEntries.length !== 1) return deferSattle(attempt.id);
+    invoice = await attachSattleInvoice(attempt.id,attempt.expected_eur_minor,lightningEntries[0]);
+  }
+  const status = await checkSattleShopInvoice(invoice);
+  const proof = verifySattleProof(invoice,status);
+  const outcome = proof ? "paid" : status.state === "expired" && status.received === "0" ? "expired"
+    : status.state === "open" && status.received === "0" ? "pending" : "review";
+  const result = await rpc<{effects_pending:boolean}>("rpc_observe_sattle_shop_invoice", {
+    p_attempt_id: attempt.id, p_state: outcome, p_preimage: proof && status.state === "paid" && status.method === "lightning" ? status.preimage : null,
+    p_issue: outcome === "review" ? "sattle_payment_verification_mismatch" : null,
+  });
+  if (result.effects_pending) await deliverPaidEffects(attempt);
+}
+
+async function deferSattle(attemptId: string) {
+  const {error} = await createSupabaseServiceClient().from(attemptsTable)
+    .update({next_check_at: new Date(Date.now()+120_000).toISOString()})
+    .eq("id",attemptId).eq("bitcoin_network","sattle").in("state",["creating","unknown"])
+    .is("invoice_id",null).lte("next_check_at",new Date().toISOString());
+  if (error) throw new Error("sattle_defer_failed");
+}
+
 async function deliverPaidEffects(attempt: Attempt) {
   const key = { provider: "swiss_bitcoin_pay", externalId: attempt.order_id, eventType: "paid_order_effects" };
   const claim = await beginWebhookEvent(key);
@@ -157,7 +220,7 @@ async function deliverPaidEffects(attempt: Attempt) {
 }
 
 async function observeInvoice(attempt: Attempt, invoiceId: string, invoice: unknown) {
-  if (isSwissBitcoinSupportInvoice(invoice)) return false;
+  if (attempt.bitcoin_network === "sattle" || isSwissBitcoinSupportInvoice(invoice)) return false;
   const observed = inspectSwissBitcoinInvoice(invoice, invoiceId, attempt.id, attempt.expected_eur_minor);
   if (!attempt.invoice_id && !observed.associationVerified) return false;
   const result = await rpc<{ effects_pending: boolean }>("rpc_observe_swiss_bitcoin_payment", {
@@ -188,6 +251,7 @@ async function observeInvoice(attempt: Attempt, invoiceId: string, invoice: unkn
 export async function receiveSwissBitcoinNotification(invoiceId: string): Promise<void> {
   const { data: known, error } = await attempts().eq("invoice_id", invoiceId).returns<Attempt[]>().maybeSingle();
   if (error) throw new Error("Swiss Bitcoin Pay invoice attempt lookup failed");
+  if (known?.bitcoin_network === "sattle") return;
   const invoice = await fetchSwissBitcoinInvoice(invoiceId);
   if (known) {
     await observeInvoice(known, invoiceId, invoice);
@@ -223,13 +287,16 @@ async function reconcileAttempt(attempt: Attempt) {
   try {
     if (attempt.effects_pending) {
       await deliverPaidEffects(attempt);
+    } else if (attempt.bitcoin_network === "sattle") {
+      await observeSattle(attempt);
     } else if (attempt.invoice_id) {
       await observeInvoice(attempt, attempt.invoice_id, await fetchSwissBitcoinInvoice(attempt.invoice_id));
     } else {
       await rpc("rpc_defer_swiss_bitcoin_check", { p_attempt_id: attempt.id });
     }
   } catch (error) {
-    await rpc("rpc_defer_swiss_bitcoin_check", { p_attempt_id: attempt.id });
+    if (attempt.bitcoin_network === "sattle" && !attempt.invoice_id) await deferSattle(attempt.id);
+    else await rpc("rpc_defer_swiss_bitcoin_check", { p_attempt_id: attempt.id });
     throw error;
   }
 }
@@ -273,6 +340,8 @@ function paymentStatus(order: CmsOrder, rows: Attempt[]): SwissBitcoinPaymentSta
     rows.every((row) => row.state === "failed" || row.state === "expired");
   const checkoutUrl = latestState === "pending" && (!attempt.expires_at || Date.parse(attempt.expires_at) > Date.now())
     ? swissBitcoinCheckoutUrl(attempt.checkout_url) : null;
+  const lightningInvoice = latestState === "pending" && attempt?.bitcoin_network === "sattle" &&
+    attempt.expires_at && Date.parse(attempt.expires_at) > Date.now() ? attempt.sattle_invoice?.bolt11 : null;
   const resumeCardUrl = !review && !cancelled && order.paymentState === "pending" && order.vivaOrderCode
     ? `/api/account/orders/${encodeURIComponent(order.id)}/resume-payment` : null;
   const state = review ? "review"
@@ -284,7 +353,7 @@ function paymentStatus(order: CmsOrder, rows: Attempt[]): SwissBitcoinPaymentSta
     : !canAct || resumeCardUrl ? "unavailable"
     : latestState === "expired" ? "expired"
     : latestState === "confirming" || latestState === "paid" ? "confirming"
-    : latestState === "pending" ? (checkoutUrl ? "pending" : "confirming")
+    : latestState === "pending" ? (checkoutUrl || lightningInvoice ? "pending" : "confirming")
     : latestState === "creating" ? "preparing"
     : "unavailable";
   return {
@@ -293,9 +362,10 @@ function paymentStatus(order: CmsOrder, rows: Attempt[]): SwissBitcoinPaymentSta
     state,
     ...(state === "unavailable" && order.swissBitcoinArchiveRequestedAt ? { archiveRequested: true } : {}),
     ...(state === "pending" && checkoutUrl ? { checkoutUrl } : {}),
+    ...(state === "pending" && lightningInvoice ? { lightningInvoice } : {}),
     ...(resumeCardUrl ? { resumeCardUrl } : {}),
     ...(attempt?.expires_at ? { expiresAt: attempt.expires_at } : {}),
-    canRetry: canReplace && isSwissBitcoinPayEnabled(),
+    canRetry: canReplace && (attempt?.bitcoin_network === "sattle" ? isSattleShopEnabled() : !wantsSattleShop() && isSwissBitcoinPayEnabled()),
     canPayByCard: canReplace,
   };
 }

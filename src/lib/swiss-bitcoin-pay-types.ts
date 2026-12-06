@@ -22,6 +22,7 @@ export type SwissBitcoinPaymentStatus = {
   state: "preparing" | "pending" | "confirming" | "paid" | "expired" | "unavailable" | "review" | "cancelled";
   archiveRequested?: boolean;
   checkoutUrl?: string;
+  lightningInvoice?: string;
   resumeCardUrl?: string;
   expiresAt?: string;
   canRetry: boolean;

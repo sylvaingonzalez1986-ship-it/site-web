@@ -3,7 +3,7 @@ import type { CmsOrder, OrderStatus } from "@/types/store";
 
 export type AppendOrderInput = {
   orderId?: string;
-  bitcoinCheckout?: { attemptId: string; rewardClaimId?: string };
+  bitcoinCheckout?: { attemptId: string; rewardClaimId?: string; network?: "sattle" };
   items: Array<{
     productId: string;
     name: string;

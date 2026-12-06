@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -73,6 +74,7 @@ beforeAll(async () => {
   await db.exec(migration("20261121000200_swiss_bitcoin_deferred_archive"));
   await db.exec(migration("20261121000300_checkout_restart_after_archive"));
   await db.exec(migration(recoveryMigration));
+  await db.exec(migration("20261206000100_sattle_shop_lightning"));
 }, 30_000);
 
 beforeEach(async () => {
@@ -507,5 +509,50 @@ describe("Swiss Bitcoin Pay payment transitions", () => {
       public_read: false, service_read: true, service_write: false, customer_begin: false, customer_archive: false, service_archive: true,
       service_review_helper: false,
     });
+  });
+});
+
+
+describe("Sattle : réservation et règlement",()=>{
+  const proof = "c".repeat(64);
+  const sattleHash = createHash("sha256").update(Buffer.from(proof,"hex")).digest("hex");
+  async function allocateSattle() {
+    // Simulate the legacy checkout before the shop activates the new provider.
+    await db.query("UPDATE orders SET bitcoin_network='sattle' WHERE id='ORDER-1'");
+    const result = await db.query<{result:{attempt_id:string;network:string}}>(
+      "SELECT rpc_begin_shop_bitcoin_payment('ORDER-1',false) AS result");
+    const a = result.rows[0].result;
+    const time = Math.floor(Date.now()/1000);
+    const data={ref:a.attempt_id,fiat:{minor:"1000",currency:"EUR",digits:2},
+      bolt11:"lnbc12fixture",paymentHash:sattleHash,verifyUrl:"https://breez.tips/verify/test",
+      onchainAddress:null,sats:"1234",createdAt:time,expiresAt:time+600};
+    async function attach(invoice=data) {
+      return (await db.query<{ok:boolean}>("SELECT rpc_attach_sattle_shop_invoice($1,$2) AS ok",[a.attempt_id,invoice])).rows[0].ok;
+    }
+    const observation = (state:string,proof:string|null) => db.query(
+      "SELECT rpc_observe_sattle_shop_invoice($1,$2,$3)", [a.attempt_id,state,proof]);
+    return {a,attach,data,observation};
+  }
+
+  it("verrouille le lien à une commande et ne débite le stock qu’une fois", async()=>{
+    const {a,attach,data,observation}=await allocateSattle();
+    expect(a.network).toBe("sattle");
+    expect(await attach({...data,fiat:{...data.fiat,minor:"999"}})).toBe(false);
+    expect(await attach()).toBe(true);
+    expect(await attach({...data,paymentHash:"b".repeat(64)})).toBe(false);
+    await expect(observation("paid","b".repeat(64))).rejects.toThrow("sattle_proof_mismatch");
+    await Promise.all([observation("paid",proof),observation("paid",proof)]);
+    expect((await db.query("SELECT payment_state FROM orders WHERE id='ORDER-1'")).rows[0]).toEqual({payment_state:"paid"});
+    expect((await db.query("SELECT stock_quantity FROM products WHERE id='product'")).rows[0]).toEqual({stock_quantity:3});
+  });
+
+  it("garde un paiement sans heure certain après la limite en revue", async()=>{
+    const {a,attach,observation}=await allocateSattle();
+    expect(await attach()).toBe(true);
+    await db.query("UPDATE swiss_bitcoin_payment_attempts SET expires_at=now()-interval '1 second' WHERE id=$1",[a.attempt_id]);
+    await observation("paid",proof);
+    expect((await db.query("SELECT state, issue FROM swiss_bitcoin_payment_attempts WHERE id=$1",[a.attempt_id])).rows[0])
+      .toEqual({state:"review",issue:"sattle_settlement_time_unverified"});
+    expect((await db.query("SELECT stock_quantity FROM products WHERE id='product'")).rows[0]).toEqual({stock_quantity:5});
   });
 });

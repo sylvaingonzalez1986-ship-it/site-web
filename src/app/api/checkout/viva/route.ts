@@ -50,6 +50,7 @@ import { normalizeShippingCountryCode } from "@/lib/shipping-country";
 import { normalizeShippingPhone } from "@/lib/shipping-phone";
 import { applyDiscountOnLines, computeFromTtc, computeOrderTaxTotals, distributePackDiscount, sanitizeOrderVatRate } from "@/lib/tax";
 import { isSwissBitcoinPayEnabled } from "@/lib/swiss-bitcoin-pay";
+import { isSattleShopEnabled, wantsSattleShop } from "@/lib/sattle-lightning";
 import { prepareSwissBitcoinPayment } from "@/lib/swiss-bitcoin-pay-service";
 import {
   buildVivaCheckoutUrl,
@@ -574,7 +575,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Moyen de paiement invalide." }, { status: 400 });
   }
   const wantsBitcoin = paymentMethod === "bitcoin_lightning";
-  const bitcoinEnabled = isSwissBitcoinPayEnabled();
+  const bitcoinEnabled = wantsSattleShop() ? isSattleShopEnabled() : isSwissBitcoinPayEnabled();
   try {
     const saved = await findRecordedSwissBitcoinCheckout(checkoutAttemptId, customerId);
     if (saved) {
@@ -1094,7 +1095,7 @@ export async function POST(request: Request) {
     try {
       const order = await appendOrderByBackend({
         ...orderInput,
-        bitcoinCheckout: { attemptId: checkoutAttemptId, rewardClaimId: appliedRewardClaim?.claimId },
+        bitcoinCheckout: { attemptId: checkoutAttemptId, rewardClaimId: appliedRewardClaim?.claimId, ...(wantsSattleShop() ? {network: "sattle" as const} : {}) },
       });
       orderId = order.id;
     } catch {

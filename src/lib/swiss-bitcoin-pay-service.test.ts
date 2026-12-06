@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getSwissBitcoinPaymentStatus,
@@ -9,6 +10,11 @@ import {
 import type { CmsOrder } from "@/types/store";
 
 const mocks = vi.hoisted(() => ({
+  sattleCreate: vi.fn(),
+  sattleFind: vi.fn(),
+  sattleCheck: vi.fn(),
+  sattleEnabled: vi.fn(),
+  sattleWanted: vi.fn(),
   rpc: vi.fn(),
   from: vi.fn(),
   createInvoice: vi.fn(),
@@ -33,6 +39,11 @@ vi.mock("@/lib/swiss-bitcoin-pay", async (importOriginal) => ({
   createSwissBitcoinInvoice: mocks.createInvoice,
   fetchSwissBitcoinInvoice: mocks.fetchInvoice,
   isSwissBitcoinPayEnabled: mocks.enabled,
+}));
+
+vi.mock("@/lib/sattle-lightning", () => ({
+  makeSattleShopInvoice: mocks.sattleCreate, findSattleShopInvoices: mocks.sattleFind,
+  checkSattleShopInvoice: mocks.sattleCheck, isSattleShopEnabled: mocks.sattleEnabled, wantsSattleShop: mocks.sattleWanted,
 }));
 
 const orderId = "ORD-20261121-4321";
@@ -240,5 +251,53 @@ describe("Swiss Bitcoin Pay attempt reconciliation", () => {
     expect(lookup.limit).toHaveBeenCalledWith(16);
     expect(mocks.rpc).toHaveBeenCalledWith("rpc_defer_swiss_bitcoin_check", { p_attempt_id: attemptId });
     expect(mocks.rpc).toHaveBeenCalledWith("rpc_archive_idle_swiss_bitcoin_orders", { p_limit: 25 });
+  });
+});
+
+
+describe("Sattle : intégration boutique simulée",()=>{
+  const preimage="b".repeat(64);
+  const paymentHash=createHash("sha256").update(Buffer.from(preimage,"hex")).digest("hex");
+  function demoInvoice() {
+    const now=Math.floor(Date.now()/1000);
+    return {ref:attemptId,fiat:{amount:"21.50",minor:"2150",currency:"EUR",digits:2},
+      createdAt:now,expiresAt:now+600,sats:"1234",bolt11:"lnbc12fixture",paymentHash,
+      verifyUrl:"https://breez.tips/verify/test",onchainAddress:"bc1p"+"a".repeat(58)};
+  }
+  it("crée seulement via Sattle et conserve uniquement le volet Lightning",async()=>{
+    mocks.sattleEnabled.mockReturnValue(true);
+    mocks.sattleWanted.mockReturnValue(true);
+    mocks.sattleCreate.mockResolvedValueOnce(demoInvoice());
+    mocks.rpc.mockResolvedValueOnce({data:{action:"create",attempt_id:attemptId,expected_eur_minor:2150,network:"sattle"}})
+      .mockResolvedValueOnce({data:true});
+    await prepareSwissBitcoinPayment(orderId);
+    expect(mocks.sattleCreate).toHaveBeenCalledWith(attemptId,2150);
+    expect(mocks.createInvoice).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledWith("rpc_attach_sattle_shop_invoice",
+      {p_attempt_id:attemptId,p_invoice:expect.objectContaining({onchainAddress:null,paymentHash})});
+  });
+  it("reprend par référence après une réponse perdue puis transmet une preuve liée",async()=>{
+    const entry=demoInvoice();
+    queries([{...unknownAttempt,bitcoin_network:"sattle",state:"creating"}]);
+    mocks.sattleFind.mockResolvedValueOnce([entry]);
+    mocks.sattleCheck.mockResolvedValueOnce({state:"paid",method:"lightning",preimage});
+    mocks.rpc.mockResolvedValueOnce({data:true}).mockResolvedValueOnce({data:{effects_pending:false}})
+      .mockResolvedValueOnce({data:0});
+    await reconcileSwissBitcoinPayments();
+    expect(mocks.sattleFind).toHaveBeenCalledWith(attemptId);
+    expect(mocks.sattleCreate).not.toHaveBeenCalled();
+    expect(mocks.sattleCheck).toHaveBeenCalledWith(expect.objectContaining({onchainAddress:null,paymentHash}));
+    expect(mocks.rpc).toHaveBeenCalledWith("rpc_observe_sattle_shop_invoice",
+      {p_attempt_id:attemptId,p_state:"paid",p_preimage:preimage,p_issue:null});
+  });
+  it("n’autorise pas un nouveau QR lorsque la commande n’est plus payable",async()=>{
+    const entry=demoInvoice();
+    const row={...activeAttempt,invoice_id:attemptId,bitcoin_network:"sattle",checkout_url:null,
+      expires_at:new Date(entry.expiresAt*1000).toISOString(),sattle_invoice:{...entry,onchainAddress:null}};
+    queries([row],[row]);
+    expect(await getSwissBitcoinPaymentStatus(pendingOrder,false))
+      .toMatchObject({state:"pending",lightningInvoice:entry.bolt11,canPayByCard:false});
+    expect(await getSwissBitcoinPaymentStatus({...pendingOrder,swissBitcoinArchiveRequestedAt:pendingOrder.createdAt},false))
+      .not.toHaveProperty("lightningInvoice");
   });
 });

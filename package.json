@@ -51,6 +51,7 @@
     "@3d-dice/dice-box-threejs": "^0.0.12",
     "@napi-rs/canvas": "^0.1.95",
     "@react-three/fiber": "9.8.1",
+    "@sattleme/checkout": "1.0.0",
     "@sentry/nextjs": "11.12.0",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.95.3",
@@ -65,11 +66,13 @@
     "pdfjs-dist": "^5.5.207",
     "pdfkit": "^0.17.2",
     "postcss": "8.5.23",
+    "qrcode": "1.5.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "server-only": "^0.0.1",
     "sharp": "0.35.5",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8",
@@ -77,6 +80,7 @@
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pdfkit": "^0.17.5",
+    "@types/qrcode": "1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "0.187.0",

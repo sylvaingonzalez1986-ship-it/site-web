@@ -450,7 +450,7 @@ export async function appendOrderToSupabase(input: AppendOrderInput): Promise<Cm
     p_promo: promoPayload,
   };
   const { data: rpcOrderId, error } = input.bitcoinCheckout
-    ? await supabase.rpc("rpc_create_swiss_bitcoin_order", {
+    ? await supabase.rpc(input.bitcoinCheckout.network === "sattle" ? "rpc_create_sattle_shop_order" : "rpc_create_swiss_bitcoin_order", {
         ...orderArgs,
         p_attempt_id: input.bitcoinCheckout.attemptId,
         p_reward_claim_id: input.bitcoinCheckout.rewardClaimId ?? null,
