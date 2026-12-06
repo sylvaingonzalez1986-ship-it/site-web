@@ -138,7 +138,7 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
           <p>{climateQuote.code ? `${number(climateQuote.areaM2)} m² × ${formatKqCash(climateQuote.centsPerM2)} / m² · ${number(climateQuote.monthlyKwh)} kWh par mois` : "Le retrait arrête la consommation à l’enregistrement. L’électricité déjà consommée reste à payer."}</p>
           <small>Prévision · les modifications ne sont pas encore installées.</small>
         </div>}
-        <p className={styles.climateBillingNote}>Période comptable de 30 jours de jeu (120 heures réelles). Électricité : {formatKqCash(electricityCentsPerKwh)} / kWh. Facturation au prorata du temps installé, même sans culture active. Débit automatique à l’échéance ; tout impayé rejoint les charges d’électricité à régler.{(billing?.transitionCreditCents ?? 0) > 0 ? " Le crédit déduit la climatisation déjà incluse dans tes anciennes cultures en cours." : ""}</p>
+        <p className={styles.climateBillingNote}>Période comptable de 30 jours de jeu. La prochaine échéance est indiquée ci-dessus. Électricité : {formatKqCash(electricityCentsPerKwh)} / kWh. Facturation au prorata du temps installé, même sans culture active. Débit automatique à l’échéance ; tout impayé rejoint les charges d’électricité à régler.{(billing?.transitionCreditCents ?? 0) > 0 ? " Le crédit déduit la climatisation déjà incluse dans tes anciennes cultures en cours." : ""}</p>
       </div>
       {zones.length === 0 && <p className={styles.climateRequirement}>Place d’abord une zone de stockage sur le plan pour y installer un climatiseur.</p>}
       <div className={styles.climateChoices}>{climateDevices.map(device => {

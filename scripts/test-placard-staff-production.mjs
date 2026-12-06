@@ -414,6 +414,44 @@ try {
     check(`${role} cannot invoke internal production money function`,await scalar("SELECT has_function_privilege($1,'kq_staff_production_event(uuid,jsonb)','EXECUTE')",[role]),false);
   }
   check('Only service role executes staff commands',await scalar("SELECT has_function_privilege('service_role','rpc_kq_staff_commit(uuid,integer,uuid,jsonb,jsonb,integer,jsonb)','EXECUTE')"),true);
+  // Activate the policy only in this isolated database after exercising the
+  // previous schema, including the already-signed autonomous reservation.
+  const nextClockPlayer=await player();
+  const nextClockRaw=await read(nextClockPlayer);
+  await commit(nextClockPlayer,nextClockRaw,config,staff.applyKqStaffCommand(nextClockRaw,config,randomUUID()));
+  const clockPolicy=await migration('20261205001600_kq_culture_play_windows.sql');
+  await db.exec(clockPolicy.slice(0,clockPolicy.indexOf('CREATE OR REPLACE FUNCTION'))+'COMMIT;');
+  await db.exec(await migration('20261205001800_kq_clock_workday.sql'));
+  const clockContracts=await migration('20261205001900_kq_clock_staff_contracts.sql');
+  await db.exec(section(clockContracts,'CREATE FUNCTION public.kq_staff_effective_contract_end','CREATE OR REPLACE FUNCTION public.kq_staff_contract_available_at'));
+  await db.exec(await migration('20261205002800_kq_clock_staff_production.sql'));
+  await db.exec("INSERT INTO kq_game_clock_policy(cutover_at) VALUES(date_trunc('milliseconds',now()))");
+  const afterClockRaw=await read(nextClockPlayer);
+  const fastCommand={action:'assign-production',employeeId:afterClockRaw.state.employees[0].id,productionStep:'auto',hours:2};
+  const fastWork=staff.applyKqStaffCommand(afterClockRaw,fastCommand,randomUUID());
+  const fastTask=fastWork.state.tasks.find(task=>task.kind==='production');
+  check('Two hours of simulated work now take 400 seconds',Date.parse(fastTask.completesAt)-Date.parse(fastTask.startedAt),400000);
+  const invalid=structuredClone(fastWork);
+  invalid.state.tasks.find(t=>t.id===fastTask.id).completesAt=new Date(Date.parse(fastTask.startedAt)+1200000).toISOString();
+  await rejects('SQL refuses a new reservation still booked at the old rate',()=>commit(nextClockPlayer,afterClockRaw,fastCommand,invalid),/staff_production_hours/);
+  const accepted=await commit(nextClockPlayer,afterClockRaw,fastCommand,fastWork);
+  check('Real SQL stores the accelerated reservation with the full workday charge',accepted.state.employees[0].workDays['1'].usedHours,2);
+  const historical=await read(synchronous);
+  check('The previous reservation timestamp stays intact at activation',historical.state.tasks.find(task=>task.id===synchronousTask.id).completesAt,synchronousTask.completesAt);
+  await query("SELECT kq_staff_production_validate($1,'{\"action\":\"settle\"}',$2,'[]')",[synchronous,JSON.stringify(historical.state)]);
+  checks.push('Existing signed reservation remains valid after clock switch');
+  // Compose the actual trim validation guard with neutral equipment.
+  await db.exec("CREATE FUNCTION kq_warehouse_handling_condition(uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$; CREATE FUNCTION kq_warehouse_apply_handling_wear(uuid,jsonb) RETURNS void LANGUAGE sql AS $$ SELECT $$;");
+  await db.exec(await definition('20261121001200_kq_warehouse_handling_equipment.sql','kq_staff_apply_trim_handling'));
+  await db.exec(await migration('20261205002900_kq_clock_shared_trim.sql'));
+  const trimTask={...fastTask,id:'trim-clock-check',kind:'trim',trimQueue:true,trimMode:'manual',trimRateGramsPerHour:60,skillLevel:1};
+  const guard=(prior,t)=>query("SELECT kq_staff_apply_trim_handling($1,$2,$3)",[nextClockPlayer,JSON.stringify({tasks:prior}),JSON.stringify({tasks:[t]})]);
+  await guard([],trimTask);
+  checks.push('Shared trim accepts two work hours in 400 real seconds');
+  const oldTrim={...trimTask,completesAt:new Date(Date.parse(trimTask.startedAt)+1200000).toISOString()};
+  await rejects('Shared trim rejects stale durations for new shifts',()=>guard([],oldTrim),/staff_invalid/);
+  await guard([oldTrim],oldTrim);
+  checks.push('Shared trim keeps historical shifts valid at the old rate');
   await mkdir('output/staff-production',{recursive:true});
   await writeFile('output/staff-production/sql-report.json',JSON.stringify({checks:checks.length,passed:checks},null,2));
   console.log(`Staff production SQL: ${checks.length} checks passed.`);

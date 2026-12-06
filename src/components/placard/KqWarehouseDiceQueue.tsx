@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Dices } from "lucide-react";
 import { KQ_BUDDIES } from "@/lib/kanab-quest-game";
 import { KQ_CULTIVATION_EVENTS } from "@/lib/kanab-quest-buddie-cultivation";
+import { getKqCultureEventWindow } from "@/lib/kanab-quest-culture-cycle";
 import { warehouseCultureHref, type KqWarehouseCultureSummary } from "./KqWarehouseCulture";
 import board from "./KqWarehousePilotage.module.css";
 
@@ -13,11 +14,17 @@ export function KqWarehouseDiceQueue({ runs, now, blocked, refresh, open }: {
 }) {
   const firstObservation = useRef(now);
   const seen = useRef(new Set<string>());
-  const occurrences = runs.flatMap(run => run.zoneId && !run.cultureCycle?.harvestedAt
-    ? (run.cultureCycle?.events ?? []).filter(event => event.status === "upcoming" || event.status === "available")
-      .map(event => ({ run, event, href: warehouseCultureHref(run.zoneId!, run.runId) })) : []);
-  const ready = occurrences.filter(({ event }) => event.status === "available" && Date.parse(event.closesAt) > now);
-  const next = occurrences.filter(({ event }) => event.status === "upcoming").reduce((ms, { event }) => Math.min(ms, Date.parse(event.opensAt)), Infinity);
+  const occurrences = runs.flatMap(run => {
+    const cycle = run.cultureCycle;
+    if (!run.zoneId || !cycle || cycle.harvestedAt) return [];
+    const index = cycle.events.findIndex(event => event.status === "upcoming" || event.status === "available");
+    if (index < 0) return [];
+    const event = cycle.events[index], window = getKqCultureEventWindow(cycle, index);
+    return [{ run, event, window, href: warehouseCultureHref(run.zoneId, run.runId) }];
+  });
+  const ready = occurrences.filter(({ event, window }) => event.status === "available" && window.closesAt > now);
+  const next = occurrences.reduce((ms, { event, window }) =>
+    Math.min(ms, event.status === "upcoming" ? window.opensAt : window.closesAt), Infinity);
   useEffect(() => {
     if (!Number.isFinite(next) || blocked) return;
     const remaining = next - now;
@@ -29,7 +36,7 @@ export function KqWarehouseDiceQueue({ runs, now, blocked, refresh, open }: {
   }, [next, now, refresh, blocked]);
   // On return the player gets the queue. Only a newly witnessed opening can interrupt idle viewing.
   useEffect(() => {
-    const newlyReady = ready.find(({ event, run }) => Date.parse(event.opensAt) > firstObservation.current && !seen.current.has(run.runId + event.id));
+    const newlyReady = ready.find(({ event, run }) => Date.parse(event.openedAt ?? event.opensAt) > firstObservation.current && !seen.current.has(run.runId + event.id));
     if (!newlyReady || blocked) return;
     const show = () => {
       if (document.hidden || document.querySelector('dialog[open],[popover]:popover-open') || seen.current.has(newlyReady.run.runId + newlyReady.event.id)) return;

@@ -276,6 +276,12 @@
 .landing { display: grid; align-content: start; gap: 16px; }
 .landing p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .landing > .helpButton { justify-self: start; }
+.homeMascot { display: none; }
+@media (max-width: 899px) and (min-height: 640px) and (orientation: portrait) {
+  .homeMascot { display: grid; justify-items: center; margin: 0; pointer-events: none; }
+  .homeMascot img { display: block; width: auto; height: clamp(100px, 17svh, 150px); object-fit: contain; }
+  .desk[data-book-input-open="true"] .homeMascot, .landing:has(.homeExplorer input:focus) .homeMascot { display: none; }
+}
 .homeTask, .homeExplorer { display: grid; gap: 8px; min-width: 0; }
 .homeTask > .primary { width: 100%; }
 .homeExplorer > label, label.homeExplorer { font-size: 13px; font-weight: 800; }

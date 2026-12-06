@@ -30,7 +30,7 @@ const modules={
     const e=next.history[0];
     if(e.filIntegrated){filReactions.push({entryId:e.id,person:"anne",name:"Anne",text:e.filRootId?
       "C’est le prix final que je compare, pas la taille du chiffre barré.":
-      "Si je retrouve le même prix mardi prochain, je peux commander quand j’en ai besoin."});}
+      c.text?.includes("sécheresse") ? "Ça se voit sur la parcelle. Le nez et le volume, ce sont deux choses différentes." : "Si je retrouve le même prix mardi prochain, je peux commander quand j’en ai besoin."});}
     state=next;localStorage.setItem("state",JSON.stringify(state));localStorage.setItem("reactions",JSON.stringify(filReactions));
     return Response.json(payload());
    }catch(e){return Response.json({error:e.message},{status:409});}
@@ -64,9 +64,20 @@ try{
   await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(n=>n.textContent.trim()==="Texte 1"));
   await page.evaluate(()=>[...document.querySelectorAll("button")].find(n=>n.textContent.trim()==="Texte 1").click());
   await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(n=>n.textContent.includes("Publier · 12 pts")&&!n.disabled));
-  await page.screenshot({path:resolve(output,`fil-composer-${width}.png`),fullPage:true});
+  await page.waitForFunction(()=>document.querySelector("form img")?.src.includes("fil-fair-price"));
+  const dry="Cette sécheresse va donner un coup aux rendements. Plus concentrés en terps c’est un point positif!";
+  await page.evaluate(text=>{
+    const input=document.querySelector("form textarea");
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,text);
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+  },dry);
+  await page.waitForFunction(()=>{const img=document.querySelector("form img"); return img?.src.includes("fil-dry-field")&&img.naturalWidth>0;});
+  await page.screenshot({path:resolve(output,`art-composer-${width}.png`),fullPage:true});
   await page.evaluate(()=>[...document.querySelectorAll("button")].find(n=>n.textContent.includes("Publier · 12 pts")).click());
   await page.waitForSelector("[data-fil-ai-comment]");
+  await page.waitForFunction(()=>{const img=document.querySelector("[data-social-published] figure img"); return img?.src.includes("fil-dry-field")&&img.naturalWidth>0;});
+  await page.$eval("[data-social-published] article",node=>node.scrollIntoView({block:"start"}));
+  await page.screenshot({path:resolve(output,`art-instagram-${width}.png`)});
   assert.ok(!(await page.$eval("[data-fil-ai-comment]",n=>/Personnage IA/i.test(n.innerText))));
   await page.type('[aria-label="Discussion sous le post"] textarea',"Je parle du prix payé, pas du prix barré.");
   await page.click('[aria-label="Discussion sous le post"] button[type="submit"]');
@@ -80,6 +91,18 @@ try{
   await page.waitForFunction(()=>document.body.innerText.includes("Sujet du jour déjà publié"));
   await page.click('[data-social-view="sponsors"]');
   await page.waitForSelector("[data-social-locked-offers], [data-social-available-offers]");
+  await page.evaluate(()=>localStorage.clear());
+  await page.reload({waitUntil:"networkidle0"});
+  await page.click('[data-platform="x"]');
+  await page.evaluate(()=>[...document.querySelectorAll("fieldset")].find(n=>n.textContent.includes("Sujets du jour")).querySelectorAll("button")[2].click());
+  await page.waitForSelector("form textarea");
+  await page.type("form textarea","Un message sans illustration.");
+  assert.equal(await page.$("form figure"),null);
+  await page.evaluate(()=>[...document.querySelectorAll("button")].find(n=>n.textContent.includes("Publier · 12 pts")).click());
+  await page.waitForSelector('[data-social-published]');
+  assert.equal(await page.$('[data-social-published] figure'),null);
+  await page.$eval("[data-social-published] article",node=>node.scrollIntoView({block:"start"}));
+  await page.screenshot({path:resolve(output,`art-x-${width}.png`)});
   assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
   console.log(`${width} px : trois sujets, pas de fil séparé, discussion conservée au rechargement, verrou X et partenariats vérifiés.`);
   await context.close();

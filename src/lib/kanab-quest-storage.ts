@@ -1,3 +1,4 @@
+import { kqGameDeadlineMs, kqGameElapsedMs } from "./kanab-quest-game-clock";
 import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
 import { createKqCareState, getKqCannabinoidReport, type KqCareState } from "./kanab-quest-care";
 import type { KqPostHarvestProfile } from "./kanab-quest-post-harvest";
@@ -291,10 +292,15 @@ export function getKqStorageContainerQualityBonus(lot: Pick<KqStorageLot, "metho
   if (!lot.capacity.totalUnits) return 0;
   return Math.round(lot.capacity.allocations.reduce((sum, allocation) => sum + allocation.storedUnits * bonus[getKqStorageContainer(allocation.containerCode)!.methodCode], 0) / lot.capacity.totalUnits) / 100;
 }
-function curingBonusAt(lot: KqStorageLot, nowMs: number): number {
+export function getKqStorageEffectiveReadyMs(lot: Pick<KqStorageLot, "curingStartedAt" | "readyAt">, cutoverMs?: number): number {
+  const startsAt = dateMs(lot.curingStartedAt);
+  return kqGameDeadlineMs(startsAt, dateMs(lot.readyAt) - startsAt, cutoverMs);
+}
+
+function curingBonusAt(lot: KqStorageLot, nowMs: number, cutoverMs?: number): number {
   const profile = lot.postHarvest;
   if (!profile) return 0;
-  const elapsed = Math.max(0, Math.min(nowMs, dateMs(lot.readyAt)) - Math.max(dateMs(lot.lastSettledAt), dateMs(lot.curingStartedAt)));
+  const elapsed = kqGameElapsedMs(Math.max(dateMs(lot.lastSettledAt), dateMs(lot.curingStartedAt)), Math.min(nowMs, getKqStorageEffectiveReadyMs(lot, cutoverMs)), cutoverMs);
   const protectedUnits = lot.capacity?.allocations.reduce((sum, allocation) => sum + allocation.storedUnits, 0) ?? 1;
   const totalUnits = lot.capacity?.totalUnits ?? 1;
   const roomRate = Math.round(profile.storageQualityBonus * 100) + Math.round(profile.climateQualityBonus * 100);
@@ -354,10 +360,10 @@ export function createKqStorageLot(input: {
   return lot;
 }
 
-function exposureAt(lot: KqStorageLot, nowMs: number) {
+function exposureAt(lot: KqStorageLot, nowMs: number, cutoverMs?: number) {
   if (!isKqStorageLot(lot) || !Number.isSafeInteger(nowMs)) throw new Error("Horloge ou lot de conservation invalide.");
   const method = getKqStorageExposureRates(lot);
-  const elapsed = Math.max(0, nowMs - dateMs(lot.lastSettledAt));
+  const elapsed = kqGameElapsedMs(dateMs(lot.lastSettledAt), nowMs, cutoverMs);
   const exposure = {
     aromaWeightedMs: lot.exposure.aromaWeightedMs + elapsed * method.aromaRate,
     chemistryWeightedMs: lot.exposure.chemistryWeightedMs + elapsed * method.chemistryRate,
@@ -366,10 +372,10 @@ function exposureAt(lot: KqStorageLot, nowMs: number) {
   return exposure;
 }
 /** Checkpoints exact exposure; frequent saves cannot erase fractions of a day. */
-export function settleKqStorageLot(lot: KqStorageLot, nowMs: number): KqStorageLot {
-  const exposure = exposureAt(lot, nowMs);
+export function settleKqStorageLot(lot: KqStorageLot, nowMs: number, cutoverMs?: number): KqStorageLot {
+  const exposure = exposureAt(lot, nowMs, cutoverMs);
   return { ...lot, lastSettledAt: new Date(Math.max(nowMs, dateMs(lot.lastSettledAt))).toISOString(), exposure,
-    ...(lot.postHarvest ? { postHarvest: { ...lot.postHarvest, curingBonusWeightedMs: curingBonusAt(lot, nowMs) } } : {}) };
+    ...(lot.postHarvest ? { postHarvest: { ...lot.postHarvest, curingBonusWeightedMs: curingBonusAt(lot, nowMs, cutoverMs) } } : {}) };
 }
 /** Settle the old installation first. A purchase never restores lost quality. */
 export function changeKqStorageMethod(lot: KqStorageLot, code: KqStorageMethodCode, nowMs: number): KqStorageLot {
@@ -399,13 +405,14 @@ export function changeKqStoragePostHarvest(lot: KqStorageLot, profile: KqPostHar
 /** Reading is pure and stable within a game day. A method change creates a new
  * exact checkpoint and invalidates earlier quotations. Maturity uses the exact
  * server timestamp; chemistry uses complete game days since storage started. */
-export function projectKqStorageLot(lot: KqStorageLot, nowMs: number, juryScoreOverride?: number): KqStorageProjection {
+export function projectKqStorageLot(lot: KqStorageLot, nowMs: number, juryScoreOverride?: number, cutoverMs?: number): KqStorageProjection {
   if (!isKqStorageLot(lot) || !Number.isSafeInteger(nowMs)) throw new Error("Horloge ou lot de conservation invalide.");
-  const started = dateMs(lot.curingStartedAt), settled = dateMs(lot.lastSettledAt), ready = dateMs(lot.readyAt);
+  const started = dateMs(lot.curingStartedAt), settled = dateMs(lot.lastSettledAt), ready = getKqStorageEffectiveReadyMs(lot, cutoverMs);
+  const curingDuration = dateMs(lot.readyAt) - started;
   const now = Math.max(settled, nowMs);
-  const elapsedGameDays = Math.floor((now - started) / KQ_GAME_DAY_MS);
-  const evaluationAt = Math.max(settled, started + elapsedGameDays * KQ_GAME_DAY_MS);
-  const exposure = exposureAt(lot, evaluationAt), baseline = lot.baseline, initial = baseline.care;
+  const elapsedGameDays = Math.floor(kqGameElapsedMs(started, now, cutoverMs) / KQ_GAME_DAY_MS);
+  const evaluationAt = Math.max(settled, kqGameDeadlineMs(started, elapsedGameDays * KQ_GAME_DAY_MS, cutoverMs));
+  const exposure = exposureAt(lot, evaluationAt, cutoverMs), baseline = lot.baseline, initial = baseline.care;
   const aromaLoss = Math.min(40, Math.floor(exposure.aromaWeightedMs / (15 * KQ_GAME_DAY_MS * 100)));
   const chemistryLoss = Math.min(64, Math.floor(exposure.chemistryWeightedMs / (60 * KQ_GAME_DAY_MS * 100)));
   const aroma = Math.max(35, baseline.aroma - aromaLoss), terpenes = Math.max(35, initial.terpenes - aromaLoss);
@@ -417,14 +424,14 @@ export function projectKqStorageLot(lot: KqStorageLot, nowMs: number, juryScoreO
   const qualityLoss = round2((baseline.aroma - aroma + initial.cannabinoidExpression - care.cannabinoidExpression) / 25);
   const juryScore = juryScoreOverride ?? baseline.juryScore;
   if (!inRange(juryScore, 0, 10)) throw new Error("Note de jury invalide.");
-  const nextDay = started + (elapsedGameDays + 1) * KQ_GAME_DAY_MS;
+  const nextDay = kqGameDeadlineMs(started, (elapsedGameDays + 1) * KQ_GAME_DAY_MS, cutoverMs);
   const capacity = lot.capacity ? projectKqStorageCapacity(lot.capacity, now) : undefined;
   const overflowDeadline = capacity && capacity.overflowUnits > 0 && capacity.overflowDeadlineAt ? Date.parse(capacity.overflowDeadlineAt) : Infinity;
   const nextChangeAt = new Date(Math.min(ready > now ? ready : Infinity, nextDay, overflowDeadline > now ? overflowDeadline : Infinity)).toISOString();
   const methods = capacity ? [...new Set(capacity.allocations.map(allocation => getKqStorageContainer(allocation.containerCode)!.methodCode))] : [];
   const methodName = !capacity ? getKqStorageMethod(lot.methodCode)!.name : capacity.protectedUnits === 0 ? "En attente de contenant"
     : methods.length > 1 ? "Contenants mixtes" : getKqStorageMethod(methods[0])!.name;
-  const curingQualityBonus = lot.postHarvest ? Math.round(curingBonusAt(lot, now) / (ready - started)) / 100 : 0;
+  const curingQualityBonus = lot.postHarvest ? Math.round(curingBonusAt(lot, now, cutoverMs) / curingDuration) / 100 : 0;
   const qualityBonus = qualityCentiSum(lot.postHarvest?.dryingQualityBonus ?? 0, curingQualityBonus) / 100;
   let conditionScore = lot.postHarvest
     ? Math.max(0, Math.min(1000, qualityCentiSum(juryScore, qualityBonus, -qualityLoss))) / 100
@@ -437,8 +444,8 @@ export function projectKqStorageLot(lot: KqStorageLot, nowMs: number, juryScoreO
   }
   return {
     stage: now >= ready ? "ready" : "curing", serverNow: new Date(now).toISOString(), harvestedAt: lot.harvestedAt,
-    curingStartedAt: lot.curingStartedAt, readyAt: lot.readyAt, nextChangeAt, elapsedGameDays,
-    progressPercent: now >= ready ? 100 : Math.min(99.99, round2((now - started) / (ready - started) * 100)), remainingMs: Math.max(0, ready - now),
+    curingStartedAt: lot.curingStartedAt, readyAt: new Date(ready).toISOString(), nextChangeAt, elapsedGameDays,
+    progressPercent: now >= ready ? 100 : Math.min(99.99, round2(kqGameElapsedMs(started, now, cutoverMs) / curingDuration * 100)), remainingMs: Math.max(0, ready - now),
     methodCode: lot.methodCode, methodName,
     aroma, terpenes, terpeneRetentionPercent: round2(terpenes / initial.terpenes * 100),
     cannabinoidReport: getKqCannabinoidReport({ varietyCode: baseline.varietyCode, care }),
@@ -454,9 +461,9 @@ export function projectKqStorageLot(lot: KqStorageLot, nowMs: number, juryScoreO
 /** Freeze the quality actually acquired in storage before submitting a flower.
  * The harvest evidence and baseline remain immutable. Trading later supplies
  * the final jury score to projectKqStorageLot, which removes this applied delta. */
-export function applyKqStorageToJury(lot: KqStorageLot, stats: Record<string, number>, nowMs: number): { lot: KqStorageLot; stats: Record<string, number> } {
-  const settled = settleKqStorageLot(lot, nowMs);
-  const projection = projectKqStorageLot(settled, nowMs);
+export function applyKqStorageToJury(lot: KqStorageLot, stats: Record<string, number>, nowMs: number, cutoverMs?: number): { lot: KqStorageLot; stats: Record<string, number> } {
+  const settled = settleKqStorageLot(lot, nowMs, cutoverMs);
+  const projection = projectKqStorageLot(settled, nowMs, undefined, cutoverMs);
   if (projection.stage !== "ready") throw new Error("Le curing doit être terminé avant de présenter cette fleur au jury.");
   if (lot.juryApplied) return { lot, stats: { ...lot.juryApplied.stats } };
   if (!Object.values(stats).every(value => typeof value === "number" && Number.isFinite(value))) throw new Error("Statistiques de fleur invalides.");

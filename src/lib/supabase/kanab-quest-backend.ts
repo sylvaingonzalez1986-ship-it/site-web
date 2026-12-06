@@ -26,7 +26,7 @@ import { assessKqIrrigation } from "../kanab-quest-irrigation-health";
 import { getKqBuddieCultivationProfile } from "@/lib/kanab-quest-buddie-cultivation";
 import { createKqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
 import { assessKqCycleOpeningConditions, assertKqCultureCycleAction, recordKqCultureCycleAction } from "@/lib/kanab-quest-culture-cycle-engine";
-import { settleKqCultureCycles } from "./kanab-quest-culture-cycle-backend";
+import { readKqGameClockCutover, settleKqCultureCycles } from "./kanab-quest-culture-cycle-backend";
 import { getKqWarehouseSecurityForIncident } from "./kanab-quest-warehouse-security-backend";
 import type { KqWarehouseSecurityDecision } from "@/lib/kanab-quest-warehouse-security";
 import { getKqStorageRecords, projectKqStoredStorageLot, type KqStoredStorageLot } from "./kanab-quest-storage-backend";
@@ -1047,13 +1047,14 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
   }
   await settleKqStaffIfAvailable(ownerId);
   const supabase = createSupabaseServiceClient();
-  const [collection, equipmentShop, businessResult, recentSituationCodes, buddieRotation, storedWarehouse] = await Promise.all([
+  const [collection, equipmentShop, businessResult, recentSituationCodes, buddieRotation, storedWarehouse, worldCutoverMs] = await Promise.all([
     getKqPlayerCollectionSnapshot(ownerId),
     getKqEquipmentShopSnapshot(ownerId),
     supabase.rpc("rpc_kq_commerce_state", { p_user_id: ownerId }),
     getKqRecentSituationCodes(ownerId),
     getKqPlayerBuddieRotation(ownerId),
     input.zoneId === undefined ? getKqWarehouseRunSnapshot(ownerId) : getKqWarehouseRunSnapshot(ownerId, input.zoneId),
+    readKqGameClockCutover(),
   ]);
   // A receipt above remains replayable after the layout changes. For a new
   // launch, preserve the exact preparation the player reviewed; SQL rechecks
@@ -1095,7 +1096,8 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
     careInvestigations: livingIncidents || !!intention && process.env.KQ_CARE_INVESTIGATIONS === "1",
     ...(warehouse ? { warehouse } : {}),
     cultivationProfile,
-    cultureCycle: createKqCultureCycle({ profile: cultivationProfile, businessStartedAt: business.startedAt, plantedAt }),
+    cultureCycle: createKqCultureCycle({ profile: cultivationProfile, businessStartedAt: business.startedAt, plantedAt,
+      worldCutoverMs, accelerated: worldCutoverMs !== undefined && plantedAt >= worldCutoverMs }),
     recentSituationCodes,
     domiciliation,
     varietyCode: input.buddieCode,
@@ -1311,7 +1313,7 @@ function getKqFlowerStoragePreview(lot: KqStoredStorageLot | undefined, stats: R
   // Use the same pure calculation as submission, at database time. Reading a
   // mature flower previews its stats without freezing or saving jury evidence.
   return { storage, stats: lot?.state.preJury && storage?.stage === "ready"
-    ? applyKqStorageToJury(lot.state, stats, nowMs).stats : stats };
+    ? applyKqStorageToJury(lot.state, stats, nowMs, lot.gameClockCutoverAt ? Date.parse(lot.gameClockCutoverAt) : undefined).stats : stats };
 }
 
 export async function getKqPlayerFlowers(ownerId: string, settledStaff?: KqStaffSnapshot | null) {

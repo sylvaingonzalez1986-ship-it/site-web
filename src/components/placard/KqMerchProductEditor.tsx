@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { ArrowRight, Check, LockKeyhole, Package, Paintbrush, Store } from "lucide-react";
 import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
+import { kqGameElapsedMs } from "@/lib/kanab-quest-game-clock";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_MERCH_MODULES, KQ_MERCH_PRODUCTS, getKqMerchModuleEligibility, getKqMerchSlots } from "@/lib/kanab-quest-merch";
 import { KQ_ONLINE_SITE_TIERS, type KqOnlineSnapshot } from "@/lib/kanab-quest-online";
@@ -76,6 +77,9 @@ export function KqMerchProductEditor({ data, online, product, inventoryReady, bu
   const forecast = ready && owned && validPrice && row && merch ? getKqShopActivity({
     ...data, online: { ...online, merch: { ...merch, inventory: merch.inventory.map(item => item.code === product.code ? { ...item, priceCents, active: true } : item) } },
   }).merch.inventory?.find(item => item.code === product.code)?.estimatedUnitsPerDay ?? null : null;
+  const day = 86_400_000, now = Date.parse(online.serverNow);
+  const cutoff = data.gameClockCutoverAt ? Date.parse(data.gameClockCutoverAt) : undefined;
+  const realDayFactor = Number.isFinite(now) ? kqGameElapsedMs(now, now + day, cutoff) / day : 1;
   const fees = validPrice ? Math.round(priceCents * .025) : null;
   const margin = fees === null ? null : priceCents - product.unitCostCents - fees;
   const stage = !ready ? "unavailable" : !owned ? "locked" : !stockQuantity ? "stock" : row?.active ? "active" : "offer";
@@ -114,7 +118,7 @@ export function KqMerchProductEditor({ data, online, product, inventoryReady, bu
     <p id={`${id}-price-help`} className={styles.hint}>{validPrice ? `Repère du marché : ${formatKqCash(product.referencePriceCents)}. Tu restes libre de ton prix.` : "Saisis un prix entre 0,01 € et 1 000 €, avec 2 décimales au maximum."}</p>
     <div className={styles.forecast} aria-live="polite" data-merch-forecast>
       <div><span>Marge estimée / article</span><strong data-negative={margin !== null && margin < 0}>{margin === null ? "—" : formatKqCash(margin)}</strong><small>après fabrication et frais de 2,5 %, avant TVA et autres charges</small></div>
-      <div><span>Cadence estimée</span><strong>{forecast === null ? "—" : `${number(forecast)} articles / jour réel`}</strong><small>{forecast === null ? "données insuffisantes pour l’estimer" : online.site.active === false ? "ventes suspendues" : "si cet article est en vitrine · non garantie"}</small></div>
+      <div><span>Cadence estimée</span><strong>{forecast === null ? "—" : `${number(forecast * realDayFactor)} articles / jour réel`}</strong><small>{forecast === null ? "données insuffisantes pour l’estimer" : online.site.active === false ? "ventes suspendues" : "si cet article est en vitrine · non garantie"}</small></div>
     </div>
     {margin !== null && margin < 0 ? <p className={styles.warning}>Ce prix ne couvre pas la fabrication et les frais de vente.</p> : null}
     <label className={styles.publish}><input type="checkbox" data-merch-active checked={active} onChange={event => setActive(event.target.checked)} disabled={busy || !ready || !row} /><span>Proposer en vitrine<small>{stockQuantity === null ? "Stock indisponible" : `${number(stockQuantity)} article${stockQuantity > 1 ? "s" : ""} disponible${stockQuantity > 1 ? "s" : ""}`}</small></span></label>

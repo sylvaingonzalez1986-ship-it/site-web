@@ -1,3 +1,4 @@
+import { kqGameDeadlineMs } from "@/lib/kanab-quest-game-clock";
 import { KQ_ADVERTISING, KQ_GAME_DAY_MS, isKqAdvertisingKind, type KqAdvertisingKind, type KqBusinessState } from "@/lib/kanab-quest-business";
 import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { KQ_ONLINE_SITE_TIERS } from "@/lib/kanab-quest-online";
@@ -70,7 +71,7 @@ export function getKqAdvertisingView({ data, kind: requestedKind, now: liveNow }
   const currentBoostPercent = advertisingState === "none" || advertisingState === "ended" || advertisingState === "scheduled" ? 0
     : advertisingState === "active" && siteState !== "unknown" ? siteState === "active" ? advertising!.boostPercent : 0 : null;
 
-  const endTime = now !== null && definition ? now + definition.durationDays * KQ_GAME_DAY_MS : null;
+  const endTime = now !== null && definition ? kqGameDeadlineMs(now, definition.durationDays * KQ_GAME_DAY_MS, data.gameClockCutoverAt ? Date.parse(data.gameClockCutoverAt) : undefined) : null;
   const endsAt = time(endTime) ? new Date(endTime).toISOString() : null;
   if (now !== null && definition && endsAt === null) dataIssues.push("La fin de cette publicité ne peut pas être calculée. Actualise les données.");
   const subscriptionEndsFirst = siteKnown && endsAt !== null ? basic ? false : paidUntil === null ? null : paidUntil < Date.parse(endsAt) : null;

@@ -170,7 +170,7 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
       <details className={styles.note}><summary>De la récolte à la vente</summary><KqHelpDashboard>
         <KqHelpSteps art="help-culture" steps={[
           { label: "Terminer le séchage", detail: "Cette dernière étape se joue dans Mes cultures.", art: "help-time" },
-          { label: "Ranger et affiner", detail: "Une fois le lot récolté, l’affinage prend 6 heures réelles, même hors connexion.", art: "warehouse" },
+          { label: "Ranger et affiner", detail: "Après la récolte, l’affinage avance même hors connexion. Consulte la date sur le lot.", art: "warehouse" },
           { label: "Trimer dans l’Atelier", detail: "Toi ou un employé, pendant l’affinage.", art: "help-workshop" },
           { label: "Passer le jury", detail: "Après trim et affinage. Conservation prise en compte.", art: "help-quality" },
           { label: "Vendre le stock", detail: "Stock conservé, sans nouvel affinage.", art: "commerce" },

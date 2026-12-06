@@ -1,6 +1,8 @@
+import { kqGameDeadlineMs, kqGameElapsedMs } from "./kanab-quest-game-clock";
 import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
 import { getKqWarehouseRunSnapshot, isKqWarehouseState } from "./kanab-quest-warehouse";
 import { getKqProcessingMachineReference } from "./kanab-quest-processing-profiles";
+import { getKqStaffEffectiveContractEnd } from "./kanab-quest-staff-contracts";
 import { getKqStaffSharedTrimQuote } from "./kanab-quest-staff-trim";
 import type { KqStaffContext, KqStaffEffect, KqStaffRawSnapshot, KqStaffState, KqStaffTask } from "./kanab-quest-staff-types";
 import type { KqProductionFacilityQuote, KqProductionJob, KqProductionLot, KqProductionRulesCommand, KqStaffProductionState } from "./kanab-quest-staff-production-types";
@@ -8,6 +10,11 @@ export type * from "./kanab-quest-staff-production-types";
 
 export const KQ_PRODUCTION_HOUR_MS = KQ_GAME_DAY_MS / 24;
 export const KQ_PRODUCTION_DRYING_MS = 6 * 60 * 60 * 1000;
+/** A passive batch has a nominal deadline until it moves to trim. */
+export function getKqProductionDryingReadyMs(lot: Pick<KqProductionLot, "stage" | "readyAt">, cutoverMs?: number): number {
+  const end = Date.parse(lot.readyAt);
+  return lot.stage === "drying" ? kqGameDeadlineMs(end - KQ_PRODUCTION_DRYING_MS, KQ_PRODUCTION_DRYING_MS, cutoverMs) : end;
+}
 export const KQ_PRODUCTION_DEMAND_GRAMS_PER_DAY = 500;
 export const KQ_PRODUCTION_MAX_LOTS = 64;
 const HOUR = KQ_PRODUCTION_HOUR_MS;
@@ -144,8 +151,20 @@ export function advanceKqStaffProduction(state: KqStaffState, raw: KqStaffRawSna
   for (const task of shifts) check(task.productionSkills && Object.values(task.productionSkills).every(level => Number.isInteger(level) && level >= 1 && level <= 10)
     && ["auto", "culture", "trim", "processing", "sell"].includes(task.productionStep ?? "")
     && finite(task.productionWorkedHours ?? 0, task.hours) && at(task.completesAt) > at(task.startedAt), "Créneau de production invalide.");
-  const dayOf = (t: number) => Math.floor(Math.max(0, t - origin) / KQ_GAME_DAY_MS) + 1;
-  const nextDay = (t: number) => origin + dayOf(t) * KQ_GAME_DAY_MS;
+  const cutover = raw.context.gameClockCutoverAt ? at(raw.context.gameClockCutoverAt) : undefined;
+  const readyTime = (lot: KqProductionLot) => {
+    const created = at(lot.createdAt), delay = lot.cultureStage * 2 * KQ_GAME_DAY_MS;
+    if (lot.stage === "culture" && at(lot.readyAt) === created + delay) return kqGameDeadlineMs(created, delay, cutover);
+    return getKqProductionDryingReadyMs(lot, cutover);
+  };
+  const dayOf = (t: number) => Math.floor(kqGameElapsedMs(origin, t, cutover) / KQ_GAME_DAY_MS) + 1;
+  const nextDay = (t: number) => kqGameDeadlineMs(origin, dayOf(t) * KQ_GAME_DAY_MS, cutover);
+  // A reservation signed on the old clock keeps its end and work rate.
+  // Jobs already in flight have immutable completions and hours.
+  const shiftCutover = (task: KqStaffTask) =>
+    at(task.completesAt) === at(task.startedAt) + task.hours * HOUR ? undefined : cutover;
+  const legacyCrossing = (task: KqStaffTask) =>
+    cutover !== undefined && at(task.completesAt) > cutover && shiftCutover(task) === undefined;
   const nextId = (kind: string) => `production-${kind}-${production.nextId++}`;
   const emit = (type: "cost" | "sale", lot: KqProductionLot, task: Pick<KqStaffTask, "id" | "employeeId">, amountCents: number, grams: number) => {
     const vatCents = type === "sale" ? Math.round((production.stats.salesCents + amountCents) / 6) - production.stats.vatCents : 0;
@@ -158,9 +177,10 @@ export function advanceKqStaffProduction(state: KqStaffState, raw: KqStaffRawSna
     && raw.cashCents + getKqProductionCashDelta(effects) - cost >= production.settings.cashReserveCents;
   const shiftEnd = (task: KqStaffTask) => {
     const employee = state.employees.find(row => row.id === task.employeeId);
-    return Math.min(at(task.completesAt), nextDay(time), employee?.endsAt ? at(employee.endsAt) : Infinity);
+    const contractEnd = employee ? getKqStaffEffectiveContractEnd(employee, cutover) : null;
+    return Math.min(at(task.completesAt), legacyCrossing(task) ? Infinity : nextDay(time), contractEnd ? at(contractEnd) : Infinity);
   };
-  const availableHours = (task: KqStaffTask) => Math.max(0, Math.min(task.hours - (task.productionWorkedHours ?? 0), (shiftEnd(task) - time) / HOUR));
+  const availableHours = (task: KqStaffTask) => Math.max(0, Math.min(task.hours - (task.productionWorkedHours ?? 0), kqGameElapsedMs(time, shiftEnd(task), shiftCutover(task)) / HOUR));
   function finish(job: KqProductionJob) {
     const lot = production!.lots.find(row => row.id === job.lotId)!;
     const task = state.tasks.find(row => row.id === job.taskId);
@@ -215,7 +235,7 @@ export function advanceKqStaffProduction(state: KqStaffState, raw: KqStaffRawSna
     const hours = availableHours(task);
     if (hours <= 0) return;
     const allowed = task.productionStep === "auto" ? ["sell", "culture", "processing", "trim"] : [task.productionStep];
-    const free = production!.lots.filter(lot => !production!.jobs.some(job => job.lotId === lot.id) && at(lot.readyAt) <= time)
+    const free = production!.lots.filter(lot => !production!.jobs.some(job => job.lotId === lot.id) && readyTime(lot) <= time)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
     let selected: KqProductionLot | undefined, step: KqProductionJob["step"] | undefined;
     for (const candidate of allowed) {
@@ -261,9 +281,10 @@ export function advanceKqStaffProduction(state: KqStaffState, raw: KqStaffRawSna
     const work = Math.min(remaining, hours * rate);
     if (work <= EPS || !Number.isFinite(rate) || rate <= 0) return;
     // Ceil the final fractional millisecond; never finish an action early.
-    const duration = Math.min(shiftEnd(task) - time, Math.max(1, Math.ceil(work / rate * HOUR)));
+    const finishAt = Math.min(shiftEnd(task), Math.max(time + 1, kqGameDeadlineMs(time, Math.ceil(work / rate * HOUR), shiftCutover(task))));
+    const workedHours = Math.min(hours, kqGameElapsedMs(time, finishAt, shiftCutover(task)) / HOUR);
     const job: KqProductionJob = { id: nextId("job"), lotId: selected.id, taskId: task.id, employeeId: task.employeeId,
-      step, startedAt: stamp(time), completesAt: stamp(time + duration), hours: duration / HOUR, work,
+      step, startedAt: stamp(time), completesAt: stamp(finishAt), hours: workedHours, work,
       skillLevel: level, trait, efficiency, qualityDelta, equivalentGrams: step === "sell" ? work * ratio : 0, priceCentsPerGram: price };
     if (step === "sell") production!.demand.reservedGrams = precise(production!.demand.reservedGrams + job.equivalentGrams);
     production!.jobs.push(job); task.productionReason = "Travail en cours";
@@ -276,18 +297,23 @@ export function advanceKqStaffProduction(state: KqStaffState, raw: KqStaffRawSna
     const day = dayOf(time);
     if (production.budget.day !== day) production.budget = { day, spentCents: 0 };
     if (production.demand.day !== day) production.demand = { day, reservedGrams: 0 };
-    for (const lot of production.lots) if (lot.stage === "drying" && at(lot.readyAt) <= time) lot.stage = "trim";
+    for (const lot of production.lots) if (lot.stage === "drying" && readyTime(lot) <= time) {
+      lot.readyAt = stamp(readyTime(lot)); lot.stage = "trim";
+    }
     // Same-instant weekly occurrences are all registered before any of them
     // acquires material or a machine. Polling exactly at a boundary starts no job.
     for (const task of time < now ? shifts : []) {
       if (at(task.startedAt) > time || at(task.completesAt) <= time || production.jobs.some(job => job.employeeId === task.employeeId)) continue;
       const employee = state.employees.find(row => row.id === task.employeeId);
-      if (!employee || at(employee.hiredAt) > time || employee.endsAt && at(employee.endsAt) <= time || employee.leave.some(leave => leave.startDay <= day && leave.endDay >= day)) continue;
-      if ((day - 1) % 7 >= employee.weeklyHours / 7 || (day - 1) % 7 >= 5) continue;
+      if (!employee || at(employee.hiredAt) > time) continue;
+      const contractEnd = getKqStaffEffectiveContractEnd(employee, cutover);
+      const assignedDay = legacyCrossing(task) ? task.day : day;
+      if (contractEnd && at(contractEnd) <= time || employee.leave.some(leave => leave.startDay <= assignedDay && leave.endDay >= assignedDay)) continue;
+      if ((assignedDay - 1) % 7 >= employee.weeklyHours / 7 || (assignedDay - 1) % 7 >= 5) continue;
       assign(task);
     }
     if (time === now) break;
-    const future = [now, nextDay(time), ...(facility.equipmentEffectiveAt ? [at(facility.equipmentEffectiveAt)] : []), ...production.jobs.map(job => at(job.completesAt)), ...production.lots.map(lot => at(lot.readyAt)),
+    const future = [now, nextDay(time), ...(facility.equipmentEffectiveAt ? [at(facility.equipmentEffectiveAt)] : []), ...production.jobs.map(job => at(job.completesAt)), ...production.lots.map(readyTime),
       ...shifts.flatMap(task => [at(task.startedAt), at(task.completesAt)])].filter(t => t > time);
     time = Math.min(...future);
   }

@@ -1,4 +1,5 @@
 import { KQ_GAME_DAY_MS, KQ_GAME_MONTH_MS } from "./kanab-quest-business";
+import { kqGameDeadlineMs, kqGameElapsedMs } from "./kanab-quest-game-clock";
 import type { KqStaffContractKind, KqStaffEmployee, KqStaffRawSnapshot, KqStaffRole } from "./kanab-quest-staff-types";
 
 export const KQ_STAFF_MAX_RENEWALS = 2;
@@ -31,15 +32,24 @@ export function isKqStaffContractHistory(employee: KqStaffEmployee): boolean {
     : previousEnd === employee.endsAt);
 }
 
-export function getKqStaffContractOptions(employee: KqStaffEmployee, serverNow: string) {
+/** endsAt and renewal dates are signed on the nominal game calendar. */
+export function getKqStaffEffectiveContractEnd(employee: Pick<KqStaffEmployee, "hiredAt" | "endsAt">, cutoverMs?: number): string | null {
+  if (employee.endsAt === null || cutoverMs === undefined) return employee.endsAt;
+  const start = time(employee.hiredAt), end = time(employee.endsAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return employee.endsAt;
+  return new Date(kqGameDeadlineMs(start, end - start, cutoverMs)).toISOString();
+}
+
+export function getKqStaffContractOptions(employee: KqStaffEmployee, serverNow: string, cutoverMs?: number) {
   const renewalCount = employee.renewals?.length ?? 0;
   const maxMonths = employee.contract === "seasonal" ? KQ_STAFF_SEASONAL_MAX_MONTHS : employee.contract === "cdd" ? KQ_STAFF_CDD_MAX_MONTHS : 0;
   const hiredAt = time(employee.hiredAt), endsAt = time(employee.endsAt), now = time(serverNow);
   const totalMonths = Number.isFinite(hiredAt) && Number.isFinite(endsAt) ? Math.max(0, (endsAt - hiredAt) / KQ_GAME_MONTH_MS) : 0;
   const remainingMonths = Math.max(0, Math.floor(maxMonths - totalMonths));
+  const realEnd = time(getKqStaffEffectiveContractEnd(employee, cutoverMs));
   const fixed = employee.contract === "cdd" || employee.contract === "seasonal";
   const current = employee.status === "active" && !employee.finalPaid && Number.isFinite(now) && Number.isFinite(hiredAt)
-    && Number.isFinite(endsAt) && hiredAt <= now && now < endsAt && isKqStaffContractHistory(employee);
+    && Number.isFinite(realEnd) && hiredAt <= now && now < realEnd && isKqStaffContractHistory(employee);
   const acceptsCdi = Array.isArray(employee.contracts) && employee.contracts.includes("cdi");
   const canConvert = fixed && current && acceptsCdi;
   const canRenew = fixed && current && renewalCount < KQ_STAFF_MAX_RENEWALS && remainingMonths >= 1;
@@ -55,13 +65,15 @@ export function getKqStaffContractOptions(employee: KqStaffEmployee, serverNow: 
  * Monday–Friday opening days, not a claim to model every sector exception.
  * endsAt is exclusive: an exact day boundary can be the first waiting day.
  */
-export function getKqStaffContractCooldown(employee: KqStaffEmployee, businessStartedAt: string): string | null {
+export function getKqStaffContractCooldown(employee: KqStaffEmployee, businessStartedAt: string, cutoverMs?: number): string | null {
   if (employee.contract !== "cdd" || employee.endsAt === null) return null;
   const hiredAt = time(employee.hiredAt), endsAt = time(employee.endsAt), origin = time(businessStartedAt);
   if (![hiredAt, endsAt, origin].every(Number.isFinite) || endsAt <= hiredAt || hiredAt < origin) return null;
   const calendarDays = Math.ceil((endsAt - hiredAt) / KQ_GAME_DAY_MS);
+  const effectiveEnd = time(getKqStaffEffectiveContractEnd(employee, cutoverMs));
   let remaining = Math.ceil(calendarDays / (calendarDays < 14 ? 2 : 3));
-  let day = Math.ceil((endsAt - origin) / KQ_GAME_DAY_MS);
+  let day = Math.floor(kqGameElapsedMs(origin, effectiveEnd, cutoverMs) / KQ_GAME_DAY_MS);
+  if (kqGameDeadlineMs(origin, day * KQ_GAME_DAY_MS, cutoverMs) < effectiveEnd) day++;
   const weekday = day % 7;
   if (weekday >= 5) day += 7 - weekday;
   const firstWeek = Math.min(remaining, 5 - day % 7);
@@ -73,7 +85,7 @@ export function getKqStaffContractCooldown(employee: KqStaffEmployee, businessSt
     remaining -= fullWeeks * 5;
     day += remaining;
   }
-  const availableAt = origin + day * KQ_GAME_DAY_MS;
+  const availableAt = kqGameDeadlineMs(origin, day * KQ_GAME_DAY_MS, cutoverMs);
   return Number.isFinite(availableAt) && availableAt <= 8.64e15 ? new Date(availableAt).toISOString() : null;
 }
 
@@ -85,7 +97,7 @@ export function getKqStaffRoleContractBlock(raw: KqStaffRawSnapshot, role: KqSta
   // A pure transition can just have closed a live CDD; archived predecessors
   // are supplied by the server's cooldown map, not by an unbounded client list.
   const local = (raw.state?.employees ?? []).filter(employee => employee.role === role && employee.status === "ended")
-    .map(employee => getKqStaffContractCooldown(employee, raw.context.businessStartedAt)).filter((value): value is string => value !== null);
+    .map(employee => getKqStaffContractCooldown(employee, raw.context.businessStartedAt, raw.context.gameClockCutoverAt ? time(raw.context.gameClockCutoverAt) : undefined)).filter((value): value is string => value !== null);
   const until = Math.max(supplied === undefined ? 0 : time(supplied), ...local.map(time));
   return time(raw.serverNow) < until ? `Délai de carence de ce poste jusqu’au ${new Date(until).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}. Le CDI reste possible.` : null;
 }
@@ -93,9 +105,10 @@ export function getKqStaffRoleContractBlock(raw: KqStaffRawSnapshot, role: KqSta
 export function getKqStaffRehireBlock(raw: KqStaffRawSnapshot, source: KqStaffEmployee, contract: KqStaffContractKind): string | null {
   if (raw.context.contractLifecycleVersion !== 1) return "La réembauche nécessite la mise à jour de Personnel.";
   const now = time(raw.serverNow);
+  const effectiveEnd = source ? getKqStaffEffectiveContractEnd(source, raw.context.gameClockCutoverAt ? time(raw.context.gameClockCutoverAt) : undefined) : null;
   if (!source || !identifier(source.id) || !isKqStaffContractHistory(source) || !Number.isFinite(now)
     || !Number.isFinite(time(source.hiredAt)) || time(source.hiredAt) > now || source.status !== "ended" || source.finalPaid !== true
-    || source.endsAt !== null && (!Number.isFinite(time(source.endsAt)) || time(source.endsAt) > now)
+    || effectiveEnd !== null && (!Number.isFinite(time(effectiveEnd)) || time(effectiveEnd) > now)
     || source.contract !== "cdi" && source.endsAt === null) return "Ce contrat n’est pas terminé et soldé.";
   if (!Array.isArray(source.contracts) || !source.contracts.length || !["culture", "processing", "communication", "sales", "administration"].every(skill => {
     const value = source.skills?.[skill as keyof typeof source.skills]; return Number.isFinite(value) && value >= 0;

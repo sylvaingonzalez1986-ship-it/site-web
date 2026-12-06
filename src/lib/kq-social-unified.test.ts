@@ -18,6 +18,7 @@ describe("fil social unifié",()=>{
     const restored=JSON.parse(JSON.stringify(first)) as KqSocialSnapshot;
     expect(isKqSocialSnapshot(restored)).toBe(true);
     expect(getKqSocialFeedOutcome(restored.history[0])?.text).toBe(text);
+    expect(getKqSocialFeedOutcome(restored.history[0])?.artwork?.src).toContain("fair-price");
     expect(kqFilTopics(restored.filSeen).map(s=>s.id)).toContain(remaining.id);
     expect(first.energy).toBe(88);
     expect(first.platforms.instagram.followers).toBe(70);
@@ -31,7 +32,10 @@ describe("fil social unifié",()=>{
     expect(next.platforms.instagram.chapter).toBe(0);
     expect(()=>run(next,{...base(next),action:"fil-reply",rootId:post.id,text:"Autre réponse"})).toThrow(/plus de réponses/);
     expect(()=>run(next,{...base(next),action:"fil-reply",rootId:randomUUID(),text:"Autre réponse"})).toThrow(/plus de réponses/);
-    expect(run(next,{...x,...base(next)},Date.parse("2026-12-05T23:00:00Z")).filDay).toBe("2026-12-06");
+    const xPost = run(next,{...x,...base(next)},Date.parse("2026-12-05T23:00:00Z"));
+    expect(xPost.filDay).toBe("2026-12-06");
+    expect(getKqSocialFeedOutcome(xPost.history[0])?.textOnly).toBe(true);
+    expect(getKqSocialFeedOutcome(xPost.history[0])?.artwork).toBeUndefined();
   });
   it("préserve les scénarios existants, bloque le double sujet et n’injecte pas leurs commentaires dans un texte libre",()=>{
     const initial=createKqSocialSnapshot(now);
@@ -53,6 +57,9 @@ describe("fil social unifié",()=>{
     const c={...base(initial),action:"fil-publish" as const,platform:"x" as const,topicId:topic.id,text:"Mon post"};
     expect(()=>applyKqSocialCommand(initial,c,now)).toThrow(/disponible/);
     expect(()=>run(initial,{...c,topicId:"not-in-catalogue"})).toThrow(/sujet a changé/);
+    expect(()=>run(initial,{...c,platform:"instagram"})).toThrow(/manque une illustration/);
+    const x = run(initial,c);
+    expect(getKqSocialFeedOutcome(x.history[0])?.textOnly).toBe(true);
     expect(initial.filSeen).toBeUndefined();
   });
 });

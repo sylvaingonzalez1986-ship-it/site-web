@@ -56,7 +56,7 @@ type BitcoinAvailability = "loading" | "enabled" | "disabled" | "error";
 
 const bitcoinAvailabilityCopy = {
   loading: "Vérification de la disponibilité de Bitcoin…",
-  enabled: "Swiss Bitcoin Pay affiche le montant en sats avant le paiement.",
+  enabled: "Le montant en sats s’affiche avant de payer avec ton portefeuille Lightning.",
   disabled: "Le paiement Bitcoin est actuellement désactivé.",
   error: "La disponibilité de Bitcoin n’a pas pu être vérifiée.",
 } satisfies Record<BitcoinAvailability, string>;

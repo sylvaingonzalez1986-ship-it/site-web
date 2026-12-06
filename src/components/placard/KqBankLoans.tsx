@@ -72,6 +72,9 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
   }, [api]);
   const amountCents = parseKqBankEuros(amount) ?? 0;
   const offer = data?.offer;
+  const fast = (offer?.termDays ?? 35) < 35 || Boolean(data?.loan?.clockCutoverAt && Date.parse(data.loan.clockCutoverAt) <= Date.parse(data.serverNow));
+  const monthLabel = fast ? "40 h réelles" : "5 jours réels";
+  const durationLabel = fast ? "11 jours et 16 h réels" : "35 jours réels";
   const validAmount = !!offer && amountCents >= offer.minCents && amountCents <= offer.maxCents;
   const terms = validAmount && offer ? getKqBankTerms(amountCents, offer.rateBps) : null;
   const installmentMinCents = terms ? Math.min(...terms.installments) : 0;
@@ -168,7 +171,7 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
             <div><dt>Intérêts fixes · {percent(offer.rateBps)}</dt><dd>{euros(terms.interestCents)}</dd></div>
             <div><dt>Total à rembourser</dt><dd>{euros(terms.totalCents)}</dd></div>
           </dl>
-          <p className={styles.installments} id="bank-installment-repayment"><strong>{KQ_BANK_INSTALLMENT_COUNT} prélèvements de {installmentMinCents === installmentMaxCents ? euros(installmentMinCents) : euros(installmentMinCents) + " à " + euros(installmentMaxCents)}</strong><span>Tous les 5 jours réels, pendant 35 jours. Premier prélèvement 5 jours après la signature.</span></p>
+          <p className={styles.installments} id="bank-installment-repayment"><strong>{KQ_BANK_INSTALLMENT_COUNT} prélèvements de {installmentMinCents === installmentMaxCents ? euros(installmentMinCents) : euros(installmentMinCents) + " à " + euros(installmentMaxCents)}</strong><span>Tous les {monthLabel}, pendant {durationLabel}. Premier prélèvement {fast ? "40 h" : "5 jours"} après la signature.</span></p>
         </> : <p className={styles.error} role="status">Saisis un montant entre {euros(offer.minCents)} et {euros(offer.maxCents)}, avec au maximum deux décimales.</p>}
         <button type="button" className={styles.primary} data-bank-review disabled={!terms || busy} onClick={() => { if (terms) review({ action: "borrow", quoteId: offer.quoteId, amountCents, expectedRateBps: offer.rateBps }); }}>Examiner le contrat</button>
         <p className={styles.hint}>Aucun prêt avant ta confirmation. Les intérêts restent dus en cas de remboursement anticipé.</p>
@@ -183,7 +186,7 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
         {terms ? <details className={styles.details} data-bank-schedule-details><summary>Répartition et échéancier <ChevronDown size={16} aria-hidden="true" /></summary>
           <KqAllocationBar label="Ce que tu rembourseras" items={[{ label: "Capital reçu", value: amountCents, displayValue: euros(amountCents), tone: "teal" }, { label: "Intérêts fixes", value: terms.interestCents, displayValue: euros(terms.interestCents), tone: "gold" }]} />
           <KqBankRepaymentChart installments={terms.installments.map(cents => ({ amountCents: cents }))} />
-          <KqHelpNote>Repères « J + » en jours de jeu : 30 jours de jeu = 5 jours réels.</KqHelpNote>
+          <KqHelpNote>Repères « J + » en jours de jeu : 30 jours de jeu = {monthLabel}.</KqHelpNote>
         </details> : null}
       </div> : <div className={styles.eligibility} data-bank-blocked-reason>
         <p className={styles.priorityLabel}>Aucun prêt disponible pour le moment</p>
@@ -200,7 +203,7 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
         <div className={styles.market}><span>{data.market.changeBps < 0 ? <TrendingDown size={20} aria-hidden="true" /> : <TrendingUp size={20} aria-hidden="true" />}<strong>{scenario.title}</strong><b>{data.market.changeBps > 0 ? "+" : ""}{(data.market.changeBps / 100).toLocaleString("fr-FR")} pt</b></span>
           <KqHelpNote>{scenario.description}</KqHelpNote><KqHelpGrid items={[
             { art: "accounts" as const, label: "Nouvelles offres · taux du marché", value: percent(data.market.rateBps), detail: `Prochain taux le ${date(data.market.expiresAt)}.` },
-            ...(loan ? [{ art: "help-plan" as const, label: "Ton taux signé", value: percent(loan.rateBps), detail: "Fixe pour ton prêt en cours." }] : offer ? [{ art: "help-plan" as const, label: "Ton offre personnelle", value: percent(offer.rateBps), detail: `Pour 35 jours réels ; valable jusqu’au ${date(offer.expiresAt)}.` }] : []),
+            ...(loan ? [{ art: "help-plan" as const, label: "Ton taux signé", value: percent(loan.rateBps), detail: "Fixe pour ton prêt en cours." }] : offer ? [{ art: "help-plan" as const, label: "Ton offre personnelle", value: percent(offer.rateBps), detail: `Pour ${durationLabel} ; valable jusqu’au ${date(offer.expiresAt)}.` }] : []),
           ]} />
         </div>
         {offer ? <div data-bank-credit-details><KqBankCreditChart reputation={data.reputation} maxCents={offer.maxCents} /></div> : <p>Ta réputation : {data.reputation.toLocaleString("fr-FR")} points.</p>}
@@ -210,8 +213,8 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
         <KqHelpDashboard><KqHelpGrid items={[
           { art: "help-accounts" as const, label: "Prêt en cours", value: "1 maximum", detail: "Monnaie de jeu uniquement." },
           { art: "help-quality" as const, label: "Accès", value: "200 points", detail: "Et 24 h après la première culture terminée." },
-          { art: "help-accounts" as const, label: "Remboursement", value: "7 prélèvements", detail: "Tous les 5 jours réels (30 jours de jeu)." },
-          { art: "help-time" as const, label: "Durée totale", value: "35 jours réels", detail: "210 jours de jeu." },
+          { art: "help-accounts" as const, label: "Remboursement", value: "7 prélèvements", detail: `Tous les ${monthLabel} (30 jours de jeu).` },
+          { art: "help-time" as const, label: "Durée totale", value: durationLabel, detail: "210 jours de jeu." },
           { art: "accounts" as const, label: "Intérêts", value: "Coût fixe total", detail: "Pas un taux annuel. Dus même en remboursement anticipé, sans frais supplémentaires." },
           { art: "help-time" as const, label: "Retards", value: "Aucun intérêt ajouté", detail: "Échéances rattrapées automatiquement pendant le jeu, dans la limite de ta trésorerie." },
         ]} /><KqBarChart title="Plafonds repères selon la réputation" items={KQ_BANK_TIERS.map(tier => ({

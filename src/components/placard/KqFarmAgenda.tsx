@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Dices, Droplets, Flower2, Leaf, Package, Snowflake, Sun, Wind, Wrench } from "lucide-react";
 import { AppDialog } from "@/components/ui/AppDialog";
 import { getKqFarmDate, KQ_MONTH_NAMES, KQ_SEASON_NAMES } from "@/lib/kanab-quest-farm-calendar";
+import { getKqCultureEventWindow } from "@/lib/kanab-quest-culture-cycle";
 import { KQ_CULTIVATION_EVENTS } from "@/lib/kanab-quest-buddie-cultivation";
 import { KQ_BUDDIES } from "@/lib/kanab-quest-game";
 import type { KqWarehouseCareSnapshot } from "@/lib/kanab-quest-warehouse-care";
@@ -29,14 +30,16 @@ function agendaEntries({ runs, preparations, care, lots, labelZone }: Props) {
     if (run.cultureCycle?.harvestedAt && run.cultureCycle.dryingReadyAt) {
       entries.push({ label: "Séchoir · " + name, kind: "drying", from: run.cultureCycle.harvestedAt, until: run.cultureCycle.dryingReadyAt });
     }
-    for (const event of run.cultureCycle?.events ?? []) {
+    const cycle = run.cultureCycle;
+    for (const [index, event] of (cycle?.events ?? []).entries()) {
       const phase = KQ_CULTIVATION_EVENTS.find(item => item.id === event.kind)!;
       const label = phase.label + " · " + name;
       if (event.status === "resolved" || event.status === "expired") {
         if (event.settledAt) entries.push({ label, kind: "dice", from: event.settledAt,
           until: new Date(Date.parse(event.settledAt) + 1).toISOString(), status: event.status === "resolved" ? "Résolu" : "Expiré" });
-      } else {
-        entries.push({ label, kind: "dice", from: event.openedAt ?? event.opensAt, until: event.closesAt,
+      } else if (cycle) {
+        const window = getKqCultureEventWindow(cycle,index);
+        entries.push({ label, kind: "dice", from: event.openedAt ?? new Date(window.opensAt).toISOString(), until: new Date(window.closesAt).toISOString(),
           status: event.status === "upcoming" ? "Prévision" : undefined });
       }
     }

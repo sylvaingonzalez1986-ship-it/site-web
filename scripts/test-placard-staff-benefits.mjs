@@ -358,6 +358,21 @@ try {
   }
   check("Evidence ledger has RLS", await scalar("SELECT relrowsecurity FROM pg_class WHERE oid='kq_staff_benefit_events'::regclass"), true);
   check("Staff commit remains server-only", await scalar("SELECT jsonb_build_array(has_function_privilege('service_role','rpc_kq_staff_commit(uuid,integer,uuid,jsonb,jsonb,integer,jsonb)','EXECUTE'),has_function_privilege('anon','rpc_kq_staff_commit(uuid,integer,uuid,jsonb,jsonb,integer,jsonb)','EXECUTE'))"), [true, false]);
+  const timing = await migration("20261205001600_kq_culture_play_windows.sql");
+  await db.exec(timing.slice(0, timing.indexOf("CREATE OR REPLACE FUNCTION")) + "COMMIT;");
+  await db.exec(await migration("20261205002000_kq_clock_admin_horizon.sql"));
+  const fastAdmin = await player(); await seed(fastAdmin); await rules(fastAdmin, { supplierDueDays: 1 });
+  const slowDue = await invoice(fastAdmin, 700, 160 / 60);
+  const closeDue = await invoice(fastAdmin, 100, 79 / 60);
+  await query("INSERT INTO kq_game_clock_policy(singleton,cutover_at) VALUES(true,now()-interval '10 minutes')");
+  await finish(fastAdmin, await task(fastAdmin, 1));
+  check("One-day horizon at ×3 pays +79 minutes but not +160 minutes", await scalar(
+    "SELECT jsonb_build_array((SELECT remaining_cents FROM kq_supplier_invoices WHERE id=$1),(SELECT remaining_cents FROM kq_supplier_invoices WHERE id=$2))",
+    [closeDue, slowDue]), [0, 700]);
+  await query("DELETE FROM kq_game_clock_policy");
+  await finish(fastAdmin, await task(fastAdmin));
+  check("With no policy the old horizon can still pay the +160-minute invoice", await scalar(
+    "SELECT remaining_cents FROM kq_supplier_invoices WHERE id=$1", [slowDue]), 0);
   console.log(JSON.stringify({ ok: true, checks: checks.length, details: checks }, null, 2));
 } catch (error) {
   console.error(JSON.stringify({ ok: false, completedChecks: checks.length, lastCheck: checks.at(-1), error: error.message, where: error.where, position: error.position, query: error.query?.slice(Math.max(0, Number(error.position ?? 1) - 180), Number(error.position ?? 1) + 250) }, null, 2));

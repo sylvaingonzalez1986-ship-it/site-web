@@ -222,3 +222,23 @@ describe("shared trim shifts in actual harvested grams", () => {
     expect(() => assign(raw([]))).toThrow(/Aucune récolte/);
   });
 });
+
+it("keeps a legacy trim shift and accelerates a new overlapping shift without minting grams", () => {
+  const snapshot = raw();
+  assign(snapshot, null, 2, "legacy");
+  advance(snapshot, .5);
+  snapshot.context.gameClockCutoverAt = hour(.5);
+  assign(snapshot, "worker", 1.5, "fast");
+  expect(snapshot.state!.tasks.map(task => task.completesAt)).toEqual([hour(2), hour(1)]);
+  const polled = structuredClone(snapshot);
+  advance(polled, .75);
+  advance(polled, 1);
+  advance(polled, 2);
+  advance(snapshot, 2);
+  expect(snapshot.context.trimLots![0].completedGrams).toBe(210);
+  expect(snapshot.context.trimLots).toEqual(polled.context.trimLots);
+  expect(snapshot.state!.tasks.map(task => task.trimGrams)).toEqual([120, 90]);
+  expect(polled.state!.tasks.map(task => task.trimGrams)).toEqual([120, 90]);
+  expect(snapshot.state!.employees[0].workDays["1"].usedHours).toBe(1.5);
+  expect(advance(snapshot, 2).effects).toEqual([]);
+});

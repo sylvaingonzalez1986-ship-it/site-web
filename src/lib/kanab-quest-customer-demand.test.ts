@@ -177,3 +177,21 @@ describe("periodic aroma demand", () => {
     }
   });
 });
+
+it("keeps request IDs and consumed capacity through the ×3 cutover", () => {
+  const hour = 3_600_000;
+  const start = 100 * PERIOD;
+  const cut = start + 36 * hour;
+  const next = cut + 12 * hour;
+  const before = createKqCustomerDemandSnapshot(cut - 1, { online: 17 }, cut);
+  const atCut = createKqCustomerDemandSnapshot(cut, { online: 17 }, cut);
+  expect(atCut.period).toBe(before.period);
+  expect(atCut.requests).toEqual(before.requests);
+  expect(atCut.requests[0].remainingUnits).toBe(283);
+  expect(Date.parse(atCut.endsAt)).toBe(next);
+  expect(atCut.upcoming).toHaveLength(0);
+  expect(createKqCustomerDemandSnapshot(next - 8 * hour, {}, cut).upcoming).toHaveLength(3);
+  const after = createKqCustomerDemandSnapshot(next, {}, cut);
+  expect(after.period).toBe(atCut.period + 1);
+  expect(Date.parse(after.endsAt) - next).toBe(24 * hour);
+});

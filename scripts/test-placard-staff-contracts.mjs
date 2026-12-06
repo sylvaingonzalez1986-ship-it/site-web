@@ -298,6 +298,31 @@ try {
   snapshot = await seed(ordinary, [noCdi]); amendment = amend(snapshot, "convert-cdi");
   await rejectUnchanged("CDI conversion respects the worker's accepted contracts", ordinary, () => commit(ordinary, snapshot, amendment.command, amendment.next));
 
+  const clockSql = await migration("20261205001600_kq_culture_play_windows.sql");
+  await db.exec(clockSql.slice(0, clockSql.indexOf("CREATE OR REPLACE FUNCTION")) + "COMMIT;");
+  await db.exec(await migration("20261205001800_kq_clock_workday.sql"));
+  await db.exec(await migration("20261205001900_kq_clock_staff_contracts.sql"));
+  const fastUser = await player(); snapshot = await read(fastUser);
+  const legacyClockHire = newContract(snapshot, employee(snapshot), "hire", "cdd");
+  check("Legacy hires still pass with migrations installed and no cutover", (await commit(fastUser, snapshot, legacyClockHire.command, legacyClockHire.next)).state.employees[0], legacyClockHire.current);
+  const cut = Date.parse(snapshot.serverNow) - 7_200_000;
+  await query("INSERT INTO kq_game_clock_policy(singleton,cutover_at) VALUES(true,$1)", [iso(cut)]);
+  const activeClock = await player(); snapshot = await read(activeClock);
+  check("Snapshot carries the actual cutover", Date.parse(snapshot.context.gameClockCutoverAt), cut);
+  const fastHire = newContract(snapshot, employee(snapshot), "hire", "cdd");
+  await rejectUnchanged("Post-cutover hire rejects a legacy 120-hour payday", activeClock, () => commit(activeClock, snapshot, fastHire.command, fastHire.next));
+  fastHire.current.nextPayrollAt = iso(Date.parse(snapshot.serverNow) + MONTH / 3);
+  fastHire.current.payrollClockCutoverAt = iso(cut);
+  const fastHired = await commit(activeClock, snapshot, fastHire.command, fastHire.next);
+  check("Post-cutover hire keeps nominal signatures and records 40-hour payday", fastHired.state.employees[0], fastHire.current);
+  check("New three-month CDD effectively ends after 120 real hours",
+    new Date(await scalar("SELECT public.kq_staff_effective_contract_end($1::jsonb)",[JSON.stringify(fastHire.current)])).toISOString(),
+    iso(Date.parse(fastHire.current.hiredAt) + MONTH));
+  const amendedFast = amend(await read(activeClock), "renew-contract", 1);
+  const fastRenewed = (await commit(activeClock, await read(activeClock), amendedFast.command, amendedFast.next)).state.employees[0];
+  check("The signed amendment chain retains the previous nominal date", fastRenewed.renewals[0].previousEndsAt, fastHire.current.endsAt);
+  check("The staff lifecycle helper is not directly exposed", await scalar("SELECT has_function_privilege('service_role','kq_staff_effective_contract_end(jsonb)','EXECUTE')"), false);
+
   console.log(`Staff contract lifecycle SQL: ${checks.length} checks passed (real staff/accounting/archive/weekly stack, owner-scoped sources and atomic CAS/replay).`);
 } catch (error) {
   console.error(error instanceof Error ? { message: error.message, stack: error.stack, position: error.position, where: error.where } : error); process.exitCode = 1;

@@ -24,7 +24,7 @@ function Identity({ author, player, subtitle, ring = false }: { author: Author; 
   return <div className={styles.identity}><Avatar author={author} player={player} ring={ring} /><div><strong>{author.name}</strong><span>{subtitle ?? author.handle}</span></div></div>;
 }
 
-function Illustration({ scenarioId, image, imageAlt, artwork, player, compact = false }: { scenarioId: string; image: Feed["image"]; imageAlt: string; artwork?: Feed["artwork"]; player: KqSocialPlayer; compact?: boolean }) {
+export function Illustration({ scenarioId, image, imageAlt, artwork, player, compact = false }: { scenarioId: string; image: Feed["image"]; imageAlt: string; artwork?: Feed["artwork"]; player: KqSocialPlayer; compact?: boolean }) {
   const placement = artwork?.playerPlacement ?? (image === "workshop" ? "left" : image === "community" ? "center" : "none");
   const showPlayer = placement !== "none" && !!player.profile;
   return <figure className={styles.illustration} data-social-illustration={image} data-social-artwork={artwork ? scenarioId : undefined} data-player-placement={placement} aria-label={artwork?.alt ?? imageAlt} role="img"><Image className={styles.sceneBackground} src={artwork?.src ?? fallbackArtwork(image)} alt="" width={1024} height={1024} sizes={compact ? "(max-width: 520px) 75vw, 320px" : "(max-width: 760px) 100vw, 600px"} />{showPlayer && player.profile ? <span className={styles.sceneFigure} data-social-player-scene={image} data-social-player-artwork={scenarioId} aria-hidden="true"><span className={styles.figureFallback}><UserRound size={28} strokeWidth={1.7} /><span>Ton avatar</span></span><ChanvrierAvatar profile={player.profile} view="full" className={styles.playerFigure} /></span> : null}</figure>;
@@ -48,13 +48,13 @@ function Discussion({ thread, platform, player, choosing = false }: { thread: Kq
   </article>;
 }
 
-export function KqSocialFeed({ platform, scenarioId, media, player, children }: { platform: KqSocialPlatform; scenarioId: string; media: ComposerMedia; player: KqSocialPlayer; children: ReactNode }) {
+export function KqSocialFeed({ platform, scenarioId, media, player, children, textOnly = false }: { textOnly?: boolean; platform: KqSocialPlatform; scenarioId: string; media: ComposerMedia; player: KqSocialPlayer; children: ReactNode }) {
   return <div className={styles.feed} data-social-feed={platform} data-social-composer={scenarioId}>
     <header className={styles.appHeader}><span className={styles.wordmark}>{platform === "instagram" ? "Instagram" : "𝕏"}</span><div><strong>{media.thread ? "Sous ta publication" : "Nouvelle publication"}</strong><span>Kanab Quest · simulation</span></div></header>
     {media.thread ? <Discussion thread={media.thread} platform={platform} player={player} choosing /> : <div className={styles.originalPost} aria-label="Préparer ta publication">
       <header className={styles.postHeader}><Identity author={player} player={player} ring={platform === "instagram"} /><span className={styles.draftBadge}>Brouillon</span></header>
-      <div className={styles.composerMedia} data-social-composer-media data-social-attachment={platform === "x" ? true : undefined}><Illustration scenarioId={scenarioId} image={media.image} imageAlt={media.imageAlt} artwork={media.artwork} player={player} compact={platform === "x"} /></div>
-      <p className={styles.mediaNote}>La situation que tu vas raconter.</p>
+      {!textOnly ? <><div className={styles.composerMedia} data-social-composer-media data-social-attachment={platform === "x" ? true : undefined}><Illustration scenarioId={scenarioId} image={media.image} imageAlt={media.imageAlt} artwork={media.artwork} player={player} compact={platform === "x"} /></div>
+      <p className={styles.mediaNote}>La situation que tu vas raconter.</p></> : null}
     </div>}
     <div className={styles.drafts}><header className={styles.draftsHeading}><span className={styles.pencilMark} aria-hidden="true"><Send size={18} /></span><div><h5>{media.thread ? "Tu réagis comment ?" : "Choisis ton message."}</h5><p>{media.thread ? "Réponds sous ton post ou laisse le commentaire sans réponse." : "Une seule publication fera avancer l’histoire."}</p></div></header>{children}</div>
   </div>;
@@ -84,6 +84,6 @@ export function KqSocialPublishedPost({ entry, player, children }: { entry: KqSo
   }
   return <div className={`${styles.feed} ${styles.published}`} data-social-feed={entry.platform} data-social-published={entry.id}>
     <header className={styles.publishedHeading}><span>Ta publication enregistrée</span><small>Kanab Quest · simulation</small></header>
-    <article className={styles.originalPost}><header className={styles.postHeader}><Identity author={publication.author} player={player} ring={entry.platform === "instagram"} /><Send size={17} aria-hidden="true" /></header>{entry.platform === "instagram" ? <Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /> : null}<div className={styles.postBody}><p className={styles.caption}>{publication.text}</p>{entry.platform === "x" ? <div className={styles.attachment} data-social-attachment><Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /></div> : null}<PostGlyphs platform={entry.platform} /></div><Comments comments={publication.comments} platform={entry.platform} player={player} />{children}</article>
+    <article className={styles.originalPost}><header className={styles.postHeader}><Identity author={publication.author} player={player} ring={entry.platform === "instagram"} /><Send size={17} aria-hidden="true" /></header>{!publication.textOnly && entry.platform === "instagram" ? <Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /> : null}<div className={styles.postBody}><p className={styles.caption}>{publication.text}</p>{!publication.textOnly && entry.platform === "x" ? <div className={styles.attachment} data-social-attachment><Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /></div> : null}<PostGlyphs platform={entry.platform} /></div><Comments comments={publication.comments} platform={entry.platform} player={player} />{children}</article>
   </div>;
 }

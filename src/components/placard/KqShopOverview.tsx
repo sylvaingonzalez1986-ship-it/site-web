@@ -127,7 +127,7 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
         ]} />{!online ? <p>Stock conditionné indisponible.</p> : null}<button type="button" className={styles.textButton} onClick={onPrepareStock}>Préparer ou vendre un lot<ArrowRight size={15} aria-hidden="true" /></button></div>
       </details> : <details className={styles.analysis}><summary>Comment faire ma première vente ?</summary><KqHelpSteps steps={[
   { art: "help-culture" as const, label: "Terminer une culture" },
-  { art: "help-time" as const, label: "Affiner pendant 6 heures", detail: <>Mes récoltes → Stockage &amp; affinage. {api.isTutorial ? "Utilise l’horloge fictive de l’essai." : "Heures réelles, même hors connexion."}</> },
+  { art: "help-time" as const, label: "Attendre la fin de l’affinage", detail: <>Mes récoltes → Stockage &amp; affinage. {api.isTutorial ? "Utilise l’horloge fictive de l’essai." : "Heures réelles, même hors connexion."}</> },
   { art: "collection" as const, label: "Présenter la Fleur au jury", detail: "Le verdict ouvre la vente ; le stock récolté est conservé." },
   { art: "commerce" as const, label: "Commerce → Vendre", detail: "Lot et produit, puis paiement immédiat ou vente en ligne." },
 ]} /></details>}

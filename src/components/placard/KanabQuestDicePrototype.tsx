@@ -2918,7 +2918,7 @@ function KqGameSession({
         {showOnboarding ? <div className={styles.onboardingBackdrop} role="presentation" onClick={closeOnboarding}><section className={styles.onboarding} role="dialog" aria-modal="true" aria-labelledby="kq-guide-title" aria-describedby="kq-guide-intro" onClick={(event) => event.stopPropagation()}><button type="button" className={styles.onboardingClose} aria-label="Fermer les règles" onClick={closeOnboarding}><X /></button><h2 id="kq-guide-title">Cultive. Transforme. Réinvestis.</h2><p id="kq-guide-intro" className={styles.onboardingIntro}>Tes choix de culture fabriquent une récolte unique. Sa qualité ouvre de meilleurs débouchés, finance ton atelier et construit ta réputation.</p><div className={styles.onboardingSteps}>
           <article><ShoppingBag /><b>1. Prépare ton atelier</b><p>Tout pousse sur sol vivant. Choisis ton Buddie et tes cartes <strong>Botte du Chanvrier</strong>. Les équipements durables déjà achetés renforcent chaque nouvelle partie.</p></article>
           <article><Dices /><b>2. Passe les 6 étapes</b><p>Lance les dés, réponds aux situations et dépense tes cartes au bon moment. Protège à la fois la <strong>qualité</strong> et la quantité récoltée.</p></article>
-          <article><Layers3 /><b>3. Range et affine ta récolte</b><p>Choisis les contenants de chaque lot, en gardant les variétés séparées. Les 6 heures réelles d’affinage commencent à la récolte ; tes équipements protègent les fleurs pendant cette attente.</p></article>
+          <article><Layers3 /><b>3. Range et affine ta récolte</b><p>Choisis les contenants de chaque lot, en gardant les variétés séparées. L’affinage commence à la récolte et avance hors connexion. Tes équipements protègent les fleurs pendant cette attente.</p></article>
           <article><Scale /><b>4. Affronte le jury</b><p>Une fois l’affinage terminé, le jury note la Fleur d’Arène et la consomme. Le stock récolté est conservé. La note détermine sa valeur brute et les transformations accessibles.</p></article>
           <article><Flame /><b>5. Choisis ton débouché</b><p>Après le verdict, vends le lot brut, transforme-le en hash ou rosin, ou valorise-le en biomasse. L’affinage déjà accompli reste acquis.</p></article>
           <article><Trophy /><b>6. Réinvestis intelligemment</b><p>Utilise ton argent pour améliorer tente, lumière et machines. La qualité vendue augmente aussi ta <strong>réputation</strong> et départage le classement.</p></article>
@@ -2968,8 +2968,8 @@ function KqGameSession({
               </details> : null}
               <p>Sol vivant inclus. <strong>Aucune carte consommée au départ.</strong></p>
               {playerPresentation ? <p data-culture-timing>{practiceSession
-                ? "Dans ta partie personnelle : 6 heures réelles d’affinage après la récolte, avant le jury et la vente."
-                : "Après la récolte : 6 heures réelles d’affinage avant le jury et la vente, même hors connexion."}</p> : null}
+                ? "Dans ta partie personnelle, la date de fin d’affinage est indiquée sur ton lot."
+                : "Après la récolte, l’affinage avance même hors connexion. La date de fin est indiquée sur ton lot."}</p> : null}
               <details data-culture-launch-cards><summary>Cartes et déroulement</summary><KqHelpDashboard>
                 <KqHelpGrid art="collection" items={[
                   { label: "Dans ton deck", value: `${selectedCards.length} cartes choisies`, detail: "Disponibles pendant la culture." },

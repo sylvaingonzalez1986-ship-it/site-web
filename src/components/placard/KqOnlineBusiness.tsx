@@ -130,17 +130,17 @@ export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onPrepare
 
     <section hidden={view !== "site"} aria-label="Site internet et abonnement">
       {hostingApplies ? site.active ? <details className={styles.hosting} data-online-hosting="active">
-        <summary><span><strong>Hébergement actuel · {hostingPrice}</strong><small>Tous les 5 jours réels · reconduction {site.renew ? "activée" : "désactivée"}</small><small>{hostingDate ? `${site.renew ? "Prochaine échéance" : "Payé jusqu’au"} : ${hostingDate}` : "Échéance à confirmer"}</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
+        <summary><span><strong>Hébergement actuel · {hostingPrice}</strong><small>Tous les 30 jours de jeu · reconduction {site.renew ? "activée" : "désactivée"}</small><small>{hostingDate ? `${site.renew ? "Prochaine échéance" : "Payé jusqu’au"} : ${hostingDate}` : "Échéance à confirmer"}</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
         <div className={styles.hostingBody}>
           <p>{site.renew ? "Le tarif sera prélevé à l’échéance si ta trésorerie suffit. Sinon, les ventes en ligne seront suspendues." : "La boutique reste ouverte jusqu’à la fin de la période payée. Les ventes en ligne seront ensuite suspendues."}</p>
-          <button type="button" className={styles.secondary} disabled={busy || (hostingCents === null && !site.renew)} data-online-renewal onClick={() => onAsk(site.renew ? "Arrêter la reconduction" : "Activer la reconduction", site.renew ? "La période déjà payée est conservée. Aucun renouvellement ne sera facturé à son terme ; les ventes en ligne seront alors suspendues." : `${hostingPrice} seront prélevés tous les 5 jours réels à partir de la prochaine échéance si les fonds suffisent. Aucun débit immédiat.`, { action: "shop-renewal", enabled: !site.renew }, 0)}>{site.renew ? "Arrêter la reconduction" : "Activer la reconduction"}</button>
+          <button type="button" className={styles.secondary} disabled={busy || (hostingCents === null && !site.renew)} data-online-renewal onClick={() => onAsk(site.renew ? "Arrêter la reconduction" : "Activer la reconduction", site.renew ? "La période déjà payée est conservée. Aucun renouvellement ne sera facturé à son terme ; les ventes en ligne seront alors suspendues." : `${hostingPrice} seront prélevés tous les 30 jours de jeu à partir de la prochaine échéance si les fonds suffisent. Aucun débit immédiat.`, { action: "shop-renewal", enabled: !site.renew }, 0)}>{site.renew ? "Arrêter la reconduction" : "Activer la reconduction"}</button>
         </div>
       </details> : <section className={styles.hostingSuspended} data-online-hosting="suspended" aria-label="Hébergement suspendu">
         <div><h3>Hébergement suspendu</h3><p>Les ventes en ligne sont en pause.</p></div>
-        <strong>{hostingPrice}<small>pour 5 jours réels</small></strong>
+        <strong>{hostingPrice}<small>pour 30 jours de jeu</small></strong>
         <button type="button" className={styles.primary} disabled={busy || !canReactivate} data-online-reactivate onClick={() => {
           if (busy || !canReactivate || hostingCents === null) return;
-          onAsk("Réactiver la boutique", `${hostingPrice} pour 5 jours réels, soit 30 jours de jeu. Les paquets encore en vente pourront retrouver leurs clients. La reconduction automatique reste ${site.renew ? "activée" : "désactivée"}.`, { action: "renew-shop" }, hostingCents);
+          onAsk("Réactiver la boutique", `${hostingPrice} pour 30 jours de jeu. Les paquets encore en vente pourront retrouver leurs clients. La reconduction automatique reste ${site.renew ? "activée" : "désactivée"}.`, { action: "renew-shop" }, hostingCents);
         }}>Réactiver · {hostingPrice}</button>
         {!canReactivate ? <p className={styles.hostingWarning}>{hostingCents === null || !cashKnown ? "Actualise les données pour vérifier le tarif et ta trésorerie." : `Il manque ${formatKqCash(hostingCents - data.cashCents)} dans ta trésorerie.`}</p> : null}
       </section> : null}

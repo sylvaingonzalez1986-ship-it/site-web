@@ -34,6 +34,8 @@ export type KqStaffEmployee = KqStaffCandidate & {
   convertedToCdiAt?: string;
   reason: "permanent" | "replacement" | "temporary-increase" | "harvest";
   status: "active" | "ended"; nextPayrollAt: string; paidUntil: string;
+  /** Cutover used to derive the next unpaid real date; protects replays from a second rescale. */
+  payrollClockCutoverAt?: string;
   grossEarnedCents: number; overtimeGrossCents: number; finalPaid: boolean;
   workDays: Record<string, { usedHours: number; extraHours: number }>;
   leave: Array<{ id: string; startDay: number; endDay: number; days: number }>;
@@ -111,6 +113,8 @@ export type KqStaffState = {
   dayPlanVersion?: number;
 };
 export type KqStaffContext = {
+  /** Server-owned cutover; absent keeps the historical calendar. */
+  gameClockCutoverAt?: string;
   businessStartedAt: string; reputation: number; instagramFollowers: number; shopPartners: number;
   activeRuns: Array<{ id: string; name: string; startedAt?: string }>;
   processingBatches: Array<{ id: string; flowerId: string; name: string; startedAt: string; readyAt: string }>;

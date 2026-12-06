@@ -1,3 +1,4 @@
+import { KQ_GAME_CLOCK_ACCELERATION } from "./kanab-quest-game-clock";
 import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
 import { KQ_STAFF_MAX_TRIM_RATE } from "./kanab-quest-staff-trim";
 import type { KqStaffEffect, KqStaffRawSnapshot, KqStaffState, KqStaffTask, KqStaffTrimLot } from "./kanab-quest-staff-types";
@@ -46,8 +47,13 @@ export function advanceKqSharedTrim(state: KqStaffState, raw: KqStaffRawSnapshot
       throw new Error("Réservation de trim incompatible. Actualise l’Atelier.");
     }
   }
+  const cutover = Date.parse(raw.context.gameClockCutoverAt ?? "");
+  const timeRate = (task: KqStaffTask, at: number) => {
+    const signedLegacy = Date.parse(task.completesAt) === Date.parse(task.startedAt) + task.hours * HOUR_MS;
+    return task.trimRateGramsPerHour! * (!signedLegacy && at >= cutover ? KQ_GAME_CLOCK_ACCELERATION : 1);
+  };
   const start = Math.min(...shifts.map(progressAt));
-  const boundaries = [...new Set([start, now, ...shifts.flatMap(task => [progressAt(task), Date.parse(task.startedAt), Date.parse(task.completesAt)]), ...lots.map(availableAt)])]
+  const boundaries = [...new Set([start, now, cutover, ...shifts.flatMap(task => [progressAt(task), Date.parse(task.startedAt), Date.parse(task.completesAt)]), ...lots.map(availableAt)])]
     .filter(time => time >= start && time <= now).sort((a, b) => a - b);
   const credits = new Map<string, TrimEffect>();
   for (let index = 0; index < boundaries.length - 1; index++) {
@@ -65,14 +71,14 @@ export function advanceKqSharedTrim(state: KqStaffState, raw: KqStaffRawSnapshot
       }
       if (!groups.size) break;
       const duration = Math.min(end - time - elapsed, ...Array.from(groups, ([lot, workers]) =>
-        (lot.totalGrams - lot.completedGrams) * HOUR_MS / workers.reduce((sum, task) => sum + task.trimRateGramsPerHour!, 0)));
+        (lot.totalGrams - lot.completedGrams) * HOUR_MS / workers.reduce((sum, task) => sum + timeRate(task, time), 0)));
       // Use relative time: adding a sub-millisecond final fragment to an epoch
       // timestamp can round back to the same timestamp and strand the harvest.
       if (duration <= 0 || elapsed + duration === elapsed) break;
       for (const [lot, workers] of groups) {
         const remaining = Math.round((lot.totalGrams - lot.completedGrams) * MICROS);
         const allocations = workers.map(task => {
-          const exact = task.trimRateGramsPerHour! * duration / HOUR_MS * MICROS;
+          const exact = timeRate(task, time) * duration / HOUR_MS * MICROS;
           return { task, exact, units: Math.floor(exact) };
         });
         const total = Math.min(remaining, Math.round(allocations.reduce((sum, row) => sum + row.exact, 0)));

@@ -3,7 +3,8 @@
 import { useId, useState } from "react";
 import { ArrowRight, CalendarDays, Check, Clock3, Hand, Hourglass, PackageOpen, Scissors, Sprout, Store, PanelsTopLeft } from "lucide-react";
 import { getKqStaffCapacity, getKqStaffLevel } from "@/lib/kanab-quest-staff";
-import { KQ_PRODUCTION_DEMAND_GRAMS_PER_DAY, KQ_PRODUCTION_DRYING_MS } from "@/lib/kanab-quest-staff-production";
+import { kqGameElapsedMs } from "@/lib/kanab-quest-game-clock";
+import { getKqProductionDryingReadyMs, KQ_PRODUCTION_DEMAND_GRAMS_PER_DAY, KQ_PRODUCTION_DRYING_MS } from "@/lib/kanab-quest-staff-production";
 import type { KqProductionLot, KqProductionStep } from "@/lib/kanab-quest-staff-production-types";
 import type { KqStaffEmployee, KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
 import { KqPrintedArt } from "./KqPrintedArt";
@@ -45,6 +46,7 @@ export function KqStaffProductionFlow({ snapshot, disabled, employeeId, onEmploy
   const hashRoute = production?.settings.route === "dry-sift";
   const unused = selected === "processing" && !hashRoute;
   const now = Date.parse(snapshot.serverNow);
+  const cutover = snapshot.context.gameClockCutoverAt ? Date.parse(snapshot.context.gameClockCutoverAt) : undefined;
   const demand = production?.demand.day === snapshot.calendar.day ? production.demand.reservedGrams : 0;
   const action = selected === "drying" ? "Organiser le trim" : `Préparer ${selected === "ready" ? "une vente" : `un créneau ${station.name}`}`;
 
@@ -78,19 +80,20 @@ export function KqStaffProductionFlow({ snapshot, disabled, employeeId, onEmploy
       {lots.length ? <div className={styles.lots}>{lots.map(lot => {
         const job = production!.jobs.find(item => item.lotId === lot.id);
         const worker = job ? snapshot.state.employees.find(employee => employee.id === job.employeeId) : null;
-        const waiting = (lot.stage === "culture" || lot.stage === "drying") && Date.parse(lot.readyAt) > now;
+        const readyAt = getKqProductionDryingReadyMs(lot, cutover);
+        const waiting = (lot.stage === "culture" || lot.stage === "drying") && readyAt > now;
         const skill = selected === "culture" ? "culture" : selected === "ready" ? "sales" : "processing";
         return <article key={lot.id} className={styles.lot} data-production-lot={lot.id}>
           <div className={styles.lotHeading}><h4>Lot {lot.id.split("-").at(-1)}</h4><strong>{lot.stage === "culture" ? `${n(lot.potentialGrams)} g réservés` : `${n(lot.grams)} g ${lot.stage === "ready" && lot.route === "dry-sift" ? "de hash" : "de fleurs"}`}</strong></div>
           {lot.stage === "culture" ? <KqProgressMeter label={`Gestes de culture · ${lot.cultureStage} / 3 jalons terminés`} value={lot.cultureHours} max={3 * (production!.facility?.areaM2 ?? 0)} valueLabel={`${n(lot.cultureHours)} / ${n(3 * (production!.facility?.areaM2 ?? 0))} h confirmées`} />
-            : lot.stage === "drying" ? <KqProgressMeter label="Maturation passive" value={Math.max(0, Math.min(KQ_PRODUCTION_DRYING_MS, now - (Date.parse(lot.readyAt) - KQ_PRODUCTION_DRYING_MS)))} max={KQ_PRODUCTION_DRYING_MS} valueLabel={waiting ? `Prête le ${date(lot.readyAt)}` : "Échéance atteinte · actualisation nécessaire"} />
+            : lot.stage === "drying" ? <KqProgressMeter label="Maturation passive" value={Math.max(0, Math.min(KQ_PRODUCTION_DRYING_MS, kqGameElapsedMs(Date.parse(lot.readyAt) - KQ_PRODUCTION_DRYING_MS, now, cutover)))} max={KQ_PRODUCTION_DRYING_MS} valueLabel={waiting ? `Prête le ${date(new Date(readyAt).toISOString())}` : "Échéance atteinte · actualisation nécessaire"} />
               : lot.stage === "trim" || lot.stage === "processing" ? <KqProgressMeter label={lot.stage === "trim" ? "Fleurs trimées" : "Fleurs tamisées"} value={(lot.stage === "trim" ? lot.grams : lot.equivalentGrams) - lot.remainingWork} max={lot.stage === "trim" ? lot.grams : lot.equivalentGrams}
                 valueLabel={`${n((lot.stage === "trim" ? lot.grams : lot.equivalentGrams) - lot.remainingWork)} / ${n(lot.stage === "trim" ? lot.grams : lot.equivalentGrams)} g confirmés`} /> : null}
           {lot.stage !== "culture" ? <p className={styles.quality}>Qualité {lot.stage === "trim" || lot.stage === "processing" ? "actuelle" : "commerciale"} : <strong>{n(lot.quality)} / 100</strong></p> : <p className={styles.quality}>Récolte et qualité encore inconnues.</p>}
           {job ? <div className={styles.worker} data-production-job={job.id}>
             {worker ? <span className={styles.portrait}><KqStaffPortrait person={worker} /></span> : <Hand size={24} aria-hidden="true" />}
             <span><strong>{worker?.name ?? "Employé"} · niv. {job.skillLevel}</strong><small>{skill === "culture" ? "Culture" : skill === "sales" ? "Vente" : "Transformation"} · fin du geste le {date(job.completesAt)}</small><small>Le geste en cours sera compté à sa fin.</small></span>
-          </div> : <p className={styles.waiting}><Clock3 size={17} aria-hidden="true" />{waiting ? `Attente jusqu’au ${date(lot.readyAt)} · heure réelle` : "En attente d’un créneau compatible"}</p>}
+          </div> : <p className={styles.waiting}><Clock3 size={17} aria-hidden="true" />{waiting ? `Attente jusqu’au ${date(new Date(readyAt).toISOString())} · heure réelle` : "En attente d’un créneau compatible"}</p>}
         </article>;
       })}</div> : !unused ? <p className={styles.empty}>{!production ? "Configure une zone dédiée pour engager le premier cycle." : selected === "culture" ? "Aucun lot en culture. Un créneau Culture ou Chaîne complète peut lancer un cycle si les règles et l’espace le permettent." : "Aucun lot à cette étape pour le moment."}</p> : null}
       {!unused && production?.facility ? <div className={styles.assignment}>

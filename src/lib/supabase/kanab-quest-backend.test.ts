@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 // This suite exercises run/commerce operations after the culture clock has settled.
 vi.mock("./kanab-quest-culture-cycle-backend", () => ({
+  readKqGameClockCutover: vi.fn().mockResolvedValue(null),
   settleKqCultureCycles: vi.fn(async () => ({
     serverNow: "2026-10-13T12:00:00.000Z",
     businessStartedAt: null,
@@ -476,9 +477,9 @@ describe("ten-card hands through server run actions", () => {
       eq: vi.fn().mockReturnThis(),
       maybeSingle: vi.fn().mockResolvedValue({ data: { state, status: "active", updated_at: updatedAt }, error: null }),
     }));
-    database.rpc.mockImplementation(async (_name: string, args: { p_next_state: KqGameState }) => ({
-      data: { state: args.p_next_state, flower: null }, error: null,
-    }));
+    database.rpc.mockImplementation(async (name: string, args: { p_next_state: KqGameState }) => name === "rpc_kq_culture_cycle_clock"
+      ? { data: { serverNow: updatedAt, businessStartedAt: null, pending: [] }, error: null }
+      : { data: { state: args.p_next_state, flower: null }, error: null });
   };
 
   beforeEach(() => vi.clearAllMocks());
@@ -520,7 +521,7 @@ describe("ten-card hands through server run actions", () => {
     const before = structuredClone(state);
     persisted(state);
     await expect(applyKqPlayerRunAction(owner, runId, "redraw")).rejects.toThrow("pas disponible");
-    expect(database.rpc).not.toHaveBeenCalled();
+    expect(database.rpc.mock.calls.map(([name]) => name)).toEqual([]);
     expect(state).toEqual(before);
     expect(state.handRedrawsUsed).toBe(0);
   });

@@ -5,7 +5,17 @@ import { encodeKqSave, parseKqGameSave } from "@/lib/kanab-quest-persistence";
 import { createSupabaseServiceClient } from "./admin";
 
 type PendingRun = { id: string; state: unknown; startedAt: string; updatedAt: string };
-type CycleClock = { serverNow: string; businessStartedAt: string | null; pending: PendingRun[] };
+type CycleClock = { cutoverAt?: string | null; serverNow: string; businessStartedAt: string | null; pending: PendingRun[] };
+
+export async function readKqGameClockCutover() {
+  const result = await createSupabaseServiceClient().rpc("rpc_kq_game_clock_cutover");
+  if (result.error) {
+    if (result.error.code === "PGRST202" || result.error.code === "42883") return undefined;
+    throw new Error(`[supabase:kq-game-clock] ${result.error.message}`);
+  }
+  const at = Date.parse(typeof result.data === "string" ? result.data : "");
+  return Number.isFinite(at) ? at : undefined;
+}
 
 export async function settleKqCultureCycles(ownerId: string): Promise<Omit<CycleClock, "pending">> {
   const supabase = createSupabaseServiceClient();
@@ -28,8 +38,10 @@ export async function settleKqCultureCycles(ownerId: string): Promise<Omit<Cycle
         const state = parseKqGameSave(encodeKqSave(run.state));
         if (!state) throw new Error("[supabase:kq-culture-clock] État de culture invalide.");
         const next = !state.cultureCycle && clock.businessStartedAt
-          ? migrateKqCultureCycle(state, clock.businessStartedAt, run.startedAt, now) : state;
-        const boundary = next !== state ? { kind: "initialize", at: clock.serverNow, index: 0, state: next }
+          ? migrateKqCultureCycle(state, clock.businessStartedAt, run.startedAt, now, clock.cutoverAt ? Date.parse(clock.cutoverAt) : undefined) : state;
+        const retime = state.cultureCycle && !state.cultureCycle.spedUpAt && clock.cutoverAt && Date.parse(clock.cutoverAt) <= now;
+        const boundary = retime ? { kind: "retime", at: clock.cutoverAt!, index: 0, state }
+          : next !== state ? { kind: "initialize", at: clock.serverNow, index: 0, state: next }
           : getKqCultureCycleBoundary(state, now);
         if (!boundary) { runs.delete(run.id); return []; }
         return [{ run, boundary }];

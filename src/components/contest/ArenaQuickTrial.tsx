@@ -68,7 +68,7 @@ export function ArenaQuickTrial({ onClose, onOpenQuarter, onContinueLearning, on
           <div><dt>Stock fictif restant</dt><dd>{grams(remaining)}</dd></div>
         </dl>
         <p><strong>Rien n’est transféré à ta partie :</strong> récolte, contenants prêtés, cartes utilisées et recette restent dans cet essai.</p>
-        <p>Dans ta vraie partie, l’affinage dure <strong>6 heures réelles après la récolte, avant le jury</strong>. L’horloge accélérée appartient uniquement à l’essai.</p>
+        <p>Dans ta partie, <strong>la date de fin d’affinage est indiquée sur le lot</strong>. Dans cet essai, tu peux avancer l’horloge.</p>
         {!complete ? <p>Reprise : {stepLabel}. {warning ? 'La sauvegarde de cette progression n’est pas garantie.' : 'Ta progression est enregistrée pour ce compte, dans ce navigateur.'}</p> : <p>Le Quartier te montrera ton propre inventaire et ta prochaine action. La Relève reste disponible pour apprendre les autres systèmes.</p>}
         <div className={styles.actions}>
           {!complete ? <button type="button" className={styles.primary} data-quick-resume onClick={() => setExit(false)}>Reprendre mon essai</button> : null}
@@ -107,7 +107,7 @@ export function ArenaQuickTrial({ onClose, onOpenQuarter, onContinueLearning, on
         {state.step === 'curing' ? <section>
           <p><Check size={18} aria-hidden="true" /> <strong>{grams((projection?.capacity?.protectedUnits ?? 0) / 10)} rangés</strong> dans {state.storage?.capacity?.allocations[0].quantity} × {getKqStorageContainer(state.storage!.capacity!.allocations[0].containerCode)?.name}.</p>
           <KqProgressMeter label="Affinage avant le jury" value={0} max={6} valueLabel="6 heures restantes" />
-          <p>Le lot est protégé : tu peux attendre sans intervenir. Dans ta partie, cette attente dure <strong>6 heures réelles après la récolte</strong>.</p>
+          <p>Le lot est protégé : tu peux attendre sans intervenir. Dans ta partie, <strong>la date de fin est indiquée sur ton lot</strong>.</p>
           <p>Pour apprendre la suite maintenant, fais avancer uniquement l’horloge fictive.</p>
           <button type="button" className={styles.primary} data-quick-action="mature" onClick={() => play({ type: 'mature' })}>Avancer les 6 heures fictives</button>
         </section> : null}

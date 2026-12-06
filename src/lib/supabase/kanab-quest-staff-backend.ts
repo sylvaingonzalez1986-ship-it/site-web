@@ -68,6 +68,7 @@ function snapshot(value: unknown): KqStaffRawSnapshot {
   const raw = value as KqStaffRawSnapshot;
   if (!Number.isSafeInteger(raw.revision) || raw.revision < 0 || !Number.isSafeInteger(raw.cashCents) || raw.cashCents < 0
     || !Number.isFinite(Date.parse(raw.serverNow)) || !raw.context || !Number.isFinite(Date.parse(raw.context.businessStartedAt))
+    || raw.context.gameClockCutoverAt !== undefined && (typeof raw.context.gameClockCutoverAt !== "string" || !Number.isFinite(Date.parse(raw.context.gameClockCutoverAt)))
     || !Array.isArray(raw.context.activeRuns) || !Array.isArray(raw.context.processingBatches) || !Array.isArray(raw.context.supplierInvoices)
     || ![raw.context.reputation, raw.context.instagramFollowers, raw.context.shopPartners].every(Number.isFinite)
     || raw.state !== null && !isKqStaffState(raw.state)

@@ -1,3 +1,4 @@
+import { kqGameDeadlineMs, kqGameElapsedMs } from "./kanab-quest-game-clock";
 import { calculateKqMarketReputation, getKqMarketReputationRule, type KqMarketQuote, type KqMarketRouteCode } from "./kanab-quest-market";
 import { getKqMarketReputationProgress } from "./kanab-quest-market-demand";
 import { getChanvrierSalesMultiplier, type ChanvrierStrength } from "./arena-chanvrier";
@@ -49,6 +50,7 @@ export type KqCommerceDemand = {
   onlineCapacityMultiplier?: number;
 };
 export type KqCommerceState = {
+  gameClockCutoverAt?: string;
   processingWorkVersion?: 1;
   processingJobs?: KqProcessingJob[];
   customerDemand?: KqCustomerDemandSnapshot;
@@ -175,7 +177,7 @@ export function quoteKqCommerce(state: KqCommerceState, stock: KqCommerceStock, 
   if (channel === "online" && !state.computerOwned) reason = "Achète un ordinateur dans la boutique pour vendre en ligne.";
   else if (channel === "online" && state.business) {
     if (!state.business.shop.createdAt) reason = "Économise 1 000 € et crée ton shop pour vendre en ligne.";
-    else if (!isKqShopActive(state.business, nowMs)) reason = "Réactive ton site : 100 € pour 30 jours de jeu (5 jours réels).";
+    else if (!isKqShopActive(state.business, nowMs)) reason = "Réactive ton site : 100 € pour 30 jours de jeu.";
   } else if (channel === "online" && !campaign?.internetPaid) reason = "Crée ton shop pour vendre en ligne.";
   if (channel === "online" && (salvage || commercialQuality < getKqCommerceMinimumQuality(stock.route, "online")!)) reason = "Qualité insuffisante pour la vente directe. Le grossiste reprend ce lot.";
   if (channel === "cbd-shop" && (salvage || commercialQuality < getKqCommerceMinimumQuality(stock.route, "cbd-shop")!)) reason = "La boutique refuse cette qualité. Le grossiste reste disponible.";
@@ -258,7 +260,12 @@ export function getKqCommerceReplenishment(state: KqCommerceState, channel: KqSa
   if (!state.demand || channel === "wholesale") return null;
   const at = Date.parse(state.demand.updatedAt);
   const now = Math.max(at, nowMs ?? Date.parse(state.demand.serverNow));
-  const durationMs = KQ_DEMAND_REFILL_MS[channel];
+  const nominalMs = KQ_DEMAND_REFILL_MS[channel];
+  const clock = state.gameClockCutoverAt ? Date.parse(state.gameClockCutoverAt) : NaN;
+  const cutover = Number.isFinite(clock) ? clock : undefined;
+  const elapsed = (from: number, to: number) => Number.isFinite(from) && Number.isFinite(to) ? kqGameElapsedMs(from, to, cutover) : 0;
+  const wait = (from: number, gameMs: number) => kqGameDeadlineMs(from, gameMs, cutover) - from;
+  const durationMs = wait(now, nominalMs);
   if (channel === "online" && state.business) {
     const multiplier = getKqAdvertisingMultiplier(state.business, now);
     const ad = state.business.advertising;
@@ -266,15 +273,15 @@ export function getKqCommerceReplenishment(state: KqCommerceState, channel: KqSa
       ? Math.min(Date.parse(ad.endsAt), Date.parse(state.business.shop.paidUntil ?? "")) : at;
     const boostStart = ad ? Math.max(at, Date.parse(ad.startedAt)) : at;
     const extraRate = ad && state.business.shop.active ? ad.boostPercent / 100 : 0;
-    const boostedElapsed = Math.max(0, Math.min(now, boostEnd) - boostStart);
-    const remainingDebt = Math.max(0, state.demand.onlineDebt - (now - at + boostedElapsed * extraRate) / durationMs);
+    const boostedElapsed = elapsed(boostStart, Math.min(now, boostEnd));
+    const remainingDebt = Math.max(0, state.demand.onlineDebt - (elapsed(at, now) + boostedElapsed * extraRate) / nominalMs);
     const boostedTimeLeft = multiplier > 1 ? Math.max(0, boostEnd - now) : 0;
-    const boostedRecovery = boostedTimeLeft * multiplier / durationMs;
-    const remainingMs = remainingDebt <= boostedRecovery ? remainingDebt * durationMs / multiplier
-      : boostedTimeLeft + (remainingDebt - boostedRecovery) * durationMs;
+    const boostedRecovery = elapsed(now, now + boostedTimeLeft) * multiplier / nominalMs;
+    const remainingMs = remainingDebt <= boostedRecovery ? wait(now, remainingDebt * nominalMs / multiplier)
+      : boostedTimeLeft + wait(now + boostedTimeLeft, (remainingDebt - boostedRecovery) * nominalMs);
     return { availableFraction: clamp(1 - remainingDebt / multiplier, 0, 1), remainingMs, durationMs };
   }
   const initialDebt = clamp(channel === "online" ? state.demand.onlineDebt : state.demand.shopDebt, 0, 1);
-  const remainingMs = Math.max(0, initialDebt * durationMs - (now - at));
-  return { availableFraction: clamp(1 - remainingMs / durationMs, 0, 1), remainingMs, durationMs };
+  const remainingGameMs = Math.max(0, initialDebt * nominalMs - elapsed(at, now));
+  return { availableFraction: clamp(1 - remainingGameMs / nominalMs, 0, 1), remainingMs: wait(now, remainingGameMs), durationMs };
 }

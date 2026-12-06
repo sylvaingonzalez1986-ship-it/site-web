@@ -98,7 +98,7 @@ export function KqOnlineSiteProgression({ online, cashCents, currentHostingCents
   function purchase() {
     if (busy || !eligibility.allowed || !known(cost)) return;
     onAsk(`Passer au niveau ${target.level} · ${target.name}`,
-      `${formatKqCash(cost)} une seule fois, tes niveaux précédents déjà déduits. Les 5 premiers jours réels d’hébergement sont inclus. Puis ${formatKqCash(target.monthlyCents)} tous les 5 jours réels (30 jours de jeu). La reconduction automatique sera activée ; tu pourras la désactiver. À offre et audience identiques : +${gainLabel} % de cadence de vente estimée, sans commande garantie ni visite supplémentaire. Frais par vente : ${number(KQ_ONLINE_FEE_PERCENT)} %.`,
+      `${formatKqCash(cost)} une seule fois, tes niveaux précédents déjà déduits. Les 5 premiers jours réels d’hébergement sont inclus. Puis ${formatKqCash(target.monthlyCents)} tous les 30 jours de jeu. La reconduction automatique sera activée ; tu pourras la désactiver. À offre et audience identiques : +${gainLabel} % de cadence de vente estimée, sans commande garantie ni visite supplémentaire. Frais par vente : ${number(KQ_ONLINE_FEE_PERCENT)} %.`,
       { action: "online", command: "upgrade-site", payload: { tier: target.code } }, cost);
   }
 
@@ -121,7 +121,7 @@ export function KqOnlineSiteProgression({ online, cashCents, currentHostingCents
       <div className={styles.decision}>
         <dl className={styles.metrics} data-online-comparison data-conversion-gain={gain} data-monthly-cents={targetMonthlyCents ?? undefined}>
           {!acquired && <div data-online-cost><dt>{target.level === current.level + 1 ? "Amélioration · une fois" : "Investissement cumulé restant"}</dt><dd>{known(cost) ? formatKqCash(cost) : "À confirmer"}</dd><small>Niveaux précédents déjà déduits</small></div>}
-          <div data-online-hosting><dt>Hébergement</dt><dd>{targetMonthlyCents === null ? "À confirmer" : formatKqCash(targetMonthlyCents)}</dd><small>{targetMonthlyCents === 0 ? "Sans abonnement" : "Tous les 5 jours réels"}{!acquired && monthlyChange !== null && monthlyChange !== 0 && <> · {monthlyChange > 0 ? "+" : "−"}{formatKqCash(Math.abs(monthlyChange))} par rapport à ton site</>}</small></div>
+          <div data-online-hosting><dt>Hébergement</dt><dd>{targetMonthlyCents === null ? "À confirmer" : formatKqCash(targetMonthlyCents)}</dd><small>{targetMonthlyCents === 0 ? "Sans abonnement" : "Tous les 30 jours de jeu"}{!acquired && monthlyChange !== null && monthlyChange !== 0 && <> · {monthlyChange > 0 ? "+" : "−"}{formatKqCash(Math.abs(monthlyChange))} par rapport à ton site</>}</small></div>
           <div><dt>Cadence de vente estimée</dt><dd>{acquired ? `×${target.conversionMultiplier.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}` : `+${gainLabel} %`}</dd><small>{acquired ? "Face au site de base" : "Face à ton site"} · même offre et audience</small></div>
         </dl>
         <p className={styles.estimate}>Aucune commande garantie. Cette amélioration n’ajoute pas de visiteurs.</p>
@@ -130,7 +130,7 @@ export function KqOnlineSiteProgression({ online, cashCents, currentHostingCents
             <span>Trésorerie disponible <strong>{cashKnown ? formatKqCash(cashCents) : "à confirmer"}</strong></span>
             {!cashMet && <small><CircleAlert size={14} aria-hidden="true" />{cashKnown && known(cost) ? `Il manque ${formatKqCash(Math.max(0, cost - cashCents))}.` : "Actualise les données avant cet achat."}</small>}
           </div>
-          <p className={styles.terms}>Les 5 premiers jours réels sont inclus. Puis {formatKqCash(target.monthlyCents)} tous les 5 jours réels, avec reconduction automatique activée à l’achat et désactivable.</p>
+          <p className={styles.terms}>Les 5 premiers jours réels sont inclus. Puis {formatKqCash(target.monthlyCents)} tous les 30 jours de jeu, avec reconduction automatique activée à l’achat et désactivable.</p>
           {(unmet.length > 0 || missingUpgrades.length > 0) && <section className={styles.conditions} aria-label="Conditions à atteindre"><h5>À débloquer</h5>
             <div className={styles.requirements}>{unmet.map(requirement)}</div>
             {missingUpgrades.length > 0 && <ul className={styles.requiredUpgrades}>{missingUpgrades.map(code => <li key={code} data-online-condition={code} data-met="false">
@@ -160,7 +160,7 @@ export function KqOnlineSiteProgression({ online, cashCents, currentHostingCents
     <p className={styles.note}>Le site aide les visiteurs à acheter. La qualité, les prix et le stock déterminent toujours les ventes. Frais par vente : {number(KQ_ONLINE_FEE_PERCENT)} %.</p>
     <details className={styles.comparison}><summary>Comparer les six niveaux</summary><div>
       <KqBarChart title="Cadence estimée · site de base = 100" items={KQ_ONLINE_SITE_TIERS.map(item => ({ label: `${item.level}. ${labels[item.code]}`, value: item.conversionMultiplier * 100, displayValue: number(item.conversionMultiplier * 100), tone: item.code === current.code ? "teal" : "gold" }))} />
-      <KqBarChart title="Hébergement · tarifs catalogue tous les 5 jours réels" items={KQ_ONLINE_SITE_TIERS.map(item => ({ label: `${item.level}. ${labels[item.code]}`, value: item.monthlyCents, displayValue: formatKqCash(item.monthlyCents), tone: item.code === current.code ? "teal" : "ink" }))} />
-    </div><p>Un mois de jeu dure 5 jours réels. Les améliorations se paient une fois, en déduisant les niveaux déjà achetés. Elles ne garantissent aucune commande.</p></details>
+      <KqBarChart title="Hébergement · tarifs catalogue tous les 30 jours de jeu" items={KQ_ONLINE_SITE_TIERS.map(item => ({ label: `${item.level}. ${labels[item.code]}`, value: item.monthlyCents, displayValue: formatKqCash(item.monthlyCents), tone: item.code === current.code ? "teal" : "ink" }))} />
+    </div><p>Les améliorations se paient une fois, en déduisant les niveaux déjà achetés. Elles ne garantissent aucune commande.</p></details>
   </section>;
 }

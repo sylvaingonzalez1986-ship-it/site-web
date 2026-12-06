@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_STAFF_CONTRACTS, KQ_STAFF_EMPLOYER_RATE, KQ_STAFF_ROLES, KQ_STAFF_SKILLS, KQ_STAFF_TRAITS, getKqStaffCapacity, getKqStaffLeave, getKqStaffLevel, getKqStaffMonthlyCost } from "@/lib/kanab-quest-staff";
+import { getKqStaffEffectiveContractEnd } from "@/lib/kanab-quest-staff-contracts";
 import type { KqStaffEmployee, KqStaffSkill, KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
 import { KqStaffPortrait } from "./KqStaffPortrait";
 import { KqProgressMeter } from "./KqVisuals";
@@ -56,7 +57,9 @@ export function KqStaffEmployeeSheet({ employee, employeeName, snapshot, origin,
   function close() { restoreFocus.current = true; onClose(); }
 
   const cost = employee ? getKqStaffMonthlyCost(employee, employee.weeklyHours) : null;
-  const leave = employee ? getKqStaffLeave(employee, snapshot.serverNow) : null;
+  const cutover = snapshot.context.gameClockCutoverAt ? Date.parse(snapshot.context.gameClockCutoverAt) : undefined;
+  const effectiveEnd = employee ? getKqStaffEffectiveContractEnd(employee, cutover) : null;
+  const leave = employee ? getKqStaffLeave(employee, snapshot.serverNow, cutover) : null;
   const capacity = employee ? getKqStaffCapacity(employee, snapshot.calendar, snapshot.state.dayPlans) : null;
   const currentLeave = employee?.leave.find(period => snapshot.calendar.day >= period.startDay && snapshot.calendar.day <= period.endDay);
   const outstanding = employee ? snapshot.state.payroll.filter(pay => pay.employeeId === employee.id).reduce((sum, pay) => sum + Math.max(0, pay.totalCents - pay.paidCents), 0) : null;
@@ -99,7 +102,7 @@ export function KqStaffEmployeeSheet({ employee, employeeName, snapshot, origin,
               <div><dt>Temps de travail</dt><dd>{hours(employee.weeklyHours)} / semaine</dd></div>
               <div><dt>Tarif brut</dt><dd>{formatKqCash(employee.hourlyCents)} / h</dd></div>
               <div><dt>Embauche</dt><dd><time dateTime={employee.hiredAt}>{dateTime(employee.hiredAt)}</time></dd></div>
-              <div><dt>Fin du contrat</dt><dd>{employee.endsAt ? <time dateTime={employee.endsAt}>{dateTime(employee.endsAt)}</time> : "Sans date de fin"}</dd></div>
+              <div><dt>Fin du contrat</dt><dd>{effectiveEnd ? <time dateTime={effectiveEnd}>{dateTime(effectiveEnd)}</time> : "Sans date de fin"}</dd></div>
             </dl>
             {snapshot.context.contractLifecycleVersion === 1 ? employee.status === "active" ? employee.contract === "cdi" ? <p className={styles.note}>Ce CDI est sans date de fin.</p> : <button type="button" data-staff-manage-contract={employee.id} disabled={planningDisabled} onClick={onOpenContract}>Prolonger / CDI</button> : employee.finalPaid ? <button type="button" data-staff-rehire={employee.id} disabled={planningDisabled} onClick={onOpenContract}>Réembaucher</button> : <><p className={styles.note}>Réembauche disponible après règlement du solde et fin des tâches.</p><button type="button" disabled={planningDisabled} onClick={onOpenPayroll}>Voir la paie à régler</button></> : null}
             <details><summary>Conditions et calcul du coût</summary><KqHelpDashboard>

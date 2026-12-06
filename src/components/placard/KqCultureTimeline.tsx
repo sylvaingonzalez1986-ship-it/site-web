@@ -1,7 +1,8 @@
 import { CalendarClock, Check, Dices, Hourglass, Minus } from "lucide-react";
 import { KQ_GAME_DAY_MS } from "@/lib/kanab-quest-business";
+import { KQ_FAST_GAME_DAY_MS } from "@/lib/kanab-quest-game-clock";
 import { KQ_CULTIVATION_EVENTS, type KqCultivationEventId } from "@/lib/kanab-quest-buddie-cultivation";
-import type { KqCultureCycle, KqCultureEventStatus } from "@/lib/kanab-quest-culture-cycle";
+import { getKqCultureAgeDays, getKqCultureEventWindow, type KqCultureCycle, type KqCultureEventStatus } from "@/lib/kanab-quest-culture-cycle";
 import { getKqFarmDate, KQ_MONTH_NAMES } from "@/lib/kanab-quest-farm-calendar";
 import type { KqGameState } from "@/lib/kanab-quest-game";
 import styles from "./KqCultureTimeline.module.css";
@@ -52,13 +53,13 @@ const realOpeningDate = new Intl.DateTimeFormat("fr-FR", {
 
 export function getKqDiceWaiting(cycle: KqCultureCycle | undefined, serverNowMs?: number) {
   const event = getKqNextConfirmedCultureEvent(cycle);
-  if (event?.status !== "upcoming") return null;
-  const opens = Date.parse(event.opensAt);
+  if (!cycle || event?.status !== "upcoming") return null;
+  const opens = getKqCultureEventWindow(cycle, cycle.events.indexOf(event)).opensAt;
   if (!Number.isFinite(opens)) return null;
   const wait = opens - (serverNowMs ?? Number.NaN);
   const checking = wait <= 0;
   return {
-    opensAt: event.opensAt,
+    opensAt: new Date(opens).toISOString(),
     date: realOpeningDate.format(opens),
     checking,
     delay: wait > 0 ? wait < 60_000 ? "moins d’une minute" : formatKqCultureRealDelay(wait) : null,
@@ -74,13 +75,15 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
   waitingSummaryVisible?: boolean;
 }) {
   const next = getKqNextConfirmedCultureEvent(cycle);
-  const ageDays = Math.floor(Math.max(0, serverNowMs - Date.parse(cycle.plantedAt)) / KQ_GAME_DAY_MS);
+  const ageDays = getKqCultureAgeDays(cycle, serverNowMs);
+  const dayMs = cycle.spedUpAt ? KQ_FAST_GAME_DAY_MS : KQ_GAME_DAY_MS;
   const expiredCount = cycle.events.filter(event => event.status === "expired").length;
   const plantedDate = getSimulatedDate(cycle.plantedAt, businessStartedAt);
-  const wait = next ? Math.max(0, Date.parse(next.opensAt) - serverNowMs) : 0;
-  const closesIn = next ? Date.parse(next.closesAt) - serverNowMs : 0;
+  const opening = next ? getKqCultureEventWindow(cycle, cycle.events.indexOf(next)).opensAt : 0;
+  const wait = next ? Math.max(0, opening - serverNowMs) : 0;
+  const closesIn = next ? getKqCultureEventWindow(cycle, cycle.events.indexOf(next)).closesAt - serverNowMs : 0;
   const nextLabel = next?.status === "available" ? "dés disponibles" : wait === 0 ? "ouverture à confirmer"
-    : wait < KQ_GAME_DAY_MS ? "dans moins d’un jour de jeu" : `dans ${Math.ceil(wait / KQ_GAME_DAY_MS)} j de jeu`;
+    : wait < dayMs ? "dans moins d’un jour de jeu" : `dans ${Math.ceil(wait / dayMs)} j de jeu`;
   // The pending segment shows time elapsed to the next opening, not a crop score
   // or an entitlement to play. Only the server can mark a milestone available.
   function segmentFill(event: KqCultureCycle["events"][number], index: number) {

@@ -1,5 +1,5 @@
 import { getKqBuddieCultivationProfile } from "./kanab-quest-buddie-cultivation";
-import { createKqCultureCycle, type KqCultureCycle, type KqCultureEvent, type KqCultureEventStatus } from "./kanab-quest-culture-cycle";
+import { createKqCultureCycle, getKqCultureEventWindow, type KqCultureCycle, type KqCultureEvent, type KqCultureEventStatus } from "./kanab-quest-culture-cycle";
 import { advanceKqStage, getKqSituation, type KqGameState } from "./kanab-quest-game";
 import { assessKqIrrigation } from "./kanab-quest-irrigation-health";
 import { KQ_PRODUCTION_DRYING_MS } from "./kanab-quest-staff-production";
@@ -10,10 +10,11 @@ function updateEvent(cycle: KqCultureCycle, index: number, patch: Partial<KqCult
   return { ...cycle, events: cycle.events.map((event, eventIndex) => eventIndex === index ? { ...event, ...patch } : event) };
 }
 
-export function migrateKqCultureCycle(state: KqGameState, businessStartedAt: string, previousStartedAt: string, now: number): KqGameState {
+export function migrateKqCultureCycle(state: KqGameState, businessStartedAt: string, previousStartedAt: string, now: number, cutoverMs?: number): KqGameState {
   if (state.cultureCycle || state.campaign || state.phase === "complete") return state;
   const profile = getKqBuddieCultivationProfile(state.varietyCode, 2);
-  const initial = createKqCultureCycle({ profile, businessStartedAt, plantedAt: now });
+  const accelerated = cutoverMs !== undefined && cutoverMs <= now;
+  const initial = createKqCultureCycle({ profile, businessStartedAt, plantedAt: now, accelerated, worldCutoverMs: cutoverMs });
   const currentIndex = Math.min(4, state.stageIndex);
   const elapsedAtStage = Date.parse(initial.events[currentIndex].opensAt) - now;
   const reconstructed = now - elapsedAtStage;
@@ -26,9 +27,9 @@ export function migrateKqCultureCycle(state: KqGameState, businessStartedAt: str
     const inProgress = index === state.stageIndex && state.phase === "rolled";
     const status: KqCultureEventStatus = alreadyResolved ? "resolved" : inProgress ? "available" : "upcoming";
     return { ...event, status, opensAt: shift(event.opensAt), closesAt: shift(event.closesAt),
-      ...(inProgress ? { openedAt: shift(event.opensAt) } : {}), ...(alreadyResolved ? { settledAt: migratedAt } : {}) };
+      ...(inProgress ? { openedAt: shift(event.opensAt), ...(accelerated ? { closesAt: new Date(now + 86_400_000).toISOString() } : {}) } : {}), ...(alreadyResolved ? { settledAt: migratedAt } : {}) };
   });
-  return { ...state, cultureCycle: { ...initial, plantedAt: new Date(reconstructed).toISOString(), migratedAt, legacyStartedAt: previousStartedAt,
+  return { ...state, cultureCycle: { ...initial, plantedAt: new Date(reconstructed).toISOString(), ...(accelerated ? { spedUpAt: new Date(reconstructed).toISOString() } : {}), migratedAt, legacyStartedAt: previousStartedAt,
     stage: events[currentIndex].kind, events } };
 }
 
@@ -40,11 +41,12 @@ export function getKqCultureCycleBoundary(state: KqGameState, now: number): KqCu
   if (index < 0) return null;
   const event = cycle.events[index];
   if (event.status === "upcoming") {
-    if (Date.parse(event.opensAt) > now) return null;
+    const window = getKqCultureEventWindow(cycle, index);
+    if (window.opensAt > now) return null;
     const open = state.stageIndex < index ? advanceKqStage(state) : state;
     // Migration can move a reconstructed opening before the actual cutover.
-    const at = cycle.migratedAt && Date.parse(cycle.migratedAt) > Date.parse(event.opensAt) ? cycle.migratedAt : event.opensAt;
-    const next = updateEvent(cycle, index, { status: "available", openedAt: at });
+    const at = new Date(window.opensAt).toISOString();
+    const next = updateEvent(cycle, index, { status: "available", openedAt: at, closesAt: new Date(window.closesAt).toISOString() });
     return { kind: "open", at, index, state: { ...open, cultureCycle: { ...next, stage: event.kind } } };
   }
   if (Date.parse(event.closesAt) > now) return null;
@@ -79,7 +81,7 @@ export function recordKqCultureCycleAction(previous: KqGameState, next: KqGameSt
   }
   if (action === "advance" && previous.stageIndex === 4) {
     return { ...next, cultureCycle: { ...cycle, harvestedAt: new Date(now).toISOString(),
-      dryingReadyAt: new Date(now + KQ_PRODUCTION_DRYING_MS).toISOString() } };
+      dryingReadyAt: new Date(now + KQ_PRODUCTION_DRYING_MS / (cycle.spedUpAt ? 3 : 1)).toISOString() } };
   }
   return next;
 }
@@ -95,7 +97,7 @@ export function assertKqCultureCycleAction(state: KqGameState, action: string, n
   if (action === "advance" && state.stageIndex < 4) throw new Error("Le prochain rendez-vous s’ouvre à la date prévue.");
   if (action === "advance") return;
   const event = state.cultureCycle.events[state.stageIndex];
-  if (event.status !== "available" || now < Date.parse(event.opensAt) || now >= Date.parse(event.closesAt)) {
+  if (event.status !== "available" || now < Date.parse(event.openedAt ?? event.opensAt) || now >= Date.parse(event.closesAt)) {
     throw new Error("Ce rendez-vous de culture n’est pas disponible.");
   }
 }

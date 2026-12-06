@@ -1,4 +1,5 @@
 import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
+import { KQ_GAME_CLOCK_ACCELERATION, kqGameDeadlineMs } from "./kanab-quest-game-clock";
 
 /** Virtual euros only. Rates cover all seven instalments, never an annual rate. */
 export const KQ_BANK_INSTALLMENT_COUNT = 7;
@@ -44,12 +45,13 @@ export type KqBankCommand =
 export type KqBankLoan = {
   id: string; principalCents: number; interestCents: number; totalCents: number; paidCents: number;
   remainingCents: number; rateBps: number; acceptedAt: string; dueAt: string; paidAt: string | null;
+  clockCutoverAt?: string | null;
   overdueCents: number; schedule: { at: string; amountCents: number; paidCents: number }[];
 };
 export type KqBankSnapshot = {
   version: 1; serverNow: string; cashCents: number; reputation: number; eligibleAt: string | null;
   market: { id: string; scenario: string; rateBps: number; changeBps: number; startsAt: string; expiresAt: string };
-  offer: { quoteId: string; minCents: number; maxCents: number; rateBps: number; termDays: typeof KQ_BANK_TERM_DAYS; expiresAt: string } | null;
+  offer: { quoteId: string; minCents: number; maxCents: number; rateBps: number; termDays: number; expiresAt: string } | null;
   blockedReason: "reputation" | "experience" | "active" | "arrears" | null;
   loan: KqBankLoan | null; history: KqBankLoan[]; autoPaidCents: number; replayed: boolean;
 };
@@ -92,13 +94,20 @@ function isLoan(value: unknown): value is KqBankLoan {
   const expected = getKqBankTerms(value.principalCents, value.rateBps);
   const acceptedAt = Date.parse(value.acceptedAt);
   // Loans already closed before the calendar migration keep their daily history.
+  if (!(value.clockCutoverAt == null || date(value.clockCutoverAt))) return false;
+  const cutover = date(value.clockCutoverAt) ? Date.parse(value.clockCutoverAt) : undefined;
   const first = value.schedule[0];
-  const intervalMs = value.paidAt !== null && object(first) && date(first.at) && Date.parse(first.at) - acceptedAt === 86_400_000
+  const intervalMs = cutover === undefined && value.paidAt !== null && object(first) && date(first.at) && Date.parse(first.at) - acceptedAt === 86_400_000
     ? 86_400_000 : KQ_BANK_INSTALLMENT_MS;
+  const sameDueDate = (at: string, n: number) => {
+    const expectedAt = kqGameDeadlineMs(acceptedAt,n*intervalMs,cutover);
+    // Postgres may keep a sub-millisecond acceptance instant after JS parses it.
+    return Math.abs(Date.parse(at)-expectedAt) <= (cutover === undefined ? 0 : 1);
+  };
   return value.interestCents === expected.interestCents && value.schedule.every((item, i) => object(item)
-    && date(item.at) && Date.parse(item.at) === acceptedAt + (i + 1) * intervalMs
+    && date(item.at) && sameDueDate(item.at, i + 1)
     && item.amountCents === expected.installments[i] && integer(item.paidCents, 0, expected.installments[i]))
-    && Date.parse(value.dueAt) === acceptedAt + KQ_BANK_INSTALLMENT_COUNT * intervalMs
+    && sameDueDate(value.dueAt, KQ_BANK_INSTALLMENT_COUNT)
     && value.schedule.reduce((sum, item) => sum + (item as { paidCents: number }).paidCents, 0) === value.paidCents;
 }
 export function isKqBankSnapshot(value: unknown): value is KqBankSnapshot {
@@ -113,7 +122,7 @@ export function isKqBankSnapshot(value: unknown): value is KqBankSnapshot {
   if (value.offer === null) return value.blockedReason !== null;
   return value.blockedReason === null && value.loan === null && object(value.offer) && value.offer.quoteId === value.market.id
     && value.offer.minCents === KQ_BANK_MIN_CENTS && integer(value.offer.maxCents, KQ_BANK_MIN_CENTS, KQ_BANK_MAX_CENTS)
-    && integer(value.offer.rateBps, 100, KQ_BANK_MAX_RATE_BPS) && value.offer.termDays === KQ_BANK_TERM_DAYS && date(value.offer.expiresAt);
+    && integer(value.offer.rateBps, 100, KQ_BANK_MAX_RATE_BPS) && (value.offer.termDays === KQ_BANK_TERM_DAYS || value.offer.termDays === KQ_BANK_TERM_DAYS / KQ_GAME_CLOCK_ACCELERATION) && date(value.offer.expiresAt);
 }
 export function getKqBankerDialogue(data: KqBankSnapshot) {
   if (data.blockedReason === "arrears") return `« ${data.reputation} points de réputation, mais une échéance en retard. Régularisons ton dossier avant de parler d’un autre prêt. »`;

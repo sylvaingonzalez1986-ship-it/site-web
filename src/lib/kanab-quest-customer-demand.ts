@@ -1,3 +1,4 @@
+import { kqGameDeadlineMs, kqGameElapsedMs } from "./kanab-quest-game-clock";
 import { getKqBuddieFlavors, type KqFlavorCode } from "./kanab-quest-buddie-flavors";
 import type { KqMarketRouteCode } from "./kanab-quest-market";
 
@@ -46,9 +47,9 @@ export function isKqCustomerDemandProduct(route: KqMarketRouteCode | undefined) 
   return route !== undefined && route !== "biomass";
 }
 
-export function getKqCustomerDemandPeriod(nowMs: number) {
+export function getKqCustomerDemandPeriod(nowMs: number, cutoverMs?: number) {
   if (!Number.isFinite(nowMs)) throw new Error("Date du marché invalide.");
-  return Math.floor(nowMs / KQ_CUSTOMER_DEMAND_PERIOD_MS);
+  return Math.floor((nowMs < 0 ? nowMs : kqGameElapsedMs(0, nowMs, cutoverMs)) / KQ_CUSTOMER_DEMAND_PERIOD_MS);
 }
 
 /** A shared calendar, with a separate consumed allowance for each player. */
@@ -72,14 +73,14 @@ export function getKqCustomerDemandRequest(period: number, channel: KqCustomerDe
 }
 
 /** Used by isolated previews/tests. Production snapshots are settled by the server. */
-export function createKqCustomerDemandSnapshot(nowMs: number, consumed: Partial<Record<KqCustomerDemandChannel, number>> = {}): KqCustomerDemandSnapshot {
-  const period = getKqCustomerDemandPeriod(nowMs);
-  const end = (period + 1) * KQ_CUSTOMER_DEMAND_PERIOD_MS;
+export function createKqCustomerDemandSnapshot(nowMs: number, consumed: Partial<Record<KqCustomerDemandChannel, number>> = {}, cutoverMs?: number): KqCustomerDemandSnapshot {
+  const period = getKqCustomerDemandPeriod(nowMs, cutoverMs);
+  const end = kqGameDeadlineMs(0, (period + 1) * KQ_CUSTOMER_DEMAND_PERIOD_MS, cutoverMs);
   return {
     version: 1, serverNow: new Date(nowMs).toISOString(), period,
-    startsAt: new Date(period * KQ_CUSTOMER_DEMAND_PERIOD_MS).toISOString(), endsAt: new Date(end).toISOString(),
+    startsAt: new Date(kqGameDeadlineMs(0, period * KQ_CUSTOMER_DEMAND_PERIOD_MS, cutoverMs)).toISOString(), endsAt: new Date(end).toISOString(),
     requests: KQ_CUSTOMER_DEMAND_CHANNELS.map(channel => getKqCustomerDemandRequest(period, channel, consumed[channel] ?? 0)),
-    upcoming: end - nowMs <= KQ_CUSTOMER_DEMAND_PREVIEW_MS
+    upcoming: kqGameElapsedMs(nowMs, end, cutoverMs) <= KQ_CUSTOMER_DEMAND_PREVIEW_MS
       ? KQ_CUSTOMER_DEMAND_CHANNELS.map(channel => getKqCustomerDemandRequest(period + 1, channel)) : [],
   };
 }

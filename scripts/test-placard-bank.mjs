@@ -435,6 +435,41 @@ try {
   }
   assert.equal((await result("SELECT has_function_privilege('service_role','rpc_kq_bank(uuid,jsonb)','EXECUTE') AS allowed")).allowed, true);
   console.log('PASS: private bank tables and helpers; only the service RPC is exposed.');
+  // Install the exact clock policy/helpers without unrelated culture tables.
+  const clockPolicy = await migration('20261205001600_kq_culture_play_windows.sql');
+  await db.exec(clockPolicy.slice(0,clockPolicy.indexOf('CREATE OR REPLACE FUNCTION'))+'COMMIT;');
+  await db.exec(await migration('20261205001700_kq_clock_bank.sql'));
+  const clockOwner = await experienced();
+  const clockOffer = await bank(clockOwner);
+  assert.equal(clockOffer.offer.termDays,35,'a dormant policy preserves signed offers');
+  const clockCommand = borrow(clockOffer,12345);
+  const oldLoan = (await bank(clockOwner,clockCommand)).loan;
+  // 155h old, 15h since the cutover: 140+3*15 = 185 simulated legacy hours.
+  // Thus one payment remains due, not two. The next must be at 240 legacy hours.
+  await db.query("UPDATE kq_bank_loans SET accepted_at=date_trunc('milliseconds',now())-interval '155 hours' WHERE id=$1",[oldLoan.id]);
+  let viewBeforeClock = await checked(clockOwner);
+  const chargedBefore = viewBeforeClock.loan.paidCents;
+  const balanceBefore = viewBeforeClock.cashCents;
+  const clockClosedBefore = (await bank(closedOwner)).history;
+  await db.exec("INSERT INTO kq_game_clock_policy(cutover_at) VALUES(date_trunc('milliseconds',now())-interval '15 hours')");
+  const withClock = await checked(clockOwner);
+  assert.equal(withClock.loan.paidCents,chargedBefore);
+  assert.equal(withClock.cashCents,balanceBefore);
+  assert.equal(withClock.loan.schedule[0].at,viewBeforeClock.loan.schedule[0].at,'past installment dates do not move');
+  assert.equal(Date.parse(withClock.loan.schedule[2].at)-Date.parse(withClock.loan.schedule[1].at),40*3600000);
+  assert.deepEqual((await bank(closedOwner)).history,clockClosedBefore,'loans closed before the cutover are unchanged');
+  const freshFast = await bank(await experienced());
+  assert(isKqBankSnapshot(freshFast));
+  assert.equal(freshFast.offer.termDays,35/3);
+  // Make the second crossing due by shifting the synthetic account's origin, not real time.
+  await db.query("UPDATE kq_bank_loans SET accepted_at=date_trunc('milliseconds',now())-interval '211 hours' WHERE id=$1",[oldLoan.id]);
+  await state(clockOwner); // charge from normal commerce entry point
+  const after = await checked(clockOwner);
+  assert.equal(after.loan.paidCents,Math.floor(after.loan.totalCents*2/7));
+  assert.equal(after.cashCents,balanceBefore-(after.loan.paidCents-chargedBefore));
+  assert.equal((await bank(clockOwner,clockCommand)).replayed,true);
+  assert.equal((await checked(clockOwner)).cashCents,after.cashCents,'replaying the request does not pay twice');
+  console.log('PASS: x3 bank dates match the UI validator, prior debt survives, and crossing a second boundary only debits once.');
   console.log('PASS: isolated bank integration against real business and treasury migrations.');
 } catch (error) { console.error(error.stack ?? error.message, error.where ?? ''); process.exitCode = 1; }
 finally { await vite.close(); await db.close(); }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { KQ_GAME_DAY_MS, KQ_GAME_MONTH_MS } from "./kanab-quest-business";
-import { advanceKqStaff, applyKqStaffCommand, createKqStaffState, getKqStaffCalendar, getKqStaffCapacity, getKqStaffExtraQuote, getKqStaffLeave, getKqStaffMonthlyCost, isKqStaffState, KQ_STAFF_CANDIDATES, parseKqStaffCommand } from "./kanab-quest-staff";
-import { getKqStaffContractCooldown, getKqStaffContractOptions, getKqStaffPersonId, getKqStaffRehireBlock, getKqStaffRoleContractBlock } from "./kanab-quest-staff-contracts";
+import { advanceKqStaff, applyKqStaffCommand, createKqStaffState, getKqStaffCalendar, getKqStaffCapacity, getKqStaffExtraQuote, getKqStaffLeave, getKqStaffMonthlyCost, getKqStaffRecruitment, isKqStaffState, KQ_STAFF_CANDIDATES, parseKqStaffCommand } from "./kanab-quest-staff";
+import { getKqStaffContractCooldown, getKqStaffContractOptions, getKqStaffEffectiveContractEnd, getKqStaffPersonId, getKqStaffRehireBlock, getKqStaffRoleContractBlock } from "./kanab-quest-staff-contracts";
 import type { KqStaffCommand, KqStaffContractKind, KqStaffEmployee, KqStaffRawSnapshot, KqStaffState } from "./kanab-quest-staff-types";
 
 // The game calendar remains elapsed time across the real autumn DST change.
@@ -328,4 +328,76 @@ describe("contract amendments after authoritative settlement", () => {
     state.employees[0].skills.processing = NaN;
     expect(() => applyKqStaffCommand(raw(state, atDay(3)), renew(state.employees[0], 1), "malformed")).toThrow(/incompatible/);
   });
+});
+
+describe("transition du registre de paie à l’horloge ×3", () => {
+  const H = 3_600_000;
+  const cut = START + 96 * H;
+  function hireCdi(input: KqStaffRawSnapshot) {
+    const willing = getKqStaffRecruitment(input.context.businessStartedAt, input.serverNow).candidates.find(row => row.contracts.includes("cdi"))!;
+    return applyKqStaffCommand(input, { action: "hire", candidateCode: willing.code, contract: "cdi", durationMonths: 0,
+      weeklyHours: 35, reason: "permanent", expectedMonthlyCostCents: getKqStaffMonthlyCost(willing, 35).totalCents }, "cdi").state;
+  }
+
+  function fast(state: KqStaffState | null, now: number) {
+    const input = raw(state, iso(now));
+    input.context.gameClockCutoverAt = iso(cut);
+    return input;
+  }
+
+  it("transfère une échéance future une seule fois sans débit ni nouvelle paie à la bascule", () => {
+    const legacy = hireCdi(raw());
+    const before = advanceKqStaff(fast(legacy, cut - 1));
+    expect(before.state.employees[0].nextPayrollAt).toBe(atMonth(1));
+    const atCut = advanceKqStaff(fast(before.state, cut));
+    expect(atCut.state.employees[0]).toMatchObject({ nextPayrollAt: iso(cut + 8 * H), payrollClockCutoverAt: iso(cut), paidUntil: iso(START) });
+    expect(atCut).toMatchObject({ debitCents: 0, state: { payroll: [] } });
+    const waiting = advanceKqStaff(fast(atCut.state, cut + 8 * H - 1));
+    expect(waiting.state.payroll).toHaveLength(0);
+    const first = advanceKqStaff(fast(waiting.state, cut + 8 * H));
+    expect(first).toMatchObject({ debitCents: 0, state: { payroll: [{ dueAt: iso(cut + 8 * H), paidCents: 0, totalCents: getKqStaffMonthlyCost(legacy.employees[0], 35).totalCents }] } });
+    expect(first.state.employees[0].nextPayrollAt).toBe(iso(cut + 48 * H));
+    expect(advanceKqStaff(fast(first.state, cut + 8 * H)).state).toEqual(first.state);
+  });
+
+  it("conserve l’identifiant et le montant d’une paie payée avant la bascule", () => {
+    const hired = hireCdi(raw());
+    const before = advanceKqStaff(raw(hired, atMonth(1))).state;
+    const paid = applyKqStaffCommand(raw(before, atMonth(1)), { action: "payroll", expectedCents: before.payroll[0].totalCents }, "paid").state;
+    const laterCut = START + 144 * H;
+    const input = raw(paid, iso(laterCut));
+    input.context.gameClockCutoverAt = iso(laterCut);
+    const advanced = advanceKqStaff(input);
+    expect(advanced.state.payroll).toEqual(paid.payroll);
+    expect(advanced.state.employees[0].nextPayrollAt).toBe(iso(laterCut + 32 * H));
+  });
+
+  it("date la première paie d’un recrutement neuf à quarante heures réelles", () => {
+    const input = fast(null, cut);
+    const next = hireCdi(input);
+    expect(next.employees[0]).toMatchObject({ nextPayrollAt: iso(cut + 40 * H), payrollClockCutoverAt: iso(cut) });
+    expect(advanceKqStaff(fast(next, cut)).state.employees[0].nextPayrollAt).toBe(iso(cut + 40 * H));
+  });
+});
+
+it("raccourcit la fin effective d’un CDD existant sans réécrire ses signatures ni doubler le solde", () => {
+  const H = 3_600_000;
+  const cutover = START + 96 * H;
+  const nominal = hire();
+  const renewed = applyKqStaffCommand(raw(nominal, atDay(1)), renew(nominal.employees[0], 1), "renew-signed").state;
+  const employee = renewed.employees[0];
+  const signed = structuredClone(employee.renewals);
+  const effectiveEnd = Date.parse(getKqStaffEffectiveContractEnd(employee, cutover)!);
+  expect(effectiveEnd).toBe(START + 224 * H);
+  expect(getKqStaffContractOptions(employee, iso(effectiveEnd - 1), cutover).canRenew).toBe(true);
+  expect(getKqStaffContractOptions(employee, iso(effectiveEnd), cutover).canRenew).toBe(false);
+  const input = raw(renewed, iso(effectiveEnd));
+  input.context.gameClockCutoverAt = iso(cutover);
+  const ended = advanceKqStaff(input);
+  expect(ended.state.employees[0]).toMatchObject({ status: "ended", endsAt: employee.endsAt, renewals: signed, finalPaid: true });
+  expect(ended.state.payroll.filter(pay => pay.id.endsWith(":end"))).toEqual([
+    expect.objectContaining({ dueAt: iso(effectiveEnd), paidCents: 0 }),
+  ]);
+  expect(ended.debitCents).toBe(0);
+  expect(advanceKqStaff({ ...input, state: ended.state }).state).toEqual(ended.state);
 });

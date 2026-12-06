@@ -300,3 +300,16 @@ describe("finite warehouse containers", () => {
     }
   });
 });
+
+it("conserve dix jours d’exposition à la bascule et ne perd un point qu’après 6 h 40", () => {
+  const cut = atDay(10);
+  const sixHoursForty = 24_000_000;
+  const legacy = settleKqStorageLot(createLot(), cut);
+  expect(projectKqStorageLot(legacy, cut, undefined, cut).aroma).toBe(baseline.aroma);
+  expect(projectKqStorageLot(legacy, cut + sixHoursForty - 1, undefined, cut).aroma).toBe(baseline.aroma);
+  expect(projectKqStorageLot(legacy, cut + sixHoursForty, undefined, cut)).toMatchObject({ aroma: baseline.aroma - 1, elapsedGameDays: 15 });
+  const partly = settleKqStorageLot(createLot(), cut + sixHoursForty / 2, cut);
+  const inTwo = settleKqStorageLot(partly, cut + sixHoursForty, cut);
+  expect(inTwo.exposure).toEqual(settleKqStorageLot(createLot(), cut + sixHoursForty, cut).exposure);
+  expect(legacy.readyAt).toBe(inTwo.readyAt);
+});

@@ -1,3 +1,4 @@
+import { resolveKqFilPostArtwork } from "./kq-social-post-art";
 import { KQ_SOCIAL_CONTENT, KQ_SOCIAL_SCENARIOS } from "./kanab-quest-social-stories";
 import { DEFAULT_KQ_SOCIAL_PLAYER, type KqSocialPlayer } from "./kanab-quest-social-player";
 import { getKqSocialArtwork, getKqSocialProducerArtwork, type KqSocialArtwork } from "./kanab-quest-social-art";
@@ -128,9 +129,11 @@ export function getKqSocialFeed(scene: KqSocialScenario, memory: Record<string, 
 }
 
 /** Old receipts retain their original journal outcome; never rewrite their published message. */
-export function getKqSocialFeedOutcome(entry: KqSocialHistoryEntry, player: KqSocialPlayer = DEFAULT_KQ_SOCIAL_PLAYER): { author: KqSocialFeedPerson; text: string; comments: KqSocialFeedMessage[]; image: KqSocialFeedPresentation["image"]; imageAlt: string; artwork?: KqSocialArtwork; action?: "publish" | "reply" | "ignore"; thread?: KqSocialFeedThread } | null {
+export function getKqSocialFeedOutcome(entry: KqSocialHistoryEntry, player: KqSocialPlayer = DEFAULT_KQ_SOCIAL_PLAYER): { author: KqSocialFeedPerson; text: string; comments: KqSocialFeedMessage[]; image: KqSocialFeedPresentation["image"]; imageAlt: string; artwork?: KqSocialArtwork; action?: "publish" | "reply" | "ignore"; thread?: KqSocialFeedThread; textOnly?: boolean } | null {
   if (entry.choiceId === "fil-publish" && entry.filText && entry.action === "publish") {
-    return {author:player,text:entry.filText,comments:[],image:"workshop",imageAlt:"Les coulisses de la ferme"};
+    const artwork = entry.platform === "instagram" ? resolveKqFilPostArtwork(entry.scenarioId, entry.filText) : undefined;
+    return { author:player, text:entry.filText, comments:[], image:"still-life", imageAlt:artwork?.alt ?? "",
+      artwork, textOnly:!artwork };
   }
   if (entry.narrativeVersion === 3) {
     if (!entry.subject || !entry.platform || !Number.isSafeInteger(entry.trustDelta)) return null;
@@ -141,10 +144,13 @@ export function getKqSocialFeedOutcome(entry: KqSocialHistoryEntry, player: KqSo
     if (entry.action !== undefined && entry.action !== action) return null;
     const thread = getDiscussionThread(story, entry.previousChoice, entry.subject, player, entry.scenarioId, entry.parentChoice);
     if (action !== "publish" && !thread) return null;
-    const artwork = getKqSocialProducerArtwork(entry.subject);
+    const custom = entry.filText !== undefined;
+    const artwork = custom ? (entry.platform === "instagram" ? resolveKqFilPostArtwork(entry.scenarioId, entry.filText) : undefined)
+      : getKqSocialProducerArtwork(entry.subject);
     return { author: player, text: entry.filText ?? personalize(renderKqSocialSubject(choice.post, entry.subject), player),
       comments: entry.filText ? [] : commentsForPlayer(choice.replies.map((reply, index) => ({ ...reply, id: `${entry.id}:reply:${index}`, text: renderKqSocialSubject(reply.text, entry.subject) })), player),
       image: story.image, imageAlt: artwork?.alt ?? getArtworkAlt(story.image, player), artwork,
+      ...(custom || entry.filIntegrated ? { textOnly: entry.platform === "x" || !artwork } : {}),
       ...(action !== "publish" ? { action, thread } : {}) };
   }
   if (entry.narrativeVersion !== 2 || typeof entry.trustDelta !== "number" || !Number.isSafeInteger(entry.trustDelta)) return null;

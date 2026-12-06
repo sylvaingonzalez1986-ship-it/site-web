@@ -1045,6 +1045,161 @@ try {
   equal(await scalar('SELECT has_function_privilege($1,$2,$3)',[role,'kq_online_site_catalog(text)','EXECUTE']),false,`${role}: website catalogue helper is private`);
   equal(await scalar('SELECT has_function_privilege($1,$2,$3)',[role,'kq_online_snapshot(uuid)','EXECUTE']),false,`${role}: website snapshot helper is private`);
  }
+ {
+ // Apply the authored cadence migration to the actual chronological commerce stack.
+ await db.exec('COMMIT');
+ const clock=await sql('20261205001600_kq_culture_play_windows.sql');
+ await db.exec(clock.slice(0,clock.indexOf('CREATE OR REPLACE FUNCTION'))+'COMMIT;');
+ // In production the wrapper is installed by the staff workday migration.
+ // This focused commerce fixture preserves only the routing boundary.
+ await db.exec(`ALTER FUNCTION public.rpc_kq_online_command(UUID,TEXT,JSONB,UUID) RENAME TO kq_work_inner_online_command;
+  CREATE FUNCTION public.rpc_kq_online_command(UUID,TEXT,JSONB,UUID) RETURNS JSONB LANGUAGE sql AS $$
+  SELECT public.kq_work_inner_online_command($1,$2,$3,$4) $$;`);
+ await db.exec(await sql('20261205002400_kq_clock_commerce_cadence.sql'));
+ await db.exec(await sql('20261205002500_kq_clock_online_bank.sql'));
+ await db.exec(await sql('20261205002700_kq_clock_online_sales.sql'));
+ await db.exec(await sql('20261205003100_kq_clock_simulated_campaigns.sql'));
+ const evidence=await sql('20261015000200_kq_mission_aroma_evidence.sql');
+ const finishEvidence=evidence.indexOf('-- Collection, stock and commerce facts');
+ if(!await scalar("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='kq_online_sales' AND column_name='customer_demand')")){
+  await db.exec(evidence.slice(0,finishEvidence)+'COMMIT;');
+ }
+ await db.exec(await sql('20261205003200_kq_clock_market_demand.sql'));
+ await db.exec('BEGIN');
+ const simulated=await player();
+ const origin=Date.parse(await scalar("SELECT date_trunc('milliseconds',now())"));
+ const hours=3_600_000, cut=origin-48*hours, signedAt=cut+24*hours, nextAt=cut+8*hours;
+ const stamp=ms=>new Date(ms).toISOString();
+ const virtualMarket=settings=>scalar('SELECT kq_customer_demand_snapshot($1,$2)',[simulated.user,stamp(settings)]);
+ const refill=await player(), anchor= cut-hours;
+ await db.query("UPDATE kq_commerce_accounts SET online_demand_debt=1,shop_demand_debt=1,demand_updated_at=$2 WHERE user_id=$1",[refill.user,stamp(anchor)]);
+
+ await db.query("UPDATE kq_commerce_accounts SET business_started_at=$2,vat_next_settlement_at=$3,vat_reserved_cents=617,shop_paid_until=$3,shop_renew=true,shop_suspended=false,shop_created_at=$2 WHERE user_id=$1",[simulated.user,stamp(cut-96*hours),stamp(signedAt)]);
+ await db.query("UPDATE kq_online_accounts SET site_tier='pro' WHERE user_id=$1",[simulated.user]);
+ await db.query("INSERT INTO kq_game_clock_policy(cutover_at) VALUES($1)",[stamp(cut)]);
+ const debt=()=>scalar("SELECT jsonb_build_array(online_demand_debt,shop_demand_debt) FROM kq_commerce_accounts WHERE user_id=$1",[refill.user]);
+ const advanceDemand=ms=>scalar('SELECT kq_business_advance_demand($1,$2)',[refill.user,stamp(ms)]);
+ await advanceDemand(cut);
+ equal((await debt())[0],.75,'cutover preserves the one hour already refilled on the old clock');
+ await advanceDemand(cut+hours);
+ equal((await debt())[0],0,'remaining three hours of demand refill in one real hour');
+ equal(Math.round((await debt())[1]*10000),6667,'pros refill is accelerated but not filled immediately');
+ await advanceDemand(cut+hours);
+ equal(Math.round((await debt())[1]*10000),6667,'replayed settlement cannot refill demand again');
+ const nominalPeriod=Math.floor(cut/(72*hours));
+ const justBefore=await virtualMarket(cut-1);
+ await db.query("INSERT INTO kq_customer_demand_usage VALUES($1,$2,'online',17)",[simulated.user,nominalPeriod]);
+ const justAfter=await virtualMarket(cut);
+ equal(justAfter.period,nominalPeriod,'request ID survives cutover');
+ equal(justAfter.period,justBefore.period,'market cycle has no discontinuity');
+ equal(justAfter.requests[0].remainingUnits,283,'consumed allowance survives the cutover');
+ const rolledAt=Date.parse(justAfter.endsAt);
+ equal(rolledAt,cut+Math.ceil(((nominalPeriod+1)*72*hours-cut)/3),'next request threshold uses only the remaining third speed');
+ equal((await virtualMarket(rolledAt-1)).period,nominalPeriod,'no early rotation');
+ equal((await virtualMarket(rolledAt)).requests[0].remainingUnits,300,'rotation restores only the next period allowance');
+ equal(Date.parse((await virtualMarket(rolledAt)).endsAt),rolledAt+24*hours,'following market period lasts one real day');
+ const transitionedSale=await prepare(1000,10);
+ const request=(await virtualMarket(rolledAt)).requests[0];
+ await db.query("UPDATE kq_flowers SET variety_code=$2 WHERE id=$1",[transitionedSale.flower,request.varietyCode]);
+ await db.query("UPDATE kq_storage_lots SET state=jsonb_set(state,'{readyAt}',to_jsonb($2::timestamptz)) WHERE flower_id=$1",[transitionedSale.flower,stamp(rolledAt-1)]);
+ await db.query("UPDATE kq_online_listings SET order_progress=1,packed_quality=9.8,created_at=$2 WHERE id=$1",[transitionedSale.listing,stamp(rolledAt-1)]);
+ await scalar("SELECT public.kq_online_dispatch($1,$2,$3)",[transitionedSale.user,transitionedSale.listing,stamp(rolledAt)]);
+ const evidenceRow=await scalar('SELECT customer_demand FROM kq_online_sales WHERE listing_id=$1',[transitionedSale.listing]);
+ equal([evidenceRow.period,Date.parse(evidenceRow.gameClockCutoverAt),evidenceRow.matchedFlavorCount],[nominalPeriod+1,cut,2],'accelerated actual dispatch inserts valid period and signed clock evidence');
+ equal((await scalar("SELECT public.kq_customer_demand_remaining($1,'online',$2)",[transitionedSale.user,stamp(rolledAt)])).remainingUnits,250,'dispatch consumes the accelerated quota exactly once');
+
+
+ const wallet=await scalar('SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1',[simulated.user]);
+ const billingAt=async at => scalar('SELECT public.kq_online_business_at($1,$2)',[simulated.user,stamp(at)]);
+ const finance=()=>scalar("SELECT jsonb_build_object('vat',vat_next_settlement_at,'reserve',vat_reserved_cents,'site',shop_paid_until,'mark',game_clock_cutover_at) FROM kq_commerce_accounts WHERE user_id=$1",[simulated.user]);
+ await billingAt(cut-1);
+ equal(Date.parse((await finance()).vat),signedAt,'historical replay before cutover keeps the original next deadline');
+ await billingAt(cut);
+ const rebased=await finance();
+ equal([Date.parse(rebased.vat),Date.parse(rebased.site),rebased.reserve,Date.parse(rebased.mark)],[nextAt,nextAt,617,cut],'VAT and website keep the exact unused part of the old game month');
+ equal(await scalar('SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1',[simulated.user]),wallet,'cutover itself debits nothing');
+ await billingAt(nextAt-1);
+ equal(await finance(),rebased,'no invoice before the adjusted deadline and no second rebase');
+ await billingAt(nextAt);
+ const charged=await finance();
+ const exactCharge=await scalar("SELECT jsonb_agg(jsonb_build_array(kind,amount_cents) ORDER BY kind) FROM kq_business_ledger WHERE user_id=$1 AND occurred_at=$2 AND kind IN ('vat-paid','shop-renewed')",[simulated.user,stamp(nextAt)]);
+ equal(exactCharge,[["shop-renewed",await scalar('SELECT kq_online_monthly($1)',[simulated.user])],["vat-paid",617]],'simultaneous VAT and website charge exactly once at the adjusted boundary');
+ equal([Date.parse(charged.vat),Date.parse(charged.site),charged.reserve],[nextAt+40*hours,nextAt+40*hours,0],'new game month advances by forty real hours');
+ await billingAt(nextAt);
+ equal(await finance(),charged,'repeated settlement preserves all accounts');
+ equal(await scalar("SELECT count(*)::int FROM kq_business_ledger WHERE user_id=$1 AND occurred_at=$2 AND kind IN ('vat-paid','shop-renewed')",[simulated.user,stamp(nextAt)]),2,'no duplicate ledger evidence');
+ const offlineLoan=await player();
+ await db.query("INSERT INTO kq_bank_loans(user_id,total_cents,accepted_at) VALUES($1,7000,$2)",[offlineLoan.user,stamp(cut-96*hours)]);
+ const collect=at=>scalar('SELECT public.kq_online_bank_at($1,$2)',[offlineLoan.user,stamp(at)]);
+ const bankEvent=at=>scalar('SELECT public.kq_online_next_bank_event($1,$2)',[offlineLoan.user,stamp(at)]);
+ equal(Date.parse(await bankEvent(cut-1)),nextAt,'offline simulator predicts the accelerated debt date across the cutover');
+ equal(await collect(nextAt-1),0,'never charge an installment a millisecond early');
+ equal(await collect(nextAt),1000,'offline replay collects the exact first installment');
+ equal(await collect(nextAt),0,'the same replay cannot debit twice');
+ equal(Date.parse(await bankEvent(nextAt)),nextAt+40*hours,'the second bank event and new game month share the same cadence');
+ equal(await scalar("SELECT count(*)::int FROM audit_treasury_pairs WHERE user_id=$1 AND event='loan-repayment'",[offlineLoan.user]),1,'one immutable bank receipt');
+ const campaigns=await prepare(1000,10);
+ const planCampaign=at=>scalar('SELECT kq_online_marketing_plan($1,$2,$3)',[campaigns.user,JSON.stringify(campaignInput(campaigns)),stamp(at)]);
+ const newlyBooked=await planCampaign(cut+hours);
+ equal(Date.parse(newlyBooked.launchesAt)-Date.parse(newlyBooked.startedAt),4*hours,'new campaign preparation takes one third of the original wall time');
+ equal(Date.parse(newlyBooked.endsAt)-Date.parse(newlyBooked.launchesAt),16*hours,'new campaign diffusion takes one third of the original wall time');
+ const preparedBefore={...newlyBooked,startedAt:stamp(cut-3*hours),launchesAt:stamp(cut+9*hours),endsAt:stamp(cut+57*hours)};
+ await db.query("UPDATE kq_online_accounts SET marketing=$2,settled_until=$3 WHERE user_id=$1",[campaigns.user,JSON.stringify(preparedBefore),stamp(cut-1)]);
+ await db.query("UPDATE kq_commerce_accounts SET game_clock_cutover_at=NULL,advertising=jsonb_build_object('id','test-ad','startedAt',$2::timestamptz,'endsAt',$3::timestamptz,'boostPercent',20),shop_paid_until=now()+interval '1 day' WHERE user_id=$1",[campaigns.user,stamp(cut-3*hours),stamp(cut+12*hours)]);
+ const settleCampaign=at=>scalar('SELECT kq_online_settle_until($1,$2)',[campaigns.user,stamp(at)]);
+ const campaignRow=()=>scalar('SELECT marketing FROM kq_online_accounts WHERE user_id=$1',[campaigns.user]);
+ await settleCampaign(cut-1);
+ equal(await campaignRow(),preparedBefore,'history before the cutover uses the original campaign dates');
+ await settleCampaign(cut);
+ const active=await campaignRow();
+ equal([Date.parse(active.launchesAt),Date.parse(active.endsAt)],[cut+3*hours,cut+19*hours],'preparation and diffusion preserve their accrued time at the switch');
+ equal(await scalar("SELECT (advertising->>'endsAt')::timestamptz=$2 FROM kq_commerce_accounts WHERE user_id=$1",[campaigns.user,stamp(cut+4*hours)]),true,'active generic fictional advertising keeps the exact elapsed fraction');
+ await settleCampaign(cut+4*hours);
+ equal(await scalar('SELECT advertising FROM kq_commerce_accounts WHERE user_id=$1',[campaigns.user]),null,'ad expires once at its accelerated deadline');
+ equal(await campaignRow(),active,'subsequent settlement never retimes the campaign twice');
+ await settleCampaign(cut+19*hours);
+ equal(await campaignRow(),null,'campaign completes at its accelerated end');
+ const history=()=>scalar('SELECT jsonb_array_length(marketing_history) FROM kq_online_accounts WHERE user_id=$1',[campaigns.user]);
+ equal(await history(),1,'one immutable completed campaign receipt');
+ await settleCampaign(cut+19*hours+1);
+ equal(await history(),1,'no duplicate campaign result on replay');
+
+ for (const kind of ['flower','merch']) {
+  const make=kind==='flower'?()=>prepare(1000,10):()=>stockedMerch(10);
+  const batch=await make(),polled=await make(),from=cut-hours,threshold=cut+hours/6;
+  for (const {user,listing} of [batch,polled]) {
+   await db.query("UPDATE kq_online_accounts SET settled_until=$2,growth_day=($2::timestamptz AT TIME ZONE 'UTC')::date WHERE user_id=$1",[user,stamp(from)]);
+   await db.query("UPDATE kq_commerce_accounts SET shop_created_at=$2,business_started_at=$2,shop_paid_until=now()+interval '1 day' WHERE user_id=$1",[user,stamp(from)]);
+   if(kind==='flower') {
+    await db.query('UPDATE kq_online_listings SET created_at=$2 WHERE id=$1',[listing,stamp(from-hours)]);
+    await db.query("UPDATE kq_online_listings l SET order_progress=1-(public.kq_online_offer($1,l,$3)->>'ordersPerDay')::numeric*5400/86400 WHERE id=$2",[user,listing,stamp(from)]);
+   } else {
+    await db.query("UPDATE kq_online_merch_inventory SET progress=1-public.kq_online_merch_rate($1,'stickers',400,$2)*5400/86400 WHERE user_id=$1 AND code='stickers'",[user,stamp(from)]);
+   }
+  }
+  const go=(account,ms)=>scalar('SELECT kq_online_settle_until($1,$2)',[account.user,stamp(ms)]);
+  const sales=account=>scalar(`SELECT coalesce(jsonb_agg(jsonb_build_array(occurred_at,net_payout_cents,vat_cents,fee_cents) ORDER BY occurred_at),'[]') FROM ${kind==='flower'?'kq_online_sales':'kq_online_merch_sales'} WHERE user_id=$1`,[account.user]);
+  await go(polled,cut);
+  equal(await sales(polled),[],`${kind}: existing progress does not create an order at the cutover`);
+  await go(polled,threshold-1);
+  equal(await sales(polled),[],`${kind}: no sale one millisecond before new threshold`);
+  await go(polled,threshold+1);
+  await go(batch,threshold+1);
+  const polledSales=await sales(polled),batchSales=await sales(batch);
+  equal(polledSales.length,1,`${kind}: sale occurs at ×3 cadence`);
+  equal(Date.parse(polledSales[0][0]),threshold,`${kind}: one real hour at ×1 plus ten real minutes at ×3`);
+  equal(batchSales.map(([at,...values])=>[Date.parse(at),...values]),polledSales.map(([at,...values])=>[Date.parse(at),...values]),`${kind}: offline and polled timelines match to the millisecond with identical receipts`);
+  await go(polled,threshold+1);
+  equal(await sales(polled),polledSales,`${kind}: repeat cannot sell the item again`);
+  if(kind==='flower') {
+   const qualityAt=ms=>scalar('SELECT kq_online_quality(l,$2) FROM kq_online_listings l WHERE id=$1',[polled.listing,stamp(ms)]);
+   equal(await qualityAt(cut),await qualityAt(cut+2*hours/3-1),'listing aroma keeps the elapsed fraction until the next threshold');
+   assert(Number(await qualityAt(cut+2*hours/3))<Number(await qualityAt(cut)),'listing quality degrades exactly when four simulated hours have elapsed'); checks++;
+  }
+ }
+
+
+ }
  await db.exec('ROLLBACK');
  console.log(`Online commerce: ${checks} PostgreSQL checks passed.`);
 } catch (error) {

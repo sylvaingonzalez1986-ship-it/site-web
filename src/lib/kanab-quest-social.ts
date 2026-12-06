@@ -1,3 +1,4 @@
+import { resolveKqFilPostArtwork } from "./kq-social-post-art";
 import { hasKqFilPost, kqFilChildren, kqFilNextTopic, kqFilText, KQ_FIL_POST_ENERGY, KQ_FIL_REPLY_ENERGY, KQ_FIL_REPLY_LIMIT } from "./kq-social-unified";
 import { KQ_SOCIAL_LEGACY_SCENARIOS, KQ_SOCIAL_ORIGINAL_SCENARIOS, KQ_SOCIAL_SCENARIOS, KQ_SOCIAL_SPONSORS, KQ_SOCIAL_SPONSOR_REGISTRY, KQ_SOCIAL_V2_SCENARIOS, KQ_SOCIAL_PRE_DAILY_SCENARIOS } from "./kanab-quest-social-stories";
 import { getKqSocialAdventure } from "./kanab-quest-social-adventure";
@@ -295,6 +296,8 @@ export function applyKqSocialCommand(snapshot: KqSocialSnapshot | V1Snapshot, co
     checkDailyFil();
     const topic = kqFilNextTopic(next, command.topicId);
     if (!topic) throw new Error("Ce sujet a changé. Actualise ton fil.");
+    if (command.platform === "instagram" && !resolveKqFilPostArtwork(topic.id, command.text))
+      throw new Error("Il manque une illustration pour ce texte. Publie sur X ou choisis un brouillon illustré.");
     const account = next.platforms[command.platform];
     if (account.publishedDay === day) throw new Error("Tu as déjà publié aujourd’hui sur ce réseau.");
     if (next.energy < KQ_FIL_POST_ENERGY) throw new Error("Tu manques d’énergie mentale pour publier.");
@@ -371,6 +374,8 @@ export function applyKqSocialCommand(snapshot: KqSocialSnapshot | V1Snapshot, co
     const action = selected.action ?? "publish";
     if (cadence.unified && command.action === "choose" && action === "publish") { checkDailyFil(); next.filDay = day; entry.filIntegrated = true; }
     if (command.action === "choose" && command.filText !== undefined) {
+      if (command.platform === "instagram" && !resolveKqFilPostArtwork(command.scenarioId, command.filText))
+        throw new Error("Il manque une illustration pour ce texte. Publie sur X ou choisis un brouillon illustré.");
       if (action !== "publish") throw new Error("Ce texte ne peut pas remplacer une réponse de scénario.");
       entry.filText = command.filText;
     }

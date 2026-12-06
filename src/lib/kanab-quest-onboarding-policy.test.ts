@@ -13,7 +13,7 @@ describe("Kanab Quest onboarding", () => {
     expect(gameClient).toContain("1. Prépare ton atelier");
     expect(gameClient).toContain("2. Passe les 6 étapes");
     expect(gameClient).toContain("3. Range et affine ta récolte");
-    expect(gameClient).toContain("Les 6 heures réelles d’affinage commencent à la récolte");
+    expect(gameClient).toContain("L’affinage commence à la récolte et avance hors connexion");
     expect(gameClient).toContain("4. Affronte le jury");
     expect(gameClient).toContain("5. Choisis ton débouché");
     expect(gameClient).toContain("6. Réinvestis intelligemment");

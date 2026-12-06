@@ -40,7 +40,7 @@ const grams = (units: number) => `${(units / 10).toLocaleString("fr-FR", { maxim
 const productName = (route: string) => route === "raw" ? "Fleurs entières" : KQ_MARKET_ROUTES.find(r => r.code === route)?.name ?? route;
 const qualityScore = (score: number) => `${score.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}/10`;
 function DemandStatus({ data, channel, offer, now, compact = false }: { data: KqCommerceSnapshot; channel: KqSalesChannel; offer: KqCommerceOffer; now?: number; compact?: boolean }) {
-  if (channel === "wholesale" && data.wholesale) return <span className={styles.demandStatus}><span><Clock3 size={16} aria-hidden="true" /><strong>{grams(offer.maxUnits)} achetables maintenant</strong></span><small>Quota commun : {grams(data.wholesale.remainingEquivalentUnits)} équivalent fleurs disponibles sur 24 h.</small></span>;
+  if (channel === "wholesale" && data.wholesale) return <span className={styles.demandStatus}><span><Clock3 size={16} aria-hidden="true" /><strong>{grams(offer.maxUnits)} achetables maintenant</strong></span><small>Quota commun : {grams(data.wholesale.remainingEquivalentUnits)} équivalent fleurs disponibles sur une fenêtre de jeu.</small></span>;
   const refill = getKqCommerceReplenishment(data, channel, now);
   if (!refill) return channel === "wholesale" ? <span className={styles.demandStatus}><Check size={16} /> {grams(offer.maxUnits)} achetables maintenant</span> : null;
   const minutes = Math.ceil(refill.remainingMs / 60000);
@@ -48,7 +48,7 @@ function DemandStatus({ data, channel, offer, now, compact = false }: { data: Kq
   return <span className={styles.demandStatus}>
     <span><Clock3 size={16} aria-hidden="true" /><strong>{grams(offer.maxUnits)} achetables maintenant</strong></span>
     {!compact ? <progress max={1} value={refill.availableFraction} aria-label={`Commandes disponibles : ${KQ_CHANNELS[channel].name}`} /> : null}
-    <small>{minutes ? `Commandes au maximum dans ${wait}` : "Commandes au maximum"} · renouvellement en {refill.durationMs / 3600000} h</small>
+    <small>{minutes ? `Commandes au maximum dans ${wait}` : "Commandes au maximum"} · renouvellement en {(refill.durationMs / 3600000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} h réelles</small>
   </span>;
 }
 function ChannelQuality({ stock, channel, now }: { stock: KqCommerceStock; channel: KqSalesChannel; now?: number }) {
@@ -654,7 +654,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
             {(channel === "wholesale" || isKqCommerceStockMature(stock, liveNow)) && (!negotiate || !shopNetwork?.maxUnits) ? <DemandStatus data={data} channel={channel} offer={offer} now={liveNow} /> : null}
             {channel === "online" && !data.computerOwned ? <button className={styles.primary} onClick={() => onOpenShop("COMPUTER", raw?.flowerId ?? stock?.flowerId)}>Voir l’ordinateur dans l’Entrepôt · 450 €</button>
               : channel === "online" && data.business && !data.business.shop.active ? <Link prefetch={false} href="/arene/placard?view=market&section=management" className={styles.primary} onClick={openBusiness}>{data.business.shop.createdAt ? "Réactiver mon site" : "Créer mon site"}</Link> : null}
-            {channel === "online" ? <p>Ordinateur : 450 €. Création du site : 1 000 €, premier mois inclus. Puis 100 € tous les 30 jours de jeu (5 jours réels).</p> : null}
+            {channel === "online" ? <p>Ordinateur : 450 €. Création du site : 1 000 €, premier mois inclus. Puis 100 € tous les 30 jours de jeu.</p> : null}
           </> : <>
             <div className={offerStyles.quantity}>
               <label htmlFor="kq-sale-quantity">Quantité à vendre (g)</label>

@@ -161,7 +161,7 @@ async function state(userId: string): Promise<KqCommerceState> {
     const { storageState, ...publicStock } = stock as typeof stock & { storageState?: unknown };
     if (!isKqStorageLot(storageState) || !Number.isSafeInteger(stock.storageRevision)) throw new Error("[supabase:commerce] storage_migration_required");
     const processingWork = current.processingJobs?.find(job => job.flowerId === stock.flowerId && job.route === stock.route);
-    return { ...publicStock, ...(processingWork ? { processingWork } : {}), storage: projectKqStorageLot(storageState, nowMs, stock.juryScore) };
+    return { ...publicStock, ...(processingWork ? { processingWork } : {}), storage: projectKqStorageLot(storageState, nowMs, stock.juryScore, current.gameClockCutoverAt ? Date.parse(current.gameClockCutoverAt) : undefined) };
   });
   return current;
 }

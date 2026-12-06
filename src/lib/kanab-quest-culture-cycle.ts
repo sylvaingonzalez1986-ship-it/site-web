@@ -1,6 +1,7 @@
 import { getKqCultivationSchedule, type KqBuddieCultivationProfile } from "./kanab-quest-buddie-cultivation";
 import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
 import { getKqFarmDate } from "./kanab-quest-farm-calendar";
+import { KQ_FAST_GAME_DAY_MS, kqAccelerateDeadline, kqGameElapsedMs } from "./kanab-quest-game-clock";
 import type { KqWarehouseNutritionCode } from "./kanab-quest-warehouse-care";
 
 export const KQ_CULTURE_EVENTS = ["installation", "growth", "flowering", "maturation", "harvest"] as const;
@@ -22,6 +23,7 @@ export type KqCultureEvent = {
 export type KqCultureCycle = {
   version: 1;
   profileVersion: KqBuddieCultivationProfile["version"];
+  spedUpAt?: string;
   plantedAt: string;
   stage: KqCultureEventKind;
   events: KqCultureEvent[];
@@ -39,6 +41,7 @@ export function isKqCultureCycle(value: unknown): value is KqCultureCycle {
   const cycle = value as KqCultureCycle;
   const { events, stage, plantedAt } = cycle;
   return cycle.version === 1 && (cycle.profileVersion === 1 || cycle.profileVersion === 2)
+    && (cycle.spedUpAt === undefined || isDate(cycle.spedUpAt))
     && isDate(plantedAt) && KQ_CULTURE_EVENTS.includes(stage)
     && (cycle.migratedAt === undefined || isDate(cycle.migratedAt))
     && (cycle.legacyStartedAt === undefined || isDate(cycle.legacyStartedAt))
@@ -49,7 +52,9 @@ export function isKqCultureCycle(value: unknown): value is KqCultureCycle {
     && events.every((event, index) => event && event.id === KQ_CULTURE_EVENTS[index] && event.kind === event.id
       && isDate(event.opensAt) && isDate(event.closesAt)
       && Date.parse(event.opensAt) >= Date.parse(plantedAt) && Date.parse(event.closesAt) > Date.parse(event.opensAt)
-      && (index === 0 || Date.parse(event.opensAt) >= Date.parse(events[index - 1].closesAt))
+      && (index === 0 || (cycle.spedUpAt
+        ? Date.parse(event.opensAt) > Date.parse(events[index - 1].opensAt)
+        : Date.parse(event.opensAt) >= Date.parse(events[index - 1].closesAt)))
       && (event.status === "upcoming" || event.status === "available" || event.status === "resolved" || event.status === "expired")
       && (event.openedAt === undefined || isDate(event.openedAt))
       && (event.settledAt === undefined || isDate(event.settledAt))
@@ -67,32 +72,74 @@ export function createKqCultureCycle(input: {
   plantedAt: number;
   mode?: "indoor" | "outdoor" | "greenhouse";
   controlledLighting?: boolean;
+  accelerated?: boolean;
+  worldCutoverMs?: number;
 }): KqCultureCycle {
   const schedule = getKqCultivationSchedule(input.profile, {
     mode: input.mode ?? "indoor",
-    plantedOn: getKqFarmDate(input.businessStartedAt, input.plantedAt).isoDate,
+    plantedOn: getKqFarmDate(input.businessStartedAt, input.plantedAt, input.worldCutoverMs).isoDate,
     controlledLighting: input.controlledLighting ?? (input.mode === undefined || input.mode === "indoor"),
   });
+  const dayMs = input.accelerated ? KQ_FAST_GAME_DAY_MS : KQ_GAME_DAY_MS;
   return {
+    ...(input.accelerated ? { spedUpAt: iso(input.plantedAt) } : {}),
     version: 1, profileVersion: input.profile.version, plantedAt: iso(input.plantedAt), stage: "installation",
     events: schedule.map(({ id, opensDay, closesDay }) => ({
       id, kind: id, status: "upcoming",
-      opensAt: iso(input.plantedAt + opensDay * KQ_GAME_DAY_MS),
-      closesAt: iso(input.plantedAt + closesDay * KQ_GAME_DAY_MS),
+      opensAt: iso(input.plantedAt + opensDay * dayMs),
+      closesAt: iso(input.plantedAt + closesDay * dayMs),
     })),
   };
 }
 
-export function getKqCultureCycleView(cycle: KqCultureCycle, serverNowMs: number) {
+const PLAY_WINDOW_MS = 86_400_000;
+
+/** The biological date is independent of the preceding die’s play window. */
+export function getKqCultureEventWindow(cycle: KqCultureCycle, index: number) {
+  const event = cycle.events[index];
+  const cutover = Date.parse(cycle.spedUpAt ?? "");
+  const planned = Date.parse(event.opensAt);
+  const oldClose = Date.parse(event.closesAt);
+  const legacyFloor = Date.parse(cycle.migratedAt ?? cycle.plantedAt);
+  const priorSettled = Date.parse(cycle.events[index - 1]?.settledAt ?? "");
+  const opensAt = Math.max(planned, legacyFloor,
+    Number.isFinite(cutover) && oldClose > cutover && Number.isFinite(priorSettled) ? priorSettled : planned);
+  const closesAt = Number.isFinite(cutover) && oldClose > cutover
+    ? Math.max(oldClose, opensAt + PLAY_WINDOW_MS) : oldClose;
+  return { opensAt, closesAt };
+}
+
+export function accelerateKqCultureCycle(cycle: KqCultureCycle, at: number): KqCultureCycle {
+  if (cycle.spedUpAt) return cycle;
+  const spedUpAt = iso(at);
   const events = cycle.events.map((event): KqCultureEvent => {
+    const opens = Date.parse(event.opensAt);
+    const closes = Date.parse(event.closesAt);
+    if (event.status === "resolved" || event.status === "expired" || closes <= at) return event;
+    if (opens <= at) {
+      // Preserve a die's existing deadline, and give any unfinished window a full day at cutover.
+      return { ...event, closesAt: iso(Math.max(closes, at + PLAY_WINDOW_MS)) };
+    }
+    const opensAt = kqAccelerateDeadline(opens, at);
+    return { ...event, opensAt: iso(opensAt), closesAt: iso(Math.max(opensAt + 1, kqAccelerateDeadline(closes, at))) };
+  });
+  return { ...cycle, spedUpAt, events, ...(cycle.dryingReadyAt ? {
+    dryingReadyAt: iso(kqAccelerateDeadline(Date.parse(cycle.dryingReadyAt), at)),
+  } : {}) };
+}
+
+export function getKqCultureCycleView(cycle: KqCultureCycle, serverNowMs: number) {
+  const events = cycle.events.map((event, index): KqCultureEvent => {
     if (event.status === "resolved" || event.status === "expired") return event;
-    const status = serverNowMs >= Date.parse(event.closesAt) ? "expired"
-      : serverNowMs >= Date.parse(event.opensAt) ? "available" : "upcoming";
-    return { ...event, status };
+    const previous = cycle.events[index - 1];
+    if (cycle.spedUpAt && previous && previous.status !== "resolved" && previous.status !== "expired") return { ...event, status: "upcoming" };
+    const { opensAt, closesAt } = getKqCultureEventWindow(cycle, index);
+    const status = serverNowMs >= closesAt ? "expired" : serverNowMs >= opensAt ? "available" : "upcoming";
+    return { ...event, status, closesAt: iso(closesAt) };
   });
   return {
     stage: events.findLast(event => event.status !== "upcoming")?.kind ?? cycle.stage,
-    ageDays: Math.floor(Math.max(0, serverNowMs - Date.parse(cycle.plantedAt)) / KQ_GAME_DAY_MS),
+    ageDays: getKqCultureAgeDays(cycle, serverNowMs),
     events,
     nextEvent: events.find(event => event.status === "available" || event.status === "upcoming") ?? null,
     resolvedCount: events.filter(event => event.status === "resolved").length,
@@ -100,4 +147,9 @@ export function getKqCultureCycleView(cycle: KqCultureCycle, serverNowMs: number
     readinessAt: events[4].opensAt,
     dryingReadyAt: cycle.dryingReadyAt ?? null,
   };
+}
+
+export function getKqCultureAgeDays(cycle: KqCultureCycle, serverNowMs: number) {
+  return Math.floor(kqGameElapsedMs(Date.parse(cycle.plantedAt), serverNowMs,
+    cycle.spedUpAt ? Date.parse(cycle.spedUpAt) : undefined) / KQ_GAME_DAY_MS);
 }

@@ -34,22 +34,25 @@ function databaseError(message: string): never {
 }
 export type KqStoredStorageLot = {
   flowerId: string; varietyName: string; harvestGrams: number; flowerStatus: string;
-  state: KqStorageLot; revision: number; juryScore: number | null; marketStatus?: string | null;
+  state: KqStorageLot; gameClockCutoverAt?: string; revision: number; juryScore: number | null; marketStatus?: string | null;
   overflowOffer?: { units: number; payoutCents: number; netPayoutCents: number };
 };
 type StoredSnapshot = Omit<KqStorageSnapshot, "catalog" | "containers" | "lots"> & {
   lots: KqStoredStorageLot[];
   businessStartedAt?: string | null;
+  gameClockCutoverAt?: string;
 };
 
-export function projectKqStoredStorageLot(lot: KqStoredStorageLot, nowMs: number) {
+export function projectKqStoredStorageLot(lot: KqStoredStorageLot, nowMs: number, cutoverMs?: number) {
   if (!isKqStorageLot(lot.state)) throw new Error("[supabase:storage] invalid_storage_state");
-  return projectKqStorageLot(lot.state, nowMs, lot.juryScore ?? undefined);
+  return projectKqStorageLot(lot.state, nowMs, lot.juryScore ?? undefined, cutoverMs ?? (lot.gameClockCutoverAt ? Date.parse(lot.gameClockCutoverAt) : undefined));
 }
 export async function getKqStorageRecords(userId: string): Promise<StoredSnapshot> {
   const result = await createSupabaseServiceClient().rpc("rpc_kq_storage_state", { p_user_id: uuid(userId) });
   if (result.error) databaseError(result.error.message);
-  return result.data as StoredSnapshot;
+  const stored = result.data as StoredSnapshot;
+  if (!stored.gameClockCutoverAt) return stored;
+  return { ...stored, lots: stored.lots.map(lot => ({ ...lot, gameClockCutoverAt: stored.gameClockCutoverAt })) };
 }
 function snapshot(current: StoredSnapshot, staff?: unknown): KqStorageSnapshot {
   const nowMs = Date.parse(current.serverNow);
@@ -57,7 +60,7 @@ function snapshot(current: StoredSnapshot, staff?: unknown): KqStorageSnapshot {
   return { ...current, catalog: KQ_STORAGE_METHODS, containers: KQ_STORAGE_CONTAINERS, lots: current.lots.filter(lot => lot.marketStatus !== "sold").map(lot => ({
     flowerId: lot.flowerId, varietyName: lot.varietyName, harvestGrams: Number(lot.harvestGrams), flowerStatus: lot.flowerStatus,
     trim: trim(lot.flowerId, lot.state.harvestedAt),
-    projection: projectKqStoredStorageLot(lot, nowMs),
+    projection: projectKqStoredStorageLot(lot, nowMs, current.gameClockCutoverAt ? Date.parse(current.gameClockCutoverAt) : undefined),
     ...(lot.overflowOffer ? { overflowOffer: lot.overflowOffer } : {}),
   })) };
 }

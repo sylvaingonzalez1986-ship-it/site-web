@@ -362,7 +362,68 @@ try {
     equal(await scalar("SELECT has_function_privilege($1,'kq_processing_work_preview_actor(uuid,uuid,jsonb,text)','EXECUTE')", [role]), false, `${role} cannot call the internal actor calculation`);
   }
   await db.exec("ROLLBACK TO SAVEPOINT actor_choices");
+  // Move real composing definitions behind the same names they have in prod.
+  // This fixture has no autonomous reservation, invoice-batch or cleaning tables.
+  await db.exec("COMMIT");
+  const cultureClock=await sql("20261205001600_kq_culture_play_windows.sql");
+  await db.exec(cultureClock.slice(0,cultureClock.indexOf("CREATE OR REPLACE FUNCTION"))+"COMMIT;");
+  const contractsClock=await sql("20261205001900_kq_clock_staff_contracts.sql");
+  await db.exec(section(contractsClock,"CREATE FUNCTION public.kq_staff_effective_contract_end","CREATE OR REPLACE FUNCTION public.kq_staff_contract_available_at"));
+  await db.exec(await sql("20261205001800_kq_clock_workday.sql"));
+  await db.exec("ALTER FUNCTION public.kq_processing_machine_available(UUID,TEXT[],UUID) RENAME TO kq_processing_machine_before_production");
+  await db.exec("CREATE FUNCTION public.kq_processing_machine_available(UUID,TEXT[],UUID DEFAULT NULL) RETURNS TIMESTAMPTZ LANGUAGE sql AS $$ SELECT public.kq_processing_machine_before_production($1,$2,$3) $$");
+  let innerCommerce=await scalar("SELECT pg_get_functiondef('kq_work_inner_commerce_command(uuid,text,jsonb,uuid)'::regprocedure)");
+  assert(innerCommerce.includes("b.processing_ready_at>now() AND s.route=b.route"));
+  await db.exec(innerCommerce.replace("public.kq_work_inner_commerce_command(", "public.kq_commerce_command_before_invoice_batch("));
+  await db.exec(`CREATE OR REPLACE FUNCTION public.kq_work_inner_commerce_command(p_user_id UUID,p_action TEXT,p_payload JSONB,p_request_key UUID)
+    RETURNS JSONB LANGUAGE sql AS $$ SELECT public.kq_commerce_command_before_invoice_batch($1,$2,$3,$4) $$`);
+  if(!await scalar("SELECT to_regprocedure('public.kq_work_inner_online_command(uuid,text,jsonb,uuid)') IS NOT NULL")) {
+    await scalar("SELECT pg_temp.kq_player_work_wrap($1,'online','p_action')",["public.rpc_kq_online_command(uuid,text,jsonb,uuid)"]);
+  }
+  await db.exec("ALTER FUNCTION public.kq_team_work_receipts(UUID) RENAME TO kq_team_work_before_cleaning");
+  await db.exec("CREATE FUNCTION public.kq_team_work_receipts(UUID) RETURNS JSONB LANGUAGE sql AS $$ SELECT public.kq_team_work_before_cleaning($1) $$");
+  await db.exec(await sql("20261205003000_kq_clock_processing_work.sql"));
+  await db.exec(await definition("20261108000500_kq_product_customer_demand.sql","kq_customer_demand_match"));
+  const marketConsumers=await sql("20261205003300_kq_clock_market_consumers.sql");
+  await db.exec(marketConsumers.slice(0,marketConsumers.indexOf("SELECT pg_temp.kq_clock_market_patch('public.kq_mission_metrics_before_progression"))+"COMMIT;");
+  await db.exec("BEGIN");
+  const cut=(await scalar("SELECT date_trunc('milliseconds',now())::text")).toString();
+  const cutMs=Date.parse(cut), civil=ms=>new Date(ms).toISOString();
+  const seeded=lot;
+  await db.query("DELETE FROM kq_processing_jobs WHERE user_id=$1 AND flower_id<>$2",[owner,seeded]);
+  await db.query("UPDATE kq_commerce_batches SET processing_ready_at=now()-interval '1 hour' WHERE user_id=$1 AND flower_id<>$2",[owner,seeded]);
+  await db.query("UPDATE kq_processing_jobs SET nominal_hours=3,passive_hours=2,nominal_done=2,work=$2,segments=$3 WHERE flower_id=$1",[seeded,plan(3,2),JSON.stringify([{
+    day:1,source:"employee", actor:{id:employee.id},bookedHours:2,activeHours:2,nominalHours:2,efficiency:1,fundedGrams:20*2/3,
+    startedAt:civil(cutMs-600000),readyAt:civil(cutMs+600000),machineReadyAt:civil(cutMs+600000),finalReadyAt:null,xp:0,
+  }])]);
+  await db.query("INSERT INTO kq_game_clock_policy(cutover_at) VALUES($1)",[cut]);
+  const projection=async ms=>(await scalar("SELECT kq_processing_jobs_snapshot_at($1,$2)",[owner,civil(ms)])).find(j=>j.flowerId===seeded);
+  equal(Math.round((await projection(cutMs)).completedGrams*100),667,"Half a financed tranche is 6.67 g at cutover");
+  equal(Date.parse((await projection(cutMs)).readyAt),cutMs+200000,"The remaining game hour is 200 real seconds");
+  equal((await projection(cutMs+199999)).status,"running","Never finish before the projected deadline");
+  equal(Math.round((await projection(cutMs+200000)).completedGrams*100),1333,"The financed tranche ends at 13.33 g");
+  equal((await projection(cutMs+200000)).status,"blocked","Unfunded work still blocks this lot");
+  equal(+(await scalar("SELECT kq_processing_machine_available($1,ARRAY['PRESS-0600'])",[owner])),cutMs+200000,"Press releases at the financed tranche's new end");
+  equal(await scalar("SELECT kq_processing_clock_deadline($1,'9999-01-01T00:00:00Z')='9999-01-01T00:00:00Z'",[cut]),true,"An incomplete batch keeps its sale guard");
+  await db.query("UPDATE kq_commerce_batches SET processing_ready_at='9999-01-01T00:00:00Z' WHERE flower_id=$1",[seeded]);
+  await reject(()=>online("create-listing",{stockId:prepared.stockId,formatGrams:5,packagingCode:"kraft-5",packets:1,packetPriceCents:100}),"warehouse_processing_pending");
+  equal(+(await scalar("SELECT (segments->0->>'readyAt')::TIMESTAMPTZ FROM kq_processing_jobs WHERE flower_id=$1",[seeded])),cutMs+600000,"Signed segment is not rewritten");
+  // A fully financed job must still wait through its relative passive period.
+  await db.query(`UPDATE kq_processing_jobs SET nominal_done=nominal_hours,segments=jsonb_set(jsonb_set(jsonb_set(segments,'{0,nominalHours}','3'),'{0,finalReadyAt}',to_jsonb($2::timestamptz)),'{0,machineReadyAt}',to_jsonb($2::timestamptz)) WHERE flower_id=$1`,[seeded,civil(cutMs+4200000)]);
+  equal((await projection(cutMs+200000)).status,"passive","Completed labor does not release the stock before passive treatment");
+  equal((await projection(cutMs+1399999)).status,"passive","Final wait is not shortened twice");
+  equal((await projection(cutMs+1400000)).status,"completed","Stock is ready at the projected passive deadline");
+  await db.query("DELETE FROM kq_warehouse_wholesale_sales WHERE user_id=$1",[owner]);
+  await db.query("INSERT INTO kq_warehouse_wholesale_sales(user_id,request_key,equivalent_units,created_at) VALUES($1,$2,100,$3)",[owner,randomUUID(),civil(cutMs-8*3600000)]);
+  const beforeWholesale=await scalar("SELECT kq_warehouse_wholesale_budget($1)",[owner]);
+  equal(beforeWholesale.capacityEquivalentUnits-beforeWholesale.remainingEquivalentUnits,100,"pre-cutover wholesaler sale remains in the current window");
+  equal(Date.parse(beforeWholesale.resetsAt),cutMs+19200000,"wholesale recovery converts only the remaining sixteen nominal hours");
+  await db.query("UPDATE kq_warehouse_wholesale_sales SET created_at=$2 WHERE user_id=$1",[owner,civil(cutMs-24*3600000)]);
+  const afterWholesale=await scalar("SELECT kq_warehouse_wholesale_budget($1)",[owner]);
+  equal(afterWholesale.remainingEquivalentUnits,afterWholesale.capacityEquivalentUnits,"prior quota consumption is not duplicated and expires at the correct boundary");
+
   await db.exec("ROLLBACK");
+
   console.log(`Processing work: ${checks} checks passed; ${historicalChecks} historical warehouse checks passed.`);
 } catch (error) {
   console.error(error.stack ?? error, error.where ?? ""); process.exitCode = 1;

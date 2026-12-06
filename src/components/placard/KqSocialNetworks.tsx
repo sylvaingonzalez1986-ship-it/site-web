@@ -8,11 +8,12 @@ import { getKqSocialChoicePreview, getKqSocialFame, getKqSponsorOffers, getKqSpo
 import { getKqSocialAdventure } from "@/lib/kanab-quest-social-adventure";
 import { KqBarChart, KqProgressMeter } from "./KqVisuals";
 import { getKqSocialFeed } from "@/lib/kanab-quest-social-feed";
-import { KqSocialDraft, KqSocialFeed, KqSocialPublishedPost } from "./KqSocialFeed";
+import { Illustration, KqSocialDraft, KqSocialFeed, KqSocialPublishedPost } from "./KqSocialFeed";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { KqFilThread } from "./KqFilThread";
 import { getKqSocialPublicationDay } from "@/lib/kanab-quest-social-daily";
 import { hasKqFilPost, kqFilText, kqFilTopics, KQ_FIL_POST_ENERGY } from "@/lib/kq-social-unified";
+import { resolveKqFilPostArtwork } from "@/lib/kq-social-post-art";
 import { useKqSocialPlayer } from "./useKqSocialPlayer";
 import { useKqPlayerActionTime } from "./KqPlayerActionTime";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote } from "./KqHelpDashboard";
@@ -179,6 +180,14 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   const filEnabled = snapshot.filEnabled === true && !api.isTutorial;
   const filTopics = filEnabled ? kqFilTopics(snapshot.filSeen) : [];
   const filTopic = filTopics.find(topic=>topic.id===filTopicId);
+  const caption = kqFilText(filDraft);
+  const draftSceneId = filTopic?.id ?? scenario.id;
+  const draftArtwork = platform === "instagram" && (filTopic || caption)
+    ? resolveKqFilPostArtwork(draftSceneId, caption ?? undefined) : undefined;
+  const needsDraftArt = platform === "instagram" && !!caption && !draftArtwork;
+  const draftMedia = draftArtwork ? <div className={styles.filArtwork}><Illustration scenarioId={draftSceneId} image="still-life" imageAlt={draftArtwork.alt}
+    artwork={draftArtwork} player={player} compact /></div> : null;
+  const missingMedia = needsDraftArt ? <p role="status">Pas encore d’illustration pour ce texte. Tu peux le publier sur X ou choisir un brouillon illustré.</p> : null;
   const filLocked = filEnabled && hasKqFilPost(snapshot,getKqSocialPublicationDay(publicationNow || Date.parse(snapshot.serverNow)));
   const recentFil = filEnabled ? snapshot.history.find(e=>e.filIntegrated && e.platform===platform && e.action==="publish") : undefined;
   const filBlocked = disabled || filLocked || !!postWait || snapshot.energy<KQ_FIL_POST_ENERGY;
@@ -235,16 +244,16 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
           <div className={styles.sceneContext}><p>{filTopic.scene}</p>
           <div className={styles.subjects}>{filTopic.options.map((option,i)=><button type="button" key={option} className={styles.secondary} disabled={filBlocked} onClick={()=>setFilDraft(option)}>Texte {i+1}</button>)}</div>
           <form className={styles.filComposer} onSubmit={e=>{e.preventDefault(); const text=kqFilText(filDraft);
-            if(!filBlocked&&text) start({...baseCommand(),action:"fil-publish",platform,topicId:filTopic.id,text},"Publier");}}>
+            if(!filBlocked&&text&&!needsDraftArt) start({...baseCommand(),action:"fil-publish",platform,topicId:filTopic.id,text},"Publier");}}>
             <label>Ton post<textarea maxLength={420} value={filDraft} onChange={e=>setFilDraft(e.target.value)} disabled={filBlocked} placeholder="Choisis un texte ou écris le tien."/></label>
-            <button type="submit" className={styles.primary} disabled={filBlocked || !kqFilText(filDraft)}>Publier · {KQ_FIL_POST_ENERGY} pts de mental</button><small>{filPostTime.label}</small>
+            {draftMedia}{missingMedia}<button type="submit" className={styles.primary} disabled={filBlocked || !caption || needsDraftArt}>Publier · {KQ_FIL_POST_ENERGY} pts de mental</button><small>{filPostTime.label}</small>
           </form></div>
         </> : <>
         <header className={styles.sceneHeading}><div className={styles.speaker}><span>{scenario.arc}{followup ? " · la suite de tes choix" : ""}</span><h4 id={`${id}-story`}>{scenario.title}</h4></div><div className={styles.episode} aria-label={`Épisode ${scenario.episode} sur 3`}>{[1, 2, 3].map(e => <span key={e} data-current={e === scenario.episode} data-done={e < scenario.episode} aria-hidden="true">{e < scenario.episode ? <Check size={12} /> : e}</span>)}</div></header>
         {adventure.subjects.length > 1 ? <fieldset className={styles.subjects} disabled={disabled} data-social-subjects><legend>Quelle culture veux-tu raconter ?</legend>{adventure.subjects.map(subject => <button key={subject.id} data-social-subject={subject.id} type="button" className={styles.secondary} aria-pressed={adventure.subject?.id === subject.id} onClick={() => setSubjectSelection({ sceneId: scenario.id, subjectId: subject.id })}>{subject.variety}{subject.zone ? ` · ${subject.zone}` : ""}{subject.stage ? ` · ${subject.stage}` : ""}{subject.harvestedAt ? ` · Récolte du ${date(subject.harvestedAt)}` : ""}</button>)}</fieldset> : null}
         <div className={styles.sceneContext} data-social-context><h5>La situation</h5>{adventure.subject?.variety ? <strong>{adventure.subject.variety}{adventure.subject.zone ? ` · ${adventure.subject.zone}` : ""}</strong> : null}<div className={styles.prose}>{scenario.body.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div><span className={styles.audienceHint}><Users size={14} aria-hidden="true" />{scenario.audience}</span></div>
         <p className={styles.cooldown} role="status" data-social-cooldown={postWait || undefined}><Clock3 size={16} aria-hidden="true" />{postWait ? `Post du jour déjà publié sur ${networkName(platform)}. Prochain post à minuit, heure de Paris (dans ${postWait}). Tu peux encore répondre aux commentaires.` : `Ton post du jour est disponible sur ${networkName(platform)}. Plusieurs réponses aux commentaires sont possibles dans la journée.`}</p>
-        <KqSocialFeed player={player} platform={platform} scenarioId={scenario.id} media={feed}>{(filEnabled && !feed.thread ? scenario.choices.slice(0,2) : scenario.choices).map(choice => {
+        <KqSocialFeed player={player} platform={platform} scenarioId={scenario.id} media={feed} textOnly={filEnabled && (platform === "x" || !!caption)}>{(filEnabled && !feed.thread ? scenario.choices.slice(0,2) : scenario.choices).map(choice => {
           const preview = getKqSocialChoicePreview(snapshot, platform, choice), tooTired = snapshot.energy + preview.energy < 0;
           const action = choice.action ?? "publish";
           const waitingToPublish = action === "publish" && (!!postWait || filLocked);
@@ -256,9 +265,9 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
             : active?.platform === platform && !partnershipReady ? `Compte dans les ${active.publicationsLeft} publications restantes de ton partenariat.`
             : "Ce brouillon sera publié seulement si tu le choisis.";
           return <KqSocialDraft player={player} key={`${scenario.id}-${choice.id}`} platform={platform} text={feed.choicePosts[choice.id]} choice={choice} cost={Math.abs(preview.energy)} disabled={disabled || waitingToPublish || tooTired || !adventure.subject} reason={reason} replyTo={feed.thread?.comments.find(comment => comment.id === feed.thread?.targetCommentId)?.author.handle} onPublish={() => choose(choice)}><Forecast preview={preview} /></KqSocialDraft>;
-        })}{filEnabled && !feed.thread && scenario.choices[0] ? <form className={styles.filComposer} onSubmit={e=>{e.preventDefault();const text=kqFilText(filDraft); if(text&&!filBlocked) choose(scenario.choices[0],text);}}>
+        })}{filEnabled && !feed.thread && scenario.choices[0] ? <form className={styles.filComposer} onSubmit={e=>{e.preventDefault();const text=kqFilText(filDraft); if(text&&!filBlocked&&!needsDraftArt) choose(scenario.choices[0],text);}}>
           <label>Écrire mon propre texte<textarea maxLength={420} value={filDraft} onChange={e=>setFilDraft(e.target.value)} disabled={filBlocked}/></label>
-          <button type="submit" className={styles.primary} disabled={filBlocked || !kqFilText(filDraft)}>Publier le texte libre</button>
+          {draftMedia}{missingMedia}<button type="submit" className={styles.primary} disabled={filBlocked || !caption || needsDraftArt}>Publier le texte libre</button>
         </form> : null}</KqSocialFeed></>}
 
       </section></div><aside className={styles.rail} aria-label="Ta communauté et tes engagements">{contractCard}

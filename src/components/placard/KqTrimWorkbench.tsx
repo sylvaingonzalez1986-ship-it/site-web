@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import type { ChanvrierAvatarProfile } from "@/lib/arena-chanvrier";
 import { Scissors, Settings2, UserRound } from "lucide-react";
+import { kqGameDeadlineMs } from "@/lib/kanab-quest-game-clock";
+import { getKqStaffEffectiveContractEnd } from "@/lib/kanab-quest-staff-contracts";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqStaffCapacity, getKqStaffLevel } from "@/lib/kanab-quest-staff";
 import { KQ_STAFF_TRIMMER_COST_CENTS, getKqSharedTrimStartAt, getKqStaffSharedTrimQuote } from "@/lib/kanab-quest-staff-trim";
@@ -44,19 +46,22 @@ function SharedTrimForm({ snapshot, prepare, disabled, stale, snapshotReceivedAt
   try { quote = getKqStaffSharedTrimQuote({ mode, hours, level: effectiveLevel, trait: employee?.trait, handling: snapshot.context.warehouseHandling }); }
   catch (cause) { quoteError = cause instanceof Error ? cause.message : "Prévision de trim indisponible."; }
   const queuedUntil = getKqSharedTrimStartAt(snapshot.serverNow, snapshot.context, snapshot.state.tasks, worker);
-  const estimatedEnd = queuedUntil + (quote?.durationMs ?? 0);
+  const cutover = snapshot.context.gameClockCutoverAt ? Date.parse(snapshot.context.gameClockCutoverAt) : undefined;
+  const realMs = (nominalMs: number) => kqGameDeadlineMs(queuedUntil, nominalMs, cutover) - queuedUntil;
+  const estimatedEnd = queuedUntil + realMs(quote?.durationMs ?? 0);
   const tooLate = !!quote && estimatedEnd > Date.parse(snapshot.calendar.nextDayAt);
-  const beyondContract = !!employee?.endsAt && estimatedEnd > Date.parse(employee.endsAt);
+  const contractEnd = employee ? getKqStaffEffectiveContractEnd(employee, cutover) : null;
+  const beyondContract = !!contractEnd && estimatedEnd > Date.parse(contractEnd);
   const unfinished = (snapshot.context.trimLots ?? []).filter(lot => !finished(lot));
   const legacyBusy = new Set(snapshot.state.tasks.filter(task => task.kind === "trim" && !task.trimQueue && task.status === "running").map(task => task.targetId));
   const compatible = unfinished.filter(lot => hasWeight(lot) && (!lot.mode || lot.mode === mode) && !legacyBusy.has(lot.flowerId));
   const canStart = !disabled && !!quote && compatible.length > 0 && !tooLate && !beyondContract && hours <= remainingHours && (player || (!!employee && snapshot.outstandingCents === 0)) && (mode === "manual" || snapshot.state.trimmerOwned);
   const quality = quote ? `${quote.qualityDelta > 0 ? "+" : ""}${quote.qualityDelta} point${Math.abs(quote.qualityDelta) > 1 ? "s" : ""} / 100` : "";
-  const duration = quote ? minutes(quote.durationMs / 60000) : "";
+  const duration = quote ? minutes(realMs(quote.durationMs) / 60000) : "";
   const estimatedGrams = quote ? Math.min(quote.grams, compatible.reduce((sum, lot) => sum + lot.totalGrams! - lot.completedGrams!, 0)) : 0;
   const comparison = quote && quote.gramsPerHour > quote.baseGramsPerHour && estimatedGrams > 0 ? {
     label: `Durée pour ${grams(estimatedGrams)} · estimation`,
-    description: `${minutes(estimatedGrams * 10 / quote.baseGramsPerHour)} sans matériel → ${minutes(estimatedGrams * 10 / quote.gramsPerHour)} avec matériel`,
+    description: `${minutes(realMs(estimatedGrams * 600000 / quote.baseGramsPerHour) / 60000)} sans matériel → ${minutes(realMs(estimatedGrams * 600000 / quote.gramsPerHour) / 60000)} avec matériel`,
   } : null;
   function start() {
     if (!canStart || !quote) return;

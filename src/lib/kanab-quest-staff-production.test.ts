@@ -368,3 +368,56 @@ describe("production replay and money", () => {
     expect(raw.state.tasks.every(task => (task.productionWorkedHours ?? 0) <= task.hours)).toBe(true);
   });
 });
+
+it("termine le séchage autonome commencé avant la bascule au même instant en ligne et hors ligne", () => {
+  const raw = fixture();
+  const lot = stock(raw, 175, "drying");
+  // Six real hours before cutover, or 36 legacy staff hours. Eighteen
+  // have already passed; the remaining eighteen take six after cutover.
+  lot.readyAt = hour(36);
+  raw.context = { ...raw.context, gameClockCutoverAt: hour(18) };
+  const online = structuredClone(raw);
+  advance(online, 23.99);
+  expect(online.state.production!.lots[0]).toMatchObject({ stage: "drying", readyAt: hour(36), grams: 175 });
+  advance(online, 24);
+  advance(raw, 24);
+  expect(online.state.production).toEqual(raw.state.production);
+  expect(raw.state.production!.lots[0]).toMatchObject({ stage: "trim", readyAt: hour(24), grams: 175 });
+});
+
+describe("cutover of autonomous atelier reservations", () => {
+  it("keeps a job already under way and accelerates a newly booked shift without changing salary or work", () => {
+    const raw = fixture();
+    const before = shift(raw, 0, 2, "culture");
+    advance(raw, .5);
+    const oldJob = structuredClone(raw.state.production!.jobs[0]);
+    const cutoverAt = hour(.5);
+    const crossed = Object.assign(raw, { context: { ...raw.context, gameClockCutoverAt: cutoverAt } });
+    advance(crossed, .75);
+    expect(raw.state.production!.jobs[0]).toEqual(oldJob);
+    advance(crossed, 2);
+    expect(before.completesAt).toBe(hour(2));
+    expect(before.productionWorkedHours).toBe(1);
+
+    // Advance to the second scheduled growing stage, at nominal hour 48.
+    crossed.serverNow = hour(.5 + (48 - .5) / 3);
+    const next = applyKqStaffCommand(crossed, { action: "assign-production", employeeId: "worker", hours: 2, productionStep: "culture" }, "fast-shift");
+    const task = next.state.tasks.find(row => row.id === "fast-shift")!;
+    expect(task.day).toBe(3);
+    expect(Date.parse(task.completesAt) - Date.parse(task.startedAt)).toBe(400_000);
+    expect(next.state.employees[0].workDays["3"].usedHours).toBe(2);
+    expect(task.productionSalaryCents).toBeGreaterThan(0);
+    const catchup = { ...crossed, state: structuredClone(next.state), serverNow: task.completesAt };
+    const polled = structuredClone(catchup);
+    const effects: KqStaffEffect[] = [], frequent: KqStaffEffect[] = [];
+    polled.serverNow = new Date(Date.parse(task.startedAt) + 60_000).toISOString();
+    advanceKqStaffProduction(polled.state, polled, frequent);
+    polled.serverNow = catchup.serverNow;
+    advanceKqStaffProduction(polled.state, polled, frequent);
+    advanceKqStaffProduction(catchup.state, catchup, effects);
+    expect(catchup.state.production).toEqual(polled.state.production);
+    expect(effects).toEqual(frequent);
+    expect(catchup.state.production!.lots[0].cultureStage).toBe(2);
+    expect(catchup.state.production!.stats.workedHours).toBe(2);
+  });
+});

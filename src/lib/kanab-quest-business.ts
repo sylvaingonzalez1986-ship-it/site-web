@@ -1,7 +1,8 @@
 import type { KqOnlineSiteTier } from "./kanab-quest-online";
+import { KQ_LEGACY_GAME_DAY_MS, kqGameDeadlineMs, kqGameElapsedMs } from "./kanab-quest-game-clock";
 
-/** Virtual game economy. One game day always lasts four real hours. */
-export const KQ_GAME_DAY_MS = 4 * 60 * 60 * 1000;
+/** Legacy units for established contracts and unaccelerated saves. */
+export const KQ_GAME_DAY_MS = KQ_LEGACY_GAME_DAY_MS;
 export const KQ_GAME_MONTH_MS = 30 * KQ_GAME_DAY_MS;
 /** Simulated supplier terms: 30 game days are 120 elapsed real hours. */
 export const KQ_SUPPLIER_PAYMENT_TERM_GAME_DAYS = 30;
@@ -80,15 +81,15 @@ export function normalizeKqShopName(value: unknown): string {
   return name;
 }
 
-export function getKqBusinessClock(startedAt: string, nowMs: number) {
+export function getKqBusinessClock(startedAt: string, nowMs: number, cutoverMs?: number) {
   const origin = Date.parse(startedAt);
   if (!Number.isFinite(origin) || !Number.isFinite(nowMs)) throw new Error("Horloge de jeu invalide.");
-  const elapsedDays = Math.floor(Math.max(0, nowMs - origin) / KQ_GAME_DAY_MS);
+  const elapsedDays = Math.floor(kqGameElapsedMs(origin, nowMs, cutoverMs) / KQ_GAME_DAY_MS);
   return {
     day: elapsedDays + 1,
     month: Math.floor(elapsedDays / 30) + 1,
     dayOfMonth: elapsedDays % 30 + 1,
-    nextDayAt: new Date(origin + (elapsedDays + 1) * KQ_GAME_DAY_MS).toISOString(),
+    nextDayAt: new Date(kqGameDeadlineMs(origin, (elapsedDays + 1) * KQ_GAME_DAY_MS, cutoverMs)).toISOString(),
   };
 }
 

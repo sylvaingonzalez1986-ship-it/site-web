@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { KQ_GAME_MONTH_MS } from "@/lib/kanab-quest-business";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_STAFF_CONTRACTS, KQ_STAFF_ROLES, KQ_STAFF_SKILLS, getKqStaffLevel, getKqStaffMonthlyCost } from "@/lib/kanab-quest-staff";
-import { getKqStaffContractOptions, getKqStaffRehireBlock, isKqStaffContractHistory } from "@/lib/kanab-quest-staff-contracts";
+import { getKqStaffContractOptions, getKqStaffEffectiveContractEnd, getKqStaffRehireBlock, isKqStaffContractHistory } from "@/lib/kanab-quest-staff-contracts";
 import type { KqStaffContractKind, KqStaffEmployee, KqStaffSkill, KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
 import { isKqStaffSnapshot, type KqStaffConfirmationDraft } from "./KqStaffOperations";
@@ -66,14 +66,16 @@ function ContractHelp({ contract, rehire }: { contract: KqStaffContractKind; reh
 }
 
 function ManageContractForm({ employee, snapshot, disabled, prepare }: FormProps) {
-  const options = getKqStaffContractOptions(employee, snapshot.serverNow);
+  const cutover = snapshot.context.gameClockCutoverAt ? Date.parse(snapshot.context.gameClockCutoverAt) : undefined;
+  const effectiveEnd = getKqStaffEffectiveContractEnd(employee, cutover);
+  const options = getKqStaffContractOptions(employee, snapshot.serverNow, cutover);
   const [action, setAction] = useState<"renew" | "convert">(options.canRenew ? "renew" : "convert");
   const [months, setMonths] = useState(Math.min(3, Math.max(1, options.remainingMonths)));
   const cost = getKqStaffMonthlyCost(employee, employee.weeklyHours);
   const renewing = action === "renew";
   const durationValid = Number.isSafeInteger(months) && months >= 1 && months <= options.remainingMonths;
   const eligible = renewing ? options.canRenew && durationValid : options.canConvert;
-  const newEnd = renewing && durationValid && employee.endsAt ? new Date(Date.parse(employee.endsAt) + months * KQ_GAME_MONTH_MS).toISOString() : null;
+  const newEnd = renewing && durationValid && employee.endsAt ? getKqStaffEffectiveContractEnd({ hiredAt: employee.hiredAt, endsAt: new Date(Date.parse(employee.endsAt) + months * KQ_GAME_MONTH_MS).toISOString() }, cutover) : null;
   function submit(event: FormEvent) {
     event.preventDefault();
     if (disabled || !eligible || !employee.endsAt) return;
@@ -82,7 +84,7 @@ function ManageContractForm({ employee, snapshot, disabled, prepare }: FormProps
       description: renewing ? "Le même contrat continue. La date d’embauche, les congés acquis, les compétences et le planning sont conservés." : "Le contrat devient un CDI sans interruption. La date d’embauche, les congés acquis, les compétences et le planning sont conservés. Aucune prime de fin de CDD n’est due.",
       rows: [
         ["Contrat", `${renewing ? KQ_STAFF_CONTRACTS[employee.contract] : "CDI"} · ${employee.weeklyHours} h / semaine`],
-        ["Échéance actuelle · heure réelle", dateTime(employee.endsAt)],
+        ["Échéance actuelle · heure réelle", dateTime(effectiveEnd ?? employee.endsAt)],
         ["Nouvelle échéance · heure réelle", newEnd ? dateTime(newEnd) : "Sans date de fin"],
         ...(renewing ? [["Prolongation", `${months} mois de jeu · renouvellement ${options.renewalCount + 1} / ${options.maxRenewals}`], ["Durée totale", `${number(options.totalMonths + months)} / ${options.maxMonths} mois de jeu`]] as Array<[string, string]> : []),
         ["Brut mensuel", money(cost.grossCents)], ["Charges employeur estimées", money(cost.employerCents)],
@@ -103,7 +105,7 @@ function ManageContractForm({ employee, snapshot, disabled, prepare }: FormProps
       {renewing && options.canRenew ? <label>Prolongation · mois de jeu<select data-staff-renew-months value={months} disabled={disabled} onChange={event => setMonths(Number(event.target.value))}>{Array.from({ length: options.remainingMonths }, (_, i) => i + 1).map(value => <option key={value} value={value}>{value} mois</option>)}</select></label> : null}
       <KqHelpGrid art="help-plan" items={[
         { label: "Coût mensuel estimé", value: money(cost.totalCents), detail: "Récurrent · brut + charges", art: "help-accounts" },
-        { label: "Fin actuelle · heure réelle", value: employee.endsAt ? dateTime(employee.endsAt) : "Sans terme", art: "help-time" },
+        { label: "Fin actuelle · heure réelle", value: effectiveEnd ? dateTime(effectiveEnd) : "Sans terme", art: "help-time" },
         { label: "Nouvelle fin · heure réelle", value: newEnd ? dateTime(newEnd) : renewing ? "À choisir" : "Sans terme", art: "help-plan" },
         { label: "Renouvellements utilisés", value: `${options.renewalCount} / ${options.maxRenewals}`, detail: `${number(options.totalMonths)} / ${options.maxMonths} mois de jeu au total`, art: "help-team" },
       ]} />

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Check, Clock3, Frown, Globe2, Info, Meh, PackageOpen, Pause, Play, Settings2, ShoppingBag, Smile, Trash2 } from "lucide-react";
 import { getKqCommerceStockQuality, isKqCommerceStockMature, type KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
+import { kqGameDeadlineMs, kqGameElapsedMs } from "@/lib/kanab-quest-game-clock";
 import { getKqAdvertisingMultiplier } from "@/lib/kanab-quest-business";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_ONLINE_PACKAGING, estimateKqOnlineOffer, getKqOnlineSaleableHours } from "@/lib/kanab-quest-online";
@@ -24,6 +25,15 @@ type Online = NonNullable<KqCommerceSnapshot["online"]>;
 type Listing = Online["listings"][number];
 type Packaging = typeof KQ_ONLINE_PACKAGING[number];
 const number = (value: number, digits = 1) => value.toLocaleString("fr-FR", { maximumFractionDigits: digits });
+const REAL_HOUR = 3_600_000;
+const REAL_DAY = 24 * REAL_HOUR;
+function saleClock(data: KqCommerceSnapshot) {
+  const at = Date.parse(data.online!.serverNow), cutover = data.gameClockCutoverAt ? Date.parse(data.gameClockCutoverAt) : undefined;
+  return {
+    dailyFactor: kqGameElapsedMs(at, at + REAL_DAY, cutover) / REAL_DAY,
+    actualHours: (nominalHours: number) => (kqGameDeadlineMs(at, nominalHours * REAL_HOUR, cutover) - at) / REAL_HOUR,
+  };
+}
 const eurosToCents = (value: string) => Math.round(Number(value.replace(",", ".")) * 100);
 const realDuration = (hours: number) => hours < 48 ? `${number(hours)} h réelles` : `${number(hours / 24)} jours réels`;
 const statusLabels: Record<KqOnlineListingViewState, string> = { active: "En vente", paused: "En pause", suspended: "Ventes suspendues", "sold-out": "Tout vendu", blocked: "Qualité insuffisante", discarded: "Paquets jetés" };
@@ -48,7 +58,7 @@ function ListingCard({ listing, data, busy, onAsk, initialEditing = false }: { l
   const viewState = getKqOnlineListingViewState(listing, online.site.active);
   const finished = viewState === "sold-out" || viewState === "discarded";
   const forecast = estimateKqOnlineOffer({ listingId: listing.id, quality: listing.qualityScore, route: listing.route, varietyCode: listing.varietyCode, customerDemand: data.customerDemand, baseUnitCents: listing.baseUnitCents, formatGrams: listing.formatGrams, packagingCode: listing.packagingCode, packetPriceCents: listing.packetPriceCents, reputation: data.reputation, clients: data.clients, online, activeListingCount: Math.max(1, online.listings.filter(item => item.status === "active").length), advertisingMultiplier: getKqAdvertisingMultiplier(data.business, Date.parse(online.serverNow)) });
-  const ordersPerDay = listing.offer?.ordersPerDay ?? forecast.ordersPerDay;
+  const ordersPerDay = (listing.offer?.ordersPerDay ?? forecast.ordersPerDay) * saleClock(data).dailyFactor;
   const command = (title: string, description: string, name: string, payload: Record<string, unknown>) => onAsk(title, description, { action: "online", command: name, payload }, 0);
   return <li ref={card} className={styles.listing} data-online-listing={listing.id}>
     <div className={styles.listingHeader}>{pack ? <Image src={pack.image} width={64} height={74} sizes="64px" alt="" /> : <PackageOpen size={32} aria-hidden="true" />}<div><strong>{listing.name}</strong><small>{listing.formatGrams} g · {pack?.name ?? "Emballage"} · qualité {number(listing.qualityScore, 2)}/10</small></div><span className={styles.status} data-state={viewState === "active" ? "active" : viewState === "blocked" ? "attention" : "paused"}>{viewState === "active" ? <Globe2 size={13} aria-hidden="true" /> : viewState === "discarded" ? <Trash2 size={13} aria-hidden="true" /> : finished ? <Check size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}{statusLabels[viewState]}</span></div>
@@ -89,8 +99,10 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
   const cents = price === "" ? initialEstimate?.referencePacketPriceCents ?? 0 : eurosToCents(price);
   const validPrice = Number.isSafeInteger(cents) && cents >= 1 && cents <= 1_000_000;
   const forecast = pendingEstimate && validPrice ? estimateKqOnlineOffer({ ...pendingEstimate, packetPriceCents: cents }) : null;
-  const saleableHours = stock ? getKqOnlineSaleableHours(quality, packaging.code) : 0;
-  const expectedSaleHours = forecast && forecast.ordersPerDay > 0 && validCount ? count / forecast.ordersPerDay * 24 : Infinity;
+  const { dailyFactor, actualHours } = saleClock(data);
+  const ordersPerRealDay = (forecast?.ordersPerDay ?? 0) * dailyFactor;
+  const saleableHours = stock ? actualHours(getKqOnlineSaleableHours(quality, packaging.code)) : 0;
+  const expectedSaleHours = forecast && forecast.ordersPerDay > 0 && validCount ? actualHours(count / forecast.ordersPerDay * 24) : Infinity;
   const conservationRisk = Boolean(stock && online.site.active && validCount && validPrice && quality >= 5.8 && expectedSaleHours > saleableHours);
   const reason = !data.computerOwned ? "Un ordinateur est nécessaire pour gérer tes commandes."
     : !online.site.createdAt ? "Ouvre d’abord ta boutique gratuite dans Commerce → Développer."
@@ -126,7 +138,7 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
         })}</div></fieldset>
         <div className={styles.priceGrid}><label>Nombre de paquets<input type="number" inputMode="numeric" min="1" max={Math.max(1, maxPackets)} step="1" value={packets} disabled={busy} onChange={event => setPackets(event.target.value)} /><small>{validCount ? `${number(count * formatGrams)} g réservés à cette annonce.` : `${maxPackets} paquets possibles dans ce lot.`}</small></label><label>Ton prix TTC par paquet (€)<input type="number" inputMode="decimal" min="0.01" max="10000" step="0.01" value={price} placeholder={initialEstimate ? (initialEstimate.referencePacketPriceCents / 100).toFixed(2) : "0,00"} disabled={busy} onChange={event => setPrice(event.target.value)} /><small>{validPrice ? `${formatKqCash(Math.round(cents / formatGrams))}/g TTC.` : "Saisis un montant positif."}</small></label><div className={styles.field}><span>Repère pour ce produit</span><button type="button" className={styles.secondary} disabled={busy || !initialEstimate} onClick={() => setPrice(((initialEstimate?.referencePacketPriceCents ?? 0) / 100).toFixed(2))}>{initialEstimate ? formatKqCash(initialEstimate.referencePacketPriceCents) : "—"} / paquet</button><small className={styles.help}>Un repère de valeur, sans garantie de vente. Tu choisis le prix final.</small></div></div>
         {initialEstimate ? <KqPriceSlider referenceCents={initialEstimate.referencePacketPriceCents} priceCents={cents} formatGrams={formatGrams} disabled={busy} onPrice={setPrice} /> : null}
-        {forecast ? <div className={styles.preview} aria-live="polite"><div className={styles.previewTop}><div><strong>{number(forecast.ordersPerDay)} commande{forecast.ordersPerDay > 1 ? "s" : ""}<small>par jour réel estimée{forecast.ordersPerDay > 1 ? "s" : ""} · {number(forecast.gramsPerDay)} g / jour réel</small></strong></div><Satisfaction label={forecast.satisfactionLabel} /></div><p>{forecast.priceLabel} {forecast.ordersPerDay > 0 && validCount ? `À ce rythme, environ ${number(count / forecast.ordersPerDay)} jours réels pour écouler ces paquets.` : "Un prix plus adapté ou davantage de visiteurs peut aider."}</p><dl className={styles.breakdown}><div><dt>Prix TTC d’un paquet</dt><dd>{formatKqCash(cents)}</dd></div><div><dt>TVA de jeu estimée</dt><dd>−{formatKqCash(Math.round(cents / 6))}</dd></div><div><dt>Frais de vente du site</dt><dd>−{formatKqCash(forecast.feeCents)}</dd></div><div><dt>Emballage consommé, déjà acheté</dt><dd>−{formatKqCash(forecast.packagingCostCents)}</dd></div><div><dt>Reste avant coût de culture</dt><dd>{formatKqCash(forecast.netBeforeProductionCents)}</dd></div></dl><p>Cette estimation n’est pas une marge : elle exclut la culture, les abonnements et les remboursements de dettes. Les annonces partagent les visiteurs ; qualité, confiance et demande évoluent avec le temps.</p></div> : null}
+        {forecast ? <div className={styles.preview} aria-live="polite"><div className={styles.previewTop}><div><strong>{number(ordersPerRealDay)} commande{ordersPerRealDay > 1 ? "s" : ""}<small>par jour réel estimée{ordersPerRealDay > 1 ? "s" : ""} · {number(forecast.gramsPerDay * dailyFactor)} g / jour réel</small></strong></div><Satisfaction label={forecast.satisfactionLabel} /></div><p>{forecast.priceLabel} {forecast.ordersPerDay > 0 && validCount ? `À ce rythme, environ ${realDuration(expectedSaleHours)} pour écouler ces paquets.` : "Un prix plus adapté ou davantage de visiteurs peut aider."}</p><dl className={styles.breakdown}><div><dt>Prix TTC d’un paquet</dt><dd>{formatKqCash(cents)}</dd></div><div><dt>TVA de jeu estimée</dt><dd>−{formatKqCash(Math.round(cents / 6))}</dd></div><div><dt>Frais de vente du site</dt><dd>−{formatKqCash(forecast.feeCents)}</dd></div><div><dt>Emballage consommé, déjà acheté</dt><dd>−{formatKqCash(forecast.packagingCostCents)}</dd></div><div><dt>Reste avant coût de culture</dt><dd>{formatKqCash(forecast.netBeforeProductionCents)}</dd></div></dl><p>Cette estimation n’est pas une marge : elle exclut la culture, les abonnements et les remboursements de dettes. Les annonces partagent les visiteurs ; qualité, confiance et demande évoluent avec le temps.</p></div> : null}
         {hasKqPriceLoyaltyRisk(!reason, forecast) ? <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>À ce prix, des acheteurs déçus pourraient ne pas revenir. Rien ne change tant qu’ils n’achètent pas.</p></div> : null}
         {forecast?.customerDemand ? <div className={styles.notice}><Info size={19} aria-hidden="true" /><p><strong>{forecast.customerDemand.matchedFlavorCount} arôme{forecast.customerDemand.matchedFlavorCount > 1 ? "s" : ""} en commun · repère +{number(forecast.customerDemand.bonusPercent)} %.</strong> Le repère affiché comprend ce bonus temporaire, sur le volume encore demandé. Ton prix choisi reste libre et ne changera pas à la fin de la demande.</p></div> : null}
         {conservationRisk ? <div className={styles.notice} role="status"><Clock3 size={19} aria-hidden="true" /><p><strong>Cette quantité risque de rester trop longtemps en rayon.</strong> Avec cet emballage, la qualité passerait sous le seuil de vente de 5,8/10 après environ {realDuration(saleableHours)}. {Number.isFinite(expectedSaleHours) ? `Au rythme actuellement estimé, l’écoulement demanderait environ ${realDuration(expectedSaleHours)}.` : "Aucune commande n’est actuellement estimée à ce prix."} Prépare moins de paquets ou adapte ton prix. L’écoulement reste incertain ; les paquets continuent de vieillir même en pause.</p></div> : null}

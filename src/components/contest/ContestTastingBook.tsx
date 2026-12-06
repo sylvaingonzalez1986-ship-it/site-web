@@ -505,6 +505,9 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
                   onClick={() => { setContentsBonusOpen(true); go("contents"); }}><Gift size={18} aria-hidden="true" /> Voir le bonus Concours</button>}
               </section>
               <ContestNotebookHelp className={styles.helpButton} />
+              {!normalizedQuery && <div className={styles.homeMascot} aria-hidden="true">
+                <Image src="/contest/mascot/tasting/sylvain-vaporisateur-ocre.webp" alt="" width={383} height={512} sizes="112px" />
+              </div>}
             </div>}
             {view === "personal" && isAuthenticated && <div className={styles.landing} data-notebook-personal-view>
               <label className={styles.homeExplorer}>Afficher

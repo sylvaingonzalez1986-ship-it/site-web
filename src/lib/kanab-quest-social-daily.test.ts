@@ -1,3 +1,4 @@
+import { kqGameDeadlineMs } from "./kanab-quest-game-clock";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyKqSocialCommand, createKqSocialSnapshot, getKqSocialAdventure, getKqSponsorOffers, isKqSocialSnapshot, parseKqSocialCommand, refreshKqSocialSnapshot } from "./kanab-quest-social";
 import { getKqSocialNextMidnight, getKqSocialPublicationDay, isKqSocialPublicationDay } from "./kanab-quest-social-daily";
@@ -58,6 +59,15 @@ describe("one real publication per Paris calendar day on each network", () => {
     expect(next.platforms.instagram.publishedDay).toBe("2026-10-26");
     expect(next.platforms.instagram.nextPostAt).toBe("2026-10-26T23:00:00.000Z");
     expect(isKqSocialSnapshot(next)).toBe(true);
+  });
+
+  it("does not trade a sped-up simulated day for an extra real publication", () => {
+    const published = applyKqSocialCommand(createKqSocialSnapshot(now), choose(createKqSocialSnapshot(now)), now);
+    const threeSimulatedDaysLater = kqGameDeadlineMs(now, 3 * 14_400_000, now);
+    expect(threeSimulatedDaysLater).toBe(now + 4 * 3_600_000);
+    expect(() => applyKqSocialCommand(published, choose(published), threeSimulatedDaysLater)).toThrow(/déjà publié/);
+    const realMidnight = getKqSocialNextMidnight(now);
+    expect(applyKqSocialCommand(published, choose(published), realMidnight).platforms.instagram.publishedDay).toBe("2026-10-26");
   });
 
   it("allows both comments to be answered or ignored on the same day, preserving the actual parent", () => {

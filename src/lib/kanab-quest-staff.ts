@@ -1,4 +1,6 @@
-import { KQ_GAME_DAY_MS, KQ_GAME_MONTH_MS } from "./kanab-quest-business";
+import { KQ_GAME_DAY_MS, KQ_GAME_MONTH_MS, getKqBusinessClock } from "./kanab-quest-business";
+import { kqGameDeadlineMs } from "./kanab-quest-game-clock";
+import { getKqPayrollClock, getKqPayrollPeriodFraction } from "./kanab-quest-payroll-clock";
 import { getKqWorkerBusyUntil } from "./kanab-quest-team-work";
 import { getKqSharedTrimStartAt, getKqStaffSharedTrimQuote, getKqStaffTrimQuote, KQ_STAFF_MAX_TRIM_RATE, KQ_STAFF_TRIMMER_COST_CENTS } from "./kanab-quest-staff-trim";
 import { advanceKqSharedTrim, getKqSharedTrimLots } from "./kanab-quest-staff-trim-queue";
@@ -13,7 +15,7 @@ import { KQ_SHOP_CATALOG } from "./kanab-quest-shop-catalog";
 import { KQ_TOUR_HOTELS, kqTourStepsWithBreak, quoteKqTour, type KqTourHotel } from "./kanab-quest-tour-quote";
 import { KQ_PROSPECTING_DEPARTMENTS, KQ_STAFF_CITIES } from "./kanab-quest-prospecting";
 import { getKqPlayerSkills, KQ_PLAYER_COUNTRYSIDE_COST_CENTS, KQ_PLAYER_DAILY_HOURS } from "./kanab-quest-player-work";
-import { getKqStaffContractOptions, getKqStaffPersonId, getKqStaffRehireBlock, getKqStaffRoleContractBlock, isKqStaffContractHistory } from "./kanab-quest-staff-contracts";
+import { getKqStaffContractOptions, getKqStaffEffectiveContractEnd, getKqStaffPersonId, getKqStaffRehireBlock, getKqStaffRoleContractBlock, isKqStaffContractHistory } from "./kanab-quest-staff-contracts";
 import type { KqTeamDayPlan, KqTeamPlanCommand } from "./kanab-quest-staff-types";
 import { editKqTeamDayPlans, getKqTeamReservedHours, isKqTeamPlanCommand, parseKqTeamPlanCommand, validateKqTeamDayState } from "./kanab-quest-team-day";
 export { KQ_STAFF_CITIES } from "./kanab-quest-prospecting";
@@ -54,11 +56,30 @@ export function getKqStaffMonthlyCost(candidate: Pick<KqStaffCandidate, "hourlyC
   const employerCents = Math.round(grossCents * KQ_STAFF_EMPLOYER_RATE);
   return { grossCents, employerCents, totalCents: grossCents + employerCents };
 }
-export function getKqStaffCalendar(startedAt: string, now: string): KqStaffSnapshot["calendar"] {
-  const elapsed = Math.max(0, at(now) - at(startedAt));
-  const day = Math.floor(elapsed / KQ_GAME_DAY_MS) + 1, weekday = (day - 1) % 7;
-  return { day, weekday, week: Math.floor((day - 1) / 7), label: `${WEEKDAYS[weekday]} · jour ${day}`, weekend: weekday >= 5, nextDayAt: new Date(at(startedAt) + day * KQ_GAME_DAY_MS).toISOString() };
+export function getKqStaffCalendar(startedAt: string, now: string, cutoverMs?: number): KqStaffSnapshot["calendar"] {
+  const { day, nextDayAt } = getKqBusinessClock(startedAt, at(now), cutoverMs);
+  const weekday = (day - 1) % 7;
+  return { day, weekday, week: Math.floor((day - 1) / 7), label: `${WEEKDAYS[weekday]} · jour ${day}`, weekend: weekday >= 5, nextDayAt };
 }
+function staffClockCutover(context: Pick<KqStaffRawSnapshot["context"], "gameClockCutoverAt">) {
+  return context.gameClockCutoverAt === undefined ? undefined : at(context.gameClockCutoverAt);
+}
+
+function staffInitialPayroll(raw: KqStaffRawSnapshot): Pick<KqStaffEmployee, "nextPayrollAt" | "payrollClockCutoverAt"> {
+  const startsAt = at(raw.serverNow), cutover = staffClockCutover(raw.context);
+  if (cutover === undefined || startsAt < cutover) return { nextPayrollAt: new Date(startsAt + KQ_GAME_MONTH_MS).toISOString() };
+  return { nextPayrollAt: new Date(kqGameDeadlineMs(startsAt, KQ_GAME_MONTH_MS, cutover)).toISOString(), payrollClockCutoverAt: new Date(cutover).toISOString() };
+}
+
+function staffCalendar(context: KqStaffRawSnapshot["context"], now: string) {
+  return getKqStaffCalendar(context.businessStartedAt, now, staffClockCutover(context));
+}
+
+export function getKqStaffGameDayStart(context: Pick<KqStaffRawSnapshot["context"], "businessStartedAt" | "gameClockCutoverAt">, day: number) {
+  assert(Number.isSafeInteger(day) && day >= 1, "Jour de travail invalide.");
+  return new Date(kqGameDeadlineMs(slotStartAt(context.businessStartedAt), (day - 1) * KQ_GAME_DAY_MS, staffClockCutover(context))).toISOString();
+}
+
 export function getKqStaffCapacity(employee: KqStaffEmployee, calendar: KqStaffSnapshot["calendar"], plans?: KqTeamDayPlan[]) {
   const absence = employee.leave.some(item => calendar.day >= item.startDay && calendar.day <= item.endDay);
   const baseHours = employee.status === "active" && !absence && calendar.weekday < employee.weeklyHours / 7 && !calendar.weekend ? 7 : 0;
@@ -67,9 +88,10 @@ export function getKqStaffCapacity(employee: KqStaffEmployee, calendar: KqStaffS
   const plannedHours = getKqTeamReservedHours(plans, employee.id, calendar.day);
   return { baseHours, extraHours, usedHours, plannedHours, remainingHours: Math.max(0, baseHours + extraHours - usedHours - plannedHours) };
 }
-export function getKqStaffLeave(employee: KqStaffEmployee, serverNow: string) {
-  const until = Math.min(at(serverNow), employee.endsAt ? at(employee.endsAt) : Infinity);
-  const earnedDays = Math.max(0, (until - at(employee.hiredAt)) / KQ_GAME_MONTH_MS * 25 / 12);
+export function getKqStaffLeave(employee: KqStaffEmployee, serverNow: string, cutoverMs?: number) {
+  const end = getKqStaffEffectiveContractEnd(employee, cutoverMs);
+  const until = Math.min(at(serverNow), end ? at(end) : Infinity);
+  const earnedDays = getKqPayrollPeriodFraction(at(employee.hiredAt), until, cutoverMs) * 25 / 12;
   const bookedDays = employee.leave.reduce((sum, leave) => sum + leave.days, 0);
   return { earnedDays: round(earnedDays), bookedDays, availableDays: Math.max(0, Math.floor((earnedDays - bookedDays) * 100) / 100) };
 }
@@ -151,14 +173,14 @@ export function isKqStaffState(value: unknown): value is KqStaffState {
           && typeof task.hours === "number" && Number.isFinite(task.hours) && task.hours >= 0.5 && task.hours <= 10 && Number.isInteger(task.hours * 2)
           && typeof task.processingUsedHours === "number" && Number.isFinite(task.processingUsedHours)
           && task.processingUsedHours >= 0 && task.processingUsedHours <= task.hours && Number.isInteger(task.processingUsedHours * 2)))
-    && state.employees.every(employee => employee && typeof employee.id === "string" && SKILLS.every(skill => Number.isFinite(employee.skills?.[skill])) && Array.isArray(employee.leave) && employee.workDays && typeof employee.workDays === "object" && isKqStaffContractHistory(employee) && (employee.weeklyPlan === undefined || isKqStaffWeeklyPlan(employee.weeklyPlan, employee)));
+    && state.employees.every(employee => employee && typeof employee.id === "string" && SKILLS.every(skill => Number.isFinite(employee.skills?.[skill])) && Array.isArray(employee.leave) && employee.workDays && typeof employee.workDays === "object" && isKqStaffContractHistory(employee) && (employee.payrollClockCutoverAt === undefined || typeof employee.payrollClockCutoverAt === "string" && Number.isFinite(at(employee.payrollClockCutoverAt))) && (employee.weeklyPlan === undefined || isKqStaffWeeklyPlan(employee.weeklyPlan, employee)));
 }
 export function projectKqStaffSnapshot(raw: KqStaffRawSnapshot): KqStaffSnapshot {
   const state = raw.state ?? createKqStaffState(raw.serverNow);
   assert(isKqStaffState(state), "État du personnel incompatible. Actualise le bureau.");
   const active = state.employees.filter(employee => employee.status === "active");
   const { candidates, recruitment } = getKqStaffRecruitment(raw.context.businessStartedAt, raw.serverNow);
-  return { ...raw, state, calendar: getKqStaffCalendar(raw.context.businessStartedAt, raw.serverNow),
+  return { ...raw, state, calendar: staffCalendar(raw.context, raw.serverNow),
     recruitment, candidates: candidates.filter(candidate => !state.employees.some(employee => employee.code === candidate.code)),
     monthlyGrossCents: active.reduce((sum, employee) => sum + getKqStaffMonthlyCost(employee, employee.weeklyHours).grossCents, 0),
     monthlyEmployerCostCents: active.reduce((sum, employee) => sum + getKqStaffMonthlyCost(employee, employee.weeklyHours).totalCents, 0),
@@ -410,39 +432,52 @@ function advanceKqStaffBase(raw: KqStaffRawSnapshot) {
   for (const task of finishing.filter(item => !item.trimQueue)) completeTask(state, task, raw, effects);
   advanceKqSharedTrim(state, raw, effects);
   for (const task of finishing.filter(item => item.trimQueue)) completeTask(state, task, raw, effects);
+  const scheduledPayrollCutover = staffClockCutover(raw.context);
+  const payrollCutover = scheduledPayrollCutover !== undefined && scheduledPayrollCutover <= now ? scheduledPayrollCutover : undefined;
   for (const employee of state.employees) {
     if (employee.status === "ended" && employee.finalPaid) continue;
-    const until = Math.min(now, employee.endsAt ? at(employee.endsAt) : Infinity);
+    const effectiveEnd = getKqStaffEffectiveContractEnd(employee, scheduledPayrollCutover);
+    const until = Math.min(now, effectiveEnd ? at(effectiveEnd) : Infinity);
     const cost = getKqStaffMonthlyCost(employee, employee.weeklyHours);
-    const periods = Math.max(0, Math.floor((until - at(employee.nextPayrollAt)) / KQ_GAME_MONTH_MS) + 1);
+    if (employee.payrollClockCutoverAt !== undefined) {
+      // Weekly settlement can replay an occurrence from before the cutover
+      // only while the employee is still on the legacy schedule.
+      assert(scheduledPayrollCutover === at(employee.payrollClockCutoverAt) && payrollCutover !== undefined, "Horloge de paie incompatible.");
+    }
+    const payrollClock = getKqPayrollClock(at(employee.nextPayrollAt), until, payrollCutover, employee.payrollClockCutoverAt !== undefined);
+    if (payrollCutover !== undefined && employee.payrollClockCutoverAt === undefined) {
+      employee.payrollClockCutoverAt = new Date(payrollCutover).toISOString();
+      employee.nextPayrollAt = new Date(payrollClock.firstAt).toISOString();
+    }
+    const periods = payrollClock.months;
     if (periods > 0) {
       // Each elapsed month keeps its real deadline for the accounting history.
       // All outstanding extra hours were booked before the first unpaid payday.
       for (let period = 0; period < periods; period++) {
-        const dueAt = new Date(at(employee.nextPayrollAt) + period * KQ_GAME_MONTH_MS).toISOString();
+        const dueAt = new Date(payrollClock.deadlineAt(period)).toISOString();
         const grossCents = cost.grossCents + (period === 0 ? employee.overtimeGrossCents : 0);
         const employerCents = Math.round(grossCents * KQ_STAFF_EMPLOYER_RATE);
         state.payroll.push({ id: `${employee.id}:${dueAt}`, employeeId: employee.id, dueAt, grossCents, employerCents, indemnityCents: 0, totalCents: grossCents + employerCents, paidCents: 0 });
         employee.grossEarnedCents += grossCents;
       }
       employee.overtimeGrossCents = 0;
-      const dueAt = new Date(at(employee.nextPayrollAt) + (periods - 1) * KQ_GAME_MONTH_MS).toISOString();
-      employee.paidUntil = dueAt; employee.nextPayrollAt = new Date(at(dueAt) + KQ_GAME_MONTH_MS).toISOString();
+      const dueAt = new Date(payrollClock.deadlineAt(periods - 1)).toISOString();
+      employee.paidUntil = dueAt; employee.nextPayrollAt = new Date(payrollClock.nextPayrollAt).toISOString();
     }
-    if (employee.endsAt && now >= at(employee.endsAt) && !employee.finalPaid) {
-      const grossCents = Math.round(cost.grossCents * Math.max(0, at(employee.endsAt) - at(employee.paidUntil)) / KQ_GAME_MONTH_MS) + employee.overtimeGrossCents;
+    if (effectiveEnd && now >= at(effectiveEnd) && !employee.finalPaid) {
+      const grossCents = Math.round(cost.grossCents * getKqPayrollPeriodFraction(at(employee.paidUntil), at(effectiveEnd), payrollCutover)) + employee.overtimeGrossCents;
       employee.grossEarnedCents += grossCents; employee.overtimeGrossCents = 0;
-      const earnedLeave = Math.max(0, (at(employee.endsAt) - at(employee.hiredAt)) / KQ_GAME_MONTH_MS * 25 / 12);
+      const earnedLeave = getKqPayrollPeriodFraction(at(employee.hiredAt), at(effectiveEnd), payrollCutover) * 25 / 12;
       const remainingLeave = Math.max(0, earnedLeave - employee.leave.reduce((sum, row) => sum + row.days, 0));
       const endBonus = employee.contract === "cdd" ? Math.round(employee.grossEarnedCents * 0.10) : 0;
       const indemnityCents = endBonus + Math.round(Math.max((employee.grossEarnedCents + endBonus) * 0.10 * (earnedLeave > 0 ? remainingLeave / earnedLeave : 0), cost.grossCents / (260 / 12) * remainingLeave));
       const employerCents = Math.round((grossCents + indemnityCents) * KQ_STAFF_EMPLOYER_RATE);
-      state.payroll.push({ id: `${employee.id}:end`, employeeId: employee.id, dueAt: employee.endsAt, grossCents, employerCents, indemnityCents, totalCents: grossCents + employerCents + indemnityCents, paidCents: 0 });
+      state.payroll.push({ id: `${employee.id}:end`, employeeId: employee.id, dueAt: effectiveEnd, grossCents, employerCents, indemnityCents, totalCents: grossCents + employerCents + indemnityCents, paidCents: 0 });
       employee.status = "ended"; employee.finalPaid = true;
     }
   }
   if (state.supplierDiscountUntil && at(state.supplierDiscountUntil) <= now) { state.supplierDiscountUntil = null; state.supplierDiscountPercent = 0; }
-  const { week: currentWeek, day: currentDay } = getKqStaffCalendar(raw.context.businessStartedAt, raw.serverNow);
+  const { week: currentWeek, day: currentDay } = staffCalendar(raw.context, raw.serverNow);
   if (state.dayPlans) state.dayPlans = state.dayPlans.filter(plan => plan.day >= currentDay
     && (plan.assigneeId === "player" || state.employees.some(employee => employee.id === plan.assigneeId && employee.status === "active")));
   state.playerWorkDays = Object.fromEntries(Object.entries(state.playerWorkDays).filter(([day]) => Math.floor((Number(day) - 1) / 7) >= currentWeek - 1));
@@ -493,19 +528,20 @@ export function planKqStaffTour(raw: KqStaffRawSnapshot, input: Pick<KqBookTour,
   const level = employee ? effectiveLevel(employee, "sales") : getKqStaffLevel(getKqPlayerSkills(state).sales);
   const chance = Math.round(Math.min(90, getKqStaffProspectChance(level, raw.context.reputation, raw.context.instagramFollowers, employee?.trait === "outgoing") + city.prospectIntensity / 2));
   const quote = quoteKqTour({ ...input, worker: employee ? "staff" : "player", baseChance: chance, budgetCents: Math.max(0, raw.cashCents) });
-  const calendar = getKqStaffCalendar(raw.context.businessStartedAt, raw.serverNow), worker = employee?.id ?? "player";
+  const calendar = staffCalendar(raw.context, raw.serverNow), worker = employee?.id ?? "player";
+  const cutover = staffClockCutover(raw.context);
   const legs = quote.schedule.map((day, index) => {
-    const start = index === 0 ? slotStartAt(raw.serverNow) : slotStartAt(calendar.nextDayAt) + (index - 1) * KQ_GAME_DAY_MS;
-    const date = getKqStaffCalendar(raw.context.businessStartedAt, tourTime(start));
+    const start = index === 0 ? slotStartAt(raw.serverNow) : slotStartAt(getKqStaffGameDayStart(raw.context, calendar.day + index));
+    const date = staffCalendar(raw.context, tourTime(start));
     const hours = Math.ceil((day.minutes - day.breakMinutes) / 30) / 2;
     const timeline = kqTourStepsWithBreak(day.steps, day.breakMinutes);
     let elapsed = 0;
     const steps = timeline.map(step => {
-      const startedAt = tourTime(start + tourMinutesMs(elapsed));
+      const startedAt = tourTime(kqGameDeadlineMs(start, tourMinutesMs(elapsed), cutover));
       elapsed += step.minutes;
-      return { ...step, startedAt, completesAt: tourTime(start + tourMinutesMs(elapsed)) };
+      return { ...step, startedAt, completesAt: tourTime(kqGameDeadlineMs(start, tourMinutesMs(elapsed), cutover)) };
     });
-    return { day: date.day, hours, startedAt: tourTime(start), completesAt: tourTime(start + tourMinutesMs(day.minutes)), steps, appointments: day.appointments, date };
+    return { day: date.day, hours, startedAt: tourTime(start), completesAt: tourTime(kqGameDeadlineMs(start, tourMinutesMs(day.minutes), cutover)), steps, appointments: day.appointments, date };
   });
   let blocked: string | null = null;
   if (quote.missingCents) blocked = "Trésorerie insuffisante pour cette tournée.";
@@ -515,7 +551,7 @@ export function planKqStaffTour(raw: KqStaffRawSnapshot, input: Pick<KqBookTour,
     const hoursAvailable = employee ? getKqStaffCapacity(employee, leg.date, state.dayPlans).remainingHours
       : KQ_PLAYER_DAILY_HOURS - (state.playerWorkDays?.[String(leg.day)]?.usedHours ?? 0) - getKqTeamReservedHours(state.dayPlans, worker, leg.day);
     if (at(leg.completesAt) > at(leg.date.nextDayAt)) { blocked = "Départ trop tard aujourd’hui. Réduis le nombre de rendez-vous ou reviens au prochain jour."; break; }
-    if (employee?.endsAt && at(leg.completesAt) > at(employee.endsAt)) { blocked = "Le contrat prend fin avant le retour."; break; }
+    if (employee?.endsAt && at(leg.completesAt) > at(getKqStaffEffectiveContractEnd(employee, staffClockCutover(raw.context))!)) { blocked = "Le contrat prend fin avant le retour."; break; }
     if (hoursAvailable < leg.hours || state.dayPlans?.some(plan => plan.assigneeId === worker && plan.day === leg.day)
       || (leg.day === calendar.day && getKqWorkerBusyUntil(raw.context, worker) > at(leg.startedAt))
       || state.tasks.some(task => task.employeeId === worker && task.status === "running" &&
@@ -530,7 +566,7 @@ export function planKqStaffTour(raw: KqStaffRawSnapshot, input: Pick<KqBookTour,
 function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffCommand, id: string) {
   const contractAction = command.action === "renew-contract" || command.action === "convert-cdi" || command.action === "rehire";
   const advanced = contractAction ? settledKqStaffContractState(raw) : advanceKqStaffBase(raw), { state, effects } = advanced;
-  const calendar = getKqStaffCalendar(raw.context.businessStartedAt, raw.serverNow);
+  const calendar = staffCalendar(raw.context, raw.serverNow);
   let debitCents = 0;
   const unpaid = () => state.payroll.reduce((sum, row) => sum + row.totalCents - row.paidCents, 0);
   const employee = "employeeId" in command ? state.employees.find(row => row.id === command.employeeId && row.status === "active") : undefined;
@@ -571,8 +607,8 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     assert(!state.tasks.some(task => task.employeeId === employee.id && task.day === calendar.day && (task.cultureShift || task.processingShift)), "Ce salarié accompagne déjà les cultures jouées aujourd’hui. Prévois la production autonome un autre jour.");
     consume(command.hours);
     const queuedUntil = Math.max(slotStartAt(raw.serverNow), getKqWorkerBusyUntil(raw.context, employee.id), ...state.tasks.filter(task => task.employeeId === employee.id && task.status === "running").map(task => slotStartAt(task.completesAt)));
-    const completesAt = new Date(queuedUntil + command.hours * HOUR_MS).toISOString();
-    assert(at(completesAt) <= at(calendar.nextDayAt) && (!employee.endsAt || at(completesAt) <= at(employee.endsAt)), "Le créneau dépasserait la journée ou la fin du contrat.");
+    const completesAt = new Date(kqGameDeadlineMs(queuedUntil, command.hours * HOUR_MS, staffClockCutover(raw.context))).toISOString();
+    assert(at(completesAt) <= at(calendar.nextDayAt) && (!employee.endsAt || at(completesAt) <= at(getKqStaffEffectiveContractEnd(employee, staffClockCutover(raw.context))!)), "Le créneau dépasserait la journée ou la fin du contrat.");
     const productionSalaryCents = Math.round(getKqStaffMonthlyCost(employee, employee.weeklyHours).totalCents * 7 / (30 * employee.weeklyHours) * command.hours);
     state.production.stats.salaryCostCents += productionSalaryCents;
     state.tasks.push({ id, employeeId: employee.id, kind: "production", skill: "culture", skillLevel: effectiveLevel(employee, "culture"),
@@ -622,9 +658,9 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     assert(command.expectedRate === undefined || command.expectedRate === quote.gramsPerHour, "La cadence de trim a changé. Actualise le devis avant de confirmer.");
     const workerId = employee?.id ?? "player";
     const queuedUntil = getKqSharedTrimStartAt(raw.serverNow, raw.context, state.tasks, workerId);
-    const startedAt = new Date(queuedUntil).toISOString(), completesAt = new Date(queuedUntil + quote.durationMs).toISOString();
+    const startedAt = new Date(queuedUntil).toISOString(), completesAt = new Date(kqGameDeadlineMs(queuedUntil, quote.durationMs, staffClockCutover(raw.context))).toISOString();
     assert(at(completesAt) <= at(calendar.nextDayAt), "Il reste trop peu de temps aujourd’hui pour cette préparation.");
-    if (employee) { assert(!employee.endsAt || at(completesAt) <= at(employee.endsAt), "Le trim dépasserait la fin du contrat."); consume(command.hours); }
+    if (employee) { assert(!employee.endsAt || at(completesAt) <= at(getKqStaffEffectiveContractEnd(employee, staffClockCutover(raw.context))!), "Le trim dépasserait la fin du contrat."); consume(command.hours); }
     else consumePlayer(command.hours);
     state.tasks.push({ id, employeeId: workerId, kind: "trim", skill: "processing", skillLevel: level, hours: command.hours, day: calendar.day,
       startedAt, completesAt, status: "running", trainingCostCents: 0, trimQueue: true,
@@ -645,9 +681,9 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     const quote = getKqStaffTrimQuote({ lot: { ...lot, completedWork, mode: lockedMode }, mode: command.mode, hours: command.hours, level, trait: employee?.trait });
     const workerId = employee?.id ?? "player";
     const queuedUntil = getKqSharedTrimStartAt(raw.serverNow, raw.context, state.tasks, workerId);
-    const completesAt = new Date(queuedUntil + quote.durationMs).toISOString();
+    const completesAt = new Date(kqGameDeadlineMs(queuedUntil, quote.durationMs, staffClockCutover(raw.context))).toISOString();
     assert(at(completesAt) <= at(calendar.nextDayAt), "Il reste trop peu de temps aujourd’hui pour cette préparation.");
-    if (employee) { assert(!employee.endsAt || at(completesAt) <= at(employee.endsAt), "Le trim dépasserait la fin du contrat."); consume(command.hours); }
+    if (employee) { assert(!employee.endsAt || at(completesAt) <= at(getKqStaffEffectiveContractEnd(employee, staffClockCutover(raw.context))!), "Le trim dépasserait la fin du contrat."); consume(command.hours); }
     else consumePlayer(command.hours);
     state.tasks.push({ id, employeeId: workerId, kind: "trim", skill: "processing", skillLevel: level, hours: command.hours, day: calendar.day, startedAt: new Date(queuedUntil).toISOString(), completesAt, status: "running", trainingCostCents: 0,
       targetId: lot.flowerId, trimMode: command.mode, trimWork: quote.work, trimQualityDelta: quote.qualityDelta });
@@ -677,7 +713,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     const skill = kind === "countryside" ? "sales" : kind;
     const level = getKqStaffLevel(getKqPlayerSkills(state)[skill]);
     const queuedUntil = Math.max(at(raw.serverNow), getKqWorkerBusyUntil(raw.context, "player"), ...state.tasks.filter(task => task.employeeId === "player" && task.status === "running" && !task.cultureShift && !task.processingShift).map(task => at(task.completesAt)));
-    const completesAt = new Date(queuedUntil + command.hours * HOUR_MS).toISOString();
+    const completesAt = new Date(kqGameDeadlineMs(queuedUntil, command.hours * HOUR_MS, staffClockCutover(raw.context))).toISOString();
     assert(at(completesAt) <= at(calendar.nextDayAt), "Il reste trop peu de temps dans ce jour du jeu. Réduis la mission ou reviens à la prochaine journée.");
     const task: KqStaffTask = { id, employeeId: "player", kind, skill, skillLevel: level, hours: command.hours, day: calendar.day,
       startedAt: new Date(queuedUntil).toISOString(), completesAt, status: "running", trainingCostCents: 0 };
@@ -706,7 +742,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     assert(employee, "Salarié introuvable.");
     assert(employee.endsAt === command.expectedEndsAt, "La date de fin du contrat a changé. Actualise avant de confirmer.");
     assert(command.expectedMonthlyCostCents === getKqStaffMonthlyCost(employee, employee.weeklyHours).totalCents, "Le coût du contrat a changé. Relis la proposition.");
-    const options = getKqStaffContractOptions(employee, raw.serverNow);
+    const options = getKqStaffContractOptions(employee, raw.serverNow, staffClockCutover(raw.context));
     if (command.action === "renew-contract") {
       number(command.months, 1, 18);
       assert(options.canRenew, options.reason ?? "Ce contrat ne peut plus être renouvelé.");
@@ -739,7 +775,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     state.employees.push({ ...profile, id, personId: getKqStaffPersonId(source), previousContractId: source.id, renewals: [],
       contract: command.contract, weeklyHours: command.weeklyHours, reason: command.reason, hiredAt: raw.serverNow,
       endsAt: command.contract === "cdi" ? null : new Date(at(raw.serverNow) + command.durationMonths * KQ_GAME_MONTH_MS).toISOString(), status: "active",
-      nextPayrollAt: new Date(at(raw.serverNow) + KQ_GAME_MONTH_MS).toISOString(), paidUntil: raw.serverNow,
+      ...staffInitialPayroll(raw), paidUntil: raw.serverNow,
       grossEarnedCents: 0, overtimeGrossCents: 0, finalPaid: false, workDays, leave: [], completedTasks: 0 });
   } else if (command.action === "hire") {
     const candidate = getKqStaffRecruitment(raw.context.businessStartedAt, raw.serverNow).candidates.find(row => row.code === command.candidateCode);
@@ -751,7 +787,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     assert(unpaid() === 0, "Règle les salaires échus avant une nouvelle embauche.");
     state.employees.push({ ...structuredClone(candidate), id, ...(raw.context.contractLifecycleVersion === 1 ? { personId: id, renewals: [] } : {}), contract: command.contract, weeklyHours: command.weeklyHours, reason: command.reason, hiredAt: raw.serverNow,
       endsAt: command.contract === "cdi" ? null : new Date(at(raw.serverNow) + command.durationMonths * KQ_GAME_MONTH_MS).toISOString(), status: "active",
-      nextPayrollAt: new Date(at(raw.serverNow) + KQ_GAME_MONTH_MS).toISOString(), paidUntil: raw.serverNow,
+      ...staffInitialPayroll(raw), paidUntil: raw.serverNow,
       grossEarnedCents: 0, overtimeGrossCents: 0, finalPaid: false, workDays: {}, leave: [], completedTasks: 0 });
   } else if (command.action === "assign" || command.action === "train") {
     assert(employee, "Salarié introuvable.");
@@ -767,9 +803,9 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     const reservation = cultureShift || processingShift;
     const queuedUntil = reservation ? at(raw.serverNow) : Math.max(at(raw.serverNow), getKqWorkerBusyUntil(raw.context, employee.id), ...state.tasks.filter(row => row.employeeId === employee.id && row.status === "running" && !row.cultureShift && !row.processingShift).map(row => at(row.completesAt)));
     const speed = kind === "training" ? 1 : (1 + (level - 1) * 0.025) * (employee.trait === "quick" ? 1.15 : employee.trait === "meticulous" ? 1 / 1.10 : 1);
-    const completesAt = reservation ? calendar.nextDayAt : new Date(queuedUntil + command.hours * HOUR_MS / speed).toISOString();
+    const completesAt = reservation ? calendar.nextDayAt : new Date(kqGameDeadlineMs(queuedUntil, command.hours * HOUR_MS / speed, staffClockCutover(raw.context))).toISOString();
     assert(at(completesAt) <= at(calendar.nextDayAt), "Il reste trop peu de temps aujourd’hui. Réduis la mission ou reprends au prochain jour travaillé.");
-    assert(!employee.endsAt || at(completesAt) <= at(employee.endsAt), "La mission dépasserait la fin du contrat.");
+    assert(!employee.endsAt || at(completesAt) <= at(getKqStaffEffectiveContractEnd(employee, staffClockCutover(raw.context))!), "La mission dépasserait la fin du contrat.");
     const task: KqStaffTask = { id, employeeId: employee.id, kind, skill, hours: command.hours, day: calendar.day, startedAt: new Date(queuedUntil).toISOString(), completesAt, status: "running", trainingCostCents: 0, skillLevel: level };
     if (command.action === "train") { assert(getKqStaffLevel(employee.skills[skill]) < 10, "Cette compétence est déjà au niveau maximal."); debitCents = getKqStaffTrainingCost(command.hours); assert(command.expectedCostCents === debitCents, "Le coût de formation a changé."); task.trainingCostCents = debitCents; }
     else if (kind === "culture") {
@@ -806,11 +842,11 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     assert(employee, "Salarié introuvable."); number(command.startDay, calendar.day + 1, calendar.day + 365); number(command.endDay, command.startDay, command.startDay + 60);
     const period = getKqStaffLeavePeriod(employee, command.startDay, command.endDay), days = period.days;
     assert(days > 0, "Un week-end de repos ne consomme aucun congé.");
-    assert(days <= getKqStaffLeave(employee, raw.serverNow).availableDays, "Le solde de congés acquis est insuffisant.");
+    assert(days <= getKqStaffLeave(employee, raw.serverNow, staffClockCutover(raw.context)).availableDays, "Le solde de congés acquis est insuffisant.");
     assert(!employee.leave.some(row => row.startDay <= period.endDay && row.endDay >= command.startDay), "Ces dates recouvrent un congé déjà prévu.");
     assert(!state.tasks.some(task => task.tour && task.employeeId === employee.id && task.status === "running" && task.day >= command.startDay && task.day <= period.endDay), "Une tournée confirmée est déjà prévue à ces dates.");
     assert(!state.dayPlans?.some(plan => plan.assigneeId === employee.id && plan.day >= command.startDay && plan.day <= period.endDay), "Retire ou reporte les tâches prévues pendant ce congé.");
-    assert(!employee.endsAt || at(raw.context.businessStartedAt) + period.endDay * KQ_GAME_DAY_MS <= at(employee.endsAt), "Le congé dépasse la fin du contrat.");
+    assert(!employee.endsAt || at(getKqStaffGameDayStart(raw.context, period.endDay + 1)) <= at(getKqStaffEffectiveContractEnd(employee, staffClockCutover(raw.context))!), "Le congé dépasse la fin du contrat.");
     employee.leave.push({ id, startDay: command.startDay, endDay: period.endDay, days });
   } else if (command.action === "cancel-leave") {
     assert(employee, "Salarié introuvable."); const absence = employee.leave.find(row => row.id === command.leaveId);
@@ -836,20 +872,20 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
 /** A cursor is consumed even when its occurrence cannot run; missed work never revives later. */
 export function hasDueKqStaffWeeklyWork(raw: KqStaffRawSnapshot) {
   if (!raw.state?.employees.some(employee => employee.status === "active" && employee.weeklyPlan?.enabled)) return false;
-  const day = getKqStaffCalendar(raw.context.businessStartedAt, raw.serverNow).day;
+  const day = staffCalendar(raw.context, raw.serverNow).day;
   return !!raw.state?.employees.some(employee => employee.status === "active" && employee.weeklyPlan?.enabled && employee.weeklyPlan.nextDay <= day);
 }
 
 function weeklyContext(raw: KqStaffRawSnapshot, effects: KqStaffEffect[], through: string): KqStaffRawSnapshot["context"] {
   const time = at(through);
-  const throughDay = getKqStaffCalendar(raw.context.businessStartedAt, through).day;
+  const throughDay = staffCalendar(raw.context, through).day;
   const communication = effects.filter(effect => effect.kind === "communication");
   const sales = effects.filter(effect => effect.kind === "sales");
   return {
     ...raw.context,
     // A workshop segment reserved today cannot occupy any earlier game day
     // when several authorized weekly departures settle in a single request.
-    teamWork: raw.context.teamWork?.filter(entry => getKqStaffCalendar(raw.context.businessStartedAt, entry.startedAt).day === throughDay),
+    teamWork: raw.context.teamWork?.filter(entry => staffCalendar(raw.context, entry.startedAt).day === throughDay),
     // A culture created after an occurrence cannot be assigned retroactively.
     activeRuns: raw.context.activeRuns.filter(run => run.startedAt && at(run.startedAt) <= time),
     processingJobs: raw.context.processingJobs?.filter(job => at(job.createdAt) <= time),
@@ -882,7 +918,7 @@ function weeklyCommand(task: KqStaffPlannedTask, employeeId: string, raw: KqStaf
     const level = effectiveLevel(employee, "processing");
     const speed = (1 + (level - 1) * .025) * (employee.trait === "quick" ? 1.15 : employee.trait === "meticulous" ? 1 / 1.10 : 1);
     const queuedUntil = Math.max(at(raw.serverNow), ...raw.state!.tasks.filter(row => row.employeeId === employeeId && row.status === "running" && !row.cultureShift && !row.processingShift).map(row => at(row.completesAt)));
-    const finishesAt = queuedUntil + task.hours * HOUR_MS / speed;
+    const finishesAt = kqGameDeadlineMs(queuedUntil, task.hours * HOUR_MS / speed, staffClockCutover(raw.context));
     const target = raw.context.processingBatches.find(batch => (!task.targetId || batch.flowerId === task.targetId) && at(batch.readyAt) > finishesAt);
     assert(target, "Aucun lot encore en transformation pour cette activité.");
     return { action: "assign", employeeId, kind: task.kind, hours: task.hours, targetId: target.flowerId };
@@ -903,9 +939,9 @@ export function advanceKqStaff(raw: KqStaffRawSnapshot): { state: KqStaffState; 
   let state = structuredClone(raw.state!);
   const effects: KqStaffEffect[] = [];
   let debitCents = 0;
-  const currentDay = getKqStaffCalendar(raw.context.businessStartedAt, raw.serverNow).day;
+  const currentDay = staffCalendar(raw.context, raw.serverNow).day;
   const firstDay = Math.min(...state.employees.filter(employee => employee.status === "active" && employee.weeklyPlan?.enabled).map(employee => employee.weeklyPlan!.nextDay));
-  const dayStart = (day: number) => new Date(slotStartAt(raw.context.businessStartedAt) + (day - 1) * KQ_GAME_DAY_MS).toISOString();
+  const dayStart = (day: number) => getKqStaffGameDayStart(raw.context, day);
   const contextAt = (through: string): KqStaffRawSnapshot => ({ ...raw, state, serverNow: through, cashCents: raw.cashCents - debitCents + getKqProductionCashDelta(effects), context: weeklyContext(raw, effects, through) });
   const advanceTo = (through: string) => {
     const next = advanceKqStaffBase(contextAt(through));
@@ -930,7 +966,7 @@ export function advanceKqStaff(raw: KqStaffRawSnapshot): { state: KqStaffState; 
       const plan = employee.weeklyPlan!;
       const tasks = plan.days[(day - 1) % 7] ?? [];
       const result: KqStaffPlanDayResult = { day, started: 0, skipped: 0, reasons: [] };
-      const calendar = getKqStaffCalendar(raw.context.businessStartedAt, start);
+      const calendar = staffCalendar(raw.context, start);
       const reason = elapsed ? "Journée déjà écoulée : aucun travail rétroactif ajouté."
         : employee.status !== "active" ? "Contrat terminé."
         : unpaid && !(raw.context.staffBenefitsVersion === 1 && canKqStaffAssignWithOutstandingPayroll(state, employeeId, "administration")) ? "Salaires échus : règle la paie pour les prochaines journées."
@@ -1001,7 +1037,7 @@ function projectTeamQuote(raw: KqStaffRawSnapshot, state: KqStaffState, effects:
 
 function applyKqTeamPlan(raw: KqStaffRawSnapshot, command: KqTeamPlanCommand, id: string): ReturnType<typeof applyKqStaffManualCommand> {
   assert(raw.context.dayPlanVersion === 1, "Le planning de l’équipe nécessite la mise à jour du Quartier.");
-  const today = getKqStaffCalendar(raw.context.businessStartedAt, raw.serverNow).day;
+  const today = staffCalendar(raw.context, raw.serverNow).day;
   assert(command.expectedDay === today && command.expectedVersion === (raw.state?.dayPlanVersion ?? 0), "La journée a changé. Relis le planning avant de confirmer.");
   const advanced = advanceKqStaffBase(raw);
   const { state } = advanced;
@@ -1017,7 +1053,7 @@ function applyKqTeamPlan(raw: KqStaffRawSnapshot, command: KqTeamPlanCommand, id
     // budget and queue rules on a disposable snapshot. Quotes never grant effects.
     assert(!state.tasks.some(task => task.tour && task.status === "running" && task.employeeId === entry.assigneeId && task.day === entry.day), "Une tournée est déjà réservée ce jour.");
     const own = next.filter(item => item.day === entry.day && item.assigneeId === entry.assigneeId);
-    const serverNow = entry.day === today ? raw.serverNow : new Date(slotStartAt(raw.context.businessStartedAt) + (entry.day - 1) * KQ_GAME_DAY_MS).toISOString();
+    const serverNow = entry.day === today ? raw.serverNow : getKqStaffGameDayStart(raw.context, entry.day);
     const member = state.employees.find(employee => employee.id === entry.assigneeId);
     if (member?.weeklyPlan?.enabled && member.weeklyPlan.nextDay <= entry.day) {
       const weekly = member.weeklyPlan.days[(entry.day - 1) % 7] ?? [];

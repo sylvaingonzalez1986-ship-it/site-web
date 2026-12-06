@@ -28,7 +28,7 @@ function Comparison({ showDurations }: { showDurations: boolean }) {
       <KqBarChart title="Bonus de fréquentation" items={kinds.map(kind => ({ label: KQ_ADVERTISING[kind].name, value: KQ_ADVERTISING[kind].boostPercent, displayValue: `+${KQ_ADVERTISING[kind].boostPercent} %`, tone: "teal" }))} />
       <KqBarChart title="Prix d’une nouvelle publicité" items={kinds.map(kind => ({ label: KQ_ADVERTISING[kind].name, value: KQ_ADVERTISING[kind].costCents, displayValue: formatKqCash(KQ_ADVERTISING[kind].costCents), tone: "gold" }))} />
     </div>
-    {showDurations ? <dl className={styles.durations}>{kinds.map(kind => <div key={kind}><dt>{KQ_ADVERTISING[kind].name}</dt><dd>{KQ_ADVERTISING[kind].durationDays * 4} h réelles</dd></div>)}</dl> : null}
+    {showDurations ? <dl className={styles.durations}>{kinds.map(kind => <div key={kind}><dt>{KQ_ADVERTISING[kind].name}</dt><dd>{KQ_ADVERTISING[kind].durationDays} jours de jeu</dd></div>)}</dl> : null}
   </details>;
 }
 
@@ -71,12 +71,12 @@ export function KqAdvertisingPanel({ data, now, busy, onAsk, onOpenSite, onOpenS
               const ad = KQ_ADVERTISING[option];
               return <label key={option} data-selected={kind === option}>
                 <input type="radio" name={`${id}-advertising`} value={option} checked={kind === option} onChange={() => setKind(option)} data-advertising-kind={option} />
-                <span><strong>{ad.name}</strong><span><b>{formatKqCash(ad.costCents)}</b> · {ad.durationDays * 4} h réelles</span><small>+{ad.boostPercent} % de fréquentation</small></span>
+                <span><strong>{ad.name}</strong><span><b>{formatKqCash(ad.costCents)}</b> · {ad.durationDays} jours de jeu</span><small>+{ad.boostPercent} % de fréquentation</small></span>
               </label>;
             })}
           </fieldset>
           <div className={styles.decision}>
-            <dl className={styles.commitment}><div><dt>À payer une fois</dt><dd>{formatKqCash(definition.costCents)}</dd></div><div><dt>Durée de diffusion</dt><dd>{definition.durationDays * 4} h réelles</dd></div></dl>
+            <dl className={styles.commitment}><div><dt>À payer une fois</dt><dd>{formatKqCash(definition.costCents)}</dd></div><div><dt>Durée de diffusion</dt><dd>{definition.durationDays} jours de jeu</dd></div></dl>
             <p className={styles.hint}>Sans reconduction. Fin prévue {view.endsAt ? <>le <time dateTime={view.endsAt}>{date(view.endsAt)}</time>.</> : "à confirmer."}</p>
             <p className={styles.balance}>Trésorerie disponible : <strong>{view.cashCents === null ? "à confirmer" : formatKqCash(view.cashCents)}</strong></p>
             {view.missingCents !== null && view.missingCents > 0 ? <p className={styles.warning}>Il manque {formatKqCash(view.missingCents)} pour cette offre.</p> : null}
@@ -88,7 +88,7 @@ export function KqAdvertisingPanel({ data, now, busy, onAsk, onOpenSite, onOpenS
             <p className={styles.hint} data-player-action-time="advertise" data-player-action-hours={actionTime.hours ?? undefined}>{actionTime.label}</p>
             <button type="button" className={styles.launch} data-advertising-launch disabled={busy || !view.canLaunch} onClick={() => {
               if (busy || !view.canLaunch || !view.kind) return;
-              onAsk(`Lancer ${definition.name}`, `+${definition.boostPercent} % de fréquentation pendant ${definition.durationDays * 4} heures réelles (${definition.durationDays} jours de jeu). ${actionTime.label} Paiement unique de ${formatKqCash(definition.costCents)}, sans reconduction. ${effect} Les ventes ne sont pas garanties.${hostingWarning ? ` ${hostingWarning}` : ""}${noFlowers ? " Aucune fleur n’est actuellement vendable en ligne." : ""}`, { action: "advertise", kind: view.kind }, definition.costCents);
+              onAsk(`Lancer ${definition.name}`, `+${definition.boostPercent} % de fréquentation pendant ${definition.durationDays} jours de jeu. ${actionTime.label} Paiement unique de ${formatKqCash(definition.costCents)}, sans reconduction. ${effect} Les ventes ne sont pas garanties.${hostingWarning ? ` ${hostingWarning}` : ""}${noFlowers ? " Aucune fleur n’est actuellement vendable en ligne." : ""}`, { action: "advertise", kind: view.kind }, definition.costCents);
             }}>Lancer · {formatKqCash(definition.costCents)}<ArrowRight size={17} aria-hidden="true" /></button>
           </div>
         </div>

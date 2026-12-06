@@ -19,7 +19,7 @@ function database(options: {
   domiciliation?: { mode: string; active: boolean; retired?: unknown };
 } = {}) {
   const reads: Array<[string, ...unknown[]]> = [];
-  const rpc = vi.fn().mockImplementation((name: string, args?: { p_initial_state?: unknown }) => Promise.resolve(name === "rpc_kq_reserved_cards" ? { data: [], error: null } : name === "rpc_kq_commerce_state"
+  const rpc = vi.fn().mockImplementation((name: string, args?: { p_initial_state?: unknown }) => Promise.resolve(name === "rpc_kq_game_clock_cutover" ? { data: null, error: null } : name === "rpc_kq_reserved_cards" ? { data: [], error: null } : name === "rpc_kq_commerce_state"
     ? { error: null, data: { business: { version: 1, startedAt: "2026-10-01T00:00:00.000Z", domiciliation: options.domiciliation ?? { mode: "home", active: true } } } }
     : { error: options.startError ?? null, data: { run: { id: "run-new", state: args?.p_initial_state }, burnReceipt: null } }));
   mocks.equipment.mockResolvedValue({

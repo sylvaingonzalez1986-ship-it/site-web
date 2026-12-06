@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, Target } from "lucide-react";
 import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
+import { kqGameDeadlineMs } from "@/lib/kanab-quest-game-clock";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import type { KqOnlineMarketingAngle } from "@/lib/kanab-quest-online";
 import { KQ_MARKETING_BUDGETS, KQ_MARKETING_CAMPAIGNS, type KqMarketingBudgetCode, type KqMarketingCampaignCode } from "@/lib/kanab-quest-marketing";
@@ -37,10 +38,17 @@ function CampaignPlanner({ data, busy, onAsk, onOpenPricing, onPrepareStock }: O
     : angle === "craft" ? `Qualité ≥ 7,5/10 et prix jusqu’à ${formatKqCash(Math.floor(reference * 1.3))} par paquet.`
       : `Qualité ≥ 8,5/10 et prix entre ${formatKqCash(reference)} et ${formatKqCash(Math.floor(reference * 1.5))} par paquet.`;
   const timeUnit = api.isTutorial ? "fictives" : "réelles";
+  const nominalHourMs = 3_600_000;
+  const nowMs = Date.parse(data.online?.serverNow ?? data.business?.serverNow ?? "");
+  const cut = data.gameClockCutoverAt ? Date.parse(data.gameClockCutoverAt) : undefined;
+  const start = kqGameDeadlineMs(nowMs, definition.preparationHours * nominalHourMs, cut);
+  const end = kqGameDeadlineMs(nowMs, (definition.preparationHours + definition.durationHours) * nominalHourMs, cut);
+  const preparationHours = Number.isFinite(start - nowMs) ? (start - nowMs) / nominalHourMs : definition.preparationHours;
+  const diffusionHours = Number.isFinite(end - start) ? (end - start) / nominalHourMs : definition.durationHours;
   const cash = cashKnown(data.cashCents) ? data.cashCents : null;
   function launch() {
     if (busy || !view.canLaunch || !preview || !listing) return;
-    onAsk(`Lancer « ${marketingObjectives[selectedCode].name} »`, `${costCents ? `${formatKqCash(costCents)} débités maintenant, sans remboursement.` : "Essai offert, utilisable une seule fois."} ${actionTime.label} ${definition.preparationHours ? `${definition.preparationHours} h de préparation, puis ` : ""}${definition.durationHours} h de diffusion pour « ${listing.name} », public ${audience.name}. Le créneau reste occupé jusqu’à la fin. Chaque commande satisfaisante de ce produit pendant la diffusion rapporte ${definition.followersPerOrder} abonnés, dans la limite de ${definition.followersCap}, attribués au bilan.${preview.netAfterCampaignCents < 0 ? ` Contribution supplémentaire estimée après budget : ${formatKqCash(preview.netAfterCampaignCents)}, avant production et charges fixes.` : ""} Les ventes ne sont pas garanties ; une rupture ou une pause de l’annonce ne suspend pas la campagne.`, { action: "online", command: "start-marketing", payload: { version: 2, code: selectedCode, angle, listingId: listing.id, budgetCode: selectedBudget } }, costCents);
+    onAsk(`Lancer « ${marketingObjectives[selectedCode].name} »`, `${costCents ? `${formatKqCash(costCents)} débités maintenant, sans remboursement.` : "Essai offert, utilisable une seule fois."} ${actionTime.label} ${definition.preparationHours ? `${number(preparationHours)} h de préparation, puis ` : ""}${number(diffusionHours)} h de diffusion pour « ${listing.name} », public ${audience.name}. Le créneau reste occupé jusqu’à la fin. Chaque commande satisfaisante de ce produit pendant la diffusion rapporte ${definition.followersPerOrder} abonnés, dans la limite de ${definition.followersCap}, attribués au bilan.${preview.netAfterCampaignCents < 0 ? ` Contribution supplémentaire estimée après budget : ${formatKqCash(preview.netAfterCampaignCents)}, avant production et charges fixes.` : ""} Les ventes ne sont pas garanties ; une rupture ou une pause de l’annonce ne suspend pas la campagne.`, { action: "online", command: "start-marketing", payload: { version: 2, code: selectedCode, angle, listingId: listing.id, budgetCode: selectedBudget } }, costCents);
   }
   return <form className={styles.planner} aria-label="Préparer une campagne" onSubmit={event => { event.preventDefault(); launch(); }}>
     <div className={styles.brief}>
@@ -52,8 +60,8 @@ function CampaignPlanner({ data, busy, onAsk, onOpenPricing, onPrepareStock }: O
       {selectedCode !== "introduction" ? <fieldset className={styles.budget}><legend>Budget total de campagne</legend><div>{KQ_MARKETING_BUDGETS.map(item => <label key={item.code} data-selected={selectedBudget === item.code}><input type="radio" data-marketing-budget={item.code} name={`${id}-budget`} value={item.code} checked={selectedBudget === item.code} disabled={busy} onChange={() => setBudgetCode(item.code)} /><span><span>{item.name}</span><strong>{formatKqCash(item.costCents)}</strong><small>{number(item.visitorsPerDay * definition.trafficMultiplier)} visites/j</small></span></label>)}</div><p className={styles.hint}>Visites ciblées prévues par jour {api.isTutorial ? "fictif" : "réel"}, avant adéquation avec le public.</p></fieldset> : null}
     </div>
     <section className={styles.decision} aria-label="Engagement de campagne">
-      <dl className={styles.commitment} data-marketing-commitment><div><dt>{costCents ? "Débit au lancement" : "Premier essai"}</dt><dd>{costCents ? formatKqCash(costCents) : "Offert"}</dd><small>{costCents ? "Budget total, non remboursable" : "Une seule fois"}</small></div><div><dt>Créneau occupé</dt><dd>{definition.preparationHours + definition.durationHours} h</dd><small>{timeUnit}</small></div></dl>
-      <p className={styles.timing}>{definition.preparationHours ? `${definition.preparationHours} h de préparation sans visites ciblées, puis ` : "Diffusion immédiate pendant "}{definition.durationHours} h{definition.preparationHours ? " de diffusion." : "."}</p>
+      <dl className={styles.commitment} data-marketing-commitment><div><dt>{costCents ? "Débit au lancement" : "Premier essai"}</dt><dd>{costCents ? formatKqCash(costCents) : "Offert"}</dd><small>{costCents ? "Budget total, non remboursable" : "Une seule fois"}</small></div><div><dt>Créneau occupé</dt><dd>{number(preparationHours + diffusionHours)} h</dd><small>{timeUnit}</small></div></dl>
+      <p className={styles.timing}>{definition.preparationHours ? `${number(preparationHours)} h de préparation sans visites ciblées, puis ` : "Diffusion immédiate pendant "}{number(diffusionHours)} h{definition.preparationHours ? " de diffusion." : "."}</p>
       <p className={styles.balance}>Trésorerie : <strong>{cash === null ? "À confirmer" : formatKqCash(cash)}</strong>{cash !== null && cash < costCents ? <span>Il manque {formatKqCash(costCents - cash)}.</span> : null}</p>
       {preview ? <div className={styles.estimateSummary} data-marketing-estimate><dl><div><dt>Contribution supplémentaire estimée après budget</dt><dd data-negative={preview.netAfterCampaignCents < 0}>{formatKqCash(preview.netAfterCampaignCents)}</dd></div><div><dt>Abonnés estimés au bilan</dt><dd>+{number(preview.expectedFollowers)}<small> / {definition.followersCap} max.</small></dd></div></dl><p>Avant coût de production et charges fixes. Les ventes et abonnés restent estimés.</p></div> : <p className={styles.notice}>Prévisions indisponibles{listing ? " : certaines données sont à confirmer." : " tant qu’aucun produit disponible n’est sélectionné."}</p>}
       {preview && preview.netAfterCampaignCents < 0 ? <p className={styles.loss} data-marketing-loss>Les ventes supplémentaires estimées ne couvrent pas ce budget.</p> : null}
