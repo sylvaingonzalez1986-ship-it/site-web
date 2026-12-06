@@ -16,7 +16,7 @@ export function getNotebookPersonalStatus(unlocked: boolean, reviewStatus?: Cont
   return reviewStatus ?? (unlocked ? "to-review" : null);
 }
 
-export function getNotebookFlowerAction(reason: ContestReviewEligibilityReason, status: NotebookPersonalStatus | null, hasProductLink: boolean) {
+export function getNotebookFlowerAction(reason: ContestReviewEligibilityReason, status: NotebookPersonalStatus | null, hasProductLink: boolean, soldOut = false) {
   switch (status) {
     case "draft": return { kind: "notes", label: "Reprendre mes notes" } as const;
     case "pending": return { kind: "notes", label: "Voir mon avis" } as const;
@@ -27,7 +27,9 @@ export function getNotebookFlowerAction(reason: ContestReviewEligibilityReason, 
     case "ok": return { kind: "notes", label: "Déguster cette fleur" } as const;
     case "not_authenticated": return { kind: "login", label: "Me connecter pour noter" } as const;
     case "missing_profile": return { kind: "notes", label: "Choisir mon pseudo" } as const;
-    case "not_purchased": return hasProductLink
+    case "not_purchased": return soldOut
+      ? { kind: "unavailable", hint: "Ce lot est épuisé. Son carnet et les avis déjà publiés restent consultables." } as const
+      : hasProductLink
       ? { kind: "product", label: "Voir le lot en boutique", hint: "Pour noter cette fleur, il faut avoir acheté ce lot." } as const
       : { kind: "unavailable", hint: "Il faut avoir acheté ce lot pour le noter. Aucun lien boutique n’est disponible pour ce lot." } as const;
     default: return { kind: "unavailable", hint: "Cette fleur n’est pas disponible à la notation." } as const;

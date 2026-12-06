@@ -10,6 +10,17 @@ export function getProductTastingNotebookHref(
   return `/arene/carnet/${entry.track}?${params.toString()}`;
 }
 
+export function getContestFlowerRankingHref(entry: Pick<ContestEntrySummary, "category" | "track" | "season">): string {
+  const params = new URLSearchParams({ category: entry.category, track: entry.track });
+  if (entry.season?.code) params.set("season", entry.season.code);
+  return `/arene/carnet/classement?${params.toString()}`;
+}
+
+/** Only declare an exhausted lot when a tracked, variant-free product has a known zero balance. */
+export function isContestLotConfirmedSoldOut(trackStock: unknown, quantity: unknown, variants: unknown): boolean {
+  return trackStock === true && quantity === 0 && (variants === null || (Array.isArray(variants) && variants.length === 0));
+}
+
 function timestamp(value: string | undefined): number {
   const parsed = value ? Date.parse(value) : NaN;
   return Number.isFinite(parsed) ? parsed : 0;

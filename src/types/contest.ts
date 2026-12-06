@@ -146,6 +146,7 @@ export type ContestLinkedProduct = {
   image: string;
   category?: string;
   analysisPdf?: string;
+  isSoldOut?: boolean;
 };
 
 export type ContestLinkedProducer = {

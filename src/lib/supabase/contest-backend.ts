@@ -1,4 +1,5 @@
 import "server-only";
+import { isContestLotConfirmedSoldOut } from "@/lib/contest-product-tasting";
 import { getArenaRankingAvatars } from "./arena-ranking-avatars";
 
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
@@ -890,7 +891,7 @@ async function hydrateEntries(rows: ContestEntryRow[]): Promise<ContestEntrySumm
   const supabase = createSupabaseServiceClient();
   const [seasonResult, productResult, producerResult, statsResult, rankingResult, ownProducer] = await Promise.all([
     supabase.from("contest_seasons").select(SELECT_SEASON_COLUMNS).in("id", seasonIds),
-    supabase.from("products").select("id,name,price,image,category,analysis_pdf").in("id", productIds),
+    supabase.from("products").select("id,name,price,image,category,analysis_pdf,track_stock,stock_quantity,variant_options").in("id", productIds),
     producerIds.length > 0
       ? supabase.from("producers").select("id,name,image,location,department,region,soil").in("id", producerIds)
       : Promise.resolve({ data: [], error: null }),
@@ -922,6 +923,7 @@ async function hydrateEntries(rows: ContestEntryRow[]): Promise<ContestEntrySumm
         image: toText(row.image),
         category: toOptionalText(row.category),
         analysisPdf: toOptionalText(row.analysis_pdf),
+        ...(isContestLotConfirmedSoldOut(row.track_stock, row.stock_quantity, row.variant_options) ? { isSoldOut: true } : {}),
       },
     ]),
   );

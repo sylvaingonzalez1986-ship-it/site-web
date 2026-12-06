@@ -64,7 +64,7 @@ function ProducerHeritageReward({ campaign }: { campaign: KqProducerRewardProgre
           : campaign.heritageEligible
             ? "Ton avis est validé. La carte passera en couleur dès que son attribution sera confirmée."
             : `Goûte une fleur éligible de ${campaign.producerName}, puis fais valider ton avis pour gagner cette carte.`}</p>
-        {campaign.heritageGranted ? <Link href="/arene/placard" className={styles.heritageLink}>Retrouver ma carte dans Kanab Quest</Link> : <p className={styles.heritageHint}>Une seule fleur suffit pour l’Héritage.</p>}
+        {campaign.heritageGranted ? <Link href="/arene/placard" className={styles.heritageLink}>Retrouver ma carte dans Kanab Quest</Link> : <p className={styles.heritageHint}>La carte est attribuée automatiquement après la validation d’un premier avis éligible.</p>}
       </div>
     </div>
   </section>;
@@ -165,7 +165,7 @@ export function ProducerRewardJourney({
         <div className={styles.completionNumbers}><span>{campaign.reviewedCount} / {campaign.requiredCount} fleurs dégustées</span><span>{formatGameEuros(campaign.completionReward.cashCents) + (campaign.completionReward.granted ? " reçus dans le jeu" : " dans le jeu")}</span></div>
         <progress className={styles.progress} value={campaign.reviewedCount} max={Math.max(1, campaign.requiredCount)} aria-label="Fleurs dégustées avec un avis validé" />
         <p className="mt-3 text-xs leading-relaxed text-charcoal">{campaign.completionReward.granted ? "Tu as reçu le bonus de ce producteur. Continue tes découvertes à ton rythme." : campaign.completionReward.cashCents === getKqProducerCompletionCashCents(campaign.requiredCount) ? "Goûte toutes ses fleurs du carnet et fais valider tes avis : 100 € de monnaie de jeu par fleur, versés ensemble à la fin du parcours, une fois par producteur." : "Goûte toutes ses fleurs du carnet et fais valider tes avis pour recevoir le bonus, une fois par producteur."}</p>
-        {campaign.completed && !campaign.completionReward.granted ? <button type="button" disabled={!!pending} onClick={() => void claim("completion")} className={styles.claimButton} data-tone="completion"><Gift size={17} aria-hidden="true" />{pending === "completion" ? "Attribution…" : "Récupérer mon bonus"}</button> : null}
+        {campaign.completed && !campaign.completionReward.granted ? <button type="button" disabled={!!pending} onClick={() => void claim("completion")} className={styles.claimButton} data-tone="completion"><Gift size={17} aria-hidden="true" />{pending === "completion" ? "Attribution…" : "Récupérer mon bonus de dégustation"}</button> : null}
       </div>
 
       {campaign.quantityRewardsAvailable && campaign.quantityReward ? <section className={styles.quantity} aria-label="Bonus quantité par fleur">

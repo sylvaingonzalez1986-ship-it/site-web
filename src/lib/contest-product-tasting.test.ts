@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getProductTastingNotebookHref, selectContestProductTastingEntry } from "@/lib/contest-product-tasting";
+import { getContestFlowerRankingHref, getProductTastingNotebookHref, isContestLotConfirmedSoldOut, selectContestProductTastingEntry } from "@/lib/contest-product-tasting";
 import type { ContestEntrySummary } from "@/types/contest";
 
 function entry(
@@ -54,4 +54,19 @@ describe("selectContestProductTastingEntry", () => {
   it("returns null when the product has no published tasting lot", () => {
     expect(selectContestProductTastingEntry([])).toBeNull();
   });
+});
+
+it("keeps culture, track and season when returning to the flower rankings", () => {
+  const href = getContestFlowerRankingHref({ category: "greenhouse", track: "concours", season: { code: "2026/été" } as ContestEntrySummary["season"] });
+  const url = new URL(href, "https://shop.test");
+  expect(url.pathname).toBe("/arene/carnet/classement");
+  expect(Object.fromEntries(url.searchParams)).toEqual({ category: "greenhouse", track: "concours", season: "2026/été" });
+});
+
+it("only declares a lot exhausted when zero is authoritative", () => {
+  expect(isContestLotConfirmedSoldOut(true, 0, [])).toBe(true);
+  expect(isContestLotConfirmedSoldOut(true, 0, null)).toBe(true);
+  expect(isContestLotConfirmedSoldOut(false, 0, [])).toBe(false);
+  expect(isContestLotConfirmedSoldOut(true, 0, [{ stockQuantity: 2 }])).toBe(false);
+  expect(isContestLotConfirmedSoldOut(true, null, [])).toBe(false);
 });

@@ -62,6 +62,8 @@ type ContestNotebookPanelProps = {
   useDesktopSpreadGuide?: boolean;
   onOpenGuide?: () => void;
   onCloseGuide?: () => void;
+  onOpenPersonal?: () => void;
+  onReviewSaved?: (review: ViewerContestReview) => void;
   draftOwnerId?: string | null;
 };
 
@@ -540,6 +542,8 @@ function ContestNotebookEditor({
   useDesktopSpreadGuide = false,
   onOpenGuide,
   onCloseGuide,
+  onOpenPersonal,
+  onReviewSaved,
   draftOwnerId,
 }: ContestNotebookPanelProps) {
   const api = useKqTutorialApi();
@@ -562,6 +566,9 @@ function ContestNotebookEditor({
     shouldOpenReviewEditor && (viewerReview?.status === "pending" || viewerReview?.status === "rejected"),
   );
   const [pageIndex, setPageIndex] = useState(0);
+  const [reviewConfirmation, setReviewConfirmation] = useState(false);
+  const [reviewUncertain, setReviewUncertain] = useState(false);
+  const confirmationHeadingRef = useRef<HTMLHeadingElement>(null);
   const inlineGuideRef = useRef<HTMLElement | null>(null);
   const launchButtonRef = useRef<HTMLButtonElement | null>(null);
   const [pseudo, setPseudo] = useState(viewerProfile?.pseudo ?? "");
@@ -693,6 +700,8 @@ function ContestNotebookEditor({
   const savedOtherAromaLabel =
     viewerReview?.aromaTags.find((tag) => tag.tag === "other")?.customLabel ?? "";
   const isReviewReadOnly = Boolean(viewerReview && !isEditingReview);
+  const bookVerdict = isBookDisplayMode && !isReviewReadOnly && eligibility.reason !== "entry_unavailable" && (eligibility.eligible || isEditingReview) && pageIndex === GUIDE_PAGES.length - 1;
+  const missingCriteria = CONTEST_SCORE_CRITERIA.filter(criterion => !evaluatedCriteria.includes(criterion));
   const visibleScores = isReviewReadOnly && savedScores ? savedScores : scores;
   const visibleEvaluatedCriteria = isReviewReadOnly && viewerReview
     ? CONTEST_SCORE_CRITERIA.filter((criterion) => viewerReview.scores.some((score) => score.criterion === criterion && Number.isFinite(score.score)))
@@ -776,6 +785,7 @@ function ContestNotebookEditor({
   };
 
   const closeGuide = useCallback(() => {
+    setReviewConfirmation(false);
     setIsGuideOpen(false);
     onCloseGuide?.();
 
@@ -883,18 +893,22 @@ function ContestNotebookEditor({
     }
   };
 
+  const showMissingCriteria = () => {
+    if (!missingCriteria.length) return false;
+    setReviewError(`Il reste ${missingCriteria.length} critère${missingCriteria.length > 1 ? "s" : ""} à évaluer. Ajuste ou confirme chaque note avant l’envoi.`);
+    const group = SCORE_GROUPS.findIndex(item => item.criteria.includes(missingCriteria[0]));
+    setReviewConfirmation(false);
+    setPageIndex(group + 1);
+    return true;
+  };
+
   const submitReview = async () => {
     if (submissionLock.current) return;
     setReviewMessage(null);
     setReviewError(null);
     setReviewConflict(false);
-    const missing = CONTEST_SCORE_CRITERIA.filter((criterion) => !evaluatedCriteria.includes(criterion));
-    if (missing.length) {
-      setReviewError(`Il reste ${missing.length} critère${missing.length > 1 ? "s" : ""} à évaluer. Ajuste ou confirme chaque note avant l’envoi.`);
-      const group = SCORE_GROUPS.findIndex((item) => item.criteria.includes(missing[0]));
-      setPageIndex(group + 1);
-      return;
-    }
+    setReviewUncertain(false);
+    if (showMissingCriteria()) return;
     submissionLock.current = true;
     setIsSubmitting(true);
 
@@ -935,23 +949,28 @@ function ContestNotebookEditor({
         return;
       }
       if (!payload?.review) {
+        setReviewUncertain(true);
         setReviewError("L’envoi n’a pas pu être confirmé. Ton brouillon est conservé ; recharge le carnet pour vérifier ton avis.");
         return;
       }
 
       setReviewMessage(
-        api.isTutorial ? "Fiche d’essai terminée. Ces notes fictives restent dans le didacticiel." : isUpdate
-          ? "Guide modifié. Il reste en modération avant publication."
-          : "Guide envoyé. Il apparaîtra publiquement après modération.",
+        api.isTutorial ? "Fiche d’essai terminée. Ces notes fictives restent dans le didacticiel."
+          : isBookDisplayMode ? isUpdate ? "Avis modifié. Il reste en vérification." : "Avis envoyé. Il est en vérification avant publication."
+          : isUpdate ? "Guide modifié. Il reste en modération avant publication." : "Guide envoyé. Il apparaîtra publiquement après modération.",
       );
       setIsEditingReview(false);
       setSubmittedReview(payload.review);
+      setReviewConfirmation(false);
+      if (isBookDisplayMode) setIsGuideOpen(false);
       setHasDraftEdits(false);
       setDraftMessage(null);
       try { if (draftKey) localStorage.removeItem(draftKey); } catch { /* Saved server review takes precedence on the next visit. */ }
+      onReviewSaved?.(payload.review);
       refreshPage();
     } catch {
-      setReviewError("Erreur réseau lors de l'envoi du guide.");
+      setReviewUncertain(true);
+      setReviewError("On n’a pas reçu la confirmation. Ton brouillon est conservé. Vérifie ton carnet avant de renvoyer.");
     } finally {
       submissionLock.current = false;
       setIsSubmitting(false);
@@ -974,6 +993,7 @@ function ContestNotebookEditor({
     setReviewMessage(null);
     setReviewError(null);
     setIsEditingReview(true);
+    setReviewConfirmation(false);
     setPageIndex(0);
     setIsGuideOpen(true);
   }, [isConcoursEntry, viewerReview]);
@@ -1004,6 +1024,7 @@ function ContestNotebookEditor({
 
   const goToGuidePage = (nextPage: number) => {
     const boundedPage = Math.max(0, Math.min(GUIDE_PAGES.length - 1, nextPage));
+    setReviewConfirmation(false);
     setPageIndex(boundedPage);
 
     if (boundedPage === pageIndex) {
@@ -1146,10 +1167,12 @@ function ContestNotebookEditor({
   const renderBookNotes = () => (
     <div className={styles.bookNotes} data-book-notes>
       {renderOlderDraft()}
+      {reviewMessage && <p role="status" className={styles.reviewSent}>{reviewMessage}</p>}
       {renderBookScoreSummary()}
       {visibleComment ? <section className={styles.bookWrittenNotes}><h3>Mes impressions</h3><p>{visibleComment}</p></section> : null}
       {viewerReview?.adminNote ? <p className={styles.bookScoreCaption}>Retour de modération : {viewerReview.adminNote}</p> : null}
       <div className={styles.bookNotesActions}>
+        {submittedReview && onOpenPersonal && <button type="button" className={styles.navButton} onClick={onOpenPersonal}>Mes dégustations</button>}
         <button type="button" className={styles.navButton} onClick={onCloseGuide}>Retour à la fleur</button>
         <button type="button" className={`${styles.navButton} ${styles.navButtonPrimary}`} onClick={() => {
           if ((viewerReview?.status === "pending" || viewerReview?.status === "rejected") && !isEditingReview) startReviewEdit();
@@ -1440,6 +1463,30 @@ function ContestNotebookEditor({
     );
   };
 
+  const openReviewConfirmation = () => {
+    if (showMissingCriteria()) return;
+    setReviewError(null);
+    setReviewUncertain(false);
+    setReviewConfirmation(true);
+    window.requestAnimationFrame(() => confirmationHeadingRef.current?.focus());
+  };
+
+  const renderBookConfirmation = () => (
+    <section className={styles.reviewConfirmation} aria-labelledby={`${fieldId}-confirm-review`} data-notebook-review-confirm>
+      <h3 ref={confirmationHeadingRef} id={`${fieldId}-confirm-review`} tabIndex={-1}>Relire mon avis</h3>
+      <p><strong>{entry.title}</strong> · {formatContestAverage(visibleScoreAverage)}/100 · {CONTEST_SCORE_CRITERIA.length} critères évalués.</p>
+      {visibleComment.trim() && <p className={styles.confirmComment}>{visibleComment}</p>}
+      <p>Ton avis sera public après modération, sous le pseudo <strong>{viewerProfile?.pseudo ?? viewerReview?.pseudo ?? "de ton profil"}</strong>.</p>
+      <div className={styles.confirmActions}>
+        <button type="button" className={styles.navButton} onClick={() => { setReviewConfirmation(false); window.requestAnimationFrame(resetGuideScroll); }}>Revenir au verdict</button>
+        <button type="button" className={`${styles.navButton} ${styles.navButtonPrimary}`} onClick={submitReview}
+          data-notebook-submit disabled={isPending || isSubmitting || reviewUncertain}>
+          {isPending || isSubmitting ? "Envoi…" : viewerReview?.status === "rejected" && isEditingReview ? "Renvoyer mon avis corrigé" : isEditingReview ? "Enregistrer mes modifications" : "Envoyer mon avis"}
+        </button>
+      </div>
+    </section>
+  );
+
   const renderNotebookShell = () => (
     <section
       ref={inlineGuideRef}
@@ -1498,10 +1545,12 @@ function ContestNotebookEditor({
           {draftMessage ? <p role="status">{draftMessage}</p> : hasDraftEdits && draftKey && !submittedReview ? <p>Ton brouillon est sauvegardé sur cet appareil.</p> : null}
           {reviewMessage ? <p role="status">{reviewMessage}</p> : null}
           {reviewError ? <p role="alert">{reviewError}</p> : null}
+          {reviewUncertain && <button type="button" className={styles.confirmScore} onClick={refreshPage} disabled={isPending}>Vérifier si mon avis a été reçu</button>}
           {reviewConflict ? <button type="button" className={styles.confirmScore} onClick={refreshPage} disabled={isPending}>Charger la nouvelle version</button> : null}
         </div>
         {renderOlderDraft()}
-        <fieldset disabled={isSubmitting} className={styles.formFields}>{renderGuidePage()}</fieldset>
+        {bookVerdict && reviewConfirmation ? renderBookConfirmation()
+          : <fieldset disabled={isSubmitting} className={styles.formFields}>{renderGuidePage()}</fieldset>}
       </div>
 
       <footer className={styles.notebookFooter} data-notebook-footer>
@@ -1514,25 +1563,28 @@ function ContestNotebookEditor({
           Précédent
         </button>
         <div className={styles.progress} aria-live="polite">
-          <div className={styles.progressLabel}>
-            <span>{GUIDE_PAGES[pageIndex]}</span>
-            <span>{pageIndex + 1}/{GUIDE_PAGES.length}</span>
+          <div className={styles.progressLabel} data-notebook-page-count={bookVerdict || undefined}>
+            <span>{bookVerdict ? `${evaluatedCriteria.length}/${CONTEST_SCORE_CRITERIA.length} critères` : GUIDE_PAGES[pageIndex]}</span>
+            {!bookVerdict && <span>{pageIndex + 1}/{GUIDE_PAGES.length}</span>}
           </div>
           <div className={styles.progressTrack} aria-hidden="true">
             <span
               className={styles.progressFill}
-              style={{ width: `${((pageIndex + 1) / GUIDE_PAGES.length) * 100}%` }}
+              style={{ width: `${(bookVerdict ? evaluatedCriteria.length / CONTEST_SCORE_CRITERIA.length : (pageIndex + 1) / GUIDE_PAGES.length) * 100}%` }}
             />
           </div>
         </div>
         <button
           type="button"
-          onClick={isBookDisplayMode && pageIndex === GUIDE_PAGES.length - 1 ? () => setIsGuideOpen(false) : goToNextPage}
+          onClick={bookVerdict && !reviewConfirmation ? openReviewConfirmation : isBookDisplayMode && pageIndex === GUIDE_PAGES.length - 1 ? () => { setReviewConfirmation(false); setIsGuideOpen(false); } : goToNextPage}
           data-notebook-next
           disabled={!isBookDisplayMode && pageIndex === GUIDE_PAGES.length - 1}
           className={`${styles.navButton} ${styles.navButtonPrimary}`}
         >
-          {isBookDisplayMode && pageIndex === GUIDE_PAGES.length - 1 ? "Mes notes" : "Suivant"}
+          {bookVerdict && !reviewConfirmation ? missingCriteria.length
+            ? `Voir ${missingCriteria.length === 1 ? "le critère manquant" : `les ${missingCriteria.length} critères manquants`}`
+            : "Relire et envoyer"
+            : isBookDisplayMode && pageIndex === GUIDE_PAGES.length - 1 ? "Mes notes" : "Suivant"}
         </button>
       </footer>
     </section>
@@ -1866,7 +1918,7 @@ function ContestNotebookEditor({
                 body="Donne ton impression générale. Une phrase suffit si tes notes sont claires."
                 mascotStep="verdict"
               />
-              {isBookDisplayMode ? renderBookScoreSummary() : <div className={styles.goldPanel}>
+              {isBookDisplayMode ? null : <div className={styles.goldPanel}>
                 <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#6d4b00]">
                   Score actuel
                 </p>
@@ -1919,10 +1971,15 @@ function ContestNotebookEditor({
                   className={styles.verdictTextarea}
                 />
               </div>
+              {isBookDisplayMode && <details className={styles.verdictComparison}>
+                <summary>Comparer mes notes à la communauté</summary>
+                {renderBookScoreSummary()}
+                <button type="button" className={styles.navButton} data-notebook-review-summary onClick={() => setIsGuideOpen(false)}>Mes notes</button>
+              </details>}
               {isReviewReadOnly ? null : (
                 <>
                   <p className={styles.bookScoreCaption}>Un avis validé peut rapporter des points de dégustation et débloquer des avantages du Carnet, quelle que soit la note. <Link className="underline" href="/reglement-jeu-promo#autres-avantages">Règles des récompenses du Carnet</Link>.</p>
-                  <button
+                  {!isBookDisplayMode && <button
                     type="button"
                     onClick={submitReview}
                     data-notebook-submit
@@ -1930,7 +1987,7 @@ function ContestNotebookEditor({
                     className={`${styles.actionButton} ${styles.actionButtonPrimary}`}
                   >
                     {isPending || isSubmitting ? "Envoi..." : viewerReview?.status === "rejected" && isEditingReview ? "Renvoyer mon avis corrigé" : isEditingReview ? "Enregistrer mes modifications" : "Envoyer mon avis"}
-                  </button>
+                  </button>}
                 </>
               )}
             </>

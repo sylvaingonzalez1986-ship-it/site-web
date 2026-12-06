@@ -42,6 +42,7 @@ import { NotebookFlipBook } from "@/components/contest/NotebookFlipBook";
 import { ContestNotebookPanel } from "@/components/contest/ContestNotebookPanel";
 import { ContestReviewSkillRadar } from "@/components/contest/ContestReviewSkillRadar";
 import { type ContestArenaView } from "@/components/contest/ArenaNavigation";
+import { getProductTastingNotebookHref } from "@/lib/contest-product-tasting";
 import { ProducerRewardJourney } from "@/components/contest/ProducerRewardJourney";
 import arenaStyles from "@/components/contest/ContestArena.module.css";
 import tasterProfileStyles from "./ArenaTasterProfile.module.css";
@@ -1513,6 +1514,9 @@ function ContestRankingReviewsModal({
             <p>{entry.stats.approvedReviewCount} critique{entry.stats.approvedReviewCount > 1 ? "s" : ""} publiée{entry.stats.approvedReviewCount > 1 ? "s" : ""}</p>
           </div>
         </div>
+        <Link className={rankingReviewStyles.action} href={getProductTastingNotebookHref(entry)}>
+          <BookOpen size={16} aria-hidden="true" /> Retrouver cette fleur dans le carnet
+        </Link>
         <div className={rankingReviewStyles.intro}><h3>Les verdicts de la communauté</h3><p>Ouvre une critique pour retrouver les notes et les arômes.</p></div>
         {loading ? <p className={rankingReviewStyles.state} role="status">Chargement des critiques…</p> : null}
         {!loading && error ? <p className={rankingReviewStyles.error} role="alert">{error}</p> : null}
@@ -2794,7 +2798,7 @@ export function ContestHubClient({
                     </button>
                   ))}
                 </div>
-                <small>Rangs par culture, tous carnets confondus.</small>
+                <small>Ce filtre change la liste, pas le rang par culture.</small>
               </div>
             ) : null}
             <div className={flowerRankingStyles.controlGroup}>

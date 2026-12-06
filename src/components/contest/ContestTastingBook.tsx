@@ -7,11 +7,12 @@ import Link from "@/components/navigation/NavigationLink";
 import dynamic from "next/dynamic";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Gift, House, Leaf, List, LockKeyhole, Sprout, Sun, Trophy, Warehouse, X } from "lucide-react";
-import type { PublicContestNotebookUnlock, PublicContestProfile, PublicContestProfileBadge } from "@/lib/contest-public-api";
+import type { PublicContestNotebookUnlock, PublicContestProfile, PublicContestProfileBadge, ViewerContestReview } from "@/lib/contest-public-api";
 import type { ContestBundleOffer, ContestBundleRewards } from "@/lib/contest-bundle-rewards";
 import { getContestProductHref } from "@/lib/contest-ui";
-import { contestDraftKey, readContestDraft } from "@/lib/contest-notebook-draft";
+import { contestDraftKey, contestReviewVersion, readContestDraft } from "@/lib/contest-notebook-draft";
 import { getNotebookFlowerAction, getNotebookPersonalStatus, normalizeNotebookSearch, NOTEBOOK_PERSONAL_LABELS, type NotebookPersonalStatus } from "@/lib/contest-notebook-home";
+import { getContestFlowerRankingHref } from "@/lib/contest-product-tasting";
 import { getContestEntryAnalysisUrl } from "@/lib/contest-analysis";
 import { CONTEST_ENTRY_CATEGORIES, CONTEST_ENTRY_CATEGORY_LABELS, CONTEST_ENTRY_TRACKS, CONTEST_ENTRY_TRACK_LABELS, type ContestEntryCategory, type ContestEntrySummary, type ContestEntryTrack, type ContestReviewEligibility } from "@/types/contest";
 import { ContestFlowerImage } from "./ContestFlowerImage";
@@ -74,6 +75,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
   const [entryId, setEntryId] = useState<string | null>(initialEntry?.id ?? null);
   const [visitedNotes, setVisitedNotes] = useState<string[]>(initialEntry && initialEditNotes ? [initialEntry.id] : []);
   const [turn, setTurn] = useState(0);
+  const [savedReviews, setSavedReviews] = useState<Record<string, { before: string; review: ViewerContestReview }>>({});
   const [flowerBack, setFlowerBack] = useState<"home" | "personal" | "flowers">("flowers");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<NotebookPersonalStatus | "all">("all");
@@ -113,7 +115,9 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
   const personal = (isAuthenticated || api.isTutorial ? entries : []).flatMap(item => {
     const unlock = unlockById.get(item.id);
     const draftDate = draftDates?.get(item.id);
-    const status = getNotebookPersonalStatus(Boolean(unlock), unlock?.review?.status, draftDate !== undefined);
+    const saved = savedReviews[item.id];
+    const confirmed = saved?.before === contestReviewVersion(unlock?.review ?? null) ? saved.review : unlock?.review;
+    const status = getNotebookPersonalStatus(Boolean(unlock), confirmed?.status, draftDate !== undefined);
     return status ? [{ item, status, draftDate }] : [];
   });
   const latestDraft = personal.filter(row => row.status === "draft").sort((a, b) => (b.draftDate ?? 0) - (a.draftDate ?? 0))[0];
@@ -125,7 +129,19 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
   const bundleFlowerEntries = useMemo(() => entries.filter((item) => item.track === "concours").map((item) => ({ productId: item.productId, entryId: item.id })), [entries]);
   const flowers = useMemo(() => entries.filter((entry) => entry.track === chapter.track && entry.category === chapter.category), [entries, chapter.track, chapter.category]);
   const entry = flowers.find((item) => item.id === entryId);
+  const chapterCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of entries) {
+      const key = `${item.track}:${item.category}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [entries]);
+  const hasFlowers = (item: Chapter) => Boolean(chapterCounts.get(`${item.track}:${item.category}`));
   const chapterIndex = CHAPTERS.findIndex((item) => item.track === chapter.track && item.category === chapter.category);
+  const previousChapter = CHAPTERS.slice(0, chapterIndex).reverse().find(hasFlowers);
+  const nextChapter = CHAPTERS.slice(chapterIndex + 1).find(hasFlowers);
+  const firstChapter = hasFlowers(chapter) ? chapter : CHAPTERS.find(hasFlowers);
   const chapterLabel = `${CONTEST_ENTRY_TRACK_LABELS[chapter.track]} · ${CONTEST_ENTRY_CATEGORY_LABELS[chapter.category]}`;
   const flowerIndex = flowers.findIndex((item) => item.id === entryId);
   const CultureIcon = CULTURES[chapter.category].icon;
@@ -337,6 +353,16 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
     : view === "flower" && flowerBack === "personal" ? "Revenir à mes dégustations"
     : view === "flower" && flowerBack === "flowers" ? "Revenir aux fleurs"
     : view === "flowers" ? "Revenir au sommaire" : "Revenir à l’accueil du carnet";
+  const openPersonal = () => { setFilter("all"); go("personal"); };
+  const saveReview = (id: string, review: ViewerContestReview) => {
+    setSavedReviews(current => ({ ...current, [id]: { before: contestReviewVersion(unlockById.get(id)?.review ?? null), review } }));
+    setLocalDrafts(current => {
+      if (!current?.dates.has(id)) return current;
+      const dates = new Map(current.dates);
+      dates.delete(id);
+      return { owner: current.owner, dates };
+    });
+  };
   const startNotes = () => {
     if (!entry) return;
     setVisitedNotes((previous) => previous.includes(entry.id) ? previous : [...previous, entry.id]);
@@ -344,11 +370,11 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
   };
   const flip = (direction: -1 | 1) => {
     if (view === "flowers") {
-      const next = CHAPTERS[chapterIndex + direction];
+      const next = direction === -1 ? previousChapter : nextChapter;
       if (next) openChapter(next);
     } else if (view === "flower") {
       const next = flowers[flowerIndex + direction];
-      if (next) openFlower(next.id);
+      if (next) openFlower(next.id, flowerBack);
     }
   };
   const touchStart = (event: TouchEvent) => {
@@ -379,7 +405,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
   };
 
   const entryStatus = entry ? personal.find(row => row.item.id === entry.id)?.status ?? null : null;
-  const flowerAction = entry ? getNotebookFlowerAction(eligibilityFor(entry).reason, entryStatus, Boolean(getContestProductHref(entry.product))) : null;
+  const flowerAction = entry ? getNotebookFlowerAction(eligibilityFor(entry).reason, entryStatus, Boolean(getContestProductHref(entry.product)), entry.product?.isSoldOut) : null;
   const renderQuickRow = (item: ContestEntrySummary, source: "home" | "personal", status?: NotebookPersonalStatus) => (
     <li key={item.id}><button type="button" className={styles.quickRow} data-notebook-quick-entry={item.id}
       onClick={() => openFlower(item.id, source, source === "personal" && status !== "to-review")}>
@@ -462,7 +488,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
                 {latestDraft ? <button type="button" className={styles.primary} data-notebook-resume
                   onClick={() => openFlower(latestDraft.item.id, "home", true)}><BookOpen size={18} aria-hidden="true" /> Reprendre mes notes <ArrowRight size={18} aria-hidden="true" /></button> : null}
                 {latestDraft && <p><strong>{latestDraft.item.title}</strong> · Brouillon sur cet appareil</p>}
-                <button type="button" className={styles.homeSecondary} data-notebook-personal onClick={() => { setFilter("all"); go("personal"); }}><BookOpen size={18} aria-hidden="true" /> Mes dégustations</button>
+                <button type="button" className={styles.homeSecondary} data-notebook-personal onClick={openPersonal}><BookOpen size={18} aria-hidden="true" /> Mes dégustations</button>
                 {!personal.length && <p>Les fleurs que tu peux noter et tes avis apparaîtront ici.</p>}
               </section> : <p>Découvre les fleurs et leurs avis. Connecte-toi pour noter un lot que tu as acheté.</p>}
               <section className={styles.homeExplorer} aria-label="Explorer le carnet">
@@ -514,11 +540,11 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
                     {contentsBonusOpen && <ContestBundleNotebookNote offer={contestBundleOffer} flowerEntries={bundleFlowerEntries} onSelectFlower={openFlower} onOfferChange={updateBundleOffer} loginHref={bundleLoginHref} />}
                   </div>}
                   {CONTEST_ENTRY_CATEGORIES.map((category) => {
-                    const count = entries.filter((item) => item.track === track && item.category === category).length;
+                    const count = chapterCounts.get(`${track}:${category}`) ?? 0;
                     const index = CHAPTERS.findIndex((item) => item.track === track && item.category === category);
                     const Icon = CULTURES[category].icon;
-                    return <button type="button" key={category} className={styles.contentsRow} data-track={track} data-culture={category} data-selected={chapter.track === track && chapter.category === category || undefined} aria-current={chapter.track === track && chapter.category === category ? "page" : undefined} onClick={() => openChapter({ track, category })} aria-label={`${CONTEST_ENTRY_TRACK_LABELS[track]} · ${CONTEST_ENTRY_CATEGORY_LABELS[category]}, ${count} ${count === 1 ? "fleur" : "fleurs"}`}>
-                      <Icon size={20} aria-hidden="true" /><span className={styles.contentsCopy}><strong>{CONTEST_ENTRY_CATEGORY_LABELS[category]}</strong><small>{CULTURES[category].description}</small></span><small>{count} {count === 1 ? "fleur" : "fleurs"}</small><span className={styles.pageNumber}>{String(2 + index).padStart(2, "0")}</span>
+                    return <button type="button" key={category} className={styles.contentsRow} data-track={track} data-culture={category} disabled={count === 0} data-selected={chapter.track === track && chapter.category === category || undefined} aria-current={chapter.track === track && chapter.category === category ? "page" : undefined} onClick={() => openChapter({ track, category })} aria-label={`${CONTEST_ENTRY_TRACK_LABELS[track]} · ${CONTEST_ENTRY_CATEGORY_LABELS[category]}, ${count} ${count === 1 ? "fleur" : "fleurs"}`}>
+                      <Icon size={20} aria-hidden="true" /><span className={styles.contentsCopy}><strong>{CONTEST_ENTRY_CATEGORY_LABELS[category]}</strong><small>{CULTURES[category].description}</small></span><small>{count === 0 ? "Aucune fleur" : `${count} ${count === 1 ? "fleur" : "fleurs"}`}</small><span className={styles.pageNumber}>{String(2 + index).padStart(2, "0")}</span>
                     </button>;
                   })}
                 </section>;
@@ -543,7 +569,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
                 {flowerAction?.kind === "notes" && <button type="button" className={styles.primary} data-notebook-flower-notes onClick={startNotes}><BookOpen size={18} aria-hidden="true" />{flowerAction.label}<ArrowRight size={18} aria-hidden="true" /></button>}
                 {flowerAction?.kind === "login" && <Link className={styles.primary} href={loginHrefFor(entry)}>{flowerAction.label}<ArrowRight size={18} aria-hidden="true" /></Link>}
                 {flowerAction?.kind === "product" && <Link className={styles.primary} href={getContestProductHref(entry.product)!}>{flowerAction.label}<ArrowRight size={18} aria-hidden="true" /></Link>}
-                <button type="button" className={styles.rewardButton} onClick={() => go("rewards")} aria-label="Voir les récompenses de cette fleur"><Gift size={19} aria-hidden="true" /></button>
+                <button type="button" className={styles.rewardButton} onClick={() => go("rewards")} aria-label="Voir les récompenses de cette fleur"><Gift size={18} aria-hidden="true" /><span>Récompenses</span></button>
               </div>
               {flowerAction && "hint" in flowerAction && <p className={styles.flowerAvailability}>{flowerAction.hint}</p>}
               <div className={styles.specimen}><ContestFlowerImage entry={entry} alt={entry.title} sizes="(max-width: 767px) 85vw, 450px" fallbackSize={90} /><span><CultureIcon size={14} /> {CONTEST_ENTRY_CATEGORY_LABELS[entry.category]}</span></div>
@@ -572,7 +598,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
                 {entry.technicalSheet.notes ? <p>{entry.technicalSheet.notes}</p> : null}
               </details>
               {entry.story ? <div className={styles.story}><h3>L’histoire de cette fleur</h3><p>{entry.story}</p></div> : null}
-              {!api.isTutorial ? <nav className={styles.flowerLinks} aria-label="Informations de la fleur">{flowerAction?.kind !== "product" && getContestProductHref(entry.product) ? <Link href={getContestProductHref(entry.product)!}>Voir en boutique <ArrowRight size={14} /></Link> : null}{getContestEntryAnalysisUrl(entry) ? <a href={getContestEntryAnalysisUrl(entry)!} target="_blank" rel="noopener noreferrer">Analyse du lot ↗</a> : null}</nav> : null}
+              {!api.isTutorial ? <nav className={styles.flowerLinks} aria-label="Informations de la fleur"><Link href={getContestFlowerRankingHref(entry)}>Classement de cette culture <ArrowRight size={14} aria-hidden="true" /></Link>{flowerAction?.kind !== "product" && getContestProductHref(entry.product) ? <Link href={getContestProductHref(entry.product)!}>Voir en boutique <ArrowRight size={14} /></Link> : null}{getContestEntryAnalysisUrl(entry) ? <a href={getContestEntryAnalysisUrl(entry)!} target="_blank" rel="noopener noreferrer">Analyse du lot ↗</a> : null}</nav> : null}
             </article> : null}
 
             {/* Keep visited forms mounted so turning back to a flower never discards notes. */}
@@ -580,15 +606,15 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
               const item = entries.find((candidate) => candidate.id === id);
               if (!item) return null;
               return <div key={id} hidden={view !== "tasting" || entryId !== id} className={styles.notesPage}>
-                <NotebookPanel entry={item} draftOwnerId={draftOwnerId} viewerProfile={viewerProfile} viewerReview={unlockById.get(id)?.review ?? null} eligibility={eligibilityFor(item)} loginHref={loginHrefFor(item)} productHref={getContestProductHref(item.product)} displayMode="book" defaultGuideOpen={!unlockById.get(id)?.review} onCloseGuide={() => go("flower")} />
+                <NotebookPanel entry={item} draftOwnerId={draftOwnerId} viewerProfile={viewerProfile} viewerReview={unlockById.get(id)?.review ?? null} eligibility={eligibilityFor(item)} loginHref={loginHrefFor(item)} productHref={getContestProductHref(item.product)} displayMode="book" defaultGuideOpen={!unlockById.get(id)?.review} onCloseGuide={() => go("flower")} onOpenPersonal={api.isTutorial ? undefined : openPersonal} onReviewSaved={api.isTutorial ? undefined : (review) => saveReview(id, review)} />
               </div>;
             })}
             {view === "rewards" && entry ? <div className={styles.rewardsPage}><NotebookRewards isAuthenticated={isAuthenticated} badges={badges} entryId={entry.id} entryTitle={entry.title} entryTrack={entry.track} reviewApproved={unlockById.get(entry.id)?.review?.status === "approved"} /></div> : null}
           </div>
           {view !== "tasting" && !isLanding ? <footer className={styles.pageFooter}>
-            <button type="button" onClick={() => flip(-1)} disabled={view === "contents" || view === "rewards" || (view === "flowers" ? chapterIndex === 0 : flowerIndex <= 0)} aria-label={view === "flower" ? "Fleur précédente" : "Chapitre précédent"}><ChevronLeft size={18} /></button>
+            <button type="button" onClick={() => flip(-1)} disabled={view === "contents" || view === "rewards" || (view === "flowers" ? !previousChapter : flowerIndex <= 0)} aria-label={view === "flower" ? "Fleur précédente" : "Chapitre précédent"}><ChevronLeft size={18} /></button>
             <button type="button" className={styles.footerIndex} onClick={() => go("contents")}><span>{view === "contents" ? "01 · Sommaire" : view === "flowers" ? `${String(chapterIndex + 2).padStart(2, "0")} · ${chapterLabel}` : `${Math.max(1, flowerIndex + 1)} / ${flowers.length} · ${view === "rewards" ? "Récompenses" : "Fleurs"}`}</span><small>{view === "contents" ? "Deux sections · six chapitres" : inFlower ? `${chapterLabel} · Sommaire` : "Revenir au sommaire"}</small></button>
-            <button type="button" onClick={() => view === "contents" ? openChapter(chapter) : flip(1)} disabled={view === "rewards" || (view === "flowers" ? chapterIndex === CHAPTERS.length - 1 : view === "flower" && flowerIndex >= flowers.length - 1)} aria-label={view === "contents" ? `Explorer ${chapterLabel}` : view === "flower" ? "Fleur suivante" : "Chapitre suivant"}><ChevronRight size={18} /></button>
+            <button type="button" onClick={() => view === "contents" ? firstChapter && openChapter(firstChapter) : flip(1)} disabled={view === "rewards" || (view === "contents" ? !firstChapter : view === "flowers" ? !nextChapter : view === "flower" && flowerIndex >= flowers.length - 1)} aria-label={view === "contents" ? firstChapter ? `Explorer ${CONTEST_ENTRY_TRACK_LABELS[firstChapter.track]} · ${CONTEST_ENTRY_CATEGORY_LABELS[firstChapter.category]}` : "Aucune fleur disponible" : view === "flower" ? "Fleur suivante" : "Chapitre suivant"}><ChevronRight size={18} /></button>
           </footer> : null}
         </div>
       </div>

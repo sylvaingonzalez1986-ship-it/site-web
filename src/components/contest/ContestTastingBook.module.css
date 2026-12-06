@@ -302,3 +302,17 @@
 }
 .flowerPage > .flowerActions { margin-bottom: 8px; }
 .flowerPage > .flowerAvailability { margin: 0 0 9px; }
+.flowerActions .rewardButton { display: flex; flex: 0 1 auto; gap: 5px; width: auto; padding: 8px; min-height: 44px; font-size: 11px; font-weight: 800; }
+.flowerActions .rewardButton svg { flex: 0 0 auto; }
+@media (max-width: 359px) {
+  .flowerActions { flex-wrap: wrap; }
+  .flowerActions .primary { flex-basis: 145px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .desk[data-notebook-view="tasting"] .deskHeader { min-height: 44px; }
+  .desk[data-notebook-view="tasting"] .bookStage { padding-block: 0; }
+  .desk[data-notebook-view="tasting"] .pageHeader { min-height: 44px; padding-block: 0; }
+  .desk[data-notebook-view="tasting"] .pageHeading { padding-block: 3px; }
+  .desk[data-notebook-view="tasting"] .pageHeading h2 { font-size: 22px; }
+  .desk[data-notebook-view="tasting"] .pageHeading > p { display: none; }
+}
