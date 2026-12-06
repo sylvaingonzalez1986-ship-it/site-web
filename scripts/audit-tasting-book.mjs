@@ -185,11 +185,15 @@ const imageResults = [];
 try {
   await mkdir(reportDir,{recursive:true}); await server.listen();
   browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, userDataDir: resolve(reportDir,'chrome-profile'), args:['--no-sandbox','--disable-gpu'] });
-  const page = await browser.newPage();
-  page.setDefaultNavigationTimeout(90_000);
-  page.on('pageerror',error=>{errors.push(error.message);console.error(error.message);});
-  await page.setRequestInterception(true);
-  page.on('request',request=> { const url = new URL(request.url()); if(url.protocol==='data:' || (url.hostname==='127.0.0.1' && url.port==='3197')) void request.continue(); else void request.abort(); });
+  const freshPage = async () => {
+    const target = await browser.newPage();
+    target.setDefaultNavigationTimeout(90_000);
+    target.on('pageerror',error=>{errors.push(error.message);console.error(error.message);});
+    await target.setRequestInterception(true);
+    target.on('request',request=> { const url = new URL(request.url()); if(url.protocol==='data:' || (url.hostname==='127.0.0.1' && url.port==='3197')) void request.continue(); else void request.abort(); });
+    return target;
+  };
+  let page = await freshPage();
   // Reused synthetic Chrome profiles must not carry drafts between audit runs.
   await page.goto('http://127.0.0.1:3197/',{waitUntil:'networkidle0'});
   await page.evaluate(()=>localStorage.clear());
@@ -862,6 +866,8 @@ try {
     rewardResults.push({width:390,staleTabAlreadyGranted:true,missingCardKeepsGrantedState:true,noRedraw:true});
 
     for (const width of [320,390,1440]) {
+      await page.close();
+      page = await freshPage();
       await page.setViewport({width,height:width<700?844:1000,isMobile:width<700,hasTouch:width<700});
       rewardRequests.length = 0;
       for (const fixture of [
