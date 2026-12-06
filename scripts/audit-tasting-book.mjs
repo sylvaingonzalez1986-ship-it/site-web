@@ -206,7 +206,13 @@ try {
       .find(button=>button.getAttribute('aria-label')===text && button.getClientRects().length && !button.closest('[hidden]')), {}, label);
     await handle.asElement().click(); await handle.dispose();
   };
-  const explore = () => page.locator('::-p-text(Explorer les fleurs)').click();
+  const explore = async () => {
+    const handle = await page.waitForFunction(() => [...document.querySelectorAll('[data-notebook-home] button')]
+      .find(button => button.textContent.trim() === 'Explorer les fleurs' && button.getClientRects().length));
+    await handle.evaluate(button => button.click());
+    await handle.dispose();
+    await page.waitForSelector('[data-notebook-view="contents"]');
+  };
   const openConfirmation = async () => {
     await finishInputIfOpen();
     const before = submissions.length;
@@ -700,10 +706,12 @@ try {
   if (!homeOnly && !verdictOnly && !notesOnly) {
     collectionApiRequests.length = 0;
     const removedMissionCopy = ['Missions de dégustation','Deux défis, deux packs','Critique élaborée','Les bons terpènes et goûts'];
+    let rewardVisit=0;
     const openRewards = async (entryId) => {
-      await page.goto('http://127.0.0.1:3197/',{waitUntil:'networkidle0'});
-      await explore(); await openChapter(entryId.startsWith('concours-') ? 'concours' : 'regular','outdoor');
-      await page.click(`[data-book-entry="${entryId}"]`); await click('Voir les récompenses de cette fleur');
+      const params = new URLSearchParams({ entry: entryId, rewardVisit: String(++rewardVisit) });
+      await page.goto(`http://127.0.0.1:3197/?${params}`,{waitUntil:'domcontentloaded'});
+      await page.waitForSelector('[data-notebook-view="flower"]',{visible:true});
+      await click('Voir les récompenses de cette fleur');
       await page.waitForSelector('progress[aria-label="Fleurs dégustées avec un avis validé"]',{visible:true});
       await page.waitForFunction(()=>!document.querySelector('[data-opening]'));
       const rewardText = await page.$eval('.contest-notebook-collection-tab',element=>element.textContent);
