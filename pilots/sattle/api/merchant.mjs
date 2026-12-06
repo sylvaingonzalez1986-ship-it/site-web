@@ -27,7 +27,8 @@ export default async function merchantProbe(req,res) {
       if(!lightningMetadataAllowed(url,init)) throw new Error("outbound_http_blocked");
       return fetch(url,{...init,redirect:"error",cache:"no-store"});
     };
-    await createSattleAdapter({key,RelaySocket,networkFetch}).merchant();
+    const merchant = await createSattleAdapter({key,RelaySocket,networkFetch}).merchant();
+    if (merchant.onchainAddresses !== 0) return reply(409,{ok:false,code:'onchain_configured'});
     return reply(200,{ok:true,code:"merchant_connected"});
   } catch {
     // No merchant metadata, key, addresses, balances or upstream details go to the client or logs.
