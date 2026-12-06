@@ -5,7 +5,7 @@ import {
   BreadcrumbJsonLd,
   CityServiceJsonLd,
   FaqJsonLd,
-  ProductListJsonLd,
+  ProductLinksJsonLd,
   WebPageJsonLd,
 } from "@/components/JsonLd";
 import { ProductCard } from "@/components/ProductCard";
@@ -121,7 +121,7 @@ export async function LocalCityLandingPage({ slug }: LocalCityPageProps) {
         dateModified={LOCAL_SEO_LAST_REVIEWED}
       />
       <FaqJsonLd questions={faqItems} />
-      <ProductListJsonLd products={featuredProducts} producers={store.producers} />
+      <ProductLinksJsonLd products={featuredProducts} />
       <div className="retro-container">
         <div className="cartoon-border bg-cream p-8">
           <nav className="mb-4 text-sm text-charcoal" aria-label="Fil d'Ariane">
