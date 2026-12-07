@@ -65,4 +65,31 @@ describe("réserver une relance sans modifier le post", () => {
     expect(d.reply).not.toHaveBeenCalled();
     expect(wrote).not.toHaveBeenCalled();
   });
+  it("fait une seule seconde lecture avec un angle pertinent et le même personnage", async () => {
+    d.build.mockReturnValue({ character: "anne", post: "On ne fait pas de grosse promo, notre prix reste le même toute l’année." });
+    d.reply.mockResolvedValueOnce({ kind: "silent" });
+    expect(await generateKqFilReaction("owner", snapshot, entry, true)).toBe("saved");
+    expect(d.reply).toHaveBeenCalledTimes(2);
+    expect(d.reply.mock.calls[1][0]).toMatchObject({ character: "anne", recoveryAngle: expect.stringContaining("prix"), allowQuestion: false });
+    expect(d.limit.mock.calls.filter(([v]) => v.key === "kq-social-beta-daily")).toHaveLength(2);
+    expect(wrote).toHaveBeenCalledTimes(1);
+  });
+  it("ne lance pas la seconde lecture si le quota est épuisé", async () => {
+    d.build.mockReturnValue({ character: "anne", post: "Nos promos n’ont pas changé le prix final." });
+    d.reply.mockResolvedValue({ kind: "silent" });
+    d.limit.mockResolvedValueOnce({ allowed: true }).mockResolvedValueOnce({ allowed: true }).mockResolvedValueOnce({ allowed: false });
+    expect(await generateKqFilReaction("owner", snapshot, entry, true)).toBe("quiet");
+    expect(d.reply).toHaveBeenCalledTimes(1);
+    expect(wrote).not.toHaveBeenCalled();
+  });
+  it.each([
+    { kind: "offline", post: "Notre promo ne change pas le prix final.", expected: "unavailable" },
+    { kind: "silent", post: "Le jury m’a mis des points XP.", expected: "quiet" },
+  ])("conserve l’arrêt $kind sans répéter d’appel", async ({ kind, post, expected }) => {
+    d.build.mockReturnValue({ character: "anne", post });
+    d.reply.mockResolvedValue({ kind });
+    expect(await generateKqFilReaction("owner", snapshot, entry, true)).toBe(expected);
+    expect(d.reply).toHaveBeenCalledTimes(1);
+    expect(wrote).not.toHaveBeenCalled();
+  });
 });

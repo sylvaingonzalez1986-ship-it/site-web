@@ -19,7 +19,7 @@ function closeWithoutQuestion(text) {
   return [...sentences.segment(text)].map(part=>part.segment).filter(part=>!question.test(part)).join('').trim();
 }
 
-export async function pilotReply({key, post, character, facts, exchange, allowQuestion=false, closing=true, tone, proactive=false, editorialAngle, prior, stance, focusText=false, unifiedThread=false}, {reserve,send,chosenModel=model}) {
+export async function pilotReply({key, post, character, facts, exchange, allowQuestion=false, closing=true, tone, proactive=false, editorialAngle, prior, stance, focusText=false, unifiedThread=false, recoveryAngle=""}, {reserve,send,chosenModel=model}) {
   if (typeof key !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(key) ||
     !Object.hasOwn(neighbors,character) || typeof post !== "string" ||
     !post.trim() || buffer.encode(post).length > MAX_DAILY_BYTES ||
@@ -73,9 +73,12 @@ export async function pilotReply({key, post, character, facts, exchange, allowQu
       ? " Le dernier message du joueur a priorité sur ton ancienne réponse, le post initial et la situation. Réagis d’abord à la nouvelle information, en gardant la voix du même personnage. Si le joueur te corrige, ne défends pas ton interprétation. Tu n’as pas à inventer une objection."
       : " La situation est fictive, antérieure au post. Elle n’est pas une affirmation du joueur. Suis son propos, même s’il prend la scène à contre-pied. Un prix barré n’est pas un montant payé ; n’affirme pas que le prix est plus haut, plus bas ou justifié si les montants comparables ne sont pas donnés."
     : "";
+  const recovery = recoveryAngle && unifiedThread && proactive && !exchange
+    ? " Seconde lecture : laisse de côté le débat général. Réagis en une phrase à une conséquence de ce détail pour le personnage, sans inventer ni confirmer une donnée. " + recoveryAngle
+    : "";
   const input=focus?.shift&&!unifiedThread?{dernierMessage:exchange.player,facts}
     :exchange?{post,facts:focus?.shift?[]:facts,exchange}:{post,facts,...(prior?{premierCommentaire:prior}:{})};
-  const counted = {model:full?strongModel:model, instructions: instruction+mode+continuity+stand+editorial+stanceNotes+fix+topical+" Fiche de l’agent (pas celle d’un autre personnage) : "+JSON.stringify(persona)+(lean?"":" Repères biographiques fictifs : "+JSON.stringify({souvenir:expertise.person.canon,opinion:expertise.person.opinion}))+
+  const counted = {model:full?strongModel:model, instructions: instruction+mode+continuity+stand+editorial+stanceNotes+fix+topical+recovery+" Fiche de l’agent (pas celle d’un autre personnage) : "+JSON.stringify(persona)+(lean?"":" Repères biographiques fictifs : "+JSON.stringify({souvenir:expertise.person.canon,opinion:expertise.person.opinion}))+
       " Repères vérifiés à utiliser seulement s’ils éclairent le détail : "+JSON.stringify(expertise.sheets.map(s=>s.text)),
     input:JSON.stringify(input), reasoning:{effort:"none"}, tools:[]};
   try {
@@ -99,6 +102,7 @@ export async function pilotReply({key, post, character, facts, exchange, allowQu
     const visible=cleanReply(((exchange && closing) || !allowQuestion || asks>1)?closeWithoutQuestion(inWorld):inWorld);
     if (!visible || (proactive && !exchange && (visible.split(/\s+/u).length>45 || repeatsThread(visible,[post,prior])))) return {kind:"silent"};
     if (unifiedThread && exchange && repeatsThread(visible,[post,exchange.nora,exchange.player,exchange.previousPlayer])) return {kind:'silent'};
+    if (focus?.topic?.id === "acces-marche" && /[0-9]|(?:\bcent\b|\bmille\b|\bmillions?\b|€)/iu.test(visible)) return {kind:"silent"};
     if (!editorialAngle && !acceptsFocus(focus,visible)) return {kind:'silent'};
     if ((!exchange||repair||focus?.stance) && !fitsStance(stance,post,visible,{repair})) return {kind:'silent'};
     const reported=typeof response.model==="string"&&/^gpt-5\.4(?:-mini)?(?:-\d{4}-\d{2}-\d{2})?$/.test(response.model)?response.model:undefined;

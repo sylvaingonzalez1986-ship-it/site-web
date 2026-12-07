@@ -1,6 +1,11 @@
 import {isExplicitRepair, priceStableStance, readStance} from './grounding.mjs';
 const flat=s=>(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’‘]/g,"'");
 const topics=[
+ {id:'acces-marche',person:'mika',
+  subject:/\b(?:novel food|autorisation de mise sur le marche|licence pour vendre)\b/u,
+  shape:/\b(?:petit\w*|gros|prix|cout\w*|euros?|precaution|licence|dossier|budget)\b/u,
+  output:/\b(?:licence|dossier|cout\w*|budget|ferme|producteur\w*|tresorerie|acces|barriere|droit d'entree|frais|analyse\w*)\b/u,
+  angle:"Réagis au coût d’entrée pour une petite ferme : par exemple, une dépense à avancer avant la première vente. Décris une conséquence concrète et hypothétique du point de vue du personnage. Ne confirme ni le montant cité, ni l’existence d’une licence, ni le statut légal d’une vente."},
  {id:'meteo', person:'luz', subject:/\b(pluie|meteo|averse\w*|orage\w*|intemperie\w*|coup de vent)\b/, shape:/\b(recolt\w*|rentr\w*|coup\w*|parcelle\w*|pret\w*|attend\w*|ramass\w*)\b/, output:/\b(recolt\w*|parcelle\w*|pret\w*|rentr\w*|pluie|meteo|averse\w*|orage\w*|sec|mur\w*)\b/, angle:"Réagis au choix de rentrer seulement ce qui est prêt, ou au moment choisi selon le texte. N’invente ni état des plants ni résultat météo."},
  {id:'remises', person:'anne', subject:/\b(promo\w*|remise\w*|soldes?|black friday|prix (?:barres?|final|de depart)|brad\w*)\b/, output:/\b(prix|tarif\w*|cout\w*|pay\w*|pot|total|ticket|panier|redu\w*|remis\w*|promo\w*|barr\w*|sold\w*|achete\w*|budget|econom\w*|€)\b/, angle:"Réagis à la position réellement exprimée sur la remise et au prix que tu paierais. Si le joueur cite quelqu’un, distingue sa position de celle qu’il cite."},
  {id:'composition',person:'elsa',subject:/\b(cbd fort|neo[ -]?cannabinoide\w*|cannabinoide\w* de synthese|pulveris\w*|composition|molecule\w*)\b/,output:/\b(fort|composition|contien\w*|document\w*|analyse\w*|labo|preuve\w*|molecule\w*|ajou\w*|ingredien\w*|verifi\w*|denomin\w*)\b/,angle:"Distingue ce qui est annoncé de ce qu’on sait du contenu. Ne déduis pas une molécule ou un effet d’un slogan."},

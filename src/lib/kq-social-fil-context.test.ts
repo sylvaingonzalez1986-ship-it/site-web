@@ -32,6 +32,19 @@ async function mockCompletion(input: NonNullable<ReturnType<typeof buildKqFilRea
 }
 
 describe("contexte du fil dans le jeu", () => {
+  it("donne à Mika un angle concret sans confirmer une règle ni un montant", async () => {
+    const post = "Le novel food risque de fermer la porte aux petites fermes. On parle d’une licence pour vendre à 150 000 euros.";
+    const state = publish(post);
+    const input = buildKqFilReactionInput(state, state.history[0].id)!;
+    expect(input).toMatchObject({ post, character: "mika", facts: [] });
+    const good = "Pour ma ferme, le problème serait de sortir cette somme avant même d’avoir vendu un sachet.";
+    const retry = { ...input, recoveryAngle: "Reste sur la dépense à avancer avant la première vente." };
+    const seen = await mockCompletion(retry, good);
+    expect(seen.send.mock.calls[0][1].instructions).toContain("Seconde lecture");
+    expect(seen.result).toMatchObject({ kind: "reply", text: good });
+    expect((await mockCompletion(retry, "Pour ma ferme, la licence obligatoire coûte bien 150 000 euros.")).result).toEqual({ kind: "silent" });
+    expect((await mockCompletion(retry, "Je préfère regarder les terpènes.")).result).toEqual({ kind: "silent" });
+  });
   it("réagit au prix payé ; refuse la réponse hors sujet vue dans le jeu", async () => {
     const state = publish();
     const input = buildKqFilReactionInput(state, state.history[0].id)!;
