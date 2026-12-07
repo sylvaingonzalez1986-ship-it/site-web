@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { enabled, session, social, rate, log } = vi.hoisted(() => ({ enabled: vi.fn(), session: vi.fn(), social: vi.fn(), rate: vi.fn(), log: vi.fn() }));
+const { admin, generate, replies } = vi.hoisted(() => ({ admin: vi.fn(), generate: vi.fn(), replies: vi.fn() }));
+vi.mock("@/lib/admin-allowlist", () => ({ isAllowedAdminEmail: admin }));
+vi.mock("@/lib/supabase/kq-social-fil-reactions", () => ({ generateKqFilReaction: generate, readKqFilReactions: replies }));
 vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqGameRequestEnabled: enabled }));
 vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend: session }));
 vi.mock("@/lib/security-rate-limit", () => ({ getRequestIp: () => "127.0.0.1", hitRateLimit: rate, logRateLimitRejection: log }));
@@ -69,5 +72,37 @@ describe("social adventure API", () => {
   it("keeps unexpected backend details private", async () => {
     social.mockRejectedValue(new Error("private credentials"));
     const response = await GET(getRequest()); expect(response.status).toBe(503); expect(JSON.stringify(await response.json())).not.toContain("credentials");
+  });
+});
+
+
+describe("relance d’une réaction déjà publiée", () => {
+  const post = { id, action: "publish", platform: "x", filIntegrated: true };
+  const retry = { action: "retry-fil-reaction", postId: id };
+  beforeEach(() => {
+    vi.stubEnv("KQ_SOCIAL_UNIFIED_ENABLED", "true");
+    admin.mockReturnValue(true);
+    replies.mockResolvedValue([]);
+    generate.mockResolvedValue("quiet");
+  });
+  it("utilise le post enregistré et ne rejoue aucune commande de jeu", async () => {
+    const snapshot = { history: [post], energy: 7, revision: 3 };
+    social.mockResolvedValue(snapshot);
+    const response = await POST(request(retry));
+    expect(response.status).toBe(200);
+    expect(social.mock.calls).toEqual([["owner"]]);
+    expect(generate).toHaveBeenCalledWith("owner", snapshot, post, true);
+    expect(await response.json()).toMatchObject({ history: [post], energy: 7, revision: 3, filRetryOutcome: "quiet" });
+  });
+  it("refuse d’accéder à un identifiant absent de cet historique", async () => {
+    social.mockResolvedValue({ history: [] });
+    expect((await POST(request(retry))).status).toBe(404);
+    expect(generate).not.toHaveBeenCalled();
+  });
+  it("conserve l’accès réservé par le fil", async () => {
+    admin.mockReturnValue(false);
+    expect((await POST(request(retry))).status).toBe(404);
+    expect(social).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
   });
 });

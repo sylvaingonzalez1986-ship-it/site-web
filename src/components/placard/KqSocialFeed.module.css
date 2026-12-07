@@ -31,3 +31,5 @@
 .filReply label { display:grid; gap:.3rem; }
 .filReply textarea { width:100%; min-height:5rem; box-sizing:border-box; font:inherit; border:1px solid currentColor; padding:.55rem; background:#fffaf0; color:#172923; }
 .filReply button { min-height:44px; justify-self:start; }
+.filRetry { display:grid; gap:.3rem; padding:.7rem; }
+.filRetry button { min-height:44px; justify-self:start; }
