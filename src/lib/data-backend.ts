@@ -11,7 +11,7 @@ import {
   readStoreFromSupabase,
   writeStoreToSupabase,
 } from "@/lib/supabase/store-backend";
-import type { BlogPost, CmsStore, PublicStoreResponse } from "@/types/store";
+import type { AdminStoreRevision, BlogPost, CmsStore, PublicStoreResponse } from "@/types/store";
 
 export const PUBLIC_STORE_CACHE_TAG = "public-store";
 export const BLOG_POSTS_CACHE_TAG = "blog-posts";
@@ -43,16 +43,16 @@ const getBlogPostBySlugCached = unstable_cache(
   },
 );
 
-export async function readStoreByBackend(): Promise<CmsStore> {
-  return readStoreFromSupabase();
+export async function readStoreByBackend(includeAdminRevision = false): Promise<CmsStore> {
+  return readStoreFromSupabase(includeAdminRevision);
 }
 
 export async function readPublicStoreByBackend(): Promise<PublicStoreResponse> {
   return isReadOnlyStorefrontPreview() ? readPreviewStore() : readPublicStoreCached();
 }
 
-export async function writeStoreByBackend(nextStore: CmsStore): Promise<CmsStore> {
-  return writeStoreToSupabase(nextStore);
+export async function writeStoreByBackend(nextStore: CmsStore, expected: AdminStoreRevision): Promise<CmsStore> {
+  return writeStoreToSupabase(nextStore, expected);
 }
 
 export async function getPublishedBlogPostsByBackend(): Promise<BlogPost[]> {

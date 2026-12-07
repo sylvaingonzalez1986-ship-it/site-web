@@ -1657,7 +1657,7 @@ async function syncContestTesterPointsForCustomer(customerId: string): Promise<v
   }
 }
 
-async function syncContestBadgeRewardsForCustomer(customerId: string): Promise<void> {
+export async function syncContestBadgeRewardsForCustomer(customerId: string): Promise<void> {
   const safeCustomerId = customerId.trim();
   if (!safeCustomerId) {
     return;

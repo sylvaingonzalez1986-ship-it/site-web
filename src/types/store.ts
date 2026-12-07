@@ -326,6 +326,11 @@ export type SiteContent = {
   };
 };
 
+export type AdminStoreRevision = {
+  store: string;
+  products: Record<string, string>;
+};
+
 export type CmsStore = {
   content: SiteContent;
   sections: PageSections;
@@ -334,6 +339,8 @@ export type CmsStore = {
   producers: Producer[];
   orders: CmsOrder[];
   updatedAt: string;
+  adminRevision?: AdminStoreRevision;
+  adminSaveWarning?: string;
 };
 
 export type PublicStoreResponse = {

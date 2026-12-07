@@ -89,3 +89,14 @@
 .dateDisclosure { grid-column: 1 / -1; color: #00563f; }
 .dateDisclosure summary { width: fit-content; min-height: 44px; font-size: .8rem; font-weight: 600; cursor: pointer; }
 .dateDisclosure[open] .dateFilters { padding-top: .5rem; }
+
+.workQueues { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: .85rem; margin-top: 1.25rem; }
+.workQueue { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; min-width: 0; padding: 1rem; border: 1px solid #00563f55; border-radius: 6px; background: #fffaf1; color: #233d32; }
+.workQueue h3 { display: flex; align-items: center; gap: .45rem; color: #003f30; font-size: 1rem; font-weight: 750; }
+.workQueue p { font-size: .9rem; }
+.workQueue .workCount { font-size: 2rem; font-weight: 800; line-height: 1.1; color: #003f30; }
+.workQueue button { margin-top: auto; }
+
+.navTools > summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: .55rem .75rem; border: 1px solid #fffaf133; border-radius: 5px; font-size: .8rem; font-weight: 700; }
+.navTools > summary::-webkit-details-marker { display: none; }
+.navTools[open] > summary svg { transform: rotate(180deg); }

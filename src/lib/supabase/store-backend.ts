@@ -16,12 +16,13 @@ import { normalizeExternalUrl } from "@/lib/external-url";
 import { PRODUCT_IMAGE_MAX_COUNT } from "@/lib/product-image-policy";
 import { sanitizePublicProductCopy } from "@/lib/regulated-product-copy";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
-import { deleteContestEntry, resolveContestSeason, syncContestEntriesForShopFlowers } from "@/lib/supabase/contest-backend";
+import { resolveContestSeason, syncContestBadgeRewardsForCustomer, syncContestEntriesForShopFlowers } from "@/lib/supabase/contest-backend";
 import { readSupabaseQuery } from "@/lib/supabase/read-query";
 import { sanitizeOrderVatRate } from "@/lib/tax";
 import { sanitizeDisplayText, sanitizeNestedText } from "@/lib/text-encoding-repair";
 import {
   PRODUCER_CULTURE_TYPES,
+  type AdminStoreRevision,
   type BlogPost,
   type CmsStore,
   type OrderItem,
@@ -98,6 +99,7 @@ const PRODUCT_COLUMNS = [
   "stock_quantity",
   "variant_label",
   "variant_options",
+  "source",
 ];
 const SELECT_PRODUCTS_COLUMNS = PRODUCT_COLUMNS.join(",");
 const SELECT_PRODUCTS_WITHOUT_UPDATED_AT = PRODUCT_COLUMNS
@@ -799,8 +801,12 @@ function filterVisibleSections(sections: PageSections): PageSections {
   };
 }
 
-export async function readStoreFromSupabase(): Promise<CmsStore> {
+export async function readStoreFromSupabase(includeAdminRevision = false): Promise<CmsStore> {
   const supabase = createSupabaseServiceClient();
+  const contentQuery = () => supabase.from("site_content").select(SELECT_SITE_CONTENT_COLUMNS).eq("id", 1).maybeSingle();
+  // Read the version first. If another admin commits while the other reads are
+  // in flight, the save RPC rejects this mixed snapshot instead of accepting it.
+  const versionedContent = includeAdminRevision ? await contentQuery() : null;
 
   const [
     producersResult,
@@ -821,11 +827,7 @@ export async function readStoreFromSupabase(): Promise<CmsStore> {
       .from("blog_posts")
       .select(SELECT_BLOG_COLUMNS)
       .order("created_at", { ascending: false }),
-    supabase
-      .from("site_content")
-      .select(SELECT_SITE_CONTENT_COLUMNS)
-      .eq("id", 1)
-      .maybeSingle(),
+    versionedContent ?? contentQuery(),
     supabase
       .from("page_sections")
       .select(SELECT_PAGE_SECTIONS_COLUMNS)
@@ -864,9 +866,11 @@ export async function readStoreFromSupabase(): Promise<CmsStore> {
     packProductIdsByPackId.set(packId, list);
   }
 
-  const products = (productsResult.data ?? []).map((row) =>
-    mapProductRow(toObject(row), packProductIdsByPackId),
-  );
+  const products = (productsResult.data ?? []).map((rawRow): Product => {
+    const row = toObject(rawRow);
+    const product = mapProductRow(row, packProductIdsByPackId);
+    return isPrintfulProductRecord(row) ? { ...product, source: "printful" } : product;
+  });
 
   const producers = (producersResult.data ?? []).map((row) => mapProducerRow(toObject(row)));
   const blog = (blogResult.data ?? []).map((row) => mapBlogRow(toObject(row)));
@@ -937,6 +941,14 @@ export async function readStoreFromSupabase(): Promise<CmsStore> {
     ? toIsoString(siteContentRow.updated_at)
     : new Date().toISOString();
 
+  const versionedProducts = (productsResult.data ?? []).map(toObject)
+    .filter((row) => !isPrintfulProductRecord(row));
+  const storeRevision = siteContentRow?.updated_at;
+  const adminRevision = includeAdminRevision && typeof storeRevision === "string" &&
+    versionedProducts.every((row) => typeof row.updated_at === "string")
+    ? { store: storeRevision, products: Object.fromEntries(versionedProducts.map((row) => [row.id, row.updated_at])) }
+    : undefined;
+
   return {
     ...defaultStore,
     content,
@@ -946,10 +958,11 @@ export async function readStoreFromSupabase(): Promise<CmsStore> {
     producers,
     orders,
     updatedAt,
+    ...(adminRevision ? { adminRevision } : {}),
   };
 }
 
-export async function writeStoreToSupabase(nextStore: CmsStore): Promise<CmsStore> {
+export async function writeStoreToSupabase(nextStore: CmsStore, expected: AdminStoreRevision): Promise<CmsStore> {
   const supabase = createSupabaseServiceClient();
   const validProducerIds = new Set(nextStore.producers.map((producer) => producer.id));
 
@@ -976,25 +989,6 @@ export async function writeStoreToSupabase(nextStore: CmsStore): Promise<CmsStor
     founded: sanitizeDisplayText(producer.founded),
     position: index,
   }));
-
-  if (producerRows.length > 0) {
-    const upsertProducers = await supabase
-      .from("producers")
-      .upsert(producerRows, { onConflict: "id" });
-    failIfError(upsertProducers.error, "upsert producers");
-  }
-
-  const existingProducersResult = await supabase.from("producers").select("id");
-  failIfError(existingProducersResult.error, "select existing producers");
-  const nextProducerIds = new Set(nextStore.producers.map((producer) => producer.id));
-  const producerIdsToDelete = (existingProducersResult.data ?? [])
-    .map((row) => toStringValue((row as Record<string, unknown>).id))
-    .filter((id) => id && !nextProducerIds.has(id));
-
-  if (producerIdsToDelete.length > 0) {
-    const deleteProducers = await supabase.from("producers").delete().in("id", producerIdsToDelete);
-    failIfError(deleteProducers.error, "delete removed producers");
-  }
 
   const editableProducts = nextStore.products.filter(
     (product) =>
@@ -1062,49 +1056,6 @@ export async function writeStoreToSupabase(nextStore: CmsStore): Promise<CmsStor
     };
   });
 
-  if (productRows.length > 0) {
-    const upsertProducts = await supabase
-      .from("products")
-      .upsert(productRows, { onConflict: "id" });
-    failIfError(upsertProducts.error, "upsert products");
-  }
-
-  const existingProductsResult = await supabase.from("products").select("id,source");
-  failIfError(existingProductsResult.error, "select existing products");
-  const nextProductIds = new Set(editableProducts.map((product) => product.id));
-  const productIdsToDelete = (existingProductsResult.data ?? [])
-    .map((row) => row as Record<string, unknown>)
-    .filter((row) => {
-      if (isPrintfulProductRecord({ id: row.id, source: row.source })) {
-        return false;
-      }
-
-      const id = toStringValue(row.id);
-      return Boolean(id) && !nextProductIds.has(id);
-    })
-    .map((row) => toStringValue(row.id));
-
-  if (productIdsToDelete.length > 0) {
-    const linkedEntriesResult = await supabase
-      .from("contest_entries")
-      .select("id")
-      .in("product_id", productIdsToDelete);
-    failIfError(linkedEntriesResult.error, "select contest entries for removed products");
-
-    const linkedEntryIds = (linkedEntriesResult.data ?? [])
-      .map((row) => toStringValue((row as Record<string, unknown>).id))
-      .filter(Boolean);
-    for (const entryId of linkedEntryIds) {
-      await deleteContestEntry(entryId);
-    }
-
-    const deleteProducts = await supabase.from("products").delete().in("id", productIdsToDelete);
-    failIfError(deleteProducts.error, "delete removed products");
-  }
-
-  const clearPackComponents = await supabase.from("pack_components").delete().neq("pack_id", "");
-  failIfError(clearPackComponents.error, "clear pack_components");
-
   const nonPackProductIds = new Set(
     nextStore.products.filter((product) => !product.isPack).map((product) => product.id),
   );
@@ -1135,11 +1086,6 @@ export async function writeStoreToSupabase(nextStore: CmsStore): Promise<CmsStor
     }
   }
 
-  if (packComponentRows.length > 0) {
-    const insertPackComponents = await supabase.from("pack_components").insert(packComponentRows);
-    failIfError(insertPackComponents.error, "insert pack_components");
-  }
-
   const blogRows = nextStore.blog.map((post) => ({
     id: post.id,
     title: sanitizeDisplayText(post.title),
@@ -1153,23 +1099,6 @@ export async function writeStoreToSupabase(nextStore: CmsStore): Promise<CmsStor
     updated_at: post.updatedAt,
   }));
 
-  if (blogRows.length > 0) {
-    const upsertBlog = await supabase.from("blog_posts").upsert(blogRows, { onConflict: "id" });
-    failIfError(upsertBlog.error, "upsert blog_posts");
-  }
-
-  const existingBlogResult = await supabase.from("blog_posts").select("id");
-  failIfError(existingBlogResult.error, "select existing blog_posts");
-  const nextBlogIds = new Set(nextStore.blog.map((post) => post.id));
-  const blogIdsToDelete = (existingBlogResult.data ?? [])
-    .map((row) => toStringValue((row as Record<string, unknown>).id))
-    .filter((id) => id && !nextBlogIds.has(id));
-
-  if (blogIdsToDelete.length > 0) {
-    const deleteBlog = await supabase.from("blog_posts").delete().in("id", blogIdsToDelete);
-    failIfError(deleteBlog.error, "delete removed blog_posts");
-  }
-
   const contentRow = {
     id: 1,
     home: sanitizeNestedText(nextStore.content.home),
@@ -1180,9 +1109,6 @@ export async function writeStoreToSupabase(nextStore: CmsStore): Promise<CmsStor
     footer: sanitizeNestedText(nextStore.content.footer),
     updated_at: new Date().toISOString(),
   };
-  const upsertContent = await supabase.from("site_content").upsert(contentRow, { onConflict: "id" });
-  failIfError(upsertContent.error, "upsert site_content");
-
   const sectionsRow = {
     id: 1,
     home: nextStore.sections.home,
@@ -1190,12 +1116,30 @@ export async function writeStoreToSupabase(nextStore: CmsStore): Promise<CmsStor
     application: nextStore.sections.application,
     blog: nextStore.sections.blog,
   };
-  const upsertSections = await supabase.from("page_sections").upsert(sectionsRow, { onConflict: "id" });
-  failIfError(upsertSections.error, "upsert page_sections");
-
-  await syncContestEntriesForShopFlowers(await resolveContestSeason());
-
-  return readStoreFromSupabase();
+  const result = await supabase.rpc("rpc_admin_save_store", {
+    p_expected_store: expected.store,
+    p_expected_products: expected.products,
+    p_payload: {
+      producers: producerRows, products: productRows, packs: packComponentRows,
+      blog: blogRows, content: contentRow, sections: sectionsRow,
+    },
+  });
+  failIfError(result.error, "save admin store");
+  // These dependent views are derived from the catalogue. Do not report the
+  // committed write as lost if a subsequent refresh fails.
+  let adminSaveWarning: string | undefined;
+  try {
+    const affectedCustomers = Array.isArray(result.data) ? result.data : [];
+    for (const customerId of affectedCustomers) {
+      if (typeof customerId === "string") await syncContestBadgeRewardsForCustomer(customerId);
+    }
+    await syncContestEntriesForShopFlowers(await resolveContestSeason());
+  } catch (error) {
+    console.error("Erreur synchronisation concours après sauvegarde:", error);
+    adminSaveWarning = "Catalogue enregistré, mais la mise à jour des concours et des avis n’a pas abouti. Recharge avant une nouvelle sauvegarde.";
+  }
+  const saved = await readStoreFromSupabase(true);
+  return adminSaveWarning ? { ...saved, adminSaveWarning } : saved;
 }
 
 export async function readPublicStoreFromSupabase(): Promise<PublicStoreResponse> {

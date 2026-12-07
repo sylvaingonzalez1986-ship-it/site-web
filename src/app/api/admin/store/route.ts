@@ -2,19 +2,13 @@ import { readRequestBody } from "@/lib/body-size-guard";
 import { after, NextResponse } from "next/server";
 import { denyIfNotAdminApi } from "@/lib/admin-guard";
 import { logAuditEvent } from "@/lib/audit-log";
-import { cleanupUnusedBlogUploads } from "@/lib/blog-image-storage";
 import {
   invalidateBlogPostsCache,
   invalidatePublicStoreCache,
   readStoreByBackend,
   writeStoreByBackend,
 } from "@/lib/data-backend";
-import {
-  cleanupUnusedProductAnalyses,
-  cleanupUnusedProductVideoUploads,
-} from "@/lib/product-media-cleanup";
-import { cleanupUnusedProductUploads } from "@/lib/product-image-storage";
-import { cleanupUnusedProducerUploads } from "@/lib/producer-image-storage";
+import { ADMIN_STORE_STALE_MESSAGE, isAdminStoreRevision } from "@/lib/admin-store-revision";
 import { collectChangedStorefrontPaths, notifyIndexNow } from "@/lib/indexnow";
 import { countReplacementCharacters } from "@/lib/text-encoding-repair";
 import type { CmsStore } from "@/types/store";
@@ -41,7 +35,7 @@ export async function GET() {
     return denied;
   }
 
-  const store = await readStoreByBackend();
+  const store = await readStoreByBackend(true);
   return NextResponse.json(store);
 }
 
@@ -54,7 +48,11 @@ export async function PUT(request: Request) {
   try {
     const boundedBody = await readRequestBody(request, 4 * 1024 * 1024);
     if (!boundedBody.ok) return boundedBody.response;
-    const payload = (await boundedBody.body.json()) as CmsStore;
+    const payload = (await boundedBody.body.json()) as CmsStore | null;
+    if (!payload || !Array.isArray(payload.products) || !Array.isArray(payload.producers) ||
+      !Array.isArray(payload.blog) || !payload.content || !payload.sections) {
+      return NextResponse.json({ error: "Les données de la boutique sont incomplètes." }, { status: 400 });
+    }
     const replacementCharacterCount = countReplacementCharacters({
       blog: payload.blog,
       content: payload.content,
@@ -72,6 +70,10 @@ export async function PUT(request: Request) {
       );
     }
 
+    if (!isAdminStoreRevision(payload.adminRevision)) {
+      return NextResponse.json({ code: "stale_store", error: ADMIN_STORE_STALE_MESSAGE }, { status: 409 });
+    }
+
     const current = await readStoreByBackend();
     const incomingProducts = Array.isArray(payload.products) ? payload.products : [];
     const editableProducts = incomingProducts.filter(
@@ -85,49 +87,12 @@ export async function PUT(request: Request) {
       ...payload,
       orders: current.orders,
       products: [...editableProducts, ...preservedPrintfulProducts],
-    });
+    }, payload.adminRevision);
 
     logAuditEvent({ eventType: "update_store", metadata: { productsCount: saved.products.length, producersCount: saved.producers.length, blogCount: saved.blog.length } });
 
-    try {
-      const blogStorageReferences = Array.from(
-        new Set(
-          [
-            ...saved.blog.map((post) => post.coverImage),
-            ...(Array.isArray(saved.content.home.seasonGalleryImages)
-              ? saved.content.home.seasonGalleryImages
-              : []),
-          ].filter((value): value is string => typeof value === "string" && value.trim().length > 0),
-        ),
-      );
-
-      await cleanupUnusedProductUploads(
-        saved.products.flatMap((product) => [
-          product.image,
-          ...(Array.isArray(product.images) ? product.images : []),
-        ]),
-      );
-      await cleanupUnusedProductVideoUploads(
-        saved.products
-          .map((product) => product.videoUrl)
-          .filter((value): value is string => Boolean(value)),
-      );
-      await cleanupUnusedBlogUploads(blogStorageReferences);
-      await cleanupUnusedProducerUploads(
-        [
-          saved.content.boutique.ownProducer.image,
-          ...saved.producers.map((producer) => producer.image),
-        ].filter(Boolean),
-      );
-      await cleanupUnusedProductAnalyses(
-        saved.products
-          .map((product) => product.analysisPdf)
-          .filter((value): value is string => Boolean(value)),
-      );
-    } catch (error) {
-      console.error("Erreur nettoyage images CMS:", error);
-    }
-
+    // A media upload can already be in a different admin's unsaved draft.
+    // Do not sweep globally on save; on-demand maintenance handles orphans.
     invalidatePublicStoreCache();
     invalidateBlogPostsCache();
 
@@ -139,7 +104,10 @@ export async function PUT(request: Request) {
     return NextResponse.json(saved);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Payload invalide.";
+    if (/admin_store_(revision|inventory)_conflict/.test(message)) {
+      return NextResponse.json({ code: "stale_store", error: ADMIN_STORE_STALE_MESSAGE }, { status: 409 });
+    }
     console.error("Erreur PUT /api/admin/store:", error);
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json({ error: "Impossible de confirmer la sauvegarde. Recharge les données pour vérifier l’état avant de réessayer." }, { status: 503 });
   }
 }

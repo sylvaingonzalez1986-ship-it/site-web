@@ -32,6 +32,7 @@ export function isProductCultureModeEligible(category: ProductCategory): boolean
 }
 
 export type Product = {
+  source?: "printful";
   id: string;
   createdAt?: string;
   updatedAt?: string;
