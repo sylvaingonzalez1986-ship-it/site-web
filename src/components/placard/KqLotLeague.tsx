@@ -1,67 +1,105 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { getKqLeagueBoardSections, parseKqLotLeagueBoard, type LotLeagueBoard, type LotLeagueRow } from "@/lib/kq-lot-league-board";
 import { KqChapterHeading } from "./KqChapterHeading";
 import styles from "./KqLotLeague.module.css";
 
-type LeagueRow = { rank: number; lot: string; variety: string; mine: boolean; played: number; wins: number; losses: number; pending: number };
-export type LotLeagueBoard = {
-  season: string | null;
-  status: "active" | "closed" | null;
-  lots: number;
-  pending: number;
-  seasons: { code: string; status: "active" | "closed" }[];
-  rows: LeagueRow[];
-};
+export type { LotLeagueBoard } from "@/lib/kq-lot-league-board";
 
-export function KqLotLeagueBoard({ board }: { board: LotLeagueBoard }) {
-  if (!board.season) return <p>Aucune saison ouverte pour le moment.</p>;
-  const top = board.rows.filter((row, i) => row.mine || i < 3);
-  const line = (r: LeagueRow) => <li key={r.lot} className={styles.row}>
-    <strong className={styles.rank}>#{r.rank}</strong>
-    <div><strong>{r.variety}</strong><small>Lot {r.lot.toUpperCase()}{r.mine ? " · Ton lot" : ""}</small></div>
-    <div className={styles.record}><b>{r.wins} V · {r.losses} D</b><small>{r.played} {r.played > 1 ? "duels" : "duel"}{r.pending ? ` · ${r.pending} à jouer` : ""}</small></div>
+const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+const number = new Intl.NumberFormat("fr-FR");
+
+function LotReport({ row, closed }: { row: LotLeagueRow; closed: boolean }) {
+  const total = row.played + row.pending;
+  const last = row.lastResult;
+  return <li className={styles.lot} data-league-own-lot={row.lot}>
+    <div className={styles.lotTitle}><strong>{row.variety}</strong><small>Lot {row.lot.toUpperCase()}</small></div>
+    <dl className={styles.stats}>
+      <div><dt>Joués</dt><dd>{number.format(row.played)}</dd></div>
+      <div><dt>Victoires</dt><dd>{number.format(row.wins)}</dd></div>
+      <div><dt>En attente</dt><dd>{number.format(row.pending)}</dd></div>
+    </dl>
+    {total > 0 ? <progress className={styles.progress} value={row.played} max={total}
+      aria-label={`Duels calculés pour le lot ${row.lot.toUpperCase()}`} /> :
+      <p className={styles.note}>{closed ? "Aucun duel joué pour ce lot." : "En attente d’un lot prêt d’un autre joueur."}</p>}
+    {last && <p className={styles.last} data-result={last.outcome}><strong>Dernier duel : {last.outcome === "win" ? "victoire" : "défaite"}</strong>
+      <time dateTime={last.at}> · {date.format(new Date(last.at))} (Paris)</time></p>}
   </li>;
-  return <>
-    <p>{board.status === "closed" ? "Saison clôturée" : "Saison en cours"} · {board.lots} {board.lots > 1 ? "lots inscrits" : "lot inscrit"}.{board.pending ? ` ${board.pending} duels à calculer.` : ""}</p>
-    {!board.rows.length ? <p>Les lots s’inscrivent après l’affinage et le trim. Le premier duel démarre dès que deux joueurs ont un lot prêt.</p> :
-      <ol className={styles.list} aria-label="Premiers et mes lots">{top.map(line)}</ol>}
-    {board.rows.length > top.length && <details><summary>Voir les autres lots classés</summary><ol className={styles.list}>{board.rows.filter(r => !top.includes(r)).map(line)}</ol></details>}
-  </>;
 }
 
+export function KqLotLeagueBoard({ board }: { board: LotLeagueBoard }) {
+  const labelId = useId();
+  if (!board.season) return <p>Aucune saison ouverte pour le moment.</p>;
+  const { personal, leaders, other, personalRank, provisional } = getKqLeagueBoardSections(board);
+  const line = (row: LotLeagueRow, index: number) => <li key={`${row.lot}:${index}`} className={styles.row}>
+    <strong className={styles.rank}>#{row.rank}</strong>
+    <div><strong>{row.variety}</strong><small>Lot {row.lot.toUpperCase()}{row.mine ? " · Ton lot" : ""}</small></div>
+    <div className={styles.record}><b>{number.format(row.wins)} V · {number.format(row.losses)} D</b><small>{number.format(row.played)} joué{row.played === 1 ? "" : "s"}{row.pending ? ` · ${number.format(row.pending)} en attente` : ""}</small></div>
+  </li>;
+  return <div className={styles.board} data-league-season={board.season}>
+    <p className={styles.note}>{board.status === "closed" ? "Saison clôturée" : "Saison en cours"} · {number.format(board.lots)} lot{board.lots === 1 ? " inscrit" : "s inscrits"}.
+      {board.pending > 0 ? ` ${number.format(board.pending)} duel${board.pending === 1 ? "" : "s"} à calculer dans la ligue.` : ""}</p>
+    <section aria-labelledby={labelId}>
+      <h3 id={labelId}>Mes lots</h3>
+      {personalRank !== null && <p className={styles.note}>Meilleure place {provisional ? "provisoire " : ""}de tes lots : <strong>#{personalRank}</strong>.</p>}
+      {personal.length > 0 ? <ul className={styles.owned}>{personal.map((row, i) => <LotReport key={`${row.lot}:${i}`} row={row} closed={board.status === "closed"} />)}</ul> :
+        <p className={styles.note}>Aucun de tes lots n’est inscrit dans cette saison. L’inscription est automatique après l’affinage et le trim.</p>}
+    </section>
+    <section aria-label={provisional ? "Classement provisoire" : "Classement"}>
+      <h3>{provisional ? "Classement provisoire" : "Classement"}</h3>
+      {board.lots > 30 && <p className={styles.note}>Le classement affiche jusqu’aux 30 premiers et tes lots.</p>}
+      {leaders.length ? <ol className={styles.list} aria-label="Trois premiers lots classés">{leaders.map(line)}</ol> :
+        <p className={styles.note}>Le classement s’affichera après les premiers résultats confirmés.</p>}
+      {other.length > 0 && <details className={styles.more}><summary>Voir les autres lots classés</summary><ol className={styles.list}>{other.map(line)}</ol></details>}
+    </section>
+  </div>;
+}
+
+type ReadResult =
+  | { filter: string; kind: "ok"; board: LotLeagueBoard }
+  | { filter: string; kind: "hidden" | "error" };
 export function KqLotLeague() {
-  const [board, setBoard] = useState<LotLeagueBoard | null>(null);
+  const titleId = useId();
+  const [result, setResult] = useState<ReadResult | null>(null);
+  const [choices, setChoices] = useState<LotLeagueBoard["seasons"]>([]);
   const [season, setSeason] = useState("");
-  const [err, setErr] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const current = result?.filter === season ? result : null;
+  const board = current?.kind === "ok" ? current.board : null;
   useEffect(() => {
-    const signal = new AbortController();
-    fetch(`/api/arena/placard/lot-league${season ? `?saison=${encodeURIComponent(season)}` : ""}`, { signal: signal.signal, cache: "no-store" })
-      .then(async r => {
-        if (r.status === 404 || r.status === 401) return;
-        if (!r.ok) throw new Error("league_unavailable");
-        const next=await r.json() as LotLeagueBoard;
-        if (!signal.signal.aborted) { setBoard(next); setErr(false); }
-      }).catch(() => { if (!signal.signal.aborted) setErr(true); });
-    return () => signal.abort();
+    const controller = new AbortController();
+    fetch(`/api/arena/placard/lot-league${season ? `?saison=${encodeURIComponent(season)}` : ""}`, { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (controller.signal.aborted) return;
+        if (response.status === 401 || response.status === 404) {
+          setResult({ filter: season, kind: "hidden" }); setChoices([]); return;
+        }
+        if (!response.ok) throw new Error("league_unavailable");
+        const next = parseKqLotLeagueBoard(await response.json());
+        if (!next || season && next.season !== season) throw new Error("league_unavailable");
+        if (!controller.signal.aborted) { setResult({ filter: season, kind: "ok", board: next }); setChoices(next.seasons); }
+      }).catch(() => { if (!controller.signal.aborted) setResult({ filter: season, kind: "error" }); });
+    return () => controller.abort();
   }, [season, refresh]);
   useEffect(() => {
     if (!board || (board.status !== "active" && !board.pending)) return;
-    const timer=setInterval(() => { if (!document.hidden) setRefresh(x=>x+1); },60_000);
+    const timer = setInterval(() => { if (!document.hidden) setRefresh(x => x + 1); }, 60_000);
     return () => clearInterval(timer);
   }, [board]);
-  if (!board && !err) return null;
-  return <section className={styles.panel} aria-labelledby="lot-league">
-    <KqChapterHeading title="Ligue des lots" titleId="lot-league" compact>
-      <p>Chaque lot prêt rencontre une fois les lots des autres joueurs. Ton stock n’est pas utilisé.</p>
+  if (current?.kind === "hidden" || !result) return null;
+  return <section className={styles.panel} aria-labelledby={titleId} data-game-lot-league>
+    <KqChapterHeading title="Ligue des lots" titleId={titleId} compact>
+      <p>Chaque lot prêt rencontre une fois les lots des autres joueurs. Les résultats se calculent automatiquement, sans utiliser ton stock.</p>
     </KqChapterHeading>
-    {board && <div className={styles.controls}>
+    {(board || choices.length > 0) && <div className={styles.controls}>
       <label>Saison <select value={season} onChange={event => setSeason(event.target.value)}>
         <option value="">Saison en cours</option>
-        {board.seasons.filter(s => s.status === "closed").map(s => <option key={s.code} value={s.code}>{s.code}</option>)}
+        {choices.filter(s => s.status === "closed").map(s => <option key={s.code} value={s.code}>{s.code}</option>)}
       </select></label>
       <button type="button" className={styles.refresh} onClick={() => setRefresh(x => x + 1)}>Actualiser</button>
     </div>}
-    {err ? <p role="status">Le classement est momentanément indisponible. <button type="button" className={styles.refresh} onClick={() => setRefresh(x => x + 1)}>Réessayer</button></p> : board && <KqLotLeagueBoard board={board}/>}
+    {!current ? <p role="status">Chargement de la saison…</p> : current.kind === "error" ?
+      <p role="status">Le classement est momentanément indisponible. <button type="button" className={styles.refresh} onClick={() => setRefresh(x => x + 1)}>Réessayer</button></p>
+      : board && <KqLotLeagueBoard board={board}/>}
   </section>;
 }

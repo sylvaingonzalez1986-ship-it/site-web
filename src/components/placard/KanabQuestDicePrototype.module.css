@@ -223,7 +223,7 @@
 .page[data-view-mode="game"] [data-kq-season-board],.page[data-view-mode="game"] .officialFlowerReserve,.page[data-view-mode="game"] .officialBattles,.page[data-view-mode="game"] .battleHistory{display:none!important}
 .page[data-view-mode="arena"] .setupPanel>*{display:none!important}
 .page[data-view-mode="arena"] .setupPanel>.arenaModeHero,.page[data-view-mode="arena"] .setupPanel>.remoteNotice,.page[data-view-mode="arena"] .setupPanel>.officialFlowerReserve,.page[data-view-mode="arena"] .setupPanel>.officialBattles,.page[data-view-mode="arena"] .setupPanel>.battleHistory{display:block!important}
-.page[data-view-mode="arena"] .setupPanel>.jurySeason,.page[data-view-mode="arena"] .setupPanel>.juryRecovery{display:block!important}
+.page[data-view-mode="arena"] .setupPanel>.jurySeason,.page[data-view-mode="arena"] .setupPanel>.juryRecovery,.page[data-view-mode="arena"] .setupPanel>[data-game-lot-league]{display:block!important}
 .page[data-view-mode="arena"]>.onboardingBackdrop{display:none!important}
 @media(max-width:680px){.page[data-view-mode="arena"]{padding-top:.75rem}.page[data-view-mode="arena"] .setupPanel{gap:1rem}}
 @keyframes chestOpen{0%{transform:none}20%{transform:translateY(5px) rotate(-3deg)}45%{transform:translateY(-14px) rotate(4deg) scale(1.06)}70%{filter:drop-shadow(0 0 14px #f4c43d);transform:translateY(-9px) rotate(-2deg) scale(1.04)}100%{transform:none}}.collectionHeritageSection{border-bottom:0;background:#fff1d6}

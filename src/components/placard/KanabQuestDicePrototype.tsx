@@ -2701,7 +2701,6 @@ function KqGameSession({
           {viewMode === "arena" ? (
             <div className={styles.arenaModeHero}><KqChapterHeading title="Jury & duels" level={1} compact><p>Après l’affinage et le trim, fais juger ta Fleur d’Arène. Le stock récolté reste disponible pour la vente.</p></KqChapterHeading></div>
           ) : null}
-          {viewMode === "arena" && isPlayerMode && !practiceSession ? <KqLotLeague /> : null}
           {viewMode !== "arena" ? seasonBoard : null}
           <details className={styles.packFormat}>
             <summary><span>Deux collections · deux parcours</span><strong>Les boosters Buddies restent inchangés</strong><small>Botte du Chanvrier possède sa boutique dans L’Arène.</small></summary>
@@ -2908,6 +2907,7 @@ function KqGameSession({
               </details>
             </section>
           ) : null}
+          {viewMode === "arena" && isPlayerMode && !practiceSession ? <KqLotLeague /> : null}
           {remoteBurnsEnabled && juryDataReady ? <section className={styles.officialBattles}>
             {officialChallengeReward ? <div className={styles.officialChallengeReward}><Star /><span><strong>+{officialChallengeReward.points} points de défis</strong><small>{officialChallengeReward.titles.length > 0 ? officialChallengeReward.titles.join(" · ") : "Aucun défi supplémentaire validé"}</small></span></div> : null}
             <KqBattleHistory battles={officialBattles} pending={matchmakingLoading || juryCheckNeeded} onRequestVerdict={setPendingOfficialVerdictId}

@@ -6,6 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 const db=new PGlite(), q=(sql,p=[])=>db.query(sql,p);
 const scalar=async(sql,p=[])=>Object.values((await q(sql,p)).rows[0])[0];
 const migration=await readFile(new URL("../supabase/migrations/20261205001400_kq_lot_league.sql",import.meta.url),"utf8");
+const personalResults=await readFile(new URL("../supabase/migrations/20261206000200_kq_lot_league_personal_results.sql",import.meta.url),"utf8");
 const storage=await readFile(new URL("../supabase/migrations/20261010000200_storage_curing.sql",import.meta.url),"utf8");
 const start=storage.indexOf("CREATE FUNCTION public.kq_storage_settle(");
 const end=storage.indexOf("CREATE FUNCTION",storage.indexOf("CREATE FUNCTION public.kq_storage_condition(")+20);
@@ -24,6 +25,7 @@ try {
   `);
   await db.exec(storage.slice(methodStart,methodEnd) + storage.slice(start,end));
   await db.exec(migration);
+  await db.exec(personalResults);
   await db.exec("UPDATE kq_lot_league_settings SET enabled_from=now()-interval '2 hours'");
   const base={appearance:85,aroma:81,vigor:82,mastery:83,regularity:84,cannabinoids:80};
   const admitted=async()=>scalar("SELECT rpc_kq_lot_league_admit(20)");
@@ -103,6 +105,38 @@ try {
   assert.ok(multi.rows.every(r=>r.played===(r.mine?19:21)));
   assert.equal(await scalar("SELECT count(*)::int FROM kq_flowers WHERE status<>'available' OR battle_stats<>$1::JSONB",[JSON.stringify(base)]),0);
   assert.equal(await scalar("SELECT max(revision)::int FROM kq_storage_lots"),1);
+  await db.exec("UPDATE kq_seasons SET status='closed',closed_at=now() WHERE season_code='S3'; INSERT INTO kq_seasons VALUES('S4','active',now(),NULL,now(),NULL);");
+  const lone=await lot("now()","now()");
+  assert.equal(await admitted(),1);
+  let board=await ranking(lone.user);
+  assert.deepEqual(board.rows.map(r=>[r.played,r.wins,r.pending,r.lastResult]),[[0,0,0,null]]);
+  const sibling=await lot("now()","now()",lone.user);
+  assert.equal(await admitted(),1);
+  board=await ranking(lone.user);
+  assert.deepEqual(board.rows.map(r=>[r.played,r.pending,r.lastResult]),[[0,0,null],[0,0,null]]);
+  const rival=await lot("now()","now()");
+  assert.equal(await admitted(),1);
+  board=await ranking(lone.user);
+  assert.equal(board.pending,2);
+  assert.deepEqual(board.rows.filter(r=>r.mine).map(r=>[r.played,r.pending,r.lastResult]),[[0,1,null],[0,1,null]]);
+  assert.equal(await settle(),2);
+  // Set a deterministic order after settlement, not an ordering by process or lot id.
+  await q("UPDATE kq_lot_league_matches SET decided_at=CASE WHEN $1::uuid IN (flower_a,flower_b) THEN date_trunc('second',now())-interval '10 seconds' ELSE date_trunc('second',now())-interval '1 minute' END WHERE season_code='S4'",[lone.id]);
+  const check=async(owner,ownLot,expectedOpponent)=>{
+    const exact=(await q("SELECT winner,decided_at,CASE WHEN flower_a=$1 THEN flower_b ELSE flower_a END opponent FROM kq_lot_league_matches WHERE season_code='S4' AND $1 IN(flower_a,flower_b) ORDER BY decided_at DESC LIMIT 1",[ownLot.id])).rows[0];
+    assert.equal(exact.opponent,expectedOpponent.id);
+    const personal=(await ranking(owner.user)).rows.find(r=>r.lot===ownLot.id.slice(0,8));
+    assert.deepEqual(Object.keys(personal.lastResult).sort(),["at","outcome"]);
+    assert.equal(Date.parse(personal.lastResult.at),Date.parse(exact.decided_at));
+    assert.equal(personal.lastResult.outcome,exact.winner===ownLot.id?"win":"loss");
+    assert.equal(personal.pending,0);
+  };
+  await check(lone,lone,rival);
+  await check(lone,sibling,rival);
+  await check(rival,rival,lone);
+  assert.ok((await ranking(rival.user)).rows.filter(r=>!r.mine).every(r=>r.lastResult===null));
+  await assert.rejects(async()=>{ await db.exec("SET ROLE authenticated; SELECT public.rpc_kq_lot_league_ranking(NULL,NULL);"); },/permission denied/);
+  await db.exec("RESET ROLE");
   await assert.rejects(async()=>{ await db.exec("SET ROLE authenticated; SELECT * FROM public.kq_lot_league_entries;"); },/permission denied/);
-  console.log("Ligue des lots SQL : 190 matchs/20 lots, +20 pour le 21e, rejeu, même propriétaire, trim, stock, bascule hors connexion et 228 paires/22 lots OK.");
+  console.log("Ligue des lots SQL : 190 matchs/20 lots, +20 pour le 21e, rejeu, même propriétaire, trim, stock, bascule hors connexion et 228 paires/22 lots, attente sans adversaire et dernier résultat privé OK.");
 } finally { await db.close(); }

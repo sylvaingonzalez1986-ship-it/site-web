@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/postcss';
 import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
+const leagueReport = process.argv.includes('--league-report');
 const returningVisit = process.argv.includes('--returning-visit');
 const resumeCareOnly = process.argv.includes('--resume-care');
 const loicCleaning = process.argv.includes('--loic-cleaning');
@@ -15,7 +16,7 @@ const loicZoneChoice = process.argv.includes('--loic-zone-choice');
 const loic = loicCleaning || loicWelcome || loicZoneChoice || process.argv.includes('--loic');
 const prizeDelivery = process.argv.includes('--arena-prize-delivery');
 const root = process.cwd(), output = resolve(root, loic ? 'output/parcours-loic' : prizeDelivery ? 'output/arena-prize-delivery' : 'output/placard-journey-continuity');
-const port = Number(process.env.KQ_JOURNEY_PORT ?? (loic || prizeDelivery || returningVisit ? 0 : 3426));
+const port = Number(process.env.KQ_JOURNEY_PORT ?? (loic || prizeDelivery || returningVisit || leagueReport ? 0 : 3426));
 let origin = `http://127.0.0.1:${port}`;
 const preview = process.argv.includes('--preview');
 const preparationOnly = process.argv.includes('--preparation-only'), storageOnly = process.argv.includes('--storage-only');
@@ -33,7 +34,7 @@ const cultureCarouselVisualOnly = process.argv.includes('--culture-carousel-visu
 const cultureQualityOnly = process.argv.includes('--culture-quality-only');
 const cultureBadgesOnly = process.argv.includes('--culture-badges-only');
 const cultureCarouselOnly = cultureBadgesOnly || cultureQualityOnly || cultureCarouselVisualOnly || process.argv.includes('--culture-carousel-only');
-const reportName = returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
+const reportName = leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
 const targetId = 'c0a00002-0000-4000-8000-000000000002', decoyId = 'c0a00001-0000-4000-8000-000000000001';
 const planEmployeeId = 'c0a00003-0000-4000-8000-000000000003';
 const supportCheckoutUrls = {
@@ -267,6 +268,21 @@ const request=async(input,init={})=>{
  if(scenario.startsWith('resume-care-return')&&method==='GET'&&path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),activeRun:true,readyLotCount:0,trimFlowerCount:0,availableFlowerCount:0,curingFlowerCount:0});
  if(scenario==='storage-return'&&method==='GET'&&path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),activeRun:false,readyLotCount:0,trimFlowerCount:2,availableFlowerCount:0,curingFlowerCount:0});
  if(path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),...(workdayScenario?{activeRun:false,readyLotCount:0,availableFlowerCount:0,curingFlowerCount:0,trimFlowerCount:0}:{}),...(workshopScenario?{cashCents:production.cashCents}:{}),routePlan:null,strength:null});
+ if(${leagueReport}&&method==='GET'&&path.endsWith('/lot-league')){
+  const seasons=[{code:'S2',status:'active'},{code:'S1',status:'closed'}];
+  const row=(lot,variety,rank,mine,played,wins,pending,lastResult=null)=>({lot,variety,rank,mine,played,wins,losses:played-wins,pending,lastResult});
+  const personalWin={outcome:'win',at:'2026-12-06T15:15:00Z'};
+  if(url.searchParams.get('saison')==='S1'){
+   await new Promise(resolve=>setTimeout(resolve,300));
+   return response({season:'S1',status:'closed',lots:2,pending:0,seasons,rows:[
+    row('0000ab12','Ancien lot',1,true,1,1,0,personalWin),row('0000ab13','Ancien rival',2,false,1,0,0)]});
+  }
+  if(scenario==='league-lone')return response({season:'S2',status:'active',lots:1,pending:0,seasons,rows:[row('0000ab10','Brume du large',1,true,0,0,0)]});
+  return response({season:'S2',status:'active',lots:5,pending:3,seasons,rows:[
+   row('0000ab20','Côte d’Iroise',1,false,3,3,1),row('0000ab10','Brume du large',2,true,2,1,2,personalWin),
+   row('0000ab11','Brume du large',3,true,1,0,1,{outcome:'loss',at:'2026-12-06T14:15:00Z'}),
+   row('0000ab21','Sable doré',3,false,1,0,1),row('0000ab22','Lot sans duel',5,false,0,0,1)]});
+ }
  if(${trimJourneyOnly}&&method==='GET'&&path.endsWith('/lot-league'))return response({season:null,status:null,seasons:[],rows:[],lots:0,pending:0});
  if(${trimJourneyOnly}&&path.endsWith('/commerce')){
   const commerce=getKqOperationsCommerce(createKqOperationsLesson('market'));
@@ -401,10 +417,11 @@ function mockSupportRedirect(provider, contributionId) {
 let browser, page;
 await mkdir(output, { recursive: true }); await server.listen();
 origin = 'http://127.0.0.1:' + server.httpServer.address().port;
-if ((loic || prizeDelivery || returningVisit) && !preview) {
+if ((loic || prizeDelivery || returningVisit || leagueReport) && !preview) {
   try {
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
-    if (returningVisit) await (await import('./audit-returning-visit.mjs')).auditReturningVisit({ origin, output, browser, targetId, decoyId });
+    if (leagueReport) await (await import('./audit-league-report.mjs')).auditLeagueReport({ origin, output, browser });
+    else if (returningVisit) await (await import('./audit-returning-visit.mjs')).auditReturningVisit({ origin, output, browser, targetId, decoyId });
     else if (prizeDelivery) await (await import('./audit-arena-prize-delivery.mjs')).auditArenaPrizeDelivery({ origin, output, browser });
     else if (loicCleaning) await (await import('./audit-loic-cleaning.mjs')).auditLoicCleaning({ origin, output, browser });
     else if (loicZoneChoice) await (await import('./audit-loic-journey.mjs')).auditLoicZoneChoice({ origin, output, browser });
