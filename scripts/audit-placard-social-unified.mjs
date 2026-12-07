@@ -17,6 +17,7 @@ const modules={
  const now=Date.parse("2026-12-05T16:00:00Z");
  let state=JSON.parse(localStorage.getItem("state")||"null")||createKqSocialSnapshot(now);
  let filReactions=JSON.parse(localStorage.getItem("reactions")||"[]");
+ let failedOnce=false;
  const events=new EventTarget();
  const payload=()=>({...state,filEnabled:true,filReactions});
  const api={isTutorial:false,notify:name=>events.dispatchEvent(new Event(name)),
@@ -26,7 +27,12 @@ const modules={
    if(path!=="/api/arena/placard/social") return new Response(null,{status:404});
    if(options.method!=="POST")return Response.json(payload());
    try{
-    const c=JSON.parse(options.body),next=applyKqSocialCommand(state,c,now,0,50,false,false,false,false,{unified:true});
+    const c=JSON.parse(options.body);
+    if(c.action==="fil-publish"&&!failedOnce){
+      failedOnce=true;
+      return Response.json({error:"Échec fictif : recommence."},{status:409});
+    }
+    const next=applyKqSocialCommand(state,c,now,0,50,false,false,false,false,{unified:true});
     const e=next.history[0];
     if(e.filIntegrated){filReactions.push({entryId:e.id,person:"anne",name:"Anne",text:e.filRootId?
       "C’est le prix final que je compare, pas la taille du chiffre barré.":
@@ -50,30 +56,61 @@ await server.listen();
 let browser;
 try{
  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
- for(const width of [390,1280]){
-  const context=await browser.createBrowserContext(),page=await context.newPage(); await page.setViewport({width,height:900});
+ for(const width of [320,390,1440]){
+  const context=await browser.createBrowserContext(),page=await context.newPage(); await page.setViewport({width,height:900,isMobile:width<500,hasTouch:width<500});
   const external=[],errors=[]; page.on("pageerror",error=>{errors.push(error.message);console.error(error.message);}); await page.setRequestInterception(true);
   page.on("request",r=>{if(r.url().startsWith(origin+"/")||r.url().startsWith("data:"))void r.continue();else{external.push(r.url());void r.abort();}});
   await page.goto(origin+"/",{waitUntil:"networkidle0"});
-  await page.waitForSelector('fieldset[aria-label="Sujets du jour"] button', {timeout:3000}).catch(()=>undefined);
   await page.waitForFunction(()=>[...document.querySelectorAll("legend")].some(n=>n.textContent.includes("Sujets du jour")));
   const choices=await page.evaluate(()=>[...document.querySelectorAll("fieldset")].find(n=>n.textContent.includes("Sujets du jour")).querySelectorAll("button").length);
   assert.equal(choices,3);
+  const draftInput = "form textarea";
+  const topic = index => page.locator("fieldset").filter(el=>el.querySelector("legend")?.textContent.includes("Sujets du jour")).waitHandle()
+    .then(async fieldset => {
+      const button=(await fieldset.$$("button"))[index];
+      if(width<500) await button.tap(); else { await button.focus(); await page.keyboard.press("Enter"); }
+    });
+  const waitDraft = value => page.waitForFunction((selector, v) => document.querySelector(selector)?.value===v, {}, draftInput, value);
+  const setDraft = value => page.$eval(draftInput, (input, v) => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,v);
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+  }, value);
+  const publish = () => page.locator("form button[type=submit]").filter(el=>el.textContent.includes("Publier · 12 pts")).click();
   assert.ok(!(await page.$eval("body",n=>/Essayer les personnages|OpenAI|Personnage IA/i.test(n.innerText))));
-  await page.evaluate(()=>[...document.querySelectorAll("fieldset")].find(n=>n.textContent.includes("Sujets du jour")).querySelectorAll("button")[2].click());
+  await topic(2);
   await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(n=>n.textContent.trim()==="Texte 1"));
   await page.evaluate(()=>[...document.querySelectorAll("button")].find(n=>n.textContent.trim()==="Texte 1").click());
   await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(n=>n.textContent.includes("Publier · 12 pts")&&!n.disabled));
   await page.waitForFunction(()=>document.querySelector("form img")?.src.includes("fil-fair-price"));
   const dry="Cette sécheresse va donner un coup aux rendements. Plus concentrés en terps c’est un point positif!";
-  await page.evaluate(text=>{
-    const input=document.querySelector("form textarea");
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,text);
-    input.dispatchEvent(new Event("input",{bubbles:true}));
-  },dry);
+  await setDraft(dry);
   await page.waitForFunction(()=>{const img=document.querySelector("form img"); return img?.src.includes("fil-dry-field")&&img.naturalWidth>0;});
-  await page.screenshot({path:resolve(output,`art-composer-${width}.png`),fullPage:true});
-  await page.evaluate(()=>[...document.querySelectorAll("button")].find(n=>n.textContent.includes("Publier · 12 pts")).click());
+  await topic(1);
+  await waitDraft("");
+  const other="Cette année, j’attends de voir ce qui ressort au séchage avant de parler de la récolte."
+  await setDraft(other);
+  await topic(2);
+  await waitDraft(dry);
+  await page.click('[data-platform="x"]');
+  await waitDraft(dry);
+  assert.equal(await page.$("form figure"),null);
+  await page.click('[data-platform="instagram"]');
+  await waitDraft(dry);
+  await topic(1);
+  await waitDraft(other);
+  await topic(2);
+  await waitDraft(dry);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("state")),null);
+  await setDraft("Pas de grosse promo chez nous : on pratique des prix justes toute l’année.");
+  await page.waitForFunction(()=>document.querySelector("form img")?.src.includes("fil-fair-price"));
+  await page.locator("fieldset").filter(el=>el.querySelector("legend")?.textContent.includes("Sujets du jour")).waitHandle()
+    .then(fieldset=>fieldset.evaluate(el=>el.scrollIntoView({block:"start"})));
+  await page.screenshot({path:resolve(output,`brouillons-${width}.png`)});
+  await setDraft(dry);
+  await publish();
+  await page.waitForFunction(()=>document.body.innerText.includes("Échec fictif : recommence."));
+  await waitDraft(dry);
+  await publish();
   await page.waitForSelector("[data-fil-ai-comment]");
   await page.waitForFunction(()=>{const img=document.querySelector("[data-social-published] figure img"); return img?.src.includes("fil-dry-field")&&img.naturalWidth>0;});
   await page.$eval("[data-social-published] article",node=>node.scrollIntoView({block:"start"}));
@@ -82,6 +119,8 @@ try{
   await page.type('[aria-label="Discussion sous le post"] textarea',"Je parle du prix payé, pas du prix barré.");
   await page.click('[aria-label="Discussion sous le post"] button[type="submit"]');
   await page.waitForFunction(()=>document.querySelectorAll("[data-fil-ai-comment]").length>=2);
+  assert.equal(await page.evaluate(()=>[...document.querySelectorAll("fieldset")].find(n=>n.textContent.includes("Sujets du jour")).querySelectorAll("button").length),3);
+  assert.equal(await page.evaluate(()=>[...document.querySelectorAll("fieldset")].find(n=>n.textContent.includes("Sujets du jour")).innerText.match(/Brouillon/g)?.length),1);
   await page.reload({waitUntil:"networkidle0"});
   await page.waitForFunction(()=>document.querySelectorAll("[data-fil-ai-comment]").length>=2);
   assert.ok(await page.$eval("body", n=>n.innerText.includes("Je parle du prix payé, pas du prix barré.")));
@@ -94,17 +133,20 @@ try{
   await page.evaluate(()=>localStorage.clear());
   await page.reload({waitUntil:"networkidle0"});
   await page.click('[data-platform="x"]');
-  await page.evaluate(()=>[...document.querySelectorAll("fieldset")].find(n=>n.textContent.includes("Sujets du jour")).querySelectorAll("button")[2].click());
+  await topic(2);
   await page.waitForSelector("form textarea");
   await page.type("form textarea","Un message sans illustration.");
   assert.equal(await page.$("form figure"),null);
-  await page.evaluate(()=>[...document.querySelectorAll("button")].find(n=>n.textContent.includes("Publier · 12 pts")).click());
+  await publish();
+  await page.waitForFunction(()=>document.body.innerText.includes("Échec fictif : recommence."));
+  await waitDraft("Un message sans illustration.");
+  await publish();
   await page.waitForSelector('[data-social-published]');
   assert.equal(await page.$('[data-social-published] figure'),null);
   await page.$eval("[data-social-published] article",node=>node.scrollIntoView({block:"start"}));
   await page.screenshot({path:resolve(output,`art-x-${width}.png`)});
   assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
-  console.log(`${width} px : trois sujets, pas de fil séparé, discussion conservée au rechargement, verrou X et partenariats vérifiés.`);
+  console.log(`${width} px : brouillons indépendants, reprise après rejet, Instagram → X, discussion et verrou quotidien vérifiés.`);
   await context.close();
  }
 }finally{await browser?.close();await server.close();}

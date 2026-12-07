@@ -19,7 +19,8 @@ import { useKqPlayerActionTime } from "./KqPlayerActionTime";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote } from "./KqHelpDashboard";
 import styles from "./KqSocialNetworks.module.css";
 
-type Pending = { command: KqSocialCommand; title: string; description: string; facts: string[]; risk: string; attempted: boolean };
+type DraftInFlight = { key: string; raw: string; text: string };
+type Pending = { draft?: DraftInFlight; command: KqSocialCommand; title: string; description: string; facts: string[]; risk: string; attempted: boolean };
 const number = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${number(Math.abs(n))}`;
 const networkName = (p: KqSocialPlatform) => p === "instagram" ? "Instagram" : "X";
@@ -68,7 +69,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   const [platform, setPlatform] = useState<KqSocialPlatform>("instagram");
   const [subjectSelection, setSubjectSelection] = useState<{ sceneId: string; subjectId: string } | null>(null);
   const [filTopicId, setFilTopicId] = useState("");
-  const [filDraft, setFilDraft] = useState("");
+  const [filDrafts, setFilDrafts] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [view, setView] = useState<"story" | "sponsors">("story");
   const [loading, setLoading] = useState(true), [refreshing, setRefreshing] = useState(false), [mutating, setMutating] = useState(false);
   const [loadError, setLoadError] = useState(""), [actionError, setActionError] = useState(""), [notice, setNotice] = useState("");
@@ -148,7 +149,15 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
       if (mounted.current) {
         acceptSnapshot(data); setLoadError(""); setPending(null); setConfirmationOpen(false);
         const result = data.history.find(entry => entry.id === action.command.requestKey);
-        if (result?.filIntegrated) setFilDraft("");
+        const sentDraft = action.draft;
+        if (sentDraft && result?.filIntegrated && result.action === "publish" && result.filText === sentDraft.text) {
+          setFilDrafts(current => {
+            if (current.get(sentDraft.key) !== sentDraft.raw) return current;
+            const next = new Map(current);
+            next.delete(sentDraft.key);
+            return next;
+          });
+        }
         if (result) setSpotlightId(result.id); else setNotice("Ton action est enregistrée. Tes réseaux et ton journal sont à jour.");
       }
       api.notify("kq:commerce-updated"); api.notify("kq:social-updated"); if (action.command.action === "sponsor-claim") api.notify("kq:treasury-updated");
@@ -180,6 +189,18 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   const filEnabled = snapshot.filEnabled === true && !api.isTutorial;
   const filTopics = filEnabled ? kqFilTopics(snapshot.filSeen) : [];
   const filTopic = filTopics.find(topic=>topic.id===filTopicId);
+  // A daily topic is the same on either network; authored scenes are not.
+  // Bind their drafts to the specific scene and lot rather than a variety name.
+  const sceneDraftKey = JSON.stringify([platform, scenario.id, adventure.subject?.id ?? null]);
+  const topicDraftKey = (topicId: string) => JSON.stringify(["topic", topicId]);
+  const draftKey = filTopic ? topicDraftKey(filTopic.id) : sceneDraftKey;
+  const filDraft = filDrafts.get(draftKey) ?? "";
+  const setFilDraft = (text: string) => setFilDrafts(current => {
+    const next = new Map(current);
+    if (text) next.set(draftKey, text);
+    else next.delete(draftKey);
+    return next;
+  });
   const caption = kqFilText(filDraft);
   const draftSceneId = filTopic?.id ?? scenario.id;
   const draftArtwork = platform === "instagram" && (filTopic || caption)
@@ -187,7 +208,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   const needsDraftArt = platform === "instagram" && !!caption && !draftArtwork;
   const draftMedia = draftArtwork ? <div className={styles.filArtwork}><Illustration scenarioId={draftSceneId} image="still-life" imageAlt={draftArtwork.alt}
     artwork={draftArtwork} player={player} compact /></div> : null;
-  const missingMedia = needsDraftArt ? <p role="status">Pas encore d’illustration pour ce texte. Tu peux le publier sur X ou choisir un brouillon illustré.</p> : null;
+  const missingMedia = needsDraftArt ? <p role="status">Pas encore d’illustration pour ce texte. {filTopic ? "Tu peux garder ce brouillon et le publier sur X, ou choisir un texte illustré." : "Choisis un texte illustré ou ouvre un sujet sur X."}</p> : null;
   const filLocked = filEnabled && hasKqFilPost(snapshot,getKqSocialPublicationDay(publicationNow || Date.parse(snapshot.serverNow)));
   const recentFil = filEnabled ? snapshot.history.find(e=>e.filIntegrated && e.platform===platform && e.action==="publish") : undefined;
   const filBlocked = disabled || filLocked || !!postWait || snapshot.energy<KQ_FIL_POST_ENERGY;
@@ -196,7 +217,10 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   const openSponsors = () => { setView("sponsors"); sponsorsRef.current?.focus(); };
   function start(command: KqSocialCommand, title: string, description = "", facts: string[] = [], risk = "", confirm = false) {
     if (disabled || inFlight.current) return;
-    const action: Pending = { command, title, description, facts, risk, attempted: false }; setActionError(""); setNotice("");
+    const sentText = command.action === "fil-publish" ? command.text : command.action === "choose" ? command.filText : undefined;
+    const draft = sentText && sentText === caption ? { key: draftKey, raw: filDraft, text: sentText } : undefined;
+    const action: Pending = { command, title, description, facts, risk, attempted: false, draft };
+    setActionError(""); setNotice("");
     if (confirm) { setPending(action); setConfirmationOpen(true); } else void execute(action);
   }
   function choose(choice: KqSocialChoice, filText?: string) {
@@ -235,8 +259,8 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
         {recentFil ? <KqFilThread key={recentFil.id} root={recentFil} snapshot={snapshot} player={player} busy={disabled}
           onReply={(rootId,text)=>start({...baseCommand(),action:"fil-reply",rootId,text},"Répondre")} /> : null}
         {filEnabled ? <fieldset className={styles.subjects} disabled={disabled}><legend>Sujets du jour · un seul post</legend>
-          <button type="button" className={styles.secondary} aria-pressed={!filTopic} onClick={()=>{setFilTopicId("");setFilDraft("");}}>{scenario.title}</button>
-          {filTopics.map(topic=><button type="button" key={topic.id} className={styles.secondary} aria-pressed={filTopicId===topic.id} onClick={()=>{setFilTopicId(topic.id);setFilDraft("");}}>{topic.title}</button>)}
+          <button type="button" className={styles.secondary} aria-pressed={!filTopic} onClick={()=>setFilTopicId("")}>{scenario.title}{filDrafts.get(sceneDraftKey)?.trim() ? " · Brouillon" : ""}</button>
+          {filTopics.map(topic=><button type="button" key={topic.id} className={styles.secondary} aria-pressed={filTopicId===topic.id} onClick={()=>setFilTopicId(topic.id)}>{topic.title}{filDrafts.get(topicDraftKey(topic.id))?.trim() ? " · Brouillon" : ""}</button>)}
           {filLocked ? <p role="status">Sujet du jour déjà publié. Tu peux encore répondre sous ton post.</p> : null}
         </fieldset> : null}
         {filTopic ? <>
