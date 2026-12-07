@@ -3,6 +3,7 @@ import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { isKqSameOriginRequest } from "@/lib/kanab-quest-request-origin";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
+import { parseKqFilRetry } from "@/lib/kq-fil-retry";
 import { parseKqSocialCommand } from "@/lib/kanab-quest-social";
 import { getKqSocial, KqSocialError } from "@/lib/supabase/kanab-quest-social-backend";
 
@@ -31,9 +32,9 @@ async function handle(request: Request, mutation = false) {
       });
     }
     const unified = process.env.KQ_SOCIAL_UNIFIED_ENABLED !== "false" && isAllowedAdminEmail(session.customer.email);
-    async function respond(user: string, snapshot: Awaited<ReturnType<typeof getKqSocial>>) {
+    async function respond(user: string, snapshot: Awaited<ReturnType<typeof getKqSocial>>, filRetryOutcome?: string) {
       const filReactions = unified ? await readKqFilReactions(user, snapshot).catch(() => []) : [];
-      return NextResponse.json(unified ? { ...snapshot, filEnabled: true, filReactions } : snapshot, { headers });
+      return NextResponse.json(unified ? { ...snapshot, filEnabled: true, filReactions, ...(filRetryOutcome ? { filRetryOutcome } : {}) } : snapshot, { headers });
     }
     if (!mutation) return respond(session.customerId, await getKqSocial(session.customerId));
     if (Number(request.headers.get("content-length")) > 2048) {
@@ -56,11 +57,24 @@ async function handle(request: Request, mutation = false) {
     let value: unknown;
     try { value = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
     catch { return NextResponse.json({ error: "Choix invalide." }, { status: 400, headers }); }
+    const retryId = parseKqFilRetry(value);
+    if (retryId) {
+      if (!unified) return NextResponse.json({ error: "Introuvable." }, { status: 404, headers });
+      // Read only: no social command, no debit, and no new publication.
+      const snapshot = await getKqSocial(session.customerId);
+      const entry = snapshot.history.find(post => post.id === retryId && post.filIntegrated && post.action === "publish" && post.platform);
+      if (!entry) return NextResponse.json({ error: "Publication introuvable." }, { status: 404, headers });
+      const outcome = await generateKqFilReaction(session.customerId, snapshot, entry, true);
+      return respond(session.customerId, snapshot, outcome);
+    }
     const command = parseKqSocialCommand(value);
     if (!command) return NextResponse.json({ error: "Choix invalide." }, { status: 400, headers });
     const snapshot = await getKqSocial(session.customerId, command, unified);
     const committed = unified && !snapshot.replayed ? snapshot.history.find(e=>e.id===command.requestKey) : undefined;
-    if(committed?.filIntegrated) after(() => generateKqFilReaction(session.customerId,snapshot,committed).catch(() => undefined));
+    if(committed?.filIntegrated) after(async () => {
+      try { await generateKqFilReaction(session.customerId, snapshot, committed); }
+      catch { console.warn("[kq-social-fil] generation failed"); }
+    });
     return respond(session.customerId, snapshot);
   } catch (error) {
     if (error instanceof KqSocialError) return NextResponse.json({ error: error.message }, { status: error.status, headers });

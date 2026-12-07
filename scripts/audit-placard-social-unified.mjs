@@ -19,7 +19,7 @@ const modules={
  let filReactions=JSON.parse(localStorage.getItem("reactions")||"[]");
  let failedOnce=false;
  const events=new EventTarget();
- const payload=()=>({...state,filEnabled:true,filReactions});
+ const payload=()=>({...state,serverNow:new Date(now+60000).toISOString(),filEnabled:true,filReactions});
  const api={isTutorial:false,notify:name=>events.dispatchEvent(new Event(name)),
   subscribe:(names,callback)=>{names.forEach(n=>events.addEventListener(n,callback));return()=>names.forEach(n=>events.removeEventListener(n,callback));},
   request:async(path,options={})=>{
@@ -28,13 +28,23 @@ const modules={
    if(options.method!=="POST")return Response.json(payload());
    try{
     const c=JSON.parse(options.body);
+    if(c.action==="retry-fil-reaction"){
+      const post=state.history.find(e=>e.id===c.postId&&e.filIntegrated&&e.action==="publish");
+      if(!post) return Response.json({error:"Publication absente"},{status:404});
+      const count=Number(localStorage.getItem("retries")||"0")+1;
+      localStorage.setItem("retries",String(count));
+      if(count===1)return Response.json({...payload(),filRetryOutcome:"quiet"});
+      filReactions.push({entryId:post.id,person:"anne",name:"Anne",text:"Ça se voit sur la parcelle. Le nez et le volume, ce sont deux choses différentes."});
+      localStorage.setItem("reactions",JSON.stringify(filReactions));
+      return Response.json({...payload(),filRetryOutcome:"saved"});
+    }
     if(c.action==="fil-publish"&&!failedOnce){
       failedOnce=true;
       return Response.json({error:"Échec fictif : recommence."},{status:409});
     }
     const next=applyKqSocialCommand(state,c,now,0,50,false,false,false,false,{unified:true});
     const e=next.history[0];
-    if(e.filIntegrated){filReactions.push({entryId:e.id,person:"anne",name:"Anne",text:e.filRootId?
+    if(e.filIntegrated && !(e.action==="publish"&&e.platform==="instagram")){filReactions.push({entryId:e.id,person:"anne",name:"Anne",text:e.filRootId?
       "C’est le prix final que je compare, pas la taille du chiffre barré.":
       c.text?.includes("sécheresse") ? "Ça se voit sur la parcelle. Le nez et le volume, ce sont deux choses différentes." : "Si je retrouve le même prix mardi prochain, je peux commander quand j’en ai besoin."});}
     state=next;localStorage.setItem("state",JSON.stringify(state));localStorage.setItem("reactions",JSON.stringify(filReactions));
@@ -111,7 +121,20 @@ try{
   await page.waitForFunction(()=>document.body.innerText.includes("Échec fictif : recommence."));
   await waitDraft(dry);
   await publish();
+  await page.waitForSelector("[data-fil-retry]");
+  const saved = await page.evaluate(()=>localStorage.getItem("state"));
+  assert.equal(await page.$("[data-fil-ai-comment]"),null);
+  const retryButton=async()=>{const el=await page.waitForSelector("[data-fil-retry]:enabled");
+    if(width<500)await el.tap();else {await el.focus();await page.keyboard.press("Enter");}};
+  await page.screenshot({path:resolve(output,`fil-relance-${width}.png`)});
+  await retryButton();
+  await page.waitForFunction(()=>document.body.innerText.includes("Aucune réaction pertinente"));
+  assert.equal(await page.evaluate(()=>localStorage.getItem("state")),saved);
+  await retryButton();
   await page.waitForSelector("[data-fil-ai-comment]");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("state")),saved);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("retries")),"2");
+  assert.equal(await page.$("[data-fil-retry]"),null);
   await page.waitForFunction(()=>{const img=document.querySelector("[data-social-published] figure img"); return img?.src.includes("fil-dry-field")&&img.naturalWidth>0;});
   await page.$eval("[data-social-published] article",node=>node.scrollIntoView({block:"start"}));
   await page.screenshot({path:resolve(output,`art-instagram-${width}.png`)});

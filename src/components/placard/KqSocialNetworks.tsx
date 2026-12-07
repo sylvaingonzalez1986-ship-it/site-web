@@ -96,6 +96,33 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
     } catch (error) { if (mounted.current && sequence === requestNumber.current) setLoadError(error instanceof Error ? error.message : "Impossible de charger tes réseaux."); }
     finally { if (mounted.current && sequence === requestNumber.current) { setLoading(false); setRefreshing(false); } }
   }, [api, acceptSnapshot]);
+  async function retryFilReaction(postId: string): Promise<string> {
+    if (inFlight.current) return "Une action est déjà en cours.";
+    inFlight.current = true;
+    ++requestNumber.current;
+    setMutating(true);
+    try {
+      const response = await api.request("/api/arena/placard/social", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "retry-fil-reaction", postId }),
+      });
+      const data = await response.json();
+      if (!response.ok || !isKqSocialSnapshot(data)) return "La discussion est indisponible. Ton post reste publié.";
+      if (mounted.current) acceptSnapshot(data);
+      if (data.filReactions?.some(reaction => reaction.entryId === postId)) return "";
+      const result = "filRetryOutcome" in data ? data.filRetryOutcome : undefined;
+      if (result === "quota") return "Les réactions ont atteint leur limite du jour. Ton post reste publié.";
+      if (result === "cooldown") return "Une relance a déjà été demandée. Réessaie dans quelques minutes.";
+      if (result === "pending") return "Patiente encore un instant avant de relancer.";
+      if (result === "quiet") return "Aucune réaction pertinente pour l’instant. Ton post reste publié.";
+      return "Aucune réaction n’a pu être affichée. Ton post reste publié.";
+    } catch {
+      return "La discussion est indisponible. Ton post reste publié.";
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) { setMutating(false); void load(); }
+    }
+  }
   useEffect(() => {
     mounted.current = true; void load();
     const tick = window.setInterval(() => {
@@ -257,6 +284,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
       <div className={styles.networkTabs} role="group" aria-label="Choisir ton réseau">{(["instagram", "x"] as const).map(network => <button type="button" key={network} aria-pressed={platform === network} onClick={() => setPlatform(network)} data-platform={network}><span className={styles.networkIcon} aria-hidden="true">{network === "instagram" ? <Instagram size={23} /> : "𝕏"}</span><span className={styles.networkData}><strong>{networkName(network)}</strong><small>{number(snapshot.platforms[network].followers)} abonnés</small></span>{platform === network ? <Check size={16} aria-hidden="true" /> : null}</button>)}</div>
       <div className={styles.layout}><div className={styles.main}><section ref={sceneRef} tabIndex={-1} className={styles.scene} data-network={platform} aria-labelledby={`${id}-story`} data-social-scene={scenario.id}>
         {recentFil ? <KqFilThread key={recentFil.id} root={recentFil} snapshot={snapshot} player={player} busy={disabled}
+          retryNow={now} onRetry={retryFilReaction}
           onReply={(rootId,text)=>start({...baseCommand(),action:"fil-reply",rootId,text},"Répondre")} /> : null}
         {filEnabled ? <fieldset className={styles.subjects} disabled={disabled}><legend>Sujets du jour · un seul post</legend>
           <button type="button" className={styles.secondary} aria-pressed={!filTopic} onClick={()=>setFilTopicId("")}>{scenario.title}{filDrafts.get(sceneDraftKey)?.trim() ? " · Brouillon" : ""}</button>

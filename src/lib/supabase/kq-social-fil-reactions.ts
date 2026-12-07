@@ -3,6 +3,7 @@ import { createSupabaseServiceClient } from "./admin";
 import { hitRateLimit } from "../security-rate-limit";
 import type { KqSocialHistoryEntry, KqSocialSnapshot } from "../kanab-quest-social-types";
 import type { KqFilReaction } from "../kq-social-unified";
+import { canRetryKqFilPost } from "../kq-fil-retry";
 import { buildKqFilReactionInput } from "../kq-social-fil-context";
 import { pilotReply, strongModel } from "../kq-social-beta/dialogue.mjs";
 import { neighbors } from "../kq-social-beta/dist/neighbors.mjs";
@@ -19,31 +20,55 @@ export async function readKqFilReactions(userId: string, snapshot: KqSocialSnaps
   return (data as Row[]).flatMap(row => {const reaction=asReaction(row);return reaction?[reaction]:[];});
 }
 
-export async function generateKqFilReaction(userId: string, snapshot: KqSocialSnapshot, entry: KqSocialHistoryEntry) {
+type Outcome = "saved" | "already" | "unavailable" | "quiet" | "quota" | "cooldown" | "pending";
+export async function generateKqFilReaction(userId: string, snapshot: KqSocialSnapshot, entry: KqSocialHistoryEntry, manualRetry = false): Promise<Outcome> {
   const key = process.env.KQ_SOCIAL_BETA_OPENAI_API_KEY?.trim();
-  if (!key?.startsWith("sk-") || !entry.filIntegrated) return;
+  if (!key?.startsWith("sk-") || !entry.filIntegrated) return "unavailable";
+  // A delayed initial job cannot overlap a retry on a recent post.
+  if (manualRetry && !canRetryKqFilPost(entry, Date.now())) return "pending";
   const reactions = entry.action === "reply" ? await readKqFilReactions(userId, snapshot) : [];
   const input = buildKqFilReactionInput(snapshot, entry.id, reactions);
-  if (!input || !Object.hasOwn(neighbors, input.character)) return;
+  if (!input || !Object.hasOwn(neighbors, input.character)) return "quiet";
   const db = createSupabaseServiceClient();
-  // Reserve once per committed action. No duplicate provider calls on replay or failure.
+
+  if (manualRetry) {
+    const existing = await db.from("kq_social_fil_reactions").select("body")
+      .eq("user_id", userId).eq("entry_id", entry.id).maybeSingle();
+    if (existing.error) return "unavailable";
+    if (existing.data?.body) return "already";
+    // Existing atomic database rate limiter: at most one retry per post in five
+    // minutes, including across tabs or server instances. No published action is replayed.
+    const lease = await hitRateLimit({ key: `kq-social-fil-retry:${userId}:${entry.id}`, windowSeconds: 300, maxHits: 1 });
+    if (!lease.allowed) return "cooldown";
+  }
   const ticket = await db.from("kq_social_fil_reactions")
-    .upsert({ user_id:userId, entry_id:entry.id }, {onConflict:"user_id,entry_id",ignoreDuplicates:true})
+    .upsert({ user_id: userId, entry_id: entry.id }, { onConflict: "user_id,entry_id", ignoreDuplicates: true })
     .select("entry_id").maybeSingle();
-  if (ticket.error || !ticket.data) return;
-  const quota = await hitRateLimit({key:"kq-social-beta-daily",windowSeconds:86400,maxHits:16});
-  if (!quota.allowed) return;
+  if (ticket.error) return "unavailable";
+  if (!manualRetry && !ticket.data) return "already";
+
+  const quota = await hitRateLimit({ key: "kq-social-beta-daily", windowSeconds: 86400, maxHits: 16 });
+  if (!quota.allowed) return "quota";
 
   const response = await pilotReply(input, {
-      reserve:async()=>true,chosenModel:strongModel,
-      send:(endpoint:string,body:unknown,options:{signal:AbortSignal})=>fetch("https://api.openai.com/v1"+endpoint,{
-        method:"POST",headers:{authorization:"Bearer "+key,"content-type":"application/json"},
-        signal:options.signal,redirect:"error",cache:"no-store",body:JSON.stringify(body),
-      }),
-    });
-  if (response.kind!=="reply" || !("text" in response) || typeof response.text!=="string") return;
+    reserve: async () => true, chosenModel: strongModel,
+    send: (endpoint: string, body: unknown, options: { signal: AbortSignal }) => fetch("https://api.openai.com/v1" + endpoint, {
+      method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" },
+      signal: options.signal, redirect: "error", cache: "no-store", body: JSON.stringify(body),
+    }),
+  });
+  if (response.kind !== "reply" || !("text" in response) || typeof response.text !== "string") {
+    // Never log post text, provider response text, keys, or the player's identity.
+    console.info("[kq-social-fil] generation", response.kind);
+    return response.kind === "silent" ? "quiet" : "unavailable";
+  }
   const person = input.character;
-  const name = (neighbors as Record<string,{name:string}>)[person].name;
-  await db.from("kq_social_fil_reactions").update({person,display_name:name,body:response.text})
-    .eq("user_id",userId).eq("entry_id",entry.id).is("body",null);
+  const name = (neighbors as Record<string, { name: string }>)[person].name;
+  const result = await db.from("kq_social_fil_reactions").update({ person, display_name: name, body: response.text })
+    .eq("user_id", userId).eq("entry_id", entry.id).is("body", null).select("entry_id").maybeSingle();
+  if (result.error) {
+    console.warn("[kq-social-fil] save failed");
+    return "unavailable";
+  }
+  return result.data ? "saved" : "already";
 }
