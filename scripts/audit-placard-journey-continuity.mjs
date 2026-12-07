@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/postcss';
 import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
+const harvestRestart = process.argv.includes('--harvest-restart');
 const leagueReport = process.argv.includes('--league-report');
 const returningVisit = process.argv.includes('--returning-visit');
 const resumeCareOnly = process.argv.includes('--resume-care');
@@ -16,7 +17,7 @@ const loicZoneChoice = process.argv.includes('--loic-zone-choice');
 const loic = loicCleaning || loicWelcome || loicZoneChoice || process.argv.includes('--loic');
 const prizeDelivery = process.argv.includes('--arena-prize-delivery');
 const root = process.cwd(), output = resolve(root, loic ? 'output/parcours-loic' : prizeDelivery ? 'output/arena-prize-delivery' : 'output/placard-journey-continuity');
-const port = Number(process.env.KQ_JOURNEY_PORT ?? (loic || prizeDelivery || returningVisit || leagueReport ? 0 : 3426));
+const port = Number(process.env.KQ_JOURNEY_PORT ?? (loic || prizeDelivery || returningVisit || leagueReport || harvestRestart ? 0 : 3426));
 let origin = `http://127.0.0.1:${port}`;
 const preview = process.argv.includes('--preview');
 const preparationOnly = process.argv.includes('--preparation-only'), storageOnly = process.argv.includes('--storage-only');
@@ -91,6 +92,12 @@ const badgeCase=new URLSearchParams(location.search).get('badgeCase');
 act({type:'draft',warehouse:suggestKqRelevePlan(production,1,badgeCase==='target-input'?2:1)});act({type:'save-plan'});
 for(let index=0;index<3;index++)act({type:'reveal-buddie'});
 act({type:'assign',zoneId:production.warehouse.zones[0].id,buddieCode:production.ownedBuddies[0]});act({type:'save-plan'});
+if(scenario.startsWith('harvest-restart')){
+ act({type:'launch'});
+ for(let index=0;index<6;index++){act({type:'roll'});act({type:'assist'});act({type:'resolve'});act({type:'advance'});}
+ production.cashCents=1800;
+ if(scenario!=='harvest-restart-rotation')production.recentBuddieCodes=[];
+}
 if(scenario.startsWith('culture-carousel')){
  act({type:'launch'});production.game={...production.game,xp:20};
  if(scenario==='culture-carousel-complete'||scenario==='culture-carousel-solo-complete')for(let index=0;index<6;index++){act({type:'roll'});act({type:'assist'});act({type:'resolve'});act({type:'advance'});}
@@ -310,6 +317,10 @@ const request=async(input,init={})=>{
   if(collectionMode==='error')return response({error:'Collection temporairement indisponible.'},503);
   const payload=await(await transport(input,init)).json();
   if(payload.playerSession)projectSoloSession(payload.playerSession);
+  if(scenario.startsWith('harvest-restart')&&payload.playerSession){
+   const lost=['harvest-restart-empty','harvest-restart-dead'].includes(scenario);
+   payload.playerSession.flowers=lost?[]:payload.playerSession.flowers.map(flower=>({...flower,quality:scenario==='harvest-restart-healthy'?14:4}));
+  }
   if(${trimJourneyOnly}&&payload.playerSession)payload.playerSession={...payload.playerSession,flowers:journeyFlowers()};
   if(heritageMode==='empty')payload.heritage.cards=[];
   return response(payload);
@@ -318,9 +329,29 @@ const request=async(input,init={})=>{
   const received=await transport(input,init),payload=await received.json();
   return response(storageScenario?{...payload,stockGrams:lots.reduce((sum,lot)=>sum+lot.harvestGrams,0),storageReservedGrams:0}:payload,received.status);
  }
+ if(scenario.startsWith('harvest-restart')&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
+  const never={completedAt:null,expiresAt:null,pending:null};
+  return response({cashCents:production.cashCents,serverNow:new Date(production.clock).toISOString(),
+   quoteKey:'local-harvest-restart',entranceAirlock:false,items:[],programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
+ }
  if((${cultureCarouselOnly}||${trimJourneyOnly})&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
   const never={completedAt:null,expiresAt:null,pending:null};
   return response({cashCents:production.cashCents,serverNow:new Date(production.clock).toISOString(),items:[],programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
+ }
+ if(scenario.startsWith('harvest-restart')&&method==='GET'&&(path.endsWith('/runs')||path.endsWith('/session'))){
+  const read=await transport(input,init), payload=await read.json();
+  const run=payload.activeRun;
+  if(run){
+   const warehouse=run.state.campaign.members[0].warehouse;
+   const healthy=scenario==='harvest-restart-healthy';
+   const empty=scenario==='harvest-restart-empty';
+   const dead=scenario==='harvest-restart-dead';
+   run.state={...run.state,warehouse,campaign:undefined,cultureDead:dead||undefined,
+     harvestGrams:empty||dead?0:healthy?90:20,quality:healthy?14:4,history:[]};
+   payload.flowers=empty||dead?[]:payload.flowers.map(flower=>({...flower,quality:run.state.quality}));
+  }
+  if(!url.searchParams.get('runId'))return response({...payload,activeRun:null,activeRuns:[]});
+  return response(payload,read.status);
  }
  if(path.endsWith('/flowers')&&storageScenario)return response({flowers:${trimJourneyOnly}?journeyFlowers():[]});
  if(path==='/api/account/collection')return response({pages:[{slots:[]}]});
@@ -417,10 +448,11 @@ function mockSupportRedirect(provider, contributionId) {
 let browser, page;
 await mkdir(output, { recursive: true }); await server.listen();
 origin = 'http://127.0.0.1:' + server.httpServer.address().port;
-if ((loic || prizeDelivery || returningVisit || leagueReport) && !preview) {
+if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) && !preview) {
   try {
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
-    if (leagueReport) await (await import('./audit-league-report.mjs')).auditLeagueReport({ origin, output, browser });
+    if (harvestRestart) await (await import('./audit-harvest-restart.mjs')).auditHarvestRestart({ origin, output, browser });
+    else if (leagueReport) await (await import('./audit-league-report.mjs')).auditLeagueReport({ origin, output, browser });
     else if (returningVisit) await (await import('./audit-returning-visit.mjs')).auditReturningVisit({ origin, output, browser, targetId, decoyId });
     else if (prizeDelivery) await (await import('./audit-arena-prize-delivery.mjs')).auditArenaPrizeDelivery({ origin, output, browser });
     else if (loicCleaning) await (await import('./audit-loic-cleaning.mjs')).auditLoicCleaning({ origin, output, browser });

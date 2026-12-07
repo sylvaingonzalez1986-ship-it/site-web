@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check, Leaf, RefreshCw, Zap } from "lucide-react";
 import { createClientRequestKey } from "@/lib/client-request-key";
+import { getKqRestartBudget } from "@/lib/kq-harvest-restart";
 import { getKqCultureBudget, KQ_LAB_ANALYSIS_CENTS, KQ_VAT_PERCENT } from "@/lib/kanab-quest-business";
 import { KQ_INDOOR_WHOLESALE_CENTS_PER_GRAM } from "@/lib/kanab-quest-customer-demand";
 import { KQ_MARKET_ROUTES } from "@/lib/kanab-quest-market";
@@ -24,7 +25,7 @@ const finiteNonNegative = (value: unknown): value is number => typeof value === 
 
 export type KqSowingBudget =
   | { status: "loading" | "unavailable" }
-  | { status: "ready"; totalCents: number };
+  | { status: "ready"; totalCents: number; cycle: ReturnType<typeof getKqRestartBudget> };
 
 export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSowingBudgetChange, lockedQuote, lockedTents, lockedScope, lockedWarehouse, runId, zoneId, campaign = false, campaignMembers, campaignZoneCount, productionUnits = 1, disabled = false }: {
   campaign?: boolean;
@@ -138,9 +139,9 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSow
   useEffect(() => {
     onQuoteChange?.(error || campaignQuoteIncomplete || campaign && !recordedCampaign && loading
       || onSowingBudgetChange && (loading || !sowingBudgetReady) ? null : quote ?? null);
-    onSowingBudgetChange?.(loading ? { status: "loading" } : error || !sowingBudgetReady || sowingCost === undefined
-      ? { status: "unavailable" } : { status: "ready", totalCents: sowingCost });
-  }, [quote, error, campaignQuoteIncomplete, campaign, recordedCampaign, loading, onQuoteChange, onSowingBudgetChange, sowingBudgetReady, sowingCost]);
+    onSowingBudgetChange?.(loading ? { status: "loading" } : error || !sowingBudgetReady || sowingCost === undefined || sowingConsumables === undefined || !quote
+      ? { status: "unavailable" } : { status: "ready", totalCents: sowingCost, cycle: getKqRestartBudget(quote.totalCents, sowingConsumables, snapshot?.cashCents) });
+  }, [quote, error, campaignQuoteIncomplete, campaign, recordedCampaign, loading, onQuoteChange, onSowingBudgetChange, sowingBudgetReady, sowingCost, sowingConsumables, snapshot?.cashCents]);
   const invoice = snapshot?.invoices?.find((item) => item.runId === runId);
   const supplierInvoice = lockedQuote ? snapshot?.supplierInvoices?.find(item => item.runId === runId)
     ?? (snapshot?.supplierInvoice && snapshot.supplierInvoice.runId === runId ? snapshot.supplierInvoice : null) : null;

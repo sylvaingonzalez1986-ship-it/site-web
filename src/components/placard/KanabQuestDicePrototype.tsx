@@ -45,6 +45,7 @@ import { KqCultureCarousel, type KqCulturePanelId } from "./KqCultureCarousel";
 import { KqCultureContract } from "./KqCultureContract";
 import { KqHarvestMoment } from "./KqHarvestMoment";
 import { getKqHarvestMoment } from "@/lib/kanab-quest-harvest-moment";
+import { getKqHarvestRestart } from "@/lib/kq-harvest-restart";
 import { KqProgressMeter } from "./KqVisuals";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
 import { KqHarvestTierProgress } from "./KqHarvestTierProgress";
@@ -1717,8 +1718,9 @@ function KqGameSession({
     }
     setCulturePanel("play");
     setCultureRecapPanel("harvest");
-    if (isPlayerMode && initialRunId && initialZoneId && onOpenRun) {
-      onOpenRun({ zoneId: initialZoneId });
+    if (isPlayerMode && onOpenRun && ((initialRunId && initialZoneId)
+      || (viewMode === "game" && !practiceSession && state.phase === "complete"))) {
+      onOpenRun({ zoneId: zoneContext?.id ?? initialZoneId });
       return;
     }
     setBattle(null);
@@ -2951,6 +2953,11 @@ function KqGameSession({
                   <span>{getKqZoneIdentity(seedMember.warehouse.sourceState, seedMember.zoneId)?.label ?? seedMember.warehouse.zones[0]?.name ?? "Zone"} · {seedMember.warehouse.activeAreaM2.toLocaleString("fr-FR")} m²</span>
                 </div>
               </div>}
+              {sowingBudget.status === "ready" && energyEstimate?.mode === energyMode && <div className={styles.restartBudget} data-sowing-reserve aria-live="polite">
+                <strong>Réserve conseillée pour ce lot : {formatKqCash(sowingBudget.cycle.reserveCents)}</strong>
+                <small>Énergie, fournitures et {formatKqCash(sowingBudget.cycle.analysisCents)} d’analyse si tu récoltes. Hors soins et anciennes factures.</small>
+                {sowingBudget.cycle.cashCents !== null && <small>Trésorerie : {formatKqCash(sowingBudget.cycle.cashCents)}{sowingBudget.cycle.shortfallCents !== null && sowingBudget.cycle.shortfallCents > 0 && <> · Il manque {formatKqCash(sowingBudget.cycle.shortfallCents)} pour cette réserve.</>}</small>}
+              </div>}
               <KqWarehouseLaunchSupplies members={launchParticipants} onReady={setPreparationKey} />
               <details className={styles.sowingCharges} data-sowing-charges>
                 <summary>Charges et échéances <ChevronDown size={16} aria-hidden="true" /></summary>
@@ -3082,7 +3089,7 @@ function KqGameSession({
           <section className={styles.recoveryPanel} data-culture-recovery aria-label="Comprendre et préparer la suite">
             <h2>Ton aventure continue</h2>
             <p><strong>Tu gardes ta collection :</strong> ton Buddie, ton Héritage et les cartes non jouées. Les copies utilisées pendant cette culture restent consommées.</p>
-            <p><strong>Pour la prochaine culture :</strong> garde si possible une réaction pour un lancer à zéro. Avant de valider, ouvre « Jouer une réaction » et vérifie les cartes compatibles avec tes XP disponibles.</p>
+            <p><strong>Avant de repartir :</strong> relis le journal, puis vérifie la réserve du prochain lot dans le devis. Tu peux reprendre la même zone sans l’agrandir ; les charges du cycle terminé restent dues.</p>
             <p>Tu peux aussi t’entraîner avec du matériel prêté : l’essai gratuit garantit une récolte fictive.</p>
             <div className={styles.recoveryActions}>
               <button type="button" className={styles.primaryButton} data-culture-recovery-action="prepare" onClick={reset}><RotateCcw /> Préparer une nouvelle culture</button>
@@ -3123,6 +3130,16 @@ function KqGameSession({
       const runId = remoteRunId ?? initialRunId ?? officialFlowers.find(item => item.id === persistedFlowerId)?.runId;
       const result = getKqHarvestMoment(state, officialFlowers, runId);
       const hasHarvest = result?.outcome === "harvest";
+      const restart = viewMode === "game" && !practiceSession ? getKqHarvestRestart(state, result) : null;
+      const restartAdvice = restart?.kind === "health"
+        ? <>Le suivi de santé a enregistré <strong>{restart.gramsLost.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g de pertes</strong>. Au prochain signal, ouvre « Examiner » avant de choisir un soin.</>
+        : restart?.kind === "window"
+          ? <><strong>{recordedStageLabel(state, restart.stageIndex)}</strong> : la fenêtre est passée. Regarde la date du prochain lancer dans le suivi de la zone.</>
+          : restart?.kind === "roll"
+            ? <><strong>{recordedStageLabel(state, restart.stageIndex)}</strong> : un lancer a échoué. Si tu as une réaction compatible, regarde son effet avant de valider le prochain lancer difficile.</>
+            : restart?.kind === "quality" ? <>Relis le journal pour choisir une seule chose à changer. Tu peux reprendre la même zone avec un Buddie disponible.</>
+            : <>Il n’y a pas de lot à ranger. Vérifie les charges de la prochaine culture avant de semer à nouveau.</>;
+
       const recordedFlower = hasHarvest && runId ? officialFlowers.find(item => item.runId === runId) : undefined;
       return (
         <main data-culture-run={state.campaign?.leaderRunId ?? remoteRunId ?? initialRunId} data-culture-campaign={state.campaign?.id} data-culture-zone={zoneContext?.id} data-culture-phase={state.phase} data-culture-stage={state.stageIndex} data-culture-variety={state.varietyCode} ref={gameViewportRef} className={styles.page} data-player-mode="true">
@@ -3130,6 +3147,14 @@ function KqGameSession({
           {harvestMoment}
           {contractRun}
           {hasHarvest ? <p className={styles.harvestNote}>Au jury, seule la Fleur d’Arène est consommée. Ta récolte reste disponible pour la vente après le verdict.</p> : null}
+          {restart && <section className={styles.recoveryPanel} data-harvest-restart={restart.kind} aria-label="Préparer le prochain lot">
+            <h2>Repartir sur un lot</h2>
+            <p>{restartAdvice}</p>
+            {restart.kind !== "empty" && <p>Tu peux continuer à ranger ce lot. Préparer le suivant ne lance ni vente ni semis.</p>}
+            <div className={styles.recoveryActions}>
+              <button type="button" className={styles.primaryButton} data-harvest-restart-prepare disabled={careBusy || Boolean(cardRecovery)} onClick={reset}><Sprout aria-hidden="true" /> Préparer le prochain lot</button>
+            </div>
+          </section>}
           <KqCultureCarousel activeId={cultureRecapPanel} onChange={setCultureRecapPanel} panels={[
             { id: "harvest", label: "Fleur", content: <div className={styles.cultureSheet} data-harvest-flower><KqChapterHeading title="Ma Fleur d’Arène" compact />
 
