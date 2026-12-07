@@ -78,3 +78,8 @@
   .tourReturn { animation: tourReturnIn .2s ease-out both; }
   @keyframes tourReturnIn { from { opacity: 0; transform: translateY(6px); } }
 }
+
+.visitChange { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-width: 0; border-left: 3px solid #087c6c; padding: 8px 10px; background: #e8eee1; }
+.visitChange p { display: grid; gap: 2px; min-width: 0; margin: 0; overflow-wrap: anywhere; font-size: 13px; }
+.visitChange strong { color: #234b3e; }
+.nextAction .visitChange button { min-height: 44px; padding: 6px 12px; text-align: left; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); }

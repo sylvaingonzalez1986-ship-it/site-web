@@ -160,7 +160,7 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
       buttonLabel: "Ranger mes récoltes",
     };
   } else if (snapshot) {
-    const waiting = snapshot.activeRun && culture?.kind === "waiting";
+    const waiting = snapshot.activeRun && (culture?.kind === "waiting" || culture?.kind === "checking");
     const activeRun = snapshot.activeRun && !waiting;
     primary = getKqPlacardNextAction({ ...snapshot, activeRun, curingFlowerCount: curingCount });
     kind = activeRun ? "culture" : snapshot.readyLotCount > 0 ? "market" : (snapshot.trimFlowerCount ?? 0) > 0 ? "trim" : snapshot.availableFlowerCount > 0 ? "jury" : curingCount > 0 ? "curing" : "new-culture";
@@ -177,7 +177,8 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
     } else if (waiting && (kind === "new-culture" || kind === "curing")) {
       kind = "culture-waiting"; tone = "waiting";
       primary = { destination: "game", options: { runId: culture.runId },
-        eyebrow: "Attente automatique", title: culture.waitingFor === "dice" ? "Le prochain dé n’est pas encore prêt" : "Ta récolte sèche",
+        eyebrow: culture.kind === "checking" ? "Échéance à confirmer" : "Attente automatique",
+        title: culture.kind === "checking" ? "La disponibilité des dés reste à confirmer" : culture.waitingFor === "dice" ? "Le prochain dé n’est pas encore prêt" : "Ta récolte sèche",
         description: `${culture.waitingFor === "dice" ? "Prochain lancer" : "Fin du séchage"} prévu${culture.waitingFor === "dice" ? "" : "e"} le ${realDate(culture.until)} (heure de Paris).`,
         buttonLabel: "Voir la culture" };
     } else if (kind === "curing") {
@@ -248,6 +249,7 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
   if (!storage && kind !== "curing") facts.push("Le rangement des récoltes n’a pas pu être vérifié.");
   if (snapshot?.activeRun && !["culture", "inspection", "culture-waiting"].includes(kind)) {
     if (culture?.kind === "inspect") addActivity({ id: "culture", destination: "game", options: { runId: culture.runId, focusCare: true }, summary: "Des signes à examiner dans une culture." });
+    else if (culture?.kind === "checking") addActivity({ id: "culture", destination: "game", options: { runId: culture.runId }, summary: "L’ouverture des dés reste à confirmer." });
     else if (culture?.kind === "waiting") addActivity({ id: "culture", destination: "game", options: { runId: culture.runId },
       summary: `${culture.waitingFor === "dice" ? "Prochain lancer" : "Fin du séchage"} : ${realDate(culture.until)} (Paris).` });
     else addActivity({ id: "culture", destination: "game", options: culture?.kind === "ready" ? { runId: culture.runId } : undefined,

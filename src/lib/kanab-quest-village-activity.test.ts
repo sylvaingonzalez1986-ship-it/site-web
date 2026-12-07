@@ -38,6 +38,19 @@ describe("Village: reprendre la bonne activité", () => {
     expect(onlyWait.factActions.map(item => item.destination)).toEqual(["missions", "school"]);
   });
 
+  it("waits for the server to confirm the dice even after the planned time", () => {
+    const stale = getKqVillageCultureActivity([run(waiting)], until);
+    expect(stale).toEqual({ kind: "checking", runId: firstId, until, waitingFor: "dice" });
+    expect(parseKqVillageCultureActivity(stale)).toEqual(stale);
+    expect(getKqPlacardResume({ ...snapshot, readyLotCount: 0 }, storage, undefined, undefined, stale)).toMatchObject({
+      kind: "culture-waiting", tone: "waiting", primary: { title: "La disponibilité des dés reste à confirmer", options: { runId: firstId } },
+    });
+    const confirmedState = { ...waiting, stageIndex: 0, cultureCycle: { events: [{ status: "available", opensAt: until }] } } as KqGameState;
+    const ready = getKqVillageCultureActivity([run(confirmedState)], until);
+    expect(ready).toEqual({ kind: "ready", runId: firstId, confirmedDice: true });
+    expect(parseKqVillageCultureActivity(ready)).toEqual(ready);
+  });
+
   it("keeps the normal first-time path, including when there is no culture snapshot", () => {
     expect(getKqPlacardResume({ ...snapshot, activeRun: false, readyLotCount: 0 }, storage).kind).toBe("new-culture");
     expect(getKqPlacardResume(snapshot, storage).kind).toBe("culture");

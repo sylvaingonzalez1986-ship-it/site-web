@@ -184,9 +184,6 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   return <>{compact}<main className={styles.lobby} data-placard-lobby aria-label="Mon quartier" tabIndex={-1}>
     <div className={styles.dayBrief}>
     {teamPanel}
-    {visitOwnerId && !api.isTutorial && snapshot && storage && !error ?
-      <KqVisitChanges key={`${visitOwnerId}:${tentNumber}`} storageKey={`kq:visit:v1:${visitOwnerId}:${tentNumber}`}
-        at={storage.serverNow} cashCents={snapshot.cashCents} readyLotCount={snapshot.readyLotCount} /> : null}
     {loading ? <div className={styles.loading} role="status">Vérification de tes activités et de ton stockage…</div> : <section className={styles.nextAction} aria-label={resume.tone === "attention" ? "À faire maintenant" : resume.tone === "waiting" ? "Attente automatique" : "Reprendre ma partie"} data-placard-next-action data-priority={resume.kind} data-tone={resume.tone}>
       <span className={styles.guidePortrait} aria-hidden="true"><Image src="/sylvain.png" alt="" width={88} height={88} /></span>
       <div className={styles.actionCopy}><span>{nextAction?.eyebrow ?? "Informations à vérifier"}</span><h2 ref={resumeHeading} tabIndex={-1}>{nextAction?.title ?? "Ton résumé est indisponible"}</h2></div>
@@ -194,6 +191,13 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
       <p className={styles.actionDescription} data-village-reply>{nextAction?.description ?? "Les activités restent accessibles. Réessaie pour confirmer ce qui est prêt et ce qui demande une intervention."}</p>
       {resume.workNotice ? <p className={styles.actionDescription} data-resume-work-notice>{resume.workNotice}</p> : null}
       {nextAction && (error || !storage || refreshing) ? <div className={styles.recovery}><p>Résumé partiel : {error ? "les activités" : "le stockage"} {error ? "restent" : "reste"} à vérifier.</p><button type="button" data-resume-retry disabled={refreshing} onClick={() => void retrySummary()}>{refreshing ? "Vérification…" : "Actualiser le résumé"}</button></div> : null}
+      {visitOwnerId && !api.isTutorial && snapshot && storage && !error && (!snapshot.activeRun || cultureState?.api === api && cultureState.tent === tentNumber) ?
+        <KqVisitChanges key={`${visitOwnerId}:${tentNumber}`} storageKey={`kq:visit:v1:${visitOwnerId}:${tentNumber}`}
+          cashCents={snapshot.cashCents} readyLotCount={snapshot.readyLotCount} storage={storage} culture={snapshot.activeRun ? culture : null}
+          primaryRunId={nextAction?.destination === "game" ? nextAction.options?.runId : undefined}
+          primaryFlowerId={resume.kind === "storage" ? nextAction?.options?.flowerId : undefined}
+          onCulture={runId => onOpen("game", { runId })}
+          onLot={flowerId => onOpen("harvests", { harvestSection: "storage", flowerId })} /> : null}
       {resume.facts.length ? <ul className={styles.resumeFacts} aria-label="Autres informations utiles">{resume.facts.map(renderFact)}</ul> : null}
       {resume.additionalFacts.length ? <details className={styles.moreActivities} data-resume-details><summary>Autres activités ({resume.additionalFacts.length})</summary><ul className={styles.resumeFacts}>{resume.additionalFacts.map(renderFact)}</ul></details> : null}
     </section>}

@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/postcss';
 import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
+const returningVisit = process.argv.includes('--returning-visit');
 const resumeCareOnly = process.argv.includes('--resume-care');
 const loicCleaning = process.argv.includes('--loic-cleaning');
 const loicWelcome = process.argv.includes('--loic-welcome');
@@ -14,7 +15,7 @@ const loicZoneChoice = process.argv.includes('--loic-zone-choice');
 const loic = loicCleaning || loicWelcome || loicZoneChoice || process.argv.includes('--loic');
 const prizeDelivery = process.argv.includes('--arena-prize-delivery');
 const root = process.cwd(), output = resolve(root, loic ? 'output/parcours-loic' : prizeDelivery ? 'output/arena-prize-delivery' : 'output/placard-journey-continuity');
-const port = Number(process.env.KQ_JOURNEY_PORT ?? (loic || prizeDelivery ? 0 : 3426));
+const port = Number(process.env.KQ_JOURNEY_PORT ?? (loic || prizeDelivery || returningVisit ? 0 : 3426));
 let origin = `http://127.0.0.1:${port}`;
 const preview = process.argv.includes('--preview');
 const preparationOnly = process.argv.includes('--preparation-only'), storageOnly = process.argv.includes('--storage-only');
@@ -32,7 +33,7 @@ const cultureCarouselVisualOnly = process.argv.includes('--culture-carousel-visu
 const cultureQualityOnly = process.argv.includes('--culture-quality-only');
 const cultureBadgesOnly = process.argv.includes('--culture-badges-only');
 const cultureCarouselOnly = cultureBadgesOnly || cultureQualityOnly || cultureCarouselVisualOnly || process.argv.includes('--culture-carousel-only');
-const reportName = sectionSignsOnly ? 'section-signs-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
+const reportName = returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
 const targetId = 'c0a00002-0000-4000-8000-000000000002', decoyId = 'c0a00001-0000-4000-8000-000000000001';
 const planEmployeeId = 'c0a00003-0000-4000-8000-000000000003';
 const supportCheckoutUrls = {
@@ -59,6 +60,7 @@ import{createKqCultureCycle}from'/src/lib/kanab-quest-culture-cycle';
 import{getKqBuddieCultivationProfile}from'/src/lib/kanab-quest-buddie-cultivation';
 import{createKqIncidentState,seedKqIncident}from'/src/lib/kanab-quest-incidents';
 import{publicKqIncidentRun}from'/src/lib/kanab-quest-incident-run';
+import{getKqVillageCultureActivity}from'/src/lib/kanab-quest-village-activity';
 import{getKqWarehouseRunSnapshot}from'/src/lib/kanab-quest-warehouse';
 window.__guideIds={steps:FARM_GUIDE_STEPS.map(step=>step.id),chapters:FARM_GUIDE_CHAPTERS.map(chapter=>chapter.id)};
 const scenario=new URLSearchParams(location.search).get('scenario')||'preparation';
@@ -101,10 +103,11 @@ if(scenario.startsWith('resume-care')){
  const state=production.game;
  const cultureCycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile(state.varietyCode),businessStartedAt:new Date(now).toISOString(),plantedAt:now-3600000});
  let incidentSimulation=createKqIncidentState(0);
- if(scenario!=='resume-care-calm'&&scenario!=='resume-care-fragile')incidentSimulation=seedKqIncident(incidentSimulation,{id:'resume-care-fixture',zoneId,day:0,cause:'MITES'});
+ if(!scenario.startsWith('resume-care-return')&&scenario!=='resume-care-calm'&&scenario!=='resume-care-fragile')incidentSimulation=seedKqIncident(incidentSimulation,{id:'resume-care-fixture',zoneId,day:0,cause:'MITES'});
  cultureCycle.stage='growth';
  cultureCycle.events[0]={...cultureCycle.events[0],status:'resolved',settledAt:new Date(now).toISOString()};
- const ready=scenario==='resume-care-ready';
+ const ready=scenario==='resume-care-ready'||scenario==='resume-care-return';
+ if(scenario==='resume-care-return-checking')cultureCycle.events[1]={...cultureCycle.events[1],status:'upcoming',opensAt:new Date(now-60000).toISOString()};
  if(ready)cultureCycle.events[1]={...cultureCycle.events[1],status:'available',opensAt:new Date(now-60000).toISOString(),openedAt:new Date(now-60000).toISOString()};
  production.game={...state,stageIndex:1,warehouse,cultureCycle,incidentVersion:1,incidentSimulation,care:{...state.care,vitality:scenario==='resume-care-fragile'?46:100}};
 }
@@ -148,6 +151,11 @@ if(${cultureRelayOnly}){
 }
 staffRaw.context.trimQueueVersion=2;staffRaw.context.trimLots=staffRaw.context.trimLots.map((lot,index)=>({...lot,totalGrams:360,completedGrams:0,createdAt:new Date(Date.parse(staffNow)-(2-index)*60000).toISOString()}));
 const lots=[{...baseStorage.lots[0],flowerId:decoyId,varietyName:'Cherry Abacus'},{...baseStorage.lots[0],flowerId:targetId,varietyName:'Cherry Abacus'}];
+if(scenario==='storage-return')for(const [index,lot] of lots.entries()){
+ const now=Date.parse(baseStorage.serverNow);
+ lot.flowerStatus='available';
+ lot.projection={...lot.projection,stage:'ready',progressPercent:100,readyAt:new Date(now-(index?1:2)*3600000).toISOString(),capacity:{...lot.projection.capacity,overflowUnits:0,overflowDeadlineAt:null}};
+}
 let trimEvidenceMode='known';
 const trimEvidence=(id,createdAt)=>trimEvidenceMode==='unknown'?undefined:trimEvidenceMode==='malformed'?{status:'ready',totalGrams:360,completedGrams:12}:createKqFlowerTrimReader(staffMode==='known'?staffRaw:null)(id,createdAt);
 if(${trimJourneyOnly}){
@@ -159,7 +167,7 @@ if(${trimJourneyOnly}){
   lot.projection.capacity={...lot.projection.capacity,totalUnits:3600,protectedUnits:3600,overflowUnits:0};
  }
 }
-const storageSnapshot=()=>({...baseStorage,...(${trimJourneyOnly}?{serverNow:staffRaw.serverNow}:{}),lots:storageScenario?lots.map(lot=>${trimJourneyOnly}?{...lot,trim:trimEvidence(lot.flowerId,lot.projection.harvestedAt)}:lot):[]});
+const storageSnapshot=()=>({...baseStorage,...(scenario.startsWith('resume-care-return')?{serverNow:new Date(production.clock).toISOString()}:{}),...(${trimJourneyOnly}?{serverNow:staffRaw.serverNow}:{}),lots:storageScenario?lots.map(lot=>${trimJourneyOnly}?{...lot,trim:trimEvidence(lot.flowerId,lot.projection.harvestedAt)}:lot):[]});
 const journeyFlowers=()=>lots.map(lot=>({id:lot.flowerId,runId:lot.flowerId,varietyCode:'HH2026-001',varietyName:lot.varietyName,quality:12,traits:[],combos:[],stats:{appearance:65,aroma:70,vigor:62,mastery:66,regularity:68,cannabinoids:71},rulesVersion:2,status:lot.flowerStatus,createdAt:lot.projection.harvestedAt,queuedAt:lot.flowerStatus==='queued'?staffNow:null,lockedAt:lot.flowerStatus==='locked'?staffNow:null,burnedAt:null,storage:lot.projection,trim:trimEvidence(lot.flowerId,lot.projection.harvestedAt)}));
 let storageMode='known',collectionMode='known',heritageMode='known',staffMode='known',storageDelay=0,allowPlay=false,actionMode='known',careMode=new URLSearchParams(location.search).get('careMode')??'known',careMutationMode='known';
 const deferred=[];window.__calls=[];window.__unexpected=[];
@@ -252,7 +260,14 @@ const request=async(input,init={})=>{
   if(storageMode==='malformed')return response({serverNow:baseStorage.serverNow,lots:null});
   const snapshot=storageSnapshot();return response(storageMode==='missing'?{...snapshot,lots:snapshot.lots.filter(lot=>lot.flowerId!==targetId)}:snapshot);
  }
+ if(scenario.startsWith('resume-care-return')&&method==='GET'&&path.endsWith('/runs')&&url.searchParams.has('resume')){
+  const result=projectSoloSession(await (await transport(input,init)).json());
+  return response({cultureActivity:getKqVillageCultureActivity(result.activeRuns,new Date(production.clock).toISOString())});
+ }
+ if(scenario.startsWith('resume-care-return')&&method==='GET'&&path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),activeRun:true,readyLotCount:0,trimFlowerCount:0,availableFlowerCount:0,curingFlowerCount:0});
+ if(scenario==='storage-return'&&method==='GET'&&path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),activeRun:false,readyLotCount:0,trimFlowerCount:2,availableFlowerCount:0,curingFlowerCount:0});
  if(path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),...(workdayScenario?{activeRun:false,readyLotCount:0,availableFlowerCount:0,curingFlowerCount:0,trimFlowerCount:0}:{}),...(workshopScenario?{cashCents:production.cashCents}:{}),routePlan:null,strength:null});
+ if(${trimJourneyOnly}&&method==='GET'&&path.endsWith('/lot-league'))return response({season:null,status:null,seasons:[],rows:[],lots:0,pending:0});
  if(${trimJourneyOnly}&&path.endsWith('/commerce')){
   const commerce=getKqOperationsCommerce(createKqOperationsLesson('market'));
   const model=commerce.rawLots[0];
@@ -386,10 +401,11 @@ function mockSupportRedirect(provider, contributionId) {
 let browser, page;
 await mkdir(output, { recursive: true }); await server.listen();
 origin = 'http://127.0.0.1:' + server.httpServer.address().port;
-if ((loic || prizeDelivery) && !preview) {
+if ((loic || prizeDelivery || returningVisit) && !preview) {
   try {
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
-    if (prizeDelivery) await (await import('./audit-arena-prize-delivery.mjs')).auditArenaPrizeDelivery({ origin, output, browser });
+    if (returningVisit) await (await import('./audit-returning-visit.mjs')).auditReturningVisit({ origin, output, browser, targetId, decoyId });
+    else if (prizeDelivery) await (await import('./audit-arena-prize-delivery.mjs')).auditArenaPrizeDelivery({ origin, output, browser });
     else if (loicCleaning) await (await import('./audit-loic-cleaning.mjs')).auditLoicCleaning({ origin, output, browser });
     else if (loicZoneChoice) await (await import('./audit-loic-journey.mjs')).auditLoicZoneChoice({ origin, output, browser });
     else await (await import('./audit-loic-journey.mjs')).auditLoicJourney({ origin, output, browser, welcomeOnly: loicWelcome });
