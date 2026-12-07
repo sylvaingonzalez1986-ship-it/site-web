@@ -30,7 +30,7 @@ beforeAll(async () => {
   }
   // Foreign-key fixtures use the production ID types and deletion rules.
   await db.exec(`
-    CREATE TABLE public.contest_entries(id text PRIMARY KEY, product_id text NOT NULL REFERENCES products(id) ON DELETE RESTRICT);
+    CREATE TABLE public.contest_entries(id text PRIMARY KEY, product_id text NOT NULL REFERENCES products(id) ON DELETE RESTRICT, producer_id text REFERENCES producers(id) ON DELETE SET NULL);
     CREATE TABLE public.contest_reviews(id uuid PRIMARY KEY,entry_id text NOT NULL REFERENCES contest_entries(id) ON DELETE CASCADE,customer_id uuid NOT NULL);
     CREATE TABLE public.contest_review_votes(review_id uuid NOT NULL REFERENCES contest_reviews(id) ON DELETE CASCADE,voter_customer_id uuid NOT NULL);
     CREATE TABLE public.contest_tester_points(review_id uuid REFERENCES contest_reviews(id) ON DELETE SET NULL);
@@ -137,9 +137,9 @@ describe("catalogue transactions against checkout", () => {
     expect(fresh.editable[0]?.stock_quantity).toBe(10);
   });
 
-  it("retains established contest deletion/refresh bookkeeping for an intentional removal", async () => {
+  it("refuses omissions and renames; withdraws and reinstates without erasing any history", async () => {
     await db.exec(`
-      INSERT INTO contest_entries VALUES ('entry','a-simple');
+      INSERT INTO contest_entries(id,product_id) VALUES ('entry','a-simple');
       INSERT INTO contest_reviews VALUES ('${review}','entry','${adult}');
       INSERT INTO contest_review_votes VALUES ('${review}','${voter}');
       INSERT INTO contest_tester_points VALUES ('${review}');
@@ -147,12 +147,28 @@ describe("catalogue transactions against checkout", () => {
       INSERT INTO kq_producer_reward_entries VALUES ('entry');
       INSERT INTO contest_profile_badges VALUES ('${adult}',NULL),('${adult}',now()),('${voter}',NULL);
     `);
+    await pay("existing-sale","a-simple",2);
     const old = await snapshot();
-    const result = await save(old,{products:old.editable.filter(({id})=>id!=="a-simple")});
-    expect(result.rows[0]?.affected.sort()).toEqual([adult,voter]);
-    expect((await db.query("SELECT id FROM products ORDER BY id")).rows).toEqual([{id:"b-variant"},{id:"sync-1"}]);
-    expect((await db.query("SELECT id FROM contest_entries")).rows).toHaveLength(0);
-    expect((await db.query("SELECT * FROM contest_profile_badges")).rows).toHaveLength(1);
+    const target = old.editable[0]!;
+    await expect(save(old,{products:old.editable.filter(({id})=>id!==target.id)})).rejects.toThrow("admin_store_product_removal_protected");
+    await expect(save(old,{products:[{...target,id:"renamed"}, ...old.editable.slice(1)]})).rejects.toThrow("admin_store_product_removal_protected");
+    expect((await snapshot()).stamp).toBe(old.stamp);
+    expect(target.stock_quantity).toBe(8);
+    await save(old,{products:[{...target,withdrawn_from_sale:true}, ...old.editable.slice(1)]});
+    const withdrawn = await snapshot();
+    expect(withdrawn.editable[0]).toMatchObject({id:"a-simple",stock_quantity:8,withdrawn_from_sale:true});
+    for (const [table, count] of Object.entries({contest_entries:1,contest_reviews:1,contest_review_votes:1,contest_tester_points:1,kq_notebook_flower_reward_grants:1,kq_producer_reward_entries:1,contest_profile_badges:3,orders:1,order_items:1})) {
+      expect((await db.query(`SELECT count(*)::int AS count FROM ${table}`)).rows).toEqual([{count}]);
+    }
+    await save(withdrawn,{products:[{...withdrawn.editable[0],withdrawn_from_sale:false}, ...withdrawn.editable.slice(1)]});
+    expect((await snapshot()).editable[0]).toMatchObject({id:"a-simple",stock_quantity:8,withdrawn_from_sale:false});
+  });
+
+  it("refuses to delete a producer linked to a persisted product", async () => {
+    await db.exec("INSERT INTO producers(id,name) VALUES ('farm','Ferme'); UPDATE products SET producer_id='farm' WHERE id='a-simple';");
+    const fresh = await snapshot();
+    await expect(save(fresh)).rejects.toThrow("admin_store_producer_removal_protected");
+    expect((await snapshot()).editable[0]).toMatchObject({producer_id:"farm"});
   });
 
   it("keeps the transaction entry point limited to service_role", async () => {

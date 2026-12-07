@@ -55,6 +55,7 @@ export type Product = {
   badge?: string;
   featuredInPopup?: boolean;
   bonusPoints?: number;
+  withdrawnFromSale?: boolean;
   trackStock?: boolean;
   stockQuantity?: number;
   variantLabel?: string;

@@ -140,6 +140,7 @@ export type ContestEntryTechnicalSheet = {
 };
 
 export type ContestLinkedProduct = {
+  isWithdrawnFromSale?: boolean;
   id: string;
   name: string;
   price: number;

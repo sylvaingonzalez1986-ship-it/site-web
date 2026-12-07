@@ -1,6 +1,9 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
+-- Existing rows remain on sale. No product, review or order is updated during installation.
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS withdrawn_from_sale boolean NOT NULL DEFAULT false;
+
 -- The catalogue save is all-or-nothing. The CMS row serializes admin saves;
 -- product locks use the same order as checkout inventory adjustments.
 CREATE OR REPLACE FUNCTION public.rpc_admin_save_store(
@@ -14,10 +17,6 @@ DECLARE
   v_store_stamp timestamptz;
   v_product record;
   v_product_count integer := 0;
-  v_removed_products text[];
-  v_removed_entries text[];
-  v_removed_reviews uuid[];
-  v_affected_customers uuid[];
 BEGIN
   IF p_expected_store IS NULL OR jsonb_typeof(p_expected_products) IS DISTINCT FROM 'object'
     OR jsonb_typeof(p_payload) IS DISTINCT FROM 'object'
@@ -43,6 +42,10 @@ BEGIN
     v_product_count := v_product_count + 1;
     IF v_product.updated_at IS DISTINCT FROM (p_expected_products->>v_product.id)::timestamptz THEN
       RAISE EXCEPTION 'admin_store_inventory_conflict';
+    END IF;
+    -- An omitted or renamed persisted product is never a request to delete it.
+    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(p_payload->'products') AS n WHERE n->>'id'=v_product.id) THEN
+      RAISE EXCEPTION 'admin_store_product_removal_protected';
     END IF;
   END LOOP;
   IF v_product_count <> (SELECT count(*) FROM jsonb_object_keys(p_expected_products)) THEN
@@ -75,12 +78,22 @@ BEGIN
         founded = EXCLUDED.founded,
         position = EXCLUDED.position;
 
+  -- Preserve the provenance of any product or tasting-entry history.
+  IF EXISTS (
+    SELECT 1 FROM public.producers p
+    WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(p_payload->'producers') AS n WHERE n->>'id'=p.id)
+      AND (EXISTS (SELECT 1 FROM public.products WHERE producer_id=p.id)
+        OR EXISTS (SELECT 1 FROM public.contest_entries WHERE producer_id=p.id))
+  ) THEN
+    RAISE EXCEPTION 'admin_store_producer_removal_protected';
+  END IF;
+
   DELETE FROM public.producers p WHERE NOT EXISTS (
     SELECT 1 FROM jsonb_array_elements(p_payload->'producers') AS n WHERE n->>'id' = p.id
   );
 
-  INSERT INTO public.products AS current_row (id, name, category, culture_type, price, vat_rate, original_price, promo_percent, is_pack, weight_grams, video_url, image, images, producer_id, analysis_pdf, description, badge, featured_in_popup, bonus_points, track_stock, stock_quantity, variant_label, variant_options, position)
-    SELECT n.id, n.name, n.category, n.culture_type, n.price, n.vat_rate, n.original_price, n.promo_percent, n.is_pack, n.weight_grams, n.video_url, n.image, n.images, n.producer_id, n.analysis_pdf, n.description, n.badge, n.featured_in_popup, n.bonus_points, n.track_stock, n.stock_quantity, n.variant_label, n.variant_options, n.position
+  INSERT INTO public.products AS current_row (id, name, category, culture_type, price, vat_rate, original_price, promo_percent, is_pack, weight_grams, video_url, image, images, producer_id, analysis_pdf, description, badge, featured_in_popup, bonus_points, track_stock, stock_quantity, variant_label, variant_options, withdrawn_from_sale, position)
+    SELECT n.id, n.name, n.category, n.culture_type, n.price, n.vat_rate, n.original_price, n.promo_percent, n.is_pack, n.weight_grams, n.video_url, n.image, n.images, n.producer_id, n.analysis_pdf, n.description, n.badge, n.featured_in_popup, n.bonus_points, n.track_stock, n.stock_quantity, n.variant_label, n.variant_options, coalesce(n.withdrawn_from_sale, false), n.position
     FROM jsonb_populate_recordset(NULL::public.products, p_payload->'products') AS n
     ORDER BY n.id
   ON CONFLICT (id) DO UPDATE SET
@@ -106,38 +119,9 @@ BEGIN
         stock_quantity = EXCLUDED.stock_quantity,
         variant_label = EXCLUDED.variant_label,
         variant_options = EXCLUDED.variant_options,
+        withdrawn_from_sale = EXCLUDED.withdrawn_from_sale,
         position = EXCLUDED.position
   WHERE current_row.id NOT LIKE 'printful-p-%' AND lower(btrim(current_row.source)) <> 'printful';
-
-  -- Preserve the existing explicit product-deletion semantics, including linked
-  -- review history and unclaimed badge recalculation, inside the same commit.
-  SELECT coalesce(array_agg(p.id), '{}'::text[]) INTO v_removed_products
-  FROM public.products p
-  WHERE p.id NOT LIKE 'printful-p-%' AND lower(btrim(p.source)) <> 'printful'
-    AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(p_payload->'products') AS n WHERE n->>'id' = p.id);
-
-  PERFORM e.id FROM public.contest_entries e
-    WHERE e.product_id = ANY(v_removed_products) ORDER BY e.id FOR UPDATE;
-  PERFORM r.id FROM public.contest_reviews r
-    WHERE r.entry_id IN (SELECT e.id FROM public.contest_entries e WHERE e.product_id = ANY(v_removed_products))
-    ORDER BY r.id FOR UPDATE;
-
-  SELECT coalesce(array_agg(e.id), '{}'::text[]) INTO v_removed_entries
-  FROM public.contest_entries e WHERE e.product_id = ANY(v_removed_products);
-  SELECT coalesce(array_agg(r.id), '{}'::uuid[]) INTO v_removed_reviews
-  FROM public.contest_reviews r WHERE r.entry_id = ANY(v_removed_entries);
-  SELECT coalesce(array_agg(customer_id), '{}'::uuid[]) INTO v_affected_customers FROM (
-    SELECT customer_id FROM public.contest_reviews WHERE id = ANY(v_removed_reviews)
-    UNION
-    SELECT voter_customer_id FROM public.contest_review_votes WHERE review_id = ANY(v_removed_reviews)
-  ) AS affected;
-
-  DELETE FROM public.kq_notebook_flower_reward_grants WHERE entry_id = ANY(v_removed_entries);
-  DELETE FROM public.kq_producer_reward_entries WHERE entry_id = ANY(v_removed_entries);
-  DELETE FROM public.contest_tester_points WHERE review_id = ANY(v_removed_reviews);
-  DELETE FROM public.contest_profile_badges WHERE customer_id = ANY(v_affected_customers) AND reward_claimed_at IS NULL;
-  DELETE FROM public.contest_entries WHERE id = ANY(v_removed_entries);
-  DELETE FROM public.products WHERE id = ANY(v_removed_products);
 
   DELETE FROM public.pack_components WHERE pack_id <> '';
   INSERT INTO public.pack_components (pack_id, product_id, qty)
@@ -180,11 +164,13 @@ BEGIN
         application = EXCLUDED.application,
         blog = EXCLUDED.blog;
 
-  RETURN v_affected_customers;
+  RETURN '{}'::uuid[];
 END;
 $$;
 
 REVOKE ALL ON FUNCTION public.rpc_admin_save_store(timestamptz, jsonb, jsonb)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_save_store(timestamptz, jsonb, jsonb) TO service_role;
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;

@@ -104,6 +104,12 @@ export async function PUT(request: Request) {
     return NextResponse.json(saved);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Payload invalide.";
+    if (message.includes("admin_store_product_removal_protected")) {
+      return NextResponse.json({ code: "product_removal_protected", error: "Rien n’a été enregistré. Une fiche produit enregistrée ne peut pas être supprimée ou renommée : utilise « Retirer de la vente » pour conserver son historique." }, { status: 409 });
+    }
+    if (message.includes("admin_store_producer_removal_protected")) {
+      return NextResponse.json({ code: "producer_removal_protected", error: "Rien n’a été enregistré. Ce producteur est lié à des produits ou à des dégustations et doit être conservé." }, { status: 409 });
+    }
     if (/admin_store_(revision|inventory)_conflict/.test(message)) {
       return NextResponse.json({ code: "stale_store", error: ADMIN_STORE_STALE_MESSAGE }, { status: 409 });
     }

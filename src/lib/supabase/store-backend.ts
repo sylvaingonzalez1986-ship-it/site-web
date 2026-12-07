@@ -16,7 +16,7 @@ import { normalizeExternalUrl } from "@/lib/external-url";
 import { PRODUCT_IMAGE_MAX_COUNT } from "@/lib/product-image-policy";
 import { sanitizePublicProductCopy } from "@/lib/regulated-product-copy";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
-import { resolveContestSeason, syncContestBadgeRewardsForCustomer, syncContestEntriesForShopFlowers } from "@/lib/supabase/contest-backend";
+import { resolveContestSeason, syncContestEntriesForShopFlowers } from "@/lib/supabase/contest-backend";
 import { readSupabaseQuery } from "@/lib/supabase/read-query";
 import { sanitizeOrderVatRate } from "@/lib/tax";
 import { sanitizeDisplayText, sanitizeNestedText } from "@/lib/text-encoding-repair";
@@ -94,6 +94,7 @@ const PRODUCT_COLUMNS = [
   "description",
   "badge",
   "featured_in_popup",
+  "withdrawn_from_sale",
   "bonus_points",
   "track_stock",
   "stock_quantity",
@@ -701,6 +702,7 @@ function mapProductRow(
     description: sanitizeDisplayText(row.description),
     badge: toOptionalString(sanitizeDisplayText(row.badge)),
     featuredInPopup: toBoolean(row.featured_in_popup, false),
+    ...(row.withdrawn_from_sale === true ? { withdrawnFromSale: true } : {}),
     bonusPoints: toNonNegativeIntegerOrUndefined(row.bonus_points),
     trackStock: toBoolean(row.track_stock, false),
     stockQuantity,
@@ -1047,6 +1049,7 @@ export async function writeStoreToSupabase(nextStore: CmsStore, expected: AdminS
       description: sanitizeDisplayText(product.description),
       badge: toOptionalString(sanitizeDisplayText(product.badge ?? "")) ?? null,
       featured_in_popup: product.featuredInPopup === true,
+      withdrawn_from_sale: product.withdrawnFromSale === true,
       bonus_points: toNonNegativeIntegerOrUndefined(product.bonusPoints) ?? null,
       track_stock: product.trackStock === true,
       stock_quantity: stockQuantity,
@@ -1129,10 +1132,6 @@ export async function writeStoreToSupabase(nextStore: CmsStore, expected: AdminS
   // committed write as lost if a subsequent refresh fails.
   let adminSaveWarning: string | undefined;
   try {
-    const affectedCustomers = Array.isArray(result.data) ? result.data : [];
-    for (const customerId of affectedCustomers) {
-      if (typeof customerId === "string") await syncContestBadgeRewardsForCustomer(customerId);
-    }
     await syncContestEntriesForShopFlowers(await resolveContestSeason());
   } catch (error) {
     console.error("Erreur synchronisation concours après sauvegarde:", error);
@@ -1198,8 +1197,12 @@ export async function readPublicStoreFromSupabase(): Promise<PublicStoreResponse
     packProductIdsByPackId.set(packId, list);
   }
 
-  const products = (productsResult.data ?? []).map((row) =>
+  const mappedProducts = (productsResult.data ?? []).map((row) =>
     sanitizePublicProductCopy(mapProductRow(toObject(row), packProductIdsByPackId)),
+  );
+  const withdrawnIds = new Set(mappedProducts.filter((product) => product.withdrawnFromSale).map((product) => product.id));
+  const products = mappedProducts.filter((product) =>
+    !product.withdrawnFromSale && !product.packProductIds?.some((id) => withdrawnIds.has(id)),
   );
 
   const producers = (producersResult.data ?? []).map((row) => mapProducerRow(toObject(row)));

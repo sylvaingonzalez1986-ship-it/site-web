@@ -76,6 +76,16 @@ describe("admin store write safeguards", () => {
     expect(mocks.after).not.toHaveBeenCalled();
   });
 
+  it.each(["product", "producer"])("explains a protected %s without reporting a stale view", async (kind) => {
+    mocks.writeStore.mockRejectedValue(new Error(`[supabase:save admin store] admin_store_${kind}_removal_protected`));
+    const response = await PUT(new Request("http://localhost/api/admin/store", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(store),
+    }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({code:`${kind}_removal_protected`,error:expect.stringContaining("Rien n’a été enregistré")});
+    expect(mocks.after).not.toHaveBeenCalled();
+  });
+
   it("preserves orders and schedules public page notification after a valid save", async () => {
     const response = await PUT(new Request("http://localhost/api/admin/store", {
       method: "PUT", headers: { "Content-Type": "application/json" },

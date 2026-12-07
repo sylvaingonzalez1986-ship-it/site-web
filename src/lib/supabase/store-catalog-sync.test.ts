@@ -12,7 +12,7 @@ vi.mock("./admin", async () => {
 vi.mock("./contest-backend", () => ({
   syncContestBadgeRewardsForCustomer: vi.fn(), resolveContestSeason: mocks.resolve, syncContestEntriesForShopFlowers: mocks.sync,
 }));
-import { writeStoreToSupabase } from "./store-backend";
+import { readPublicStoreFromSupabase, writeStoreToSupabase } from "./store-backend";
 
 const revision = { store:"2026-12-07T08:00:00+00:00", products:{} };
 const season = { id: "season", isActive: true, isArchived: false };
@@ -44,6 +44,15 @@ describe("shop save synchronizes Arena flowers", () => {
     });
     await writeStoreToSupabase(store(),revision);
     expect(mocks.sync).toHaveBeenCalledExactlyOnceWith(season);
+  });
+
+  it("retains a withdrawn product for admins but excludes it from public checkout and catalogue reads", async () => {
+    const draft = store();
+    Object.assign(draft.products[0]!, { withdrawnFromSale: true, trackStock: true, stockQuantity: 3 });
+    expect((await writeStoreToSupabase(draft,revision)).products).toEqual([
+      expect.objectContaining({id:"indoor-new", withdrawnFromSale:true, stockQuantity:3}),
+    ]);
+    expect((await readPublicStoreFromSupabase()).products).toEqual([]);
   });
 
   it("reports a synchronization warning without claiming the committed write failed", async () => {

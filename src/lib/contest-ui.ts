@@ -75,7 +75,7 @@ export function formatContestDate(value: string): string {
 }
 
 export function getContestProductHref(product?: ContestLinkedProduct | null): string | null {
-  if (!product?.id || !product.category) {
+  if (!product?.id || !product.category || product.isWithdrawnFromSale) {
     return null;
   }
 

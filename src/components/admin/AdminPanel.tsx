@@ -964,9 +964,25 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
 
   const removeProduct = (index: number) => {
     setDraft((current) => {
+      const row = current.products[index];
+      if (!row || Object.hasOwn(current.adminRevision?.products ?? {}, row.id)) return current;
       const next = current.products.filter((_, i) => i !== index);
       return { ...current, products: next };
     });
+  };
+
+  const renderProductSaleControls = (product: Product, index: number) => {
+    const saved = Object.hasOwn(draft.adminRevision?.products ?? {}, product.id);
+    return (
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        {saved && <span className="text-sm text-charcoal">{product.withdrawnFromSale ? "Retiré de la vente" : "En vente"}</span>}
+        <button type="button" className="btn-cartoon btn-secondary"
+          onClick={() => saved ? updateProduct(index, "withdrawnFromSale", !product.withdrawnFromSale) : removeProduct(index)}>
+          {saved ? (product.withdrawnFromSale ? "Remettre en vente" : "Retirer de la vente") : "Supprimer le brouillon"}
+        </button>
+        {saved && <p className="basis-full text-xs text-charcoal">Le changement s’applique après sauvegarde. Le stock, les commandes et les avis sont conservés.</p>}
+      </div>
+    );
   };
 
   const addProduct = () => {
@@ -1483,6 +1499,10 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
       return;
     }
 
+    if (draft.products.some((product) => product.producerId === producer.id)) {
+      setStatus("Ce producteur a des fiches liées. Retire les produits de la vente sans supprimer leur historique.");
+      return;
+    }
     const shouldDelete = window.confirm(
       `Supprimer le producteur \"${producer.name}\" ?`,
     );
@@ -2309,6 +2329,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                       <input
                         className="h-10 border-2 border-[#1a1a1a] px-2 text-sm"
                         value={product.id}
+                        disabled={Object.hasOwn(draft.adminRevision?.products ?? {}, product.id)}
                         onChange={(e) => updateProduct(index, "id", e.target.value)}
                         placeholder="id"
                       />
@@ -2479,15 +2500,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                     onChange={(e) => updateProduct(index, "description", e.target.value)}
                     placeholder="description"
                   />
-                  <div className="mt-3 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => removeProduct(index)}
-                      className="btn-cartoon btn-primary"
-                    >
-                      Supprimer
-                    </button>
-                  </div>
+                  {renderProductSaleControls(product, index)}
                 </article>
               ))}
             </div>
@@ -2786,7 +2799,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                           onClick={() => removeProducer(selectedProducerIndex)}
                           className="btn-cartoon btn-primary h-10"
                         >
-                          Supprimer producteur (+ ses produits)
+                          Supprimer le producteur
                         </button>
                       </div>
                     </article>
@@ -2817,6 +2830,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                                 <input
                                   className="h-10 border-2 border-[#1a1a1a] px-2 text-sm"
                                   value={product.id}
+                                  disabled={Object.hasOwn(draft.adminRevision?.products ?? {}, product.id)}
                                   onChange={(e) => updateProduct(index, "id", e.target.value)}
                                   placeholder="id"
                                 />
@@ -2989,15 +3003,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                               onChange={(e) => updateProduct(index, "description", e.target.value)}
                               placeholder="description"
                             />
-                            <div className="mt-3 flex justify-end">
-                              <button
-                                type="button"
-                                onClick={() => removeProduct(index)}
-                                className="btn-cartoon btn-primary"
-                              >
-                                Supprimer
-                              </button>
-                            </div>
+                            {renderProductSaleControls(product, index)}
                           </article>
                         ))}
                       </div>
