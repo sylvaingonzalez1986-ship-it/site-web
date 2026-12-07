@@ -5,6 +5,7 @@ import type { KqSocialHistoryEntry, KqSocialSnapshot } from "../kanab-quest-soci
 import type { KqFilReaction } from "../kq-social-unified";
 import { canRetryKqFilPost } from "../kq-fil-retry";
 import { buildKqFilReactionInput } from "../kq-social-fil-context";
+import { focusFor } from "../kq-social-beta/focus.mjs";
 import { pilotReply, strongModel } from "../kq-social-beta/dialogue.mjs";
 import { neighbors } from "../kq-social-beta/dist/neighbors.mjs";
 
@@ -47,16 +48,29 @@ export async function generateKqFilReaction(userId: string, snapshot: KqSocialSn
   if (ticket.error) return "unavailable";
   if (!manualRetry && !ticket.data) return "already";
 
-  const quota = await hitRateLimit({ key: "kq-social-beta-daily", windowSeconds: 86400, maxHits: 16 });
-  if (!quota.allowed) return "quota";
+  const reserveGeneration = () => hitRateLimit({ key: "kq-social-beta-daily", windowSeconds: 86400, maxHits: 16 });
+  if (!(await reserveGeneration()).allowed) return "quota";
 
-  const response = await pilotReply(input, {
+  // The maximum is still 16 generations in 24h. Each actual second editorial pass
+  // uses one of those slots, under the same reservation for the original post.
+  const deadline = AbortSignal.timeout(22_000);
+  const transport = {
     reserve: async () => true, chosenModel: strongModel,
     send: (endpoint: string, body: unknown, options: { signal: AbortSignal }) => fetch("https://api.openai.com/v1" + endpoint, {
       method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" },
-      signal: options.signal, redirect: "error", cache: "no-store", body: JSON.stringify(body),
+      signal: AbortSignal.any([deadline, options.signal]), redirect: "error", cache: "no-store", body: JSON.stringify(body),
     }),
-  });
+  };
+  let response = await pilotReply(input, transport);
+  if (response.kind === "silent" && entry.action === "publish" && typeof input.post === "string" && !deadline.aborted) {
+    const focus = focusFor(input.post);
+    const angle = focus.metaOnly ? undefined : focus.topic?.angle ?? input.editorialAngle;
+    // Retry an identifiable topic only; no retry on service errors, replies, or vague/internal posts.
+    if (angle && (await reserveGeneration()).allowed && !deadline.aborted) {
+      response = await pilotReply({ ...input, recoveryAngle: angle, allowQuestion: false }, transport);
+      console.info("[kq-social-fil] second editorial pass", response.kind);
+    }
+  }
   if (response.kind !== "reply" || !("text" in response) || typeof response.text !== "string") {
     // Never log post text, provider response text, keys, or the player's identity.
     console.info("[kq-social-fil] generation", response.kind);
