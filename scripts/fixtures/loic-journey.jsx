@@ -8,6 +8,7 @@ import { proposeFirstWarehousePlan } from '/src/lib/kanab-quest-warehouse-first-
 import { sylvainStorageKey } from '/src/lib/kanab-quest-sylvain-guide';
 import { KQ_STARTING_CASH_CENTS } from '/src/lib/kanab-quest-equipment';
 import { createReleveCultureTransport } from '/src/lib/kanab-quest-releve-culture';
+import { createKqCultureCycle } from '/src/lib/kanab-quest-culture-cycle';
 import { createKqReleveProduction } from '/src/lib/kanab-quest-releve-production';
 import { createKqStaffState, projectKqStaffSnapshot } from '/src/lib/kanab-quest-staff';
 import { getKqWarehouseInputPack, KQ_WAREHOUSE_PREPARATION_CATALOG } from '/src/lib/kanab-quest-warehouse-preparations';
@@ -43,6 +44,15 @@ const request = createReleveCultureTransport({
   setState: next => { farm = next; sessionStorage.setItem(key, JSON.stringify(next)); },
 });
 const api = { calls: [], rejectNextSave: false, read: () => structuredClone(farm) };
+api.addFirstCycle = () => {
+  const plantedAt = Date.parse(farm.game.startedAt);
+  farm.game.cultureCycle = createKqCultureCycle({
+    profile: getKqBuddieCultivationProfile(farm.game.varietyCode, 2),
+    businessStartedAt: startedAt, plantedAt, accelerated: true,
+  });
+  sessionStorage.setItem(key, JSON.stringify(farm));
+  return farm.game.campaign.leaderRunId;
+};
 window.loicFixture = api;
 const original = window.fetch.bind(window);
 if (welcome) installPlacardCardShopFixture(KQ_ACTIVE_CARDS, getKqBuddieCultivationProfile);

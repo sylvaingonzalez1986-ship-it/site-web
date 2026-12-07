@@ -211,10 +211,16 @@ async function journey(browser, origin, target, viewport, welcome) {
     const price = Number(await page.$eval('[data-warehouse-plan-payable-cents]', node => node.dataset.warehousePlanPayableCents));
     assert.equal(price, 91_935, 'Le devis payable en euros correspond au plan de départ');
     const cashAfterInstallation = baseline.production.cashCents - price;
+    const priceDetails = '[data-warehouse-plan-quote-details]';
+    assert.equal(await page.$eval(priceDetails, element => element.open), false);
+    await wait('[aria-label="Charges du premier cycle"]');
+    await capture('devis-synthese');
+    await act(priceDetails + ' > summary');
     for (const [name, cents] of Object.entries({ 'cash-after': cashAfterInstallation, 'operating-cost': 9_080, analysis: 4_500, 'cash-after-reserve': cashAfterInstallation - 9_080 - 4_500 })) {
       const value = await wait(`[data-warehouse-plan-quote] [data-warehouse-plan-${name}-cents="${cents}"]`);
       await value.dispose();
     }
+    await act(priceDetails + ' > summary');
     assert.equal((await guideState(page)).completed.includes('install'), false, 'Le brouillon valide le montage');
     await capture('devis');
     await checkpoint('Devis avant paiement');
@@ -449,6 +455,27 @@ async function journey(browser, origin, target, viewport, welcome) {
     await act(`${book} ${control('resume')}`, !hasTouch);
     await wait(`${guide}[data-mode=active]`);
     await checkpoint('Carnet depuis le menu et reprise volontaire');
+    phase = 'vérifier le même lot et la même échéance après rechargement';
+    const timedRunId = await page.evaluate(() => window.loicFixture.addFirstCycle());
+    await page.goto(`${origin}/arene/placard?view=game&run=${encodeURIComponent(timedRunId)}`, { waitUntil: 'domcontentloaded' });
+    const firstSownNext = '[data-first-sown-next="waiting"]';
+    await wait(firstSownNext + ' time');
+    const readNext = () => page.$eval(firstSownNext, node => ({
+      runId: node.closest('[data-culture-run]').dataset.cultureRun,
+      next: node.querySelector('time').dateTime,
+      text: node.textContent,
+      count: document.querySelectorAll('[data-first-sown-next], [data-culture-dice-waiting]').length,
+    }));
+    const firstNext = await readNext();
+    assert.equal(firstNext.runId, timedRunId);
+    assert.equal(firstNext.count, 1);
+    assert.match(firstNext.text, /Campagne semée.*Prochain lancer.*heure de Paris/);
+    await capture('echeance-apres-semis');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await wait(firstSownNext + ' time');
+    assert.deepEqual(await readNext(), firstNext);
+    assert(!(await fixtureState(page)).calls.some(call => call.method === 'POST' && call.path.endsWith('/runs')), 'Un rechargement ne doit pas ressemer');
+    await checkpoint('Même lot et même échéance après rechargement');
     assert.deepEqual(pageErrors, []);
     return { width, height, touch: hasTouch, firstDraftGestures, checkpoints, welcomePack, installationCostCents: price,
       cashAfterInstallationCents: installed.production.cashCents, calls: (await fixtureState(page)).calls, progress: await guideState(page) };

@@ -19,6 +19,7 @@ import { getKqBuddieSelectionContext, KqBuddieCultivationStats } from "./KqBuddi
 import { KqCultureTimeline, formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqDiceWaiting, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
 import { formatKqFarmDate, getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { KQ_PLAYER_DAILY_HOURS } from "@/lib/kanab-quest-player-work";
+import { measureKqGameMilestone } from "@/lib/kq-first-session-measurement";
 import { KqCultureRunHeader } from "./KqCultureRunHeader";
 import type { KqBuddieAssignmentSnapshot } from "@/lib/kanab-quest-buddie-assignment";
 import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
@@ -2124,7 +2125,7 @@ function KqGameSession({
       setRemoteAction("start");
       setRemoteNotice("");
       try {
-        const input = {
+        const input: Parameters<typeof startKqRemoteRun>[0] = {
           buddieCode: preparationBuddie,
           deckCodes: [...selectedCards],
           cultureTokens: 0,
@@ -2166,6 +2167,7 @@ function KqGameSession({
         setPendingStart(false);
         setSetupOpen(false);
         if (isPlayerMode) {
+          if (!practiceSession && !result.replayed && (input.zoneId || input.campaign)) measureKqGameMilestone("jeu_semis_confirme", result.runId);
           consumePreparation(result.runId);
           clearKqZoneStartRequestKey((isolatedStorage?.session ?? window.sessionStorage), requestScope);
           onOpenRun?.({ campaign: !!result.state.campaign, runId: result.state.campaign?.leaderRunId ?? result.runId, zoneId: launchZone });
@@ -3388,6 +3390,12 @@ function KqGameSession({
   const hasFollowupSummary = Boolean(zoneFollowup && followup && zoneHealth && !treatment);
   const visibleClue = hasFollowupSummary && followup?.action === "Examiner" ? getKqCultureVisibleClue(state.incidentView) : null;
   const showRunVariety = Boolean(cycleView) || (state.campaign?.members.length ?? 1) === 1;
+  const firstSownNext = confirmedGuideRun && cycleView && state.stageIndex === 0 && state.phase === "prepare"
+    && !state.cultureDead && state.history.length === 0 && !treatment && !focusCare
+    && !state.incidentView?.observations.some(observation => observation.stage !== "controlled")
+    ? diceWaiting ? { kind: "waiting" as const, ...diceWaiting }
+      : cycleDecisionAvailable && currentEvent?.status === "available" ? { kind: "ready" as const } : null
+    : null;
 
   return (
     <main data-culture-run={state.campaign?.leaderRunId ?? remoteRunId ?? initialRunId} data-culture-campaign={state.campaign?.id} data-culture-zone={zoneContext?.id} data-culture-phase={state.phase} data-culture-stage={state.stageIndex} data-culture-variety={state.varietyCode} ref={gameViewportRef} className={styles.page} data-view-mode={viewMode} data-player-mode={playerPresentation || undefined} data-playable-lesson={Boolean(tutorial) || undefined} data-culture-play data-choosing-pbi={!!treatment || undefined}
@@ -3408,6 +3416,17 @@ function KqGameSession({
         pressure={state.pressure}
         onReset={!isPlayerMode ? reset : undefined}
       />
+
+      {firstSownNext && <aside className={styles.firstSownNext} data-first-sown-next={firstSownNext.kind}
+        data-sylvain-target={firstSownNext.kind === "ready" || !firstSownNext.checking ? "next" : undefined} tabIndex={-1}
+        aria-label="Prochaine étape après le semis">
+        <strong>{state.campaign ? "Campagne semée" : "Lot semé"}</strong>
+        {firstSownNext.kind === "waiting" ? <p>{firstSownNext.checking
+          ? "L’heure prévue est passée. Le jeu doit encore confirmer l’ouverture des dés. Heure prévue : "
+          : "Prochain lancer : "}<time dateTime={firstSownNext.opensAt}>{firstSownNext.date}</time> (heure de Paris).</p>
+          : <p>Les dés sont disponibles. Tu peux examiner la situation avant de lancer.</p>}
+        {firstSownNext.kind === "ready" && <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={openDiceScene}>Voir les dés</button>}
+      </aside>}
 
       {zoneFollowup && followup && zoneHealth && <section className={`${styles.cultureSheet} ${styles.zoneFollowup}`} data-culture-followup data-culture-at-a-glance data-tone={followup.tone}
         aria-labelledby={`${followupId}-heading`} hidden={Boolean(treatment)}>
@@ -3434,10 +3453,10 @@ function KqGameSession({
             {visibleClue && <p data-culture-first-clue>{visibleClue}</p>}
           </div>
         )}
-        {diceWaiting ? <div className={styles.zoneFollowupDate} data-culture-dice-waiting>
+        {diceWaiting && !firstSownNext ? <div className={styles.zoneFollowupDate} data-culture-dice-waiting>
           <strong>{diceWaiting.checking ? "Ouverture des dés à confirmer" : diceWaiting.delay ? `Prochain lancer dans ${diceWaiting.delay}` : "Prochain lancer prévu"}</strong>
           <small>{diceWaiting.stage} · <time dateTime={diceWaiting.opensAt}>{diceWaiting.date}</time> (heure de Paris){diceWaiting.checking ? "" : " · temps réel"}</small>
-        </div> : cycleSceneOpen && cycleDecisionAvailable ? <p className={styles.zoneFollowupDate}>Prochaine action : les dés sont disponibles.</p> : null}
+        </div> : !firstSownNext && cycleSceneOpen && cycleDecisionAvailable ? <p className={styles.zoneFollowupDate}>Prochaine action : les dés sont disponibles.</p> : null}
         <div id={followupId} data-culture-options tabIndex={-1} hidden={!followupOpen} inert={!followupOpen}>
           <KqCultureCarePanel compact presentation="followup" active={followupOpen && !treatment} state={state} request={remoteRequest}
             storage={careStorage} runId={remoteRunId} disabled={actionHintsBusy} onStateChange={setState} onBusyChange={setCareBusy}
@@ -3469,8 +3488,8 @@ function KqGameSession({
 
       {!cycleSceneOpen && <section className={styles.cycleWaiting} data-culture-waiting tabIndex={-1}>
         <div>
-          {!(hasFollowupSummary && diceWaiting) && <KqChapterHeading title={cycleDrying ? "Séchage en cours" : cycleHarvestReady ? "Récolte à organiser" : cycleDecisionAvailable ? "Dés disponibles" : diceWaiting ? diceWaiting.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles" : "Préparer la suite"} compact />}
-          {diceWaiting && !hasFollowupSummary && <div data-culture-dice-waiting>
+          {!firstSownNext && !(hasFollowupSummary && diceWaiting) && <KqChapterHeading title={cycleDrying ? "Séchage en cours" : cycleHarvestReady ? "Récolte à organiser" : cycleDecisionAvailable ? "Dés disponibles" : diceWaiting ? diceWaiting.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles" : "Préparer la suite"} compact />}
+          {diceWaiting && !firstSownNext && !hasFollowupSummary && <div data-culture-dice-waiting>
             <p>{diceWaiting.checking
               ? "L’heure prévue est passée. Le jeu doit encore confirmer que les dés sont disponibles."
               : "Il faut laisser passer du temps réel avant de pouvoir lancer les dés."}</p>
@@ -3484,7 +3503,7 @@ function KqGameSession({
             valueLabel={`${cultureWork.playerRemainingHours.toLocaleString("fr-FR")} h restantes`} tone="teal" />}
           {cycleHarvestReady ? <p>Le lot peut être récolté. Vérifie la place au séchoir avant de lancer.</p> : null}
           <div className={styles.cycleActions}>
-            {cycleDecisionAvailable && <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={openDiceScene}>Ouvrir les dés</button>}
+            {cycleDecisionAvailable && !firstSownNext && <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={openDiceScene}>Ouvrir les dés</button>}
             {cycleHarvestReady && <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused || remoteAction !== null} onClick={() => void applyGameAction("advance")}>Lancer la récolte</button>}
             {cycleView?.stage === "harvest" || cycleView?.stage === "maturation"
               ? <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("postHarvest")}>Séchoir et capacités</button>

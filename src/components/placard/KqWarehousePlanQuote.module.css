@@ -57,3 +57,9 @@
   .compact { padding: 0; }
   .heading h3 { font-size: 24px; }
 }
+
+.firstReserve { min-width: 0; padding: 8px 10px; background: #e8eee1; border-left: 3px solid #087c6c; }
+.firstReserve .reserve { gap: 5px; border-top: 0; padding-top: 4px; font-size: 13px; }
+.firstReserve .reserve > div { flex-wrap: nowrap; gap: 8px; }
+.firstReserve .reserve dd { flex-shrink: 0; }
+.firstReserve .shortfall { margin-top: 8px; }

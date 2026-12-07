@@ -1359,3 +1359,8 @@ dialog.verdictDialog[data-sowing-confirmation] { background: transparent; }
   .sowingIdentity { margin-block-end: .4rem; }
   .sowingCard { flex-basis: 31px; block-size: 45px; }
 }
+
+.firstSownNext { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid #087c6c; background: #edf2e4; color: #172923; min-width: 0; }
+.firstSownNext p { margin: 2px 0; }
+.firstSownNext > button { margin-top: 6px; min-height: 44px; }
+.firstSownNext:focus-visible { outline: 2px solid #087c6c; outline-offset: 3px; }

@@ -15,6 +15,7 @@ import { navigateAfterOverlays } from "@/lib/overlay-history";
 import { readWarehouseDraft, writeWarehouseDraft, warehouseDraftStorage, type WarehouseDraft } from "@/lib/warehouse-draft";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqWarehouseDepartment, getKqWarehouseShopTarget, type KqWarehouseDepartment } from "@/lib/kanab-quest-warehouse-shop-target";
+import { measureKqGameMilestone } from "@/lib/kq-first-session-measurement";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { KQ_WAREHOUSE_CATALOG, getKqWarehouseDevice, type KqWarehouseDevice } from "@/lib/kanab-quest-warehouse-catalog";
 import { getKqWarehouseAirCoverage, getKqWarehouseAirPlacements, type KqWarehouseAirMount, type KqWarehouseAirPlacement } from "@/lib/kanab-quest-warehouse-air";
@@ -532,6 +533,9 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
         if (directPreparation && !snapshot.state.zones.some(zone => zone.id !== reservation?.zoneId && isKqWarehouseZoneOperational(zone))
           && result.state.zones.some((zone: KqWarehouseZone) => zone.id !== result.productionReservation?.zoneId && isKqWarehouseZoneOperational(zone))) {
           setFirstInstallationRevision(result.revision);
+          if (firstPurchase && result.receipt?.requestKey === attempt.key && result.receipt?.replayed === false) {
+            measureKqGameMilestone("jeu_premier_plan_confirme", attempt.key);
+          }
         }
         saveOutcomeRef.current = "idle"; setSaveOutcome("idle");
         setNotice((quote.totalCostCents > 0 ? `Aménagement installé. ${formatKqCash(payable)} prélevés${creditUsed ? ` et ${formatKqCash(creditUsed)} de crédit de reprise utilisés` : ""}.` : "Plan enregistré sans prélèvement.") + (affectsNextCycle ? " Bonus au prochain cycle." : ""));

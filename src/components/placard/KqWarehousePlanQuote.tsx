@@ -38,27 +38,30 @@ export function KqWarehousePlanQuote({ previousState, draftState, quote, cashCen
   return <section className={`${styles.sheet} ${compact ? styles.compact : ""}`} aria-label={firstPurchase ? "Liste d’achats du premier plan" : "Devis du plan"} data-warehouse-plan-quote>
     <div className={styles.heading}><h3>{firstPurchase ? "Tes achats pour démarrer" : "Devis du plan"}</h3><p>{firstPurchase ? "Pour semer : une zone équipée. Pour la récolte : un filet et des bocaux. Rien n’est payé avant ta confirmation." : changes.zoneChanges.length > 0 ? `${changes.zoneChanges.length} zone${changes.zoneChanges.length > 1 ? "s concernées" : " concernée"} · toutes les modifications non enregistrées.` : "Toutes les modifications non enregistrées."}</p></div>
     {addingAirlock && <p className={styles.note}>Sas d’entretien à installer à la porte sud · pose comprise.</p>}
-    {firstPurchase && purchaseList}
-    {firstPurchase && quote && <dl className={styles.invoice} aria-label="Frais de préparation et de pose">
-      <div><dt>Préparation des zones</dt><dd>{formatKqCash(quote.preparationCostCents)}</dd></div>
-      <div><dt>Pose du matériel</dt><dd>{formatKqCash(quote.installationCostCents)}</dd></div>
-    </dl>}
     <dl className={styles.payment}>
-      {firstPurchase && <div><dt>Trésorerie disponible</dt><dd>{formatKqCash(cashCents)}</dd></div>}
       <div className={styles.payable}><dt>À payer maintenant</dt><dd data-warehouse-plan-payable-cents={payment.payableCents ?? undefined}>{payment.payableCents === null ? "À calculer" : formatKqCash(payment.payableCents)}</dd></div>
-      <div><dt>En caisse après travaux</dt><dd data-warehouse-plan-cash-after-cents={payment.cashAfterCents ?? undefined}>{payment.cashAfterCents === null ? payment.shortfallCents ? "Fonds insuffisants" : "À calculer" : formatKqCash(payment.cashAfterCents)}</dd></div>
+      <div><dt>{firstPurchase ? "Il te restera en caisse" : "En caisse après travaux"}</dt><dd data-warehouse-plan-cash-after-cents={payment.cashAfterCents ?? undefined}>{payment.cashAfterCents === null ? payment.shortfallCents ? "Fonds insuffisants" : "À calculer" : formatKqCash(payment.cashAfterCents)}</dd></div>
     </dl>
     {!!payment.shortfallCents && <p className={styles.shortfall} role="status" data-warehouse-plan-shortfall-cents={payment.shortfallCents}>Il manque <strong>{formatKqCash(payment.shortfallCents)}</strong>. Trésorerie disponible : {formatKqCash(cashCents)}.</p>}
     {!quote && <p className={styles.note}>Le montant sera disponible dès que le plan sera valide.</p>}
     {!!payment.creditUsedCents && <p className={styles.note}>{formatKqCash(payment.creditUsedCents)} de crédit de reprise déjà déduits.</p>}
-    {quote && cultureBudget && cultureBudget.lotCount > 0 && <dl className={styles.reserve} aria-label="Budget du prochain cycle">
+    {firstPurchase && quote && cultureBudget && cultureBudget.lotCount > 0 && <div className={styles.firstReserve}>
+      <strong>Plus tard · charges estimées du premier cycle</strong>
+      <dl className={styles.reserve} aria-label="Charges du premier cycle">
+        <div><dt>Fournitures · sous 5 jours réels après le semis</dt><dd>{formatKqCash(cultureBudget.consumablesCostCents)}</dd></div>
+        <div><dt>Électricité · à la récolte ou à la perte de la culture</dt><dd>{formatKqCash(cultureBudget.energyCostCents)}</dd></div>
+        <div><dt>Analyse si un lot est récolté · sous 5 jours réels</dt><dd data-warehouse-plan-analysis-cents={cultureBudget.analysisCents}>{formatKqCash(cultureBudget.analysisCents)}</dd></div>
+        <div className={styles.total}><dt>À garder pour ces charges</dt><dd>{formatKqCash(cultureBudget.reserveCents)}</dd></div>
+      </dl>
+      {payment.cashAfterCents !== null && payment.cashAfterCents < cultureBudget.reserveCents && <p className={styles.shortfall}>Après l’achat, il te manquera <strong>{formatKqCash(cultureBudget.reserveCents - payment.cashAfterCents)}</strong> pour couvrir toutes ces charges.</p>}
+    </div>}
+    {!firstPurchase && quote && cultureBudget && cultureBudget.lotCount > 0 && <dl className={styles.reserve} aria-label="Budget du prochain cycle">
       <div><dt>Énergie et fournitures</dt><dd data-warehouse-plan-operating-cost-cents={cultureBudget.committedCents}>{formatKqCash(cultureBudget.committedCents)}</dd></div>
       <div><dt>{cultureBudget.lotCount === 1 ? "Analyse éventuelle à la récolte" : "Analyses éventuelles à la récolte"}{cultureBudget.lotCount > 1 && <small>{cultureBudget.lotCount} × {formatKqCash(KQ_LAB_ANALYSIS_CENTS)} par lot</small>}</dt><dd data-warehouse-plan-analysis-cents={cultureBudget.analysisCents}>{formatKqCash(cultureBudget.analysisCents)}</dd></div>
-      {firstPurchase && <div><dt>À garder pour le premier cycle</dt><dd>{formatKqCash(cultureBudget.reserveCents)}</dd></div>}
       {payment.cashAfterCents !== null && <div className={styles.total}><dt>Disponible après réserve complète</dt><dd data-warehouse-plan-cash-after-reserve-cents={payment.cashAfterCents - cultureBudget.reserveCents}>{formatKqCash(payment.cashAfterCents - cultureBudget.reserveCents)}</dd></div>}
     </dl>}
     <details className={styles.details} data-warehouse-plan-quote-details data-warehouse-quote-details>
-      <summary>Modifications et détail du prix</summary>
+      <summary>{firstPurchase ? "Voir le matériel et le détail du prix" : "Modifications et détail du prix"}</summary>
       <div className={styles.detailBody}>
         {changes.zoneChanges.length > 0 && <ul className={styles.changes} aria-label="Zones concernées">{changes.zoneChanges.map(change => <li key={change.id} data-warehouse-plan-zone-change={change.id} data-change-status={change.status}>
           <div><strong>{change.label} · {change.kind}</strong><span>{statusLabels[change.status]}</span></div>
@@ -76,7 +79,12 @@ export function KqWarehousePlanQuote({ previousState, draftState, quote, cashCen
             <div className={styles.total}><dt>Total des modifications</dt><dd data-warehouse-plan-total-cents={quote.totalCostCents}>{formatKqCash(quote.totalCostCents)}</dd></div>
             {!!payment.creditUsedCents && <div><dt>Crédit de reprise</dt><dd data-warehouse-plan-credit-cents={payment.creditUsedCents}>− {formatKqCash(payment.creditUsedCents)}</dd></div>}
           </dl>
-          {!firstPurchase && purchaseList}
+          {purchaseList}
+          {firstPurchase && <dl className={styles.invoice}>
+            <div><dt>Trésorerie avant achat</dt><dd>{formatKqCash(cashCents)}</dd></div>
+            {cultureBudget && cultureBudget.lotCount > 0 && <div><dt>Énergie et fournitures</dt><dd data-warehouse-plan-operating-cost-cents={cultureBudget.committedCents}>{formatKqCash(cultureBudget.committedCents)}</dd></div>}
+            {cultureBudget && cultureBudget.lotCount > 0 && payment.cashAfterCents !== null && <div><dt>Disponible après réserve complète</dt><dd data-warehouse-plan-cash-after-reserve-cents={payment.cashAfterCents - cultureBudget.reserveCents}>{formatKqCash(payment.cashAfterCents - cultureBudget.reserveCents)}</dd></div>}
+          </dl>}
           <p className={styles.note}>La réserve de matériel est réutilisée avant tout achat.</p>
           {cultureBudget && cultureBudget.lotCount > 0 && <><dl className={styles.invoice}>
             <div><dt>Électricité <small>Facturée à la récolte ou si la culture meurt.</small></dt><dd>{formatKqCash(cultureBudget.energyCostCents)}</dd></div>

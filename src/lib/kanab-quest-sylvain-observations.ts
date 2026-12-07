@@ -88,7 +88,7 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
   if (officialRun || find("[data-sylvain-preparation=ready]")) achieved.push("prepare");
   if (find("[data-launch-supplies] details[open][data-sylvain-supplies-ready=true]")) achieved.push("supplies");
   if (officialRun) achieved.push("launch");
-  if (find("[data-warehouse-production][data-sylvain-run], [data-sylvain-run] [data-culture-work-status][data-work-source]")) achieved.push("next");
+  if (find('[data-warehouse-production][data-sylvain-run], [data-sylvain-run] [data-culture-work-status][data-work-source], [data-sylvain-run] [data-first-sown-next][data-sylvain-target="next"]')) achieved.push("next");
   if (installedZones > 1) achieved.push("zones");
 
   if (find("[data-warehouse-sylvain-loading]")) hints.warehouse = "L’entrepôt s’ouvre. Attends l’affichage du plan enregistré et du pilotage.";

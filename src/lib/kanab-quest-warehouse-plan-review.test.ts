@@ -28,7 +28,7 @@ describe("warehouse plan review", () => {
     expect(payment.cashAfterCents! - budget.reserveCents).toBe(-5515);
   });
 
-  it("shows paid essential purchases before confirmation and leaves enough for a full first cycle", () => {
+  it("prioritises payable cash and later bills while preserving the itemised first plan", () => {
     const empty = createKqWarehouseEmpty();
     const draft = proposeFirstWarehousePlan(empty)!;
     const quote = getKqWarehouseQuote(draft, empty);
@@ -42,10 +42,14 @@ describe("warehouse plan review", () => {
       previousState: empty, draftState: draft, quote, cashCents, migrationCreditCents: 0, cultureBudget, firstPurchase: true,
     }));
     expect(html).toContain("Tes achats pour démarrer");
-    expect(html).toContain("À garder pour le premier cycle");
+    expect(html).toContain("À garder pour ces charges");
+    expect(html).toContain("Fournitures · sous 5 jours réels après le semis");
+    expect(html).toContain("Électricité · à la récolte ou à la perte de la culture");
+    expect(html.indexOf("À payer maintenant")).toBeLessThan(html.indexOf("Il te restera en caisse"));
+    expect(html.indexOf('aria-label="Charges du premier cycle"')).toBeLessThan(html.indexOf("<details"));
     expect(html).toContain('data-warehouse-plan-cash-after-reserve-cents="94485"');
     for (const purchase of quote.purchases) expect(html).toContain(purchase.device.name);
-    expect(html.indexOf("Matériel à acheter")).toBeLessThan(html.indexOf("<details"));
+    expect(html.indexOf("Matériel à acheter")).toBeGreaterThan(html.indexOf("<details"));
     expect(html.match(/Matériel à acheter/g)).toHaveLength(1);
   });
 
