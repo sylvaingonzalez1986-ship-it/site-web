@@ -262,7 +262,8 @@ export function applyKqCareProduct(state: KqGameState, code: string, target?: Kq
   // Every square is recorded in applications. Keep one journal entry for the
   // pass so a large room cannot evict the current stage's observation.
   if (state.care.applications.some(item => item.productCode === code && item.stageIndex === stageIndex)) return { ...state, care };
-  return { ...state, care: appendEvent(care, { stageIndex, kind: "intervention", message: `${product.name} : intervention engagée, bilan à la prochaine validation.`, vitalityDelta: 0, terpenesDelta: 0, productCode: code }) };
+  return { ...state, care: appendEvent(care, { stageIndex, kind: "intervention", message: state.incidentVersion === 1 ? `${product.name} : intervention engagée ; résultat dans le suivi du foyer.`
+    : `${product.name} : intervention engagée, bilan à la prochaine validation.`, vitalityDelta: 0, terpenesDelta: 0, productCode: code }) };
 }
 export function canPerformKqBasicCare(state: KqGameState) {
   const access = canIntervene(state);
@@ -335,7 +336,7 @@ export function resolveKqCareStage(state: KqGameState, situation: KqSituation, o
   const inputNotes = new Set<string>();
   for (const intervention of active) {
     const product = getKqCareProduct(intervention.productCode)!;
-    if (product.kind !== "input" || product.targetedCare || lot) continue;
+    if (product.kind !== "input" || product.targetedCare || lot || state.incidentVersion === 1) continue;
     if (investigation && (product.code === "CARE-ORGANIC-FEED" || product.code === "CARE-IRON")
       && care.problems.some(p => p.code === "SALTS" && (!intervention.target || focusPlants.get(p.code)?.some(plant => sameKqCareSector(plant, intervention.target))))) continue;
     const matches = care.problems.filter(problem => {

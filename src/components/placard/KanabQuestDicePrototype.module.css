@@ -1367,3 +1367,5 @@ dialog.verdictDialog[data-sowing-confirmation] { background: transparent; }
 
 .restartBudget{display:grid;gap:.22rem;padding:.65rem .75rem;margin:.5rem 0;border-inline-start:3px solid #19796d;background:#19796d0d;color:#172923;overflow-wrap:anywhere}
 .restartBudget small{font-size:.82rem;line-height:1.35}
+.roomTreatment [data-care-drag-product="true"] { cursor: grab; padding: .3rem .6rem; border: 2px solid transparent; border-image: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.roomTreatment [data-care-drag-product="true"]:active { cursor: grabbing; }

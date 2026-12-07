@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   advanceKqIncidents as advance, createKqIncidentState as create,
   getKqIncidentZoneImpact as impact, inspectKqIncident as view, isKqIncidentState, KQ_INCIDENT_BALANCE,
-  queueKqIncidentIntervention as apply, seedKqIncident as seed,
+  queueKqIncidentIntervention as apply, queueKqUnfocusedIntervention, seedKqIncident as seed,
   type KqIncidentCause, type KqIncidentState,
 } from "./kanab-quest-incidents";
 
@@ -106,6 +106,21 @@ describe("interventions et conséquences", () => {
     expect(evaluated.interventions[0].effect).toBe("unmatched");
     expect(evaluated.incidents).toStrictEqual(untreated.incidents);
     expect(apply(evaluated, treatment)).toBe(evaluated);
+  });
+
+  it("enregistre un geste sur une case sans foyer, sans traiter un incident apparu entre-temps", () => {
+    const empty = create(14);
+    const command = {id:"same-charge",target:{zoneId:"east",x:0,y:0},action:"CARE-PHYTOSEIULUS"};
+    const paid = queueKqUnfocusedIntervention(empty, command);
+    expect(paid.unfocusedInterventions?.[0]).toMatchObject({ day:14,dueDay:16,effect:"pending" });
+    expect(queueKqUnfocusedIntervention(paid, command)).toBe(paid);
+    const grow = (s: KqIncidentState) => advance(seed(advance(s,15,edges),
+      {id:"new-arrival",zoneId:"east",cause:"MITES",day:15}),17,edges);
+    const done = grow(paid);
+    expect(done.unfocusedInterventions?.[0].effect).toBe("unmatched");
+    expect(done.incidents).toEqual(grow(empty).incidents);
+    expect(isKqIncidentState(JSON.parse(JSON.stringify(paid)))).toBe(true);
+    expect(isKqIncidentState(JSON.parse(JSON.stringify(done)))).toBe(true);
   });
 
   it("le dé ne supprime pas le délai et n’annule jamais les pertes irréversibles", () => {

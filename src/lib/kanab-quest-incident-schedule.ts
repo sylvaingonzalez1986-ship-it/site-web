@@ -1,10 +1,18 @@
-import { advanceKqIncidents, createKqIncidentState, seedKqIncident,
+import { advanceKqIncidents, createKqIncidentState, isKqIncidentPest, isKqIncidentTransmissible, kqIncidentProtectionBlocks, seedKqIncident,
   type KqIncidentCause, type KqIncidentExposureEdge, type KqIncidentState } from "./kanab-quest-incidents";
 import { getKqLivingIncidentZone } from "./kanab-quest-incident-run";
 import { doesKqWarehouseAirCrossWall } from "./kanab-quest-warehouse-air";
+import { getKqWarehousePreparationEffects } from "./kanab-quest-warehouse-preparations";
 import type { KqGameState } from "./kanab-quest-game";
 
-const candidates: readonly KqIncidentCause[] = ["MITES", "THRIPS", "APHIDS", "NITROGEN", "MAGNESIUM", "IRON", "MILDEW", "CALCIUM"];
+// Keep the original eight slots stable. Only newly seeded runs opt into the
+// wider deck; no existing save changes its privately scheduled cause.
+const legacyCandidates: readonly KqIncidentCause[] = ["MITES", "THRIPS", "APHIDS", "NITROGEN", "MAGNESIUM", "IRON", "MILDEW", "CALCIUM"];
+export const KQ_LIVE_INCIDENT_CAUSES: readonly KqIncidentCause[] = [
+  ...legacyCandidates, "PHOSPHORUS", "POTASSIUM", "ROOTS", "HEAT",
+];
+// SALTS and VIRUS remain historic/pure fixtures until dialled rinse and
+// shared-tool traffic are explicit actions in the living simulation.
 
 export type KqLiveIncidentRun = { id: string; updatedAt: string; plantedDay: number; state: KqGameState; simulation: KqIncidentState };
 type SceneZone = NonNullable<ReturnType<typeof getKqLivingIncidentZone>>;
@@ -16,6 +24,9 @@ export function kqIncidentNear(a: SceneZone, b: SceneZone) {
 
 export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: number) {
   const ready = runs.filter(r => r.plantedDay <= day);
+  // Supabase row order is not authority for which source wins a shared target.
+  // Sort processing only: callers still get the same order as their snapshot.
+  const ordered = [...ready].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   if (!ready.length) return [];
   const cursor = Math.min(...ready.map(r => r.simulation.day));
   if (cursor >= day) return [];
@@ -23,45 +34,65 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
   combined.lastGeneratedId = Math.max(...ready.map(r => r.simulation.lastGeneratedId));
   const injected = new Set<string>();
   const inject = (at: number) => {
-    for (const r of ready) {
+    for (const r of ordered) {
       if (injected.has(r.id) || r.simulation.day > at) continue;
       injected.add(r.id);
       combined = { ...combined, incidents: [...combined.incidents, ...r.simulation.incidents],
-        interventions: [...combined.interventions, ...r.simulation.interventions] };
+        interventions: [...combined.interventions, ...r.simulation.interventions],
+        ...(r.simulation.unfocusedInterventions ? { unfocusedInterventions: [
+          ...(combined.unfocusedInterventions ?? []), ...r.simulation.unfocusedInterventions,
+        ] } : {}),
+      };
     }
   };
   inject(cursor);
   for (let next = cursor + 1; next <= day; next++) {
     // At most the installed plan's active beds owned by this player. No links
     // are inferred across different accounts, shared water or historic saves.
-    const zones = ready.filter(r => injected.has(r.id) && r.plantedDay < next).flatMap(r => {
+    const zones = ordered.filter(r => injected.has(r.id) && r.plantedDay < next).flatMap(r => {
       const zone = getKqLivingIncidentZone(r.state);
-      return zone ? [{ zone, partitions: r.state.warehouse?.sourceState.partitions ?? [] }] : [];
+      return zone ? [{ zone, partitions: r.state.warehouse?.sourceState.partitions ?? [],
+        protection: r.simulation.extendedSchedule ? {
+          pest: getKqWarehousePreparationEffects(zone.width * zone.height, r.state.warehousePreparations?.[zone.id]).preventionPercent,
+          disease: getKqWarehousePreparationEffects(zone.width * zone.height, r.state.warehousePreparations?.[zone.id], false).preventionPercent,
+        } : undefined,
+      }] : [];
     });
     const center = (z: SceneZone) => ({ x: z.x + Math.floor(z.width / 2), y: z.y + Math.floor(z.height / 2) });
     const edges: KqIncidentExposureEdge[] = zones.flatMap(a => zones
       .filter(b => a.zone.id !== b.zone.id && kqIncidentNear(a.zone, b.zone)
         && ![...a.partitions, ...b.partitions].some(wall => doesKqWarehouseAirCrossWall(center(a.zone), center(b.zone), wall)))
-      .flatMap(b => ([{ from: a.zone.id, to: b.zone.id, route: "nearby" as const },
-        { from: a.zone.id, to: b.zone.id, route: "air" as const }])));
+      .flatMap(b => ([{ from: a.zone.id, to: b.zone.id, route: "nearby" as const, targetProtection: b.protection },
+        { from: a.zone.id, to: b.zone.id, route: "air" as const, targetProtection: b.protection }])));
     combined = advanceKqIncidents(combined, next, edges);
     inject(next);
-    for (const r of ready) {
+    for (const r of ordered) {
       const zone = getKqLivingIncidentZone(r.state);
       const age = next - r.plantedDay;
       const draw = r.simulation.seedKey;
       if (!zone || draw === undefined || age !== 2 + draw % 4 || draw % 5 === 0) continue;
       if (combined.incidents.some(i => i.zoneId === zone.id && i.pressure > 0)) continue;
+      const candidates = r.simulation.extendedSchedule ? KQ_LIVE_INCIDENT_CAUSES : legacyCandidates;
       const cause = candidates[Math.floor(draw / 7) % candidates.length];
       const id = r.id + "-" + next;
+      if (r.simulation.extendedSchedule && isKqIncidentTransmissible(cause)) {
+        const { preventionPercent } = getKqWarehousePreparationEffects(zone.width * zone.height,
+          r.state.warehousePreparations?.[zone.id], isKqIncidentPest(cause));
+        if (kqIncidentProtectionBlocks(preventionPercent, "arrival", draw, r.id, next)) continue;
+      }
       combined = seedKqIncident(combined, { id, zoneId: zone.id, cause, day: next });
     }
   }
+  const { unfocusedInterventions, ...settled } = combined;
   return ready.map(r => {
     const zone = getKqLivingIncidentZone(r.state)?.id;
     const incidents = combined.incidents.filter(i => i.zoneId === zone);
     const ids = new Set(incidents.map(i => i.id));
-    return { id: r.id, updatedAt: r.updatedAt, simulation: { ...combined, ...(r.simulation.seedKey !== undefined ? { seedKey: r.simulation.seedKey } : {}),
+    const sectorReceipts = unfocusedInterventions?.filter(i => i.target.zoneId === zone) ?? [];
+    return { id: r.id, updatedAt: r.updatedAt, simulation: { ...settled,
+      ...(sectorReceipts.length ? { unfocusedInterventions: sectorReceipts } : {}),
+      ...(r.simulation.seedKey !== undefined ? { seedKey: r.simulation.seedKey } : {}),
+      ...(r.simulation.extendedSchedule ? { extendedSchedule: true as const } : {}),
       ...(day - r.simulation.day > 1 ? { recapFrom: r.simulation.day } : {}), incidents,
       interventions: combined.interventions.filter(i => ids.has(i.incidentId)) } };
   });

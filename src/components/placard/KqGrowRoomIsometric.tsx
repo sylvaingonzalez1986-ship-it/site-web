@@ -1,6 +1,7 @@
 "use client";
 import { lazy, Suspense, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { BrushCleaning, Camera, Check, ChevronDown, Droplets, Focus, Minus, Pause, Play, Plus, Siren } from "lucide-react";
+import type { KqCareSector } from "@/lib/kanab-quest-care-spatial";
 import type { ChanvrierAvatarProfile } from "@/lib/arena-chanvrier";
 import type { KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { getBuddieArtwork } from "@/lib/buddie-artwork";
@@ -52,11 +53,11 @@ function CareProgress({ start, end, observedAt }: { start: number; end: number; 
   return <progress aria-label="Avancement de l’intervention" value={value} max={100} />;
 }
 
-export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, event, motion, visible, reducedMotion, onKey, affectedPlants, pbiTargeting, warehouseEditor, paused, onTogglePause }: {
+export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, event, motion, visible, reducedMotion, onKey, affectedPlants, observedSectors, pbiTargeting, warehouseEditor, paused, onTogglePause }: {
   plan: KqWarehouseState; zones: readonly KqGrowRoomZone[]; selected: string | null; onSelect: (index: number) => void;
   profile?: ChanvrierAvatarProfile | null; event?: KqGrowRoomEvent | null; motion: boolean; visible: boolean; reducedMotion: boolean;
   onKey: (event: KeyboardEvent<HTMLButtonElement>, index: number) => void;
-  affectedPlants?: readonly KqAffectedPlant[]; pbiTargeting?: KqPbiTargeting | null;
+  affectedPlants?: readonly KqAffectedPlant[]; observedSectors?: readonly KqCareSector[]; pbiTargeting?: KqPbiTargeting | null;
   warehouseEditor?: KqGrowRoomWarehouseEditor;
   paused?: boolean; onTogglePause?: () => void;
 }) {
@@ -574,7 +575,9 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
       data-warehouse-overview={warehouseEditor?.managing === false || undefined} data-care-map={careScene ? "" : undefined}
       tabIndex={0} role="group" aria-label={warehouseEditor?.airTarget || warehouseEditor?.stationTarget || warehouseEditor?.handlingTarget
         ? "Emplacement de l’équipement. Toucher une case ou utiliser les flèches puis Entrée. Échap annule."
-        : pbiTargeting ? "Cases à traiter. Toucher une case hachurée pour y appliquer le produit, ou utiliser la liste Case à traiter."
+        : pbiTargeting ? pbiTargeting.requireConfirmation
+          ? "Cases à traiter. Toucher une case hachurée pour vérifier la cible, ou utiliser la liste Case à traiter."
+          : "Cases à traiter. Toucher une case hachurée pour y appliquer le produit, ou utiliser la liste Case à traiter."
           : editor.managing ? "Plan de l’entrepôt. Survoler une case pour la repérer. Sur écran tactile, toucher la même case deux fois pour afficher ses actions. Au clavier, utiliser les boutons et les listes."
           : "Vue de l’entrepôt. Toucher un poste pour le sélectionner. Pincer pour agrandir. Au clavier, utiliser plus, moins et les flèches."}
       data-warehouse-map={warehouseEditor ? "" : undefined} data-warehouse-iso-map={warehouseEditor ? "" : undefined}
@@ -754,7 +757,7 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
           <circle r={12}/><path d="M-5 5 5-5 M0-5h5v5 M-5 0v5h5" />
         </g>}
         <KqGrowRoomCareOverlay layout={layout} zones={zones} camera={camera} scale={scale} {...size} flat={renderMode !== "webgl"}
-          affected={affectedPlants} eligible={pbiTargeting?.eligible} deposit={deposit} depositKind={receipt?.gesture === "pbi" ? "pbi" : "input"}
+          affected={affectedPlants} observations={observedSectors} eligible={pbiTargeting?.eligible} deposit={deposit} depositKind={receipt?.gesture === "pbi" ? "pbi" : "input"}
           pending={receipt && !deposit ? receipt.target : undefined}/>
         {broom && !cleaning && <g data-grow-static-gesture="sweep" className={styles.deposit} transform={`translate(${broom.x} ${broom.y})`}>
           <path d="m-8-3 15-22" stroke="#412f27" strokeWidth="4" strokeLinecap="round"/>

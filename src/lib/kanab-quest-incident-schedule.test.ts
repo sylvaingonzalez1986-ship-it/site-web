@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { getKqHarvestBreakdown, advanceKqStage, startKqGame, getKqRunProjection } from "./kanab-quest-game";
-import { publicKqIncidentRun, kqIncidentSector } from "./kanab-quest-incident-run";
-import { kqSettledIncidentRuns, type KqLiveIncidentRun } from "./kanab-quest-incident-schedule";
-import { createKqIncidentState, seedKqIncident, queueKqIncidentIntervention } from "./kanab-quest-incidents";
+import { getKqHarvestBreakdown, advanceKqStage, startKqGame, getKqRunProjection, resolveKqStage, rollKqDice } from "./kanab-quest-game";
+import { publicKqIncidentRun, kqDay, kqIncidentSector } from "./kanab-quest-incident-run";
+import { KQ_LIVE_INCIDENT_CAUSES, kqSettledIncidentRuns, type KqLiveIncidentRun } from "./kanab-quest-incident-schedule";
+import { bindKqIncidentDecisionRoll, createKqIncidentState, getKqIncidentZoneImpact, seedKqIncident, queueKqIncidentIntervention, queueKqUnfocusedIntervention } from "./kanab-quest-incidents";
 import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot } from "./kanab-quest-warehouse";
 import { encodeKqSave, parseKqGameSave } from "./kanab-quest-persistence";
+import { getKqCannabinoidReport, getKqTerpeneReport } from "./kanab-quest-care";
+import { getKqBuddieCultivationProfile } from "./kanab-quest-buddie-cultivation";
 import { isKqRunSector } from "./kanab-quest-care-spatial";
 
 function fixture(blocked = false) {
@@ -41,6 +43,19 @@ describe("incidents des cultures indépendantes", () => {
     plain[1] = { ...plain[1], plantedDay: 6, simulation: createKqIncidentState(6) };
     expect(slices(plain, 6).map(r => r.simulation.incidents.length)).toEqual([1, 0, 0]);
   });
+  it("restitue le résultat d’une case vide uniquement dans sa culture", () => {
+    const runs = fixture();
+    const b=runs[1];
+    const target={zoneId:"B",x:0,y:0};
+    b.simulation=queueKqUnfocusedIntervention(b.simulation,{id:"empty-cell",target,action:"CARE-PHYTOSEIULUS"});
+    const recover = (index: number, day: number) => publicKqIncidentRun({
+      ...runs[index].state, incidentSimulation:slices(runs,day)[index].simulation,
+    }).incidentView;
+    expect(recover(1,2)?.pendingSectors).toEqual([target]);
+    expect(recover(1,3)?.recent).toEqual([{day:1,dueDay:3,status:"unmatched",sector:target}]);
+    expect(recover(1,3)?.pendingSectors).toEqual([]);
+    expect(recover(0,3)?.recent).toEqual([]);
+  });
   it("ne transmet jamais la cause, sa source ou la simulation brute au joueur", () => {
     const runs = fixture();
     const updated = { ...runs[1].state, incidentSimulation: slices(runs, 6)[1].simulation };
@@ -53,34 +68,114 @@ describe("incidents des cultures indépendantes", () => {
     expect(isKqRunSector(updated, cell)).toBe(true);
     expect(parseKqGameSave(encodeKqSave(updated))?.incidentSimulation).toEqual(updated.incidentSimulation);
   });
-  it("la récolte utilise le rendement définitif une seule fois et conserve sa note après relecture", () => {
+  it("conserve l’âge existant au changement d’horloge, puis tourne trois fois plus vite", () => {
+    const origin = "2026-12-01T00:00:00Z";
+    const cutover = Date.parse("2026-12-02T00:00:00Z");
+    expect(kqDay(origin, cutover, cutover)).toBe(kqDay(origin, cutover));
+    expect(kqDay(origin, cutover + 80 * 60_000 - 1, cutover)).toBe(7);
+    expect(kqDay(origin, cutover + 80 * 60_000, cutover)).toBe(8);
+    expect(kqDay(origin, cutover + 4 * 3_600_000, cutover)).toBe(10);
+    expect(kqDay(origin, cutover + 4 * 3_600_000)).toBe(8);
+  });
+  it("conserve les tirages des anciennes parties et couvre douze causes pour les nouveaux semis", () => {
+    const [base] = fixture();
+    const simulated = (draw: number, extended: boolean) => {
+      const simulation = { ...createKqIncidentState(1), seedKey: draw, ...(extended ? {extendedSchedule: true as const} : {}) };
+      return slices([{...base, simulation}], 6)[0].simulation;
+    };
+    const seeded = Array.from({length: 84}, (_, draw) => simulated(draw, true));
+    expect(new Set(seeded.flatMap(s => s.incidents.map(i => i.cause)))).toEqual(new Set(KQ_LIVE_INCIDENT_CAUSES));
+    expect(simulated(56, false).incidents[0].cause).toBe("MITES");
+    expect(simulated(56, true).incidents[0].cause).toBe("PHOSPHORUS");
+    expect(simulated(56, true).extendedSchedule).toBe(true);
+  });
+  it("garde les mêmes reçus si la base renvoie les cultures dans un autre ordre", () => {
+    const [a,b,c] = fixture();
+    c.simulation = seedKqIncident(c.simulation,{ id:"c1", zoneId:"C", cause:"MITES", day:1 });
+    const serialize = (runs: KqLiveIncidentRun[]) => slices(runs, 6).sort((x,y)=>x.id.localeCompare(y.id));
+    expect(serialize([a,b,c])).toEqual(serialize([c,b,a]));
+    expect(serialize([a,b,c])[1].simulation.incidents).toHaveLength(1);
+  });
+  it("une prévention installée influence la propagation sans déplacer les cultures", () => {
     const runs = fixture();
-    const compare = (wait: number) => {
-      const firstSlice = wait > 1 ? slices(runs, wait)[0].simulation : runs[0].simulation;
-      const treated = queueKqIncidentIntervention(firstSlice, {
-        id: "dose", incidentId: "a1", action: "CARE-PHYTOSEIULUS", roll: "critical",
-      });
-      const fromCare = (wait > 1 ? slices(runs, wait) : runs).map((r, i) => ({
+    const b = runs[1];
+    // Use the real preparation ledger. A screened entrance plus routine checks
+    // produces 87.5% protection for this fixture; the deterministic draw chooses a blocked attempt.
+    b.simulation = { ...b.simulation, extendedSchedule:true };
+    b.state = { ...b.state, warehousePreparations: { B: {
+      used: { "WAREHOUSE-PBI":3, "WAREHOUSE-MAINTENANCE":2 }, vacuum:true, mop:true, hygieneM2:1, irrigatedM2:0,
+      entranceAirlock:true,
+    } } };
+    expect(slices(runs, 5)[1].simulation.incidents).toEqual([]);
+    b.simulation = { ...b.simulation, extendedSchedule:undefined };
+    expect(slices(runs, 5)[1].simulation.incidents).toHaveLength(1);
+  });
+  it("ne reporte jamais le dé d’une autre opération; un effet non arrivé est figé au passage au séchoir", () => {
+    const [run] = fixture();
+    const queued = queueKqIncidentIntervention(run.simulation, {id:"test-dose", incidentId:"a1", action:"CARE-PHYTOSEIULUS", decisionStage:4});
+    expect(bindKqIncidentDecisionRoll(queued,3,"critical")).toBe(queued);
+    const rolled = bindKqIncidentDecisionRoll(queued,4,"fragile");
+    expect(bindKqIncidentDecisionRoll(rolled,4,"critical")).toBe(rolled);
+    expect(rolled.interventions[0].roll).toBe("fragile");
+    let prepared = run.state;
+    for (let stage = 0; stage <= 4; stage++) {
+      prepared = resolveKqStage(rollKqDice(prepared));
+      if (stage < 4) prepared = advanceKqStage(prepared);
+    }
+    prepared = { ...prepared, incidentSimulation:rolled };
+    expect(publicKqIncidentRun(prepared).incidentView?.observations[0].effectDueDay).toBe(3);
+    const dried = advanceKqStage(prepared);
+    expect(dried.stageIndex).toBe(5);
+    expect(dried.incidentSimulation?.interventions[0].effect).toBe("cut_short");
+    const view = publicKqIncidentRun(dried).incidentView;
+    expect(view?.recent[0]).toMatchObject({ day:1,dueDay:3,status:"cut_short",sector:{zoneId:"A",x:0,y:0} });
+    expect(view?.pendingSectors).toEqual([]);
+    expect(parseKqGameSave(encodeKqSave(dried))?.incidentSimulation).toEqual(dried.incidentSimulation);
+  });
+  it("compare les quatre décisions au même jour, puis vérifie la récolte persistée", () => {
+    const runs = fixture();
+    const compare = (label: string, wait: number, action?: string) => {
+      const atDecision = wait > 1 ? slices(runs, wait) : runs;
+      const treated = action ? queueKqIncidentIntervention(atDecision[0].simulation, {
+        id: "dose", incidentId: "a1", action, roll: "critical",
+      }) : atDecision[0].simulation;
+      const fromCare = atDecision.map((r, i) => ({
         ...runs[i], simulation: i === 0 ? treated : r.simulation,
       }));
       const base = fromCare[0];
       const atHarvest = slices(fromCare, 9);
       const last = atHarvest[0].simulation;
-      const state = { ...base.state, incidentSimulation: last, stageIndex: 5, phase: "resolved" as const, quality: 20 };
+      const state = { ...base.state, incidentSimulation: last, stageIndex: 5, phase: "resolved" as const, quality: 20,
+        cultivationProfile: getKqBuddieCultivationProfile(base.state.varietyCode, 2) };
       const estimate = getKqRunProjection(state);
       const done = advanceKqStage(state);
       const breakdown = getKqHarvestBreakdown(publicKqIncidentRun(done));
       expect(breakdown.finalHarvestGrams).toBe(estimate.harvestGrams);
       expect(breakdown.finalQuality).toBe(estimate.projectedQuality);
-      return { ...breakdown, zones: atHarvest.filter(r => r.simulation.incidents.length).length };
+      return {
+        label, decisionDay: action ? wait : null, commonDay: last.day,
+        activePressure: last.incidents[0].pressure,
+        ...getKqIncidentZoneImpact(last,"A"),
+        harvestGrams: breakdown.finalHarvestGrams, quality: breakdown.finalQuality,
+        zones: atHarvest.filter(r => r.simulation.incidents.length).map(r=>r.id),
+        intervention: last.interventions[0]?.effect ?? null,
+        cbdTotalPercent: getKqCannabinoidReport(done).totals.cbd,
+        terpeneTotalPercent: getKqTerpeneReport(done)?.totalPercent,
+      };
     };
-    const early = compare(1), middle = compare(4), late = compare(6);
-    if (process.env.KQ_INCIDENT_REVIEW) console.log("RECETTE", JSON.stringify([early,middle,late].map(r => ({
-      harvestGrams: r.finalHarvestGrams, quality: r.finalQuality, zones: r.zones,
-    }))));
-    expect(early.zones).toBe(1);
-    expect(late.zones).toBeGreaterThan(early.zones);
-    expect(early.finalHarvestGrams).toBeGreaterThan(late.finalHarvestGrams);
-    expect(early.finalQuality).toBeGreaterThan(late.finalQuality);
+    const early = compare("A",1,"CARE-PHYTOSEIULUS"), late = compare("B",6,"CARE-PHYTOSEIULUS"),
+      wrong = compare("C",1,"CARE-IRON"), nothing = compare("D",1);
+    if (process.env.KQ_INCIDENT_REVIEW) console.log("KQ_INCIDENT_COMPARISON", JSON.stringify({ fixture:"3 zones A-B-C",cause:"MITES",seed:500,
+      initialDay:1,initialPressure:19,roll:"Réussite parfaite", commonDay:9, rows:[early,late,wrong,nothing] }));
+    expect(early.zones).toEqual(["A"]);
+    expect(late.zones.length).toBeGreaterThan(early.zones.length);
+    expect(early.harvestGrams).toBeGreaterThan(late.harvestGrams);
+    expect(early.quality).toBeGreaterThan(late.quality);
+    expect(early.activePressure).toBeLessThan(late.activePressure);
+    expect(late.yieldLoss).toBeGreaterThan(0);
+    expect(late.activePressure).toBeLessThan(nothing.activePressure);
+    expect(wrong).toMatchObject({ ...nothing, label:"C",decisionDay:1,intervention:"unmatched" });
+    expect(nothing.cbdTotalPercent).toBe(early.cbdTotalPercent);
+    expect(nothing.terpeneTotalPercent).toBe(early.terpeneTotalPercent);
   });
 });

@@ -4,12 +4,18 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // Explicit opt-in to a dedicated local cluster. The standard fixture stays in PGlite.
-export async function openPlacardIsolatedPostgres() {
+export async function openPlacardIsolatedPostgres({ acceptJsonText = false } = {}) {
   const configure = process.env.KQ_TEST_POSTGRES_CLIENT;
   assert(configure, "Set KQ_TEST_POSTGRES_CLIENT to a local postgres.js module");
   const { default: connect } = await import(pathToFileURL(resolve(configure)).href);
   const port = Number(process.env.KQ_TEST_POSTGRES_PORT ?? 55439);
   const options = { host: "127.0.0.1", port, username: "postgres", password: "", ssl: false, max: 1, connect_timeout: 5, onnotice() {} };
+  if (acceptJsonText) {
+    // The existing PGlite fixture sends a mix of objects and encoded JSON.
+    // Send encoded jsonb once, while retaining the same object-shaped results.
+    options.types = { fixtureJson: { to: 3802, from: [114, 3802],
+      serialize: value => typeof value === "string" ? value : JSON.stringify(value), parse: JSON.parse } };
+  }
   const admin = connect({ ...options, database: "postgres" });
   const database = `kq_audit_${randomUUID().replaceAll("-", "")}`;
   const clusterPath = resolve("output/placard-reliability/postgres/data");

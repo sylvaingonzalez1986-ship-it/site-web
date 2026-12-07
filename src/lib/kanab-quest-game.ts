@@ -1,3 +1,4 @@
+import { closeKqIncidentsAtHarvest } from "./kanab-quest-incidents";
 import { getKqRunIncidentImpact } from "./kanab-quest-incident-run";
 import { quoteKqEnergy, applyKqEnergyHarvest, KQ_ENERGY_MODES, type KqEnergyMode, type KqEnergyQuote } from "@/lib/kanab-quest-energy";
 import type { KqDomiciliation } from "./kanab-quest-business";
@@ -1272,6 +1273,7 @@ function endKqDeadCulture(state: KqGameState): KqGameState {
   return {
     ...state,
     phase: "complete",
+    ...(state.incidentSimulation ? { incidentSimulation: closeKqIncidentsAtHarvest(state.incidentSimulation) } : {}),
     cultureDead: true,
     completedAt: state.completedAt ?? new Date().toISOString(),
     equipmentQualityBonus: 0,
@@ -1491,6 +1493,8 @@ export function advanceKqStage(state: KqGameState): KqGameState {
   const stageIndex = state.stageIndex + 1;
   const nextState: KqGameState = {
     ...state, stageIndex, phase: "prepare", dice: null, bonusDie: null, effectNotices: [], cancelledDangers: 0,
+    ...(stageIndex === 5 && state.incidentSimulation
+      ? { incidentSimulation: closeKqIncidentsAtHarvest(state.incidentSimulation) } : {}),
     preparationPlayed: false, reactionPlayed: false, revealedPest: null,
     playedThisStage: [], lastOutcome: null,
   };

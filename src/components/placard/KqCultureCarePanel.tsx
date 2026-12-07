@@ -16,6 +16,7 @@ import { getKqStageDisplayName, hasKqFirstCultureRescue, KQ_STAGES, type KqGameS
 import { KqCareShop } from "./KqCareShop";
 import { KqCareFieldGuide } from "./KqCareFieldGuide";
 import { KqLivingIncidentPanel } from "./KqLivingIncidentPanel";
+import { KqCareConfirmation } from "./KqCareConfirmation";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { KqCannabinoidReport } from "./KqCannabinoidReport";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
@@ -41,6 +42,7 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
   const [careSection, setCareSection] = useState<CareSection>("overview");
   const [shopOpen, setShopOpen] = useState(false);
   const [shopVisited, setShopVisited] = useState(false);
+  const [basicConfirmation, setBasicConfirmation] = useState<{ scope: string; cents: number } | null>(null);
   const [feedback, setFeedback] = useState<{ turn: string; text: string; productCode?: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [shopPending, setShopPending] = useState(false);
@@ -175,7 +177,7 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
   const completed = state.phase === "complete";
   const problems = care.problems.slice().sort((left, right) => right.severity - left.severity || Number(right.trend === "worsening") - Number(left.trend === "worsening"));
   const primaryProblem = problems[0];
-  const investigation = care.investigationVersion === 1;
+  const investigation = care.investigationVersion === 1 || state.incidentVersion === 1;
   const liveView = state.incidentView;
   const liveCount = liveView?.observations.filter(o => o.stage !== "controlled").length ?? 0;
   const critical = care.vitality <= 30 || primaryProblem?.severity === 3 || !!liveView?.observations.some(o => o.stage === "lasting");
@@ -195,6 +197,11 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
   const basicPrice = balance?.basicCarePriceCents ?? null;
   const quotedPriceReady = basicPrice !== null && Number.isSafeInteger(basicPrice) && basicPrice > 0 && !balanceError && !balanceLoading;
   const insufficientCash = !!balance && basicPrice !== null && balance.cashCents < basicPrice;
+  const livingDiagnosis = state.incidentVersion === 1;
+  const confirmedBasicQuote = basicConfirmation && basicConfirmation.scope === turn && basicConfirmation.cents === basicPrice
+    && permission.allowed && quotedPriceReady && !insufficientCash ? basicConfirmation : null;
+  const zoneId = state.warehouse?.version === 2 ? state.warehouse.zoneId : undefined;
+  const currentZone = zoneId && carePlan ? getKqZoneIdentity(carePlan, zoneId)?.label : undefined;
   const showHealthyCareChoice = basicCareWindow && permission.allowed && !retryBasic && quotedPriceReady && !insufficientCash
     && care.vitality >= 90 && problems.length === 0 && liveCount === 0;
   return <section className={styles.panel} aria-label="Suivi vivant de la culture" data-culture-care data-presentation={layout} data-compact={compact || undefined} data-expanded={expanded} data-critical={critical || undefined} data-condition={presentation.condition} aria-busy={busyNow}
@@ -237,7 +244,8 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
           {result ? <div className={styles.lastResult} data-care-result data-outcome={result.outcome}><span><small>Dernière opération · {result.stageLabel}</small><b>{result.label}</b></span>{typeof result.vitalityDelta === "number" ? <strong data-negative={result.vitalityDelta < 0 || undefined}><Heart size={14} aria-hidden="true" />{result.vitalityDelta === 0 ? "Santé stable" : `${result.vitalityDelta > 0 ? "+" : ""}${result.vitalityDelta} santé`}</strong> : null}</div> : null}
           {lastHealthCheck ? <details className={styles.basicCareDetails} data-care-last-check><summary>Lire le bilan de santé</summary><p>{lastHealthCheck.message}</p></details> : null}
         </div>}
-        {liveView ? <KqLivingIncidentPanel view={liveView} canAct={!completed && !postHarvest && !dead && !!runId}
+        {liveView ? <KqLivingIncidentPanel key={`${runId}:${state.startedAt}`} view={liveView} canAct={!completed && !postHarvest && !dead && !!runId}
+          labelZone={currentZone ?? state.varietyName} labelSector={sector => getKqCareSectorLabel(state, sector)}
           busy={busyNow || !!disabled} onProducts={() => {
             if (carousel) setCareSection("intervention");
             const details = document.getElementById(`${contentId}-intervention`);
@@ -245,13 +253,18 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
             setShopVisited(true); setShopOpen(true);
             requestAnimationFrame(() => document.getElementById(`${reserveId}-toggle`)?.focus());
           }} onAct={async (id, action) => {
-            const result = await request(`/api/arena/placard/runs/${encodeURIComponent(runId ?? "")}/incidents`, {
-              method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action }),
-            });
-            const payload = await result.json() as { state?: KqGameState; error?: string };
-            if (!result.ok || !payload.state) throw new Error(payload.error ?? "Le suivi est indisponible.");
-            if (liveScope.current === availabilityScope) onStateChange(payload.state);
-            return payload.state;
+            if (lock.current || liveScope.current !== availabilityScope) throw new Error("Cette culture a changé ou un soin est déjà en cours.");
+            lock.current = true;
+            setCareBusy(true);
+            try {
+              const result = await request(`/api/arena/placard/runs/${encodeURIComponent(runId ?? "")}/incidents`, {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action }),
+              });
+              const payload = await result.json() as { state?: KqGameState; error?: string };
+              if (!result.ok || !payload.state) throw new Error(payload.error ?? "Le suivi est indisponible.");
+              if (liveScope.current === availabilityScope) onStateChange(payload.state);
+              return payload.state;
+            } finally { lock.current = false; setCareBusy(false); }
           }} /> : null}
         {!liveView ? <div className={styles.sectionHeading}><h3>{postHarvest ? "Observations à la récolte" : completed || dead ? "Dernières observations" : "À surveiller"}</h3><span>{completed || dead || postHarvest ? "Bilan conservé" : "Observation gratuite"}</span></div> : null}
         {!liveView ? <div className={styles.problems}>{problems.length ? problems.map(problem => {
@@ -302,7 +315,7 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
           const artwork = getKqCareProductArtwork(item.productCode);
           const firstCheck = product?.kind === "input" ? "Apport effectué" : product?.pbi?.reductions[0] ? "Prédation au prochain bilan" : "Installation en cours";
           const zone = item.target && carePlan ? getKqZoneIdentity(carePlan, item.target.zoneId)?.label : undefined;
-          return <li key={careApplicationKey(item)}>{artwork ? <Image src={artwork.src} alt="" width={52} height={52} sizes="52px" /> : <ShieldCheck size={24} aria-hidden="true" />}<div><b>{product?.name ?? item.productCode}</b><span>{item.status === "installing" && investigation ? "Effet à vérifier au prochain bilan" : item.status === "installing" ? firstCheck : "Action suivie"}{item.target ? ` · ${zone ?? item.target.zoneId}, case ${item.target.x + 1}, ${item.target.y + 1}` : ""}</span><small><Clock3 size={12} aria-hidden="true" />{item.remainingSteps} {item.remainingSteps > 1 ? "bilans restants" : "bilan restant"}</small></div></li>;
+          return <li key={careApplicationKey(item)}>{artwork ? <Image src={artwork.src} alt="" width={52} height={52} sizes="52px" /> : <ShieldCheck size={24} aria-hidden="true" />}<div><b>{product?.name ?? item.productCode}</b><span>{livingDiagnosis ? "Effet à vérifier au fil du temps de jeu" : item.status === "installing" && investigation ? "Effet à vérifier au prochain bilan" : item.status === "installing" ? firstCheck : "Action suivie"}{item.target ? ` · ${zone ?? item.target.zoneId}, case ${item.target.x + 1}, ${item.target.y + 1}` : ""}</span>{!livingDiagnosis ? <small><Clock3 size={12} aria-hidden="true" />{item.remainingSteps} {item.remainingSteps > 1 ? "bilans restants" : "bilan restant"}</small> : null}</div></li>;
         })}</ul></div> : null}
         </div>
         <InterventionSection {...(followup ? { className: styles.followupIntervention } : {})}
@@ -311,16 +324,25 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
         {!completed && !dead ? <div className={styles.careActions}>
           {notice && (!shopOpen || !feedback?.productCode) ? <p role="status" className={styles.notice} data-care-feedback>{notice}</p> : null}
           <button className={styles.reserveToggle} id={`${reserveId}-toggle`} type="button" aria-expanded={shopOpen} aria-controls={reserveId} onClick={() => { if (!busy.current.care && !busy.current.shop) { setShopVisited(true); setShopOpen(!shopOpen); } }} disabled={busyNow} data-care-reserve-toggle><PackageOpen size={24} aria-hidden="true" /><span><b>Produits de soin <KqActionBadge count={actions?.products} label={actions?.products === 1 ? "produit utilisable" : "produits utilisables"} /></b><small>{shopOpen ? "Replier les produits" : "Choisir un produit et consulter ma réserve"}</small></span><ChevronDown size={18} aria-hidden="true" /></button>
-          <div id={reserveId} hidden={!shopOpen}>{shopVisited ? <div className={styles.reserve}><KqCareShop blindDiagnosis={investigation} request={request} storage={storage} state={state} runId={runId} reserveState={{ snapshot: balance, loading: balanceLoading, error: balanceError, recovering: !!receipt.current || shopRecovery, refresh: refreshBalance }} applicationNotice={notice && feedback?.productCode ? { code: feedback.productCode, text: notice } : undefined} onRecoveryChange={setShopRecovery} disabled={disabled || pending} onApply={apply} onChooseSector={onChooseCareSector && ((code, eligible) => onChooseCareSector(code, eligible, target => apply(code, target)))} onBusyChange={setShopBusy} /></div> : null}</div>
+          <div id={reserveId} hidden={!shopOpen}>{shopVisited ? <div className={styles.reserve}><KqCareShop blindDiagnosis={investigation || livingDiagnosis} request={request} storage={storage} state={state} runId={runId} reserveState={{ snapshot: balance, loading: balanceLoading, error: balanceError, recovering: !!receipt.current || shopRecovery, refresh: refreshBalance }} applicationNotice={notice && feedback?.productCode ? { code: feedback.productCode, text: notice } : undefined} onRecoveryChange={setShopRecovery} disabled={disabled || pending} onApply={apply} onChooseSector={onChooseCareSector && ((code, eligible) => onChooseCareSector(code, eligible, target => apply(code, target)))} onBusyChange={setShopBusy} /></div> : null}</div>
           <div className={styles.basicCareSection} data-care-basic-section>
             {showHealthyCareChoice ? <p id={basicCareChoiceId} className={styles.careChoice} data-care-choice><Leaf size={18} aria-hidden="true" /><span><strong>Tu peux continuer sans entretien.</strong> Santé {care.vitality}/100, aucun problème actif. Tu gardes les {formatCash(basicPrice!)} de cet entretien.</span></p> : null}
             <div className={styles.actions}>
-              <button className={styles.basicCare} type="button" data-care-basic data-queued={basicCareQueued || undefined} disabled={disabled || busyNow || !permission.allowed || (!retryBasic && (!quotedPriceReady || insufficientCash))} aria-describedby={[showHealthyCareChoice ? basicCareChoiceId : null, basicCareDescriptionId].filter(Boolean).join(" ")} onClick={() => void apply().catch(() => undefined)}>
+              <button className={styles.basicCare} type="button" data-care-basic data-queued={basicCareQueued || undefined} disabled={disabled || busyNow || !permission.allowed || (!retryBasic && (!quotedPriceReady || insufficientCash))} aria-describedby={[showHealthyCareChoice ? basicCareChoiceId : null, basicCareDescriptionId].filter(Boolean).join(" ")} onClick={() => {
+                  if (livingDiagnosis && !retryBasic && basicPrice !== null) setBasicConfirmation({ scope: turn, cents: basicPrice });
+                  else void apply().catch(() => undefined);
+                }}>
                 {basicCareQueued ? <Check size={15} aria-hidden="true" /> : <Heart size={15} aria-hidden="true" />}
                 {pending ? "Enregistrement…" : basicCareQueued ? "Entretien activé" : retryBasic ? "Vérifier l’entretien" : "Payer l’entretien"}{!basicCareQueued ? <span>{retryBasic ? "Sans double débit" : quotedPriceReady ? formatCash(basicPrice!) : "Tarif à vérifier"}</span> : null}
               </button>
               {basicCareWindow ? <small><b>{basicCareStageLabel}</b> · {basicCareQueued ? "Prévu pour ce bilan" : "Une fois pour ce bilan"}</small> : null}
             </div>
+            <KqCareConfirmation choice={confirmedBasicQuote ? { title: "Confirmer l’entretien", target: `${balance?.areaM2?.toLocaleString("fr-FR") ?? "Surface active"}${balance?.areaM2 ? " m²" : ""} · ${basicCareStageLabel}`,
+              cost: formatCash(confirmedBasicQuote.cents), timing: "Évalué à la validation de cette étape", limits: "Aucune charge de produit. L’entretien ne répare pas les pertes définitives." } : null}
+              busy={busyNow || !!disabled} onCancel={() => setBasicConfirmation(null)} onConfirm={() => {
+                if (!confirmedBasicQuote || busyNow || disabled) return;
+                setBasicConfirmation(null); void apply().catch(() => undefined);
+              }} />
             {basicCareWindow ? <div className={styles.careBalance}><span data-care-cash data-cash-cents={balance?.cashCents}>{storage ? "Budget de simulation" : "Trésorerie"} : <b>{balance ? formatCash(balance.cashCents) : "Chargement…"}</b></span><button type="button" onClick={() => void refreshBalance()} disabled={busyNow} aria-label="Actualiser la trésorerie"><RefreshCw size={14} aria-hidden="true" /></button></div> : null}
             {basicCareWindow && !basicCareQueued ? <p className={styles.paymentHint} role="status">{retryBasic ? "Une demande a déjà été envoyée. Vérifie son résultat : elle ne sera pas facturée deux fois." : balanceError || (balance && !quotedPriceReady ? "L’entretien payant est momentanément indisponible. Actualise le suivi pour consulter le tarif." : insufficientCash ? `Trésorerie insuffisante : il manque ${formatCash(basicPrice! - balance!.cashCents)}.` : balance?.areaM2 ? `Tarif pour ${balance.areaM2.toLocaleString("fr-FR")} m². Chaque entretien est payé séparément.` : "Chaque entretien est payé séparément. Aucun renouvellement automatique.")}</p> : null}
             <p id={basicCareDescriptionId} className={styles.basicCareEffect}>{basicCareWindow ? <>Ton personnage balaie les allées de {state.warehouse || state.campaign ? "l’entrepôt" : "la tente"}. Le prochain bilan compte <strong>+3 santé</strong> et <strong>jusqu’à 2 dégâts en moins par problème persistant</strong>.</> : permission.reason}</p>

@@ -80,7 +80,7 @@ export function getWarehouseRoomZones(plan: KqWarehouseState, runs: readonly KqW
 
 export function getCultureRoomZones(state: KqGameState): KqGrowRoomZone[] {
   const health = getKqCarePresentation(state);
-  const care = state.care && { ...state.care, problems: state.care.problems.map(problem => {
+  const care = state.care && { ...state.care, problems: state.incidentVersion === 1 ? [] : state.care.problems.map(problem => {
     if (problem.plants) return problem;
     const plants = getKqCareProblemPlants(state, problem);
     return plants.length ? { ...problem, plants } : problem;

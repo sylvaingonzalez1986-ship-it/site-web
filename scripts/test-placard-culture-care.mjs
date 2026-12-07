@@ -1,15 +1,43 @@
-// Local PostgreSQL integration tests; no credentials, network or deployed writes.
+// Isolated SQL tests; optional native PostgreSQL uses only a disposable loopback database.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+import { openPlacardIsolatedPostgres } from "./lib/placard-isolated-postgres.mjs";
 import { PGlite } from "@electric-sql/pglite";
 import { createServer } from "vite";
 import { installWarehousePreparations } from "./lib/warehouse-preparation-fixture.mjs";
 
 import { installCultureCareFixture, installCultureCareWork } from "./lib/culture-care-fixture.mjs";
 
-const db = new PGlite();
+const cluster = process.env.KQ_TEST_POSTGRES_CLIENT ? await openPlacardIsolatedPostgres({ acceptJsonText: true }) : null;
+const db = cluster?.open() ?? new PGlite();
+const second = cluster?.open();
+async function contend(winner, contender) {
+  assert(second);
+  const pid = Object.values((await second.query("SELECT pg_backend_pid()")).rows[0])[0];
+  await db.exec("BEGIN; SET LOCAL statement_timeout = '10s'");
+  await second.exec("SET statement_timeout = '10s'");
+  let waiting;
+  try {
+    const first = await winner(db);
+    waiting = contender(second).then(value => ({ value }), error => ({ error }));
+    let blocked = false;
+    for (let i=0; i<80 && !blocked; i++) {
+      [blocked] = Object.values((await db.query("SELECT pg_backend_pid()=ANY(pg_blocking_pids($1))", [pid])).rows[0]);
+      if (!blocked) await wait(25);
+    }
+    assert.ok(blocked, "a second PostgreSQL backend must wait for the first transaction");
+    await db.exec("COMMIT");
+    const result = await waiting;
+    if (result.error) throw result.error;
+    return [first, result.value];
+  } finally {
+    await db.exec("ROLLBACK");
+    if (waiting) await waiting;
+  }
+}
 const vite = await createServer({ configFile: false, envDir: false, resolve: { alias: { "@": path.resolve("src") } }, server: { middlewareMode: true, watch: null } });
 const migration = (name) => readFile(path.resolve("supabase/migrations", name), "utf8");
 const query = (sql, args = []) => db.query(sql, args);
@@ -808,6 +836,7 @@ try {
       // These two flower columns already exist in production via shared-campaign SQL.
       await db.exec("ALTER TABLE kq_flowers ADD COLUMN cultivation_profile jsonb, ADD COLUMN terpene_report jsonb");
       await db.exec(await migration("20261204000100_kq_incident_persistence.sql"));
+
       const livingOwner = await player();
       const wrongProduct = "CARE-ORIUS";
       await query("INSERT INTO kq_warehouse_layouts VALUES($1,$2)", [livingOwner,{zones:[zone,{...zone,id:newZone}]}]);
@@ -817,13 +846,35 @@ try {
         problems:[{...sectorState.care.problems[0],code:"MITES", plants:[{...firstCell,slot:0,severity:2}]}]}};
       const aRun = await seed(livingOwner,zone.id,living);
       const bRun = await seed(livingOwner,newZone,{...living,care:{...living.care,problems:[]}});
+      const clockMigration = await migration("20261207000200_kq_incident_clock_cutover.sql");
+      await db.exec(clockMigration);
+      const installedClock = await scalar("SELECT rpc_kq_incident_clock_cutover()::text");
+      await db.exec(clockMigration);
+      check("reapplying the migration preserves the original clock cutover",
+        await scalar("SELECT rpc_kq_incident_clock_cutover()::text"), installedClock);
+      check("clock migration does not rewrite existing active saves or revisions",
+        [await runRow(aRun.id), await runRow(bRun.id)], [aRun,bRun]);
+      check("only the service can read the clock cutover",
+        [await scalar("SELECT has_function_privilege('service_role','rpc_kq_incident_clock_cutover()','EXECUTE')"),
+         await scalar("SELECT has_function_privilege('authenticated','rpc_kq_incident_clock_cutover()','EXECUTE')")], [true,false]);
       const batch = (left,right,day) => [left,right].map(r=>({id:r.id,updatedAt:r.updated_at,simulation:sim(day)}));
-      const settle = (owner,entries) => scalar("SELECT rpc_kq_settle_incidents($1,$2)",[owner,JSON.stringify(entries)]);
+      check("the SQL validator rejects malformed sector-only receipts",
+        await scalar("SELECT kq_incident_simulation_valid($1,$2)", [
+          JSON.stringify({...sim(2),unfocusedInterventions:{notAnArray:true}}),JSON.stringify(sim(1)),
+        ]), false);
+      const settle = async (owner,entries,session=db) =>
+        Object.values((await session.query("SELECT rpc_kq_settle_incidents($1,$2)",[owner,JSON.stringify(entries)])).rows[0])[0];
       await reject("refuse a malformed incident batch",()=>settle(livingOwner,null),"kq_incident_invalid_batch");
       await reject("refuse duplicate run in incident batch",()=>settle(livingOwner,batch(aRun,aRun,2)),"kq_incident_invalid_batch");
       check("an incomplete batch changes no rows",await settle(livingOwner,batch(aRun,bRun,2).slice(0,1)),false);
       check("cannot advance another player’s incidents",await settle(openingOwner,batch(aRun,bRun,2)),false);
-      check("two independent new runs advance atomically",await settle(livingOwner,batch(aRun,bRun,2)),true);
+      if (second) {
+        const batch2 = batch(aRun,bRun,2);
+        check("separate PostgreSQL sessions cannot both commit a propagation batch from the same revisions",
+          await contend(session=>settle(livingOwner,batch2,session),session=>settle(livingOwner,batch2,session)),[true,false]);
+      } else {
+        check("two independent new runs advance atomically",await settle(livingOwner,batch(aRun,bRun,2)),true);
+      }
       check("a stale batch cannot be replayed",await settle(livingOwner,batch(aRun,bRun,3)),false);
       const aNow=await runRow(aRun.id), bNow=await runRow(bRun.id);
       check("both incident states store exactly one advance",[aNow.state.incidentSimulation.day,bNow.state.incidentSimulation.day],[2,2]);
@@ -841,8 +892,10 @@ try {
         inspected.state,{...aNow.state,incidentSimulation:observed});
       const next = applyKqCareProduct(inspected.state,wrongProduct,firstCell), careKey=randomUUID();
       check("a wrong materially possible product reaches the stock wrapper",next.care.applications.at(-1)?.productCode,wrongProduct);
-      const care = (simulation) => scalar("SELECT rpc_kq_apply_incident_care($1,$2,$3,$4,$5,$6,$7,NULL)",
-         [livingOwner,inspected.id,wrongProduct,careKey,inspected.updated_at,JSON.stringify(next),JSON.stringify(simulation)]);
+      const care = async (simulation,session=db) => Object.values((await session.query(
+        "SELECT rpc_kq_apply_incident_care($1,$2,$3,$4,$5,$6,$7,NULL)",
+        [livingOwner,inspected.id,wrongProduct,careKey,inspected.updated_at,JSON.stringify(next),JSON.stringify(simulation)]
+      )).rows[0])[0];
       const before = reserve(await health(livingOwner,inspected.id),wrongProduct).quantity;
       const beforeWork = await scalar("SELECT COALESCE((SELECT hours FROM fixture_work WHERE user_id=$1),0)::float",[livingOwner]);
       await reject("invalid incident update rolls back dose and receipt",()=>care(sim(-1)),"kq_incident_invalid_simulation");
@@ -853,7 +906,9 @@ try {
          (await runRow(inspected.id)).state.incidentSimulation],
         [before,beforeWork,0,observed]);
       const newSim={...observed,interventions:[{id:careKey,action:wrongProduct,effect:"pending"}]};
-      const [action1,action2]=await Promise.all([care(newSim),care(newSim)]);
+      const [action1,action2] = second
+        ? await contend(session=>care(newSim,session),session=>care(newSim,session))
+        : await Promise.all([care(newSim),care(newSim)]);
       check("two equivalent requests consume exactly one unit and persist this zone’s symptom intervention",
         [action1.replayed,action2.replayed,reserve(action1,wrongProduct).quantity,action1.state.incidentSimulation,
          (await runRow(bNow.id)).state.incidentSimulation], [false,true,before-1,newSim,sim(2)]);
@@ -901,10 +956,10 @@ try {
       ]) check(role+" cannot call "+signature,await scalar("SELECT has_function_privilege($1,$2,$3)",[role,signature,"EXECUTE"]),false);
     }
   }
-  console.log(JSON.stringify({result:"passed",checks:checks.length,details:checks,engine:"PGlite isolated PostgreSQL",concurrency:"Retry calls submitted together; PGlite serializes on one connection. CAS and row/advisory locks are explicitly verified."},null,2));
+  console.log(JSON.stringify({result:"passed",checks:checks.length,details:checks,engine:cluster?"PostgreSQL natif isolé":"PGlite isolé",concurrency:cluster?"Deux connexions distinctes : attente confirmée via pg_blocking_pids, puis refus ou rejeu.":"Appels en parallèle, exécutés en série par PGlite. Ne prouve pas la contention."},null,2));
 } catch(error) {
   console.error(error.message, error.where ?? "", error.detail ?? "");
   if(error.position) console.error("SQL context:",error.query?.slice(Math.max(0,Number(error.position)-220),Number(error.position)+120));
   if(error.name==="AssertionError") console.error(error);
   process.exitCode=1;
-} finally { await vite.close(); await db.close(); }
+} finally { await vite.close(); if (cluster) await cluster.close(); else await db.close(); }

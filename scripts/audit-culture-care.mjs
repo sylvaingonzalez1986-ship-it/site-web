@@ -10,7 +10,8 @@ import puppeteer from 'puppeteer-core';
 const root = process.cwd();
 const investigationAudit = process.argv.includes('--enquetes');
 const livingAudit = process.argv.includes('--incidents-vivants');
-const output = resolve(root, livingAudit ? 'output/incidents-vivants-ui' : investigationAudit ? 'output/culture-enquetes' : 'output/culture-care');
+const useSoftwareWebgl = livingAudit && process.argv.includes('--webgl');
+const output = resolve(root, livingAudit ? useSoftwareWebgl ? 'output/incidents-vivants-ui-webgl' : 'output/incidents-vivants-ui' : investigationAudit ? 'output/culture-enquetes' : 'output/culture-care');
 const origin = 'http://127.0.0.1:3247';
 const modules = {
   'next/image': `import React from 'react';export default function Image({src,fill,preload,priority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return <img {...props} src={src} style={{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}}/>;}`,
@@ -18,6 +19,7 @@ const modules = {
 import '/src/app/globals.css';
 import {createRoot} from 'react-dom/client';
 import {KqCultureCarePanel} from '/src/components/placard/KqCultureCarePanel';
+import {KqCultureRoom} from '/src/components/placard/KqCultureRoom';
 import {startKqGame,resolveKqStage,advanceKqStage,KQ_STAGES,KQ_SITUATIONS,getKqStageDisplayName} from '/src/lib/kanab-quest-game';
 import {parseKqGameSave} from '/src/lib/kanab-quest-persistence';
 import {performKqBasicCare,canPerformKqBasicCare,getKqCareProduct,KQ_CARE_PRODUCTS} from '/src/lib/kanab-quest-care';
@@ -29,6 +31,7 @@ const remoteMode=new URLSearchParams(location.search).has('remote');
 const fixture=new URLSearchParams(location.search).get('fixture');
 const params=new URLSearchParams(location.search);
 const living=fixture==='living-incidents';
+const roomChoice=living&&params.has('plan');
 const livingKey='kq-audit-living-v1:'+params.get('viewport');
 const observationId='audit-observation-1';
 const BASIC_PRICE=fixture==='remote-surface'?12500:500;
@@ -78,7 +81,11 @@ let mockLiving=living?JSON.parse(localStorage.getItem(livingKey)??'null'):null;
 if(living && !mockLiving)mockLiving={state:livingStart(),stock:2,inspect:0,apply:0};
 const saveLiving=(state)=>{mockLiving.state=state;localStorage.setItem(livingKey,JSON.stringify(mockLiving));return publicKqIncidentRun(state);};
 const livingWallet=()=>({...wallet,inventory:[{productCode:'CARE-IRON',quantity:mockLiving.stock}]});
-window.__auditAdvanceLiving=day=>saveLiving({...mockLiving.state,incidentSimulation:advanceKqIncidents(mockLiving.state.incidentSimulation,day,[])});
+window.__auditAdvanceLiving=day=>{
+  const previous=mockLiving.state.incidentSimulation;
+  const advanced=advanceKqIncidents(previous,day,[]);
+  return saveLiving({...mockLiving.state,incidentSimulation:{...advanced,recapFrom:previous.day}});
+};
 window.__auditLivingSnapshot=()=>({stock:mockLiving.stock,inspect:mockLiving.inspect,apply:mockLiving.apply,requests});
 const request=async(url,init)=>{
   if(!remoteMode)throw Error('Unexpected API access');
@@ -147,6 +154,7 @@ function App(){
     return game;
   });
   const [busy,setBusy]=useState(false);
+  const [treatment,setTreatment]=useState(null);
   useEffect(()=>{window.__careState=state;if(remoteMode)serverGame=state;},[state]);
   useEffect(()=>{
     window.__visualCare=options=>setState(visualState(options));
@@ -157,7 +165,11 @@ function App(){
     ]}}));
   },[]);
   return <main className={gameStyles.page} data-player-mode style={{maxWidth:1100,margin:'auto',padding:12}}>
-    <KqCultureCarePanel presentation={params.get('carousel')==='1'?'carousel':'disclosure'} state={state} request={request} storage={remoteMode?undefined:localStorage} runId={remoteMode?'audit-run':undefined} disabled={busy} onBusyChange={setBusy} onStateChange={setState}/>
+    <KqCultureCarePanel presentation={params.get('carousel')==='1'?'carousel':'disclosure'} state={state} request={request} storage={remoteMode?undefined:localStorage} runId={remoteMode?'audit-run':undefined} disabled={busy} onBusyChange={setBusy} onStateChange={setState}
+       onChooseCareSector={roomChoice?(code,eligible,submit)=>setTreatment({code,eligible,scope:'fictional-room',submit}):undefined}/>
+    {roomChoice&&<KqCultureRoom state={state} initialZoneId="zone-audit" treatment={treatment&&{
+      ...treatment,busy,error:'',choose:async sector=>{await treatment.submit(sector);setTreatment(null)},cancel:()=>setTreatment(null)
+    }}/>}
     <button id="advance" disabled={busy} onClick={()=>setState(advanceKqStage(resolveKqStage({...state,phase:'rolled',dice:[4,4,4]})))}>Valider une opération</button>
     {(fixture==='visual'||fixture==='investigation')?<div data-audit-actions><button id="resolve-only" disabled={busy} onClick={()=>setState(resolveKqStage({...state,phase:'rolled',dice:[6,6,6]}))}>Valider sans avancer</button><button id="advance-only" disabled={busy||state.phase!=='resolved'} onClick={()=>setState(advanceKqStage(state))}>Passer à la prochaine étape</button></div>:null}
   </main>;
@@ -191,7 +203,7 @@ const pass = name => checks.push(name);
 try {
   await mkdir(output, { recursive: true });
   await server.listen();
-  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', ...(useSoftwareWebgl ? ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] : ['--disable-gpu'])] });
   page = await browser.newPage();
   page.setDefaultTimeout(20000);
   page.setDefaultNavigationTimeout(90000);
@@ -236,7 +248,12 @@ try {
       await page.locator(`${surface} [data-care-field-guide] input`).fill('stries argentées');
       assert.equal(await hasText(surface + ' [data-care-field-guide]', 'Thrips'), true, 'first lead');
       assert.equal(await hasText(surface + ' [data-care-field-guide]', 'Tétranyques'), true, 'comparison lead');
-      if (viewport.hasTouch) await guide.tap(); else await guide.click();
+      const firstLead = await page.waitForSelector(`${surface} [data-care-field-guide] details > summary`);
+      if (viewport.hasTouch) await firstLead.tap(); else await firstLead.click();
+      const holdLead = await page.waitForSelector('[data-care-field-guide-hypothesis]', {visible:true});
+      if (viewport.hasTouch) await holdLead.tap(); else await holdLead.click();
+      await page.waitForFunction(() => document.activeElement?.hasAttribute('data-incident-title'));
+      assert.equal(await hasText(surface, 'Ma piste'), true, 'one hypothesis is kept without validation');
       assert.equal(await hasText(observation, 'stries argentées'), true, 'clue persists when closing guide');
       await page.reload({waitUntil:'domcontentloaded'});
       await page.waitForSelector(observation);
@@ -255,24 +272,78 @@ try {
     const wrong = await page.waitForSelector('[data-care-product="CARE-IRON"] [data-care-product-use]:enabled');
     assert.match(await wrong.evaluate(node => node.textContent), /1 charge/);
     await wrong.tap();
+    const confirmDialog = '[data-care-confirmation][open]';
+    await page.waitForSelector(confirmDialog, {visible:true});
+    assert.equal(await hasText(confirmDialog, 'Case 1, 1|case 1, 1|1, 1'), true, 'exact target in confirmation');
+    assert.equal(await hasText(confirmDialog, '1 charge'), true, 'exact reserve cost in confirmation');
+    assert.equal((await snap('before confirmation')).apply, 0, 'target selection never spends');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(confirmDialog, {hidden:true});
+    await page.waitForFunction(() => document.activeElement?.hasAttribute('data-care-product-use'));
+    assert.equal((await snap('after cancel')).stock, 2, 'cancellation never spends');
+    await wrong.tap();
+    const confirmApply = await page.waitForSelector(`${confirmDialog} [data-care-confirm-apply]`, {visible:true});
+    await confirmApply.tap();
     await page.waitForFunction(() => window.__auditLivingSnapshot().stock === 1);
     const spent = await snap('after application');
     assert.equal(spent.apply, 1);
     assert.equal(spent.requests.filter(entry => entry.method === 'POST' && entry.url.endsWith('/care')).length, 1);
+    await page.tap('[data-care-section="overview"]');
+    await page.waitForSelector('[data-incident-pending]', {visible:true});
+    assert.equal(await hasText('[data-incident-pending]', 'Bilan prévu dans'), true, 'explicit due date prior to effect');
+    assert.equal(await hasText('[data-incident-latest-effect]', 'Effet en attente'), true);
     await page.evaluate(() => window.__auditAdvanceLiving(14));
     await page.reload({waitUntil:'domcontentloaded'});
     await page.waitForSelector('[data-incident-losses]');
+    assert.equal(await hasText('[data-incident-catchup]', '5 jours de jeu'), true, 'one elapsed interval summary');
+    await page.tap('[data-incident-catchup] button');
+    await page.waitForSelector('[data-incident-catchup]', {hidden:true});
+    await page.waitForFunction(() => document.activeElement?.hasAttribute('data-incident-title'));
     assert.equal(await hasText(observation, 'définitivement perdue'), true);
     assert.equal(await hasText(observation, 'stries argentées'), true);
+    assert.equal(await hasText('[data-incident-latest-effect]', 'Aucune amélioration liée à ce geste'), true);
     assert.equal((await snap('after later reload')).stock, 1);
     const log = await page.waitForSelector(`${surface} > details:not([data-care-field-guide]) > summary`);
     await log.tap();
     assert.equal(await hasText(surface, 'Aucune amélioration liée à ce geste'), true);
     await page.screenshot({path:resolve(output,'soin-inadapte-390.png'),fullPage:true});
+    for (const viewport of sizes) {
+      await page.setViewport(viewport);
+      await page.goto(`${origin}/?fixture=living-incidents&carousel=1&remote=1&plan=1&viewport=plan-${viewport.width}`, {waitUntil:'domcontentloaded'});
+      const tap = async selector => {
+        const node = await page.waitForSelector(selector,{visible:true});
+        await node.evaluate(el => el.scrollIntoView({block:'center', inline:'nearest'}));
+        if (viewport.hasTouch) await node.tap(); else await node.click();
+      };
+      await tap('[data-incident-open-reserve]');
+      await page.waitForSelector('[data-care-reserve-status="ready"]', {visible:true});
+      await tap('[data-care-product="CARE-IRON"] [data-care-product-use]:enabled');
+      const expectedRenderer = useSoftwareWebgl ? "webgl" : "plan";
+      await page.waitForSelector(`[data-grow-camera][data-renderer="${expectedRenderer}"]`);
+      const cell = '[data-pbi-cell="zone-audit:0:0"]';
+      await page.waitForSelector('[data-observed-care-sector="zone-audit:0:0"]');
+      const polygon = await page.waitForSelector(cell, {visible:true});
+      if (viewport.hasTouch) await tap(cell);
+      else {
+        const drag = await page.waitForSelector('[data-care-drag-product="true"]', {visible:true});
+        await drag.evaluate(el => el.scrollIntoView({block:'center', inline:'nearest'}));
+        await page.setDragInterception(true);
+        try { await drag.dragAndDrop(polygon, {delay:80}); } finally { await page.setDragInterception(false); }
+      }
+      await page.waitForSelector(confirmDialog, {visible:true});
+      assert.equal(await hasText(confirmDialog, '1 charge'), true);
+      assert.equal((await snap('after choosing plotted sector')).apply, 0);
+      await page.screenshot({path:resolve(output,`cible-plan-${viewport.width}.png`),fullPage:true});
+      await tap(`${confirmDialog} [data-care-confirm-apply]`);
+      await page.waitForFunction(() => window.__auditLivingSnapshot().stock === 1);
+      assert.equal((await snap('after confirmation on plan')).apply, 1);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'plan keeps page width');
+      pass(`${viewport.width} × ${viewport.height}: choix dans la réserve → ${viewport.hasTouch?'toucher':'glisser-déposer'} sur le plan (${expectedRenderer}) → confirmation → une charge, case correcte`);
+    }
     assert.deepEqual(errors,[]);
     assert.deepEqual(blockedRequests,[]);
-    pass('390 px : soin inadapté possible, coût d’une charge, effet nul malgré le jet favorable du montage, pertes affichées au retour');
-    await writeFile(resolve(output,'result.json'), JSON.stringify({passed:true,scope:'Composants réels; réseau, réserve et reconnexion simulés sur état fictif; moteur TS réel pour le temps et les symptômes. Aucun serveur Supabase ni vrai compte.',checks,errors,blockedRequests},null,2));
+    pass('390 px : cible et coût visibles, annulation sans dépense, confirmation unique, effet nul malgré le jet favorable, pertes affichées au retour');
+    await writeFile(resolve(output,'result.json'), JSON.stringify({passed:true,scope:'Composants réels; réseau, réserve et reconnexion simulés sur état fictif; moteur TS réel pour le temps et les symptômes. Chromium headless, aucune compréhension humaine ni appareil natif testé. Aucun serveur Supabase ni vrai compte.',renderer:useSoftwareWebgl?'WebGL logiciel SwiftShader':'plan SVG de secours',checks,errors,blockedRequests},null,2));
     console.log(JSON.stringify({checks}));
   } else if (investigationAudit) {
     await page.setViewport({width:320,height:780,isMobile:true,hasTouch:true});

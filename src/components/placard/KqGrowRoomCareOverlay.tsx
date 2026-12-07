@@ -6,9 +6,9 @@ import { growRoomDeckHeight, roomSectorKey, type KqAffectedPlant, type KqGrowRoo
 import { projectedFootprint, projectRoomPoint, type GrowCamera } from "./KqGrowRoomProjection";
 import styles from "./KqGrowRoom.module.css";
 
-export function KqGrowRoomCareOverlay({ layout, zones, camera, scale, width, height, flat, affected, eligible, deposit, pending, depositKind = "pbi" }: {
+export function KqGrowRoomCareOverlay({ layout, zones, camera, scale, width, height, flat, affected, observations, eligible, deposit, pending, depositKind = "pbi" }: {
   layout: WarehouseSpatialLayout; zones: readonly KqGrowRoomZone[]; camera: GrowCamera; scale: number; width: number; height: number;
-  flat: boolean; affected?: readonly KqAffectedPlant[]; eligible?: readonly KqCareSector[]; deposit?: KqCareSector; pending?: KqCareSector; depositKind?: "pbi" | "input";
+  flat: boolean; affected?: readonly KqAffectedPlant[]; observations?: readonly KqCareSector[]; eligible?: readonly KqCareSector[]; deposit?: KqCareSector; pending?: KqCareSector; depositKind?: "pbi" | "input";
 }) {
   const hatch = "pbi-hatch-" + useId().replace(/[^a-z0-9_-]/gi, "");
   const items = useMemo(() => new Map(layout.items.map(item => [item.id, item])), [layout]);
@@ -37,6 +37,18 @@ export function KqGrowRoomCareOverlay({ layout, zones, camera, scale, width, hei
       if (!center) return null;
       const key = roomSectorKey(sector);
       return <polygon key={key} data-pbi-cell={key} style={{fill: "url(#" + hatch + ")"}} points={projectedFootprint({ ...center, width: 1, depth: 1 }, camera, scale, width, height, center.y)} />;
+    })}
+    {observations?.map(sector => {
+      const center = position(sector);
+      if (!center) return null;
+      const at = projectRoomPoint(center.x - .3, center.y, center.z + .3, camera, scale, width, height);
+      const radius = Math.max(6, Math.min(13, scale * .15));
+      const key = roomSectorKey(sector);
+      return <g key={key} data-observed-care-sector={key} pointerEvents="none" transform={`translate(${at.x} ${at.y}) scale(${radius})`}>
+        <path d="M0-1 .95.75H-.95Z" fill="#ffdd91" stroke="#432e22" strokeWidth=".2" strokeLinejoin="round"/>
+        <path d="M0-.5V.02" stroke="#432e22" strokeWidth=".18" strokeLinecap="round"/>
+        <circle cy=".39" r=".11" fill="#432e22"/>
+      </g>;
     })}
     {affected?.map(plant => {
       const center = position(plant);

@@ -1,10 +1,10 @@
 type GuideSource = { label: string; url: string };
 const nutrition = {
-  label: "Cockson et coll. · étude sur le chanvre",
-  url: "https://www.mdpi.com/2076-3417/9/20/4432",
+  label: "University of Missouri Extension · repères nutritionnels des plantes",
+  url: "https://ipm.missouri.edu/meg/2011/6/Diagnosing-Nutrient-Deficiencies/",
 };
 const local = "Ne passe pas d’un plant à l’autre. Si plusieurs lots présentent les mêmes signes, cherche une condition qu’ils partagent.";
-const nutritionCare = "Revoir le dernier apport avant d’en choisir un autre. Une nouvelle pousse saine est un meilleur indice d’amélioration qu’une ancienne tache.";
+const nutritionCare = "Compare les apports et l’état de l’eau avant de choisir une correction nutritionnelle. Juge la reprise sur les nouvelles pousses, pas sur la disparition d’une ancienne tache.";
 type GuideCard = {
   id: string;
   title: string;
@@ -14,9 +14,12 @@ type GuideCard = {
   spread: string;
   play: string;
   source: GuideSource;
+  watch: string;
 };
 function deficiency(id: string, title: string, signs: string, distinguish: string): GuideCard {
-  return { id, title, family: "Carences", signs, distinguish, spread: local, play: nutritionCare, source: nutrition };
+  return { id, title, family: "Carences", signs, distinguish, spread: local, play: nutritionCare, source: nutrition,
+    watch: "Surveille où apparaissent les prochaines marques et note ce qui a changé dans l’environnement commun à plusieurs lots.",
+  };
 }
 const fieldGuide: readonly GuideCard[] = [
   deficiency("NITROGEN", "Carence en azote", "Les feuilles anciennes pâlissent assez uniformément. La croissance peut ralentir.", "Compare une feuille ancienne et une jeune. Si les nervures restent nettement plus vertes que le reste de la feuille ancienne, regarde aussi la fiche du magnésium."),
@@ -31,6 +34,7 @@ const fieldGuide: readonly GuideCard[] = [
     distinguish: "La poudre est en surface, contrairement à un pâlissement dans la feuille. Les filaments de tétranyques tendent plutôt de fins fils entre les parties atteintes.",
     spread: "Les spores peuvent être emportées par l’air jusqu’aux plantes voisines. Un dépôt blanc n’est pas à lui seul un diagnostic.",
     play: "Inspecter les voisines et regarder les actions de gestion du climat. Contrôler le foyer n’efface pas les marques déjà observées.",
+    watch: "Compare une feuille déjà marquée et une voisine saine. Des plaques qui gagnent du terrain sont plus parlantes qu’une tache isolée.",
     source: { label: "University of Minnesota Extension · plantes ornementales", url: "https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/yard-and-garden-problems/powdery-mildew-flower-garden" },
   },
   {
@@ -39,7 +43,8 @@ const fieldGuide: readonly GuideCard[] = [
     distinguish: "Cherche un groupe d’insectes sur le revers ou près d’une jeune pousse. Le jaunissement sans colonie visible peut venir d’autre chose.",
     spread: "Les colonies peuvent grossir rapidement. Des individus ailés peuvent gagner d’autres plantes.",
     play: "Regarder du côté de la protection biologique et surveiller les cultures proches. Un foyer maîtrisé ne redresse pas une feuille déjà déformée.",
-    source: { label: "NC State Extension · puceron du chanvre", url: "https://content.ces.ncsu.edu/cannabis-aphid-in-industrial-hemp" },
+    watch: "Vérifie si des groupes se reforment sur les jeunes pousses. Dans le jeu, isoler la zone protège ses voisines sans retirer les dégâts déjà présents.",
+    source: { label: "UC IPM · horticulture et jardin", url: "https://ipm.ucanr.edu/home-and-landscape/aphids/" },
   },
   {
     id: "MITES", title: "Tétranyques", family: "Ravageurs et maladies",
@@ -47,6 +52,7 @@ const fieldGuide: readonly GuideCard[] = [
     distinguish: "Inspecte le dessous des feuilles : le semis de petits points et les fils orientent vers les tétranyques. Des stries argentées ponctuées de noir orientent plutôt vers les thrips.",
     spread: "Un foyer peut gagner les plantes proches. Dans le jeu, la carte représente les zones exposées, pas la certitude qu’elles sont déjà touchées.",
     play: "Observer les zones voisines et comparer les catégories de protection biologique. Intervenir sur la pression ne répare pas les feuilles déjà abîmées.",
+    watch: "Compare l’apparition des points sur les nouvelles feuilles et la présence de points mobiles. Un foyer affaibli peut encore repartir.",
     source: { label: "UC IPM · horticulture et jardin", url: "https://ipm.ucanr.edu/home-and-landscape/spider-mites/" },
   },
   {
@@ -55,6 +61,7 @@ const fieldGuide: readonly GuideCard[] = [
     distinguish: "Regarde les jeunes pousses et le revers des feuilles. Des filaments et de multiples petites ponctuations claires sans stries évoquent plutôt les tétranyques.",
     spread: "Des adultes ailés peuvent passer à d’autres plantes. Les traces anciennes racontent où le ravageur s’est nourri, pas forcément où il est maintenant.",
     play: "Comparer les options de surveillance, de contention et de protection biologique. Les traces qui restent ne signifient pas à elles seules que le foyer est encore actif.",
+    watch: "Regarde si les nouvelles feuilles portent des stries. Une mesure de contention peut protéger les voisines sans réduire beaucoup le foyer installé.",
     source: { label: "UC IPM · horticulture et jardin", url: "https://ipm.ucanr.edu/home-and-landscape/thrips/" },
   },
   {
@@ -63,7 +70,8 @@ const fieldGuide: readonly GuideCard[] = [
     distinguish: "Un feuillage qui tombe ne veut pas toujours dire « j’ai soif ». Compare l’état de la motte et le dernier arrosage avec une zone saine.",
     spread: local,
     play: "Inspecter l’état de l’eau et du support racinaire avant de dépenser un apport. Cette fiche concerne le manque d’air du support, pas une maladie des racines.",
-    source: { label: "University of Minnesota Extension · asphyxie racinaire chez le blé", url: "https://extension.umn.edu/agriculture/crop-production/small-grains/wheat-flooding-and-waterlogging" },
+    watch: "Observe si la tenue des feuilles s’améliore sans changer de nouveau les apports. Plusieurs mottes humides peuvent signaler un problème partagé, pas une contagion.",
+    source: { label: "Virginia Cooperative Extension · diagnostic des plantes", url: "https://www.pubs.ext.vt.edu/426/426-714/426-714.html" },
   },
   {
     id: "SALTS", title: "Stress salin", family: "Autres causes",
@@ -71,7 +79,8 @@ const fieldGuide: readonly GuideCard[] = [
     distinguish: "Dans le jeu, cherche des dépôts clairs et compare l’historique des apports. Les bords bruns, seuls, n’excluent pas une carence en potassium.",
     spread: local,
     play: "Examiner les apports et l’eau avant d’en ajouter. Dans la simulation, un nouvel apport peut être inadapté, même si la plante paraît pâle.",
-    source: { label: "University of Maryland Extension · plantes à fleurs", url: "https://www.extension.umd.edu/resource/excess-fertilizer-or-salt-damage-flowers" },
+    watch: "Note si les nouvelles pointes restent saines et si de nouveaux dépôts apparaissent. Une bordure desséchée ne reverdit pas.",
+    source: { label: "UC IPM · troubles des plantes d’intérieur", url: "https://ipm.ucanr.edu/home-and-landscape/houseplant-problems/" },
   },
   {
     id: "HEAT", title: "Stress thermique", family: "Autres causes",
@@ -79,23 +88,49 @@ const fieldGuide: readonly GuideCard[] = [
     distinguish: "Regarde si les signes suivent l’épisode chaud et où ils commencent. Vérifie aussi l’état de la motte avant de conclure à un manque d’eau.",
     spread: local,
     play: "Comparer les zones les plus exposées et les actions de gestion de l’ambiance proposées par le jeu. Surveiller la reprise après l’épisode.",
-    source: { label: "University of Minnesota Extension · jardin et épisodes chauds", url: "https://extension.umn.edu/about/our-stories/news/yard-and-garden-news/keep-gardens-thriving-through-the-heat" },
+    watch: "Observe la tenue des feuilles après le retour à une ambiance plus calme. Les parties déjà abîmées peuvent rester marquées.",
+    source: { label: "Virginia Cooperative Extension · diagnostic des plantes", url: "https://www.pubs.ext.vt.edu/426/426-714/426-714.html" },
   },
   {
     id: "VIRUS", title: "Infection virale suspectée", family: "Ravageurs et maladies",
     signs: "Croissance irrégulière ou motifs inhabituels sur les feuilles.",
     distinguish: "Les marques ne suffisent pas à confirmer une cause. Compare les indices d’un stress ou d’une carence et garde une hypothèse ouverte.",
-    spread: "Le terme « virus » ne désigne pas un agent unique. La fiche de jeu ne permet pas de déduire une voie biologique précise.",
+    spread: "Certains agents passent lors des manipulations ; ce n’est pas vrai de tous. Le jeu simplifie ce cas en une exposition liée aux outils.",
     play: "Suivre les nouvelles pousses avant de conclure. L’hygiène et la protection des autres lots ne sont pas un remède sur les tissus touchés.",
-    source: { label: "Jarugula et coll. · observations distinctes sur le chanvre", url: "https://apsjournals.apsnet.org/doi/10.1094/PDIS-12-22-2981-PDN" },
+    watch: "Dans le jeu, la contention protège les cultures exposées. Si les nouvelles pousses restent irrégulières, ne confonds pas cette protection avec une guérison.",
+    source: { label: "UC IPM · viroses des plantes ornementales", url: "https://ipm.ucanr.edu/agriculture/floriculture-and-ornamental-nurseries/viruses-and-viroid-diseases/" },
   },
 ];
 
+// Vocabulaire du joueur : ni codes de produits ni table des remèdes.
+const observedWords: Record<string, string> = {
+  NITROGEN: "jaune uniforme feuilles du bas vieilles âgées",
+  CALCIUM: "jeune pousse tordue déformation feuilles récentes",
+  IRON: "jeunes feuilles nervures vertes entre les nervures chlorose",
+  MAGNESIUM: "vieilles feuilles du bas âgées nervures vertes entre les nervures chlorose",
+  PHOSPHORUS: "croissance lente retard feuilles du bas âgées vieilles",
+  POTASSIUM: "vieilles feuilles du bas âgées bords brunis bords secs",
+  MILDEW: "tache blanche poudre duvet dépôt blanc toile fil",
+  APHIDS: "petites bêtes collantes miellat colonie dessous dessous de feuille",
+  MITES: "araignée points pâles ponctuations fil toile toiles dessous de feuille",
+  THRIPS: "insecte mince rayure argent point noir dessous de feuille",
+  ROOTS: "substrat détrempé rameau mou manque air eau humide flétrit tombe",
+  SALTS: "bord feuille sec pointes brûlées cristaux dépôts excès flétrit",
+  HEAT: "canicule coup de chaud feuilles molles flétrit feuilles tombantes",
+  VIRUS: "feuille tordue pousse déformée motif mosaïque croissance irrégulière",
+};
+
+const searchStopWords = new Set("a ai au aux c ce ces comme d dans de des du en et il ils j je la le les l mes mon ne on ont ou par pas que qui s se sur un une".split(" "));
+const wordsIn = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "")
+  .toLowerCase().replace(/œ/g, "oe").match(/[a-z]+/g) ?? [];
+const singular = (word: string) => word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word;
+
+const fieldIndex = fieldGuide.map(entry => ({
+  entry,
+  words: new Set(wordsIn([entry.title, entry.family, entry.signs, entry.distinguish, observedWords[entry.id]].join(" ")).map(singular)),
+}));
+
 export function searchKqFieldGuide(query: string) {
-  const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-  const words = normalize(query).match(/[a-z]+/g) ?? [];
-  return fieldGuide.filter(entry => {
-    const text = normalize([entry.title, entry.family, entry.signs, entry.distinguish].join(" "));
-    return words.every(word => text.includes(word));
-  });
+  const words = [...new Set(wordsIn(query).filter(word => !searchStopWords.has(word)).map(singular))];
+  return fieldIndex.filter(({ words: index }) => words.every(word => index.has(word))).map(({ entry }) => entry);
 }

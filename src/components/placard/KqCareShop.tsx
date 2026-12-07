@@ -14,6 +14,7 @@ import type { KqGameState } from "@/lib/kanab-quest-game";
 import { getKqCareActionAvailability, getKqCareAvailabilityScope, getKqCareFocusSectors, getKqCareReserveProducts, getKqCareSectorLabel, getKqCareZoneStock, parseKqCareReserveSnapshot, type KqCareReserveSnapshot } from "@/lib/kanab-quest-care-reserve";
 import styles from "./KqCareShop.module.css";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
+import { KqCareConfirmation, describeKqLivingCare } from "./KqCareConfirmation";
 import { KqActionBadge } from "./KqActionBadge";
 
 const TARGET_LABELS: Record<string, string> = {
@@ -44,6 +45,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
   const warehouseShop = !state && !storage;
   const cropSectors = state ? getKqCareSectors(state) : [];
   const spatial = cropSectors.length > 0;
+  const living = state?.incidentVersion === 1;
   const [view, setView] = useState<"context" | "input" | "pbi">(reserveView && !blindDiagnosis ? "context" : "input");
   const [localWallet, setWallet] = useState<KqCareReserveSnapshot | null>(null);
   const [localLoading, setLoading] = useState(true);
@@ -61,7 +63,9 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
   const receipts = useRef(new Map<string, { requestKey: string; runId?: string; expectedPriceCents: number }>());
   const [applyReceipt, setApplyReceipt] = useState<{ code: string; scope: string; target?: KqCareSector } | null>(null);
   const [chosenSectors, setChosenSectors] = useState<Record<string, string>>({});
+  const [confirmation, setConfirmation] = useState<{ code: string; scope: string; target?: KqCareSector } | null>(null);
   const applyScope = JSON.stringify([state?.campaign?.leaderRunId ?? runId, state?.startedAt, state?.seed, state?.stageIndex, state?.phase]);
+  const quote = confirmation?.scope === applyScope ? confirmation : null;
   const notice = (feedback?.scope === applyScope ? feedback : null) ?? applicationNotice;
   const retryApply = applyReceipt?.scope === applyScope ? applyReceipt.code : null;
   const recovering = !!retryApply || receipts.current.size > 0;
@@ -168,7 +172,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
       const sectorAvailable = (cell: KqCareSector) => !!wallet && !!state && getKqCareZoneStock(wallet, product.code, cell.zoneId) > 0
         && canApplyKqCareProduct(state, product.code, cell).allowed;
       const selected = sectors.find(cell => sectorKey(cell) === chosenSectors[product.code] && sectorAvailable(cell))
-        ?? sectors.find(sectorAvailable) ?? sectors[0];
+        ?? (living && sectors.length > 1 ? undefined : sectors.find(sectorAvailable) ?? sectors[0]);
       const target = verifyUse ? applyReceipt?.target : selected;
       const directlyTargeted = !!target && spatial;
       const planAvailable = !!onChooseSector && !!stock && !!permission?.allowed && cropSectors.some(sectorAvailable);
@@ -191,13 +195,18 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
           {state?.incidentVersion === 1 ? "Effet différé dans le jeu. Le délai et l’état du foyer comptent." : product.pbi ? `1er bilan · ${product.pbi.reductions[0] ? `gravité −${product.pbi.reductions[0]}` : "foyer contenu"}. 2e bilan · gravité −${product.pbi.reductions[1]} si le foyer persiste.` : INPUT_EFFECTS[product.code] ?? product.description}
         </p> : null}
         <footer className={styles.productActions}>
-          {directlyTargeted && state && target ? <div className={styles.focusTarget}>
-            {sectors.length > 1 ? <>Case à traiter<select aria-label={`Case à traiter avec ${product.name}`} value={sectorKey(target)} disabled={disabled || !!pending || verifyUse} onChange={event => setChosenSectors(current => ({ ...current, [product.code]: event.target.value }))}>
+          {state && (directlyTargeted || sectors.length > 1) ? <div className={styles.focusTarget}>
+            {sectors.length > 1 ? <>Case à traiter<select aria-label={`Case à traiter avec ${product.name}`} value={target ? sectorKey(target) : ""} disabled={disabled || !!pending || verifyUse} onChange={event => setChosenSectors(current => ({ ...current, [product.code]: event.target.value }))}>
+              {living ? <option value="">Choisir une case</option> : null}
               {sectors.map(cell => <option key={sectorKey(cell)} value={sectorKey(cell)} disabled={!sectorAvailable(cell)}>{getKqCareSectorLabel(state, cell)}{known && getKqCareZoneStock(wallet, product.code, cell.zoneId) < 1 ? " · stock épuisé" : ""}</option>)}
-            </select></> : <strong data-care-focus>{getKqCareSectorLabel(state, target)}</strong>}
-            {known && wallet.zoneQuantities?.[product.code] && <small>Charges utilisables dans cette zone · {getKqCareZoneStock(wallet, product.code, target.zoneId)}</small>}
+            </select></> : target ? <strong data-care-focus>{getKqCareSectorLabel(state, target)}</strong> : null}
+            {known && target && wallet.zoneQuantities?.[product.code] && <small>Charges utilisables dans cette zone · {getKqCareZoneStock(wallet, product.code, target.zoneId)}</small>}
           </div> : null}
-          {canUse ? <button type="button" data-care-product-use data-care-target={target && sectorKey(target)} className={styles.use} disabled={disabled || !!pending || (!verifyUse && useUnavailable)} onClick={() => !verifyUse && spatial && !target ? openPlan() : void act(product.code, true, target)}>{verifyUse ? "Vérifier l’intervention" : directlyTargeted ? "Traiter la case · 1 charge" : spatial ? "Choisir 1 m² sur le plan" : "Utiliser · 1 passage"}</button> : null}
+          {canUse ? <button type="button" data-care-product-use data-care-target={target && sectorKey(target)} className={styles.use} disabled={disabled || !!pending || (!verifyUse && useUnavailable)} onClick={() => {
+            if (!verifyUse && spatial && !target) openPlan();
+            else if (!verifyUse && living) setConfirmation({ code: product.code, scope: applyScope, target });
+            else void act(product.code, true, target);
+          }}>{verifyUse ? "Vérifier l’intervention" : directlyTargeted ? living ? "Vérifier le soin · 1 charge" : "Traiter la case · 1 charge" : spatial ? "Choisir 1 m² sur le plan" : living ? "Vérifier le soin · 1 passage" : "Utiliser · 1 passage"}</button> : null}
           {directlyTargeted && onChooseSector && <button type="button" data-care-open-plan disabled={disabled || !!pending || !known || !planAvailable || !!retryApply} onClick={openPlan}>Choisir sur le plan</button>}
           {!cycleStock && <>
           <span className={styles.price}><strong>{price === undefined ? "Prix à vérifier" : formatPrice(price)}</strong><small>{warehouseShop && pack ? `pour ${pack.chargesPerPack} charges` : known && wallet.areaM2 != null ? `pour ${wallet.areaM2.toLocaleString("fr-FR")} m²` : "pour 1 passage"}</small></span>
@@ -212,7 +221,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
           <summary>Comprendre son rôle <ChevronDown size={14} aria-hidden="true" /></summary>
           <KqHelpDashboard>
             {known && !wallet.zoneQuantities && (wallet.legacyInventory || wallet.areaInventory) ? <KqHelpNote>Réserve : {wallet.legacyInventory?.[product.code] ?? 0} ancien{(wallet.legacyInventory?.[product.code] ?? 0) > 1 ? "s" : ""} passage{(wallet.legacyInventory?.[product.code] ?? 0) > 1 ? "s" : ""} complet{(wallet.legacyInventory?.[product.code] ?? 0) > 1 ? "s" : ""}, et {(wallet.areaInventory?.[product.code] ?? 0).toLocaleString("fr-FR")} m² de couverture.</KqHelpNote> : null}
-            {product.pbi ? <KqHelpSteps art="help-care" steps={product.pbi.reductions.map((reduction, index) => ({
+            {living ? <KqHelpNote>Le résultat dépend du diagnostic, du temps écoulé et de l’état du foyer. Un soin adapté peut aider sans réparer les pertes déjà subies.</KqHelpNote> : product.pbi ? <KqHelpSteps art="help-care" steps={product.pbi.reductions.map((reduction, index) => ({
               label: `${index + 1}${index === 0 ? "er" : "e"} bilan de jeu`,
               detail: reduction ? `Gravité : −${reduction} niveau${reduction > 1 ? "x" : ""}.` : "Foyer contenu.",
             }))} /> : <KqHelpGrid art="help-care" items={[{ label: "Soutien ciblé", value: product.targets.map(target => TARGET_LABELS[target] ?? target).join(" · "), detail: "Effet évalué à la validation." }]} />}
@@ -221,5 +230,12 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
         </details>
       </article>;
     })}</div>
+    <KqCareConfirmation choice={quote && state ? describeKqLivingCare(quote.code,
+      quote.target ? getKqCareSectorLabel(state, quote.target) : state.varietyName, !!quote.target) : null}
+      busy={!!pending || !!disabled || !known} onCancel={() => setConfirmation(null)} onConfirm={() => {
+        if (!quote || disabled || pending || !known) return;
+        setConfirmation(null);
+        void act(quote.code, true, quote.target);
+      }} />
   </section>;
 }

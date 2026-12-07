@@ -1,28 +1,36 @@
 import { describe, expect, it } from "vitest";
 import { KQ_CARE_PROBLEMS } from "./kanab-quest-care";
+import { KQ_INCIDENT_RULES } from "./kanab-quest-incidents";
 import { searchKqFieldGuide } from "./kanab-quest-care-guide";
 
 describe("Carnet d’enquête", () => {
   it("donne un repère, une confusion plausible et une source pour les cas existants", () => {
     const cards = searchKqFieldGuide("");
     expect(cards.map(card => card.id).sort()).toEqual(KQ_CARE_PROBLEMS.map(problem => problem.code).sort());
+    expect(cards.map(card => card.id).sort()).toEqual(Object.keys(KQ_INCIDENT_RULES).sort());
     for (const card of cards) {
       expect(card.signs.length).toBeGreaterThan(20);
       expect(card.distinguish.length).toBeGreaterThan(20);
       expect(card.spread.length).toBeGreaterThan(20);
       expect(card.play.length).toBeGreaterThan(20);
+      expect(card.watch.length).toBeGreaterThan(20);
       expect(new URL(card.source.url).protocol).toBe("https:");
       expect(card.source.label.length).toBeGreaterThan(10);
     }
   });
 
   it("permet de comparer les symptômes sans nom prérempli", () => {
-    expect(searchKqFieldGuide("nervures vieilles")).toEqual([]);
+    expect(searchKqFieldGuide("nervures vieilles").map(card => card.id)).toContain("MAGNESIUM");
+    expect(searchKqFieldGuide("mes vieilles feuilles ont les nervures vertes").map(card => card.id)).toContain("MAGNESIUM");
     expect(searchKqFieldGuide("nervures anciennes").map(card => card.id)).toContain("MAGNESIUM");
     const stripedLeaves = searchKqFieldGuide("stries argentées").map(card => card.id);
     expect(stripedLeaves).toContain("THRIPS");
     expect(stripedLeaves).toContain("MITES");
     expect(searchKqFieldGuide("tétranyques")).toEqual(searchKqFieldGuide("TETRANYQUES"));
+    expect(searchKqFieldGuide("strie argentée")).toEqual(searchKqFieldGuide("stries argentées"));
+    expect(searchKqFieldGuide("fil").map(card => card.id)).toEqual(expect.arrayContaining(["MITES", "MILDEW"]));
+    expect(searchKqFieldGuide("a de")).toEqual(searchKqFieldGuide(""));
+    expect(searchKqFieldGuide("xyz")).toEqual([]);
   });
 
   it("ne présente pas les carences comme contagieuses", () => {
