@@ -3,8 +3,6 @@
 import { Check, Plus, RefreshCcw, Save, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ProductImageUpload } from "@/components/admin/ProductImageUpload";
-import { AdminPlacardOperationsPanel } from "@/components/admin/AdminPlacardOperationsPanel";
-import { AdminArenaFeedbackPanel } from "@/components/admin/AdminArenaFeedbackPanel";
 import type { Product } from "@/data/products";
 import {
   CANNABIS_CANNABINOID_CODES,
@@ -373,53 +371,7 @@ const EMPTY_ADMIN_CONTEST_PAGINATION: AdminContestPagination = {
   hasMore: false,
 };
 
-type ArenaAdminSection = "feedback" | "operations" | "contest";
-
-const ARENA_ADMIN_SECTIONS: Array<{ id: ArenaAdminSection; label: string }> = [
-  { id: "feedback", label: "Boîte aux lettres" },
-  { id: "operations", label: "Pilotage du jeu" },
-  { id: "contest", label: "Concours & avis" },
-];
-
-export function AdminContestPanel(props: AdminContestPanelProps) {
-  const [section, setSection] = useState<ArenaAdminSection>("feedback");
-  const [visited, setVisited] = useState<ArenaAdminSection[]>(["feedback"]);
-
-  return (
-    <section className="grid gap-6">
-      <header className="cartoon-border bg-cream p-6 md:p-8">
-        <h2 className="font-display text-3xl text-ink">L’Arène et le Quartier</h2>
-        <p className="mt-2 text-sm text-charcoal">Messages des joueurs, suivi du jeu et gestion des concours.</p>
-        <nav className="mt-5 flex flex-wrap gap-2" aria-label="Gestion de l’Arène">
-          {ARENA_ADMIN_SECTIONS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className={`btn-cartoon ${section === id ? "btn-primary" : "btn-secondary"}`}
-              aria-pressed={section === id}
-              aria-controls={`admin-arena-${id}`}
-              onClick={() => {
-                setSection(id);
-                setVisited((current) => current.includes(id) ? current : [...current, id]);
-              }}
-            >{label}</button>
-          ))}
-        </nav>
-      </header>
-      <div id="admin-arena-feedback" hidden={section !== "feedback"}>
-        <AdminArenaFeedbackPanel />
-      </div>
-      <div id="admin-arena-operations" hidden={section !== "operations"}>
-        {visited.includes("operations") ? <AdminPlacardOperationsPanel /> : null}
-      </div>
-      <div id="admin-arena-contest" hidden={section !== "contest"}>
-        {visited.includes("contest") ? <AdminLegacyContestPanel {...props} /> : null}
-      </div>
-    </section>
-  );
-}
-
-function AdminLegacyContestPanel({ products, producers }: AdminContestPanelProps) {
+export function AdminContestPanel({ products, producers }: AdminContestPanelProps) {
   const availableProducts = products.slice().sort((a, b) =>
     a.name.localeCompare(b.name, "fr", { sensitivity: "base" }),
   );
@@ -918,7 +870,7 @@ function AdminLegacyContestPanel({ products, producers }: AdminContestPanelProps
       <div className="cartoon-border bg-cream p-6 md:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="font-display text-3xl text-ink">Concours & avis</h3>
+            <h2 className="font-display text-3xl text-ink">Concours & avis</h2>
             <p className="mt-2 text-sm text-charcoal">
               Crée les saisons du concours, rattache les produits aux lots premium et modère les avis.
             </p>

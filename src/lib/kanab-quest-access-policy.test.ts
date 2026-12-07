@@ -16,6 +16,8 @@ const adminPage = readFileSync(join(process.cwd(), "src/app/admin/placard/page.t
 const legacyPage = readFileSync(join(process.cwd(), "src/app/dev/placard/page.tsx"), "utf8");
 const arenaClient = readFileSync(join(process.cwd(), "src/components/contest/ContestHubClient.tsx"), "utf8");
 const adminArenaPanel = readFileSync(join(process.cwd(), "src/components/admin/AdminContestPanel.tsx"), "utf8");
+const adminGamePanel = readFileSync(join(process.cwd(), "src/components/admin/AdminGamePanel.tsx"), "utf8");
+const adminWorkspace = readFileSync(join(process.cwd(), "src/components/admin/AdminPanel.tsx"), "utf8");
 const placardOperations = readFileSync(join(process.cwd(), "src/components/admin/AdminPlacardOperationsPanel.tsx"), "utf8");
 
 describe("Kanab Quest admin-only test access", () => {
@@ -50,12 +52,14 @@ describe("Kanab Quest admin-only test access", () => {
     expect(adminPage).toContain("<KanabQuestDicePrototype");
   });
 
-  it("centralizes Placard operations in the Arena admin and keeps the game clean", () => {
-    expect(adminArenaPanel).toContain("<AdminPlacardOperationsPanel");
-    expect(adminArenaPanel).toContain('visited.includes("operations") ? <AdminPlacardOperationsPanel');
-    expect(adminArenaPanel).toContain('id="admin-arena-operations" hidden={section !== "operations"}');
-    expect(adminArenaPanel).toContain('aria-pressed={section === id}');
-    expect(adminArenaPanel).toContain('aria-controls={`admin-arena-${id}`}');
+  it("separates protected game operations and public contest administration", () => {
+    expect(adminWorkspace).toContain("showContest && visitedContest");
+    expect(adminWorkspace).toContain("showContest && visitedGame");
+    expect(adminArenaPanel).not.toContain("<AdminPlacardOperationsPanel");
+    expect(adminGamePanel).toContain("<AdminPlacardOperationsPanel");
+    expect(adminGamePanel).toContain('id="admin-game-operations" hidden={section === "feedback"}');
+    expect(adminGamePanel).toContain("aria-pressed={section === id}");
+    expect(placardOperations).toContain('hidden={mode !== "maintenance"}');
     expect(adminPage).toContain("showAdminOperations={false}");
     expect(placardOperations).toContain('"/api/admin/placard/bootstrap"');
     expect(placardOperations).toContain('"/api/admin/placard/notebook-rewards"');

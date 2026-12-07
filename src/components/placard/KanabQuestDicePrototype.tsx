@@ -405,7 +405,10 @@ function HarvestScoreSheet({ state }: { state: KqGameState }) {
   const finalIncidentImpact = state.phase === "complete" ? state.incidentView?.impact : undefined;
   const lostQuality = finalIncidentImpact && state.incidentHarvestQualityBase !== undefined
     ? Math.max(0, state.incidentHarvestQualityBase - breakdown.finalQuality) : 0;
-  const permanentDamage = !!finalIncidentImpact && (finalIncidentImpact.yieldLoss > 0 || lostQuality > 0 || finalIncidentImpact.terpeneLoss > 0);
+  const permanentDamage = !!finalIncidentImpact && (finalIncidentImpact.yieldLoss > 0 || lostQuality > 0 || finalIncidentImpact.cbdLoss > 0 || finalIncidentImpact.terpeneLoss > 0);
+  const recentIncidents = state.phase === "complete" ? state.incidentView?.recent : undefined;
+  const lastCareHelped = recentIncidents?.some(entry => entry.status === "effective");
+  const lastCareContained = recentIncidents?.some(entry => entry.status === "contained");
   return (
     <section className={styles.harvestScoreSheet} aria-label="Bulletin de la récolte">
       <header><span><Trophy aria-hidden="true" /><strong>Détail de la qualité de culture</strong></span><p>Des points de culture, distincts de la future note du jury sur 10.</p></header>
@@ -420,7 +423,13 @@ function HarvestScoreSheet({ state }: { state: KqGameState }) {
         {lostQuality > 0 ? ` −${lostQuality} pt${lostQuality > 1 ? "s" : ""} de qualité, déjà déduit${lostQuality > 1 ? "s" : ""} ci-dessus.` : ""}
         {finalIncidentImpact.yieldLoss > 0 ? " La baisse de rendement est déjà incluse dans les pertes du lot." : ""}
         {finalIncidentImpact.terpeneLoss > 0 ? " Le relevé de terpènes tient compte des dégâts." : ""}
+        {finalIncidentImpact.cbdLoss > 0 ? " Le potentiel CBD a également été touché." : ""}
       </p>}
+      {lastCareHelped || lastCareContained ? <p className={styles.harvestNote} data-harvest-incident-care>
+        {lastCareHelped ? "Un soin récent a amélioré le suivi du lot. " : ""}
+        {lastCareContained ? "Une mesure de protection récente a aussi été enregistrée. " : ""}
+        Les pertes définitives ne sont pas récupérées.
+      </p> : null}
       <HarvestYieldBreakdown state={state} />
       <ol className={styles.harvestStageLedger}>
         {state.history.map((entry, index) => <li key={`${entry.stage}-${index}`} data-outcome={entry.expired ? undefined : entry.outcome}><b>{index + 1}</b><span><strong>{recordedStageLabel(state, index)}</strong>{!entry.expired && <small>{entry.situation} · dés {entry.dice.join("-")}</small>}</span><em>{entry.expired ? "Fenêtre passée" : KQ_OUTCOME_LABELS[entry.outcome]}</em>{!entry.expired && <mark data-negative={(entry.qualityDelta ?? 0) < 0 || undefined}>{entry.qualityDelta === undefined ? "Ancien reçu" : `${signed(entry.qualityDelta)} qualité · +${entry.xpGain ?? 0} XP`}</mark>}</li>)}
@@ -3373,6 +3382,13 @@ function KqGameSession({
     try {
       await treatment.submit(cell);
       setCareChoice(null);
+      requestAnimationFrame(() => {
+        const previous = returnToProduct.current;
+        if (previous?.getClientRects().length && !previous.closest("[inert]") && !previous.matches(":disabled")) {
+          previous.focus({ preventScroll: true });
+        }
+        else gameViewportRef.current?.querySelector<HTMLElement>("[data-incident-title]")?.focus({ preventScroll: true });
+      });
     } catch (err) {
       setCareChoice({ ...treatment, busy: false, attempted: cell, error: err instanceof Error ? err.message : "Dépôt à vérifier." });
     } finally { depositing.current = false; }

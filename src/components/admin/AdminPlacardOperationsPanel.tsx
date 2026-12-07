@@ -166,7 +166,7 @@ async function readJson(response: Response) {
   };
 }
 
-export function AdminPlacardOperationsPanel() {
+export function AdminPlacardOperationsPanel({ mode = "operations" }: { mode?: "operations" | "maintenance" }) {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [catalogVisited, setCatalogVisited] = useState(false);
   const [launchVisited, setLaunchVisited] = useState(false);
@@ -340,9 +340,11 @@ export function AdminPlacardOperationsPanel() {
       <div className="cartoon-border bg-[#e8f4e7] p-6 md:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h3 className="font-display text-3xl text-ink">Pilotage du jeu</h3>
+            <h3 className="font-display text-3xl text-ink">{mode === "operations" ? "Pilotage du jeu" : "Maintenance du jeu"}</h3>
             <p className="mt-2 max-w-2xl text-sm text-charcoal">
-              Duels, entraînements, récompenses et saison du Quartier. « — » indique une donnée indisponible.
+              {mode === "operations"
+                ? "Duels, entraînements, récompenses et saison du Quartier. « — » indique une donnée indisponible."
+                : "Contrôles de lancement, simulations et rattrapages. Une simulation ne déclenche aucune attribution."}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -355,6 +357,8 @@ export function AdminPlacardOperationsPanel() {
         {status ? <p className="mt-4 border-2 border-ink bg-white p-3 text-sm font-semibold" role="status">{status}</p> : null}
       </div>
 
+      <div hidden={mode !== "operations"}>
+        <div className="grid gap-5">
       <article className={`cartoon-border p-6 ${randomBattleQueue?.status === "critical" ? "bg-[#f8d8cc]" : randomBattleQueue?.status === "watch" ? "bg-[#fff0c9]" : "bg-[#d9f3ef]"}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -472,6 +476,11 @@ export function AdminPlacardOperationsPanel() {
         </div> : null}
       </details>
 
+        </div>
+      </div>
+
+      <div hidden={mode !== "maintenance"}>
+        <div className="grid gap-5">
       <details className="cartoon-border bg-cream p-5">
         <summary className="font-display text-2xl">Collections et rattrapage des récompenses</summary>
         <div className="mt-5 grid gap-5">
@@ -646,6 +655,8 @@ export function AdminPlacardOperationsPanel() {
 
         </div> : null}
       </details>
+        </div>
+      </div>
     </section>
   );
 }

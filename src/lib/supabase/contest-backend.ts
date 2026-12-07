@@ -891,7 +891,7 @@ async function hydrateEntries(rows: ContestEntryRow[]): Promise<ContestEntrySumm
   const supabase = createSupabaseServiceClient();
   const [seasonResult, productResult, producerResult, statsResult, rankingResult, ownProducer] = await Promise.all([
     supabase.from("contest_seasons").select(SELECT_SEASON_COLUMNS).in("id", seasonIds),
-    supabase.from("products").select("id,name,price,image,category,analysis_pdf,track_stock,stock_quantity,variant_options").in("id", productIds),
+    supabase.from("products").select("id,name,price,image,category,analysis_pdf,track_stock,stock_quantity,variant_options,withdrawn_from_sale").in("id", productIds),
     producerIds.length > 0
       ? supabase.from("producers").select("id,name,image,location,department,region,soil").in("id", producerIds)
       : Promise.resolve({ data: [], error: null }),
@@ -923,7 +923,8 @@ async function hydrateEntries(rows: ContestEntryRow[]): Promise<ContestEntrySumm
         image: toText(row.image),
         category: toOptionalText(row.category),
         analysisPdf: toOptionalText(row.analysis_pdf),
-        ...(isContestLotConfirmedSoldOut(row.track_stock, row.stock_quantity, row.variant_options) ? { isSoldOut: true } : {}),
+        ...(row.withdrawn_from_sale === true ? { isWithdrawnFromSale: true } : {}),
+        ...(row.withdrawn_from_sale === true || isContestLotConfirmedSoldOut(row.track_stock, row.stock_quantity, row.variant_options) ? { isSoldOut: true } : {}),
       },
     ]),
   );
@@ -1657,7 +1658,7 @@ async function syncContestTesterPointsForCustomer(customerId: string): Promise<v
   }
 }
 
-async function syncContestBadgeRewardsForCustomer(customerId: string): Promise<void> {
+export async function syncContestBadgeRewardsForCustomer(customerId: string): Promise<void> {
   const safeCustomerId = customerId.trim();
   if (!safeCustomerId) {
     return;

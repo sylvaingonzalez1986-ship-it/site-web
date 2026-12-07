@@ -2,8 +2,8 @@ import "server-only";
 import { kqLivingIncidentsEnabled } from "@/lib/kanab-quest-incident-release";
 import { createHash } from "node:crypto";
 import { publicKqIncidentRun, kqDay } from "@/lib/kanab-quest-incident-run";
-import { createKqIncidentState } from "@/lib/kanab-quest-incidents";
-import { kqQueueRunCare, settleKqIncidents } from "./kanab-quest-incidents-backend";
+import { bindKqIncidentDecisionRoll, createKqIncidentState } from "@/lib/kanab-quest-incidents";
+import { kqQueueRunCare, readKqIncidentClockCutover, settleKqIncidents } from "./kanab-quest-incidents-backend";
 import { settleKqStaffIfAvailable } from "./kanab-quest-staff-backend";
 import type { KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
 import { createKqFlowerTrimReader } from "@/lib/kanab-quest-flower-trim";
@@ -1116,8 +1116,8 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
   });
   if (livingIncidents) {
     state.incidentVersion = 1;
-    state.incidentSimulation = { ...createKqIncidentState(kqDay(business.startedAt, plantedAt)),
-      seedKey: crypto.getRandomValues(new Uint32Array(1))[0] };
+    state.incidentSimulation = { ...createKqIncidentState(kqDay(business.startedAt, plantedAt, await readKqIncidentClockCutover())),
+      seedKey: crypto.getRandomValues(new Uint32Array(1))[0], extendedSchedule: true };
     // The scenario and the secret daily incident are independent. Do not retain
     // the first pre-opt-in observation from startKqGame.
     if (state.care) state.care = { ...state.care, problems: [], history: state.care.history.filter(e => e.kind !== "observation") };
@@ -2807,15 +2807,13 @@ export async function applyKqPlayerRunAction(
     if (after && after !== before && sample?.lastNutritionProduct) {
       nextState.incidentSimulation = kqQueueRunCare(nextState,
         sample.lastNutritionProduct === "WAREHOUSE-NUTRITION-SUPPLEMENT" ? "nutrition-supplement" : "CARE-ORGANIC-FEED",
-        "nutrition:" + after) ?? nextState.incidentSimulation;
+        "nutrition:" + after, undefined, state.stageIndex) ?? nextState.incidentSimulation;
     }
     const roll = nextState.lastOutcome;
     if (state.playedThisStage.includes("BOTTE-029")) {
-      nextState.incidentSimulation = kqQueueRunCare(nextState, "defoliate", "card:" + state.stageIndex) ?? nextState.incidentSimulation;
+      nextState.incidentSimulation = kqQueueRunCare(nextState, "defoliate", "card:" + state.stageIndex, undefined, state.stageIndex) ?? nextState.incidentSimulation;
     }
-    if (roll) nextState.incidentSimulation = { ...nextState.incidentSimulation,
-      interventions: nextState.incidentSimulation.interventions.map(entry =>
-        entry.effect === "pending" && !entry.roll ? { ...entry, roll } : entry) };
+    if (roll) nextState.incidentSimulation = bindKqIncidentDecisionRoll(nextState.incidentSimulation, state.stageIndex, roll);
   }
   const flower = nextState.phase === "complete" && !isKqCultureDead(nextState) ? createKqFlower(nextState) : null;
   const flowerPayload = (memberState: KqGameState, memberFlower: KqFlowerCard | null) => memberFlower ? {

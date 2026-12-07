@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Check, ChevronLeft, ChevronRight, Pause, Play, TriangleAlert } from "lucide-react";
 import type { ChanvrierAvatarProfile } from "@/lib/arena-chanvrier";
+import type { KqCareSector } from "@/lib/kanab-quest-care-spatial";
 import type { KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { KqGrowRoomIsometric } from "./KqGrowRoomIsometric";
 import type { KqGrowRoomWarehouseEditor } from "./KqGrowRoomWarehouseEditor";
@@ -15,7 +16,7 @@ import styles from "./KqGrowRoom.module.css";
 export type { KqGrowRoomEvent, KqGrowRoomZone } from "./KqGrowRoomModel";
 export type { KqGrowRoomWarehouseEditor } from "./KqGrowRoomWarehouseEditor";
 
-export function KqGrowRoom({ zones, selectedZoneId, onSelectZone, playerProfile, event, plan, affectedPlants: reportedPlants, pbiTargeting, warehouseEditor }: {
+export function KqGrowRoom({ zones, selectedZoneId, onSelectZone, playerProfile, event, plan, affectedPlants: reportedPlants, pbiTargeting, observedSectors, warehouseEditor }: {
   plan?: KqWarehouseState;
   zones: readonly KqGrowRoomZone[];
   selectedZoneId?: string | null;
@@ -24,6 +25,7 @@ export function KqGrowRoom({ zones, selectedZoneId, onSelectZone, playerProfile,
   event?: KqGrowRoomEvent | null;
   affectedPlants?: readonly KqAffectedPlant[];
   pbiTargeting?: KqPbiTargeting | null;
+  observedSectors?: readonly KqCareSector[];
   warehouseEditor?: KqGrowRoomWarehouseEditor;
 }) {
   const id = useId().replace(/[^a-z0-9_-]/gi,"");
@@ -84,7 +86,7 @@ export function KqGrowRoom({ zones, selectedZoneId, onSelectZone, playerProfile,
     data-grow-room="" data-grow-has-plan={!!plan} data-grow-motion={status} aria-label={warehouseEditor ? "Entrepôt" : "Salle de culture"}>
     {plan ? <div ref={viewport}><KqGrowRoomIsometric plan={plan} zones={zones} selected={zone?.id??null} onSelect={select}
       profile={playerProfile} event={event} motion={motionEnabled} visible={sceneVisible} reducedMotion={reducedMotion} onKey={onKey}
-      affectedPlants={affectedPlants} pbiTargeting={pbiTargeting} warehouseEditor={warehouseEditor} paused={paused}
+      affectedPlants={affectedPlants} observedSectors={observedSectors} pbiTargeting={pbiTargeting} warehouseEditor={warehouseEditor} paused={paused}
       onTogglePause={warehouseEditor && !reducedMotion ? () => setPaused(value => !value) : undefined}/></div> : <>
     <p className={styles.legacyNote}>Tente isolée · le plan de cette culture n’a pas été enregistré.</p>
     <div ref={viewport} className={styles.viewport}>
@@ -107,7 +109,7 @@ export function KqGrowRoom({ zones, selectedZoneId, onSelectZone, playerProfile,
         })}
       </div>
     </div></>}
-    {pbiTargeting && <SectorPicker targeting={pbiTargeting} zones={zones} affectedPlants={affectedPlants}/>}
+    {pbiTargeting && <SectorPicker targeting={pbiTargeting} zones={zones} affectedPlants={affectedPlants} observedSectors={observedSectors}/>}
     {(!warehouseEditor || !plan || showServiceStatus) && (zone ? <div className={styles.info} data-warehouse-service-status={showServiceStatus || undefined}>
       <div id={infoId} className={styles.status}><strong>{zone.name}</strong><span>{zoneStatus(zone)}{zone.variety ? " · "+zone.variety : ""}{typeof zone.areaM2==="number" ? " · "+zone.areaM2.toLocaleString("fr-FR")+" m²" : ""}</span></div>
       {!showServiceStatus && <div className={styles.tools}>
@@ -134,7 +136,7 @@ export function KqGrowRoom({ zones, selectedZoneId, onSelectZone, playerProfile,
   </div>;
 }
 
-function SectorPicker({ targeting, zones, affectedPlants }: { targeting: KqPbiTargeting; zones: readonly KqGrowRoomZone[]; affectedPlants?: readonly KqAffectedPlant[] }) {
+function SectorPicker({ targeting, zones, affectedPlants, observedSectors }: { targeting: KqPbiTargeting; zones: readonly KqGrowRoomZone[]; affectedPlants?: readonly KqAffectedPlant[]; observedSectors?: readonly KqCareSector[] }) {
   const [choice, setChoice] = useState("");
   const sector = targeting.eligible.find(option => roomSectorKey(option) === choice);
   const counts = new Map<string, number>();
@@ -142,6 +144,7 @@ function SectorPicker({ targeting, zones, affectedPlants }: { targeting: KqPbiTa
     const key = roomSectorKey(plant);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
+  const observations = new Set(observedSectors?.map(roomSectorKey));
   return <div className={styles.sectorPicker}>
     <label>Case à traiter
       <select value={sector ? choice : ""} onChange={e => setChoice(e.target.value)} disabled={targeting.busy || !targeting.eligible.length}>
@@ -149,11 +152,11 @@ function SectorPicker({ targeting, zones, affectedPlants }: { targeting: KqPbiTa
         {targeting.eligible.map(cell => {
           const key = roomSectorKey(cell), count = counts.get(key) ?? 0;
           const name = zones.find(zone => zone.id === cell.zoneId)?.name ?? cell.zoneId;
-          return <option key={key} value={key}>{name} · {cell.x + 1}, {cell.y + 1}{count > 0 ? " · " + count + (count === 1 ? " plante atteinte" : " plantes atteintes") : ""}</option>;
+          return <option key={key} value={key}>{name} · {cell.x + 1}, {cell.y + 1}{count > 0 ? " · " + count + (count === 1 ? " plante atteinte" : " plantes atteintes") : observations.has(key) ? " · signes observés" : ""}</option>;
         })}
       </select>
     </label>
     <button type="button" className={styles.stationChoice} disabled={!sector || targeting.busy}
-      onClick={() => { if (sector && !targeting.busy) targeting.onSelect(sector); }}>Traiter cette case</button>
+      onClick={() => { if (sector && !targeting.busy) targeting.onSelect(sector); }}>{targeting.requireConfirmation ? "Vérifier cette cible" : "Traiter cette case"}</button>
   </div>;
 }

@@ -53,7 +53,7 @@ export function growRoomGestureDuration(gesture: KqGrowRoomEvent["gesture"]) {
 }
 
 export type KqAffectedPlant = KqCareSector & { slot: 0 | 1 | 2 | 3; label?: string };
-export type KqPbiTargeting = { eligible: readonly KqCareSector[]; onSelect: (target: KqCareSector) => void; busy?: boolean };
+export type KqPbiTargeting = { requireConfirmation?: boolean; eligible: readonly KqCareSector[]; onSelect: (target: KqCareSector) => void; busy?: boolean };
 export const roomSectorKey = (sector: KqCareSector) => [sector.zoneId, sector.x, sector.y].join(":");
 export function growRoomDeckHeight(zone?: KqGrowRoomZone) {
   const support = zone?.supportCode ?? zone?.optionCodes?.find(code => code.includes("SUBSTRATE"));

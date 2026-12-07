@@ -1,3 +1,6 @@
+import { getKqLivingInterventionDelay } from "./kanab-quest-incident-delays";
+import type { KqCareSector } from "./kanab-quest-care-spatial";
+
 /**
  * Fictional incident simulation. All values are points and days of the game.
  * Never use them as biological rates, application timings or predicted yields.
@@ -29,20 +32,27 @@ const rules = {
 } satisfies Record<string, Rule>;
 
 export type KqIncidentCause = keyof typeof rules;
-type Intervention = { id: string; incidentId: string; action: string; day: number; dueDay: number; roll?: Roll; effect: "pending" | "effective" | "unmatched" | "contained" };
+type Intervention = { id: string; incidentId: string; action: string; day: number; dueDay: number; order?: number; decisionStage?: number; roll?: Roll; effect: "pending" | "effective" | "unmatched" | "contained" | "cut_short" };
+type UnfocusedIntervention = {
+  id: string; target: KqCareSector; action: string; day: number; dueDay: number; order: number;
+  effect: "pending" | "unmatched" | "cut_short";
+};
 export type KqIncident = {
   id: string; zoneId: string; cause: KqIncidentCause; appearedDay: number; lastDay: number; sourceId?: string;
   pressure: number; trend: Trend; isolationUntil: number; protectUntil: number; inspectedDay?: number;
   permanent: Stats; recoverableStress: number;
 };
-export type KqIncidentExposureEdge = { from: string; to: string; route?: Route };
+export type KqIncidentExposureEdge = {
+  from: string; to: string; route?: Route;
+  targetProtection?: { pest: number; disease: number };
+};
 export type KqIncidentState = {
-  version: 1; day: number; incidents: KqIncident[]; interventions: Intervention[]; lastGeneratedId: number; seedKey?: number; recapFrom?: number;
+  version: 1; day: number; incidents: KqIncident[]; interventions: Intervention[]; unfocusedInterventions?: UnfocusedIntervention[]; lastGeneratedId: number; seedKey?: number; extendedSchedule?: true; recapFrom?: number;
 };
 export const KQ_INCIDENT_RULES = rules;
 export const KQ_INCIDENT_BALANCE = {
   startPressure: 19, minDaysBeforeSpread: 4, spreadCadenceDays: 3, dayLossStartsAt: 3, pressureLossStartsAt: 48, advancedPressure: 69,
-  earlyDays: 2, advancedDays: 5, maxPressure: 100, maxStress: 8, maxZoneLoss: 32, ordinaryDelay: 1,
+  earlyDays: 2, advancedDays: 5, maxPressure: 100, maxStress: 8, maxZoneLoss: 32,
   maxCatchupDays: 4096, maxInterventions: 4096, maxIncidents: 1024, recoveryPerDay: 3,
 } as const;
 const B = KQ_INCIDENT_BALANCE;
@@ -50,30 +60,30 @@ const zero: Stats = damage(0);
 const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 export const isKqIncidentCause = (cause: string): cause is KqIncidentCause => own(rules, cause);
 
-type ActionEffect = { causes: readonly KqIncidentCause[]; strength: number; delay: number; containDays?: number };
+type ActionEffect = { causes: readonly KqIncidentCause[]; strength: number; containDays?: number };
 const nutritional: readonly KqIncidentCause[] = ["NITROGEN", "PHOSPHORUS", "POTASSIUM"];
 const actions: Record<string, ActionEffect> = {
-  "CARE-IRON": { causes: ["IRON"], strength: 48, delay: B.ordinaryDelay },
-  "nutrition-supplement": { causes: ["CALCIUM", "MAGNESIUM"], strength: 49, delay: B.ordinaryDelay },
-  "CARE-VERMICOMPOST": { causes: nutritional, strength: 46, delay: 2 },
-  "CARE-ORGANIC-FEED": { causes: nutritional, strength: 49, delay: B.ordinaryDelay },
-  "CARE-PERLITE": { causes: ["ROOTS"], strength: 48, delay: B.ordinaryDelay },
-  "CARE-COMPOST-TEA": { causes: ["ROOTS"], strength: 39, delay: 2 },
-  "CARE-SEAWEED": { causes: ["HEAT"], strength: 32, delay: B.ordinaryDelay },
-  "CARE-SHADE": { causes: ["HEAT"], strength: 51, delay: B.ordinaryDelay },
-  "CARE-APHIDIUS": { causes: ["APHIDS"], strength: 51, delay: 2, containDays: 2 },
-  "CARE-PHYTOSEIULUS": { causes: ["MITES"], strength: 56, delay: 2, containDays: 3 },
-  "CARE-SWIRSKII": { causes: ["THRIPS"], strength: 42, delay: 2, containDays: 2 },
-  "CARE-ORIUS": { causes: ["THRIPS"], strength: 61, delay: 2, containDays: 3 },
-  "CARE-CHRYSOPERLA": { causes: ["APHIDS", "THRIPS"], strength: 43, delay: 2, containDays: 2 },
-  "CARE-COCCINELLA": { causes: ["APHIDS"], strength: 56, delay: B.ordinaryDelay, containDays: 2 },
-  "CARE-BLUE-TRAPS": { causes: ["THRIPS"], strength: 0, delay: B.ordinaryDelay, containDays: 3 },
-  "water": { causes: [], strength: 0, delay: B.ordinaryDelay },
-  "maintain": { causes: ["APHIDS", "MITES", "THRIPS", "MILDEW", "VIRUS"], strength: 0, delay: B.ordinaryDelay, containDays: 2 },
-  "prune": { causes: [], strength: 0, delay: B.ordinaryDelay },
-  "defoliate": { causes: ["MILDEW"], strength: 43, delay: B.ordinaryDelay, containDays: 2 },
-  "rinse": { causes: ["SALTS"], strength: 52, delay: B.ordinaryDelay },
-  "airflow": { causes: ["MILDEW"], strength: 48, delay: B.ordinaryDelay, containDays: 3 },
+  "CARE-IRON": { causes: ["IRON"], strength: 48 },
+  "nutrition-supplement": { causes: ["CALCIUM", "MAGNESIUM"], strength: 49 },
+  "CARE-VERMICOMPOST": { causes: nutritional, strength: 46 },
+  "CARE-ORGANIC-FEED": { causes: nutritional, strength: 49 },
+  "CARE-PERLITE": { causes: ["ROOTS"], strength: 48 },
+  "CARE-COMPOST-TEA": { causes: ["ROOTS"], strength: 39 },
+  "CARE-SEAWEED": { causes: ["HEAT"], strength: 32 },
+  "CARE-SHADE": { causes: ["HEAT"], strength: 51 },
+  "CARE-APHIDIUS": { causes: ["APHIDS"], strength: 51, containDays: 2 },
+  "CARE-PHYTOSEIULUS": { causes: ["MITES"], strength: 56, containDays: 3 },
+  "CARE-SWIRSKII": { causes: ["THRIPS"], strength: 42, containDays: 2 },
+  "CARE-ORIUS": { causes: ["THRIPS"], strength: 61, containDays: 3 },
+  "CARE-CHRYSOPERLA": { causes: ["APHIDS", "THRIPS"], strength: 43, containDays: 2 },
+  "CARE-COCCINELLA": { causes: ["APHIDS"], strength: 56, containDays: 2 },
+  "CARE-BLUE-TRAPS": { causes: ["THRIPS"], strength: 0, containDays: 3 },
+  "water": { causes: [], strength: 0 },
+  "maintain": { causes: ["APHIDS", "MITES", "THRIPS", "MILDEW", "VIRUS"], strength: 0, containDays: 2 },
+  "prune": { causes: [], strength: 0 },
+  "defoliate": { causes: ["MILDEW"], strength: 43, containDays: 2 },
+  "rinse": { causes: ["SALTS"], strength: 52 },
+  "airflow": { causes: ["MILDEW"], strength: 48, containDays: 3 },
 };
 const dayIsValid = (day: number) => Number.isSafeInteger(day) && day >= 0;
 const maxAge = (age: number) => Math.min(age, B.advancedDays);
@@ -81,11 +91,29 @@ const rollEffect: Record<Roll, number> = { critical: 110, success: 100, fragile:
 const routeAllowed = (rule: Rule, route: Route | undefined) => rule.routes.includes(route ?? "nearby");
 const hasId = (id: string) => id.length > 0 && id.length <= 160;
 
+export function isKqIncidentTransmissible(cause: KqIncidentCause) { return rules[cause].routes.length !== 0; }
+export function isKqIncidentPest(cause: KqIncidentCause) {
+  return cause === "APHIDS" || cause === "THRIPS" || cause === "MITES";
+}
+
+/** Fixed game draw. Refreshes/retries cannot reroll a blocked exposure. */
+export function kqIncidentProtectionBlocks(percent: number, ...keys: (string | number)[]) {
+  if (!(percent > 0)) return false;
+  if (percent >= 100) return true;
+  let hash = 2166136261;
+  for (const char of JSON.stringify(keys)) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+  return ((hash ^ (hash >>> 13)) >>> 0) % 10_000 < percent * 100;
+}
+
 const objectRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 const inRange = (value: unknown, min: number, max: number): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
 const validId = (value: unknown): value is string => typeof value === "string" && hasId(value);
+const validSector = (sector: unknown): sector is KqCareSector => objectRecord(sector)
+  && validId(sector.zoneId) && inRange(sector.x, 0, 39) && inRange(sector.y, 0, 39);
+const countInterventions = (state: KqIncidentState) => state.interventions.length + (state.unfocusedInterventions?.length ?? 0);
 const validTrend = (value: unknown) =>
   value === "new" || value === "worsening" || value === "stable" || value === "improving" || value === "controlled";
 
@@ -94,10 +122,12 @@ const validTrend = (value: unknown) =>
 export function isKqIncidentState(value: unknown): value is KqIncidentState {
   if (!objectRecord(value) || value.version !== 1 || !inRange(value.day, 0, Number.MAX_SAFE_INTEGER)
     || !inRange(value.lastGeneratedId, 0, Number.MAX_SAFE_INTEGER) || !Array.isArray(value.incidents)
+    || (value.extendedSchedule !== undefined && value.extendedSchedule !== true)
     || (value.seedKey !== undefined && !inRange(value.seedKey, 0, 0xffffffff))
     || (value.recapFrom !== undefined && !inRange(value.recapFrom, 1, Number(value.day) - 2))
     || !Array.isArray(value.interventions) || value.incidents.length > B.maxIncidents
-    || value.interventions.length > B.maxInterventions) return false;
+    || (value.unfocusedInterventions !== undefined && !Array.isArray(value.unfocusedInterventions))
+    || value.interventions.length + (Array.isArray(value.unfocusedInterventions) ? value.unfocusedInterventions.length : 0) > B.maxInterventions) return false;
   const { day } = value;
   const known = new Map<string, number>();
   for (const i of value.incidents as unknown[]) {
@@ -116,15 +146,30 @@ export function isKqIncidentState(value: unknown): value is KqIncidentState {
   const receipts = new Set<string>();
   for (const i of value.interventions as unknown[]) {
     if (!objectRecord(i) || !validId(i.id) || receipts.has(i.id) || !validId(i.incidentId)
-      || typeof i.action !== "string" || (i.roll !== undefined && (typeof i.roll !== "string" || !own(rollEffect, i.roll)))) return false;
+      || typeof i.action !== "string" || (i.order !== undefined && !inRange(i.order, 0, B.maxInterventions - 1))
+      || (i.decisionStage !== undefined && !inRange(i.decisionStage, 0, 4))
+      || (i.roll !== undefined && (typeof i.roll !== "string" || !own(rollEffect, i.roll)))) return false;
     const appearedDay = known.get(i.incidentId);
     if (appearedDay === undefined || !inRange(i.day, appearedDay, day)) return false;
     const action = own(actions, i.action) ? actions[i.action] : undefined;
     if (!action && i.action !== "inspect" && i.action !== "isolate") return false;
-    if (i.dueDay !== i.day + (action?.delay ?? 0)) return false;
+    if (i.dueDay !== i.day + (getKqLivingInterventionDelay(i.action) ?? 0)) return false;
     if (i.effect === "pending") {
       if (!action || i.dueDay <= day) return false;
+    } else if (i.effect === "cut_short") {
+      if (!action || i.dueDay <= day) return false;
     } else if (i.dueDay > day || (i.effect !== "unmatched" && i.effect !== "effective" && i.effect !== "contained")) return false;
+    receipts.add(i.id);
+  }
+  const unfocused = Array.isArray(value.unfocusedInterventions) ? value.unfocusedInterventions : [];
+  for (const i of unfocused as unknown[]) {
+    if (!objectRecord(i) || !validId(i.id) || receipts.has(i.id) || !validSector(i.target)
+      || typeof i.action !== "string" || !own(actions, i.action) || !inRange(i.day, 0, day)
+      || !inRange(i.order, 0, B.maxInterventions - 1)
+      || i.dueDay !== i.day + (getKqLivingInterventionDelay(i.action) ?? 0)) return false;
+    if (i.effect === "pending" || i.effect === "cut_short") {
+      if (i.dueDay <= day) return false;
+    } else if (i.effect !== "unmatched" || i.dueDay > day) return false;
     receipts.add(i.id);
   }
   return true;
@@ -147,12 +192,13 @@ export function seedKqIncident(state: KqIncidentState, input: { id: string; zone
 }
 export function queueKqIncidentIntervention(
   state: KqIncidentState,
-  input: { id: string; incidentId: string; action: string; roll?: Roll },
+  input: { id: string; incidentId: string; action: string; decisionStage?: number; roll?: Roll },
 ): KqIncidentState {
   const { action, incidentId, roll } = input;
   const incident = state.incidents.find(i => i.id === incidentId);
-  if (!hasId(input.id) || !incident || state.interventions.length >= B.maxInterventions
-    || state.interventions.some(i => i.id === input.id) || (roll && !own(rollEffect, roll))) return state;
+  if (!hasId(input.id) || !incident || (input.decisionStage !== undefined && !inRange(input.decisionStage, 0, 4))
+    || countInterventions(state) >= B.maxInterventions
+    || state.interventions.some(i => i.id === input.id) || state.unfocusedInterventions?.some(i => i.id === input.id) || (roll && !own(rollEffect, roll))) return state;
   const observation = action === "inspect";
   if (observation && incident.inspectedDay !== undefined) return state;
   if (!observation && !incident.pressure) return state;
@@ -168,10 +214,41 @@ export function queueKqIncidentIntervention(
     isolationUntil: isolation ? state.day + 4 : incident.isolationUntil,
     protectUntil: match && effect?.containDays ? Math.max(incident.protectUntil, state.day + effect.containDays) : incident.protectUntil,
   };
-  const entry: Intervention = { ...input, day: state.day, dueDay: state.day + (effect?.delay ?? 0),
+  const entry: Intervention = { ...input, day: state.day, order: countInterventions(state), dueDay: state.day + (getKqLivingInterventionDelay(action) ?? 0),
     effect: observation ? "effective" : isolation ? "contained" : "pending" };
   return { ...state, incidents: state.incidents.map(i => i.id === incidentId ? updated : i), interventions: [...state.interventions, entry] };
 }
+/** No live focus existed under this valid target when the charge was used.
+ * Keep a delayed no-match receipt, never attach it to a new arrival later. */
+export function queueKqUnfocusedIntervention(
+  state: KqIncidentState, input: { id: string; target: KqCareSector; action: string },
+): KqIncidentState {
+  const delay = getKqLivingInterventionDelay(input.action);
+  if (!delay || !hasId(input.id) || !validSector(input.target) || countInterventions(state) >= B.maxInterventions
+    || state.interventions.some(i => i.id === input.id) || state.unfocusedInterventions?.some(i => i.id === input.id)) return state;
+  return { ...state, unfocusedInterventions: [...(state.unfocusedInterventions ?? []), {
+    ...input, day: state.day, dueDay: state.day + delay, order: countInterventions(state), effect: "pending",
+  }] };
+}
+
+/** A tool works on its original operation, not on whichever roll happens next. */
+export function bindKqIncidentDecisionRoll(state: KqIncidentState, stage: number, roll: Roll): KqIncidentState {
+  const applies = (entry: Intervention) => entry.effect === "pending" && entry.roll === undefined && entry.decisionStage === stage;
+  return state.interventions.some(applies)
+    ? { ...state, interventions: state.interventions.map(entry => applies(entry) ? { ...entry, roll } : entry) }
+    : state;
+}
+
+/** The live crop no longer exists. Keep receipts, but no post-cut treatment or recovery. */
+export function closeKqIncidentsAtHarvest(state: KqIncidentState): KqIncidentState {
+  if (!state.interventions.some(i => i.effect === "pending") && !state.unfocusedInterventions?.some(i => i.effect === "pending")) return state;
+  return { ...state,
+    interventions: state.interventions.map(i => i.effect === "pending" ? { ...i, effect: "cut_short" } : i),
+    ...(state.unfocusedInterventions ? { unfocusedInterventions: state.unfocusedInterventions
+      .map(i => i.effect === "pending" ? { ...i, effect: "cut_short" as const } : i) } : {}),
+  };
+}
+
 function getStage(incident: KqIncident): Stage {
   if (!incident.pressure) return "controlled";
   if (incident.permanent.yieldLoss + incident.permanent.qualityLoss > 0 && incident.pressure >= B.advancedPressure) return "lasting";
@@ -273,6 +350,10 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
         const exposure = key(edge.to, source.cause);
         if (continued.length + spread.length >= B.maxIncidents) break;
         if (edge.from !== source.zoneId || !routeAllowed(rule, edge.route) || active.has(exposure) || isolatedZones.has(edge.to)) continue;
+        const protection = edge.targetProtection?.[isKqIncidentPest(source.cause) ? "pest" : "disease"] ?? 0;
+        // The same spread attempt can have both contact and air edges. Use one
+        // draw per source/destination/moment, not a second chance per edge.
+        if (kqIncidentProtectionBlocks(protection, "spread", source.id, edge.to, day)) continue;
         let id: string;
         do { id = "linked-" + (++lastGeneratedId); } while (usedIds.has(id));
         usedIds.add(id);
@@ -282,5 +363,10 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
     }
     incidents = [...continued, ...spread];
   }
-  return { ...state, day: throughDay, incidents, interventions, lastGeneratedId };
+  return { ...state, day: throughDay, incidents, interventions, lastGeneratedId,
+    // These have no canonical focus and no biological effect, even if a
+    // different case appears on the same square before the deadline.
+    ...(state.unfocusedInterventions ? { unfocusedInterventions: state.unfocusedInterventions.map(i =>
+      i.effect === "pending" && i.dueDay <= throughDay ? { ...i, effect: "unmatched" as const } : i) } : {}),
+  };
 }

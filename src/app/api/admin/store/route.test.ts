@@ -29,6 +29,8 @@ import { PUT } from "@/app/api/admin/store/route";
 const store = {
   products: [], producers: [], blog: [], orders: [{ id: "existing-order" }],
   content: { home: {}, boutique: { ownProducer: { image: "" } } },
+  sections: {},
+  adminRevision: { store: "2026-12-07T08:00:00.123456+00:00", products: {} },
 };
 
 beforeEach(() => {
@@ -52,6 +54,38 @@ describe("admin store write safeguards", () => {
     expect(mocks.writeStore).not.toHaveBeenCalled();
   });
 
+  it("requires a fresh revision and does not write or schedule effects without one", async () => {
+    const response = await PUT(new Request("http://localhost/api/admin/store", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...store, adminRevision: undefined }),
+    }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({code:"stale_store"});
+    expect(mocks.readStore).not.toHaveBeenCalled();
+    expect(mocks.writeStore).not.toHaveBeenCalled();
+    expect(mocks.after).not.toHaveBeenCalled();
+  });
+
+  it.each(["revision", "inventory"])("turns a database %s conflict into a save refusal", async (kind) => {
+    mocks.writeStore.mockRejectedValue(new Error(`[supabase:save admin store] admin_store_${kind}_conflict`));
+    const response = await PUT(new Request("http://localhost/api/admin/store", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(store),
+    }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({code:"stale_store",error:expect.stringContaining("Rien n’a été enregistré")});
+    expect(mocks.after).not.toHaveBeenCalled();
+  });
+
+  it.each(["product", "producer"])("explains a protected %s without reporting a stale view", async (kind) => {
+    mocks.writeStore.mockRejectedValue(new Error(`[supabase:save admin store] admin_store_${kind}_removal_protected`));
+    const response = await PUT(new Request("http://localhost/api/admin/store", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(store),
+    }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({code:`${kind}_removal_protected`,error:expect.stringContaining("Rien n’a été enregistré")});
+    expect(mocks.after).not.toHaveBeenCalled();
+  });
+
   it("preserves orders and schedules public page notification after a valid save", async () => {
     const response = await PUT(new Request("http://localhost/api/admin/store", {
       method: "PUT", headers: { "Content-Type": "application/json" },
@@ -59,7 +93,7 @@ describe("admin store write safeguards", () => {
     }));
 
     expect(response.status).toBe(200);
-    expect(mocks.writeStore).toHaveBeenCalledWith(expect.objectContaining({ orders: store.orders }));
+    expect(mocks.writeStore).toHaveBeenCalledWith(expect.objectContaining({ orders: store.orders }), store.adminRevision);
     expect(mocks.after).toHaveBeenCalledOnce();
     const notify = mocks.after.mock.calls[0]?.[0] as () => Promise<void>;
     await notify();

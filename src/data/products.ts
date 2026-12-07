@@ -32,6 +32,7 @@ export function isProductCultureModeEligible(category: ProductCategory): boolean
 }
 
 export type Product = {
+  source?: "printful";
   id: string;
   createdAt?: string;
   updatedAt?: string;
@@ -54,6 +55,7 @@ export type Product = {
   badge?: string;
   featuredInPopup?: boolean;
   bonusPoints?: number;
+  withdrawnFromSale?: boolean;
   trackStock?: boolean;
   stockQuantity?: number;
   variantLabel?: string;

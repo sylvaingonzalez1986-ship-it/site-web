@@ -1,5 +1,5 @@
 import "server-only";
-import { queueKqIncidentIntervention } from "@/lib/kanab-quest-incidents";
+import { queueKqIncidentIntervention, queueKqUnfocusedIntervention } from "@/lib/kanab-quest-incidents";
 import { kqSettledIncidentRuns, type KqLiveIncidentRun } from "@/lib/kanab-quest-incident-schedule";
 import { kqDay, kqIncidentSector, publicKqIncidentRun } from "@/lib/kanab-quest-incident-run";
 import { encodeKqSave, parseKqGameSave } from "@/lib/kanab-quest-persistence";
@@ -10,20 +10,34 @@ import { createSupabaseServiceClient } from "./admin";
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 type Clock = { serverNow: string; businessStartedAt: string | null };
 
+export async function readKqIncidentClockCutover() {
+  const result = await createSupabaseServiceClient().rpc("rpc_kq_incident_clock_cutover");
+  // A rolling deployment or legacy fixture can still read untreated saves.
+  if (result.error) {
+    if (result.error.code === "PGRST202" || result.error.code === "42883") return undefined;
+    throw new Error("[supabase:kq-incidents] Horloge du suivi indisponible.");
+  }
+  const instant = Date.parse(typeof result.data === "string" ? result.data : "");
+  return Number.isFinite(instant) ? instant : undefined;
+}
+
 export async function settleKqIncidents(userId: string, clock: Clock) {
   if (!clock.businessStartedAt) return;
   const supabase = createSupabaseServiceClient();
-  const day = kqDay(clock.businessStartedAt, Date.parse(clock.serverNow));
+  let cutoverMs: number | undefined;
   for (let attempt = 0; attempt < 4; attempt++) {
     const result = await supabase.from("kq_runs").select("id,state,updated_at,started_at").eq("user_id", userId)
       .eq("status", "active").is("campaign_id", null).eq("state->>incidentVersion", "1").limit(53);
     if (result.error) throw new Error("[supabase:kq-incidents] Suivi indisponible.");
+    if (!result.data?.length) return;
+    if (attempt === 0) cutoverMs = await readKqIncidentClockCutover();
+    const day = kqDay(clock.businessStartedAt, Date.parse(clock.serverNow), cutoverMs);
     const runs: KqLiveIncidentRun[] = (result.data ?? []).flatMap(row => {
       const state = parseKqGameSave(encodeKqSave(row.state));
       if (!state || !state.incidentSimulation) throw new Error("[supabase:kq-incidents] Suivi invalide.");
       if (state.phase === "complete" || state.stageIndex >= 5) return [];
       return [{ id: row.id, state, updatedAt: row.updated_at, simulation: state.incidentSimulation,
-        plantedDay: kqDay(clock.businessStartedAt!, Date.parse(state.cultureCycle?.plantedAt ?? row.started_at)) }];
+        plantedDay: kqDay(clock.businessStartedAt!, Date.parse(state.cultureCycle?.plantedAt ?? row.started_at), cutoverMs) }];
     });
     const batch = kqSettledIncidentRuns(runs, day);
     if (!batch.length) return;
@@ -34,14 +48,17 @@ export async function settleKqIncidents(userId: string, clock: Clock) {
   throw new Error("Les cultures viennent d’évoluer. Actualise leur suivi.");
 }
 
-export function kqQueueRunCare(state: KqGameState, action: string, key: string, target?: KqCareSector) {
+export function kqQueueRunCare(state: KqGameState, action: string, key: string, target?: KqCareSector, decisionStage = state.stageIndex + Number(state.phase === "resolved")) {
   let simulation = state.incidentSimulation;
   if (!simulation) return;
+  let focused = false;
   for (const incident of simulation.incidents) {
     const sector = kqIncidentSector(state, incident.id);
     if (target && (!sector || sector.zoneId !== target.zoneId || sector.x !== target.x || sector.y !== target.y)) continue;
-    simulation = queueKqIncidentIntervention(simulation, { id: key + ":" + incident.id, incidentId: incident.id, action });
+    if (incident.pressure > 0) focused = true;
+    simulation = queueKqIncidentIntervention(simulation, { id: key + ":" + incident.id, incidentId: incident.id, action, decisionStage });
   }
+  if (target && !focused) simulation = queueKqUnfocusedIntervention(simulation, { id: key + ":sector", target, action });
   return simulation;
 }
 

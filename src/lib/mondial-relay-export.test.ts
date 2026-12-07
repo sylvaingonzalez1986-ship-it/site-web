@@ -68,6 +68,22 @@ function exportOrder(patch: Partial<CmsOrder> = {}, customer: PublicCustomer | n
   });
 }
 
+describe("Mondial Relay collection fields M, N and O", () => {
+  it.each([
+    { mode: "R" as const, expected: ["R", "222222", "BE"] },
+    { mode: "D" as const, expected: ["D", "", ""] },
+  ])("outputs the expected collection columns in mode $mode", ({ mode, expected }) => {
+    const result = buildMondialRelayCsv({
+      orders: [order],
+      productsById: new Map(),
+      customersById: new Map(),
+      config: { collectionType: mode, collectionRelayId: "222222", collectionCountry: "BE" },
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.csv.split(";").slice(12, 15)).toEqual(expected);
+  });
+});
+
 describe("Mondial Relay CSV delivery contacts", () => {
   it.each(["+32 470 12 34 56", "0032470123456", "0470123456"])(
     "exports a Belgian relay and international contact phone from %s",
