@@ -87,7 +87,8 @@ function getCareNotices(state: KqGameState, runId: string, zoneId: string | unde
   const program = snapshot?.programs.find(item => item.zoneId === zoneId && item.status === "blocked");
   const cycle = snapshot?.network?.cycles.find(item => item.zoneId === zoneId && (item.status === "running" || item.status === "queued"));
   const pendingStatuses = ["queued", "travel", "working"];
-  const waterHandled = Boolean(need?.pending || cycle || pendingStatuses.includes(water?.status ?? ""));
+  const waterMissionActive = pendingStatuses.includes(water?.status ?? "");
+  const waterHandled = Boolean(need?.pending || cycle || waterMissionActive);
   const nutritionHandled = pendingStatuses.includes(nutrition?.status ?? "")
     || (cycle && snapshot?.network?.stations.some(station => station.stationId === cycle.stationId && station.recipe === "nutrition"));
   const snapshotTime = Date.parse(snapshot?.serverNow ?? "");
@@ -113,7 +114,7 @@ function getCareNotices(state: KqGameState, runId: string, zoneId: string | unde
   if (need?.status === "excess") notices.push({ id: "water", text: "Drainage à vérifier", icon: Droplet, kind: "need", actionable: !waterHandled });
   if (need?.nutritionStatus === "due") notices.push({ id: "nutrition", text: nutritionHandled ? "Besoin nutritif" : "Apport nutritif à prévoir", icon: Leaf, kind: "need", actionable: !nutritionHandled });
   if (state.powerOutage) notices.push({ id: "power", text: "Coupure de courant", icon: Zap, kind: "alert" });
-  if (roomCare?.attention === "À surveiller" && !roomCare.investigation) notices.push({ id: "health", text: roomCare.attention, icon: CircleAlert, kind: "alert" });
+  if (roomCare?.attention === "À surveiller" && !roomCare.investigation) notices.push({ id: "health", text: "Santé à surveiller", icon: CircleAlert, kind: "alert" });
   for (const [mission, label] of interventions) {
     if (mission?.status === "working" || mission?.status === "travel") {
       notices.push({ id: mission.id, text: mission.status === "working" ? `${label} en cours` : `${label} · en déplacement`,
@@ -128,7 +129,7 @@ function getCareNotices(state: KqGameState, runId: string, zoneId: string | unde
     notices.push({ id: cycle.id, text: running ? "Irrigation en cours" : "Irrigation programmée",
       detail: running ? missionDelay(cycle.endsAt, "Fin prévue") : missionDelay(cycle.startsAt, "Début prévu"),
       icon: running ? Wrench : CalendarClock, kind: "ongoing" });
-  } else if (need?.pending === "scheduled" || (need?.pending && !water)) {
+  } else if (need?.pending && !waterMissionActive) {
     const running = need.pending === "working" || need.pending === "travel";
     notices.push({ id: "schedule", text: running ? "Intervention en cours" : "Intervention programmée",
       icon: running ? Wrench : CalendarClock, kind: "ongoing" });
@@ -161,16 +162,19 @@ function CulturePhases({ state }: { state: KqGameState }) {
     status: state.history.some(entry => entry.stage === stage) ? "resolved" as const
       : index === state.stageIndex ? state.phase === "prepare" ? "available" as const : "current" as const : "upcoming" as const,
   }));
-  return <ol className={styles.steps} aria-label="Phases de la culture">
-    {phases.map(({ label, current, next, status }) => {
-      const { icon: Icon, label: statusLabel } = phaseStatus[status];
-      return <li key={label} data-state={status} data-next={next || undefined} aria-current={current ? "step" : undefined}>
-        <Icon size={15} aria-hidden="true" />
-        <span>{label}</span>
-        <span>{next ? "Prochain" : statusLabel}</span>
-      </li>;
-    })}
-  </ol>;
+  const upcoming = phases.find(phase => phase.next);
+  return <div className={styles.progress} data-culture-progress>
+    <ol className={styles.beats} aria-label="Phases de la culture">
+      {phases.map(({ label, current, next, status }) => {
+        const { icon: Icon, label: statusLabel } = phaseStatus[status];
+        return <li key={label} data-state={status} data-next={next || undefined} aria-current={current ? "step" : undefined}
+          title={label} aria-label={`${label} : ${next ? "prochaine étape" : statusLabel}`}>
+          <Icon size={14} aria-hidden="true" />
+        </li>;
+      })}
+    </ol>
+    {upcoming && <small><strong>Ensuite :</strong> {upcoming.label}</small>}
+  </div>;
 }
 
 type Props = {
@@ -213,8 +217,6 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
     const frame = requestAnimationFrame(() => {
       if (!action.isConnected) return;
       restored.current = targetId;
-      const disclosure = action.closest("details");
-      if (disclosure) disclosure.open = true;
       action.scrollIntoView({ block: "nearest", behavior: "instant" });
       action.focus({ preventScroll: true });
     });
@@ -310,10 +312,17 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
         const careFirst = Boolean(pilot && notices.some(notice => notice.actionable || notice.kind === "blocked"));
         const cultureText = careFirst ? "Ouvrir la zone" : action.button ?? "Suivre la culture";
         const label = `${cultureText} · ${name} · ${zoneLabel}`;
-        const keyNotice = notices.find(notice => notice.kind === "ongoing") ?? notices.find(notice => notice.actionable || notice.kind === "blocked") ?? notices[0];
-        const listStatus = keyNotice?.text ?? (nearbyWarning({ run, runId, zoneId }) ? "Signes signalés dans une zone voisine" : null) ?? (action.kind === "ready" ? action.title : orders.error || !usableCare && !api.isTutorial
-          ? "Soins à vérifier" : usableCare?.needs.some(need => need.runId === runId && need.zoneId === zoneId && need.status === "good")
-            ? "Rien à faire côté arrosage" : null);
+        const attention = notices.filter(notice => notice.kind !== "ongoing" &&
+          !(notice.kind === "need" && !notice.actionable && notice.text !== "Drainage à vérifier"));
+        const ongoing = notices.filter(notice => notice.kind === "ongoing");
+        const nearby = nearbyWarning({ run, runId, zoneId });
+        const unavailable = !usableCare && !api.isTutorial;
+        const waterGood = usableCare?.needs.some(need => need.runId === runId && need.zoneId === zoneId && need.status === "good");
+        const statusList = (label: string, items: CareNotice[]) => <ul className={styles.status} aria-label={label}>
+          {items.map(notice => <li key={notice.id} className={styles.care} data-culture-care={notice.kind}>
+            <notice.icon size={16} aria-hidden="true" /><span><strong>{notice.text}</strong>{notice.detail && <small>{notice.detail}</small>}</span>
+          </li>)}
+        </ul>;
         const tile = <>
           <span className={styles.portrait} aria-hidden="true">
             {buddie ? <BuddieCard {...buddie} imageUrl={artwork[buddie.code]?.imageUrl} sizes="(max-width: 650px) 52px, 72px" />
@@ -323,7 +332,6 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
             <span className={styles.zone}><MapPin size={14} aria-hidden="true" /><span>{zoneLabel}{zone ? ` · ${surface.format(zone.width * zone.height)} m²` : ""}</span></span>
             <strong className={styles.tileTitle}>{name}</strong>
             <span className={styles.stage}>{stage}</span>
-            {listStatus && <span className={styles.listStatus}>{listStatus}</span>}
           </span>
           <ArrowRight className={styles.tileArrow} size={19} aria-hidden="true" />
         </>;
@@ -342,19 +350,35 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
         return <li key={runId}>
           <article className={styles.card} data-culture-overview-run={runId} data-zone={zoneId} data-rendezvous={action.kind}>
             {cultureAction}
-            <div className={styles.event} data-culture-rendezvous data-kind={action.kind} aria-label={action.title}>
-              <span className={styles.eventIcon}><action.icon size={16} aria-hidden="true" /></span>
-              <div><strong>{action.detail ?? action.title}</strong>{action.detail && action.kind !== "quiet" && <small>{action.title}</small>}
-                {action.detail && action.kind === "quiet" && !action.detail.startsWith("Prochain lancer") && <small>{action.title}</small>}</div>
-            </div>
-            <details className={styles.secondaryInfo}>
-              <summary>Détails du lot</summary>
-              {!!notices.length && <ul className={styles.status} aria-label={`Suivi de ${zoneLabel}`}>
-                {notices.map(notice => <li key={notice.id} className={styles.care} data-culture-care={notice.kind}>
-                  <notice.icon size={16} aria-hidden="true" /><span><strong>{notice.text}</strong>{notice.detail && <small>{notice.detail}</small>}</span>
-                </li>)}
-              </ul>}
+            <div className={styles.dashboard} data-culture-dashboard>
+              {attention.length > 0 && <section>
+                <h3>À surveiller</h3>
+                {statusList(`Points à surveiller · ${zoneLabel}`, attention)}
+              </section>}
+              {ongoing.length > 0 && <section>
+                <h3>Interventions</h3>
+                {statusList(`Interventions · ${zoneLabel}`, ongoing)}
+              </section>}
+              {nearby && <p className={styles.care}><CircleAlert size={16} aria-hidden="true" /><span>Signes signalés dans une zone voisine</span></p>}
+              {unavailable && !run.state.cultureDead && run.state.phase !== "complete" && run.state.stageIndex < 5
+                ? <p className={styles.summaryState}>Soins à vérifier</p>
+                : !attention.length && !ongoing.length && !nearby && waterGood
+                  ? <p className={styles.summaryState}><Check size={15} aria-hidden="true" /> Rien à faire côté arrosage</p> : null}
+              {(() => {
+                const event = <>
+                  <span className={styles.eventIcon}><action.icon size={16} aria-hidden="true" /></span>
+                  <span><strong>{action.title}</strong>{action.detail && <small>{action.detail}</small>}</span>
+                  {action.kind === "ready" && <ArrowRight className={styles.eventArrow} size={16} aria-hidden="true" />}
+                </>;
+                const attrs = { className: styles.event, "data-culture-rendezvous": true, "data-kind": action.kind };
+                if (action.kind !== "ready") return <div {...attrs}>{event}</div>;
+                return onOpen ? <button {...attrs} type="button" aria-label={`${action.button} · ${name} · ${zoneLabel}`}
+                  onClick={() => onOpen(selection)}>{event}</button>
+                  : <Link {...attrs} href={href} aria-label={`${action.button} · ${name} · ${zoneLabel}`}>{event}</Link>;
+              })()}
               <CulturePhases state={run.state} />
+            </div>
+            <div className={styles.cardControls}>
               {pilotAction}
               {buddie && <button type="button" className={`${styles.control} ${styles.variety}`} data-culture-variety
                 aria-haspopup="dialog" aria-expanded={!!inspectedCard} aria-controls={inspectedCard ? varietyId : undefined}
@@ -364,7 +388,7 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
                 }}>
                 <BookOpen size={15} aria-hidden="true" /> Fiche variété
               </button>}
-            </details>
+            </div>
             {buddie && inspectedCard && <KqBuddieVarietyPopover id={varietyId} buddie={buddie}
               imageUrl={artwork[buddie.code]?.imageUrl} anchor={inspectedCard.anchor} trigger={inspectedCard.trigger}
               onClose={() => setInspected(null)} />}
