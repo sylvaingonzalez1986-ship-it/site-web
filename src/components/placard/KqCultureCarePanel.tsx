@@ -237,7 +237,7 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
         </div>
         {state.campaign && !dead && onOpenHarvest ? <button type="button" className={styles.qualityLink} data-care-quality-link disabled={busyNow} onClick={onOpenHarvest}>Qualité des variétés <ArrowUpRight size={17} aria-hidden="true" /></button> : null}
         </div> : null}
-        <div id={`${contentId}-overview`} role={carousel ? "tabpanel" : undefined} aria-labelledby={carousel ? `${contentId}-tab-overview` : undefined} hidden={carousel && visibleSection !== "overview"} inert={carousel && visibleSection !== "overview"}>
+        <div id={`${contentId}-overview`} data-care-overview role={carousel ? "tabpanel" : undefined} aria-labelledby={carousel ? `${contentId}-tab-overview` : undefined} hidden={carousel && visibleSection !== "overview"} inert={carousel && visibleSection !== "overview"}>
         {!followup && <div className={styles.stageContext}>
           <div className={styles.stageNote}>{dead ? <TriangleAlert size={20} aria-hidden="true" /> : postHarvest ? <PackageOpen size={20} aria-hidden="true" /> : <Sprout size={20} aria-hidden="true" />}<p>{presentation.stageCaption}</p></div>
           <ol className={styles.stageTrack} aria-label="Progression de la culture">{KQ_STAGES.map((stage, index) => <li key={stage} aria-current={index === presentation.stageIndex ? "step" : undefined} data-reached={index < presentation.stageIndex || undefined} title={getKqStageDisplayName(stage)}><span aria-hidden="true">{index < presentation.stageIndex ? <Check size={12} /> : index + 1}</span><span>{getKqStageDisplayName(stage)}</span></li>)}</ol>
@@ -298,17 +298,6 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
             setShopVisited(true); setShopOpen(true);
             requestAnimationFrame(() => document.getElementById(`${reserveId}-toggle`)?.focus());
           }}>{investigation ? "Choisir un soin dans ma réserve" : "Voir les soins compatibles en stock"} <ArrowUpRight size={15} aria-hidden="true" /></button> : null}
-        <details className={styles.basicCareDetails}><summary>Comment évolue le suivi ?</summary><KqHelpDashboard>
-          {dead ? <KqHelpGrid art="help-care" items={[{ label: "Culture terminée", value: "Suivi clos", detail: "Opérations et problèmes conservés dans le journal." }]} /> : state.stageIndex >= 5 ? <KqHelpGrid art="help-care" items={[
-            { label: "Santé", value: "Bilan conservé", detail: "Valeur à la récolte." },
-            { label: "Terpènes", value: "Conservation en cours", detail: "Séchage et affinage comptent encore.", art: "help-quality" },
-          ]} /> : <KqHelpGrid art="help-care" items={[
-            { label: "Observer ou revenir", value: "Gratuit", detail: "Aucune santé perdue." },
-            { label: liveView ? "Le temps de jeu passe" : "Valider une opération", value: "Le suivi évolue",
-              ...(liveView ? { detail: "Même en ton absence. La lecture ne rajoute aucun dégât." } : {}), art: "help-culture" },
-            { label: "Santé à 0", value: "Culture arrêtée" },
-          ]} />}
-        </KqHelpDashboard></details>
         {state.firstCultureRescue && !completed ? <p className={styles.rescue}>{!hasKqFirstCultureRescue(state) ? "Le secours de première culture a été utilisé." : "Première culture : un secours gratuit peut éviter une chute à 0."}</p> : null}
         {!dead && !postHarvest && care.interventions.length ? <div className={styles.ongoing}><h3>Interventions en cours</h3><ul className={styles.interventions}>{care.interventions.map(item => {
           const product = getKqCareProduct(item.productCode);

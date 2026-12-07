@@ -230,6 +230,9 @@ try {
       await page.setViewport(viewport);
       await page.goto(`${origin}/?fixture=living-incidents&carousel=1&remote=1&viewport=${viewport.width}`, {waitUntil:'domcontentloaded'});
       await page.waitForSelector(observation);
+      assert.ok(await page.$('[data-care-overview]:not([hidden])'), 'health overview remains accessible');
+      assert.equal(await page.$eval('[data-care-overview]', node => [...node.querySelectorAll('summary')]
+        .some(summary => summary.textContent?.trim() === 'Comment évolue le suivi ?')), false, 'generic health help is not repeated on the culture sheet');
       assert.equal(await hasText(observation, 'traces claires'), true, 'initial symptom');
       assert.equal(await hasText(observation, 'Thrips|stries argentées'), false, 'no diagnosis nor unobserved clue');
       const inspect = await page.waitForSelector(`${observation} button`);
