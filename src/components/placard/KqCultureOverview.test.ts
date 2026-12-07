@@ -27,6 +27,32 @@ function renderOverview(clock?: number, available = false) {
 }
 
 describe("aperçu d’un lot", () => {
+  it("affiche les deux besoins, la progression et les raccourcis sans accordéon", () => {
+    readCare.mockReturnValue({ state: {
+      needs: [{ zoneId, runId, status: "care", nutritionStatus: "due" }],
+      missions: [], programs: [], serverNow: startedAt,
+    } });
+    const html = renderOverview();
+    expect(html).toContain("data-culture-dashboard");
+    expect(html).not.toContain("<details");
+    expect(html).toContain("Arrosage conseillé");
+    expect(html).toContain("Apport nutritif à prévoir");
+    expect(html).toContain("data-culture-progress");
+    expect(html).toContain("data-culture-pilot");
+    expect(html).toContain("data-culture-variety");
+  });
+
+  it.each(["completed", "blocked"])("garde le programme visible après une mission %s", status => {
+    readCare.mockReturnValue({ state: {
+      needs: [{ zoneId, runId, status: "care", pending: "scheduled" }],
+      missions: [{ id: "ancien-arrosage", zoneId, runId, kind: "water", status }],
+      programs: [], serverNow: startedAt,
+    } });
+    const html = renderOverview();
+    expect(html).toContain("Intervention programmée");
+    expect(html).not.toContain("Arrosage conseillé");
+  });
+
   it("distingue l’arrosage pris en charge du besoin nutritif encore à traiter", () => {
     readCare.mockReturnValue({ state: {
       needs: [{ zoneId, runId, status: "care", nutritionStatus: "due", pending: "working" }],
