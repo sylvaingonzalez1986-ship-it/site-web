@@ -14,6 +14,11 @@ const issueFort=/\b(?:fort|composition|contien\w*|document\w*|analyse\w*|vendeur
 const assertionFort=/\b(?:c'est (?:forc[eé]ment|certainement|s[uû]rement) (?:du |de la |une? )?(?:thc|h4cbd|h[hc]c|synthetiqu\w*|cannabino\w*)|(?:ce produit|ce sachet|il) contient (?:du|de la|des|une?) (?:thc|h4cbd|h[hc]c|mol[eé]cule\w*|cannabino\w*))\b/u;
 const rejectPrior=/\b(?:aucun sens|hors sujet|a cote de la plaque|pas (?:du tout )?ce que (?:j'ai dit|je dis|je veux dire)|tu (?:as|a) mal compris|tu confonds|tu changes de sujet)\b/u;
 
+export const priceStableStance=Object.freeze({
+ id:'prix-stable',person:'anne',
+ focus:"Le producteur préfère un prix juste et stable à l'année à une grosse remise ponctuelle. Le prix de référence affiché n’est pas le prix payé ; rien ne dit que le prix final du producteur est plus élevé.",
+ next:"En cliente qui compte ce qu'elle paie, parle du montant final ou du fait de ne pas devoir acheter le jour imposé. Tu peux être sceptique ou trouver la stabilité pratique. Ne ramène pas la discussion à l’étiquette, à la marge ou à un écart supposé. Ne conclus pas qui est moins cher sans prix comparables."
+});
 export function readStance(post){
  const text=flat(post);
  if(promo.test(text)&&regular.test(text)&&noPromo.test(text)&&ownPrices.test(text)&&!changedStance.test(text)){

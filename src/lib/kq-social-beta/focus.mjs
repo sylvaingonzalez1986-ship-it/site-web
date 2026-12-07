@@ -1,4 +1,4 @@
-import {isExplicitRepair, readStance} from './grounding.mjs';
+import {isExplicitRepair, priceStableStance, readStance} from './grounding.mjs';
 const flat=s=>(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’‘]/g,"'");
 const topics=[
  {id:'meteo', person:'luz', subject:/\b(pluie|meteo|averse\w*|orage\w*|intemperie\w*|coup de vent)\b/, shape:/\b(recolt\w*|rentr\w*|coup\w*|parcelle\w*|pret\w*|attend\w*|ramass\w*)\b/, output:/\b(recolt\w*|parcelle\w*|pret\w*|rentr\w*|pluie|meteo|averse\w*|orage\w*|sec|mur\w*)\b/, angle:"Réagis au choix de rentrer seulement ce qui est prêt, ou au moment choisi selon le texte. N’invente ni état des plants ni résultat météo."},
@@ -8,18 +8,25 @@ const topics=[
 ];
 const match=text=>topics.filter(t=>t.subject.test(text)&&(!t.shape||t.shape.test(text)));
 const internal=/\b(?:jury|classement|points? xp|note du jury)\b/u;
-const correction=/\b(?:^non[, ]|ce que je dis|je (?:parle|disais) de|je voulais dire|je te corrige)\b/u;
+const pilotCorrection=/\b(?:^non[, ]|ce que je dis|je (?:parle|disais) de|je voulais dire|je te corrige)\b/u;
+const correction=/(?:^non(?:[, !.]|$)|\b(?:ce que je dis|je (?:parle|disais) d(?:e|u)|je voulais dire|je te corrige)\b)/u;
 
-export function focusFor(post, exchange) {
+export function focusFor(post, exchange, unifiedThread=false) {
  const base=flat(post), last=flat(exchange?.player||post);
- const repairing=!!exchange&&(isExplicitRepair(exchange.player)||correction.test(last));
+ const repairing=!!exchange&&(isExplicitRepair(exchange.player)||(unifiedThread?correction:pilotCorrection).test(last));
  const current=match(last), original=match(base);
  const focus=current.length===1?current[0]:null;
  const shift=!!(exchange&&focus&&!original.some(t=>t.id===focus.id)&&!isExplicitRepair(exchange.player));
  const referential=!!(exchange&&original.length===1&&current.length===0&&(repairing||last.split(/\s+/).length<=7));
  const topic=focus??(referential?original[0]:null);
  const point=referential&&isExplicitRepair(exchange.player)?post:(exchange?.player??post);
- const stance=readStance(point);
+ const currentStance=readStance(point);
+ // Carry the original point only on an explicit continuation of the comparison.
+ // In particular, do not infer agreement if the player now defends promotions or changes subject.
+ const comparePaidPrice=/\b(?:prix (?:paye|final|barre)|total (?:du panier|livre)|frais de port)\b/u.test(last)
+   && !/\b(?:je prefere (?:les promos|une remise)|etiquett\w*|marge|prix (?:plus (?:haut|bas)|different))\b/u.test(last);
+ const priorStance=unifiedThread&&exchange&&repairing&&!shift&&comparePaidPrice?readStance(post):null;
+ const stance=unifiedThread&&(currentStance?.id==='prix-stable'||(!currentStance&&priorStance?.id==='prix-stable'))?priceStableStance:currentStance;
  return {topic,shift,repairing,stance,metaOnly:internal.test(last)&&!topic};
 }
 

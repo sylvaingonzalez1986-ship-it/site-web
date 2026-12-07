@@ -19,19 +19,20 @@ function closeWithoutQuestion(text) {
   return [...sentences.segment(text)].map(part=>part.segment).filter(part=>!question.test(part)).join('').trim();
 }
 
-export async function pilotReply({key, post, character, facts, exchange, allowQuestion=false, closing=true, tone, proactive=false, editorialAngle, prior, stance, focusText=false}, {reserve,send,chosenModel=model}) {
+export async function pilotReply({key, post, character, facts, exchange, allowQuestion=false, closing=true, tone, proactive=false, editorialAngle, prior, stance, focusText=false, unifiedThread=false}, {reserve,send,chosenModel=model}) {
   if (typeof key !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(key) ||
     !Object.hasOwn(neighbors,character) || typeof post !== "string" ||
     !post.trim() || buffer.encode(post).length > MAX_DAILY_BYTES ||
     !Array.isArray(facts) || facts.length > 4 ||
     !facts.every(value=>typeof value==="string" && buffer.encode(value).length <= 480)) return {kind:"invalid"};
+  const maxPlayerBytes = unifiedThread ? MAX_DAILY_BYTES : 700;
   if (exchange !== undefined && (!exchange || typeof exchange.nora !== "string" ||
     !exchange.nora.trim() || buffer.encode(exchange.nora).length > 1350 ||
     typeof exchange.player !== "string" || !exchange.player.trim() ||
-    buffer.encode(exchange.player).length > 700 ||
-    (exchange.previousPlayer!==undefined && (typeof exchange.previousPlayer!=="string" || buffer.encode(exchange.previousPlayer).length>700)))) return {kind:"invalid"};
+    buffer.encode(exchange.player).length > maxPlayerBytes ||
+    (exchange.previousPlayer!==undefined && (typeof exchange.previousPlayer!=="string" || buffer.encode(exchange.previousPlayer).length>maxPlayerBytes)))) return {kind:"invalid"};
   // The caller enforces owner-only access and derives the facts from verified game state.
-  const focus=focusText?focusFor(post,exchange):null;
+  const focus=focusText?focusFor(post,exchange,unifiedThread):null;
   if(focus?.metaOnly) return {kind:'silent'};
   if(focus&&!editorialAngle) stance=focus.stance??stance;
   const expertise=craftContext(character,focus?.shift?exchange.player:post,focus?.shift?undefined:exchange);
@@ -67,9 +68,14 @@ export async function pilotReply({key, post, character, facts, exchange, allowQu
   const persona=lean?{nom:brief.nom, quotidien:brief.quotidien, voix:brief.voix,
     ...(exchange&&brief.horsSujet?{mission:brief.mission}:{})}:brief;
   const topical=focus?.topic&&!editorialAngle?" Réagis d’abord au message à traiter, pas à l’amorce. "+focus.topic.angle:"";
-  const input=focus?.shift?{dernierMessage:exchange.player,facts}
-    :exchange?{post,facts,exchange}:{post,facts,...(prior?{premierCommentaire:prior}:{})};
-  const counted = {model:full?strongModel:model, instructions: instruction+mode+stand+editorial+stanceNotes+fix+topical+" Fiche de l’agent (pas celle d’un autre personnage) : "+JSON.stringify(persona)+(lean?"":" Repères biographiques fictifs : "+JSON.stringify({souvenir:expertise.person.canon,opinion:expertise.person.opinion}))+
+  const continuity=unifiedThread
+    ? exchange
+      ? " Le dernier message du joueur a priorité sur ton ancienne réponse, le post initial et la situation. Réagis d’abord à la nouvelle information, en gardant la voix du même personnage. Si le joueur te corrige, ne défends pas ton interprétation. Tu n’as pas à inventer une objection."
+      : " La situation est fictive, antérieure au post. Elle n’est pas une affirmation du joueur. Suis son propos, même s’il prend la scène à contre-pied. Un prix barré n’est pas un montant payé ; n’affirme pas que le prix est plus haut, plus bas ou justifié si les montants comparables ne sont pas donnés."
+    : "";
+  const input=focus?.shift&&!unifiedThread?{dernierMessage:exchange.player,facts}
+    :exchange?{post,facts:focus?.shift?[]:facts,exchange}:{post,facts,...(prior?{premierCommentaire:prior}:{})};
+  const counted = {model:full?strongModel:model, instructions: instruction+mode+continuity+stand+editorial+stanceNotes+fix+topical+" Fiche de l’agent (pas celle d’un autre personnage) : "+JSON.stringify(persona)+(lean?"":" Repères biographiques fictifs : "+JSON.stringify({souvenir:expertise.person.canon,opinion:expertise.person.opinion}))+
       " Repères vérifiés à utiliser seulement s’ils éclairent le détail : "+JSON.stringify(expertise.sheets.map(s=>s.text)),
     input:JSON.stringify(input), reasoning:{effort:"none"}, tools:[]};
   try {
@@ -92,6 +98,7 @@ export async function pilotReply({key, post, character, facts, exchange, allowQu
     const inWorld=stayInWorld(text);
     const visible=cleanReply(((exchange && closing) || !allowQuestion || asks>1)?closeWithoutQuestion(inWorld):inWorld);
     if (!visible || (proactive && !exchange && (visible.split(/\s+/u).length>45 || repeatsThread(visible,[post,prior])))) return {kind:"silent"};
+    if (unifiedThread && exchange && repeatsThread(visible,[post,exchange.nora,exchange.player,exchange.previousPlayer])) return {kind:'silent'};
     if (!editorialAngle && !acceptsFocus(focus,visible)) return {kind:'silent'};
     if ((!exchange||repair||focus?.stance) && !fitsStance(stance,post,visible,{repair})) return {kind:'silent'};
     const reported=typeof response.model==="string"&&/^gpt-5\.4(?:-mini)?(?:-\d{4}-\d{2}-\d{2})?$/.test(response.model)?response.model:undefined;
