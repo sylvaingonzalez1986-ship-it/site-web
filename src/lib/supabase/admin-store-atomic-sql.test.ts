@@ -41,6 +41,9 @@ beforeAll(async () => {
   const checkout = await migration("20261110000300_security_payment_boundaries.sql");
   await db.exec(checkout.slice(checkout.indexOf("CREATE OR REPLACE FUNCTION"),checkout.indexOf("-- All manual status")));
   await db.exec(await migration(shopSql));
+  const notice = await migration("20261208000100_product_stock_notice.sql");
+  await db.exec(notice);
+  await db.exec(notice);
 }, 30_000);
 
 afterAll(async () => { await db.close(); });
@@ -177,5 +180,34 @@ describe("catalogue transactions against checkout", () => {
       has_function_privilege('authenticated','public.rpc_admin_save_store(timestamptz,jsonb,jsonb)','EXECUTE') AS customer,
       has_function_privilege('service_role','public.rpc_admin_save_store(timestamptz,jsonb,jsonb)','EXECUTE') AS server`);
     expect(result.rows).toEqual([{anonymous:false,customer:false,server:true}]);
+  });
+});
+
+
+describe("display-only stock notices", () => {
+  it("persists both states without changing availability and preserves the notice on an old payload", async () => {
+    let current = await snapshot();
+    current.editable[0]!.stock_notice = "restocking";
+    current.editable[1]!.stock_notice = "sold_out";
+    await save(current);
+    current = await snapshot();
+    expect(current.editable[0]).toMatchObject({ stock_notice: "restocking", stock_quantity: 10 });
+    expect(current.editable[1]).toMatchObject({ stock_notice: "sold_out" });
+    for (const product of current.editable) delete product.stock_notice;
+    await save(current);
+    current = await snapshot();
+    expect(current.editable[0]!.stock_notice).toBe("restocking");
+    current.editable[0]!.stock_notice = "auto";
+    await save(current);
+    await pay("notice-sale","a-simple",1);
+    expect((await snapshot()).editable[0]).toMatchObject({ stock_notice: "auto", stock_quantity: 9 });
+  });
+
+  it("rejects unknown values and retains the old quantity", async () => {
+    const current = await snapshot();
+    current.editable[0]!.stock_notice = "unknown";
+    current.editable[0]!.stock_quantity = 0;
+    await expect(save(current)).rejects.toThrow("products_stock_notice_check");
+    expect((await snapshot()).editable[0]).toMatchObject({ stock_notice: null, stock_quantity: 10 });
   });
 });

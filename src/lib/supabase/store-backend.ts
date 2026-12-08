@@ -98,6 +98,7 @@ const PRODUCT_COLUMNS = [
   "bonus_points",
   "track_stock",
   "stock_quantity",
+  "stock_notice",
   "variant_label",
   "variant_options",
   "source",
@@ -706,6 +707,8 @@ function mapProductRow(
     bonusPoints: toNonNegativeIntegerOrUndefined(row.bonus_points),
     trackStock: toBoolean(row.track_stock, false),
     stockQuantity,
+    ...(row.stock_notice === "auto" || row.stock_notice === "sold_out" || row.stock_notice === "restocking"
+      ? { stockNotice: row.stock_notice } : {}),
     variantLabel,
     variantOptions,
   };
@@ -1053,6 +1056,7 @@ export async function writeStoreToSupabase(nextStore: CmsStore, expected: AdminS
       bonus_points: toNonNegativeIntegerOrUndefined(product.bonusPoints) ?? null,
       track_stock: product.trackStock === true,
       stock_quantity: stockQuantity,
+      stock_notice: product.stockNotice,
       variant_label: toOptionalString(sanitizeDisplayText(product.variantLabel ?? "")) ?? null,
       variant_options: variantOptions,
       position: index,

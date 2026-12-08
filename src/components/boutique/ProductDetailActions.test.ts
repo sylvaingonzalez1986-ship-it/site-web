@@ -48,9 +48,20 @@ describe("ProductDetailActions server-rendered offer controls", () => {
     expect(html).toContain('<option value="" selected="">Aucun format en stock</option>');
     expect(html.match(/<option value="(?:large|small)" disabled="">/gu)).toHaveLength(2);
     expect(html).toMatch(/<button [^>]*data-ui-commerce="primary"[^>]* disabled=""[^>]*>/u);
-    expect(html).toContain("Rupture de stock");
+    expect(html).toContain("En rupture");
     expect(html).not.toMatch(/99,00\s*€/u);
     expect(html).toContain("Aucune analyse de laboratoire publiée");
+  });
+  it("shows planned restocking only when no format can be bought", () => {
+    const unavailable = render({
+      stockNotice: "restocking",
+      variantOptions: product.variantOptions?.map((variant) => ({ ...variant, stockQuantity: 0 })),
+    });
+    expect(unavailable).toMatch(/<button [^>]*data-ui-commerce="primary"[^>]* disabled=""[^>]*>/u);
+    expect(unavailable).toContain("En réapprovisionnement");
+    const available = render({ stockNotice: "restocking" });
+    expect(available).not.toContain("En réapprovisionnement");
+    expect(available).toContain("Ajouter au panier");
   });
   it("shows a real shipping estimate after the add button and before the profile and analysis", () => {
     const html = renderToStaticMarkup(createElement(ProductDetailActions, {

@@ -61,6 +61,7 @@ describe("home featured products", () => {
       { ...flower, id: "pack", isPack: true },
       { ...flower, id: "resin", category: "resines" },
       { ...flower, id: "soldout", stockQuantity: 0 },
+      { ...flower, id: "restocking", stockNotice: "restocking", stockQuantity: 0 },
       { ...flower, id: "disabled", variantOptions: [{ id: "5g", label: "5 g", price: 10, enabled: false, stockQuantity: 9 }] },
     ];
     expect(getHomeFeaturedProducts(products, day).map(p => p.id)).toEqual([flower.id]);

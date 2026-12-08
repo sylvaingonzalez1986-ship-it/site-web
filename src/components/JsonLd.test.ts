@@ -21,6 +21,15 @@ describe("product structured data availability", () => {
   it("does not call unknown tracked inventory available", async () => {
     expect((await data({ trackStock: true })).offers.availability).toBe("https://schema.org/OutOfStock");
   });
+  it("does not turn a restocking notice into an offer or hide a purchasable format", async () => {
+    const off = { id: "empty", label: "5 g", price: 10, stockQuantity: 0 };
+    const on = { id: "available", label: "10 g", price: 15, stockQuantity: 2 };
+    expect((await data({ stockNotice: "restocking", variantOptions: [off] })).offers[0].availability).toBe("https://schema.org/OutOfStock");
+    expect((await data({ stockNotice: "restocking", variantOptions: [off, on] })).offers).toEqual([
+      expect.objectContaining({ availability: "https://schema.org/OutOfStock" }),
+      expect.objectContaining({ availability: "https://schema.org/InStock" }),
+    ]);
+  });
   it("never emits an invalid numeric price", async () => {
     expect((await data({ price: NaN })).offers).toBeUndefined();
     expect((await data({ variantOptions: [{ id: "bad", label: "1 g", price: Infinity }] })).offers).toEqual([]);

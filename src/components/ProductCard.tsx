@@ -18,6 +18,7 @@ import {
 import {
   formatRemainingGrams,
   getStockDisplayInfo,
+  getUnavailableProductLabel,
   isProductInStock,
 } from "@/lib/product-stock";
 import { hasActiveProductPromo } from "@/lib/product-promo";
@@ -189,7 +190,7 @@ export function ProductCard({
           </h3>
           {!compactMarket && !inStock && (
             <span className={`${styles.status} bg-[#f8d7da] text-[#7f1d1d]`}>
-              Rupture
+              {getUnavailableProductLabel(product)}
             </span>
           )}
           {!compactMarket && inStock && stockInfo.isLowStock && stockInfo.remainingGrams !== null && (

@@ -31,6 +31,8 @@ export function isProductCultureModeEligible(category: ProductCategory): boolean
   return CULTURE_MODE_ELIGIBLE_CATEGORIES.has(category);
 }
 
+export type ProductStockNotice = "auto" | "sold_out" | "restocking";
+
 export type Product = {
   source?: "printful";
   id: string;
@@ -56,6 +58,7 @@ export type Product = {
   featuredInPopup?: boolean;
   bonusPoints?: number;
   withdrawnFromSale?: boolean;
+  stockNotice?: ProductStockNotice;
   trackStock?: boolean;
   stockQuantity?: number;
   variantLabel?: string;

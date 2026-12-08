@@ -233,3 +233,13 @@ export function getStockDisplayInfo(
     maxPurchasableQty,
   };
 }
+
+
+/** Copy only. The caller must determine availability using the regular inventory rules. */
+export function getUnavailableProductLabel(
+  product: Pick<Product, "category" | "isPack" | "stockNotice">,
+  fallback = "Rupture",
+): string {
+  if (product.category !== "fleurs" || product.isPack) return fallback;
+  return product.stockNotice === "restocking" ? "En réapprovisionnement" : "En rupture";
+}

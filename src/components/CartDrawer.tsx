@@ -24,6 +24,7 @@ import {
   parseBadgeBenefitsLines,
 } from "@/lib/loyalty-tier-benefits";
 import { computeLotteryTicketBreakdown } from "@/lib/lottery-ticket-calculations";
+import { formatCartRewardBenefit, formatCartRewardOption } from "@/lib/cart-reward-label";
 import { getAvailableQuantity } from "@/lib/product-stock";
 import { hasActiveProductPromo } from "@/lib/product-promo";
 import {
@@ -67,7 +68,7 @@ type PromoPreview = {
 type LotteryPreview = {
   claimId: string;
   rewardType: "discount" | "gift";
-  rewardTitle: string;
+  benefitLabel: string;
   rewardDescription: string;
   generatedCode?: string;
   giftLabel?: string;
@@ -606,10 +607,20 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
         return;
       }
 
+      const selectedClaim = availableRewardClaims.find((claim) => claim.id === data.claimId);
+      const benefitLabel = formatCartRewardBenefit({
+        title: data.rewardTitle,
+        discountPercent: data.rewardType === "discount" ? data.lotteryDiscountPercent : undefined,
+        giftWeightGrams: data.rewardType === "gift"
+          ? selectedClaim?.giftWeightGrams ?? selectedClaim?.reward.giftWeightGrams
+          : undefined,
+        giftLabel: data.rewardType === "gift" ? data.giftLabel : undefined,
+      });
+
       setLotteryPreview({
         claimId: data.claimId,
         rewardType: data.rewardType,
-        rewardTitle: data.rewardTitle,
+        benefitLabel,
         rewardDescription: data.rewardDescription ?? "",
         generatedCode: data.generatedCode,
         giftLabel: data.giftLabel,
@@ -622,11 +633,7 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
       setPromoCode("");
       setPromoPreview(null);
       setPromoSuccess(null);
-      setLotterySuccess(
-        data.rewardType === "discount"
-          ? `Bon ${data.rewardTitle} applique (${data.lotteryDiscountPercent ?? 0}% de reduction).`
-          : `Bon ${data.rewardTitle} applique (cadeau ajoute a la commande).`,
-      );
+      setLotterySuccess(`Récompense appliquée : ${benefitLabel}.`);
     } catch {
       setLotteryPreview(null);
       setLotteryError("Impossible de vérifier la récompense.");
@@ -990,9 +997,9 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
                 </div>
                 <div className={styles.codeRow}>
                   <label className={styles.field}>
-                    <span>Bon / cadeau (facultatif)</span>
+                    <span>Mes récompenses</span>
                   <select
-                    aria-label="Bon ou cadeau à utiliser"
+                    aria-label="Récompense à utiliser"
                     className={styles.input}
                     value={selectedLotteryRewardClaimId}
                     onChange={(event) => {
@@ -1007,10 +1014,15 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
                     }}
                     disabled={availableRewardClaims.length === 0 || promoCode.trim().length > 0}
                   >
-                    <option value="">Bon / cadeau (optionnel)</option>
+                    <option value="">Choisir une récompense</option>
                     {availableRewardClaims.map((claim) => (
                       <option key={claim.id} value={claim.id}>
-                        {claim.reward.title}
+                        {formatCartRewardOption({
+                          title: claim.reward.title,
+                          discountPercent: claim.reward.kind === "discount_percent" ? claim.discountPercent : undefined,
+                          giftWeightGrams: claim.giftWeightGrams ?? claim.reward.giftWeightGrams,
+                          giftLabel: claim.giftLabel ?? claim.reward.giftLabel,
+                        })}
                       </option>
                     ))}
                   </select>
@@ -1024,6 +1036,9 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
                     {lotteryLoading ? "..." : "Utiliser"}
                   </button>
                 </div>
+                {availableRewardClaims.length > 0 && (
+                  <p className="text-xs">Non cumulable avec un code promo.</p>
+                )}
                 {promoError && <p className="text-sm font-semibold text-red-700">{promoError}</p>}
                 {promoSuccess && <p className="text-sm font-semibold text-green-700">{promoSuccess}</p>}
                 {lotteryError && <p className="text-sm font-semibold text-red-700">{lotteryError}</p>}
@@ -1065,12 +1080,12 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
           )}
           {lotteryPreview?.rewardType === "discount" && (
             <div className="mt-1 text-xs text-green-700">
-              Bon {lotteryPreview.rewardTitle}: -{formatPrice(lotteryPreview.lotteryDiscountAmount)} ({lotteryPreview.lotteryDiscountPercent}%)
+              {lotteryPreview.benefitLabel} : -{formatPrice(lotteryPreview.lotteryDiscountAmount)}
             </div>
           )}
           {lotteryPreview?.rewardType === "gift" && (
             <div className="mt-1 text-xs text-green-700">
-              Bon {lotteryPreview.rewardTitle}: lot ajouté
+              {lotteryPreview.benefitLabel} : cadeau ajouté
             </div>
           )}
           <div className="mt-1 flex items-center justify-between text-xs text-ink">

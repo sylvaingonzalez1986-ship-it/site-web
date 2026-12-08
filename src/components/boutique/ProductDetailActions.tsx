@@ -17,6 +17,7 @@ import {
   formatRemainingGrams,
   getPublicVariantOptions,
   getStockDisplayInfo,
+  getUnavailableProductLabel,
   isVariantOptionPurchasable,
 } from "@/lib/product-stock";
 import { describeProductSelection } from "./product-selection-price";
@@ -217,7 +218,7 @@ export function ProductDetailActions({
           disabled={cartLoading || !inStock}
           className={`btn-cartoon btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm disabled:cursor-not-allowed disabled:opacity-60 ${styles.add}`}
         >
-          <Plus size={16} /> {inStock ? "Ajouter au panier" : "Rupture de stock"}
+          <Plus size={16} /> {inStock ? "Ajouter au panier" : getUnavailableProductLabel(product, "Rupture de stock")}
         </button>
       </div>
 

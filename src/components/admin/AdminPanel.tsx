@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { ProductStockNoticeField } from "@/components/admin/ProductStockNoticeField";
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "@/components/navigation/NavigationLink";
@@ -2500,6 +2501,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                     onChange={(e) => updateProduct(index, "description", e.target.value)}
                     placeholder="description"
                   />
+                  <ProductStockNoticeField product={product} onChange={(value) => updateProduct(index, "stockNotice", value)} />
                   {renderProductSaleControls(product, index)}
                 </article>
               ))}
@@ -3003,6 +3005,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                               onChange={(e) => updateProduct(index, "description", e.target.value)}
                               placeholder="description"
                             />
+                            <ProductStockNoticeField product={product} onChange={(value) => updateProduct(index, "stockNotice", value)} />
                             {renderProductSaleControls(product, index)}
                           </article>
                         ))}

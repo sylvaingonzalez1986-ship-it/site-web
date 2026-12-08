@@ -9,7 +9,7 @@ import { Plus } from "lucide-react";
 import { QuantitySelector } from "@/components/QuantitySelector";
 import { useCart } from "@/context/CartContext";
 import type { Product } from "@/data/products";
-import { formatRemainingGrams } from "@/lib/product-stock";
+import { formatRemainingGrams, getUnavailableProductLabel } from "@/lib/product-stock";
 import { getShopCardPrice } from "@/lib/shop-price-sort";
 import { formatPrice } from "@/lib/utils";
 import styles from "./ProductCardActions.module.css";
@@ -165,7 +165,7 @@ export function ProductCardActions({
         ))}
         {compactMarket && (
           <p className={styles.stock} data-limited={!inStock || remainingLowStockGrams !== null || undefined}>
-            {!inStock ? "Rupture" : remainingLowStockGrams !== null ? `Plus que ${formatRemainingGrams(remainingLowStockGrams)}` : "En stock"}
+            {!inStock ? getUnavailableProductLabel(product) : remainingLowStockGrams !== null ? `Plus que ${formatRemainingGrams(remainingLowStockGrams)}` : "En stock"}
           </p>
         )}
         <div className={`mt-3 flex flex-wrap items-center gap-2 ${styles.controls}`}>
@@ -196,7 +196,7 @@ export function ProductCardActions({
             className="btn-cartoon btn-primary inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 px-4 py-3 text-xs disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Plus size={15} />{" "}
-            {inStock ? addButtonLabel : "Rupture"}
+            {inStock ? addButtonLabel : getUnavailableProductLabel(product)}
           </button>}
           {compactMarket && viewProduct}
         </div>
