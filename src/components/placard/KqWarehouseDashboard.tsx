@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, BarChart3, ChevronDown, Coins, Package, Sprout } from "lucide-react";
 import type { KqWarehouseQuote, KqWarehouseSummary } from "@/lib/kanab-quest-warehouse";
@@ -21,7 +21,7 @@ const mass = (grams: number) => grams >= 1_000 ? `${(grams / 1_000).toLocaleStri
 const area = (value: number) => `${value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} m²`;
 export type KqWarehouseDashboardTab = (typeof TABS)[number]["id"];
 
-export function KqWarehouseDashboard({ summary, installedSummary, condition, projectedCondition, quote, dirty, migrationCreditCents, cultureBudget, storageCapacity, storageReserved, reservedHarvest, salesGramsPerDay, open, onOpenChange, tab: controlledTab, onTabChange, onPlaceReserve }: {
+export function KqWarehouseDashboard({ summary, installedSummary, condition, projectedCondition, quote, dirty, migrationCreditCents, cultureBudget, storageCapacity, storageReserved, reservedHarvest, salesGramsPerDay, tab, onTabChange, onPlaceReserve }: {
   summary: KqWarehouseSummary;
   installedSummary?: KqWarehouseSummary;
   condition?: KqWarehouseCondition | null;
@@ -34,22 +34,12 @@ export function KqWarehouseDashboard({ summary, installedSummary, condition, pro
   storageReserved: number | null | undefined;
   reservedHarvest: number;
   salesGramsPerDay: number | null | undefined;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  tab?: KqWarehouseDashboardTab;
-  onTabChange?: (tab: KqWarehouseDashboardTab) => void;
+  tab: KqWarehouseDashboardTab;
+  onTabChange: (tab: KqWarehouseDashboardTab) => void;
   onPlaceReserve?: (code: string) => void;
 }) {
   const id = useId();
-  const [localTab, setLocalTab] = useState<KqWarehouseDashboardTab>("performance");
-  const [localOpen, setLocalOpen] = useState(false);
-  const tab = controlledTab ?? localTab;
-  const expanded = open ?? localOpen;
   const reservePreviewOnly = dirty && !installedSummary;
-  function setTab(value: KqWarehouseDashboardTab) {
-    if (controlledTab === undefined) setLocalTab(value);
-    onTabChange?.(value);
-  }
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const storageKnown = typeof storageReserved === "number";
   const occupied = storageKnown ? Math.max(0, storageReserved) : 0;
@@ -64,18 +54,12 @@ export function KqWarehouseDashboard({ summary, installedSummary, condition, pro
     const target = event.key === "ArrowRight" ? (index + 1) % TABS.length : event.key === "ArrowLeft" ? (index + TABS.length - 1) % TABS.length : event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : -1;
     if (target < 0) return;
     event.preventDefault();
-    setTab(TABS[target].id);
+    onTabChange(TABS[target].id);
     buttons.current[target]?.focus();
   }
 
-  return <details className={styles.dashboard} data-warehouse-forecast data-warehouse-dashboard open={expanded} onToggle={event => {
-    const nextOpen = event.currentTarget.open;
-    if (open === undefined) setLocalOpen(nextOpen);
-    if (nextOpen !== expanded) onOpenChange?.(nextOpen);
-  }}>
-    <summary className={styles.heading}><BarChart3 size={23} aria-hidden="true" /><span><strong>Ton entrepôt en chiffres</strong></span><ChevronDown className={styles.chevron} size={20} aria-hidden="true" /></summary>
-    <div className={styles.body}>
-      <div className={styles.tabs} role="tablist" aria-label="Bilan de l’entrepôt">{TABS.map((item, index) => <button key={item.id} ref={node => { buttons.current[index] = node; }} type="button" role="tab" id={`${id}-${item.id}-tab`} aria-controls={`${id}-${item.id}-panel`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onKeyDown={event => navigateTabs(event, index)} onClick={() => setTab(item.id)} data-warehouse-summary-tab={item.id}><item.icon size={17} aria-hidden="true" />{item.label}</button>)}</div>
+  return <div className={styles.body}>
+      <div className={styles.tabs} role="tablist" aria-label="Bilan de l’entrepôt">{TABS.map((item, index) => <button key={item.id} ref={node => { buttons.current[index] = node; }} type="button" role="tab" id={`${id}-${item.id}-tab`} aria-controls={`${id}-${item.id}-panel`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onKeyDown={event => navigateTabs(event, index)} onClick={() => onTabChange(item.id)} data-warehouse-summary-tab={item.id}><item.icon size={17} aria-hidden="true" />{item.label}</button>)}</div>
       {dirty && <p className={styles.draft}>{tab === "reserve" && installedSummary ? "Ta réserve actuelle reste inchangée tant que le plan n’est pas enregistré." : "Aperçu avec tes modifications. Enregistre le plan pour les appliquer."}</p>}
       <div role="tabpanel" id={`${id}-performance-panel`} aria-labelledby={`${id}-performance-tab`} hidden={tab !== "performance"} tabIndex={0}>
         <div className={styles.panels}>
@@ -103,11 +87,10 @@ export function KqWarehouseDashboard({ summary, installedSummary, condition, pro
       </div>
       <div role="tabpanel" id={`${id}-costs-panel`} aria-labelledby={`${id}-costs-tab`} hidden={tab !== "costs"} tabIndex={0}><KqWarehouseCosts budget={cultureBudget} quote={quote} dirty={dirty} migrationCreditCents={migrationCreditCents} /></div>
       <div role="tabpanel" id={`${id}-reserve-panel`} aria-labelledby={`${id}-reserve-tab`} hidden={tab !== "reserve"} tabIndex={0}>
-        {expanded && tab === "reserve" && <WarehouseStockRegister />}
+        {tab === "reserve" && <WarehouseStockRegister />}
         {reservePreviewOnly && <p className={styles.draft}>{quote ? "La réserve enregistrée n’est pas disponible dans cette vue. Les quantités ci-dessous sont un aperçu du plan." : "La réserve enregistrée n’est pas disponible dans cette vue. Corrige le plan pour prévisualiser la réserve après installation."}</p>}
         {(!reservePreviewOnly || quote) && <KqWarehouseReserve summary={installedSummary ?? summary} condition={reservePreviewOnly ? projectedCondition : condition} mode={reservePreviewOnly ? "preview" : "current"} onPlace={onPlaceReserve} />}
         {dirty && installedSummary && <details className={styles.reserveProjection} data-warehouse-reserve-projection><summary>Après installation du plan<ChevronDown size={18} aria-hidden="true" /></summary>{quote ? <KqWarehouseReserve summary={summary} condition={projectedCondition} mode="preview" /> : <p className={styles.draft} data-warehouse-reserve-preview-unavailable>Corrige le plan pour prévisualiser la réserve après installation.</p>}</details>}
       </div>
-    </div>
-  </details>;
+  </div>;
 }

@@ -425,10 +425,13 @@ try {
           paid.push({ code, quantity, price, installation });
         }
         // The second model has returned to reserve after the third replaced it.
-        await activate('[data-warehouse-action="reserve"]');
+        await activate('[data-warehouse-action="bilan"],[data-warehouse-action="reserve"]');
+        await activate('[data-warehouse-summary-tab="reserve"]');
         const reserved = '[data-warehouse-reserve-mode="current"] [data-warehouse-reserve-model="' + codes[1] + '"]';
         await page.waitForSelector(reserved);
         assert.doesNotMatch(await page.$eval(reserved, row => row.innerText), /m²/);
+        await activate('[aria-label="Fermer le bilan"]');
+        await page.waitForSelector('[data-warehouse-dashboard]',{hidden:true});
         await openCategory(department);
         assert.equal((await page.$eval(product(codes[1]), node => node.innerText)).trim(), 'Placer');
         await confirmDevice(codes[1], 'south', 0);

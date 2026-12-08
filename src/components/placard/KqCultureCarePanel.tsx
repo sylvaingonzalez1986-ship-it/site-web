@@ -289,7 +289,7 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
             </div>
           </article>;
         }) : <p className={styles.calm}><ShieldCheck size={22} aria-hidden="true" />{dead ? "Le suivi est clos. Retrouve les événements dans le journal." : postHarvest ? "Les observations sur la plante sont closes. Les événements restent dans le journal." : "Aucun problème actif observé."}</p>}</div> : null}
-        {investigation && primaryProblem ? <KqCareFieldGuide /> : null}
+        {(!liveView && investigation && primaryProblem) || (!completed && !postHarvest && !dead && (!liveView || !liveCount || !runId)) ? <KqCareFieldGuide /> : null}
         {(carousel || followup) && !liveView && primaryProblem && basicCareWindow ? <button type="button" className={styles.qualityLink} data-care-open-products
           disabled={busyNow} onClick={() => {
             setCareSection("intervention");

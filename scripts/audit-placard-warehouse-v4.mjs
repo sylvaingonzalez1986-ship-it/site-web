@@ -894,7 +894,7 @@ if(process.argv.includes('--preview')){
         assert.equal(await page.$eval('[data-warehouse-plan-help]',node=>node.open),false,'Plan instructions start collapsed');
         assert.equal(await page.$eval('[data-warehouse-zone-settings]',node=>node.open),false,'Advanced zone fields start collapsed');
         assert.equal(await page.$eval('[data-warehouse-quote-details]',node=>node.open),false,'Detailed price breakdown starts collapsed');
-        assert.equal(await page.$eval('[data-warehouse-forecast]',node=>node.open),false,'Forecast starts collapsed');
+        assert.equal(await page.$('[data-warehouse-dashboard]'),null,'The report does not appear on an activity page');
         assert.match(await page.$eval('[data-warehouse-zone-quote]',node=>node.textContent),/Coût neuf \/ m²/,'Selected quote distinguishes new-equipment cost from the payable amount');
         // A fixed modal already fills the viewport. Full-page capture can paint
         // nested SVG scrollers at their origin despite unchanged DOM scroll values.

@@ -139,3 +139,7 @@
   .library .articleGallery > li:first-child .articleLead { font-size: 13px; -webkit-line-clamp: 3; }
   .articleCopy { gap: 7px; }
 }
+
+.search > label { font-size: 1rem; }
+.topicReading > summary { font-size: 1rem; }
+.recordSearch { font-size: 1rem; }

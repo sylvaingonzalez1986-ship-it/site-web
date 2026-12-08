@@ -8,6 +8,9 @@ const station = "[data-irrigation-station]";
 const zone = id => `[data-irrigation-zone="${id}"]`;
 const link = id => `[data-irrigation-link="${id}"]`;
 const tools = "[data-irrigation-tools]";
+const planButton = '[data-care-hub-tool="plan"]';
+const followButton = '[data-care-hub-tool="follow"]';
+const shelfButton = "[data-care-plan-shelf]";
 const nutrition = "[data-irrigation-nutrition]";
 const equipment = "[data-irrigation-equipment]";
 const zoneSettings = "[data-irrigation-zone-settings]";
@@ -38,6 +41,12 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     } else await activate(`[data-warehouse-module=${name}]`);
   }
   async function expand(selector) {
+    if (selector === tools) {
+      await rendered(planButton);
+      if (await page.$eval(planButton, node => node.getAttribute("aria-expanded")) !== "true") await activate(planButton);
+      if (await page.$(shelfButton) && await page.$eval(shelfButton, node => node.getAttribute("aria-expanded")) !== "true") await activate(shelfButton);
+      return;
+    }
     await rendered(selector + " > summary");
     if (!await page.$eval(selector, el => el.open)) await activate(selector + " > summary");
   }
@@ -62,7 +71,7 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     await page.waitForSelector("[data-warehouse-module-select], [data-warehouse-module=irrigation]");
     await openModule("irrigation");
     await rendered(dashboard);
-    assert.equal(await page.$eval(tools, el => el.open), false);
+    assert.equal(await page.$(tools), null);
     await expand(tools);
   }
   const scalar = async (sql, args) => (await db.query(sql, args)).rows[0].value;
@@ -86,20 +95,22 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     await activate(`${card} [data-culture-zone-status] button`);
     await rendered(dashboard);
     if (await page.$('[data-irrigation-section=manual]')) await page.keyboard.press("Escape");
-    await rendered('[data-irrigation-section=zone]');
+    await rendered("[data-care-hub]");
     pass("La fiche de zone affiche le stade et le matériel ; son raccourci rouvre les soins");
     step = "ordre manuel";
     await expand(tools);
     await selectZone("starter");
     await activate("[data-irrigation-manual]");
     await page.keyboard.press("Escape");
-    await page.waitForFunction(() => document.activeElement?.getAttribute("data-irrigation-zone") === "starter");
+    await selectZone("starter");
     await activate("[data-irrigation-manual]");
     await activate("[data-care-order-preview]");
     await activate("[data-care-order-enqueue]");
-    await rendered("[data-irrigation-mission]");
+    await activate(followButton);
+    await rendered("[data-care-mission-status]");
     await snap("manuel");
-    await page.waitForFunction(() => !document.querySelector('[data-irrigation-mission="working"],[data-irrigation-mission="travel"],[data-irrigation-mission="queued"]'), { timeout: 50000 });
+    await page.waitForFunction(() => !document.querySelector('[data-care-mission-status="working"],[data-care-mission-status="travel"],[data-care-mission-status="queued"]'), { timeout: 50000 });
+    await expand(tools);
     assert.equal(await distributed(owner, "starter"), 6);
     assert.equal(await distributed(owner, "est"), 0);
     pass("Ordre manuel localisé et un seul débit de 6 L pour la culture ouest");
@@ -292,9 +303,9 @@ export async function checkQuickWater({ page, origin, output, width, checks, mea
   }
   try {
     await open();
+    await toggle('[data-care-hub-zone="starter"] button');
     await page.waitForSelector("[data-irrigation-manual]", { visible: true });
-    assert.equal(await page.$eval(tools, el => el.open), false);
-    await page.select('[aria-label="Choisir une culture"]', "starter");
+    assert.equal(await page.$(tools), null);
     await toggle("[data-irrigation-manual]");
     await toggle("[data-care-order-preview]");
     await page.waitForSelector("[data-care-order-quote]");
@@ -314,18 +325,22 @@ export async function checkQuickWater({ page, origin, output, width, checks, mea
     assert.equal(links.rows.length, mixed ? 1 : 2);
     await db.query("INSERT INTO kq_warehouse_irrigation_tanks VALUES($1,'centrale','water',NULL,60,$2::text[])", [owner, mixed ? [wantedZone] : ['starter','est']]);
     await open();
+    await toggle(`[data-care-hub-zone="${wantedZone}"] button`);
+    const viaStation = await page.waitForFunction(() => [...document.querySelectorAll('[data-irrigation-section="zone"] button')].find(el => /^(Arroser via la centrale|Voir la cuve)$/.test(el.textContent.trim()) && el.getClientRects().length));
+    await viaStation.asElement().click();
+    await viaStation.dispose();
     await page.waitForSelector(action, { visible: true });
-    assert.equal(await page.$eval(tools, el => el.open), false);
+    assert.equal(await page.$(tools), null);
     assert.equal(await page.$eval(nutrition, el => el.open), false);
     assert.equal(await page.$eval(equipment, el => el.open), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-    assert.equal(await page.$$eval(label, els => els.filter(el => el.querySelector("input").checked).length), mixed ? 1 : 2);
+    assert.equal(await page.$$eval(label, els => els.filter(el => el.querySelector("input").checked).length), 1);
     if (mixed) {
       assert.equal(await page.$$eval(label, els => els.length), 1);
       await toggle(otherCrops + " > summary");
       assert.match(await page.$eval(otherCrops, el => el.textContent), /Culture ouest/);
       await toggle(otherCrops + " > summary");
-    } else await page.$$eval(label, els => els.find(el => el.textContent.includes("Culture est")).querySelector("input").click());
+    }
     assert.match(await page.$eval(action, el => el.textContent), new RegExp(`Arroser · ${wantedCrop}`));
     await page.evaluate(() => document.fonts.ready);
     const panel = await page.$(dashboard);

@@ -254,3 +254,69 @@
 .zoneChoices .target input { flex: none; }
 .recap { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .55rem; border-inline-start: 3px solid #326954; background: #e9ebd9; }
 .recap p { flex: 1 1 100%; }
+
+.dashboard :is(.layout, .tools, .installation, .careScene)[hidden] { display: none; }
+.hubHeading {
+  margin: 0;
+  color: #173c32;
+  font: 800 1.3rem/1.2 var(--font-display), sans-serif;
+}
+.careHub, .hubRows { display: grid; min-width: 0; gap: .45rem; }
+.careCount, .hubNotice { margin: 0; font-size: .88rem; font-weight: 750; }
+.hubRows { margin: 0; padding: 0; list-style: none; }
+.careRow {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: .4rem;
+  padding: .38rem .48rem;
+  border: 1px solid #28564c44;
+  border-radius: .25rem;
+  background: #fff6dc;
+}
+.careRow[data-care-hub-state="attention"] { background: #f9e4ad; }
+.careRow[data-care-hub-state="scheduled"] { background: #e6eddf; }
+.careRow strong, .careRow small { display: block; overflow-wrap: anywhere; }
+.careRow small { margin-top: .13rem; color: #29443a; font-size: .8rem; }
+.hubTools { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: .35rem; border-top: 1px solid #28564c44; }
+.hubTools > button { flex: 1 1 5.2rem; }
+.careHub button, .planShelfButton, .tools[aria-label="Suivi des interventions"] button {
+  min-height: 44px;
+  min-width: 44px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: #173c32;
+  padding: .3rem .6rem;
+  font: 750 .82rem/1.2 var(--font-body), sans-serif;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
+}
+.careRow button { max-width: 8rem; }
+.careHub button:is([data-primary], [aria-expanded="true"]) {
+  color: #fff7e4;
+  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+}
+.careHub button:disabled { opacity: .65; }
+.careHub :is(button, summary):focus-visible, .hubHeading:focus-visible, .tools :is(h3, button, summary):focus-visible {
+  outline: 3px solid #064c75;
+  outline-offset: 2px;
+}
+.tools > .careDesk { margin-top: .4rem; }
+.toolHeader { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+.toolHeader h3 { margin: .45rem 0; font: 800 1rem/1.2 var(--font-display), sans-serif; }
+.tools .toolClose {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #173c32;
+  cursor: pointer;
+}
+
+.followDetail, .followResult { display: grid; gap: .22rem; min-width: 0; overflow-wrap: anywhere; }
+.followResult { border-inline-start: 3px solid #28564c; padding: .5rem .65rem; margin-block: .4rem; }

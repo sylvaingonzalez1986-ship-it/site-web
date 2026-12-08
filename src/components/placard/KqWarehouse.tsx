@@ -7,7 +7,7 @@ import type { KqHarvestMarketSection } from "@/lib/kanab-quest-harvests";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Bell, Check, CircleAlert, Droplets, Fan, FlaskConical, Gauge, LoaderCircle, Move, Package, Redo2, RefreshCw, RotateCw, Ruler, Save, Scissors, ShoppingBag, Sprout, Trash2, Undo2, Wrench, X, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3, Bell, Check, CircleAlert, Droplets, Fan, FlaskConical, Gauge, LoaderCircle, Move, Package, Redo2, RefreshCw, RotateCw, Ruler, Save, Scissors, ShoppingBag, Sprout, Trash2, Undo2, Wrench, X, Zap } from "lucide-react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { AppDialog, useDialogNavigation } from "@/components/ui/AppDialog";
 import { navigateWithDraftGuard, registerNavigationGuard } from "@/lib/navigation-guard";
@@ -198,7 +198,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
   const [selectedId, setSelectedId] = useState<string | null>(initialZoneId ?? null);
   const [managing, setManaging] = useState<boolean | null>(null);
   const [roomEvent, setRoomEvent] = useState<KqGrowRoomEvent | null>(null);
-  const [careTarget, setCareTarget] = useState<WarehouseCareTarget | null>(() => initialCare ? {
+  const [careTarget, setCareTarget] = useState<WarehouseCareTarget | null>(() => initialCare && (initialZoneId || initialTarget || initialEquipmentCode || initialShopDepartment) ? {
     key: 0, zoneId: initialZoneId ?? undefined, section: initialTarget?.kind === "catalog" && initialTarget.department === "nutrition" ? "restock" : initialZoneId && !initialEquipmentCode ? initialCareOverview ? "object" : "manual" : "network",
     productCode: initialEquipmentCode ?? undefined,
   } : null);
@@ -347,7 +347,6 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
     setDashboardOpen(true);
     requestAnimationFrame(() => {
       const target = dashboard.current?.querySelector<HTMLButtonElement>(`[data-warehouse-summary-tab="${tab}"]`);
-      target?.scrollIntoView({ block: "center", behavior: "instant" });
       target?.focus({ preventScroll: true });
     });
   }
@@ -1270,7 +1269,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
                 </div>;
 
   const firstPlan = !dirty && !placementCode && !fixtureTarget && !staleDraft && draft ? proposeFirstWarehousePlan(draft) : null;
-  const pilotageMetrics = snapshot && installedSummary && room !== "processing" && activeModule !== "irrigation" && !editing ? (
+  const pilotageMetrics = snapshot && installedSummary && activeModule === "production" && !editing ? (
     <WarehouseMetrics summary={installedSummary} count={zoneCultures ? activeRuns.length : Number(snapshot.activeRun)}
             stock={stock} stockFree={availableStorage} disabled={workInProgress}
             onSurface={() => { openModule("production"); setProductionView("surface"); focusContext(); }}
@@ -1729,8 +1728,10 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
             }}>Voir mes achats de départ</button>}
           </div>}
           <div className={board.modeActions}>
-            <button type="button" className={board.control} data-warehouse-action="reserve" aria-controls={`${id}-dashboard`} disabled={!installedSummary || loading} onClick={() => { setPlacementOrigin(null); openDashboard("reserve"); }}>
-              <Package size={15} aria-hidden="true" />Réserve
+            <button type="button" className={board.control} data-warehouse-action={editing ? "reserve" : "bilan"} aria-haspopup="dialog"
+              disabled={!installedSummary || loading || workInProgress || !!fixtureTarget || !!placementCode}
+              onClick={() => { setPlacementOrigin(null); openDashboard(editing ? "reserve" : "performance"); }}>
+              {editing ? <><Package size={15} aria-hidden="true" />Réserve</> : <><BarChart3 size={15} aria-hidden="true" />Bilan</>}
             </button>
             <button className={styles.iconButton} type="button" data-warehouse-refresh data-needs-refresh={!!error || (!loading && !snapshot) || undefined} aria-label="Actualiser l’entrepôt" disabled={pending || removalBusy || loading || dirty || workInProgress || !!removalAttempt.current}
               onClick={() => { void load(); if (operationsAvailable && !preparations.uncertain) preparations.refresh(); }}><RefreshCw size={16} aria-hidden="true" /></button>
@@ -1770,7 +1771,7 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
           {room !== "processing" && !editing && <WarehouseModules id={id} active={activeModule} disabled={workInProgress || pending} onOpen={openModule} />}
           {pilotageMetrics && <>
             <div className={board.desktopMetrics}>{pilotageMetrics}</div>
-            <details className={board.mobileMetrics}><summary>Chiffres de l’entrepôt</summary>{pilotageMetrics}</details>
+            <details className={board.mobileMetrics}><summary>Aperçu des cultures</summary>{pilotageMetrics}</details>
           </>}
           {showCultureShortcut && cultureAccess && <div className={styles.cultureShortcut}>{cultureAccess}</div>}
           {notice && !dirty && !firstInstallationConfirmed && <p className={styles.notice} role="status"><Check size={17} aria-hidden="true" />{notice}</p>}
@@ -1909,10 +1910,13 @@ export function KqWarehouse({ embedded = false, draftOwnerId, initialSection = "
               </div>}
             </div>}
           </div>
-          <div ref={dashboard} id={`${id}-dashboard`}>
-            <KqWarehouseDashboard summary={summary} installedSummary={installedSummary} condition={snapshot.cultureEquipment} projectedCondition={previewCondition} quote={quote} dirty={dirty} migrationCreditCents={snapshot.migrationCreditCents ?? 0} cultureBudget={cultureBudget} storageCapacity={storageCapacity} storageReserved={storageReserved} reservedHarvest={reservedHarvest} salesGramsPerDay={demand} open={dashboardOpen} onOpenChange={setDashboardOpen} tab={dashboardTab} onTabChange={setDashboardTab}
-              onPlaceReserve={editing && canPlace && !movingBuild && !workInProgress ? code => { setDashboardOpen(false); chooseProduct(code); } : undefined} />
-          </div>
+          <AppDialog open={dashboardOpen} onClose={() => setDashboardOpen(false)}
+            title="Bilan de l’entrepôt" closeLabel="Fermer le bilan" dialogProps={{ id: `${id}-dashboard`, "data-warehouse-dashboard": true }}>
+            <div ref={dashboard}>
+              <KqWarehouseDashboard summary={summary} installedSummary={installedSummary} condition={snapshot.cultureEquipment} projectedCondition={previewCondition} quote={quote} dirty={dirty} migrationCreditCents={snapshot.migrationCreditCents ?? 0} cultureBudget={cultureBudget} storageCapacity={storageCapacity} storageReserved={storageReserved} reservedHarvest={reservedHarvest} salesGramsPerDay={demand} tab={dashboardTab} onTabChange={setDashboardTab}
+                onPlaceReserve={editing && canPlace && !movingBuild && !workInProgress ? code => { setDashboardOpen(false); chooseProduct(code); } : undefined} />
+            </div>
+          </AppDialog>
         </>}
       <AppDialog open={!!fixtureToStore} onClose={() => { setFixtureToStore(null); restoreZoneFocus(); }} title="Ranger le matériel" className={styles.zoneDialog}>
         {fixtureToStore && <>

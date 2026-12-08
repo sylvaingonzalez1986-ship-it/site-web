@@ -259,23 +259,61 @@
 .sectionTabs > button { display: flex; align-items: center; justify-content: center; gap: .3rem; flex-wrap: wrap; }
 .reserveToggle b { display: flex; align-items: center; gap: .4rem; }
 
+.fieldGuide {
+  min-width: 0;
+  color: #172923;
+  font: 500 1rem/1.48 var(--font-body), sans-serif;
+  overflow-wrap: anywhere;
+}
+.fieldGuide .guideOpener {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .55rem;
+  padding: .8rem 1rem;
+  min-height: 60px;
+  list-style: none;
+  cursor: pointer;
+  --guide-opener-art: var(--game-control-teal, url('/placard/ui/control-teal-v2.webp'));
+  border: 2px solid transparent;
+  border-image: var(--guide-opener-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
+  color: #fff3d4;
+}
+.guideOpener::-webkit-details-marker, .guideCard > summary::-webkit-details-marker { display: none; }
+.guideOpener strong { display: block; font: 800 1.25rem/1.1 var(--font-display), sans-serif; }
+.guideOpener small { display: block; font-size: .88rem; margin-top: .13rem; }
+.fieldGuide[open] > .guideOpener > svg:last-child, .guideCard[open] .guideCardTitle svg { transform: rotate(180deg); }
+.guideContent { display: grid; gap: .7rem; min-width: 0; padding: .75rem .45rem .45rem; }
+.guideContent h3 { font: 800 1.55rem/1.12 var(--font-display), sans-serif; }
+.guideContent :is(h3, h4, p) { margin: 0; }
+.guideContent search label { display: flex; align-items: center; gap: .4rem; margin-bottom: .28rem; font-weight: 750; }
+.guideInput { display: flex; align-items: center; gap: .4rem; }
 .guideSearch {
-  display:block;
-  width:100%;
-  min-width:0;
-  min-height:44px;
-  margin:.25rem 0 .65rem;
-  padding:.42rem .62rem;
-  border:1px solid currentColor;
-  border-radius:.4rem;
-  font:inherit;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: .42rem .62rem;
+  border: 1px solid #28564c;
+  border-radius: .35rem;
+  background: #fffcf0;
+  color: inherit;
+  font: inherit;
 }
-
-.guideEntries {
-  display:grid;
-  min-width:0;
-  gap:.35rem;
-}
+.guideClear { display: grid; place-items: center; flex: 0 0 44px; min-height: 44px; cursor: pointer; color: inherit; }
+.guideSamples { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 8rem),1fr)); gap: .35rem; }
+.guideSamples .qualityLink { font-size: .875rem; --game-control-art:var(--game-control-paper,url('/placard/ui/control-paper-v2.webp')); }
+.guideSamples .qualityLink[aria-pressed="true"] { --game-control-art:var(--game-control-gold,url('/placard/ui/control-gold-v2.webp')); }
+.guideBrowse { justify-self: start; min-height: 44px; text-align: left; text-decoration: underline; font: inherit; font-weight: 700; cursor: pointer; color: inherit; }
+.guideEntries { display: grid; min-width: 0; gap: .55rem; }
+.guideCard { padding: .2rem .65rem; border-inline-start: 3px solid #467365; background: #eef0de; }
+.guideCard > summary { display: grid; gap: .27rem; min-height: 48px; padding: .5rem 0; list-style: none; cursor: pointer; }
+.guideCardTitle { display: flex; justify-content: space-between; gap: .35rem; align-items: center; font-size: 1.1rem; }
+.guideCardTitle svg { flex: 0 0 auto; }
+.guideArticle { display: grid; gap: .45rem; border-top: 1px solid #46736565; padding: .65rem 0; }
+.guideArticle h4 { font-size: 1rem; }
+.guideArticle .qualityLink, .guideContent > .qualityLink { width: 100%; font-size: 1rem; }
+.fieldGuide :is(button,input,summary,a):focus-visible { outline: 3px solid #087e70; outline-offset: 3px; }
 
 .livingIncidents {
   display: grid;

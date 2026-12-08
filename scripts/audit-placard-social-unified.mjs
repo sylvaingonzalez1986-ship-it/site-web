@@ -66,11 +66,30 @@ await server.listen();
 let browser;
 try{
  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
- for(const width of [320,390,1440]){
-  const context=await browser.createBrowserContext(),page=await context.newPage(); await page.setViewport({width,height:900,isMobile:width<500,hasTouch:width<500});
+ for(const width of [320,390,844,1440]){
+  const context=await browser.createBrowserContext(),page=await context.newPage(); await page.setViewport({width,height:width===844?390:width<500?710:900,isMobile:width<=844,hasTouch:width<=844});
   const external=[],errors=[]; page.on("pageerror",error=>{errors.push(error.message);console.error(error.message);}); await page.setRequestInterception(true);
   page.on("request",r=>{if(r.url().startsWith(origin+"/")||r.url().startsWith("data:"))void r.continue();else{external.push(r.url());void r.abort();}});
+  if(width<=844)await page.evaluateOnNewDocument(()=>{
+    // iOS can shrink the visible viewport without resizing the document.
+    const viewport=new EventTarget();
+    let height=null;
+    Object.defineProperties(viewport,{height:{get:()=>height??window.innerHeight},offsetTop:{value:0},scale:{value:1}});
+    Object.defineProperty(window,"visualViewport",{value:viewport,configurable:true});
+    window.__simulateKeyboard=value=>{height=value;viewport.dispatchEvent(new Event("resize"));};
+  });
   await page.goto(origin+"/",{waitUntil:"networkidle0"});
+  const counts=()=>page.$$eval('[data-social-mini-stats] dd',els=>Object.fromEntries(els.map(el=>[el.dataset.socialMetric,Number(el.textContent)])));
+  await page.waitForSelector('[data-social-mini-stats]',{visible:true});
+  assert.equal((await counts()).posts,0);
+  assert.equal((await counts()).replies,0);
+  const openWrite=async()=>{
+    const button=await page.waitForFunction(()=>[...document.querySelectorAll('button')].find(el=>el.textContent.trim()==='Publier')||false);
+    assert.ok(await button.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight),'Entry action fits the first viewport');
+    if(width<=844)await button.asElement().tap();else{await button.asElement().focus();await page.keyboard.press('Enter');}
+  };
+  assert.equal(await page.$('[data-social-journal]'),null);
+  await openWrite();
   await page.waitForFunction(()=>[...document.querySelectorAll("legend")].some(n=>n.textContent.includes("Sujets du jour")));
   const choices=await page.evaluate(()=>[...document.querySelectorAll("fieldset")].find(n=>n.textContent.includes("Sujets du jour")).querySelectorAll("button").length);
   assert.equal(choices,3);
@@ -78,7 +97,7 @@ try{
   const topic = index => page.locator("fieldset").filter(el=>el.querySelector("legend")?.textContent.includes("Sujets du jour")).waitHandle()
     .then(async fieldset => {
       const button=(await fieldset.$$("button"))[index];
-      if(width<500) await button.tap(); else { await button.focus(); await page.keyboard.press("Enter"); }
+      if(width<=844) await button.tap(); else { await button.focus(); await page.keyboard.press("Enter"); }
     });
   const waitDraft = value => page.waitForFunction((selector, v) => document.querySelector(selector)?.value===v, {}, draftInput, value);
   const setDraft = value => page.$eval(draftInput, (input, v) => {
@@ -122,10 +141,13 @@ try{
   await waitDraft(dry);
   await publish();
   await page.waitForSelector("[data-fil-retry]");
+  assert.ok(await page.$('[data-social-inline-result]'));
+  assert.equal(await page.$('[data-social-result-continue]'),null);
+  assert.equal(await page.$('fieldset'),null);
   const saved = await page.evaluate(()=>localStorage.getItem("state"));
   assert.equal(await page.$("[data-fil-ai-comment]"),null);
   const retryButton=async()=>{const el=await page.waitForSelector("[data-fil-retry]:enabled");
-    if(width<500)await el.tap();else {await el.focus();await page.keyboard.press("Enter");}};
+    if(width<=844)await el.tap();else {await el.focus();await page.keyboard.press("Enter");}};
   await page.screenshot({path:resolve(output,`fil-relance-${width}.png`)});
   await retryButton();
   await page.waitForFunction(()=>document.body.innerText.includes("Aucune réaction pertinente"));
@@ -139,23 +161,54 @@ try{
   await page.$eval("[data-social-published] article",node=>node.scrollIntoView({block:"start"}));
   await page.screenshot({path:resolve(output,`art-instagram-${width}.png`)});
   assert.ok(!(await page.$eval("[data-fil-ai-comment]",n=>/Personnage IA/i.test(n.innerText))));
+  if(width===320 || width===390){
+    const reply='[aria-label="Discussion sous le post"] textarea';
+    const input=await page.waitForSelector(reply,{visible:true});
+    if(width===320)await page.$eval("main",el=>{el.style.height='96vh';el.style.overflowY='auto';});
+    // Test the nested game panel at 320 px and ordinary page scroll at 390 px.
+    await input.tap();
+    await page.evaluate(()=>window.__simulateKeyboard(310));
+    await page.waitForFunction(selector=>{
+      const input=document.querySelector(selector);
+      const rect=input?.getBoundingClientRect();
+      return document.activeElement===input && rect.top>=8 && rect.bottom<=248
+        && parseFloat(getComputedStyle(input).fontSize)>=16;
+    },{timeout:8000},reply);
+    await page.screenshot({path:resolve(output,`clavier-simule-${width}.png`)});
+    await input.evaluate(el=>el.blur());
+    await page.evaluate(()=>window.__simulateKeyboard(null));
+    await page.waitForFunction(()=>!document.querySelector('[data-social-networks]')?.style.getPropertyValue('--kq-social-keyboard-space'));
+    if(width===320)await page.$eval("main",el=>{el.style.height='';el.style.overflowY='';});
+  }
   await page.type('[aria-label="Discussion sous le post"] textarea',"Je parle du prix payé, pas du prix barré.");
   await page.click('[aria-label="Discussion sous le post"] button[type="submit"]');
   await page.waitForFunction(()=>document.querySelectorAll("[data-fil-ai-comment]").length>=2);
-  assert.equal(await page.evaluate(()=>[...document.querySelectorAll("fieldset")].find(n=>n.textContent.includes("Sujets du jour")).querySelectorAll("button").length),3);
-  assert.equal(await page.evaluate(()=>[...document.querySelectorAll("fieldset")].find(n=>n.textContent.includes("Sujets du jour")).innerText.match(/Brouillon/g)?.length),1);
+  assert.ok(await page.$eval('[data-social-inline-result]', el=>el.textContent.includes('Réponse publiée · −4')));
+  assert.equal((await counts()).posts,1);
+  assert.equal((await counts()).replies,1);
+  assert.equal(await page.$('[data-social-result-continue]'),null);
+  assert.equal(await page.$('fieldset'),null);
+  await page.click('[data-social-view="report"]');
+  await page.waitForSelector('[data-social-journal]',{visible:true});
+  assert.equal(await page.$('[data-social-published]'),null);
+  await page.click('[data-social-view="story"]');
+  await page.waitForSelector('[data-fil-ai-comment]',{visible:true});
   await page.reload({waitUntil:"networkidle0"});
   await page.waitForFunction(()=>document.querySelectorAll("[data-fil-ai-comment]").length>=2);
   assert.ok(await page.$eval("body", n=>n.innerText.includes("Je parle du prix payé, pas du prix barré.")));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   await page.screenshot({path:resolve(output,`fil-discussion-${width}.png`),fullPage:true});
   await page.click('[data-platform="x"]');
-  await page.waitForFunction(()=>document.body.innerText.includes("Sujet du jour déjà publié"));
+  await page.waitForFunction(()=>document.body.innerText.includes("Post du jour déjà publié"));
+  assert.equal((await counts()).posts,0,'X does not count an Instagram post');
+  assert.equal((await counts()).replies,0,'X does not count an Instagram reply');
+  await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Voir mon post sur Instagram')));
   await page.click('[data-social-view="sponsors"]');
   await page.waitForSelector("[data-social-locked-offers], [data-social-available-offers]");
   await page.evaluate(()=>localStorage.clear());
   await page.reload({waitUntil:"networkidle0"});
   await page.click('[data-platform="x"]');
+  await openWrite();
   await topic(2);
   await page.waitForSelector("form textarea");
   await page.type("form textarea","Un message sans illustration.");

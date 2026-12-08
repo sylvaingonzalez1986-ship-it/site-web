@@ -1,16 +1,8 @@
-.dashboard { margin-top: 24px; color: #173c2e; overflow: hidden; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.heading { display: flex; align-items: center; gap: 12px; padding: 17px 20px; cursor: pointer; list-style: none; background: #eee8cf; }
-.heading::-webkit-details-marker { display: none; }
-.heading > svg { flex: 0 0 auto; }
-.heading > span { flex: 1; min-width: 0; }
-.heading strong { display: block; font-family: var(--font-display), sans-serif; font-size: 29px; font-weight: 800; line-height: 1.05; }
-.dashboard[open] .chevron { transform: rotate(180deg); }
-.body { padding: 20px; }
+.body { color: #173c2e; padding: 8px; min-width: 0; }
 .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; max-width: 560px; padding: 4px; margin-bottom: 20px; border-radius: var(--game-panel-radius, 2px); background: #e4e5d2; }
 .tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 44px; padding: 8px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #4e604e; font-family: var(--font-display), sans-serif; font-size: 20px; font-weight: 800; cursor: pointer; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .tabs button[aria-selected="true"] { color: #fff1d6; box-shadow: none; --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); background: transparent; border-color: transparent; }
 .tabs button:hover:not(:disabled) { box-shadow: none; border-color: transparent; }
-.heading:focus-visible, .body [role="tabpanel"]:focus-visible { outline: 3px solid #a8650a; outline-offset: -3px; }
 .tabs button:focus-visible { outline: 3px solid #a8650a; outline-offset: -3px; }
 .body [hidden] { display: none; }
 .draft { margin: 0 0 16px; padding: 9px 12px; border-radius: var(--game-panel-radius, 2px); background: #efe0b6; color: #72531d; font-size: 12px; line-height: 1.5; }
@@ -39,9 +31,7 @@
 .outlets p span { color: #5b6859; }
 .outlets a { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; min-height: 40px; color: #244c36; font-size: 12px; font-weight: 700; text-underline-offset: 3px; }
 @media (max-width: 700px) {
-  .body { padding: 12px; }
-  .heading { padding: 16px; }
-  .heading strong { font-size: 26px; }
+  .body { padding: 4px; }
   .tabs { grid-template-columns: 1.4fr .8fr .8fr; }
   .tabs button svg { display: none; }
   .panels { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -49,8 +39,6 @@
   .outlets { align-items: flex-start; flex-direction: column; gap: 2px; }
 }
 @media (max-width: 380px) {
-  .heading { gap: 8px; padding: 14px 12px; }
-  .heading strong { font-size: 24px; }
   .tabs { grid-template-columns: 1.4fr .8fr .8fr; gap: 2px; padding: 3px; }
   .tabs button { gap: 4px; padding: 8px 3px; font-size: 18px; }
   .tabs button svg { display: none; }

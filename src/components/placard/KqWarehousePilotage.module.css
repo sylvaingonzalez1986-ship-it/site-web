@@ -245,9 +245,7 @@
   .mobileModules > svg { position: absolute; pointer-events: none; bottom: 13px; inset-inline-end: 12px; }
   .control.mobilePilotageReturn { display: inline-flex; margin-block: 4px 7px; min-height: 44px; }
   .mobilePilotageReturn > svg { transform: rotate(180deg); }
-  .board:not([data-warehouse-editing]) .modeActions [data-warehouse-action="reserve"],
   .modeActions [data-warehouse-refresh]:not([data-needs-refresh]) { display: none; }
-  .board:not([data-warehouse-editing]) .modeActions:not(:has([data-needs-refresh])) { display: none; }
   .modeLabel { display: none; }
   .modules button,.control { min-height: 42px; }
   .modeBar,.headingActions { gap: 4px; }
@@ -261,6 +259,7 @@
   .masthead .contextNavigation:empty { display: none; }
   .masthead .contextNavigation > :is(a,button) { min-height: 34px; padding: 3px 8px; }
   .modeActions { gap: 4px; }
+  .modeActions [data-warehouse-action="bilan"] { min-height: 44px; padding-inline: 8px; }
   .modeSwitch > button { gap: 5px; padding-inline: 4px; }
   .modeSwitch > button svg { width: 16px; height: 16px; }
   .workshopActions { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px; }

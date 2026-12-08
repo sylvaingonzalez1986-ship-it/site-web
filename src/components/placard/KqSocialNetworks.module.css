@@ -60,3 +60,41 @@
 .filComposer button { justify-self:start; min-height:44px; }
 
 .filArtwork{width:100%;max-width:320px;justify-self:start}
+
+/* The first viewport is the conversation; metrics live in Bilan. */
+.modes[data-compact]{grid-template-columns:minmax(0,.75fr) minmax(0,1.45fr) minmax(0,.75fr)}
+.social .modes[data-compact] button{min-height:44px;min-width:0;font-size:.88rem;gap:.25rem;padding-inline:.35rem}
+.feedToolbar{display:flex;align-items:center;justify-content:space-between;gap:.42rem;flex-wrap:wrap}
+.feedToolbar .networkTabs[data-compact]{display:flex;gap:.22rem;flex:0 1 auto;padding:0;margin:0}
+.social .networkTabs[data-compact] button,.social .networkTabs[data-compact] button[aria-pressed=true]{min-height:44px;gap:.22rem;padding:.38rem .55rem}
+.networkTabs[data-compact] .networkIcon{width:auto;height:auto;min-width:17px}
+.networkTabs[data-compact] .networkData>strong{font-size:.875rem}
+.quickMental{display:flex;align-items:center;gap:.4rem;font-size:.875rem;flex-wrap:wrap}
+.quickMental span{display:inline-flex;align-items:center;gap:.25rem}
+.quickMental button{min-height:44px;padding:.25rem;font:inherit;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:.18em;cursor:pointer}
+.feedAction{display:flex;align-items:center;justify-content:space-between;gap:.28rem .65rem;flex-wrap:wrap;font-size:.92rem}
+.feedAction .secondary,.reportAccounts .secondary{min-height:44px}
+.composerArea{display:grid;min-width:0;gap:.65rem;scroll-margin-block-start:5rem}
+.shortResult{display:grid;gap:.3rem;border-inline-start:3px solid #28564c;padding:.45rem .65rem;margin-block:.45rem;font-size:.94rem}
+.report{display:grid;gap:.6rem;min-width:0}
+.reportAccounts{display:flex;gap:.35rem;flex-wrap:wrap}
+.reportAccounts [aria-pressed=true]{--game-control-art:var(--game-control-gold,url('/placard/ui/control-gold-v2.webp'))}
+@media (max-width:520px){
+  .social:has(.modes[data-compact]){gap:.42rem}
+  .social .modes[data-compact] button>svg{display:none}
+  .feedToolbar{align-items:flex-start}
+  .quickMental{align-self:center}
+}
+
+/* Allow scrolling far enough when iOS changes only the visible viewport. */
+.social{padding-block-end:var(--kq-social-keyboard-space,0px)}
+@media (pointer:coarse){
+  .social textarea{font-size:max(16px,1rem);scroll-margin-block:16px 70px}
+  .social textarea:focus{min-height:min(5rem,var(--kq-social-editor-height,5rem));max-height:var(--kq-social-editor-height,none)}
+}
+
+.miniMetrics{margin:0;display:flex;align-items:baseline;gap:.2rem .65rem;flex-wrap:wrap;font-size:.81rem;line-height:1.35;color:#244a3e;border-block-end:1px solid #53695755;padding:0 0 .4rem}
+.miniMetrics div{display:inline-flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:.22rem}
+.miniMetrics dd{font-weight:780;font-variant-numeric:tabular-nums;margin:0;color:#172923}
+.metricExplanation{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.journalScope{font-size:.875rem;line-height:1.5}

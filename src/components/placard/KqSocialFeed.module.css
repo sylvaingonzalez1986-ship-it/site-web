@@ -33,3 +33,6 @@
 .filReply button { min-height:44px; justify-self:start; }
 .filRetry { display:grid; gap:.3rem; padding:.7rem; }
 .filRetry button { min-height:44px; justify-self:start; }
+
+.filReceipt,.filWaiting{font-size:.875rem;line-height:1.35;color:#28564c;margin:.35rem 0 0}
+.filReceipt{font-weight:730}

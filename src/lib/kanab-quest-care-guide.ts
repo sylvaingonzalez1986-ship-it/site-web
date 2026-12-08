@@ -110,13 +110,13 @@ const observedWords: Record<string, string> = {
   MAGNESIUM: "vieilles feuilles du bas âgées nervures vertes entre les nervures chlorose",
   PHOSPHORUS: "croissance lente retard feuilles du bas âgées vieilles",
   POTASSIUM: "vieilles feuilles du bas âgées bords brunis bords secs",
-  MILDEW: "tache blanche poudre duvet dépôt blanc toile fil",
+  MILDEW: "tache blanche taches blanches poudre duvet dépôt blanc toile fil",
   APHIDS: "petites bêtes collantes miellat colonie dessous dessous de feuille",
   MITES: "araignée points pâles ponctuations fil toile toiles dessous de feuille",
   THRIPS: "insecte mince rayure argent point noir dessous de feuille",
-  ROOTS: "substrat détrempé rameau mou manque air eau humide flétrit tombe",
+  ROOTS: "substrat détrempé rameau mou manque air eau humide flétrit tombe feuilles qui tombent",
   SALTS: "bord feuille sec pointes brûlées cristaux dépôts excès flétrit",
-  HEAT: "canicule coup de chaud feuilles molles flétrit feuilles tombantes",
+  HEAT: "canicule coup de chaud feuilles molles flétrit feuilles tombantes tombent",
   VIRUS: "feuille tordue pousse déformée motif mosaïque croissance irrégulière",
 };
 
@@ -130,7 +130,12 @@ const fieldIndex = fieldGuide.map(entry => ({
   words: new Set(wordsIn([entry.title, entry.family, entry.signs, entry.distinguish, observedWords[entry.id]].join(" ")).map(singular)),
 }));
 
-export function searchKqFieldGuide(query: string) {
+export function searchKqFieldGuide(query: string, { requireClue = false }: { requireClue?: boolean } = {}) {
   const words = [...new Set(wordsIn(query).filter(word => !searchStopWords.has(word)).map(singular))];
-  return fieldIndex.filter(({ words: index }) => words.every(word => index.has(word))).map(({ entry }) => entry);
+  if (!words.length && requireClue) return [];
+  const exact = fieldIndex.filter(({ words: index }) => words.every(word => index.has(word)));
+  if (exact.length || !words.length) return exact.map(({ entry }) => entry);
+  return fieldIndex.filter(({ words: index }) => words.every(word =>
+    index.has(word) || (word.length >= 4 && [...index].some(candidate => candidate.startsWith(word))),
+  )).map(({ entry }) => entry);
 }

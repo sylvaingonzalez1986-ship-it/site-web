@@ -12,7 +12,8 @@ const shelf = process.argv.includes('--etagere');
 const cultureWater = process.argv.includes('--fiche-culture');
 const mixedWater = process.argv.includes('--arrosage-mixte');
 const quickWater = cultureWater || mixedWater || process.argv.includes('--arrosage-rapide');
-const irrigation = quickWater || shelf || process.argv.includes('--irrigation');
+const careHub = process.argv.includes('--soins-simples');
+const irrigation = careHub || quickWater || shelf || process.argv.includes('--irrigation');
 const contextual = preview || irrigation || process.argv.includes('--contextuel');
 if (preview && baseline) throw new Error('Utilise --essayer avec la version actuelle de l’entrepôt.');
 if (baseline && contextual && (await readFile('src/components/placard/KqWarehouse.tsx','utf8')).includes('KqWarehouseDraftMixture')) {
@@ -528,15 +529,15 @@ async function runChecks(page, width) {
 let browser;
 try {
   browser = await puppeteer.launch({
-    executablePath: Launcher.getInstallations()[0],
+    executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0],
     headless: true,
     args: irrigation ? ['--no-sandbox', '--enable-unsafe-swiftshader']
       : contextual ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
       : ['--no-sandbox', '--disable-gpu'],
   });
-  const widths = irrigation ? (process.env.KQ_WAREHOUSE_IRRIGATION_WIDTHS ?? (shelf ? '1440,390,320,844' : '1440,390,320')).split(',').map(Number) : [1440, 320];
+  const widths = irrigation ? (process.env.KQ_WAREHOUSE_IRRIGATION_WIDTHS ?? (shelf || careHub ? '1440,390,320,844' : '1440,390,320')).split(',').map(Number) : [1440, 320];
   for (const width of widths) {
-    const mobile = width <= 390 || (shelf || cultureWater) && width === 844;
+    const mobile = width <= 390 || (shelf || careHub || cultureWater) && width === 844;
     const page = await browser.newPage();
     page.setDefaultTimeout(10000);
     await page.setViewport({width, height:width === 844 ? 390 : mobile?710:900, isMobile:mobile, hasTouch:mobile});
@@ -553,6 +554,11 @@ try {
     });
     page.on('pageerror', error => errors.push(error.message));
     try {
+      if (careHub) {
+        const { checkWarehouseCareHub } = await import('./lib/warehouse-care-hub-browser.mjs');
+        await checkWarehouseCareHub({page, origin, output, width, checks});
+        continue;
+      }
       if (shelf) {
         const { checkCareShelf } = await import('./lib/warehouse-shelf-browser.mjs');
         await checkCareShelf({page, origin, output, width, checks, measurements});

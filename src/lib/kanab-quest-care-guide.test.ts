@@ -33,6 +33,14 @@ describe("Carnet d’enquête", () => {
     expect(searchKqFieldGuide("xyz")).toEqual([]);
   });
 
+  it("rend les raccourcis utiles et recherche pendant la frappe", () => {
+    expect(searchKqFieldGuide("nervu").map(card => card.id)).toContain("IRON");
+    for (const [clue, expected] of [["Taches blanches", "MILDEW"], ["Feuilles qui tombent", "ROOTS"]]) {
+      expect(searchKqFieldGuide(clue).map(card => card.id)).toContain(expected);
+    }
+    expect(searchKqFieldGuide("de", { requireClue: true })).toEqual([]);
+  });
+
   it("ne présente pas les carences comme contagieuses", () => {
     const deficiencies = searchKqFieldGuide("").filter(card => card.family === "Carences");
     expect(deficiencies).toHaveLength(6);
