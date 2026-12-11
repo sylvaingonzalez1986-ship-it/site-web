@@ -36,6 +36,26 @@ import styles from "./KqCommerceDesk.module.css";
 import channelStyles from "./KqSalesChannels.module.css";
 import offerStyles from "./KqSaleOffer.module.css";
 import { useKqTutorialApi, type KqTutorialApi } from "./KqTutorialApiContext";
+function ReturnToBed({ flowerId }: { flowerId: string }) {
+  const api = useKqTutorialApi();
+  const [zoneId, setZoneId] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ layout: "lot-origin", flower: flowerId });
+    void api.request(`/api/arena/placard/warehouse?${params}`, { cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        if (!response.ok || controller.signal.aborted) return;
+        const body = await response.json() as { zoneId?: unknown };
+        if (!controller.signal.aborted && typeof body.zoneId === "string" && body.zoneId) setZoneId(body.zoneId);
+      }).catch(() => { /* The receipt and back-to-lots action stay usable. */ });
+    return () => controller.abort();
+  }, [api, flowerId]);
+  if (!zoneId) return null;
+  return <Link className={styles.primary} prefetch={false} data-commerce-return-bed
+    href={`/arene/placard?${new URLSearchParams({ view: "workshop", zone: zoneId })}`}>
+    <Leaf size={17} aria-hidden="true" /> Revenir au bac
+  </Link>;
+}
 const grams = (units: number) => `${(units / 10).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g`;
 const productName = (route: string) => route === "raw" ? "Fleurs entières" : KQ_MARKET_ROUTES.find(r => r.code === route)?.name ?? route;
 const qualityScore = (score: number) => `${score.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}/10`;
@@ -560,6 +580,8 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
         <CustomerFeedback receipt={receipt} />
         <p><strong>Loïc</strong> · {receipt.remainingUnits === undefined ? "Tu retrouveras cette livraison dans tes dernières ventes." : receipt.remainingUnits > 0 ? "Le reste du lot est conservé. Tu peux le proposer à un autre circuit." : "Tout ce produit a été vendu. Tu retrouveras son reçu dans tes dernières ventes."}</p>
         <div className={styles.receiptActions}>
+          {!api.isTutorial && receipt.channel === "wholesale" && receipt.remainingUnits === 0 && receipt.flowerId
+            ? <ReturnToBed key={receipt.flowerId} flowerId={receipt.flowerId} /> : null}
           {onOpenTreasury && <button className={`${styles.primary} ${styles.invoiceLink}`} type="button" onClick={onOpenTreasury}>Voir mes factures</button>}
           <button className={styles.primary} type="button" onClick={() => choose(canSellRemaining ? soldStock.id : "")}>{canSellRemaining ? "Vendre le reste" : "Retour aux lots"} <ArrowRight size={18} aria-hidden="true" /></button>
         </div>

@@ -42,6 +42,7 @@ import { KqWarehouseEntry } from "./KqWarehouseEntry";
 import type { KqGrowRoomWarehouseEditor } from "./KqGrowRoom";
 import { KqWarehouseCultureRoom } from "./KqWarehouseCultureRoom";
 import { KqWarehouseCareOrders, type WarehouseCareTarget } from "./KqWarehouseCareOrders";
+import { getKqWarehouseBedDestination } from "@/lib/kq-warehouse-bed-destination";
 import { useWarehouseCareOrders } from "./useWarehouseCareOrders";
 import type { KqGrowRoomEvent } from "./KqGrowRoomModel";
 import { KqWarehouseCellMenu } from "./KqWarehouseCellMenu";
@@ -52,6 +53,7 @@ import { findKqDryingTransferReceipt } from "@/lib/kq-postharvest-balance";
 import { readKqDryingTransferIntent, writeKqDryingTransferIntent, type KqDryingTransferIntent } from "@/lib/kq-drying-transfer-intent";
 import { getKqDryerAppliance, getKqDryerAppliances, normalizeKqDryerSwitches } from "@/lib/kq-dryer-appliances";
 import { draftKqDryerAppliance } from "@/lib/kq-dryer-installation";
+import { getKqDryerRoomForecast } from "@/lib/kq-dryer-room-forecast";
 import { KqActiveDryingLot } from "./KqActiveDryingLot";
 import { KqPostHarvestRoomNav } from "./KqPostHarvestRoomNav";
 import { isKqPostHarvestPositionsOnlyChange, previewKqPostHarvestObjectMove, type KqDryerCell } from "@/lib/kq-dryer-plan-placement";
@@ -263,7 +265,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const [managing, setManaging] = useState<boolean | null>(null);
   const spacesOn = planFirst && !postHarvestView && room === "culture";
   const [roomEvent, setRoomEvent] = useState<KqGrowRoomEvent | null>(null);
-  const [careTarget, setCareTarget] = useState<WarehouseCareTarget | null>(() => planFirst && initialZoneId && !initialCare && !initialShopOpen ? { key: 0, zoneId: initialZoneId, section: "object" } : initialCare && (initialZoneId || initialTarget || initialEquipmentCode || initialShopDepartment) ? {
+  const [careTarget, setCareTarget] = useState<WarehouseCareTarget | null>(() => initialCare && (initialZoneId || initialTarget || initialEquipmentCode || initialShopDepartment) ? {
     key: 0, zoneId: initialZoneId ?? undefined, section: initialTarget?.kind === "catalog" && initialTarget.department === "nutrition" ? "restock" : initialZoneId && !initialEquipmentCode ? initialCareOverview ? "object" : "manual" : "network",
     productCode: initialEquipmentCode ?? undefined,
   } : null);
@@ -437,7 +439,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const selected = planZones.find(zone => zone.id === selectedId);
   const menuZone = planZones.find(zone => zone.id === zoneMenuId);
   useEffect(() => {
-    if (!initialZoneId || initialCare || initialShopOpen || initialSection === "storage" || room !== "culture" || !snapshot || selected?.id !== initialZoneId || focusedInitialZone.current) return;
+    if (spacesOn || !initialZoneId || initialCare || initialShopOpen || initialSection === "storage" || room !== "culture" || !snapshot || selected?.id !== initialZoneId || focusedInitialZone.current) return;
     const frame = requestAnimationFrame(() => {
       const panel = inspector.current;
       if (!panel) return;
@@ -447,7 +449,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       action.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [initialZoneId, initialCare, initialShopOpen, initialSection, room, snapshot, selected?.id]);
+  }, [spacesOn, initialZoneId, initialCare, initialShopOpen, initialSection, room, snapshot, selected?.id]);
   useEffect(() => {
     if (!postHarvestView || postHarvestShopVisible || !initialZoneId || !snapshot || focusedInitialZone.current) return;
     const frame = requestAnimationFrame(() => {
@@ -1393,6 +1395,26 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   };
 
   const workInProgress = transferBusy || pending || workshopBusy || storageBusy || securityBusy || !!preparations.irrigationPreparing;
+  const directBedZone = initialZoneId ? snapshot?.state.zones.find(zone => zone.id === initialZoneId) : undefined;
+  const directBedDestination = directBedZone ? getKqWarehouseBedDestination(directBedZone.optionCodes,
+    growingRuns.find(run => run.zoneId === directBedZone.id), reservation?.zoneId === directBedZone.id) : null;
+  useEffect(() => {
+    if (!spacesOn || editing || initialCare || initialShopOpen || locked || workInProgress
+      || !directBedZone || !directBedDestination || focusedInitialZone.current) return;
+    const frame = requestAnimationFrame(() => {
+      focusedInitialZone.current = true;
+      setSelectedId(directBedZone.id);
+      if (directBedDestination === "care") {
+        setCareTarget({ key: 0, zoneId: directBedZone.id, section: "object", kind: "water" });
+      } else if (directBedDestination === "soil") {
+        setBedTarget({ id: directBedZone.id, name: directBedZone.name });
+      } else {
+        setZoneMenuId(directBedZone.id);
+        setZoneMenuPage("actions");
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [spacesOn, editing, initialCare, initialShopOpen, locked, workInProgress, directBedZone, directBedDestination]);
   const guidePlanReady = !api.isTutorial && !!snapshot && !loading && !error && saveOutcome === "idle";
   const refreshDice = useCallback(() => load(undefined, true), [load]);
   const guideCleanPlan = guidePlanReady && !dirty;
@@ -1613,8 +1635,11 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     if (!zone || pickedBuddieRef.current) { selectZone(zone); return; }
     if (spacesOn && !editing && !locked && !workInProgress && !placementCode && !fixtureTarget && !("kind" in zone)) {
       setSelectedId(zoneId); setSelectedPartitionId(null); clearCoverage();
-      if (activeRuns.some(run => run.zoneId === zoneId && run.stageIndex < 5)) openZoneCare(zoneId, "details");
-      else if (!dirty && !lockedZoneIds.includes(zoneId) && snapshot?.state.zones.some(item => item.id === zoneId && item.optionCodes?.includes("SIM-SUBSTRATE-01"))) {
+      const installed = snapshot?.state.zones.find(item => item.id === zoneId);
+      const destination = getKqWarehouseBedDestination(installed?.optionCodes,
+        growingRuns.find(run => run.zoneId === zoneId), reservation?.zoneId === zoneId);
+      if (destination === "care") openZoneCare(zoneId, "details");
+      else if (destination === "soil") {
         rememberZoneFocus();
         setBedTarget({ id: zone.id, name: zone.name });
       } else openZoneMenu(zoneId);
@@ -2016,6 +2041,8 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                   </aside> : null;
 
   const dryingRuns = postHarvestView === "drying" ? activeRuns.filter(run => run.cultureCycle?.dryingReadyAt && run.stageIndex === 5 && run.phase !== "complete") : [];
+  const roomForecast = postHarvestView === "drying" && snapshot && !api.isTutorial
+    ? getKqDryerRoomForecast(snapshot.state, activeRuns, serverTime) : undefined;
   const staffLots = storageError ? [] : storage?.staffPostHarvest ?? [];
   const staffInProgress = staffLots.filter(lot => lot.stage !== "ready");
   const staffStockLots = staffLots.filter(lot => lot.stage === "ready");
@@ -2085,7 +2112,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     {dryingRuns.length ? <ul className={board.register}>{dryingRuns.map(run => {
       const buddieName = KQ_BUDDIES.find(buddie => buddie.code === run.buddieCode)?.name;
       return <KqActiveDryingLot key={run.runId} name={buddieName ?? "Récolte"} zone={run.zoneId ? labelZone(run.zoneId) : undefined}
-        cycle={run.cultureCycle!} now={serverTime} href={`/arene/placard?view=game&run=${encodeURIComponent(run.leaderRunId ?? run.runId)}`}
+        cycle={run.cultureCycle!} loss={run.dryingLoss} showLotHumidity={!roomForecast || roomForecast.status !== "forecast" || !!run.campaignId} now={serverTime} href={`/arene/placard?view=game&run=${encodeURIComponent(run.leaderRunId ?? run.runId)}`}
         onOpen={onOpenCulture} locked={dirty || pending} />;
     })}</ul> : !transferableLots.length && !transferReceipt && !uncertainTransfer && storage && !storageError && <p>Aucun lot au Séchoir.</p>}
   </section> : null}
@@ -2329,7 +2356,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             {room !== "culture" && <div className={board.wideActivity} id={postHarvestView ? `${id}-postharvest-room` : `${id}-activity`}
               hidden={postHarvestShopVisible} data-warehouse-wide-activity>
               {room === "drying" && (issues.length ? <>{dryingQueue}<div role="alert"><p>{issues[0]}</p><button type="button" className={styles.secondary} onClick={() => postHarvestView ? resetDraft() : setMode(true)}>{postHarvestView ? "Revenir aux dimensions enregistrées" : "Corriger les dimensions sur le plan"}</button></div></> : <KqWarehousePostHarvest kind={room} state={draft} installedState={snapshot.state} billing={snapshot.storageClimateBilling} disabled={locked || !!reservation} roomControls={!!postHarvestView} onPlaceDevice={placeDevice} onEditZone={editServiceZone} onUpgradeZone={upgradeServiceZone} onSetStorageClimate={setStorageClimate}
-                afterOverview={room === "drying" ? dryingQueue : undefined}
+                afterOverview={room === "drying" ? dryingQueue : undefined} roomForecast={roomForecast}
                 onMoveDryerObject={postHarvestView === "drying" ? movePostHarvestObject : undefined}
                 dryerClimateConfirmation={inlineThermostatSave ? {
                   onSave: () => void save(), onCancel: resetDraft, pending, disabled: saveLocked || !affordable || adoptionBlocked || productionInstallationBlocked,

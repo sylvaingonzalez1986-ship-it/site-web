@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
-import { getKqWarehouseSnapshot, readKqPostHarvestRoom, observeKqWarehouseRoom, KqWarehouseError, saveKqWarehouseLayout, quoteKqWarehouseZoneRemoval, removeKqWarehouseCultureZone } from "@/lib/supabase/kanab-quest-warehouse-backend";
+import { getKqWarehouseSnapshot, readKqWarehouseLotBed, readKqPostHarvestRoom, observeKqWarehouseRoom, KqWarehouseError, saveKqWarehouseLayout, quoteKqWarehouseZoneRemoval, removeKqWarehouseCultureZone } from "@/lib/supabase/kanab-quest-warehouse-backend";
 
 export const runtime = "nodejs";
 const MAX_BODY_BYTES = 300_000;
@@ -44,7 +44,13 @@ export async function GET(request: Request) {
   const session = await getCurrentCustomerSessionByBackend("identity");
   if (!session) return NextResponse.json({ error: "Non autorisé." }, { status: 401, headers: noStore });
   try {
-    const layout = new URL(request.url).searchParams.get("layout");
+    const params = new URL(request.url).searchParams;
+    const layout = params.get("layout");
+    if (layout === "lot-origin") {
+      const flowerId = params.get("flower");
+      if (!flowerId) return NextResponse.json({ error: "Lot manquant." }, { status: 400, headers: noStore });
+      return NextResponse.json({ zoneId: await readKqWarehouseLotBed(session.customerId, flowerId) }, { headers: noStore });
+    }
     if (layout === "observation") return NextResponse.json(await observeKqWarehouseRoom(session.customerId), { headers: noStore });
     if (layout === "drying" || layout === "storage") return NextResponse.json(await readKqPostHarvestRoom(session.customerId, layout), { headers: noStore });
     const preserveLayout = layout === "spatial";

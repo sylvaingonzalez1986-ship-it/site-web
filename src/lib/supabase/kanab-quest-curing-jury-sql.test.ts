@@ -1,16 +1,20 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyKqStorageToJury, projectKqStorageLot, type KqStorageLot } from "../kanab-quest-storage";
 import { getKqBuddieCultivationProfile } from "../kanab-quest-buddie-cultivation";
-import { createKqCultureCycle } from "../kanab-quest-culture-cycle";
+import { getKqDryerRoomForecast } from "../kq-dryer-room-forecast";
+import { projectKqDryerHumidity, type KqDryerHumidity } from "../kq-dryer-humidity";
+import { createKqCultureCycle, type KqCultureCycle } from "../kanab-quest-culture-cycle";
 import { assertKqCultureCycleAction, getKqCultureCycleBoundary, recordKqCultureCycleAction } from "../kanab-quest-culture-cycle-engine";
 import { advanceKqStage, resolveKqStage, rollKqDice, startKqGame } from "../kanab-quest-game";
 import { performKqBasicCare } from "../kanab-quest-care";
 import { installWarehouseCareFixture } from "../../../scripts/lib/warehouse-care-fixture.mjs";
 import { advanceKqIncidents, createKqIncidentState, queueKqIncidentIntervention, seedKqIncident } from "../kanab-quest-incidents";
 import { publicKqIncidentRun } from "../kanab-quest-incident-run";
-import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "../kanab-quest-warehouse";
+import { createKqWarehouseStarter, getKqWarehouseRunSnapshot, type KqWarehouseState } from "../kanab-quest-warehouse";
 import type { KqMediumSnapshot } from "../kq-medium-recipes";
 import type { KqGameState } from "../kanab-quest-game";
 import { createKqFlower, createKqOpponent, lockKqBattle, resolveKqBattle } from "../kanab-quest-battle";
@@ -67,7 +71,7 @@ async function prepare(user: string, flower: string) {
   return (await db.query<{ result: { battleStats: typeof stats } }>("SELECT public.rpc_kq_prepare_flower_jury($1,$2) AS result", [user, flower])).rows[0].result;
 }
 
-async function installStorageFixture(db: PGlite, livingSoil = false) {
+async function installStorageFixture(db: PGlite, livingSoil = false, seedHistory = !livingSoil) {
   if (livingSoil) {
     await db.exec("ALTER TABLE public.kq_runs ADD COLUMN completed_at timestamptz; ALTER TABLE public.kq_warehouse_layouts ADD COLUMN revision integer;");
   } else {
@@ -120,7 +124,7 @@ async function installStorageFixture(db: PGlite, livingSoil = false) {
     CREATE TRIGGER kq_storage_after_verdict AFTER INSERT OR UPDATE OF status,burned_at ON public.kq_flowers
      FOR EACH ROW WHEN(NEW.status::TEXT='burned' AND NEW.burned_at IS NOT NULL) EXECUTE FUNCTION public.kq_storage_after_verdict();
   `);
-  if (!livingSoil) {
+  if (seedHistory) {
     historical = await fixture("burned");
     oldState = (await state(historical.flower)).state;
     waiting = await fixture("locked");
@@ -649,4 +653,225 @@ it("queues newly completed campaign members independently without moving old lot
   expect((await db.query("SELECT sum(original_units)::int AS units FROM kq_storage_lots WHERE user_id=$1", [owner])).rows[0]).toEqual({ units: 9100 });
 
 
+}, 30_000);
+
+it("keeps a net and a rack distinct across absence, trim and transfer to storage", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kq-mixed-dryer-"));
+  let bench = new PGlite(dir);
+  const migration = (name: string) => readFileSync(`supabase/migrations/${name}.sql`, "utf8");
+  const owner = id();
+  const net = { run: id(), flower: id(), method: "net-dry-trim", grams: 800 };
+  const rack = { run: id(), flower: id(), method: "rack-wet-trim", grams: 1000 };
+  const startAt = Date.parse("2026-01-10T08:00:00Z");
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const msHour = 3600000;
+  const tick = (ms: number) => bench.query("UPDATE public.test_dryer_clock SET now_at=$1", [iso(ms)]);
+  const value = async <T>(sql: string, args: unknown[] = []) =>
+    (await bench.query<{value: T}>(sql, args)).rows[0].value;
+  const launch = async (lot: typeof net, ms: number) => {
+    const old = {stageIndex:4, phase:"resolved", warehouse:{estimatedHarvestGrams:lot.grams}};
+    await bench.query("INSERT INTO kq_runs(id,user_id,state,status) VALUES($1,$2,$3,'active')", [lot.run, owner, old]);
+    return value<{dryingReadyAt: string; dryingMethod: {preparationMinutes:number}; dryingAir:{stillCells:number}}>(
+      "UPDATE kq_runs SET state=$2 WHERE id=$1 RETURNING state->'cultureCycle' AS value",
+      [lot.run, {...old, stageIndex:5, phase:"prepare", requestedDryingMethod:lot.method,
+        cultureCycle:{harvestedAt:iso(ms), spedUpAt:iso(ms), dryingReadyAt:iso(ms+2*msHour)}}]);
+  };
+  const read = (run: string) => value<{changes:number; incurredLostGrams:number; projectedLostGrams:number; profile:{stillCells:number;humidity:KqDryerHumidity;ambientHumidity?:KqDryerHumidity}}>(
+    "SELECT rpc_kq_dryer_journal_preview($1,$2) AS value", [owner, run]);
+  const settle = (lot: typeof net, lost: number) => bench.transaction(async tx => {
+    await tx.query(`UPDATE kq_runs SET status='completed', completed_at=now(),
+      state=jsonb_set(state||jsonb_build_object('phase','complete','harvestGrams',$2::numeric),
+      '{cultureCycle,spoiledDryGrams}',to_jsonb($3::numeric)) WHERE id=$1`,
+    [lot.run, Math.round((lot.grams-lost)*10)/10, lost]);
+    await tx.query(`INSERT INTO kq_flowers(id,owner_id,run_id,variety_code,variety_name,battle_stats,status)
+      VALUES($1,$2,$3,'KQ','Lot mixte',$4,'available')`, [lot.flower, owner, lot.run, stats]);
+  });
+  const queued = () => value<{flowerId:string;units:number}[]>(
+    "SELECT public.kq_drying_pending_transfers($1) AS value", [owner]);
+  const move = (flower: string) => value<{flowerId:string;units:number;transferredAt:string}>(
+    "SELECT public.rpc_kq_transfer_dried_lot($1,$2) AS value", [owner, flower]);
+  const trim = (flower: string) => value<{grams:number;ready:boolean}>(
+    "SELECT jsonb_build_object('grams',completed_grams,'ready',completed_at IS NOT NULL) AS value FROM kq_staff_trim_lots WHERE flower_id=$1", [flower]);
+  try {
+    await installStorageFixture(bench, false, false);
+    await bench.exec(`ALTER TABLE kq_runs ADD COLUMN campaign_id uuid;
+      CREATE TABLE public.test_dryer_clock(now_at timestamptz NOT NULL);
+      INSERT INTO public.test_dryer_clock VALUES('2026-01-10T08:00:00Z');
+      CREATE TABLE public.kq_staff_trim_lots(flower_id uuid PRIMARY KEY,user_id uuid,total_grams numeric,
+        completed_grams numeric,completed_work numeric,mode text,completed_at timestamptz);
+      CREATE FUNCTION public.kq_staff_production_reservation(uuid) RETURNS jsonb LANGUAGE sql AS 'SELECT null::jsonb';
+      CREATE FUNCTION public.kq_warehouse_device(code text) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+        SELECT jsonb_build_object('kind','drying','zoneLayout',jsonb_build_object('unitsPerM2',1,'capacityGramsPerUnit',
+          CASE code WHEN 'SJ-DRYIT90' THEN 1000 WHEN 'SIM-DRYING-02' THEN 2500 ELSE 0 END))
+      $$;`);
+    const pull = (file: string, name: string) => bench.exec(definition(file, name));
+    const fixtureFns = [
+      ["20261012000900_kq_warehouse_equipment_tiers", "kq_warehouse_drying_capacity_grams"],
+      ["20261108000100_kq_shared_trim", "kq_staff_trim_after_harvest"],
+      ["20261209000600_kq_shared_postharvest_routes", "kq_freeze_campaign_drying"],
+      ["20261012000900_kq_warehouse_equipment_tiers", "kq_warehouse_catalog_projection"],
+      ["20261012000900_kq_warehouse_equipment_tiers", "kq_warehouse_validate_catalog_change"],
+    ];
+    for (const [file, name] of fixtureFns) await pull(file, name);
+    await bench.exec(`CREATE TRIGGER kq_trim_receipt AFTER INSERT ON public.kq_flowers
+      FOR EACH ROW EXECUTE FUNCTION public.kq_staff_trim_after_harvest();`);
+    const climate = migration("20261208001400_kq_drying_climate");
+    await bench.exec(climate.split("-- Carry the frozen quality adjustment")[0] + "COMMIT;");
+    await bench.exec(migration("20261208001500_kq_drying_load"));
+    // Same transfer-function edit as the shared routes migration, omitting unrelated staff functions.
+    await bench.exec(definition("20261208001600_kq_drying_transfer", "rpc_kq_transfer_dried_lot")
+      .replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION")
+      .replace("(source#>>'{cultureCycle,dryingReadyAt}')::timestamptz", "public.kq_drying_transfer_ready_at(source)::timestamptz"));
+    for (const name of ["kq_drying_transfer_ready_at", "kq_drying_requires_transfer", "kq_drying_pending_transfers"])
+      await pull("20261209000600_kq_shared_postharvest_routes", name);
+    for (const file of [
+      "20261209000700_kq_manual_drying_methods", "20261209000800_kq_dryer_appliances",
+      "20261209000900_kq_dryer_extraction", "20261209001000_kq_dryer_spatial_airflow",
+      "20261209001200_kq_dryer_thermostat", "20261209001300_kq_dryer_humidity_curve",
+    ]) await bench.exec(migration(file));
+    await pull("20261209001100_kq_dryer_extension", "kq_dryer_extension_bays");
+    await bench.exec(migration("20261209001400_kq_dryer_local_heat"));
+    await bench.exec(migration("20261209183000_kq_dryer_heat_humidity"));
+    await bench.exec(migration("20261210070000_kq_live_dryer_air_journal"));
+    await bench.exec(`CREATE OR REPLACE FUNCTION public.kq_dryer_journal_now() RETURNS timestamptz
+      LANGUAGE sql VOLATILE SET search_path='' AS $$ SELECT now_at FROM public.test_dryer_clock $$;`);
+    const layout = {postHarvestLayout:1, dryingApplianceLayout:1, floor:{columns:10,rows:10},
+      dryingClimate:{temperatureC:18, heat:false, airflow:true, dehumidify:false},
+      equipment:[{code:"SJ-DRYIT90",quantity:1},{code:"SIM-DRYING-02",quantity:1},{code:"KQ-DRY-FAN",quantity:1}],
+      serviceZones:[
+        {id:"net",kind:"drying",deviceCode:"SJ-DRYIT90",width:1,height:1,x:2,y:2},
+        {id:"rack",kind:"drying",deviceCode:"SIM-DRYING-02",width:1,height:1,x:5,y:2},
+        {id:"fan",kind:"drying",deviceCode:"KQ-DRY-FAN",width:1,height:1,x:7,y:3},
+      ]};
+    await bench.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)", [owner, layout]);
+    await bench.query("INSERT INTO kq_storage_accounts(user_id,capacity_initialized) VALUES($1,true)", [owner]);
+    await bench.query("INSERT INTO kq_storage_containers VALUES($1,'GLASS-1L',40)", [owner]);
+    const netCycle = await launch(net, startAt);
+    const netAlone = await read(net.run);
+    await tick(startAt + msHour/6);
+    const rackCycle = await launch(rack, startAt + msHour/6);
+    expect(netCycle).toMatchObject({dryingMethod:{preparationMinutes:0},dryingAir:{stillCells:1}});
+    expect(rackCycle).toMatchObject({dryingMethod:{preparationMinutes:30},dryingAir:{stillCells:0}});
+    const netReady = Date.parse(netCycle.dryingReadyAt), rackReady = Date.parse(rackCycle.dryingReadyAt);
+    expect(rackReady).toBeLessThan(netReady);
+    const tryLoad = (lot: typeof net, grams: number, when = startAt+msHour) =>
+      launch({...lot,run:id(),flower:id(),grams}, when);
+    await expect(tryLoad(net,201)).rejects.toThrow("kq_drying_method_no_space");
+    await expect(tryLoad(rack,1501)).rejects.toThrow("kq_drying_method_no_space");
+    // During the rack's 10 real minutes of wet-trim it reserves capacity
+    // but does not yet contribute to this experimental room projection.
+    const activeLoadAt = (at: number) => value<number>(`
+      SELECT coalesce(sum((r.state#>>'{cultureCycle,dryingMethod,reservedGrams}')::int),0)::int AS value
+      FROM kq_dryer_air_journal j JOIN kq_runs r ON r.id=j.run_id AND r.user_id=j.user_id
+      WHERE j.user_id=$1 AND j.drying_start<=$2 AND $2<j.drying_end AND r.status='active'`, [owner,iso(at)]);
+    const installed = await value<number>(`
+      SELECT (kq_drying_method_capacity(state,'net-dry-trim')
+        +kq_drying_method_capacity(state,'rack-wet-trim'))::int AS value FROM kq_warehouse_layouts WHERE user_id=$1`, [owner]);
+    const beforeRack = await activeLoadAt(startAt + msHour/6);
+    expect(beforeRack).toBe(800);
+    await tick(startAt + 8*msHour);
+    const withRack = await activeLoadAt(startAt + 8*msHour);
+    expect(withRack).toBe(1800);
+    const netBesideRack = await read(net.run);
+    expect(netBesideRack.profile).toEqual(netAlone.profile);
+    expect(netBesideRack.projectedLostGrams).toBe(netAlone.projectedLostGrams);
+    const rackBesideNet = await read(rack.run);
+    expect(installed).toBe(3500);
+    const volume = 250;
+    const trial = async (grams: number, dehumidify = false, exhaust = false) => {
+      const curve = await value<KqDryerHumidity>("SELECT kq_dryer_humidity_projection($1,$2,$3,$4,$5) AS value",
+        [grams, installed, volume, dehumidify, exhaust]);
+      expect(curve).toEqual(projectKqDryerHumidity(grams, installed, volume, dehumidify, exhaust));
+      return curve;
+    };
+    const airTrial = {
+      currentNetAlone: netAlone.profile.ambientHumidity ?? netAlone.profile.humidity,
+      currentNetWithRack: netBesideRack.profile.ambientHumidity ?? netBesideRack.profile.humidity,
+      currentRackWithNet: rackBesideNet.profile.ambientHumidity ?? rackBesideNet.profile.humidity,
+      netOnly: await trial(beforeRack),
+      mixed: await trial(withRack),
+      fullRack: await trial(3200),
+      exhaust: await trial(withRack, false, true),
+      dehumidifier: await trial(withRack, true),
+    };
+    const plan: KqWarehouseState = { ...createKqWarehouseStarter(), ...layout,
+      postHarvestLayout: 1, dryingApplianceLayout: 1, floor:{columns:10,rows:10},
+      serviceZones: layout.serviceZones.map(zone => ({...zone, kind:"drying", name:zone.id})),
+    };
+    const manual = (cycle: unknown) => ({ stageIndex:5, phase:"prepare", cultureCycle:cycle as KqCultureCycle });
+    const readForecast = (at: number, current = plan, runs = [manual(netCycle), manual(rackCycle)]) =>
+      getKqDryerRoomForecast(current, runs, at);
+    const rackStarts = startAt + msHour/3;
+    expect(readForecast(rackStarts-1)).toMatchObject({status:"forecast", lots:1, grams:beforeRack, humidity:airTrial.netOnly});
+    expect(readForecast(rackStarts)).toMatchObject({status:"forecast", lots:2, grams:withRack, humidity:airTrial.mixed});
+    expect(readForecast(rackStarts, {...plan, dryingClimate:{...plan.dryingClimate!,exhaust:true}})).toEqual(readForecast(rackStarts));
+    const withExtract = {...plan, dryingClimate:{...plan.dryingClimate!,exhaust:true},
+      serviceZones:[...plan.serviceZones!,{id:"extract",name:"Extracteur",kind:"drying" as const,deviceCode:"KQ-DRY-EXTRACT",x:9,y:9,width:1,height:1}]};
+    expect(readForecast(rackStarts, withExtract)).toMatchObject({status:"forecast", humidity:airTrial.exhaust});
+    expect(readForecast(rackStarts, plan, [manual(netCycle), manual(undefined)])).toEqual({status:"unavailable"});
+    expect(getKqDryerRoomForecast(plan, [{...manual(undefined),campaignId:"campaign"}],rackStarts)).toEqual({status:"empty"});
+    expect(airTrial.mixed.peak).toBeGreaterThan(airTrial.netOnly.peak);
+    expect(airTrial.mixed.end).toBeGreaterThan(airTrial.netOnly.end);
+    expect(airTrial.fullRack.peak).toBeGreaterThan(airTrial.mixed.peak);
+    expect(airTrial.exhaust.peak).toBeLessThan(airTrial.mixed.peak);
+    expect(airTrial.dehumidifier.end).toBeLessThan(airTrial.mixed.end);
+    const moved = {...layout, serviceZones:layout.serviceZones.map(z=>z.id==="fan"?{...z,x:3}:z)};
+    await bench.query("UPDATE kq_warehouse_layouts SET state=$2 WHERE user_id=$1", [owner, moved]);
+    await bench.query("UPDATE kq_warehouse_layouts SET state=$2 WHERE user_id=$1", [owner, moved]);
+    const savedNet = await read(net.run), savedRack = await read(rack.run);
+    expect(savedNet).toMatchObject({changes:1, profile:{stillCells:0}});
+    expect(savedNet.projectedLostGrams).toBeGreaterThan(0);
+    expect(savedNet.projectedLostGrams).toBe(savedNet.incurredLostGrams);
+    expect(savedRack).toMatchObject({changes:0, projectedLostGrams:0, profile:{stillCells:0}});
+    expect(await queued()).toEqual([]);
+    await bench.close();
+    bench = new PGlite(dir);
+    // Closed game while both lots were drying; return as the rack becomes ready.
+    await tick(rackReady);
+    expect(await activeLoadAt(rackReady-1)).toBe(withRack);
+    expect(await activeLoadAt(rackReady)).toBe(beforeRack);
+    const savedCycles = await bench.query<{cycle:KqCultureCycle}>(
+      "SELECT state->'cultureCycle' AS cycle FROM kq_runs WHERE user_id=$1 AND id IN($2,$3) AND status='active'",
+      [owner,net.run,rack.run]);
+    const afterReload = savedCycles.rows.map(({cycle})=>manual(cycle));
+    expect(readForecast(rackReady-1, plan, afterReload)).toMatchObject({status:"forecast", lots:2, humidity:airTrial.mixed});
+    const onlyNet = readForecast(rackReady, plan, afterReload);
+    expect(onlyNet).toMatchObject({status:"forecast", lots:1, humidity:airTrial.netOnly});
+    expect(await read(net.run)).toMatchObject({changes:1, projectedLostGrams:savedNet.projectedLostGrams});
+    expect(await read(rack.run)).toMatchObject({...savedRack, elapsedPpm:1000000});
+    await expect(settle(net, savedNet.projectedLostGrams)).rejects.toThrow("kq_cycle_drying");
+    await settle(rack, 0);
+    expect(await queued()).toEqual([expect.objectContaining({flowerId:rack.flower, units:10000})]);
+    expect(await trim(rack.flower)).toEqual({grams:1000,ready:true});
+    await expect(tryLoad(rack,1501,rackReady)).rejects.toThrow("kq_drying_method_no_space");
+    const rackReceipt = await move(rack.flower);
+    expect(rackReceipt).toMatchObject({flowerId:rack.flower,units:10000});
+    expect(await move(rack.flower)).toEqual(rackReceipt);
+    expect(readForecast(rackReady, plan, [manual(netCycle)])).toEqual(onlyNet);
+    expect(await queued()).toEqual([]);
+    await expect(tryLoad(rack,1501,rackReady)).resolves.toBeDefined();
+    await expect(tryLoad(net,201,rackReady)).rejects.toThrow("kq_drying_method_no_space");
+
+    await tick(netReady + 2*msHour);
+    await expect(settle(net, 0)).rejects.toThrow("kq_dryer_spoilage_invalid");
+    await settle(net, savedNet.projectedLostGrams);
+    expect(await trim(net.flower)).toEqual({grams:0,ready:false});
+    expect(await trim(rack.flower)).toEqual({grams:1000,ready:true});
+    await expect(tryLoad(net,201,netReady)).rejects.toThrow("kq_drying_method_no_space");
+    const netReceipt = await move(net.flower);
+    expect(netReceipt).toMatchObject({flowerId:net.flower,units:Math.round((800-savedNet.projectedLostGrams)*10)});
+    expect(await move(net.flower)).toEqual(netReceipt);
+    expect(await queued()).toEqual([]);
+    await expect(tryLoad(net,201,netReady)).resolves.toBeDefined();
+    expect(await value<number>("SELECT count(*)::int AS value FROM kq_storage_lots WHERE user_id=$1", [owner])).toBe(2);
+    if (process.env.KQ_MIXED_DRYER_EVIDENCE) {
+      writeFileSync(process.env.KQ_MIXED_DRYER_EVIDENCE, JSON.stringify({
+        netCycle, rackCycle, savedNet, savedRack, netReceipt, rackReceipt, airTrial,
+        afterAbsence: iso(rackReady),
+      }, null, 2));
+    }
+  } finally {
+    await bench.close();
+    rmSync(dir, {recursive:true,force:true});
+  }
 }, 30_000);

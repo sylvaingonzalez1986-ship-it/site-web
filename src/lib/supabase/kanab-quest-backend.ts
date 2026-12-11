@@ -1,5 +1,6 @@
 import { isKqDryingMethod, type KqDryingMethod } from "../kq-drying-method";
 import "server-only";
+import { readKqDryerJournals } from "./kq-drying-live-backend";
 import { kqLivingIncidentsEnabled } from "@/lib/kanab-quest-incident-release";
 import { createHash } from "node:crypto";
 import { publicKqIncidentRun, kqDay } from "@/lib/kanab-quest-incident-run";
@@ -2713,6 +2714,7 @@ export async function playKqPlayerCard(
     const message = result.error.message || "Utilisation de carte impossible.";
     if (message.includes("kq_cycle_waiting")) throw new Error("La fenêtre de ce rendez-vous est terminée.");
     if (message.includes("kq_cycle_drying")) throw new Error("Ce lot est encore au séchoir.");
+    if (message.includes("kq_dryer_spoilage_invalid")) throw new Error("Le bilan du séchoir a changé. Actualise le lot avant de terminer.");
     if (message.includes("kq_stale_run")) throw new Error("La culture a évolué. Recharge la partie.");
     if (message.includes("kq_card_copy_unavailable")) throw new Error("Aucune copie physique disponible.");
     if (message.includes("kq_card_already_played")) throw new Error("Cette carte a déjà été jouée à cette étape.");
@@ -2738,11 +2740,11 @@ export type KqRunAction = "roll" | "resolve" | "advance" | "redraw" | "heritage"
 export function applyKqRunAction(
   state: KqGameState,
   action: KqRunAction,
-  options?: { handIndex?: number; reserveIndex?: number; warehouseSecurity?: KqWarehouseSecurityDecision },
+  options?: { handIndex?: number; reserveIndex?: number; warehouseSecurity?: KqWarehouseSecurityDecision; dryingExposure?: number },
 ) {
   const nextState = action === "roll" ? rollKqDice(state)
     : action === "resolve" ? resolveKqStage(state, options?.warehouseSecurity)
-      : action === "advance" ? advanceKqStage(state)
+      : action === "advance" ? advanceKqStage(state,options?.dryingExposure)
         : action === "redraw" ? redrawKqHand(state)
           : action === "heritage" ? activateKqHeritage(state)
             : swapKqHeritageHandCard(state, Number(options?.handIndex), Number(options?.reserveIndex));
@@ -2811,7 +2813,11 @@ export async function applyKqPlayerRunAction(
     ? state.cultureCycle ? assessKqCycleOpeningConditions(state)
       : irrigation ? assessKqIrrigation(state, irrigation) : state
     : state;
-  const nextState = recordKqCultureCycleAction(state, applyKqRunAction(assessed, action, { ...options, warehouseSecurity }), action, now);
+  const dryingExposure = action === "advance" && state.stageIndex === 5 && state.phase === "resolved"
+    && !state.campaign && state.cultureCycle?.dryingAir
+    ? (await readKqDryerJournals(ownerId,[runId])).get(runId)?.projectedExposure
+    : undefined;
+  const nextState = recordKqCultureCycleAction(state, applyKqRunAction(assessed, action, { ...options, warehouseSecurity,dryingExposure }), action, now);
   if (action === "resolve" && nextState.incidentSimulation) {
     const zone = state.warehouse?.zoneId;
     const before = zone ? state.warehousePreparations?.[zone]?.assessedNutritionAt : undefined;

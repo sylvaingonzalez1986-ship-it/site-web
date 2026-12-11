@@ -463,3 +463,13 @@ button.storageCompactRow:focus-visible { outline: 2px solid #08786b; outline-off
 
 .trialWetWarning { display:flex; flex-wrap:wrap; gap:.2rem .55rem; margin:.38rem 0 0;
   padding:.25rem .4rem; border-inline-start:3px dashed #674277; color:#4e345c; background:#e9dfed; font-size:.84rem; }
+
+.dryerRoomForecast { border-block: 1px solid #8b9987; padding: .5rem .3rem .6rem; color: #233b33; }
+.dryerRoomForecast .humidityPlot { max-width: none; margin: 0 0 .45rem; }
+.dryerRoomForecast p { margin: .25rem 0; font-size: .88rem; }
+.dryerRoomForecast > small { display: block; font-size: .78rem; }
+@media (min-width: 1100px) {
+  .dryerRoomForecast { display: grid; grid-template-columns: minmax(0, 23rem) minmax(0, 22rem); gap: .35rem 1.15rem; }
+  .dryerRoomForecast .humidityPlot { grid-row: span 2; margin: 0; }
+  .dryerRoomForecast p { align-self: end; }
+}

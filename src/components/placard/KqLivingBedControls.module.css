@@ -170,3 +170,13 @@
 .aquariumTools button[aria-pressed=true] { background:#165347; color:#fff6dd; }
 .aquarium figcaption { margin:.4rem .1rem .15rem; font-size:.875rem; line-height:1.35; }
 .aquarium figcaption span { display:block; }
+
+.draftBed{color:#203d29;background:#ece0bf;border:1px solid #726143;border-radius:4px;margin:.6rem 0;padding:.45rem .6rem}
+.draftBed figcaption{flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.3rem;display:flex}
+.draftBed svg{width:100%;max-height:172px;display:block}
+.draftBed ul{flex-wrap:wrap;gap:.25rem .75rem;margin:.25rem 0 0;padding:0;list-style:none;display:flex}
+.draftBed li{align-items:center;gap:.25rem;font-size:.8rem;display:flex}
+.draftBed li i{border:1px solid #473926;border-radius:50%;flex:none;width:9px;height:9px}
+.mixGrain{animation:.35s ease-out both kqMixFall}
+@keyframes kqMixFall{from{transform:translateY(-42px);opacity:0}to{transform:translateY(0);opacity:1}}
+@media (prefers-reduced-motion: reduce){.mixGrain{animation:none}}

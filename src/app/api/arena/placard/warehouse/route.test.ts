@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
-  session: vi.fn(), enabled: vi.fn(), rate: vi.fn(), logRateLimit: vi.fn(), snapshot: vi.fn(), room: vi.fn(), observe: vi.fn(), save: vi.fn(), quote: vi.fn(), remove: vi.fn(),
+  session: vi.fn(), enabled: vi.fn(), rate: vi.fn(), logRateLimit: vi.fn(), snapshot: vi.fn(), room: vi.fn(), lotBed: vi.fn(), observe: vi.fn(), save: vi.fn(), quote: vi.fn(), remove: vi.fn(),
 }));
 vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend: mocks.session }));
 vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqGameRequestEnabled: mocks.enabled }));
 vi.mock("@/lib/security-rate-limit", () => ({ getRequestIp: () => "test", hitRateLimit: mocks.rate, logRateLimitRejection: mocks.logRateLimit }));
 vi.mock("@/lib/supabase/kanab-quest-warehouse-backend", () => ({
-  getKqWarehouseSnapshot: mocks.snapshot, readKqPostHarvestRoom: mocks.room, observeKqWarehouseRoom: mocks.observe, saveKqWarehouseLayout: mocks.save,
+  getKqWarehouseSnapshot: mocks.snapshot, readKqPostHarvestRoom: mocks.room, readKqWarehouseLotBed: mocks.lotBed, observeKqWarehouseRoom: mocks.observe, saveKqWarehouseLayout: mocks.save,
   quoteKqWarehouseZoneRemoval: mocks.quote, removeKqWarehouseCultureZone: mocks.remove,
   KqWarehouseError: class extends Error {
     constructor(message: string, public status = 400, public requiresPlanReload = false) { super(message); }
@@ -29,6 +29,21 @@ beforeEach(() => {
 const getRequest = () => new Request("http://localhost/api/arena/placard/warehouse");
 
 describe("warehouse API access", () => {
+  it("finds the sold lot's bed for the signed-in player without settling or writing", async () => {
+    const flower = "44444444-4444-4444-8444-444444444444";
+    const open = () => GET(new Request(`https://example.test/api/arena/placard/warehouse?layout=lot-origin&flower=${flower}&userId=other`));
+    mocks.lotBed.mockResolvedValue("est");
+    const response = await open();
+    expect(await response.json()).toEqual({ zoneId: "est" });
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(mocks.lotBed).toHaveBeenCalledWith("authenticated-owner", flower);
+    expect(mocks.snapshot).not.toHaveBeenCalled();
+    expect(mocks.save).not.toHaveBeenCalled();
+    mocks.session.mockResolvedValue(null);
+    expect((await open()).status).toBe(401);
+    expect(mocks.lotBed).toHaveBeenCalledTimes(1);
+  });
+
   it("observes only the session owner's saved room without opening the management flow", async () => {
     mocks.observe.mockResolvedValue({ revision: 9 });
     const open = () => GET(new Request("https://example.test/api/arena/placard/warehouse?layout=observation&userId=other"));

@@ -1,3 +1,4 @@
+import { getKqDryerExposureSpoilage, isKqDryerExposure } from "./kq-drying-live-loss";
 import { getKqDryerSpoilage } from "./kq-dryer-airflow";
 import { applyKqDryingAromaLoss } from "./kq-drying-method";
 import { closeKqIncidentsAtHarvest } from "./kanab-quest-incidents";
@@ -1473,14 +1474,15 @@ export function resolveKqStage(state: KqGameState, warehouseSecurity?: KqWarehou
   return (state.rulesVersion === 3 ? care?.vitality === 0 : getKqUnrescuedZeroSuccessStageCount(resolved) >= 2) ? endKqDeadCulture(resolved) : resolved;
 }
 
-export function advanceKqStage(state: KqGameState): KqGameState {
+export function advanceKqStage(state: KqGameState, dryingExposure?: number): KqGameState {
   if (state.phase !== "resolved") return state;
   if (state.rulesVersion === 3 ? state.care?.vitality === 0 : getKqUnrescuedZeroSuccessStageCount(state) >= 2) return endKqDeadCulture(state);
   if (state.stageIndex >= KQ_STAGES.length - 1) {
     const projection = getKqRunProjection(state);
     const { equipmentQualityBonus, projectedQuality: quality, harvestGrams } = projection;
     const dryingAir = state.cultureCycle?.dryingAir;
-    const { usableGrams, spoiledGrams } = dryingAir ? getKqDryerSpoilage(harvestGrams, dryingAir)
+    const { usableGrams, spoiledGrams } = dryingAir
+      ? isKqDryerExposure(dryingExposure) ? getKqDryerExposureSpoilage(harvestGrams, dryingExposure) : getKqDryerSpoilage(harvestGrams,dryingAir)
       : { usableGrams: harvestGrams, spoiledGrams: 0 };
     const equipmentNotice = equipmentQualityBonus > 0 || (state.equipment?.quantityPercent ?? 0) > 0
       ? `Matériel durable : +${equipmentQualityBonus} Qualité · récolte estimée ${harvestGrams.toLocaleString("fr-FR")} g.`

@@ -12,6 +12,7 @@ import mixStyles from "./KqLivingBedControls.module.css";
 import {KqContextCourse} from "./KqContextCourse";
 import {KQ_SUBSTRATE_COURSE,KQ_SUBSTRATE_SOURCES} from "@/lib/kq-substrate-course";
 import {KqBedAquarium} from "./KqBedAquarium";
+import {KqBedDraft} from "./KqBedDraft";
 import {KqBedHabitatPanel} from "./KqBedHabitatPanel";
 import {KqBedMulchPanel} from "./KqBedMulchPanel";
 import {KQ_MULCH_LABELS} from "@/lib/kq-bed-mulch";
@@ -149,6 +150,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
    {offer?.command.action==="bed-fill"&&confirmation}
    {cost>view.cashCents&&<p>Ta trésorerie ne couvre pas le remplissage.</p>}
    {capacity&&composition&&<details data-bed-mix-form><summary>Composer mon mélange</summary>
+    <KqBedDraft dosage={dosage} area={zone.area} capacity={capacity.capacityMlPerM2} baseMl={composition.baseMl} biocharMlPerGram={capacity.biocharMlPerGram} valid={composition.valid}/>
     <div className={mixStyles.capacity}>
      <p><strong>Capacité : {litres(volume)} au total</strong>{zone.area>1&&` · ${litres(capacity.capacityMlPerM2)}/m²`}</p>
      <p role="status" aria-atomic="true">{litres(Math.max(0,composition.baseMl)*zone.area)} de terreau + {litres(composition.componentsMl*zone.area)} d’autres composants</p>

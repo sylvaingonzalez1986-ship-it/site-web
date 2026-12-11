@@ -102,10 +102,11 @@ export function KqHarvestMoment({ state, flowers, runId, artwork, fresh, onConti
         {dryingMethod.code === "rack-wet-trim" ? " Trim déjà fait." : ""}
       </p>}
       {alive && !campaign && state.cultureCycle?.dryingAir?.humidity && <p data-harvest-drying-rh>
-        Humidité de l’air simulée · Pic {state.cultureCycle.dryingAir.humidity.peak} % · Fin {state.cultureCycle.dryingAir.humidity.end} %
+        Prévision au chargement · Humidité de l’air · Pic {state.cultureCycle.dryingAir.humidity.peak} % · Fin {state.cultureCycle.dryingAir.humidity.end} %
       </p>}
-      {alive && !campaign && !!state.cultureCycle?.spoiledDryGrams && <p data-harvest-spoilage>
-        <strong>−{number(state.cultureCycle.spoiledDryGrams)} g au Séchoir</strong> · L’air a stagné autour d’une partie du lot. Les fleurs abîmées sont déjà retirées du total.
+      {alive && !campaign && state.cultureCycle?.spoiledDryGrams !== undefined && <p data-harvest-spoilage>
+        <strong>{state.cultureCycle.spoiledDryGrams ? `−${number(state.cultureCycle.spoiledDryGrams)} g au Séchoir` : "Aucune perte au Séchoir"}</strong>
+        {!!state.cultureCycle.spoiledDryGrams && " · Ces pertes sont déjà retirées du total."}
       </p>}
       {recordedLoss && <p data-harvest-recorded-loss><strong>−{number(-recordedLoss.grams)} g</strong> · Pertes de culture déjà déduites. Elles ne viennent pas du Stockage.</p>}
       {alive && !campaign && (result.potentialGrams !== null || soloAdjustments.length > 0) && <details className={styles.yieldDetails}>

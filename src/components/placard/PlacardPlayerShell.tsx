@@ -13,6 +13,8 @@ import { KqTourReturn, useKqTourReturnSeen } from "./KqTourReturn";
 import { getKqTourReturn } from "@/lib/kanab-quest-tour-return";
 import type { KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
 import { KqBetaBanner } from "./KqBetaBanner";
+import { KqBuildingTutorial } from "./KqBuildingTutorial";
+import { tutorialForLocation } from "@/lib/kq-building-tutorial";
 import { KqPlacardLobby } from "./KqPlacardLobby";
 import type { PlacardNavKey } from "./KqPlacardNavigation";
 import { useKqWorldResume } from "./useKqWorldResume";
@@ -588,9 +590,11 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     destination={{ view: collectionOpen ? "collection" : view, section: view === "school" ? schoolSection : view === "workshop" ? warehouseSection : view === "market" ? marketSection : guideSection, pole: view === "treasury" ? "bank" : undefined }}
     onNavigate={guideNavigate} onActiveChange={updateGuideActive} />;
   const showTourReturn = !panelOpen && !guideShown && !isTutorial && !!draftOwnerId && !!tourReturn && tourReturn.at > seenAt;
+  const buildingLesson = supportOpen ? null : tutorialForLocation({ view, room, warehouse: warehouseSection, school: schoolSection, harvest: harvestSection });
   const content = <>
       {navigationFeedback}
       <div ref={panelRef} className={`${styles.content} ${styles.worldPanel}`} id="placard-content" hidden={!panelOpen} data-village-activity-panel={panelOpen || undefined} data-producer-support-panel={supportOpen || undefined} data-warehouse-activity-panel={view === "workshop" && !room && !supportOpen || undefined}>
+        {buildingLesson && panelOpen && <KqBuildingTutorial key={`building-guide:${buildingLesson}`} lesson={buildingLesson} room={!!room} onNavigate={openWorldHref} />}
         {supportOpen ? <>
           <header className={styles.sectionHeader}>
             <button type="button" onClick={closeWorldActivity}><ArrowLeft size={18} aria-hidden="true" />Retour au Quartier</button>

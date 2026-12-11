@@ -10,6 +10,10 @@ vi.mock("./kanab-quest-culture-cycle-backend", () => ({
 vi.mock("./kanab-quest-staff-backend", () => ({ settleKqStaffIfAvailable: vi.fn().mockResolvedValue(undefined) }));
 import { applyKqPlayerRunAction, applyKqRunAction, buildKqLaunchReadiness, buildKqNotebookRewardPreview, countKqInventoryCopies, getKqRandomTrainingBotCode, isKqFinalArtworkUrl, mapKqCardBurnResult, mapKqChallengeClaimKeys, mapKqPlayerCoreSnapshot, mapKqSeasonRolloverPreview, mapKqStartRunResult, prepareKqCardPlay, startKqPlayerRun } from "@/lib/supabase/kanab-quest-backend";
 import { KQ_ACTIVE_CARDS, startKqGame, type KqGameState } from "@/lib/kanab-quest-game";
+import { projectKqDryingClimate } from "../kanab-quest-drying-climate";
+import { createKqCultureCycle } from "../kanab-quest-culture-cycle";
+import { getKqBuddieCultivationProfile } from "../kanab-quest-buddie-cultivation";
+
 import { KQ_EQUIPMENT_CATALOG } from "@/lib/kanab-quest-equipment";
 import { KQ_HERITAGE_EFFECTS } from "@/lib/kanab-quest-heritage";
 import { getKqLaunchDossier, KQ_LAUNCH_ODDS_VERSION } from "@/lib/kanab-quest-launch-approvals";
@@ -544,6 +548,44 @@ describe("ten-card hands through server run actions", () => {
     expect(result.state.handCodes).toHaveLength(10);
     expect(result.state.usedCards).toEqual(state.usedCards);
     expect(result.state.deckCodes).toEqual(state.deckCodes);
+  });
+
+  it("settles a drying lot with the server journal and returns the same saved receipt on retry", async () => {
+    const base=initial();
+    const harvestedAt="2026-10-12T08:00:00Z", dryingReadyAt="2026-10-12T12:00:00Z";
+    const cycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile(base.varietyCode),
+      businessStartedAt:"2026-10-01T00:00:00Z",plantedAt:Date.parse("2026-10-01T01:00:00Z")});
+    const air={version:1 as const,cells:2,stillCells:2,spoilagePermille:200};
+    let grown=base;
+    for(let i=0;i<6;i++) {
+      grown=applyKqRunAction({...grown,phase:"rolled",dice:[6,6,6]},"resolve");
+      if(i<5) grown=applyKqRunAction(grown,"advance");
+    }
+    const state:KqGameState={...grown,cultureCycle:{...cycle,harvestedAt,dryingReadyAt,
+      dryingClimate:projectKqDryingClimate({airflow:true,heat:false,dehumidify:false},{estimatedDryGrams:250,capacityGrams:1000,roomM3:250}),
+      dryingMethod:{version:1,code:"net-dry-trim",preparationMinutes:0,dryingMinutes:240,aromaLoss:2,reservedGrams:250,activeWh:200},dryingAir:air}};
+    const flowerId="dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    let recorded:KqGameState|null=null;
+    database.from.mockImplementation((table:string) => table==="kq_flowers" ? ({
+      select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),
+      in:vi.fn().mockResolvedValue({data:[{id:flowerId,run_id:runId,status:"available",created_at:updatedAt}],error:null}),
+    }) : ({
+      select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),
+      maybeSingle:vi.fn().mockImplementation(async()=>({data:{state:recorded??state,status:recorded?"completed":"active",updated_at:updatedAt},error:null})),
+    }));
+    database.rpc.mockImplementation(async (name:string,args:{p_next_state:KqGameState}) => {
+      if(name==="rpc_kq_dryer_journal_batch") return {data:[{runId,incurredExposure:100000000,projectedExposure:100000000,profile:air,changes:1}],error:null};
+      if(name==="rpc_kq_update_run_state"){recorded=args.p_next_state;return{data:{state:recorded,flower:{id:flowerId,status:"available",created_at:updatedAt}},error:null}}
+      return {data:{serverNow:updatedAt,businessStartedAt:null,pending:[]},error:null};
+    });
+    const first=await applyKqPlayerRunAction(owner,runId,"advance");
+    const frozen=applyKqRunAction(state,"advance");
+    expect(first.state.harvestGrams).toBeGreaterThan(frozen.harvestGrams!);
+    expect(first.state.cultureCycle?.spoiledDryGrams).toBeLessThan(frozen.cultureCycle!.spoiledDryGrams!);
+    const second=await applyKqPlayerRunAction(owner,runId,"advance");
+    expect(second).toMatchObject({state:first.state,persistedFlower:first.persistedFlower,replayed:true});
+    expect(database.rpc.mock.calls.filter(([name])=>name==="rpc_kq_update_run_state")).toHaveLength(1);
+    expect(database.rpc).toHaveBeenCalledWith("rpc_kq_dryer_journal_batch",{p_user_id:owner,p_run_ids:[runId]});
   });
 
   it("sends index nine Heritage swaps with the same physical hand and reserve sizes", async () => {

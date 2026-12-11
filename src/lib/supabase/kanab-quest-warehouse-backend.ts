@@ -1,3 +1,8 @@
+import { readKqDryerJournals } from "./kq-drying-live-backend";
+import { getKqRunProjection } from "../kanab-quest-game";
+import { encodeKqSave, parseKqGameSave } from "../kanab-quest-persistence";
+import { getKqDryerExposureSpoilage, type KqDryingLiveLoss } from "../kq-drying-live-loss";
+import { getKqSoldLotBed } from "@/lib/kq-warehouse-bed-destination";
 import { getKqPostHarvestRoomView, type KqPostHarvestRoomKind } from "../kanab-quest-post-harvest-room";
 import { getKqWarehouseAirCoverage } from "../kanab-quest-warehouse-air";
 import { getKqWarehouseStationCoverage, isKqWarehouseStationCode } from "../kanab-quest-warehouse-stations";
@@ -59,6 +64,7 @@ export type KqWarehouseActiveRun = {
   roomTreatment?: KqRoomIncidentTreatment;
   powerOutage?: boolean;
   cultureCycle?: KqCultureCycle;
+  dryingLoss?: KqDryingLiveLoss;
 };
 export type KqWarehouseCompletedRun = {
   runId: string; zoneId: string; buddieCode: string; flowerId: string | null; completedAt: string;
@@ -317,12 +323,36 @@ async function withRoomObservations<T extends { state: KqWarehouseState; activeR
       .eq("user_id", userId).eq("status", "active").in("id", ids);
     if (error || !data) return snapshot;
     const rows = new Map(data.map(row => [row.id, row]));
+    const projectedLoss = new Map<string,KqDryingLiveLoss>();
+    const tracked = snapshot.activeRuns.filter(run=>!run.campaignId && run.stageIndex===5 && rows.get(run.runId)?.stage===5).map(run=>run.runId);
+    if (tracked.length) {
+      // This optional enrichment must not hide a playable room when a read
+      // fails. Never substitute reserved capacity for projected harvest.
+      try {
+        const journal = await readKqDryerJournals(userId,tracked);
+        if (journal.size) {
+          const saved = await createSupabaseServiceClient().from("kq_runs").select("id,state")
+            .eq("user_id",userId).eq("status","active").in("id",[...journal.keys()]);
+          if (!saved.error) for (const row of saved.data ?? []) {
+            const state = parseKqGameSave(encodeKqSave(row.state));
+            const j = journal.get(row.id);
+            if (!j || state?.stageIndex !== 5 || state.campaign || state.phase === "complete") continue;
+            const gross = getKqRunProjection(state).harvestGrams;
+            projectedLoss.set(row.id, {
+              incurredGrams:getKqDryerExposureSpoilage(gross,j.incurredExposure).spoiledGrams,
+              projectedGrams:getKqDryerExposureSpoilage(gross,j.projectedExposure).spoiledGrams,
+              changes:j.changes,endHumidity:j.profile.humidity?.end,
+            });
+          }
+        }
+      } catch { /* The clock and lot presentation remain available. */ }
+    }
     return { ...snapshot, activeRuns: snapshot.activeRuns.map(run => {
       const row = rows.get(run.leaderRunId ?? run.runId);
       if (!row || row.stage !== run.stageIndex || row.phase !== run.phase) return run;
       const zone = snapshot.state.zones.find(item => item.id === run.zoneId);
       const roomTreatment = zone && !run.campaignId && run.stageIndex < 5 ? getKqRoomIncidentTreatment(row.incidents, zone) : undefined;
-      return { ...run, ...(roomTreatment ? { roomTreatment } : {}), ...(isKqCareState(row.care) ? { roomCare: getKqRoomCare(run.stageIndex, row.care, run.zoneId) } : {}),
+      return { ...run, ...(projectedLoss.has(run.runId) ? { dryingLoss: projectedLoss.get(run.runId) } : {}), ...(roomTreatment ? { roomTreatment } : {}), ...(isKqCareState(row.care) ? { roomCare: getKqRoomCare(run.stageIndex, row.care, run.zoneId) } : {}),
         ...(typeof row.outage === "boolean" ? { powerOutage: row.outage } : {}),
         ...(isKqCultureCycle(row.cycle) ? { cultureCycle: row.cycle } : {}) };
     }) };
@@ -358,6 +388,12 @@ async function withTcoPosition(userId: string, snapshot: KqWarehouseSnapshot): P
   const point = position.data as KqTcoPosition | null;
   return !position.error && point && Number.isInteger(point.x) && Number.isInteger(point.y) && Number.isInteger(point.version)
     ? { ...snapshot, tcoPosition: point } : snapshot;
+}
+
+/** Resolve only the saved, owned origin; never run warehouse settlement for a receipt link. */
+export async function readKqWarehouseLotBed(userId: string, flowerId: string): Promise<string | null> {
+  assertUuid(flowerId);
+  return getKqSoldLotBed(flowerId, await readStoredSnapshot(userId));
 }
 
 export async function getKqWarehouseSnapshot(userId: string, options?: { preserveLayout?: boolean; cultureDetails?: boolean }): Promise<KqWarehouseSnapshot> {
@@ -402,12 +438,16 @@ export async function saveKqWarehouseLayout(input: {
   const forecast = await salesForecast(input.userId);
   const request = { state: candidate, expectedRevision: input.expectedRevision, expectedCostCents: input.expectedCostCents };
   const supabase = createSupabaseServiceClient();
+  const includeDryingLoss = (snapshot: KqWarehouseSnapshot) =>
+    snapshot.activeRuns?.some(run=>run.stageIndex===5 && !run.campaignId)
+      ? withRoomObservations(input.userId,{...snapshot,serverNow:new Date().toISOString()})
+      : snapshot;
   const replay = async (): Promise<KqWarehouseSnapshot | null> => {
     const result = await supabase.rpc("rpc_kq_warehouse_receipt", {
       p_user_id: input.userId, p_request_key: input.requestKey, p_request: request,
     });
     if (result.error) databaseError(result.error.message);
-    return result.data ? withSales(publicSnapshot(storedSnapshot(result)), forecast) : null;
+    return result.data ? includeDryingLoss(withSales(publicSnapshot(storedSnapshot(result)), forecast)) : null;
   };
   const receipt = await replay();
   if (receipt) return receipt;
@@ -527,7 +567,7 @@ export async function saveKqWarehouseLayout(input: {
     if (!next?.available) databaseError("staff_production_capacity");
     if (next.cycleCostCents > productionStaff.state!.production!.settings.maxDailyCostCents) databaseError("staff_production_budget");
   }
-  return withTcoPosition(input.userId, withSales(publicSnapshot(storedSnapshot(await supabase.rpc(productionStaff ? "rpc_kq_warehouse_save_production_equipment" : condition ? "rpc_kq_warehouse_save_condition" : "rpc_kq_warehouse_save", {
+  const committed = await withTcoPosition(input.userId, withSales(publicSnapshot(storedSnapshot(await supabase.rpc(productionStaff ? "rpc_kq_warehouse_save_production_equipment" : condition ? "rpc_kq_warehouse_save_condition" : "rpc_kq_warehouse_save", {
     p_user_id: input.userId, p_request_key: input.requestKey, p_request: request,
     p_expected_revision: input.expectedRevision, p_previous_state: current.state,
     p_next_state: quote.nextState, p_cost_cents: quote.totalCostCents,
@@ -535,6 +575,7 @@ export async function saveKqWarehouseLayout(input: {
     ...(productionStaff ? { p_expected_staff_revision: productionStaff.revision,
       p_settled_at: productionStaff.state!.production!.advancedAt } : {}),
   }))), forecast));
+  return includeDryingLoss(committed);
 }
 
 /** New games always use the warehouse; an active historical game can finish unchanged. */

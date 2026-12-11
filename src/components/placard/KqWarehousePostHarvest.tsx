@@ -22,6 +22,7 @@ import { getKqDryerHeatCoveragePermille } from "@/lib/kq-dryer-heat";
 import { getKqDryerAppliance, getKqDryerAppliances } from "@/lib/kq-dryer-appliances";
 import { KqDryerDisclosureHeading } from "./KqDryerDisclosureHeading";
 import { KqDryerMachineThumbnail } from "./KqDryerMachineDrawing";
+import type { KqDryerRoomForecast } from "@/lib/kq-dryer-room-forecast";
 import type { KqDryerCell } from "@/lib/kq-dryer-plan-placement";
 import { KqDryerAirPlan, type KqDryerMoveConfirmation } from "./KqDryerAirPlan";
 import styles from "./KqWarehousePostHarvest.module.css";
@@ -48,6 +49,7 @@ type Props = {
   onSetStorageClimate?: (code: string | null) => void;
   beforeConfiguration?: ReactNode;
   afterOverview?: ReactNode;
+  roomForecast?: KqDryerRoomForecast;
   roomControls?: boolean;
   view?: "room" | "shop" | "all";
 };
@@ -127,7 +129,7 @@ function StorageClimateFold({ fold, installed, children }: { fold: boolean; inst
   </details> : <>{children}</>;
 }
 
-export function KqWarehousePostHarvest({ kind, state, installedState = state, billing, storageFreeUnits, storage, onOpenStorageLot, storagePlanView, locateStorageCell, disabled, onPlaceDevice, onEditZone, onUpgradeZone, onSetStorageClimate, onSetDryingClimate, onExpandDryer, onMoveDryerObject, dryerMoveConfirmation, dryerClimateConfirmation, beforeConfiguration, afterOverview, roomControls = false, view = "all" }: Props) {
+export function KqWarehousePostHarvest({ kind, state, installedState = state, billing, storageFreeUnits, storage, onOpenStorageLot, storagePlanView, locateStorageCell, disabled, onPlaceDevice, onEditZone, onUpgradeZone, onSetStorageClimate, onSetDryingClimate, onExpandDryer, onMoveDryerObject, dryerMoveConfirmation, dryerClimateConfirmation, beforeConfiguration, afterOverview, roomForecast, roomControls = false, view = "all" }: Props) {
   const [pickedMethod, setPickedMethod] = useState<KqDryingMethod>();
   const [pickedGrams, setPickedGrams] = useState<number>();
   const drying = kind === "drying";
@@ -190,7 +192,7 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
         <div className={styles.dryerWorkArea}>
           <div className={styles.dryerScene}>
             <KqDryerAirPlan state={state} installedState={installedState} disabled={disabled} onMove={onMoveDryerObject} confirmation={dryerMoveConfirmation}
-              trial={trial} onTrialMethod={setPickedMethod} onTrialGrams={setPickedGrams} />
+              roomForecast={roomForecast} trial={trial} onTrialMethod={setPickedMethod} onTrialGrams={setPickedGrams} />
           </div>
           <section className={styles.dryerConsole} aria-label="Capacité et réglages du séchoir" data-dryer-console>
             {roomStats}

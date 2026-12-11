@@ -1,7 +1,7 @@
 import { KQ_DRYER_RH_TARGET, KQ_DRYER_RH_STAGES, type KqDryerHumidity } from "@/lib/kq-dryer-humidity";
 import styles from "./KqWarehousePostHarvest.module.css";
 
-export function KqDryerHumidityPlot({ humidity: { start, peak, mid, end }, stagnant }: { humidity: KqDryerHumidity; stagnant?: KqDryerHumidity }) {
+export function KqDryerHumidityPlot({ humidity: { start, peak, mid, end }, stagnant, title = "Humidité de l’air" }: { humidity: KqDryerHumidity; stagnant?: KqDryerHumidity; title?: string }) {
   const min = KQ_DRYER_RH_TARGET.min;
   const max = KQ_DRYER_RH_TARGET.max;
   const y = (rh: number) => 105 - (rh - 35) * 1.55;
@@ -9,7 +9,7 @@ export function KqDryerHumidityPlot({ humidity: { start, peak, mid, end }, stagn
   const x = (stage: keyof typeof KQ_DRYER_RH_STAGES) => 14 + KQ_DRYER_RH_STAGES[stage] * 252;
   const range = `${KQ_DRYER_RH_TARGET.min}–${KQ_DRYER_RH_TARGET.max} %`;
   return <figure className={styles.humidityPlot} data-dryer-humidity>
-    <figcaption><strong>Humidité de l’air</strong><small>Prévision · cible {range}</small></figcaption>
+    <figcaption><strong>{title}</strong><small>Prévision · cible {range}</small></figcaption>
     <svg viewBox="0 0 280 112" role="img"
       aria-label={`Départ ${start} %, pic en début de séchage ${peak} %, milieu ${mid} %, fin ${end} %. Cible ${range}.${stagnant ? ` Dans les cases mal brassées, fin ${stagnant.end} %.` : ""}`}>
       <rect x="14" width="252" y={y(max)} height={y(min) - y(max)} rx="3" fill="#b9d1aa" />

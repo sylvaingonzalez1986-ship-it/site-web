@@ -8,6 +8,7 @@ import { getKqWarehouseProductArtwork } from "@/lib/kanab-quest-warehouse-produc
 import { getKqPostHarvestDimensions, type KqWarehouseServiceZone, type KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { createKqDryerPlanProjection, previewKqPostHarvestObjectMove, type KqDryerCell } from "@/lib/kq-dryer-plan-placement";
 import { KqDryerDisclosureHeading } from "./KqDryerDisclosureHeading";
+import type { KqDryerRoomForecast } from "@/lib/kq-dryer-room-forecast";
 import { KqDryerHumidityPlot } from "./KqDryerHumidityPlot";
 import { KQ_DRYER_RH_TARGET } from "@/lib/kq-dryer-humidity";
 import { KQ_DRYER_AMBIENT_C } from "@/lib/kanab-quest-drying-climate";
@@ -27,7 +28,7 @@ export type KqDryerMoveConfirmation = {
   onSave: () => void; onCancel: () => void; pending: boolean; disabled: boolean; uncertain: boolean; error?: string;
 };
 
-export function KqDryerAirPlan({ state, installedState = state, kind = "drying", disabled, onMove, confirmation, storage, onOpenStorageLot, storagePlanView, locateStorageCell, trial, onTrialMethod, onTrialGrams }: {
+export function KqDryerAirPlan({ state, installedState = state, kind = "drying", disabled, onMove, confirmation, storage, onOpenStorageLot, storagePlanView, locateStorageCell, trial, onTrialMethod, onTrialGrams, roomForecast }: {
   state: KqWarehouseState; installedState?: KqWarehouseState; kind?: "drying" | "storage"; disabled: boolean; onMove?: (id: string, cell: KqDryerCell) => boolean;
   confirmation?: KqDryerMoveConfirmation;
   storage?: KqStorageSnapshot | null;
@@ -37,6 +38,7 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
   trial?: { method: KqDryingMethod; methods: KqDryingMethod[]; grams: number; capacity: number };
   onTrialMethod?: (method: KqDryingMethod) => void;
   onTrialGrams?: (grams: number) => void;
+  roomForecast?: KqDryerRoomForecast;
 }) {
   const titleId = useId();
   const patternId = useId();
@@ -183,8 +185,13 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
     setPickedObject(zone.id); setMessage("");
     setTarget({ x: Math.max(0, Math.min(columns - zone.width, cursor.x + delta.x)), y: Math.max(0, Math.min(rows - zone.height, cursor.y + delta.y)) });
   }
-  const footer = !fittings.length ? "Aucun équipement installé" : kind === "storage" ? `${fittings.length} poste${fittings.length === 1 ? "" : "s"} de stockage` : !estimate ? "Brassage non évalué" : estimate.stillCells > 0
-    ? `${estimate.stillCells} ${estimate.stillCells === 1 ? "case mal brassée" : "cases mal brassées"}` : "Supports bien brassés";
+  const shared = kind === "drying" && roomForecast?.status === "forecast" ? roomForecast : undefined;
+  const shownCells = shared ? cells : cells.filter(cell => cell.method === method);
+  const stillCount = shownCells.filter(cell => cell.still).length;
+  const stillSupports = new Set(shownCells.filter(cell => cell.still).map(cell => cell.zoneId)).size;
+  const footer = !fittings.length ? "Aucun équipement installé" : kind === "storage" ? `${fittings.length} poste${fittings.length === 1 ? "" : "s"} de stockage` : !shownCells.length ? "Brassage non évalué" : stillCount > 0
+    ? shared ? `${stillSupports} ${stillSupports === 1 ? "support mal brassé" : "supports mal brassés"} · cases hachurées`
+      : `${stillCount} ${stillCount === 1 ? "case mal brassée" : "cases mal brassées"}` : "Supports bien brassés";
   return <section className={styles.dryerPlan} aria-labelledby={titleId} data-dryer-air-plan={kind === "drying" || undefined} data-storage-plan={kind === "storage" || undefined}>
     <h4 id={titleId}>{kind === "drying" ? "Plan du séchoir" : "Plan du stockage"}</h4>
     {kind === "storage" && !!onMove && <button type="button" className={styles.secondary} aria-pressed={moveMode}
@@ -221,7 +228,7 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
       {heat.map(cell => <polygon key={`heat-${cell.x}:${cell.y}`} data-dryer-heat-cell data-heat-preview={heatPreview || undefined}
         className={styles.dryerHeatStroke} fill={`url(#${heatPatternId})`} strokeWidth=".75" strokeDasharray={heatPreview ? "2 1.5" : undefined}
         points={cellShape(cell)} pointerEvents="none" />)}
-      {cells.filter(cell => cell.method === method).map(cell => <polygon key={`${cell.x}:${cell.y}`} data-dryer-cell={cell.still ? "still" : "moving"}
+      {shownCells.map(cell => <polygon key={`${cell.x}:${cell.y}`} data-dryer-cell={cell.still ? "still" : "moving"}
         points={cellShape(cell)} fill={cell.still ? `url(#${patternId})` : "none"} stroke={cell.still ? "#a2512c" : "#217092"} strokeWidth=".8" />)}
       {active && target && selectedZone && <g pointerEvents="none" className={preview ? styles.dryerAllowedDrop : styles.dryerBlockedDrop}>
         <polygon points={cellShape(target, selectedZone.width, selectedZone.height)} data-dryer-drop={preview ? "free" : "blocked"} strokeWidth="2" />
@@ -293,12 +300,12 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
           }} />;
       })}
     </div>
-    {settings && fittings.length > 0 && <dl className={styles.dryerConditions} aria-label="Conditions prévues pour le prochain lot">
+    {settings && fittings.length > 0 && <dl className={styles.dryerConditions} aria-label={shared ? "Réglage de température sur le plan" : "Conditions du lot d’essai"}>
       <div><dt>Temp. cible</dt><dd>{targetC} °C</dd></div>
-      {estimate?.humidity && <div><dt>Pic d’humidité estimé</dt><dd>{estimate.humidity.peak} %</dd></div>}
+      {!shared && estimate?.humidity && <div><dt>Pic d’humidité d’essai</dt><dd>{estimate.humidity.peak} %</dd></div>}
     </dl>}
     <div className={styles.dryerPlanKey}>
-      <strong data-dryer-air-status={estimate?.stillCells ? "still" : "checked"}>{footer}</strong>
+      <strong data-dryer-air-status={stillCount ? "still" : "checked"}>{footer}</strong>
       {heat.length > 0 && <span data-dryer-heat-summary className={styles.dryerHeatNote}>{heatPreview ? "Portée si allumé" : "Zone chauffée"} · {Math.round(heatedSupports/10)} % des supports</span>}
       {inspecting && !!storageView?.cells.length && <ul className={styles.storageStatusKey} aria-label="États des cases de stockage">
         {(Object.keys(KQ_STORAGE_CELL_STATUS_LABELS) as Array<keyof typeof KQ_STORAGE_CELL_STATUS_LABELS>)
@@ -329,6 +336,13 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
       </button>
       {!confirmation.uncertain && <button type="button" className={styles.secondary} disabled={confirmation.pending} onClick={() => { confirmation.onCancel(); focusObject(lastMoved); }}>Annuler</button>}
     </div>}
+    {shared && <section className={styles.dryerRoomForecast} aria-label="Prévision de la pièce" data-dryer-room-forecast>
+      <KqDryerHumidityPlot humidity={shared.humidity} title="Humidité de la pièce" />
+      <p><strong>{shared.lots} {shared.lots === 1 ? "lot manuel en séchage" : "lots manuels en séchage"}</strong>
+        {" · "}{shared.grams.toLocaleString("fr-FR")} g équiv. sec</p>
+      <small>Estimation à charge constante, selon les réglages enregistrés. Hors campagnes et personnel.</small>
+    </section>}
+    {kind === "drying" && roomForecast?.status === "unavailable" && <p data-dryer-room-unavailable>Prévision de la pièce indisponible pour ces lots.</p>}
     {estimate && trial && <details className={styles.dryerDetails} data-dryer-air-details>
       <KqDryerDisclosureHeading kind="air" title="Lot d’essai" value={`${trial.grams.toLocaleString("fr-FR")} g`} />
       <div className={styles.dryerTrialBench}>
