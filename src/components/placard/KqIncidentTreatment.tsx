@@ -46,6 +46,7 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
   });
   const stockOf = (code: string) => reserve ? getKqCareZoneStock(reserve, code, sector.zoneId) : 0;
   const items = KQ_CARE_PRODUCTS.filter(product => stockOf(product.code) > 0);
+  const unavailablePbi = kind === "pbi" ? KQ_CARE_PRODUCTS.filter(item => item.kind === kind && stockOf(item.code) === 0) : [];
   const sciaridCode = "CARE-STRATIOLAELAPS";
   const price = reserve?.prices[sciaridCode];
   const delivery = reserve?.deliveries?.[sciaridCode];
@@ -80,13 +81,13 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
     } finally { lock.current = false; setSending(false); }
   };
   return <section ref={panel} className={styles.incidentTreatment} aria-labelledby={id} data-incident-treatment>
-    <h4 id={id} tabIndex={-1} data-incident-treatment-title>Intervenir sur la culture</h4>
+    <h4 id={id} tabIndex={-1} data-incident-treatment-title>Choisir un soin</h4>
     {pending && !choice ? <p role="status">Soin en cours sur cette case. Le bilan dira s’il a agi.</p> : <>
       {!choice && <div className={styles.incidentTreatmentChoices}>
         {categories.map(({ kind: value, name, icon: Icon }) => <button key={value} data-incident-category={value} type="button" className={styles.qualityLink}
           aria-expanded={kind === value} aria-controls={kind === value ? id + "-products" : undefined} disabled={disabled || sending || !!order}
           onClick={() => { setKind(kind === value ? null : value); if (kind !== value && !reserve && !loading) onLoad(); }}>
-          <Icon size={18} aria-hidden="true" /><span>{name}{reserve ? <small>{items.filter(p => p.kind === value).length} en réserve</small> : null}</span>
+          <Icon size={18} aria-hidden="true" /><span>{name}{reserve ? <small>{items.filter(p => p.kind === value).length} en stock</small> : null}</span>
         </button>)}
       </div>}
       {kind && !choice && <div id={id + "-products"}>
@@ -99,8 +100,8 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
               setError(""); setChoice({ code: p.code, key: createClientRequestKey() }); moveFocus("[data-incident-treatment-quote]");
             }}>
               {art && <Image src={art.src} alt="" width={42} height={42} />}
-              <span><strong>{p.name}</strong><small>{stockOf(p.code)} en stock{intendedUse ? ` · ${intendedUse}` : ""}</small>
-              {!permission.allowed && <small>{permission.reason}</small>}</span><ChevronRight size={17} aria-hidden="true" />
+              <span><strong>{p.name}</strong><small>{intendedUse || "Usage polyvalent"}</small>{p.pbi && <small>{p.pbi.role}</small>}
+              {!permission.allowed && <small>{permission.reason}</small>}</span><small className={styles.incidentTreatmentStock}>{stockOf(p.code)} en stock</small>{permission.allowed && <ChevronRight size={17} aria-hidden="true" />}
             </button></li>;
           })}</ul> : <p>Aucun {kind === "pbi" ? "auxiliaire" : "intrant"} en réserve pour ce bac.</p>}
           {kind === "pbi" && showSupply && <div className={styles.incidentTreatmentQuote}>
@@ -127,6 +128,17 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
                 </button>
               </div></>}
           </div>}
+          {unavailablePbi.some(p => p.code !== sciaridCode || !showSupply) && <details className={styles.basicCareDetails}>
+            <summary>Autres auxiliaires hors stock</summary>
+            <ul className={styles.incidentTreatmentList}>{unavailablePbi.filter(p => p.code !== sciaridCode || !showSupply).map(p => {
+              const art = getKqCareProductArtwork(p.code);
+              return <li key={p.code} className={styles.incidentTreatmentUnavailable}>
+                {art && <Image src={art.src} alt="" width={42} height={42} />}
+                <span><strong>{p.name}</strong><small>{productUse(p.targets)}</small></span>
+                <small className={styles.incidentTreatmentStock}>0 en stock</small>
+              </li>;
+            })}</ul>
+          </details>}
         </> : null}
       </div>}
       {quote && <div className={styles.incidentTreatmentQuote}>

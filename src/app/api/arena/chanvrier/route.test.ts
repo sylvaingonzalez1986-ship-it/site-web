@@ -10,8 +10,8 @@ beforeEach(() => { vi.resetAllMocks(); mocks.session.mockResolvedValue({ custome
 const request = (value: unknown) => new Request("http://localhost/api/arena/chanvrier", { method: "POST", body: JSON.stringify(value) });
 describe("chanvrier API", () => {
   it("requires an authenticated account and enabled game", async () => {
-    mocks.session.mockResolvedValue(null); expect((await GET()).status).toBe(401); expect((await POST(request({}))).status).toBe(401);
-    mocks.session.mockResolvedValue({ customerId: "player" }); mocks.enabled.mockResolvedValue(false); expect((await GET()).status).toBe(404);
+    mocks.session.mockResolvedValue(null); expect((await GET(new Request("http://localhost/api/arena/chanvrier"))).status).toBe(401); expect((await POST(request({}))).status).toBe(401);
+    mocks.session.mockResolvedValue({ customerId: "player" }); mocks.enabled.mockResolvedValue(false); expect((await GET(new Request("http://localhost/api/arena/chanvrier"))).status).toBe(404);
     expect(mocks.save).not.toHaveBeenCalled(); expect(mocks.read).not.toHaveBeenCalled();
   });
   it("uses server identity and private responses", async () => {

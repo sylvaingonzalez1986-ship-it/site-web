@@ -2,7 +2,7 @@ import "server-only";
 import { getKqMarketWindow, KQ_PRICE_POLICIES, type KqMarketContext, type KqPricePolicy } from "@/lib/kanab-quest-market-demand";
 import { getKqEnergySummary } from "./kanab-quest-energy-backend";
 import { getKqStorageRecords, projectKqStoredStorageLot } from "./kanab-quest-storage-backend";
-import type { KqStorageProjection } from "@/lib/kanab-quest-storage";
+import { readKqIndividualJuryReceipt, type KqStorageProjection } from "@/lib/kanab-quest-storage";
 
 import {
   buildKqEquipmentGoalReceipt,
@@ -204,7 +204,13 @@ export async function getKqMarketSnapshot(userId: string, onlyFlowerIds?: string
     .order("burned_at", { ascending: false });
   const flowersResult = await (onlyFlowerIds ? flowersQuery.in("id", onlyFlowerIds) : flowersQuery.limit(40));
   if (flowersResult.error) throw new Error(`[supabase:kq_flowers:market] ${flowersResult.error.message}`);
-  const flowers = flowersResult.data ?? [];
+  const individualIds=storage.lots.filter(lot=>readKqIndividualJuryReceipt(lot.state.individualJury)
+    && lot.flowerStatus!=="burned" && (!onlyFlowerIds||onlyFlowerIds.includes(lot.flowerId))).map(lot=>lot.flowerId);
+  const individualFlowers=individualIds.length ? await supabase.from("kq_flowers")
+    .select("id,run_id,variety_code,variety_name,quality,battle_stats,burned_at")
+    .eq("owner_id",userId).in("id",individualIds) : {data:[],error:null};
+  if(individualFlowers.error)throw new Error(`[supabase:kq_market_individual] ${individualFlowers.error.message}`);
+  const flowers = [...(flowersResult.data ?? []),...(individualFlowers.data ?? [])];
   const flowerIds = flowers.map((flower) => String(flower.id));
   const runIds = flowers.map((flower) => String(flower.run_id));
 
@@ -239,7 +245,8 @@ export async function getKqMarketSnapshot(userId: string, onlyFlowerIds?: string
     const oneRounds = humanOne.get(flowerId);
     const twoRounds = humanTwo.get(flowerId);
     const botRounds = bots.get(flowerId);
-    const juryScore = oneRounds?.length
+    const individual=readKqIndividualJuryReceipt(storageLots.get(flowerId)?.state.individualJury);
+    const juryScore = individual ? individual.scoreTenths/10 : oneRounds?.length
       ? getKqJuryScoreFromRounds(oneRounds, "player")
       : twoRounds?.length
         ? getKqJuryScoreFromRounds(twoRounds, "opponent")

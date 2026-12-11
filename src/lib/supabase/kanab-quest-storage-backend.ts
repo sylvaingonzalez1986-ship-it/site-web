@@ -1,4 +1,5 @@
 import "server-only";
+import {readKqIndividualJuryReceipt} from "@/lib/kanab-quest-storage";
 
 import { getKqStorageContainer, getKqStorageMethod, isKqStorageLot, KQ_STORAGE_CONTAINERS, KQ_STORAGE_METHODS, projectKqStorageLot, type KqStorageLot } from "@/lib/kanab-quest-storage";
 import { getKqProductionDryingReadyMs } from "@/lib/kanab-quest-staff-production";
@@ -17,11 +18,15 @@ function databaseError(message: string): never {
     drying_transfer_unavailable: "Ce lot n’est pas disponible pour le transfert.",
     drying_transfer_not_ready: "Ce lot n’a pas fini de sécher.",
     drying_transfer_no_space: "Pas assez de contenants libres pour tout le lot. Il reste au Séchoir.",
-    staff_trim_required: "Termine le trim de cette récolte dans l’Atelier avant de vendre le surplus.",
+    staff_trim_required: "Termine le trim de cette récolte dans l’Atelier.",
     storage_invalid_request: "Demande de stockage invalide.", storage_invalid_method: "Installation inconnue.",
     storage_request_mismatch: "Cette demande a déjà servi pour une autre opération.",
     storage_already_owned: "Tu possèdes déjà cette installation.", storage_not_owned: "Achète cette installation avant de l’utiliser.",
     storage_insufficient_cash: "Trésorerie insuffisante pour cette installation.",
+    kq_individual_unavailable: "Ce lot ne peut plus être présenté au jury individuel.",
+    kq_individual_unprotected: "Range tout le lot dans des contenants avant de le présenter.",
+    kq_individual_stats: "Le dossier de cette fleur est incomplet.",
+    kq_curing_required: "Termine l’affinage avant de présenter le lot.",
     storage_lot_unavailable: "Ce lot n’est plus disponible dans ton entrepôt.",
     storage_jury_required: "Termine le curing puis présente cette fleur au jury avant de vendre le surplus.",
     storage_invalid_quantity: "Choisis entre 1 et 1 000 contenants par achat.",
@@ -49,7 +54,8 @@ type StoredSnapshot = Omit<KqStorageSnapshot, "catalog" | "containers" | "lots">
 
 export function projectKqStoredStorageLot(lot: KqStoredStorageLot, nowMs: number, cutoverMs?: number) {
   if (!isKqStorageLot(lot.state)) throw new Error("[supabase:storage] invalid_storage_state");
-  return projectKqStorageLot(lot.state, nowMs, lot.juryScore ?? undefined, cutoverMs ?? (lot.gameClockCutoverAt ? Date.parse(lot.gameClockCutoverAt) : undefined));
+  const individual=readKqIndividualJuryReceipt(lot.state.individualJury);
+  return projectKqStorageLot(lot.state, nowMs, individual ? individual.scoreTenths/10 : lot.juryScore ?? undefined, cutoverMs ?? (lot.gameClockCutoverAt ? Date.parse(lot.gameClockCutoverAt) : undefined));
 }
 export async function getKqStorageRecords(userId: string): Promise<StoredSnapshot> {
   const result = await createSupabaseServiceClient().rpc("rpc_kq_storage_state", { p_user_id: uuid(userId) });
@@ -64,6 +70,7 @@ function snapshot(current: StoredSnapshot, staff?: unknown): KqStorageSnapshot {
   return { ...current, catalog: KQ_STORAGE_METHODS, containers: KQ_STORAGE_CONTAINERS, lots: current.lots.filter(lot => lot.marketStatus !== "sold").map(lot => ({
     flowerId: lot.flowerId, varietyName: lot.varietyName, harvestGrams: Number(lot.harvestGrams), flowerStatus: lot.flowerStatus,
     trim: trim(lot.flowerId, lot.state.harvestedAt),
+    individualJury: readKqIndividualJuryReceipt(lot.state.individualJury),
     ...(lot.state.dryingTransfer ? { dryingTransfer: lot.state.dryingTransfer } : {}),
     projection: projectKqStoredStorageLot(lot, nowMs, current.gameClockCutoverAt ? Date.parse(current.gameClockCutoverAt) : undefined),
     ...(lot.overflowOffer ? { overflowOffer: lot.overflowOffer } : {}),
@@ -88,6 +95,7 @@ export async function getKqStorageSnapshot(userId: string) {
     const job = production.jobs.find(job => job.lotId === lot.id && job.step === step);
     return [{ id: lot.id, grams: lot.grams, route: lot.route, stage: lot.stage,
       readyAt: new Date(getKqProductionDryingReadyMs(lot, cutover)).toISOString(),
+      ...(lot.dryingClimate && lot.dryingStartedAt ? {dryingStartedAt:lot.dryingStartedAt} : {}),
       ...(job ? { workEndsAt: job.completesAt } : {}) }];
   });
   return { ...storage, businessStartedAt, ...(staffPostHarvest ? { staffPostHarvest } : {}) };
@@ -95,6 +103,14 @@ export async function getKqStorageSnapshot(userId: string) {
 export async function handleKqStorageAction(userId: string, body: Record<string, unknown>) {
   uuid(userId);
   const action = String(body.action);
+  if (action === "individual-jury") {
+    const flowerId=uuid(body.flowerId);
+    if(Object.keys(body).some(key=>!["action","flowerId","requestKey"].includes(key)))throw new Error("Demande de jury invalide.");
+    await settleKqStaffIfAvailable(userId);
+    const result=await createSupabaseServiceClient().rpc("rpc_kq_confirm_individual_jury",{p_user_id:userId,p_flower_id:flowerId});
+    if(result.error)databaseError(result.error.message);
+    return getKqStorageSnapshot(userId);
+  }
   if (action === "transfer-dried") {
     const flowerId = uuid(body.flowerId);
     if (Object.keys(body).some(key => !["action", "flowerId"].includes(key))) throw new Error("Demande de transfert invalide.");

@@ -2042,7 +2042,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
 
   const dryingRuns = postHarvestView === "drying" ? activeRuns.filter(run => run.cultureCycle?.dryingReadyAt && run.stageIndex === 5 && run.phase !== "complete") : [];
   const roomForecast = postHarvestView === "drying" && snapshot && !api.isTutorial
-    ? getKqDryerRoomForecast(snapshot.state, activeRuns, serverTime) : undefined;
+    ? getKqDryerRoomForecast(snapshot.state, activeRuns, serverTime, storageError ? [] : storage?.staffPostHarvest) : undefined;
   const staffLots = storageError ? [] : storage?.staffPostHarvest ?? [];
   const staffInProgress = staffLots.filter(lot => lot.stage !== "ready");
   const staffStockLots = staffLots.filter(lot => lot.stage === "ready");
@@ -2586,6 +2586,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     <AppDialog open={!!bedTarget} onClose={() => { setBedTarget(null); restoreZoneFocus(); }} title={bedTarget?.name ?? "Sol vivant"}>
       {bedTarget && <KqLivingBedControls key={bedTarget.id} zoneId={bedTarget.id} disabled={locked} onPaid={acceptWallet}
         cultureStage={selectedRun?.zoneId === bedTarget.id ? warehouseCultureStage(selectedRun) : undefined}
+        cultureCycle={selectedRun?.zoneId === bedTarget.id ? selectedRun.cultureCycle : undefined} cultureServerNow={serverTime}
         onOpenHealth={spacesOn && !editing && activeRuns.some(run => run.zoneId === bedTarget.id && run.stageIndex < 5) ? () => {
           const zoneId = bedTarget.id;
           navigateAfterOverlays(() => { setBedTarget(null); openCare({zoneId}); setZoneHealth(true); });

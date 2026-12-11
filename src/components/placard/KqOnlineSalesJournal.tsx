@@ -84,10 +84,10 @@ function JournalEntries({ revision }: { revision: string }) {
   </div>;
 }
 
-export function KqOnlineSalesJournal({ revision }: { revision: string }) {
+export function KqOnlineSalesJournal({ revision, latestPayoutCents }: { revision: string; latestPayoutCents?: number | null }) {
   const [open, setOpen] = useState(false);
   return <details className={styles.journal} open={open} onToggle={event => setOpen(event.currentTarget.open)} data-online-sales-journal>
-    <summary><BookOpen size={21} aria-hidden="true" /><strong>Journal des ventes</strong><ChevronDown className={styles.chevron} size={19} aria-hidden="true" /></summary>
+    <summary><BookOpen size={21} aria-hidden="true" /><span className={styles.summaryText}><strong>Journal des ventes</strong>{latestPayoutCents != null ? <small data-latest-online-payout={latestPayoutCents}>Dernière vente · {formatKqCash(latestPayoutCents)} versés</small> : null}</span><ChevronDown className={styles.chevron} size={19} aria-hidden="true" /></summary>
     {open ? <JournalEntries revision={revision} /> : null}
   </details>;
 }

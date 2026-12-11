@@ -117,3 +117,44 @@ describe("Shop strategy decisions", () => {
     expect(getKqShopStrategyPlans(empty, "listing-0")).toEqual([]);
   });
 });
+
+describe("Civil-time forecasts for online listings", () => {
+  const ms = (date: number) => new Date(date).toISOString();
+  const minute = 60_000;
+  const day = HOUR * 24;
+
+  it("uses the same clock for pace and protection, regardless of speed", () => {
+    const normal = state([{qualityScore: 5.8, createdAt: ms(NOW - (4 * HOUR - 5 * minute))}]);
+    const fast = state([{qualityScore: 5.8, createdAt: ms(NOW - (4 * HOUR - 5 * minute) / 3)}]);
+    fast.gameClockCutoverAt = ms(NOW - 2 * HOUR);
+    const normalDash = getKqShopDashboard(normal), fastDash = getKqShopDashboard(fast);
+    expect(normalDash.ordersPerDay).toBeGreaterThan(0);
+    expect(fastDash.ordersPerDay).toBeCloseTo(normalDash.ordersPerDay * 3, 10);
+    expect(fastDash.conversionPercent).toBeCloseTo(normalDash.conversionPercent, 10);
+    expect(normalDash.listings[0].saleableDays! * day).toBeCloseTo(300_000);
+    expect(fastDash.listings[0].saleableDays! * day).toBeCloseTo(100_000);
+    const [normalPlan] = getKqShopStrategyPlans(normal, "listing-0");
+    const [fastPlan] = getKqShopStrategyPlans(fast, "listing-0");
+    expect(fastPlan.projectedPackets).toBeCloseTo(normalPlan.projectedPackets, 10);
+    expect(fastPlan.atRiskPackets).toBeCloseTo(normalPlan.atRiskPackets, 10);
+  });
+
+  it("accounts for a future cutover inside the seven real days", () => {
+    const normal = state([{qualityScore: 10, remainingPackets: 10000}]);
+    const fast = structuredClone(normal);
+    fast.gameClockCutoverAt = ms(NOW + HOUR * 12);
+    const before = structuredClone(fast);
+    expect(getKqShopDashboard(fast).ordersPerDay).toBeCloseTo(getKqShopDashboard(normal).ordersPerDay * 2, 10);
+    expect(getKqShopStrategyPlans(fast, "listing-0")[0].projectedPackets)
+      .toBeGreaterThan(getKqShopStrategyPlans(normal, "listing-0")[0].projectedPackets);
+    expect(fast).toEqual(before);
+  });
+
+  it("preserves expiry in wall time and never sells beyond the paid hosting", () => {
+    const data = state([{qualityScore: 8, remainingPackets: 1000}]);
+    data.gameClockCutoverAt = ms(NOW - HOUR);
+    data.online!.site = {...data.online!.site, tier: "improved", renew: false, paidUntil: ms(NOW + HOUR / 2)};
+    const plan = getKqShopStrategyPlans(data, "listing-0")[0];
+    expect(plan.projectedPackets).toBeCloseTo(plan.ordersPerDay / 48, 9);
+  });
+});

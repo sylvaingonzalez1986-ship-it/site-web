@@ -135,10 +135,12 @@ export type KqCareInventory = Array<{ productCode: string; quantity: number; del
 export type KqDryingTransfer = { flowerId: string; varietyName: string; units: number; readyAt: string; source?: "manual" | "campaign" };
 export type KqStaffPostHarvestLot = {
   id: string; grams: number; stage: "drying" | "trim" | "processing" | "ready"; route: "flower" | "dry-sift"; readyAt: string;
+  dryingStartedAt?: string;
   /** End of an assigned work segment, not a promise of finishing the whole lot. */
   workEndsAt?: string;
 };
 export type KqDryingTransferReceipt = { flowerId: string; units: number; transferredAt: string };
+import type {KqIndividualJuryReceipt} from "./kanab-quest-storage";
 export type KqStorageSnapshot = {
   dryingTransfers?: KqDryingTransfer[];
   staffPostHarvest?: KqStaffPostHarvestLot[];
@@ -154,6 +156,7 @@ export type KqStorageSnapshot = {
   overflowSales: Array<{ flowerId: string; units: number; payoutCents: number; netPayoutCents: number; soldAt: string; automatic: boolean }>;
   lots: Array<{ flowerId: string; varietyName: string; harvestGrams: number; flowerStatus: string; projection: KqStorageProjection;
     trim?: KqFlowerTrim;
+    individualJury?: KqIndividualJuryReceipt;
     dryingTransfer?: KqDryingTransferReceipt;
     overflowOffer?: { units: number; payoutCents: number; netPayoutCents: number } }>;
 };

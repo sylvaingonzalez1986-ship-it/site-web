@@ -15,6 +15,14 @@ describe("league cron",()=>{
    expect(await (await GET(request("test-secret"))).json()).toEqual({status:"disabled"});
    expect(rpc).not.toHaveBeenCalled();
  });
+ it("does not start any public evening during the admin preview",async()=>{
+   vi.stubEnv("CRON_SECRET","test-secret");
+   vi.stubEnv("KQ_LOT_LEAGUE_ENABLED","true");
+   vi.stubEnv("KQ_GAME_MAINTENANCE","true");
+   rpc.mockResolvedValueOnce({data:[]});
+   expect(await (await GET(request("test-secret"))).json()).toEqual({admitted:0,decided:0});
+   expect(rpc).toHaveBeenCalledExactlyOnceWith("rpc_kq_lot_league_pending",{p_limit:150});
+ });
  it("settles only the dedicated league, in bounded batches",async()=>{
    vi.stubEnv("CRON_SECRET","test-secret");
    vi.stubEnv("KQ_LOT_LEAGUE_ENABLED","true");
@@ -22,7 +30,7 @@ describe("league cron",()=>{
    rpc.mockResolvedValueOnce({data:2}).mockResolvedValueOnce({data:[{season:"S1",a:lots("a"),b:lots("b")}]})
       .mockResolvedValueOnce({data:1});
    expect(await (await GET(request("test-secret"))).json()).toEqual({admitted:2,decided:1});
-   expect(rpc.mock.calls.map(x=>x[0])).toEqual(["rpc_kq_lot_league_admit","rpc_kq_lot_league_pending","rpc_kq_lot_league_write"]);
+   expect(rpc.mock.calls.map(x=>x[0])).toEqual(["rpc_kq_lot_league_freeze","rpc_kq_lot_league_pending","rpc_kq_lot_league_write"]);
    expect(rpc.mock.calls[2][1].p_results[0]).toMatchObject({a:"a",b:"b",rounds:expect.any(Array)});
  });
 });

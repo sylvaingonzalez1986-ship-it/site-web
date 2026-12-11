@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { isKqMaintenanceEnabled } from "@/lib/kq-maintenance";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { resolveLotLeaguePair, type LotLeaguePair } from "@/lib/kq-lot-league";
 
@@ -16,15 +17,22 @@ export async function GET(request: Request) {
   if (process.env.KQ_LOT_LEAGUE_ENABLED === "false") return Response.json({ status: "disabled" }, { headers });
   try {
     const db = createSupabaseServiceClient();
-    const admitted = await db.rpc("rpc_kq_lot_league_admit", { p_limit: 10 });
+    // Current results can finish; do not generate a new public roster while
+    // the owner alone is rehearsing the release.
+    const admitted = isKqMaintenanceEnabled() ? {data:0,error:null} : await db.rpc("rpc_kq_lot_league_freeze");
     if (admitted.error || !Number.isSafeInteger(admitted.data)) throw new Error("admit_failed");
-    const queue = await db.rpc("rpc_kq_lot_league_pending", { p_limit: 150 });
-    if (queue.error || !Array.isArray(queue.data)) throw new Error("league_queue_failed");
-    if (queue.data.length === 0) return Response.json({ admitted: admitted.data, decided: 0 }, { headers });
-    const results = (queue.data as LotLeaguePair[]).map(resolveLotLeaguePair);
-    const settled = await db.rpc("rpc_kq_lot_league_write", { p_results: results });
-    if (settled.error || !Number.isSafeInteger(settled.data)) throw new Error("league_settle_failed");
-    return Response.json({ admitted: admitted.data, decided: settled.data }, { headers });
+    let decided = 0;
+    for (let batch = 0; batch < 2; batch++) {
+      const queue = await db.rpc("rpc_kq_lot_league_pending", { p_limit: 150 });
+      if (queue.error || !Array.isArray(queue.data)) throw new Error("league_queue_failed");
+      if (queue.data.length === 0) break;
+      const results = (queue.data as LotLeaguePair[]).map(resolveLotLeaguePair);
+      const settled = await db.rpc("rpc_kq_lot_league_write", { p_results: results });
+      if (settled.error || !Number.isSafeInteger(settled.data)) throw new Error("league_settle_failed");
+      decided += settled.data;
+      if (queue.data.length < 150 || settled.data === 0) break;
+    }
+    return Response.json({ admitted: admitted.data, decided }, { headers });
   } catch {
     console.warn("[lot-league:cron] processing unavailable");
     return Response.json({ error: "Service unavailable" }, { status: 503, headers });

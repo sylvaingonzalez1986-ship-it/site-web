@@ -244,8 +244,19 @@ export type KqStorageLot = {
   /** New lifecycle; historical judged lots retain their original storage clock. */
   preJury?: boolean;
   /** Acquired effects frozen at the first jury engagement; never applied twice. */
+  individualJury?: KqIndividualJuryReceipt;
   juryApplied?: { at: string; qualityDelta: number; originalStats: Record<string, number>; stats: Record<string, number> };
 };
+export type KqIndividualJuryReceipt = { scoreTenths:number; judgedAt:string; units:number };
+export function readKqIndividualJuryReceipt(value:unknown):KqIndividualJuryReceipt|undefined {
+ if(!value||typeof value!=="object")return;
+ const rec=value as Partial<KqIndividualJuryReceipt>;
+ if(typeof rec.scoreTenths!=="number"||!Number.isInteger(rec.scoreTenths)||rec.scoreTenths<0||rec.scoreTenths>100
+   ||typeof rec.units!=="number"||!Number.isSafeInteger(rec.units)||rec.units<=0
+   ||typeof rec.judgedAt!=="string"||!Number.isFinite(Date.parse(rec.judgedAt)))return;
+ return {scoreTenths:rec.scoreTenths,units:rec.units,judgedAt:rec.judgedAt};
+}
+
 export type KqStorageProjection = {
   stage: "curing" | "ready"; serverNow: string; harvestedAt: string; curingStartedAt: string;
   progressPercent: number; remainingMs: number; elapsedGameDays: number; readyAt: string; nextChangeAt: string;

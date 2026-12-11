@@ -92,7 +92,7 @@ export function KqHarvestStorage({ initialFlowerId, focusRequest, onReturnToStor
     return () => { mounted.current = false; version.current += 1; controller.abort(); stop(); unsubscribe(); poll.current = null; callbacks.current.onBusyChange?.(false); };
   }, [api]);
 
-  async function act(action: { action: "sell-overflow"; flowerId: string } | { action: "place"; flowerId: string; containerCode: string }): Promise<boolean> {
+  async function act(action: { action: "sell-overflow" | "individual-jury"; flowerId: string } | { action: "place"; flowerId: string; containerCode: string }): Promise<boolean> {
     const lot = current.current?.storage.lots.find(lot => lot.flowerId === action.flowerId);
     if (disabled || mutation.current || failed.current || !lot || (action.action === "sell-overflow" && !lot.overflowOffer)) return false;
     mutation.current = true; version.current += 1;
@@ -108,7 +108,7 @@ export function KqHarvestStorage({ initialFlowerId, focusRequest, onReturnToStor
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "La modification du stockage est indisponible.");
       if (!isStorageSnapshot(body)) throw new Error("Le reçu est incomplet. Actualise le stockage avant de réessayer.");
-      if (mounted.current) { accept(body); setNotice(action.action === "place" ? `${lot.varietyName} : rangement enregistré. Les autres lots restent dans leurs contenants.` : "Surplus vendu au grossiste. Le reste du lot est conservé."); }
+      if (mounted.current) { accept(body); setNotice(action.action === "place" ? `${lot.varietyName} : rangement enregistré. Les autres lots restent dans leurs contenants.` : action.action === "individual-jury" ? "Note du jury enregistrée. Le lot et ta Fleur d’Arène sont conservés." : "Surplus vendu au grossiste. Le reste du lot est conservé."); }
       if (mounted.current && request.current && action.action === "place") onStored?.(request.current.key);
       request.current = null;
       api.notify("kq:storage-updated"); api.notify("kq:equipment-updated");
@@ -149,7 +149,7 @@ export function KqHarvestStorage({ initialFlowerId, focusRequest, onReturnToStor
     {notice ? <p className={styles.storageNotice} role="status">{notice}</p> : null}
     <KqWarehouseHarvests storage={storage} initialFlowerId={initialFlowerId} focusRequest={focusRequest} onReturnToStorageCell={onReturnToStorageCell} lotLocations={lotLocations} onLocateStorageCell={onLocateStorageCell} disabled={pending || disabled} error={error} showOverviewLink={showOverviewLink} showCapacityDetails={!compactInventory}
       onRetry={() => void poll.current?.refresh()} onOpenHarvests={onOpenOverview}
-      onOpenWorkshop={onOpenMarket} onOpenArena={onOpenArena} juryReturnView={juryReturnView} onSellOverflow={flowerId => void act({ action: "sell-overflow", flowerId })}
+      onOpenWorkshop={onOpenMarket} onOpenArena={onOpenArena} onIndividualJury={flowerId => act({ action: "individual-jury", flowerId })} juryReturnView={juryReturnView} onSellOverflow={flowerId => void act({ action: "sell-overflow", flowerId })}
       onPlace={(flowerId, containerCode) => act({ action: "place", flowerId, containerCode })}
       onProtectOverflow={onOpenWarehouse} warehouseHref={warehouseHref} />
     {compactInventory && !hasOverflow && <details className={`${postHarvestStyles.dryerDetails} ${postHarvestStyles.dryerUtility}`} data-storage-inventory-fold>

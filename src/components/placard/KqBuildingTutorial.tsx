@@ -27,14 +27,15 @@ export function KqBuildingTutorial({lesson,room=false,onNavigate}:{lesson:Buildi
  const [open,setOpen]=useState(false),[step,setStep]=useState(0),[message,setMessage]=useState("");
  const marker=useRef<HTMLElement|null>(null);
  const active:BuildingMove=config.moves[step]??config.moves[0];
- function clear(){marker.current?.removeAttribute("data-kq-building-target");marker.current=null;}
- useEffect(()=>()=>{marker.current?.removeAttribute("data-kq-building-target");},[]);
+ function clear(){marker.current?.removeAttribute("data-kq-building-target");marker.current?.classList.remove(styles.target);marker.current=null;}
+ useEffect(()=>()=>{marker.current?.removeAttribute("data-kq-building-target");marker.current?.classList.remove(styles.target);},[]);
  function point(){
   clear();
   const element=candidates(active,room).find(x=>x.getClientRects().length>0&&!x.closest("[inert],[hidden],[aria-hidden=true]")&&!x.matches(':disabled,[aria-disabled="true"]'));
   if(element){
    marker.current=element;
    element.setAttribute("data-kq-building-target","");
+   element.classList.add(styles.target);
    if(!element.hasAttribute("tabindex")&&element.tabIndex<0){
     element.setAttribute("tabindex","-1");
     element.addEventListener("blur",()=>element.removeAttribute("tabindex"),{once:true});

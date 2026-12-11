@@ -98,7 +98,7 @@ describe("harvest actions follow the confirmed lot", () => {
     expect(isKqHarvestAtJury(row)).toBe(true);
     expect(getKqHarvestActions(row)).toEqual([
       { destination: "storage", label: "Protéger le surplus" },
-      { destination: "arena", label: status === "available" ? "Présenter au jury" : "Suivre le duel" },
+      ...(status === "available" ? [] : [{ destination: "arena", label: "Suivre le duel" }]),
     ]);
   });
 
@@ -233,8 +233,8 @@ describe("indications de la récolte au jury", () => {
     data.lots = [ready, { ...ready, flowerId: "autre-lot", trim: { status: "unknown", totalGrams: null, completedGrams: null } }];
     const rows = getKqHarvestRows([], data);
     const find = (id: string) => rows.find(row => row.id === id)!;
-    expect(getKqHarvestJuryCue(find("ready"))?.message).toContain("tu gardes ton stock");
-    expect(getKqHarvestActions(find("ready"))[0].destination).toBe("arena");
+    expect(getKqHarvestJuryCue(find("ready"))?.message).toContain("Tu gardes ton stock");
+    expect(getKqHarvestActions(find("ready"))[0].destination).toBe("storage");
     expect(getKqHarvestJuryCue(find("autre-lot"))?.message).toContain("confirmer le trim");
     expect(getKqHarvestActions(find("autre-lot")).some(a => a.destination === "arena")).toBe(false);
   });

@@ -18,7 +18,7 @@ async function identity(request?: Request) {
   }
   return session;
 }
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   try {
     const session = await identity(request); if (session instanceof Response) return session;
     return NextResponse.json({ profile: await getChanvrierProfile(session.customerId) }, { headers });

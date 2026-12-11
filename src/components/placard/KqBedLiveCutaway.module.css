@@ -1,0 +1,29 @@
+.frame{margin:.65rem 0;background:#f1e7cc;border:1px solid #53685680;border-radius:.45rem;color:#203b30;overflow:hidden}
+.header{display:flex;align-items:baseline;justify-content:space-between;gap:.45rem;flex-wrap:wrap;padding:.55rem .65rem .16rem}
+.header strong{font-size:1.04rem}.header span{font-size:.875rem;font-weight:650}
+.drawing{background:#e5e3cb;text-align:center;padding:0 .2rem}
+.drawing svg{display:block;width:100%;max-width:28rem;height:auto;margin:auto}
+.fill{transition:transform 150ms ease-out}
+.readout,.fauna{margin:.35rem .65rem .55rem;font-size:.92rem}
+.legend{list-style:none;padding:0;margin:.35rem .65rem .55rem;display:flex;flex-wrap:wrap;gap:.2rem .8rem;font-size:.875rem}
+.legend li{display:flex;align-items:center;gap:.3rem}
+.legend i{display:inline-block;width:.7rem;height:.7rem;box-shadow:inset 0 0 0 1px #34271c}
+.legend i[data-shape=round]{border-radius:50%}.legend i[data-shape=diamond]{transform:rotate(45deg) scale(.8)}.legend i[data-shape=triangle]{clip-path:polygon(50% 0,100% 100%,0 100%)}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+/* Motions are cues, never state or scenery loops. */
+.fill{transform:scaleY(var(--fill-ratio));transform-origin:0 145px;transition:transform 370ms cubic-bezier(.15,.55,.3,1)}
+.settle{animation:bed-rise 570ms cubic-bezier(.16,.55,.28,1) both}
+.reveal{animation:bed-grain-reveal 500ms ease-out both}
+.grain,.impact{opacity:0}
+.grain{animation:bed-pour 420ms ease-in var(--lag) 1 both}
+.impact{animation:bed-impact 300ms ease-out 325ms 1 both}
+.wormWiggle{transform-box:fill-box;transform-origin:center;animation:bed-worm 560ms ease-in-out 2}
+.springHop{transform-box:fill-box;transform-origin:center;animation:bed-springtail 490ms ease-out 2}
+.stream{pointer-events:none}
+@keyframes bed-rise{0%{transform:scaleY(.04)}75%{transform:scaleY(1.02)}100%{transform:scaleY(var(--fill-ratio))}}
+@keyframes bed-grain-reveal{0%,55%{opacity:0}100%{opacity:1}}
+@keyframes bed-pour{0%{opacity:0;transform:translate(0,-6px) rotate(0)}12%{opacity:1}78%{opacity:1;transform:translate(var(--spread),var(--drop)) rotate(90deg)}100%{opacity:0;transform:translate(var(--spread),var(--drop)) rotate(120deg)}}
+@keyframes bed-impact{0%,100%{opacity:0}30%{opacity:1}75%{opacity:.55}}
+@keyframes bed-worm{0%,100%{transform:translateX(0) scaleX(1)}38%{transform:translate(2px,-2px) scaleX(.95)}68%{transform:translate(5px,0) scaleX(1.025)}}
+@keyframes bed-springtail{0%,100%{transform:translate(0,0)}42%{transform:translate(4px,-6px)}70%{transform:translate(6px,0)}}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}.settle,.reveal,.grain,.impact,.wormWiggle,.springHop{animation:none}.stream{display:none}}

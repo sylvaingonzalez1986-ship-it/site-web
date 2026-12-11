@@ -7,7 +7,7 @@ export const SYLVAIN_INVITATION = {
 const INITIAL_LESSONS = ["warehouse", "install", "prepare", "supplies", "launch", "next"] as const;
 const CONTEXT_LESSONS = ["coverage", "cleaning", "irrigation", "inputs", "care", "zones", "staff", "air", "camera",
   "alarm", "subscription", "harvest", "drying", "storage", "trim", "processing", "encyclopedia", "quiz",
-  "commerce", "missions", "cards", "bank", "networks", "quarter"] as const;
+  "individualJury", "commerce", "returnBed", "missions", "cards", "bank", "networks", "quarter"] as const;
 
 export type SylvainLessonId = (typeof INITIAL_LESSONS)[number] | (typeof CONTEXT_LESSONS)[number];
 
@@ -162,10 +162,20 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     body: "Ouvre le tournoi pour voir les sessions et leurs conditions. Tu peux revenir à l’encyclopédie pour approfondir le sujet avant de rejoindre une session.",
     action: "Repérer les sessions du tournoi", targets: ["quiz"], destination: { view: "school", section: "tournament" },
   },
+  individualJury: {
+    title: "Noter ce lot sans duel",
+    body: "Au Stockage, sélectionne Jury individuel une fois le lot rangé, le trim terminé et l’affinage confirmé. Le reçu garde la note du même lot ; il n’utilise pas ta Fleur d’Arène.",
+    action: "Repérer le jury du lot", targets: ["individual-jury", "storage"], destination: HARVESTS,
+  },
   commerce: {
     title: "Comparer les offres de vente",
     body: "Sélectionne un lot disponible dans Commerce. Compare les quantités, le montant net et le délai de chaque offre avant de confirmer une vente.",
     action: "Repérer les débouchés", targets: ["commerce"], destination: { view: "market", section: "sales" },
+  },
+  returnBed: {
+    title: "Revenir au bac après la première vente",
+    body: "Le reçu indique la quantité vendue et le montant net. Une fois tout le lot vendu au grossiste, retourne au bac d’origine : le sol et ses habitants sont encore là. Regarde si le bac demande un amendement avant le nouveau semis.",
+    action: "Repérer le retour au bac", targets: ["return-bed"], destination: { view:"market", section:"sales" },
   },
   missions: {
     title: "Choisir une mission",

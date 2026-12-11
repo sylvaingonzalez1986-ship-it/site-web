@@ -6,6 +6,7 @@ export const BUILDING_TUTORIALS = {
  warehouse: {name:"L’Entrepôt",purpose:"Choisis un bac sur le plan pour préparer son sol ou soigner la culture.",
   moves:[
    {label:"Préparer un bac",tip:"Touche un bac vide. Choisis « Terreau seul » pour démarrer vite ou « Composer mon mélange » pour choisir les ajouts.",result:"La coupe montre ce que tu verses. Le Point boutique du bac indique ce qui manque et le coût ; rien n’est payé sans confirmation.",target:"button[data-plan-crop-hit], [data-warehouse-map]"},
+   {label:"Observer la coupe du bac",tip:"Ouvre « Voir le bac en coupe ». Choisis un habitant ou une galerie pour le voir de près.",result:"Le dessin suit la sauvegarde ; mettre l’image en pause ne met pas le jeu en pause.",target:"[data-bed-aquarium-entry] summary"},
    {label:"Observer avant d’intervenir",tip:"Touche un bac planté pour ouvrir ses soins : eau, intrants et Santé.",result:"Si tu vois un symptôme, compare les indices avant d’intervenir. Le bilan s’affiche après le délai annoncé.",target:"button[data-plan-crop-hit], [data-warehouse-map]"},
    {label:"Changer de pièce",tip:"À la récolte, choisis un support libre au Séchoir. Le bac se libère quand le lot y entre.",result:"Le sol reste dans le bac. Une fois le séchage terminé, choisis un contenant au Stockage.",href:href("view=workshop&section=drying")},
  ]},
@@ -23,12 +24,14 @@ export const BUILDING_TUTORIALS = {
  drying: {name:"Le Séchoir",purpose:"Ici, tes lots sèchent sur un support disponible avant de rejoindre le Stockage.",
   moves:[
    {label:"Ouvrir les réglages du Séchoir",tip:"Vérifie le support, la place libre et l’humidité estimée avant le transfert.",room:"drying-controls",href:href("view=workshop&section=drying")},
-   {label:"Lire le bilan du lot",tip:"Consulte ce qui reste à sécher ou à transférer. Ne confonds pas prévision et poids disponible.",href:href("view=harvests&section=storage")},
+   {label:"Lire le bilan du lot",tip:"Consulte ce qui reste à sécher ou à transférer. Ne confonds pas prévision et poids disponible.",target:"[data-drying-transfer], [data-drying-transfer-confirmed]"},
+   {label:"Suivre le lot rangé",tip:"Après confirmation, utilise « Voir ce lot au Stockage » pour garder le même lot.",target:"[data-drying-see-received]",href:href("view=harvests&section=storage")},
  ]},
  storage: {name:"Le Stockage",purpose:"Ici, tu ranges les lots séparément pour les protéger.",
   moves:[
    {label:"Voir le Stockage",tip:"Choisis un contenant qui couvre la quantité du lot, pas seulement son volume sur l’étiquette.",room:"storage-controls",href:href("view=workshop&section=storage")},
-   {label:"Vérifier un lot",tip:"Lis sa quantité protégée et son état de trim ou d’affinage avant la suite.",href:href("view=harvests&section=storage")},
+   {label:"Vérifier un lot",tip:"Lis sa quantité protégée et son état de trim ou d’affinage avant la suite.",target:"[data-open-trim], [data-conservation-lot]",href:href("view=harvests&section=storage")},
+   {label:"Présenter le lot au jury",tip:"Lorsque tout le lot est rangé et que le trim et l’affinage sont terminés, ouvre « Jury individuel ».",result:"Le reçu de note ouvre la vente du même lot. Il ne consomme ni le stock ni la Fleur d’Arène.",target:"[data-open-individual-jury], [data-individual-jury-receipt]",href:href("view=harvests&section=storage")},
  ]},
  processing: {name:"L’Atelier",purpose:"Ici, l’équipe et les machines préparent tes lots.",
   moves:[
@@ -55,6 +58,7 @@ export const BUILDING_TUTORIALS = {
  market: {name:"Le Commerce",purpose:"Ici, tu choisis où vendre un lot et tu vérifies ce qui rentre vraiment en caisse.",
   moves:[
    {label:"Préparer une vente",tip:"Choisis un lot et compare les débouchés au montant net, pas seulement au prix affiché.",room:"sales",href:href("view=market&section=sales")},
+   {label:"Retourner au bac après la vente",tip:"Sur le reçu du grossiste, utilise « Retour au bac » quand le lot a été entièrement vendu.",result:"Tu peux préparer le deuxième semis dans ce même bac. Vérifie le besoin de réamendement : sol et habitants restent en place.",target:"[data-commerce-return-bed], [data-commerce-sale-receipt]"},
    {label:"Lire le stock en vente",tip:"Une annonce n’est pas un encaissement. Le reçu confirme la vente réalisée.",room:"stock",href:href("view=market&section=dashboard")},
    {label:"Ouvrir les réseaux",tip:"La communication a ses propres coûts et délais, distincts de la confirmation d’une vente.",room:"communication",href:href("view=social")},
  ]},
@@ -71,7 +75,7 @@ export const BUILDING_TUTORIALS = {
  arena: {name:"Jury et duels",purpose:"Ici, tu présentes des Fleurs éligibles et tu suis les résultats.",
   moves:[
    {label:"Vérifier que la Fleur est prête",tip:"Consulte le lot, son trim et son affinage avant de le présenter.",room:"arena-storage",href:href("view=harvests&section=storage")},
-   {label:"Ouvrir le Jury et les duels",tip:"Lis si l’écran propose un contrôle, une inscription ou un résultat ; les conséquences ne sont pas les mêmes.",room:"jury",href:href("view=arena")},
+   {label:"Distinguer jury et duels",tip:"Le jury individuel se fait depuis le lot. La Ligue de 21 h est une épreuve distincte ; une fleur n’est pas reconduite le lendemain.",room:"jury",href:href("view=arena")},
  ]},
  school: {name:"QuizzShow",purpose:"Ici, tu peux t’entraîner ou rejoindre une épreuve, sans changer l’état de tes cultures.",
   moves:[

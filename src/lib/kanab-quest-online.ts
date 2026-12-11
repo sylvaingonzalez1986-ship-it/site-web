@@ -7,12 +7,12 @@ import { getKqMarketingFit, type KqMarketingCampaignActive } from "./kanab-quest
 /** Game economy. Prices are final virtual cents; rates mirror kq_online_* SQL. */
 export const KQ_ONLINE_FEE_PERCENT = 2.5;
 export const KQ_ONLINE_PACKAGING = [
-  { code: "kraft-5", family: "kraft", formatGrams: 5, name: "Kraft artisanal · 5 g", unitCostCents: 25, image: "/placard/equipment-sylvain-v1/packaging-kraft.webp", protectionRate: 1, satisfactionBonus: 0, requiresBranding: false },
-  { code: "kraft-10", family: "kraft", formatGrams: 10, name: "Kraft artisanal · 10 g", unitCostCents: 30, image: "/placard/equipment-sylvain-v1/packaging-kraft.webp", protectionRate: 1, satisfactionBonus: 0, requiresBranding: false },
-  { code: "printed-5", family: "printed", formatGrams: 5, name: "Doypack à ta marque · 5 g", unitCostCents: 110, image: "/placard/equipment-sylvain-v1/packaging-printed.webp", protectionRate: .8, satisfactionBonus: 4, requiresBranding: true },
-  { code: "printed-10", family: "printed", formatGrams: 10, name: "Doypack à ta marque · 10 g", unitCostCents: 125, image: "/placard/equipment-sylvain-v1/packaging-printed.webp", protectionRate: .8, satisfactionBonus: 4, requiresBranding: true },
-  { code: "glass-5", family: "glass", formatGrams: 5, name: "Pot en verre ambré · 5 g", unitCostCents: 180, image: "/placard/equipment-sylvain-v1/packaging-glass.webp", protectionRate: .5, satisfactionBonus: 8, requiresBranding: false },
-  { code: "glass-10", family: "glass", formatGrams: 10, name: "Pot en verre ambré · 10 g", unitCostCents: 210, image: "/placard/equipment-sylvain-v1/packaging-glass.webp", protectionRate: .5, satisfactionBonus: 8, requiresBranding: false },
+  { code: "kraft-5", family: "kraft", formatGrams: 5, name: "Kraft artisanal · 5 g", unitCostCents: 25, image: "/placard/boutique/packaging-kraft-v2.webp", protectionRate: 1, satisfactionBonus: 0, requiresBranding: false },
+  { code: "kraft-10", family: "kraft", formatGrams: 10, name: "Kraft artisanal · 10 g", unitCostCents: 30, image: "/placard/boutique/packaging-kraft-v2.webp", protectionRate: 1, satisfactionBonus: 0, requiresBranding: false },
+  { code: "printed-5", family: "printed", formatGrams: 5, name: "Doypack à ta marque · 5 g", unitCostCents: 110, image: "/placard/boutique/packaging-printed-v2.webp", protectionRate: .8, satisfactionBonus: 4, requiresBranding: true },
+  { code: "printed-10", family: "printed", formatGrams: 10, name: "Doypack à ta marque · 10 g", unitCostCents: 125, image: "/placard/boutique/packaging-printed-v2.webp", protectionRate: .8, satisfactionBonus: 4, requiresBranding: true },
+  { code: "glass-5", family: "glass", formatGrams: 5, name: "Pot en verre ambré · 5 g", unitCostCents: 180, image: "/placard/boutique/packaging-glass-v2.webp", protectionRate: .5, satisfactionBonus: 8, requiresBranding: false },
+  { code: "glass-10", family: "glass", formatGrams: 10, name: "Pot en verre ambré · 10 g", unitCostCents: 210, image: "/placard/boutique/packaging-glass-v2.webp", protectionRate: .5, satisfactionBonus: 8, requiresBranding: false },
 ] as const;
 export type KqOnlinePackagingCode = typeof KQ_ONLINE_PACKAGING[number]["code"];
 export type KqOnlineSiteTier = "basic" | "improved" | "pro" | "studio" | "signature" | "flagship";
@@ -86,6 +86,12 @@ export function getKqOnlineSaleableHours(quality: number, packagingCode: string)
   const packaging = getKqOnlinePackaging(packagingCode);
   if (!packaging || !Number.isFinite(quality) || quality < 5.8) return 0;
   return (Math.floor((Math.min(10, quality) - 5.8) / (.01 * packaging.protectionRate) + 1e-8) + 1) * 4;
+}
+/** Rough capacity at today's pace, in complete packets strictly before the first
+ * quality tick below the sale threshold. Both inputs use the simulation clock. */
+export function getKqOnlinePacketsBeforeQualityLimit(ordersPerDay: number, saleableGameHours: number) {
+  if (!Number.isFinite(ordersPerDay) || ordersPerDay <= 0 || !Number.isFinite(saleableGameHours) || saleableGameHours <= 0) return 0;
+  return Math.max(0, Math.ceil(ordersPerDay * (saleableGameHours / 24)) - 1);
 }
 export function getKqOnlineSiteTier(code: string) { return KQ_ONLINE_SITE_TIERS.find(item => item.code === code) ?? KQ_ONLINE_SITE_TIERS[0]; }
 export function getKqOnlineUpgradeCost(current: KqOnlineSiteTier, next: KqOnlineSiteTier) {

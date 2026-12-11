@@ -76,14 +76,16 @@ function App(){
 createRoot(document.getElementById('root')).render(<App/>);`,
   'next/image': `import React from 'react';export default function Image({src,fill,priority,preload,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return <img {...props} src={src} style={{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}}/>;}`,
   'next/link': `import React from 'react';export default function Link({prefetch,scroll,replace,...props}){return <a {...props}/>;}`,
+  'next/dynamic': `import React from 'react';export default function dynamic(load){const Component=React.lazy(load);return props=><React.Suspense fallback={null}><Component {...props}/></React.Suspense>}`,
   'next/navigation': `export const useRouter=()=>({push:()=>{},replace:()=>{},refresh:()=>{}});export const usePathname=()=>'/arene/placard';export const useSearchParams=()=>new URLSearchParams(location.search);`,
 };
 const server=await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,'vite-cache'),publicDir:resolve(root,'public'),
- optimizeDeps:{include:['react','react-dom','react-dom/client','lucide-react']},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom']},
+ optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime','lucide-react']},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom']},
  plugins:[{name:'commerce-simplification',enforce:'pre',resolveId(id){if(id in modules)return '\0'+id},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code},
  configureServer(vite){vite.middlewares.use((req,res,next)=>{if(req.url?.split('?')[0]!=='/')return next();res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Commerce simplifié</title><style>:root{--font-display:Impact;--font-body:Arial;--font-sans:Arial}body{margin:0}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}</style><div id="root"></div><script type="module" src="/@id/__x00__entry"></script></html>')})}}],
  server:{host:'127.0.0.1',port,strictPort:true,hmr:false,watch:null}});
 
+await mkdir(output,{recursive:true});
 await server.listen();
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox']});
 try {
@@ -96,7 +98,7 @@ try {
  assert.equal(await page.$eval('[data-commerce-return-bed]', e=>e.getAttribute('href')),'/arene/placard?view=workshop&zone=est');
  assert.equal(await page.evaluate(()=>window.receiptReads),1);
  assert.deepEqual(await page.evaluate(()=>window.posts),[]);
- await page.screenshot({path:'/tmp/kq-parity/recu-retour-390.png',fullPage:true});
+ await page.screenshot({path:resolve(output,'recu-retour-390.png'),fullPage:true});
  await page.goto(origin+'/?partiel',{waitUntil:'domcontentloaded'});
  await page.waitForSelector('[data-commerce-sale-receipt]',{visible:true,timeout:14000});
  assert.equal(await page.$('[data-commerce-return-bed]'),null);

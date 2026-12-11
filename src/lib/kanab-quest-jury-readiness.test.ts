@@ -37,7 +37,7 @@ describe("confirmed trim and curing before jury", () => {
     expect(getKqJuryReadiness(flower(trim)).ready).toBe(true);
     const row = getKqHarvestRows([], snapshot(trim))[0];
     expect(row.state).toBe("jury");
-    expect(getKqHarvestActions(row).map(action => action.destination)).toEqual(["arena", "storage"]);
+    expect(getKqHarvestActions(row)).toEqual([{destination:"storage",label:"Présenter au jury individuel"}]);
     expect(getKqLotSummary({ kind: "harvest", row }).state).toBe("Prêt pour le jury");
   });
   it("allows trim during curing without promoting the flower to the jury", () => {

@@ -11,7 +11,7 @@
 .steps{list-style:none;padding:0;margin:0 0 .4rem;display:flex;gap:.35rem;flex-wrap:wrap}
 .steps button[aria-current]{background:#e4b85e;border-color:#78551f}
 .guide button:focus-visible{outline:2px solid #143a2f;outline-offset:2px}
-:global([data-kq-building-target]){outline:3px solid #a35411!important;outline-offset:3px;scroll-margin-block:14px}
+.target{outline:3px solid #a35411!important;outline-offset:3px;scroll-margin-block:14px}
 @media(max-width:390px){.guide{padding-inline:.5rem}.brief{gap:.15rem .4rem}}
 .toggle,.action,.steps button{--kq-guide-art:var(--game-control-paper,url("/placard/ui/control-paper-v2.webp"));border:8px solid transparent;border-image:var(--kq-guide-art) 62 fill stretch;background:transparent;box-shadow:none;border-radius:0;color:#173628}
 .action{--kq-guide-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));color:#fff3d4}

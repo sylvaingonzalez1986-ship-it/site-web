@@ -12,9 +12,10 @@ import mixStyles from "./KqLivingBedControls.module.css";
 import {KqContextCourse} from "./KqContextCourse";
 import {KQ_SUBSTRATE_COURSE,KQ_SUBSTRATE_SOURCES} from "@/lib/kq-substrate-course";
 import {KqBedAquarium} from "./KqBedAquarium";
-import {KqBedDraft} from "./KqBedDraft";
+import {KqBedLiveCutaway} from "./KqBedLiveCutaway";
 import {KqBedHabitatPanel} from "./KqBedHabitatPanel";
 import {KqBedMulchPanel} from "./KqBedMulchPanel";
+import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
 import {KQ_MULCH_LABELS} from "@/lib/kq-bed-mulch";
 import {KqBedConsumedValue,KqBedMixComparison,KqBedMixResults,KqBedWaterDetails} from "./KqBedMixComparison";
 
@@ -31,13 +32,15 @@ const fields:[keyof KqBedDosage,string,string,string][]=[
 ];
 type Offer={ command:KqMediumCommand; label:string; result:string; reprice?:{action:"bed-mix-quote";zoneId:string;expectedArea:number;dosage:KqBedDosage} };
 
-export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,onSnapshot,compactSowing,onFollow,onOpenHealth,cultureStage}:{
+export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,onSnapshot,compactSowing,onFollow,onOpenHealth,cultureStage,cultureCycle,cultureServerNow}:{
  zoneId:string;disabled:boolean;onPaid:(cash:number)=>void;onLegacy?:()=>void;
- onContinue?:()=>void;onFollow?:()=>void;onOpenHealth?:()=>void;cultureStage?:string;onSnapshot?:(snapshot:KqMediumSnapshot|null)=>void;compactSowing?:boolean;
+ onContinue?:()=>void;onFollow?:()=>void;onOpenHealth?:()=>void;cultureStage?:string;cultureCycle?:KqCultureCycle;cultureServerNow?:number;onSnapshot?:(snapshot:KqMediumSnapshot|null)=>void;compactSowing?:boolean;
 }){
  const [view,setView]=useState<KqMediumSnapshot|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const [dosage,setDosage]=useState<KqBedDosage>(blank),[mixQuote,setMixQuote]=useState<KqBedMixQuote|null>(null);
  const [reference,setReference]=useState<KqBedMixQuote|null>(null);
+ const [pour,setPour]=useState<{key:keyof KqBedDosage;id:number}|null>(null);
+ const pourId=useRef(0);
  const [aquariumOpen,setAquariumOpen]=useState(false);
  const [offer,setOffer]=useState<Offer|null>(null);
  const mulchSection=useRef<HTMLDivElement>(null);
@@ -216,6 +219,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
     {cost>view.cashCents&&<p>Ta trésorerie ne couvre pas le remplissage.</p>}
    </details>
    {capacity&&composition&&<details ref={mixer} data-bed-mix-form><summary>Composer mon mélange</summary>
+    <KqBedLiveCutaway capacity={capacity} area={zone.area} dosage={dosage} pour={pour}/>
     <fieldset disabled={unavailable||!!offer} className={mixStyles.fields}>
     <legend>Dosages de jeu par m²</legend>
     {fields.map(([key,label,unit])=>{
@@ -228,13 +232,16 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
       <input id={uid} className={mixStyles.mixSlider} aria-describedby={`${uid}-limit`} aria-invalid={invalid}
        aria-valuetext={`${dosage[key].toLocaleString("fr-FR")} ${unit}`} type="range"
        min={0} max={max} step={1} value={dosage[key]} disabled={max===0}
-       onChange={event=>{setMixQuote(null);const value=Number(event.currentTarget.value);setDosage(s=>({...s,[key]:value}));}}/>
+       onChange={event=>{
+        const value=Number(event.currentTarget.value),next={...dosage,[key]:value};
+        setMixQuote(null);setDosage(next);
+        setPour(value>dosage[key]&&getKqBedMixVolume(next,capacity).valid?{key,id:++pourId.current}:null);
+       }}/>
       <div className={mixStyles.sliderScale}><span aria-hidden="true">0</span>
        <small id={`${uid}-limit`}>Max. disponible : {max.toLocaleString("fr-FR")} {unit}</small></div>
      </div>;
     })}
     </fieldset>
-    <KqBedDraft dosage={dosage} area={zone.area} capacity={capacity.capacityMlPerM2} baseMl={composition.baseMl} biocharMlPerGram={capacity.biocharMlPerGram} valid={composition.valid}/>
     <div className={mixStyles.capacity}>
      <p><strong>Capacité : {litres(volume)} au total</strong>{zone.area>1&&` · ${litres(capacity.capacityMlPerM2)}/m²`}</p>
      <p role="status" aria-atomic="true">{litres(Math.max(0,composition.baseMl)*zone.area)} de terreau + {litres(composition.componentsMl*zone.area)} d’autres composants</p>
@@ -253,7 +260,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
      onPin={()=>{if(mixQuote)setReference(mixQuote);}}
      onRestore={()=>{
       if(!reference||reference.zoneId!==zoneId||reference.area!==zone.area)return;
-      setDosage({...reference.dosage});setMixQuote(null);setOffer(null);
+      setPour(null);setDosage({...reference.dosage});setMixQuote(null);setOffer(null);
       void load({cmd:{action:"bed-mix-quote",zoneId,expectedArea:zone.area,dosage:reference.dosage}});
      }}
      onClear={()=>setReference(null)}/>
@@ -286,7 +293,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
          const key=row.code==="KIT-STRUCTURE"?"structure":row.code==="KIT-COMPOST"?"compost":null;
          if(key)adjusted[key]=Math.max(0,Math.floor(row.onHand/(1000*mixQuote.area)));
         }
-        setDosage(adjusted);setMixQuote(null);void load({cmd:{action:"bed-mix-quote",zoneId,expectedArea:zone.area,dosage:adjusted}});
+        setPour(null);setDosage(adjusted);setMixQuote(null);void load({cmd:{action:"bed-mix-quote",zoneId,expectedArea:zone.area,dosage:adjusted}});
        }}>Adapter au stock et recalculer</button>
      </div>}
      <div className={mixStyles.compareActions}>
@@ -305,13 +312,13 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
    <header className={mixStyles.bedIdentity}>
     <Image src={KQ_WOOD_BED.artwork} alt="" width={304} height={304} sizes="76px" className={mixStyles.bedArt}/>
     <div><h4>{KQ_WOOD_BED.name}</h4>
-    <p data-bed-contents><strong>{litres(bed.volumeMl)} en place</strong> · {mixParts}</p>
+    <p data-bed-contents data-bed-repeat-sowing={zone.running&&bed.cycles>0||undefined}><strong>{litres(bed.volumeMl)} en place</strong> · {mixParts}</p>
     <p data-bed-fauna>{bed.mulch?KQ_MULCH_LABELS[bed.mulch.code]+(bed.mulch.active?"":" · à retirer"):bed.covered?"Couvert de résidus":"Sol nu"}{bed.springtails?" · Collemboles":""}{bed.worms?" · Vers de compost":""}
      {woodlice&&woodlice.points>0?" · Cloportes":""}{wormPrice!==undefined&&residues>0?` · ${residues} unités de résidus (jeu)`:""}</p></div>
    </header>
    <details className={mixStyles.aquariumEntry} data-bed-aquarium-entry onToggle={event=>setAquariumOpen(event.currentTarget.open)}>
     <summary className={board.control}>Voir le bac en coupe</summary>
-    {aquariumOpen&&<KqBedAquarium bed={bed} running={zone.running} stage={cultureStage}/>}
+    {aquariumOpen&&<KqBedAquarium bed={bed} running={zone.running} stage={cultureStage} cycle={cultureCycle} serverNow={cultureServerNow}/>}
    </details>
    {colonies&&<section aria-label="Vie du sol" className={mixStyles.colonyPanel}>
     <h5 ref={lifeHeading} tabIndex={-1} data-bed-life-title><Leaf size={18} aria-hidden="true"/> Paillage et vie du bac</h5>

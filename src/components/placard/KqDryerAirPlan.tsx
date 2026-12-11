@@ -338,9 +338,9 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
     </div>}
     {shared && <section className={styles.dryerRoomForecast} aria-label="Prévision de la pièce" data-dryer-room-forecast>
       <KqDryerHumidityPlot humidity={shared.humidity} title="Humidité de la pièce" />
-      <p><strong>{shared.lots} {shared.lots === 1 ? "lot manuel en séchage" : "lots manuels en séchage"}</strong>
-        {" · "}{shared.grams.toLocaleString("fr-FR")} g équiv. sec</p>
-      <small>Estimation à charge constante, selon les réglages enregistrés. Hors campagnes et personnel.</small>
+      <p><strong>{shared.lots} {shared.lots === 1 ? "lot en séchage" : "lots en séchage"}</strong>
+        {" · "}{shared.grams.toLocaleString("fr-FR")} g équiv. sec{shared.staffLots ? ` · équipe : ${shared.staffLots}` : ""}</p>
+      <small>Estimation à charge constante, selon les réglages enregistrés. Les campagnes sans charge confirmée sont hors estimation.</small>
     </section>}
     {kind === "drying" && roomForecast?.status === "unavailable" && <p data-dryer-room-unavailable>Prévision de la pièce indisponible pour ces lots.</p>}
     {estimate && trial && <details className={styles.dryerDetails} data-dryer-air-details>

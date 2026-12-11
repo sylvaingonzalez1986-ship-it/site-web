@@ -23,7 +23,7 @@ import { KqEarnedMission } from "./KqEarnedMission";
 import { KqCommerceWorkshopScene } from "./KqCommerceWorkshopScene";
 import { KqCustomerDemandDashboard } from "./KqCustomerDemandDashboard";
 import { KqShopOverview } from "./KqShopOverview";
-import { KqOnlineDashboard, KqOnlineStore } from "./KqOnlineStore";
+import { KqOnlineDashboard, KqOnlineStore, type KqListingChange } from "./KqOnlineStore";
 import { KqStorageStatus } from "./KqStorageStatus";
 import { KqLotSummary } from "./KqLotSummary";
 import { getKqLotSummary } from "@/lib/kanab-quest-lot-summary";
@@ -51,7 +51,7 @@ function ReturnToBed({ flowerId }: { flowerId: string }) {
     return () => controller.abort();
   }, [api, flowerId]);
   if (!zoneId) return null;
-  return <Link className={styles.primary} prefetch={false} data-commerce-return-bed
+  return <Link className={styles.primary} prefetch={false} data-commerce-return-bed data-sylvain-target="return-bed"
     href={`/arene/placard?${new URLSearchParams({ view: "workshop", zone: zoneId })}`}>
     <Leaf size={17} aria-hidden="true" /> Revenir au bac
   </Link>;
@@ -203,6 +203,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
   const [channel, setChannel] = useState<KqSalesChannel | null>(null); const [policy, setPolicy] = useState<KqOnlinePrice>("advised");
   const [shopPrice, setShopPrice] = useState("3,00");
   const [selectedId, setSelectedId] = useState(""); const [quantity, setQuantity] = useState<string | null>(null); const [route, setRoute] = useState<KqMarketRouteCode>("raw");
+  const [listingChange, setListingChange] = useState<KqListingChange | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null); const [receipt, setReceipt] = useState<SaleResult | null>(initialReceipt ?? null);
   const [pendingSale, setPendingSale] = useState<Confirmation | null>(null);
   const [pendingWork, setPendingWork] = useState<Confirmation | null>(null);
@@ -283,6 +284,12 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
   const soldStock = saleComplete ? data?.stocks.find(item => item.id === receipt.stockId) : undefined;
   const canSellRemaining = soldStock && soldStock.remainingUnits > 0;
   const onlineScreen = sales && channel === "online" && Boolean(data?.online) && Boolean(stock);
+  const startingWithoutEquipment = sales && !!data && !data.computerOwned && data.shopPartners === 0;
+  const starterPath = startingWithoutEquipment && data && stock && !channel
+    ? (["cbd-shop", "wholesale"] as const).find(code =>
+        quoteKqCommerce(data, stock, code, "advised", undefined, liveNow).units > 0)
+    : undefined;
+  const channelOrder = starterPath === "wholesale" ? (["wholesale", "cbd-shop", "online"] as const) : (["cbd-shop", "wholesale", "online"] as const);
   const missingRequestedLot = sales && !saleComplete && ((Boolean(lotNotice) && !selectedId) || Boolean(selectedId && data && !raw && !stock));
   const screen = activeMode === "overview" ? "overview" : demands ? "demands" : dashboard ? "dashboard" : missingRequestedLot ? "missing-lot" : saleComplete ? "receipt" : onlineScreen ? "online" : stock ? channel ? "offer" : "distribution" : raw ? "preparation" : "lots";
   useEffect(() => {
@@ -366,7 +373,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     focusMode.current = true; setSelectedId(id); setQuantity(null); setRoute("raw"); setChannel(pickedStock?.route === "raw" && selectedContact && !selectedContact.served ? "cbd-shop" : null); setPolicy("advised"); setShopPrice("3,00"); setReceipt(null); setError(""); setLotNotice("");
     onLotSelectionChange?.(id || undefined, flowerId);
   }
-  function changeMode(next: KqCommerceMode, listingId?: string) { focusMode.current = true; setLocalMode(next); onModeChange?.(next, listingId); }
+  function changeMode(next: KqCommerceMode, listingId?: string) { focusMode.current = true; setListingChange(null); setLocalMode(next); onModeChange?.(next, listingId); }
   function chooseChannel(code: KqSalesChannel | null) { focusMode.current = true; setChannel(code); setQuantity(null); setPolicy("advised"); setShopPrice("3,00"); setError(""); }
   function chooseDemandLot(id: string, code: KqSalesChannel) {
     if (!sales) {
@@ -390,7 +397,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     else heading.current?.focus();
   }
   function ask(title: string, description: string, body: Record<string, unknown>, cost?: number) {
-    setError(""); setConfirmation({ title, description, body: { ...body, requestKey: createClientRequestKey() }, cost });
+    setError(""); setListingChange(null); setConfirmation({ title, description, body: { ...body, requestKey: createClientRequestKey() }, cost });
   }
   function askPreparation() {
     if (pendingWork) { setConfirmation(pendingWork); return; }
@@ -480,6 +487,11 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
         onLotSelectionChange?.(result.stockId, flowerId);
       }
       await load(); api.notify("kq:equipment-updated");
+      const { action, command, payload } = confirmation.body;
+      const listingId = payload && typeof payload === "object" && "listingId" in payload ? payload.listingId : undefined;
+      if (action === "online" && (command === "pause-listing" || command === "resume-listing" || command === "discard-listing") && typeof listingId === "string") {
+        setListingChange({ listingId, status: command === "discard-listing" ? "discarded" : command === "pause-listing" ? "paused" : "active" });
+      }
       if (confirmation.body.action === "processing-work" || confirmation.preparation?.quote.processingWork) api.notify("kq:staff-updated");
       if (confirmation.body.action === "online" && confirmation.body.command === "create-listing") changeMode("dashboard");
     } catch (e) {
@@ -532,6 +544,9 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
       </div>}
     </section>
   </div>;
+  const commercialLotSheet = stock ? <div className={styles.lotSheet}><KqLotSummary source={{ kind: "product", stock }} compact={screen === "distribution" || screen === "offer"}>
+        <Link prefetch={false} data-commerce-open-lot-storage className={styles.back} href={storageHref} onClick={openStorage}>Stockage de cette récolte <ArrowRight size={16} aria-hidden="true" /></Link>
+      </KqLotSummary></div> : null;
   if (activeMode === "overview") return <KqShopOverview data={data} loading={loading} refreshing={refreshing} error={error || loadError} now={liveNow} headingRef={heading} onRefresh={() => void load()} onPrepareStock={browseDemandLots} onViewSales={listingId => changeMode("dashboard", listingId)} onViewDemands={() => changeMode("demands")} onOpenBusiness={onOpenBusiness} onOpenMerch={onOpenMerch} onOpenTreasury={onOpenTreasury} onOpenCulture={onOpenCulture} />;
   return <main className={styles.page} data-screen={screen} data-warehouse-extracts={workshop || undefined} data-commerce-flower={raw?.flowerId ?? stock?.flowerId} data-commerce-lot={raw || stock ? selectedId : undefined} data-commerce-missing-flower={missingRequestedLot ? initialFlowerId : undefined} data-commerce-missing-lot={missingRequestedLot ? initialLotId ?? selectedId : undefined}
     data-sylvain-target={workshop ? "processing" : "commerce"} data-sylvain-seen={!api.isTutorial && !loading && !refreshing && !error && !loadError && (raw || stock) ? workshop ? "processing" : "commerce" : undefined} tabIndex={-1}
@@ -556,21 +571,19 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     {!loading && demands ? <KqCustomerDemandDashboard data={data} now={liveNow} busy={busy || refreshing} onRetry={() => void load()} onChooseLot={chooseDemandLot} onOpenCulture={onOpenCulture} onOpenListings={openDemandListings} onBrowseLots={browseDemandLots} /> : null}
     {!workshop && !demands && mode === undefined ? <button type="button" className={styles.back} onClick={() => changeMode("demands")}>← Demandes du moment</button> : null}
     {loading ? <p className={styles.loading}><LoaderCircle className={styles.spin} /> {workshop ? "Lecture des lots de l’atelier…" : "Ouverture du comptoir…"}</p> : data && !demands && !missingRequestedLot ? <section key={screen} className={styles.flow} aria-labelledby={dashboard ? undefined : "commerce-step-title"}>
-      {!workshop && !dashboard && (!emptyComptoir || saleComplete) ? <ol className={styles.steps} aria-label="Les étapes de la vente">{["Récolte", "Préparation", "Mode de vente", "Validation"].map((step, index) => <li key={step} aria-current={index === currentStep ? "step" : undefined} data-complete={index < currentStep}><span aria-hidden="true">{index < currentStep ? <Check size={13} /> : index + 1}</span>{step}</li>)}</ol> : null}
+      {!workshop && !dashboard && !starterPath && (!emptyComptoir || saleComplete) ? <ol className={styles.steps} aria-label="Les étapes de la vente">{["Récolte", "Préparation", "Mode de vente", "Validation"].map((step, index) => <li key={step} aria-current={index === currentStep ? "step" : undefined} data-complete={index < currentStep}><span aria-hidden="true">{index < currentStep ? <Check size={13} /> : index + 1}</span>{step}</li>)}</ol> : null}
       {!dashboard && !saleComplete && (raw || stock || onlineScreen) ? <button className={styles.back} disabled={workshop && workshopBusy} onClick={() => stock && channel ? chooseChannel(null) : choose("")}>← {stock && channel ? "Comparer les circuits" : "Retour aux lots"}</button> : null}
-      {!dashboard ? <h2 id="commerce-step-title" ref={heading} data-commerce-view-heading tabIndex={-1}>{title}</h2> : null}
+      {!dashboard ? <h2 id="commerce-step-title" ref={heading} data-commerce-view-heading tabIndex={-1} className={onlineScreen ? "sr-only" : undefined}>{title}</h2> : null}
       {sales && !workshop && !saleComplete && prospectedShopId && !contact ? <div data-commerce-target-shop>
         <p>{contactMissing ? "Cette boutique n’est pas disponible dans ton réseau. Aucun autre acheteur n’a été sélectionné."
           : selectedContact?.served ? `${selectedContact.name} a déjà été livrée sur ce cycle.`
           : selectedContact ? `Destination : ${selectedContact.name} · ${selectedContact.city}. Choisis un lot de fleurs entières passé devant le jury.` : ""}</p>
         <button type="button" className={styles.back} onClick={() => setProspectedShopId("")}>Retirer la boutique du devis</button>
       </div> : null}
-      {!dashboard && !saleComplete && stock ? <div className={styles.lotSheet}><KqLotSummary source={{ kind: "product", stock }} compact={screen === "distribution" || screen === "offer"}>
-        <Link prefetch={false} data-commerce-open-lot-storage className={styles.back} href={storageHref} onClick={openStorage}>Stockage de cette récolte <ArrowRight size={16} aria-hidden="true" /></Link>
-      </KqLotSummary></div> : null}
+      {!dashboard && !saleComplete && !starterPath && !onlineScreen ? commercialLotSheet : null}
       {!dashboard && !saleComplete && stock && (stock.processingReadyAt || stock.processingWork) ? <><KqCommerceWorkshopScene stock={stock} now={loadError ? undefined : liveNow} />{stock.processingWork?.status === "blocked" ? <div className={styles.actions}><button type="button" className={styles.primary} data-resume-processing disabled={busy || refreshing || !!loadError} onClick={() => void askProcessingWork()}>Reprendre la transformation <ArrowRight size={18} aria-hidden="true" /></button><button type="button" disabled={busy || refreshing} onClick={() => void load()}>Actualiser les heures</button></div> : null}</> : null}
       {!workshop && !dashboard && data.strength === "merchant" ? <p><Sparkles size={16} aria-hidden="true" /> Commercial · capacité de vente +50 % en ligne et en boutique. Recettes et progression du recrutement +50 %.</p> : null}
-      {dashboard ? data.online ? <KqOnlineDashboard key={initialListingId ?? "all"} initialListingId={initialListingId} data={data} now={liveNow} busy={busy} onAsk={ask} onOpenBusiness={onOpenBusiness} onOpenMerch={onOpenMerch} onOpenShop={() => onOpenShop("COMPUTER", raw?.flowerId ?? stock?.flowerId)} onPrepareStock={browseDemandLots} /> : <div className={styles.dashboardUnavailable}><p>Le suivi des annonces en ligne n’est pas disponible dans cet atelier.</p><button className={styles.primary} onClick={browseDemandLots}>Choisir un lot <ArrowRight size={18} aria-hidden="true" /></button></div> : saleComplete ? <div className={styles.saleDone} role="status" data-commerce-sale-receipt data-new-receipt={receipt !== restoredReceipt.current && !receipt.replayed || undefined}>
+      {dashboard ? data.online ? <KqOnlineDashboard key={initialListingId ?? "all"} initialListingId={initialListingId} listingChange={listingChange} data={data} now={liveNow} busy={busy} onAsk={ask} onOpenBusiness={onOpenBusiness} onOpenMerch={onOpenMerch} onOpenShop={() => onOpenShop("COMPUTER", raw?.flowerId ?? stock?.flowerId)} onPrepareStock={browseDemandLots} /> : <div className={styles.dashboardUnavailable}><p>Le suivi des annonces en ligne n’est pas disponible dans cet atelier.</p><button className={styles.primary} onClick={browseDemandLots}>Choisir un lot <ArrowRight size={18} aria-hidden="true" /></button></div> : saleComplete ? <div className={styles.saleDone} role="status" data-commerce-sale-receipt data-new-receipt={receipt !== restoredReceipt.current && !receipt.replayed || undefined}>
         <span className={styles.successEmblem}><Coins size={42} aria-hidden="true" /><Sparkles size={22} aria-hidden="true" /></span>
         <h3>Reçu de vente</h3>
         <strong>{receipt.netPayoutCents === undefined ? "Versement non renseigné" : `${formatKqCash(receipt.netPayoutCents)} versés`}</strong>
@@ -607,9 +620,10 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
         </div>
         <details className={styles.preparationDetails}><summary>Récolte, qualité et stockage</summary><KqLotSummary source={{ kind: "raw", lot: raw }}><Link prefetch={false} data-commerce-open-lot-storage className={styles.back} href={storageHref} onClick={openStorage}>Stockage de cette récolte <ArrowRight size={16} aria-hidden="true" /></Link></KqLotSummary></details>
       </div> : workshop ? stock ? null : extractionLots : stock && !channel ? <>
-        <p>Compare les quantités achetables et le versement estimé après TVA et retenues. Le devis confirme le montant avant la vente.</p>
+        {starterPath ? <p><strong>{stock.name}</strong> · {qualityScore(getKqCommerceStockQuality(stock))}</p>
+          : <p>Le devis confirme le montant net avant la vente.</p>}
         {data.campaign && data.campaign.event !== "normal" ? <p className={styles.event}>{KQ_COMMERCE_EVENTS[data.campaign.event]}</p> : null}
-        <div className={channelStyles.choices} aria-label="Circuits de vente">{(["cbd-shop", "wholesale", "online"] as const).map(code => {
+        <div className={channelStyles.choices} aria-label="Circuits de vente">{channelOrder.map(code => {
           if (code === "online" && data.online) {
             const setup = !data.computerOwned ? `Ordinateur requis · ${formatKqCash(KQ_COMPUTER_PRICE_CENTS)}`
               : !data.online.site.createdAt ? "Boutique à ouvrir gratuitement dans Développer."
@@ -634,17 +648,18 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
           const proposal = quoteKqCommerce(data, stock, code, "advised", undefined, liveNow);
           const payment = !proposal.reason && data.business && Number.isSafeInteger(data.electricityOutstandingCents)
             ? previewKqBusinessPayment(proposal.payoutCents, data.business, data.electricityOutstandingCents) : null;
-          return <article key={code} className={channelStyles.choice} data-sales-channel={code} data-unavailable={proposal.reason ? "true" : undefined}>
-            <header className={channelStyles.heading}><h3>{KQ_CHANNELS[code].name}</h3><small>Paiement immédiat à la vente</small></header>
+          return <article key={code} className={channelStyles.choice} data-sales-channel={code} data-starter-path={starterPath === code || undefined} data-unavailable={proposal.reason ? "true" : undefined}>
+            <header className={channelStyles.heading}><h3>{KQ_CHANNELS[code].name}</h3><small>{starterPath === code ? <><Check size={14} aria-hidden="true" /> Vente possible sans équipement</> : "Paiement immédiat à la vente"}</small></header>
             <div className={channelStyles.amount}><strong>{proposal.reason ? "Indisponible" : formatKqCash(payment?.netPayoutCents ?? proposal.payoutCents)}</strong>{!proposal.reason ? <><span>{payment ? "Net estimé en caisse" : "TTC estimés · net au devis"}</span><small>{payment ? `${formatKqCash(proposal.payoutCents)} TTC · ` : ""}Pour {grams(proposal.units)} sur {grams(stock.remainingUnits)}<br />{formatKqCash(Math.round(proposal.unitCents))}/g{proposal.customerDemand && proposal.customerDemand.units < proposal.units ? " en moyenne" : ""}</small></> : null}</div>
             <div className={channelStyles.notes}>
               {proposal.customerDemand ? <p>Goûts demandés : +{proposal.customerDemand.bonusPercent.toLocaleString("fr-FR")} % sur {grams(proposal.customerDemand.units)}, déjà inclus.</p> : null}
               {proposal.reason ? <p className={channelStyles.warning}>{proposal.reason}</p> : <ChannelQuality stock={stock} channel={code} now={liveNow} />}
               <p>{code === "wholesale" ? "Prix bas · aucun gain de réputation." : code === "cbd-shop" ? (data.shopPricingVersion === 1 && stock.route === "raw" && data.prospectedShops?.length ? "Prix ajustable auprès de tes contacts." : "Ton réseau dépend de la qualité livrée.") : "Prix et quantité ajustables à l’étape suivante."}</p>
             </div>
-            <button className={channelStyles.action} onClick={() => chooseChannel(code)} aria-label={`Voir l’offre ${KQ_CHANNELS[code].name}`}>{proposal.reason ? "Voir les conditions" : "Voir l’offre"}<ArrowRight size={16} aria-hidden="true" /></button>
+            <button className={channelStyles.action} onClick={() => chooseChannel(code)} aria-label={starterPath === code ? `Voir le montant · ${KQ_CHANNELS[code].name}` : `Voir l’offre ${KQ_CHANNELS[code].name}`}>{proposal.reason ? "Voir les conditions" : starterPath === code ? "Voir le montant" : "Voir l’offre"}<ArrowRight size={16} aria-hidden="true" /></button>
           </article>;
         })}</div>
+        {starterPath ? commercialLotSheet : null}
         <details className={channelStyles.explanation}><summary>Comprendre les montants et les commandes</summary><KqHelpDashboard><KqHelpSteps steps={[
   { art: "commerce" as const, label: "Montant TTC proposé" },
   { art: "help-accounts" as const, label: "TVA et factures déduites", detail: "Analyses, électricité, soins et fournisseurs échus." },

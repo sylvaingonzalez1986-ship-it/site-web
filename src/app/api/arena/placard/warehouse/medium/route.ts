@@ -85,5 +85,5 @@ async function requestMedium(request?:Request,refreshHabitat=false) {
   return data?respond(data,200,account):respond({error:feedback.kq_medium_profile},409,account);
  }catch{return respond({error:"Atelier momentanément indisponible."},503,account);}
 }
-export async function GET(request?:Request){const habitat=!!request&&new URL(request.url).searchParams.get("habitat")==="1";return habitat?requestMedium(request,true):requestMedium();}
+export async function GET(request:Request){const habitat=!!request&&new URL(request.url).searchParams.get("habitat")==="1";return habitat?requestMedium(request,true):requestMedium();}
 export async function POST(request:Request){return requestMedium(request);}

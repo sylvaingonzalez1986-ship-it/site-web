@@ -14,8 +14,8 @@ export type KqHarvestRow = {
 const order: Record<KqHarvestState, number> = { overflow: 0, storage: 1, "trim-check": 2, trim: 3, jury: 4, duel: 5, queued: 6, ready: 7, curing: 8, empty: 9 };
 const knownAmount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
-export function isKqHarvestBeforeJury(lot: Pick<StorageLot, "flowerStatus">) {
-  return lot.flowerStatus !== "burned";
+export function isKqHarvestBeforeJury(lot: Pick<StorageLot, "flowerStatus"|"individualJury">) {
+  return !lot.individualJury && lot.flowerStatus !== "burned";
 }
 
 /** The journey stage stays available even when surplus takes priority in the list. */
@@ -43,7 +43,7 @@ function harvestState(status: string, projection?: StorageLot["projection"], tri
 }
 
 export function isKqHarvestAtJury(row: KqHarvestRow) {
-  const step = getKqHarvestStep(row.lot?.flowerStatus ?? row.flower?.status ?? "unknown", row.lot?.projection ?? row.flower?.storage, row.lot ? row.lot.trim : row.flower?.trim);
+  const step = getKqHarvestStep((row.lot?.individualJury ? "burned" : row.lot?.flowerStatus) ?? row.flower?.status ?? "unknown", row.lot?.projection ?? row.flower?.storage, row.lot ? row.lot.trim : row.flower?.trim);
   return step === "jury" || step === "queued" || step === "duel";
 }
 
@@ -53,7 +53,7 @@ type HarvestAction = { destination: "storage"; label: string }
   | { destination: "market"; label: string; section: KqHarvestMarketSection };
 
 export function getKqHarvestActions(row: KqHarvestRow): HarvestAction[] {
-  const status = row.lot?.flowerStatus ?? row.flower?.status ?? "unknown";
+  const status = (row.lot?.individualJury ? "burned" : row.lot?.flowerStatus) ?? row.flower?.status ?? "unknown";
   const trim = getKqTrimPresentation(row.lot ? row.lot.trim : row.flower?.trim);
   const step = getKqHarvestStep(status, row.lot?.projection ?? row.flower?.storage, row.lot ? row.lot.trim : row.flower?.trim);
   const overflow = row.state === "overflow";
@@ -61,13 +61,13 @@ export function getKqHarvestActions(row: KqHarvestRow): HarvestAction[] {
   if (overflow) actions.push({ destination: "storage", label: "Protéger le surplus" });
   if (status === "available" && trim.status !== "ready") actions.push({ destination: "trim", label: trim.buttonLabel });
   if (step === "jury" || step === "queued" || step === "duel") {
-    actions.push({ destination: "arena", label: step === "jury" ? "Présenter au jury" : "Suivre le duel" });
+    if (!(step === "jury" && overflow && row.lot)) actions.push(step === "jury" && row.lot ? {destination:"storage",label:"Présenter au jury individuel"} : { destination: "arena", label: step === "jury" ? "Présenter au jury" : "Suivre le duel" });
   } else if (step === "empty") {
     actions.push({ destination: "market", section: "dashboard", label: "Voir mon stock en vente" });
   } else if (status === "burned" && (step === "ready" || step === "curing")) {
     actions.push({ destination: "market", section: "sales", label: step === "ready" && !overflow ? "Préparer la vente" : "Voir l’offre grossiste" });
   }
-  if (!overflow && step !== "empty" && (row.lot || !isKqHarvestAtJury(row))) {
+  if (!overflow && !actions.some(action=>action.destination==="storage") && step !== "empty" && (row.lot || !isKqHarvestAtJury(row))) {
     actions.push({ destination: "storage", label: step === "storage" ? "Vérifier le stockage" : isKqHarvestAtJury(row) ? "Voir le stockage" : "Gérer le stockage" });
   }
   return actions;
@@ -76,7 +76,7 @@ export function getKqHarvestActions(row: KqHarvestRow): HarvestAction[] {
 /** Explain the gate without turning a forecast into a confirmed jury entry. */
 export function getKqHarvestJuryCue(row: KqHarvestRow, serverNow?: string) {
   const projection = row.lot?.projection ?? row.flower?.storage;
-  const status = row.lot?.flowerStatus ?? row.flower?.status;
+  const status = (row.lot?.individualJury ? "burned" : row.lot?.flowerStatus) ?? row.flower?.status;
   if (status !== "available") return null;
   const trim = normalizeKqFlowerTrim(row.lot ? row.lot.trim : row.flower?.trim);
   if (projection?.stage === "curing") {
@@ -92,7 +92,7 @@ export function getKqHarvestJuryCue(row: KqHarvestRow, serverNow?: string) {
     };
   }
   if (projection?.stage !== "ready") return { message: "Vérifie l’état de l’affinage avant de passer au jury.", date: null };
-  if (trim.status === "ready") return { message: "Affinage et trim terminés. Le jury juge la Fleur d’Arène ; tu gardes ton stock.", date: null };
+  if (trim.status === "ready") return { message: "Affinage et trim terminés. Le jury individuel évalue ce lot sans duel. Tu gardes ton stock et ta Fleur d’Arène.", date: null };
   return {
     message: trim.status === "unknown" ? "L’affinage est terminé. Le jeu doit encore confirmer le trim avant le jury."
       : "L’affinage est terminé. Termine le trim (retire les petites feuilles) pour accéder au jury.",
@@ -203,7 +203,7 @@ export function getKqStorageHarvestOverview(storage: KqStorageSnapshot | null): 
 export function getKqHarvestRows(flowers: readonly KqOfficialFlower[], storage: KqStorageSnapshot | null): KqHarvestRow[] {
   const rows = new Map<string, KqHarvestRow>();
   for (const lot of storage?.lots ?? []) {
-    const state = harvestState(lot.flowerStatus, lot.projection, lot.trim);
+    const state = harvestState(lot.individualJury?"burned":lot.flowerStatus, lot.projection, lot.trim);
     rows.set(lot.flowerId, { id: lot.flowerId, name: lot.varietyName, state, lot });
   }
   for (const flower of flowers) {

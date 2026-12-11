@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createKqOnlinePreview, estimateKqOnlineOffer, getKqOnlineAudience, getKqOnlinePriceAcceptance, getKqOnlineSatisfaction, getKqOnlineUpgradeCost, getKqOnlineSaleableHours, getKqOnlineTierEligibility, KQ_ONLINE_PACKAGING, KQ_ONLINE_SITE_TIERS, type KqOnlineSiteTier } from "./kanab-quest-online";
+import { createKqOnlinePreview, estimateKqOnlineOffer, getKqOnlineAudience, getKqOnlinePriceAcceptance, getKqOnlineSatisfaction, getKqOnlineUpgradeCost, getKqOnlineSaleableHours, getKqOnlinePacketsBeforeQualityLimit, getKqOnlineTierEligibility, KQ_ONLINE_PACKAGING, KQ_ONLINE_SITE_TIERS, type KqOnlineSiteTier } from "./kanab-quest-online";
 import { createKqBusinessPreview, isKqShopActive } from "./kanab-quest-business";
 import { quoteKqCommerce, type KqCommerceState, type KqCommerceStock } from "./kanab-quest-commerce";
 
@@ -18,6 +18,15 @@ describe("Progressive online commerce", () => {
     expect(forecast({ packetPriceCents: 1000000 }).ordersPerDay).toBe(0);
     expect(forecast({ packetPriceCents: 0 }).ordersPerDay).toBe(0);
     expect(forecast({ packetPriceCents: 1.2 }).ordersPerDay).toBe(0);
+  });
+
+  it("suggests only complete packets strictly before the simulated quality limit", () => {
+    expect(getKqOnlinePacketsBeforeQualityLimit(1.5, 48)).toBe(2);
+    expect(getKqOnlinePacketsBeforeQualityLimit(1.5, 52)).toBe(3);
+    expect(getKqOnlinePacketsBeforeQualityLimit(.3, 60)).toBe(0);
+    expect(getKqOnlinePacketsBeforeQualityLimit(0, 60)).toBe(0);
+    expect(getKqOnlinePacketsBeforeQualityLimit(Infinity, 60)).toBe(0);
+    expect(getKqOnlinePacketsBeforeQualityLimit(1, 0)).toBe(0);
   });
 
   it("decreases demand continuously when the exact asking price rises", () => {

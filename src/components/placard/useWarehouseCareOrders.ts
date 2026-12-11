@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KQ_WAREHOUSE_CARE_ACCOUNT_HEADER, type KqWarehouseCareCommand, type KqWarehouseCareSnapshot } from "@/lib/kanab-quest-warehouse-care";
+import { getKqCareRefreshInterval } from "@/lib/kq-warehouse-care-refresh";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 
 const endpoint = "/api/arena/placard/warehouse/care-orders";
@@ -32,6 +33,7 @@ export function useWarehouseCareOrders(scope: string, enabled: boolean, onPaid: 
   const sequence = useRef(0);
   const writing = useRef(false);
   const owner = useRef<string | null>(null);
+  const automaticRead = useRef(false);
   const request = useCallback(async (command?: KqWarehouseCareCommand) => {
     if (!enabled || writing.current) return null;
     const seq = ++sequence.current;
@@ -99,14 +101,13 @@ export function useWarehouseCareOrders(scope: string, enabled: boolean, onPaid: 
   }, [api, enabled, request, retry]);
   useEffect(() => {
     if (!state || busy || retry) return;
-    const now = Date.parse(state.serverNow);
-    const times = [
-      ...state.missions.flatMap(m => [m.startsAt, m.worksAt, m.endsAt]),
-      ...(state.network?.cycles.flatMap(cycle => [cycle.startsAt, cycle.endsAt]) ?? []),
-      ...(state.network?.stations.map(station => station.nextAt) ?? []),
-    ].map(time => time ? Date.parse(time) - now : 0).filter(time => time > 0);
-    const refresh = () => { if (document.visibilityState === "visible") void request(); };
-    const timer = window.setInterval(refresh, Math.max(1000, Math.min(60000, ...times) + 100));
+    const refresh = async () => {
+      if (document.visibilityState !== "visible" || automaticRead.current) return;
+      automaticRead.current = true;
+      try { await request(); }
+      finally { automaticRead.current = false; }
+    };
+    const timer = window.setInterval(refresh, getKqCareRefreshInterval(state));
     document.addEventListener("visibilitychange", refresh);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [state, busy, retry, request]);

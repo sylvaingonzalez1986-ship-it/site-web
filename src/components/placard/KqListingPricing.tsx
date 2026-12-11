@@ -5,7 +5,8 @@ import { ArrowRight, Check, Clock3 } from "lucide-react";
 import { getKqAdvertisingMultiplier } from "@/lib/kanab-quest-business";
 import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
-import { estimateKqOnlineOffer, getKqOnlineSaleableHours, type KqOnlineListing } from "@/lib/kanab-quest-online";
+import { estimateKqOnlineOffer, type KqOnlineListing } from "@/lib/kanab-quest-online";
+import { getKqOnlineClock, getKqOnlineRemainingSaleableMs, KQ_ONLINE_HOUR_MS } from "@/lib/kanab-quest-online-clock";
 import { getKqShopStrategyPlans } from "@/lib/kanab-quest-shop-strategy";
 import { KqPriceSlider } from "./KqPriceSlider";
 import { hasKqPriceLoyaltyRisk } from "./kq-price-slider";
@@ -15,6 +16,14 @@ import styles from "./KqListingPricing.module.css";
 
 type Ask = (title: string, description: string, body: Record<string, unknown>, cost?: number) => void;
 const number = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+
+function qualityWindow(ms: number) {
+  const seconds = Math.ceil(ms / 1000);
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ""}`;
+  if (seconds < 48 * 3600) return `${number(seconds / 3600)} h`;
+  return `${number(seconds / 86400)} j`;
+}
 
 /** The only price editor: suggested prices and free entry share one confirmation. */
 export function KqListingPricing({ listing, data, busy, onAsk, onCancel }: {
@@ -36,8 +45,9 @@ export function KqListingPricing({ listing, data, busy, onAsk, onCancel }: {
   });
   const forecast = valid ? estimate : null;
   const running = listing.status === "active" && online.site.active && listing.qualityScore >= 5.8;
-  const saleableHours = getKqOnlineSaleableHours(listing.qualityScore, listing.packagingCode);
-  const risk = running && forecast && (forecast.ordersPerDay <= 0 || listing.remainingPackets / forecast.ordersPerDay * 24 > saleableHours);
+  const clock = getKqOnlineClock(online.serverNow, data.gameClockCutoverAt);
+  const saleableMs = getKqOnlineRemainingSaleableMs(listing, clock);
+  const risk = running && forecast && saleableMs !== null && (forecast.ordersPerDay <= 0 || clock.actualHours(listing.remainingPackets / forecast.ordersPerDay * 24) * KQ_ONLINE_HOUR_MS > saleableMs);
   const changed = cents !== listing.packetPriceCents;
 
   return <form className={styles.editor} aria-label={`Prix de ${listing.name}`} onSubmit={event => {
@@ -54,10 +64,10 @@ export function KqListingPricing({ listing, data, busy, onAsk, onCancel }: {
     <label className={styles.price} htmlFor={`${id}-price`}>Prix TTC par paquet (€)<input id={`${id}-price`} type="number" inputMode="decimal" min="0.01" max="10000" step="0.01" required value={price} onChange={event => setPrice(event.target.value)} disabled={busy} aria-describedby={`${id}-effect`} autoFocus /><small>{valid ? `${formatKqCash(Math.round(cents / listing.formatGrams))}/g TTC · tu peux ajuster librement les prix proposés.` : "Saisis un montant entre 0,01 € et 10 000 €."}</small></label>
     <KqPriceSlider referenceCents={estimate.referencePacketPriceCents} priceCents={valid ? cents : listing.packetPriceCents} formatGrams={listing.formatGrams} disabled={busy} onPrice={setPrice} />
     {forecast ? <div className={styles.forecast} aria-live="polite" aria-atomic="true">
-      <dl><div><dt>{running ? "Commandes estimées / jour réel" : "Commandes en cours"}</dt><dd>{running ? number(forecast.ordersPerDay) : "À l’arrêt"}</dd></div><div><dt>Contribution estimée / paquet</dt><dd>{formatKqCash(forecast.netBeforeProductionCents)}</dd></div><div><dt>Satisfaction estimée</dt><dd>{number(forecast.satisfaction)} / 100</dd></div></dl>
+      <dl><div><dt>{running ? "Commandes estimées / jour réel" : "Commandes en cours"}</dt><dd>{running ? number(forecast.ordersPerDay * clock.dailyFactor) : "À l’arrêt"}</dd></div><div><dt>Contribution estimée / paquet</dt><dd>{formatKqCash(forecast.netBeforeProductionCents)}</dd></div><div><dt>Satisfaction estimée</dt><dd>{number(forecast.satisfaction)} / 100</dd></div></dl>
       <p>{forecast.priceLabel} {running ? "La demande est partagée entre tes annonces." : "Le changement de prix ne réactive ni l’annonce ni le site."}</p>
       {hasKqPriceLoyaltyRisk(running, forecast) ? <p className={styles.risk}>À ce prix, des acheteurs déçus pourraient ne pas revenir. Rien ne change tant qu’ils n’achètent pas.</p> : null}
-      {risk ? <p className={styles.risk}><Clock3 size={17} aria-hidden="true" />À ce rythme, des paquets risquent de passer sous le seuil de qualité avant d’être vendus.</p> : null}
+      {risk ? <p className={styles.risk}><Clock3 size={17} aria-hidden="true" />Au dernier relevé, délai estimé avant le seuil de vente : {qualityWindow(saleableMs!)} en temps réel. Des paquets risquent de rester invendus.</p> : null}
       <details className={styles.details}><summary>{plan && running ? "Projection sur 7 jours et frais" : "Frais et limites de l’estimation"}</summary>
         {plan && running ? <><KqAllocationBar label={`Tes ${number(listing.remainingPackets)} paquets après 7 jours réels · estimation`} items={[
           { label: "Vendus", value: plan.projectedPackets, displayValue: `≈ ${number(plan.projectedPackets)}`, tone: "teal" },

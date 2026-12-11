@@ -399,7 +399,7 @@ it("replays one new bed from empty through incident, drying, one stock transfer 
       method: "POST", headers: { "content-type": "application/json", [KQ_MEDIUM_ACCOUNT]: account }, body: JSON.stringify(body),
     });
     const medium = async (command?: object, key = command ? id() : null) => {
-      const response = command ? await postMedium(post("warehouse/medium", { ...command, requestKey: key })) : await getMedium();
+      const response = command ? await postMedium(post("warehouse/medium", { ...command, requestKey: key })) : await getMedium(new Request("https://example.test/api/arena/placard/warehouse/medium"));
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toContain("no-store");
       return await response.json() as KqMediumSnapshot;
@@ -810,6 +810,12 @@ it("keeps a net and a rack distinct across absence, trim and transfer to storage
     expect(readForecast(rackStarts, withExtract)).toMatchObject({status:"forecast", humidity:airTrial.exhaust});
     expect(readForecast(rackStarts, plan, [manual(netCycle), manual(undefined)])).toEqual({status:"unavailable"});
     expect(getKqDryerRoomForecast(plan, [{...manual(undefined),campaignId:"campaign"}],rackStarts)).toEqual({status:"empty"});
+    const employee={id:"staff-confirmed",grams:175,stage:"drying" as const,route:"flower" as const,
+      dryingStartedAt:new Date(rackStarts-1000).toISOString(),readyAt:new Date(rackStarts+1000).toISOString()};
+    const legacy={...employee,id:"staff-no-confirmed-room",dryingStartedAt:undefined};
+    expect(getKqDryerRoomForecast(plan,[manual(netCycle),manual(rackCycle)],rackStarts,[employee,employee,legacy]))
+      .toMatchObject({status:"forecast",grams:withRack+175,lots:3,staffLots:1});
+    expect(getKqDryerRoomForecast(plan,[],rackStarts+1000,[employee])).toEqual({status:"empty"});
     expect(airTrial.mixed.peak).toBeGreaterThan(airTrial.netOnly.peak);
     expect(airTrial.mixed.end).toBeGreaterThan(airTrial.netOnly.end);
     expect(airTrial.fullRack.peak).toBeGreaterThan(airTrial.mixed.peak);
@@ -875,3 +881,43 @@ it("keeps a net and a rack distinct across absence, trim and transfer to storage
     rmSync(dir, {recursive:true,force:true});
   }
 }, 30_000);
+
+it("raccorde le jury individuel au lot passé par le vrai transfert et à la note de conservation",async()=>{
+ await db.exec("CREATE SCHEMA IF NOT EXISTS auth; CREATE TABLE IF NOT EXISTS auth.users(id uuid PRIMARY KEY);");
+ const hasTrim=(await db.query<{present:boolean}>("SELECT to_regclass('public.kq_staff_trim_lots') IS NOT NULL present")).rows[0].present;
+ if(!hasTrim){
+  const name="20261107000200_kq_staff_trim",sql=readFileSync(`supabase/migrations/${name}.sql`,"utf8");
+  await db.exec(sql.slice(sql.indexOf("CREATE TABLE public.kq_staff_trim_lots"),sql.indexOf("CREATE FUNCTION public.kq_staff_trim_after_harvest")));
+  for(const fn of ["kq_staff_trim_after_harvest","kq_staff_apply_trim","kq_staff_assert_trim"])await db.exec(definition(name,fn));
+  await db.exec("CREATE TRIGGER aaa_kq_staff_trim_after_harvest AFTER INSERT ON public.kq_flowers FOR EACH ROW EXECUTE FUNCTION public.kq_staff_trim_after_harvest();");
+ }
+ const owner=id();
+ await db.query("INSERT INTO auth.users VALUES($1)",[owner]);
+ const next=await fixture("available",{dryingClimate:{version:2},dryingReadyAt:"2020-01-01T10:00:00Z"},60,owner);
+ const other=await fixture("available",undefined,10,owner);
+ await db.query("UPDATE public.kq_storage_containers SET quantity=4 WHERE user_id=$1",[owner]);
+ await db.query("SELECT public.rpc_kq_transfer_dried_lot($1,$2)",[owner,next.flower]);
+ const original=await state(next.flower),otherBefore=await state(other.flower);
+ await db.exec(`CREATE SCHEMA IF NOT EXISTS auth; CREATE TABLE IF NOT EXISTS auth.users(id uuid PRIMARY KEY);
+  CREATE FUNCTION public.rpc_kq_commerce_state(p_user_id uuid) RETURNS jsonb LANGUAGE sql AS 'SELECT ''{"rawFlowerIds":[]}''::jsonb';`);
+ // Load the native prepare definition (its current schema is outside this fixture).
+ await db.exec(definition("20260923001000_kq_production_expansion","rpc_kq_prepare_market_lot"));
+ await db.exec(readFileSync("supabase/migrations/20261211173100_kq_individual_jury.sql","utf8"));
+ const jury=async()=>(await db.query<{receipt:{units:number;score_tenths:number;stats:typeof stats}}>(
+  "SELECT public.rpc_kq_confirm_individual_jury($1,$2) receipt",[owner,next.flower])).rows[0].receipt;
+ await expect(jury()).rejects.toThrow("staff_trim_required");
+ expect(await state(next.flower)).toEqual(original);
+ await db.query("SELECT public.kq_staff_apply_trim($1,$2,'{}')",[owner,{flowerId:next.flower,work:6,qualityDelta:1,mode:"manual"}]);
+ await expect(jury()).rejects.toThrow("kq_curing_required");
+ await mature(next.flower);
+ const matured=await state(next.flower);
+ const receipt=await jury(),judged=await state(next.flower);
+ expect(receipt.units).toBe(600);
+ expect(receipt.stats).toEqual(applyKqStorageToJury(matured.state,{...stats,appearance:stats.appearance+1},Date.parse(judged.state.juryApplied!.at)).stats);
+ expect(await jury()).toEqual(receipt);
+ expect(await state(next.flower)).toEqual(judged);
+ expect(await state(other.flower)).toEqual(otherBefore);
+ expect(judged.state.capacity).toEqual(matured.state.capacity);
+ expect((await db.query("SELECT status,burned_at FROM public.kq_flowers WHERE id=$1",[next.flower])).rows[0]).toEqual({status:"available",burned_at:null});
+ expect((await db.query("SELECT public.rpc_kq_commerce_state($1)->'rawFlowerIds' ids",[owner])).rows[0]).toEqual({ids:[next.flower]});
+},30_000);

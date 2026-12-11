@@ -35,6 +35,12 @@
 .form input,.form select,.priceForm input,.purchase input { width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; background: #fff8e7; color: #172923; border: 1px solid #172923; border-radius: var(--game-panel-radius, 2px); font: inherit; }
 .form label small { font-weight: 500; color: #172923; line-height: 1.5; }
 .formGrid { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(120px,.7fr); gap: 18px; }
+.formats { min-width: 0; border: 0; margin: 0; padding: 0; }
+.formats legend { padding: 0 0 6px; font-size: .82rem; font-weight: 800; }
+.formats > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.formats label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 5px 10px; cursor: pointer; border: 1px solid #51685b; }
+.formats label:has(input:checked) { background: #e8ddb7; border-color: #172923; }
+.formats input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: #176253; }
 .selectedLot { display: block; align-content: center; min-height: 46px; padding: 12px; border: 2px solid #172923; background: #fff8e7; color: #172923; font-size: .8rem; overflow-wrap: anywhere; }
 .field > .help { margin-top: 0; font-weight: 500; }
 .choices { border: 0; padding: 0; margin: 22px 0; }
@@ -45,6 +51,7 @@
 .package label { cursor: pointer; display: flex; flex: 1; flex-direction: column; gap: 0; }
 .packageArt { position: relative; height: 180px; overflow: hidden; background: #fff8e7; border-bottom: 2px solid #172923; }
 .packageArt img { object-fit: contain; }
+.package[data-format="5"] .packageArt img { transform: scale(.85); }
 .packageTitle { display: flex; align-items: flex-start; gap: 8px; padding: 14px 14px 0; font-size: .85rem; min-height: 48px; }
 .packageTitle input { min-height: auto; width: 17px; height: 17px; flex-shrink: 0; margin: 1px 0 0; accent-color: #149b8b; }
 .packageCopy { display: grid; gap: 7px; padding: 10px 14px 14px; color: #172923; font-size: .72rem; font-weight: 500; line-height: 1.5; }
@@ -147,6 +154,12 @@
 .store :where(button,input,select){max-width:100%}
 .dashboard [hidden] { display:none !important; }
 .listing { scroll-margin-top: 24px; }
+.blockedListing { display: flex; gap: 10px; align-items: flex-start; margin-block: 12px; padding: 10px 12px; background: #faedd0; border-left: 3px solid #8a4c26; }
+.blockedListing svg { flex: 0 0 auto; color: #7d411f; }
+.blockedListing p { margin: 4px 0 0; }
+.listingFeedback { margin-block: 12px; border-left: 3px solid #176253; padding: 8px 12px; background: #e8eee1; }
+.listingFeedback p { margin: 0; overflow-wrap: anywhere; }
+.listingFeedback button { margin-top: 6px; }
 .listingMore { margin-top: 12px; border-top: 1px solid #17292330; }
 .listingMore > summary,.salesSummary > summary { display: flex; align-items: center; gap: 9px; min-height: 44px; padding-block: 10px; cursor: pointer; font-size: .8rem; font-weight: 750; }
 .listingMore > summary { font-size: .875rem; }

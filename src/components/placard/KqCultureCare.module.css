@@ -404,10 +404,10 @@
 .incidentTreatmentChoices button[aria-expanded="true"] { outline: 2px solid #086256; outline-offset: -2px; }
 .incidentTreatmentChoices small, .incidentTreatmentList small { display: block; font-size: .79rem; }
 .incidentTreatmentList { list-style: none; padding: 0; margin: .35rem 0; }
-.incidentTreatmentList button { width: 100%; min-height: 48px; display: flex; align-items: center; gap: .55rem;
+.incidentTreatmentList button, .incidentTreatmentUnavailable { width: 100%; min-height: 56px; display: flex; align-items: center; gap: .55rem;
   padding: .3rem .4rem; border: 0; border-bottom: 1px solid #aeb19b; background: transparent; color: inherit; text-align: left; }
-.incidentTreatmentList button span { flex: 1; min-width: 0; }
-.incidentTreatmentList button img { flex: 0 0 42px; object-fit: contain; }
+.incidentTreatmentList button span, .incidentTreatmentUnavailable span { flex: 1; min-width: 0; }
+.incidentTreatmentList button img, .incidentTreatmentUnavailable img { flex: 0 0 42px; object-fit: contain; }
 .incidentTreatmentList button:enabled { cursor: pointer; }
 .incidentTreatmentList button:focus-visible { outline: 2px solid #086256; outline-offset: -2px; }
 .incidentTreatmentQuote { background: #e6eadc; border-radius: .45rem; padding: .65rem; }
@@ -417,3 +417,6 @@
 .incidentTreatmentQuote dl { margin: .4rem 0; }
 .incidentTreatmentQuote dl div { display: grid; grid-template-columns: 3.2rem minmax(0,1fr); gap: .35rem; padding-block: .2rem; }
 .incidentTreatmentQuote dd { margin: 0; font-weight: 650; }
+
+.incidentTreatmentStock { flex: 0 0 auto; padding: .18rem .36rem; background: #e6eadc; border-radius: .25rem; color: #23463b; white-space: nowrap; }
+.incidentTreatmentUnavailable .incidentTreatmentStock { background: transparent; padding-inline: 0; }
