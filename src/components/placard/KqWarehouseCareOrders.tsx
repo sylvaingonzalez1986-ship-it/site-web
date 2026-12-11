@@ -2,12 +2,11 @@
 
 import { useId, useRef, useState, type RefObject } from "react";
 import Image from "next/image";
-import { ArrowDown, ArrowLeft, ArrowUp, Bug, Cable, Check, ChevronRight, CircleAlert, Droplet, Droplets, FlaskConical, MapPin, Minus, Pause, Play, Plus, Sprout, Wrench, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Bug, Cable, Check, ChevronRight, CircleAlert, Droplet, Droplets, FlaskConical, Layers3, MapPin, Minus, Pause, Play, Plus, Sprout, Wrench, X } from "lucide-react";
 import { KQ_BUDDIES } from "@/lib/kanab-quest-game";
 import { KQ_WOOD_BED_CODE } from "@/lib/kq-wood-bed";
 import { KQ_IRRIGATION_COURSE, KQ_IRRIGATION_SOURCES } from "@/lib/kq-irrigation-course";
 import { KqContextCourse } from "./KqContextCourse";
-import { KqZoneSoilSummary } from "./KqZoneSoilSummary";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqCareProduct } from "@/lib/kanab-quest-care";
@@ -154,6 +153,7 @@ export function KqWarehouseCareOrders({
   const [hoveredTarget, setHoveredTarget] = useState<KqCareSceneTarget | null>(null);
   const [productTarget, setProductTarget] = useState<KqCareSceneTarget | null>(null);
   const [shelfStatus, setShelfStatus] = useState("");
+  const [expandedIntrantsZone, setExpandedIntrantsZone] = useState<string | null>(null);
   const locked = disabled || busy || !!retry;
   const network = state?.network;
   const stations = network?.stations ?? [];
@@ -859,7 +859,7 @@ export function KqWarehouseCareOrders({
                 <small>{waterBlock.reason} · {waterBlock.action === "tank" ? "Ouvrir la cuve" : waterBlock.action === "tank-conflict" ? "Voir la cuve" : waterBlock.action === "link" ? "Voir la liaison" : "Voir le suivi"}</small></span>
               <ChevronRight className={styles.rowChevron} size={18} aria-hidden="true" />
             </button>}
-            {waterReceipt && <button type="button" className={styles.actionRow} disabled={locked} data-plan-water-receipt
+            {waterReceipt && !waterPlanned && !waterBlock && <button type="button" className={styles.actionRow} disabled={locked} data-plan-water-receipt
               onClick={event => openTool("follow", event.currentTarget, zone.id)}>
               <Check size={18} aria-hidden="true" />
               <span><strong>Dernier arrosage · {irrigationAmount(waterReceipt.waterLitres)} L</strong>
@@ -885,25 +885,36 @@ export function KqWarehouseCareOrders({
               disabled={locked} onClick={() => onInspectCrop(zone.id)}>
               <Bug size={18} aria-hidden="true" /><span><strong>Santé</strong>{!!observationCount && <small>{observationCount} signe{observationCount > 1 ? "s" : ""} à examiner</small>}</span>
               <ChevronRight className={styles.rowChevron} size={18} aria-hidden="true" />
-            </button> : <small className={styles.zoneReason}>Santé indisponible dans cet essai.</small>}
+            </button> : null}
+            {onOpenSoil && zone.optionCodes?.includes(KQ_WOOD_BED_CODE) && <button type="button" className={styles.actionRow}
+              data-zone-soil={zone.id} disabled={locked} onClick={() => onOpenSoil(zone.id)}>
+              <Layers3 size={18} aria-hidden="true" /><strong>Sol du bac</strong><ChevronRight className={styles.rowChevron} size={18} aria-hidden="true" />
+            </button>}
 
           </div>
-          <div className={styles.intrants} data-zone-intrants>
-            <h4>Intrants</h4>
-            <KqContextCourse article={KQ_IRRIGATION_COURSE} sources={KQ_IRRIGATION_SOURCES}
-              opening="Arroser, nourrir ou attendre ?" returnLabel="Reprendre les soins du bac"
-              cues={[
-                { label: "Eau", value: need ? `${irrigationAmount(need.waterPercent)} % · vise ${irrigationAmount(need.targetPercent)} %` : "Indisponible" },
-                { label: "Arrosage", value: connected ? "Centrale raccordée" : link?.status === "invalid" ? "Liaison à vérifier" : network ? "Manuel" : "Non renseigné" },
-                { label: "Nutrition", value: nutritionPlanned || need?.nutritionStatus ? nutritionStatus : "Non renseignée" },
-              ]} />
-            {shelfStatus && <p className={styles.notice} role="status">{shelfStatus}</p>}
-            {renderZoneProducts(zone.id)}
-          </div>
+          <details className={styles.intrants} data-zone-intrants
+            open={expandedIntrantsZone === zone.id}
+            onToggle={event => {
+              const isOpen = event.currentTarget.open;
+              setExpandedIntrantsZone(current => isOpen ? zone.id : current === zone.id ? null : current);
+            }}>
+            <summary className={`${styles.actionRow} ${styles.quietRow}`}>
+              <FlaskConical size={18} aria-hidden="true"/><strong>Choisir un intrant</strong>
+              <ChevronRight className={styles.rowChevron} size={18} aria-hidden="true"/>
+            </summary>
+            {expandedIntrantsZone === zone.id && <div className={styles.intrantBody}>
+              {shelfStatus && <p className={styles.notice} role="status">{shelfStatus}</p>}
+              {renderZoneProducts(zone.id)}
+              <KqContextCourse article={KQ_IRRIGATION_COURSE} sources={KQ_IRRIGATION_SOURCES}
+                opening="Arroser, nourrir ou attendre ?" returnLabel="Reprendre les soins du bac"
+                cues={[
+                  { label: "Eau", value: need ? `${irrigationAmount(need.waterPercent)} % · vise ${irrigationAmount(need.targetPercent)} %` : "Indisponible" },
+                  { label: "Arrosage", value: connected ? "Centrale raccordée" : link?.status === "invalid" ? "Liaison à vérifier" : network ? "Manuel" : "Non renseigné" },
+                  { label: "Nutrition", value: nutritionPlanned || need?.nutritionStatus ? nutritionStatus : "Non renseignée" },
+                ]} />
+            </div>}
+          </details>
         </div>}
-        {state && compactOverview && zone && <KqZoneSoilSummary key={zone.id} zoneId={zone.id}
-          trackable={!!zone.optionCodes?.includes(KQ_WOOD_BED_CODE)} disabled={locked}
-          onOpen={onOpenSoil ? () => onOpenSoil(zone.id) : undefined} />}
         {state && panel === "object" && zone && <>
           {!compact && <>
           {!compact && workspaceMode && <p className={styles.careTargetLabel}><strong>{locationLabel(zone.id)}</strong> · {zone.name !== locationLabel(zone.id) && zone.name !== cropName(zone.id) ? zone.name : "Actions de la zone"}</p>}

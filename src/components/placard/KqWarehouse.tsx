@@ -123,6 +123,10 @@ type Point = { x: number; y: number };
 type FixtureTarget = { id: string; code: string; mount?: KqWarehouseAirMount; initialCell?: Point };
 type ZoneKind = "culture" | "drying" | "storage";
 type PlanZone = KqWarehouseZone | KqWarehouseServiceZone;
+function hasOldBedSupport(zone: PlanZone) {
+  return !("kind" in zone) && !zone.optionCodes?.includes("SIM-SUBSTRATE-01")
+    && !!zone.optionCodes?.some(code => code === "SIM-SUBSTRATE-02" || code === "SIM-SUBSTRATE-03");
+}
 type CellBuild = { point: Point; id: string; before: KqWarehouseState; removing?: boolean };
 type SceneTarget = { kind: "floor"; point: Point } | { kind: "zone" | "air" | "station" | "handling"; id: string };
 type DraftHistory = { past: KqWarehouseState[]; present: KqWarehouseState | null; future: KqWarehouseState[] };
@@ -546,6 +550,8 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const growingRuns = activeRuns.filter(run => !run.bedReleasedForDrying);
   const occupiedZoneIds = growingRuns.flatMap(run => run.zoneId ? [run.zoneId] : []);
   const lockedZoneIds = reservation ? [...occupiedZoneIds, reservation.zoneId] : occupiedZoneIds;
+  const menuBedUpgrade = directPreparation && !!menuZone && hasOldBedSupport(menuZone) && !lockedZoneIds.includes(menuZone.id);
+  const ZoneMenuTools = menuBedUpgrade ? "details" : "div";
   const selectedRun = growingRuns.find(run => run.zoneId === selectedId);
   const busyLocked = pending || removalBusy || loading || workshopBusy || storageBusy || securityBusy || !!preparations.irrigationPreparing || (!zoneCultures && !!snapshot?.activeRun) || !!snapshot?.legacyActiveRun;
   const saveLocked = busyLocked || !!removalAttempt.current || saveOutcome === "conflict";
@@ -998,6 +1004,25 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   function closeZoneMenu() {
     if (removalBusy) { closeAfterRemoval.current = true; return; }
     setZoneMenuId(null); restoreZoneFocus();
+  }
+  function quoteBedUpgrade(zone: PlanZone) {
+    if (!draft || !snapshot || locked || dirty || workInProgress || !hasOldBedSupport(zone)
+      || lockedZoneIds.includes(zone.id) || !snapshot.state.zones.some(item => item.id === zone.id && hasOldBedSupport(item))) return;
+    const wood = "SIM-SUBSTRATE-01";
+    const next = { ...draft, zones: draft.zones.map(item => item.id === zone.id
+      ? { ...item, optionCodes: [ ...(item.optionCodes ?? []).filter(code => getKqWarehouseOption(code)?.family !== "substrate"), wood ] }
+      : item) };
+    const issue = validateWarehouseDraft(next, snapshot.state)[0];
+    if (issue) { setZoneDialogError(issue); return; }
+    try { getKqWarehouseQuote(next, snapshot.state); }
+    catch (error) { setZoneDialogError(error instanceof Error ? error.message : "Impossible de préparer le devis du bac."); return; }
+    rememberZoneFocus();
+    setZoneMenuId(null);
+    setSelectedId(zone.id);
+    pendingPotPlacement.current = { zoneId: zone.id, code: wood };
+    updateDraft(next);
+    setNotice("Bac de sol vivant ajouté au devis. Rien n’est débité avant ta confirmation.");
+    reviewPlan();
   }
   function furnishZone() {
     if (menuZone) openZoneEquipment(menuZone);
@@ -1589,7 +1614,10 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     if (spacesOn && !editing && !locked && !workInProgress && !placementCode && !fixtureTarget && !("kind" in zone)) {
       setSelectedId(zoneId); setSelectedPartitionId(null); clearCoverage();
       if (activeRuns.some(run => run.zoneId === zoneId && run.stageIndex < 5)) openZoneCare(zoneId, "details");
-      else openZoneMenu(zoneId);
+      else if (!dirty && !lockedZoneIds.includes(zoneId) && snapshot?.state.zones.some(item => item.id === zoneId && item.optionCodes?.includes("SIM-SUBSTRATE-01"))) {
+        rememberZoneFocus();
+        setBedTarget({ id: zone.id, name: zone.name });
+      } else openZoneMenu(zoneId);
       return;
     }
     if (!editing && !api.isTutorial && !locked && !dirty && !workInProgress && !placementCode && !fixtureTarget
@@ -1858,7 +1886,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   /> : null;
 
   const zonePreparationHref = directPreparation && !locked && !dirty && !selectedRun && selected && !("kind" in selected)
-    && selected.id !== reservation?.zoneId && snapshot?.state.zones.some(zone => zone.id === selected.id && isKqWarehouseZoneOperational(zone))
+    && selected.id !== reservation?.zoneId && !hasOldBedSupport(selected) && snapshot?.state.zones.some(zone => zone.id === selected.id && isKqWarehouseZoneOperational(zone))
     ? warehouseCampaignHref(undefined, true, selected.id) : null;
   const zonePreparationProps = { className: styles.primary, "data-warehouse-zone-prepare": true, "data-sylvain-target": "prepare-zone" };
   const zonePreparationLabel = <><Sprout size={17} aria-hidden="true" />{selected && "buddieCode" in selected && selected.buddieCode ? "Changer mon Buddie" : "Choisir mon Buddie"}</>;
@@ -2422,6 +2450,13 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           {zoneMenuPage !== "actions" && <button type="button" className={styles.secondary} data-warehouse-zone-back disabled={removalBusy} onClick={() => setZoneMenuPage("actions")}>Retour aux actions de la zone</button>}
           {zoneMenuPage === "actions" ? <>
             {removalAttempt.current && <p role="status">Une suppression reste à vérifier. Rouvre Supprimer dans la zone concernée avant de modifier le plan.</p>}
+            {menuBedUpgrade && <div>
+              <button type="button" className={styles.primary} data-warehouse-bed-upgrade disabled={locked || dirty}
+                onClick={() => quoteBedUpgrade(menuZone)}><Sprout size={18} aria-hidden="true" /> Passer au bac de sol vivant</button>
+              {zoneDialogError && <p className={styles.error} role="alert">{zoneDialogError}</p>}
+            </div>}
+            <ZoneMenuTools>
+              {menuBedUpgrade && <summary>Matériel et réglages</summary>}
             {!("kind" in menuZone) && <>
               <KqZoneCareShortcut run={growingRuns.find(run => run.zoneId === menuZone.id)}
                 need={orders.state?.needs.find(item => item.zoneId === menuZone.id)}
@@ -2438,7 +2473,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             <div className={styles.zoneActions}>
               {selectedRun && <ZoneDialogAction action="resume" leave className={styles.primary} disabled={dirty || locked} onClick={() => { setZoneMenuId(null); (onOpenCulture ?? router.push)(warehouseCultureHref(menuZone.id, selectedRun.leaderRunId ?? selectedRun.runId)); }}>Suivre la culture<ArrowRight size={18} aria-hidden="true" /></ZoneDialogAction>}
               <ZoneDialogAction action="furnish" className={styles.primary} disabled={locked} onClick={furnishZone}><ShoppingBag size={20} aria-hidden="true" /><strong>{selectedProduction ? "Choisir le matériel" : "Aménager"}</strong></ZoneDialogAction>
-              {selectedProduction ? <ZoneDialogAction action="staff" leave className={styles.secondary} disabled={locked || dirty} onClick={() => { setZoneMenuId(null); if (onOpenStaff) onOpenStaff(); else router.push("/arene/placard?view=staff"); }}>Voir le personnel<ArrowRight size={18} aria-hidden="true" /></ZoneDialogAction> : !("kind" in menuZone) && <button type="button" className={styles.secondary} data-warehouse-zone-action="buddies" data-warehouse-zone-prepare={!!zonePreparationHref || undefined} data-sylvain-target={zonePreparationHref ? "prepare-zone" : undefined} disabled={selectedLocked || !zoneCultures} onClick={() => {
+              {selectedProduction ? <ZoneDialogAction action="staff" leave className={styles.secondary} disabled={locked || dirty} onClick={() => { setZoneMenuId(null); if (onOpenStaff) onOpenStaff(); else router.push("/arene/placard?view=staff"); }}>Voir le personnel<ArrowRight size={18} aria-hidden="true" /></ZoneDialogAction> : !("kind" in menuZone) && (!directPreparation || !hasOldBedSupport(menuZone)) && <button type="button" className={styles.secondary} data-warehouse-zone-action="buddies" data-warehouse-zone-prepare={!!zonePreparationHref || undefined} data-sylvain-target={zonePreparationHref ? "prepare-zone" : undefined} disabled={selectedLocked || !zoneCultures} onClick={() => {
                 if (zonePreparationHref && !buddies?.ownedBuddieCodes.length) {
                   setZoneMenuId(null);
                   (onOpenCulture ?? router.push)(zonePreparationHref);
@@ -2458,6 +2493,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                 { label: "Usure à 100 %", value: 50, displayValue: "50 % du potentiel", tone: "red" },
               ]} />
             </KqHelpDashboard></details>}
+            </ZoneMenuTools>
           </> : zoneMenuPage === "buddies" && !("kind" in menuZone) ? <div data-warehouse-zone-buddies>
             <p>Le Buddie choisi sera affecté à cette zone. Enregistre le plan pour valider.</p>
             <KqBuddieCarousel cultivationContext={calendar && draft ? getKqBuddieSelectionContext(draft, menuZone.id, calendar.isoDate, labelZone(menuZone.id)) : undefined} buddies={KQ_BUDDIES.filter(buddie => buddies?.ownedBuddieCodes.includes(buddie.code))} artwork={{}} selectedCode={menuZone.buddieCode ?? ""} rotation={buddies?.buddieRotation ?? null} compactRotation title="Choisir un Buddie" id={`${id}-zone-buddies`} disabled={selectedLocked} unavailableReasons={Object.fromEntries(activeRuns.map(run => [run.buddieCode, "Ce Buddie est déjà en culture."]))} onSelect={code => assignBuddie(code, menuZone, true)} />

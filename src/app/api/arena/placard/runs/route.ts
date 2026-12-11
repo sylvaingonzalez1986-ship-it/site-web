@@ -113,6 +113,8 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     const token = error instanceof Error ? error.message : "";
+    if (token.includes("kq_bed_upgrade_required"))
+      return NextResponse.json({ error: "Passe au bac de sol vivant depuis cette zone de l’Entrepôt avant de semer." }, { status: 409 });
     if (token.includes("kq_bed_unfilled"))
       return NextResponse.json({ error: "Remplis le bac de cette zone avant de semer." }, { status: 409 });
     if (token.includes("kq_bed_needs_care") || token.includes("kq_bed_exhausted"))

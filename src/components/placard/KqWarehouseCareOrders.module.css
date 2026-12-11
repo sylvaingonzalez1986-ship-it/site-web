@@ -379,9 +379,12 @@
   min-height: 48px;
   padding-inline: .85rem;
 }
-.compactActions, .intrants { display: grid; gap: .35rem; min-width: 0; }
-.intrants { padding-block-start: .45rem; border-block-start: 1px solid #829076; }
-.intrants h4 { margin: 0; font-size: 1rem; }
+.compactActions, .intrantBody { display: grid; gap: .35rem; min-width: 0; }
+.intrants { min-width: 0; }
+.intrants > summary { display: flex; align-items: center; gap: .55rem; cursor: pointer; list-style: none; }
+.intrants > summary::-webkit-details-marker { display: none; }
+.intrants[open] > summary .rowChevron { transform: rotate(90deg); }
+.intrantBody { margin-block-start: .4rem; }
 .rowChevron { flex: none; margin-inline-start: auto; }
 .palette[data-compact-care] .compactProduct {
   display: flex;
@@ -428,8 +431,6 @@
 .palette[data-compact-care] .quietRow { border: 1px solid #728575; border-radius: 5px; background: #f7f0db; border-image: none; }
 .palette[data-compact-care] button.quietRow[data-alert] { color: #684023; border-color: #946344; background: #f5e5c4; }
 .palette[data-compact-care] .quietRow:hover:not(:disabled) { background: #e7edd8; color: #173c32; }
-.zoneAtGlance .intrants { padding-block-start: .36rem; margin-block-start: .08rem; }
-.zoneAtGlance .intrants h4 { font-family: var(--font-display), sans-serif; font-size: 1.15rem; }
 .productPicture {
   flex: none; width: 53px; height: 49px; display: grid; place-items: center;
   background: #efe3bd; border-radius: 5px; color: #244c3c;
@@ -438,10 +439,6 @@
 .palette[data-compact-care] .compactProduct { padding: .2rem .55rem .2rem .22rem; }
 .palette[data-compact-care] .compactProduct small { margin-top: .13rem; }
 .bedEquipment { margin: 0; }
-@container (min-width: 500px) {
-  .zoneAtGlance { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: .7rem; }
-  .zoneAtGlance .intrants { margin: 0; border-top: 0; padding: 0 0 0 .65rem; border-inline-start: 1px solid #829076; }
-}
 
 .soilSummary { margin: 0; }
 .palette .soilSummary > summary {
