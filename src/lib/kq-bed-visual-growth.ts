@@ -24,5 +24,10 @@ export function kqBedVisualGrowth(running:boolean,cycle:VisualCycle|undefined,se
  const smooth=(x:number)=>{const a=clamp(x);return a*a*(3-2*a);};
  return {phase,label:phaseLabels[phase],seed:1-smooth((age-1)/3),shoot:smooth((age-1)/32),
   primary:smooth((age+1.5)/25),branch:(birth:number,duration:number)=>smooth((age-birth)/duration),
-  flower:smooth((age-28)/28),late:smooth((age-68)/10)};
+  flower:smooth((age-28)/28),late:smooth((age-66)/12),
+  blossom:(delay:number)=>{
+   const a=Math.max(0,age-delay);
+   const amounts=[smooth((a-29)/7),smooth((a-37)/10),smooth((a-49)/10),smooth((a-66)/12)];
+   return amounts.map((fraction,i)=>({opacity:fraction*(1-(amounts[i+1]??0)),scale:.62+.38*fraction}));
+  }};
 }

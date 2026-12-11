@@ -555,6 +555,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const menuBedUpgrade = directPreparation && !!menuZone && hasOldBedSupport(menuZone) && !lockedZoneIds.includes(menuZone.id);
   const ZoneMenuTools = menuBedUpgrade ? "details" : "div";
   const selectedRun = growingRuns.find(run => run.zoneId === selectedId);
+  const bedRun = bedTarget ? growingRuns.find(run => run.zoneId === bedTarget.id) : undefined;
   const busyLocked = pending || removalBusy || loading || workshopBusy || storageBusy || securityBusy || !!preparations.irrigationPreparing || (!zoneCultures && !!snapshot?.activeRun) || !!snapshot?.legacyActiveRun;
   const saveLocked = busyLocked || !!removalAttempt.current || saveOutcome === "conflict";
   const removalLocked = busyLocked || saveOutcome !== "idle";
@@ -2585,8 +2586,8 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     </AppDialog>
     <AppDialog open={!!bedTarget} onClose={() => { setBedTarget(null); restoreZoneFocus(); }} title={bedTarget?.name ?? "Sol vivant"}>
       {bedTarget && <KqLivingBedControls key={bedTarget.id} zoneId={bedTarget.id} disabled={locked} onPaid={acceptWallet}
-        cultureStage={selectedRun?.zoneId === bedTarget.id ? warehouseCultureStage(selectedRun) : undefined}
-        cultureCycle={selectedRun?.zoneId === bedTarget.id ? selectedRun.cultureCycle : undefined} cultureServerNow={serverTime}
+        cultureStage={bedRun ? warehouseCultureStage(bedRun) : undefined}
+        cultureCycle={bedRun?.cultureCycle} cultureServerNow={serverTime}
         onOpenHealth={spacesOn && !editing && activeRuns.some(run => run.zoneId === bedTarget.id && run.stageIndex < 5) ? () => {
           const zoneId = bedTarget.id;
           navigateAfterOverlays(() => { setBedTarget(null); openCare({zoneId}); setZoneHealth(true); });

@@ -16,14 +16,15 @@ const first=Date.parse("2026-12-11T00:00:00Z");
 const base={area:1,volumeMl:250000,revision:1,cycles:1,covered:true,worms:true,springtails:true,reserve:2,careDue:false,feedReadyAt:null,colonies:{worms:{points:3},springtails:{points:4},woodlice:{points:2},decomposers:{fungi:"active"}}};
 const capacity={capacityMlPerM2:250000,minBaseMlPerM2:50000,biocharMlPerGram:5,max:{verm:150,structure:150,compost:140,biochar:3000}};
 function App(){
- const [n,setN]=useState(0),[cover,setCover]=useState("leaves"),[stage,setStage]=useState("maturation");
+ const [n,setN]=useState(0),[cover,setCover]=useState("leaves"),[step,setStep]=useState(5);
+ const [stage,age]=[["installation",0],["installation",.65],["growth",.6],["flowering",.43],["flowering",.96],["maturation",.94],["harvest",.93]][step];
  const bed={...base,mulch:{code:cover,active:true,since:"2026-12-11T00:00:00Z",until:"2027-01-01T00:00:00Z"}};
  const cycle={stage,events:[{kind:stage,opensAt:new Date(first).toISOString(),closesAt:new Date(first+3600000).toISOString()}]};
  return <main><label>Vermiculite<input type="range" min="0" max="150" value={n} onChange={e=>setN(+e.target.value)}/></label>
  <KqBedLiveCutaway dosage={{verm:n,structure:0,compost:0,biochar:0}} capacity={capacity} area={1} pour={n?{key:"verm",id:n}:null}/>
  <label>Paillage<select value={cover} onChange={e=>setCover(e.target.value)}>{["residues","leaves","straw","chips","jute"].map(x=><option key={x}>{x}</option>)}</select></label>
- <label>Stade<select value={stage} onChange={e=>setStage(e.target.value)}>{["installation","growth","flowering","maturation","harvest"].map(x=><option key={x}>{x}</option>)}</select></label>
- <KqBedAquarium bed={bed} cycle={cycle} serverNow={first+3400000} running/>
+ <label>Stade<select id="stage" value={step} onChange={e=>setStep(+e.target.value)}>{["Germination","Plantule","Croissance","Premières fleurs","Fleurs en formation","Pleine floraison","Fin de floraison"].map((x,i)=><option value={i} key={x}>{x}</option>)}</select></label>
+ <KqBedAquarium bed={bed} cycle={cycle} serverNow={first+3600000*age} running/>
  </main>;
 }
 createRoot(document.getElementById("root")).render(<App/>);`;
@@ -54,20 +55,52 @@ try{
   for(const name of ["residues","leaves","straw","chips","jute"]){
     await page.select("select",name);assert.ok(await page.$(`[data-live-mulch="${name}"]`));
   }
-  await page.select("select","leaves");await page.waitForSelector("[data-live-plant='5']");
+  await page.select("select","leaves");
+  const cycle=[];
+  for(let phase=0;phase<7;phase++){
+    await page.select("#stage",String(phase));
+    const roots=await page.waitForSelector(`[data-live-roots="${phase}"]`);
+    const evidence={phase,extension:Number(await roots.evaluate(n=>n.dataset.rootExtension)),branches:(await roots.$$("[data-live-root-branch]")).length};
+    if(phase===0) assert.equal(await page.$("[data-live-plant]"),null);
+    else await page.waitForSelector(`[data-live-plant="${phase}"]`);
+    if(phase===5) await page.waitForSelector('[data-live-floral-art="pleine"]');
+    cycle.push(evidence);
+    if(w===390&&[0,2,5,6].includes(phase)){
+      await page.evaluate(async()=>{for(const n of document.querySelectorAll("[data-live-plant] image")){const image=new Image();image.src=n.getAttribute("href");await image.decode();}});
+      await (await page.$("[data-bed-aquarium] svg")).screenshot({path:resolve(output,`cycle-390-${phase}.png`)});
+    }
+  }
+  assert.ok(cycle[0].extension<cycle[1].extension&&cycle[1].extension<cycle[2].extension);
+  assert.ok(cycle[2].branches>cycle[1].branches&&cycle[5].branches>=cycle[2].branches);
+  await page.select("#stage","5");
   const worm=await page.waitForSelector("[data-live-worms] animateMotion");
   assert.ok(worm);
+  await page.waitForSelector("[data-litter-thread]");
+  assert.equal((await page.$$("[data-litter-thread]")).length,64);
+  for(const [name,kind] of [["Cloportes","wood"],["Collemboles","spring"]]){
+    const pick=await page.waitForFunction(n=>[...document.querySelectorAll("button")].find(b=>b.textContent===n),{},name);
+    if(touch)await pick.asElement().tap();else await pick.asElement().click();
+    const zoom=await page.waitForFunction(()=>[...document.querySelectorAll("button")].find(b=>b.textContent==="Voir de près"));
+    if(touch)await zoom.asElement().tap();else await zoom.asElement().click();
+    const specimen=await page.waitForSelector(`[data-bed-specimen-macro="${kind}"]`,{visible:true});
+    assert.ok((await specimen.$$("path")).length>=6);
+    await page.waitForSelector(`[data-macro-photo="${kind}"]`);
+    await specimen.screenshot({path:resolve(output,`macro-${kind}-${w}.png`)});
+    const back=await page.waitForFunction(()=>[...document.querySelectorAll("button")].find(b=>b.textContent==="Retour au bac"));
+    if(touch)await back.asElement().tap();else await back.asElement().click();
+    await page.waitForSelector("[data-bed-specimen-macro]",{hidden:true});
+  }
   const lens=await page.waitForFunction(()=>[...document.querySelectorAll("button")].find(b=>b.textContent==="Galeries"));
   if(touch)await lens.asElement().tap();else await lens.asElement().click();
   const macro=await page.waitForFunction(()=>[...document.querySelectorAll("button")].find(b=>b.textContent==="Voir de près"));
   if(touch)await macro.asElement().tap();else await macro.asElement().click();
-  assert.ok(await page.$eval("[data-bed-aquarium] svg",n=>n.getAttribute("viewBox")!=="0 0 1000 667"));
+  assert.equal(await page.$eval("[data-bed-aquarium] svg",n=>n.getAttribute("viewBox")),"390 249 280 269");
   await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
   await page.waitForFunction(()=>document.querySelector("[data-bed-aquarium] svg").animationsPaused());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(errors,[]);
   await page.screenshot({path:resolve(output,`bac-${w}.png`),fullPage:true});
-  report.push({width:w,height:h,touch,keyboard:true,matchedMulch:5,flowering:true,macro:true,reducedMotion:true});
+  report.push({width:w,height:h,touch,keyboard:true,matchedMulch:5,cycle,flowering:true,macro:true,reducedMotion:true});
   await page.close();
  }
  await writeFile(resolve(output,"report.json"),JSON.stringify(report,null,2));

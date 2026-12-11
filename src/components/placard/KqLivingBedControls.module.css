@@ -203,3 +203,9 @@
 .shopEntries>li>div{flex:1 1 11rem}
 .shopEntries>li small{display:block}
 .shopEntries>li button{font-size:.88rem;min-height:44px}
+
+.aquariumSpecimen { display:flex; align-items:center; gap:.65rem; margin:.45rem 0; font-size:.875rem; }
+.aquariumSpecimen svg { display:block; width:clamp(83px,26%,148px); flex:none; background:radial-gradient(ellipse at 42% 33%,#c6b38d,#8c6b47 130%); border:1px solid #6d6248; border-radius:4px; }
+.aquariumPhoto { width:clamp(72px,21%,112px); flex:none; aspect-ratio:1; background:url("/placard/sol-vivant/faune-macro.webp") no-repeat; background-size:300% 200%; border:1px solid #6d6248; border-radius:4px; }
+.aquariumPhoto[data-macro-photo="wood"] { background-position:50% 0; }
+.aquariumPhoto[data-macro-photo="fungi"] { background-position:0 100%; }
