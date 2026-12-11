@@ -188,3 +188,17 @@
 .sliderScale{font-size:.8rem;margin-block:-.25rem .25rem}
 .stockRecovery ul{margin:.4rem 0;padding-inline-start:1.2rem}
 .stockRecovery [data-bed-buy-kit]{width:auto;margin-bottom:.3rem}
+.bedCounter,.quickFill{border-block:1px solid #827a52;padding:.55rem .1rem;margin:.5rem 0}
+.bedCounter h5,.colonyPanel h5,.shopFamily>strong{display:flex;align-items:center;gap:.45rem;margin:0}
+.bedCounter h5{font-size:1.13rem;margin-bottom:.5rem}
+.shopFamily{padding:.45rem .5rem;background:#efead4;margin:.35rem 0;border-radius:4px}
+.shopFamily>small{display:block}
+.shelfIndex,.shopEntries{list-style:none;padding:0;margin:.35rem 0}
+.shelfIndex{display:flex;flex-wrap:wrap;gap:.24rem .35rem}
+.shelfIndex>li{font-size:.85rem;border:1px solid #8a8b66;background:#fcf4da;border-radius:3px;padding:.13rem .38rem}
+.shopFamily>button{margin:.25rem 0;min-height:44px}
+.shelfDetails summary,.quickFill summary{cursor:pointer;min-height:44px;align-content:center;font-weight:650}
+.shopEntries>li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.3rem .6rem;border-top:1px solid #9a8d63;padding:.4rem 0}
+.shopEntries>li>div{flex:1 1 11rem}
+.shopEntries>li small{display:block}
+.shopEntries>li button{font-size:.88rem;min-height:44px}
