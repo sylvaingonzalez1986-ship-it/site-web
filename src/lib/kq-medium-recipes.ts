@@ -82,7 +82,7 @@ export type KqMediumCommand =
  | { action:"buy-olla"; model:string; expectedCents:number }
  | { action:"fill-olla"; model:string; zoneId:string }
  | { action:"buy"; code:string; expectedCents:number }
- | { action:"buy-seed-kit"; expectedCents:number }
+ | { action:"buy-seed-kit"; expectedCents:number; quantity?:number }
  | { action:"transfer-kit"; code:"KIT-COMPOST"|"KIT-MOLASSES" }
  | { action:"blend"; recipe:string; batches:number; expectedRecipeRevision:number }
  | { action:"reserve"; zoneId:string; lotId:string; expectedArea:number }
@@ -128,7 +128,7 @@ const id=(v:unknown):v is string=>typeof v==="string"&&v.trim().length>0&&v.leng
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 export function parseKqMediumRequest(value:unknown):{requestKey:string; command:KqMediumCommand}|null {
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
- const {requestKey,action,code,expectedCents,recipe,batches,expectedRecipeRevision,zoneId,lotId,expectedArea,model,offer,expectedSource,expectedRevision,cover,dosage,quoteKey,expectedMinutes,material,origin}=value as Record<string,unknown>;
+ const {requestKey,action,code,expectedCents,recipe,batches,expectedRecipeRevision,zoneId,lotId,expectedArea,model,offer,expectedSource,expectedRevision,cover,dosage,quoteKey,expectedMinutes,material,origin,quantity}=value as Record<string,unknown>;
  if(!isUuid(requestKey))return null;
  if((action==="bed-mix"||action==="bed-mix-quote")&&id(zoneId)&&int(expectedArea,1,1000)&&dosage&&typeof dosage==="object"&&!Array.isArray(dosage)){
   const {verm,structure,compost,biochar}=dosage as Record<string,unknown>;
@@ -158,7 +158,8 @@ export function parseKqMediumRequest(value:unknown):{requestKey:string; command:
  if(action==="buy-olla"&&id(model)&&int(expectedCents,1,10000000))return {requestKey,command:{action,model,expectedCents}};
  if(action==="fill-olla"&&id(model)&&id(zoneId))return {requestKey,command:{action,model,zoneId}};
  if(action==="buy"&&id(code)&&int(expectedCents,1,10000000))return {requestKey,command:{action,code,expectedCents}};
- if(action==="buy-seed-kit"&&int(expectedCents,1,10000000))return {requestKey,command:{action,expectedCents}};
+ if(action==="buy-seed-kit"&&int(expectedCents,1,10000000)&&(quantity===undefined||int(quantity,1,5000)))
+  return {requestKey,command:{action,expectedCents,...(quantity===undefined?{}:{quantity})}};
  if(action==="transfer-kit"&&(code==="KIT-COMPOST"||code==="KIT-MOLASSES"))return {requestKey,command:{action,code}};
  if(action==="blend"&&id(recipe)&&int(batches,1,20)&&int(expectedRecipeRevision,1,2147483647))return {requestKey,command:{action,recipe,batches,expectedRecipeRevision}};
  if(action==="reserve"&&id(zoneId)&&isUuid(lotId)&&int(expectedArea,1,1000))return {requestKey,command:{action,zoneId,lotId,expectedArea}};

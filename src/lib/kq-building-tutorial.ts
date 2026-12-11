@@ -1,13 +1,13 @@
-export type BuildingMove = { label:string; tip:string; room?:string; target?:string; href?:string };
+export type BuildingMove = { label:string; tip:string; result?:string; room?:string; target?:string; href?:string };
 export type BuildingLesson = { name:string; purpose:string; moves:readonly BuildingMove[] };
 const href=(query:string)=>"/arene/placard?"+query;
 
 export const BUILDING_TUTORIALS = {
- warehouse: {name:"L’Entrepôt",purpose:"Ici, tu aménages la ferme et tu prends soin de chaque bac.",
+ warehouse: {name:"L’Entrepôt",purpose:"Choisis un bac sur le plan pour préparer son sol ou soigner la culture.",
   moves:[
-   {label:"Préparer un bac",tip:"Ouvre un bac du plan. Compare le volume et le devis du mélange avant de confirmer.",target:"[data-warehouse-map]"},
-   {label:"Observer avant d’intervenir",tip:"Depuis le même bac, lis l’eau et Santé. Un symptôme est un indice ; consulte le bilan après le soin.",href:href("view=game")},
-   {label:"Changer de pièce",tip:"Le Séchoir prend le relais à la récolte. Le Stockage protège ensuite le lot.",href:href("view=workshop&section=drying")},
+   {label:"Préparer un bac",tip:"Touche un bac vide. Choisis « Terreau seul » pour démarrer vite ou « Composer mon mélange » pour choisir les ajouts.",result:"La coupe montre ce que tu verses. Le Point boutique du bac indique ce qui manque et le coût ; rien n’est payé sans confirmation.",target:"button[data-plan-crop-hit], [data-warehouse-map]"},
+   {label:"Observer avant d’intervenir",tip:"Touche un bac planté pour ouvrir ses soins : eau, intrants et Santé.",result:"Si tu vois un symptôme, compare les indices avant d’intervenir. Le bilan s’affiche après le délai annoncé.",target:"button[data-plan-crop-hit], [data-warehouse-map]"},
+   {label:"Changer de pièce",tip:"À la récolte, choisis un support libre au Séchoir. Le bac se libère quand le lot y entre.",result:"Le sol reste dans le bac. Une fois le séchage terminé, choisis un contenant au Stockage.",href:href("view=workshop&section=drying")},
  ]},
  culture: {name:"La Culture",purpose:"Tu suis l’état d’un bac et les conséquences de tes décisions.",
   moves:[

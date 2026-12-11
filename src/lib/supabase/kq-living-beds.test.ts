@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { afterAll,beforeAll,expect,it } from "vitest";
 import { installWarehouseCareFixture } from "../../../scripts/lib/warehouse-care-fixture.mjs";
-import { getKqBedCyclesBeforeFeed,getKqBedMixVolume,isKqSameBedDosage,parseKqMediumRequest,type KqMediumSnapshot } from "../kq-medium-recipes";
+import { getKqBedCyclesBeforeFeed,getKqBedMixVolume,isKqSameBedDosage,parseKqMediumRequest,type KqBedMixQuote,type KqMediumSnapshot } from "../kq-medium-recipes";
 
 const db=new PGlite(), user=randomUUID(), other=randomUUID();
 const zones=[
@@ -40,6 +40,7 @@ beforeAll(async()=>{
  await db.exec(read("20261209000100_kq_living_beds"));
  await db.exec(read("20261209000200_kq_living_bed_blends"));
  await db.exec(read("20261209000300_kq_bed_capacity_guidance"));
+ await db.exec(read("20261211162200_kq_bed_shop_kit_quantity"));
  for(const id of [user,other]){
   await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[id]);
   await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[id,layout]);
@@ -774,3 +775,32 @@ it("raccorde la décomposition au même bac, sans refaire les échéances d’un
   writeFileSync(process.env.KQ_DECOMPOSERS_METADATA!,JSON.stringify({historic,control,colony,jute}));
  }
 },30000);
+
+it("takes an empty saved bed from missing ingredients to a paid mix without duplicate debit",async()=>{
+ const id=randomUUID(),key=randomUUID();
+ await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[id]);
+ await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[id,layout]);
+ const dosage={verm:5,structure:5,compost:3,biochar:1};
+ const order={action:"buy-seed-kit",quantity:3,expectedCents:5970};
+ const request={action:"bed-mix-quote",zoneId:"bac",expectedArea:1,dosage};
+ const initial=await call(request,undefined,id) as KqMediumSnapshot & {mixQuote?:KqBedMixQuote};
+ expect(initial.mixQuote?.available).toBe(false);
+ expect((await call(undefined,null,id)).cashCents).toBe(200000);
+ await expect(call({...order,quantity:-1},key,id)).rejects.toThrow("kq_medium_invalid");
+ await expect(call({...order,quantity:"3"},key,id)).rejects.toThrow("kq_medium_invalid");
+ await expect(call({...order,expectedCents:1990},key,id)).rejects.toThrow("kq_medium_price");
+ expect(parseKqMediumRequest({...order,requestKey:key})?.command).toEqual(order);
+ const purchased=await call(order,key,id);
+ expect(purchased.cashCents).toBe(194030);
+ expect(purchased.inventory).toMatchObject({TERREAUH10:30000,"KIT-COMPOST":6000,"KIT-STRUCTURE":6000});
+ expect((await call(order,key,id)).inventory).toEqual(purchased.inventory);
+ const next=await call(request,undefined,id) as KqMediumSnapshot & {mixQuote?:KqBedMixQuote};
+ expect(next.mixQuote).toMatchObject({available:true,dosage});
+ expect(next.mixQuote?.quoteKey).not.toBe(initial.mixQuote?.quoteKey);
+ const fillOrder={...request,action:"bed-mix",quoteKey:next.mixQuote!.quoteKey};
+ const fillKey=randomUUID(),result=await call(fillOrder,fillKey,id);
+ expect(result.cashCents).toBe(194030-next.mixQuote!.costCents);
+ expect((await call(fillOrder,fillKey,id)).cashCents).toBe(result.cashCents);
+ expect(result.livingSoil!.beds.bac).toMatchObject({volumeMl:250000,mix:{dosage}});
+ expect((await call(undefined,null,id)).livingSoil!.beds.bac).toEqual(result.livingSoil!.beds.bac);
+});
