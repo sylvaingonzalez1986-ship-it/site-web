@@ -216,6 +216,12 @@ END $$;`);
   }
   checks.push("Recovery, reward claims, quotes, passive settlement and pause remain free");
 
+  const buyer = await player(), buyKey = randomUUID();
+  await commerce(buyer, "buy-computer", buyKey);
+  check("Buying the computer uses 0.5 h for a new player", await hours(buyer), 0.5);
+  check("The same computer receipt does not charge work again", (await commerce(buyer, "buy-computer", buyKey)).replayed, true);
+  check("Replaying leaves the computer work ledger at 0.5 h", await hours(buyer), 0.5);
+
   const user = await player(), other = await player();
   check("Four real hours define the next game day", await scalar(`SELECT jsonb_build_array(
     kq_player_work_day($1,business_started_at+interval '3 hours 59 minutes'),

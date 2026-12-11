@@ -317,3 +317,42 @@
 .staffHarvestList li + li { border-top: 1px solid var(--board-rule); }
 .staffHarvestList strong { display: block; color: var(--board-ink); line-height: 1.25; }
 .staffHarvestIcon { display: grid; place-items: center; min-height: 32px; border-radius: 6px; background: #e4eee5; color: #1d5b50; }
+
+/* Per-room navigation stays separate from the task tabs. */
+.masthead .contextNavigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 8px;
+}
+.masthead .contextNavigation > :is(button, a), .roomTools > summary {
+  min-height: 44px;
+}
+.roomTools { min-width: 0; max-width: 100%; }
+.roomTools > summary { cursor: pointer; list-style: none; }
+.roomTools > summary::-webkit-details-marker { display: none; }
+.roomTools[open] > summary svg { transform: rotate(180deg); }
+.roomToolList {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-block: 4px;
+}
+.roomToolList > :is(a, button) { min-height: 44px; }
+.workshopActions[hidden] { display: none; }
+@media (max-width: 680px) {
+  .masthead [data-kq-chapter] [aria-haspopup="dialog"] { min-height: 44px; }
+}
+
+.roomHelp { margin-inline-start: auto; }
+.roomHelp:empty { display: none; }
+.masthead .clock {
+  border-image: none;
+  padding-inline: 5px;
+  min-height: 44px;
+  color: var(--board-muted);
+  text-align: start;
+}
+.masthead .clock:hover { text-decoration: underline; text-underline-offset: .17em; }
+.roomToolList > a { display: inline-flex; align-items: center; padding-inline: 5px; text-decoration: underline; }

@@ -41,7 +41,7 @@ export function isKqSameBedDosage(one:KqBedDosage,two:KqBedDosage) {
 export type KqBedColony = {points:number;capacity:number;status:"absent"|"low"|"steady"|"excess"};
 export type KqBedHabitat = {
  active:boolean; pressure:"none"|"dry"|"air"; dry:number; air:number; balanced:number; samples:number;
- water:number|null; airIndex:number|null; structure:number; dryNow:boolean; airNow:boolean;
+ water:number|null; airIndex:number|null; wormAirBonus?:number|null; structure:number; dryNow:boolean; airNow:boolean;
 };
 export type KqBedDecomposers = {
  fungi:"absent"|"forming"|"active"|"slowed"; canIntroduce:boolean;

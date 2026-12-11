@@ -5,7 +5,8 @@ import { useKqTutorialApi, type KqTutorialApi } from "./KqTutorialApiContext";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, LoaderCircle, RefreshCw } from "lucide-react";
 import { createClientRequestKey } from "@/lib/client-request-key";
-import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
+import { KQ_COMPUTER_PRICE_CENTS, type KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
+import { getKqPlayerActionHours } from "@/lib/kanab-quest-player-action-costs";
 import type { KqEnergySnapshot } from "@/lib/kanab-quest-energy";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
@@ -28,6 +29,7 @@ function ManagementConfirmation({ confirmation, busy, error, onClose, onConfirm 
   confirmation: Confirmation; busy: boolean; error: string; onClose: () => void; onConfirm: () => void;
 }) {
   const id = useId();
+  const computerWorkHours = confirmation.body.action === "buy-computer" ? getKqPlayerActionHours("commerce", "buy-computer") : 0;
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const errorMessage = useRef<HTMLParagraphElement>(null);
@@ -81,7 +83,7 @@ function ManagementConfirmation({ confirmation, busy, error, onClose, onConfirm 
     </div>
     <footer className={styles.confirmFooter}>
       <p className={styles.amount} id={`${id}-cost`} data-management-confirmation-cost>{confirmation.cost
-        ? <><span>Débit immédiat</span><strong>{formatKqCash(confirmation.cost)}</strong></>
+        ? <><span>Débit immédiat</span><strong>{formatKqCash(confirmation.cost)}</strong>{computerWorkHours ? <span>Jusqu’à {Math.round(computerWorkHours * 60)} min de travail en jeu</span> : null}</>
         : <strong>Aucun débit immédiat</strong>}</p>
       <div className={styles.confirmActions}>
         <button ref={cancel} type="button" className={styles.secondary} disabled={busy} onClick={onClose} data-management-cancel>Revenir</button>
@@ -111,6 +113,7 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
   const inFlight = useRef<Promise<void> | null>(null);
   const refreshedEvents = useRef(new Set<string>());
   const committing = useRef(false);
+  const computerReceipt = useRef<HTMLParagraphElement>(null);
   const hasOnline = Boolean(data?.online);
   const load = useCallback(() => {
     if (inFlight.current) return inFlight.current;
@@ -174,6 +177,9 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
     due.forEach(event => refreshedEvents.current.add(event.key));
     void load();
   }, [data?.business?.nextEventAt, data?.online?.marketing.active, liveNow, busy, confirmation, load]);
+  useEffect(() => {
+    if (data?.computerOwned && !busy) computerReceipt.current?.focus({ preventScroll: true });
+  }, [data?.computerOwned, busy]);
   function ask(title: string, description: string, body: Record<string, unknown>, cost = 0, endpoint: "commerce" | "energy" = "commerce") {
     setError(""); setNotice("");
     setConfirmation({ title, description, body: { ...body, requestKey: createClientRequestKey() }, cost, endpoint });
@@ -183,7 +189,7 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
     committing.current = true; setBusy(true); setError("");
     try {
       await request(api, confirmation.body, confirmation.endpoint);
-      setConfirmation(null); setNotice(confirmation.body.action === "pay-all-invoices" ? "Règlement global enregistré. Tes factures ont été actualisées." : confirmation.endpoint === "energy" || confirmation.body.action === "pay-lab" || confirmation.body.action === "pay-supplier" ? "Règlement enregistré. Tes factures ont été actualisées." : "La gestion de ton entreprise a été mise à jour.");
+      setConfirmation(null); setNotice(confirmation.body.action === "buy-computer" ? "Ordinateur acheté. Tu peux ouvrir ta boutique ici." : confirmation.body.action === "pay-all-invoices" ? "Règlement global enregistré. Tes factures ont été actualisées." : confirmation.endpoint === "energy" || confirmation.body.action === "pay-lab" || confirmation.body.action === "pay-supplier" ? "Règlement enregistré. Tes factures ont été actualisées." : "La gestion de ton entreprise a été mise à jour.");
       if (inFlight.current) await inFlight.current;
       await load();
       api.notify("kq:equipment-updated");
@@ -196,8 +202,8 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
     data-guide-finances-ready={section === "invoices" && !loading && !!data && !!energy && !error && !energyError || undefined}>
     {loading ? <p className={styles.loading} role="status"><LoaderCircle size={19} className={styles.spin} aria-hidden="true" /> {section === "invoices" ? "Ouverture des factures…" : "Ouverture de la gestion…"}</p> : null}
     {error && !confirmation ? <p className={styles.error} role="alert">{error}<button type="button" className={styles.secondary} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Actualiser</button></p> : null}
-    {notice ? <p className={styles.notice} role="status"><Check size={18} aria-hidden="true" /> {notice}</p> : null}
-    {data ? section === "invoices" ? <KqTreasuryInvoices data={data} energy={energy} energyError={energyError} now={liveNow} busy={busy} onAsk={ask} onRetry={() => void load()} onPayEnergy={amount => ask("Régler l’électricité et les soins", `Le solde de ${formatKqCash(amount)} sera débité de ta trésorerie disponible pour acquitter les factures d’électricité et de soins. Les factures de laboratoire et fournisseur sont réglées séparément.`, { expectedCents: amount }, amount, "energy")} /> : <KqBusinessPanel data={data} now={liveNow} busy={busy} onAsk={ask} onOpenShop={() => onOpenShop("COMPUTER")} onPrepareStock={onPrepareStock} onViewSales={onViewSales} view={view} onViewChange={onViewChange} initialView={initialView} initialUpgradeView={initialUpgradeView} expanded showAccounting={false} /> : null}
+    {notice ? <p className={styles.notice} role="status" ref={notice.startsWith("Ordinateur acheté.") ? computerReceipt : undefined} tabIndex={notice.startsWith("Ordinateur acheté.") ? -1 : undefined}><Check size={18} aria-hidden="true" /> {notice}</p> : null}
+    {data ? section === "invoices" ? <KqTreasuryInvoices data={data} energy={energy} energyError={energyError} now={liveNow} busy={busy} onAsk={ask} onRetry={() => void load()} onPayEnergy={amount => ask("Régler l’électricité et les soins", `Le solde de ${formatKqCash(amount)} sera débité de ta trésorerie disponible pour acquitter les factures d’électricité et de soins. Les factures de laboratoire et fournisseur sont réglées séparément.`, { expectedCents: amount }, amount, "energy")} /> : <KqBusinessPanel data={data} now={liveNow} busy={busy} onAsk={ask} onOpenShop={() => onOpenShop("COMPUTER")} onBuyComputer={!api.isTutorial ? () => ask("Acheter l’ordinateur", data.online ? "Un achat unique pour gérer ta boutique dans le jeu. Aucun abonnement pour la boutique de base." : "Un achat unique pour gérer ta boutique dans le jeu.", { action: "buy-computer" }, KQ_COMPUTER_PRICE_CENTS) : undefined} onPrepareStock={onPrepareStock} onViewSales={onViewSales} view={view} onViewChange={onViewChange} initialView={initialView} initialUpgradeView={initialUpgradeView} expanded showAccounting={false} /> : null}
     {confirmation ? <ManagementConfirmation confirmation={confirmation} busy={busy} error={error} onClose={() => { if (!busy) { setConfirmation(null); setError(""); } }} onConfirm={() => void commit()} /> : null}
   </section>;
 }

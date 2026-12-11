@@ -610,7 +610,7 @@ function LegacyKqEquipmentCatalogModal({
             return <button key={item} type="button" disabled={careBusy} aria-pressed={category === item} data-active={category === item || undefined} onClick={() => setCategory(item)}><Icon aria-hidden="true" /><span>{KQ_EQUIPMENT_CATEGORY_LABELS[item]}</span></button>;
           })}
           <button type="button" disabled={mutationPending} aria-pressed={category === "owned"} data-active={category === "owned" || undefined} onClick={() => setCategory("owned")}><Check aria-hidden="true" /><span>Déjà possédés</span></button>
-          {!workshopOnly&&<button type="button" disabled={careBusy} aria-pressed={category === "commerce"} data-active={category === "commerce" || undefined} onClick={() => setCategory("commerce")}><Laptop aria-hidden="true" /><span>Vente en ligne</span></button>}
+          {!workshopOnly && api.isTutorial && <button type="button" disabled={careBusy} aria-pressed={category === "commerce"} data-active={category === "commerce" || undefined} onClick={() => setCategory("commerce")}><Laptop aria-hidden="true" /><span>Vente en ligne</span></button>}
           {!workshopOnly && category !== "care" ? <div className={styles.loadoutSummary} data-arena-tour="installation">
             <small>Tente {tentNumber} · Son équipement</small>
             <strong>{currentLoadout.powerWatts * productionUnits} W</strong>
@@ -623,7 +623,7 @@ function LegacyKqEquipmentCatalogModal({
         <main className={styles.productArea}>
           {category === "care" ? <KqCareShop request={careRequest} embedded refreshKey={snapshot?.cashCents} disabled={pending !== null || !!activeLayer} onBusyChange={handleCareBusy} onPurchased={handleCarePurchase} /> : <>
           <div className={styles.productAreaHeader}>
-            <div><small>{category === "commerce" ? "Ordinateur et abonnement" : `${filteredCatalog.length} référence${filteredCatalog.length > 1 ? "s" : ""}`}</small><strong>{workshopOnly ? category === "owned" ? "Tes machines" : "Machines de transformation" : category === "all" ? "Tout le matériel" : category === "owned" ? "Ton matériel" : category === "commerce" ? "Le coin du commerce" : KQ_EQUIPMENT_CATEGORY_LABELS[category]}</strong></div>
+            <div><small>{category === "commerce" ? "Ordinateur de l’essai" : `${filteredCatalog.length} référence${filteredCatalog.length > 1 ? "s" : ""}`}</small><strong>{workshopOnly ? category === "owned" ? "Tes machines" : "Machines de transformation" : category === "all" ? "Tout le matériel" : category === "owned" ? "Ton matériel" : category === "commerce" ? "Le coin du commerce" : KQ_EQUIPMENT_CATEGORY_LABELS[category]}</strong></div>
             <span>{workshopOnly?"Achat, installation, niveaux et entretien de l’atelier":<>Culture : tente {tentNumber}{buildingScope?` · Services : entrepôt ${buildingNumber}`:""} · Transformation : atelier commun</>}</span>
           </div>
 

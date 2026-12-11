@@ -53,12 +53,13 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: () => void
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, activeNav = "hub", locationLabel, activityOpen = false, onOpenOverview, onOpenSupport, onCloseActivity, supportOpen, restoreSupportView, onObjectiveHost, children }: {
+export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, activeNav = "hub", locationLabel, activityOpen = false, showActivityReturn = true, onOpenOverview, onOpenSupport, onCloseActivity, supportOpen, restoreSupportView, onObjectiveHost, children }: {
   onNavigateHref?: (href: string) => void;
   onNavigate?: (key: PlacardNavKey) => void;
   activeNav?: PlacardNavKey;
   locationLabel?: string;
   activityOpen?: boolean;
+  showActivityReturn?: boolean;
   onOpenOverview?: () => void;
   onOpenSupport?: () => void;
   onCloseActivity?: () => void;
@@ -198,7 +199,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
       <h1 className={styles.srOnly} hidden={activityOpen}>Mon quartier</h1>
       <nav className={styles.headerActions} aria-label="Commandes du quartier">
         <KqPlacardNavigation active={activeNav} locationLabel={locationLabel} onNavigate={navigate} onHighlight={highlight} onOpenWorkshop={() => openDestination("/arene/placard?view=workshop&section=processing")} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
-          onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqPrintedArt kind="quarter" variant="menu" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
+          activityOpen && !showActivityReturn ? null : onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqPrintedArt kind="quarter" variant="menu" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
             <KqPrintedArt kind={activityOpen ? "quarter" : "game-summary"} variant="menu" /><span>{activityOpen ? "Quartier" : onObjectiveHost ? "Objectif" : "Ma partie"}</span>
           </button></> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqPrintedArt kind="quarter" variant="menu" /><span>Retour au jeu</span></Link>
         } />

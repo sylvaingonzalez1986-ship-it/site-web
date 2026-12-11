@@ -24,7 +24,7 @@ const primarySections = [
 
 export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOpenStorage, onOpenCulture, section, onSectionChange, managementView, onManagementViewChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId, initialContactId, initialTourId, onOpenContact }: {
   embedded?: boolean;
-  onOpenShop: (equipmentCode?: string, flowerId?: string) => void;
+  onOpenShop: (equipmentCode?: string, flowerId?: string, lotId?: string) => void;
   onOpenTreasury?: () => void;
   onOpenStorage?: (flowerId?: string, lotId?: string) => void;
   onOpenCulture?: () => void;

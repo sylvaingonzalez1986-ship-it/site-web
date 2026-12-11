@@ -12,19 +12,24 @@ import React,{useState} from "react";
 import {createRoot} from "react-dom/client";
 import {KqBedAquarium} from "@/components/placard/KqBedAquarium";
 import {KqBedLiveCutaway} from "@/components/placard/KqBedLiveCutaway";
+import {createKqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
+import {getKqBuddieCultivationProfile} from "@/lib/kanab-quest-buddie-cultivation";
 const first=Date.parse("2026-12-11T00:00:00Z");
+const cycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile("HH2026-002",2),businessStartedAt:new Date(first).toISOString(),plantedAt:first});
+const open=cycle.events.map(e=>Date.parse(e.opensAt));
+const close=cycle.events.map(e=>Date.parse(e.closesAt));
+const between=(a,b,f)=>a+(b-a)*f;
+const clocks=[first,between(open[0],open[1],.6),between(open[1],open[2],.6),between(open[2],open[3],.24),between(open[2],open[3],.67),between(open[3],open[4],.82),close[4],close[0],open[1]-1];
 const base={area:1,volumeMl:250000,revision:1,cycles:1,covered:true,worms:true,springtails:true,reserve:2,careDue:false,feedReadyAt:null,colonies:{worms:{points:3},springtails:{points:4},woodlice:{points:2},decomposers:{fungi:"active"}}};
 const capacity={capacityMlPerM2:250000,minBaseMlPerM2:50000,biocharMlPerGram:5,max:{verm:150,structure:150,compost:140,biochar:3000}};
 function App(){
  const [n,setN]=useState(0),[cover,setCover]=useState("leaves"),[step,setStep]=useState(5);
- const [stage,age]=[["installation",0],["installation",.65],["growth",.6],["flowering",.43],["flowering",.96],["maturation",.94],["harvest",.93]][step];
  const bed={...base,mulch:{code:cover,active:true,since:"2026-12-11T00:00:00Z",until:"2027-01-01T00:00:00Z"}};
- const cycle={stage,events:[{kind:stage,opensAt:new Date(first).toISOString(),closesAt:new Date(first+3600000).toISOString()}]};
  return <main><label>Vermiculite<input type="range" min="0" max="150" value={n} onChange={e=>setN(+e.target.value)}/></label>
  <KqBedLiveCutaway dosage={{verm:n,structure:0,compost:0,biochar:0}} capacity={capacity} area={1} pour={n?{key:"verm",id:n}:null}/>
  <label>Paillage<select value={cover} onChange={e=>setCover(e.target.value)}>{["residues","leaves","straw","chips","jute"].map(x=><option key={x}>{x}</option>)}</select></label>
- <label>Stade<select id="stage" value={step} onChange={e=>setStep(+e.target.value)}>{["Germination","Plantule","Croissance","Premières fleurs","Fleurs en formation","Pleine floraison","Fin de floraison"].map((x,i)=><option value={i} key={x}>{x}</option>)}</select></label>
- <KqBedAquarium bed={bed} cycle={cycle} serverNow={first+3600000*age} running/>
+ <label>Stade<select id="stage" value={step} onChange={e=>setStep(+e.target.value)}>{["Germination","Plantule","Croissance","Premières fleurs","Fleurs en formation","Pleine floraison","Fin de floraison","Fermeture de la fenêtre Installation","Avant le prochain jalon"].map((x,i)=><option value={i} key={x}>{x}</option>)}</select></label>
+ <KqBedAquarium bed={bed} cycle={cycle} serverNow={clocks[step]} running/>
  </main>;
 }
 createRoot(document.getElementById("root")).render(<App/>);`;
@@ -72,6 +77,12 @@ try{
   }
   assert.ok(cycle[0].extension<cycle[1].extension&&cycle[1].extension<cycle[2].extension);
   assert.ok(cycle[2].branches>cycle[1].branches&&cycle[5].branches>=cycle[2].branches);
+  await page.select("#stage","7");
+  await page.waitForSelector('[data-live-plant="1"]');
+  const atDeadline=Number(await page.$eval("[data-live-roots]",n=>n.dataset.rootExtension));
+  await page.select("#stage","8");
+  await page.waitForFunction(a=>Number(document.querySelector("[data-live-roots]")?.dataset.rootExtension)>a,{},atDeadline);
+  const betweenDeadlines=Number(await page.$eval("[data-live-roots]",n=>n.dataset.rootExtension));
   await page.select("#stage","5");
   const worm=await page.waitForSelector("[data-live-worms] animateMotion");
   assert.ok(worm);
@@ -100,7 +111,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(errors,[]);
   await page.screenshot({path:resolve(output,`bac-${w}.png`),fullPage:true});
-  report.push({width:w,height:h,touch,keyboard:true,matchedMulch:5,cycle,flowering:true,macro:true,reducedMotion:true});
+  report.push({width:w,height:h,touch,keyboard:true,matchedMulch:5,cycle,atDeadline,betweenDeadlines,flowering:true,macro:true,reducedMotion:true});
   await page.close();
  }
  await writeFile(resolve(output,"report.json"),JSON.stringify(report,null,2));

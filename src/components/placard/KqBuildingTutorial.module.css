@@ -23,3 +23,13 @@
 .moveList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
 .moveList button{width:100%}
 .result{font-weight:500;margin:.25rem 0 .45rem!important}
+
+.compactHelp {
+  border: 0;
+  border-image: none;
+  padding-inline: .35rem;
+  font-size: .85rem;
+  text-decoration: underline;
+  text-underline-offset: .17em;
+}
+.compactHelp:focus-visible { outline: 2px solid #143a2f; outline-offset: 2px; }

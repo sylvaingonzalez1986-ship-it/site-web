@@ -1,5 +1,6 @@
 "use client";
 import {CircleHelp, X} from "lucide-react";
+import {createPortal} from "react-dom";
 import {useEffect,useId,useRef,useState} from "react";
 import {BUILDING_TUTORIALS,type BuildingTutorialId,type BuildingMove} from "@/lib/kq-building-tutorial";
 import styles from "./KqBuildingTutorial.module.css";
@@ -8,7 +9,7 @@ function candidates(step:BuildingMove,room:boolean){
  const selector=room&&step.room?`[data-building-object="${step.room}"]`:step.target;
  return selector?Array.from(document.querySelectorAll<HTMLElement>(`#placard-content :is(${selector})`)):[];
 }
-export function KqBuildingTutorial({lesson,room=false,onNavigate}:{lesson:BuildingTutorialId;room?:boolean;onNavigate:(href:string)=>void}){
+export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate}:{lesson:BuildingTutorialId;room?:boolean;reopenHost?:HTMLElement|null;onNavigate:(href:string)=>void}){
  const config=BUILDING_TUTORIALS[lesson];
  const title=useId(),help=useId();
  const key=`kq:building-guide:${lesson}:closed`;
@@ -49,7 +50,10 @@ export function KqBuildingTutorial({lesson,room=false,onNavigate}:{lesson:Buildi
    else setMessage("Tu es dans le bon écran. Si le contrôle manque, vérifie les prérequis.");
   }else setMessage("Ce contrôle n’est pas encore disponible dans cette partie. Aucun geste n’a été lancé.");
  }
- if(dismissed)return <div className={styles.dismissed}><button type="button" ref={reopen} className={`${styles.toggle} ${styles.toolIcon}`} data-kq-guide-reopen={lesson} aria-label={`Rouvrir le tutoriel : ${config.name}`} onClick={restore}><CircleHelp size={17} aria-hidden="true"/> Aide</button></div>;
+ if(dismissed){
+  const button=<button type="button" ref={reopen} className={`${styles.toggle} ${styles.toolIcon} ${reopenHost ? styles.compactHelp : ""}`} data-kq-guide-reopen={lesson} aria-label={`Rouvrir le tutoriel : ${config.name}`} onClick={restore}><CircleHelp size={17} aria-hidden="true"/> Aide</button>;
+  return reopenHost ? createPortal(button,reopenHost) : <div className={styles.dismissed}>{button}</div>;
+ }
  return <aside aria-labelledby={title} className={styles.guide} data-kq-building-tutorial={lesson} onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();dismiss();}}}>
   <div className={styles.brief}><div><h2 id={title}>{config.name} <small>• Guide</small></h2><p>{config.purpose}</p></div>
    <div className={styles.briefActions}>

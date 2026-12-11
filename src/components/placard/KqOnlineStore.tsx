@@ -123,7 +123,7 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
       ? "Tes paquets sont conservés. Réactive le site pour recevoir de nouvelles commandes."
       : "La boutique de base est gratuite, sans abonnement. Elle prélève 2,5 % sur les ventes."}</p></div>
     <div className={styles.actions}>{!data.computerOwned
-      ? <button type="button" className={styles.secondary} disabled={busy} onClick={onOpenShop}>Voir l’ordinateur <ArrowRight size={15} aria-hidden="true" /></button>
+      ? <button type="button" data-online-computer-link className={styles.secondary} disabled={busy} onClick={onOpenShop}>Voir l’ordinateur <ArrowRight size={15} aria-hidden="true" /></button>
       : <Link className={styles.secondary} href="/arene/placard?view=market&section=management" prefetch={false} onClick={event => { if (onOpenBusiness) { event.preventDefault(); onOpenBusiness(); } }}>{online.site.createdAt ? "Voir la réactivation" : "Ouvrir ma boutique"}<ArrowRight size={15} aria-hidden="true" /></Link>}</div>
   </section>;
   return <section className={styles.store} aria-label="Préparer des paquets pour la vente en ligne">
@@ -227,7 +227,7 @@ export function KqOnlineDashboard({ data, busy, onAsk, onOpenBusiness, onOpenMer
   const showRayons = rayonsOpened || (activity.merch.inventory?.length ?? 0) > 0;
   return <section className={`${styles.store} ${styles.dashboard}`} aria-label="Mes ventes en ligne">
     <KqChapterHeading title="Mon stock en vente" titleId={`${id}-title`} compact />
-    {!online.site.active ? <div className={styles.notice}><Info size={19} aria-hidden="true" /><div><p>{online.site.createdAt ? "Boutique suspendue : tes paquets sont conservés, les commandes sont à l’arrêt." : "Ouvre gratuitement ta boutique pour commencer les ventes en ligne."}</p><Link className={styles.secondary} href="/arene/placard?view=market&section=management" prefetch={false} onClick={event => { if (onOpenBusiness) { event.preventDefault(); onOpenBusiness(); } }}><Settings2 size={16} aria-hidden="true" />{online.site.createdAt ? "Voir la réactivation" : "Ouvrir ma boutique"}<ArrowRight size={15} aria-hidden="true" /></Link>{!data.computerOwned ? <button className={styles.secondary} disabled={busy} onClick={onOpenShop}>Voir l’ordinateur · 450 €</button> : null}</div></div> : null}
+    {!online.site.active ? <div className={styles.notice}><Info size={19} aria-hidden="true" /><div><p>{online.site.createdAt ? "Boutique suspendue : tes paquets sont conservés, les commandes sont à l’arrêt." : data.computerOwned ? "Ouvre gratuitement ta boutique pour commencer les ventes en ligne." : "Il te faut un ordinateur avant d’ouvrir ta boutique."}</p>{!data.computerOwned ? <button type="button" data-online-computer-link className={styles.secondary} disabled={busy} onClick={onOpenShop}>Voir l’ordinateur · {formatKqCash(KQ_COMPUTER_PRICE_CENTS)}</button> : <Link className={styles.secondary} href="/arene/placard?view=market&section=management" prefetch={false} onClick={event => { if (onOpenBusiness) { event.preventDefault(); onOpenBusiness(); } }}><Settings2 size={16} aria-hidden="true" />{online.site.createdAt ? "Voir la réactivation" : "Ouvrir ma boutique"}<ArrowRight size={15} aria-hidden="true" /></Link>}</div></div> : null}
 
     <KqOnlineSalesJournal revision={`${online.stats.orders}:${online.merch?.stats.unitsSold ?? ""}`} latestPayoutCents={activity.receipts[0]?.netPayoutCents} />
 

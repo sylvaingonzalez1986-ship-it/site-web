@@ -149,6 +149,6 @@ export function KqBedAquarium({bed,running,stage,cycle,serverNow}:{bed:KqLivingB
    {specimenMacro&&<KqBedSpecimenMacro kind={specimenMacro}/>}
    <span><strong>{photoMacro==="wood"?"Cloporte":photoMacro==="spring"?"Collembole":"Mycélium de litière"}</strong><br/>Détail agrandi · illustration</span>
   </div>}
-  <figcaption>{frame&&<strong>{frame.label} · </strong>}{cover&&<strong>{KQ_MULCH_LABELS[cover]}{bed.mulch?.active===false?" · à retirer":""} · </strong>}{lens==="all"?(observable.some(x=>x.present)?observable.filter(x=>x.present).map(x=>x.name).join(" · "):"Pas d’habitants visibles dans ce bac pour l’instant."):<span>{descriptions[lens]}</span>} <span>Animation illustrative : les populations suivent la sauvegarde, pas l’animation.</span></figcaption>
+  <figcaption>{frame&&<strong>{frame.label} · </strong>}{cover&&<strong>{KQ_MULCH_LABELS[cover]}{bed.mulch?.active===false?" · à retirer":""} · </strong>}{lens==="all"?(observable.some(x=>x.present)?observable.filter(x=>x.present).map(x=>x.name).join(" · "):"Pas d’habitants visibles dans ce bac pour l’instant."):<span>{descriptions[lens]}</span>} {!worms&&<span>Pas encore de vers. Tu peux en introduire dans « Paillage et vie du bac ».</span>} <span>Animation illustrative : les populations suivent la sauvegarde, pas l’animation.</span></figcaption>
  </figure>;
 }

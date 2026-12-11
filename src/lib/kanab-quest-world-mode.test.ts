@@ -55,3 +55,15 @@ describe("village links", () => {
     expect(normalizeKqVillageLocation(search)).toBe(search);
   });
 });
+
+
+describe("ancienne fiche ordinateur", () => {
+  it.each(["workshop", "shop"])("ouvre Développer depuis %s et garde le lot", view => {
+    const params = new URLSearchParams(normalizeKqVillageLocation(`?view=${view}&catalog=equipment&equipment=COMPUTER&from=market&fromSection=sales&fromFlower=flower-a&fromLot=lot-b`));
+    expect(Object.fromEntries(params)).toEqual({ view: "market", section: "management", business: "site", computerReturn: "sales", flower: "flower-a", lot: "lot-b" });
+  });
+  it("laisse les vraies machines dans leur atelier", () => {
+    const url = "?view=workshop&catalog=equipment&equipment=SIFT-TRAY&from=market";
+    expect(normalizeKqVillageLocation(url)).toBe(url);
+  });
+});

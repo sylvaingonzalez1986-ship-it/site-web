@@ -11,7 +11,7 @@ describe("warehouse catalog destinations", () => {
   });
   it("keeps machines and computers on their existing purchase screen", () => {
     expect(getKqWarehouseShopTarget("PRESS-0600")).toEqual({ kind: "workshop", code: "PRESS-0600" });
-    expect(getKqWarehouseShopTarget("COMPUTER")).toEqual({ kind: "workshop", code: "COMPUTER" });
+    expect(getKqWarehouseShopTarget("COMPUTER")).toBeNull();
   });
   it("does not replace an old, retired, or unknown model with a new purchase", () => {
     for (const code of ["SECURITY-CAMERA", "LED-300", "MH-FCE3000", "SIM-CLIMATE-01", "SIM-CONTROL-03", "unknown-device"]) expect(getKqWarehouseShopTarget(code)).toMatchObject({ kind: "unavailable", code });

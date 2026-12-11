@@ -804,3 +804,83 @@ it("takes an empty saved bed from missing ingredients to a paid mix without dupl
  expect(result.livingSoil!.beds.bac).toMatchObject({volumeMl:250000,mix:{dosage}});
  expect((await call(undefined,null,id)).livingSoil!.beds.bac).toEqual(result.livingSoil!.beds.bac);
 });
+
+it("introduces worms in a fresh or occupied bed and gains air without changing water or past readings",async()=>{
+ await db.exec(read("20261211184000_kq_worms_aerate"));
+ const create=async()=>{
+  const id=randomUUID();
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[id]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[id,layout]);
+  await call(fill,undefined,id);
+  await db.query("UPDATE kq_living_beds SET mix=jsonb_build_object('profile',jsonb_build_object('air',34,'dryRate',100,'rootStress',0)) WHERE user_id=$1",[id]);
+  return id;
+ };
+ const get=async(id:string)=>(await call(undefined,null,id)).livingSoil!.beds.bac;
+ const buy=async(id:string)=>({action:"bed-worms",zoneId:"bac",expectedCents:750,expectedRevision:(await get(id)).revision});
+ const [newBed,planted,twin]=await Promise.all([create(),create(),create()]);
+ await call(await buy(newBed),undefined,newBed);
+ expect(await get(newBed)).toMatchObject({worms:true,covered:false,residueUnits:0,colonies:{worms:{points:3}}});
+ const card=randomUUID(),code="test-worm-air";
+ await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+ const modelRun=async(id:string)=>{
+  const run=randomUUID();
+  await db.query("UPDATE kq_warehouse_layouts SET state=jsonb_set(state,'{zones,0,buddieCode}',to_jsonb($2::text)) WHERE user_id=$1",[id,code]);
+  await db.query("INSERT INTO kq_runs(id,user_id,buddie_card_definition_id,warehouse_zone_id,state,started_at,warehouse_water_percent,warehouse_water_at) VALUES($1,$2,$3,'bac',$4,now(),75,now())",
+   [run,id,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},warehousePreparations:{bac:{used:{}}},varietyCode:code,stageIndex:1,phase:"prepare"}]);
+  return run;
+ };
+ const run=await modelRun(planted);
+ await modelRun(twin);
+ const command=await buy(planted),key=randomUUID(),before=await call(undefined,null,planted);
+ await expect(call({...command,expectedCents:1},undefined,planted)).rejects.toThrow("kq_medium_price");
+ const after=await call(command,key,planted);
+ expect(after.cashCents).toBe(before.cashCents-750);
+ expect((await call(command,key,planted)).cashCents).toBe(after.cashCents);
+ expect((await get(twin)).worms).toBe(false);
+ await expect(call(await buy(planted),undefined,planted)).rejects.toThrow("kq_bed_worm_habitat");
+ await expect(call({action:"bed-remove",zoneId:"bac",expectedRevision:(await get(planted)).revision},undefined,planted)).rejects.toThrow("kq_bed_unavailable");
+ const {rows:[r]}=await db.query(`SELECT active_run::text, ARRAY[
+   kq_bed_worm_air(b,70,worm_galleries_since-interval '1 second'),
+   kq_bed_worm_air(b,70,worm_galleries_since),
+   kq_bed_worm_air(b,70,kq_game_elapsed_deadline(worm_galleries_since,43201,rpc_kq_game_clock_cutover())),
+   kq_bed_worm_air(b,70,kq_game_elapsed_deadline(worm_galleries_since,86401,rpc_kq_game_clock_cutover())),
+   kq_bed_worm_air(b,95,kq_game_elapsed_deadline(worm_galleries_since,86401,rpc_kq_game_clock_cutover())),
+   kq_bed_worm_air(b,35,kq_game_elapsed_deadline(worm_galleries_since,86401,rpc_kq_game_clock_cutover()))
+ ] bonus FROM kq_living_beds b WHERE user_id=$1`,[planted]);
+ expect(r).toEqual({active_run:run,bonus:[0,0,3,6,0,0]});
+ const {rows:[comparison]}=await db.query(`SELECT b.colonies->'habitat'->>'water' AS water, b.colonies->'habitat'->>'wormAirBonus' AS bonus
+  FROM (SELECT kq_bed_colony_benefits(b,statement_timestamp()) colonies FROM kq_living_beds b WHERE user_id=$1) b`,[planted]);
+ expect(comparison).toEqual({water:"75",bonus:"0"});
+ expect((await get(planted)).colonies?.habitat?.samples).toBe(0);
+ // Project both real histories across multiple intervals strictly before
+ // release. Only the treated bed now has worms, but none then.
+ const {rows:[past]}=await db.query<{treated:{slot:number;air_last:number;pressure:string};control:{slot:number;air_last:number;pressure:string}}>(`WITH cutoff AS (
+  SELECT worm_galleries_since-interval '1 second' AS at FROM kq_living_beds WHERE user_id=$1
+ ), projected AS (
+  SELECT h.user_id,to_jsonb(public.kq_bed_habitat_project(
+   jsonb_populate_record(h,jsonb_build_object('since',c.at-interval '1 day')),
+   r,34,c.at))-'user_id'-'run_id' AS report
+  FROM kq_bed_habitat_history h JOIN kq_runs r ON r.id=h.run_id CROSS JOIN cutoff c WHERE h.user_id IN ($1,$2)
+ ) SELECT a.report treated,b.report control FROM projected a,projected b WHERE a.user_id=$1 AND b.user_id=$2`,[planted,twin]);
+ expect(past.treated.slot).toBeGreaterThan(0);
+ expect(past.treated).toEqual(past.control);
+ // No mulch means low population, not zero galleries. Keep this
+ // separate from the conditions for the compost-recycling bonus.
+ await db.query("UPDATE kq_living_beds SET worm_points=1 WHERE user_id=$1",[planted]);
+ expect((await get(planted)).colonies).toMatchObject({worms:{points:1,capacity:1,status:"low"},recycleSteady:false});
+
+ // The same irrigation at the comparison instant keeps the experiment in the
+ // useful moisture range rather than measuring the deliberately disabled dry case.
+ await db.query(`UPDATE kq_runs SET warehouse_water_percent=75,warehouse_water_at=(
+  SELECT kq_game_elapsed_deadline(worm_galleries_since,86401,rpc_kq_game_clock_cutover()) FROM kq_living_beds WHERE user_id=$1
+ ) WHERE user_id IN ($1,$2)`,[planted,twin]);
+ const {rows:[result]}=await db.query<{treated:{airIndex:number;water:number;wormAirBonus:number};control:{airIndex:number;water:number;wormAirBonus:number}}>(`WITH observed AS (
+  SELECT kq_game_elapsed_deadline(worm_galleries_since,86401,rpc_kq_game_clock_cutover()) AS at FROM kq_living_beds WHERE user_id=$1
+ ) SELECT public.kq_bed_habitat_summary(w,o.at) treated,public.kq_bed_habitat_summary(c,o.at) control
+ FROM kq_living_beds w,kq_living_beds c,observed o WHERE w.user_id=$1 AND c.user_id=$2`,[planted,twin]);
+ expect(result.treated.water).toBe(result.control.water);
+ expect(result.treated.airIndex-result.control.airIndex).toBe(6);
+ expect(result.treated.wormAirBonus).toBe(6);
+ expect(result.control.wormAirBonus).toBe(0);
+
+},30000);

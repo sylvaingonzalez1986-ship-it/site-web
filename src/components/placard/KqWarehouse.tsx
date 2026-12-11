@@ -10,7 +10,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getBuddieArtwork } from "@/lib/buddie-artwork";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, BarChart3, Bell, Check, CircleAlert, Droplets, Fan, FlaskConical, Gauge, LoaderCircle, Move, Package, Redo2, RefreshCw, RotateCw, Ruler, Save, Scissors, ShoppingBag, Sprout, Trash2, Undo2, Wrench, X, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3, Bell, Check, ChevronDown, CircleAlert, Droplets, Fan, FlaskConical, Gauge, LoaderCircle, Move, Package, Redo2, RefreshCw, RotateCw, Ruler, Save, Scissors, ShoppingBag, Sprout, Trash2, Undo2, Wrench, X, Zap } from "lucide-react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { AppDialog, useDialogNavigation } from "@/components/ui/AppDialog";
 import { navigateWithDraftGuard, registerNavigationGuard } from "@/lib/navigation-guard";
@@ -37,7 +37,7 @@ import { startArenaVisiblePolling } from "@/lib/arena-visible-polling";
 import { getKqStorageRefreshDelay } from "@/lib/kanab-quest-storage-refresh";
 import type { KqStorageClimateBilling } from "@/lib/kanab-quest-business";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
-import { KqCommerceComputer, KqCommerceDesk } from "./KqCommerceDesk";
+import { KqCommerceDesk } from "./KqCommerceDesk";
 import { KqWarehouseEntry } from "./KqWarehouseEntry";
 import type { KqGrowRoomWarehouseEditor } from "./KqGrowRoom";
 import { KqWarehouseCultureRoom } from "./KqWarehouseCultureRoom";
@@ -149,7 +149,7 @@ function ZoneDialogAction({ onClick, children, disabled, action, className, leav
   return <button type="button" className={className} disabled={disabled} data-warehouse-zone-action={action} onClick={() => leave ? navigate(onClick) : onClick()}>{children}</button>;
 }
 
-export function KqWarehouse({ embedded = false, workspaceNavigation = false, roomLinks, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, renderZoneHealth, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onOpenPostHarvest, onClose, onReturnToVillage, contextNavigation }: {
+export function KqWarehouse({ embedded = false, workspaceNavigation = false, roomLinks, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, renderZoneHealth, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onOpenPostHarvest, onClose, onReturnToVillage, contextNavigation, roomShortcut, onGuideTools, onOpenWarehouse }: {
   embedded?: boolean; workspaceNavigation?: boolean; roomLinks?: Partial<Record<KqFarmRoomId, string>>; draftOwnerId?: string; initialSection?: "equipment" | "storage" | "processing" | "irrigation" | "drying"; initialWorkshopTab?: "trim" | "machines"; initialFlowerId?: string; initialEmployeeId?: string; initialEquipmentCode?: string | null; initialZoneId?: string | null; initialCareOverview?: boolean; initialShopOpen?: boolean; initialStorageEquipmentOpen?: boolean; onClose: () => void;
   draftStore?: { read: (revision: number) => KqWarehouseState | null; write: (state: KqWarehouseState) => void };
   initialShopDepartment?: KqWarehouseDepartment;
@@ -161,6 +161,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   onOpenPostHarvest?: (kind: "drying" | "storage", flowerId?: string) => void;
   onReturnToVillage?: () => void;
   contextNavigation?: ReactNode;
+  roomShortcut?: ReactNode;
+  onGuideTools?: (node: HTMLSpanElement | null) => void;
+  onOpenWarehouse?: () => void;
 }) {
   const api = useKqTutorialApi();
   const router = useRouter();
@@ -330,7 +333,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const [workshopShop, setWorkshopShop] = useState(initialShopOpen && initialWorkshopShop);
   const [resumeExtraction, setResumeExtraction] = useState(false);
   const [extractionLot, setExtractionLot] = useState({ flowerId: initialFlowerId, lotId: undefined as string | undefined });
-  const [shopOpen, setShopOpen] = useState(initialShopOpen && !initialCare && !initialWorkshopShop && initialTarget?.kind !== "storage-climate");
+  const [shopOpen, setShopOpen] = useState(initialShopOpen && !initialCare && !initialWorkshopShop && initialTarget?.kind !== "storage-climate" && initialEquipmentCode !== "COMPUTER");
   const pendingPotPlacement = useRef<{ zoneId: string; code: string } | null>(null);
   const [potTarget, setPotTarget] = useState<{ id: string; name: string } | null>(null);
   const [bedTarget, setBedTarget] = useState<{ id: string; name: string } | null>(null);
@@ -1295,6 +1298,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       ?? snapshot?.state.serviceZones?.find(zone => zone.kind === room)
     : undefined;
   function openWorkshopShop(code?: string, fromExtraction = false) {
+    if (code === "COMPUTER") return;
     setResumeExtraction(fromExtraction); setWorkshopTab("machines"); setWorkshopEquipmentCode(code); setWorkshopShop(true);
   }
   function closeWorkshopShop() {
@@ -2120,8 +2124,23 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     {staffInProgress.length > 0 && <KqStaffPostHarvest lots={staffInProgress} now={staffServerTime} />}
   </> : null;
 
+  const inWorkshop = room === "processing";
+  const returnToWarehouse = () => {
+    if (onOpenWarehouse) { onOpenWarehouse(); return; }
+    openModule("production");
+    setProductionView(editing ? "selection" : "priorities");
+    requestAnimationFrame(() => page.current?.querySelector<HTMLButtonElement>('[data-warehouse-mode][aria-pressed="true"], [data-warehouse-mode-switch] button')?.focus({ preventScroll: true }));
+  };
+  const villageReturn = onReturnToVillage && <button type="button" className={`${board.control} ${board.villageReturn}`} data-placard-back="hub" disabled={workInProgress || removalBusy} onClick={onReturnToVillage}>
+    <ArrowLeft size={16} aria-hidden="true" />Retour au village
+  </button>;
+  const workshopReturn = <button type="button" className={board.control} data-workshop-return disabled={workInProgress} onClick={returnToWarehouse}>
+    <ArrowLeft size={16} aria-hidden="true" />Entrepôt
+  </button>;
+  const needsRefresh = !!error || (!loading && !snapshot);
+
   return <div className={embedded ? undefined : styles.overlay}>
-    <section ref={page} className={`${styles.page} ${board.board}`} aria-labelledby={`${id}-title`} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} data-warehouse-v4 data-arena-tour-surface="warehouse"
+    <section ref={page} className={`${styles.page} ${board.board}`} aria-labelledby={`${id}-title`} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} data-warehouse-v4 data-warehouse-workshop-page={inWorkshop || undefined} data-arena-tour-surface="warehouse"
       data-sylvain-warehouse-room={guidePlanReady ? room : undefined}
       data-sylvain-warehouse-mode={guidePlanReady ? editing ? "arrangement" : "pilotage" : undefined}
       data-warehouse-editing={editing || undefined}
@@ -2146,15 +2165,31 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           {calendar && calendarOrigin && <KqFarmAgenda origin={calendarOrigin} now={serverTime} runs={activeRuns} preparations={preparations.state}
             care={orders.error ? undefined : orders.state} lots={storageError ? undefined : storage?.lots} labelZone={labelZone} dryingCapacityGrams={installedSummary?.dryingCapacityGrams} />}
           <div className={board.wallet}><small>Trésorerie</small><strong>{snapshot ? formatKqCash(snapshot.cashCents) : "—"}</strong></div>
-          {!postHarvestView && !spacesOn && <button className={board.control} type="button" data-warehouse-priorities data-alert-count={alerts.length ? "positive" : undefined} disabled={!snapshot || workInProgress} onClick={openPriorities}>
-            <Bell size={16} aria-hidden="true" />{alerts.length ? `${alerts.length} priorité${alerts.length > 1 ? "s" : ""}` : "Priorités"}
+          {!postHarvestView && !spacesOn && alerts.length > 0 && <button className={board.control} type="button" data-warehouse-priorities data-alert-count="positive" disabled={!snapshot || workInProgress} onClick={openPriorities}>
+            <Bell size={16} aria-hidden="true" />{alerts.length} priorité{alerts.length > 1 ? "s" : ""}
           </button>}
-          {(onReturnToVillage || contextNavigation) && <span className={board.contextNavigation}>
-            {onReturnToVillage && <button type="button" className={`${board.control} ${board.villageReturn}`} data-placard-back="hub" disabled={workInProgress || removalBusy} onClick={onReturnToVillage}>
-              <ArrowLeft size={16} aria-hidden="true" />Retour au village
-            </button>}
-            {contextNavigation}
-          </span>}
+          {(inWorkshop || onReturnToVillage || contextNavigation || roomShortcut) && <div className={board.contextNavigation} data-warehouse-context-navigation>
+            {contextNavigation ?? (inWorkshop ? workshopReturn : villageReturn)}
+            {inWorkshop || roomShortcut ? <details className={board.roomTools} onKeyDown={event => {
+              if (event.key !== "Escape" || !event.currentTarget.open) return;
+              event.preventDefault();
+              event.stopPropagation();
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector("summary")?.focus();
+            }}>
+              <summary className={board.control}>Plus <ChevronDown size={16} aria-hidden="true" /></summary>
+              <div className={board.roomToolList}>
+                {inWorkshop && <button type="button" className={board.control} data-warehouse-action="bilan" aria-haspopup="dialog"
+                  disabled={!installedSummary || loading || workInProgress || !!fixtureTarget || !!placementCode}
+                  onClick={() => { setPlacementOrigin(null); openDashboard("performance"); }}>
+                  <BarChart3 size={15} aria-hidden="true" />Bilan
+                </button>}
+                {inWorkshop && contextNavigation && workshopReturn}
+                {roomShortcut}
+              </div>
+            </details> : null}
+            {onGuideTools && <span ref={onGuideTools} className={board.roomHelp} />}
+          </div>}
           {!embedded && <button ref={close} className={styles.iconButton} type="button" onClick={() => navigateWithDraftGuard(onClose)} aria-label="Fermer l’entrepôt"><X size={18} aria-hidden="true" /></button>}
         </div>} />
         {!api.isTutorial && embedded && room !== "processing" && <KqFarmRoomSwitch current={postHarvestView ?? "warehouse"} busy={pending || storageBusy || !!removalBusy} roomLinks={roomLinks} />}
@@ -2162,12 +2197,10 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           blocked={workInProgress || editing || !!fixtureTarget || !!placementCode || shopOpen || buddiesOpen || dashboardOpen ||
             orders.busy || activeModule !== "production" || !!zoneMenuId || !!pickedBuddie || removalBusy || loading || !!error}
           refresh={refreshDice} open={onOpenCulture} />}
-        {!spacesOn && !postHarvestView && <div className={board.modeBar} role={room === "processing" ? "group" : undefined}
-          aria-label={room === "processing" ? "Navigation de l’atelier" : undefined}>
-          {room === "processing" ? <button type="button" className={board.control} data-workshop-return disabled={workInProgress} onClick={() => {
-            openModule("production"); setProductionView(editing ? "selection" : "priorities");
-            requestAnimationFrame(() => page.current?.querySelector<HTMLButtonElement>('[data-warehouse-mode][aria-pressed="true"]')?.focus({ preventScroll: true }));
-          }}><ArrowLeft size={16} aria-hidden="true" />Entrepôt</button> : <div className={board.modeChooser}>
+        {inWorkshop && needsRefresh && <button className={board.control} type="button" data-warehouse-refresh disabled={loading || workInProgress}
+          onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" />Actualiser l’Atelier</button>}
+        {!spacesOn && !postHarvestView && !inWorkshop && <div className={board.modeBar}>
+          <div className={board.modeChooser}>
             <span className={board.modeLabel} aria-hidden="true">{postHarvestView ? "Mode de la salle" : "Mode de l’entrepôt"}</span>
             {centralPlacement ? <p role="status">Irrigation &amp; nutrition · Placement de la centrale</p> : <div className={board.modeSwitch} role="group" aria-label="Mode du plan" data-warehouse-mode-switch={editing ? "arrangement" : "pilotage"}>
               <button type="button" data-warehouse-mode="pilotage" aria-pressed={!editing} disabled={workInProgress || pending || dirty}
@@ -2189,7 +2222,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               setNotice("Vérifie les achats et le budget du premier cycle. Rien n’est payé avant ta confirmation.");
               reviewPlan();
             }}>Voir mes achats de départ</button>}
-          </div>}
+          </div>
           <div className={board.modeActions}>
             <button type="button" className={board.control} data-warehouse-action={editing ? "reserve" : "bilan"} aria-haspopup="dialog"
               disabled={!installedSummary || loading || workInProgress || !!fixtureTarget || !!placementCode}
@@ -2232,11 +2265,11 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             </div>
           </div>}
           {!postHarvestView && room !== "processing" && !editing && !spacesOn && <WarehouseModules id={id} detachedRooms={!!onOpenPostHarvest} active={activeModule} disabled={workInProgress || pending} onOpen={openModule} />}
-          {!postHarvestView && !spacesOn && pilotageMetrics && <>
+          {!postHarvestView && !spacesOn && !inWorkshop && pilotageMetrics && <>
             <div className={board.desktopMetrics}>{pilotageMetrics}</div>
             <details className={board.mobileMetrics}><summary>Aperçu des cultures</summary>{pilotageMetrics}</details>
           </>}
-          {!postHarvestView && !spacesOn && showCultureShortcut && cultureAccess && <div className={styles.cultureShortcut}>{cultureAccess}</div>}
+          {!postHarvestView && !spacesOn && !inWorkshop && showCultureShortcut && cultureAccess && <div className={styles.cultureShortcut}>{cultureAccess}</div>}
           {notice && !dirty && !firstInstallationConfirmed && <p ref={savedNotice} tabIndex={-1} data-warehouse-save-notice className={styles.notice} role="status"><Check size={17} aria-hidden="true" />{notice}</p>}
           {postHarvestView && <KqPostHarvestRoomNav kind={postHarvestView} shop={postHarvestShopVisible}
             busy={workInProgress || !!postHarvestPlacement} controlsId={`${id}-postharvest`} onChange={setPostHarvestShopOpen} />}
@@ -2368,7 +2401,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                   uncertain: saveOutcome === "unknown", error: planSaveError?.draft === draft ? planSaveError?.message : undefined,
                 } : undefined} onExpandDryer={postHarvestView === "drying" ? expandDryer : undefined} onSetDryingClimate={postHarvestView === "drying" ? setDryingClimate : undefined} view={postHarvestView ? "room" : "all"} />)}
               {room === "processing" && <>
-                <div ref={workshopActions} className={`${board.moduleActions} ${board.workshopActions}`} role="group" aria-label="Activités de l’atelier" data-workshop-tabs>
+                <div hidden={workshopTab === "machines" && workshopShop} ref={workshopActions} className={`${board.moduleActions} ${board.workshopActions}`} role="group" aria-label="Activités de l’atelier" data-workshop-tabs>
                   <button type="button" className={board.control} aria-pressed={workshopTab === "trim"} disabled={workshopBusy} onClick={() => setWorkshopTab("trim")}><Scissors size={16} aria-hidden="true" />Trim</button>
                   <button type="button" className={board.control} aria-pressed={workshopTab === "extracts"} disabled={workshopBusy} onClick={() => setWorkshopTab("extracts")}><FlaskConical size={16} aria-hidden="true" />Extractions</button>
                   <button type="button" className={board.control} aria-pressed={workshopTab === "machines"} disabled={workshopBusy} onClick={() => setWorkshopTab("machines")}><Wrench size={16} aria-hidden="true" />Machines</button>
@@ -2380,10 +2413,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                     : workshopTab === "extracts" ? <KqCommerceDesk workshop initialFlowerId={extractionLot.flowerId} initialLotId={extractionLot.lotId}
                       onLotSelectionChange={(lotId, flowerId) => setExtractionLot({ lotId, flowerId })} onBusyChange={setWorkshopBusy} onOpenHarvests={onOpenHarvests ? () => onOpenHarvests() : undefined}
                       onOpenShop={code => openWorkshopShop(code, true)} onOpenStorage={flowerId => flowerId ? selectLot(flowerId) : openModule("storage")} />
-                    : workshopShop ? workshopEquipmentCode === "COMPUTER" ? <>
-                      <button className={board.control} type="button" disabled={workshopBusy} onClick={closeWorkshopShop}>{resumeExtraction ? "Retour à l’extraction" : "Retour à mes machines"}</button>
-                      <KqCommerceComputer onBusyChange={setWorkshopBusy} />
-                    </> : <KqEquipmentCatalogModal embedded workshopOnly workshopBackToExtraction={resumeExtraction} initialEquipmentCode={workshopEquipmentCode} onBusyChange={setWorkshopBusy} onClose={closeWorkshopShop} />
+                    : workshopShop ? <KqEquipmentCatalogModal embedded workshopOnly workshopBackToExtraction={resumeExtraction} initialEquipmentCode={workshopEquipmentCode} onBusyChange={setWorkshopBusy} onClose={closeWorkshopShop} />
                     : <KqWarehouseEntry embedded workshopOnly showWorkshopHeading={false} initialEquipmentCode={workshopEquipmentCode} onBusyChange={setWorkshopBusy} onClose={() => openModule("storage")} onOpenShop={openWorkshopShop} onOpenTransform={() => { setExtractionLot({ flowerId: undefined, lotId: undefined }); setWorkshopTab("extracts"); }} />}
                 </div>}
               </>}

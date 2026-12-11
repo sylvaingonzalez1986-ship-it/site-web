@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CalendarClock, Check, ChevronDown, FlaskConical, Monitor, ReceiptText, Store, Wallet } from "lucide-react";
 import { KQ_GAME_MONTH_MS, KQ_LAB_ANALYSIS_CENTS, KQ_SHOP_CREATION_CENTS, KQ_SHOP_MONTHLY_CENTS, getKqBusinessClock } from "@/lib/kanab-quest-business";
 import { formatKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
-import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
+import { KQ_COMPUTER_PRICE_CENTS, type KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KqOnlineBusiness, type KqOnlineBusinessTab, type KqOnlineBusinessView, type KqOnlineUpgradeView } from "./KqOnlineBusiness";
 import { KqAdvertisingPanel } from "./KqAdvertisingPanel";
@@ -51,8 +51,8 @@ const ledgerLabels: Record<string, string> = {
   "storage-climate-issued": "Climatisation du stockage facturée", "storage-climate-paid": "Climatisation du stockage réglée", "storage-climate-credit": "Crédit de climatisation déjà facturée",
 };
 
-export function KqBusinessPanel({ data, now: liveNow, busy, onAsk, onOpenShop, onPrepareStock, onViewSales, view, onViewChange, initialView, initialUpgradeView, expanded = false, showAccounting = true }: {
-  data: KqCommerceSnapshot; now?: number; busy: boolean; onAsk: Ask; onOpenShop: () => void; onPrepareStock?: () => void; onViewSales?: (listingId?: string) => void; view?: KqOnlineBusinessTab; onViewChange?: (view: KqOnlineBusinessTab) => void; initialView?: KqOnlineBusinessView; initialUpgradeView?: KqOnlineUpgradeView; expanded?: boolean; showAccounting?: boolean;
+export function KqBusinessPanel({ data, now: liveNow, busy, onAsk, onOpenShop, onBuyComputer, onPrepareStock, onViewSales, view, onViewChange, initialView, initialUpgradeView, expanded = false, showAccounting = true }: {
+  data: KqCommerceSnapshot; now?: number; busy: boolean; onAsk: Ask; onOpenShop: () => void; onBuyComputer?: () => void; onPrepareStock?: () => void; onViewSales?: (listingId?: string) => void; view?: KqOnlineBusinessTab; onViewChange?: (view: KqOnlineBusinessTab) => void; initialView?: KqOnlineBusinessView; initialUpgradeView?: KqOnlineUpgradeView; expanded?: boolean; showAccounting?: boolean;
 }) {
   const business = data.business;
   if (!business) return null;
@@ -88,7 +88,7 @@ export function KqBusinessPanel({ data, now: liveNow, busy, onAsk, onOpenShop, o
     {!data.online ? advertisingPanel : null}
     {business.ledger.length ? <details className={styles.activity}><summary>Derniers mouvements et échéances <ChevronDown size={16} aria-hidden="true" /></summary><ul>{business.ledger.toSorted((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)).slice(0, 8).map(entry => <li key={entry.id}><span>{ledgerLabels[entry.kind] ?? "Mouvement de gestion"}<small>{dateLabel(entry.occurredAt)}</small></span><strong>{entry.amountCents ? formatKqCash(Math.abs(entry.amountCents)) : "—"}</strong></li>)}</ul></details> : null}
   </>;
-  if (data.online) return <KqOnlineBusiness data={data} now={now} busy={busy} onAsk={onAsk} onOpenShop={onOpenShop} onPrepareStock={onPrepareStock} onViewSales={onViewSales} view={view} onViewChange={onViewChange} initialView={initialView} initialUpgradeView={initialUpgradeView} businessDetails={<div className={styles.settings}>{calendarPanel}{accountingPanel}{administrativeSettings}</div>} />;
+  if (data.online) return <KqOnlineBusiness data={data} now={now} busy={busy} onAsk={onAsk} onOpenShop={onOpenShop} onBuyComputer={onBuyComputer} onPrepareStock={onPrepareStock} onViewSales={onViewSales} view={view} onViewChange={onViewChange} initialView={initialView} initialUpgradeView={initialUpgradeView} businessDetails={<div className={styles.settings}>{calendarPanel}{accountingPanel}{administrativeSettings}</div>} />;
   return <section className={styles.panel} aria-label="Calendrier et gestion du commerce">
     {calendarPanel}
     <details id="kq-business-management" className={styles.management} open={expanded}>
@@ -105,7 +105,7 @@ export function KqBusinessPanel({ data, now: liveNow, busy, onAsk, onOpenShop, o
                 { art: "commerce" as const, label: "Ouvrir la vente au détail", detail: "Créer ton site internet." },
                 { art: "help-time" as const, label: "Prévoir l’abonnement", detail: "Hébergement et maintenance chaque mois de jeu." },
               ]} /></details>
-              {!data.computerOwned ? <div className={styles.requirement}><Monitor size={20} aria-hidden="true" /><p>Il te faut aussi l’ordinateur : achat permanent de 450 €.</p><button className={styles.secondary} disabled={busy} onClick={onOpenShop}>Voir l’ordinateur</button></div> : <p className={styles.good}><Check size={16} aria-hidden="true" /> Ordinateur acheté</p>}
+              {!data.computerOwned ? <div className={styles.requirement}><Monitor size={20} aria-hidden="true" /><p>Il te faut aussi l’ordinateur : achat permanent de 450 €.</p><button type="button" className={styles.secondary} disabled={busy || !!onBuyComputer && (!Number.isSafeInteger(data.cashCents) || data.cashCents < KQ_COMPUTER_PRICE_CENTS)} onClick={onBuyComputer ?? onOpenShop}>{onBuyComputer ? "Acheter l’ordinateur" : "Voir l’ordinateur"}</button></div> : <p className={styles.good}><Check size={16} aria-hidden="true" /> Ordinateur acheté</p>}
               <ShopNameForm key="create" name={null} busy={busy} canCreate={data.computerOwned && !missing} onAsk={onAsk} now={now} />
             </> : <>
               <strong className={styles.shopName}>{shop.name}</strong>

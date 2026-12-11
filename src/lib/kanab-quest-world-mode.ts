@@ -30,7 +30,24 @@ export function normalizeKqVillageLocation(search: string): string {
   const legacyWorld = worlds.length > 1 || (worlds.length === 1 && worlds[0] !== "3d");
   const movedAccounts = params.get("view") === "treasury" && params.get("pole") === "accounting";
   const retiredDiscussion = params.has("discussion");
-  if (!legacyWorld && !params.has("room") && !movedAccounts && !retiredDiscussion) return search;
+  const movedComputer = params.get("equipment") === "COMPUTER" &&
+    (params.get("view") === "workshop" || params.get("view") === "shop" && params.get("catalog") === "equipment");
+  if (!legacyWorld && !params.has("room") && !movedAccounts && !retiredDiscussion && !movedComputer) return search;
+  if (movedComputer) {
+    params.set("view", "market");
+    params.set("section", "management");
+    params.set("business", "site");
+    for (const key of ["equipment", "catalog", "workshop"]) params.delete(key);
+    if (params.get("from") === "market") {
+      const returnSection = params.get("fromSection");
+      if (returnSection === "sales" || returnSection === "dashboard") params.set("computerReturn", returnSection);
+      for (const [source, target] of [["fromFlower", "flower"], ["fromLot", "lot"], ["fromListing", "listing"]]) {
+        const value = params.get(source);
+        if (value) params.set(target, value);
+      }
+      for (const key of ["from", "fromSection", "fromFlower", "fromLot", "fromListing", "fromBusiness"]) params.delete(key);
+    }
+  }
   params.delete("discussion");
   if (legacyWorld) params.set("world", "3d");
   const room = params.get("room");

@@ -18,7 +18,7 @@ const feedback:Record<string,string>={
  kq_bed_unavailable:"Ce bac n’est pas accessible ou une culture est en cours.",
  kq_bed_plan_changed:"Libère le pot ou le mélange réservé, ou actualise l’état du bac avant de confirmer.",
  kq_bed_feed_unused:"Cet apport n’est pas utile maintenant : vérifie la réserve et l’entretien.",
- kq_bed_worm_habitat:"Il faut un bac aéré, couvert et des résidus disponibles pour introduire des vers.",
+ kq_bed_worm_habitat:"Ce bac contient déjà des vers ou doit être remis en état.",
  kq_bed_woodlouse_habitat:"Il faut un paillage organique actif et un bac libre pour installer les cloportes.",
  kq_bed_no_colony_excess:"La population a changé : il n’y a plus d’excédent à retirer.",
  kq_bed_recycle_unavailable:"Les vers ne peuvent pas lancer ce recyclage. Vérifie les résidus, le couvert et l’apport en cours.",

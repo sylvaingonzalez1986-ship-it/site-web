@@ -1,5 +1,7 @@
 import {describe,expect,it} from "vitest";
-import type {KqCultureEventKind} from "./kanab-quest-culture-cycle";
+import {accelerateKqCultureCycle,createKqCultureCycle,getKqCultureCycleView,type KqCultureEventKind} from "./kanab-quest-culture-cycle";
+import {getKqBuddieCultivationProfile} from "./kanab-quest-buddie-cultivation";
+import {KQ_GAME_DAY_MS} from "./kanab-quest-business";
 import {kqBedVisualGrowth} from "./kq-bed-visual-growth";
 const opensAt="2026-12-11T00:00:00Z",closesAt="2026-12-11T10:00:00Z";
 const view=(stage:KqCultureEventKind,h:number)=>kqBedVisualGrowth(true,{stage,events:[{id:stage,kind:stage,opensAt,closesAt,status:"available"}]},Date.parse(opensAt)+h*3_600_000)!;
@@ -20,4 +22,29 @@ describe("soil cutaway visual growth",()=>{
   expect(kqBedVisualGrowth(false,undefined,undefined)).toBeNull();
   expect(kqBedVisualGrowth(true,{stage:"harvest",events:[],harvestedAt:closesAt},0)).toBeNull();
  });
+ it("keeps a single planted cycle growing after the installation and growth windows close",()=>{
+  const plantedAt=Date.parse(opensAt);
+  const cycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile("HH2026-002",2),businessStartedAt:opensAt,plantedAt});
+  const baseline=JSON.stringify(cycle);
+  const daily=(day:number)=>kqBedVisualGrowth(true,cycle,plantedAt+day*KQ_GAME_DAY_MS)!;
+  const event=(n:number)=>cycle.events[n];
+  const beforeNext=(n:number)=>kqBedVisualGrowth(true,cycle,Date.parse(event(n+1).opensAt)-1)!;
+  const atClose=(n:number)=>kqBedVisualGrowth(true,cycle,Date.parse(event(n).closesAt))!;
+  expect(daily(0).phase).toBe(0);
+  expect(beforeNext(0).primary).toBeGreaterThan(atClose(0).primary);
+  expect(beforeNext(1).shoot).toBeGreaterThan(atClose(1).shoot);
+  expect(beforeNext(2).blossom(0)[2].opacity).toBeGreaterThan(atClose(2).blossom(0)[2].opacity);
+  expect(kqBedVisualGrowth(true,cycle,Date.parse(event(3).opensAt))?.phase).toBe(5);
+  expect(kqBedVisualGrowth(true,{...cycle,harvestedAt:event(4).opensAt},Date.parse(event(4).opensAt))).toBeNull();
+  expect(JSON.stringify(cycle)).toBe(baseline);
+ });
+ it("does not display an accelerated stage while the real game gate is waiting",()=>{
+  const plantedAt=Date.parse(opensAt);
+  const cycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile("HH2026-002",2),businessStartedAt:opensAt,plantedAt});
+  const fast=accelerateKqCultureCycle(cycle,plantedAt+1);
+  const now=Date.parse(fast.events[2].opensAt)+1;
+  expect(getKqCultureCycleView(fast,now).stage).toBe("installation");
+  expect(kqBedVisualGrowth(true,fast,now)?.phase).toBe(1);
+ });
+
 });

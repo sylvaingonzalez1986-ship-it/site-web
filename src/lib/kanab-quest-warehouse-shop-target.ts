@@ -17,7 +17,8 @@ export function getKqWarehouseShopTarget(code?: string | null): KqWarehouseShopT
     const item = KQ_WAREHOUSE_PREPARATION_CATALOG[code];
     return { kind: "catalog", code, name: item.name, department: item.kind === "equipment" ? "hygiene" : "nutrition" };
   }
-  if (code === "COMPUTER" || isKqProcessingEquipment(code)) return { kind: "workshop", code };
+  if (code === "COMPUTER") return null; // Its purchase lives in Commerce, not in the warehouse catalog.
+  if (isKqProcessingEquipment(code)) return { kind: "workshop", code };
   const option = getKqWarehouseOption(code);
   if (option && isKqWarehouseLegacyZoneOption(code)) return { kind: "unavailable", code, name: option.name };
   if (option) return { kind: "catalog", code, name: option.name, department: option.family };

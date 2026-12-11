@@ -89,7 +89,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
  const readiness=zone&&bed&&living?getKqBedReservePanel(bed,zone.running,living.compostFree>=bed.area):null;
  const wormPrice=living?.wormPriceCents;
  const residues=bed?.residueUnits??0;
- const mayIntroduce=wormPrice!==undefined&&!bed?.worms&&!!bed?.wormHabitatReady&&residues>=2&&!bed.careDue;
+ const mayIntroduce=wormPrice!==undefined&&!!bed&&!bed.worms&&!bed.careDue;
  const colonies=bed?.colonies;
  const decomposers=colonies?.decomposers;
  const woodlice=colonies?.woodlice;
@@ -329,14 +329,11 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
     <ul className={mixStyles.faunaChoices}>
      <li data-colony={colonies.worms.status}>
       <strong><Worm size={18} aria-hidden="true"/> Vers de compost</strong>
-      {bed.worms?<small>{colonyLabel[colonies.worms.status]}</small>:zone.running?<small>À introduire entre deux cultures.</small>
+      {bed.worms?<small>{colonyLabel[colonies.worms.status]} · Les galeries aèrent le sol progressivement.</small>
        :bed.careDue?<small>Remets d’abord le bac en état.</small>
-       :!bed.covered?<small>Pose un couvert de résidus de récolte pour les accueillir.</small>
-       :!bed.wormHabitatReady?<small>Mélange pas assez aéré pour les vers.</small>
-       :residues<2?<small>Après une récolte, garde ses résidus en couverture pour accueillir les vers.</small>
        :mayIntroduce&&wormPrice!==undefined?<button type="button" className={board.control} data-bed-worms
-        disabled={unavailable||!!offer||view.cashCents<wormPrice}
-        onClick={()=>choose({action:"bed-worms",zoneId,expectedRevision:bed.revision,expectedCents:wormPrice},`Introduire des vers dans ce bac pour ${formatKqCash(wormPrice)} de jeu ?`,"Vers installés dans le bac.")}>
+        disabled={disabled||busy||!!offer||view.cashCents<wormPrice}
+        onClick={()=>choose({action:"bed-worms",zoneId,expectedRevision:bed.revision,expectedCents:wormPrice},`Introduire des vers dans ce bac pour ${formatKqCash(wormPrice)} de jeu ? Leurs galeries aéreront le sol progressivement. Un paillage organique aide la colonie à se maintenir.`,"Vers installés dans le bac. Tu peux les voir dans la coupe.")}>
         {view.cashCents<wormPrice?`Budget insuffisant · ${formatKqCash(wormPrice)}`:`Introduire des vers · ${formatKqCash(wormPrice)}`}</button>:null}
      </li>
      <li data-colony={colonies.springtails.status}>
@@ -391,8 +388,8 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
    <div className={mixStyles.bedDecision}>
    <p ref={nextAction} tabIndex={-1} role="status" data-bed-next>{mayRecycle&&!zone.running?"Recycle les résidus pour remonter la réserve sans lombricompost.":{
     running:cultureStage?`Culture en cours · ${cultureStage}.`:"Culture en cours.",tidy:"Remets le bac en état avant de repartir.",wait:"Réserve épuisée : attends que l’apport se libère avant de semer.",
-    feed:bed.reserve===0?"Réserve épuisée : prépare un apport avant de semer.":mayIntroduce?"Tu peux ressemer. Les vers permettent de recycler le couvert.":"Tu peux semer ou enrichir le sol.",
-    restock:bed.reserve===0?"Réserve épuisée : prends du lombricompost avant de semer.":mayIntroduce?"Tu peux semer ou introduire des vers pour recycler le couvert.":"Réserve basse. Le lombricompost se trouve dans le rayon des intrants.",
+    feed:bed.reserve===0?"Réserve épuisée : prépare un apport avant de semer.":mayIntroduce?"Tu peux ressemer ou introduire des vers pour aérer le sol.":"Tu peux semer ou enrichir le sol.",
+    restock:bed.reserve===0?"Réserve épuisée : prends du lombricompost avant de semer.":mayIntroduce?"Tu peux semer ou introduire des vers pour aérer le sol.":"Réserve basse. Le lombricompost se trouve dans le rayon des intrants.",
     sow:"Le bac est prêt pour le semis.",
    }[readiness.action]}</p>
    <div className={mixStyles.bedActions}>
@@ -400,8 +397,8 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
    {mayRecycle&&!zone.running&&<button type="button" className={board.control} disabled={unavailable||!!offer} data-bed-recycle data-primary
      onClick={()=>choose({action:"bed-recycle",zoneId,expectedRevision:bed.revision},"Lancer le recyclage de 2 unités de résidus ? La réserve augmentera de 1 après leur transformation.","Recyclage en cours.")}>Recycler les résidus</button>}
    {onContinue&&sowingStatus==="ready"&&!zone.running&&<button type="button" className={board.control} data-primary={!mayRecycle||undefined} disabled={disabled||busy||!!offer} onClick={onContinue}>Préparer le semis</button>}
-   {!colonies&&mayIntroduce&&!zone.running&&<button type="button" className={board.control} disabled={unavailable||!!offer||view!.cashCents<wormPrice} data-bed-worms data-primary={sowingStatus!=="ready"||undefined}
-     onClick={()=>choose({action:"bed-worms",zoneId,expectedRevision:bed.revision,expectedCents:wormPrice},`Introduire des vers de compost dans ce bac pour ${formatKqCash(wormPrice)} de jeu ? Ils permettront de recycler les résidus.`,"Vers installés dans le bac.")}>Introduire des vers · {formatKqCash(wormPrice)}</button>}
+   {!colonies&&mayIntroduce&&<button type="button" className={board.control} disabled={disabled||busy||!!offer||view!.cashCents<wormPrice} data-bed-worms data-primary={sowingStatus!=="ready"||undefined}
+     onClick={()=>choose({action:"bed-worms",zoneId,expectedRevision:bed.revision,expectedCents:wormPrice},`Introduire des vers de compost dans ce bac pour ${formatKqCash(wormPrice)} de jeu ? Leurs galeries aéreront le sol progressivement.`,"Vers installés dans le bac.")}>Introduire des vers · {formatKqCash(wormPrice)}</button>}
    {readiness.action==="tidy"&&<button type="button" className={board.control} disabled={unavailable||!!offer} data-primary onClick={()=>choose({action:"bed-tidy",zoneId,expectedRevision:bed.revision,cover:!living.mulchOptions&&bed.cycles>0},living.mulchOptions?"Remettre le bac en état ? Les résidus récupérables rejoindront la réserve. Aucun achat.":"Retirer les résidus encombrants et couvrir le sol avec les résidus disponibles ? Aucun achat.","Bac remis en état.")}>Remettre le bac en état</button>}
    {readiness.action==="feed"&&<button type="button" className={board.control} disabled={unavailable||!!offer} data-primary={!mayRecycle&&sowingStatus!=="ready"||undefined} onClick={()=>choose({action:"bed-feed",zoneId,expectedRevision:bed.revision},`Utiliser ${bed.area} dose(s) de lombricompost du stock ? La réserve n’augmentera qu’à la fin de la décomposition.`,"Apport en décomposition.")}>Utiliser {bed.area} dose{bed.area===1?"":"s"} de lombricompost</button>}
    {readiness.pending&&!error&&<button type="button" className={board.control} disabled={busy||disabled||!!offer} onClick={()=>void load()}>Actualiser la réserve</button>}
@@ -410,7 +407,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
    </div>
    {!zone.running&&<details className={mixStyles.bedOptions}><summary>Options du bac</summary>
    {bed.mix&&<p>Air aux racines : {bed.mix.profile.air}/100.</p>}
-   {!colonies&&wormPrice!==undefined&&!bed.worms&&!mayIntroduce&&<small>Pour les vers : il faut un bac aéré et des résidus sous couvert.</small>}
+   {!colonies&&wormPrice!==undefined&&!bed.worms&&!mayIntroduce&&<small>Remets d’abord le bac en état pour pouvoir y introduire des vers.</small>}
    {bed.worms&&!bed.wormHabitatReady&&<p>Recyclage à l’arrêt : vérifie le couvert et l’aération.</p>}
    {bed.springtails&&!colonies&&<p>Collemboles installés : les prochains apports sous couvert se décomposent plus vite.</p>}
    {!colonies&&bed.covered&&!bed.springtails&&<button type="button" className={board.control} disabled={unavailable||!!offer||view!.cashCents<living.springtailPriceCents} onClick={()=>choose({action:"bed-fauna",zoneId,expectedRevision:bed.revision,expectedCents:living.springtailPriceCents},`Introduire des collemboles pour ${formatKqCash(living.springtailPriceCents)} de jeu ? Ils accélèrent la décomposition des prochains apports sous couvert.`,"Collemboles introduits.")}>Introduire des collemboles · {formatKqCash(living.springtailPriceCents)}</button>}

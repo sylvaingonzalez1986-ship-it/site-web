@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronDown, Globe2, Megaphone, Monitor, Paintbrush, PencilLine, ShoppingBag } from "lucide-react";
-import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
+import { KQ_COMPUTER_PRICE_CENTS, type KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_ONLINE_FEE_PERCENT, KQ_ONLINE_SITE_TIERS } from "@/lib/kanab-quest-online";
 import { KqMarketingCampaigns } from "./KqMarketingCampaigns";
@@ -46,7 +46,7 @@ function ShopIdentity({ name, canCreate, busy, onAsk }: { name: string | null; c
   </form>;
 }
 
-export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onPrepareStock, onViewSales, view: controlledView, onViewChange, initialView = "site", initialUpgradeView = "site", businessDetails, advertising }: { data: KqCommerceSnapshot; busy: boolean; now: number; onAsk: Ask; onOpenShop: () => void; onPrepareStock?: () => void; onViewSales?: (listingId?: string) => void; view?: KqOnlineBusinessTab; onViewChange?: (view: KqOnlineBusinessTab) => void; initialView?: KqOnlineBusinessView; initialUpgradeView?: KqOnlineUpgradeView; businessDetails?: ReactNode; advertising?: ReactNode }) {
+export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComputer, onPrepareStock, onViewSales, view: controlledView, onViewChange, initialView = "site", initialUpgradeView = "site", businessDetails, advertising }: { data: KqCommerceSnapshot; busy: boolean; now: number; onAsk: Ask; onOpenShop: () => void; onBuyComputer?: () => void; onPrepareStock?: () => void; onViewSales?: (listingId?: string) => void; view?: KqOnlineBusinessTab; onViewChange?: (view: KqOnlineBusinessTab) => void; initialView?: KqOnlineBusinessView; initialUpgradeView?: KqOnlineUpgradeView; businessDetails?: ReactNode; advertising?: ReactNode }) {
   const id = useId();
   const router = useRouter();
   const availableViews = views;
@@ -110,8 +110,11 @@ export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onPrepare
           { label: "Financer la culture", value: "Ventes aux shops", art: "help-culture" },
         ]} />
       </KqHelpDashboard></details>
-      {!data.computerOwned ? <div className={styles.notice}><p><Monitor size={17} aria-hidden="true" /> Un ordinateur est nécessaire pour gérer ta boutique.</p><button className={styles.secondary} disabled={busy} onClick={onOpenShop}>Voir l’ordinateur · 450 €</button></div> : null}
-      <ShopIdentity name={null} canCreate={data.computerOwned} busy={busy} onAsk={onAsk} />
+      {!data.computerOwned ? <div className={styles.notice}><p><Monitor size={17} aria-hidden="true" /> Il te faut un ordinateur pour ouvrir ta boutique.</p>
+        <button type="button" className={styles.primary} data-commerce-computer-buy disabled={busy || !!onBuyComputer && (!cashKnown || data.cashCents < KQ_COMPUTER_PRICE_CENTS)} onClick={onBuyComputer ?? onOpenShop}>{onBuyComputer ? "Acheter l’ordinateur" : "Voir l’ordinateur"} · {formatKqCash(KQ_COMPUTER_PRICE_CENTS)}</button>
+        {onBuyComputer && cashKnown && data.cashCents < KQ_COMPUTER_PRICE_CENTS ? <p>Il te manque {formatKqCash(KQ_COMPUTER_PRICE_CENTS - data.cashCents)}.</p> : null}
+      </div> : null}
+      {(data.computerOwned || !onBuyComputer) && <ShopIdentity name={null} canCreate={data.computerOwned} busy={busy} onAsk={onAsk} />}
       {businessDetails ? <details className={styles.rename}><summary>Calendrier et suivi du commerce</summary>{businessDetails}</details> : null}
     </> : <>
       <div className={styles.destination}><Link className={styles.secondary} href="/arene/placard?view=market&section=dashboard" prefetch={false} onClick={event => { if (onViewSales) { event.preventDefault(); onViewSales(); } }}>Mon stock en vente<ArrowRight size={16} aria-hidden="true" /></Link></div>

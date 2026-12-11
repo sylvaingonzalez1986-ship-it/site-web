@@ -21,7 +21,7 @@ export function KqBedHabitatPanel({habitat:h}:{habitat:KqBedHabitat}){
  return <div className={styles.habitat} data-bed-habitat={h.pressure} data-habitat-active={h.active}>
   <div className={styles.metrics}>
    <span><Droplet size={17} aria-hidden="true"/><span>Eau du bac</span><strong>{h.water===null?"—":`${h.water} %`}</strong></span>
-   <span><Wind size={17} aria-hidden="true"/><span>Air aux racines <small>indice de jeu</small></span><strong>{h.airIndex===null?"—":`${h.airIndex}/100`}</strong></span>
+   <span><Wind size={17} aria-hidden="true"/><span>Air aux racines <small>indice de jeu</small></span><strong>{h.airIndex===null?"—":`${h.airIndex}/100`}{(h.wormAirBonus??0)>0&&<small style={{fontWeight:400}}>+{h.wormAirBonus} grâce aux galeries</small>}</strong></span>
   </div>
   <div className={styles.readout} data-warning={alert||bad>0||undefined}>
    <strong>{title}</strong>
