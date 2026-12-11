@@ -11,6 +11,7 @@ import styles from "./KqTcoWorkbench.module.css";
 import mixStyles from "./KqLivingBedControls.module.css";
 import {KqContextCourse} from "./KqContextCourse";
 import {KQ_SUBSTRATE_COURSE,KQ_SUBSTRATE_SOURCES} from "@/lib/kq-substrate-course";
+import {KqBedAquarium} from "./KqBedAquarium";
 import {KqBedHabitatPanel} from "./KqBedHabitatPanel";
 import {KqBedMulchPanel} from "./KqBedMulchPanel";
 import {KQ_MULCH_LABELS} from "@/lib/kq-bed-mulch";
@@ -34,6 +35,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
  const [view,setView]=useState<KqMediumSnapshot|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const [dosage,setDosage]=useState<KqBedDosage>(blank),[mixQuote,setMixQuote]=useState<KqBedMixQuote|null>(null);
  const [reference,setReference]=useState<KqBedMixQuote|null>(null);
+ const [aquariumOpen,setAquariumOpen]=useState(false);
  const [offer,setOffer]=useState<Offer|null>(null);
  const mulchSection=useRef<HTMLDivElement>(null);
  const opener=useRef<HTMLElement|null>(null), confirmHeading=useRef<HTMLParagraphElement>(null), nextAction=useRef<HTMLParagraphElement>(null);
@@ -97,6 +99,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
  const pot=view?.pots?.zones[zoneId];
  const capacity=living?.mixCapacity;
  const composition=capacity?getKqBedMixVolume(dosage,capacity):null;
+ const missingKit=mixQuote?.rows.filter(row=>row.packSize===null&&row.required>row.onHand)??[];
  const showBoth=reference&&mixQuote&&reference.zoneId===mixQuote.zoneId&&reference.area===mixQuote.area
   &&!isKqSameBedDosage(reference.dosage,mixQuote.dosage);
  const sowingStatus=getKqSowingSoilStatus(living,zoneId);
@@ -139,7 +142,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
   {view&&living&&zone&&!bed&&item&&<><p><strong>{zone.area} m² · Bac de {litres(volume)} au total</strong></p>
    <p>{litres(stock)} en stock{packs>0?` · ${packs} sac(s) de ${litres(item.packMl??0)} à acheter`:""}. La terre restera en place entre les cultures.</p>
    <KqContextCourse disabled={busy||!!offer} article={KQ_SUBSTRATE_COURSE} sources={KQ_SUBSTRATE_SOURCES}
-    opening="Voir le bac en coupe" returnLabel="Reprendre mon mélange"
+    opening="Comprendre le mélange" returnLabel="Reprendre mon mélange"
     cues={[{label:"Capacité de ce bac",value:litres(volume)}]}/>
    {pot?.nextModel||zone.lotId?<p>Libère d’abord le pot ou le mélange réservé.</p>:null}
    <button type="button" className={board.control} disabled={unavailable||!!pot?.nextModel||!!zone.lotId||cost>view.cashCents||!!offer} onClick={()=>choose({action:"bed-fill",zoneId,expectedArea:zone.area,expectedCents:cost},`Remplir le bac de ${zone.name} avec ${litres(volume)} de terreau pour ${formatKqCash(cost)} de jeu ?`,"Bac rempli. Tu peux choisir un Buddie pour démarrer.")}>{packs>0?`Terreau seul · ${formatKqCash(cost)}`:"Remplir avec du terreau seul"}</button>
@@ -189,14 +192,26 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
      {!showBoth&&<KqBedMixResults profile={mixQuote.profile}/>}
      <div className={mixStyles.checkout}>
       <div><small>À payer maintenant</small><strong>{mixQuote.available?formatKqCash(mixQuote.costCents):"Stock incomplet"}</strong>
-       {!mixQuote.available&&<small>Il manque un ingrédient du kit.</small>}</div>
+       {!mixQuote.available&&<small>Quantité insuffisante : {missingKit.map(row=>ingredientLabels[row.code]??row.code).join(" et ")||"stock du kit"}.</small>}</div>
       {!showBoth&&<div><small>Valeur utilisée</small><KqBedConsumedValue quote={mixQuote}/></div>}
      </div>
      {mixQuote.available&&mixQuote.costCents>view.cashCents&&<p role="status">Trésorerie insuffisante.</p>}
+     {(!mixQuote.available&&missingKit.length>0)&&<div className={mixStyles.stockRecovery}>
+      <p>Tu peux garder tes autres ajouts. La part manquante sera remplacée par du terreau dans le nouveau devis.</p>
+      <button type="button" className={`${board.control} ${mixStyles.primary}`} disabled={unavailable||!!offer} data-bed-fit-stock
+       onClick={()=>{
+        const adjusted={...mixQuote.dosage};
+        for(const row of missingKit){
+         const key=row.code==="KIT-STRUCTURE"?"structure":row.code==="KIT-COMPOST"?"compost":null;
+         if(key)adjusted[key]=Math.max(0,Math.floor(row.onHand/(1000*mixQuote.area)));
+        }
+        setDosage(adjusted);setMixQuote(null);void load({cmd:{action:"bed-mix-quote",zoneId,expectedArea:zone.area,dosage:adjusted}});
+       }}>Adapter au stock et recalculer</button>
+     </div>}
      <div className={mixStyles.compareActions}>
       <button type="button" className={`${board.control} ${mixStyles.primary}`} disabled={unavailable||!!offer||!mixQuote.available||mixQuote.costCents>view.cashCents||!!pot?.nextModel||!!zone.lotId}
        onClick={()=>choose({action:"bed-mix",zoneId,expectedArea:zone.area,dosage:mixQuote.dosage,quoteKey:mixQuote.quoteKey},`Préparer le bac de ${zone.name} : ${litres(mixQuote.volumeMl)} de mélange pour ${formatKqCash(mixQuote.costCents)} de jeu ?`,"Mélange préparé dans le bac. Il reste en place après la récolte.")}>{showBoth?"Remplir avec B":"Remplir le bac"}</button>
-      {!reference&&<button type="button" className={board.control} disabled={unavailable||!!offer} onClick={()=>setReference(mixQuote)}>Garder comme référence A</button>}
+      {mixQuote.available&&!reference&&<button type="button" className={board.control} disabled={unavailable||!!offer} onClick={()=>setReference(mixQuote)}>Garder comme référence A</button>}
      </div>
      {offer?.command.action==="bed-mix"&&confirmation}
      <details><summary>Détail du devis et du stock</summary><p>La valeur utilisée estime le prix des quantités réellement versées, stock compris, au tarif des sacs. Ce n’est ni le montant débité, ni le prix historique. Les ingrédients sans tarif propre restent non chiffrés.</p><ul>{mixQuote.rows.map(row=><li key={row.code}>{ingredientLabels[row.code]} : {row.unit==="g"?`${row.required} g`:litres(row.required)} à utiliser.
@@ -213,6 +228,10 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
     <p data-bed-fauna>{bed.mulch?KQ_MULCH_LABELS[bed.mulch.code]+(bed.mulch.active?"":" · à retirer"):bed.covered?"Couvert de résidus":"Sol nu"}{bed.springtails?" · Collemboles":""}{bed.worms?" · Vers de compost":""}
      {woodlice&&woodlice.points>0?" · Cloportes":""}{wormPrice!==undefined&&residues>0?` · ${residues} unités de résidus (jeu)`:""}</p></div>
    </header>
+   <details className={mixStyles.aquariumEntry} data-bed-aquarium-entry onToggle={event=>setAquariumOpen(event.currentTarget.open)}>
+    <summary className={board.control}>Voir le bac en coupe</summary>
+    {aquariumOpen&&<KqBedAquarium bed={bed} running={zone.running} stage={cultureStage}/>}
+   </details>
    {colonies&&<section aria-label="Vie du sol" className={mixStyles.colonyPanel}>
     <h5>Vie du sol</h5>
     {!zone.running&&!bed.covered&&!bed.careDue&&living.mulchOptions&&<button type="button" className={board.control}
@@ -319,3 +338,4 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
   {onLegacy&&!bed&&zone&&(pot?.nextModel||pot?.runningModel||zone.lotId)&&<button type="button" className={board.control} disabled={disabled||busy} onClick={onLegacy}>Voir les réservations existantes</button>}
  </section>;
 }
+
