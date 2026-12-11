@@ -1013,9 +1013,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       ? { ...item, optionCodes: [ ...(item.optionCodes ?? []).filter(code => getKqWarehouseOption(code)?.family !== "substrate"), wood ] }
       : item) };
     const issue = validateWarehouseDraft(next, snapshot.state)[0];
-    if (issue) { setZoneDialogError(issue); return; }
+    if (issue) { setError(issue); return; }
     try { getKqWarehouseQuote(next, snapshot.state); }
-    catch (error) { setZoneDialogError(error instanceof Error ? error.message : "Impossible de préparer le devis du bac."); return; }
+    catch (error) { setError(error instanceof Error ? error.message : "Impossible de préparer le devis du bac."); return; }
     rememberZoneFocus();
     setZoneMenuId(null);
     setSelectedId(zone.id);
@@ -2502,7 +2502,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               buddieSaveFocus.current = menuZone.id;
               if (!await save()) buddieSaveFocus.current = null;
             }}>{pending ? "Enregistrement…" : installLabel}</button>, true)}
-            {!dirty && zoneDialogError && <p className={styles.error} role="alert">{zoneDialogError}</p>}
+            {!menuBedUpgrade && !dirty && zoneDialogError && <p className={styles.error} role="alert">{zoneDialogError}</p>}
           </div> : zoneMenuPage === "remove" ? api.isTutorial || "kind" in menuZone ? <div className={styles.zoneRemoval} data-warehouse-removal>
             {api.isTutorial ? <p>Dans cet entraînement, le matériel reste en réserve. La zone est retirée du brouillon, sans revente. Enregistre le plan pour appliquer ce choix.</p> : "kind" in menuZone ? <>
               <p>Le matériel sera conservé en réserve. La capacité de {menuZone.kind === "storage" ? "stockage" : "séchage"} diminuera après enregistrement du plan.</p>
