@@ -1,6 +1,8 @@
 import { isArenaPrelaunch } from "@/lib/arena-opening";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { KanabQuestMaintenance } from "@/components/contest/KanabQuestMaintenance";
+import { isKqMaintenanceEnabled } from "@/lib/kq-maintenance";
 import { ArenaGameEntry } from "@/components/contest/ArenaGameEntry";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isContestFeatureEnabledServer } from "@/lib/contest-feature";
@@ -18,6 +20,7 @@ export const metadata: Metadata = {
 export default async function PlacardPlayerPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  if (isKqMaintenanceEnabled()) return <KanabQuestMaintenance />;
   if (isArenaPrelaunch() && !await isKqPlayerRequestEnabled()) redirect("/arene?mode=jouer&ouverture=1");
   const gameOpen = isKqGameOpen();
   if (!gameOpen && !isContestFeatureEnabledServer()) notFound();

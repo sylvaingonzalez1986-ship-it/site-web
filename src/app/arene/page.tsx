@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { KanabQuestMaintenance } from "@/components/contest/KanabQuestMaintenance";
+import { isKqMaintenanceEnabled, isKqMaintenancePlayEntry } from "@/lib/kq-maintenance";
 import { ContestArenaPage, type ContestArenaPageProps } from "@/components/contest/ContestArenaPage";
 
 export const revalidate = 60;
@@ -11,6 +13,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function ArenaPage({ searchParams }: Pick<ContestArenaPageProps, "searchParams">) {
+export default async function ArenaPage({ searchParams }: Pick<ContestArenaPageProps, "searchParams">) {
+  if (isKqMaintenanceEnabled() && isKqMaintenancePlayEntry(await searchParams)) return <KanabQuestMaintenance />;
   return <ContestArenaPage searchParams={searchParams} />;
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { isKqMaintenanceEnabled } from "@/lib/kq-maintenance";
 import { isArenaPrelaunch } from "@/lib/arena-opening";
 
 import { isAllowedAdminEmail } from "@/lib/admin-allowlist";
@@ -15,6 +16,7 @@ export async function isArenaRankingRequestEnabled(): Promise<boolean> {
 
 /** Same access rules, using a verified identity without creating a customer profile. */
 export async function isKqPlayerIdentityEnabled(session: { customerId: string; customer: { email: string } } | null): Promise<boolean> {
+  if (isKqMaintenanceEnabled()) return false;
   if (!isArenaPrelaunch() && isKqGameOpen()) return true;
   if (!isContestFeatureEnabledServer() || !session) return false;
   return isAllowedAdminEmail(session.customer.email) || await loadContestBetaTesterEnabled(session.customerId);
@@ -25,6 +27,7 @@ export async function isKqPlayerIdentityEnabled(session: { customerId: string; c
  * Player routes still require an identity and use its customerId for every action.
  */
 export async function isKqPlayerRequestEnabled(): Promise<boolean> {
+  if (isKqMaintenanceEnabled()) return false;
   if (!isArenaPrelaunch() && isKqPlayerApiEnabled()) return true;
   if (!isContestFeatureEnabledServer()) return false;
 
@@ -36,5 +39,6 @@ export async function isKqPlayerRequestEnabled(): Promise<boolean> {
 
 /** Personal game routes authenticate each request before reading or mutating a player's data. */
 export async function isKqGameRequestEnabled(): Promise<boolean> {
+  if (isKqMaintenanceEnabled()) return false;
   return isKqGameOpen() || await isKqPlayerRequestEnabled();
 }

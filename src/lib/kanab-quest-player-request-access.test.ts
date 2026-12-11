@@ -36,6 +36,17 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 describe("public Kanab Quest game beta", () => {
   beforeEach(() => { vi.mocked(Date.now).mockReturnValue(Date.parse("2026-11-22T16:00:00Z")); });
 
+  it("closes game actions during maintenance, before changing a run or looking up the user", async () => {
+    vi.stubEnv("KQ_GAME_MAINTENANCE", "true");
+    mocks.session.mockResolvedValue(player("ordinary@example.test"));
+    expect(await isKqGameRequestEnabled()).toBe(false);
+    expect(await isKqPlayerRequestEnabled()).toBe(false);
+    expect(await isKqPlayerIdentityEnabled(player("ordinary@example.test"))).toBe(false);
+    expect((await POST(new Request("https://example.test/api/arena/placard/runs", { method:"POST" }))).status).toBe(404);
+    expect(mocks.session).not.toHaveBeenCalled();
+    expect(mocks.startRun).not.toHaveBeenCalled();
+  });
+
   it("lets an ordinary player read and write their own game while physical prize routes stay closed", async () => {
     const identity = player("ordinary@example.test");
     mocks.session.mockResolvedValue(identity);

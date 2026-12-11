@@ -1,0 +1,10 @@
+.main{min-height: min(94svh,64rem);display:grid;place-items:start center;padding:clamp(.65rem,3vw,2rem);background:#173f35;color:#172923}
+.sheet{max-width:720px;width:100%;margin:auto;text-align:center;padding:clamp(.8rem,3.8vw,2rem);border:16px solid transparent;border-image:var(--game-panel-paper) 48 fill stretch}
+.tag{display:inline-flex;align-items:center;gap:.45rem;color:#35503c;font-size:.84rem;font-weight:700}
+.sheet h1{margin:.32rem 0;font:900 clamp(1.7rem,5vw,3rem)/1.07 var(--font-display),Impact,sans-serif}
+.lead{margin:.45rem 0 .85rem;font-size:clamp(1rem,3.2vw,1.3rem);font-weight:750}
+.scene{position:relative;max-width:650px;margin:.7rem auto;overflow:hidden;border:1px solid #546953;background:#d7c6a5}
+.scene img{display:block;width:100%;height:auto}
+.scene svg{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}
+.note{margin:.75rem auto .65rem;max-width:50ch;font-size:.95rem;line-height:1.4}
+@media(min-width:730px){.main{padding-top:2rem}}

@@ -19,6 +19,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(Date, "now").mockReturnValue(openingAt + 1);
   vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("KQ_GAME_MAINTENANCE", "false");
   vi.stubEnv("CONTEST_FEATURE_ENABLED", "true");
   vi.stubEnv("CONTEST_FEATURE_ALLOW_PRODUCTION", "true");
   vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "true");
@@ -30,6 +31,12 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe("Placard page entry", () => {
+  it("shows maintenance before login for visitors and links directly to the quarter", async () => {
+    vi.stubEnv("KQ_GAME_MAINTENANCE", "true");
+    const result = await renderPage({ view: "workshop" });
+    expect(result.type.name).toBe("KanabQuestMaintenance");
+    expect(mocks.session).not.toHaveBeenCalled();
+  });
   it("sends a visitor without a customer session to login with a return to the Placard", async () => {
     vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "false");
     await expect(renderPage()).rejects.toMatchObject({
