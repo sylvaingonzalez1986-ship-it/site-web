@@ -1,3 +1,4 @@
+import { isKqDryingMethod, type KqDryingMethod } from "@/lib/kq-drying-method";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getKqPlayerWorkErrorMessage } from "@/lib/kanab-quest-player-work-errors";
 import { NextResponse } from "next/server";
@@ -57,10 +58,14 @@ export async function POST(request: Request, context: { params: Promise<{ runId:
   if (body.workChoice !== undefined && (action !== "roll" || !isKqCultureWorkChoice(body.workChoice))) {
     return NextResponse.json({ error: "Prise en charge invalide." }, { status: 400 });
   }
+  if (body.dryingMethod !== undefined && (action !== "advance" || body.expectedStageIndex !== 4 || !isKqDryingMethod(body.dryingMethod))) {
+    return NextResponse.json({ error: "Méthode de séchage invalide pour cette étape." }, { status: 400 });
+  }
   if (body.expectedStageIndex !== undefined && (typeof body.expectedStageIndex !== "number" || !Number.isInteger(body.expectedStageIndex) || body.expectedStageIndex < 0 || body.expectedStageIndex > 5)) return NextResponse.json({ error: "Étape de culture invalide." }, { status: 400 });
-  const options: { handIndex?: number; reserveIndex?: number; expectedStageIndex?: number; workChoice?: KqCultureWorkChoice } = {
+  const options: { handIndex?: number; reserveIndex?: number; expectedStageIndex?: number; workChoice?: KqCultureWorkChoice; dryingMethod?: KqDryingMethod } = {
     ...(action === "heritage-swap" ? { handIndex: Number(body.handIndex), reserveIndex: Number(body.reserveIndex) } : {}),
     ...(typeof body.expectedStageIndex === "number" ? { expectedStageIndex: body.expectedStageIndex } : {}),
+    ...(isKqDryingMethod(body.dryingMethod) ? { dryingMethod: body.dryingMethod } : {}),
     ...(body.workChoice !== undefined ? { workChoice: body.workChoice as KqCultureWorkChoice } : {}),
   };
   if (action === "heritage-swap"

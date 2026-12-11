@@ -1,5 +1,5 @@
 import { KQ_BUDDIES } from "./kanab-quest-game";
-import { getKqWarehouseZoneQuote, isKqWarehouseZoneOperational, KQ_WAREHOUSE_UNLIT_CODE, type KqWarehouseQuote, type KqWarehouseServiceZone, type KqWarehouseState, type KqWarehouseZone } from "./kanab-quest-warehouse";
+import { getKqPostHarvestDimensions, getKqWarehouseZoneQuote, isKqWarehouseZoneOperational, KQ_WAREHOUSE_UNLIT_CODE, type KqWarehouseQuote, type KqWarehouseServiceZone, type KqWarehouseState, type KqWarehouseZone } from "./kanab-quest-warehouse";
 import { getKqWarehouseDevice } from "./kanab-quest-warehouse-catalog";
 import { getKqWarehouseAirCoverage, getKqWarehouseAirPlacements, type KqWarehouseAirMount } from "./kanab-quest-warehouse-air";
 import { getKqWarehouseOption } from "./kanab-quest-warehouse-options";
@@ -118,6 +118,11 @@ export function getKqWarehousePlanChanges(previousState: KqWarehouseState, draft
     });
   }
   const otherChanges: string[] = [];
+  if (previousState.dryerBays !== draftState.dryerBays) {
+    const before = getKqPostHarvestDimensions(previousState, "drying");
+    const after = getKqPostHarvestDimensions(draftState, "drying");
+    otherChanges.push(`Séchoir : ${before.columns * before.rows} → ${after.columns * after.rows} m²`);
+  }
   if (draftState.airPlacements) {
     const previousAir = getKqWarehouseAirPlacements(previousState);
     if (!previousState.airPlacements) otherChanges.push("Passage au placement individuel des extracteurs");
@@ -176,6 +181,11 @@ export function getKqWarehousePlanChanges(previousState: KqWarehouseState, draft
   previousPartitions.forEach((partition, index) => {
     if (!draftPartitionIds.has(partition.id)) otherChanges.push(`Paroi ${index + 1} retirée : ${partition.length} m`);
   });
+  const dryer = draftState.dryingClimate;
+  if (dryer && (!previousState.dryingClimate || (["heat", "dehumidify", "airflow", "exhaust", "temperatureC"] as const).some(key => dryer[key] !== previousState.dryingClimate?.[key]))) {
+    const active = [dryer.heat && "chauffage", dryer.dehumidify && "déshumidification", dryer.airflow && "brassage", dryer.exhaust && "extraction", dryer.temperatureC !== undefined && (dryer.heat ? `${dryer.temperatureC} °C` : "sans chauffe")].filter(Boolean);
+    otherChanges.push(`Climat du séchoir pour les prochains lots : ${active.length ? active.join(", ") : "tous les appareils sont arrêtés"}`);
+  }
   if (previousState.storageClimateCode !== draftState.storageClimateCode) otherChanges.push(`Climatisation du stockage : ${deviceName(draftState.storageClimateCode)}`);
   if (previousState.serviceZones === undefined && draftState.serviceZones !== undefined) otherChanges.push("Le séchage et le stockage seront répartis dans les zones du plan.");
   if (inventoryKey(previousState.equipment) !== inventoryKey(draftState.equipment)) otherChanges.push("Inventaire des appareils modifié");

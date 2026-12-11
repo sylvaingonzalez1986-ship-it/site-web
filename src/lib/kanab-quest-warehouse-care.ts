@@ -9,6 +9,7 @@ export type KqWarehouseCareNeed = {
   zoneId: string;
   runId: string;
   waterPercent: number;
+  activeAreaM2?: number; // Server care area; absent on legacy snapshots.
   targetPercent: number;
   status: "good" | "watch" | "care" | "excess";
   stageIndex?: number;
@@ -91,6 +92,7 @@ export type KqWarehouseIrrigationNetwork = {
     zoneId: string;
     startsAt: string;
     endsAt: string;
+    kind?: KqWarehouseCareKind; // Absent on legacy snapshots.
     status: "queued" | "running" | "completed" | "blocked";
     reason: string | null;
   }[];

@@ -68,7 +68,7 @@ export const KQ_WAREHOUSE_LEGACY_OPTIONS: readonly KqWarehouseOption[] = [
   profile("security", "01", "Casier sécurisé", "Un poste de protection fictive peu coûteux.", 800, 50, 1, 1, 0),
   profile("security", "02", "Contrôle d’accès", "Privilégie le rendement de jeu dans cette famille.", 1800, 110, 2, 2, 0),
   profile("security", "03", "Supervision des accès", "Échange une partie du rendement de jeu contre de la qualité de départ.", 3000, 180, 3, 1, 1),
-  profile("substrate", "01", "Bacs modulaires", "Un support fictif économique à installer et à renouveler.", 300, 160, 1, 1, 0),
+  profile("substrate", "01", "Bac en bois Jardiflo", "Un module de bac en bois à remplir de sol vivant.", 300, 160, 1, 1, 0),
   profile("substrate", "02", "Table de culture", "Un support qui privilégie la qualité de départ.", 650, 290, 2, 0, 1),
   profile("substrate", "03", "Support réutilisable", "Les deux bonus de jeu, avec un budget d’entretien supérieur.", 1000, 460, 3, 2, 1),
   profile("nutrition", "01", "Fournitures essentielles", "Une unité de jeu par m² et par cycle : le plus petit budget.", 250, 180, 1, 1, 0),

@@ -17,7 +17,7 @@ const ACTIVITIES: Record<VillageBuildingKind, readonly Activity[]> = {
     { label: "Aménager mon entrepôt", detail: "", href: "/arene/placard?view=workshop", Icon: Warehouse },
     { label: "Ma culture", detail: "Cultiver et récolter", href: "/arene/placard?view=game", Icon: Sprout },
     { label: "Ouvrir l’Atelier", detail: "Trim et machines", href: "/arene/placard?view=workshop&section=processing", Icon: Warehouse },
-    { label: "Mes récoltes", detail: "Stockage, affinage et jury", href: "/arene/placard?view=harvests", Icon: PackageCheck },
+    { label: "Mes récoltes", detail: "Retrouver les lots et le jury", href: "/arene/placard?view=harvests", Icon: PackageCheck },
   ],
   market: [
     { label: "Préparer mes ventes", detail: "Formats, prix et débouchés", href: "/arene/placard?view=market&section=sales", Icon: Store },

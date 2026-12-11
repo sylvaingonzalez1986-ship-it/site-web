@@ -162,6 +162,8 @@
 .secondary :where(button, summary):focus-visible { outline: 3px solid #064c75; outline-offset: 2px; }
 
 .stack { display: grid; align-content: start; gap: .55rem; min-width: 0; }
+.programChoice { display: grid; gap: .3rem; }
+.programChoice select { width: 100%; min-height: 44px; }
 .palette fieldset { margin: 0; border: 0; padding: 0; }
 .palette legend { padding: 0; margin-bottom: .3rem; font-weight: 700; }
 .palette label:has(select) { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; }
@@ -320,3 +322,147 @@
 
 .followDetail, .followResult { display: grid; gap: .22rem; min-width: 0; overflow-wrap: anywhere; }
 .followResult { border-inline-start: 3px solid #28564c; padding: .5rem .65rem; margin-block: .4rem; }
+
+.agenda { display:grid; gap:.3rem; min-width:0; border-block:1px solid #40675155; padding:.45rem 0; color:#213c31; }
+.agenda p { margin:0; overflow-wrap:anywhere; }
+.agenda [data-low] { color:#713623; }
+.agenda summary { min-height:44px; align-content:center; }
+.agenda [data-irrigation-agenda-state="blocked"] > span { color:#713623; }
+
+.stationShortcut { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .15rem .65rem; text-align: start; }
+.stationShortcut > span:first-child { display: inline-flex; gap: .4rem; align-items: center; }
+.stationShortcut svg { flex: none; }
+.stationShortcut > span + span { font-variant-numeric: tabular-nums; }
+
+.careRowActions { display: flex; flex-wrap: wrap; gap: .3rem; }
+.careRow[data-care-hub-two-actions] { grid-template-columns: minmax(0, 1fr); }
+.careRow[data-care-hub-two-actions] .careRowActions > button { flex: 1 1 7rem; max-width: none; }
+.careRow:focus-visible { outline: 3px solid #064c75; outline-offset: 2px; }
+.careReceipt { font-weight: 700; }
+.careTargetLabel { margin: 0; color: #28443a; }
+@media (min-width: 600px) {
+  .careRow[data-care-hub-two-actions] { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+.careRow .careRowTitle { max-width: none; text-align: left; min-height: 44px; border-image: none; padding: 0 .2rem; margin-inline-start: -.2rem; text-decoration: underline; text-underline-offset: .15em; font-weight: 800; font-size: .94rem; }
+.zoneBack { width: fit-content; }
+.zoneReason { flex-basis: 100%; margin: 0; color: #28443a; }
+
+.palette[data-compact-care] {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.palette[data-compact-care] .actions { row-gap: .4rem; }
+.palette[data-compact-care] button { min-height: 44px; }
+.palette[data-compact-care] .feedback:empty { display: none; }
+
+.cropStatus {
+  display: grid;
+  gap: .45rem;
+  padding: .6rem .7rem;
+  border: 1px solid #536e59;
+  border-radius: .4rem;
+  background: #e6ead1;
+}
+.cropStatus > strong, .intrants h4 { display: flex; align-items: center; gap: .38rem; }
+.zoneSignals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; gap: .65rem; }
+.zoneSignals > div + div { border-inline-start: 1px solid #829076; padding-inline-start: .65rem; }
+.signalLabel { display: block; font-size: .79rem; }
+.signalValue { display: block; margin: .13rem 0 0; font-weight: 750; line-height: 1.15; }
+.cropStatus small { margin-top: .16rem; }
+.palette[data-compact-care] .actionRow {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  min-height: 48px;
+  padding-inline: .85rem;
+}
+.compactActions, .intrants { display: grid; gap: .35rem; min-width: 0; }
+.intrants { padding-block-start: .45rem; border-block-start: 1px solid #829076; }
+.intrants h4 { margin: 0; font-size: 1rem; }
+.rowChevron { flex: none; margin-inline-start: auto; }
+.palette[data-compact-care] .compactProduct {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: start;
+  min-height: 49px;
+  padding: .32rem .55rem;
+  gap: .45rem;
+  border: 1px solid #677b6b;
+  border-radius: .35rem;
+  background: #fff6dc;
+  border-image: none;
+  color: #193d36;
+}
+.palette[data-compact-care] button.compactProduct:hover:not(:disabled) {
+  background: #19493e;
+  color: #fff7e4;
+}
+.palette[data-compact-care] .zoneReason { font-size: .8rem; }
+.palette[data-compact-care] .zoneBack { justify-self: start; }
+
+.zoneAtGlance, .zoneCareMain { display: grid; align-content: start; gap: .38rem; min-width: 0; }
+.zoneAtGlance .cropStatus {
+  padding: .5rem .55rem .55rem;
+  background: #e9edd9;
+  border-color: #70816a;
+}
+.zoneAtGlance .stageStamp { font-size: .79rem; }
+.zoneAtGlance .zoneSignals { gap: .35rem; }
+.zoneSignals > div { display: flex; align-items: center; min-width: 0; gap: .38rem; }
+.zoneSignals > div > svg { flex: none; color: #3a6049; }
+.zoneSignals .signalValue { font-size: .9rem; }
+.waterSignal .signalValue { font-size: 1.16rem; font-variant-numeric: tabular-nums; }
+.waterSignal small:empty { display: none; }
+.waterGauge {
+  flex: none; width: 18px; height: 33px; border: 2px solid #214e5b; border-radius: 5px;
+  display: flex; align-items: flex-end; overflow: hidden; background: #fbf8e9; padding: 2px;
+}
+.waterGauge span { width: 100%; background: #176378; border-radius: 1px; min-height: 0; }
+.foodSignal[data-status="due"] .signalValue { color: #693e21; }
+.zoneCareMain .actionRow { min-height: 44px; }
+.palette[data-compact-care] .quietRow { border: 1px solid #728575; border-radius: 5px; background: #f7f0db; border-image: none; }
+.palette[data-compact-care] button.quietRow[data-alert] { color: #684023; border-color: #946344; background: #f5e5c4; }
+.palette[data-compact-care] .quietRow:hover:not(:disabled) { background: #e7edd8; color: #173c32; }
+.zoneAtGlance .intrants { padding-block-start: .36rem; margin-block-start: .08rem; }
+.zoneAtGlance .intrants h4 { font-family: var(--font-display), sans-serif; font-size: 1.15rem; }
+.productPicture {
+  flex: none; width: 53px; height: 49px; display: grid; place-items: center;
+  background: #efe3bd; border-radius: 5px; color: #244c3c;
+}
+.productPicture img { width: 100%; height: 45px; object-fit: contain; }
+.palette[data-compact-care] .compactProduct { padding: .2rem .55rem .2rem .22rem; }
+.palette[data-compact-care] .compactProduct small { margin-top: .13rem; }
+.bedEquipment { margin: 0; }
+@container (min-width: 500px) {
+  .zoneAtGlance { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: .7rem; }
+  .zoneAtGlance .intrants { margin: 0; border-top: 0; padding: 0 0 0 .65rem; border-inline-start: 1px solid #829076; }
+}
+
+.soilSummary { margin: 0; }
+.palette .soilSummary > summary {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  list-style: none; align-items: center; gap: .38rem;
+}
+.soilSummary > summary::-webkit-details-marker { display: none; }
+.soilSummary > summary::before { content: "▸"; }
+.soilSummary[open] > summary::before { content: "▾"; }
+.soilHeading { display: flex; align-items: center; gap: .4rem; width: 100%; }
+.soilHeading > svg { flex: none; color: #355a46; }
+.soilReserve { margin-inline-start: auto; text-align: end; padding-inline-start: .35rem; }
+.soilFacts { display: flex; flex-wrap: wrap; gap: .25rem .55rem; margin-block: .4rem; }
+.soilFacts span { display: inline-flex; gap: .2rem; align-items: center; font-size: .79rem; }
+.soilMix { display: grid; gap: .2rem; margin: .4rem 0; font-size: .85rem; }
+.soilMix > div { display: flex; justify-content: space-between; gap: .45rem; border-bottom: 1px solid #81918055; padding-block: .15rem; }
+.soilMix dd { margin: 0; white-space: nowrap; font-weight: 720; }
+.waterTargetEditor { display: grid; gap: .35rem; margin-block: .3rem; padding: .5rem; border-top: 1px solid #687c6b65; }
+.waterTargetEditor small { margin-top: .13rem; }
+.waterTargetStepper { display: grid; grid-template-columns: 44px auto 44px; align-items: center; width: fit-content; gap: .3rem; }
+.waterTargetStepper output { text-align: center; font-weight: 780; min-width: 62px; font-variant-numeric: tabular-nums; }
+.soilReserveDots { display: flex; gap: 2px; margin-block: 1px 3px; justify-content: flex-end; }
+.soilReserveDots i { width: 7px; height: 7px; border: 1px solid #536e59; border-radius: 50%; }
+.soilReserveDots i[data-on="true"] { background: #355a46; }

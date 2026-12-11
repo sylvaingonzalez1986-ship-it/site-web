@@ -42,15 +42,22 @@ export function getWarehouseRoomZones(plan: KqWarehouseState, runs: readonly KqW
     if (playing) return { ...playing, ...bay, status: playing.status, variety: playing.variety };
     if (zone.id === reservedZoneId) return { ...bay, status: "reserved" };
     if (!runs && zone.active) return { ...bay, status: "unknown" };
-    const run = runs?.find(item => item.zoneId === zone.id);
+    const run = runs?.find(item => !item.bedReleasedForDrying && item.zoneId === zone.id);
     if (!run) return bay;
     const action = run.phase === "rolled" ? "Lancer à valider"
       : run.cultureCycle?.events.some(event => event.status === "available") ? "Dés disponibles"
       : !run.cultureCycle && run.phase === "resolved" ? "Étape à poursuivre" : undefined;
     const care = run.roomCare;
+    const treatment = run.roomTreatment;
+    const product = treatment && getKqCareProduct(treatment.code);
+    const treatmentLabel = treatment?.status === "pending"
+      ? treatment.daysToReview ? `Bilan dans ${treatment.daysToReview} j` : "Bilan à actualiser"
+      : treatment?.status === "effective" ? "Soin efficace" : treatment?.status === "unmatched" ? "Sans amélioration" : "Protection en place";
+    const careTreatment = product && treatment ? { name: product.name, status: treatmentLabel, pending: treatment.status === "pending" } : undefined;
     return { ...bay, status: "growing", stageIndex: plantStage(run.cultureCycle, run.stageIndex),
       powered: run.powerOutage === undefined ? undefined : !run.powerOutage,
       variety: KQ_BUDDIES.find(buddie => buddie.code === run.buddieCode)?.name,
+      treatment: careTreatment,
       effects: [...(care?.effects ?? []), ...(run.powerOutage ? ["Coupure de courant"] : [])],
       affectedPlants: care?.affectedPlants?.filter(plant => plant.zoneId === zone.id),
       protectedSectors: care?.protectedSectors?.filter(cell => cell.zoneId === zone.id),
@@ -58,7 +65,8 @@ export function getWarehouseRoomZones(plan: KqWarehouseState, runs: readonly KqW
       attention: [care?.attention && `${care.attention} · ${care.vitality}/100`, action].filter(Boolean).join(" · ") || undefined };
   });
   const services = plan.serviceZones ?? [];
-  const dryingCount = cultures.filter(zone => zone.status === "growing" && zone.stageIndex === 5).length;
+  const dryingCount = (runs?.filter(run => run.stageIndex === 5 && run.bedReleasedForDrying).length ?? 0)
+    + cultures.filter(zone => zone.status === "growing" && zone.stageIndex === 5).length;
   const dryers = services.filter(zone => zone.kind === "drying").length;
   const stores = services.length - dryers;
   return [...cultures, ...services.map((zone): KqGrowRoomZone => {

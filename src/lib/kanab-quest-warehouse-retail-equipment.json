@@ -374,14 +374,14 @@
     "basis": "Un établi équipé d’un placard forme le poste de trim. Prix affiché de 1 209 € HT, soit 1 450,80 € TTC."
   },
   "SIM-SUBSTRATE-01": {
-    "model": "Garland, bac carré de 60 × 60 × 7 cm",
-    "seller": "Hydrozone",
-    "url": "https://www.hydrozone.fr/bacs-et-plateaux-rigides/306-plateau-garland-59cm.html",
-    "packPriceCents": 1490,
-    "packQuantity": 0.36,
-    "packUnit": "m² de bac",
+    "model": "Jardiflo CP10010040, carré potager de sol en pin, 100 × 100 × 40 cm",
+    "seller": "Jardiflo",
+    "url": "https://www.jardiflo.fr/produit/carre-potager-100x100x40-310l-grande-capacite/",
+    "packPriceCents": 14900,
+    "packQuantity": 1,
+    "packUnit": "bac de 1 m²",
     "unitPriceCents": 4139,
-    "basis": "Le bac coûte 14,90 € et couvre 0,36 m². La surface aménagée revient à 41,39 €/m² après arrondi."
+    "basis": "149 € TTC affichés le 9 décembre 2026 ; prix de jeu conservé à 41,39 €/m² pour préserver le budget de départ. Volumes contradictoires (310 L dans le titre, 340 L dans le descriptif). Capacité de jeu distincte de 250 L/m²."
   },
   "SIM-SUBSTRATE-02": {
     "model": "Table de culture de 110 × 100 cm et support métallique",

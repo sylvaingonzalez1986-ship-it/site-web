@@ -50,7 +50,7 @@ export function validateKqWarehouseHandlingPlacements(state: KqWarehouseState, d
     if (!hasKqWarehouseHandling(state, item.code)) return ["L’équipement à placer doit figurer dans l’inventaire de l’entrepôt."];
     const key = item.x + "," + item.y;
     if (cells.has(key) || item.x === Math.floor(dimensions.columns / 2) && item.y === dimensions.rows - 1
-      || [...state.zones, ...(state.serviceZones ?? [])].some(zone => item.x >= zone.x && item.x < zone.x + zone.width && item.y >= zone.y && item.y < zone.y + zone.height)
+      || [...state.zones, ...(state.postHarvestLayout === 1 ? [] : state.serviceZones ?? [])].some(zone => item.x >= zone.x && item.x < zone.x + zone.width && item.y >= zone.y && item.y < zone.y + zone.height)
       || state.stationPlacements?.some(station => station.x === item.x && station.y === item.y)
       || state.airPlacements?.some(fan => !fan.mount && fan.x === item.x && fan.y === item.y)
       || state.partitions?.some(wall => isKqWarehousePartitionCell(item, wall))) {

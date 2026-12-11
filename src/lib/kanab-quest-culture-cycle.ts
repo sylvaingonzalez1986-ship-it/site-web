@@ -1,3 +1,6 @@
+import { isKqDryerAirSnapshot, type KqDryerAirSnapshot } from "./kq-dryer-airflow";
+import { isKqFrozenDryingMethod, type KqFrozenDryingMethod } from "./kq-drying-method";
+import { isKqDryingClimateBatch, type KqDryingClimateBatch } from "./kanab-quest-drying-climate";
 import { getKqCultivationSchedule, type KqBuddieCultivationProfile } from "./kanab-quest-buddie-cultivation";
 import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
 import { getKqFarmDate } from "./kanab-quest-farm-calendar";
@@ -31,6 +34,10 @@ export type KqCultureCycle = {
   legacyStartedAt?: string;
   harvestedAt?: string;
   dryingReadyAt?: string;
+  dryingClimate?: KqDryingClimateBatch;
+  dryingMethod?: KqFrozenDryingMethod;
+  dryingAir?: KqDryerAirSnapshot;
+  spoiledDryGrams?: number;
 };
 
 const isDate = (value: unknown): value is string => typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -48,6 +55,11 @@ export function isKqCultureCycle(value: unknown): value is KqCultureCycle {
     && (cycle.harvestedAt === undefined || isDate(cycle.harvestedAt))
     && (cycle.dryingReadyAt === undefined || (isDate(cycle.dryingReadyAt) && isDate(cycle.harvestedAt)
       && Date.parse(cycle.dryingReadyAt) > Date.parse(cycle.harvestedAt)))
+    && (cycle.dryingClimate === undefined || (!!cycle.dryingReadyAt && isKqDryingClimateBatch(cycle.dryingClimate)))
+    && (cycle.dryingMethod === undefined || ((cycle.dryingClimate?.version === 2 || cycle.dryingClimate?.version === 3 || cycle.dryingClimate?.version === 4 || cycle.dryingClimate?.version === 5) && isKqFrozenDryingMethod(cycle.dryingMethod)))
+    && (cycle.dryingAir === undefined || (!!cycle.dryingMethod && isKqDryerAirSnapshot(cycle.dryingAir)))
+    && (cycle.spoiledDryGrams === undefined || (!!cycle.dryingAir && typeof cycle.spoiledDryGrams === "number"
+      && Number.isFinite(cycle.spoiledDryGrams) && Math.abs(Math.round(cycle.spoiledDryGrams * 10) - cycle.spoiledDryGrams * 10) < 1e-6 && cycle.spoiledDryGrams >= 0))
     && Array.isArray(events) && events.length === KQ_CULTURE_EVENTS.length
     && events.every((event, index) => event && event.id === KQ_CULTURE_EVENTS[index] && event.kind === event.id
       && isDate(event.opensAt) && isDate(event.closesAt)

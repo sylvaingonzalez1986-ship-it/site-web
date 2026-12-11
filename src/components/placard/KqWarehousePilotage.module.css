@@ -106,6 +106,7 @@
 }
 .control,.contextNavigation > :is(a,button),.modules button { min-height: 40px; padding: 5px 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .masthead .contextNavigation > .villageReturn { min-height: 44px; white-space: nowrap; }
+.control[data-drying-see-received] { min-height: 44px; }
 .control > svg,.modules button > svg { flex-shrink: 0; }
 .control:is(a,:enabled):hover,.contextNavigation > :is(a,:enabled):hover,.modules button:enabled:hover,.metrics button:enabled:hover { --game-control-art: var(--board-control-warm); }
 .control[data-primary],.control[aria-pressed="true"],.modules button[aria-selected="true"] { --game-control-art: var(--board-control-gold); }
@@ -269,3 +270,50 @@
   .context { padding: 12px 11px; }
   .planStatus { gap: 4px; }
 }
+
+.wideActivity[hidden] { display: none; }
+.moduleActions[data-postharvest-navigation] button { min-height: 44px; }
+
+.farmRoomSwitch {
+  --board-control-paper: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --board-control-gold: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+  --board-control-warm: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp"));
+  color: #172923;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 32rem;
+  margin: 0.35rem 0;
+}
+.farmRoomSwitch .control {
+  justify-content: center;
+  min-height: 44px;
+  min-width: 0;
+  gap: 5px;
+  padding-inline: 5px;
+}
+.farmRoomSwitch .control[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.farmRoomSwitch .control[aria-current="page"] { cursor: default; }
+@media (max-width: 365px) {
+  .farmRoomSwitch .control svg { display: none; }
+}
+
+.register .activeDryingLot progress { width: min(100%, 16rem); height: .55rem; margin-block: .2rem; accent-color: #227263; }
+.register .activeDryingLot > :is(a,button) { justify-self: start; }
+
+.workspaceNav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .35rem; margin: .45rem 0 .7rem; }
+.workspaceNav > button { justify-content: center; min-height: 44px; min-width: 0; gap: .3rem; padding-inline: .25rem; }
+.workspaceNav > button svg { flex: none; }
+.workspaceNav > button[aria-pressed="true"] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff7de; }
+.workspaceActions { display: grid; gap: .45rem; margin-block: .4rem; }
+.workspaceActions > button { justify-self: start; }
+@media (max-width: 360px) { .workspaceNav > button svg { display: none; } }
+
+.floor[data-warehouse-plan-first] { grid-template-columns: minmax(0, 1fr); }
+.floor[data-warehouse-plan-first] > aside[hidden] { display: none; }
+
+.staffHarvestList { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.staffHarvestList li { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 9px; padding: 7px 0; }
+.staffHarvestList li + li { border-top: 1px solid var(--board-rule); }
+.staffHarvestList strong { display: block; color: var(--board-ink); line-height: 1.25; }
+.staffHarvestIcon { display: grid; place-items: center; min-height: 32px; border-radius: 6px; background: #e4eee5; color: #1d5b50; }

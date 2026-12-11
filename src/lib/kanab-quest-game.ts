@@ -1,3 +1,5 @@
+import { getKqDryerSpoilage } from "./kq-dryer-airflow";
+import { applyKqDryingAromaLoss } from "./kq-drying-method";
 import { closeKqIncidentsAtHarvest } from "./kanab-quest-incidents";
 import { getKqRunIncidentImpact } from "./kanab-quest-incident-run";
 import { quoteKqEnergy, applyKqEnergyHarvest, KQ_ENERGY_MODES, type KqEnergyMode, type KqEnergyQuote } from "@/lib/kanab-quest-energy";
@@ -161,6 +163,10 @@ export type KqGameState = {
   incidentHarvestQualityBase?: number;
   cultureCycle?: import("./kanab-quest-culture-cycle").KqCultureCycle;
   warehouse?: KqWarehouseRunSnapshot;
+  /** Frozen by the server at sowing. Scoped to this zone; absent on legacy runs. */
+  bedReleasedForDrying?: true;
+  livingBedMulch?: { zoneId: string; until: string; slow: number };
+  livingBedRootStress?: { zoneId: string; lossPercent: number };
   warehousePreparations?: KqWarehouseRunPreparations;
   rulesVersion?: 2 | 3;
   /** Absent on existing cultures, which keep their original harvest scale. */
@@ -1473,19 +1479,27 @@ export function advanceKqStage(state: KqGameState): KqGameState {
   if (state.stageIndex >= KQ_STAGES.length - 1) {
     const projection = getKqRunProjection(state);
     const { equipmentQualityBonus, projectedQuality: quality, harvestGrams } = projection;
+    const dryingAir = state.cultureCycle?.dryingAir;
+    const { usableGrams, spoiledGrams } = dryingAir ? getKqDryerSpoilage(harvestGrams, dryingAir)
+      : { usableGrams: harvestGrams, spoiledGrams: 0 };
     const equipmentNotice = equipmentQualityBonus > 0 || (state.equipment?.quantityPercent ?? 0) > 0
       ? `Matériel durable : +${equipmentQualityBonus} Qualité · récolte estimée ${harvestGrams.toLocaleString("fr-FR")} g.`
       : `Récolte estimée : ${harvestGrams.toLocaleString("fr-FR")} g.`;
+    const climate = state.cultureCycle?.dryingClimate;
+    const heatAromaLoss = !state.cultureCycle?.dryingMethod && climate?.version === 5 ? climate.heatAromaLoss : 0;
     return {
       ...state,
       phase: "complete",
       quality,
       ...(state.incidentVersion === 1 ? { incidentHarvestQualityBase: state.quality + equipmentQualityBonus } : {}),
-      ...(state.care && getKqRunIncidentImpact(state)?.terpeneLoss ? { care: {
-        ...state.care, terpenes: Math.max(35, state.care.terpenes - getKqRunIncidentImpact(state)!.terpeneLoss),
+      ...(state.care && (state.cultureCycle?.dryingMethod || heatAromaLoss || getKqRunIncidentImpact(state)?.terpeneLoss) ? { care: {
+        ...state.care, terpenes: applyKqDryingAromaLoss(
+          Math.max(35, state.care.terpenes - (getKqRunIncidentImpact(state)?.terpeneLoss ?? 0) - heatAromaLoss),
+          state.cultureCycle?.dryingMethod),
       } } : {}),
       equipmentQualityBonus,
-      harvestGrams,
+      harvestGrams: usableGrams,
+      ...(dryingAir && state.cultureCycle ? { cultureCycle: { ...state.cultureCycle, spoiledDryGrams: spoiledGrams } } : {}),
       effectNotices: appendKqEffectNotice(state.effectNotices, equipmentNotice),
       completedAt: state.completedAt ?? new Date().toISOString(),
     };
@@ -1591,9 +1605,11 @@ function calculateKqInstallationHarvest(state: KqGameState, quality: number, suc
   if (state.warehouse) {
     const preparation = state.warehouse.zoneId ? state.warehousePreparations?.[state.warehouse.zoneId] : undefined;
     const effects = getKqWarehousePreparationEffects(state.warehouse.activeAreaM2, preparation);
+    const rootStress = state.livingBedRootStress?.zoneId === state.warehouse.zoneId
+      ? state.livingBedRootStress?.lossPercent ?? 0 : 0;
     const harvest = calculateKqWarehouseHarvest({ warehouse: state.warehouse, quality, successfulStages,
       inputBonusPercent: (state.care?.yieldBonusPercent ?? 0) + (state.warehouse.preparationVersion === 2 ? 0 : effects.yieldBonusPercent),
-      healthLossPercent: Math.min(40, (state.care?.yieldLossPercent ?? 0) + (preparation?.waterStressLossPercent ?? 0) + (getKqRunIncidentImpact(state)?.yieldLoss ?? 0)),
+      healthLossPercent: Math.min(40, (state.care?.yieldLossPercent ?? 0) + (preparation?.waterStressLossPercent ?? 0) + (getKqRunIncidentImpact(state)?.yieldLoss ?? 0) + rootStress),
       incidentLossPercent: lossPercent });
     return { ...harvest, beforeCultivationGrams: harvest.finalGrams,
       finalGrams: applyKqBuddieYield(harvest.finalGrams, state.cultivationProfile) };

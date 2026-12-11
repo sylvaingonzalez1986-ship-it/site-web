@@ -17,6 +17,7 @@ import { getKqWarehouseAirCoverage } from "@/lib/kanab-quest-warehouse-air";
 import { getKqWarehouseDevice, KQ_WAREHOUSE_TIERS } from "@/lib/kanab-quest-warehouse-catalog";
 import { getKqWarehouseOption, KQ_WAREHOUSE_OPTION_FAMILIES } from "@/lib/kanab-quest-warehouse-options";
 import type { KqWarehouseCareNeed, KqWarehouseIrrigationNetwork } from "@/lib/kanab-quest-warehouse-care";
+import { hasActiveIrrigationCare, nutritionNeedReason } from "@/lib/kq-warehouse-care-presentation";
 import styles from "./KqWarehouse.module.css";
 import { KqPrintedArt } from "./KqPrintedArt";
 import type { KqProductionReservation } from "@/lib/kanab-quest-production-reservation";
@@ -36,8 +37,8 @@ export function warehouseCultureStage(run: KqWarehouseCultureSummary) {
 const tierLabel = (tier: (typeof KQ_WAREHOUSE_TIERS)[number]["code"]) =>
   KQ_WAREHOUSE_TIERS.find(level => level.code === tier)?.label;
 
-export function KqZoneInstalledEquipment({ state, zoneId, network, onAir }: {
-  state: KqWarehouseState; zoneId: string; network?: KqWarehouseIrrigationNetwork; onAir?: () => void;
+export function KqZoneInstalledEquipment({ state, zoneId, network, onAir, compact = false }: {
+  state: KqWarehouseState; zoneId: string; network?: KqWarehouseIrrigationNetwork; onAir?: () => void; compact?: boolean;
 }) {
   const zone = state.zones.find(item => item.id === zoneId);
   if (!zone) return <p>Matériel au devis, pas encore installé.</p>;
@@ -58,7 +59,7 @@ export function KqZoneInstalledEquipment({ state, zoneId, network, onAir }: {
     return option && option.family !== "water" ? [option] : [];
   });
   return <section className={styles.zoneEquipment} aria-label="Matériel installé" data-culture-zone-equipment={zoneId}>
-    <h4>Matériel installé</h4>
+    {!compact && <h4>Matériel installé</h4>}
     <dl>
       <div><dt>Éclairage</dt><dd>{light ? `${light.name} · ${tierLabel(light.tier)}` : zone.lightingCode === KQ_WAREHOUSE_UNLIT_CODE ? "Non installé" : "Modèle indisponible"}</dd></div>
       <div><dt>Ventilation</dt><dd>{coverage ? `${coverage.coveredAreaM2} / ${coverage.areaM2} m² desservis`
@@ -78,15 +79,20 @@ export function KqZoneCareShortcut({ run, need, onCare }: {
   run?: KqWarehouseCultureSummary; need?: KqWarehouseCareNeed; onCare?: (action: "water" | "nutrition" | "details") => void;
 }) {
   if (!run) return null;
-  const action = need?.pending || need?.status === "excess" ? "details"
-    : need?.status === "care" ? "water" : need?.nutritionStatus === "due" ? "nutrition" : "details";
-  const status = need?.pending ? "Soin déjà prévu"
+  const engaged = hasActiveIrrigationCare(need);
+  const water = !engaged && need?.status === "care";
+  const nutrition = !engaged && !nutritionNeedReason(need);
+  const status = engaged ? "Soin déjà prévu"
     : need?.status === "excess" ? "Drainage à vérifier"
-      : action === "water" ? "Arrosage à prévoir" : action === "nutrition" ? "Apport à prévoir" : null;
+      : [water && "Arrosage à prévoir", nutrition && "Apport à prévoir"].filter(Boolean).join(" · ");
   return <div className={styles.zoneCareShortcut} data-culture-zone-status>
     <p><strong>{warehouseCultureStage(run)}</strong>{status ? ` · ${status}` : ""}</p>
-    {onCare && <button type="button" className={status && action !== "details" ? styles.primary : styles.secondary}
-      onClick={() => onCare(action)}>{action === "water" ? "Arroser" : action === "nutrition" ? "Préparer un apport" : "Voir les soins"}</button>}
+    {onCare && <div className={styles.zoneCareActions}>
+      {(water || !nutrition) && <button type="button" className={water ? styles.primary : styles.secondary}
+        data-zone-care-action={water ? "water" : "details"} onClick={() => onCare(water ? "water" : "details")}>{water ? "Arroser" : "Voir les soins"}</button>}
+      {nutrition && <button type="button" className={water ? styles.secondary : styles.primary}
+        data-zone-care-action="nutrition" onClick={() => onCare("nutrition")}>Choisir un apport</button>}
+    </div>}
   </div>;
 }
 
@@ -121,9 +127,9 @@ export function KqWarehouseCulture({ zone, state, zoneIdentity, run, runs, buddi
   </div>;
   const buddie = KQ_BUDDIES.find(item => item.code === (run?.buddieCode ?? previewBuddieCode ?? zone.buddieCode));
   const profile = buddie && !run ? getKqBuddieCultivationProfile(buddie.code) : null;
-  const busy = (code: string) => runs.some(item => item.buddieCode === code && item.zoneId !== zone.id);
+  const busy = (code: string) => runs.some(item => item.buddieCode === code && (item.zoneId !== zone.id || item.bedReleasedForDrying));
   const waiting = (code: string) => getKqBuddieRotationRemaining(code, buddies?.buddieRotation?.recentBuddieCodes ?? []);
-  const canStart = !!buddie && !!buddies?.ownedBuddieCodes.includes(buddie.code) && !busy(buddie.code) && !waiting(buddie.code) && zone.active && !legacy && !runs.length;
+  const canStart = !!buddie && !!buddies?.ownedBuddieCodes.includes(buddie.code) && !busy(buddie.code) && !waiting(buddie.code) && zone.active && !legacy && !runs.some(item => !item.bedReleasedForDrying && (!item.zoneId || item.zoneId === zone.id));
   const artwork = buddie ? getBuddieArtwork(buddie.code) : "";
   const identity = <div className={styles.cultureIdentity}><small><b className={styles.zoneNumber} style={{ background: zoneIdentity?.color }} aria-label={zoneIdentity?.label ?? "Zone"} data-zone-number={zoneIdentity?.number}>{zoneIdentity?.number ?? "Zone"}</b> · {zone.width * zone.height} m²</small><h3>{buddie?.name ?? "Choisis ton Buddie"}</h3></div>;
   return <div className={styles.culturePanel} data-warehouse-culture={zone.id}>
@@ -139,9 +145,9 @@ export function KqWarehouseCulture({ zone, state, zoneIdentity, run, runs, buddi
     {run ? <><progress aria-label="Progression de la culture" value={run.stageIndex + 1} max={KQ_STAGES.length} />{dirty ? <button type="button" className={styles.primary} data-warehouse-culture-action="review" onClick={onReviewPlan}>Voir le devis du plan</button> : disabled ? <button type="button" className={styles.primary} disabled>Reprendre</button> : <Link className={styles.primary} data-warehouse-culture-action="resume" href={warehouseCultureHref(zone.id, run.leaderRunId ?? run.runId)}>{run.campaignId ? "Reprendre la campagne" : "Reprendre"}<ArrowRight size={16} /></Link>}</> : <>
       {!buddie && showBuddieDock && <p className={styles.help}>{buddies?.ownedBuddieCodes.length === 0 ? "Ta collection est vide." : "Choisis une carte dans le carrousel des Buddies."}</p>}
       {buddie && !busy(buddie.code) && !!waiting(buddie.code) && <p className={styles.help}>Rotation : joue {waiting(buddie.code)} autre{waiting(buddie.code) > 1 ? "s" : ""} Buddie{waiting(buddie.code) > 1 ? "s" : ""} avant de le reprendre.</p>}
-      {buddie && busy(buddie.code) && <p className={styles.help}>Ce Buddie est déjà dans une autre zone.</p>}
+      {buddie && busy(buddie.code) && <p className={styles.help}>{runs.some(item => item.buddieCode === buddie.code && item.bedReleasedForDrying) ? "Son lot est au Séchoir. Choisis un autre Buddie pour semer maintenant." : "Ce Buddie est déjà dans une autre zone."}</p>}
       <div className={styles.cultureCosts}><span>Charges / cycle<strong>{formatKqCash(quote.operatingCostCents)}</strong></span><span>Par m²<strong>{formatKqCash(Math.round(quote.operatingCostCents / quote.areaM2))}</strong></span></div>
-      {dirty ? <button type="button" className={styles.primary} data-warehouse-culture-action="review" onClick={onReviewPlan}>Voir le devis du plan</button> : canStart ? <p className={styles.help}>Prête pour la prochaine campagne.</p> : runs.length > 0 ? <p className={styles.help}>La prochaine campagne commencera après les cultures en cours.</p> : null}
+      {dirty ? <button type="button" className={styles.primary} data-warehouse-culture-action="review" onClick={onReviewPlan}>Voir le devis du plan</button> : canStart ? <p className={styles.help}>Prête pour la prochaine campagne.</p> : runs.some(item => !item.bedReleasedForDrying) ? <p className={styles.help}>La prochaine campagne commencera après les cultures en cours.</p> : null}
       {!zone.active && <p className={styles.help}>Active cette zone dans Aménager.</p>}
       {completedRunId && !dirty && !disabled && <Link className={styles.secondary} href={warehouseCultureHref(zone.id, completedRunId)}>Dernière récolte</Link>}
     </>}

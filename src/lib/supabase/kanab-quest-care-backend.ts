@@ -17,7 +17,7 @@ function assertId(value: string) {
   if (!UUID.test(value)) throw new Error("Demande de suivi invalide.");
 }
 
-export type KqCareInventoryItem = { productCode: string; quantity: number; legacyQuantity?: number; areaQuantity?: number; zoneQuantities?: Record<string, number> };
+export type KqCareInventoryItem = { productCode: string; quantity: number; deliveryAt?: string; legacyQuantity?: number; areaQuantity?: number; zoneQuantities?: Record<string, number> };
 export type KqCareShopSnapshot = { cashCents: number; basicCarePriceCents?: number; areaM2?: number | null; pricingUnits?: number; runId?: string | null; inventory: KqCareInventoryItem[]; catalog: typeof KQ_CARE_PRODUCTS };
 export type KqCareInterventionResult = { state: KqGameState; updatedAt: string; inventory: KqCareInventoryItem[]; cashCents: number; chargedCents: number; replayed: boolean };
 

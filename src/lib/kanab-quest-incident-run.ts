@@ -19,12 +19,40 @@ export function getKqLivingIncidentZone(state: KqGameState) {
   return state.warehouse?.version === 2 ? state.warehouse.zones.find(zone => zone.id === state.warehouse?.zoneId) : undefined;
 }
 
-export function kqIncidentSector(state: KqGameState, incidentId: string): KqCareSector | null {
-  const zone = getKqLivingIncidentZone(state);
-  if (!zone) return null;
+type IncidentBed = { id: string; width: number; height: number };
+function incidentSector(zone: IncidentBed, incidentId: string): KqCareSector {
   let hash = 0;
   for (const char of incidentId) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
   return { zoneId: zone.id, x: hash % zone.width, y: Math.floor(hash / zone.width) % zone.height };
+}
+
+export function kqIncidentSector(state: KqGameState, incidentId: string): KqCareSector | null {
+  const zone = getKqLivingIncidentZone(state);
+  return zone ? incidentSector(zone, incidentId) : null;
+}
+
+export type KqRoomIncidentTreatment = {
+  code: string;
+  status: "pending" | "effective" | "unmatched" | "contained";
+  daysToReview?: number;
+};
+
+/** Plan readout only: visible care, never an incident's cause or internal event. */
+export function getKqRoomIncidentTreatment(raw: unknown, zone: IncidentBed): KqRoomIncidentTreatment | undefined {
+  if (!isKqIncidentState(raw)) return;
+  const ids = new Set(raw.incidents.filter(incident => incident.zoneId === zone.id).map(incident => incident.id));
+  const rows = [
+    ...raw.interventions.flatMap((item, index) => ids.has(item.incidentId) ? [{ ...item, order: item.order ?? index }] : []),
+    ...(raw.unfocusedInterventions ?? []).filter(item => item.target.zoneId === zone.id),
+  ].filter(item => item.action.startsWith("CARE-") && item.effect !== "cut_short");
+  const pending = rows.filter(item => item.effect === "pending").sort((a, b) => a.dueDay - b.dueDay || b.order - a.order)[0];
+  const newest = rows.sort((a, b) => b.day - a.day || b.order - a.order)[0];
+  if (pending) return { code: pending.action, status: "pending", daysToReview: Math.max(0, pending.dueDay - raw.day) };
+  // Leave the outcome briefly on the plan; the full history stays in the bac.
+  if (newest && raw.day <= newest.dueDay + 1
+    && (newest.effect === "effective" || newest.effect === "unmatched" || newest.effect === "contained")) {
+    return { code: newest.action, status: newest.effect };
+  }
 }
 
 export function getKqRunIncidentImpact(state: KqGameState): KqIncidentView["impact"] | undefined {

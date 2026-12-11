@@ -2,7 +2,10 @@
 
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, DoorOpen, Pause, Play } from "lucide-react";
-import type { IsometricBuilding } from "@/lib/kanab-quest-world-mode";
+import { isPostHarvestRoom, type IsometricBuilding } from "@/lib/kanab-quest-world-mode";
+import type { KqPostHarvestRoomView } from "@/lib/kanab-quest-post-harvest-room";
+import { useKqTutorialApi } from "../KqTutorialApiContext";
+import { KqFarmRoomSwitch } from "../KqFarmRoomSwitch";
 import { KqChapterHeading } from "../KqChapterHeading";
 import { createInteriorRoom } from "./interior-rooms";
 import type { createBuildingIsometricRenderer } from "./building-isometric-renderer";
@@ -10,6 +13,8 @@ import styles from "./BuildingRoom.module.css";
 import { VillageNightContext, VillageOutdoorContext } from "./VillageNightContext";
 
 const ROOM_DESCRIPTIONS: Record<IsometricBuilding, string> = {
+  drying: "Le séchoir et son panneau de pilotage.",
+  storage: "La salle de stockage et son panneau de pilotage.",
   bank: "Le banquier reçoit les demandes de prêt. Une tirelire cochon repose sur son bureau, un panneau CAC 40 est accroché au mur et un ordinateur affiche le signe Bitcoin.",
   office: "Le personnel dispose d’un bureau, d’un plan de travail et d’un panneau de recrutement. Le comptable tient son registre près de la machine à calculer.",
   market: "Entre les herbes suspendues et les rayonnages de bocaux, Loïc prépare un colis. La réserve et le bureau de vente bordent son comptoir.",
@@ -19,6 +24,8 @@ const ROOM_DESCRIPTIONS: Record<IsometricBuilding, string> = {
 };
 // Visiting the bank is not a recommendation to borrow or invest.
 const ROOM_FIRST_ACTION: Partial<Record<IsometricBuilding, { object: string; label?: string }>> = {
+  drying: { object: "drying-controls" },
+  storage: { object: "storage-controls" },
   office: { object: "team", label: "Voir mon équipe" },
   market: { object: "sales" },
   missions: { object: "missions" },
@@ -35,7 +42,22 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
     outdoorRef.current = outdoors;
     runtime.current?.setOutside(outdoors);
   }, [outdoors]);
-  const room = useMemo(() => createInteriorRoom(id), [id]);
+  const api = useKqTutorialApi();
+  const postHarvestKind = isPostHarvestRoom(id) ? id : null;
+  const [inventory, setInventory] = useState<KqPostHarvestRoomView | "unavailable" | null>(null);
+  useEffect(() => {
+    if (!postHarvestKind) return;
+    const controller = new AbortController();
+    void api.request(`/api/arena/placard/warehouse?layout=${postHarvestKind}`, { cache: "no-store", signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error("Matériel indisponible");
+      const data = await response.json() as KqPostHarvestRoomView;
+      if (data.kind !== postHarvestKind || !Array.isArray(data.zones)) throw new Error("Réponse incomplète");
+      if (!controller.signal.aborted) setInventory(data);
+    }).catch(() => { if (!controller.signal.aborted) setInventory("unavailable"); });
+    return () => controller.abort();
+  }, [api, postHarvestKind]);
+  const equipment = inventory !== "unavailable" && inventory?.kind === postHarvestKind ? inventory : null;
+  const room = useMemo(() => createInteriorRoom(id, null, equipment), [id, equipment]);
   const destinations = useMemo(() => room.objects.flatMap(object => object.href
     ? [{ ...object, href: `${object.href}&fromRoom=${id}` }] : []), [room, id]);
   const firstAction = ROOM_FIRST_ACTION[id];
@@ -59,7 +81,7 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
   }, [paused]);
 
   useEffect(() => {
-    entry.current?.focus({ preventScroll: true });
+    if (!entry.current?.contains(document.activeElement)) entry.current?.focus({ preventScroll: true });
     const node = canvas.current;
     if (!node) return;
     let mounted = true;
@@ -69,7 +91,7 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
       if (!section) return;
       section.dataset.roomHover = id ?? "";
       highlighted?.removeAttribute("data-highlighted");
-      highlighted = id ? section.querySelector(`[data-building-object="${id}"]`) : null;
+      highlighted = id ? section.querySelector(`[data-building-object="${CSS.escape(id)}"]`) : null;
       highlighted?.setAttribute("data-highlighted", "");
     };
     const unavailable = () => { node.dataset.live = "false"; hover(null); };
@@ -104,16 +126,21 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
 
   return <section ref={entry} tabIndex={-1} aria-labelledby="building-room-title" data-building-room={id} className={styles.room}>
     <KqChapterHeading title={room.name} titleId="building-room-title" level={1} />
+    {postHarvestKind && <KqFarmRoomSwitch current={postHarvestKind} />}
     <div className={styles.layout}>
       <nav aria-label={`Activités · ${room.name}`} className={styles.signs}>
         {primary && renderSign(primary, firstAction?.label ?? primary.label)}
         {primary && related.length > 0 && <button type="button" className={styles.disclosure} data-room-more
           aria-expanded={relatedOpen} aria-controls={relatedId} onClick={() => setRelatedOpen(open => !open)}>
-          Autres actions ({related.length}) <ChevronDown size={17} aria-hidden="true" />
+          {postHarvestKind ? "Équipements installés" : "Autres actions"} ({related.length}) <ChevronDown size={17} aria-hidden="true" />
         </button>}
         <div id={relatedId} className={styles.related} data-collapsible={!!primary || undefined} data-open={relatedOpen || undefined}>
           {related.map(object => renderSign(object))}
         </div>
+        {postHarvestKind && <p className={styles.roomStatus} role="status">{inventory === "unavailable" ? "Le matériel n’a pas pu être chargé."
+          : !equipment ? "Chargement du matériel…" : equipment.capacityGrams === null ? "Salle non aménagée."
+          : equipment.legacy ? `${equipment.capacityGrams.toLocaleString("fr-FR")} g de capacité historique · aucun emplacement enregistré`
+          : `${equipment.zones.length} poste${equipment.zones.length > 1 ? "s" : ""} · ${equipment.capacityGrams.toLocaleString("fr-FR")} g de capacité`}</p>}
         <div className={styles.utility}>
           <a className={styles.exit} href={VILLAGE_HREF}><DoorOpen size={18} aria-hidden="true" /> Sortir au village</a>
           <button type="button" className={`${styles.exit} ${styles.motion}`} aria-pressed={paused} onClick={() => setPaused(value => !value)}>
@@ -122,7 +149,7 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
         </div>
       </nav>
       <div className={styles.stage} role="img" aria-label={night ? `${room.name} · le comptoir de nuit` : ROOM_DESCRIPTIONS[id]}>
-        <div className={styles.poster} style={{ backgroundImage: `url("/placard/building-rooms/${id}${night ? "-night" : ""}.webp")` }} />
+        {!isPostHarvestRoom(id) && <div className={styles.poster} style={{ backgroundImage: `url("/placard/building-rooms/${id}${night ? "-night" : ""}.webp")` }} />}
         <canvas ref={canvas} aria-hidden="true" data-live="false" />
       </div>
     </div>

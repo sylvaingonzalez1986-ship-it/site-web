@@ -1,13 +1,33 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyKqStorageToJury, projectKqStorageLot, type KqStorageLot } from "../kanab-quest-storage";
 import { getKqBuddieCultivationProfile } from "../kanab-quest-buddie-cultivation";
 import { createKqCultureCycle } from "../kanab-quest-culture-cycle";
 import { assertKqCultureCycleAction, getKqCultureCycleBoundary, recordKqCultureCycleAction } from "../kanab-quest-culture-cycle-engine";
 import { advanceKqStage, resolveKqStage, rollKqDice, startKqGame } from "../kanab-quest-game";
 import { performKqBasicCare } from "../kanab-quest-care";
+import { installWarehouseCareFixture } from "../../../scripts/lib/warehouse-care-fixture.mjs";
+import { advanceKqIncidents, createKqIncidentState, queueKqIncidentIntervention, seedKqIncident } from "../kanab-quest-incidents";
+import { publicKqIncidentRun } from "../kanab-quest-incident-run";
+import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "../kanab-quest-warehouse";
+import type { KqMediumSnapshot } from "../kq-medium-recipes";
+import type { KqGameState } from "../kanab-quest-game";
 import { createKqFlower, createKqOpponent, lockKqBattle, resolveKqBattle } from "../kanab-quest-battle";
+
+import { GET as getMedium, POST as postMedium } from "@/app/api/arena/placard/warehouse/medium/route";
+import { POST as postStorage } from "@/app/api/arena/placard/storage/route";
+import { KQ_MEDIUM_ACCOUNT } from "../kq-medium-recipes";
+
+const bridge = vi.hoisted(() => ({ session: vi.fn(), rpc: vi.fn() }));
+vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend: bridge.session }));
+vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqGameRequestEnabled: async () => true }));
+vi.mock("@/lib/security-rate-limit", () => ({
+  getRequestIp: () => "127.0.0.1",
+  hitRateLimit: async () => ({ allowed: true, retryAfterSeconds: 0 }),
+  logRateLimitRejection: vi.fn(),
+}));
+vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient: () => ({ rpc: bridge.rpc }) }));
 
 let db: PGlite;
 let serial = 0;
@@ -23,10 +43,10 @@ function definition(file: string, name: string) {
   if (start < 0) throw new Error(`Missing SQL function ${name}`);
   return sql.slice(start, sql.indexOf("$$;", sql.indexOf("AS $$", start)) + 3);
 }
-async function fixture(status = "available") {
-  const user = id(), flower = id(), run = id();
+async function fixture(status = "available", cycle?: Record<string, unknown>, grams = 100, owner?: string) {
+  const user = owner ?? id(), flower = id(), run = id();
   await db.query("INSERT INTO public.kq_runs(id,user_id,state,status,completed_at) VALUES($1,$2,$3,'completed',now())", [run, user,
-    { harvestGrams: 100, care: { terpenes: 60, cannabinoidExpression: 60, cannabinoidConversion: 5, cannabinoidOxidation: 0 } }]);
+    { harvestGrams: grams, ...(cycle ? { cultureCycle: cycle } : {}), care: { terpenes: 60, cannabinoidExpression: 60, cannabinoidConversion: 5, cannabinoidOxidation: 0 } }]);
   await db.query(`INSERT INTO public.kq_flowers(id,owner_id,run_id,variety_code,variety_name,battle_stats,status,burned_at)
     VALUES($1,$2,$3,'KANAB-001','Test',$4,$5,CASE WHEN $5='burned' THEN now()-interval '2 days' ELSE NULL END)`, [flower, user, run, stats, status]);
   return { user, flower, run };
@@ -47,11 +67,14 @@ async function prepare(user: string, flower: string) {
   return (await db.query<{ result: { battleStats: typeof stats } }>("SELECT public.rpc_kq_prepare_flower_jury($1,$2) AS result", [user, flower])).rows[0].result;
 }
 
-beforeAll(async () => {
-  db = new PGlite();
+async function installStorageFixture(db: PGlite, livingSoil = false) {
+  if (livingSoil) {
+    await db.exec("ALTER TABLE public.kq_runs ADD COLUMN completed_at timestamptz; ALTER TABLE public.kq_warehouse_layouts ADD COLUMN revision integer;");
+  } else {
+    await db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;");
+  }
   await db.exec(`
-    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
-    CREATE TABLE public.kq_runs(id UUID PRIMARY KEY,user_id UUID,state JSONB,status TEXT,completed_at TIMESTAMPTZ,started_at TIMESTAMPTZ DEFAULT now(),warehouse_zone_id TEXT);
+    CREATE TABLE IF NOT EXISTS public.kq_runs(id UUID PRIMARY KEY,user_id UUID,state JSONB,status TEXT,completed_at TIMESTAMPTZ,started_at TIMESTAMPTZ DEFAULT now(),warehouse_zone_id TEXT);
     CREATE TABLE public.kq_flowers(id UUID PRIMARY KEY,owner_id UUID,run_id UUID,variety_code TEXT,variety_name TEXT,battle_stats JSONB,status TEXT,created_at TIMESTAMPTZ DEFAULT now(),burned_at TIMESTAMPTZ,locked_at TIMESTAMPTZ,quality INTEGER DEFAULT 6);
     CREATE TABLE public.kq_storage_lots(flower_id UUID PRIMARY KEY,user_id UUID,state JSONB,revision BIGINT DEFAULT 1,original_units INTEGER DEFAULT 0,overflow_sold_units INTEGER DEFAULT 0);
     CREATE TABLE public.kq_storage_accounts(user_id UUID PRIMARY KEY,default_method_code TEXT DEFAULT 'STORAGE-GLASS',owned_method_codes TEXT[] DEFAULT ARRAY['STORAGE-GLASS'],capacity_initialized BOOLEAN DEFAULT false);
@@ -59,8 +82,8 @@ beforeAll(async () => {
     CREATE TABLE public.kq_market_lots(flower_id UUID,status TEXT,harvest_grams NUMERIC);
     CREATE TABLE public.kq_commerce_batches(flower_id UUID);
     CREATE TABLE public.kq_commerce_stock(id UUID,flower_id UUID,remaining_units INTEGER,equivalent_units INTEGER,initial_units INTEGER);
-    CREATE TABLE public.kq_warehouse_layouts(user_id UUID,state JSONB,revision INTEGER);
-    CREATE TABLE public.kq_equipment_wallets(user_id UUID,cash_cents INTEGER);
+    CREATE TABLE IF NOT EXISTS public.kq_warehouse_layouts(user_id UUID,state JSONB,revision INTEGER);
+    CREATE TABLE IF NOT EXISTS public.kq_equipment_wallets(user_id UUID,cash_cents INTEGER);
     CREATE TABLE public.kq_online_listings(user_id UUID,stock_id UUID,remaining_packets INTEGER,format_grams INTEGER);
     CREATE TABLE public.kq_random_battle_queue(flower_id UUID PRIMARY KEY,owner_id UUID UNIQUE,queued_at TIMESTAMPTZ DEFAULT now());
     CREATE TABLE public.kq_battles(id UUID DEFAULT gen_random_uuid(),player_one_id UUID,player_two_id UUID,flower_one_id UUID,flower_two_id UUID,seed INTEGER,status TEXT DEFAULT 'locked',locked_at TIMESTAMPTZ DEFAULT now());
@@ -97,11 +120,26 @@ beforeAll(async () => {
     CREATE TRIGGER kq_storage_after_verdict AFTER INSERT OR UPDATE OF status,burned_at ON public.kq_flowers
      FOR EACH ROW WHEN(NEW.status::TEXT='burned' AND NEW.burned_at IS NOT NULL) EXECUTE FUNCTION public.kq_storage_after_verdict();
   `);
-  historical = await fixture("burned");
-  oldState = (await state(historical.flower)).state;
-  waiting = await fixture("locked");
-  oldReady = await fixture();
+  if (!livingSoil) {
+    historical = await fixture("burned");
+    oldState = (await state(historical.flower)).state;
+    waiting = await fixture("locked");
+    oldReady = await fixture();
+  }
   await db.exec(readFileSync("supabase/migrations/20261029000300_kq_curing_before_jury.sql", "utf8"));
+  // The snapshot composition uses the exact production wrapper; this fixture
+  // isolates the stock/jury transaction and doesn't carry the business mill.
+  await db.exec(`ALTER TABLE public.kq_equipment_wallets ADD COLUMN IF NOT EXISTS created_at timestamptz;
+    CREATE TABLE IF NOT EXISTS public.kq_commerce_accounts(user_id uuid, business_started_at timestamptz);
+    CREATE FUNCTION public.kq_storage_prepare_state(uuid) RETURNS void LANGUAGE plpgsql AS $$BEGIN END;$$;
+    CREATE FUNCTION public.kq_storage_snapshot(uuid,boolean) RETURNS jsonb LANGUAGE sql AS $$SELECT '{}'::jsonb$$;`);
+  await db.exec(readFileSync("supabase/migrations/20261120000100_kq_village_calendar_origin.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261208001600_kq_drying_transfer.sql", "utf8"));
+}
+
+beforeAll(async () => {
+  db = new PGlite();
+  await installStorageFixture(db);
 }, 30_000);
 afterAll(async () => { await db?.close(); });
 
@@ -117,6 +155,54 @@ describe("SQL harvest → storage → jury lifecycle", () => {
     await expect(db.query("UPDATE public.kq_flowers SET status='burned',burned_at=now() WHERE id=$1", [f.flower])).rejects.toThrow("kq_curing_required");
     const shortage = await db.query<{ units: string }>("SELECT public.kq_warehouse_pending_shortage_units($1) AS units", [f.user]);
     expect(Number(shortage.rows[0].units)).toBe(0);
+  });
+  it("leaves new manual lots at the dryer, confirms full capacity and starts affinage only once", async () => {
+    const owner = id();
+    const cycle = { dryingClimate: { version: 2 }, dryingReadyAt: "2020-01-01T10:00:00Z" };
+    const f = await fixture("available", cycle, 60, owner);
+    const existing = await fixture("available", cycle, 10, owner);
+    const second = await fixture("available", cycle, 60, owner);
+    const early = await fixture("available", { ...cycle, dryingReadyAt: "2090-01-01T10:00:00Z" }, 60, owner);
+    const move = async (flower: string, user = owner) => (await db.query<{ receipt: { flowerId: string; units: number; transferredAt: string } }>(
+      "SELECT public.rpc_kq_transfer_dried_lot($1,$2) AS receipt", [user, flower])).rows[0].receipt;
+    const pending = async () => (await db.query<{ pending: Array<{ flowerId: string; units: number }> }>(
+      "SELECT public.rpc_kq_warehouse_storage_state($1)->'dryingTransfers' AS pending", [owner])).rows[0].pending;
+    expect(await state(f.flower)).toBeUndefined();
+    expect((await pending()).map(x => x.flowerId)).toEqual(expect.arrayContaining([f.flower, second.flower, early.flower]));
+    await expect(prepare(owner, f.flower)).rejects.toThrow("kq_storage_required");
+    await expect(move(early.flower)).rejects.toThrow("drying_transfer_not_ready");
+    await expect(move(f.flower, id())).rejects.toThrow("drying_transfer_unavailable");
+    await db.query("INSERT INTO kq_storage_accounts(user_id,capacity_initialized) VALUES($1,true)", [owner]);
+    await db.query("INSERT INTO kq_storage_containers VALUES($1,'GLASS-1L',2)", [owner]);
+    await move(existing.flower);
+    const retained = await state(existing.flower);
+    const capacity = (await db.query<{ total: number; used: number; reserved: number }>(`
+      SELECT public.kq_warehouse_storage_capacity_units($1)::int AS total,
+        (SELECT sum(original_units)::int FROM public.kq_storage_lots WHERE user_id=$1) AS used,
+        public.kq_warehouse_reserved_storage_units($1)::int AS reserved`, [owner])).rows[0];
+    expect(capacity).toEqual({total:1000,used:100,reserved:500});
+    expect(capacity.total-capacity.reserved).toBe(500);
+    await expect(move(f.flower)).rejects.toThrow("drying_transfer_no_space");
+    expect(await state(f.flower)).toBeUndefined();
+    await db.query("UPDATE kq_storage_containers SET quantity=3 WHERE user_id=$1", [owner]);
+    const receipt = await move(f.flower);
+    expect(receipt).toMatchObject({ flowerId: f.flower, units: 600 });
+    const inStorage = await state(f.flower);
+    expect(inStorage.state.dryingTransfer).toEqual(receipt);
+    expect(receipt.transferredAt).toBe(inStorage.state.curingStartedAt);
+    expect(inStorage.state.capacity).toMatchObject({ totalUnits: 600, allocations: [{ storedUnits: 600, quantity: 2 }] });
+    expect(await move(f.flower)).toEqual(receipt);
+    expect(await state(f.flower)).toEqual(inStorage);
+    expect(await state(existing.flower)).toEqual(retained);
+    await expect(move(second.flower)).rejects.toThrow("drying_transfer_no_space");
+    expect(await state(second.flower)).toBeUndefined();
+    expect((await pending()).map(x => x.flowerId)).not.toContain(f.flower);
+    expect((await pending()).map(x => x.flowerId)).toContain(second.flower);
+    await expect(prepare(owner, f.flower)).rejects.toThrow("kq_curing_required");
+    const roles = (await db.query<{ name: string; allowed: boolean }>(`SELECT name,has_function_privilege(name,
+      'public.rpc_kq_transfer_dried_lot(uuid,uuid)','EXECUTE') AS allowed
+      FROM unnest(ARRAY['anon','authenticated','service_role']) name`)).rows;
+    expect(roles.map(role => role.allowed)).toEqual([false,false,true]);
   });
   it("incorporates the exact same acquired quality as TypeScript once, preserving the original harvest and six-hour clock", async () => {
     const f = await fixture();
@@ -248,3 +334,319 @@ describe("SQL harvest → storage → jury lifecycle", () => {
     expect(await stock()).toEqual({ rows: 1, units: mass });
   });
 });
+
+// One account, bed, run and flower throughout. The engine is driven with
+// explicit clock instants. SQL uses an isolated fixture, not the HTTP/auth layer.
+it("replays one new bed from empty through incident, drying, one stock transfer and the next sowing", async () => {
+  const farm = new PGlite();
+  const read = (file: string) => readFileSync(`supabase/migrations/${file}.sql`, "utf8");
+  const user = id(), run = id(), flower = id(), nextRun = id();
+  const zone = "bac";
+  try {
+    await installWarehouseCareFixture(farm, { cleaning: true, network: true });
+    const calendar = read("20261205001600_kq_culture_play_windows");
+    for (const fn of ["kq_retime_culture_deadline", "kq_game_elapsed_deadline"]) {
+      const sql = calendar.match(new RegExp(`CREATE FUNCTION public\\.${fn}\\([\\s\\S]*?\\$\\$;`))?.[0];
+      if (!sql) throw new Error(`Missing ${fn}`);
+      await farm.exec(sql);
+    }
+    await farm.exec("CREATE FUNCTION rpc_kq_game_clock_cutover() RETURNS timestamptz LANGUAGE sql STABLE AS $$SELECT now()-interval '1 day'$$");
+    for (const file of ["20261208000700_kq_medium_recipes", "20261208000400_kq_tco_workbench", "20261208000800_kq_seed_kit_recipes",
+      "20261208000900_kq_passive_olla", "20261208001100_kq_terralba_containers", "20261208001700_kq_terralba_biochar",
+      "20261209000100_kq_living_beds", "20261209000200_kq_living_bed_blends", "20261209000300_kq_bed_capacity_guidance",
+      "20261209000400_kq_jardiflo_and_retire_fabric_pots", "20261209000500_kq_require_prepared_new_living_beds"]) await farm.exec(read(file));
+    await installStorageFixture(farm, true);
+    // The test fixes the independently provisioned rack's capacity at 1 kg.
+    await farm.exec("CREATE FUNCTION public.kq_warehouse_drying_capacity_grams(jsonb) RETURNS numeric LANGUAGE sql IMMUTABLE AS 'SELECT 1000';");
+    // Install drying's real state-freezing trigger. The fixture lacks the
+    // app-facing run RPC and the commercial post-harvest quality trigger.
+    await farm.exec(read("20261208001400_kq_drying_climate").split("-- Carry the frozen quality adjustment")[0] + "COMMIT;");
+    await farm.exec(read("20261208001500_kq_drying_load"));
+
+    const plan = createKqWarehouseStarter();
+    const plot = plan.zones[0];
+    plan.optionInventory = [{ code: "SIM-SUBSTRATE-01", quantity: 1 }];
+    Object.assign(plot, { id: zone, name: "Zone 01", active: true, x: 3, y: 4, width: 1, height: 1, optionCodes: ["SIM-SUBSTRATE-01"] });
+    const profile = getKqBuddieCultivationProfile("HH2026-022", 2);
+    const warehouse = getKqWarehouseRunSnapshot(plan, 1, zone);
+    const origin = "2024-01-02T03:04:05.000Z";
+    const cycle = createKqCultureCycle({ profile, businessStartedAt: origin, plantedAt: Date.parse(origin) });
+    const initial = startKqGame(901, { warehouse, varietyCode: profile.buddieCode, startingXp: 12, cultivationProfile: profile, cultureCycle: cycle });
+    const settings = { heat: false, dehumidify: false, airflow: true };
+    await farm.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,108065)", [user]);
+    await farm.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)", [user, { ...plan, zones: [plot], postHarvestLayout: 1, serviceZones: plan.serviceZones, dryingClimate: settings }]);
+    await farm.query("INSERT INTO kq_medium_ingredient_stock VALUES($1,'TERREAUH10',125000)", [user]);
+
+    // Call the actual Next route handlers; replace only identity, limits
+    // and the Supabase transport. The two whitelisted RPCs execute in this DB.
+    bridge.session.mockResolvedValue({ customerId: user, customer: { email: "fixture@example.test" } });
+    bridge.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
+      try {
+        const result = name === "rpc_kq_medium"
+          ? await farm.query<{ data: unknown }>("SELECT rpc_kq_medium($1,$2,$3) data", [args.p_user_id, args.p_request_key, args.p_command])
+          : name === "rpc_kq_transfer_dried_lot"
+            ? await farm.query<{ data: unknown }>("SELECT rpc_kq_transfer_dried_lot($1,$2) data", [args.p_user_id, args.p_flower_id])
+            : null;
+        if (!result) throw new Error(`Unexpected fixture RPC: ${name}`);
+        return { data: result.rows[0].data, error: null };
+      } catch (error) { return { data: null, error: { message: (error as Error).message } }; }
+    });
+    const post = (path: string, body: object, account = user) => new Request(`http://localhost/api/arena/placard/${path}`, {
+      method: "POST", headers: { "content-type": "application/json", [KQ_MEDIUM_ACCOUNT]: account }, body: JSON.stringify(body),
+    });
+    const medium = async (command?: object, key = command ? id() : null) => {
+      const response = command ? await postMedium(post("warehouse/medium", { ...command, requestKey: key })) : await getMedium();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      return await response.json() as KqMediumSnapshot;
+    };
+    const sow = async (runId: string, seed: KqGameState) => (await farm.query<{ state: KqGameState }>(`INSERT INTO kq_runs
+      (id,user_id,warehouse_zone_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+      VALUES($1,$2,$3,$4,now(),75,now()) RETURNING state`, [runId, user, zone, seed])).rows[0].state;
+    const save = async (game: KqGameState, status = "active") => (await farm.query<{ state: KqGameState }>(
+      "UPDATE kq_runs SET state=$2,status=$3 WHERE id=$1 RETURNING state", [run, game, status])).rows[0].state;
+
+    await expect(sow(run, initial)).rejects.toThrow("kq_bed_unfilled");
+    const fill = { action: "bed-fill", zoneId: zone, expectedArea: 1, expectedCents: 6450 };
+    const command = id();
+    const wrongAccount = await postMedium(post("warehouse/medium", { ...fill, requestKey: command }, id()));
+    expect(wrongAccount.status).toBe(409);
+    expect((await medium()).cashCents).toBe(108065);
+    const [filled, replay] = await Promise.all([medium(fill, command), medium(fill, command)]);
+    expect(filled.cashCents).toBe(101615);
+    expect(replay.cashCents).toBe(filled.cashCents);
+    expect(replay.livingSoil!.beds.bac).toMatchObject({ volumeMl: 250000, cycles: 0 });
+    let game = await sow(run, initial);
+    await expect(sow(nextRun, initial)).rejects.toThrow("kq_bed_needs_care");
+
+    const incident = seedKqIncident(createKqIncidentState(0), { id: "fixture-incident", zoneId: zone, cause: "MITES", day: 0 });
+    const pressured = advanceKqIncidents(incident, 5, []);
+    const treated = advanceKqIncidents(queueKqIncidentIntervention(pressured, {
+      id: "fixture-response", incidentId: "fixture-incident", action: "CARE-PHYTOSEIULUS", roll: "critical",
+    }), 9, []);
+    game = await save({ ...game, incidentSimulation: treated });
+    const observed = publicKqIncidentRun(game).incidentView;
+    expect(observed!.recent).toHaveLength(1);
+    expect(observed!.impact.yieldLoss).toBeGreaterThan(0);
+
+    for (const event of cycle.events) {
+      const at = Date.parse(event.opensAt);
+      game = getKqCultureCycleBoundary(game, at)!.state;
+      assertKqCultureCycleAction(game, "roll", at);
+      const rolled = rollKqDice(game);
+      game = await save(recordKqCultureCycleAction(rolled, resolveKqStage(rolled), "resolve", at));
+    }
+    expect(game.harvestGrams).toBeUndefined();
+    const harvestAt = Date.parse(cycle.events[4].opensAt);
+    game = await save(recordKqCultureCycleAction(game, advanceKqStage(game), "advance", harvestAt));
+    expect(game.cultureCycle!.dryingClimate).toMatchObject({ version: 2, ...settings });
+    const dryingReadyAt = Date.parse(game.cultureCycle!.dryingReadyAt!);
+    expect(dryingReadyAt).toBeGreaterThan(harvestAt);
+    expect(() => assertKqCultureCycleAction(game, "roll", dryingReadyAt - 1)).toThrow("séchoir");
+    assertKqCultureCycleAction(game, "roll", dryingReadyAt);
+    const finalRoll = rollKqDice(game);
+    const withoutIncident = advanceKqStage(resolveKqStage({ ...finalRoll, incidentSimulation: undefined }));
+    game = await save(advanceKqStage(resolveKqStage(finalRoll)), "completed");
+    expect(game.harvestGrams).toBeGreaterThan(0);
+    expect(game.harvestGrams).toBeLessThan(withoutIncident.harvestGrams!);
+    const earned = createKqFlower(game);
+    await farm.query(`INSERT INTO kq_flowers(id,owner_id,run_id,variety_code,variety_name,battle_stats,status,quality)
+       VALUES($1,$2,$3,$4,$5,$6,'available',$7)`, [flower, user, run, game.varietyCode, game.varietyName, earned.stats, game.quality]);
+
+    const pending = async () => (await farm.query<{ lots: { flowerId: string }[] }>(
+      "SELECT public.rpc_kq_warehouse_storage_state($1)->'dryingTransfers' AS lots", [user])).rows[0].lots;
+    const requestMove = () => postStorage(post("storage", { action: "transfer-dried", flowerId: flower }));
+    const move = async () => {
+      const response = await requestMove();
+      expect(response.status).toBe(200);
+      return await response.json() as { flowerId: string; units: number; transferredAt: string };
+    };
+    expect(await pending()).toMatchObject([{ flowerId: flower }]);
+    await farm.query("INSERT INTO kq_storage_accounts(user_id,capacity_initialized) VALUES($1,true)", [user]);
+    const denied = await requestMove();
+    expect(denied.status).toBe(400);
+    expect(await denied.json()).toMatchObject({ error: expect.stringContaining("Il reste au Séchoir") });
+    expect(await pending()).toMatchObject([{ flowerId: flower }]);
+    await farm.query("INSERT INTO kq_storage_containers VALUES($1,'GLASS-1L',20)", [user]);
+    const [moved, same] = await Promise.all([move(), move()]);
+    expect(same).toEqual(moved);
+    expect(moved).toMatchObject({ flowerId: flower, units: Math.round(game.harvestGrams! * 10) });
+    expect(await pending()).toEqual([]);
+    const stock = await farm.query<{ lot: KqStorageLot }>("SELECT state AS lot FROM kq_storage_lots WHERE user_id=$1 AND flower_id=$2", [user, flower]);
+    expect(stock.rows).toHaveLength(1);
+    expect(stock.rows[0].lot.curingStartedAt).toBe(moved.transferredAt);
+
+    await expect(sow(nextRun, initial)).rejects.toThrow("kq_bed_needs_care");
+    const afterHarvest = await medium();
+    const bed = afterHarvest.livingSoil!.beds.bac;
+    expect(bed).toMatchObject({ cycles: 1, reserve: 2, careDue: true, volumeMl: 250000 });
+    const maintained = await medium({ action: "bed-tidy", zoneId: zone, expectedRevision: bed.revision, cover: true });
+    expect(maintained.cashCents).toBe(filled.cashCents);
+    expect(maintained.inventory.TERREAUH10).toBe(filled.inventory.TERREAUH10);
+    expect((await sow(nextRun, initial)).varietyCode).toBe(initial.varietyCode);
+    expect((await medium()).livingSoil!.beds.bac).toMatchObject({ cycles: 1, reserve: 2, careDue: false, volumeMl: 250000 });
+    if (process.env.KQ_REHEARSAL_REPORT === "1") {
+      process.stdout.write(JSON.stringify({ cashCents: filled.cashCents, volumeMl: bed.volumeMl, harvestGrams: game.harvestGrams,
+        sameFinalDiceWithoutIncidentGrams: withoutIncident.harvestGrams, incidentLossPercent: observed!.impact.yieldLoss,
+        dryingMinutes: (dryingReadyAt - harvestAt) / 60000, storedUnits: moved.units, cycles: 1, reseeded: true }) + "\n");
+    }
+  } finally {
+    bridge.session.mockReset();
+    bridge.rpc.mockReset();
+    await farm.close();
+  }
+}, 30_000);
+
+it("queues newly completed campaign members independently without moving old lots or bypassing the shared room", async () => {
+  const owner = id(), campaign = id(), first = id(), second = id();
+  const earlyFlower = id(), lateFlower = id();
+  // This bench uses the actual migration functions and the existing storage
+  // allocator. The fixture fixes the installed sizes and baseline quality.
+  await db.exec(`ALTER TABLE public.kq_runs ADD COLUMN campaign_id uuid;
+    CREATE TABLE public.kq_staff_accounts(user_id uuid PRIMARY KEY,state jsonb);
+    CREATE TABLE public.kq_player_equipment(user_id uuid,equipment_code text,level integer);
+    CREATE FUNCTION public.kq_warehouse_drying_capacity_grams(jsonb) RETURNS numeric LANGUAGE sql IMMUTABLE AS 'SELECT 1000';
+    CREATE FUNCTION public.rpc_kq_game_clock_cutover() RETURNS timestamptz LANGUAGE sql STABLE AS $$SELECT now()-interval '1 day'$$;
+    CREATE FUNCTION public.kq_processing_machine_before_production(uuid,text[]) RETURNS timestamp with time zone LANGUAGE sql AS $$SELECT now()$$;
+    CREATE FUNCTION public.kq_warehouse_stock_units(uuid) RETURNS numeric LANGUAGE sql AS $$SELECT 0::numeric$$;
+    CREATE FUNCTION public.kq_warehouse_postharvest_profile(jsonb,jsonb DEFAULT NULL) RETURNS jsonb
+      LANGUAGE sql AS $$SELECT '{"dryingQualityBonus":0,"storageQualityBonus":0,"containerQualityBonus":0,"climateQualityBonus":0,"aromaRateFactor":60,"chemistryRateFactor":60,"curingBonusWeightedMs":0}'::jsonb$$;
+    CREATE FUNCTION public.kq_warehouse_postharvest_profile_v1(jsonb) RETURNS jsonb
+      LANGUAGE sql AS $$SELECT public.kq_warehouse_postharvest_profile($1)$$;
+    `);
+  const gameClock = "20261205001600_kq_culture_play_windows";
+  for (const fn of ["kq_retime_culture_deadline", "kq_game_elapsed_deadline"])
+    await db.exec(definition(gameClock, fn));
+  await db.exec(definition("20261013000100_kq_zone_cultures", "kq_zone_reserved_harvest"));
+  await db.exec("ALTER FUNCTION public.kq_warehouse_reserved_storage_units(uuid,uuid) RENAME TO kq_warehouse_reserved_storage_before_production;");
+  for (const fn of ["kq_staff_production_reservation", "kq_staff_production_run_guard", "kq_staff_production_facility"])
+    await db.exec(definition("20261110000100_kq_staff_production", fn).replace("public.kq_processing_machine_available(p_user,", "public.kq_processing_machine_before_production(p_user,"));
+  await db.exec("ALTER FUNCTION public.kq_staff_production_facility(uuid) RENAME TO kq_staff_production_facility_before_equipment;");
+  await db.exec(definition("20261110000100_kq_staff_production", "kq_warehouse_reserved_storage_units"));
+  await db.exec(definition("20261018000700_kq_postharvest_quality_tiers", "kq_storage_postharvest_lot"));
+  const dryClimate = readFileSync("supabase/migrations/20261208001400_kq_drying_climate.sql", "utf8");
+  await db.exec(dryClimate.split("-- Carry the frozen quality adjustment")[0] + "COMMIT;");
+  const qualityPatch = dryClimate.slice(dryClimate.indexOf(" body:=pg_get_functiondef('public.kq_storage_postharvest_lot()'"), dryClimate.indexOf("REVOKE ALL ON FUNCTION"));
+  await db.exec("DO $migration$ DECLARE body text; anchor text; BEGIN " + qualityPatch);
+  await db.exec("CREATE TRIGGER kq_storage_postharvest_lot BEFORE INSERT OR UPDATE OF state ON public.kq_storage_lots FOR EACH ROW EXECUTE FUNCTION public.kq_storage_postharvest_lot();");
+  await db.exec(readFileSync("supabase/migrations/20261208001500_kq_drying_load.sql", "utf8"));
+  const historicalBefore = await state(historical.flower);
+  await db.exec(readFileSync("supabase/migrations/20261209000600_kq_shared_postharvest_routes.sql", "utf8"));
+  expect(await state(historical.flower)).toEqual(historicalBefore);
+
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)", [owner, { floor: {}, postHarvestLayout: 1,
+    serviceZones: [{ kind: "drying" }], dryingClimate: { heat: false, dehumidify: false, airflow: true } }]);
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,10000)", [owner]);
+  await db.exec("CREATE SCHEMA IF NOT EXISTS auth; CREATE TABLE IF NOT EXISTS auth.users(id UUID PRIMARY KEY);");
+  await db.query("INSERT INTO auth.users VALUES($1)", [owner]);
+  const complete = async (run: string, flower: string, grams: number) => {
+    const base = { phase: "resolved", stageIndex: 5, campaign: { id: campaign }, warehouse: { estimatedHarvestGrams: grams, sourceState: {} } };
+    await db.query("INSERT INTO kq_runs(id,user_id,campaign_id,state,status) VALUES($1,$2,$3,$4,'active')", [run, owner, campaign, base]);
+    const frozen = (await db.query<{ state: { campaignDrying: { climate: { load: { estimatedDryGrams: number }; baseMinutes: number }; harvestedAt: string; readyAt: string } } }>(
+      "UPDATE kq_runs SET state=$2,status='completed',completed_at=now() WHERE id=$1 RETURNING state",
+      [run, { ...base, phase: "complete", harvestGrams: grams }])).rows[0].state.campaignDrying;
+    await db.query("INSERT INTO kq_flowers(id,owner_id,run_id,variety_code,variety_name,battle_stats,status) VALUES($1,$2,$3,'KQ','Campagne',$4,'available')",
+      [flower, owner, run, stats]);
+    return frozen;
+  };
+  // Keep the actual shared-queue effect and jury gate; advance only fixture clocks.
+  const sharedTrim = "20261108000100_kq_shared_trim";
+  const sharedTrimSql = readFileSync(`supabase/migrations/${sharedTrim}.sql`, "utf8");
+  await db.exec(sharedTrimSql.slice(sharedTrimSql.indexOf("ALTER TABLE public.kq_staff_trim_lots"), sharedTrimSql.indexOf("CREATE OR REPLACE FUNCTION")));
+  await db.exec(definition(sharedTrim, "kq_staff_apply_trim"));
+  await db.exec(definition(sharedTrim, "kq_staff_trim_after_harvest"));
+  const trimGuard = readFileSync("supabase/migrations/20261107000200_kq_staff_trim.sql", "utf8");
+  const trimPatch = trimGuard.slice(trimGuard.indexOf("CREATE FUNCTION pg_temp.kq_staff_trim_patch"), trimGuard.indexOf("SELECT pg_temp.kq_staff_trim_patch"));
+  await db.exec(trimPatch.replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION"));
+  await db.exec(trimGuard.slice(trimGuard.indexOf("SELECT pg_temp.kq_staff_trim_patch('public.kq_storage_prepare_jury"), trimGuard.indexOf("CREATE OR REPLACE FUNCTION public.rpc_kq_jury_readiness")));
+  const small = await complete(first, earlyFlower, 60), large = await complete(second, lateFlower, 850);
+  expect(small.climate).toMatchObject({ load: { estimatedDryGrams: 60 }, baseMinutes: 360 });
+  expect(large.climate).toMatchObject({ load: { estimatedDryGrams: 850 }, baseMinutes: 450 });
+  await db.query("UPDATE kq_warehouse_layouts SET state=jsonb_set(state,'{dryingClimate,heat}','true') WHERE user_id=$1", [owner]);
+  await db.query("UPDATE kq_runs SET state=state-'campaignDrying' WHERE id=$1", [first]);
+  expect((await db.query("SELECT state->'campaignDrying' AS drying FROM kq_runs WHERE id=$1", [first])).rows[0]).toEqual({ drying: small });
+  const queued = async () => (await db.query<{ pending: { flowerId: string; units: number; source: string }[] }>("SELECT public.kq_drying_pending_transfers($1) AS pending", [owner])).rows[0].pending;
+  const occupied = async () => (await db.query<{ grams: number }>("SELECT public.kq_staff_shared_drying_grams($1)::int AS grams", [owner])).rows[0].grams;
+  expect(await queued()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ flowerId: earlyFlower, units: 600, source: "campaign" }),
+    expect.objectContaining({ flowerId: lateFlower, units: 8500, source: "campaign" }),
+  ]));
+  expect(await state(earlyFlower)).toBeUndefined();
+  expect(await occupied()).toBe(910);
+  const moveCampaign = async () => (await db.query<{ receipt: { flowerId: string; units: number; transferredAt: string } }>("SELECT rpc_kq_transfer_dried_lot($1,$2) AS receipt", [owner, earlyFlower])).rows[0].receipt;
+  await expect(moveCampaign()).rejects.toThrow("drying_transfer_not_ready");
+  // Move only the first member's persisted deadline in the fixture, standing
+  // in for the passage of time without bypassing the transfer guard itself.
+  await db.exec("ALTER TABLE kq_runs DISABLE TRIGGER kq_freeze_campaign_drying;");
+  await db.query("UPDATE kq_runs SET state=jsonb_set(state,'{campaignDrying,readyAt}',to_jsonb(now()-interval '1 minute')) WHERE id=$1", [first]);
+  await db.exec("ALTER TABLE kq_runs ENABLE TRIGGER kq_freeze_campaign_drying;");
+  await db.query("INSERT INTO kq_storage_accounts(user_id,capacity_initialized) VALUES($1,true)", [owner]);
+  await db.query("INSERT INTO kq_storage_containers VALUES($1,'GLASS-1L',1)", [owner]);
+  await expect(moveCampaign()).rejects.toThrow("drying_transfer_no_space");
+  await db.query("UPDATE kq_storage_containers SET quantity=2 WHERE user_id=$1", [owner]);
+  const receipt = await moveCampaign();
+  expect(receipt).toMatchObject({ flowerId: earlyFlower, units: 600 });
+  const result = await state(earlyFlower);
+  expect(result.state.postHarvest?.dryingQualityBonus).toBe(.15);
+  expect(Date.parse(result.state.harvestedAt)).toBe(Date.parse(small.harvestedAt));
+  expect(await moveCampaign()).toEqual(receipt);
+  expect(await state(earlyFlower)).toEqual(result);
+  expect(await state(lateFlower)).toBeUndefined();
+  expect(await occupied()).toBe(850);
+  expect((await db.query<{ grams: number }>("SELECT (public.kq_staff_production_facility_before_equipment($1)->>'reservedDryingGrams')::numeric::int AS grams", [owner])).rows[0].grams).toBe(850);
+
+  await db.query("INSERT INTO kq_staff_accounts VALUES($1,$2)", [owner, { production: {
+    facility: { dryingCapacityGrams: 80, storageCapacityGrams: 15, zoneId: "staff" }, settings: { enabled: true },
+  } }]);
+  await expect(db.query("UPDATE kq_warehouse_layouts SET state=jsonb_set(state,'{dryingClimate,heat}','false') WHERE user_id=$1", [owner]))
+    .rejects.toThrow("staff_production_occupied");
+  await db.exec("CREATE TRIGGER aaa_staff_production_run_guard BEFORE INSERT OR UPDATE OF status ON public.kq_runs FOR EACH ROW EXECUTE FUNCTION public.kq_staff_production_run_guard();");
+  await expect(db.query("INSERT INTO kq_runs(id,user_id,warehouse_zone_id,state,status) VALUES($1,$2,'another',$3,'active')", [id(), owner, { warehouse: { estimatedHarvestGrams: 71 } }]))
+    .rejects.toThrow("staff_production_capacity");
+  const moveSecondMember = () => db.query<{ receipt: { flowerId: string; units: number; transferredAt: string } }>(
+    "SELECT rpc_kq_transfer_dried_lot($1,$2) AS receipt", [owner, lateFlower]).then(result => result.rows[0].receipt);
+  await expect(moveSecondMember()).rejects.toThrow("drying_transfer_not_ready");
+  await db.exec("ALTER TABLE kq_runs DISABLE TRIGGER kq_freeze_campaign_drying;");
+  await db.query("UPDATE kq_runs SET state=jsonb_set(state,'{campaignDrying,readyAt}',to_jsonb(now()-interval '1 minute')) WHERE id=$1", [second]);
+  await db.exec("ALTER TABLE kq_runs ENABLE TRIGGER kq_freeze_campaign_drying;");
+  await db.query("UPDATE kq_storage_containers SET quantity=19 WHERE user_id=$1", [owner]);
+  await expect(moveSecondMember()).rejects.toThrow("drying_transfer_no_space");
+  await db.query("UPDATE kq_storage_containers SET quantity=20 WHERE user_id=$1", [owner]);
+  const secondReceipt = await moveSecondMember();
+  expect(secondReceipt).toMatchObject({ flowerId: lateFlower, units: 8500 });
+  expect(await moveSecondMember()).toEqual(secondReceipt);
+  expect(await state(earlyFlower)).toEqual(result);
+  expect((await state(lateFlower)).state.curingStartedAt).toBe(secondReceipt.transferredAt);
+  expect(await queued()).toEqual([]);
+  expect(await occupied()).toBe(0);
+  expect((await db.query("SELECT COUNT(*)::int AS count FROM kq_storage_lots WHERE user_id=$1", [owner])).rows[0]).toEqual({ count: 2 });
+
+  const finishSomeTrim = (flowerId: string, work: number) => db.query(
+    "SELECT public.kq_staff_apply_trim($1,$2,'{}')", [owner, { flowerId, work, qualityDelta: 1, mode: "manual", unit: "g" }]);
+  const trimGrams = async (flowerId: string) => (await db.query<{ completed: number }>(
+    "SELECT completed_grams::float8 AS completed FROM public.kq_staff_trim_lots WHERE flower_id=$1", [flowerId])).rows[0].completed;
+  const setCuringElapsed = (flowerId: string) => db.query(
+    "UPDATE public.kq_storage_lots SET state=jsonb_set(state,'{readyAt}',to_jsonb(now()-interval '1 minute')) WHERE flower_id=$1", [flowerId]);
+  // One finishes trim first; the other finishes affinage first.
+  await finishSomeTrim(earlyFlower, 60);
+  await expect(prepare(owner, earlyFlower)).rejects.toThrow("kq_curing_required");
+  expect(await trimGrams(lateFlower)).toBe(0);
+  await setCuringElapsed(lateFlower);
+  await expect(prepare(owner, lateFlower)).rejects.toThrow("staff_trim_required");
+  await finishSomeTrim(lateFlower, 50);
+  await expect(prepare(owner, lateFlower)).rejects.toThrow("staff_trim_required");
+  expect(await trimGrams(earlyFlower)).toBe(60);
+  await setCuringElapsed(earlyFlower);
+  const earlyEvidence = await prepare(owner, earlyFlower);
+  expect(earlyEvidence.battleStats.appearance).toBeGreaterThan(0);
+  await expect(prepare(id(), earlyFlower)).rejects.toThrow();
+  await finishSomeTrim(lateFlower, 800);
+  expect(await trimGrams(lateFlower)).toBe(850);
+  expect((await prepare(owner, lateFlower)).battleStats.appearance).toBeGreaterThan(0);
+  expect(await prepare(owner, earlyFlower)).toEqual(earlyEvidence);
+  expect((await state(earlyFlower)).state.dryingTransfer).toEqual(receipt);
+  expect((await state(lateFlower)).state.dryingTransfer).toEqual(secondReceipt);
+  expect((await db.query("SELECT sum(original_units)::int AS units FROM kq_storage_lots WHERE user_id=$1", [owner])).rows[0]).toEqual({ units: 9100 });
+
+
+}, 30_000);

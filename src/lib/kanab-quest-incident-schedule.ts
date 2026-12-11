@@ -14,6 +14,8 @@ export const KQ_LIVE_INCIDENT_CAUSES: readonly KqIncidentCause[] = [
 // SALTS and VIRUS remain historic/pure fixtures until dialled rinse and
 // shared-tool traffic are explicit actions in the living simulation.
 
+const soilCandidates: readonly KqIncidentCause[] = [...KQ_LIVE_INCIDENT_CAUSES, "SCIARIDS"];
+
 export type KqLiveIncidentRun = { id: string; updatedAt: string; plantedDay: number; state: KqGameState; simulation: KqIncidentState };
 type SceneZone = NonNullable<ReturnType<typeof getKqLivingIncidentZone>>;
 export function kqIncidentNear(a: SceneZone, b: SceneZone) {
@@ -72,7 +74,7 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
       const draw = r.simulation.seedKey;
       if (!zone || draw === undefined || age !== 2 + draw % 4 || draw % 5 === 0) continue;
       if (combined.incidents.some(i => i.zoneId === zone.id && i.pressure > 0)) continue;
-      const candidates = r.simulation.extendedSchedule ? KQ_LIVE_INCIDENT_CAUSES : legacyCandidates;
+      const candidates = r.simulation.soilSchedule ? soilCandidates : r.simulation.extendedSchedule ? KQ_LIVE_INCIDENT_CAUSES : legacyCandidates;
       const cause = candidates[Math.floor(draw / 7) % candidates.length];
       const id = r.id + "-" + next;
       if (r.simulation.extendedSchedule && isKqIncidentTransmissible(cause)) {
@@ -92,6 +94,7 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
     return { id: r.id, updatedAt: r.updatedAt, simulation: { ...settled,
       ...(sectorReceipts.length ? { unfocusedInterventions: sectorReceipts } : {}),
       ...(r.simulation.seedKey !== undefined ? { seedKey: r.simulation.seedKey } : {}),
+      ...(r.simulation.soilSchedule ? { soilSchedule: true as const } : {}),
       ...(r.simulation.extendedSchedule ? { extendedSchedule: true as const } : {}),
       ...(day - r.simulation.day > 1 ? { recapFrom: r.simulation.day } : {}), incidents,
       interventions: combined.interventions.filter(i => ids.has(i.incidentId)) } };

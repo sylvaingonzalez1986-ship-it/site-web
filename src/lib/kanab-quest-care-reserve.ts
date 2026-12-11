@@ -13,6 +13,7 @@ export type KqCareReserveSnapshot = {
   pricingUnits?: number;
   legacyInventory?: Record<string, number>;
   areaInventory?: Record<string, number>;
+  deliveries?: Record<string, string>;
   zoneQuantities?: Record<string, Record<string, number>>;
 };
 
@@ -133,12 +134,17 @@ const isAmount = (value: unknown): value is number =>
 export function parseKqCareReserveSnapshot(value: unknown): KqCareReserveSnapshot | null {
   if (!isRecord(value) || !isAmount(value.cashCents) || !Array.isArray(value.inventory) || !Array.isArray(value.catalog)) return null;
   const inventory: Record<string, number> = {};
+  const deliveries: Record<string, string> = {};
   const zoneQuantities: Record<string, Record<string, number>> = {};
   const legacyInventory: Record<string, number> = {}, areaInventory: Record<string, number> = {};
   for (const item of value.inventory) {
     if (!isRecord(item) || typeof item.productCode !== "string" || !getKqCareProduct(item.productCode)
       || !isAmount(item.quantity) || Object.hasOwn(inventory, item.productCode)) return null;
     inventory[item.productCode] = item.quantity;
+    if (item.deliveryAt !== undefined) {
+      if (typeof item.deliveryAt !== "string" || !Number.isFinite(Date.parse(item.deliveryAt))) return null;
+      deliveries[item.productCode] = item.deliveryAt;
+    }
     if (item.zoneQuantities !== undefined) {
       if (!isRecord(item.zoneQuantities) || !Object.entries(item.zoneQuantities).every(([id, quantity]) =>
         id.length > 0 && id.length <= 128 && isAmount(quantity) && quantity <= (item.quantity as number))) return null;
@@ -160,6 +166,7 @@ export function parseKqCareReserveSnapshot(value: unknown): KqCareReserveSnapsho
   if (value.pricingUnits !== undefined && (!isAmount(value.pricingUnits) || value.pricingUnits <= 0)) return null;
   if (value.basicCarePriceCents !== undefined && !isAmount(value.basicCarePriceCents)) return null;
   return { cashCents: value.cashCents, inventory, prices,
+    ...(Object.keys(deliveries).length ? { deliveries } : {}),
     ...(Object.keys(zoneQuantities).length ? { zoneQuantities } : {}),
     ...(value.basicCarePriceCents !== undefined ? { basicCarePriceCents: value.basicCarePriceCents as number } : {}),
     ...(value.areaM2 !== undefined ? { areaM2: value.areaM2 as number | null } : {}),

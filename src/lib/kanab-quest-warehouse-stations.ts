@@ -18,7 +18,7 @@ export type KqWarehouseStationPlacement = Cell & {
 };
 export type KqWarehouseStationZoneCoverage = { waterAreaM2: number; hygieneAreaM2: number };
 export type KqWarehouseStationService = Record<string, KqWarehouseStationZoneCoverage>;
-type StationPlan = Pick<KqWarehouseState, "zones" | "serviceZones" | "partitions" | "airPlacements" | "stationPlacements">;
+type StationPlan = Pick<KqWarehouseState, "zones" | "serviceZones" | "postHarvestLayout" | "partitions" | "airPlacements" | "stationPlacements">;
 const distance = (a: Cell, b: Cell) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 export const isKqWarehouseStationCode = (code: string): code is KqWarehouseStationCode => Object.hasOwn(KQ_WAREHOUSE_STATIONS, code);
@@ -66,7 +66,7 @@ export function validateKqWarehouseStationPlacements(value: unknown, dimensions:
     const key = `${item.x},${item.y}`;
     if (zoneIds.has(item.id) || ids.has(item.id)) errors.add("Chaque poste commun doit avoir un identifiant unique.");
     ids.add(item.id);
-    if (cells.has(key) || [...plan.zones, ...(plan.serviceZones ?? [])].some(zone =>
+    if (cells.has(key) || [...plan.zones, ...(plan.postHarvestLayout === 1 ? [] : plan.serviceZones ?? [])].some(zone =>
       item.x >= zone.x && item.x < zone.x + zone.width && item.y >= zone.y && item.y < zone.y + zone.height)
       || plan.airPlacements?.some(air => !air.mount && air.x === item.x && air.y === item.y)
       || plan.partitions?.some(wall => isKqWarehousePartitionCell(item, wall))) {

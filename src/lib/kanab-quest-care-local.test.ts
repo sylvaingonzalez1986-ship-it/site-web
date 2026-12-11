@@ -191,7 +191,7 @@ describe("local care transactions", () => {
     expect(next.startedAt).toBe("2026-10-10T13:00:00.000Z");
     expect(loadKqLocalCare(storage).cashCents).toBe(KQ_STARTING_CASH_CENTS - 2 * KQ_BASIC_CARE_PRICE_CENTS);
   });
-  it.each(KQ_CARE_PRODUCTS.filter(product => product.kind === "pbi"))("buys and consumes exactly one $name charge, even after a retry", async product => {
+  it.each(KQ_CARE_PRODUCTS.filter(product => product.kind === "pbi" && product.code !== "CARE-STRATIOLAELAPS"))("buys and consumes exactly one $name charge, even after a retry", async product => {
     const storage = memory();
     buyKqLocalCare(storage, product.code);
     buyKqLocalCare(storage, product.code);
@@ -203,6 +203,15 @@ describe("local care transactions", () => {
     expect(() => applyKqLocalCare(storage, applied, product.code)).toThrow();
     expect(loadKqLocalCare(storage).areaInventory?.[product.code]).toBe(1);
     expect(applied.care!.applications).toHaveLength(1);
+  });
+  it("keeps the sciarid auxiliary in stock when used outside the live bed follow-up", () => {
+    const storage = memory();
+    buyKqLocalCare(storage, "CARE-STRATIOLAELAPS");
+    const wallet = loadKqLocalCare(storage);
+    const game = startKqGame(31);
+    game.care!.problems = [problem("SCIARIDES")];
+    expect(() => applyKqLocalCare(storage, game, "CARE-STRATIOLAELAPS")).toThrow("Auxiliaire réservé au suivi vivant du bac.");
+    expect(loadKqLocalCare(storage)).toEqual(wallet);
   });
   it.each(["late", "heat"])("preserves stock, wallet and saved game when the auxiliary is refused for %s", reason => {
     const storage = memory();

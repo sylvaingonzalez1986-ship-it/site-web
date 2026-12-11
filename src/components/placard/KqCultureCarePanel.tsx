@@ -15,7 +15,7 @@ import { getKqCareActionAvailability, getKqCareAvailabilityScope, getKqCareSecto
 import { getKqStageDisplayName, hasKqFirstCultureRescue, KQ_STAGES, type KqGameState } from "@/lib/kanab-quest-game";
 import { KqCareShop } from "./KqCareShop";
 import { KqCareFieldGuide } from "./KqCareFieldGuide";
-import { KqLivingIncidentPanel } from "./KqLivingIncidentPanel";
+import { KqLivingIncidentPanel, type KqCareObservationContext } from "./KqLivingIncidentPanel";
 import { KqCareConfirmation } from "./KqCareConfirmation";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { KqCannabinoidReport } from "./KqCannabinoidReport";
@@ -41,6 +41,7 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
   const [expanded, setExpanded] = useState(carousel || followup || initiallyExpanded);
   const [careSection, setCareSection] = useState<CareSection>("overview");
   const [shopOpen, setShopOpen] = useState(false);
+  const [observationContext, setObservationContext] = useState<(KqCareObservationContext & { scope: string }) | null>(null);
   const [shopVisited, setShopVisited] = useState(false);
   const [basicConfirmation, setBasicConfirmation] = useState<{ scope: string; cents: number } | null>(null);
   const [feedback, setFeedback] = useState<{ turn: string; text: string; productCode?: string } | null>(null);
@@ -58,6 +59,8 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
   const balanceGeneration = useRef(0);
   const contentId = useId();
   const reserveId = useId();
+  const selectedObservation = observationContext?.scope === availabilityScope
+    && state.incidentView?.observations.some(entry => entry.id === observationContext.id && entry.stage !== "controlled") ? observationContext : null;
   const basicCareDescriptionId = useId();
   const basicCareChoiceId = useId();
   const basicCareStage = state.stageIndex + Number(state.phase === "resolved");
@@ -246,7 +249,8 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
         </div>}
         {liveView ? <KqLivingIncidentPanel key={`${runId}:${state.startedAt}`} view={liveView} canAct={!completed && !postHarvest && !dead && !!runId}
           labelZone={currentZone ?? state.varietyName} labelSector={sector => getKqCareSectorLabel(state, sector)}
-          busy={busyNow || !!disabled} onProducts={() => {
+          busy={busyNow || !!disabled} onProducts={context => {
+            setObservationContext({ ...context, scope: availabilityScope });
             if (carousel) setCareSection("intervention");
             const details = document.getElementById(`${contentId}-intervention`);
             if (details instanceof HTMLDetailsElement) details.open = true;
@@ -313,7 +317,15 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
         {!completed && !dead ? <div className={styles.careActions}>
           {notice && (!shopOpen || !feedback?.productCode) ? <p role="status" className={styles.notice} data-care-feedback>{notice}</p> : null}
           <button className={styles.reserveToggle} id={`${reserveId}-toggle`} type="button" aria-expanded={shopOpen} aria-controls={reserveId} onClick={() => { if (!busy.current.care && !busy.current.shop) { setShopVisited(true); setShopOpen(!shopOpen); } }} disabled={busyNow} data-care-reserve-toggle><PackageOpen size={24} aria-hidden="true" /><span><b>Produits de soin <KqActionBadge count={actions?.products} label={actions?.products === 1 ? "produit utilisable" : "produits utilisables"} /></b><small>{shopOpen ? "Replier les produits" : "Choisir un produit et consulter ma réserve"}</small></span><ChevronDown size={18} aria-hidden="true" /></button>
-          <div id={reserveId} hidden={!shopOpen}>{shopVisited ? <div className={styles.reserve}><KqCareShop blindDiagnosis={investigation || livingDiagnosis} request={request} storage={storage} state={state} runId={runId} reserveState={{ snapshot: balance, loading: balanceLoading, error: balanceError, recovering: !!receipt.current || shopRecovery, refresh: refreshBalance }} applicationNotice={notice && feedback?.productCode ? { code: feedback.productCode, text: notice } : undefined} onRecoveryChange={setShopRecovery} disabled={disabled || pending} onApply={apply} onChooseSector={onChooseCareSector && ((code, eligible) => onChooseCareSector(code, eligible, target => apply(code, target)))} onBusyChange={setShopBusy} /></div> : null}</div>
+          <div id={reserveId} hidden={!shopOpen}>{shopVisited ? <div className={styles.reserve}>{selectedObservation && <aside aria-label="Observation retenue" data-care-observation-context>
+            <p><strong>{state.varietyName} · {selectedObservation.target}</strong>{selectedObservation.sign && <> · {selectedObservation.sign}</>}</p>
+            {selectedObservation.hypothesis && <p>Ta piste, à confirmer : {selectedObservation.hypothesis}</p>}
+            <button type="button" className={styles.basicCare} disabled={busyNow} onClick={() => {
+              if (carousel) setCareSection("overview");
+              setShopOpen(false);
+              requestAnimationFrame(() => document.getElementById(selectedObservation.focusId)?.focus());
+            }}>Revenir à l’observation</button>
+          </aside>}<KqCareShop blindDiagnosis={investigation || livingDiagnosis} request={request} storage={storage} state={state} runId={runId} reserveState={{ snapshot: balance, loading: balanceLoading, error: balanceError, recovering: !!receipt.current || shopRecovery, refresh: refreshBalance }} applicationNotice={notice && feedback?.productCode ? { code: feedback.productCode, text: notice } : undefined} onRecoveryChange={setShopRecovery} disabled={disabled || pending} onApply={apply} onChooseSector={onChooseCareSector && ((code, eligible) => onChooseCareSector(code, eligible, target => apply(code, target)))} onBusyChange={setShopBusy} /></div> : null}</div>
           <div className={styles.basicCareSection} data-care-basic-section>
             {showHealthyCareChoice ? <p id={basicCareChoiceId} className={styles.careChoice} data-care-choice><Leaf size={18} aria-hidden="true" /><span><strong>Tu peux continuer sans entretien.</strong> Santé {care.vitality}/100, aucun problème actif. Tu gardes les {formatCash(basicPrice!)} de cet entretien.</span></p> : null}
             <div className={styles.actions}>

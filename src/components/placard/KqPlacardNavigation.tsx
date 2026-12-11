@@ -37,7 +37,7 @@ const activityGroups = [
 const mobileKeys = ["hub", "game", "harvests", "market"] as const;
 const arenaHref = "/arene";
 
-export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false, onOpenWorkshop }: {
+export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false, onOpenWorkshop, onOpenPostHarvest }: {
   active: PlacardNavKey;
   locationLabel?: string;
   onNavigate: (key: PlacardNavKey) => void;
@@ -49,6 +49,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   contextAction?: ReactNode;
   keepArenaInMenu?: boolean;
   onOpenWorkshop?: () => void;
+  onOpenPostHarvest?: (room: "drying" | "storage") => void;
 }) {
   const router = useRouter();
   const drawerId = useId();
@@ -108,7 +109,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   function destination(key: DestinationKey, quick = false) {
     const item = destinations[key];
     const reason = unavailable?.[key];
-    const current = currentKey === key && !(key === "workshop" && onOpenWorkshop && atelierActive);
+    const current = currentKey === key && !(key === "workshop" && ((onOpenWorkshop && atelierActive) || locationLabel === "Le Séchoir" || locationLabel === "Le Stockage"));
     return <button type="button" key={key} className={styles.navDestination} data-placard-nav={key}
       aria-current={current ? "page" : undefined} disabled={!!reason} title={reason}
       aria-label={reason ? `${item.label} · ${reason}` : undefined} data-placard-unavailable={reason ? true : undefined}
@@ -133,6 +134,16 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
           <KqPrintedArt kind="help-workshop" variant="menu" className={styles.navArt} /><span className={styles.navLabel}>Atelier</span>
           {atelierActive && <Check className={styles.navState} size={14} strokeWidth={3} aria-hidden="true" />}
         </button> : null}
+        {group.keys.some(key => key === "workshop") && onOpenPostHarvest && (["drying", "storage"] as const).map(room => {
+          const label = room === "drying" ? "Le Séchoir" : "Le Stockage";
+          const current = locationLabel === label;
+          const enter = () => onOpenPostHarvest(room);
+          return <button key={room} type="button" className={styles.navDestination} data-placard-nav-postharvest={room}
+            aria-current={current ? "page" : undefined} onClick={() => { if (open) history.navigate(enter); else enter(); }}>
+            <KqPrintedArt kind={room === "drying" ? "harvest" : "warehouse"} variant="menu" className={styles.navArt} /><span className={styles.navLabel}>{label}</span>
+            {current && <Check className={styles.navState} size={14} strokeWidth={3} aria-hidden="true" />}
+          </button>;
+        })}
       </div>)}
     </nav>
     {unavailable && [...new Set(Object.values(unavailable))].map(reason => <p key={reason} className={styles.availabilityNote}><LockKeyhole size={13} aria-hidden="true" />{reason}</p>)}

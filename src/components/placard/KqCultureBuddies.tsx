@@ -48,7 +48,7 @@ type Status = "idle" | "saving" | "uncertain" | "conflict";
 
 function getPreparationRun(activeRuns: readonly KqRemoteActiveRun[], zoneId: string): (KqClientRunSelection & { runId: string }) | undefined {
   for (const run of activeRuns) {
-    if (run.state.phase === "complete") continue;
+    if (run.state.phase === "complete" || run.state.bedReleasedForDrying) continue;
     const campaign = run.state.campaign;
     if (campaign) {
       const member = campaign.members.find(item => item.zoneId === zoneId);
@@ -62,7 +62,7 @@ function getPreparationRun(activeRuns: readonly KqRemoteActiveRun[], zoneId: str
 
 function isPreparationZoneOccupied(snapshot: KqBuddieAssignmentSnapshot | null, activeRuns: readonly KqRemoteActiveRun[], zoneId: string) {
   return Boolean(snapshot?.legacyActiveRun || snapshot?.activeRun && !snapshot.activeRuns?.length
-    || snapshot?.activeRuns?.some(run => !run.zoneId || run.zoneId === zoneId) || getPreparationRun(activeRuns, zoneId));
+    || snapshot?.activeRuns?.some(run => !run.bedReleasedForDrying && (!run.zoneId || run.zoneId === zoneId)) || getPreparationRun(activeRuns, zoneId));
 }
 
 function getFreePreparationZones(snapshot: KqBuddieAssignmentSnapshot | null, activeRuns: readonly KqRemoteActiveRun[]) {

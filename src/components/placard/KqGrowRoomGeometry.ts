@@ -7,7 +7,7 @@ export type Point3 = [
   number
 ];
 export type Metal = "steel" | "wood" | "plastic" | "soil" | "leaf" | "flower" | "stone" | "glass" | "light" | "shadow" | "wall" | "floor" | "net" | "jar" | "wash";
-type Shape = "box" | "tube" | "pot" | "drum" | "ring" | "disk" | "oval" | "fan" | "crown" | "cola" | "sleeve" | "rotor";
+type Shape = "miter-rail" | "box" | "tube" | "pot" | "drum" | "ring" | "disk" | "oval" | "fan" | "crown" | "cola" | "sleeve" | "rotor";
 const up = new THREE.Vector3(0, 1, 0);
 const identity = new THREE.Quaternion();
 export function randomFrom(seed: number) {
@@ -138,6 +138,14 @@ function texture(kind: "wood" | "wall" | "floor" | "shadow" | "net" | "wash") {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
+// Unit rail with matching 45° corner joints, laid flat on the XZ plane.
+function miterRail() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-.5, 0); shape.lineTo(.5, 0);
+  shape.lineTo(.412, .088); shape.lineTo(-.412, .088); shape.closePath();
+  return new THREE.ExtrudeGeometry(shape, { depth: .035, bevelEnabled: false }).rotateX(Math.PI / 2);
+}
+
 export function createRoomResources() {
   const floor = texture("floor"), timber = texture("wood"), plaster = texture("wall"), contact = texture("shadow"), net = texture("net"), pool = texture("wash");
   const standard = (props: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: .79, ...props });
@@ -156,7 +164,7 @@ export function createRoomResources() {
   const rotor = mergeGeometries(blades)!;
   blades.forEach(blade => blade.dispose());
   const shapes: Record<Shape, THREE.BufferGeometry> = {
-    rotor,
+    rotor, "miter-rail": miterRail(),
     box: new THREE.BoxGeometry(1, 1, 1), tube: new THREE.CylinderGeometry(.5, .5, 1, 12),
     pot: new THREE.CylinderGeometry(.52, .39, 1, 16), drum: new THREE.CylinderGeometry(.48, .46, 1, 18),
     ring: new THREE.TorusGeometry(.5, .035, 5, 20).rotateX(Math.PI / 2), disk: new THREE.CircleGeometry(.5, 20).rotateX(-Math.PI / 2),

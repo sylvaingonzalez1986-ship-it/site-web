@@ -33,11 +33,14 @@ function warehouseAdjustments(state: KqGameState, potential: number, grams: numb
   if (!state.history.length) return [];
   const breakdown = getKqHarvestBreakdown(state);
   const beforeGenetics = roundGrams(breakdown.grossHarvestGrams - breakdown.lostHarvestGrams);
-  if (applyKqBuddieYield(beforeGenetics, state.cultivationProfile) !== grams) return [];
+  const spoiled = state.cultureCycle?.spoiledDryGrams ?? 0;
+  const afterGenetics = roundGrams(grams + spoiled);
+  if (applyKqBuddieYield(beforeGenetics, state.cultivationProfile) !== afterGenetics) return [];
   return [
     { label: "Résultats des étapes et préparations", grams: roundGrams(breakdown.grossHarvestGrams - potential) },
     { label: "Santé et incidents", grams: -breakdown.lostHarvestGrams },
-    { label: "Génétique du Buddie", grams: roundGrams(grams - beforeGenetics) },
+    { label: "Génétique du Buddie", grams: roundGrams(afterGenetics - beforeGenetics) },
+    { label: "Pertes au Séchoir", grams: -spoiled },
   ].filter(adjustment => adjustment.grams !== 0);
 }
 

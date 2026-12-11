@@ -47,15 +47,16 @@ export const warehouseMass = (grams: number) => grams >= 1_000
   ? `${(grams / 1_000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg`
   : `${grams.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g`;
 
-export function WarehouseModules({ id, active, disabled, onOpen }: { id: string; active: KqWarehouseModule; disabled: boolean; onOpen: (module: KqWarehouseModule) => void }) {
+export function WarehouseModules({ id, active, disabled, onOpen, detachedRooms = false }: { id: string; active: KqWarehouseModule; disabled: boolean; detachedRooms?: boolean; onOpen: (module: KqWarehouseModule) => void }) {
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const modules = detachedRooms ? WAREHOUSE_MODULES.filter(item => item.id !== "drying" && item.id !== "storage") : WAREHOUSE_MODULES;
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const count = WAREHOUSE_MODULES.length;
+    const count = modules.length;
     const next = event.key === "ArrowRight" ? (index + 1) % count : event.key === "ArrowLeft" ? (index + count - 1) % count
       : event.key === "Home" ? 0 : event.key === "End" ? count - 1 : null;
     if (next === null) return;
     event.preventDefault();
-    onOpen(WAREHOUSE_MODULES[next].id);
+    onOpen(modules[next].id);
     buttons.current[next]?.focus();
   }
   const inPilotage = mobilePilotageModules.some(item => item.id === active);
@@ -76,7 +77,7 @@ export function WarehouseModules({ id, active, disabled, onOpen }: { id: string;
   </label> : <button type="button" className={`${styles.control} ${styles.mobilePilotageReturn}`} disabled={disabled}
     onClick={() => onOpen("production")}><ArrowRight size={16} aria-hidden="true" />Revenir au pilotage</button>}
   <nav className={styles.modules} aria-label="Activités de l’entrepôt" role="tablist">
-    {WAREHOUSE_MODULES.map((item, index) => <button type="button" role="tab" key={item.id}
+    {modules.map((item, index) => <button type="button" role="tab" key={item.id}
       ref={node => { buttons.current[index] = node; }} id={`${id}-${item.id}-tab`} aria-controls={`${id}-module-panel`}
       aria-selected={active === item.id} tabIndex={active === item.id ? 0 : -1} disabled={disabled}
       data-warehouse-module={item.id} data-warehouse-room={"room" in item ? item.room : undefined} data-warehouse-action={item.id === "cleaning" ? "cleaning" : undefined}
@@ -106,7 +107,7 @@ export function WarehouseMetrics({ summary, count, stock, stockFree, disabled, o
   onCosts: () => void;
 }) {
   const metrics = [
-    { id: "surface", label: "Surface aménagée", value: `${summary.allocatedAreaM2} / ${area(summary.totalAreaM2)}`, note: `${area(summary.activeAreaM2)} de culture active`, icon: Ruler, action: onSurface },
+    { id: "surface", label: "Surface aménagée", value: `${summary.totalAreaM2 - summary.freeAreaM2} / ${area(summary.totalAreaM2)}`, note: `${area(summary.activeAreaM2)} de culture active`, icon: Ruler, action: onSurface },
     { id: "production", label: "Cultures en cours", value: count, note: count === 0 ? "Aucun cycle lancé" : "Voir les étapes", icon: Sprout, action: onProduction },
     { id: "storage", label: "Récoltes en stock", value: typeof stock === "number" ? warehouseMass(stock) : "Indisponible",
       note: stockFree === null ? "Place libre à confirmer" : stockFree < 0 ? `${warehouseMass(-stockFree)} de réservation en trop` : `${warehouseMass(stockFree)} de place libre`,
@@ -145,12 +146,14 @@ export function WarehouseSurface({ summary, onOpen }: { summary: KqWarehouseSumm
     <h3>Surface au sol</h3>
     <KqAllocationBar label={`${area(summary.totalAreaM2)} au total`} items={[
       { label: "Culture", value: summary.cultureAreaM2, displayValue: area(summary.cultureAreaM2), tone: "teal", onSelect: () => onOpen("production") },
-      { label: "Séchage", value: summary.dryingAreaM2, displayValue: area(summary.dryingAreaM2), tone: "gold", onSelect: () => onOpen("drying") },
-      { label: "Stockage", value: summary.storageAreaM2, displayValue: area(summary.storageAreaM2), tone: "ink", onSelect: () => onOpen("storage") },
+      ...(!summary.detachedPostHarvest ? [
+        { label: "Séchage", value: summary.dryingAreaM2, displayValue: area(summary.dryingAreaM2), tone: "gold" as const, onSelect: () => onOpen("drying") },
+        { label: "Stockage", value: summary.storageAreaM2, displayValue: area(summary.storageAreaM2), tone: "ink" as const, onSelect: () => onOpen("storage") },
+      ] : []),
       ...(stations > 0 ? [{ label: "Postes et manutention", value: stations, displayValue: area(stations), tone: "red" as const }] : []),
       { label: "Sol libre", value: summary.freeAreaM2, displayValue: area(summary.freeAreaM2), tone: "ink", muted: true },
     ]} />
-    <p>{area(summary.allocatedAreaM2)} aménagés, dont {area(summary.activeAreaM2)} de culture active.</p>
+    <p>{area(summary.totalAreaM2 - summary.freeAreaM2)} aménagés, dont {area(summary.activeAreaM2)} de culture active.</p>
   </section>;
 }
 

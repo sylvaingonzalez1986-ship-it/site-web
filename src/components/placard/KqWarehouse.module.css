@@ -402,3 +402,17 @@
 .firstInstallation { flex: 1 1 250px; min-width: 0; display: grid; gap: 3px; }
 .firstInstallation > span { display: grid; gap: 3px; }
 .firstInstallation [data-first-harvest-preparation] { margin: 4px 0 0; font-size: .85rem; overflow-wrap: anywhere; }
+
+.zoneCareActions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.zoneCareActions button { flex: 1 1 8rem; }
+
+.careZoneDialog.careZoneDialog { width: min(660px, calc(100vw - 16px)); }
+.zoneBanner { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.zonePortraitStamp {
+  display: grid; place-items: center; flex: none; width: 49px; height: 49px;
+  overflow: hidden; border: 1px solid #536e59; border-radius: 6px; background: #e6ead1;
+}
+.zonePortraitStamp img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.zoneBannerText { display: grid; gap: .11rem; min-width: 0; }
+.zoneBannerText small { font: 700 .72rem/1.1 var(--font-body), sans-serif; color: #355448; }
+.zoneBannerText strong { font-size: clamp(20px, 3vw, 29px); line-height: 1.05; }

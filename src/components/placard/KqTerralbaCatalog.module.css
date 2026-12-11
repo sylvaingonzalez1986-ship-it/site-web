@@ -1,0 +1,81 @@
+.catalog {
+  display: grid;
+  gap: .75rem;
+  min-inline-size: 0;
+  color: #172923;
+}
+.catalog :is(h2,h3,p,dl) { margin: 0; }
+.catalog :is(h3,p,li) { overflow-wrap: anywhere; }
+.catalog p { line-height: 1.4; }
+.small { font-size: .9rem; color: #365249; }
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr));
+  gap: .5rem;
+}
+.field {
+  display: grid;
+  gap: .2rem;
+  min-inline-size: 0;
+  font-weight: 650;
+}
+.catalog :is(input,select,button) {
+  box-shadow: none;
+  border: 2px solid transparent;
+  background: transparent;
+  border-image: var(--game-control-art,var(--game-control-paper,url("/placard/ui/control-paper-v2.webp"))) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  color: #172923;
+  font: inherit;
+  padding: .3rem .65rem;
+}
+.catalog :is(button,input,select,summary,a,[tabindex]):focus-visible {
+  outline: 3px solid #076c61;
+  outline-offset: 2px;
+}
+.catalog button { font-weight: 700; cursor: pointer; }
+.catalog button:hover:not(:disabled) {
+  --game-control-art: var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+  color: #fff6dc;
+}
+.catalog button:disabled { opacity: .65; cursor: default; }
+.catalog summary { min-block-size: 44px; align-content: center; cursor: pointer; }
+.catalog a { color: #125e52; text-underline-offset: .15em; }
+.shelfHeader, .navigation {
+  display: flex;
+  gap: .4rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.navigation button { min-inline-size: 44px; }
+.shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(91%, 19rem);
+  gap: .7rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline proximity;
+  min-inline-size: 0;
+  padding: .35rem .25rem .6rem;
+}
+.card {
+  padding: .85rem;
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  scroll-snap-align: start;
+  min-inline-size: 0;
+  border: 2px solid transparent;
+  background: transparent;
+  border-image: var(--game-panel-art,var(--game-panel-paper,url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch;
+}
+.image { display: grid; place-items: center; min-block-size: 116px; color: #365249; }
+.image img { object-fit: contain; max-inline-size: 100%; }
+.amounts { display: grid; gap: .3rem; padding-block: .4rem; border-block: 1px solid #17292338; }
+.amounts > div { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: .25rem; }
+.amounts dd { margin: 0; font-weight: 750; text-align: end; overflow-wrap: anywhere; }
+.purchase { margin-block-start: auto; }
+.purchase button { --game-control-art: var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); inline-size: 100%; }

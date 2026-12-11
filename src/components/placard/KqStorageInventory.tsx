@@ -1,13 +1,11 @@
 "use client";
 
-import { KqHelpGrid } from "./KqHelpDashboard";
 import { useId } from "react";
 import { ArrowRight, Package, PackageCheck, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { getKqStorageInventory, type KqStorageContainerInventory } from "@/lib/kanab-quest-storage";
 import { getKqOverflowJuryStage } from "@/lib/kanab-quest-storage-guidance";
 import { getKqStorageHarvestOverview } from "@/lib/kanab-quest-harvests";
-import { KqAllocationBar } from "./KqVisuals";
 import styles from "./KqStorageInventory.module.css";
 
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
@@ -16,7 +14,7 @@ const grams = (units: number) => `${(units / 10).toLocaleString("fr-FR", { maxim
 const sameAmount = (left: number, right: number) => Math.abs(left - right) <= Math.max(1, left, right) * 1e-9;
 
 /** Installed containers are usable; an unopened purchase is never free capacity. */
-export function KqStorageInventory({ snapshot, selectedFlowerId, onOpenLot }: { snapshot: KqStorageSnapshot | null; selectedFlowerId?: string; onOpenLot?: (flowerId: string) => void }) {
+export function KqStorageInventory({ snapshot, selectedFlowerId, onOpenLot, embeddedInDisclosure = false }: { snapshot: KqStorageSnapshot | null; selectedFlowerId?: string; onOpenLot?: (flowerId: string) => void; embeddedInDisclosure?: boolean }) {
   const id = useId();
   const installed = snapshot && "installedContainers" in snapshot ? snapshot.installedContainers : snapshot?.ownedContainers;
   const catalog = Array.isArray(snapshot?.containers) ? snapshot.containers : [];
@@ -44,13 +42,6 @@ export function KqStorageInventory({ snapshot, selectedFlowerId, onOpenLot }: { 
       : overflowStage === "mixed" ? "à ranger. Seuls les lots déjà évalués peuvent être vendus, selon les offres disponibles."
         : "à ranger. Vérifie le suivi de chaque lot pour connaître les ventes possibles.";
   const totalUnits = breakdown ? breakdown.bulkUnits + breakdown.packedUnits : null;
-  const stockParts = breakdown ? [
-    { label: "Vrac en contenants", value: breakdown.bulkProtectedUnits, displayValue: grams(breakdown.bulkProtectedUnits), tone: "teal" as const },
-    { label: "Vrac sans contenant", value: breakdown.bulkOverflowUnits, displayValue: grams(breakdown.bulkOverflowUnits), tone: "red" as const },
-    { label: "Paquets · annonces actives", value: breakdown.packedActiveUnits, displayValue: grams(breakdown.packedActiveUnits), tone: "gold" as const },
-    { label: "Paquets · annonces en pause", value: breakdown.packedPausedUnits, displayValue: grams(breakdown.packedPausedUnits), tone: "ink" as const },
-    { label: "Paquets · autres annonces", value: breakdown.packedOtherUnits, displayValue: grams(breakdown.packedOtherUnits), tone: "ink" as const },
-  ].filter(part => part.value > 0) : [];
   const rows = installedKnown ? catalog.filter(container => (installed[container.code] ?? 0) > 0) : [];
   const availableCapacity = inventory?.reduce((total, row) => total + row.freeQuantity * row.capacityUnits, 0) ?? null;
   const lotsToStore = getKqStorageHarvestOverview(snapshot).lots.filter(lot => amount(lot.projection.capacity?.overflowUnits) && lot.projection.capacity!.overflowUnits > 0);
@@ -59,18 +50,18 @@ export function KqStorageInventory({ snapshot, selectedFlowerId, onOpenLot }: { 
     && Object.values(snapshot.ownedContainers).every(count)
     ? Object.entries(snapshot.ownedContainers).reduce((total, [code, quantity]) => total + Math.max(0, quantity - (installed[code] ?? 0)), 0) : null;
 
-  return <section className={styles.inventory} aria-labelledby={`${id}-title`} data-storage-inventory data-storage-lot-count={snapshot?.lots.length}>
-    <h3 id={`${id}-title`}>Mon stock et mes contenants</h3>
+  return <section className={styles.inventory} aria-label={embeddedInDisclosure ? "Inventaire du stockage" : undefined} aria-labelledby={embeddedInDisclosure ? undefined : `${id}-title`} data-storage-inventory data-storage-lot-count={snapshot?.lots.length}>
+    {!embeddedInDisclosure && <h3 id={`${id}-title`}>Mon stock et mes contenants</h3>}
     <dl className={styles.metrics}>
-      <div data-storage-stock="total"><dt><Package size={17} aria-hidden="true" />Stock total</dt><dd>{totalUnits === null ? "—" : grams(totalUnits)}</dd><small>Vrac et paquets encore invendus</small></div>
-      <div data-storage-stock="protected"><dt><ShieldCheck size={17} aria-hidden="true" />En contenants</dt><dd>{protectedUnits === null ? "—" : grams(protectedUnits)}</dd><small>Récoltes et produits en vrac</small></div>
-      <div data-storage-stock="packed"><dt><PackageCheck size={17} aria-hidden="true" />Emballés</dt><dd>{breakdown ? grams(breakdown.packedUnits) : "—"}</dd><small>{breakdown ? `${breakdown.packedPackets.toLocaleString("fr-FR")} paquet${breakdown.packedPackets > 1 ? "s" : ""} dans Commerce` : "Répartition à confirmer"}</small>
+      <div data-storage-stock="total"><dt><Package size={17} aria-hidden="true" />Stock total</dt><dd>{totalUnits === null ? "—" : grams(totalUnits)}</dd></div>
+      <div data-storage-stock="protected"><dt><ShieldCheck size={17} aria-hidden="true" />En contenants</dt><dd>{protectedUnits === null ? "—" : grams(protectedUnits)}</dd></div>
+      <div data-storage-stock="packed"><dt><PackageCheck size={17} aria-hidden="true" />Emballés</dt><dd>{breakdown ? grams(breakdown.packedUnits) : "—"}</dd>
       </div>
     </dl>
-    <p className={styles.units}>Volumes en équivalent fleurs.</p>
+    <p className={styles.units}>Poids en équivalent fleurs{breakdown?.packedPackets ? ` · ${breakdown.packedPackets.toLocaleString("fr-FR")} paquet${breakdown.packedPackets > 1 ? "s" : ""} dans Commerce` : ""}.</p>
     {snapshot && !breakdown ? <p className={styles.notice} role="status" data-storage-breakdown-unavailable>La répartition entre vrac et paquets est indisponible. Actualise le stockage pour retrouver les quantités et l’état des annonces.</p> : null}
     {!snapshot ? <p className={styles.notice} role="status">Chargement du stock et des contenants…</p> : <>
-      <div className={styles.tableHeading}><h4>Mes contenants</h4><p>{availableCapacity === null ? "Disponibilité à confirmer" : `${grams(availableCapacity)} dans les contenants libres`}</p></div>
+      <div className={styles.tableHeading}><h4>Contenants installés</h4><p>{availableCapacity === null ? "Disponibilité à confirmer" : `${grams(availableCapacity)} dans les contenants libres`}</p></div>
       {!installedKnown ? <p className={styles.notice}>L’inventaire des contenants installés est indisponible. Actualise le stockage avant de déplacer un lot.</p>
         : rows.length ? <table className={styles.table}>
           <caption className="sr-only">Quantités installées, occupées et libres pour chaque modèle de contenant</caption>
@@ -82,27 +73,10 @@ export function KqStorageInventory({ snapshot, selectedFlowerId, onOpenLot }: { 
         </table> : <p className={styles.notice}>Aucun contenant installé. Aménage la zone de stockage pour pouvoir ranger tes lots.</p>}
       {installedKnown && !inventory ? <p className={styles.notice}>Les réservations par lot sont incomplètes. Les quantités libres restent à confirmer.</p> : null}
       {uninstalled !== null && uninstalled > 0 ? <p className={styles.notice}>{uninstalled.toLocaleString("fr-FR")} contenant{uninstalled > 1 ? "s achetés restent" : " acheté reste"} à installer dans la zone de stockage.</p> : null}
-      <p className={styles.help}>Un contenant est réservé à un seul lot.</p>
+      {rows.length > 0 && <p className={styles.help}>Un lot par contenant, même à moitié plein.</p>}
     </>}
     {(overflowUnits !== null && overflowUnits > 0) || nextLotToStore ? <div className={styles.overflow} data-storage-stock="overflow"><p><TriangleAlert size={18} aria-hidden="true" /><span><strong>{overflowUnits !== null && overflowUnits > 0 ? `${grams(overflowUnits)} de vrac sans contenant` : "Des lots sont sans contenant · total à confirmer"}</strong> · {overflowAdvice}</span></p>
       {onOpenLot && nextLotToStore ? <div className={styles.quickActions}><button type="button" data-storage-jump={nextLotToStore.flowerId} onClick={() => onOpenLot(nextLotToStore.flowerId)}>{lotsToStore.length === 1 ? "Ranger ce lot" : `Ranger mes ${lotsToStore.length} lots`}<ArrowRight size={17} aria-hidden="true" /></button></div> : null}
     </div> : null}
-    {snapshot ? <details className={styles.details} data-storage-inventory-details>
-      <summary>Répartition du stock et règles de rangement</summary>
-      <div>
-        {breakdown && breakdown.packedUnits > 0 ? <ul className={styles.packedDetails} aria-label="État des paquets dans Commerce">
-          {breakdown.packedActiveUnits > 0 ? <li data-storage-packed="active"><strong>{grams(breakdown.packedActiveUnits)}</strong> dans des annonces actives</li> : null}
-          {breakdown.packedPausedUnits > 0 ? <li data-storage-packed="paused"><strong>{grams(breakdown.packedPausedUnits)}</strong> dans des annonces en pause</li> : null}
-          {breakdown.packedOtherUnits > 0 ? <li data-storage-packed="other"><strong>{grams(breakdown.packedOtherUnits)}</strong> dans des annonces fermées ou bloquées</li> : null}
-        </ul> : null}
-        {stockParts.length > 1 ? <KqAllocationBar label="Répartition du stock invendu" items={stockParts} /> : null}
-        <KqHelpGrid art="warehouse" items={[
-          { label: "Stock total", value: "Vrac + paquets invendus", detail: "Vrac avec ou sans contenant.", art: "warehouse" },
-          { label: "Unité commune", value: "Équivalent fleurs", detail: "Produits transformés inclus.", art: "harvest" },
-          { label: "Paquets", value: "Place dans l’entrepôt", detail: "Sans utiliser les bocaux, sachets ou fûts du tableau.", art: "commerce" },
-          { label: "Un contenant", value: "Un seul lot", detail: "Place restante réservée à ce lot.", art: "warehouse" },
-        ]} />
-      </div>
-    </details> : null}
   </section>;
 }

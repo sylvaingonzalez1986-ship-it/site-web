@@ -273,7 +273,7 @@ describe("local outbreaks and one-square-metre game interventions", () => {
     expect(canApplyKqCareProduct({ ...secondInput, stageIndex: 2 }, "CARE-VERMICOMPOST", distant).allowed).toBe(true);
     expect(isKqCareState({ ...care, applications: [...care.applications, { productCode: code, stageIndex: 0 }] })).toBe(false);
   });
-  it("reloads a crop and applies shade and every distinct input while last turn’s PBI is still active", () => {
+  it("reloads a crop and applies shade and one input per family while last turn’s PBI is still active", () => {
     let game = fixed(42);
     for (const cell of getKqCareSectors(game)) game = applyKqCareProduct(game, product, cell);
     game = advanceKqStage(resolveKqStage({ ...game, phase: "rolled", dice: [4, 4, 4] }));
@@ -284,8 +284,13 @@ describe("local outbreaks and one-square-metre game interventions", () => {
     game = applyKqCareProduct(restored, "CARE-SHADE", first);
     expect(game.care!.applications.at(-1)).toMatchObject({ productCode: "CARE-SHADE", target: first, stageIndex: 1 });
     expect(applyKqCareProduct(game, "CARE-SHADE", first)).toBe(game);
-    const inputs = KQ_CARE_PRODUCTS.filter(item => item.kind === "input" && item.code !== "CARE-SHADE");
-    for (const input of inputs) game = applyKqCareProduct(game, input.code, first);
+    const inputs = KQ_CARE_PRODUCTS.filter(item => item.kind === "input" && !["CARE-SHADE", "CARE-VERMICOMPOST"].includes(item.code));
+    for (const input of inputs) {
+      expect(canApplyKqCareProduct(game, input.code, first).allowed, input.code).toBe(true);
+      game = applyKqCareProduct(game, input.code, first);
+    }
+    // The branded and generic vermicomposts intentionally share one pass.
+    expect(canApplyKqCareProduct(game, "CARE-VERMICOMPOST", first).allowed).toBe(false);
     expect(game.care!.applications).toHaveLength(7 + inputs.length);
     expect(parseKqGameSave(encodeKqSave(game))).toEqual(game);
     const resolved = resolveKqStage({ ...game, phase: "rolled", dice: [4, 4, 4] });

@@ -7,7 +7,7 @@ export type KqBuddieAssignmentSnapshot = {
   revision: number;
   activeRun?: boolean;
   legacyActiveRun?: boolean;
-  activeRuns?: Array<{ zoneId: string | null }>;
+  activeRuns?: Array<{ zoneId: string | null; bedReleasedForDrying?: boolean }>;
   productionReservation?: KqProductionReservation | null;
 };
 
@@ -55,7 +55,7 @@ export function getKqBuddieAssignmentRequest(
   if (!zone) throw new Error("Cette zone de culture n’existe plus. Actualise le plan.");
   if (snapshot.productionReservation?.zoneId === zone.id) throw new Error("Cette zone est réservée à la production autonome. Gère son utilisation dans Personnel.");
   if (!zone.active) throw new Error("Cette zone est inactive. Active-la dans le plan avant de choisir un Buddie.");
-  if (snapshot.activeRuns?.some(run => run.zoneId === zone.id)) throw new Error("Cette zone accueille déjà une culture. Son Buddie reste en place.");
+  if (snapshot.activeRuns?.some(run => !run.bedReleasedForDrying && run.zoneId === zone.id)) throw new Error("Cette zone accueille déjà une culture. Son Buddie reste en place.");
   if (!Array.isArray(collection?.ownedCodes) || !collection.ownedCodes.every(buddieCode)) {
     throw new Error("Ta collection de Buddies doit être vérifiée avant cette modification.");
   }

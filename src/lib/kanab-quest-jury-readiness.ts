@@ -28,3 +28,13 @@ export function getKqTrimHref(flowerId: string, from: "harvests" | "workshop" | 
   if (fromSection) query.set("fromSection", fromSection);
   return `/arene/placard?${query.toString()}`;
 }
+
+/** A trim link from Storage must return to the same lot, not just the same view. */
+export function getKqTrimStorageReturn(params: Pick<URLSearchParams, "get">) {
+  const flowerId = params.get("flower");
+  if (!flowerId || params.get("fromFlower") !== flowerId || params.get("view") !== "workshop"
+    || params.get("section") !== "processing" || params.get("workshop") !== "trim"
+    || params.get("from") !== "workshop" || params.get("fromSection") !== "storage") return null;
+  const href = `/arene/placard?${new URLSearchParams({ view: "workshop", section: "storage", flower: flowerId })}`;
+  return { flowerId, href };
+}

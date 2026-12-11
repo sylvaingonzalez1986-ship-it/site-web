@@ -1,4 +1,5 @@
-import { getKqWarehouseRetailPrice, KQ_RETAIL_PRICE_CHECKED_AT } from "./kanab-quest-warehouse-retail";
+import { KQ_DRYER_APPLIANCES } from "./kq-dryer-appliances";
+import { getKqStorageBalancePrice, getKqWarehouseRetailPrice, KQ_RETAIL_PRICE_CHECKED_AT } from "./kanab-quest-warehouse-retail";
 
 /** The game keeps its own capacities and stable inventory keys. */
 export const KQ_WAREHOUSE_TIERS = [
@@ -497,8 +498,21 @@ const devices: readonly KqWarehouseDevice[] = [
   }
 ];
 
-export const KQ_WAREHOUSE_CATALOG: readonly KqWarehouseDevice[] = devices.map(device => {
+const dryingApplianceDevices: KqWarehouseDevice[] = KQ_DRYER_APPLIANCES.map(item => ({
+  code: item.code, name: item.name, tier: "economy", room: "storage", kind: "drying",
+  priceCents: item.priceCents, watts: item.watts, wattsBasis: item.control === "dehumidify" ? "simulation" : "manufacturer",
+  footprintM2: 1, footprintBasis: "simulation", sourceUrl: item.url, checkedAt: "2026-12-09", priceBasis: "simulation",
+  priceNote: "Prix d’équilibrage du jeu, hors installation.", specification: item.description,
+  zoneLayout: { unitsPerM2: 1, capacityGramsPerUnit: 0, art: "drying", note: "Appareil actif, aucun emplacement de récolte." },
+  gameCapacity: { unit: "g", value: 0, durationHours: 0, note: "N’ajoute pas de capacité de séchage." },
+}));
+
+export const KQ_WAREHOUSE_CATALOG: readonly KqWarehouseDevice[] = [...devices,...dryingApplianceDevices].map(device => {
   const reference = getKqWarehouseRetailPrice(device.code);
+  const balancePrice = getKqStorageBalancePrice(device.code);
+  if (balancePrice !== undefined) return { ...device, priceCents: balancePrice, priceBasis: "simulation",
+    priceNote: "Prix d’équilibrage du jeu, hors installation. Le tarif marchand d’origine est conservé comme référence.",
+    sourceUrl: reference?.url ?? device.sourceUrl, checkedAt: KQ_RETAIL_PRICE_CHECKED_AT };
   return reference ? { ...device, priceCents: reference.unitPriceCents, priceBasis: "observed",
     priceNote: reference.basis, sourceUrl: reference.url, checkedAt: KQ_RETAIL_PRICE_CHECKED_AT } : device;
 });

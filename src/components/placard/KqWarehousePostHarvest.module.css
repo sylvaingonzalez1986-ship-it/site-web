@@ -184,3 +184,282 @@
 @media(max-width:600px) { .qualityEquation { grid-template-columns: 1fr 1fr; gap: 17px 10px; } .qualityEquation > i { display: none; } .qualityEquation > span:nth-child(5),.qualityEquation > span:last-child { grid-column: auto; } }
 
 @media(max-width:460px) { .journey { grid-template-columns: minmax(0,1fr); } .journey li { grid-template-columns: 96px minmax(0,1fr); align-items: center; text-align: left; } .journey .journeyArt { height: 88px; } .journey li:nth-child(n) .journeyArrow { display: none; } }
+
+.dryingClimate { display: grid; gap: .55rem; margin-block: .75rem; border-block: 1px solid currentColor; padding-block: .85rem; }
+.dryingClimate h4, .dryingClimate p { margin: 0; }
+.dryingControls { display: flex; flex-wrap: wrap; gap: .45rem; }
+.dryingControls button { min-width: 0; justify-content: flex-start; flex: 1 1 10rem; min-height: 44px; }
+.dryingControls button span { margin-inline-start: auto; font-size: .75rem; }
+.dryingForecast { display: flex; gap: .6rem; flex-wrap: wrap; margin: .25rem 0; }
+.dryingForecast > div { flex: 1 1 7rem; }
+.dryingForecast dt { font-size: .8rem; }
+.dryingForecast dd { margin: 0; font-weight: 750; }
+
+.protectionExample { border-top: 1px solid currentColor; padding-block-start: 12px; }
+.protectionExample h5, .protectionExample p { margin: 0; }
+.protectionExample dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; margin-block: .75rem; }
+.protectionExample dt { font-weight: 700; }
+.protectionExample dd { margin-inline-start: 0; }
+
+.airControls { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.airControls label { display: grid; gap: .35rem; min-width: 0; }
+.airControls select { width: 100%; }
+
+/* The room and its decisions lead. Detailed controls are quiet disclosure rows. */
+.section[data-post-harvest="drying"][data-postharvest-view="room"] { gap: .42rem; }
+.dryerStats { margin: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: .3rem 0; border-block: 1px solid #4067514d; }
+.dryerStats > div { min-width: 0; padding: 0 .45rem; }
+.dryerStats > div + div { border-inline-start: 1px solid #4067514d; }
+.dryerStats dt { color: #43584d; font-size: .8rem; }
+.dryerStats dd { margin: 0; font: 800 clamp(1.05rem,3.8vw,1.52rem)/1.2 var(--font-display), sans-serif; }
+.dryerPlan {
+  --dryer-reading-ink: #263f33;
+  --dryer-focus-ink: #152e25;
+  --dryer-air-ink: #124859;
+  --dryer-extract-ink: #582363;
+  --dryer-heat-ink: #753b14;
+  --dryer-danger-ink: #712d24;
+  --dryer-note-surface: #ece9d2;
+  display: grid; gap: .32rem; min-width: 0;
+}
+.dryerPlan > h4 { font-size: clamp(1.2rem,4vw,1.5rem); }
+.dryerDrawing { display: block; width: 100%; max-height: 235px; color: #263f33; background: #e3e3cb; border-radius: 7px; }
+.dryerPlanKey { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .3rem .6rem; font-size: .85rem; }
+.dryerPlanKey [data-dryer-air-status="still"] { color: #803918; }
+.dryerPlanKey > button { min-height: 44px; }
+.dryerDetails { border-block-start: 1px solid #4067514d; min-width: 0; }
+.dryerDetails > summary { cursor: pointer; min-height: 44px; align-content: center; padding: .2rem .35rem; font-weight: 750; }
+.dryerDetails[open] { padding-block-end: .45rem; }
+.dryerDetails[open] > summary { margin-block-end: .25rem; }
+.dryerDetails > p { font-size: .87rem; line-height: 1.35; }
+.dryerEquipment { display: grid; gap: .65rem; }
+@media (max-height: 480px) { .dryerDrawing { max-height: 160px; } }
+
+.dryerViewport { position: relative; width: 100%; margin-inline: auto; }
+.dryerViewport .dryerDrawing { width: 100%; height: auto; max-height: none; background: #e5e2c9; }
+.dryerViewport[data-dryer-placing="true"] { cursor: crosshair; }
+.dryerMoveHint { line-height: 1.3; }
+.dryerFanConfirm { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.dryerFanConfirm > p { flex-basis: 100%; }
+.dryerFanConfirm button { min-height: 44px; }
+.dryerSrOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-height: 480px) { .dryerViewport { width: min(100%, 410px); } }
+.dryerBrassageMark, .dryerExtractionMark { fill: none; stroke-width: 1.65; stroke-linecap: round; }
+.dryerBrassageMark { stroke: var(--dryer-air-ink); stroke-width: 2; }
+.dryerBrassageHead { fill: var(--dryer-air-ink); }
+.dryerBrassageCell { fill: #3194be; fill-opacity: .21; stroke: var(--dryer-air-ink); stroke-opacity: .48; }
+.dryerExtractionMark, .dryerExtractionOutline { stroke: var(--dryer-extract-ink); stroke-dasharray: 2.45 1.6; }
+.dryerExtractionHead { fill: var(--dryer-extract-ink); }
+.dryerHeatFill { fill: #eaa84d; }
+.dryerHeatStroke { stroke: var(--dryer-heat-ink); }
+.dryerStagnantMark { stroke: var(--dryer-danger-ink); }
+.dryerAllowedDrop { fill: #fae6a1; stroke: #314d39; }
+.dryerBlockedDrop { fill: #efb29a; stroke: var(--dryer-danger-ink); }
+.dryerConditions { display: flex; gap: .65rem 1.35rem; flex-wrap: wrap; margin: 0; padding: .36rem .62rem;
+  background: var(--dryer-note-surface); color: var(--dryer-reading-ink); border-radius: .32rem; }
+.dryerConditions > div, .dryerMoveContext { display: flex; flex-wrap: wrap; gap: .2rem .5rem; align-items: center; }
+.dryerConditions dt { font-size: .82rem; }
+.dryerConditions dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dryerMoveContext { justify-content: space-between; min-width: 0; flex: 1 1 100%; }
+.dryerMoveContext p { margin: 0; }
+.dryerCancelSelection { min-height: 44px; padding: .24rem .45rem; color: var(--dryer-reading-ink); text-decoration: underline; text-underline-offset: .15em; }
+.dryerCancelSelection:focus-visible { outline: 2px solid var(--dryer-focus-ink); outline-offset: -2px; }
+
+
+.thermalLabel { display: inline-flex; gap: .35rem; align-items: center; }
+.thermalNote { margin: 0; font-size: .82rem; }
+.dryingClimate .dryingForecast { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); gap: .5rem; }
+.dryingClimate input[type="range"] { min-height: 32px; }
+.dryingClimate details .comparisonControl { margin-top: .5rem; }
+.dryingClimate .dryingControls button { flex-basis: 7rem; }
+
+.humidityPlot { margin: .65rem 0; max-width: 24rem; color: #233b33; }
+.humidityPlot figcaption, .humidityPlot dl { display: flex; justify-content: space-between; gap: .45rem; flex-wrap: wrap; margin: 0; }
+.humidityPlot figcaption small, .humidityPlot dt { font-size: .79rem; }
+.humidityPlot svg { display: block; width: 100%; max-height: 7rem; }
+.humidityPlot dd { margin: 0; font-weight: 750; }
+
+.humiditySummary { color: #355a4d; white-space: nowrap; }
+
+.dryerMachineThumb { width: 3rem; height: 3rem; flex: 0 0 3rem; }
+.dryerProductTitle { display: flex; align-items: center; gap: .45rem; }
+
+/* The player scans decisions and values, rather than a stack of text labels. */
+.dryerDetails > .dryerDisclosureHeading {
+  display: grid; grid-template-columns: 1.8rem minmax(0,1fr) auto 1rem; align-items: center;
+  gap: .38rem; min-height: 47px; margin: .15rem 0; padding: .3rem .44rem;
+  background: #e8e4cb; color: #233b33; border-radius: .38rem;
+  list-style: none; text-transform: none; line-height: 1.14;
+}
+.dryerDisclosureHeading::-webkit-details-marker { display: none; }
+.dryerDisclosureHeading::marker { content: ""; }
+.dryerDisclosureHeading > strong { min-width: 0; font-size: .93rem; overflow-wrap: anywhere; }
+.dryerHeadingIcon { display: grid; place-items: center; width: 1.72rem; height: 1.72rem; border-radius: .28rem; background: #d3ddc6; }
+.dryerHeadingValue { grid-column: 3; color: #254a3f; font-size: .8rem; font-weight: 850; white-space: nowrap; }
+.dryerChevron { grid-column: 4; }
+.dryerDetails[open] > .dryerDisclosureHeading .dryerChevron { transform: rotate(180deg); }
+.dryerDetails > .dryerDisclosureHeading[data-dryer-heading="climate"] { background: #cce0cf; color: #153f36; }
+.dryerDisclosureHeading[data-dryer-heading="climate"] .dryerHeadingIcon { background: #346658; color: #fffae7; }
+.dryerDetails > .dryerDisclosureHeading[data-dryer-heading="air"] { background: #d8e6e3; color: #204c54; }
+.dryerDisclosureHeading[data-dryer-heading="air"] .dryerHeadingIcon { background: #2c6679; color: #fffae7; }
+.dryerDetails > .dryerDisclosureHeading[data-dryer-heading="extension"] { background: #ede3c4; }
+.dryerDisclosureHeading[data-dryer-heading="extension"] .dryerHeadingIcon { background: #e1cc91; }
+.dryerDetails > .dryerDisclosureHeading[data-dryer-heading="trial"] { background: #f2eed9; }
+.dryerDisclosureHeading:focus-visible { outline: 2px solid #244e41; outline-offset: -2px; }
+.dryingClimate { border: 0; margin-block: .35rem; padding-block: .28rem; }
+.dryingClimate .dryingForecast > div {
+  padding: .48rem .52rem; background: #e7ecd9; border-radius: .32rem; min-width: 0;
+}
+.dryingClimate .dryingForecast dd { font-size: clamp(1.02rem, 3.4vw, 1.3rem); color: #1c493d; }
+
+.dryerObjectHandle {
+  position: absolute; z-index: 1; transform: translate(-50%, -50%);
+  touch-action: none; padding: 0; min-height: 0; min-width: 0; background: transparent;
+  border: 0; border-radius: .25rem; cursor: grab; -webkit-tap-highlight-color: transparent;
+}
+.dryerObjectHandle:hover,.dryerObjectHandle[aria-pressed="true"],.dryerObjectHandle:focus-visible {
+  outline: 2px solid var(--dryer-focus-ink); outline-offset: 1px;
+}
+.dryerObjectHandle:focus-visible { outline: 2px dashed var(--dryer-focus-ink); box-shadow: 0 0 0 4px #f8eed0; }
+.dryerObjectHandle:active { cursor: grabbing; }
+/* Keep the selected handle under the tap's synthetic click. Otherwise it falls
+   through to the SVG and immediately attempts placement on the starting cell. */
+.dryerViewport[data-dryer-placing="true"] .dryerObjectHandle:not([aria-pressed="true"]) { pointer-events: none; }
+.dryerHeatNote { color: var(--dryer-heat-ink); }
+
+/* Working room: the shared illustrated plan is the canvas; the controls are a separate bench. */
+.dryerWorkbench { container: dryer-workbench / inline-size; min-width: 0; }
+.dryerWorkArea {
+  display: grid;
+  gap: .55rem;
+  min-width: 0;
+  align-items: start;
+}
+.dryerScene {
+  min-width: 0;
+  padding: clamp(.32rem, 1.15vw, .75rem);
+  border: 2px solid #31584e;
+  border-radius: 3px;
+  background: #d7ddc6;
+  box-shadow: inset 0 0 0 1px #eff0d4;
+}
+.dryerScene .dryerPlan > h4 { padding-inline: .2rem; color: #23483e; }
+.dryerScene .dryerViewport { width: 100%; }
+.dryerScene .dryerDrawing { border-radius: 3px; background: transparent; }
+.dryerScene .dryerPlanKey { padding-inline: .18rem; }
+.dryerScene .dryerConditions { background: #edf0d9; }
+.dryerConsole {
+  min-width: 0;
+  border-block-start: 2px solid #406751;
+  padding-inline: .18rem;
+  background: #e9ecd7;
+}
+.dryerConsole .dryerStats { border: 0; padding-block: .46rem; }
+.dryerConsole .dryerStats dd { color: #203d32; white-space: nowrap; }
+.dryerConsole .dryerStats > div:first-child dd { color: #154e42; }
+.dryerConsole .dryerDetails > .dryerDisclosureHeading { margin-block: 0; border-radius: 1px; }
+.dryerDraftNotice { padding: .18rem .45rem .4rem; color: #674718; font-size: .83rem; font-weight: 750; }
+.dryerLots {
+  min-width: 0;
+  padding: .52rem .42rem;
+  border-block: 1px solid #40675166;
+}
+.dryerEmptyLots { display: flex; align-items: center; gap: .42rem; color: #43584d; font-size: .87rem; }
+.dryerUtility.dryerDetails > .dryerDisclosureHeading { background: transparent; margin-block: 0; }
+.dryerUtility.dryerDetails[open] > .dryerDisclosureHeading { background: #ebe6ca; }
+
+@container dryer-workbench (min-width: 568px) {
+  .dryerWorkArea { grid-template-columns: minmax(0,1fr) clamp(12.25rem, 34cqw, 18rem); gap: .85rem; }
+  .dryerConsole .dryerStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: .38rem;
+  }
+  .dryerConsole .dryerStats > div:first-child { grid-column: 1 / -1; }
+  .dryerConsole .dryerStats > div:nth-child(2) { border-inline-start: 0; }
+  .dryerConsole .dryerStats > div:first-child dd { font-size: 1.9rem; }
+}
+@container dryer-workbench (min-width: 930px) {
+  /* Larger plan without the standalone component's compact inline ceiling. */
+  .dryerScene .dryerViewport { width: min(100%, 640px); max-width: none !important; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .dryerScene .dryerViewport { width: min(100%, 430px); }
+}
+
+.storageClimateSummary { display: flex; align-items: center; gap: .55rem; padding: .5rem .65rem; border-top: 1px solid currentColor; }
+.storageClimateSummary strong, .storageClimateSummary small { display: block; }
+.storageClimateThumb { width: 3rem; height: 3rem; object-fit: contain; flex: none; }
+
+.storageInspectCell { fill: #f0dfab; fill-opacity: .18; stroke: #425f52; stroke-width: .8; cursor: pointer; }
+.storageInspectCell[data-filled] { fill: #b7c987; fill-opacity: .74; }
+.storageInspectCell:hover, .storageInspectCell:focus-visible, .storageInspectCell[data-selected] { fill: #f5cb6b; fill-opacity: .82; stroke: #243f37; stroke-width: 1.7; outline: none; }
+.storageInspectFigure { cursor: pointer; }
+.storageMapBadge { cursor: pointer; }
+.storageStatusGlyph circle { fill: #f7ead0; stroke: #344a40; stroke-width: .8; }
+.storageStatusGlyph path { fill: none; stroke: #253c33; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.storageStatusGlyph[data-state="curing"] circle { fill: #efc470; }
+.storageStatusGlyph[data-state="ready"] circle { fill: #b7d5ab; }
+.storageStatusGlyph[data-state="mixed"] circle { fill: #c6d6e0; }
+.storageStatusKey { display: flex; flex-wrap: wrap; gap: .35rem .8rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+.storageStatusKey li, .storageCellStage { display: inline-flex; gap: .35rem; align-items: center; }
+.storageStatusKey li svg, .storageCellStage svg { width: 1.125rem; height: 1.125rem; flex: none; }
+.storageCellSheet { padding: .65rem; margin-top: .65rem; min-width: 0; background: #f8eed5; border: 1px solid #617469; }
+.storageCellSheet:focus-visible { outline: 2px solid #08786b; outline-offset: 3px; }
+.storageCellHeader { display: flex; align-items: center; gap: .55rem; padding-bottom: .45rem; border-bottom: 1px solid #99a092; }
+.storageCellHeader h5 { margin: 0; }
+.storageCellTotals { margin-left: auto; text-align: right; flex: none; }
+.storageCellTotals small { display: block; color: #3a5549; }
+.storageCellSheet[data-storage-cell-compact] li { padding: 0; }
+.storageCompactRow {
+  width: 100%; min-height: 44px; display: grid;
+  grid-template-columns: minmax(0,1fr) max-content auto;
+  align-items: center; gap: .12rem .45rem; text-align: left;
+  padding: .4rem .2rem; background: transparent; color: #172923; border: 0;
+}
+button.storageCompactRow { cursor: pointer; }
+button.storageCompactRow:hover { background: #e7e9d1; }
+button.storageCompactRow:focus-visible { outline: 2px solid #08786b; outline-offset: -2px; }
+.storageCompactName { grid-area: 1 / 1; min-width: 0; overflow-wrap: anywhere; }
+.storageCompactName small { display: block; color: #3a5549; font-size: .79rem; }
+.storageCompactMass { grid-area: 1 / 2; text-align: right; white-space: nowrap; }
+.storageCompactState { grid-area: 2 / 1; display: flex; align-items: center; gap: .28rem; font-size: .8rem; }
+.storageCompactState svg { width: .95rem; height: .95rem; flex: none; }
+.storageCompactQuality { grid-area: 2 / 2; font-size: .8rem; font-variant-numeric: tabular-nums; text-align: right; }
+.storageCompactArrow { grid-area: 1 / 3 / span 2; color: #36574b; }
+
+.storageCellImage { width: 2.85rem; height: 2.85rem; object-fit: contain; }
+.storageCellSheet ul { margin: 0; padding: 0; list-style: none; }
+.storageCellSheet li { padding: .55rem 0; border-bottom: 1px solid #99a092; }
+.storageCellLotTitle { display: flex; align-items: baseline; justify-content: space-between; gap: .45rem; }
+.storageCellLotTitle b { font-size: 1.18em; white-space: nowrap; }
+.storageCellIdentity { display: block; margin-top: .12rem; color: #3a5549; line-height: 1.35; overflow-wrap: anywhere; }
+.storageCellStage { margin: .2rem 0; }
+.storageCellMeters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 8.5rem),1fr)); gap: .4rem .8rem; margin-top: .3rem; }
+.storageCellLotLink { min-height: 0; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .35rem; }
+.storageCellLotLink button { display: inline-flex; align-items: center; gap: .4rem; margin-left: auto; min-height: 44px; }
+.storageCellHint { display: block; margin-top: .4rem; line-height: 1.3; }
+
+
+/* One trial control and its readout; all figures use the same draft calculation. */
+.dryerTrialBench { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));
+  align-items:center; gap:.35rem .85rem; padding:.55rem .65rem; background:#edf0d9;
+  border-radius:.4rem; border:1px solid #6f846a; }
+.dryerTrialBench .airControls { grid-template-columns:minmax(0,1fr); gap:.3rem; }
+.dryerTrialBench .humidityPlot { max-width:none; margin:0; }
+.trialLoadHeading,.trialOccupancy { display:flex; align-items:center; flex-wrap:wrap; gap:.2rem .55rem; }
+.trialLoadHeading { justify-content:space-between; }
+.trialLoadAmount { font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.dryerTrialBench input[type="range"] { width:100%; min-height:44px; margin:0; accent-color:#185749; }
+.dryerTrialBench input[type="range"]:focus-visible { outline:2px solid #185749; }
+.trialOccupancy meter { width:5.5rem; height:.85rem; accent-color:#185749; }
+.trialOccupancy small,.trialReadOnly { font-size:.8rem; color:#36574b; }
+.trialReadOnly { display:block; margin-top:.3rem; }
+.dryerDetails > [data-dryer-estimated-loss] { margin:.2rem 0 0; }
+
+.humidityPlot [data-dryer-rh-low] { color:#863d25; }
+.trialHeatWarning { display:flex; flex-wrap:wrap; gap:.2rem .55rem; margin:.38rem 0 0;
+  padding:.25rem .4rem; border-inline-start:3px solid #9a5c3a; color:#673722; font-size:.84rem; }
+.trialHeatWarning[data-dryer-trial-too-dry] { background:#f6e1bf; }
+
+.trialWetWarning { display:flex; flex-wrap:wrap; gap:.2rem .55rem; margin:.38rem 0 0;
+  padding:.25rem .4rem; border-inline-start:3px dashed #674277; color:#4e345c; background:#e9dfed; font-size:.84rem; }

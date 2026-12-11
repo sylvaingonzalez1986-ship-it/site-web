@@ -72,6 +72,17 @@ describe("jury links from stored harvests", () => {
 });
 
 describe("trim prerequisites in stored harvests", () => {
+  it("places the exact lot’s container control before its statistics and trim action", () => {
+    const storage = storageWithTrim({ status: "unknown", totalGrams: null, completedGrams: null });
+    const id = storage.lots[0].flowerId;
+    const html = renderStorage(storage, { onPlace: vi.fn() });
+    const placement = html.indexOf(`data-storage-placement="${id}"`);
+    expect(placement).toBeGreaterThan(html.indexOf("data-lot-state"));
+    expect(placement).toBeLessThan(html.indexOf("data-harvest-facts"));
+    expect(placement).toBeLessThan(html.indexOf("data-open-trim"));
+    expect(html.match(/data-storage-placement=/g)).toHaveLength(1);
+  });
+
   it.each([
     { status: "required", totalGrams: 120, completedGrams: 0, label: "Trim à faire", action: "Faire le trim" },
     { status: "in-progress", totalGrams: 120, completedGrams: 40, label: "Trim partiel", action: "Continuer le trim" },

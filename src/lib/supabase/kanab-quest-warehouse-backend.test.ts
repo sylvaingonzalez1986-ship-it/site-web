@@ -1,3 +1,4 @@
+import { getKqStorageBalancePrice } from "../kanab-quest-warehouse-retail";
 import retail from "../kanab-quest-warehouse-retail-equipment.json";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const { createSupabaseServiceClient, getKqStaffSnapshot } = vi.hoisted(() => ({ createSupabaseServiceClient: vi.fn(), getKqStaffSnapshot: vi.fn() }));
@@ -5,7 +6,7 @@ vi.mock("./admin", () => ({ createSupabaseServiceClient }));
 vi.mock("./kanab-quest-staff-backend", () => ({ getKqStaffSnapshot }));
 vi.mock("./kanab-quest-warehouse-flow-backend", () => ({ getKqWarehouseSalesForecast: vi.fn().mockResolvedValue(null) }));
 import { compactKqWarehouseToStarterFloor, createKqWarehouseEmpty, createKqWarehouseStarter, getKqWarehouseQuote, type KqWarehouseState } from "../kanab-quest-warehouse";
-import { getKqWarehouseProcessingEquipment, getKqWarehouseRunSnapshot, getKqWarehouseSnapshot, saveKqWarehouseLayout } from "./kanab-quest-warehouse-backend";
+import { readKqPostHarvestRoom, getKqWarehouseProcessingEquipment, getKqWarehouseRunSnapshot, getKqWarehouseSnapshot, saveKqWarehouseLayout } from "./kanab-quest-warehouse-backend";
 import { getKqWarehouseSalesForecast } from "./kanab-quest-warehouse-flow-backend";
 import { initializeKqWarehouseCondition } from "../kanab-quest-warehouse-condition";
 import { createKqCareState } from "../kanab-quest-care";
@@ -24,6 +25,16 @@ const current = () => ({ state: starter, revision: 1, cashCents: 100_000, active
 
 describe("warehouse service boundary", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("uses the observation RPC without settlement or initialization when visiting a post-harvest room", async () => {
+    const rpc = vi.fn().mockResolvedValue({ error: null, data: { state: starter, revision: 1, activeRuns: [] } });
+    createSupabaseServiceClient.mockReturnValue({ rpc });
+    const room = await readKqPostHarvestRoom(userId, "drying");
+    expect(rpc.mock.calls).toEqual([["rpc_kq_observe_warehouse_room", { p_user_id: userId }]]);
+    expect(room.zones.map(zone => zone.id)).toEqual(["starter-drying"]);
+    expect(room).not.toHaveProperty("activeRuns");
+    expect(room).not.toHaveProperty("state");
+  });
 
   it("reads each active campaign once for the owner and discards health from a different phase", async () => {
     const run = { runId: requestKey, leaderRunId: requestKey, zoneId: "a", stageIndex: 2, phase: "rolled", buddieCode: "HH2026-002", startedAt: "2026-11-17T08:00:00Z" };
@@ -368,7 +379,7 @@ describe("warehouse service boundary", () => {
     createSupabaseServiceClient.mockReturnValue({ rpc });
     expect(await getKqWarehouseSnapshot(userId)).toMatchObject({ state: starter, revision: 0, legacyActiveRun: true });
     expect(await getKqWarehouseRunSnapshot(userId)).toBeNull();
-    expect(rpc.mock.calls.every(([name]) => name === "rpc_kq_warehouse_snapshot")).toBe(true);
+    expect(rpc.mock.calls.every(([name]) => name === "rpc_kq_warehouse_snapshot" || name === "rpc_kq_tco_position")).toBe(true);
   });
 
   it("refuses unknown equipment, overlaps and oversized quantities before database access", async () => {
@@ -407,7 +418,7 @@ describe("warehouse service boundary", () => {
       throw new Error("forecast temporarily unavailable");
     });
     expect(await getKqWarehouseSnapshot(userId)).toMatchObject({ state: starter, revision: 1 });
-    expect(order).toEqual(["rpc_kq_warehouse_snapshot", "rpc_kq_warehouse_initialize_onboarding", "commerce-forecast", "rpc_kq_warehouse_snapshot"]);
+    expect(order).toEqual(["rpc_kq_warehouse_snapshot", "rpc_kq_warehouse_initialize_onboarding", "commerce-forecast", "rpc_kq_warehouse_snapshot", "rpc_kq_tco_position"]);
   });
 
   it("uses the shared workshop levels and excludes machines requiring maintenance", async () => {
@@ -468,7 +479,7 @@ describe("warehouse service boundary", () => {
     createSupabaseServiceClient.mockReturnValue({ rpc });
     await expect(saveKqWarehouseLayout({ userId, requestKey, expectedRevision: 1, state: candidate, expectedCostCents: quote.totalCostCents })).rejects.toMatchObject({ status: 409 });
     expect(rpc.mock.calls.find(([name]) => name === "rpc_kq_warehouse_save")![1]).toMatchObject({
-      p_cost_cents: Math.round(4 * retail["CURTEC-60L"].unitPriceCents * 1.15), p_next_state: { serviceZones: candidate.serviceZones, equipment: expect.arrayContaining([{ code: "CURTEC-60L", quantity: 4 }]) },
+      p_cost_cents: Math.round(4 * getKqStorageBalancePrice("CURTEC-60L")! * 1.15), p_next_state: { serviceZones: candidate.serviceZones, equipment: expect.arrayContaining([{ code: "CURTEC-60L", quantity: 4 }]) },
     });
   });
 

@@ -122,7 +122,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
         await refresh();
         if (Number.isSafeInteger(result.cashCents) && result.cashCents >= 0) onPurchased?.(result.cashCents);
       }
-      if (!apply) setFeedback({ scope: applyScope, code, text: replayedPurchase ? "Achat déjà enregistré. Aucun nouveau débit." : "Produit ajouté à la réserve. Achat réglé." });
+      if (!apply) setFeedback({ scope: applyScope, code, text: replayedPurchase ? "Achat déjà enregistré. Aucun nouveau débit." : code === "CARE-STRATIOLAELAPS" && !storage ? "Commande enregistrée · livraison sous 48 h de jeu." : "Produit ajouté à la réserve. Achat réglé." });
     } catch (error) {
       // This explicit server rejection is raised before any purchase is recorded.
       if (!apply && error instanceof Error && error.message === "Le prix ou la surface a changé. Actualise le suivi avant de confirmer.") receipts.current.delete(code);
@@ -185,6 +185,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
           <div className={styles.productIdentity}>
             <small className={styles.stock} data-care-stock={stock ?? undefined} data-stocked={stock !== null && stock > 0 || undefined}>{stock === null ? "Stock à vérifier" : spatial || warehouseShop ? `${stock} charge${stock > 1 ? "s" : ""} en stock` : `${stock} passage${stock > 1 ? "s" : ""} disponible${stock > 1 ? "s" : ""}`}</small>
             <h3>{product.name}</h3>
+            {known && wallet.deliveries?.[product.code] && <small>En livraison · arrivée le {new Date(wallet.deliveries[product.code]).toLocaleString("fr-FR", {dateStyle:"short",timeStyle:"short"})}</small>}
             {pack && <small>{pack.name} · {pack.format}</small>}
             <span className={styles.target}><span>Cible</span>{product.targets.map(target => TARGET_LABELS[target] ?? target).join(" · ")}</span>
             {product.pbi ? <small className={styles.role}>{product.pbi.role}</small> : null}

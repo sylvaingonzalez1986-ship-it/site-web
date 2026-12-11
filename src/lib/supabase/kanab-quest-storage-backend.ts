@@ -1,7 +1,8 @@
 import "server-only";
 
 import { getKqStorageContainer, getKqStorageMethod, isKqStorageLot, KQ_STORAGE_CONTAINERS, KQ_STORAGE_METHODS, projectKqStorageLot, type KqStorageLot } from "@/lib/kanab-quest-storage";
-import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
+import { getKqProductionDryingReadyMs } from "@/lib/kanab-quest-staff-production";
+import type { KqDryingTransferReceipt, KqStaffPostHarvestLot, KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { createSupabaseServiceClient } from "./admin";
 import { settleKqStaffIfAvailable } from "./kanab-quest-staff-backend";
 import { createKqFlowerTrimReader } from "@/lib/kanab-quest-flower-trim";
@@ -13,6 +14,9 @@ function uuid(value: unknown): string {
 }
 function databaseError(message: string): never {
   const messages: Record<string, string> = {
+    drying_transfer_unavailable: "Ce lot n’est pas disponible pour le transfert.",
+    drying_transfer_not_ready: "Ce lot n’a pas fini de sécher.",
+    drying_transfer_no_space: "Pas assez de contenants libres pour tout le lot. Il reste au Séchoir.",
     staff_trim_required: "Termine le trim de cette récolte dans l’Atelier avant de vendre le surplus.",
     storage_invalid_request: "Demande de stockage invalide.", storage_invalid_method: "Installation inconnue.",
     storage_request_mismatch: "Cette demande a déjà servi pour une autre opération.",
@@ -60,6 +64,7 @@ function snapshot(current: StoredSnapshot, staff?: unknown): KqStorageSnapshot {
   return { ...current, catalog: KQ_STORAGE_METHODS, containers: KQ_STORAGE_CONTAINERS, lots: current.lots.filter(lot => lot.marketStatus !== "sold").map(lot => ({
     flowerId: lot.flowerId, varietyName: lot.varietyName, harvestGrams: Number(lot.harvestGrams), flowerStatus: lot.flowerStatus,
     trim: trim(lot.flowerId, lot.state.harvestedAt),
+    ...(lot.state.dryingTransfer ? { dryingTransfer: lot.state.dryingTransfer } : {}),
     projection: projectKqStoredStorageLot(lot, nowMs, current.gameClockCutoverAt ? Date.parse(current.gameClockCutoverAt) : undefined),
     ...(lot.overflowOffer ? { overflowOffer: lot.overflowOffer } : {}),
   })) };
@@ -75,11 +80,28 @@ export async function getKqStorageSnapshot(userId: string) {
   const storage = snapshot(stored, staff);
   // Older SQL snapshots omitted the origin. The staff snapshot uses the same rule.
   const businessStartedAt = stored.businessStartedAt === undefined ? staff?.context?.businessStartedAt : stored.businessStartedAt;
-  return { ...storage, businessStartedAt };
+  const cutover = staff?.context.gameClockCutoverAt ? Date.parse(staff.context.gameClockCutoverAt) : undefined;
+  const production = staff?.state?.production;
+  const staffPostHarvest = production?.lots.flatMap((lot): KqStaffPostHarvestLot[] => {
+    if (!(lot.grams > 0) || lot.stage === "culture") return [];
+    const step = lot.stage === "ready" ? "sell" : lot.stage;
+    const job = production.jobs.find(job => job.lotId === lot.id && job.step === step);
+    return [{ id: lot.id, grams: lot.grams, route: lot.route, stage: lot.stage,
+      readyAt: new Date(getKqProductionDryingReadyMs(lot, cutover)).toISOString(),
+      ...(job ? { workEndsAt: job.completesAt } : {}) }];
+  });
+  return { ...storage, businessStartedAt, ...(staffPostHarvest ? { staffPostHarvest } : {}) };
 }
 export async function handleKqStorageAction(userId: string, body: Record<string, unknown>) {
   uuid(userId);
   const action = String(body.action);
+  if (action === "transfer-dried") {
+    const flowerId = uuid(body.flowerId);
+    if (Object.keys(body).some(key => !["action", "flowerId"].includes(key))) throw new Error("Demande de transfert invalide.");
+    const result = await createSupabaseServiceClient().rpc("rpc_kq_transfer_dried_lot", { p_user_id: userId, p_flower_id: flowerId });
+    if (result.error) databaseError(result.error.message);
+    return result.data as KqDryingTransferReceipt;
+  }
   const needsLot = action === "assign" || action === "place" || action === "sell-overflow";
   if (!["buy", "select-default", "assign", "place", "sell-overflow"].includes(action)
     || (!needsLot && body.flowerId !== undefined)) throw new Error("Demande de stockage invalide.");

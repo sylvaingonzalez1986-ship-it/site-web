@@ -1,3 +1,4 @@
+import { getKqPostHarvestRoomView, type KqPostHarvestRoomKind } from "../kanab-quest-post-harvest-room";
 import { getKqWarehouseAirCoverage } from "../kanab-quest-warehouse-air";
 import { getKqWarehouseStationCoverage, isKqWarehouseStationCode } from "../kanab-quest-warehouse-stations";
 import { validateKqWarehouseSpatialTransition } from "../kanab-quest-warehouse-spatial";
@@ -18,6 +19,7 @@ import {
   type KqWarehouseState,
 } from "@/lib/kanab-quest-warehouse";
 import { createSupabaseServiceClient } from "./admin";
+import type { KqTcoPosition } from "@/lib/kq-tco-workbench";
 import { settleKqCultureCycles } from "./kanab-quest-culture-cycle-backend";
 import { isKqCultureCycle, type KqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
 import { getKqPlayerWorkErrorMessage } from "../kanab-quest-player-work-errors";
@@ -27,6 +29,8 @@ import { getKqWorkshopMachineSpecification } from "../kanab-quest-workshop-machi
 import { isKqProductionReservation, withoutKqProductionEquipment, type KqProductionReservation } from "../kanab-quest-production-reservation";
 import { getKqStaffSnapshot } from "./kanab-quest-staff-backend";
 import { getKqProductionFacilities } from "../kanab-quest-staff-production";
+import { getKqRoomIncidentTreatment, type KqRoomIncidentTreatment } from "../kanab-quest-incident-run";
+import { settleKqIncidents } from "./kanab-quest-incidents-backend";
 import { isKqCareState } from "../kanab-quest-care";
 import { getKqRoomCare } from "../kanab-quest-care-presentation";
 import { initializeKqWarehouseCondition, isKqWarehouseCondition, reconcileKqWarehouseCondition, getKqWarehouseRemovalQuote, removeKqWarehouseZone,
@@ -50,8 +54,9 @@ export type KqWarehouseReceipt = {
 
 export type KqWarehouseActiveRun = {
   runId: string; zoneId: string | null; buddieCode: string; stageIndex: number; phase: string; startedAt: string;
-  campaignId?: string; leaderRunId?: string;
+  campaignId?: string; leaderRunId?: string; bedReleasedForDrying?: boolean;
   roomCare?: ReturnType<typeof getKqRoomCare>;
+  roomTreatment?: KqRoomIncidentTreatment;
   powerOutage?: boolean;
   cultureCycle?: KqCultureCycle;
 };
@@ -62,6 +67,7 @@ export type KqWarehouseCompletedRun = {
 };
 
 export type KqWarehouseSnapshot = {
+  tcoPosition?: KqTcoPosition;
   serverNow?: string;
   businessStartedAt?: string | null;
   /** Missing on an older server; null explicitly confirms no commercial reservation. */
@@ -107,6 +113,9 @@ function databaseError(message: string): never {
   const workError = getKqPlayerWorkErrorMessage(message);
   if (workError) throw new KqWarehouseError(workError, 409);
   const failures: [string, string, number][] = [
+    ["kq_dryer_appliance_plan_invalid", "Vérifie les appareils du Séchoir : un seul par fonction, sur une case dédiée.", 409],
+    ["kq_drying_method_support_busy", "Ce support est occupé par une récolte. Transfère le lot au Stockage avant de retirer de la place au Séchoir.", 409],
+    ["kq_bed_protect_plan", "Il y a encore du sol vivant dans ce bac. Vide-le explicitement avant de modifier sa surface ou son support.", 409],
     ["irrigation_resale_lines_in_use", "Des lignes à revendre desservent encore une autre zone. Retire leur pose ou conserve le matériel.", 409],
     ["staff_production_capacity", "Le séchage ou le stockage disponible ne couvre pas ce nouveau rendement. Aucun équipement n’a été acheté.", 409],
     ["staff_production_budget", "Le plafond quotidien de production ne couvre pas le coût du nouveau cycle. Ajuste-le dans Personnel avant l’achat.", 409],
@@ -125,9 +134,10 @@ function databaseError(message: string): never {
     ["kq_buddie_not_owned", "Choisis un Buddie présent dans ta collection.", 400],
     ["warehouse_zone_in_use", "Attends la récolte pour déplacer, redimensionner ou supprimer cette zone, ou changer son Buddie.", 409],
     ["warehouse_buddie_not_owned", "Choisis un Buddie présent dans ta collection.", 400],
+    ["warehouse_tco_position", "La cuve TCO occupe cette case ou son passage serait bloqué. Déplace la cuve depuis Piloter, puis reprends le plan.", 409],
     ["warehouse_revision_changed", "Le plan a changé dans une autre fenêtre. Actualise l’entrepôt avant de confirmer.", 409],
-    ["warehouse_floor_changed", "Les dimensions de l’entrepôt ont changé. Actualise le plan avant de confirmer.", 409],
-    ["warehouse_floor_invalid", "Les zones doivent rester dans les limites de l’entrepôt, sans se chevaucher.", 400],
+    ["warehouse_floor_changed", "Les dimensions du plan ont changé. Actualise-le avant de confirmer.", 409],
+    ["warehouse_floor_invalid", "Les zones doivent rester dans les limites de leur salle, sans se chevaucher.", 400],
     ["warehouse_request_mismatch", "Cette demande a déjà servi à un autre aménagement.", 409],
     ["warehouse_active_run", "Termine la culture en cours avant de modifier l’entrepôt.", 409],
     ["warehouse_price_changed", "Le devis a changé. Vérifie le nouveau montant avant de confirmer.", 409],
@@ -192,6 +202,7 @@ function cleanState(value: unknown, trustedDerivedFields = false): KqWarehouseSt
     ...(value.handlingPlacements !== undefined ? { handlingPlacements: value.handlingPlacements.map(({ code, x, y }) => ({ code, x, y })) } : {}),
     ...(trustedDerivedFields && value.stationService !== undefined ? { stationService: value.stationService } : {}),
     ...(value.floor ? { floor: { ...value.floor } } : {}),
+    ...(value.dryerBays ? { dryerBays: value.dryerBays } : {}),
     zones: value.zones.map(zone => ({
       id: zone.id, name: zone.name, x: zone.x, y: zone.y, width: zone.width, height: zone.height,
       active: zone.active, lightingCode: zone.lightingCode, airCode: zone.airCode,
@@ -199,6 +210,9 @@ function cleanState(value: unknown, trustedDerivedFields = false): KqWarehouseSt
       ...(zone.buddieCode !== undefined ? { buddieCode: zone.buddieCode } : {}),
       ...(zone.optionCodes !== undefined ? { optionCodes: [...zone.optionCodes].sort() } : {}),
     })),
+    ...(value.dryingClimate ? { dryingClimate: { ...value.dryingClimate } } : {}),
+    ...(value.dryingApplianceLayout === 1 ? { dryingApplianceLayout: 1 as const } : {}),
+    ...(value.postHarvestLayout === 1 ? { postHarvestLayout: 1 as const } : {}),
     ...(value.serviceZones !== undefined ? { serviceZones: value.serviceZones.map(zone => ({
       id: zone.id, name: zone.name, x: zone.x, y: zone.y, width: zone.width, height: zone.height,
       kind: zone.kind, deviceCode: zone.deviceCode,
@@ -294,23 +308,35 @@ async function convertHandlingEquipment(userId: string, current: StoredSnapshot)
 
 /** One narrow read per overview, including one row per shared campaign. If a
  * stage changes between reads, retain only its original navigational summary. */
-async function withRoomObservations<T extends { activeRuns?: KqWarehouseActiveRun[] }>(userId: string, snapshot: T): Promise<T> {
+async function withRoomObservations<T extends { state: KqWarehouseState; activeRuns?: KqWarehouseActiveRun[] }>(userId: string, snapshot: T): Promise<T> {
   if (!snapshot.activeRuns?.length) return snapshot;
   const ids = [...new Set(snapshot.activeRuns.map(run => run.leaderRunId ?? run.runId))];
   try {
     const { data, error } = await createSupabaseServiceClient().from("kq_runs")
-      .select("id,stage:state->stageIndex,phase:state->>phase,care:state->care,outage:state->powerOutage,cycle:state->cultureCycle")
+      .select("id,stage:state->stageIndex,phase:state->>phase,care:state->care,incidents:state->incidentSimulation,outage:state->powerOutage,cycle:state->cultureCycle")
       .eq("user_id", userId).eq("status", "active").in("id", ids);
     if (error || !data) return snapshot;
     const rows = new Map(data.map(row => [row.id, row]));
     return { ...snapshot, activeRuns: snapshot.activeRuns.map(run => {
       const row = rows.get(run.leaderRunId ?? run.runId);
       if (!row || row.stage !== run.stageIndex || row.phase !== run.phase) return run;
-      return { ...run, ...(isKqCareState(row.care) ? { roomCare: getKqRoomCare(run.stageIndex, row.care, run.zoneId) } : {}),
+      const zone = snapshot.state.zones.find(item => item.id === run.zoneId);
+      const roomTreatment = zone && !run.campaignId && run.stageIndex < 5 ? getKqRoomIncidentTreatment(row.incidents, zone) : undefined;
+      return { ...run, ...(roomTreatment ? { roomTreatment } : {}), ...(isKqCareState(row.care) ? { roomCare: getKqRoomCare(run.stageIndex, row.care, run.zoneId) } : {}),
         ...(typeof row.outage === "boolean" ? { powerOutage: row.outage } : {}),
         ...(isKqCultureCycle(row.cycle) ? { cultureCycle: row.cycle } : {}) };
     }) };
   } catch { return snapshot; }
+}
+
+export async function readKqPostHarvestRoom(userId: string, kind: KqPostHarvestRoomKind) {
+  assertUuid(userId);
+  const response = await createSupabaseServiceClient().rpc("rpc_kq_observe_warehouse_room", { p_user_id: userId });
+  if (response.error) databaseError(response.error.message);
+  if (!response.data) return getKqPostHarvestRoomView(null, kind);
+  const state: unknown = response.data.state;
+  if (!isKqWarehouseState(state)) throw new KqWarehouseError("Plan de la salle indisponible.", 503);
+  return getKqPostHarvestRoomView(state, kind);
 }
 
 export async function observeKqWarehouseRoom(userId: string) {
@@ -327,6 +353,13 @@ export async function observeKqWarehouseRoom(userId: string) {
 }
 
 /** Conversion is free, archived and postponed while a historical culture is active. */
+async function withTcoPosition(userId: string, snapshot: KqWarehouseSnapshot): Promise<KqWarehouseSnapshot> {
+  const position = await createSupabaseServiceClient().rpc("rpc_kq_tco_position", { p_user_id: userId });
+  const point = position.data as KqTcoPosition | null;
+  return !position.error && point && Number.isInteger(point.x) && Number.isInteger(point.y) && Number.isInteger(point.version)
+    ? { ...snapshot, tcoPosition: point } : snapshot;
+}
+
 export async function getKqWarehouseSnapshot(userId: string, options?: { preserveLayout?: boolean; cultureDetails?: boolean }): Promise<KqWarehouseSnapshot> {
   assertUuid(userId);
   const clock = options?.cultureDetails ? await settleKqCultureCycles(userId) : undefined;
@@ -345,7 +378,11 @@ export async function getKqWarehouseSnapshot(userId: string, options?: { preserv
   // Commerce may settle pending proceeds, even before an optional forecast fails.
   // Always return the wallet after that settlement and any conversion.
   const result = withSales(publicSnapshot(await ensureCondition(userId, await readStoredSnapshot(userId))), forecast);
-  return clock ? withRoomObservations(userId, { ...result, ...clock }) : result;
+  const displayed = await withTcoPosition(userId, result);
+  if (clock && displayed.activeRuns?.some(run => !run.campaignId && run.stageIndex < 5)) {
+    await settleKqIncidents(userId, clock).catch(() => undefined);
+  }
+  return clock ? withRoomObservations(userId, { ...displayed, ...clock }) : displayed;
 }
 
 export async function saveKqWarehouseLayout(input: {
@@ -398,7 +435,7 @@ export async function saveKqWarehouseLayout(input: {
   }) ?? current.state.stationPlacements;
   const effectiveHandling = candidate.handlingPlacements ?? current.state.handlingPlacements;
   const effectivePartitions = candidate.partitions ?? current.state.partitions;
-  const effective = { ...candidate, ...(effectiveAir !== undefined ? { airPlacements: effectiveAir } : {}),
+  const effective = { ...candidate, ...(current.state.postHarvestLayout === 1 ? { postHarvestLayout: 1 as const } : {}), ...(effectiveAir !== undefined ? { airPlacements: effectiveAir } : {}),
     ...(effectiveStations !== undefined ? { stationPlacements: effectiveStations } : {}),
     ...(effectiveHandling !== undefined ? { handlingPlacements: effectiveHandling } : {}),
     ...(effectivePartitions !== undefined ? { partitions: effectivePartitions } : {}) };
@@ -436,7 +473,7 @@ export async function saveKqWarehouseLayout(input: {
   }
   // The loaded JSONB plan and a client draft can encode identical zone fields
   // in different key orders. Canonicalize both sides before comparing identities.
-  const occupiedRuns = current.activeRuns ?? [];
+  const occupiedRuns = (current.activeRuns ?? []).filter(run => !run.bedReleasedForDrying);
   const installedZones = occupiedRuns.length ? cleanState(current.state).zones : [];
   for (const run of occupiedRuns) {
     const before = installedZones.find(zone => zone.id === run.zoneId);
@@ -490,14 +527,14 @@ export async function saveKqWarehouseLayout(input: {
     if (!next?.available) databaseError("staff_production_capacity");
     if (next.cycleCostCents > productionStaff.state!.production!.settings.maxDailyCostCents) databaseError("staff_production_budget");
   }
-  return withSales(publicSnapshot(storedSnapshot(await supabase.rpc(productionStaff ? "rpc_kq_warehouse_save_production_equipment" : condition ? "rpc_kq_warehouse_save_condition" : "rpc_kq_warehouse_save", {
+  return withTcoPosition(input.userId, withSales(publicSnapshot(storedSnapshot(await supabase.rpc(productionStaff ? "rpc_kq_warehouse_save_production_equipment" : condition ? "rpc_kq_warehouse_save_condition" : "rpc_kq_warehouse_save", {
     p_user_id: input.userId, p_request_key: input.requestKey, p_request: request,
     p_expected_revision: input.expectedRevision, p_previous_state: current.state,
     p_next_state: quote.nextState, p_cost_cents: quote.totalCostCents,
     ...(condition ? { p_previous_assets: current.cultureEquipment!.assets, p_next_assets: condition.assets } : {}),
     ...(productionStaff ? { p_expected_staff_revision: productionStaff.revision,
       p_settled_at: productionStaff.state!.production!.advancedAt } : {}),
-  }))), forecast);
+  }))), forecast));
 }
 
 /** New games always use the warehouse; an active historical game can finish unchanged. */
@@ -529,7 +566,7 @@ async function removalSnapshot(input: { userId: string; zoneId: string; expected
   const current = await ensureCondition(input.userId, await readStoredSnapshot(input.userId));
   if (!current.state || current.revision !== input.expectedRevision) databaseError("warehouse_revision_changed");
   if (!current.cultureEquipment) throw new KqWarehouseError("La mise à jour du suivi du matériel est nécessaire pour supprimer une zone.", 503);
-  if (current.legacyActiveRun || (current.activeRun && !current.activeRuns?.length) || current.activeRuns?.some(run => !run.zoneId || run.zoneId === input.zoneId)) databaseError("warehouse_zone_busy");
+  if (current.legacyActiveRun || (current.activeRun && !current.activeRuns?.length) || current.activeRuns?.some(run => !run.bedReleasedForDrying && (!run.zoneId || run.zoneId === input.zoneId))) databaseError("warehouse_zone_busy");
   if (current.productionReservation?.zoneId === input.zoneId) databaseError("staff_production_occupied");
   if (!current.state.zones.some(zone => zone.id === input.zoneId)) throw new KqWarehouseError("Cette zone de culture n’existe plus.", 409);
   if (current.state.stationPlacements?.some(station => station.code !== "SIM-WATER-03" && station.zoneIds?.includes(input.zoneId))) {

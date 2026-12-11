@@ -139,7 +139,7 @@ export function getKqReleveHarvests(state: KqReleveProductionState) {
 
 export function getKqReleveStorageContainers(state: KqReleveProductionState): Record<string, number> {
   const owned: Record<string, number> = {};
-  for (const item of getKqWarehouseEquipmentDemand(state.warehouse.zones, state.warehouse.serviceZones, state.warehouse.storageClimateCode, state.warehouse.airPlacements)) {
+  for (const item of getKqWarehouseEquipmentDemand(state.warehouse.zones, state.warehouse.serviceZones, state.warehouse.storageClimateCode, state.warehouse.airPlacements, state.warehouse.postHarvestLayout)) {
     if (item.code === 'LP-SUPER-1L' || item.code === 'BROR-JARS-48') owned['GLASS-1L'] = (owned['GLASS-1L'] ?? 0) + item.quantity * (item.code === 'LP-SUPER-1L' ? 6 : 48);
     if (item.code === 'CURTEC-60L') owned['CURTEC-60L'] = (owned['CURTEC-60L'] ?? 0) + item.quantity;
   }

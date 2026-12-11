@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getKqJuryReadiness, getKqTrimHref, getKqTrimPresentation } from "./kanab-quest-jury-readiness";
+import { getKqJuryReadiness, getKqTrimHref, getKqTrimPresentation, getKqTrimStorageReturn } from "./kanab-quest-jury-readiness";
 import { getKqHarvestActions, getKqHarvestRows } from "./kanab-quest-harvests";
 import { getKqLotSummary } from "./kanab-quest-lot-summary";
 import { createKqOperationsLesson, getKqOperationsStorage } from "./kanab-quest-operations-lesson";
@@ -66,5 +66,18 @@ describe("confirmed trim and curing before jury", () => {
   it("preserves the exact homonymous lot and return context in the trim link", () => {
     const query = new URL(getKqTrimHref("lot A/&", "harvests", "storage"), "https://fixture.invalid").searchParams;
     expect(Object.fromEntries(query)).toEqual({ view: "workshop", section: "processing", workshop: "trim", flower: "lot A/&", from: "harvests", fromFlower: "lot A/&", fromSection: "storage" });
+  });
+});
+
+describe("retour de l’Atelier au même lot", () => {
+  const lot = "lot-suivi";
+  const params = () => new URL(getKqTrimHref(lot, "workshop", "storage"), "https://example.test").searchParams;
+  it("retrouve le lot exact même lorsque les deux pièces partagent la vue workshop", () => {
+    expect(getKqTrimStorageReturn(params())).toEqual({ flowerId: lot, href: "/arene/placard?view=workshop&section=storage&flower=lot-suivi" });
+  });
+  it.each([["view", "harvests"], ["section", "storage"], ["workshop", "processing"], ["from", "arena"], ["fromSection", ""], ["fromFlower", "autre-lot"], ["flower", ""]])("ignore un retour ambigu (%s)", (key, value) => {
+    const query = params();
+    query.set(key, value);
+    expect(getKqTrimStorageReturn(query)).toBeNull();
   });
 });

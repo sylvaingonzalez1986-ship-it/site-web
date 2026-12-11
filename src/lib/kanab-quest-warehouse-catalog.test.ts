@@ -1,4 +1,4 @@
-import { getKqWarehouseRetailPrice } from "./kanab-quest-warehouse-retail";
+import { getKqStorageBalancePrice, getKqWarehouseRetailPrice } from "./kanab-quest-warehouse-retail";
 import { existsSync } from "node:fs";
 import { getKqCareProductArtwork } from "./kanab-quest-care-artwork";
 import { KQ_WAREHOUSE_PREPARATION_CATALOG, getKqWarehouseInputPack, isKqWarehouseInputCode } from "./kanab-quest-warehouse-preparations";
@@ -10,7 +10,7 @@ import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapsho
 describe("warehouse retail input packs", () => {
   it("gives every purchased pack a physical format, sourced price, whole game charges and its own illustration", () => {
     const codes = Object.keys(KQ_WAREHOUSE_PREPARATION_CATALOG).filter(isKqWarehouseInputCode);
-    expect(codes).toHaveLength(18);
+    expect(codes).toHaveLength(24);
     for (const code of codes) {
       const pack = getKqWarehouseInputPack(code)!;
       const artwork = getKqCareProductArtwork(code)!;
@@ -30,11 +30,11 @@ describe("warehouse retail input packs", () => {
 });
 
 describe("fictional equipment tiers", () => {
-  it("offers exactly three purchasable tiers at their documented retail prices", () => {
+  it("offers three purchasable support tiers, with explicit game-price overrides", () => {
     for (const kind of ["lighting", "air", "drying", "storage"]) {
-      const devices = KQ_WAREHOUSE_CATALOG.filter(device => device.kind === kind && device.purchasable !== false);
+      const devices = KQ_WAREHOUSE_CATALOG.filter(device => device.kind === kind && device.purchasable !== false && !device.code.startsWith("KQ-DRY-"));
       expect(devices.map(device => device.tier)).toEqual(["economy", "standard", "premium"]);
-      for (const device of devices) expect(device.priceCents).toBe(getKqWarehouseRetailPrice(device.code)?.unitPriceCents);
+      for (const device of devices) expect(device.priceCents).toBe(getKqStorageBalancePrice(device.code) ?? getKqWarehouseRetailPrice(device.code)?.unitPriceCents);
     }
     for (const family of KQ_WAREHOUSE_OPTION_FAMILIES) {
       const options = KQ_WAREHOUSE_OPTIONS.filter(option => option.family === family.code);
@@ -62,15 +62,16 @@ describe("fictional equipment tiers", () => {
       const devices = KQ_WAREHOUSE_CATALOG.filter(device => device.kind === kind && device.purchasable !== false);
       for (let width = 1; width <= 40; width++) for (let height = 1; height <= 25; height++) {
         const area = width * height;
-        const quotes = devices.map(device => kind === "lighting" || kind === "air"
+        const valid = devices.filter(device => !device.code.startsWith("KQ-DRY-") || area === 1);
+        const quotes = valid.map(device => kind === "lighting" || kind === "air"
           ? getKqWarehouseZoneQuote({ ...base, width, height, [kind === "lighting" ? "lightingCode" : "airCode"]: device.code })
           : getKqWarehouseServiceZoneQuote({ id: "test", name: "Test", x: 0, y: 0, width, height, kind, deviceCode: device.code }));
         for (const [index, quote] of quotes.entries()) {
-          const line = quote.devices.find(item => item.code === devices[index].code)!;
-          const expectedCount = devices[index].zoneLayout ? area * devices[index].zoneLayout.unitsPerM2
-            : Math.ceil(area / devices[index].gameCapacity.value);
+          const line = quote.devices.find(item => item.code === valid[index].code)!;
+          const expectedCount = valid[index].zoneLayout ? area * valid[index].zoneLayout.unitsPerM2
+            : Math.ceil(area / valid[index].gameCapacity.value);
           expect(line.quantity).toBe(expectedCount);
-          expect(line.totalCents).toBe(expectedCount * devices[index].priceCents);
+          expect(line.totalCents).toBe(expectedCount * valid[index].priceCents);
         }
       }
     }
@@ -95,7 +96,7 @@ describe("fictional equipment tiers", () => {
 
   it("adds real simulated drying/storage capacity without inventing electricity charges", () => {
     for (const kind of ["drying", "storage"] as const) {
-      const devices = KQ_WAREHOUSE_CATALOG.filter(device => device.kind === kind);
+      const devices = KQ_WAREHOUSE_CATALOG.filter(device => device.kind === kind && !device.code.startsWith("KQ-DRY-"));
       const quotes = devices.map(device => getKqWarehouseServiceZoneQuote({ id: "service", name: "Service", x: 0, y: 0, width: 1, height: 1, kind, deviceCode: device.code }));
       expect(quotes[1].capacityGrams).toBeGreaterThan(quotes[0].capacityGrams);
       expect(quotes[2].capacityGrams).toBeGreaterThan(quotes[1].capacityGrams);
@@ -125,12 +126,13 @@ describe("fictional equipment tiers", () => {
   });
 
   it("identifies the retail price of every purchasable device", () => {
-    for (const device of KQ_WAREHOUSE_CATALOG.filter(item => item.purchasable !== false)) {
+    for (const device of KQ_WAREHOUSE_CATALOG.filter(item => item.purchasable !== false && !item.code.startsWith("KQ-DRY-"))) {
       const reference = getKqWarehouseRetailPrice(device.code);
       expect(reference, device.code).toBeDefined();
       expect(device.sourceUrl).toEqual(reference?.url);
-      expect(device.priceCents).toEqual(reference?.unitPriceCents);
-      expect(device.priceBasis).toBe("observed");
+      const override = getKqStorageBalancePrice(device.code);
+      expect(device.priceCents).toEqual(override ?? reference?.unitPriceCents);
+      expect(device.priceBasis).toBe(override === undefined ? "observed" : "simulation");
     }
   });
 });

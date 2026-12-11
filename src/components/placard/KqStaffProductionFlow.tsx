@@ -15,7 +15,7 @@ import styles from "./KqStaffProductionFlow.module.css";
 type Stage = KqProductionLot["stage"];
 const stages: { id: Stage; name: string; step: Exclude<KqProductionStep, "auto">; description: string }[] = [
   { id: "culture", name: "Culture", step: "culture", description: "Trois gestes de culture, avec une attente entre les jalons. La qualité et la récolte seront connues à la fin." },
-  { id: "drying", name: "Maturation", step: "trim", description: "Six heures réelles de maturation après récolte. Ce temps passe sans mobiliser de salarié." },
+  { id: "drying", name: "Séchage", step: "trim", description: "Le lot sèche sans mobiliser de salarié. Le réglage du Séchoir s’applique aux nouvelles récoltes." },
   { id: "trim", name: "Trim", step: "trim", description: "Les fleurs sont préparées à la main. La compétence Transformation détermine la cadence et la qualité du trim." },
   { id: "processing", name: "Tamisage", step: "processing", description: "Le tamis transforme les fleurs en hash. Les grammes affichés suivent les fleurs entrantes ; le rendement final dépend du salarié." },
   { id: "ready", name: "Vente", step: "sell", description: "Les produits prêts attendent un créneau de vente. Le prix dépend de la qualité et de la compétence Vente du salarié." },
@@ -53,7 +53,7 @@ export function KqStaffProductionFlow({ snapshot, disabled, employeeId, onEmploy
   return <div className={styles.flow} data-production-flow>
     <p className={styles.route} data-production-route>
       <PackageOpen size={18} aria-hidden="true" />
-      {hashRoute ? "Fleurs → trim → hash → vente" : "Fleurs → trim → vente"}
+      {hashRoute ? "Culture → séchage → trim → hash → vente" : "Culture → séchage → trim → vente"}
       <span>Lots commerciaux · aucun point</span>
     </p>
     <KqPrintedArt kind="staff-production" className={styles.panorama} sizes="(max-width: 680px) 100vw, 1100px" />
@@ -81,12 +81,14 @@ export function KqStaffProductionFlow({ snapshot, disabled, employeeId, onEmploy
         const job = production!.jobs.find(item => item.lotId === lot.id);
         const worker = job ? snapshot.state.employees.find(employee => employee.id === job.employeeId) : null;
         const readyAt = getKqProductionDryingReadyMs(lot, cutover);
+        const dryingDuration = lot.dryingClimate ? lot.dryingClimate.baseMinutes * 60_000 : KQ_PRODUCTION_DRYING_MS;
+        const dryingStarted = lot.dryingStartedAt ? Date.parse(lot.dryingStartedAt) : Date.parse(lot.readyAt) - dryingDuration;
         const waiting = (lot.stage === "culture" || lot.stage === "drying") && readyAt > now;
         const skill = selected === "culture" ? "culture" : selected === "ready" ? "sales" : "processing";
         return <article key={lot.id} className={styles.lot} data-production-lot={lot.id}>
           <div className={styles.lotHeading}><h4>Lot {lot.id.split("-").at(-1)}</h4><strong>{lot.stage === "culture" ? `${n(lot.potentialGrams)} g réservés` : `${n(lot.grams)} g ${lot.stage === "ready" && lot.route === "dry-sift" ? "de hash" : "de fleurs"}`}</strong></div>
           {lot.stage === "culture" ? <KqProgressMeter label={`Gestes de culture · ${lot.cultureStage} / 3 jalons terminés`} value={lot.cultureHours} max={3 * (production!.facility?.areaM2 ?? 0)} valueLabel={`${n(lot.cultureHours)} / ${n(3 * (production!.facility?.areaM2 ?? 0))} h confirmées`} />
-            : lot.stage === "drying" ? <KqProgressMeter label="Maturation passive" value={Math.max(0, Math.min(KQ_PRODUCTION_DRYING_MS, kqGameElapsedMs(Date.parse(lot.readyAt) - KQ_PRODUCTION_DRYING_MS, now, cutover)))} max={KQ_PRODUCTION_DRYING_MS} valueLabel={waiting ? `Prête le ${date(new Date(readyAt).toISOString())}` : "Échéance atteinte · actualisation nécessaire"} />
+            : lot.stage === "drying" ? <KqProgressMeter label="Séchage passif" value={Math.max(0, Math.min(dryingDuration, kqGameElapsedMs(dryingStarted, now, cutover)))} max={dryingDuration} valueLabel={waiting ? `Prête le ${date(new Date(readyAt).toISOString())}` : "Échéance atteinte · actualisation nécessaire"} />
               : lot.stage === "trim" || lot.stage === "processing" ? <KqProgressMeter label={lot.stage === "trim" ? "Fleurs trimées" : "Fleurs tamisées"} value={(lot.stage === "trim" ? lot.grams : lot.equivalentGrams) - lot.remainingWork} max={lot.stage === "trim" ? lot.grams : lot.equivalentGrams}
                 valueLabel={`${n((lot.stage === "trim" ? lot.grams : lot.equivalentGrams) - lot.remainingWork)} / ${n(lot.stage === "trim" ? lot.grams : lot.equivalentGrams)} g confirmés`} /> : null}
           {lot.stage !== "culture" ? <p className={styles.quality}>Qualité {lot.stage === "trim" || lot.stage === "processing" ? "actuelle" : "commerciale"} : <strong>{n(lot.quality)} / 100</strong></p> : <p className={styles.quality}>Récolte et qualité encore inconnues.</p>}

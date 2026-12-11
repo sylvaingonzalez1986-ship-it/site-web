@@ -11,6 +11,7 @@ export type CannabisReferenceDiagram = Readonly<{
 export type CannabisReferenceSection = Readonly<{
   id: string; title: string; paragraphs: readonly string[]; sourceIds: readonly string[];
   anchorIds?: readonly string[];
+  basis?: "game";
   details?: Readonly<{ title: string; paragraphs: readonly string[]; sourceIds: readonly string[] }>;
 }>;
 export type CannabisReferenceArticle = Readonly<{

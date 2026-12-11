@@ -30,6 +30,21 @@ describe("bilan local pendant la culture", () => {
     expect(once.care?.problems.map(p => p.severity)).toEqual([2, 3]);
     expect(assessKqIrrigation(once, snapshot).care).toEqual(once.care);
   });
+  it("ne crédite pas une solution qui n’est plus récente ni une zone hydriquement stressée au bilan", () => {
+    const affected = { ...state, care: { ...state.care, problems: [{
+      code: "MAGNESIUM", severity: 3 as const, status: "confirmed" as const, trend: "stable" as const,
+      appearedAt: 0, variant: 0 as const, plants: [{ zoneId: "starter", x: 0, y: 0, slot: 0 as const, severity: 3 as const }],
+    }] } };
+    const recent = assessKqIrrigation(affected, snapshot);
+    const old = assessKqIrrigation(affected, { ...snapshot, needs: [{ ...snapshot.needs[0], nutritionStatus: "due" }] });
+    const stillDry = assessKqIrrigation(affected, { ...snapshot, needs: [{ ...snapshot.needs[0], waterPercent: 28 }] });
+    expect(recent.care?.problems[0].severity).toBe(2);
+    expect(old.care?.problems[0].severity).toBe(3);
+    expect(stillDry.care?.problems[0].severity).toBe(3);
+    expect(old.warehousePreparations?.starter.assessedNutritionAt).toBeUndefined();
+    expect(stillDry.warehousePreparations?.starter.assessedNutritionAt).toBeUndefined();
+  });
+
   it("compte la sécheresse au bilan, avec un plafond pour toute la culture", () => {
     const dry = { ...snapshot, needs: [{ ...snapshot.needs[0], waterPercent: 28 }] };
     const once = assessKqIrrigation(state, dry);

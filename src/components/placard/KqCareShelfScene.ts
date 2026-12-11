@@ -1,3 +1,4 @@
+import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { KqCareShelfProduct } from "./KqCareShelf";
@@ -178,7 +179,8 @@ export function mountCareShelfScene(canvas: HTMLCanvasElement, track: HTMLDivEle
   plank.position.y = -1.02;
   stage.add(plank);
   const shade = new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, depthWrite: false });
-  const models = products.map(product => {
+  // A registered illustration is drawn once, in HTML over the shelf.
+  const models = products.filter(product => !getKqCareProductArtwork(product.id)).map(product => {
     const slot = new THREE.Group();
     const model = productModel(carePackaging(product));
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.2), shade);

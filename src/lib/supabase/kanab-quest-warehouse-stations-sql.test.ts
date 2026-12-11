@@ -1,9 +1,10 @@
+import { getKqStorageBalancePrice } from "../kanab-quest-warehouse-retail";
 import retailEquipment from "../kanab-quest-warehouse-retail-equipment.json";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { initializeKqWarehouseCondition, reconcileKqWarehouseCondition } from "../kanab-quest-warehouse-condition";
-import { createKqWarehouseEmpty, createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot } from "../kanab-quest-warehouse";
+import { createKqWarehouseEmpty, createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot, getKqWarehouseServiceZoneQuote } from "../kanab-quest-warehouse";
 import { quoteKqWarehouseEnergy } from "../kanab-quest-warehouse-run";
 import { summarizeKqEquipmentLoadout } from "../kanab-quest-equipment";
 import { getKqStaffSharedTrimQuote } from "../kanab-quest-staff-trim";
@@ -93,6 +94,7 @@ beforeAll(async () => {
   await db.exec(migration("20261121002200_kq_warehouse_retail_prices"));
   await db.exec(migration("20261122000300_kq_warehouse_airlock_price"));
   await db.exec(migration("20261122000400_kq_warehouse_climate_control_units"));
+  await db.exec(migration("20261209184500_kq_storage_equipment_balance"));
 }, 30_000);
 
 afterAll(async () => { await db?.close(); });
@@ -110,6 +112,24 @@ async function projection(name: string, value: unknown) {
 }
 
 describe("physical station SQL invariants", () => {
+  it("validates the storage balance prices, rejects a stale quote, and does not charge existing stock", async () => {
+    const validate = (before: typeof empty, after: typeof empty, cents: number) => db.query(
+      "SELECT public.kq_warehouse_validate_catalog_change($1,$2,$3)", [before, after, cents]);
+    for (const [deviceCode, cents, units, grams] of [
+      ["LP-SUPER-1L", 2870, 4, 1200], ["BROR-JARS-48", 27960, 1, 2400], ["CURTEC-60L", 14990, 4, 12000],
+    ] as const) {
+      expect(await projection("kq_warehouse_device", deviceCode)).toMatchObject({ priceCents: cents });
+      const serviceZones = [{ id: "store", kind: "storage" as const, name:"Stockage", deviceCode, x:1, y:1, width:1, height:1 }];
+      const quote = getKqWarehouseQuote({ ...empty, serviceZones }, empty);
+      expect(quote.purchases).toMatchObject([{ code: deviceCode, quantity: units, totalCents: cents*units }]);
+      expect(getKqWarehouseServiceZoneQuote(serviceZones[0]).capacityGrams).toBe(grams);
+      await validate(empty, quote.nextState, quote.totalCostCents);
+      if (deviceCode === "CURTEC-60L") await expect(validate(empty,quote.nextState,
+        quote.totalCostCents - Math.round(units*(cents-3490)*1.15))).rejects.toThrow("warehouse_price_changed");
+      await validate(quote.nextState, quote.nextState, 0);
+    }
+  });
+
   it("charges exactly 15,000 euros for the entrance and preserves separately priced works and paid stock", async () => {
     const airlock = stations[1];
     const validatePrice = (previous: typeof empty, next: typeof empty, cents: number) => db.query(
@@ -133,10 +153,10 @@ describe("physical station SQL invariants", () => {
     expect(paid.installationCostCents).toBe(otherWorks.installationCostCents);
     await validatePrice(empty, paid.nextState, paid.totalCostCents);
   });
-  it("quotes public prices for each warehouse sale unit", async () => {
+  it("quotes the game price for each warehouse sale unit", async () => {
     for (const [code, offer] of Object.entries(retailEquipment)) {
       const result = await db.query<{ price: number }>("SELECT public.kq_warehouse_retail_price($1) AS price", [code]);
-      expect(result.rows[0].price, code).toBe(offer.unitPriceCents);
+      expect(result.rows[0].price, code).toBe(getKqStorageBalancePrice(code) ?? offer.unitPriceCents);
     }
   });
   it("agrees on procurement and selected-zone effects and rejects unfunded stations", async () => {

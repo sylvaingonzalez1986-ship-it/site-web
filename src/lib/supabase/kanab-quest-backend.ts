@@ -1,3 +1,4 @@
+import { isKqDryingMethod, type KqDryingMethod } from "../kq-drying-method";
 import "server-only";
 import { kqLivingIncidentsEnabled } from "@/lib/kanab-quest-incident-release";
 import { createHash } from "node:crypto";
@@ -1117,7 +1118,7 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
   if (livingIncidents) {
     state.incidentVersion = 1;
     state.incidentSimulation = { ...createKqIncidentState(kqDay(business.startedAt, plantedAt, await readKqIncidentClockCutover())),
-      seedKey: crypto.getRandomValues(new Uint32Array(1))[0], extendedSchedule: true };
+      seedKey: crypto.getRandomValues(new Uint32Array(1))[0], extendedSchedule: true, soilSchedule: true };
     // The scenario and the secret daily incident are independent. Do not retain
     // the first pre-opt-in observation from startKqGame.
     if (state.care) state.care = { ...state.care, problems: [], history: state.care.history.filter(e => e.kind !== "observation") };
@@ -1201,7 +1202,8 @@ export function readKqRunSelection(request?: Request): KqRunSelection {
 
 export function selectKqActiveRun<T extends { runId: string; zoneId?: string | null; state?: KqGameState }>(runs: T[], selection: KqRunSelection = {}): T | null {
   const selected = selection.runId !== undefined || selection.zoneId !== undefined ? runs.find(run =>
-    (selection.runId === undefined || run.runId === selection.runId || run.state?.campaign?.members.some(member => member.runId === selection.runId))
+    (selection.runId !== undefined || run.state?.bedReleasedForDrying !== true)
+    && (selection.runId === undefined || run.runId === selection.runId || run.state?.campaign?.members.some(member => member.runId === selection.runId))
     && (selection.zoneId === undefined || run.zoneId === selection.zoneId || run.state?.campaign?.members.some(member => member.zoneId === selection.zoneId))) ?? null
     : runs.length === 1 ? runs[0] : runs.length && runs.every(run => run.state?.campaign?.id === runs[0].state?.campaign?.id) && runs[0].state?.campaign ? runs[0] : null;
   return selected?.state?.campaign ? runs.find(run => run.runId === selected.state!.campaign!.leaderRunId) ?? selected : selected;
@@ -2752,10 +2754,12 @@ export async function applyKqPlayerRunAction(
   ownerId: string,
   runId: string,
   action: KqRunAction,
-  options?: { handIndex?: number; reserveIndex?: number; expectedStageIndex?: number; workChoice?: KqCultureWorkChoice },
+  options?: { handIndex?: number; reserveIndex?: number; expectedStageIndex?: number; workChoice?: KqCultureWorkChoice; dryingMethod?: KqDryingMethod },
 ) {
   if (!/^[0-9a-f-]{36}$/i.test(ownerId)) throw new Error("Compte Kanab Quest invalide.");
   if (!/^[0-9a-f-]{36}$/i.test(runId)) throw new Error("Culture invalide.");
+  if (options?.dryingMethod !== undefined && (action !== "advance" || options.expectedStageIndex !== 4
+    || !isKqDryingMethod(options.dryingMethod))) throw new Error("Méthode de séchage invalide pour cette étape.");
   if (options?.workChoice !== undefined && (action !== "roll" || !isKqCultureWorkChoice(options.workChoice))) throw new Error("culture_work_changed");
   const clock = await settleKqCultureCycles(ownerId);
   await settleKqStaffIfAvailable(ownerId);
@@ -2767,6 +2771,15 @@ export async function applyKqPlayerRunAction(
   if (!runResult.data) throw new Error("Culture active introuvable.");
   const state = parseKqGameSave(encodeKqSave(runResult.data.state));
   if (!state) throw new Error("État de culture invalide.");
+  // If the request succeeded but the reply was lost, report the existing
+  // schedule. A conflicting choice is still rejected, never applied twice.
+  if (options?.dryingMethod && state.stageIndex === 5 && state.phase === "prepare"
+    && state.cultureCycle?.dryingMethod?.code === options.dryingMethod && runResult.data.status === "active") {
+    return { state: publicKqIncidentRun(state), persistedFlower: null, replayed: true };
+  }
+  if (options?.dryingMethod && (state.campaign || !state.cultureCycle || state.stageIndex !== 4 || state.phase !== "resolved")) {
+    throw new Error("Ce lot n’est plus disponible pour ce choix de séchage.");
+  }
   if (state.campaign && state.campaign.leaderRunId !== runId) throw new Error("Ouvre la campagne commune pour poursuivre ces cultures.");
   if (options?.expectedStageIndex !== undefined && options.expectedStageIndex !== state.stageIndex) throw new Error("L’étape de culture a changé. Actualise avant de confirmer.");
   // A lost final response must return the stored harvests, never create them again.
@@ -2848,7 +2861,8 @@ export async function applyKqPlayerRunAction(
         }),
       }) : await supabase.rpc("rpc_kq_update_run_state", {
         p_user_id: ownerId, p_run_id: runId, p_expected_updated_at: runResult.data.updated_at,
-        p_action: action, p_next_state: nextState,
+        p_action: action, p_next_state: options?.dryingMethod && nextState.stageIndex === 5 && nextState.phase === "prepare"
+          ? { ...nextState, requestedDryingMethod: options.dryingMethod } : nextState,
         p_flower: flower ? {
           varietyCode: nextState.varietyCode,
           varietyName: flower.variety,
@@ -2863,6 +2877,8 @@ export async function applyKqPlayerRunAction(
   if (result.error) {
     const message = result.error.message || "Action impossible.";
     if (message.includes("kq_cycle_waiting")) throw new Error("La fenêtre de ce rendez-vous est terminée.");
+    if (message.includes("kq_drying_method_no_space")) throw new Error("Ce support n’a pas assez de place pour ce lot. Choisis l’autre méthode ou libère de la place au Séchoir.");
+    if (message.includes("kq_drying_method_unavailable")) throw new Error("Ce support n’est pas disponible dans le Séchoir. Vérifie ton aménagement et enregistre ses réglages.");
     if (message.includes("kq_cycle_drying")) throw new Error("Ce lot est encore au séchoir.");
     if (message.includes("kq_stale_run")) throw new Error("La culture a évolué. Recharge la partie.");
     throw new Error(`[supabase:rpc_kq_update_run_state] ${message}`);

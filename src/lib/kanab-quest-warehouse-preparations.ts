@@ -9,11 +9,17 @@ export const KQ_WAREHOUSE_PREPARATION_CATALOG = {
   "WAREHOUSE-PBI": { name: "Protection biologique", kind: "consumable", priceCents: retailSupplies["WAREHOUSE-PBI"].unitPriceCents, unit: "dose" },
   "WAREHOUSE-MAINTENANCE": { name: "Fournitures d’entretien", kind: "consumable", priceCents: retailSupplies["WAREHOUSE-MAINTENANCE"].unitPriceCents, unit: "dose" },
   "CARE-COMPOST-TEA": { name: "Thé de compost", kind: "consumable", priceCents: retailSupplies["CARE-COMPOST-TEA"].unitPriceCents, unit: "dose" },
+  "CARE-TERRALBA-FRASS-N": { name: "Déjections de vers de farine · 100 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-FRASS-N"].unitPriceCents, unit: "dose" },
+  "CARE-TERRALBA-EPSOM": { name: "Sel d’Epsom Terralba · 100 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-EPSOM"].unitPriceCents, unit: "dose" },
+  "CARE-TERRALBA-K51": { name: "Sulfate de potassium K51 · 100 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-K51"].unitPriceCents, unit: "dose" },
+  "CARE-TERRALBA-GUANO-P": { name: "Guano phosphoré Terralba · 2 kg", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-GUANO-P"].unitPriceCents, unit: "dose" },
+  "CARE-TERRALBA-LC1": { name: "Lombricompost Terralba · 1 kg", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-LC1"].unitPriceCents, unit: "dose" },
   "CARE-VERMICOMPOST": { name: "Lombricompost", kind: "consumable", priceCents: retailSupplies["CARE-VERMICOMPOST"].unitPriceCents, unit: "dose" },
   "CARE-ORGANIC-FEED": { name: "Engrais organique", kind: "consumable", priceCents: retailSupplies["CARE-ORGANIC-FEED"].unitPriceCents, unit: "dose" },
   "CARE-SEAWEED": { name: "Extrait d’algues", kind: "consumable", priceCents: retailSupplies["CARE-SEAWEED"].unitPriceCents, unit: "dose" },
   "CARE-APHIDIUS": { name: "Aphidius colemani", kind: "consumable", priceCents: retailSupplies["CARE-APHIDIUS"].unitPriceCents, unit: "dose" },
   "CARE-PHYTOSEIULUS": { name: "Phytoseiulus persimilis", kind: "consumable", priceCents: retailSupplies["CARE-PHYTOSEIULUS"].unitPriceCents, unit: "dose" },
+  "CARE-STRATIOLAELAPS": { name: "Stratiolaelaps scimitus", kind: "consumable", priceCents: retailSupplies["CARE-STRATIOLAELAPS"].unitPriceCents, unit: "dose" },
   "CARE-SWIRSKII": { name: "Amblyseius swirskii", kind: "consumable", priceCents: retailSupplies["CARE-SWIRSKII"].unitPriceCents, unit: "dose" },
   "CARE-ORIUS": { name: "Orius laevigatus", kind: "consumable", priceCents: retailSupplies["CARE-ORIUS"].unitPriceCents, unit: "dose" },
   "CARE-CHRYSOPERLA": { name: "Chrysoperla carnea", kind: "consumable", priceCents: retailSupplies["CARE-CHRYSOPERLA"].unitPriceCents, unit: "dose" },
@@ -62,6 +68,7 @@ export type KqWarehousePreparationItem = { [Code in KqWarehousePreparationCode]:
   chargesPerPack?: number;
   legacyPassQuantity?: number;
   liveUseBy?: string;
+  deliveryAt?: string;
 } : unknown) }[KqWarehousePreparationCode];
 
 export type KqWarehousePreparationCoverage = {

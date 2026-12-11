@@ -1,12 +1,12 @@
 import * as THREE from "three";
 import type { IsometricBuilding } from "@/lib/kanab-quest-world-mode";
-import { isIsometricBuilding } from "@/lib/kanab-quest-world-mode";
+import { isIsometricBuilding, isPostHarvestRoom } from "@/lib/kanab-quest-world-mode";
 import type { InteriorRoom } from "./interior-types";
 
 // Six plates share one 768 × 512 atlas. The first, third and last are details
 // from the original venue paintings: the banker's landscape, the market square
 // outside the stall and the three framed cards behind Loïc.
-const PRINTS: Record<IsometricBuilding, { tile: number; width: number; height: number; y: number; z: number }> = {
+const PRINTS: Record<Exclude<IsometricBuilding, "drying" | "storage">, { tile: number; width: number; height: number; y: number; z: number }> = {
   bank:     { tile: 0, width: 1.8, height: 1.46, y: 1.53, z: -.6 },
   office:   { tile: 1, width: 3.36, height: 1.12, y: 1.58, z: -.75 },
   market:   { tile: 2, width: 3.12, height: 2.13, y: 1.57, z: -.63 },
@@ -16,7 +16,7 @@ const PRINTS: Record<IsometricBuilding, { tile: number; width: number; height: n
 };
 
 export function addBuildingWallPrint(model: THREE.Group, id: InteriorRoom["id"], onSettled: () => void) {
-  if (!isIsometricBuilding(id)) { onSettled(); return; }
+  if (!isIsometricBuilding(id) || isPostHarvestRoom(id)) { onSettled(); return; }
   const { tile, width, height, y, z } = PRINTS[id];
   const frame = new THREE.Group();
   frame.name = `venue-print-${id}`;

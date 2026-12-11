@@ -1,16 +1,18 @@
 "use client";
 
-import { KqHelpDashboard, KqHelpGrid, KqHelpSteps } from "./KqHelpDashboard";
 import type { KqHarvestMarketSection } from "@/lib/kanab-quest-harvests";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, RefreshCw, Warehouse } from "lucide-react";
+import type { KqStorageLotLocation } from "@/lib/kq-storage-cell-view";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { startArenaVisiblePolling } from "@/lib/arena-visible-polling";
 import { getKqStorageRefreshDelay, KQ_STORAGE_REFRESH_MS } from "@/lib/kanab-quest-storage-refresh";
 import { KqWarehouseHarvests } from "./KqWarehouseHarvests";
+import { KqDryerDisclosureHeading } from "./KqDryerDisclosureHeading";
+import postHarvestStyles from "./KqWarehousePostHarvest.module.css";
 import { KqStorageInventory } from "./KqStorageInventory";
 import { openKqStoragePlacement } from "./KqStoragePlacement";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
@@ -22,8 +24,12 @@ function isStorageSnapshot(value: KqStorageSnapshot | null): value is KqStorageS
 }
 
 /** Shared stock manager, whether entered from a harvest or from the warehouse. */
-export function KqHarvestStorage({ initialFlowerId, onOpenMarket, onOpenArena, onOpenOverview, onOpenWarehouse, juryReturnView = "harvests", showOverviewLink = true, showWarehouseLink = true, disabled = false, onBusyChange, onStorageChange, onErrorChange, onStored }: {
+export function KqHarvestStorage({ initialFlowerId, focusRequest, onReturnToStorageCell, lotLocations, onLocateStorageCell, onOpenMarket, onOpenArena, onOpenOverview, onOpenWarehouse, juryReturnView = "harvests", showOverviewLink = true, showWarehouseLink = true, compactInventory = false, disabled = false, onBusyChange, onStorageChange, onErrorChange, onStored }: {
   initialFlowerId?: string;
+  focusRequest?: number;
+  onReturnToStorageCell?: () => void;
+  lotLocations?: readonly KqStorageLotLocation[];
+  onLocateStorageCell?: (id: string) => void;
   onOpenMarket: (flowerId?: string, section?: KqHarvestMarketSection) => void;
   onOpenArena?: (flowerId?: string) => void;
   onOpenOverview: (flowerId?: string) => void;
@@ -31,6 +37,7 @@ export function KqHarvestStorage({ initialFlowerId, onOpenMarket, onOpenArena, o
   juryReturnView?: "harvests" | "workshop";
   showOverviewLink?: boolean;
   showWarehouseLink?: boolean;
+  compactInventory?: boolean;
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
   onStorageChange?: (storage: KqStorageSnapshot) => void;
@@ -126,9 +133,12 @@ export function KqHarvestStorage({ initialFlowerId, onOpenMarket, onOpenArena, o
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "start", behavior: "instant" });
   }
+  const hasOverflow = (storage?.stockBreakdown?.bulkOverflowUnits ?? 0) > 0
+    || storage?.lots.some(lot => (lot.projection.capacity?.overflowUnits ?? 0) > 0);
+  const inventory = <KqStorageInventory snapshot={storage} selectedFlowerId={initialFlowerId} onOpenLot={openLot} embeddedInDisclosure={compactInventory && !hasOverflow} />;
   return <div ref={root} data-harvest-storage data-sylvain-target="storage"
     data-sylvain-seen={storage && !pending && !error ? "storage" : undefined} tabIndex={-1}>
-    <KqStorageInventory snapshot={storage} selectedFlowerId={initialFlowerId} onOpenLot={openLot} />
+    {(!compactInventory || hasOverflow) && inventory}
     <div className={styles.storageTools}>
       <div>
         {showWarehouseLink && (onOpenWarehouse ? <button type="button" data-harvest-open-warehouse disabled={pending || disabled} onClick={() => onOpenWarehouse(initialFlowerId)}><Warehouse size={16} aria-hidden="true" />Augmenter la capacité<ArrowRight size={16} aria-hidden="true" /></button>
@@ -137,21 +147,15 @@ export function KqHarvestStorage({ initialFlowerId, onOpenMarket, onOpenArena, o
       </div>
     </div>
     {notice ? <p className={styles.storageNotice} role="status">{notice}</p> : null}
-    <KqWarehouseHarvests storage={storage} initialFlowerId={initialFlowerId} disabled={pending || disabled} error={error} showOverviewLink={showOverviewLink}
+    <KqWarehouseHarvests storage={storage} initialFlowerId={initialFlowerId} focusRequest={focusRequest} onReturnToStorageCell={onReturnToStorageCell} lotLocations={lotLocations} onLocateStorageCell={onLocateStorageCell} disabled={pending || disabled} error={error} showOverviewLink={showOverviewLink} showCapacityDetails={!compactInventory}
       onRetry={() => void poll.current?.refresh()} onOpenHarvests={onOpenOverview}
       onOpenWorkshop={onOpenMarket} onOpenArena={onOpenArena} juryReturnView={juryReturnView} onSellOverflow={flowerId => void act({ action: "sell-overflow", flowerId })}
       onPlace={(flowerId, containerCode) => act({ action: "place", flowerId, containerCode })}
       onProtectOverflow={onOpenWarehouse} warehouseHref={warehouseHref} />
-    <details className={styles.help} data-storage-curing-help><summary>Comment fonctionne l’affinage ?</summary><KqHelpDashboard>
-      <KqHelpGrid art="harvest" items={[
-        { label: "Affinage", value: "6 h réelles", detail: "Dès la récolte, même hors connexion.", art: "help-time" },
-        { label: "Stock récolté", value: "Conservé pour la vente", detail: "Le jury consomme seulement la Fleur d’Arène.", art: "harvest" },
-      ]} />
-      <KqHelpSteps art="harvest" steps={[
-        { label: "Ranger", detail: "Un contenant pour chaque variété.", art: "warehouse" },
-        { label: "Préparer le trim", detail: "À l’Atelier pendant l’affinage.", art: "help-workshop" },
-        { label: "Présenter au jury", detail: "Une fois affinage et trim terminés.", art: "help-quality" },
-      ]} />
-    </KqHelpDashboard></details>
+    {compactInventory && !hasOverflow && <details className={`${postHarvestStyles.dryerDetails} ${postHarvestStyles.dryerUtility}`} data-storage-inventory-fold>
+      <KqDryerDisclosureHeading kind="equipment" title="Stock et contenants" />
+      {inventory}
+    </details>}
+
   </div>;
 }

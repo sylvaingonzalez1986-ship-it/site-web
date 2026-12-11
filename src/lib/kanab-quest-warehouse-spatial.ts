@@ -53,9 +53,9 @@ function solidStations(state: KqWarehouseState) {
 }
 
 /** Pure projection: no conversion, purchases, synthetic zones or changed IDs. */
-export function getKqWarehouseSpatialLayout(state: KqWarehouseState): WarehouseSpatialLayout {
+export function getKqWarehouseSpatialLayout(state: KqWarehouseState, tcoPosition?: { x: number; y: number }): WarehouseSpatialLayout {
   const { columns: width, rows: depth } = getKqWarehouseDimensions(state);
-  const obstacles = solidStations(state).map(station => ({
+  const obstacles = [...solidStations(state), ...(tcoPosition ? [{ id: "terr-tco", ...tcoPosition }] : [])].map(station => ({
     id: station.id, x: station.x + 0.5 - width / 2, z: station.y + 0.5 - depth / 2, width: 1, depth: 1,
   }));
   const position = (zone: KqWarehouseState["zones"][number] | NonNullable<KqWarehouseState["serviceZones"]>[number]) => ({
@@ -66,7 +66,7 @@ export function getKqWarehouseSpatialLayout(state: KqWarehouseState): WarehouseS
     ...(obstacles.length ? { obstacles } : {}), items: [
     ...state.zones.map(zone => ({ ...position(zone), kind: "culture" as const, active: zone.active,
       href: `/arene/placard?view=workshop&zone=${encodeURIComponent(zone.id)}` })),
-    ...(state.serviceZones ?? []).map(zone => ({ ...position(zone), kind: zone.kind, deviceCode: zone.deviceCode,
+    ...(state.postHarvestLayout === 1 ? [] : state.serviceZones ?? []).map(zone => ({ ...position(zone), kind: zone.kind, deviceCode: zone.deviceCode,
       href: `/arene/placard?view=workshop${zone.kind === "storage" ? "&section=storage" : ""}&zone=${encodeURIComponent(zone.id)}` })),
     ...(state.partitions ?? []).map(partition => ({ id: partition.id, kind: "partition" as const, name: "Paroi",
       ...getKqWarehousePartitionBounds(partition, { columns: width, rows: depth }), rotation: (partition.axis === "x" ? 0 : 90) as KqWarehouseRotation })),
@@ -78,7 +78,7 @@ export function getKqWarehouseSpatialLayout(state: KqWarehouseState): WarehouseS
  * a real one-metre opening stays passable. Coordinates align with wall centres. */
 export function getKqWarehouseInaccessibleZoneIds(state: KqWarehouseState): string[] {
   const { columns, rows } = getKqWarehouseDimensions(state);
-  const zones = [...state.zones, ...(state.serviceZones ?? [])];
+  const zones = [...state.zones, ...(state.postHarvestLayout === 1 ? [] : state.serviceZones ?? [])];
   const gridColumns = columns * 2 + 3, gridRows = rows * 2 + 3;
   const occupied = new Uint8Array(gridColumns * gridRows);
   const radius = KQ_WAREHOUSE_SPATIAL_PLAYER_RADIUS;

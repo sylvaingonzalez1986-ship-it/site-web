@@ -1,10 +1,12 @@
+import { getKqPostHarvestRoomView } from "@/lib/kanab-quest-post-harvest-room";
 import { describe, expect, it } from "vitest";
 import { createKqWarehouseStarter } from "@/lib/kanab-quest-warehouse";
 import type { KqWarehouseViewSnapshot } from "../KqWarehouse";
 import { createInteriorRoom } from "./interior-rooms";
+import { addBuildingWallPrint } from "./building-wall-prints";
 import { createInteriorObjectArt, createInteriorRoomArt, disposeInteriorArt } from "./interior-art";
 import { createInteriorPortrait } from "./interior-residents";
-import { Box3, Mesh, Raycaster, Vector3 } from "three";
+import { Box3, Group, Mesh, Raycaster, Vector3 } from "three";
 import { interiorPositionIsFree } from "./interior-movement";
 import { VILLAGE_PLACES } from "./village-layout";
 
@@ -114,7 +116,7 @@ describe("interiors connected to the shared game", () => {
     const room = createInteriorRoom("warehouse", snapshot(state));
     expect(room.workArea).toEqual({ width: 40, depth: 25 });
     expect(state).toEqual(untouched);
-    expect(room.objects.filter(object => object.movable).map(object => object.id)).toEqual([...state.zones, ...state.serviceZones!].map(zone => zone.id));
+    expect(room.objects.filter(object => object.movable).map(object => object.id)).toEqual(state.zones.map(zone => zone.id));
     expect(interiorPositionIsFree({ x: room.spawn[0], z: room.spawn[1] }, room)).toBe(true);
   });
 
@@ -144,4 +146,37 @@ describe("interiors connected to the shared game", () => {
     expect(wall.detail).toBe("3 m · Paroi de séparation");
     expect(interiorPositionIsFree({ x: wall.x, z: wall.z }, room)).toBe(false);
   });
+});
+
+it.each(["drying", "storage"] as const)("gives %s a separate cutaway with no farm entrance", kind => {
+ const warehouse=createInteriorRoom("warehouse");
+ const room=createInteriorRoom(kind);
+ expect(room.id).toBe(kind);
+ expect(room.workArea).toBeUndefined();
+ expect(warehouse.objects.some(o=>o.href?.includes("section="+kind))).toBe(false);
+ expect(room.objects.flatMap(o=>o.href?[o.href]:[])).toEqual(["/arene/placard?view=workshop&section="+kind]);
+ expect(interiorPositionIsFree({x:room.spawn[0],z:room.spawn[1]},room)).toBe(true);
+ const art=createInteriorRoomArt(room,{cutaway:true});
+ try {
+  expect(art.name).toBe("interior-cutaway-"+kind);
+  const walls = new Group();
+  let settled = 0;
+  addBuildingWallPrint(walls, kind, () => { settled++; });
+  expect(settled).toBe(1);
+  expect(walls.children).toHaveLength(0);
+ } finally { disposeInteriorArt(art); }
+});
+
+
+it.each(["drying", "storage"] as const)("projects only the recorded %s equipment into its own scene", kind => {
+  const state = { ...createKqWarehouseStarter(), storageClimateCode: "SIM-STORAGE-CLIMATE-02" };
+  const room = createInteriorRoom(kind, null, getKqPostHarvestRoomView(state, kind));
+  const physical = room.objects.filter(object => object.deviceCode);
+  expect(physical.map(object => object.id)).toEqual(kind === "drying" ? ["postharvest:starter-drying"] : ["postharvest:starter-storage", "storage-climate-unit"]);
+  for (const object of physical) {
+    expect(Math.abs(object.x) + object.width / 2).toBeLessThan(room.width / 2);
+    expect(Math.abs(object.z) + object.depth / 2).toBeLessThan(room.depth / 2);
+    expect(object.href).toContain(`section=${kind}`);
+  }
+  expect(interiorPositionIsFree({x:room.spawn[0],z:room.spawn[1]},room)).toBe(true);
 });

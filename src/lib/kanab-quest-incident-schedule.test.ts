@@ -68,6 +68,16 @@ describe("incidents des cultures indépendantes", () => {
     expect(isKqRunSector(updated, cell)).toBe(true);
     expect(parseKqGameSave(encodeKqSave(updated))?.incidentSimulation).toEqual(updated.incidentSimulation);
   });
+  it("ajoute les sciarides uniquement au nouveau tirage, sans transformer les anciennes sauvegardes", () => {
+    const [base] = fixture();
+    const simulation = { ...createKqIncidentState(1), seedKey: 84, extendedSchedule: true as const };
+    const previous = slices([{...base,simulation}],6)[0].simulation;
+    const updated = slices([{...base,simulation:{...simulation,soilSchedule:true}}],6)[0].simulation;
+    expect(previous.incidents[0].cause).toBe("MITES");
+    expect(updated.incidents[0].cause).toBe("SCIARIDS");
+    expect(updated.soilSchedule).toBe(true);
+    expect(publicKqIncidentRun({...base.state,incidentSimulation:updated}).incidentSimulation).toBeUndefined();
+  });
   it("conserve l’âge existant au changement d’horloge, puis tourne trois fois plus vite", () => {
     const origin = "2026-12-01T00:00:00Z";
     const cutover = Date.parse("2026-12-02T00:00:00Z");

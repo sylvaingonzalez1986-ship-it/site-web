@@ -12,7 +12,7 @@ import { KqMailbox } from "./KqMailbox";
 import styles from "./KqPlacardMap.module.css";
 
 export type PlacardMapView = "game" | "harvests" | "market" | "treasury" | "shop" | "arena" | "missions" | "workshop" | "staff" | "social" | "school";
-export type PlacardMapOpen = (view: PlacardMapView, options?: { staffSection?: "accounting"; marketSection?: "sales" | "dashboard" | "management"; warehouseSection?: "storage" | "processing"; harvestSection?: "storage"; catalog?: boolean; equipmentCode?: string; listingId?: string; flowerId?: string; runId?: string; focusCare?: boolean }) => void;
+export type PlacardMapOpen = (view: PlacardMapView, options?: { staffSection?: "accounting"; marketSection?: "sales" | "dashboard" | "management"; warehouseSection?: "storage" | "processing" | "drying"; harvestSection?: "storage"; catalog?: boolean; equipmentCode?: string; listingId?: string; flowerId?: string; runId?: string; focusCare?: boolean }) => void;
 
 const BUILDINGS = [
   { id: "warehouse", name: "La ferme", action: "Culture, récoltes et atelier", Icon: Warehouse },
@@ -273,7 +273,7 @@ export function KqPlacardMap({ onOpen, activeRun, cashCents, readyLotCount, avai
         {contextualBuilding === "warehouse" ? <>
           <button type="button" data-placard-activity="game" onClick={() => onOpen("game")}><Sprout size={20} aria-hidden="true" /><span>{activeRun ? "Reprendre ma culture" : "Commencer une culture"}<small>Cultiver et récolter</small></span><ArrowRight size={17} aria-hidden="true" /></button>
           <button type="button" data-placard-activity="workshop" onClick={() => onOpen("workshop", { warehouseSection: "processing" })}><Warehouse size={20} aria-hidden="true" /><span>Ouvrir l’Atelier<small>Trim et machines</small></span><ArrowRight size={17} aria-hidden="true" /></button>
-          <button type="button" data-placard-activity="storage" onClick={() => onOpen("harvests")}><PackageCheck size={20} aria-hidden="true" /><span>Mes récoltes<small>Stockage, affinage et jury</small></span><ArrowRight size={17} aria-hidden="true" /></button>
+          <button type="button" data-placard-activity="storage" onClick={() => onOpen("harvests")}><PackageCheck size={20} aria-hidden="true" /><span>Mes récoltes<small>Retrouver les lots et le jury</small></span><ArrowRight size={17} aria-hidden="true" /></button>
         </> : <>
           <button type="button" data-placard-activity="market" onClick={() => onOpen("market", { marketSection: "sales" })}><Store size={20} aria-hidden="true" /><span>Préparer mes ventes<small>{readyLotCount ? `${readyLotCount} lot${readyLotCount > 1 ? "s" : ""} à valoriser` : "Formats, prix et débouchés"}</small></span><ArrowRight size={17} aria-hidden="true" /></button>
           <button type="button" data-placard-activity="dashboard" onClick={() => onOpen("market", { marketSection: "dashboard" })}><PackageCheck size={20} aria-hidden="true" /><span>Mon stock en vente<small>Paquets, annonces et commandes</small></span><ArrowRight size={17} aria-hidden="true" /></button>

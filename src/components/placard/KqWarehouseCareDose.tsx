@@ -95,14 +95,14 @@ export function KqWarehouseCareDose({ product, artRef, target, plan, runs, order
   const withdrawal = accepted?.inputDoses;
 
   return <dialog ref={prompt} className={`${styles.palette} ${styles.doseDialog}`} data-care-dose-dialog aria-labelledby={`${id}-heading`}
-    onCancel={event => { event.preventDefault(); onClose(); }}
-    onClick={event => { if (event.target === event.currentTarget) {
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); if (!busy) onClose(); }}
+    onClick={event => { if (event.target === event.currentTarget && !busy) {
       const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onClose();
     } }}>
     <header className={styles.paletteHeader}>
       <h3 id={`${id}-heading`}>Préparer l’apport</h3>
-      <button type="button" className={styles.close} aria-label="Fermer la préparation" onClick={onClose}><X size={18} aria-hidden="true" /></button>
+      <button type="button" className={styles.close} aria-label="Fermer la préparation" disabled={busy} onClick={onClose}><X size={18} aria-hidden="true" /></button>
     </header>
     <p data-care-dose-target><strong>{zoneName ?? "Centrale"}</strong>{variety ? ` · ${variety}` : ""}{zone && zone.name !== zoneName ? ` · ${zone.name}` : ""}
       {run && <small>Lot démarré le {new Date(run.startedAt).toLocaleDateString("fr-FR")}</small>}
@@ -159,9 +159,9 @@ export function KqWarehouseCareDose({ product, artRef, target, plan, runs, order
         : quoteCommand && (accepted ? <button type="button" data-primary data-care-dose-confirm disabled={!canQuote}
             onClick={() => void send({ ...quoteCommand, action: "enqueue", expectedQuoteKey: quote!.quoteKey, ...irrigationKey() })}>{viaNetwork ? "Lancer le passage" : "Engager l’apport"}</button>
             : <button type="button" data-primary data-care-dose-preview disabled={!canQuote}
-              onClick={() => void send(quoteCommand)}>Voir le devis</button>)}
+              onClick={() => void send(quoteCommand)}>Vérifier l’apport</button>)}
       {!stock && !(viaNetwork && awaitingCycle) && <button type="button" onClick={() => onRestock(product.id)}>Réapprovisionner</button>}
-      <button type="button" onClick={onClose}>Fermer</button>
+      <button type="button" disabled={busy} onClick={onClose}>Annuler</button>
     </div>
     <details className={styles.help}><summary>Usage du produit</summary><p>{careProductExplanation(product.id)}</p>
       {!viaNetwork && <p>Une dose marque l’apport comme récent pendant 4 h. Chaque dose supplémentaire prolonge ce suivi de 30 min.</p>}

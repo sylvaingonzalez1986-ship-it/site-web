@@ -1,3 +1,4 @@
+import type { KqDryingMethod } from "./kq-drying-method";
 import type { KqBuddieRotation } from "@/lib/kanab-quest-buddie-rotation";
 import type { KqEnergyMode } from "@/lib/kanab-quest-energy";
 import type { KqGameState } from "@/lib/kanab-quest-game";
@@ -130,8 +131,17 @@ export async function readKqResponse<T>(response: Response): Promise<T> {
   return payload;
 }
 
-export type KqCareInventory = Array<{ productCode: string; quantity: number; legacyQuantity?: number; areaQuantity?: number; zoneQuantities?: Record<string, number> }>;
+export type KqCareInventory = Array<{ productCode: string; quantity: number; deliveryAt?: string; legacyQuantity?: number; areaQuantity?: number; zoneQuantities?: Record<string, number> }>;
+export type KqDryingTransfer = { flowerId: string; varietyName: string; units: number; readyAt: string; source?: "manual" | "campaign" };
+export type KqStaffPostHarvestLot = {
+  id: string; grams: number; stage: "drying" | "trim" | "processing" | "ready"; route: "flower" | "dry-sift"; readyAt: string;
+  /** End of an assigned work segment, not a promise of finishing the whole lot. */
+  workEndsAt?: string;
+};
+export type KqDryingTransferReceipt = { flowerId: string; units: number; transferredAt: string };
 export type KqStorageSnapshot = {
+  dryingTransfers?: KqDryingTransfer[];
+  staffPostHarvest?: KqStaffPostHarvestLot[];
   /** Optional on older servers. Do not infer packet status from capacity.usedUnits. */
   stockBreakdown?: KqStorageStockBreakdown;
   serverNow: string; cashCents: number; ownedMethodCodes: KqStorageMethodCode[]; defaultMethodCode: KqStorageMethodCode;
@@ -144,6 +154,7 @@ export type KqStorageSnapshot = {
   overflowSales: Array<{ flowerId: string; units: number; payoutCents: number; netPayoutCents: number; soldAt: string; automatic: boolean }>;
   lots: Array<{ flowerId: string; varietyName: string; harvestGrams: number; flowerStatus: string; projection: KqStorageProjection;
     trim?: KqFlowerTrim;
+    dryingTransfer?: KqDryingTransferReceipt;
     overflowOffer?: { units: number; payoutCents: number; netPayoutCents: number } }>;
 };
 export async function getKqRemoteStorage(request: typeof fetch = fetch) {
@@ -325,7 +336,7 @@ export async function applyKqRemoteAction(
   runId: string,
   action: "roll" | "resolve" | "advance" | "redraw" | "heritage",
   request: typeof fetch = fetch,
-  options: { expectedStageIndex?: number; workChoice?: KqCultureWorkChoice } = {},
+  options: { expectedStageIndex?: number; workChoice?: KqCultureWorkChoice; dryingMethod?: KqDryingMethod } = {},
 ) {
   const response = await request(`/api/admin/placard/runs/${encodeURIComponent(runId)}/actions`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, ...options }),

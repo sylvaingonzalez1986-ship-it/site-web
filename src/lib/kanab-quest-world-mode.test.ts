@@ -13,6 +13,11 @@ describe("village links", () => {
     expect(buildingForActivity("game")).toBeUndefined();
     expect(normalizeKqVillageLocation("?view=hub&room=unknown")).toBe("?view=hub");
   });
+  it.each(["drying", "storage"] as const)("keeps %s distinct from the main warehouse", kind => {
+    expect(normalizeKqVillageLocation(`?view=hub&room=${kind}`)).toBe(`?view=hub&room=${kind}`);
+    expect(normalizeKqVillageLocation(`?room=${kind}`)).toBe(`?view=workshop&section=${kind}`);
+    expect(buildingForActivity("workshop")).toBeUndefined();
+  });
   it("resumes old room bookmarks at their activity", () => {
     const destinations = { warehouse: "workshop", bank: "treasury", office: "staff", market: "market", missions: "missions", arena: "arena", collection: "school", shop: "shop" };
     for (const [room, view] of Object.entries(destinations)) {

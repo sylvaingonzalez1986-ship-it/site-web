@@ -95,7 +95,8 @@ export async function installWarehouseIrrigationFixture(db) {
   for (const file of ["20261201000400_kq_irrigation_root_volume", "20261201000500_kq_irrigation_employees",
     "20261201000600_kq_irrigation_legacy_inputs", "20261201000800_kq_irrigation_line_resale",
     "20261201001000_kq_irrigation_manual_timeline", "20261202000100_kq_manual_nutrition_dosage",
-    "20261202000200_kq_live_care_shelf_life"]) {
+    "20261202000200_kq_live_care_shelf_life", "20261209001500_kq_irrigation_queue_readout",
+    "20261210052219_kq_irrigation_compatible_refill"]) {
     await db.exec(readFileSync("supabase/migrations/" + file + ".sql", "utf8"));
   }
 }

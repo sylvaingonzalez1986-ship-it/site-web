@@ -96,3 +96,28 @@ describe("aperçu d’un lot", () => {
   });
 
 });
+
+it("recommande le lot dont les signes empirent avant un arrosage et conserve la cible santé", () => {
+  const deteriorating = "zone-2";
+  readCare.mockReturnValue({ state: {
+    needs: [{ zoneId, runId, status: "care" }],
+    missions: [], programs: [], serverNow: startedAt,
+  } });
+  const healthy = startKqGame(1, { varietyCode: buddieCode });
+  const affected = {
+    ...startKqGame(2, { varietyCode: buddieCode }),
+    incidentView: {
+      day: 10, catchup: { days: 2, newObservations: 1 },
+      observations: [{ stage: "advanced", trend: "worsening", awaitingEffect: false }],
+    } as ReturnType<typeof startKqGame>["incidentView"],
+  };
+  const mk = (id: string, zone: string, state: ReturnType<typeof startKqGame>) =>
+    ({ runId:id, zoneId:zone, buddieCode, startedAt, updatedAt:startedAt, burnReceipts:[],state });
+  const html = renderToStaticMarkup(createElement(KqCultureOverview, {
+    artwork:{},runs:[mk(runId,zoneId,healthy),mk("lot-2",deteriorating,affected)],
+  }));
+  expect(html).toContain('data-culture-priority="zone-2"');
+  expect(html).toContain('Examiner les signes');
+  expect(html).toContain('focus=care');
+  expect(html).toContain("Pendant ton absence : nouveaux signes dans");
+});

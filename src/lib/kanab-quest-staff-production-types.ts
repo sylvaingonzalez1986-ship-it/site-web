@@ -1,3 +1,4 @@
+import type { KqDryingClimateBatch } from "./kanab-quest-drying-climate";
 import type { KqStaffTrait } from "./kanab-quest-staff-types";
 import type { KqWarehouseCondition } from "./kanab-quest-warehouse-condition";
 
@@ -31,6 +32,9 @@ export type KqProductionLot = {
   quality: number; remainingWork: number; cultureHours: number; cultureLevelHours: number;
   /** Frozen at launch; absent on historical lots, which retain their old quality. */
   equipmentQualityBonus?: number;
+  /** Frozen at harvest; historic in-flight drying continues on its original clock. */
+  dryingStartedAt?: string;
+  dryingClimate?: KqDryingClimateBatch;
   trimQualityGrams: number; processingEfficiencyGrams: number; processingQualityGrams: number; processingPaid: boolean;
   saleExactCents: number; saleRoundedCents: number;
 };

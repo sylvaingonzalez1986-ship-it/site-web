@@ -1,5 +1,5 @@
 export const BUILDING_VIEWS = {
-  bank: "treasury", office: "staff", market: "market", missions: "missions", arena: "arena", shop: "shop",
+  drying: "workshop", storage: "workshop", bank: "treasury", office: "staff", market: "market", missions: "missions", arena: "arena", shop: "shop",
 } as const;
 
 export type IsometricBuilding = keyof typeof BUILDING_VIEWS;
@@ -8,9 +8,15 @@ export function isIsometricBuilding(id: string | null): id is IsometricBuilding 
   return id !== null && Object.hasOwn(BUILDING_VIEWS, id);
 }
 
+export const POST_HARVEST_ROOMS = { drying: "Le Séchoir", storage: "Le Stockage" } as const;
+
+export function isPostHarvestRoom(id: string | null | undefined): id is keyof typeof POST_HARVEST_ROOMS {
+  return typeof id === "string" && Object.hasOwn(POST_HARVEST_ROOMS, id);
+}
+
 export function buildingForActivity(view: string): IsometricBuilding | undefined {
   if (view === "social") return "market";
-  return (Object.keys(BUILDING_VIEWS) as IsometricBuilding[]).find(id => BUILDING_VIEWS[id] === view);
+  return (Object.keys(BUILDING_VIEWS) as IsometricBuilding[]).find(id => !isPostHarvestRoom(id) && BUILDING_VIEWS[id] === view);
 }
 
 export function buildingRoomHref(id: IsometricBuilding) {
@@ -34,7 +40,10 @@ export function normalizeKqVillageLocation(search: string): string {
   } else {
     const view = isIsometricBuilding(room) ? BUILDING_VIEWS[room] : room === "warehouse" ? "workshop" : room === "collection" ? "school" : undefined;
     params.delete("room");
-    if (!params.has("view") && view) params.set("view", view);
+    if (!params.has("view") && view) {
+      params.set("view", view);
+      if (isPostHarvestRoom(room)) params.set("section", room);
+    }
   }
   if (params.get("view") === "treasury" && params.get("pole") === "accounting") {
     params.set("view", "staff");

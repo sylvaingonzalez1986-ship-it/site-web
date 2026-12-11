@@ -1,0 +1,28 @@
+.mulch{border-block:1px solid #6c816e55;margin-block:1rem}
+.mulch>summary{display:flex;align-items:center;gap:.55rem;cursor:pointer;min-height:44px;list-style:none}
+.mulch>summary::marker{content:""}
+.mulch>summary span{margin-inline-start:auto;text-align:right;font-size:.86rem}
+.mulch>summary::after{content:"+";font-weight:800}.mulch[open]>summary::after{content:"−"}
+.inner{display:grid;gap:.7rem;padding:.15rem 0 .85rem}
+.inner p{margin:0}.cut{position:relative;margin:0;aspect-ratio:3/2;overflow:hidden;border-radius:.42rem;background:#3c2d1f url("/placard/soil/paillage-coupe-v1.webp") center/cover no-repeat}
+.cut>div{display:none;position:absolute;left:9.3%;top:18.55%;width:81%;height:22.2%;clip-path:polygon(12% 1%,88% 1%,99% 69%,96% 72%,97% 98%,74% 98%,57% 100%,4% 99%,3% 72%,0 69%);filter:brightness(.83) saturate(.88)}
+.cut[data-layer]>div{display:block}
+.cut>figcaption{position:absolute;right:.4rem;bottom:.4rem;padding:.2rem .55rem;border-radius:.25rem;background:#fff2d6;color:#243b2b;font-size:.8rem}
+.cut>div,.swatch{background-image:url("/placard/soil/paillage-atlas-v1.webp");background-size:300% 200%;background-repeat:no-repeat}
+.cut[data-layer="residues"]>div,.swatch[data-swatch="residues"]{background-position:0 0}.cut[data-layer="leaves"]>div,.swatch[data-swatch="leaves"]{background-position:50% 0}
+.cut[data-layer="straw"]>div,.swatch[data-swatch="straw"]{background-position:100% 0}.cut[data-layer="chips"]>div,.swatch[data-swatch="chips"]{background-position:0 100%}
+.cut[data-layer="jute"]>div,.swatch[data-swatch="jute"]{background-position:50% 100%}
+.picker{border:0;padding:0;min-width:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:.3rem}
+.picker legend{font-weight:750;margin:0 0 .3rem}.chip{cursor:pointer;display:flex;gap:.35rem;align-items:center;min-height:44px;padding:.2rem .32rem;border:1px solid #607959;border-radius:.3rem;font-size:.82rem}
+.chip:has(input:checked){background:#ead28e;outline:1px solid #566d4d}
+.chip input{margin:0;accent-color:#195441;flex:none}
+.swatch{width:26px;height:24px;flex:none;border-radius:4px}
+.choice{display:grid;gap:.45rem;background:#dce5d16b;padding:.55rem;border-radius:.38rem}
+.ledger,.stats,.actions,.help{display:flex;align-items:center;gap:.35rem .7rem;flex-wrap:wrap}
+.ledger,.stats{font-size:.88rem}.ledger span,.stats span{display:inline-flex;gap:.25rem;align-items:center}
+.actions button{display:grid;min-height:44px;font-size:.9rem}.actions small{font-weight:500;line-height:1.15}.store{min-height:44px;display:flex;align-items:center;gap:.45rem}
+
+.woodlice,.hyphae{position:absolute;pointer-events:none;filter:drop-shadow(0 1px 2px #191410);z-index:1}
+.woodlice{width:7%;min-width:18px;left:30%;top:32%}
+.hyphae{width:21%;right:19%;top:47%}
+.hyphae[data-activity="forming"],.hyphae[data-activity="slowed"]{opacity:.52}

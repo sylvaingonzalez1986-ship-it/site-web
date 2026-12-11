@@ -6,6 +6,7 @@ import { furnishOffice, furnishOfficeStation } from "./building-office-decor";
 import { furnishMarket, furnishMarketStation } from "./building-market-decor";
 import { createInteriorPortrait, INTERIOR_SKIN } from "./interior-residents";
 import type { InteriorObject, InteriorRoom } from "./interior-types";
+import { getKqStorageFixtureVisual, KQ_STORAGE_FIXTURE_VISUAL } from "@/lib/kq-storage-fixture-visual";
 
 /** The same pigments as the painted Quartier; all detail below is generated geometry. */
 const PAINT = {
@@ -345,7 +346,17 @@ function culture(a: Art, object: InteriorObject, w: number, d: number) {
 
 function drying(a: Art, object: InteriorObject, w: number, d: number) {
   const code = object.deviceCode ?? "";
-  if (/NET|FILET|DRYIT90|drying-1/i.test(code)) {
+  if (code === "SIM-DRYING-02") {
+    for (const x of [-w * .42, w * .42]) for (const z of [-d * .39, d * .39]) {
+      a.box(.07, 1.77, .07, x, .89, z, "wood");
+    }
+    for (let tier = 0; tier < 5; tier++) {
+      const y = .2 + tier * .34;
+      a.box(w * .86, .035, d * .78, 0, y, 0, "stone");
+      for (const z of [-d * .39, d * .39]) a.box(w * .89, .055, .05, 0, y + .031, z, "honey");
+      for (const x of [-w * .42, w * .42]) a.box(.05, .055, d * .78, x, y + .031, 0, "honey");
+    }
+  } else if (/NET|FILET|DRYIT90|drying-1/i.test(code)) {
     const r = Math.min(w, d) * 0.43;
     for (let tier = 0; tier < 5; tier++) {
       const y = 0.2 + tier * 0.34;
@@ -375,15 +386,37 @@ function drying(a: Art, object: InteriorObject, w: number, d: number) {
 
 function storage(a: Art, object: InteriorObject, w: number, d: number, books = false) {
   const code = object.deviceCode ?? "";
-  if (!books && /CURTEC|DRUM/.test(code)) {
-    const count = w > 1.3 ? 2 : 1, r = Math.min(d * 0.4, w * 0.38 / count);
-    for (let n = 0; n < count; n++) {
-      const x = (n - (count - 1) / 2) * w * 0.53;
-      a.cylinder(r, 0.85, x, 0.44, 0, "cream");
-      a.cylinder(r * 1.04, 0.08, x, 0.9, 0, "red");
-      a.box(r, 0.23, 0.018, x, 0.5, r, "paper");
-      a.torus(r * 0.96, 0.018, x, 0.13, 0, "steel", [Math.PI / 2, 0, 0]);
-      a.torus(r * 0.96, 0.018, x, 0.72, 0, "steel", [Math.PI / 2, 0, 0]);
+  const fixture = books ? null : getKqStorageFixtureVisual(code);
+  if (fixture?.kind === "drums") {
+    const r = fixture.diameter / 2, h = fixture.height, lid = fixture.lidHeight;
+    for (const [x, z] of fixture.centres) {
+      const body = h-lid, lower = body*.73;
+      a.cylinder(r*.75, lower, x, lower/2, z, "cream", r*.96);
+      a.cylinder(r*.96, body-lower, x, (body+lower)/2, z, "cream", r);
+      for (const side of [-1,1]) {
+        const handleX=x+side*r*.93, handleY=lower+ .07;
+        a.box(.038,.049,.10,handleX,handleY,z,"ink");
+        a.torus(.047,.012,handleX+side*.014,handleY-.039,z,"ink",[0,Math.PI/2,0]);
+      }
+      a.cylinder(r*1.04, lid, x, h-lid/2, z, "blue");
+      a.box(r, .13, .018, x, h*.52, z+r, "paper");
+      a.torus(r*.80, .010, x, h*.10, z, "steel", [Math.PI / 2, 0, 0]);
+    }
+    return;
+  }
+  if (fixture?.kind === "shelf") {
+    const { width, depth, height, levels, jarsPerLevel } = fixture;
+    for (const x of [-width*.47, width*.47]) for (const z of [-depth*.43, depth*.43])
+      a.box(.038, height, .038, x, height/2, z, "slate");
+    a.box(width, .03, depth, 0, height-.015, 0, "slate");
+    const { jar: { diameter, height: jarHeight } } = KQ_STORAGE_FIXTURE_VISUAL;
+    for (const y of levels) {
+      a.box(width, .03, depth, 0, y-.015, 0, "steel");
+      for (let n = 0; n < jarsPerLevel; n++) {
+        const x = ((n+.5)/jarsPerLevel-.5)*width, lid = .018;
+        a.cylinder(diameter/2, jarHeight-lid, x, y+(jarHeight-lid)/2, 0, "glass");
+        a.cylinder(diameter*.52, lid, x, y+jarHeight-lid/2, 0, "bronze");
+      }
     }
     return;
   }
@@ -394,12 +427,6 @@ function storage(a: Art, object: InteriorObject, w: number, d: number, books = f
     a.box(0.045, 0.35, 0.07, w * 0.3, 0.96, d * 0.55, "ink");
     for (let n = 0; n < 5; n++) a.box(w * 0.62, 0.018, 0.012, 0, 0.2 + n * 0.05, d * 0.54, "slate");
     a.sphere(0.028, w * 0.29, 1.55, d * 0.54, object.active ? "gold" : "stone");
-    return;
-  }
-  if (!books && /LP-SUPER/.test(code)) {
-    plankTop(a, w, d, 0.08);
-    const count = Math.max(1, Math.min(3, Math.floor(w / 0.28)));
-    for (let n = 0; n < count; n++) jar(a, (n - (count - 1) / 2) * w * 0.72 / count, 0.16, 0, Math.min(0.3, d * 0.6), Boolean(object.active));
     return;
   }
   const height = books ? 1.85 : 1.9;
@@ -659,6 +686,8 @@ const cutawayPalettes: Partial<Record<InteriorRoom["id"], {
   floor: readonly [Pigment, Pigment];
   tiles: boolean;
 }>> = {
+  drying: { wall: "apricot", trim: "darkTeal", floor: ["honey", "wood"], tiles: false },
+  storage: { wall: "plaster", trim: "blue", floor: ["limestone", "stone"], tiles: true },
   bank: { wall: "cream", trim: "darkTeal", floor: ["limestone", "stone"], tiles: true },
   office: { wall: "cream", trim: "darkTeal", floor: ["honey", "wood"], tiles: false },
   market: { wall: "apricot", trim: "darkTeal", floor: ["honey", "apricot"], tiles: false },

@@ -1,3 +1,4 @@
+import { getKqStorageBalancePrice } from "./kanab-quest-warehouse-retail";
 import { describe, expect, it } from "vitest";
 import retail from "./kanab-quest-warehouse-retail-equipment.json";
 import {
@@ -102,7 +103,7 @@ describe("service installation buys whole physical equipment at current game cat
   ] as const)("prices and equips a 1 m² $code installation", item => {
     const zone = service({ kind: item.kind, deviceCode: item.code });
     const quote = getKqWarehouseServiceZoneQuote(zone);
-    const cost = installation(retail[item.code].unitPriceCents * item.quantity, 1);
+    const cost = installation((getKqStorageBalancePrice(item.code) ?? retail[item.code].unitPriceCents) * item.quantity, 1);
     expect(quote.devices.map(device => [device.code, device.quantity])).toEqual([[item.code, item.quantity]]);
     expect(quote).toMatchObject({ areaM2: 1, capacityGrams: item.capacity, capacityGramsPerM2: item.capacity,
       volumeLitres: item.litres, ...cost, costPerM2Cents: cost.totalCostCents });
@@ -149,7 +150,7 @@ describe("service installation buys whole physical equipment at current game cat
   it("reuses previous containers after replacing them and never grants a cash refund", () => {
     const jars = paid([service()]);
     const drums = getKqWarehouseQuote({ ...jars, serviceZones: [service({ deviceCode: "CURTEC-60L" })] }, jars);
-    expect(drums.totalCostCents).toBe(installation(4 * retail["CURTEC-60L"].unitPriceCents, 0).totalCostCents);
+    expect(drums.totalCostCents).toBe(installation(4 * getKqStorageBalancePrice("CURTEC-60L")!, 0).totalCostCents);
     expect(drums.purchases.map(line => [line.code, line.quantity])).toEqual([["CURTEC-60L", 4]]);
     expect(getKqWarehouseSummary(drums.nextState)).toMatchObject({ storageCapacityGrams: 12_000, reserve: [{ code: "LP-SUPER-1L", quantity: 4 }] });
     const restored = getKqWarehouseQuote({ ...drums.nextState, serviceZones: [service()] }, drums.nextState);

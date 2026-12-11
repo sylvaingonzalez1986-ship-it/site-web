@@ -1,3 +1,4 @@
+import { KQ_TERRALBA_EFFECTS, type KqTerralbaEffectCode } from "./kq-terralba-effects";
 import { getKqPendingIncidentSectors } from "./kanab-quest-incident-run";
 import retailSupplies from "./kanab-quest-warehouse-retail-supplies.json";
 import type { KqGameState, KqOutcome, KqPest, KqSituation } from "./kanab-quest-game";
@@ -112,11 +113,19 @@ export type KqCareProduct = {
 };
 export const KQ_CARE_PRODUCTS: KqCareProduct[] = [
   { code: "CARE-COMPOST-TEA", kind: "input", name: "Thé de compost", priceCents: retailSupplies["CARE-COMPOST-TEA"].unitPriceCents, description: "Soutien conditionnel du sol. Une opération réussie auprès de racines fragiles active un bénéfice limité ; aucun rendement garanti.", sourceUrl: "https://www.mdpi.com/2223-7747/10/8/1638", targets: ["roots"] },
+  ...Object.entries(KQ_TERRALBA_EFFECTS).map(([key, effect]): KqCareProduct => {
+    const code = key as KqTerralbaEffectCode;
+    return { code, kind: "input", name: effect.name, description: effect.description,
+      sourceUrl: retailSupplies[code].url, priceCents: retailSupplies[code].unitPriceCents,
+      targets: [effect.target], targetedCare: { success: 2 } };
+  }),
+  { code: "CARE-TERRALBA-LC1", kind: "input", name: "Lombricompost Terralba", priceCents: retailSupplies["CARE-TERRALBA-LC1"].unitPriceCents, description: "Amendement solide avec effet différé dans le jeu. Ne se verse pas dans la cuve et n’est pas un traitement de maladie.", sourceUrl: retailSupplies["CARE-TERRALBA-LC1"].url, targets: ["NITROGEN", "PHOSPHORUS", "POTASSIUM"] },
   { code: "CARE-VERMICOMPOST", kind: "input", name: "Lombricompost", priceCents: retailSupplies["CARE-VERMICOMPOST"].unitPriceCents, description: "Amendement organique, inspiré de Worm·Humus. Accompagne progressivement un trouble nutritif identifié dans la simulation.", sourceUrl: "https://biobizz.com/products/worm-humus", targets: ["nutrition"] },
   { code: "CARE-ORGANIC-FEED", kind: "input", name: "Engrais organique", priceCents: retailSupplies["CARE-ORGANIC-FEED"].unitPriceCents, description: "Inspiré de Bio·Grow et Bio·Bloom. Un apport pertinent et une opération réussie peuvent soutenir la production. Incompatible avec un stress salin.", sourceUrl: "https://biobizz.com/products/bio-grow", targets: ["nutrition"] },
   { code: "CARE-SEAWEED", kind: "input", name: "Extrait d’algues", priceCents: retailSupplies["CARE-SEAWEED"].unitPriceCents, description: "Inspiré d’Alg·A·Mic. Soutien modeste face au stress, sans restauration des pertes déjà subies.", sourceUrl: "https://biobizz.com/products/alg-a-mic", targets: ["stress"] },
   { code: "CARE-APHIDIUS", kind: "pbi", name: "Aphidius colemani", priceCents: retailSupplies["CARE-APHIDIUS"].unitPriceCents, description: "Parasitoïde de certaines espèces de pucerons. Option économique : contient le foyer au premier bilan, puis réduit sa gravité de 2 niveaux au second dans le jeu.", sourceUrl: "https://www.koppert.fr/aphipar/", targets: ["aphids"], pbi: { role: "Économique · action différée", reductions: [0, 2] } },
   { code: "CARE-PHYTOSEIULUS", kind: "pbi", name: "Phytoseiulus persimilis", priceCents: retailSupplies["CARE-PHYTOSEIULUS"].unitPriceCents, description: "Prédateur spécialisé des tétranyques. Contient le foyer puis réduit sa gravité de 2 niveaux au second bilan de jeu. Application bloquée tant qu’un stress thermique est présent.", sourceUrl: "https://www.koppert.fr/spidex/", targets: ["mites"], pbi: { role: "Spécialiste des tétranyques", reductions: [0, 2] } },
+  { code: "CARE-STRATIOLAELAPS", kind: "pbi", name: "Stratiolaelaps scimitus", priceCents: retailSupplies["CARE-STRATIOLAELAPS"].unitPriceCents, description: "Acarien du sol qui se nourrit notamment de larves de sciarides. Agit sur le foyer traité, sans effacer les pertes déjà subies.", sourceUrl: "https://pubmed.ncbi.nlm.nih.gov/16082925/", targets: ["sciarides"], pbi: { role: "Auxiliaire du sol · larves de sciarides", reductions: [0, 2] } },
   { code: "CARE-SWIRSKII", kind: "pbi", name: "Amblyseius swirskii", priceCents: retailSupplies["CARE-SWIRSKII"].unitPriceCents, description: "Prédateur notamment des jeunes larves de thrips. Option économique pour les petits foyers : contention puis baisse de 1 niveau au second bilan de jeu.", sourceUrl: "https://www.koppert.fr/swirski-mite/", targets: ["thrips"], pbi: { role: "Économique · petits foyers", reductions: [0, 1] } },
   { code: "CARE-ORIUS", kind: "pbi", name: "Orius laevigatus", priceCents: retailSupplies["CARE-ORIUS"].unitPriceCents, description: "Prédateur des larves et adultes de thrips. Plus coûteux, mais plus fort sur un foyer installé : contention puis baisse de 2 niveaux au second bilan de jeu.", sourceUrl: "https://www.koppert.fr/thripor-l/", targets: ["thrips"], pbi: { role: "Action forte · foyer installé", reductions: [0, 2] } },
   { code: "CARE-CHRYSOPERLA", kind: "pbi", name: "Chrysoperla carnea", priceCents: retailSupplies["CARE-CHRYSOPERLA"].unitPriceCents, description: "Ses larves consomment des pucerons et certains thrips. Une charge peut suivre ces deux foyers ensemble : contention puis baisse de 1 niveau chacun au second bilan de jeu. Ne couvre pas tous les stades de tous les thrips.", sourceUrl: "https://www.koppert.fr/chrysopa/", targets: ["aphids", "thrips"], pbi: { role: "Polyvalent · deux cibles", reductions: [0, 1] } },
@@ -196,7 +205,8 @@ const appendEvent = (care: KqCareState, event: KqCareEvent): KqCareState => ({ .
 const interventionStage = (state: KqGameState) => state.stageIndex + Number(state.phase === "resolved");
 const permission = (allowed: boolean, reason: string) => ({ allowed, reason });
 type CareApplication = KqCareState["applications"][number];
-const inputPassKey = (item: CareApplication) => JSON.stringify([item.productCode, item.stageIndex]);
+const careInputFamily = (code: string) => code === "CARE-TERRALBA-LC1" ? "CARE-VERMICOMPOST" : code;
+const inputPassKey = (item: CareApplication) => JSON.stringify([careInputFamily(item.productCode), item.stageIndex]);
 const inputCodes = new Set(KQ_CARE_PRODUCTS.filter(product => product.kind === "input").map(product => product.code));
 // Save validation must accommodate every product on every square at each living stage.
 const maxCareEntries = KQ_CARE_PRODUCTS.length * 1000 * 5;
@@ -212,18 +222,19 @@ export function canApplyKqCareProduct(state: KqGameState, code: string, target?:
   if (!access.allowed || !state.care) return access;
   const product = getKqCareProduct(code);
   if (!product) return permission(false, "Produit inconnu.");
+  if (code === "CARE-STRATIOLAELAPS" && state.incidentVersion !== 1) return permission(false, "Auxiliaire réservé au suivi vivant du bac.");
   if (target !== undefined && !isKqRunSector(state, target)) return permission(false, "Choisis une case cultivée de cette partie.");
   if (state.incidentVersion === 1 && target && getKqPendingIncidentSectors(state).some(cell => sameKqCareSector(target, cell))) {
     return permission(false, "Une intervention est en attente d’effet sur cette case.");
   }
   const stageIndex = interventionStage(state);
   const { interventions, applications } = state.care;
-  if (product.kind === "input" && applications.some(item => item.productCode === code && item.stageIndex !== stageIndex)) {
+  if (product.kind === "input" && applications.some(item => careInputFamily(item.productCode) === careInputFamily(code) && item.stageIndex !== stageIndex)) {
     return permission(false, "Cet intrant a déjà été utilisé dans cette culture.");
   }
   const conflicts = [
-    { entries: interventions.filter(item => item.productCode === code), reason: "Cette intervention est encore active." },
-    { entries: applications.filter(item => item.productCode === code && item.stageIndex === stageIndex), reason: "Déjà utilisé pour ce bilan." },
+    { entries: interventions.filter(item => careInputFamily(item.productCode) === careInputFamily(code)), reason: "Cette intervention est encore active." },
+    { entries: applications.filter(item => careInputFamily(item.productCode) === careInputFamily(code) && item.stageIndex === stageIndex), reason: "Déjà utilisé pour ce bilan." },
   ];
   const conflict = conflicts.find(group => group.entries.some(item => !target || !item.target || sameKqCareSector(target, item.target)));
   if (conflict) {
@@ -257,7 +268,7 @@ export function applyKqCareProduct(state: KqGameState, code: string, target?: Kq
   const stageIndex = interventionStage(state);
   const care: KqCareState = { ...state.care,
     applications: [...state.care.applications, { productCode: code, stageIndex, ...location }],
-    interventions: [...state.care.interventions, { productCode: code, stageIndex, ...location, remainingSteps: product.kind === "pbi" || code === "CARE-VERMICOMPOST" ? 2 : 1, status: "installing" }],
+    interventions: [...state.care.interventions, { productCode: code, stageIndex, ...location, remainingSteps: product.kind === "pbi" || careInputFamily(code) === "CARE-VERMICOMPOST" ? 2 : 1, status: "installing" }],
   };
   // Every square is recorded in applications. Keep one journal entry for the
   // pass so a large room cannot evict the current stage's observation.
@@ -341,7 +352,7 @@ export function resolveKqCareStage(state: KqGameState, situation: KqSituation, o
       && care.problems.some(p => p.code === "SALTS" && (!intervention.target || focusPlants.get(p.code)?.some(plant => sameKqCareSector(plant, intervention.target))))) continue;
     const matches = care.problems.filter(problem => {
       const definition = getKqCareProblem(problem.code)!;
-      return product.targets.includes(definition.target) || product.targets.includes(definition.family);
+      return kqCareProductMatchesProblem(product, definition) || product.targets.includes(definition.family);
     });
     const compatible = matches.some(problem => !intervention.target || focusPlants.get(problem.code)!.some(plant => sameKqCareSector(intervention.target, plant)))
       || (product.code === "CARE-COMPOST-TEA" && situation.tags.includes("roots") && (!intervention.target || !matches.length));
@@ -513,7 +524,7 @@ export function isKqCareState(value: unknown): value is KqCareState {
   if (applicationKeys.size !== value.applications.length) return false;
   if (value.applications.some(item => item.target && applicationKeys.has(careApplicationKey({ ...item, target: undefined })))) return false;
   const inputs = value.applications.filter(item => inputCodes.has(item.productCode));
-  if (new Set(inputs.map(inputPassKey)).size !== new Set(inputs.map(item => item.productCode)).size) return false;
+  if (new Set(inputs.map(inputPassKey)).size !== new Set(inputs.map(item => careInputFamily(item.productCode))).size) return false;
   if (!Array.isArray(value.interventions) || value.interventions.length > maxCareEntries || value.interventions.some(item => !record(item)
     || !getKqCareProduct(String(item.productCode)) || !int(item.stageIndex, 0, 4) || !int(item.remainingSteps, 1, 2)
     || !["installing", "active"].includes(String(item.status))

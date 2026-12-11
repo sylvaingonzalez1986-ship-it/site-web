@@ -43,6 +43,17 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
       || !Array.isArray(state.equipment.codes) || state.equipment.codes.length !== 0
       || state.equipment.productionUnits !== undefined || state.equipment.tents !== undefined
       || state.equipment.shared !== undefined || state.equipment.scope !== undefined)) return null;
+    if (state.livingBedRootStress !== undefined && (!warehouse?.zoneId || !isRecord(state.livingBedRootStress)
+      || typeof state.livingBedRootStress.zoneId !== "string"
+      || !Number.isInteger(state.livingBedRootStress.lossPercent)
+      || Number(state.livingBedRootStress.lossPercent) < 0 || Number(state.livingBedRootStress.lossPercent) > 20)) return null;
+    if (state.livingBedMulch !== undefined && (!warehouse?.zoneId || !isRecord(state.livingBedMulch)
+      || state.livingBedMulch.zoneId !== warehouse.zoneId || typeof state.livingBedMulch.until !== "string"
+      || !Number.isFinite(Date.parse(state.livingBedMulch.until)) || ![10,12,15,16,18].includes(Number(state.livingBedMulch.slow))
+      || typeof state.livingBedMulch.slow !== "number")) return null;
+    if (state.bedReleasedForDrying !== undefined && (state.bedReleasedForDrying !== true || warehouse?.version !== 2
+      || state.stageIndex !== 5 || state.campaign !== undefined || !isRecord(state.cultureCycle)
+      || !isRecord(state.cultureCycle.dryingMethod))) return null;
     const buildingScope = isRecord(state.equipment) && state.equipment.scope === "building";
     if (state.rulesVersion !== undefined && state.rulesVersion !== 2 && state.rulesVersion !== 3) return null;
     if (state.harvestTierVersion !== undefined && state.harvestTierVersion !== 2) return null;

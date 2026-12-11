@@ -230,7 +230,11 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
     ...getCareNotices(card.run.state, card.runId, card.zoneId, usableCare),
   }));
   const urgent = rows.filter(row => row.notices.some(notice => notice.actionable || notice.kind === "blocked") || row.action.kind === "ready");
-  const priority = urgent.find(row => row.notices.some(notice => notice.id === "water" && notice.actionable)) ?? urgent[0];
+  const evolving = (row: typeof rows[number]) => row.notices.some(notice => notice.id === "health" && notice.actionable)
+    && !!row.run.state.incidentView?.observations.some(observation =>
+      observation.stage !== "controlled" && observation.trend === "worsening" && !observation.awaitingEffect);
+  const worsening = urgent.find(evolving);
+  const priority = worsening ?? urgent.find(row => row.notices.some(notice => notice.id === "water" && notice.actionable)) ?? urgent[0];
   const selectionOf = ({ run, runId, zoneId }: typeof rows[number]) => ({ runId, zoneId, ...(run.state.campaign ? { campaign: true } : {}) });
   const hrefOf = ({ runId, zoneId }: typeof rows[number]) => `/arene/placard?view=game&run=${encodeURIComponent(runId)}${zoneId ? `&zone=${encodeURIComponent(zoneId)}` : ""}`;
   const plan = warehouse ?? rows.find(row => row.snapshot)?.snapshot?.sourceState;
@@ -246,6 +250,7 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
         && other.run.state.incidentView?.observations.some(o => o.stage !== "controlled" && o.isolationUntil === undefined);
     });
   };
+  const recent = rows.filter(row => (row.run.state.incidentView?.catchup?.newObservations ?? 0) > 0);
   const nameOf = (row: typeof rows[number]) => KQ_BUDDIES.find(item => item.code === row.buddieCode)?.name ?? row.run.state.varietyName;
   const zoneNameOf = (row: typeof rows[number]) => (plan && row.zoneId && getKqZoneIdentity(plan, row.zoneId)?.label) || positionOf(row.zoneId)?.name || "Zone de culture";
   return <>
@@ -254,11 +259,15 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
       {hasPlottedZone && <button className={styles.control} type="button" aria-expanded={showPlan}
         aria-controls={`${overviewId}-plan`} onClick={() => setPlanChoice(!showPlan)}><MapPin size={16} aria-hidden="true" /> Plan</button>}
     </div>
-    {priority && <div className={styles.priority}>
-      <div><strong>{urgent.length} {urgent.length === 1 ? "zone à voir" : "zones à voir"}</strong>
-        <small>{zoneNameOf(priority)} · {priority.notices.find(notice => notice.actionable || notice.kind === "blocked")?.text ?? priority.action.title}</small></div>
-      {onOpen ? <button className={styles.control} type="button" onClick={() => onOpen(selectionOf(priority))}>Ouvrir la zone</button>
-        : <Link className={styles.control} href={hrefOf(priority)}>Ouvrir la zone</Link>}
+    {!!recent.length && <p className={styles.priority} data-culture-catchup role="status">
+      Pendant ton absence : nouveaux signes dans {recent.length} {recent.length === 1 ? "zone" : "zones"}.
+    </p>}
+    {priority && <div className={styles.priority} data-culture-priority={priority.zoneId}>
+      <div><strong>{nameOf(priority)} · {zoneNameOf(priority)}</strong>
+        <small>{worsening ? "Des signes s’aggravent" : priority.notices.find(notice => notice.actionable || notice.kind === "blocked")?.text ?? priority.action.title}</small>
+        {urgent.length > 1 && <small>{urgent.length} zones à voir</small>}</div>
+      {onOpen ? <button className={styles.control} type="button" onClick={() => onOpen({ ...selectionOf(priority), ...(worsening ? { focusCare: true } : {}) })}>{worsening ? "Examiner les signes" : "Ouvrir la zone"}</button>
+        : <Link className={styles.control} href={hrefOf(priority) + (worsening ? "&focus=care" : "")}>{worsening ? "Examiner les signes" : "Ouvrir la zone"}</Link>}
     </div>}
     {orders.error && <div className={styles.careError} data-culture-care-error>
       <p role="status"><CircleAlert size={16} aria-hidden="true" />{orders.error}</p>

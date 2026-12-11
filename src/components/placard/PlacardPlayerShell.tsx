@@ -1,5 +1,6 @@
 "use client";
 
+import { getKqTrimStorageReturn } from "@/lib/kanab-quest-jury-readiness";
 import "./kq-typography.css";
 
 import dynamic from "next/dynamic";
@@ -17,7 +18,7 @@ import type { PlacardNavKey } from "./KqPlacardNavigation";
 import { useKqWorldResume } from "./useKqWorldResume";
 import { useGameViewport } from "@/hooks/useGameViewport";
 import { useGamePanelScroll } from "@/hooks/useGamePanelScroll";
-import { BUILDING_VIEWS, buildingForActivity, buildingRoomHref, isIsometricBuilding, normalizeKqVillageLocation } from "@/lib/kanab-quest-world-mode";
+import { BUILDING_VIEWS, buildingForActivity, buildingRoomHref, isPostHarvestRoom, POST_HARVEST_ROOMS, isIsometricBuilding, normalizeKqVillageLocation } from "@/lib/kanab-quest-world-mode";
 import { ArenaJourneyEntry } from "../contest/ArenaJourneyEntry";
 import retro from "../contest/ArenaRetro.module.css";
 import styles from "./PlacardPlayerShell.module.css";
@@ -260,7 +261,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const warehouseSection = legacyStaffTrim || requestedWarehouseSection === "processing" ? "processing"
     : requestedIrrigation ? "irrigation" : requestedWarehouseSection === "drying" ? "drying" : !legacyEquipmentShop && requestedWarehouseSection === "storage" ? "storage" : "equipment";
   const autoOpenEquipmentCatalog = view === "workshop" && warehouseSection !== "irrigation" && params.get("catalog") === "equipment";
-  const autoOpenStorageEquipment = view === "workshop" && warehouseSection === "storage" && params.get("configure") === "storage";
+  const autoOpenStorageEquipment = view === "workshop" && warehouseSection === "storage" && (params.get("configure") === "storage" || !!requestedZoneId);
   const shopSection: CardSection = params.get("section") === "buddies" ? "buddies" : "botte";
   const buddyCode = params.get("buddy") ?? undefined;
   const schoolModule = params.get(view === "school" ? "module" : "schoolModule") ?? undefined;
@@ -369,7 +370,8 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     if (target.origin !== window.location.origin || target.searchParams.get("view") !== "game") return;
     openView("game", { zoneId: target.searchParams.get("zone") ?? undefined,
       runId: target.searchParams.get("run") ?? undefined, campaign: target.searchParams.get("campaign") === "1",
-      chooseVariety: target.searchParams.get("focus") === "variety", from: from === "game" ? fromGame : undefined });
+      chooseVariety: target.searchParams.get("focus") === "variety", focusCare: target.searchParams.get("focus") === "care",
+      from: target.searchParams.get("focus") === "care" ? "workshop" : from === "game" ? fromGame : undefined });
   }, [openView, from, fromGame]);
 
   const openEquipmentCatalog = useCallback((equipmentCode?: string, flowerId?: string) => {
@@ -475,24 +477,26 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
 
   const menuView = room ? BUILDING_VIEWS[room] : view;
   const activeNav: PlacardNavKey = menuView === "arena" ? "harvests" : menuView;
-  const menuLocation = menuView === "arena" ? "Jury & duels" : supportOpen ? "Producteurs"
+  const menuLocation = isPostHarvestRoom(room) ? POST_HARVEST_ROOMS[room] : menuView === "arena" ? "Jury & duels" : supportOpen ? "Producteurs"
     : collectionOpen ? "Collection" : overviewOpen && view === "hub" && !room ? "Ma partie"
-      : !room && menuView === "workshop" && warehouseSection === "processing" ? "L’Atelier" : undefined;
+      : !room && menuView === "workshop" ? ({ processing: "L’Atelier", storage: "Le Stockage", drying: "Le Séchoir", irrigation: undefined, equipment: undefined, none: undefined } as const)[warehouseSection ?? "none"] : undefined;
   const currentTitle =
-    view === "hub" ? "Mon quartier" : view === "harvests" ? "Mes récoltes" : view === "workshop" ? (warehouseSection === "processing" ? "L’Atelier" : warehouseSection === "storage" ? "Entrepôt · Stockage" : warehouseSection === "drying" ? "Entrepôt · Séchage" : "L’Entrepôt") : view === "shop" ? "Maison des cartes" : view === "school" ? "QuizzShow" : view === "game" ? requestedRunId ? "Culture" : "Mes cultures" : view === "market" ? "Mon commerce" : view === "social" ? "Mes réseaux" : view === "staff" ? "Personnel" : view === "treasury" ? KQ_BANK_DESK_LABELS[bankDesk] : view === "missions" ? "Mes missions" : "Jury & duels";
+    view === "hub" ? "Mon quartier" : view === "harvests" ? "Mes récoltes" : view === "workshop" ? (warehouseSection === "processing" ? "L’Atelier" : warehouseSection === "storage" ? "Le Stockage" : warehouseSection === "drying" ? "Le Séchoir" : "L’Entrepôt") : view === "shop" ? "Maison des cartes" : view === "school" ? "QuizzShow" : view === "game" ? requestedRunId ? "Culture" : "Mes cultures" : view === "market" ? "Mon commerce" : view === "social" ? "Mes réseaux" : view === "staff" ? "Personnel" : view === "treasury" ? KQ_BANK_DESK_LABELS[bankDesk] : view === "missions" ? "Mes missions" : "Jury & duels";
 
+  const trimStorageReturn = getKqTrimStorageReturn(params);
   const returnToCulture = (view === "workshop" || view === "shop") && from === "game";
   const returnToPreparation = returnToCulture && !requestedRunId && !!preparation;
   const contextualReturn = ["shop", "school", "workshop", "market", "arena", "harvests", "game"].includes(view) && isPlacardView(from) && from !== view ? from : null;
   const returnToSchoolHome = view === "school" && schoolSection !== "home" && !contextualReturn;
   const fromCultureDirectory = view === "workshop" && from === "game" && fromSection === "active";
   const returnToCultures = fromCultureDirectory || (view === "game" && !!requestedRunId && (cultureSection === "active" || !contextualReturn && !fromRoom));
-  const returnView: PlacardView = returnToPreparation || returnToCultures ? "game" : contextualReturn ?? (returnToSchoolHome ? "school" : view === "game" ? "workshop" : view === "arena" ? "harvests"
+  const returnView: PlacardView = trimStorageReturn ? "workshop" : returnToPreparation || returnToCultures ? "game" : contextualReturn ?? (returnToSchoolHome ? "school" : view === "game" ? "workshop" : view === "arena" ? "harvests"
       : view === "shop" ? shopReturnView : "hub");
-  const returnLabel = returnToCultures ? { label: "Mes cultures", accessibleLabel: "Revenir aux cultures en cours" } : returnToPreparation ? { label: "Préparation", accessibleLabel: "Revenir à ma préparation" }
+  const returnLabel = trimStorageReturn ? { label: "Stockage", accessibleLabel: "Revenir au lot dans le Stockage" } : returnToCultures ? { label: "Mes cultures", accessibleLabel: "Revenir aux cultures en cours" } : returnToPreparation ? { label: "Préparation", accessibleLabel: "Revenir à ma préparation" }
     : returnToSchoolHome ? { label: "La salle", accessibleLabel: "Revenir à la salle de QuizzShow" } : PLACARD_RETURN_LABELS[returnView];
   const returnToParent = () => {
-    if (returnToCultures) {
+    if (trimStorageReturn) openView("workshop", { warehouseSection: "storage", flowerId: trimStorageReturn.flowerId });
+    else if (returnToCultures) {
       setCultureFocus(requestedRunId ? { runId: requestedRunId, action: fromCultureDirectory ? "pilotage" : "culture" } : undefined);
       openView("game", { cultureSection: "active", from: fromCultureDirectory ? fromGame : contextualReturn ?? undefined });
     } else if (fromRoom) openWorldHref(buildingRoomHref(fromRoom));
@@ -501,7 +505,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     else openView(returnView, returnToCulture ? { zoneId: requestedZoneId, runId: requestedRunId, campaign: requestedCampaign, cultureSection: returnToPreparation ? "prepare" : undefined, from: fromGame }
       : returnView === "market" ? { marketSection: shopReturnMarketSection, businessView: fromBusinessView, flowerId: fromFlowerId, lotId: fromLotId, listingId: fromListingId }
         : returnView === "harvests" ? { flowerId: fromFlowerId ?? requestedFlowerId, harvestSection: fromSection === "storage" ? "storage" : undefined }
-          : returnView === "workshop" ? { flowerId: fromFlowerId, warehouseSection: fromSection === "storage" ? "storage" : fromSection === "processing" ? "processing" : undefined }
+          : returnView === "workshop" ? { flowerId: fromFlowerId, zoneId: view === "game" && params.get("focus") === "care" ? requestedZoneId : undefined, warehouseSection: fromSection === "storage" ? "storage" : fromSection === "processing" ? "processing" : undefined }
             : returnView === "staff" && fromSection === "accounting" ? { staffSection: "accounting" }
             : returnView === "arena" ? { flowerId: fromFlowerId ?? requestedFlowerId }
               : returnView === "school" ? { schoolModule, schoolSection, schoolPassage }
@@ -637,15 +641,18 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
             onOpenBuddy={(code, moduleId, passageId?: string) => openView("shop", { cardsTab: "collection", shopSection: "buddies", buddyCode: code, schoolModule: moduleId, schoolSection, schoolPassage: passageId ?? schoolPassage, from: "school" })}
             onExit={() => navigateWithDraftGuard(() => navigateAfterOverlays(() => router.push("/arene")))} />
         ) : view === "workshop" ? (
-          <KqWarehouseEntry key={`${warehouseSection}:${requestedWorkshopTab}:${requestedEmployeeId ?? ""}:${requestedZoneId ?? ""}:${requestedFlowerId ?? ""}:${autoOpenEquipmentCatalog}:${autoOpenStorageEquipment}:${requestedEquipmentCode ?? ""}`} embedded draftOwnerId={draftOwnerId} initialCareOverview={fromCultureDirectory} initialZoneId={requestedZoneId} initialFlowerId={requestedFlowerId} initialShopOpen={autoOpenEquipmentCatalog} initialStorageEquipmentOpen={autoOpenStorageEquipment} initialEquipmentCode={requestedEquipmentCode} initialSection={warehouseSection} initialWorkshopTab={requestedWorkshopTab} initialEmployeeId={requestedEmployeeId} onClose={returnToParent} onOpenShop={openEquipmentCatalog} onOpenCulture={openWarehouseCulture}
+          <KqWarehouseEntry key={`${warehouseSection}:${requestedWorkshopTab}:${requestedEmployeeId ?? ""}:${requestedZoneId ?? ""}:${requestedFlowerId ?? ""}:${autoOpenEquipmentCatalog}:${autoOpenStorageEquipment}:${requestedEquipmentCode ?? ""}`} embedded workspaceNavigation draftOwnerId={draftOwnerId} initialCareOverview={fromCultureDirectory} initialZoneId={requestedZoneId} initialFlowerId={requestedFlowerId} initialShopOpen={autoOpenEquipmentCatalog} initialStorageEquipmentOpen={autoOpenStorageEquipment} initialEquipmentCode={requestedEquipmentCode} initialSection={warehouseSection} initialWorkshopTab={requestedWorkshopTab} initialEmployeeId={requestedEmployeeId} onClose={returnToParent} onOpenShop={openEquipmentCatalog} onOpenCulture={openWarehouseCulture}
             onReturnToVillage={closeWorldActivity}
+            onOpenPostHarvest={(kind, flowerId) => openView("workshop", { warehouseSection: kind, flowerId })}
             contextNavigation={<>
-              {fromRoom ? <a href={buildingRoomHref(fromRoom)} aria-label="Entrer dans le bâtiment">Entrer</a>
+              {fromRoom ? <a href={buildingRoomHref(fromRoom)} aria-label={isPostHarvestRoom(fromRoom) ? `Retour · ${POST_HARVEST_ROOMS[fromRoom]}` : "Entrer dans le bâtiment"}>{isPostHarvestRoom(fromRoom) ? "Retour à la salle" : "Entrer"}</a>
                 : returnView !== "hub" ? <button type="button" data-placard-back={returnView} aria-label={returnLabel.accessibleLabel} onClick={returnToParent}><ArrowLeft size={15} aria-hidden="true" />{returnLabel.label}</button> : null}
-              {activityRoom && activityRoom !== fromRoom && <a href={buildingRoomHref(activityRoom)}>Entrer</a>}
+              {isPostHarvestRoom(warehouseSection) && fromRoom !== warehouseSection
+                ? <a href={buildingRoomHref(warehouseSection)}>Voir la pièce en 3D</a>
+                : activityRoom && activityRoom !== fromRoom && <a href={buildingRoomHref(activityRoom)}>Entrer</a>}
             </>}
             onOpenMarket={(flowerId, marketSection = "sales") => openView("market", { marketSection, flowerId, from: "workshop", fromFlowerId: flowerId, fromSection: warehouseSection === "storage" ? "storage" : warehouseSection === "processing" ? "processing" : undefined })}
-            onOpenHarvests={flowerId => openView("harvests", { harvestSection: flowerId && warehouseSection === "processing" ? undefined : "storage", flowerId })} onOpenStaff={() => openView("staff")} />
+            onOpenHarvests={flowerId => trimStorageReturn?.flowerId === flowerId ? returnToParent() : openView("harvests", { harvestSection: flowerId && warehouseSection === "processing" ? undefined : "storage", flowerId })} onOpenStaff={() => openView("staff")} />
         ) : view === "missions" ? (
           <>
             <KqMissionCenter embedded key={missionSection} initialSection={missionSection} onOpen={(next, code) => { const target = code ? getKqMissionTarget(code) : { view: next }; if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, { ...target.options, from: "missions" }); }} />
@@ -696,6 +703,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
             onOpenCultureStation={(station, zoneId) => openView("workshop", { zoneId, runId: requestedRunId, from: "game",
               warehouseSection: station === "irrigation" ? "irrigation" : station === "postHarvest" ? "drying" : undefined, catalog: station === "equipment" })}
             onOpenStorage={flowerId => openView("workshop", { warehouseSection: "storage", flowerId, from: view, fromFlowerId: flowerId })}
+            onOpenDrying={flowerId => openView("workshop", { warehouseSection: "drying", flowerId, from: "game", fromFlowerId: flowerId })}
             onOpenTrim={flowerId => openView("workshop", { warehouseSection: "processing", flowerId, from: view, fromFlowerId: flowerId })}
             onOpenArena={() => openView("arena")} onOpenMarket={flowerId => openView("market", { flowerId, marketSection: flowerId ? "sales" : undefined, from: view === "arena" ? "arena" : "harvests", fromFlowerId: flowerId })} onOpenGame={() => openView("game", { zoneId: requestedZoneId, runId: requestedRunId, from: view === "game" ? contextualReturn ?? undefined : undefined })} />
         )}

@@ -4,9 +4,17 @@ import { KQ_INCIDENT_RULES } from "./kanab-quest-incidents";
 import { searchKqFieldGuide } from "./kanab-quest-care-guide";
 
 describe("Carnet d’enquête", () => {
+  it("retrouve les sciarides par les signes au sol sans recommander d’achat", () => {
+    const card = searchKqFieldGuide("moucherons larves")[0];
+    expect(card.id).toBe("SCIARIDS");
+    expect(card.play).toContain("ne traite pas les larves");
+    expect(card.play).not.toContain("Stratiolaelaps");
+  });
+
   it("donne un repère, une confusion plausible et une source pour les cas existants", () => {
     const cards = searchKqFieldGuide("");
-    expect(cards.map(card => card.id).sort()).toEqual(KQ_CARE_PROBLEMS.map(problem => problem.code).sort());
+    // The sciarid case is in the living incident engine, not the legacy care catalogue.
+    expect(cards.map(card => card.id).sort()).toEqual([...KQ_CARE_PROBLEMS.map(problem => problem.code), "SCIARIDS"].sort());
     expect(cards.map(card => card.id).sort()).toEqual(Object.keys(KQ_INCIDENT_RULES).sort());
     for (const card of cards) {
       expect(card.signs.length).toBeGreaterThan(20);

@@ -1,8 +1,9 @@
+import { isPostHarvestRoom, POST_HARVEST_ROOMS } from "@/lib/kanab-quest-world-mode";
+import { projectKqPostHarvestRoom, type KqPostHarvestRoomView } from "@/lib/kanab-quest-post-harvest-room";
 import { getKqWarehouseSpatialLayout } from "@/lib/kanab-quest-warehouse-spatial";
 import { getKqWarehouseDevice } from "@/lib/kanab-quest-warehouse-catalog";
 import { KQ_WAREHOUSE_HANDLING } from "@/lib/kanab-quest-warehouse-handling";
 import type { KqWarehouseViewSnapshot } from "../KqWarehouse";
-import type { VillageBuildingKind } from "./village-buildings";
 import type { InteriorObject, InteriorRoom } from "./interior-types";
 import { VILLAGE_PLACES } from "./village-layout";
 
@@ -10,7 +11,9 @@ const obj = (id: string, kind: InteriorObject["kind"], label: string, x: number,
   id, kind, label, x, z, width, depth, rotation: 0, href: `/arene/placard?${query}`, detail,
 });
 
-const furniture: Record<Exclude<VillageBuildingKind, "warehouse">, InteriorObject[]> = {
+const furniture: Record<Exclude<InteriorRoom["id"], "warehouse">, InteriorObject[]> = {
+  drying: [obj("drying-controls", "board", "Gérer le séchage", 0, -2.35, 3.2, .5, "view=workshop&section=drying", "Capacité et matériel du séchoir")],
+  storage: [obj("storage-controls", "board", "Gérer le stockage", 0, -2.35, 3.2, .5, "view=workshop&section=storage", "Lots, contenants et climatisation")],
   bank: [
     obj("bank", "desk", "Prêts", 1.6, .3, 3.9, 2.45, "view=treasury&pole=bank&section=loans"),
     { ...obj("savings", "safe", "Épargne", 2.83, .97, 1.12, .79, "view=treasury&pole=bank&section=savings"), elevation: 1.02 },
@@ -33,8 +36,8 @@ const furniture: Record<Exclude<VillageBuildingKind, "warehouse">, InteriorObjec
   shop: [obj("packs", "cards", "Packs Botte du Chanvrier", -2.65, -2.15, 2.45, 1.25, "view=shop"), obj("collection", "cards", "Ma collection", -.65, 1.2, 2.5, 1.65, "view=shop&tab=collection", "Cartes et albums"), obj("buddies", "cards", "Packs Buddies", 2.75, -2.15, 2.3, 1.25, "view=shop&section=buddies")],
 };
 
-export function createInteriorRoom(id: VillageBuildingKind, snapshot: KqWarehouseViewSnapshot | null = null): InteriorRoom {
-  const name = VILLAGE_PLACES.find(place => place.id === id)!.name;
+export function createInteriorRoom(id: InteriorRoom["id"], snapshot: KqWarehouseViewSnapshot | null = null, postHarvest: KqPostHarvestRoomView | null = null): InteriorRoom {
+  const name = isPostHarvestRoom(id) ? POST_HARVEST_ROOMS[id] : VILLAGE_PLACES.find(place => place.id === id)!.name;
   let width = 11, depth = 9;
   let objects: InteriorObject[];
   let workArea: InteriorRoom["workArea"];
@@ -43,9 +46,9 @@ export function createInteriorRoom(id: VillageBuildingKind, snapshot: KqWarehous
     const layout = snapshot ? getKqWarehouseSpatialLayout(snapshot.state) : null;
     workArea = { width: layout?.width ?? 10, depth: layout?.depth ?? 10 };
     width = workArea.width + 3; depth = workArea.depth + 6;
-    objects = (layout?.items ?? []).map(item => {
+    objects = (layout?.items ?? []).filter(item => item.kind !== "drying" && item.kind !== "storage").map(item => {
       const culture = snapshot?.state.zones.find(zone => zone.id === item.id);
-      const run = snapshot?.activeRuns?.find(run => run.zoneId === item.id);
+      const run = snapshot?.activeRuns?.find(run => !run.bedReleasedForDrying && run.zoneId === item.id);
       const reserved = snapshot?.productionReservation?.zoneId === item.id;
       const deviceCode = item.deviceCode ?? culture?.lightingCode;
       const device = getKqWarehouseDevice(deviceCode ?? "");
@@ -62,6 +65,23 @@ export function createInteriorRoom(id: VillageBuildingKind, snapshot: KqWarehous
     objects.push(obj("warehouse-plan", "desk", "Équipements et réserve", -width / 2 + 1.8, front, 2, .85, "view=workshop", "Inventaire, options, Buddies et retrait des zones"),
       obj("workshop", "workbench", "Ouvrir l’Atelier", width / 2 - 1.8, front, 2, .9, "view=workshop&section=processing", "Trim, machines et transformation"),
       obj("harvests", "board", "Mes récoltes", -width / 2 + .5, -workArea.depth / 2 - .6, .7, .35, "view=harvests", "Stockage, affinage et jury"));
+  } else if (isPostHarvestRoom(id)) {
+    const view = postHarvest?.kind === id ? postHarvest : null;
+    const plan = projectKqPostHarvestRoom(view);
+    width = plan.width; depth = plan.depth;
+    const control = furniture[id][0];
+    objects = [{ ...control, z: -depth / 2 + 1 }];
+    for (const zone of plan.fittings) {
+      // Model is a visual group standing for the saved installation, not individual stock.
+      objects.push({ ...obj("postharvest:" + zone.id, id, zone.name, zone.x, zone.z, zone.width, zone.height,
+        `view=workshop&section=${id}&zone=${encodeURIComponent(zone.id)}`, getKqWarehouseDevice(zone.deviceCode)?.name),
+        deviceCode: zone.deviceCode, rotation: zone.rotation ?? 0, solid: true });
+    }
+    if (id === "storage" && view?.climateCode) {
+      objects.push({ ...obj("storage-climate-unit", "storage", "Climatisation", width / 2 - .85, -depth / 2 + 1, .95, .6,
+        "view=workshop&section=storage&configure=storage", getKqWarehouseDevice(view.climateCode)?.name),
+        deviceCode: view.climateCode, solid: true, active: true });
+    }
   } else {
     objects = furniture[id].map(object => ({ ...object }));
     if (id === "collection") objects.push({ id: "host", kind: "character", label: "Accueil", x: 3.7, z: 1.5, width: .65, depth: .65, rotation: 0, href: objects[0].href, detail: "Retrouver les activités de ce lieu" });

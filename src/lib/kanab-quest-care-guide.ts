@@ -65,6 +65,15 @@ const fieldGuide: readonly GuideCard[] = [
     source: { label: "UC IPM · horticulture et jardin", url: "https://ipm.ucanr.edu/home-and-landscape/thrips/" },
   },
   {
+    id: "SCIARIDS", title: "Sciarides", family: "Ravageurs et maladies",
+    signs: "De petits moucherons sombres restent près du bac. Ce sont les larves dans le substrat qui peuvent abîmer les jeunes racines.",
+    distinguish: "Un moucheron seul ne confirme pas le foyer. Compare la surface du substrat et les traces sur les racines. Des stries argentées sur les feuilles évoquent plutôt les thrips.",
+    spread: "Dans le jeu, un foyer installé peut gagner un bac voisin. Une case signalée à proximité n’est pas forcément déjà touchée.",
+    play: "Inspecte le bac avant de choisir un produit. Dans le jeu, isoler limite le passage au bac voisin, mais ne traite pas les larves. Si les indices concordent, cherche un auxiliaire qui cible les larves du sol.",
+    watch: "Compare les nouvelles observations dans les deux bacs. Pas de nouveau foyer à côté ne veut pas dire que le premier est guéri.",
+    source: { label: "Cloyd et Dickinson · étude en cage de serre", url: "https://pubmed.ncbi.nlm.nih.gov/15154474/" },
+  },
+  {
     id: "ROOTS", title: "Stress des racines", family: "Autres causes",
     signs: "La croissance ralentit : la motte reste humide, mais la plante perd sa tenue ou jaunit.",
     distinguish: "Un feuillage qui tombe ne veut pas toujours dire « j’ai soif ». Compare l’état de la motte et le dernier arrosage avec une zone saine.",
@@ -114,6 +123,7 @@ const observedWords: Record<string, string> = {
   APHIDS: "petites bêtes collantes miellat colonie dessous dessous de feuille",
   MITES: "araignée points pâles ponctuations fil toile toiles dessous de feuille",
   THRIPS: "insecte mince rayure argent point noir dessous de feuille",
+  SCIARIDS: "moucheron noir sombre larves larve sol humide terreau racines jeunes substrat",
   ROOTS: "substrat détrempé rameau mou manque air eau humide flétrit tombe feuilles qui tombent",
   SALTS: "bord feuille sec pointes brûlées cristaux dépôts excès flétrit",
   HEAT: "canicule coup de chaud feuilles molles flétrit feuilles tombantes tombent",

@@ -31,6 +31,20 @@ describe("warehouse polling budget", () => {
     expect(getKqStorageRefreshDelay(null)).toBe(KQ_STORAGE_REFRESH_MS);
     expect(getKqStorageRefreshDelay(snapshot([10]), 1_000)).toBe(1_000);
   });
+  it("reuses the next team deadline without a fast retry on an elapsed work segment", () => {
+    const lot = { id: "team", grams: 91, route: "flower" as const, readyAt: serverNow };
+    const next = new Date(Date.parse(serverNow) + 10_000).toISOString();
+    expect(getKqStorageRefreshDelay({ ...snapshot([]), staffPostHarvest: [
+      { ...lot, stage: "drying", readyAt: next },
+    ] })).toBe(10_100);
+    expect(getKqStorageRefreshDelay({ ...snapshot([]), staffPostHarvest: [
+      { ...lot, stage: "trim", workEndsAt: next },
+      { ...lot, stage: "processing", workEndsAt: serverNow },
+    ] })).toBe(10_100);
+    expect(getKqStorageRefreshDelay({ ...snapshot([]), staffPostHarvest: [
+      { ...lot, stage: "trim", workEndsAt: serverNow },
+    ] })).toBe(KQ_STORAGE_REFRESH_MS);
+  });
   it("reschedules a returned mutation snapshot without an extra read", async () => {
     let delay = KQ_STORAGE_REFRESH_MS;
     const task = vi.fn().mockResolvedValue(undefined);

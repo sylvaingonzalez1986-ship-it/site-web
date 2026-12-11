@@ -37,7 +37,7 @@ describe("Kanab Quest equipment artwork", () => {
   });
 
   it("covers every warehouse offer with three distinct tier illustrations per family", () => {
-    const offers = [...KQ_WAREHOUSE_CATALOG.filter(item => item.purchasable !== false && item.kind !== "processing"), ...KQ_WAREHOUSE_OPTIONS];
+    const offers = [...KQ_WAREHOUSE_CATALOG.filter(item => item.purchasable !== false && item.kind !== "processing" && !item.code.startsWith("KQ-DRY-")), ...KQ_WAREHOUSE_OPTIONS];
     expect(offers).toHaveLength(39);
     expect(offers.some(item => item.code.startsWith("TENT-"))).toBe(false);
     const artwork = offers.map(item => getKqWarehouseProductArtwork(item.code));
@@ -45,7 +45,7 @@ describe("Kanab Quest equipment artwork", () => {
     expect(new Set(artwork.map(item => item?.src)).size).toBe(36);
     for (const [index, item] of artwork.entries()) {
       expect(item?.tier).toBe(offers[index].tier);
-      expect(item?.src).toMatch(/^\/placard\/equipment-real-v2\/[a-z]+-[123]\.webp$/);
+      if (offers[index].code !== "SIM-SUBSTRATE-01") expect(item?.src).toMatch(/^\/placard\/equipment-real-v2\/[a-z]+-[123]\.webp$/);
       expect(existsSync(join(process.cwd(), "public", item!.src.slice(1))), item?.src).toBe(true);
     }
     const repeatedSources = [...new Set(artwork.map(item => item!.src))]

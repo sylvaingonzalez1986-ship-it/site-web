@@ -1,5 +1,8 @@
 import type { CannabisReferenceArticle, CannabisReferenceCatalog, CannabisReferenceTopic, CannabisTopicId } from './kanab-quest-cannabis-reference-types';
 import { CANNABIS_REVIEWED_SOURCES, reviseCannabisArticle, reviseCannabisTerm } from './kanab-quest-cannabis-revision';
+import { KQ_IRRIGATION_COURSE, KQ_IRRIGATION_SOURCES } from './kq-irrigation-course';
+import {KQ_MULCH_COURSE} from './kq-mulch-course';
+import { KQ_SUBSTRATE_COURSE, KQ_SUBSTRATE_SOURCES } from './kq-substrate-course';
 import { HEMP_QUIZ_ADDITIONAL_SOURCES, withHempQuizReferences } from './kanab-quest-hemp-quiz-public-sources';
 
 export const CANNABIS_REFERENCE_TOPICS: readonly CannabisReferenceTopic[] = [
@@ -31,7 +34,7 @@ export function loadCannabisReferenceCatalog(): Promise<CannabisReferenceCatalog
   ]).then(([biology, society, records, history, botany, terpenes, cannabinoids, cultivation, health, soil, products, harvest, expansion, expansionSources, formation]) => {
     // New historical trivia articles are independent of the retired methodology courses.
     const factualArticles = [...biology.CANNABIS_BIOLOGY_ARTICLES, ...society.CANNABIS_SOCIETY_ARTICLES].filter(article => article.topicId !== 'history').concat(expansion.CANNABIS_EXPANSION_ARTICLES);
-    const currentArticles = [...factualArticles.map(reviseCannabisArticle).map(withHempQuizReferences), ...formation.FORMATION_ARTICLES];
+    const currentArticles = [...factualArticles.map(reviseCannabisArticle).map(withHempQuizReferences), ...formation.FORMATION_ARTICLES, KQ_SUBSTRATE_COURSE, KQ_IRRIGATION_COURSE, KQ_MULCH_COURSE];
     const availableIds = new Set([...currentArticles, ...records.CANNABIS_REFERENCE_RECORDS].map(article => article.id));
     const articles = currentArticles.map(article => ({ ...article, relatedArticleIds: article.relatedArticleIds.filter(id => availableIds.has(id)) }));
     const revisedRecords = records.CANNABIS_REFERENCE_RECORDS.map(reviseCannabisArticle).map(withHempQuizReferences);
@@ -45,7 +48,7 @@ export function loadCannabisReferenceCatalog(): Promise<CannabisReferenceCatalog
     const revisedTerms = selectedTerms.map(reviseCannabisTerm);
     const usedSources = new Set([...articles, ...revisedRecords].flatMap(article => [...article.sourceIds, ...article.sections.flatMap(section => [...section.sourceIds, ...(section.details?.sourceIds || [])]), ...(article.diagram?.sourceIds || [])]).concat(revisedTerms.flatMap(term => [...term.sourceIds])));
     return { topics: CANNABIS_REFERENCE_TOPICS, articles, records: revisedRecords,
-      sources: [...new Map([...sources, ...CANNABIS_REVIEWED_SOURCES, ...HEMP_QUIZ_ADDITIONAL_SOURCES, ...formation.FORMATION_SOURCES].filter(source => usedSources.has(source.id)).map(source => [source.id, source])).values()],
+      sources: [...new Map([...sources, ...CANNABIS_REVIEWED_SOURCES, ...HEMP_QUIZ_ADDITIONAL_SOURCES, ...formation.FORMATION_SOURCES, ...KQ_SUBSTRATE_SOURCES, ...KQ_IRRIGATION_SOURCES].filter(source => usedSources.has(source.id)).map(source => [source.id, source])).values()],
       terms: revisedTerms.sort((a, b) => a.term.localeCompare(b.term, 'fr')) };
   }).catch(error => { cached = undefined; throw error; });
 }

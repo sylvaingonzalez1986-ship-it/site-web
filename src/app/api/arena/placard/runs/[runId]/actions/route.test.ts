@@ -70,6 +70,20 @@ describe("POST /api/arena/placard/runs/[runId]/actions", () => {
     expect(response.headers.get("cache-control")).toContain("private, no-store");
   });
 
+  it.each(["net-dry-trim", "rack-wet-trim"])("forwards the drying choice %s only at harvest", async dryingMethod => {
+    const response = await POST(request({ action: "advance", expectedStageIndex: 4, dryingMethod }), context);
+    expect(response.status).toBe(200);
+    expect(applyKqPlayerRunAction).toHaveBeenCalledExactlyOnceWith(customerId, runId, "advance", { expectedStageIndex: 4, dryingMethod });
+  });
+  it.each([
+    { action: "advance", expectedStageIndex: 4, dryingMethod: "fake" },
+    { action: "advance", expectedStageIndex: 5, dryingMethod: "rack-wet-trim" },
+    { action: "roll", expectedStageIndex: 4, dryingMethod: "net-dry-trim" },
+  ])("rejects a forged or late drying choice", async payload => {
+    expect((await POST(request(payload), context)).status).toBe(400);
+    expect(applyKqPlayerRunAction).not.toHaveBeenCalled();
+  });
+
   it.each(["0", "5", null, true, [], {}, -1, 6, 0.5])("rejects invalid stage value %j before mutation", async expectedStageIndex => {
     const response = await POST(request({ action: "roll", expectedStageIndex }), context);
     expect(response.status).toBe(400);

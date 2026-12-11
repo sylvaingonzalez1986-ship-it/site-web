@@ -130,6 +130,15 @@
   isolation: isolate;
 }
 
+.productArtwork {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.art .productArtwork { width: min(100%, var(--shelf-art-height)); height: calc(var(--shelf-art-height) - .55rem); }
+.thumbnail .productArtwork { width: 100%; height: 100%; }
+.ghost .productArtwork { width: 4.65rem; height: 4.65rem; }
 .art > * { grid-area: 1 / 1; }
 .scene[data-ready] + .track .silhouette { visibility: hidden; }
 .product[data-care-in-hand] .silhouette { visibility: hidden; }

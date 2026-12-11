@@ -80,3 +80,7 @@
   .complete .member { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .complete .harvestMetrics { gap: 12px; }
 }
+
+.followUp { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.followUp > span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #234f45; }
+.followUp > .link { text-decoration: underline; text-underline-offset: .2em; }

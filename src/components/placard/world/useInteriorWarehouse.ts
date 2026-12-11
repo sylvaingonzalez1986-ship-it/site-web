@@ -104,7 +104,7 @@ export function useInteriorWarehouse(enabled: boolean, suspended: boolean) {
     if (!snapshot) return "Plan indisponible.";
     if (snapshot.legacyActiveRun || snapshot.activeRun && !snapshot.activeRuns?.length || snapshot.activeRuns?.some(run => !run.zoneId)) return "Une culture utilise ce plan. Termine-la avant de modifier son aménagement.";
     if (!id) return "";
-    if (snapshot.activeRuns?.some(run => run.zoneId === id)) return "Cette zone accueille une culture. Termine-la avant de modifier son aménagement.";
+    if (snapshot.activeRuns?.some(run => !run.bedReleasedForDrying && run.zoneId === id)) return "Cette zone accueille une culture. Termine-la avant de modifier son aménagement.";
     if (snapshot.productionReservation && snapshot.productionReservation.zoneId === id) return "Cette zone est réservée à la production commerciale.";
     if (snapshot.productionReservation && snapshot.state.serviceZones?.some(zone => zone.id === id)) return "Le plan de séchage et de stockage est réservé à la production commerciale.";
     return "";

@@ -1,0 +1,12 @@
+.row[data-drying-transfer-row] { gap:.36rem; }
+.row :is(button,a) { justify-self:start; min-height:44px; }
+.capacity { display:grid; gap:.3rem; padding:.45rem .55rem; background:#edf0dc; border:1px solid #6b826a; border-radius:.4rem; max-width:32rem; }
+.capacity dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; margin:0; }
+.capacity dt { font-size:.8rem; color:#36574b; }
+.capacity dd { margin:0; color:#203e34; font-size:1.04rem; font-weight:800; font-variant-numeric:tabular-nums; }
+.track { display:block; height:.5rem; border-radius:.2rem; background:repeating-linear-gradient(135deg,#d9c2a8 0 4px,#f2e7d2 4px 8px); overflow:hidden; }
+.track span { display:block; height:100%; background:#226f60; }
+.row[data-drying-balance="blocked"] .capacity { background:#f7ecd9; border-color:#9f6946; }
+.detail { display:flex; align-items:center; gap:.3rem; margin:0; font-size:.84rem; color:#34544a; }
+.detail svg { flex:none; }
+.row[data-drying-balance="blocked"] .detail { color:#7f3b23; }

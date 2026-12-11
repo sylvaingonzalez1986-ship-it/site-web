@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { getKqTerralbaEffect } from "@/lib/kq-terralba-effects";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqWarehouseInputPack, type KqWarehousePreparationItem } from "@/lib/kanab-quest-warehouse-preparations";
@@ -26,17 +27,28 @@ function InputCard({ item, pack, register }: { item: Input; pack: Pack; register
   const total = valid && quoted ? count * packPrice : null;
   const affordable = total !== null && !!register.state && register.state.cashCents >= total;
   const art = getKqCareProductArtwork(item.code);
+  const compactArtwork = art?.packshot || art?.materialSample;
+  const terralba = item.code.startsWith("CARE-TERRALBA-");
+  const delayed = item.code === "CARE-STRATIOLAELAPS";
+  const correction = getKqTerralbaEffect(item.code);
   const receipt = register.lastPackPurchase;
+  const productImage = art && <div className={styles.productImage}><Image src={art.src} width={140} height={110} sizes="140px" alt="" /></div>;
   return <article className={`${styles.sheet} ${styles.productCard}`} data-warehouse-supply={item.code} data-warehouse-shop-product={item.code} tabIndex={-1}>
-    {art && <div className={styles.productImage}><Image src={art.src} width={140} height={110} sizes="140px" alt="" /></div>}
-    <header><h4>{pack.name}</h4><p className={styles.format}>{pack.format}</p></header>
+    {!compactArtwork && productImage}
+    <header className={compactArtwork ? styles.packshotHeader : undefined}>
+      {compactArtwork && productImage}
+      <div><h4>{pack.name}</h4><p className={styles.format}>{pack.format}{art?.materialSample && " · Matière illustrée"}</p></div>
+    </header>
     <p className={styles.use}>{pack.usage}</p>
     <div className={styles.productNumbers}>
-      <strong>{quoted ? `${formatKqCash(packPrice)} TTC` : "Tarif indisponible"}</strong>
+      <strong>{quoted ? `${formatKqCash(packPrice)} ${terralba || delayed ? "virtuels" : "TTC"}` : "Tarif indisponible"}</strong>
       {quoted && <span>{charges(uses)} en jeu par conditionnement</span>}
+      {item.code === "CARE-TERRALBA-LC1" && <span>Portions de simulation · 100 g par utilisation · 0,69 € par portion</span>}
+      {correction && <span>Charges de simulation · {correction.chargeGrams} g par utilisation · utilisable après le semis</span>}
     </div>
     <p className={styles.onHand} data-supply-stock={item.availableQuantity}>En stock · <strong>{charges(item.availableQuantity)}</strong>
       {item.reservedQuantity > 0 && <small>{charges(item.reservedQuantity)} déjà affectées en plus</small>}
+      {item.deliveryAt && <small>En livraison · arrivée le {new Date(item.deliveryAt).toLocaleString("fr-FR", {dateStyle:"short",timeStyle:"short"})} (heure locale)</small>}
       {!!item.legacyPassQuantity && <small>{item.legacyPassQuantity} traitement(s) de zone en réserve</small>}</p>
     <div className={styles.purchase}>
       <label>Quantité à acheter<input type="number" inputMode="numeric" min={1} max={100} step={1} value={quantity}
@@ -44,10 +56,10 @@ function InputCard({ item, pack, register }: { item: Input; pack: Pack; register
       {quoted && valid && count > 1 && <small>{count} conditionnements · {charges(count * uses)}</small>}
       <button type="button" data-warehouse-buy-pack={item.code} disabled={!affordable || register.busy || register.uncertain}
         onClick={() => { if (total !== null) register.act({ action: "purchasePack", code: item.code, quantity: count, expectedCents: total }); }}>
-        {total === null ? valid ? "Tarif à vérifier" : "Choisir de 1 à 100" : `Acheter · ${formatKqCash(total)}`}
+        {total === null ? valid ? "Tarif à vérifier" : "Choisir de 1 à 100" : `${delayed ? "Commander" : "Acheter"} · ${formatKqCash(total)}`}
       </button>
       {total !== null && !affordable && <small>Trésorerie insuffisante pour cet achat.</small>}
-      {receipt?.code === item.code && <p role="status" className={styles.receipt}>{charges(receipt.charges)} ajoutées au stock.</p>}
+      {receipt?.code === item.code && <p role="status" className={styles.receipt}>{delayed ? "Commande enregistrée · 48 h de jeu avant la livraison." : `${charges(receipt.charges)} ajoutées au stock.`}</p>}
     </div>
   </article>;
 }
@@ -63,10 +75,10 @@ export function KqWarehouseInputPurchase({ register, code }: { register: Registe
   </>;
 }
 
-export function KqWarehouseInputCatalog({ register, initialCode }: { register: Register; initialCode?: string }) {
+export function KqWarehouseInputCatalog({ register, initialCode, initialOnlyOwned = false }: { register: Register; initialCode?: string; initialOnlyOwned?: boolean }) {
   const [family, setFamily] = useState<"all" | keyof typeof families>("all");
   const [query, setQuery] = useState("");
-  const [onlyOwned, setOnlyOwned] = useState(false);
+  const [onlyOwned, setOnlyOwned] = useState(initialOnlyOwned);
   const panel = useRef<HTMLDivElement>(null);
   const focused = useRef<string | undefined>(undefined);
   const entries = (register.state?.items ?? []).flatMap(item => {
@@ -84,7 +96,7 @@ export function KqWarehouseInputCatalog({ register, initialCode }: { register: R
     if (card) { focused.current = initialCode; card.scrollIntoView({ block: "start", behavior: "instant" }); card.focus({ preventScroll: true }); }
   }, [initialCode, register.state]);
   return <div className={styles.catalog} ref={panel}>
-    <p>Achète tes produits en flacons, sacs ou boîtes. En culture, ouvre <strong>Santé → Produits de soin</strong> pour traiter un problème avec le stock présent au semis.</p>
+    <p>Achète tes produits en flacons, sacs ou boîtes. En culture, ouvre <strong>Santé → Produits de soin</strong> pour traiter un problème. Les corrections locales Terralba restent achetables après le semis.</p>
     <div className={styles.filters} role="group" aria-label="Famille de produits">
       <button type="button" aria-pressed={family === "all"} onClick={() => setFamily("all")}>Tout le catalogue</button>
       {(Object.keys(families) as Array<keyof typeof families>).map(key => <button key={key} type="button" aria-pressed={family === key} onClick={() => setFamily(key)}>{families[key]}</button>)}

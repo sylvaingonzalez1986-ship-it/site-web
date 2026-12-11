@@ -1,3 +1,4 @@
+import { KQ_WOOD_BED_CODE } from "@/lib/kq-wood-bed";
 import { KQ_STAGES } from "@/lib/kanab-quest-game";
 import type { KqCareSector } from "@/lib/kanab-quest-care-spatial";
 import { getKqEquipmentDefinition } from "@/lib/kanab-quest-equipment";
@@ -25,6 +26,7 @@ export type KqGrowRoomZone = {
   inputSectors?: readonly KqCareSector[];
   attention?: string;
   waterLabel?: string;
+  treatment?: { name: string; status: string; pending: boolean };
   areaM2?: number;
 };
 
@@ -55,6 +57,13 @@ export function growRoomGestureDuration(gesture: KqGrowRoomEvent["gesture"]) {
 export type KqAffectedPlant = KqCareSector & { slot: 0 | 1 | 2 | 3; label?: string };
 export type KqPbiTargeting = { requireConfirmation?: boolean; eligible: readonly KqCareSector[]; onSelect: (target: KqCareSector) => void; busy?: boolean };
 export const roomSectorKey = (sector: KqCareSector) => [sector.zoneId, sector.x, sector.y].join(":");
+export function growRoomPlantSurface(zone?: KqGrowRoomZone) {
+  return isGrowRoomWoodBed(zone) ? .288 : growRoomDeckHeight(zone) + .16;
+}
+export function isGrowRoomWoodBed(zone?: KqGrowRoomZone) {
+  return (zone?.supportCode ?? zone?.optionCodes?.find(code => code.startsWith("SIM-SUBSTRATE-"))) === KQ_WOOD_BED_CODE;
+}
+
 export function growRoomDeckHeight(zone?: KqGrowRoomZone) {
   const support = zone?.supportCode ?? zone?.optionCodes?.find(code => code.includes("SUBSTRATE"));
   return support?.endsWith("02") ? .27 : .075;

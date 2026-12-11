@@ -23,6 +23,13 @@ describe("server storage API", () => {
     expect(result.catalog).toHaveLength(5);
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("rpc_kq_warehouse_storage_state", { p_user_id: user });
   });
+  it("transfers only the authenticated player's selected flower", async () => {
+    const receipt = { flowerId: flower, units: 600, transferredAt: now };
+    mocks.rpc.mockResolvedValue({ data: receipt, error: null });
+    await expect(handleKqStorageAction(user, { action: "transfer-dried", flowerId: flower })).resolves.toEqual(receipt);
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("rpc_kq_transfer_dried_lot", { p_user_id: user, p_flower_id: flower });
+    await expect(handleKqStorageAction(user, { action: "transfer-dried", flowerId: flower, units: 1 })).rejects.toThrow("transfert invalide");
+  });
   it("keeps market history on its existing RPC", async () => {
     await getKqStorageRecords(user);
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("rpc_kq_storage_state", { p_user_id: user });
@@ -36,10 +43,36 @@ describe("server storage API", () => {
     expect(mocks.staff).toHaveBeenCalledExactlyOnceWith(user);
     expect(mocks.staff.mock.invocationCallOrder[0]).toBeLessThan(mocks.rpc.mock.invocationCallOrder[0]);
   });
+  it("retains the same team identity through the staff stages without exposing workers or a manual flower", async () => {
+    const lots = [
+      { id: "seed", stage: "culture", grams: 0 },
+      { id: "old", stage: "drying", grams: 175 },
+      { id: "one", stage: "trim", grams: 91 },
+      { id: "two", stage: "processing", grams: 240 },
+      { id: "three", stage: "ready", grams: 42, quality: 80 },
+      { id: "sold", stage: "ready", grams: 0 },
+    ].map(lot => ({ route: "dry-sift", readyAt: now, ...lot }));
+    const end = "2026-10-10T12:06:00.000Z";
+    mocks.staff.mockResolvedValue({ serverNow: now, context: {}, state: { production: { lots, jobs: [
+      { lotId: "one", step: "trim", completesAt: end, employeeId: "hidden" },
+      { lotId: "two", step: "trim", completesAt: end },
+      { lotId: "three", step: "sell", completesAt: end },
+    ] } } });
+    const value = await getKqStorageSnapshot(user);
+    expect(value.staffPostHarvest).toEqual([
+      { id: "old", stage: "drying", grams: 175, route: "dry-sift", readyAt: now },
+      { id: "one", stage: "trim", grams: 91, route: "dry-sift", readyAt: now, workEndsAt: end },
+      { id: "two", stage: "processing", grams: 240, route: "dry-sift", readyAt: now },
+      { id: "three", stage: "ready", grams: 42, route: "dry-sift", readyAt: now, workEndsAt: end },
+    ]);
+    expect(value.lots.map(lot => lot.flowerId)).toEqual([flower]);
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("rpc_kq_warehouse_storage_state", { p_user_id: user });
+  });
   it("keeps absent trim evidence unknown and does not settle after a successful storage payment", async () => {
     expect((await getKqStorageSnapshot(user)).lots[0].trim?.status).toBe("unknown");
     mocks.staff.mockClear();
     const result = await handleKqStorageAction(user, { action: "buy", containerCode: "GLASS-1L", quantity: 1, requestKey: key });
+    if (!("lots" in result)) throw new Error("Missing storage snapshot after purchase");
     expect(result.lots[0].trim?.status).toBe("unknown");
     expect(mocks.staff).not.toHaveBeenCalled();
   });
@@ -151,4 +184,20 @@ describe("server storage API", () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: "warehouse_storage_purchase" } });
     await expect(handleKqStorageAction(user, { action: "buy", containerCode: "CURTEC-60L", quantity: 1, requestKey: key })).rejects.toThrow("plan de l’entrepôt");
   });
+});
+
+it("preserves the server drying deadline and intermediate staff stage without inventing personal flowers", async () => {
+  mocks.rpc.mockResolvedValue({ data: stored(), error: null });
+  mocks.staff.mockResolvedValue({ serverNow: now, context: { gameClockCutoverAt: now }, state: { production: { lots: [
+    { id: "staff-dry", stage: "drying", route: "flower", grams: 175, readyAt: "2026-10-10T12:53:20.000Z", dryingClimate: { version: 2 } },
+    { id: "staff-bar", stage: "trim", route: "flower", grams: 30, readyAt: now },
+    { id: "staff-ready", stage: "ready", route: "dry-sift", grams: 20, readyAt: now },
+  ], jobs: [] } } });
+  const result = await getKqStorageSnapshot(user);
+  expect(result.lots).toHaveLength(1);
+  expect(result.staffPostHarvest).toEqual([
+    { id: "staff-dry", stage: "drying", route: "flower", grams: 175, readyAt: "2026-10-10T12:53:20.000Z" },
+    { id: "staff-bar", stage: "trim", route: "flower", grams: 30, readyAt: now },
+    { id: "staff-ready", stage: "ready", route: "dry-sift", grams: 20, readyAt: now },
+  ]);
 });

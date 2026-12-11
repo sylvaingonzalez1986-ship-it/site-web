@@ -1,3 +1,4 @@
+import { KQ_WOOD_BED, KQ_WOOD_BED_CODE } from "./kq-wood-bed";
 import { getKqWarehouseDevice, type KqWarehouseTier } from "./kanab-quest-warehouse-catalog";
 import { getKqWarehouseOption, type KqWarehouseOptionFamily } from "./kanab-quest-warehouse-options";
 import { getKqWorkshopMachineSpecification } from "./kanab-quest-workshop-machines";
@@ -78,6 +79,7 @@ export function getKqWorkshopProductArtwork(code: string, level = 1): KqWarehous
 /** Stable saved codes resolve through the catalog, never through a product's translated name. */
 export function getKqWarehouseProductArtwork(code: string): KqWarehouseProductArtwork | null {
   const option = getKqWarehouseOption(code);
+  if (option?.code === KQ_WOOD_BED_CODE) return {src:KQ_WOOD_BED.artwork,alt:KQ_WOOD_BED.name,family:"substrate",tier:option.tier};
   if (option) return artwork(option.family, option.tier, option.name);
   const device = getKqWarehouseDevice(code);
   if (!device) return getKqWorkshopProductArtwork(code);

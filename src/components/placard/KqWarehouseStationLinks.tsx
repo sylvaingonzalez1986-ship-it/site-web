@@ -8,6 +8,7 @@ import type { KqWarehouseCareCommand, KqWarehouseCareKind, KqWarehouseCareNeed, 
 import type { KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
 import type { useWarehousePreparations } from "./useWarehousePreparations";
 import { hasActiveIrrigationCare, irrigationNeedSummary, nutritionNeedReason, tankNutritionBlock } from "@/lib/kq-warehouse-care-presentation";
+import { getKqIrrigationNextPasses, getKqIrrigationRinseImpact } from "@/lib/kq-irrigation-next-passes";
 import { nutritionProducts } from "./KqWarehouseCareStock";
 import styles from "./KqWarehouseCareOrders.module.css";
 
@@ -65,12 +66,13 @@ export function IrrigationTargetChoices({ options, selected, onChange }: {
 }
 
 export function KqWarehouseStationLinks({
-  station, network, zones, needs, targets, onTargets, locked, canPlace, cashCents, register, onAct, onMove, onInspect, onRestock, onPickZone, onManualWater, onManualNutrition, onKeepStation,
+  station, network, zones, needs, zoneLabel, targets, onTargets, locked, canPlace, cashCents, register, onAct, onMove, onInspect, onRestock, onPickZone, onManualWater, onManualNutrition, onKeepStation,
 }: {
   station: Station;
   network: Network;
   zones: readonly KqWarehouseZone[];
   needs: readonly KqWarehouseCareNeed[];
+  zoneLabel: (zoneId: string) => string;
   targets?: string[];
   onTargets: (targets: string[]) => void;
   locked: boolean;
@@ -93,12 +95,15 @@ export function KqWarehouseStationLinks({
   const [confirmCycle, setConfirmCycle] = useState(false);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
+  const rinseHeading = useRef<HTMLHeadingElement>(null);
   const nutritionHelpId = useId();
   const connected = zones.filter(zone => network.zones.some(link =>
     link.stationId === station.stationId && link.status === "connected" && link.zoneId === zone.id));
   const eligible = connected.filter(zone => !nutritionNeedReason(needs.find(need => need.zoneId === zone.id)));
   const nutritionBlock = tankNutritionBlock(station, connected.length, eligible.length);
   const activeCycles = network.cycles.filter(cycle => cycle.stationId === station.stationId && (cycle.status === "running" || cycle.status === "queued"));
+  const agenda = getKqIrrigationNextPasses(network, station, needs);
+  const rinseImpact = flushConfirm ? getKqIrrigationRinseImpact(network, station.stationId) : [];
   const servingNutrition = mix === "nutrition" || (!mix && station.recipe === "nutrition");
   const options = connected.map(zone => {
     const need = needs.find(item => item.zoneId === zone.id);
@@ -139,7 +144,11 @@ export function KqWarehouseStationLinks({
     setFlushConfirm(false);
     setConfirmCycle(false);
   };
-  const askToFlush = () => { onKeepStation(); setFlushConfirm(true); };
+  const askToFlush = () => {
+    onKeepStation();
+    setFlushConfirm(true);
+    requestAnimationFrame(() => { rinseHeading.current?.scrollIntoView({ block: "nearest" }); rinseHeading.current?.focus({ preventScroll: true }); });
+  };
   const returnToTank = () => {
     setMixMode(null);
     requestAnimationFrame(() => primary.current?.focus());
@@ -154,21 +163,57 @@ export function KqWarehouseStationLinks({
     {station.status === "unpowered" && <p className={styles.notice}>Alimentation indisponible. Les cultures restent accessibles en manuel.</p>}
     {!mix && !flushConfirm && <p className={styles.tankStatus}><Droplets size={18} aria-hidden="true" /> <span>Cuve : <strong>{irrigationAmount(station.remainingLitres)} / {irrigationAmount(station.capacityLitres)} L</strong>
       {station.remainingLitres > 0 && (station.recipe === "water" ? " · Eau claire" : " · Solution nutritive")}</span></p>}
-    {activeCycles.length > 0 && <ul className={styles.rows} aria-label="Distribution">
-      {activeCycles.map(cycle => <li key={cycle.id}>
-        <strong>{zones.find(zone => zone.id === cycle.zoneId)?.name}</strong>
-        <span>{cycle.status === "running" ? "En distribution" : "En attente"}</span>
-      </li>)}
-    </ul>}
+    {!mix && !flushConfirm && !confirmCycle && <section data-irrigation-agenda aria-label="Prochains passages" className={styles.agenda}>
+      <p><strong>{agenda.connected} {agenda.connected === 1 ? "zone raccordée" : "zones raccordées"}</strong>
+        <span> · {agenda.passes.length > 0 ? `${agenda.passes.filter(pass => pass.phase !== "blocked").length} à suivre` : "Aucun passage prévu"}</span></p>
+      {agenda.wantedLitres !== null && <p data-irrigation-volume-forecast data-low={agenda.missingLitres! > 0 || undefined}>
+        <strong>{irrigationAmount(agenda.wantedLitres)} L</strong> si tous les prochains passages ont lieu
+        {agenda.missingLitres! > 0 && <> · <strong>{irrigationAmount(agenda.missingLitres!)} L à prévoir</strong></>}
+      </p>}
+      {agenda.passes.length > 0 && <details className={styles.help} open={agenda.passes.length <= 2 || undefined}>
+        <summary>Prochains passages</summary>
+        <ul className={styles.rows} aria-label="Distribution">
+          {agenda.passes.map(pass => {
+            const status = pass.phase === "running" ? "En distribution" : pass.phase === "queued" ? "En attente" : pass.phase === "blocked" ? "Suspendu" : "Programmé";
+            return <li key={pass.zoneId} data-irrigation-agenda-state={pass.phase}>
+              <strong>{zoneLabel(pass.zoneId)}</strong>
+              <span>{status}{pass.kind && <> · {pass.kind === "water" ? "Eau" : "Apport"}</>}
+                {pass.phase !== "blocked" && pass.litres !== null && <> · {irrigationAmount(pass.litres)} L prévus</>}
+                {pass.phase !== "blocked" && pass.at && Number.isFinite(Date.parse(pass.at)) && <>
+                  {" · "}{pass.phase === "running" && "Fin "}<time dateTime={pass.at}>{irrigationDate(pass.at)}</time>
+                </>}
+                {pass.reason && <> · {pass.reason === "Recette différente dans la cuve." && station.status === "ready"
+                  ? pass.kind === "nutrition" && station.recipe === "water" ? "Attend une solution nutritive"
+                    : pass.kind === "water" && station.recipe === "nutrition" ? "Attend de l’eau seule" : pass.reason
+                  : pass.reason}</>}
+              </span>
+            </li>;
+          })}
+        </ul>
+      </details>}
+    </section>}
     {flushConfirm ? <div className={styles.stack} role="group" aria-label="Confirmer le rinçage">
-      <p>Le rinçage éliminera le reliquat de {irrigationAmount(station.remainingLitres)} L.</p>
+      <h4 ref={rinseHeading} tabIndex={-1}>Avant de rincer la cuve</h4>
+      {station.status === "cleaning" && station.remainingLitres === 0
+        ? <p>La cuve est vide. Rince-la avant de la remplir d’eau.</p>
+        : <p><strong>{irrigationAmount(station.remainingLitres)} L</strong> seront jetés.</p>}
+      {rinseImpact.length > 0 && <div className={styles.notice}>
+        <strong>{rinseImpact.length} {rinseImpact.length === 1 ? "bac concerné" : "bacs concernés"}</strong>
+        <ul className={styles.rows} aria-label="Bacs concernés par le rinçage">
+          {rinseImpact.map(({ zoneId, phase }) => <li key={zoneId}>
+            <strong>{zoneLabel(zoneId)}</strong>
+            <span>{phase === "running" ? "Passage en cours interrompu" : phase === "queued" ? "Passage en attente annulé" : "Passage prévu suspendu"}</span>
+          </li>)}
+        </ul>
+        <small>Les réglages des programmes sont conservés.</small>
+      </div>}
       <div className={styles.actions}>
         <button type="button" data-primary data-irrigation-confirm-flush disabled={locked} onClick={async () => {
           if (await onAct({ action: "flush", stationId: station.stationId, ...irrigationKey() })) {
             returnToTank();
           }
         }}>Confirmer le rinçage</button>
-        <button type="button" onClick={returnToTank}>Garder le contenu</button>
+        <button type="button" onClick={returnToTank}>{station.remainingLitres > 0 ? "Garder le contenu" : "Annuler"}</button>
       </div>
     </div> : mix ? <fieldset className={styles.stack} disabled={locked}>
       <legend id={nutritionHelpId} tabIndex={-1}>{mix === "water" ? "Remplir d’eau" : "Préparer un apport"}</legend>

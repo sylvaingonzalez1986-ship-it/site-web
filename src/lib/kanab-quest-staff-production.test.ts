@@ -421,3 +421,50 @@ describe("cutover of autonomous atelier reservations", () => {
     expect(catchup.state.production!.stats.workedHours).toBe(2);
   });
 });
+
+it("freezes the detached dryer on a staff harvest, applies the quality change once, and preserves the commercial stock", () => {
+  const raw = fixture();
+  const starter = createKqWarehouseStarter();
+  raw.context.productionFacility!.warehouseState = { ...starter, postHarvestLayout: 1,
+    dryingClimate: { heat: false, dehumidify: false, airflow: true } };
+  weeks(raw, 1, "culture");
+  shift(raw, 168, 7, "trim");
+  const offline = structuredClone(raw);
+  advance(raw, 97);
+  const lot = raw.state.production!.lots[0];
+  expect(lot).toMatchObject({ stage: "drying", grams: 175, quality: 67,
+    dryingStartedAt: hour(97), readyAt: hour(133), dryingClimate: { version: 2, baseMinutes: 360, qualityDeltaCenti: 15 } });
+  // This settings change is blocked while the lot is reserved in the actual game.
+  // Even if a subsequent snapshot differs, a frozen lot cannot be recalculated.
+  raw.context.productionFacility!.warehouseState = { ...starter, postHarvestLayout: 1,
+    dryingClimate: { heat: true, dehumidify: true, airflow: true } };
+  advance(raw, 132.99);
+  expect(lot.stage).toBe("drying");
+  advance(raw, 133);
+  expect(lot).toMatchObject({ stage: "trim", quality: 68.5 });
+  expect(advance(raw, 133)).toEqual([]);
+  expect(lot.quality).toBe(68.5);
+  advance(offline, 133);
+  expect(offline.state.production).toEqual(raw.state.production);
+  advance(raw, 175);
+  expect(raw.state.production!.lots[0]).toMatchObject({ id: lot.id, stage: "ready", grams: 175 });
+  expect(raw.state.production!.stats.soldGrams).toBe(0);
+  expect(isKqStaffProductionState(raw.state.production)).toBe(true);
+});
+
+it("does not accelerate the frozen staff deadline twice", () => {
+  const raw = fixture();
+  const starter = createKqWarehouseStarter();
+  raw.context.productionFacility!.warehouseState = { ...starter, postHarvestLayout: 1,
+    dryingClimate: { heat: true, dehumidify: true, airflow: true } };
+  raw.context.gameClockCutoverAt = hour(105);
+  weeks(raw, 1, "culture");
+  advance(raw, 97);
+  const lot = raw.state.production!.lots[0];
+  expect(lot.dryingClimate?.baseMinutes).toBe(240);
+  expect(Date.parse(lot.readyAt)).toBe(Date.parse(hour(105)) + 3_200_000);
+  advance(raw, (Date.parse(lot.readyAt) - START) / KQ_PRODUCTION_HOUR_MS - .001);
+  expect(lot.stage).toBe("drying");
+  advance(raw, (Date.parse(lot.readyAt) - START) / KQ_PRODUCTION_HOUR_MS);
+  expect(lot.stage).toBe("trim");
+});

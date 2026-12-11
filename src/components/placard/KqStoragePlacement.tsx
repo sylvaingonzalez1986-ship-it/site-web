@@ -18,7 +18,7 @@ export function openKqStoragePlacement(root: ParentNode | null | undefined, flow
     .find(element => element.dataset.storagePlacement === flowerId);
   if (!editor) return false;
   editor.open = true;
-  const control = editor.querySelector<HTMLElement>('select:not(:disabled)') ?? editor.querySelector<HTMLElement>('summary');
+  const control = editor.querySelector<HTMLElement>('input:checked:not(:disabled)') ?? editor.querySelector<HTMLElement>('summary');
   control?.focus({ preventScroll: true });
   editor.scrollIntoView({ block: 'start', behavior: 'instant' });
   return true;
@@ -34,6 +34,7 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
 }) {
   const id = useId();
   const details = useRef<HTMLDetailsElement>(null);
+  const confirmationPanel = useRef<HTMLElement>(null);
   const inFlight = useRef(false);
   const [selectedCode, setSelectedCode] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -57,7 +58,6 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
   const canPlace = Boolean(inventory && enough && !alreadyPlaced && !locked);
   const allocationFingerprint = JSON.stringify(allocations);
   const confirmationCurrent = Boolean(confirmation && container && confirmation.code === container.code && confirmation.units === units && confirmation.quantity === quantity && confirmation.previousAllocation === allocationFingerprint && enough && !alreadyPlaced);
-  const artwork = container ? KQ_STORAGE_CONTAINER_ARTWORK[container.code] : undefined;
   const currentPlacement = !isKqStorageCapacity(capacity) ? "Rangement à confirmer"
     : !allocations?.length ? "Aucun contenant attribué"
       : allocations.map(item => `${item.quantity} × ${getKqStorageContainer(item.containerCode)?.name ?? item.containerCode}`).join(" · ");
@@ -80,29 +80,41 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
   }
 
   return <details ref={details} className={styles.placement} data-storage-placement={flowerId} onToggle={event => { if (!event.currentTarget.open && !pending) { setConfirmation(null); setError(""); } }}>
-    <summary><PackageCheck size={18} aria-hidden="true" /><span className={styles.summaryCopy}><strong>Choisir un contenant</strong><small>{currentPlacement}</small></span><ChevronDown size={17} aria-hidden="true" /></summary>
+    <summary><PackageCheck size={18} aria-hidden="true" /><span className={styles.summaryCopy}><strong>{allocations?.length ? "Changer de contenant" : "Choisir un contenant"}</strong><small>{currentPlacement}</small></span><ChevronDown size={17} aria-hidden="true" /></summary>
     <div className={styles.editor}>
       {!lot || !knownUnits || !inventory ? <><p className={styles.notice}>La quantité du lot ou les réservations sont indisponibles. Actualise le stockage avant de choisir un contenant.</p>{onRetry ? <button type="button" disabled={locked} onClick={onRetry}>Actualiser les disponibilités</button> : null}</>
         : units === 0 ? <p className={styles.notice}>Ce lot ne contient plus de stock à ranger.</p>
           : !options.length ? <p className={styles.notice}>Aucun contenant installé. Installe les contenants dans ta zone de stockage, puis reviens ranger ce lot.</p>
             : container && quantity !== null ? <>
-              <label className={styles.field} htmlFor={`${id}-container`}>Modèle pour ce lot<select id={`${id}-container`} value={container.code} disabled={locked} aria-describedby={`${id}-scope`} onChange={event => { setSelectedCode(event.target.value); setConfirmation(null); setError(""); }}>
-                {options.map(item => <option key={item.code} value={item.code}>{item.name} · {grams(item.capacityUnits)} · {item.freeQuantity} disponible{item.freeQuantity > 1 ? "s" : ""}</option>)}
-              </select></label>
-              <p id={`${id}-scope`} className={styles.scope}>{lot.varietyName} · {grams(units!)} à conserver. Le lot entier utilisera ce modèle ; chaque contenant reste réservé à cette récolte. Après transformation, ce volume est exprimé en équivalent fleurs.</p>
-              <div className={styles.preview}>
-                {artwork ? <Image src={artwork.src} alt="" width={70} height={78} className={styles.art} /> : null}
-                <dl><div><dt>Contenants nécessaires</dt><dd>{quantity}</dd></div><div><dt>Disponibles pour ce lot</dt><dd>{container.freeQuantity}</dd></div><div><dt>Capacité réservée après rangement</dt><dd>{grams(quantity * container.capacityUnits)}</dd></div></dl>
+              <div hidden={Boolean(confirmation)}>
+                <p id={`${id}-scope`} className={styles.scope}><strong>{lot.varietyName} · {grams(units!)}</strong> à ranger · Aucun achat</p>
+                <fieldset className={styles.models} disabled={locked} aria-describedby={`${id}-scope`}>
+                  <legend>Modèle pour ce lot</legend>
+                  {options.map(item => {
+                    const art = KQ_STORAGE_CONTAINER_ARTWORK[item.code];
+                    const needed = Math.ceil(units! / item.capacityUnits);
+                    const occupied = allocations?.find(allocation => allocation.containerCode === item.code)?.quantity ?? 0;
+                    const free = Math.max(0, item.freeQuantity - occupied);
+                    return <label className={styles.model} key={item.code}>
+                      <input type="radio" name={`${id}-container`} value={item.code} checked={container.code === item.code} onChange={event => { setSelectedCode(event.target.value); setConfirmation(null); setError(""); }} />
+                      {art && <Image src={art.src} alt="" width={42} height={48} className={styles.art} />}
+                      <span><strong>{item.name}</strong><small>{grams(item.capacityUnits)} par contenant · {free} libre{free !== 1 ? "s" : ""}</small>
+                        {occupied > 0 && <small>{occupied} utilisé{occupied > 1 ? "s" : ""} par ce lot</small>}
+                        {needed > item.freeQuantity && <small>Pas assez pour ce lot</small>}
+                      </span>
+                    </label>;
+                  })}
+                </fieldset>
+                <p className={styles.help}>{quantity} contenant{quantity > 1 ? "s" : ""} nécessaire{quantity > 1 ? "s" : ""} · {grams(quantity * container.capacityUnits)} réservés{reusable > 0 ? " (contenants actuels inclus dans le choix)" : ""}.</p>
+                {!enough ? <p className={styles.warning} role="status">Il manque {Math.max(0, quantity - container.freeQuantity)} contenant{quantity - container.freeQuantity > 1 ? "s" : ""} de ce modèle pour ranger tout le lot. Choisis un autre modèle ou installe davantage de contenants.</p>
+                  : alreadyPlaced ? <p className={styles.help}><Check size={16} aria-hidden="true" />Ce lot est déjà rangé dans {quantity} contenant{quantity > 1 ? "s" : ""} de ce modèle.</p> : null}
               </div>
-              {reusable > 0 ? <p className={styles.help}>La disponibilité inclut {reusable} contenant{reusable > 1 ? "s" : ""} déjà réservé{reusable > 1 ? "s" : ""} à ce lot.</p> : null}
-              {!enough ? <p className={styles.warning} role="status">Il manque {Math.max(0, quantity - container.freeQuantity)} contenant{quantity - container.freeQuantity > 1 ? "s" : ""} de ce modèle pour ranger tout le lot. Choisis un autre modèle ou installe davantage de contenants.</p>
-                : alreadyPlaced ? <p className={styles.help}><Check size={16} aria-hidden="true" />Ce lot est déjà rangé dans {quantity} contenant{quantity > 1 ? "s" : ""} de ce modèle.</p> : null}
-              {!confirmation ? <button type="button" className={styles.primary} disabled={!canPlace} onClick={() => { setError(""); setConfirmation({ code: container.code, units: units!, quantity, previousAllocation: allocationFingerprint }); }}>Ranger ce lot</button> : <section className={styles.confirmation} aria-labelledby={`${id}-confirm`}>
+              {!confirmation ? <button type="button" className={styles.primary} disabled={!canPlace} onClick={() => { setError(""); setConfirmation({ code: container.code, units: units!, quantity, previousAllocation: allocationFingerprint }); requestAnimationFrame(() => { const panel = confirmationPanel.current; panel?.focus({ preventScroll: true }); panel?.scrollIntoView({ block: "nearest", behavior: "instant" }); }); }}>Ranger ce lot</button> : <section ref={confirmationPanel} className={styles.confirmation} aria-labelledby={`${id}-confirm`} tabIndex={-1}>
                 <h4 id={`${id}-confirm`}>Confirmer le rangement</h4>
                 <p><strong>{grams(confirmation.units)}</strong> de {lot.varietyName} seront rangés dans <strong>{confirmation.quantity} × {container.name}</strong>.</p>
-                <p>Les anciens contenants de ce lot seront libérés. Les autres récoltes gardent leurs réservations. Aucun achat ni débit ; l’âge du lot, les pertes passées et les échéances restent inchangés.</p>
+                <p>Aucun débit. Les anciens contenants sont libérés. Le début de l’affinage et les autres lots restent inchangés.</p>
                 {!confirmationCurrent ? <p className={styles.warning} role="status">Le stock ou les disponibilités ont changé. Reviens au choix du contenant pour vérifier le nouveau rangement.</p> : null}
-                <div className={styles.actions}><button type="button" disabled={locked} onClick={() => { setConfirmation(null); setError(""); }}>Revenir au choix</button><button type="button" className={styles.primary} disabled={locked || !confirmationCurrent} onClick={() => void confirmPlacement()}>{pending ? "Rangement…" : "Confirmer le rangement"}</button></div>
+                <div className={styles.actions}><button type="button" disabled={locked} onClick={() => { setConfirmation(null); setError(""); requestAnimationFrame(() => details.current?.querySelector<HTMLInputElement>("input:checked")?.focus()); }}>Revenir au choix</button><button type="button" className={styles.primary} disabled={locked || !confirmationCurrent} onClick={() => void confirmPlacement()}>{pending ? "Rangement…" : "Confirmer le rangement"}</button></div>
               </section>}
             </> : null}
       {error ? <p className={styles.warning} role="alert">{error}</p> : null}

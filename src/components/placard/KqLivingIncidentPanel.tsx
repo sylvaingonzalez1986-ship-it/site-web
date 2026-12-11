@@ -1,6 +1,6 @@
 "use client";
 import { ArrowDownRight, ArrowUpRight, Check, Clock3, Eye, Minus, ShieldCheck, TriangleAlert } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { KqGameState } from "@/lib/kanab-quest-game";
 import type { KqIncidentView } from "@/lib/kanab-quest-incident-run";
 import { KqCareConfirmation } from "./KqCareConfirmation";
@@ -11,18 +11,48 @@ const trend = { new: "Nouveaux signes", worsening: "S’aggrave", stable: "Stabl
 const stage = { early: "Début", established: "Installé", advanced: "Avancé", lasting: "Dégâts persistants", controlled: "Maîtrisé" };
 const stageSteps = { early: 1, established: 2, advanced: 3, lasting: 4, controlled: 0 };
 const trendIcons = { new: Eye, worsening: ArrowUpRight, stable: Minus, improving: ArrowDownRight, controlled: Check };
-const feedback: Record<string, string> = { pending: "Effet en attente", effective: "Amélioration liée à ce geste",
+const feedback: Record<string, string> = { pending: "Effet en attente", effective: "Le soin a agi",
   unmatched: "Aucune amélioration liée à ce geste", contained: "Mesure de protection enregistrée",
   cut_short: "Récolte avant l’effet : le soin n’a pas eu le temps d’agir" };
 type Observation = KqIncidentView["observations"][number];
 const dayLabel = (days: number) => `${days} jour${days > 1 ? "s" : ""} de jeu`;
 
-export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, labelSector, labelZone }: {
+export function KqIncidentOutcome({view}: {view:KqIncidentView}) {
+  const {impact,recent,observations}=view;
+  const last=recent[0];
+  const active=observations.filter(item=>item.stage!=="controlled").length;
+  const losses=[impact.yieldLoss ? `rendement −${impact.yieldLoss} %` : "",
+    impact.qualityLoss ? `qualité −${impact.qualityLoss} pts` : "",
+    impact.cbdLoss ? `potentiel CBD −${impact.cbdLoss} pts` : "",
+    impact.terpeneLoss ? `arômes −${impact.terpeneLoss} pts` : ""].filter(Boolean).join(" · ");
+  if(!last&&!observations.length&&!losses&&!impact.recoverableStress)return null;
+  return <section className={styles.incidentOutcome} aria-label="Bilan du soin">
+    <dl>
+      <div><dt>Dernier geste</dt><dd data-incident-latest-effect>{last?feedback[last.status]:"Aucun soin"}
+        {last?.status==="pending"&&last.dueDay!==undefined&&<small>{last.dueDay>view.day?`Bilan dans ${dayLabel(last.dueDay-view.day)}`:"Bilan à actualiser"}</small>}</dd></div>
+      <div><dt>Suivi actuel</dt><dd>{active?`${active} ${active===1?"signe actif":"signes actifs"}`:"Aucun signe actif"}
+       {impact.recoverableStress>0&&<small>Stress réversible : {impact.recoverableStress} pts</small>}</dd></div>
+      <div data-loss={!!losses||undefined}><dt>Pertes persistantes</dt><dd data-incident-losses={losses?true:undefined}>{losses||"Aucune perte constatée"}
+       {losses&&<small>Non récupérables</small>}</dd></div>
+    </dl>
+  </section>;
+}
+export type KqCareObservationContext = { id: string; target: string; sign?: string; hypothesis?: string; focusId: string };
+
+export type KqObservationActions = (context: {
+  observation: Observation;
+  openIsolation: () => void;
+  blocked: boolean;
+}) => ReactNode;
+
+export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, renderTreatment, renderObservationActions, labelSector, labelZone }: {
   view: KqIncidentView;
   canAct: boolean;
   busy: boolean;
   onAct: (id: string, action: "inspect" | "isolate") => Promise<KqGameState>;
-  onProducts: () => void;
+  onProducts?: (context: KqCareObservationContext) => void;
+  renderTreatment?: (observation: Observation, target: string, blocked: boolean) => ReactNode;
+  renderObservationActions?: KqObservationActions;
   labelSector: (sector: NonNullable<Observation["sector"]>) => string;
   labelZone: string;
 }) {
@@ -70,6 +100,7 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, l
         document.getElementById(titleId)?.focus({ preventScroll: true });
       }}>Masquer le récapitulatif</button>
     </div> : null}
+    <KqIncidentOutcome view={view} />
     {observations.length === 0 ? <p>Aucun signe inhabituel observé.</p> : <div className={styles.problems}>
       {observations.map(entry => {
         const Trend = trendIcons[entry.trend];
@@ -92,8 +123,11 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, l
           </div>
           {canAct && entry.stage !== "controlled" ? <div className={styles.actions}>
             {entry.observedDay === undefined ? <button className={styles.basicCare} data-incident-inspect disabled={pending || busy} type="button" onClick={() => { setHypothesisTarget(entry.id); void act(entry.id, "inspect"); }}>Examiner de plus près</button> : null}
-            {entry.isolationUntil === undefined ? <button className={styles.basicCare} disabled={pending || busy} type="button" onClick={() => setIsolate(entry)}>Isoler temporairement</button> : null}
+            {!renderObservationActions && entry.isolationUntil === undefined ? <button className={styles.basicCare} disabled={pending || busy} type="button" onClick={() => setIsolate(entry)}>Isoler temporairement</button> : null}
           </div> : null}
+          {canAct && renderObservationActions?.({ observation: entry,
+            openIsolation: () => { if (!pending && !busy && entry.stage !== "controlled" && entry.isolationUntil === undefined) setIsolate(entry); },
+            blocked: pending || busy })}
         </article>;
       })}
     </div>}
@@ -104,14 +138,17 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, l
           {active.map((entry, index) => <option key={entry.id} value={entry.id}>Observation {index + 1} · {location(entry)}</option>)}
         </select>
       </label> : null}
-      <KqCareFieldGuide onSelectHypothesis={title => setHypothesis({ incidentId: incidentForGuide.id, title })} />
+      <KqCareFieldGuide onSelectHypothesis={title => {
+        setHypothesis({ incidentId: incidentForGuide.id, title });
+        if (renderTreatment) requestAnimationFrame(() => document.getElementById(titleId + "-treatment")?.querySelector<HTMLElement>("[data-incident-treatment-title]")?.focus());
+      }} />
       {currentHypothesis ? <p className={styles.incidentHypothesis}><span><strong>Ma piste :</strong> {currentHypothesis.title} <small>· {location(incidentForGuide)}</small></span><button className={styles.basicCare} type="button" onClick={() => setHypothesis(null)}>Effacer la piste</button></p> : null}
-      <button className={styles.qualityLink} data-incident-open-reserve type="button" onClick={onProducts} disabled={pending || busy}>Choisir un soin dans ma réserve</button>
+      {renderTreatment && <div id={titleId + "-treatment"}>{renderTreatment(incidentForGuide, location(incidentForGuide), pending || busy)}</div>}
+      {!renderTreatment && onProducts && <button className={styles.qualityLink} data-incident-open-reserve type="button" onClick={() => onProducts({
+        id: incidentForGuide.id, target: location(incidentForGuide), sign: incidentForGuide.symptoms[0],
+        hypothesis: currentHypothesis?.title, focusId: `${titleId}-observation-${incidentForGuide.id}`,
+      })} disabled={pending || busy}>Choisir un soin dans ma réserve</button>}
     </> : null}
-    {view.recent[0] ? <p data-incident-latest-effect className={styles.incidentClock}>
-      <strong>Dernier geste :</strong> {feedback[view.recent[0].status]}.
-      {view.recent[0].status === "pending" && view.recent[0].dueDay !== undefined ? ` ${due(view.recent[0].dueDay)}` : ""}
-    </p> : null}
     {view.recent.length ? <details className={styles.basicCareDetails}>
       <summary>Dernières interventions ({view.recent.length})</summary>
       <ul>{view.recent.map((entry, i) => <li key={i}>
@@ -119,13 +156,6 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, l
         {entry.status === "pending" && entry.dueDay !== undefined ? ` · ${due(entry.dueDay)}` : ""}
       </li>)}</ul>
     </details> : null}
-    {view.impact.yieldLoss || view.impact.qualityLoss || view.impact.cbdLoss || view.impact.terpeneLoss ? <p data-incident-losses>
-      <strong>Pertes persistantes :</strong>{" "}
-      {[view.impact.yieldLoss ? `rendement −${view.impact.yieldLoss} %` : "",
-        view.impact.qualityLoss ? `qualité −${view.impact.qualityLoss} pts` : "",
-        view.impact.cbdLoss ? `potentiel CBD −${view.impact.cbdLoss} pts` : "",
-        view.impact.terpeneLoss ? `arômes −${view.impact.terpeneLoss} pts` : ""].filter(Boolean).join(" · ")}.
-    </p> : null}
     {active.length > 0 ? <p className={styles.incidentClock}>Le temps de jeu avance même hors connexion. Observer ou actualiser n’ajoute pas de dégâts.</p> : null}
     <KqCareConfirmation choice={quote ? { title: "Isoler temporairement", target: labelZone, cost: "0 € · aucun produit",
       timing: "Protection dès la confirmation, jusqu’à 4 jours de jeu", limits: "Peut protéger les cultures voisines. Ne soigne pas la zone et ne répare pas les pertes." } : null}

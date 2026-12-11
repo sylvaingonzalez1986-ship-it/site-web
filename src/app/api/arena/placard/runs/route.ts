@@ -112,6 +112,13 @@ export async function POST(request: Request) {
       headers: { "Cache-Control": "private, no-store, max-age=0" },
     });
   } catch (error) {
+    const token = error instanceof Error ? error.message : "";
+    if (token.includes("kq_bed_unfilled"))
+      return NextResponse.json({ error: "Remplis le bac de cette zone avant de semer." }, { status: 409 });
+    if (token.includes("kq_bed_needs_care") || token.includes("kq_bed_exhausted"))
+      return NextResponse.json({ error: token.includes("kq_bed_exhausted")
+        ? "Le sol est épuisé. Nourris le bac et attends que l’apport soit disponible."
+        : "Remets le bac en état dans Aménager avant de repartir." }, { status: 409 });
     const message = getKqPlayerWorkErrorMessage(error) ?? (error instanceof Error ? error.message : "Culture impossible.");
     if (message.startsWith("[supabase:")) {
       return NextResponse.json({ error: "Culture momentanément indisponible." }, { status: 503 });

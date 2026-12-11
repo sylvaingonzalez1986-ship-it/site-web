@@ -18,7 +18,7 @@ export function KqCultureRunPicker({ runs, onOpen }: {
   const observed = useObservedCultureRoom(runs.some(run => !!run.state.warehouse));
   const recent = runs.slice().sort((a, b) => (b.state.warehouse?.revision ?? 0) - (a.state.warehouse?.revision ?? 0))[0];
   const plan = observed?.state ?? recent?.state.warehouse?.sourceState;
-  const choices = useMemo(() => runs.flatMap(run => getCultureRoomZones(run.state).map(zone =>
+  const choices = useMemo(() => runs.filter(run => !run.state.bedReleasedForDrying).flatMap(run => getCultureRoomZones(run.state).map(zone =>
     ({ ...zone, id: plan ? zone.id : `${run.runId}/${zone.id}`, run }))), [runs, plan]);
   const zones = useMemo(() => plan ? getWarehouseRoomZones(plan, observed?.activeRuns, observed?.productionReservation?.zoneId, observed?.stockGrams, choices) : choices, [choices, observed, plan]);
   const affected = useMemo(() => zones.flatMap(zone => zone.affectedPlants ?? []), [zones]);
@@ -34,6 +34,6 @@ export function KqCultureRunPicker({ runs, onOpen }: {
   return <>
     {selected && <KqGrowRoom plan={plan} zones={zones} affectedPlants={affected} selectedZoneId={selected.id} onSelectZone={setZoneId} playerProfile={character} />}
     {run && selected && <div className={styles.runChoices}>{resume(run, `Reprendre ${selected.variety ?? selected.name}`, run.state.campaign ? selected.id : getKqClientRunZoneId(run))}</div>}
-    {otherRuns.length > 0 && <div className={styles.runChoices} aria-label="Cultures hors du plan enregistré">{otherRuns.map(item => resume(item, `Reprendre ${item.state.varietyName} · hors du plan`))}</div>}
+    {otherRuns.length > 0 && <div className={styles.runChoices} aria-label="Cultures hors du plan enregistré">{otherRuns.map(item => resume(item, item.state.bedReleasedForDrying ? `${item.state.varietyName} · au Séchoir` : `Reprendre ${item.state.varietyName} · hors du plan`))}</div>}
   </>;
 }

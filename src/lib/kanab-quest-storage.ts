@@ -234,6 +234,7 @@ export type KqStoragePostHarvest = KqPostHarvestProfile & {
   curingBonusWeightedMs: number;
 };
 export type KqStorageLot = {
+  dryingTransfer?: { flowerId: string; units: number; transferredAt: string };
   version: 1; flowerId: string; harvestedAt: string; curingStartedAt: string; readyAt: string;
   lastSettledAt: string; methodCode: KqStorageMethodCode; baseline: KqStorageBaseline;
   exposure: { aromaWeightedMs: number; chemistryWeightedMs: number };
@@ -280,7 +281,7 @@ const inRange = (value: unknown, min: number, max: number): value is number => t
 function validPostHarvest(value: KqStoragePostHarvest | undefined): boolean {
   if (!value || typeof value !== "object") return false;
   // Keep earlier local saves readable; current equipment awards at most .7/.6/.5.
-  return inRange(value.dryingQualityBonus, 0, 1.2) && inRange(value.storageQualityBonus, 0, 1)
+  return inRange(value.dryingQualityBonus, -.45, 1.2) && inRange(value.storageQualityBonus, 0, 1)
     && inRange(value.climateQualityBonus, 0, .8) && inRange(value.containerQualityBonus, 0, .3)
     && inRange(value.aromaRateFactor, 1, 100) && Number.isInteger(value.aromaRateFactor)
     && inRange(value.chemistryRateFactor, 1, 100) && Number.isInteger(value.chemistryRateFactor)

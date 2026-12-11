@@ -1,6 +1,9 @@
+import { getKqDryerHeatCoveragePermille } from "./kq-dryer-heat";
+import { getKqDryerAppliances } from "./kq-dryer-appliances";
+import { KQ_DRYING_ROOM_HEIGHT_M, isKqDryingClimateBatch, projectKqDryingClimate } from "./kanab-quest-drying-climate";
 import { kqGameDeadlineMs, kqGameElapsedMs } from "./kanab-quest-game-clock";
 import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
-import { getKqWarehouseRunSnapshot, isKqWarehouseState } from "./kanab-quest-warehouse";
+import { getKqPostHarvestDimensions, getKqWarehouseRunSnapshot, getKqWarehouseSummary, isKqWarehouseState } from "./kanab-quest-warehouse";
 import { getKqProcessingMachineReference } from "./kanab-quest-processing-profiles";
 import { getKqStaffEffectiveContractEnd } from "./kanab-quest-staff-contracts";
 import { getKqStaffSharedTrimQuote } from "./kanab-quest-staff-trim";
@@ -10,10 +13,11 @@ export type * from "./kanab-quest-staff-production-types";
 
 export const KQ_PRODUCTION_HOUR_MS = KQ_GAME_DAY_MS / 24;
 export const KQ_PRODUCTION_DRYING_MS = 6 * 60 * 60 * 1000;
-/** A passive batch has a nominal deadline until it moves to trim. */
-export function getKqProductionDryingReadyMs(lot: Pick<KqProductionLot, "stage" | "readyAt">, cutoverMs?: number): number {
+/** Legacy lots store a nominal six-hour deadline, contextual lots store their real one. */
+export function getKqProductionDryingReadyMs(lot: Pick<KqProductionLot, "stage" | "readyAt" | "dryingClimate">, cutoverMs?: number): number {
   const end = Date.parse(lot.readyAt);
-  return lot.stage === "drying" ? kqGameDeadlineMs(end - KQ_PRODUCTION_DRYING_MS, KQ_PRODUCTION_DRYING_MS, cutoverMs) : end;
+  return lot.stage === "drying" && !lot.dryingClimate
+    ? kqGameDeadlineMs(end - KQ_PRODUCTION_DRYING_MS, KQ_PRODUCTION_DRYING_MS, cutoverMs) : end;
 }
 export const KQ_PRODUCTION_DEMAND_GRAMS_PER_DAY = 500;
 export const KQ_PRODUCTION_MAX_LOTS = 64;
@@ -117,6 +121,8 @@ export function isKqStaffProductionState(value: unknown): value is KqStaffProduc
     if (!object(lot) || typeof lot.id !== "string" || ids.has(lot.id) || !["flower", "dry-sift"].includes(String(lot.route))
       || !["culture", "drying", "trim", "processing", "ready"].includes(String(lot.stage)) || !date(lot.createdAt) || !date(lot.readyAt)
       || !natural(lot.cultureStage, 3) || typeof lot.processingPaid !== "boolean" || !finite(lot.quality, 100)
+      || ((lot.dryingClimate !== undefined || lot.dryingStartedAt !== undefined) &&
+        (!isKqDryingClimateBatch(lot.dryingClimate) || !date(lot.dryingStartedAt)))
       || lot.equipmentQualityBonus !== undefined && !finite(lot.equipmentQualityBonus, 100)
       || !["potentialGrams", "grams", "equivalentGrams", "quality", "remainingWork", "cultureHours", "cultureLevelHours", "trimQualityGrams", "processingEfficiencyGrams", "processingQualityGrams", "saleExactCents", "saleRoundedCents"].every(key => finite(lot[key]))) return false;
     ids.add(lot.id);
@@ -199,6 +205,20 @@ export function advanceKqStaffProduction(state: KqStaffState, raw: KqStaffRawSna
           const level = lot.cultureLevelHours / lot.cultureHours;
           lot.grams = precise(lot.potentialGrams * (.55 + .05 * (level - 1))); lot.equivalentGrams = lot.grams;
           lot.quality = precise(clamp(50 + 4 * level + (lot.equipmentQualityBonus ?? 0), 0, 100)); lot.stage = "drying"; lot.readyAt = stamp(time + KQ_PRODUCTION_DRYING_MS);
+          const room = raw.context.productionFacility?.warehouseState;
+          if (isKqWarehouseState(room) && room.postHarvestLayout === 1 && room.dryingClimate) {
+            const capacityGrams = getKqWarehouseSummary(room).dryingCapacityGrams;
+            const currentLoad = production!.lots.reduce((total, item) => item.stage === "drying" ? total + item.grams : total, 0);
+            const dimensions = getKqPostHarvestDimensions(room, "drying");
+            lot.dryingClimate = projectKqDryingClimate(room.dryingClimate, {
+              estimatedDryGrams: Math.max(1, Math.round(currentLoad)),
+              capacityGrams: Math.round(capacityGrams),
+              // Same volume convention as the existing manual server projection.
+              roomM3: dimensions.columns * dimensions.rows * KQ_DRYING_ROOM_HEIGHT_M,
+            }, getKqDryerAppliances(room), room.dryingApplianceLayout === 1 ? getKqDryerHeatCoveragePermille(room, dimensions) : undefined);
+            lot.dryingStartedAt = stamp(time);
+            lot.readyAt = stamp(kqGameDeadlineMs(time, lot.dryingClimate.baseMinutes * 60_000, cutover));
+          }
           lot.remainingWork = lot.grams; production!.stats.harvestedGrams = precise(production!.stats.harvestedGrams + lot.grams);
         }
       }
@@ -298,7 +318,9 @@ export function advanceKqStaffProduction(state: KqStaffState, raw: KqStaffRawSna
     if (production.budget.day !== day) production.budget = { day, spentCents: 0 };
     if (production.demand.day !== day) production.demand = { day, reservedGrams: 0 };
     for (const lot of production.lots) if (lot.stage === "drying" && readyTime(lot) <= time) {
-      lot.readyAt = stamp(readyTime(lot)); lot.stage = "trim";
+      lot.readyAt = stamp(readyTime(lot));
+      if (lot.dryingClimate) lot.quality = precise(clamp(lot.quality + lot.dryingClimate.qualityDeltaCenti / 10, 0, 100));
+      lot.stage = "trim";
     }
     // Same-instant weekly occurrences are all registered before any of them
     // acquires material or a machine. Polling exactly at a boundary starts no job.

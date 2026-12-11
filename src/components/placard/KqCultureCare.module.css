@@ -387,3 +387,33 @@
 .incidentStageTrack { display: grid; grid-template-columns: repeat(4, 1fr); gap: .16rem; width: min(100%, 7rem); margin-block: .2rem .4rem; }
 .incidentStageTrack > i { height: .3rem; border: 1px solid #536447; background: transparent; }
 .incidentStageTrack > i[data-filled] { background: #617b4c; }
+
+.incidentOutcome dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin:.45rem 0 .65rem; }
+.incidentOutcome dl > div { min-width:0; border:1px solid #53685655; border-radius:.4rem; padding:.45rem .55rem; background:var(--game-surface-paper,#f8f2de); }
+.incidentOutcome dl > div:last-child { grid-column:1 / -1; }
+.incidentOutcome dl > div[data-loss] { background:#fff0ce; }
+.incidentOutcome dt { font-size:.8rem; }
+.incidentOutcome dd { font-weight:750; margin:0; overflow-wrap:anywhere; }
+.incidentOutcome small { display:block; font-weight:400; font-size:.78rem; }
+
+.incidentTreatment { border-top: 1px solid #9fa48a; margin-block: .7rem; padding-block-start: .7rem; }
+.incidentTreatment h4 { margin: 0 0 .45rem; }
+.incidentTreatment p { margin-block: .35rem; }
+.incidentTreatmentChoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.incidentTreatmentChoices button { justify-content: center; min-height: 44px; margin: 0; width: 100%; }
+.incidentTreatmentChoices button[aria-expanded="true"] { outline: 2px solid #086256; outline-offset: -2px; }
+.incidentTreatmentChoices small, .incidentTreatmentList small { display: block; font-size: .79rem; }
+.incidentTreatmentList { list-style: none; padding: 0; margin: .35rem 0; }
+.incidentTreatmentList button { width: 100%; min-height: 48px; display: flex; align-items: center; gap: .55rem;
+  padding: .3rem .4rem; border: 0; border-bottom: 1px solid #aeb19b; background: transparent; color: inherit; text-align: left; }
+.incidentTreatmentList button span { flex: 1; min-width: 0; }
+.incidentTreatmentList button img { flex: 0 0 42px; object-fit: contain; }
+.incidentTreatmentList button:enabled { cursor: pointer; }
+.incidentTreatmentList button:focus-visible { outline: 2px solid #086256; outline-offset: -2px; }
+.incidentTreatmentQuote { background: #e6eadc; border-radius: .45rem; padding: .65rem; }
+.incidentTreatmentProduct { display: flex; align-items: center; gap: .55rem; }
+.incidentTreatmentProduct img { flex: 0 0 42px; object-fit: contain; }
+.incidentTreatmentUse { display: block; margin-top: .18rem; color: #355347; line-height: 1.35; }
+.incidentTreatmentQuote dl { margin: .4rem 0; }
+.incidentTreatmentQuote dl div { display: grid; grid-template-columns: 3.2rem minmax(0,1fr); gap: .35rem; padding-block: .2rem; }
+.incidentTreatmentQuote dd { margin: 0; font-weight: 650; }

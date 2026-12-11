@@ -1,3 +1,5 @@
+import { getKqDryerAppliance } from "./kq-dryer-appliances";
+import { isKqDryingClimateSettings, type KqDryingClimateSettings } from "./kanab-quest-drying-climate";
 import { KQ_WAREHOUSE_CATALOG, getKqWarehouseDeviceQualityBonus, type KqWarehouseDevice } from "./kanab-quest-warehouse-catalog";
 import { KQ_WAREHOUSE_HANDLING_CART, KQ_WAREHOUSE_OPTION_CODE_COUNT, KQ_WAREHOUSE_OPTION_LIMITS, KQ_WAREHOUSE_LEGACY_OPTION_LIMITS,
   getKqWarehouseOption, getKqWarehouseOptionLine, getKqWarehouseZoneModuleEffect, getKqWarehouseZoneOptionQuantity,
@@ -104,6 +106,12 @@ export type KqWarehouseState = {
   zones: KqWarehouseZone[];
   /** Absent only in historical plans. When present, capacities require a placed zone. */
   serviceZones?: KqWarehouseServiceZone[];
+  /** Separate coordinate frames. Devices and lots keep the same IDs and accounting. */
+  postHarvestLayout?: 1;
+  /** Purchased 2 m-wide bays, measured from the original west wall. */
+  dryerBays?: number;
+  dryingClimate?: KqDryingClimateSettings;
+  dryingApplianceLayout?: 1;
   /** One selected storage climate unit. Other purchased models remain in reserve. */
   storageClimateCode?: string;
   /** All owned devices, including culture equipment kept in reserve. */
@@ -117,6 +125,15 @@ export type KqWarehouseState = {
 /** An unspecified new plan starts at 100 m²; an actual old plan keeps its original floor. */
 export function getKqWarehouseDimensions(state?: Pick<KqWarehouseState, "floor">): KqWarehouseDimensions {
   return !state || state.floor ? { columns: 10, rows: 10 } : { columns: KQ_WAREHOUSE_COLUMNS, rows: KQ_WAREHOUSE_ROWS };
+}
+
+export const KQ_DRYER_MAX_BAYS = 5;
+export const KQ_DRYER_BAY_WIDTH_M = 2;
+export const KQ_DRYER_BAY_COST_CENTS = KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2 * 20;
+
+export function getKqPostHarvestDimensions(state: Pick<KqWarehouseState, "floor" | "dryerBays">, kind: KqWarehouseServiceZone["kind"]): KqWarehouseDimensions {
+  const size = getKqWarehouseDimensions(state);
+  return kind === "drying" ? { ...size, columns: size.columns + KQ_DRYER_BAY_WIDTH_M * (state.dryerBays ?? 0) } : size;
 }
 
 export type KqWarehouseDeviceLine = KqWarehouseEquipment & {
@@ -157,6 +174,7 @@ export type KqWarehouseQuote = {
   equipmentCostCents: number;
   preparationCostCents: number;
   installationCostCents: number;
+  dryerExtensionCostCents?: number;
   totalCostCents: number;
   costPerM2Cents: number;
 };
@@ -182,6 +200,7 @@ export type KqWarehouseSummary = {
   dryingAreaM2: number;
   storageAreaM2: number;
   allocatedAreaM2: number;
+  detachedPostHarvest?: true;
   activeAreaM2: number;
   freeAreaM2: number;
   powerWatts: number;
@@ -256,11 +275,12 @@ export function doKqWarehouseZonesOverlap(a: ZoneRectangle, b: ZoneRectangle): b
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
-export function validateKqWarehouseServiceZones(value: unknown, cultureZones: KqWarehouseZone[] = [], dimensions = getKqWarehouseDimensions({})): string[] {
-  if (!Array.isArray(value) || value.length > KQ_WAREHOUSE_AREA_M2) return ["Le plan de séchage et stockage est invalide."];
+export function validateKqWarehouseServiceZones(value: unknown, cultureZones: KqWarehouseZone[] = [], dimensions = getKqWarehouseDimensions({}), detached = false, dryerDimensions = dimensions): string[] {
+  if (!Array.isArray(value) || value.length > dimensions.columns * dimensions.rows + (detached ? dryerDimensions.columns * dryerDimensions.rows : 0)) return ["Le plan de séchage et stockage est invalide."];
   const errors: string[] = [];
   const ids = new Set(cultureZones.map(zone => zone.id));
   const occupied: ZoneRectangle[] = [...cultureZones];
+  const roomOccupied: Record<KqWarehouseServiceZone["kind"], ZoneRectangle[]> = { drying: [], storage: [] };
   for (const candidate of value) {
     if (!record(candidate) || typeof candidate.id !== "string" || !candidate.id.trim() || candidate.id.length > 80
       || typeof candidate.name !== "string" || !candidate.name.trim() || candidate.name.length > 80
@@ -276,11 +296,16 @@ export function validateKqWarehouseServiceZones(value: unknown, cultureZones: Kq
       continue;
     }
     const zone = candidate as KqWarehouseServiceZone;
-    if (zone.x + zone.width > dimensions.columns || zone.y + zone.height > dimensions.rows) errors.push(`Une zone dépasse les ${dimensions.columns} × ${dimensions.rows} cases de l’entrepôt.`);
+    const bounds = detached && zone.kind === "drying" ? dryerDimensions : dimensions;
+    if (zone.x + zone.width > bounds.columns || zone.y + zone.height > bounds.rows) errors.push(`Un poste dépasse le plan de sa salle (${bounds.columns} × ${bounds.rows} m).`);
     const device = deviceByCode(zone.deviceCode);
     if (!device?.zoneLayout || device.kind !== zone.kind) errors.push("Le matériel choisi ne correspond pas à cette zone.");
-    if (occupied.some(other => doKqWarehouseZonesOverlap(zone, other))) errors.push("Les zones de culture, séchage et stockage ne peuvent pas se superposer.");
-    occupied.push(zone);
+    if (getKqDryerAppliance(zone.deviceCode) && (!detached || zone.kind !== "drying" || zone.width !== 1 || zone.height !== 1)) {
+      errors.push("Un appareil de séchage occupe une case dans le Séchoir.");
+    }
+    const room = detached ? roomOccupied[zone.kind] : occupied;
+    if (room.some(other => doKqWarehouseZonesOverlap(zone, other))) errors.push(detached ? "Deux postes de la même salle ne peuvent pas se superposer." : "Les zones de culture, séchage et stockage ne peuvent pas se superposer.");
+    room.push(zone);
   }
   return [...new Set(errors)];
 }
@@ -365,14 +390,31 @@ export function validateKqWarehouseState(value: unknown): string[] {
     || Object.keys(value.floor).length !== 2)) return ["Dimensions de l’entrepôt invalides."];
   const dimensions = getKqWarehouseDimensions(value as KqWarehouseState);
   const errors = validateKqWarehouseZones(value.zones, dimensions);
+  const detached = value.postHarvestLayout === 1;
+  if ("dryerBays" in value && (!detached || !value.floor || !natural(value.dryerBays) || value.dryerBays < 1 || value.dryerBays > KQ_DRYER_MAX_BAYS)) return ["Agrandissement du Séchoir invalide."];
+  const dryerDimensions = getKqPostHarvestDimensions(value as KqWarehouseState, "drying");
+  if ("postHarvestLayout" in value && (!detached || !Array.isArray(value.serviceZones))) errors.push("Version des plans de séchage et stockage inconnue.");
   if (!errors.length && (value.zones as KqWarehouseZone[]).some(zone => zone.lightingCode === KQ_WAREHOUSE_UNLIT_CODE
     && (zone.active || !Array.isArray(value.airPlacements)))) errors.push("Une zone sans éclairage doit rester en pause sur un plan à ventilation placée.");
-  if ("serviceZones" in value) errors.push(...validateKqWarehouseServiceZones(value.serviceZones, errors.length ? [] : value.zones as KqWarehouseZone[], dimensions));
+  if ("serviceZones" in value) errors.push(...validateKqWarehouseServiceZones(value.serviceZones, errors.length ? [] : value.zones as KqWarehouseZone[], dimensions, detached, dryerDimensions));
   if ("partitions" in value) {
     const zones = errors.length ? [] : [...value.zones as KqWarehouseZone[], ...((value.serviceZones as KqWarehouseServiceZone[] | undefined) ?? [])];
-    errors.push(...validateKqWarehousePartitions(value.partitions, zones, dimensions));
+    errors.push(...validateKqWarehousePartitions(value.partitions, detached && !errors.length ? value.zones as KqWarehouseZone[] : zones, dimensions));
     const zoneIds = new Set(zones.map(zone => zone.id));
     if (Array.isArray(value.partitions) && value.partitions.some(partition => record(partition) && zoneIds.has(String(partition.id)))) errors.push("Une paroi et une zone doivent avoir des identifiants distincts.");
+  }
+  const appliances = Array.isArray(value.serviceZones) ? value.serviceZones.flatMap(zone => {
+    const device = record(zone) ? getKqDryerAppliance(zone.deviceCode) : undefined;
+    return device ? [device] : [];
+  }) : [];
+  if (("dryingApplianceLayout" in value && (value.dryingApplianceLayout !== 1 || !detached))
+    || appliances.length && (value.dryingApplianceLayout !== 1
+      || new Set(appliances.map(item => item.control)).size !== appliances.length)) {
+    errors.push("Installe un seul appareil par fonction dans le Séchoir.");
+  }
+  if ("dryingClimate" in value && (!isKqDryingClimateSettings(value.dryingClimate) || !detached
+    || !Array.isArray(value.serviceZones) || !value.serviceZones.some(zone => record(zone) && zone.kind === "drying"))) {
+    errors.push("Le climat du séchoir exige un poste de séchage installé.");
   }
   if ("storageClimateCode" in value) {
     const climate = typeof value.storageClimateCode === "string" ? deviceByCode(value.storageClimateCode) : undefined;
@@ -386,7 +428,7 @@ export function validateKqWarehouseState(value: unknown): string[] {
   if ("stationPlacements" in value && !errors.length) {
     errors.push(...validateKqWarehouseStationPlacements(value.stationPlacements, dimensions, value as unknown as KqWarehouseState));
   }
-  if (!natural(value.preparedAreaM2) || value.preparedAreaM2 > dimensions.columns * dimensions.rows) errors.push("Surface aménagée invalide.");
+  if (!natural(value.preparedAreaM2) || value.preparedAreaM2 > Math.min(KQ_WAREHOUSE_AREA_M2, dimensions.columns * dimensions.rows * (detached ? 3 : 1) + (value.dryerBays as number ?? 0) * 20)) errors.push("Surface aménagée invalide.");
   if ("optionInventory" in value) {
     if (!Array.isArray(value.optionInventory) || value.optionInventory.length > KQ_WAREHOUSE_OPTION_CODE_COUNT) errors.push("Réserve de modules invalide.");
     else {
@@ -499,7 +541,7 @@ export function getKqWarehouseZoneQuote(zone: KqWarehouseZone, balanceVersion: 1
 }
 
 export function getKqWarehouseServiceZoneQuote(zone: KqWarehouseServiceZone): KqWarehouseServiceZoneQuote {
-  const errors = validateKqWarehouseServiceZones([zone]);
+  const errors = validateKqWarehouseServiceZones([zone], [], getKqWarehouseDimensions({}), !!getKqDryerAppliance(zone.deviceCode));
   if (errors.length) throw new Error(errors.join(" "));
   const device = requireDevice(zone.deviceCode);
   const layout = device.zoneLayout!;
@@ -520,9 +562,9 @@ export function getKqWarehouseServiceZoneQuote(zone: KqWarehouseServiceZone): Kq
   };
 }
 
-export function getKqWarehouseEquipmentDemand(zones: KqWarehouseZone[], serviceZones: KqWarehouseServiceZone[] = [], storageClimateCode?: string, airPlacements?: KqWarehouseAirPlacement[]): KqWarehouseEquipment[] {
+export function getKqWarehouseEquipmentDemand(zones: KqWarehouseZone[], serviceZones: KqWarehouseServiceZone[] = [], storageClimateCode?: string, airPlacements?: KqWarehouseAirPlacement[], postHarvestLayout?: 1): KqWarehouseEquipment[] {
   const errors = validateKqWarehouseZones(zones);
-  errors.push(...validateKqWarehouseServiceZones(serviceZones, zones));
+  errors.push(...validateKqWarehouseServiceZones(serviceZones, zones, getKqWarehouseDimensions({}), postHarvestLayout === 1));
   if (errors.length) throw new Error(errors.join(" "));
   const quantities = new Map<string, number>();
   for (const zone of zones) {
@@ -573,18 +615,27 @@ function getWarehouseFloorPreparationArea(state: KqWarehouseState) {
 
 /** No implicit sale: removing a zone or replacing a device keeps existing assets in reserve. */
 export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWarehouseState): KqWarehouseQuote {
+  if (previous?.postHarvestLayout === 1 && candidate.postHarvestLayout === undefined) candidate = { ...candidate, postHarvestLayout: 1 };
   // Older 2D clients omit this optional field. Only an explicit array replaces it.
   if (candidate.partitions === undefined && previous?.partitions !== undefined) candidate = { ...candidate, partitions: previous.partitions };
   if (candidate.airPlacements === undefined && previous?.airPlacements !== undefined) candidate = { ...candidate, airPlacements: previous.airPlacements };
   if (candidate.stationPlacements === undefined && previous?.stationPlacements !== undefined) candidate = { ...candidate, stationPlacements: previous.stationPlacements };
   if (candidate.handlingPlacements === undefined && previous?.handlingPlacements !== undefined) candidate = { ...candidate, handlingPlacements: previous.handlingPlacements };
+  if (candidate.dryingClimate === undefined && previous?.dryingClimate
+    && candidate.serviceZones?.some(zone => zone.kind === "drying")) candidate = { ...candidate, dryingClimate: previous.dryingClimate };
+  if (candidate.dryingApplianceLayout === undefined && previous?.dryingApplianceLayout === 1) {
+    candidate = { ...candidate, dryingApplianceLayout: 1 };
+  }
+  if (candidate.dryerBays === undefined && previous?.dryerBays !== undefined) candidate = { ...candidate, dryerBays: previous.dryerBays };
   assertState(candidate);
+  const addedDryerBays = (candidate.dryerBays ?? 0) - (previous?.dryerBays ?? 0);
+  if (addedDryerBays < 0 || addedDryerBays > 1 || (addedDryerBays && !previous?.floor)) throw new Error("Agrandis le Séchoir d’une seule tranche par devis.");
   if (previous) assertState(previous);
   if (previous && !!previous.floor !== !!candidate.floor) throw new Error("Les dimensions de l’entrepôt ne peuvent pas être modifiées dans un devis.");
   if (previous?.serviceZones !== undefined && candidate.serviceZones === undefined) throw new Error("Les zones de séchage et stockage doivent rester présentes dans le plan.");
   const owned = new Map(previous?.equipment.map((item) => [item.code, item.quantity]) ?? []);
   const target = new Map(owned);
-  for (const item of [...candidate.equipment, ...getKqWarehouseEquipmentDemand(candidate.zones, candidate.serviceZones, candidate.storageClimateCode, candidate.airPlacements)]) target.set(item.code, Math.max(target.get(item.code) ?? 0, item.quantity));
+  for (const item of [...candidate.equipment, ...getKqWarehouseEquipmentDemand(candidate.zones, candidate.serviceZones, candidate.storageClimateCode, candidate.airPlacements, candidate.postHarvestLayout)]) target.set(item.code, Math.max(target.get(item.code) ?? 0, item.quantity));
   const purchases = [...target].map(([code, quantity]) => deviceLine(code, Math.max(0, quantity - (owned.get(code) ?? 0)))).filter((line) => line.quantity > 0);
   if (purchases.some(line => line.device.purchasable === false)) {
     throw new Error("Cet équipement historique peut être réutilisé depuis la réserve, mais ne peut plus être acheté.");
@@ -626,11 +677,15 @@ export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWa
     + (candidate.stationPlacements?.length ?? 0);
   // Client-provided preparedAreaM2 never waives the cost of new preparation.
   const preparedAreaM2 = Math.max(previous?.preparedAreaM2 ?? 0, getWarehouseFloorPreparationArea(candidate));
+  const dimensions = getKqWarehouseDimensions(candidate);
+  const maxPrepared = Math.min(KQ_WAREHOUSE_AREA_M2, dimensions.columns * dimensions.rows * (candidate.postHarvestLayout === 1 ? 3 : 1) + (candidate.dryerBays ?? 0) * 20);
+  if (preparedAreaM2 > maxPrepared) throw new Error("La surface aménageable maximale est atteinte.");
   const addedAreaM2 = preparedAreaM2 - (previous?.preparedAreaM2 ?? 0);
   const equipmentCostCents = purchases.reduce((sum, line) => sum + line.totalCents, 0) + optionEquipmentCostCents;
   const preparationCostCents = addedAreaM2 * KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2;
   const installationCostCents = getWarehouseInstallationCost(equipmentCostCents, optionPurchases);
-  const totalCostCents = equipmentCostCents + preparationCostCents + installationCostCents;
+  const dryerExtensionCostCents = addedDryerBays * KQ_DRYER_BAY_COST_CENTS;
+  const totalCostCents = equipmentCostCents + preparationCostCents + installationCostCents + dryerExtensionCostCents;
   return {
     nextState: withKqWarehouseStationService(withKqWarehouseAirService({
       version: 1,
@@ -640,7 +695,11 @@ export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWa
       ...(candidate.stationPlacements !== undefined ? { stationPlacements: candidate.stationPlacements.map(placement => ({ ...placement })) } : {}),
       ...(candidate.handlingPlacements !== undefined ? { handlingPlacements: candidate.handlingPlacements.map(placement => ({ ...placement })) } : {}),
       ...(candidate.floor ? { floor: { ...candidate.floor } } : {}),
+      ...(candidate.dryerBays ? { dryerBays: candidate.dryerBays } : {}),
       zones: candidate.zones.map(copyZone),
+      ...(candidate.dryingClimate ? { dryingClimate: { ...candidate.dryingClimate } } : {}),
+      ...(candidate.dryingApplianceLayout === 1 ? { dryingApplianceLayout: 1 as const } : {}),
+      ...(candidate.postHarvestLayout === 1 ? { postHarvestLayout: 1 as const } : {}),
       ...(candidate.serviceZones !== undefined ? { serviceZones: candidate.serviceZones.map(zone => ({ ...zone })) } : {}),
       ...(candidate.storageClimateCode !== undefined ? { storageClimateCode: candidate.storageClimateCode } : {}),
       equipment: [...target].filter(([, quantity]) => quantity > 0).map(([code, quantity]) => ({ code, quantity })).sort((a, b) => a.code.localeCompare(b.code)),
@@ -649,7 +708,7 @@ export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWa
       } : {}),
       preparedAreaM2,
     })),
-    purchases, optionPurchases, optionEquipmentCostCents, addedAreaM2, equipmentCostCents, preparationCostCents, installationCostCents, totalCostCents,
+    purchases, optionPurchases, optionEquipmentCostCents, addedAreaM2, equipmentCostCents, preparationCostCents, installationCostCents, ...(dryerExtensionCostCents ? { dryerExtensionCostCents } : {}), totalCostCents,
     costPerM2Cents: allocatedAreaM2 ? Math.round(totalCostCents / allocatedAreaM2) : 0,
   };
 }
@@ -684,7 +743,7 @@ export function getKqWarehouseSummary(state: KqWarehouseState, balanceVersion: 1
   const storageAreaM2 = serviceZones.reduce((sum, zone) => sum + (zone.kind === "storage" ? zone.width * zone.height : 0), 0);
   const allocatedAreaM2 = equippedAreaM2 + dryingAreaM2 + storageAreaM2 + (state.stationPlacements?.length ?? 0) + (state.handlingPlacements?.length ?? 0);
   const activeAreaM2 = zones.reduce((sum, zone) => sum + (zone.active ? zone.width * zone.height : 0), 0);
-  const demand = new Map(getKqWarehouseEquipmentDemand(zones, serviceZones, state.storageClimateCode, state.airPlacements).map((item) => [item.code, item.quantity]));
+  const demand = new Map(getKqWarehouseEquipmentDemand(zones, serviceZones, state.storageClimateCode, state.airPlacements, state.postHarvestLayout).map((item) => [item.code, item.quantity]));
   const equipment = state.equipment.map((item) => deviceLine(item.code, item.quantity));
   const options: KqWarehouseOptionLine[] = (state.optionInventory ?? []).map(item => ({
     ...getKqWarehouseOptionLine(item.code, item.quantity, balanceVersion),
@@ -694,7 +753,7 @@ export function getKqWarehouseSummary(state: KqWarehouseState, balanceVersion: 1
   const optionDemand = new Map(getKqWarehouseOptionDemand(state.zones, state.stationPlacements).map(item => [item.code, item.quantity]));
   const equipmentCostCents = equipment.reduce((sum, line) => sum + line.totalCents, 0) + options.reduce((sum, line) => sum + line.totalCents, 0);
   const investmentCents = equipmentCostCents + getWarehouseInstallationCost(equipmentCostCents, options)
-    + state.preparedAreaM2 * KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2;
+    + state.preparedAreaM2 * KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2 + (state.dryerBays ?? 0) * KQ_DRYER_BAY_COST_CENTS;
   const capacity = (kind: "drying" | "storage") => state.serviceZones !== undefined
     ? serviceZones.reduce((sum, zone) => sum + (zone.kind === kind ? getKqWarehouseServiceZoneQuote(zone).capacityGrams : 0), 0)
     : equipment.reduce((sum, line) => sum + (line.device.kind === kind && line.device.gameCapacity?.unit === "g" ? line.quantity * line.device.gameCapacity.value : 0), 0);
@@ -704,7 +763,8 @@ export function getKqWarehouseSummary(state: KqWarehouseState, balanceVersion: 1
   const consumablesCostCents = quotes.reduce((sum, quote) => sum + quote.consumablesCostCents, 0);
   return {
     totalAreaM2, equippedAreaM2, cultureAreaM2: equippedAreaM2, dryingAreaM2, storageAreaM2, allocatedAreaM2,
-    activeAreaM2, freeAreaM2: totalAreaM2 - allocatedAreaM2,
+    ...(state.postHarvestLayout === 1 ? { detachedPostHarvest: true as const } : {}),
+    activeAreaM2, freeAreaM2: totalAreaM2 - allocatedAreaM2 + (state.postHarvestLayout === 1 ? dryingAreaM2 + storageAreaM2 : 0),
     powerWatts: rounded(quotes.reduce((sum, quote) => sum + quote.powerWatts, 0) + storageClimateWatts),
     energyKwh, energyCostCents, consumablesCostCents, operatingCostCents: energyCostCents + consumablesCostCents,
     estimatedHarvestGrams: quotes.reduce((sum, quote) => sum + quote.estimatedHarvestGrams, 0),
@@ -744,7 +804,7 @@ export function createKqWarehouseEmpty(): KqWarehouseState {
  * A failed packing leaves the whole historical plan untouched. The server separately locks active runs. */
 export function compactKqWarehouseToStarterFloor(state: KqWarehouseState): KqWarehouseState | null {
   assertState(state);
-  if (state.spatial || state.partitions !== undefined || state.airPlacements !== undefined || state.stationPlacements !== undefined || state.floor || state.preparedAreaM2 > 100) return null;
+  if (state.postHarvestLayout === 1 || state.spatial || state.partitions !== undefined || state.airPlacements !== undefined || state.stationPlacements !== undefined || state.floor || state.preparedAreaM2 > 100) return null;
   const all = [...state.zones, ...(state.serviceZones ?? [])];
   if (all.some(zone => zone.width > 10 || zone.height > 10)
     || all.reduce((area, zone) => area + zone.width * zone.height, 0) > 100) return null;
@@ -777,7 +837,7 @@ export function compactKqWarehouseToStarterFloor(state: KqWarehouseState): KqWar
 export function getKqWarehouseRunSnapshot(state: KqWarehouseState, revision = 0, zoneId?: string, balanceVersion: 1 | 2 = 2, climateBillingVersion: 1 | 2 = 2, postHarvestBalanceVersion: 1 | 2 = 2, condition?: KqWarehouseCondition, preparationVersion?: 1 | 2): KqWarehouseRunSnapshot {
   if (!natural(revision)) throw new Error("Révision de l’entrepôt invalide.");
   const fullSummary = getKqWarehouseSummary(state, balanceVersion, climateBillingVersion, undefined, undefined, preparationVersion);
-  const demand = getKqWarehouseEquipmentDemand(state.zones, state.serviceZones, state.storageClimateCode, state.airPlacements);
+  const demand = getKqWarehouseEquipmentDemand(state.zones, state.serviceZones, state.storageClimateCode, state.airPlacements, state.postHarvestLayout);
   const optionDemand = getKqWarehouseOptionDemand(state.zones, state.stationPlacements);
   const fixedAreaM2 = getWarehouseFloorPreparationArea(state);
   if (fixedAreaM2 > state.preparedAreaM2 || demand.some((required) => required.quantity > (state.equipment.find((item) => item.code === required.code)?.quantity ?? 0))

@@ -1,0 +1,4549 @@
+{
+  "entries": [
+    {
+      "id": "2",
+      "name": "LOMBRICOMPOST : croissance, floraison, universel",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/lombricompost-bio-2",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "LC1",
+          "label": "1 kg · variante officielle 3",
+          "regularPriceCents": 690,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-4",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-5",
+          "label": "25Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "brand": "Terralba",
+      "model": "LC1",
+      "use": "Amendement solide à incorporer au substrat, pas dans la cuve.",
+      "integrationNote": "Seul le format de 1 kg est raccordé au registre à ce stade."
+    },
+    {
+      "id": "3",
+      "name": "GUANO DE VERS DE FARINE : croissance et floraison",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/guano-de-vers-de-farine-croissance-et-floraison-3",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "1587",
+          "label": "100g",
+          "regularPriceCents": 490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1028",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1029",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-9",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-10",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-11",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-698",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-699",
+          "label": "25Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Amendement organique solide issu de vers de farine.",
+      "integrationNote": "Format de 100 g raccordé à une correction locale d’azote en jeu. Les autres conditionnements et les effets microbiens ne sont pas simulés."
+    },
+    {
+      "id": "4",
+      "name": "GUANOGALI Pellets : engrais organiques gallinacés",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/guanogali-pellets-engrais-organiques-gallinaces-4",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3494",
+          "label": "100g",
+          "regularPriceCents": 490,
+          "promoPriceCents": 441,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2420",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2421",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-15",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-16",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-17",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-18",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-19",
+          "label": "25Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "6",
+      "name": "GUANO DE CHAUVE-SOURIS Phosphore Poudre",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/guano-de-chauve-souris-phosphore-poudre-6",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "33",
+          "label": "2 kg · variante officielle 33",
+          "regularPriceCents": 2990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ],
+      "brand": "Terralba",
+      "use": "Amendement phosphoré : action lente en jeu si la pousse cale et que l’enquête pointe vers un manque de phosphore.",
+      "specifications": [
+        "Fiche Terralba : NPK 1–16,3–1,2. Les 16,3 % sont exprimés en P₂O₅, pas en phosphore élémentaire.",
+        "Aucun bonus automatique de floraison, d’enracinement ou de composition."
+      ]
+    },
+    {
+      "id": "7",
+      "name": "BIOCHAR : charbon actif + MO + basalte + lombricompost",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/terralba-eu-shop-biochar-charbon-vegetal-7",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "38",
+          "label": "1Kg",
+          "regularPriceCents": 890,
+          "promoPriceCents": 712,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-33",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-34",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-696",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-697",
+          "label": "25Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Mélange préparé ; ce n’est pas du biochar pur.",
+      "integrationNote": "Sac de 1 kg à 8,90 € hors promotion ; utilisé en grammes dans deux recettes de substrat. La rétention est une règle de jeu, sans bonus chimique direct.",
+      "specifications": [
+        "Composition détaillée annoncée : 30 % de charbon actif, 55 % de composts, 10 % de basalte, 5 % de lombricompost. Le résumé de la fiche présente un regroupement différent."
+      ]
+    },
+    {
+      "id": "8",
+      "name": "KELP Poudre : hormones, anti-stress, floraison",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/kelp-poudre-hormones-anti-stress-floraison-8",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2930",
+          "label": "500G",
+          "regularPriceCents": 1290,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-36",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-37",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Kelp en poudre, distinct de l’hydrolysat.",
+      "integrationNote": "En attente : ne pas reproduire automatiquement le bonus de l’extrait d’algues existant."
+    },
+    {
+      "id": "9",
+      "name": "HYDROLYSAT DE KELP pur (NPK 1-0,1-21) algue, hormones",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/hydrolysat-de-kelp-pur-npk-1-0-1-21-algue-hormones-9",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3498",
+          "label": "50g",
+          "regularPriceCents": 1290,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2424",
+          "label": "100g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2425",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2426",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-43",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3140",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Hydrolysat vendu au poids ; emballage et forme exacte à confirmer.",
+      "specifications": [
+        "Teneur en azote contradictoire entre le titre et le corps de la fiche. Aucune valeur normalisée ni effet chiffré affecté."
+      ],
+      "integrationNote": "Ne pas assimiler à un extrait liquide ou à la poudre de kelp ; teneur en azote contradictoire à confirmer."
+    },
+    {
+      "id": "13",
+      "name": "ENGRAIS STARTER MICROGANULES : Micro-Organisme IT45",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/engrais-starter-microganules-micro-organisme-it45-13",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "1632",
+          "label": "50g",
+          "regularPriceCents": 690,
+          "promoPriceCents": 620,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1067",
+          "label": "100g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1068",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1069",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-59",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-60",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1922",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3229",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3230",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "name": "VERMICULITE Pure 3-8mm : substart neutre, aération",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/vermiculite-pure-3-8mm-substart-neutre-aeration-15",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "75",
+          "label": "5L",
+          "regularPriceCents": 790,
+          "promoPriceCents": 672,
+          "priceBasis": "selected",
+          "integrationNote": "Sachet de 5 L disponible à l’atelier Mélanges de substrat."
+        },
+        {
+          "id": "option-66",
+          "label": "10L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-67",
+          "label": "25L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2402",
+          "label": "50L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2403",
+          "label": "100L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Ingrédient du substrat rétenteur. Ralentit l’assèchement dans le jeu, sans traiter des racines déjà fragilisées.",
+      "integrationNote": "Sachet de 5 L disponible à l’atelier Mélanges de substrat."
+    },
+    {
+      "id": "16",
+      "name": "Basalte volcanique : améliorez vos sols avec un amendement naturel et durable",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/basalte-volcanique-0-7-2mm-16",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "79",
+          "label": "1Kg",
+          "regularPriceCents": 590,
+          "promoPriceCents": 413,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-69",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-70",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-71",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-72",
+          "label": "25Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "17",
+      "name": "SEL d'EPSOM : photosynthèse, magnésium",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/sel-d-epsom-photosynthese-magnesium-17",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "1618",
+          "label": "100 g · variante officielle 1618",
+          "regularPriceCents": 320,
+          "promoPriceCents": 288,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1053",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1054",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-76",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-77",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-78",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-704",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-705",
+          "label": "25Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "brand": "Terralba",
+      "use": "Corrige le manque de magnésium : les nervures restent vertes sur les feuilles anciennes.",
+      "specifications": [
+        "Sulfate de magnésium heptahydraté. La composition de l’étiquette ne signifie pas 49,1 % de magnésium élémentaire.",
+        "Dans le jeu : action au pied, effet différé, risque sur substrat salé. Pas d’effet contre le manque de fer."
+      ]
+    },
+    {
+      "id": "18",
+      "name": "AZOMITE ULTRA FINE 20µ : fertilisant naturel, germination, semis",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/azomite-ultra-fine-20-fertilisant-naturel-germination-semis-18",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "1624",
+          "label": "100g",
+          "regularPriceCents": 390,
+          "promoPriceCents": 273,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1059",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1060",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-87",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-88",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-89",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-692",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "19",
+      "name": "Zéolithe Chabasite 0.7-2mm : Dépolluant Sol Naturel & Rétention d'Eau",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/zeolithe-chabasite-07-2mm-19",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2154",
+          "label": "500g",
+          "regularPriceCents": 690,
+          "promoPriceCents": 587,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-80",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-81",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-82",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-83",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2549",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Fraction minérale pour préparer le substrat. La taille des grains peut influer sur ses propriétés.",
+      "integrationNote": "En attente : retenir l’eau ou certains ions dans le milieu, sans correction immédiate de carence."
+    },
+    {
+      "id": "20",
+      "name": "ACIDES HUMIQUES ET FULVIQUES : racinaire, tous cycles",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/acides-humiques-et-fulviques-racinaire-tous-cycles-20",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "1614",
+          "label": "100ml",
+          "regularPriceCents": 690,
+          "promoPriceCents": 621,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1050",
+          "label": "250ml",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1051",
+          "label": "500ml",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-111",
+          "label": "1L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-112",
+          "label": "2L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2626",
+          "label": "5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2627",
+          "label": "10L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "21",
+      "name": "Mélasse Noire Bio NK : 0,6-2,8 – L’allié de vos plantes pour une croissance optimale !",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/melasse-bio-21",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "1539",
+          "label": "100ml",
+          "regularPriceCents": 490,
+          "promoPriceCents": 441,
+          "priceBasis": "selected",
+          "integrationNote": "Rachat possible depuis le stock des ingrédients de l’atelier TCO."
+        },
+        {
+          "id": "option-984",
+          "label": "250ml",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-985",
+          "label": "500ml",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-116",
+          "label": "1L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-117",
+          "label": "2L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-118",
+          "label": "5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1342",
+          "label": "10L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1343",
+          "label": "20L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Ingrédient pour préparer un lot au poste TCO ; n’est pas appliqué seul au sol.",
+      "specifications": [
+        "Format 100 mL : variante officielle 1539, achetable dans le poste TCO. Les autres conditionnements restent à vérifier."
+      ]
+    },
+    {
+      "id": "22",
+      "name": "Huile de Neem : Lustrant Foliaire",
+      "category": "Prévention et entretien",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/huile-de-neem-lustrant-foliaire-22",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2068",
+          "label": "35ml",
+          "regularPriceCents": 590,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1336",
+          "label": "100ml",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1337",
+          "label": "250ml",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1338",
+          "label": "500ml",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-706",
+          "label": "5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "integrationNote": "Ne pas assimiler le soin ou la prévention annoncés à une efficacité démontrée contre un ravageur en jeu."
+    },
+    {
+      "id": "23",
+      "name": "LUZERNE ALFALFA BOTTE 15-20kg - Innoculum",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/luz20-luzerne-alfalfa-botte-15-20kg-innoculum-23",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "123",
+          "label": "Format à vérifier",
+          "regularPriceCents": 2490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "26",
+      "name": "KITS pour Machines TCO : seaux noirs",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/kits-pour-machines-tco-seaux-noirs-26",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "152",
+          "label": "11L",
+          "regularPriceCents": 10900,
+          "promoPriceCents": null,
+          "priceBasis": "selected",
+          "integrationNote": "Acheter et installer dans l’atelier TCO de Piloter."
+        },
+        {
+          "id": "option-129",
+          "label": "20L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-130",
+          "label": "30L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "brand": "Terralba",
+      "model": "KITM11",
+      "use": "Prépare des lots de thé de compost dans le poste TCO dédié.",
+      "checkedArtwork": {
+        "src": "/placard/terralba/terralba-kit-tco-11l.webp",
+        "alt": "Cuve seule du kit Terralba KITM11, seau noir à robinet et étiquette verte et blanche."
+      },
+      "specifications": [
+        "Variante 11 L : seau, pompe 432 L/h d’air, filtre 400 µm, diffuseur, tuyau et robinet ; pas de chauffage pour ce kit.",
+        "Livré avec 2 kg de lombricompost et 100 mL de mélasse.",
+        "Dans le jeu : achat et utilisation dans Piloter → Irrigation & nutrition → Atelier TCO. Le visuel montre la cuve seule."
+      ]
+    },
+    {
+      "id": "29",
+      "name": "Ollas / Oyas Wepot",
+      "category": "Irrigation passive",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ollas-oyas-wepot-29",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "169",
+          "label": "1.5L",
+          "regularPriceCents": 1990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-144",
+          "label": "2.5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "integrationNote": "Format 1,5 L raccordé à l’arrosage diffus, avec une réserve supérieure au format 1 L. Aucun débit comparatif propre à la marque n’a été supposé. Autres formats non raccordés dans ce lot."
+    },
+    {
+      "id": "30",
+      "name": "Ollas / Oyas Lutton",
+      "category": "Irrigation passive",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ollas-oyas-lutton-30",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "175",
+          "label": "4L",
+          "regularPriceCents": 3600,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "31",
+      "name": "Root Pouch Boxer Line MARRON 250g/m2",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-marron-250g-m2-31",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2323",
+          "label": "3,8H",
+          "regularPriceCents": 280,
+          "promoPriceCents": 196,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1540",
+          "label": "56H",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1546",
+          "label": "246H",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1394",
+          "label": "378L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "32",
+      "name": "Pot Géotextile Gronest - Noir 350g/m2",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-gronest-noir-350g-m2-32",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "180",
+          "label": "4L",
+          "regularPriceCents": 360,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-151",
+          "label": "8L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-153",
+          "label": "15L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-154",
+          "label": "19L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-155",
+          "label": "25L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-160",
+          "label": "115L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-162",
+          "label": "170L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-163",
+          "label": "190L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-164",
+          "label": "225L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-165",
+          "label": "265L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-166",
+          "label": "300L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-169",
+          "label": "750L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-170",
+          "label": "950L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "34",
+      "name": "Gronest Transplanter Noir",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/gronest-transplanter-noir-34",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "227",
+          "label": "3L",
+          "regularPriceCents": 420,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-193",
+          "label": "5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-194",
+          "label": "8L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-196",
+          "label": "15L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-197",
+          "label": "19L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-198",
+          "label": "25L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "36",
+      "name": "Gronest Thin Black Propagation 1L",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/gronest-thin-black-propagation-1l-36",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4236",
+          "label": "X1",
+          "regularPriceCents": 79,
+          "promoPriceCents": 55,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2948",
+          "label": "X10",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2949",
+          "label": "X50",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2950",
+          "label": "X100",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2951",
+          "label": "X1000",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "39",
+      "name": "Root Pouch Boxer Line NOIR 260g/m2",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-noir-260g-m2-39",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2317",
+          "label": "3,8L",
+          "regularPriceCents": 280,
+          "promoPriceCents": 196,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-224",
+          "label": "8L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-225",
+          "label": "12L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2310",
+          "label": "946L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-233",
+          "label": "1900L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "40",
+      "name": "Root Pouch THIN BLACK PROPAGATION 90g/m2",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-thin-black-propagation-90g-m2-40",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2858",
+          "label": "0.45",
+          "regularPriceCents": 131,
+          "promoPriceCents": 91,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-716",
+          "label": "1L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "41",
+      "name": "Root Pouch DESIGNER LINE",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-designer-line-41",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "266",
+          "label": "Heather Grey",
+          "regularPriceCents": 590,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "43",
+      "name": "Robinet",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/robinet-43",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "273",
+          "label": "Format à vérifier",
+          "regularPriceCents": 690,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "44",
+      "name": "Vaporisateur",
+      "category": "Hors périmètre et usages non établis",
+      "scope": "outside",
+      "sourceUrl": "https://terralba.eu/shop/vapo-vaporisateur-44",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "274",
+          "label": "Format à vérifier",
+          "regularPriceCents": 290,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ],
+      "use": "Accessoire de vaporisation. Dit « Vaporisateur » sans usage de soin établi dans la fiche relevée.",
+      "integrationNote": "Aucune action de culture attribuée tant que l’usage exact n’est pas confirmé."
+    },
+    {
+      "id": "45",
+      "name": "Fûts PCR INFINITY Series®",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/futs-pcr-infinity-series-45",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2968",
+          "label": "60L",
+          "regularPriceCents": 7900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1961",
+          "label": "120L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1658",
+          "label": "220L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "46",
+      "name": "BACTERIES SOLUBLES : développement bactérien",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/bacteries-solubles-developpement-bacterien-46",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3502",
+          "label": "100g",
+          "regularPriceCents": 590,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2428",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2429",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-250",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-251",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-252",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "47",
+      "name": "LUZERNE ALFALFA pellets AB : innoculum, paillage",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/luzerne-alfalfa-pellets-ab-innoculum-paillage-47",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3505",
+          "label": "100g",
+          "regularPriceCents": 490,
+          "promoPriceCents": 417,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2431",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2432",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-256",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-257",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-258",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2385",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2386",
+          "label": "25kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "48",
+      "name": "PRELE SAUVAGE coupe feuilles : silice, défense, santé",
+      "category": "Prévention et entretien",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/prele-sauvage-coupe-feuilles-silice-defense-sante-48",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3514",
+          "label": "100g",
+          "regularPriceCents": 690,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ],
+      "integrationNote": "Ne pas assimiler le soin ou la prévention annoncés à une efficacité démontrée contre un ravageur en jeu."
+    },
+    {
+      "id": "49",
+      "name": "PRELE SAUVAGE Micronisée Aspersion : silice, défense",
+      "category": "Prévention et entretien",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/prele-sauvage-micronisee-aspersion-silice-defense-49",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3517",
+          "label": "100g",
+          "regularPriceCents": 790,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2443",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2444",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-267",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-268",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "integrationNote": "Ne pas assimiler le soin ou la prévention annoncés à une efficacité démontrée contre un ravageur en jeu."
+    },
+    {
+      "id": "52",
+      "name": "ORTIE COMMUNE coupe feuille : croissance, vitamines",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ortie-commune-coupe-feuille-croissance-vitamines-52",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "1637",
+          "label": "100g",
+          "regularPriceCents": 590,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1071",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1072",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-277",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-278",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "58",
+      "name": "ORTIE COMMUNE micronisée : croissance, vitamines, vitalité",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ortie-commune-micronisee-croissance-vitamines-vitalite-58",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2950",
+          "label": "100g",
+          "regularPriceCents": 700,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1952",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1953",
+          "label": "500G",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-282",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-283",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1950",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "59",
+      "name": "FEUILLES DE CONSOUDE séchées pellets : silice, oligo-éléments",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/feuilles-de-consoude-sechees-pellets-silice-oligo-elements-59",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3511",
+          "label": "100g",
+          "regularPriceCents": 790,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2437",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2438",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-287",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-288",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "63",
+      "name": "LEVURE DE BIERE : probiotique, apport nutritif, vie des sols...",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/levure-de-biere-probiotique-apport-nutritif-vie-des-sols-63",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2639",
+          "label": "100g",
+          "regularPriceCents": 890,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1701",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1702",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "64",
+      "name": "SPIRULINE BIO POUDRE NPK, minéraux, protéines",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/spiruline-bio-poudre-npk-mineraux-proteines-64",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "1542",
+          "label": "50g",
+          "regularPriceCents": 690,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-987",
+          "label": "100g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-988",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-989",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "66",
+      "name": "ZEOLITHE CHABASITE Micronisée 20µ",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/zeolithe-chabasite-micronisee-20-66",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2946",
+          "label": "100g",
+          "regularPriceCents": 490,
+          "promoPriceCents": 417,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1948",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1949",
+          "label": "500G",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-316",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-317",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2550",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2551",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2013",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "67",
+      "name": "Sulfate de Potassium K51",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/sulfate-de-potassium-k51-67",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3520",
+          "label": "100 g · variante officielle 3520",
+          "regularPriceCents": 389,
+          "promoPriceCents": 331,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2446",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2447",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-321",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-322",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-323",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2389",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2390",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "brand": "Terralba",
+      "use": "Corrige le manque de potassium : examine les bordures des feuilles anciennes.",
+      "specifications": [
+        "Étiquette : 51 % K₂O et 45 % SO₃, pas 51 % de potassium élémentaire.",
+        "Dans le jeu : action au pied, effet différé, risque sur substrat salé. Aucun bonus automatique en floraison."
+      ]
+    },
+    {
+      "id": "68",
+      "name": "Zéolithe Clinoptilolite Micronisée : Dépolluant Sol Puissant",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/zeolithe-clinoptilolite-micronisee-68",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2584",
+          "label": "100g",
+          "regularPriceCents": 390,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1692",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1693",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-327",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-328",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-329",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2391",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1954",
+          "label": "25Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "69",
+      "name": "Purin d'Ortie bio",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/purin-d-ortie-bio-69",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "375",
+          "label": "2L",
+          "regularPriceCents": 1990,
+          "promoPriceCents": 1692,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-331",
+          "label": "5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-332",
+          "label": "20L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "71",
+      "name": "Synergie : Consoude, Prêle, Fougère, Vinasse de betterave",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/synergie-consoude-prele-fougere-vinasse-de-betterave-71",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "382",
+          "label": "20L",
+          "regularPriceCents": 12990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "75",
+      "name": "Pack TCO Croissance",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/pack-tco-croissance-75",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "390",
+          "label": "100L",
+          "regularPriceCents": 3900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-347",
+          "label": "200L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-348",
+          "label": "400L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1934",
+          "label": "1000L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "76",
+      "name": "Pack TCO Floraison",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/pack-tco-floraison-76",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "393",
+          "label": "100L",
+          "regularPriceCents": 4900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-350",
+          "label": "200L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-351",
+          "label": "400L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2598",
+          "label": "1000L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "77",
+      "name": "Pack Enfant Les P'tites mains dans la Terre",
+      "category": "Packs de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/pack-enfant-les-p-tites-mains-dans-la-terre-77",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "396",
+          "label": "Format à vérifier",
+          "regularPriceCents": 2490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "78",
+      "name": "Root Pouch Boxer Line VERT FOREST 250g/m2",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-vert-forest-250g-m2-78",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2116",
+          "label": "8L",
+          "regularPriceCents": 340,
+          "promoPriceCents": 238,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1373",
+          "label": "3.8l",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1376",
+          "label": "16L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1379",
+          "label": "56L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1381",
+          "label": "246L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "81",
+      "name": "Pot Géotextile Gronest - Gris 350g/m2",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-gronest-gris-350g-m2-81",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "421",
+          "label": "4L",
+          "regularPriceCents": 360,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-379",
+          "label": "15L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-380",
+          "label": "19L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-386",
+          "label": "115L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-387",
+          "label": "150L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-388",
+          "label": "170L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-389",
+          "label": "190L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-390",
+          "label": "225L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-391",
+          "label": "265L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-392",
+          "label": "300L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-394",
+          "label": "550L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-395",
+          "label": "750L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-396",
+          "label": "950L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "82",
+      "name": "Gronest Transplanter Gris",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/gronest-transplanter-gris-82",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "444",
+          "label": "8L",
+          "regularPriceCents": 590,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-402",
+          "label": "15L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-403",
+          "label": "19L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-404",
+          "label": "25L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "159",
+      "name": "Nouveau Panier culture sol vivant universel : plantes et potagers",
+      "category": "Packs de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/nouveau-panier-culture-sol-vivant-universel-plantes-et-potagers-159",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2053",
+          "label": "5M2/50L",
+          "regularPriceCents": 4690,
+          "promoPriceCents": 4222,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1327",
+          "label": "10M2/100L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1328",
+          "label": "20M2/200L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1329",
+          "label": "50M2/500L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "280",
+      "name": "Fermenteur Kit Complet BLANC ou NOIR : filtre, robinet",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/fermenteur-kit-complet-blanc-ou-noir-filtre-robinet-280",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "1051",
+          "label": "20L",
+          "regularPriceCents": 3990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-691",
+          "label": "30L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-690",
+          "label": "60L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1656",
+          "label": "120L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "365",
+      "name": "Packs Superlivingsoil DEMETEARTH SYSTEM",
+      "category": "Packs de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/packs-superlivingsoil-demetearth-system-365",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4549",
+          "label": "50L",
+          "regularPriceCents": 5490,
+          "promoPriceCents": 4941,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3124",
+          "label": "100L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3125",
+          "label": "200L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3126",
+          "label": "400L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3127",
+          "label": "800L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "465",
+      "name": "Bacillus IT35 Amyloliquefaciens X5_Microorganismes",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/bacillus-it35-amyloliquefaciens-x5-microorganismes-465",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "1527",
+          "label": "1g",
+          "regularPriceCents": 590,
+          "promoPriceCents": 502,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-978",
+          "label": "5g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-979",
+          "label": "10g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-980",
+          "label": "20g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-981",
+          "label": "50g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-982",
+          "label": "100g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Inoculum bactérien documenté, distinct du Bacillus IT45 des microgranulés.",
+      "integrationNote": "En attente : vérifier le mécanisme et le contexte d’application propres à la souche."
+    },
+    {
+      "id": "702",
+      "name": "KITS pour Machine TCO : seaux blancs",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/kits-pour-machine-tco-seaux-blancs-702",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2543",
+          "label": "11L",
+          "regularPriceCents": 10900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1665",
+          "label": "20L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1666",
+          "label": "30L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "754",
+      "name": "Nettoyant Spray Organique",
+      "category": "Prévention et entretien",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/nettoyant-spray-organique-754",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2623",
+          "label": "Format à vérifier",
+          "regularPriceCents": 1780,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ],
+      "use": "Entretien du matériel. Ne s’applique pas comme un soin à la culture."
+    },
+    {
+      "id": "759",
+      "name": "HYDROLYSAT DE POISSON : acides aminés, protéines",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/hydrolysat-de-poisson-acides-amines-proteines-759",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2629",
+          "label": "100g",
+          "regularPriceCents": 490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1695",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1696",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1697",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1698",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1699",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "763",
+      "name": "COMPRESSEUR AIR HAILEA 2100l/H ACO-208",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ca208-compresseur-air-hailea-2100l-h-aco-208-763",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2641",
+          "label": "Format à vérifier",
+          "regularPriceCents": 3900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "764",
+      "name": "COMPRESSEUR AIR HAILEA 2700l/H ACO-308",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ca308-compresseur-air-hailea-2700l-h-aco-308-764",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2642",
+          "label": "Format à vérifier",
+          "regularPriceCents": 4900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "765",
+      "name": "COMPRESSEUR AIR HAILEA 14400l/H ACO-300A",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ca300a-compresseur-air-hailea-14400l-h-aco-300a-765",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2643",
+          "label": "Format à vérifier",
+          "regularPriceCents": 12990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "766",
+      "name": "COMPRESSEUR AIR HAILEA 6600l/H ACO-009",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ca009-compresseur-air-hailea-6600l-h-aco-009-766",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2644",
+          "label": "Format à vérifier",
+          "regularPriceCents": 11900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "767",
+      "name": "COMPRESSEUR AIR HAILEA 4200l/H ACO-328",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ca328-compresseur-air-hailea-4200l-h-aco-328-767",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2645",
+          "label": "Format à vérifier",
+          "regularPriceCents": 6900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "768",
+      "name": "COMPRESSEUR AIR PRO CH. AUSTEN 1800l/H ET30",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/caet30-compresseur-air-pro-ch-austen-1800l-h-et30-768",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2646",
+          "label": "Format à vérifier",
+          "regularPriceCents": 9900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "769",
+      "name": "Root Pouch GRIS 250g/m2",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-gris-250g-m2-769",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2647",
+          "label": "8L",
+          "regularPriceCents": 340,
+          "promoPriceCents": 238,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3064",
+          "label": "16L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "770",
+      "name": "Root Pouch GRIS poignées 250g/m2",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-gris-poignees-250g-m2-770",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2692",
+          "label": "12H",
+          "regularPriceCents": 490,
+          "promoPriceCents": 343,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "771",
+      "name": "Root Pouch Boxer Line BLEU NAVY 250g/m2",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-bleu-navy-250g-m2-771",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4722",
+          "label": "8L",
+          "regularPriceCents": 340,
+          "promoPriceCents": 238,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1749",
+          "label": "12L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1750",
+          "label": "12LH",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1757",
+          "label": "246LH",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "772",
+      "name": "Root Pouch Boxer line ROUGE 250g/m2",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-rouge-250g-m2-772",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4453",
+          "label": "16LP",
+          "regularPriceCents": 640,
+          "promoPriceCents": 448,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1775",
+          "label": "3,8H",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "776",
+      "name": "Root Pouch Boxer Line NOIR 260g/m2 poignées",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-noir-260g-m2-poignees-776",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2843",
+          "label": "16H",
+          "regularPriceCents": 640,
+          "promoPriceCents": 448,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1902",
+          "label": "56H",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1903",
+          "label": "246H",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "777",
+      "name": "Root Pouch THIN BLACK PROPAGATION",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/root-pouch-thin-black-propagation-777",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2853",
+          "label": "0,45x10",
+          "regularPriceCents": 990,
+          "promoPriceCents": 693,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1908",
+          "label": "0,45x50",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1907",
+          "label": "0,45x100",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1912",
+          "label": "0,45x250",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1913",
+          "label": "0,45x1000",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1906",
+          "label": "1L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1910",
+          "label": "1Lx10",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1911",
+          "label": "1Lx50",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "781",
+      "name": "COMPRESSEUR AIR PRO CH. AUSTEN 3600l/H ET60",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/caet60-compresseur-air-pro-ch-austen-3600l-h-et60-781",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2862",
+          "label": "Format à vérifier",
+          "regularPriceCents": 13990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "782",
+      "name": "COMPRESSEUR AIR PRO CH. AUSTEN 7200l/H ET120",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/caet120-compresseur-air-pro-ch-austen-7200l-h-et120-782",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2863",
+          "label": "Format à vérifier",
+          "regularPriceCents": 21900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "783",
+      "name": "COMPRESSEUR AIR PRO CH. AUSTEN 2400l/H ET40",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/caet40-compresseur-air-pro-ch-austen-2400l-h-et40-783",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2864",
+          "label": "Format à vérifier",
+          "regularPriceCents": 11900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "784",
+      "name": "COMPRESSEUR AIR PRO CH. AUSTEN 3000l/H ET50",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/caet50-compresseur-air-pro-ch-austen-3000l-h-et50-784",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2865",
+          "label": "Format à vérifier",
+          "regularPriceCents": 13400,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "785",
+      "name": "COMPRESSEUR AIR PRO CH. AUSTEN ET200",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/caet200-compresseur-air-pro-ch-austen-et200-785",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2866",
+          "label": "Format à vérifier",
+          "regularPriceCents": 35990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "786",
+      "name": "SEAU + COUVERCLE NOIR",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/seau-couvercle-noir-786",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4472",
+          "label": "33L",
+          "regularPriceCents": 1490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3049",
+          "label": "2.5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3050",
+          "label": "10L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3078",
+          "label": "20L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "787",
+      "name": "SEAU + COUVERCLE BLANC + avec anse",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/seau-couvercle-blanc-avec-anse-787",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2961",
+          "label": "2.6L",
+          "regularPriceCents": 490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1958",
+          "label": "3.8L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1959",
+          "label": "7.4L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1918",
+          "label": "10.8L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1919",
+          "label": "20L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1920",
+          "label": "30L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "788",
+      "name": "FORMATION PRO MANUEL TCO GRANDES CULTURES",
+      "category": "Hors périmètre et usages non établis",
+      "scope": "outside",
+      "sourceUrl": "https://terralba.eu/shop/fgc-formation-pro-manuel-tco-grandes-cultures-788",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2874",
+          "label": "Format à vérifier",
+          "regularPriceCents": 4900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "789",
+      "name": "FORMATION MANUEL SUR LES TCO TERRAINS SPORTIFS",
+      "category": "Hors périmètre et usages non établis",
+      "scope": "outside",
+      "sourceUrl": "https://terralba.eu/shop/ftco-formation-manuel-sur-les-tco-terrains-sportifs-789",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2875",
+          "label": "Format à vérifier",
+          "regularPriceCents": 4900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "819",
+      "name": "KITS pour Machines TCO fûts noirs",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/kits-pour-machines-tco-futs-noirs-819",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2909",
+          "label": "60L",
+          "regularPriceCents": 22900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1927",
+          "label": "120L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1928",
+          "label": "220L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "835",
+      "name": "DIFFUSEUR AIR HAILEA AIR STONE",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/diffuseur-air-hailea-air-stone-835",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2937",
+          "label": "100x10",
+          "regularPriceCents": 790,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1940",
+          "label": "150x18",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "integrationNote": "Diffuseur 100 × 10 mm de rechange pour la cuve TCO de 11 L. Le format 150 mm n’est pas raccordé ici."
+    },
+    {
+      "id": "836",
+      "name": "DIFFUSEUR AIR RENFORCE HAILEA AIR STONE",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/diffuseur-air-renforce-hailea-air-stone-836",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4468",
+          "label": "100x10",
+          "regularPriceCents": 890,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1942",
+          "label": "150x18",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1943",
+          "label": "200x27",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "837",
+      "name": "Tuyau 6x8mm 2M pour compresseur et diffuseur Hailea",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/tuyau-tuyau-6x8mm-2m-pour-compresseur-et-diffuseur-hailea-837",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2942",
+          "label": "2 m · 6 × 8 mm",
+          "regularPriceCents": 490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ],
+      "integrationNote": "Tube 6 × 8 mm, 2 m. Non compatible directement avec le kit 11 L à sorties et raccords de 4 mm ; à raccorder à un système compatible."
+    },
+    {
+      "id": "840",
+      "name": "POMPE AIR 432l/H ACO-9602",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/pompe-air-432l-h-aco-9602-840",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2956",
+          "label": "Unité, ACO-9602 · 432 L/h",
+          "regularPriceCents": 2290,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ],
+      "brand": "Hailea",
+      "model": "ACO-9602",
+      "use": "Pompe pour l’aération de préparation ; ne ventile pas le bâtiment.",
+      "checkedArtwork": {
+        "src": "/placard/terralba/hailea-aco-9602.webp",
+        "alt": "Pompe d’aération Hailea ACO-9602, corps gris, molette verte et deux raccords."
+      },
+      "integrationNote": "Pompe de rechange pour la cuve TCO de 11 L. Répare la panne d’aération simulée, sans modifier le débit nominal."
+    },
+    {
+      "id": "842",
+      "name": "Thermo-plongeur Chauffe-eau HAILEA",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/thermo-plongeur-chauffe-eau-hailea-842",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2959",
+          "label": "100W",
+          "regularPriceCents": 2190,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1956",
+          "label": "300W",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "846",
+      "name": "GUANO DE VERS DE FARINE 400µ : croissance et floraison",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/guano-de-vers-de-farine-400-croissance-et-floraison-846",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2969",
+          "label": "100g",
+          "regularPriceCents": 690,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1963",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1969",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1964",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1965",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1966",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1967",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1968",
+          "label": "25Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "851",
+      "name": "KITS PRO pour Machines TCO",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/kits-pro-pour-machines-tco-851",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3463",
+          "label": "30L",
+          "regularPriceCents": 18900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1980",
+          "label": "60L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1981",
+          "label": "120L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1982",
+          "label": "220L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "853",
+      "name": "Filtres pour TCO 400µ",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/filtres-pour-tco-400-853",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "2998",
+          "label": "10X23CM",
+          "regularPriceCents": 990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-1988",
+          "label": "10X38CM",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1989",
+          "label": "18X42CM",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-1990",
+          "label": "18X82CM",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "integrationNote": "Filtre 400 µm de rechange pour la cuve TCO. Les autres longueurs restent à raccorder."
+    },
+    {
+      "id": "855",
+      "name": "MATERIEL TCO pour cuve 1000L",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/materiel-tco-pour-cuve-1000l-855",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3022",
+          "label": "6600L/H",
+          "regularPriceCents": 28900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2011",
+          "label": "7200L/H",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2012",
+          "label": "14400L/H",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "931",
+      "name": "Packs germination : DEMETEARTH SYSTEM",
+      "category": "Packs de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/packs-germination-demetearth-system-931",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3424",
+          "label": "4 Graines",
+          "regularPriceCents": 1290,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2383",
+          "label": "8 Graines",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2384",
+          "label": "16 Graines",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "942",
+      "name": "MACHINE COMPLETE TCO PRO avec pack TCO : Demetearth System 30-60-120L",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/machine-complete-tco-pro-avec-pack-tco-demetearth-system-30-60-120l-942",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3460",
+          "label": "60L",
+          "regularPriceCents": 43990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2409",
+          "label": "120L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Outillage de préparation, sans effet à l’achat. Diffère du kit 11 L.",
+      "specifications": [
+        "Variante 60 L : présentation contradictoire du kit (notamment 80/200 L pour les ingrédients et longueur du tuyau). Pas de fabrication ni de stock attaché tant que ces éléments ne sont pas confirmés."
+      ]
+    },
+    {
+      "id": "965",
+      "name": "MIX TCO AACT : Demetearth",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/mix-tco-aact-demetearth-965",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3485",
+          "label": "80L",
+          "regularPriceCents": 4990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2413",
+          "label": "200L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2414",
+          "label": "400L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "968",
+      "name": "Filtres pour TCO 200µ",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/filtres-pour-tco-200-968",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3490",
+          "label": "10X23CM",
+          "regularPriceCents": 1190,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2416",
+          "label": "10X38CM",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2417",
+          "label": "18X42CM",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2418",
+          "label": "18X82CM",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "991",
+      "name": "Exclue : TERREAU HORTICOLE enrichi TCO à 1/10e, in & out",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/https-terralba-eu-shop-terreau-horticole-991",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4329",
+          "label": "10Kg / 25L",
+          "regularPriceCents": 1290,
+          "promoPriceCents": null,
+          "priceBasis": "selected",
+          "integrationNote": "Sac de 25 L disponible à l’atelier Mélanges de substrat."
+        },
+        {
+          "id": "option-2594",
+          "label": "20Kg / 50L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2592",
+          "label": "40Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2593",
+          "label": "80Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Base des recettes de substrat, seule ou mélangée à la vermiculite. Aucun effet biologique du TCO contenu dans le terreau n’est présumé.",
+      "integrationNote": "Sac de 25 L disponible à l’atelier Mélanges de substrat."
+    },
+    {
+      "id": "992",
+      "name": "Pot Géotextile Gronest - Noir 350g/m2 X10",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-gronest-noir-992",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3827",
+          "label": "10X4L",
+          "regularPriceCents": 3240,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2631",
+          "label": "10X8L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2633",
+          "label": "10X15L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2634",
+          "label": "10X19L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2640",
+          "label": "10X115L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2642",
+          "label": "10X170L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2643",
+          "label": "10X190L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2644",
+          "label": "10X225L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2645",
+          "label": "10X265L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2646",
+          "label": "10X300L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2648",
+          "label": "10X550L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2649",
+          "label": "10X750L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2650",
+          "label": "10X950L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "997",
+      "name": "Kit Semis : terreau horticole TCO + lombricompost + perlite et vermiculite + mélasse",
+      "category": "Packs de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/kit-semis-terreau-horticole-tco-lombricompost-perlite-et-vermiculite-melasse-997",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3633",
+          "label": "Format à vérifier",
+          "regularPriceCents": 1990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "1046",
+      "name": "Gronest Transplanter Noir X5",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/gronest-transplanter-noir-x5-1046",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3712",
+          "label": "5X5L",
+          "regularPriceCents": 2090,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2563",
+          "label": "5X8L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2565",
+          "label": "5X15L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2566",
+          "label": "5X19L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2567",
+          "label": "5X25L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1061",
+      "name": "EXTRAIT CONCENTRE ORTIE 1000ML",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/extrait-concentre-ortie-1000ml-1061",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3754",
+          "label": "Format à vérifier",
+          "regularPriceCents": 1190,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "1081",
+      "name": "Cendres de Coques de Ricin - floraison NPK 0,1/18,6/16,5",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/cendres-de-coques-de-ricin-floraison-npk-0-1-18-6-16-5-1081",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3798",
+          "label": "250g",
+          "regularPriceCents": 590,
+          "promoPriceCents": 413,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2606",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2607",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2608",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2609",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2610",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2865",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1082",
+      "name": "Tourteau de KARANJA - croissance NPK 4,4/5,2/2",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/tourteau-de-karanja-croissance-npk-4-4-5-2-2-1082",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3805",
+          "label": "500g",
+          "regularPriceCents": 790,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2613",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2614",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2615",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2616",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2617",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1086",
+      "name": "Pot Géotextile Gronest - Gris 350g/m2 X10",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-gronest-gris-350g-m2-x10-1086",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3848",
+          "label": "10X4L",
+          "regularPriceCents": 3240,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2661",
+          "label": "10X115L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2662",
+          "label": "10X150L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2663",
+          "label": "10X170L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2664",
+          "label": "10X190L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2665",
+          "label": "10X225L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2666",
+          "label": "10X265L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2667",
+          "label": "10X300L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2669",
+          "label": "10X550L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2670",
+          "label": "10X750L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2671",
+          "label": "10X950L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1090",
+      "name": "Pot Géotextile Transplanter Gronest - Gris X10",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-transplanter-gronest-gris-x10-1090",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3953",
+          "label": "10X8L",
+          "regularPriceCents": 4680,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2758",
+          "label": "10X15L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2759",
+          "label": "10X19L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2760",
+          "label": "10X25L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1091",
+      "name": "Pot Géotextile Transplanter Gronest - Noir X10",
+      "category": "Pots et contenants de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-transplanter-gronest-noir-x10-1091",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "3976",
+          "label": "10X5L",
+          "regularPriceCents": 4680,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2780",
+          "label": "10X8L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2782",
+          "label": "10X15L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2783",
+          "label": "10X19L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2784",
+          "label": "10X25L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1103",
+      "name": "FLEURS Indoor Supersoil Orange Bud 2025",
+      "category": "Hors périmètre et usages non établis",
+      "scope": "outside",
+      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1103",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4056",
+          "label": "5g",
+          "regularPriceCents": 2900,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2854",
+          "label": "10g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3138",
+          "label": "100g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1118",
+      "name": "Panier Culture Intérieur + Terreau TERRALBA + Pots Gronest ou Root Pouch",
+      "category": "Packs de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/panier-culture-interieur-terreau-terralba-pots-gronest-ou-root-pouch-1118",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4183",
+          "label": "50L/4 Pots 11L",
+          "regularPriceCents": 7990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2921",
+          "label": "100L/8 Pots 11L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1122",
+      "name": "Endomycorhizes RHIZOPHAGUS IRREGULARIS, semis, croissance",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/endomycorhizes-rhizophagus-irregularis-semis-croissance-1122",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4102",
+          "label": "1g",
+          "regularPriceCents": 690,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2886",
+          "label": "5g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2887",
+          "label": "10g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2888",
+          "label": "20g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2889",
+          "label": "50g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Inoculum mycorhizien destiné à la zone racinaire au départ.",
+      "integrationNote": "En attente : colonisation conditionnelle, pas un traitement de rattrapage ni un ingrédient qui s’établit par défaut en TCO."
+    },
+    {
+      "id": "1123",
+      "name": "Levures Saccharomyces Cerevisiae, structure du sol, décomposeur",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/levures-saccharomyces-cerevisiae-structure-du-sol-decomposeur-1123",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4112",
+          "label": "100g",
+          "regularPriceCents": 1290,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2896",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2897",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2898",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2899",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2900",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1194",
+      "name": "TERREAU HORTICOLE enrichi TCO 1/10e + bacillus + endomychorizes",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/https-terralba-eu-shop-terreau-horticole-1194",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4289",
+          "label": "20Kg / 50L",
+          "regularPriceCents": 2490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2986",
+          "label": "100Kg / 250L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-2987",
+          "label": "200Kg / 500L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1216",
+      "name": "Ollas / Oyas bouteille, idéal potager - TERRALBA",
+      "category": "Irrigation passive",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ollas-oyas-bouteille-ideal-potager-terralba-1216",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4322",
+          "label": "1L",
+          "regularPriceCents": 1890,
+          "promoPriceCents": 1323,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-2996",
+          "label": "2L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3005",
+          "label": "4x1L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3006",
+          "label": "4x2L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3008",
+          "label": "8x1L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3009",
+          "label": "8x2L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1222",
+      "name": "Ollas / Oyas Triangle, idéal pots - TERRALBA",
+      "category": "Irrigation passive",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/ollas-oyas-triangle-ideal-pots-terralba-1222",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4335",
+          "label": "1.5L",
+          "regularPriceCents": 1990,
+          "promoPriceCents": 1393,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3004",
+          "label": "3L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3002",
+          "label": "5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3011",
+          "label": "4x1.5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3012",
+          "label": "4x3L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3013",
+          "label": "4x5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3014",
+          "label": "8x1.5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3015",
+          "label": "8x3L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3016",
+          "label": "8x5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "integrationNote": "Format 1,5 L raccordé à l’arrosage diffus, avec une réserve supérieure au format 1 L. Aucun débit comparatif propre à la marque n’a été supposé. Autres formats non raccordés dans ce lot."
+    },
+    {
+      "id": "1224",
+      "name": "Spray organique eMC Citrus 1000ml nettoyage ustensiles",
+      "category": "Prévention et entretien",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/spray-organique-emc-citrus-1000ml-nettoyage-ustensiles-1224",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4353",
+          "label": "1L",
+          "regularPriceCents": 1780,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ],
+      "use": "Entretien du matériel. Ne s’applique pas comme un soin à la culture."
+    },
+    {
+      "id": "1232",
+      "name": "ACCESSOIRES pour diffuseur air 100x18mm",
+      "category": "Atelier TCO et pièces",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/accessoires-pour-diffuseur-air-1232",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4367",
+          "label": "Format à vérifier",
+          "regularPriceCents": 390,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        }
+      ]
+    },
+    {
+      "id": "1274",
+      "name": "Anciens paniers cultures sol vivant universel : avec batguano flo",
+      "category": "Packs de culture",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/anciens-paniers-cultures-sol-vivant-universel-avec-batguano-flo-1274",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4583",
+          "label": "200L",
+          "regularPriceCents": 11600,
+          "promoPriceCents": 10440,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3051",
+          "label": "5M2/50L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3052",
+          "label": "10M2/100L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1282",
+      "name": "FLEURS AB sol vivant Indica A6 2025 EXT",
+      "category": "Hors périmètre et usages non établis",
+      "scope": "outside",
+      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1282",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4437",
+          "label": "5g",
+          "regularPriceCents": 2490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3056",
+          "label": "10g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3060",
+          "label": "100g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1283",
+      "name": "FLEURS AB sol vivant 2025 Haze IBL7 GREEN HOUSE",
+      "category": "Hors périmètre et usages non établis",
+      "scope": "outside",
+      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1283",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4439",
+          "label": "5g",
+          "regularPriceCents": 2990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3058",
+          "label": "10g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1307",
+      "name": "Extraits Solubles d'Acides Humiques et Fulviques",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/extraits-solubles-d-acides-humiques-et-fulviques-1307",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4490",
+          "label": "100g",
+          "regularPriceCents": 990,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3080",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3081",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3082",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3088",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3090",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3089",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1308",
+      "name": "Concentré protéique de Luzerne Bio",
+      "category": "Nutrition et corrections",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/concentre-proteique-de-luzerne-bio-1308",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4494",
+          "label": "100g",
+          "regularPriceCents": 690,
+          "promoPriceCents": 587,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3092",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3093",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3094",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3095",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3096",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3098",
+          "label": "25Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1309",
+      "name": "Malte d'Orge Bio en grains",
+      "category": "Vie du sol et préparations",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/malte-d-orge-bio-en-grains-1309",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4504",
+          "label": "500g",
+          "regularPriceCents": 990,
+          "promoPriceCents": 891,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3102",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3106",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3103",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3104",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3128",
+          "label": "25Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1310",
+      "name": "Zéolithe de Chabasite + Biochar Micronisé",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/zeolithe-de-chabasite-biochar-micronise-1310",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4510",
+          "label": "500g",
+          "regularPriceCents": 990,
+          "promoPriceCents": 842,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3108",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3109",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3110",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3111",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3194",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1324",
+      "name": "OXYBOOST : Nettoyage et Oxygénation",
+      "category": "Prévention et entretien",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/oxyboost-nettoyage-et-oxygenation-1324",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4535",
+          "label": "1L",
+          "regularPriceCents": 1690,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3120",
+          "label": "5L",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Entretien du matériel. Ne s’applique pas comme un soin à la culture."
+    },
+    {
+      "id": "1373",
+      "name": "AZOMITE EN GRANULES : Aération du sol, Oligo-éléments X77",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/azomite-en-granules-aeration-du-sol-oligo-elements-x77-1373",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4626",
+          "label": "100g",
+          "regularPriceCents": 390,
+          "promoPriceCents": 273,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3169",
+          "label": "250g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3170",
+          "label": "500g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3171",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3172",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3173",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3174",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1402",
+      "name": "Zéolithe Chabasite 2-5mm : Dépolluant Sol Naturel & Rétention d'Eau",
+      "category": "Substrats et amendements",
+      "scope": "game",
+      "sourceUrl": "https://terralba.eu/shop/zeolithe-chabasite-07-2mm-1402",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4699",
+          "label": "500g",
+          "regularPriceCents": 690,
+          "promoPriceCents": 587,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3218",
+          "label": "1Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3219",
+          "label": "2Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3220",
+          "label": "5Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3221",
+          "label": "10Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3222",
+          "label": "20Kg",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ],
+      "use": "Fraction minérale pour préparer le substrat. La taille des grains peut influer sur ses propriétés.",
+      "integrationNote": "En attente : retenir l’eau ou certains ions dans le milieu, sans correction immédiate de carence."
+    },
+    {
+      "id": "1422",
+      "name": "FLEURS Black Berzerker by Original Growing - Indoor",
+      "category": "Hors périmètre et usages non établis",
+      "scope": "outside",
+      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1422",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4770",
+          "label": "5g",
+          "regularPriceCents": 3450,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3272",
+          "label": "10g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3273",
+          "label": "100g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1424",
+      "name": "FLEURS Captain Crunch by Original Growing - Indoor",
+      "category": "Hors périmètre et usages non établis",
+      "scope": "outside",
+      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1424",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4776",
+          "label": "5g",
+          "regularPriceCents": 3450,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3278",
+          "label": "10g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        },
+        {
+          "id": "option-3279",
+          "label": "100g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1425",
+      "name": "FLEURS Skunk Works by l'Herbe Enchantée - Outdoor",
+      "category": "Hors périmètre et usages non établis",
+      "scope": "outside",
+      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1425",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4779",
+          "label": "5g",
+          "regularPriceCents": 2490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3281",
+          "label": "10g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    },
+    {
+      "id": "1426",
+      "name": "FLEURS Zombie Kush by l'Herbe Enchantée - Outdoor",
+      "category": "Hors périmètre et usages non établis",
+      "scope": "outside",
+      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1426",
+      "sourceDate": "2026-12-08",
+      "variants": [
+        {
+          "id": "4782",
+          "label": "5g",
+          "regularPriceCents": 2490,
+          "promoPriceCents": null,
+          "priceBasis": "selected"
+        },
+        {
+          "id": "option-3284",
+          "label": "10g",
+          "regularPriceCents": null,
+          "priceBasis": null
+        }
+      ]
+    }
+  ]
+}

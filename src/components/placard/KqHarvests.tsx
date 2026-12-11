@@ -9,6 +9,7 @@ import { startArenaVisiblePolling } from "@/lib/arena-visible-polling";
 import { getKqStorageRefreshDelay } from "@/lib/kanab-quest-storage-refresh";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { KqHarvestStorage } from "./KqHarvestStorage";
+import { getKqDryingBalance } from "@/lib/kq-postharvest-balance";
 import { KqLotSummary } from "./KqLotSummary";
 import { KqAllocationBar } from "./KqVisuals";
 import { KqChapterHeading } from "./KqChapterHeading";
@@ -114,6 +115,16 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
     void polling.current?.refresh();
   }
   function harvestCard(row: KqHarvestRow) {
+    const queuedLot = storage?.dryingTransfers?.find(lot => lot.flowerId === row.id);
+    if (storage && queuedLot && !row.lot) {
+      const balance = getKqDryingBalance(queuedLot, Date.parse(storage.serverNow), storage.capacity.freeUnits);
+      return <KqLotSummary source={{ kind: "harvest", row }} selected={row.id === targetFlowerId} artwork={<Sprout size={24} />}
+      journey={{
+        state: balance.label,
+        notice: <p data-harvest-next-step><strong>{balance.quantity}</strong> · {balance.detail}</p>,
+        primary: onOpenDrying ? <div className={styles.actions}><button type="button" className={styles.primary} onClick={() => onOpenDrying(row.id)}>Voir le lot au Séchoir <ArrowRight size={16} aria-hidden="true" /></button></div> : undefined,
+      }} />;
+    }
     const { primary: mainAction, alternatives, reason, deadline, state } = getKqHarvestJourney(row, storage?.serverNow);
     function control(action: NonNullable<typeof mainAction>, primary = false) {
       const label = action.label;

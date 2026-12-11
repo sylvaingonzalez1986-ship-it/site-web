@@ -356,15 +356,15 @@ describe("Kanab Quest player page access", () => {
       ts.isIfStatement(node) && node.expression.getText(gameClientAst) === "isPlayerMode");
     expect(playerHarvest.getText(gameClientAst)).toContain("Au jury, seule la Fleur d’Arène est consommée. Ta récolte reste disponible pour la vente après le verdict.");
     expect(playerHarvest.getText(gameClientAst)).toContain("{harvestMoment}");
-    expect(completed.getText(gameClientAst)).toContain("onContinue={isPlayerMode ? () => openStorage(state.campaign ? undefined : persistedFlowerId ?? initialFlowerId) : undefined}");
+    expect(completed.getText(gameClientAst)).toContain("onContinue={isPlayerMode ? state.campaign ? showCampaignLots : () => transferPending ? onOpenDrying?.(savedHarvest?.id ?? harvestFlowerId) : openStorage(harvestFlowerId) : undefined}");
     const openStorage = findAstNode(gameClientAst, (node): node is ts.VariableDeclaration =>
       ts.isVariableDeclaration(node) && node.name.getText(gameClientAst) === "openStorage");
     expect(openStorage.getText(gameClientAst)).toContain("onOpenStorage(flowerId)");
     expect(openStorage.getText(gameClientAst)).toContain("/arene/placard?view=workshop&section=storage");
     const harvestMoment = readFileSync(join(process.cwd(), "src/components/placard/KqHarvestMoment.tsx"), "utf8");
-    expect(harvestMoment).toContain('alive && onContinue ? <button');
+    expect(harvestMoment).toContain('alive && onContinue &&');
     expect(harvestMoment).toContain('onClick={onContinue}');
-    expect(harvestMoment).toContain("Ranger ma récolte");
+    expect(harvestMoment).toContain("postHarvest.action");
     expect(playerShellJsxProp("KanabQuestDicePrototype", "onOpenStorage")).toBe('flowerId => openView("workshop", { warehouseSection: "storage", flowerId, from: view, fromFlowerId: flowerId })');
   });
 

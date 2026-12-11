@@ -1,8 +1,8 @@
-export type KqClientRunSelection = { zoneId?: string; runId?: string; campaign?: boolean };
+export type KqClientRunSelection = { zoneId?: string; runId?: string; campaign?: boolean; focusCare?: boolean };
 type SelectableRun = {
   runId: string;
   zoneId?: string | null;
-  state: { warehouse?: object; campaign?: { leaderRunId: string; members: Array<{ runId: string; zoneId: string }> } };
+  state: { bedReleasedForDrying?: true; warehouse?: object; campaign?: { leaderRunId: string; members: Array<{ runId: string; zoneId: string }> } };
 };
 
 export function getKqClientRunZoneId(run: SelectableRun): string | undefined {
@@ -26,7 +26,7 @@ export function selectKqClientRun<T extends SelectableRun>(
       ?? runs.find(item => item.state.campaign?.members.some(member => member.runId === selection.runId)) ?? null;
     return run && inZone(run) ? leader(run) : null;
   }
-  if (selection.zoneId) return leader(runs.find(inZone) ?? null);
+  if (selection.zoneId) return leader(runs.find(run => !run.state.bedReleasedForDrying && inZone(run)) ?? null);
   const campaign = runs.find(run => run.state.campaign);
   if (campaign) return leader(campaign);
   if (selection.campaign) return null;

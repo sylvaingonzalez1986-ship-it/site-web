@@ -1,3 +1,4 @@
+import { getKqTerralbaEffect } from "@/lib/kq-terralba-effects";
 import { getKqCareProduct, KQ_CARE_PRODUCTS } from "@/lib/kanab-quest-care";
 import { getKqWarehouseInputPack, type KqWarehouseInputCode, type KqWarehousePreparations } from "@/lib/kanab-quest-warehouse-preparations";
 import type { KqWarehouseCareSnapshot, KqWarehouseNutritionCode } from "@/lib/kanab-quest-warehouse-care";
@@ -11,6 +12,7 @@ export const nutritionProducts = {
 const nutritionCodes = Object.keys(nutritionProducts) as KqWarehouseNutritionCode[];
 const secondary = {
   "CARE-COMPOST-TEA": ["Substrats", "jug", "Application directe au substrat", "Racines fragilisées"],
+  "CARE-TERRALBA-LC1": ["Substrats", "bag", "Incorporation au substrat", "Soutien nutritif lent"],
   "CARE-VERMICOMPOST": ["Substrats", "bag", "Incorporation au substrat", "Trouble nutritif identifié"],
   "CARE-ORGANIC-FEED": ["Nourrir", "jug", "Apport racinaire manuel", "Trouble nutritif identifié"],
   "CARE-SEAWEED": ["Corriger", "bottle", "Application foliaire", "Culture stressée"],
@@ -20,7 +22,7 @@ const secondary = {
   "CARE-BLUE-TRAPS": ["Protéger", "box", "Pose sur le secteur", "Foyer de thrips"],
 } as const;
 
-const releaseTargets: Record<string, string> = { aphids: "Pucerons", mites: "Tétranyques", thrips: "Thrips" };
+const releaseTargets: Record<string, string> = { sciarides: "Larves de sciarides", aphids: "Pucerons", mites: "Tétranyques", thrips: "Thrips" };
 
 export function getWarehouseCareShelfProducts(state: KqWarehouseCareSnapshot, stock?: KqWarehousePreparations | null): StockArticle[] {
   const nutrition = nutritionCodes.map((code, index): StockArticle => {
@@ -40,7 +42,8 @@ export function getWarehouseCareShelfProducts(state: KqWarehouseCareSnapshot, st
     const legacy = "legacyPassQuantity" in item ? item.legacyPassQuantity ?? 0 : 0;
     const code = item.code as KqWarehouseInputCode;
     const suppliedZone = stock?.runs.some(run => (run.available?.[code] ?? run.reserved[code] ?? 0) > 0) ?? false;
-    const definition = secondary[product.code as keyof typeof secondary];
+    const terralba = getKqTerralbaEffect(product.code);
+    const definition = terralba ? [terralba.method === "Incorporation au substrat" ? "Substrats" : "Corriger", "bag", terralba.method, terralba.hint] as const : secondary[product.code as keyof typeof secondary];
     const [family, shape, method, problem] = definition ?? ["Protéger", undefined, "Lâcher local d’auxiliaires",
       product.targets.map(target => releaseTargets[target]).filter(Boolean).join(" · ") || "Foyer compatible"] as const;
     const unit = product.kind === "pbi" ? "lâcher" : "unité";

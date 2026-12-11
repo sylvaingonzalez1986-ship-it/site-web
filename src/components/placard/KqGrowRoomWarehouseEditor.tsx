@@ -30,6 +30,8 @@ type Gesture = { id: number; floor: RoomPoint; screen: RoomPoint; moved: boolean
   ({ kind: "draw"; zoneKind: ZoneKind } | { kind: "move" | "resize"; origin: Rectangle & { id: string } });
 export type KqGrowRoomWarehouseEditor = {
   careScene?: KqCareScene;
+  tcoPosition?: RoomPoint;
+  onOpenTco?: () => void;
   selectedId: string | null;
   drawingKind?: ZoneKind | null;
   placementCode?: string;
@@ -41,6 +43,7 @@ export type KqGrowRoomWarehouseEditor = {
   onTargetZone?: (id: string) => boolean;
   locked: boolean;
   managing?: boolean;
+  singleTap?: boolean;
   lockedZoneIds?: readonly string[];
   selectedPartitionId?: string | null;
   placingBuddie?: boolean;
@@ -115,7 +118,7 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
   >(null);
   const [notice, setNotice] = useState("");
   const gesture = useRef<Gesture | null>(null);
-  const zones = [...plan.zones, ...(plan.serviceZones ?? [])];
+  const zones = [...plan.zones, ...(plan.postHarvestLayout === 1 ? [] : plan.serviceZones ?? [])];
   const selected = zones.find(zone => zone.id === editor?.selectedId);
   const managing = !!editor && editor.managing !== false;
   const disabled = !managing || editor.locked || !!editor.placingBuddie;

@@ -9,6 +9,8 @@ import { KqTerpeneArticleCard } from './KqTerpeneCards';
 import { KqPrintedArt } from './KqPrintedArt';
 import { cannabisArticleReferences } from '@/lib/kanab-quest-cannabis-citations';
 import { FORMATION_PRACTICE } from '@/lib/kanab-quest-formation-practice';
+import { KQ_SUBSTRATE_COURSE_ID } from "@/lib/kq-substrate-course";
+import { KqSubstrateCutaway } from "./KqSubstrateCutaway";
 import { KqFormationPractice } from './KqFormationPractice';
 
 export type KqCannabisArticleProps = {
@@ -68,7 +70,8 @@ export function KqCannabisArticle({ article, sources, relatedArticles, topic, on
     {related.length ? <li><a href={`#${sectionId("related")}`}>Articles connexes</a></li> : null}
     <li><a href={`#${sectionId("references")}`}>Références</a></li>
   </ol></nav>;
-  const diagram = article.diagram;
+  const hasCutaway = article.id === KQ_SUBSTRATE_COURSE_ID;
+  const diagram = hasCutaway ? undefined : article.diagram;
   const diagramAfter = diagram?.afterSectionId || article.sections[0]?.id;
   const diagramFigure = diagram ? <figure className={styles.diagram} data-reference-diagram={diagram.kind} aria-labelledby={sectionId('diagram-title')}>
     <figcaption id={sectionId('diagram-title')}><strong>{diagram.title}</strong></figcaption>
@@ -102,6 +105,7 @@ export function KqCannabisArticle({ article, sources, relatedArticles, topic, on
             {article.facts?.length ? <dl>{article.facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl> : null}
           </aside> : null}
         </div>
+        {hasCutaway ? <KqSubstrateCutaway/> : null}
         {article.id.startsWith('record-terpene-') ? <details className={styles.aromaCard}><summary>Carte d’arômes</summary><KqTerpeneArticleCard id={article.id.slice(15)} onRead={onOpenArticle}/></details> : null}
         {article.sections.map(section => <Fragment key={section.id}><section id={sectionId(section.id)} className={styles.section} aria-labelledby={sectionId(`${section.id}-title`)}>
           {section.anchorIds?.map(id => <span key={id} id={sectionId(id)} className={styles.legacyAnchor} data-reference-anchor aria-hidden="true"/>)}

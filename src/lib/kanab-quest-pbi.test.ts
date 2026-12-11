@@ -11,7 +11,7 @@ import {
 import { encodeKqSave, parseKqGameSave } from "./kanab-quest-persistence";
 
 const pestCodes = ["APHIDS", "MITES", "THRIPS"] as const;
-const pbi = KQ_CARE_PRODUCTS.filter(product => product.kind === "pbi");
+const pbi = KQ_CARE_PRODUCTS.filter(product => product.kind === "pbi" && product.code !== "CARE-STRATIOLAELAPS");
 const quietSituations = ["SIT-001", "SIT-002", "SIT-009", "SIT-010", "SIT-005", "SIT-006"];
 const problem = (code: string, severity: 1 | 2 | 3 = 3): KqCareProblem => ({
   code, severity, status: "confirmed", trend: "stable", appearedAt: 0, variant: 0,

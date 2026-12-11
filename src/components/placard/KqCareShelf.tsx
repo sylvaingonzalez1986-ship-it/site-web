@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref, type RefObject } from "react";
+import Image from "next/image";
+import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, FlaskConical, Layers3, Leaf, ShieldCheck } from "lucide-react";
 import { carePackaging, mountCareShelfScene } from "./KqCareShelfScene";
@@ -57,7 +59,13 @@ function ProductSilhouette({ product }: { product: KqCareShelfProduct }) {
   </span>;
 }
 
+function ProductArtwork({ src }: { src: string }) {
+  // The product name sits next to every occurrence; do not announce it twice.
+  return <Image src={src} alt="" width={80} height={80} className={styles.productArtwork} draggable={false} />;
+}
+
 export function KqCareProductThumbnail({ product, artRef }: { product: KqCareShelfProduct; artRef: RefObject<KqCareShelfArt | null> }) {
+  const artwork = getKqCareProductArtwork(product.id);
   const image = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     if (!image.current) return;
@@ -65,7 +73,7 @@ export function KqCareProductThumbnail({ product, artRef }: { product: KqCareShe
     artRef.current?.drawProduct(product.id, image.current);
   }, [artRef, product.id]);
   return <span aria-hidden="true" className={styles.thumbnail} data-care-product-thumbnail={product.id}>
-    <canvas ref={image} /><ProductSilhouette product={product} />
+    {artwork ? <ProductArtwork src={artwork.src} /> : <><canvas ref={image} /><ProductSilhouette product={product} /></>}
   </span>;
 }
 
@@ -81,6 +89,7 @@ export function KqCareShelf({ products, selectedProductId, onSelect, onUnavailab
   const sceneProducts = useMemo(() => JSON.parse(sceneKey) as Pick<KqCareShelfProduct, "id" | "name" | "family" | "shape">[], [sceneKey]);
   const [edges, setEdges] = useState({ before: false, after: false });
   const [carried, setCarried] = useState<KqCareShelfProduct | null>(null);
+  const carriedArtwork = carried ? getKqCareProductArtwork(carried.id) : undefined;
   const track = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
@@ -239,7 +248,9 @@ export function KqCareShelf({ products, selectedProductId, onSelect, onUnavailab
         <canvas aria-hidden="true" className={styles.scene} ref={canvas} />
         <div className={styles.track} ref={track} data-care-track="">
           <div className={styles.row}>
-            {group.map(product => <button key={product.id} className={styles.product} type="button"
+            {group.map(product => {
+              const artwork = getKqCareProductArtwork(product.id);
+              return <button key={product.id} className={styles.product} type="button"
               data-care-product={product.id} data-care-in-hand={carried?.id === product.id ? "" : undefined}
               data-care-out-of-stock={!product.available || undefined}
               aria-disabled={!product.available && !onUnavailable}
@@ -256,11 +267,11 @@ export function KqCareShelf({ products, selectedProductId, onSelect, onUnavailab
                 if (product.available) onSelect(selectedProductId === product.id ? null : product.id);
                 else onUnavailable?.(product.id);
               }}>
-              <span className={styles.art}><ProductSilhouette product={product} /></span>
+              <span className={styles.art}>{artwork ? <ProductArtwork src={artwork.src} /> : <ProductSilhouette product={product} />}</span>
               <span className={styles.name}>{product.name}</span>
               <span className={styles.stock}>{product.stockLabel}</span>
               {product.method && <span className={styles.productMethod}>{product.method}</span>}
-            </button>)}
+            </button>; })}
           </div>
         </div>
         <button className={`${styles.arrow} ${styles.previous}`} type="button" aria-controls={panelId}
@@ -270,7 +281,7 @@ export function KqCareShelf({ products, selectedProductId, onSelect, onUnavailab
       </div>
     </div>
     {carried && createPortal(<div aria-hidden="true" ref={ghost} className={styles.ghost} data-care-drag="">
-      <div><canvas ref={ghostModel} /><ProductSilhouette product={carried} /><b>{carried.name}</b></div>
+      <div>{carriedArtwork ? <ProductArtwork src={carriedArtwork.src} /> : <><canvas ref={ghostModel} /><ProductSilhouette product={carried} /></>}<b>{carried.name}</b></div>
     </div>, document.body)}
   </section>;
 }

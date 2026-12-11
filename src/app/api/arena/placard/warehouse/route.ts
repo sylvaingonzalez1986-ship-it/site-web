@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
-import { getKqWarehouseSnapshot, observeKqWarehouseRoom, KqWarehouseError, saveKqWarehouseLayout, quoteKqWarehouseZoneRemoval, removeKqWarehouseCultureZone } from "@/lib/supabase/kanab-quest-warehouse-backend";
+import { getKqWarehouseSnapshot, readKqPostHarvestRoom, observeKqWarehouseRoom, KqWarehouseError, saveKqWarehouseLayout, quoteKqWarehouseZoneRemoval, removeKqWarehouseCultureZone } from "@/lib/supabase/kanab-quest-warehouse-backend";
 
 export const runtime = "nodejs";
 const MAX_BODY_BYTES = 300_000;
@@ -46,6 +46,7 @@ export async function GET(request: Request) {
   try {
     const layout = new URL(request.url).searchParams.get("layout");
     if (layout === "observation") return NextResponse.json(await observeKqWarehouseRoom(session.customerId), { headers: noStore });
+    if (layout === "drying" || layout === "storage") return NextResponse.json(await readKqPostHarvestRoom(session.customerId, layout), { headers: noStore });
     const preserveLayout = layout === "spatial";
     return NextResponse.json(await getKqWarehouseSnapshot(session.customerId, preserveLayout ? { preserveLayout: true } : { cultureDetails: true }), { headers: noStore });
   }

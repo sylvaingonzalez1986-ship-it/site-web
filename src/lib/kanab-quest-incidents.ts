@@ -1,3 +1,4 @@
+import { KQ_TERRALBA_EFFECTS } from "./kq-terralba-effects";
 import { getKqLivingInterventionDelay } from "./kanab-quest-incident-delays";
 import type { KqCareSector } from "./kanab-quest-care-spatial";
 
@@ -24,6 +25,7 @@ const rules = {
   APHIDS: { growth: 15, routes: ["nearby"], spreadAt: 60, damage: damage(3, 1), symptoms: ["De petits points se rassemblent sous certaines feuilles.", "Sous les feuilles, les insectes se tiennent en groupes avec des traces collantes.", "Les nouvelles feuilles les plus touchées se recroquevillent."] },
   MITES: { growth: 16, routes: ["nearby"], spreadAt: 65, damage: damage(4, 2), symptoms: ["Une feuille présente de très fines ponctuations claires.", "Sous les feuilles marquées, des points minuscules se déplacent.", "De fins fils se voient près des feuilles les plus touchées."] },
   THRIPS: { growth: 17, routes: ["nearby", "air"], spreadAt: 61, damage: damage(4, 2), symptoms: ["De petites traces claires accrochent la lumière.", "Des stries argentées sont ponctuées de petites taches sombres.", "Des insectes minces et mobiles se cachent près des replis."] },
+  SCIARIDS: { growth: 9, routes: ["nearby"], spreadAt: 54, damage: damage(2), symptoms: ["De petits moucherons sombres restent près du substrat.", "À la surface du bac, de petites larves pâles à tête sombre sont visibles.", "La pousse ralentit et les jeunes racines portent des traces de dégâts."] },
   MILDEW: { growth: 15, routes: ["air"], spreadAt: 65, damage: damage(2, 3, 1), symptoms: ["Quelques marques claires apparaissent sur les feuilles.", "Les marques ont un aspect poudreux en surface.", "De nouvelles plaques poudreuses s’étendent sur des feuilles voisines."] },
   VIRUS: { growth: 10, routes: ["tools"], spreadAt: 64, damage: damage(4, 3), symptoms: ["Une pousse se développe de façon irrégulière.", "Plusieurs feuilles récentes sont déformées et la pousse garde du retard.", "Même après l’entretien, le motif irrégulier persiste sur les nouvelles feuilles."] },
   ROOTS: { growth: 13, routes: none, spreadAt: 101, damage: damage(3), symptoms: ["La pousse ralentit et la motte reste humide.", "Des feuilles s’affaissent alors que la motte est encore humide.", "Le jaunissement accompagne un ralentissement net de la pousse."] },
@@ -47,7 +49,7 @@ export type KqIncidentExposureEdge = {
   targetProtection?: { pest: number; disease: number };
 };
 export type KqIncidentState = {
-  version: 1; day: number; incidents: KqIncident[]; interventions: Intervention[]; unfocusedInterventions?: UnfocusedIntervention[]; lastGeneratedId: number; seedKey?: number; extendedSchedule?: true; recapFrom?: number;
+  version: 1; day: number; incidents: KqIncident[]; interventions: Intervention[]; unfocusedInterventions?: UnfocusedIntervention[]; lastGeneratedId: number; seedKey?: number; extendedSchedule?: true; soilSchedule?: true; recapFrom?: number;
 };
 export const KQ_INCIDENT_RULES = rules;
 export const KQ_INCIDENT_BALANCE = {
@@ -60,12 +62,19 @@ const zero: Stats = damage(0);
 const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 export const isKqIncidentCause = (cause: string): cause is KqIncidentCause => own(rules, cause);
 
-type ActionEffect = { causes: readonly KqIncidentCause[]; strength: number; containDays?: number };
+type ActionEffect = { causes: readonly KqIncidentCause[]; strength: number; containDays?: number; saltedPenalty?: number };
 const nutritional: readonly KqIncidentCause[] = ["NITROGEN", "PHOSPHORUS", "POTASSIUM"];
 const actions: Record<string, ActionEffect> = {
+  // Private prototype only: no retail entry, authenticated route or random arrival.
+  "CARE-ESSAI-LARVES": { causes: ["SCIARIDS"], strength: 58 },
+  "CARE-STRATIOLAELAPS": { causes: ["SCIARIDS"], strength: 58 },
   "CARE-IRON": { causes: ["IRON"], strength: 48 },
   "nutrition-supplement": { causes: ["CALCIUM", "MAGNESIUM"], strength: 49 },
   "CARE-VERMICOMPOST": { causes: nutritional, strength: 46 },
+  ...Object.fromEntries(Object.entries(KQ_TERRALBA_EFFECTS).map(([code, value]) => [
+    code, { causes: [value.target], strength: value.strength, saltedPenalty: value.saltedPenalty },
+  ])),
+  "CARE-TERRALBA-LC1": { causes: nutritional, strength: 46 },
   "CARE-ORGANIC-FEED": { causes: nutritional, strength: 49 },
   "CARE-PERLITE": { causes: ["ROOTS"], strength: 48 },
   "CARE-COMPOST-TEA": { causes: ["ROOTS"], strength: 39 },
@@ -93,7 +102,7 @@ const hasId = (id: string) => id.length > 0 && id.length <= 160;
 
 export function isKqIncidentTransmissible(cause: KqIncidentCause) { return rules[cause].routes.length !== 0; }
 export function isKqIncidentPest(cause: KqIncidentCause) {
-  return cause === "APHIDS" || cause === "THRIPS" || cause === "MITES";
+  return cause === "APHIDS" || cause === "THRIPS" || cause === "MITES" || cause === "SCIARIDS";
 }
 
 /** Fixed game draw. Refreshes/retries cannot reroll a blocked exposure. */
@@ -122,6 +131,7 @@ const validTrend = (value: unknown) =>
 export function isKqIncidentState(value: unknown): value is KqIncidentState {
   if (!objectRecord(value) || value.version !== 1 || !inRange(value.day, 0, Number.MAX_SAFE_INTEGER)
     || !inRange(value.lastGeneratedId, 0, Number.MAX_SAFE_INTEGER) || !Array.isArray(value.incidents)
+    || (value.soilSchedule !== undefined && (value.soilSchedule !== true || value.extendedSchedule !== true))
     || (value.extendedSchedule !== undefined && value.extendedSchedule !== true)
     || (value.seedKey !== undefined && !inRange(value.seedKey, 0, 0xffffffff))
     || (value.recapFrom !== undefined && !inRange(value.recapFrom, 1, Number(value.day) - 2))
@@ -287,9 +297,11 @@ function applyDailyUpdate(incident: KqIncident, day: number, interventions: Inte
   const age = day - incident.appearedDay;
   const before = incident.pressure;
   let reduction = 0;
+  let addedPressure = 0;
   for (const i of interventions) {
     const action = actions[i.action];
     if (!action?.causes.includes(incident.cause)) {
+      if (incident.cause === "SALTS") addedPressure += action?.saltedPenalty ?? 0;
       result.set(i.id, "unmatched");
       continue;
     }
@@ -303,7 +315,7 @@ function applyDailyUpdate(incident: KqIncident, day: number, interventions: Inte
   // No growth on the day a matching reduction lands. A surviving active case
   // can start gaining pressure again as the game clock advances.
   const pressure = inControl ? 0 : Math.max(0, Math.min(B.maxPressure,
-    before + (recoveringFromTreatment ? 0 : rule.growth) - reduction));
+    before + (recoveringFromTreatment ? 0 : rule.growth) - reduction + addedPressure));
   const irreversible = age >= B.dayLossStartsAt && pressure >= B.pressureLossStartsAt;
   const permanent = irreversible ? addLoss(incident.permanent, rule.damage) : incident.permanent;
   const recoverableStress = Math.min(B.maxStress, Math.max(0, incident.recoverableStress

@@ -1,10 +1,9 @@
 import "server-only";
-import { queueKqIncidentIntervention, queueKqUnfocusedIntervention } from "@/lib/kanab-quest-incidents";
+import { queueKqIncidentIntervention } from "@/lib/kanab-quest-incidents";
 import { kqSettledIncidentRuns, type KqLiveIncidentRun } from "@/lib/kanab-quest-incident-schedule";
-import { kqDay, kqIncidentSector, publicKqIncidentRun } from "@/lib/kanab-quest-incident-run";
+import { kqDay, publicKqIncidentRun } from "@/lib/kanab-quest-incident-run";
 import { encodeKqSave, parseKqGameSave } from "@/lib/kanab-quest-persistence";
-import type { KqGameState } from "@/lib/kanab-quest-game";
-import type { KqCareSector } from "@/lib/kanab-quest-care-spatial";
+export { kqQueueRunCare } from "@/lib/kanab-quest-incident-treatment";
 import { createSupabaseServiceClient } from "./admin";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -46,20 +45,6 @@ export async function settleKqIncidents(userId: string, clock: Clock) {
     if (saved.data === true) return;
   }
   throw new Error("Les cultures viennent d’évoluer. Actualise leur suivi.");
-}
-
-export function kqQueueRunCare(state: KqGameState, action: string, key: string, target?: KqCareSector, decisionStage = state.stageIndex + Number(state.phase === "resolved")) {
-  let simulation = state.incidentSimulation;
-  if (!simulation) return;
-  let focused = false;
-  for (const incident of simulation.incidents) {
-    const sector = kqIncidentSector(state, incident.id);
-    if (target && (!sector || sector.zoneId !== target.zoneId || sector.x !== target.x || sector.y !== target.y)) continue;
-    if (incident.pressure > 0) focused = true;
-    simulation = queueKqIncidentIntervention(simulation, { id: key + ":" + incident.id, incidentId: incident.id, action, decisionStage });
-  }
-  if (target && !focused) simulation = queueKqUnfocusedIntervention(simulation, { id: key + ":sector", target, action });
-  return simulation;
 }
 
 export async function applyKqIncidentAction(userId: string, runId: string, incidentId: string, action: "inspect" | "isolate", clock: Clock) {

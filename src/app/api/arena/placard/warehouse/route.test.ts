@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
-  session: vi.fn(), enabled: vi.fn(), rate: vi.fn(), logRateLimit: vi.fn(), snapshot: vi.fn(), observe: vi.fn(), save: vi.fn(), quote: vi.fn(), remove: vi.fn(),
+  session: vi.fn(), enabled: vi.fn(), rate: vi.fn(), logRateLimit: vi.fn(), snapshot: vi.fn(), room: vi.fn(), observe: vi.fn(), save: vi.fn(), quote: vi.fn(), remove: vi.fn(),
 }));
 vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend: mocks.session }));
 vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqGameRequestEnabled: mocks.enabled }));
 vi.mock("@/lib/security-rate-limit", () => ({ getRequestIp: () => "test", hitRateLimit: mocks.rate, logRateLimitRejection: mocks.logRateLimit }));
 vi.mock("@/lib/supabase/kanab-quest-warehouse-backend", () => ({
-  getKqWarehouseSnapshot: mocks.snapshot, observeKqWarehouseRoom: mocks.observe, saveKqWarehouseLayout: mocks.save,
+  getKqWarehouseSnapshot: mocks.snapshot, readKqPostHarvestRoom: mocks.room, observeKqWarehouseRoom: mocks.observe, saveKqWarehouseLayout: mocks.save,
   quoteKqWarehouseZoneRemoval: mocks.quote, removeKqWarehouseCultureZone: mocks.remove,
   KqWarehouseError: class extends Error {
     constructor(message: string, public status = 400, public requiresPlanReload = false) { super(message); }
@@ -40,6 +40,20 @@ describe("warehouse API access", () => {
     expect((await open()).status).toBe(401);
     expect(mocks.observe).toHaveBeenCalledTimes(1);
     expect(mocks.snapshot).not.toHaveBeenCalled();
+  });
+  it.each(["drying", "storage"] as const)("reads only the authenticated player's %s room", async kind => {
+    mocks.room.mockResolvedValue({ kind, zones: [], capacityGrams: null });
+    const open = () => GET(new Request(`https://example.test/api/arena/placard/warehouse?layout=${kind}&userId=other`));
+    const response = await open();
+    expect(await response.json()).toEqual({ kind, zones: [], capacityGrams: null });
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(mocks.room).toHaveBeenCalledWith("authenticated-owner", kind);
+    expect(mocks.snapshot).not.toHaveBeenCalled();
+    expect(mocks.observe).not.toHaveBeenCalled();
+    expect(mocks.save).not.toHaveBeenCalled();
+    mocks.session.mockResolvedValue(null);
+    expect((await open()).status).toBe(401);
+    expect(mocks.room).toHaveBeenCalledTimes(1);
   });
   it("requests an unchanged legacy floor for the spatial adapter with private cache headers", async () => {
     const response = await GET(new Request("https://example.test/api/arena/placard/warehouse?layout=spatial"));

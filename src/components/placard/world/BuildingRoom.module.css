@@ -49,3 +49,5 @@
   .room > header { margin-bottom: 2px; padding-bottom: 4px; }
   .room .sign { padding-block: 9px; }
 }
+
+.roomStatus { margin: 4px 8px; overflow-wrap: anywhere; font-size: .9rem; }

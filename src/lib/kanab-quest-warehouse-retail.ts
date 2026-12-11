@@ -22,6 +22,16 @@ export function getKqWarehouseRetailPrice(code: string): KqRetailPrice | undefin
   return Object.hasOwn(equipmentByCode, code) ? equipmentByCode[code] : undefined;
 }
 
+// Balance prices are in-game offers, not updated vendor prices.
+const KQ_STORAGE_BALANCE_CENTS: Readonly<Record<string, number>> = {
+  "BROR-JARS-48": 27_960, // one rack
+  "CURTEC-60L": 14_990, // one drum, four per fitted square metre
+};
+
+export function getKqStorageBalancePrice(code: string): number | undefined {
+  return Object.hasOwn(KQ_STORAGE_BALANCE_CENTS, code) ? KQ_STORAGE_BALANCE_CENTS[code] : undefined;
+}
+
 export function getKqWorkshopPriceList(code: string) {
   return Object.hasOwn(workshopByCode, code) ? workshopByCode[code] : undefined;
 }

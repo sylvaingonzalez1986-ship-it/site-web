@@ -124,6 +124,7 @@ export function KqTrimWorkbench({ snapshot, prepare, disabled, stale, snapshotRe
   const api = useKqTutorialApi();
   const lots = snapshot.context.trimLots;
   if (snapshot.context.trimQueueVersion !== 2 || !lots) return <section className={styles.panel}><h2>Le trim des récoltes</h2><p role="status">L’atelier commun n’est pas encore disponible. Actualise après sa mise à jour pour retrouver le trim et ses quantités confirmées.</p></section>;
+  const followedLot = lots.find(lot => lot.flowerId === initialFlowerId);
   const unfinished = lots.filter(lot => !finished(lot)), completed = lots.filter(finished);
   const remaining = unfinished.every(hasWeight) ? unfinished.reduce((total, lot) => total + Math.max(0, lot.totalGrams! - lot.completedGrams!), 0) : null;
   const guideState = (lot: KqStaffTrimLot) => {
@@ -136,6 +137,11 @@ export function KqTrimWorkbench({ snapshot, prepare, disabled, stale, snapshotRe
   const requestedEmployee = snapshot.state.employees.find(employee => employee.id === initialEmployeeId && employee.status === "active");
   return <section className={styles.form} aria-label="Atelier de trim" data-guide-trim-ready={!stale && !disabled} data-sylvain-target="trim" tabIndex={-1}>
     <header className={styles.sectionHeader}><div><h2>Trim des récoltes</h2><p className={styles.muted}>Les récoltes compatibles sont traitées des plus anciennes aux plus récentes.</p></div></header>
+    {followedLot ? <section className={styles.panel} data-trim-tracked={followedLot.flowerId} aria-label="Lot suivi">
+      <header className={styles.sectionHeader}><div><p className={styles.muted}>Lot suivi</p><h3>{followedLot.name}</h3></div><span className={styles.status}>{stale || disabled ? "À vérifier" : finished(followedLot) ? "Trim terminé" : "File de trim commune"}</span></header>
+      {hasWeight(followedLot) ? <KqProgressMeter label="Trim confirmé" value={followedLot.completedGrams!} max={followedLot.totalGrams!} valueLabel={`${grams(followedLot.completedGrams!)} / ${grams(followedLot.totalGrams!)}`} /> : <small>Quantité en grammes indisponible.</small>}
+      {onOpenHarvests ? <div className={styles.actions}><button type="button" disabled={disabled} data-trim-return-lot={followedLot.flowerId} onClick={() => onOpenHarvests(followedLot.flowerId)}>Revenir à ce lot</button></div> : null}
+    </section> : null}
     <dl className={styles.numbers} aria-label="Récoltes en attente de trim"><div><dt>Reste à préparer</dt><dd>{remaining === null ? "Quantité à vérifier" : grams(remaining)}</dd></div><div><dt>Récoltes à préparer</dt><dd>{unfinished.length}</dd></div></dl>
     {initialEmployeeId && initialEmployeeId !== "player" ? <p className={styles.callout} data-trim-assigned-employee={initialEmployeeId}>{requestedEmployee ? <><strong>{requestedEmployee.name}</strong> est présélectionné. Choisis sa méthode et ses heures avant de confirmer.</> : "Le salarié choisi n’est plus disponible. Choisis une autre personne avant de confirmer."}</p> : null}
     <SharedTrimForm snapshot={snapshot} prepare={prepare} disabled={disabled} stale={stale} snapshotReceivedAt={snapshotReceivedAt} playerProfile={playerProfile} initialEmployeeId={initialEmployeeId} />

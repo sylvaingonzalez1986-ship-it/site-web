@@ -2,16 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
-import { ArrowRight, Check, CircleAlert, Clock3, Package, RefreshCw, Scissors, ShieldCheck, ShoppingBag, Swords } from "lucide-react";
+import { useEffect, useMemo, useRef } from "react";
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Clock3, MapPin, Package, RefreshCw, Scissors, ShieldCheck, ShoppingBag, Swords } from "lucide-react";
+import type { KqStorageLotLocation } from "@/lib/kq-storage-cell-view";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqHarvestStep, getKqStorageHarvestOverview, isKqHarvestBeforeJury, type KqHarvestMarketSection } from "@/lib/kanab-quest-harvests";
 import { getKqTrimHref, getKqTrimPresentation } from "@/lib/kanab-quest-jury-readiness";
 import { KQ_STORAGE_CONTAINER_ARTWORK } from "@/lib/kanab-quest-storage-artwork";
+import { getKqStorageLotIdentities } from "@/lib/kq-storage-lot-identity";
 import { getKqStoragePlacementAvailability } from "@/lib/kanab-quest-storage-placement";
 import { KqProgressMeter } from "./KqVisuals";
-import { KqStoragePlacement, openKqStoragePlacement } from "./KqStoragePlacement";
+import { KqStoragePlacement } from "./KqStoragePlacement";
 import { KqLotSummary } from "./KqLotSummary";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import styles from "./KqWarehouseHarvests.module.css";
@@ -31,6 +33,10 @@ type Props = {
   storageReservedGrams?: number | null;
   storageCapacityGrams?: number | null;
   initialFlowerId?: string;
+  focusRequest?: number;
+  onReturnToStorageCell?: () => void;
+  lotLocations?: readonly KqStorageLotLocation[];
+  onLocateStorageCell?: (id: string) => void;
   disabled?: boolean;
   error?: string;
   onRetry?: () => void;
@@ -43,13 +49,14 @@ type Props = {
   onOpenHarvests?: (flowerId?: string) => void;
   warehouseHref?: (flowerId: string) => string;
   showOverviewLink?: boolean;
+  showCapacityDetails?: boolean;
 };
 
-export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams, storageCapacityGrams, initialFlowerId, disabled = false, error, onRetry, onOpenWorkshop, onOpenArena, juryReturnView = "harvests", onSellOverflow, onPlace, onProtectOverflow, onOpenHarvests, warehouseHref, showOverviewLink = true }: Props) {
+export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams, storageCapacityGrams, initialFlowerId, focusRequest = 0, onReturnToStorageCell, lotLocations, onLocateStorageCell, disabled = false, error, onRetry, onOpenWorkshop, onOpenArena, juryReturnView = "harvests", onSellOverflow, onPlace, onProtectOverflow, onOpenHarvests, warehouseHref, showOverviewLink = true, showCapacityDetails = true }: Props) {
   const api = useKqTutorialApi();
   const section = useRef<HTMLElement>(null);
   const selectionNotice = useRef<HTMLDivElement>(null);
-  const requestedFlower = useRef(initialFlowerId);
+  const requestedFlower = useRef({ id: initialFlowerId, request: focusRequest });
   const focusedFlower = useRef<string | null>(null);
   // Container reservations and global stock are different quantities. Neither
   // substitutes for a lot's remaining stock when that information is missing.
@@ -58,6 +65,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
   const hasCapacity = known(capacity) && known(reserved);
   const free = hasCapacity ? Math.max(0, capacity - reserved) : null;
   const { lots } = getKqStorageHarvestOverview(storage);
+  const lotIdentities = useMemo(() => getKqStorageLotIdentities(storage?.lots ?? []), [storage]);
   const actionsDisabled = disabled || Boolean(error);
   const lotMass = lots.every(lot => known(lot.projection.capacity?.totalUnits))
     ? lots.reduce((sum, lot) => sum + lot.projection.capacity!.totalUnits / 10, 0) : null;
@@ -68,8 +76,8 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
   const selection = !initialFlowerId ? "none" : error ? "unavailable" : !storage ? "loading" : selectedLot ? "selected" : "missing";
 
   useEffect(() => {
-    if (requestedFlower.current !== initialFlowerId) {
-      requestedFlower.current = initialFlowerId;
+    if (requestedFlower.current.id !== initialFlowerId || requestedFlower.current.request !== focusRequest) {
+      requestedFlower.current = { id: initialFlowerId, request: focusRequest };
       focusedFlower.current = null;
     }
     if (!initialFlowerId || selection === "loading" || focusedFlower.current === initialFlowerId) return;
@@ -83,7 +91,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
       target.scrollIntoView({ block: "start", behavior: "instant" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [initialFlowerId, selection, storage]);
+  }, [initialFlowerId, focusRequest, selection, storage]);
 
   function retrySelection() {
     // An explicit retry may move back to the requested lot; routine polling
@@ -133,18 +141,38 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
         const artwork = representative ? KQ_STORAGE_CONTAINER_ARTWORK[representative.containerCode] : null;
         const containerCount = allocations.reduce((sum, item) => sum + item.quantity, 0);
         const placement = getKqStoragePlacementAvailability(storage, lot.flowerId);
+        const canChooseContainer = Boolean(storage && onPlace && step !== "empty");
 
+        const lotReference = lotIdentities.get(lot.flowerId)?.reference;
         const selected = selection === "selected" && lot.flowerId === initialFlowerId;
         return <article key={lot.flowerId} className={styles.lot} data-conservation-lot={lot.flowerId} data-ready={ready && lotCapacity?.overflowUnits === 0}
           data-guide-flower-id={lot.flowerId}
           data-guide-curing-ready={ready || undefined}
           data-guide-lot-protected={known(total) && total > 0 && known(protectedGrams) && protectedGrams >= total && lotCapacity?.overflowUnits === 0 || undefined}
-          data-selected={selected || undefined} data-storage-selection={selected ? "selected" : undefined} aria-label={`Lot ${lot.varietyName} · ${lot.flowerId.slice(0, 8)}`} tabIndex={-1}>
+          data-selected={selected || undefined} data-storage-selection={selected ? "selected" : undefined} aria-label={`Lot ${lot.varietyName} · ${lotReference ?? lot.flowerId.slice(0, 8)}`} tabIndex={-1}>
           <div className={styles.lotSheet}>
-            <KqLotSummary source={{ kind: "storage", lot }} level={4} selected={selected} artwork={artwork ? <Image src={artwork.src} alt="" width={64} height={64} sizes="48px" /> : <Package size={30} />}>
+            {selected && onReturnToStorageCell && <button type="button" className={styles.protect} data-storage-return-cell onClick={onReturnToStorageCell}>
+              <ArrowLeft size={16} aria-hidden="true" /> Retour à la case
+            </button>}
+            {selected && !error && onLocateStorageCell && lotLocations && lotLocations.length > (onReturnToStorageCell ? 1 : 0) &&
+              <div className={styles.lotAction} role="group" aria-label="Emplacements du lot sur le plan">
+                {lotLocations.map(({ id, x, y, units }) => <button key={id} type="button" className={styles.protect}
+                  data-storage-locate-cell={id} disabled={disabled} onClick={() => onLocateStorageCell(id)}>
+                  <MapPin size={16} aria-hidden="true" /> {lotLocations.length === 1 ? "Voir sur le plan" : `Case ${x + 1} · ${y + 1} · ${mass(units / 10)}`}
+                </button>)}
+              </div>}
+            <KqLotSummary source={{ kind: "storage", lot }} level={4} selected={selected} lotReference={lotReference} artwork={artwork ? <Image src={artwork.src} alt="" width={64} height={64} sizes="48px" /> : <Package size={30} />}
+              primaryAction={storage && onPlace && canChooseContainer ? <KqStoragePlacement snapshot={storage} flowerId={lot.flowerId} disabled={actionsDisabled} onPlace={onPlace} onRetry={onRetry} /> : null}>
+            {lot.dryingTransfer && <p data-kq-storage-transfer-history>Transféré du Séchoir le {dateLabel(lot.dryingTransfer.transferredAt)} · {mass(lot.dryingTransfer.units / 10)}</p>}
+            {known(projection.qualityLoss) && known(projection.terpeneRetentionPercent) && projection.terpeneRetentionPercent <= 100 && <details data-storage-lot-aging>
+              <summary>Conservation du lot</summary>
+              <p>{projection.methodName}{known(projection.elapsedGameDays) ? <> · {projection.elapsedGameDays.toLocaleString("fr-FR")} jours de jeu au Stockage.</> : ""}</p>
+              <p><strong>{projection.terpeneRetentionPercent.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</strong> de l’indice aromatique conservés
+                {projection.qualityLoss > 0 ? <> · Vieillissement : −{projection.qualityLoss.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} pt sur 10.</> : <> · Aucune perte de qualité comptabilisée pour l’instant.</>}</p>
+            </details>}
             <div className={styles.lotAction}>
               {needsTrim && <>
-                {!api.isTutorial && <Link className={styles.action} data-open-trim={lot.flowerId} href={getKqTrimHref(lot.flowerId, juryReturnView, "storage")} aria-disabled={actionsDisabled || undefined} onClick={event => { if (actionsDisabled) event.preventDefault(); }}><Scissors size={16} aria-hidden="true" />{trim.buttonLabel}<ArrowRight size={16} aria-hidden="true" /></Link>}
+                {!api.isTutorial && <Link className={canChooseContainer ? styles.protect : styles.action} data-open-trim={lot.flowerId} href={getKqTrimHref(lot.flowerId, juryReturnView, "storage")} aria-disabled={actionsDisabled || undefined} onClick={event => { if (actionsDisabled) event.preventDefault(); }}><Scissors size={16} aria-hidden="true" />{trim.buttonLabel}<ArrowRight size={16} aria-hidden="true" /></Link>}
                 {trim.status === "unknown" && onRetry && <button type="button" className={styles.protect} data-refresh-trim={lot.flowerId} disabled={disabled} onClick={onRetry}><RefreshCw size={16} aria-hidden="true" />Actualiser</button>}
               </>}
               {step === "storage" ? onRetry ? <button type="button" className={styles.action} disabled={actionsDisabled} onClick={onRetry}>Vérifier le lot <RefreshCw size={16} aria-hidden="true" /></button> : <span>État du lot à vérifier</span> : beforeJury ? step === "jury" || inDuel ? <>
@@ -163,24 +191,22 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
             </div>
             <div className={styles.overflowActions}>
               {placement.status === 'insufficient' ? onProtectOverflow ? <button type="button" className={styles.action} data-protect-overflow={lot.flowerId} disabled={actionsDisabled} onClick={() => onProtectOverflow(lot.flowerId)}><Package size={17} aria-hidden="true" />Ajouter des contenants<ArrowRight size={17} aria-hidden="true" /></button> : warehouseHref ? <Link className={styles.action} data-protect-overflow={lot.flowerId} aria-disabled={actionsDisabled || undefined} onClick={event => { if (actionsDisabled) event.preventDefault(); }} href={warehouseHref(lot.flowerId)}><Package size={17} aria-hidden="true" />Ajouter des contenants<ArrowRight size={17} aria-hidden="true" /></Link> : null : null}
-              {onPlace ? <button type="button" className={placement.status === 'insufficient' ? styles.protect : styles.action} data-open-placement={lot.flowerId} disabled={actionsDisabled} onClick={() => openKqStoragePlacement(section.current, lot.flowerId)}><Package size={17} aria-hidden="true" />{placement.status === 'available' ? 'Choisir un contenant' : 'Vérifier les contenants'}<ArrowRight size={17} aria-hidden="true" /></button> : null}
               {!beforeJury && lot.overflowOffer ? <>
               <button type="button" className={styles.action} data-sell-overflow={lot.flowerId} disabled={actionsDisabled} onClick={() => onSellOverflow(lot.flowerId)}>Vendre le surplus · {mass(lot.overflowOffer.units / 10)} <ArrowRight size={17} aria-hidden="true" /></button>
               <small>{formatKqCash(lot.overflowOffer.payoutCents)} TTC · environ {formatKqCash(lot.overflowOffer.netPayoutCents)} nets après TVA et charges. Montant recalculé à la vente, selon le quota grossiste.</small>
             </> : !beforeJury ? <small>Aucune offre de reprise disponible pour le moment.</small> : null}</div>
           </div>}
 
-          {storage && onPlace && step !== "empty" && <KqStoragePlacement snapshot={storage} flowerId={lot.flowerId} disabled={actionsDisabled} onPlace={onPlace} onRetry={onRetry} />}
           <details className={styles.lotDetails} data-lot-details>
             <summary><span>Détails du lot</span><small>{known(protectedGrams) ? <><ShieldCheck size={13} aria-hidden="true" />{mass(protectedGrams)} en contenant</> : "Répartition à confirmer"}</small></summary>
             <div className={styles.detailsBody}>
-              <div><strong>{projection.methodName}</strong><p>{total === 0 ? "Aucun vrac à ranger" : containerCount > 0 ? `${containerCount} contenant${containerCount > 1 ? "s" : ""} occupé${containerCount > 1 ? "s" : ""}` : "Contenants à attribuer"} · Lot {lot.flowerId.slice(0, 8)}</p>
+              <div><strong>{projection.methodName}</strong><p>{total === 0 ? "Aucun vrac à ranger" : containerCount > 0 ? `${containerCount} contenant${containerCount > 1 ? "s" : ""} occupé${containerCount > 1 ? "s" : ""}` : "Contenants à attribuer"} · Lot {lotReference ?? lot.flowerId.slice(0, 8)}</p>
                 <p>Récolte initiale : {known(lot.harvestGrams) ? mass(lot.harvestGrams) : "à confirmer"}.{!known(total) && " Quantité restante à confirmer."}</p>
                 {!ready && <><p>{readyDate ? <>Maturité prévue le <time dateTime={projection.readyAt}>{readyDate}</time>.</> : "Date de maturité à confirmer."}</p><p>{beforeJury ? "L’affinage avance aussi hors connexion. Le jury demande un affinage terminé et un trim validé ; la vente vient après le verdict." : "L’affinage avance aussi hors connexion. Les boutiques attendent sa fin ; le grossiste peut reprendre plus tôt, selon son quota."}</p></>}
               </div>
               <div className={styles.detailMeters}>
                 {known(total) && known(protectedGrams) && total > 0 && <KqProgressMeter label="Fleurs en contenant" value={protectedGrams} max={total} valueLabel={`${mass(protectedGrams)} / ${mass(total)}`} tone={surplus > 0 ? "gold" : "teal"} />}
-                {projection.postHarvest && <p>Séchage <b>+{score(projection.postHarvest.dryingQualityBonus)}</b> · Affinage acquis <b>+{score(projection.postHarvest.curingQualityBonus)}</b></p>}
+                {projection.postHarvest && <p>Séchage <b>{projection.postHarvest.dryingQualityBonus >= 0 ? "+" : ""}{score(projection.postHarvest.dryingQualityBonus)}</b> · Affinage acquis <b>+{score(projection.postHarvest.curingQualityBonus)}</b></p>}
               </div>
             </div>
           </details>
@@ -189,7 +215,8 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
     </div>
     {!lots.length && !initialFlowerId && <div className={styles.empty} role="status"><Package size={28} aria-hidden="true" /><strong>{storage ? "Aucune récolte en conservation" : error ? "Les lots ne sont pas disponibles" : "Chargement des récoltes…"}</strong><p>{storage ? "Tes prochaines récoltes apparaîtront ici : choisis leurs contenants, suis leur affinage et leur trim, puis présente leur Fleur d’Arène au jury avant la vente." : error ? "Réessaie pour retrouver leur état de conservation." : "Le stock et l’avancement de chaque lot arrivent ici."}</p></div>}
 
-    <details className={styles.storageDetails} data-storage-summary-details>
+    {!showCapacityDetails && hasCapacity && reserved > capacity && <p role="status">Capacité dépassée : agrandis le stockage.</p>}
+    {showCapacityDetails && <details className={styles.storageDetails} data-storage-summary-details>
       <summary><span>Stock et capacité</span><small>{known(free) ? `${mass(free)} de capacité disponible` : "Capacité à confirmer"}</small></summary>
       <div className={styles.detailsBody}>
         {stockGrams !== undefined ? <div><span className={styles.label}>Stock de l’entrepôt</span><strong className={styles.stockValue}>{known(stockGrams) ? mass(stockGrams) : "À confirmer"}</strong><p>Le total inclut les autres produits stockés. Quantités en équivalent fleurs après transformation.</p></div> : <div><strong>Une place réservée pour chaque lot</strong><p>La capacité réservée inclut les contenants partiellement remplis et les autres produits stockés. Elle diffère du poids de fleurs restant.</p></div>}
@@ -198,6 +225,6 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
           <p>{hasCapacity && reserved > capacity ? "Capacité dépassée : agrandis le stockage." : "La capacité de l’entrepôt accueille les contenants réservés aux lots et les paquets déjà préparés pour Commerce. Un contenant entamé reste réservé à son lot."}</p>
         </div>
       </div>
-    </details>
+    </details>}
   </section>;
 }

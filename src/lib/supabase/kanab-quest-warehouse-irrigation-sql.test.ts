@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { installWarehouseCareFixture, installWarehouseIrrigationFixture } from "../../../scripts/lib/warehouse-care-fixture.mjs";
 import type { KqWarehouseCareCommand, KqWarehouseCareSnapshot } from "../kanab-quest-warehouse-care";
+import { getKqIrrigationNextPasses, getKqIrrigationRinseImpact } from "../kq-irrigation-next-passes";
+
+import { kqWaterProgramBlock, lastKqWaterReceipt } from "../kq-warehouse-care-presentation";
 
 const base = "WAREHOUSE-NUTRITION-BASE";
 const supplement = "WAREHOUSE-NUTRITION-SUPPLEMENT";
@@ -91,6 +94,232 @@ END $$;`);
 afterAll(async () => { await db?.close(); });
 
 describe("irrigation network and physical stock", () => {
+  it("reports an empty tank only in the affected bed until a confirmed refill", async () => {
+    const { user } = await setup({ width: 6 });
+    await care(user, { action: "buy-lines", quantity: 6, expectedCents: 1626, expectedLineUnitsOwned: 0, requestKey: randomUUID() });
+    await lay(user, "a"); await connect(user, "a");
+    await db.query("UPDATE kq_warehouse_irrigation_links SET program_kind='water',next_at=now()-interval '65 seconds' WHERE user_id=$1 AND zone_id='a'", [user]);
+    const readBlock = (snapshot: Awaited<ReturnType<typeof care>>, zoneId: string) => kqWaterProgramBlock(
+      snapshot.programs.find(p => p.zoneId === zoneId), snapshot.network.zones.find(z => z.zoneId === zoneId), snapshot.network.stations[0],
+    );
+    const blocked = await care(user);
+    expect(readBlock(blocked, "a")).toEqual({ reason: "Cuve vide", action: "tank" });
+    expect(readBlock(blocked, "b")).toBeUndefined();
+    expect(blocked.network.history.filter(item => item.kind === "blocked")).toHaveLength(1);
+    expect(lastKqWaterReceipt(blocked.network.history, "a", "2024-01-01T00:00:00Z", blocked.serverNow)).toBeUndefined();
+    const reload = await care(user);
+    expect(readBlock(reload, "a")).toEqual(readBlock(blocked, "a"));
+    expect(reload.network.history).toEqual(blocked.network.history);
+
+    const refilled = await care(user, { ...stationCommand, action: "fill", kind: "water", zoneIds: ["a"], requestKey: randomUUID() });
+    expect(refilled.programs).toContainEqual({ stationId: station.id, zoneId: "a", status: "scheduled", reason: null });
+    expect(readBlock(refilled, "a")).toBeUndefined();
+    expect(refilled.network.cashCents).toBe(blocked.network.cashCents);
+    expect(refilled.network.history.some(item => item.kind === "distributed")).toBe(false);
+  });
+
+  it("announces scheduled and pending beds before rinsing without changing anything until the flush", async () => {
+    const { user } = await setup({ width: 2 });
+    await care(user, { action: "buy-lines", quantity: 4, expectedCents: 1084, expectedLineUnitsOwned: 0, requestKey: randomUUID() });
+    for (const zoneId of ["a", "b"]) { await lay(user, zoneId); await connect(user, zoneId); }
+    await db.query("UPDATE kq_runs SET warehouse_water_percent=48,warehouse_water_at=now() WHERE user_id=$1", [user]);
+    await care(user, { ...stationCommand, action: "fill", kind: "water", zoneIds: ["a"], requestKey: randomUUID() });
+    for (const zoneId of ["a", "b"]) await care(user, { ...stationCommand, action: "program", enabled: true, kind:"water", zoneId, requestKey: randomUUID() });
+    await care(user, { ...stationCommand, action: "cycle", zoneIds: ["b"], requestKey: randomUUID() });
+    const before = await care(user);
+    expect(getKqIrrigationRinseImpact(before.network, station.id)).toEqual([
+      { zoneId: "b", phase: "running" }, { zoneId: "a", phase: "scheduled" },
+    ]);
+    const noConfirmation = await care(user);
+    expect(noConfirmation.network).toEqual(before.network);
+    const flush = { ...stationCommand, action: "flush", requestKey: randomUUID() } as const;
+    const rinsed = await care(user, flush);
+    expect(rinsed.network.stations[0].remainingLitres).toBe(0);
+    expect(rinsed.network.zones.filter(z => z.programEnabled).map(z => [z.zoneId, z.nextAt])).toEqual([["a", null], ["b", null]]);
+    expect(rinsed.network.cycles).toEqual([expect.objectContaining({ zoneId: "b", status: "blocked" })]);
+    expect(rinsed.network.history.filter(x => x.kind === "discarded")).toEqual([expect.objectContaining({ waterLitres: 60 })]);
+    expect(rinsed.network.history.filter(x => x.kind === "distributed")).toHaveLength(0);
+    expect((await care(user, flush)).network.history).toEqual(rinsed.network.history);
+  });
+
+  it.each(["water", "nutrition"] as const)("only schedules compatible programs immediately after filling with %s", async kind => {
+    const { user } = await setup({ width: 2 });
+    await care(user, { action: "buy-lines", quantity: 6, expectedCents: 1626, expectedLineUnitsOwned: 0, requestKey: randomUUID() });
+    for (const zoneId of ["a", "b", "c"]) { await lay(user, zoneId); await connect(user, zoneId); }
+    await db.query("UPDATE kq_runs SET warehouse_water_percent=48,warehouse_water_at=now() WHERE user_id=$1", [user]);
+    await care(user, { ...stationCommand, action: "program", enabled: true, kind: "water", zoneId: "a", requestKey: randomUUID() });
+    for (const zoneId of ["b", "c"]) {
+      await care(user, { ...stationCommand, action: "program", enabled: true, kind: "nutrition", zoneId, requestKey: randomUUID() });
+    }
+    const ready = kind === "water" ? "a" : "b";
+    const wrongKind = kind === "water" ? "b" : "a";
+    const fill = { ...stationCommand, action: "fill", kind, zoneIds: [ready], requestKey: randomUUID() } as const;
+    const stocked = await care(user, fill);
+    expect(stocked.programs.find(p => p.zoneId === ready)).toMatchObject({ status: "scheduled", reason: null });
+    expect(stocked.programs.find(p => p.zoneId === wrongKind)).toMatchObject({ status: "blocked", reason: "Recette différente dans la cuve." });
+    expect(stocked.programs.find(p => p.zoneId === "c")).toMatchObject({ status: "blocked",
+      reason: kind === "nutrition" ? "Aucun apport préparé pour cette zone." : "Recette différente dans la cuve." });
+    expect(stocked.network.zones.find(z => z.zoneId === wrongKind)).toMatchObject({ nextAt: null, programEnabled: true });
+    const forecast = getKqIrrigationNextPasses(stocked.network, stocked.network.stations[0], stocked.needs);
+    expect(forecast.wantedLitres).toBe(2);
+    expect(forecast.passes.filter(p => p.phase === "scheduled").map(p => p.zoneId)).toEqual([ready]);
+    expect(stocked.network.history.filter(x => x.kind === "distributed")).toHaveLength(0);
+    expect((await care(user, fill)).network.history).toEqual(stocked.network.history);
+    await db.query("UPDATE kq_warehouse_irrigation_links SET next_at=now()-interval '16 seconds' WHERE user_id=$1 AND next_at IS NOT NULL", [user]);
+    const settled = await care(user);
+    expect(settled.network.history.filter(x => x.kind === "distributed")).toEqual([
+      expect.objectContaining({ zoneId: ready, waterLitres: 2, inputDoses: Number(kind === "nutrition") }),
+    ]);
+    expect(settled.network.history.filter(x => x.kind === "blocked")).toHaveLength(0);
+    expect((await care(user)).network.history).toEqual(settled.network.history);
+  });
+
+  it("resumes the same water program after the other bed uses the nutrition, then rinse and refill", async () => {
+    const { user } = await setup({ width: 2 });
+    await care(user, { action: "buy-lines", quantity: 4, expectedCents: 1084, expectedLineUnitsOwned: 0, requestKey: randomUUID() });
+    for (const zoneId of ["a", "b"]) { await lay(user, zoneId); await connect(user, zoneId); }
+    await db.query("UPDATE kq_runs SET warehouse_water_percent=48,warehouse_water_at=now() WHERE user_id=$1", [user]);
+    await care(user, { ...stationCommand, action: "fill", kind: "nutrition", zoneIds: ["b"], requestKey: randomUUID() });
+    await care(user, { ...stationCommand, action: "program", enabled: true, kind: "water", zoneId: "a", requestKey: randomUUID() });
+    const refill = { ...stationCommand, action: "fill", kind: "water", zoneIds: ["a"], requestKey: randomUUID() } as const;
+    const passage = (state: Awaited<ReturnType<typeof care>>) => kqWaterProgramBlock(
+      state.programs.find(p => p.zoneId === "a"), state.network.zones.find(z => z.zoneId === "a"), state.network.stations[0]);
+    const receipt = (state: Awaited<ReturnType<typeof care>>, zone: string) =>
+      lastKqWaterReceipt(state.network.history, zone, "2024-01-01T00:00:00Z", state.serverNow);
+
+    const blocked = await care(user);
+    expect(passage(blocked)?.action).toBe("tank-conflict");
+    expect(receipt(blocked, "a")).toBeUndefined();
+    await care(user, { ...stationCommand, action: "cycle", zoneIds: ["b"], requestKey: randomUUID() });
+    await finishNetwork(user, "b");
+    const drained = await care(user);
+    expect(drained.network.stations[0]).toMatchObject({ recipe: "nutrition", status: "cleaning", remainingLitres: 0 });
+    expect(passage(drained)).toEqual({ reason: "Cuve à rincer avant remplissage", action: "tank" });
+    expect(getKqIrrigationNextPasses(drained.network, drained.network.stations[0], drained.needs).passes)
+      .toContainEqual(expect.objectContaining({ zoneId: "a", phase: "blocked", reason: "Cuve à rincer avant remplissage" }));
+    expect(drained.network.history.filter(x => x.kind === "distributed")).toEqual([expect.objectContaining({ zoneId: "b", inputDoses: 1, waterLitres: 2 })]);
+    expect(receipt(drained, "b")).toBeUndefined();
+    await expect(care(user, refill)).rejects.toThrow("kq_irrigation_flush");
+    const rinsed = await care(user, { ...stationCommand, action: "flush", requestKey: randomUUID() });
+    expect(rinsed.network.stations[0]).toMatchObject({ status: "empty", remainingLitres: 0, recipe: null });
+    expect(passage(rinsed)).toEqual({ reason: "Cuve vide", action: "tank" });
+    expect(receipt(rinsed, "a")).toBeUndefined();
+    const refilled = await care(user, refill);
+    expect(refilled.programs).toEqual([{ zoneId: "a", stationId: station.id, status: "scheduled", reason: null }]);
+    expect(refilled.network.stations[0].remainingLitres).toBe(60);
+    expect(receipt(refilled, "a")).toBeUndefined();
+    const repeated = await care(user, refill);
+    expect(repeated.network.history).toEqual(refilled.network.history);
+    await db.query("UPDATE kq_warehouse_irrigation_links SET next_at=now()-interval '16 seconds' WHERE user_id=$1 AND zone_id='a'", [user]);
+    const settled = await care(user);
+    expect(receipt(settled, "a")).toMatchObject({ waterLitres: 2, inputDoses: 0, stationId: station.id });
+    expect(settled.network.stations[0].remainingLitres).toBe(58);
+    expect(receipt(settled, "b")).toBeUndefined();
+    expect((await care(user)).network.history).toEqual(settled.network.history);
+
+    // Reopen a copy of the exact PostgreSQL data directory, not browser state or a mocked response.
+    const reopened = await PGlite.create({ loadDataDir: await db.dumpDataDir("gzip") });
+    try {
+      const row = await reopened.query<{ value: KqWarehouseCareSnapshot }>("SELECT rpc_kq_warehouse_care_orders($1,NULL) value", [user]);
+      expect(row.rows[0].value.network!.history).toEqual(settled.network.history);
+      expect(row.rows[0].value.network!.stations[0].remainingLitres).toBe(58);
+    } finally { await reopened.close(); }
+  });
+
+  it("keeps a moved connection stopped until the player revalidates it and activates the program again", async () => {
+    const { user, plan } = await setup({ width: 6 });
+    await care(user, { action: "buy-lines", quantity: 6, expectedCents: 1626, expectedLineUnitsOwned: 0, requestKey: randomUUID() });
+    await lay(user, "a"); await connect(user, "a");
+    await care(user, { ...stationCommand, action: "fill", kind: "water", zoneIds: ["a"], requestKey: randomUUID() });
+    await care(user, { ...stationCommand, action: "program", enabled: true, kind: "water", zoneId: "a", requestKey: randomUUID() });
+    await db.query("UPDATE kq_warehouse_layouts SET state=$2 WHERE user_id=$1",
+      [user, { ...plan, stationPlacements: [{ ...station, x: station.x + 1 }] }]);
+    const invalid = await care(user);
+    const link = invalid.network.zones.find(z => z.zoneId === "a");
+    expect(link?.status).toBe("invalid");
+    expect(kqWaterProgramBlock(invalid.programs.find(p => p.zoneId === "a"), link, invalid.network.stations[0]))
+      .toEqual({ action: "link", reason: "Raccordement à vérifier" });
+    expect(invalid.network.stations[0].remainingLitres).toBe(60);
+    expect(invalid.network.history.some(item => item.kind === "distributed")).toBe(false);
+
+    await lay(user, "a");
+    const reconnected = await connect(user, "a");
+    expect(reconnected.network.zones.find(z => z.zoneId === "a")).toMatchObject({ status: "connected", programEnabled: false });
+    expect(reconnected.network.cashCents).toBe(invalid.network.cashCents);
+    const resumed = await care(user, { ...stationCommand, action: "program", enabled: true, kind: "water", zoneId: "a", requestKey: randomUUID() });
+    expect(resumed.programs).toContainEqual({ stationId: station.id, zoneId: "a", status: "scheduled", reason: null });
+    expect(resumed.programs.some(p => p.zoneId === "b")).toBe(false);
+  });
+
+  it("does not infer a reconnected bed’s program from the preparation reserved for its neighbour", async () => {
+    const { user } = await setup({ width: 2 });
+    await care(user, { action: "buy-lines", quantity: 4, expectedCents: 1084, expectedLineUnitsOwned: 0, requestKey: randomUUID() });
+    await lay(user, "a"); await connect(user, "a");
+    await lay(user, "b"); await connect(user, "b");
+    const program = (zoneId: string, kind: "water" | "nutrition") =>
+      care(user, { ...stationCommand, action: "program", enabled: true, kind, zoneId, requestKey: randomUUID() });
+    await care(user, { ...stationCommand, action: "fill", kind: "water", zoneIds: ["a"], requestKey: randomUUID() });
+    await program("a", "water");
+    await care(user, { ...stationCommand, action: "disconnect", zoneId: "a", requestKey: randomUUID() });
+    await care(user, { ...stationCommand, action: "flush", requestKey: randomUUID() });
+    await care(user, { ...stationCommand, action: "fill", kind: "nutrition", zoneIds: ["b"], requestKey: randomUUID() });
+    await program("b", "nutrition");
+    await connect(user, "a");
+    const reloaded = await care(user);
+    expect(reloaded.programs.map(p => p.zoneId)).toEqual(["b"]);
+    expect(reloaded.network.zones.find(z => z.zoneId === "a")).toMatchObject({ status: "connected", programKind: null });
+    const attempted = await program("a", "water");
+    expect(attempted.programs.find(p => p.zoneId === "a")).toMatchObject({ status: "blocked", reason: "Recette différente dans la cuve." });
+    expect(attempted.network.zones.find(z => z.zoneId === "a")?.programKind).toBe("water");
+    expect(attempted.network.zones.find(z => z.zoneId === "b")).toEqual(reloaded.network.zones.find(z => z.zoneId === "b"));
+    expect(attempted.network.stations).toEqual(reloaded.network.stations);
+    expect(attempted.network.history).toEqual(reloaded.network.history);
+  });
+
+  it("forecasts the shortage and leaves positive insufficient tank stock untouched", async () => {
+    const { user } = await setup({ width: 6 });
+    await care(user, { action:"buy-lines",quantity:6,expectedCents:1626,expectedLineUnitsOwned:0,requestKey:randomUUID() });
+    await lay(user,"a"); await connect(user,"a");
+    await care(user,{...stationCommand,action:"fill",kind:"water",zoneIds:["a"],requestKey:randomUUID()});
+    await db.query("UPDATE kq_warehouse_irrigation_tanks SET litres=4 WHERE user_id=$1", [user]);
+    await db.query("UPDATE kq_warehouse_irrigation_links SET program_kind='water',next_at=now()+interval '1 hour' WHERE user_id=$1 AND zone_id='a'",[user]);
+
+    const before = await care(user);
+    const forecast = getKqIrrigationNextPasses(before.network, before.network.stations[0], before.needs);
+    expect(forecast).toMatchObject({wantedLitres:6,missingLitres:2,passes:[{zoneId:"a",phase:"scheduled",litres:6}]});
+
+    await db.query("UPDATE kq_warehouse_irrigation_links SET next_at=now()-interval '1 second' WHERE user_id=$1 AND zone_id='a'",[user]);
+    const after = await care(user);
+    const paused = getKqIrrigationNextPasses(after.network, after.network.stations[0], after.needs);
+    expect(paused).toMatchObject({wantedLitres:null,missingLitres:null,passes:[{zoneId:"a",phase:"blocked",reason:"Volume insuffisant pour irriguer toute la zone."}]});
+    expect(after.network.stations[0].remainingLitres).toBe(4);
+    expect(after.network.history.filter(item=>item.kind==="blocked")).toHaveLength(1);
+    expect(after.network.history.some(item=>item.kind==="distributed")).toBe(false);
+    expect(after.network.cycles).toHaveLength(0);
+    const reread = await care(user);
+    expect(reread.network.history.filter(item=>item.kind==="blocked")).toHaveLength(1);
+  });
+
+
+  it("reads the real area and queued recipe without consuming or duplicating a cycle", async () => {
+    const { user, plan } = await setup({ width: 2 });
+    await db.query("UPDATE kq_warehouse_layouts SET state=$2 WHERE user_id=$1", [user,
+      {...plan, zones:plan.zones.map(z=>z.id==="a"?{...z,width:3}:z)}]);
+    await care(user, { action:"buy-lines",quantity:3,expectedCents:813,expectedLineUnitsOwned:0,requestKey:randomUUID() });
+    await lay(user,"a"); await connect(user,"a");
+    await care(user,{...stationCommand,action:"fill",kind:"water",zoneIds:["a"],requestKey:randomUUID()});
+    const planned=await care(user,{...stationCommand,action:"cycle",zoneIds:["a"],requestKey:randomUUID()});
+    expect(planned.needs.find(n=>n.zoneId==="a")?.activeAreaM2).toBe(2);
+    expect(planned.network.cycles).toEqual([expect.objectContaining({zoneId:"a",kind:"water",status:"running"})]);
+    const initial=planned.network.stations[0].remainingLitres;
+    const reread=await care(user);
+    expect(reread.network.stations[0].remainingLitres).toBe(initial);
+    await finishNetwork(user,"a");
+    const result=await care(user);
+    expect(result.network.history.filter(x=>x.kind==="distributed")).toEqual([expect.objectContaining({zoneId:"a",waterLitres:2})]);
+    expect(result.network.stations[0].remainingLitres).toBe(initial-2);
+  });
+
   it("expires each live batch independently and keeps historical units in the same stock", async () => {
     const snapshotItem = () => value<{ availableQuantity: number; liveUseBy?: string }>(
       "SELECT item value FROM jsonb_array_elements(rpc_kq_warehouse_preparations($1)->'items') item WHERE item->>'code'=$2",

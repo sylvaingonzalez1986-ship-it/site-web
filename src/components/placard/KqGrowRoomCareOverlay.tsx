@@ -2,7 +2,7 @@ import { useId, useMemo } from "react";
 import type { KqCareSector } from "@/lib/kanab-quest-care-spatial";
 import { growRoomSectorCenter } from "@/lib/kanab-quest-grow-room-path";
 import type { WarehouseSpatialLayout } from "@/lib/kanab-quest-warehouse-spatial";
-import { growRoomDeckHeight, roomSectorKey, type KqAffectedPlant, type KqGrowRoomZone } from "./KqGrowRoomModel";
+import { growRoomPlantSurface, roomSectorKey, type KqAffectedPlant, type KqGrowRoomZone } from "./KqGrowRoomModel";
 import { projectedFootprint, projectRoomPoint, type GrowCamera } from "./KqGrowRoomProjection";
 import styles from "./KqGrowRoom.module.css";
 
@@ -12,7 +12,7 @@ export function KqGrowRoomCareOverlay({ layout, zones, camera, scale, width, hei
 }) {
   const hatch = "pbi-hatch-" + useId().replace(/[^a-z0-9_-]/gi, "");
   const items = useMemo(() => new Map(layout.items.map(item => [item.id, item])), [layout]);
-  const decks = useMemo(() => new Map(zones.map(zone => [zone.id, growRoomDeckHeight(zone) + .16])), [zones]);
+  const decks = useMemo(() => new Map(zones.map(zone => [zone.id, growRoomPlantSurface(zone)])), [zones]);
   const position = (sector: KqCareSector) => {
     const center = growRoomSectorCenter(items.get(sector.zoneId), sector);
     return center && { ...center, y: flat ? 0 : decks.get(sector.zoneId) ?? 0 };

@@ -1,7 +1,8 @@
 import { getKqWarehouseFixturePositions } from "@/lib/kanab-quest-warehouse-fixtures";
 import { getKqWarehouseOption } from "@/lib/kanab-quest-warehouse-options";
 import { type RoomBatch, randomFrom, type Point3 } from "./KqGrowRoomGeometry";
-import { growRoomDeckHeight, plantSeed, plantStage, type KqGrowRoomZone } from "./KqGrowRoomModel";
+import { KQ_WOOD_BED_CODE } from "@/lib/kq-wood-bed";
+import { growRoomDeckHeight, growRoomPlantSurface, isGrowRoomWoodBed, plantSeed, plantStage, type KqGrowRoomZone } from "./KqGrowRoomModel";
 
 const skinColors = ["#457940", "#447e55", "#638241", "#527844"];
 const blossomColors = ["#b1ac78", "#b49b91", "#a8b879", "#ab9e87"];
@@ -126,7 +127,7 @@ function extractor(a: RoomBatch, y: number, detailed: boolean, running: boolean)
 }
 
 function options(a: RoomBatch, w: number, d: number, zone: KqGrowRoomZone, deck: number) {
-  const modules = (zone.optionCodes ?? []).map(code => getKqWarehouseOption(code)).filter(option => option !== undefined);
+  const modules = (zone.optionCodes ?? []).filter(code => code !== KQ_WOOD_BED_CODE).map(code => getKqWarehouseOption(code)).filter(option => option !== undefined);
   const columns = Math.max(1, Math.floor((w * 30 - 4) / 16));
   const visible = modules.slice(0, Math.min(8, columns * Math.max(1, Math.floor(d * 30 / 32))));
   visible.forEach(({ family, code }, i) => {
@@ -165,35 +166,66 @@ function options(a: RoomBatch, w: number, d: number, zone: KqGrowRoomZone, deck:
   a.at(0, 0);
 }
 
+// Jardiflo CP10010040: photo fabricant. One 1 m² cell, horizontal pine boards,
+// corner uprights and a charcoal lining, without individual pots inside.
+function woodBed(a: RoomBatch, x: number, z: number, occupied: boolean) {
+  a.at(x, z);
+  const plank = ["#9f7043", "#b48655", "#be925e"];
+  for (const sign of [-1, 1]) {
+    const edge = sign * .450;
+    for (let board = 0; board < plank.length; board++) {
+      const y = .067 + board * .112;
+      a.box("wood", plank[board], edge, y, 0, .040, .107, .89, "jardiflo-board");
+      a.box("wood", plank[board], 0, y, edge, .89, .107, .040, "jardiflo-board");
+    }
+    a.box("plastic", "#292b25", sign * .422, .187, 0, .018, .342, .86);
+    a.box("plastic", "#30312c", 0, .187, sign * .422, .86, .342, .018);
+    for (const other of [-1, 1]) a.box("wood", "#8d663e", edge, .175, other * .45, .075, .35, .075);
+  }
+  for (let side = 0; side < 4; side++) {
+    const angle = side * Math.PI / 2;
+    a.part("miter-rail", "wood", side % 2 ? "#cda672" : "#dfb67e",
+      [-Math.sin(angle) * .495, .400, -Math.cos(angle) * .495], [.990, 1, 1], [0, angle, 0], "jardiflo-rim");
+  }
+  if (occupied) a.box("soil", "#624835", 0, .265, 0, .83, .036, .83, "jardiflo-soil");
+  a.at(0, 0);
+}
+
 export function cultivation(a: RoomBatch, w: number, d: number, zone: KqGrowRoomZone, low: boolean, budget: number) {
   const stage = plantStage(zone), seed = plantSeed(zone.variety || zone.id), rng = randomFrom(seed);
   const powered = zone.powered !== false && typeof stage === "number" && stage < 5;
-  const deck = growRoomDeckHeight(zone), count = w * d * 4;
+  const timberBed = isGrowRoomWoodBed(zone);
+  const deck = growRoomDeckHeight(zone), surface = growRoomPlantSurface(zone), count = w * d * 4;
   const detail: PlantDetail = count > budget || low ? "distant" : count > 8 ? "reduced" : "full";
   const detailedFixtures = !low && w * d <= 24;
   for (let row = 0; row < d; row++) for (let col = 0; col < w; col++) {
     const cx = col + .5 - w / 2, cz = row + .5 - d / 2;
-    if (deck > .075) for (const x of [-.405, .405]) for (const z of [-.405, .405])
-      a.box("wood", "#816338", cx + x, deck / 2, cz + z, .065, deck, .065);
-    a.box("wood", "#805a33", cx, deck - .015, cz, .948, .079, .948);
-    a.box("wood", trayWood, cx, deck + .029, cz, .930, .046, .930);
-    for (const side of [-.449, .449]) {
-      a.box("wood", "#d39a56", cx + side, deck + .087, cz, .037, .121, .935);
-      a.box("wood", "#c88c4a", cx, deck + .087, cz + side, .86, .121, .037);
+    if (timberBed) woodBed(a, cx, cz, zone.contentState !== "empty");
+    else {
+      if (deck > .075) for (const x of [-.405, .405]) for (const z of [-.405, .405])
+        a.box("wood", "#816338", cx + x, deck / 2, cz + z, .065, deck, .065);
+      a.box("wood", "#805a33", cx, deck - .015, cz, .948, .079, .948);
+      a.box("wood", trayWood, cx, deck + .029, cz, .930, .046, .930);
+      for (const side of [-.449, .449]) {
+        a.box("wood", "#d39a56", cx + side, deck + .087, cz, .037, .121, .935);
+        a.box("wood", "#c88c4a", cx, deck + .087, cz + side, .86, .121, .037);
+      }
     }
     for (let pot = 0; pot < 4; pot++) {
       const x = cx + (pot % 2 ? .215 : -.215), z = cz + (pot < 2 ? -.215 : .215);
       const variation = .70 + rng() * .09, potSeed = seed + ((row * w + col) * 4 + pot) * 743;
-      a.box("plastic", potRim, x, deck + .087, z, .398, .128, .398);
-      a.box("soil", soil, x, deck + .15, z, .348, .014, .348);
-      if (detailedFixtures && (stage === "empty" || stage === 0 || stage === "complete" || stage === 5)) {
+      if (!timberBed) {
+        a.box("plastic", potRim, x, deck + .087, z, .398, .128, .398, "legacy-plant-pot");
+        a.box("soil", soil, x, deck + .15, z, .348, .014, .348);
+      }
+      if (!timberBed && detailedFixtures && (stage === "empty" || stage === 0 || stage === "complete" || stage === 5)) {
         const grain = randomFrom(potSeed + 87);
         for (let n = 0; n < 4; n++) {
           const offsetX = (grain() - .5) * .26, offsetZ = (grain() - .5) * .26;
           a.part("oval", "soil", n % 2 ? "#8b6940" : "#735437", [x + offsetX, deck + .161, z + offsetZ], [.022, .013, .027]);
         }
       }
-      branchPlant(a, x, z, deck + .16, stage, potSeed, variation, detail);
+      branchPlant(a, x, z, surface, stage, potSeed, variation, detail);
     }
   }
   if (zone.lightingCode) for (const point of getKqWarehouseFixturePositions(w, d, "lighting", zone.lightingCode)) {

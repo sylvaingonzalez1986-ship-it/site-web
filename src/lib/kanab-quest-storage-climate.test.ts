@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getKqWarehouseRetailPrice } from "./kanab-quest-warehouse-retail";
+import { getKqStorageBalancePrice, getKqWarehouseRetailPrice } from "./kanab-quest-warehouse-retail";
 import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseServiceZoneQuote, getKqWarehouseStorageClimateQuote } from "./kanab-quest-warehouse";
 import { KQ_GAME_MONTH_MS } from "./kanab-quest-business";
 import { createKqStorageClimateAccrual, getKqStorageClimateBilling, settleKqStorageClimateAccrual } from "./kanab-quest-storage-climate";
@@ -12,8 +12,8 @@ describe("post-harvest investment and monthly storage electricity", () => {
     ["storage", "LP-SUPER-1L", 4, 300],
     ["storage", "BROR-JARS-48", 1, 2400],
     ["storage", "CURTEC-60L", 4, 3000],
-  ] as const)("charges the public price for the units fitting a %s zone with %s", (kind, deviceCode, unitsPerM2, gramsPerUnit) => {
-    const unitPrice = getKqWarehouseRetailPrice(deviceCode)!.unitPriceCents;
+  ] as const)("charges the game price for the units fitting a %s zone with %s", (kind, deviceCode, unitsPerM2, gramsPerUnit) => {
+    const unitPrice = getKqStorageBalancePrice(deviceCode) ?? getKqWarehouseRetailPrice(deviceCode)!.unitPriceCents;
     const quote = getKqWarehouseServiceZoneQuote({ id: "bay", name: "Réserve", kind, deviceCode, x: 0, y: 0, width: 2, height: 1 });
     const quantity = 2 * unitsPerM2;
     expect(quote.devices).toMatchObject([{ code: deviceCode, quantity, totalCents: quantity * unitPrice }]);

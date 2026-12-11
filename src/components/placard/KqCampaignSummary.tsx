@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Package, Wind } from "lucide-react";
+import { useEffect, useState } from "react";
 import { getBuddieArtwork } from "@/lib/buddie-artwork";
 import { getKqCampaignMemberState, getKqCampaignTotals, type KqCampaignParticipant, type KqCampaignMember } from "@/lib/kanab-quest-campaign";
 import { KQ_BUDDIES, getKqRunProjection, isKqCultureDead, type KqGameState } from "@/lib/kanab-quest-game";
@@ -10,18 +11,43 @@ import { getKqCannabinoidReport, getKqTerpeneReport } from "@/lib/kanab-quest-ca
 import { KqCannabinoidReport } from "./KqCannabinoidReport";
 import { KqHarvestTierProgress } from "./KqHarvestTierProgress";
 import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
-import type { KqOfficialFlower } from "@/lib/kanab-quest-api";
+import { readKqResponse, type KqOfficialFlower } from "@/lib/kanab-quest-api";
+import { getKqCampaignLotFollowUp, type KqCampaignLotSnapshot } from "@/lib/kq-campaign-lot-follow-up";
 import { getKqHarvestMoment } from "@/lib/kanab-quest-harvest-moment";
+import { KqHarvestCompositionSummary } from "./KqHarvestCompositionSummary";
 import styles from "./KqCampaignSummary.module.css";
 
 const archetypes = { yield: "Rendement", balanced: "Équilibre", expression: "Expression" };
 const percent = (value: number) => `${value.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
 const number = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 
-function CompletedCampaignSummary({ state, flowers }: { state: KqGameState; flowers: KqOfficialFlower[] }) {
+function CompletedCampaignSummary({ state, flowers, request }: {
+  state: KqGameState; flowers: KqOfficialFlower[]; request?: typeof fetch;
+}) {
   const members = state.campaign?.members ?? [];
   const harvest = getKqHarvestMoment(state, flowers);
   const dead = harvest?.outcome === "dead";
+  const campaignId = state.campaign?.id;
+  const canReadLots = !dead && flowers.some(flower => flower.status === "available" && members.some(member => member.runId === flower.runId));
+  const [delivery, setDelivery] = useState<{ campaignId: string; snapshot?: KqCampaignLotSnapshot }>();
+  useEffect(() => {
+    if (!request || !campaignId || !canReadLots) return;
+    const controller = new AbortController();
+    async function read() {
+      try {
+        const response = await request!("/api/arena/placard/storage", { cache: "no-store", signal: controller.signal });
+        const snapshot = await readKqResponse<KqCampaignLotSnapshot>(response);
+        if (!Array.isArray(snapshot.lots) || !Number.isFinite(Date.parse(snapshot.serverNow))) throw new Error("Stockage indisponible");
+        if (!controller.signal.aborted) setDelivery({ campaignId: campaignId!, snapshot });
+      } catch {
+        if (!controller.signal.aborted) setDelivery({ campaignId: campaignId! });
+      }
+    }
+    void read();
+    return () => controller.abort();
+  }, [request, campaignId, canReadLots]);
+  const snapshot = delivery?.campaignId === campaignId ? delivery?.snapshot : undefined;
+  const loadingLots = !!request && canReadLots && delivery?.campaignId !== campaignId;
   return <section className={`${styles.summary} ${styles.complete}`} data-campaign-summary data-campaign-phase="complete" aria-label="Récoltes de la campagne">
     <header>
       <div><h2>Tes récoltes</h2><p>{members.length} Buddie{members.length > 1 ? "s" : ""} · {number(getKqCampaignTotals(members).areaM2)} m²</p></div>
@@ -34,6 +60,9 @@ function CompletedCampaignSummary({ state, flowers }: { state: KqGameState; flow
       const artwork = getBuddieArtwork(member.buddieCode);
       const zoneIdentity = getKqZoneIdentity(member.warehouse.sourceState, member.zoneId);
       const flower = result?.flowerId ? flowers.find(item => item.id === result.flowerId) : undefined;
+      const followUp = flower ? getKqCampaignLotFollowUp(flower, snapshot) : undefined;
+      const checking = loadingLots && followUp?.kind === "unknown";
+      const Icon = followUp?.kind === "drying" ? Wind : followUp?.kind === "storage" ? Package : undefined;
       let own: KqGameState | null = null;
       if (!dead) {
         try { own = getKqCampaignMemberState(state, member); } catch { /* Keep incomplete historical results readable. */ }
@@ -57,7 +86,16 @@ function CompletedCampaignSummary({ state, flowers }: { state: KqGameState; flow
         {!dead && result?.potentialGrams != null && <p className={styles.notes}>Potentiel matériel · {number(result.potentialGrams)} g</p>}
         {firstAdjustment && <p className={styles.notes}>{firstAdjustment.label} · {firstAdjustment.grams > 0 ? "+" : ""}{number(firstAdjustment.grams)} g</p>}
         {dead ? <p className={styles.harvestStatus}>Aucun lot récolté.</p> : null}
-        {flower ? <Link className={styles.link} href={`/arene/placard?view=${flower.status === "available" && flower.storage?.stage !== "ready" ? "workshop&section=storage" : "arena"}&flower=${encodeURIComponent(flower.id)}`}>{flower.status === "available" && flower.storage?.stage !== "ready" ? "Ranger et suivre l’affinage" : "Voir cette Fleur"}</Link> : null}
+        {followUp && <div className={styles.followUp} data-campaign-lot-location={checking ? "checking" : followUp.kind}>
+          {checking ? <span>Recherche du lot…</span> : <>
+            {followUp.status && <span>{Icon && <Icon size={16} aria-hidden="true" />}{followUp.status}</span>}
+            <Link className={styles.link} href={followUp.href} aria-label={`${followUp.action} : ${result?.varietyName ?? flower!.varietyName}`}>{followUp.action}</Link>
+          </>}
+        </div>}
+        {!dead && !flower && (result?.grams ?? 0) > 0 && <p className={styles.harvestStatus}>Suivi du lot à confirmer.</p>}
+        {!dead && <KqHarvestCompositionSummary grams={result?.grams}
+          cannabinoids={flower?.cannabinoidReport ? { ...flower.cannabinoidReport, basis: "unspecified" } : null}
+          terpenes={flower?.terpeneReport ? { report: flower.terpeneReport, basis: "unspecified" } : null} />}
         {!dead ? <details className={styles.harvestProfile} data-campaign-harvest-profile>
           <summary><span>Profil et détail du rendement</span><ChevronDown aria-hidden="true" /></summary>
           {own ? <>
@@ -77,10 +115,10 @@ function CompletedCampaignSummary({ state, flowers }: { state: KqGameState; flow
   </section>;
 }
 
-export function KqCampaignSummary({ participants = [], state, flowers = [] }: {
-  participants?: readonly KqCampaignParticipant[]; state?: KqGameState; flowers?: KqOfficialFlower[];
+export function KqCampaignSummary({ participants = [], state, flowers = [], request }: {
+  participants?: readonly KqCampaignParticipant[]; state?: KqGameState; flowers?: KqOfficialFlower[]; request?: typeof fetch;
 }) {
-  if (state?.phase === "complete" && state.campaign) return <CompletedCampaignSummary state={state} flowers={flowers} />;
+  if (state?.phase === "complete" && state.campaign) return <CompletedCampaignSummary state={state} flowers={flowers} request={request} />;
   const members = state?.campaign?.members ?? participants;
   const complete = state?.phase === "complete";
   const dead = !!state && isKqCultureDead(state);

@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { applyKqRemoteCare, createKqScopedRequest, getKqRemoteActiveRun, getKqRemoteCareShop, type KqRemoteActiveRun } from "@/lib/kanab-quest-api";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { KQ_BUDDIES } from "@/lib/kanab-quest-game";
+import { getKqTerralbaEffect } from "@/lib/kq-terralba-effects";
 import { canApplyKqCareProduct, getKqCareProduct } from "@/lib/kanab-quest-care";
 import { getKqCareFocusSectors, getKqCareSectorLabel, getKqCareZoneStock, parseKqCareReserveSnapshot } from "@/lib/kanab-quest-care-reserve";
 import { getKqCareSectors, sectorKey } from "@/lib/kanab-quest-care-spatial";
@@ -39,6 +40,7 @@ export function KqWarehouseHealthDose({product, artRef, target, plan, runs, disa
   const variety = KQ_BUDDIES.find(buddie => buddie.code === summary?.buddieCode)?.name;
   const definition = getKqCareProduct(product.id);
   const zone = plan.zones.find(z => z.id === target.id);
+  const terralba = getKqTerralbaEffect(product.id);
   const unit = definition?.kind === "pbi" ? "lâcher" : "charge";
 
   useEffect(() => { dialog.current?.showModal(); }, []);
@@ -93,9 +95,10 @@ export function KqWarehouseHealthDose({product, artRef, target, plan, runs, disa
     {definition?.kind === "pbi" && <small>Réserve d’auxiliaires vivants{product.liveUseBy &&
       ` · Prochaine limite le ${new Date(product.liveUseBy).toLocaleString("fr-FR", {dateStyle:"short",timeStyle:"short"})}`}</small>}
     {record && selected && record.stock > 0 && <><dl className={styles.doseCosts}>
-      <div><dt>Application sur 1 m²</dt><dd>1 {unit}</dd></div>
+      <div><dt>Application sur 1 m²</dt><dd>1 {unit}{terralba ? ` · ${terralba.chargeGrams} g de jeu` : product.id === "CARE-TERRALBA-LC1" ? " · 100 g de jeu" : ""}</dd></div>
       <div><dt>Stock après le soin</dt><dd>{record.stock-1} / {record.stock}</dd></div>
-      <div><dt>Coût immédiat</dt><dd>0 €</dd></div></dl><p>Le prochain bilan de culture suit les effets de ce soin.</p></>}
+      <div><dt>Coût immédiat</dt><dd>0 €</dd></div></dl><p>{product.id === "CARE-TERRALBA-LC1" ? "Effet attendu sous deux jours de jeu dans le suivi vivant, seulement si le besoin est compatible." : terralba && record.run.state.incidentVersion === 1 ? `Effet suivi après ${terralba.delay} jour${terralba.delay === 1 ? "" : "s"} de jeu.` : "Le prochain bilan de culture suit les effets de ce soin."}</p></>}
+    {terralba && <p>{terralba.description}</p>}
     {!record && !error && !refusal && <p role="status">Lecture du diagnostic et du stock du lot…</p>}
     {error && <p role="alert">{error}</p>}
     <div className={styles.actions}>

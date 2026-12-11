@@ -8,8 +8,8 @@ const number = (value: number) => value.toLocaleString("fr-FR", { maximumFractio
 const dateLabel = (value: string) => new Date(value).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** A shared, unframed lot sheet. Screen-specific decisions stay beside their own costs. */
-export function KqLotSummary({ source, level = 3, artwork, selected = false, compact = false, lead, children, journey }: {
-  source: KqLotSummarySource; level?: 3 | 4; artwork?: ReactNode; selected?: boolean; compact?: boolean; lead?: ReactNode; children?: ReactNode;
+export function KqLotSummary({ source, level = 3, artwork, selected = false, compact = false, lotReference, lead, primaryAction, children, journey }: {
+  source: KqLotSummarySource; level?: 3 | 4; artwork?: ReactNode; selected?: boolean; compact?: boolean; lotReference?: string; lead?: ReactNode; primaryAction?: ReactNode; children?: ReactNode;
   journey?: { state?: string; notice?: ReactNode; primary?: ReactNode; alternatives?: ReactNode };
 }) {
   const lot = getKqLotSummary(source);
@@ -46,7 +46,7 @@ export function KqLotSummary({ source, level = 3, artwork, selected = false, com
   return <div className={styles.sheet} data-lot-summary={lot.flowerId}>
     <header className={styles.identity}>
       {artwork ? <div className={styles.artwork} aria-hidden="true">{artwork}</div> : null}
-      <div><Heading>{lot.name}</Heading>{!compact ? <p className={styles.reference}>Lot {lot.flowerId.slice(0, 8)}{lot.harvestedAt ? <> · récolté le <time dateTime={lot.harvestedAt}>{dateLabel(lot.harvestedAt)}</time></> : " · date de récolte à confirmer"}</p> : null}
+      <div><Heading>{lot.name}</Heading>{!compact ? <p className={styles.reference}>Lot {lotReference ?? lot.flowerId.slice(0, 8)}{lot.harvestedAt ? <> · récolté le <time dateTime={lot.harvestedAt}>{dateLabel(lot.harvestedAt)}</time></> : " · date de récolte à confirmer"}</p> : null}
         {lot.productName ? <p className={styles.product}>{lot.productName}{lot.productId ? ` · produit ${lot.productId.slice(0, 8)}` : ""}</p> : null}
         {selected ? <span className={styles.selected}>Lot sélectionné</span> : null}
       </div>
@@ -54,6 +54,7 @@ export function KqLotSummary({ source, level = 3, artwork, selected = false, com
     {varietyCode ? <KqBuddieFlavors varietyCode={varietyCode} compact /> : null}
     <div className={styles.state} data-lot-state data-curing-status>{lot.state}</div>
     {lead}
+    {primaryAction}
     <dl className={styles.facts} data-harvest-facts>
       <div><dt>{lot.quantity.label}</dt><dd>{lot.quantity.grams === null ? "À confirmer" : <>{number(lot.quantity.grams)} g{lot.quantity.equivalent ? <small>équivalent fleurs</small> : null}</>}</dd></div>
       <div data-lot-quality><dt>{lot.quality.label}</dt><dd>{lot.quality.value === null ? "À confirmer" : <>{number(lot.quality.value)} <span>{lot.quality.unit}</span></>}</dd></div>

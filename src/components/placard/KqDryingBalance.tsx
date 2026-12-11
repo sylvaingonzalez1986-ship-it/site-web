@@ -1,0 +1,33 @@
+import { ArrowRight, CircleAlert, PackageCheck } from "lucide-react";
+import styles from "./KqDryingBalance.module.css";
+import type { KqDryingTransfer } from "@/lib/kanab-quest-api";
+import { getKqDryingBalance } from "@/lib/kq-postharvest-balance";
+
+export function KqDryingBalance({ lot, now, freeUnits, locked, selected, controlClass, onTransfer, onOpenStorage }: {
+  lot: KqDryingTransfer; now: number; freeUnits?: number; locked?: boolean; selected?: boolean; controlClass: string;
+  onTransfer: () => void; onOpenStorage?: () => void;
+}) {
+  const balance = getKqDryingBalance(lot, now, freeUnits);
+  const capacity = balance.kind === "ready" || balance.kind === "blocked" ? balance.capacity : undefined;
+  const Icon = balance.kind === "blocked" ? CircleAlert : balance.kind === "ready" ? PackageCheck : undefined;
+  return <li className={styles.row} data-drying-transfer-row={lot.flowerId} data-drying-balance={balance.kind}
+      data-drying-selected={selected || undefined} tabIndex={selected ? -1 : undefined}>
+    <div><strong>{lot.varietyName}{!capacity && ` · ${balance.quantity}`}</strong>
+      <small>{selected && "Lot sélectionné · "}{lot.source === "campaign" && "Campagne · "}{balance.label}</small>
+    </div>
+    {capacity && <div className={styles.capacity} aria-label="Lot et place au Stockage">
+      <dl>
+        <div><dt>Lot à ranger</dt><dd>{balance.quantity}</dd></div>
+        <div><dt>Place libre pour ce lot</dt><dd>{capacity.available}</dd></div>
+      </dl>
+      <span className={styles.track} aria-hidden="true">
+        <span style={{ width: `${Math.min(100, 100 * capacity.availableUnits / capacity.neededUnits)}%` }} />
+      </span>
+    </div>}
+    <p className={styles.detail}>{Icon && <Icon aria-hidden="true" size={17} />}{balance.detail}</p>
+    {balance.kind === "ready" && <button type="button" className={controlClass} data-drying-transfer disabled={locked}
+      onClick={onTransfer}>Transférer au Stockage <ArrowRight size={16} aria-hidden="true" /></button>}
+    {balance.kind === "blocked" && onOpenStorage && <button type="button" className={controlClass} data-drying-open-storage disabled={locked}
+      onClick={onOpenStorage}>Faire de la place <ArrowRight size={16} aria-hidden="true" /></button>}
+  </li>;
+}

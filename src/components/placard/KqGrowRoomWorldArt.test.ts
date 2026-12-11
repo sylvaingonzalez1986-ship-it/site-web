@@ -34,6 +34,31 @@ describe("installed service furniture", () => {
     } finally { releaseStation(group); }
   });
 
+  it.each([false, true])("renders the installed timber beds, not legacy pots, with low detail = %s", low => {
+    const item: WarehouseSpatialItem = { id: "bed", name: "Bac", kind: "culture", x: 2, z: 3, width: 1, depth: 2, rotation: 90 };
+    const zone = { id: item.id, name: item.name, optionCodes: ["SIM-SUBSTRATE-01"] };
+    const empty = makeGrowStation(resources, item, { ...zone, contentState: "empty" }, 4, low);
+    const filled = makeGrowStation(resources, item, { ...zone, contentState: "occupied", status: "growing", stageIndex: 0 }, 4, low);
+    const legacy = makeGrowStation(resources, item, { ...zone, supportCode: "SIM-SUBSTRATE-02" }, 4, low);
+    try {
+      const rail = filled.getObjectByName("jardiflo-rim") as THREE.InstancedMesh;
+      expect(rail.count).toBe(8); // Four joined rails in each unchanged 1 m² cell.
+      filled.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(rail);
+      expect(bounds.max.y).toBeCloseTo(.40);
+      expect(bounds.min.x).toBeGreaterThanOrEqual(1.499);
+      expect(bounds.max.x).toBeLessThanOrEqual(2.501);
+      expect(bounds.min.z).toBeGreaterThanOrEqual(1.999);
+      expect(bounds.max.z).toBeLessThanOrEqual(4.001);
+      expect((filled.getObjectByName("jardiflo-soil") as THREE.InstancedMesh).count).toBe(2);
+      expect(empty.getObjectByName("jardiflo-soil")).toBeUndefined();
+      expect(filled.getObjectByName("legacy-plant-pot")).toBeUndefined();
+      expect(filled.children.length).toBeLessThan(14); // Parts batch across both tiles.
+      expect(legacy.getObjectByName("jardiflo-rim")).toBeUndefined();
+      expect((legacy.getObjectByName("legacy-plant-pot") as THREE.InstancedMesh).count).toBe(8);
+    } finally { [empty, filled, legacy].forEach(releaseStation); }
+  });
+
   it("omits lights in unlit zones while retaining the historical fan model", () => {
     const item: WarehouseSpatialItem = { id: "bed", name: "Culture", kind: "culture", x: 0, z: 0, width: 1, depth: 1, rotation: 0 };
     const room = { id: item.id, name: item.name, lightingCode: KQ_WAREHOUSE_UNLIT_CODE, airCode: "AIR-STARTER" };

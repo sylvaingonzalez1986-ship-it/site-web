@@ -14,6 +14,12 @@ describe("culture selection", () => {
     expect(selectKqClientRun(payload, { zoneId: "b" })).toBe(second);
     expect(selectKqClientRun(payload, { zoneId: "free" })).toBeNull();
   });
+  it("opens the new plant on the bed while retaining explicit access to the drying lot", () => {
+    const drying = { ...first, runId: "drying", state: { bedReleasedForDrying: true as const } };
+    expect(selectKqClientRun({ activeRuns: [drying] }, { zoneId: "a" })).toBeNull();
+    expect(selectKqClientRun<typeof first | typeof drying>({ activeRuns: [drying, first] }, { zoneId: "a" })).toBe(first);
+    expect(selectKqClientRun({ activeRuns: [drying] }, { runId: "drying", zoneId: "a" })).toBe(drying);
+  });
   it("rejects a run belonging to another zone and a missing explicit run", () => {
     expect(selectKqClientRun(payload, { zoneId: "a", runId: "second" })).toBeNull();
     expect(selectKqClientRun(payload, { zoneId: "a", runId: "deleted" })).toBeNull();

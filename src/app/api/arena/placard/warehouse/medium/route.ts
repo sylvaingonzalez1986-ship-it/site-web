@@ -1,0 +1,89 @@
+import { NextResponse } from "next/server";
+import { readRequestBody } from "@/lib/body-size-guard";
+import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
+import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
+import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
+import { KQ_MEDIUM_ACCOUNT, parseKqMediumRequest } from "@/lib/kq-medium-recipes";
+import { getKqWarehouseCare } from "@/lib/supabase/kanab-quest-warehouse-care-backend";
+import { settleKqCultureCycles } from "@/lib/supabase/kanab-quest-culture-cycle-backend";
+import { createSupabaseServiceClient } from "@/lib/supabase/admin";
+
+export const runtime="nodejs";
+const headers={"Cache-Control":"private, no-store, max-age=0"};
+const feedback:Record<string,string>={
+ kq_pot_retired:"Les pots en tissu ne sont plus en vente. Tes anciens pots restent en stock.",
+ kq_bed_mix_invalid:"Vérifie les dosages par m² et laisse assez de terreau de base.",
+ kq_bed_mix_quote_changed:"Le stock ou le tarif a changé. Calcule de nouveau le mélange.",
+ kq_bed_already:"Ce bac contient déjà du sol vivant ; il n’utilise plus de pots.",
+ kq_bed_unavailable:"Ce bac n’est pas accessible ou une culture est en cours.",
+ kq_bed_plan_changed:"Libère le pot ou le mélange réservé, ou actualise l’état du bac avant de confirmer.",
+ kq_bed_feed_unused:"Cet apport n’est pas utile maintenant : vérifie la réserve et l’entretien.",
+ kq_bed_worm_habitat:"Il faut un bac aéré, couvert et des résidus disponibles pour introduire des vers.",
+ kq_bed_woodlouse_habitat:"Il faut un paillage organique actif et un bac libre pour installer les cloportes.",
+ kq_bed_no_colony_excess:"La population a changé : il n’y a plus d’excédent à retirer.",
+ kq_bed_recycle_unavailable:"Les vers ne peuvent pas lancer ce recyclage. Vérifie les résidus, le couvert et l’apport en cours.",
+ kq_bed_mulch_empty:"Ce bac n’a plus de paillage à retirer.",
+ kq_bed_mulch_present:"Remets le bac en état ou retire le couvert précédent avant de pailler.",
+ kq_bed_mulch_origin:"Cette façon d’obtenir le paillage n’est pas disponible.",
+ player_tour_busy:"Ton personnage est en déplacement pour une tournée.",
+ kq_bed_compost:"Il manque des doses libres de lombricompost dans ton stock.",
+ kq_repot_zone:"Rempotage indisponible : vérifie la phase, le pot actuel et la réserve d’eau.",
+ kq_repot_volume:"Choisis un pot plus grand pour rempoter.",
+ kq_repot_mix:"Il faut le même mélange que celui du semis.",
+ kq_pot_changed:"La zone ou sa réservation a changé. Actualise avant de confirmer.",
+ kq_pot_substrate_reserved:"Libère le substrat réservé avant de changer de contenant.",
+ kq_pot_stock:"Il manque des pots libres pour couvrir cette zone.",
+ kq_olla_owned:"Tu possèdes déjà ce modèle.",
+ kq_olla_busy:"Cette olla est encore en service ou n’est pas dans ton matériel.",
+ kq_olla_zone:"Cette zone est trop grande, inactive ou inaccessible.",
+ kq_olla_water:"La zone est assez humide ou déjà équipée d’une réserve qui se vide.",
+ player_work_exhausted:"Ton personnage a utilisé ses heures pour cette journée de jeu.",
+ kq_preparation_operator_busy:"Ton personnage est déjà pris par une autre intervention.",
+ kq_medium_invalid:"Cette opération n’est pas valide.",
+ kq_medium_replay:"Cette demande a déjà servi pour une autre opération.",
+ kq_medium_profile:"Ouvre ton entrepôt avant d’accéder aux mélanges.",
+ kq_medium_price:"Le prix a changé. Vérifie le nouvel affichage.",
+ kq_medium_cash:"La trésorerie est insuffisante.",
+ kq_medium_recipe:"La recette a changé. Actualise l’atelier avant de fabriquer.",
+ kq_medium_tco_missing:"Achète la cuve TCO pour y transférer cet ingrédient.",
+ kq_medium_stock:"Il manque du stock libre. Vérifie les volumes déjà réservés.",
+ kq_medium_zone:"Cette zone est indisponible : choisis une zone libre et accessible.",
+ kq_medium_zone_changed:"Cette zone ou sa réservation a changé. Actualise avant de confirmer.",
+};
+async function requestMedium(request?:Request,refreshHabitat=false) {
+ const respond=(body:object,status=200,account?:string)=>NextResponse.json(body,{status,headers:account?{...headers,[KQ_MEDIUM_ACCOUNT]:account}:headers});
+ if(!await isKqGameRequestEnabled())return respond({error:"Introuvable."},404);
+ const session=await getCurrentCustomerSessionByBackend("identity");
+ if(!session)return respond({error:"Non autorisé."},401);
+ const account=session.customerId;
+ let received:ReturnType<typeof parseKqMediumRequest>=null;
+ if(request){
+  if(!refreshHabitat&&request.headers.get(KQ_MEDIUM_ACCOUNT)!==account)return respond({error:"Le compte a changé. Recharge l’atelier."},409,account);
+  const ip=getRequestIp(request),key=`kq-medium:${account}:${ip}`;
+  const rate=await hitRateLimit({key,windowSeconds:60,maxHits:30});
+  if(!rate.allowed){
+   logRateLimitRejection({endpoint:refreshHabitat?"GET /api/arena/placard/warehouse/medium?habitat=1":"POST /api/arena/placard/warehouse/medium",key,ip,windowSeconds:60,maxHits:30,retryAfterSeconds:rate.retryAfterSeconds});
+   return NextResponse.json({error:"Trop de demandes. Réessaie dans un instant."},{status:429,headers:{...headers,[KQ_MEDIUM_ACCOUNT]:account,"Retry-After":String(rate.retryAfterSeconds)}});
+  }
+ }
+ if(request&&!refreshHabitat){
+  if(Number(request.headers.get("Content-Length")??0)>4096)return respond({error:"Demande trop volumineuse."},413,account);
+  const bounded=await readRequestBody(request); if(!bounded.ok)return bounded.response;
+  received=parseKqMediumRequest(await bounded.body.json().catch(()=>null));
+  if(!received)return respond({error:feedback.kq_medium_invalid},400,account);
+ }
+ try{
+  // The explicit habitat view uses the same offline catch-up as Irrigation.
+  // Settle already-authorized water orders before interpreting dry intervals.
+  if(refreshHabitat)await getKqWarehouseCare(account);
+  if(received?.command.action==="fill-olla"||received?.command.action==="repot")await settleKqCultureCycles(account);
+  const {data,error}=await createSupabaseServiceClient().rpc("rpc_kq_medium",{p_user_id:account,p_request_key:received?.requestKey??null,p_command:received?.command??null});
+  if(error){
+    const token=error.message.split(/[^a-z_]/).find(x=>Object.hasOwn(feedback,x));
+    return token?respond({error:feedback[token]},409,account):respond({error:"Atelier momentanément indisponible."},503,account);
+  }
+  return data?respond(data,200,account):respond({error:feedback.kq_medium_profile},409,account);
+ }catch{return respond({error:"Atelier momentanément indisponible."},503,account);}
+}
+export async function GET(request?:Request){const habitat=!!request&&new URL(request.url).searchParams.get("habitat")==="1";return habitat?requestMedium(request,true):requestMedium();}
+export async function POST(request:Request){return requestMedium(request);}

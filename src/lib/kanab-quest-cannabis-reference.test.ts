@@ -13,7 +13,8 @@ describe('Cannabis reference encyclopedia', () => {
     const ids = new Set(articles.map(article => article.id));
     const sources = new Set(catalog.sources.map(source => source.id));
     expect(catalog.topics).toHaveLength(9);
-    expect(catalog.articles).toHaveLength(55);
+    expect(catalog.articles).toHaveLength(58);
+    expect(catalog.articles.find(article=>article.id==="soil-amendments-2")).toMatchObject({title:"Paillis et couverts : des fonctions à distinguer",topicId:"cultivation"});
     expect(catalog.articles.filter(article => article.topicId === 'history').map(article => article.id)).toEqual(['ref-histoire-culture', 'ref-histoire-politiques', FORMATION_FIBRES]);
     expect(catalog.records).toHaveLength(137);
     expect(catalog.records.filter(article => article.topicId === 'terpenes')).toHaveLength(28);
@@ -45,7 +46,11 @@ describe('Cannabis reference encyclopedia', () => {
       for (const source of [...article.sourceIds, ...article.sections.flatMap(section => [...section.sourceIds, ...(section.details?.sourceIds || [])])]) expect(sources.has(source), `${article.id}: ${source}`).toBe(true);
       for (const related of article.relatedArticleIds) expect(ids.has(related), `${article.id}: ${related}`).toBe(true);
       for (const section of article.sections) {
-        expect(section.sourceIds.some(id => catalog.sources.some(source => source.id === id && source.access !== 'unavailable')), `${article.id}/${section.id}: consulted evidence`).toBe(true);
+        if (section.basis === "game") {
+          expect(section.paragraphs.join(" "), `${article.id}/${section.id}: explicitly simulated`).toMatch(/dans le jeu|bac fictif/i);
+        } else {
+          expect(section.sourceIds.some(id => catalog.sources.some(source => source.id === id && source.access !== 'unavailable')), `${article.id}/${section.id}: consulted evidence`).toBe(true);
+        }
         if (section.details) {
           expect(section.details.title).toBeTruthy();
           expect(section.details.paragraphs.length).toBeGreaterThan(0);
@@ -135,4 +140,20 @@ describe('Cannabis reference encyclopedia', () => {
     expect(new Set(questions.map(item => normalizeCannabisSearch(item.prompt))).size).toBe(30);
     for (const topic of HEMP_QUIZ_TOPICS) expect(questions.filter(question => question.topicId === topic.id), topic.id).toHaveLength(3);
   });
+});
+
+it("retrouve le cours du premier bac et ses sources par son lien stable", async () => {
+  const catalog = await loadCannabisReferenceCatalog();
+  const article = findCannabisReferenceArticle(catalog, "reference", "formation-preparer-substrat");
+  expect(article?.topicId).toBe("cultivation");
+  expect(article?.sections.map(section => section.id)).toEqual(["capacite", "choisir", "comparer"]);
+  expect(catalog.sources.filter(source => article?.sourceIds.includes(source.id))).toHaveLength(3);
+});
+
+it("relie le cours d’irrigation au cours sur le substrat", async () => {
+  const catalog = await loadCannabisReferenceCatalog();
+  const article = findCannabisReferenceArticle(catalog, "reference", "formation-arroser-nourrir-attendre");
+  expect(article?.topicId).toBe("cultivation");
+  expect(article?.relatedArticleIds).toContain("formation-preparer-substrat");
+  expect(article?.sections.map(section => section.id)).toEqual(["lire-eau", "agir", "lire-nutrition"]);
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { KQ_WOOD_BED, KQ_WOOD_BED_CODE } from "@/lib/kq-wood-bed";
 import { useId } from "react";
 import { getKqWarehouseDevice } from "@/lib/kanab-quest-warehouse-catalog";
 import { getKqWarehouseOption, type KqWarehouseOptionFamily } from "@/lib/kanab-quest-warehouse-options";
@@ -34,7 +35,7 @@ export function SceneDefinitions({ id, grid: GRID }: { id: string; grid: PlanGri
 /** Small workshop props show which systems are assigned; their size is illustrative. */
 function ModuleProp({ family, optionCode }: { family: KqWarehouseOptionFamily; optionCode?: string }) {
   const variant = optionCode?.endsWith("-03") ? 3 : optionCode?.endsWith("-02") ? 2 : 1;
-  return <image href={`/placard/equipment-sylvain-v1/${family}-${variant}.webp`} x="-1" y="-1" width="16" height="16" preserveAspectRatio="xMidYMid meet" />;
+  return <image href={optionCode === KQ_WOOD_BED_CODE ? KQ_WOOD_BED.artwork : `/placard/equipment-sylvain-v1/${family}-${variant}.webp`} x="-1" y="-1" width="16" height="16" preserveAspectRatio="xMidYMid meet" />;
 }
 
 export function KqWarehouseModuleObject({ family, optionCode, className }: { family: KqWarehouseOptionFamily; optionCode?: string; className?: string }) {
@@ -58,11 +59,21 @@ function ZoneIllustration({ zone, id, growing, sharedAir, grid: GRID, tint, show
   const extractors = lit && !sharedAir ? getKqWarehouseFixturePositions(zone.width, zone.height, "air", zone.airCode) : [];
   const running = lit && growing && zone.active;
   const modules = (zone.optionCodes ?? []).map(code => getKqWarehouseOption(code)).filter(option => option !== undefined);
+  const woodBed = modules.some(option => option.code === KQ_WOOD_BED_CODE);
+  const props = modules.filter(option => option.code !== KQ_WOOD_BED_CODE);
   const moduleColumns = Math.max(1, Math.floor((width - 4) / 16));
-  const visibleModules = modules.slice(0, Math.min(8, moduleColumns * Math.max(1, Math.floor(height / 32))));
+  const visibleModules = props.slice(0, Math.min(8, moduleColumns * Math.max(1, Math.floor(height / 32))));
   return <g pointerEvents="none" opacity={zone.active ? 1 : .58} data-culture-running={running}>
     <rect x={x + 1} y={y + 1} width={width - 2} height={height - 2} fill={tint} fillOpacity=".88" stroke="#4a5147" strokeWidth="1.5" />
-    <rect x={x + 1} y={y + 1} width={width - 2} height={height - 2} fill={`url(#${id}-${growing && zone.active ? "plants" : "pots"}-rows)`} />
+    {woodBed ? <g data-warehouse-module={KQ_WOOD_BED_CODE}>
+      <title>{KQ_WOOD_BED.name}</title>
+      {Array.from({ length: area }, (_, i) => <g key={i} transform={`translate(${i % zone.width * GRID.cell} ${Math.floor(i / zone.width) * GRID.cell}) scale(${GRID.cell / 30})`}>
+        <rect x="1" y="1" width="28" height="28" fill="#ca9f68" stroke="#674a30" />
+        <path d="M1 1l4 4m24-4-4 4M1 29l4-4m24 4-4-4" stroke="#967141" />
+        <rect x="5" y="5" width="20" height="20" fill="#514237" stroke="#292b25" strokeWidth="2" />
+        {running && <use href={`#${id}-plants`} x="5" y="5" width="20" height="20" />}
+      </g>)}
+    </g> : <rect x={x + 1} y={y + 1} width={width - 2} height={height - 2} fill={`url(#${id}-${growing && zone.active ? "plants" : "pots"}-rows)`} />}
     {showLighting && <g data-lighting-zone={zone.id} data-lighting-state={!lit ? "unlit" : zone.active ? "lit" : "paused"}
       data-equipment-code={lit ? zone.lightingCode : undefined} data-equipment-count={[...rows.values()].reduce((count, row) => count + row.length, 0)}>
       {[...rows].map(([row, fixtures]) => <g key={row} data-lighting-row={row}>{fixtures.map((point, index) =>
@@ -78,7 +89,7 @@ function ZoneIllustration({ zone, id, growing, sharedAir, grid: GRID, tint, show
       return <g key={index}><use data-plan-fixture="air" href={`#${id}-air`} x={cx - 5.5} y={cy - 5.5} width="11" height="11" />{running && <path className={styles.airFlow} data-warehouse-activity="air" d={`M${cx - 1.5} ${cy - 3.5}q-9-3-15 0m15 3q-9-3-15 0`} fill="none" stroke="#e7efc5" strokeWidth=".85" strokeDasharray="3 4" />}</g>;
     })}</g>}
     {visibleModules.map((option, index) => <g key={option.code} data-warehouse-module={option.code} transform={`translate(${x + 2 + index % moduleColumns * 16} ${y + height - 15 - Math.floor(index / moduleColumns) * 15})`}><title>{`${option.name} · affecté à ${area} m²`}</title><ModuleProp family={option.family} optionCode={option.code} /></g>)}
-    {modules.length > visibleModules.length && <g><rect x={x + width - 12} y={y + height - 10} width="11" height="8" rx="2" fill="#24493e" /><text x={x + width - 6.5} y={y + height - 4} textAnchor="middle" fill="#f7e8b9" fontSize="6">+{modules.length - visibleModules.length}</text></g>}
+    {props.length > visibleModules.length && <g><rect x={x + width - 12} y={y + height - 10} width="11" height="8" rx="2" fill="#24493e" /><text x={x + width - 6.5} y={y + height - 4} textAnchor="middle" fill="#f7e8b9" fontSize="6">+{props.length - visibleModules.length}</text></g>}
   </g>;
 }
 
