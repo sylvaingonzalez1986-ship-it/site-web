@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { isKqMaintenanceAdminRequest } from "@/lib/kanab-quest-player-request-access";
 import { KanabQuestMaintenance } from "@/components/contest/KanabQuestMaintenance";
 import { isKqMaintenanceEnabled, isKqMaintenancePlayEntry } from "@/lib/kq-maintenance";
 import { ContestArenaPage, type ContestArenaPageProps } from "@/components/contest/ContestArenaPage";
@@ -14,6 +16,9 @@ export const metadata: Metadata = {
 };
 
 export default async function ArenaPage({ searchParams }: Pick<ContestArenaPageProps, "searchParams">) {
-  if (isKqMaintenanceEnabled() && isKqMaintenancePlayEntry(await searchParams)) return <KanabQuestMaintenance />;
+  if (isKqMaintenanceEnabled() && isKqMaintenancePlayEntry(await searchParams)) {
+    if (await isKqMaintenanceAdminRequest()) redirect("/arene/placard");
+    return <KanabQuestMaintenance />;
+  }
   return <ContestArenaPage searchParams={searchParams} />;
 }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ADMIN_ALLOWED_EMAIL } from "@/lib/admin-allowlist";
 import { ARENA_OPENING_AT } from "@/lib/arena-opening";
 
 const openingAt = Date.parse(ARENA_OPENING_AT);
@@ -31,11 +32,23 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe("Placard page entry", () => {
-  it("shows maintenance before login for visitors and links directly to the quarter", async () => {
+  it("shows maintenance to unsigned visitors and signed-in beta players", async () => {
     vi.stubEnv("KQ_GAME_MAINTENANCE", "true");
+    for (const session of [null, { customerId: "player", customer: { email: "ordinary@example.test", contestBetaEnabled: true } }]) {
+      mocks.session.mockResolvedValue(session);
+      const result = await renderPage({ view: "workshop", admin: "1" });
+      expect(result.type.name).toBe("KanabQuestMaintenance");
+    }
+  });
+
+  it("renders the real game only for the verified owner during maintenance", async () => {
+    vi.stubEnv("KQ_GAME_MAINTENANCE", "true");
+    vi.stubEnv("ADMIN_ALLOWED_EMAILS", ADMIN_ALLOWED_EMAIL);
+    mocks.session.mockResolvedValue({customerId: "owner-id", customer: {email: ADMIN_ALLOWED_EMAIL}});
     const result = await renderPage({ view: "workshop" });
-    expect(result.type.name).toBe("KanabQuestMaintenance");
-    expect(mocks.session).not.toHaveBeenCalled();
+    expect(result.key).toBe("owner-id");
+    expect(result.props.userId).toBe("owner-id");
+    expect(mocks.session).toHaveBeenCalledExactlyOnceWith("identity");
   });
   it("sends a visitor without a customer session to login with a return to the Placard", async () => {
     vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "false");

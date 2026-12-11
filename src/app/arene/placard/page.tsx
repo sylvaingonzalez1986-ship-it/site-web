@@ -7,7 +7,7 @@ import { ArenaGameEntry } from "@/components/contest/ArenaGameEntry";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isContestFeatureEnabledServer } from "@/lib/contest-feature";
 import { isKqGameOpen } from "@/lib/kanab-quest-player-access";
-import { isKqPlayerRequestEnabled } from "@/lib/kanab-quest-player-request-access";
+import { isKqMaintenanceAdminIdentity, isKqPlayerRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { sanitizeNextPath } from "@/lib/safe-next-path";
 import { getArenaBetaConnectionKey } from "@/lib/supabase/arena-beta-connection";
 import { normalizeKqVillageLocation } from "@/lib/kanab-quest-world-mode";
@@ -20,7 +20,13 @@ export const metadata: Metadata = {
 export default async function PlacardPlayerPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (isKqMaintenanceEnabled()) return <KanabQuestMaintenance />;
+  if (isKqMaintenanceEnabled()) {
+    const session = await getCurrentCustomerSessionByBackend("identity");
+    if (!session || !isKqMaintenanceAdminIdentity(session)) return <KanabQuestMaintenance />;
+    const connectionKey = await getArenaBetaConnectionKey(session.customerId);
+    return <ArenaGameEntry key={session.customerId} userId={session.customerId} connectionKey={connectionKey}
+      betaConnectionKey={isKqGameOpen() ? null : connectionKey} />;
+  }
   if (isArenaPrelaunch() && !await isKqPlayerRequestEnabled()) redirect("/arene?mode=jouer&ouverture=1");
   const gameOpen = isKqGameOpen();
   if (!gameOpen && !isContestFeatureEnabledServer()) notFound();

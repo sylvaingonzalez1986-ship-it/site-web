@@ -36,15 +36,36 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 describe("public Kanab Quest game beta", () => {
   beforeEach(() => { vi.mocked(Date.now).mockReturnValue(Date.parse("2026-11-22T16:00:00Z")); });
 
-  it("closes game actions during maintenance, before changing a run or looking up the user", async () => {
+  it("keeps maintenance closed to other admins, beta testers, ordinary accounts and guests", async () => {
     vi.stubEnv("KQ_GAME_MAINTENANCE", "true");
-    mocks.session.mockResolvedValue(player("ordinary@example.test"));
-    expect(await isKqGameRequestEnabled()).toBe(false);
-    expect(await isKqPlayerRequestEnabled()).toBe(false);
-    expect(await isKqPlayerIdentityEnabled(player("ordinary@example.test"))).toBe(false);
-    expect((await POST(new Request("https://example.test/api/arena/placard/runs", { method:"POST" }))).status).toBe(404);
-    expect(mocks.session).not.toHaveBeenCalled();
+    vi.stubEnv("ADMIN_ALLOWED_EMAILS", `${ADMIN_ALLOWED_EMAIL},other-admin@example.test`);
+    for (const identity of [player("other-admin@example.test"), player("beta@example.test", true), player("ordinary@example.test"), null]) {
+      mocks.session.mockResolvedValue(identity);
+      expect(await isKqGameRequestEnabled()).toBe(false);
+      expect(await isKqPlayerRequestEnabled()).toBe(false);
+      expect(await isKqPlayerIdentityEnabled(identity)).toBe(false);
+      expect((await POST(new Request("https://example.test/api/arena/placard/runs?admin=1", { method:"POST" }))).status).toBe(404);
+    }
+    expect(mocks.beta).not.toHaveBeenCalled();
+    expect(mocks.activeRun).not.toHaveBeenCalled();
     expect(mocks.startRun).not.toHaveBeenCalled();
+  });
+
+  it("lets the authenticated owner read and update only their own game during maintenance", async () => {
+    vi.stubEnv("KQ_GAME_MAINTENANCE", "true");
+    vi.stubEnv("ADMIN_ALLOWED_EMAILS", ADMIN_ALLOWED_EMAIL);
+    const identity = player(ADMIN_ALLOWED_EMAIL);
+    mocks.session.mockResolvedValue(identity);
+    expect(await isKqPlayerIdentityEnabled(identity)).toBe(true);
+    expect((await GET(new Request("https://example.test/api/arena/placard/runs"))).status).toBe(200);
+    expect(mocks.activeRun).toHaveBeenCalledWith(identity.customerId, {});
+    expect((await POST(new Request("https://example.test/api/arena/placard/runs", {
+      method: "POST", body: JSON.stringify({ customerId: "other-account", buddieCode: "BUDDIE-1", deckCodes: [] }),
+    }))).status).toBe(201);
+    expect(mocks.startRun).toHaveBeenCalledWith(identity.customerId, expect.objectContaining({ buddieCode: "BUDDIE-1" }));
+    vi.stubEnv("ADMIN_ALLOWED_EMAILS", "other-admin@example.test");
+    expect(await isKqGameRequestEnabled()).toBe(false);
+    expect(await isKqPlayerIdentityEnabled(identity)).toBe(false);
   });
 
   it("lets an ordinary player read and write their own game while physical prize routes stay closed", async () => {
