@@ -12,8 +12,8 @@ import board from "./KqWarehousePilotage.module.css";
 type Living=NonNullable<KqMediumSnapshot["livingSoil"]>;
 const labels={stock:"Poser depuis le stock",buy:"Acheter",collect:"Récupérer"};
 const date=(value:string)=>new Date(value).toLocaleString("fr-FR",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"});
-export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refresh}:{
- bed:KqLivingBed; living:Living; zoneId:string;running:boolean;busy:boolean; cash:number;
+export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refresh,embedded=false}:{
+ bed:KqLivingBed; living:Living; zoneId:string;running:boolean;busy:boolean; cash:number; embedded?:boolean;
  choose:(command:KqMediumCommand,label:string,result:string)=>void; refresh:()=>void;
 }){
  const options=living.mulchOptions;
@@ -44,8 +44,9 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
    <strong>{title}</strong><small>{blocked??`${formatKqCash(q.cents)} · ${formatKqMulchTime(q.minutes)}`}</small>
   </button>];
  });
- return <details className={styles.mulch} data-bed-mulch>
-  <summary><Layers3 size={19} aria-hidden="true"/><strong>Paillage</strong><span>{current}{layer&&!layer.active?" · à retirer":""}</span></summary>
+ const Container=embedded?"div":"details";
+ return <Container className={styles.mulch} data-bed-mulch data-embedded={embedded||undefined}>
+  {!embedded&&<summary><Layers3 size={19} aria-hidden="true"/><strong>Paillage</strong><span>{current}{layer&&!layer.active?" · à retirer":""}</span></summary>}
   <div className={styles.inner}>
    {covered&&<p data-mulch-current><strong>{current}</strong>{layer?.active?` · utile jusqu’au ${date(layer.until)} (Paris)`:layer?" · la protection est terminée.":""}</p>}
    <figure className={styles.cut} data-layer={layer?.code??(bed.covered?"residues":!store?picked:undefined)} data-preview={!covered||undefined} aria-label={covered?`Paillage en place : ${current}`:`Aperçu de ${label}`}>
@@ -88,5 +89,5 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
      opening="Voir le cours sur les paillis" returnLabel="Retour au paillage"/>
     <button type="button" className={board.control} disabled={busy} onClick={refresh}>Actualiser le bac</button></div>
   </div>
- </details>;
+ </Container>;
 }

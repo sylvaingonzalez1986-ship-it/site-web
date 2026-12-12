@@ -265,3 +265,61 @@
 .startBed > details > p,.quote > p { margin:.3rem 0; }
 .startBed .checkout { padding:.25rem 0; }
 .startBed .stockRecovery > strong { display:block; margin-top:.4rem; }
+
+/* A compact field notebook, not another stack of independent panels. */
+.dashboard { color:#163930; border:1px solid #879781; border-top:3px solid #285e53; background:#edf0dd; padding:.38rem .48rem .46rem; border-radius:5px 5px 3px 3px; }
+.dashboardHeading { display:flex; align-items:baseline; justify-content:space-between; gap:.3rem; padding:0 .13rem .28rem; }
+.dashboardHeading h4 { margin:0; font-size:1.04rem; line-height:1.15; }
+.dashboardHeading small { color:#36574a; font-size:.75rem; white-space:nowrap; }
+.dashboardAlerts { display:flex; gap:.38rem; align-items:flex-start; margin:0 0 .28rem; padding:.26rem .35rem; background:#f7e3bb; color:#693319; border-left:3px solid #9c5425; font:.75rem/1.26 system-ui,sans-serif; font-weight:710; }
+.dashboardAlerts svg { flex:none; }
+.dashboardGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; background:#a7af98; border:1px solid #a7af98; }
+.dashboardGrid .dashboardTile { display:grid; gap:.12rem; align-content:start; text-align:left; color:#143d33; background:#fbf4df; border:0; padding:.32rem .42rem; min-width:0; min-height:51px; cursor:pointer; font:inherit; }
+.dashboardTile > span:first-child { display:grid; grid-template-columns:17px minmax(0,auto) 14px; align-items:center; gap:.2rem; justify-content:start; font-size:.72rem; line-height:1.2; font-weight:730; }
+.dashboardTile > span:first-child > svg:last-child { opacity:.76; }
+.dashboardTile > strong { font-size:.75rem; line-height:1.16; overflow-wrap:anywhere; }
+.dashboardGrid .dashboardTile[aria-expanded=true] { background:#e2ead7; box-shadow:inset 0 -3px #276453; }
+.dashboardTile[aria-expanded=true] > span > svg:last-child { transform:rotate(180deg); }
+.dashboardGrid .dashboardTile[data-warning=true] { color:#733518; background:#fbecd0; }
+.dashboardTile:focus-visible { outline:2px solid #174b43; outline-offset:-2px; }
+.dashboardTile:disabled { cursor:default; opacity:.72; }
+.dashboardTile .reserveMarks,.colonyMarks { display:flex; gap:3px; width:3.2rem; margin:.05rem 0 0; }
+.dashboardTile .reserveMarks i,.colonyMarks i { height:4px; flex:1; border-radius:2px; }
+.colonyMarks i { border:1px solid #708575; }
+.colonyMarks i[data-state=steady] { background:#3c7160; }
+.colonyMarks i:is([data-state=low],[data-state=excess]) { background:#b26535; border-color:#874522; }
+.dashboardDetail:not([hidden]) { margin-top:.4rem; padding:.38rem .55rem; background:#fffae7; border-left:3px solid #669183; }
+.dashboardDetail > :first-child { margin-block-start:0; }
+.dashboardDetail .colonyPanel { margin:0; border-top:0; }
+.dashboardDetail .colonyPanel .faunaChoices > li:first-child { border-top:0; }
+.dashboard + .dashboardDetail .bedIdentity { margin:0; }
+.aquarium[data-compact=true] { grid-template-columns:minmax(0,1fr); margin:0; }
+.aquarium[data-compact=true] .aquariumArt { max-height:56dvh; }
+.aquariumObserver { min-width:0; }
+.aquariumObserver > summary { cursor:pointer; font-size:.84rem; min-height:44px; align-content:center; padding:0 .65rem; color:#fbdea0; font-weight:720; }
+.aquariumObserver > summary:focus-visible { outline:2px solid #fbdea0; outline-offset:-3px; }
+.aquariumObserver > .aquariumSpecimen { margin:.4rem; }
+.aquariumEntry:has(.aquarium[data-compact=true]) { margin:.14rem 0 0; }
+@media (min-width:560px) { .dashboardGrid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (orientation:landscape) and (max-height:500px) { .aquarium[data-compact=true] .aquariumArt { max-height:45dvh; } }
+.bed:has(> .dashboard) { border-top:0; gap:.3rem; padding-top:.35rem; }
+@media (orientation:landscape) and (max-height:500px) {
+  :global(dialog[data-app-dialog]:has([data-bed-dashboard]) > header) {
+    box-sizing:border-box; min-height:0; padding-block:4px;
+  }
+  .aquarium[data-compact=true] .aquariumArt { max-height:40dvh; }
+  .bed:has(.dashboardAlerts) .aquarium[data-compact=true] .aquariumArt { max-height:36dvh; }
+}
+.dashboardAlerts { justify-content:space-between; flex-wrap:wrap; align-items:center; gap:.3rem .5rem; }
+.dashboardAlertText { display:flex; align-items:flex-start; gap:.33rem; flex:1 1 11rem; min-width:0; }
+.dashboardAlertText svg { flex:none; }
+.dashboardAlertActions { display:flex; gap:.28rem; flex-wrap:wrap; }
+.dashboardAlertActions button { background:#fff5d8; color:#692e11; border:1px solid #aa7348; border-bottom-width:2px; border-radius:4px; padding:.15rem .45rem; font:750 .76rem/1.18 system-ui,sans-serif; cursor:pointer; }
+.dashboardAlertActions button:active { background:#efcf97; }
+.dashboardAlertActions button:focus-visible { outline:2px solid #783e19; outline-offset:2px; }
+.dashboardAlertActions button:disabled { opacity:.64; cursor:default; }
+@media (orientation:landscape) and (max-height:500px) {
+  .bed:has(.dashboardAlertActions) .aquarium[data-compact=true] .aquariumArt {
+    max-height:clamp(92px,calc(100dvh - 272px),190px);
+  }
+}

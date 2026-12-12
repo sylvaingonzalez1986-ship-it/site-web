@@ -409,12 +409,13 @@ async function journey(browser, origin, target, viewport, welcome) {
       await act('[data-bed-mix-quote]:enabled');
       await act('[aria-label="Devis de remplissage"] button:enabled');
       await act('[aria-label="Confirmation du bac"] button:first-child:enabled');
-      await wait('[data-bed-contents]');
+      await wait('[data-bed-dashboard]');
       cashAfterBed = (await fixtureState(page)).production.cashCents;
       assert(cashAfterBed < cashAfterInstallation, 'Le mélange doit avoir son propre coût');
       await capture('meme-bac-rempli');
       const fill = (await fixtureState(page)).calls.find(call => call.body?.action === 'bed-mix');
       assert.equal(fill?.body.zoneId, plantedZone);
+      await act('[data-bed-panel="reserve"]');
       await tapText('button', 'Préparer le semis');
     }
     await wait('[data-sylvain-culture-setup]');

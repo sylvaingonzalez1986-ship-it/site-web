@@ -50,7 +50,7 @@ try{
  const crop='[data-plan-crop-hit="starter"]';
  await press(crop);
  await press('[data-zone-soil="starter"]');
- await press('[data-bed-aquarium-entry] > summary');
+ await page.waitForSelector('[data-bed-aquarium-entry] [data-bed-aquarium]',{visible:true});
  await page.waitForSelector('[data-bed-aquarium],[data-live-roots]');
  await page.waitForSelector('[data-live-worms]');
  await screenshot('bac');

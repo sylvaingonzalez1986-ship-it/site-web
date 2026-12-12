@@ -1096,6 +1096,9 @@ export function KqWarehouseCareOrders({
         onDragMove={hoverProduct} onDrop={(code, x, y) => prepareProduct(code, targetAt(x, y))} onDragCancel={() => chooseProduct(null)} />
       <p className={styles.shelfStatus} role="status">{shelfStatus || (shelfProduct ? `${shelfProduct.name} · ${shelfProduct.method}. Choisis une cible sur le plan.` :
         state ? "Choisis un produit, puis sélectionne sa cible. Tu peux aussi le glisser sur le plan." : "Lecture du stock…")}</p>
+      {shelfProduct && !productTarget && getKqWarehouseInputPack(shelfProduct.id) && <button type="button" className={styles.planShelfButton}
+        data-care-restock-selected={shelfProduct.id} disabled={locked || register.busy || register.uncertain}
+        onClick={() => restockShelfProduct(shelfProduct.id)}>Réapprovisionner · {shelfProduct.name}</button>}
       {shelfProduct && !productTarget && <label className={styles.shelfTargetPicker}>
         Choisir la cible
         <select value="" onChange={event => {

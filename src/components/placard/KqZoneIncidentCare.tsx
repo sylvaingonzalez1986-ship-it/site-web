@@ -63,6 +63,11 @@ export function KqZoneIncidentCare({ runId, zoneId, label, onChange, onOpenCultu
   const order = async (code: string, key: string, price: number) => {
     const result = await purchaseKqRemoteCareProduct({productCode:code, quantity:1, requestKey:key, expectedPriceCents:price},
       createKqScopedRequest("player", api.request));
+    if (!Number.isSafeInteger(result.cashCents) || result.cashCents < 0 || result.totalPriceCents !== price
+      || typeof result.replayed !== "boolean" || (!result.replayed && !result.inventory?.some(item =>
+        item.productCode === code && item.deliveryAt && Number.isFinite(Date.parse(item.deliveryAt))))) {
+      throw new Error("Commande à vérifier. Aucun délai n’est confirmé.");
+    }
     const updated = await loadReserve();
     setNotice(result.replayed ? "Commande déjà enregistrée. Aucun nouveau débit."
       : "Commande enregistrée · livraison sous 48 h de jeu. Aucun soin lancé.");

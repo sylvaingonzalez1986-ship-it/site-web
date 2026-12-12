@@ -1,0 +1,23 @@
+{
+  "scope": "In-game product illustrations, not commercial photographs",
+  "date": "2026-12-12",
+  "process": "Original ImageGen illustrations using manufacturer packshots and front-of-pack references. Transparent square WebP for the shared artwork resolver. No product data changed.",
+  "products": [
+    {
+      "code": "CARE-ORGANIC-FEED",
+      "label": "Biobizz Bio·Grow — 500 mL",
+      "manufacturer": "https://biobizz.com/fr/products/bio-grow",
+      "retailerFormatReference": "https://www.culture-hydroponique.com/engrais-de-base-biobizz/117-biobizz-bio-grow-500ml.html",
+      "notes": "White ribbed cap, tall charcoal bottle, cream kraft label, forest-green wording and disc.",
+      "artwork": "/placard/inputs-v1/biobizz-bio-grow-500-v1.webp"
+    },
+    {
+      "code": "CARE-SEAWEED",
+      "label": "Biobizz Alg·A·Mic — 500 mL",
+      "manufacturer": "https://biobizz.com/fr/products/alg-a-mic",
+      "retailerFormatReference": "https://www.culture-hydroponique.com/biobizz/113-biobizz-alg-a-mic-500-ml.html",
+      "notes": "White ribbed cap, sage-green bottle, cream kraft label, brighter green wording and disc.",
+      "artwork": "/placard/inputs-v1/biobizz-alg-a-mic-500-v1.webp"
+    }
+  ]
+}

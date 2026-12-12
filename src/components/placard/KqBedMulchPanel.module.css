@@ -26,3 +26,4 @@
 .woodlice{width:7%;min-width:18px;left:30%;top:32%}
 .hyphae{width:21%;right:19%;top:47%}
 .hyphae[data-activity="forming"],.hyphae[data-activity="slowed"]{opacity:.52}
+.mulch[data-embedded=true]{border:0;margin:0}

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { getKqTerralbaEffect } from "@/lib/kq-terralba-effects";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
+import { hasKqCareDelivery, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqWarehouseInputPack, type KqWarehousePreparationItem } from "@/lib/kanab-quest-warehouse-preparations";
 import type { useWarehousePreparations } from "./useWarehousePreparations";
@@ -29,7 +30,7 @@ function InputCard({ item, pack, register }: { item: Input; pack: Pack; register
   const art = getKqCareProductArtwork(item.code);
   const compactArtwork = art?.packshot || art?.materialSample;
   const terralba = item.code.startsWith("CARE-TERRALBA-");
-  const delayed = item.code === "CARE-STRATIOLAELAPS";
+  const delayed = hasKqCareDelivery(item.code);
   const correction = getKqTerralbaEffect(item.code);
   const receipt = register.lastPackPurchase;
   const productImage = art && <div className={styles.productImage}><Image src={art.src} width={140} height={110} sizes="140px" alt="" /></div>;
@@ -56,7 +57,7 @@ function InputCard({ item, pack, register }: { item: Input; pack: Pack; register
       {quoted && valid && count > 1 && <small>{count} conditionnements · {charges(count * uses)}</small>}
       <button type="button" data-warehouse-buy-pack={item.code} disabled={!affordable || register.busy || register.uncertain}
         onClick={() => { if (total !== null) register.act({ action: "purchasePack", code: item.code, quantity: count, expectedCents: total }); }}>
-        {total === null ? valid ? "Tarif à vérifier" : "Choisir de 1 à 100" : `${delayed ? "Commander" : "Acheter"} · ${formatKqCash(total)}`}
+        {total === null ? valid ? "Tarif à vérifier" : "Choisir de 1 à 100" : `${delayed ? "Commander" : "Acheter"} · ${formatKqCash(total)}${delayed ? ` · ${KQ_CARE_DELIVERY_HOURS} h de jeu` : ""}`}
       </button>
       {total !== null && !affordable && <small>Trésorerie insuffisante pour cet achat.</small>}
       {receipt?.code === item.code && <p role="status" className={styles.receipt}>{delayed ? "Commande enregistrée · 48 h de jeu avant la livraison." : `${charges(receipt.charges)} ajoutées au stock.`}</p>}

@@ -67,7 +67,7 @@ function Earthworm({id,index}:{id:string;index:number}) {
 // Same body proportions as the approved aquarium: ~2.6 mm and ~15.5 mm in a metre-wide bed.
 const springScale=2.6*.79/30,woodScale=15.5*.79/32;
 const nearby=(points:number|undefined,cap:number)=>typeof points==="number"&&points>0?Math.min(cap,Math.max(1,Math.ceil(points))):0;
-export function KqBedAquarium({bed,running,stage,cycle,serverNow}:{bed:KqLivingBed;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number}){
+export function KqBedAquarium({bed,running,stage,cycle,serverNow,compact=false}:{bed:KqLivingBed;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number;compact?:boolean}){
  const svg=useRef<SVGSVGElement>(null),id=useId();
  const [playing,setPlaying]=useState(false);
  const [selection,setLens]=useState<"all"|"worms"|"spring"|"wood"|"fungi"|"air"|"roots">("all");
@@ -126,7 +126,8 @@ export function KqBedAquarium({bed,running,stage,cycle,serverNow}:{bed:KqLivingB
   air:"Les galeries facilitent la circulation de l’air ; elles ne produisent pas d’oxygène.",
  };
 
- return <figure className={styles.aquarium} data-bed-aquarium data-observing={lens} data-macro={macro||undefined} aria-label="Coupe animée du bac">
+ const Observer=compact?"details":"div";
+ return <figure className={styles.aquarium} data-compact={compact||undefined} data-bed-aquarium data-observing={lens} data-macro={macro||undefined} aria-label="Coupe animée du bac">
   <div className={styles.aquariumStage}>
   <svg ref={svg} viewBox={macro?(lens==="roots"?"340 250 338 291":lens==="wood"?"580 268 230 160":lens==="spring"?"265 270 310 204":lens==="fungi"?"240 269 510 309":lens==="air"?"390 249 280 269":"254 235 520 293"):`0 ${sceneTop} 1000 ${623-sceneTop}`} role="img" aria-label="Bac en bois vu en coupe, habitants de la sauvegarde" className={styles.aquariumArt}>
    <defs>
@@ -177,6 +178,8 @@ export function KqBedAquarium({bed,running,stage,cycle,serverNow}:{bed:KqLivingB
    {!macro&&bed.area===1&&<g aria-hidden="true" fill="#fff1ce" stroke="#fff1ce" transform="translate(799 548)"><rect x="-21" y="-10" width="124" height="41" rx="4" fill="#182920" stroke="#b48548"/><g><path d="M0-5v10M0 0h79m0-5v10" fill="none" strokeWidth="2"/><text x="39.5" y="20" textAnchor="middle" stroke="none" fontSize="21">10 cm</text></g></g>}
   </svg>
   </div>
+  <Observer className={styles.aquariumObserver} onToggle={compact?(event)=>{if(event.target instanceof HTMLDetailsElement&&!event.target.open){setLens("all");setMacro(false);}}:undefined}>
+  {compact&&<summary>Observer à la loupe</summary>}
   <div className={styles.aquariumTools}>
    <strong className={styles.aquariumTitle}>{macro?"À la loupe":"Vie du sol"}</strong>
    <button type="button" className={styles.aquariumPause} aria-label={playing?"Mettre en pause":"Animer la coupe"} onClick={()=>setPlaying(v=>!v)}>
@@ -193,12 +196,13 @@ export function KqBedAquarium({bed,running,stage,cycle,serverNow}:{bed:KqLivingB
    {specimenMacro&&<KqBedSpecimenMacro kind={specimenMacro}/>}
    <span><strong>{photoMacro==="wood"?"Cloporte":photoMacro==="spring"?"Collembole":"Mycélium de litière"}</strong><br/>Détail agrandi · illustration</span>
   </div>}
+  </Observer>
   <figcaption aria-live="polite">
    {frame&&<strong>{frame.label} · </strong>}{cover&&<strong>{KQ_MULCH_LABELS[cover]}{bed.mulch?.active===false?" · à retirer":""} · </strong>}
    {descriptions[lens]}
    {["all","roots","worms","air"].includes(lens)&&(airCaption||galleryCaption)&&<span>{airCaption} {galleryCaption}</span>}
    {lens==="all"&&!observable.some(x=>x.key!=="roots"&&x.present)&&<span>Pas d’habitants visibles pour l’instant.</span>}
-   {!worms&&!bed.careDue&&<span>Pour introduire des vers, ouvre « Paillage et vie du bac ».</span>}
+   {!worms&&!bed.careDue&&<span>Pour introduire des vers, ouvre « Populations ».</span>}
   </figcaption>
  </figure>;
 }

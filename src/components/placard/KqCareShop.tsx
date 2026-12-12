@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Bug, ChevronDown, Leaf, RefreshCw, Wallet } from "lucide-react";
 import { KQ_CARE_PRODUCTS, canApplyKqCareProduct } from "@/lib/kanab-quest-care";
+import { formatKqCareDelivery, hasKqCareDelivery, isKqDeficiencyOrder, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqWarehouseInputPack } from "@/lib/kanab-quest-warehouse-preparations";
 import { getKqCareSectors, sectorKey, type KqCareSector } from "@/lib/kanab-quest-care-spatial";
@@ -20,6 +21,7 @@ import { KqActionBadge } from "./KqActionBadge";
 const TARGET_LABELS: Record<string, string> = {
   roots: "Racines", nutrition: "Nutrition", stress: "Stress",
   aphids: "Pucerons", mites: "Tétranyques", thrips: "Thrips",
+  MAGNESIUM: "Magnésium", NITROGEN: "Azote", PHOSPHORUS: "Phosphore", POTASSIUM: "Potassium",
   IRON: "Carence en fer", ROOTS: "Stress racinaire", HEAT: "Stress thermique", THRIPS: "Thrips",
 };
 const INPUT_EFFECTS: Record<string, string> = {
@@ -62,6 +64,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
   const refreshGeneration = useRef(0);
   const receipts = useRef(new Map<string, { requestKey: string; runId?: string; expectedPriceCents: number }>());
   const [applyReceipt, setApplyReceipt] = useState<{ code: string; scope: string; target?: KqCareSector } | null>(null);
+  const [orderQuote, setOrderQuote] = useState<{ code: string; scope: string; price: number } | null>(null);
   const [chosenSectors, setChosenSectors] = useState<Record<string, string>>({});
   const [confirmation, setConfirmation] = useState<{ code: string; scope: string; target?: KqCareSector } | null>(null);
   const applyScope = JSON.stringify([state?.campaign?.leaderRunId ?? runId, state?.startedAt, state?.seed, state?.stageIndex, state?.phase]);
@@ -89,7 +92,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
     if (!sharedRefresh) void refresh();
     return () => { refreshGeneration.current += 1; };
   }, [refresh, sharedRefresh, refreshKey, state?.care?.applications.length]);
-  const act = async (code: string, apply: boolean, target?: KqCareSector) => {
+  const act = async (code: string, apply: boolean, target?: KqCareSector, quotedPrice?: number) => {
     if (lock.current || disabled) return;
     const retry = apply ? retryApply === code : receipts.current.has(code);
     if (!retry) {
@@ -97,7 +100,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
       if (apply) {
         if (!onApply || !state || retryApply || !(wallet.inventory[code] > 0) || !canApplyKqCareProduct(state, code, target).allowed
           || (target && getKqCareZoneStock(wallet, code, target.zoneId) < 1)) return;
-      } else if (wallet.prices[code] === undefined || wallet.cashCents < wallet.prices[code]) return;
+      } else if (wallet.prices[code] === undefined || wallet.cashCents < wallet.prices[code] || (quotedPrice !== undefined && quotedPrice !== wallet.prices[code])) return;
     }
     refreshGeneration.current += 1;
     lock.current = true; setPending(code); setFeedback(null); onBusyChange?.(true);
@@ -114,15 +117,21 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
         onPurchased?.(result.cashCents);
       }
       else {
-        const receipt = receipts.current.get(code) ?? { requestKey: createClientRequestKey(), runId: state?.campaign?.leaderRunId ?? runId ?? undefined, expectedPriceCents: wallet!.prices[code] };
+        const receipt = receipts.current.get(code) ?? { requestKey: createClientRequestKey(), runId: hasKqCareDelivery(code) ? undefined : state?.campaign?.leaderRunId ?? runId ?? undefined, expectedPriceCents: quotedPrice ?? wallet!.prices[code] };
         receipts.current.set(code, receipt);
         const result = await purchaseKqRemoteCareProduct({ productCode: code, quantity: 1, ...receipt }, request);
+        if (hasKqCareDelivery(code) && (!Number.isSafeInteger(result.cashCents) || result.cashCents < 0
+          || result.totalPriceCents !== receipt.expectedPriceCents || typeof result.replayed !== "boolean"
+          || (!result.replayed && !result.inventory?.some(item => item.productCode === code && item.deliveryAt && Number.isFinite(Date.parse(item.deliveryAt)))))) {
+          throw new Error("Commande à vérifier. Aucun délai n’est confirmé.");
+        }
         replayedPurchase = result.replayed;
         receipts.current.delete(code);
+        setOrderQuote(null);
         await refresh();
         if (Number.isSafeInteger(result.cashCents) && result.cashCents >= 0) onPurchased?.(result.cashCents);
       }
-      if (!apply) setFeedback({ scope: applyScope, code, text: replayedPurchase ? "Achat déjà enregistré. Aucun nouveau débit." : code === "CARE-STRATIOLAELAPS" && !storage ? "Commande enregistrée · livraison sous 48 h de jeu." : "Produit ajouté à la réserve. Achat réglé." });
+      if (!apply) setFeedback({ scope: applyScope, code, text: replayedPurchase ? "Achat déjà enregistré. Aucun nouveau débit." : hasKqCareDelivery(code) && !storage ? `Commande enregistrée · livraison dans ${KQ_CARE_DELIVERY_HOURS} h de jeu. Aucun soin lancé.` : "Produit ajouté à la réserve. Achat réglé." });
     } catch (error) {
       // This explicit server rejection is raised before any purchase is recorded.
       if (!apply && error instanceof Error && error.message === "Le prix ou la surface a changé. Actualise le suivi avant de confirmer.") receipts.current.delete(code);
@@ -133,7 +142,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
   const matches = blindDiagnosis ? [] : getKqCareReserveProducts(state);
   const known = !!wallet && !loading && !loadError;
   const products = view === "context" ? matches.filter(({ product }) => !cycleStock || !known
-    || (wallet.inventory[product.code] ?? 0) > 0 || retryApply === product.code).map(match => match.product) : KQ_CARE_PRODUCTS.filter(product => product.kind === view);
+    || (wallet.inventory[product.code] ?? 0) > 0 || isKqDeficiencyOrder(product.code) || retryApply === product.code).map(match => match.product) : KQ_CARE_PRODUCTS.filter(product => product.kind === view);
   const actions = getKqCareActionAvailability(known && !disabled && !pending && !recovering && !reserveState?.recovering ? wallet : null, state);
   const rayonCounts = reserveView ? actions?.usable : actions?.affordable;
   const badgeLabel = (count?: number) => reserveView ? count === 1 ? "produit utilisable" : "produits utilisables" : count === 1 ? "achat possible" : "achats possibles";
@@ -167,6 +176,10 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
       const verifyUse = retryApply === product.code;
       const canUse = Boolean(onApply && permission);
       const pack = cycleStock || warehouseShop ? getKqWarehouseInputPack(product.code) : null;
+      const delayed = !storage && hasKqCareDelivery(product.code);
+      const delivery = wallet?.deliveries?.[product.code];
+      const orderHere = cycleStock && isKqDeficiencyOrder(product.code) && (stock !== null || retryBuy);
+      const order = orderQuote?.scope === applyScope && orderQuote.code === product.code ? orderQuote : null;
       const focus = spatial && state && observedTargets ? getKqCareFocusSectors(state, product) : [];
       const sectors = view === "context" ? focus : !onChooseSector ? cropSectors : [];
       const sectorAvailable = (cell: KqCareSector) => !!wallet && !!state && getKqCareZoneStock(wallet, product.code, cell.zoneId) > 0
@@ -185,7 +198,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
           <div className={styles.productIdentity}>
             <small className={styles.stock} data-care-stock={stock ?? undefined} data-stocked={stock !== null && stock > 0 || undefined}>{stock === null ? "Stock à vérifier" : spatial || warehouseShop ? `${stock} charge${stock > 1 ? "s" : ""} en stock` : `${stock} passage${stock > 1 ? "s" : ""} disponible${stock > 1 ? "s" : ""}`}</small>
             <h3>{product.name}</h3>
-            {known && wallet.deliveries?.[product.code] && <small>En livraison · arrivée le {new Date(wallet.deliveries[product.code]).toLocaleString("fr-FR", {dateStyle:"short",timeStyle:"short"})}</small>}
+            {known && wallet.deliveries?.[product.code] && <small>En livraison · arrivée le {formatKqCareDelivery(wallet.deliveries[product.code])}</small>}
             {pack && <small>{pack.name} · {pack.format}</small>}
             <span className={styles.target}><span>Cible</span>{product.targets.map(target => TARGET_LABELS[target] ?? target).join(" · ")}</span>
             {product.pbi ? <small className={styles.role}>{product.pbi.role}</small> : null}
@@ -203,19 +216,36 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
             </select></> : target ? <strong data-care-focus>{getKqCareSectorLabel(state, target)}</strong> : null}
             {known && target && wallet.zoneQuantities?.[product.code] && <small>Charges utilisables dans cette zone · {getKqCareZoneStock(wallet, product.code, target.zoneId)}</small>}
           </div> : null}
-          {canUse ? <button type="button" data-care-product-use data-care-target={target && sectorKey(target)} className={styles.use} disabled={disabled || !!pending || (!verifyUse && useUnavailable)} onClick={() => {
+          {canUse && !(orderHere && stock === 0 && !verifyUse) ? <button type="button" data-care-product-use data-care-target={target && sectorKey(target)} className={styles.use} disabled={disabled || !!pending || (!verifyUse && useUnavailable)} onClick={() => {
             if (!verifyUse && spatial && !target) openPlan();
             else if (!verifyUse && living) setConfirmation({ code: product.code, scope: applyScope, target });
             else void act(product.code, true, target);
           }}>{verifyUse ? "Vérifier l’intervention" : directlyTargeted ? living ? "Vérifier le soin · 1 charge" : "Traiter la case · 1 charge" : spatial ? "Choisir 1 m² sur le plan" : living ? "Vérifier le soin · 1 passage" : "Utiliser · 1 passage"}</button> : null}
           {directlyTargeted && onChooseSector && <button type="button" data-care-open-plan disabled={disabled || !!pending || !known || !planAvailable || !!retryApply} onClick={openPlan}>Choisir sur le plan</button>}
+          {orderHere && (!delivery || retryBuy) && <>
+            {!order && <button type="button" className={styles.buy} data-care-order={product.code}
+              disabled={disabled || !!pending || (!retryBuy && (!known || price === undefined || insufficientCash))}
+              onClick={() => retryBuy ? void act(product.code, false) : price !== undefined && setOrderQuote({code:product.code, scope:applyScope, price})}>
+              {retryBuy ? "Vérifier la commande" : `${stock && stock > 0 ? "Réapprovisionner" : "Commander"} · ${price === undefined ? "prix à vérifier" : formatPrice(price)} · ${KQ_CARE_DELIVERY_HOURS} h de jeu`}
+            </button>}
+            {order && <div role="group" aria-label="Confirmer la commande" data-care-order-quote={product.code}>
+              <p>1 conditionnement{pack ? ` · ${pack.chargesPerPack} charges` : ""} · {formatPrice(order.price)} · {KQ_CARE_DELIVERY_HOURS} h de jeu. Aucun soin lancé.</p>
+              {!retryBuy && <button type="button" className={styles.buy} disabled={!!pending} onClick={() => setOrderQuote(null)}>Annuler</button>}
+              <button type="button" className={styles.buy} data-care-order-confirm={product.code}
+                disabled={disabled || !!pending || (!retryBuy && (!known || price !== order.price || insufficientCash))}
+                onClick={() => void act(product.code, false, undefined, order.price)}>{retryBuy ? "Vérifier la commande" : "Confirmer la commande"}</button>
+              {!retryBuy && known && price !== order.price && <small>Le devis a changé. Annule et ouvre un nouveau devis.</small>}
+            </div>}
+            {insufficientCash && <small className={styles.cashHint}>Trésorerie insuffisante pour cette commande.</small>}
+          </>}
+          {orderHere && delivery && !retryBuy && <button type="button" className={styles.buy} disabled={disabled || !!pending} onClick={() => void refresh()}>Actualiser la livraison</button>}
           {!cycleStock && <>
           <span className={styles.price}><strong>{price === undefined ? "Prix à vérifier" : formatPrice(price)}</strong><small>{warehouseShop && pack ? `pour ${pack.chargesPerPack} charges` : known && wallet.areaM2 != null ? `pour ${wallet.areaM2.toLocaleString("fr-FR")} m²` : "pour 1 passage"}</small></span>
-          <button type="button" data-care-product-buy className={styles.buy} disabled={disabled || !!pending || (!retryBuy && (!known || price === undefined || insufficientCash))} onClick={() => void act(product.code, false)}>{retryBuy ? "Vérifier l’achat" : warehouseShop ? "Acheter 1 conditionnement" : "Acheter 1 passage"}</button>
+          <button type="button" data-care-product-buy className={styles.buy} disabled={disabled || !!pending || (!retryBuy && (!known || price === undefined || insufficientCash))} onClick={() => void act(product.code, false)}>{retryBuy ? "Vérifier l’achat" : warehouseShop && delayed ? `Commander · ${KQ_CARE_DELIVERY_HOURS} h de jeu` : warehouseShop ? "Acheter 1 conditionnement" : "Acheter 1 passage"}</button>
           </>}
         </footer>
         {notice?.code === product.code ? <p role="status" className={styles.notice} data-care-feedback data-care-product-feedback>{notice.text}</p> : null}
-        {permission ? <small className={styles.reason} data-available={stock !== null && stock > 0 && permission.allowed || undefined}>{verifyUse ? "Vérifie la demande déjà envoyée, sans consommer une deuxième charge." : !permission.allowed ? permission.reason : stock === null ? "Vérifie ta réserve avant de choisir une intervention." : !stock ? cycleStock ? "Stock épuisé pour cette culture." : "Aucune charge en réserve." : target && known && !sectorAvailable(target) ? getKqCareZoneStock(wallet, product.code, target.zoneId) < 1 ? "Cette zone a épuisé son stock de départ." : canApplyKqCareProduct(state!, product.code, target).reason : permission.reason}</small> : null}
+        {permission ? <small className={styles.reason} data-available={stock !== null && stock > 0 && permission.allowed || undefined}>{verifyUse ? "Vérifie la demande déjà envoyée, sans consommer une deuxième charge." : !permission.allowed ? permission.reason : stock === null ? "Vérifie ta réserve avant de choisir une intervention." : !stock ? delivery ? "Disponible à l’arrivée." : cycleStock ? "Stock épuisé pour cette culture." : "Aucune charge en réserve." : target && known && !sectorAvailable(target) ? getKqCareZoneStock(wallet, product.code, target.zoneId) < 1 ? "Cette zone a épuisé son stock de départ." : canApplyKqCareProduct(state!, product.code, target).reason : permission.reason}</small> : null}
         {retryBuy ? <small className={styles.reason}>Une demande d’achat reste à vérifier. La même demande ne sera pas débitée deux fois.</small> : null}
         {!cycleStock && insufficientCash ? <small className={styles.cashHint}>Trésorerie insuffisante pour cet achat.</small> : null}
         <details className={styles.details}>

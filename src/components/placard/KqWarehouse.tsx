@@ -335,6 +335,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const [shopOpen, setShopOpen] = useState(initialShopOpen && !initialCare && !initialWorkshopShop && initialTarget?.kind !== "storage-climate" && initialEquipmentCode !== "COMPUTER");
   const pendingPotPlacement = useRef<{ zoneId: string; code: string } | null>(null);
   const [potTarget, setPotTarget] = useState<{ id: string; name: string } | null>(null);
+  const [bedWaterReturnRevision, setBedWaterReturnRevision] = useState(0);
   const [bedTarget, setBedTarget] = useState<{ id: string; name: string } | null>(null);
   const [shopVisit, setShopVisit] = useState({ id: 0, department: initialShopDepartment ?? getKqWarehouseDepartment(room), equipmentCode: initialShopOpen ? initialEquipmentCode : undefined });
   const [workshopEquipmentCode, setWorkshopEquipmentCode] = useState<string | undefined>(initialWorkshopCode);
@@ -1696,10 +1697,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       target?.scrollIntoView({ block: "start" });
     });
   }
+  const careReturnsToBed = !!bedTarget && careTarget?.zoneId === bedTarget.id;
   function closePlanCare() {
     setZoneHealth(false);
     setCareTarget(null);
-    restoreZoneFocus();
+    if (careReturnsToBed) setBedWaterReturnRevision(revision => revision + 1);
+    else restoreZoneFocus();
   }
   function openCare(target: Omit<WarehouseCareTarget, "key"> = {}, zoneFirst = false) {
     if (spacesOn && !dirty) {
@@ -2469,7 +2472,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               <span className={styles.zonePortraitStamp} aria-hidden="true">{carePortrait ? <Image src={carePortrait} width={49} height={49} alt="" /> : <Sprout size={24} />}</span>
               <span className={styles.zoneBannerText}><small>{careZone}</small><strong>{careBuddie ?? "Soins du bac"}</strong></span>
             </span> : "Soins de la zone"}
-            className={careZone ? styles.careZoneDialog : styles.zoneActionsDialog} dialogProps={{ "data-plan-care": careTarget?.zoneId ?? careTarget?.stationId }}>
+            className={careZone ? styles.careZoneDialog : styles.zoneActionsDialog} closeLabel={careReturnsToBed ? "Revenir au bac" : undefined} dialogProps={{ "data-plan-care": careTarget?.zoneId ?? careTarget?.stationId }}>
             {zoneHealth && careTarget?.zoneId && (renderZoneHealth || careHealthRun) ? <>
               <button type="button" className={board.control} data-plan-return-from-health
                 onClick={() => { setZoneHealth(false); requestAnimationFrame(() => page.current?.querySelector<HTMLElement>("[data-plan-inspect-crop]")?.focus({ preventScroll: true })); }}>
@@ -2488,7 +2491,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             } : onOpenCulture ? zoneId => {
               const run = activeRuns.find(item => item.zoneId === zoneId && item.stageIndex < 5);
               if (run) navigateAfterOverlays(() => { setCareTarget(null); onOpenCulture(warehouseCultureHref(zoneId, run.leaderRunId ?? run.runId) + "&focus=care"); });
-            } : undefined} onOpenSoil={zoneId => {
+            } : undefined} onOpenSoil={careReturnsToBed ? undefined : zoneId => {
               const bed = snapshot.state.zones.find(item => item.id === zoneId && item.optionCodes?.includes("SIM-SUBSTRATE-01"));
               if (bed) navigateAfterOverlays(() => { setCareTarget(null); setBedTarget({ id: bed.id, name: bed.name }); });
             }} plan={snapshot.state} runs={growingRuns} orders={orders} register={preparations} target={careTarget} cashCents={snapshot.cashCents}
@@ -2636,7 +2639,17 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
         <p role="status" className={styles.warning} data-bed-light-missing>Tu peux préparer le mélange. Pour semer, installe d’abord une lampe au-dessus de ce bac depuis Aménager.</p>}
       {bedTarget && <KqLivingBedControls key={bedTarget.id} zoneId={bedTarget.id} disabled={locked} onPaid={acceptWallet}
         cultureStage={bedRun ? warehouseCultureStage(bedRun) : undefined}
-        cultureCycle={bedRun?.cultureCycle} cultureServerNow={serverTime}
+        cultureCycle={bedRun?.cultureCycle} cultureServerNow={serverTime} refreshRevision={bedWaterReturnRevision}
+        onOpenWater={!editing && !dirty && activeRuns.some(run => run.zoneId === bedTarget.id && run.stageIndex < 5) ? () => {
+          const zoneId = bedTarget.id;
+          if (!spacesOn) {
+            navigateAfterOverlays(() => { setBedTarget(null); setZoneHealth(false); openZoneCare(zoneId, "water"); });
+            return;
+          }
+          // Keep the cutaway underneath the care dialog; closing care reloads only its data.
+          setZoneHealth(false);
+          openZoneCare(zoneId, "details");
+        } : undefined}
         onOpenHealth={spacesOn && !editing && activeRuns.some(run => run.zoneId === bedTarget.id && run.stageIndex < 5) ? () => {
           const zoneId = bedTarget.id;
           navigateAfterOverlays(() => { setBedTarget(null); openCare({zoneId}); setZoneHealth(true); });

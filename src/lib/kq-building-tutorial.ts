@@ -6,7 +6,7 @@ export const BUILDING_TUTORIALS = {
  warehouse: {name:"L’Entrepôt",purpose:"Choisis un bac sur le plan pour préparer son sol ou soigner la culture.",
   moves:[
    {label:"Préparer un bac",tip:"Touche un bac vide. Choisis « Terreau seul » pour démarrer vite ou « Composer mon mélange » pour choisir les ajouts.",result:"La coupe montre ce que tu verses. Le Point boutique du bac indique ce qui manque et le coût ; rien n’est payé sans confirmation.",target:"button[data-plan-crop-hit], [data-warehouse-map]"},
-   {label:"Observer la coupe du bac",tip:"Ouvre « Voir le bac en coupe ». Choisis un habitant ou une galerie pour le voir de près.",result:"Le dessin suit la sauvegarde ; mettre l’image en pause ne met pas le jeu en pause.",target:"[data-bed-aquarium-entry] summary"},
+   {label:"Observer la coupe du bac",tip:"La coupe apparaît dès l’ouverture du bac. Touche « Observer à la loupe » pour regarder un habitant ou une galerie.",result:"Le dessin suit la sauvegarde ; mettre l’image en pause ne met pas le jeu en pause.",target:"[data-bed-aquarium-entry] summary"},
    {label:"Observer avant d’intervenir",tip:"Touche un bac planté pour ouvrir ses soins : eau, intrants et Santé.",result:"Si tu vois un symptôme, compare les indices avant d’intervenir. Le bilan s’affiche après le délai annoncé.",target:"button[data-plan-crop-hit], [data-warehouse-map]"},
    {label:"Changer de pièce",tip:"À la récolte, choisis un support libre au Séchoir. Le bac se libère quand le lot y entre.",result:"Le sol reste dans le bac. Une fois le séchage terminé, choisis un contenant au Stockage.",href:href("view=workshop&section=drying")},
  ]},

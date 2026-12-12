@@ -97,7 +97,9 @@ try{
   const afterBuy=await call(null,null,id);assert.equal(afterBuy.cashCents,194030);
   const quote=trace.at(-1).result.mixQuote;
   assert.deepEqual(quote.dosage,dosage);assert(quote.available);
-  await tap(fill);await tap(group+":first-child");await wait("[data-bed-contents]");
+  await tap(fill);await tap(group+":first-child");await wait("[data-bed-dashboard]");
+  await wait("[data-bed-aquarium]");
+  await tap('[data-bed-panel="mix"]');await wait("[data-bed-contents]");
   const after=await call(null,null,id);
   assert.deepEqual(after.livingSoil.beds.bac.mix.dosage,dosage);
   assert.equal(after.cashCents,194030-quote.costCents);

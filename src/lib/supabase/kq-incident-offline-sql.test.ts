@@ -93,7 +93,10 @@ async function installIncidentCare(db: PGlite) {
 }
 
 describe("bilan persistant du soin après une absence", () => {
-  it("réserve la commande pendant 48 h de jeu, puis débite une seule dose avec le reçu existant", async () => {
+  it.each([
+    {code:"CARE-STRATIOLAELAPS",cause:"SCIARIDS",price:1490,charges:5,expires:true,due:11},
+    {code:"CARE-TERRALBA-EPSOM",cause:"MAGNESIUM",price:320,charges:10,expires:false,due:10},
+  ] as const)("réserve $code pendant 48 h de jeu et ne débite qu’une fois", async ({code,cause,price,charges,expires,due}) => {
     const db = new PGlite();
     try {
       await installIncidentCare(db);
@@ -106,7 +109,7 @@ describe("bilan persistant du soin après une absence", () => {
       await db.exec(extract(prep, "CREATE FUNCTION public.rpc_kq_warehouse_preparations(", "$$;")
         .replace("public.rpc_kq_warehouse_preparations(", "public.kq_preparations_before_live_batches("));
       await db.exec(extract(prep, "CREATE OR REPLACE FUNCTION public.rpc_kq_purchase_care_v2(", "END $$;"));
-      for (const name of ["20261208000300_kq_terralba_first_pack","20261208000600_kq_terralba_targeted_corrections","20261208001800_kq_terralba_frass","20261210225000_kq_sciarid_auxiliary"])
+      for (const name of ["20261208000300_kq_terralba_first_pack","20261208000600_kq_terralba_targeted_corrections","20261208001800_kq_terralba_frass","20261210225000_kq_sciarid_auxiliary","20261212135000_kq_deficiency_supply_delivery"])
         await db.exec(await sql(name));
 
       await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,20000),($2,15000)",[owner, otherAccount]);
@@ -115,7 +118,7 @@ describe("bilan persistant du soin après une absence", () => {
       const plan = getKqWarehouseQuote({...base,zones}).nextState;
       const runs = zones.map(({id}) => {
         const initial = createKqIncidentState(9);
-        const sim = id === "A" ? seedKqIncident(initial,{id:"sciarid-a",zoneId:id,cause:"SCIARIDS",day:9}) : initial;
+        const sim = id === "A" ? seedKqIncident(initial,{id:"problem-a",zoneId:id,cause,day:9}) : initial;
         return {...startKqGame(442,{warehouse:getKqWarehouseRunSnapshot(plan,0,id,2,2,2,undefined,2),careInvestigations:true,varietyCode:"HH2026-002"}),
           incidentVersion:1 as const,incidentSimulation:sim,
           warehousePreparations:{[id]:{used:{},vacuum:false,mop:false,hygieneM2:0,irrigatedM2:0}}};
@@ -126,14 +129,14 @@ describe("bilan persistant du soin après une absence", () => {
         const dump = await db.dumpDataDir("gzip");
         await writeFile(process.env.KQ_SCIARID_PREVIEW_SEED, Buffer.from(await dump.arrayBuffer()));
       }
-      const code="CARE-STRATIOLAELAPS", orderKey=randomUUID(), careKey=randomUUID();
-      const purchase = (price=1490) => db.query<{receipt: {cashCents:number; replayed:boolean; inventory:Array<{productCode:string;quantity:number;deliveryAt?:string}>}}>(
-        "SELECT rpc_kq_purchase_care_v2($1,$2,1,$3,NULL,$4) receipt",[owner,code,orderKey,price]);
-      await expect(purchase(1400)).rejects.toThrow("kq_care_price_changed");
+      const orderKey=randomUUID(), careKey=randomUUID();
+      const purchase = (quoted:number=price) => db.query<{receipt: {cashCents:number; replayed:boolean; inventory:Array<{productCode:string;quantity:number;deliveryAt?:string}>}}>(
+        "SELECT rpc_kq_purchase_care_v2($1,$2,1,$3,NULL,$4) receipt",[owner,code,orderKey,quoted]);
+      await expect(purchase(price-1)).rejects.toThrow("kq_care_price_changed");
       const bought=(await purchase()).rows[0].receipt;
-      expect(bought).toMatchObject({cashCents:18510,replayed:false});
+      expect(bought).toMatchObject({cashCents:20000-price,replayed:false});
       expect(bought.inventory.find(item=>item.productCode===code)).toMatchObject({quantity:0,deliveryAt:expect.any(String)});
-      expect((await purchase()).rows[0].receipt).toMatchObject({cashCents:18510,replayed:true});
+      expect((await purchase()).rows[0].receipt).toMatchObject({cashCents:20000-price,replayed:true});
       const warehouse = await db.query<{snapshot:{items:Array<{code:string;deliveryAt?:string;availableQuantity:number}>}}>(
         "SELECT rpc_kq_warehouse_preparations($1) snapshot",[owner]);
       expect(warehouse.rows[0].snapshot.items.find(item=>item.code===code)).toMatchObject({availableQuantity:0,deliveryAt:expect.any(String)});
@@ -144,10 +147,10 @@ describe("bilan persistant du soin après une absence", () => {
         "SELECT public.kq_supply_count((SELECT units FROM kq_supply_free($1,(SELECT available_from+$3::interval FROM kq_warehouse_live_batches WHERE user_id=$4 AND code=$2)) WHERE code=$2))::int free",
         [user,code,offset,owner]);
       expect((await freeAt("-1 ms")).rows[0].free).toBe(0);
-      expect((await freeAt("0 ms")).rows[0].free).toBe(5);
-      expect((await freeAt("48 hours")).rows[0].free).toBe(0);
+      expect((await freeAt("0 ms")).rows[0].free).toBe(charges);
+      expect((await freeAt("48 hours")).rows[0].free).toBe(expires?0:charges);
       expect((await freeAt("0 ms",otherAccount)).rows[0].free).toBe(0);
-      const target = kqIncidentSector(runs[0],"sciarid-a")!;
+      const target = kqIncidentSector(runs[0],"problem-a")!;
       const application = applyKqCareProduct(runs[0],code,target);
       const queued = kqQueueRunCare(runs[0],code,careKey,target);
       const confirm = () => db.query<{data:{replayed:boolean;chargedCents:number;state:KqGameState}}>(
@@ -158,9 +161,9 @@ describe("bilan persistant du soin après une absence", () => {
       await db.query("UPDATE kq_warehouse_live_batches SET available_from=clock_timestamp()-interval '1 second',use_by=clock_timestamp()+interval '48 hours' WHERE user_id=$1",[owner]);
       const first=(await confirm()).rows[0].data;
       expect(first).toMatchObject({chargedCents:0,replayed:false});
-      expect(first.state.incidentSimulation?.interventions[0]).toMatchObject({action:code,effect:"pending",dueDay:11});
+      expect(first.state.incidentSimulation?.interventions[0]).toMatchObject({action:code,effect:"pending",dueDay:due});
       expect((await confirm()).rows[0].data.replayed).toBe(true);
-      expect((await db.query("SELECT quantity FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2",[owner,code])).rows[0]).toEqual({quantity:4});
+      expect((await db.query("SELECT quantity FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2",[owner,code])).rows[0]).toEqual({quantity:charges-1});
       expect((await db.query("SELECT state FROM kq_runs WHERE id=$1",[ids[1]])).rows[0]).toEqual({state:runs[1]});
       expect((await db.query("SELECT count(*)::int count FROM kq_care_interventions WHERE run_id=$1",[ids[0]])).rows[0]).toEqual({count:1});
       expect((await db.query("SELECT has_function_privilege('authenticated','public.kq_warehouse_next_live_delivery(uuid,text,timestamptz)','execute') AS helper")).rows[0]).toEqual({helper:false});
