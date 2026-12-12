@@ -1,0 +1,50 @@
+.modal {
+  box-sizing:border-box;
+  margin:auto; padding: 0 clamp(10px,2vw,20px) 12px;
+  width:min(42rem,96vw); max-width:96vw; max-height:94dvh;
+  overflow:auto; overscroll-behavior:contain;
+  color:#183829; background:#fff4d8; border:3px solid #163b32; border-radius:14px;
+  box-shadow:inset 0 0 0 3px #d5bd85, 0 8px 26px #0e222f66;
+  font: 1rem/1.35 system-ui,sans-serif;
+}
+.modal::backdrop {background:#0b251fd1}
+.bar,.header,.terms,.sheet li {
+  display:flex; flex-wrap:wrap; gap:.3em .8em; align-items:center; justify-content:space-between;
+}
+.bar {position:sticky; top:0; z-index:1; padding-block:6px; background:#fff4d8; border-bottom:3px double #183829}
+.action {
+  display:inline-flex; align-items:center; justify-content:center;
+  border:2px solid #163b32; padding:5px 12px; min-height:44px;
+  color:#11382e; background:#f9c453; box-shadow:inset 0 0 0 2px #ffe4a0,0 2px #163b32;
+  border-radius:10px 5px; font:inherit; font-weight:800; line-height:1.16;
+  cursor:pointer; touch-action:manipulation;
+}
+.action:active {transform:translateY(2px);box-shadow:none}
+.action:focus-visible,.sheet summary:focus-visible {outline:3px solid #0b7269;outline-offset:2px}
+.sheet {box-sizing:border-box; min-width:0; max-width:100%; overflow-wrap:anywhere; background:#fff4d8; color:#183829; padding:.65rem; font-size:1rem; text-align:left; line-height:1.35}
+.modal .sheet {padding-inline:0}
+.sheet small,.terms {font-size:.875rem}
+.sheet p {margin:.45rem 0}
+.header strong {font-size:1.05rem}
+.totals {display:grid; grid-template-columns:1fr .85fr 1.4fr; background:#124c41; color:#fff9de; margin:.45rem 0; border-radius:.35rem; padding:.35rem 0}
+.totals div {padding-inline:clamp(4px,1vw,12px); min-width:0}
+.totals div+div {border-inline-start:1px solid #96b09c}
+.totals b {display:block; font-size:clamp(1rem,3vw,1.35rem); color:#ffda78; font-variant-numeric:tabular-nums}
+.totals b small {color:#fff9de}
+.terms {padding-bottom:.5rem}
+.sheet details {border-top:1px solid #947b50}
+.sheet .action {margin-bottom:.65rem}
+.sheet summary {box-sizing:border-box; padding-block:.65rem; min-height:44px; cursor:pointer; font-weight:750; color:#075649}
+.sheet ol {padding:0}
+.sheet li {padding:.25rem; border-bottom:1px dotted #947b50}
+.sheet li b {white-space:nowrap}
+@media (max-height:430px) {
+  .sheet {font-size:.94rem; padding-block:.3rem}
+  .bar {padding-block:3px}
+  .totals {margin:.25rem 0}
+  .sheet p {margin:.3rem 0}
+}
+@media (max-width:380px) {
+  .bar strong {max-width:54%}
+  .totals small {font-size:.8125rem}
+}

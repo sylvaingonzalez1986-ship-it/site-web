@@ -35,6 +35,16 @@ describe("reward season data", () => {
   expect((await getArenaCustomerRewardPool()).viewer).toBeNull();
   expect(JSON.stringify(personal.topRewards)).not.toContain("customer-1");
  });
+ it("projects private points, ties and the previous rank from the reward revision", async () => {
+  const entries = [1,2,2].map((rank,index)=>({...standing,userId:"account-"+index,rank,
+    score:rank===1?300:200,notebookScore:100,placardScore:100,businessScore:0,duelSeasonPoints:50,tastedFlowerCount:1}));
+  mocks.leaderboard.mockResolvedValue({seasonCode:"S1",formulaVersion:ARENA_FORMULA_VERSION,entries});
+  const result = await getArenaCustomerRewardPool({viewerId:"account-1"});
+  expect(result.rankingRevision).toMatch(/^[a-f0-9]{64}$/);
+  expect(result.summary).toMatchObject({totalPlayers:3,tied:2,score:200,nextRank:{rank:1,score:300},contributions:{notebookScore:100,placardScore:100}});
+  expect(result.viewer).toMatchObject({rank:2,eligible:true,estimatedGrams:16});
+  expect(JSON.stringify(result.summary)).not.toContain("account-");
+ });
  it("reads a frozen ranking without refreshing a new season", async () => {
   status="frozen"; snapshot=[standing];
   const pool=await getArenaCustomerRewardPool({viewerId:"customer-1"});

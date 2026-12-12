@@ -53,7 +53,7 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: () => void
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, activeNav = "hub", locationLabel, activityOpen = false, showActivityReturn = true, onOpenOverview, onOpenSupport, onCloseActivity, supportOpen, restoreSupportView, onObjectiveHost, children }: {
+export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, activeNav = "hub", locationLabel, activityOpen = false, showActivityReturn = true, onOpenOverview, onOpenSupport, onCloseActivity, supportOpen, restoreSupportView, onObjectiveHost, competitionControl, children }: {
   onNavigateHref?: (href: string) => void;
   onNavigate?: (key: PlacardNavKey) => void;
   activeNav?: PlacardNavKey;
@@ -65,6 +65,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   onCloseActivity?: () => void;
   supportOpen?: boolean;
   restoreSupportView?: boolean;
+  competitionControl?: ReactNode;
   onObjectiveHost?: (node: HTMLDivElement | null) => void;
   children?: ReactNode;
 } = {}) {
@@ -203,6 +204,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
             <KqEmblem kind={activityOpen ? "hub" : "missions"} /><span>{activityOpen ? "Quartier" : onObjectiveHost ? "Objectif" : "Ma partie"}</span>
           </button></> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqEmblem kind="hub" /><span>Retour au jeu</span></Link>
         } />
+        {!activityOpen && !selected && !marketOpen && competitionControl}
       </nav>
       <div className={styles.gameSummary} data-village-activity-state={status} hidden={activityOpen}>
         <div className={styles.walletRow}>

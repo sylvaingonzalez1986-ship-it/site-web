@@ -1,0 +1,112 @@
+"use client";
+import { useCallback, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ARENA_CUSTOMER_PRIZE_FORMULA, ARENA_CUSTOMER_REWARD_TOP_SIZE } from "@/lib/arena-customer-rewards";
+import { ARENA_FORMULA_VERSION, ARENA_POINTS_PER_FLOWER } from "@/lib/arena-ranking";
+import { rankDeadline, rankDelivery } from "@/lib/kq-rank";
+import { isArenaRewardSeasonOpen } from "@/lib/arena-reward-presentation";
+import type { ArenaCustomerRewardPool } from "./ArenaCustomerRewards";
+import css from "./KqRank.module.css";
+
+type Props = { snapshot?: ArenaCustomerRewardPool; inline?: boolean; onDuel?: () => void; className?: string };
+const number = (n: number) => n.toLocaleString("fr-FR", {maximumFractionDigits: 1});
+const grams = (n?: number | null) => n != null && Number.isFinite(n) ? number(n) + " g" : "Non disponible";
+const duels = (n:number) => n + (n === 1 ? " duel humain" : " duels humains");
+
+function RankSheet({snapshot: pool, onDuel}: Props) {
+  if (!pool) return null;
+  const {summary, viewer, surpriseReward: surprise} = pool;
+  const score = summary?.contributions;
+  const settled = pool.status === "settled";
+  const active = isArenaRewardSeasonOpen(pool);
+  const known = Boolean(summary && viewer);
+  const rank = known ? viewer?.rank : null;
+  const tasting = pool.rankingFormulaVersion === ARENA_FORMULA_VERSION;
+  const remaining = viewer ? Math.max(0, pool.minimumHumanBattles - viewer.battles) : null;
+  const draw = rank && rank > ARENA_CUSTOMER_REWARD_TOP_SIZE && viewer?.eligible;
+  const shares = pool.topRewards.reduce((sum,row) => sum + row.estimatedGrams,0);
+  const vacant = pool.wholePoolGrams - shares - (surprise.eligiblePlayers ? surprise.estimatedGrams : 0);
+  const next = summary?.nextRank;
+  const grant = settled ? viewer?.grant : null;
+  return <section className={css.sheet} aria-label="Mon rang et mes gains">
+    <div className={css.header}><strong>Général · Pot de la Canopée</strong><small>{pool.seasonCode} · {active ? "En cours" : settled ? "Résultats" : pool.status === "frozen" ? "Figé" : "Hors période"}</small></div>
+    <div className={css.totals}>
+      <div><small>{rank ? "Classé" : known ? "Non classé" : "Rang"}</small><b>{rank ? "#" + rank : "—"} {summary && <small>/ {summary.totalPlayers}</small>}</b></div>
+      <div><small>Points</small><b>{summary?.score == null ? "—" : number(summary.score)}</b></div>
+      <div><small>{settled ? "Lot attribué" : "Part estimée"}</small><b>{grant ? grams(grant.grams) : settled ? viewer ? "Aucun" : "—" : draw ? surprise.estimatedGrams ? "Tirage" : "0 g" : known && viewer?.eligible ? grams(viewer.estimatedGrams) : "—"}</b></div>
+    </div>
+    <p role="status">{!viewer ? "Connecte-toi pour connaître ta part." : !summary ? "Classement indisponible : qualification à vérifier." :
+      <><strong>{viewer.eligible == null ? "Éligibilité à confirmer" : viewer.eligible ? "Éligible" : "Non éligible"}</strong>
+      {active && !viewer.eligible && remaining != null && remaining > 0 ? " · Encore " + duels(remaining) + " sans achat, gagnés ou perdus" + (tasting ? ", ou un avis validé sur une fleur admissible achetée cette saison." : ".") :
+       !settled ? draw ? surprise.estimatedGrams ? " · Fleur Surprise : une chance sur " + surprise.eligiblePlayers + ". Aucun lot attribué." : " · Fleur Surprise : pas encore de gramme à tirer." : " · Aucun lot attribué. Estimation selon le relevé actuel." : grant?.kind === "surprise" ? " · Fleur Surprise" : null}</>}</p>
+    <div className={css.terms}><span>Clôture : <b>{rankDeadline(pool.endsAt)}</b></span><span>Remise : <b>{rankDelivery(pool.formulaVersion)}</b></span></div>
+    {active && known && onDuel && <button className={css.action} type="button" onClick={onDuel}>Préparer un duel humain</button>}
+    {known && <details><summary>Mes points et le rang suivant</summary>
+      {score ? <><p>Carnet : {number(score.notebookScore)} pts · Duels : {number(score.placardScore)} pts · Entreprise : {number(score.businessScore)} pts.</p>
+      {tasting && <p>Chaque fleur admissible distincte achetée avec avis validé vaut {ARENA_POINTS_PER_FLOWER} pts. Tes {number(score.duelSeasonPoints)} pts de duels sont convertis en {number(score.placardScore)} pts au Général, avec un rendement décroissant.</p>}</> : <p>Détail des contributions indisponible.</p>}
+      <p>{next ? "Rang #" + next.rank + " : " + number(next.score) + " pts" + (summary?.score != null ? " · Écart : " + number(next.score - summary.score) + " pts." : ".") : rank === 1 ? "Tu es en tête." : "Pas encore de rang de référence."}
+      {summary && summary.tied > 1 && " " + summary.tied + " ex æquo à ton rang."} {tasting && "À égalité de total, le Carnet départage, puis les duels et l’entreprise."}</p>
+      <p>Qualification : {viewer?.battles}/{pool.minimumHumanBattles} duels humains terminés{tasting && " ou " + (viewer?.tastedFlowerCount ?? "—") + "/1 fleur admissible avec avis validé"}. Un adversaire et une Fleur d’Arène sont nécessaires par duel.</p>
+    </details>}
+    <details><summary>Répartition du Pot · {grams(pool.poolGrams)}</summary>
+      {settled ? <p>Seule une attribution confirmée fait foi.</p> : summary && <>
+        <p>Top 10 : {grams(shares)} de parts individuelles estimées. Fleur Surprise : {grams(surprise.estimatedGrams)} · {surprise.eligiblePlayers ? surprise.eligiblePlayers + " éligibles hors Top 10, une chance chacun." : "aucun candidat, pas de tirage."}</p>
+        <p>Parts vacantes : {grams(vacant)}{!surprise.eligiblePlayers && " (Fleur Surprise incluse)"}. Fraction hors partage : {grams(pool.carriedGrams)}. {pool.formulaVersion === ARENA_CUSTOMER_PRIZE_FORMULA ? "Report prévu sur la saison suivante." : "Pas de redistribution aux autres joueurs."}</p>
+        <ol>{pool.topRewards.map((r,i) => <li key={r.entryKey ?? i}><span>#{r.rewardRank} · {r.pseudo}</span><b>≈ {grams(r.estimatedGrams)}</b></li>)}</ol>
+      </>}
+      <p>Les grammes entiers sont répartis selon les plus forts restes. {tasting && "Les ex æquo se partagent les places couvertes jusqu’à la 10e. Les grammes indivisibles suivent l’ordre des identifiants. Les parts inéligibles restent vacantes."}</p>
+      <p>Le dé hebdomadaire modifie le taux collectif ({number(pool.weeklyDice.rateBps / 100)} % cette semaine), pas ton rang ni un gain individuel.</p>
+    </details>
+    <details><summary>Pourquoi mon score change depuis le village ?</summary>
+      <p>Le village additionne la cote, des bonus de saison et de réputation plafonnés, et l’entreprise. Seul le Général détermine les parts du Pot.</p>
+      <p>La Ligue des lots de 21 h, le jury individuel et l’entraînement ne comptent pas comme duels humains. Les missions et ton grade témoignent de ta progression, sans attribuer de part.</p>
+    </details>
+  </section>;
+}
+
+export function KqRank({inline, onDuel, snapshot, className}: Props) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pending = useRef<AbortController | null>(null);
+  const [pool, setPool] = useState<ArenaCustomerRewardPool | null>(null);
+  const [error,setError] = useState(false);
+  const [mounted,setMounted] = useState(false);
+  const attachDialog = useCallback((node: HTMLDialogElement | null) => {
+    dialog.current = node;
+    if (node && !node.open) node.showModal();
+    if (!node) {
+      pending.current?.abort();
+      pending.current = null;
+    }
+  }, []);
+  if (inline) return <RankSheet snapshot={snapshot} onDuel={onDuel}/>;
+  const refresh = async () => {
+    pending.current?.abort();
+    setError(false);
+    setPool(null);
+    if (snapshot) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    const timer = setTimeout(()=>controller.abort(),12000);
+    try {
+      const response = await fetch("/api/arena/rewards",{cache:"no-store",signal:controller.signal});
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      if (!result?.seasonCode || !result.surpriseReward || !Array.isArray(result.topRewards) || !result.weeklyDice || !Number.isFinite(result.minimumHumanBattles)) throw Error();
+      if (pending.current === controller) setPool(result);
+    } catch { if (pending.current === controller) setError(true); }
+    finally { clearTimeout(timer); }
+  };
+  return <>
+    <button className={className ?? css.action} type="button" aria-haspopup="dialog" onClick={()=>{
+      if (mounted) dialog.current?.showModal();
+      else setMounted(true);
+      void refresh();
+    }}>Mon rang et mes gains</button>
+    {mounted && createPortal(<dialog className={css.modal} aria-labelledby={id} ref={attachDialog} onClose={()=>{pending.current?.abort();pending.current=null;setMounted(false);}}>
+      <div className={css.bar}><strong id={id}>Mon rang et mes gains</strong><button className={css.action} type="button" onClick={()=>dialog.current?.close()}>Fermer</button></div>
+      {snapshot || pool ? <RankSheet snapshot={snapshot ?? pool ?? undefined} onDuel={onDuel ? ()=>{dialog.current?.close();onDuel();} : undefined}/> :
+        error ? <p role="alert">Relevé indisponible. <button className={css.action} type="button" onClick={()=>void refresh()}>Réessayer</button></p> : <p role="status">Lecture du classement…</p>}
+    </dialog>,document.body)}
+  </>;
+}

@@ -39,6 +39,7 @@ import { KqBattleHistory } from "./KqBattleHistory";
 import { KqChapterHeading } from "./KqChapterHeading";
 import { getKqJuryTarget } from "@/lib/kanab-quest-jury-target";
 import { getKqJuryReadiness, getKqTrimHref, getKqTrimPresentation } from "@/lib/kanab-quest-jury-readiness";
+import { KqRevenge } from "./KqRevenge";
 import { KqBattleVerdictDialog } from "./KqBattleVerdictDialog";
 import { KqCulturePreparation } from "./KqCulturePreparation";
 import { KqLivingBedControls } from "./KqLivingBedControls";
@@ -187,6 +188,8 @@ function keepDiceInView(surface: HTMLElement, tray: HTMLElement, until: AbortSig
 }
 const isVerifiedInventory = (value: unknown): value is Record<string, number> => Boolean(value) && typeof value === "object"
   && !Array.isArray(value) && Object.values(value as Record<string, unknown>).every(count => Number.isSafeInteger(count) && Number(count) >= 0);
+const HarvestReward = dynamic(() => import("./KqHarvestReward").then(module => module.KqHarvestReward), { ssr: false });
+const FirstDecision = dynamic(() => import("./KqFirstDecision").then(module => module.KqFirstDecision), { ssr: false });
 const RecoveryTrial = dynamic(() => import("./KqFirstCultureTrial").then(module => module.KqFirstCultureTrial), { ssr: false });
 type RemoteCollectionStatus = {
   loading: boolean;
@@ -2873,6 +2876,7 @@ function KqGameSession({
           }} onStart={()=>setPendingStart(true)} />}
           {remoteBurnsEnabled ? (
             <section id="placard-reserve" tabIndex={-1} className={styles.officialFlowerReserve}>
+              {viewMode === "arena" && juryDataReady && !api.isTutorial && <KqRevenge flowers={officialFlowers} battles={officialBattles} />}
               {!juryDataReady || reserveFlowers.length === 0 ? <header><h2>Mes Fleurs d’Arène</h2></header> : null}
               {!juryDataReady ? <div className={styles.jurySelection} role={selectionError ? "alert" : "status"} data-jury-loading><p>{selectionError || "Ouverture de tes Fleurs d’Arène…"}</p>{selectionError ? <button type="button" onClick={() => setCollectionRefreshNonce(value => value + 1)}>Réessayer</button> : null}</div> : initialFlowerId && juryTarget.kind === "missing" ? <div ref={jurySelectionNotice} className={styles.jurySelection} data-jury-selection="missing" tabIndex={-1} role="status"><strong>Lot {initialFlowerId.slice(0, 8)}</strong><p>{recentBattlesLoaded ? "Ce lot n’apparaît ni dans la réserve ni dans les duels récents chargés." : "Cette Fleur n’apparaît plus dans la réserve. Son verdict peut se trouver dans les duels récents."}</p>{!recentBattlesLoaded ? <button type="button" disabled={recentBattlesLoading} onClick={() => void loadRecentBattles()}>{recentBattlesLoading ? "Recherche du verdict…" : "Rechercher son verdict"}</button> : null}<button type="button" onClick={() => openStorage(initialFlowerId)}>Retrouver ce lot dans le stockage</button>{recentBattlesError ? <p role="alert">{recentBattlesError}</p> : null}</div> : null}
               {juryDataReady && reserveFlowers.length > 0 ? (
@@ -3075,7 +3079,8 @@ function KqGameSession({
           {pendingRandomQueueFlowerId ? <AppDialog open onClose={() => { juryPresentation.current = false; setPendingRandomQueueFlowerId(null); }} title="Le jury" labelledBy="random-queue-title" className={styles.verdictDialog} bodyClassName={styles.burnConfirm}><Swords /><span>{practiceSession ? "Duel classé d’essai" : "Duel aléatoire · classé"}</span><h2 id="random-queue-title">Entrer dans le duel classé ?</h2><p data-jury-confirm-flower={pendingRandomQueueFlowerId}>{officialFlowers.find(flower => flower.id === pendingRandomQueueFlowerId)?.varietyName} · Fleur {pendingRandomQueueFlowerId.slice(0, 8)}</p><p>Une Fleur d’un autre joueur est tirée au hasard, quelle que soit sa qualité. Tu peux retirer la tienne pendant l’attente. Dès qu’un adversaire est trouvé, le verdict est automatique et les deux Fleurs d’Arène sont définitivement consommées.</p><p data-jury-stock-consequence>Ton stock récolté{practiceSession ? " dans cet essai" : ""} est conservé. Le verdict ouvre ses possibilités de vente ; la Fleur d’Arène ne pourra plus servir en duel.</p><small>{!practiceSession && "Le verdict compte pour les missions de duels. "}Gain garanti au verdict : {KQ_REWARD_BALANCE.pvp.directSeasonPoints.min} à {KQ_REWARD_BALANCE.pvp.directSeasonPoints.max} points de saison directs et {KQ_REWARD_BALANCE.pvp.arenaExperience.min} à {KQ_REWARD_BALANCE.pvp.arenaExperience.max} EXP. Le gagnant reçoit {KQ_REWARD_BALANCE.pvp.winnerCardCount} cartes Botte du Chanvrier.</small>{remoteNotice ? <small className={styles.modalNotice}>{remoteNotice}</small> : null}<div><button type="button" onClick={() => { juryPresentation.current = false; setPendingRandomQueueFlowerId(null); }}>{matchmakingLoading ? "Fermer" : "Annuler"}</button><button type="button" className={styles.burnButton} disabled={matchmakingLoading || juryCheckNeeded} onClick={() => void joinRandomBattleQueue(pendingRandomQueueFlowerId)}><Swords /> {matchmakingLoading ? "Recherche…" : "Entrer dans la file"}</button></div>{matchmakingLoading ? <p className={styles.modalNotice}>Tu peux fermer cette fenêtre : l’action soumise au jury continue.</p> : null}{juryCheckNeeded ? juryRecovery : null}</AppDialog> : null}
           {pendingTrainingFlowerId ? <AppDialog open onClose={() => { juryPresentation.current = false; setPendingTrainingFlowerId(null); }} title="Le jury" labelledBy="remote-battle-title" className={styles.verdictDialog} bodyClassName={styles.burnConfirm}><Swords /><span>{practiceSession ? "Entraînement d’essai" : "Entraînement immédiat"}</span><h2 id="remote-battle-title">Évaluer cette Fleur ?</h2><p data-jury-confirm-flower={pendingTrainingFlowerId}>{officialFlowers.find(flower => flower.id === pendingTrainingFlowerId)?.varietyName} · Fleur {pendingTrainingFlowerId.slice(0, 8)}</p><p data-jury-stock-consequence>Ton stock récolté{practiceSession ? " dans cet essai" : ""} est conservé. La Fleur d’Arène sera définitivement consommée : elle ne pourra plus servir en duel.</p><p>Verdict immédiat contre un adversaire automatique tiré au hasard. Le lot pourra ensuite être vendu selon les offres disponibles.</p><small>{!practiceSession && "Le verdict compte pour les missions de duels. "}{KQ_REWARD_BALANCE.training.arenaExperience.min.toLocaleString("fr-FR")} EXP d’Arène · 1 carte si victoire. Sans effet sur ton Elo ni ta série.</small><details><summary>Défis du jour</summary><KqHelpGrid art="missions" items={[{ label: "Défis validés", value: "Points de saison en plus", detail: "Selon les conditions du défi." }]} /></details>{remoteNotice ? <small className={styles.modalNotice}>{remoteNotice}</small> : null}<div><button type="button" onClick={() => { juryPresentation.current = false; setPendingTrainingFlowerId(null); }}>{matchmakingLoading ? "Fermer" : "Annuler"}</button><button type="button" className={styles.burnButton} disabled={matchmakingLoading || juryCheckNeeded} data-culture-confirm-training onClick={() => void confirmRemoteBattle()}><Swords /> {matchmakingLoading ? "Tirage et jury…" : "Lancer l’entraînement"}</button></div>{matchmakingLoading ? <p className={styles.modalNotice}>Tu peux fermer cette fenêtre : l’action soumise au jury continue.</p> : null}{juryCheckNeeded ? juryRecovery : null}</AppDialog> : null}
           {botBattleResult ? (
-            <KqBattleVerdictDialog battleId={botBattleResult.battleId} flowerId={botBattleResult.playerFlowerId} kind="training" winner={botBattleResult.winner}
+            <KqBattleVerdictDialog battleId={botBattleResult.battleId}
+              revenge={!api.isTutorial && botRecapBattle && <KqRevenge flowers={officialFlowers} battles={officialBattles} battle={botRecapBattle} />} flowerId={botBattleResult.playerFlowerId} kind="training" winner={botBattleResult.winner}
               subtitle={`Face à ${botBattleResult.opponentName} · ${botBattleResult.varietyName}.`}
               rounds={botBattleResult.rounds} experience={botBattleResult.experienceAwarded}
               challengePoints={botBattleResult.challengePoints} challenges={botBattleResult.completedChallenges.map(challenge => challenge.title)}
@@ -3094,7 +3099,8 @@ function KqGameSession({
             </KqBattleVerdictDialog>
           ) : null}
           {officialBattleResult ? (
-            <KqBattleVerdictDialog battleId={officialBattleResult.battleId} flowerId={officialVerdictFlowerId} kind="official" winner={officialBattleResult.winner}
+            <KqBattleVerdictDialog battleId={officialBattleResult.battleId}
+              revenge={!api.isTutorial && officialRecapBattle && <KqRevenge flowers={officialFlowers} battles={officialBattles} battle={officialRecapBattle} />} flowerId={officialVerdictFlowerId} kind="official" winner={officialBattleResult.winner}
               subtitle={`${officialBattleResult.playerVariety} face à ${officialBattleResult.opponentVariety}.`}
               rounds={officialBattleResult.rounds} experience={officialBattleResult.experienceAwarded}
               challengePoints={officialBattleResult.challengePoints} challenges={officialBattleResult.completedChallengeTitles}
@@ -3230,6 +3236,7 @@ function KqGameSession({
           {recoveredCardNotice}
           {harvestMoment}
           {contractRun}
+          {recordedFlower && !practiceSession && !api.isTutorial && <HarvestReward />}
           {hasHarvest ? <p className={styles.harvestNote}>Le jury individuel note ton lot pour la vente. Seuls l’entraînement et le classé consomment ta Fleur d’Arène et comptent pour les missions de duels.</p> : null}
           {restart && <section className={styles.recoveryPanel} data-harvest-restart={restart.kind} aria-label="Préparer le prochain lot">
             <h2>Repartir sur un lot</h2>
@@ -3542,6 +3549,7 @@ function KqGameSession({
           : "Prochain lancer : "}<time dateTime={firstSownNext.opensAt}>{firstSownNext.date}</time> (heure de Paris).</p>
           : <p>Les dés sont disponibles. Tu peux examiner la situation avant de lancer.</p>}
         {firstSownNext.kind === "ready" && <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={openDiceScene}>Voir les dés</button>}
+        {firstSownNext.kind === "waiting" && !firstSownNext.checking && !api.isTutorial && <FirstDecision />}
       </aside>}
 
       {zoneFollowup && followup && zoneHealth && <section className={`${styles.cultureSheet} ${styles.zoneFollowup}`} data-culture-followup data-culture-at-a-glance data-tone={followup.tone}

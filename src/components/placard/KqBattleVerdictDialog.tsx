@@ -31,12 +31,13 @@ type Props = {
   prepareHref?: string;
   prepareLabel?: string;
   continuation?: ReactNode;
+  revenge?: ReactNode;
   onOpenLot?: () => void;
   children: ReactNode;
   onClose: () => void;
 };
 
-export function KqBattleVerdictDialog({ battleId, flowerId, kind, winner, subtitle, rounds, experience, challengePoints, challenges, cardCount, rewardCard, rank, trainingProgress, receipt, playerStats, opponentStats, onPrepare, prepareHref, prepareLabel = "Préparer ma prochaine culture", continuation, onOpenLot, children, onClose }: Props) {
+export function KqBattleVerdictDialog({ battleId, flowerId, kind, winner, subtitle, rounds, experience, challengePoints, challenges, cardCount, rewardCard, rank, trainingProgress, receipt, playerStats, opponentStats, onPrepare, prepareHref, prepareLabel = "Préparer ma prochaine culture", continuation, revenge, onOpenLot, children, onClose }: Props) {
   const won = winner === "player";
   const titleId = kind === "training" ? "bot-result-title" : "official-result-title";
   const playerScore = rounds.filter(round => round.winner === "player").length;
@@ -74,6 +75,7 @@ export function KqBattleVerdictDialog({ battleId, flowerId, kind, winner, subtit
     </dl>
     {cardCount > 0 && <p className={styles.reward}>{rewardCard ? rewardCard.name : `Booster Botte du Chanvrier · ${cardCount} cartes`}</p>}
     {continuation ? <div className={styles.continuation} data-verdict-continuation>{continuation}</div> : null}
+    {revenge}
     {takeaway && <section className={styles.takeaway} data-verdict-takeaway={takeaway.kind} aria-label="Repère pour la prochaine culture">
       <h3>{takeaway.title}</h3><p>{takeaway.explanation}</p>
     </section>}

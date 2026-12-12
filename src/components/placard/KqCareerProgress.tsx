@@ -13,6 +13,8 @@ import {
 } from "@/lib/chanvrier-career";
 import { KQ_EQUIPMENT_CATALOG } from "@/lib/kanab-quest-equipment";
 import { ChanvrierAvatar } from "../contest/ChanvrierAvatar";
+import { kqGradeName } from "@/lib/kq-career-honours";
+import { KqCareerCrest } from "./KqCareerHonours";
 import styles from "./KqCareerProgress.module.css";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { KqBarChart, KqProgressMeter } from "./KqVisuals";
@@ -27,6 +29,7 @@ const milestones = CHANVRIER_CAREER_LEVEL_XP.map((xp, index) => {
   }
   if (getChanvrierEquipmentUpgradeRequiredLevel("LED-300", 4) === level) unlocks.push("Améliorations du matériel aux niveaux 4 à 6");
   if (getChanvrierEquipmentUpgradeRequiredLevel("LED-300", 7) === level) unlocks.push("Améliorations du matériel aux niveaux 7 à 10");
+  if (level === 9) unlocks.push("Enseigne personnalisable dans le Quartier sur cet appareil");
   return { level, xp, unlocks };
 });
 const format = (value: number) => value.toLocaleString("fr-FR");
@@ -59,6 +62,7 @@ export function KqCareerProgress({ career, profile: savedProfile, compact = fals
           <strong className={styles.nickname}>{profile?.nickname ?? (isTutorial ? "Chanvrier d’essai" : "Ton chanvrier")}</strong>
           {editor && character && !isTutorial && <button type="button" className={styles.editAppearance} onClick={editor.open}>Modifier mon personnage</button>}
           <div className={styles.identityMeta}>
+            {career && <strong><KqCareerCrest level={career.level} /> {kqGradeName(career.level, profile?.gender)}</strong>}
             {career ? <span className={styles.level}>Niveau {career.level}<span> / {CHANVRIER_CAREER_LEVEL_XP.length}</span></span> : null}
             {strength ? <span className={styles.strength}>{strength.name}</span> : null}
           </div>
@@ -73,7 +77,7 @@ export function KqCareerProgress({ career, profile: savedProfile, compact = fals
           <span>{career.nextLevel === null ? "Les conditions de pratique restent nécessaires." : `encore ${format(career.xpToNextLevel)} XP`}</span>
           <small>{format(career.xp)} {isTutorial ? "XP de démonstration" : "XP permanents"}</small>
         </div>
-        {nextMilestone ? <p className={styles.next}><Sprout size={15} aria-hidden="true" /><span>Au niveau {nextMilestone.level} : <strong>{nextMilestone.unlocks[0]}</strong>{nextMilestone.unlocks.length > 1 ? ` et ${nextMilestone.unlocks.length - 1} autres déblocages` : ""}.</span></p>
+        {nextMilestone ? <p className={styles.next}><Sprout size={15} aria-hidden="true" /><span>{kqGradeName(nextMilestone.level, profile?.gender)} · niveau {nextMilestone.level} : <strong>{nextMilestone.unlocks[0]}</strong>{nextMilestone.unlocks.length > 1 ? ` et ${nextMilestone.unlocks.length - 1} autres déblocages` : ""}.</span></p>
           : pendingPractice.length ? <p className={styles.next}><Sprout size={15} aria-hidden="true" /><span>{pendingPractice.length} machine{pendingPractice.length > 1 ? "s" : ""} demande{pendingPractice.length > 1 ? "nt" : ""} encore de la pratique.</span></p>
           : <p className={styles.next}><Sprout size={15} aria-hidden="true" /><span>Tous les prérequis de métier et de pratique sont atteints.</span></p>}
       </div> : <p className={styles.loading} role="status">Chargement de la progression du Chanvrier…</p>}
@@ -90,7 +94,7 @@ export function KqCareerProgress({ career, profile: savedProfile, compact = fals
               { label: "Culture morte", value: `+${CHANVRIER_FAILED_STAGE_XP} XP / étape`, detail: "Étapes validées uniquement.", art: "help-care" },
               { label: "Abandon volontaire", value: "0 XP" },
             ]} />
-            <KqHelpNote>XP métier permanents ; ils ne paient pas les cartes.</KqHelpNote>
+            <KqHelpNote>XP métier permanents ; ils ne paient pas les cartes. Les XP de mission, la réserve de culture, la réputation commerciale et la cote de duel suivent des parcours distincts.</KqHelpNote>
             <span className={styles.cultureCount}>{format(career.completedCultures)} culture{career.completedCultures > 1 ? "s" : ""} terminée{career.completedCultures > 1 ? "s" : ""}</span>
           </section>
           <section>
@@ -115,7 +119,7 @@ export function KqCareerProgress({ career, profile: savedProfile, compact = fals
             { label: "Budget suffisant", detail: "Achat toujours payant.", art: "help-accounts" },
           ]} />
           <ol>{milestones.map(milestone => <li key={milestone.level} data-current={milestone.level === career.level || undefined} data-reached={milestone.level < career.level || undefined}>
-            <div className={styles.milestoneHeading}><strong>Niveau {milestone.level}</strong><span>{format(milestone.xp)} XP cumulés{milestone.level === career.level ? " · Ton niveau" : milestone.level < career.level ? " · Atteint" : ""}</span></div>
+            <div className={styles.milestoneHeading}><strong>Niveau {milestone.level} · {kqGradeName(milestone.level, profile?.gender)}</strong><span>{format(milestone.xp)} XP cumulés{milestone.level === career.level ? " · Ton niveau" : milestone.level < career.level ? " · Atteint" : ""}</span></div>
             <p>{milestone.unlocks.length ? milestone.unlocks.join(" · ") : "Une étape de maîtrise avant le prochain équipement."}</p>
           </li>)}</ol>
         </section>

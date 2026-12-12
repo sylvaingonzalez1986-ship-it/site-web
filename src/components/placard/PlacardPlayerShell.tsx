@@ -17,6 +17,8 @@ import type { KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
 import { KqBetaBanner } from "./KqBetaBanner";
 import { KqBuildingTutorial } from "./KqBuildingTutorial";
 import { tutorialForLocation } from "@/lib/kq-building-tutorial";
+import { KqVillageProgression } from "./KqVillageProgression";
+import { KqRank } from "../contest/KqRank";
 import { KqPlacardLobby } from "./KqPlacardLobby";
 import type { PlacardNavKey } from "./KqPlacardNavigation";
 import { useKqWorldResume } from "./useKqWorldResume";
@@ -642,6 +644,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
           <KqPlacardLobby onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && guideShown === false && !resumeDismissed && !showTourReturn ? objectiveHost : null} onFollowObjective={dismissResume} visitOwnerId={panelOpen ? draftOwnerId : undefined}
             teamPanel={panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} /> : undefined}>
             <KqPinnedMission onChoose={() => openView("missions")} onContinue={code => { const target = getKqMissionTarget(code); if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, target.options); }} />
+            {panelOpen && draftOwnerId && <KqVillageProgression owner={draftOwnerId} onDuel={() => openView("arena")} onShop={openEquipmentCatalog} />}
           </KqPlacardLobby>
         ) : view === "harvests" ? (
           <KqHarvests embedded section={harvestSection} draftOwnerId={draftOwnerId} initialFlowerId={requestedFlowerId} onOpenCulture={openWarehouseCulture} onSectionChange={(section, flowerId) => openView("harvests", { harvestSection: section === "storage" ? "storage" : undefined, flowerId,
@@ -706,6 +709,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
         ) : view === "social" ? (
           <div className={styles.socialPage}><KqSocialNetworks /></div>
         ) : (
+          <>{view === "arena" && !isTutorial && <KqRank />}
           <KanabQuestDicePrototype key={view} apiScope="player" viewMode={view === "arena" ? "arena" : "game"} showWarehouseNavigation={false} initialFlowerId={requestedFlowerId}
             onOpenMissionDestination={(destination, code) => { const target = code ? getKqMissionTarget(code) : { view: destination }; if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, { ...target.options, from: view }); }}
             initialZoneId={requestedZoneId} initialRunId={requestedRunId} initialCampaign={requestedCampaign} chooseVariety={chooseVariety} focusCare={params.get("focus") === "care"}
@@ -732,7 +736,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
             onOpenStorage={flowerId => openView("workshop", { warehouseSection: "storage", flowerId, from: view, fromFlowerId: flowerId })}
             onOpenDrying={flowerId => openView("workshop", { warehouseSection: "drying", flowerId, from: "game", fromFlowerId: flowerId })}
             onOpenTrim={flowerId => openView("workshop", { warehouseSection: "processing", flowerId, from: view, fromFlowerId: flowerId })}
-            onOpenArena={() => openView("arena")} onOpenMarket={flowerId => openView("market", { flowerId, marketSection: flowerId ? "sales" : undefined, from: view === "arena" ? "arena" : "harvests", fromFlowerId: flowerId })} onOpenGame={() => openView("game", { zoneId: requestedZoneId, runId: requestedRunId, from: view === "game" ? contextualReturn ?? undefined : undefined })} />
+            onOpenArena={() => openView("arena")} onOpenMarket={flowerId => openView("market", { flowerId, marketSection: flowerId ? "sales" : undefined, from: view === "arena" ? "arena" : "harvests", fromFlowerId: flowerId })} onOpenGame={() => openView("game", { zoneId: requestedZoneId, runId: requestedRunId, from: view === "game" ? contextualReturn ?? undefined : undefined })} /></>
         )}
         </div>
         </>}
@@ -759,6 +763,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       <VillageWorld activeNav={activeNav} locationLabel={menuLocation}
         onNavigate={key => { if (key !== "hub" || view !== "hub" || room) navigate(key); else if (supportOpen) closeWorldActivity(); else setOverviewOpen(false); }}
         onNavigateHref={openWorldHref} onOpenSupport={openSupport} supportOpen={supportOpen} restoreSupportView={params.get("supportReturn") === "1"}
+        competitionControl={!isTutorial && draftOwnerId && guideShown === false ? <KqRank className={retro.sectionSign} onDuel={() => openView("arena")} /> : null}
         activityOpen={panelOpen} showActivityReturn={!computerReturn && (!!room || view === "hub" || view !== "workshop" && (returnView !== "hub" || !!fromRoom))} onOpenOverview={() => setOverviewOpen(true)} onCloseActivity={closeWorldActivity} onObjectiveHost={setObjectiveHost}>
         {content}
         {view === "hub" && !panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} onTourSnapshot={setTourSnapshot} /> : null}

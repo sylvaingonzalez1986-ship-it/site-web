@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import type { RankSummary } from "@/lib/kq-rank";
 import Link from "@/components/navigation/NavigationLink";
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowUpRight, ChevronDown, Dices, Gift, Sprout, Trophy } from "lucide-react";
@@ -9,6 +10,8 @@ import { formatArenaRewardGrams, getArenaRewardJarFill, isArenaRewardSeasonOpen 
 import styles from "./ArenaCustomerRewards.module.css";
 
 export type ArenaCustomerRewardPool = {
+  summary?: RankSummary | null;
+  rankingRevision?: string | null;
   viewer?: { rank: number | null; battles: number; tastedFlowerCount?: number; eligible?: boolean; estimatedGrams: number | null; grant: { grams: number; kind: string } | null } | null;
   rankingFormulaVersion?: string;
   minimumTastedFlowers?: number | null;

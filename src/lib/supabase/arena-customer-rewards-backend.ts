@@ -1,4 +1,5 @@
 import "server-only";
+import { rankSummary } from "@/lib/kq-rank";
 import { cacheArenaSharedRead, invalidateArenaSharedReads } from "@/lib/arena-shared-cache";
 import { getArenaRewardMilestone } from "@/lib/arena-reward-presentation";
 import { ARENA_FORMULA_VERSION } from "@/lib/arena-ranking";
@@ -94,19 +95,26 @@ async function loadSharedRewardPool(finalizePreviousWeeks = false) {
   if (seasonResult.error) throw new Error("Classement de clôture indisponible.");
   const leaderboard = raw.status === "active" ? await getKqArenaLeaderboardInternal() : null;
   const snapshot = seasonResult.data?.standings_snapshot as ArenaCustomerRewardStanding[] | null;
-  const standings = leaderboard && leaderboard.seasonCode === seasonCode
-    ? toRewardStandings(leaderboard.entries, leaderboard.formulaVersion)
-    : Array.isArray(snapshot) ? snapshot : [];
+  const current = leaderboard?.seasonCode === seasonCode ? leaderboard : null;
+  const rankingRevision = current ? createHash("sha256").update(JSON.stringify(current.entries)).digest("hex") : null;
+  // Keep the historical reward projection and settlement inputs intact.
+  const standings = current ? toRewardStandings(current.entries, current.formulaVersion) : Array.isArray(snapshot) ? snapshot : [];
+  const displayStandings = current
+    ? standings.map((standing, index) => {
+        const { notebookScore, placardScore, businessScore, duelSeasonPoints } = current.entries[index];
+        return { ...standing, notebookScore, placardScore, businessScore, duelSeasonPoints };
+      })
+    : !leaderboard && Array.isArray(snapshot) ? snapshot : null;
   const rankingFormulaVersion = leaderboard && leaderboard.seasonCode === seasonCode
     ? leaderboard.formulaVersion : standings[0]?.rankingFormulaVersion ?? seasonResult.data?.ranking_formula_version;
-  return { seasonCode, raw, standings, rankingFormulaVersion };
+  return { seasonCode, raw, standings, rankingFormulaVersion, rankingRevision, displayStandings };
 }
 
-const readCachedRewardPool = cacheArenaSharedRead("reward-pool", () => loadSharedRewardPool());
+const readCachedRewardPool = cacheArenaSharedRead("reward-pool-with-rank-v1", () => loadSharedRewardPool());
 
 export async function getArenaCustomerRewardPool(input: { finalizePreviousWeeks?: boolean; viewerId?: string; fresh?: boolean } = {}) {
   const supabase = createSupabaseServiceClient();
-  const { seasonCode, raw, standings, rankingFormulaVersion } = input.fresh || input.finalizePreviousWeeks
+  const { seasonCode, raw, standings, rankingFormulaVersion, rankingRevision, displayStandings } = input.fresh || input.finalizePreviousWeeks
     ? await loadSharedRewardPool(input.finalizePreviousWeeks === true)
     : await readCachedRewardPool();
   const poolGrams = Math.max(0, toNumber(raw.poolGrams));
@@ -132,6 +140,8 @@ export async function getArenaCustomerRewardPool(input: { finalizePreviousWeeks?
   return {
     seasonCode: String(raw.seasonCode ?? seasonCode),
     status: String(raw.status ?? "active"),
+    rankingRevision,
+    summary: displayStandings ? rankSummary(displayStandings, input.viewerId) : null,
     viewer: input.viewerId ? {
       rank: viewerStanding?.leaderboardRank ?? null,
       battles: viewerStanding ? viewerStanding.wins + viewerStanding.losses : 0,

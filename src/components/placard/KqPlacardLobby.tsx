@@ -171,12 +171,13 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     return <li key={fact}>{action?.href ? <a className={styles.factAction} data-resume-notice={action.id} href={action.href}>{fact}<ArrowRight size={15} aria-hidden="true" /></a> : action ? <button className={styles.factAction} type="button" data-resume-notice={action.id} onClick={() => openResumeView(action.destination, action.options)}>{fact}<ArrowRight size={15} aria-hidden="true" /></button> : <>{fact}{fact === resume.attentionStatus && resume.canRefreshAttention ? <button className={styles.factAction} type="button" data-resume-refresh onClick={() => void attentionPolling.current?.refresh()}>Actualiser le suivi<ArrowRight size={15} aria-hidden="true" /></button> : null}</>}</li>;
   };
 
-  // Automatic waits and incomplete data belong behind Objectif, not over the map.
-  const compact = objectiveHost && !loading && nextAction && resume.tone !== "waiting" && createPortal(
+  // A confirmed wait is useful when it has a clear next time; do not surface incomplete data.
+  const compact = objectiveHost && !loading && nextAction && (resume.tone !== "waiting" || culture?.kind === "waiting" && resume.kind === "culture-waiting") && createPortal(
     <section className={styles.worldObjective} aria-label="Objectif du Quartier" data-world-objective data-tone={resume.tone}>
       <div aria-live="polite">
         <span>{nextAction.eyebrow}</span>
         <h2>{nextAction.title}</h2>
+        {resume.kind === "culture-waiting" && culture?.kind === "waiting" && <small>{new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"}).format(Date.parse(culture.until))} · Paris</small>}
       </div>
       {nextAction.href ? <a href={nextAction.href} onClick={onFollowObjective}>{nextAction.buttonLabel}</a>
         : <button type="button" onClick={() => { onFollowObjective?.(); openPrimary(); }}>{nextAction.buttonLabel}</button>}
