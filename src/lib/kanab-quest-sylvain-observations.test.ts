@@ -24,7 +24,7 @@ describe("Conseils de Loïc selon les commandes disponibles", () => {
     expect(entry.targets).toEqual(expect.arrayContaining(["install-plan", "install-material", "install-first"]));
     expect(observe("install-plan")).toContain("Aménager");
     expect(observe("install-material")).toContain("Ajouter du matériel");
-    expect(observe("install-first")).toContain("Voir mes achats de départ");
+    expect(observe("install-first")).toContain("Voir le devis de départ");
     expect(observedMarkup().hints.install).toBeUndefined();
   });
 

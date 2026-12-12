@@ -212,6 +212,8 @@
 .planStatus strong { display: block; }
 .planStatus small { display: block; max-width: 70ch; line-height: 1.35; }
 .board:has(.planStatus[data-dirty]) :is([data-warehouse-plan-review],[data-warehouse-context],[data-fixture-placement],[data-warehouse-placement],[data-warehouse-iso-viewport],.planToolbar) { scroll-margin-top: 120px; }
+.firstPlanChoices { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 4px; }
+.firstPlanChoices > button { min-block-size: 44px; }
 .sectionActions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .moduleActions { justify-content: start; }
 .moduleActions button { min-height: 36px; }

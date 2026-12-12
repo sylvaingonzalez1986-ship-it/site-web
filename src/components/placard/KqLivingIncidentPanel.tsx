@@ -17,7 +17,9 @@ const feedback: Record<KqIncidentView["recent"][number]["status"], string> = { p
 type Observation = KqIncidentView["observations"][number];
 const dayLabel = (days: number) => `${days} jour${days > 1 ? "s" : ""} de jeu`;
 
-export function KqIncidentOutcome({view}: {view:KqIncidentView}) {
+// An isolation or a second treatment can be newer than the next pending review.
+// The public log is capped: also consult the dates attached to the visible signs.
+function incidentReadout(view: KqIncidentView) {
   const {impact,recent,observations}=view;
   const last=recent[0];
   const active=observations.filter(item=>item.stage!=="controlled").length;
@@ -25,15 +27,31 @@ export function KqIncidentOutcome({view}: {view:KqIncidentView}) {
     impact.qualityLoss ? `qualité −${impact.qualityLoss} pts` : "",
     impact.cbdLoss ? `potentiel CBD −${impact.cbdLoss} pts` : "",
     impact.terpeneLoss ? `arômes −${impact.terpeneLoss} pts` : ""].filter(Boolean).join(" · ");
-  if(!last&&!observations.length&&!losses&&!impact.recoverableStress)return null;
+  const pendingDays = [
+    ...recent.filter(item=>item.status==="pending").map(item=>item.dueDay),
+    ...observations.filter(item=>item.awaitingEffect).map(item=>item.effectDueDay),
+  ];
+  const due = Math.min(...pendingDays.filter((day): day is number=>typeof day==="number"));
+  const review = Number.isFinite(due)
+    ? due>view.day ? `Bilan dans ${dayLabel(due-view.day)}` : "Bilan à actualiser"
+    : pendingDays.length || view.pendingSectors.length ? "Échéance du soin à vérifier" : "";
+  const controlled = !review && observations.length>0 && !active;
+  return {last,active,losses,review,controlled};
+}
+
+export function KqIncidentOutcome({view}: {view:KqIncidentView}) {
+  const {impact,observations}=view;
+  const {last,active,losses,review,controlled}=incidentReadout(view);
+  if(!last&&!observations.length&&!losses&&!impact.recoverableStress&&!review)return null;
   return <section className={styles.incidentOutcome} aria-label="Bilan du soin">
     <dl>
       <div><dt>Dernier geste</dt><dd data-incident-latest-effect>{last?feedback[last.status]:"Aucun soin"}
-        {last?.status==="pending"&&last.dueDay!==undefined&&<small>{last.dueDay>view.day?`Bilan dans ${dayLabel(last.dueDay-view.day)}`:"Bilan à actualiser"}</small>}</dd></div>
+        </dd></div>
       <div><dt>Suivi actuel</dt><dd>{active?`${active} ${active===1?"signe actif":"signes actifs"}`:"Aucun signe actif"}
        {last?.status==="effective" && (active
          ? <small>Des signes restent actifs. Observe-les avant d’intervenir à nouveau.</small>
-         : observations.length > 0 ? <small>Le problème est maîtrisé. Surveille une éventuelle reprise.</small> : null)}
+         : controlled ? <small>Le problème est maîtrisé. Surveille une éventuelle reprise.</small> : null)}
+       {review&&<small>{review}</small>}
        {impact.recoverableStress>0&&<small>Stress réversible : {impact.recoverableStress} pts</small>}</dd></div>
       <div data-loss={!!losses||undefined}><dt>Pertes persistantes</dt><dd data-incident-losses={losses?true:undefined}>{losses||"Aucune perte constatée"}
        {losses&&<small>Non récupérables</small>}</dd></div>
@@ -85,6 +103,8 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
   const active = observations.filter(entry => entry.stage !== "controlled");
   const incidentForGuide = active.find(entry => entry.id === hypothesisTarget) ?? active[0];
   const quickActions=Boolean(renderObservationActions||renderTreatment);
+  const {last,review,controlled,losses}=incidentReadout(view);
+  const showFollowup=quickActions && Boolean(last||review||losses);
   const currentHypothesis = incidentForGuide?.id === hypothesis?.incidentId ? hypothesis : null;
   const recapKey = view.catchup ? `${view.day}:${view.catchup.days}` : "";
   const quote = isolate && active.find(entry => entry.id === isolate.id && entry.isolationUntil === undefined);
@@ -104,6 +124,12 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
         document.getElementById(titleId)?.focus({ preventScroll: true });
       }}>Masquer le récapitulatif</button>
     </div> : null}
+    {showFollowup && <p role="status" data-incident-followup className={styles.incidentFollowup}>
+      {last&&<strong>{feedback[last.status]}. </strong>}
+      {active.length>0 ? "Menace toujours présente. " : controlled ? "Le problème est maîtrisé. " : ""}
+      {review ? `${review}. ` : active.length>0 && canAct ? "Relis les signes avant d’agir. " : ""}
+      {losses&&<span>Pertes définitives : {losses}.</span>}
+    </p>}
     {!quickActions && <KqIncidentOutcome view={view} />}
     {observations.length === 0 ? <p>Aucun signe inhabituel observé.</p> : <div className={styles.problems}>
       {observations.map(entry => {

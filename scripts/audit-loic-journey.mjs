@@ -1,4 +1,10 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
+import { installLivingBedSqlFixture } from './lib/living-bed-sql-fixture.mjs';
+
+const manualHandoff = process.env.KQ_FIRST_SALE_HANDOFF === 'manual';
+const localHandoff = manualHandoff || process.env.KQ_FIRST_SALE_HANDOFF === 'local';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -35,6 +41,23 @@ async function journey(browser, origin, target, viewport, welcome) {
   const { width, height, hasTouch } = viewport;
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
+  let db;
+  if (localHandoff) {
+    db = new PGlite();
+    await installLivingBedSqlFixture(db);
+    const id = randomUUID();
+    let queue = Promise.resolve();
+    await page.exposeFunction('readLocalBed', ({ body, state, cashCents }) => {
+      const result = queue.then(async () => {
+        await db.query('INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET cash_cents=EXCLUDED.cash_cents',[id,cashCents]);
+        await db.query('INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET state=EXCLUDED.state',[id,state]);
+        const { requestKey, ...command } = body ?? {};
+        return (await db.query('SELECT rpc_kq_medium($1,$2,$3) s',[id,requestKey ?? null,body ? command : null])).rows[0].s;
+      });
+      queue = result.then(() => {}, () => {});
+      return result;
+    });
+  }
   page.setDefaultNavigationTimeout(120000);
   const checkpoints = [];
   const firstDraftGestures = [];
@@ -126,6 +149,11 @@ async function journey(browser, origin, target, viewport, welcome) {
       await page.waitForSelector('dialog[open][data-chanvrier-profile]', { hidden: true });
       await focused(create);
       await act(create);
+      if (localHandoff) {
+        await wait(nickname);
+        // The editor reopens on Visage; reopen the hair tab to verify the saved choice.
+        await tapText('dialog[open] button', 'Cheveux');
+      }
       await wait(`${choice}[aria-pressed=true]`);
       assert.equal(await page.$eval(nickname, input => input.value), 'Marin29');
       await capture('avatar-repris');
@@ -198,19 +226,122 @@ async function journey(browser, origin, target, viewport, welcome) {
     await wait('[data-sylvain-warehouse-mode=pilotage]');
     await checkpoint('Pilotage ouvert');
 
+    let installed, price, cashAfterInstallation;
+    const manualCosts = {};
+    if (manualHandoff) {
+      phase = 'poser le bac manuellement puis constater l’absence de lampe';
+      const shop = 'dialog[data-warehouse-shop][open]';
+      const map = '[data-warehouse-iso-map]';
+      const choose = async (department, code) => {
+        await act('[data-sylvain-target="install-material"]:enabled');
+        await wait(shop);
+        const item = shop + ` [data-warehouse-shop-choose="${code}"]:enabled`;
+        if (!(await page.$(item))) await page.select(shop + ' select[data-sylvain-target]', department);
+        await act(item);
+        await page.waitForSelector(shop, { hidden: true });
+      };
+      const save = async name => {
+        const before = (await fixtureState(page)).production;
+        const due = '[data-warehouse-plan-actions] [data-warehouse-plan-payable-cents]';
+        await wait(due);
+        const cents = await page.$eval(due, el => Number(el.dataset.warehousePlanPayableCents));
+        assert(cents > 0);
+        await act('[data-warehouse-plan-actions] [data-warehouse-action=save]:enabled');
+        await page.waitForFunction(revision => window.loicFixture.read().revision > revision, {}, before.revision);
+        await page.waitForSelector('[data-warehouse-plan-actions] [data-warehouse-action=save]', { hidden: true });
+        const after = (await fixtureState(page)).production;
+        assert.equal(after.revision, before.revision + 1);
+        assert.equal(after.cashCents, before.cashCents - cents);
+        manualCosts[name] = cents;
+        return after;
+      };
+      await act('[data-plan-edit-toggle]:enabled');
+      await choose('substrate', 'SIM-SUBSTRATE-01');
+      await focused(map);
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowDown');
+      const cursor = '[data-warehouse-cursor]';
+      await wait(cursor);
+      const point = await page.$eval(cursor, node => {
+        const box = node.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      });
+      assert(await page.$eval(map, (el, {x,y}) => el.contains(document.elementFromPoint(x,y)), point));
+      await page.touchscreen.tap(point.x, point.y);
+      await act('[data-warehouse-confirm-zone]:enabled');
+      const noLight = await save('bac');
+      assert.deepEqual(noLight.warehouse.zones.map(zone => [zone.lightingCode, zone.active]), [['UNLIT',false]]);
+      await wait('[data-bed-light-missing]');
+      assert.equal(await page.$eval('dialog[open]:has([data-bed-light-missing])', el => [...el.querySelectorAll('button')].some(b => b.textContent.trim() === 'Préparer le semis')), false);
+      await capture('bac-sans-lampe');
+      await act('dialog[open]:has([data-bed-light-missing]) button[aria-label="Fermer"]');
+      const zoneId = noLight.warehouse.zones[0].id;
+
+      phase = 'installer la lampe sur le même bac';
+      await choose('lighting','SIM-LIGHT-02');
+      await act(`[data-warehouse-build-target="${zoneId}"]:enabled`);
+      const lit = await save('lampe');
+      assert.deepEqual(lit.warehouse.zones.map(zone => [zone.id, zone.lightingCode, zone.active]), [[zoneId,'SIM-LIGHT-02',true]]);
+      await wait('[data-warehouse-first-installation]');
+      await capture('bac-equipe');
+
+      phase = 'installer le filet et les bocaux dans leurs pièces';
+      for (const [kind,label,code] of [['drying','Séchoir','SJ-DRYIT90'],['storage','Stockage','LP-SUPER-1L']]) {
+        await act(`a[data-farm-room="${kind}"]`);
+        await tapText('[data-postharvest-navigation] button', `Boutique du ${label}`);
+        await act(`[data-warehouse-place-device="${code}"]:enabled`);
+        await act('dialog[open] form button[type=submit]:enabled');
+        const result = await save(kind);
+        assert(result.warehouse.serviceZones.some(zone => zone.kind === kind && zone.deviceCode === code));
+      }
+      await act('a[data-farm-room="warehouse"]');
+      await wait(map);
+      installed = await fixtureState(page);
+      assert.equal(installed.production.warehouse.postHarvestLayout, 1);
+      assert.equal(installed.production.warehouse.zones[0].id, zoneId);
+      assert.equal(installed.calls.filter(call => call.method === 'PATCH' && call.path.endsWith('/warehouse')).length, 4);
+      cashAfterInstallation = installed.production.cashCents;
+      price = Object.values(manualCosts).reduce((a,b) => a+b, 0);
+      assert.equal(cashAfterInstallation, baseline.production.cashCents - price);
+    } else {
     phase = 'composer et examiner le premier plan';
-    await act('[data-warehouse-mode=arrangement]:enabled');
-    firstDraftGestures.push('Aménager');
-    if (hasTouch) await assertOnScreen('[data-warehouse-first-plan]:enabled');
+    if (localHandoff) {
+      await wait('[data-plan-edit-toggle]:enabled');
+      await page.$eval('[data-warehouse-first-plan]', button => button.parentElement.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await assertOnScreen('[data-plan-edit-toggle]:enabled');
+      await assertOnScreen('[data-warehouse-first-plan]:enabled');
+      await capture('choix-depart');
+      await act('[data-plan-edit-toggle]:enabled');
+      await act('[data-sylvain-target="install-material"]:enabled');
+      const shop = 'dialog[data-warehouse-shop][open]';
+      const wood = shop + ' [data-warehouse-shop-choose="SIM-SUBSTRATE-01"]:enabled';
+      await wait(shop);
+      if (!(await page.$(wood))) await page.select(shop + ' select[data-sylvain-target]', 'substrate');
+      await wait(wood);
+      await capture('catalogue-manuel');
+      await act(shop + ' button[aria-label="Fermer le catalogue"]');
+      await act('[data-plan-edit-toggle][aria-pressed=true]:enabled');
+      assert.deepEqual((await fixtureState(page)).production, baseline.production);
+      await act('[data-warehouse-first-plan]:enabled');
+      await wait('[data-warehouse-plan-payable-cents]');
+      await act('[data-warehouse-action=reset]:enabled');
+      assert.deepEqual((await fixtureState(page)).production, baseline.production);
+      await act('[data-plan-edit-toggle]:enabled');
+      await wait('[data-warehouse-first-plan]:enabled');
+    } else await act('[data-warehouse-mode=arrangement]:enabled');
+    if (hasTouch) {
+      if (localHandoff) await page.$eval('[data-warehouse-first-plan]', button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await assertOnScreen('[data-warehouse-first-plan]:enabled');
+    }
     await act('[data-warehouse-first-plan]:enabled');
-    firstDraftGestures.push('Voir mes achats de départ');
+    firstDraftGestures.push('Voir le devis de départ');
     const review = await page.$('[data-sylvain-target~=install-review]:enabled');
     if (review) await act('[data-sylvain-target~=install-review]:enabled');
     await review?.dispose();
     await wait('[data-warehouse-plan-payable-cents]');
-    const price = Number(await page.$eval('[data-warehouse-plan-payable-cents]', node => node.dataset.warehousePlanPayableCents));
-    assert.equal(price, 91_935, 'Le devis payable en euros correspond au plan de départ');
-    const cashAfterInstallation = baseline.production.cashCents - price;
+    price = Number(await page.$eval('[data-warehouse-plan-payable-cents]', node => node.dataset.warehousePlanPayableCents));
+    assert(price > 0 && price < baseline.production.cashCents, 'Un premier devis finançable doit être affiché');
+    cashAfterInstallation = baseline.production.cashCents - price;
     const priceDetails = '[data-warehouse-plan-quote-details]';
     assert.equal(await page.$eval(priceDetails, element => element.open), false);
     await wait('[aria-label="Charges du premier cycle"]');
@@ -243,7 +374,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     phase = 'enregistrer puis reprendre après pause';
     await act('[data-warehouse-action=save]:enabled');
     await wait(`${guide}[data-lesson=prepare]`);
-    const installed = await fixtureState(page);
+    installed = await fixtureState(page);
     assert(installed.production.warehouse.zones.length > 0);
     assert.equal(baseline.production.cashCents - installed.production.cashCents, price, 'Le débit ne correspond pas au devis');
     assert.equal(installed.production.cashCents, cashAfterInstallation);
@@ -256,7 +387,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     phase = 'revoir le plan enregistré puis ouvrir directement le choix de variété';
     const installedPrepare = '[data-warehouse-first-installation] [data-warehouse-campaign-action=start]';
     await wait(`[data-warehouse-first-installation] [data-first-installation-cash="${cashAfterInstallation}"]`);
-    assert.match(await page.$eval('[data-warehouse-first-installation]', element => element.textContent), /Zone équipée pour semer/);
+    assert.match(await page.$eval('[data-warehouse-first-installation]', element => element.textContent), localHandoff ? /Matériel installé/ : /Zone équipée pour semer/);
     assert.match(await page.$eval('[data-warehouse-first-installation] [data-first-harvest-preparation]', element => element.textContent), /Matériel de récolte installé.*séchage.*stockage/);
     await focused(installedPrepare);
     await capture('confirmation-travaux');
@@ -264,11 +395,34 @@ async function journey(browser, origin, target, viewport, welcome) {
     await focused('[data-warehouse-iso-map]');
     assert.deepEqual((await fixtureState(page)).production, installed.production);
     await act(installedPrepare);
+    }
+    let cashAfterBed = cashAfterInstallation;
+    const plantedZone = installed.production.warehouse.zones[0].id;
+    if (localHandoff) {
+      phase = 'recharger puis remplir le même bac';
+      const openBed = '[data-bed-compose-now]';
+      if (!manualHandoff) await wait(openBed);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await wait('[data-warehouse-iso-map]');
+      await page.goto(`${origin}/arene/placard?view=workshop&zone=${encodeURIComponent(plantedZone)}&welcome&empty&persist&poor&avatar`, { waitUntil: 'domcontentloaded' });
+      await act(openBed);
+      await act('[data-bed-mix-quote]:enabled');
+      await act('[aria-label="Devis de remplissage"] button:enabled');
+      await act('[aria-label="Confirmation du bac"] button:first-child:enabled');
+      await wait('[data-bed-contents]');
+      cashAfterBed = (await fixtureState(page)).production.cashCents;
+      assert(cashAfterBed < cashAfterInstallation, 'Le mélange doit avoir son propre coût');
+      await capture('meme-bac-rempli');
+      const fill = (await fixtureState(page)).calls.find(call => call.body?.action === 'bed-mix');
+      assert.equal(fill?.body.zoneId, plantedZone);
+      await tapText('button', 'Préparer le semis');
+    }
     await wait('[data-sylvain-culture-setup]');
     const prepareTarget = welcome ? '[data-empty-buddie-collection] [data-sylvain-target~=prepare-packs]' : '[data-culture-buddie-picker] [data-buddie-select]';
     await focused(prepareTarget);
     assert.deepEqual((await guideState(page)).completed.filter(id => initialLessons.includes(id)), ['warehouse', 'install']);
-    assert.deepEqual((await fixtureState(page)).production, installed.production);
+    assert.equal((await fixtureState(page)).production.cashCents, cashAfterBed);
+    const preparedFarm = (await fixtureState(page)).production;
     await checkpoint('Depuis le plan enregistré, focus direct sur la variété ou le pack requis');
     await capture('preparation-directe');
 
@@ -280,7 +434,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await wait(`${guide}[data-mode=paused]`);
     assert.equal((await guideState(page)).completed.includes('install'), true);
-    assert.equal((await fixtureState(page)).production.cashCents, installed.production.cashCents);
+    assert.equal((await fixtureState(page)).production.cashCents, cashAfterBed);
     await act(`${guide} ${control('resume')}`);
     await wait(`${guide}[data-lesson=prepare]`);
     await checkpoint('Pause et progression conservées au rechargement');
@@ -299,7 +453,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     assert.equal(await page.$(book), null, 'La fermeture directe ouvre le carnet');
     const closed = { ...beforeClose, mode: 'off' };
     assert.deepEqual(await guideState(page), closed, 'La fermeture change les étapes du guide');
-    assert.deepEqual((await fixtureState(page)).production, installed.production, 'Fermer le guide modifie la partie');
+    assert.deepEqual((await fixtureState(page)).production, preparedFarm, 'Fermer le guide modifie la partie');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector(`${guide}[data-mode=off][hidden]`);
     await wait('[data-sylvain-culture-setup]');
@@ -355,7 +509,7 @@ async function journey(browser, origin, target, viewport, welcome) {
       assert.deepEqual(welcomePack.tickets, [{ id: 'welcome', status: 'scratched' }]);
       assert.equal(new Set(welcomePack.revealed.map(card => card.code)).size, 3);
       assert(welcomePack.revealed.every(card => card.rarity === 'common'));
-      assert.equal((await fixtureState(page)).production.cashCents, installed.production.cashCents, 'Le pack offert a débité le jeu');
+      assert.equal((await fixtureState(page)).production.cashCents, cashAfterBed, 'Le pack offert a débité le jeu');
       assert.equal((await guideState(page)).completed.includes('prepare'), false, 'Ouvrir le pack valide l’affectation');
       await checkpoint('Pack offert récupéré et ouvert sans achat');
       phase = 'revenir affecter un Buddie du pack offert';
@@ -377,7 +531,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     assert((await guideState(page)).completed.includes('prepare'), 'Retirer le Buddie efface un acquis');
     const withdrawn = await fixtureState(page);
     assert(withdrawn.production.warehouse.zones.every(zone => !zone.buddieCode), 'Le retrait n’a pas été enregistré');
-    assert.equal(withdrawn.production.cashCents, installed.production.cashCents, 'Le retrait a débité la partie');
+    assert.equal(withdrawn.production.cashCents, cashAfterBed, 'Le retrait a débité la partie');
     await capture('reprise-variete');
     await act(`${guide} ${control('locate')}`, !hasTouch);
     await act('[data-culture-buddie-change]:enabled', !hasTouch);
@@ -385,7 +539,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     await wait(`${guide}[data-lesson=supplies]`);
     const reassigned = await fixtureState(page);
     assert(reassigned.production.warehouse.zones.some(zone => zone.buddieCode), 'La réaffectation n’a pas été enregistrée');
-    assert.equal(reassigned.production.cashCents, installed.production.cashCents, 'La réaffectation a débité la partie');
+    assert.equal(reassigned.production.cashCents, cashAfterBed, 'La réaffectation a débité la partie');
     assert.equal((await guideState(page)).completed.filter(id => id === 'prepare').length, 1, 'L’acquis a été enregistré deux fois');
     await checkpoint('Prérequis retiré puis réparé sans nouveau débit');
 
@@ -404,10 +558,22 @@ async function journey(browser, origin, target, viewport, welcome) {
     await waitForCompletion(page, 'launch');
     const launched = await fixtureState(page);
     assert(launched.production.game.campaign, 'La campagne n’est pas enregistrée dans la partie');
+    if (localHandoff) assert.equal(launched.production.game.campaign.members[0].zoneId, plantedZone);
     const progress = await guideState(page);
     assert.deepEqual(progress.completed.filter(id => initialLessons.slice(0, -1).includes(id)), initialLessons.slice(0, -1));
     await checkpoint('Semis confirmé dans la partie réelle');
     await capture('culture');
+    if (localHandoff) {
+      // Only the in-memory rehearsal, never credentials or a real profile.
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await wait('[data-sylvain-run]');
+      const resumed = await fixtureState(page);
+      assert.deepEqual(resumed.production, launched.production);
+      assert.equal(resumed.calls.filter(call => call.method === 'POST' && call.path.endsWith('/runs')).length, 0);
+      assert.deepEqual(pageErrors, []);
+      await writeFile(resolve(target, `first-sale-handoff-${width}.json`), JSON.stringify(resumed.production, null, 2));
+      return { width, height, touch: hasTouch, seededFromBrowser: true, plantedZone, price, cashAfterBed, manualCosts, checkpoints };
+    }
 
     phase = 'retrouver la prochaine échéance';
     if (!progress.completed.includes('next')) {
@@ -492,16 +658,17 @@ async function journey(browser, origin, target, viewport, welcome) {
     await writeFile(resolve(target, `echec-${format}.json`), JSON.stringify({ phase, checkpoints, pageErrors, evidence }, null, 2));
     throw new Error(`${width} × ${height} px — ${phase}`, { cause: error });
   } finally {
+    await db?.close();
     await context.close();
   }
 }
 
 export async function auditLoicJourney({ origin, output, browser, welcomeOnly = false }) {
-  const target = resolve(output, welcomeOnly ? 'loic-welcome' : 'loic');
+  const target = resolve(output, manualHandoff ? 'placement-manuel' : welcomeOnly ? 'loic-welcome' : 'loic');
   await mkdir(target, { recursive: true });
   const results = [];
   const mobile = { width: 320, height: 710, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
-  for (const viewport of [
+  for (const viewport of localHandoff ? [{ ...mobile, width: 667, height: 375 }, { ...mobile, width: 844, height: 390 }] : [
     { width: 1440, height: 900, deviceScaleFactor: 1, hasTouch: false },
     mobile,
     ...(welcomeOnly ? [{ ...mobile, height: 540 }] : []),

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { KQ_STARTING_CASH_CENTS } from "./kanab-quest-equipment";
-import { createKqWarehouseEmpty, getKqWarehouseQuote, getKqWarehouseSummary, isKqWarehouseZoneOperational, validateKqWarehouseState } from "./kanab-quest-warehouse";
-import { validateKqWarehouseSpatialTransition } from "./kanab-quest-warehouse-spatial";
+import { KQ_WAREHOUSE_UNLIT_CODE, createKqWarehouseEmpty, getKqWarehouseQuote, getKqWarehouseSummary, isKqWarehouseZoneOperational, validateKqWarehouseState } from "./kanab-quest-warehouse";
+import { getKqWarehouseSpatialLayout, validateKqWarehouseSpatialTransition } from "./kanab-quest-warehouse-spatial";
+import { getKqPostHarvestRoomView } from "./kanab-quest-post-harvest-room";
 import { getKqFirstHarvestPreparation, proposeFirstWarehousePlan } from "./kanab-quest-warehouse-first-plan";
 
 describe("Première installation du Quartier", () => {
@@ -12,6 +13,10 @@ describe("Première installation du Quartier", () => {
     const summary = getKqWarehouseSummary(quote.nextState);
     expect(validateKqWarehouseState(draft)).toEqual([]);
     expect(validateKqWarehouseSpatialTransition(empty, quote.nextState)).toEqual([]);
+    expect(quote.nextState.postHarvestLayout).toBe(1);
+    expect(getKqWarehouseSpatialLayout(quote.nextState).items.map(item => item.id)).toEqual(["premiere-zone"]);
+    expect(getKqPostHarvestRoomView(quote.nextState, "drying").zones.map(zone => zone.id)).toEqual(["premier-sechage"]);
+    expect(getKqPostHarvestRoomView(quote.nextState, "storage").zones.map(zone => zone.id)).toEqual(["premier-stockage"]);
     expect(summary.activeAreaM2).toBe(1);
     expect(summary.estimatedHarvestGrams).toBeGreaterThan(0);
     expect(summary.storageCapacityGrams).toBeGreaterThanOrEqual(summary.estimatedHarvestGrams);
@@ -29,6 +34,11 @@ describe("Première installation du Quartier", () => {
   it("distinguishes a manually equipped zone from the post-harvest plan, using the same wallet", () => {
     const empty = createKqWarehouseEmpty();
     const complete = proposeFirstWarehousePlan(empty)!;
+    const unlit = getKqWarehouseQuote({ ...empty, zones: complete.zones.map(zone => ({
+      ...zone, active: false, lightingCode: KQ_WAREHOUSE_UNLIT_CODE,
+    })) }, empty).nextState;
+    expect(isKqWarehouseZoneOperational(unlit.zones[0])).toBe(false);
+    expect(proposeFirstWarehousePlan(unlit)).toBeNull();
     const manual = { ...empty, zones: complete.zones };
     const manualQuote = getKqWarehouseQuote(manual, empty);
     expect(manualQuote.nextState.zones.some(isKqWarehouseZoneOperational)).toBe(true);

@@ -7,6 +7,7 @@ export function proposeFirstWarehousePlan(state: KqWarehouseState): KqWarehouseS
     || state.handlingPlacements?.length || state.stationPlacements?.length || state.preparedAreaM2) return null;
   return {
     ...state,
+    postHarvestLayout: 1,
     zones: [{ id: "premiere-zone", name: "Première zone", x: 1, y: 2, width: 1, height: 1,
       active: true, lightingCode: "SIM-LIGHT-02", airCode: "SIM-AIR-01", optionCodes: ["SIM-SUBSTRATE-01"] }],
     airPlacements: [{ id: "premiere-extraction", code: "SIM-AIR-01", x: 0, y: 2, mount: { kind: "wall", face: "east" } }],

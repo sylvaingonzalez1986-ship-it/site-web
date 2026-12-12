@@ -927,9 +927,19 @@ try {
   equal(await scalar("SELECT jsonb_agg(jsonb_build_object('user',user_id,'state',state,'revision',revision) ORDER BY user_id) FROM kq_warehouse_layouts"), preservedBeforeTiers, "tier catalogue never rewrites existing ownership or plans");
   equal(await scalar("SELECT state FROM kq_runs WHERE id=$1", [moduleRun]), frozenBeforeTiers, "new tiers preserve active frozen runs exactly");
   const { KQ_WAREHOUSE_CATALOG: currentDevices } = await vite.ssrLoadModule("/src/lib/kanab-quest-warehouse-catalog.ts");
-  // Storage climate belongs to the later postharvest migration. Keep this
-  // chronological fixture on the catalogue that existed at the tier boundary.
-  const tierDevices = currentDevices.filter(device => device.kind !== "climate");
+  // Exact catalogue boundary of the October tier migration. Later Séchoir
+  // appliances and climate controls are verified in their own SQL suites.
+  const tierCodes = [
+    "MH-TS1000", "SIM-LIGHT-02", "SIM-LIGHT-03", "MH-FCE3000",
+    "SIM-AIR-01", "SJ-DF16E350", "SIM-AIR-03",
+    "SJ-DRYIT90", "SIM-DRYING-02", "SIM-DRYING-03",
+    "LP-SUPER-1L", "BROR-JARS-48", "CURTEC-60L", "GV-GP50-7", "GV-WASHER-36L",
+  ];
+  const tierDevices = tierCodes.map(code => {
+    const device = currentDevices.find(item => item.code === code);
+    assert(device, `Historical device missing in the application catalogue: ${code}`);
+    return device;
+  });
   for (const device of tierDevices) {
     const expected = { code: device.code, kind: device.kind, tier: device.tier, priceCents: device.priceCents, watts: device.watts,
       purchasable: device.purchasable !== false, gameCapacity: { unit: device.gameCapacity.unit, value: device.gameCapacity.value },

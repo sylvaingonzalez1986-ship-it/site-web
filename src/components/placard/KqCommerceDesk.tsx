@@ -20,6 +20,7 @@ import { parseKqSaleQuantity } from "@/lib/kanab-quest-sale-quantity";
 import { isKqCommerceOfferChangedCode, KqCommerceOfferChangedError } from "@/lib/kanab-quest-commerce-errors";
 import { KQ_MARKET_ROUTES, type KqMarketQuote, type KqMarketRouteCode } from "@/lib/kanab-quest-market";
 import { KqCommerceOverview } from "./KqCommerceOverview";
+import { KqSaleOutlook } from "./KqSaleOutlook";
 import { KqSaleReceiptAmounts } from "./KqSaleReceiptAmounts";
 import { KqCommerceEmptyState } from "./KqCommerceEmptyState";
 import { KqEarnedMission } from "./KqEarnedMission";
@@ -605,7 +606,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     {!loading && demands ? <KqCustomerDemandDashboard data={data} now={liveNow} busy={busy || refreshing} onRetry={() => void load()} onChooseLot={chooseDemandLot} onOpenCulture={onOpenCulture} onOpenListings={openDemandListings} onBrowseLots={browseDemandLots} /> : null}
     {!workshop && !demands && mode === undefined ? <button type="button" className={styles.back} onClick={() => changeMode("demands")}>← Demandes du moment</button> : null}
     {loading ? <p className={styles.loading}><LoaderCircle className={styles.spin} /> {workshop ? "Lecture des lots de l’atelier…" : "Ouverture du comptoir…"}</p> : data && !demands && !missingRequestedLot ? <section key={screen} className={styles.flow} aria-labelledby={dashboard ? undefined : "commerce-step-title"}>
-      {!workshop && !dashboard && !starterPath && (!emptyComptoir || saleComplete) ? <ol className={styles.steps} aria-label="Les étapes de la vente">{["Récolte", "Préparation", "Mode de vente", "Validation"].map((step, index) => <li key={step} aria-current={index === currentStep ? "step" : undefined} data-complete={index < currentStep}><span aria-hidden="true">{index < currentStep ? <Check size={13} /> : index + 1}</span>{step}</li>)}</ol> : null}
+      {!workshop && !dashboard && !starterPath && !emptyComptoir && !saleComplete ? <ol className={styles.steps} aria-label="Les étapes de la vente">{["Récolte", "Préparation", "Mode de vente", "Validation"].map((step, index) => <li key={step} aria-current={index === currentStep ? "step" : undefined} data-complete={index < currentStep}><span aria-hidden="true">{index < currentStep ? <Check size={13} /> : index + 1}</span>{step}</li>)}</ol> : null}
       {!dashboard && !saleComplete && (raw || stock || onlineScreen) ? <button className={styles.back} disabled={workshop && workshopBusy} onClick={() => stock && channel ? chooseChannel(null) : choose("")}>← {stock && channel ? "Comparer les circuits" : "Retour aux lots"}</button> : null}
       {!dashboard ? <h2 id="commerce-step-title" ref={heading} data-commerce-view-heading tabIndex={-1} className={onlineScreen ? "sr-only" : undefined}>{title}</h2> : null}
       {sales && !workshop && !saleComplete && prospectedShopId && !contact ? <div data-commerce-target-shop>
@@ -619,11 +620,17 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
       {!workshop && !dashboard && data.strength === "merchant" ? <p><Sparkles size={16} aria-hidden="true" /> Commercial · capacité de vente +50 % en ligne et en boutique. Recettes et progression du recrutement +50 %.</p> : null}
       {dashboard ? data.online ? <KqOnlineDashboard key={initialListingId ?? "all"} initialListingId={initialListingId} listingChange={listingChange} data={data} now={liveNow} busy={busy} onAsk={ask} onOpenBusiness={onOpenBusiness} onOpenMerch={onOpenMerch} onOpenShop={() => onOpenShop("COMPUTER", raw?.flowerId ?? stock?.flowerId, selectedId || undefined)} onPrepareStock={browseDemandLots} /> : <div className={styles.dashboardUnavailable}><p>Le suivi des annonces en ligne n’est pas disponible dans cet atelier.</p><button className={styles.primary} onClick={browseDemandLots}>Choisir un lot <ArrowRight size={18} aria-hidden="true" /></button></div> : saleComplete ? <div className={styles.saleDone} role="status" data-commerce-sale-receipt data-new-receipt={receipt !== restoredReceipt.current && !receipt.replayed || undefined}>
         <span className={styles.successEmblem}><Coins size={42} aria-hidden="true" /><Sparkles size={22} aria-hidden="true" /></span>
-        <h3>Reçu de vente</h3>
-        <strong>{receipt.netPayoutCents === undefined ? "Versement non renseigné" : `${formatKqCash(receipt.netPayoutCents)} versés`}</strong>
+        <h3>{receipt.replayed ? "Reçu retrouvé · vente déjà comptée" : "Versement net"}</h3>
+        <strong>{typeof receipt.netPayoutCents === "number" && Number.isSafeInteger(receipt.netPayoutCents) ? formatKqCash(receipt.netPayoutCents) : "Versement non renseigné"}</strong>
+        {Number.isSafeInteger(receipt.cashAfterCents) && <p className={styles.receiptBalance}>Trésorerie après cette vente : <b>{formatKqCash(receipt.cashAfterCents)}</b></p>}
         <p>{receipt.lotName ?? soldStock?.name ?? "Lot vendu"}{receipt.units === undefined ? "" : ` · ${grams(receipt.units)} vendus`}{receipt.remainingUnits === undefined ? "" : ` · ${grams(receipt.remainingUnits)} restants`}.</p>
         {getKqProspectedShopName(receipt.prospectedShopId) ? <p data-commerce-receipt-shop>Boutique livrée : <strong>{getKqProspectedShopName(receipt.prospectedShopId)}</strong>.</p> : null}
-        <KqSaleReceiptAmounts receipt={receipt} className={styles.receiptAmounts} />
+        <details className={styles.saleBreakdown}>
+          <summary>Détail du versement et des factures</summary>
+          <p>Le versement tient compte de la TVA et des factures prélevées sur cette vente. Ce n’est pas le bénéfice de la culture.</p>
+          <KqSaleReceiptAmounts receipt={receipt} className={styles.receiptAmounts} />
+        </details>
+        {!api.isTutorial && !workshop && <KqSaleOutlook receipt={receipt} />}
         <CustomerFeedback receipt={receipt} />
         <p><strong>Loïc</strong> · {receipt.remainingUnits === undefined ? "Tu retrouveras cette livraison dans tes dernières ventes." : receipt.remainingUnits > 0 ? "Le reste du lot est conservé. Tu peux le proposer à un autre circuit." : "Tout ce produit a été vendu. Tu retrouveras son reçu dans tes dernières ventes."}</p>
         <div className={styles.receiptActions}>

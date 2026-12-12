@@ -42,3 +42,25 @@ describe("Bilan du soin", () => {
     expect(html).not.toContain("est maîtrisé");
   });
 });
+
+describe("Prochaine lecture à l’échelle du bac", () => {
+  it("conserve l’échéance la plus proche même après une mesure d’isolement", () => {
+    const html = render({ ...before, observations: before.observations.map(o => ({...o,awaitingEffect:true,effectDueDay:13})),
+      recent: [{day:12,status:"contained"},{day:11,status:"pending",dueDay:14}] });
+    expect(html).toContain("Mesure de protection enregistrée");
+    expect(html).toContain("Bilan dans 1 jour de jeu");
+    expect(html).not.toContain("Bilan dans 2 jours");
+  });
+  it("ne promet ni délai ni maîtrise si l’effet n’est pas confirmé", () => {
+    const data: KqIncidentView = { ...before, observations: before.observations.map(o => ({ ...o,
+      stage:"controlled",trend:"controlled",awaitingEffect:true })) };
+    const html = render(data);
+    expect(html).toContain("Échéance du soin à vérifier");
+    expect(html).not.toContain("est maîtrisé");
+    for (const dueDay of [11,12]) {
+      const current = render({...data,recent:[{day:10,status:"pending",dueDay}]});
+      expect(current).toContain("Bilan à actualiser");
+      expect(current).not.toContain("Bilan dans");
+    }
+  });
+});

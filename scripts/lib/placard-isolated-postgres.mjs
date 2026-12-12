@@ -10,11 +10,16 @@ export async function openPlacardIsolatedPostgres({ acceptJsonText = false } = {
   const { default: connect } = await import(pathToFileURL(resolve(configure)).href);
   const port = Number(process.env.KQ_TEST_POSTGRES_PORT ?? 55439);
   const options = { host: "127.0.0.1", port, username: "postgres", password: "", ssl: false, max: 1, connect_timeout: 5, onnotice() {} };
+  // Keep the database's six-digit revision timestamp exact. The default
+  // postgres.js timestamptz serializer converts strings through JS Date,
+  // truncating microseconds and making an unchanged revision appear stale.
+  options.types = { fixtureRevision: { to: 1184, from: [1184],
+    serialize: value => typeof value === "string" ? value : value.toISOString(), parse: value => new Date(value) } };
   if (acceptJsonText) {
     // The existing PGlite fixture sends a mix of objects and encoded JSON.
     // Send encoded jsonb once, while retaining the same object-shaped results.
-    options.types = { fixtureJson: { to: 3802, from: [114, 3802],
-      serialize: value => typeof value === "string" ? value : JSON.stringify(value), parse: JSON.parse } };
+    options.types.fixtureJson = { to: 3802, from: [114, 3802],
+      serialize: value => typeof value === "string" ? value : JSON.stringify(value), parse: JSON.parse };
   }
   const admin = connect({ ...options, database: "postgres" });
   const database = `kq_audit_${randomUUID().replaceAll("-", "")}`;

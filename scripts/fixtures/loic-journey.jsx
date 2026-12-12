@@ -74,6 +74,14 @@ window.fetch = async (input, init = {}) => {
     }
     return response;
   }
+  if (path.endsWith('/warehouse/medium') && typeof window.readLocalBed === 'function') {
+    const snapshot = await window.readLocalBed({ body, state: farm.warehouse, cashCents: farm.cashCents });
+    if (method === 'POST' && snapshot.success !== false && Number.isSafeInteger(snapshot.cashCents)) {
+      farm = { ...farm, cashCents: snapshot.cashCents };
+      sessionStorage.setItem(key, JSON.stringify(farm));
+    }
+    return Response.json(snapshot, { headers: { 'X-Kq-Medium-Account': key } });
+  }
   if (path.endsWith('/warehouse') && method === 'PATCH') {
     if (api.rejectNextSave) {
       api.rejectNextSave = false;

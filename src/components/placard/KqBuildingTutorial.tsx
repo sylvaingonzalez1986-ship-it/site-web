@@ -1,7 +1,7 @@
 "use client";
 import {KqCut} from "./KqEmblem";
 import {createPortal} from "react-dom";
-import {useEffect,useId,useRef,useState} from "react";
+import {useEffect,useId,useRef,useState,useSyncExternalStore} from "react";
 import {BUILDING_TUTORIALS,type BuildingTutorialId,type BuildingMove} from "@/lib/kq-building-tutorial";
 import styles from "./KqBuildingTutorial.module.css";
 
@@ -9,20 +9,28 @@ function candidates(step:BuildingMove,room:boolean){
  const selector=room&&step.room?`[data-building-object="${step.room}"]`:step.target;
  return selector?Array.from(document.querySelectorAll<HTMLElement>(`#placard-content :is(${selector})`)):[];
 }
+const emptyPreference=()=>false;
+function subscribeToStorage(notify:()=>void){
+ window.addEventListener("storage",notify);
+ return ()=>window.removeEventListener("storage",notify);
+}
 export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate,startCollapsed=false}:{lesson:BuildingTutorialId;startCollapsed?:boolean;room?:boolean;reopenHost?:HTMLElement|null;onNavigate:(href:string)=>void}){
  const config=BUILDING_TUTORIALS[lesson];
  const title=useId(),help=useId();
  const key=`kq:building-guide:${lesson}:closed`;
- const [dismissed,setDismissed]=useState(startCollapsed);
+ const [override,setOverride]=useState<{key:string;dismissed:boolean}|null>(null);
+ const savedDismissal=useSyncExternalStore(subscribeToStorage,()=>{
+  try{return localStorage.getItem(key)==="1";}catch{return false;}
+ },emptyPreference);
+ const dismissed=override?.key===key?override.dismissed:startCollapsed||savedDismissal;
  const reopen=useRef<HTMLButtonElement>(null),toggle=useRef<HTMLButtonElement>(null);
- useEffect(()=>{try{if(localStorage.getItem(key)==="1")setDismissed(true);}catch{/* preference unavailable */}},[key]);
  function dismiss(){
-  clear();setMessage("");setOpen(false);setDismissed(true);
+  clear();setMessage("");setOpen(false);setOverride({key,dismissed:true});
   try{localStorage.setItem(key,"1");}catch{/* still closes for this visit */}
   requestAnimationFrame(()=>reopen.current?.focus({preventScroll:true}));
  }
  function restore(){
-  setDismissed(false);setOpen(true);
+  setOverride({key,dismissed:false});setOpen(true);
   requestAnimationFrame(()=>{
    toggle.current?.closest("aside")?.scrollIntoView({block:"start",behavior:"instant"});
    toggle.current?.focus({preventScroll:true});

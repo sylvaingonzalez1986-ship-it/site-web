@@ -27,7 +27,7 @@
 .issue { color: #842d20; font-weight: 700; }
 .primary {
   border: 12px solid transparent;
-  border-image: var(--game-control-teal) 74 fill stretch;
+  border-image: var(--game-control-teal) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
   background: transparent;
   color: #fff;
   padding: .22rem .5rem;
@@ -250,3 +250,18 @@
 .aquariumPhoto { width:clamp(72px,21%,112px); flex:none; aspect-ratio:1; background:url("/placard/sol-vivant/faune-macro.webp") no-repeat; background-size:300% 200%; border:1px solid #6d6248; border-radius:4px; }
 .aquariumPhoto[data-macro-photo="wood"] { background-position:50% 0; }
 .aquariumPhoto[data-macro-photo="fungi"] { background-position:0 100%; }
+
+.prepTitle { margin:0; font-size:1.04rem; }
+.startBed { display:flex; flex-wrap:wrap; gap:.45rem; min-width:0; }
+.startBed > details { flex:1 1 14rem; min-width:0; margin:0; padding:0; border:0; }
+.startBed > details[open],.startBed > .shelfDetails { flex-basis:100%; }
+.startBed > details > summary {
+ cursor:pointer; padding:.45rem .65rem; font-weight:750; min-height:46px; box-sizing:border-box;
+ align-content:center; border:2px solid #244e40; background:#fff4d8; color:#173b31; border-radius:.35rem;
+}
+.startBed > details > summary[data-bed-compose-now] { background:#155945; color:#fff9dd; }
+.startBed > details > summary:focus-visible { outline:3px solid #a34a10; outline-offset:2px; }
+.startBed > details > summary svg { vertical-align:middle; }
+.startBed > details > p,.quote > p { margin:.3rem 0; }
+.startBed .checkout { padding:.25rem 0; }
+.startBed .stockRecovery > strong { display:block; margin-top:.4rem; }

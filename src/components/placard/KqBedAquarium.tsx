@@ -4,7 +4,7 @@ import type {KqLivingBed} from "@/lib/kq-medium-recipes";
 import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
 import {kqBedVisualGrowth} from "@/lib/kq-bed-visual-growth";
 import {KqBedPlantLayer,KqBedRootLayer} from "./KqBedPlantLayers";
-import {KQ_MULCH_LABELS} from "@/lib/kq-bed-mulch";
+import {KQ_MULCH_DESCRIPTIONS,KQ_MULCH_LABELS} from "@/lib/kq-bed-mulch";
 import {KqBedFaunaDefinitions,KqBedSpecimenMacro,KqBedSpringtail,KqBedWoodlouse} from "./KqBedFaunaArtwork";
 import {KqBedBackdrop,KqBedLitter,KqBedMinerals} from "./KqBedDiorama";
 import styles from "./KqLivingBedControls.module.css";
@@ -109,10 +109,17 @@ export function KqBedAquarium({bed,running,stage,cycle,serverNow}:{bed:KqLivingB
   return ()=>{observer?.disconnect();document.removeEventListener("visibilitychange",update);};
  },[playing,macro]);
  const focus=(id:string)=>lens==="all"||lens===id?1:.18;
+ const habitat=bed.colonies?.habitat;
+ // The server index already includes the gallery bonus. Never infer air from the SVG.
+ const air=habitat?.active ? habitat.airIndex : null;
+ const bonus=habitat?.active && worms ? habitat.wormAirBonus : null;
+ const airCaption=air!=null ? `Air aux racines : ${air}/100${habitat?.airNow?" · manque d’air":""}.` : "";
+ const galleryCaption=bonus==null ? "" : bonus>0 ? `Bonus des galeries : +${bonus} pts.` : "Galeries : pas de bonus d’air pour l’instant.";
+ const mulchCaption=bed.mulch?.active ? KQ_MULCH_DESCRIPTIONS[bed.mulch.code] : bed.mulch ? "Protection terminée." : "";
  const descriptions:Record<typeof selection,string>={
-  all:"Mouvements illustrés, sans avancer le temps de jeu.",
-  roots:"Les ramifications suivent le stade de la plante. Le tracé illustre sa croissance.",
-  worms:"Les vers se déplacent entre la litière et le sol. Les petits amas représentent les turricules.",
+  all:mulchCaption || "Mouvements illustrés, sans avancer le temps de jeu.",
+  roots:"Le tracé illustre le stade de la plante, pas la longueur réelle des racines.",
+  worms:"Les vers creusent des galeries. Les petits amas illustrent leurs déjections.",
   spring:"Les collemboles sont minuscules : utilise « Voir de près » pour distinguer leurs sauts.",
   wood:"Les cloportes fragmentent la litière. Ils restent surtout près de la surface.",
   fungi:"Les filaments représentent le mycélium. Leur présence suit l’activité affichée par le bac.",
@@ -188,8 +195,10 @@ export function KqBedAquarium({bed,running,stage,cycle,serverNow}:{bed:KqLivingB
   </div>}
   <figcaption aria-live="polite">
    {frame&&<strong>{frame.label} · </strong>}{cover&&<strong>{KQ_MULCH_LABELS[cover]}{bed.mulch?.active===false?" · à retirer":""} · </strong>}
-   {lens==="all"&&!observable.some(x=>x.key!=="roots"&&x.present)?"Pas d’habitants visibles pour l’instant.":descriptions[lens]}
-   {!worms&&<span>Pour introduire des vers, ouvre « Paillage et vie du bac ».</span>}
+   {descriptions[lens]}
+   {["all","roots","worms","air"].includes(lens)&&(airCaption||galleryCaption)&&<span>{airCaption} {galleryCaption}</span>}
+   {lens==="all"&&!observable.some(x=>x.key!=="roots"&&x.present)&&<span>Pas d’habitants visibles pour l’instant.</span>}
+   {!worms&&!bed.careDue&&<span>Pour introduire des vers, ouvre « Paillage et vie du bac ».</span>}
   </figcaption>
  </figure>;
 }

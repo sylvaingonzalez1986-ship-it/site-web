@@ -388,6 +388,8 @@
 .incidentStageTrack > i { height: .3rem; border: 1px solid #536447; background: transparent; }
 .incidentStageTrack > i[data-filled] { background: #617b4c; }
 
+.incidentFollowup { border-inline-start: .2rem solid currentColor; padding-inline-start: .6rem; font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; }
+.incidentFollowup span { display: block; font-weight: 650; }
 .incidentOutcome dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin:.45rem 0 .65rem; }
 .incidentOutcome dl > div { min-width:0; border:1px solid #53685655; border-radius:.4rem; padding:.45rem .55rem; background:var(--game-surface-paper,#f8f2de); }
 .incidentOutcome dl > div:last-child { grid-column:1 / -1; }

@@ -11,7 +11,7 @@ const entries = {
   "scenario": `
     import React from "react";
     import {createRoot} from "react-dom/client";
-    import {KqIncidentOutcome} from "/src/components/placard/KqLivingIncidentPanel";
+    import {KqLivingIncidentPanel} from "/src/components/placard/KqLivingIncidentPanel";
     import {KqIncidentTreatment} from "/src/components/placard/KqIncidentTreatment";
     import {KqWarehouseStationLinks} from "/src/components/placard/KqWarehouseStationLinks";
     import {KqPrintedArt,KqEstranArt} from "/src/components/placard/KqPrintedArt";
@@ -37,9 +37,10 @@ const entries = {
     function Fixture() {
       const [located, setLocated] = React.useState("");
       return <KqEstranArt><main data-kq-skin="estran"><header><KqPrintedArt kind="help-care"/>Soins et irrigation</header>
-        <KqIncidentOutcome view={state.incidentView}/>
-        <KqIncidentTreatment state={state} sector={sector} target="Bac témoin" reserve={reserve} loading={false}
-          reserveError="" disabled={false} onLoad={noOp} onApply={async()=>{throw new Error("Aucun soin réel autorisé");}}/>
+        <KqLivingIncidentPanel view={state.incidentView} canAct busy={false} onAct={async()=>{throw new Error("Action fictive");}}
+          labelSector={()=>zone.name} labelZone={zone.name}
+          renderTreatment={()=><KqIncidentTreatment state={state} sector={sector} target="Bac témoin" reserve={reserve} loading={false}
+          reserveError="" disabled={false} onLoad={noOp} onApply={async()=>{throw new Error("Aucun soin réel autorisé");}}/>}/>
         <KqWarehouseStationLinks {...{station,network,zones:[zone],needs:[],zoneLabel:()=>zone.name,locked:false,canPlace:true,
           cashCents:10000,register:{busy:false,uncertain:false},onTargets:noOp,onAct:async()=>false,onMove:noOp,
           onInspect:setLocated,onRestock:noOp,onPickZone:noOp,onManualWater:noOp,onManualNutrition:noOp,onKeepStation:noOp}}/>
@@ -73,7 +74,9 @@ try {
     page.on("request",r=>void(r.url().startsWith(origin)||r.url().startsWith("data:")?r.continue():r.abort()));
     page.on("pageerror",error=>errors.push(String(error)));
     await page.goto(origin,{waitUntil:"domcontentloaded"});
-    const effect=await page.waitForSelector("[data-incident-latest-effect]",{timeout:60000});
+    const effect=await page.waitForSelector("[data-incident-followup]",{visible:true,timeout:60000});
+    assert.match(await effect.evaluate(e=>e.innerText),/Menace toujours présente/);
+    assert.ok(await effect.evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('[data-incident-category="pbi"]').getBoundingClientRect().top));
     assert.match(await effect.evaluate(e=>e.textContent),/a freiné/);
     assert.match(await page.$eval("[aria-label='Bilan du soin']",e=>e.textContent),/signes restent actifs/);
     const pick=await page.waitForSelector('[data-incident-category="pbi"]');

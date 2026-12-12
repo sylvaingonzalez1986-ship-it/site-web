@@ -20,7 +20,7 @@ describe("Gravures de la version Estran", () => {
   it("grave la silhouette du bac et ses racines sans changer les illustrations hors du jeu", () => {
     for (const [kind, mark] of [["culture", "livingBed"], ["help-care", "rootCare"], ["culture-tab-care", "rootCare"]] as const) {
       const children = createElement(KqPrintedArt, {kind});
-      const game = renderToStaticMarkup(createElement(KqEstranArt, {children}));
+      const game = renderToStaticMarkup(createElement(KqEstranArt, null, children));
       expect(game).toContain(`data-kq-emblem="${mark}"`);
       expect(game).not.toContain("<img");
       expect(decodeURIComponent(renderToStaticMarkup(children))).toContain("/placard/ui/");
@@ -30,7 +30,7 @@ describe("Gravures de la version Estran", () => {
   it("dessine l’aide du jeu sans requête d’habillage ; conserve le contexte marchand par défaut", () => {
     for (const kind of ["commerce", "warehouse", "help-accounts", "help-culture", "help-time", "help-plan", "mailbox"] as const) {
       const children = createElement(KqPrintedArt, {kind});
-      const game = renderToStaticMarkup(createElement(KqEstranArt, {children}));
+      const game = renderToStaticMarkup(createElement(KqEstranArt, null, children));
       expect(game).toContain("data-kq-emblem");
       expect(game).not.toContain("<img");
       expect(decodeURIComponent(renderToStaticMarkup(children))).toContain("/placard/ui/");

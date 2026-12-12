@@ -20,7 +20,7 @@ const open=cycle.events.map(e=>Date.parse(e.opensAt));
 const close=cycle.events.map(e=>Date.parse(e.closesAt));
 const between=(a,b,f)=>a+(b-a)*f;
 const clocks=[first,between(open[0],open[1],.6),between(open[1],open[2],.6),between(open[2],open[3],.24),between(open[2],open[3],.67),between(open[3],open[4],.82),close[4],close[0],open[1]-1];
-const base={area:1,volumeMl:250000,revision:1,cycles:1,covered:true,worms:true,springtails:true,reserve:2,careDue:false,feedReadyAt:null,colonies:{worms:{points:3},springtails:{points:4},woodlice:{points:2},decomposers:{fungi:"active"}}};
+const base={area:1,volumeMl:250000,revision:1,cycles:1,covered:true,worms:true,springtails:true,reserve:2,careDue:false,feedReadyAt:null,colonies:{habitat:{active:true,airIndex:58,wormAirBonus:3,airNow:false},worms:{points:3},springtails:{points:4},woodlice:{points:2},decomposers:{fungi:"active"}}};
 const capacity={capacityMlPerM2:250000,minBaseMlPerM2:50000,biocharMlPerGram:5,max:{verm:150,structure:150,compost:140,biochar:3000}};
 function App(){
  const [n,setN]=useState(0),[cover,setCover]=useState("leaves"),[step,setStep]=useState(5);
@@ -60,7 +60,10 @@ try{
   for(const name of ["residues","leaves","straw","chips","jute"]){
     await page.select("select",name);assert.ok(await page.$(`[data-live-mulch="${name}"]`));
   }
+  const caption=()=>page.$eval("[data-bed-aquarium] figcaption",el=>el.innerText);
+  assert.match(await caption(),/sans nourrir la faune/);
   await page.select("select","leaves");
+  assert.match(await caption(),/Litière vite transformée/);
   const cycle=[];
   for(let phase=0;phase<7;phase++){
     await page.select("#stage",String(phase));
@@ -97,9 +100,14 @@ try{
   await scene.screenshot({path:resolve(output,`all-${w}.png`)});
   const play=await page.$('[aria-label="Animer la coupe"]');
   await play.click();
+  const wormPick=await page.waitForFunction(()=>[...document.querySelectorAll("button")].find(b=>b.textContent==="Vers"));
+  if(touch)await wormPick.asElement().tap();else await wormPick.asElement().click();
+  assert.equal(await scene.evaluate(el=>el.dataset.observing),"worms");
+  assert.match(await caption(),/Bonus des galeries : \+3 pts/);
   const rootsPick=await page.waitForFunction(()=>[...document.querySelectorAll("button")].find(b=>b.textContent==="Racines"));
   if(touch)await rootsPick.asElement().tap();else{await rootsPick.asElement().focus();await page.keyboard.press("Enter");}
   assert.equal(await scene.evaluate(el=>el.dataset.observing),"roots");
+  assert.match(await caption(),/Air aux racines : 58\/100/);
   const zoomRoots=await page.waitForFunction(()=>[...document.querySelectorAll("button")].find(b=>b.textContent==="Voir de près"));
   await zoomRoots.asElement().click();
   assert.equal(await page.$eval("[data-bed-aquarium] svg",n=>n.getAttribute("viewBox")),"340 250 338 291");

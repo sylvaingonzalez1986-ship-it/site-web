@@ -430,8 +430,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     setShopOpen(false);
     setManaging(true);
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      planReview.current?.scrollIntoView({ block: "center", behavior: "instant" });
-      planReview.current?.focus({ preventScroll: true });
+      const review = planReview.current;
+      review?.scrollIntoView({ block: review.hasAttribute("data-warehouse-first-quote") ? "start" : "center", behavior: "instant" });
+      review?.focus({ preventScroll: true });
     }));
   }
   const planZones = draft ? [...draft.zones, ...(draft.serviceZones ?? [])] : [];
@@ -1586,7 +1587,20 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             onCosts={() => openDashboard("costs")} />
   ) : null;
   const firstHarvest = firstInstallationConfirmed && snapshot ? getKqFirstHarvestPreparation(snapshot.state) : null;
-  const firstPreparationHref = warehouseCampaignHref(undefined, true);
+  const firstInstalledZone = firstInstallationConfirmed
+    ? snapshot?.state.zones.find(zone => zone.id !== reservation?.zoneId && isKqWarehouseZoneOperational(zone))
+    : undefined;
+  const firstPreparationHref = warehouseCampaignHref(undefined, true, firstInstalledZone?.id);
+  const firstWoodBed = spacesOn && firstInstalledZone?.optionCodes?.includes("SIM-SUBSTRATE-01") ? firstInstalledZone : undefined;
+  const firstPlanAction = firstPlan && !centralPlacement && (editing || activeModule === "production") && (
+    <button type="button" className={board.control} data-warehouse-first-plan data-sylvain-target="install-first"
+      disabled={locked || workInProgress} onClick={() => {
+        setMode(true); updateDraft(firstPlan); setSelectedId(firstPlan.zones[0].id); setError("");
+        setRoom("culture"); setFloorModule("production"); setProductionView("selection");
+        setNotice("Rien n’est payé avant ta confirmation.");
+        reviewPlan();
+      }}>Voir le devis de départ</button>
+  );
   const firstPreparationAction = { ref: (node: HTMLElement | null) => { firstInstallationAction.current = node; },
     className: styles.primary, "data-warehouse-campaign-action": "start", "data-sylvain-target": "prepare-open" };
   const firstPreparationLabel = <>Préparer mes cultures<ArrowRight size={15} aria-hidden="true" /></>;
@@ -1622,7 +1636,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const inlineThermostatSave = postHarvestView === "drying" && dirty && !!snapshot && !!draft && quote?.totalCostCents === 0
     && draft.dryingClimate?.temperatureC !== undefined && saveOutcome !== "conflict" && !postHarvestShopVisible
     && JSON.stringify({ ...draft, dryingClimate: snapshot.state.dryingClimate }) === JSON.stringify(snapshot.state);
-  const mainPlanReview = dirty && !inlineDryerMoveSave && !inlineThermostatSave && <div className={styles.planActions} ref={planReview} tabIndex={-1} data-warehouse-plan-actions data-warehouse-plan-review aria-label={firstPurchase ? "Liste d’achats du premier plan" : "Devis de toutes les modifications du plan"}>{quoteReview(purchaseActions)}</div>;
+  const mainPlanReview = dirty && !inlineDryerMoveSave && !inlineThermostatSave && <div className={styles.planActions} ref={planReview} tabIndex={-1} data-warehouse-plan-actions data-warehouse-plan-review data-warehouse-first-quote={firstPurchase || undefined} aria-label={firstPurchase ? "Liste d’achats du premier plan" : "Devis de toutes les modifications du plan"}>{quoteReview(purchaseActions)}</div>;
 
   function closeSceneMenu() {
     setSceneTarget(null);
@@ -2216,12 +2230,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                   <small id={`${id}-mode-arrangement-detail`}>Modifier le plan</small></span>
               </button>
             </div>}
-            {!centralPlacement && firstPlan && (editing || activeModule === "production") && <button type="button" className={board.control} data-primary data-warehouse-first-plan data-sylvain-target="install-first" disabled={locked || workInProgress} onClick={() => {
-              setMode(true); updateDraft(firstPlan); setSelectedId(firstPlan.zones[0].id); setError("");
-              setRoom("culture"); setFloorModule("production"); setProductionView("selection");
-              setNotice("Vérifie les achats et le budget du premier cycle. Rien n’est payé avant ta confirmation.");
-              reviewPlan();
-            }}>Voir mes achats de départ</button>}
+            {firstPlanAction}
           </div>
           <div className={board.modeActions}>
             <button type="button" className={board.control} data-warehouse-action={editing ? "reserve" : "bilan"} aria-haspopup="dialog"
@@ -2247,15 +2256,17 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
         : "L’entrepôt n’est pas disponible. Tu peux réessayer avec le bouton Actualiser."}</div> : <>
           {firstInstallationConfirmed && <div className={`${styles.campaignLaunch} ${styles.preparationAccess}`} data-warehouse-first-installation>
             <div className={styles.firstInstallation}>
-              <span role="status"><strong>Zone équipée pour semer</strong>{notice && <small>{notice}</small>}</span>
+              <span role="status"><strong>{firstWoodBed ? "Matériel installé · Prépare ton premier bac" : "Zone équipée pour semer"}</strong>{notice && <small>{notice}</small>}</span>
               <small data-first-installation-cash={snapshot.cashCents}>En caisse : {formatKqCash(snapshot.cashCents)}</small>
               {firstHarvest && <p data-first-harvest-preparation>
-                {firstHarvest.missing.length ? <>À prévoir pour la récolte : {firstHarvest.missing.join(" et ")}. Tu peux choisir ta variété maintenant.</>
+                {firstHarvest.missing.length ? <>À prévoir pour la récolte : {firstHarvest.missing.join(" et ")}. {firstWoodBed ? "Prépare d’abord ton bac." : "Tu peux choisir ta variété maintenant."}</>
                   : <>Matériel de récolte installé : séchage {mass(firstHarvest.drying)} · stockage {mass(firstHarvest.storage)}.</>}
               </p>}
             </div>
             <div className={styles.buttons}>
-              {onOpenCulture ? <button type="button" {...firstPreparationAction} onClick={() => onOpenCulture(firstPreparationHref)}>{firstPreparationLabel}</button>
+              {firstWoodBed ? <button type="button" {...firstPreparationAction} onClick={() => {
+                setMode(false); setSelectedId(firstWoodBed.id); setBedTarget({ id: firstWoodBed.id, name: firstWoodBed.name });
+              }}>Préparer mon bac<ArrowRight size={15} aria-hidden="true" /></button> : onOpenCulture ? <button type="button" {...firstPreparationAction} onClick={() => onOpenCulture(firstPreparationHref)}>{firstPreparationLabel}</button>
                 : <Link {...firstPreparationAction} href={firstPreparationHref}>{firstPreparationLabel}</Link>}
               <button type="button" className={styles.secondary} data-warehouse-review-installed onClick={() => {
                 const zone = snapshot.state.zones.find(zone => zone.id !== reservation?.zoneId && isKqWarehouseZoneOperational(zone));
@@ -2299,6 +2310,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             {!postHarvestView && room !== "processing" && (editing || activeModule !== "irrigation" || api.isTutorial) && <div className={board.floor} ref={workspace} data-warehouse-cultures={zoneCultures || undefined} data-warehouse-managing={editing || undefined}
               data-irrigation-floor={activeModule === "irrigation" && !editing || undefined} data-warehouse-plan-first={spacesOn && !editing && activeModule === "production" || undefined}>
               <div className={board.sceneColumn}>
+                {spacesOn && !editing && firstPlanAction && !isPlacingCell && <div className={board.firstPlanChoices}>
+                  {firstPlanAction}
+                  <button type="button" className={board.control} data-plan-edit-toggle
+                    data-sylvain-target="install-plan" aria-pressed={false} disabled={pending || locked} onClick={editPlanWorkspace}>
+                    <Wrench size={16} aria-hidden="true" />Aménager moi-même</button>
+                </div>}
                 {editing && !centralPlacement && !isPlacingCell && !placementCode && <div className={board.planToolbar}>
                   <button type="button" className={board.control} data-primary data-warehouse-build-shop data-warehouse-action="shop" data-sylvain-target="install-material" aria-haspopup="dialog" disabled={!canPlace}
                     onClick={() => { setPlacementOrigin(null); setSceneTarget(null); openTargetedShop(getKqWarehouseDepartment(room)); }}>
@@ -2306,7 +2323,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                   {firstFreeCell && <button type="button" className={board.control} disabled={!canPlace} onClick={() => selectSceneFloor(firstFreeCell)}>Sol libre</button>}
                 </div>}
                 <div className={board.sceneFrame} data-sylvain-target={drawingKind === "culture" ? "install-placement" : undefined} tabIndex={drawingKind === "culture" ? -1 : undefined}>{warehouseScene}</div>
-                {spacesOn && !centralPlacement && !workInProgress && !dirty && <button type="button" className={board.control}
+                {spacesOn && !centralPlacement && !workInProgress && !dirty && (editing || !firstPlanAction) && <button type="button" className={board.control}
                   data-plan-edit-toggle data-sylvain-target={!editing ? "install-plan" : undefined} aria-pressed={editing} disabled={pending || locked} onClick={() => {
                     if (editing) { openModule("production"); setMode(false); }
                     else editPlanWorkspace();
@@ -2615,6 +2632,8 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       {tcoOpen && <KqTcoWorkbench onChange={handleTcoChange} embedded />}
     </AppDialog>
     <AppDialog open={!!bedTarget} onClose={() => { setBedTarget(null); restoreZoneFocus(); }} title={bedTarget?.name ?? "Sol vivant"}>
+      {bedTarget && snapshot?.state.zones.some(zone => zone.id === bedTarget.id && zone.lightingCode === KQ_WAREHOUSE_UNLIT_CODE) &&
+        <p role="status" className={styles.warning} data-bed-light-missing>Tu peux préparer le mélange. Pour semer, installe d’abord une lampe au-dessus de ce bac depuis Aménager.</p>}
       {bedTarget && <KqLivingBedControls key={bedTarget.id} zoneId={bedTarget.id} disabled={locked} onPaid={acceptWallet}
         cultureStage={bedRun ? warehouseCultureStage(bedRun) : undefined}
         cultureCycle={bedRun?.cultureCycle} cultureServerNow={serverTime}
@@ -2628,11 +2647,11 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             (onOpenCulture ?? router.push)(warehouseCultureHref(bedTarget.id, selectedRun.leaderRunId ?? selectedRun.runId));
           } else focusContext();
         }}
-        onContinue={() => {
+        onContinue={snapshot?.state.zones.some(zone => zone.id === bedTarget.id && isKqWarehouseZoneOperational(zone)) ? () => {
           const href = warehouseCampaignHref(undefined, true, bedTarget.id);
           setBedTarget(null);
           (onOpenCulture ?? router.push)(href);
-        }}
+        } : undefined}
         onLegacy={() => { setPotTarget(bedTarget); setBedTarget(null); openTargetedShop("substrate"); }} />}
     </AppDialog>
     <AppDialog open={!!pendingLeave} onClose={() => setPendingLeave(null)} title="Modifications en cours">
