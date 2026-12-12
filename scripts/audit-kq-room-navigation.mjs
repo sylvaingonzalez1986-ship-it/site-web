@@ -181,9 +181,10 @@ try {
         await go('view=workshop&section='+section);
         await page.waitForSelector('[data-warehouse-context-navigation] [data-placard-back="hub"]',{visible:true});
         assert.equal(await page.$('[data-village-toolbar-return]'),null);
+        assert.equal(await page.$('[data-warehouse-context-navigation] a[href*="room="], [data-workspace-scene]'),null);
         if(section!=='equipment'){
-          await press('[data-warehouse-context-navigation] summary',true);
-          assert.match(await page.$eval('[data-warehouse-context-navigation] details a',e=>e.getAttribute('href')),new RegExp('room='+section));
+          assert.equal(await page.$('[data-warehouse-context-navigation] summary'),null);
+          await page.waitForSelector(section==='drying'?'[data-dryer-air-plan]':'[data-storage-plan]',{visible:true});
         }
       }
       await go('view=market&section=management&poor');

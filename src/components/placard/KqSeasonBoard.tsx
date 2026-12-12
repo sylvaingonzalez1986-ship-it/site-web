@@ -1,5 +1,6 @@
 "use client";
 
+import { KqEstranCoast } from "./KqEstran";
 import Link from "next/link";
 import { ArrowRight, Gift, Swords, Trophy } from "lucide-react";
 import { calculateKqPlacardScore } from "@/lib/kanab-quest-reputation";
@@ -23,6 +24,7 @@ export function KqSeasonBoard({ seasonCode, rank, score, rating, seasonPoints, r
   const duelAction = <><Swords size={17} aria-hidden="true" />Engager une fleur<ArrowRight size={17} aria-hidden="true" /></>;
   return <section id="placard-saison" data-kq-season-board className={styles.board} aria-labelledby="placard-season-title">
     <header className={styles.header}>
+      <span className={styles.horizon}><KqEstranCoast /></span>
       <div><span className={styles.eyebrow}>{local ? "Simulation locale" : season ? `Saison ${season[2]} · ${season[1]}` : "Saison en cours"}</span><h2 id="placard-season-title">Le tableau<br /><em>du village.</em></h2><p>{local ? "Cet aperçu utilise des adversaires simulés." : "Débutants ou habitués, tous les chanvriers partagent ce classement. Fais-toi un nom avec tes cultures, tes duels et le développement de ton entreprise."}</p></div>
     </header>
     <div className={styles.body}>
@@ -43,7 +45,7 @@ export function KqSeasonBoard({ seasonCode, rank, score, rating, seasonPoints, r
       </div>
       <div className={styles.leaders}>
         <div className={styles.sectionLabel}>En tête de Kanab Quest<span>Score</span></div>
-        {leaderboard.length ? <ol>{leaderboard.map(entry => <li key={entry.id} data-player={entry.isPlayer}><b className={styles.place}>#{entry.rank}</b><span className={styles.identity}><span className={styles.name}>{entry.name}{entry.isPlayer ? <small>Toi</small> : null}</span><small>{Number.isFinite(entry.businessScore) ? `Entreprise ${formatScore(entry.businessScore!)} pts` : "Score d’entreprise non renseigné"}</small></span><strong>{formatScore(entry.placardScore)}</strong></li>)}</ol> : <p className={styles.empty}>Le classement n’est pas encore disponible.</p>}
+        {leaderboard.length ? <ol>{leaderboard.map(entry => <li key={entry.id} data-player={entry.isPlayer}><b className={styles.place} data-place={entry.rank}>#{entry.rank}</b><span className={styles.identity}><span className={styles.name}>{entry.name}{entry.isPlayer ? <small>Toi</small> : null}</span><small>{Number.isFinite(entry.businessScore) ? `Entreprise ${formatScore(entry.businessScore!)} pts` : "Score d’entreprise non renseigné"}</small></span><strong>{formatScore(entry.placardScore)}</strong></li>)}</ol> : <p className={styles.empty}>Le classement n’est pas encore disponible.</p>}
         {!local ? <Link className={styles.fullRanking} prefetch={false} href="/arene?vue=classement">Voir tout le classement<ArrowRight size={15} aria-hidden="true" /></Link> : null}
         <p className={styles.openPool}><Swords size={18} aria-hidden="true" />La cote et la qualité de ta fleur ne limitent pas les adversaires que tu peux rencontrer.</p>
       </div>

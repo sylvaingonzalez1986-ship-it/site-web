@@ -24,3 +24,11 @@
 .last[data-result="loss"] { color: #733723; }
 .more summary { min-height: 44px; padding-block: .6rem; cursor: pointer; }
 .panel :is(button, select, summary):focus-visible { outline: 2px solid #087c6c; outline-offset: 3px; }
+
+.panel[data-game-lot-league] {border:2px solid #122f2c; border-block-start:5px solid #edb641; background:#fff4d8; color:#122f2c;}
+.panel[data-game-lot-league] .refresh { border:2px solid #122f2c; border-radius:3px 8px; background:#fff4d8; padding:6px 12px; color:#122f2c; box-shadow:0 2px #122f2c; min-height:44px; }
+.panel .controls label { min-width:0; flex-wrap:wrap; }
+.panel .lot { background:#e2edde; border-color:#07594f; }
+.panel .progress { accent-color:#07594f; }
+.panel .row .rank { font:900 20px/1.1 var(--font-display),sans-serif; font-variant-numeric:tabular-nums; color:#07594f; }
+.panel .list .row .rank { color:#122f2c; background:#edb641; padding:6px 0 10px; text-align:center; clip-path:polygon(0 0,100% 0,100% 78%,50% 100%,0 78%); }

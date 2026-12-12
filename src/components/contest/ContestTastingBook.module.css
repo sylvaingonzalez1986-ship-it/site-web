@@ -39,7 +39,7 @@
 .deskHeader .tutorialExit { display: flex; gap: 6px; width: auto; min-height: 44px; padding-inline: 10px; color: #172923; font-size: 12px; font-weight: 700; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border: 2px solid transparent; border-color: transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .deskHeader .finishInput { display: none; width: auto; padding-inline: 10px; font-size: 12px; font-weight: 800; }
 .closedStage { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; gap: 24px; perspective: 1400px; }
-.cover { display: block; position: relative; flex-shrink: 1; min-height: 0; max-height: calc(100% - 52px); aspect-ratio: .69; transform: rotate(-4deg); transition: transform 260ms ease; text-align: center; width: min(80vw, 380px); padding: 20px 22px 20px 32px; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: url("/contest/ui/notebook-cover-material-v1.webp") 70 fill / 25px / 0 stretch; }
+.cover { display: block; position: relative; flex-shrink: 1; min-height: 0; max-height: calc(100% - 52px); aspect-ratio: .69; transform: rotate(-4deg); transition: transform 260ms ease; text-align: center; width: min(80vw, 380px); padding: 20px 22px 20px 32px; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image:none; }
 .cover:hover { transform: rotate(-2deg) translateY(-4px); }
 .coverBorder { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; min-height: 0; color: #fff5da; padding: 12px 8px; border: 0; border-radius: 0; background: transparent; gap: 12px; }
 .coverEmblem { position: relative; display: grid; place-items: center; flex: 1; width: 100%; isolation: isolate; min-height: 78px; max-height: 210px; }
@@ -321,4 +321,78 @@
   .desk[data-notebook-view="tasting"] .pageHeading { padding-block: 3px; }
   .desk[data-notebook-view="tasting"] .pageHeading h2 { font-size: 22px; }
   .desk[data-notebook-view="tasting"] .pageHeading > p { display: none; }
+}
+
+/* Cahier de terrain: linen cover, binder, gilt edge and sewn cloth.
+   All surfaces belong to the book; no site-wide overrides. */
+.desk {
+  --ink:#122f2c; --paper:#fff4d8; --forest:#07594f; --gold:#edb641;
+  --desk-surface:#143d38;
+  background:
+    repeating-linear-gradient(5deg,transparent 0 3px,#ffffff03 3px 4px),
+    repeating-linear-gradient(92deg,transparent 0 109px,#041d2133 110px 112px,#d2cc8c16 112px 113px,transparent 114px 118px),
+    radial-gradient(ellipse at 42% 0%, #397168, #163d3a 75%);
+}
+.desk .closedHint { color:#fff4d8; }
+.desk .cover {
+  background:
+    linear-gradient(90deg, #102d2c 4%,#e0ad52 4% 4.5%,#061e2460 5%,transparent 10%),
+    repeating-linear-gradient(30deg,#fff8d20a 0 1px,transparent 1px 5px),
+    #07594f;
+  border:2px solid #122f2c; border-image:none; border-radius:5px 12px 12px 5px;
+  box-shadow:inset 0 0 0 3px #ffffff18, 3px 3px #fff4d8, 4px 5px #b39761, 6px 6px #fff4d8, 9px 10px #122f2c, 16px 21px 30px #041e24a0;
+}
+.coverBorder { outline:1px dashed #edb641c0; outline-offset:3px; border:1px solid #edb641; }
+.cover .coverAction { background:#edb641; border:2px solid #122f2c; border-radius:4px; border-image:none; color:var(--ink); }
+.desk .book {
+  background:#fff4d8; border:2px solid #122f2c; border-radius:5px 10px 10px 5px;
+  border-image:none; box-shadow:0 2px #b69864,1px 4px #fff4d8,2px 6px #967447,3px 7px #fff4d8,4px 9px #122f2c,8px 18px 22px #00181d80;
+}
+.page {
+  background:linear-gradient(90deg,#9a79301c,transparent 12px),
+    repeating-linear-gradient(transparent 0 31px,#07594f10 31px 32px);
+}
+.pageHeader { padding-block:1px; border-bottom:1px solid #98743a; }
+.pageHeader > span { text-transform:none; font:700 .8rem/1.25 var(--font-body),sans-serif; letter-spacing:0; color:#07594f; }
+.pageHeading { position:relative; border-bottom:3px double #28445a; padding-right:34px; }
+.pageHeading::after {
+  content:""; position:absolute; right:10px; top:-1px; width:15px; height:min(34px,95%);
+  background:linear-gradient(90deg,#a55724 0 2px,#edb641 2px 13px,#a55724 13px);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 77%,0 100%);
+}
+.pageHeading h2 { color:#122f2c; text-transform:none; }
+.homeExplorer input { background:#fffef6; border:1px solid #07594f; border-radius:4px; box-shadow:inset 0 2px #28445a1a; }
+.desk .quickList { gap:0; }
+.desk .quickRow { border:0; background:none; border-bottom:1px dashed #94783c; border-image:none; border-radius:0; }
+.desk .quickRow:focus-visible, .desk .quickRow:hover { background:#ffdf91; }
+.desk .homeTask > .homeSecondary:only-of-type { --game-control-paper:var(--game-control-gold); }
+.frontispiece { background:linear-gradient(270deg,#82652b20,transparent 14px); }
+@media (min-width:610px) and (max-height:590px) and (orientation:landscape) {
+  .desk { padding-bottom:max(12px,env(safe-area-inset-bottom,0px)); }
+  .desk .deskHeader { min-height:46px; }
+  .bookStage { padding-block:0 5px; }
+  .desk .book { width:min(100%,870px); padding:5px 8px; }
+  .desk[data-notebook-view=home]:not([data-book-input-open=true]) .book { grid-template-columns:minmax(0, .66fr) minmax(0,1.34fr); }
+  .desk[data-notebook-view=home]:not([data-book-input-open=true]) .frontispiece {
+    display:flex; flex-direction:column; min-height:0; justify-content:center;
+    align-items:center; gap:7px; padding:8px;
+  }
+  .frontispiece > :not(.chapterScene) { display:none; }
+  .chapterScene img { width:100%; height:100%; max-height:calc(100dvh - 130px); }
+  .chapterScene figcaption { text-align:center; font-size:clamp(1rem,2.4vw,1.4rem); margin:6px 0 0; }
+  .desk[data-notebook-view=home] .pageHeader { min-height:44px; }
+  .desk[data-notebook-view=home] .pageContent { padding:8px 14px; }
+  .closedStage { flex-direction:row; gap:6vw; }
+  .closedStage .closedActions { max-width:32vw; }
+  .desk .closedStage .cover { max-height:95%; padding:11px 12px 11px 24px; width:min(50vw,320px); }
+  .coverTitle { font-size:26px; }
+  .coverTitle > span { font-size:16px; margin-top:1px; }
+  .coverBorder { gap:3px; padding-block:4px; }
+  .coverEmblem { min-height:30px; }
+}
+.desk .deskHeader > svg { color:#fff4d8; }
+@media (min-width:610px) and (max-height:430px) and (orientation:landscape) {
+  .desk[data-notebook-view=home] .pageContent { padding-block:3px; }
+  .desk[data-notebook-view=home] .pageHeading { padding-block:2px; }
+  .desk[data-notebook-view=home] .landing, .homeTask, .homeExplorer { gap:4px; }
 }

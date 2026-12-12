@@ -1,3 +1,4 @@
+import { financeOwnerProblem } from "@/lib/kanab-quest-finance-recovery";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getKqPlayerWorkErrorMessage } from "@/lib/kanab-quest-player-work-errors";
 import { NextResponse } from "next/server";
@@ -36,6 +37,8 @@ export async function POST(request: Request) {
     if (!boundedBody.ok) return boundedBody.response;
     const body: unknown = await boundedBody.body.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Demande invalide.");
+    const ownerProblem = financeOwnerProblem(body, session.customerId);
+    if (ownerProblem) return NextResponse.json({ code: "finance_owner_changed", error: "Reconnecte-toi au compte de cette confirmation." }, { status: ownerProblem === "invalid" ? 400 : 409 });
     return NextResponse.json(await handleKqCommerceAction(session.customerId, body as Record<string, unknown>));
   } catch (error) { return failure(error); }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { KqEstranCoast, KqEstranSeal } from "../placard/KqEstran";
 import { type ArenaLobbyMode } from "@/lib/arena-lobby";
 import { ARENA_OPENING_MESSAGE } from "@/lib/arena-opening";
 import Link from "@/components/navigation/NavigationLink";
@@ -22,7 +23,8 @@ export function ContestArenaHub({ activitiesLocked = false, notebookOpen = true,
   return (
     <main data-world="arena" data-lobby-mode={initialMode} className={`${retro.gameSurface} ${styles.home}`}>
       <header className={styles.topBar}>
-        <div className={styles.brand}><h1>L’Arène<span>.</span></h1></div>
+        <div className={styles.brand}><KqEstranSeal size={62} /><h1>L’Arène<span>.</span></h1></div>
+        <span className={styles.horizon}><KqEstranCoast /></span>
       </header>
 
       <section className={styles.activities} aria-label="Activités de l’Arène">

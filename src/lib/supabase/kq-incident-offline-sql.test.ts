@@ -88,6 +88,8 @@ async function installIncidentCare(db: PGlite) {
   const end = incidents.indexOf("-- The single-zone harvest RPC");
   expect(end).toBeGreaterThan(0);
   await db.exec(incidents.slice(0, end) + "\nCOMMIT;");
+  await db.exec(await sql("20261207000200_kq_incident_clock_cutover"));
+  await db.exec(await sql("20261212075458_kq_incident_snapshot_integrity"));
 }
 
 describe("bilan persistant du soin après une absence", () => {
@@ -100,7 +102,6 @@ describe("bilan persistant du soin après une absence", () => {
       await db.exec(extract(eco, "CREATE TABLE public.kq_game_clock_policy", "TO service_role;"));
       for (const name of ["kq_retime_culture_deadline","kq_game_elapsed_seconds","kq_game_elapsed_deadline"])
         await db.exec(extract(eco, "CREATE FUNCTION public."+name+"(", "$$;"));
-      await db.exec(await sql("20261207000200_kq_incident_clock_cutover"));
       await db.exec("ALTER FUNCTION public.kq_preparations_before_live_batches(uuid) RENAME TO kq_preparations_before_packs;");
       await db.exec(extract(prep, "CREATE FUNCTION public.rpc_kq_warehouse_preparations(", "$$;")
         .replace("public.rpc_kq_warehouse_preparations(", "public.kq_preparations_before_live_batches("));
@@ -266,6 +267,31 @@ describe("bilan persistant du soin après une absence", () => {
       const read = async () => (await db.query<{ id: string; updatedAt: string; state: KqGameState }>(
         'SELECT id, updated_at::text AS "updatedAt", state FROM kq_runs ORDER BY id',
       )).rows;
+      // Exercise the trust boundary independently of the scheduler. Nothing
+      // in the batch (including updated_at) may change on a rejected write.
+      const original = await read();
+      const candidate = advanceBatch(runs);
+      const invalid = async (edit: (batch: typeof candidate) => void) => {
+        const batch = structuredClone(candidate);
+        edit(batch);
+        await expect(apply(batch)).rejects.toThrow("kq_incident_invalid_simulation");
+        expect(await read()).toEqual(original);
+      };
+      await invalid(([a]) => { a.simulation.incidents.push(a.simulation.incidents[0]); });
+      await invalid(([a]) => { a.simulation.incidents[0].lastDay--; });
+      await invalid(([a]) => { a.simulation.incidents = []; });
+      await invalid(([a]) => { a.simulation.incidents[0].appearedDay++; });
+      await invalid(([a,b]) => { b.simulation.incidents = [{ ...a.simulation.incidents[0], zoneId: "B", appearedDay: 11 }]; });
+      await invalid(([a,b]) => { b.simulation.incidents = [{ ...a.simulation.incidents[0], zoneId: "B", id: "late" }]; });
+      await invalid(([, b]) => { b.simulation.day = 9; delete b.simulation.recapFrom; });
+      await invalid(([, b]) => { b.simulation.day = 12; });
+      await invalid(([a]) => {
+        const receipt = { id: "inspect:sign-a", incidentId: "sign-a", action: "inspect", day: 13, dueDay: 13, effect: "effective" } as const;
+        a.simulation.interventions = [receipt, receipt];
+      });
+      expect(await apply(candidate.slice(0, 1))).toBe(false);
+      expect(await apply(candidate.map((entry, i) => i ? { ...entry, updatedAt: clock.serverNow } : entry))).toBe(false);
+      expect(await read()).toEqual(original);
       testBoundary.session.mockResolvedValue(null);
       expect((await observation("inspect")).status).toBe(401);
       expect((await getRuns(request())).status).toBe(401);

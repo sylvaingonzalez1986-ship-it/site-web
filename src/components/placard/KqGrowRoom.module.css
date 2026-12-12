@@ -415,3 +415,41 @@
   border-radius: 4px; background: var(--treatment-surface); color: #172923; font: inherit;
 }
 .stationChoiceTreatment { font-size: .73rem; font-weight: 650; }
+
+/* The room floats on a drafting surface. The faint lozenges are background,
+   not the editable grid, which is always projected onto the actual floor. */
+.isoFrame[data-warehouse-map] {
+  background:
+    radial-gradient(ellipse 42% 34% at 50% 72%,#041f1db3 4%,transparent 84%),
+    radial-gradient(ellipse at 50% 40%,transparent 36%,#09212185),
+    repeating-linear-gradient(30deg,transparent 0 23px,#91d9c411 23px 24px),
+    repeating-linear-gradient(-30deg,transparent 0 23px,#91d9c411 23px 24px),#23524e;
+  border-radius:8px 3px 8px 3px;
+  box-shadow:inset 0 0 0 2px #0f302f,inset 0 0 0 3px #be995b;
+}
+.isoFrame[data-warehouse-map] .isoLabel {
+  border-radius:5px 2px; border:1px solid #112d2b;
+  box-shadow:inset 0 1px 0 #fffa,0 2px 0 #0f2a28,0 3px 5px #081e19aa;
+}
+.isoFrame .cropHotspot .isoLabel {
+  min-height:24px; min-width:30px; justify-content:center;
+  padding-inline:4px; font-size:12px; gap:3px; white-space:nowrap;
+  transition:transform 100ms ease-out;
+}
+.cropHotspot .zonePortrait { width:16px; height:16px; }
+.isoFrame .cropHotspot .isoLabel::before {
+  content:""; position:absolute; bottom:-7px; left:calc(50% - 5px);
+  border-inline:5px solid transparent; border-top:6px solid #0f2a28;
+}
+.isoFrame .cropHotspot:active .isoLabel { transform:translateY(2px); }
+.isoFrame .cropHotspot:focus-visible .isoLabel,
+.isoFrame .cropHotspot .isoLabel[data-selected=true] { outline:3px solid #ffde82; outline-offset:1px; }
+@media (hover:hover) {
+  .isoFrame .cropHotspot:hover .isoLabel { outline:2px solid #fff5d8; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .isoFrame[data-warehouse-overview]:not([data-care-map]) { height:clamp(206px,73dvh,340px); aspect-ratio:auto; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .isoFrame .cropHotspot .isoLabel { transition:none; }
+}

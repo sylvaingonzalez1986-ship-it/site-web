@@ -288,7 +288,7 @@ export function KqWarehouseStationLinks({
         </div>}
         {register.error && <p role="alert">{register.error} <button type="button" disabled={register.busy} onClick={register.refresh}>{register.uncertain ? "Vérifier la même opération" : "Actualiser"}</button></p>}
         <div className={styles.actions}>
-          <button type="button" onClick={() => onInspect(station.stationId)}>Localiser en 3D</button>
+          <button type="button" onClick={() => onInspect(station.stationId)}>Repérer sur le plan</button>
           <button type="button" disabled={locked || !canPlace} onClick={() => onMove(station.stationId)}>Déplacer</button>
           <button type="button" data-irrigation-zone-picker disabled={locked || !zones.length} onClick={onPickZone}>Raccordements</button>
           {station.remainingLitres > 0 && station.status === "ready" && <button type="button" data-irrigation-flush disabled={locked} onClick={askToFlush}>Vider et rincer</button>}

@@ -250,7 +250,11 @@ export function KqMissionCenter({ embedded = false, onOpen, initialSection = "ch
           const currentReward = current ? missionReward(current) : null;
           const rewardUnavailable = current ? isRewardUnavailable(current, data.collectionActive) : false;
           return <section key={track} className={styles.track} aria-label={title} data-mission-track={track} data-ready={state === "ready" || undefined}>
-            <div className={styles.trackHeading}>{title}</div>
+            <div className={styles.trackHeading}>{title}
+              <span className={styles.moorings} aria-hidden="true">
+                {missions.map(mission => <i key={mission.code} data-state={mission.claimed ? "claimed" : mission.claimable ? "ready" : mission.code === current?.code ? "current" : "waiting"}/>)}
+              </span>
+            </div>
             <div className={styles.body}>
               {current && copy && currentReward ? <>
                 <div className={styles.stepHeading}><span className={styles.eyebrow}>Étape {current.step} / {missions.length}</span><span className={styles.difficulty} data-level={copy.difficulty}>{typeof current.xp === "number" ? `+${current.xp} XP` : KQ_MISSION_DIFFICULTIES[copy.difficulty]}</span></div>

@@ -1,7 +1,8 @@
+import joinery from "./KqEstranJoinery.module.css";
 import styles from "./KqWarehousePostHarvest.module.css";
 
 /** Vector game renderings based on the model photos listed in the design proof. */
-export function KqDryerMachineDrawing({ code, running = false, mounted = true }: { code: string; running?: boolean; mounted?: boolean }) {
+export function KqDryerMachineDrawing({ code, running = false, mounted = true, animate = false }: { code: string; running?: boolean; mounted?: boolean; animate?: boolean }) {
   const pilot = running ? "#f8ce62" : "#59615d";
   return <g aria-hidden="true" data-dryer-machine-drawing={code} stroke="#243832" strokeWidth=".92" strokeLinejoin="round" strokeLinecap="round">
     {mounted && <ellipse cx="1" cy="2" rx="8.5" ry="3" fill="#28483b" opacity=".27" stroke="none" />}
@@ -12,7 +13,7 @@ export function KqDryerMachineDrawing({ code, running = false, mounted = true }:
       <path d="M-2-6l3 .1m-2 2 3-.1" stroke="#7198d5" strokeWidth=".6"/>
       <circle cx="1.25" cy="-15" r="7.45" fill="#24468a"/>
       <circle cx="-.25" cy="-15" r="7.5" fill="#d5ddde" stroke="#234f9a"/>
-      <path d="M-.2-15c-5.7-1.6-4.9-5.7-2.2-5.6 2.4.1 3.5 2.7 2.9 5.2 4.7-3.1 6.7.4 4.9 2.4-1.5 1.8-4.5 .4-5.5-1.1 .4 5.7-3.6 6.1-4.8 3.7-1-2 1.6-4.4 4.7-4.6Z" fill="#2d61b7" stroke="none"/>
+      <path className={animate && running ? joinery.blades : undefined} d="M-.2-15c-5.7-1.6-4.9-5.7-2.2-5.6 2.4.1 3.5 2.7 2.9 5.2 4.7-3.1 6.7.4 4.9 2.4-1.5 1.8-4.5 .4-5.5-1.1 .4 5.7-3.6 6.1-4.8 3.7-1-2 1.6-4.4 4.7-4.6Z" fill="#2d61b7" stroke="none"/>
       <g fill="none" stroke="#234c89" strokeWidth=".38">
         <circle cx="-.25" cy="-15" r="5.6"/><circle cx="-.25" cy="-15" r="4.25"/>
         <path d="M-7.3-15h14m-7-7v14m-5-12 10 10m0-10-10 10"/>

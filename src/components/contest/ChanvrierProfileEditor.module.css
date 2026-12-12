@@ -440,3 +440,43 @@
 @media (prefers-reduced-motion: no-preference) {
   .dialog button:active:not(:disabled) { transform: translateY(1px); }
 }
+
+/* Après le look, le choix est la scène. Garder la validation hors du défilement. */
+.dialog[open]:has(.layout[data-choice]) {
+  display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; overflow:hidden;
+  height:var(--editor-screen-height); max-height:min(760px,var(--editor-screen-height));
+}
+.dialog .layout[data-choice] { display:block; min-height:0; overflow:hidden; }
+.layout[data-choice] .controls { height:100%; overflow:auto; padding:10px; scroll-padding-block:6px; }
+.layout[data-choice] .strengths { margin-top:6px; }
+.layout[data-choice] .strengths button[aria-pressed=true] { outline:2px solid #0c6860; outline-offset:-2px; }
+.layout[data-choice] .strengths b { color:#0c6158; }
+.dialog:has(.layout[data-choice]) .actions { position:static; margin:0; }
+@media (max-height:540px) and (min-width:560px) {
+  .dialog:has(.layout[data-choice]) .topbar { padding:0 6px; }
+  .dialog:has(.layout[data-choice]) .actions { padding:3px; flex-wrap:nowrap; gap:5px; }
+  .dialog:has(.layout[data-choice]) .actions .nextStatus { flex:1 1 100px; font-size:12px; }
+  .layout[data-choice] .controls { padding:4px 8px; }
+  .layout[data-choice] .stepHeading { margin:0; padding:0; }
+  .layout[data-choice] .stepHeading [data-kq-chapter] { display:flex; align-items:center; gap:12px; padding:0; margin:0; }
+  .layout[data-choice] .stepHeading [data-kq-chapter] h2 { font-size:24px; }
+  .layout[data-choice] .stepHeading p { font-size:13px; margin:0; }
+  .layout[data-choice] .strengths { gap:6px; }
+  .layout[data-choice] .strengths button { display:flex; align-items:center; gap:7px; padding:5px 25px 5px 10px; min-height:58px; }
+  .layout[data-choice] .strengths small { display:none; }
+  .layout[data-choice] .strengths strong { margin:0; font-size:19px; }
+  .layout[data-choice] .strengths b { font-size:12px; }
+  .layout[data-choice] .strengths button > svg:first-child { flex-shrink:0; margin:0; }
+  .layout[data-choice] .bonus { margin-top:6px; padding:5px; }
+  .layout[data-choice] .bonus > strong { display:none; }
+  .layout[data-choice] .bonus p { margin:0; font-size:13px; }
+  .layout[data-choice] .reviewList { margin:3px 0; }
+  .layout[data-choice] .reviewList > div { padding:2px; }
+  .layout[data-choice] .confirmation { margin-top:3px; padding-top:3px; }
+}
+@media (max-height:540px) and (min-width:560px) {
+  .layout[data-choice] .stepHeading [data-kq-chapter] > div:first-child {
+    display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px;
+  }
+  .layout[data-choice] .stepHeading [data-kq-chapter] h2 + div { margin:0; }
+}

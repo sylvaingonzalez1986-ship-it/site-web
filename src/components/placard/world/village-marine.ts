@@ -122,9 +122,9 @@ function waterMaterial(river = false, foam = false) {
       uTime: { value: 0 }, uRiver: { value: river ? 1 : 0 }, uFoam: { value: foam ? 1 : 0 }, uDetail: { value: 1 },
       uWaterLight: { value: new THREE.Vector3(1, 1, 1) },
       uRain: { value: 0 },
-      uDeepColor: { value: new THREE.Color(river ? "#218d86" : "#176c7c") },
-      uWaterColor: { value: new THREE.Color(river ? "#3ca79a" : "#279ba1") },
-      uShallowColor: { value: new THREE.Color("#79c4aa") }, uFoamColor: { value: new THREE.Color("#e2efd6") },
+      uDeepColor: { value: new THREE.Color(river ? "#176563" : "#0c435b") },
+      uWaterColor: { value: new THREE.Color(river ? "#479c8d" : "#087e87") },
+      uShallowColor: { value: new THREE.Color("#83d4aa") }, uFoamColor: { value: new THREE.Color("#e2efd6") },
     },
     vertexShader: `
       uniform float uTime; uniform float uRiver;
@@ -178,7 +178,7 @@ function waterMaterial(river = false, foam = false) {
           float patches = noise(vWater*vec2(.30,.48) + vec2(-uTime*.023, 0.));
           // A broad tidal shelf and a sharper inner band follow the actual coast.
           float bed = max(0., vCoast + (warp - .44)*2.4);
-          vec3 color = mix(uWaterColor, uDeepColor, smoothstep(5., 18., bed));
+          vec3 color = mix(uWaterColor, uDeepColor, smoothstep(3., 14., bed + patches * 3.));
           color = mix(color, uShallowColor, (1. - smoothstep(.15, 4.6, bed))*(.63 + patches*.28));
           float ripple = sin(dot(vWater, vec2(5.4, 2.1)) - uTime*1.42)
             * sin(dot(vWater, vec2(-1.7, 4.2)) - uTime*.65);
@@ -193,7 +193,14 @@ function waterMaterial(river = false, foam = false) {
           vec2 chopSpace = vec2(swellSpace.x + swellSpace.y*.28, swellSpace.y);
           vec2 drift = mix(vec2(.045, -.19), vec2(-.24, -.17), uRiver);
           float chop = brokenRipples(chopSpace*vec2(.94, 1.36) + banks + vec2(14.11, 2.18) + drift*uTime);
-          color += vec3(.023, .056, .052)*(swells*.70 + chop*.44*uDetail);
+          // The same noise drives a tidal contour and fragmented sun glints.
+          // No secondary render target; the old uDetail switch still governs the chop.
+          float shelf = 1.0 - smoothstep(.02, .38, abs(bed - 1.35 - patches * .78));
+          float edge = 1.0 - smoothstep(.12, .96, vCoast);
+          color += vec3(.15, .31, .25) * (shelf * .42 + edge * .66) * (1.0 - uRiver);
+          float glint = smoothstep(.56, .94, swells + chop * .28) * (.2 + patches) * (1.0 - uRain);
+          color += vec3(.048,.108,.096)*(swells*.73 + chop*.42*uDetail)
+                 + vec3(.75,.72,.44) * glint * uDetail;
           gl_FragColor = vec4(color, 1.);
         }
         gl_FragColor.rgb *= uWaterLight;

@@ -74,3 +74,18 @@
 @media (prefers-reduced-motion: reduce) {
   .moment[data-fresh] .illustration, .moment[data-fresh] .metrics { animation: none; }
 }
+
+.content > p:has([data-earned-harvest]) { margin: 4px 0 -6px; }
+.content a[data-earned-harvest] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  color: #102f28;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  overflow-wrap: anywhere;
+}
+.content a[data-earned-harvest]::after { content: "→"; margin-left: .55em; font-size: 1.3em; }
+.content a[data-earned-harvest]:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }

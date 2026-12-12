@@ -52,7 +52,7 @@ export function getWarehouseRoomZones(plan: KqWarehouseState, runs: readonly KqW
     const product = treatment && getKqCareProduct(treatment.code);
     const treatmentLabel = treatment?.status === "pending"
       ? treatment.daysToReview ? `Bilan dans ${treatment.daysToReview} j` : "Bilan à actualiser"
-      : treatment?.status === "effective" ? "Soin efficace" : treatment?.status === "unmatched" ? "Sans amélioration" : "Protection en place";
+      : treatment?.status === "effective" ? "Le soin a freiné le problème" : treatment?.status === "unmatched" ? "Sans amélioration" : "Protection en place";
     const careTreatment = product && treatment ? { name: product.name, status: treatmentLabel, pending: treatment.status === "pending" } : undefined;
     return { ...bay, status: "growing", stageIndex: plantStage(run.cultureCycle, run.stageIndex),
       powered: run.powerOutage === undefined ? undefined : !run.powerOutage,

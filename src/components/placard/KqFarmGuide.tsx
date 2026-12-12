@@ -112,6 +112,11 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
       marker.current.removeAttribute("data-sylvain-highlight");
     }
     if (target) {
+      if (target !== marker.current && target.matches('[data-sylvain-target="install-plan"], [data-sylvain-target="install-material"]')) {
+        requestAnimationFrame(() => {
+          if (target.isConnected && marker.current === target) target.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+      }
       if (!target.classList.contains(styles.target)) target.classList.add(styles.target);
       if (!target.hasAttribute("data-sylvain-highlight")) target.setAttribute("data-sylvain-highlight", "");
     }
@@ -269,7 +274,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
 
   return <>
     <div ref={anchor} className={styles.anchor} data-farm-guide-anchor data-sylvain-guide
-      data-mode={state.mode} data-lesson={current?.id} hidden={!shown}>
+      data-guide-revision="plan-2" data-mode={state.mode} data-lesson={current?.id} hidden={!shown}>
       {shown && <section className={styles.guide} aria-labelledby={titleId} data-invitation={invite || undefined}>
         {invite && closeButton}
         <div className={styles.dialogue}>

@@ -101,6 +101,10 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
     hints.install = `Ton devis indique ${payable.textContent.trim()} à payer maintenant. Vérifie les éléments du plan avant d’enregistrer.`;
   } else if (controls("install-placement")) {
     hints.install = "Choisis une case libre pour tracer une zone, ou une zone existante pour y ajouter le matériel.";
+  } else if (controls("install-material")) {
+    hints.install = "Ouvre « Ajouter du matériel » pour choisir ton équipement. Tu vérifieras le devis avant de payer.";
+  } else if (controls("install-plan")) {
+    hints.install = "Sous le plan, touche « Aménager » pour équiper ta première zone. Rien ne sera acheté à cette étape.";
   } else if (controls("install-first")) {
     hints.install = "Touche « Voir mes achats de départ » pour voir la liste et les prix : matériel de culture, filet de séchage et bocaux. Rien n’est acheté avant ta confirmation.";
   } else if (warehouse?.getAttribute("data-sylvain-warehouse-draft") === "true") {

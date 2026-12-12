@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, BarChart3, BatteryCharging, BookOpen, Brain, Check, Clock3, Handshake, Instagram, RefreshCw, ShieldAlert, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BatteryCharging, BookOpen, Brain, Check, Clock3, Handshake, Instagram, RefreshCw, ShieldAlert, Sparkles, Users } from "lucide-react";
 import { AppDialog } from "@/components/ui/AppDialog";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
@@ -18,6 +18,7 @@ import { useKqSocialKeyboard } from "./useKqSocialKeyboard";
 import { useKqSocialPlayer } from "./useKqSocialPlayer";
 import { useKqPlayerActionTime } from "./KqPlayerActionTime";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote } from "./KqHelpDashboard";
+import { KqDeskStamp, KqHarbourPrint } from "./KqEstranOfficeArt";
 import styles from "./KqSocialNetworks.module.css";
 
 type DraftInFlight = { key: string; raw: string; text: string };
@@ -316,9 +317,9 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
     {actionError && !confirmationOpen ? <p className={styles.error} role="alert">{actionError}</p> : null}
     {pending && !confirmationOpen ? <div className={styles.notice}><p>{mutating ? "Ton choix est en cours d’enregistrement." : "Le résultat reste à vérifier. Reprendre cette action ne la compte pas une seconde fois."}</p><button type="button" className={styles.secondary} disabled={mutating || parentBusy} onClick={() => void execute(pending)} data-social-retry>{mutating ? "Enregistrement…" : "Vérifier le résultat"}</button></div> : null}
     <div className={styles.modes} data-compact={!api.isTutorial || undefined} role="group" aria-label="Explorer les réseaux">
-      <button type="button" aria-pressed={view === "story"} onClick={() => setView("story")} data-social-view="story"><BookOpen size={16} aria-hidden="true" />{api.isTutorial ? "L’aventure" : "Fil"}</button>
-      <button type="button" ref={sponsorsRef} aria-pressed={view === "sponsors"} onClick={() => setView("sponsors")} data-social-view="sponsors"><Handshake size={16} aria-hidden="true" />Partenariats{availableOffers || active ? <span className={styles.modeCount}>{availableOffers + (active ? 1 : 0)}</span> : null}</button>
-      {!api.isTutorial && <button type="button" aria-pressed={view === "report"} onClick={() => setView("report")} data-social-view="report"><BarChart3 size={16} aria-hidden="true" />Bilan</button>}
+      <button type="button" aria-pressed={view === "story"} onClick={() => setView("story")} data-social-view="story"><KqDeskStamp kind="story" size={23} />{api.isTutorial ? "L’aventure" : "Fil"}</button>
+      <button type="button" ref={sponsorsRef} aria-pressed={view === "sponsors"} onClick={() => setView("sponsors")} data-social-view="sponsors"><KqDeskStamp kind="sponsors" size={23} />Partenariats{availableOffers || active ? <span className={styles.modeCount}>{availableOffers + (active ? 1 : 0)}</span> : null}</button>
+      {!api.isTutorial && <button type="button" aria-pressed={view === "report"} onClick={() => setView("report")} data-social-view="report"><KqDeskStamp kind="overview" size={23} />Bilan</button>}
     </div>
     {api.isTutorial && spotlight ? <section ref={resultRef} tabIndex={-1} className={styles.result} aria-label="Conséquences de ton choix" data-social-result data-social-result-id={spotlight.id} data-social-result-platform={spotlight.platform ?? undefined}><div className={styles.resultHeader}><Check size={18} aria-hidden="true" />Ce que ton choix a changé</div><p>{spotlight.outcome}</p><Changes entry={spotlight} />{!spotlight.filIntegrated ? <KqSocialPublishedPost entry={spotlight} player={player} /> : null}{spotlight.reasons?.length ? <ul className={styles.reasons}>{spotlight.reasons.map((reason, i) => <li key={i}>{reason}</li>)}</ul> : null}<div className={styles.resultActions}><small>Résultat enregistré · {date(spotlight.createdAt)}</small><button type="button" className={styles.secondary} disabled={reading || parentBusy} data-social-result-continue onClick={continueResult}>Continuer<ArrowRight size={15} aria-hidden="true" /></button></div></section> : null}
     {!api.isTutorial && view !== "story" && spotlight && !spotlight.filIntegrated &&
@@ -331,7 +332,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
             <span className={styles.networkData}><strong>{networkName(network)}</strong>{api.isTutorial && <small>{number(snapshot.platforms[network].followers)} abonnés</small>}</span>
           </button>)}</div>
         {!api.isTutorial && <div className={styles.quickMental}>
-          <span><Brain size={16} aria-hidden="true" />Mental <strong>{snapshot.energy}/100</strong></span>
+          <span><i className={styles.reserve} aria-hidden="true"><i style={{width: snapshot.energy + "%"}} /></i>Mental <strong>{snapshot.energy}/100</strong></span>
           {!recoverWait && snapshot.energy < 100 && <button type="button" data-social-quick-pause disabled={disabled}
             onClick={() => start({ ...baseCommand(), action: "recover" }, "Faire une pause")}>Pause +{Math.min(30, 100 - snapshot.energy)}</button>}
         </div>}
@@ -343,9 +344,13 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
         <div><dt>Réponses récentes</dt><dd data-social-metric="replies">{number(recentReplies)}</dd></div>
       </dl>}
       {!api.isTutorial && <span id={`${id}-metric-period`} className={styles.metricExplanation}>Posts et réponses envoyées parmi les événements récents du journal.</span>}
-      {filEnabled && <div className={styles.feedAction}>
+      {filEnabled && <div className={styles.feedAction} data-harbour={!showScenario && !recentFil && !spotlight || undefined}>
+        {!showScenario && !recentFil && !spotlight && <>
+          <KqHarbourPrint className={styles.harbour} />
+          <strong className={styles.dateline}>{filLocked || postWait ? "Le fil de " + networkName(platform) : "Quoi de neuf à la ferme ?"}</strong>
+        </>}
         {filLocked || postWait ? <span>Post du jour déjà publié.{!recentFil || !lastFilPlatform || lastFilPlatform === platform ? "" : ` Sur ${networkName(lastFilPlatform)}.`}</span>
-          : <button type="button" ref={writeRef} className={styles.secondary} aria-expanded={showComposer} aria-controls={showComposer ? `${id}-composer` : undefined} onClick={openComposer}>{showComposer ? "Replier les sujets" : "Publier"}</button>}
+          : <button type="button" ref={writeRef} className={showComposer ? styles.secondary : styles.primary} aria-expanded={showComposer} aria-controls={showComposer ? `${id}-composer` : undefined} onClick={openComposer}>{!showComposer && <KqDeskStamp kind="signal" size={23} />}{showComposer ? "Replier les sujets" : "Publier"}</button>}
         {filLocked && !recentFil && lastFilPlatform && lastFilPlatform !== platform && <button type="button" className={styles.secondary} onClick={() => selectPlatform(lastFilPlatform)}>Voir mon post sur {networkName(lastFilPlatform)}</button>}
       </div>}
       <div className={api.isTutorial ? styles.layout : undefined}><div className={styles.main}><section ref={sceneRef} tabIndex={-1} className={styles.scene} data-network={platform} aria-label={networkName(platform)} data-social-scene={scenario.id}>

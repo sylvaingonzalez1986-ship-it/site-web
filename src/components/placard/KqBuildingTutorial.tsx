@@ -1,5 +1,5 @@
 "use client";
-import {CircleHelp, X} from "lucide-react";
+import {KqCut} from "./KqEmblem";
 import {createPortal} from "react-dom";
 import {useEffect,useId,useRef,useState} from "react";
 import {BUILDING_TUTORIALS,type BuildingTutorialId,type BuildingMove} from "@/lib/kq-building-tutorial";
@@ -9,11 +9,11 @@ function candidates(step:BuildingMove,room:boolean){
  const selector=room&&step.room?`[data-building-object="${step.room}"]`:step.target;
  return selector?Array.from(document.querySelectorAll<HTMLElement>(`#placard-content :is(${selector})`)):[];
 }
-export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate}:{lesson:BuildingTutorialId;room?:boolean;reopenHost?:HTMLElement|null;onNavigate:(href:string)=>void}){
+export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate,startCollapsed=false}:{lesson:BuildingTutorialId;startCollapsed?:boolean;room?:boolean;reopenHost?:HTMLElement|null;onNavigate:(href:string)=>void}){
  const config=BUILDING_TUTORIALS[lesson];
  const title=useId(),help=useId();
  const key=`kq:building-guide:${lesson}:closed`;
- const [dismissed,setDismissed]=useState(false);
+ const [dismissed,setDismissed]=useState(startCollapsed);
  const reopen=useRef<HTMLButtonElement>(null),toggle=useRef<HTMLButtonElement>(null);
  useEffect(()=>{try{if(localStorage.getItem(key)==="1")setDismissed(true);}catch{/* preference unavailable */}},[key]);
  function dismiss(){
@@ -23,7 +23,10 @@ export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate}:{le
  }
  function restore(){
   setDismissed(false);setOpen(true);
-  requestAnimationFrame(()=>toggle.current?.focus({preventScroll:true}));
+  requestAnimationFrame(()=>{
+   toggle.current?.closest("aside")?.scrollIntoView({block:"start",behavior:"instant"});
+   toggle.current?.focus({preventScroll:true});
+  });
  }
  const [open,setOpen]=useState(false),[step,setStep]=useState(0),[message,setMessage]=useState("");
  const marker=useRef<HTMLElement|null>(null);
@@ -51,21 +54,21 @@ export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate}:{le
   }else setMessage("Ce contrôle n’est pas encore disponible dans cette partie. Aucun geste n’a été lancé.");
  }
  if(dismissed){
-  const button=<button type="button" ref={reopen} className={`${styles.toggle} ${styles.toolIcon} ${reopenHost ? styles.compactHelp : ""}`} data-kq-guide-reopen={lesson} aria-label={`Rouvrir le tutoriel : ${config.name}`} onClick={restore}><CircleHelp size={17} aria-hidden="true"/> Aide</button>;
+  const button=<button type="button" ref={reopen} className={`${styles.toggle} ${styles.toolIcon} ${reopenHost ? styles.compactHelp : ""}`} data-kq-guide-reopen={lesson} aria-label={`Rouvrir le tutoriel : ${config.name}`} onClick={restore}><KqCut kind="guide"/> <span>Aide</span></button>;
   return reopenHost ? createPortal(button,reopenHost) : <div className={styles.dismissed}>{button}</div>;
  }
  return <aside aria-labelledby={title} className={styles.guide} data-kq-building-tutorial={lesson} onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();dismiss();}}}>
-  <div className={styles.brief}><div><h2 id={title}>{config.name} <small>• Guide</small></h2><p>{config.purpose}</p></div>
+  <div className={styles.brief}><div><h2 id={title}><KqCut kind="guide"/> {config.name}</h2><p>{config.purpose}</p></div>
    <div className={styles.briefActions}>
     <button type="button" ref={toggle} className={styles.toggle} aria-controls={help} aria-expanded={open} onClick={()=>{clear();setMessage("");setOpen(!open);}}>{open?"Replier":"Me montrer"}</button>
-    <button type="button" className={`${styles.toggle} ${styles.close} ${styles.toolIcon}`} data-kq-guide-close aria-label="Fermer le tutoriel" onClick={dismiss}><X size={18} aria-hidden="true"/> Fermer</button>
+    <button type="button" className={`${styles.toggle} ${styles.close} ${styles.toolIcon}`} data-kq-guide-close aria-label="Fermer le tutoriel" onClick={dismiss}><KqCut kind="close"/> Fermer</button>
    </div></div>
   {open&&<div className={styles.detail} id={help}>
-   <ol className={`${styles.steps} ${styles.moveList}`} aria-label="Gestes à découvrir">
-    {config.moves.map((move,i)=><li key={move.label}><button type="button" aria-current={i===step?"step":undefined} onClick={()=>{clear();setMessage("");setStep(i);}}><b>{i+1}.</b> {move.label}</button></li>)}
+   <ol className={styles.steps} aria-label="Gestes à découvrir">
+    {config.moves.map((move,i)=><li key={move.label}><button type="button" aria-current={i===step?"step":undefined} onClick={()=>{clear();setMessage("");setStep(i);}}><b>{i+1}</b> {move.label}</button></li>)}
    </ol>
-   <p>{active.tip}</p>{active.result&&<p className={styles.result}><strong>À retenir :</strong> {active.result}</p>}<button type="button" className={styles.action} onClick={point}>Voir où agir</button>
-   <p role="status" hidden={!message}>{message}</p>
+   <div className={styles.page} key={step} aria-live="polite"><p>{active.tip}</p>{active.result&&<p className={styles.result}><strong>À retenir :</strong> {active.result}</p>}<button type="button" className={styles.action} onClick={point}>Voir où agir</button>
+   <p role="status" hidden={!message}>{message}</p></div>
   </div>}
  </aside>;
 }

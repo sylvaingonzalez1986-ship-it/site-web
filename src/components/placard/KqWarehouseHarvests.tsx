@@ -184,7 +184,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
               {step === "storage" ? onRetry ? <button type="button" className={styles.action} disabled={actionsDisabled} onClick={onRetry}>Vérifier le lot <RefreshCw size={16} aria-hidden="true" /></button> : <span>État du lot à vérifier</span> : beforeJury ? step === "jury" || inDuel ? <>
                 {!inDuel&&onIndividualJury&&!api.isTutorial ? <>
                   {surplus>0 ? <p>Range tout le lot avant le jury individuel.</p> : juryOffer===lot.flowerId ? <>
-                    <p>Noter ce lot sans duel ? Tu gardes tes fleurs et ta Fleur d’Arène.</p>
+                    <p>Noter ce lot pour la vente ? Tu gardes tes fleurs et ta Fleur d’Arène. Le jury individuel ne compte pas pour les missions de duels.</p>
                     <button type="button" className={styles.protect} disabled={disabled} onClick={()=>setJuryOffer(null)}>Annuler</button>
                     <button type="button" className={styles.action} data-confirm-individual-jury={lot.flowerId} disabled={actionsDisabled} onClick={async()=>{if(await onIndividualJury(lot.flowerId))setJuryOffer(null);}}>Confirmer le jury</button>
                   </> : <button type="button" className={styles.action} data-open-individual-jury={lot.flowerId} data-sylvain-target="individual-jury" disabled={actionsDisabled || !known(protectedGrams) || !total || protectedGrams!==total} onClick={()=>setJuryOffer(lot.flowerId)}>Jury individuel <ArrowRight size={16} aria-hidden="true"/></button>}

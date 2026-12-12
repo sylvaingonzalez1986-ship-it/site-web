@@ -24,6 +24,25 @@ function fixture(blocked = false) {
 }
 const slices = (runs: KqLiveIncidentRun[], day: number) => kqSettledIncidentRuns(runs, day);
 describe("incidents des cultures indépendantes", () => {
+  it("ne rejoue pas le tirage J3 d’un bac restauré à J3 ou J8 quand ses voisins reviennent de J1", () => {
+    const runs = fixture().map(r => ({ ...r, simulation: { ...createKqIncidentState(1), seedKey: r.id === "A" ? 84 : 0,
+      extendedSchedule: true as const, soilSchedule: true as const } }));
+    const expected = slices(runs.slice(0, 1), 9)[0].simulation.incidents;
+    expect(expected.map(i => i.id)).toEqual(["A-3"]);
+    for (const day of [3, 8]) {
+      const current = slices(runs, day)[0].simulation;
+      const mixed = [{ ...runs[0], simulation: current }, ...runs.slice(1)];
+      expect(slices(mixed, day - 1)).toEqual([]);
+      const recovered = slices(mixed, 9);
+      expect(recovered[0].simulation.incidents).toEqual(expected);
+      recovered.forEach(({ simulation }, i) => {
+        expect(parseKqGameSave(encodeKqSave({ ...runs[i].state, incidentSimulation: simulation }))?.incidentSimulation).toEqual(simulation);
+      });
+      expect(slices(mixed.map((r, i) => ({ ...r, simulation: recovered[i].simulation })), 9)).toEqual([]);
+      const prevented = { ...mixed[0], simulation: { ...current, incidents: [] } };
+      expect(slices([prevented, ...mixed.slice(1)], 9)[0].simulation.incidents).toEqual([]);
+    }
+  });
   it("reconstruit une seule fois les mêmes journées à la reconnexion, sans toucher les zones non exposées", () => {
     const runs = fixture();
     const jumped = slices(runs, 6);

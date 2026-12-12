@@ -48,7 +48,10 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
   const units = capacity?.totalUnits;
   const knownUnits = Number.isSafeInteger(units) && Number(units) >= 0;
   const currentCode = allocations?.length === 1 ? allocations[0].containerCode : undefined;
-  const preferredCode = currentCode ?? options.find(item => knownUnits && Math.ceil(units! / item.capacityUnits) <= item.freeQuantity)?.code ?? options[0]?.code;
+  const jars = options.find(item => item.code === "GLASS-1L");
+  const suggestJars = knownUnits && units! > 500 && units! <= 1000 && jars && jars.freeQuantity >= 2
+    && (currentCode === "CURTEC-60L" || (!allocations?.length && options.some(item => item.code === "CURTEC-60L" && item.freeQuantity)));
+  const preferredCode = suggestJars ? "GLASS-1L" : currentCode ?? options.find(item => knownUnits && Math.ceil(units! / item.capacityUnits) <= item.freeQuantity)?.code ?? options[0]?.code;
   const container = options.find(item => item.code === selectedCode) ?? options.find(item => item.code === preferredCode);
   const quantity = container && knownUnits ? Math.ceil(units! / container.capacityUnits) : null;
   const reusable = container ? allocations?.find(item => item.containerCode === container.code)?.quantity ?? 0 : 0;
@@ -88,6 +91,7 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
             : container && quantity !== null ? <>
               <div hidden={Boolean(confirmation)}>
                 <p id={`${id}-scope`} className={styles.scope}><strong>{lot.varietyName} · {grams(units!)}</strong> à ranger · Aucun achat</p>
+                {suggestJars && <p className={styles.help}>Deux bocaux de 1 L suffisent. Le fût reste disponible pour un lot de 3 kg.</p>}
                 <fieldset className={styles.models} disabled={locked} aria-describedby={`${id}-scope`}>
                   <legend>Modèle pour ce lot</legend>
                   {options.map(item => {
@@ -106,6 +110,7 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
                   })}
                 </fieldset>
                 <p className={styles.help}>{quantity} contenant{quantity > 1 ? "s" : ""} nécessaire{quantity > 1 ? "s" : ""} · {grams(quantity * container.capacityUnits)} réservés{reusable > 0 ? " (contenants actuels inclus dans le choix)" : ""}.</p>
+                <p className={styles.help}>Surplus avec ce modèle : {grams(Math.max(0, units! - container.freeQuantity * container.capacityUnits))}{enough ? ` · ${grams(quantity * container.capacityUnits - units!)} de place non partageable.` : " · aucun rangement partiel."}</p>
                 {!enough ? <p className={styles.warning} role="status">Il manque {Math.max(0, quantity - container.freeQuantity)} contenant{quantity - container.freeQuantity > 1 ? "s" : ""} de ce modèle pour ranger tout le lot. Choisis un autre modèle ou installe davantage de contenants.</p>
                   : alreadyPlaced ? <p className={styles.help}><Check size={16} aria-hidden="true" />Ce lot est déjà rangé dans {quantity} contenant{quantity > 1 ? "s" : ""} de ce modèle.</p> : null}
               </div>

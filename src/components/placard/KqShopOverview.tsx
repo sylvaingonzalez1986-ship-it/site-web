@@ -1,5 +1,6 @@
 "use client";
 
+import { KqCounterArt } from "./KqCounterArt";
 import Image from "next/image";
 import Link from "next/link";
 import { useId, type ReactNode, type RefObject } from "react";
@@ -98,7 +99,7 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
           <Destination href={priority.href} onNavigate={priority.navigate} className={styles.primary}>{priority.action}<ArrowRight size={18} aria-hidden="true" /></Destination>
           <details className={styles.heroDetails}><summary>Pourquoi cette étape ?</summary><KqHelpNote art="help-plan">{priority.description}</KqHelpNote></details>
         </div>
-        <div className={styles.heroArt}><Image src="/placard/channel-online-sylvain-v2.webp" alt="" fill sizes="(max-width: 600px) 100vw, 400px" priority /></div>
+        <div className={styles.heroArt}><KqCounterArt computer={!!data.computerOwned} active={online?.site.active}/></div>
       </section>
 
       <div className={styles.metrics} aria-label="Les chiffres de ma boutique">

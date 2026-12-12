@@ -30,8 +30,7 @@
 .station:disabled { cursor: wait; }
 .station:focus-visible { outline: 3px solid #087b70; outline-offset: 5px; }
 .artwork, .support { position: absolute; display: block; pointer-events: none; }
-.artwork img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; user-select: none; }
-.support img { display: block; width: 100%; height: 100%; object-fit: fill; user-select: none; }
+.artwork svg, .support svg { display: block; width: 100%; height: 100%; user-select: none; }
 .station[data-owned='true'][data-installed='false'] .artwork { filter: saturate(.65); }
 .marker { position: absolute; z-index: 10; display: flex; align-items: center; justify-content: center; gap: 3px; width: 40px; height: 32px; transform: translate(-50%, -50%); font: 800 14px/1 var(--font-body), sans-serif; --game-control-edge: 9px; }
 .marker[data-free='true'] { --game-control-art: var(--game-control-cream, var(--game-control-paper, url('/placard/ui/control-paper-v2.webp'))); }
@@ -64,3 +63,46 @@
   .station:hover .marker { filter: brightness(1.04); }
 }
 .start{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:8px 0 12px;border-bottom:1px solid #173d3333}.start h3{margin:0 0 4px;font-size:1.04rem}.start p{max-width:48ch;margin:0;font-size:.84rem;line-height:1.45}.start button{min-height:44px}.machine[data-owned=true][data-installed=false]{--game-control-art:var(--game-control-gold,url('/placard/ui/control-gold-v2.webp'))}
+
+/* Brass rivets identify the six stations without obscuring neighbouring tools. */
+.viewer {container: kq-shed / inline-size}
+.viewer .viewport, .viewer .lab {
+  background:#d0d5bb;
+  background-image:radial-gradient(ellipse at 60% 48%, #faf4db, transparent 78%);
+}
+.viewer .viewport {padding-block-end: 8px}
+.viewer .stage:not([data-zoomed='true']) {max-width:min(750px, 85svh)}
+.viewer .marker, .viewer .stage:not([data-zoomed='true']) .marker {
+  width:24px; height:24px; font-size:13px;
+  background:#103f3b; color:#fff4d8; border:1px solid #ffe4a3; border-radius:50%;
+  border-image:none; box-shadow:0 2px 0 #173c36,0 3px 4px #132a296b;
+}
+.viewer .marker::before { content:""; position:absolute; inset:-8px }
+.viewer .marker svg {display:none}
+.viewer .marker[data-free="true"] {background:#fff4d8; color:#122f2c; border:1px dashed #122f2c}
+.viewer .station:is(:hover, :focus-visible, [aria-expanded=true], [data-maintenance-due]) .marker {
+  background:#edb641; color:#122f2c; border-color:#122f2c;
+}
+.viewer .machine[data-targeted] {outline:2px solid #07594f; outline-offset:1px}
+.viewer .station:is(:hover,:focus-visible) .artwork {transform:translateY(-3px)}
+.viewer .station:active .artwork {transform:translateY(1px)}
+.viewer .summary { border-block:1px solid #122f2c55; gap:0 }
+.viewer .summary div { border:0; border-image:none }
+.viewer .summary div + div { border-inline-start:1px dashed #122f2c55 }
+.viewer .summary dd {color:#07594f}
+@container kq-shed (min-width:540px) {
+  .viewer .stationFloor {display:grid; grid-template-columns:minmax(0,1.5fr) minmax(202px,1fr); align-items:start;gap:.45rem}
+  .viewer .summary div {display:flex;align-items:center;justify-content:space-between;gap:4px;padding-block:4px}
+}
+@media (orientation:landscape) and (max-height:480px) {
+  .viewer .stage:not([data-zoomed='true']) {max-width:min(100%, 83svh)}
+  .viewer .marker, .viewer .stage:not([data-zoomed='true']) .marker {width:21px;height:21px;font-size:12px}
+  .viewer .start {margin:0; padding-block:4px}
+  .viewer .start p {max-width:32ch}
+  .viewer .machine {min-height:44px; padding-block:2px}
+  .viewer .identity small {display:none}
+  .viewer .stationFloor aside {padding:4px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .artwork {transition:transform 130ms cubic-bezier(.18,.75,.3,1)}
+}

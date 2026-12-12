@@ -99,3 +99,22 @@
   .heroArt { min-height: 104px; max-height: 104px; margin: 0 8px 8px; }
   .heroCopy { padding: 16px; }
 }
+
+.overview .heroArt {min-height:0; display:grid; align-items:center; background:#123e39}
+.heroArt [data-kq-counter] {display:block;width:100%;max-height:294px}
+@media (max-width:600px) {
+  .overview .heroArt {display:none}
+  .overview .heroCopy {padding:12px}
+}
+@media (max-height:480px) {
+  .overview .heroCopy {padding:8px}
+  .overview .heroCopy h2 {margin:2px 0 8px; font-size:1.35rem}
+  .overview .metrics {margin-block:10px}
+}
+
+/* Never rely on a frame image to keep the till legible over the village. */
+.overview {background-color:var(--kq-paper,#fff4d8)}
+.overview .hero {border-image:none;border:1px solid var(--kq-ink,#122f2c);background:#f1e4c2}
+.overview .primary {border-image:none;border:2px solid #122f2c;box-shadow:0 3px 0 #122f2c;color:#122f2c;background:var(--kq-brass,#edb641);border-radius:8px 4px 7px 5px}
+.overview .primary:active {transform:translateY(2px);box-shadow:0 1px 0 #122f2c}
+.overview .metric {border-image:none;border:0;border-left:3px solid #247569;background:#efe2bd}

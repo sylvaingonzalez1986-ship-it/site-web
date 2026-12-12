@@ -17,6 +17,17 @@ function observedMarkup(matches: Record<string, Record<string, string>> = {}) {
 }
 
 describe("Conseils de Loïc selon les commandes disponibles", () => {
+  it("n’annonce les achats groupés que si la commande existe et suit le plan intégré", () => {
+    const observe = (name: string) => observedMarkup({ [`[data-sylvain-target~="${name}"]:not(:disabled):not([aria-disabled=true])`]: {} }).hints.install;
+    const entry = SYLVAIN_LESSONS.find(lesson => lesson.id === "install")!;
+    expect(entry.body).not.toContain("Voir mes achats");
+    expect(entry.targets).toEqual(expect.arrayContaining(["install-plan", "install-material", "install-first"]));
+    expect(observe("install-plan")).toContain("Aménager");
+    expect(observe("install-material")).toContain("Ajouter du matériel");
+    expect(observe("install-first")).toContain("Voir mes achats de départ");
+    expect(observedMarkup().hints.install).toBeUndefined();
+  });
+
   it("privilégie le pack à ouvrir et décrit le retour à la préparation", () => {
     const open = '[data-sylvain-target~="prepare-pack-open"]:not(:disabled):not([aria-disabled=true])';
     const welcome = '[data-sylvain-target~="prepare-pack-welcome"]:not(:disabled):not([aria-disabled=true])';

@@ -4,6 +4,8 @@ import { useKqTutorialApi, type KqTutorialApi } from "./KqTutorialApiContext";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, LoaderCircle, RefreshCw } from "lucide-react";
+import { matchesInvoiceReceipt } from "@/lib/kanab-quest-invoice-confirmation";
+import { KqFinanceRecoveryNotice, useKqFinanceRecovery } from "./KqFinanceRecovery";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { KQ_COMPUTER_PRICE_CENTS, type KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { getKqPlayerActionHours } from "@/lib/kanab-quest-player-action-costs";
@@ -19,13 +21,14 @@ type Confirmation = { title: string; description: string; body: Record<string, u
 async function request<T>(api: KqTutorialApi, body?: Record<string, unknown>, endpoint: "commerce" | "energy" = "commerce"): Promise<T> {
   const response = await api.request(`/api/arena/placard/${endpoint}${body || endpoint === "energy" ? "" : "?shop=1"}`, body
     ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
-    : { cache: "no-store" });
+    : { cache: "no-store", signal: AbortSignal.timeout(20_000) });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error ?? "La gestion est momentanément indisponible.");
   return result as T;
 }
 
-function ManagementConfirmation({ confirmation, busy, error, onClose, onConfirm }: {
+function ManagementConfirmation({ confirmation, busy, error, stale, onClose, onConfirm }: {
+  stale: boolean;
   confirmation: Confirmation; busy: boolean; error: string; onClose: () => void; onConfirm: () => void;
 }) {
   const id = useId();
@@ -83,13 +86,13 @@ function ManagementConfirmation({ confirmation, busy, error, onClose, onConfirm 
     </div>
     <footer className={styles.confirmFooter}>
       <p className={styles.amount} id={`${id}-cost`} data-management-confirmation-cost>{confirmation.cost
-        ? <><span>Débit immédiat</span><strong>{formatKqCash(confirmation.cost)}</strong>{computerWorkHours ? <span>Jusqu’à {Math.round(computerWorkHours * 60)} min de travail en jeu</span> : null}</>
+        ? <><span>{stale ? "Ancien montant" : "Débit immédiat"}</span><strong>{formatKqCash(confirmation.cost)}</strong>{computerWorkHours ? <span>Jusqu’à {Math.round(computerWorkHours * 60)} min de travail en jeu</span> : null}</>
         : <strong>Aucun débit immédiat</strong>}</p>
       <div className={styles.confirmActions}>
         <button ref={cancel} type="button" className={styles.secondary} disabled={busy} onClick={onClose} data-management-cancel>Revenir</button>
         <button type="button" className={styles.primary} disabled={busy} onClick={onConfirm} aria-busy={busy || undefined}
           aria-describedby={`${id}-cost${error ? ` ${id}-error` : ""}`} data-management-confirm>
-          {busy ? <LoaderCircle size={18} className={styles.spin} aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}{busy ? "Validation…" : "Confirmer"}
+          {busy ? <LoaderCircle size={18} className={styles.spin} aria-hidden="true" /> : stale ? <RefreshCw size={18} aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}{busy ? "Validation…" : stale ? "Actualiser" : "Confirmer"}
         </button>
       </div>
     </footer>
@@ -100,6 +103,8 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
   onOpenShop: (equipmentCode?: string) => void; onUpdated?: () => void; onPrepareStock?: () => void; onViewSales?: (listingId?: string) => void; view?: KqOnlineBusinessTab; onViewChange?: (view: KqOnlineBusinessTab) => void; initialView?: KqOnlineBusinessView; initialUpgradeView?: KqOnlineUpgradeView; section?: "invoices" | "management";
 }) {
   const api = useKqTutorialApi();
+  const recovery = useKqFinanceRecovery("invoices");
+  const [stale, setStale] = useState(false);
   const [data, setData] = useState<KqCommerceSnapshot | null>(null);
   const [energy, setEnergy] = useState<KqEnergySnapshot | null>(null);
   const [energyError, setEnergyError] = useState("");
@@ -125,17 +130,23 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
         ]);
         if (commerceResult.status === "rejected") throw commerceResult.reason;
         const result = commerceResult.value;
-        if (!result.business) throw new Error("La gestion de ton entreprise est momentanément indisponible.");
+        if (!result?.business || (section === "invoices" && (!Number.isSafeInteger(result.cashCents)
+          || !Number.isFinite(Date.parse(result.business.serverNow)) || !Array.isArray(result.business.lab?.invoices)
+          || !Number.isSafeInteger(result.business.lab.outstandingCents) || !result.business.shop || !result.business.vat
+          || (result.business.suppliers && (!Array.isArray(result.business.suppliers.invoices) || !Number.isSafeInteger(result.business.suppliers.outstandingCents)))))) throw new Error("La gestion de ton entreprise est momentanément indisponible.");
         const server = Date.parse(result.business.serverNow);
         clock.current = { server, received: performance.now() };
-        setLiveNow(server); setData(result); setError("");
+        setLiveNow(server); setData(result); setError(""); setStale(false);
         if (energyResult.status === "fulfilled" && (section === "management" || (energyResult.value
           && Array.isArray(energyResult.value.invoices) && Number.isSafeInteger(energyResult.value.outstandingCents)
           && energyResult.value.outstandingCents >= 0))) { setEnergy(energyResult.value); setEnergyError(""); }
         else { setEnergy(null); setEnergyError("Le détail des factures d’électricité et de soins n’a pas pu être chargé."); }
         // Reading the business calendar can settle due invoices and subscriptions.
         api.notify("kq:treasury-updated");
-      } catch (failure) { setError(failure instanceof Error ? failure.message : "Gestion indisponible."); }
+      } catch (failure) {
+        if (section === "invoices") { setData(null); setEnergy(null); }
+        setError(failure instanceof Error ? failure.message : "Gestion indisponible.");
+      }
       finally { setLoading(false); }
     })();
     inFlight.current = pending;
@@ -184,12 +195,44 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
     setError(""); setNotice("");
     setConfirmation({ title, description, body: { ...body, requestKey: createClientRequestKey() }, cost, endpoint });
   }
+  async function settle(command: Record<string, unknown>, summary: string) {
+    if (committing.current) return;
+    committing.current = true;
+    setBusy(true); setNotice(""); setError("");
+    let rejected = false;
+    try {
+      const receipt = await recovery.send(command, summary, value => matchesInvoiceReceipt(command, value), reason => {
+        rejected = true; setStale(true); setError(reason);
+      });
+      if (rejected) return;
+      setConfirmation(null);
+      if (!receipt) return;
+      setNotice(`Règlement enregistré : ${formatKqCash(Number(command.expectedCents))}.`);
+      // A receipt proves the debit, not the freshness of a previous GET.
+      if (inFlight.current) await inFlight.current;
+      setData(null); setEnergy(null);
+      await load();
+      api.notify("kq:equipment-updated");
+      api.notify("kq:treasury-updated");
+      onUpdated?.();
+    } finally { committing.current = false; setBusy(false); }
+  }
   async function commit() {
     if (!confirmation || committing.current) return;
+    if (section === "invoices") {
+      if (stale) {
+        setConfirmation(null); setData(null); setError(""); setLoading(true);
+        if (inFlight.current) await inFlight.current;
+        await load();
+        return;
+      }
+      return settle({ ...confirmation.body, expectedCents: confirmation.cost, ...(confirmation.endpoint === "energy" ? { action: "pay-energy" } : {}) },
+        `${confirmation.title} · ${formatKqCash(confirmation.cost)}`);
+    }
     committing.current = true; setBusy(true); setError("");
     try {
       await request(api, confirmation.body, confirmation.endpoint);
-      setConfirmation(null); setNotice(confirmation.body.action === "buy-computer" ? "Ordinateur acheté. Tu peux ouvrir ta boutique ici." : confirmation.body.action === "pay-all-invoices" ? "Règlement global enregistré. Tes factures ont été actualisées." : confirmation.endpoint === "energy" || confirmation.body.action === "pay-lab" || confirmation.body.action === "pay-supplier" ? "Règlement enregistré. Tes factures ont été actualisées." : "La gestion de ton entreprise a été mise à jour.");
+      setConfirmation(null); setNotice(confirmation.body.action === "buy-computer" ? "Ordinateur acheté. Tu peux ouvrir ta boutique ici." : "La gestion de ton entreprise a été mise à jour.");
       if (inFlight.current) await inFlight.current;
       await load();
       api.notify("kq:equipment-updated");
@@ -199,11 +242,16 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
     finally { committing.current = false; setBusy(false); }
   }
   return <section className={styles.management} aria-label={section === "invoices" ? "Factures et échéances" : "Gestion de mon entreprise"}
+    data-kq-invoices={section === "invoices" || undefined}
     data-guide-finances-ready={section === "invoices" && !loading && !!data && !!energy && !error && !energyError || undefined}>
+    {section === "invoices" && !confirmation && recovery.blocked ? <KqFinanceRecoveryNotice recovery={recovery} resume={() => {
+      if (recovery.saved) void settle(recovery.saved.command, recovery.saved.summary);
+    }} /> : null}
     {loading ? <p className={styles.loading} role="status"><LoaderCircle size={19} className={styles.spin} aria-hidden="true" /> {section === "invoices" ? "Ouverture des factures…" : "Ouverture de la gestion…"}</p> : null}
     {error && !confirmation ? <p className={styles.error} role="alert">{error}<button type="button" className={styles.secondary} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Actualiser</button></p> : null}
+    {notice && section === "invoices" && !busy && (error || energyError) ? <p role="status">Solde à actualiser. Le règlement reste enregistré.</p> : null}
     {notice ? <p className={styles.notice} role="status" ref={notice.startsWith("Ordinateur acheté.") ? computerReceipt : undefined} tabIndex={notice.startsWith("Ordinateur acheté.") ? -1 : undefined}><Check size={18} aria-hidden="true" /> {notice}</p> : null}
-    {data ? section === "invoices" ? <KqTreasuryInvoices data={data} energy={energy} energyError={energyError} now={liveNow} busy={busy} onAsk={ask} onRetry={() => void load()} onPayEnergy={amount => ask("Régler l’électricité et les soins", `Le solde de ${formatKqCash(amount)} sera débité de ta trésorerie disponible pour acquitter les factures d’électricité et de soins. Les factures de laboratoire et fournisseur sont réglées séparément.`, { expectedCents: amount }, amount, "energy")} /> : <KqBusinessPanel data={data} now={liveNow} busy={busy} onAsk={ask} onOpenShop={() => onOpenShop("COMPUTER")} onBuyComputer={!api.isTutorial ? () => ask("Acheter l’ordinateur", data.online ? "Un achat unique pour gérer ta boutique dans le jeu. Aucun abonnement pour la boutique de base." : "Un achat unique pour gérer ta boutique dans le jeu.", { action: "buy-computer" }, KQ_COMPUTER_PRICE_CENTS) : undefined} onPrepareStock={onPrepareStock} onViewSales={onViewSales} view={view} onViewChange={onViewChange} initialView={initialView} initialUpgradeView={initialUpgradeView} expanded showAccounting={false} /> : null}
-    {confirmation ? <ManagementConfirmation confirmation={confirmation} busy={busy} error={error} onClose={() => { if (!busy) { setConfirmation(null); setError(""); } }} onConfirm={() => void commit()} /> : null}
+    {data ? section === "invoices" ? <KqTreasuryInvoices data={data} energy={energy} energyError={energyError} now={liveNow} busy={busy || recovery.blocked || stale} onAsk={ask} onRetry={() => void load()} onPayEnergy={amount => ask("Régler l’électricité et les soins", `Le solde de ${formatKqCash(amount)} sera débité de ta trésorerie disponible pour acquitter les factures d’électricité et de soins. Les factures de laboratoire et fournisseur sont réglées séparément.`, { expectedCents: amount }, amount, "energy")} /> : <KqBusinessPanel data={data} now={liveNow} busy={busy} onAsk={ask} onOpenShop={() => onOpenShop("COMPUTER")} onBuyComputer={!api.isTutorial ? () => ask("Acheter l’ordinateur", data.online ? "Un achat unique pour gérer ta boutique dans le jeu. Aucun abonnement pour la boutique de base." : "Un achat unique pour gérer ta boutique dans le jeu.", { action: "buy-computer" }, KQ_COMPUTER_PRICE_CENTS) : undefined} onPrepareStock={onPrepareStock} onViewSales={onViewSales} view={view} onViewChange={onViewChange} initialView={initialView} initialUpgradeView={initialUpgradeView} expanded showAccounting={false} /> : null}
+    {confirmation ? <ManagementConfirmation stale={stale} confirmation={confirmation} busy={busy} error={error} onClose={() => { if (!busy) { setConfirmation(null); if (!stale) setError(""); } }} onConfirm={() => void commit()} /> : null}
   </section>;
 }

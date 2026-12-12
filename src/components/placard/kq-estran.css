@@ -1,0 +1,169 @@
+/*
+ * Ardoise & estran. The two stencils live in the source; no downloads.
+ * Reuse existing nine-slice contracts (40/48), including on portalled game
+ * dialogs. Do not mount the tokens globally on body or the shop inherits them.
+ */
+:is([data-kq-skin="estran"], [data-world="arena"], [data-releve],
+    [data-kq-skin="estran"] [data-village-prototype], [data-quarter-character-gate],
+    body:has([data-kq-skin="estran"], [data-world="arena"], [data-releve]) :is(
+    [data-beta-welcome], [data-buddie-collection-detail], [data-terpene-dialog],
+    [data-buddie-variety-popover], [data-tutorial-card-detail], [data-placard-collections],
+    [data-releve-commerce-help], [data-mailbox-dialog], [data-activity-duration-dialog], [data-care-drag])) {
+  --kq-ink: #122f2c;
+  --kq-paper: #fff4d8;
+  --kq-linen: var(--kq-paper);
+  --kq-pine: #07594f;
+  --kq-sea: #103f3b;
+  --kq-slate: #28445a;
+  --kq-brass: #edb641;
+  --kq-tin: #aecdc6;
+  --kq-accent: var(--kq-pine);
+  --arcade-green: var(--kq-pine);
+  --arcade-dark: var(--kq-ink);
+  --arcade-ink: var(--kq-ink);
+  --arcade-paper: var(--kq-paper);
+  --arcade-yellow: var(--kq-brass);
+  --game-press-duration: 90ms;
+  --game-ease-out: cubic-bezier(.15,.83,.3,1);
+  --game-control-slice: 40;
+  --game-panel-slice: 48;
+  --estran-control-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23c7b694' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%23fff4d8' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23fffdf0' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%236b6353' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-paper: var(--estran-control-paper);
+  --estran-control-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%2392571f' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%23efbb4b' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23ffe894' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23774618' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-gold: var(--estran-control-gold);
+  --estran-control-teal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23092f2b' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%2307594f' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%2372ad91' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23e5c779' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-teal: var(--estran-control-teal);
+  --estran-control-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23172a3a' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%2328445a' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%237894a0' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23e5c779' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-ink: var(--estran-control-ink);
+  --estran-control-apricot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23a65b39' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%23f5bf8c' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23ffebc1' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%238c4d2d' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-apricot: var(--estran-control-apricot);
+  --estran-panel-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='192' fill='none' stroke='%23284c42'%3E%3Cpath fill='%23fff4d8' stroke-width='3' d='M2 19 19 2H235L254 21V170L235 190H19L2 172Z'/%3E%3Cpath stroke='%23c5c6a9' stroke-width='4' d='M8 22 22 8H233L248 22V168L232 184H22L8 169Z'/%3E%3Cpath stroke-width='2' opacity='.47' d='M14 30 30 14m196 0 16 16M14 162l16 16m196 0 16-16'/%3E%3C/svg%3E");
+  --game-panel-paper: var(--estran-panel-paper);
+  --estran-panel-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='192' fill='none' stroke='%23284c42'%3E%3Cpath fill='%23ffe39a' stroke-width='3' d='M2 19 19 2H235L254 21V170L235 190H19L2 172Z'/%3E%3Cpath stroke='%23d7a338' stroke-width='4' d='M8 22 22 8H233L248 22V168L232 184H22L8 169Z'/%3E%3Cpath stroke-width='2' opacity='.47' d='M14 30 30 14m196 0 16 16M14 162l16 16m196 0 16-16'/%3E%3C/svg%3E");
+  --game-panel-gold: var(--estran-panel-gold);
+  --estran-panel-apricot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='192' fill='none' stroke='%23284c42'%3E%3Cpath fill='%23ffe1be' stroke-width='3' d='M2 19 19 2H235L254 21V170L235 190H19L2 172Z'/%3E%3Cpath stroke='%23ce9363' stroke-width='4' d='M8 22 22 8H233L248 22V168L232 184H22L8 169Z'/%3E%3Cpath stroke-width='2' opacity='.47' d='M14 30 30 14m196 0 16 16M14 162l16 16m196 0 16-16'/%3E%3C/svg%3E");
+  --game-panel-apricot: var(--estran-panel-apricot);
+}
+
+[data-kq-skin="estran"] [data-kq-emblem] {
+  flex: none;
+  width: var(--kq-menu-art-size, 30px);
+  height: var(--kq-menu-art-size, 30px);
+  pointer-events: none;
+}
+[data-kq-skin="estran"] [data-village-activity-state]:not([hidden]) {
+  color: var(--kq-ink);
+  border-image-width: 13px;
+}
+[data-kq-skin="estran"] [data-village-activity-state] > div:first-child > span:has(strong) {
+  border-inline-start: 3px double var(--kq-pine);
+  font-weight: 650;
+}
+[data-kq-skin="estran"] [data-village-prototype] > header nav > button:not([aria-controls]):not(:active):not(:hover) {
+  --game-control-art: var(--game-control-paper);
+}
+[data-kq-skin="estran"] [data-village-prototype][data-activity-open]::after {
+  background: #0a2e32a6;
+}
+[data-kq-skin="estran"] [data-village-prototype] [data-placard-stage="market"] { --kq-accent: #893f29; }
+[data-kq-skin="estran"] [data-placard-stage]:is([data-placard-stage="school"], [data-placard-stage="treasury"]) { --kq-accent: var(--kq-slate); }
+[data-kq-skin="estran"] [data-placard-stage="arena"] { --kq-accent: #6f3348; }
+[data-kq-skin="estran"] :is([role="meter"], progress, input[type="range"]) { accent-color: var(--kq-accent); }
+[data-kq-skin="estran"] [role="meter"] { font-variant-numeric: tabular-nums; }
+[data-kq-skin="estran"] :where(dialog[open])::backdrop {
+  background: #061f25bf;
+  backdrop-filter: none;
+}
+[data-kq-skin="estran"] [data-management-confirmation][open] > header {
+  border: 0;
+  background: var(--kq-sea);
+  color: var(--kq-paper);
+  border-bottom: 3px double var(--kq-tin);
+}
+[data-kq-skin="estran"] [data-management-confirmation] [data-management-confirmation-cost] {
+  border-inline-start: 4px solid var(--kq-brass);
+  padding-inline-start: .55rem;
+}
+[data-kq-skin="estran"] [data-management-confirmation] [data-management-confirmation-cost] strong {
+  font-size: 1.3rem;
+}
+[data-kq-skin="estran"] :is([data-management-confirmation-error], [data-placard-stage] p[role="alert"]):not(:empty) {
+  padding: .5em .75em;
+  border-inline-start: .25em solid #973923;
+  color: #752c1e;
+  background-color: #ffead0;
+}
+[data-kq-skin="estran"] :is(button, a, summary):focus-visible {
+  outline: 3px solid #096164;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px #fff3d4;
+}
+[data-kq-skin="estran"] :where(button, summary, a):is([aria-busy="true"]) { cursor: progress; }
+[data-kq-skin="estran"] :where(button, summary, a)[aria-disabled="true"] { cursor: not-allowed; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-kq-skin="estran"] :is([data-placard-stage] nav, [data-warehouse-context-navigation], [data-village-prototype] > header, [data-kq-building-tutorial], dialog)
+    :where(button, summary, a[href]):not([draggable="true"], [aria-grabbed]) {
+    transition: translate 90ms var(--game-ease-out);
+  }
+  [data-kq-skin="estran"] :is([data-placard-stage] nav, [data-warehouse-context-navigation], [data-village-prototype] > header, [data-kq-building-tutorial], dialog footer)
+    :is(button, summary, a[href]):not(:disabled, [aria-disabled="true"]):active {
+    translate: 0 2px;
+  }
+  [data-kq-skin="estran"] :is([data-management-confirmation][open], [data-management-confirmation-error]) {
+    animation: kq-estran-unfold 180ms var(--game-ease-out);
+  }
+  @keyframes kq-estran-unfold {
+    from { opacity: .5; translate: 0 5px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
+
+/* Comptoirs du Quartier : registre, laiton brossé et émail.
+   The scope excludes merchant links and doesn't flatten chart controls. */
+[data-kq-skin="estran"] :is(#placard-content [data-kq-section-header], #placard-content [data-treasury-bank], #placard-content [data-kq-invoices], #placard-content [data-sylvain-target="bank"])
+  :where(button:not([data-bank-credit-chart] *, [data-bank-schedule] *), [data-kq-section-header] > a[href]),
+[data-kq-skin="estran"] :is([data-bank-cancel], [data-bank-confirm]) {
+  --kq-finance-face: #fff2d6;
+  --kq-finance-rim: #335450;
+  --kq-finance-edge: #8e7753;
+  color: #122f2c;
+  border: 1px solid var(--kq-finance-rim);
+  border-image: none;
+  border-radius: 5px 9px 5px 9px;
+  min-height: 44px;
+  background: var(--kq-finance-face);
+  box-shadow: inset 0 0 0 2px #fff9e385, inset 0 -3px var(--kq-finance-edge);
+  text-transform: none;
+  touch-action: manipulation;
+  transition: translate var(--game-press-duration) var(--game-ease-out), box-shadow var(--game-press-duration);
+}
+[data-kq-skin="estran"] #placard-content :is([data-kq-finance-primary], [data-bank-confirm], [data-kq-invoices] [data-management-confirm]):enabled,
+[data-kq-skin="estran"] #placard-content :is([data-treasury-bank], [data-kq-invoices]) button[aria-pressed="true"]:enabled {
+  --kq-finance-face: #edb641;
+  --kq-finance-edge: #966125;
+  font-weight: 850;
+}
+[data-kq-skin="estran"] #placard-content :is([data-treasury-bank], [data-kq-invoices], [data-sylvain-target="bank"]) button:disabled,
+[data-kq-skin="estran"] :is([data-bank-confirm], [data-bank-cancel]):disabled {
+  --kq-finance-face: #dfd9c7;
+  --kq-finance-edge: #b7ad95;
+  --kq-finance-rim: #76766a;
+  color: #4a544e;
+  opacity: 1;
+  cursor: not-allowed;
+}
+[data-kq-skin="estran"] :is(#placard-content [data-kq-section-header], #placard-content [data-treasury-bank], #placard-content [data-kq-invoices], #placard-content [data-sylvain-target="bank"])
+ :is(button:enabled, [data-kq-section-header] > a[href]):active,
+[data-kq-skin="estran"] :is([data-bank-cancel], [data-bank-confirm]):enabled:active {
+  translate: 0 1px;
+  box-shadow: inset 0 2px var(--kq-finance-edge);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-kq-skin="estran"] :is(#placard-content [data-kq-section-header], #placard-content [data-treasury-bank], #placard-content [data-kq-invoices], #placard-content [data-sylvain-target="bank"]) :is(button, a),
+  [data-kq-skin="estran"] :is([data-bank-cancel], [data-bank-confirm]) { transition: none; translate: none; }
+}
+
+[data-kq-skin="estran"] :is(button,summary,a[href])[data-kq-press] {
+  filter:brightness(.86) saturate(1.15);
+  transition-duration:0s;
+}

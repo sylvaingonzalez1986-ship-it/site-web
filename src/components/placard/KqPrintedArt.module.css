@@ -6,3 +6,7 @@
 .cardFan > img:first-child { transform: translateX(-24%) rotate(-14deg); }
 .cardFan > img:nth-child(2) { transform: translateX(24%) rotate(14deg); }
 @media (prefers-reduced-motion: reduce) { .art { animation: none; } }
+.art.engraving { aspect-ratio: 1; }
+.art.engraving > svg { display: block; width: 100%; height: auto; --kq-menu-art-size: 100%; }
+
+.hempPrint > svg { width:100%; height:auto; display:block; }

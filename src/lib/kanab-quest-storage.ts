@@ -104,7 +104,7 @@ export function isKqStorageCapacity(value: unknown): value is KqStorageCapacity 
  * including lots that initially fit completely inside their containers. */
 export function planKqStorageAllocation(input: {
   totalUnits: number; ownedContainers: Readonly<Record<string, number>>; reservedAllocations?: readonly KqStorageAllocation[];
-  preferredMethodCode?: KqStorageMethodCode; overflowDeadlineAt?: string | null; nowMs: number;
+  freeUnits?: number; preferredMethodCode?: KqStorageMethodCode; overflowDeadlineAt?: string | null; nowMs: number;
 }): KqStorageCapacity {
   if (!Number.isSafeInteger(input.totalUnits) || input.totalUnits < 0 || !Number.isSafeInteger(input.nowMs)
     || (input.preferredMethodCode !== undefined && !getKqStorageMethod(input.preferredMethodCode))) throw new Error("Allocation de stockage invalide.");
@@ -112,6 +112,9 @@ export function planKqStorageAllocation(input: {
   const methods = [...KQ_STORAGE_METHODS].sort((a, b) => Number(b.code === input.preferredMethodCode) - Number(a.code === input.preferredMethodCode) || a.aromaRate - b.aromaRate || a.code.localeCompare(b.code));
   const allocations: KqStorageAllocation[] = [];
   let remaining = input.totalUnits;
+  // Packed stock also occupies floor space. Never count the same space twice.
+  let budget = input.freeUnits ?? Number.MAX_SAFE_INTEGER;
+  if (!Number.isSafeInteger(budget) || budget < 0) throw new Error("Capacité libre invalide.");
   const reserve = (container: KqStorageContainerInventory, quantity: number) => {
     if (quantity <= 0 || remaining <= 0) return;
     const storedUnits = Math.min(remaining, quantity * container.capacityUnits);
@@ -119,17 +122,22 @@ export function planKqStorageAllocation(input: {
     if (previous) { previous.quantity += quantity; previous.storedUnits += storedUnits; }
     else allocations.push({ containerCode: container.code, quantity, storedUnits });
     container.freeQuantity -= quantity;
+    budget -= quantity * container.capacityUnits;
     remaining -= storedUnits;
   };
   for (const method of methods) {
     const containers = inventory.filter(item => item.methodCode === method.code).sort((a, b) => b.capacityUnits - a.capacityUnits || a.code.localeCompare(b.code));
     while (remaining > 0) {
-      const fitting = containers.filter(item => item.freeQuantity > 0 && item.capacityUnits >= remaining).sort((a, b) => a.capacityUnits - b.capacityUnits)[0];
-      if (fitting) reserve(fitting, 1);
+      const available = containers.filter(item => item.freeQuantity > 0 && item.capacityUnits <= budget);
+      const fitting = available.filter(item => item.capacityUnits >= remaining).sort((a, b) => a.capacityUnits - b.capacityUnits)[0];
+      const jars = fitting?.code === "CURTEC-60L" && remaining <= 1000
+        ? available.find(item => item.code === "GLASS-1L" && item.freeQuantity >= 2) : undefined;
+      if (jars) reserve(jars, 2);
+      else if (fitting) reserve(fitting, 1);
       else {
-        const largest = containers.find(item => item.freeQuantity > 0);
+        const largest = available[0];
         if (!largest) break;
-        reserve(largest, Math.min(largest.freeQuantity, Math.floor(remaining / largest.capacityUnits)));
+        reserve(largest, Math.min(largest.freeQuantity, Math.floor(remaining / largest.capacityUnits), Math.floor(budget / largest.capacityUnits)));
       }
     }
   }

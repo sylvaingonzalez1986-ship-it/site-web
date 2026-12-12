@@ -15,6 +15,7 @@ import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import { KqBuddieVarietyPopover } from "./KqBuddieVarietyPopover";
 import { formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqDiceWaiting, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
 import { KqPrintedArt } from "./KqPrintedArt";
+import { KqEmblem } from "./KqEmblem";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { useWarehouseCareOrders } from "./useWarehouseCareOrders";
 import styles from "./KqCultureOverview.module.css";
@@ -335,7 +336,7 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
         const tile = <>
           <span className={styles.portrait} aria-hidden="true">
             {buddie ? <BuddieCard {...buddie} imageUrl={artwork[buddie.code]?.imageUrl} sizes="(max-width: 650px) 52px, 72px" />
-              : <Leaf size={32} />}
+              : <KqEmblem kind="livingBed" />}
           </span>
           <span className={styles.identity}>
             <span className={styles.zone}><MapPin size={14} aria-hidden="true" /><span>{zoneLabel}{zone ? ` · ${surface.format(zone.width * zone.height)} m²` : ""}</span></span>

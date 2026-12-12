@@ -1,7 +1,8 @@
+import { parseInvoiceCommand } from "./kanab-quest-invoice-confirmation";
 import { parseKqBankCommand } from "./kanab-quest-bank";
 import { getKqStaffReconnectHref } from "./kanab-quest-staff-reauth";
 
-export type KqFinanceScope = "bank" | "crypto" | "stocks";
+export type KqFinanceScope = "bank" | "crypto" | "stocks" | "invoices";
 export type KqFinanceRecovery = { version: 1; ownerId: string; scope: KqFinanceScope; sentAt: string; summary: string; command: Record<string, unknown> };
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -16,6 +17,11 @@ export function readFinanceRecovery(store: Store, ownerId: string, scope: KqFina
     const value = JSON.parse(text) as KqFinanceRecovery;
     if (!value || value.version !== 1 || value.ownerId !== ownerId || value.scope !== scope || typeof value.sentAt !== "string" || !Number.isFinite(Date.parse(value.sentAt))
       || typeof value.summary !== "string" || !value.summary.trim() || value.summary.length > 2000 || !value.command || typeof value.command !== "object") throw new Error();
+    if (scope === "invoices") {
+      const command = parseInvoiceCommand(value.command);
+      if (!command) throw new Error();
+      return { ...value, command };
+    }
     if (scope === "bank") {
       const command = parseKqBankCommand(value.command);
       if (!command) throw new Error();
@@ -51,7 +57,9 @@ export async function readFinanceResponse(request: typeof fetch, scope: KqFinanc
   try {
     return await Promise.race([interrupted, (async () => {
       if (signal.aborted) throw new Error("La confirmation reste à vérifier.");
-      const response = await request(`/api/arena/placard/${scope}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command), signal: controller.signal });
+      const energy = scope === "invoices" && !!command && typeof command === "object" && "action" in command && command.action === "pay-energy";
+      const endpoint = scope === "invoices" ? energy ? "energy" : "commerce" : scope;
+      const response = await request(`/api/arena/placard/${endpoint}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command), signal: controller.signal });
       if (response.status === 401) return { response, body: null };
       const body: unknown = await response.json();
       return { response, body };

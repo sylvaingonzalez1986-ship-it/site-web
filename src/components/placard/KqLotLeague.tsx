@@ -9,11 +9,14 @@ export type { LotLeagueBoard } from "@/lib/kq-lot-league-board";
 const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 const number = new Intl.NumberFormat("fr-FR");
 
-function LotReport({ row, closed }: { row: LotLeagueRow; closed: boolean }) {
+const evening = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+const eveningLabel = (day: string) => evening.format(new Date(day + "T12:00:00Z")) + " à 21 h (Paris)";
+function LotReport({ row }: { row: LotLeagueRow }) {
   const total = row.played + row.pending;
   const last = row.lastResult;
   return <li className={styles.lot} data-league-own-lot={row.lot}>
     <div className={styles.lotTitle}><strong>{row.variety}</strong><small>Lot {row.lot.toUpperCase()}</small></div>
+    {row.closedDay && <p className={styles.note}>Tirage du {eveningLabel(row.closedDay)} · {row.pending ? "calcul en cours" : total ? "terminé" : "clos sans adversaire"}</p>}
     <dl className={styles.stats}>
       <div><dt>Joués</dt><dd>{number.format(row.played)}</dd></div>
       <div><dt>Victoires</dt><dd>{number.format(row.wins)}</dd></div>
@@ -21,8 +24,8 @@ function LotReport({ row, closed }: { row: LotLeagueRow; closed: boolean }) {
     </dl>
     {total > 0 ? <progress className={styles.progress} value={row.played} max={total}
       aria-label={`Duels calculés pour le lot ${row.lot.toUpperCase()}`} /> :
-      <p className={styles.note}>{closed ? "Aucun duel joué pour ce lot." : "En attente d’un lot prêt d’un autre joueur."}</p>}
-    {last && <p className={styles.last} data-result={last.outcome}><strong>Dernier duel : {last.outcome === "win" ? "victoire" : "défaite"}</strong>
+      <p className={styles.note}>{row.closedDay ? "Ce lot ne sera pas rejoué. Prépare un autre lot pour une prochaine soirée." : "Aucun duel enregistré. Date du tirage indisponible."}</p>}
+    {last && <p className={styles.last} data-result={last.outcome}><strong>Dernier résultat enregistré : {last.outcome === "win" ? "victoire" : "défaite"}</strong>
       <time dateTime={last.at}> · {date.format(new Date(last.at))} (Paris)</time></p>}
   </li>;
 }
@@ -41,9 +44,13 @@ export function KqLotLeagueBoard({ board }: { board: LotLeagueBoard }) {
       {board.pending > 0 ? ` ${number.format(board.pending)} duel${board.pending === 1 ? "" : "s"} à calculer dans la ligue.` : ""}</p>
     <section aria-labelledby={labelId}>
       <h3 id={labelId}>Mes lots</h3>
+      {board.upcoming?.map(({ day, due, variety, lot }, i) => <p key={lot + i} className={styles.note}>
+        <strong>{variety} · {lot.toUpperCase()}</strong> · {due ? "Admission à confirmer · tirage du" : "Tirage prévu le"} {eveningLabel(day)}.
+        {due ? " Actualise pour vérifier la participation." : " Aucun adversaire garanti."}
+      </p>)}
       {personalRank !== null && <p className={styles.note}>Meilleure place {provisional ? "provisoire " : ""}de tes lots : <strong>#{personalRank}</strong>.</p>}
-      {personal.length > 0 ? <ul className={styles.owned}>{personal.map((row, i) => <LotReport key={`${row.lot}:${i}`} row={row} closed={board.status === "closed"} />)}</ul> :
-        <p className={styles.note}>Aucun de tes lots n’est inscrit dans cette saison. L’inscription est automatique après l’affinage et le trim.</p>}
+      {personal.length > 0 ? <ul className={styles.owned}>{personal.map((row, i) => <LotReport key={`${row.lot}:${i}`} row={row} />)}</ul> :
+        !board.upcoming?.length && <p className={styles.note}>Aucun de tes lots inscrit dans cette saison.</p>}
     </section>
     <section aria-label={provisional ? "Classement provisoire" : "Classement"}>
       <h3>{provisional ? "Classement provisoire" : "Classement"}</h3>
@@ -82,14 +89,14 @@ export function KqLotLeague() {
     return () => controller.abort();
   }, [season, refresh]);
   useEffect(() => {
-    if (!board || (board.status !== "active" && !board.pending)) return;
+    if (!board || (board.status !== "active" && !board.pending && !board.upcoming?.length)) return;
     const timer = setInterval(() => { if (!document.hidden) setRefresh(x => x + 1); }, 60_000);
     return () => clearInterval(timer);
   }, [board]);
   if (current?.kind === "hidden" || !result) return null;
   return <section className={styles.panel} aria-labelledby={titleId} data-game-lot-league>
     <KqChapterHeading title="Ligue des lots" titleId={titleId} compact>
-      <p>Chaque lot prêt rencontre une fois les lots des autres joueurs. Les résultats se calculent automatiquement, sans utiliser ton stock.</p>
+      <p>Après affinage et trim, chaque lot admissible rencontre les lots des autres joueurs de sa saison au premier tirage de 21 h (Paris) suivant. Une seule soirée, sans reconduction. Classement de Ligue uniquement : ni stock consommé ni mission de duels.</p>
     </KqChapterHeading>
     {(board || choices.length > 0) && <div className={styles.controls}>
       <label>Saison <select value={season} onChange={event => setSeason(event.target.value)}>

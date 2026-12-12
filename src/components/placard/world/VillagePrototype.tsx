@@ -14,7 +14,7 @@ import type { VillageBuildingKind } from "./village-buildings";
 import { HEMP_FARM, HEMP_FARM_ID, VILLAGE_PLACES, type VillagePlaceId } from "./village-layout";
 import { KqMailbox } from "../KqMailbox";
 import { KqPlacardNavigation, type PlacardNavKey } from "../KqPlacardNavigation";
-import { KqPrintedArt } from "../KqPrintedArt";
+import { KqEmblem } from "../KqEmblem";
 import type { VillageCameraRequest } from "./VillageCanvas";
 import { VillageActivities } from "./VillageActivities";
 import { useVillageActivity, useVillageMotionPreference, villageBuildingStatus } from "./useVillageActivity";
@@ -199,9 +199,9 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
       <h1 className={styles.srOnly} hidden={activityOpen}>Mon quartier</h1>
       <nav className={styles.headerActions} aria-label="Commandes du quartier">
         <KqPlacardNavigation active={activeNav} locationLabel={locationLabel} onNavigate={navigate} onHighlight={highlight} onOpenWorkshop={() => openDestination("/arene/placard?view=workshop&section=processing")} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
-          activityOpen && !showActivityReturn ? null : onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqPrintedArt kind="quarter" variant="menu" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
-            <KqPrintedArt kind={activityOpen ? "quarter" : "game-summary"} variant="menu" /><span>{activityOpen ? "Quartier" : onObjectiveHost ? "Objectif" : "Ma partie"}</span>
-          </button></> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqPrintedArt kind="quarter" variant="menu" /><span>Retour au jeu</span></Link>
+          activityOpen && !showActivityReturn ? null : onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqEmblem kind="hub" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
+            <KqEmblem kind={activityOpen ? "hub" : "missions"} /><span>{activityOpen ? "Quartier" : onObjectiveHost ? "Objectif" : "Ma partie"}</span>
+          </button></> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqEmblem kind="hub" /><span>Retour au jeu</span></Link>
         } />
       </nav>
       <div className={styles.gameSummary} data-village-activity-state={status} hidden={activityOpen}>
@@ -241,6 +241,8 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
         </SceneBoundary>}
       {!unavailable && (!ready || awaitingCalendar) ? <div className={styles.loading} role="status">Chargement du village…</div> : null}
       <nav className={unavailable ? styles.destinations : styles.labels} data-hide-labels={!unavailable && labelsHidden || undefined} hidden={unavailable && !!selectedPlace} aria-label="Les bâtiments du village">
+        {unavailable && !isNight && <button className={styles.control} type="button" data-npc-access="loic"
+          aria-label="Ouvrir le tutoriel avec Loïc" aria-haspopup="dialog" onClick={openGuide}>Loïc · Tutoriel</button>}
         {DESTINATIONS.map(place => {
           const Icon = ICONS[place.id];
           const support = place.id === HEMP_FARM_ID;
@@ -275,7 +277,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
           aria-haspopup="dialog" onClick={openGuide}>Loïc · Tutoriel</button>
       </div>}
 
-      {!unavailable ? <fieldset className={styles.cameraControls} aria-label="Caméra du village" onBlur={event => {
+      {!unavailable && !selectedPlace && !activityOpen ? <fieldset data-map-camera className={styles.cameraControls} aria-label="Caméra du village" onBlur={event => {
         if (orientationOpen && !event.currentTarget.contains(event.relatedTarget)) setOrientationOpen(false);
       }} onKeyDown={event => {
         if (event.key === "Escape" && orientationOpen && orientationTrigger.current?.offsetWidth) {

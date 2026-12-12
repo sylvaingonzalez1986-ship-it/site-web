@@ -1,0 +1,10 @@
+# Vérifications avant un déploiement Kanab Quest
+
+Périmètre : jeu uniquement, à partir de la refonte privée Ardoise et estran R3. Le site marchand, les accès, les sauvegardes réelles et la maintenance publique ne changent pas pendant la recette.
+
+1. Rejouer l’installation sur une copie de préproduction, d’abord contre la version en place, puis avec les migrations proposées. Noter le SHA et vérifier la compatibilité serveur/travail en file, en particulier la Ligue (duels en attente et nouveaux), le transfert Séchoir → Stockage (lots déjà réservés) et le rattrapage des incidents.
+2. Sur un environnement PostgreSQL natif isolé, rejouer les doubles confirmations sur deux connexions et le retour après erreur au milieu d’un lot. Reproduire les cas fictifs restaurés décalés. Ne réécrire aucune sauvegarde de joueur pour corriger une anomalie historique en masse.
+3. Vérifier le départ vierge et les soins avec la recette humaine, ainsi que l’iPhone dans les deux orientations du paysage et un Android. Faire une vérification navigateur de la boutique hors jeu sans commande ni changement de données.
+4. Si Sylvain valide explicitement le déploiement, figer le lot et l’ordre des migrations et conserver la maintenance pour l’essai administrateur. Ne rouvrir le jeu qu’après décision distincte et vérification de l’URL d’entrée déconnectée. Les premiers tests d’inscription ne doivent pas envoyer de messages à de vrais joueurs.
+
+Retour arrière : sauvegarder la version applicative, le registre des migrations et les fonctions avant toute publication. La branche locale n’exige aucun retour arrière sur le site en ligne. Après un éventuel déploiement autorisé, rétablir d’abord l’application précédente et garder la maintenance pendant l’évaluation du SQL ; ne pas effacer de lignes, ne pas réattribuer les verdicts ni tenter de réinitialiser une saison. Valider sur copie un correctif de compatibilité avant tout rollback de fonctions ou de structure. Préserver les écritures légitimes intervenues depuis la publication.

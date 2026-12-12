@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import Link from "@/components/navigation/NavigationLink";
+import { isKqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqProductionFacilities } from "@/lib/kanab-quest-staff-production";
 import { KQ_STAFF_PRODUCTION_STEPS } from "@/lib/kanab-quest-staff-weekly";
@@ -37,6 +38,8 @@ export function KqStaffProduction({ snapshot, disabled, prepare, onWeekly }: {
   const selected = options.find(zone => zone.zoneId === zoneId);
   const maxDailyCostCents = Math.round(Number(budget) * 100), cashReserveCents = Math.round(Number(reserve) * 100);
   const valid = budget.trim() !== "" && reserve.trim() !== "" && [maxDailyCostCents, cashReserveCents].every(amount => Number.isSafeInteger(amount) && amount >= 0 && amount <= 100_000_000);
+  const room = snapshot.context.productionFacility?.warehouseState;
+  const usesClimate = isKqWarehouseState(room) && room.postHarvestLayout === 1 && room.dryingClimate;
   const stats = production?.stats;
   const net = stats ? stats.salesCents - stats.vatCents - stats.costCents : 0;
   const margin = stats ? net - stats.salaryCostCents : 0;
@@ -87,6 +90,9 @@ export function KqStaffProduction({ snapshot, disabled, prepare, onWeekly }: {
           <label>Produit vendu<select value={route} onChange={event => setRoute(event.target.value as KqProductionRoute)}><option value="flower">Fleurs préparées</option><option value="dry-sift">Hash tamisé · tamis réservé</option></select></label></div>
         <div className={styles.fields}><label>Plafond de dépenses / jour (€ du jeu)<input type="number" min="0" max="1000000" step="0.01" value={budget} onChange={event => setBudget(event.target.value)} /></label><label>Trésorerie minimale (€ du jeu)<input type="number" min="0" max="1000000" step="0.01" value={reserve} onChange={event => setReserve(event.target.value)} /></label></div>
         {selected ? <><p>Cycle : {formatKqCash(selected.cycleCostCents)} de fournitures et énergie, hors salaires et transformation. Potentiel du matériel : {n(selected.harvestGrams)} g ; la récolte dépend aussi de la compétence. Bonus qualité du matériel : +{n(selected.qualityBonus ?? 0)} pts.</p>
+          <p className={styles.muted} data-staff-dryer-rule>{usesClimate
+            ? "À la récolte, le Séchoir fixe la durée et l’effet sur la qualité selon ses réglages et la charge de l’équipe. Les zones sans brassage ne retirent pas de grammes à l’équipe."
+            : "Sans climat enregistré, le séchage de l’équipe a une durée fixe."} Tant que la place manque au Séchoir, le prochain cycle attend. La paie reste due.</p>
           <div className={styles.actions}><Link className={layout.equipmentLink} href={`/arene/placard?view=workshop&catalog=equipment&zone=${encodeURIComponent(selected.zoneId)}&from=staff`} aria-disabled={disabled || undefined} onClick={event => { if (disabled) event.preventDefault(); }}>Comparer le matériel</Link></div></> : <p>Aménage une zone disponible dans l’Entrepôt pour commencer.</p>}
         {selected?.reason ? <p className={styles.callout}>{selected.reason}</p> : null}
         {route === "dry-sift" && !selected?.processingAvailable ? <p className={styles.callout}>Un tamis disponible est nécessaire pour cette filière.</p> : null}

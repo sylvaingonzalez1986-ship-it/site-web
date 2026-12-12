@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KqDryingSupport } from "./KqDryingSupport";
 import type { KqDryingLiveLoss } from "@/lib/kq-drying-live-loss";
 import { formatKqCultureRealDelay } from "./KqCultureTimeline";
 import type { KqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
@@ -16,7 +17,9 @@ export function KqActiveDryingLot({ name, zone, cycle, now, href, onOpen, locked
   const action = view?.phase === "ready" ? "Terminer le lot" : "Voir le lot";
   const support = cycle.dryingMethod ? KQ_DRYING_METHODS[cycle.dryingMethod.code].title : undefined;
   return <li className={styles.activeDryingLot} data-active-drying-lot={view?.phase ?? "unknown"}>
-    <div><strong>{name}{zone && ` · ${zone}`}</strong>
+    <div>{cycle.dryingMethod && view && view.phase !== "preparing" && <svg viewBox="-12 -27 24 33" width="46" height="62" aria-hidden="true" style={{float:"left", marginRight:8}}>
+      <KqDryingSupport method={cycle.dryingMethod.code} loaded/>
+    </svg>}<strong>{name}{zone && ` · ${zone}`}</strong>
       <small>{state}{view?.phase === "drying" && ` · ${view.percent} %`}{!!view?.remaining && ` · Encore ${formatKqCultureRealDelay(view.remaining)}`}</small>
       {view?.phase === "drying" && <>
         <progress value={view.percent} max={100} aria-label={`Séchage de ${name} : ${view.percent} %`} />

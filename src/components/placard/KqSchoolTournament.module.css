@@ -280,3 +280,14 @@
 @media (orientation:landscape) and (max-height:520px) {
   .tournament>[data-kq-chapter]{padding-block:3px;margin-block:0}.studio{margin-top:5px}.join{padding:8px;gap:6px}
 }
+
+.tournament .questionPanel .prompt { background:#103f3b; color:#fff4d8; border:2px solid #122f2c; border-bottom:4px solid #edb641; }
+.tournament .timerTrack { border:1px solid #122f2c; background:#e9dfc4; }
+.tournament .options button.option[data-tone] { background:#fff4d8; color:#122f2c; border:2px solid #122f2c; border-radius:4px 10px; box-shadow:0 3px #122f2c; }
+.tournament .options button.option[data-tone] .answerMarker { color:#07594f; }
+.tournament .options button.option[data-tone]:is(:focus-visible,[data-selected=true]) { background:#edb641; color:#122f2c; box-shadow:inset 0 0 0 2px #fff4d8,0 2px #122f2c; }
+.tournament .options button.option[data-tone][data-outcome=correct] { background:#07594f; color:#fff4d8; }
+.tournament .options button.option[data-tone][data-outcome=correct] .answerMarker { color:#fff4d8; }
+.tournament .options button.option[data-tone][data-outcome=incorrect] { background:#f7d2ab; color:#642a14; }
+.tournament .options button.option[data-tone]:active:not(:disabled) { translate:0 2px;box-shadow:none }
+@media(prefers-reduced-motion:no-preference){.tournament .options .option {transition:translate 90ms ease-out,background-color 120ms ease-out}}

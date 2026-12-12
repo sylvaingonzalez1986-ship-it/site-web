@@ -623,6 +623,7 @@ export function applyReleveCommerceRequest(current: KqReleveCommerceState, actio
     payload = { entitlementId: null, cardCount: 0, replayed: mission.claimed, reward: { kind: 'cash', amountCents: 5000 }, cashAfterCents: c.cashCents };
   } else if (url.pathname === '/api/arena/placard/energy') {
     requireValue(body.expectedCents === state.operations.trial.electricity, 'La facture a changé.'); spend(state.operations.trial.electricity); state.operations.trial.electricity = 0; kind = 'energy-paid';
+    payload = { paidCents: body.expectedCents, cashAfterCents: c.cashCents, replayed: false };
     if (state.storageClimate) payKqStorageClimateInvoices(state.storageClimate, getKqStorageClimateBilling(state.storageClimate).outstandingCents);
   } else if (url.pathname === '/api/arena/placard/social') {
     const previousCash = c.cashCents;
@@ -649,6 +650,7 @@ export function applyReleveCommerceRequest(current: KqReleveCommerceState, actio
       const amount = invoices.reduce((sum, row) => sum + row.remainingCents, 0);
       requireValue(body.expectedCents === undefined || body.expectedCents === amount, 'La facture a changé.');
       spend(amount); payInvoices(invoices, amount, state.operations.trial.clock); kind = body.action === 'pay-lab' ? 'lab-paid' : 'supplier-paid';
+      payload = { action: body.action, paidCents: amount };
     } else if (body.action === 'online') {
       const previousTtc = c.business!.vat.salesTtcCents;
       if (body.command === 'create-listing') {

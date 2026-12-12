@@ -240,3 +240,47 @@
     padding-bottom: calc(180px + env(safe-area-inset-bottom));
   }
 }
+
+/* Signwriting: a slate face and a recessed brass lip. Keep the projected button's
+   transform free for the camera and its true bounds available to placeVillageLabel. */
+.root .labels .label[data-village-building] {
+  --sign-face:#123d3b; --sign-ink:#fff5da; --sign-lip:#d5ae6a;
+  border-image:none; background:var(--sign-face); color:var(--sign-ink);
+  border:1px solid #08292a; border-radius:6px 3px 6px 3px;
+  box-shadow:inset 0 0 0 1px var(--sign-lip),0 2px 0 #092428,0 4px 5px #11282255;
+  padding:5px 10px; font-size:13px;
+  transition:background-color .15s, color .15s, box-shadow .12s;
+}
+.root .labels .label[data-village-building]::before {
+  content:""; position:absolute; width:6px; height:6px; left:calc(50% - 3px); top:-4px;
+  background:var(--sign-face); transform:rotate(45deg); pointer-events:none;
+  box-shadow:inset 1px 1px var(--sign-lip),-1px -1px #08292a;
+}
+.root .labels .label[data-village-building]:is([data-selected],[data-highlighted],:focus-visible,:active) {
+  --sign-face:#f0bb51; --sign-ink:#102c2b; --sign-lip:#fff0b5;
+}
+.root .labels .label[data-village-building]:active { box-shadow:inset 0 0 0 2px #c2892c; }
+.root .labels .label[data-village-building]:focus-visible { outline:3px solid #fff9e0; outline-offset:2px; }
+@media(hover:hover) {
+  .root .labels .label[data-village-building]:hover { --sign-face:#145b55; --sign-lip:#fff7d4; }
+  .root .labels .label[data-village-building][data-selected]:hover { --sign-face:#efbc51; }
+}
+@media (max-width:760px), (max-height:540px) {
+  .root .labels .label[data-village-building] { padding:3px 6px; font-size:12px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .root .labels .label[data-village-building] { transition:none; }
+}
+
+/* Les enseignes sont mesurées par le moteur de placement. Pas de zone de
+   frappe invisible qui masquerait l’enseigne voisine. */
+@media (pointer:coarse), (max-width:1000px) {
+  .root .labels .label[data-village-building] { min-height:36px; min-width:44px; }
+}
+@media (max-width:760px), (max-width:1000px) and (max-height:540px), (pointer:coarse) and (max-height:540px) {
+  .root[data-village-building-open] .gameSummary,
+  .root[data-village-building-open] .headerActions .contextCommand { display:none; }
+  .root[data-village-building-open] .buildingBubble:not([data-fallback]) {
+    max-height: min(74%, calc(100% - var(--hud-top) - 74px - env(safe-area-inset-bottom))) !important;
+  }
+}

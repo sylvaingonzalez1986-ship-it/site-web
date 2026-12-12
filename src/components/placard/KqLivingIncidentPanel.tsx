@@ -11,7 +11,7 @@ const trend = { new: "Nouveaux signes", worsening: "S’aggrave", stable: "Stabl
 const stage = { early: "Début", established: "Installé", advanced: "Avancé", lasting: "Dégâts persistants", controlled: "Maîtrisé" };
 const stageSteps = { early: 1, established: 2, advanced: 3, lasting: 4, controlled: 0 };
 const trendIcons = { new: Eye, worsening: ArrowUpRight, stable: Minus, improving: ArrowDownRight, controlled: Check };
-const feedback: Record<string, string> = { pending: "Effet en attente", effective: "Le soin a agi",
+const feedback: Record<KqIncidentView["recent"][number]["status"], string> = { pending: "Effet en attente", effective: "Le soin a freiné le problème",
   unmatched: "Aucune amélioration liée à ce geste", contained: "Mesure de protection enregistrée",
   cut_short: "Récolte avant l’effet : le soin n’a pas eu le temps d’agir" };
 type Observation = KqIncidentView["observations"][number];
@@ -31,6 +31,9 @@ export function KqIncidentOutcome({view}: {view:KqIncidentView}) {
       <div><dt>Dernier geste</dt><dd data-incident-latest-effect>{last?feedback[last.status]:"Aucun soin"}
         {last?.status==="pending"&&last.dueDay!==undefined&&<small>{last.dueDay>view.day?`Bilan dans ${dayLabel(last.dueDay-view.day)}`:"Bilan à actualiser"}</small>}</dd></div>
       <div><dt>Suivi actuel</dt><dd>{active?`${active} ${active===1?"signe actif":"signes actifs"}`:"Aucun signe actif"}
+       {last?.status==="effective" && (active
+         ? <small>Des signes restent actifs. Observe-les avant d’intervenir à nouveau.</small>
+         : observations.length > 0 ? <small>Le problème est maîtrisé. Surveille une éventuelle reprise.</small> : null)}
        {impact.recoverableStress>0&&<small>Stress réversible : {impact.recoverableStress} pts</small>}</dd></div>
       <div data-loss={!!losses||undefined}><dt>Pertes persistantes</dt><dd data-incident-losses={losses?true:undefined}>{losses||"Aucune perte constatée"}
        {losses&&<small>Non récupérables</small>}</dd></div>

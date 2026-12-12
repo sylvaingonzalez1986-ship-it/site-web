@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronDown, Globe2, Megaphone, Monitor, Paintbrush, PencilLine, ShoppingBag } from "lucide-react";
+import { KqCounterArt } from "./KqCounterArt";
+import { ArrowRight, ChevronDown, Globe2, Megaphone, Paintbrush, PencilLine, ShoppingBag } from "lucide-react";
 import { KQ_COMPUTER_PRICE_CENTS, type KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_ONLINE_FEE_PERCENT, KQ_ONLINE_SITE_TIERS } from "@/lib/kanab-quest-online";
@@ -98,6 +99,10 @@ export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComp
   return <section className={styles.business} aria-label="Développer ma boutique en ligne">
     <header className={styles.heading}><div><h2>{shop.name ?? "Ta première boutique"}</h2>{open ? <button type="button" className={styles.siteLink} onClick={() => develop("site")}>Site : {tier?.name ?? "niveau à confirmer"}<ArrowRight size={14} aria-hidden="true" /></button> : null}</div><div className={styles.capital}><span className={styles.badge} data-active={site.active}>{open ? site.active ? "Ouverte" : "Suspendue" : "À créer"}</span><span>Trésorerie disponible <strong>{cashKnown ? formatKqCash(data.cashCents) : "À confirmer"}</strong></span></div></header>
     {!open ? <>
+      {!data.computerOwned ? <div className={styles.notice} data-computer-counter><KqCounterArt computer/><div><p>Il te faut un ordinateur pour ouvrir ta boutique.</p>
+        <button type="button" className={styles.primary} data-commerce-computer-buy disabled={busy || !!onBuyComputer && (!cashKnown || data.cashCents < KQ_COMPUTER_PRICE_CENTS)} onClick={onBuyComputer ?? onOpenShop}>{onBuyComputer ? "Acheter l’ordinateur" : "Voir l’ordinateur"} · {formatKqCash(KQ_COMPUTER_PRICE_CENTS)}</button>
+        {onBuyComputer && cashKnown && data.cashCents < KQ_COMPUTER_PRICE_CENTS ? <p>Il te manque {formatKqCash(KQ_COMPUTER_PRICE_CENTS - data.cashCents)}.</p> : null}
+      </div></div> : null}
       <dl className={styles.metrics}><div><dt>Ouverture</dt><dd>Gratuite</dd></div><div><dt>Abonnement</dt><dd>0 €</dd></div><div><dt>Frais par vente</dt><dd>{number(KQ_ONLINE_FEE_PERCENT)} %</dd></div></dl>
       <details className={styles.explanation}><summary>Comment démarrer</summary><KqHelpDashboard>
         <KqHelpSteps art="commerce" steps={[
@@ -110,10 +115,6 @@ export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComp
           { label: "Financer la culture", value: "Ventes aux shops", art: "help-culture" },
         ]} />
       </KqHelpDashboard></details>
-      {!data.computerOwned ? <div className={styles.notice}><p><Monitor size={17} aria-hidden="true" /> Il te faut un ordinateur pour ouvrir ta boutique.</p>
-        <button type="button" className={styles.primary} data-commerce-computer-buy disabled={busy || !!onBuyComputer && (!cashKnown || data.cashCents < KQ_COMPUTER_PRICE_CENTS)} onClick={onBuyComputer ?? onOpenShop}>{onBuyComputer ? "Acheter l’ordinateur" : "Voir l’ordinateur"} · {formatKqCash(KQ_COMPUTER_PRICE_CENTS)}</button>
-        {onBuyComputer && cashKnown && data.cashCents < KQ_COMPUTER_PRICE_CENTS ? <p>Il te manque {formatKqCash(KQ_COMPUTER_PRICE_CENTS - data.cashCents)}.</p> : null}
-      </div> : null}
       {(data.computerOwned || !onBuyComputer) && <ShopIdentity name={null} canCreate={data.computerOwned} busy={busy} onAsk={onAsk} />}
       {businessDetails ? <details className={styles.rename}><summary>Calendrier et suivi du commerce</summary>{businessDetails}</details> : null}
     </> : <>

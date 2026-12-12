@@ -1,7 +1,8 @@
 "use client";
 
+import { KqEstranSeal } from "./KqEstran";
 import Image from "next/image";
-import { useEffect, useId, useRef } from "react";
+import { type CSSProperties, useEffect, useId, useRef } from "react";
 import { Gift, X } from "lucide-react";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { getKqCardArtwork } from "@/lib/kanab-quest-artwork";
@@ -35,14 +36,14 @@ export function KqSupportPackReveal({ cards, onClose, onContinue = onClose, cont
 }) {
   return <div className={styles.reveal} data-support-pack-reveal>
     <button type="button" aria-label="Fermer le pack ouvert" onClick={onClose} className={styles.close}><X /></button>
-    <header className={styles.heading}><small>Pack débloqué · {cards.length} cartes</small><h3 id={titleId}>Tes nouvelles cartes</h3></header>
-    <div className={styles.revealCards} aria-label="Les cartes de ton pack">
+    <header className={styles.heading}><KqEstranSeal mark="pack" /><small>Pack débloqué · {cards.length} carte{cards.length > 1 ? "s" : ""}</small><h3 id={titleId}>Tes nouvelles cartes</h3></header>
+    <div className={styles.revealCards} tabIndex={0} role="region" aria-label="Les cartes de ton pack">
       {cards.map((card, index) => {
         const src = getKqCardArtwork(card.code) ?? card.imageUrl;
         const definition = KQ_ACTIVE_CARDS.find(item => item.code === card.code);
         const guide = definition ? getKqCardGuide(definition) : null;
         const rarity = definition?.rarity ?? card.rarity;
-        return <article key={`${card.code}-${index}`} className={styles.revealCard} data-rarity={rarity}>
+        return <article key={`${card.code}-${index}`} className={styles.revealCard} data-rarity={rarity} style={{ "--deal-delay": Math.min(index, 5) * 46 + "ms" } as CSSProperties}>
           {src ? <div className={styles.revealArtwork}><Image src={src} alt={card.name} fill sizes="192px" className="object-cover" /></div> : null}
           <div className={styles.revealCopy}><small>{getKqCardRarityLabel(rarity)}{definition ? ` · ${definition.xpCost} XP` : ""}</small><strong>{card.name}</strong>
             {guide ? <><span>{guide.timing} · {guide.scope}</span><p>{guide.benefit}</p>{rarity === "epic" ? <b>Une épique jouée par culture.</b> : null}</> : null}

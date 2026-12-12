@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { KqPrintedArt } from "./KqPrintedArt";
+import { KqPrintedArt, KqEstranArt } from "./KqPrintedArt";
 
 describe("Atelier dans le menu du Quartier", () => {
   it("utilise le format compact des autres destinations sans changer les illustrations d’aide", () => {
@@ -13,5 +13,27 @@ describe("Atelier dans le menu du Quartier", () => {
     expect(className(menu)).not.toBe(className(help));
     expect(menu).toContain('/placard/ui/help-workshop-v1.webp');
     expect(menu).toContain('width="112"');
+  });
+});
+
+describe("Gravures de la version Estran", () => {
+  it("grave la silhouette du bac et ses racines sans changer les illustrations hors du jeu", () => {
+    for (const [kind, mark] of [["culture", "livingBed"], ["help-care", "rootCare"], ["culture-tab-care", "rootCare"]] as const) {
+      const children = createElement(KqPrintedArt, {kind});
+      const game = renderToStaticMarkup(createElement(KqEstranArt, {children}));
+      expect(game).toContain(`data-kq-emblem="${mark}"`);
+      expect(game).not.toContain("<img");
+      expect(decodeURIComponent(renderToStaticMarkup(children))).toContain("/placard/ui/");
+    }
+  });
+
+  it("dessine l’aide du jeu sans requête d’habillage ; conserve le contexte marchand par défaut", () => {
+    for (const kind of ["commerce", "warehouse", "help-accounts", "help-culture", "help-time", "help-plan", "mailbox"] as const) {
+      const children = createElement(KqPrintedArt, {kind});
+      const game = renderToStaticMarkup(createElement(KqEstranArt, {children}));
+      expect(game).toContain("data-kq-emblem");
+      expect(game).not.toContain("<img");
+      expect(decodeURIComponent(renderToStaticMarkup(children))).toContain("/placard/ui/");
+    }
   });
 });

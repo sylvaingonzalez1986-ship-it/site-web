@@ -179,3 +179,21 @@
 
 
 .center[data-embedded] { background: transparent; padding-block-start: 12px; }
+
+.center .track .trackHeading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; background:#103f3b; color:#fff4d8; padding:7px 10px; border-bottom:3px solid #edb641; }
+.moorings { display:flex; gap:5px; align-items:center; justify-content:flex-start; flex-wrap:wrap; }
+.moorings i { position:relative; width:9px; height:9px; border-radius:50%; border:1px solid #fff4d8aa; }
+.moorings i[data-state=claimed] { background:#fff4d8; }
+.moorings i[data-state=current],.moorings i[data-state=ready] { border-radius:0; transform:rotate(45deg); border:2px solid #edb641; }
+.moorings i[data-state=ready] { background:#edb641; }
+.center .track[data-ready] .trackHeading { color:#122f2c; background:#edb641; border-color:#122f2c; }
+.track[data-ready] .moorings i { border-color:#122f2c; }
+.track[data-ready] .moorings i[data-state=claimed] { background:#122f2c; }
+.track[data-ready] .moorings i[data-state=ready] { background:#fff4d8; }
+.center .track .reward { border-block:1px dashed #122f2c66; }
+.center .track[data-ready] .reward { background:#edb64126; }
+.center .receipt { border-left:5px solid #07594f; background:#e2edde; }
+@media(prefers-reduced-motion:no-preference){
+ .center .receipt { animation:receiptIn .18s ease-out; }
+}
+@keyframes receiptIn {from { opacity:.4; transform:translateY(5px); }}

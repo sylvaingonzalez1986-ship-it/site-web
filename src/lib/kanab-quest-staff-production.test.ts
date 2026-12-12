@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { KQ_STAFF_CANDIDATES } from "./kanab-quest-staff-recruitment";
 import { advanceKqStaff, applyKqStaffCommand } from "./kanab-quest-staff";
-import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot } from "./kanab-quest-warehouse";
+import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot, isKqWarehouseState } from "./kanab-quest-warehouse";
 import { initializeKqWarehouseCondition } from "./kanab-quest-warehouse-condition";
 import { advanceKqStaffProduction, configureKqStaffProduction, getKqProductionCashDelta, getKqProductionFacilities, isKqStaffProductionState, KQ_PRODUCTION_HOUR_MS } from "./kanab-quest-staff-production";
 import type { KqProductionLot, KqProductionStep } from "./kanab-quest-staff-production-types";
-import type { KqStaffEffect, KqStaffRawSnapshot, KqStaffState, KqStaffTask } from "./kanab-quest-staff-types";
+import type { KqStaffCommand, KqStaffEffect, KqStaffRawSnapshot, KqStaffState, KqStaffTask } from "./kanab-quest-staff-types";
+import { projectKqDryerAir } from "./kq-dryer-airflow";
+import { getKqDryerExposureSpoilage } from "./kq-drying-live-loss";
 
 const START = Date.parse("2026-11-02T08:00:00Z");
 const hour = (value: number) => new Date(START + value * KQ_PRODUCTION_HOUR_MS).toISOString();
@@ -467,4 +469,106 @@ it("does not accelerate the frozen staff deadline twice", () => {
   expect(lot.stage).toBe("drying");
   advance(raw, (Date.parse(lot.readyAt) - START) / KQ_PRODUCTION_HOUR_MS);
   expect(lot.stage).toBe("trim");
+});
+
+describe("Séchoir · témoin de trésorerie et de masse (kq-eco-01/02)", () => {
+  function equipped(version: 3 | 5, fanX = 0, airflow = true) {
+    const raw = fixture(5);
+    const facility = raw.context.productionFacility!;
+    const original = facility.warehouseState;
+    if (!isKqWarehouseState(original)) throw new Error("Entrepôt témoin invalide");
+    const room = getKqWarehouseQuote({
+      ...original, postHarvestLayout: 1, dryingApplianceLayout: 1,
+      dryingClimate: { heat: false, airflow, temperatureC: 18, exhaust: false, dehumidify: false },
+      serviceZones: [...original.serviceZones!, { id: "KQ-DRY-FAN", name: "Essai", kind: "drying",
+        deviceCode: "KQ-DRY-FAN", x: fanX, y: 8, width: 1, height: 1 }],
+    }).nextState;
+    // Restore the historical absence of a target without changing the room or defaults.
+    if (version === 3) delete room.dryingClimate!.temperatureC;
+    expect(isKqWarehouseState(room)).toBe(true);
+    facility.warehouseState = room;
+    configureKqStaffProduction(raw.state, raw, { action: "set-production-rules", enabled: true, zoneId: "starter",
+      route: "flower", maxDailyCostCents: 100_000, cashReserveCents: 0, expectedRevision: 1 });
+    return { raw, room };
+  }
+
+  it.each([
+    { version: 3, at30: [4, 3500, 2625, 968947], at90: [13, 10500, 9625, 1120734] },
+    { version: 5, at30: [2, 1750, 875, 786066], at90: [5, 3500, 2625, 389207] },
+  ] as const)("V$version · cash after actual payroll, not imputed wages", ({ version, at30, at90 }) => {
+    const { raw } = equipped(version);
+    raw.context.weeklyPlanVersion = 1;
+    const opening = raw.cashCents;
+    let paid = 0;
+    function apply(command?: KqStaffCommand) {
+      const result = command ? applyKqStaffCommand(raw, command, command.action + raw.serverNow) : advanceKqStaff(raw);
+      raw.state = result.state;
+      raw.cashCents += getKqProductionCashDelta(result.effects) - result.debitCents;
+      if (command?.action === "payroll") paid += result.debitCents;
+    }
+    apply({ action: "set-weekly-plan", employeeId: "worker", enabled: true, expectedWeeklyCostCents: 0,
+      days: Array.from({ length: 5 }, () => [{ kind: "production" as const, productionStep: "auto" as const, hours: 7 }]) });
+    for (let day = 1; day <= 90; day++) {
+      raw.serverNow = hour(day * 24);
+      apply();
+      const due = raw.state.payroll.reduce((sum, row) => sum + row.totalCents - row.paidCents, 0);
+      if (due) apply({ action: "payroll", expectedCents: due });
+      const stats = raw.state.production!.stats;
+      expect(raw.cashCents).toBe(opening + stats.salesCents - stats.vatCents - stats.costCents - paid);
+      if (day === 30 || day === 90) {
+        expect(paid).toBe(274365 * day / 30);
+        expect([stats.cycles, stats.harvestedGrams, stats.soldEquivalentGrams, raw.cashCents]).toEqual(day === 30 ? at30 : at90);
+      }
+    }
+  });
+
+  it("V5 · a ready lot funds a blocked launch without a gift, credit or duplicate sale", () => {
+    const { raw } = equipped(5);
+    raw.cashCents = 0;
+    stock(raw, 500);
+    shift(raw, 0, 1, "culture");
+    shift(raw, 1, 2, "sell");
+    shift(raw, 3, 1, "culture");
+    expect(advance(raw, 1)).toEqual([]);
+    expect(raw.state.production!.stats.cycles).toBe(0);
+    advance(raw, 3);
+    const cash = raw.cashCents;
+    const cycle = raw.state.production!.facility!.cycleCostCents;
+    expect(cash).toBeGreaterThan(cycle);
+    advance(raw, 4);
+    expect(raw.state.production!.stats).toMatchObject({ soldEquivalentGrams: 500, cycles: 1 });
+    expect(raw.cashCents).toBe(cash - cycle);
+    expect(advance(raw, 4)).toEqual([]);
+  });
+
+  it.each([
+    { version: 3, fanX: 0, airflow: true, correct: false, minutes: 360, loss: 0 },
+    { version: 5, fanX: 0, airflow: true, correct: false, minutes: 3840, loss: 0 },
+    { version: 5, fanX: 8, airflow: true, correct: false, minutes: 3840, loss: 133 },
+    { version: 5, fanX: 0, airflow: false, correct: false, minutes: 4200, loss: 133 },
+    { version: 5, fanX: 8, airflow: true, correct: true, minutes: 3840, loss: 66.5 },
+  ] as const)("V$version · fan $fanX, airflow $airflow, correction $correct", ({ version, fanX, airflow, correct, minutes, loss }) => {
+    const { raw, room } = equipped(version, fanX, airflow);
+    weeks(raw, 1, "culture");
+    advance(raw, 101);
+    const lot = raw.state.production!.lots[0];
+    expect(lot).toMatchObject({ stage: "drying", grams: 875, dryingClimate: { version, baseMinutes: minutes, airflow } });
+    const frozen = structuredClone(lot);
+    const end = (Date.parse(lot.readyAt) - START) / KQ_PRODUCTION_HOUR_MS;
+    const halfway = (101 + end) / 2;
+    advance(raw, halfway);
+    // Compare the manual projection at the same gross mass, with two equal exposure windows.
+    const first = projectKqDryerAir(room, "net-dry-trim", lot.grams)!;
+    const secondRoom = correct ? equipped(5).room : room;
+    const second = projectKqDryerAir(secondRoom, "net-dry-trim", lot.grams)!;
+    const exposure = (first.spoilagePermille + second.spoilagePermille) * 500_000;
+    expect(getKqDryerExposureSpoilage(lot.grams, exposure).spoiledGrams).toBe(loss);
+    // Inject a later snapshot, not an edit to a locked room. Never rewrite a lot in flight.
+    raw.context.productionFacility!.warehouseState = version === 3 ? equipped(5).room : secondRoom;
+    advance(raw, end - 0.01);
+    expect(raw.state.production!.lots[0]).toEqual(frozen);
+    advance(raw, end);
+    expect(raw.state.production!.lots[0]).toMatchObject({ stage: "trim", grams: 875 });
+    expect(isKqStaffProductionState(raw.state.production)).toBe(true);
+  });
 });

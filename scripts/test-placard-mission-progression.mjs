@@ -130,6 +130,16 @@ try {
   const catalog = (await db.query("SELECT * FROM kq_mission_definitions() ORDER BY code")).rows;
   equal(catalog, KQ_MISSION_DEFINITIONS.map(({ code, track, step, metric, target, reward }) => ({ code, track, step, metric, target, reward }))
     .sort((a, b) => a.code.localeCompare(b.code)), "All 72 display objectives match authoritative SQL metrics and rewards");
+  await db.exec(await sql("20261212094100_kq_mission_jury_score.sql"));
+  equal((await db.query("SELECT id,user_id,mission_code,reward,result,claimed_at FROM kq_mission_reward_receipts ORDER BY id")).rows, receiptBefore, "Individual score priority preserves acquired rewards");
+  const scoreOwner = await owner(), scored = await flower(scoreOwner, "HH2026-025", 7);
+  const individual = {scoreTenths:79,units:1000,judgedAt:"2026-01-05T12:00:00Z"};
+  await db.query("INSERT INTO kq_storage_lots(flower_id,user_id,state) VALUES($1,$2,$3)", [scored,scoreOwner,{readyAt:"2026-01-01T10:00:00Z",baseline:{juryScore:8},individualJury:individual}]);
+  const scoreCount = () => scalar("SELECT (kq_mission_metrics($1)->>'quality_cured_lots')::int",[scoreOwner]);
+  equal(await scoreCount(), 0, "Individual 7.9 overrides harvest estimate 8 before commerce");
+  equal((await mission(scoreOwner,"jury-one")).progress, 0, "Individual verdict cannot progress a duel objective");
+  await db.query("INSERT INTO kq_market_lots(flower_id,owner_id,jury_score) VALUES($1,$2,8.1)", [scored,scoreOwner]);
+  equal(await scoreCount(), 1, "Market verdict has priority over the individual score");
   const expectedOldXp = KQ_MISSION_DEFINITIONS.filter(item => oldCodes.includes(item.code)).reduce((sum, item) => sum + item.step * 50, 0);
   equal((await state(legacy)).progression.totalXp, expectedOldXp, "Nine historical mission receipts receive their fixed XP once");
   for (const code of oldCodes) {

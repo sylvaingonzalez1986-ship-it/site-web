@@ -22,6 +22,13 @@ describe("commerce endpoint boundaries", () => {
     mocks.action.mockResolvedValue({ action: "create-listing", cashAfterCents: 9000 });
   });
 
+  it("refuses a restored payment bound to a different account", async () => {
+    const response = await POST(request({ action: "pay-all-invoices", expectedCents: 8500, requestKey: "11111111-1111-4111-8111-111111111111", expectedOwnerId: "22222222-2222-4222-8222-222222222222" }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "finance_owner_changed" });
+    expect(mocks.action).not.toHaveBeenCalled();
+  });
+
   it("uses only the authenticated owner for a listing command", async () => {
     const response = await POST(request({ ...command, userId: "other-player" }));
     expect(response.status).toBe(200);

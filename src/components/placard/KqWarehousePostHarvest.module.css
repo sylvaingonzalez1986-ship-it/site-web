@@ -473,3 +473,18 @@ button.storageCompactRow:focus-visible { outline: 2px solid #08786b; outline-off
   .dryerRoomForecast .humidityPlot { grid-row: span 2; margin: 0; }
   .dryerRoomForecast p { align-self: end; }
 }
+
+.dryerScene .dryerViewport {background:radial-gradient(ellipse at center,#fbf6df,transparent 71%)}
+.dryerScene:has([data-storage-plan]) {background-color:#e4cfaa}
+.dryerScene .dryerPlan h4 {margin:0;font:800 1.3rem/1.1 var(--font-display),sans-serif}
+.dryerScene .dryerDrawing {isolation:isolate}
+.dryerScene .dryerObjectHandle {border-image:none; background:none; box-shadow:none}
+.dryerScene .dryerObjectHandle:focus-visible {outline:2px solid #07594f;outline-offset:3px}
+@media (prefers-reduced-motion:no-preference) {
+  .dryerPlan[data-motion-enabled] .dryerBrassageMark,
+  .dryerPlan[data-motion-enabled] .dryerExtractionMark {stroke-dasharray:3 2; animation:flow 1.65s linear infinite}
+}
+@keyframes flow { to { stroke-dashoffset:-10 } }
+@media (orientation:landscape) and (max-height:480px) {
+  .dryerScene .dryerViewport {width:min(100%,93svh)}
+}

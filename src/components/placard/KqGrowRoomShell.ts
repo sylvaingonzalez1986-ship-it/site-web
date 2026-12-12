@@ -4,8 +4,8 @@ import { RoomBatch, type Metal, type Point3, type RoomResources } from "./KqGrow
 import { getGrowRoomShellRegistration, type ShellLandmark } from "./KqGrowRoomShellRegistration";
 
 const PAINT = {
-  resin: "#b6c2c6", panels: "#e1ded0", seam: "#969e99", gasket: "#344749",
-  turquoise: "#087d82", bracket: "#188d91", bright: "#bfd0ca", metal: "#899a99", black: "#354345",
+  resin: "#a4b9b3", panels: "#f2dbac", seam: "#969e99", gasket: "#344749",
+  turquoise: "#085c58", bracket: "#be8532", bright: "#bfd0ca", metal: "#899a99", black: "#354345",
   yellow: "#eca92e",
 };
 type Side = "north" | "south" | "west" | "east";
@@ -123,7 +123,7 @@ function walls(a: RoomBatch, s: Registration) {
   const width = east - west, depth = south - north;
   // The east and south sides are sectioned below eye level to keep the foreground readable.
   a.box("wall", panels, (west + east) / 2, h / 2, north, width, h, .15);
-  a.box("wall", "#dbdaca", west, h / 2, (north + south) / 2, .15, h, depth);
+  a.box("wall", "#dfc79e", west, h / 2, (north + south) / 2, .15, h, depth);
   a.box("wall", panels, east, .13, (north + south) / 2, .15, .26, depth);
   for (const [edge, limit] of [[west, x(412)], [x(614), east]]) {
     a.box("wall", panels, (edge + limit) / 2, .14, south, limit - edge, .28, .15);
@@ -142,6 +142,28 @@ function walls(a: RoomBatch, s: Registration) {
       for (const side of [-1, 1]) f.bolt(w * .46 * side, y, .229, .021);
     }
   }
+  // Joinery and enamel plinths are part of the shell, never simulated equipment.
+  // Leave the registered floor, doors, sockets and picking volumes untouched.
+  const lining = (side:"north"|"west",start:number,end:number) => {
+    const center=(start+end)/2, length=end-start;
+    const face=fixtureFace(a,side,side==="north"?center:west,side==="north"?north:center);
+    const count=Math.ceil(length/.38), pitch=length/count;
+    face.panel(0,.51,.084,length,.63,.009,"#185650","plastic");
+    for(let i=0;i<count;i++){
+      const u=(i+.5)*pitch-length/2;
+      face.panel(u,.54,.092,pitch-.019,.56,.01,i%3===0?"#26685e":"#2e7166","plastic");
+    }
+    face.panel(0,.862,.091,length,.07,.041,"#9f602f","wood");
+    face.panel(0,.912,.10,length,.032,.055,"#f1ba6b","wood");
+    face.panel(0,h-.238,.086,length,.064,.023,"#b47a3e","wood");
+  };
+  lining("north",west,east);
+  lining("west",north,south);
+  // Double inlay on the edge of the scale model. It never marks valid drop positions.
+  a.box("steel","#124d47",(west+east)/2,-.12,s.slab.z+s.slab.depth/2,width,.216,.013);
+  a.box("steel","#c9974e",(west+east)/2,-.078,s.slab.z+s.slab.depth/2+.009,width,.031,.012);
+  a.box("steel","#124d47",s.slab.x+s.slab.width/2,-.12,(north+south)/2,.013,.216,depth);
+  a.box("steel","#c9974e",s.slab.x+s.slab.width/2+.009,-.078,(north+south)/2,.012,.031,depth);
   // Folded sheet-metal kick plates and panel laps follow the registered service walls.
   for (const [left,right] of [[38,312],[312,506],[506,711],[711,986]]) {
     const from=x(left), to=x(right), center=(from+to)/2, span=to-from-.22;

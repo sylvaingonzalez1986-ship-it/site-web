@@ -1,5 +1,5 @@
 import type { KqStorageSnapshot } from './kanab-quest-api';
-import { getKqStorageInventory, isKqStorageCapacity, type KqStorageContainerInventory } from './kanab-quest-storage';
+import { planKqStorageAllocation, projectKqStorageCapacity, getKqStorageInventory, isKqStorageCapacity, type KqStorageContainerInventory } from './kanab-quest-storage';
 
 /** Availability for this lot, including its reusable containers. Purchased but
  * uninstalled containers and reservations belonging to other lots cannot be used. */
@@ -20,4 +20,20 @@ export function getKqStoragePlacementAvailability(snapshot: KqStorageSnapshot | 
     const units = lot.projection.capacity.totalUnits;
     return { inventory, status: units === 0 ? 'empty' : inventory.some(item => Math.ceil(units / item.capacityUnits) <= item.freeQuantity) ? 'available' : 'insufficient' };
   } catch { return unknown; }
+}
+
+/** One potential transfer, not a reservation. The RPC rechecks the full lot atomically. */
+export function previewKqDryingPlacement(snapshot: KqStorageSnapshot | undefined, units: number) {
+  if (!snapshot || !Array.isArray(snapshot.lots) || !Number.isSafeInteger(snapshot.capacity?.freeUnits)
+    || snapshot.lots.some(item => !isKqStorageCapacity(item.projection?.capacity))) return null;
+  const installed = 'installedContainers' in snapshot ? snapshot.installedContainers : snapshot.ownedContainers;
+  if (!installed) return null;
+  try {
+    const nowMs = Date.parse(snapshot.serverNow);
+    return projectKqStorageCapacity(planKqStorageAllocation({
+      totalUnits: units, ownedContainers: installed, freeUnits: Math.max(0, snapshot.capacity.freeUnits),
+      preferredMethodCode: snapshot.defaultMethodCode, nowMs,
+      reservedAllocations: snapshot.lots.flatMap(item => item.projection.capacity!.allocations),
+    }), nowMs);
+  } catch { return null; }
 }

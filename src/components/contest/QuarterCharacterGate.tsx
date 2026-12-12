@@ -7,7 +7,7 @@ import Link from "@/components/navigation/NavigationLink";
 import { parseChanvrierProfile, type ChanvrierProfile } from "@/lib/arena-chanvrier";
 import { observeChanvrierAdventure, readChanvrierDraft, type ChanvrierDraftScope } from "@/lib/chanvrier-profile-draft";
 import { synchronizeQuarterStorage } from "@/lib/quarter-adventure-storage";
-import { QuarterCharacterContext, QuarterAppearanceEditorContext } from "./QuarterCharacterContext";
+import { QuarterArrivalContext, QuarterCharacterContext, QuarterAppearanceEditorContext } from "./QuarterCharacterContext";
 import { ARENA_RELEVE_SCENES } from "@/lib/arena-releve";
 import { sanitizeNextPath } from "@/lib/safe-next-path";
 import { ChanvrierProfileEditor } from "./ChanvrierProfileEditor";
@@ -24,6 +24,7 @@ export function QuarterCharacterGate({ ownerId, enabled = true, children }: { ow
   const [state, setState] = useState<"loading" | "story" | "create" | "paused" | "ready" | "error" | "signed-out">("loading");
   const [retry, setRetry] = useState(0);
   const [character, setCharacter] = useState<ChanvrierProfile | null>(null);
+  const [arrival, setArrival] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draftScope, setDraftScope] = useState<ChanvrierDraftScope>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -50,6 +51,7 @@ export function QuarterCharacterGate({ ownerId, enabled = true, children }: { ow
             synchronizeQuarterStorage(ownerId, createdAt);
             scope = observeChanvrierAdventure(ownerId, createdAt);
           }
+          setArrival(typeof createdAt === "string" ? createdAt : null);
           setDraftScope(scope);
           setCharacter(profile);
           setState(profile ? "ready" : scope && readChanvrierDraft(scope, null) ? "paused" : "story");
@@ -101,7 +103,7 @@ export function QuarterCharacterGate({ ownerId, enabled = true, children }: { ow
 
   if (enabled && state === "ready") return <QuarterCharacterContext.Provider value={character}>
     <QuarterAppearanceEditorContext.Provider value={{ open: () => setEditing(true), editing }}>
-      {children}
+      <QuarterArrivalContext.Provider value={arrival}>{children}</QuarterArrivalContext.Provider>
       {character && editing && <ChanvrierProfileEditor profile={character} ownerId={ownerId} draftScope={draftScope} onClose={() => setEditing(false)}
         onDiscard={() => setEditing(false)} onSaved={saved => { setCharacter(saved); setEditing(false); }} />}
     </QuarterAppearanceEditorContext.Provider>

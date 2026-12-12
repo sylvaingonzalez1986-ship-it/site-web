@@ -354,7 +354,7 @@ describe("Kanab Quest player page access", () => {
           && statement.expression.getText(gameClientAst) === "isPlayerMode"));
     const playerHarvest = findAstNode(completed.thenStatement, (node): node is ts.IfStatement =>
       ts.isIfStatement(node) && node.expression.getText(gameClientAst) === "isPlayerMode");
-    expect(playerHarvest.getText(gameClientAst)).toContain("Au jury, seule la Fleur d’Arène est consommée. Ta récolte reste disponible pour la vente après le verdict.");
+    expect(playerHarvest.getText(gameClientAst)).toContain("Le jury individuel note ton lot pour la vente. Seuls l’entraînement et le classé consomment ta Fleur d’Arène et comptent pour les missions de duels.");
     expect(playerHarvest.getText(gameClientAst)).toContain("{harvestMoment}");
     expect(completed.getText(gameClientAst)).toContain("onContinue={isPlayerMode ? state.campaign ? showCampaignLots : () => transferPending ? onOpenDrying?.(savedHarvest?.id ?? harvestFlowerId) : openStorage(harvestFlowerId) : undefined}");
     const openStorage = findAstNode(gameClientAst, (node): node is ts.VariableDeclaration =>

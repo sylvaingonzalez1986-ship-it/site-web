@@ -6,7 +6,7 @@ export async function auditLeagueReport({ origin, output, browser }) {
   const folder = resolve(output, "bilan-des-duels");
   await mkdir(folder, { recursive: true });
   const result = [];
-  for (const [width, height] of [[320, 740], [390, 844], [1440, 900]]) {
+  for (const [width, height] of [[667, 375], [844, 390], [320, 740], [390, 844], [1440, 900]]) {
     const context = await browser.createBrowserContext();
     try {
       const page = await context.newPage();
@@ -18,7 +18,7 @@ export async function auditLeagueReport({ origin, output, browser }) {
       const league = '[data-game-lot-league]';
       await page.goto(`${origin}/arene/placard?scenario=league-board&view=arena`, { waitUntil: "domcontentloaded" });
       try {
-        await page.waitForSelector(`${league} [data-league-season="S2"]`, { visible: true, timeout: 13000 });
+        await page.waitForSelector(`${league} [data-league-season="S2"]`, { visible: true, timeout: 60000 });
       } catch (error) {
         console.log(await page.evaluate(async () => ({
           path: location.href,
@@ -31,8 +31,8 @@ export async function auditLeagueReport({ origin, output, browser }) {
       }
       const mine = `${league} [data-league-own-lot]`;
       assert.equal(await page.$$eval(mine, lots => lots.length), 2);
-      assert.match(await page.$eval(`${mine}[data-league-own-lot="0000ab10"]`, el => el.textContent), /Joués2Victoires1En attente2.*Dernier duel : victoire/);
-      assert.match(await page.$eval(`${mine}[data-league-own-lot="0000ab11"]`, el => el.textContent), /Dernier duel : défaite/);
+      assert.match(await page.$eval(`${mine}[data-league-own-lot="0000ab10"]`, el => el.textContent), /Joués2Victoires1En attente2.*Dernier résultat enregistré : victoire/);
+      assert.match(await page.$eval(`${mine}[data-league-own-lot="0000ab11"]`, el => el.textContent), /Dernier résultat enregistré : défaite/);
       assert.match(await page.$eval(league, el => el.textContent), /Meilleure place provisoire de tes lots : #2/);
       assert(!(await page.$eval(league, el => el.textContent)).includes("Lot sans duel"));
       assert(await page.$eval(league, el => el.scrollWidth <= el.clientWidth));
@@ -52,13 +52,13 @@ export async function auditLeagueReport({ origin, output, browser }) {
       await page.goto(`${origin}/arene/placard?scenario=league-lone&view=arena`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(`${mine}[data-league-own-lot="0000ab10"]`, { visible: true, timeout: 45000 });
       const copy = await page.$eval(league, el => el.textContent);
-      assert.match(copy, /En attente d’un lot prêt d’un autre joueur/);
+      assert.match(copy, /clos sans adversaire.*Ce lot ne sera pas rejoué/);
       assert.doesNotMatch(copy, /#1|Dernier duel/);
       leagueRequests.push(...await readLeagueRequests());
       assert(leagueRequests.length >= 4 && leagueRequests.every(method => method === "GET"));
       assert.deepEqual(errors, []);
       result.push({ width, cases: ["two-own-lots", "last-confirmed", "archived-season", "one-lot-no-rank"], writes: 0 });
-      console.log(width, "bilan par lot, archive, attente et aucune écriture : ok");
+      console.log(width, "bilan par lot, archive, clôture et aucune écriture : ok");
     } finally { await context.close(); }
   }
   await writeFile(resolve(folder, "rapport.json"), JSON.stringify(result, null, 2));

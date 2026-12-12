@@ -415,7 +415,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
     </button></li>
   );
 
-  return <section ref={deskRef} className={styles.desk} data-world="arena" data-tasting-book data-notebook-view={open ? view : "closed"} data-open={open || undefined}
+  return <section ref={deskRef} className={styles.desk} data-world="arena" data-kq-skin="estran" data-tasting-book data-notebook-view={open ? view : "closed"} data-open={open || undefined}
     onKeyDown={(event) => {
       if (event.key !== "Escape") return;
       event.stopPropagation();

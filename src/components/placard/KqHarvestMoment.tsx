@@ -1,5 +1,6 @@
 "use client";
 
+import { KqEarnedMission } from "./KqEarnedMission";
 import Image from "next/image";
 import { ArrowRight, Scale, Sprout } from "lucide-react";
 import { useId } from "react";
@@ -90,6 +91,7 @@ export function KqHarvestMoment({ state, flowers, runId, artwork, fresh, onConti
       </dl> : null}
       {lost && <p>Regarde où la culture s’est arrêtée avant de préparer le prochain semis.</p>}
       {!alive && !lost && <p>Les valeurs de cette récolte ne sont pas encore disponibles.</p>}
+      {reserveConfirmed && onContinue && <KqEarnedMission harvest key={runId} />}
       {alive && onContinue && <>
         <p data-harvest-location><strong>{postHarvest.label}</strong> · {postHarvest.detail}</p>
         <button type="button" className={styles.continue} onClick={onContinue}>

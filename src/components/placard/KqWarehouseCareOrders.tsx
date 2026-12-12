@@ -131,7 +131,6 @@ export function KqWarehouseCareOrders({
   const [panel, setPanel] = useState<Panel>("object");
   const [contextOpen, setContextOpen] = useState(false);
   const [planShelfOpen, setPlanShelfOpen] = useState(false);
-  const [planSceneVisible, setPlanSceneVisible] = useState(false);
   const [followZoneId, setFollowZoneId] = useState<string | null>(null);
   const [tool, setTool] = useState<"plan" | "stock" | "follow" | null>(null);
   const [restockReturn, setRestockReturn] = useState<Panel>("object");
@@ -729,7 +728,7 @@ export function KqWarehouseCareOrders({
         {stations.length === 1 && <span>{stations[0].status === "unpowered" ? "Hors tension" : `${irrigationAmount(stations[0].remainingLitres)} / ${irrigationAmount(stations[0].capacityLitres)} L`}</span>}
       </button>}
       {workspaceMode !== "cultures" ? <nav className={styles.hubTools} aria-label="Outils du pilotage">
-        <button type="button" data-care-hub-tool="plan" aria-expanded={tool === "plan"} onClick={event => openTool("plan", event.currentTarget)}>Plan 3D</button>
+        <button type="button" data-care-hub-tool="plan" aria-expanded={tool === "plan"} onClick={event => openTool("plan", event.currentTarget)}>Plan des soins</button>
         <button type="button" data-care-hub-tool="stock" aria-expanded={tool === "stock"} onClick={event => openTool("stock", event.currentTarget)}>Intrants</button>
         <button type="button" data-care-hub-tool="follow" aria-expanded={tool === "follow"} onClick={event => openTool("follow", event.currentTarget)}>Suivi</button>
       </nav> : (runningCycles.length > 0 || followedMissions.length > 0 || scheduledPasses.length > 0 || !!lastFollowResult) &&
@@ -971,7 +970,7 @@ export function KqWarehouseCareOrders({
             {!!pending.length && need?.nutritionStatus === "due" && !pending.some(mission => mission.kind === "nutrition") && <button type="button" disabled={locked} onClick={() => openManual("nutrition")}>
               <FlaskConical size={17} aria-hidden="true" /> Préparer un apport
             </button>}
-            {!compact && !workspaceMode && <button type="button" onClick={() => onLocate(zone.id)}><MapPin size={16} aria-hidden="true" /> Localiser en 3D</button>}
+            {!compact && !workspaceMode && <button type="button" onClick={() => onLocate(zone.id)}><MapPin size={16} aria-hidden="true" /> Repérer sur le plan</button>}
           </details>
         </>}
         {state && panel === "network" && zone && link && station && <fieldset className={styles.stack} disabled={locked}>
@@ -1070,13 +1069,10 @@ export function KqWarehouseCareOrders({
       </section>
     </div>
     {!compact && (tool === "plan" || tool === "stock") && <section className={styles.tools} data-irrigation-tools data-workspace-plan={workspaceMode === "plan" || undefined}>
-      <div className={styles.toolHeader}><h3 ref={toolRef} tabIndex={-1}>{tool === "stock" ? "Stock de produits" : workspaceMode === "plan" ? "Raccordements" : "Plan 3D"}</h3>
+      <div className={styles.toolHeader}><h3 ref={toolRef} tabIndex={-1}>{tool === "stock" ? "Stock de produits" : workspaceMode === "plan" ? "Raccordements" : "Plan des soins"}</h3>
         {workspaceMode !== "plan" && <button type="button" className={styles.toolClose} aria-label="Fermer cet outil" onClick={closeTool}><X size={17} aria-hidden="true" /></button>}</div>
       {workspaceMode === "plan" && <div className={styles.actions}>
         <button type="button" data-primary data-workspace-edit-plan disabled={!canPlace || disabled} onClick={onEditPlan}>Modifier le plan</button>
-        <button type="button" data-workspace-scene aria-expanded={planSceneVisible} onClick={() => { if (planSceneVisible) { setPlanShelfOpen(false); chooseProduct(null); } setPlanSceneVisible(!planSceneVisible); }}>
-          {planSceneVisible ? "Masquer la pièce en 3D" : "Voir la pièce en 3D"}
-        </button>
       </div>}
       {tool === "plan" && <div className={styles.installation}>
         <KqIrrigationInstallation plan={plan} state={state} runs={runs} selection={selection} onSelect={next => {
@@ -1085,7 +1081,7 @@ export function KqWarehouseCareOrders({
         }} preview={preview} />
       </div>}
     <div className={styles.careDesk} ref={careDesk}>
-      {tool === "plan" && (workspaceMode !== "plan" || planSceneVisible) && <div ref={roomRef} className={styles.careScene}>
+      {tool === "plan" && workspaceMode !== "plan" && <div ref={roomRef} className={styles.careScene}>
         <KqWarehouseCultureRoom plan={plan} runs={runs} event={roomEvent} careNeeds={needs}
           warehouseEditor={{ ...roomEditor, selectedId: selection?.kind === "zone" ? selection.id : roomEditor.selectedId,
             careScene, contextSelection: null, onInspectLighting: undefined, onInspectAir: undefined, onMoveHandling: undefined,
@@ -1093,7 +1089,7 @@ export function KqWarehouseCareOrders({
           onSelect={zoneId => selectScene({ kind: "zone", id: zoneId })} />
         {hoveredName && <span className={styles.targetHint} data-invalid={!!hoveredReason}>{hoveredName}{hoveredReason && ` · ${hoveredReason}`}</span>}
       </div>}
-      {tool === "plan" && (workspaceMode !== "plan" || planSceneVisible) && state && <button type="button" className={styles.planShelfButton} data-care-plan-shelf aria-expanded={planShelfOpen}
+      {tool === "plan" && workspaceMode !== "plan" && state && <button type="button" className={styles.planShelfButton} data-care-plan-shelf aria-expanded={planShelfOpen}
         onClick={() => { if (planShelfOpen) chooseProduct(null); setPlanShelfOpen(!planShelfOpen); }}>{planShelfOpen ? "Masquer l’étagère" : "Afficher l’étagère"}</button>}
       {state && (tool === "stock" || planShelfOpen) && <>
       <KqCareShelf artRef={shelfArt} products={shelfProducts} selectedProductId={pickedProduct} onSelect={chooseProduct} onUnavailable={restockShelfProduct}

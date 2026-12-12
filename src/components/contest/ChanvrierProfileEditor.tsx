@@ -154,7 +154,7 @@ function ProfileDialog({ profile, onSaved, onClose, onDiscard, draftScope, owner
   const nextLabel = step === "inheritance" ? "Créer mon personnage" : step === "look" ? profile ? "Vérifier mes changements" : "Choisir ma spécialité" : step === "strength" ? "Vérifier mon départ" : profile ? "Enregistrer mon profil" : api.isTutorial ? "Créer mon personnage d’essai" : skipInheritance ? "Terminer mon personnage" : "Commencer mon histoire";
   const stepHeading = <div ref={heading} className={styles.stepHeading} tabIndex={-1}>
     <KqChapterHeading title={title} titleId={titleId}>
-      {step === "look" ? null : <p>{step === "inheritance" ? "Ton grand-père t’a légué sa maison et la grange qui l’accompagne. Tu reviens au Quartier pour y créer ta ferme indoor." : step === "strength" ? "Cultiver, gérer, vendre ou bricoler : choisis l’avantage qui t’aidera à faire vivre la ferme." : profile ? "Vérifie ton surnom et ton apparence avant d’enregistrer." : "Voici le personnage avec lequel tu vas commencer."}</p>}
+      {step === "look" ? null : <p>{step === "inheritance" ? "Ton grand-père t’a légué sa maison et la grange qui l’accompagne. Tu reviens au Quartier pour y créer ta ferme indoor." : step === "strength" ? "Choisis un avantage définitif pour ta ferme." : profile ? "Vérifie ton surnom et ton apparence avant d’enregistrer." : "Voici le personnage avec lequel tu vas commencer."}</p>}
     </KqChapterHeading>
   </div>;
 
@@ -177,12 +177,12 @@ function ProfileDialog({ profile, onSaved, onClose, onDiscard, draftScope, owner
       </ol>
       <button className={styles.close} type="button" aria-label="Fermer le profil" onClick={onClose} disabled={busy}><X aria-hidden="true" /></button>
     </header>
-    <div className={styles.layout} data-scene={step === "inheritance" || undefined} data-workshop={step === "look" || undefined}>
+    <div className={styles.layout} data-choice={!profile && (step === "review" || step === "strength") || undefined} data-scene={step === "inheritance" || undefined} data-workshop={step === "look" || undefined}>
       {step === "look" && stepHeading}
       {step === "inheritance" ? <aside className={styles.storyScene}>
         <Image className={styles.sceneImage} src={ARENA_RELEVE_SCENES.arrival} alt="Loïc t’attend avec les clés devant la grange aux portes turquoise." width={1536} height={1024} sizes="(max-width: 680px) 100vw, 480px" loading="eager" />
         <p className={styles.sceneCaption}>Loïc a gardé les clés. Il t’aidera à faire tes premiers pas.</p>
-      </aside> : <ChanvrierWorkshopPreview profile={look} view={view} onViewChange={setView} disabled={busy} expression={expression} />}
+      </aside> : step === "look" || profile ? <ChanvrierWorkshopPreview profile={look} view={view} onViewChange={setView} disabled={busy} expression={expression} /> : null}
       <section ref={controls} className={styles.controls} aria-label={step === "look" ? "Surnom et apparence" : undefined}>
         {step !== "look" && stepHeading}
         {step === "inheritance" ? <>
@@ -203,6 +203,10 @@ function ProfileDialog({ profile, onSaved, onClose, onDiscard, draftScope, owner
             <div><dt>Spécialité{profile ? " · définitive" : ""}</dt><dd>{strength.name}</dd></div>
             <div><dt>Avantage</dt><dd>{strength.badge}</dd></div>
           </dl>
+          {profile ? <p className={styles.note}>Ton surnom et ton apparence restent modifiables. Ta spécialité est conservée.</p> : <div className={styles.confirmation}>
+            <label className={styles.confirmChoice}><input type="checkbox" name="confirm-strength" checked={confirmedStrength} disabled={busy} onChange={event => setConfirmedStrength(event.target.checked)} /><span>Je choisis <strong>{strength.name}</strong> et je comprends que ma spécialité sera définitive.</span></label>
+            <p className={styles.note}>{api.isTutorial ? "Ce personnage appartient à ta partie d’essai." : "Ton surnom et ton apparence pourront toujours changer."}</p>
+          </div>}
           <button type="button" className={styles.editLink} onClick={() => changeStep("look")} disabled={busy}>Modifier mon personnage</button>
           <details className={styles.bonus}><summary>Le détail de ma spécialité</summary><p>{strength.description}</p></details>
           {isArrival ? <div className={styles.starterKit}>
@@ -210,10 +214,7 @@ function ProfileDialog({ profile, onSaved, onClose, onDiscard, draftScope, owner
             <dl className={styles.starterAreas}><div><dt>Culture</dt><dd>1 m²</dd></div><div><dt>Séchage</dt><dd>1 m²</dd></div><div><dt>Stockage</dt><dd>1 m²</dd></div></dl>
             <p>Dans la grange vide, Loïc te montre le matériel essentiel à acheter. C’est toi qui valides le devis avec l’argent du jeu.</p>
           </div> : null}
-          {profile ? <p className={styles.note}>Ton surnom et ton apparence restent modifiables. Ta spécialité est conservée.</p> : <div className={styles.confirmation}>
-            <label className={styles.confirmChoice}><input type="checkbox" name="confirm-strength" checked={confirmedStrength} disabled={busy} onChange={event => setConfirmedStrength(event.target.checked)} /><span>Je choisis <strong>{strength.name}</strong> et je comprends que ma spécialité sera définitive.</span></label>
-            <p className={styles.note}>{api.isTutorial ? "Ce personnage appartient à ta partie d’essai." : "Ton surnom et ton apparence pourront toujours changer."}</p>
-          </div>}
+
         </>}
         {(draftScope || onDiscard) && <button type="button" className={styles.editLink} data-profile-discard disabled={busy} onClick={discard}>Abandonner les modifications</button>}
         {error ? <p ref={errorMessage} role="alert" tabIndex={-1} className={styles.error}>{error}</p> : null}

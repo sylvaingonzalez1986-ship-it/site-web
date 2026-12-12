@@ -15,7 +15,7 @@ import styles from "./KqStaffProductionFlow.module.css";
 type Stage = KqProductionLot["stage"];
 const stages: { id: Stage; name: string; step: Exclude<KqProductionStep, "auto">; description: string }[] = [
   { id: "culture", name: "Culture", step: "culture", description: "Trois gestes de culture, avec une attente entre les jalons. La qualité et la récolte seront connues à la fin." },
-  { id: "drying", name: "Séchage", step: "trim", description: "Le lot sèche sans mobiliser de salarié. Le réglage du Séchoir s’applique aux nouvelles récoltes." },
+  { id: "drying", name: "Séchage", step: "trim", description: "Le lot sèche sans mobiliser de salarié. Le climat est fixé à la récolte. Contrairement au séchage manuel, les zones sans brassage ne réduisent pas le poids du lot de l’équipe." },
   { id: "trim", name: "Trim", step: "trim", description: "Les fleurs sont préparées à la main. La compétence Transformation détermine la cadence et la qualité du trim." },
   { id: "processing", name: "Tamisage", step: "processing", description: "Le tamis transforme les fleurs en hash. Les grammes affichés suivent les fleurs entrantes ; le rendement final dépend du salarié." },
   { id: "ready", name: "Vente", step: "sell", description: "Les produits prêts attendent un créneau de vente. Le prix dépend de la qualité et de la compétence Vente du salarié." },
@@ -91,6 +91,12 @@ export function KqStaffProductionFlow({ snapshot, disabled, employeeId, onEmploy
             : lot.stage === "drying" ? <KqProgressMeter label="Séchage passif" value={Math.max(0, Math.min(dryingDuration, kqGameElapsedMs(dryingStarted, now, cutover)))} max={dryingDuration} valueLabel={waiting ? `Prête le ${date(new Date(readyAt).toISOString())}` : "Échéance atteinte · actualisation nécessaire"} />
               : lot.stage === "trim" || lot.stage === "processing" ? <KqProgressMeter label={lot.stage === "trim" ? "Fleurs trimées" : "Fleurs tamisées"} value={(lot.stage === "trim" ? lot.grams : lot.equivalentGrams) - lot.remainingWork} max={lot.stage === "trim" ? lot.grams : lot.equivalentGrams}
                 valueLabel={`${n((lot.stage === "trim" ? lot.grams : lot.equivalentGrams) - lot.remainingWork)} / ${n(lot.stage === "trim" ? lot.grams : lot.equivalentGrams)} g confirmés`} /> : null}
+          {lot.stage === "drying" && <p className={styles.note} data-staff-dryer-conditions>
+            {lot.dryingClimate ? <>
+              Séchoir à la récolte : {lot.dryingClimate.version === 5 ? `consigne ${lot.dryingClimate.temperatureC} °C` : "sans consigne de température"} · brassage {lot.dryingClimate.airflow ? "activé" : "coupé"}.
+              {lot.dryingClimate.load && <> Charge de l’équipe : {n(lot.dryingClimate.load.estimatedDryGrams)} g sur {n(lot.dryingClimate.load.capacityGrams)} g de capacité totale.</>}
+            </> : "Durée fixe : aucun climat enregistré pour ce lot."}
+          </p>}
           {lot.stage !== "culture" ? <p className={styles.quality}>Qualité {lot.stage === "trim" || lot.stage === "processing" ? "actuelle" : "commerciale"} : <strong>{n(lot.quality)} / 100</strong></p> : <p className={styles.quality}>Récolte et qualité encore inconnues.</p>}
           {job ? <div className={styles.worker} data-production-job={job.id}>
             {worker ? <span className={styles.portrait}><KqStaffPortrait person={worker} /></span> : <Hand size={24} aria-hidden="true" />}

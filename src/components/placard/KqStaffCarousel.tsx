@@ -2,7 +2,8 @@
 
 import { useId, useLayoutEffect, useRef, type ReactNode, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { KqPrintedArt, type KqPrintedArtKind } from "./KqPrintedArt";
+import { KqDeskStamp } from "./KqEstranOfficeArt";
+import type { KqPrintedArtKind } from "./KqPrintedArt";
 import { KqActionBadge } from "./KqActionBadge";
 import styles from "./KqStaffCarousel.module.css";
 
@@ -97,7 +98,7 @@ export function KqStaffCarousel({ panels, activeId, onChange, disabled }: {
             if (next === null) return;
             event.preventDefault(); select(next, true);
           }}>
-          <KqPrintedArt kind={panel.art} className={styles.art} sizes="48px" /><strong>{panel.label}</strong><KqActionBadge count={panel.actionCount} />
+          <KqDeskStamp kind={panel.id} /><strong>{panel.label}</strong><KqActionBadge count={panel.actionCount} />
         </button>)}
       </div>
       <div className={styles.navigation}>

@@ -174,3 +174,29 @@
 .business .tabs button:not(:disabled):active,
 .primary:not(:disabled):active,
 .secondary:not(:disabled):active { transform: translateY(1px); }
+
+.business .notice[data-computer-counter] {
+  display:grid; grid-template-columns:minmax(0, .8fr) minmax(0, 1fr);
+  align-items:center; gap:clamp(10px,2vw,24px); background:#e9dfbc;
+  border:0; border-block:2px solid #284b43; padding:8px;
+}
+.notice[data-computer-counter] svg {display:block;width:100%;max-height:215px}
+.notice[data-computer-counter] p {font-size:.92rem;line-height:1.35;color:#122f2c}
+.notice[data-computer-counter] p + button {min-height:44px; margin-block:8px; max-width:100%}
+@media (max-width:530px) {
+  .business .notice[data-computer-counter] {grid-template-columns:1fr}
+  .notice[data-computer-counter] svg {max-height:138px}
+}
+.notice [data-commerce-computer-buy] {border-image:none;border:2px solid #122f2c;box-shadow:0 3px 0 #122f2c;color:#122f2c;background:var(--kq-brass,#edb641);border-radius:8px 4px 7px 5px}
+.notice [data-commerce-computer-buy]:disabled {box-shadow:none;background:#d6d3bc;color:#50564e}
+.notice [data-commerce-computer-buy]:not(:disabled):active {transform:translateY(2px);box-shadow:0 1px 0 #122f2c}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .business .notice[data-computer-counter] {
+    grid-template-columns: minmax(72px, 118px) minmax(0, 1fr);
+    gap: 12px;
+    margin-block: 6px 12px;
+  }
+  .notice[data-computer-counter] svg { max-height: 82px; }
+  .notice[data-computer-counter] p + button { margin-block: 5px 0; }
+}

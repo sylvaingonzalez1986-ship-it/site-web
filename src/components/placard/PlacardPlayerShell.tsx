@@ -2,9 +2,11 @@
 
 import { getKqTrimStorageReturn } from "@/lib/kanab-quest-jury-readiness";
 import "./kq-typography.css";
+import "./kq-estran.css";
 
 import dynamic from "next/dynamic";
-import { ArrowLeft, Hourglass } from "lucide-react";
+import { KqEstranArt } from "./KqPrintedArt";
+import { KqCut, KqEmblem } from "./KqEmblem";
 import { useRouter } from "@/components/navigation/NavigationFeedback";
 import { navigateWithDraftGuard } from "@/lib/navigation-guard";
 import { navigateAfterOverlays } from "@/lib/overlay-history";
@@ -19,6 +21,7 @@ import { KqPlacardLobby } from "./KqPlacardLobby";
 import type { PlacardNavKey } from "./KqPlacardNavigation";
 import { useKqWorldResume } from "./useKqWorldResume";
 import { useGameViewport } from "@/hooks/useGameViewport";
+import { useKqPress } from "./useKqPress";
 import { useGamePanelScroll } from "@/hooks/useGamePanelScroll";
 import { BUILDING_VIEWS, buildingForActivity, buildingRoomHref, isPostHarvestRoom, POST_HARVEST_ROOMS, isIsometricBuilding, normalizeKqVillageLocation } from "@/lib/kanab-quest-world-mode";
 import { ArenaJourneyEntry } from "../contest/ArenaJourneyEntry";
@@ -45,7 +48,7 @@ function PlacardViewLoading() {
   return (
     <div className={styles.loadingView} role="status">
       <span className={styles.statusSign}>
-        <Hourglass className="animate-spin motion-reduce:animate-none" aria-hidden="true" size={20} strokeWidth={2.7} />
+        <KqEmblem kind="menu" className={styles.needle} />
         Chargement…
       </span>
     </div>
@@ -88,7 +91,7 @@ const KqFarmGuide = dynamic(() => import("./KqFarmGuide").then(module => module.
 const KqFinancialSupport = dynamic(() => import("./KqFinancialSupport").then(module => module.KqFinancialSupport), { loading: PlacardViewLoading });
 const VillageWorld = dynamic(() => import("./world/VillagePrototype").then(module => module.VillagePrototype), {
   ssr: false,
-  loading: () => <div className={styles.worldLoading} role="status"><span className={styles.statusSign}>Chargement du quartier…</span></div>,
+  loading: () => <div className={styles.worldLoading} role="status"><span className={styles.statusSign}><KqEmblem kind="menu" className={styles.needle} />Chargement du quartier…</span></div>,
 });
 const BuildingRoom = dynamic(() => import("./world/BuildingRoom"), { loading: PlacardViewLoading });
 
@@ -165,7 +168,9 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const [tourSnapshot, setTourSnapshot] = useState<KqStaffSnapshot | null>(null);
   const { seenAt, markSeen } = useKqTourReturnSeen(draftOwnerId);
   const tourReturn = useMemo(() => tourSnapshot ? getKqTourReturn(tourSnapshot) : null, [tourSnapshot]);
-  const [guideShown, setGuideShown] = useState(true);
+  const [guideShown, setGuideShown] = useState<boolean | null>(null);
+  const [guidedLocation, setGuidedLocation] = useState<string | null>(null);
+  const [headingHelp, setHeadingHelp] = useState<HTMLSpanElement | null>(null);
   const [roomGuideTools, setRoomGuideTools] = useState<HTMLSpanElement | null>(null);
   const location = useSyncExternalStore(subscribePlacardLocation, getPlacardLocation, () => "");
   const activityLocation = normalizeKqVillageLocation(location);
@@ -183,6 +188,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const [allowShopWelcome, setAllowShopWelcome] = useState(false);
   const updateGuideActive = useCallback((active: boolean, started: boolean, _completed: boolean, shown: boolean) => {
     setGuideShown(shown);
+    if (shown) setGuidedLocation(activityLocation);
     setAllowShopWelcome(!active && !started);
     if (!active && new URLSearchParams(window.location.search).has("guide")) {
       const url = new URL(window.location.href);
@@ -190,7 +196,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
       window.dispatchEvent(new Event(LOCATION_EVENT));
     }
-  }, []);
+  }, [activityLocation]);
   const requestedView = params.get("view");
   const roomId = params.get("room");
   const room = requestedView === "hub" && isIsometricBuilding(roomId) ? roomId : null;
@@ -222,6 +228,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const bankDesk = isKqBankDesk(guideSection) ? guideSection : "loans";
   const activityRoom = buildingForActivity(view);
   const staffSection = guideSection === "team" || guideSection === "candidates" || guideSection === "accounting" ? guideSection : "overview";
+  const harvestMission = params.get("missionTrack") === "culture" && !isTutorial;
   const missionSection = guideSection === "community" ? "community" : "challenges";
   const marketSection: KqMarketSection = legacyManagement || params.get("section") === "management" ? "management"
     : params.get("section") === "prospecting" ? "prospecting"
@@ -285,6 +292,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       : params.get("fromSection") === "demands" ? "demands" : "overview";
 
   const surfaceRef = useGameViewport<HTMLDivElement>(`${view}:${guideSection ?? ""}`, { restoreOnBack: true });
+  useKqPress(surfaceRef);
 
   const openView = useCallback((nextView: PlacardView, options: PlacardNavigationOptions & { cultureSection?: "active" | "prepare" } = {}, showOverview = false) => {
     navigateWithDraftGuard(() => navigateAfterOverlays(() => {
@@ -484,7 +492,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       aria-live="polite"
     >
       <span className={styles.statusSign}>
-        <Hourglass className="animate-spin motion-reduce:animate-none" aria-hidden="true" size={16} strokeWidth={3} />
+        <KqEmblem kind="menu" className={styles.needle} />
         Ouverture {PLACARD_VIEW_LABELS[pendingView]}…
       </span>
     </div>
@@ -606,31 +614,32 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const guide = <KqFarmGuide ownerId={draftOwnerId} initialOpen={initialGuideOpen || guidedVisit}
     destination={{ view: collectionOpen ? "collection" : view, section: view === "school" ? schoolSection : view === "workshop" ? warehouseSection : view === "market" ? marketSection : guideSection, pole: view === "treasury" ? "bank" : undefined }}
     onNavigate={guideNavigate} onActiveChange={updateGuideActive} />;
-  const showTourReturn = !panelOpen && !guideShown && !isTutorial && !!draftOwnerId && !!tourReturn && tourReturn.at > seenAt;
+  const showTourReturn = !panelOpen && guideShown === false && !isTutorial && !!draftOwnerId && !!tourReturn && tourReturn.at > seenAt;
   const buildingLesson = supportOpen ? null : tutorialForLocation({ view, room, warehouse: warehouseSection, school: schoolSection, harvest: harvestSection });
   const content = <>
       {navigationFeedback}
       <div ref={panelRef} className={`${styles.content} ${styles.worldPanel}`} id="placard-content" hidden={!panelOpen} data-village-activity-panel={panelOpen || undefined} data-producer-support-panel={supportOpen || undefined} data-warehouse-activity-panel={view === "workshop" && !room && !supportOpen || undefined}>
-        {buildingLesson && panelOpen && <KqBuildingTutorial key={`building-guide:${buildingLesson}`} lesson={buildingLesson} room={!!room} reopenHost={!room && view === "workshop" ? roomGuideTools : null} onNavigate={openWorldHref} />}
+        {buildingLesson && guideShown === false && panelOpen && <KqBuildingTutorial key={`building-guide:${buildingLesson}`} lesson={buildingLesson} startCollapsed={guidedLocation === activityLocation} room={!!room} reopenHost={room ? null : view === "workshop" ? roomGuideTools : headingHelp} onNavigate={openWorldHref} />}
         {supportOpen ? <>
           <header className={styles.sectionHeader}>
-            <button type="button" onClick={closeWorldActivity}><ArrowLeft size={18} aria-hidden="true" />Retour au Quartier</button>
+            <button type="button" onClick={closeWorldActivity}><KqCut kind="back" />Retour au Quartier</button>
             <h1 ref={headingRef} tabIndex={-1}>Soutenir les producteurs</h1>
           </header>
           <div className={styles.viewStage} data-placard-stage="support"><KqFinancialSupport gameReturnHref={supportPaymentReturnHref} /></div>
         </> : room ? <BuildingRoom key={room} id={room} onNavigate={openWorldHref} /> : <>
         {view === "hub" ? <h1 ref={headingRef} tabIndex={-1} className="sr-only">Ma partie</h1>
-          : view === "workshop" ? <h1 className="sr-only" ref={headingRef} tabIndex={-1}>{currentTitle}</h1> : <header className={styles.sectionHeader}>
-          {view === "treasury" ? <a className={styles.roomLink} href={buildingRoomHref("bank")}><ArrowLeft size={18} aria-hidden="true" />Retour à la banque</a>
-            : fromRoom && !returnToCultures && !computerReturn ? <a className={styles.roomLink} href={buildingRoomHref(fromRoom)} aria-label="Entrer dans le bâtiment"><ArrowLeft size={18} aria-hidden="true" />Entrer</a>
-            : <button type="button" data-placard-back={returnView} data-school-home-return={returnToSchoolHome || undefined} aria-label={returnLabel.accessibleLabel} onClick={returnToParent}><ArrowLeft size={18} aria-hidden="true" />{returnLabel.label}</button>}
+          : view === "workshop" ? <h1 className="sr-only" ref={headingRef} tabIndex={-1}>{currentTitle}</h1> : <header className={styles.sectionHeader} data-kq-section-header>
+          {view === "treasury" ? <a className={styles.roomLink} href={buildingRoomHref("bank")}><KqCut kind="back" />Retour à la banque</a>
+            : fromRoom && !returnToCultures && !computerReturn ? <a className={styles.roomLink} href={buildingRoomHref(fromRoom)} aria-label="Entrer dans le bâtiment"><KqCut kind="back" />Entrer</a>
+            : <button type="button" data-placard-back={returnView} data-school-home-return={returnToSchoolHome || undefined} aria-label={returnLabel.accessibleLabel} onClick={returnToParent}><KqCut kind="back" />{returnLabel.label}</button>}
           <h1 ref={headingRef} tabIndex={-1}>{currentTitle}</h1>
           {view !== "treasury" && activityRoom && activityRoom !== fromRoom && !computerReturn && <a className={styles.roomLink} href={buildingRoomHref(activityRoom)}>Entrer</a>}
+          <span ref={setHeadingHelp} className={styles.headingHelp} />
         </header>}
         {view === "hub" ? <ArenaJourneyEntry /> : null}
         <div className={styles.viewStage} key={view} data-placard-stage={view}>
         {view === "hub" ? (
-          <KqPlacardLobby onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && !guideShown && !resumeDismissed && !showTourReturn ? objectiveHost : null} onFollowObjective={dismissResume} visitOwnerId={panelOpen ? draftOwnerId : undefined}
+          <KqPlacardLobby onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && guideShown === false && !resumeDismissed && !showTourReturn ? objectiveHost : null} onFollowObjective={dismissResume} visitOwnerId={panelOpen ? draftOwnerId : undefined}
             teamPanel={panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} /> : undefined}>
             <KqPinnedMission onChoose={() => openView("missions")} onContinue={code => { const target = getKqMissionTarget(code); if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, target.options); }} />
           </KqPlacardLobby>
@@ -668,15 +677,12 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
             onGuideTools={setRoomGuideTools}
             onOpenWarehouse={() => openView("workshop", { warehouseSection: "equipment" })}
             contextNavigation={fromRoom ? <a href={buildingRoomHref(fromRoom)} aria-label={isPostHarvestRoom(fromRoom) ? `Retour · ${POST_HARVEST_ROOMS[fromRoom]}` : "Entrer dans le bâtiment"}>{isPostHarvestRoom(fromRoom) ? "Retour à la salle" : "Entrer"}</a>
-                : returnView !== "hub" ? <button type="button" data-placard-back={returnView} aria-label={returnLabel.accessibleLabel} onClick={returnToParent}><ArrowLeft size={15} aria-hidden="true" />{returnLabel.label}</button> : null}
-            roomShortcut={isPostHarvestRoom(warehouseSection) && fromRoom !== warehouseSection
-                ? <a className={styles.roomLink} href={buildingRoomHref(warehouseSection)}>Voir la pièce en 3D</a>
-                : activityRoom && activityRoom !== fromRoom ? <a className={styles.roomLink} href={buildingRoomHref(activityRoom)}>Entrer</a> : null}
+                : returnView !== "hub" ? <button type="button" data-placard-back={returnView} aria-label={returnLabel.accessibleLabel} onClick={returnToParent}><KqCut kind="back" size={15} />{returnLabel.label}</button> : null}
             onOpenMarket={(flowerId, marketSection = "sales") => openView("market", { marketSection, flowerId, from: "workshop", fromFlowerId: flowerId, fromSection: warehouseSection === "storage" ? "storage" : warehouseSection === "processing" ? "processing" : undefined })}
             onOpenHarvests={flowerId => trimStorageReturn?.flowerId === flowerId ? returnToParent() : openView("harvests", { harvestSection: flowerId && warehouseSection === "processing" ? undefined : "storage", flowerId })} onOpenStaff={() => openView("staff")} />
         ) : view === "missions" ? (
           <>
-            <KqMissionCenter embedded key={missionSection} initialSection={missionSection} onOpen={(next, code) => { const target = code ? getKqMissionTarget(code) : { view: next }; if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, { ...target.options, from: "missions" }); }} />
+            <KqMissionCenter embedded key={harvestMission ? "harvest" : missionSection} initialTrack={harvestMission ? "culture" : "all"} focusInitialTrack={harvestMission} initialSection={missionSection} onOpen={(next, code) => { const target = code ? getKqMissionTarget(code) : { view: next }; if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, { ...target.options, from: "missions" }); }} />
             <details className={styles.progress} open={progressOpen} onToggle={event => setProgressOpen(event.currentTarget.open)}>
               <summary>Mes objectifs d’atelier <span>Investissements, filières et réputation</span></summary>
               {progressOpen ? <KqPlacardHud mode="progression" onOpenShop={openEquipmentCatalog} onOpenGame={() => openView("game")} onOpenStorage={() => openView("workshop", { warehouseSection: "storage" })} onOpenArena={() => openView("arena")} onOpenMarket={() => openView("market")} /> : null}
@@ -733,8 +739,9 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       </div>
   </>;
   return (
+    <KqEstranArt>
     <KqPlayerWorkAvailabilityContext.Provider value={actionWorkAvailability}>
-    <div ref={surfaceRef} className={`${retro.gameSurface} ${styles.worldShell}`} data-placard-view={view} data-placard-world="3d" onClickCapture={event => {
+    <div ref={surfaceRef} className={`${retro.gameSurface} ${styles.worldShell}`} data-placard-view={view} data-placard-world="3d" data-kq-skin="estran" onClickCapture={event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
       if (!link || link.getAttribute("href")?.startsWith("#") || link.hasAttribute("download") || link.target && link.target !== "_self") return;
@@ -747,7 +754,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       event.preventDefault(); event.stopPropagation(); openWorldHref(link.href);
     }}>
       <a className={styles.skipLink} href="#placard-content" onClick={!panelOpen ? () => setOverviewOpen(true) : undefined}>Aller à l’activité</a>
-      {!isTutorial && !supportOpen && <KqBetaBanner />}
+      {!isTutorial && !supportOpen && guideShown === false && !panelOpen && <KqBetaBanner ownerId={draftOwnerId} />}
       {guide}
       <VillageWorld activeNav={activeNav} locationLabel={menuLocation}
         onNavigate={key => { if (key !== "hub" || view !== "hub" || room) navigate(key); else if (supportOpen) closeWorldActivity(); else setOverviewOpen(false); }}
@@ -761,5 +768,6 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       </VillageWorld>
     </div>
     </KqPlayerWorkAvailabilityContext.Provider>
+    </KqEstranArt>
   );
 }

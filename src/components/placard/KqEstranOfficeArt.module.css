@@ -1,0 +1,6 @@
+@media (prefers-reduced-motion:no-preference) {
+  .boat { transform-box:fill-box; transform-origin:50% 100%; animation: moor 2.8s ease-in-out 2; }
+  .gulls { animation: land 3.2s ease-out both; }
+}
+@keyframes moor { 50% { rotate: -4deg; translate: 0 1.5px; } }
+@keyframes land { from { translate:-18px 5px; } }

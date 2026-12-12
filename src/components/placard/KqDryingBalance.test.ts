@@ -1,0 +1,62 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { createKqOperationsLesson, getKqOperationsStorage } from "@/lib/kanab-quest-operations-lesson";
+import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
+import { KqDryingBalance } from "./KqDryingBalance";
+import { KqWarehouseHarvests } from "./KqWarehouseHarvests";
+import { KqStoragePlacement } from "./KqStoragePlacement";
+
+function setup() {
+  const snapshot: KqStorageSnapshot = getKqOperationsStorage(createKqOperationsLesson("warehouse"));
+  snapshot.installedContainers = {"GLASS-1L":24,"CURTEC-60L":4};
+  snapshot.capacity.freeUnits = 132000;
+  return snapshot;
+}
+function render(snapshot: KqStorageSnapshot, units: number) {
+  return renderToStaticMarkup(createElement(KqDryingBalance, { storage:snapshot, freeUnits:snapshot.capacity.freeUnits,
+    now:Date.parse(snapshot.serverNow), lot:{flowerId:"f", readyAt:snapshot.serverNow, varietyName:"Lot", units},
+    onTransfer:vi.fn(), onOpenStorage:vi.fn(), controlClass:"test" }));
+}
+
+describe("Small lot previews", () => {
+  it("announces both jars and zero surplus before a transfer", () => {
+    const snapshot=setup(); snapshot.lots=[];
+    const html = render(snapshot,1000);
+    expect(html).toContain("2 bocaux de 1 L");
+    expect(html).toContain("Surplus : 0 g");
+    expect(html.indexOf("Surplus")).toBeLessThan(html.indexOf("Transférer au Stockage"));
+  });
+  it("explains the residual and never offers a partial transfer", () => {
+    const snapshot=setup(); snapshot.lots=[];
+    snapshot.installedContainers={"GLASS-1L":24}; snapshot.capacity.freeUnits=12000;
+    const html=render(snapshot,30000).replace(/[\u202f\u00a0]/g," ");
+    expect(html).toContain("Surplus : 1 800 g");
+    expect(html).toContain("Faire de la place");
+    expect(html).not.toContain("Transférer au Stockage");
+  });
+  it("renders all 25 homonymous lots in the warehouse", () => {
+    const storage=setup();
+    const template=storage.lots[0];
+    storage.lots=Array.from({length:25},(_,i)=>{
+      const lot=structuredClone(template);
+      lot.flowerId=String(i).padStart(8,"0");
+      lot.harvestGrams=50;
+      Object.assign(lot.projection.capacity!,{totalUnits:500,protectedUnits:500,overflowUnits:0,reservedCapacityUnits:i===24?30000:500,
+        allocations:[{containerCode:i===24?"CURTEC-60L":"GLASS-1L",quantity:1,storedUnits:500}]});
+      return lot;
+    });
+    const html=renderToStaticMarkup(createElement(KqWarehouseHarvests,{storage,onOpenWorkshop:vi.fn(),onSellOverflow:vi.fn(),onPlace:vi.fn()}));
+    expect([...html.matchAll(/data-conservation-lot="([^"]+)"/g)].map(match=>match[1]).sort()).toEqual(storage.lots.map(lot=>lot.flowerId).sort());
+  });
+  it("offers a manual alternative to an existing drum without changing its reservation", () => {
+    const snapshot=setup(); snapshot.lots=snapshot.lots.slice(0,1);
+    const lot=snapshot.lots[0];
+    Object.assign(lot.projection.capacity!,{totalUnits:1000,allocations:[{containerCode:"CURTEC-60L",quantity:1,storedUnits:1000}]});
+    const before=structuredClone(snapshot);
+    const html=renderToStaticMarkup(createElement(KqStoragePlacement,{snapshot,flowerId:lot.flowerId,onPlace:vi.fn()}));
+    expect(html).toContain("Deux bocaux de 1 L suffisent");
+    expect(html).toContain("Ranger ce lot");
+    expect(snapshot).toEqual(before);
+  });
+});

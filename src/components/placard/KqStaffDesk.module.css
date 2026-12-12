@@ -113,3 +113,20 @@
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 
 .page[data-embedded] { background: transparent; padding-block-start: 12px; }
+
+.desk { gap:12px; }
+.desk .overviewStatus [role=alert] { padding:10px 12px; background:#ffdda0; color:#642b18; border-left:4px solid #a0481c; }
+@media (max-height:480px) and (orientation:landscape) {
+  .desk { gap:7px; }
+  .overviewStatus { gap:6px; }
+  .overviewStatus .barHeader { margin:0; }
+}
+
+/* Personnel and accounts share a single toolbar in short, wide viewports. */
+@media (min-width: 600px) and (max-height: 480px) and (orientation: landscape) {
+  .page[data-embedded]:has(> [data-staff-accounting]) {
+    display:flex; flex-wrap:wrap; align-items:center; padding:4px 6px 24px; gap:4px 8px;
+  }
+  .page[data-embedded]:has(> [data-staff-accounting]) > .departments { margin:0; gap:4px; }
+  .page[data-embedded]:has(> [data-staff-accounting]) > .departments button { padding-inline:8px; }
+}

@@ -63,3 +63,8 @@
   .playerName strong { font-size:14px; }
   .rows small { font-size:12px; }
 }
+
+.rankings .champion { border:2px solid #122f2c; border-top:5px solid #edb641; background:#fff4d8; }
+.rankings .rows li[data-own=true] { border-left:4px solid #07594f; background:#f6e1a1; }
+.rankings .rank { font-variant-numeric:tabular-nums; }
+.rankings .rows li:first-child .rank { color:#122f2c; border-bottom:3px solid #edb641; }

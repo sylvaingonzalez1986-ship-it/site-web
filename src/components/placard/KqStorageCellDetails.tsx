@@ -1,10 +1,10 @@
-import Image from "next/image";
+import { KqVesselRack } from "./KqVesselRack";
 import type { Ref } from "react";
 import { ArrowRight } from "lucide-react";
 import { kqStorageVarietyKey, type KqStorageLotIdentity } from "@/lib/kq-storage-lot-identity";
 import type { KqStorageCell } from "@/lib/kq-storage-cell-view";
 import { getKqStorageContainer } from "@/lib/kanab-quest-storage";
-import { KQ_STORAGE_CONTAINER_ARTWORK } from "@/lib/kanab-quest-storage-artwork";
+
 import { KqProgressMeter } from "./KqVisuals";
 import { KqStorageStatusGlyph } from "./KqStorageStatusMark";
 import styles from "./KqWarehousePostHarvest.module.css";
@@ -13,7 +13,7 @@ const format = (v: number) => v.toLocaleString("fr-FR", {maximumFractionDigits: 
 const mass = (units: number) => units >= 10_000 ? `${format(units/10_000)} kg` : `${format(units/10)} g`;
 export function KqStorageCellDetails({sectionRef, cell, known, incomplete, identities, onOpenLot}: {sectionRef?: Ref<HTMLElement>; identities: ReadonlyMap<string, KqStorageLotIdentity>; cell: KqStorageCell; known: boolean; incomplete: boolean; onOpenLot?: (id: string) => void}) {
   const product = getKqStorageContainer(cell.code);
-  const art = KQ_STORAGE_CONTAINER_ARTWORK[cell.code];
+
   const names = new Map<string, number>();
   for (const {lot} of cell.lots) {
     const name = kqStorageVarietyKey(lot.varietyName);
@@ -23,13 +23,14 @@ export function KqStorageCellDetails({sectionRef, cell, known, incomplete, ident
   const compact = known && cell.lots.length >= 5;
   return <section ref={sectionRef} tabIndex={-1} className={styles.storageCellSheet} data-storage-cell-sheet={cell.id} data-storage-cell-compact={compact || undefined} aria-label={`Case ${cell.x+1}, ${cell.y+1} du Stockage`}>
     <header className={styles.storageCellHeader}>
-      {art && <Image src={art.src} alt="" width={60} height={60} className={styles.storageCellImage} />}
+
       <div><h5>{product?.name ?? "Contenant"}</h5><small>Case {cell.x+1} · {cell.y+1}</small></div>
       {known && cell.lots.length > 1 && <div className={styles.storageCellTotals}>
         <strong>{cell.lots.length} lots</strong>
         {compact && !incomplete && <small>{cell.occupied} / {cell.slots} {cell.code === "GLASS-1L" ? "bocaux" : "contenants"} occupés</small>}
       </div>}
     </header>
+    {known && !incomplete && cell.slots > 0 && <KqVesselRack cell={cell}/>}
     {known && cell.lots.length ? <ul>
       {cell.lots.map(({lot, units}) => {
         const p = lot.projection;

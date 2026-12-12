@@ -65,3 +65,69 @@
   .gains dt { flex-wrap: wrap; font-size: 10px; }
   .gains dd { font-size: 28px; }
 }
+
+/* Le jury reçoit déjà un verdict signé : la mise en scène ne touche jamais au tirage. */
+.dialog .body .hero {
+  isolation:isolate; position:relative; overflow:hidden; padding:12px;
+  color:#fff4d8; background:#28445a; border:2px solid #122f2c; border-image:none;
+  box-shadow:inset 0 0 0 3px #ffffff18,0 3px #122f2c;
+}
+.dialog .body .hero[data-won=true]{background:#07594f}
+.tide { position:absolute; z-index:-1; inset:0 0 0 auto; width:68%; opacity:.64; pointer-events:none; }
+.tide svg { width:100%; height:100%; }
+.crest { flex:none; filter:drop-shadow(0 3px 1px #0f292c80); }
+.hero .eyebrow {color:#fff4d8; font-size:12px; }
+.dialog .hero h2 { color:inherit; font-size:clamp(23px,7vw,42px); white-space:normal; text-shadow:0 2px #122f2c;}
+.hero .score { color:#fff4d8; background:#122f2c; border-block:1px solid #edb641; padding:5px 9px; font-variant-numeric:tabular-nums; font-size:clamp(29px,7vw,51px); }
+.hero .score span { color:#edb641; }
+.matchup { margin:12px 0 6px; font-weight:700; font-size:14px; }
+.bouts { margin:0 0 12px; padding:0; display:flex; flex-wrap:wrap; gap:4px; list-style:none; }
+.bouts li { flex:1 1 24%; padding:7px; color:#fff4d8; background:#28445a; clip-path:polygon(0 0,100% 0,100% 90%,50% 100%,0 90%); font-size:12px; min-width:0; overflow-wrap:anywhere; }
+.bouts [data-won=true] { background:#07594f; }
+.bouts strong,.bouts span { display:block; line-height:1.24; }
+.bouts span { margin-top:3px; margin-bottom:4px; color:#ffdc81; font-weight:700; }
+.dialog .gains>div { border:0; border-top:2px solid #122f2c; background:#122f2c0a; }
+.dialog .gains>div[data-reward]{background:#fce5a2}
+.body .gains dd { margin-top:3px; }
+.dialog .body .takeaway { border:0; border-left:4px solid #07594f; background:#e2edde; }
+.dialog .details[open]>.analysis { background:#fff4d8; }
+@media (max-width:475px) {
+  .dialog .body .hero { padding:9px; gap:8px; }
+  .hero .tide { opacity:.22; }
+  .crest svg {width:33px;height:33px}
+  .hero .eyebrow {font-size:11px}
+  .hero .score { padding:3px 5px; }
+  .bouts li {padding:6px 4px 8px; font-size:11px;}
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .dialog .body { padding:5px 10px 10px; }
+  .dialog .body .hero { padding:5px 10px; }
+  .dialog .hero h2,.dialog .hero .score { font-size:29px; }
+  .hero .score { padding:2px 6px; }
+  .crest svg {height:39px;width:39px}
+  .matchup { margin:6px 0 3px; }
+  .bouts { margin-bottom:5px; }
+  .bouts li { display:flex; flex-wrap:wrap; gap:2px 6px; align-items:center; justify-content:space-between; padding:6px 7px 8px; }
+  .bouts span { margin:0; }
+  .dialog .gains>div { padding:5px 7px; display:flex;gap:6px;align-items:center;justify-content:space-between; }
+  .body .gains dd { font-size:21px; margin:0; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .bouts li {animation:flagFall 180ms ease-out var(--deal-delay) backwards}
+  .hero .score {animation:stamp 205ms cubic-bezier(.15,.83,.3,1.3) 195ms backwards}
+  .hero[data-won=true] .crest {animation:stamp 230ms ease-out 230ms backwards}
+}
+@keyframes flagFall{from{transform:translateY(-6px);opacity:0}}
+@keyframes stamp{from{transform:scale(1.13) rotate(-4deg);opacity:.2}}
+.dialog[data-verdict-result] { background:#fff4d8; border:2px solid #122f2c; border-radius:4px 11px; box-shadow:inset 0 0 0 2px #e6c585,0 6px #122f2c; }
+.dialog[data-verdict-result]>header button,.dialog[data-verdict-result] .continue,.dialog[data-verdict-result] .secondary {
+  color:#122f2c; background:#edb641; border:2px solid #122f2c; border-radius:3px 8px; box-shadow:inset 0 2px #ffe097,0 2px #122f2c;
+}
+.dialog[data-verdict-result] .secondary { background:#fff4d8; box-shadow:0 2px #122f2c; }
+.dialog[data-verdict-result] .tide {right:14%;width:48%}
+.dialog .hero .eyebrow {color:#fff4d8}
+@media(max-width:450px){.dialog[data-verdict-result] .tide {right:20%;width:39%}}
+@media(max-height:520px) and (orientation:landscape) {
+  .dialog[data-verdict-result]>header {min-height:48px; padding:2px 6px 6px}
+  .dialog[data-verdict-result]>footer {padding:6px 8px}
+}

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import type { KqTournamentPlayer } from "@/lib/kanab-quest-school-tournament";
 import type { QuizzShowMode } from "./world/quizzshow-set";
 import type { createQuizzShowRenderer, QuizzShowDestination } from "./world/quizzshow-renderer";
+import { KqEstranStudio } from "./KqEstran";
 import styles from "./KqQuizzShowScene.module.css";
 
 const emptySeats: readonly (KqTournamentPlayer | null)[] = [];
@@ -74,10 +75,8 @@ export function KqQuizzShowScene({ mode, seats = emptySeats, motion = true, feat
   }, [mode]);
 
   return <div className={styles.frame} data-quizzshow-scene={mode} data-featured-seat={featuredSeat} role="img" aria-label={descriptions[mode]}>
-    <div className={styles.poster} style={{ backgroundImage: `url('/placard/school/isometric/${mode}.webp')` }}>
-      {mode === "tournament" ? seats.map((player, index) => player &&
-        <div key={index} className={styles.poster} style={{ backgroundImage: `url('/placard/school/isometric/seat-${index + 1}.webp')` }} />
-      ) : null}
+    <div className={styles.poster}>
+      <KqEstranStudio mode={mode} occupied={mode === "tournament" ? seats.map(Boolean) : []} />
     </div>
     <canvas ref={canvas} aria-hidden="true" />
   </div>;

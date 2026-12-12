@@ -40,6 +40,22 @@ export async function settleKqIncidents(userId: string, clock: Clock) {
     });
     const batch = kqSettledIncidentRuns(runs, day);
     if (!batch.length) return;
+    // Validate the entire candidate before requesting a single atomic write.
+    // The parser also rejects duplicate observations and intervention receipts.
+    const ids = batch.flatMap(row => row.simulation.incidents.map(incident => incident.id));
+    if (new Set(ids).size !== ids.length || batch.length !== runs.length || new Set(batch.map(row => row.id)).size !== runs.length
+      || batch.some(({ id, simulation }, index) => {
+        const run = runs[index];
+        const history = new Map(run.simulation.incidents.map(i => [i.id, i.appearedDay]));
+        for (const incident of simulation.incidents) {
+          if (history.has(incident.id) ? history.get(incident.id) !== incident.appearedDay
+            : incident.appearedDay <= run.simulation.day) return true;
+          history.delete(incident.id);
+        }
+        return history.size !== 0 || id !== run.id || simulation.day !== day || simulation.day < run.simulation.day
+          || simulation.lastGeneratedId < run.simulation.lastGeneratedId
+          || !parseKqGameSave(encodeKqSave({ ...run.state, incidentSimulation: simulation }));
+      })) throw new Error("[supabase:kq-incidents] Suivi incohérent, sauvegarde conservée.");
     const saved = await supabase.rpc("rpc_kq_settle_incidents", { p_user_id: userId, p_runs: batch });
     if (saved.error) throw new Error("[supabase:kq-incidents] Suivi indisponible.");
     if (saved.data === true) return;

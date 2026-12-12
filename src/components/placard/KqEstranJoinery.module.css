@@ -1,0 +1,10 @@
+@keyframes tide {
+  0%, 100% { opacity: .25; }
+  45% { opacity: .48; }
+  75% { opacity: .39; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sun { animation: tide 12s ease-in-out infinite; }
+  .blades { transform-origin: -.25px -15px; animation: turn 1.6s linear infinite; }
+}
+@keyframes turn { to { transform:rotate(360deg); } }

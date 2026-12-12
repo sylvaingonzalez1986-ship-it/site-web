@@ -25,7 +25,10 @@ export function kqIncidentNear(a: SceneZone, b: SceneZone) {
 }
 
 export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: number) {
-  const ready = runs.filter(r => r.plantedDay <= day);
+  // A stale clock cannot describe a complete graph. Never advance the older
+  // beds alone or rewind the newer ones, even after an out-of-order restore.
+  if (!Number.isSafeInteger(day) || runs.some(r => r.plantedDay > day || r.simulation.day > day)) return [];
+  const ready = runs;
   // Supabase row order is not authority for which source wins a shared target.
   // Sort processing only: callers still get the same order as their snapshot.
   const ordered = [...ready].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -69,6 +72,9 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
     combined = advanceKqIncidents(combined, next, edges);
     inject(next);
     for (const r of ordered) {
+      // A snapshot already includes all scheduled draws through its own day.
+      // Even if no pressure remains, never regenerate an old or blocked arrival.
+      if (next <= r.simulation.day) continue;
       const zone = getKqLivingIncidentZone(r.state);
       const age = next - r.plantedDay;
       const draw = r.simulation.seedKey;

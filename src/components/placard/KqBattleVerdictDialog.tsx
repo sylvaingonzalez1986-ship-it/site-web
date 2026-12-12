@@ -1,9 +1,10 @@
 "use client";
 
+import { KqEstranCoast, KqEstranSeal } from "./KqEstran";
 import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
-import { ArrowRight, ChevronDown, Gift, ShoppingBag, Sparkles, Star, Swords, Trophy } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRight, ChevronDown, Gift, ShoppingBag, Sparkles, Star } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
 import { AppDialog } from "@/components/ui/AppDialog";
 import type { KqOfficialBattle } from "@/lib/kanab-quest-api";
 import { getKqJuryTakeaway, type KqJuryAnalysisInput } from "@/lib/kanab-quest-jury-analysis";
@@ -53,11 +54,19 @@ export function KqBattleVerdictDialog({ battleId, flowerId, kind, winner, subtit
           : !onOpenLot ? <button type="button" className={styles.continue} onClick={onClose}>Continuer</button> : null}
     </div>}>
     <div className={styles.hero} data-won={won}>
-      <span className={styles.emblem}>{won ? <Trophy aria-hidden="true" /> : <Swords aria-hidden="true" />}</span>
+      <span className={styles.tide}><KqEstranCoast /></span>
+      <span className={styles.crest}><KqEstranSeal /></span>
       <div><span className={styles.eyebrow}>{kind === "training" ? `Entraînement${trainingProgress ? ` · ${trainingProgress}` : ""}` : "Duel officiel"}</span><h2 id={titleId}>{won ? "Victoire !" : "Défaite"}</h2></div>
       <strong className={styles.score} aria-label={`${playerScore} manches gagnées, ${opponentScore} perdues`}>{playerScore}<span>–</span>{opponentScore}</strong>
     </div>
     <p className={styles.matchup}>{subtitle}</p>
+    {rounds.length > 0 && <ol className={styles.bouts} aria-label="Résultats par manche">
+      {rounds.map((round, index) => <li key={round.code} data-won={round.winner === "player"}
+        style={{ "--deal-delay": Math.min(index, 4) * 65 + "ms" } as CSSProperties}>
+        <strong>{round.label}</strong>
+        <span>{round.winner === "player" ? "Toi" : "Adversaire"}</span>
+      </li>)}
+    </ol>}
     <dl className={styles.gains} aria-label="Gains de ce combat">
       <div><dt><Sparkles size={15} aria-hidden="true" />EXP d’Arène</dt><dd>+{experience.toLocaleString("fr-FR")}</dd></div>
       <div><dt><Star size={15} aria-hidden="true" />Points de défis</dt><dd>+{challengePoints.toLocaleString("fr-FR")}</dd></div>

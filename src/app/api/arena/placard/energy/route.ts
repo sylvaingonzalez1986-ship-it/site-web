@@ -1,3 +1,4 @@
+import { financeOwnerProblem } from "@/lib/kanab-quest-finance-recovery";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getKqPlayerWorkErrorMessage } from "@/lib/kanab-quest-player-work-errors";
 import { NextResponse } from "next/server";
@@ -38,6 +39,8 @@ export async function POST(request: Request) {
     const boundedBody = await readRequestBody(request);
     if (!boundedBody.ok) return boundedBody.response;
     const payload = await boundedBody.body.json() as { requestKey?: string; expectedCents?: number };
+    const ownerProblem = financeOwnerProblem(payload, session.customerId);
+    if (ownerProblem) return NextResponse.json({ code: "finance_owner_changed", error: "Reconnecte-toi au compte de cette confirmation." }, { status: ownerProblem === "invalid" ? 400 : 409 });
     return NextResponse.json(await payKqEnergy({ userId: session.customerId, requestKey: String(payload.requestKey ?? ""), expectedCents: payload.expectedCents ?? 0 }), { headers });
   } catch (error) { return failure(error); }
 }

@@ -3,7 +3,7 @@
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, ChevronDown, Landmark, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import { BadgeCheck, ChevronDown, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { getKqBankerDialogue, getKqBankTerms, isKqBankSnapshot, parseKqBankEuros, KQ_BANK_INSTALLMENT_COUNT, KQ_BANK_SCENARIOS, KQ_BANK_TIERS, type KqBankSnapshot } from "@/lib/kanab-quest-bank";
 import { KqFinanceRecoveryNotice, useKqFinanceRecovery } from "./KqFinanceRecovery";
@@ -12,6 +12,7 @@ import { KqAllocationBar, KqBarChart, KqProgressMeter } from "./KqVisuals";
 import { KqBankCreditChart, KqBankRepaymentChart } from "./KqBankVisuals";
 import { KqBankConfirmation, type KqBankDraft } from "./KqBankConfirmation";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote } from "./KqHelpDashboard";
+import { KqDeskStamp } from "./KqEstranOfficeArt";
 import styles from "./KqBankLoans.module.css";
 
 const euros = (cents: number) => (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
@@ -121,7 +122,7 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
 
   return <section className={styles.bank} aria-labelledby="bank-loans-title" data-sylvain-target="bank"
     data-sylvain-seen={!api.isTutorial && data && !busy && !error ? "bank" : undefined} tabIndex={-1}>
-    <header className={styles.heading}><Landmark aria-hidden="true" size={25} /><h3 id="bank-loans-title">{loan ? "Mon prêt" : "Prêts"}</h3><button type="button" className={styles.refresh} disabled={busy} aria-label="Actualiser le dossier bancaire" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={18} aria-hidden="true" /></button></header>
+    <header className={styles.heading}><KqDeskStamp kind="bank" size={36} /><h3 id="bank-loans-title">{loan ? "Mon prêt" : "Prêts"}</h3><button type="button" className={styles.refresh} disabled={busy} aria-label="Actualiser le dossier bancaire" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={18} aria-hidden="true" /></button></header>
     {!data && !error ? <p role="status">Le banquier examine ton dossier…</p> : null}
     {error && !draft ? <p className={styles.error} role="alert">{error}</p> : null}
     <KqFinanceRecoveryNotice recovery={recovery} resume={() => void confirm()} />
@@ -158,26 +159,31 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
           <ol className={styles.schedule}>{loan.schedule.map((item, i) => <li key={item.at}><span><strong>Échéance {i + 1}</strong><time dateTime={item.at}>{date(item.at)}</time></span><span><strong>{euros(item.amountCents)}</strong><small>{euros(item.paidCents)} réglés · {euros(item.amountCents - item.paidCents)} restant</small></span></li>)}</ol>
         </details>
       </div> : offer ? <div className={styles.offer} data-bank-offer>
-        <p className={styles.priorityLabel}>Un prêt est disponible. Choisis un montant pour voir son coût.</p>
+        <div className={styles.termsGrid}>
+        <section className={styles.estimate} aria-label="Montant du prêt">
         <dl className={styles.keyNumbers}>
           <div><dt>Plafond autorisé</dt><dd id="bank-personal-limit">{euros(offer.maxCents)}</dd></div>
           <div data-bank-cash><dt>Trésorerie disponible</dt><dd>{euros(data.cashCents)}</dd></div>
         </dl>
         <label className={styles.amountLabel} htmlFor="bank-loan-amount">Montant à emprunter · euros de jeu</label>
         <div className={styles.amount}><input id="bank-loan-amount" inputMode="decimal" value={amount} disabled={busy} onChange={event => setAmount(event.target.value)} aria-describedby="bank-amount-bounds" aria-invalid={!validAmount} /><span>€</span></div>
+          <input className={styles.amountRange} type="range" aria-label="Ajuster le montant du prêt" min={offer.minCents} max={offer.maxCents} step={100} value={Math.max(offer.minCents, Math.min(amountCents, offer.maxCents))} aria-valuetext={euros(Math.max(offer.minCents, Math.min(amountCents, offer.maxCents)))} disabled={busy} onChange={event => setAmount((Number(event.target.value) / 100).toFixed(2))} />
         <p className={styles.bounds} id="bank-amount-bounds">De {euros(offer.minCents)} à {euros(offer.maxCents)}.</p>
+        </section>
+        <section className={styles.quote} aria-label="Projection du remboursement">
         {terms ? <>
-          <dl className={styles.costs}>
+          <dl className={styles.costs} aria-live="polite" aria-atomic="true">
             <div><dt>Intérêts fixes · {percent(offer.rateBps)}</dt><dd>{euros(terms.interestCents)}</dd></div>
             <div><dt>Total à rembourser</dt><dd>{euros(terms.totalCents)}</dd></div>
           </dl>
           <p className={styles.installments} id="bank-installment-repayment"><strong>{KQ_BANK_INSTALLMENT_COUNT} prélèvements de {installmentMinCents === installmentMaxCents ? euros(installmentMinCents) : euros(installmentMinCents) + " à " + euros(installmentMaxCents)}</strong><span>Tous les {monthLabel}, pendant {durationLabel}. Premier prélèvement {fast ? "40 h" : "5 jours"} après la signature.</span></p>
         </> : <p className={styles.error} role="status">Saisis un montant entre {euros(offer.minCents)} et {euros(offer.maxCents)}, avec au maximum deux décimales.</p>}
-        <button type="button" className={styles.primary} data-bank-review disabled={!terms || busy} onClick={() => { if (terms) review({ action: "borrow", quoteId: offer.quoteId, amountCents, expectedRateBps: offer.rateBps }); }}>Examiner le contrat</button>
+        <button type="button" className={styles.primary} data-bank-review data-kq-finance-primary disabled={!terms || busy} onClick={() => { if (terms) review({ action: "borrow", quoteId: offer.quoteId, amountCents, expectedRateBps: offer.rateBps }); }}>Examiner le contrat</button>
+        </section>
+        </div>
         <p className={styles.hint}>Aucun prêt avant ta confirmation. Les intérêts restent dus en cas de remboursement anticipé.</p>
         <details className={styles.details}>
           <summary>Choisir un montant rapidement <ChevronDown size={16} aria-hidden="true" /></summary>
-          <input className={styles.amountRange} type="range" aria-label="Ajuster le montant du prêt" min={offer.minCents} max={offer.maxCents} step={100} value={Math.max(offer.minCents, Math.min(amountCents, offer.maxCents))} aria-valuetext={euros(Math.max(offer.minCents, Math.min(amountCents, offer.maxCents)))} disabled={busy} onChange={event => setAmount((Number(event.target.value) / 100).toFixed(2))} />
           <div className={styles.amountPresets} role="group" aria-label="Choisir un montant de prêt">{([{ label: "25 %", share: .25 }, { label: "50 %", share: .5 }, { label: "Maximum", share: 1 }] as const).map(preset => {
             const cents = Math.min(offer.maxCents, Math.max(offer.minCents, Math.round(offer.maxCents * preset.share)));
             return <button type="button" key={preset.label} disabled={busy} aria-pressed={amountCents === cents} aria-label={preset.label + " du plafond : " + euros(cents)} onClick={() => setAmount((cents / 100).toFixed(2))}>{preset.label}</button>;

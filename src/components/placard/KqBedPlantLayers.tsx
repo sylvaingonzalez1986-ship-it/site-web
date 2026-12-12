@@ -1,3 +1,4 @@
+import {useState} from "react";
 import type {kqBedVisualGrowth} from "@/lib/kq-bed-visual-growth";
 
 type Frame=NonNullable<ReturnType<typeof kqBedVisualGrowth>>;
@@ -22,29 +23,58 @@ export function KqBedRootLayer({frame}:{frame:Frame}){
     {Array.from({length:5},(_,k)=>{
       const t=(k+2)/8;if(amount<t)return null;
       const fx=(1-t)*(1-t)*x+2*t*(1-t)*bx+t*t*cx,fy=(1-t)*(1-t)*y+2*t*(1-t)*by+t*t*cy;
-      const side=dx>x?1:-1,endX=fx+side*(14+k*2),endY=fy+(k%2?18:-12);
-      return <path key={k} d={`M${fx} ${fy}Q${fx+side*7} ${fy+4} ${endX} ${endY}`} stroke="#e4cda5" strokeWidth=".76" opacity=".8"/>;
+      const side=dx>x?1:-1;
+      const elongation=Math.min(1,4*(amount-t));
+      const length=elongation*(17+k*4);
+      const vertical=(k%2?1:-1)*elongation*(13+(k*17+i*7)%21);
+      const endX=fx+side*length, endY=fy+vertical;
+      const fine=Array.from({length:5},(_,j)=>{
+        const u=(j+2)/7, curveX=fx+side*length*u,curveY=fy+vertical*(.35*u+.65*u*u);
+        const fork=(j%2?1:-1)*(3+((i+j+k)*7)%11)*elongation;
+        return `M${curveX.toFixed(1)} ${curveY.toFixed(1)}q${(length*side*.17).toFixed(1)} 0 ${(side*length*.32).toFixed(1)} ${fork.toFixed(1)}`;
+      }).join("");
+      return <g key={k} stroke="#efd6ac">
+        <path d={`M${fx} ${fy}Q${fx+side*length*.5} ${fy+vertical*.175} ${endX} ${endY}`} strokeWidth="1.15" opacity=".87"/>
+        <path d={fine} strokeWidth=".7" opacity=".72"/>
+      </g>;
     })}</g>;
   })}
  </g>;
 }
 export function KqBedPlantLayer({frame}:{frame:Frame}){
  const growth=.12+.88*frame.shoot;
+ const [stemError,setStemError]=useState(false);
+ const [missing,setMissing]=useState<string[]>([]);
  if(frame.phase===0)return null;
  if(frame.phase===1)return <g data-live-plant={frame.phase} transform={`translate(502 239) scale(${.55+frame.shoot})`}>
   <path d="M0 0q1-16-2-32" fill="none" stroke="#667b42" strokeWidth="2.1"/>
   <path d="M-1-26Q-11-40-26-33Q-21-22-1-26M-1-26Q11-41 26-35Q22-23-1-26" fill="#809552" stroke="#456437" strokeWidth="1.1"/>
  </g>;
  return <g data-live-plant={frame.phase} transform={`translate(502 223) scale(${growth})`}>
-  <image href="/placard/sol-vivant/plante-chanvre.webp" x="-120" y="-356" width="240" height="360"
-    style={{filter:`saturate(${1-frame.late*.37})`}} />
+  {stemError?<g data-botanical-fallback="">
+    <path d="M0 0Q-8-98 5-182T0-342" stroke="#50652b" strokeWidth="5" fill="none"/>
+    {Array.from({length:13},(_,i)=>{
+      const side=i%2?-1:1, span=1-i/20;
+      return <g key={i} transform={`translate(0 ${-54-i*21}) scale(${side*span} ${span})`}>
+        <path d="M0 0Q29-26 60-29" fill="none" stroke="#51652a" strokeWidth="3"/>
+        {[-2,-1,0,1,2].map(n=><g key={n} transform={`translate(60 -29) rotate(${n*27-12}) scale(${1-Math.abs(n)*.16})`}>
+          <path d="M0 0Q20-13 30-7L28-5L38-5L35-3L53 0Q29 14 0 0" fill={i%3?"#487338":"#658c39"} stroke="#2d552a"/>
+          <path d="M0 0Q24-2 51 0" fill="none" stroke="#aabe67" strokeWidth="1.3"/>
+        </g>)}
+      </g>;
+    })}
+  </g>:<image onError={()=>setStemError(true)} href="/placard/sol-vivant/plante-chanvre.webp" x="-120" y="-356" width="240" height="360"
+    style={{filter:`saturate(${1-frame.late*.37})`}} />}
   {frame.phase>=3&&flowerSites.map(([x,y,size,delay],i)=>{
     const flower=frame.blossom(delay);
     return <g key={i} data-flower-site={i} transform={`translate(${x} ${y}) rotate(${i===0?0:i%2===0?-14:12})`}>
-      {flowerArt.map((name,n)=>flower[n].opacity>0&&<image key={name}
+      {flowerArt.map((name,n)=>flower[n].opacity>0&&(missing.includes(name)?
+       <g key={name} data-live-floral-art={name} opacity={flower[n].opacity} transform={`scale(${flower[n].scale*size/32})`}>
+        {Array.from({length:16},(_,j)=><ellipse key={j} rx="5" ry="7" cx={Math.sin(j*2.7)*9} cy={-j*1.6} fill={n===3?"#957842":j%3?"#758833":"#c3cc72"} stroke="#526431"/>)}
+       </g>:<image key={name} onError={()=>setMissing(list=>list.includes(name)?list:[...list,name])}
         href={`/placard/sol-vivant/floraison-${name}.webp`} data-live-floral-art={name}
         x={-size*.55} y={-size*.96} width={size*1.10} height={size*1.29}
-        opacity={flower[n].opacity} transform={`scale(${flower[n].scale})`} preserveAspectRatio="xMidYMax meet"/>)}
+        opacity={flower[n].opacity} transform={`scale(${flower[n].scale})`} preserveAspectRatio="xMidYMax meet"/>))}
     </g>;
   })}
  </g>;

@@ -1,3 +1,8 @@
+"use client";
+
+import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
+import { KqEmblem } from "./KqEmblem";
+import { KqHempPrint } from "./KqHempPrint";
 import Image from "next/image";
 import styles from "./KqPrintedArt.module.css";
 
@@ -5,6 +10,25 @@ export type KqPrintedArtKind = "school" | "quarter" | "culture" | "harvest" | "w
   | "help-team" | "help-plan" | "help-time" | "help-culture" | "help-workshop" | "help-travel" | "help-social" | "help-accounts" | "help-training" | "help-rest" | "help-care" | "help-quality" | "producer-support" | "culture-desk" | "mission-levels" | "mission-rewards" | "staff-production" | "school-library"
   | "culture-tab-play" | "culture-tab-care" | "culture-tab-cards" | "culture-tab-harvest" | "culture-tab-journal" | "culture-tab-rules"
   | "arena" | "menu" | "game-summary";
+
+// Only enabled by the game. The shop and the account album keep their own art.
+// React context also follows help/dialog portals outside the world element.
+const EstranArt = createContext(false);
+export function KqEstranArt({ children }: { children: ReactNode }) {
+  return <EstranArt.Provider value={true}>{children}</EstranArt.Provider>;
+}
+
+const marks: Partial<Record<KqPrintedArtKind, ComponentProps<typeof KqEmblem>["kind"]>> = {
+  quarter: "hub", school: "school", culture: "livingBed", harvest: "harvests", warehouse: "workshop",
+  commerce: "market", social: "social", accounts: "treasury", staff: "staff", collection: "shop",
+  missions: "missions", "card-shop": "shop", achievements: "award", mailbox: "mailbox",
+  "help-team": "staff", "help-plan": "plan", "help-time": "watch", "help-culture": "livingBed",
+  "help-workshop": "atelier", "help-travel": "plan", "help-social": "social", "help-accounts": "treasury",
+  "help-training": "school", "help-rest": "rest", "help-care": "rootCare", "help-quality": "award",
+  "producer-support": "staff", "mission-rewards": "award", "culture-tab-play": "dice",
+  "culture-tab-care": "rootCare", "culture-tab-cards": "shop", "culture-tab-harvest": "harvests",
+  "culture-tab-journal": "school", "culture-tab-rules": "plan", arena: "arena", menu: "menu", "game-summary": "missions",
+};
 
 const menuDestinations = new Set<KqPrintedArtKind>([
   "quarter", "culture", "harvest", "commerce", "warehouse", "accounts",
@@ -18,6 +42,16 @@ export function KqPrintedArt({ kind, className = "", sizes = "(max-width: 600px)
   sizes?: string;
   variant?: "menu";
 }) {
+  const estran = useContext(EstranArt);
+  if (estran && (kind === "culture-desk" || kind === "school-library" || kind === "staff-production")) {
+    return <span className={`${styles.art} ${styles.hempPrint} ${className}`} aria-hidden="true"><KqHempPrint kind={kind} /></span>;
+  }
+  const mark = estran && marks[kind];
+  if (mark) {
+    return <span className={`${styles.art} ${styles.engraving} ${variant === "menu" ? styles.menuArt : ""} ${className}`} aria-hidden="true">
+      <KqEmblem kind={mark} />
+    </span>;
+  }
   if (kind === "arena" || kind === "menu" || kind === "game-summary" || (variant === "menu" && menuDestinations.has(kind))) {
     return <span className={`${styles.art} ${styles.menuArt} ${className}`} aria-hidden="true">
       <Image src={kind === "help-workshop" ? "/placard/ui/help-workshop-v1.webp" : `/placard/ui/navigation/${kind}-v1.webp`} alt="" width={112} height={112} unoptimized />

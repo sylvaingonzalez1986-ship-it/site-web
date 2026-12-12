@@ -47,8 +47,8 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-8, 8, 8, -8, .1, 230);
-  scene.add(new THREE.HemisphereLight("#deedf5", "#81908b", 1.26));
-  const key = new THREE.DirectionalLight("#fff0ce", 2.23);
+  scene.add(new THREE.HemisphereLight("#cde9ef", "#788784", 1.34));
+  const key = new THREE.DirectionalLight("#ffe2aa", 2.54);
   key.position.set(-6, 13, 6);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -56,7 +56,7 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
   key.shadow.normalBias = .018;
   key.shadow.radius = 2.5;
   scene.add(key, key.target);
-  const fill = new THREE.DirectionalLight("#c8e6ee", 1.00);
+  const fill = new THREE.DirectionalLight("#a6d9f1", .93);
   fill.position.set(4, 5, 8);
   scene.add(fill);
   const res = createRoomResources(), stations = new Map<string, Station>(), ghosts = new Map<THREE.Material, THREE.Material>();

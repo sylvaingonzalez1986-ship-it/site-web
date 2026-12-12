@@ -44,7 +44,11 @@ export function KqDryingClimateControls({ draft, installed, initial, hasRack, ca
   const hasHeater = appliances === undefined || appliances.some(code => getKqDryerAppliance(code)?.control === "heat");
   const target = hasHeater && settings.heat ? settings.temperatureC ?? KQ_DRYER_AMBIENT_C : KQ_DRYER_AMBIENT_C;
   const trial = { ...settings, temperatureC: target };
-  const preview = projectKqDryingClimate(trial, { estimatedDryGrams: grams, capacityGrams: limit, roomM3 }, appliances, heatCoveragePermille);
+  const load = { estimatedDryGrams: grams, capacityGrams: limit, roomM3 };
+  const preview = projectKqDryingClimate(trial, load, appliances, heatCoveragePermille);
+  // Keep the saved thermostat absent for a legacy lot. Adding 18 °C selects a different time model.
+  const baseline = installed && projectKqDryingClimate(installed, load, appliances, heatCoveragePermille);
+  const comparing = baseline && (baseline.version !== preview.version || baseline.baseMinutes !== preview.baseMinutes);
   const days = preview.baseMinutes / KQ_DRYER_MINUTES_PER_GAME_DAY;
   const wait = Math.round(preview.baseMinutes / KQ_GAME_CLOCK_ACCELERATION);
   const pending = draft?.temperatureC !== undefined && (["temperatureC", "heat", ...controls.map(item => item.key)] as const)
@@ -65,10 +69,15 @@ export function KqDryingClimateControls({ draft, installed, initial, hasRack, ca
       {!hasHeater && <small id={`${temperatureId}-heater`}>Installe un chauffage pour régler la température.</small>}
     </label>
     <dl className={styles.dryingForecast} aria-label="Prévision de séchage" aria-live="polite">
-      <div><dt>Durée estimée</dt><dd data-drying-duration={days}>{decimal.format(days)} j de jeu</dd></div>
+      <div><dt>{comparing ? "Durée proposée" : "Durée estimée"}</dt><dd data-drying-duration={days}>{decimal.format(days)} j de jeu</dd></div>
       <div><dt>Arômes perdus par chauffe</dt><dd data-drying-heat-loss={preview.version === 5 ? preview.heatAromaLoss : 0}>
         {`${preview.version === 5 ? preview.heatAromaLoss : 0} pts / 100`}</dd></div>
     </dl>
+    {comparing && <p className={styles.thermalNote} data-drying-comparison aria-live="polite">
+      Réglage enregistré : <strong>{decimal.format(baseline.baseMinutes / KQ_DRYER_MINUTES_PER_GAME_DAY)} j de jeu</strong> à charge et équipement identiques, hors effet du support.
+      {baseline.version !== 5 && preview.version === 5 && " Adopter une consigne change le calcul de durée, même sans chauffage."}
+      {" "}Les lots déjà au séchage gardent leur échéance.
+    </p>}
     <p className={styles.thermalNote}>{trialGrams !== undefined ? `Lot d’essai : ${decimal.format(grams)} g · ` : ""}Repère : 14–20 j</p>
     {pending && <p className={styles.thermalNote} role="status">À enregistrer · prochains lots uniquement</p>}
     {draft?.temperatureC === undefined && <button type="button" className={styles.secondary} disabled={disabled}

@@ -143,3 +143,9 @@
 .search > label { font-size: 1rem; }
 .topicReading > summary { font-size: 1rem; }
 .recordSearch { font-size: 1rem; }
+
+.library .topicHeader { border-bottom:3px double #07594f; }
+.library .topicHeader h3 { color:#07594f; }
+.library .search { border-left:4px solid #07594f; padding-inline-start:10px; }
+.library .search input { min-height:44px; background:#fffaf0; color:#122f2c; border:2px solid #122f2c; border-radius:2px 6px; }
+.library .search input:focus-visible { outline:3px solid #edb641; outline-offset:2px; }

@@ -33,3 +33,11 @@
 .recovery small { font-size: .8125rem; }
 .recoveryStatus { overflow-wrap: anywhere; }
 .recoveryStatus:focus-visible, .recovered:focus-visible { outline: 3px solid #076c61; outline-offset: 3px; }
+
+.dialog[data-card-choice] { background:#fff4d8; border:2px solid #122f2c; box-shadow:0 4px #122f2c; }
+.dialog .cost { border-inline-start:4px solid #edb641; padding-inline-start:9px; }
+.dialog .target { border-block-end:3px double #07594f; padding-bottom:6px; }
+.dialog .actions button { border:2px solid #122f2c; border-radius:3px 8px; background:#fff4d8; color:#122f2c; box-shadow:0 2px #122f2c; }
+.dialog .actions .confirm:not(:disabled) { background:#edb641; }
+.dialog .actions button:active:not(:disabled) { translate:0 2px; box-shadow:none; }
+.dialog .actions button:disabled {background:#dce1d7; color:#455748; box-shadow:none; }

@@ -3,10 +3,10 @@ import { VILLAGE_PHASE_START, type VillageCalendar } from "./village-calendar";
 
 /** Default daylight on the village map and its isometric preview in the fitting room. */
 export const VILLAGE_LIGHT = {
-  exposure: 1.08, ambient: .23,
-  sky: "#e3eff0", ground: "#778b73", hemi: 1.19,
-  key: { color: "#ffedd2", power: 2.68, position: [-16, 26, 17] },
-  rim: { color: "#c1e1e7", power: .63, position: [15, 14, -20] },
+  exposure: 1.07, ambient: .19,
+  sky: "#bfdced", ground: "#6d8470", hemi: 1.14,
+  key: { color: "#ffe5bc", power: 2.95, position: [-16, 26, 17] },
+  rim: { color: "#c6e8fe", power: .79, position: [15, 14, -20] },
 } as const;
 
 type VillagePalette = {
@@ -30,11 +30,11 @@ const dawn: VillagePalette = {
 };
 const dusk: VillagePalette = {
   exposure: 1.02, ambient: .17, sky: "#d8a5ae", ground: "#9a7b83", hemi: .92,
-  key: { color: "#ffab78", power: 1.62 }, rim: { color: "#9a98d9", power: .57 },
+  key: { color: "#ffab78", power: 1.92 }, rim: { color: "#9a98d9", power: .57 },
   clear: "#83697f", water: [1.20, .49, .64], lamps: .31,
 };
 const night: VillagePalette = {
-  exposure: 1.04, ambient: .18, sky: "#abcbea", ground: "#8299a3", hemi: .87,
+  exposure: 1.04, ambient: .18, sky: "#a7bef3", ground: "#81999e", hemi: .87,
   key: { color: "#c4dafa", power: .61 }, rim: { color: "#a9c8eb", power: .55 },
   clear: "#152f53", water: [.12, .22, .44], lamps: 1,
 };
@@ -87,7 +87,7 @@ export function applyVillageEmissives(object: THREE.Object3D, lamps: number) {
       material.emissiveIntensity = lamps * 1.45;
     } else if (material.name === "village-window") {
       material.emissive.set("#ffb469");
-      material.emissiveIntensity = lamps * .64;
+      material.emissiveIntensity = lamps * .82;
     }
   });
 }

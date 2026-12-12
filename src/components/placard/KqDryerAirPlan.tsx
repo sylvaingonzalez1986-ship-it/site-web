@@ -4,7 +4,10 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type P
 import { getKqDryerAppliance, getKqDryerAppliances, normalizeKqDryerSwitches } from "@/lib/kq-dryer-appliances";
 import { getKqDryerAirCells, getKqDryerFanCoverage, projectKqDryerAir } from "@/lib/kq-dryer-airflow";
 import { KQ_DRYING_METHODS, type KqDryingMethod } from "@/lib/kq-drying-method";
-import { getKqWarehouseProductArtwork } from "@/lib/kanab-quest-warehouse-product-artwork";
+import { KqEstranJoinery } from "./KqEstranJoinery";
+import { KqDryingSupport } from "./KqDryingSupport";
+import { getKqDryingSupportMethod } from "@/lib/kq-drying-method";
+import { useKqSceneMotion } from "./useKqSceneMotion";
 import { getKqPostHarvestDimensions, type KqWarehouseServiceZone, type KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { createKqDryerPlanProjection, previewKqPostHarvestObjectMove, type KqDryerCell } from "@/lib/kq-dryer-plan-placement";
 import { KqDryerDisclosureHeading } from "./KqDryerDisclosureHeading";
@@ -42,7 +45,7 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
 }) {
   const titleId = useId();
   const patternId = useId();
-  const floorPatternId = useId();
+  const {ref: motionRef, motionEnabled} = useKqSceneMotion<HTMLElement>();
   const heatPatternId = useId();
   const flowMarkersId = useId();
   const [moveMode, setMoveMode] = useState(false);
@@ -192,7 +195,7 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
   const footer = !fittings.length ? "Aucun équipement installé" : kind === "storage" ? `${fittings.length} poste${fittings.length === 1 ? "" : "s"} de stockage` : !shownCells.length ? "Brassage non évalué" : stillCount > 0
     ? shared ? `${stillSupports} ${stillSupports === 1 ? "support mal brassé" : "supports mal brassés"} · cases hachurées`
       : `${stillCount} ${stillCount === 1 ? "case mal brassée" : "cases mal brassées"}` : "Supports bien brassés";
-  return <section className={styles.dryerPlan} aria-labelledby={titleId} data-dryer-air-plan={kind === "drying" || undefined} data-storage-plan={kind === "storage" || undefined}>
+  return <section ref={motionRef} data-motion-enabled={motionEnabled || undefined} className={styles.dryerPlan} aria-labelledby={titleId} data-dryer-air-plan={kind === "drying" || undefined} data-storage-plan={kind === "storage" || undefined}>
     <h4 id={titleId}>{kind === "drying" ? "Plan du séchoir" : "Plan du stockage"}</h4>
     {kind === "storage" && !!onMove && <button type="button" className={styles.secondary} aria-pressed={moveMode}
       disabled={!!confirmation || (disabled && !moveMode)} onClick={() => { stopSelecting(); setMoveMode(!moveMode); }}>
@@ -205,22 +208,8 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
       <defs>
         <pattern id={patternId} width="6" height="6" patternUnits="userSpaceOnUse"><path d="M-1 1L4 6M2 -2L8 4" className={styles.dryerStagnantMark} strokeWidth="1.35"/></pattern>
         <pattern id={heatPatternId} width="12" height="9" patternUnits="userSpaceOnUse"><path d="M1 7q2 0 2-2t2-2M6 7q2 0 2-2t2-2" className={styles.dryerHeatStroke} strokeWidth="1.1" fill="none"/></pattern>
-        <pattern id={floorPatternId} width="29" height="13" patternUnits="userSpaceOnUse"><path d="M3 9h3m8-5h1m8 7h3" stroke="#728471" strokeWidth=".42" opacity=".72"/></pattern>
       </defs>
-      <polygon points={`${p(0,0)} ${p(columns,0)} ${p(columns,rows)} ${p(0,rows)}`} fill="#c6cbb4"/>
-      <polygon points={`${p(0,0)} ${p(columns,0)} ${p(columns,rows)} ${p(0,rows)}`} fill={`url(#${floorPatternId})`} stroke="#254139" strokeWidth="2"/>
-      <polygon points={`${p(0,0,23)} ${p(columns,0,23)} ${p(columns,0)} ${p(0,0)}`} fill="#769a8a" stroke="#254139" strokeWidth="2"/>
-      <polygon points={`${p(0,0,23)} ${p(0,rows,23)} ${p(0,rows)} ${p(0,0)}`} fill="#9ab1a0" stroke="#254139" strokeWidth="2"/>
-      <polyline points={`${p(0,rows,7)} ${p(0,0,7)} ${p(columns,0,7)}`} fill="none" stroke="#346655" strokeWidth="2.35"/>
-      <polyline points={`${p(0,rows,19)} ${p(0,0,19)} ${p(columns,0,19)}`} fill="none" stroke="#c6d0b1" strokeWidth="2"/>
-      <polyline points={`${p(0,rows)} ${p(columns,rows)} ${p(columns,0)}`} transform="translate(0 3)" fill="none" stroke="#355a4d" strokeWidth="4" opacity=".8"/>
-      {[1, columns - 2].filter(col => col > 0 && col + 1 <= columns).map(col => <polyline key={`trim${col}`}
-        points={`${p(col,0,14)} ${p(col+1,0,14)}`} stroke="#e1dec0" strokeWidth="3" />)}
-
-      {Array.from({ length: Math.floor((columns-1)/3) }, (_, i) => <polyline key={`rib${i}`} points={`${p((i+1)*3,0,23)} ${p((i+1)*3,0)}`} stroke="#436b5c" strokeWidth="1.55" />)}
-      {Array.from({ length: Math.floor((rows-1)/3) }, (_, i) => <polyline key={`side${i}`} points={`${p(0,(i+1)*3,23)} ${p(0,(i+1)*3)}`} stroke="#58796b" strokeWidth="1.55" />)}
-      {Array.from({ length: columns - 1 }, (_, i) => <polyline key={`x${i}`} points={`${p(i+1,0)} ${p(i+1,rows)}`} stroke="#637365" opacity=".65" strokeWidth=".55" />)}
-      {Array.from({ length: rows - 1 }, (_, i) => <polyline key={`y${i}`} points={`${p(0,i+1)} ${p(columns,i+1)}`} stroke="#637365" opacity=".65" strokeWidth=".55" />)}
+      <KqEstranJoinery point={point} columns={columns} rows={rows} lift={28} kind={kind}/>
       {heat.map(cell => <polygon key={`heat-fill-${cell.x}:${cell.y}`} className={styles.dryerHeatFill}
         fillOpacity={heatPreview ? .12 : .24} points={cellShape(cell)} pointerEvents="none" />)}
       <KqDryerFluxMarks fan={shownFan} extractor={extractor} extractorRunning={!!settings?.exhaust}
@@ -244,7 +233,7 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
         const appliance = getKqDryerAppliance(zone.deviceCode);
         const { x: midX, y: midY } = point(zone.x + zone.width/2,zone.y + zone.height/2);
         const storeFixture = kind === "storage" ? getKqStorageFixtureVisual(zone.deviceCode) : null;
-        const artwork = storeFixture ? null : getKqWarehouseProductArtwork(zone.deviceCode);
+        const support = getKqDryingSupportMethod(zone.deviceCode);
         return <g key={zone.id} data-dryer-fitting={zone.deviceCode} data-storage-fitting={kind === "storage" ? zone.deviceCode : undefined} data-dryer-grid={`${zone.x}:${zone.y}`} className={inspecting ? styles.storageInspectFigure : undefined}
           onClick={inspecting ? event => {
             const clicked = cellAt(event.clientX,event.clientY);
@@ -257,12 +246,12 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
           {zone.id === pickedObject && <polygon points={cellShape(zone, zone.width, zone.height)} fill="#efcb68" fillOpacity=".45" stroke="#6e6035" strokeWidth="1.3" />}
           {storeFixture ? <KqStorageFixtureDrawing code={zone.deviceCode} column={zone.x + zone.width / 2} row={zone.y + zone.height / 2} point={point} />
           : appliance ? <g transform={`translate(${midX},${midY})`}>
-            <KqDryerMachineDrawing code={zone.deviceCode} running={!!settings?.[appliance.control]} />
+            <KqDryerMachineDrawing code={zone.deviceCode} running={!!settings?.[appliance.control]} animate={motionEnabled} />
           </g> : <>
             <polygon points={`${p(zone.x,zone.y)} ${p(zone.x+zone.width,zone.y)} ${p(zone.x+zone.width,zone.y+zone.height)} ${p(zone.x,zone.y+zone.height)}`}
               fill="none" stroke="#28493c" strokeWidth="1.1"/>
             <ellipse cx={midX} cy={midY+1} rx="9" ry="3" fill="#354a3c" opacity=".23"/>
-            {artwork && <image href={artwork.src} x={midX-11} y={midY-20} width="22" height="22" />}
+            {support && <g transform={`translate(${midX},${midY})`}><KqDryingSupport method={support} tall={zone.deviceCode === "SIM-DRYING-03"}/></g>}
           </>}
         </g>;
       })}

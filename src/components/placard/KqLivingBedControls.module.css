@@ -27,7 +27,7 @@
 .issue { color: #842d20; font-weight: 700; }
 .primary {
   border: 12px solid transparent;
-  border-image: url("/placard/ui/control-teal-v2.webp") 74 fill stretch;
+  border-image: var(--game-control-teal) 74 fill stretch;
   background: transparent;
   color: #fff;
   padding: .22rem .5rem;
@@ -53,7 +53,7 @@
 .compare button {
   min-height: 44px;
   border: 9px solid transparent;
-  border-image: url("/placard/ui/control-paper-v2.webp") 74 fill stretch;
+  border-image: var(--game-control-paper) 74 fill stretch;
   background: transparent;
   color: #17342a;
   padding: .2rem .35rem;
@@ -163,14 +163,55 @@
 .aquariumEntry { margin:.5rem 0 .8rem; }
 .aquariumEntry > summary { cursor:pointer; display:list-item; list-style-position:inside; min-height:44px; width:100%; box-sizing:border-box; }
 .aquariumEntry > summary:focus-visible { outline:2px solid #124e42; }
-.aquarium { margin:.6rem 0; padding:.35rem; background:#e9dfbc; border:1px solid #6b7853; border-radius:4px; }
-.aquariumArt { display:block; width:100%; height:auto; background:#e9dfbc; }
-.aquariumTools, .aquariumTools > div { display:flex; flex-wrap:wrap; gap:.3rem; }
-.aquariumTools button { min-height:44px; border:8px solid transparent; border-image:var(--game-control-paper,url("/placard/ui/control-paper-v2.webp")) 62 fill stretch; background:transparent; color:#163328; padding:.13rem .38rem; cursor:pointer; }
-.aquariumTools button[aria-pressed=true] { border-image-source:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); }
-.aquariumTools button:focus-visible { outline:2px solid #175148; outline-offset:2px; }
-.aquarium figcaption { margin:.4rem .1rem .15rem; font-size:.875rem; line-height:1.35; }
+
+.aquarium {
+  margin:.6rem 0; background:#123833; color:#fff5d8;
+  border:2px solid #0a2423; border-radius:12px 4px 12px 4px;
+  box-shadow:inset 0 0 0 1px #8d845d,0 3px 0 #092723;
+  display:grid; grid-template-columns:minmax(0,1fr); overflow:hidden;
+}
+.aquariumStage { display:grid; place-items:center; background:#0b211f; position:relative; }
+.aquariumArt { width:100%; display:block; height:auto; max-height:63dvh; }
+.aquariumTools {
+  display:grid; grid-template-columns:1fr max-content;
+  gap:.35rem; padding:.45rem; align-items:center; align-content:center;
+}
+.aquariumTitle {font-size:1.04rem; padding-left:.3rem; color:#f8cf78;}
+.aquariumTools > div {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(6.7rem,100%),1fr));
+  grid-column:1/-1; gap:.3rem;
+}
+.aquariumTools button {
+  min-height:44px; margin:0; border:1px solid #86ae9d; border-bottom:3px solid #071d1c;
+  border-radius:6px 3px 6px 3px; background:#1e514b; color:#fff7dc;
+  padding:.25rem .4rem; font:700 .88rem/1.2 var(--font-body,system-ui),sans-serif;
+  cursor:pointer; transition:transform 90ms ease-out; overflow-wrap:anywhere;
+}
+.aquariumTools > button:not(.aquariumPause) { grid-column:1/-1; background:#faf0d7; color:#162c28; }
+.aquariumTools button[aria-pressed=true] {
+  background:#f6c151; color:#132d28; border-color:#ffdd83; border-bottom-color:#906725;
+  box-shadow:inset 0 0 0 2px #805a1b;
+}
+.aquariumTools button[aria-pressed=true]::before { content:""; display:inline-block; width:.34em; height:.34em; border:2px solid; transform:rotate(45deg); margin-right:.45em; vertical-align:middle; }
+.aquariumTools .aquariumPause { display:inline-flex; align-items:center; gap:.3rem; background:#0e322d; border:0; }
+.aquariumTools button:focus-visible { outline:2px solid #fff9db; outline-offset:1px; }
+.aquariumTools button:active { transform:translateY(2px); }
+.aquarium figcaption { grid-column:1/-1; padding:.5rem .75rem; background:#081f20; color:#c0dccd; font-size:.875rem; line-height:1.35; }
+.aquarium figcaption strong { color:#fff1cf; }
 .aquarium figcaption span { display:block; }
+.aquariumEntry {container:terrarium / inline-size;}
+@container terrarium (min-width:34rem) {
+  .aquarium { grid-template-columns:minmax(0,1fr) clamp(15.5rem,32%,19rem); }
+  .aquariumTools > div { grid-template-columns:1fr 1fr; }
+  .aquariumTools > div > :last-child:nth-child(odd) { grid-column:1/-1; }
+  .aquariumStage {
+    background:linear-gradient(90deg,#0b2827 0%,transparent 35% 65%,#0b2827 100%),
+    repeating-linear-gradient(90deg,#081f1e 0 3px,#173932 3px 4px,#13332f 4px 28px);
+  }
+  .aquariumArt { max-height: min(70dvh,550px); }
+}
+@media (prefers-reduced-motion:reduce) { .aquariumTools button {transition:none} }
+
 
 .draftBed{color:#203d29;background:#ece0bf;border:1px solid #726143;border-radius:4px;margin:.6rem 0;padding:.45rem .6rem}
 .draftBed figcaption{flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.3rem;display:flex}
@@ -204,7 +245,7 @@
 .shopEntries>li small{display:block}
 .shopEntries>li button{font-size:.88rem;min-height:44px}
 
-.aquariumSpecimen { display:flex; align-items:center; gap:.65rem; margin:.45rem 0; font-size:.875rem; }
+.aquariumSpecimen { grid-column:1/-1; padding:0 .6rem; display:flex; align-items:center; gap:.65rem; margin:.45rem 0; font-size:.875rem; }
 .aquariumSpecimen svg { display:block; width:clamp(83px,26%,148px); flex:none; background:radial-gradient(ellipse at 42% 33%,#c6b38d,#8c6b47 130%); border:1px solid #6d6248; border-radius:4px; }
 .aquariumPhoto { width:clamp(72px,21%,112px); flex:none; aspect-ratio:1; background:url("/placard/sol-vivant/faune-macro.webp") no-repeat; background-size:300% 200%; border:1px solid #6d6248; border-radius:4px; }
 .aquariumPhoto[data-macro-photo="wood"] { background-position:50% 0; }

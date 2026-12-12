@@ -21,3 +21,22 @@
   .mapFooter { flex-direction: column; gap: 4px; padding: 16px 0 12px; }
   .discovery, .discoveryButton { width: 100%; }
 }
+
+.home[data-world="arena"] { background:#103f3b; color:#fff4d8; }
+.home .topBar { position:relative; isolation:isolate; padding:8px 0 16px; }
+.home .brand { display:flex; align-items:center; gap:10px; }
+.home .brand h1 { color:#fff4d8; text-shadow:0 4px #122f2c; }
+.home .brand h1>span { color:#edb641; }
+.horizon { position:absolute; inset:0 0 0 auto; z-index:-1; width:57%; pointer-events:none; }
+.horizon svg {width:100%;height:100%}
+.home .mapFooter a:not(.discoveryButton) {color:#ffda81;text-decoration:underline}
+.home .intro,.home .discoveryButton { background:#fff4d8; color:#122f2c; border:2px solid #122f2c; box-shadow:0 3px #122f2c; }
+.home .discoveryButton:is(:hover,:focus-visible) {background:#edb641}
+.home :where(a,button,summary):focus-visible {outline-color:#edb641}
+@media(max-width:520px),(max-height:520px) {
+  .home .brand h1 { font-size:clamp(32px,8vw,42px) }
+  .home .brand svg { width:37px; height:37px }
+  .home .brand { gap:5px }
+  .home .topBar {padding:3px 0 10px}
+  .horizon {width:50%}
+}

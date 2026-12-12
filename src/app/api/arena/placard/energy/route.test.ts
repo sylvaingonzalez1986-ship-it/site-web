@@ -9,7 +9,14 @@ const request = (body:unknown) => new Request("http://localhost/api/arena/placar
 const getRequest = () => new Request("http://localhost/api/arena/placard/energy");
 
 describe("electricity payment API",()=>{
- it("scopes the quote to a requested zone and rejects a malformed run before quoting",async()=>{
+ it("refuses a restored payment bound to a different account", async () => {
+    const response = await POST(request({ action: "pay-all-invoices", expectedCents: 8500, requestKey: "11111111-1111-4111-8111-111111111111", expectedOwnerId: "22222222-2222-4222-8222-222222222222" }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "finance_owner_changed" });
+    expect(pay).not.toHaveBeenCalled();
+  });
+
+  it("scopes the quote to a requested zone and rejects a malformed run before quoting",async()=>{
   const response=await GET(new Request("http://localhost/api/arena/placard/energy?zoneId=starter&userId=foreign"));
   expect(response.status).toBe(200);expect(snapshot).toHaveBeenCalledWith("owner",{zoneId:"starter"});
   snapshot.mockClear();expect((await GET(new Request("http://localhost/api/arena/placard/energy?runId=bad"))).status).toBe(400);expect(snapshot).not.toHaveBeenCalled();

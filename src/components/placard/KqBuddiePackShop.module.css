@@ -57,3 +57,10 @@
   .shop[data-embedded] .summary > span {display:flex;align-items:baseline;gap:6px}
   .shop[data-embedded] .summary strong {font-size:14px}
 }
+
+.shop .packArt { background:#103f3b; border:2px solid #122f2c; box-shadow:inset 0 0 0 2px #edb641,0 3px #122f2c; }
+.shop .packArt>span { background:#edb641; color:#122f2c; }
+.shop .counter .summary { border-bottom:3px double #07594f; }
+.shop .counter .primary:not(:disabled) { background:#edb641; border:2px solid #122f2c; color:#122f2c; box-shadow:0 3px #122f2c; }
+.shop .counter .primary:active:not(:disabled) { box-shadow:none; translate:0 2px; }
+.shop .verification { background:#f6e1a1; border-inline-start:4px solid #a9502d; }

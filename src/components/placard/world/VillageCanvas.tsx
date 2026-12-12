@@ -308,6 +308,7 @@ function VillageWorld({ calendar, profile, playerIndoors, selected, keyboardFocu
   const labelPosition = useMemo(() => new THREE.Vector3(), []);
   const compactSigns = useMemo(() => window.matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 540px)"), []);
   const signSizes = useRef(new Map<string, { width: number; height: number }>());
+  const obstructions = useRef<VillageLabelBounds[]>([]);
   const labelCamera = useMemo(() => new THREE.Matrix4(), []);
   const projectedCamera = useMemo(() => new THREE.Matrix4(), []);
   const layoutDirty = useRef(true);
@@ -336,11 +337,20 @@ function VillageWorld({ calendar, profile, playerIndoors, selected, keyboardFocu
     const observer = new ResizeObserver(() => { layoutDirty.current = true; invalidate(); });
     if (bubbleNode.current) observer.observe(bubbleNode.current);
     if (headerNode.current) observer.observe(headerNode.current);
+    const village = headerNode.current?.closest("[data-village-prototype]");
+    const watchControls = () => {
+      village?.querySelectorAll("[data-team-panel], [data-map-camera], [data-world-objective]").forEach(node => observer.observe(node));
+      layoutDirty.current = true;
+      invalidate();
+    };
+    const mounting = new MutationObserver(watchControls);
+    if (village) mounting.observe(village, { childList: true });
+    watchControls();
     for (const [id, label] of labelNodes.current) {
       if (label.dataset.villageBuilding || id === "korrigans") observer.observe(label);
     }
     invalidate();
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); mounting.disconnect(); };
   }, [bubbleNode, headerNode, labelNodes, night, selected, invalidate, size.width, size.height]);
   useFrame(() => {
     projectedCamera.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -348,12 +358,22 @@ function VillageWorld({ calendar, profile, playerIndoors, selected, keyboardFocu
     labelCamera.copy(projectedCamera);
     const compact = compactSigns.matches;
     if (compact && layoutDirty.current) {
+      // Read mounted HUD geometry on resize, not during every camera frame.
+      const village = headerNode.current?.closest("[data-village-prototype]");
+      const stage = gl.domElement.getBoundingClientRect();
+      obstructions.current = Array.from(village?.querySelectorAll(
+        ":scope > header > *, [data-map-camera], [data-team-panel], [data-world-objective]"
+      ) ?? []).flatMap(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.height && rect.width ? [{ left: rect.left - stage.left, right: rect.right - stage.left,
+          top: rect.top - stage.top, bottom: rect.bottom - stage.top }] : [];
+      });
       for (const [id, label] of labelNodes.current) {
         if (label.dataset.villageBuilding || id === "korrigans") signSizes.current.set(id, { width: label.offsetWidth, height: label.offsetHeight });
       }
     }
     layoutDirty.current = false;
-    const occupied: VillageLabelBounds[] = [];
+    const occupied: VillageLabelBounds[] = compact ? [...obstructions.current] : [];
     if (compact) {
       const [mailboxX, groundY, mailboxZ] = VILLAGE_MAILBOX_POSITION;
       labelPosition.set(mailboxX, groundY + 1.75, mailboxZ).project(camera);
@@ -401,7 +421,7 @@ function VillageWorld({ calendar, profile, playerIndoors, selected, keyboardFocu
   };
   return <>
     <group ref={playerLayer} visible={!playerIndoors} />
-    <CameraRig request={cameraRequest} focus={keyboardFocus === "mailbox" ? mailboxFocus : keyboardFocus === HEMP_FARM_ID ? hempFarmFocus : buildings.find(({ place }) => place.id === keyboardFocus)?.anchor ?? active?.anchor} onDrag={setDragging} motion={motion} night={night} controlsBlocked={controlsBlocked} supportOpen={supportOpen} restoreSupportView={restoreSupportView} />
+    <CameraRig request={cameraRequest} focus={keyboardFocus === "mailbox" ? mailboxFocus : keyboardFocus === HEMP_FARM_ID ? hempFarmFocus : buildings.find(({ place }) => place.id === keyboardFocus)?.anchor ?? (compactSigns.matches ? undefined : active?.anchor)} onDrag={setDragging} motion={motion} night={night} controlsBlocked={controlsBlocked} supportOpen={supportOpen} restoreSupportView={restoreSupportView} />
     <VillageAtmosphere terrain={terrain} surface={surface} buildings={buildings} activity={activity} motion={motion} focusBuilding={focusBuilding} reaction={reaction} korriganReaction={korriganReaction} night={night} dragging={dragging} quality={quality} onOpenGuide={onOpenGuide} labelNodes={labelNodes} />
     <primitive object={terrain} onClick={(event: ThreeEvent<MouseEvent>) => { if (event.delta <= 5) { event.stopPropagation(); onCloseActivities(); walkTo(event.point); } }} />
     <group position={VILLAGE_MAILBOX_POSITION}

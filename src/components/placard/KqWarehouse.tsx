@@ -149,7 +149,7 @@ function ZoneDialogAction({ onClick, children, disabled, action, className, leav
   return <button type="button" className={className} disabled={disabled} data-warehouse-zone-action={action} onClick={() => leave ? navigate(onClick) : onClick()}>{children}</button>;
 }
 
-export function KqWarehouse({ embedded = false, workspaceNavigation = false, roomLinks, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, renderZoneHealth, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onOpenPostHarvest, onClose, onReturnToVillage, contextNavigation, roomShortcut, onGuideTools, onOpenWarehouse }: {
+export function KqWarehouse({ embedded = false, workspaceNavigation = false, roomLinks, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, renderZoneHealth, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onOpenPostHarvest, onClose, onReturnToVillage, contextNavigation, onGuideTools, onOpenWarehouse }: {
   embedded?: boolean; workspaceNavigation?: boolean; roomLinks?: Partial<Record<KqFarmRoomId, string>>; draftOwnerId?: string; initialSection?: "equipment" | "storage" | "processing" | "irrigation" | "drying"; initialWorkshopTab?: "trim" | "machines"; initialFlowerId?: string; initialEmployeeId?: string; initialEquipmentCode?: string | null; initialZoneId?: string | null; initialCareOverview?: boolean; initialShopOpen?: boolean; initialStorageEquipmentOpen?: boolean; onClose: () => void;
   draftStore?: { read: (revision: number) => KqWarehouseState | null; write: (state: KqWarehouseState) => void };
   initialShopDepartment?: KqWarehouseDepartment;
@@ -161,7 +161,6 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   onOpenPostHarvest?: (kind: "drying" | "storage", flowerId?: string) => void;
   onReturnToVillage?: () => void;
   contextNavigation?: ReactNode;
-  roomShortcut?: ReactNode;
   onGuideTools?: (node: HTMLSpanElement | null) => void;
   onOpenWarehouse?: () => void;
 }) {
@@ -1707,7 +1706,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     openModule("production");
     setMode(true);
     setProductionView("selection");
-    showDrawingPlan();
+    // In the assisted first visit Loïc reveals the equipment control, not the
+    // drawing surface. A second scroll to the floor would hide that control.
+    if (!page.current?.querySelector("[data-plan-edit-toggle][data-sylvain-highlight]")) showDrawingPlan();
   }
   function showZoneAir(zoneId: string) {
     openModule("ventilation");
@@ -2095,7 +2096,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     <h3>Lots au séchoir</h3>
     {transferableLots.length > 0 && <ul className={board.register}>{transferableLots.map(lot => <KqDryingBalance
         key={lot.flowerId} lot={lot} now={Math.max(Number.isFinite(serverTime) ? serverTime : 0, Date.parse(storage!.serverNow))}
-        freeUnits={transferFreeUnits} locked={transferBusy || dirty || pending || (awaitingTransferRead && lot.flowerId === uncertainTransfer?.flowerId)} selected={lot.flowerId === selectedDriedLot} controlClass={board.control}
+        storage={transferFreeUnits === undefined ? undefined : storage ?? undefined} freeUnits={transferFreeUnits} locked={transferBusy || dirty || pending || (awaitingTransferRead && lot.flowerId === uncertainTransfer?.flowerId)} selected={lot.flowerId === selectedDriedLot} controlClass={board.control}
         onTransfer={() => void transferDriedLot(lot)}
         onOpenStorage={onOpenPostHarvest ? () => onOpenPostHarvest("storage") : undefined}
       />)}</ul>}
@@ -2168,9 +2169,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           {!postHarvestView && !spacesOn && alerts.length > 0 && <button className={board.control} type="button" data-warehouse-priorities data-alert-count="positive" disabled={!snapshot || workInProgress} onClick={openPriorities}>
             <Bell size={16} aria-hidden="true" />{alerts.length} priorité{alerts.length > 1 ? "s" : ""}
           </button>}
-          {(inWorkshop || onReturnToVillage || contextNavigation || roomShortcut) && <div className={board.contextNavigation} data-warehouse-context-navigation>
+          {(inWorkshop || onReturnToVillage || contextNavigation) && <div className={board.contextNavigation} data-warehouse-context-navigation>
             {contextNavigation ?? (inWorkshop ? workshopReturn : villageReturn)}
-            {inWorkshop || roomShortcut ? <details className={board.roomTools} onKeyDown={event => {
+            {inWorkshop ? <details className={board.roomTools} onKeyDown={event => {
               if (event.key !== "Escape" || !event.currentTarget.open) return;
               event.preventDefault();
               event.stopPropagation();
@@ -2185,7 +2186,6 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                   <BarChart3 size={15} aria-hidden="true" />Bilan
                 </button>}
                 {inWorkshop && contextNavigation && workshopReturn}
-                {roomShortcut}
               </div>
             </details> : null}
             {onGuideTools && <span ref={onGuideTools} className={board.roomHelp} />}
@@ -2300,14 +2300,14 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               data-irrigation-floor={activeModule === "irrigation" && !editing || undefined} data-warehouse-plan-first={spacesOn && !editing && activeModule === "production" || undefined}>
               <div className={board.sceneColumn}>
                 {editing && !centralPlacement && !isPlacingCell && !placementCode && <div className={board.planToolbar}>
-                  <button type="button" className={board.control} data-primary data-warehouse-build-shop data-warehouse-action="shop" aria-haspopup="dialog" disabled={!canPlace}
+                  <button type="button" className={board.control} data-primary data-warehouse-build-shop data-warehouse-action="shop" data-sylvain-target="install-material" aria-haspopup="dialog" disabled={!canPlace}
                     onClick={() => { setPlacementOrigin(null); setSceneTarget(null); openTargetedShop(getKqWarehouseDepartment(room)); }}>
                     <ShoppingBag size={17} aria-hidden="true" />Ajouter du matériel</button>
                   {firstFreeCell && <button type="button" className={board.control} disabled={!canPlace} onClick={() => selectSceneFloor(firstFreeCell)}>Sol libre</button>}
                 </div>}
                 <div className={board.sceneFrame} data-sylvain-target={drawingKind === "culture" ? "install-placement" : undefined} tabIndex={drawingKind === "culture" ? -1 : undefined}>{warehouseScene}</div>
                 {spacesOn && !centralPlacement && !workInProgress && !dirty && <button type="button" className={board.control}
-                  data-plan-edit-toggle aria-pressed={editing} disabled={pending || locked} onClick={() => {
+                  data-plan-edit-toggle data-sylvain-target={!editing ? "install-plan" : undefined} aria-pressed={editing} disabled={pending || locked} onClick={() => {
                     if (editing) { openModule("production"); setMode(false); }
                     else editPlanWorkspace();
                   }}><Wrench size={16} aria-hidden="true" />{editing ? "Quitter l’aménagement" : "Aménager"}</button>}

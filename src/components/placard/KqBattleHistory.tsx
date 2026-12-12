@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Clock3, Swords, Trophy } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Clock3, Trophy } from "lucide-react";
 import type { KqOfficialBattle } from "@/lib/kanab-quest-api";
 import { KQ_BATTLE_HISTORY_LIMIT } from "@/lib/kanab-quest-battle-history-policy";
 import { KQ_REWARD_BALANCE } from "@/lib/kanab-quest-reward-balance";
 import { KqJuryRecap } from "./KqPersonalRecap";
 import { KqAllocationBar, KqBarChart, KqProgressMeter } from "./KqVisuals";
+import { KqEstranSeal } from "./KqEstran";
 import styles from "./KqBattleHistory.module.css";
 
 const PAGE_SIZE = 5;
@@ -123,7 +124,7 @@ export function KqBattleHistory({ battles, pending, onRequestVerdict, onLoadRece
 
   return <section ref={root} className={styles.history} data-kq-battle-history aria-label="Mes duels">
     <div className={styles.heading}>
-      <span className={styles.headingIcon}><Swords aria-hidden="true" /></span>
+      <span className={styles.headingIcon}><KqEstranSeal /></span>
       <div><h2>Mes duels</h2><p>Retrouve les verdicts et le lot de chaque duel.</p></div>
     </div>
 

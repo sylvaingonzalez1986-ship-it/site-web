@@ -12,6 +12,7 @@ import { KqTreasuryManagement } from "./KqTreasuryManagement";
 import { KqChapterHeading } from "./KqChapterHeading";
 import { KqAllocationBar, KqBarChart } from "./KqVisuals";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote } from "./KqHelpDashboard";
+import { KqDeskStamp } from "./KqEstranOfficeArt";
 import styles from "./KqTreasuryDesk.module.css";
 
 const TABS = [
@@ -188,8 +189,8 @@ export function KqTreasuryDesk({ onOpenShop, embedded = false }: {
   return <section className={embedded ? `${styles.page} ${styles.embedded}` : styles.page} aria-label="Comptabilité du personnel" data-staff-accounting>
     <KqChapterHeading title="Comptabilité" />
     <nav className={styles.financeNav} aria-label="Dossiers comptables">
-      <button type="button" data-guide-invoices-tab aria-pressed={tab === "invoices"} onClick={() => selectTab("invoices")}>Factures & disponible</button>
-      <button type="button" aria-pressed={tab !== "invoices"} onClick={() => selectTab("overview")}>Comptabilité détaillée</button>
+      <button type="button" data-guide-invoices-tab aria-pressed={tab === "invoices"} onClick={() => selectTab("invoices")}><KqDeskStamp kind="payroll" />Factures & disponible</button>
+      <button type="button" aria-pressed={tab !== "invoices"} onClick={() => selectTab("overview")}><KqDeskStamp kind="overview" />Comptabilité détaillée</button>
     </nav>
     {tab !== "invoices" ? <label className={styles.dossierPicker} htmlFor="treasury-dossier"><span>Dossier comptable</span><select id="treasury-dossier" value={tab} onChange={event => selectTab(event.target.value as Tab)} aria-controls={`treasury-panel-${tab}`}>{TABS.filter(item => item.id !== "invoices").map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : null}
     <section id={`treasury-panel-${tab}`} aria-label={TABS.find(item => item.id === tab)?.label} className={styles.tabPanel}>

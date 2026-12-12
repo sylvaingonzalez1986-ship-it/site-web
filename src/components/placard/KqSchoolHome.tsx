@@ -1,5 +1,6 @@
 "use client";
 
+import { KqEstranSeal } from "./KqEstran";
 import { ArrowRight, BellRing, LibraryBig, Pause, Play, Trophy } from "lucide-react";
 import { useState } from "react";
 import type { QuizzShowDestination } from "./world/quizzshow-renderer";
@@ -19,11 +20,11 @@ export function KqSchoolHome({ onChoose }: {
   const [paused, setPaused] = useState(false);
   return <nav className={styles.home} aria-label="Les espaces de QuizzShow" data-school-home>
     <div className={styles.signs}>
-      {schoolDestinations.map(({ id, action, detail, icon: Icon }) =>
+      {schoolDestinations.map(({ id, action, detail }) =>
         <button key={id} type="button" className={styles.sign} onClick={() => onChoose(id)} data-school-destination={id}
           onFocus={() => setFocus(id)} onBlur={() => setFocus(null)} onPointerEnter={() => setFocus(id)}
           onPointerLeave={event => { if (!event.currentTarget.matches(":focus-visible")) setFocus(null); }}>
-          <Icon size={24} strokeWidth={1.8} aria-hidden="true" />
+          <KqEstranSeal size={32} mark={id === "learn" ? "book" : id === "ranking" ? "ranking" : "bell"} />
           <span><strong>{action}</strong><small data-game-caption>{detail}</small></span>
           <ArrowRight size={19} className={styles.direction} aria-hidden />
         </button>

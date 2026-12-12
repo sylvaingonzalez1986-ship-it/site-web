@@ -1,13 +1,16 @@
 import { ArrowRight, CircleAlert, PackageCheck } from "lucide-react";
 import styles from "./KqDryingBalance.module.css";
-import type { KqDryingTransfer } from "@/lib/kanab-quest-api";
+import { getKqStorageContainer } from "@/lib/kanab-quest-storage";
+import { previewKqDryingPlacement } from "@/lib/kanab-quest-storage-placement";
+import type { KqDryingTransfer, KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { getKqDryingBalance } from "@/lib/kq-postharvest-balance";
 
-export function KqDryingBalance({ lot, now, freeUnits, locked, selected, controlClass, onTransfer, onOpenStorage }: {
-  lot: KqDryingTransfer; now: number; freeUnits?: number; locked?: boolean; selected?: boolean; controlClass: string;
+export function KqDryingBalance({ lot, now, freeUnits, storage, locked, selected, controlClass, onTransfer, onOpenStorage }: {
+  lot: KqDryingTransfer; now: number; freeUnits?: number; storage?: KqStorageSnapshot; locked?: boolean; selected?: boolean; controlClass: string;
   onTransfer: () => void; onOpenStorage?: () => void;
 }) {
-  const balance = getKqDryingBalance(lot, now, freeUnits);
+  const plan = Date.parse(lot.readyAt) <= now ? previewKqDryingPlacement(storage, lot.units) : null;
+  const balance = getKqDryingBalance(lot, now, plan?.overflowUnits ? plan.protectedUnits : freeUnits);
   const capacity = balance.kind === "ready" || balance.kind === "blocked" ? balance.capacity : undefined;
   const Icon = balance.kind === "blocked" ? CircleAlert : balance.kind === "ready" ? PackageCheck : undefined;
   return <li className={styles.row} data-drying-transfer-row={lot.flowerId} data-drying-balance={balance.kind}
@@ -23,6 +26,12 @@ export function KqDryingBalance({ lot, now, freeUnits, locked, selected, control
       <span className={styles.track} aria-hidden="true">
         <span style={{ width: `${Math.min(100, 100 * capacity.availableUnits / capacity.neededUnits)}%` }} />
       </span>
+    </div>}
+    {capacity && plan && <div data-transfer-preview>
+      <small>Rangement estimé : {plan.allocations.map(item => item.containerCode === "GLASS-1L" && item.quantity === 2
+        ? "2 bocaux de 1 L" : `${item.quantity} × ${getKqStorageContainer(item.containerCode)!.name}`).join(" + ") || "aucun contenant libre"}</small>
+      <small>Surplus : {(plan.overflowUnits / 10).toLocaleString("fr-FR")} g{plan.overflowUnits ? " · le lot entier reste au Séchoir" :
+        ` · ${((plan.reservedCapacityUnits - plan.protectedUnits) / 10).toLocaleString("fr-FR")} g de place non partageable`}</small>
     </div>}
     <p className={styles.detail}>{Icon && <Icon aria-hidden="true" size={17} />}{balance.detail}</p>
     {balance.kind === "ready" && <button type="button" className={controlClass} data-drying-transfer disabled={locked}

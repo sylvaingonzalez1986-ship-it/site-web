@@ -14,6 +14,7 @@ const port=Number(process.env.KQ_COMMERCE_AUDIT_PORT??(shopPricing?3460:processi
 const modules={
   'warehouse-assets': `export default ${await readFile(resolve(root,'public/placard/warehouse-v2/manifest.json'),'utf8')};`,
   'workshop-entry': `import React from 'react'; import {createRoot} from 'react-dom/client'; import '/src/app/globals.css';
+    import {KqStaffRecoveryProvider} from '/src/components/placard/KqStaffRecoveryContext';
     import {KqCommerceDesk as KqMarketDesk} from '/src/components/placard/KqCommerceDesk';
     import {KqEquipmentCatalogModal} from '/src/components/placard/KqEquipmentCatalogModal';
     import {quoteKqMarketRoutes} from '/src/lib/kanab-quest-market'; import {KQ_EQUIPMENT_CATALOG} from '/src/lib/kanab-quest-equipment';
@@ -52,7 +53,10 @@ const modules={
       snapshot.demand.shopDebt=.85;
     }
     const originalFetch=window.fetch.bind(window), quotes=new Map(), receipts=new Map();window.__sales=[];window.__quotes=[];window.__mutations=0;
-    const control={conflict:recovery==='storage'?'commerce_storage_changed':recovery==='offer'?'commerce_offer_changed':null,failQuotes:0,loseSaleResponse:recovery==='network'};
+    const reload=recovery==='reload';
+    const committed=reload&&JSON.parse(localStorage.getItem('mock:ledger')||'null');
+    if(committed){Object.assign(snapshot,committed.snapshot);receipts.set(committed.command.requestKey,committed.result);window.__mutations=committed.count;}
+    const control={conflict:recovery==='storage'?'commerce_storage_changed':recovery==='offer'?'commerce_offer_changed':null,failQuotes:0,loseSaleResponse:recovery==='network'||(reload&&!committed)};
     window.__control=control;window.__snapshot=()=>structuredClone(snapshot);
     window.__expireQuote=()=>{snapshot.demand.serverNow=new Date(Date.now()+11*60000).toISOString();window.dispatchEvent(new CustomEvent('kq:storage-updated'));};
     window.fetch=async(url,init={})=>{
@@ -111,7 +115,7 @@ const modules={
           snapshot.stocks=snapshot.stocks.filter(s=>s.remainingUnits>0);
         }
         result.cashAfterCents=snapshot.cashCents;snapshot.revision++;snapshot.receipts.unshift(result);
-        if(body.action==='sell'){receipts.set(body.requestKey,structuredClone(result));if(control.loseSaleResponse){control.loseSaleResponse=false;throw new TypeError('Connexion interrompue après validation.');}}
+        if(body.action==='sell'){receipts.set(body.requestKey,structuredClone(result));if(reload)localStorage.setItem('mock:ledger',JSON.stringify({snapshot,command:body,result,count:window.__mutations}));if(control.loseSaleResponse){control.loseSaleResponse=false;throw new TypeError('Connexion interrompue après validation.');}}
         return new Response(JSON.stringify(result));
       }
       if(url==='/api/arena/placard/equipment')return new Response(JSON.stringify({cashCents:snapshot.cashCents,reputation:snapshot.reputation,levels:{},purchasedCodes:[],ownedCodes:['TENT-080-STARTER'],equippedCodes:['TENT-080-STARTER'],routePlan:null,routeMasteries:[],catalog:KQ_EQUIPMENT_CATALOG.filter(e=>e.purchasable)}));
@@ -119,7 +123,7 @@ const modules={
       return originalFetch(url,init);
     };
     function App(){const [shop,setShop]=React.useState(false);return React.createElement('div',{className:processingChoice?arena.gameSurface:undefined},React.createElement(KqMarketDesk,{mode:'sales',onOpenShop:()=>setShop(true)}),shop?React.createElement('div',{style:{position:'fixed',inset:0,zIndex:100}},React.createElement(KqEquipmentCatalogModal,{onClose:()=>setShop(false)})):null);}
-    createRoot(document.getElementById('root')).render(React.createElement(App));`,
+    createRoot(document.getElementById('root')).render(React.createElement(KqStaffRecoveryProvider,{ownerId:new URLSearchParams(location.search).get("other")?"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"},React.createElement(App)));`,
   'next/dynamic': `import React from 'react';export default function dynamic(loader,{loading:Loading}){const Component=React.lazy(async()=>({default:await loader()}));return props=>React.createElement(React.Suspense,{fallback:React.createElement(Loading)},React.createElement(Component,props));}`,
   'next/image': `import React from 'react'; export default function Image({src,fill,priority,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return React.createElement('img',{...props,src,style:{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}});}`,
   'next/link': `import React from 'react'; export default function Link({prefetch,scroll,replace,...props}){return React.createElement('a',props);}`,
@@ -304,6 +308,31 @@ try {
   assert.equal(replay.mutations,1);assert.equal(replay.quotes,1);assert.equal(replay.stock,1000);
   assert.equal(await page.$('[data-pending-commerce-sale]'),null,'A verified receipt clears the pending sale');
   results.push({scenario:'network-response-lost',width:390,expiredBeforeRetry:true,errorSurvivesRefresh:true,closeAndReopenPreserved:true,identicalRequestKey:true,singleSale:true});
+  await openQuote('reload',390);
+  await dialogButton('Confirmer');
+  await page.waitForFunction(()=>document.querySelector('dialog[open] [role="alert"]')?.textContent.includes('Connexion interrompue'));
+  const original=await page.evaluate(()=>window.__sales[0]);
+  await page.reload({waitUntil:'networkidle0'});
+  await page.waitForSelector('[data-pending-commerce-sale]');
+  assert.equal(await page.evaluate(()=>window.__sales.length),0,'No automatic sale on reload');
+  const second=await browser.newPage();
+  await second.setRequestInterception(true);
+  second.on('request',r=>new URL(r.url()).origin===origin?void r.continue():void r.abort());
+  await second.goto(origin+'/?loyal&recovery=reload&other=1',{waitUntil:'networkidle0'});
+  assert.equal(await second.$('[data-pending-commerce-sale]'),null,'A different account cannot resume the sale');
+  await second.goto(page.url(),{waitUntil:'networkidle0'});
+  await second.waitForSelector('[data-pending-commerce-sale]');
+  await page.click('[data-pending-commerce-sale] button');
+  await page.waitForSelector('dialog[open]');
+  await dialogButton('Confirmer');
+  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+  await second.waitForFunction(()=>!document.querySelector('[data-pending-commerce-sale]'));
+  assert.deepEqual(await page.evaluate(()=>window.__sales),[original]);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mock:ledger')).count),1);
+  assert.equal(await page.evaluate(()=>window.__quotes.length),0);
+  assert.equal(await second.evaluate(()=>window.__sales.length),0);
+  await second.close();
+  results.push({scenario:'reload-after-commit',ownerIsolated:true,secondTabCleared:true,sameRequest:true,singleSale:true});
  }else{
  for(const width of [320,390,768,1440]){
   await page.setViewport({width,height:width<700?844:1050,isMobile:width<700,hasTouch:width<700});

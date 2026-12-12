@@ -205,3 +205,25 @@
 .extractionGuide section { display: grid; gap: .55rem; min-width: 0; padding: clamp(.55rem, 3vw, 1rem); border: 1px solid currentColor; border-radius: .75rem; }
 .extractionGuide h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem; margin: 0; font-size: 1rem; }
 .extractionGuide h4 small { padding-inline: .45em; border: 1px solid currentColor; border-radius: 1em; }
+
+.inventory .inventoryArt {border:0;border-radius:0;background:#123e39}
+.inventory .inventoryArt > svg, .computer > [data-kq-counter] {display:block;width:100%;height:auto}
+.inventory .lotIcon {background:none;border:0}
+.lotIcon svg {width:100%;height:auto}
+.inventory .lotList {gap:.4rem}
+.inventory .lotList > button {min-height:72px;gap:.6rem;padding:10px 12px}
+.inventory .lotList > button:focus-visible {outline:3px solid #07594f;outline-offset:3px}
+.page .steps li[aria-current="step"] > span {color:#122f2c;background:#edb641;box-shadow:0 2px 0 #122f2c}
+.page .steps li[data-complete="true"] > span {color:#fff4d8;background:#07594f}
+@media (orientation:landscape) and (max-height:480px) {
+  .page .steps {margin-bottom:8px}
+  .page .inventory {grid-template-columns:minmax(0, .6fr) minmax(0,1.3fr); gap:.7rem; margin-top:.5rem}
+  .page .inventory .lotList > button {grid-template-columns:36px minmax(0,1fr)}
+  .page .inventory .lotList > button > span:last-child {grid-column:2}
+}
+@media (max-width:540px) {
+  .inventory .inventoryArt {display:none}
+}
+.inventory .lotList > button {border-image:none;border:1px solid #996736;background:var(--kq-paper,#fff4d8);box-shadow:0 2px 0 #996736}
+.inventory .lotList > button > span:last-child {color:#07594f;text-decoration:underline;text-underline-offset:.2em}
+.inventory .lotList > button:active {transform:translateY(2px);box-shadow:none}

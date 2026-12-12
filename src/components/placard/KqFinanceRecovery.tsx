@@ -27,7 +27,7 @@ export function useKqFinanceRecovery(scope: KqFinanceScope) {
     window.addEventListener("storage", changed);
     return () => { mounted.current = false; flight.current?.abort(); flight.current = null; window.removeEventListener("storage", changed); };
   }, [owner, scope, sync]);
-  async function send(command: Record<string, unknown>, summary: string, valid: (body: unknown) => boolean): Promise<unknown> {
+  async function send(command: Record<string, unknown>, summary: string, valid: (body: unknown) => boolean, onRejected?: (reason: string) => void): Promise<unknown> {
     if (flight.current || !owner || auth) return null;
     const controller = new AbortController(); flight.current = controller;
     const current = () => mounted.current && flight.current === controller && !controller.signal.aborted;
@@ -48,7 +48,12 @@ export function useKqFinanceRecovery(scope: KqFinanceScope) {
         }
         if (!response.ok) {
           // A business rejection is definitive; transport/rate-limit errors remain uncertain.
-          if (response.status === 400 || response.status === 409) { clearFinanceRecovery(store, dossier); setSaved(null); }
+          if (response.status === 400 || response.status === 409) { clearFinanceRecovery(store, dossier); setSaved(null);
+            if (onRejected) {
+              onRejected(body && typeof body === "object" && "error" in body && typeof body.error === "string" ? body.error : "Montant à vérifier. Actualise les factures.");
+              return null;
+            }
+          }
           throw new Error(body && typeof body === "object" && "error" in body && typeof body.error === "string" ? body.error : "Résultat incertain. Vérifie cette même confirmation.");
         }
         if (!valid(body)) throw new Error("Réponse incomplète. Vérifie cette même confirmation.");

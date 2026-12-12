@@ -20,6 +20,8 @@ const useLabels: Record<string, string> = {
   MAGNESIUM: "magnésium", CALCIUM: "calcium", MILDEW: "oïdium", SALTS: "stress salin",
 };
 const productUse = (targets: readonly string[]) => targets.map(key => useLabels[key]).filter(Boolean).join(", ");
+const countLabel = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`;
+const stockLabel = (count: number, kind: Category) => countLabel(count, kind === "pbi" ? "lâcher" : "charge");
 const categories = [{ kind: "pbi", name: "Auxiliaires (PBI)", icon: Bug }, { kind: "input", name: "Intrants", icon: FlaskConical }] as const;
 
 export function KqIncidentTreatment({ state, sector, target, reserve, loading, reserveError, disabled, onLoad, onApply, onOrder }: {
@@ -82,12 +84,12 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
   };
   return <section ref={panel} className={styles.incidentTreatment} aria-labelledby={id} data-incident-treatment>
     <h4 id={id} tabIndex={-1} data-incident-treatment-title>Choisir un soin</h4>
-    {pending && !choice ? <p role="status">Soin en cours sur cette case. Le bilan dira s’il a agi.</p> : <>
+    {pending && !choice ? <p role="status">Soin en cours sur cette case. Le bilan indiquera si le problème a ralenti ou s’il est maîtrisé.</p> : <>
       {!choice && <div className={styles.incidentTreatmentChoices}>
         {categories.map(({ kind: value, name, icon: Icon }) => <button key={value} data-incident-category={value} type="button" className={styles.qualityLink}
           aria-expanded={kind === value} aria-controls={kind === value ? id + "-products" : undefined} disabled={disabled || sending || !!order}
           onClick={() => { setKind(kind === value ? null : value); if (kind !== value && !reserve && !loading) onLoad(); }}>
-          <Icon size={18} aria-hidden="true" /><span>{name}{reserve ? <small>{items.filter(p => p.kind === value).length} en stock</small> : null}</span>
+          <Icon size={18} aria-hidden="true" /><span>{name}{reserve ? <small>{countLabel(items.filter(p => p.kind === value).length, "produit")} en réserve</small> : null}</span>
         </button>)}
       </div>}
       {kind && !choice && <div id={id + "-products"}>
@@ -101,7 +103,7 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
             }}>
               {art && <Image src={art.src} alt="" width={42} height={42} />}
               <span><strong>{p.name}</strong><small>{intendedUse || "Usage polyvalent"}</small>{p.pbi && <small>{p.pbi.role}</small>}
-              {!permission.allowed && <small>{permission.reason}</small>}</span><small className={styles.incidentTreatmentStock}>{stockOf(p.code)} en stock</small>{permission.allowed && <ChevronRight size={17} aria-hidden="true" />}
+              {!permission.allowed && <small>{permission.reason}</small>}</span><small className={styles.incidentTreatmentStock}>{stockLabel(stockOf(p.code), p.kind)} en réserve</small>{permission.allowed && <ChevronRight size={17} aria-hidden="true" />}
             </button></li>;
           })}</ul> : <p>Aucun {kind === "pbi" ? "auxiliaire" : "intrant"} en réserve pour ce bac.</p>}
           {kind === "pbi" && showSupply && <div className={styles.incidentTreatmentQuote}>
@@ -135,7 +137,7 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
               return <li key={p.code} className={styles.incidentTreatmentUnavailable}>
                 {art && <Image src={art.src} alt="" width={42} height={42} />}
                 <span><strong>{p.name}</strong><small>{productUse(p.targets)}</small></span>
-                <small className={styles.incidentTreatmentStock}>0 en stock</small>
+                <small className={styles.incidentTreatmentStock}>Aucun lâcher</small>
               </li>;
             })}</ul>
           </details>}
@@ -149,7 +151,7 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
             {chosenUse && <small className={styles.incidentTreatmentUse} data-incident-expected-use>Usage dans le jeu : {chosenUse}</small>}
           </div>
         </div>
-        <dl><div><dt>Cible</dt><dd>{quote.target}</dd></div><div><dt>Coût</dt><dd>1 charge · 0 € à payer</dd></div><div><dt>Suivi</dt><dd>{quote.timing}</dd></div></dl>
+        <dl><div><dt>Cible</dt><dd>{quote.target}</dd></div><div><dt>Coût</dt><dd>{kind === "pbi" ? "1 lâcher" : "1 charge"} · 0 € à payer</dd></div><div><dt>Suivi</dt><dd>{quote.timing}</dd></div></dl>
         <p>Effet non garanti. Les pertes déjà subies restent.</p>
         {error && <p role="alert" tabIndex={-1} data-incident-treatment-error>{error}</p>}
         <div className={styles.incidentTreatmentChoices}>

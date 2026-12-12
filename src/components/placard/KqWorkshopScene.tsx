@@ -1,12 +1,13 @@
 "use client";
 
-import Image from "next/image";
+import { KqEstranJoinery } from "./KqEstranJoinery";
+import { KqLabInstrument } from "./KqLabInstruments";
 import { ArrowRight, Check, Package, Plus, ShoppingBag, Wrench, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { KqEquipmentSlot } from "@/lib/kanab-quest-equipment";
 import type { KqMachineCondition } from "@/lib/kanab-quest-maintenance";
 import { getKqWorkshopMachineSpecification } from "@/lib/kanab-quest-workshop-machines";
-import { getKqLabFootprint, getKqLabModel, getKqLabStationLayout, KQ_WORKSHOP_PLACEMENTS, KQ_WORKSHOP_ROOM } from "@/lib/kanab-quest-workshop-layout";
+import { projectKqLabPoint, getKqLabFootprint, getKqLabModel, getKqLabStationLayout, KQ_WORKSHOP_PLACEMENTS, KQ_WORKSHOP_ROOM } from "@/lib/kanab-quest-workshop-layout";
 import styles from "./KqWorkshopScene.module.css";
 import board from "./KqWarehousePilotage.module.css";
 
@@ -47,19 +48,21 @@ export function KqWorkshopScene({ purchasedCodes, equippedCodes, levels, mainten
   const unknown = owned.filter(machine => !machine.condition).length;
   return <section className={styles.viewer} aria-label="Machines de l’atelier" data-workshop-scene>
     <header className={styles.start} data-workshop-start>
-      <div><h3>Équiper l’atelier de transformation</h3><p>Achète une machine, puis place-la à son poste. Touche un poste ou une machine pour voir sa fiche et les produits possibles.</p></div>
-      {onOpenShop ? <button type="button" className={board.control} data-primary data-workshop-shop disabled={disabled} onClick={onOpenShop}><ShoppingBag size={16} aria-hidden="true" />Voir la boutique de machines</button> : null}
+      <div><h3>Équiper l’atelier</h3><p>Touche un poste pour voir les produits, le prix ou l’entretien.</p></div>
+      {onOpenShop ? <button type="button" className={board.control} data-primary data-workshop-shop disabled={disabled} onClick={onOpenShop}><ShoppingBag size={16} aria-hidden="true" />Boutique de machines</button> : null}
     </header>
     <dl className={styles.summary}>
       <div><dt>Acquises</dt><dd>{owned.length} / {machines.length}</dd></div>
       <div><dt>Installées</dt><dd>{owned.filter(machine => machine.installed).length}</dd></div>
       <div><dt>Places libres</dt><dd>{machines.length - owned.filter(machine => machine.installed).length}</dd></div>
     </dl>
-    <div className={board.floor}>
+    <div className={`${board.floor} ${styles.stationFloor}`}>
       <div className={`${board.sceneFrame} ${styles.lab}`} data-workshop-lab>
         <div className={styles.viewport} ref={viewport} data-lab-viewport data-zoomed={zoomed} tabIndex={0} role="region" aria-label="Plan illustré du laboratoire, défilement avec les flèches en vue agrandie">
           <div className={styles.stage} data-lab-stage data-zoomed={zoomed}>
-            <Image className={styles.room} src="/placard/lab-v2/room.webp" alt="" width={KQ_WORKSHOP_ROOM.imageWidth} height={KQ_WORKSHOP_ROOM.imageHeight} sizes={zoomed ? "1200px" : "(max-width: 680px) 100vw, 680px"} draggable={false} />
+            <svg className={styles.room} viewBox={`0 0 ${KQ_WORKSHOP_ROOM.imageWidth} ${KQ_WORKSHOP_ROOM.imageHeight}`} aria-hidden="true">
+              <KqEstranJoinery kind="lab" point={projectKqLabPoint} columns={KQ_WORKSHOP_ROOM.widthM} rows={KQ_WORKSHOP_ROOM.depthM} lift={375}/>
+            </svg>
             <svg className={styles.footprints} viewBox={`0 0 ${KQ_WORKSHOP_ROOM.imageWidth} ${KQ_WORKSHOP_ROOM.imageHeight}`} aria-hidden="true">
               {machines.map(({ placement, installed }) => <polygon key={placement.code} points={getKqLabFootprint(placement)}
                 data-lab-empty={!installed ? placement.code : undefined} data-free={!installed} data-active={hovered === placement.code || selectedSlot === placement.slot} />)}
@@ -76,9 +79,9 @@ export function KqWorkshopScene({ purchasedCodes, equippedCodes, levels, mainten
                 onFocus={() => setHovered(placement.code)} onBlur={() => setHovered(null)}
                 onClick={() => onSelect(placement.slot)}>
                 {installed ? <>
-                  {model.support ? <span className={styles.support} style={layout.support} aria-hidden="true"><Image src="/placard/lab-v2/bench.webp" alt="" width={362} height={362} draggable={false} sizes="200px" /></span> : null}
+                  {model.support ? <span className={styles.support} style={layout.support} aria-hidden="true"><KqLabInstrument model="bench"/></span> : null}
                   <span className={styles.artwork} style={layout.body} data-workshop-artwork={placement.code} data-lab-sprite={placement.code} data-lab-model={model.sprite} aria-hidden="true">
-                    <Image src={`/placard/lab-v2/${model.sprite}.webp`} alt="" width={362} height={362} draggable={false} sizes="(max-width: 600px) 220px, 480px" />
+                    <KqLabInstrument model={model.sprite}/>
                   </span>
                 </> : null}
                 <span className={styles.marker} style={layout.marker} data-free={!installed}><b>{number}</b><Icon size={12} aria-hidden="true" /></span>
@@ -102,7 +105,7 @@ export function KqWorkshopScene({ purchasedCodes, equippedCodes, levels, mainten
             .map(({ placement, number, acquired, installed, level, condition, state, action, label }) => {
             const Icon = !acquired ? Plus : condition?.due ? Wrench : installed ? Check : Package;
             return <li key={placement.code}>
-              <button type="button" className={styles.machine} data-workshop-machine={placement.code} data-warehouse-slot={placement.slot}
+              <button type="button" className={styles.machine} data-targeted={hovered === placement.code || undefined} data-workshop-machine={placement.code} data-warehouse-slot={placement.slot}
                 data-owned={acquired} data-installed={installed} data-level={level} data-maintenance-due={condition?.due || undefined}
                 aria-haspopup="dialog" aria-expanded={selectedSlot === placement.slot} disabled={disabled} aria-label={label}
                 onPointerEnter={() => setHovered(placement.code)} onPointerLeave={() => setHovered(null)}

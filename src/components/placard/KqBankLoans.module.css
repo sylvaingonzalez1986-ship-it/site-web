@@ -88,3 +88,56 @@
 .priorityLabel { margin: 0 0 8px; color: #40584b; font-weight: 750; }
 .cashLine { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; border-top: 1px solid #17292335; margin: 12px 0 0; padding-top: 8px; }
 .cashLine strong { font-variant-numeric: tabular-nums; }
+
+.bank {
+  container: pret / inline-size;
+  background:#fff4d8; border:1px solid #53695788; border-image:none; padding:12px;
+}
+.bank .heading { margin:0 0 10px; padding:2px 6px; border-bottom:3px double #28445a; }
+.bank .heading h3 { font-size:1.55rem; }
+.termsGrid { display:grid; gap:14px; align-items:start; }
+.estimate, .quote { min-width:0; }
+.bank .keyNumbers { margin:0 0 10px; gap:8px; }
+.bank .keyNumbers dt { font-weight:700; }
+.bank .keyNumbers dd { font-size:clamp(1.35rem,4cqi,1.8rem); color:#07594f; }
+.bank .amount { background:white; border:1px solid #122f2c; border-image:none; border-radius:4px; box-shadow:inset 0 2px 0 #28445a23; }
+.bank .amount input { padding:7px; min-height:44px; }
+.bank .amountRange { margin:0; accent-color:#07594f; touch-action:pan-y; cursor:ew-resize; }
+.bank .bounds { margin:0; font-size:.8rem; }
+.quote {
+  padding:12px 14px; background:#fffdf2; border-block:2px solid #28445a;
+  border-inline:1px dashed #997d49; box-shadow:0 3px 0 #c0aa7344;
+}
+.bank .costs { margin:0; }
+.bank .costs > div { padding:4px 0; gap:0 8px; }
+.bank .costs > div:last-child { border-top:1px dashed #9b8054; color:#07594f; }
+.bank .installments { margin:4px 0 9px; gap:2px; }
+.bank .installments > span { line-height:1.32; }
+.bank .quote button { width:100%; min-height:44px; padding:7px; }
+.bank .eligibility { padding:12px; border-left:4px solid #edb641; background:#fff7e2; }
+.bank .notice:not(:empty) { padding:10px; border-left:4px solid #07594f; background:#e4eed0; }
+.bank .banker { color:#28445a; border-color:#c4952d; }
+@container pret (min-width:524px) {
+  .termsGrid { grid-template-columns:minmax(0,1fr) minmax(0,1.03fr); }
+  .bank .keyNumbers { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .bank .keyNumbers > div:last-child { display:block; }
+}
+@media (max-height:480px) and (orientation:landscape) {
+  .bank { padding:6px; }
+  .bank .heading { margin-bottom:5px; }
+  .quote { padding:6px 10px; }
+  .termsGrid { gap:8px; }
+}
+
+@media (min-width:600px) and (max-height:480px) and (orientation:landscape) {
+  .bank:has([data-bank-review]) { position:relative; }
+  .bank:has([data-bank-review]) .heading { position:absolute; top:6px; left:6px; padding:0; border:0; }
+  .bank:has([data-bank-review]) .heading > :not(button) { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+  .bank:has([data-bank-review]) .keyNumbers { margin:0 0 4px 50px; }
+  .bank .keyNumbers dt { font-size:.8rem; line-height:1.2; }
+  .bank .keyNumbers dd, .bank .keyNumbers > div:last-child dd { font-size:1.2rem; }
+  .bank .quote { display:flex; flex-direction:column; padding:4px 8px; }
+  .bank .quote button { margin:3px 0; }
+  .bank .quote .installments { order:1; margin:2px 0; }
+  .bank .costs > div { padding:2px 0; }
+}

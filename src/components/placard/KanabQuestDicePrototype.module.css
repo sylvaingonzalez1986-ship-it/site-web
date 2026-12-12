@@ -1369,3 +1369,27 @@ dialog.verdictDialog[data-sowing-confirmation] { background: transparent; }
 .restartBudget small{font-size:.82rem;line-height:1.35}
 .roomTreatment [data-care-drag-product="true"] { cursor: grab; padding: .3rem .6rem; border: 2px solid transparent; border-image: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .roomTreatment [data-care-drag-product="true"]:active { cursor: grabbing; }
+
+/* Le rideau d'Arène est strictement limité à cette vue : aucun effet sur la culture. */
+.setupPanel[data-kq-jury] .arenaModeHero { border-inline-start:5px solid #edb641; padding-inline-start:12px; }
+.setupPanel[data-kq-jury] .juryFlowerIdentity h3 { color:#07594f; }
+.setupPanel[data-kq-jury] .juryFlowerArt .flowerTcgCard { box-shadow:0 2px #122f2c, 0 4px #edb641, 0 6px #122f2c, 0 10px 12px #122f2c30; }
+.setupPanel[data-kq-jury] .juryFlowerArt .flowerTcgCard[data-selected] { outline:3px solid #07594f; outline-offset:3px; }
+.setupPanel[data-kq-jury] .juryFlowerConsequence { padding:7px 10px; border-inline-start:3px solid #a9502d; background:#fff0c7; color:#4d2a15; }
+.setupPanel[data-kq-jury] .juryFlowerChoices button { border:2px solid #122f2c; border-radius:3px 9px; color:#122f2c; background:#fff4d8; box-shadow:inset 0 2px #fff8,0 3px #122f2c; min-height:44px; }
+.setupPanel[data-kq-jury] .juryFlowerChoices [data-culture-ranked-flower] { background:#edb641; }
+.setupPanel[data-kq-jury] .juryFlowerChoices button:active:not(:disabled) { translate:0 2px;box-shadow:none }
+.setupPanel[data-kq-jury] .juryFlowerChoices button:focus-visible { outline:3px solid #07594f;outline-offset:3px }
+.setupPanel[data-kq-jury] .juryFlowerInfo .queueWait { padding:8px; background:#e1eee9; color:#07594f; border-left:3px solid #07594f; }
+@container (min-width:540px) and (max-width:760px) {
+  .setupPanel[data-kq-jury] .juryFlowerCarousel .officialFlowerSlot {grid-template-columns: minmax(0,40%) minmax(0,1fr);gap:12px}
+  .setupPanel[data-kq-jury] .juryFlowerCarousel .juryFlowerArt {width:100%}
+}
+
+.officialFlowerReserve > .duelHelp > summary {
+  color:#0c6860; background:#fff4d8; min-height:44px;
+  text-decoration:underline; text-underline-offset:.2em;
+}
+.officialFlowerReserve > .duelHelp > summary:is(:hover,:active,:focus-visible),
+.officialFlowerReserve > .duelHelp[open] > summary { color:#124238; background:#ffedbb; }
+.officialFlowerReserve > .duelHelp > summary:focus-visible { outline:3px solid #124238; outline-offset:2px; }

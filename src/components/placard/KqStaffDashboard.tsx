@@ -7,6 +7,7 @@ import { canKqStaffAssignWithOutstandingPayroll, getKqStaffCapacity } from "@/li
 import type { KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
 import { KqAllocationBar, KqProgressMeter } from "./KqVisuals";
 import { KqStaffImpactDashboard } from "./KqStaffImpactDashboard";
+import { KqDeskStamp } from "./KqEstranOfficeArt";
 import styles from "./KqStaffDashboard.module.css";
 
 const hours = (value: number) => `${value.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} h`;
@@ -42,7 +43,8 @@ export function KqStaffDashboard({ snapshot, disabled, stale, onOpenTeam, onRecr
   return <section className={styles.dashboard} aria-label="Tableau de bord du personnel" data-staff-dashboard data-stale={stale || undefined}>
     {stale ? <p className={styles.stale}>Dernières données reçues · actualise pour connaître les disponibilités actuelles.</p> : null}
     <div className={styles.nextAction} data-staff-next-action>
-      <div><small className={styles.actionEyebrow}>À faire ensuite</small><h2>{stale ? "Actualise le tableau de bord" : next.title}</h2><p>{stale ? "Les chiffres affichés correspondent au dernier chargement réussi." : next.description}</p></div>
+      <span className={styles.medallion} aria-hidden="true"><KqDeskStamp size={44} kind={stale ? "overview" : payrollDue ? "payroll" : team.length ? "team" : "candidates"} /></span>
+      <div><h2>{stale ? "Actualise le tableau de bord" : next.title}</h2><p>{stale ? "Les chiffres affichés correspondent au dernier chargement réussi." : next.description}</p></div>
       <button type="button" disabled={disabled || stale} onClick={next.run}>{next.label}<ArrowRight size={17} aria-hidden="true" /></button>
     </div>
     <dl className={styles.metrics}>

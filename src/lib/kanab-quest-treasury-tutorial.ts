@@ -224,7 +224,7 @@ export function createKqTreasuryTutorial(options: { now?: () => number; initialC
     if (path.endsWith("/energy")) {
       if (body.expectedCents !== energyDue || !energyDue) throw new Error("Cette facture d’essai est déjà réglée ou a changé.");
       spend("energy-paid", energyDue, "energy_payable"); energyDue = 0;
-      return energySnapshot();
+      return { paidCents: body.expectedCents, cashAfterCents: cash(), replayed: false };
     }
     if (!path.endsWith("/commerce")) throw new Error("Cette action n’est pas disponible dans cet atelier.");
     if (body.action === "create-shop") {
@@ -283,8 +283,11 @@ export function createKqTreasuryTutorial(options: { now?: () => number; initialC
     } else if (body.action === "pay-lab") {
       const invoice = business.lab.invoices.find(item => item.id === body.invoiceId && item.remainingCents > 0);
       if (!invoice) throw new Error("Cette analyse d’essai est déjà réglée.");
-      spend("lab-paid", invoice.remainingCents, "lab_payable");
+      const paidCents = invoice.remainingCents;
+      if (body.expectedCents !== undefined && body.expectedCents !== paidCents) throw new Error("Cette facture a changé.");
+      spend("lab-paid", paidCents, "lab_payable");
       business.lab.outstandingCents -= invoice.remainingCents; invoice.remainingCents = 0;
+      return { action: "pay-lab", paidCents };
     } else throw new Error("Cette action n’est pas disponible dans cet atelier.");
     return commerceSnapshot();
   }

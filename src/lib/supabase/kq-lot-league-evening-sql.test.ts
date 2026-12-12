@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
 import {PGlite} from "@electric-sql/pglite";
+import {resolveLotLeaguePair, type LotLeaguePair} from "../kq-lot-league";
 import {expect,it} from "vitest";
 
 const read=(file:string)=>readFileSync(new URL(`../../../supabase/migrations/${file}`,import.meta.url),"utf8");
@@ -40,9 +41,30 @@ it("freezes twenty different owners at 21h Paris and never recruits a lone lot a
   expect(await count()).toBe(190);
   expect((await db.query<{n:number}>("SELECT jsonb_array_length(public.rpc_kq_lot_league_pending(1000)) n")).rows[0].n).toBe(150);
   expect(await admit()).toBe(0);
+  const pending = async () => (await db.query<{r:LotLeaguePair[]}>("SELECT public.rpc_kq_lot_league_pending(150) r")).rows[0].r;
+  const save = async (rows:unknown[]) => (await db.query<{n:number}>("SELECT public.rpc_kq_lot_league_write($1) n",[JSON.stringify(rows)])).rows[0].n;
+  const history=async()=> (await db.query("SELECT winner,rounds,decided_at FROM kq_lot_league_matches WHERE decided_at IS NOT NULL ORDER BY flower_a,flower_b LIMIT 1")).rows;
+  const legacy=resolveLotLeaguePair((await pending())[0]);
+  expect(await save([legacy])).toBe(1);
+  const old=await history();
+  await db.exec(read("20261206000200_kq_lot_league_personal_results.sql"));
+  await db.exec(read("20261212094000_kq_league_contract.sql").replaceAll("now()","public.kq_fixture_now()"));
+  const board=async (owner:number) => (await db.query<{r:{upcoming:{day:string;due:boolean}[];rows:{mine:boolean;closedDay:string|null}[]}}>("SELECT public.rpc_kq_lot_league_ranking($1,'S1') r",[id(owner)])).rows[0].r;
+  expect(await history()).toEqual(old);
+  expect(await save([legacy])).toBe(0);
+  expect((await board(21)).upcoming[0]).toMatchObject({day:"2026-12-12",due:false});
+  await tick("2026-12-12T20:00:00Z");
+  expect((await board(21)).upcoming[0]).toMatchObject({day:"2026-12-12",due:true});
+  for (const n of [150,39]) {
+    const rows=await pending();
+    expect(rows.every(row=>row.tieVersion===1)).toBe(true);
+    expect(await save(rows.map(resolveLotLeaguePair))).toBe(n);
+  }
   await tick("2026-12-13T00:10:00Z"); // Late invocation still processes the prior evening.
   expect(await admit()).toBe(1);
   expect(await count()).toBe(190);
+  expect((await board(21)).upcoming).toEqual([]);
+  expect((await board(21)).rows.find(row=>row.mine)).toMatchObject({closedDay:"2026-12-12",played:0,pending:0});
   await add(22,"2026-12-13T19:00:00Z",1); await add(23,"2026-12-13T19:00:00Z",1);
   await tick("2026-12-13T20:00:00Z");
   expect(await admit()).toBe(2);
@@ -55,5 +77,13 @@ it("freezes twenty different owners at 21h Paris and never recruits a lone lot a
   await tick("2027-07-11T19:00:00Z");
   expect(await admit()).toBe(1);
   expect(await count()).toBe(190);
+  await add(25,"2027-07-12T18:58:00Z"); await add(26,"2027-07-12T18:59:00Z");
+  await tick("2027-07-12T19:00:00Z"); expect(await admit()).toBe(2);
+  const [pair]=await pending(); expect(pair.tieVersion).toBe(2);
+  expect(await save([resolveLotLeaguePair({...pair,tieVersion:1})])).toBe(0);
+  expect(await save([resolveLotLeaguePair(pair)])).toBe(1);
+  expect(await history()).toEqual(old);
+  await db.exec("UPDATE kq_seasons SET status='closed'");
+  expect((await board(21)).rows.find(row=>row.mine)).toMatchObject({closedDay:"2026-12-12",played:0,pending:0});
  }finally{await db.close();}
 },30_000);

@@ -813,7 +813,7 @@ try {
         assert(await page.$$eval('[data-staff-panel][hidden]', nodes => nodes.every(node => node.inert && !node.checkVisibility())));
         assert(await page.$eval(`[data-staff-tab="${id}"]`, node => {
           const style = getComputedStyle(node);
-          return style.borderImageSource.includes('control-gold') && style.backgroundColor === 'rgba(0, 0, 0, 0)' && document.getElementById(node.getAttribute('aria-controls'))?.getAttribute('aria-labelledby') === node.id;
+          return style.borderImageSource === 'none' && style.backgroundColor === 'rgb(237, 182, 65)' && Boolean(node.querySelector('svg[aria-hidden=true]')) && document.getElementById(node.getAttribute('aria-controls'))?.getAttribute('aria-labelledby') === node.id;
         }), 'Active illustrated sign controls its own panel');
       }
       await page.keyboard.press('Home'); assert.equal(await current(), 'overview');

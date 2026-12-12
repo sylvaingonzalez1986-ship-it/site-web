@@ -6,9 +6,9 @@ import { HEMP_FARM, HEMP_FARM_ID } from "./village-layout";
 export type VillageBuildingKind = "warehouse" | "bank" | "office" | "market" | "shop" | "arena" | "missions" | "collection";
 
 const C = {
-  cream: "#f6e6bc", light: "#fff2cf", slate: "#485d6c", tile: "#586b77",
-  slateGreen: "#476265", slateViolet: "#635f78", lime: "#f4e2bc",
-  teal: "#008f8c", tealDark: "#00615f", wood: "#ad713d", woodLight: "#d99a57",
+  cream: "#f6e6bc", light: "#fff2cf", slate: "#344c62", tile: "#617884",
+  slateGreen: "#285452", slateViolet: "#584d70", lime: "#ffe6b7",
+  teal: "#007e74", tealDark: "#084c4a", wood: "#9d5631", woodLight: "#e5a056",
   gold: "#efb33b", lantern: "#efb33b", ochreCanvas: "#edac48", creamCanvas: "#fff0cf", tealCanvas: "#298e84", ink: "#243b37", stone: "#bcb092", granite: "#93988a", glass: "#3b7777", window: "#3b7777",
   paper: "#fff4d6", red: "#ba503b", green: "#477c50", white: "#fff9e7",
 } as const;
@@ -600,6 +600,25 @@ function juryActivity(p: BuildingParts) {
 function warehouse(p: BuildingParts) {
   wall(p, 4.35, 3.1, 2.52, 1.42, true); roof(p, 4.85, 3.65, 2.65, 1.44, "slateGreen");
   dormer(p, [1.76, 3.19, 0.22], true);
+  // The brass fox on the ridge is the farm's landmark. One closed silhouette,
+  // fused with the existing metal batch; no texture, extra light or update loop.
+  p.beam([0,4.04,.85],[0,5.08,.85],.053,"ink");
+  p.beam([-.85,4.55,.85],[.85,4.55,.85],.047,"gold");
+  const vane = new THREE.Shape();
+  vane.moveTo(-.87,.02);
+  vane.lineTo(-.62,.17); vane.lineTo(-.62,-.13); vane.closePath();
+  p.shape(vane,.042,[0,4.55,.85],"gold",.006);
+  const fox = new THREE.Shape();
+  fox.moveTo(-.28,0);
+  for(const [x,y] of [[-.35,.25],[-.65,.32],[-.42,.51],[-.38,.79],[-.15,.59],[.04,.74],
+    [.03,.37],[.26,.24],[.43,.57],[.81,.68],[.70,.29],[.43,.06],[.24,0],[.08,.17],[-.10,.19],[-.16,0]])fox.lineTo(x,y);
+  fox.closePath();
+  p.shape(fox,.055,[0,4.58,.85],"gold",.009);
+  p.box([.07,.06,.065],[-.33,5.04,.86],"ink");
+  for(const side of [-1,1]) {
+    p.beam([side*1.72,2.77,1.9],[0,3.98,1.9],.077,"woodLight");
+    p.beam([side*1.73,2.80,1.92],[0,4.01,1.92],.026,"gold");
+  }
   // Breathing boards close the two gables of the barn over the limewashed masonry.
   for (const face of [-1, 1]) for (let col = -7; col <= 7; col++) {
     const x = col * 0.255;

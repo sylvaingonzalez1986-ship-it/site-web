@@ -17,6 +17,8 @@ const origin = `http://127.0.0.1:${port}`;
 const entry = `
 import React,{useState}from"react";import{createRoot}from"react-dom/client";
 import"/src/app/globals.css";
+import{KqLotLeagueBoard}from"/src/components/placard/KqLotLeague";
+import{parseKqLotLeagueBoard}from"/src/lib/kq-lot-league-board";
 import{KqHarvestMoment}from"/src/components/placard/KqHarvestMoment";
 import{KqCultureContract}from"/src/components/placard/KqCultureContract";
 import{KqMissionCenter}from"/src/components/placard/KqMissionCenter";
@@ -26,7 +28,7 @@ import{createKqWarehouseStarter,getKqWarehouseQuote}from"/src/lib/kanab-quest-wa
 import{getKqCampaignParticipants,getKqCampaignMemberState}from"/src/lib/kanab-quest-campaign";
 import{KQ_MISSION_DEFINITIONS as definitions}from"/src/lib/kanab-quest-missions";
 import retro from"/src/components/contest/ArenaRetro.module.css";
-const query=new URLSearchParams(location.search),kind=query.get("kind")||"harvest",scenario=query.get("scenario")||"solo";
+const query=new URLSearchParams(location.search),kind=query.get("view")==="missions"?"mission":query.get("kind")||"harvest",scenario=query.get("scenario")||"solo";
 const runId="40000000-0000-4000-8000-000000000001";
 window.__fixture={requests:[],notifications:[],continues:0};
 const solo={...startKqGame(2026,{varietyCode:"HH2026-002"}),phase:"complete",quality:14,harvestGrams:184.5,harvestTierVersion:2,completedAt:"2026-10-20T11:00:00.000Z"};
@@ -45,7 +47,7 @@ window.__fixture.expected={grams:scenario==="campaign"?campaignStates.reduce((su
 const flowers=scenario==="campaign"?campaignStates.map((state,index)=>flower(state,members[index].runId)):scenario==="dead"||scenario==="unknown"?undefined:[flower(solo),flower({...solo,varietyName:"Autre récolte"},"90000000-0000-4000-8000-000000000001")];
 let contract={code:"light-hand",status:scenario==="claimed"?"claimed":"succeeded",runId,quality:9,cardsUsed:2,rewardCents:3000,canAccept:false,reason:null};
 let earned=false;
-const missions=()=>({collectionActive:true,missions:definitions.map(d=>({code:d.code,track:d.track,step:d.step,target:d.target,progress:d.code==="first-harvest"?1:0,reward:d.reward,rewardAvailable:true,cardCount:d.reward.kind==="pack"?d.reward.cardCount:0,claimed:d.code==="first-harvest"&&earned,unlocked:d.step===1||d.code==="three-varieties"&&earned,claimable:d.code==="first-harvest"&&!earned,entitlementId:null,packAvailable:false}))});
+const missions=()=>({collectionActive:true,missions:definitions.map(d=>({code:d.code,track:d.track,step:d.step,xp:d.xp,target:d.target,progress:d.code==="first-harvest"?1:0,reward:d.reward,rewardAvailable:true,cardCount:d.reward.kind==="pack"?d.reward.cardCount:0,claimed:d.code==="first-harvest"&&earned,unlocked:d.step===1||d.code==="three-varieties"&&earned,claimable:d.code==="first-harvest"&&!earned,entitlementId:null,packAvailable:false}))});
 const request=async(input,init={})=>{
  const path=String(input);window.__fixture.requests.push({path,method:init.method||"GET"});
  if(path==="/api/arena/placard/contracts/board")return Response.json({error:"Renewable contracts are outside this legacy receipt fixture."},{status:404});
@@ -62,7 +64,15 @@ const request=async(input,init={})=>{
 };
 const api=createKqTutorialApi(request);api.isTutorial=false;
 const notify=api.notify;api.notify=(name,detail)=>{window.__fixture.notifications.push(name);notify(name,detail)};
-function Content(){return kind==="harvest"?<KqHarvestMoment state={fixtureState} runId={runId} flowers={flowers} fresh={query.get("fresh")!=="0"} onContinue={()=>window.__fixture.continues++}/>:kind==="contract"?<KqCultureContract mode="missions"/>:<KqMissionCenter onOpen={view=>{window.__fixture.destination=view}}/>}
+function Content(){
+ if(kind==="league"){
+  const row={lot:"00001234",variety:"Brume",rank:1,mine:true,played:0,wins:0,losses:0,pending:0};
+  const day="2026-03-30";
+  const board=parseKqLotLeagueBoard({season:"A",status:"closed",lots:2,pending:0,seasons:[],
+   rows:[{...row,closedDay:day}],upcoming:[]});
+  return <KqLotLeagueBoard board={board}/>;
+ }
+ return kind==="harvest"?<KqHarvestMoment state={fixtureState} runId={runId} flowers={flowers} fresh={query.get("fresh")!=="0"} onContinue={()=>window.__fixture.continues++}/>:kind==="contract"?<KqCultureContract mode="missions"/>:<KqMissionCenter initialTrack={query.get("missionTrack")==="culture"?"culture":"all"} focusInitialTrack={query.has("missionTrack")} onOpen={view=>{window.__fixture.destination=view}}/>}
 function Audit(){const[mounted,setMounted]=useState(true);window.__unmount=()=>setMounted(false);return <div className={retro.surface+" "+retro.shell} data-audit-ready>{mounted?<KqTutorialApiProvider api={api}><Content/></KqTutorialApiProvider>:<p data-audit-unmounted>Unmounted</p>}</div>}
 createRoot(document.getElementById("root")).render(<Audit/>);
 `;
@@ -88,7 +98,7 @@ const server = await createServer({
     },
     configureServer(vite) {
       vite.middlewares.use((req, res, next) => {
-        if (req.url?.split("?")[0] !== "/") return next();
+        if (!["/", "/arene/placard"].includes(req.url?.split("?")[0])) return next();
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.end(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Récoltes et primes · recette locale isolée</title><style>${fonts}</style><div id="root"></div><script type="module" src="/@id/__x00__entry"></script></html>`);
       });
@@ -102,7 +112,7 @@ let browser, page;
 try {
   await mkdir(output, { recursive: true });
   await server.listen();
-  browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, args: ["--no-sandbox", "--disable-gpu"] });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ["--no-sandbox", "--disable-gpu"] });
   page = await browser.newPage();
   page.setDefaultTimeout(20000);
   page.on("pageerror", error => errors.push(error.message));
@@ -139,6 +149,32 @@ try {
     await page.screenshot({ path: resolve(output, name + ".png"), fullPage: true });
   }
 
+  for (const [width, height] of [[667, 375], [844, 390], [390, 844]]) {
+    await page.setViewport({ width, height, hasTouch: true, isMobile: true });
+    await load("league");
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.waitForSelector("[data-league-own-lot]");
+    const copy = await page.$eval("[data-league-own-lot]", node => node.innerText);
+    assert.match(copy, /30 mars 2026 à 21 h.*clos sans adversaire/);
+    assert.match(copy, /Ce lot ne sera pas rejoué/);
+    await noOverflow("league-closed");
+    results.push({ scenario: "league closed without rival after reload", width });
+    await load("harvest");
+    const link = "[data-earned-harvest]";
+    await page.waitForSelector(link);
+    assert.match(await page.$eval(link, node => node.innerText), /Récupérer 50.*50 XP de mission.*Culture/);
+    await shot("harvest-claim-"+width);
+    await page.tap(link);
+    const claim = '[data-mission-track="culture"] [data-mission-claim="first-harvest"]';
+    await page.waitForSelector(claim);
+    assert.equal(new URL(page.url()).searchParams.get("missionTrack"), "culture");
+    await page.tap(claim);
+    await page.waitForSelector("[data-mission-receipt]");
+    assert.equal(await page.evaluate(() => window.__fixture.requests.filter(r => r.method === "POST").length), 1);
+    await noOverflow("harvest-mission");
+    results.push({ scenario: "harvest → culture → first reward", width });
+  }
+  if (!process.argv.includes("--harvest-mission")) {
   for (const width of [320, 390, 1440]) {
     await page.setViewport({ width, height: 1000 });
     for (const scenario of ["solo", "campaign", "dead", "unknown"]) {
@@ -231,12 +267,13 @@ try {
     }
   }
 
+  }
   assert.deepEqual(errors, [], "No browser exceptions");
   assert.deepEqual(forbiddenRequests, [], "No external or real API requests");
-  await writeFile(resolve(output, "report.json"), JSON.stringify({ success: true, fixturesOnly: true, scenarios: results.length, results, errors, forbiddenRequests }, null, 2));
+  await writeFile(resolve(output, process.argv.includes("--harvest-mission") ? "harvest-mission.json" : "report.json"), JSON.stringify({ success: true, fixturesOnly: true, scenarios: results.length, results, errors, forbiddenRequests }, null, 2));
   console.log(JSON.stringify({ success: true, scenarios: results.length, output }));
 } catch (error) {
   await page?.screenshot({ path: resolve(output, "failure.png"), fullPage: true }).catch(() => {});
-  await writeFile(resolve(output, "report.json"), JSON.stringify({ success: false, error: error.stack, results, errors, forbiddenRequests }, null, 2));
+  await writeFile(resolve(output, process.argv.includes("--harvest-mission") ? "harvest-mission.json" : "report.json"), JSON.stringify({ success: false, error: error.stack, results, errors, forbiddenRequests }, null, 2));
   console.error(error.stack); process.exitCode = 1;
 } finally { await browser?.close(); await server.close(); }

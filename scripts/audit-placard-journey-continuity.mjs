@@ -284,7 +284,7 @@ const request=async(input,init={})=>{
    return response({season:'S1',status:'closed',lots:2,pending:0,seasons,rows:[
     row('0000ab12','Ancien lot',1,true,1,1,0,personalWin),row('0000ab13','Ancien rival',2,false,1,0,0)]});
   }
-  if(scenario==='league-lone')return response({season:'S2',status:'active',lots:1,pending:0,seasons,rows:[row('0000ab10','Brume du large',1,true,0,0,0)]});
+  if(scenario==='league-lone')return response({season:'S2',status:'active',lots:1,pending:0,seasons,rows:[{...row('0000ab10','Brume du large',1,true,0,0,0),closedDay:'2026-03-30'}]});
   return response({season:'S2',status:'active',lots:5,pending:3,seasons,rows:[
    row('0000ab20','Côte d’Iroise',1,false,3,3,1),row('0000ab10','Brume du large',2,true,2,1,2,personalWin),
    row('0000ab11','Brume du large',3,true,1,0,1,{outcome:'loss',at:'2026-12-06T14:15:00Z'}),
