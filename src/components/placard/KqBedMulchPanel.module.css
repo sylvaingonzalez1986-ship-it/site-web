@@ -27,3 +27,8 @@
 .hyphae{width:21%;right:19%;top:47%}
 .hyphae[data-activity="forming"],.hyphae[data-activity="slowed"]{opacity:.52}
 .mulch[data-embedded=true]{border:0;margin:0}
+
+.inner details[data-mulch-nutrients]{border-block:1px solid #6c816e55;padding:.2rem .15rem .5rem}
+.inner details[data-mulch-nutrients] summary{cursor:pointer;min-height:44px;padding:.6rem 0;font-weight:750}
+.inner details[data-mulch-nutrients] p{margin-block:.35rem}
+.inner details[data-mulch-nutrients] progress{inline-size:100%;accent-color:#195441}

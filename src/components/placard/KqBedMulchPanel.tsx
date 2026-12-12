@@ -1,7 +1,7 @@
 "use client";
 import {useId,useState} from "react";
 import {Droplets,Layers3,Leaf,Clock3} from "lucide-react";
-import {KQ_MULCH_LABELS,KQ_MULCH_DESCRIPTIONS,getKqMulchQuote,formatKqMulchTime,type KqMulchCode,type KqMulchOrigin} from "@/lib/kq-bed-mulch";
+import {KQ_MULCH_LABELS,KQ_MULCH_DESCRIPTIONS,getKqMulchQuote,formatKqMulchTime,type KqMulchCode,type KqMulchOrigin,type KqMulchOption} from "@/lib/kq-bed-mulch";
 import {KQ_MULCH_COURSE,KQ_MULCH_SOURCES} from "@/lib/kq-mulch-course";
 import {formatKqCash} from "@/lib/kanab-quest-equipment";
 import type {KqLivingBed,KqMediumSnapshot,KqMediumCommand} from "@/lib/kq-medium-recipes";
@@ -12,6 +12,10 @@ import board from "./KqWarehousePilotage.module.css";
 type Living=NonNullable<KqMediumSnapshot["livingSoil"]>;
 const labels={stock:"Poser depuis le stock",buy:"Acheter",collect:"Récupérer"};
 const date=(value:string)=>new Date(value).toLocaleString("fr-FR",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"});
+const nutrientNames=[["n","Azote"],["p","Phosphore"],["k","Potassium"]] as const;
+function Nutrients({values}:{values:NonNullable<KqMulchOption["nutrients"]>}){
+ return <span>{nutrientNames.map(([key,label])=>`${label} ${values[key]}`).join(" · ")}</span>;
+}
 export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refresh,embedded=false}:{
  bed:KqLivingBed; living:Living; zoneId:string;running:boolean;busy:boolean; cash:number; embedded?:boolean;
  choose:(command:KqMediumCommand,label:string,result:string)=>void; refresh:()=>void;
@@ -25,6 +29,7 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
  const decomposers=bed.colonies?.decomposers;
  const woodlice=bed.colonies?.woodlice;
  const covered=!!layer||bed.covered;
+ const nutrients=bed.mulchNutrients;
  const current=layer?KQ_MULCH_LABELS[layer.code]:bed.covered?"Couvert de résidus":"Sol nu";
  const label=KQ_MULCH_LABELS[picked];
  const rule=options[picked];
@@ -65,6 +70,14 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
     Retour de matière prévu le {date(decomposers.breakdownUntil)} (Paris) · {decomposers.breakdownMode==="both"?"champignons + cloportes":"champignons"}.
     La durée de protection ne change pas.
    </small>}
+   {nutrients&&<details data-mulch-nutrients>
+    <summary>{nutrients.layer?`Paillage décomposé à ${nutrients.layer.decomposedPercent} %`:layer?.code==="jute"?"Toile de jute · aucun apport":"Nutriments du paillage"}</summary>
+    {nutrients.layer&&<><progress max={100} value={nutrients.layer.decomposedPercent} aria-label="Décomposition du paillage"/><p>Ce paillage a rendu : <Nutrients values={nutrients.layer.released}/></p>
+     <p>Reste à libérer : <Nutrients values={nutrients.layer.remaining}/></p></>}
+    {layer&&layer.code!=="jute"&&!nutrients.layer&&<p>Ancien paillage : le suivi démarre au prochain couvert.</p>}
+    <p>Total restitué au bac depuis le début du suivi : <Nutrients values={nutrients.returned}/>.</p>
+    <small>Points de jeu. Ce bilan n’indique ni les quantités absorbées par la plante, ni une correction de carence.</small>
+   </details>}
    {running?<p>Le paillage se change entre deux cultures. Tu peux toujours suivre ce qui reste en place.</p>:<>
    {covered&&<><button type="button" className={board.control} data-mulch-remove disabled={busy||workLeft<removeMinutes}
      onClick={()=>choose({action:"bed-mulch-remove",zoneId,expectedRevision:bed.revision,expectedCents:0,expectedMinutes:removeMinutes},
@@ -80,6 +93,7 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
    {(!covered||store)&&<section className={styles.choice} aria-label={label}>
     <p>{KQ_MULCH_DESCRIPTIONS[picked]}</p>
     <div className={styles.stats}><span><Droplets size={16} aria-hidden="true"/> Dessèchement <b>jusqu’à −{rule.slow} %</b></span><span><Clock3 size={16} aria-hidden="true"/> Jusqu’à <b>{rule.days} j de jeu</b></span></div>
+    {rule.nutrients&&<small>{picked==="jute"?"Aucun apport nutritif":"Apport potentiel (points de jeu) : "}{picked!=="jute"&&<Nutrients values={rule.nutrients}/>}</small>}
     <small>En réserve : {living.mulchStock?.[picked]??0} m² de couverture · Bac de {bed.area} m²</small>
     {bed.careDue&&!store?<p>Remets d’abord le bac en état.</p>:<div className={styles.actions}>{actions.length?actions:<p>Les résidus se récupèrent après récolte.</p>}</div>}
    </section>}

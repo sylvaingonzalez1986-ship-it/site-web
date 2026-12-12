@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { getKqTerralbaEffect } from "@/lib/kq-terralba-effects";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
-import { hasKqCareDelivery, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
+import { formatKqCareDelivery, hasKqCareDelivery, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqWarehouseInputPack, type KqWarehousePreparationItem } from "@/lib/kanab-quest-warehouse-preparations";
 import type { useWarehousePreparations } from "./useWarehousePreparations";
@@ -17,7 +17,11 @@ const families = { nutrition: "Nutrition", amendment: "Sol et racines", pbi: "Au
 const searchable = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
 const charges = (count: number) => `${count.toLocaleString("fr-FR")} utilisation${count > 1 ? "s" : ""}`;
 
-function InputCard({ item, pack, register }: { item: Input; pack: Pack; register: Register }) {
+function InputCard({ item, pack, register, disabled, autoFocus, compact }: { item: Input; pack: Pack; register: Register; disabled?: boolean; autoFocus?: boolean; compact?: boolean }) {
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (autoFocus) card.current?.focus();
+  }, [autoFocus]);
   const [quantity, setQuantity] = useState("1");
   const count = Number(quantity);
   const packPrice = item.packPriceCents;
@@ -29,49 +33,50 @@ function InputCard({ item, pack, register }: { item: Input; pack: Pack; register
   const affordable = total !== null && !!register.state && register.state.cashCents >= total;
   const art = getKqCareProductArtwork(item.code);
   const compactArtwork = art?.packshot || art?.materialSample;
-  const terralba = item.code.startsWith("CARE-TERRALBA-");
   const delayed = hasKqCareDelivery(item.code);
   const correction = getKqTerralbaEffect(item.code);
   const receipt = register.lastPackPurchase;
   const productImage = art && <div className={styles.productImage}><Image src={art.src} width={140} height={110} sizes="140px" alt="" /></div>;
-  return <article className={`${styles.sheet} ${styles.productCard}`} data-warehouse-supply={item.code} data-warehouse-shop-product={item.code} tabIndex={-1}>
+  return <article ref={card} className={`${styles.sheet} ${styles.productCard}`} data-warehouse-supply={item.code} data-warehouse-shop-product={item.code} aria-label={compact ? `Commander : ${pack.name}` : undefined} tabIndex={-1}>
+    {!compact && <>
     {!compactArtwork && productImage}
     <header className={compactArtwork ? styles.packshotHeader : undefined}>
       {compactArtwork && productImage}
       <div><h4>{pack.name}</h4><p className={styles.format}>{pack.format}{art?.materialSample && " · Matière illustrée"}</p></div>
     </header>
-    <p className={styles.use}>{pack.usage}</p>
+    <p className={styles.use}>{pack.usage}</p></>}
     <div className={styles.productNumbers}>
-      <strong>{quoted ? `${formatKqCash(packPrice)} ${terralba || delayed ? "virtuels" : "TTC"}` : "Tarif indisponible"}</strong>
+      <strong>{quoted ? `${formatKqCash(packPrice)} de jeu` : "Tarif indisponible"}</strong>
       {quoted && <span>{charges(uses)} en jeu par conditionnement</span>}
+      {quoted && <span>{delayed ? `Délai : ${KQ_CARE_DELIVERY_HOURS} h de jeu` : "Disponible immédiatement dans la réserve"}</span>}
       {item.code === "CARE-TERRALBA-LC1" && <span>Portions de simulation · 100 g par utilisation · 0,69 € par portion</span>}
       {correction && <span>Charges de simulation · {correction.chargeGrams} g par utilisation · utilisable après le semis</span>}
     </div>
     <p className={styles.onHand} data-supply-stock={item.availableQuantity}>En stock · <strong>{charges(item.availableQuantity)}</strong>
       {item.reservedQuantity > 0 && <small>{charges(item.reservedQuantity)} déjà affectées en plus</small>}
-      {item.deliveryAt && <small>En livraison · arrivée le {new Date(item.deliveryAt).toLocaleString("fr-FR", {dateStyle:"short",timeStyle:"short"})} (heure locale)</small>}
+      {item.deliveryAt && <small>En livraison · arrivée le {formatKqCareDelivery(item.deliveryAt)} (heure locale)</small>}
       {!!item.legacyPassQuantity && <small>{item.legacyPassQuantity} traitement(s) de zone en réserve</small>}</p>
     <div className={styles.purchase}>
       <label>Quantité à acheter<input type="number" inputMode="numeric" min={1} max={100} step={1} value={quantity}
-        aria-label={`Nombre de conditionnements de ${pack.name}`} onChange={e => setQuantity(e.target.value)} /></label>
+        aria-label={`Nombre de conditionnements de ${pack.name}`} disabled={disabled || register.busy || register.uncertain} onChange={e => setQuantity(e.target.value)} /></label>
       {quoted && valid && count > 1 && <small>{count} conditionnements · {charges(count * uses)}</small>}
-      <button type="button" data-warehouse-buy-pack={item.code} disabled={!affordable || register.busy || register.uncertain}
+      <button type="button" data-warehouse-buy-pack={item.code} disabled={disabled || !affordable || register.busy || register.uncertain || !!register.error}
         onClick={() => { if (total !== null) register.act({ action: "purchasePack", code: item.code, quantity: count, expectedCents: total }); }}>
         {total === null ? valid ? "Tarif à vérifier" : "Choisir de 1 à 100" : `${delayed ? "Commander" : "Acheter"} · ${formatKqCash(total)}${delayed ? ` · ${KQ_CARE_DELIVERY_HOURS} h de jeu` : ""}`}
       </button>
       {total !== null && !affordable && <small>Trésorerie insuffisante pour cet achat.</small>}
-      {receipt?.code === item.code && <p role="status" className={styles.receipt}>{delayed ? "Commande enregistrée · 48 h de jeu avant la livraison." : `${charges(receipt.charges)} ajoutées au stock.`}</p>}
+      {receipt?.code === item.code && <p role="status" className={styles.receipt}>{delayed ? item.deliveryAt ? `Commande enregistrée · arrivée le ${formatKqCareDelivery(item.deliveryAt)}.` : "Commande enregistrée. Consulte le stock pour vérifier sa disponibilité." : `${charges(receipt.charges)} ajoutées au stock.`}</p>}
     </div>
   </article>;
 }
 
-export function KqWarehouseInputPurchase({ register, code }: { register: Register; code: string }) {
+export function KqWarehouseInputPurchase({ register, code, disabled, autoFocus, compact }: { register: Register; code: string; disabled?: boolean; autoFocus?: boolean; compact?: boolean }) {
   const item = register.state?.items.find(entry => entry.code === code);
   const pack = getKqWarehouseInputPack(code);
   return <>
     {register.error && <p role="alert">{register.error}</p>}
     {register.error && <button type="button" disabled={register.busy} onClick={register.refresh}>{register.uncertain ? "Vérifier le même achat" : "Actualiser le stock"}</button>}
-    {item?.kind === "consumable" && pack ? <InputCard item={item} pack={pack} register={register} /> :
+    {item?.kind === "consumable" && pack ? <InputCard key={item.code} item={item} pack={pack} register={register} disabled={disabled} autoFocus={autoFocus} compact={compact} /> :
       <p>{register.state ? "Ce conditionnement est indisponible." : "Lecture du stock…"}</p>}
   </>;
 }

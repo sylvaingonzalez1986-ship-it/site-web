@@ -884,3 +884,73 @@ it("introduces worms in a fresh or occupied bed and gains air without changing w
  expect(result.control.wormAirBonus).toBe(0);
 
 },30000);
+
+it("restitue des nutriments différents pour les cinq paillages, sans les compter deux fois ni toucher à la réserve",async()=>{
+ const make=async()=>{
+  const id=randomUUID();
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[id]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[id,layout]);
+  await call(fill,undefined,id);return id;
+ };
+ const get=async(id:string)=>(await call(undefined,null,id)).livingSoil!.beds.bac;
+ async function place(id:string,material:string,cents:number){
+  if(material==="residues")await db.query("INSERT INTO kq_bed_mulch_stock VALUES($1,'residues',1)",[id]);
+  return call({action:"bed-mulch",zoneId:"bac",expectedRevision:(await get(id)).revision,
+   material,origin:material==="residues"?"stock":"buy",expectedCents:cents,expectedMinutes:30},undefined,id);
+ }
+ const legacy=await make();await place(legacy,"leaves",500);
+ const before=await get(legacy);
+ await db.exec(read("20261212201500_kq_mulch_nutrient_profiles"));
+ const zero={n:0,p:0,k:0};
+ expect(await get(legacy)).toMatchObject({mulch:before.mulch,reserve:before.reserve,
+  mulchNutrients:{layer:null,returned:zero}});
+ const profiles=[
+  ["residues",0,{n:8,p:5,k:5}],["leaves",500,{n:6,p:3,k:7}],["straw",450,{n:2,p:2,k:9}],
+  ["chips",650,{n:1,p:1,k:2}],["jute",950,{n:0,p:0,k:0}]
+ ] as const;
+ const decomp:number[]=[];
+ for(const [code,cost,potential] of profiles){
+  const id=await make();const snapshot=(await place(id,code,cost)).livingSoil!;
+  expect(snapshot.mulchOptions?.[code].nutrients).toEqual(potential);
+  expect(snapshot.beds.bac.mulchNutrients?.returned).toEqual(zero);
+  const measure=async(ratio:number)=>(await db.query<{s:NonNullable<KqMediumSnapshot["livingSoil"]>["beds"][string]["mulchNutrients"]}>(`
+   SELECT kq_bed_mulch_nutrients(b,kq_game_elapsed_deadline(mulch_since,
+    kq_game_elapsed_seconds(mulch_since,coalesce(mulch_breakdown_until,mulch_until),rpc_kq_game_clock_cutover()) * $2::numeric,
+    rpc_kq_game_clock_cutover())) s FROM kq_living_beds b WHERE user_id=$1`,[id,ratio])).rows[0].s!;
+  const half=await measure(.5);
+  if(code==="jute")expect(half).toEqual({layer:null,returned:zero});
+  else {
+   decomp.push(half.layer!.decomposedPercent);
+   expect(half.returned).toEqual(half.layer!.released);
+   for(const axis of ["n","p","k"] as const)expect(half.returned[axis]+half.layer!.remaining[axis]).toBe(potential[axis]);
+   if(code==="straw")expect(half.returned.k).toBeGreaterThan(half.returned.n+half.returned.p);
+  }
+  expect((await measure(1)).returned).toEqual(potential);
+  expect(await measure(3)).toEqual(await measure(1));
+  // Restore a historical complete layer without invoking placement again.
+  await db.query(`UPDATE kq_living_beds SET mulch_since=now()-interval '31 days',mulch_until=now()-interval '1 day',
+   mulch_breakdown_until=CASE WHEN mulch_breakdown_mode IS NULL THEN NULL ELSE now()-interval '2 days' END WHERE user_id=$1`,[id]);
+  const expired=await get(id);
+  expect(expired.mulchNutrients?.returned).toEqual(potential);
+  const cmd={action:"bed-mulch-remove",zoneId:"bac",expectedRevision:expired.revision,expectedCents:0,expectedMinutes:30};
+  const key=randomUUID();
+  for(let i=0;i<2;i++)expect((await call(cmd,key,id)).livingSoil!.beds.bac).toMatchObject({
+   reserve:expired.reserve,mulch:null,mulchNutrients:{returned:potential,layer:null}});
+  // New cover starts its own release clock and does not recreate the previous credits.
+  expect((await place(id,"leaves",500)).livingSoil!.beds.bac.mulchNutrients?.returned).toEqual(potential);
+ }
+ expect(new Set(decomp).size).toBe(4);
+ const early=await make();await place(early,"straw",450);
+ await db.query(`UPDATE kq_living_beds SET mulch_since=now()-interval '2 days',mulch_until=now()+interval '3 days',
+  mulch_breakdown_until=now()+interval '2 days' WHERE user_id=$1`,[early]);
+ const beforeRemoval=await get(early);
+ expect(beforeRemoval.mulchNutrients!.returned.k).toBeGreaterThan(0);
+ expect(beforeRemoval.mulchNutrients!.returned.k).toBeLessThan(9);
+ const removed=(await call({action:"bed-mulch-remove",zoneId:"bac",expectedRevision:beforeRemoval.revision,
+  expectedCents:0,expectedMinutes:30},undefined,early)).livingSoil!.beds.bac;
+ expect(removed.mulchNutrients).toEqual({layer:null,returned:beforeRemoval.mulchNutrients!.returned});
+ const farFuture=(await db.query<{s:typeof removed.mulchNutrients}>(`
+  SELECT kq_bed_mulch_nutrients(b,now()+interval '1 year') s FROM kq_living_beds b WHERE user_id=$1`,[early])).rows[0].s;
+ expect(farFuture).toEqual(removed.mulchNutrients);
+ expect((await get(legacy)).mulchNutrients?.returned).toEqual(zero);
+},30000);

@@ -1,9 +1,22 @@
 import { getKqEquipmentDefinition, isKqProcessingEquipment } from "./kanab-quest-equipment";
-import { getKqWarehouseDevice, KQ_WAREHOUSE_CATALOG } from "./kanab-quest-warehouse-catalog";
-import { getKqWarehouseOption, isKqWarehouseLegacyZoneOption, type KqWarehouseOptionFamily } from "./kanab-quest-warehouse-options";
+import { getKqWarehouseDevice, KQ_WAREHOUSE_CATALOG, type KqWarehouseDevice } from "./kanab-quest-warehouse-catalog";
+import { getKqWarehouseOption, isKqWarehouseLegacyZoneOption, isKqWarehouseZoneDevice, type KqWarehouseOption, type KqWarehouseOptionFamily } from "./kanab-quest-warehouse-options";
 import { isKqWarehousePreparationCode, KQ_WAREHOUSE_PREPARATION_CATALOG } from "./kanab-quest-warehouse-preparations";
 
 export type KqWarehouseDepartment = KqWarehouseOptionFamily | "lighting" | "air" | "drying" | "storage" | "workshop";
+export type KqWarehouseShopZone = { id: string; label: string; kind: "culture" | "drying" | "storage" };
+
+export function getKqWarehouseZoneShopDepartments(kind: KqWarehouseShopZone["kind"]): readonly KqWarehouseDepartment[] {
+  return kind === "culture" ? ["substrate", "lighting", "climate", "control"] : [kind];
+}
+
+export function isKqWarehouseZoneShopProduct(product: KqWarehouseDevice | KqWarehouseOption, kind: KqWarehouseShopZone["kind"]) {
+  if ("family" in product) return kind === "culture"
+    && (product.family === "substrate" && product.code === "SIM-SUBSTRATE-01"
+      || (product.family === "climate" || product.family === "control") && isKqWarehouseZoneDevice(product) && !isKqWarehouseLegacyZoneOption(product.code));
+  return product.purchasable !== false && (kind === "culture" ? product.kind === "lighting" : product.kind === kind && !!product.zoneLayout);
+}
+
 export type KqWarehouseShopTarget =
   | { kind: "catalog"; code: string; name: string; department: KqWarehouseDepartment }
   | { kind: "storage-climate"; code: string; name: string }

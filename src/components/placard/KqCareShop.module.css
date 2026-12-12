@@ -100,3 +100,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .shop button { transition: none; } }
+.restock { grid-column: 1 / -1; display: grid; gap: .55rem; min-width: 0; border-top: 1px solid #17292338; padding-top: .55rem; }
+.restock > p { margin: 0; }

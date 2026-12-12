@@ -367,6 +367,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
       aria-expanded={dashboard==="mulch"} aria-controls={dashboardId+"-mulch"} disabled={!!offer} onClick={()=>toggleDashboard("mulch")}>
       <span><Leaf size={17} aria-hidden="true"/> Paillage <ChevronDown size={14} aria-hidden="true"/></span>
       <strong>{coverLabel}</strong>
+      {bed.mulchNutrients?.layer&&<small>Décomposé à {bed.mulchNutrients.layer.decomposedPercent} %</small>}
      </button>
      <button type="button" className={mixStyles.dashboardTile} data-bed-panel="reserve" data-warning={readiness.available===0||undefined}
       aria-expanded={dashboard==="reserve"} aria-controls={dashboardId+"-reserve"} disabled={!!offer} onClick={()=>toggleDashboard("reserve")}>

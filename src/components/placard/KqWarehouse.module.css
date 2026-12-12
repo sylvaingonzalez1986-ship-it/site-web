@@ -416,3 +416,26 @@
 .zoneBannerText { display: grid; gap: .11rem; min-width: 0; }
 .zoneBannerText small { font: 700 .72rem/1.1 var(--font-body), sans-serif; color: #355448; }
 .zoneBannerText strong { font-size: clamp(20px, 3vw, 29px); line-height: 1.05; }
+
+/* One zone sheet: persistent destinations above the existing game panels. */
+.unifiedZoneDialog.unifiedZoneDialog { width: min(810px, calc(100vw - 16px)); }
+.unifiedZoneDialog .zoneMenuBody { display: block; min-width: 0; }
+.zoneSections {
+  position: sticky; top: 0; z-index: 3;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  gap: 4px; background: var(--game-paper, #fff4d8);
+  padding: 2px 0 6px; border-bottom: 1px solid #47645860; margin-bottom: 10px;
+}
+.zoneSections button {
+  min-height: 44px; padding: 4px; border: 1px solid #33594d80; border-radius: 6px;
+  color: #173a30; background: #e8ebd8; font: 700 clamp(.76rem, 3.25vw, 1rem)/1.1 var(--font-body, sans-serif);
+  cursor: pointer;
+}
+.zoneSections button[aria-pressed="true"] { color: #fff4d8; background: #12554b; border-color: #12554b; }
+.zoneCrop { min-width: 0; }
+.zoneCrop > main { min-height: 0; padding: 0 0 12px; margin-inline: 0; width: 100%; background: transparent; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .unifiedZoneDialog .unifiedZoneHeader { min-height: 48px; padding-block: 1px 3px; }
+  .unifiedZoneDialog .zoneMenuBody { padding-block-start: 5px; }
+  .zoneCrop :global([data-bed-aquarium]) svg[role="img"] { max-height: min(36dvh, 134px); }
+}

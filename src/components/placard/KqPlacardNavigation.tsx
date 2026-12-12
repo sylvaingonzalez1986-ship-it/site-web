@@ -36,7 +36,7 @@ const activityGroups = [
 const mobileKeys = ["hub", "game", "harvests", "market"] as const;
 const arenaHref = "/arene";
 
-export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false, onOpenWorkshop, onOpenPostHarvest }: {
+export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false, unifiedWarehouse = false, onOpenWorkshop, onOpenPostHarvest }: {
   active: PlacardNavKey;
   locationLabel?: string;
   onNavigate: (key: PlacardNavKey) => void;
@@ -47,6 +47,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   drawerOnly?: boolean;
   contextAction?: ReactNode;
   keepArenaInMenu?: boolean;
+  unifiedWarehouse?: boolean;
   onOpenWorkshop?: () => void;
   onOpenPostHarvest?: (room: "drying" | "storage") => void;
 }) {
@@ -126,7 +127,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       {destination("hub")}
       {activityGroups.map(group => <div className={styles.navGroup} role="group" aria-label={group.label} key={group.label}>
         <p className={styles.navGroupLabel}>{group.label}</p>
-        {group.keys.map(key => destination(key))}
+        {group.keys.filter(key => !unifiedWarehouse || key !== "game").map(key => destination(key))}
         {group.keys.some(key => key === "workshop") && onOpenWorkshop ? <button type="button" className={styles.navDestination} data-placard-nav-workshop
           aria-current={atelierActive ? "page" : undefined}
           onClick={() => { if (open) history.navigate(onOpenWorkshop); else onOpenWorkshop(); }}>
@@ -157,7 +158,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
         <div className={styles.navFooter}>{arenaLink()}</div>
       </aside>
       <nav className={styles.mobileNav} aria-label="Accès rapides de Kanab Quest">
-        {mobileKeys.map(key => destination(key, true))}{menuTrigger(true)}{arenaLink(true)}
+        {mobileKeys.map(key => destination(unifiedWarehouse && key === "game" ? "workshop" : key, true))}{menuTrigger(true)}{arenaLink(true)}
       </nav>
     </>}
     <dialog ref={drawer} id={drawerId} className={styles.navDrawer} data-drawer-only={drawerOnly || undefined} aria-label="Menu de Kanab Quest" aria-describedby={locationLabel ? `${drawerId}-location` : undefined}

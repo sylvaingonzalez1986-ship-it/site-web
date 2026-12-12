@@ -38,3 +38,19 @@ describe("workshop investment advice", () => {
     expect(getKqEquipmentProgressionStatus(ownedCodes).catalogComplete).toBe(false);
   });
 });
+
+describe("catalogue d’aménagement d’une zone", () => {
+  it("sépare les équipements du bac des achats communs", async () => {
+    const { getKqWarehouseZoneShopDepartments, isKqWarehouseZoneShopProduct } = await import("./kanab-quest-warehouse-shop-target");
+    const { KQ_WAREHOUSE_CATALOG } = await import("./kanab-quest-warehouse-catalog");
+    const { KQ_WAREHOUSE_OPTIONS } = await import("./kanab-quest-warehouse-options");
+    expect(getKqWarehouseZoneShopDepartments("culture")).toEqual(["substrate", "lighting", "climate", "control"]);
+    const eligible = [...KQ_WAREHOUSE_CATALOG, ...KQ_WAREHOUSE_OPTIONS].filter(item => isKqWarehouseZoneShopProduct(item, "culture"));
+    expect(eligible.map(item => item.code)).toContain("SIM-SUBSTRATE-01");
+    expect(eligible.some(item => "kind" in item && item.kind === "lighting")).toBe(true);
+    expect(eligible.some(item => "family" in item && item.family === "control")).toBe(true);
+    expect(eligible.some(item => /^(SIM-(AIR|WATER|NUTRI|HYGIENE|LOGISTICS|SECURITY)|SIM-CLIMATE-0)/.test(item.code))).toBe(false);
+    expect([...KQ_WAREHOUSE_CATALOG, ...KQ_WAREHOUSE_OPTIONS].filter(item => isKqWarehouseZoneShopProduct(item, "storage"))
+      .every(item => "kind" in item && item.kind === "storage" && !!item.zoneLayout)).toBe(true);
+  });
+});

@@ -10,6 +10,8 @@ import Link from "next/link";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqWarehouseInputPack, KQ_ENTRANCE_AIRLOCK_PREVENTION_PERCENT, KQ_WAREHOUSE_PREPARATION_CATALOG as catalog, type KqWarehouseCleaningRecord, type KqWarehousePreparationItem, type KqWarehousePreparations, type KqWarehouseInputCode } from "@/lib/kanab-quest-warehouse-preparations";
 import { useWarehousePreparations } from "./useWarehousePreparations";
+import { KqWarehouseInputCatalog } from "./KqWarehouseInputCatalog";
+import { formatKqCareDelivery } from "@/lib/kq-care-delivery";
 import { KqProgressMeter } from "./KqVisuals";
 import styles from "./KqWarehouseSupplies.module.css";
 
@@ -211,14 +213,18 @@ export function WarehouseRunSupplies({ runs, locked = false }: { runs: { runId: 
 }
 
 export function WarehouseStockRegister() {
+  const [showCatalog, setShowCatalog] = useState(false);
   const register = useWarehousePreparations();
-  const items = register.state?.items.filter(i => i.availableQuantity + i.reservedQuantity > 0 || (i.kind === "consumable" && (i.legacyPassQuantity ?? 0) > 0)) ?? [];
+  const items = register.state?.items.filter(i => i.availableQuantity + i.reservedQuantity > 0 || (i.kind === "consumable" && ((i.legacyPassQuantity ?? 0) > 0 || !!i.deliveryAt))) ?? [];
   return <section className={styles.panel} aria-label="Stock des intrants et des outils"><h3>Stock des intrants et des outils</h3>
     <RegisterStatus register={register} />
     {register.state && <div className={styles.sheet}>
-      {!items.length && <p>Réserve vide. Les achats depuis Irrigation et nutrition ou Nettoyage apparaîtront ici.</p>}
+      <button type="button" data-warehouse-input-catalog aria-expanded={showCatalog} disabled={register.busy}
+        onClick={() => setShowCatalog(!showCatalog)}>{showCatalog ? "Fermer le rayon" : "Acheter des intrants"}</button>
+      {showCatalog && <KqWarehouseInputCatalog register={register} />}
+      {!items.length && <p>Réserve vide. Tes achats apparaîtront ici.</p>}
       {items.map(i => <div className={styles.row} key={i.code}><strong>{getKqWarehouseInputPack(i.code)?.name ?? i.name}</strong>
-        {i.kind === "equipment" ? <span>Possédé · tout l’entrepôt</span> : <span>{i.availableQuantity.toLocaleString("fr-FR")} utilisations en stock{i.reservedQuantity > 0 && ` · ${i.reservedQuantity} déjà affectées en plus`}{!!i.legacyPassQuantity && ` · ${i.legacyPassQuantity} traitement(s) de zone en réserve`}</span>}
+        {i.kind === "equipment" ? <span>Possédé · tout l’entrepôt</span> : <span>{i.availableQuantity.toLocaleString("fr-FR")} utilisations en stock{i.reservedQuantity > 0 && ` · ${i.reservedQuantity} déjà affectées en plus`}{!!i.legacyPassQuantity && ` · ${i.legacyPassQuantity} traitement(s) de zone en réserve`}{i.deliveryAt && ` · En livraison, arrivée le ${formatKqCareDelivery(i.deliveryAt)}`}</span>}
       </div>)}
       {!!register.state.injectors?.length && <p>Injecteurs · {register.state.injectors.length} possédés, dont {register.state.injectors.filter(i => i.stationId === null).length} en réserve.</p>}
     </div>}

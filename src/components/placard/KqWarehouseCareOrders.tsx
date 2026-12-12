@@ -26,7 +26,7 @@ import { hasActiveIrrigationCare, irrigationNeedSummary, kqWaterProgramBlock, la
 import { KqWarehouseCareDose } from "./KqWarehouseCareDose";
 import { KqWarehouseHealthDose } from "./KqWarehouseHealthDose";
 import { KqIrrigationInstallation, type IrrigationSelection } from "./KqIrrigationInstallation";
-import { KqWarehouseInputPurchase } from "./KqWarehouseInputCatalog";
+import { KqWarehouseInputCatalog, KqWarehouseInputPurchase } from "./KqWarehouseInputCatalog";
 import { baseNutrition, irrigationAmount, irrigationDate, irrigationKey, irrigationUses, IrrigationProducts, IrrigationTargetChoices,
   KqWarehouseStationLinks } from "./KqWarehouseStationLinks";
 import type { useWarehousePreparations } from "./useWarehousePreparations";
@@ -105,6 +105,7 @@ type Props = {
   onInspect: (stationId: string) => void;
   onCreateZone: () => void;
   compact?: boolean;
+  allowSupplyCatalog?: boolean;
   workspaceMode?: "cultures" | "plan";
   onEditPlan?: () => void;
   onClosePlan?: () => void;
@@ -116,8 +117,9 @@ type Panel = "object" | "tank-conflict" | "products" | "network" | "manual" | "r
 type Pair = { stationId: string; zoneId: string };
 
 export function KqWarehouseCareOrders({
-  plan, runs, roomEditor, roomRef, roomEvent, orders, register, target, cashCents, disabled, canPlace, centralPriceCents, onLocate, onInstall, onMove, onInspect, onCreateZone, onHealthChanged, compact = false, workspaceMode, onEditPlan, onClosePlan, onInspectCrop, onOpenSoil,
+  plan, runs, roomEditor, roomRef, roomEvent, orders, register, target, cashCents, disabled, canPlace, centralPriceCents, onLocate, onInstall, onMove, onInspect, onCreateZone, onHealthChanged, compact = false, allowSupplyCatalog = false, workspaceMode, onEditPlan, onClosePlan, onInspectCrop, onOpenSoil,
 }: Props) {
+  const [catalogZone, setCatalogZone] = useState<string | null>(null);
   const id = useId();
   const hubRef = useRef<HTMLHeadingElement>(null);
   const toolRef = useRef<HTMLHeadingElement>(null);
@@ -904,6 +906,17 @@ export function KqWarehouseCareOrders({
             {expandedIntrantsZone === zone.id && <div className={styles.intrantBody}>
               {shelfStatus && <p className={styles.notice} role="status">{shelfStatus}</p>}
               {renderZoneProducts(zone.id)}
+              {allowSupplyCatalog && <details className={styles.help} data-zone-restock
+                open={catalogZone === zone.id} onToggle={event => {
+                  const isOpen = event.currentTarget.open;
+                  setCatalogZone(current => isOpen ? zone.id : current === zone.id ? null : current);
+                }}>
+                <summary>Acheter pour la réserve</summary>
+                {catalogZone === zone.id && <>
+                  <p>L’achat alimente la réserve commune. Il n’applique aucun soin à ce bac.</p>
+                  <KqWarehouseInputCatalog register={register} />
+                </>}
+              </details>}
               <KqContextCourse article={KQ_IRRIGATION_COURSE} sources={KQ_IRRIGATION_SOURCES}
                 opening="Arroser, nourrir ou attendre ?" returnLabel="Reprendre les soins du bac"
                 cues={[

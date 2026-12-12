@@ -8,7 +8,7 @@ import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqDryerAppliance } from "@/lib/kq-dryer-appliances";
 import { KQ_WAREHOUSE_CATALOG, KQ_WAREHOUSE_TIERS, getKqWarehouseDeviceQualityBonus, type KqWarehouseDevice } from "@/lib/kanab-quest-warehouse-catalog";
 import { KQ_STORAGE_CLIMATE_KWH_PER_M2_MONTH, KQ_WAREHOUSE_SIMULATION, getKqWarehouseEquipmentDemand, getKqWarehouseOptionDemand, validateKqWarehouseState, type KqWarehouseState } from "@/lib/kanab-quest-warehouse";
-import { getKqWarehouseShopTarget, type KqWarehouseDepartment } from "@/lib/kanab-quest-warehouse-shop-target";
+import { getKqWarehouseShopTarget, getKqWarehouseZoneShopDepartments, isKqWarehouseZoneShopProduct, type KqWarehouseDepartment, type KqWarehouseShopZone } from "@/lib/kanab-quest-warehouse-shop-target";
 import { KQ_WAREHOUSE_OPTIONS, KQ_WAREHOUSE_OPTION_FAMILIES, getKqWarehouseOption, getKqWarehouseZoneModuleEffect, isKqWarehouseLegacyZoneOption, isKqWarehouseZoneDevice, type KqWarehouseHandlingCartConversion, type KqWarehouseOption, type KqWarehouseOptionFamily } from "@/lib/kanab-quest-warehouse-options";
 import { getKqTrimTimeFactor, getKqWarehouseHandlingSaving, hasKqWarehouseHandling, isKqWarehouseHandlingCode, KQ_WAREHOUSE_HANDLING, KQ_WAREHOUSE_HANDLING_CART, type KqWarehouseHandling } from "@/lib/kanab-quest-warehouse-handling";
 import { getKqWarehouseProductArtwork } from "@/lib/kanab-quest-warehouse-product-artwork";
@@ -23,6 +23,8 @@ import { KqWoodBedCard } from "./KqWoodBedCard";
 import { KqMediumWorkbench } from "./KqMediumWorkbench";
 import { KqTcoWorkbench } from "./KqTcoWorkbench";
 import { KqWarehouseSupplies } from "./KqWarehouseSupplies";
+import { KqWarehouseInputCatalog } from "./KqWarehouseInputCatalog";
+import type { useWarehousePreparations } from "./useWarehousePreparations";
 import KqWarehouseSecurity from "./KqWarehouseSecurity";
 
 type Product = KqWarehouseDevice | KqWarehouseOption;
@@ -33,6 +35,7 @@ const FAMILY_ICONS: Record<KqWarehouseOptionFamily, LucideIcon> = {
 const DEPARTMENTS: { code: KqWarehouseDepartment; label: string; icon: LucideIcon }[] = [
   { code: "substrate", label: "Bacs de culture", icon: Flower2 },
   { code: "water", label: "Arrosage", icon: Droplets },
+  { code: "nutrition", label: "Intrants", icon: FlaskConical },
   { code: "lighting", label: "Éclairage", icon: LampDesk },
   { code: "air", label: "Ventilation", icon: Fan },
   ...KQ_WAREHOUSE_OPTION_FAMILIES.filter(family => family.code !== "substrate" && family.code !== "water" && family.code !== "nutrition").map(family =>
@@ -118,7 +121,7 @@ function clickedBackdrop(event: MouseEvent<HTMLDialogElement>) {
 
 export function KqWarehouseShop({
   open, onClose, state, installedState, handlingCartConversion, handling, initialDepartment = "substrate", initialEquipmentCode, locked,
-  cashCents, migrationCreditCents, onChooseProduct, planReview, onPaid, cultureEquipment = false, onInstallCentral, potTarget, onWorkshopChange,
+  cashCents, migrationCreditCents, onChooseProduct, planReview, onPaid, cultureEquipment = false, onInstallCentral, potTarget, onWorkshopChange, equipmentZone, supplyRegister,
 }: {
   open: boolean;
   onClose: () => void;
@@ -134,6 +137,8 @@ export function KqWarehouseShop({
   onChooseProduct: (code: string) => void;
   onPaid?: (cashCents: number) => void;
   cultureEquipment?: boolean;
+  equipmentZone?: KqWarehouseShopZone;
+  supplyRegister?: ReturnType<typeof useWarehousePreparations>;
   potTarget?: { id: string; name: string } | null;
   onInstallCentral?: () => void;
   onWorkshopChange?: () => void;
@@ -146,8 +151,13 @@ export function KqWarehouseShop({
   const [cameraPlacement, setCameraPlacement] = useState(false);
   const target = getKqWarehouseShopTarget(initialEquipmentCode);
   const targetedCode = target?.kind === "catalog" || target?.kind === "storage-climate" ? target.code : undefined;
-  const [department, setDepartment] = useState<KqWarehouseDepartment>(() => target?.kind === "catalog" ? target.department
-    : target?.kind === "storage-climate" ? "storage" : initialDepartment === "workshop" ? "substrate" : initialDepartment);
+  const scopedDepartments = equipmentZone && getKqWarehouseZoneShopDepartments(equipmentZone.kind);
+  const departments = DEPARTMENTS.filter(item => scopedDepartments ? scopedDepartments.includes(item.code) : item.code === "nutrition" ? !!supplyRegister : item.code !== "water" || cultureEquipment);
+  const [department, setDepartment] = useState<KqWarehouseDepartment>(() => {
+    const requested = target?.kind === "catalog" ? target.department : target?.kind === "storage-climate" ? "storage"
+      : initialDepartment === "workshop" ? "substrate" : initialDepartment;
+    return departments.some(item => item.code === requested) ? requested : departments[0].code;
+  });
   const reserve = useMemo(() => open ? getReserve(state, installedState) : null, [open, state, installedState]);
   const payable = planReview ? planReview.payableCents : 0;
   useBodyScrollLock(open);
@@ -180,9 +190,7 @@ export function KqWarehouseShop({
     ...KQ_WAREHOUSE_CATALOG.filter(device => device.purchasable !== false && !getKqDryerAppliance(device.code)
       && (device.kind === department && (device.kind === "lighting" || device.kind === "air" || !!device.zoneLayout)
         || department === "storage" && device.kind === "climate" && device.room === "storage")),
-  ];
-
-  const departments = DEPARTMENTS.filter(item => item.code !== "water" || cultureEquipment);
+  ].filter(product => !equipmentZone || isKqWarehouseZoneShopProduct(product, equipmentZone.kind));
 
   function changeDepartment(value: KqWarehouseDepartment) {
     setDepartment(value);
@@ -200,10 +208,10 @@ export function KqWarehouseShop({
     tabs.current[next]?.focus();
   }
 
-  return <dialog ref={dialog} className={styles.dialog} data-warehouse-shop aria-labelledby={`${id}-title`}
+  return <dialog ref={dialog} className={styles.dialog} data-warehouse-shop data-shop-zone={equipmentZone?.id} aria-labelledby={`${id}-title`}
     onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (clickedBackdrop(event)) onClose(); }}>
     <div className={styles.header}>
-      <KqChapterHeading title={cameraPlacement ? "Plan de l’entrepôt" : potTarget && department === "substrate" ? "Matériel déjà possédé" : "Aménager"} titleId={`${id}-title`} compact />
+      <KqChapterHeading title={cameraPlacement ? "Plan de l’entrepôt" : potTarget && department === "substrate" ? "Matériel déjà possédé" : equipmentZone ? `Aménager · ${equipmentZone.label}` : cultureEquipment ? "Boutique de l’Entrepôt" : "Aménager"} titleId={`${id}-title`} compact />
       <button type="button" className={styles.close} aria-label="Fermer le catalogue" onClick={onClose}><X size={22} /></button>
     </div>
     {!cameraPlacement && <label className={styles.mobileDepartment} style={{padding:"8px 12px"}}>Rayon<select value={department} data-sylvain-target={department === "substrate" ? "install-lighting" : "install-support"} onChange={event => changeDepartment(event.target.value as KqWarehouseDepartment)}>
@@ -221,6 +229,11 @@ export function KqWarehouseShop({
       </div>}
       <section ref={content} className={styles.content} role={cameraPlacement ? undefined : "tabpanel"} id={`${id}-products`} aria-labelledby={cameraPlacement ? undefined : `${id}-${department}`}>
         {cultureEquipment && department === "substrate" && potTarget && <p>Ancienne zone · {potTarget.name}. Les pots déjà acquis restent utilisables.</p>}
+        {open && department === "nutrition" && supplyRegister && <>
+          {supplyRegister.error && <p role="alert">{supplyRegister.error}</p>}
+          {supplyRegister.error && <button type="button" className={styles.close} disabled={supplyRegister.busy} onClick={supplyRegister.refresh}>Actualiser la réserve</button>}
+          {supplyRegister.state ? <KqWarehouseInputCatalog register={supplyRegister} /> : <p role="status">Lecture de la réserve…</p>}
+        </>}
         {open && department === "hygiene" && <KqWarehouseSupplies initialCode={targetedCode} onPaid={onPaid} />}
         {open && department === "security" && <KqWarehouseSecurity onChanged={onPaid} onPlacementChange={setCameraPlacement} />}
         {zoneDevices && <details className={styles.fittingCosts}><summary>Comment se calcule le devis ?</summary>
@@ -230,19 +243,19 @@ export function KqWarehouseShop({
           <p>Seule la surface supplémentaire à préparer est facturée. Les équipements communs de manutention et les articles repris de la réserve sont dispensés de frais de pose.</p>
         </details>}
         <div className={styles.products}>
-        {open && cultureEquipment && (department === "substrate" || department === "water") && (planReview
+        {open && cultureEquipment && !equipmentZone && (department === "substrate" || department === "water") && (planReview
           ? <p>Enregistre le plan avant d’affecter du matériel à une zone.</p>
           : <KqMediumWorkbench key={department} equipment={department === "water" ? "water" : "pots"} onPaid={onPaid} targetZoneId={department === "substrate" ? potTarget?.id : undefined} />)}
-        {open && cultureEquipment && department === "water" && <article className={styles.product} data-warehouse-shop-product="SIM-WATER-03">
+        {open && cultureEquipment && !equipmentZone && department === "water" && <article className={styles.product} data-warehouse-shop-product="SIM-WATER-03">
           <div className={styles.productArt}><Image src="/placard/equipment-real-v2/water-3.webp" className={styles.productImage} alt="" width={320} height={320} /></div>
           <div className={styles.productHeading}><h4>Centrale d’irrigation</h4>
             <p className={styles.price}><strong>{formatKqCash(KQ_WAREHOUSE_STATIONS["SIM-WATER-03"].priceCents)}</strong><span> / poste · hors raccordement</span></p></div>
           <p className={styles.usage}>Alimente plusieurs zones raccordées, contrairement aux ollas.</p>
           <div className={styles.productActions}><button type="button" disabled={locked || !onInstallCentral} onClick={onInstallCentral}>Choisir et placer</button></div>
         </article>}
-        {open && cultureEquipment && department === "water" && !planReview && onWorkshopChange &&
+        {open && cultureEquipment && !equipmentZone && department === "water" && !planReview && onWorkshopChange &&
           <div className={styles.wideProduct}><KqTcoWorkbench onChange={onWorkshopChange} /></div>}
-        {open && cultureEquipment && department === "substrate" && !planReview &&
+        {open && cultureEquipment && !equipmentZone && department === "substrate" && !planReview &&
           (potTarget || installedState?.zones.some(zone => !zone.optionCodes?.includes(KQ_WOOD_BED_CODE))) &&
           <div className={styles.wideProduct}><KqMediumWorkbench targetZoneId={potTarget?.id} onPaid={onPaid} /></div>}
         {(potTarget && department === "substrate" ? [] : products).map(product => {
@@ -309,7 +322,7 @@ export function KqWarehouseShop({
             </div>
           </article>;
         })}
-        {department === "substrate" && !potTarget && <article className={styles.product} data-warehouse-shop-product="PARTITION">
+        {department === "substrate" && !potTarget && !equipmentZone && <article className={styles.product} data-warehouse-shop-product="PARTITION">
           <div className={styles.productHeading}>
             <h4>Paroi</h4>
             <p className={styles.price}><strong data-warehouse-shop-price={0}>{formatKqCash(0)}</strong><span> / paroi</span></p>

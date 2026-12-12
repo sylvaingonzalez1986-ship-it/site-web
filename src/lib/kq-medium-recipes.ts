@@ -1,4 +1,4 @@
-import {KQ_MULCH_LABELS,type KqMulchCode,type KqMulchOption,type KqMulchOrigin} from "./kq-bed-mulch";
+import {KQ_MULCH_LABELS,type KqMulchCode,type KqMulchOption,type KqMulchNutrients,type KqMulchOrigin} from "./kq-bed-mulch";
 export const KQ_MEDIUM_ACCOUNT = "X-Kq-Medium-Account";
 export const KQ_MEDIUM_ROUTE = "/api/arena/placard/warehouse/medium";
 export type KqBedDosage = {verm:number;structure:number;compost:number;biochar:number};
@@ -50,6 +50,7 @@ export type KqBedDecomposers = {
 export type KqBedColonies = {woodlice?:KqBedColony;decomposers?:KqBedDecomposers;worms:KqBedColony;springtails:KqBedColony;recycleSteady:boolean;fastCompost:boolean;canRelocate:boolean;habitat?:KqBedHabitat};
 export type KqLivingBed = { area:number; volumeMl:number; revision:number; cycles:number; covered:boolean;
  mulch?:{code:KqMulchCode;since:string;until:string;active:boolean}|null; mulchMatter?:number;
+ mulchNutrients?:{returned:KqMulchNutrients;layer:{decomposedPercent:number;released:KqMulchNutrients;remaining:KqMulchNutrients}|null};
  springtails:boolean; worms?:boolean; colonies?:KqBedColonies; residueUnits?:number; wormHabitatReady?:boolean;
  feedSource?:"compost"|"residues"|null; feedCredit?:number|null; careDue:boolean; feedReadyAt:string|null; reserve:number; mix?:{dosage:KqBedDosage;base:number;profile:KqBedMixProfile}|null };
 // A projection of the server snapshot, not an extra timer or nutrition loop.

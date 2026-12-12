@@ -469,6 +469,8 @@ type KqDiceProps = {
   onOpenCultureStation?: (station: "irrigation" | "equipment" | "postHarvest", zoneId?: string) => void;
   onOpenBuddiePacks?: () => void;
   showWarehouseNavigation?: boolean;
+  inWarehouseZone?: boolean;
+  onZoneActionBusy?: (busy: boolean) => void;
   initialFlowerId?: string;
   initialZoneId?: string;
   initialRunId?: string;
@@ -513,6 +515,8 @@ function KqGameSession({
   onOpenRun,
   onOpenPilotage,
   onOpenWarehouse,
+  inWarehouseZone = false,
+  onZoneActionBusy,
   onOpenCultureStation,
   onOpenBuddiePacks,
   tutorial,
@@ -1500,6 +1504,11 @@ function KqGameSession({
   const burnedSupportCount = state.usedCards.filter((code) => !["substrate", "pbi"].includes(KQ_CARDS.find((card) => card.code === code)?.category ?? "")).length;
   const handAdjustmentBusy = remoteAction !== null || careBusy || rolling || diceVisualSyncing || (remoteBurnsEnabled && remoteCollection.loading);
   const cycleRefreshPaused = handAdjustmentBusy || contractBusy || Boolean(careChoice || pendingBurnCode || cardRecovery || pendingStart);
+  const zoneActionBusy = remoteAction !== null || careBusy || contractBusy || rolling || diceVisualSyncing;
+  useEffect(() => {
+    onZoneActionBusy?.(zoneActionBusy);
+    return () => onZoneActionBusy?.(false);
+  }, [onZoneActionBusy, zoneActionBusy]);
   const hasTimedRuns = Boolean((state.phase !== "complete" && state.cultureCycle) || activeRuns.some(run => run.state.cultureCycle));
   const nextEvents = [getKqNextConfirmedCultureEvent(cycleView), ...activeRuns.filter(run => run.runId !== remoteRunId)
     .map(run => getKqNextConfirmedCultureEvent(run.state.cultureCycle))];
@@ -2678,7 +2687,7 @@ function KqGameSession({
   const showingActive = cultureSection === "active" || (!cultureSection && !chooseVariety && !initialZoneId && cultureCount > 0);
   const directory = cultureHome && setupOpen;
   const noFreeZone = directory && !!preparationWarehouse && !hasKqFreePreparationZone(preparationWarehouse, visibleRuns);
-  const cultureNavigation = directory && <div className={styles.directoryBar}><nav className={styles.cultureNavigation} aria-label="Mes cultures">
+  const cultureNavigation = directory && !inWarehouseZone && <div className={styles.directoryBar}><nav className={styles.cultureNavigation} aria-label="Mes cultures">
     <button type="button" aria-current={showingActive ? "page" : undefined} onClick={() => onCultureSection?.("active")}>
       {showingActive && <Check size={16} aria-hidden="true" />} En cours <b>{cultureCount}</b>
     </button>
@@ -2691,7 +2700,7 @@ function KqGameSession({
       <span>En jeu · <time dateTime={plantedOn}>{formatKqFarmDate(farmClock.origin, farmClock.nowMs)}</time></span>
     </span>}
   </div>;
-  if (directory && showingActive) return <main className={styles.cultureDirectory} data-culture-view="active">
+  if (directory && showingActive && !inWarehouseZone) return <main className={styles.cultureDirectory} data-culture-view="active">
     {cultureNavigation}
     {cultureCount ? <KqCultureOverview runs={visibleRuns} warehouse={preparationWarehouse?.state} artwork={ownedBuddieArtwork}
       serverNowMs={farmClock?.nowMs} onOpen={onOpenRun} onOpenPilotage={onOpenPilotage} focusedRunId={focusedRunId} focusedAction={focusedAction} /> : <section className={styles.directoryStatus}><h2>Aucune culture en cours</h2><p>Dans Préparer, choisis une zone et son Buddie pour semer un lot.</p></section>}
@@ -2739,7 +2748,7 @@ function KqGameSession({
           data-preparation-deck={setupOpen && viewMode !== "arena" ? selectedCards.join(",") : undefined}
           data-preparation-heritage={setupOpen && viewMode !== "arena" ? selectedHeritage : undefined}>
           {isPlayerMode && viewMode !== "arena"
-            ? <h2 className={styles.preparationTitle} data-culture-intro>Préparer mes cultures</h2>
+            ? <h2 className={styles.preparationTitle} data-culture-intro>{inWarehouseZone ? "Préparer le semis" : "Préparer mes cultures"}</h2>
             : <h1 className={styles.cultureIntroTitle} data-culture-intro>{contextZoneLabel ?? "Cultures"}</h1>}
           <details className={styles.setupRules} data-culture-setup-help>
             <summary><CircleHelp size={16} aria-hidden="true" />Aide<ChevronDown size={14} aria-hidden="true" /></summary>
@@ -3604,7 +3613,7 @@ function KqGameSession({
           onStateChange={setState} onBusyChange={setCareBusy}
           onChooseCareSector={chooseCareSector} />}
 
-      {hasZoneWater && careRunId && careZoneId && !treatment && <KqCultureZoneWater key={`${careRunId}:${careZoneId}`}
+      {!inWarehouseZone && hasZoneWater && careRunId && careZoneId && !treatment && <KqCultureZoneWater key={`${careRunId}:${careZoneId}`}
         target={{ runId: careRunId, zoneId: careZoneId, area: careZone ? careZone.width * careZone.height : undefined }}
         label={contextZoneIdentity?.label ?? careZone?.name ?? "Cette zone"}
         disabled={cycleRefreshPaused || remoteAction !== null || careBusy || rolling}
@@ -3648,20 +3657,21 @@ function KqGameSession({
               onClick={() => void applyGameAction("advance", pickedDryingMethod)}>{pickedDryingMethod ? "Confirmer le séchage du lot" : "Lancer la récolte"}</button>}
             {cycleView?.stage === "harvest" || cycleView?.stage === "maturation"
               ? <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("postHarvest")}>Séchoir et capacités</button>
-              : !hasZoneWater ? <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("irrigation")}>Irrigation &amp; nutrition</button> : null}
+              : !hasZoneWater && !inWarehouseZone ? <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("irrigation")}>Irrigation &amp; nutrition</button> : null}
           </div>
-          <details className={styles.cycleQueue}><summary>Autres actions</summary><ul>
+          {!inWarehouseZone && <details className={styles.cycleQueue}><summary>Autres actions</summary><ul>
             {hasZoneWater && cycleView?.stage !== "harvest" && cycleView?.stage !== "maturation" && <li><button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("irrigation")}>Nutrition et réglages</button></li>}
             <li><button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation("equipment")}>Matériel de la zone</button></li>
             <li><button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={() => openCultureStation(cycleView?.stage === "harvest" || cycleView?.stage === "maturation" ? "irrigation" : "postHarvest")}>{cycleView?.stage === "harvest" || cycleView?.stage === "maturation" ? "Irrigation & nutrition" : "Séchoir et capacités"}</button></li>
-          </ul></details>
+          </ul></details>}
         </div>
       </section>}
 
       {state.cultureCycle && <KqCultureTimeline cycle={state.cultureCycle} serverNowMs={cycleNowMs} businessStartedAt={farmClock?.origin} waitingSummaryVisible={Boolean(diceWaiting)} />}
       {cycleView && cultureQueue}
-      <KqCultureRoom state={state} initialZoneId={initialZoneId} observe={isPlayerMode} treatment={treatment && { ...treatment, choose: deposit, cancel: cancelCareSelection }} />
-      {!treatment && cycleSceneOpen && <nav className={styles.roomShortcuts} aria-label="Actions de culture sur mobile">
+      {(!inWarehouseZone || treatment) && <KqCultureRoom state={state} initialZoneId={initialZoneId} observe={isPlayerMode}
+        treatment={treatment && { ...treatment, choose: deposit, cancel: cancelCareSelection }} />}
+      {!inWarehouseZone && !treatment && cycleSceneOpen && <nav className={styles.roomShortcuts} aria-label="Actions de culture sur mobile">
         {!zoneFollowup && <button type="button" onClick={() => focusTurnElement("[data-culture-options]")}>Santé</button>}
         <button type="button" data-room-show-dice onClick={() => focusTurnElement("[data-culture-decision]")}>Voir les dés</button>
       </nav>}

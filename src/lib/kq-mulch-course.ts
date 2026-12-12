@@ -10,7 +10,7 @@ export const KQ_MULCH_COURSE: CannabisReferenceArticle = {
  diagram:{kind:"evidence",title:"Ce que le couvert peut changer",nodes:lesson.visual.nodes,caption:lesson.visual.caption,sourceIds:lesson.visual.sourceIds},
  sections:[
   {id:"principes",title:"Protection et vie du sol",paragraphs:lesson.essential.map(p=>p.text),sourceIds:lesson.visual.sourceIds},
-  {id:"mecanique",title:"Dans le jeu",basis:"game",paragraphs:["Dans le jeu, le paillage freine le dessèchement tant qu’il protège le bac. La matière rendue au sol n’est pas un ajout automatique à la réserve nutritive.",
+  {id:"mecanique",title:"Dans le jeu",basis:"game",paragraphs:["Dans le jeu, le paillage freine le dessèchement tant qu’il protège le bac. Les couverts organiques ne rendent pas tous les mêmes nutriments au même moment. Les points restitués au bac sont des conventions de jeu, distinctes de la réserve de compost et de l’absorption par la plante.",
    "Le bac doit être entre deux cultures pour poser ou retirer un paillage. Acheter économise du temps de travail par rapport à la collecte ; le même matériau agit de la même façon quelle que soit sa provenance."],sourceIds:[]},
  ],sourceIds:lesson.visual.sourceIds,relatedArticleIds:["formation-preparer-substrat","formation-arroser-nourrir-attendre"],glossaryIds:[],legacyPassages:[],
 };

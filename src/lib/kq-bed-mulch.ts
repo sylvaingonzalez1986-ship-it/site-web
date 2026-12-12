@@ -3,13 +3,14 @@ export const KQ_MULCH_LABELS = {
 } as const;
 export type KqMulchCode = keyof typeof KQ_MULCH_LABELS;
 export type KqMulchOrigin = "stock"|"collect"|"buy";
-export type KqMulchOption = {priceCents:number|null;collectMinutes:number|null;days:number;slow:number;matter:number;food:number};
+export type KqMulchNutrients = {n:number;p:number;k:number};
+export type KqMulchOption = {priceCents:number|null;collectMinutes:number|null;days:number;slow:number;matter:number;food:number;nutrients?:KqMulchNutrients};
 export const KQ_MULCH_DESCRIPTIONS: Record<KqMulchCode,string> = {
- residues:"Réutilise les restes de récolte. Seuls les résidus peuvent alimenter le recyclage des vers.",
- leaves:"Litière vite transformée, à renouveler plus souvent.",
- straw:"Freine le plus le dessèchement dans le jeu. Rend peu de matière à court terme.",
- chips:"Tient le plus longtemps, avec un retour lent de matière.",
- jute:"Freine le dessèchement sans nourrir la faune pendant l’usage. À retirer ensuite.",
+ residues:"Recycle les restes de récolte. Le retour d’azote et de phosphore est progressif dans le jeu.",
+ leaves:"Litière transformée rapidement dans le jeu, à renouveler plus souvent.",
+ straw:"Protège du dessèchement. Une partie du potassium revient avant le gros de la décomposition dans le jeu.",
+ chips:"Couverture durable. La matière se transforme lentement et restitue peu de nutriments à court terme dans le jeu.",
+ jute:"Couverture à retirer après usage. Aucun apport nutritif n’est simulé pour la toile.",
 };
 export function getKqMulchQuote(rule:KqMulchOption,area:number,origin:KqMulchOrigin,storing=false) {
  if ((origin==="buy"&&rule.priceCents===null)||(origin==="collect"&&rule.collectMinutes===null)||(origin==="stock"&&storing)) return null;
