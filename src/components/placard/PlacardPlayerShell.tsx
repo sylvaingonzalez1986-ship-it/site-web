@@ -156,13 +156,13 @@ const PLACARD_RETURN_LABELS: Record<PlacardView, { label: string; accessibleLabe
   school: { label: "QuizzShow", accessibleLabel: "Retour à QuizzShow" },
 };
 
-type PlayerShellProps = { draftOwnerId?: string; connectionKey?: string | null; initialGuideOpen?: boolean };
+type PlayerShellProps = { draftOwnerId?: string; connectionKey?: string | null; initialGuideOpen?: boolean; roomEquipmentAdmin?: boolean };
 
-export function PlacardPlayerShell({ draftOwnerId, connectionKey, initialGuideOpen = false }: PlayerShellProps = {}) {
-  return <KqMissionFocusProvider key={draftOwnerId ?? "guest"} ownerId={draftOwnerId}><KqStaffRecoveryProvider ownerId={draftOwnerId}><PlacardPlayerShellContent draftOwnerId={draftOwnerId} connectionKey={connectionKey} initialGuideOpen={initialGuideOpen} /></KqStaffRecoveryProvider></KqMissionFocusProvider>;
+export function PlacardPlayerShell({ draftOwnerId, connectionKey, initialGuideOpen = false, roomEquipmentAdmin = false }: PlayerShellProps = {}) {
+  return <KqMissionFocusProvider key={draftOwnerId ?? "guest"} ownerId={draftOwnerId}><KqStaffRecoveryProvider ownerId={draftOwnerId}><PlacardPlayerShellContent draftOwnerId={draftOwnerId} connectionKey={connectionKey} initialGuideOpen={initialGuideOpen} roomEquipmentAdmin={roomEquipmentAdmin} /></KqStaffRecoveryProvider></KqMissionFocusProvider>;
 }
 
-function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOpen = false }: PlayerShellProps) {
+function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOpen = false, roomEquipmentAdmin = false }: PlayerShellProps) {
   const router = useRouter();
   const { isTutorial } = useKqTutorialApi();
   const [overviewOpen, setOverviewOpen] = useState(false);
@@ -711,11 +711,11 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
             onOpenBuddy={(code, moduleId, passageId?: string) => openView("shop", { cardsTab: "collection", shopSection: "buddies", buddyCode: code, schoolModule: moduleId, schoolSection, schoolPassage: passageId ?? schoolPassage, from: "school" })}
             onExit={() => navigateWithDraftGuard(() => navigateAfterOverlays(() => router.push("/arene")))} />
         ) : warehouseView ? (
-          <KqWarehouseEntry key={`${unifiedCulture ? [requestedRunId, requestedCampaign, cultureSection, params.get("focus")].join(":") : "plan"}:${warehouseSection}:${requestedWorkshopTab}:${requestedEmployeeId ?? ""}:${requestedZoneId ?? ""}:${requestedFlowerId ?? ""}:${autoOpenEquipmentCatalog}:${autoOpenStorageEquipment}:${requestedEquipmentCode ?? ""}`} embedded workspaceNavigation draftOwnerId={draftOwnerId} initialCareOverview={fromCultureDirectory} initialCultureOpen={unifiedCulture && (!!requestedZoneId || !!requestedRunId || requestedCampaign || chooseVariety || cultureSection === "prepare")}
+          <KqWarehouseEntry key={`${unifiedCulture ? [requestedRunId, requestedCampaign, cultureSection, params.get("focus")].join(":") : "plan"}:${warehouseSection}:${requestedWorkshopTab}:${requestedEmployeeId ?? ""}:${requestedZoneId ?? ""}:${requestedFlowerId ?? ""}:${autoOpenEquipmentCatalog}:${autoOpenStorageEquipment}:${requestedEquipmentCode ?? ""}`} embedded workspaceNavigation roomEquipmentTrial={!isTutorial && (roomEquipmentAdmin || (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_KQ_ROOM_EQUIPMENT_PREVIEW === "1"))} draftOwnerId={draftOwnerId} initialCareOverview={fromCultureDirectory} initialCultureOpen={unifiedCulture && (!!requestedZoneId || !!requestedRunId || requestedCampaign || chooseVariety || cultureSection === "prepare")}
             initialCultureRunId={unifiedCulture ? requestedRunId : undefined} onCloseCulture={() => openView("workshop", { from: contextualReturn === "workshop" ? undefined : contextualReturn ?? undefined })}
             renderZoneCulture={isTutorial ? undefined : renderWarehouseCulture} initialZoneId={requestedZoneId} initialFlowerId={requestedFlowerId} initialShopOpen={autoOpenEquipmentCatalog} initialStorageEquipmentOpen={autoOpenStorageEquipment} initialEquipmentCode={requestedEquipmentCode} initialSection={warehouseSection} initialWorkshopTab={requestedWorkshopTab} initialEmployeeId={requestedEmployeeId} onClose={returnToParent} onOpenShop={openEquipmentCatalog} onOpenCulture={openWarehouseCulture}
             onReturnToVillage={closeWorldActivity}
-            onOpenPostHarvest={(kind, flowerId) => openView("workshop", { warehouseSection: kind, flowerId })}
+            onOpenPostHarvest={(kind, flowerId, equipmentCode) => openView("workshop", { warehouseSection: kind, flowerId, equipmentCode, catalog: equipmentCode ? true : undefined })}
             onGuideTools={setRoomGuideTools}
             onOpenWarehouse={() => openView("workshop", { warehouseSection: "equipment" })}
             contextNavigation={fromRoom ? <a href={buildingRoomHref(fromRoom)} aria-label={isPostHarvestRoom(fromRoom) ? `Retour · ${POST_HARVEST_ROOMS[fromRoom]}` : "Entrer dans le bâtiment"}>{isPostHarvestRoom(fromRoom) ? "Retour à la salle" : "Entrer"}</a>

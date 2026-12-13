@@ -7,12 +7,14 @@ import { previewPreparations } from './fixtures/warehouse-preparations-preview.m
 const retail = JSON.parse(await readFile('src/lib/kanab-quest-warehouse-retail-equipment.json', 'utf8'));
 const lightingOnly = process.argv.includes('--lighting-only');
 const handlingOnly = process.argv.includes('--handling-only');
-const climateControlOnly = process.argv.includes('--climate-control-only');
+const roomEquipmentOnly = process.argv.includes('--room-equipment-only');
+const roomRaysOnly = process.argv.includes('--room-rays-only');
+const climateControlOnly = roomEquipmentOnly || roomRaysOnly || process.argv.includes('--climate-control-only');
 const preview = process.argv.includes('--fresh');
 const recoveryOnly = process.argv.includes('--recovery-only');
 const resetAudit = process.argv.includes('--reset-audit') || recoveryOnly;
 const fresh = preview || resetAudit;
-const output = resolve(recoveryOnly ? 'output/warehouse-preparation-recovery' : fresh ? 'output/warehouse-fresh-local' : handlingOnly ? 'output/warehouse-handling-placement' : lightingOnly ? 'output/warehouse-lighting' : climateControlOnly ? 'output/warehouse-climate-control' : 'output/warehouse-shop-first');
+const output = resolve(roomRaysOnly ? 'output/warehouse-room-rays' : recoveryOnly ? 'output/warehouse-preparation-recovery' : fresh ? 'output/warehouse-fresh-local' : handlingOnly ? 'output/warehouse-handling-placement' : lightingOnly ? 'output/warehouse-lighting' : climateControlOnly ? 'output/warehouse-climate-control' : 'output/warehouse-shop-first');
 await mkdir(output, { recursive: true });
 
 
@@ -51,7 +53,7 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
     import {positionVillageBubble} from '/src/components/placard/world/village-bubble';
     import {warehouseDraftStorage,writeWarehouseDraft} from '/src/lib/warehouse-draft';
   `)
-  .replace("<KqWarehouse embedded=", `<KqWarehouse draftOwnerId={${JSON.stringify(fresh ? 'warehouse-preview' : undefined)}}
+  .replace("<KqWarehouse embedded=", `<KqWarehouse workspaceNavigation={${roomRaysOnly} && query.has('inputProbe')} roomEquipmentTrial={${roomEquipmentOnly || roomRaysOnly}} onOpenPostHarvest={${roomRaysOnly} ? (kind, flowerId, code) => { window.__postHarvestRoute = { kind, flowerId, code }; } : undefined} draftOwnerId={${JSON.stringify(fresh ? 'warehouse-preview' : undefined)}}
     initialShopOpen={${fresh} && (query.get('rayon') === 'nutrition' || isKqWarehouseInputCode(query.get('equipment') ?? ''))}
     initialShopDepartment={${fresh} && query.get('rayon') === 'nutrition' ? 'nutrition' : undefined}
     initialEquipmentCode={${fresh} ? query.get('equipment') : undefined} embedded=`)
@@ -59,7 +61,7 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
     if(${fresh} && new URL(url instanceof Request ? url.url : String(url),location.href).origin !== location.origin){
       throw new Error('Les requêtes distantes sont fermées dans la partie locale.');
     }
-    if (${fresh} && String(url) === '/api/arena/placard/warehouse/preparations') {
+    if ((${fresh} || (${roomRaysOnly} && query.has('inputProbe'))) && String(url) === '/api/arena/placard/warehouse/preparations') {
       const current = window.__snapshot;
       const account = sessionStorage.getItem('audit-preparation-account') ?? 'warehouse-preview';
       const headers = { [KQ_WAREHOUSE_PREPARATION_ACCOUNT_HEADER]: account };
@@ -85,6 +87,12 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
       });
       if (interruption === 'after') throw new TypeError('Réponse perdue pendant la recette.');
       return new Response(response.body, { status: response.status, headers });
+    }
+    if (${roomRaysOnly} && String(url) === '/api/arena/placard/warehouse/security' && (!init.method || init.method === 'GET')) {
+      const current = window.__snapshot;
+      return Response.json({layout:current.state,layoutRevision:current.revision,revision:0,cashCents:current.cashCents,
+        prices:{cameraCents:10000,alarmCents:50000,monitoringCents:20000},cameras:[],alarm:'none',
+        monitoring:{status:'none',enabled:false,paidUntil:null}});
     }
     if (${climateControlOnly} && String(url) === '/api/arena/placard/warehouse/preparations' && (!init.method || init.method === 'GET')) {
       const unused = { completedAt: null, expiresAt: null, pending: null };
@@ -134,8 +142,10 @@ let browser;
 try {
   browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true,
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const width of [1440, 320]) {
-    const touch = width === 320;
+  const roomEquipmentOnly = process.argv.includes('--room-equipment-only');
+  const roomRaysOnly = process.argv.includes('--room-rays-only');
+  for (const width of roomRaysOnly ? [844] : roomEquipmentOnly ? [667, 844, 320] : [1440, 320]) {
+    const touch = roomEquipmentOnly || roomRaysOnly || width === 320;
     const page = await browser.newPage();
     let fallbackScript;
     page.setDefaultTimeout(20000);
@@ -149,7 +159,7 @@ try {
         };
       });
     }
-    await page.setViewport({ width, height: touch ? 710 : 900, isMobile: touch, hasTouch: touch });
+    await page.setViewport({ width, height: width === 667 ? 375 : width === 844 ? 390 : touch ? 710 : 900, isMobile: touch, hasTouch: touch });
     page.on('pageerror', error => errors.push(error.message));
     page.on('dialog', async dialog => {
       if (!lightingOnly) { await dialog.accept(); return; }
@@ -215,9 +225,17 @@ try {
         await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       } finally { await session.detach(); }
     };
+    const openDepartment = async department => {
+      const inactive = '[data-warehouse-mode="arrangement"][aria-pressed="false"]';
+      if (await page.$(inactive)) await activate(inactive);
+      await activate(openShop + ':not([data-warehouse-mode])');
+      const tab = shop + ' [data-warehouse-shop-category="' + department + '"]';
+      await page.waitForSelector(tab);
+      if (await page.$eval(tab, el => el.getClientRects().length > 0)) await activate(tab);
+      else await page.select(shop + ' select', department);
+    };
     const chooseProduct = async (department, code) => {
-      await activate(openShop);
-      await activate(shop + ' [data-warehouse-shop-category="' + department + '"]');
+      await openDepartment(department);
       await activate(product(code));
       await page.waitForSelector(shop, { hidden: true });
     };
@@ -505,7 +523,7 @@ try {
         cashAfterCents: receipt.cashCents, requestCount: 1, zone, renderer, inspectedRow, mobileWebgl: Boolean(fallbackScript) };
     }
     try {
-      const limitedBudget = !lightingOnly && !process.argv.includes('--handling-only') && !process.argv.includes('--climate-control-only');
+      const limitedBudget = !lightingOnly && !process.argv.includes('--handling-only') && !process.argv.includes('--climate-control-only') && !roomEquipmentOnly && !roomRaysOnly;
       const url = origin + '/?compact&persist=' + (lightingOnly ? 'lighting-' : 'shop-first-') + Date.now() + (limitedBudget ? '&limitedBudget' : '');
       await page.goto(url, { waitUntil: 'domcontentloaded' });
       await enter();
@@ -556,6 +574,91 @@ try {
         continue;
       }
       if (lightingOnly) { checks.push(await lightingScenario(initial)); continue; }
+      if (roomRaysOnly) {
+        const original = await area();
+        const outcomes = [];
+        async function cycle(department, code, target, close) {
+          await openDepartment(department);
+          await activate(product(code));
+          await page.waitForSelector(target, {visible:true});
+          outcomes.push(department);
+          if (close) await activate(close);
+          assert.deepEqual(await saved(),initial);
+          assert.deepEqual(await area(),original);
+        }
+        await cycle('substrate','SIM-SUBSTRATE-01','[data-warehouse-placement="SIM-SUBSTRATE-01"]','[data-warehouse-placement-cancel]');
+        await cycle('lighting','MH-TS1000','[data-warehouse-build-target="north"]','[data-warehouse-placement-cancel]');
+        await cycle('air','SJ-DF16E350','[data-fixture-placement="SJ-DF16E350"]','[data-fixture-cancel]');
+        await cycle('logistics','SIM-LOGISTICS-02','[data-fixture-placement="SIM-LOGISTICS-02"]','[data-fixture-cancel]');
+        await cycle('hygiene','SIM-HYGIENE-03','[data-fixture-placement="SIM-HYGIENE-03"]','[data-fixture-cancel]');
+        await openDepartment('security');
+        await page.waitForSelector(shop + ' [data-warehouse-security]');
+        outcomes.push('security');
+        await activate(shop+' button[aria-label="Fermer le catalogue"]');
+        await openDepartment('water');
+        await activate(shop + ' [data-warehouse-shop-product="SIM-WATER-03"] button');
+        await page.waitForSelector('[data-fixture-placement="SIM-WATER-03"]');
+        outcomes.push('water');
+        await activate('[data-fixture-cancel]');
+        assert.deepEqual(await saved(),initial);
+        for (const [kind, code] of [['drying','SIM-DRYING-02'],['storage','LP-SUPER-1L']]) {
+          await openDepartment(kind); await activate(product(code));
+          await page.waitForFunction(kind => window.__postHarvestRoute?.kind===kind,{},kind);
+          assert.deepEqual(await page.evaluate(()=>window.__postHarvestRoute.code),code);
+          outcomes.push(kind);
+        }
+        assert.equal((await requests()).length,0);
+        assert.deepEqual(await area(),original);
+        await page.goto(url+'&inputProbe',{waitUntil:'domcontentloaded'});
+        await enter();
+        const activeArrangement = '[data-warehouse-mode="arrangement"][aria-pressed="true"]';
+        if (await page.$(activeArrangement)) await activate(activeArrangement);
+        await activate('[data-warehouse-general-shop]');
+        const inputs = shop+' [data-warehouse-shop-category="nutrition"]';
+        if (await page.$eval(inputs, el => el.getClientRects().length > 0)) await activate(inputs);
+        else await page.select(shop+' select','nutrition');
+        await page.waitForSelector(shop + ' [data-warehouse-supply="CARE-IRON"]');
+        assert.equal(await page.$('[data-fixture-placement="CARE-IRON"]'),null);
+        assert.equal((await requests()).length,0);
+        outcomes.push('nutrition');
+        checks.push({width,touch,passed:true,outcomes,unchangedZones:original.length,noWrites:true});
+        continue;
+      }
+      if (roomEquipmentOnly) {
+        const original = await area();
+        let before = initial;
+        const choices = [
+          { department: 'climate', code: 'SIM-CLIMATE-UNIT-01', cost: 28999 },
+          { department: 'control', code: 'SIM-CONTROL-UNIT-01', cost: 1649 },
+        ];
+        for (const [index,{ department, code, cost }] of choices.entries()) {
+          await openDepartment(department);
+          await activate(product(code));
+          await page.waitForSelector('[data-fixture-placement="' + code + '"]', { visible: true });
+          await activate('[data-irrigation-suggest-location]');
+          await page.waitForSelector('[data-room-equipment-preview]');
+          assert.ok(await page.$$eval('[data-room-effect-zone]', els => els.some(el => el.dataset.roomEffectZone === 'north')));
+          assert.equal(await page.$$('[data-room-effect-zone="south"]').then(a => a.length), 0);
+          await screenshot('portee-' + department);
+          assert.equal((await requests()).length, index);
+          assert.deepEqual(await area(), original);
+          await activate('[data-warehouse-confirm-placement]');
+          await page.waitForSelector(plan);
+          assert.equal(await number(plan+' [data-warehouse-plan-payable-cents]', 'data-warehouse-plan-payable-cents'), cost);
+          await commitPlan(before.revision + 1);
+          const installed = await saved();
+          assert.equal(installed.cashCents, before.cashCents - cost);
+          assert.deepEqual(installed.state.zones, initial.state.zones);
+          assert.ok(installed.state.roomEquipment.some(item => item.code === code));
+          before = installed;
+        }
+        await page.reload({waitUntil:'domcontentloaded'});
+        await enter();
+        assert.deepEqual((await saved()).state.roomEquipment, before.state.roomEquipment);
+        assert.equal(await page.$$('[data-room-equipment-marker]').then(a=>a.length), 2);
+        checks.push({width,touch,passed:true,charges:choices.map(x=>x.cost), unchangedZones:original.length,reloaded:true});
+        continue;
+      }
       if (process.argv.includes('--climate-control-only')) { checks.push(await climateControlScenario(initial)); continue; }
       assert.equal(initial.cashCents, 100000);
       assert.equal(initial.state.zones.length + initial.state.serviceZones.length + initial.state.airPlacements.length + initial.state.equipment.length, 0);
@@ -661,7 +764,7 @@ try {
     } finally { await page.close().catch(() => {}); }
   }
 } finally {
-  const passed = checks.length === 2 && checks.every(item => item.passed) && !errors.length && !blocked.length;
+  const passed = checks.length === (process.argv.includes('--room-rays-only') ? 1 : process.argv.includes('--room-equipment-only') ? 3 : 2) && checks.every(item => item.passed) && !errors.length && !blocked.length;
   await writeFile(resolve(output, 'rapport.json'), JSON.stringify({ passed, checks, errors, blocked }, null, 2));
   console.log(JSON.stringify({ passed, checks, errors, blocked }, null, 2));
   if (!passed) process.exitCode = 1;

@@ -1,3 +1,4 @@
+import { projectKqRoomEquipment } from "../kq-warehouse-room-equipment";
 import { readKqDryerJournals } from "./kq-drying-live-backend";
 import { getKqRunProjection } from "../kanab-quest-game";
 import { encodeKqSave, parseKqGameSave } from "../kanab-quest-persistence";
@@ -16,7 +17,7 @@ import {
   compactKqWarehouseToStarterFloor,
   createKqWarehouseEmpty,
   createKqWarehouseStarter,
-  getKqWarehouseQuote,
+  getKqWarehouseQuote, getKqWarehouseDimensions,
   getKqWarehouseRunSnapshot as deriveWarehouseRunSnapshot,
   isKqWarehouseState,
   validateKqWarehouseState,
@@ -38,7 +39,7 @@ import { getKqRoomIncidentTreatment, type KqRoomIncidentTreatment } from "../kan
 import { settleKqIncidents } from "./kanab-quest-incidents-backend";
 import { isKqCareState } from "../kanab-quest-care";
 import { getKqRoomCare } from "../kanab-quest-care-presentation";
-import { initializeKqWarehouseCondition, isKqWarehouseCondition, reconcileKqWarehouseCondition, getKqWarehouseRemovalQuote, removeKqWarehouseZone,
+import { bindKqRoomEquipmentAssets, initializeKqWarehouseCondition, isKqWarehouseCondition, reconcileKqWarehouseCondition, getKqWarehouseRemovalQuote, removeKqWarehouseZone,
   type KqWarehouseCondition, type KqWarehouseRemovalQuote } from "../kanab-quest-warehouse-condition";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -207,6 +208,9 @@ function cleanState(value: unknown, trustedDerivedFields = false): KqWarehouseSt
     })) } : {}),
     ...(value.handlingPlacements !== undefined ? { handlingPlacements: value.handlingPlacements.map(({ code, x, y }) => ({ code, x, y })) } : {}),
     ...(trustedDerivedFields && value.stationService !== undefined ? { stationService: value.stationService } : {}),
+    ...(value.roomEquipment !== undefined ? { roomEquipment: value.roomEquipment.map(({ id, code, x, y, assetId }) => ({ id, code, x, y, ...(assetId === undefined ? {} : { assetId }) })) } : {}),
+    ...(trustedDerivedFields && value.roomEquipmentService !== undefined ? { roomEquipmentService: value.roomEquipmentService } : {}),
+
     ...(value.floor ? { floor: { ...value.floor } } : {}),
     ...(value.dryerBays ? { dryerBays: value.dryerBays } : {}),
     zones: value.zones.map(zone => ({
@@ -474,14 +478,20 @@ export async function saveKqWarehouseLayout(input: {
     return station.zoneIds === undefined && links ? { ...station, zoneIds: links } : station;
   }) ?? current.state.stationPlacements;
   const effectiveHandling = candidate.handlingPlacements ?? current.state.handlingPlacements;
+  const previousRoomById = new Map(current.state.roomEquipment?.map(item => [item.id, item]));
+  const effectiveRoomEquipment = candidate.roomEquipment?.map(item => {
+    const before = previousRoomById.get(item.id);
+    return before?.code === item.code && before.assetId ? { ...item, assetId: before.assetId } : item;
+  }) ?? current.state.roomEquipment;
   const effectivePartitions = candidate.partitions ?? current.state.partitions;
   const effective = { ...candidate, ...(current.state.postHarvestLayout === 1 ? { postHarvestLayout: 1 as const } : {}), ...(effectiveAir !== undefined ? { airPlacements: effectiveAir } : {}),
     ...(effectiveStations !== undefined ? { stationPlacements: effectiveStations } : {}),
     ...(effectiveHandling !== undefined ? { handlingPlacements: effectiveHandling } : {}),
+    ...(effectiveRoomEquipment !== undefined ? { roomEquipment: effectiveRoomEquipment } : {}),
     ...(effectivePartitions !== undefined ? { partitions: effectivePartitions } : {}) };
   const hasSolidStations = [...(current.state.stationPlacements ?? []), ...(effective.stationPlacements ?? [])]
     .some(station => station.code === "SIM-WATER-03");
-  const geometryErrors = hasSolidStations || effectiveHandling?.length || current.state.handlingPlacements?.length
+  const geometryErrors = hasSolidStations || effectiveRoomEquipment?.length || current.state.roomEquipment?.length || effectiveHandling?.length || current.state.handlingPlacements?.length
     ? validateKqWarehouseSpatialTransition(current.state, effective) : validateKqWarehouseState(effective);
   if (geometryErrors.length) throw new KqWarehouseError(geometryErrors.join(" "));
   const nextAir = getKqWarehouseAirCoverage(effective)?.service;
@@ -495,6 +505,10 @@ export async function saveKqWarehouseLayout(input: {
   const previousStations = current.state.stationService;
   const irrigationChangedFor = (id: string) =>
     (previousStations?.[id]?.waterAreaM2 ?? 0) !== (nextStations?.[id]?.waterAreaM2 ?? 0);
+  const touchesRoomEquipment = current.state.roomEquipment !== undefined || effective.roomEquipment !== undefined;
+  const roomBefore = touchesRoomEquipment ? projectKqRoomEquipment(current.state, getKqWarehouseDimensions(current.state), current.state.roomEquipment ?? []).service : {};
+  const roomAfter = touchesRoomEquipment ? projectKqRoomEquipment(effective, getKqWarehouseDimensions(effective), effective.roomEquipment ?? []).service : {};
+  const roomChangedFor = (id: string) => JSON.stringify(roomBefore[id]) !== JSON.stringify(roomAfter[id]);
   if (current.productionReservation) {
     const zoneId = current.productionReservation.zoneId;
     const previous = cleanState(current.state);
@@ -502,7 +516,7 @@ export async function saveKqWarehouseLayout(input: {
     const after = candidate.zones.find(zone => zone.id === zoneId);
     if (!before || !after || JSON.stringify(withoutKqProductionEquipment(before)) !== JSON.stringify(withoutKqProductionEquipment(after))
       || JSON.stringify(previous.serviceZones) !== JSON.stringify(candidate.serviceZones)) databaseError("staff_production_occupied");
-    if (JSON.stringify(before) !== JSON.stringify(after) || airChangedFor(zoneId) || irrigationChangedFor(zoneId)) {
+    if (JSON.stringify(before) !== JSON.stringify(after) || airChangedFor(zoneId) || irrigationChangedFor(zoneId) || roomChangedFor(zoneId)) {
       if (current.productionReservation.equipmentEditable === undefined) databaseError("staff_production_equipment_busy");
       productionStaff = await getKqStaffSnapshot(input.userId);
       current = await readStoredSnapshot(input.userId);
@@ -559,6 +573,14 @@ export async function saveKqWarehouseLayout(input: {
     requestKey: input.requestKey, fundedFraction: quote.totalCostCents ? Math.max(0, quote.totalCostCents - current.migrationCreditCents) / quote.totalCostCents : 0,
     fundedCents: Math.max(0, quote.totalCostCents - current.migrationCreditCents), investmentCents: quote.totalCostCents,
   }) : undefined;
+  if (quote.nextState.roomEquipment?.length) {
+    if (!condition) databaseError("warehouse_condition_required");
+    try {
+      quote.nextState.roomEquipment = bindKqRoomEquipmentAssets(quote.nextState.roomEquipment, condition);
+    } catch (reason) {
+      throw new KqWarehouseError(reason instanceof Error ? reason.message : "L’inventaire a changé.");
+    }
+  }
   if (productionStaff) {
     if (!condition || !productionStaff.context.productionFacility) databaseError("warehouse_condition_required");
     const next = getKqProductionFacilities({ ...productionStaff.context, productionFacility: {

@@ -811,6 +811,20 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
           <RoomAirModel item={item} project={projectEquipment} flat={renderMode === "plan"}
             running={runningAir.has(item.id) && item.id !== warehouseEditor?.airTarget?.id} animate={animateActivity} />
         </g>)}
+        {warehouseEditor?.roomEquipment?.map(item => {
+          const selected = warehouseEditor.roomEquipmentFocus === item.id;
+          const position = projectEquipment(item.x + .5, .02, item.y + .5);
+          const art = getKqWarehouseProductArtwork(item.code);
+          const side = Math.max(34, scale);
+          return <g key={item.id} data-room-equipment-marker={item.code}>
+            {selected && item.footprint.map(cell => <polygon key={`${cell.x},${cell.y}`}
+              points={footprint({ ...cell, width: 1, height: 1 })} fill={`url(#${stationsId}-air-potential)`} stroke="#6b7050" />)}
+            {selected && item.covered.map(cell => <polygon key={`${cell.x},${cell.y}`} data-room-effect-zone={cell.zoneId}
+              points={footprint({ ...cell, width: 1, height: 1 })} fill="#d4ab53" fillOpacity=".62" stroke="#674c13" />)}
+            <polygon points={footprint({ ...item, width: 1, height: 1 })} fill="#ead9ad" stroke="#17352b" />
+            {art && <image href={art.src} x={position.x - side / 2} y={position.y - side * .9} width={side} height={side} />}
+          </g>;
+        })}
         {visibleStations.map(item => {
           const ghost = item.id === stationPreview?.placement?.id;
           const tank = ghost ? undefined : irrigationNetwork?.stations.find(station => station.stationId === item.id);

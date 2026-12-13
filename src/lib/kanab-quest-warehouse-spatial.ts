@@ -49,7 +49,7 @@ export type WarehouseSpatialLayout = {
 
 function solidStations(state: KqWarehouseState) {
   return [...(state.stationPlacements?.filter(station => station.code === "SIM-WATER-03") ?? []),
-    ...(state.handlingPlacements ?? []).map(item => ({ id: item.code, x: item.x, y: item.y }))];
+    ...(state.handlingPlacements ?? []).map(item => ({ id: item.code, x: item.x, y: item.y })), ...(state.roomEquipment ?? [])];
 }
 
 /** Pure projection: no conversion, purchases, synthetic zones or changed IDs. */

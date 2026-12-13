@@ -20,14 +20,14 @@ const Game = dynamic(() => import('../placard/PlacardPlayerShell').then(module =
   loading: () => <p role="status">Ton quartier se prépare…</p>,
 });
 const subscribeHydration = () => () => undefined;
-type EntryProps = { userId: string; connectionKey?: string | null; betaConnectionKey?: string | null };
+type EntryProps = { userId: string; connectionKey?: string | null; betaConnectionKey?: string | null; roomEquipmentAdmin?: boolean };
 
-function ReadyEntry({ userId, connectionKey, betaConnectionKey }: EntryProps) {
+function ReadyEntry({ userId, connectionKey, betaConnectionKey, roomEquipmentAdmin }: EntryProps) {
   const { showBanner } = useCookieConsent();
   if (showBanner) return <IntroductionLoading />;
   return <QuarterCharacterGate key={userId} ownerId={userId}>
     {betaConnectionKey && <KqBetaWelcome ownerId={userId} connectionKey={betaConnectionKey} />}
-    <Game draftOwnerId={userId} connectionKey={connectionKey} />
+    <Game draftOwnerId={userId} connectionKey={connectionKey} roomEquipmentAdmin={roomEquipmentAdmin} />
   </QuarterCharacterGate>;
 }
 

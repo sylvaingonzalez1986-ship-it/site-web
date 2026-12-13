@@ -1,5 +1,6 @@
 "use client";
 
+import { projectKqRoomEquipment } from "@/lib/kq-warehouse-room-equipment";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Sprout } from "lucide-react";
@@ -8,7 +9,7 @@ import { KQ_BUDDIES, KQ_STAGES } from "@/lib/kanab-quest-game";
 import { getBuddieArtwork } from "@/lib/buddie-artwork";
 import { getKqBuddieRotationRemaining, type KqBuddieRotation } from "@/lib/kanab-quest-buddie-rotation";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
-import { getKqWarehouseZoneQuote, KQ_WAREHOUSE_UNLIT_CODE, type KqWarehouseState, type KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
+import { getKqWarehouseZoneQuote, getKqWarehouseDimensions, KQ_WAREHOUSE_UNLIT_CODE, type KqWarehouseState, type KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
 import { applyKqBuddieYield, getKqBuddieCultivationProfile, KQ_CULTIVATION_EVENTS } from "@/lib/kanab-quest-buddie-cultivation";
 import type { KqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import type { KqWarehouseCondition } from "@/lib/kanab-quest-warehouse-condition";
@@ -114,7 +115,8 @@ export function KqWarehouseCulture({ zone, state, zoneIdentity, run, runs, buddi
   onAir?: () => void;
 }) {
   const air = state.airPlacements ? getKqWarehouseAirCoverage(state)?.zones[zone.id] : undefined;
-  const quote = getKqWarehouseZoneQuote(zone, 2, condition, air, getKqWarehouseStationCoverage(state)?.zones[zone.id], 1);
+  const room = state.roomEquipment?.length ? projectKqRoomEquipment(state, getKqWarehouseDimensions(state), state.roomEquipment).zones : undefined;
+  const quote = getKqWarehouseZoneQuote(zone, 2, condition, air, getKqWarehouseStationCoverage(state)?.zones[zone.id], 1, room?.[zone.id]);
   if (productionReservation?.zoneId === zone.id) return <div className={styles.culturePanel} data-warehouse-production-zone={zone.id}>
     <KqPrintedArt kind="staff-production" sizes="320px" />
     <div className={styles.cultureIdentity}><small>{zoneIdentity?.label} · {zone.width * zone.height} m²</small><h3>Production autonome</h3></div>

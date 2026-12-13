@@ -48,8 +48,16 @@ describe("Placard page entry", () => {
     const result = await renderPage({ view: "workshop" });
     expect(result.key).toBe("owner-id");
     expect(result.props.userId).toBe("owner-id");
+    expect(result.props.roomEquipmentAdmin).toBe(true);
     expect(mocks.session).toHaveBeenCalledExactlyOnceWith("identity");
   });
+  it("does not enable the room-equipment trial outside the maintenance gate", async () => {
+    vi.stubEnv("KQ_PLAYER_API_LIVE", "true");
+    mocks.session.mockResolvedValue({customerId: "player-id", customer: {email: "ordinary@example.test"}});
+    const result = await renderPage({ admin: "1", roomEquipmentAdmin: "true" });
+    expect(result.props.roomEquipmentAdmin).toBeUndefined();
+  });
+
   it("sends a visitor without a customer session to login with a return to the Placard", async () => {
     vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "false");
     await expect(renderPage()).rejects.toMatchObject({

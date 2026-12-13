@@ -1,3 +1,4 @@
+import type { projectKqRoomEquipment } from "@/lib/kq-warehouse-room-equipment";
 import { useRef, useState, type ReactNode, type Ref } from "react";
 import { MousePointer2, Move, Scaling } from "lucide-react";
 import { doKqWarehouseZonesOverlap, type KqWarehousePartition, type KqWarehouseState, type KqWarehouseZone } from "@/lib/kanab-quest-warehouse";
@@ -36,6 +37,7 @@ export type KqGrowRoomWarehouseEditor = {
   drawingKind?: ZoneKind | null;
   placementCode?: string;
   targetZoneIds?: readonly string[];
+  existingZoneOnly?: boolean;
   effectZoneId?: string | null;
   lightingZoneId?: string | null;
   lightingIndex?: number;
@@ -52,6 +54,8 @@ export type KqGrowRoomWarehouseEditor = {
   contextSelection?: KqContextSelection | null;
   onSelectFloor?: (point: RoomPoint) => void;
   fixtureCell?: RoomPoint | null;
+  roomEquipment?: ReturnType<typeof projectKqRoomEquipment>["devices"];
+  roomEquipmentFocus?: string;
   placementOrigin?: RoomPoint | null;
   partitionPreview?: KqWarehousePartition;
   partitionError?: string;
@@ -190,6 +194,11 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
     if (!editor || !drawing) return;
     clearGesture();
     const target = start.x === end.x && start.y === end.y ? zoneAt(start) : undefined;
+    if (editor.existingZoneOnly && (!target || !editor.targetZoneIds?.includes(target.id))) {
+      setPending(null);
+      setNotice("Sélectionne un bac existant pour lui ajouter cet éclairage.");
+      return;
+    }
     if (target && !editor.targetZoneIds?.includes(target.id)) setNotice("Choisis une zone disponible du même type ou une case libre.");
     else setNotice("");
     setPending({ kind: "draw", start, end, zoneKind: drawing });
@@ -294,7 +303,7 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
     ? rectangleBetween(activeCell ?? keyboardCell, activeCell ?? keyboardCell) : null;
   const previewTarget = drawing && preview?.width === 1 && preview.height === 1 ? zoneAt(preview) : undefined;
   const valid = previewTarget ? !!editor?.targetZoneIds?.includes(previewTarget.id) : !preview ||
-    preview.x + preview.width <= layout.width && preview.y + preview.height <= layout.depth && !overlaps(preview, drawing ? undefined : selected?.id);
+    (!drawing || !editor?.existingZoneOnly) && preview.x + preview.width <= layout.width && preview.y + preview.height <= layout.depth && !overlaps(preview, drawing ? undefined : selected?.id);
   return { activeTool, drawing, disabled, transformDisabled, managing, selected, preview, valid, cursorRectangle, cursor: activeCell, anchor, notice,
     pending, confirm, chooseTool, cancel, clearGesture, begin, movePointer, end, key, zoneAt, inside };
 }

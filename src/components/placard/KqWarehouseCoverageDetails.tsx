@@ -1,4 +1,5 @@
-import { getKqWarehouseZoneQuote, type KqWarehouseState } from "@/lib/kanab-quest-warehouse";
+import { projectKqRoomEquipment } from "@/lib/kq-warehouse-room-equipment";
+import { getKqWarehouseZoneQuote, getKqWarehouseDimensions, type KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { getKqWarehouseDevice } from "@/lib/kanab-quest-warehouse-catalog";
 import { getKqWarehouseZoneLightingLayout } from "@/lib/kanab-quest-warehouse-fixtures";
 import type { getKqWarehouseAirCoverage } from "@/lib/kanab-quest-warehouse-air";
@@ -84,11 +85,12 @@ export function KqWarehouseCoverageDetails({ state, selection, air, stations, co
     if (cell.placementId === device.id) served.set(cell.zoneId, (served.get(cell.zoneId) ?? 0) + 1);
   }
   const missed = state.zones.filter(zone => !served.has(zone.id));
+  const room = state.roomEquipment?.length ? projectKqRoomEquipment(state, getKqWarehouseDimensions(state), state.roomEquipment).zones : undefined;
   return <section className={styles.airPanel} data-coverage-details={selection.kind} aria-label="Couverture de l’appareil" data-sylvain-target="coverage" tabIndex={-1}>
     <h3>{station ? KQ_WAREHOUSE_STATIONS[station.code].name : getKqWarehouseDevice(device.code)?.name}</h3>
     <p>{device.rangeM} m de portée · {device.coveredAreaM2} / {device.capacityM2} m² desservis</p>
     {served.size ? <ul className={styles.airRegister}>{state.zones.filter(zone => served.has(zone.id)).map(zone => {
-      const quote = getKqWarehouseZoneQuote(zone, 2, condition, state.airPlacements ? air?.zones[zone.id] : undefined, stations?.zones[zone.id], 1);
+      const quote = getKqWarehouseZoneQuote(zone, 2, condition, state.airPlacements ? air?.zones[zone.id] : undefined, stations?.zones[zone.id], 1, room?.[zone.id]);
       return <li key={zone.id} data-service-zone={zone.id}><div>
         <strong>{getKqZoneIdentity(state, zone.id)?.label} · {served.get(zone.id)} / {quote.areaM2} m² desservis par cet appareil</strong>
         <small>{zone.active ? `Prévision de la zone, tous équipements compris · ${number(quote.estimatedHarvestGrams)} g · +${number(quote.qualityBonus)} pts de qualité` : "Effets disponibles à l’activation de la zone."}</small>

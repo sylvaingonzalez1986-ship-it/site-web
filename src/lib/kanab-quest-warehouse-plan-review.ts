@@ -1,5 +1,6 @@
+import { getKqRoomEquipmentOffer, projectKqRoomEquipment } from "./kq-warehouse-room-equipment";
 import { KQ_BUDDIES } from "./kanab-quest-game";
-import { getKqPostHarvestDimensions, getKqWarehouseZoneQuote, isKqWarehouseZoneOperational, KQ_WAREHOUSE_UNLIT_CODE, type KqWarehouseQuote, type KqWarehouseServiceZone, type KqWarehouseState, type KqWarehouseZone } from "./kanab-quest-warehouse";
+import { getKqPostHarvestDimensions, getKqWarehouseZoneQuote, getKqWarehouseDimensions, isKqWarehouseZoneOperational, KQ_WAREHOUSE_UNLIT_CODE, type KqWarehouseQuote, type KqWarehouseServiceZone, type KqWarehouseState, type KqWarehouseZone } from "./kanab-quest-warehouse";
 import { getKqWarehouseDevice } from "./kanab-quest-warehouse-catalog";
 import { getKqWarehouseAirCoverage, getKqWarehouseAirPlacements, type KqWarehouseAirMount } from "./kanab-quest-warehouse-air";
 import { getKqWarehouseOption } from "./kanab-quest-warehouse-options";
@@ -38,9 +39,10 @@ export function getKqWarehousePlanPayment(quote: KqWarehouseQuote | null, cashCe
 export function getKqWarehousePlanCultureBudget(state: KqWarehouseState, reservedZoneId?: string) {
   const air = getKqWarehouseAirCoverage(state);
   const stations = getKqWarehouseStationCoverage(state);
+  const room = state.roomEquipment?.length ? projectKqRoomEquipment(state, getKqWarehouseDimensions(state), state.roomEquipment).zones : undefined;
   const zones = state.zones.filter(zone => isKqWarehouseZoneOperational(zone) && zone.id !== reservedZoneId);
   const costs = zones.reduce((sum, zone) => {
-    const quote = getKqWarehouseZoneQuote(zone, 2, undefined, air?.zones[zone.id], stations?.zones[zone.id], 1);
+    const quote = getKqWarehouseZoneQuote(zone, 2, undefined, air?.zones[zone.id], stations?.zones[zone.id], 1, room?.[zone.id]);
     sum.energy += quote.energyCostCents;
     sum.supplies += quote.consumablesCostCents;
     return sum;
@@ -138,6 +140,16 @@ export function getKqWarehousePlanChanges(previousState: KqWarehouseState, draft
     }
     for (const item of byId.values()) otherChanges.push(`${deviceName(item.code)} retiré · colonne ${item.x + 1}, ligne ${item.y + 1}`);
   }
+  const previousRoom = new Map(previousState.roomEquipment?.map(item => [item.id, item]));
+  const roomProjection = draftState.roomEquipment?.length ? projectKqRoomEquipment(draftState, getKqWarehouseDimensions(draftState), draftState.roomEquipment) : undefined;
+  for (const item of draftState.roomEquipment ?? []) {
+    const old = previousRoom.get(item.id);
+    const served = roomProjection?.devices.find(device => device.id === item.id)?.covered.length ?? 0;
+    if (!old || old.x !== item.x || old.y !== item.y || old.code !== item.code) otherChanges.push(
+      `${getKqRoomEquipmentOffer(item.code)?.name ?? item.code} · colonne ${item.x + 1}, ligne ${item.y + 1} · ${served} m² desservis`);
+    previousRoom.delete(item.id);
+  }
+  for (const item of previousRoom.values()) otherChanges.push(`${getKqRoomEquipmentOffer(item.code)?.name ?? item.code} remis en réserve`);
   const oldStations = new Map(previousState.stationPlacements?.map(station => [station.id, station]));
   for (const item of draftState.handlingPlacements ?? []) {
     const old = previousState.handlingPlacements?.find(previous => previous.code === item.code);

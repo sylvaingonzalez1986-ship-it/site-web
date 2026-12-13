@@ -49,7 +49,7 @@ const mass = (grams: number) => grams >= 1000 ? `${number(grams / 1000)} kg` : `
 function getReserve(state: KqWarehouseState, owned: KqWarehouseState | undefined) {
   if (!owned || validateKqWarehouseState(state).length) return null;
   const devices = getKqWarehouseEquipmentDemand(state.zones, state.serviceZones, state.storageClimateCode, state.airPlacements, state.postHarvestLayout);
-  const options = getKqWarehouseOptionDemand(state.zones, state.stationPlacements);
+  const options = getKqWarehouseOptionDemand(state.zones, state.stationPlacements, state.roomEquipment);
   const installed = new Map([...devices, ...options].map(item => [item.code, item.quantity]));
   return new Map([...owned.equipment, ...(owned.optionInventory ?? [])]
     .map(item => [item.code, Math.max(0, item.quantity - (installed.get(item.code) ?? 0))]));
@@ -121,7 +121,7 @@ function clickedBackdrop(event: MouseEvent<HTMLDialogElement>) {
 
 export function KqWarehouseShop({
   open, onClose, state, installedState, handlingCartConversion, handling, initialDepartment = "substrate", initialEquipmentCode, locked,
-  cashCents, migrationCreditCents, onChooseProduct, planReview, onPaid, cultureEquipment = false, onInstallCentral, potTarget, onWorkshopChange, equipmentZone, supplyRegister,
+  cashCents, migrationCreditCents, onChooseProduct, planReview, onPaid, cultureEquipment = false, onInstallCentral, potTarget, onWorkshopChange, equipmentZone, supplyRegister, roomEquipmentTrial = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -138,6 +138,7 @@ export function KqWarehouseShop({
   onPaid?: (cashCents: number) => void;
   cultureEquipment?: boolean;
   equipmentZone?: KqWarehouseShopZone;
+  roomEquipmentTrial?: boolean;
   supplyRegister?: ReturnType<typeof useWarehousePreparations>;
   potTarget?: { id: string; name: string } | null;
   onInstallCentral?: () => void;
@@ -151,7 +152,8 @@ export function KqWarehouseShop({
   const [cameraPlacement, setCameraPlacement] = useState(false);
   const target = getKqWarehouseShopTarget(initialEquipmentCode);
   const targetedCode = target?.kind === "catalog" || target?.kind === "storage-climate" ? target.code : undefined;
-  const scopedDepartments = equipmentZone && getKqWarehouseZoneShopDepartments(equipmentZone.kind);
+  const scopedDepartments = equipmentZone && getKqWarehouseZoneShopDepartments(equipmentZone.kind)
+    .filter(code => !roomEquipmentTrial || (code !== "climate" && code !== "control"));
   const departments = DEPARTMENTS.filter(item => scopedDepartments ? scopedDepartments.includes(item.code) : item.code === "nutrition" ? !!supplyRegister : item.code !== "water" || cultureEquipment);
   const [department, setDepartment] = useState<KqWarehouseDepartment>(() => {
     const requested = target?.kind === "catalog" ? target.department : target?.kind === "storage-climate" ? "storage"
@@ -237,7 +239,7 @@ export function KqWarehouseShop({
         {open && department === "hygiene" && <KqWarehouseSupplies initialCode={targetedCode} onPaid={onPaid} />}
         {open && department === "security" && <KqWarehouseSecurity onChanged={onPaid} onPlacementChange={setCameraPlacement} />}
         {zoneDevices && <details className={styles.fittingCosts}><summary>Comment se calcule le devis ?</summary>
-          <p>Choisis une zone sur le plan. Le devis compte les appareils entiers nécessaires à sa surface et utilise d’abord la réserve. La préparation du sol coûte {formatKqCash(KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2)}/m² supplémentaire à aménager.</p>
+          <p>{roomEquipmentTrial ? "Pose l’appareil sur une case libre de l’Entrepôt. Sa portée est visible sur le plan. Le devis utilise d’abord les appareils en réserve." : `Choisis une zone sur le plan. Le devis compte les appareils entiers nécessaires à sa surface et utilise d’abord la réserve. La préparation du sol coûte ${formatKqCash(KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2)}/m² supplémentaire à aménager.`}</p>
         </details>}
         {products.length > 0 && !zoneDevices && department !== "logistics" && department !== "hygiene" && <details className={styles.fittingCosts}><summary>Préparation du sol · {formatKqCash(KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2)}/m² neuf · pose {KQ_WAREHOUSE_SIMULATION.installationPercent} %</summary>
           <p>Seule la surface supplémentaire à préparer est facturée. Les équipements communs de manutention et les articles repris de la réserve sont dispensés de frais de pose.</p>

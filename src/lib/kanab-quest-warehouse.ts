@@ -1,3 +1,4 @@
+import { getKqRoomEquipmentOffer, projectKqRoomEquipment, validateKqRoomEquipment, withKqRoomEquipmentService, type KqRoomEquipment, type KqRoomEquipmentService } from "./kq-warehouse-room-equipment";
 import { getKqDryerAppliance } from "./kq-dryer-appliances";
 import { isKqDryingClimateSettings, type KqDryingClimateSettings } from "./kanab-quest-drying-climate";
 import { KQ_WAREHOUSE_CATALOG, getKqWarehouseDeviceQualityBonus, type KqWarehouseDevice } from "./kanab-quest-warehouse-catalog";
@@ -99,6 +100,8 @@ export type KqWarehouseState = {
   airService?: KqWarehouseAirService;
   stationPlacements?: KqWarehouseStationPlacement[];
   handlingPlacements?: KqWarehouseHandlingPlacement[];
+  roomEquipment?: KqRoomEquipment[];
+  roomEquipmentService?: KqRoomEquipmentService;
   /** Server-derived cache for projection of a selected zone within the complete floor. */
   stationService?: KqWarehouseStationService;
   /** Absence identifies the historical 40 × 25 floor. Only the server can adopt this floor. */
@@ -441,6 +444,13 @@ export function validateKqWarehouseState(value: unknown): string[] {
   }
   if (!Array.isArray(value.equipment) || value.equipment.length > KQ_WAREHOUSE_CATALOG.length) return [...errors, "Inventaire d’appareils invalide."];
   if (!errors.length) errors.push(...validateKqWarehouseHandlingPlacements(value as unknown as KqWarehouseState, dimensions));
+  if ("roomEquipment" in value && !errors.length) {
+    if (!Array.isArray(value.roomEquipment) || value.roomEquipment.length > dimensions.columns * dimensions.rows) errors.push("Liste des appareils du local invalide.");
+    else {
+      const problem = validateKqRoomEquipment(value as unknown as KqWarehouseState, dimensions, value.roomEquipment as KqRoomEquipment[]);
+      if (problem) errors.push(problem);
+    }
+  }
   const codes = new Set<string>();
   for (const item of value.equipment) {
     if (!record(item) || typeof item.code !== "string" || !deviceByCode(item.code) || !natural(item.quantity) || item.quantity > 100_000 || codes.has(item.code)) {
@@ -486,7 +496,7 @@ function deviceLine(code: string, quantity: number): KqWarehouseDeviceLine {
   return { code, quantity, device, totalCents: device.priceCents * quantity, powerWatts: device.watts * quantity };
 }
 
-export function getKqWarehouseZoneQuote(zone: KqWarehouseZone, balanceVersion: 1 | 2 = 2, condition?: KqWarehouseCondition, airCoverage?: KqWarehouseAirZoneCoverage, stationCoverage?: KqWarehouseStationZoneCoverage, preparationVersion?: 1 | 2): KqWarehouseZoneQuote {
+export function getKqWarehouseZoneQuote(zone: KqWarehouseZone, balanceVersion: 1 | 2 = 2, condition?: KqWarehouseCondition, airCoverage?: KqWarehouseAirZoneCoverage, stationCoverage?: KqWarehouseStationZoneCoverage, preparationVersion?: 1 | 2, roomCoverage?: { yieldBonusPercent: number; qualityPoints: number; cycleCostCents: number }): KqWarehouseZoneQuote {
   const errors = validateKqWarehouseZones([zone]);
   if (errors.length) throw new Error(errors.join(" "));
   const areaM2 = zone.width * zone.height;
@@ -506,8 +516,8 @@ export function getKqWarehouseZoneQuote(zone: KqWarehouseZone, balanceVersion: 1
   const waterArea = balanceVersion === 2 && !preparationVersion ? stationCoverage?.waterAreaM2 ?? 0 : 0;
   const hygieneArea = balanceVersion === 2 && !preparationVersion ? stationCoverage?.hygieneAreaM2 ?? 0 : 0;
   const water = KQ_WAREHOUSE_STATIONS["SIM-WATER-03"], hygiene = KQ_WAREHOUSE_STATIONS["SIM-HYGIENE-03"];
-  const yieldBonusPercent = Math.min(limits.yieldBonusPercent, moduleEffects.reduce((sum, effect) => sum + effect.yieldBonusPercent, water.yieldBonusPercent * waterArea / areaM2));
-  const moduleQualityBonus = Math.min(limits.qualityBonus, moduleEffects.reduce((sum, effect) => sum + effect.qualityBonus, hygiene.qualityBonus * hygieneArea / areaM2));
+  const yieldBonusPercent = Math.min(limits.yieldBonusPercent, moduleEffects.reduce((sum, effect) => sum + effect.yieldBonusPercent, water.yieldBonusPercent * waterArea / areaM2 + (roomCoverage?.yieldBonusPercent ?? 0)));
+  const moduleQualityBonus = Math.min(limits.qualityBonus, moduleEffects.reduce((sum, effect) => sum + effect.qualityBonus, hygiene.qualityBonus * hygieneArea / areaM2 + (roomCoverage?.qualityPoints ?? 0)));
   // A better device benefits the zone once, regardless of how many units it needs.
   const equipmentQualityBonus = lit ? getKqWarehouseDeviceQualityBonus(zone.lightingCode, balanceVersion)
     + (airCoverage && balanceVersion === 2 ? airCoverage.qualityBonus : getKqWarehouseDeviceQualityBonus(zone.airCode, balanceVersion)) : 0;
@@ -524,7 +534,7 @@ export function getKqWarehouseZoneQuote(zone: KqWarehouseZone, balanceVersion: 1
   const supplySavingCentsPerM2 = moduleEffects.reduce((sum, effect) => sum + effect.supplySavingCentsPerM2, 0);
   const baseSuppliesCentsPerM2 = Math.max(0, KQ_WAREHOUSE_SIMULATION.consumablesCentsPerM2 - supplySavingCentsPerM2);
   const consumablesCostCents = operational ? areaM2 * baseSuppliesCentsPerM2 + runningOptions.reduce((sum, line) => sum + line.consumablesCostCents, 0)
-    + waterArea * water.consumablesCentsPerM2 + hygieneArea * hygiene.consumablesCentsPerM2 : 0;
+    + waterArea * water.consumablesCentsPerM2 + hygieneArea * hygiene.consumablesCentsPerM2 + (roomCoverage?.cycleCostCents ?? 0) : 0;
   const uncoveredYield = KQ_WAREHOUSE_SIMULATION.unventilatedYieldFactor;
   const ventilationYield = airCoverage ? uncoveredYield + (1 - uncoveredYield) * airCoverage.coverageRatio : 1;
   return {
@@ -589,13 +599,13 @@ export function getKqWarehouseEquipmentDemand(zones: KqWarehouseZone[], serviceZ
   return [...quantities].map(([code, quantity]) => ({ code, quantity })).sort((a, b) => a.code.localeCompare(b.code));
 }
 
-export function getKqWarehouseOptionDemand(zones: KqWarehouseZone[], stations?: KqWarehouseStationPlacement[]): KqWarehouseEquipment[] {
+export function getKqWarehouseOptionDemand(zones: KqWarehouseZone[], stations?: KqWarehouseStationPlacement[], roomEquipment?: KqRoomEquipment[]): KqWarehouseEquipment[] {
   const quantities = new Map<string, number>();
   for (const zone of zones) {
     const areaM2 = zone.width * zone.height;
     for (const code of zone.optionCodes ?? []) quantities.set(code, (quantities.get(code) ?? 0) + getKqWarehouseZoneOptionQuantity(code, areaM2));
   }
-  for (const { code } of stations ?? []) quantities.set(code, (quantities.get(code) ?? 0) + 1);
+  for (const { code } of [...(stations ?? []), ...(roomEquipment ?? [])]) quantities.set(code, (quantities.get(code) ?? 0) + 1);
   return [...quantities].map(([code, quantity]) => ({ code, quantity })).sort((a, b) => a.code.localeCompare(b.code));
 }
 
@@ -621,6 +631,13 @@ export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWa
   if (candidate.airPlacements === undefined && previous?.airPlacements !== undefined) candidate = { ...candidate, airPlacements: previous.airPlacements };
   if (candidate.stationPlacements === undefined && previous?.stationPlacements !== undefined) candidate = { ...candidate, stationPlacements: previous.stationPlacements };
   if (candidate.handlingPlacements === undefined && previous?.handlingPlacements !== undefined) candidate = { ...candidate, handlingPlacements: previous.handlingPlacements };
+  if (candidate.roomEquipment === undefined && previous?.roomEquipment !== undefined) candidate = { ...candidate, roomEquipment: previous.roomEquipment };
+  if (candidate.roomEquipment !== undefined && candidate.zones.some(zone => zone.optionCodes?.some(code => {
+    if (!getKqRoomEquipmentOffer(code)) return false;
+    const before = previous?.zones.find(old => old.id === zone.id);
+    return !before?.optionCodes?.includes(code) || before.width * before.height < zone.width * zone.height;
+  }))) throw new Error("Place le nouveau matériel sur une case libre de l’Entrepôt, à côté des cultures.");
+
   if (candidate.dryingClimate === undefined && previous?.dryingClimate
     && candidate.serviceZones?.some(zone => zone.kind === "drying")) candidate = { ...candidate, dryingClimate: previous.dryingClimate };
   if (candidate.dryingApplianceLayout === undefined && previous?.dryingApplianceLayout === 1) {
@@ -646,7 +663,7 @@ export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWa
     throw new Error("Le matériel de manutention est commun à tout l’entrepôt.");
   }
   const targetOptions = new Map(ownedOptions);
-  const optionDemand = getKqWarehouseOptionDemand(candidate.zones, candidate.stationPlacements);
+  const optionDemand = getKqWarehouseOptionDemand(candidate.zones, candidate.stationPlacements, candidate.roomEquipment);
   for (const item of [...(candidate.optionInventory ?? []), ...optionDemand]) {
     targetOptions.set(item.code, Math.max(targetOptions.get(item.code) ?? 0, item.quantity));
   }
@@ -674,7 +691,7 @@ export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWa
   }
   const equippedAreaM2 = candidate.zones.reduce((sum, zone) => sum + zone.width * zone.height, 0);
   const allocatedAreaM2 = equippedAreaM2 + (candidate.serviceZones ?? []).reduce((sum, zone) => sum + zone.width * zone.height, 0)
-    + (candidate.stationPlacements?.length ?? 0);
+    + (candidate.stationPlacements?.length ?? 0) + (candidate.roomEquipment?.length ?? 0);
   // Client-provided preparedAreaM2 never waives the cost of new preparation.
   const preparedAreaM2 = Math.max(previous?.preparedAreaM2 ?? 0, getWarehouseFloorPreparationArea(candidate));
   const dimensions = getKqWarehouseDimensions(candidate);
@@ -687,12 +704,13 @@ export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWa
   const dryerExtensionCostCents = addedDryerBays * KQ_DRYER_BAY_COST_CENTS;
   const totalCostCents = equipmentCostCents + preparationCostCents + installationCostCents + dryerExtensionCostCents;
   return {
-    nextState: withKqWarehouseStationService(withKqWarehouseAirService({
+    nextState: withKqRoomEquipmentService(withKqWarehouseStationService(withKqWarehouseAirService({
       version: 1,
       ...(candidate.spatial || previous?.spatial ? { spatial: { version: 1 } as const } : {}),
       ...(candidate.partitions !== undefined ? { partitions: candidate.partitions.map(partition => ({ ...partition })) } : {}),
       ...(candidate.airPlacements !== undefined ? { airPlacements: getKqWarehouseAirPlacements(candidate) } : {}),
       ...(candidate.stationPlacements !== undefined ? { stationPlacements: candidate.stationPlacements.map(placement => ({ ...placement })) } : {}),
+      ...(candidate.roomEquipment !== undefined ? { roomEquipment: candidate.roomEquipment.map(({ id, code, x, y, assetId }) => ({ id, code, x, y, ...(assetId === undefined ? {} : { assetId }) })) } : {}),
       ...(candidate.handlingPlacements !== undefined ? { handlingPlacements: candidate.handlingPlacements.map(placement => ({ ...placement })) } : {}),
       ...(candidate.floor ? { floor: { ...candidate.floor } } : {}),
       ...(candidate.dryerBays ? { dryerBays: candidate.dryerBays } : {}),
@@ -707,7 +725,7 @@ export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWa
         optionInventory: [...targetOptions].filter(([, quantity]) => quantity > 0).map(([code, quantity]) => ({ code, quantity })).sort((a, b) => a.code.localeCompare(b.code)),
       } : {}),
       preparedAreaM2,
-    })),
+    })), dimensions),
     purchases, optionPurchases, optionEquipmentCostCents, addedAreaM2, equipmentCostCents, preparationCostCents, installationCostCents, ...(dryerExtensionCostCents ? { dryerExtensionCostCents } : {}), totalCostCents,
     costPerM2Cents: allocatedAreaM2 ? Math.round(totalCostCents / allocatedAreaM2) : 0,
   };
@@ -735,13 +753,14 @@ export function getKqWarehouseSummary(state: KqWarehouseState, balanceVersion: 1
   const totalAreaM2 = dimensions.columns * dimensions.rows;
   const airCoverage = getKqWarehouseAirCoverage(state);
   const stationCoverage = getKqWarehouseStationCoverage(state);
+  const roomCoverage = balanceVersion === 2 && state.roomEquipment?.length ? projectKqRoomEquipment(state, getKqWarehouseDimensions(state), state.roomEquipment).zones : undefined;
   const zones = zoneId === undefined ? state.zones : state.zones.filter(zone => zone.id === zoneId);
-  const quotes = zones.map(zone => getKqWarehouseZoneQuote(zone, balanceVersion, condition, airCoverage?.zones[zone.id], stationCoverage?.zones[zone.id], preparationVersion));
+  const quotes = zones.map(zone => getKqWarehouseZoneQuote(zone, balanceVersion, condition, airCoverage?.zones[zone.id], stationCoverage?.zones[zone.id], preparationVersion, roomCoverage?.[zone.id]));
   const equippedAreaM2 = quotes.reduce((sum, quote) => sum + quote.areaM2, 0);
   const serviceZones = state.serviceZones ?? [];
   const dryingAreaM2 = serviceZones.reduce((sum, zone) => sum + (zone.kind === "drying" ? zone.width * zone.height : 0), 0);
   const storageAreaM2 = serviceZones.reduce((sum, zone) => sum + (zone.kind === "storage" ? zone.width * zone.height : 0), 0);
-  const allocatedAreaM2 = equippedAreaM2 + dryingAreaM2 + storageAreaM2 + (state.stationPlacements?.length ?? 0) + (state.handlingPlacements?.length ?? 0);
+  const allocatedAreaM2 = equippedAreaM2 + dryingAreaM2 + storageAreaM2 + (state.stationPlacements?.length ?? 0) + (state.handlingPlacements?.length ?? 0) + (state.roomEquipment?.length ?? 0);
   const activeAreaM2 = zones.reduce((sum, zone) => sum + (zone.active ? zone.width * zone.height : 0), 0);
   const demand = new Map(getKqWarehouseEquipmentDemand(zones, serviceZones, state.storageClimateCode, state.airPlacements, state.postHarvestLayout).map((item) => [item.code, item.quantity]));
   const equipment = state.equipment.map((item) => deviceLine(item.code, item.quantity));
@@ -750,7 +769,7 @@ export function getKqWarehouseSummary(state: KqWarehouseState, balanceVersion: 1
     ...(isKqWarehouseHandlingCode(item.code) && hasKqWarehouseHandling(state, item.code) ? { unit: "handling" as const, consumablesCostCents: 0 }
       : state.stationPlacements !== undefined && isKqWarehouseStationCode(item.code) ? { unit: "station" as const } : {}),
   }));
-  const optionDemand = new Map(getKqWarehouseOptionDemand(state.zones, state.stationPlacements).map(item => [item.code, item.quantity]));
+  const optionDemand = new Map(getKqWarehouseOptionDemand(state.zones, state.stationPlacements, state.roomEquipment).map(item => [item.code, item.quantity]));
   const equipmentCostCents = equipment.reduce((sum, line) => sum + line.totalCents, 0) + options.reduce((sum, line) => sum + line.totalCents, 0);
   const investmentCents = equipmentCostCents + getWarehouseInstallationCost(equipmentCostCents, options)
     + state.preparedAreaM2 * KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2 + (state.dryerBays ?? 0) * KQ_DRYER_BAY_COST_CENTS;
@@ -838,7 +857,7 @@ export function getKqWarehouseRunSnapshot(state: KqWarehouseState, revision = 0,
   if (!natural(revision)) throw new Error("Révision de l’entrepôt invalide.");
   const fullSummary = getKqWarehouseSummary(state, balanceVersion, climateBillingVersion, undefined, undefined, preparationVersion);
   const demand = getKqWarehouseEquipmentDemand(state.zones, state.serviceZones, state.storageClimateCode, state.airPlacements, state.postHarvestLayout);
-  const optionDemand = getKqWarehouseOptionDemand(state.zones, state.stationPlacements);
+  const optionDemand = getKqWarehouseOptionDemand(state.zones, state.stationPlacements, state.roomEquipment);
   const fixedAreaM2 = getWarehouseFloorPreparationArea(state);
   if (fixedAreaM2 > state.preparedAreaM2 || demand.some((required) => required.quantity > (state.equipment.find((item) => item.code === required.code)?.quantity ?? 0))
     || optionDemand.some(required => required.quantity > (state.optionInventory?.find(item => item.code === required.code)?.quantity ?? 0))) {
@@ -854,10 +873,11 @@ export function getKqWarehouseRunSnapshot(state: KqWarehouseState, revision = 0,
     assertKqWarehouseCondition(state, condition);
     const airCoverage = getKqWarehouseAirCoverage(state);
     const stationCoverage = getKqWarehouseStationCoverage(state);
+    const roomCoverage = balanceVersion === 2 && state.roomEquipment?.length ? projectKqRoomEquipment(state, getKqWarehouseDimensions(state), state.roomEquipment).zones : undefined;
     summary.estimatedHarvestGrams = rounded(zones.filter(zone => zone.active).reduce((sum, zone) => {
       const efficiency = getKqWarehouseZoneCondition(zone.id, condition.assets).yieldPercent;
       if (efficiency === null) throw new Error("L’état du matériel de culture doit être actualisé.");
-      return sum + getKqWarehouseZoneQuote(zone, balanceVersion, undefined, airCoverage?.zones[zone.id], stationCoverage?.zones[zone.id], preparationVersion).estimatedHarvestGrams * efficiency / 100;
+      return sum + getKqWarehouseZoneQuote(zone, balanceVersion, undefined, airCoverage?.zones[zone.id], stationCoverage?.zones[zone.id], preparationVersion, roomCoverage?.[zone.id]).estimatedHarvestGrams * efficiency / 100;
     }, 0));
   }
   if (!summary.activeAreaM2) throw new Error("Active au moins une zone avant de commencer.");
@@ -877,14 +897,15 @@ export function getKqWarehouseRunSnapshot(state: KqWarehouseState, revision = 0,
     ...(climateBillingVersion === 2 ? { climateBillingVersion: 2 as const } : {}),
     ...(postHarvestBalanceVersion === 2 ? { postHarvestBalanceVersion: 2 as const } : {}),
     ...(preparationVersion ? { preparationVersion } : {}),
-    sourceState: withKqWarehouseStationService(withKqWarehouseAirService({ ...state, ...(state.floor ? { floor: { ...state.floor } } : {}), zones: state.zones.map(copyZone), equipment: state.equipment.map((item) => ({ ...item })),
+    sourceState: withKqRoomEquipmentService(withKqWarehouseStationService(withKqWarehouseAirService({ ...state, ...(state.floor ? { floor: { ...state.floor } } : {}), zones: state.zones.map(copyZone), equipment: state.equipment.map((item) => ({ ...item })),
       ...(state.spatial ? { spatial: { ...state.spatial } } : {}),
       ...(state.partitions !== undefined ? { partitions: state.partitions.map(partition => ({ ...partition })) } : {}),
       ...(state.airPlacements !== undefined ? { airPlacements: getKqWarehouseAirPlacements(state) } : {}),
       ...(state.stationPlacements !== undefined ? { stationPlacements: state.stationPlacements.map(placement => ({ ...placement })) } : {}),
       ...(state.handlingPlacements !== undefined ? { handlingPlacements: state.handlingPlacements.map(placement => ({ ...placement })) } : {}),
+      ...(state.roomEquipment !== undefined ? { roomEquipment: state.roomEquipment.map(placement => ({ ...placement })) } : {}),
       ...(state.optionInventory !== undefined ? { optionInventory: state.optionInventory.map(item => ({ ...item })) } : {}),
-      ...(state.serviceZones !== undefined ? { serviceZones: state.serviceZones.map(zone => ({ ...zone })) } : {}) })),
+      ...(state.serviceZones !== undefined ? { serviceZones: state.serviceZones.map(zone => ({ ...zone })) } : {}) })), getKqWarehouseDimensions(state)),
     zones: zones.map(copyZone),
     activeAreaM2: summary.activeAreaM2, estimatedHarvestGrams: summary.estimatedHarvestGrams,
     powerWatts: summary.powerWatts, energyKwh: summary.energyKwh, energyCostCents: summary.energyCostCents,

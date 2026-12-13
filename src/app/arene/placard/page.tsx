@@ -25,7 +25,7 @@ export default async function PlacardPlayerPage({ searchParams }: {
     if (!session || !isKqMaintenanceAdminIdentity(session)) return <KanabQuestMaintenance />;
     const connectionKey = await getArenaBetaConnectionKey(session.customerId);
     return <ArenaGameEntry key={session.customerId} userId={session.customerId} connectionKey={connectionKey}
-      betaConnectionKey={isKqGameOpen() ? null : connectionKey} />;
+      betaConnectionKey={isKqGameOpen() ? null : connectionKey} roomEquipmentAdmin />;
   }
   if (isArenaPrelaunch() && !await isKqPlayerRequestEnabled()) redirect("/arene?mode=jouer&ouverture=1");
   const gameOpen = isKqGameOpen();

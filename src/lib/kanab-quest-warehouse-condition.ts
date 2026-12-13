@@ -1,3 +1,4 @@
+import type { KqRoomEquipment } from "./kq-warehouse-room-equipment";
 import { KQ_WAREHOUSE_CATALOG } from "./kanab-quest-warehouse-catalog";
 import { getKqWarehouseOption } from "./kanab-quest-warehouse-options";
 import { withKqWarehouseAirService } from "./kanab-quest-warehouse-air";
@@ -48,6 +49,26 @@ export function getKqWarehouseZoneCondition(zoneId: string, assets: readonly KqW
   if (!quantity) return { wearPercent: null, yieldPercent: null };
   const wearPercent = selected.reduce((sum, asset) => sum + asset.quantity * asset.wearPercent, 0) / quantity;
   return { wearPercent, yieldPercent: 100 - wearPercent / 2 };
+}
+
+/** Reserve asset rows keep price and wear; the plan attaches at most one
+ * funded unit per fixture, without resetting or moving the asset to a crop. */
+export function bindKqRoomEquipmentAssets(placements: readonly KqRoomEquipment[], condition: KqWarehouseCondition) {
+  const available = new Map(condition.assets.filter(a => a.kind === "option" && a.zoneId === null).map(a => [a.id, { ...a }]));
+  const bound = new Map<string, string>();
+  const assign = (item: KqRoomEquipment, id: string | undefined) => {
+    const asset = id && available.get(id);
+    if (!asset || asset.code !== item.code || asset.quantity < 1) throw new Error("Cet exemplaire n’est plus disponible. Actualise le plan.");
+    asset.quantity--;
+    bound.set(item.id, asset.id);
+  };
+  // Do not let new unbound fixtures consume a previously reserved exemplar.
+  for (const item of placements) if (item.assetId !== undefined) assign(item, item.assetId);
+  for (const item of placements) if (!bound.has(item.id)) {
+    const availableId = [...available.values()].find(a => a.code === item.code && a.quantity > 0)?.id;
+    assign(item, availableId);
+  }
+  return placements.map(item => ({ ...item, assetId: bound.get(item.id)! }));
 }
 
 /** The resale value follows the remaining condition of the funded purchase. */
