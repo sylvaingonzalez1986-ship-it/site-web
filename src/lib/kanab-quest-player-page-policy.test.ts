@@ -365,7 +365,7 @@ describe("Kanab Quest player page access", () => {
     expect(harvestMoment).toContain('alive && onContinue &&');
     expect(harvestMoment).toContain('onClick={onContinue}');
     expect(harvestMoment).toContain("postHarvest.action");
-    expect(playerShellJsxProp("KanabQuestDicePrototype", "onOpenStorage")).toBe('flowerId => openView("workshop", { warehouseSection: "storage", flowerId, from: view, fromFlowerId: flowerId })');
+    expect(playerShellJsxProp("KanabQuestDicePrototype", "onOpenStorage")).toBe('flowerId => openView("workshop", { warehouseSection: "storage", flowerId, zoneId, runId, from: "game", fromFlowerId: flowerId })');
   });
 
   it("never asks the player to choose a human or training opponent", () => {

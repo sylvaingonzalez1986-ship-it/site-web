@@ -1,4 +1,5 @@
 import "server-only";
+import { readKqHarvestOrigin } from "@/lib/kq-harvest-origin";
 import {readKqIndividualJuryReceipt} from "@/lib/kanab-quest-storage";
 
 import { getKqStorageContainer, getKqStorageMethod, isKqStorageLot, KQ_STORAGE_CONTAINERS, KQ_STORAGE_METHODS, projectKqStorageLot, type KqStorageLot } from "@/lib/kanab-quest-storage";
@@ -67,10 +68,14 @@ export async function getKqStorageRecords(userId: string): Promise<StoredSnapsho
 function snapshot(current: StoredSnapshot, staff?: unknown): KqStorageSnapshot {
   const nowMs = Date.parse(current.serverNow);
   const trim = createKqFlowerTrimReader(staff);
-  return { ...current, catalog: KQ_STORAGE_METHODS, containers: KQ_STORAGE_CONTAINERS, lots: current.lots.filter(lot => lot.marketStatus !== "sold").map(lot => ({
+  const originFields=(value:unknown)=>{const origin=readKqHarvestOrigin(value);return origin?{origin}:{};};
+  return { ...current,
+    ...(current.dryingTransfers?{dryingTransfers:current.dryingTransfers.map(({origin,...lot})=>({...lot,...originFields(origin)}))}:{}),
+    catalog: KQ_STORAGE_METHODS, containers: KQ_STORAGE_CONTAINERS, lots: current.lots.filter(lot => lot.marketStatus !== "sold").map(lot => ({
     flowerId: lot.flowerId, varietyName: lot.varietyName, harvestGrams: Number(lot.harvestGrams), flowerStatus: lot.flowerStatus,
     trim: trim(lot.flowerId, lot.state.harvestedAt),
     individualJury: readKqIndividualJuryReceipt(lot.state.individualJury),
+    ...originFields(lot.state.origin),
     ...(lot.state.dryingTransfer ? { dryingTransfer: lot.state.dryingTransfer } : {}),
     projection: projectKqStoredStorageLot(lot, nowMs, current.gameClockCutoverAt ? Date.parse(current.gameClockCutoverAt) : undefined),
     ...(lot.overflowOffer ? { overflowOffer: lot.overflowOffer } : {}),
@@ -93,7 +98,9 @@ export async function getKqStorageSnapshot(userId: string) {
     if (!(lot.grams > 0) || lot.stage === "culture") return [];
     const step = lot.stage === "ready" ? "sell" : lot.stage;
     const job = production.jobs.find(job => job.lotId === lot.id && job.step === step);
+    const origin=readKqHarvestOrigin(lot.origin);
     return [{ id: lot.id, grams: lot.grams, route: lot.route, stage: lot.stage,
+      ...(origin?.source==="staff"?{origin}:{}),
       readyAt: new Date(getKqProductionDryingReadyMs(lot, cutover)).toISOString(),
       ...(lot.dryingClimate && lot.dryingStartedAt ? {dryingStartedAt:lot.dryingStartedAt} : {}),
       ...(job ? { workEndsAt: job.completesAt } : {}) }];

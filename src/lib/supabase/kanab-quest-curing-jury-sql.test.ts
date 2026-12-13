@@ -536,6 +536,7 @@ it("queues newly completed campaign members independently without moving old lot
   await db.exec(readFileSync("supabase/migrations/20261208001500_kq_drying_load.sql", "utf8"));
   const historicalBefore = await state(historical.flower);
   await db.exec(readFileSync("supabase/migrations/20261209000600_kq_shared_postharvest_routes.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261213141000_kq_harvest_origin.sql", "utf8"));
   expect(await state(historical.flower)).toEqual(historicalBefore);
 
   await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)", [owner, { floor: {}, postHarvestLayout: 1,
@@ -544,8 +545,13 @@ it("queues newly completed campaign members independently without moving old lot
   await db.exec("CREATE SCHEMA IF NOT EXISTS auth; CREATE TABLE IF NOT EXISTS auth.users(id UUID PRIMARY KEY);");
   await db.query("INSERT INTO auth.users VALUES($1)", [owner]);
   const complete = async (run: string, flower: string, grams: number) => {
-    const base = { phase: "resolved", stageIndex: 5, campaign: { id: campaign }, warehouse: { estimatedHarvestGrams: grams, sourceState: {} } };
-    await db.query("INSERT INTO kq_runs(id,user_id,campaign_id,state,status) VALUES($1,$2,$3,$4,'active')", [run, owner, campaign, base]);
+    const zone=run===first?"est":"ouest";
+    const area=run===first?1:2;
+    const base = { phase: "resolved", stageIndex: 5, campaign: { id: campaign },
+      warehouse: { zoneId:zone, activeAreaM2:area, zones:[{id:zone,name:zone==="est"?"Bac Est":"Bac Ouest"}],
+        estimatedHarvestGrams: grams, sourceState: {} },
+      livingBedFlowerProfile:{ zoneId:"est",area:1,terpenes:6,cannabinoids:4 } };
+    await db.query("INSERT INTO kq_runs(id,user_id,campaign_id,state,status,warehouse_zone_id) VALUES($1,$2,$3,$4,'active',$5)", [run, owner, campaign, base, zone]);
     const frozen = (await db.query<{ state: { campaignDrying: { climate: { load: { estimatedDryGrams: number }; baseMinutes: number }; harvestedAt: string; readyAt: string } } }>(
       "UPDATE kq_runs SET state=$2,status='completed',completed_at=now() WHERE id=$1 RETURNING state",
       [run, { ...base, phase: "complete", harvestGrams: grams }])).rows[0].state.campaignDrying;
@@ -566,14 +572,16 @@ it("queues newly completed campaign members independently without moving old lot
   const small = await complete(first, earlyFlower, 60), large = await complete(second, lateFlower, 850);
   expect(small.climate).toMatchObject({ load: { estimatedDryGrams: 60 }, baseMinutes: 360 });
   expect(large.climate).toMatchObject({ load: { estimatedDryGrams: 850 }, baseMinutes: 450 });
-  await db.query("UPDATE kq_warehouse_layouts SET state=jsonb_set(state,'{dryingClimate,heat}','true') WHERE user_id=$1", [owner]);
+  await db.query("UPDATE kq_warehouse_layouts SET state=jsonb_set(state,'{dryingClimate,heat}','true')||$2 WHERE user_id=$1", [owner,{
+   activeZoneId:"ouest",zones:[{id:"est",name:"Zone renommée"},{id:"ouest",name:"Zone récente"}],
+  }]);
   await db.query("UPDATE kq_runs SET state=state-'campaignDrying' WHERE id=$1", [first]);
   expect((await db.query("SELECT state->'campaignDrying' AS drying FROM kq_runs WHERE id=$1", [first])).rows[0]).toEqual({ drying: small });
   const queued = async () => (await db.query<{ pending: { flowerId: string; units: number; source: string }[] }>("SELECT public.kq_drying_pending_transfers($1) AS pending", [owner])).rows[0].pending;
   const occupied = async () => (await db.query<{ grams: number }>("SELECT public.kq_staff_shared_drying_grams($1)::int AS grams", [owner])).rows[0].grams;
   expect(await queued()).toEqual(expect.arrayContaining([
-    expect.objectContaining({ flowerId: earlyFlower, units: 600, source: "campaign" }),
-    expect.objectContaining({ flowerId: lateFlower, units: 8500, source: "campaign" }),
+    expect.objectContaining({ flowerId: earlyFlower, units: 600, source: "campaign",origin:{source:"campaign",zoneId:"est",zoneName:"Bac Est",areaM2:1} }),
+    expect.objectContaining({ flowerId: lateFlower, units: 8500, source: "campaign",origin:{source:"campaign",zoneId:"ouest",zoneName:"Bac Ouest",areaM2:2} }),
   ]));
   expect(await state(earlyFlower)).toBeUndefined();
   expect(await occupied()).toBe(910);
@@ -592,6 +600,7 @@ it("queues newly completed campaign members independently without moving old lot
   expect(receipt).toMatchObject({ flowerId: earlyFlower, units: 600 });
   const result = await state(earlyFlower);
   expect(result.state.postHarvest?.dryingQualityBonus).toBe(.15);
+  expect(result.state.origin).toEqual({source:"campaign",zoneId:"est",zoneName:"Bac Est",areaM2:1});
   expect(Date.parse(result.state.harvestedAt)).toBe(Date.parse(small.harvestedAt));
   expect(await moveCampaign()).toEqual(receipt);
   expect(await state(earlyFlower)).toEqual(result);
@@ -621,6 +630,7 @@ it("queues newly completed campaign members independently without moving old lot
   expect(await moveSecondMember()).toEqual(secondReceipt);
   expect(await state(earlyFlower)).toEqual(result);
   expect((await state(lateFlower)).state.curingStartedAt).toBe(secondReceipt.transferredAt);
+  expect((await state(lateFlower)).state.origin).toEqual({source:"campaign",zoneId:"ouest",zoneName:"Bac Ouest",areaM2:2});
   expect(await queued()).toEqual([]);
   expect(await occupied()).toBe(0);
   expect((await db.query("SELECT COUNT(*)::int AS count FROM kq_storage_lots WHERE user_id=$1", [owner])).rows[0]).toEqual({ count: 2 });

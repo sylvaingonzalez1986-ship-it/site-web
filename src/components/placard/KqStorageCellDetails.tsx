@@ -1,4 +1,5 @@
 import { KqVesselRack } from "./KqVesselRack";
+import { formatKqHarvestOrigin } from "@/lib/kq-harvest-origin";
 import type { Ref } from "react";
 import { ArrowRight } from "lucide-react";
 import { kqStorageVarietyKey, type KqStorageLotIdentity } from "@/lib/kq-storage-lot-identity";
@@ -56,6 +57,8 @@ export function KqStorageCellDetails({sectionRef, cell, known, incomplete, ident
         }
         return <li key={lot.flowerId} data-storage-cell-lot={lot.flowerId}>
           <div className={styles.storageCellLotTitle}><strong>{lot.varietyName}</strong><b>{mass(units)}</b></div>
+          {lot.origin && <p>Zone d’origine : {formatKqHarvestOrigin(lot.origin)}</p>}
+          {lot.origin?.soil && <p>Apport du bac à la récolte : +{lot.origin.soil.terpenes} pt terpènes · +{lot.origin.soil.cannabinoids} pt cannabinoïdes.</p>}
           {identity && <small className={styles.storageCellIdentity} data-storage-cell-identity>{identity.harvestedAt ? <>Récolté le <time dateTime={identity.harvestedAt}>{identity.dateLabel}</time></> : identity.dateLabel}{identity.reference ? <> · Lot {identity.reference}</> : null}</small>}
           <div className={styles.storageCellStage}>
             <svg viewBox="-6 -6 12 12" aria-hidden="true"><KqStorageStatusGlyph status={stage} /></svg>

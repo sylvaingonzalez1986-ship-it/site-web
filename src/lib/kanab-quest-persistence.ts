@@ -1,3 +1,4 @@
+import { kqBedFlowerProfile } from "./kq-bed-flower-profile";
 import { isKqIncidentSimulation } from "./kanab-quest-incident-run";
 import { isKqEnergyQuoteValid } from "@/lib/kanab-quest-energy";
 import { isKqCultureCycle } from "./kanab-quest-culture-cycle";
@@ -47,6 +48,7 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
       || typeof state.livingBedRootStress.zoneId !== "string"
       || !Number.isInteger(state.livingBedRootStress.lossPercent)
       || Number(state.livingBedRootStress.lossPercent) < 0 || Number(state.livingBedRootStress.lossPercent) > 20)) return null;
+    if (state.livingBedFlowerProfile !== undefined && !kqBedFlowerProfile(state.livingBedFlowerProfile, warehouse?.zoneId, warehouse?.activeAreaM2)) return null;
     if (state.livingBedMulch !== undefined && (!warehouse?.zoneId || !isRecord(state.livingBedMulch)
       || state.livingBedMulch.zoneId !== warehouse.zoneId || typeof state.livingBedMulch.until !== "string"
       || !Number.isFinite(Date.parse(state.livingBedMulch.until)) || ![10,12,15,16,18].includes(Number(state.livingBedMulch.slow))

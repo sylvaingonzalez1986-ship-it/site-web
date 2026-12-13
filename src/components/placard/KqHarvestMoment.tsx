@@ -7,6 +7,7 @@ import { useId } from "react";
 import type { KqOfficialFlower } from "@/lib/kanab-quest-api";
 import { getKqRunProjection, type KqGameState } from "@/lib/kanab-quest-game";
 import { getKqHarvestMoment } from "@/lib/kanab-quest-harvest-moment";
+import { KqBedFlowerContribution } from "./KqBedFlowerContribution";
 import { KqHarvestCompositionSummary } from "./KqHarvestCompositionSummary";
 import styles from "./KqHarvestMoment.module.css";
 import { KQ_DRYING_METHODS } from "@/lib/kq-drying-method";
@@ -32,6 +33,9 @@ export function KqHarvestMoment({ state, flowers, runId, artwork, fresh, onConti
   const alive = result.outcome === "harvest";
   const lost = result.outcome === "dead" || result.outcome === "empty";
   const campaign = !!state.campaign;
+  const harvestedZone = !campaign && state.warehouse?.version === 2 && state.warehouse.zoneId
+    ? state.warehouse.zones.find(zone => zone.id === state.warehouse?.zoneId)
+    : undefined;
   const quality = result.qualityRange;
   const soloTier = alive && !campaign && quality && Number.isFinite(state.quality)
     ? getKqRunProjection(state).tier
@@ -76,6 +80,7 @@ export function KqHarvestMoment({ state, flowers, runId, artwork, fresh, onConti
       <h1 id={titleId}>{alive ? "La récolte est là." : lost ? "Aucune récolte cette fois." : "Le temps du bilan."}</h1>
       {soloTier ? <p className={styles.identity} data-harvest-identity>
         {result.rows[0].varietyName} · <strong>{soloTier}</strong>
+        {harvestedZone && <><br /><small data-harvest-origin>{harvestedZone.name} · {state.warehouse!.activeAreaM2} m²</small></>}
       </p> : null}
       {!lost ? <dl className={styles.metrics}>
         <div>
@@ -118,6 +123,7 @@ export function KqHarvestMoment({ state, flowers, runId, artwork, fresh, onConti
           {soloAdjustments.map(adjustment => <li key={adjustment.label}>{adjustment.label} · {adjustment.grams > 0 ? "+" : ""}{number(adjustment.grams)} g</li>)}
         </ul>
       </details>}
+      {alive && !campaign && <KqBedFlowerContribution profile={state.livingBedFlowerProfile} />}
       {alive && !campaign && (savedFlower?.cannabinoidReport || savedFlower?.terpeneReport) && <details className={styles.yieldDetails}>
         <summary>Composition du lot</summary>
         <KqHarvestCompositionSummary grams={result.totalGrams}

@@ -20,6 +20,21 @@ function render(snapshot: KqStorageSnapshot, units: number) {
 }
 
 describe("Small lot previews", () => {
+  it("shows a verified source zone on the actual dryer and staff cards", async () => {
+    const snapshot=setup();
+    const origin={source:"campaign" as const,zoneId:"ouest",zoneName:"Ouest au semis",areaM2:2};
+    const lot={flowerId:"f",readyAt:snapshot.serverNow,varietyName:"Lot",units:1000,origin};
+    const html=renderToStaticMarkup(createElement(KqDryingBalance,{lot,now:Date.parse(snapshot.serverNow),onTransfer:vi.fn(),controlClass:"test"}));
+    expect(html).toContain("Zone d’origine : Ouest au semis · 2 m²");
+    const {KqStaffPostHarvest}=await import("./KqStaffPostHarvest");
+    const staff=renderToStaticMarkup(createElement(KqStaffPostHarvest,{lots:[
+      {id:"production-lot-1",grams:90,stage:"drying",route:"flower",readyAt:snapshot.serverNow,origin:{...origin,source:"staff"}},
+      {id:"production-lot-2",grams:90,stage:"ready",route:"flower",readyAt:snapshot.serverNow},
+    ],now:Date.parse(snapshot.serverNow)}));
+    expect(staff.match(/Zone d’origine/g)).toHaveLength(1);
+    expect(staff).toContain("Ouest au semis · 2 m²");
+    expect(staff).not.toContain("terpènes");
+  });
   it("announces both jars and zero surplus before a transfer", () => {
     const snapshot=setup(); snapshot.lots=[];
     const html = render(snapshot,1000);

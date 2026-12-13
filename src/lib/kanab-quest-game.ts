@@ -166,6 +166,7 @@ export type KqGameState = {
   warehouse?: KqWarehouseRunSnapshot;
   /** Frozen by the server at sowing. Scoped to this zone; absent on legacy runs. */
   bedReleasedForDrying?: true;
+  livingBedFlowerProfile?: import("./kq-bed-flower-profile").KqBedFlowerProfile;
   livingBedMulch?: { zoneId: string; until: string; slow: number };
   livingBedRootStress?: { zoneId: string; lossPercent: number };
   warehousePreparations?: KqWarehouseRunPreparations;

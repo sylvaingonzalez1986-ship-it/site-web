@@ -6,7 +6,9 @@ vi.mock("@/lib/supabase/kanab-quest-warehouse-care-backend",()=>({getKqWarehouse
 vi.mock("@/lib/supabase/admin",()=>({createSupabaseServiceClient:()=>({rpc:deps.rpc})}));
 vi.mock("@/lib/kanab-quest-player-request-access",()=>({isKqGameRequestEnabled:async()=>true}));
 vi.mock("@/lib/security-rate-limit",()=>({getRequestIp:()=>"test",hitRateLimit:deps.rate,logRateLimitRejection:deps.log}));
-import {GET} from "@/app/api/arena/placard/warehouse/medium/route";
+import {GET,POST} from "@/app/api/arena/placard/warehouse/medium/route";
+
+import {KQ_MEDIUM_ACCOUNT} from "@/lib/kq-medium-recipes";
 
 const url="http://localhost/api/arena/placard/warehouse/medium";
 describe("remise à jour des relevés du bac",()=>{
@@ -39,5 +41,15 @@ describe("remise à jour des relevés du bac",()=>{
    deps.care.mockRejectedValue(new Error("offline"));
    expect((await GET(new Request(url+"?habitat=1"))).status).toBe(503);
    expect(deps.rpc).not.toHaveBeenCalled();
+ });
+ it("accepte le geste d’arrosage au repos du bon compte et transmet la clé sans la modifier",async()=>{
+   const requestKey="4cbce7ad-f7d2-48c3-85ce-f215b4439772",command={action:"bed-water-rest",zoneId:"bac",expectedRevision:2,expectedMinutes:30};
+   const post=(account:string)=>POST(new Request(url,{method:"POST",
+     headers:{"Content-Type":"application/json",[KQ_MEDIUM_ACCOUNT]:account},body:JSON.stringify({...command,requestKey})}));
+   expect((await post("other")).status).toBe(409);
+   expect(deps.care).not.toHaveBeenCalled();expect(deps.rpc).not.toHaveBeenCalled();
+   expect((await post("owner")).status).toBe(200);
+   expect(deps.care.mock.invocationCallOrder[0]).toBeLessThan(deps.rpc.mock.invocationCallOrder[0]);
+   expect(deps.rpc).toHaveBeenCalledWith("rpc_kq_medium",{p_user_id:"owner",p_request_key:requestKey,p_command:command});
  });
 });

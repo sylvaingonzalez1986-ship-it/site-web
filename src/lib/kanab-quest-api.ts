@@ -1,3 +1,4 @@
+import type { KqHarvestOrigin } from "./kq-harvest-origin";
 import type { KqDryingMethod } from "./kq-drying-method";
 import type { KqBuddieRotation } from "@/lib/kanab-quest-buddie-rotation";
 import type { KqEnergyMode } from "@/lib/kanab-quest-energy";
@@ -132,10 +133,10 @@ export async function readKqResponse<T>(response: Response): Promise<T> {
 }
 
 export type KqCareInventory = Array<{ productCode: string; quantity: number; deliveryAt?: string; legacyQuantity?: number; areaQuantity?: number; zoneQuantities?: Record<string, number> }>;
-export type KqDryingTransfer = { flowerId: string; varietyName: string; units: number; readyAt: string; source?: "manual" | "campaign" };
+export type KqDryingTransfer = { flowerId: string; varietyName: string; units: number; readyAt: string; source?: "manual" | "campaign"; origin?: KqHarvestOrigin };
 export type KqStaffPostHarvestLot = {
   id: string; grams: number; stage: "drying" | "trim" | "processing" | "ready"; route: "flower" | "dry-sift"; readyAt: string;
-  dryingStartedAt?: string;
+  dryingStartedAt?: string; origin?: KqHarvestOrigin;
   /** End of an assigned work segment, not a promise of finishing the whole lot. */
   workEndsAt?: string;
 };
@@ -157,7 +158,7 @@ export type KqStorageSnapshot = {
   lots: Array<{ flowerId: string; varietyName: string; harvestGrams: number; flowerStatus: string; projection: KqStorageProjection;
     trim?: KqFlowerTrim;
     individualJury?: KqIndividualJuryReceipt;
-    dryingTransfer?: KqDryingTransferReceipt;
+    dryingTransfer?: KqDryingTransferReceipt; origin?: KqHarvestOrigin;
     overflowOffer?: { units: number; payoutCents: number; netPayoutCents: number } }>;
 };
 export async function getKqRemoteStorage(request: typeof fetch = fetch) {
@@ -339,7 +340,7 @@ export async function applyKqRemoteAction(
   runId: string,
   action: "roll" | "resolve" | "advance" | "redraw" | "heritage",
   request: typeof fetch = fetch,
-  options: { expectedStageIndex?: number; workChoice?: KqCultureWorkChoice; dryingMethod?: KqDryingMethod } = {},
+  options: { expectedStageIndex?: number; expectedZoneId?: string; workChoice?: KqCultureWorkChoice; dryingMethod?: KqDryingMethod } = {},
 ) {
   const response = await request(`/api/admin/placard/runs/${encodeURIComponent(runId)}/actions`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, ...options }),

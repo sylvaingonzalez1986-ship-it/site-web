@@ -62,9 +62,14 @@ export async function POST(request: Request, context: { params: Promise<{ runId:
     return NextResponse.json({ error: "Méthode de séchage invalide pour cette étape." }, { status: 400 });
   }
   if (body.expectedStageIndex !== undefined && (typeof body.expectedStageIndex !== "number" || !Number.isInteger(body.expectedStageIndex) || body.expectedStageIndex < 0 || body.expectedStageIndex > 5)) return NextResponse.json({ error: "Étape de culture invalide." }, { status: 400 });
-  const options: { handIndex?: number; reserveIndex?: number; expectedStageIndex?: number; workChoice?: KqCultureWorkChoice; dryingMethod?: KqDryingMethod } = {
+  if ("expectedZoneId" in body && (typeof body.expectedZoneId !== "string"
+    || !body.expectedZoneId.trim() || body.expectedZoneId.length > 80)) {
+    return NextResponse.json({ error: "Zone de culture invalide." }, { status: 400 });
+  }
+  const options: { handIndex?: number; reserveIndex?: number; expectedStageIndex?: number; expectedZoneId?: string; workChoice?: KqCultureWorkChoice; dryingMethod?: KqDryingMethod } = {
     ...(action === "heritage-swap" ? { handIndex: Number(body.handIndex), reserveIndex: Number(body.reserveIndex) } : {}),
     ...(typeof body.expectedStageIndex === "number" ? { expectedStageIndex: body.expectedStageIndex } : {}),
+    ...(typeof body.expectedZoneId === "string" ? { expectedZoneId: body.expectedZoneId } : {}),
     ...(isKqDryingMethod(body.dryingMethod) ? { dryingMethod: body.dryingMethod } : {}),
     ...(body.workChoice !== undefined ? { workChoice: body.workChoice as KqCultureWorkChoice } : {}),
   };

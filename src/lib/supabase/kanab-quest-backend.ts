@@ -1,3 +1,4 @@
+import { applyKqBedFlowerProfile } from "@/lib/kq-bed-flower-profile";
 import { isKqDryingMethod, type KqDryingMethod } from "../kq-drying-method";
 import "server-only";
 import { readKqDryerJournals } from "./kq-drying-live-backend";
@@ -2756,7 +2757,7 @@ export async function applyKqPlayerRunAction(
   ownerId: string,
   runId: string,
   action: KqRunAction,
-  options?: { handIndex?: number; reserveIndex?: number; expectedStageIndex?: number; workChoice?: KqCultureWorkChoice; dryingMethod?: KqDryingMethod },
+  options?: { handIndex?: number; reserveIndex?: number; expectedStageIndex?: number; expectedZoneId?: string; workChoice?: KqCultureWorkChoice; dryingMethod?: KqDryingMethod },
 ) {
   if (!/^[0-9a-f-]{36}$/i.test(ownerId)) throw new Error("Compte Kanab Quest invalide.");
   if (!/^[0-9a-f-]{36}$/i.test(runId)) throw new Error("Culture invalide.");
@@ -2767,12 +2768,18 @@ export async function applyKqPlayerRunAction(
   await settleKqStaffIfAvailable(ownerId);
   await settleKqIncidents(ownerId, clock);
   const supabase = createSupabaseServiceClient();
-  const runResult = await supabase.from("kq_runs").select("state,status,updated_at")
+  const runResult = await supabase.from("kq_runs").select("state,status,updated_at,warehouse_zone_id")
     .eq("id", runId).eq("user_id", ownerId).maybeSingle();
   if (runResult.error) throw new Error(`[supabase:kq_runs] ${runResult.error.message}`);
   if (!runResult.data) throw new Error("Culture active introuvable.");
   const state = parseKqGameSave(encodeKqSave(runResult.data.state));
   if (!state) throw new Error("État de culture invalide.");
+  // Modern campaigns are independent zone runs. Compare with the saved zone,
+  // not whichever panel the player opened last. Shared legacy runs omit it.
+  if (options?.expectedZoneId !== undefined && (state.campaign ||
+    runResult.data.warehouse_zone_id !== options.expectedZoneId || state.warehouse?.zoneId !== options.expectedZoneId)) {
+    throw new Error("Cette culture ne correspond plus à la zone ouverte. Rouvre la zone avant de confirmer.");
+  }
   // If the request succeeded but the reply was lost, report the existing
   // schedule. A conflicting choice is still rejected, never applied twice.
   if (options?.dryingMethod && state.stageIndex === 5 && state.phase === "prepare"
@@ -2817,7 +2824,13 @@ export async function applyKqPlayerRunAction(
     && !state.campaign && state.cultureCycle?.dryingAir
     ? (await readKqDryerJournals(ownerId,[runId])).get(runId)?.projectedExposure
     : undefined;
-  const nextState = recordKqCultureCycleAction(state, applyKqRunAction(assessed, action, { ...options, warehouseSecurity,dryingExposure }), action, now);
+  let nextState = recordKqCultureCycleAction(state, applyKqRunAction(assessed, action, { ...options, warehouseSecurity,dryingExposure }), action, now);
+  if (action === "resolve" && state.phase === "rolled" && state.stageIndex === 4 && state.rulesVersion === 3 &&
+      state.cultureCycle && state.warehouse?.zoneId && !state.campaign && nextState.phase === "resolved" && !nextState.cultureDead) {
+    const soil = await supabase.rpc("rpc_kq_bed_flower_bonus", { p_user_id: ownerId, p_run_id: runId });
+    if (soil.error) throw new Error(`[supabase:kq-bed-flower-bonus] ${soil.error.message}`);
+    nextState = applyKqBedFlowerProfile(nextState, soil.data);
+  }
   if (action === "resolve" && nextState.incidentSimulation) {
     const zone = state.warehouse?.zoneId;
     const before = zone ? state.warehousePreparations?.[zone]?.assessedNutritionAt : undefined;

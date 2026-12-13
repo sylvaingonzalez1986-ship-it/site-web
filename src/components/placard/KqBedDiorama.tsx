@@ -99,10 +99,11 @@ export function KqBedMinerals({mix}:{mix?:KqBedDosage}) {
   })}</g>;
 }
 
-export const KqBedLitter=memo(function KqBedLitter({id,cover,faded}:{id:string;cover:KqMulchCode;faded:boolean}){
+export const KqBedLitter=memo(function KqBedLitter({id,cover,faded,decomposed}:{id:string;cover:KqMulchCode;faded:boolean;decomposed?:number}){
+  const intact=decomposed===undefined?1:Math.min(1,Math.max(0,1-decomposed/100));
   const straw=cover==="straw",chip=cover==="chips",residue=cover==="residues";
   const shape=straw?"M-50 0L45-1L53 3L-51 3ZM-30-10L29 10L32 14L-32-7ZM-26 8L32-10L33-7L-26 11Z":chip?"M-31-10L6-12L32-5L18 10L-17 13L-36 4Z":"M-33 0Q-25-10-17-11L-12-17L-8-14Q10-24 34-1L20 7L13 6L10 11Q-16 20-33 0Z";
-  return <g data-live-mulch={cover} clipPath={`url(#${id}cover)`} opacity={faded?.6:1}>
+  return <g data-live-mulch={cover} data-mulch-decomposed={decomposed} clipPath={`url(#${id}cover)`} opacity={faded?.6:1}>
     <defs>
       <g id={id+"litter"}>
         <path d={shape} fill="#26160c" transform="translate(2 5)" opacity=".72"/>
@@ -114,8 +115,8 @@ export const KqBedLitter=memo(function KqBedLitter({id,cover,faded}:{id:string;c
         <rect width="17" height="9" fill="#85542f"/><path d="M0 0H17M0 4H17M4 0V4M13 4V9" stroke="#d4ab71" strokeWidth="3"/>
       </pattern>
     </defs>
-    <path d="M85 121H920V260H85Z" fill={cover==="jute"?`url(#${id}weave)`:"#4b3323"}/>
-    {cover!=="jute"&&litter.map(({x,y,scale,angle,color},i)=><use key={i} href={`#${id}litter`} color={covers[cover][color]}
+    <path d="M85 121H920V260H85Z" fill={cover==="jute"?`url(#${id}weave)`:"#4b3323"} opacity={cover==="jute"?1:intact}/>
+    {cover!=="jute"&&litter.map(({x,y,scale,angle,color},i)=>((i*73)%117)/117<intact&&<use key={i} data-mulch-fragment="" href={`#${id}litter`} color={covers[cover][color]}
       transform={`translate(${x|0} ${y|0}) scale(${(scale*(straw?1.56:1.35)).toFixed(2)} ${(scale*(residue?.56:.97)).toFixed(2)}) rotate(${angle})`}/>)}
     <path d="M85 121H920V260H85Z" fill={`url(#${id}dust)`}/>
   </g>;

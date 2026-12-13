@@ -1,5 +1,6 @@
 "use client";
 
+import { formatKqHarvestOrigin } from "@/lib/kq-harvest-origin";
 import { useId, useState } from "react";
 import { ArrowRight, CalendarDays, Check, Clock3, Hand, Hourglass, PackageOpen, Scissors, Sprout, Store, PanelsTopLeft } from "lucide-react";
 import { getKqStaffCapacity, getKqStaffLevel } from "@/lib/kanab-quest-staff";
@@ -87,6 +88,7 @@ export function KqStaffProductionFlow({ snapshot, disabled, employeeId, onEmploy
         const skill = selected === "culture" ? "culture" : selected === "ready" ? "sales" : "processing";
         return <article key={lot.id} className={styles.lot} data-production-lot={lot.id}>
           <div className={styles.lotHeading}><h4>Lot {lot.id.split("-").at(-1)}</h4><strong>{lot.stage === "culture" ? `${n(lot.potentialGrams)} g réservés` : `${n(lot.grams)} g ${lot.stage === "ready" && lot.route === "dry-sift" ? "de hash" : "de fleurs"}`}</strong></div>
+          {lot.origin && <p className={styles.note}>Zone d’origine : {formatKqHarvestOrigin(lot.origin)}</p>}
           {lot.stage === "culture" ? <KqProgressMeter label={`Gestes de culture · ${lot.cultureStage} / 3 jalons terminés`} value={lot.cultureHours} max={3 * (production!.facility?.areaM2 ?? 0)} valueLabel={`${n(lot.cultureHours)} / ${n(3 * (production!.facility?.areaM2 ?? 0))} h confirmées`} />
             : lot.stage === "drying" ? <KqProgressMeter label="Séchage passif" value={Math.max(0, Math.min(dryingDuration, kqGameElapsedMs(dryingStarted, now, cutover)))} max={dryingDuration} valueLabel={waiting ? `Prête le ${date(new Date(readyAt).toISOString())}` : "Échéance atteinte · actualisation nécessaire"} />
               : lot.stage === "trim" || lot.stage === "processing" ? <KqProgressMeter label={lot.stage === "trim" ? "Fleurs trimées" : "Fleurs tamisées"} value={(lot.stage === "trim" ? lot.grams : lot.equivalentGrams) - lot.remainingWork} max={lot.stage === "trim" ? lot.grams : lot.equivalentGrams}

@@ -1,3 +1,4 @@
+import { formatKqHarvestOrigin } from "@/lib/kq-harvest-origin";
 import { ArrowRight, CircleAlert, PackageCheck } from "lucide-react";
 import styles from "./KqDryingBalance.module.css";
 import { getKqStorageContainer } from "@/lib/kanab-quest-storage";
@@ -17,6 +18,7 @@ export function KqDryingBalance({ lot, now, freeUnits, storage, locked, selected
       data-drying-selected={selected || undefined} tabIndex={selected ? -1 : undefined}>
     <div><strong>{lot.varietyName}{!capacity && ` · ${balance.quantity}`}</strong>
       <small>{selected && "Lot sélectionné · "}{lot.source === "campaign" && "Campagne · "}{balance.label}</small>
+      {lot.origin && <small>Zone d’origine : {formatKqHarvestOrigin(lot.origin)}</small>}
     </div>
     {capacity && <div className={styles.capacity} aria-label="Lot et place au Stockage">
       <dl>

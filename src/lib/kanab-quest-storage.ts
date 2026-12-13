@@ -1,3 +1,4 @@
+import type { KqHarvestOrigin } from "./kq-harvest-origin";
 import { kqGameDeadlineMs, kqGameElapsedMs } from "./kanab-quest-game-clock";
 import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
 import { createKqCareState, getKqCannabinoidReport, type KqCareState } from "./kanab-quest-care";
@@ -242,6 +243,7 @@ export type KqStoragePostHarvest = KqPostHarvestProfile & {
   curingBonusWeightedMs: number;
 };
 export type KqStorageLot = {
+  origin?: KqHarvestOrigin;
   dryingTransfer?: { flowerId: string; units: number; transferredAt: string };
   version: 1; flowerId: string; harvestedAt: string; curingStartedAt: string; readyAt: string;
   lastSettledAt: string; methodCode: KqStorageMethodCode; baseline: KqStorageBaseline;

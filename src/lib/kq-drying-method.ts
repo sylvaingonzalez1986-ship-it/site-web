@@ -43,3 +43,8 @@ export function getKqInstalledDryingMethods(state: { postHarvestLayout?: number;
 export function applyKqDryingAromaLoss(index: number, method?: KqFrozenDryingMethod): number {
   return method ? Math.max(35, index - method.aromaLoss) : index;
 }
+
+/** Mirrors the solo branch of kq_drying_transfer_ready_at. */
+export function kqSoloDryingTransferReadyAt(cycle?: { dryingReadyAt?: string; dryingClimate?: { version: number } }) {
+  return [2, 3, 4, 5].includes(cycle?.dryingClimate?.version ?? 0) ? cycle?.dryingReadyAt : undefined;
+}

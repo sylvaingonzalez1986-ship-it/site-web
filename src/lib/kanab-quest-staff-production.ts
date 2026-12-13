@@ -1,3 +1,4 @@
+import { readKqHarvestOrigin } from "./kq-harvest-origin";
 import { getKqDryerHeatCoveragePermille } from "./kq-dryer-heat";
 import { getKqDryerAppliances } from "./kq-dryer-appliances";
 import { KQ_DRYING_ROOM_HEIGHT_M, isKqDryingClimateBatch, projectKqDryingClimate } from "./kanab-quest-drying-climate";
@@ -125,6 +126,10 @@ export function isKqStaffProductionState(value: unknown): value is KqStaffProduc
         (!isKqDryingClimateBatch(lot.dryingClimate) || !date(lot.dryingStartedAt)))
       || lot.equipmentQualityBonus !== undefined && !finite(lot.equipmentQualityBonus, 100)
       || !["potentialGrams", "grams", "equivalentGrams", "quality", "remainingWork", "cultureHours", "cultureLevelHours", "trimQualityGrams", "processingEfficiencyGrams", "processingQualityGrams", "saleExactCents", "saleRoundedCents"].every(key => finite(lot[key]))) return false;
+    if (lot.origin !== undefined) {
+      const origin=readKqHarvestOrigin(lot.origin);
+      if (!origin || origin.source!=="staff" || (lot.origin as {soil?:unknown}).soil!==undefined) return false;
+    }
     ids.add(lot.id);
   }
   const lotJobs = new Set<string>();
@@ -272,6 +277,7 @@ export function advanceKqStaffProduction(state: KqStaffState, raw: KqStaffRawSna
         && drying + facility.harvestGrams <= facility.dryingCapacityGrams + EPS && canPay(facility.cycleCostCents)) {
         selected = { id: nextId("lot"), route: production!.settings.route, createdAt: stamp(time), stage: "culture", cultureStage: 0,
           readyAt: stamp(time), potentialGrams: facility.harvestGrams, grams: 0, equivalentGrams: 0, quality: 0,
+          origin: readKqHarvestOrigin({source:"staff",zoneId:facility.zoneId,zoneName:facility.name,areaM2:facility.areaM2}),
           equipmentQualityBonus: facility.qualityBonus ?? 0,
           remainingWork: facility.areaM2, cultureHours: 0, cultureLevelHours: 0, trimQualityGrams: 0,
           processingEfficiencyGrams: 0, processingQualityGrams: 0, processingPaid: false, saleExactCents: 0, saleRoundedCents: 0 };

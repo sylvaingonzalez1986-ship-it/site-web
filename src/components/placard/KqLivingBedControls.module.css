@@ -323,3 +323,27 @@
     max-height:clamp(92px,calc(100dvh - 272px),190px);
   }
 }
+
+.aquariumInspection {
+ margin: .5rem;
+ padding: .65rem;
+ color: #fff5da;
+ background: #193b30;
+ border: 1px solid #bc9a5c;
+ border-radius: .4rem;
+}
+.aquariumInspection > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .375rem; }
+.aquariumInspection button { min-height: 44px; padding: 0 .65rem; color: inherit; background: #234b3e; border: 1px solid #bc9a5c; border-radius: .35rem; }
+.aquariumInspection p { margin: .4rem 0 0; }
+.aquariumArt [data-worm-id]:focus-visible circle { stroke-opacity: 1; }
+.aquariumArt [data-arthropod-id]:focus-visible circle { stroke-opacity: 1; }
+.aquariumAnimalSelect {
+ min-block-size: 44px;
+ max-inline-size: 100%;
+ padding: .35rem .65rem;
+ color: #fff5da;
+ background: #193b30;
+ border: 1px solid #bc9a5c;
+ border-radius: .35rem;
+ font: inherit;
+}

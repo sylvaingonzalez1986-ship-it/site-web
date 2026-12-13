@@ -1,3 +1,4 @@
+import type { KqHarvestOrigin } from "./kq-harvest-origin";
 import type { KqDryingClimateBatch } from "./kanab-quest-drying-climate";
 import type { KqStaffTrait } from "./kanab-quest-staff-types";
 import type { KqWarehouseCondition } from "./kanab-quest-warehouse-condition";
@@ -28,6 +29,8 @@ export type KqProductionFacilityQuote = KqProductionFacility & { available: bool
 /** Commercial material only: there is deliberately no flowerId or competition reference. */
 export type KqProductionLot = {
   id: string; route: KqProductionRoute; createdAt: string; stage: "culture" | "drying" | "trim" | "processing" | "ready";
+  /** Frozen at planting. Legacy material carries no inferred source. */
+  origin?: KqHarvestOrigin;
   cultureStage: number; readyAt: string; potentialGrams: number; grams: number; equivalentGrams: number;
   quality: number; remainingWork: number; cultureHours: number; cultureLevelHours: number;
   /** Frozen at launch; absent on historical lots, which retain their old quality. */

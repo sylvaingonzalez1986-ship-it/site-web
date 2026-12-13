@@ -1,7 +1,7 @@
 "use client";
 
 import { projectKqDryerAir, type KqDryerAirSnapshot } from "@/lib/kq-dryer-airflow";
-import { getKqInstalledDryingMethods, KQ_DRYING_METHODS, type KqDryingMethod } from "@/lib/kq-drying-method";
+import { getKqInstalledDryingMethods, KQ_DRYING_METHODS, kqSoloDryingTransferReadyAt, type KqDryingMethod } from "@/lib/kq-drying-method";
 import { KqFlowerTcgCard as FlowerTcgCard, KqGameDie as GameDie, KqSupportCardView as SupportCard, KqCardArtwork as CardArtwork, KQ_FLOWER_STAT_LABELS as FLOWER_STAT_LABELS, KQ_SUPPORT_CATEGORY_LABELS as CATEGORY_LABELS } from "./KqGameCards";
 import { KqCardEffectGuide as CardEffectGuide, KqCardRoleLegend } from "./KqCardEffectGuide";
 import { KQ_SITUATION_TAG_LABELS, KQ_CARD_RARITY_LABELS, getKqCardRarityLabel } from "@/lib/kanab-quest-card-guide";
@@ -50,6 +50,7 @@ import { WarehouseRunSupplies } from "./KqWarehouseSupplies";
 import { KqCultureCarousel, type KqCulturePanelId } from "./KqCultureCarousel";
 import { KqCultureContract } from "./KqCultureContract";
 import { KqHarvestMoment } from "./KqHarvestMoment";
+import { KqBedFlowerContribution } from "./KqBedFlowerContribution";
 import { getKqHarvestMoment } from "@/lib/kanab-quest-harvest-moment";
 import { getKqHarvestRestart } from "@/lib/kq-harvest-restart";
 import { KqProgressMeter } from "./KqVisuals";
@@ -1632,7 +1633,10 @@ function KqGameSession({
     setRemoteAction("game");
     try {
       const result = await applyKqRemoteAction(remoteRunId, action, remoteRequest, {
-        expectedStageIndex: state.stageIndex, ...(dryingMethod ? { dryingMethod } : {}), ...(action === "roll" && cultureWorkEnabled ? { workChoice: cultureWork.choice } : {}),
+        expectedStageIndex: state.stageIndex,
+        ...(!state.campaign && isPlayerMode && state.warehouse?.version === 2 && state.warehouse.zoneId
+          ? { expectedZoneId: initialZoneId ?? state.warehouse.zoneId } : {}),
+        ...(dryingMethod ? { dryingMethod } : {}), ...(action === "roll" && cultureWorkEnabled ? { workChoice: cultureWork.choice } : {}),
       });
       if (!lifecycle.current.mounted || context !== cardContext.current) return null;
       setState(result.state);
@@ -3138,7 +3142,7 @@ function KqGameSession({
     const preservedCards = economy.preservedCodes.map((code) => KQ_CARDS.find((card) => card.code === code)).filter((card): card is KqSupportCard => Boolean(card));
     const harvestFlowerId = persistedFlowerId ?? initialFlowerId ?? undefined;
     const savedHarvest = officialFlowers.find(flower => flower.id === harvestFlowerId || (remoteRunId && flower.runId === remoteRunId));
-    const transferPending = isPlayerMode && !state.campaign && (state.cultureCycle?.dryingClimate?.version === 2 || state.cultureCycle?.dryingClimate?.version === 3 || state.cultureCycle?.dryingClimate?.version === 4)
+    const transferPending = isPlayerMode && !state.campaign && !!kqSoloDryingTransferReadyAt(state.cultureCycle)
       && (state.harvestGrams ?? 0) > 0 && !savedHarvest?.storage && !!onOpenDrying;
     const showCampaignLots = () => {
       if (cultureRecapPanel === "harvest") focusCampaignLots();
@@ -3635,6 +3639,7 @@ function KqGameSession({
           {cultureWork.playerRemainingHours !== undefined && <KqProgressMeter label="Travail disponible aujourd’hui"
             value={cultureWork.playerRemainingHours} max={KQ_PLAYER_DAILY_HOURS}
             valueLabel={`${cultureWork.playerRemainingHours.toLocaleString("fr-FR")} h restantes`} tone="teal" />}
+          {cycleHarvestReady && !state.campaign && <KqBedFlowerContribution profile={state.livingBedFlowerProfile} />}
           {manualDryingChoice && dryingOfferError && <p role="status">Le matériel du Séchoir n’a pas pu être vérifié.{" "}
             <button type="button" className={styles.primaryButton} onClick={() => setDryingRefresh(value => value + 1)}>Actualiser</button></p>}
           {manualDryingChoice && !dryingOfferError && !dryingMethods && <p role="status">Vérification des supports du Séchoir…</p>}

@@ -23,6 +23,17 @@ describe("server storage API", () => {
     expect(result.catalog).toHaveLength(5);
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("rpc_kq_warehouse_storage_state", { p_user_id: user });
   });
+  it("returns a verified origin on the stored lot without spreading the attached soil profile across sources", async () => {
+    const data=stored(), soil={zoneId:"est",area:1,slots:8,favorable:8,active:8,terpenes:6,cannabinoids:4};
+    const origin={source:"manual" as const,zoneId:"est",zoneName:"Bac Est",areaM2:1,soil};
+    data.lots[0].state.origin=origin;
+    mocks.rpc.mockResolvedValue({data:{...data,dryingTransfers:[
+      {flowerId:flower,varietyName:"Campagne",units:1200,readyAt:now,origin:{source:"campaign",zoneId:"ouest",areaM2:2,soil}},
+    ]},error:null});
+    const result=await getKqStorageSnapshot(user);
+    expect(result.lots[0].origin).toEqual(origin);
+    expect(result.dryingTransfers?.[0].origin).toEqual({source:"campaign",zoneId:"ouest",areaM2:2});
+  });
   it("transfers only the authenticated player's selected flower", async () => {
     const receipt = { flowerId: flower, units: 600, transferredAt: now };
     mocks.rpc.mockResolvedValue({ data: receipt, error: null });

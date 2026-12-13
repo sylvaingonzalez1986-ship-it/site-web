@@ -62,6 +62,17 @@ describe("POST /api/arena/placard/runs/[runId]/actions", () => {
     expect(applyKqPlayerRunAction).not.toHaveBeenCalled();
   });
 
+  it("binds a modern drying booking to the inspected zone, not a zone from a previous view",async()=>{
+    const options={expectedStageIndex:4,expectedZoneId:"zone-est",dryingMethod:"net-dry-trim"};
+    const res=await POST(request({action:"advance",...options}),context);
+    expect(res.status).toBe(200);
+    expect(applyKqPlayerRunAction).toHaveBeenCalledExactlyOnceWith(customerId,runId,"advance",options);
+  });
+  it.each([null,2,[],{}," ","x".repeat(81)])("rejects malformed zone %j",async expectedZoneId=>{
+    const res=await POST(request({action:"advance",expectedZoneId}),context);
+    expect(res.status).toBe(400);
+    expect(applyKqPlayerRunAction).not.toHaveBeenCalled();
+  });
   it.each([0, 1, 2, 3, 4, 5])("forwards numeric stage %s using the session owner without client-authored work allocation", async expectedStageIndex => {
     const response = await POST(request({ action: "roll", expectedStageIndex, userId: "forged-owner", runId: "forged-run", p_next_state: { phase: "complete" } }), context);
     expect(response.status).toBe(200);

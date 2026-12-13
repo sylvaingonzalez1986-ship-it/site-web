@@ -70,6 +70,29 @@ describe("commercial production facility and isolation", () => {
     expect(raw.state.production!.stats.workedHours).toBe(1);
     expect(online.state.production).toEqual(raw.state.production);
   });
+  it("retains the launched zone through drying and reload without adding a flower or soil score",()=>{
+    const raw=fixture();
+    shift(raw,0,1,"culture");shift(raw,48,1,"culture");shift(raw,96,1,"culture");
+    advance(raw,1);
+    const born=raw.state.production!.lots[0].origin;
+    expect(born).toMatchObject({source:"staff",zoneId:"starter",areaM2:1});
+    const old=structuredClone(raw);
+    delete old.state.production!.lots[0].origin;
+    const fromSave=JSON.parse(JSON.stringify(raw)) as typeof raw;
+    const layout=fromSave.context.productionFacility!.warehouseState;
+    if(isKqWarehouseState(layout))layout.zones[0].name="Nouveau nom dans l’entrepôt";
+    advance(fromSave,97);advance(old,97);
+    const lot=fromSave.state.production!.lots[0],previous=old.state.production!.lots[0];
+    expect(lot).toMatchObject({stage:"drying",origin:born});
+    expect(lot.origin?.zoneName).not.toBe("Nouveau nom dans l’entrepôt");
+    expect(lot.origin?.soil).toBeUndefined();
+    expect(lot).not.toHaveProperty("flowerId");
+    expect(previous).not.toHaveProperty("origin");
+    expect([lot.grams,lot.quality,fromSave.cashCents]).toEqual([previous.grams,previous.quality,old.cashCents]);
+    expect(isKqStaffProductionState(fromSave.state.production)).toBe(true);
+    lot.origin={source:"staff",zoneId:"starter",areaM2:0};
+    expect(isKqStaffProductionState(fromSave.state.production)).toBe(false);
+  });
   it("uses funded equipment, balance two options and actual wear for the next cycle quote", () => {
     const raw = fixture(), starter = createKqWarehouseStarter();
     const paid = getKqWarehouseQuote({ ...starter, zones: starter.zones.map(zone => ({ ...zone,

@@ -1,3 +1,4 @@
+import { formatKqHarvestOrigin } from "@/lib/kq-harvest-origin";
 import { Boxes, Filter, Scissors, Wind } from "lucide-react";
 import type { KqStaffPostHarvestLot } from "@/lib/kanab-quest-api";
 import { getKqStaffPostHarvestStatus } from "@/lib/kq-postharvest-balance";
@@ -23,6 +24,7 @@ export function KqStaffPostHarvest({ lots, now, storage = false }: {
           <div>
             <strong>{label}</strong>
             <p>{ref ? `Lot ${ref} · ` : ""}{product} · {quantity.format(lot.grams)}</p>
+            {lot.origin && <p>Zone d’origine : {formatKqHarvestOrigin(lot.origin)}</p>}
             {detail && <p>{remaining === null ? detail : `Encore ${formatKqCultureRealDelay(remaining)} · ${detail}`}</p>}
           </div>
         </li>;

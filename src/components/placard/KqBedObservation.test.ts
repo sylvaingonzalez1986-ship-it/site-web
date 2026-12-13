@@ -29,9 +29,86 @@ describe("Lecture de la coupe",()=>{
     expect(read(bare)).not.toContain("Air aux racines");
     expect(read({...bare,careDue:true})).not.toContain("introduire des vers");
   });
+  it("dessine uniquement les couches enregistrées, même sans ver visible",()=>{
+    const bed=observed({galleries:{top:8,mid:5,deep:0}});
+    bed.colonies!.worms={...colony,points:0,status:"absent"};
+    const svg=renderToStaticMarkup(createElement(KqBedAquarium,{bed,running:true}));
+    expect(svg).toContain('data-gallery-layer="top" data-gallery-depth="8"');
+    expect(svg).toContain('data-gallery-layer="mid" data-gallery-depth="5"');
+    expect(svg).not.toContain('data-gallery-layer="deep"');
+  });
+  it("montre moins de fragments quand le vrai bilan du paillage avance",()=>{
+    const fragments=(decomposedPercent:number,reactive=true)=> {
+      const bed=observed({});
+      bed.mulch={code:"leaves",active:true,since:"2026-01-01",until:"2026-01-10"};
+      bed.mulchNutrients={returned:{n:0,p:0,k:0},layer:{reactive,decomposedPercent,
+        released:{n:0,p:0,k:0},remaining:{n:1,p:1,k:1}}};
+      return (renderToStaticMarkup(createElement(KqBedAquarium,{bed,running:true})).match(/data-mulch-fragment/g)??[]).length;
+    };
+    expect(fragments(0)).toBe(117);
+    expect(fragments(50)).toBeLessThan(117);
+    expect(fragments(100)).toBe(0);
+    expect(fragments(100,false)).toBe(117);
+  });
   it("ne promet pas les bénéfices d’un paillage expiré",()=>{
     const label=read({...bare,mulch:{code:"straw",active:false,since:"2026-01-01",until:"2026-01-10"}});
     expect(label).toContain("Protection terminée");
     expect(label).not.toContain("Freine le plus");
   });
+});
+
+it("place les cloportes et collemboles dans la couche calculée et masque une colonie retirée",()=>{
+ const svg=(top:boolean,removed=false)=>{
+  const points=[3,0,0] as const, lower=[0,0,3] as const;
+  const bed=observed({pockets:{water:[72,58,50],worms:lower,
+   springtails:top?points:lower,woodlice:top?points:lower}});
+  bed.colonies!.springtails=colony;
+  bed.colonies!.woodlice=removed?{...colony,points:0,status:"absent"}:colony;
+  return renderToStaticMarkup(createElement(KqBedAquarium,{bed,running:true}));
+ };
+ expect(svg(true)).toContain('data-pocket-water="72,58,50"');
+ expect(svg(true)).toMatch(/data-live-woodlice[^>]*><g data-fauna-layer="0"/);
+ expect(svg(false)).toMatch(/data-live-woodlice[^>]*><g data-fauna-layer="2"/);
+ expect(svg(true,true)).not.toContain("data-live-woodlice");
+});
+
+it("rend les trois catégories de vers issues du relevé par couche",()=>{
+ const bed=observed({galleries:{top:8,mid:5,deep:3},pockets:{water:[72,63,60],worms:[3,3,3],
+  springtails:[0,0,0],woodlice:[0,0,0],wormLayers:{epigeic:[3,0,0],endogeic:[0,3,0],anecic:[0,0,3]}}});
+ bed.colonies!.wormGuilds={epigeic:true,endogeic:true,anecic:true};
+ const svg=renderToStaticMarkup(createElement(KqBedAquarium,{bed,running:true}));
+ expect(svg).toContain('data-worm-guild="epigeic" data-fauna-layer="0"');
+ expect(svg).toContain('data-worm-guild="endogeic" data-fauna-layer="1"');
+ expect(svg).toContain('data-worm-guild="anecic" data-fauna-layer="2"');
+});
+
+it("rend une cible distincte par individu vivant et ne redessine pas une colonie éteinte",()=>{
+ const bed=observed({wormLife:{
+  epigeic:{animals:[{id:7,age:3,health:68,layer:0,stage:"juvenile"}],births:5,deaths:6},
+  endogeic:{animals:[],births:0,deaths:2},
+ }});
+ const svg=renderToStaticMarkup(createElement(KqBedAquarium,{bed,running:true}));
+ expect(svg).toMatch(/role="button" tabindex="0" aria-label="Épigés, ver 7" aria-pressed="false" data-worm-id="7"/);
+ expect(svg).not.toContain('data-worm-guild="endogeic"');
+ expect(svg).not.toContain('data-live-cocoon');
+});
+
+it("rend les individus du relevé et non d’anciens points agrégés",()=>{
+ const bed=observed({arthropodLife:{
+  springtails:{animals:[{id:12,age:3,health:68,layer:1,stage:"juvenile",activity:"refuge"}],births:10,deaths:11},
+  woodlice:{animals:[],births:0,deaths:2},
+ }});
+ bed.colonies!.woodlice=colony;
+ const svg=renderToStaticMarkup(createElement(KqBedAquarium,{bed,running:true}));
+ expect(svg).toMatch(/data-fauna-layer="1"[^>]*data-arthropod-id="12" role="button" tabindex="0" aria-pressed="false" aria-label="Collembole nº 12"/);
+ expect(svg).not.toContain("data-live-woodlice");
+});
+
+it("dessine le réseau de mycélium seulement dans les couches colonisées",()=>{
+ const bed=observed({mycelium:[12,5,0]});
+ const svg=renderToStaticMarkup(createElement(KqBedAquarium,{bed,running:true}));
+ expect(svg).toContain('data-mycelium-layer="0" data-mycelium-colonized="12"');
+ expect(svg).toContain('data-mycelium-layer="1" data-mycelium-colonized="5"');
+ expect(svg).not.toContain('data-mycelium-layer="2"');
+ expect(renderToStaticMarkup(createElement(KqBedAquarium,{bed:observed({mycelium:[0,0,0]}),running:true}))).not.toContain('data-mycelium-layer');
 });

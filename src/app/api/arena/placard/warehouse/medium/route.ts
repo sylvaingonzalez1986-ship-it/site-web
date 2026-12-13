@@ -14,6 +14,11 @@ const feedback:Record<string,string>={
  kq_pot_retired:"Les pots en tissu ne sont plus en vente. Tes anciens pots restent en stock.",
  kq_bed_mix_invalid:"Vérifie les dosages par m² et laisse assez de terreau de base.",
  kq_bed_mix_quote_changed:"Le stock ou le tarif a changé. Calcule de nouveau le mélange.",
+ kq_bed_arthropod_reseed_water:"Réhydrate ce bac sans le saturer avant d’y réintroduire des habitants.",
+ kq_bed_arthropod_reseed_habitat:"Il faut un bac remis en état et un couvert adapté.",
+ kq_bed_arthropod_reseed_population:"Cette famille n’est pas déclarée éteinte. Actualise le bac.",
+ kq_bed_rest_unknown:"Ce bac n’a pas encore de relevé d’eau au repos.",
+ kq_bed_rest_wet:"Ce bac est déjà suffisamment humide.",
  kq_bed_already:"Ce bac contient déjà du sol vivant ; il n’utilise plus de pots.",
  kq_bed_unavailable:"Ce bac n’est pas accessible ou une culture est en cours.",
  kq_bed_plan_changed:"Libère le pot ou le mélange réservé, ou actualise l’état du bac avant de confirmer.",
@@ -75,7 +80,8 @@ async function requestMedium(request?:Request,refreshHabitat=false) {
  try{
   // The explicit habitat view uses the same offline catch-up as Irrigation.
   // Settle already-authorized water orders before interpreting dry intervals.
-  if(refreshHabitat)await getKqWarehouseCare(account);
+  const action=received?.command.action;
+  if(refreshHabitat||action==="bed-mulch"||action==="bed-mulch-remove"||action==="bed-water-rest"||action==="bed-arthropod-reseed")await getKqWarehouseCare(account);
   if(received?.command.action==="fill-olla"||received?.command.action==="repot")await settleKqCultureCycles(account);
   const {data,error}=await createSupabaseServiceClient().rpc("rpc_kq_medium",{p_user_id:account,p_request_key:received?.requestKey??null,p_command:received?.command??null});
   if(error){

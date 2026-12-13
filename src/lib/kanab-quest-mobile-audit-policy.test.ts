@@ -134,7 +134,7 @@ describe("Placard mobile audit policy", () => {
     expect(source).toContain("viewCoverage:");
     expect(playerShell).toContain('params.get("view")');
     expect(playerShell).toContain('params.get("catalog") === "equipment"');
-    expect(playerShell).toContain("data-placard-view={view}");
+    expect(playerShell).toContain('data-placard-view={warehouseView ? "workshop" : view}');
   });
 
   it("fails on core UX and payload budget regressions", () => {
