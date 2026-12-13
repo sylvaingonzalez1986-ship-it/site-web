@@ -12,7 +12,7 @@ import styles from "./KqTcoWorkbench.module.css";
 import mixStyles from "./KqLivingBedControls.module.css";
 import {KqContextCourse} from "./KqContextCourse";
 import {KQ_SUBSTRATE_COURSE,KQ_SUBSTRATE_SOURCES} from "@/lib/kq-substrate-course";
-import {KqBedAquarium} from "./KqBedAquarium";
+import {KqBedEcosystem} from "./KqBedEcosystem";
 import {KqBedLiveCutaway} from "./KqBedLiveCutaway";
 import {KqBedHabitatPanel} from "./KqBedHabitatPanel";
 import {KqBedMulchPanel} from "./KqBedMulchPanel";
@@ -544,7 +544,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
    <button type="button" className={board.control} disabled={unavailable||!!offer} onClick={()=>choose({action:"bed-remove",zoneId,expectedRevision:bed.revision},"Vider le bac ? Le sol, la couverture et les organismes de ce bac ne seront pas récupérés.","Bac vidé.")}>Vider le bac</button>{(offer?.command.action==="bed-remove"||!colonies&&offer?.command.action==="bed-fauna")&&confirmation}</details>}
    </div>
    <div className={mixStyles.aquariumEntry} data-bed-aquarium-entry>
-    <KqBedAquarium compact bed={bed} running={zone.running} stage={cultureStage} cycle={cultureCycle} serverNow={cultureServerNow}/>
+    <KqBedEcosystem key={zoneId} zoneId={zoneId} bed={bed} running={zone.running} stage={cultureStage} cycle={cultureCycle} serverNow={cultureServerNow} observationOwner={account.current??undefined} disabled={disabled||!!offer} onWater={onOpenWater} onHealth={onOpenHealth} onPanel={panel=>{setDashboard(panel);requestAnimationFrame(()=>document.getElementById(dashboardId+"-"+panel)?.scrollIntoView({block:"start"}));}}/>
    </div>
   </>}
   {!bed&&notice&&!mixQuote&&<p role="status">{notice}</p>}
