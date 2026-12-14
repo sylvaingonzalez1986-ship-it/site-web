@@ -454,3 +454,7 @@
 @media (prefers-reduced-motion:reduce) {
   .isoFrame .cropHotspot .isoLabel { transition:none; }
 }
+
+/* The visible device stays tappable even when its 44 px shortcut must move. */
+.equipmentBodyHit { position: absolute; z-index: 5; width: 23px; height: 30px; transform: translate(-50%,-50%); padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; }
+.equipmentBodyHit:focus-visible { outline: 2px dashed #20483a; outline-offset: -2px; border-radius: 5px; }

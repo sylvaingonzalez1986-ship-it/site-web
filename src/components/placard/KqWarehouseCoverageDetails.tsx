@@ -44,6 +44,8 @@ export function KqWarehouseCoverageDetails({ state, selection, air, stations, co
       {lamps.length ? <>
         <p><strong>{area} / {area} m² {zone.active && !meteredLight ? "couverts" : "équipés"}</strong> · {lamps.length} lampe{lamps.length > 1 ? "s" : ""} · {rows} rangée{rows > 1 ? "s" : ""}</p>
         <p>{device?.name}{zone.active ? "" : " · Zone en pause"}</p>
+        {device && <p>Puissance nominale : <strong>{number(device.watts * (singleLamp ? 1 : lamps.length))} W</strong>.</p>}
+        {!lightStatus && <p>Usure de la lampe non renseignée.</p>}
         {lamps.length > 1 && <label className={styles.field}>Lampe à examiner
           <select data-lighting-pick value={chosen ? selection.index : ""} onChange={event => onInspectLamp(zone.id, event.target.value === "" ? undefined : Number(event.target.value))}>
             <option value="">Toutes les lampes</option>
