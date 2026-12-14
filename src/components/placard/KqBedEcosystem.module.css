@@ -71,3 +71,31 @@
 .open{display:grid;position:relative;overflow:hidden;padding:0;width:100%;margin:0;text-align:left;background:#101b15}
 .open canvas{display:block;width:100%;height:auto;pointer-events:none}
 .open>span{position:absolute;bottom:.4rem;right:.4rem;padding:.3rem .6rem;background:#1b3029;color:#fff4d8;border:1px solid #918461;border-radius:.32rem;font-size:.95rem;pointer-events:none}
+
+/* Keep the subject at the centre clear. The follow command replaces the zoom
+   command instead of forcing the dossier into a second row of controls. */
+@media (orientation:landscape) and (max-height:480px) {
+ .note{max-width:min(25rem,calc(50vw - 1.6rem - env(safe-area-inset-left)));max-height:52dvh}
+ .dialog .noteActions button{padding-inline:.43rem}
+ .note[data-opposite]{justify-self:end}
+ .dossierTitle strong{font-size:1.04rem}
+ .longLabel{display:none}
+}
+
+.journal{pointer-events:auto;justify-self:start;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:.45rem;
+ width:min(100%,29rem);max-height:min(50dvh,26rem);padding:.5rem .65rem;overflow:hidden;
+ border:1px solid #887455;border-radius:.4rem;background:#1a2a22fa;color:#f6e8c7;box-shadow:0 2px 14px #0005}
+.journal h3{margin:0 0 .4rem;font:650 1.15rem Georgia,serif;color:#fff4d9}
+.journal ol{list-style:none;padding:0;margin:.35rem 0}
+.journal ol li{display:grid;grid-template-columns:6.4rem minmax(0,1fr);gap:.1rem .5rem;padding:.24rem 0;border-top:1px solid #88745555}
+.journal time,.journal small{font-size:.77rem;color:#e4d7b6}
+.journal p{margin:.25rem 0}
+.journalChanges{padding:.32rem .45rem;border-inline-start:2px solid #c8b47d;background:#233b30}
+.journalChanges ul{list-style:none;margin:.16rem 0;padding:0}
+@media (max-width:380px){.journal ol li{grid-template-columns:1fr}}
+@media (max-height:460px) and (orientation:landscape){
+ .journal{max-height:51dvh}
+ .journalContent[data-compared=true]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);align-items:start;gap:.45rem}
+ .journalContent[data-compared=true] ol{margin:0}
+ .journalContent[data-compared=true] ol li{grid-template-columns:1fr}
+}

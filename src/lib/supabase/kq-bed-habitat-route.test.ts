@@ -24,6 +24,16 @@ describe("remise à jour des relevés du bac",()=>{
    expect(deps.care.mock.invocationCallOrder[0]).toBeLessThan(deps.rpc.mock.invocationCallOrder[0]);
    expect(deps.rpc).toHaveBeenCalledWith("rpc_kq_medium",{p_user_id:"owner",p_request_key:null,p_command:null});
  });
+ it("sert le journal à deux lecteurs, sans régler la prochaine échéance de culture",async()=>{
+   const snapshot={cashCents:10000,livingSoil:{beds:{bac:{timeline:{events:[{kind:"sow",at:"2026-12-14T08:30:00Z"}]}}}}};
+   deps.rpc.mockResolvedValue({data:snapshot,error:null});
+   // Simulate an overdue calendar path that would write if it were called.
+   deps.care.mockImplementation(async()=>{throw new Error("Un rattrapage serait déclenché.");});
+   const results=await Promise.all([GET(new Request(url)),GET(new Request(url))]);
+   for(const r of results){expect(r.status).toBe(200);expect(await r.json()).toEqual(snapshot);}
+   expect(deps.care).not.toHaveBeenCalled();
+   expect(deps.rpc.mock.calls).toEqual(Array(2).fill(["rpc_kq_medium",{p_user_id:"owner",p_request_key:null,p_command:null}]));
+ });
  it("ne met pas à jour l’arrosage pour une lecture du magasin, ni pour un visiteur anonyme",async()=>{
    expect((await GET(new Request(url))).status).toBe(200);
    deps.session.mockResolvedValue(null);

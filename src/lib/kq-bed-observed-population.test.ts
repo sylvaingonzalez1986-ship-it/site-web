@@ -1,0 +1,30 @@
+import {describe,expect,it} from "vitest";
+import {describeKqMulchActivity,getKqBedPopulationSummary,getKqBedWormGroupCount} from "./kq-bed-observed-population";
+import type {KqBedColonies,KqBedHabitat} from "./kq-medium-recipes";
+
+const colony={points:4,capacity:4,status:"steady"} as const;
+const population:KqBedColonies={worms:colony,springtails:colony,woodlice:colony,recycleSteady:false,fastCompost:false,canRelocate:false};
+const rest:KqBedHabitat={active:false,pressure:"none",dry:0,air:0,balanced:0,samples:0,restSamples:3,water:66,airIndex:73,structure:70,dryNow:false,airNow:false};
+
+describe("Bac vivant — les relevés priment sur les indices",()=>{
+ it("ne présente pas des indices résiduels comme des colonies vivantes",()=>{
+  expect(getKqBedPopulationSummary({...population,observation:{epigeic:"extinct",endogeic:"extinct",anecic:"extinct",springtails:"extinct",woodlice:"extinct"}},true)).toBe("Colonies éteintes");
+  expect(getKqBedPopulationSummary({...population,observation:{woodlice:"unknown"}},true)).toBe("Faune à observer");
+  expect(getKqBedPopulationSummary({...population,observation:{woodlice:"extinct",endogeic:"tracked"}},true)).toBe("Faune présente");
+ });
+ it("distingue la guilde installée des colonies éteintes et suit les anciens bacs",()=>{
+  const base={...population,wormGuilds:{epigeic:true,endogeic:true,anecic:true}};
+  const waiting={...base,observation:{epigeic:"extinct",endogeic:"introduced",anecic:"absent"} as const};
+  expect(getKqBedWormGroupCount(waiting)).toBe(1);
+  expect(getKqBedPopulationSummary(waiting,false)).toBe("Premier relevé en attente");
+  expect(getKqBedWormGroupCount(base)).toBe(3);
+  expect(getKqBedPopulationSummary(base,true)).toBe("En équilibre");
+ });
+ it("ne promet ni arrêt du paillage sans culture ni activité sans relevé",()=>{
+  expect(describeKqMulchActivity(rest,34)).toContain("continuer au repos");
+  expect(describeKqMulchActivity({...rest,dryNow:true},34)).toContain("Sol sec");
+  expect(describeKqMulchActivity({...rest,airNow:true},34)).toContain("ralentit");
+  expect(describeKqMulchActivity(undefined,0)).toContain("Pas de relevé");
+  expect(describeKqMulchActivity(undefined,100)).toBe("Décomposition terminée.");
+ });
+});

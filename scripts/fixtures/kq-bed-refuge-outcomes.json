@@ -1,0 +1,746 @@
+{
+  "afterWater": {
+    "active": false,
+    "air": 0,
+    "airIndex": 50,
+    "airNow": false,
+    "arthropodLife": {
+      "springtails": {
+        "animals": [
+          {
+            "activity": "litter",
+            "age": 9,
+            "health": 79,
+            "id": 1,
+            "layer": 1,
+            "stage": "adult"
+          },
+          {
+            "activity": "litter",
+            "age": 11,
+            "health": 75,
+            "id": 2,
+            "layer": 1,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 15,
+        "deaths": 0,
+        "serial": 2
+      },
+      "woodlice": {
+        "animals": [
+          {
+            "activity": "refuge",
+            "age": 17,
+            "health": 75,
+            "id": 1,
+            "layer": 1,
+            "stage": "adult"
+          },
+          {
+            "activity": "refuge",
+            "age": 19,
+            "health": 71,
+            "id": 2,
+            "layer": 2,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 23,
+        "deaths": 0,
+        "serial": 2
+      }
+    },
+    "balanced": 2,
+    "dry": 0,
+    "dryNow": false,
+    "galleries": {
+      "deep": 0,
+      "mid": 0,
+      "top": 0
+    },
+    "mycelium": [
+      8,
+      7,
+      0
+    ],
+    "pocketWater": 65,
+    "pockets": {
+      "springtails": [
+        0,
+        2,
+        0
+      ],
+      "water": [
+        81,
+        51,
+        63
+      ],
+      "woodlice": [
+        0,
+        1,
+        1
+      ],
+      "wormLayers": {
+        "anecic": [
+          0,
+          0,
+          2
+        ],
+        "endogeic": [
+          0,
+          2,
+          0
+        ],
+        "epigeic": [
+          2,
+          0,
+          0
+        ]
+      },
+      "worms": [
+        2,
+        2,
+        2
+      ]
+    },
+    "pressure": "none",
+    "restSamples": 1,
+    "restWaterMinutes": 30,
+    "restWateredAt": "2027-01-17T23:16:23.15+01:00",
+    "samples": 77,
+    "structure": 50,
+    "water": 65,
+    "waterExact": 65,
+    "wormAirBonus": null,
+    "wormLife": {
+      "anecic": {
+        "animals": [
+          {
+            "age": 25,
+            "health": 83,
+            "id": 1,
+            "layer": 2,
+            "stage": "adult"
+          },
+          {
+            "age": 30,
+            "health": 78,
+            "id": 2,
+            "layer": 2,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 31,
+        "deaths": 0,
+        "serial": 2
+      },
+      "endogeic": {
+        "animals": [
+          {
+            "age": 21,
+            "health": 83,
+            "id": 1,
+            "layer": 1,
+            "stage": "adult"
+          },
+          {
+            "age": 26,
+            "health": 78,
+            "id": 2,
+            "layer": 1,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 27,
+        "deaths": 0,
+        "serial": 2
+      },
+      "epigeic": {
+        "animals": [
+          {
+            "age": 17,
+            "health": 75,
+            "id": 1,
+            "layer": 0,
+            "stage": "adult"
+          },
+          {
+            "age": 22,
+            "health": 70,
+            "id": 2,
+            "layer": 0,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 23,
+        "deaths": 0,
+        "serial": 2
+      }
+    }
+  },
+  "bottomWet": {
+    "active": false,
+    "air": 0,
+    "airIndex": 50,
+    "airNow": false,
+    "arthropodLife": {
+      "springtails": {
+        "animals": [
+          {
+            "activity": "litter",
+            "age": 9,
+            "health": 79,
+            "id": 1,
+            "layer": 1,
+            "stage": "adult"
+          },
+          {
+            "activity": "litter",
+            "age": 11,
+            "health": 75,
+            "id": 2,
+            "layer": 1,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 15,
+        "deaths": 0,
+        "serial": 2
+      },
+      "woodlice": {
+        "animals": [
+          {
+            "activity": "refuge",
+            "age": 17,
+            "health": 75,
+            "id": 1,
+            "layer": 1,
+            "stage": "adult"
+          },
+          {
+            "activity": "refuge",
+            "age": 19,
+            "health": 71,
+            "id": 2,
+            "layer": 2,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 23,
+        "deaths": 0,
+        "serial": 2
+      }
+    },
+    "balanced": 2,
+    "dry": 0,
+    "dryNow": true,
+    "galleries": {
+      "deep": 0,
+      "mid": 0,
+      "top": 0
+    },
+    "mycelium": [
+      8,
+      7,
+      0
+    ],
+    "pocketWater": 41,
+    "pockets": {
+      "springtails": [
+        0,
+        2,
+        0
+      ],
+      "water": [
+        12,
+        45,
+        66
+      ],
+      "woodlice": [
+        0,
+        1,
+        1
+      ],
+      "wormLayers": {
+        "anecic": [
+          0,
+          0,
+          2
+        ],
+        "endogeic": [
+          0,
+          2,
+          0
+        ],
+        "epigeic": [
+          2,
+          0,
+          0
+        ]
+      },
+      "worms": [
+        2,
+        2,
+        2
+      ]
+    },
+    "pressure": "dry",
+    "restSamples": 1,
+    "restWaterMinutes": 30,
+    "restWateredAt": "2027-01-17T21:16:23.15+01:00",
+    "samples": 77,
+    "structure": 50,
+    "water": 41,
+    "waterExact": 41,
+    "wormAirBonus": null,
+    "wormLife": {
+      "anecic": {
+        "animals": [
+          {
+            "age": 25,
+            "health": 83,
+            "id": 1,
+            "layer": 2,
+            "stage": "adult"
+          },
+          {
+            "age": 30,
+            "health": 78,
+            "id": 2,
+            "layer": 2,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 31,
+        "deaths": 0,
+        "serial": 2
+      },
+      "endogeic": {
+        "animals": [
+          {
+            "age": 21,
+            "health": 83,
+            "id": 1,
+            "layer": 1,
+            "stage": "adult"
+          },
+          {
+            "age": 26,
+            "health": 78,
+            "id": 2,
+            "layer": 1,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 27,
+        "deaths": 0,
+        "serial": 2
+      },
+      "epigeic": {
+        "animals": [
+          {
+            "age": 17,
+            "health": 75,
+            "id": 1,
+            "layer": 0,
+            "stage": "adult"
+          },
+          {
+            "age": 22,
+            "health": 70,
+            "id": 2,
+            "layer": 0,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 23,
+        "deaths": 0,
+        "serial": 2
+      }
+    }
+  },
+  "nextSample": {
+    "active": false,
+    "air": 0,
+    "airIndex": 50,
+    "airNow": false,
+    "arthropodLife": {
+      "springtails": {
+        "animals": [
+          {
+            "activity": "litter",
+            "age": 10,
+            "health": 82,
+            "id": 1,
+            "layer": 1,
+            "stage": "adult"
+          },
+          {
+            "activity": "litter",
+            "age": 12,
+            "health": 78,
+            "id": 2,
+            "layer": 1,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 14,
+        "deaths": 0,
+        "serial": 2
+      },
+      "woodlice": {
+        "animals": [
+          {
+            "activity": "fragment",
+            "age": 18,
+            "health": 78,
+            "id": 1,
+            "layer": 0,
+            "stage": "adult"
+          },
+          {
+            "activity": "refuge",
+            "age": 20,
+            "health": 70,
+            "id": 2,
+            "layer": 1,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 22,
+        "deaths": 0,
+        "serial": 2
+      }
+    },
+    "balanced": 2,
+    "dry": 0,
+    "dryNow": false,
+    "galleries": {
+      "deep": 0,
+      "mid": 2,
+      "top": 3
+    },
+    "mycelium": [
+      11,
+      9,
+      0
+    ],
+    "pocketWater": 64,
+    "pockets": {
+      "springtails": [
+        0,
+        2,
+        0
+      ],
+      "water": [
+        75,
+        57,
+        60
+      ],
+      "woodlice": [
+        1,
+        1,
+        0
+      ],
+      "wormLayers": {
+        "anecic": [
+          0,
+          0,
+          2
+        ],
+        "endogeic": [
+          0,
+          2,
+          0
+        ],
+        "epigeic": [
+          2,
+          0,
+          0
+        ]
+      },
+      "worms": [
+        2,
+        2,
+        2
+      ]
+    },
+    "pressure": "none",
+    "restSamples": 2,
+    "restWaterMinutes": 30,
+    "restWateredAt": "2027-01-17T23:16:23.15+01:00",
+    "samples": 77,
+    "structure": 50,
+    "water": 64,
+    "waterExact": 64,
+    "wormAirBonus": null,
+    "wormLife": {
+      "anecic": {
+        "animals": [
+          {
+            "age": 26,
+            "health": 86,
+            "id": 1,
+            "layer": 2,
+            "stage": "adult"
+          },
+          {
+            "age": 31,
+            "health": 81,
+            "id": 2,
+            "layer": 2,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 30,
+        "deaths": 0,
+        "serial": 2
+      },
+      "endogeic": {
+        "animals": [
+          {
+            "age": 22,
+            "health": 86,
+            "id": 1,
+            "layer": 1,
+            "stage": "adult"
+          },
+          {
+            "age": 27,
+            "health": 81,
+            "id": 2,
+            "layer": 1,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 26,
+        "deaths": 0,
+        "serial": 2
+      },
+      "epigeic": {
+        "animals": [
+          {
+            "age": 18,
+            "health": 78,
+            "id": 1,
+            "layer": 0,
+            "stage": "adult"
+          },
+          {
+            "age": 23,
+            "health": 73,
+            "id": 2,
+            "layer": 0,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 22,
+        "deaths": 0,
+        "serial": 2
+      }
+    }
+  },
+  "topWet": {
+    "active": false,
+    "air": 0,
+    "airIndex": 50,
+    "airNow": false,
+    "arthropodLife": {
+      "springtails": {
+        "animals": [
+          {
+            "activity": "litter",
+            "age": 9,
+            "health": 79,
+            "id": 1,
+            "layer": 0,
+            "stage": "adult"
+          },
+          {
+            "activity": "litter",
+            "age": 11,
+            "health": 75,
+            "id": 2,
+            "layer": 0,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 15,
+        "deaths": 0,
+        "serial": 2
+      },
+      "woodlice": {
+        "animals": [
+          {
+            "activity": "fragment",
+            "age": 17,
+            "health": 79,
+            "id": 1,
+            "layer": 0,
+            "stage": "adult"
+          },
+          {
+            "activity": "fragment",
+            "age": 19,
+            "health": 75,
+            "id": 2,
+            "layer": 0,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 23,
+        "deaths": 0,
+        "serial": 2
+      }
+    },
+    "balanced": 2,
+    "dry": 0,
+    "dryNow": true,
+    "galleries": {
+      "deep": 0,
+      "mid": 0,
+      "top": 0
+    },
+    "mycelium": [
+      12,
+      7,
+      0
+    ],
+    "pocketWater": 41,
+    "pockets": {
+      "springtails": [
+        2,
+        0,
+        0
+      ],
+      "water": [
+        63,
+        45,
+        15
+      ],
+      "woodlice": [
+        2,
+        0,
+        0
+      ],
+      "wormLayers": {
+        "anecic": [
+          0,
+          0,
+          2
+        ],
+        "endogeic": [
+          0,
+          2,
+          0
+        ],
+        "epigeic": [
+          2,
+          0,
+          0
+        ]
+      },
+      "worms": [
+        2,
+        2,
+        2
+      ]
+    },
+    "pressure": "dry",
+    "restSamples": 1,
+    "restWaterMinutes": 30,
+    "restWateredAt": "2027-01-17T21:16:23.15+01:00",
+    "samples": 77,
+    "structure": 50,
+    "water": 41,
+    "waterExact": 41,
+    "wormAirBonus": null,
+    "wormLife": {
+      "anecic": {
+        "animals": [
+          {
+            "age": 25,
+            "health": 75,
+            "id": 1,
+            "layer": 2,
+            "stage": "adult"
+          },
+          {
+            "age": 30,
+            "health": 70,
+            "id": 2,
+            "layer": 2,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 31,
+        "deaths": 0,
+        "serial": 2
+      },
+      "endogeic": {
+        "animals": [
+          {
+            "age": 21,
+            "health": 83,
+            "id": 1,
+            "layer": 1,
+            "stage": "adult"
+          },
+          {
+            "age": 26,
+            "health": 78,
+            "id": 2,
+            "layer": 1,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 27,
+        "deaths": 0,
+        "serial": 2
+      },
+      "epigeic": {
+        "animals": [
+          {
+            "age": 17,
+            "health": 83,
+            "id": 1,
+            "layer": 0,
+            "stage": "adult"
+          },
+          {
+            "age": 22,
+            "health": 78,
+            "id": 2,
+            "layer": 0,
+            "stage": "adult"
+          }
+        ],
+        "births": 0,
+        "cooldown": 23,
+        "deaths": 0,
+        "serial": 2
+      }
+    }
+  }
+}

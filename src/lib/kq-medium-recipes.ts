@@ -62,15 +62,23 @@ export type KqBedHabitat = {
  restSamples?:number|null; restWaterMinutes?:number|null; restWateredAt?:string|null;
  wormLife?:KqBedWormLife|null; arthropodLife?:KqBedArthropodLife|null; mycelium?:readonly [number,number,number]|null;
  pockets?:KqBedPockets|null; pocketWater?:number|null;
- water:number|null; airIndex:number|null; wormAirBonus?:number|null; structure:number; dryNow:boolean; airNow:boolean;
+ water:number|null; waterExact?:number|null; airIndex:number|null; wormAirBonus?:number|null; structure:number; dryNow:boolean; airNow:boolean;
 };
 export type KqBedDecomposers = {
  fungi:"absent"|"forming"|"active"|"slowed"; canIntroduce:boolean;
  breakdownUntil:string|null; breakdownMode:"fungi"|"both"|null;
 };
-export type KqBedColonies = {wormGuilds?:Record<KqBedWormGuild,boolean>;woodlice?:KqBedColony;decomposers?:KqBedDecomposers;worms:KqBedColony;springtails:KqBedColony;recycleSteady:boolean;fastCompost:boolean;canRelocate:boolean;habitat?:KqBedHabitat};
+export type KqBedPopulationGroup = KqBedWormGuild|KqBedArthropodKind;
+export type KqBedPopulationObservation = "unknown"|"introduced"|"tracked"|"extinct"|"absent";
+export type KqBedColonies = {observation?:Partial<Record<KqBedPopulationGroup,KqBedPopulationObservation>>;mulchFast?:boolean;wormGuilds?:Record<KqBedWormGuild,boolean>;woodlice?:KqBedColony;decomposers?:KqBedDecomposers;worms:KqBedColony;springtails:KqBedColony;recycleSteady:boolean;fastCompost:boolean;canRelocate:boolean;habitat?:KqBedHabitat};
+export type KqBedNitrogen = {released:number;available:number;absorbed:number;threshold:number;lastSaved:boolean;tracking:boolean};
+export type KqBedTimelineEvent = {kind:"mulch"|"remove"|"water"|"sow"|"close"|"introduce"|"relocate";at:string;detail?:string;count?:number;from?:string;water?:number;worms?:number;woodlice?:number;springtails?:number};
+export type KqBedTimelineCheckpoint = {at:string;water?:number;worms?:number;springtails?:number;woodlice?:number};
+export type KqBedTimeline = {events:KqBedTimelineEvent[];checkpoint?:KqBedTimelineCheckpoint};
 export type KqLivingBed = { area:number; volumeMl:number; revision:number; cycles:number; covered:boolean;
  mulch?:{code:KqMulchCode;since:string;until:string;active:boolean}|null; mulchMatter?:number;
+ timeline?:KqBedTimeline;
+ nitrogen?:KqBedNitrogen;
  mulchNutrients?:{returned:KqMulchNutrients;layer:{decomposedPercent:number;reactive?:boolean;released:KqMulchNutrients;remaining:KqMulchNutrients}|null};
  springtails:boolean; worms?:boolean; colonies?:KqBedColonies; residueUnits?:number; wormHabitatReady?:boolean;
  feedSource?:"compost"|"residues"|null; feedCredit?:number|null; careDue:boolean; feedReadyAt:string|null; reserve:number; mix?:{dosage:KqBedDosage;base:number;profile:KqBedMixProfile}|null };

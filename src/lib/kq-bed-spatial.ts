@@ -1,3 +1,4 @@
+import {getKqBedWaterProfile} from "./kq-bed-water-reading";
 import type { KqLivingBed } from "./kq-medium-recipes";
 
 /**
@@ -38,6 +39,8 @@ export function projectBedSpatial(bed: KqLivingBed, zoneId = "bac") {
   const c = bed.colonies;
   const h = c?.habitat;
   const water = percent(h?.water);
+  const waterReading = percent(h?.waterExact)??water;
+  const waterByLayer=getKqBedWaterProfile(h);
   const air = percent(h?.airIndex); // Already includes wormAirBonus on the server.
   const counts = {
     worms: specimens(c?.worms?.points, bed.worms, 4),
@@ -72,7 +75,7 @@ export function projectBedSpatial(bed: KqLivingBed, zoneId = "bac") {
   // Galleries affect the illustration of air, never the server's water curve.
   const w = water === null ? null : water / 100;
   const cells: KqBedCell[] = geometry.map(({x, y, row, pocket, grain}) => {
-    const wet = h?.pockets ? clamp(h.pockets.water[row] / 100) : w === null ? null : clamp(w + Math.min(.2, w, 1 - w) * (pocket - avg) / span);
+    const wet = waterByLayer ? clamp(waterByLayer[row] / 100) : w === null ? null : clamp(w + Math.min(.2, w, 1 - w) * (pocket - avg) / span);
     const food = remaining === null ? null : remaining * [.7, .23, .05][row] * (.45 + .55 * grain);
     const gallery = h?.galleries ? clamp([h.galleries.top,h.galleries.mid,h.galleries.deep][row] / 24) : 0;
     const compact = structure === null ? null : clamp(1 - structure / 100 + (grain - .5) * .28);
@@ -94,7 +97,7 @@ export function projectBedSpatial(bed: KqLivingBed, zoneId = "bac") {
     ...(cell.activity === null ? {} : {activity: cell.activity}),
   }));
   return {
-    seed, water, air, bonus, decay, cover, active, fungi, counts, cells, zones,
+    seed, water, waterReading, waterByLayer, air, bonus, decay, cover, active, fungi, counts, cells, zones,
     ...(observed.length ? {activity: mean(observed)} : {}),
   };
 }

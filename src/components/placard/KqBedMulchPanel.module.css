@@ -32,3 +32,8 @@
 .inner details[data-mulch-nutrients] summary{cursor:pointer;min-height:44px;padding:.6rem 0;font-weight:750}
 .inner details[data-mulch-nutrients] p{margin-block:.35rem}
 .inner details[data-mulch-nutrients] progress{inline-size:100%;accent-color:#195441}
+
+.nitrogen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:.35rem;margin:.5rem 0}
+.nitrogen>div{min-width:0;padding:.38rem .48rem;background:#dce5d16b;border-radius:.28rem}
+.nitrogen dt{font-size:.8rem;line-height:1.26}
+.nitrogen dd{margin:.12rem 0 0;font-weight:800}

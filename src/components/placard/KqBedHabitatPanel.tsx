@@ -1,5 +1,6 @@
 import {Droplet,Wind} from "lucide-react";
 import type {KqBedHabitat} from "@/lib/kq-medium-recipes";
+import {KQ_BED_WATER_LAYER_NAMES,describeKqBedWaterContrast,formatKqBedWaterIndex,getKqBedWaterProfile} from "@/lib/kq-bed-water-reading";
 import styles from "./KqBedHabitatPanel.module.css";
 
 export function KqBedHabitatPanel({habitat:h}:{habitat:KqBedHabitat}){
@@ -7,8 +8,11 @@ export function KqBedHabitatPanel({habitat:h}:{habitat:KqBedHabitat}){
  const recover=alert&&h.balanced===1;
  const dry=h.pressure==="dry"||h.dry>0&&h.pressure==="none";
  const bad=h.dry||h.air;
+ const waterProfile=getKqBedWaterProfile(h);
+ const contrast=describeKqBedWaterContrast(waterProfile);
+ const waterReading=formatKqBedWaterIndex(h.waterExact)??formatKqBedWaterIndex(h.water);
  const resting=!h.active&&h.restSamples!=null;
- const title=resting?(h.dryNow?"Bac au repos · sol sec":"Bac au repos"):recover?"Retour à l’équilibre":h.pressure==="dry"?"Sol sec depuis plusieurs relevés":
+ const title=resting?(h.dryNow?"Bac au repos · eau moyenne basse":"Bac au repos"):recover?"Retour à l’équilibre":h.pressure==="dry"?"Eau moyenne basse depuis plusieurs relevés":
   h.pressure==="air"?"Peu d’air depuis plusieurs relevés":
   bad?(dry?"Le bac commence à sécher":"L’air diminue dans le sol"):h.samples===0?"Historique en cours":"Sol équilibré";
  const dryNow=h.dryNow;
@@ -22,16 +26,16 @@ export function KqBedHabitatPanel({habitat:h}:{habitat:KqBedHabitat}){
   "Le bac est suivi toutes les 6 h de jeu, même hors connexion.";
  return <div className={styles.habitat} data-bed-habitat={h.pressure} data-habitat-active={h.active}>
   <div className={styles.metrics}>
-   <span><Droplet size={17} aria-hidden="true"/><span>Eau du bac</span><strong>{h.water===null?"—":`${h.water} %`}</strong></span>
+   <span><Droplet size={17} aria-hidden="true"/><span>Eau moyenne <small>indice de jeu</small></span><strong>{waterReading===null?"—":`${waterReading}/100`}</strong></span>
    <span><Wind size={17} aria-hidden="true"/><span>Air aux racines <small>indice de jeu</small></span><strong>{h.airIndex===null?"—":`${h.airIndex}/100`}{(h.wormAirBonus??0)>0&&<small style={{fontWeight:400}}>+{h.wormAirBonus} grâce aux galeries</small>}</strong></span>
   </div>
-  {h.pockets && (h.samples>0 || (h.restSamples??0)>0) && <details className={styles.galleries} data-bed-pockets>
+  {h.pockets && waterProfile && <details className={styles.galleries} data-bed-pockets>
    <summary>Eau et habitants par profondeur</summary>
    <dl aria-label="Dernier relevé par profondeur">
-    {(["Surface","Milieu","Profondeur"] as const).map((label,i)=><div key={label}>
+    {KQ_BED_WATER_LAYER_NAMES.map((label,i)=><div key={label}>
      <dt><strong>{label}</strong></dt>
      <dd>
-      <span>Eau {h.pockets!.water[i]}/100</span>
+      <span>Eau {waterProfile[i]}/100</span>
       <span>Vers : {h.pockets!.worms[i]}</span>
       <span>Collemboles : {h.pockets!.springtails[i]}</span>
       <span>Cloportes : {h.pockets!.woodlice[i]}</span>
@@ -53,6 +57,7 @@ export function KqBedHabitatPanel({habitat:h}:{habitat:KqBedHabitat}){
   <div className={styles.readout} data-warning={alert||bad>0||undefined}>
    <strong>{title}</strong>
    <p>{text}</p>
+   {contrast&&<p>{contrast} Consulte le relevé par profondeur avant d’intervenir.</p>}
    {!resting&&(alert||bad>0)&&<span className={styles.steps} aria-label={recover?"Rétablissement":"Relevés du bac"}>
     {recover?`${h.balanced}/2 relevés équilibrés`:`${bad}/4 relevés défavorables de suite`}
     <span aria-hidden="true">{Array.from({length:recover?2:4},(_,i)=><i key={i} data-marked={i<(recover?h.balanced:bad)}/>)}</span>
