@@ -228,7 +228,7 @@ it("répare uniquement l’exemplaire installé, au prix payé, en atomisant com
     const uuid = bought.assetId.slice("postharvest:".length);
     expect((await db.query("SELECT id,paid_cents,bound_slot,replaced_by FROM public.kq_postharvest_assets WHERE user_id=$1 AND code=$2 ORDER BY acquired_at",[owner,fan])).rows)
       .toEqual([{id:id(11),paid_cents:1999,bound_slot:null,replaced_by:uuid},{id:uuid,paid_cents:3555,bound_slot:"dry:fan",replaced_by:null}]);
-    const saved=(await db.query("SELECT state FROM public.kq_warehouse_layouts WHERE user_id=$1",[owner])).rows[0].state;
+    const saved=(await db.query<{ state: unknown }>("SELECT state FROM public.kq_warehouse_layouts WHERE user_id=$1",[owner])).rows[0].state;
     await db.query("UPDATE public.kq_warehouse_layouts SET state=state-'serviceZones' WHERE user_id=$1",[owner]);
     await tick(10);
     await db.query("UPDATE public.kq_warehouse_layouts SET state=$2 WHERE user_id=$1",[owner,saved]);

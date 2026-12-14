@@ -126,7 +126,7 @@ it("Stockage: stops cooling and energy at minimum life, keeps accrued curing and
     };
     const bill = async (h:number) => {
       await db.query("UPDATE observed SET t=$1",[at(h)]);
-      return (await db.query("SELECT kq_storage_climate_snapshot($1) AS b",[who])).rows[0].b;
+      return (await db.query<{ b: unknown }>("SELECT kq_storage_climate_snapshot($1) AS b",[who])).rows[0].b;
     };
     expect(await bill(0)).toMatchObject({code,monthlyCostCents:300,monthlyKwh:12});
     expect(await bill(2)).toMatchObject({code,monthlyCostCents:0,monthlyKwh:0,accruedCents:7});
