@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "../KqGameLoading";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -210,7 +211,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
       <div className={styles.gameSummary} data-village-activity-state={status} hidden={activityOpen}>
         <div className={styles.walletRow}>
           {snapshot ? <span className={styles.cash}>Argent du jeu <strong>{formatKqCash(snapshot.cashCents)}</strong></span>
-            : status === "loading" ? <span role="status">Chargement de ta partie…</span>
+            : status === "loading" ? <KqGameLoading>Chargement de ta partie…</KqGameLoading>
               : status === "signed-out" ? <Link href="/compte/connexion?next=%2Farene%2Fplacard" prefetch={false}>Me connecter pour retrouver ma partie</Link>
                 : <><span role="status">État de la partie indisponible.</span><button type="button" className={styles.control} onClick={retry}>Réessayer</button></>}
           {!unavailable && <details className={styles.lifeMenu} data-village-settings onKeyDown={handleMenuKeyDown}>
@@ -242,7 +243,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
             onOpenGuide={openGuide} korriganReaction={korriganReaction} controlsBlocked={activityOpen || marketOpen} supportOpen={supportOpen} restoreSupportView={restoreSupportView}
             activity={activity} motion={motion} onHover={setHovered} focusBuilding={hovered === HEMP_FARM_ID || focused === HEMP_FARM_ID ? null : hovered ?? focused ?? selectedPlace?.id ?? null} keyboardFocus={mailboxFocused ? "mailbox" : focused} reaction={reaction} />
         </SceneBoundary>}
-      {!unavailable && (!ready || awaitingCalendar) ? <div className={styles.loading} role="status">Chargement du village…</div> : null}
+      {!unavailable && (!ready || awaitingCalendar) ? <KqGameLoading className={styles.loading}>Chargement du village…</KqGameLoading> : null}
       <nav className={unavailable ? styles.destinations : styles.labels} data-hide-labels={!unavailable && labelsHidden || undefined} hidden={unavailable && !!selectedPlace} aria-label="Les bâtiments du village">
         {unavailable && !isNight && <button className={styles.control} type="button" data-npc-access="loic"
           aria-label="Ouvrir le tutoriel avec Loïc" aria-haspopup="dialog" onClick={openGuide}>Loïc · Tutoriel</button>}

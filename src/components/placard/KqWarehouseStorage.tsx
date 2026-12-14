@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowUpRight, Check, ChevronDown, Clock3, PackageCheck, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
@@ -113,7 +114,7 @@ export function KqWarehouseStorage({ onChanged, onBusyChange }: { onChanged?: ()
       <p className={styles.starterNote}>Deux bocaux de 1 L offerts au départ · 100 g de capacité dans le jeu.</p>
     </section></details> : null}
     <section className={styles.lots} aria-labelledby="storage-lots-title"><h4 id="storage-lots-title">Mes fleurs stockées & en affinage {snapshot ? `· ${snapshot.lots.length}` : ""}</h4>
-      {!snapshot ? <p role="status">Chargement des lots…</p> : !snapshot.lots.length ? <p className={styles.empty}>Tes fleurs arrivent ici dès la récolte. Choisis leurs contenants, laisse-les s’affiner, puis présente-les au jury.</p> : snapshot.lots.map(lot => {
+      {!snapshot ? <KqGameLoading>Chargement des lots…</KqGameLoading> : !snapshot.lots.length ? <p className={styles.empty}>Tes fleurs arrivent ici dès la récolte. Choisis leurs contenants, laisse-les s’affiner, puis présente-les au jury.</p> : snapshot.lots.map(lot => {
         const placement = lot.projection.capacity;
         return <article key={lot.flowerId} className={styles.lot}><header><div><h5>{lot.varietyName}</h5><small>Récolte initiale {lot.harvestGrams.toLocaleString("fr-FR")} g · lot {lot.flowerId.slice(0, 8)}</small></div><span>Expression des terpènes <b>{lot.projection.terpenes.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/99</b></span></header><KqStorageStatus storage={lot.projection} flowerStatus={lot.flowerStatus} nowMs={nowMs} />
           {placement ? <><p><strong>{grams(placement.protectedUnits)} stockés</strong> sur {grams(placement.totalUnits)} restants.</p><ul className={styles.allocations}>{placement.allocations.map(allocation => <li key={allocation.containerCode}><span>{allocation.quantity} × {containers.find(container => container.code === allocation.containerCode)?.name ?? allocation.containerCode}</span><strong>{grams(allocation.storedUnits)}</strong></li>)}</ul>

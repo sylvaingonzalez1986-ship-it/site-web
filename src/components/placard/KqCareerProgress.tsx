@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useContext } from "react";
 import { QuarterAppearanceEditorContext, QuarterCharacterContext } from "../contest/QuarterCharacterContext";
 import { ChevronDown, Sprout, UserRound } from "lucide-react";
@@ -80,7 +81,7 @@ export function KqCareerProgress({ career, profile: savedProfile, compact = fals
         {nextMilestone ? <p className={styles.next}><Sprout size={15} aria-hidden="true" /><span>{kqGradeName(nextMilestone.level, profile?.gender)} · niveau {nextMilestone.level} : <strong>{nextMilestone.unlocks[0]}</strong>{nextMilestone.unlocks.length > 1 ? ` et ${nextMilestone.unlocks.length - 1} autres déblocages` : ""}.</span></p>
           : pendingPractice.length ? <p className={styles.next}><Sprout size={15} aria-hidden="true" /><span>{pendingPractice.length} machine{pendingPractice.length > 1 ? "s" : ""} demande{pendingPractice.length > 1 ? "nt" : ""} encore de la pratique.</span></p>
           : <p className={styles.next}><Sprout size={15} aria-hidden="true" /><span>Tous les prérequis de métier et de pratique sont atteints.</span></p>}
-      </div> : <p className={styles.loading} role="status">Chargement de la progression du Chanvrier…</p>}
+      </div> : <KqGameLoading className={styles.loading}>Chargement de la progression du Chanvrier…</KqGameLoading>}
     </div>
     {isTutorial ? <p className={styles.tutorial}>Niveau prêté pour cet exercice. La progression de ton compte reste inchangée.</p> : null}
     {career ? <details className={styles.details} data-career-details>

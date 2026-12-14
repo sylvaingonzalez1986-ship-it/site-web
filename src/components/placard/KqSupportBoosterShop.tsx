@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import { BookOpen, Gift, PackageOpen, Trophy, X } from "lucide-react";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -269,7 +270,7 @@ function KqSupportBoosterCounter({
                   <summary>Acheter des packs</summary><div className={styles.actions}>{purchaseControls}</div>
                 </details> : purchaseControls}
                 {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
-                {pending === "load" ? <p role="status" className={styles.hint}>Chargement des packs…</p> : null}
+                {pending === "load" ? <KqGameLoading className={styles.hint}>Chargement des packs…</KqGameLoading> : null}
                 {!shop && pending === null ? <button type="button" className={styles.welcome} onClick={() => { setPending("load"); void refresh().then(() => setNotice("")).catch(() => setNotice("Boutique indisponible.")).finally(() => setPending(null)); }}>Actualiser</button> : null}
                 {shop && !shop.collectionActive ? <p className={styles.hint}>La vente de packs est momentanément fermée.</p> : null}
               </div>

@@ -6,6 +6,7 @@ import { getKqRoomEquipmentOffer, type projectKqRoomEquipment } from "@/lib/kq-w
 import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import type { KqWarehouseDimensions, KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import styles from "./KqWarehouse.module.css";
+import { KqEquipmentConsumption, KqEquipmentWearGauge } from "./KqEquipmentVitals";
 
 type Device = ReturnType<typeof projectKqRoomEquipment>["devices"][number];
 const number = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
@@ -25,11 +26,13 @@ export function KqPlacedDeviceSheet({ device, state, dimensions, condition, wear
   return <div className={styles.placedDeviceBody} data-room-machine-detail={device.id}>
     <div className={styles.placedDeviceFacts}>
       <section><h3>État et usure</h3>
-        {life ?? <p>{wear === undefined ? "Usure non renseignée" : `Usure enregistrée : ${number(wear)} %`}</p>}
+        {life ?? <>
+          {condition !== "unknown" && <strong>{condition === "broken" ? "En panne" : "En service"}</strong>}
+          <KqEquipmentWearGauge remaining={condition === "broken" ? 0 : wear === undefined ? undefined : 100 - wear} />
+        </>}
       </section>
       <section><h3>Consommation</h3>
-        <p>Consommables : <strong>{formatKqCash(offer.consumablesCentsPerM2)} / m² desservi par cycle</strong>.</p>
-        <p>Consommation électrique non suivie séparément pour cet appareil.</p>
+        <KqEquipmentConsumption cost={offer.consumablesCentsPerM2 > 0 ? formatKqCash(offer.consumablesCentsPerM2) : null} />
       </section>
     </div>
     <section className={styles.placedDeviceMap}>

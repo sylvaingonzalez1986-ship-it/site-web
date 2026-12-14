@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import Link from "@/components/navigation/NavigationLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Coins, Gift, LockKeyhole, RefreshCw, Sparkles, Trophy, Users } from "lucide-react";
@@ -238,7 +239,7 @@ export function KqMissionCenter({ embedded = false, onOpen, initialSection = "ch
       </div>}
     </section> : null}
     {!focused ? trackControls : null}
-    {loading && !data ? <p role="status" className={styles.loading}>On retrouve ta progression…</p> : null}
+    {loading && !data ? <KqGameLoading className={styles.loading}>On retrouve ta progression…</KqGameLoading> : null}
     {data ? <>
       {!data.collectionActive ? <p className={styles.error}>Les cartes et packs Botte du Chanvrier sont momentanément indisponibles. Tu peux toujours récupérer l’argent du jeu ; toute ta progression est conservée.</p> : null}
       {total === 0 ? <p className={styles.empty} data-mission-empty>Aucun défi disponible. Actualise tes objectifs.</p> : visibleTracks.length === 0 ? <div className={styles.empty} data-mission-empty-filter><p>{selectedTrack === "ready" ? "Aucune récompense prête à récupérer." : "Aucun défi disponible dans ce parcours."}</p><button type="button" onClick={chooseAnotherTrack}>Voir tous les parcours</button></div> : null}

@@ -8,47 +8,43 @@
 .illustration {
   position: relative;
   display: block;
-  inline-size: clamp(5.5rem, 26vw, 8rem);
+  inline-size: clamp(5rem, 23vw, 8rem);
   aspect-ratio: 9 / 7;
-  margin-block-end: .1rem;
-  visibility: hidden;
-  animation: show-sprout 0s linear .28s forwards;
+  overflow: hidden;
+  flex: none;
 }
-.pose {
+.illustration[data-compact] { inline-size: clamp(2.5rem, 9vw, 3.75rem); }
+.fallback { display: block; width: 100%; height: 100%; }
+.atlas {
   position: absolute;
-  inset: 0;
-  background: url("/placard/ui/culture-sprout-poses-v1.webp") no-repeat;
-  background-size: 200% 200%;
-}
-.seed, .shoot, .leaves { opacity: 0; }
-.seed { background-position: left top; }
-.shoot { background-position: right top; }
-.leaves { background-position: left bottom; }
-.plant { background-position: right bottom; }
-.glint {
-  position: absolute;
-  width: .44rem;
-  height: .44rem;
-  border-radius: 50%;
-  background: #d3a542;
-  box-shadow: .24rem .12rem 0 -.16rem #d3a542;
-  inset-block-start: 27%;
-  inset-inline-start: 73%;
+  inset: 0 auto auto 0;
+  display: block;
+  width: 200%;
+  height: 200%;
+  max-width: none;
   opacity: 0;
+  transform: translate(-50%, -50%);
 }
-@keyframes show-sprout { to { visibility: visible; } }
+.atlas[data-sprout-ready] { opacity: 1; }
+.statusLine {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  max-width: 100%;
+  color: inherit;
+}
+.statusLine > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {
-  .seed { animation: sprout-frame-in .30s linear .28s both; }
-  .shoot { animation: sprout-frame .30s linear .54s both; }
-  .leaves { animation: sprout-frame .32s linear .80s both; }
-  .plant { animation: sprout-frame-last .22s ease-out 1.06s both; }
-  .glint { animation: sprout-glint 2.45s ease-in-out 1.22s infinite both; }
-  @keyframes sprout-frame-in { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
-  @keyframes sprout-frame { 0%, 100% { opacity: 0; } 13%, 85% { opacity: 1; } }
-  @keyframes sprout-frame-last { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes sprout-glint {
-    0%,100% { transform: translateY(3px) scale(.5); opacity: 0; }
-    45% { opacity: .8; }
-    70% { transform: translateY(-4px) scale(1); opacity: .12; }
-  }
+  .atlas[data-sprout-ready] { animation: sprout-grow .76s step-end both; }
+}
+:global([data-motion="off"]) .atlas { animation: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .illustration { inline-size: 4.25rem; }
+  .illustration[data-compact] { inline-size: 2.5rem; }
+}
+@keyframes sprout-grow {
+  0% { transform: translate(0, 0); }
+  24% { transform: translate(-50%, 0); }
+  48% { transform: translate(0, -50%); }
+  72%, 100% { transform: translate(-50%, -50%); }
 }

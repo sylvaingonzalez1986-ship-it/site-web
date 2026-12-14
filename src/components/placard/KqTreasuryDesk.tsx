@@ -1,9 +1,10 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 
 import { useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarClock, ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, FileText, LoaderCircle, ReceiptText, RefreshCw, Search, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarClock, ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, FileText, ReceiptText, RefreshCw, Search, Wallet } from "lucide-react";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqBusinessClock } from "@/lib/kanab-quest-business";
 import { formatKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
@@ -196,7 +197,7 @@ export function KqTreasuryDesk({ onOpenShop, embedded = false }: {
     <section id={`treasury-panel-${tab}`} aria-label={TABS.find(item => item.id === tab)?.label} className={styles.tabPanel}>
       {tab === "invoices" ? <KqTreasuryManagement key="invoices" onOpenShop={onOpenShop} section="invoices" /> : <>
         <div className={styles.toolbar}><label>Période comptable<select id="treasury-period" value={period} onChange={event => { setPeriod(event.target.value as KqTreasuryPeriod); setOffset(0); }}>{(Object.keys(KQ_TREASURY_PERIODS) as KqTreasuryPeriod[]).map(value => <option key={value} value={value}>{KQ_TREASURY_PERIODS[value]}</option>)}</select></label><button type="button" className={styles.refresh} disabled={!matching} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={17} aria-hidden="true" /> Actualiser</button>{data ? <TreasuryClock key={data.serverNow} startedAt={data.businessStartedAt} serverNow={data.serverNow} /> : null}</div>
-        {!matching ? <p className={styles.loading} role="status"><LoaderCircle size={22} className={styles.spin} aria-hidden="true" /> Lecture de tes comptes…</p> : state.error ? <div className={styles.error} role="alert"><strong>Les comptes n’ont pas pu être chargés.</strong><p>{state.error}</p><button type="button" className={styles.primary} onClick={() => setRefresh(value => value + 1)}>Réessayer</button></div> : data && report ? <>
+        {!matching ? <KqGameLoading className={styles.loading}>Lecture de tes comptes…</KqGameLoading> : state.error ? <div className={styles.error} role="alert"><strong>Les comptes n’ont pas pu être chargés.</strong><p>{state.error}</p><button type="button" className={styles.primary} onClick={() => setRefresh(value => value + 1)}>Réessayer</button></div> : data && report ? <>
           <p className={styles.periodNote}>{period === "previous" ? "Situation historique" : "Situation actualisée"} au {fullDate(data.period.to)} · Comptes ouverts le {shortDate(data.startedAt)}.</p>
           {period === "previous" && data.period.from === data.period.to ? <p className={styles.periodNote}>Le suivi comptable a commencé après cette période. Seule la situation d’ouverture est disponible.</p> : null}
           {report.reconciled === false ? <p className={styles.reconciliation} role="status">Les comptes présentent un écart avec les soldes du jeu. Actualise pour vérifier la situation.</p> : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_STAFF_CONTRACTS, KQ_STAFF_ROLES, KQ_STAFF_SKILLS, KQ_STAFF_TRAITS } from "@/lib/kanab-quest-staff";
@@ -48,7 +49,7 @@ function useArchivePage<Kind extends KqStaffArchiveKind>(kind: Kind, employeeId?
 
 function PageStatus({ loading, error, hasNext, onNext, label }: { loading: boolean; error: string; hasNext: boolean; onNext: () => void; label: string }) {
   return <div className={styles.pageStatus}>
-    {loading ? <p role="status">Chargement {label}…</p> : null}
+    {loading ? <KqGameLoading>Chargement {label}…</KqGameLoading> : null}
     {error ? <p className={styles.error} role="alert">{error}</p> : null}
     {!loading && (error || hasNext) ? <button type="button" onClick={onNext}>{error ? "Réessayer le chargement" : `Afficher la suite ${label}`}</button> : null}
   </div>;

@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { Check, Search, ShoppingBag, X, ZoomIn } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -126,7 +127,7 @@ export function KqBuddiesCollection({ active, onOpenShop, initialBuddyCode, onLe
       </KqAlbumSearch>
     </div>
     <div className={styles.cardsArea} aria-busy={loading}>
-      {loading ? <p role="status" className={styles.notice}>Ouverture de ton album Buddies…</p> : null}
+      {loading ? <KqGameLoading className={styles.notice}>Ouverture de ton album Buddies…</KqGameLoading> : null}
       {error ? <div role="alert" className={styles.error}><p>{error}</p><button type="button" onClick={() => void refresh()}>Réessayer</button></div> : null}
       {slots ? <><div className={styles.grid}>{visible.map(slot => <button key={slot.code} type="button" className={styles.card} data-buddie-collection-card={slot.code} data-owned={slot.ownedCount > 0} data-rarity={slot.rarity} aria-haspopup="dialog" aria-label={slot.ownedCount > 0 ? `Voir ${slot.name}, ${rarityLabels[slot.rarity]}, ${slot.ownedCount} exemplaires` : `Voir le Buddie manquant n°${slot.cardNumber}, ${rarityLabels[slot.rarity]}`} onClick={() => setSelected(slot.code)} style={{ "--card-role": rarityAccentColor[slot.rarity] } as CSSProperties}>
         <span className={styles.buddieThumbnail}><BuddieCard code={slot.code} name={slot.name} rarity={slot.rarity} cardNumber={slot.cardNumber} imageUrl={slot.imageUrl} hidden={slot.ownedCount === 0} sizes="(max-width: 480px) 42vw, (max-width: 800px) 28vw, 210px" /></span>

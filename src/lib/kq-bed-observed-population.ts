@@ -24,6 +24,19 @@ export function getKqBedWormGroupCount(colonies:KqBedColonies) {
  }).length;
 }
 
+/** These are individuals carried by the saved observation, not colony points. */
+export function getKqBedWormReadings(colonies: KqBedColonies) {
+ return KQ_BED_WORM_GUILDS.map(guild => {
+  const state = colonies.observation?.[guild];
+  const animals = colonies.habitat?.wormLife?.[guild]?.animals;
+  if (state === "absent") return { guild, count: null, label: "Absents" };
+  if (state === "extinct") return { guild, count: 0, label: "0 · Colonie éteinte" };
+  if (state === "introduced") return { guild, count: null, label: "Relevé en attente" };
+  if (state === "unknown" || !animals) return { guild, count: null, label: "Aucun relevé" };
+  return { guild, count: animals.length, label: `${animals.length} ${animals.length > 1 ? "suivis" : "suivi"}` };
+ });
+}
+
 export function describeKqMulchActivity(habitat:KqBedHabitat|undefined,percent:number|undefined) {
  if(percent===100)return "Décomposition terminée.";
  const rest=habitat?.active!==true;

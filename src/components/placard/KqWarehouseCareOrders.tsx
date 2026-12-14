@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useId, useRef, useState, type RefObject, type ReactNode } from "react";
 import Image from "next/image";
 import { ArrowDown, ArrowLeft, ArrowUp, Bug, Cable, Check, ChevronRight, CircleAlert, Droplet, Droplets, FlaskConical, Layers3, MapPin, Minus, Pause, Play, Plus, Sprout, Wrench, X } from "lucide-react";
@@ -762,7 +763,7 @@ export function KqWarehouseCareOrders({
         {error && <div className={styles.notice} role="alert">{error} <button type="button" disabled={busy} onClick={() => void recover()}>
           {retry ? "Vérifier le même ordre" : "Actualiser"}</button></div>}
         <div className={notice?.screenReaderOnly ? styles.srOnly : styles.feedback} role="status" aria-atomic="true">{notice?.message}</div>
-        {!state && !error && <p role="status">Lecture de l’installation…</p>}
+        {!state && !error && <KqGameLoading>Lecture de l’installation…</KqGameLoading>}
         {state && noZones && <button type="button" data-primary data-irrigation-create-zone disabled={locked || !canPlace} onClick={onCreateZone}>
           <Plus size={18} aria-hidden="true" /> Créer une zone
         </button>}

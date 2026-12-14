@@ -5,14 +5,16 @@ import { KQ_LEGACY_GAME_DAY_MS } from "@/lib/kanab-quest-game-clock";
 import { RoomLifeDefinitiveError, type RoomLifeAdapter, type RoomLifeCommand, type RoomLifeReport, type RoomLifeReplacement, isRoomLifeReplacementReceipt } from "@/lib/kq-room-life-contract";
 import { formatKqPostHarvestService } from "@/lib/kq-postharvest-service";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
+import { KqEquipmentWearGauge } from "./KqEquipmentVitals";
 
-export function KqRoomEquipmentLifeCard({ assetId, adapter, disabled, buttonClass, onReport, onBuyNew, postHarvestPaidCents, deviceName, lamp = false, pump = false, reserveAlternative = false }: {
+export function KqRoomEquipmentLifeCard({ assetId, adapter, disabled, buttonClass, onReport, onBuyNew, postHarvestPaidCents, deviceName, lamp = false, pump = false, reserveAlternative = false, showWearGauge = false }: {
   assetId: string; adapter: RoomLifeAdapter; disabled: boolean; buttonClass: string;
   postHarvestPaidCents?: number;
   deviceName?: string;
   lamp?: boolean;
   pump?: boolean;
   reserveAlternative?: boolean;
+  showWearGauge?: boolean;
   onBuyNew?: () => void;
   onReport: (report: RoomLifeReport) => void;
 }) {
@@ -96,6 +98,8 @@ export function KqRoomEquipmentLifeCard({ assetId, adapter, disabled, buttonClas
   return <div data-room-life-card aria-busy={busy || undefined}>
     {report ? <>
       <strong data-room-life-status>{report.operational ? postHarvest ? "Fonctionnel" : lamp ? "Fonctionnelle" : "En service" : "En panne"}</strong>
+      {showWearGauge && <KqEquipmentWearGauge remaining={report.usableSeconds > 0
+        ? 100 * report.remainingSeconds / report.usableSeconds : undefined} />}
       {postHarvest && <p>Prix payé : {formatKqCash(postHarvestPaidCents)}.</p>}
       {report.operational ? postHarvest ? <p>Service restant : {formatKqPostHarvestService(report.remainingSeconds)}.</p> : pump ? <p>{report.remainingSeconds < 14400 ? "Moins d’un jour" : `${Math.ceil(report.remainingSeconds / 14400).toLocaleString("fr-FR")} jours`} de service avant la prochaine panne possible.</p> : lamp ? <p>{Math.floor(report.remainingSeconds / 600).toLocaleString("fr-FR")} h de jeu d’allumage restantes.</p> : <p>{report.remainingSeconds < KQ_LEGACY_GAME_DAY_MS / 1000 ? "Moins d’un jour" : `${Math.floor(report.remainingSeconds * 1000 / KQ_LEGACY_GAME_DAY_MS)} j`} de jeu en fonctionnement avant usure complète.</p>
         : <>
@@ -131,6 +135,7 @@ export function KqRoomEquipmentLifeCard({ assetId, adapter, disabled, buttonClas
         </>}
       {disabled && !report.operational && <p>{postHarvest ? "Termine les opérations en cours et enregistre ou annule le devis avant de réparer." : "Ferme l’aménagement avant de réparer."}</p>}
     </> : !notice && <p role="status">Lecture de l’état…</p>}
+    {notice && !report && showWearGauge && <KqEquipmentWearGauge />}
     {notice && <p role="status" data-room-life-feedback>{notice}</p>}
     {!report && notice && <button className={buttonClass} type="button" onClick={() => { setNotice(null); setRefresh(value => value + 1); }}>Relire l’état</button>}
   </div>;

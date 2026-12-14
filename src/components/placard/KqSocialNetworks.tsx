@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, BatteryCharging, BookOpen, Brain, Check, Clock3, Handshake, Instagram, RefreshCw, ShieldAlert, Sparkles, Users } from "lucide-react";
 import { AppDialog } from "@/components/ui/AppDialog";
@@ -221,7 +222,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
     const pend = [2500, 6500, 12500, 19000].map(wait=>window.setTimeout(()=>void load(),wait));
     return () => pend.forEach(timer=>window.clearTimeout(timer));
   }, [spotlightId, snapshot?.filEnabled, load]);
-  if (!snapshot) return <section className={styles.social} aria-label="Réseaux sociaux" aria-busy={loading} data-social-networks><header className={styles.header}><div><h3>Dans le fil.</h3></div></header>{loading ? <p role="status">Ton fil se prépare…</p> : <div className={styles.error} role="alert"><p>{loadError}</p><button type="button" className={styles.secondary} disabled={refreshing} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" />{refreshing ? "Chargement…" : "Réessayer"}</button></div>}</section>;
+  if (!snapshot) return <section className={styles.social} aria-label="Réseaux sociaux" aria-busy={loading} data-social-networks><header className={styles.header}><div><h3>Dans le fil.</h3></div></header>{loading ? <KqGameLoading>Ton fil se prépare…</KqGameLoading> : <div className={styles.error} role="alert"><p>{loadError}</p><button type="button" className={styles.secondary} disabled={refreshing} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" />{refreshing ? "Chargement…" : "Réessayer"}</button></div>}</section>;
   const availableAdventure = getKqSocialAdventure(snapshot, platform);
   const adventure = subjectSelection?.sceneId === availableAdventure.scene.id && availableAdventure.subjects.some(subject => subject.id === subjectSelection.subjectId)
     ? getKqSocialAdventure(snapshot, platform, subjectSelection.subjectId) : availableAdventure;

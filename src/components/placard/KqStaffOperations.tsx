@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getKqProspectedShopName } from "@/lib/kanab-quest-prospected-shops";
@@ -323,7 +324,7 @@ export function KqStaffOperationsStatus({ controller, label, disabled = false, s
     {controller.authProblem && !controller.pending ? <StaffReauthNotice problem={controller.authProblem} saved={!!controller.recovery} /> : null}
     {error && !controller.authProblem ? <div ref={errorRef} role="alert" tabIndex={-1} className={styles.error}><strong>{label} indisponible</strong><p>{error}</p>{snapshot ? <p>Les dernières données reçues restent affichées. Actualise avant de confirmer une action.</p> : null}<button type="button" disabled={disabled || loading} onClick={() => void load()}>Réessayer</button></div> : null}
     {notice && !suppressNotice ? <p ref={noticeRef} role="status" tabIndex={-1} className={styles.notice}>{notice}</p> : null}
-    {!snapshot && loading ? <p className={styles.empty} role="status"><LoaderCircle size={20} className={styles.spin} aria-hidden="true" /> Chargement…</p> : null}
+    {!snapshot && loading ? <KqGameLoading className={styles.empty}>Chargement du personnel…</KqGameLoading> : null}
     {controller.recovery ? <div className={styles.notice} data-staff-recovery role="status"><strong>Une confirmation reste à vérifier</strong><p>{controller.recovery.confirmation.title} · envoyée le {dateTime(controller.recovery.sentAt)}.</p><p>Retrouve la demande déjà envoyée avant d’en créer une autre. Fermer sa présentation conserve ce dossier.</p><button type="button" data-staff-recover disabled={busy || !!controller.pending} onClick={controller.openRecovery}>Reprendre cette confirmation</button></div> : null}
     {controller.recoveryError ? <div className={styles.error} role="alert"><p>{controller.recoveryError}</p><button type="button" disabled={busy} onClick={controller.syncRecovery}>Réessayer la lecture du dossier</button></div> : null}
   </>;

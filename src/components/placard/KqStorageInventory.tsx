@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useId } from "react";
 import { ArrowRight, Package, PackageCheck, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
@@ -60,7 +61,7 @@ export function KqStorageInventory({ snapshot, selectedFlowerId, onOpenLot, embe
     </dl>
     <p className={styles.units}>Poids en équivalent fleurs{breakdown?.packedPackets ? ` · ${breakdown.packedPackets.toLocaleString("fr-FR")} paquet${breakdown.packedPackets > 1 ? "s" : ""} dans Commerce` : ""}.</p>
     {snapshot && !breakdown ? <p className={styles.notice} role="status" data-storage-breakdown-unavailable>La répartition entre vrac et paquets est indisponible. Actualise le stockage pour retrouver les quantités et l’état des annonces.</p> : null}
-    {!snapshot ? <p className={styles.notice} role="status">Chargement du stock et des contenants…</p> : <>
+    {!snapshot ? <KqGameLoading className={styles.notice}>Chargement du stock et des contenants…</KqGameLoading> : <>
       <div className={styles.tableHeading}><h4>Contenants installés</h4><p>{availableCapacity === null ? "Disponibilité à confirmer" : `${grams(availableCapacity)} dans les contenants libres`}</p></div>
       {!installedKnown ? <p className={styles.notice}>L’inventaire des contenants installés est indisponible. Actualise le stockage avant de déplacer un lot.</p>
         : rows.length ? <table className={styles.table}>

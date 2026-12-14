@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { KQ_GAME_MONTH_MS } from "@/lib/kanab-quest-business";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
@@ -216,7 +217,7 @@ function RehireOffer({ contractId, snapshot, disabled, prepare, onSnapshot, onPa
   const waiting = loading || !currentOffer && !error;
   function retry() { setOffer(null); setError(""); setLoading(true); setAttempt(value => value + 1); }
   return <div className={styles.offer} aria-busy={waiting}>
-    {waiting ? <p role="status" data-staff-rehire-loading>Chargement du dernier contrat et des compétences enregistrées…</p> : null}
+    {waiting ? <div data-staff-rehire-loading><KqGameLoading>Chargement du dernier contrat et des compétences enregistrées…</KqGameLoading></div> : null}
     {error || stale ? <div className={desk.error} role="alert" data-staff-rehire-error><p>{error || "Le registre a changé. Recharge le dernier dossier pour préparer la réembauche."}</p><button type="button" disabled={disabled} onClick={retry}>Recharger le dossier</button></div> : null}
     {currentOffer && !waiting && !error && !stale ? <><h3 ref={heading} tabIndex={-1} className={styles.srOnly}>Dernier dossier de {currentOffer.employee.name} chargé</h3><RehireContractForm key={`${currentOffer.employee.id}:${attempt}`} employee={currentOffer.employee} snapshot={snapshot} disabled={disabled} prepare={prepare} onPayroll={onPayroll} /></> : null}
   </div>;

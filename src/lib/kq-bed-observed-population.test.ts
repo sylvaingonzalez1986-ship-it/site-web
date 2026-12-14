@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {describeKqMulchActivity,getKqBedPopulationSummary,getKqBedWormGroupCount} from "./kq-bed-observed-population";
+import {describeKqMulchActivity,getKqBedPopulationSummary,getKqBedWormGroupCount,getKqBedWormReadings} from "./kq-bed-observed-population";
 import type {KqBedColonies,KqBedHabitat} from "./kq-medium-recipes";
 
 const colony={points:4,capacity:4,status:"steady"} as const;
@@ -27,4 +27,16 @@ describe("Bac vivant — les relevés priment sur les indices",()=>{
   expect(describeKqMulchActivity(undefined,0)).toContain("Pas de relevé");
   expect(describeKqMulchActivity(undefined,100)).toBe("Décomposition terminée.");
  });
+});
+
+it("compte les vers suivis, pas les points, et distingue absence, attente et extinction", () => {
+ const animal = {id:1,age:10,health:70,layer:0,stage:"juvenile"} as const;
+ const life = {animals:[animal,{...animal,id:2}],births:2,deaths:0};
+ const habitat = {...rest,wormLife:{epigeic:life,endogeic:life,anecic:life}};
+ const observed = getKqBedWormReadings({...population,habitat,observation:{epigeic:"tracked",endogeic:"unknown",anecic:"extinct"}});
+ expect(observed.map(x=>x.count)).toEqual([2,null,0]);
+ expect(observed.map(x=>x.label)).toEqual(["2 suivis","Aucun relevé","0 · Colonie éteinte"]);
+ const incomplete = getKqBedWormReadings({...population,observation:{epigeic:"tracked",endogeic:"introduced",anecic:"absent"}});
+ expect(incomplete.map(x=>x.count)).toEqual([null,null,null]);
+ expect(incomplete.map(x=>x.label)).toEqual(["Aucun relevé","Relevé en attente","Absents"]);
 });

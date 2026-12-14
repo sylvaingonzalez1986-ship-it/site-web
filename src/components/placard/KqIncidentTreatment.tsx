@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import { Bug, FlaskConical, ChevronRight } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -94,7 +95,7 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
         </button>)}
       </div>}
       {kind && !choice && <div id={id + "-products"}>
-        {loading ? <p role="status">Chargement de la réserve…</p> : reserveError ? <p role="status">{reserveError} <button type="button" className={styles.basicCare} onClick={onLoad}>Réessayer</button></p> : reserve ? <>
+        {loading ? <KqGameLoading>Chargement de la réserve…</KqGameLoading> : reserveError ? <p role="status">{reserveError} <button type="button" className={styles.basicCare} onClick={onLoad}>Réessayer</button></p> : reserve ? <>
           {items.some(p => p.kind === kind) ? <ul className={styles.incidentTreatmentList}>{items.filter(p => p.kind === kind).map(p => {
             const art = getKqCareProductArtwork(p.code);
             const intendedUse = productUse(p.targets);
@@ -103,8 +104,10 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
               setError(""); setChoice({ code: p.code, key: createClientRequestKey() }); moveFocus("[data-incident-treatment-quote]");
             }}>
               {art && <Image src={art.src} alt="" width={42} height={42} />}
-              <span><strong>{p.name}</strong><small>{intendedUse || "Usage polyvalent"}</small>{p.pbi && <small>{p.pbi.role}</small>}
-              {!permission.allowed && <small>{permission.reason}</small>}</span><small className={styles.incidentTreatmentStock}>{stockLabel(stockOf(p.code), p.kind)} en réserve</small>{permission.allowed && <ChevronRight size={17} aria-hidden="true" />}
+              <span className={styles.incidentTreatmentIdentity}><strong>{p.name}</strong><small>{intendedUse || "Usage polyvalent"}</small>{p.pbi && <small>{p.pbi.role}</small>}
+                <small className={styles.incidentTreatmentStock}>{stockLabel(stockOf(p.code), p.kind)} en réserve</small>
+                {!permission.allowed && <small>{permission.reason}</small>}
+              </span>{permission.allowed && <ChevronRight size={17} aria-hidden="true" />}
             </button></li>;
           })}</ul> : <p>Aucun {kind === "pbi" ? "auxiliaire" : "intrant"} en réserve pour ce bac.</p>}
           {availableToOrder.filter(p => !order || order.code === p.code).map(p => {
@@ -152,8 +155,8 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
               const art = getKqCareProductArtwork(p.code);
               return <li key={p.code} className={styles.incidentTreatmentUnavailable}>
                 {art && <Image src={art.src} alt="" width={42} height={42} />}
-                <span><strong>{p.name}</strong><small>{productUse(p.targets)}</small></span>
-                <small className={styles.incidentTreatmentStock}>Aucun lâcher</small>
+                <span className={styles.incidentTreatmentIdentity}><strong>{p.name}</strong><small>{productUse(p.targets)}</small>
+                  <small className={styles.incidentTreatmentStock}>Aucun lâcher</small></span>
               </li>;
             })}</ul>
           </details>}

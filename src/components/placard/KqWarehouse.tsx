@@ -1,9 +1,11 @@
 ﻿"use client";
 
+import { KqLoadingSprout } from "./KqGameLoading";
 import { getKqRoomEquipmentOffer, projectKqRoomEquipment, validateKqRoomEquipment } from "@/lib/kq-warehouse-room-equipment";
 import { kqWarehouseShopPlacement } from "@/lib/kq-warehouse-shop-placement";
 import { KqZoneIncidentCare } from "./KqZoneIncidentCare";
 import { KqPlacedDeviceSheet } from "./KqPlacedDeviceSheet";
+import { KqEquipmentWearGauge } from "./KqEquipmentVitals";
 import { KqZoneEquipmentEffects } from "./KqZoneEquipmentEffects";
 import { KqBarChart } from "./KqVisuals";
 import { KqHelpDashboard, KqHelpGrid } from "./KqHelpDashboard";
@@ -2612,7 +2614,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       {adoptingServicePlan && <p className={styles.warning} data-warehouse-adoption>Seul le matériel affecté aux zones comptera dans la capacité. Le reste sera conservé en réserve.{adoptionBlocked && " Agrandis le stockage pour accueillir tes lots."}</p>}
       {adoptionBlocked && !adoptingServicePlan && <p className={styles.warning} data-warehouse-capacity-blocked>Stockage insuffisant pour tes lots. Agrandis la zone ou change de gamme.</p>}
       {!snapshot || !draft || !summary || !installedSummary ? <div className={styles.loading} role="status">{loading
-        ? <><LoaderCircle size={25} aria-hidden="true" />Chargement de ton installation…</>
+        ? <><KqLoadingSprout compact />Chargement de ton installation…</>
         : "L’entrepôt n’est pas disponible. Tu peux réessayer avec le bouton Actualiser."}</div> : <>
           {firstInstallationConfirmed && <div className={`${styles.campaignLaunch} ${styles.preparationAccess}`} data-warehouse-first-installation>
             <div className={styles.firstInstallation}>
@@ -2700,7 +2702,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                   {inspectedRoom && moveFromSheetButton(inspectedRoom)}
                   {inspectedRoom && draft && <KqPlacedDeviceSheet device={inspectedRoom} state={draft} dimensions={dimensions}
                     condition={roomInspectionState} wear={inspectedRoomAsset?.wearPercent}
-                    life={roomLife && inspectedRoom.assetId ? <KqRoomEquipmentLifeCard key={inspectedRoom.assetId} assetId={inspectedRoom.assetId}
+                    life={roomLife && inspectedRoom.assetId ? <KqRoomEquipmentLifeCard showWearGauge key={inspectedRoom.assetId} assetId={inspectedRoom.assetId}
                       adapter={roomLife} disabled={editing || dirty || locked || pending} buttonClass={board.control} onReport={recordRoomLife}
                       onBuyNew={() => { closeDeviceSheet(); openTargetedShop(roomOffer?.family ?? "climate", inspectedRoom.code); }} /> : undefined} />}
                 </AppDialog>
@@ -2713,16 +2715,16 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                     <p>Aucun bonus ni zone d’action sur les cultures. Pas de consommation électrique.</p>
                     {(() => {
                       const wear = getKqWarehouseHandling(snapshot.state, snapshot.cultureEquipment)[inspectedHandling.code];
-                      return wear === undefined ? <p>Usure non renseignée.</p>
-                        : <p>Usure : {wear} % · Gain de temps : {Math.round(100 * getKqWarehouseHandlingSaving(inspectedHandling.code, wear))} %.</p>;
+                      return <><KqEquipmentWearGauge remaining={wear === undefined ? undefined : 100 - wear} />
+                        {wear !== undefined && <p>Gain de temps : {Math.round(100 * getKqWarehouseHandlingSaving(inspectedHandling.code, wear))} %.</p>}</>;
                     })()}
                   </section></div>}
                   {!inspectedHandling && <>
                     {inspectedFan && <div className={styles.placedDeviceBody}><section>
                       <h3>État et consommation</h3><p>{getKqWarehouseDevice(inspectedFan.code)?.watts ?? "—"} W de puissance nominale.</p>
-                      {roomLife && inspectedFan.assetId ? <KqRoomEquipmentLifeCard key={inspectedFan.assetId} assetId={inspectedFan.assetId} adapter={roomLife}
+                      {roomLife && inspectedFan.assetId ? <KqRoomEquipmentLifeCard showWearGauge key={inspectedFan.assetId} assetId={inspectedFan.assetId} adapter={roomLife}
                         disabled={editing || dirty || locked || pending} buttonClass={board.control} onReport={recordRoomLife}
-                        onBuyNew={() => { closeDeviceSheet(); openTargetedShop("air", inspectedFan.code); }} /> : <p>Usure non renseignée.</p>}
+                        onBuyNew={() => { closeDeviceSheet(); openTargetedShop("air", inspectedFan.code); }} /> : <KqEquipmentWearGauge />}
                     </section></div>}
                     {inspectedFan?.assetId && roomLifeReports[inspectedFan.assetId]?.operational === false
                       ? <p>Aucun effet actuel sur les cultures.</p> : coverageDetails}
@@ -2912,16 +2914,16 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               close: () => { setUnscopedCulture(false); onCloseCulture?.(); },
             })}</div>
           </AppDialog>
-      <AppDialog open={!!menuZone && room === "culture"} onClose={closeZoneMenu} title={zoneMenuPage === "buddies" ? `Buddies · ${menuTitle}` : zoneMenuPage === "remove" ? `Supprimer · ${menuTitle}` : menuTitle} className={unifiedZone && menuZone && !("kind" in menuZone) ? styles.unifiedZoneDialog : zoneMenuPage === "buddies" ? styles.zoneBuddiesDialog : styles.zoneActionsDialog} bodyClassName={styles.zoneMenuBody} headerClassName={unifiedZone ? styles.unifiedZoneHeader : undefined} historyManagedByUrl={initialCultureOpen} dialogProps={{ "data-warehouse-zone-menu": true, "data-warehouse-unified-zone": unifiedZone && menuZone && !("kind" in menuZone) ? menuZone.id : undefined }}>
-        <div data-farm-guide-host />
-        {menuZone && snapshot && <>
-          {unifiedZone && !("kind" in menuZone) && ["actions", "culture", "soil", "care", "effects"].includes(zoneMenuPage) && <div className={styles.zoneSections} role="group" aria-label="Gérer cette zone">
+      <AppDialog open={!!menuZone && room === "culture"} onClose={closeZoneMenu} title={zoneMenuPage === "buddies" ? `Buddies · ${menuTitle}` : zoneMenuPage === "remove" ? `Supprimer · ${menuTitle}` : menuTitle} className={unifiedZone && menuZone && !("kind" in menuZone) ? styles.unifiedZoneDialog : zoneMenuPage === "buddies" ? styles.zoneBuddiesDialog : styles.zoneActionsDialog} bodyClassName={styles.zoneMenuBody} headerClassName={unifiedZone ? styles.unifiedZoneHeader : undefined} historyManagedByUrl={initialCultureOpen} dialogProps={{ "data-warehouse-zone-menu": true, "data-warehouse-unified-zone": unifiedZone && menuZone && !("kind" in menuZone) ? menuZone.id : undefined }}
+        navigation={snapshot && menuZone && unifiedZone && !("kind" in menuZone) && ["actions", "culture", "soil", "care", "effects"].includes(zoneMenuPage) && <div className={styles.zoneSections} role="group" aria-label="Gérer cette zone">
             {(!selectedProduction && (selectedRun || zonePreparationHref || initialCultureOpen)) && <button type="button" aria-pressed={zoneMenuPage === "culture"} data-zone-section="culture" data-sylvain-target={zoneMenuPage === "culture" ? undefined : selectedRun || initialCultureRunId ? "next-open" : "prepare-semis"} disabled={zoneActionBusy} onClick={() => showZoneSheetPage("culture")}>{selectedRun || initialCultureRunId ? "Culture" : "Semis"}</button>}
             {selectedRun && selectedRun.stageIndex < 5 && !editing && <button type="button" data-zone-section="care" aria-pressed={zoneMenuPage === "care"} disabled={locked || dirty || workInProgress || zoneActionBusy} onClick={() => openZoneCare(menuZone.id, "details")}>Soins</button>}
             {menuSaved && menuZone.optionCodes?.includes("SIM-SUBSTRATE-01") && <button type="button" aria-pressed={zoneMenuPage === "soil"} data-zone-section="soil" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("soil")}>Sol vivant</button>}
             {menuSaved && <button type="button" aria-label="Effets du matériel" aria-pressed={zoneMenuPage === "effects"} data-zone-section="effects" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("effects")}>Effets</button>}
             <button type="button" aria-pressed={zoneMenuPage === "actions"} data-zone-section="equipment" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("actions")}>Matériel</button>
-          </div>}
+          </div>}>
+        <div data-farm-guide-host />
+        {menuZone && snapshot && <>
           {(zoneMenuPage === "buddies" || zoneMenuPage === "remove") && <button type="button" className={styles.secondary} data-warehouse-zone-back disabled={removalBusy} onClick={() => setZoneMenuPage("actions")}>Retour aux actions de la zone</button>}
           {zoneMenuPage === "culture" && renderZoneCulture && !("kind" in menuZone) ? (
             <div className={styles.zoneCrop} data-zone-culture-panel={menuZone.id}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Check, CreditCard, LockKeyhole, RefreshCw, Zap } from "lucide-react";
 import { BUSINESS_IDENTITY } from "@/lib/business-identity";
@@ -270,7 +271,7 @@ export function KqSupportCampaign({ standalone = false, gameReturnHref }: { stan
       <section className={styles.summary} aria-labelledby={id + "-total"}>
         <h2 id={id + "-total"}>La cagnotte</h2>
         <div role="status">
-          {!summary ? <p>{error ? "Montant collecté momentanément indisponible." : "Chargement de la cagnotte…"}</p>
+          {!summary ? (error ? <p>Montant collecté momentanément indisponible.</p> : <KqGameLoading>Chargement de la cagnotte…</KqGameLoading>)
             : summary.needsReconciliation ? <p className={styles.pendingTotal}>Total en cours de vérification</p>
             : <>
               <p className={styles.amount}>{supportEuros(summary.collectedCents)} <span>collectés</span></p>

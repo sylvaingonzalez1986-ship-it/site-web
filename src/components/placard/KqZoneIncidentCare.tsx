@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { applyKqRemoteCare, createKqScopedRequest, getKqRemoteActiveRun, getKqRemoteCareShop, type KqRemoteActiveRun, purchaseKqRemoteCareProduct, readKqResponse } from "@/lib/kanab-quest-api";
 import { getKqCareSectorLabel, parseKqCareReserveSnapshot, type KqCareReserveSnapshot } from "@/lib/kanab-quest-care-reserve";
@@ -74,7 +75,7 @@ export function KqZoneIncidentCare({ runId, zoneId, label, onChange, onOpenCultu
     if (!updated) throw Error("Commande enregistrée. Actualise la réserve pour retrouver la livraison.");
     onChange?.();
   };
-  if (loading && !run) return <p role="status">Chargement du suivi du bac…</p>;
+  if (loading && !run) return <KqGameLoading>Chargement du suivi du bac…</KqGameLoading>;
   if (loadError) return <div><p role="status">{loadError}</p><button type="button" className={styles.basicCare} onClick={() => void reload()}>Actualiser le suivi</button></div>;
   if (!run?.state.incidentView) return <div>
     <p>Ce bac ne dispose pas d’une enquête de culture sur ce plan.</p>

@@ -5,7 +5,9 @@ import { resolve } from "node:path";
 const out=resolve("output/kq-zone-equipment-effects");
 await mkdir(out,{recursive:true});
 let source=(await readFile("scripts/audit-placard-warehouse-v4.mjs","utf8")).split("if(process.argv.includes('--preview'))")[0];
-source=source.replace("?? 3248","?? 3411");
+source=source.replace("?? 3248",process.argv.includes("--fiche")?"?? 3412":"?? 3411");
+source=source.replace("import {KqWarehouse}", 'import "/src/components/placard/kq-estran.css"; import retro from "/src/components/contest/ArenaRetro.module.css"; import {KqWarehouse}');
+source=source.replace(".render(<Fixture/>);", '.render(<main className={retro.surface} data-kq-skin="estran"><Fixture/></main>);');
 source=source.replace("export default function Link","export const useLinkStatus=()=>({pending:false}); export default function Link");
 source=source.replace("createKqWarehouseStarter,getKqWarehouseQuote}", "createKqWarehouseStarter,getKqWarehouseQuote,validateKqWarehouseState}");
 source=source.replace("    window.__requests=[];",`
@@ -37,13 +39,14 @@ source=source.replace("    window.__requests=[];",`
     window.__roomReads=[];
     const adapter={read:async assetId=>{
       window.__roomReads.push(assetId);
-      const operational=assetId!=="local-ac"||!query.has('broken');
-      return {assetId,revision:0,usedSeconds:operational?302400:10512000,remainingSeconds:operational?10209600:0,usableSeconds:10512000,operational,repairCents:null,cashCents:1500000};
+      if (assetId==="local-ac" && query.has('unknown')) throw new Error("État non disponible");
+      const remainingSeconds=assetId!=="local-ac"?10209600:query.has('broken')?0:query.has('low')?525600:10209600;
+      return {assetId,revision:0,usedSeconds:10512000-remainingSeconds,remainingSeconds,usableSeconds:10512000,operational:remainingSeconds>0,repairCents:null,cashCents:1500000};
     },repair:async()=>{throw new Error("Essai en lecture seule");}};
     window.__requests=[];`);
 source=source.replace("embedded={!query.has('modal')}",'workspaceNavigation roomEquipmentTrial roomLife={adapter} renderZoneCulture={()=> <section data-fixture-crop><strong>ACDC</strong><p>Santé de la culture</p></section>} embedded={!query.has("modal")}');
 source=source.replace("window.__apiCalls.push({url:String(url),method:init.method??'GET'});","window.__apiCalls.push({url:String(url),method:init.method??'GET'}); if(init.method && init.method!=='GET' && !(query.has('move') && init.method==='PATCH' && String(url)==='/api/arena/placard/warehouse'))return Response.json({error:'Essai en lecture seule'},{status:403}); if(String(url).includes('/warehouse/medium'))return Response.json(medium,{headers:{'X-Kq-Medium-Account':'warehouse-observation-test'}});");
-const fixture=resolve("scripts/.kq-placed-device-fixture.mjs");
+const fixture=resolve("scripts/.kq-placed-device-fixture-"+process.pid+".mjs");
 let server,browser;
 try {
   assert(source.includes("window.__roomReads")&&source.includes("roomLife={adapter}"));
@@ -64,8 +67,9 @@ try {
       assert.equal(await page.$(menu+" [data-zone-equipment-effects]"),null,"Le tableau ne doit pas recouvrir l’onglet initial.");
       return menu;
     };
-    for (const broken of [false,true]) {
-      await page.goto(runtime.origin+"/?compact"+(broken?"&broken":""),{waitUntil:"domcontentloaded"});
+    for (const test of ["normal","broken",...(width===390?["low","unknown"]:[])]) {
+      const broken=test==="broken";
+      await page.goto(runtime.origin+"/?compact&"+test,{waitUntil:"domcontentloaded"});
       await page.waitForSelector("[data-warehouse-v4]", {timeout:10000});
       await page.waitForSelector('[data-room-equipment-id="climate"] image',{visible:true});
       const image=await page.$('[data-room-equipment-id="climate"] image');
@@ -75,17 +79,34 @@ try {
       await page.touchscreen.tap(r.x+r.width*.5,r.y+r.height*.46);
       const dialog='dialog[data-warehouse-device-sheet="climate"][open]';
       await page.waitForSelector(dialog+' [data-device-grid="climate"]',{visible:true,timeout:10000});
-      await page.waitForFunction((d,broken)=>document.querySelector(d)?.textContent.includes(broken?"En panne":"En service"),{timeout:10000},dialog,broken);
+      await page.waitForFunction((d,t)=>document.querySelector(d+" [data-equipment-wear]")?.textContent.includes(t),{timeout:10000},dialog,
+        test==="unknown"?"Non renseignée":test==="low"?"5 %":test==="broken"?"0 %":"97,1 %");
+      const meter=await page.$(dialog+' [role="meter"]');
+      if(test==="unknown") assert.equal(meter,null,"Aucun zéro présenté comme une mesure");
+      else {
+        const value=Number(await meter.evaluate(e=>e.getAttribute("aria-valuenow")));
+        assert.equal(Math.round(value*10)/10,broken?0:test==="low"?5:97.1);
+        assert.equal(await meter.evaluate(e=>Number(e.getAttribute("aria-valuemax"))),100);
+      }
       const detail=await page.$eval(dialog,e=>e.textContent);
+      assert.match(detail,/0,90/);
+      assert.match(detail,/Électricité non mesurée séparément/);
+      assert(await page.$(dialog+" [data-equipment-consumption] svg"));
       assert.match(detail,/Meaco/);assert.match(detail,/Consommation/);assert.match(detail,/État et usure/);
       if(broken){assert.match(detail,/Aucun effet actuel/);assert.equal(await page.$(dialog+' [data-device-served-cell]'),null);}
       else{assert.match(detail,/0,75 % de rendement/);assert.equal(await page.$$eval(dialog+' [data-device-served-cell]',x=>x.length),3);}
       assert(await page.$eval(dialog,e=>e.scrollWidth<=e.clientWidth));
-      if(!broken&&width===390)await page.screenshot({path:resolve(out,"Fiche-meaco-390.png")});
+      if(width===390)await page.screenshot({path:resolve(out,`Fiche-meaco-${test}-390.png`)});
+      console.log("Jauge et coût", width,height,test,"OK");
       await tap(dialog+' button[aria-label="Fermer"]');
       await page.waitForSelector(dialog,{hidden:true});
       assert.equal(await page.$('[data-room-effect-cell]'),null);
       assert.equal(await page.evaluate(()=>window.__apiCalls.filter(c=>c.method!=="GET").length),0);
+    }
+    if(process.argv.includes("--fiche")){
+      console.log(`OK ${width} × ${height} : jauge, coût et ouverture au toucher`);
+      await page.close();
+      continue;
     }
     if(width===390||width===844){
       await page.goto(runtime.origin+"/?compact",{waitUntil:"domcontentloaded"});

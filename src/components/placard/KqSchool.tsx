@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowLeft } from 'lucide-react';
@@ -11,9 +12,9 @@ import { KqSchoolHome, schoolDestinations } from './KqSchoolHome';
 import retro from '../contest/ArenaRetro.module.css';
 import styles from './KqSchool.module.css';
 
-const Tournament = dynamic(() => import('./KqSchoolTournament').then(module => module.KqSchoolTournament), { ssr: false, loading: () => <p role="status">Ouverture du tournoi…</p> });
-const Reference = dynamic(() => import('./KqCannabisReference').then(module => module.KqCannabisReference), { ssr: false, loading: () => <p role="status">Ouverture de l’encyclopédie…</p> });
-const Rankings = dynamic(() => import('./KqSchoolRankings').then(module => module.KqSchoolRankings), { ssr: false, loading: () => <p role="status">Ouverture du classement…</p> });
+const Tournament = dynamic(() => import('./KqSchoolTournament').then(module => module.KqSchoolTournament), { ssr: false, loading: () => <KqGameLoading>Ouverture du tournoi…</KqGameLoading> });
+const Reference = dynamic(() => import('./KqCannabisReference').then(module => module.KqCannabisReference), { ssr: false, loading: () => <KqGameLoading>Ouverture de l’encyclopédie…</KqGameLoading> });
+const Rankings = dynamic(() => import('./KqSchoolRankings').then(module => module.KqSchoolRankings), { ssr: false, loading: () => <KqGameLoading>Ouverture du classement…</KqGameLoading> });
 export type { KqSchoolSection } from '@/lib/kanab-quest-school-navigation';
 /** Retained for archived components, which are no longer mounted by the school. */
 export function SchoolSources({ sources }: { sources: readonly KqSchoolSource[] }) {

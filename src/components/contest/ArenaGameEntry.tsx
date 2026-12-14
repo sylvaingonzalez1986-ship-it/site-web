@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useSyncExternalStore } from 'react';
 import { useCookieConsent } from '@/components/cookies/CookieConsentProvider';
 import { ARENA_RELEVE_SCENES } from '@/lib/arena-releve';
+import { KqGameLoading, KqLoadingSprout } from '../placard/KqGameLoading';
 import { KqBetaWelcome } from '../placard/KqBetaWelcome';
 import { QuarterCharacterGate } from './QuarterCharacterGate';
 import styles from './ArenaGameEntry.module.css';
@@ -12,12 +13,12 @@ import styles from './ArenaGameEntry.module.css';
 function IntroductionLoading() {
   return <div className={styles.loading} data-arena-introduction-loading role="status">
     <Image src={ARENA_RELEVE_SCENES.arrival} alt="" fill sizes="100vw" loading="eager" fetchPriority="high" />
-    <span>Ton accueil se prépare…</span>
+    <span className={styles.loadingLabel}><KqLoadingSprout compact />Ton accueil se prépare…</span>
   </div>;
 }
 
 const Game = dynamic(() => import('../placard/PlacardPlayerShell').then(module => module.PlacardPlayerShell), {
-  loading: () => <p role="status">Ton quartier se prépare…</p>,
+  loading: () => <KqGameLoading>Ton quartier se prépare…</KqGameLoading>,
 });
 const subscribeHydration = () => () => undefined;
 type EntryProps = { userId: string; connectionKey?: string | null; betaConnectionKey?: string | null; roomEquipmentAdmin?: boolean };

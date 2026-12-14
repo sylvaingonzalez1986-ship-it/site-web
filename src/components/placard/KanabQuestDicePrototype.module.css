@@ -1109,6 +1109,7 @@ dialog.verdictDialog { width: min(480px, calc(100vw - 24px)); background: #fffaf
 .roomShortcuts { display: none; }
 .roomTreatment { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .75rem; margin-block: .5rem; scroll-margin-top: 5rem; }
 .roomTreatment span { flex: 1 1 13rem; }
+.roomShortcuts button { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); cursor: pointer; }
 .roomTreatment button, .roomShortcuts button { min-height: 44px; padding: .35rem .85rem; background: transparent; border: 2px solid transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; box-shadow: none; color: #172923; font-weight: 750; }
 @media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
   .roomShortcuts { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin: .4rem 0 .7rem; }

@@ -22,12 +22,13 @@ export type AppDialogProps = {
   closeLabel?: string;
   closeOnBackdrop?: boolean;
   historyManagedByUrl?: boolean;
+  navigation?: ReactNode;
   footer?: ReactNode;
   dialogProps?: { id?: string } & { [key: `data-${string}`]: string | boolean | undefined };
 };
 
 /** A native top-layer dialog with a persistent exit and one scrolling body. */
-export function AppDialog({ open, onClose, title, label, labelledBy, children, className = "", bodyClassName = "", headerClassName = "", closeLabel = "Fermer", closeOnBackdrop = true, historyManagedByUrl = false, footer, dialogProps }: AppDialogProps) {
+export function AppDialog({ open, onClose, title, label, labelledBy, children, className = "", bodyClassName = "", headerClassName = "", closeLabel = "Fermer", closeOnBackdrop = true, historyManagedByUrl = false, navigation, footer, dialogProps }: AppDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -92,6 +93,7 @@ export function AppDialog({ open, onClose, title, label, labelledBy, children, c
       </button>
     </header>
     <DialogNavigation value={navigate}>
+      {navigation}
       <div className={`${styles.body} ${bodyClassName}`} data-app-dialog-body>{children}</div>
       {footer ? <footer className={styles.footer}>{footer}</footer> : null}
     </DialogNavigation>

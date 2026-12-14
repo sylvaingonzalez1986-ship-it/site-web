@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useKqTentSelection } from "./KqTentSelector";
 
 import { getKqMarketReputationProgress, KQ_MARKET_REPUTATION_TIERS, selectKqMarketOffer, type KqPricePolicy } from "@/lib/kanab-quest-market-demand";
@@ -488,7 +489,7 @@ export function LegacyKqMarketDesk({ onOpenShop }: { onOpenShop: (equipmentCode?
       </details>
 
       {error ? <div className={styles.errorBanner} role="alert">{error}<button type="button" onClick={() => void loadMarket()}>Réessayer</button></div> : null}
-      {loading ? <div className={styles.loading}><LoaderCircle aria-hidden="true" /><strong>Le jury ouvre les dossiers…</strong></div> : null}
+      {loading ? <KqGameLoading className={styles.loading}>Le jury ouvre les dossiers…</KqGameLoading> : null}
 
       {!loading && snapshot && snapshot.lots.length === 0 ? (
         <section className={styles.emptyState}>

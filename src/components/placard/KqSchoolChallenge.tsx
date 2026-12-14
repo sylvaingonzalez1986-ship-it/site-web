@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import Image from 'next/image';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowRight,BookOpen,Check,Circle,Clock,Diamond,RotateCcw,Sparkles,Square,Triangle,Trophy,X} from 'lucide-react';
@@ -78,7 +79,7 @@ export function KqSchoolChallenge({ownerId,onEncyclopedia,onOpen}:{ownerId?:stri
  return <section className={styles.challenge} data-school-challenge data-motion={animations?'on':'off'} aria-label="Salle de quiz">
   {error?<div className={styles.error} role="alert"><p>{error}</p>{rejected&&!obsoletePending?<button type="button" disabled={busy} data-challenge-recover onClick={()=>{setPending(null);setPendingVersion(null);setRejected(false);if(ownerId)clearStoredPending(ownerId);void load();}}>Retrouver la partie enregistrée</button>:retryablePending&&snapshot&&!loading?<button type="button" disabled={busy} data-challenge-retry onClick={()=>void submit(retryablePending)}>Retrouver cette validation</button>:<button type="button" disabled={loading} onClick={()=>void load()}>Réessayer la connexion</button>}</div>:null}
   {retryablePending&&snapshot&&!loading&&!error?<p className={styles.pending} role="status">{busy?'Enregistrement…':'Une action attend sa confirmation.'}{!busy?<button type="button" data-challenge-retry onClick={()=>void submit(retryablePending)}>Reprendre l’envoi</button>:null}</p>:null}
-  {loading&&!snapshot?<p role="status">Ouverture de la salle de quiz…</p>:null}
+  {loading&&!snapshot?<KqGameLoading>Ouverture de la salle de quiz…</KqGameLoading>:null}
   {snapshot&&migrationRequired?<div ref={migrationFocus} tabIndex={-1} className={styles.migration} data-challenge-migration aria-labelledby="challenge-migration-title"><h2 id="challenge-migration-title">Le quiz a changé</h2><p>Une nouvelle banque de {HEMP_QUIZ_BANK_SIZE} questions sur le chanvre t’attend. Commence une nouvelle série ; tes scores de parties terminées restent conservés.</p><button type="button" className={styles.primary} disabled={!ownerId||busy||Boolean(retryablePending)} data-challenge-start data-challenge-migrate onClick={start}>Commencer une nouvelle série<ArrowRight size={20} aria-hidden/></button></div>:null}
   {!round&&!loading&&!migrationRequired?<div className={styles.welcome} data-challenge-lobby>
    <h2>Le grand quiz du chanvre</h2><p className={styles.lobbyFormat}>20 questions · {HEMP_QUIZ_TOPICS.length} thèmes · 4 niveaux</p>

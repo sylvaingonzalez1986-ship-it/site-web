@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useState } from 'react';
 import { cannabisReferenceTopic, findCannabisReferenceArticle, loadCannabisReferenceCatalog } from '@/lib/kanab-quest-cannabis-reference';
 import type { CannabisReferenceCatalog } from '@/lib/kanab-quest-cannabis-reference-types';
@@ -22,7 +23,7 @@ export function KqCannabisReference({ moduleId, passageId, onOpen, onHome }: {
   }, [retry]);
   const lookup = Boolean(passageId && !passageId.startsWith('library-theme-'));
   if (lookup && error) return <div role="alert"><p>L’encyclopédie de QuizzShow n’a pas pu s’ouvrir.</p><button type="button" onClick={() => { setError(false); setRetry(value => value + 1); }}>Réessayer</button></div>;
-  if (lookup && !catalog) return <p role="status">Ouverture de l’article…</p>;
+  if (lookup && !catalog) return <KqGameLoading>Ouverture de l’article…</KqGameLoading>;
   const article = catalog && lookup ? findCannabisReferenceArticle(catalog, moduleId, passageId) : undefined;
   const topicId = cannabisReferenceTopic(passageId?.startsWith('library-theme-') ? passageId.slice(14) : moduleId);
   return <div data-cannabis-reference data-reference-origin={passageId} style={{ minWidth: 0 }}>

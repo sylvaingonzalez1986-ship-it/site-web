@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, RefreshCw } from "lucide-react";
 import { getKqCareProduct } from "@/lib/kanab-quest-care";
@@ -63,7 +64,7 @@ export function KqCulturePurchases({ refreshKey }: { refreshKey: string }) {
     <summary className={styles.purchaseToggle}><h2>Achats d’intrants</h2><ChevronDown size={22} aria-hidden="true" /></summary>
     <div className={styles.purchaseContent}>
     <div className={styles.heading}><p className={styles.incomplete}>Intrants, PBI et entretien payés à l’achat, pendant la culture ou pour la réserve.</p><button type="button" className={styles.secondary} aria-label="Actualiser les achats d’intrants" disabled={!current || loadingMore} onClick={() => setRetry(value => value + 1)}><RefreshCw size={16} aria-hidden="true" /> Actualiser</button></div>
-    {!current ? <p role="status">Chargement du registre…</p> : current.error ? <p className={styles.purchaseError} role="alert">{current.error}</p> : data ? <>
+    {!current ? <KqGameLoading>Chargement du registre…</KqGameLoading> : current.error ? <p className={styles.purchaseError} role="alert">{current.error}</p> : data ? <>
       <div className={styles.purchaseSummary}><div><span>Total déjà payé</span><strong>{money(data.totalPaidCents)}</strong></div><p><Check size={17} aria-hidden="true" /> {data.totalCount.toLocaleString("fr-FR")} achat{data.totalCount !== 1 ? "s" : ""} enregistré{data.totalCount !== 1 ? "s" : ""}<small>Ces montants ne sont plus à régler.</small></p></div>
       {data.items.length > 0 ? <>
         <div className={styles.purchaseTableWrap}><table className={styles.purchaseTable}>

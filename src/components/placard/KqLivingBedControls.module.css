@@ -344,3 +344,15 @@
 :global([data-warehouse-unified-zone]) .bed :is(.quote, .quickFill, button, summary, input) {
   scroll-margin-block-start: 4rem;
 }
+
+.wormPopulation { min-width: 0; display: grid; gap: .55rem; margin: .25rem 0; }
+.wormPopulation figcaption { display: flex; align-items: center; gap: .45rem; font-weight: 800; }
+.wormPopulation ul { list-style: none; display: grid; gap: .55rem; margin: 0; padding: 0; }
+.wormPopulation ul > li { display: grid; min-width: 0; gap: .24rem; border: 0; padding: 0; }
+.wormPopulation li > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .2rem .65rem; }
+.wormPopulationTrack { display: block; min-width: 0; block-size: .56rem; overflow: hidden; border: 1px solid #728575; border-radius: .2rem; background: #e6eadb; }
+.wormPopulationTrack[data-unmeasured] { border-style: dashed; background: transparent; }
+.wormPopulationTrack > span { display: block; height: 100%; background: var(--worm-bar, #4f7254); }
+.wormPopulation [data-worm-population="epigeic"] { --worm-bar: #9e4c34; }
+.wormPopulation [data-worm-population="endogeic"] { --worm-bar: #42755f; }
+.wormPopulation [data-worm-population="anecic"] { --worm-bar: #665279; }

@@ -1,12 +1,14 @@
 "use client";
 
+import { KqLoadingSprout } from "./KqGameLoading";
+
 import { getKqTrimStorageReturn } from "@/lib/kanab-quest-jury-readiness";
 import "./kq-typography.css";
 import "./kq-estran.css";
 
 import dynamic from "next/dynamic";
 import { KqEstranArt } from "./KqPrintedArt";
-import { KqCut, KqEmblem } from "./KqEmblem";
+import { KqCut } from "./KqEmblem";
 import { useRouter } from "@/components/navigation/NavigationFeedback";
 import { navigateWithDraftGuard } from "@/lib/navigation-guard";
 import { navigateAfterOverlays } from "@/lib/overlay-history";
@@ -51,7 +53,7 @@ function PlacardViewLoading() {
   return (
     <div className={styles.loadingView} role="status">
       <span className={styles.statusSign}>
-        <KqEmblem kind="menu" className={styles.needle} />
+        <KqLoadingSprout compact />
         Chargement…
       </span>
     </div>
@@ -84,17 +86,17 @@ const KqMissionCenter = dynamic(
   () => import("./KqMissionCenter").then((module) => module.KqMissionCenter),
   { loading: PlacardViewLoading },
 );
-const KqBotteCollection = dynamic(() => import("./KqBotteCollection").then((module) => module.KqBotteCollection), { ssr: false });
+const KqBotteCollection = dynamic(() => import("./KqBotteCollection").then((module) => module.KqBotteCollection), { ssr: false, loading: PlacardViewLoading });
 const KqSchool = dynamic(() => import("./KqSchool").then(module => module.KqSchool), { loading: PlacardViewLoading });
 const KqWarehouseEntry = dynamic(() => import("./KqWarehouseEntry").then((module) => module.KqWarehouseEntry), { loading: PlacardViewLoading });
 const KqPlacardHud = dynamic(() => import("./KqPlacardHud").then((module) => module.KqPlacardHud), { loading: PlacardViewLoading });
 
 const KqHarvests = dynamic(() => import("./KqHarvests").then(module => module.KqHarvests), { loading: PlacardViewLoading });
-const KqFarmGuide = dynamic(() => import("./KqFarmGuide").then(module => module.KqFarmGuide), { ssr: false });
+const KqFarmGuide = dynamic(() => import("./KqFarmGuide").then(module => module.KqFarmGuide), { ssr: false, loading: PlacardViewLoading });
 const KqFinancialSupport = dynamic(() => import("./KqFinancialSupport").then(module => module.KqFinancialSupport), { loading: PlacardViewLoading });
 const VillageWorld = dynamic(() => import("./world/VillagePrototype").then(module => module.VillagePrototype), {
   ssr: false,
-  loading: () => <div className={styles.worldLoading} role="status"><span className={styles.statusSign}><KqEmblem kind="menu" className={styles.needle} />Chargement du quartier…</span></div>,
+  loading: () => <div className={styles.worldLoading} role="status"><span className={styles.statusSign}><KqLoadingSprout compact />Chargement du quartier…</span></div>,
 });
 const BuildingRoom = dynamic(() => import("./world/BuildingRoom"), { loading: PlacardViewLoading });
 
@@ -496,7 +498,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       aria-live="polite"
     >
       <span className={styles.statusSign}>
-        <KqEmblem kind="menu" className={styles.needle} />
+        <KqLoadingSprout compact />
         Ouverture {PLACARD_VIEW_LABELS[pendingView]}…
       </span>
     </div>

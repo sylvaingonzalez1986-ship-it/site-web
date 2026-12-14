@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
 import { BookOpen, Gift, PackageOpen, RefreshCw } from "lucide-react";
@@ -194,7 +195,7 @@ function BuddiePackCounter({ embedded = false, onOpenCollection, onBusyChange, u
     </div>
     <div className={styles.counter}>
       <div className={styles.summary}><span><small>Ta cagnotte</small><strong data-buddie-pack-points>{authLoading || loading ? "…" : ticketsLoaded ? loyalty.spendablePoints.toLocaleString("fr-FR") : "Indisponibles"} <small>points fidélité</small></strong></span><span><small>Dans ton album</small><strong>{loading ? "…" : `${inventory?.uniqueOwned ?? 0} / ${inventory?.totalCards || 52}`}</strong></span></div>
-      {authLoading || loading ? <p className={styles.notice} role="status">Chargement de tes packs…</p> : !isAuthenticated ? <Link className={styles.primary} href="/compte/connexion?next=/arene/placard%3Fview%3Dshop">Me connecter</Link> : <>
+      {authLoading || loading ? <KqGameLoading className={styles.notice}>Chargement de tes packs…</KqGameLoading> : !isAuthenticated ? <Link className={styles.primary} href="/compte/connexion?next=/arene/placard%3Fview%3Dshop">Me connecter</Link> : <>
         {!config?.isActive && <p className={styles.notice} role="status">Les packs Buddies sont momentanément indisponibles.</p>}
         {available.length > 0 ? <div className={styles.ready}><span><strong data-buddie-pack-available>{ticketsLoaded ? available.length : "?"}</strong> pack{available.length > 1 ? "s" : ""} à ouvrir</span><button type="button" data-buddie-pack-open data-sylvain-target={guideNeedsBuddy ? "prepare-pack-open" : undefined}
           className={styles.open} disabled={unavailable || busy || available.length === 0} onClick={() => { if (!actionLock.current && available[0]) setSelectedTicket(available[0]); }}><PackageOpen size={19} aria-hidden="true" /> Ouvrir un pack</button></div> : null}

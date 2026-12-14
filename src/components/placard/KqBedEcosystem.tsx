@@ -6,7 +6,7 @@ import {kqBedVisualGrowth} from "@/lib/kq-bed-visual-growth";
 import {KQ_BED_WATER_LAYER_NAMES,describeKqBedWaterContrast,formatKqBedWaterIndex} from "@/lib/kq-bed-water-reading";
 import {kqBedSpatial} from "@/lib/kq-bed-spatial";
 import {compareKqBedTimelineCheckpoint,describeKqBedTimelineEvent,getKqBedTimelineEvents,kqBedDate} from "@/lib/kq-bed-timeline-reading";
-import {KQ_MULCH_LABELS} from "@/lib/kq-bed-mulch";
+import {KQ_MULCH_LABELS,type KqMulchCode} from "@/lib/kq-bed-mulch";
 import {createKqEcosystemRenderer,kqBedLayerAt,type KqEcosystemScene,type KqEcosystemHit} from "./kq-bed-ecosystem-render";
 import css from "./KqBedEcosystem.module.css";
 
@@ -22,7 +22,7 @@ const isFamily=(type:KqEcosystemHit["kind"]):type is Family=>type==="worms"||typ
 type Point={x:number;y:number};
 const maxZoom=18;
 type Camera=Point&{zoom:number};
-type BedProps={bed:KqLivingBed;zoneId:string;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number;observationOwner?:string;onPanel?:(name:"life"|"mulch"|"reserve"|"mix")=>void;onWater?:()=>void;onHealth?:()=>void;disabled?:boolean};
+type BedProps={previewMulch?:KqMulchCode|null;animatePreview?:boolean;bed:KqLivingBed;zoneId:string;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number;observationOwner?:string;onPanel?:(name:"life"|"mulch"|"reserve"|"mix")=>void;onWater?:()=>void;onHealth?:()=>void;disabled?:boolean};
 type Actor=KqBedWorm&{key:string;kind:Family;label:string;role:string;activity?:string;refuge?:boolean};
 type Reading={key:string;actors:Actor[];populations?:Partial<Record<Family,KqBedColony>>;pressure?:string|null;scene:KqEcosystemScene;spatial:ReturnType<typeof kqBedSpatial>;cycleCount:number;reserve:number;pending:KqLivingBed["feedSource"];phase:string|null;observedAt:number};
 const bounded=(cam:Camera):Camera=>({zoom:cam.zoom,x:clamp(cam.x,W/(2*cam.zoom),W-W/(2*cam.zoom)),y:clamp(cam.y,H/(2*cam.zoom),H-H/(2*cam.zoom))});
@@ -59,7 +59,7 @@ function reading(props:BedProps):Reading{
  return {key,scene,spatial,populations,pressure,actors,cycleCount:bed.cycles,reserve:bed.reserve,pending:bed.feedReadyAt?bed.feedSource:null,phase:growth?.label??null,observedAt:serverNow??0};
 }
 export function KqBedEcosystem(props:BedProps){
- const {bed,zoneId,running,stage,cycle,serverNow,observationOwner,onPanel,onWater,onHealth,disabled}=props;
+ const {bed,zoneId,running,stage,cycle,serverNow,observationOwner,onPanel,onWater,onHealth,disabled,previewMulch,animatePreview}=props;
  const latest=useMemo(()=>reading({bed,zoneId,running,stage,cycle,serverNow}),[bed,zoneId,running,stage,cycle,serverNow]);
  const [record,setRecord]=useState<{owner:string|undefined;readings:Reading[]}>({owner:observationOwner,readings:[]});
  const history=record.owner===observationOwner?record.readings:[];
@@ -92,14 +92,6 @@ export function KqBedEcosystem(props:BedProps){
   });
   return ()=>{stopped=true;cancelAnimationFrame(frame);};
  },[latest,observationOwner,zoneId]);
- useEffect(()=>{
-  const target=preview.current,ctx=target?.getContext("2d",{alpha:false});
-  if(!target||!ctx)return;
-  const renderer=createKqEcosystemRenderer();
-  ctx.setTransform(target.width/W,0,0,target.height/H,0,0);
-  renderer.draw(ctx,latest.scene,0);
-  renderer.dispose();
- },[latest]);
  const [active,setActive]=useState(false),[paused,setPaused]=useState(false),[clean,setClean]=useState(false),[overlay,setOverlay]=useState(false);
  const [view,setView]=useState(initial),[previous,setPrevious]=useState<Camera|null>(null);
  const [interventions,setInterventions]=useState(false);
@@ -118,7 +110,30 @@ export function KqBedEcosystem(props:BedProps){
  const [reduced,setReduced]=useState(false),[allowMotion,setAllowMotion]=useState(false);
  const still=reduced&&!allowMotion;
  useEffect(()=>{const m=matchMedia("(prefers-reduced-motion: reduce)");const update=()=>setReduced(m.matches);update();m.addEventListener("change",update);return ()=>m.removeEventListener("change",update);},[]);
- useEffect(()=>{focused.current={view,tracked,overlay,cell,picked,paused,clean};current.current=chosen;requestDraw.current();},[view,tracked,overlay,cell,picked,paused,chosen,clean]);
+ const liveScene=useMemo(()=>previewMulch?{...latest.scene,mulch:previewMulch,decay:0}:latest.scene,[latest.scene,previewMulch]);
+ // The candidate cover is a paint-only preview. Recorded readings still use latest.scene.
+ useEffect(()=>{
+  const target=preview.current,ctx=target?.getContext("2d",{alpha:false});
+  if(!target||!ctx)return;
+  const renderer=createKqEcosystemRenderer();
+  ctx.setTransform(target.width/W,0,0,target.height/H,0,0);
+  renderer.draw(ctx,liveScene,0);
+  if(!animatePreview||still||active){return ()=>renderer.dispose();}
+  let frame=0,first=0,last=0;
+  const tick=(t:number)=>{
+   if(!first)first=t;
+   if(t-last>=50){renderer.draw(ctx,liveScene,(t-first)/1000);last=t;}
+   frame=requestAnimationFrame(tick);
+  };
+  const observer=new IntersectionObserver(([entry])=>{
+   cancelAnimationFrame(frame);frame=0;
+   if(entry?.isIntersecting){first=0;last=0;frame=requestAnimationFrame(tick);}
+  });
+  observer.observe(target);
+  return ()=>{observer.disconnect();cancelAnimationFrame(frame);renderer.dispose();};
+ },[liveScene,animatePreview,still,active]);
+ const shownScene=replay===null?liveScene:chosen.scene;
+ useEffect(()=>{focused.current={view,tracked,overlay,cell,picked,paused,clean};current.current={...chosen,scene:shownScene};requestDraw.current();},[view,tracked,overlay,cell,picked,paused,chosen,shownScene,clean]);
  useEffect(()=>{
   if(!active||!playingHistory||replay===null)return;
   if(replay>=history.length-1)return;
@@ -277,14 +292,15 @@ export function KqBedEcosystem(props:BedProps){
 
  const observedDate=chosen.observedAt>0 ? new Intl.DateTimeFormat("fr-FR",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Paris"}).format(chosen.observedAt):null;
  return <>
-  <button ref={trigger} className={css.open} type="button" onClick={open} aria-label="Ouvrir la coupe du bac en plein écran" disabled={disabled} data-sylvain-target="living-bed" data-bed-ecosystem-open><canvas ref={preview} width={480} height={250} aria-hidden="true"/><span>Ouvrir la coupe</span></button>
+  <button ref={trigger} className={css.open} type="button" onClick={open} aria-label="Ouvrir la coupe du bac en plein écran" disabled={disabled} data-sylvain-target="living-bed" data-bed-ecosystem-open><canvas ref={preview} width={480} height={250} aria-hidden="true" data-bed-cover={liveScene.mulch??"bare"} data-bed-cover-preview={!!previewMulch||undefined}/><span>Ouvrir la coupe</span></button>
+  {previewMulch&&<small role="status" data-bed-mulch-preview>Aperçu non posé · {KQ_MULCH_LABELS[previewMulch]}</small>}
   <dialog ref={dialog} onClose={finish} onCancel={e=>{e.preventDefault();e.stopPropagation();close();}} className={css.dialog} aria-labelledby={titleId} data-bed-ecosystem data-clean={clean||undefined}>
    {active&&<>
     <canvas className={css.canvas} ref={canvas} tabIndex={0} role="img" aria-label="Coupe animée du bac. Les flèches déplacent la vue après un zoom ; plus et moins règlent le zoom."
      onPointerDown={pointerStart} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e)} onPointerCancel={e=>pointerEnd(e,true)} onKeyDown={keyboard}/>
     {!clean&&<div className={css.chrome}>
     <header className={css.top}>
-     <div><h2 id={titleId}>Le bac vivant</h2><p>{replay===null?(chosen.phase??"Sol en repos"):"Relevé passé"}{chosen.spatial.cover? ` · ${KQ_MULCH_LABELS[chosen.spatial.cover]}`:""}</p></div>
+     <div><h2 id={titleId}>Le bac vivant</h2><p>{replay===null?(chosen.phase??"Sol en repos"):"Relevé passé"}{replay===null&&previewMulch?` · Aperçu non posé : ${KQ_MULCH_LABELS[previewMulch]}`:chosen.spatial.cover? ` · ${KQ_MULCH_LABELS[chosen.spatial.cover]}`:""}</p></div>
      <div className={css.topActions}><button type="button" onClick={()=>setClean(true)} aria-label="Masquer les commandes">Vue seule</button><button type="button" onClick={close} className={css.exit}>Fermer <span aria-hidden="true">×</span></button></div>
     </header>
     <div className={css.viewTools}><div className={css.zoom} role="group" aria-label="Cadrage">
@@ -311,7 +327,7 @@ export function KqBedEcosystem(props:BedProps){
         {isFamily(picked.kind)&&!pickedPopulation&&<p>Population non renseignée dans ce relevé.</p>}
         {picked.kind==="fungi"&&<p><b>{chosen.spatial.fungi?fungalStatus[chosen.spatial.fungi]:"Activité non renseignée"}.</b></p>}
         {chosen.pressure&&<p>Habitat : {chosen.pressure}.</p>}
-        <p>{roles[picked.kind]}</p>
+        <p>{picked.kind==="mulch"&&previewMulch&&replay===null?"Aperçu visuel : aucun effet tant que ce paillage n’est pas posé.":roles[picked.kind]}</p>
         {isFamily(picked.kind)&&<small>Comportement illustré. Pas de fiche individuelle dans ce relevé.</small>}
        </>}
       </div>
@@ -375,7 +391,7 @@ export function KqBedEcosystem(props:BedProps){
        const actor=namedOptions.find(a=>a.key===value);
        setPicked(target??(actor?{id:actor.key,kind:actor.kind,label:actor.label,x:W/2,y:H/2,action:"Observation en cours…",detail:""}:null));setInterventions(false);setTracked(null);setOverlay(false);setJournal(false);}}>
        <option value="">Observer…</option>{namedOptions.length>0&&<optgroup label="Habitants suivis">{namedOptions.map(a=><option key={a.key} value={a.key}>{a.label} · nº {a.id}</option>)}</optgroup>}
-       {Object.entries(labels).filter(([v])=>!namedOptions.some(a=>a.kind===v)).map(([v,name])=><option key={v} value={v} disabled={v==="worms"?!chosen.scene.worms:v==="springtails"?!chosen.scene.springtails:v==="woodlice"?!chosen.scene.woodlice:v==="fungi"?!chosen.scene.fungi:v==="roots"?!chosen.scene.roots:!chosen.scene.mulch}>{name}</option>)}
+       {Object.entries(labels).filter(([v])=>!namedOptions.some(a=>a.kind===v)).map(([v,name])=><option key={v} value={v} disabled={v==="worms"?!chosen.scene.worms:v==="springtails"?!chosen.scene.springtails:v==="woodlice"?!chosen.scene.woodlice:v==="fungi"?!chosen.scene.fungi:v==="roots"?!chosen.scene.roots:!shownScene.mulch}>{name}</option>)}
      </select></label>
      {(onPanel||onWater||onHealth)&&<button type="button" aria-pressed={interventions} onClick={()=>{setInterventions(v=>!v);setJournal(false);setReplay(null);setPlayingHistory(false);setOverlay(false);setPicked(null);setTracked(null);}}>Agir</button>}
      <button type="button" ref={journalOpener} aria-pressed={journal||replay!==null} onClick={toggleJournal}>{timeline?"Journal":"Relevés"}</button>

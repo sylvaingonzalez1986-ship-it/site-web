@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "../KqGameLoading";
 import dynamic from "next/dynamic";
 import { Component, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { QuarterCharacterContext } from "../../contest/QuarterCharacterContext";
@@ -14,7 +15,7 @@ import type { VillageBuildingKind } from "./village-buildings";
 import type { InteriorObject, InteriorQuality } from "./interior-types";
 import styles from "./InteriorExperience.module.css";
 
-const Scene = dynamic(() => import("./InteriorCanvas"), { ssr: false, loading: () => <p className={styles.loading} role="status">Ouverture du lieu…</p> });
+const Scene = dynamic(() => import("./InteriorCanvas"), { ssr: false, loading: () => <KqGameLoading className={styles.loading}>Ouverture du lieu…</KqGameLoading> });
 class InteriorBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
@@ -112,7 +113,7 @@ export function InteriorExperience({ id, suspended, onNavigate, onExit }: {
     {!ready && !unavailable ? <p className={styles.loading} role="status">Préparation de l’intérieur…</p> : null}
     {!editing && <aside className={styles.inspector} aria-label="Activités du lieu">
       {id === "warehouse" && <div className={styles.balance}>
-        {warehouse.loading ? <span role="status">Chargement de ton plan…</span> : warehouse.snapshot ? <><strong>{formatKqCash(warehouse.snapshot.cashCents)}</strong><span>{dimensions.columns * dimensions.rows} m² · {warehouse.snapshot.state.zones.length} zones de culture</span></> : <button type="button" onClick={() => void warehouse.reload()}>Réessayer le chargement</button>}
+        {warehouse.loading ? <KqGameLoading>Chargement de ton plan…</KqGameLoading> : warehouse.snapshot ? <><strong>{formatKqCash(warehouse.snapshot.cashCents)}</strong><span>{dimensions.columns * dimensions.rows} m² · {warehouse.snapshot.state.zones.length} zones de culture</span></> : <button type="button" onClick={() => void warehouse.reload()}>Réessayer le chargement</button>}
       </div>}
       <label className={styles.destination}>Choisir un objet<select aria-label="Objet du lieu" value={focusedId ?? ""} disabled={warehouse.dirty} onChange={event => choose(event.target.value)}>
         <option value="">Objets et activités</option>{room.objects.map(object => <option key={object.id} value={object.id}>{object.label}</option>)}

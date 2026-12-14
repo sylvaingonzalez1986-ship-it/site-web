@@ -1,7 +1,7 @@
 ﻿.loading { position: fixed; inset: 0; z-index: 100; display: grid; place-items: end center; overflow: hidden; background: #fff1d6; color: #172923; }
-.loading img { object-fit: cover; object-position: center 42%; }
-.loading span { position: relative; margin: 24px; padding: 12px 20px; border: 2px solid transparent; background: transparent; border-image: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; font-family: var(--font-body), sans-serif; font-weight: 700; }
-@media (max-width: 700px) { .loading img { object-position: 40% center; } }
+.loading > img { object-fit: cover; object-position: center 42%; }
+.loadingLabel { position: relative; display: inline-flex; align-items: center; gap: .6rem; margin: 24px; padding: 12px 20px; border: 2px solid transparent; background: transparent; border-image: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; font-family: var(--font-body), sans-serif; font-weight: 700; }
+@media (max-width: 700px) { .loading > img { object-position: 40% center; } }
 
 .entry { composes: gameSurface from './ArenaRetro.module.css'; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100dvh; background: #fff1d6; color: #172923; font-family: var(--font-body), sans-serif; }
 .entry * { box-sizing: border-box; }

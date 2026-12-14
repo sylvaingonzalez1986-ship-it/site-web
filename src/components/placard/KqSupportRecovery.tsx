@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { ArrowRight, RefreshCw } from "lucide-react";
@@ -15,7 +16,7 @@ import { KqSupportPackOpening, requestKqSupportPackOpening, type KqOpenedSupport
 import styles from "./KqSupportRecovery.module.css";
 
 const KqMissionCenter = dynamic(() => import("./KqMissionCenter").then(module => module.KqMissionCenter), {
-  loading: () => <p role="status">Ouverture de tes missions…</p>,
+  loading: () => <KqGameLoading>Ouverture de tes missions…</KqGameLoading>,
 });
 
 /** This is a route to existing rewards. Looking at it never claims, buys or opens a pack. */

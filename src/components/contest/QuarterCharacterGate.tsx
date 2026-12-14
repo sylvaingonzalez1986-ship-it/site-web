@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from '../placard/KqGameLoading';
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -132,7 +133,7 @@ export function QuarterCharacterGate({ ownerId, enabled = true, children }: { ow
   </main>;
   return <main className={styles.characterWelcome} data-quarter-character-gate>
     <h1>Bienvenue au Quartier</h1>
-    {!enabled || state === "loading" ? <p role="status">Ton accueil se prépare…</p>
+    {!enabled || state === "loading" ? <KqGameLoading>Ton accueil se prépare…</KqGameLoading>
       : state === "signed-out" ? <><p>Reconnecte-toi pour retrouver ton personnage.</p><Link href={reconnectHref()}>Me reconnecter</Link></>
       : state === "error" ? <><p role="alert">Impossible de charger ton personnage pour le moment.</p><button type="button" onClick={() => { setState("loading"); setRetry(value => value + 1); }}>Réessayer</button></>
       : null}

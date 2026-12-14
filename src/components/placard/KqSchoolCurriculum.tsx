@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -14,7 +15,7 @@ import styles from "./KqSchoolHistory.module.css";
 import journey from "./KqSchoolJourney.module.css";
 import { KqSchoolArticle } from "./KqSchoolArticle";
 
-const Glossary = dynamic(() => import("./KqSchoolGlossary").then(module => module.KqSchoolGlossary), { loading: () => <p role="status">Ouverture du glossaire…</p> });
+const Glossary = dynamic(() => import("./KqSchoolGlossary").then(module => module.KqSchoolGlossary), { loading: () => <KqGameLoading>Ouverture du glossaire…</KqGameLoading> });
 export type KqCurriculumProps = {
   ownerId?: string; focusSectionId?: string; onPassageChange: (id: string) => void; onQuiz: () => void;
   onReadBuddy: (code: string, passageId: string) => void; onOtherCourse: (id: string, passageId?: string) => void;

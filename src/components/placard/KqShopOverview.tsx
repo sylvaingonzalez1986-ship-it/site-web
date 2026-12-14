@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { KqCounterArt } from "./KqCounterArt";
 import Image from "next/image";
 import Link from "next/link";
@@ -90,7 +91,7 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
       <button type="button" className={styles.refresh} onClick={onRefresh} disabled={loading || refreshing} aria-label="Actualiser la synthèse"><RefreshCw size={17} aria-hidden="true" /><span>{refreshing ? "Actualisation…" : "Actualiser"}</span></button>
     </header>
     {error ? <p className={styles.error} role="alert">{error} <button type="button" onClick={onRefresh} disabled={refreshing}>Réessayer</button></p> : null}
-    {!data ? <div className={styles.loading} role="status"><Store size={32} aria-hidden="true" /><p>{loading ? "Ouverture de ta boutique…" : "La boutique n’a pas pu être chargée."}</p></div> : <>
+    {!data ? (loading ? <KqGameLoading className={styles.loading}>Ouverture de ta boutique…</KqGameLoading> : <div className={styles.loading} role="status"><Store size={32} aria-hidden="true" /><p>La boutique n’a pas pu être chargée.</p></div>) : <>
       <section className={styles.hero} aria-label="La prochaine étape de ma boutique">
         <div className={styles.heroCopy}>
           <span className={styles.status} data-active={online?.site.active || undefined}><span aria-hidden="true" />{!online ? "Suivi en ligne indisponible" : professionalFirst ? "Lots à préparer ou vendre" : !online.site.createdAt ? "Boutique à ouvrir" : online.site.active ? "Boutique ouverte" : "Boutique en pause"}{data.business?.shop.name ? ` · ${data.business.shop.name}` : ""}</span>

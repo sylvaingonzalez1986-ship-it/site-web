@@ -1,5 +1,6 @@
 "use client";
 
+import { KqLoadingSprout } from "./KqGameLoading";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -225,7 +226,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
         </article>;
       })}
     </div>
-    {!lots.length && !initialFlowerId && <div className={styles.empty} role="status"><Package size={28} aria-hidden="true" /><strong>{storage ? "Aucune récolte en conservation" : error ? "Les lots ne sont pas disponibles" : "Chargement des récoltes…"}</strong><p>{storage ? "Tes prochaines récoltes apparaîtront ici : choisis leurs contenants, suis leur affinage et leur trim, puis présente leur Fleur d’Arène au jury avant la vente." : error ? "Réessaie pour retrouver leur état de conservation." : "Le stock et l’avancement de chaque lot arrivent ici."}</p></div>}
+    {!lots.length && !initialFlowerId && <div className={styles.empty} role="status">{!storage && !error ? <KqLoadingSprout compact /> : <Package size={28} aria-hidden="true" />}<strong>{storage ? "Aucune récolte en conservation" : error ? "Les lots ne sont pas disponibles" : "Chargement des récoltes…"}</strong><p>{storage ? "Tes prochaines récoltes apparaîtront ici : choisis leurs contenants, suis leur affinage et leur trim, puis présente leur Fleur d’Arène au jury avant la vente." : error ? "Réessaie pour retrouver leur état de conservation." : "Le stock et l’avancement de chaque lot arrivent ici."}</p></div>}
 
     {!showCapacityDetails && hasCapacity && reserved > capacity && <p role="status">Capacité dépassée : agrandis le stockage.</p>}
     {showCapacityDetails && <details className={styles.storageDetails} data-storage-summary-details>

@@ -1,6 +1,6 @@
 // Exercise the real player culture component with simulated network latency.
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createServer, transformWithOxc } from "vite";
 import { Launcher } from "chrome-launcher";
@@ -14,6 +14,9 @@ const modules = {
   "next/navigation": `export const usePathname=()=>"/arene/placard";export const useSearchParams=()=>new URLSearchParams(location.search);export const useRouter=()=>({push:()=>{},replace:()=>{},refresh:()=>{}});`,
   "culture-loading-entry": `
     import React from "react"; import { createRoot } from "react-dom/client";
+    import arena from "/src/components/contest/ArenaRetro.module.css";
+    import EntryLoading from "/src/app/arene/placard/loading";
+    import { KqWarehouse } from "/src/components/placard/KqWarehouse";
     import { KanabQuestDicePrototype } from "/src/components/placard/KanabQuestDicePrototype";
     import { KqTutorialApiProvider } from "/src/components/placard/KqTutorialApiContext";
     import { createKqWarehouseStarter } from "/src/lib/kanab-quest-warehouse";
@@ -29,20 +32,21 @@ const modules = {
         const route=String(path).split("?")[0].split("/").at(-1);
         const timing={route,start:performance.now()};
         window.timings.push(timing);
-        const wait=speed==="slow"?({bootstrap:620,runs:440,warehouse:520}[route]??0):speed==="long"&&route==="bootstrap"?8300:8;
+        const wait=speed==="slow"?({bootstrap:1200,runs:440,warehouse:1000}[route]??0):speed==="long"&&route==="bootstrap"?8600:8;
         await new Promise(resolve=>setTimeout(resolve,wait));
         timing.end=performance.now();
         if(options.signal?.aborted) throw new DOMException("Aborted","AbortError");
         if(route==="bootstrap"&&error&&++attempts===1)return Response.json({error:"Lecture temporairement indisponible."},{status:503});
         if(route==="bootstrap")return Response.json(data);
-        if(route==="warehouse")return Response.json({state:layout,revision:1,cashCents:10000});
+        if(route==="warehouse")return Response.json({state:layout,revision:1,cashCents:10000,stockGrams:0,salesGramsPerDay:0,migrationCreditCents:0,activeRuns:[],activeRun:false});
+        if(params.has("warehouse")&&route!=="collection")return Response.json({error:"Service hors périmètre de cet essai."},{status:503});
         if(route==="session"||route==="runs")return Response.json(session);
         return Response.json({entries:[],flowers:[],battles:[],progress:null});
       }};
     function Fixture(){
       const [screen,setScreen]=React.useState("culture");
-      return <main className="shell"><header><button type="button" onClick={()=>setScreen("retour")}>← Mes cultures</button><strong>Culture</strong></header>
-        {screen==="culture"?<KqTutorialApiProvider api={api}><KanabQuestDicePrototype apiScope="player" viewMode="game" showAdminOperations={false}
+      return <main className={"shell "+arena.surface}><header><button type="button" onClick={()=>setScreen("retour")}>← Mes cultures</button><strong>Culture</strong></header>
+        {params.has("entry")?<EntryLoading/>:params.has("warehouse")?<KqTutorialApiProvider api={api}><KqWarehouse embedded onClose={()=>setScreen("retour")}/></KqTutorialApiProvider>:screen==="culture"?<KqTutorialApiProvider api={api}><KanabQuestDicePrototype apiScope="player" viewMode="game" showAdminOperations={false}
            showWarehouseNavigation={false} cultureSection="active" onCultureSection={()=>setScreen("retour")}/></KqTutorialApiProvider>:<p data-return>Mes cultures</p>}
       </main>;
     }
@@ -59,9 +63,10 @@ header{display:flex;align-items:center;gap:14px;padding:8px 0 14px;border-bottom
 header button{min-height:44px;background:#fff9e6;font:700 14px Body;border:2px solid #17352a;padding:0 10px;color:inherit}header strong{font:800 30px Display}
 </style><div id="root"></div><script type="module" src="/@id/__x00__culture-loading-entry"></script></html>`;
 const server = await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,"vite-cache"),
+  optimizeDeps:{noDiscovery:true,include:["react","react-dom","react-dom/client","react/jsx-runtime","react/jsx-dev-runtime","next/dynamic","lucide-react","@vercel/analytics/react"]},
   resolve:{alias:{"@":resolve(root,"src")},dedupe:["react","react-dom"]},
-  plugins:[{name:"culture-loading-audit",enforce:"pre",resolveId(id){if(id in modules)return "\0"+id;},
-    async load(id){if(id.startsWith("\0")&&modules[id.slice(1)])return (await transformWithOxc(modules[id.slice(1)],id+".tsx",{lang:"tsx",jsx:{runtime:"automatic"}})).code;},
+  plugins:[{name:"culture-loading-audit",enforce:"pre",resolveId(id){if(id.endsWith("/public/placard/warehouse-v2/manifest.json"))return "\0warehouse-assets";if(id in modules)return "\0"+id;},
+    async load(id){if(id==="\0warehouse-assets")return "export default "+await readFile(resolve(root,"public/placard/warehouse-v2/manifest.json"),"utf8");if(id.startsWith("\0")&&modules[id.slice(1)])return (await transformWithOxc(modules[id.slice(1)],id+".tsx",{lang:"tsx",jsx:{runtime:"automatic"}})).code;},
     configureServer(vite){vite.middlewares.use((request,response,next)=>{
       if(request.url?.startsWith("/api/")) {response.statusCode=403;return response.end();}
       if(request.url?.split("?")[0]!=="/")return next();response.setHeader("Content-Type","text/html");response.end(html);
@@ -73,63 +78,73 @@ try {
   await mkdir(output,{recursive:true});
   await server.listen();
   browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
-  const page=await browser.newPage();
-  page.on("pageerror",error=>errors.push(error.message));
-  let artworkLoaded=false;
-  page.on("response",response=>{if(response.url().endsWith("/culture-sprout-poses-v1.webp")&&response.ok())artworkLoaded=true;});
-  const loader="[data-culture-loader]", sprout="[data-culture-sprout]", stem="[data-culture-sprout-stem]";
+  let page;
+  const loader="[data-culture-loader]", sprout="[data-culture-sprout]", stem="[data-sprout-ready]";
   const ready="[data-culture-view]";
-  const open=async(speed,width,motion="no-preference")=>{
+  const open=async(speed,width,height,motion="no-preference",extra="",blockAtlas=false)=>{
+    await page?.close();
+    page=await browser.newPage();
+    page.on("pageerror",error=>errors.push(error.message));
+    if(blockAtlas){
+      await page.setCacheEnabled(false);
+      await page.setRequestInterception(true);
+      page.on("request",req=>req.url().endsWith("/culture-sprout-poses-v1.webp") ? req.abort() : req.continue());
+    }
     await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:motion}]);
-    await page.setViewport({width,height:width<600?844:900,isMobile:width<600,hasTouch:width<600});
-    await page.goto(origin+"/?speed="+speed,{waitUntil:"domcontentloaded"});
+    await page.setViewport({width,height,isMobile:width<1000,hasTouch:width<1000});
+    await page.goto(origin+"/?speed="+speed+extra,{waitUntil:"domcontentloaded"});
   };
-  await open("fast",390);
-  await page.waitForSelector(ready);
+  const requireSelector=async(sel)=>page.waitForSelector(sel,{visible:true,timeout:14000}).catch(async cause=>{
+    console.error("Context",errors,await page.evaluate(()=>document.body.innerText.slice(0,700)));
+    throw cause;
+  });
+  await open("fast",390,844);
+  await requireSelector(ready);
   assert.equal(await page.$(loader),null);
   report.checks.push("Rapide : écran disponible sans durée minimale imposée.");
-  for(const [width,motion] of [[320,"reduce"],[390,"no-preference"],[1280,"no-preference"]]){
-    await open("slow",width,motion);
-    await page.waitForSelector(sprout,{visible:true});
-    const motionCheck=await page.$eval(stem,n=>getComputedStyle(n).animationName);
-    assert.equal(motionCheck==="none",motion==="reduce");
+  for(const [width,height,motion] of [[320,740,"reduce"],[390,844,"no-preference"],[667,375,"no-preference"],[844,390,"no-preference"],[1280,900,"no-preference"]]){
+    await open("slow",width,height,motion);
+    await requireSelector(sprout);
+    await requireSelector(stem);
+    const frames=await page.$eval(stem,(n)=>{
+      const animation=n.getAnimations()[0];
+      if(!animation)return [getComputedStyle(n).transform];
+      animation.pause();
+      const poses=[0,200,385,605].map(ms=>{animation.currentTime=ms;return getComputedStyle(n).transform;});
+      animation.play();
+      return poses;
+    });
+    assert.equal(new Set(frames).size,motion==="reduce"?1:4);
+    assert(await page.$eval(stem,n=>n.naturalWidth>0&&getComputedStyle(n).opacity==="1"));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-    if(width===390) {
-      await page.screenshot({path:resolve(output,"pousse-mobile.png")});
-    }
-    await page.waitForSelector(ready);
+    if(width===390||width===320)await page.screenshot({path:resolve(output,`pousse-${width}.png`)});
+    await requireSelector(ready);
     assert.equal(await page.$(loader),null);
-    const timings=await page.evaluate(()=>window.timings.filter(t=>["bootstrap","runs","warehouse","session"].includes(t.route)));
-    assert.ok(timings.some(t=>t.route==="bootstrap"&&t.end-t.start>=600));
-    assert.ok(timings.some(t=>t.route==="runs"&&t.end-t.start>=400));
-    assert.ok(timings.some(t=>t.route==="warehouse"&&t.end-t.start>=500));
-    report.timings.push({width,motion,timings});
-    report.checks.push(`Lent à ${width}px : aperçu ${motion==="reduce"?"statique":"animé"}, sortie automatique sans débordement.`);
+    report.checks.push(`${width} × ${height} : ${motion==="reduce"?"plante fixe visible":"quatre étapes animées"} puis disparition.`);
   }
-  await open("long",390);
-  if (process.env.KQ_CAPTURE_LOADER === "1") {
-    await page.waitForSelector(sprout,{visible:true});
-    const clip={x:0,y:0,width:390,height:365};
-    for (let frame=0;frame<20;frame++) {
-      await page.$eval(loader,(node,time)=>{
-        for(const animation of node.getAnimations({subtree:true})) {animation.pause();animation.currentTime=time;}
-      }, 285+frame*126);
-      await page.screenshot({path:resolve(output,`frame-${String(frame).padStart(2,"0")}.png`),clip});
-    }
-  }
-  await page.waitForFunction(()=>document.querySelector('[data-culture-loader] [role="status"]')?.textContent.includes("plus de temps"));
+  await open("slow",390,844,"no-preference","&entry",true);
+  await requireSelector(sprout+" [data-sprout-fallback]");
+  assert.equal(await page.$(stem),null);
+  assert.match(await page.$eval('[data-kq-game-loading]',n=>n.textContent),/Kanab Quest/);
+  report.checks.push("Image bloquée : dessin intégré visible au chargement de la route.");
+  await open("slow",844,390,"no-preference","&warehouse");
+  await requireSelector(sprout);
+  await requireSelector('[data-grow-isometric]');
+  assert.equal(await page.$(sprout),null);
+  report.checks.push("Entrepôt : la pousse apparaît pendant la lecture de l’installation.");
+  await open("long",390,844);
+  await page.waitForFunction(()=>document.querySelector('[data-culture-loader] [role="status"]')?.textContent.includes("plus de temps"),{timeout:14000});
   await page.click("header button");
-  await page.waitForSelector("[data-return]");
+  await requireSelector("[data-return]");
   assert.equal(await page.$(loader),null);
   report.checks.push("Long : message explicite après 8 s, retour toujours disponible.");
-  await open("error",390);
-  await page.waitForSelector('[data-culture-selection] [role="alert"]');
+  await open("error",390,844);
+  await requireSelector('[data-culture-selection] [role="alert"]');
   assert.equal(await page.$(loader),null);
   await page.click('[data-culture-selection] button');
-  await page.waitForSelector(ready);
+  await requireSelector(ready);
   assert.equal(await page.evaluate(()=>window.timings.filter(t=>t.route==="bootstrap").length),2);
   report.checks.push("Erreur : message sans animation, Réessayer reprend la lecture une seule fois.");
-  assert.ok(artworkLoaded,"The ImageGen sprite atlas must load");
   assert.deepEqual(errors,[]);
   await writeFile(resolve(output,"report.json"),JSON.stringify(report,null,2));
   console.log(JSON.stringify(report));

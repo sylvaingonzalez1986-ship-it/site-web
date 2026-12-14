@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { projectKqDryerAir, type KqDryerAirSnapshot } from "@/lib/kq-dryer-airflow";
 import { getKqInstalledDryingMethods, KQ_DRYING_METHODS, kqSoloDryingTransferReadyAt, type KqDryingMethod } from "@/lib/kq-drying-method";
 import { KqFlowerTcgCard as FlowerTcgCard, KqGameDie as GameDie, KqSupportCardView as SupportCard, KqCardArtwork as CardArtwork, KQ_FLOWER_STAT_LABELS as FLOWER_STAT_LABELS, KQ_SUPPORT_CATEGORY_LABELS as CATEGORY_LABELS } from "./KqGameCards";
@@ -2677,7 +2678,7 @@ function KqGameSession({
       </section>
     </main>;
   }
-  if (!hydrated) return <main data-culture-run={state.campaign?.leaderRunId ?? remoteRunId ?? initialRunId} data-culture-campaign={state.campaign?.id} data-culture-zone={zoneContext?.id} data-culture-phase={state.phase} data-culture-stage={state.stageIndex} data-culture-variety={state.varietyCode} ref={gameViewportRef} className={styles.page}><div className={styles.loading}>Ouverture de Botte du Chanvrier…</div></main>;
+  if (!hydrated) return <main data-culture-run={state.campaign?.leaderRunId ?? remoteRunId ?? initialRunId} data-culture-campaign={state.campaign?.id} data-culture-zone={zoneContext?.id} data-culture-phase={state.phase} data-culture-stage={state.stageIndex} data-culture-variety={state.varietyCode} ref={gameViewportRef} className={styles.page}><KqGameLoading className={styles.loading}>Ouverture de Botte du Chanvrier…</KqGameLoading></main>;
 
   if (isPlayerMode && viewMode !== "arena" && (!selectionReady || selectionError)) {
     return <section className={styles.zoneSelection} data-culture-selection aria-busy={!selectionError}>
@@ -3748,7 +3749,11 @@ function KqGameSession({
             {staticDice && !rolling && state.bonusDie ? <span className={styles.discardedDie}><GameDie value={state.bonusDie} index={3} validated={state.phase === "resolved"} /><small>4e dé · écarté</small></span> : null}
           </div>
           {culturePanel === "play" && turnControls}
-          <div className={styles.roomShortcuts}><button type="button" data-dice-show-room onClick={showRoom}>Revenir à la salle</button></div>
+          {(!inWarehouseZone || onOpenWarehouse) && <div className={styles.roomShortcuts}>
+            <button type="button" data-dice-show-room
+              disabled={inWarehouseZone && (remoteAction !== null || rolling || diceVisualSyncing || careBusy || !!pendingBurnCode)}
+              onClick={inWarehouseZone ? () => onOpenWarehouse?.(initialZoneId) : showRoom}>Revenir à la salle</button>
+          </div>}
           {rolling && state.dice && !staticDice ? <button className={styles.skipDice} type="button" onClick={() => {
             focusAfterDiceSkip.current = true;
             finishDiceMotion();

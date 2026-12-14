@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { KQ_TCO_ACCOUNT, KQ_TCO_MAGNESIUM_RECIPE, KQ_TCO_ROUTE, KQ_TCO_SOURCE, quoteKqTcoBrew, type KqTcoCommand, type KqTcoFloor, type KqTcoPosition, type KqTcoSnapshot } from "@/lib/kq-tco-workbench";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
@@ -138,7 +139,7 @@ export function KqTcoWorkbench({ onChange, embedded = false }: { onChange: () =>
   const content = <div className={styles.inner}>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {!snapshot && !error && <p role="status">Lecture de l’atelier…</p>}
+      {!snapshot && !error && <KqGameLoading>Lecture de l’atelier…</KqGameLoading>}
       {snapshot && <>
         {!snapshot.machine ? <>
           <h3>Kit Terralba · 11 L</h3>

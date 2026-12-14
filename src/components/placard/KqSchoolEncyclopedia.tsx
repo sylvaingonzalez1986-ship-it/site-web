@@ -1,4 +1,5 @@
 ﻿"use client";
+import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import dynamic from 'next/dynamic';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
@@ -13,7 +14,7 @@ import { KqQuizzShowScene } from './KqQuizzShowScene';
 import { searchKqFieldGuide } from '@/lib/kanab-quest-care-guide';
 import { KqCareFieldGuide } from './KqCareFieldGuide';
 
-const HistoryTimeline = dynamic(() => import('./KqHistoryTimeline').then(module => module.KqHistoryTimeline), { ssr: false, loading: () => <p role="status">Ouverture de la frise historique…</p> });
+const HistoryTimeline = dynamic(() => import('./KqHistoryTimeline').then(module => module.KqHistoryTimeline), { ssr: false, loading: () => <KqGameLoading>Ouverture de la frise historique…</KqGameLoading> });
 
 export type KqSchoolEncyclopediaProps = {
   onOpen: (courseId: string, passageId?: string) => void;
@@ -176,7 +177,7 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId }: KqSchoolEncyclo
             </nav>
           </div>
         </> : null}
-      {error ? <div role="alert"><p>L’encyclopédie n’a pas pu être chargée.</p><button type="button" onClick={() => { setError(false); setRetry(value => value + 1); }}>Réessayer</button></div> : !catalog ? <p role="status">Chargement des articles…</p> : <>
+      {error ? <div role="alert"><p>L’encyclopédie n’a pas pu être chargée.</p><button type="button" onClick={() => { setError(false); setRetry(value => value + 1); }}>Réessayer</button></div> : !catalog ? <KqGameLoading>Chargement des articles…</KqGameLoading> : <>
         {view === "home" ? <>
           {featured ? <section className={styles.featured}><div><h3><a href={articleHref(featured.id)} data-reference-entry={featured.id} onClick={event => openArticle(event, featured.id)}>{featured.title}</a></h3><p>{featured.lead}</p><a href={articleHref(featured.id)} data-reference-read className={styles.readLink} onClick={event => openArticle(event, featured.id)}>Lire l’article<ArrowRight size={16} aria-hidden/></a></div><figure><Image src={featured.image.src} alt={featured.image.alt} width={600} height={400} sizes="(max-width: 700px) 140px, 300px" unoptimized/><figcaption>{featured.image.caption}</figcaption></figure></section> : null}
           <section><h3>Leçons avec entraînement</h3>{articleList(catalog.articles.filter(article => article.id.startsWith('formation-')))}</section>

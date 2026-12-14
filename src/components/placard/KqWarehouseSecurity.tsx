@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Camera, RadioTower, Siren } from "lucide-react";
 import { createClientRequestKey } from "@/lib/client-request-key";
@@ -246,7 +247,7 @@ export default function KqWarehouseSecurity({ onChanged, onPlacementChange, acti
   if (!active) return null;
   if (!snapshot) return <div className={styles.root} aria-busy={loading}>
     {error ? <><p role="alert">{error}</p><button type="button" onClick={() => { setError(""); refreshSecurity(); }}>Réessayer</button></>
-      : <p role="status">Chargement de la sécurité…</p>}
+      : <KqGameLoading>Chargement de la sécurité…</KqGameLoading>}
   </div>;
   if (!snapshot.layout) return <p>Ouvre l’entrepôt pour enregistrer son plan avant d’installer la sécurité.</p>;
 

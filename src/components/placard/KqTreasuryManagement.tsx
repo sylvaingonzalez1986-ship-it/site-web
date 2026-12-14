@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useKqTutorialApi, type KqTutorialApi } from "./KqTutorialApiContext";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -247,7 +248,7 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
     {section === "invoices" && !confirmation && recovery.blocked ? <KqFinanceRecoveryNotice recovery={recovery} resume={() => {
       if (recovery.saved) void settle(recovery.saved.command, recovery.saved.summary);
     }} /> : null}
-    {loading ? <p className={styles.loading} role="status"><LoaderCircle size={19} className={styles.spin} aria-hidden="true" /> {section === "invoices" ? "Ouverture des factures…" : "Ouverture de la gestion…"}</p> : null}
+    {loading ? <KqGameLoading className={styles.loading}>{section === "invoices" ? "Ouverture des factures…" : "Ouverture de la gestion…"}</KqGameLoading> : null}
     {error && !confirmation ? <p className={styles.error} role="alert">{error}<button type="button" className={styles.secondary} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Actualiser</button></p> : null}
     {notice && section === "invoices" && !busy && (error || energyError) ? <p role="status">Solde à actualiser. Le règlement reste enregistré.</p> : null}
     {notice ? <p className={styles.notice} role="status" ref={notice.startsWith("Ordinateur acheté.") ? computerReceipt : undefined} tabIndex={notice.startsWith("Ordinateur acheté.") ? -1 : undefined}><Check size={18} aria-hidden="true" /> {notice}</p> : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useRef, useState } from "react";
 import { getKqCuratedTerralbaCareOffers } from "@/lib/kq-terralba-selection";
 import { type KqWarehouseInputCode } from "@/lib/kanab-quest-warehouse-preparations";
@@ -30,7 +31,7 @@ export function KqTerralbaWarehouse({ register, locked = false }: { register?: R
     quote.current?.focus({ preventScroll: true });
     quote.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }, [activeQuote]);
-  if (!register?.state) return <p role="status">{register?.error || "Chargement des offres du rayon…"}</p>;
+  if (!register?.state) return register?.error ? <p role="status">{register.error}</p> : <KqGameLoading>Chargement des offres du rayon…</KqGameLoading>;
   return <>
     <KqTerralbaCatalog entries={entries} purchasePending={locked || register?.busy || register?.uncertain}
       onPurchase={(id, variant) => { if (!locked) setQuoted(offers.find(offer => offer.entryId === id && offer.variantId === variant)?.code ?? null); }} />

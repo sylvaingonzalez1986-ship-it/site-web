@@ -1,0 +1,11 @@
+.wearGauge { display: grid; gap: .38rem; margin-block: .45rem .55rem; }
+.wearHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .15rem .5rem; font-size: .85rem; }
+.wearHeading strong { font-variant-numeric: tabular-nums; }
+.unknownTrack { height: .7rem; border: 1px solid #6f9184; border-radius: .24rem; background: repeating-linear-gradient(135deg,#e1e6d6 0 5px,#c7d4c6 5px 9px); }
+.consumption { display: grid; min-width: 0; gap: .45rem; }
+.costRow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .55rem; }
+.coin { width: clamp(1.7rem, 8vw, 2.3rem); height: auto; }
+.metricLabel { display: block; font-size: .84rem; line-height: 1.3; }
+.cost { display: block; font-size: 1.3rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+p.electricity { display: flex; gap: .3rem; align-items: flex-start; font-size: .82rem; }
+.electricity svg { flex: 0 0 auto; margin-top: .11em; }

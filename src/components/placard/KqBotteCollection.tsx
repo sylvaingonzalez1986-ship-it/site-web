@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import { BookOpen, Check, Leaf, Search, ShoppingBag, X, ZoomIn } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -121,7 +122,7 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
           </KqAlbumSearch>
         </div>
         <div className={styles.cardsArea} aria-busy={loading}>
-          {loading ? <p role="status" className={styles.notice}>{inventory ? "Actualisation de tes cartes…" : "Ouverture de ton album…"}</p> : null}
+          {loading ? (inventory ? <p role="status" className={styles.notice}>Actualisation de tes cartes…</p> : <KqGameLoading className={styles.notice}>Ouverture de ton album…</KqGameLoading>) : null}
           {error ? <div role="alert" className={styles.error}><p>{error}</p><button type="button" onClick={() => void refresh()}>Réessayer</button></div> : null}
           {inventory ? <><div className={styles.grid}>{visible.map((card) => {
             const count = inventory[card.code] ?? 0, role = getKqCardRole(card), artwork = getKqCardArtwork(card.code);

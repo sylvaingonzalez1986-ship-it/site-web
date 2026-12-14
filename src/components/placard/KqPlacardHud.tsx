@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import {
   Banknote,
   ArrowRight,
@@ -251,7 +252,7 @@ export function KqPlacardHud({
         <div><h2 id="placard-hud-title">{mode === "progression" ? "Tes objectifs d’atelier" : "Ton atelier"}</h2></div>
         <button type="button" onClick={requestRefresh} disabled={loading} aria-label="Actualiser le tableau de bord"><RefreshCw size={18} aria-hidden="true" /></button>
       </header>
-      {error ? <div className={styles.error} role="alert"><CircleAlert size={22} aria-hidden="true" /><p>{error}</p><button type="button" onClick={requestRefresh}>Réessayer</button></div> : loading && !snapshot ? <p className={styles.loading} role="status">Ouverture de ton atelier…</p> : snapshot ? <>
+      {error ? <div className={styles.error} role="alert"><CircleAlert size={22} aria-hidden="true" /><p>{error}</p><button type="button" onClick={requestRefresh}>Réessayer</button></div> : loading && !snapshot ? <KqGameLoading className={styles.loading}>Ouverture de ton atelier…</KqGameLoading> : snapshot ? <>
         <div className={styles.stats} aria-label="Résumé de l’atelier">
           <div><Banknote size={21} aria-hidden="true" /><span><small>Disponible</small><strong>{formatKqCash(snapshot.cashCents)}</strong></span></div>
           <div><Trophy size={21} aria-hidden="true" /><span><small>Réputation · {reputationProgress.tier.name}</small><strong>{reputationProgress.reputation}</strong></span></div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Bug, Gift, Lightbulb, Mail, Send } from "lucide-react";
@@ -130,7 +131,7 @@ export function KqMailbox({ onOpenPacks, onReveal, renderTrigger }: {
       </form>
       <section className={styles.history} aria-labelledby={`${id}-history`}>
         <div className={styles.historyHeading}><h2 id={`${id}-history`}>Mes courriers{total !== null ? ` (${total})` : ""}</h2><button type="button" className={styles.button} disabled={loading} onClick={() => void loadHistory()}>Actualiser</button></div>
-        {loading ? <p role="status">Chargement des courriers…</p> : null}
+        {loading ? <KqGameLoading>Chargement des courriers…</KqGameLoading> : null}
         {historyError ? <p role="alert" className={styles.error}>{historyError} Utilise Actualiser pour réessayer.</p> : null}
         {total === 0 && !historyError && !loading ? <p>Ton premier courrier apparaîtra ici, avec son suivi et la réponse de l’équipe.</p> : null}
         {items.map(item => <article key={item.id} className={styles.letter}>

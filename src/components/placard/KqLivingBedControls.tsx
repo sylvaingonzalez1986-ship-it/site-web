@@ -14,14 +14,30 @@ import mixStyles from "./KqLivingBedControls.module.css";
 import {KqContextCourse} from "./KqContextCourse";
 import {KQ_SUBSTRATE_COURSE,KQ_SUBSTRATE_SOURCES} from "@/lib/kq-substrate-course";
 import {getKqBedNitrogenReading} from "@/lib/kq-bed-nitrogen-reading";
-import {getKqBedPopulationSummary,getKqBedWormGroupCount} from "@/lib/kq-bed-observed-population";
+import {getKqBedPopulationSummary,getKqBedWormGroupCount,getKqBedWormReadings} from "@/lib/kq-bed-observed-population";
 import {KqBedEcosystem} from "./KqBedEcosystem";
 import {KqBedLiveCutaway} from "./KqBedLiveCutaway";
 import {KqBedHabitatPanel} from "./KqBedHabitatPanel";
 import {KqBedMulchPanel} from "./KqBedMulchPanel";
 import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
-import {KQ_MULCH_LABELS} from "@/lib/kq-bed-mulch";
+import {KQ_MULCH_LABELS,type KqMulchCode} from "@/lib/kq-bed-mulch";
 import {KqBedConsumedValue,KqBedMixComparison,KqBedMixResults,KqBedWaterDetails} from "./KqBedMixComparison";
+
+function WormPopulation({colonies}:{colonies:Parameters<typeof getKqBedWormReadings>[0]}) {
+ const readings=getKqBedWormReadings(colonies);
+ const observed=readings.filter(entry=>entry.count!==null);
+ const max=Math.max(1,...observed.map(entry=>entry.count??0));
+ return <figure className={mixStyles.wormPopulation} data-bed-worm-population>
+  <figcaption><Worm size={17} aria-hidden="true"/> Vers de terre</figcaption>
+  <ul>{readings.map(({guild,count,label})=><li key={guild} data-worm-population={guild}>
+   <div><strong>{KQ_BED_WORM_LABELS[guild].name}</strong><small>{label}</small></div>
+   <span className={mixStyles.wormPopulationTrack} data-unmeasured={count===null||undefined} aria-hidden="true">
+    {count!==null&&<span style={{width:`${count/max*100}%`}}/>}
+   </span>
+  </li>)}</ul>
+  <small>{observed.length? `Individus suivis dans ce bac · échelle commune : 0 à ${max}.` : "Aucun comptage disponible pour l’instant."}</small>
+ </figure>;
+}
 
 const litres=(ml:number)=>`${(ml/1000).toLocaleString("fr-FR")} L`;
 const ingredientLabels:Record<string,string>={TERREAUH10:"Terreau",VERMICULITE5:"Vermiculite",BIOCHAR1:"Biochar composté","KIT-STRUCTURE":"Mélange perlite / vermiculite","KIT-COMPOST":"Lombricompost du kit"};
@@ -46,6 +62,13 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
  const [pour,setPour]=useState<{key:keyof KqBedDosage;id:number}|null>(null);
  const pourId=useRef(0);
  const [dashboard,setDashboard]=useState<"life"|"mulch"|"reserve"|"mix"|null>(null);
+ const [previewMulch,setPreviewMulch]=useState<KqMulchCode|null>(null);
+ const cutawayEntry=useRef<HTMLDivElement>(null);
+ const showCutaway=()=>{
+  cutawayEntry.current?.querySelector<HTMLButtonElement>("[data-bed-ecosystem-open]")?.focus({preventScroll:true});
+  cutawayEntry.current?.scrollIntoView({block:"start",behavior:"instant"});
+ };
+
  const dashboardId=useId();
  const [offer,setOffer]=useState<Offer|null>(null);
  const draftKey=useRef<string|null>(null);
@@ -458,9 +481,10 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
    {colonies?<section className={mixStyles.colonyPanel}>
     <ul className={mixStyles.faunaChoices}>
      {living.faunaPricesPerM2&&<li><small>Les doses payantes sont calculées pour {bed.area} m², la surface de ce bac.</small></li>}
+    {(colonies.wormGuilds||habitat?.wormLife)&&<li><WormPopulation colonies={colonies}/></li>}
     {colonies.wormGuilds && wormPrice!==undefined ? <li data-bed-worm-guilds>
       <details>
-       <summary><Worm size={17} aria-hidden="true"/> Vers de terre · {getKqBedWormGroupCount(colonies)}/3 catégories</summary>
+       <summary>Rôle et introduction des vers</summary>
        <ul className={mixStyles.faunaChoices}>{KQ_BED_WORM_GUILDS.map(guild=>{
         const {name,role}=KQ_BED_WORM_LABELS[guild],present=colonies.wormGuilds?.[guild],layers=habitat?.samples ? habitat.pockets?.wormLayers?.[guild]:undefined;
         const life=habitat?.wormLife?.[guild];
@@ -543,11 +567,6 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
     {zone.running&&onOpenHealth&&<button type="button" className={board.control} disabled={disabled||busy||!!offer} onClick={onOpenHealth}>Signes de ravageurs et soins</button>}
    </section>:<p>{bed.worms||bed.springtails?"Les habitants installés sont visibles dans la coupe.":"Aucun habitant n’est renseigné dans ce bac."} Les indices de population ne sont pas disponibles pour ce relevé.</p>}
    </div>
-   <div id={dashboardId+"-mulch"} hidden={dashboard!=="mulch"} className={mixStyles.dashboardDetail} aria-label="Paillage du bac">
-    <KqBedMulchPanel embedded key={zoneId} bed={bed} living={living} zoneId={zoneId} running={zone.running} busy={disabled||busy||!!offer} cash={view.cashCents} choose={choose} refresh={()=>void load({refreshDue:true})}/>
-    {!living.mulchOptions&&<p>{coverLabel} · Aucun changement de paillage disponible ici.</p>}
-    {offer&&["bed-mulch","bed-mulch-store","bed-mulch-remove"].includes(offer.command.action)&&confirmation}
-   </div>
    <div id={dashboardId+"-reserve"} hidden={dashboard!=="reserve"} className={mixStyles.dashboardDetail} aria-label="Réserve et actions de culture">
    <dl className={mixStyles.bedReadout} aria-label="Réserves du bac" aria-live="polite">
     <div><dt>Réserve nutritive</dt><dd><strong>{readiness.available}/4</strong>
@@ -591,8 +610,13 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
    {!colonies&&bed.covered&&!bed.springtails&&<button type="button" className={board.control} disabled={unavailable||!!offer||view!.cashCents<springtailPrice} onClick={()=>choose({action:"bed-fauna",zoneId,expectedRevision:bed.revision,expectedCents:springtailPrice},`Introduire des collemboles pour ${formatKqCash(springtailPrice)} de jeu ? Ils accélèrent la décomposition des prochains apports sous couvert.`,"Collemboles introduits.")}>Introduire des collemboles · {formatKqCash(springtailPrice)}</button>}
    <button type="button" className={board.control} disabled={unavailable||!!offer} onClick={()=>choose({action:"bed-remove",zoneId,expectedRevision:bed.revision},"Vider le bac ? Le sol, la couverture et les organismes de ce bac ne seront pas récupérés.","Bac vidé.")}>Vider le bac</button>{(offer?.command.action==="bed-remove"||!colonies&&offer?.command.action==="bed-fauna")&&confirmation}</details>}
    </div>
-   <div className={mixStyles.aquariumEntry} data-bed-aquarium-entry>
-    <KqBedEcosystem key={zoneId} zoneId={zoneId} bed={bed} running={zone.running} stage={cultureStage} cycle={cultureCycle} serverNow={cultureServerNow} observationOwner={account.current??undefined} disabled={disabled||!!offer} onWater={onOpenWater} onHealth={onOpenHealth} onPanel={panel=>{setDashboard(panel);requestAnimationFrame(()=>document.getElementById(dashboardId+"-"+panel)?.scrollIntoView({block:"start"}));}}/>
+   <div ref={cutawayEntry} className={mixStyles.aquariumEntry} data-bed-aquarium-entry>
+    <KqBedEcosystem key={zoneId} zoneId={zoneId} bed={bed} previewMulch={dashboard==="mulch"&&!bed.covered&&!bed.mulch?previewMulch:null} animatePreview={dashboard==="mulch"} running={zone.running} stage={cultureStage} cycle={cultureCycle} serverNow={cultureServerNow} observationOwner={account.current??undefined} disabled={disabled||!!offer} onWater={onOpenWater} onHealth={onOpenHealth} onPanel={panel=>{setDashboard(panel);requestAnimationFrame(()=>document.getElementById(dashboardId+"-"+panel)?.scrollIntoView({block:"start"}));}}/>
+   </div>
+   <div id={dashboardId+"-mulch"} hidden={dashboard!=="mulch"} className={mixStyles.dashboardDetail} aria-label="Paillage du bac">
+    <KqBedMulchPanel embedded key={zoneId} bed={bed} living={living} zoneId={zoneId} running={zone.running} busy={disabled||busy||!!offer} cash={view.cashCents} choose={choose} onPreview={setPreviewMulch} onSeeCutaway={showCutaway} refresh={()=>void load({refreshDue:true})}/>
+    {!living.mulchOptions&&<p>{coverLabel} · Aucun changement de paillage disponible ici.</p>}
+    {offer&&["bed-mulch","bed-mulch-store","bed-mulch-remove"].includes(offer.command.action)&&confirmation}
    </div>
   </>}
   {!bed&&notice&&!mixQuote&&<p role="status">{notice}</p>}

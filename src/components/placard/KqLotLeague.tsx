@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useId, useState } from "react";
 import { getKqLeagueBoardSections, parseKqLotLeagueBoard, type LotLeagueBoard, type LotLeagueRow } from "@/lib/kq-lot-league-board";
 import { KqChapterHeading } from "./KqChapterHeading";
@@ -105,7 +106,7 @@ export function KqLotLeague() {
       </select></label>
       <button type="button" className={styles.refresh} onClick={() => setRefresh(x => x + 1)}>Actualiser</button>
     </div>}
-    {!current ? <p role="status">Chargement de la saison…</p> : current.kind === "error" ?
+    {!current ? <KqGameLoading>Chargement de la saison…</KqGameLoading> : current.kind === "error" ?
       <p role="status">Le classement est momentanément indisponible. <button type="button" className={styles.refresh} onClick={() => setRefresh(x => x + 1)}>Réessayer</button></p>
       : board && <KqLotLeagueBoard board={board}/>}
   </section>;
