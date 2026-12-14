@@ -432,6 +432,12 @@
   cursor: pointer;
 }
 .zoneSections button[aria-pressed="true"] { color: #fff4d8; background: #12554b; border-color: #12554b; }
+@media (max-width: 380px) {
+  .zoneSections:has([data-zone-section="effects"]):has(button:nth-child(5)) {
+    grid-template-columns: minmax(44px, 1fr) minmax(44px, .9fr) minmax(44px, 1fr) minmax(44px, .9fr) minmax(52px, 1.15fr);
+  }
+  .zoneSections:has([data-zone-section="effects"]) button { min-width: 0; padding-inline: 1px; font-size: .74rem; }
+}
 .zoneCrop { min-width: 0; }
 .zoneCrop > main { min-height: 0; padding: 0 0 12px; margin-inline: 0; width: 100%; background: transparent; }
 @media (orientation: landscape) and (max-height: 500px) {

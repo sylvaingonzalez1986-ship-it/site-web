@@ -310,12 +310,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const [postHarvestPlacementError, setPostHarvestPlacementError] = useState("");
   const [zoneDialogId, setZoneDialogId] = useState<string | null>(null);
   const [zoneMenuId, setZoneMenuId] = useState<string | null>(null);
-  const [zoneMenuPage, setZoneMenuPage] = useState<"actions" | "buddies" | "remove" | "culture" | "soil" | "care">("actions");
+  const [zoneMenuPage, setZoneMenuPage] = useState<"actions" | "buddies" | "remove" | "culture" | "soil" | "care" | "effects">("actions");
   const [unscopedCulture, setUnscopedCulture] = useState(initialCultureOpen);
   const unifiedZone = !!renderZoneCulture && spacesOn;
   const [zoneActionBusy, setZoneActionBusy] = useState(false);
   const [focusCropHealth, setFocusCropHealth] = useState(false);
-  const zoneCareReturn = useRef<"actions" | "culture" | "soil">("culture");
+  const zoneCareReturn = useRef<"actions" | "culture" | "soil" | "effects">("culture");
   const [cellBuild, setCellBuild] = useState<CellBuild | null>(null);
   const [movingBuild, setMovingBuild] = useState<CellBuild | null>(null);
   const [fixtureTarget, setFixtureTarget] = useState<FixtureTarget | null>(null);
@@ -1755,7 +1755,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               onInspect={stationId => { closePlanCare(); setCoverageSelection({ kind: "station", id: stationId }); showDrawingPlan(); }} />}
     </>;
   }
-  function showZoneSheetPage(next: "actions" | "culture" | "soil", focusHealth = false) {
+  function showZoneSheetPage(next: "actions" | "culture" | "soil" | "effects", focusHealth = false) {
     setFocusCropHealth(focusHealth);
     if (inlineZoneCare) { setCareTarget(null); setZoneHealth(false); }
     setZoneMenuPage(next);
@@ -1968,7 +1968,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   }
   function openCare(target: Omit<WarehouseCareTarget, "key"> = {}, zoneFirst = false) {
     if (unifiedZone && !!zoneMenuId && target.zoneId === zoneMenuId && !dirty && !editing) {
-      if (zoneMenuPage === "culture" || zoneMenuPage === "soil" || zoneMenuPage === "actions") zoneCareReturn.current = zoneMenuPage;
+      if (zoneMenuPage === "culture" || zoneMenuPage === "soil" || zoneMenuPage === "actions" || zoneMenuPage === "effects") zoneCareReturn.current = zoneMenuPage;
       setCareTarget({ ...target, key: Date.now(), section: target.section ?? "manual" });
       setZoneMenuPage("care"); setZoneHealth(false);
       requestAnimationFrame(() => {
@@ -2859,19 +2859,14 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       <AppDialog open={!!menuZone && room === "culture"} onClose={closeZoneMenu} title={zoneMenuPage === "buddies" ? `Buddies · ${menuTitle}` : zoneMenuPage === "remove" ? `Supprimer · ${menuTitle}` : menuTitle} className={unifiedZone && menuZone && !("kind" in menuZone) ? styles.unifiedZoneDialog : zoneMenuPage === "buddies" ? styles.zoneBuddiesDialog : styles.zoneActionsDialog} bodyClassName={styles.zoneMenuBody} headerClassName={unifiedZone ? styles.unifiedZoneHeader : undefined} historyManagedByUrl={initialCultureOpen} dialogProps={{ "data-warehouse-zone-menu": true, "data-warehouse-unified-zone": unifiedZone && menuZone && !("kind" in menuZone) ? menuZone.id : undefined }}>
         <div data-farm-guide-host />
         {menuZone && snapshot && <>
-          {unifiedZone && !("kind" in menuZone) && ["actions", "culture", "soil", "care"].includes(zoneMenuPage) && <div className={styles.zoneSections} role="group" aria-label="Gérer cette zone">
+          {unifiedZone && !("kind" in menuZone) && ["actions", "culture", "soil", "care", "effects"].includes(zoneMenuPage) && <div className={styles.zoneSections} role="group" aria-label="Gérer cette zone">
             {(!selectedProduction && (selectedRun || zonePreparationHref || initialCultureOpen)) && <button type="button" aria-pressed={zoneMenuPage === "culture"} data-zone-section="culture" data-sylvain-target={zoneMenuPage === "culture" ? undefined : selectedRun || initialCultureRunId ? "next-open" : "prepare-semis"} disabled={zoneActionBusy} onClick={() => showZoneSheetPage("culture")}>{selectedRun || initialCultureRunId ? "Culture" : "Semis"}</button>}
             {selectedRun && selectedRun.stageIndex < 5 && !editing && <button type="button" data-zone-section="care" aria-pressed={zoneMenuPage === "care"} disabled={locked || dirty || workInProgress || zoneActionBusy} onClick={() => openZoneCare(menuZone.id, "details")}>Soins</button>}
             {menuSaved && menuZone.optionCodes?.includes("SIM-SUBSTRATE-01") && <button type="button" aria-pressed={zoneMenuPage === "soil"} data-zone-section="soil" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("soil")}>Sol vivant</button>}
+            {menuSaved && <button type="button" aria-label="Effets du matériel" aria-pressed={zoneMenuPage === "effects"} data-zone-section="effects" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("effects")}>Effets</button>}
             <button type="button" aria-pressed={zoneMenuPage === "actions"} data-zone-section="equipment" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("actions")}>Matériel</button>
           </div>}
           {(zoneMenuPage === "buddies" || zoneMenuPage === "remove") && <button type="button" className={styles.secondary} data-warehouse-zone-back disabled={removalBusy} onClick={() => setZoneMenuPage("actions")}>Retour aux actions de la zone</button>}
-          {unifiedZone && menuSaved && !("kind" in menuZone) && ["culture", "soil", "actions"].includes(zoneMenuPage) && (
-            <KqZoneEquipmentEffects key={menuZone.id} state={snapshot.state} zoneId={menuZone.id}
-              condition={snapshot.cultureEquipment} network={orders.state?.network} adapter={roomLife}
-              reports={roomLifeReports} onReport={recordRoomLife} powerOutage={selectedRun?.powerOutage}
-              inProgress={!!selectedRun} />
-          )}
           {zoneMenuPage === "culture" && renderZoneCulture && !("kind" in menuZone) ? (
             <div className={styles.zoneCrop} data-zone-culture-panel={menuZone.id}>
               {dirty || locked || selectedProduction ? <p role="status">{selectedProduction ? "Zone gérée par le personnel." : "Enregistre ou annule les modifications du plan avant de gérer cette culture."}</p> : renderZoneCulture({
@@ -2882,6 +2877,13 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                 openEquipment: () => showZoneSheetPage("actions"),
                 onBusyChange: setZoneActionBusy,
               })}
+            </div>
+          ) : zoneMenuPage === "effects" && unifiedZone && menuSaved && !("kind" in menuZone) ? (
+            <div className={styles.zoneCrop} data-zone-effects-panel={menuZone.id}>
+              <KqZoneEquipmentEffects key={menuZone.id} state={snapshot.state} zoneId={menuZone.id}
+                condition={snapshot.cultureEquipment} network={orders.state?.network} adapter={roomLife}
+                reports={roomLifeReports} onReport={recordRoomLife} powerOutage={selectedRun?.powerOutage}
+                inProgress={!!selectedRun} />
             </div>
           ) : zoneMenuPage === "soil" && !("kind" in menuZone) ? (
             <div className={styles.zoneCrop} data-zone-soil-panel={menuZone.id}>{renderLivingBed(menuZone, true)}</div>

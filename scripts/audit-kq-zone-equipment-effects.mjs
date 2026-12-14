@@ -17,6 +17,18 @@ source=source.replace("    window.__requests=[];",`
     window.__snapshot.state={...window.__snapshot.state,zones:[bed,far],roomEquipment};
     window.__snapshot.activeRun=true;
     window.__snapshot.activeRuns=[{runId:"79dd6917-22a3-4f90-bdfb-1cdd8588a86d",zoneId:bed.id,buddieCode:"HH2026-002",stageIndex:1,phase:"ready",startedAt:"2026-12-10"}];
+    const colony={points:3,capacity:4,status:"steady"};
+    const medium={cashCents:1500000,zones:[{id:bed.id,area:4,running:true}],inventory:{},rules:{ingredients:{}},livingSoil:{
+      beds:{[bed.id]:{area:4,volumeMl:1000000,revision:1,cycles:1,covered:true,worms:true,springtails:true,residueUnits:2,careDue:false,feedReadyAt:null,reserve:3,
+        mulch:{code:"straw",active:true,since:"2026-12-10",until:"2026-12-25"},colonies:{worms:colony,springtails:colony}}},
+      requiredZoneIds:[bed.id],mlPerM2:250000,compostFree:0,mulchOptions:{
+        residues:{priceCents:null,collectMinutes:null,days:12,slow:15,matter:1,food:1},
+        leaves:{priceCents:500,collectMinutes:105,days:10,slow:12,matter:1,food:1},
+        straw:{priceCents:650,collectMinutes:90,days:16,slow:18,matter:1,food:1},
+        chips:{priceCents:650,collectMinutes:120,days:30,slow:10,matter:1,food:1},
+        jute:{priceCents:950,collectMinutes:null,days:30,slow:10,matter:0,food:0}
+      },mulchWorkMinutes:30,
+    }};
     window.__roomReads=[];
     const adapter={read:async assetId=>{
       window.__roomReads.push(assetId);
@@ -25,7 +37,7 @@ source=source.replace("    window.__requests=[];",`
     },repair:async()=>{throw new Error("Essai en lecture seule");}};
     window.__requests=[];`);
 source=source.replace("embedded={!query.has('modal')}",'workspaceNavigation roomEquipmentTrial roomLife={adapter} renderZoneCulture={()=> <section data-fixture-crop><strong>ACDC</strong><p>Santé de la culture</p></section>} embedded={!query.has("modal")}');
-source=source.replace("window.__apiCalls.push({url:String(url),method:init.method??'GET'});","window.__apiCalls.push({url:String(url),method:init.method??'GET'}); if(init.method && init.method!=='GET')return Response.json({error:'Essai en lecture seule'},{status:403});");
+source=source.replace("window.__apiCalls.push({url:String(url),method:init.method??'GET'});","window.__apiCalls.push({url:String(url),method:init.method??'GET'}); if(init.method && init.method!=='GET')return Response.json({error:'Essai en lecture seule'},{status:403}); if(String(url).includes('/warehouse/medium'))return Response.json(medium,{headers:{'X-Kq-Medium-Account':'warehouse-observation-test'}});");
 const fixture=resolve("scripts/.kq-zone-equipment-effects-fixture.mjs");
 let server,browser;
 try {
@@ -42,13 +54,23 @@ try {
       if(!await list.evaluate(e=>e.open))await tap("[data-plan-access-list] > summary");
       await tap(`[data-grow-pick="${id}"]`);
       const menu=`dialog[data-warehouse-unified-zone="${id}"][open]`;
-      await page.waitForSelector(menu+" [data-zone-equipment-effects]",{visible:true});
+      await page.waitForSelector(menu+' [data-zone-section="effects"]',{visible:true});
+      assert.equal(await page.$(menu+" [data-zone-equipment-effects]"),null,"Le tableau ne doit pas recouvrir l’onglet initial.");
       return menu;
     };
     for(const broken of [false,true]){
       await page.goto(runtime.origin+"/?compact"+(broken?"&broken":""),{waitUntil:"domcontentloaded"});
       const menu=await open("starter"), block=menu+" [data-zone-equipment-effects]";
       assert.equal(await page.$eval(menu+" [data-zone-section=culture]",e=>e.getAttribute("aria-pressed")),"true");
+      assert.equal(await page.$$eval(menu+' [data-zone-section]',xs=>xs.length),5);
+      const tabs=await page.$$eval(menu+' [data-zone-section]',xs=>xs.map(e=>{
+        const r=e.getBoundingClientRect();return {text:e.textContent,width:r.width,height:r.height,scroll:e.scrollWidth,client:e.clientWidth};
+      }));
+      assert(tabs.every(v=>v.width>=44&&v.height>=44&&v.scroll<=v.client),JSON.stringify(tabs));
+      assert.equal(await page.evaluate(()=>window.__roomReads.length),0,"Consulter la culture ne demande pas l’état des appareils.");
+      await tap(menu+' [data-zone-section="effects"]');
+      await page.waitForSelector(menu+' [data-zone-effects-panel="starter"]',{visible:true});
+      assert.equal(await page.$(menu+' [data-zone-culture-panel]'),null);
       await page.waitForSelector(block+` [data-zone-effect-device="climate"][data-zone-effect-status="${broken?"broken":"verified"}"]`);
       assert.equal(await page.$eval(block+' [data-zone-effect-device="climate"]',el=>el.getAttribute("aria-pressed")),"true");
       const climate=await page.$eval(block+' [data-zone-effect-detail="climate"]',e=>e.textContent);
@@ -65,15 +87,28 @@ try {
         assert(await page.$eval(block,e=>e.scrollWidth<=e.clientWidth));
         await page.screenshot({path:resolve(out,`${width}x${height}.png`)});
         await tap(menu+' [data-zone-section=soil]');
-        assert(await page.$(menu+' [data-zone-soil-panel]'));
-        assert(await page.$(block+' [data-zone-effect-detail="control"]'));
+        await page.waitForSelector(menu+' [data-zone-soil-panel] [data-bed-dashboard]',{visible:true});
+        assert.equal(await page.$(block),null);
+        if(width===390)await page.screenshot({path:resolve(out,"390x844-sol-vivant.png")});
+        if(width===390){
+          await tap(menu+' [data-zone-section=care]');
+          await page.waitForSelector(menu+' [data-zone-care-panel]',{visible:true});
+          assert.equal(await page.$(block),null);
+        }
+        await tap(menu+' [data-zone-section=equipment]');
+        assert(await page.$(menu+' [data-culture-zone-equipment]'));
+        assert.equal(await page.$(block),null);
+        await tap(menu+' [data-zone-section=effects]');
+        await page.waitForSelector(block,{visible:true});
       }
       assert.equal(await page.evaluate(()=>window.__apiCalls.filter(c=>c.method!=="GET").length),0);
       if(!broken){await page.keyboard.press("Escape"); const far=await open("far");
+        await tap(far+' [data-zone-section=effects]');
+        await page.waitForSelector(far+' [data-zone-effects-panel="far"]',{visible:true});
         assert.equal(await page.$(far+' [data-zone-effect-device="climate"]'),null);
       }
     }
     await page.close();
-    console.log(`OK ${width} × ${height} : ouverture directe, deux effets, panne, autre bac, aucun chevauchement ni requête d'écriture`);
+    console.log(`OK ${width} × ${height} : onglet Effets distinct ; culture, soins, sol et réglages préservés ; aucune écriture`);
   }
 } finally { await browser?.close(); await server?.close(); await rm(fixture,{force:true}); }
