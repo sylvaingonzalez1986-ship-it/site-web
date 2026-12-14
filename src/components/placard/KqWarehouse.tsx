@@ -3,6 +3,7 @@
 import { getKqRoomEquipmentOffer, projectKqRoomEquipment, validateKqRoomEquipment } from "@/lib/kq-warehouse-room-equipment";
 import { kqWarehouseShopPlacement } from "@/lib/kq-warehouse-shop-placement";
 import { KqZoneIncidentCare } from "./KqZoneIncidentCare";
+import { KqZoneEquipmentEffects } from "./KqZoneEquipmentEffects";
 import { KqBarChart } from "./KqVisuals";
 import { KqHelpDashboard, KqHelpGrid } from "./KqHelpDashboard";
 import type { KqHarvestMarketSection } from "@/lib/kanab-quest-harvests";
@@ -2865,6 +2866,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             <button type="button" aria-pressed={zoneMenuPage === "actions"} data-zone-section="equipment" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("actions")}>Matériel</button>
           </div>}
           {(zoneMenuPage === "buddies" || zoneMenuPage === "remove") && <button type="button" className={styles.secondary} data-warehouse-zone-back disabled={removalBusy} onClick={() => setZoneMenuPage("actions")}>Retour aux actions de la zone</button>}
+          {unifiedZone && menuSaved && !("kind" in menuZone) && ["culture", "soil", "actions"].includes(zoneMenuPage) && (
+            <KqZoneEquipmentEffects key={menuZone.id} state={snapshot.state} zoneId={menuZone.id}
+              condition={snapshot.cultureEquipment} network={orders.state?.network} adapter={roomLife}
+              reports={roomLifeReports} onReport={recordRoomLife} powerOutage={selectedRun?.powerOutage}
+              inProgress={!!selectedRun} />
+          )}
           {zoneMenuPage === "culture" && renderZoneCulture && !("kind" in menuZone) ? (
             <div className={styles.zoneCrop} data-zone-culture-panel={menuZone.id}>
               {dirty || locked || selectedProduction ? <p role="status">{selectedProduction ? "Zone gérée par le personnel." : "Enregistre ou annule les modifications du plan avant de gérer cette culture."}</p> : renderZoneCulture({
