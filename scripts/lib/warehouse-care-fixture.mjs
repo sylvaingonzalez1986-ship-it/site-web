@@ -46,7 +46,7 @@ export async function installWarehouseCareFixture(db, { cleaning = false, networ
     "CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;" +
     "CREATE TABLE kq_equipment_wallets(user_id uuid PRIMARY KEY,cash_cents bigint DEFAULT 10000,created_at timestamptz DEFAULT now()-interval '1 hour');" +
     "CREATE TABLE kq_commerce_accounts(user_id uuid PRIMARY KEY,business_started_at timestamptz);" +
-    "CREATE TABLE kq_warehouse_layouts(user_id uuid PRIMARY KEY,state jsonb);" +
+    "CREATE TABLE kq_warehouse_layouts(user_id uuid PRIMARY KEY,state jsonb,culture_assets jsonb);" +
     "CREATE TABLE kq_runs(id uuid PRIMARY KEY,user_id uuid,status text DEFAULT 'active',warehouse_zone_id text,state jsonb,started_at timestamptz,updated_at timestamptz DEFAULT now(),campaign_id uuid);" +
     "CREATE TABLE kq_staff_accounts(user_id uuid PRIMARY KEY,state jsonb,revision int DEFAULT 0,updated_at timestamptz);" +
     "CREATE TABLE kq_processing_jobs(user_id uuid,segments jsonb);" +

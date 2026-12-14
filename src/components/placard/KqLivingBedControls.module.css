@@ -25,14 +25,6 @@
 .dose input[aria-invalid="true"] { outline: 2px solid #922f25; outline-offset: -2px; }
 .ingredient small { grid-column: 1 / -1; display: block; }
 .issue { color: #842d20; font-weight: 700; }
-.primary {
-  border: 12px solid transparent;
-  border-image: var(--game-control-teal) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
-  background: transparent;
-  color: #fff;
-  padding: .22rem .5rem;
-  min-height: 44px;
-}
 
 .compare {
   border: 1px solid #53685655;
@@ -346,4 +338,9 @@
  border: 1px solid #bc9a5c;
  border-radius: .35rem;
  font: inherit;
+}
+
+/* The Entrepôt zone selector stays above the scrolling soil panel. */
+:global([data-warehouse-unified-zone]) .bed :is(.quote, .quickFill, button, summary, input) {
+  scroll-margin-block-start: 4rem;
 }

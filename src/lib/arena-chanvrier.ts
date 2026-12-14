@@ -6,7 +6,7 @@ export const CHANVRIER_STRENGTHS = [
   { code: "green-thumb", name: "Main Verte", stage: "Culture", badge: "+2 XP / culture", description: "Commence chaque culture avec 2 XP supplémentaires. Le bonus de rareté de ton Buddie s’ajoute toujours." },
   { code: "treasurer", name: "Trésorier", stage: "Installation", badge: "+650 € + livret à 5 %", description: "Reçois un bonus unique de 650 € de monnaie de jeu à la création de ton personnage. Accède au livret d’épargne et place ton argent à 5 % par tranche complète de 24 h." },
   { code: "merchant", name: "Commercial", stage: "Vente", badge: "Ventes ×1,5", description: "Vends 50 % de volume en plus en ligne et en boutique, et gagne 50 % de plus à quantité égale sur tous les canaux. Le grossiste reprend déjà tout ton stock. La qualité reste essentielle." },
-  { code: "handyperson", name: "Bricoleur", stage: "Transformation", badge: "Réparations offertes", description: "Remets gratuitement tes machines en route lorsqu’elles sont usées. Leur entretien reste nécessaire tous les 10 à 20 cycles." },
+  { code: "handyperson", name: "Bricoleur", stage: "Matériel", badge: "Réparations offertes", description: "À l’Atelier, tu répares gratuitement les machines de transformation. Dans l’Entrepôt, si la fiche propose « Réparer », tu gagnes 6 mois de fonctionnement sans payer. Sans Bricoleur, cette réparation coûte un tiers du prix payé." },
 ] as const;
 export type ChanvrierStrength = typeof CHANVRIER_STRENGTHS[number]["code"];
 export const CHANVRIER_CLOTHES = [

@@ -238,6 +238,8 @@ export type KqStorageBaseline = {
   care: Pick<KqCareState, "terpenes" | "cannabinoidExpression" | "cannabinoidConversion" | "cannabinoidOxidation">;
 };
 export type KqStoragePostHarvest = KqPostHarvestProfile & {
+  /** Server-issued bound for this service window. A repair checkpoints and renews it. */
+  cooling?: { until: string; aroma: number; chemistry: number };
   containerQualityBonus: number;
   /** Exact centi-points × elapsed milliseconds accumulated only before curing ends. */
   curingBonusWeightedMs: number;
@@ -301,6 +303,10 @@ const dateMs = (value: string) => {
 const inRange = (value: unknown, min: number, max: number): value is number => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
 function validPostHarvest(value: KqStoragePostHarvest | undefined): boolean {
   if (!value || typeof value !== "object") return false;
+  const c = value.cooling;
+  if (c !== undefined && (!c || typeof c.until !== "string" || !Number.isFinite(Date.parse(c.until))
+    || !inRange(c.aroma, 1, 100) || !Number.isInteger(c.aroma)
+    || !inRange(c.chemistry, 1, 100) || !Number.isInteger(c.chemistry))) return false;
   // Keep earlier local saves readable; current equipment awards at most .7/.6/.5.
   return inRange(value.dryingQualityBonus, -.45, 1.2) && inRange(value.storageQualityBonus, 0, 1)
     && inRange(value.climateQualityBonus, 0, .8) && inRange(value.containerQualityBonus, 0, .3)
@@ -395,6 +401,18 @@ function exposureAt(lot: KqStorageLot, nowMs: number, cutoverMs?: number) {
 }
 /** Checkpoints exact exposure; frequent saves cannot erase fractions of a day. */
 export function settleKqStorageLot(lot: KqStorageLot, nowMs: number, cutoverMs?: number): KqStorageLot {
+  return settleAtRates(afterCooling(lot, nowMs, cutoverMs), nowMs, cutoverMs);
+}
+
+function afterCooling(lot: KqStorageLot, nowMs: number, cutoverMs?: number): KqStorageLot {
+  const cap = lot.postHarvest?.cooling;
+  if (!cap || dateMs(cap.until) > nowMs) return lot;
+  const checkpoint = settleAtRates(lot, dateMs(cap.until), cutoverMs);
+  return { ...checkpoint, postHarvest: { ...checkpoint.postHarvest!, climateQualityBonus: 0,
+    aromaRateFactor: cap.aroma, chemistryRateFactor: cap.chemistry } };
+}
+
+function settleAtRates(lot: KqStorageLot, nowMs: number, cutoverMs?: number): KqStorageLot {
   const exposure = exposureAt(lot, nowMs, cutoverMs);
   return { ...lot, lastSettledAt: new Date(Math.max(nowMs, dateMs(lot.lastSettledAt))).toISOString(), exposure,
     ...(lot.postHarvest ? { postHarvest: { ...lot.postHarvest, curingBonusWeightedMs: curingBonusAt(lot, nowMs, cutoverMs) } } : {}) };
@@ -434,7 +452,8 @@ export function projectKqStorageLot(lot: KqStorageLot, nowMs: number, juryScoreO
   const now = Math.max(settled, nowMs);
   const elapsedGameDays = Math.floor(kqGameElapsedMs(started, now, cutoverMs) / KQ_GAME_DAY_MS);
   const evaluationAt = Math.max(settled, kqGameDeadlineMs(started, elapsedGameDays * KQ_GAME_DAY_MS, cutoverMs));
-  const exposure = exposureAt(lot, evaluationAt, cutoverMs), baseline = lot.baseline, initial = baseline.care;
+  // Chemistry follows the last complete game day, curing follows the exact time.
+  const exposure = exposureAt(afterCooling(lot, evaluationAt, cutoverMs), evaluationAt, cutoverMs), baseline = lot.baseline, initial = baseline.care;
   const aromaLoss = Math.min(40, Math.floor(exposure.aromaWeightedMs / (15 * KQ_GAME_DAY_MS * 100)));
   const chemistryLoss = Math.min(64, Math.floor(exposure.chemistryWeightedMs / (60 * KQ_GAME_DAY_MS * 100)));
   const aroma = Math.max(35, baseline.aroma - aromaLoss), terpenes = Math.max(35, initial.terpenes - aromaLoss);
@@ -449,7 +468,10 @@ export function projectKqStorageLot(lot: KqStorageLot, nowMs: number, juryScoreO
   const nextDay = kqGameDeadlineMs(started, (elapsedGameDays + 1) * KQ_GAME_DAY_MS, cutoverMs);
   const capacity = lot.capacity ? projectKqStorageCapacity(lot.capacity, now) : undefined;
   const overflowDeadline = capacity && capacity.overflowUnits > 0 && capacity.overflowDeadlineAt ? Date.parse(capacity.overflowDeadlineAt) : Infinity;
-  const nextChangeAt = new Date(Math.min(ready > now ? ready : Infinity, nextDay, overflowDeadline > now ? overflowDeadline : Infinity)).toISOString();
+  const cutoff = lot.postHarvest?.cooling ? dateMs(lot.postHarvest.cooling.until) : Infinity;
+  const nextChangeAt = new Date(Math.min(ready > now ? ready : Infinity, nextDay, overflowDeadline > now ? overflowDeadline : Infinity,
+    cutoff > now ? cutoff : Infinity)).toISOString();
+  lot = afterCooling(lot, now, cutoverMs);
   const methods = capacity ? [...new Set(capacity.allocations.map(allocation => getKqStorageContainer(allocation.containerCode)!.methodCode))] : [];
   const methodName = !capacity ? getKqStorageMethod(lot.methodCode)!.name : capacity.protectedUnits === 0 ? "En attente de contenant"
     : methods.length > 1 ? "Contenants mixtes" : getKqStorageMethod(methods[0])!.name;

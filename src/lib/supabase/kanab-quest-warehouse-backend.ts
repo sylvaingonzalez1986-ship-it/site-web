@@ -1,3 +1,4 @@
+import { isKqRoomLifeEnabledForUser } from "@/lib/kq-room-life-release";
 import { projectKqRoomEquipment } from "../kq-warehouse-room-equipment";
 import { readKqDryerJournals } from "./kq-drying-live-backend";
 import { getKqRunProjection } from "../kanab-quest-game";
@@ -25,6 +26,7 @@ import {
   type KqWarehouseState,
 } from "@/lib/kanab-quest-warehouse";
 import { createSupabaseServiceClient } from "./admin";
+import { isKqPostHarvestService, type KqPostHarvestService } from "../kq-postharvest-service";
 import type { KqTcoPosition } from "@/lib/kq-tco-workbench";
 import { settleKqCultureCycles } from "./kanab-quest-culture-cycle-backend";
 import { isKqCultureCycle, type KqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
@@ -39,8 +41,8 @@ import { getKqRoomIncidentTreatment, type KqRoomIncidentTreatment } from "../kan
 import { settleKqIncidents } from "./kanab-quest-incidents-backend";
 import { isKqCareState } from "../kanab-quest-care";
 import { getKqRoomCare } from "../kanab-quest-care-presentation";
-import { bindKqRoomEquipmentAssets, initializeKqWarehouseCondition, isKqWarehouseCondition, reconcileKqWarehouseCondition, getKqWarehouseRemovalQuote, removeKqWarehouseZone,
-  type KqWarehouseCondition, type KqWarehouseRemovalQuote } from "../kanab-quest-warehouse-condition";
+import { bindKqIrrigationAssets, isolateKqRoomEquipmentAssets, isolateKqVentilationAssets, initializeKqWarehouseCondition, isKqWarehouseCondition, reconcileKqWarehouseCondition, getKqWarehouseRemovalQuote, removeKqWarehouseZone,
+  type KqWarehouseCondition, type KqWarehouseRemovalQuote, type KqLightResaleQuote } from "../kanab-quest-warehouse-condition";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_INTEGER = 2_147_483_647;
@@ -75,6 +77,7 @@ export type KqWarehouseCompletedRun = {
 
 export type KqWarehouseSnapshot = {
   tcoPosition?: KqTcoPosition;
+  postHarvestService?: KqPostHarvestService;
   serverNow?: string;
   businessStartedAt?: string | null;
   /** Missing on an older server; null explicitly confirms no commercial reservation. */
@@ -134,6 +137,7 @@ function databaseError(message: string): never {
     ["warehouse_condition_inventory", "L’inventaire du matériel a changé. Actualise l’entrepôt.", 409],
     ["warehouse_asset_basis_changed", "La valeur comptable du matériel a changé. Actualise le devis de reprise.", 409],
     ["warehouse_purchase_basis_unknown", "Le prix d’achat de ce matériel est inconnu. Garde-le en réserve.", 409],
+    ["warehouse_light_resale_unavailable", "Le compteur d’une lampe est indisponible. Relis le devis avant de revendre.", 503],
     ["warehouse_resale_changed", "Le montant de reprise a changé. Consulte le nouveau devis avant de confirmer.", 409],
     ["warehouse_removal_invalid", "Cette suppression ne correspond plus au matériel de la zone. Actualise le devis.", 409],
     ["warehouse_zone_busy", "Attends la récolte pour déplacer, redimensionner ou supprimer cette zone, ou changer son Buddie.", 409],
@@ -198,13 +202,13 @@ function cleanState(value: unknown, trustedDerivedFields = false): KqWarehouseSt
     ...(value.partitions !== undefined ? { partitions: value.partitions.map(partition => ({
       id: partition.id, x: partition.x, y: partition.y, axis: partition.axis, length: partition.length,
     })) } : {}),
-    ...(value.airPlacements !== undefined ? { airPlacements: value.airPlacements.map(({ id, code, x, y, mount }) => ({
-      id, code, x, y, ...(mount ? { mount: { kind: mount.kind, face: mount.face,
+    ...(value.airPlacements !== undefined ? { airPlacements: value.airPlacements.map(({ id, code, x, y, mount, assetId }) => ({
+      id, code, x, y, ...(trustedDerivedFields && assetId !== undefined ? { assetId } : {}), ...(mount ? { mount: { kind: mount.kind, face: mount.face,
         ...(mount.partitionId === undefined ? {} : { partitionId: mount.partitionId }) } } : {}),
     })) } : {}),
     ...(trustedDerivedFields && value.airService !== undefined ? { airService: value.airService } : {}),
-    ...(value.stationPlacements !== undefined ? { stationPlacements: value.stationPlacements.map(({ id, code, x, y, zoneIds }) => ({
-      id, code, x, y, ...(zoneIds === undefined ? {} : { zoneIds: [...zoneIds].sort() }),
+    ...(value.stationPlacements !== undefined ? { stationPlacements: value.stationPlacements.map(({ id, code, x, y, zoneIds, assetId }) => ({
+      id, code, x, y, ...(trustedDerivedFields && assetId !== undefined ? { assetId } : {}), ...(zoneIds === undefined ? {} : { zoneIds: [...zoneIds].sort() }),
     })) } : {}),
     ...(value.handlingPlacements !== undefined ? { handlingPlacements: value.handlingPlacements.map(({ code, x, y }) => ({ code, x, y })) } : {}),
     ...(trustedDerivedFields && value.stationService !== undefined ? { stationService: value.stationService } : {}),
@@ -388,10 +392,17 @@ export async function observeKqWarehouseRoom(userId: string) {
 
 /** Conversion is free, archived and postponed while a historical culture is active. */
 async function withTcoPosition(userId: string, snapshot: KqWarehouseSnapshot): Promise<KqWarehouseSnapshot> {
-  const position = await createSupabaseServiceClient().rpc("rpc_kq_tco_position", { p_user_id: userId });
+  const client = createSupabaseServiceClient();
+  const [position, meter] = await Promise.all([
+    client.rpc("rpc_kq_tco_position", { p_user_id: userId }),
+    await isKqRoomLifeEnabledForUser(userId)
+      ? Promise.resolve(client.rpc("rpc_kq_postharvest_service_read", { p_user_id: userId })).catch(() => null) : null,
+  ]);
   const point = position.data as KqTcoPosition | null;
-  return !position.error && point && Number.isInteger(point.x) && Number.isInteger(point.y) && Number.isInteger(point.version)
-    ? { ...snapshot, tcoPosition: point } : snapshot;
+  return { ...snapshot,
+    ...(!position.error && point && Number.isInteger(point.x) && Number.isInteger(point.y) && Number.isInteger(point.version) ? { tcoPosition: point } : {}),
+    ...(meter && !meter.error && isKqPostHarvestService(meter.data) ? { postHarvestService:meter.data } : {}),
+  };
 }
 
 /** Resolve only the saved, owned origin; never run warehouse settlement for a receipt link. */
@@ -475,7 +486,8 @@ export async function saveKqWarehouseLayout(input: {
     // A newly placed central starts disconnected, including placements from older clients.
     if (station.code === "SIM-WATER-03" && !previousStation) return { ...station, zoneIds: [] };
     const links = previousStation?.zoneIds;
-    return station.zoneIds === undefined && links ? { ...station, zoneIds: links } : station;
+    return { ...station, ...(station.zoneIds === undefined && links ? { zoneIds: links } : {}),
+      ...(previousStation?.code === station.code && previousStation.assetId !== undefined ? { assetId: previousStation.assetId } : {}) };
   }) ?? current.state.stationPlacements;
   const effectiveHandling = candidate.handlingPlacements ?? current.state.handlingPlacements;
   const previousRoomById = new Map(current.state.roomEquipment?.map(item => [item.id, item]));
@@ -569,16 +581,36 @@ export async function saveKqWarehouseLayout(input: {
     throw new KqWarehouseError("Cet aménagement dépasse la limite d’investissement.");
   }
   if (quote.totalCostCents !== input.expectedCostCents) databaseError("warehouse_price_changed");
-  const condition = current.cultureEquipment ? reconcileKqWarehouseCondition(current.state, quote.nextState, current.cultureEquipment, {
+  const meteredEquipment = await isKqRoomLifeEnabledForUser(input.userId);
+  let condition = current.cultureEquipment ? reconcileKqWarehouseCondition(current.state, quote.nextState, current.cultureEquipment, {
     requestKey: input.requestKey, fundedFraction: quote.totalCostCents ? Math.max(0, quote.totalCostCents - current.migrationCreditCents) / quote.totalCostCents : 0,
     fundedCents: Math.max(0, quote.totalCostCents - current.migrationCreditCents), investmentCents: quote.totalCostCents,
+    individualLighting: meteredEquipment, individualIrrigation: meteredEquipment,
   }) : undefined;
   if (quote.nextState.roomEquipment?.length) {
     if (!condition) databaseError("warehouse_condition_required");
     try {
-      quote.nextState.roomEquipment = bindKqRoomEquipmentAssets(quote.nextState.roomEquipment, condition);
+      const isolated = isolateKqRoomEquipmentAssets(quote.nextState.roomEquipment, condition);
+      quote.nextState.roomEquipment = isolated.placements;
+      condition = isolated.condition;
     } catch (reason) {
       throw new KqWarehouseError(reason instanceof Error ? reason.message : "L’inventaire a changé.");
+    }
+  }
+  if (condition && quote.nextState.airPlacements?.length && meteredEquipment) {
+    try {
+      const isolated = isolateKqVentilationAssets(quote.nextState.airPlacements, current.state.airPlacements ?? [], condition);
+      quote.nextState.airPlacements = isolated.placements;
+      condition = isolated.condition;
+    } catch (reason) {
+      throw new KqWarehouseError(reason instanceof Error ? reason.message : "L’inventaire de ventilation a changé.");
+    }
+  }
+  if (condition && quote.nextState.stationPlacements?.length && meteredEquipment) {
+    try {
+      quote.nextState.stationPlacements = bindKqIrrigationAssets(quote.nextState.stationPlacements, current.state.stationPlacements ?? [], condition);
+    } catch (reason) {
+      throw new KqWarehouseError(reason instanceof Error ? reason.message : "L’inventaire d’irrigation a changé.");
     }
   }
   if (productionStaff) {
@@ -638,10 +670,34 @@ async function removalSnapshot(input: { userId: string; zoneId: string; expected
   return { ...current, state: current.state, cultureEquipment: current.cultureEquipment };
 }
 
+async function readMeteredResale(input: {userId:string;zoneId:string;expectedRevision:number}, condition: KqWarehouseCondition): Promise<KqLightResaleQuote | undefined> {
+  const lamps = condition.assets.filter(asset=>asset.zoneId===input.zoneId && asset.lightMeter===1);
+  if (!lamps.length || !await isKqRoomLifeEnabledForUser(input.userId)) return undefined;
+  const {data,error} = await createSupabaseServiceClient().rpc("rpc_kq_light_resale_quote", {
+    p_user_id:input.userId,p_zone_id:input.zoneId,p_revision:input.expectedRevision,
+  });
+  if (error) databaseError(error.message);
+  if (data === null) return undefined; // not opted in; database preserves the historical regime too
+  if (!data || typeof data !== "object" || Array.isArray(data)) databaseError("warehouse_light_resale_unavailable");
+  const values = data as KqLightResaleQuote;
+  for (const asset of lamps) {
+    const value = Object.hasOwn(values,asset.id) ? values[asset.id] : undefined;
+    if (!value || typeof value.broken !== "boolean" || !Number.isFinite(value.wearPercent)
+      || value.wearPercent<0 || value.wearPercent>100
+      || (asset.purchaseUnitCents === null ? value.resaleCents !== null
+        : value.resaleCents === null || !Number.isSafeInteger(value.resaleCents) || value.resaleCents<0
+          || value.resaleCents>asset.purchaseUnitCents || value.broken && value.resaleCents!==0)) {
+      databaseError("warehouse_light_resale_unavailable");
+    }
+  }
+  return values;
+}
+
 export async function quoteKqWarehouseZoneRemoval(input: { userId: string; zoneId: string; expectedRevision: number }): Promise<KqWarehouseRemovalQuote> {
   assertRemovalInput(input);
   const current = await removalSnapshot(input);
-  return getKqWarehouseRemovalQuote(current.state, current.cultureEquipment, input.zoneId, current.revision);
+  return getKqWarehouseRemovalQuote(current.state,current.cultureEquipment,input.zoneId,current.revision,
+    await readMeteredResale(input,current.cultureEquipment));
 }
 
 export async function removeKqWarehouseCultureZone(input: { userId: string; zoneId: string; expectedRevision: number; resellEquipment: boolean; expectedResaleCents: number; requestKey: string }): Promise<KqWarehouseSnapshot> {
@@ -666,7 +722,8 @@ export async function removeKqWarehouseCultureZone(input: { userId: string; zone
     }
     throw error;
   }
-  const quote = getKqWarehouseRemovalQuote(current.state, current.cultureEquipment, input.zoneId, current.revision);
+  const quote = getKqWarehouseRemovalQuote(current.state,current.cultureEquipment,input.zoneId,current.revision,
+    input.resellEquipment ? await readMeteredResale(input,current.cultureEquipment) : undefined);
   const resaleCents = input.resellEquipment ? quote.resaleCents : 0;
   if (resaleCents !== input.expectedResaleCents) databaseError("warehouse_resale_changed");
   const next = removeKqWarehouseZone(current.state, current.cultureEquipment, input.zoneId, input.resellEquipment);

@@ -10,6 +10,7 @@ export function nutritionNeedReason(need: KqWarehouseCareNeed | undefined) {
 }
 
 export function tankNutritionBlock(tank: Pick<Tank, "status" | "recipe" | "remainingLitres">, connected: number, eligible: number) {
+  if (tank.status === "broken") return "La centrale est en panne. Tu peux faire un apport manuel depuis la zone.";
   if (tank.status === "unpowered") return "Centrale hors tension. Tu peux faire un apport manuel depuis la zone.";
   if (!connected) return "Aucune zone raccordée. Choisis une zone pour voir le raccordement.";
   if (tank.status === "cleaning") return "La cuve doit être rincée avant de préparer un nouvel apport.";

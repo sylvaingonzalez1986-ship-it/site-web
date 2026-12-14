@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type RefObject } from "react";
+import { useId, useRef, useState, type RefObject, type ReactNode } from "react";
 import Image from "next/image";
 import { ArrowDown, ArrowLeft, ArrowUp, Bug, Cable, Check, ChevronRight, CircleAlert, Droplet, Droplets, FlaskConical, Layers3, MapPin, Minus, Pause, Play, Plus, Sprout, Wrench, X } from "lucide-react";
 import { KQ_BUDDIES } from "@/lib/kanab-quest-game";
@@ -112,12 +112,13 @@ type Props = {
   onInspectCrop?: (zoneId: string) => void;
   onOpenSoil?: (zoneId: string) => void;
   onHealthChanged: () => void;
+  renderStationMaintenance?: (stationId: string) => ReactNode;
 };
 type Panel = "object" | "tank-conflict" | "products" | "network" | "manual" | "restock" | "zone-picker" | "station-picker";
 type Pair = { stationId: string; zoneId: string };
 
 export function KqWarehouseCareOrders({
-  plan, runs, roomEditor, roomRef, roomEvent, orders, register, target, cashCents, disabled, canPlace, centralPriceCents, onLocate, onInstall, onMove, onInspect, onCreateZone, onHealthChanged, compact = false, allowSupplyCatalog = false, workspaceMode, onEditPlan, onClosePlan, onInspectCrop, onOpenSoil,
+  plan, runs, roomEditor, roomRef, roomEvent, orders, register, target, cashCents, disabled, canPlace, centralPriceCents, onLocate, onInstall, onMove, onInspect, onCreateZone, onHealthChanged, compact = false, allowSupplyCatalog = false, workspaceMode, onEditPlan, onClosePlan, onInspectCrop, onOpenSoil, renderStationMaintenance,
 }: Props) {
   const [catalogZone, setCatalogZone] = useState<string | null>(null);
   const id = useId();
@@ -775,6 +776,7 @@ export function KqWarehouseCareOrders({
             zoneLabel={zoneLabel} targets={stationTargets[station.stationId]}
             onTargets={targetIds => setStationTargets(current => ({ ...current, [station.stationId]: targetIds }))}
             locked={locked} canPlace={canPlace} cashCents={cashCents} register={register}
+            maintenance={renderStationMaintenance?.(station.stationId)}
             onKeepStation={() => setPicked({ kind: "station", id: station.stationId })}
             onAct={act} onMove={onMove} onInspect={onInspect} onRestock={openRestock} onPickZone={() => show("zone-picker")}
             onManualWater={() => {
@@ -873,12 +875,12 @@ export function KqWarehouseCareOrders({
                 <small><time dateTime={link.nextAt}>{irrigationDate(link.nextAt)}</time> · heure réelle</small>}</span><ChevronRight className={styles.rowChevron} size={18} aria-hidden="true" />
             </button>}
             {need?.status === "care" && !need.pending && !pending.length && <div className={styles.compactActions}>
-              {waterBlock?.action !== "tank" && connected && station && station.status !== "unpowered" && station.recipe !== "nutrition" &&
+              {waterBlock?.action !== "tank" && connected && !link?.powerBlocked && station && station.status !== "unpowered" && station.status !== "broken" && station.recipe !== "nutrition" &&
                 <button type="button" className={styles.actionRow} data-primary disabled={locked} onClick={() => {
                   setStationTargets(current => ({ ...current, [station.stationId]: [zone.id] }));
                   select({ kind: "station", id: station.stationId });
                 }}><Droplets size={18} aria-hidden="true" /><strong>{station.status === "ready" ? "Arroser via la centrale" : "Voir la cuve"}</strong><ChevronRight className={styles.rowChevron} size={18} aria-hidden="true" /></button>}
-              <button type="button" className={styles.actionRow} data-primary={!connected || !station || station.status === "unpowered" || station.recipe === "nutrition" || undefined}
+              <button type="button" className={styles.actionRow} data-primary={!connected || !station || link?.powerBlocked || station.status === "unpowered" || station.status === "broken" || station.recipe === "nutrition" || undefined}
                 data-irrigation-manual disabled={locked} onClick={() => openManual("water")}>
                 <Droplet size={18} aria-hidden="true" /><strong>Arroser à la main</strong><ChevronRight className={styles.rowChevron} size={18} aria-hidden="true" /></button>
             </div>}
@@ -939,12 +941,12 @@ export function KqWarehouseCareOrders({
             Prochain passage : {link?.nextAt ? <><time dateTime={link.nextAt}>{irrigationDate(link.nextAt)}</time> (heure réelle)</> : "horaire non fixé"}
           </p>}
           {need?.status === "care" && !need.pending && !pending.length && <div className={styles.actions}>
-            {connected && station && station.status !== "unpowered" && station.recipe !== "nutrition" &&
+            {connected && !link?.powerBlocked && station && station.status !== "unpowered" && station.status !== "broken" && station.recipe !== "nutrition" &&
               <button type="button" data-primary disabled={locked} onClick={() => {
                 setStationTargets(current => ({ ...current, [station.stationId]: [zone.id] }));
                 select({ kind: "station", id: station.stationId });
               }}><Droplets size={17} aria-hidden="true" /> {station.status === "ready" ? "Arroser via la centrale" : "Voir la cuve"}</button>}
-            <button type="button" data-primary={(!station || !connected || station.status === "unpowered" || station.recipe === "nutrition") && need.status === "care" ? true : undefined}
+            <button type="button" data-primary={(!station || !connected || link?.powerBlocked || station.status === "unpowered" || station.status === "broken" || station.recipe === "nutrition") && need.status === "care" ? true : undefined}
               data-irrigation-manual disabled={locked} onClick={() => openManual("water")}>
               <Droplet size={17} aria-hidden="true" /> Arroser à la main
             </button>

@@ -3,7 +3,7 @@ import type { KqWarehouseDimensions, KqWarehousePartition, KqWarehouseState } fr
 
 export type KqWarehouseAirFace = "north" | "east" | "south" | "west";
 export type KqWarehouseAirMount = { kind: "wall"; face: KqWarehouseAirFace; partitionId?: string };
-export type KqWarehouseAirPlacement = { id: string; code: string; x: number; y: number; mount?: KqWarehouseAirMount };
+export type KqWarehouseAirPlacement = { id: string; code: string; x: number; y: number; assetId?: string; mount?: KqWarehouseAirMount };
 export type KqWarehouseAirZoneCoverage = {
   areaM2: number;
   coveredAreaM2: number;
@@ -73,6 +73,7 @@ export function validateKqWarehouseAirPlacements(value: unknown, dimensions: KqW
   const occupied = new Set<string>();
   for (const item of value) {
     if (!item || typeof item !== "object" || typeof item.id !== "string" || !item.id.trim() || item.id.length > 80
+      || (item.assetId !== undefined && (typeof item.assetId !== "string" || !item.assetId.trim() || item.assetId.length > 200))
       || typeof item.code !== "string" || !getDevice(item.code) || !natural(item.x) || !natural(item.y)) {
       errors.add("Chaque extracteur doit avoir un identifiant, un modèle et une case valides.");
       continue;

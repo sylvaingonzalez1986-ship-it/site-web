@@ -92,7 +92,7 @@ it("n’attribue le bonus qu’au cycle qui démarre dans la zone couverte", () 
   expect(planted.sourceState?.roomEquipment?.[0].x).toBe(1);
 });
 
-import { bindKqRoomEquipmentAssets, initializeKqWarehouseCondition, reconcileKqWarehouseCondition } from "./kanab-quest-warehouse-condition";
+import { bindKqRoomEquipmentAssets, isolateKqRoomEquipmentAssets, initializeKqWarehouseCondition, reconcileKqWarehouseCondition } from "./kanab-quest-warehouse-condition";
 
 it("conserve deux anciens appareils, l’usure, l’ancien module au m² et le cycle actif", () => {
   const bacs = [
@@ -132,4 +132,27 @@ it("conserve deux anciens appareils, l’usure, l’ancien module au m² et le c
   expect(moved.totalCostCents).toBe(0);
   expect(bindKqRoomEquipmentAssets(moved.nextState.roomEquipment!,kept)[0].assetId).toBe(old[1].id);
   expect(() => bindKqRoomEquipmentAssets([item,{...item,id:"faux-doublon"}],kept)).toThrow(/disponible/);
+});
+
+it("individualise les appareils d’une même facture sans nouvelle dépense ni écraser l’usure", () => {
+  const a = { ...fixture, id: "a" }, b = { ...fixture, id: "b", x: 4 };
+  const original = { version: 1 as const, assets: [
+    { id: "lot", kind: "option" as const, code: climate, quantity: 5, purchaseUnitCents: 28999,
+      wearPercent: 37, zoneId: null, sourceAssetKey: "achat:lot" },
+  ] };
+  let n = 0;
+  const id = () => "exemplaire:" + ++n;
+  const first = isolateKqRoomEquipmentAssets([b, a], original, id);
+  expect(first.placements.map(item => item.assetId)).toEqual(["exemplaire:1", "lot"]);
+  expect(first.condition.assets.map(item => [item.id, item.quantity, item.wearPercent, item.purchaseUnitCents])).toEqual([
+    ["lot", 1, 37, 28999], ["exemplaire:1", 1, 37, 28999], ["exemplaire:2", 3, 37, 28999],
+  ]);
+  expect(original.assets[0].quantity).toBe(5);
+  const moved = isolateKqRoomEquipmentAssets(first.placements.map(item => ({ ...item, x: item.x + 1 })),
+    first.condition, () => { throw Error("un déplacement ne crée aucun exemplaire"); });
+  expect(moved.placements.map(item => item.assetId)).toEqual(["exemplaire:1", "lot"]);
+  const returned = isolateKqRoomEquipmentAssets(moved.placements.filter(item => item.id === "a"), moved.condition, id);
+  expect(returned.condition).toEqual(moved.condition);
+  const redeployed = isolateKqRoomEquipmentAssets([...returned.placements, b], returned.condition, id);
+  expect(redeployed.placements[1].assetId).toBe("exemplaire:1");
 });

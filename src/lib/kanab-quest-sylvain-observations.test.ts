@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { warehouseFirstStep } from "./kq-warehouse-first-step";
 import { SYLVAIN_LESSONS } from "./kanab-quest-sylvain-guide";
 import { getLoicHistoricalAchievements, readSylvainObservations } from "./kanab-quest-sylvain-observations";
 
@@ -17,6 +18,27 @@ function observedMarkup(matches: Record<string, Record<string, string>> = {}) {
 }
 
 describe("Conseils de Loïc selon les commandes disponibles", () => {
+  it.each([
+    ["install", "Installer mon premier bac", "[data-warehouse-first-plan]"],
+    ["fill", "Remplir mon bac", "[data-warehouse-campaign-action]"],
+    ["check", "Vérifier mon bac", "[data-warehouse-campaign-action]"],
+    ["ready", "Préparer le semis", "[data-warehouse-campaign-action]"],
+  ])("pointe la prochaine action sans valider le semis : %s", (state, label, selector) => {
+    const observed = observedMarkup({
+      "[data-sylvain-warehouse-room=culture]": { "data-warehouse-first-step": state },
+    });
+    const advice = warehouseFirstStep(observed.firstStep);
+    expect(advice?.label).toBe(label);
+    expect(advice?.target).toContain(selector);
+    expect(advice?.target).not.toContain("[data-warehouse-map]");
+    expect(observed.achieved).not.toContain("prepare");
+  });
+
+  it("ne déduit pas de bac d’une étape absente ou inconnue", () => {
+    expect(warehouseFirstStep(observedMarkup().firstStep)).toBeNull();
+    expect(warehouseFirstStep("constructor")).toBeNull();
+  });
+
   it("n’annonce les achats groupés que si la commande existe et suit le plan intégré", () => {
     const observe = (name: string) => observedMarkup({ [`[data-sylvain-target~="${name}"]:not(:disabled):not([aria-disabled=true])`]: {} }).hints.install;
     const entry = SYLVAIN_LESSONS.find(lesson => lesson.id === "install")!;

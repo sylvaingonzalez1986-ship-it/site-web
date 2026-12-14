@@ -284,3 +284,24 @@
     max-height: min(74%, calc(100% - var(--hud-top) - 74px - env(safe-area-inset-bottom))) !important;
   }
 }
+
+/* WebGL fallback: a single, scrollable document rather than a map with floating controls.
+   Keep the game panel and the 3D camera rules unchanged when an activity is open. */
+.root:not([data-activity-open]):has(> .stage[data-village-unavailable]) {
+  overflow-y: auto;
+  background: #f5ead1;
+  padding: var(--hud-top) var(--hud-right) max(12px, env(safe-area-inset-bottom)) var(--hud-left);
+  scroll-padding: 10px;
+}
+.root:not([data-activity-open]):has(> .stage[data-village-unavailable]) > :is(.header, .stage, .objectiveSlot, [data-team-panel]) {
+  position: static;
+  inset: auto;
+  translate: none;
+  width: min(100%, 600px);
+  max-width: 100%;
+  margin: 0 auto 10px;
+  padding: 0;
+  overflow: visible;
+}
+.root:not([data-activity-open]):has(> .stage[data-village-unavailable]) .headerActions { flex-wrap: wrap; }
+.root:not([data-activity-open]) .stage[data-village-unavailable] .notice { margin: 0 0 10px; }

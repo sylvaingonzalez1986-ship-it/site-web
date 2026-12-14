@@ -77,7 +77,11 @@ async function playDiscovery(id){
     await page.waitForSelector(`${profileDialog}[data-profile-step="look"]`);
     await page.type(`${profileDialog} input[autocomplete="nickname"]`,'ApprentiAudit');await button('Féminine');
     await click(`${profileDialog} [data-profile-next]`);await page.waitForSelector(`${profileDialog}[data-profile-step="strength"]`);await button('Bricoleur');
+    const promise = await page.$eval(profileDialog, node => [...node.querySelectorAll('p')].find(p => p.textContent.includes('6 mois de fonctionnement'))?.textContent);
+    assert(promise?.includes('si la fiche propose') && promise.includes('un tiers du prix payé'));
     await click(`${profileDialog} [data-profile-next]`);await page.waitForSelector(`${profileDialog}[data-profile-step="review"]`);
+    await click(`${profileDialog} details summary`);
+    assert.equal(await page.$eval(profileDialog+' details[open] p', node => node.textContent),promise);
     await click(`${profileDialog} input[name="confirm-strength"]`);await click(`${profileDialog} [data-profile-next]`);
   } else if(id==='missions'){
     await button('Tous mes défis');await button('Récupérer mon pack');await button('Ouvrir mon pack',`${lessonDialog(id)} [data-mission-receipt]`);await page.waitForSelector('dialog[data-mission-pack-opening][open] [data-support-pack-reveal]');

@@ -10,6 +10,7 @@ vi.mock("./kanab-quest-culture-cycle-backend", () => ({
 vi.mock("./kanab-quest-staff-backend", () => ({ settleKqStaffIfAvailable: vi.fn().mockResolvedValue(undefined) }));
 import { applyKqPlayerRunAction, applyKqRunAction, buildKqLaunchReadiness, buildKqNotebookRewardPreview, countKqInventoryCopies, getKqRandomTrainingBotCode, isKqFinalArtworkUrl, mapKqCardBurnResult, mapKqChallengeClaimKeys, mapKqPlayerCoreSnapshot, mapKqSeasonRolloverPreview, mapKqStartRunResult, prepareKqCardPlay, startKqPlayerRun } from "@/lib/supabase/kanab-quest-backend";
 import { KQ_ACTIVE_CARDS, startKqGame, type KqGameState } from "@/lib/kanab-quest-game";
+import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot } from "../kanab-quest-warehouse";
 import { projectKqDryingClimate } from "../kanab-quest-drying-climate";
 import { createKqCultureCycle } from "../kanab-quest-culture-cycle";
 import { getKqBuddieCultivationProfile } from "../kanab-quest-buddie-cultivation";
@@ -548,6 +549,38 @@ describe("ten-card hands through server run actions", () => {
     expect(result.state.handCodes).toHaveLength(10);
     expect(result.state.usedCards).toEqual(state.usedCards);
     expect(result.state.deckCodes).toEqual(state.deckCodes);
+  });
+
+  it("uses only the trusted room history at harvest, without changing the saved warehouse quote", async () => {
+    const starter=createKqWarehouseStarter();
+    const layout=getKqWarehouseQuote({...starter,roomEquipment:[{id:"climate",code:"SIM-CLIMATE-UNIT-03",assetId:"a",x:1,y:0}]},starter).nextState;
+    const warehouse=getKqWarehouseRunSnapshot(layout,1,"starter");
+    let state=startKqGame(44,{warehouse});
+    for(let i=0;i<6;i++) {
+      state=applyKqRunAction({...state,phase:"rolled",dice:[6,6,6]},"resolve");
+      if(i<5) state=applyKqRunAction(state,"advance");
+    }
+    const original=applyKqRunAction(state,"advance");
+    persisted(state);
+    database.rpc.mockImplementation(async (name:string,args:{p_next_state:KqGameState}) => {
+      if(name==="rpc_kq_room_life_crop_service") return {data:{ zoneId:"starter",totalSeconds:120,
+        periods:[{seconds:60,coverage:warehouse.sourceState.roomEquipmentService!.starter},{seconds:60,coverage:{}}]},error:null};
+      if(name==="rpc_kq_update_run_state") return {data:{state:args.p_next_state,flower:null},error:null};
+      return {data:{serverNow:updatedAt,businessStartedAt:null,pending:[]},error:null};
+    });
+    try {
+      vi.stubEnv("KQ_ROOM_LIFE_SANDBOX","1");
+      vi.stubEnv("VERCEL_ENV","preview");
+      const adjusted=await applyKqPlayerRunAction(owner,runId,"advance");
+      expect(adjusted.state.harvestGrams).toBeLessThan(original.harvestGrams!);
+      expect(adjusted.state.warehouse).toEqual(warehouse);
+      expect(database.rpc).toHaveBeenCalledWith("rpc_kq_room_life_crop_service",{p_user_id:owner,p_run_id:runId});
+      database.rpc.mockClear();
+      vi.stubEnv("VERCEL_ENV","production");
+      const unchanged=await applyKqPlayerRunAction(owner,runId,"advance");
+      expect(unchanged.state.harvestGrams).toBe(original.harvestGrams);
+      expect(database.rpc.mock.calls.some(([name])=>name==="rpc_kq_room_life_crop_service")).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it("settles a drying lot with the server journal and returns the same saved receipt on retry", async () => {

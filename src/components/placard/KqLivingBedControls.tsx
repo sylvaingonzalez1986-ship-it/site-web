@@ -4,6 +4,7 @@ import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {createClientRequestKey} from "@/lib/client-request-key";
 import Image from "next/image";
 import {Bug, Leaf, Network, Package, Shell, Worm, Layers3, Droplets, ChevronDown, TriangleAlert} from "lucide-react";
+import {estimateBedWithKits} from "@/lib/kq-bed-kit-budget";
 import {KQ_WOOD_BED} from "@/lib/kq-wood-bed";
 import {formatKqCash} from "@/lib/kanab-quest-equipment";
 import {KQ_MEDIUM_ACCOUNT,KQ_MEDIUM_ROUTE,formatKqMediumIngredientQuantity,getKqMediumPackQuantity,getKqSowingSoilStatus,getKqBedReservePanel,getKqBedMixVolume,isKqSameBedDosage,type KqMediumCommand,type KqMediumSnapshot,type KqBedDosage,type KqBedMixQuote} from "@/lib/kq-medium-recipes";
@@ -46,6 +47,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
  const dashboardId=useId();
  const [offer,setOffer]=useState<Offer|null>(null);
  const draftKey=useRef<string|null>(null);
+ const quickFill=useRef<HTMLDetailsElement>(null);
  const quotePanel=useRef<HTMLElement>(null);
  const lifeHeading=useRef<HTMLHeadingElement>(null);
  const opener=useRef<HTMLElement|null>(null), confirmHeading=useRef<HTMLParagraphElement>(null), nextAction=useRef<HTMLParagraphElement>(null);
@@ -166,9 +168,10 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
  const composition=capacity?getKqBedMixVolume(dosage,capacity):null;
  const missingKit=mixQuote?.rows.filter(row=>row.packSize===null&&row.required>row.onHand)??[];
  const kit=view?.rules.seedKit;
- const kitsNeeded=kit&&missingKit.length&&missingKit.every(row=>(kit.contents[row.code]??0)>0)
-  ? Math.max(...missingKit.map(row=>Math.ceil((row.required-row.onHand)/kit.contents[row.code]))) : 0;
- const kitTotal=(kit?.priceCents??0)*kitsNeeded;
+ const estimate=mixQuote&&!mixQuote.available?estimateBedWithKits(mixQuote.rows,kit):null;
+ const shortfall=estimate&&view?Math.max(0,estimate.totalCents-view.cashCents):0;
+ const kitLabel=estimate?estimate.quantity+(estimate.quantity===1?" kit":" kits"):"";
+ const packsFor=(row:KqBedMixQuote["rows"][number])=>estimate?(estimate.packs[row.code]??0):row.packs;
  const showBoth=reference&&mixQuote&&reference.zoneId===mixQuote.zoneId&&reference.area===mixQuote.area
   &&!isKqSameBedDosage(reference.dosage,mixQuote.dosage);
  const sowingStatus=getKqSowingSoilStatus(living,zoneId);
@@ -198,6 +201,11 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
     Réintroduire · {price}
   </button>;
  }
+ const kitPurchase=estimate&&view&&zone&&mixQuote&&<button type="button" className={board.control} data-primary={shortfall===0||undefined} data-bed-buy-kit disabled={unavailable||!!offer||estimate.kitCents>view.cashCents}
+        onClick={()=>choose({action:"buy-seed-kit",quantity:estimate.quantity,expectedCents:estimate.kitCents},
+         `Acheter uniquement ${kitLabel} pour ${formatKqCash(estimate.kitCents)} ? Il restera ${formatKqCash(view.cashCents-estimate.kitCents)}. ${zone.name} restera vide. Remplissage estimé : ${formatKqCash(estimate.fillCents)}.${shortfall?` Il manquera ${formatKqCash(shortfall)} pour terminer.`:""}`,
+         "Kits en stock. Vérifie le devis actualisé avant de remplir.",{action:"bed-mix-quote",zoneId,expectedArea:zone.area,dosage:mixQuote.dosage})}>
+        Acheter {kitLabel} seulement · {formatKqCash(estimate.kitCents)}</button>;
  const confirmation=offer&&<div className={styles.confirm} role="group" aria-label="Confirmation du bac">
    <p tabIndex={-1} ref={confirmHeading}>{offer.label}</p>
    {error&&<p role="alert">{error}</p>}
@@ -214,7 +222,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
         if(filled||offer.command.action==="bed-relocate-fauna")next?.scrollIntoView?.({block:"nearest"});
        });
       }
-    }}>{offer.command.action==="buy-seed-kit"||offer.command.action==="buy"?"Confirmer l’achat":"Confirmer"}</button>
+    }}>{offer.reprice?"Confirmer les kits seuls":offer.command.action==="buy-seed-kit"||offer.command.action==="buy"?"Confirmer l’achat":"Confirmer"}</button>
     <button type="button" className={board.control} disabled={busy} onClick={cancelOffer}>Annuler</button>
    </div>
   </div>;
@@ -271,7 +279,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
      {dosage.biochar>0&&<p>Biochar : {litres(dosage.biochar*capacity.biocharMlPerGram*zone.area)} dans le bac (barème du jeu). Le stock reste en grammes.</p>}
     </details>
     {!composition.valid&&<p className={mixStyles.issue} role="status">{composition.baseMl<capacity.minBaseMlPerM2?"Réduis les ajouts pour laisser assez de place au terreau.":"Corrige les doses hors limites avant de comparer."}</p>}
-    <button type="button" data-bed-mix-quote className={`${board.control} ${mixStyles.primary}`} disabled={unavailable||!!offer||!composition.valid}
+    <button type="button" data-bed-mix-quote className={board.control} data-primary disabled={unavailable||!!offer||!composition.valid}
      onClick={()=>void load({cmd:{action:"bed-mix-quote",zoneId,expectedArea:zone.area,dosage}})}>Comparer et chiffrer</button>
     <KqBedMixComparison reference={reference} current={mixQuote} busy={unavailable||!!offer}
      onPin={()=>{if(mixQuote)setReference(mixQuote);}}
@@ -283,33 +291,53 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
      onClear={()=>setReference(null)}/>
     {mixQuote&&<section ref={quotePanel} tabIndex={-1} aria-label="Devis de remplissage" className={`${styles.card} ${mixStyles.quote}`}>
      {notice&&<p role="status">{notice}</p>}
-     <div className={mixStyles.checkout}>
-      <div><small>À payer maintenant</small><strong>{mixQuote.available?formatKqCash(mixQuote.costCents):"Stock incomplet"}</strong>
-       {!mixQuote.available&&<small>Quantité insuffisante : {missingKit.map(row=>ingredientLabels[row.code]??row.code).join(" et ")||"stock du kit"}.</small>}</div>
-      {!showBoth&&<div><small>Valeur utilisée</small><KqBedConsumedValue quote={mixQuote}/></div>}
-     </div>
+     {estimate?<div data-bed-total>
+      <div className={mixStyles.checkout}>
+       <div><small>Total estimé · {litres(mixQuote.volumeMl)}</small><strong>{formatKqCash(estimate.totalCents)}</strong></div>
+       <div><small>1 · {kitLabel}</small><strong>{formatKqCash(estimate.kitCents)}</strong></div>
+       <div><small>2 · Remplissage</small><strong>{formatKqCash(estimate.fillCents)}</strong></div>
+      </div>
+      {shortfall>0?<p className={mixStyles.issue} role="status">Il manque {formatKqCash(shortfall)} pour terminer. Trésorerie : {formatKqCash(view.cashCents)}.</p>
+       :<small>Après remplissage : {formatKqCash(view.cashCents-estimate.totalCents)} en trésorerie.</small>}
+      {shortfall>0&&cost<=view.cashCents&&!pot?.nextModel&&!zone.lotId&&<button type="button" className={board.control}
+       data-bed-show-plain data-primary disabled={unavailable||!!offer} onClick={()=>{
+        const target=quickFill.current;
+        if(!target)return;
+        target.open=true;
+        target.querySelector("summary")?.focus({preventScroll:true});
+        target.scrollIntoView({block:"start"});
+       }}>Voir le terreau seul · {formatKqCash(cost)}</button>}
+     </div>:<div className={mixStyles.checkout}>
+      <div><small>À payer maintenant</small><strong>{mixQuote.available?formatKqCash(mixQuote.costCents):"Devis incomplet"}</strong>
+       {!mixQuote.available&&<small>Prix ou quantité à vérifier. Actualise le bac ou adapte le mélange au stock.</small>}</div>
+      {!showBoth&&mixQuote.available&&<div><small>Valeur utilisée</small><KqBedConsumedValue quote={mixQuote}/></div>}
+     </div>}
      {mixQuote.available&&mixQuote.costCents>view.cashCents&&<p role="status">Trésorerie insuffisante.</p>}
      {mixQuote.available&&<div className={mixStyles.compareActions}>
-      <button type="button" className={`${board.control} ${mixStyles.primary}`} disabled={unavailable||!!offer||!mixQuote.available||mixQuote.costCents>view.cashCents||!!pot?.nextModel||!!zone.lotId}
+      <button type="button" className={board.control} data-primary disabled={unavailable||!!offer||!mixQuote.available||mixQuote.costCents>view.cashCents||!!pot?.nextModel||!!zone.lotId}
        onClick={()=>choose({action:"bed-mix",zoneId,expectedArea:zone.area,dosage:mixQuote.dosage,quoteKey:mixQuote.quoteKey},`Préparer le bac de ${zone.name} : ${litres(mixQuote.volumeMl)} de mélange pour ${formatKqCash(mixQuote.costCents)} de jeu ?`,"Mélange préparé dans le bac. Il reste en place après la récolte.")}>{showBoth?"Remplir avec B":mixQuote.costCents>0&&mixQuote.available?"Acheter et remplir le bac":"Remplir le bac"}</button>
       {mixQuote.available&&!reference&&<button type="button" className={board.control} disabled={unavailable||!!offer} onClick={()=>setReference(mixQuote)}>Garder comme référence A</button>}
      </div>}
      {offer?.command.action==="bed-mix"&&confirmation}
      {(missingKit.length>0||mixQuote.rows.some(row=>row.packs>0))&&<section aria-label="Point boutique du mélange" className={mixStyles.stockRecovery} data-bed-mix-shop>
-      {!!kitsNeeded&&kit&&<><p>Achète les kits puis vérifie le nouveau devis avant de remplir. Le surplus reste en stock.</p>
-       {kitTotal>view.cashCents&&<p role="status">Trésorerie insuffisante pour acheter ces kits. Tu peux adapter le mélange au stock.</p>}
-       <button type="button" className={board.control} data-primary data-bed-buy-kit disabled={unavailable||!!offer||kitTotal>view.cashCents||kitsNeeded>5000}
-        onClick={()=>choose({action:"buy-seed-kit",quantity:kitsNeeded,expectedCents:kitTotal},`Acheter ${kitsNeeded} ${kitsNeeded===1?"kit":"kits"} pour ${formatKqCash(kitTotal)} de jeu ? Le bac ne sera pas encore rempli.`, "Stock ajouté. Vérifie le devis actualisé avant de remplir.",{action:"bed-mix-quote",zoneId,expectedArea:zone.area,dosage:mixQuote.dosage})}>
-        Acheter {kitsNeeded} {kitsNeeded===1?"kit":"kits"} · {formatKqCash(kitTotal)}</button>
+      {estimate&&<><p>Après les kits, vérifie le nouveau devis avant de remplir. Le surplus reste en stock.</p>
+       {estimate.kitCents>view.cashCents&&<p role="status">Trésorerie insuffisante même pour les kits.</p>}
+       {estimate.kitCents<=view.cashCents&&(shortfall>0?<details data-bed-reserve-only onToggle={event=>{
+        if(!event.currentTarget.open&&offer?.reprice)event.currentTarget.open=true;
+       }}>
+        <summary>Pour la réserve uniquement · {kitLabel}</summary>
+        <p>Les kits ne rempliront pas le bac. Après cet achat, il restera {formatKqCash(view.cashCents-estimate.kitCents)}.</p>
+        {kitPurchase}
+       </details>:kitPurchase)}
        {offer?.command.action==="buy-seed-kit"&&offer.reprice&&confirmation}
       </>}
       <strong>Point boutique · Ce qu’il manque</strong>
-      <ul>{mixQuote.rows.filter(row=>row.required>row.onHand).map(row=><li key={row.code}>{ingredientLabels[row.code]??row.code} : {row.unit==="g"?`${row.required-row.onHand} g`:litres(row.required-row.onHand)}{row.packs>0?` · ${row.packs} ${row.packs===1?"sac":"sacs"}`:" · vendu en kit"}</li>)}</ul>
+      <ul>{mixQuote.rows.filter(row=>row.required>row.onHand).map(row=><li key={row.code}>{ingredientLabels[row.code]??row.code} : {row.unit==="g"?`${row.required-row.onHand} g`:litres(row.required-row.onHand)}{packsFor(row)>0?` · ${packsFor(row)} ${packsFor(row)===1?"sac":"sacs"}${estimate?" après kits":""}`:" · en kit"}</li>)}</ul>
       {mixQuote.rows.some(row=>row.packs>0)&&<p>Les sacs tarifés sont achetés automatiquement à la confirmation du remplissage. Aucun détour en boutique.</p>}
      </section>}
      {(!mixQuote.available&&missingKit.length>0)&&<div className={mixStyles.stockRecovery}>
       <p>Tu peux garder tes autres ajouts. La part manquante sera remplacée par du terreau dans le nouveau devis.</p>
-      <button type="button" className={`${board.control} ${mixStyles.primary}`} disabled={unavailable||!!offer} data-bed-fit-stock
+      <button type="button" className={board.control} data-primary disabled={unavailable||!!offer} data-bed-fit-stock
        onClick={()=>{
         const adjusted={...mixQuote.dosage};
         for(const row of missingKit){
@@ -320,12 +348,12 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
        }}>Adapter au stock et recalculer</button>
      </div>}
      {!showBoth&&<KqBedMixResults profile={mixQuote.profile}/>}
-     <details><summary>Détail du devis et du stock</summary><p>La valeur utilisée estime le prix des quantités réellement versées, stock compris, au tarif des sacs. Ce n’est ni le montant débité, ni le prix historique. Les ingrédients sans tarif propre restent non chiffrés.</p><ul>{mixQuote.rows.map(row=><li key={row.code}>{ingredientLabels[row.code]} : {row.unit==="g"?`${row.required} g`:litres(row.required)} à utiliser.
-       {row.packs>0?` ${row.packs} sac(s) à acheter.`:row.onHand<row.required?" Quantité manquante dans le kit.":" Pris dans ton stock."}</li>)}</ul></details>
+     <details><summary>Détail du devis et du stock</summary>{estimate&&<p>Valeur utilisée : <KqBedConsumedValue quote={mixQuote}/></p>}<p>La valeur utilisée estime le prix des quantités réellement versées, stock compris, au tarif des sacs. Ce n’est ni le montant débité, ni le prix historique. Les ingrédients sans tarif propre restent non chiffrés.</p><ul>{mixQuote.rows.map(row=><li key={row.code}>{ingredientLabels[row.code]} : {row.unit==="g"?`${row.required} g`:litres(row.required)} à utiliser.
+       {packsFor(row)>0?` ${packsFor(row)} sac(s) à acheter${estimate?" après kits":""}.`:row.onHand<row.required?" À prendre dans les kits.":" Pris dans ton stock."}</li>)}</ul></details>
      {!showBoth&&<KqBedWaterDetails profile={mixQuote.profile}/>}
     </section>}
    </details>}
-   <details className={mixStyles.quickFill} data-bed-quick-fill onToggle={event=>{if(!event.currentTarget.open&&offer?.command.action==="bed-fill")event.currentTarget.open=true;}}>
+   <details ref={quickFill} className={mixStyles.quickFill} data-bed-quick-fill onToggle={event=>{if(!event.currentTarget.open&&offer?.command.action==="bed-fill")event.currentTarget.open=true;}}>
     <summary>Terreau seul{packs>0?` · ${formatKqCash(cost)}`:""}</summary>
     <p>{packs>0?`${litres(stock)} en stock · ${packs} ${packs===1?"sac inclus":"sacs inclus"} dans le prix.`:"Tu as assez de terreau, sans achat."}</p>
     <button type="button" className={board.control} disabled={unavailable||!!pot?.nextModel||!!zone.lotId||cost>view.cashCents||!!offer}

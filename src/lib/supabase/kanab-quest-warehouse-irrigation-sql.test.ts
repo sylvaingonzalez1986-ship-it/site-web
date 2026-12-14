@@ -667,3 +667,304 @@ describe("irrigation network and physical stock", () => {
     }
   });
 });
+
+
+it("use la centrale seulement pendant les passages confirmés du moteur, sans compter le manuel ni rejouer le rattrapage", async () => {
+  const meter = readFileSync("supabase/migrations/20261214063000_kq_room_life_preview.sql","utf8")
+    .split("-- BEGIN PRIVATE IRRIGATION RUNTIME")[1]?.split("-- END PRIVATE IRRIGATION RUNTIME")[0];
+  const clock = readFileSync("supabase/migrations/20261205001600_kq_culture_play_windows.sql","utf8");
+  if (!meter) throw new Error("Missing irrigation runtime statements");
+  await db.exec(`CREATE TABLE public.kq_room_life_preview_accounts(user_id uuid PRIMARY KEY);
+    CREATE TABLE public.kq_game_clock_policy(singleton boolean PRIMARY KEY,cutover_at timestamptz);`);
+  for (const fn of ["kq_game_elapsed_seconds","rpc_kq_game_clock_cutover"]) {
+    const source = clock.match(new RegExp(`CREATE FUNCTION public\\.${fn}\\([\\s\\S]*?\\$\\$;`))?.[0];
+    if (!source) throw new Error("Missing clock helper: "+fn);
+    await db.exec(source);
+  }
+  await db.exec(meter);
+
+  const { user, plan } = await setup({width:2});
+  const old = await setup({width:2});
+  await db.query("INSERT INTO public.kq_room_life_preview_accounts VALUES($1)",[user]);
+  expect((await care(old.user)).network.stations[0].runtimeSeconds).toBeNull();
+  expect((await care(user)).network.stations[0].runtimeSeconds).toBe(0);
+  await care(user,{action:"buy-lines",quantity:8,expectedCents:2168,expectedLineUnitsOwned:0,requestKey:randomUUID()});
+  for (const zoneId of ["a","b"]) { await lay(user,zoneId); await connect(user,zoneId); }
+  await db.query("UPDATE kq_runs SET warehouse_water_percent=46,warehouse_water_at=now() WHERE user_id=$1",[user]);
+  const fill = {...stationCommand,action:"fill",kind:"water",zoneIds:["a","b"],requestKey:randomUUID()} as const;
+  const run = {...stationCommand,action:"cycle",zoneIds:["a","b"],requestKey:randomUUID()} as const;
+  const read = () => care(user);
+  const queued = await care(user,fill);
+  expect(queued.network.stations[0].runtimeSeconds).toBe(0);
+  expect((await care(user,run)).network.stations[0].runtimeSeconds).toBe(0);
+  // One pass before the clock speeds up, one after; both are 14 real seconds.
+  await db.exec("INSERT INTO public.kq_game_clock_policy VALUES(true,now()-interval '30 seconds')");
+  await db.query(`UPDATE public.kq_warehouse_irrigation_cycles SET
+    starts_at=CASE WHEN zone_id='a' THEN now()-interval '55 seconds' ELSE now()-interval '25 seconds' END,
+    ends_at=CASE WHEN zone_id='a' THEN now()-interval '41 seconds' ELSE now()-interval '11 seconds' END
+    WHERE user_id=$1`,[user]);
+  const served = await read();
+  expect(served.network.history.filter(i=>i.kind==="distributed").map(i=>i.zoneId).sort()).toEqual(["a","b"]);
+  expect(served.network.stations[0].runtimeSeconds).toBe(56);
+  expect((await care(user,run)).network.stations[0].runtimeSeconds).toBe(56);
+  expect(await value<number>("SELECT service_days value FROM public.kq_irrigation_runtime_trial WHERE user_id=$1 AND meter_key='station:station'",[user])).toBe(1);
+  expect((await read()).network.stations[0].runtimeSeconds).toBe(56);
+  expect(await value<number>("SELECT count(*)::int value FROM kq_warehouse_irrigation_cycles WHERE user_id=$1 AND room_life_metered_seconds IS NOT NULL",[user])).toBe(2);
+
+  await db.query("UPDATE kq_runs SET warehouse_water_percent=46,warehouse_water_at=now() WHERE user_id=$1 AND warehouse_zone_id='a'",[user]);
+  await care(user,{...run,zoneIds:["a"],requestKey:randomUUID()});
+  await db.query("UPDATE public.kq_warehouse_irrigation_tanks SET litres=0 WHERE user_id=$1",[user]);
+  await finishNetwork(user,"a");
+  const blocked = await read();
+  expect(blocked.network.cycles).toContainEqual(expect.objectContaining({zoneId:"a",status:"blocked"}));
+  expect(blocked.network.stations[0].runtimeSeconds).toBe(56);
+
+  // The actual manual path records water in the shared history, not in the pump clock.
+  const manual = {kind:"water",zoneIds:["c"]} as const;
+  const q = (await care(user,{...manual,action:"quote"})).quote!;
+  expect(q.targets[0].accepted).toBe(true);
+  await care(user,{...manual,action:"enqueue",expectedQuoteKey:q.quoteKey,requestKey:randomUUID()});
+  await finishManual(user);
+  expect((await read()).network.stations[0].runtimeSeconds).toBe(56);
+  // Moving the same installation, unlike replacing it, keeps its station id.
+  await db.query("UPDATE public.kq_warehouse_layouts SET state=$2 WHERE user_id=$1",
+    [user,{...plan,stationPlacements:[{...station,x:1}]}]);
+  expect((await read()).network.stations[0].runtimeSeconds).toBe(56);
+  expect(await value<boolean>("SELECT has_table_privilege('authenticated','public.kq_irrigation_runtime_trial','select') value",[])).toBe(false);
+  // Two owned paid units, and a still-pending cycle settled after the plan row
+  // is replaced. Its reading must go to the old physical pump, not the new one.
+  const a = { id:"paid-pump-A",code:station.code,kind:"option",quantity:1,zoneId:null,pumpMeter:1,purchaseUnitCents:25000 };
+  const b = { ...a,id:"paid-pump-B",purchaseUnitCents:22500 };
+  const other = { ...station,id:"station-b",x:4,assetId:b.id };
+  const atA = { ...station,id:"station-a",assetId:a.id };
+  const againA = { ...station,id:"new-position",x:3,assetId:a.id };
+  const update = (placements:object[]) => db.query("UPDATE public.kq_warehouse_layouts SET state=$2 WHERE user_id=$1",
+    [user,{...plan,stationPlacements:placements}]);
+  await db.query("UPDATE public.kq_warehouse_layouts SET culture_assets=$2::jsonb WHERE user_id=$1",[user,JSON.stringify([a,b])]);
+  await update([other,atA]);
+  const readings = async () => Object.fromEntries((await read()).network.stations.map(s=>[s.stationId,s.runtimeSeconds]));
+  expect(await readings()).toEqual({[other.id]:0,[atA.id]:0});
+  await care(user,{action:"lay-lines",zoneId:"a",stationId:atA.id,requestKey:randomUUID()});
+  await care(user,{action:"connect",zoneId:"a",stationId:atA.id,requestKey:randomUUID()});
+  await db.query("UPDATE kq_runs SET warehouse_water_percent=46,warehouse_water_at=now() WHERE user_id=$1 AND warehouse_zone_id='a'",[user]);
+  await care(user,{...fill,stationId:atA.id,zoneIds:["a"],requestKey:randomUUID()});
+  const cycleA = {...run,stationId:atA.id,zoneIds:["a"],requestKey:randomUUID()};
+  await care(user,cycleA);
+  expect(await value<string>("SELECT room_life_meter_key value FROM public.kq_warehouse_irrigation_cycles WHERE user_id=$1 AND NOT finished",[user])).toBe("asset:"+a.id);
+  // Exactly one 14-real-second pass, wholly after the clock acceleration.
+  await finishNetwork(user,"a");
+  const balance = await value<number>("SELECT cash_cents value FROM kq_equipment_wallets WHERE user_id=$1",[user]);
+  await update([other]);
+  expect(await readings()).toEqual({[other.id]:0});
+  expect(await value<number>("SELECT used_seconds::float8 value FROM public.kq_irrigation_runtime_trial WHERE user_id=$1 AND meter_key=$2",
+    [user,"asset:"+a.id])).toBe(42);
+  await update([againA,other]);
+  expect(await readings()).toEqual({[other.id]:0,[againA.id]:42});
+  expect(await value<number>("SELECT cash_cents value FROM kq_equipment_wallets WHERE user_id=$1",[user])).toBe(balance);
+  expect(await value<object[]>("SELECT culture_assets value FROM kq_warehouse_layouts WHERE user_id=$1",[user])).toEqual([a,b]);
+  expect(await value<string|null>("SELECT public.kq_irrigation_runtime_key($1,$2) value",[old.user,againA.id])).toBeNull();
+  await db.exec("DELETE FROM public.kq_game_clock_policy");
+
+  await db.exec(readFileSync("supabase/migrations/20261214063100_kq_irrigation_pump_service_preview.sql","utf8"));
+  const brokenMessage = "Centrale en panne. Arrose à la main en attendant.";
+  const key = "asset:"+a.id;
+  const { rows:[time] } = await db.query<{before:string;edge:string;after:string}>(
+    "SELECT (now()-interval '61 seconds')::text AS before,(now()-interval '60 seconds')::text AS edge, now()::text AS after");
+  // Fast-forward a daily-use witness with 1094 completed days; the queue
+  // and actual water transaction run unmodified except for the fault gate.
+  await db.query(`UPDATE public.kq_irrigation_runtime_trial SET
+    first_service_at=$3::timestamptz-interval '4380 hours', last_end=$3::timestamptz-interval '1 hour',
+    last_service_day=1093,service_days=1094 WHERE user_id=$1 AND meter_key=$2`,
+    [user,key,time.edge]);
+  const fault = (at:string) => value<string|null>("SELECT public.kq_irrigation_pump_fault($1,$2,$3) value",[user,key,at]);
+  expect(await fault(time.before)).toBeNull();
+  expect(await fault(time.edge)).toBeNull(); // Sparse/idle use does not advance the count.
+  const layout = {...plan,stationPlacements:[againA,other]};
+  await care(user,{action:"lay-lines",zoneId:"a",stationId:againA.id,requestKey:randomUUID()});
+  await care(user,{action:"connect",zoneId:"a",stationId:againA.id,requestKey:randomUUID()});
+  await db.query("UPDATE public.kq_runs SET warehouse_water_percent=46,warehouse_water_at=now() WHERE user_id=$1 AND warehouse_zone_id='a'",[user]);
+  await care(user,{...fill,stationId:againA.id,zoneIds:["a"],requestKey:randomUUID()});
+  const queueAt = (at:string) => value<string|null>(
+    "SELECT public.kq_irrigation_queue($1,$2,$3,'a','water',$4::timestamptz,false) value",[user,layout,againA.id,at]);
+  const runAt = (at:string) => db.query("SELECT public.kq_warehouse_station_water_settle($1,$2,$3)", [user,layout,at]);
+  const queueBefore = (offset:number) => value<string>(
+    "SELECT ($1::timestamptz+($2::int)*interval '1 second')::text value",[time.edge,offset]);
+  expect(await queueAt(await queueBefore(-15))).toBeNull();
+  const tank = () => value<number>(
+    "SELECT litres::int value FROM kq_warehouse_irrigation_tanks WHERE user_id=$1 AND station_id=$2",[user,againA.id]);
+  expect(await tank()).toBe(60);
+  await runAt(time.before);
+  expect(await tank()).toBe(58);
+  expect(await fault(time.before)).toBeNull();
+  expect(await fault(time.edge)).toBe(brokenMessage);
+  expect(await fault(time.after)).toBe(brokenMessage);
+  expect(await value<number>("SELECT service_days value FROM public.kq_irrigation_runtime_trial WHERE user_id=$1 AND meter_key=$2",[user,key])).toBe(1095);
+  await db.query("UPDATE public.kq_runs SET warehouse_water_percent=46 WHERE user_id=$1 AND warehouse_zone_id='a'",[user]);
+  // One pass was admitted a second before the threshold, but completion is
+  // now past it. It must not alter the tank, crop, nutrition or dispatch history.
+  expect(await queueAt(time.before)).toBeNull();
+  await runAt(time.after);
+  expect(await tank()).toBe(58);
+  expect(await queueAt(time.after)).toBe(brokenMessage);
+  await db.query("UPDATE public.kq_warehouse_irrigation_links SET program_kind='water',next_at=$2 WHERE user_id=$1 AND zone_id='a'",[user,time.after]);
+  await runAt(time.after);
+  expect(await value<string|null>("SELECT next_at value FROM public.kq_warehouse_irrigation_links WHERE user_id=$1 AND zone_id='a'",[user])).toBeNull();
+  expect(await value<number>("SELECT warehouse_water_percent::int value FROM kq_runs WHERE user_id=$1 AND warehouse_zone_id='a'",[user])).toBe(46);
+  const stopped = await read();
+  expect(stopped.network.stations).toContainEqual(expect.objectContaining({stationId:againA.id,status:"broken",remainingLitres:58}));
+  const reprogrammed = await care(user,{action:"program",kind:"water",enabled:true,zoneId:"a",stationId:againA.id,requestKey:randomUUID()});
+  expect(reprogrammed.programs).toContainEqual(expect.objectContaining({stationId:againA.id,zoneId:"a",status:"blocked",reason:brokenMessage}));
+  expect(stopped.network.stations).toContainEqual(expect.objectContaining({stationId:other.id,status:"empty",runtimeSeconds:0}));
+  expect(stopped.network.history).toContainEqual(expect.objectContaining({stationId:againA.id,kind:"blocked",waterLitres:0,inputDoses:0}));
+  const baseStock = stopped.network.nutritionStock[base];
+  await expect(care(user,{...fill,stationId:againA.id,kind:"nutrition",productCode:base,zoneIds:["a"],requestKey:randomUUID()}))
+    .rejects.toThrow("kq_irrigation_pump_failed");
+  expect((await read()).network.nutritionStock[base]).toBe(baseStock);
+  const rescue = {kind:"water",zoneIds:["a"]} as const;
+  const rescueQuote = (await care(user,{...rescue,action:"quote"})).quote!;
+  expect(rescueQuote.targets[0].accepted).toBe(true);
+  await care(user,{...rescue,action:"enqueue",expectedQuoteKey:rescueQuote.quoteKey,requestKey:randomUUID()});
+  await finishManual(user);
+  const rescued = await read();
+  expect(rescued.network.history).toContainEqual(expect.objectContaining({zoneId:"a",stationId:null,kind:"distributed"}));
+  expect(await tank()).toBe(58);
+
+  // The actual shared repair RPC and posting functions; climate/light and
+  // opening balances are unrelated to this irrigation fixture.
+  await db.exec(`
+   CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY);
+   CREATE TABLE public.arena_chanvrier_profiles(user_id uuid PRIMARY KEY,strength text);
+   ALTER TABLE public.kq_commerce_accounts ADD COLUMN revision bigint NOT NULL DEFAULT 0;
+   CREATE TABLE public.kq_treasury_journal(user_id uuid,source_key text,kind text,reference text,occurred_at timestamptz,postings jsonb,PRIMARY KEY(user_id,source_key));
+   CREATE TABLE public.kq_treasury_balances(user_id uuid,account text,balance_cents bigint,PRIMARY KEY(user_id,account));
+   CREATE FUNCTION public.kq_room_life_asset(uuid,text) RETURNS jsonb LANGUAGE sql STABLE AS 'SELECT NULL::jsonb';
+   CREATE FUNCTION public.kq_light_meter_asset(uuid,text) RETURNS jsonb LANGUAGE sql STABLE AS 'SELECT NULL::jsonb';
+  `);
+  const roomLife = readFileSync("supabase/migrations/20261214063000_kq_room_life_preview.sql","utf8");
+  const journal = readFileSync("supabase/migrations/20260921000200_kq_treasury_accounting.sql","utf8");
+  await db.exec(roomLife.match(/CREATE TABLE public\.kq_room_life_repair_actions\([\s\S]*?\n\);/)![0]);
+  for (const [source,fn] of [[roomLife,"kq_room_life_now"],[roomLife,"kq_room_life_repair_price"],
+    [roomLife,"kq_room_life_repair_action"],[roomLife,"rpc_kq_room_life_read"],[roomLife,"rpc_kq_room_life_repair"],
+    [journal,"kq_treasury_post"],[journal,"kq_treasury_pair"]]) {
+    const definition = source.match(new RegExp(`CREATE (?:OR REPLACE )?FUNCTION public\\.${fn}\\([\\s\\S]*?\\$\\$;`))?.[0];
+    if (!definition) throw new Error("Missing repair function: "+fn);
+    await db.exec(definition.replace(/^CREATE FUNCTION public\.kq_treasury_pair\(/,"CREATE OR REPLACE FUNCTION public.kq_treasury_pair("));
+  }
+  await db.exec(readFileSync("supabase/migrations/20261214063200_kq_irrigation_pump_repair_preview.sql","utf8"));
+  await db.query("INSERT INTO auth.users VALUES($1);",[user]);
+  await db.query("INSERT INTO public.arena_chanvrier_profiles VALUES($1,'patient');",[user]);
+  const report = (asset:string,owner=user) => value<{operational:boolean;remainingSeconds:number;revision:number;cashCents:number;repairCents:number}>(
+    "SELECT public.rpc_kq_room_life_read($1,$2) value",[owner,asset]);
+  const fix = (asset:string, revision:number, cents:number, receipt:string) =>
+    value<{operational:boolean;remainingSeconds:number;paidCents:number;replayed:boolean}>(
+    "SELECT public.rpc_kq_room_life_repair($1,$2,$3,$4,$5) value",[user,asset,revision,cents,receipt]);
+  const cashBefore = (await report(a.id)).cashCents;
+  expect(await report(a.id)).toMatchObject({operational:false,revision:0,repairCents:8333});
+  await expect(report(a.id,old.user)).rejects.toThrow("room_life_preview_disabled");
+  await expect(fix(b.id,0,7500,randomUUID())).rejects.toThrow("room_life_still_operational");
+  const repairKey = randomUUID();
+  await expect(fix(a.id,0,8334,repairKey)).rejects.toThrow("room_life_price_changed");
+  await db.query("UPDATE public.kq_equipment_wallets SET cash_cents=8332 WHERE user_id=$1",[user]);
+  await expect(fix(a.id,0,8333,repairKey)).rejects.toThrow("room_life_insufficient_cash");
+  await db.query("UPDATE public.kq_equipment_wallets SET cash_cents=$2 WHERE user_id=$1",[user,cashBefore]);
+  await db.query(`INSERT INTO public.kq_warehouse_irrigation_cycles(user_id,station_id,zone_id,run_id,kind,starts_at,ends_at,automatic)
+     SELECT user_id,$2,'a',id,'water',now()+interval '30 seconds',now()+interval '44 seconds',true
+       FROM public.kq_runs WHERE user_id=$1 AND warehouse_zone_id='a'`,[user,againA.id]);
+  await db.exec(`CREATE FUNCTION public.fixture_decline_ledger() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+    RAISE EXCEPTION 'fixture_declined_ledger'; END $$;
+    CREATE TRIGGER fixture_decline_ledger BEFORE INSERT ON public.kq_treasury_journal
+    FOR EACH ROW EXECUTE FUNCTION public.fixture_decline_ledger();`);
+  await expect(fix(a.id,0,8333,repairKey)).rejects.toThrow("fixture_declined_ledger");
+  expect(await report(a.id)).toMatchObject({operational:false,revision:0,cashCents:cashBefore});
+  await db.exec("DROP TRIGGER fixture_decline_ledger ON public.kq_treasury_journal");
+  expect(await fix(a.id,0,8333,repairKey)).toMatchObject({operational:true,remainingSeconds:2628000,paidCents:8333,replayed:false});
+  expect(await fix(a.id,0,8333,repairKey)).toMatchObject({replayed:true,paidCents:8333});
+  await expect(fix(b.id,0,8333,repairKey)).rejects.toThrow("room_life_repair_mismatch");
+  await expect(fix(a.id,0,8333,randomUUID())).rejects.toThrow("room_life_state_changed");
+  expect(await report(a.id)).toMatchObject({operational:true,revision:1,cashCents:cashBefore-8333});
+  expect((await read()).network.stations).toContainEqual(expect.objectContaining({stationId:againA.id,status:"ready",remainingLitres:58}));
+  expect(await tank()).toBe(58);
+  expect(await value<number>("SELECT count(*)::int value FROM kq_treasury_journal WHERE user_id=$1",[user])).toBe(1);
+  expect(await value<number>("SELECT balance_cents::int value FROM kq_treasury_balances WHERE user_id=$1 AND account='expense_maintenance'",[user])).toBe(8333);
+  expect(await value<number>("SELECT count(*)::int value FROM kq_warehouse_irrigation_cycles WHERE user_id=$1 AND NOT finished",[user])).toBe(0);
+  expect(await value<number>("SELECT count(*)::int value FROM kq_warehouse_irrigation_links WHERE user_id=$1 AND next_at IS NOT NULL",[user])).toBe(0);
+  expect(await report(b.id)).toMatchObject({operational:true,revision:0,repairCents:7500});
+  await db.query("UPDATE public.kq_runs SET warehouse_water_percent=46 WHERE user_id=$1 AND warehouse_zone_id='a'",[user]);
+  await care(user,{...run,stationId:againA.id,zoneIds:["a"],requestKey:randomUUID()});
+  await finishNetwork(user,"a"); await read();
+  expect(await tank()).toBe(56);
+  expect(await value<number>("SELECT service_days value FROM kq_irrigation_runtime_trial WHERE user_id=$1 AND meter_key=$2",[user,key])).toBe(1);
+
+  await db.query(`UPDATE public.kq_irrigation_runtime_trial SET repaired_at=now()-interval '730 hours',service_days=183 WHERE user_id=$1 AND meter_key=$2`,[user,key]);
+  await db.query("UPDATE public.arena_chanvrier_profiles SET strength='handyperson' WHERE user_id=$1",[user]);
+  expect(await report(a.id)).toMatchObject({operational:false,revision:1,repairCents:0});
+  expect(await fix(a.id,1,0,randomUUID())).toMatchObject({operational:true,paidCents:0});
+  expect((await report(a.id)).cashCents).toBe(cashBefore-8333);
+  expect(await value<number>("SELECT count(*)::int value FROM kq_treasury_journal WHERE user_id=$1",[user])).toBe(1);
+
+  await db.exec(readFileSync("supabase/migrations/20261214063300_kq_irrigation_power_preview.sql","utf8"));
+  const outage = await setup({width:2});
+  const owner = outage.user;
+  await db.query("INSERT INTO public.kq_room_life_preview_accounts VALUES($1)",[owner]);
+  await care(owner,{action:"buy-lines",quantity:8,expectedCents:2168,expectedLineUnitsOwned:0,requestKey:randomUUID()});
+  for (const zoneId of ["a","b"]) { await lay(owner,zoneId); await connect(owner,zoneId); }
+  await db.query("UPDATE public.kq_runs SET warehouse_water_percent=46,warehouse_water_at=now() WHERE user_id=$1",[owner]);
+  await care(owner,{...fill,zoneIds:["a","b"],requestKey:randomUUID()});
+  const baseAt = await value<string>("SELECT now()::text value",[]);
+  const at = async (delta:number) => value<string>(
+    "SELECT ($1::timestamptz+$2::int*interval '1 second')::text value",[baseAt,delta]);
+  const settle = async (offset:number) => db.query("SELECT public.kq_warehouse_station_water_settle($1,$2,$3)", [owner,outage.plan,await at(offset)]);
+  const queue = async (zoneId:string,offset:number) => value<string|null>(
+    "SELECT public.kq_irrigation_queue($1,$2,$3,$4,'water',$5,false) value",[owner,outage.plan,station.id,zoneId,await at(offset)]);
+  const power = async (zoneId:string,off:boolean,offset:number) => {
+    await db.query(`WITH boundary AS (SELECT set_config('kq.irrigation_transition_at',$4,true))
+      UPDATE public.kq_runs SET state=state||jsonb_build_object('powerOutage',$3::boolean)
+       FROM boundary WHERE user_id=$1 AND warehouse_zone_id=$2`,[owner,zoneId,off,await at(offset)]);
+  };
+  const measure = () => value<{litres:number;time:number;days:number}>(
+    `SELECT jsonb_build_object('litres',t.litres,'time',coalesce(m.used_seconds,0),'days',coalesce(m.service_days,0)) value
+     FROM public.kq_warehouse_irrigation_tanks t LEFT JOIN public.kq_irrigation_runtime_trial m
+      ON t.user_id=m.user_id AND m.meter_key='station:station'
+     WHERE t.user_id=$1 AND t.station_id=$2`,[owner,station.id]);
+  expect(await queue("a",-100)).toBeNull(); // finishes before the outage
+  // Post a future cycle while the first is still unsettled, then record a
+  // cut and restoration without a care read in between, like an absence.
+  await settle(-86);
+  await db.query("UPDATE public.kq_runs SET warehouse_water_percent=46 WHERE user_id=$1 AND warehouse_zone_id='a'",[owner]);
+  expect(await queue("a",-70)).toBeNull();
+  // Recreate a reserved later slot: queue request accepted before the outage,
+  // pass runs wholly in the archived outage interval when caught up.
+  await db.query("UPDATE public.kq_warehouse_irrigation_cycles SET starts_at=$2,ends_at=$3 WHERE user_id=$1 AND zone_id='a' AND NOT finished",
+    [owner,await at(-60),await at(-46)]);
+  expect(await queue("b",-69)).toBeNull(); // same central, other culture
+  await power("a",true,-65);
+  await power("a",false,-40);
+  await settle(-30);
+  expect(await measure()).toEqual({litres:56,time:28,days:1});
+  const afterAbsence = await care(owner);
+  expect(afterAbsence.network.history).toContainEqual(expect.objectContaining({zoneId:"a",kind:"blocked",waterLitres:0,
+    reason:"Centrale hors tension pour cette culture. Arrose à la main en attendant."}));
+  expect(afterAbsence.network.history.filter(x=>x.kind==="distributed").map(x=>x.zoneId).sort()).toEqual(["a","b"]);
+  expect(afterAbsence.network.stations[0].status).toBe("ready");
+  await db.query("UPDATE public.kq_runs SET warehouse_water_percent=46 WHERE user_id=$1 AND warehouse_zone_id='a'",[owner]);
+  expect(await queue("a",-26)).toBeNull();
+  await power("a",true,-22);
+  expect(await value<number>("SELECT count(*)::int value FROM kq_warehouse_irrigation_cycles WHERE user_id=$1 AND NOT finished",[owner])).toBe(0);
+  await settle(-21);
+  const powerReason = "Centrale hors tension pour cette culture. Arrose à la main en attendant.";
+  expect(await queue("a",-20)).toBe(powerReason);
+  const enabled = await care(owner,{action:"program",kind:"water",enabled:true,zoneId:"a",stationId:station.id,requestKey:randomUUID()});
+  expect(enabled.network.zones).toContainEqual(expect.objectContaining({zoneId:"a",powerBlocked:true,nextAt:null,reason:powerReason}));
+  await power("b",true,-19);
+  expect((await care(owner)).network.stations[0].status).toBe("unpowered");
+  await expect(care(owner,{...fill,zoneIds:["b"],requestKey:randomUUID()})).rejects.toThrow("kq_irrigation_unpowered");
+  await power("a",false,-15);
+  const resumed = await care(owner);
+  expect(resumed.network.zones.find(z=>z.zoneId==="a")?.nextAt).toBeTruthy();
+  expect(resumed.network.stations[0].status).toBe("ready");
+  expect(await measure()).toEqual({litres:56,time:28,days:1});
+  await settle(30);
+  expect(await measure()).toEqual({litres:54,time:42,days:1});
+  await settle(31);
+  expect(await measure()).toEqual({litres:54,time:42,days:1});
+},30_000);

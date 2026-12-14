@@ -25,8 +25,9 @@ export function getKqIrrigationNextPasses(network: Network, station: Network["st
   const rows = new Map<string, NextPass>();
   for (const cycle of [...network.cycles].sort((a,b) => Number(b.status === "running") - Number(a.status === "running") || a.startsAt.localeCompare(b.startsAt))) {
     if (cycle.stationId !== station.stationId || (cycle.status !== "running" && cycle.status !== "queued") || rows.has(cycle.zoneId)) continue;
-    rows.set(cycle.zoneId, { zoneId:cycle.zoneId, phase:cycle.reason ? "blocked" : cycle.status,
-      at:cycle.status === "running" ? cycle.endsAt : cycle.startsAt, kind:cycle.kind, reason:cycle.reason, litres:areaFor(cycle.zoneId) });
+    const power = linksByZone.get(cycle.zoneId)?.powerBlocked ? "Centrale hors tension pour ce bac" : null;
+    rows.set(cycle.zoneId, { zoneId:cycle.zoneId, phase:cycle.reason || power ? "blocked" : cycle.status,
+      at:cycle.status === "running" ? cycle.endsAt : cycle.startsAt, kind:cycle.kind, reason:cycle.reason ?? power, litres:areaFor(cycle.zoneId) });
   }
   for (const link of links) {
     if (!link.programEnabled || rows.has(link.zoneId)) continue;

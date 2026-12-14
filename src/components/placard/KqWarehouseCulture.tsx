@@ -67,7 +67,7 @@ export function KqZoneInstalledEquipment({ state, zoneId, network, onAir, compac
         : airModels.length ? "Extracteur de la zone" : "Aucun extracteur identifié"}
         {airModels.length > 0 && <small>{airModels.join(" ; ")}</small>}</dd></div>
       <div><dt>Irrigation</dt><dd>{!network ? "Raccordement non vérifié" : link?.status === "connected" && station
-        ? station.status === "unpowered" ? "Centrale raccordée, hors tension" : "Centrale raccordée"
+        ? station.status === "broken" ? "Centrale en panne" : (link.powerBlocked || station.status === "unpowered") ? "Centrale raccordée, hors tension" : "Centrale raccordée"
         : "Manuelle · pas de centrale raccordée"}</dd></div>
       {options.map(option => <div key={option.code}><dt>{KQ_WAREHOUSE_OPTION_FAMILIES.find(item => item.code === option.family)?.label}</dt>
         <dd>{option.name}<small>Gamme : {tierLabel(option.tier)}</small></dd></div>)}

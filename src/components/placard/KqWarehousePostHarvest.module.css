@@ -488,3 +488,13 @@ button.storageCompactRow:focus-visible { outline: 2px solid #08786b; outline-off
 @media (orientation:landscape) and (max-height:480px) {
   .dryerScene .dryerViewport {width:min(100%,93svh)}
 }
+
+.maintenance { min-width: 0; margin-top: .5rem; }
+.maintenance > summary.primary { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); font-size: .9rem; list-style: none; }
+.maintenance > summary::-webkit-details-marker { display: none; }
+.maintenance > summary::before { content: "▸ "; }
+.maintenance[open] > summary::before { content: "▾ "; }
+.maintenance > summary:focus-visible { outline: 3px solid #006655; outline-offset: 2px; }
+.maintenance [data-room-life-card] { padding-block: .6rem; font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere; }
+.maintenance [data-room-life-card] p { margin: .35rem 0; font-size: inherit; }
+.maintenance [data-room-life-card] button { font-size: .92rem; white-space: normal; max-width: 100%; min-height: 44px; }

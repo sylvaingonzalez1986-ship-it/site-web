@@ -9,8 +9,22 @@ import {
   shouldShowArenaTutorial,
 } from "@/components/contest/ArenaFirstVisitTutorial";
 import { ARENA_TUTORIAL_REPUTATION_ROWS } from "@/lib/arena-tutorial";
+import { BUILDING_TUTORIALS } from "@/lib/kq-building-tutorial";
+import { CHANVRIER_STRENGTHS } from "@/lib/arena-chanvrier";
 
 describe("ArenaFirstVisitTutorial", () => {
+  it("explains the same conditional repair offer at character creation and in both guides", () => {
+    const strength = CHANVRIER_STRENGTHS.find(choice => choice.code === "handyperson")!;
+    expect(strength.description).toMatch(/Atelier.*gratuitement.*si la fiche propose/);
+    const inventory = ARENA_TUTORIAL_STEPS.find(step => step.id === "inventaire")!;
+    for (const copy of [strength.description, inventory.details!.paragraphs[1], BUILDING_TUTORIALS.warehouse.purpose]) {
+      expect(copy).toContain("6 mois de fonctionnement");
+      expect(copy).toContain("un tiers du prix payé");
+      expect(copy).toMatch(/(?:la|sa) fiche propose/);
+    }
+    expect(strength.description).not.toContain("10 à 20");
+  });
+
   it("remembers whether the editorial guide was read", () => {
     const values = new Map<string, string>();
     const storage = {
@@ -71,7 +85,7 @@ describe("ArenaFirstVisitTutorial", () => {
     expect(inventory.features[0].description).toContain("possédé et compatible");
     expect(inventory.details?.paragraphs[0]).toContain("laisse l’ancien dans ton inventaire avec son état actuel");
     expect(inventory.features[1].description).toContain("À 0 %, ses bonus cessent");
-    expect(inventory.features[1].description).toContain("rachète son remplacement");
+    expect(inventory.features[1].description).toContain("rachète-le");
     expect(inventory.features[1].description).toContain("en conservant son niveau");
   });
 

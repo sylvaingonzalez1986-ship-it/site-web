@@ -19,11 +19,12 @@ const controls = [
 ] as const;
 const decimal = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
-export function KqDryingClimateControls({ draft, installed, initial, hasRack, capacityGrams, roomM3, estimatedDryGrams, appliances, heatCoveragePermille, trialGrams, disabled, onChange, confirmation }: {
+export function KqDryingClimateControls({ draft, installed, initial, hasRack, capacityGrams, roomM3, estimatedDryGrams, appliances, availableAppliances = appliances, heatCoveragePermille, trialGrams, disabled, onChange, confirmation }: {
   draft?: KqDryingClimateSettings;
   installed?: KqDryingClimateSettings;
   initial: KqDryingClimateSettings;
   appliances?: readonly string[];
+  availableAppliances?: readonly string[];
   heatCoveragePermille?: number;
   trialGrams?: number;
   capacityGrams: number;
@@ -42,12 +43,14 @@ export function KqDryingClimateControls({ draft, installed, initial, hasRack, ca
   const defaultGrams = estimatedDryGrams > 0 ? Math.round(estimatedDryGrams) : Math.round(limit / 2);
   const grams = Math.max(1, Math.min(limit, trialGrams ?? pickedGrams ?? defaultGrams));
   const hasHeater = appliances === undefined || appliances.some(code => getKqDryerAppliance(code)?.control === "heat");
+  // Keep the installed switches in the player's draft. A fault only changes the preview.
+  const available = (control: string) => availableAppliances === undefined || availableAppliances.some(code => getKqDryerAppliance(code)?.control === control);
   const target = hasHeater && settings.heat ? settings.temperatureC ?? KQ_DRYER_AMBIENT_C : KQ_DRYER_AMBIENT_C;
   const trial = { ...settings, temperatureC: target };
   const load = { estimatedDryGrams: grams, capacityGrams: limit, roomM3 };
-  const preview = projectKqDryingClimate(trial, load, appliances, heatCoveragePermille);
+  const preview = projectKqDryingClimate(trial, load, availableAppliances, heatCoveragePermille);
   // Keep the saved thermostat absent for a legacy lot. Adding 18 °C selects a different time model.
-  const baseline = installed && projectKqDryingClimate(installed, load, appliances, heatCoveragePermille);
+  const baseline = installed && projectKqDryingClimate(installed, load, availableAppliances, heatCoveragePermille);
   const comparing = baseline && (baseline.version !== preview.version || baseline.baseMinutes !== preview.baseMinutes);
   const days = preview.baseMinutes / KQ_DRYER_MINUTES_PER_GAME_DAY;
   const wait = Math.round(preview.baseMinutes / KQ_GAME_CLOCK_ACCELERATION);
@@ -59,13 +62,14 @@ export function KqDryingClimateControls({ draft, installed, initial, hasRack, ca
     <label className={styles.comparisonControl} htmlFor={temperatureId}>
       <span><span className={styles.thermalLabel}><Thermometer size={18} aria-hidden="true" />Température cible</span>
         <output htmlFor={temperatureId} data-drying-temperature>{target} °C</output></span>
-      <input id={temperatureId} type="range" data-drying-thermostat min={KQ_DRYER_AMBIENT_C} max={KQ_DRYER_MAX_C} value={target} disabled={disabled || !hasHeater}
+      <input id={temperatureId} type="range" data-drying-thermostat min={KQ_DRYER_AMBIENT_C} max={KQ_DRYER_MAX_C} value={target} disabled={disabled || !hasHeater || !available("heat")}
         aria-valuetext={`${target} degrés dans le jeu`}
-        aria-describedby={!hasHeater ? `${temperatureId}-heater` : undefined}
+        aria-describedby={!hasHeater || !available("heat") ? `${temperatureId}-heater` : undefined}
         onChange={event => {
           const temperatureC = event.target.valueAsNumber;
           onChange({ ...trial, temperatureC, heat: temperatureC > KQ_DRYER_AMBIENT_C });
         }} />
+      {hasHeater && !available("heat") && <small id={`${temperatureId}-heater`}>Chauffage en panne. La consigne est conservée mais ne chauffe plus.</small>}
       {!hasHeater && <small id={`${temperatureId}-heater`}>Installe un chauffage pour régler la température.</small>}
     </label>
     <dl className={styles.dryingForecast} aria-label="Prévision de séchage" aria-live="polite">
@@ -95,8 +99,8 @@ export function KqDryingClimateControls({ draft, installed, initial, hasRack, ca
         appliances === undefined ? key !== "exhaust" : appliances.some(code => getKqDryerAppliance(code)?.control === key)
       ).map(({ key, label, Icon }) =>
         <button key={key} type="button" className={settings[key] ? styles.selectedButton : styles.primary} data-drying-control={key}
-          aria-pressed={settings[key] === true} disabled={disabled} onClick={() => onChange({ ...trial, [key]: !settings[key] })}>
-          <Icon size={16} aria-hidden="true" />{label}
+          aria-pressed={settings[key] === true} disabled={disabled || !available(key)} onClick={() => onChange({ ...trial, [key]: !settings[key] })}>
+          <Icon size={16} aria-hidden="true" />{label}{!available(key) && " · En panne"}
         </button>
       )}</div>
       {trialGrams === undefined && <label className={styles.comparisonControl} htmlFor={loadId}>

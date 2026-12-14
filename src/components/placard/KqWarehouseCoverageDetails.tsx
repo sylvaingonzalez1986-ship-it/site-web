@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { projectKqRoomEquipment } from "@/lib/kq-warehouse-room-equipment";
 import { getKqWarehouseZoneQuote, getKqWarehouseDimensions, type KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { getKqWarehouseDevice } from "@/lib/kanab-quest-warehouse-catalog";
@@ -18,13 +19,15 @@ type Props = {
   air?: ReturnType<typeof getKqWarehouseAirCoverage>;
   stations?: ReturnType<typeof getKqWarehouseStationCoverage>;
   condition?: KqWarehouseCondition;
+  lightStatus?: ReactNode;
+  meteredLight?: boolean;
   onInspectLamp: (zoneId: string, index?: number) => void;
   onClose: () => void;
 };
 const number = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 
-export function KqWarehouseCoverageDetails({ state, selection, air, stations, condition, onInspectLamp, onClose }: Props) {
-  const close = <button type="button" className={styles.secondary} onClick={onClose}>Masquer la portée</button>;
+export function KqWarehouseCoverageDetails({ state, selection, air, stations, condition, lightStatus, meteredLight, onInspectLamp, onClose }: Props) {
+  const close = <button type="button" className={styles.secondary} data-close-light-coverage={selection.kind === "lighting" || undefined} onClick={onClose}>Masquer la portée</button>;
   if (selection.kind === "lighting") {
     const zone = state.zones.find(item => item.id === selection.id);
     if (!zone) return null;
@@ -39,7 +42,7 @@ export function KqWarehouseCoverageDetails({ state, selection, air, stations, co
       data-lighting-count={lamps.length} data-lighting-area={lamps.length ? area : 0} data-lighting-rows={rows}>
       <h3>Éclairage · {getKqZoneIdentity(state, zone.id)?.label ?? zone.name}</h3>
       {lamps.length ? <>
-        <p><strong>{area} / {area} m² {zone.active ? "couverts" : "équipés"}</strong> · {lamps.length} lampe{lamps.length > 1 ? "s" : ""} · {rows} rangée{rows > 1 ? "s" : ""}</p>
+        <p><strong>{area} / {area} m² {zone.active && !meteredLight ? "couverts" : "équipés"}</strong> · {lamps.length} lampe{lamps.length > 1 ? "s" : ""} · {rows} rangée{rows > 1 ? "s" : ""}</p>
         <p>{device?.name}{zone.active ? "" : " · Zone en pause"}</p>
         {lamps.length > 1 && <label className={styles.field}>Lampe à examiner
           <select data-lighting-pick value={chosen ? selection.index : ""} onChange={event => onInspectLamp(zone.id, event.target.value === "" ? undefined : Number(event.target.value))}>
@@ -47,8 +50,9 @@ export function KqWarehouseCoverageDetails({ state, selection, air, stations, co
             {lamps.map((lamp, index) => <option key={index} value={index}>Lampe {index + 1} · Rangée {lamp.row + 1}</option>)}
           </select>
         </label>}
-        {lampArea !== undefined && <p>{lampArea.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} m² {zone.active ? "couverts par cette lampe" : "affectés à cette lampe"}.</p>}
+        {lampArea !== undefined && <p>{lampArea.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} m² {zone.active && !meteredLight ? "couverts par cette lampe" : "affectés à cette lampe"}.</p>}
       </> : <p>0 / {area} m² couverts. Choisis un éclairage dans Aménager pour équiper cette zone.</p>}
+      {lightStatus}
       {close}
     </section>;
   }

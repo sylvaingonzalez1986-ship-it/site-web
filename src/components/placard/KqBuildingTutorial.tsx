@@ -3,11 +3,24 @@ import {KqCut} from "./KqEmblem";
 import {createPortal} from "react-dom";
 import {useEffect,useId,useRef,useState,useSyncExternalStore} from "react";
 import {BUILDING_TUTORIALS,type BuildingTutorialId,type BuildingMove} from "@/lib/kq-building-tutorial";
+import {warehouseFirstStep} from "@/lib/kq-warehouse-first-step";
 import styles from "./KqBuildingTutorial.module.css";
 
 function candidates(step:BuildingMove,room:boolean){
  const selector=room&&step.room?`[data-building-object="${step.room}"]`:step.target;
  return selector?Array.from(document.querySelectorAll<HTMLElement>(`#placard-content :is(${selector})`)):[];
+}
+function subscribeToWarehouse(notify:()=>void){
+ const panel=document.getElementById("placard-content");
+ if(!panel)return ()=>{};
+ const observer=new MutationObserver(notify);
+ observer.observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:["data-warehouse-first-step"]});
+ return ()=>observer.disconnect();
+}
+const ignore=()=>()=>{};
+const noStep=()=>null;
+function readStep(){
+ return document.querySelector<HTMLElement>("#placard-content [data-warehouse-first-step]")?.dataset.warehouseFirstStep??null;
 }
 const emptyPreference=()=>false;
 function subscribeToStorage(notify:()=>void){
@@ -15,7 +28,9 @@ function subscribeToStorage(notify:()=>void){
  return ()=>window.removeEventListener("storage",notify);
 }
 export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate,startCollapsed=false}:{lesson:BuildingTutorialId;startCollapsed?:boolean;room?:boolean;reopenHost?:HTMLElement|null;onNavigate:(href:string)=>void}){
- const config=BUILDING_TUTORIALS[lesson];
+ const first=warehouseFirstStep(useSyncExternalStore(lesson==="warehouse"?subscribeToWarehouse:ignore,lesson==="warehouse"?readStep:noStep,noStep));
+ const base=BUILDING_TUTORIALS[lesson];
+ const config=first?{...base,purpose:first.label,moves:[first,...base.moves.slice(1)]}:base;
  const title=useId(),help=useId();
  const key=`kq:building-guide:${lesson}:closed`;
  const [override,setOverride]=useState<{key:string;dismissed:boolean}|null>(null);
@@ -24,6 +39,13 @@ export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate,star
  },emptyPreference);
  const dismissed=override?.key===key?override.dismissed:startCollapsed||savedDismissal;
  const reopen=useRef<HTMLButtonElement>(null),toggle=useRef<HTMLButtonElement>(null);
+ const [open,setOpen]=useState(false),[step,setStep]=useState(0),[message,setMessage]=useState("");
+ const marker=useRef<HTMLElement|null>(null);
+ const [previous,setPrevious]=useState(first);
+ if(first!==previous){setPrevious(first);setMessage("");setStep(0);}
+ const active:BuildingMove=config.moves[step]??config.moves[0];
+ function clear(){marker.current?.removeAttribute("data-kq-building-target");marker.current?.classList.remove(styles.target);marker.current=null;}
+ useEffect(()=>()=>{marker.current?.removeAttribute("data-kq-building-target");marker.current?.classList.remove(styles.target);},[first]);
  function dismiss(){
   clear();setMessage("");setOpen(false);setOverride({key,dismissed:true});
   try{localStorage.setItem(key,"1");}catch{/* still closes for this visit */}
@@ -36,11 +58,6 @@ export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate,star
    toggle.current?.focus({preventScroll:true});
   });
  }
- const [open,setOpen]=useState(false),[step,setStep]=useState(0),[message,setMessage]=useState("");
- const marker=useRef<HTMLElement|null>(null);
- const active:BuildingMove=config.moves[step]??config.moves[0];
- function clear(){marker.current?.removeAttribute("data-kq-building-target");marker.current?.classList.remove(styles.target);marker.current=null;}
- useEffect(()=>()=>{marker.current?.removeAttribute("data-kq-building-target");marker.current?.classList.remove(styles.target);},[]);
  function point(){
   clear();
   const element=candidates(active,room).find(x=>x.getClientRects().length>0&&!x.closest("[inert],[hidden],[aria-hidden=true]")&&!x.matches(':disabled,[aria-disabled="true"]'));

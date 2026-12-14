@@ -73,13 +73,13 @@ export const ARENA_TUTORIAL_STEPS: readonly ArenaTutorialStep[] = [
     href: "/arene/placard", action: "Revenir à mon atelier", Icon: Boxes,
     features: [
       { title: "Choisis tes équipements actifs", description: "Seul le matériel possédé et compatible peut être installé. Un seul équipement est actif par emplacement.", Icon: PackageCheck },
-      { title: "Surveille l’état du matériel", description: "Le matériel de culture acheté s’use. À 0 %, ses bonus cessent : rachète son remplacement dans l’inventaire en conservant son niveau.", Icon: Boxes },
+      { title: "Surveille l’état du matériel", description: "Dans l’ancien inventaire, le matériel de culture acheté s’use. À 0 %, ses bonus cessent : rachète-le en conservant son niveau.", Icon: Boxes },
       { title: "Un atelier de secours", description: "La tente, la LED et l’extraction de départ restent disponibles sans usure pour continuer à cultiver si ton matériel acheté est hors service.", Icon: SlidersHorizontal },
     ],
     tip: "Prépare ton atelier avant de lancer une culture. Pour une transformation, le marché vérifie aussi les machines installées au moment de vendre.",
     details: { title: "Changement de matériel et remplacement", paragraphs: [
       "Installer un autre modèle laisse l’ancien dans ton inventaire avec son état actuel. Le ranger ou passer en mode Éco ne le remet pas à neuf.",
-      "Le remplacement du matériel de culture est payant et conserve les améliorations acquises. Les réparations gratuites du Bricoleur concernent les machines de transformation, pas ces rachats.",
+      "À l’Atelier, Bricoleur répare gratuitement les machines de transformation. Dans l’Entrepôt, les appareils dont la fiche propose « Réparer » repartent pour 6 mois de fonctionnement : gratuit avec Bricoleur, sinon un tiers du prix payé.",
     ] },
   },
   {

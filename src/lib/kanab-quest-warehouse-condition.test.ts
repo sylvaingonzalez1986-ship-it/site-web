@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot, isKqWarehouseRunSnapshot } from "./kanab-quest-warehouse";
-import { assertKqWarehouseCondition, getKqWarehouseAssetResaleCents, getKqWarehouseRemovalQuote, getKqWarehouseZoneCondition,
+import { bindKqIrrigationAssets, getKqWarehouseMeteredLightingSlots, assertKqWarehouseCondition, getKqWarehouseAssetResaleCents, getKqWarehouseRemovalQuote, getKqWarehouseZoneCondition,
   initializeKqWarehouseCondition, reconcileKqWarehouseCondition, removeKqWarehouseZone, type KqWarehouseAsset } from "./kanab-quest-warehouse-condition";
 import { getKqCampaignParticipants, getKqCampaignWarehouse, isKqCampaign } from "./kanab-quest-campaign";
 import { KQ_BUDDIES } from "./kanab-quest-game";
+import { getKqWarehouseZoneLightingLayout } from "./kanab-quest-warehouse-fixtures";
 import { KQ_WAREHOUSE_CATALOG } from "./kanab-quest-warehouse-catalog";
 
 const starter = createKqWarehouseStarter();
@@ -74,6 +75,33 @@ describe("warehouse equipment condition and resale", () => {
     expect(() => assertKqWarehouseCondition(starter, { ...condition, assets: condition.assets.map(asset => ({ ...asset, zoneId: "absent" })) })).toThrow();
     expect(getKqWarehouseZoneCondition("absent", condition.assets)).toEqual({ wearPercent: null, yieldPercent: null });
   });
+  it("keeps historical lamp batches intact and assigns new lamps one ID each", () => {
+    const condition = paid(23);
+    const { lightingCode } = starter.zones[0];
+    const nextZone = { ...starter.zones[0], lightingCode, id: "new-light-bench", x: 4, y: 1, width: 2, height: 2 };
+    const plan = getKqWarehouseQuote({ ...starter, zones: [...starter.zones, nextZone] }, starter).nextState;
+    const purchase = { requestKey: "lighting-separate", fundedFraction: .5, individualLighting: true };
+    const bought = reconcileKqWarehouseCondition(starter, plan, condition, purchase);
+    const old = bought.assets.filter(a => a.zoneId === zoneId);
+    expect(old).toEqual(condition.assets);
+    const lamps = bought.assets.filter(a => a.zoneId === nextZone.id && a.code === lightingCode);
+    expect(lamps.length).toBe(getKqWarehouseZoneLightingLayout(nextZone).length);
+    expect(lamps.length).toBeGreaterThan(1);
+    expect(new Set(lamps.map(a => a.id)).size).toBe(lamps.length);
+    expect(lamps.every(a => a.quantity === 1 && a.wearPercent === 0 && a.lightMeter === 1)).toBe(true);
+    const savedZone = plan.zones.find(zone => zone.id === nextZone.id)!;
+    const slots = getKqWarehouseMeteredLightingSlots(savedZone,plan,bought);
+    expect(slots).toEqual(lamps.map(item=>item.id).sort());
+    expect(getKqWarehouseMeteredLightingSlots(savedZone,plan,{...bought,assets:[...bought.assets].reverse()})).toEqual(slots);
+    expect(getKqWarehouseMeteredLightingSlots({...savedZone,width:3},plan,bought)).toEqual([]);
+    const untracked = {...bought,assets:bought.assets.map(item=>item.id===slots[0]?{...item,lightMeter:undefined}:item)};
+    expect(getKqWarehouseMeteredLightingSlots(savedZone,plan,untracked)).toEqual([null,...slots.slice(1)]);
+    const removed = removeKqWarehouseZone(plan, bought, nextZone.id, false);
+    const reopened = getKqWarehouseQuote({ ...removed.state, zones: [...removed.state.zones, { ...nextZone, rotation: 90 }] }, removed.state);
+    expect(reopened.equipmentCostCents).toBe(0);
+    const reused = reconcileKqWarehouseCondition(removed.state, reopened.nextState, removed.condition, { ...purchase, requestKey: "reused" });
+    expect(reused.assets.filter(a => a.zoneId === nextZone.id && a.code === lightingCode)).toEqual(lamps);
+  });
   it("uses exact funded cents even when the floating-point ratio rounds below a cent", () => {
     const condition = initializeKqWarehouseCondition(starter);
     const nextState = { ...starter, equipment: starter.equipment.map(item => item.code === "MH-TS1000" ? { ...item, quantity: item.quantity + 1 } : item) };
@@ -106,4 +134,28 @@ describe("warehouse equipment condition and resale", () => {
     expect(isKqCampaign(campaign)).toBe(true);
     expect(isKqCampaign({ ...campaign, members: campaign.members.map(member => ({ ...member, warehouse: { ...member.warehouse, yieldFactor: 1 } })) })).toBe(false);
   });
+});
+
+it("keeps the paid pump and its purchase basis across new placements, without stealing another unit", () => {
+  const legacy = { id:"legacy", code:"SIM-WATER-03", x:0,y:0 } as const;
+  const first = { id:"first", code:legacy.code,x:0,y:1,assetId:"client-value" } as const;
+  const second = { id:"second", code:legacy.code,x:0,y:2,assetId:"client-value" } as const;
+  const start = { ...starter, stationPlacements:[legacy], optionInventory:[{code:legacy.code,quantity:1}] };
+  const acquired = { ...start, optionInventory:[{code:legacy.code,quantity:3}] };
+  let id = 0;
+  const assetId = () => "pump-stock-"+(++id);
+  const old = initializeKqWarehouseCondition(start,false,assetId);
+  const stock = reconcileKqWarehouseCondition(start,acquired,old,
+    {requestKey:"purchase-pumps",fundedFraction:0.5,individualIrrigation:true},assetId);
+  const tracked = stock.assets.filter(a=>a.pumpMeter===1);
+  expect(tracked).toHaveLength(2);
+  expect(tracked.every(a=>a.quantity===1 && a.purchaseUnitCents!>0 && a.zoneId===null)).toBe(true);
+  expect(stock.assets.filter(a=>!a.pumpMeter)).toEqual(old.assets);
+  const installed = bindKqIrrigationAssets([second,legacy,first],[legacy],stock);
+  expect(installed.map(x=>x.assetId)).toEqual([tracked[1].id,undefined,tracked[0].id]);
+  const stored = bindKqIrrigationAssets([legacy,second],installed,stock);
+  const reinstalled = bindKqIrrigationAssets([legacy,{...first,id:"reinstalled"}, {...second,x:1}],stored,stock);
+  expect(reinstalled.map(x=>x.assetId)).toEqual([undefined,tracked[0].id,tracked[1].id]);
+  expect(stock.assets.find(a=>a.id===reinstalled[1].assetId)?.purchaseUnitCents).toBe(tracked[0].purchaseUnitCents);
+  expect(bindKqIrrigationAssets([legacy,{...second,id:"new"}],[legacy],old).map(x=>x.assetId)).toEqual([undefined,undefined]);
 });

@@ -28,9 +28,9 @@ type Lamp = ReturnType<typeof getRoomLightingRows>[number];
 const svgPoints = (points: Point[]) => points.map(point => `${point.x},${point.y}`).join(" ");
 const PATH_BATCH_THRESHOLD = 80;
 
-export function RoomLightingOverlay({ zoneId, lamps, state, showCoverage, flat, project, zoom, lightingIndex, working }: {
+export function RoomLightingOverlay({ zoneId, lamps, state, showCoverage, flat, project, zoom, lightingIndex, working, stopped }: {
   zoneId: string; lamps: Lamp[]; state: "lit" | "paused" | "unlit" | "preview";
-  showCoverage: boolean; flat: boolean; project: Project; zoom: number; lightingIndex?: number; working?: boolean;
+  showCoverage: boolean; flat: boolean; project: Project; zoom: number; lightingIndex?: number; working?: boolean; stopped?: readonly number[];
 }) {
   const gradientId = useId();
   const rows = new Map<number, Lamp[]>();
@@ -50,21 +50,22 @@ export function RoomLightingOverlay({ zoneId, lamps, state, showCoverage, flat, 
     </linearGradient></defs>}
     {[...rows].map(([row, entries]) => <g key={row} data-lighting-row={row}>
       {showCoverage && batched && <path data-lighting-footprint data-lighting-batch={entries.length}
-        d={entries.filter(lamp => lamp.index !== lightingIndex).map(lamp => path(lamp.footprint, FLOOR_ELEVATION)).join("")} />}
+        d={entries.filter(lamp => lamp.index !== lightingIndex && !stopped?.includes(lamp.index)).map(lamp => path(lamp.footprint, FLOOR_ELEVATION)).join("")} />}
       {drawBodies && batched && <path data-lighting-body data-lighting-batch={entries.length}
         d={entries.map(lamp => path(lamp.rim, LAMP_ELEVATION)).join("")} />}
       {(showCoverage || drawBodies && !batched) && entries.map((lamp, index) => {
         const focused = lamp.index === lightingIndex;
+        const broken = stopped?.includes(lamp.index);
         if (batched && !focused && index !== Math.floor(entries.length / 2)) return null;
         const floor = polygons(lamp.footprint, FLOOR_ELEVATION);
         const rim = polygons(lamp.rim, LAMP_ELEVATION);
         const widest = (points: Point[]) => [...points].sort((a, b) => a.x - b.x);
         const baseEdges = widest(floor), lampEdges = widest(rim);
         const center = projectLightingHit(lamp, project);
-        return <g key={lamp.index} data-lighting-lamp={lamp.index} data-lighting-focused={focused || undefined}
+        return <g key={lamp.index} data-lighting-lamp={lamp.index} data-lighting-focused={focused || undefined} data-lighting-broken={broken || undefined}
           data-lighting-center-x={center.x} data-lighting-center-y={center.y}>
-          {showCoverage && (!batched || focused) && <polygon data-lighting-footprint data-lighting-index={lamp.index} data-lighting-area={lamp.area} points={svgPoints(floor)} />}
-          {showCoverage && state !== "paused" && (lightingIndex === undefined || focused) &&
+          {showCoverage && !broken && (!batched || focused) && <polygon data-lighting-footprint data-lighting-index={lamp.index} data-lighting-area={lamp.area} points={svgPoints(floor)} />}
+          {showCoverage && !broken && state !== "paused" && (lightingIndex === undefined || focused) &&
             <polygon data-lighting-beam data-lighting-index={lamp.index} style={{ fill: `url(#${gradientId})` }} points={svgPoints([lampEdges[0], lampEdges.at(-1)!, baseEdges.at(-1)!, baseEdges[0]])} />}
           {drawBodies && !batched && <polygon data-lighting-body points={svgPoints(rim)} />}
         </g>;

@@ -2,6 +2,7 @@ export const SYLVAIN_INVITATION = {
   title: "Lance ta première culture",
   body: "Loïc te montre où préparer ta zone, puis comment semer.",
   action: "Commencer ma culture",
+  destinationLabel: "Aller à l’entrepôt",
 };
 
 const INITIAL_LESSONS = ["warehouse", "install", "prepare", "supplies", "launch", "next"] as const;
@@ -217,6 +218,7 @@ export type SylvainObservations = {
   relevant: readonly string[];
   hints: Readonly<Record<string, string>>;
   recovery?: "install" | "prepare";
+  firstStep?: string;
 };
 
 export type SylvainState = {

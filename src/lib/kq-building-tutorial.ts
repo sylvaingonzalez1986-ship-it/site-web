@@ -3,11 +3,11 @@ export type BuildingLesson = { name:string; purpose:string; moves:readonly Build
 const href=(query:string)=>"/arene/placard?"+query;
 
 export const BUILDING_TUTORIALS = {
- warehouse: {name:"L’Entrepôt",purpose:"Choisis un bac sur le plan pour préparer son sol ou soigner la culture.",
+ warehouse: {name:"L’Entrepôt",purpose:"Touche un bac pour le gérer, ou un appareil pour lire son état. Si sa fiche propose « Réparer », tu gagnes 6 mois de fonctionnement : gratuit avec Bricoleur, sinon un tiers du prix payé.",
   moves:[
-   {label:"Préparer un bac",tip:"Touche un bac vide. Choisis « Terreau seul » pour démarrer vite ou « Composer mon mélange » pour choisir les ajouts.",result:"La coupe montre ce que tu verses. Le Point boutique du bac indique ce qui manque et le coût ; rien n’est payé sans confirmation.",target:"button[data-plan-crop-hit], [data-warehouse-map]"},
-   {label:"Observer la coupe du bac",tip:"Sur le plan de l’Entrepôt, touche un bac déjà rempli, puis « Sol vivant » et « Ouvrir la coupe ». Fermer te ramène au même bac.",result:"Si le bac est vide, prépare d’abord son sol. La pause arrête l’image, pas le temps du jeu.",target:"[data-warehouse-map]"},
-   {label:"Observer avant d’intervenir",tip:"Touche un bac planté pour ouvrir ses soins : eau, intrants et Santé.",result:"Si tu vois un symptôme, compare les indices avant d’intervenir. Le bilan s’affiche après le délai annoncé.",target:"button[data-plan-crop-hit], [data-warehouse-map]"},
+   {label:"Préparer un bac",tip:"Touche un bac vide. Choisis « Terreau seul » pour démarrer vite ou « Composer mon mélange » pour choisir les ajouts.",result:"La coupe montre ce que tu verses. Le Point boutique du bac indique ce qui manque et le coût ; rien n’est payé sans confirmation.",target:"button[data-plan-crop-hit]"},
+   {label:"Observer la coupe du bac",tip:"Sur le plan de l’Entrepôt, touche un bac déjà rempli, puis « Sol vivant » et « Ouvrir la coupe ». Fermer te ramène au même bac.",result:"Si le bac est vide, prépare d’abord son sol. La pause arrête l’image, pas le temps du jeu.",target:"button[data-plan-crop-hit]"},
+   {label:"Observer avant d’intervenir",tip:"Touche un bac planté pour ouvrir ses soins : eau, intrants et Santé.",result:"Si tu vois un symptôme, compare les indices avant d’intervenir. Le bilan s’affiche après le délai annoncé.",target:"button[data-plan-crop-hit]"},
    {label:"Changer de pièce",tip:"À la récolte, choisis un support libre au Séchoir. Le bac se libère quand le lot y entre.",result:"Le sol reste dans le bac. Une fois le séchage terminé, choisis un contenant au Stockage.",href:href("view=workshop&section=drying")},
  ]},
  culture: {name:"La Culture",purpose:"Tu suis l’état d’un bac et les conséquences de tes décisions.",

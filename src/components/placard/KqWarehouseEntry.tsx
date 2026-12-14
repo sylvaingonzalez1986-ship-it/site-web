@@ -2,9 +2,10 @@
 
 import type { KqHarvestMarketSection } from "@/lib/kanab-quest-harvests";
 
-import { useCallback, useEffect, useState, type ReactNode, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode, type ComponentProps } from "react";
 import { getKqEquipmentBuildingNumber, getKqEquipmentDefinition } from "@/lib/kanab-quest-equipment";
 import { KqEquipmentInventoryModal } from "./KqEquipmentInventoryModal";
+import { KQ_ROOM_LIFE_PATH, isRoomLifeReport, isRoomLifeReplacementReceipt, RoomLifeDefinitiveError, type RoomLifeAdapter } from "@/lib/kq-room-life-contract";
 import { KqWarehouse } from "./KqWarehouse";
 import { useKqSelectTent, useKqTentSelection, type KqTentOverview, type KqSharedEquipmentOverview, type KqBuildingEquipmentOverview } from "./KqTentSelector";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
@@ -21,7 +22,45 @@ type WarehouseEntryProps = Pick<ComponentProps<typeof KqWarehouse>, "renderZoneC
 /** Existing teaching sessions keep their isolated equipment fixture and never migrate an account. */
 export function KqWarehouseEntry(props: WarehouseEntryProps) {
   const api = useKqTutorialApi();
-  return (api.isTutorial && !api.nativeWarehouse) || props.workshopOnly ? <LegacyKqWarehouseEntry {...props} /> : <KqWarehouse key={props.draftOwnerId ?? "local"} {...props} draftStore={api.warehouseDraftStore} onOpenCulture={props.onOpenCulture ?? api.onOpenCulture} />;
+  const roomLife = useMemo<RoomLifeAdapter | undefined>(() => {
+    if (api.isTutorial || !props.roomEquipmentTrial || (process.env.NEXT_PUBLIC_KQ_ROOM_LIFE_SANDBOX !== "1" && process.env.NEXT_PUBLIC_KQ_ROOM_LIFE_ADMIN_ROLLOUT !== "1")) return undefined;
+    async function readReport(assetId: string, request?: RequestInit) {
+      const response = await api.request(request ? KQ_ROOM_LIFE_PATH : KQ_ROOM_LIFE_PATH + "?" + new URLSearchParams({ asset: assetId }), { cache: "no-store", ...request });
+      const value: unknown = await response.json();
+      if (!response.ok && response.status <500) {
+        const message = value && typeof value === "object" && "error" in value && typeof value.error === "string" ? value.error : "Réparation refusée.";
+        throw new RoomLifeDefinitiveError(response.status,message);
+      }
+      if (!response.ok || !isRoomLifeReport(value, assetId)) throw new Error("État non confirmé.");
+      return value;
+    }
+    return {
+      read: async asset => {
+        const report = await readReport(asset);
+        if (report.paidCents !== undefined || report.replacedAssetId !== undefined) throw new Error("Un relevé ne peut pas valider un paiement.");
+        return report;
+      },
+      replace: async command => {
+        const response = await api.request(KQ_ROOM_LIFE_PATH, { method: "POST", cache: "no-store",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) });
+        const receipt: unknown = await response.json();
+        if (!response.ok && response.status < 500) {
+          const message = receipt && typeof receipt === "object" && "error" in receipt && typeof receipt.error === "string"
+            ? receipt.error : "Remplacement refusé.";
+          throw new RoomLifeDefinitiveError(response.status, message);
+        }
+        if (!response.ok || !isRoomLifeReplacementReceipt(receipt, command)) throw new Error("Achat non confirmé.");
+        api.notify("kq:equipment-updated");
+        return receipt;
+      },
+      repair: async command => {
+        const report = await readReport(command.assetId, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) });
+        api.notify("kq:equipment-updated");
+        return report;
+      },
+    };
+  },[api,props.roomEquipmentTrial]);
+  return (api.isTutorial && !api.nativeWarehouse) || props.workshopOnly ? <LegacyKqWarehouseEntry {...props} /> : <KqWarehouse key={props.draftOwnerId ?? "local"} {...props} roomLife={roomLife} draftStore={api.warehouseDraftStore} onOpenCulture={props.onOpenCulture ?? api.onOpenCulture} />;
 }
 
 function LegacyKqWarehouseEntry({embedded=false,workshopOnly=false,showWorkshopHeading,initialEquipmentCode,initialSection="equipment",onClose,onOpenShop=()=>{},onOpenTransform,onBusyChange}:WarehouseEntryProps){

@@ -21,6 +21,8 @@ const errors: Record<string, string> = {
   kq_irrigation_route: "Une cloison bloque le tracé. Choisis une autre centrale ou adapte le plan.",
   kq_irrigation_connection: "Raccorde et vérifie chaque zone sélectionnée.",
   kq_irrigation_other_station: "Libère les lignes de cette zone avant de changer de centrale.",
+  kq_irrigation_pump_failed: "Centrale en panne. Arrose à la main en attendant.",
+  kq_irrigation_unpowered: "Centrale hors tension pour cette culture. Arrose à la main en attendant.",
   kq_irrigation_empty: "La cuve est vide. Prépare le prochain passage.",
   kq_irrigation_flush: "Vidange et rince la cuve avant de changer ou préparer la recette.",
   kq_irrigation_capacity: "Ce passage dépasse les 60 litres de la cuve. Sélectionne moins de zones.",

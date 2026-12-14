@@ -15,6 +15,8 @@ export type KqWarehouseStationPlacement = Cell & {
   code: KqWarehouseStationCode;
   /** Undefined preserves the automatic allocation of previously installed stations. */
   zoneIds?: string[];
+  /** Physical inventory identity, resolved only by the server. */
+  assetId?: string;
 };
 export type KqWarehouseStationZoneCoverage = { waterAreaM2: number; hygieneAreaM2: number };
 export type KqWarehouseStationService = Record<string, KqWarehouseStationZoneCoverage>;
@@ -63,6 +65,8 @@ export function validateKqWarehouseStationPlacements(value: unknown, dimensions:
       || !item.zoneIds.every((id: unknown) => typeof id === "string" && plan.zones.some(zone => zone.id === id)))) {
       errors.add("Chaque raccordement doit désigner une zone de culture présente une seule fois.");
     }
+    if (item.assetId !== undefined && (item.code !== "SIM-WATER-03" || typeof item.assetId !== "string"
+      || !item.assetId || item.assetId.length > 200)) errors.add("L’identité de la centrale est invalide.");
     const key = `${item.x},${item.y}`;
     if (zoneIds.has(item.id) || ids.has(item.id)) errors.add("Chaque poste commun doit avoir un identifiant unique.");
     ids.add(item.id);

@@ -181,7 +181,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     await wait(`${guide}[data-mode=invited]`);
     await wait(`${guide}[data-mode=invited] ${closeGuide}`);
     assert.equal(await page.$eval(`${guide} h2`, node => node.textContent), 'Lance ta première culture');
-    assert.equal(await page.$eval(`${guide} ${control('start')}`, node => node.textContent.trim()), 'Commencer ma culture');
+    assert.equal(await page.$eval(`${guide} ${control('start')}`, node => node.textContent.trim()), 'Aller à l’entrepôt');
     assert.equal(await page.$('[data-world-objective]'), null, 'L’objectif de reprise ne doit pas recouvrir le guide actif');
 
     await page.waitForFunction(() => typeof window.loicFixture?.read === 'function');
@@ -201,28 +201,12 @@ async function journey(browser, origin, target, viewport, welcome) {
     assert.equal(await page.$(book), null, 'Invitation bloquante');
     assert.equal(await page.$('[data-farm-guide], [data-releve-guide-active]'), null, 'Un ancien guide subsiste');
     await act(`${guide} ${control('start')}`, !hasTouch);
-    firstDraftGestures.push('Commencer ma culture');
-    await wait(`${guide}[data-mode=active][data-lesson=warehouse]`);
+    firstDraftGestures.push('Aller à l’entrepôt');
+    await wait(`${guide}[data-mode=active][data-lesson=install]`);
+    await wait('[data-placard-view=workshop]');
     const started = await fixtureState(page);
     assert.deepEqual(started.production, baseline.production, 'Activer le guide a modifié la partie');
-    const zoom = 'button[aria-label="Agrandir le village"]:enabled';
-    if (await page.$(zoom)) await act(zoom, !hasTouch);
-    await checkpoint('Démarrage volontaire');
-
-    phase = 'ouvrir le Pilotage';
-    await act(`${guide} ${control('locate')}`, !hasTouch);
-    firstDraftGestures.push('Rejoindre l’entrepôt avec Loïc');
-    const warehouseMarker = await page.$(`${highlight}[data-sylvain-target~=warehouse]`);
-    if (warehouseMarker) {
-      const onHub = await page.$('[data-placard-view=hub]');
-      if (onHub) {
-        await act(`${highlight}[data-sylvain-target~=warehouse]`);
-        firstDraftGestures.push('Ouvrir le contrôle repéré');
-      }
-      await warehouseMarker.dispose();
-      await onHub?.dispose();
-    }
-    await wait(`${guide}[data-lesson=install]`);
+    await checkpoint('Accès direct à l’entrepôt');
     await wait('[data-sylvain-warehouse-mode=pilotage]');
     await checkpoint('Pilotage ouvert');
 

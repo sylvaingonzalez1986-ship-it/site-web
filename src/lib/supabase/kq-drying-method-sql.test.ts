@@ -33,7 +33,9 @@ describe("server-owned postharvest methods", () => {
         CREATE TABLE kq_staff_trim_lots(flower_id uuid PRIMARY KEY,user_id uuid,total_grams numeric,completed_grams numeric,
           completed_work numeric,mode text,completed_at timestamptz);
         CREATE FUNCTION public.kq_warehouse_device(code text) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
-          SELECT jsonb_build_object('kind','drying','priceCents',4490,'zoneLayout',jsonb_build_object('unitsPerM2',1,'capacityGramsPerUnit',
+          SELECT jsonb_build_object('kind',CASE WHEN code='SIM-STORAGE-CLIMATE-01' THEN 'climate' ELSE 'drying' END,
+            'room','storage','priceCents',CASE WHEN code='SIM-STORAGE-CLIMATE-01' THEN 39500 ELSE 4490 END,
+            'zoneLayout',jsonb_build_object('unitsPerM2',1,'capacityGramsPerUnit',
             CASE code WHEN 'SJ-DRYIT90' THEN 1000 WHEN 'SIM-DRYING-02' THEN 2500 WHEN 'SIM-DRYING-03' THEN 6000 ELSE 0 END))
         $$;
         CREATE FUNCTION public.kq_staff_production_reservation(uuid) RETURNS jsonb LANGUAGE sql AS 'SELECT null::jsonb';
@@ -262,6 +264,258 @@ describe("server-owned postharvest methods", () => {
       await db.query("UPDATE kq_warehouse_layouts SET state=$2 WHERE user_id=$1",[id(75),nearbyHeater]);
       await db.query("UPDATE kq_runs SET state=state#-'{cultureCycle,dryingMethod}' WHERE id=$1",[id(77)]);
       expect((await db.query("SELECT state->'cultureCycle' AS cycle FROM kq_runs WHERE id=$1",[id(77)])).rows[0]).toEqual({cycle:farHeatLot.cultureCycle});
+      // Instrument the same validated drying transitions, with a controlled
+      // room clock. Pre-enrolment runs and the unrelated campaign stay intact.
+      const meterOwner = id(89), noOpt = id(90);
+      await db.exec(`CREATE TABLE public.kq_equipment_wallets(user_id uuid PRIMARY KEY,cash_cents int);
+        CREATE TABLE public.kq_room_life_preview_accounts(user_id uuid PRIMARY KEY);
+        CREATE TABLE public.kq_postharvest_test_clock(t timestamptz NOT NULL);
+        CREATE FUNCTION public.kq_room_life_now() RETURNS timestamptz LANGUAGE sql STABLE AS $$SELECT t FROM public.kq_postharvest_test_clock$$;
+        CREATE OR REPLACE FUNCTION public.rpc_kq_game_clock_cutover() RETURNS timestamptz LANGUAGE sql STABLE AS
+         $$SELECT '2026-12-09T09:00:00Z'::timestamptz$$;`);
+      await db.exec(definition("20261205001600_kq_culture_play_windows","kq_game_elapsed_seconds"));
+      await db.exec(definition("20261018000600_kq_postharvest_prices_and_climate_billing","kq_storage_climate_quote"));
+      await db.exec(migration("20261214063400_kq_postharvest_service_preview"));
+      await db.query("INSERT INTO public.kq_equipment_wallets VALUES($1,31000),($2,33000)",[meterOwner,noOpt]);
+      await db.query("INSERT INTO public.kq_room_life_preview_accounts VALUES($1)",[meterOwner]);
+      await db.query("INSERT INTO public.kq_postharvest_test_clock VALUES('2026-12-09T07:00:00Z')");
+      const time = (h:string) => db.query("UPDATE public.kq_postharvest_test_clock SET t=$1",[`2026-12-09T${h}:00Z`]);
+      const cooler = "SIM-STORAGE-CLIMATE-01";
+      const postPlan = {...near, storageClimateCode:cooler,
+        dryingClimate:{...near.dryingClimate,heat:false,temperatureC:18},
+        serviceZones:[...near.serviceZones,rackSupport,{id:"storage-rack",kind:"storage",deviceCode:"LP-SUPER-1L",x:1,y:1,width:1,height:1}],
+      };
+      // The floor guard is unrelated to these service observations; install
+      // it on the earlier main-path fixture only. Retain the appliance guard.
+      await db.exec("DROP TRIGGER kq_warehouse_floor_guard ON public.kq_warehouse_layouts");
+      await db.query("INSERT INTO public.kq_warehouse_layouts VALUES($1,$2),($3,$2)",[meterOwner,postPlan,noOpt]);
+      const meter = async (hhmm:string,plan:unknown=postPlan,who=meterOwner) => (await db.query<{ service:unknown }>(
+        "SELECT public.kq_postharvest_service_at($1,$2,$3) service",[who,plan,`2026-12-09T${hhmm}:00Z`])).rows[0].service;
+      expect(await meter("08:00")).toEqual({drying:{"test-fan":0},storage:{code:cooler,seconds:3600}});
+      expect(await meter("08:00",postPlan,noOpt)).toBeNull();
+      await time("08:00");
+      const fromNet = await start(91,250,"net-dry-trim",meterOwner);
+      await time("08:03");
+      const fromRack = await start(92,250,"rack-wet-trim",meterOwner);
+      expect(fromRack.cultureCycle.dryingMethod?.preparationMinutes).toBe(30);
+      const prep = await db.query<{starts_at:string}>("SELECT starts_at FROM public.kq_postharvest_drying_windows WHERE run_id=$1",[id(92)]);
+      expect(new Date(prep.rows[0].starts_at).toISOString()).toBe("2026-12-09T08:10:00.000Z");
+      const on = {drying:{"test-fan":1800},storage:{code:cooler,seconds:5400}};
+      expect(await meter("08:30")).toEqual(on);
+      expect(await meter("08:30")).toEqual(on);
+      await time("08:30");
+      const off = {...postPlan,storageClimateCode:undefined,dryingClimate:{...postPlan.dryingClimate,airflow:false}};
+      await db.query("UPDATE public.kq_warehouse_layouts SET state=$2 WHERE user_id=$1",[meterOwner,off]);
+      expect(await meter("09:00",off)).toEqual({drying:{"test-fan":1800},storage:null});
+      await time("09:00");
+      const moved = {...postPlan,serviceZones:postPlan.serviceZones.map(z=>z.id==="test-fan"?{...z,x:4,y:3}:z)};
+      await db.query("UPDATE public.kq_warehouse_layouts SET state=$2 WHERE user_id=$1",[meterOwner,moved]);
+      expect(await meter("09:10",moved)).toEqual({drying:{"test-fan":3600},storage:{code:cooler,seconds:7200}});
+      expect((await db.query("SELECT cash_cents FROM public.kq_equipment_wallets WHERE user_id=$1",[meterOwner])).rows).toEqual([{cash_cents:31000}]);
+      expect((await db.query("SELECT state#>>'{cultureCycle,dryingReadyAt}' deadline FROM kq_runs WHERE id=$1",[id(91)])).rows)
+        .toEqual([{deadline:fromNet.cultureCycle.dryingReadyAt}]);
+      const atHorizon = async (stamp:string) => (await db.query<{ service:{drying:Record<string,number>;storage:{seconds:number}} }>(
+        "SELECT public.kq_postharvest_service_at($1,$2,$3) service",[meterOwner,moved,stamp])).rows[0].service;
+      const afterLots = await atHorizon("2026-12-10T12:00:00Z");
+      const nextDay = await atHorizon("2026-12-11T12:00:00Z");
+      expect(afterLots.drying["test-fan"]).toBeGreaterThan(3600);
+      expect(nextDay.drying).toEqual(afterLots.drying);
+      expect(nextDay.storage.seconds-afterLots.storage.seconds).toBe(86400*3);
+      expect((await db.query("SELECT public.kq_postharvest_active_config($1) cfg",[mild])).rows).toEqual([{cfg:{"dry:test-fan":code}}]);
+      expect((await db.query("SELECT has_table_privilege('authenticated','public.kq_postharvest_service_windows','select') visible")).rows).toEqual([{visible:false}]);
+      // Run the existing wallet/receipt save path with a fresh account and
+      // tracked purchases, then move both units to reserve and restore them.
+      const nativeLayout = "20261012000100_kq_warehouse_layouts";
+      await db.exec(`ALTER TABLE public.kq_warehouse_layouts ADD revision int NOT NULL DEFAULT 1,
+        ADD migration_credit_cents bigint NOT NULL DEFAULT 0, ADD updated_at timestamptz;
+        ALTER TABLE public.kq_equipment_wallets ADD updated_at timestamptz;
+        ALTER TABLE public.kq_runs ADD warehouse_zone_id text;
+        CREATE TABLE public.kq_warehouse_receipts(user_id uuid,request_key uuid,request jsonb,receipt jsonb,PRIMARY KEY(user_id,request_key));
+        CREATE TABLE public.kq_commerce_accounts(user_id uuid PRIMARY KEY,revision int);
+        CREATE FUNCTION public.kq_business_settle(uuid) RETURNS void LANGUAGE sql AS 'SELECT';
+        CREATE FUNCTION public.kq_treasury_initialize(uuid) RETURNS void LANGUAGE sql AS 'SELECT';
+        CREATE FUNCTION public.kq_treasury_add_asset(uuid,text,text,text,bigint,timestamptz,integer,text) RETURNS void LANGUAGE sql AS 'SELECT';
+        CREATE FUNCTION public.kq_warehouse_snapshot(u uuid) RETURNS jsonb LANGUAGE sql AS 'SELECT to_jsonb(l) FROM public.kq_warehouse_layouts l WHERE user_id=u';`);
+      await db.exec(definition(nativeLayout,"rpc_kq_warehouse_receipt"));
+      await db.exec(definition("20261013000100_kq_zone_cultures","kq_warehouse_validate_busy_zones"));
+      await db.exec(definition(nativeLayout,"rpc_kq_warehouse_save")
+        .replace("public.rpc_kq_warehouse_save(","public.kq_warehouse_save_before_condition(")
+        .replace("IF EXISTS(SELECT 1 FROM public.kq_runs WHERE user_id=p_user_id AND status::TEXT='active') THEN RAISE EXCEPTION 'warehouse_active_run'; END IF;",
+          "PERFORM public.kq_warehouse_validate_busy_zones(p_user_id,layout.state,p_next_state);"));
+      await db.exec(migration("20261214063500_kq_postharvest_purchase_identity_preview"));
+      const machineOwner = id(95);
+      await time("07:00");
+      await db.query("INSERT INTO public.kq_equipment_wallets(user_id,cash_cents) VALUES($1,90000)",[machineOwner]);
+      await db.query("INSERT INTO public.kq_room_life_preview_accounts VALUES($1)",[machineOwner]);
+      const firstPlan = {...postPlan,version:1,preparedAreaM2:5,storageClimateCode:undefined,
+        serviceZones:postPlan.serviceZones.filter(z=>z.deviceCode!==code),
+        equipment:postPlan.equipment.filter(z=>z.code!==code)};
+      const boughtPlan = {...postPlan,version:1,preparedAreaM2:5,
+        equipment:[...firstPlan.equipment,{code,quantity:1},{code:cooler,quantity:1}]};
+      await db.query("INSERT INTO public.kq_warehouse_layouts(user_id,state,migration_credit_cents) VALUES($1,$2,10000)",
+        [machineOwner,firstPlan]);
+      const purchase = async (rev:number,before:object,after:object,key:string,cost:number) => (await db.query<{ result:{receipt:{replayed:boolean;chargedCents:number}} }>(
+        "SELECT public.kq_warehouse_save_before_condition($1,$2,$3,$4,$5,$6,$7) result",
+        [machineOwner,key,{expectedCostCents:cost},rev,before,after,cost])).rows[0].result;
+      const purchaseCost = 43490;
+      const buy = () => purchase(1,firstPlan,boughtPlan,id(96),purchaseCost);
+      expect((await buy()).receipt).toMatchObject({replayed:false,chargedCents:33490});
+      expect((await buy()).receipt).toMatchObject({replayed:true,chargedCents:33490});
+      const physical = () => db.query<{id:string;code:string;paid_cents:number;bound_slot:string|null}>(
+        "SELECT id,code,paid_cents,bound_slot FROM public.kq_postharvest_assets WHERE user_id=$1 ORDER BY code",[machineOwner]);
+      const firstAssets = (await physical()).rows;
+      expect(firstAssets).toEqual([
+        {id:expect.any(String),code,paid_cents:Math.floor(3990*33490/purchaseCost),bound_slot:"dry:test-fan"},
+        {id:expect.any(String),code:cooler,paid_cents:Math.floor(39500*33490/purchaseCost),bound_slot:"storage:"+cooler},
+      ]);
+      await time("08:00");
+      await start(97,250,"net-dry-trim",machineOwner);
+      await db.query("UPDATE public.kq_runs SET warehouse_zone_id='crop-test' WHERE id=$1",[id(97)]);
+      await time("08:30");
+      const parkedPlan = {...boughtPlan,storageClimateCode:undefined,serviceZones:boughtPlan.serviceZones.filter(z=>z.deviceCode!==code)};
+      await purchase(2,boughtPlan,parkedPlan,id(98),0);
+      expect((await physical()).rows).toEqual(firstAssets.map(x=>({...x,bound_slot:null})));
+      await time("09:00");
+      const returnedPlan = {...boughtPlan,serviceZones:boughtPlan.serviceZones.map(z=>z.deviceCode===code?{...z,id:"returned-fan",x:4,y:3}:z)};
+      await purchase(3,parkedPlan,returnedPlan,id(99),0);
+      expect((await physical()).rows).toEqual([{...firstAssets[0],bound_slot:"dry:returned-fan"},firstAssets[1]]);
+      expect(await meter("09:10",returnedPlan,machineOwner)).toEqual({
+        drying:{"returned-fan":3600},storage:{code:cooler,seconds:7200},
+        assets:{
+          "dry:returned-fan":{assetId:firstAssets[0].id,paidCents:firstAssets[0].paid_cents},
+          ["storage:"+cooler]:{assetId:firstAssets[1].id,paidCents:firstAssets[1].paid_cents}
+        }
+      });
+      expect((await db.query("SELECT cash_cents FROM public.kq_equipment_wallets WHERE user_id=$1",[machineOwner])).rows).toEqual([{cash_cents:56510}]);
+      expect((await db.query("SELECT count(*)::int AS n FROM public.kq_postharvest_assets WHERE user_id=$1",[meterOwner])).rows).toEqual([{n:0}]);
+      const sparePlan = {...returnedPlan,equipment:returnedPlan.equipment.map(item=>item.code===code?{...item,quantity:2}:item)};
+      await time("09:10");
+      // Catalogue/placement limits are tested above. A second paid stock
+      // receipt proves an identical spare never receives the active reading.
+      expect((await purchase(4,returnedPlan,sparePlan,id(100),3990)).receipt.chargedCents).toBe(3990);
+      const twoFans = (await physical()).rows.filter(item=>item.code===code);
+      expect(twoFans).toHaveLength(2);
+      expect(twoFans.find(item=>item.bound_slot==="dry:returned-fan")).toMatchObject({id:firstAssets[0].id});
+      const spareFan = twoFans.find(item=>item.bound_slot===null)!;
+      expect(spareFan).toMatchObject({paid_cents:3990});
+      expect((await db.query("SELECT count(*)::int AS n FROM public.kq_postharvest_service_windows WHERE user_id=$1 AND fixture_key=$2",
+        [machineOwner,"asset:"+spareFan.id])).rows).toEqual([{n:0}]);
+      // Two-year boundary from a controlled historical log. The current
+      // foreground reading is 3,600 normalized seconds for this fan.
+      const fanKey = "asset:"+firstAssets[0].id;
+      await db.query(`INSERT INTO public.kq_postharvest_service_windows VALUES
+        ($1,$2,$3,'2025-01-01T00:00:00Z','2025-01-01T00:00:00Z'::timestamptz+10508400*interval '1 second')`,
+        [machineOwner,fanKey,code]);
+      await db.query(`INSERT INTO public.kq_postharvest_drying_windows VALUES
+        ($1,$2,jsonb_build_object('historical-test',$3::text),'2025-01-01T00:00:00Z','2025-01-01T00:00:00Z'::timestamptz+10508400*interval '1 second')`,
+        [machineOwner,id(103),code]);
+      await db.exec(migration("20261210070000_kq_live_dryer_air_journal"));
+      await db.exec(migration("20261214063600_kq_dryer_fault_preview"));
+      const failed = async (hhmmss:string) => (await db.query<{ codes:string[] }>(
+        "SELECT public.kq_dryer_failed_codes($1,$2,$3) codes",[machineOwner,sparePlan,`2026-12-09T${hhmmss}Z`])).rows[0].codes;
+      expect(await failed("09:09:59")).toEqual([]);
+      expect(await failed("09:10:00")).toEqual([code]);
+      const forecast = async (when:string) => (await db.query<{ batch:{appliances:string[];airflow:boolean;wattHours:number} }>(
+        "SELECT public.kq_drying_room_projection(public.kq_dryer_operational_layout($1,$2,$3),250,1000,250) AS batch",
+        [machineOwner,sparePlan,`2026-12-09T${when}Z`])).rows[0].batch;
+      expect(await forecast("09:09:59")).toMatchObject({appliances:[code],airflow:true});
+      expect(await forecast("09:10:00")).toMatchObject({appliances:[],airflow:false,wattHours:0});
+      const spareBatch = await start(104,250,"net-dry-trim",machineOwner);
+      expect(spareBatch.cultureCycle.dryingMethod?.activeWh).toBe(0);
+      expect(spareBatch.cultureCycle).toMatchObject({dryingClimate:{appliances:[],airflow:false},dryingAir:{stillCells:2}});
+      const existing = (await db.query("SELECT state#>'{cultureCycle,dryingClimate}' AS climate FROM kq_runs WHERE id=$1",[id(97)])).rows[0];
+      expect(existing).toMatchObject({climate:{appliances:[code],airflow:true}});
+      expect((await db.query("SELECT state->'equipment' AS equipment FROM kq_warehouse_layouts WHERE user_id=$1",[machineOwner])).rows)
+        .toEqual([{equipment:sparePlan.equipment}]);
+
+      await db.exec(migration("20261214063700_kq_dryer_service_segments"));
+      const liveOwner = id(111), fan = id(112), liveRun = id(113);
+      await time("07:00");
+      await db.query("INSERT INTO public.kq_equipment_wallets(user_id,cash_cents) VALUES($1,90000)",[liveOwner]);
+      await db.query("INSERT INTO public.kq_room_life_preview_accounts VALUES($1)",[liveOwner]);
+      await db.query("INSERT INTO public.kq_postharvest_assets(user_id,id,code,paid_cents,purchase_request,unit_ordinal,acquired_at) VALUES($1,$2,$3,3990,$4,1,'2025-01-01')",
+        [liveOwner,fan,code,id(114)]);
+      await db.query("INSERT INTO public.kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[liveOwner,near]);
+      // Two overlapping batches. 5,400 service seconds remain, so the fan
+      // fails at 09:10 after a 09:00 cutover (not twice as fast).
+      await db.query("INSERT INTO public.kq_postharvest_service_windows VALUES($1,$2,$3,'2025-01-01','2025-01-01'::timestamptz+10506600*interval '1 second')",
+        [liveOwner,"asset:"+fan,code]);
+      await db.query("INSERT INTO public.kq_postharvest_drying_windows VALUES($1,$2,jsonb_build_object('old',$3::text),'2025-01-01','2025-01-01'::timestamptz+10506600*interval '1 second')",
+        [liveOwner,id(115),code]);
+      await time("08:00");
+      const live = await start(113,1750,"net-dry-trim",liveOwner);
+      await start(116,250,"net-dry-trim",liveOwner);
+      const readLive = async () => (await db.query<{snapshot:{changes:number;projectedExposure:number;incurredExposure:number;projectedLostGrams:number}}>(
+        "SELECT public.rpc_kq_dryer_journal_preview($1,$2) snapshot",[liveOwner,liveRun])).rows[0].snapshot;
+      const life = async (account=liveOwner) => (await db.query<{seconds_used:number;limit_seconds:number;failure:string|null}>(
+        "SELECT seconds_used::int,limit_seconds,to_char(failed_at AT TIME ZONE 'UTC','HH24:MI:SS') AS failure FROM public.kq_postharvest_life($1,$2,public.kq_room_life_now())",[account,fan])).rows;
+      expect(await life(machineOwner)).toEqual([]);
+      await time("09:09");
+      expect(await readLive()).toMatchObject({changes:0,projectedExposure:0});
+      await time("09:10");
+      expect(await life()).toEqual([{seconds_used:10512000,limit_seconds:10512000,failure:"09:10:00"}]);
+      expect(await readLive()).toMatchObject({changes:1,incurredExposure:0,profile:{spoilagePermille:200}});
+      await time("09:30");
+      const stalled=await readLive();
+      expect(stalled.changes).toBe(1);
+      expect(stalled.projectedExposure).toBeGreaterThan(stalled.incurredExposure);
+      expect(await readLive()).toEqual(stalled);
+      expect((await db.query("SELECT changes FROM public.kq_dryer_air_journal WHERE run_id=$1",[liveRun])).rows).toEqual([{changes:0}]);
+      // Same stalled batch, but choose the newly paid unit rather than
+      // repair. Exercise activation without changing serviceZones or climate.
+      const activation = migration("20261214064000_kq_postharvest_replacement");
+      await db.exec("CREATE FUNCTION public.kq_storage_repaired_climate() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NEW; END$$;");
+      await db.exec(activation.slice(0,activation.indexOf("-- Same catalogue"))+"COMMIT;");
+      await db.exec("BEGIN");
+      await db.query("INSERT INTO public.kq_postharvest_assets(user_id,id,code,paid_cents,purchase_request,unit_ordinal,acquired_at) VALUES($1,$2,$3,3990,$4,1,public.kq_room_life_now())",
+        [liveOwner,id(118),code,id(119)]);
+      await db.query("UPDATE public.kq_postharvest_assets SET bound_slot=NULL,parked_at=public.kq_room_life_now(),replaced_by=$3 WHERE user_id=$1 AND id=$2",[liveOwner,fan,id(118)]);
+      expect(await readLive()).toMatchObject({changes:2,incurredExposure:stalled.incurredExposure,projectedExposure:stalled.incurredExposure,profile:{spoilagePermille:0}});
+      await time("09:40");
+      expect((await life())[0].seconds_used).toBe(10512000);
+      expect((await db.query("SELECT seconds_used::int,limit_seconds FROM public.kq_postharvest_life($1,$2,public.kq_room_life_now())",[liveOwner,id(118)])).rows)
+        .toEqual([{seconds_used:1800,limit_seconds:10512000}]);
+      expect((await readLive()).projectedExposure).toBe(stalled.incurredExposure);
+      await db.exec("ROLLBACK");
+      const repair=()=>db.query("INSERT INTO public.kq_postharvest_repairs(user_id,asset_id,repaired_at,request_key) VALUES($1,$2,public.kq_room_life_now(),$3) ON CONFLICT DO NOTHING",[liveOwner,fan,id(117)]);
+      await repair(); await repair();
+      expect(await life()).toEqual([{seconds_used:0,limit_seconds:2628000,failure:null}]);
+      const restored=await readLive();
+      expect(restored).toMatchObject({changes:2,incurredExposure:stalled.incurredExposure,projectedExposure:stalled.incurredExposure,profile:{spoilagePermille:0}});
+      await time("09:40");
+      expect(await life()).toEqual([{seconds_used:1800,limit_seconds:2628000,failure:null}]);
+      expect((await readLive()).projectedExposure).toBe(stalled.incurredExposure);
+      const end=Date.parse(live.cultureCycle.dryingReadyAt);
+      const duration=3600+3*(end-Date.parse("2026-12-09T09:00:00Z"))/1000;
+      const measured=(Math.floor(9000e6/duration)-Math.floor(5400e6/duration))*200;
+      expect(stalled.incurredExposure).toBe(measured);
+      await expect(finish(113,1750,0)).rejects.toThrow("kq_cycle_drying");
+      await db.query("UPDATE public.kq_postharvest_test_clock SET t=$1",[new Date(end+1000).toISOString()]);
+      expect((await readLive()).projectedExposure).toBe(measured);
+      await expect(finish(113,1750,0)).rejects.toThrow("kq_dryer_spoilage_invalid");
+      const lost=Math.round(1750*measured/1e8)/10;
+      await finish(113,Number((1750-lost).toFixed(1)),lost);
+      expect((await readLive()).incurredExposure).toBe(measured);
+      expect((await db.query("SELECT state#>>'{cultureCycle,dryingReadyAt}' deadline FROM kq_runs WHERE id=$1",[liveRun])).rows)
+        .toEqual([{deadline:live.cultureCycle.dryingReadyAt}]);
+      // Fresh journal and batch reads observe the same physical time. A
+      // second failure is a six-month interval, not another two-year one.
+      const liveBatch=async()=> (await db.query<{list:unknown[]}>(
+        "SELECT public.rpc_kq_dryer_journal_batch($1,$2) list", [liveOwner,[liveRun,liveRun,id(104)]])).rows[0].list;
+      expect(await liveBatch()).toEqual([await readLive()]);
+      const newWindowStart = "2027-03-01T00:00:00Z";
+      const used=(await life())[0].seconds_used;
+      const nextStop = new Date(Date.parse(newWindowStart)+(2628000-used)*1000/3);
+      await db.query("INSERT INTO public.kq_postharvest_drying_windows VALUES($1,$2,jsonb_build_object('again',$3::text),$4,$5)",
+        [liveOwner,id(119),code,newWindowStart,new Date(nextStop.getTime()+60000).toISOString()]);
+      await db.query("UPDATE public.kq_postharvest_test_clock SET t=$1",[new Date(nextStop.getTime()-1000).toISOString()]);
+      expect(await life()).toMatchObject([{seconds_used:2627997,failure:null}]);
+      await db.query("UPDATE public.kq_postharvest_test_clock SET t=$1",[new Date(nextStop.getTime()+60000).toISOString()]);
+      expect(await life()).toMatchObject([{seconds_used:2628000,failure:nextStop.toISOString().slice(11,19)}]);
+      expect((await readLive()).incurredExposure).toBe(measured);
+      expect((await db.query("SELECT has_table_privilege('service_role','public.kq_postharvest_repairs','INSERT') AS direct, has_function_privilege('authenticated','public.kq_postharvest_life(uuid,uuid,timestamptz)','execute') AS inspect")).rows)
+        .toEqual([{direct:false,inspect:false}]);
+
       // Older completed batches don't acquire an appliance or start over.
       expect((await db.query("SELECT state->'cultureCycle' AS cycle FROM kq_runs WHERE id=$1", [id(10)])).rows[0]).toEqual({ cycle: net.cultureCycle });
     } finally { await db.close(); }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { operationalDryerView } from "@/lib/kq-postharvest-maintenance";
 import { getKqDryerAppliance, getKqDryerAppliances, normalizeKqDryerSwitches } from "@/lib/kq-dryer-appliances";
 import { getKqDryerAirCells, getKqDryerFanCoverage, projectKqDryerAir } from "@/lib/kq-dryer-airflow";
 import { KQ_DRYING_METHODS, type KqDryingMethod } from "@/lib/kq-drying-method";
@@ -31,7 +32,8 @@ export type KqDryerMoveConfirmation = {
   onSave: () => void; onCancel: () => void; pending: boolean; disabled: boolean; uncertain: boolean; error?: string;
 };
 
-export function KqDryerAirPlan({ state, installedState = state, kind = "drying", disabled, onMove, confirmation, storage, onOpenStorageLot, storagePlanView, locateStorageCell, trial, onTrialMethod, onTrialGrams, roomForecast }: {
+export function KqDryerAirPlan({ state, failed, installedState = state, kind = "drying", disabled, onMove, confirmation, storage, onOpenStorageLot, storagePlanView, locateStorageCell, trial, onTrialMethod, onTrialGrams, roomForecast }: {
+  failed?: ReadonlySet<string>;
   state: KqWarehouseState; installedState?: KqWarehouseState; kind?: "drying" | "storage"; disabled: boolean; onMove?: (id: string, cell: KqDryerCell) => boolean;
   confirmation?: KqDryerMoveConfirmation;
   storage?: KqStorageSnapshot | null;
@@ -108,19 +110,20 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
     zone.id === selectedZone.id ? { ...zone, ...target } : zone) } : layout;
   const method = trial?.method;
   const fittings = viewed.serviceZones?.filter(zone => zone.kind === kind) ?? [];
-  const settings = kind === "drying" && viewed.dryingClimate ? normalizeKqDryerSwitches(viewed.dryingClimate, getKqDryerAppliances(viewed)) : undefined;
-  const cells = settings ? getKqDryerAirCells(viewed, settings) : [];
-  const shownFan = fittings.find(zone => getKqDryerAppliance(zone.deviceCode)?.control === "airflow");
-  const extractor = fittings.find(zone => getKqDryerAppliance(zone.deviceCode)?.control === "exhaust");
-  const coverage = settings ? getKqDryerFanCoverage(viewed, settings, { columns, rows }) : [];
+  const operational = operationalDryerView(viewed, failed);
+  const settings = kind === "drying" && viewed.dryingClimate ? normalizeKqDryerSwitches(viewed.dryingClimate, getKqDryerAppliances(operational)) : undefined;
+  const cells = settings ? getKqDryerAirCells(operational, settings) : [];
+  const shownFan = fittings.find(zone => !failed?.has(zone.id) && getKqDryerAppliance(zone.deviceCode)?.control === "airflow");
+  const extractor = fittings.find(zone => !failed?.has(zone.id) && getKqDryerAppliance(zone.deviceCode)?.control === "exhaust");
+  const coverage = settings ? getKqDryerFanCoverage(operational, settings, { columns, rows }) : [];
   const heatOn = !!settings?.heat && (settings.temperatureC ?? KQ_DRYER_AMBIENT_C) > KQ_DRYER_AMBIENT_C;
   const targetC = heatOn ? settings?.temperatureC : KQ_DRYER_AMBIENT_C;
-  const heatPreview = getKqDryerAppliance(selectedZone?.deviceCode)?.control === "heat" && !heatOn;
-  const heatView = heatPreview && settings ? { ...viewed, dryingClimate: { ...settings, heat: true, temperatureC: KQ_DRYER_AMBIENT_C + 1 } } : viewed;
+  const heatPreview = !(selectedZone && failed?.has(selectedZone.id)) && getKqDryerAppliance(selectedZone?.deviceCode)?.control === "heat" && !heatOn;
+  const heatView = heatPreview && settings ? { ...operational, dryingClimate: { ...settings, heat: true, temperatureC: KQ_DRYER_AMBIENT_C + 1 } } : operational;
   const heat = kind === "drying" ? getKqDryerHeatCoverage(heatView, { columns, rows }) : [];
   const heatedSupports = heat.length ? getKqDryerHeatCoveragePermille(heatView, { columns, rows }) : 0;
 
-  const estimate = trial ? projectKqDryerAir(viewed, trial.method, trial.grams, trial.capacity) : null;
+  const estimate = trial ? projectKqDryerAir(operational, trial.method, trial.grams, trial.capacity) : null;
 
   function cellAt(clientX: number, clientY: number) {
     const matrix = svg.current?.getScreenCTM();
@@ -246,7 +249,7 @@ export function KqDryerAirPlan({ state, installedState = state, kind = "drying",
           {zone.id === pickedObject && <polygon points={cellShape(zone, zone.width, zone.height)} fill="#efcb68" fillOpacity=".45" stroke="#6e6035" strokeWidth="1.3" />}
           {storeFixture ? <KqStorageFixtureDrawing code={zone.deviceCode} column={zone.x + zone.width / 2} row={zone.y + zone.height / 2} point={point} />
           : appliance ? <g transform={`translate(${midX},${midY})`}>
-            <KqDryerMachineDrawing code={zone.deviceCode} running={!!settings?.[appliance.control]} animate={motionEnabled} />
+            <KqDryerMachineDrawing code={zone.deviceCode} running={!failed?.has(zone.id) && !!settings?.[appliance.control]} animate={motionEnabled} />
           </g> : <>
             <polygon points={`${p(zone.x,zone.y)} ${p(zone.x+zone.width,zone.y)} ${p(zone.x+zone.width,zone.y+zone.height)} ${p(zone.x,zone.y+zone.height)}`}
               fill="none" stroke="#28493c" strokeWidth="1.1"/>

@@ -46,6 +46,16 @@ describe("soins dans la fiche d’une zone précise", () => {
     }
   });
 
+  it("laisse le geste manuel pour ce seul bac pendant une coupure, même si sa cuve reste prête", () => {
+    const snapshot = fixture();
+    snapshot.network.zones[0].powerBlocked = true;
+    snapshot.needs[0].pending = "scheduled";
+    expect(readCultureZoneWater(snapshot,target)).toMatchObject({canWater:true,central:null,alternative:"Centrale hors tension pour ce bac."});
+    snapshot.network.zones[0].powerBlocked = false;
+    snapshot.needs[0].pending = null;
+    expect(readCultureZoneWater(snapshot,target).central).toEqual({stationId:"cuve",litres:6});
+  });
+
   it("ne permet de reprendre qu’une commande d’arrosage strictement pour cette zone", () => {
     const order = { action: "enqueue", zoneIds: ["est"], kind: "water", expectedQuoteKey: "devis", requestKey: "commande" } as const;
     expect(isCultureZoneWaterCommand(order, "est")).toBe(true);

@@ -7,6 +7,9 @@ import { useId, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, Check, Grid2X2, Package, Plus, ShieldCheck, Snowflake, Sparkles, Wind, Zap } from "lucide-react";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
+import { formatKqPostHarvestService, type KqPostHarvestService } from "@/lib/kq-postharvest-service";
+import { failedDryers, operationalDryerView, postHarvestAsset } from "@/lib/kq-postharvest-maintenance";
+import { KqPostHarvestMaintenance, type PostHarvestMaintenance } from "./KqPostHarvestMaintenance";
 import type { KqStorageClimateBilling } from "@/lib/kanab-quest-business";
 import { KQ_DRYER_AMBIENT_C, KQ_DEFAULT_DRYING_CLIMATE, KQ_DRYING_ROOM_HEIGHT_M, type KqDryingClimateSettings } from "@/lib/kanab-quest-drying-climate";
 import { KqDryingClimateControls } from "./KqDryingClimateControls";
@@ -32,6 +35,9 @@ type Props = {
   state: KqWarehouseState;
   installedState?: KqWarehouseState;
   billing?: KqStorageClimateBilling;
+  serviceReadout?: KqPostHarvestService;
+  maintenance?: PostHarvestMaintenance;
+  onInspectFailed?: (assetId: string) => void;
   storageFreeUnits?: number;
   storage?: KqStorageSnapshot | null;
   onOpenStorageLot?: (id: string, cellId: string) => void;
@@ -115,21 +121,21 @@ function DryerClimateFold({ fold, value, children }: { fold: boolean; value: str
   </details> : <>{children}</>;
 }
 
-function DryerEquipmentFold({ fold, count, children }: { fold: boolean; count: number; children: ReactNode }) {
+function DryerEquipmentFold({ fold, count, failed, children }: { fold: boolean; count: number; failed: number; children: ReactNode }) {
   return fold ? <details className={`${styles.dryerDetails} ${styles.dryerUtility}`} data-dryer-equipment-details>
-    <KqDryerDisclosureHeading kind="equipment" title="Matériel installé" value={String(count)} />
+    <KqDryerDisclosureHeading kind="equipment" title="Matériel installé" value={failed ? `${failed} en panne` : String(count)} />
     <div className={styles.dryerEquipment}>{children}</div>
   </details> : <>{children}</>;
 }
 
-function StorageClimateFold({ fold, installed, children }: { fold: boolean; installed: boolean; children: ReactNode }) {
+function StorageClimateFold({ fold, installed, failed, children }: { fold: boolean; installed: boolean; failed?: boolean; children: ReactNode }) {
   return fold ? <details className={`${styles.dryerDetails} ${styles.dryerUtility}`} data-storage-climate-details>
-    <KqDryerDisclosureHeading kind="climate" title="Climatisation" value={installed ? "Installée" : "Non installée"} />
+    <KqDryerDisclosureHeading kind="climate" title="Climatisation" value={failed ? "En panne" : installed ? "Installée" : "Non installée"} />
     {children}
   </details> : <>{children}</>;
 }
 
-export function KqWarehousePostHarvest({ kind, state, installedState = state, billing, storageFreeUnits, storage, onOpenStorageLot, storagePlanView, locateStorageCell, disabled, onPlaceDevice, onEditZone, onUpgradeZone, onSetStorageClimate, onSetDryingClimate, onExpandDryer, onMoveDryerObject, dryerMoveConfirmation, dryerClimateConfirmation, beforeConfiguration, afterOverview, roomForecast, roomControls = false, view = "all" }: Props) {
+export function KqWarehousePostHarvest({ kind, state, installedState = state, billing, serviceReadout, maintenance, onInspectFailed, storageFreeUnits, storage, onOpenStorageLot, storagePlanView, locateStorageCell, disabled, onPlaceDevice, onEditZone, onUpgradeZone, onSetStorageClimate, onSetDryingClimate, onExpandDryer, onMoveDryerObject, dryerMoveConfirmation, dryerClimateConfirmation, beforeConfiguration, afterOverview, roomForecast, roomControls = false, view = "all" }: Props) {
   const [pickedMethod, setPickedMethod] = useState<KqDryingMethod>();
   const [pickedGrams, setPickedGrams] = useState<number>();
   const drying = kind === "drying";
@@ -137,11 +143,17 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
   const saleItems = KQ_WAREHOUSE_CATALOG.filter(device => device.kind === kind && device.zoneLayout && device.purchasable !== false);
   const devices = saleItems.filter(device => !getKqDryerAppliance(device.code));
   const applianceDevices = saleItems.filter(device => getKqDryerAppliance(device.code));
-  const appliances = getKqDryerAppliances(state);
+  const stopped = failedDryers(installedState, serviceReadout);
+  const effective = operationalDryerView(state, stopped);
+  const appliances = getKqDryerAppliances(effective);
   const zones = (state.serviceZones ?? []).filter(zone => zone.kind === kind);
   const listedZones = roomControls ? (installedState.serviceZones ?? []).filter(zone => zone.kind === kind) : zones;
   const summary = getKqWarehouseSummary(state);
-  const profile = getKqWarehousePostHarvestProfile(state);
+  const cooler = installedState.storageClimateCode
+    ? postHarvestAsset(serviceReadout, "storage:" + installedState.storageClimateCode) : undefined;
+  const coolerFailed = cooler?.failed && installedState.storageClimateCode === state.storageClimateCode;
+  const forecast = coolerFailed ? { ...effective, storageClimateCode: undefined } : effective;
+  const profile = getKqWarehousePostHarvestProfile(forecast);
   const capacity = drying ? summary.dryingCapacityGrams : summary.storageCapacityGrams;
   const installedMethods = drying && roomControls ? getKqInstalledDryingMethods(installedState) : [];
   const method = pickedMethod && installedMethods.includes(pickedMethod) ? pickedMethod : installedMethods[0];
@@ -161,17 +173,17 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
   const climateQuote = getKqWarehouseStorageClimateQuote(state);
   const installedClimate = getKqWarehouseStorageClimateQuote(installedState);
   const climateChanged = climateQuote.code !== installedClimate.code || climateQuote.areaM2 !== installedClimate.areaM2;
-  const installedMonthlyCents = billing?.monthlyCostCents ?? installedClimate.monthlyCents;
+  const installedMonthlyCents = cooler?.failed ? 0 : billing?.monthlyCostCents ?? installedClimate.monthlyCents;
   const nextBilling = billing?.nextBillingAt ? new Date(billing.nextBillingAt) : null;
   const totalBonus = profile.storageQualityBonus + profile.climateQualityBonus;
   const climateProtection = !drying && view === "shop" && currentClimate
-    ? getKqStorageProtectionPreview(state) : null;
+    ? getKqStorageProtectionPreview(forecast) : null;
 
   const climateControls = drying && onSetDryingClimate && <DryerClimateFold fold={roomControls} value={`${state.dryingClimate?.heat && (appliances === undefined || appliances.some(code => getKqDryerAppliance(code)?.control === "heat"))
       ? state.dryingClimate.temperatureC ?? KQ_DRYER_AMBIENT_C : KQ_DRYER_AMBIENT_C} °C`}>
       <KqDryingClimateControls draft={state.dryingClimate} installed={installedState.dryingClimate}
-        initial={KQ_DEFAULT_DRYING_CLIMATE} hasRack={capacity > 0} appliances={appliances}
-        heatCoveragePermille={state.dryingApplianceLayout === 1 ? getKqDryerHeatCoveragePermille(state, { columns, rows }) : undefined}
+        initial={KQ_DEFAULT_DRYING_CLIMATE} hasRack={capacity > 0} appliances={getKqDryerAppliances(state)} availableAppliances={appliances}
+        heatCoveragePermille={state.dryingApplianceLayout === 1 ? getKqDryerHeatCoveragePermille(effective, { columns, rows }) : undefined}
         capacityGrams={trial?.capacity ?? capacity} trialGrams={trial?.grams} roomM3={columns * rows * KQ_DRYING_ROOM_HEIGHT_M} estimatedDryGrams={summary.estimatedHarvestGrams}
         disabled={disabled} onChange={onSetDryingClimate} confirmation={dryerClimateConfirmation} />
     </DryerClimateFold>;
@@ -188,10 +200,11 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
     {beforeConfiguration}
     {showRoom && <>
     {composedDryer ? <>
+      {stopped.size > 0 && <p className={styles.dryerDraftNotice} role="status">En panne : {listedZones.filter(zone => stopped.has(zone.id)).map(zone => getKqDryerAppliance(zone.deviceCode)?.name).join(", ")}. Ouvre « Matériel installé » pour vérifier chaque appareil.</p>}
       <div className={styles.dryerWorkbench} data-dryer-workbench>
         <div className={styles.dryerWorkArea}>
           <div className={styles.dryerScene}>
-            <KqDryerAirPlan state={state} installedState={installedState} disabled={disabled} onMove={onMoveDryerObject} confirmation={dryerMoveConfirmation}
+            <KqDryerAirPlan state={state} failed={stopped} installedState={installedState} disabled={disabled} onMove={onMoveDryerObject} confirmation={dryerMoveConfirmation}
               roomForecast={roomForecast} trial={trial} onTrialMethod={setPickedMethod} onTrialGrams={setPickedGrams} />
           </div>
           <section className={styles.dryerConsole} aria-label="Capacité et réglages du séchoir" data-dryer-console>
@@ -219,7 +232,7 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
           <div className={styles.storageClimateSummary}>
             {installedStorageClimate && <DeviceArt device={installedStorageClimate} className={styles.storageClimateThumb} sizes="48px" />}
             <div><strong>{installedStorageClimate ? `Climatisation · ${tierLabel(installedStorageClimate)}` : "Sans climatisation"}</strong>
-              {installedStorageClimate && <small>{formatKqCash(installedMonthlyCents)} / mois de jeu</small>}
+              {cooler?.failed ? <small data-storage-fault role="status">En panne · protection suspendue. Ouvre « Climatisation ».</small> : installedStorageClimate && <small>{formatKqCash(installedMonthlyCents)} / mois de jeu</small>}
             </div>
           </div>
         </section>
@@ -236,7 +249,7 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
     {roomControls && !drying && !composedStorage && state.postHarvestLayout === 1 && <p data-kq-room-floor>
       {number(area)} m² occupés sur {columns * rows} m² dans cette salle
     </p>}
-    <DryerEquipmentFold fold={composedDryer || composedStorage} count={listedZones.length}>
+    <DryerEquipmentFold fold={composedDryer || composedStorage} count={listedZones.length} failed={drying ? stopped.size : 0}>
     {!(composedDryer || composedStorage) && <div className={styles.sectionHeading}><div><h4>{drying ? "Mes zones de séchage" : "Mes zones de stockage"}</h4></div><span className={styles.count}>{zones.length} zone{zones.length > 1 ? "s" : ""}</span></div>}
     {listedZones.length > 0 ? <div className={styles.zones}>{listedZones.map(zone => {
       const identity = getKqZoneIdentity(drying && roomControls ? installedState : state, zone.id);
@@ -246,12 +259,21 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
       const benefit = getKqPostHarvestDeviceBenefits(device.code);
       const upgrades = view === "room" ? [] : devices.filter(candidate => tierIndex(candidate) > tierIndex(device));
       if (appliance) {
+        const observed = serviceReadout?.drying;
+        const installed = installedState.serviceZones?.some(item => item.kind === "drying" && item.id === zone.id && item.deviceCode === zone.deviceCode);
+        const recordedAsset = installed ? postHarvestAsset(serviceReadout, "dry:" + zone.id) : undefined;
+        const seconds = recordedAsset?.seconds ?? (installed && observed && Object.hasOwn(observed, zone.id) ? observed[zone.id] : undefined);
         return <article className={styles.zone} key={zone.id} data-post-harvest-zone={zone.id} data-drying-appliance-installed={device.code}>
           <div className={styles.zoneIdentity}><KqDryerMachineThumbnail code={device.code} /><div><h5>{device.name}</h5>
-            <small>{device.watts.toLocaleString("fr-FR")} W · installé dans le Séchoir</small></div>
+            <small>{device.watts.toLocaleString("fr-FR")} W · installé dans le Séchoir</small>
+            {seconds !== undefined && <small data-postharvest-service="drying">Service relevé : {formatKqPostHarvestService(seconds)}{recordedAsset ? " (cet exemplaire)" : ""}</small>}
+            {recordedAsset && stopped.has(zone.id) &&
+              <small data-dryer-fault role="status">En panne · aucun effet sur les prochains lots</small>}</div>
             {!(roomControls && appliance.control === "airflow") && <button type="button" className={styles.iconButton} disabled={disabled} onClick={() => onEditZone(zone.id)}
               aria-label={`Emplacement : ${device.name}`}><Grid2X2 size={18} aria-hidden="true" /></button>}
           </div>
+          {recordedAsset && maintenance && <KqPostHarvestMaintenance key={recordedAsset.assetId} asset={recordedAsset}
+            name={device.name} maintenance={maintenance} />}
         </article>;
       }
       return <article className={styles.zone} key={zone.id} data-post-harvest-zone={zone.id}>
@@ -280,7 +302,9 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
       <p>Un appareil par fonction. Les prix sont ceux du jeu. Le coût d’installation figure au devis.</p></div></div>
       <div className={styles.catalog}>{applianceDevices.map(device => {
         const appliance = getKqDryerAppliance(device.code)!;
-        const installed = (installedState.serviceZones ?? []).some(zone => zone.kind === "drying" && zone.deviceCode === device.code);
+        const instances = (installedState.serviceZones ?? []).filter(zone => zone.kind === "drying" && zone.deviceCode === device.code);
+        const installed = instances.length > 0;
+        const service = instances.length === 1 ? postHarvestAsset(serviceReadout, "dry:" + instances[0].id) : undefined;
         const quoted = !installed && zones.some(zone => zone.deviceCode === device.code);
         const replacing = zones.some(zone => getKqDryerAppliance(zone.deviceCode)?.control === appliance.control && zone.deviceCode !== device.code);
         const owned = state.equipment.some(item => item.code === device.code && item.quantity > 0);
@@ -291,20 +315,27 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
             <p className={styles.productDescription}>{device.specification}</p>
           </div>
           <footer className={styles.productFooter}><div><strong>{owned ? "Déjà possédé" : formatKqCash(device.priceCents)}</strong><small>Matériel · hors pose</small></div>
-            <button type="button" className={styles.primary} disabled={disabled || installed || quoted || capacity <= 0}
-              onClick={() => onPlaceDevice(device)}>{installed ? "Installé" : quoted ? "Au devis" : replacing ? "Remplacer au devis" : "Installer au devis"}</button></footer>
+            {service?.failed && maintenance?.adapter.replace && onInspectFailed
+              ? <button type="button" data-postharvest-inspect className={styles.primary} onClick={() => onInspectFailed(service.assetId)}>Réparer ou remplacer</button>
+              : <button type="button" className={styles.primary} disabled={disabled || installed || quoted || capacity <= 0}
+              onClick={() => onPlaceDevice(device)}>{installed ? "Installé" : quoted ? "Au devis" : replacing ? "Remplacer au devis" : "Installer au devis"}</button>}</footer>
         </article>;
       })}</div>{capacity <= 0 && <p>Installe d’abord un filet ou des claies.</p>}</>}
     </>}
 
-    {!drying && onSetStorageClimate && <StorageClimateFold fold={composedStorage} installed={!!installedStorageClimate}>
+    {!drying && onSetStorageClimate && <StorageClimateFold fold={composedStorage} installed={!!installedStorageClimate} failed={cooler?.failed}>
     <section className={styles.climate} aria-label="Climatisation du stockage" data-storage-climate-section>
       <div className={styles.climateIntro}><div className={styles.climateMark}><Snowflake size={29} aria-hidden="true" /></div><div><h4>Une température mieux régulée</h4><p>Le climatiseur complète les contenants : il soutient l’affinage et ralentit les pertes de qualité pendant la conservation. Son électricité se paie chaque mois, selon la surface de stockage.</p></div><span className={styles.climateStatus}>{currentClimate ? <><Check size={15} aria-hidden="true" />{tierLabel(currentClimate)} · sur le plan</> : "Sans climatiseur sur le plan"}</span></div>
       <div className={styles.climateBilling}>
         <div className={styles.climateCurrent} data-storage-climate-current data-monthly-cents={installedMonthlyCents} data-area-m2={billing?.areaM2 ?? installedClimate.areaM2}>
           <span className={styles.eyebrow}><Zap size={14} aria-hidden="true" />Installation actuelle</span>
-          <strong>{formatKqCash(installedMonthlyCents)}<small> / mois de jeu</small></strong>
-          <p>{installedClimate.code ? `${number(installedClimate.areaM2)} m² × ${formatKqCash(installedClimate.centsPerM2)} / m² · ${number(installedClimate.monthlyKwh)} kWh par mois` : "Aucun climatiseur installé : aucune consommation. Le matériel en réserve ne consomme pas."}</p>
+          {cooler?.failed ? <strong>Climatisation en panne</strong> : <strong>{formatKqCash(installedMonthlyCents)}<small> / mois de jeu</small></strong>}
+          <p>{cooler?.failed ? "Protection suspendue, consommation arrêtée. Seule l’électricité déjà consommée reste à payer." : installedClimate.code ? `${number(installedClimate.areaM2)} m² × ${formatKqCash(installedClimate.centsPerM2)} / m² · ${number(installedClimate.monthlyKwh)} kWh par mois` : "Aucun climatiseur installé : aucune consommation. Le matériel en réserve ne consomme pas."}</p>
+          {serviceReadout?.storage && serviceReadout.storage.code===installedClimate.code && <small data-postharvest-service="storage">
+            Service relevé : {formatKqPostHarvestService(cooler?.seconds ?? serviceReadout.storage.seconds)}{cooler ? " (cet exemplaire)." : " (relevé du modèle)."}
+          </small>}
+          {showRoom && cooler && installedStorageClimate && maintenance &&
+            <KqPostHarvestMaintenance key={cooler.assetId} asset={cooler} name={installedStorageClimate.name} maintenance={maintenance} />}
           {billing && (installedClimate.code || billing.accruedCents > 0 || billing.outstandingCents > 0) && <div className={styles.climateDue}>
             <span>Consommation engagée <b>{formatKqCash(billing.accruedCents)}</b></span>
             {(billing.transitionCreditCents ?? 0) > 0 && <span>Crédit sur les prochaines factures <b>{formatKqCash(billing.transitionCreditCents!)}</b></span>}
@@ -312,13 +343,13 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
             {billing.outstandingCents > 0 && <span className={styles.climateDebt}>Factures restant à payer <b>{formatKqCash(billing.outstandingCents)}</b></span>}
           </div>}
         </div>
-        {climateChanged && <div className={styles.climatePreview} data-storage-climate-preview data-monthly-cents={climateQuote.monthlyCents} data-area-m2={climateQuote.areaM2}>
+        {climateChanged && <div className={styles.climatePreview} data-storage-climate-preview data-monthly-cents={coolerFailed ? 0 : climateQuote.monthlyCents} data-area-m2={climateQuote.areaM2}>
           <span className={styles.eyebrow}>Après enregistrement du plan</span>
-          <strong>{formatKqCash(climateQuote.monthlyCents)}<small> / mois de jeu</small></strong>
-          <p>{climateQuote.code ? `${number(climateQuote.areaM2)} m² × ${formatKqCash(climateQuote.centsPerM2)} / m² · ${number(climateQuote.monthlyKwh)} kWh par mois` : "Le retrait arrête la consommation à l’enregistrement. L’électricité déjà consommée reste à payer."}</p>
+          <strong>{formatKqCash(coolerFailed ? 0 : climateQuote.monthlyCents)}<small> / mois de jeu</small></strong>
+          <p>{coolerFailed ? "Changer la surface ne répare pas le climatiseur." : climateQuote.code ? `${number(climateQuote.areaM2)} m² × ${formatKqCash(climateQuote.centsPerM2)} / m² · ${number(climateQuote.monthlyKwh)} kWh par mois` : "Le retrait arrête la consommation à l’enregistrement. L’électricité déjà consommée reste à payer."}</p>
           <small>Prévision · les modifications ne sont pas encore installées.</small>
         </div>}
-        <p className={styles.climateBillingNote}>Période comptable de 30 jours de jeu. La prochaine échéance est indiquée ci-dessus. Électricité : {formatKqCash(electricityCentsPerKwh)} / kWh. Facturation au prorata du temps installé, même sans culture active. Débit automatique à l’échéance ; tout impayé rejoint les charges d’électricité à régler.{(billing?.transitionCreditCents ?? 0) > 0 ? " Le crédit déduit la climatisation déjà incluse dans tes anciennes cultures en cours." : ""}</p>
+        <p className={styles.climateBillingNote}>Période comptable de 30 jours de jeu. La prochaine échéance est indiquée ci-dessus. Électricité : {formatKqCash(electricityCentsPerKwh)} / kWh. Facturation au prorata du temps en service, même sans culture active. Débit automatique à l’échéance ; tout impayé rejoint les charges d’électricité à régler.{(billing?.transitionCreditCents ?? 0) > 0 ? " Le crédit déduit la climatisation déjà incluse dans tes anciennes cultures en cours." : ""}</p>
       </div>
       {showShop && <>
       {zones.length === 0 && <p className={styles.climateRequirement}>Place d’abord une zone de stockage sur le plan pour y installer un climatiseur.</p>}
@@ -333,7 +364,9 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
           <div className={styles.climateBenefit}><span><Sparkles size={14} aria-hidden="true" />+{number(benefits.qualityBonus)} / 10</span><span><ShieldCheck size={14} aria-hidden="true" />{number(benefits.retentionPercent)} % de pertes en moins</span></div>
           <div className={styles.climateRunningCost}><span>Électricité · chaque mois de jeu</span><strong>{formatKqCash(consumption * electricityCentsPerKwh)}<small> / m²</small></strong><p>{area > 0 ? `${formatKqCash(monthly.monthlyCents)} pour tes ${number(area)} m²` : "Le total dépend de la surface à aménager"}</p></div>
           <strong className={styles.climatePrice}>{owned ? "Déjà possédé" : formatKqCash(device.priceCents)}<small>{owned ? "Réutilisable dans le plan" : "Matériel · hors pose"}</small></strong>
-          <button type="button" className={selected ? styles.selectedButton : styles.primary} aria-pressed={selected} disabled={disabled || selected || zones.length === 0} onClick={() => onSetStorageClimate(device.code)} data-storage-climate={device.code}>{selected ? <Check size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}{selected ? "Choisi sur le plan" : owned ? "Installer" : "Ajouter à la salle"}</button>
+          {selected && coolerFailed && cooler && maintenance?.adapter.replace && onInspectFailed
+            ? <button type="button" data-postharvest-inspect className={styles.primary} onClick={() => onInspectFailed(cooler.assetId)}>Réparer ou remplacer</button>
+            : <button type="button" className={selected ? styles.selectedButton : styles.primary} aria-pressed={selected} disabled={disabled || selected || zones.length === 0} onClick={() => onSetStorageClimate(device.code)} data-storage-climate={device.code}>{selected ? <Check size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}{selected ? "Choisi sur le plan" : owned ? "Installer" : "Ajouter à la salle"}</button>}
         </article>;
       })}</div>
       </>}

@@ -3,7 +3,8 @@ import { KQ_WAREHOUSE_CATALOG } from "./kanab-quest-warehouse-catalog";
 import { getKqWarehouseOption } from "./kanab-quest-warehouse-options";
 import { withKqWarehouseAirService } from "./kanab-quest-warehouse-air";
 import { withKqWarehouseStationService } from "./kanab-quest-warehouse-stations";
-import { getKqWarehouseZoneQuote, type KqWarehouseState } from "./kanab-quest-warehouse";
+import { getKqWarehouseLightingCount } from "./kanab-quest-warehouse-fixtures";
+import { getKqWarehouseZoneQuote, type KqWarehouseState, type KqWarehouseZone } from "./kanab-quest-warehouse";
 
 export type KqWarehouseAsset = {
   id: string;
@@ -15,11 +16,13 @@ export type KqWarehouseAsset = {
   wearPercent: number;
   zoneId: string | null;
   sourceAssetKey?: string;
+  lightMeter?: 1;
+  pumpMeter?: 1;
 };
 export type KqWarehouseCondition = { version: 1; assets: KqWarehouseAsset[] };
 export type KqWarehouseRemovalQuote = {
   zoneId: string; revision: number; resaleCents: number; unknownPurchaseCount: number;
-  lines: Array<{ code: string; name: string; quantity: number; wearPercent: number; purchaseCents: number | null; resaleCents: number | null }>;
+  lines: Array<{ code: string; name: string; quantity: number; wearPercent: number; broken?: boolean; purchaseCents: number | null; resaleCents: number | null }>;
 };
 
 const equipmentKey = (item: Pick<KqWarehouseAsset, "kind" | "code">) => `${item.kind}:${item.code}`;
@@ -37,6 +40,10 @@ export function isKqWarehouseCondition(value: unknown): value is KqWarehouseCond
       || (item.purchaseUnitCents !== null && (!natural(item.purchaseUnitCents) || item.purchaseUnitCents > 2147483647))
       || !natural(item.wearPercent) || item.wearPercent > 100
       || (item.zoneId !== null && (typeof item.zoneId !== "string" || !item.zoneId || item.zoneId.length > 80))
+      || (item.lightMeter !== undefined && (item.lightMeter !== 1 || item.kind !== "device"
+        || device(item.code)?.kind !== "lighting" || item.quantity !== 1))
+      || (item.pumpMeter !== undefined && (item.pumpMeter !== 1 || item.kind !== "option"
+        || item.code !== "SIM-WATER-03" || item.quantity !== 1 || item.zoneId !== null))
       || (item.sourceAssetKey !== undefined && (typeof item.sourceAssetKey !== "string" || !item.sourceAssetKey || item.sourceAssetKey.length > 200))) return false;
     ids.add(item.id);
   }
@@ -51,10 +58,22 @@ export function getKqWarehouseZoneCondition(zoneId: string, assets: readonly KqW
   return { wearPercent, yieldPercent: 100 - wearPercent / 2 };
 }
 
+/** Deterministic identity for each rendered position. A legacy pooled unit
+ * still occupies a place, but never becomes repairable by inference. */
+export function getKqWarehouseMeteredLightingSlots(zone: KqWarehouseZone, savedState: KqWarehouseState, condition?: KqWarehouseCondition) {
+  const saved = savedState.zones.find(item => item.id === zone.id);
+  if (!saved || saved.lightingCode !== zone.lightingCode || saved.width !== zone.width || saved.height !== zone.height) return [];
+  const count = getKqWarehouseLightingCount(saved.width, saved.height, saved.lightingCode);
+  const items = (condition?.assets ?? []).filter(asset => asset.kind === "device" && asset.zoneId === zone.id && asset.code === saved.lightingCode)
+    .sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  if (items.reduce((sum,item) => sum + item.quantity,0) !== count) return [];
+  return items.flatMap(item => Array.from({ length:item.quantity }, () => item.lightMeter === 1 ? item.id : null));
+}
+
 /** Reserve asset rows keep price and wear; the plan attaches at most one
  * funded unit per fixture, without resetting or moving the asset to a crop. */
-export function bindKqRoomEquipmentAssets(placements: readonly KqRoomEquipment[], condition: KqWarehouseCondition) {
-  const available = new Map(condition.assets.filter(a => a.kind === "option" && a.zoneId === null).map(a => [a.id, { ...a }]));
+export function bindKqRoomEquipmentAssets<T extends KqRoomEquipment>(placements: readonly T[], condition: KqWarehouseCondition, kind: KqWarehouseAsset["kind"] = "option") {
+  const available = new Map(condition.assets.filter(a => a.kind === kind && a.zoneId === null).map(a => [a.id, { ...a }]));
   const bound = new Map<string, string>();
   const assign = (item: KqRoomEquipment, id: string | undefined) => {
     const asset = id && available.get(id);
@@ -69,6 +88,46 @@ export function bindKqRoomEquipmentAssets(placements: readonly KqRoomEquipment[]
     assign(item, availableId);
   }
   return placements.map(item => ({ ...item, assetId: bound.get(item.id)! }));
+}
+
+/**
+ * A room placement is one physical unit, even if an old invoice stored
+ * several identical units in the same asset row. Keep the original id for
+ * the first existing placement and split only the rest, preserving all
+ * acquisition and wear metadata and the total stock.
+ */
+export function isolateKqRoomEquipmentAssets<T extends KqRoomEquipment>(placements: readonly T[], condition: KqWarehouseCondition,
+  newId: () => string = () => crypto.randomUUID(), kind: KqWarehouseAsset["kind"] = "option") {
+  const resolved = bindKqRoomEquipmentAssets(placements, condition, kind);
+  const completed = new Map<string, string>();
+  const uses = new Map<string, KqRoomEquipment[]>();
+  for (const item of resolved) {
+    const group = uses.get(item.assetId) ?? [];
+    group.push(item);
+    uses.set(item.assetId, group);
+  }
+  const ids = new Set(condition.assets.map(asset => asset.id));
+  const splitId = () => {
+    const id = newId();
+    if (!id || ids.has(id)) throw new Error("Impossible d’individualiser cet exemplaire.");
+    ids.add(id);
+    return id;
+  };
+  const assets = condition.assets.flatMap(asset => {
+    const group = uses.get(asset.id);
+    if (!group?.length) return [asset];
+    if (asset.quantity < group.length) throw new Error("La réserve de cet appareil a changé.");
+    // The ordering is stable under relocation and does not depend on x/y.
+    const sorted = [...group].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const units = sorted.map((item, index) => {
+      const id = index === 0 ? asset.id : splitId();
+      completed.set(item.id, id);
+      return asset.quantity === 1 ? asset : { ...asset, id, quantity: 1 };
+    });
+    if (asset.quantity > group.length) units.push({ ...asset, id: splitId(), quantity: asset.quantity - group.length });
+    return units;
+  });
+  return { placements: resolved.map(item => ({ ...item, assetId: completed.get(item.id)! })), condition: { ...condition, assets } };
 }
 
 /** The resale value follows the remaining condition of the funded purchase. */
@@ -140,7 +199,7 @@ export function initializeKqWarehouseCondition(state: KqWarehouseState, freeStar
 }
 
 export function reconcileKqWarehouseCondition(previous: KqWarehouseState, next: KqWarehouseState, condition: KqWarehouseCondition,
-  purchase: { requestKey: string; fundedFraction: number; fundedCents?: number; investmentCents?: number }, newId: () => string = () => crypto.randomUUID()): KqWarehouseCondition {
+  purchase: { requestKey: string; fundedFraction: number; fundedCents?: number; investmentCents?: number; individualLighting?: boolean; individualIrrigation?: boolean }, newId: () => string = () => crypto.randomUUID()): KqWarehouseCondition {
   assertKqWarehouseCondition(previous, condition);
   if (!Number.isFinite(purchase.fundedFraction) || purchase.fundedFraction < 0 || purchase.fundedFraction > 1) throw new Error("Financement du matériel invalide.");
   const exactFunding = purchase.fundedCents !== undefined || purchase.investmentCents !== undefined;
@@ -156,22 +215,38 @@ export function reconcileKqWarehouseCondition(previous: KqWarehouseState, next: 
     if (quantity < 0) throw new Error("Une revente doit être confirmée séparément.");
     if (quantity) {
       const price = item.kind === "device" ? device(item.code)!.priceCents : getKqWarehouseOption(item.code)!.unitPriceCents;
-      nextAssets.push({ ...item, id: newId(), quantity, purchaseUnitCents: fundedUnitPrice(price), wearPercent: 0, zoneId: null, sourceAssetKey: `warehouse:${purchase.requestKey}` });
+      const lamp = purchase.individualLighting && item.kind === "device" && device(item.code)?.kind === "lighting";
+      const pump = purchase.individualIrrigation && item.kind === "option" && item.code === "SIM-WATER-03";
+      const individual = lamp || pump;
+      // Only a new paid/free acquisition gets new identities. Never split the frozen
+      // manifest of an existing culture or fabricate the history of an old batch.
+      const unit = { ...item, purchaseUnitCents: fundedUnitPrice(price), wearPercent: 0, zoneId: null, sourceAssetKey: `warehouse:${purchase.requestKey}` };
+      if (individual && nextAssets.length + quantity > 20_000) throw new Error("Trop d’appareils dans l’inventaire.");
+      for (let i = 0; i < (individual ? quantity : 1); i++) {
+        nextAssets.push({ ...unit, id: newId(), quantity: individual ? 1 : quantity, ...(lamp ? { lightMeter: 1 as const } : {}), ...(pump ? { pumpMeter: 1 as const } : {}) });
+      }
     }
   }
   return allocate(next, nextAssets, newId);
 }
 
-export function getKqWarehouseRemovalQuote(state: KqWarehouseState, condition: KqWarehouseCondition, zoneId: string, revision: number): KqWarehouseRemovalQuote {
+export type KqLightResaleQuote = Record<string,{resaleCents:number|null;wearPercent:number;broken:boolean}>;
+
+export function getKqWarehouseRemovalQuote(state: KqWarehouseState, condition: KqWarehouseCondition, zoneId: string, revision: number,
+  light?: KqLightResaleQuote): KqWarehouseRemovalQuote {
   assertKqWarehouseCondition(state, condition);
   if (!state.zones.some(zone => zone.id === zoneId)) throw new Error("Cette zone de culture n’existe plus.");
   const assets = condition.assets.filter(asset => asset.zoneId === zoneId);
-  return { zoneId, revision, resaleCents: assets.reduce((sum, asset) => sum + (getKqWarehouseAssetResaleCents(asset) ?? 0), 0),
-    unknownPurchaseCount: assets.filter(asset => asset.purchaseUnitCents === null).reduce((sum, asset) => sum + asset.quantity, 0),
-    lines: assets.map(asset => ({ code: asset.code, name: asset.kind === "device" ? device(asset.code)!.name : getKqWarehouseOption(asset.code)!.name,
-      quantity: asset.quantity, wearPercent: asset.wearPercent, purchaseCents: asset.purchaseUnitCents === null ? null : asset.purchaseUnitCents * asset.quantity,
-      resaleCents: getKqWarehouseAssetResaleCents(asset) })),
-  };
+  const lines = assets.map(asset => {
+    const priced = asset.lightMeter === 1 && light && Object.hasOwn(light,asset.id) ? light[asset.id] : undefined;
+    return { code: asset.code, name: asset.kind === "device" ? device(asset.code)!.name : getKqWarehouseOption(asset.code)!.name,
+      quantity: asset.quantity, wearPercent: priced?.wearPercent ?? asset.wearPercent,
+      ...(priced?.broken ? {broken:true} : {}),
+      purchaseCents: asset.purchaseUnitCents === null ? null : asset.purchaseUnitCents * asset.quantity,
+      resaleCents: priced ? priced.resaleCents : getKqWarehouseAssetResaleCents(asset) };
+  });
+  return { zoneId, revision, resaleCents: lines.reduce((sum,line)=>sum+(line.resaleCents ?? 0),0),
+    unknownPurchaseCount: assets.filter(asset => asset.purchaseUnitCents === null).reduce((sum, asset) => sum + asset.quantity, 0),lines };
 }
 
 export function removeKqWarehouseZone(state: KqWarehouseState, condition: KqWarehouseCondition, zoneId: string, resell: boolean) {
@@ -191,4 +266,49 @@ export function removeKqWarehouseZone(state: KqWarehouseState, condition: KqWare
     }) };
   assertKqWarehouseCondition(next, remaining);
   return { state: withKqWarehouseStationService(withKqWarehouseAirService(next)), condition: remaining, sold };
+}
+
+
+// Binding is derived from the previously saved plan, never the incoming draft.
+export function isolateKqVentilationAssets(placements: readonly import("./kanab-quest-warehouse-air").KqWarehouseAirPlacement[],
+  saved: readonly import("./kanab-quest-warehouse-air").KqWarehouseAirPlacement[], condition: KqWarehouseCondition,
+  newId: () => string = () => crypto.randomUUID()) {
+  const clean = placements.map(item => {
+    const old = saved.find(match => match.id === item.id && match.code === item.code);
+    return { ...item, assetId: old?.assetId };
+  });
+  return isolateKqRoomEquipmentAssets(clean,condition,newId,"device");
+}
+
+/** A placement is not a purchase. Keep the saved link on moves and use only
+ * owned, individually acquired units on new installations. Unknown legacy
+ * placements keep their own old reading; they never inherit a funded unit. */
+export function bindKqIrrigationAssets(
+  placements: NonNullable<KqWarehouseState["stationPlacements"]>,
+  saved: readonly NonNullable<KqWarehouseState["stationPlacements"]>[number][],
+  condition: KqWarehouseCondition,
+): NonNullable<KqWarehouseState["stationPlacements"]> {
+  const prior = new Map(saved.filter(item => item.code === "SIM-WATER-03").map(item => [item.id,item]));
+  const available = new Set(condition.assets.filter(item => item.pumpMeter === 1 && item.kind === "option"
+    && item.code === "SIM-WATER-03" && item.zoneId === null && item.quantity === 1).map(item => item.id).sort());
+  const resolved = new Map<string,string>();
+  for (const item of placements) {
+    if (item.code !== "SIM-WATER-03") continue;
+    const assetId = prior.get(item.id)?.assetId;
+    if (assetId === undefined) continue;
+    if (!available.delete(assetId)) throw new Error("Cet exemplaire de centrale n’est plus disponible. Actualise le plan.");
+    resolved.set(item.id,assetId);
+  }
+  for (const item of [...placements].sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) {
+    if (item.code !== "SIM-WATER-03" || prior.has(item.id)) continue;
+    const assetId = available.values().next().value;
+    if (assetId === undefined) continue;
+    resolved.set(item.id,assetId);
+    available.delete(assetId);
+  }
+  return placements.map(({ id, code, x, y, zoneIds }) => {
+    const item = { id, code, x, y, ...(zoneIds === undefined ? {} : { zoneIds }) };
+    const assetId = resolved.get(item.id);
+    return assetId === undefined ? item : { ...item, assetId };
+  });
 }

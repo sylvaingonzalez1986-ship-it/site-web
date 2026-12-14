@@ -10,6 +10,7 @@ import {
   type SylvainObservations,
 } from "@/lib/kanab-quest-sylvain-guide";
 import { getLoicHistoricalAchievements, readSylvainObservations } from "@/lib/kanab-quest-sylvain-observations";
+import { warehouseFirstStep } from "@/lib/kq-warehouse-first-step";
 import { KqTutorialLibrary } from "./KqTutorialLibrary";
 import styles from "./KqFarmGuide.module.css";
 
@@ -112,7 +113,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
       marker.current.removeAttribute("data-sylvain-highlight");
     }
     if (target) {
-      if (target !== marker.current && target.matches('[data-sylvain-target="install-plan"], [data-sylvain-target="install-material"]')) {
+      if (target !== marker.current && target.matches('[data-sylvain-target="install-plan"], [data-sylvain-target="install-material"], [data-warehouse-first-plan]')) {
         requestAnimationFrame(() => {
           if (target.isConnected && marker.current === target) target.scrollIntoView({ block: "center", behavior: "instant" });
         });
@@ -134,6 +135,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
       relevant: Array.from(new Set([...shell.relevant, ...modal.relevant])),
       hints: { ...shell.hints, ...modal.hints },
       recovery: modal.recovery ?? shell.recovery,
+      firstStep: modal.firstStep ?? shell.firstStep,
     };
     const key = JSON.stringify(fresh);
     if (key !== observationsKey.current) {
@@ -261,10 +263,12 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
     if (!here) onNavigate(current.destination);
   };
 
+  const step = !replay && current?.id === (observations.firstStep === "install" || observations.firstStep === "manual" ? "install" : "prepare")
+    ? warehouseFirstStep(observations.firstStep) : null;
   const title = invite ? SYLVAIN_INVITATION.title : state.mode === "paused" ? "Guide en pause"
-    : current?.title ?? (guide.initialComplete ? "Tes premiers gestes sont faits" : "À toi de jouer");
+    : step?.label ?? current?.title ?? (guide.initialComplete ? "Tes premiers gestes sont faits" : "À toi de jouer");
   const stage = current?.kind === "initial" ? initialLessons.indexOf(current) + 1 : 0;
-  const instruction = current && (hint ?? current.instruction ?? current.body.split(/(?<=\.)\s/, 1)[0]);
+  const instruction = current && (step?.tip ?? hint ?? current.instruction ?? current.body.split(/(?<=\.)\s/, 1)[0]);
   const canLocate = Boolean(current && !replay && (hasTarget || !here));
   const status = storageUnavailable ? "Ce navigateur n’a pas pu enregistrer la progression." : guide.recovery ? "" : feedback;
   const closeButton = <button type="button" className={styles.closeGuide} data-sylvain-control="close"
@@ -287,12 +291,15 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
             {active && !current ? <p>Retrouve les gestes de ta ferme dans le carnet.</p> : null}
             <p className={status ? styles.status : styles.srOnly} role="status">
               {!storageUnavailable && status && <Check size={14} aria-hidden="true" />}
-              {status || (active && current ? `Étape proposée — ${current.title}.` : "")}
+              {status || (active && current ? `Étape proposée — ${step?.label ?? current.title}.` : "")}
             </p>
           </div>
         </div>
         <div className={styles.actions}>
-          {invite ? <button type="button" className={styles.primary} data-sylvain-control="start" onClick={() => toggleMode({ type: "start" })}><ArrowRight size={16} aria-hidden="true" />{SYLVAIN_INVITATION.action}</button> : null}
+          {invite ? <button type="button" className={styles.primary} data-sylvain-control="start" onClick={() => {
+            apply({ type: "start" });
+            onNavigate({ view: "workshop", section: "equipment" });
+          }}><ArrowRight size={16} aria-hidden="true" />{SYLVAIN_INVITATION.destinationLabel}</button> : null}
           {invite ? <button type="button" data-sylvain-control="off" onClick={() => toggleMode({ type: "off" })}>Jouer librement</button> : null}
           {state.mode === "paused" ? <button type="button" className={styles.primary} data-sylvain-control="resume" onClick={() => toggleMode({ type: "resume" })}>Reprendre</button> : null}
           {canLocate ? <button type="button" className={styles.primary} data-sylvain-control="locate" onClick={locate}><MapPin size={16} aria-hidden="true" />{hasTarget ? "Me montrer" : "Y aller"}</button> : null}

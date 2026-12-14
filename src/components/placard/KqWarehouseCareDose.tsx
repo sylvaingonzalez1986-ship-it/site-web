@@ -51,7 +51,8 @@ export function KqWarehouseCareDose({ product, artRef, target, plan, runs, order
   const awaitingCycle = station?.status === "ready" && station.recipe === "nutrition" && station.productCode === product.recipe;
   const activeCycle = state?.network.cycles.some(item => item.zoneId === pickedZone && (item.status === "queued" || item.status === "running"));
   const stationReason = !station || !zone ? "Choisis une zone raccordée." :
-    station.status === "unpowered" ? "La centrale est hors tension. Choisis l’apport manuel." :
+    station.status === "broken" ? "La centrale est en panne. Choisis l’apport manuel." :
+    (link?.powerBlocked || station.status === "unpowered") ? "La centrale est hors tension. Choisis l’apport manuel." :
       activeCycle ? "Un cycle est déjà engagé sur cette zone." :
         awaitingCycle ? station.remainingLitres < area ? "Le reliquat est insuffisant pour cette zone. Consulte la cuve." : null :
           station.status === "cleaning" || station.remainingLitres > 0 ? tankNutritionBlock(station, 1, 1) :

@@ -10,7 +10,7 @@ import styles from "./KqWarehouse.module.css";
 
 type RemovalQuote = {
   zoneId: string; revision: number; resaleCents: number; unknownPurchaseCount: number;
-  lines: Array<{ code: string; name: string; quantity: number; wearPercent: number; purchaseCents: number | null; resaleCents: number | null }>;
+  lines: Array<{ code: string; name: string; quantity: number; wearPercent: number; broken?: boolean; purchaseCents: number | null; resaleCents: number | null }>;
 };
 export type KqWarehouseRemovalAttempt = {
   action: "remove-zone"; zoneId: string; expectedRevision: number; resellEquipment: boolean; expectedResaleCents: number; requestKey: string;
@@ -46,6 +46,7 @@ export function KqWarehouseZoneRemoval({ zoneId, revision, saved, dirty, locked,
       if (result.zoneId !== zoneId || result.revision !== revision || !Number.isSafeInteger(result.resaleCents) || result.resaleCents < 0
         || !Number.isSafeInteger(result.unknownPurchaseCount) || result.unknownPurchaseCount < 0 || !Array.isArray(result.lines)
         || result.lines.some((line: RemovalQuote["lines"][number]) => typeof line.code !== "string" || typeof line.name !== "string"
+          || (line.broken !== undefined && typeof line.broken !== "boolean")
           || !Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.wearPercent) || line.wearPercent < 0 || line.wearPercent > 100
           || line.purchaseCents !== null && (!Number.isSafeInteger(line.purchaseCents) || line.purchaseCents < 0)
           || line.resaleCents !== null && (!Number.isSafeInteger(line.resaleCents) || line.resaleCents < 0))) throw new Error("Le devis de reprise est incomplet. Actualise-le avant de continuer.");
@@ -63,7 +64,7 @@ export function KqWarehouseZoneRemoval({ zoneId, revision, saved, dirty, locked,
   async function confirm() {
     if (sending.current || locked || otherPending) return;
     if (!saved) { onRemoveDraft(); return; }
-    if (dirty || !retry && !quote) return;
+    if (dirty || !retry && resell && !quote) return;
     const body = attempt.current?.zoneId === zoneId ? attempt.current : {
       action: "remove-zone" as const, zoneId, expectedRevision: revision, resellEquipment: resell,
       expectedResaleCents: resell ? quote!.resaleCents : 0, requestKey: createClientRequestKey(),
@@ -96,20 +97,20 @@ export function KqWarehouseZoneRemoval({ zoneId, revision, saved, dirty, locked,
       : dirty ? <p role="status">Enregistre ou annule les modifications du plan avant de supprimer une zone installée.</p>
       : <>
         {reading && <p role="status">Calcul du montant de reprise…</p>}
-        <fieldset disabled={busy || retry || locked || !quote} className={styles.removalChoices}>
+        <fieldset disabled={busy || retry || locked} className={styles.removalChoices}>
           <legend>Matériel de la zone</legend>
           <label><input type="radio" name={`removal-${zoneId}`} checked={!resell} onChange={() => setResell(false)} /><span><strong>Garder en réserve</strong><small>Disponible pour une autre zone, avec son usure actuelle.</small></span></label>
-          <label><input type="radio" name={`removal-${zoneId}`} checked={resell} onChange={() => setResell(true)} /><span><strong>Revendre d’occasion</strong><small>{quote ? `${formatKqCash(quote.resaleCents)} versés au portefeuille` : retry && attempt.current?.resellEquipment ? `${formatKqCash(attempt.current.expectedResaleCents)} attendus pour cette demande` : "Montant en cours de vérification"}</small></span></label>
+          <label><input type="radio" name={`removal-${zoneId}`} checked={resell} disabled={!quote} onChange={() => setResell(true)} /><span><strong>Revendre d’occasion</strong><small>{quote ? `${formatKqCash(quote.resaleCents)} versés au portefeuille` : retry && attempt.current?.resellEquipment ? `${formatKqCash(attempt.current.expectedResaleCents)} attendus pour cette demande` : "Montant en cours de vérification"}</small></span></label>
         </fieldset>
         <p className={styles.removalRule}>La reprise suit l’état restant : 20 % d’usure rapporte 80 % du prix d’achat ; 50 % d’usure rapporte 50 %. La pose n’est pas remboursée.</p>
         {quote && <>
           {quote.unknownPurchaseCount > 0 && <p role="status">Le prix d’achat de {quote.unknownPurchaseCount} élément{quote.unknownPurchaseCount > 1 ? "s" : ""} est inconnu. Ce matériel restera en réserve.</p>}
-          <details><summary>Matériel concerné et montant de reprise</summary><ul className={styles.removalLines}>{quote.lines.map((line, index) => <li key={`${line.code}-${index}`}><span><strong>{line.name} × {line.quantity}</strong><small>Usure : {line.wearPercent.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</small></span><strong>{line.resaleCents === null ? "Conservé en réserve" : formatKqCash(line.resaleCents)}</strong></li>)}</ul></details>
+          <details><summary>Matériel concerné et montant de reprise</summary><ul className={styles.removalLines}>{quote.lines.map((line, index) => <li key={`${line.code}-${index}`}><span><strong>{line.name} × {line.quantity}</strong><small>{line.broken ? "En panne" : `Usure : ${line.wearPercent.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`}</small></span><strong>{line.resaleCents === null ? "Conservé en réserve" : formatKqCash(line.resaleCents)}</strong></li>)}</ul></details>
         </>}
         {retry && <p role="status">Le résultat de la demande reste à vérifier. Le bouton renvoie exactement la même opération, sans double paiement.</p>}
       </>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     {saved && !dirty && !reading && !quote && !retry && !otherPending && <button type="button" className={styles.secondary} disabled={locked} onClick={() => setRefresh(value => value + 1)}>Actualiser le devis</button>}
-    <button type="button" className={styles.danger} data-warehouse-remove-confirm disabled={locked || busy || otherPending || saved && (dirty || !retry && !quote)} onClick={() => void confirm()}>{busy ? "Suppression en cours…" : retry ? "Vérifier la suppression" : !saved ? "Retirer cette zone du devis" : resell ? `Supprimer et revendre · ${quote ? formatKqCash(quote.resaleCents) : "…"}` : "Supprimer et garder le matériel"}</button>
+    <button type="button" className={styles.danger} data-warehouse-remove-confirm disabled={locked || busy || otherPending || saved && (dirty || !retry && resell && !quote)} onClick={() => void confirm()}>{busy ? "Suppression en cours…" : retry ? "Vérifier la suppression" : !saved ? "Retirer cette zone du devis" : resell ? `Supprimer et revendre · ${quote ? formatKqCash(quote.resaleCents) : "…"}` : "Supprimer et garder le matériel"}</button>
   </div>;
 }

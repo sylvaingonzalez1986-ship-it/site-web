@@ -41,6 +41,7 @@ export type KqGrowRoomWarehouseEditor = {
   effectZoneId?: string | null;
   lightingZoneId?: string | null;
   lightingIndex?: number;
+  stoppedLightingIndices?: readonly number[];
   onInspectLighting?: (zoneId: string, index?: number) => void;
   onTargetZone?: (id: string) => boolean;
   locked: boolean;
@@ -56,6 +57,7 @@ export type KqGrowRoomWarehouseEditor = {
   fixtureCell?: RoomPoint | null;
   roomEquipment?: ReturnType<typeof projectKqRoomEquipment>["devices"];
   roomEquipmentFocus?: string;
+  onInspectRoomEquipment?: (id: string) => void;
   placementOrigin?: RoomPoint | null;
   partitionPreview?: KqWarehousePartition;
   partitionError?: string;
@@ -71,6 +73,7 @@ export type KqGrowRoomWarehouseEditor = {
   airTarget?: Pick<KqWarehouseAirPlacement, "id" | "code" | "mount"> & { initialCell?: RoomPoint };
   previewAir?: (point: RoomPoint) => { placement?: KqWarehouseAirPlacement; coverage?: ReturnType<typeof getKqWarehouseAirCoverage>; error?: string };
   selectedAirId?: string | null;
+  stoppedAirIds?: readonly string[];
   onInspectAir?: (id: string) => void;
   stationTarget?: Pick<KqWarehouseStationPlacement, "id" | "code"> & { initialCell?: RoomPoint };
   previewStation?: (point: RoomPoint) => { placement?: KqWarehouseStationPlacement; coverage?: ReturnType<typeof getKqWarehouseStationCoverage>; error?: string };

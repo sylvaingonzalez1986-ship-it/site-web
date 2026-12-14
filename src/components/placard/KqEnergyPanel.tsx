@@ -248,7 +248,7 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSow
     </> : !snapshot && !error ? <p role="status">Lecture du compteur…</p> : null}
     {selectedMode && brokenEquipment.length > 0 ? <p className={styles.error} role="status"><strong>Matériel hors service :</strong> {brokenEquipment.join(", ")}. Ses bonus sont désactivés.{fallbackEquipment.length > 0 ? ` Dépannage : ${fallbackEquipment.join(", ")}.` : ""} Remplace-le dans ton entrepôt pour retrouver ses bonus.</p> : null}
     {selectedMode && wearPreviews.length > 0 ? <section className={styles.wearPreview} aria-label="Usure prévue du matériel">
-      <strong>État du matériel après cette culture · {KQ_ENERGY_MODES[selectedMode].name}</strong>
+      <strong>Usure du matériel historique · {KQ_ENERGY_MODES[selectedMode].name}</strong>
       <ul>{wearPreviews.map((item) => <li key={item.key}>
         <div><span>{item.name}</span><b>{item.conditionBefore.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} % → {item.conditionAfter.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</b></div>
         <progress value={item.conditionAfter} max={100} aria-label={`État prévu de ${item.name}`} />
@@ -260,7 +260,7 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSow
       <details><summary>Comprendre l’usure</summary><KqHelpGrid art="help-workshop" items={[
         { label: "Estimation", value: "Prévoir les rachats", detail: "Seul le remplacement débite ta trésorerie.", art: "help-accounts" },
         { label: "Mode éco", value: "Durée de vie prolongée", art: "help-rest" },
-        { label: "Entre deux cultures", value: "Usure conservée", detail: "L’état du matériel ne remonte jamais." },
+        { label: "Entre deux cultures", value: "Usure conservée", detail: "Cet état par cycle ne concerne que le matériel de cette liste. Pour une lampe suivie individuellement, consulte sa fiche dans le plan." },
         { label: "Dépannage", value: "Kit de départ disponible", art: "warehouse" },
       ]} /></details>
     </section> : null}

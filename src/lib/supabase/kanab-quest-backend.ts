@@ -1,3 +1,5 @@
+import { isKqRoomLifeEnabledForUser } from "@/lib/kq-room-life-release";
+import { projectKqRoomCropAdjustment, type KqRoomCropAdjustment } from "@/lib/kq-room-life-crop";
 import { applyKqBedFlowerProfile } from "@/lib/kq-bed-flower-profile";
 import { isKqDryingMethod, type KqDryingMethod } from "../kq-drying-method";
 import "server-only";
@@ -2741,11 +2743,11 @@ export type KqRunAction = "roll" | "resolve" | "advance" | "redraw" | "heritage"
 export function applyKqRunAction(
   state: KqGameState,
   action: KqRunAction,
-  options?: { handIndex?: number; reserveIndex?: number; warehouseSecurity?: KqWarehouseSecurityDecision; dryingExposure?: number },
+  options?: { handIndex?: number; reserveIndex?: number; warehouseSecurity?: KqWarehouseSecurityDecision; dryingExposure?: number; roomCrop?: KqRoomCropAdjustment },
 ) {
   const nextState = action === "roll" ? rollKqDice(state)
     : action === "resolve" ? resolveKqStage(state, options?.warehouseSecurity)
-      : action === "advance" ? advanceKqStage(state,options?.dryingExposure)
+      : action === "advance" ? advanceKqStage(state,options?.dryingExposure,options?.roomCrop)
         : action === "redraw" ? redrawKqHand(state)
           : action === "heritage" ? activateKqHeritage(state)
             : swapKqHeritageHandCard(state, Number(options?.handIndex), Number(options?.reserveIndex));
@@ -2824,7 +2826,16 @@ export async function applyKqPlayerRunAction(
     && !state.campaign && state.cultureCycle?.dryingAir
     ? (await readKqDryerJournals(ownerId,[runId])).get(runId)?.projectedExposure
     : undefined;
-  let nextState = recordKqCultureCycleAction(state, applyKqRunAction(assessed, action, { ...options, warehouseSecurity,dryingExposure }), action, now);
+  let roomCrop: KqRoomCropAdjustment | undefined;
+  if (action === "advance" && state.stageIndex === 5 && state.phase === "resolved"
+    && !state.campaign && state.warehouse?.version === 2 && await isKqRoomLifeEnabledForUser(ownerId)) {
+    const exposure = await supabase.rpc("rpc_kq_room_life_crop_service", { p_user_id: ownerId, p_run_id:runId });
+    if (exposure.error) throw new Error("Le service du matériel n’a pas pu être vérifié. Réessaie.");
+    if (exposure.data != null) {
+      roomCrop = projectKqRoomCropAdjustment(state.warehouse, exposure.data) ?? undefined;
+    }
+  }
+  let nextState = recordKqCultureCycleAction(state, applyKqRunAction(assessed, action, { ...options, warehouseSecurity,dryingExposure,roomCrop }), action, now);
   if (action === "resolve" && state.phase === "rolled" && state.stageIndex === 4 && state.rulesVersion === 3 &&
       state.cultureCycle && state.warehouse?.zoneId && !state.campaign && nextState.phase === "resolved" && !nextState.cultureDead) {
     const soil = await supabase.rpc("rpc_kq_bed_flower_bonus", { p_user_id: ownerId, p_run_id: runId });

@@ -11,22 +11,25 @@ export function readCultureZoneWater(snapshot: KqWarehouseCareSnapshot, target: 
   const mission = snapshot.missions.find(item => item.zoneId === zoneId && item.runId === runId && item.kind === "water" && pending(item.status));
   const link = snapshot.network.zones.find(item => item.zoneId === zoneId && item.status === "connected");
   const station = snapshot.network.stations.find(item => item.stationId === link?.stationId);
-  const alreadyPlanned = Boolean(cycle || mission || need?.pending);
-  const plannedLabel = cycle?.status === "running" || mission?.status === "working" ? "Arrosage en cours."
+  const powerBlocked = link?.powerBlocked || station?.status === "unpowered";
+  const pendingRoutine = need?.pending && !(powerBlocked && need.pending === "scheduled");
+  const activeCycle = powerBlocked ? undefined : cycle;
+  const alreadyPlanned = Boolean(activeCycle || mission || pendingRoutine);
+  const plannedLabel = activeCycle?.status === "running" || mission?.status === "working" ? "Arrosage en cours."
     : mission?.status === "travel" ? "Ton personnage est en chemin."
-      : cycle || mission ? "Arrosage prévu." : need?.pending ? "Soin déjà prévu pour cette zone." : null;
+      : activeCycle || mission ? "Arrosage prévu." : pendingRoutine ? "Soin déjà prévu pour cette zone." : null;
   const canWater = need?.status === "care" && !alreadyPlanned;
   const litres = typeof area === "number" && Number.isFinite(area) && area > 0 ? area : undefined;
-  const central = canWater && station?.status === "ready" && station.recipe === "water"
+  const central = canWater && !powerBlocked && station?.status === "ready" && station.recipe === "water"
     && litres !== undefined && litres <= station.remainingLitres ? { stationId: station.stationId, litres } : null;
   let alternative: string | null = null;
   if (canWater && link && !central) {
-    alternative = !station ? "Centrale indisponible." : station.status === "unpowered" ? "Centrale hors tension."
+    alternative = !station ? "Centrale indisponible." : powerBlocked ? "Centrale hors tension pour ce bac." : station.status === "broken" ? "Centrale en panne."
       : station.status === "cleaning" ? "Cuve à rincer." : station.recipe === "nutrition" ? "La cuve contient un apport nutritif."
         : station.status === "empty" || !station.remainingLitres ? "Cuve vide."
           : !litres ? "Volume de la zone à vérifier." : "Pas assez d’eau dans la cuve.";
   }
-  return { need, alreadyPlanned, plannedLabel, canWater, central, alternative, endsAt: cycle?.endsAt ?? mission?.endsAt };
+  return { need, alreadyPlanned, plannedLabel, canWater, central, alternative, endsAt: activeCycle?.endsAt ?? mission?.endsAt };
 }
 
 export function isCultureZoneWaterCommand(command: KqWarehouseCareCommand, zoneId: string): command is Extract<KqWarehouseCareCommand, { action: "cycle" | "enqueue" }> {

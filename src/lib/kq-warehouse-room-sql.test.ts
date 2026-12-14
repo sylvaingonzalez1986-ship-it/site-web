@@ -74,7 +74,9 @@ async function installSaveProjectionFixture(db: PGlite) {
     .replaceAll("public.kq_warehouse_option(code)","CASE WHEN whole_units THEN public.kq_warehouse_option(code) ELSE public.kq_warehouse_option_v1(code) END")
     .replace("COALESCE((demand->>code)::INTEGER,0)+area","COALESCE((demand->>code)::INTEGER,0)+public.kq_warehouse_option_quantity(area,option)");
   await db.exec(funded);
-  await db.exec(extract(get("20261012000900_kq_warehouse_equipment_tiers"),"kq_warehouse_device"));
+  const legacyDevice=extract(get("20261012000900_kq_warehouse_equipment_tiers"),"kq_warehouse_device");
+  await db.exec(legacyDevice.replace("public.kq_warehouse_device(", "public.kq_warehouse_device_before_retail("));
+  await db.exec(extract(get("20261121002200_kq_warehouse_retail_prices"),"kq_warehouse_device"));
   await db.exec(extract(get("20261015000400_kq_warehouse_tier_balance"),"kq_warehouse_device_quality"));
   await db.exec(extract(get("20261015000400_kq_warehouse_tier_balance"),"kq_warehouse_options_projection")
     .replace("public.kq_warehouse_options_projection_v1(p_state)", "public.kq_warehouse_funded_options(p_state,true)"));
@@ -101,6 +103,9 @@ async function installSaveProjectionFixture(db: PGlite) {
   await db.exec(extract(get("20261208000500_kq_tco_floor_placement"),"kq_tco_position_free"));
   await db.exec(extract(get("20261111000200_kq_production_equipment"),"kq_staff_production_layout_guard"));
   await db.exec(extract(get("20261030000100_kq_warehouse_condition_and_resale"), "kq_warehouse_validate_assets"));
+  const airConditionPatch=get("20261120000300_kq_warehouse_air_service").match(/SELECT pg_temp\.kq_air_patch\('public\.kq_warehouse_validate_assets\(jsonb,jsonb\)'[\s\S]*?\$patch\$\);/)?.[0];
+  if (!airConditionPatch) throw new Error("Missing spatial-air asset validation");
+  await db.exec(airConditionPatch);
   return db.exec(get("20261213211000_kq_warehouse_room_equipment"));
 }
 it("branche la migration de sauvegarde sur ses fonctions de référence et préserve le cycle lancé", async () => {
@@ -141,9 +146,9 @@ it("branche la migration de sauvegarde sur ses fonctions de référence et prés
   } finally { await db.close(); }
 }, 30_000);
 
-import { bindKqRoomEquipmentAssets, reconcileKqWarehouseCondition } from "./kanab-quest-warehouse-condition";
+import { bindKqIrrigationAssets, isolateKqRoomEquipmentAssets, reconcileKqWarehouseCondition } from "./kanab-quest-warehouse-condition";
 
-it("rejoue le reçu de pose sans second débit ni second appareil", async () => {
+it.each(["climat", "éclairage", "irrigation"])("individualise deux unités d’une facture (%s) et ne débite qu’une fois", async (kind) => {
   const db = new PGlite();
   try {
     await installSaveProjectionFixture(db);
@@ -167,11 +172,37 @@ it("rejoue le reçu de pose sans second débit ni second appareil", async () => 
     const key = "22222222-2222-4222-8222-222222222222";
     const state = createKqWarehouseEmpty();
     const assets = {version:1 as const,assets:[]};
-    const quote = getKqWarehouseQuote({ ...state, roomEquipment:[{id:"meaco",code:"SIM-CLIMATE-UNIT-01",x:2,y:2}] },state);
-    const conditionAfter = reconcileKqWarehouseCondition(state,quote.nextState,assets,{requestKey:key,fundedFraction:1});
-    quote.nextState.roomEquipment = bindKqRoomEquipmentAssets(quote.nextState.roomEquipment!,conditionAfter);
+    const light = kind === "éclairage";
+    const pump = kind === "irrigation";
+    const quote = getKqWarehouseQuote(light ? { ...state, zones: [
+      { ...zone("bench", 1, 1, 2, 1, []), lightingCode:"MH-TS1000" },
+    ] } : pump ? { ...state, stationPlacements:[
+      {id:"pump-a",code:"SIM-WATER-03",x:2,y:2,zoneIds:[]}, {id:"pump-b",code:"SIM-WATER-03",x:4,y:3,zoneIds:[]},
+    ] } : { ...state, roomEquipment:[
+      {id:"meaco-a",code:"SIM-CLIMATE-UNIT-01",x:2,y:2}, {id:"meaco-b",code:"SIM-CLIMATE-UNIT-01",x:4,y:3},
+    ] },state);
+    const batch = reconcileKqWarehouseCondition(state,quote.nextState,assets,{requestKey:key,fundedFraction:1});
+    expect(batch.assets).toHaveLength(1);
+    expect(batch.assets[0].quantity).toBe(2);
+    let conditionAfter;
+    if (light) {
+      conditionAfter = reconcileKqWarehouseCondition(state,quote.nextState,assets,{requestKey:key,fundedFraction:1,individualLighting:true});
+      expect(conditionAfter.assets.every(a=>a.zoneId==="bench")).toBe(true);
+    } else if (pump) {
+      conditionAfter = reconcileKqWarehouseCondition(state,quote.nextState,assets,{requestKey:key,fundedFraction:1,individualIrrigation:true});
+      quote.nextState.stationPlacements = bindKqIrrigationAssets(quote.nextState.stationPlacements!,[],conditionAfter);
+      expect(new Set(quote.nextState.stationPlacements.map(item => item.assetId)).size).toBe(2);
+    } else {
+      const isolated = isolateKqRoomEquipmentAssets(quote.nextState.roomEquipment!,batch);
+      quote.nextState.roomEquipment = isolated.placements;
+      conditionAfter = isolated.condition;
+      expect(new Set(isolated.placements.map(item => item.assetId)).size).toBe(2);
+    }
+    expect(new Set(conditionAfter.assets.map(a=>a.id)).size).toBe(2);
+    expect(conditionAfter.assets.map(a=>[a.quantity,a.purchaseUnitCents,a.sourceAssetKey])).toEqual(
+      Array.from({length:2},()=>[1,batch.assets[0].purchaseUnitCents,"warehouse:"+key]));
     await db.query("INSERT INTO kq_warehouse_layouts(user_id,state,revision,culture_assets) VALUES($1,$2,1,'[]')",[uid,JSON.stringify(state)]);
-    await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,90000)",[uid]);
+    await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,900000)",[uid]);
     const call = (request = {expectedCostCents:quote.totalCostCents}) => db.query<{outcome: { receipt: {replayed:boolean}; state:typeof quote.nextState }}>(
       "SELECT rpc_kq_warehouse_save_condition($1,$2,$3,1,$4,$5,$6,$7,$8) outcome",
       [uid,key,JSON.stringify(request),JSON.stringify(state),JSON.stringify(quote.nextState),quote.totalCostCents,"[]",JSON.stringify(conditionAfter.assets)]);
@@ -179,9 +210,11 @@ it("rejoue le reçu de pose sans second débit ni second appareil", async () => 
     expect(first.receipt.replayed).toBe(false);
     expect((await call()).rows[0].outcome.receipt.replayed).toBe(true);
     await expect(call({expectedCostCents:0})).rejects.toThrow("warehouse_request_mismatch");
-    expect((await db.query("SELECT cash_cents FROM kq_equipment_wallets")).rows).toEqual([{cash_cents:90000-quote.totalCostCents}]);
-    expect(first.state.zones).toEqual([]);
+    expect((await db.query("SELECT cash_cents FROM kq_equipment_wallets")).rows).toEqual([{cash_cents:900000-quote.totalCostCents}]);
+    expect(first.state.zones).toEqual(quote.nextState.zones);
+    expect((await db.query("SELECT culture_assets FROM kq_warehouse_layouts")).rows).toEqual([{culture_assets:conditionAfter.assets}]);
     expect(first.state.roomEquipment).toEqual(quote.nextState.roomEquipment);
+    expect(first.state.stationPlacements).toEqual(quote.nextState.stationPlacements);
     expect((await db.query("SELECT count(*)::int AS receipts FROM kq_warehouse_receipts")).rows).toEqual([{receipts:1}]);
   } finally { await db.close(); }
 },30_000);

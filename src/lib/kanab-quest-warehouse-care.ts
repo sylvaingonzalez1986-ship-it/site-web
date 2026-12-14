@@ -61,13 +61,15 @@ export type KqWarehouseIrrigationNetwork = {
   stations: {
     stationId: string;
     capacityLitres: number;
+    /** Central motor on-time in normalized game-clock seconds, when instrumented. */
+    runtimeSeconds?: number | null;
     remainingLitres: number;
     recipe: KqWarehouseCareKind | null;
     productCode: KqWarehouseNutritionCode | null;
     inputDoses: number;
     injectorInstalled: boolean;
     preparationWorkHours: number;
-    status: "empty" | "ready" | "cleaning" | "unpowered";
+    status: "empty" | "ready" | "cleaning" | "unpowered" | "broken";
     x: number;
     y: number;
     nextAt: string | null;
@@ -81,6 +83,7 @@ export type KqWarehouseIrrigationNetwork = {
     status: "manual" | "incomplete" | "laid" | "connected" | "invalid";
     nextAt: string | null;
     programEnabled: boolean;
+    powerBlocked?: boolean;
     programKind: KqWarehouseCareKind | null;
     reason: string | null;
     lastNutritionAt: string | null;

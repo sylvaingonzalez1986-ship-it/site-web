@@ -7,18 +7,22 @@ import { previewPreparations } from './fixtures/warehouse-preparations-preview.m
 const retail = JSON.parse(await readFile('src/lib/kanab-quest-warehouse-retail-equipment.json', 'utf8'));
 const lightingOnly = process.argv.includes('--lighting-only');
 const handlingOnly = process.argv.includes('--handling-only');
-const roomEquipmentOnly = process.argv.includes('--room-equipment-only');
+const repairFan = process.argv.includes('--room-air-life');
+const repairLighting = process.argv.includes('--room-light-life');
+const repairOnly = repairFan || repairLighting || process.argv.includes('--room-life-repair');
+const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-only');
 const roomRaysOnly = process.argv.includes('--room-rays-only');
 const climateControlOnly = roomEquipmentOnly || roomRaysOnly || process.argv.includes('--climate-control-only');
 const preview = process.argv.includes('--fresh');
 const recoveryOnly = process.argv.includes('--recovery-only');
 const resetAudit = process.argv.includes('--reset-audit') || recoveryOnly;
 const fresh = preview || resetAudit;
-const output = resolve(roomRaysOnly ? 'output/warehouse-room-rays' : recoveryOnly ? 'output/warehouse-preparation-recovery' : fresh ? 'output/warehouse-fresh-local' : handlingOnly ? 'output/warehouse-handling-placement' : lightingOnly ? 'output/warehouse-lighting' : climateControlOnly ? 'output/warehouse-climate-control' : 'output/warehouse-shop-first');
+const output = resolve(repairOnly ? (repairLighting ? 'output/warehouse-light-repair' : repairFan ? 'output/warehouse-air-repair' : 'output/warehouse-climate-repair') : roomRaysOnly ? 'output/warehouse-room-rays' : recoveryOnly ? 'output/warehouse-preparation-recovery' : fresh ? 'output/warehouse-fresh-local' : handlingOnly ? 'output/warehouse-handling-placement' : lightingOnly ? 'output/warehouse-lighting' : climateControlOnly ? 'output/warehouse-climate-control' : 'output/warehouse-shop-first');
 await mkdir(output, { recursive: true });
 
 
-const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'))
+const fixture = (repairOnly ? `import { warehouseRepairWitness } from ${JSON.stringify(pathToFileURL(resolve("scripts/fixtures/warehouse-room-life-db.mjs")).href)};
+` : "") + (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'))
   .split("if(process.argv.includes('--preview'))")[0]
   .replace("'output/warehouse-v4'", JSON.stringify(output))
   .replace('?? 3248', '?? 3395')
@@ -40,10 +44,25 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
         { ...zone, id: 'north', name: 'Zone nord', x: 0, y: 0, width: 7, height: 3 },
         { ...zone, id: 'south', name: 'Zone sud', x: 1, y: 5, width: 2, height: 1 },
       ] }).nextState;
+      if (${repairLighting}) {
+        const lampCode = 'MH-TS1000';
+        window.__snapshot.state = getKqWarehouseQuote({ ...createKqWarehouseEmpty(), zones: [
+          { ...zone, active:true,optionCodes:[],lightingCode:lampCode,id:'north',name:'Zone nord',x:2,y:2,width:2,height:1 },
+        ] }).nextState;
+        window.__snapshot.cultureEquipment = {version:1,assets:[...initializeKqWarehouseCondition(window.__snapshot.state).assets.filter(item=>item.code!==lampCode), ...['life-main','life-backup'].map(id => ({
+          id,kind:'device',code:lampCode,zoneId:'north',quantity:1,wearPercent:0,purchaseUnitCents:28999,lightMeter:1,
+        }))]};
+      } else if (${repairOnly}) {
+        window.__snapshot.state = {...window.__snapshot.state,[${repairFan} ? 'airPlacements' : 'roomEquipment']:[
+          {id:'fixture-climat',assetId:'life-main',code:${repairFan} ? 'SJ-DF16E350' : 'SIM-CLIMATE-UNIT-01',x:0,y:3},
+          {id:'fixture-secours',assetId:'life-backup',code:${repairFan} ? 'SJ-DF16E350' : 'SIM-CLIMATE-UNIT-01',x:8,y:8},
+        ]};
+      }
       window.__snapshot.cashCents = 4000000;
     }`)
   .replace("import {KqWarehouse} from '/src/components/placard/KqWarehouse';", `
     import {KqWarehouse} from '/src/components/placard/KqWarehouse';
+    import {initializeKqWarehouseCondition,getKqWarehouseRemovalQuote} from '/src/lib/kanab-quest-warehouse-condition';
     import {formatKqCash,KQ_STARTING_CASH_CENTS} from '/src/lib/kanab-quest-equipment';
     import {KQ_WAREHOUSE_PREPARATION_ACCOUNT_HEADER,KQ_WAREHOUSE_PREPARATION_CATALOG,getKqWarehouseInputPack,isKqWarehouseInputCode} from '/src/lib/kanab-quest-warehouse-preparations';
     import {getKqWarehouseStationEntrance} from '/src/lib/kanab-quest-warehouse-stations';
@@ -53,7 +72,14 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
     import {positionVillageBubble} from '/src/components/placard/world/village-bubble';
     import {warehouseDraftStorage,writeWarehouseDraft} from '/src/lib/warehouse-draft';
   `)
-  .replace("<KqWarehouse embedded=", `<KqWarehouse workspaceNavigation={${roomRaysOnly} && query.has('inputProbe')} roomEquipmentTrial={${roomEquipmentOnly || roomRaysOnly}} onOpenPostHarvest={${roomRaysOnly} ? (kind, flowerId, code) => { window.__postHarvestRoute = { kind, flowerId, code }; } : undefined} draftOwnerId={${JSON.stringify(fresh ? 'warehouse-preview' : undefined)}}
+  .replace("function Fixture(){", `
+    const roomLife = ${repairOnly} ? {
+      read: asset => window.__roomLifeBridge('read',asset),
+      repair: command => window.__roomLifeBridge('repair',command),
+    } : undefined;
+    function Fixture(){
+  `)
+  .replace("<KqWarehouse embedded=", `<KqWarehouse roomLife={roomLife} workspaceNavigation={${repairLighting} || (${roomRaysOnly} && query.has('inputProbe'))} roomEquipmentTrial={${roomEquipmentOnly || roomRaysOnly}} onOpenPostHarvest={${roomRaysOnly} ? (kind, flowerId, code) => { window.__postHarvestRoute = { kind, flowerId, code }; } : undefined} draftOwnerId={${JSON.stringify(fresh ? 'warehouse-preview' : undefined)}}
     initialShopOpen={${fresh} && (query.get('rayon') === 'nutrition' || isKqWarehouseInputCode(query.get('equipment') ?? ''))}
     initialShopDepartment={${fresh} && query.get('rayon') === 'nutrition' ? 'nutrition' : undefined}
     initialEquipmentCode={${fresh} ? query.get('equipment') : undefined} embedded=`)
@@ -93,6 +119,12 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
       return Response.json({layout:current.state,layoutRevision:current.revision,revision:0,cashCents:current.cashCents,
         prices:{cameraCents:10000,alarmCents:50000,monitoringCents:20000},cameras:[],alarm:'none',
         monitoring:{status:'none',enabled:false,paidUntil:null}});
+    }
+    if (${repairLighting} && String(url) === '/api/arena/placard/warehouse' && init.method === 'POST'
+      && JSON.parse(init.body).action === 'quote-zone-removal') {
+      const body = JSON.parse(init.body), current = window.__snapshot;
+      const prices = await window.__roomLifeBridge('lightResale',body.zoneId);
+      return Response.json(getKqWarehouseRemovalQuote(current.state,current.cultureEquipment,body.zoneId,body.expectedRevision,prices));
     }
     if (${climateControlOnly} && String(url) === '/api/arena/placard/warehouse/preparations' && (!init.method || init.method === 'GET')) {
       const unused = { completedAt: null, expiresAt: null, pending: null };
@@ -140,14 +172,27 @@ const target = id => '[data-warehouse-build-target="' + id + '"]';
 let browser;
 
 try {
-  browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true,
+  browser = await puppeteer.launch({ executablePath: process.env.KQ_WAREHOUSE_CHROMIUM ?? Launcher.getInstallations()[0], headless: true,
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const roomEquipmentOnly = process.argv.includes('--room-equipment-only');
+  const repairFan = process.argv.includes('--room-air-life');
+const repairLighting = process.argv.includes('--room-light-life');
+const repairOnly = repairFan || repairLighting || process.argv.includes('--room-life-repair');
+const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-only');
   const roomRaysOnly = process.argv.includes('--room-rays-only');
   for (const width of roomRaysOnly ? [844] : roomEquipmentOnly ? [667, 844, 320] : [1440, 320]) {
     const touch = roomEquipmentOnly || roomRaysOnly || width === 320;
     const page = await browser.newPage();
     let fallbackScript;
+    const witness = repairOnly ? await warehouseRepairWitness(repairFan,repairLighting) : null;
+    const keys = [];
+    let account = 0;
+    let loseResponse = true;
+    if (witness) await page.exposeFunction('__roomLifeBridge', async (method, value) => {
+      if (method === 'repair') keys.push(value.requestKey);
+      const result = await witness.act(account, method, value);
+      if (method === 'repair' && loseResponse) { loseResponse=false; throw new Error('Réponse réseau perdue après réparation.'); }
+      return result;
+    });
     page.setDefaultTimeout(20000);
     page.setDefaultNavigationTimeout(90000);
     if (touch) {
@@ -624,6 +669,118 @@ try {
         checks.push({width,touch,passed:true,outcomes,unchangedZones:original.length,noWrites:true});
         continue;
       }
+      if (repairLighting && witness) {
+        const status = '[data-room-life-status]', repair = '[data-room-life-repair]';
+        const scope = '[data-coverage-details="lighting"]';
+        async function choose(index) {
+          if (!(await page.$(scope))) {
+            await activate('[data-plan-crop-hit="north"]');
+            await activate('[data-warehouse-zone-lamps]');
+          }
+          await page.waitForSelector(lightPicker,{visible:true});
+          await page.select(lightPicker,String(index));
+        }
+        await choose(1);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En panne', {}, status);
+        assert.equal(await page.$('[data-lighting-beam][data-lighting-index="1"]'),null);
+        await scroll(scope);
+        await screenshot('lampe-en-panne');
+        await activate(repair);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('non confirmée'), {}, '[data-room-life-feedback]');
+        await activate(repair);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'Fonctionnelle', {}, status);
+        assert.deepEqual(keys,[keys[0],keys[0]]);
+        await choose(0);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'Fonctionnelle', {}, status);
+        assert.match(await page.$eval(scope,node=>node.textContent),/17\s?520/);
+        account=1;
+        await page.reload({waitUntil:'domcontentloaded'});
+        await enter();
+        await choose(1);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En panne', {}, status);
+        assert.match(await page.$eval(repair,node=>node.textContent),/96,66/);
+        await activate('[data-room-life-buy-new]');
+        await page.waitForSelector(product('MH-TS1000'));
+        assert.equal(await witness.balance(1),100000);
+        await activate(shop + ' button[aria-label="Fermer le catalogue"]');
+        await page.waitForSelector(shop, {hidden:true});
+        await activate(repair);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'Fonctionnelle', {}, status);
+        assert.equal(await witness.receipts(),2);
+        assert.equal(await witness.balance(0),100000);
+        assert.equal(await witness.balance(1),90334);
+        await activate(scope + ' [data-close-light-coverage]');
+        await activate('[data-plan-crop-hit="north"]');
+        await activate('[data-warehouse-zone-action="remove"]');
+        const removal = '[data-warehouse-removal]';
+        await page.waitForSelector(removal + ' details summary', {visible:true});
+        await activate(removal + ' details summary');
+        await page.waitForFunction(selector => {
+          const content = document.querySelector(selector)?.innerText.replace(/[\s\u202f]+/g,' ');
+          return content?.includes('72,49') && content.includes('75 %');
+        }, {}, removal);
+        assert.equal(await witness.balance(1),90334);
+        await screenshot('revente-lampe-reparee');
+        checks.push({width,touch,passed:true,repairReceipts:2,paidCents:9666,quotedRepairedLampCents:7249});
+        await witness.close();
+        continue;
+      }
+      if (witness) {
+        const hit = id => '[data-warehouse-equipment-hit="' + id + '"]';
+        const near = hit('fixture-climat'), far = hit('fixture-secours');
+        const status = '[data-room-life-status]', repair = '[data-room-life-repair]';
+        const reach = repairFan ? '[data-air-device="fixture-climat"]' : '[data-room-effect-cell="fixture-climat"]';
+        const detail = repairFan ? '[data-air-machine-detail]' : '[data-room-machine-detail]';
+        await activate(near);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En panne', {}, status);
+        assert.equal(await page.$(reach), null);
+        if (!repairFan) assert.equal(await page.$eval(near, node => node.getAttribute('aria-pressed')), 'true');
+        await scroll(detail);
+        await screenshot('climatiseur-en-panne');
+        await activate(repair);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('non confirmée'), {}, '[data-room-life-feedback]');
+        assert.equal(await page.$eval(status,node=>node.textContent),'En panne');
+        await activate(repair);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En service', {}, status);
+        await page.waitForSelector(reach);
+        assert.deepEqual(keys,[keys[0],keys[0]]);
+        assert.equal(await witness.receipts(),1);
+        assert.equal((await saved()).cashCents,initial.cashCents);
+        assert.deepEqual((await saved()).state.zones, initial.state.zones);
+        assert.equal((await requests()).length,0);
+        await scroll(detail);
+        await screenshot('climatiseur-repare');
+        await activate(far);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En service', {}, status);
+        assert.equal(await page.$(repair),null);
+        await page.reload({waitUntil:'domcontentloaded'});
+        await enter();
+        assert.equal(await page.$(reach),null);
+        await activate(near);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En service', {}, status);
+        account=1;
+        await page.reload({waitUntil:'domcontentloaded'});
+        await enter();
+        await activate(near);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En panne', {}, status);
+        assert.match(await page.$eval(repair,node=>node.textContent),/96,66/);
+        const price = 9666;
+        assert.match(await page.$eval(detail,node=>node.textContent),/6 mois de jeu/);
+        await activate('[data-room-life-buy-new]');
+        await page.waitForSelector(product(repairFan ? 'SJ-DF16E350' : 'SIM-CLIMATE-UNIT-01'));
+        assert.equal(await witness.balance(1),100000);
+        await activate(shop + ' button[aria-label="Fermer le catalogue"]');
+        await page.waitForSelector(shop, {hidden:true});
+        await page.waitForSelector(repair, {visible:true});
+        await activate(repair);
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En service', {}, status);
+        assert.equal(await witness.receipts(),2);
+        assert.equal(await witness.balance(0),100000);
+        assert.equal(await witness.balance(1),100000-price);
+        checks.push({width,touch,passed:true,repairReceipts:2,successfulRecovery:true,paidCents:price});
+        await witness.close();
+        continue;
+      }
       if (roomEquipmentOnly) {
         const original = await area();
         let before = initial;
@@ -651,12 +808,33 @@ try {
           assert.deepEqual(installed.state.zones, initial.state.zones);
           assert.ok(installed.state.roomEquipment.some(item => item.code === code));
           before = installed;
+          assert.equal(await page.$$('[data-room-effect-cell]').then(a=>a.length), 0, 'coverage should close after confirming');
         }
         await page.reload({waitUntil:'domcontentloaded'});
         await enter();
         assert.deepEqual((await saved()).state.roomEquipment, before.state.roomEquipment);
         assert.equal(await page.$$('[data-room-equipment-marker]').then(a=>a.length), 2);
-        checks.push({width,touch,passed:true,charges:choices.map(x=>x.cost), unchangedZones:original.length,reloaded:true});
+        assert.equal(await page.$$('[data-room-effect-cell]').then(a=>a.length), 0, 'idle map must not show any area');
+        const [climate, control] = choices.map(({code}) => before.state.roomEquipment.find(item => item.code === code));
+        const hit = id => '[data-warehouse-equipment-hit="' + id + '"]';
+        const requestsBeforeInspection = (await requests()).length;
+        const reach = id => '[data-room-effect-cell="' + id + '"]';
+        await activate(hit(climate.id));
+        await page.waitForSelector(reach(climate.id));
+        assert.equal(await page.$(reach(control.id)), null);
+        assert.equal(await page.$eval(hit(climate.id), el => el.getAttribute('aria-pressed')), 'true');
+        await page.waitForSelector('[data-room-machine-detail]');
+        await activate(hit(control.id));
+        await page.waitForSelector(reach(control.id));
+        assert.equal(await page.$(reach(climate.id)), null);
+        await activate(hit(control.id));
+        assert.equal(await page.$('[data-room-effect-cell]'), null, 'second tap clears the effect area');
+        await activate(hit(climate.id));
+        await page.waitForSelector(reach(climate.id));
+        await activate('[data-room-machine-detail] button');
+        assert.equal(await page.$('[data-room-machine-detail]'), null);
+        assert.equal((await requests()).length, requestsBeforeInspection, 'equipment inspection cannot change a save');
+        checks.push({width,touch,passed:true,charges:choices.map(x=>x.cost), unchangedZones:original.length,reloaded:true,focusOnly:true});
         continue;
       }
       if (process.argv.includes('--climate-control-only')) { checks.push(await climateControlScenario(initial)); continue; }
@@ -764,7 +942,7 @@ try {
     } finally { await page.close().catch(() => {}); }
   }
 } finally {
-  const passed = checks.length === (process.argv.includes('--room-rays-only') ? 1 : process.argv.includes('--room-equipment-only') ? 3 : 2) && checks.every(item => item.passed) && !errors.length && !blocked.length;
+  const passed = checks.length === (process.argv.includes('--room-rays-only') ? 1 : (process.argv.includes('--room-equipment-only') || process.argv.includes('--room-life-repair') || process.argv.includes('--room-air-life') || process.argv.includes('--room-light-life')) ? 3 : 2) && checks.every(item => item.passed) && !errors.length && !blocked.length;
   await writeFile(resolve(output, 'rapport.json'), JSON.stringify({ passed, checks, errors, blocked }, null, 2));
   console.log(JSON.stringify({ passed, checks, errors, blocked }, null, 2));
   if (!passed) process.exitCode = 1;

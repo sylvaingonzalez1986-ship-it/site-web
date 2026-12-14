@@ -151,5 +151,5 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
     if (explicitInstallRecovery || personalZoneCount === "0") recovery = "install";
     else if (explicitPrepareRecovery || Number(personalZoneCount) > 0 && warehouse?.getAttribute("data-guide-assigned-zone-count") === "0") recovery = "prepare";
   }
-  return { achieved, relevant, hints, recovery };
+  return { achieved, relevant, hints, recovery, firstStep: warehouse?.getAttribute("data-warehouse-first-step") ?? undefined };
 }
