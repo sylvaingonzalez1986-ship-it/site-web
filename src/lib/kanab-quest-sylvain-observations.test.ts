@@ -8,8 +8,14 @@ function observedMarkup(matches: Record<string, Record<string, string>> = {}) {
     querySelectorAll(selector: string) {
       return Object.hasOwn(matches, selector) ? [{
         matches: () => false,
+        contains: () => true,
+        querySelector: () => null,
+        querySelectorAll: (inner: string) => Object.hasOwn(matches, inner) ? [{
+          matches: () => false, parentElement: null, ownerDocument: { defaultView: null },
+        }] : [],
         parentElement: null,
         ownerDocument: { defaultView: null },
+        textContent: matches[selector].textContent ?? null,
         getAttribute: (attribute: string) => matches[selector][attribute] ?? null,
       }] : [];
     },
@@ -97,4 +103,98 @@ describe("Loïc’s historical evidence", () => {
     expect(getLoicHistoricalAchievements({ activeRun: { runId: "run-1" }, flowers: [{ id: "flower-1" }] })).toEqual([]);
     expect(getLoicHistoricalAchievements({ activeRuns: [], activeRun: null, flowers: [] })).toEqual([]);
   });
+});
+
+describe("Découvertes : la consultation suffit, jamais le simple chargement", () => {
+  const panel = "dialog[data-sowing-confirmation][open]";
+  const stock = "[data-launch-supplies] details[data-sylvain-supplies-ready=true]";
+  const supplies = "[data-launch-supplies]";
+  const budget = "[data-sowing-budget]";
+
+  it("attend le registre ET le coût du semis, sans obliger à déplier les détails", () => {
+    for (const ready of [[], [budget], [stock], [budget, stock]]) {
+      const current = observedMarkup(Object.fromEntries([panel, supplies, ...ready].map(key => [key, {}])));
+      expect(current.achieved.includes("supplies")).toBe(ready.length === 2);
+      expect(current.achieved).not.toContain("launch");
+    }
+  });
+
+  it("ne fait pas revenir un semis déjà confirmé au registre", () => {
+    const current = observedMarkup({ "[data-sylvain-run], [data-sylvain-active-run]": {}, [supplies]: {} });
+    expect(current.achieved).toEqual(expect.arrayContaining(["install", "prepare", "supplies", "launch"]));
+    expect(current.hints.supplies).toBeUndefined();
+  });
+
+  it("ignore les anciens marqueurs de vue et les panneaux seulement chargés", () => {
+    const current = observedMarkup({
+      "[data-sylvain-seen~=cards]": {}, "[data-sylvain-seen~=networks]": {},
+      "[data-sylvain-seen~=commerce]": {}, "[data-sylvain-seen~=bank]": {},
+      "[data-sylvain-seen~=missions] [data-mission-track]": {},
+      "[data-village-season][data-village-phase]": {}, "[data-buddie-collection-detail]": {},
+    });
+    expect(current.achieved).toEqual([]);
+    expect(current.relevant).toEqual(expect.arrayContaining(["missions", "quarter"]));
+  });
+
+  it.each([
+    ["livingBed", "button[data-bed-ecosystem-open]:enabled", "dialog[data-bed-ecosystem][open]"],
+    ["mulch", "[data-mulch-nutrients] > summary", "[data-mulch-nutrients][open]"],
+    ["duels", "[data-battle-statistics] > summary", "[data-battle-statistics][open]"],
+    ["ranking", "[data-school-destination=ranking]:enabled", "[data-school-rankings][data-tutorial-observation=school-ranking]"],
+    ["bank", "[data-sylvain-seen~=bank] [data-bank-schedule-details]", "[data-sylvain-seen~=bank] [data-bank-schedule-details][open]"],
+    ["cards", "[data-sylvain-seen~=cards] button[data-card-code]:enabled", "dialog[data-tutorial-card-detail][open]"],
+  ])("distingue la cible et sa consultation : %s", (lesson, selector, evidence) => {
+    expect(SYLVAIN_LESSONS.some(entry => entry.id === lesson)).toBe(true);
+    const before = observedMarkup({ [selector]: {} });
+    expect(before.relevant).toContain(lesson);
+    expect(before.achieved).not.toContain(lesson);
+    expect(observedMarkup({ [evidence]: {} }).achieved).toContain(lesson);
+  });
+});
+
+describe("Soins, transfert et lots : garde-fous du guide", () => {
+  it("n'annonce pas un soin à l'ouverture de Santé et reconnaît une lecture sans intervention", () => {
+    const source = { "[data-plan-return-from-health] ~ [data-living-incidents]": {},
+      "[data-incident-signs] summary[data-sylvain-target~=care-signs]": {},
+      "[data-plan-inspect-crop]:enabled[data-alert=true], [data-sylvain-run] [data-culture-care][data-critical=true], [data-sylvain-run] [data-care-alert][data-alert=true], [data-incident-signs] summary[data-sylvain-target~=care-signs], [data-incident-pending]": {} };
+    const seen = observedMarkup(source);
+    expect(seen.relevant).toContain("care");
+    expect(seen.achieved).not.toContain("care");
+    expect(seen.hints.care).toContain("n’engage aucun soin");
+    expect(observedMarkup({ ...source, "[data-incident-signs][open] li, [data-incident-observation][data-incident-inspected=true], details[data-care-field-guide][open], [data-sylvain-run][data-sylvain-care-confirmed=true]": {} }).achieved).toContain("care");
+  });
+  it("affiche le refus avant une projection périmée et n'enregistre aucun transfert", () => {
+    const before = observedMarkup({
+      "[data-drying-selected][data-drying-balance]": {"data-drying-balance":"ready"},
+      "[data-drying-transfer-row], [data-drying-transfer-check], [data-drying-transfer-confirmed]": {},
+      "[data-drying-register] [role=alert]": { textContent: "Pas assez de place" },
+    });
+    expect(before.hints.transfer).toBe("Pas assez de place");
+    expect(before.achieved).not.toContain("transfer");
+  });
+  it("garde le passage vers le bon lot tant que seul le reçu du Séchoir est affiché", () => {
+    const receipt = observedMarkup({ "[data-drying-transfer-confirmed]": {},
+      "[data-drying-transfer-row], [data-drying-transfer-check], [data-drying-transfer-confirmed]": {} });
+    expect(receipt.hints.transfer).toContain("Voir ce lot au Stockage");
+    expect(receipt.achieved).not.toContain("transfer");
+    expect(observedMarkup({ "[data-conservation-lot][data-selected=true] [data-kq-storage-transfer-history]": {} }).achieved).toContain("transfer");
+  });
+  it("ne termine pas l'aide de Stockage avec le détail d'un autre lot", () => {
+    const chosen = { "[data-conservation-lot][data-selected=true]": { "data-guide-storage-step": "curing" } };
+    expect(observedMarkup({ ...chosen,
+      "[data-storage-summary-details][open], [data-conservation-lot] [data-lot-details][open]": {} }).achieved).not.toContain("storage");
+    expect(observedMarkup(chosen).hints.storage).toContain("pendant ton absence");
+  });
+});
+
+it("garde l’aide sur la capacité lorsqu’un autre lot occupe le Stockage", () => {
+  const view = observedMarkup({
+    "[data-storage-for-dryer]": {},
+    "[data-conservation-lot][data-selected=true]": { "data-guide-storage-step": "curing" },
+    "[data-conservation-lot]": {},
+    "[data-storage-summary-details][open], [data-conservation-lot] [data-lot-details][open]": {},
+  });
+  expect(view.hints.storage).toMatch(/capacité libre/);
+  expect(view.hints.storage).toMatch(/toujours au Séchoir/);
+  expect(view.achieved).not.toContain("storage");
 });

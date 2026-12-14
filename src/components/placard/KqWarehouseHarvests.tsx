@@ -148,7 +148,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
         const lotReference = lotIdentities.get(lot.flowerId)?.reference;
         const selected = selection === "selected" && lot.flowerId === initialFlowerId;
         return <article key={lot.flowerId} className={styles.lot} data-conservation-lot={lot.flowerId} data-ready={ready && lotCapacity?.overflowUnits === 0}
-          data-guide-flower-id={lot.flowerId}
+          data-guide-flower-id={lot.flowerId} data-guide-storage-step={step} data-guide-storage-surplus={surplus > 0 || undefined}
           data-guide-curing-ready={ready || undefined}
           data-guide-lot-protected={known(total) && total > 0 && known(protectedGrams) && protectedGrams >= total && lotCapacity?.overflowUnits === 0 || undefined}
           data-selected={selected || undefined} data-storage-selection={selected ? "selected" : undefined} aria-label={`Lot ${lot.varietyName} · ${lotReference ?? lot.flowerId.slice(0, 8)}`} tabIndex={-1}>
@@ -210,7 +210,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
           </div>}
 
           <details className={styles.lotDetails} data-lot-details>
-            <summary><span>Détails du lot</span><small>{known(protectedGrams) ? <><ShieldCheck size={13} aria-hidden="true" />{mass(protectedGrams)} en contenant</> : "Répartition à confirmer"}</small></summary>
+            <summary data-sylvain-target={!actionsDisabled?"storage-details":undefined}><span>Détails du lot</span><small>{known(protectedGrams) ? <><ShieldCheck size={13} aria-hidden="true" />{mass(protectedGrams)} en contenant</> : "Répartition à confirmer"}</small></summary>
             <div className={styles.detailsBody}>
               <div><strong>{projection.methodName}</strong><p>{total === 0 ? "Aucun vrac à ranger" : containerCount > 0 ? `${containerCount} contenant${containerCount > 1 ? "s" : ""} occupé${containerCount > 1 ? "s" : ""}` : "Contenants à attribuer"} · Lot {lotReference ?? lot.flowerId.slice(0, 8)}</p>
                 <p>Récolte initiale : {known(lot.harvestGrams) ? mass(lot.harvestGrams) : "à confirmer"}.{!known(total) && " Quantité restante à confirmer."}</p>
@@ -229,7 +229,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
 
     {!showCapacityDetails && hasCapacity && reserved > capacity && <p role="status">Capacité dépassée : agrandis le stockage.</p>}
     {showCapacityDetails && <details className={styles.storageDetails} data-storage-summary-details>
-      <summary><span>Stock et capacité</span><small>{known(free) ? `${mass(free)} de capacité disponible` : "Capacité à confirmer"}</small></summary>
+      <summary data-sylvain-target="storage-overview"><span>Stock et capacité</span><small>{known(free) ? `${mass(free)} de capacité disponible` : "Capacité à confirmer"}</small></summary>
       <div className={styles.detailsBody}>
         {stockGrams !== undefined ? <div><span className={styles.label}>Stock de l’entrepôt</span><strong className={styles.stockValue}>{known(stockGrams) ? mass(stockGrams) : "À confirmer"}</strong><p>Le total inclut les autres produits stockés. Quantités en équivalent fleurs après transformation.</p></div> : <div><strong>Une place réservée pour chaque lot</strong><p>La capacité réservée inclut les contenants partiellement remplis et les autres produits stockés. Elle diffère du poids de fleurs restant.</p></div>}
         <div data-conservation-capacity data-full={hasCapacity && reserved > capacity}>

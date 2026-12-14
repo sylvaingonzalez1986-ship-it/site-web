@@ -14,10 +14,14 @@ export function KqDryingBalance({ lot, now, freeUnits, storage, locked, selected
   const balance = getKqDryingBalance(lot, now, plan?.overflowUnits ? plan.protectedUnits : freeUnits);
   const capacity = balance.kind === "ready" || balance.kind === "blocked" ? balance.capacity : undefined;
   const Icon = balance.kind === "blocked" ? CircleAlert : balance.kind === "ready" ? PackageCheck : undefined;
+  const readyAt = balance.kind === "drying" ? new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "long", timeStyle: "short", timeZone: "Europe/Paris",
+  }).format(new Date(lot.readyAt)) : null;
   return <li className={styles.row} data-drying-transfer-row={lot.flowerId} data-drying-balance={balance.kind}
       data-drying-selected={selected || undefined} tabIndex={selected ? -1 : undefined}>
     <div><strong>{lot.varietyName}{!capacity && ` · ${balance.quantity}`}</strong>
       <small>{selected && "Lot sélectionné · "}{lot.source === "campaign" && "Campagne · "}{balance.label}</small>
+      {readyAt && <small>Fin prévue le <time dateTime={lot.readyAt}>{readyAt}</time> (Paris)</small>}
       {lot.origin && <small>Zone d’origine : {formatKqHarvestOrigin(lot.origin)}</small>}
     </div>
     {capacity && <div className={styles.capacity} aria-label="Lot et place au Stockage">

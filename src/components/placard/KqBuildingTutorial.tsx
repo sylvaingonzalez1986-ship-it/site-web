@@ -27,12 +27,12 @@ function subscribeToStorage(notify:()=>void){
  window.addEventListener("storage",notify);
  return ()=>window.removeEventListener("storage",notify);
 }
-export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate,startCollapsed=false}:{lesson:BuildingTutorialId;startCollapsed?:boolean;room?:boolean;reopenHost?:HTMLElement|null;onNavigate:(href:string)=>void}){
+export function KqBuildingTutorial({lesson,ownerId,room=false,reopenHost,onNavigate,startCollapsed=false}:{lesson:BuildingTutorialId;ownerId?:string;startCollapsed?:boolean;room?:boolean;reopenHost?:HTMLElement|null;onNavigate:(href:string)=>void}){
  const first=warehouseFirstStep(useSyncExternalStore(lesson==="warehouse"?subscribeToWarehouse:ignore,lesson==="warehouse"?readStep:noStep,noStep));
  const base=BUILDING_TUTORIALS[lesson];
  const config=first?{...base,purpose:first.label,moves:[first,...base.moves.slice(1)]}:base;
  const title=useId(),help=useId();
- const key=`kq:building-guide:${lesson}:closed`;
+ const key=`kq:building-guide:${encodeURIComponent(ownerId??"guest")}:${lesson}:closed`;
  const [override,setOverride]=useState<{key:string;dismissed:boolean}|null>(null);
  const savedDismissal=useSyncExternalStore(subscribeToStorage,()=>{
   try{return localStorage.getItem(key)==="1";}catch{return false;}
@@ -60,7 +60,13 @@ export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate,star
  }
  function point(){
   clear();
-  const element=candidates(active,room).find(x=>x.getClientRects().length>0&&!x.closest("[inert],[hidden],[aria-hidden=true]")&&!x.matches(':disabled,[aria-disabled="true"]'));
+  const options=candidates(active,room).filter(x=>x.getClientRects().length>0
+    && getComputedStyle(x).visibility==="visible"
+    && !x.closest("[inert],[hidden],[aria-hidden=true],dialog:not([open])")
+    && !x.matches(':disabled,[aria-disabled="true"]')
+    && (x.closest("details:not([open])")?.querySelector(":scope > summary")?.contains(x)??!x.closest("details:not([open])")));
+  const focusedOptions=options.filter(x=>x.closest("[data-warehouse-zone-menu]"));
+  const element=focusedOptions.length===1 ? focusedOptions[0] : options.length===1 ? options[0] : undefined;
   if(element){
    marker.current=element;
    element.setAttribute("data-kq-building-target","");
@@ -72,6 +78,8 @@ export function KqBuildingTutorial({lesson,room=false,reopenHost,onNavigate,star
    element.scrollIntoView({block:"center",behavior:"instant"});
    element.focus({preventScroll:true});
    setMessage("L’élément à utiliser est entouré.");
+  }else if(options.length>1){
+   setMessage("Sélectionne d’abord l’objet ou la zone qui t’intéresse.");
   }else if(active.href){
    const url=new URL(active.href,location.href);
    if(url.search!==location.search)onNavigate(active.href);

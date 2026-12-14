@@ -40,7 +40,7 @@ export function KqBuddieCarousel({ buddies, artwork, selectedCode, rotation, onS
     : rotationLoading ? "Vérification des Buddies disponibles…"
     : inspectedRotation ? `Joue encore ${inspectedRotation} autre${inspectedRotation > 1 ? "s" : ""} Buddie${inspectedRotation > 1 ? "s" : ""} avant de le choisir.` : undefined;
   const availableCount = buddies.filter(buddie => !unavailableReasons?.[buddie.code] && !rotationLoading && (!rotation || getKqBuddieRotationRemaining(buddie.code, rotation.recentBuddieCodes) === 0)).length;
-  return <><KqCardCarousel id={headingId} title={title} label="Tes cartes Buddies" count={buddies.length} tourStep="culture"
+  return <><KqCardCarousel id={headingId} title={title} label="Tes cartes Buddies" count={buddies.length} tourStep="culture" coachTarget={!disabled && !selectedCode && availableCount>0 ? "prepare-choice" : undefined}
     intro={rotationEnabled && compactRotation ? <p role="status">{rotationLoading ? "Vérification des Buddies disponibles…" : `${availableCount} Buddie${availableCount > 1 ? "s" : ""} disponible${availableCount > 1 ? "s" : ""} · rotation de ${KQ_BUDDIE_ROTATION_REQUIRED} variétés.`}</p> : rotationEnabled ? <div className={styles.rotationRule}>
       <strong>Fais tourner tes Buddies</strong>
       <p>Après avoir lancé une culture avec un Buddie, utilise {KQ_BUDDIE_ROTATION_REQUIRED} autres Buddies différents avant de le rejouer. La règle vaut pour toutes les raretés, même si tu possèdes plusieurs copies.</p>
@@ -79,7 +79,7 @@ export function KqBuddieCarousel({ buddies, artwork, selectedCode, rotation, onS
           <KqBuddieCultivationStats code={buddie.code} context={cultivationContext} />
           {locked ? <p id={availabilityId} className={styles.rotationStatus}><LockKeyhole size={14} aria-hidden="true" />{availabilityLabel}</p> : null}
         </div>
-        <button type="button" data-buddie-select={buddie.code} data-sylvain-target={!selected ? "prepare-choice" : undefined} disabled={locked} aria-label={`${locked ? "Indisponible" : selected ? "Sélectionné" : "Choisir"} : ${buddie.name}`} aria-describedby={locked ? availabilityId : undefined} aria-pressed={selected} onClick={() => { if (!locked) onSelect(buddie.code); }}>{locked ? disabled || reason ? "Indisponible" : "Buddie en rotation" : selected ? "Sélectionné" : "Choisir ce Buddie"}</button>
+        <button type="button" data-buddie-select={buddie.code} disabled={locked} aria-label={`${locked ? "Indisponible" : selected ? "Sélectionné" : "Choisir"} : ${buddie.name}`} aria-describedby={locked ? availabilityId : undefined} aria-pressed={selected} onClick={() => { if (!locked) onSelect(buddie.code); }}>{locked ? disabled || reason ? "Indisponible" : "Buddie en rotation" : selected ? "Sélectionné" : "Choisir ce Buddie"}</button>
       </article>;
     })}
   </KqCardCarousel>

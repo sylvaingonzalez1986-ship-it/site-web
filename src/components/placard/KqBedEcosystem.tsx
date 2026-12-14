@@ -239,7 +239,7 @@ export function KqBedEcosystem(props:BedProps){
  const selectedCell=cell===null?null:chosen.spatial.cells[cell];
  const observedDate=chosen.observedAt>0 ? new Intl.DateTimeFormat("fr-FR",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Paris"}).format(chosen.observedAt):null;
  return <>
-  <button ref={trigger} className={css.open} type="button" onClick={open} aria-label="Ouvrir la coupe du bac en plein écran" disabled={disabled} data-bed-ecosystem-open><canvas ref={preview} width={480} height={250} aria-hidden="true"/><span>Ouvrir la coupe</span></button>
+  <button ref={trigger} className={css.open} type="button" onClick={open} aria-label="Ouvrir la coupe du bac en plein écran" disabled={disabled} data-sylvain-target="living-bed" data-bed-ecosystem-open><canvas ref={preview} width={480} height={250} aria-hidden="true"/><span>Ouvrir la coupe</span></button>
   <dialog ref={dialog} onClose={finish} onCancel={e=>{e.preventDefault();e.stopPropagation();close();}} className={css.dialog} aria-labelledby={titleId} data-bed-ecosystem data-clean={clean||undefined}>
    {active&&<>
     <canvas className={css.canvas} ref={canvas} tabIndex={0} role="img" aria-label="Coupe animée du bac. Les flèches déplacent la vue après un zoom ; plus et moins règlent le zoom."

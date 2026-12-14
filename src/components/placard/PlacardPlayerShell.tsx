@@ -100,7 +100,7 @@ const BuildingRoom = dynamic(() => import("./world/BuildingRoom"), { loading: Pl
 
 type PlacardView = "harvests" | "hub" | "shop" | "school" | "game" | "arena" | "market" | "social" | "treasury" | "staff" | "missions" | "workshop";
 type CardSection = "botte" | "buddies";
-type PlacardNavigationOptions = { employeeId?: string; equipmentCode?: string; catalog?: boolean; shopSection?: CardSection; cardsTab?: "packs" | "collection"; buddyCode?: string; schoolModule?: string; schoolSection?: SchoolSection; schoolPassage?: string; from?: PlacardView; fromMarketSection?: KqMarketSection; fromSection?: KqMarketSection | "storage" | "processing" | "accounting" | "active"; fromFlowerId?: string; fromLotId?: string; fromListingId?: string; fromBusinessView?: KqOnlineBusinessTab; fromGame?: "missions"; bankDesk?: KqBankDesk; staffSection?: "accounting"; marketSection?: KqMarketSection; computerReturn?: "sales" | "dashboard"; businessView?: KqOnlineBusinessTab; warehouseSection?: "storage" | "processing" | "irrigation" | "drying" | "equipment"; configureStorage?: boolean; harvestSection?: "storage"; flowerId?: string; lotId?: string; listingId?: string; contactId?: string; tourId?: string; zoneId?: string; runId?: string; campaign?: boolean; chooseVariety?: boolean; focusCare?: boolean };
+type PlacardNavigationOptions = { employeeId?: string; equipmentCode?: string; catalog?: boolean; shopSection?: CardSection; cardsTab?: "packs" | "collection"; buddyCode?: string; schoolModule?: string; schoolSection?: SchoolSection; schoolPassage?: string; from?: PlacardView; fromMarketSection?: KqMarketSection; fromSection?: KqMarketSection | "storage" | "processing" | "accounting" | "active"; fromFlowerId?: string; fromLotId?: string; fromListingId?: string; fromBusinessView?: KqOnlineBusinessTab; fromGame?: "missions"; bankDesk?: KqBankDesk; staffSection?: "accounting"; marketSection?: KqMarketSection; computerReturn?: "sales" | "dashboard"; businessView?: KqOnlineBusinessTab; warehouseSection?: "storage" | "processing" | "irrigation" | "drying" | "equipment"; configureStorage?: boolean; capacityForDryingLot?: string; harvestSection?: "storage"; flowerId?: string; lotId?: string; listingId?: string; contactId?: string; tourId?: string; zoneId?: string; runId?: string; campaign?: boolean; chooseVariety?: boolean; focusCare?: boolean };
 const LOCATION_EVENT = "kq:placard-location";
 
 function isPlacardView(value: string | null): value is PlacardView {
@@ -172,7 +172,6 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const { seenAt, markSeen } = useKqTourReturnSeen(draftOwnerId);
   const tourReturn = useMemo(() => tourSnapshot ? getKqTourReturn(tourSnapshot) : null, [tourSnapshot]);
   const [guideShown, setGuideShown] = useState<boolean | null>(null);
-  const [guidedLocation, setGuidedLocation] = useState<string | null>(null);
   const [headingHelp, setHeadingHelp] = useState<HTMLSpanElement | null>(null);
   const [roomGuideTools, setRoomGuideTools] = useState<HTMLSpanElement | null>(null);
   const location = useSyncExternalStore(subscribePlacardLocation, getPlacardLocation, () => "");
@@ -192,7 +191,6 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const [allowShopWelcome, setAllowShopWelcome] = useState(false);
   const updateGuideActive = useCallback((active: boolean, started: boolean, _completed: boolean, shown: boolean) => {
     setGuideShown(shown);
-    if (shown) setGuidedLocation(activityLocation);
     setAllowShopWelcome(!active && !started);
     if (!active && new URLSearchParams(window.location.search).has("guide")) {
       const url = new URL(window.location.href);
@@ -200,7 +198,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
       window.dispatchEvent(new Event(LOCATION_EVENT));
     }
-  }, [activityLocation]);
+  }, []);
   const requestedView = !isTutorial && params.get("view") === "workshop" && params.get("culture") === "1" ? "game" : params.get("view");
   const roomId = params.get("room");
   const room = requestedView === "hub" && isIsometricBuilding(roomId) ? roomId : null;
@@ -303,7 +301,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     if (nextView === "shop" && options.catalog) nextView = "workshop";
     const url = new URL(window.location.href);
     if (nextView !== url.searchParams.get("view")) url.searchParams.delete("fromRoom");
-    for (const key of ["view", "culture", "support", "supportReturn", "catalog", "configure", "equipment", "from", "fromSection", "fromFlower", "fromLot", "fromListing", "fromBusiness", "fromGame", "pole", "staff", "workshop", "employee", "section", "business", "computerReturn", "flower", "lot", "listing", "contact", "tour", "zone", "run", "campaign", "focus", "tab", "buddy", "module", "schoolModule", "schoolSection", "passage", "schoolPassage"]) url.searchParams.delete(key);
+    for (const key of ["view", "culture", "support", "supportReturn", "catalog", "configure", "equipment", "from", "fromSection", "fromFlower", "fromLot", "fromListing", "fromBusiness", "fromGame", "pole", "staff", "workshop", "employee", "section", "business", "computerReturn", "flower", "capacityFor", "lot", "listing", "contact", "tour", "zone", "run", "campaign", "focus", "tab", "buddy", "module", "schoolModule", "schoolSection", "passage", "schoolPassage"]) url.searchParams.delete(key);
     url.searchParams.delete("room");
     if (nextView !== "hub") url.searchParams.set("view", nextView);
     if (nextView === "treasury") {
@@ -317,6 +315,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     if (nextView === "workshop" && options.warehouseSection) url.searchParams.set("section", options.warehouseSection);
     if (nextView === "workshop" && options.employeeId) { url.searchParams.set("employee", options.employeeId); url.searchParams.set("workshop", "trim"); }
     if (nextView === "workshop" && options.warehouseSection === "storage" && options.configureStorage) url.searchParams.set("configure", "storage");
+    if (nextView === "workshop" && options.warehouseSection === "storage" && options.capacityForDryingLot) url.searchParams.set("capacityFor", options.capacityForDryingLot);
     if (nextView === "shop" && options.shopSection === "buddies") url.searchParams.set("section", "buddies");
     if (nextView === "shop" && options.cardsTab === "collection") url.searchParams.set("tab", "collection");
     if (options.buddyCode && (nextView === "shop" || nextView === "school")) url.searchParams.set("buddy", options.buddyCode);
@@ -568,7 +567,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       ...(destination.flowerId ? { flowerId: destination.flowerId } : {}),
       ...(destination.view === "market" ? { marketSection: sourceSection(destination.section ?? null) as KqMarketSection | undefined } : {}),
       ...(destination.view === "harvests" ? { harvestSection: "storage" as const } : {}),
-      ...(destination.view === "workshop" && destination.section === "processing" ? { warehouseSection: "processing" as const } : {}),
+      ...(destination.view === "workshop" && (destination.section === "processing" || destination.section === "drying" || destination.section === "storage") ? { warehouseSection: destination.section } : {}),
       ...(destination.view === "treasury" && isKqBankDesk(destination.section) ? { bankDesk: destination.section } : {}),
       ...(destination.view === "staff" && destination.section === "accounting" ? { staffSection: "accounting" as const } : {}),
     });
@@ -658,7 +657,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const content = <>
       {navigationFeedback}
       <div ref={panelRef} className={`${styles.content} ${styles.worldPanel}`} id="placard-content" hidden={!panelOpen} data-village-activity-panel={panelOpen || undefined} data-producer-support-panel={supportOpen || undefined} data-warehouse-activity-panel={warehouseView && !room && !supportOpen || undefined}>
-        {buildingLesson && guideShown === false && panelOpen && <KqBuildingTutorial key={`building-guide:${buildingLesson}`} lesson={buildingLesson} startCollapsed={guidedLocation === activityLocation} room={!!room} reopenHost={room ? null : warehouseView ? roomGuideTools : headingHelp} onNavigate={openWorldHref} />}
+        {buildingLesson && guideShown === false && panelOpen && <KqBuildingTutorial key={`building-guide:${buildingLesson}`} lesson={buildingLesson} ownerId={draftOwnerId} startCollapsed room={!!room} reopenHost={room ? null : warehouseView ? roomGuideTools : headingHelp} onNavigate={openWorldHref} />}
         {supportOpen ? <>
           <header className={styles.sectionHeader}>
             <button type="button" onClick={closeWorldActivity}><KqCut kind="back" />Retour au Quartier</button>
@@ -713,9 +712,9 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
         ) : warehouseView ? (
           <KqWarehouseEntry key={`${unifiedCulture ? [requestedRunId, requestedCampaign, cultureSection, params.get("focus")].join(":") : "plan"}:${warehouseSection}:${requestedWorkshopTab}:${requestedEmployeeId ?? ""}:${requestedZoneId ?? ""}:${requestedFlowerId ?? ""}:${autoOpenEquipmentCatalog}:${autoOpenStorageEquipment}:${requestedEquipmentCode ?? ""}`} embedded workspaceNavigation roomEquipmentTrial={!isTutorial && (roomEquipmentAdmin || (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_KQ_ROOM_EQUIPMENT_PREVIEW === "1"))} draftOwnerId={draftOwnerId} initialCareOverview={fromCultureDirectory} initialCultureOpen={unifiedCulture && (!!requestedZoneId || !!requestedRunId || requestedCampaign || chooseVariety || cultureSection === "prepare")}
             initialCultureRunId={unifiedCulture ? requestedRunId : undefined} onCloseCulture={() => openView("workshop", { from: contextualReturn === "workshop" ? undefined : contextualReturn ?? undefined })}
-            renderZoneCulture={isTutorial ? undefined : renderWarehouseCulture} initialZoneId={requestedZoneId} initialFlowerId={requestedFlowerId} initialShopOpen={autoOpenEquipmentCatalog} initialStorageEquipmentOpen={autoOpenStorageEquipment} initialEquipmentCode={requestedEquipmentCode} initialSection={warehouseSection} initialWorkshopTab={requestedWorkshopTab} initialEmployeeId={requestedEmployeeId} onClose={returnToParent} onOpenShop={openEquipmentCatalog} onOpenCulture={openWarehouseCulture}
+            renderZoneCulture={isTutorial ? undefined : renderWarehouseCulture} initialZoneId={requestedZoneId} initialFlowerId={requestedFlowerId} capacityForDryingLot={params.get("capacityFor") ?? undefined} initialShopOpen={autoOpenEquipmentCatalog} initialStorageEquipmentOpen={autoOpenStorageEquipment} initialEquipmentCode={requestedEquipmentCode} initialSection={warehouseSection} initialWorkshopTab={requestedWorkshopTab} initialEmployeeId={requestedEmployeeId} onClose={returnToParent} onOpenShop={openEquipmentCatalog} onOpenCulture={openWarehouseCulture}
             onReturnToVillage={closeWorldActivity}
-            onOpenPostHarvest={(kind, flowerId, equipmentCode) => openView("workshop", { warehouseSection: kind, flowerId, equipmentCode, catalog: equipmentCode ? true : undefined })}
+            onOpenPostHarvest={(kind, flowerId, equipmentCode, capacityForDryingLot) => openView("workshop", { warehouseSection: kind, flowerId, equipmentCode, capacityForDryingLot, catalog: equipmentCode ? true : undefined })}
             onGuideTools={setRoomGuideTools}
             onOpenWarehouse={() => openView("workshop", { warehouseSection: "equipment" })}
             contextNavigation={fromRoom ? <a href={buildingRoomHref(fromRoom)} aria-label={isPostHarvestRoom(fromRoom) ? `Retour · ${POST_HARVEST_ROOMS[fromRoom]}` : "Entrer dans le bâtiment"}>{isPostHarvestRoom(fromRoom) ? "Retour à la salle" : "Entrer"}</a>

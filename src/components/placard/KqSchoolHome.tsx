@@ -21,7 +21,7 @@ export function KqSchoolHome({ onChoose }: {
   return <nav className={styles.home} aria-label="Les espaces de QuizzShow" data-school-home>
     <div className={styles.signs}>
       {schoolDestinations.map(({ id, action, detail }) =>
-        <button key={id} type="button" className={styles.sign} onClick={() => onChoose(id)} data-school-destination={id}
+        <button key={id} type="button" className={styles.sign} onClick={() => onChoose(id)} data-school-destination={id} data-sylvain-target={id==="ranking"?"school-ranking":id==="learn"?"encyclopedia":id==="tournament"?"quiz":undefined}
           onFocus={() => setFocus(id)} onBlur={() => setFocus(null)} onPointerEnter={() => setFocus(id)}
           onPointerLeave={event => { if (!event.currentTarget.matches(":focus-visible")) setFocus(null); }}>
           <KqEstranSeal size={32} mark={id === "learn" ? "book" : id === "ranking" ? "ranking" : "bell"} />

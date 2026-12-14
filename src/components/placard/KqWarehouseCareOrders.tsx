@@ -732,7 +732,7 @@ export function KqWarehouseCareOrders({
       </button>}
       {workspaceMode !== "cultures" ? <nav className={styles.hubTools} aria-label="Outils du pilotage">
         <button type="button" data-care-hub-tool="plan" aria-expanded={tool === "plan"} onClick={event => openTool("plan", event.currentTarget)}>Plan des soins</button>
-        <button type="button" data-care-hub-tool="stock" aria-expanded={tool === "stock"} onClick={event => openTool("stock", event.currentTarget)}>Intrants</button>
+        <button type="button" data-care-hub-tool="stock" data-sylvain-target="inputs" aria-expanded={tool === "stock"} onClick={event => openTool("stock", event.currentTarget)}>Intrants</button>
         <button type="button" data-care-hub-tool="follow" aria-expanded={tool === "follow"} onClick={event => openTool("follow", event.currentTarget)}>Suivi</button>
       </nav> : (runningCycles.length > 0 || followedMissions.length > 0 || scheduledPasses.length > 0 || !!lastFollowResult) &&
         <button type="button" data-care-hub-tool="follow" aria-expanded={tool === "follow"} onClick={event => openTool("follow", event.currentTarget)}>Historique des soins</button>}
@@ -884,7 +884,7 @@ export function KqWarehouseCareOrders({
                 data-irrigation-manual disabled={locked} onClick={() => openManual("water")}>
                 <Droplet size={18} aria-hidden="true" /><strong>Arroser à la main</strong><ChevronRight className={styles.rowChevron} size={18} aria-hidden="true" /></button>
             </div>}
-            {onInspectCrop && crop ? <button type="button" className={`${styles.actionRow} ${styles.quietRow}`} data-plan-inspect-crop data-alert={!!observationCount || undefined}
+            {onInspectCrop && crop ? <button type="button" className={`${styles.actionRow} ${styles.quietRow}`} data-plan-inspect-crop={zone.id} data-sylvain-target="care" data-alert={!!observationCount || undefined}
               disabled={locked} onClick={() => onInspectCrop(zone.id)}>
               <Bug size={18} aria-hidden="true" /><span><strong>Santé</strong>{!!observationCount && <small>{observationCount} signe{observationCount > 1 ? "s" : ""} à examiner</small>}</span>
               <ChevronRight className={styles.rowChevron} size={18} aria-hidden="true" />
@@ -901,7 +901,7 @@ export function KqWarehouseCareOrders({
               const isOpen = event.currentTarget.open;
               setExpandedIntrantsZone(current => isOpen ? zone.id : current === zone.id ? null : current);
             }}>
-            <summary className={`${styles.actionRow} ${styles.quietRow}`}>
+            <summary data-sylvain-target={!locked?"inputs":undefined} className={`${styles.actionRow} ${styles.quietRow}`}>
               <FlaskConical size={18} aria-hidden="true"/><strong>Choisir un intrant</strong>
               <ChevronRight className={styles.rowChevron} size={18} aria-hidden="true"/>
             </summary>
@@ -972,7 +972,7 @@ export function KqWarehouseCareOrders({
           </details>}
           </>}
           <details className={compact ? `${styles.help} ${styles.bedEquipment}` : styles.help} data-irrigation-zone-settings data-zone-installed={compact || undefined}>
-            <summary>{compact ? "Matériel et réglages du bac" : "Réglages et raccordement"}</summary>
+            <summary data-sylvain-target={!locked?"irrigation":undefined}>{compact ? "Matériel et réglages du bac" : "Réglages et raccordement"}</summary>
             {compact && <KqZoneInstalledEquipment state={plan} zoneId={zone.id} network={network} compact />}
             <button type="button" data-irrigation-equip disabled={locked} onClick={selectForNetwork}><Cable size={17} aria-hidden="true" /> {connected ? "Voir le raccordement" : stations.length ? "Raccorder la culture" : "Installer une centrale"}</button>
             {need?.status === "excess" && <p>Attends que la réserve redescende et vérifie le drainage.</p>}

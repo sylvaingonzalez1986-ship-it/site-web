@@ -223,7 +223,7 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
           <KqDryerAirPlan kind="storage" state={state} installedState={installedState} disabled={disabled}
             onMove={onMoveDryerObject} confirmation={dryerMoveConfirmation} storage={storage} onOpenStorageLot={onOpenStorageLot} storagePlanView={storagePlanView} locateStorageCell={locateStorageCell} />
         </div>
-        <section className={styles.dryerConsole} aria-label="Capacité et climat du stockage" data-storage-console>
+        <section className={styles.dryerConsole} aria-label="Capacité et climat du stockage" data-storage-console data-sylvain-target="storage-overview" tabIndex={-1}>
           <dl className={styles.dryerStats}>
             <div><dt>Place libre pour les lots</dt><dd>{typeof storageFreeUnits === "number" ? mass(storageFreeUnits / 10) : "À vérifier"}</dd></div>
             <div><dt>Sol libre</dt><dd>{number(columns * rows - area)} m²</dd></div>

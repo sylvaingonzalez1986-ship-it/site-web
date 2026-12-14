@@ -1,4 +1,4 @@
-import type { SylvainObservations } from "./kanab-quest-sylvain-guide";
+import type { SylvainLessonId, SylvainObservations } from "./kanab-quest-sylvain-guide";
 
 function isObservable(node: Element): boolean {
   for (let element: Element | null = node; element; element = element.parentElement) {
@@ -13,33 +13,46 @@ function isObservable(node: Element): boolean {
   return true;
 }
 
-const discoveries: { id: string; context: string; evidence?: string }[] = [
-  { id: "coverage", context: "[data-coverage-details]:not([data-coverage-details=zone])", evidence: "[data-sylvain-warehouse-room]:not([data-sylvain-warehouse-draft]) [data-coverage-details]:not([data-coverage-details=zone])" },
+// A loaded panel makes a tip relevant; it does not prove that the player used it.
+// Prefer a disclosure, a read-only detail, or an official receipt over a purchase.
+const discoveries: { id: SylvainLessonId; context: string; evidence?: string }[] = [
+  { id: "livingBed", context: "button[data-bed-ecosystem-open]:enabled", evidence: "dialog[data-bed-ecosystem][open]" },
+  { id: "mulch", context: "[data-mulch-nutrients] > summary", evidence: "[data-mulch-nutrients][open]" },
+  { id: "coverage", context: "[data-coverage-details]:not([data-coverage-details=zone])", evidence: "[data-coverage-details] details[open]" },
   { id: "cleaning", context: "[data-warehouse-clean-step]:enabled, [data-sylvain-cleaning-pending]", evidence: "[data-sylvain-seen~=cleaning]" },
-  { id: "irrigation", context: "[data-sylvain-irrigation-unprogrammed=true]", evidence: "[data-sylvain-seen~=irrigation]" },
-  { id: "inputs", context: "[data-warehouse-inputs] [data-warehouse-input]", evidence: "[data-sylvain-seen~=inputs]" },
-  { id: "care", context: "[data-sylvain-run] [data-culture-care]:is([data-expanded=true],[data-critical=true])", evidence: "[data-sylvain-run][data-sylvain-care-confirmed=true]" },
-  { id: "zones", context: "[data-coverage-details=zone], [data-warehouse-zone-menu]" },
-  { id: "staff", context: "[data-staff-desk][data-guide-staff-ready=true]", evidence: "[data-sylvain-seen~=staff]" },
-  { id: "air", context: "[data-warehouse-air-panel]", evidence: "[data-sylvain-seen~=air]" },
-  { id: "camera", context: "[data-sylvain-installed-cameras]:not([data-sylvain-installed-cameras='0'])", evidence: "[data-sylvain-seen~=camera]" },
+  { id: "irrigation", context: "[data-irrigation-zone-settings] > summary, [data-irrigation-open-station][data-sylvain-target~=irrigation]:enabled[aria-expanded=false]",
+    evidence: "[data-irrigation-zone-settings][open], [data-irrigation-section=network] [data-irrigation-link-status]" },
+  { id: "inputs", context: "[data-care-hub-tool=stock]:enabled, [data-zone-intrants] > summary, [data-zone-restock] > summary",
+    evidence: "[data-irrigation-tools] [data-care-shelf], [data-zone-intrants][open] [data-care-zone-product], [data-zone-restock][open] [data-supply-stock]" },
+  { id: "care", context: "[data-plan-inspect-crop]:enabled[data-alert=true], [data-sylvain-run] [data-culture-care][data-critical=true], [data-sylvain-run] [data-care-alert][data-alert=true], [data-incident-signs] summary[data-sylvain-target~=care-signs], [data-incident-pending]",
+    evidence: "[data-incident-signs][open] li, [data-incident-observation][data-incident-inspected=true], details[data-care-field-guide][open], [data-sylvain-run][data-sylvain-care-confirmed=true]" },
+  { id: "zones", context: "[data-coverage-details=zone], [data-warehouse-zone-menu]", evidence: "[data-warehouse-zone-menu] [data-zone-section=equipment][aria-pressed=true]" },
+  { id: "staff", context: "[data-staff-desk][data-guide-staff-ready=true]", evidence: "[data-sylvain-seen~=staff], [data-staff-weekly-planner]" },
+  { id: "air", context: "[data-warehouse-air-panel]", evidence: "[data-air-coverage-toggle][aria-pressed=true], [data-air-machine-detail], [data-coverage-details=air]" },
+  { id: "camera", context: "[data-sylvain-installed-cameras]:not([data-sylvain-installed-cameras='0'])", evidence: "[data-sylvain-seen~=camera] button[aria-pressed=true]" },
   { id: "alarm", context: "[data-sylvain-alarm=owned]", evidence: "[data-sylvain-seen~=alarm]" },
   { id: "subscription", context: "[data-sylvain-monitoring=suspended][data-sylvain-period-paid=true]", evidence: "[data-sylvain-seen~=subscription]" },
-  { id: "harvest", context: "[data-guide-harvest-confirmed], [data-sylvain-seen~=harvest]", evidence: "[data-guide-harvest-confirmed=true], [data-sylvain-seen~=harvest]" },
-  { id: "drying", context: "[data-sylvain-warehouse-room=drying] [data-post-harvest=drying]", evidence: "[data-sylvain-warehouse-room=drying][data-sylvain-warehouse-mode=pilotage] [data-post-harvest=drying]" },
-  { id: "storage", context: "[data-sylvain-seen~=storage] [data-conservation-lot]", evidence: "[data-sylvain-seen~=storage] :is([data-conservation-lot] time[datetime], [data-guide-curing-ready=true])" },
-  { id: "trim", context: "[data-guide-trim-ready=true] [data-guide-trim-state=required], [data-open-trim]", evidence: "[data-guide-trim-ready=true] :is([data-guide-trim-state=queued],[data-guide-trim-state=running],[data-guide-trim-state=complete])" },
-  { id: "processing", context: "[data-warehouse-extracts][data-commerce-lot], [data-workshop-machine-dialog]", evidence: "[data-tutorial-observation=processing], [data-sylvain-seen~=processing]" },
-  { id: "encyclopedia", context: "[data-cannabis-reference]", evidence: "[data-cannabis-article]" },
-  { id: "quiz", context: "[data-school-quiz], [data-school-challenge], [data-school-tournament]", evidence: "[data-school-tournament][data-tutorial-ready=true] [data-tournament-event], [data-quiz-feedback], [data-school-quiz-result], [data-challenge-feedback], [data-guide-school-answered=true]" },
-  { id: "quarter", context: "[data-village-season][data-village-phase]", evidence: "[data-village-season][data-village-phase]" },
-  { id:"individualJury", context:"[data-open-individual-jury]:enabled, [data-individual-jury-receipt]", evidence:"[data-individual-jury-receipt]" },
-  { id: "commerce", context: "[data-commerce-lot]:not([data-warehouse-extracts])", evidence: "[data-sylvain-seen~=commerce]" },
-  { id:"returnBed", context:"[data-commerce-sale-receipt] [data-commerce-return-bed]", evidence:"[data-bed-repeat-sowing=true]" },
-  { id: "missions", context: "[data-sylvain-seen~=missions]", evidence: "[data-sylvain-seen~=missions] [data-mission-track]" },
-  { id: "cards", context: "[data-sylvain-seen~=cards], [data-buddie-collection-detail]", evidence: "[data-buddie-collection-detail], [data-sylvain-seen~=cards]" },
-  { id: "bank", context: "[data-bank-offer], [data-bank-active-loan]", evidence: "[data-sylvain-seen~=bank]" },
-  { id: "networks", context: "[data-sylvain-seen~=networks]", evidence: "[data-sylvain-seen~=networks]" },
+  { id: "harvest", context: "[data-guide-harvest-confirmed=true], [data-sylvain-seen~=harvest]", evidence: "[data-guide-harvest-confirmed=true]" },
+  { id: "transfer", context: "[data-drying-transfer-row], [data-drying-transfer-check], [data-drying-transfer-confirmed]",
+    evidence: "[data-conservation-lot][data-selected=true] [data-kq-storage-transfer-history]" },
+  { id: "drying", context: "[data-drying-register], [data-post-harvest=drying]:not([data-postharvest-view=shop])", evidence: "[data-dryer-climate-details][open], [data-dryer-equipment-details][open]" },
+  { id: "storage", context: "[data-conservation-lot] [data-lot-details], [data-storage-summary-details], [data-storage-console]" },
+  { id: "trim", context: "[data-guide-trim-ready=true] [data-guide-trim-state=required], [data-open-trim]:enabled", evidence: "[data-guide-trim-ready=true] :is([data-guide-trim-state=queued],[data-guide-trim-state=running],[data-guide-trim-state=complete])" },
+  { id: "processing", context: "[data-warehouse-extracts][data-commerce-lot], [data-workshop-scene] [data-workshop-machine-state]", evidence: "dialog[data-workshop-machine-dialog][open]" },
+  { id: "encyclopedia", context: "[data-cannabis-reference] [data-reference-entry], [data-school-destination=learn]:enabled", evidence: "[data-cannabis-article]" },
+  { id: "quiz", context: "[data-school-destination=tournament]:enabled, [data-school-tournament][data-tutorial-ready=true] [data-tournament-lobby]",
+    evidence: "[data-school-tournament][data-tutorial-ready=true] [data-tournament-event], [data-quiz-feedback], [data-school-quiz-result], [data-challenge-feedback], [data-guide-school-answered=true]" },
+  { id: "quarter", context: "[data-village-season][data-village-phase]", evidence: "[data-village-prototype][data-village-building-open=true]" },
+  { id: "individualJury", context: "[data-open-individual-jury]:enabled, [data-individual-jury-receipt]", evidence: "[data-individual-jury-receipt]" },
+  { id: "duels", context: "[data-battle-statistics] > summary", evidence: "[data-battle-statistics][open]" },
+  { id: "ranking", context: "[data-school-destination=ranking]:enabled", evidence: "[data-school-rankings][data-tutorial-observation=school-ranking]" },
+  { id: "commerce", context: "[data-commerce-lot]:not([data-warehouse-extracts])", evidence: "[data-commerce-preparation] [data-preparation-details][open], [data-sale-conditions][open], [data-guide-sale-confirmed=true]" },
+  { id: "returnBed", context: "[data-commerce-sale-receipt] [data-commerce-return-bed]", evidence: "[data-bed-repeat-sowing=true]" },
+  { id: "missions", context: "[data-sylvain-seen~=missions] [data-mission-track]", evidence: "[data-mission-overview][open], [data-mission-receipt][data-receipt-fresh=true]" },
+  { id: "cards", context: "[data-sylvain-seen~=cards] button[data-card-code]:enabled", evidence: "dialog[data-tutorial-card-detail][open]" },
+  { id: "bank", context: "[data-sylvain-seen~=bank] [data-bank-schedule-details]", evidence: "[data-sylvain-seen~=bank] [data-bank-schedule-details][open]" },
+  { id: "networks", context: "[data-sylvain-seen~=networks] [data-social-view=sponsors]:enabled",
+    evidence: "[data-sylvain-seen~=networks] [data-social-view=sponsors][aria-pressed=true], [data-sylvain-seen~=networks] [data-social-journal][open]" },
 ];
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -88,7 +101,13 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
   if (warehouse?.getAttribute("data-sylvain-warehouse-mode") === "pilotage") achieved.push("warehouse");
   if (officialRun || installedZones > 0) achieved.push("install");
   if (officialRun || find("[data-sylvain-preparation=ready]")) achieved.push("prepare");
-  if (find("[data-launch-supplies] details[open][data-sylvain-supplies-ready=true]")) achieved.push("supplies");
+  // The preparation register and the energy quote arrive independently. A closed
+  // disclosure still exposes the true quote; an earlier register alone never does.
+  const sowing = find("dialog[data-sowing-confirmation][open]");
+  const registerReady = supplies && find("[data-launch-supplies] details[data-sylvain-supplies-ready=true]");
+  const quoteReady = registerReady && (!sowing || (sowing.contains(registerReady)
+    && Array.from(sowing.querySelectorAll("[data-sowing-budget]")).some(isObservable)));
+  if (officialRun || quoteReady) achieved.push("supplies");
   if (officialRun) achieved.push("launch");
   if (find('[data-warehouse-production][data-sylvain-run], [data-sylvain-run] [data-culture-work-status][data-work-source], [data-sylvain-run] [data-first-sown-next][data-sylvain-target="next"]')) achieved.push("next");
   if (installedZones > 1) achieved.push("zones");
@@ -125,8 +144,10 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
     const reason = find("[data-culture-preparation] p[role=status]")?.textContent?.trim();
     if (reason) hints.prepare = reason;
   }
-  if (supplies && !controls("supplies")) {
-    hints.supplies = supplies.querySelector('[role="alert"]')?.textContent?.trim() || "Attends la vérification des doses avant le semis.";
+  if (supplies && !officialRun && !quoteReady) {
+    const notice = supplies.querySelector('[role="alert"], [role="status"]')?.textContent?.trim()
+      || sowing?.querySelector('[data-sowing-charges] + [role="status"]')?.textContent?.trim();
+    hints.supplies = notice || "Vérification du devis en cours. Rien n’est débité.";
   }
   const launchReason = find("[data-sylvain-launch-reason]")?.textContent?.trim();
   if (launchReason) hints.launch = launchReason;
@@ -134,13 +155,48 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
   if (cleaningPending === "vacuum" || cleaningPending === "mop") {
     hints.cleaning = `${cleaningPending === "vacuum" ? "L’aspiration" : "Le lavage"} est en cours. Tu peux quitter l’entrepôt et revenir à l’échéance affichée.`;
   } else if (find("[data-sylvain-cleaning-renew=true]")) hints.cleaning = "L’aspiration a expiré. Tu peux relancer un passage avec l’aspirateur que tu possèdes déjà. L’écran indique les heures et l’échéance du passage.";
-  if (find("[data-sylvain-irrigation-unprogrammed=true]")) hints.irrigation = "Aucun mélange n’est en attente pour cette centrale. Consulte tes doses libres avant de préparer un nouveau mélange.";
+  if (find("[data-irrigation-zone-settings]:not([open]) > summary")) hints.irrigation = "Ouvre les réglages du bac pour vérifier son raccordement.";
+  else if (find("[data-irrigation-open-station][data-sylvain-target~=irrigation][aria-expanded=false]:enabled")) hints.irrigation = "Ouvre la centrale pour vérifier les zones desservies.";
+  if (find("[data-zone-intrants]:not([open]) > summary")) hints.inputs = "Ouvre « Choisir un intrant » pour consulter les réserves sans les utiliser.";
+  else if (find("[data-care-hub-tool=stock][aria-expanded=false]")) hints.inputs = "Ouvre « Intrants » pour vérifier les quantités disponibles.";
+  if (find("[data-plan-inspect-crop]:enabled[data-alert=true]")) hints.care = "Examine les signes de cette culture avant de décider si tu interviens.";
+  if (find("[data-incident-signs] summary[data-sylvain-target~=care-signs]")) hints.care = "Ouvre « Voir les signes observés ». Lire les signes n’engage aucun soin.";
+  if (find("[data-care-waiting], [data-incident-pending]")) hints.care = "Un soin est en attente de bilan. Consulte le suivi avant d’en prévoir un autre.";
+  const dryingRow = find("[data-drying-selected][data-drying-balance]")
+    ?? (root.querySelectorAll("[data-drying-transfer-row]").length === 1 ? find("[data-drying-transfer-row]") : undefined);
+  const drying = dryingRow?.getAttribute("data-drying-balance");
+  const transferError = find("[data-drying-register] [role=alert]")?.textContent?.trim();
+  if (find("[data-drying-transfer-check]")) hints.drying = "Le transfert n’est pas encore confirmé. Vérifie le suivi avant de recommencer.";
+  else if (find("[data-drying-transfer-confirmed]")) hints.drying = "Le transfert est confirmé. Ouvre « Voir ce lot au Stockage » pour le retrouver.";
+  else if (transferError) hints.drying = transferError;
+  else if (drying === "blocked") hints.drying = "Il manque de la place : le lot reste entier au Séchoir. Vérifie la capacité avant de réessayer.";
+  else if (drying === "check") hints.drying = "Une quantité ou la place au Stockage reste à vérifier. Attends avant de transférer.";
+  else if (drying === "drying" || find("[data-active-drying-lot=drying], [data-active-drying-lot=preparing]")) hints.drying = "Le lot n’est pas encore sec. Consulte son échéance et reviens au moment indiqué.";
+  else if (drying === "ready") hints.drying = "Le lot est prêt. Compare son poids avec la place libre avant de décider de le transférer.";
+  if (hints.drying) hints.transfer = hints.drying;
+  const storageLot = find("[data-conservation-lot][data-selected=true]")
+    ?? (root.querySelectorAll("[data-conservation-lot]").length === 1 ? find("[data-conservation-lot]") : undefined);
+  const spaceForDryer = find("[data-storage-for-dryer]");
+  const chosenLotDetail = storageLot?.querySelector("[data-lot-details][open]");
+  if (!spaceForDryer && ((chosenLotDetail && isObservable(chosenLotDetail))
+    || (!storageLot && find("[data-storage-summary-details][open], [data-conservation-lot] [data-lot-details][open]")))) achieved.push("storage");
+  if (storageLot?.getAttribute("data-guide-storage-surplus") === "true") hints.storage = "Une partie du lot n’est pas protégée. Ouvre ses détails pour comparer le poids et la place réservée.";
+  else if (storageLot?.getAttribute("data-guide-storage-step") === "curing") hints.storage = "L’affinage continue pendant ton absence. La date de fin est dans les détails du lot.";
+  else if (!storageLot && find("[data-conservation-lot]")) hints.storage = "Choisis le lot qui t’intéresse, puis ouvre ses détails.";
+
+  if (spaceForDryer || (!find("[data-conservation-lot]") && find("[data-storage-console]"))) hints.storage = "Vérifie la capacité libre ici. Un lot qui n’a pas été transféré est toujours au Séchoir.";
+  if (find("[data-commerce-lot]:not([data-warehouse-extracts]) [data-commerce-preparation]")) {
+    hints.commerce = "Ce lot est déjà choisi. Vérifie le poids, les frais et le temps de préparation avant de décider.";
+  }
   if (find("[data-sylvain-installed-cameras='0']")) hints.camera = "Aucune caméra n’est posée. Tu peux consulter son prix et sa portée dans Sécurité.";
   if (find("[data-sylvain-alarm=owned]")) hints.alarm = "L’alarme est en réserve. L’installation à la porte sud est gratuite.";
   if (find("[data-sylvain-monitoring=suspended][data-sylvain-period-paid=true]")) hints.subscription = "La période payée est encore valable. Tu peux reprendre la télésurveillance sans nouveau débit.";
 
   for (const lesson of discoveries) {
-    if (find(lesson.context)) relevant.push(lesson.id);
+    // Never steer a player who has symptoms towards a product or a fitting
+    // before they have examined the signs. An explicit replay stays possible.
+    const competingTip = hints.care && (lesson.id === "inputs" || lesson.id === "irrigation");
+    if (!competingTip && find(lesson.context)) relevant.push(lesson.id);
     if (lesson.evidence && find(lesson.evidence)) achieved.push(lesson.id);
   }
   const personalZoneCount = warehouse?.getAttribute("data-sylvain-eligible-zone-count");

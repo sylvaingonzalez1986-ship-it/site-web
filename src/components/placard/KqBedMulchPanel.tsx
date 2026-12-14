@@ -81,7 +81,7 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
     La durée de protection ne change pas.
    </small>}
    {nutrients&&<details data-mulch-nutrients>
-    <summary>{nutrients.layer?`Paillage décomposé à ${nutrients.layer.decomposedPercent} %`:layer?.code==="jute"?"Toile de jute · aucun apport":"Nutriments du paillage"}</summary>
+    <summary data-sylvain-target="mulch">{nutrients.layer?`Paillage décomposé à ${nutrients.layer.decomposedPercent} %`:layer?.code==="jute"?"Toile de jute · aucun apport":"Nutriments du paillage"}</summary>
     {nutrients.layer&&<><progress max={100} value={nutrients.layer.decomposedPercent} aria-label="Décomposition du paillage"/><p>Ce paillage a rendu : <Nutrients values={nutrients.layer.released}/></p>
      <p>Reste à libérer : <Nutrients values={nutrients.layer.remaining}/></p></>}
     {layer&&layer.code!=="jute"&&!nutrients.layer&&<p>Ancien paillage : le suivi démarre au prochain couvert.</p>}

@@ -162,13 +162,17 @@
 
 .dialogTip {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
   margin: 0 0 8px;
   color: var(--game-ink, #172923);
   font: 500 .875rem/1.45 var(--font-body), sans-serif;
 }
+
+.dialogTip > span { flex: 1 1 10rem; min-width: 0; }
+.dialogActions { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
 
 .libraryBody {
   padding: 12px 16px 16px;
@@ -347,4 +351,24 @@
   }
   .guide:not([data-invitation]) .portrait { display: none; }
   .guide:not([data-invitation]) .closeGuide { position: absolute; inset: 5px 7px auto auto; }
+}
+
+.coachHand {
+  position: fixed;
+  pointer-events: none;
+  z-index: 2147483000;
+  width: 30px;
+  height: 30px;
+  transform: rotate(var(--coach-turn, 0deg));
+  filter: drop-shadow(0 1px 2px #182f22a6);
+}
+.coachHand[hidden] { display: none; }
+.coachHand svg { animation: coachNudge .76s ease-in-out 2 alternate; }
+@keyframes coachNudge { from { translate: 0 3px; } to { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .coachHand svg { animation: none; } }
+
+.guide:not([data-invitation]) .dialogue { grid-template-columns: minmax(0, 1fr); }
+@media (max-height: 460px) {
+  .guide:not([data-invitation]) { gap: 6px; padding-block: 4px; }
+  .guide:not([data-invitation]) .speaker { font-size: .75rem; }
 }

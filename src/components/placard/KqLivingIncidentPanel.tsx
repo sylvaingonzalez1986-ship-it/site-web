@@ -92,9 +92,16 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
     setMessage("");
     setIsolate(null);
     try {
-      await onAct(id, action);
-      setMessage(action === "inspect" ? "Indice ajouté à ton observation." : "Isolement temporaire en place.");
-      requestAnimationFrame(() => document.getElementById(`${titleId}-observation-${id}`)?.focus({ preventScroll: true }));
+      const state = await onAct(id, action);
+      const inspected = action === "inspect" && state.incidentView?.observations.some(entry => entry.id === id && entry.observedDay !== undefined);
+      setMessage(action === "inspect" ? (inspected ? "Indice ajouté à ton observation." : "Indice non confirmé. Réessaie l’examen.") : "Isolement temporaire en place.");
+      requestAnimationFrame(() => {
+        const title = document.getElementById(`${titleId}-observation-${id}`);
+        const details = inspected ? title?.closest("[data-incident-observation]")?.querySelector<HTMLDetailsElement>("[data-incident-signs]") : undefined;
+        if (details) details.open = true;
+        title?.focus({ preventScroll: true });
+        if (inspected) title?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+      });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Actualise le suivi.");
     } finally { lock.current = false; setPending(false); }
@@ -134,7 +141,7 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
     {observations.length === 0 ? <p>Aucun signe inhabituel observé.</p> : <div className={styles.problems}>
       {observations.map(entry => {
         const Trend = trendIcons[entry.trend];
-        return <article key={entry.id} data-incident-observation data-stage={entry.stage}>
+        return <article key={entry.id} data-incident-observation data-stage={entry.stage} data-incident-inspected={entry.observedDay !== undefined || undefined}>
           <div className={styles.incidentTrend}>
             <Trend size={17} aria-hidden="true" />
             <h4 id={`${titleId}-observation-${entry.id}`} tabIndex={-1}>{trend[entry.trend]}</h4>
@@ -143,14 +150,15 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
           {stageSteps[entry.stage] > 0 ? <span className={styles.incidentStageTrack} aria-hidden="true">
             {[1, 2, 3, 4].map(step => <i key={step} data-filled={step <= stageSteps[entry.stage] || undefined} />)}
           </span> : null}
+          {quickActions ? <details className={styles.basicCareDetails} data-incident-signs>
+            <summary data-sylvain-target={entry.stage !== "controlled" && entry.symptoms.length ? "care-signs" : undefined}>Voir les signes observés</summary>
+            <ul>{entry.symptoms.map(text => <li key={text}>{text}</li>)}</ul>
+          </details> : <ul>{entry.symptoms.map(text => <li key={text}>{text}</li>)}</ul>}
           {canAct && renderObservationActions?.({ observation: entry,
             openIsolation: () => { if (!pending && !busy && entry.stage !== "controlled" && entry.isolationUntil === undefined) setIsolate(entry); },
             blocked: pending || busy })}
           {canAct && renderTreatment && entry.id===incidentForGuide?.id && <div id={titleId + "-treatment"}>{renderTreatment(entry,location(entry),pending||busy)}</div>}
-          {quickActions ? <details className={styles.basicCareDetails}>
-            <summary>Voir les signes observés</summary>
-            <ul>{entry.symptoms.map(text => <li key={text}>{text}</li>)}</ul>
-          </details> : <ul>{entry.symptoms.map(text => <li key={text}>{text}</li>)}</ul>}
+
           <div className={styles.incidentLimits}>
             {entry.permanent.yieldLoss || entry.permanent.qualityLoss || entry.permanent.cbdLoss || entry.permanent.terpeneLoss
               ? <span><TriangleAlert size={15} aria-hidden="true" />Une partie du potentiel est définitivement perdue.</span> : null}

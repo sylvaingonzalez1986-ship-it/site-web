@@ -6,14 +6,14 @@ export const SYLVAIN_INVITATION = {
 };
 
 const INITIAL_LESSONS = ["warehouse", "install", "prepare", "supplies", "launch", "next"] as const;
-const CONTEXT_LESSONS = ["coverage", "cleaning", "irrigation", "inputs", "care", "zones", "staff", "air", "camera",
-  "alarm", "subscription", "harvest", "drying", "storage", "trim", "processing", "encyclopedia", "quiz",
-  "individualJury", "commerce", "returnBed", "missions", "cards", "bank", "networks", "quarter"] as const;
+const CONTEXT_LESSONS = ["livingBed", "mulch", "coverage", "cleaning", "irrigation", "inputs", "care", "zones", "staff", "air", "camera",
+  "alarm", "subscription", "harvest", "transfer", "drying", "storage", "trim", "processing", "encyclopedia", "quiz",
+  "individualJury", "duels", "ranking", "commerce", "returnBed", "missions", "cards", "bank", "networks", "quarter"] as const;
 
 export type SylvainLessonId = (typeof INITIAL_LESSONS)[number] | (typeof CONTEXT_LESSONS)[number];
 
 type SylvainDestination = {
-  view: "hub" | "workshop" | "game" | "harvests" | "staff" | "school" | "market" | "missions" | "shop" | "treasury" | "social";
+  view: "hub" | "workshop" | "game" | "harvests" | "staff" | "school" | "market" | "missions" | "shop" | "treasury" | "social" | "arena";
   section?: string;
   href?: string;
 };
@@ -39,7 +39,7 @@ const WORKSHOP = { view: "workshop", section: "processing" } as const;
 const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "target" | "fallback">> = {
   warehouse: {
     title: "Ouvrir l’entrepôt",
-    instruction: "Entre dans l’Entrepôt et ouvre le Pilotage.",
+    instruction: "Ouvre l’Entrepôt pour voir le plan.",
     body: "Depuis le Quartier, ouvre l’Entrepôt. Le Pilotage rassemble le plan, les priorités et les étapes en cours.",
     action: "Repérer le Pilotage", targets: ["warehouse"], destination: WAREHOUSE,
   },
@@ -51,15 +51,15 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   prepare: {
     title: "Choisir une variété",
-    instruction: "Sélectionne ta zone dans Pilotage ou Aménager, puis « Choisir mon Buddie ».",
-    body: "Dans l’entrepôt, sélectionne ta zone dans Pilotage ou Aménager, puis « Choisir mon Buddie ». Tu peux aussi utiliser « Préparer mes cultures ». Si ton album est vide, ouvre le pack de bienvenue offert, puis reviens choisir ta variété.",
-    action: "Ouvrir le choix du Buddie", targets: ["prepare-choice", "prepare-buddie", "prepare-pack-open", "prepare-pack-welcome", "prepare-packs", "prepare-zone", "prepare-open", "install-empty"], destination: WAREHOUSE,
+    instruction: "Prépare le bac, puis ouvre Semis pour choisir une variété.",
+    body: "Dans la fiche du bac, vérifie qu’il est prêt puis ouvre Semis. Choisis une variété disponible. Si ton album est vide, ouvre d’abord le pack de bienvenue offert.",
+    action: "Ouvrir le choix du Buddie", targets: ["prepare-choice", "prepare-buddie", "prepare-pack-open", "prepare-pack-welcome", "prepare-packs", "prepare-bed-confirm", "prepare-bed-fill", "prepare-bed-quote", "prepare-bed-options", "prepare-bed-sow", "prepare-semis", "prepare-zone", "prepare-open", "install-empty"], destination: WAREHOUSE,
   },
   supplies: {
     title: "Vérifier les stocks avant le semis",
     instruction: "Vérifie le devis du semis. Ajouter des doses est facultatif.",
-    body: "Dans le récapitulatif du semis, ouvre « Détails de préparation » pour voir les quantités. Les charges prévues sont à côté du bouton de semis. Tu peux semer sans intrants ; tes soins restent accessibles pendant la culture.",
-    action: "Repérer le récapitulatif", targets: ["supplies", "supplies-open", "prepare-buddie", "prepare-open"], destination: CAMPAIGN,
+    body: "Ouvre le devis du semis et regarde le coût indiqué. Détails de préparation donne les quantités si tu en as besoin. Tu peux semer sans intrants.",
+    action: "Repérer le devis du semis", targets: ["supplies-open", "launch", "prepare-buddie", "prepare-open"], destination: CAMPAIGN,
   },
   launch: {
     title: "Lancer ta première culture",
@@ -72,6 +72,18 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     instruction: "Ouvre le suivi de ta culture pour voir sa prochaine échéance.",
     body: "Suis ta culture et regarde l’étape, son échéance et les tâches proposées. Si une action doit attendre, retrouve sa date dans le cycle ou dans le Pilotage.",
     action: "Repérer la prochaine étape", targets: ["next", "next-open", "warehouse"], destination: WAREHOUSE,
+  },
+  livingBed: {
+    title: "Observer le sol vivant",
+    instruction: "Ouvre la coupe et touche un habitant pour voir sa fiche.",
+    body: "La coupe permet de voir ce qui se passe dans ton bac. Observer ou zoomer ne fait pas passer le temps de jeu.",
+    action: "Repérer la coupe du bac", targets: ["living-bed"], destination: WAREHOUSE,
+  },
+  mulch: {
+    title: "Lire l’état du paillage",
+    instruction: "Ouvre le détail du paillage pour voir ses effets avant de le remplacer.",
+    body: "Les matériaux ne vieillissent pas au même rythme. Compare le coût, le temps et l’état du paillage ; le remplacer n’est pas obligatoire.",
+    action: "Repérer le détail du paillage", targets: ["mulch"], destination: WAREHOUSE,
   },
   coverage: {
     title: "Lire la couverture sur le plan",
@@ -94,9 +106,10 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     action: "Repérer le registre", targets: ["inputs"], destination: WAREHOUSE,
   },
   care: {
-    title: "Choisir un soin en culture",
-    body: "Ouvre le bilan de santé et repère le foyer. Si tu choisis de traiter cette case, vérifie les charges disponibles, applique le soin et consulte le résultat.",
-    action: "Repérer le bilan de santé", targets: ["care", "next"], destination: CAMPAIGN,
+    title: "Examiner les signes",
+    instruction: "Lis les signes de cette culture avant de décider si tu interviens.",
+    body: "Ouvre Santé et lis les signes. Tu peux examiner de plus près ou comparer les pistes sans acheter ni appliquer un soin. Si un soin est déjà appliqué, attends le bilan avant d’en prévoir un autre.",
+    action: "Repérer les signes", targets: ["care-signs", "care"], destination: CAMPAIGN,
   },
   zones: {
     title: "Gérer tes zones",
@@ -134,14 +147,22 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     action: "Repérer le bilan ou les lots", targets: ["harvest", "next"], destination: HARVESTS,
   },
   drying: {
-    title: "Comparer la capacité de séchage",
-    body: "Au Pilotage, compare la capacité de séchage à la récolte estimée. Pour aménager une zone de séchage, choisis une gamme dans Séchage, puis « Tracer cette zone ». Sélectionne une case libre du plan pour 1 m² ou trace un rectangle pour une plus grande surface. Vérifie le devis avant de confirmer. Le bilan de récolte indique la quantité réellement obtenue.",
-    action: "Repérer le séchage", targets: ["drying"], destination: WAREHOUSE,
+    title: "Suivre un lot au Séchoir",
+    instruction: "Regarde où en est le lot et la place disponible au Stockage.",
+    body: "Dans Le Séchoir, suis la fin du séchage puis compare le poids du lot et la place disponible. Si le lot ne tient pas, il reste au Séchoir. Seul un transfert confirmé le fait entrer au Stockage.",
+    action: "Repérer les lots au Séchoir", targets: ["drying-register", "drying"], destination: { view:"workshop", section:"drying" },
+  },
+  transfer: {
+    title: "Suivre le transfert au Stockage",
+    instruction: "Vérifie le poids du lot et la place libre avant de le transférer.",
+    body: "Le lot doit être sec et tenir entier au Stockage. Après confirmation, « Voir ce lot au Stockage » ouvre le lot reçu, pas toute la liste.",
+    action: "Repérer ton lot et son état", targets: ["drying-receipt", "drying-register"], destination: { view:"workshop", section:"drying" },
   },
   storage: {
-    title: "Suivre le stockage et l’affinage",
-    body: "Dans Mes récoltes, consulte le contenant, la capacité libre et la date de fin d’affinage du lot. Pour aménager une zone de stockage, ouvre Stockage dans l’entrepôt, puis « Aménager le stockage et le climat ». Choisis tes contenants, sélectionne « Tracer cette zone » et place-les sur une case libre du plan. Vérifie le devis avant de confirmer. L’affinage se poursuit pendant ton absence.",
-    action: "Repérer les lots et leurs contenants", targets: ["storage"], destination: HARVESTS,
+    title: "Vérifier la place et l’affinage",
+    instruction: "Ouvre Détails du lot pour voir son contenant, la date et la suite.",
+    body: "Dans Le Stockage, ouvre Détails du lot. Vérifie ce qui est protégé et ce qui reste à ranger. L’affinage continue pendant ton absence ; un lot affiné n’est pas forcément vendable si une autre étape reste à faire.",
+    action: "Repérer les détails du lot", targets: ["storage-details", "storage-overview", "storage"], destination: { view:"workshop", section:"storage" },
   },
   trim: {
     title: "Planifier le trim",
@@ -168,10 +189,22 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     body: "Au Stockage, sélectionne Jury individuel une fois le lot rangé, le trim terminé et l’affinage confirmé. Le reçu garde la note du même lot ; il n’utilise pas ta Fleur d’Arène.",
     action: "Repérer le jury du lot", targets: ["individual-jury", "storage"], destination: HARVESTS,
   },
+  duels: {
+    title: "Distinguer entraînement et duel classé",
+    instruction: "Ouvre les statistiques des duels, sans engager de fleur.",
+    body: "Lis les conditions et les conséquences de chaque mode avant de lancer un duel. Consulter ton historique n’engage rien.",
+    action: "Repérer les statistiques des duels", targets: ["duels"], destination: { view: "arena" },
+  },
+  ranking: {
+    title: "Lire le classement de QuizzShow",
+    instruction: "Ouvre Classement et regarde la semaine affichée.",
+    body: "Le classement de QuizzShow est indépendant du classement de la Ligue des lots. Vérifie la période avant de comparer deux scores.",
+    action: "Repérer Classement", targets: ["school-ranking"], destination: { view:"school", section:"ranking" },
+  },
   commerce: {
     title: "Comparer les offres de vente",
     body: "Sélectionne un lot disponible dans Commerce. Compare les quantités, le montant net et le délai de chaque offre avant de confirmer une vente.",
-    action: "Repérer les débouchés", targets: ["commerce"], destination: { view: "market", section: "sales" },
+    action: "Repérer les débouchés", targets: ["commerce-details", "commerce"], destination: { view: "market", section: "sales" },
   },
   returnBed: {
     title: "Revenir au bac après la première vente",
@@ -231,6 +264,7 @@ export type SylvainState = {
 type LessonStatus = "completed" | "skipped" | "available" | "later";
 type SylvainAction =
   | { type: "start" | "pause" | "resume" | "off" | "follow" }
+  | { type: "restore"; achieved: readonly string[] }
   | { type: "skip"; observations?: SylvainObservations }
   | { type: "select"; id: SylvainLessonId; observations: SylvainObservations }
   | { type: "observe"; observations: SylvainObservations };
@@ -300,7 +334,8 @@ export function getSylvainGuide(state: SylvainState, observations: SylvainObserv
     let status: LessonStatus = "later";
     if (state.completed.includes(lesson.id)) status = "completed";
     else if (state.skipped.includes(lesson.id)) status = "skipped";
-    else if (lesson.id === initial || lesson.id === state.selected || relevant.has(lesson.id) || launched) status = "available";
+    else if (lesson.id === initial || lesson.id === state.selected || relevant.has(lesson.id)
+      || (launched && lesson.kind === "initial")) status = "available";
     return { lesson, status };
   });
   const contextual = lessons.find(entry => entry.lesson.kind === "context" && entry.status === "available" && relevant.has(entry.lesson.id))?.lesson.id;
@@ -319,7 +354,7 @@ export function getSylvainGuide(state: SylvainState, observations: SylvainObserv
     recovery: Boolean(recovery),
     hint: current ? observations.hints[current.id] ?? (recovery ? RECOVERY_HINTS[recovery] : null) : null,
     lessons,
-    initialComplete: launched && state.completed.includes("next"),
+    initialComplete: launched && resolved(state, "next"),
   };
 }
 
@@ -335,6 +370,10 @@ export function updateSylvainGuide(state: SylvainState, action: SylvainAction): 
       return state.mode === "off" ? state : { ...state, mode: "off" };
     case "follow":
       return state.mode === "active" && state.selected ? { ...state, selected: null } : state;
+    case "restore": {
+      if (state.mode !== "invited" || !action.achieved.includes("launch")) return state;
+      return { ...state, mode: "off", completed: readLessonIds(action.achieved), skipped: ["next"] };
+    }
     case "select": {
       if (state.mode !== "active" || state.selected === action.id) return state;
       const entry = getSylvainGuide(state, action.observations).lessons.find(({ lesson }) => lesson.id === action.id);

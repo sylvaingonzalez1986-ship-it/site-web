@@ -76,7 +76,8 @@ describe("parcours tycoon de Loïc", () => {
     const autonomous = observe(voluntarilyVisited, "launch", "next");
     const irrigation = observations([], ["irrigation"]);
     expect(getSylvainGuide(autonomous, irrigation).current?.id).toBe("irrigation");
-    expect(status(autonomous, "irrigation")).toBe("available");
+    expect(status(autonomous, "irrigation")).toBe("later");
+    expect(status(autonomous, "irrigation", irrigation)).toBe("available");
     const selected = updateSylvainGuide(autonomous, { type: "select", id: "irrigation", observations: irrigation });
     expect(getSylvainGuide(selected).current?.id).toBe("irrigation");
     expect(observe(selected, "irrigation").selected).toBeNull();

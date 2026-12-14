@@ -20,6 +20,16 @@ function render(snapshot: KqStorageSnapshot, units: number) {
 }
 
 describe("Small lot previews", () => {
+  it("announces the scheduled deadline while a lot is drying without offering a transfer", () => {
+    const readyAt = "2026-12-14T16:30:00Z";
+    const html = renderToStaticMarkup(createElement(KqDryingBalance, {
+      lot: { flowerId: "f", readyAt, varietyName: "Lot", units: 1224 },
+      now: Date.parse(readyAt) - 60_000, freeUnits: 2000, onTransfer: vi.fn(), controlClass: "test",
+    }));
+    expect(html).toContain(`<time dateTime="${readyAt}">`);
+    expect(html).toContain("17:30");
+    expect(html).not.toContain("data-drying-transfer=");
+  });
   it("shows a verified source zone on the actual dryer and staff cards", async () => {
     const snapshot=setup();
     const origin={source:"campaign" as const,zoneId:"ouest",zoneName:"Ouest au semis",areaM2:2};

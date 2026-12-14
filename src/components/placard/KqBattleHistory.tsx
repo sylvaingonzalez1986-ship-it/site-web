@@ -140,7 +140,7 @@ export function KqBattleHistory({ battles, pending, onRequestVerdict, onLoadRece
       <ol className={styles.list} start={offset + 1} key={`${historyKey}:${page}`} aria-label={`Combats ${offset + 1} à ${offset + visible.length}`}>
         {visible.map(battle => <li key={battle.id}><BattleReceipt battle={battle} onOpenLot={onOpenLot} /></li>)}
       </ol>
-      <details className={styles.overview} data-battle-statistics><summary>Bilan des duels chargés</summary>
+      <details className={styles.overview} data-battle-statistics><summary data-sylvain-target="duels">Bilan des duels chargés</summary>
         <KqAllocationBar label="Résultats des combats jugés" emptyLabel="Aucun verdict dans cet historique." items={[
           { label: "Victoires", value: wins, displayValue: String(wins), tone: "teal" },
           { label: "Défaites", value: losses, displayValue: String(losses), tone: "red" },

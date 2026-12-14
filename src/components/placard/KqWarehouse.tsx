@@ -158,8 +158,8 @@ function ZoneDialogAction({ onClick, children, disabled, action, className, leav
   return <button type="button" className={className} disabled={disabled} data-warehouse-zone-action={action} onClick={() => leave ? navigate(onClick) : onClick()}>{children}</button>;
 }
 
-export function KqWarehouse({ embedded = false, workspaceNavigation = false, roomEquipmentTrial = false, roomLife, roomLinks, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, renderZoneHealth, renderZoneCulture, initialCultureOpen = false, initialCultureRunId, onCloseCulture, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onOpenPostHarvest, onClose, onReturnToVillage, contextNavigation, onGuideTools, onOpenWarehouse }: {
-  embedded?: boolean; workspaceNavigation?: boolean; roomEquipmentTrial?: boolean; roomLife?: RoomLifeAdapter; roomLinks?: Partial<Record<KqFarmRoomId, string>>; draftOwnerId?: string; initialSection?: "equipment" | "storage" | "processing" | "irrigation" | "drying"; initialWorkshopTab?: "trim" | "machines"; initialFlowerId?: string; initialEmployeeId?: string; initialEquipmentCode?: string | null; initialZoneId?: string | null; initialCareOverview?: boolean; initialShopOpen?: boolean; initialStorageEquipmentOpen?: boolean; onClose: () => void;
+export function KqWarehouse({ embedded = false, workspaceNavigation = false, roomEquipmentTrial = false, roomLife, roomLinks, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, capacityForDryingLot, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, renderZoneHealth, renderZoneCulture, initialCultureOpen = false, initialCultureRunId, onCloseCulture, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onOpenPostHarvest, onClose, onReturnToVillage, contextNavigation, onGuideTools, onOpenWarehouse }: {
+  embedded?: boolean; workspaceNavigation?: boolean; roomEquipmentTrial?: boolean; roomLife?: RoomLifeAdapter; roomLinks?: Partial<Record<KqFarmRoomId, string>>; draftOwnerId?: string; initialSection?: "equipment" | "storage" | "processing" | "irrigation" | "drying"; initialWorkshopTab?: "trim" | "machines"; initialFlowerId?: string; capacityForDryingLot?: string; initialEmployeeId?: string; initialEquipmentCode?: string | null; initialZoneId?: string | null; initialCareOverview?: boolean; initialShopOpen?: boolean; initialStorageEquipmentOpen?: boolean; onClose: () => void;
   draftStore?: { read: (revision: number) => KqWarehouseState | null; write: (state: KqWarehouseState) => void };
   initialShopDepartment?: KqWarehouseDepartment;
   renderZoneCulture?: (selection: { zoneId?: string; runId?: string; focusCare?: boolean }, controls: { close: () => void; openCare?: () => void; openEquipment?: () => void; onBusyChange?: (busy: boolean) => void }) => ReactNode;
@@ -171,7 +171,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   onOpenMarket?: (flowerId?: string, section?: KqHarvestMarketSection) => void;
   onOpenHarvests?: (flowerId?: string) => void;
   onOpenStaff?: () => void;
-  onOpenPostHarvest?: (kind: "drying" | "storage", flowerId?: string, equipmentCode?: string) => void;
+  onOpenPostHarvest?: (kind: "drying" | "storage", flowerId?: string, equipmentCode?: string, capacityFor?: string) => void;
   onReturnToVillage?: () => void;
   contextNavigation?: ReactNode;
   onGuideTools?: (node: HTMLSpanElement | null) => void;
@@ -1718,7 +1718,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     return <>
             {zoneHealth && careTarget?.zoneId && (renderZoneHealth || careHealthRun) ? <>
               <button type="button" className={board.control} data-plan-return-from-health
-                onClick={() => { setZoneHealth(false); requestAnimationFrame(() => page.current?.querySelector<HTMLElement>("[data-plan-inspect-crop]")?.focus({ preventScroll: true })); }}>
+                onClick={() => {
+                  const zoneId = careTarget.zoneId;
+                  setZoneHealth(false);
+                  requestAnimationFrame(() => Array.from(page.current?.querySelectorAll<HTMLButtonElement>("[data-plan-inspect-crop]") ?? [])
+                    .find(control => control.dataset.planInspectCrop === zoneId && !control.disabled)?.focus({ preventScroll: true }));
+                }}>
                 <ArrowLeft size={17} aria-hidden="true" /> Retour aux soins du bac
               </button>
               {renderZoneHealth ? renderZoneHealth(careTarget.zoneId, () => { void load(undefined, true); }) : careHealthRun && <KqZoneIncidentCare
@@ -2415,13 +2420,13 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const transferFreeUnits = !storageError && transferSnapshotCurrent ? storage?.capacity?.freeUnits : undefined;
   const hasDryingActivity = transferableLots.length || dryingRuns.length || transferReceipt || transferError || uncertainTransfer || storageError;
   const dryingQueue = postHarvestView === "drying" && (hasDryingActivity || staffInProgress.length) ? <>
-    {hasDryingActivity ? <section className={board.contextSection} aria-label="Lots au séchoir">
-    <h3>Lots au séchoir</h3>
+    {hasDryingActivity ? <section className={board.contextSection} aria-label="Lots au séchoir" data-drying-register>
+    <h3 tabIndex={-1} data-sylvain-target="drying-register">Lots au séchoir</h3>
     {transferableLots.length > 0 && <ul className={board.register}>{transferableLots.map(lot => <KqDryingBalance
         key={lot.flowerId} lot={lot} now={Math.max(Number.isFinite(serverTime) ? serverTime : 0, Date.parse(storage!.serverNow))}
         storage={transferFreeUnits === undefined ? undefined : storage ?? undefined} freeUnits={transferFreeUnits} locked={transferBusy || dirty || pending || (awaitingTransferRead && lot.flowerId === uncertainTransfer?.flowerId)} selected={lot.flowerId === selectedDriedLot} controlClass={board.control}
         onTransfer={() => void transferDriedLot(lot)}
-        onOpenStorage={onOpenPostHarvest ? () => onOpenPostHarvest("storage") : undefined}
+        onOpenStorage={onOpenPostHarvest ? () => onOpenPostHarvest("storage", undefined, undefined, lot.flowerId) : undefined}
       />)}</ul>}
     {transferError && <p role="alert">{transferError}</p>}
     {uncertainTransfer && !transferReceipt && <p role="status" data-drying-transfer-check>
@@ -2433,7 +2438,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     {storageError && <p role="status">Liste des transferts indisponible pour le moment.</p>}
     {transferReceipt && <div>
       <p role="status" tabIndex={-1} data-drying-transfer-confirmed><strong>{mass(transferReceipt.units / 10)} au Stockage.</strong> Affinage commencé.</p>
-      {onOpenPostHarvest && <button type="button" className={board.control} data-drying-see-received={transferReceipt.flowerId} onClick={() => {
+      {onOpenPostHarvest && <button type="button" className={board.control} data-drying-see-received={transferReceipt.flowerId} data-sylvain-target="drying-receipt" onClick={() => {
         if (ownTransferHint?.flowerId === transferReceipt.flowerId) saveTransferHint(null);
         onOpenPostHarvest("storage", transferReceipt.flowerId);
       }}>Voir ce lot au Stockage</button>}
@@ -2486,6 +2491,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       if (event.shiftKey && document.activeElement === nodes[0]) { event.preventDefault(); nodes.at(-1)?.focus(); }
       if (!event.shiftKey && document.activeElement === nodes.at(-1)) { event.preventDefault(); nodes[0]?.focus(); }
     }}>
+      {postHarvestView === "storage" && capacityForDryingLot && !storageError && storage?.dryingTransfers?.some(lot => lot.flowerId === capacityForDryingLot) && <div data-storage-for-dryer>
+        <p role="status">Vérifie la place libre au Stockage. Le lot est encore au Séchoir.</p>
+        <button type="button" className={board.control} data-return-drying-lot onClick={() => onOpenPostHarvest?.("drying", capacityForDryingLot)}>
+          Retour à ce lot au Séchoir
+        </button>
+      </div>}
       <div className={board.masthead} data-arena-tour="warehouse">
         <KqChapterHeading title={postHarvestView === "drying" ? "Le Séchoir" : postHarvestView === "storage" ? "Le Stockage" : room === "processing" ? "Atelier" : "Entrepôt"} titleId={`${id}-title`} compact actions={<div className={board.headingActions}>
           {calendar && calendarOrigin && <KqFarmAgenda origin={calendarOrigin} now={serverTime} runs={activeRuns} preparations={preparations.state}
@@ -2839,14 +2850,16 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           <AppDialog open={unifiedZone && unscopedCulture && !loading && !!snapshot && !directBedZone} onClose={() => { setUnscopedCulture(false); onCloseCulture?.(); }}
             title={initialCultureRunId ? "Suivi de culture" : "Préparation des cultures"} className={styles.unifiedZoneDialog}
             historyManagedByUrl dialogProps={{ "data-warehouse-culture-sheet": true }}>
+            <div data-farm-guide-host />
             <div className={styles.zoneCrop}>{renderZoneCulture?.({ zoneId: initialZoneId ?? undefined, runId: initialCultureRunId }, {
               close: () => { setUnscopedCulture(false); onCloseCulture?.(); },
             })}</div>
           </AppDialog>
       <AppDialog open={!!menuZone && room === "culture"} onClose={closeZoneMenu} title={zoneMenuPage === "buddies" ? `Buddies · ${menuTitle}` : zoneMenuPage === "remove" ? `Supprimer · ${menuTitle}` : menuTitle} className={unifiedZone && menuZone && !("kind" in menuZone) ? styles.unifiedZoneDialog : zoneMenuPage === "buddies" ? styles.zoneBuddiesDialog : styles.zoneActionsDialog} bodyClassName={styles.zoneMenuBody} headerClassName={unifiedZone ? styles.unifiedZoneHeader : undefined} historyManagedByUrl={initialCultureOpen} dialogProps={{ "data-warehouse-zone-menu": true, "data-warehouse-unified-zone": unifiedZone && menuZone && !("kind" in menuZone) ? menuZone.id : undefined }}>
+        <div data-farm-guide-host />
         {menuZone && snapshot && <>
           {unifiedZone && !("kind" in menuZone) && ["actions", "culture", "soil", "care"].includes(zoneMenuPage) && <div className={styles.zoneSections} role="group" aria-label="Gérer cette zone">
-            {(!selectedProduction && (selectedRun || zonePreparationHref || initialCultureOpen)) && <button type="button" aria-pressed={zoneMenuPage === "culture"} data-zone-section="culture" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("culture")}>{selectedRun || initialCultureRunId ? "Culture" : "Semis"}</button>}
+            {(!selectedProduction && (selectedRun || zonePreparationHref || initialCultureOpen)) && <button type="button" aria-pressed={zoneMenuPage === "culture"} data-zone-section="culture" data-sylvain-target={zoneMenuPage === "culture" ? undefined : selectedRun || initialCultureRunId ? "next-open" : "prepare-semis"} disabled={zoneActionBusy} onClick={() => showZoneSheetPage("culture")}>{selectedRun || initialCultureRunId ? "Culture" : "Semis"}</button>}
             {selectedRun && selectedRun.stageIndex < 5 && !editing && <button type="button" data-zone-section="care" aria-pressed={zoneMenuPage === "care"} disabled={locked || dirty || workInProgress || zoneActionBusy} onClick={() => openZoneCare(menuZone.id, "details")}>Soins</button>}
             {menuSaved && menuZone.optionCodes?.includes("SIM-SUBSTRATE-01") && <button type="button" aria-pressed={zoneMenuPage === "soil"} data-zone-section="soil" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("soil")}>Sol vivant</button>}
             <button type="button" aria-pressed={zoneMenuPage === "actions"} data-zone-section="equipment" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("actions")}>Matériel</button>
@@ -2945,6 +2958,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               <span className={styles.zoneBannerText}><small>{careZone}</small><strong>{careBuddie ?? "Soins du bac"}</strong></span>
             </span> : "Soins de la zone"}
             className={careZone ? styles.careZoneDialog : styles.zoneActionsDialog} closeLabel={careReturnsToBed || careTarget?.zoneId === zoneMenuId ? "Revenir au bac" : undefined} dialogProps={{ "data-plan-care": careTarget?.zoneId ?? careTarget?.stationId }}>
+            <div data-farm-guide-host />
             {renderPlanCare()}
           </AppDialog>
           <AppDialog open={dashboardOpen} onClose={() => setDashboardOpen(false)}
@@ -3011,6 +3025,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       {tcoOpen && <KqTcoWorkbench onChange={handleTcoChange} embedded />}
     </AppDialog>
     <AppDialog open={!!bedTarget} onClose={() => { setBedTarget(null); restoreZoneFocus(); }} title={bedTarget?.name ?? "Sol vivant"}>
+      <div data-farm-guide-host />
       {bedTarget && renderLivingBed(bedTarget, false)}
     </AppDialog>
     <AppDialog open={!!pendingLeave} onClose={() => setPendingLeave(null)} title="Modifications en cours">
