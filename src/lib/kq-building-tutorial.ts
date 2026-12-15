@@ -79,7 +79,7 @@ export const BUILDING_TUTORIALS = {
  ]},
  school: {name:"QuizzShow",purpose:"Ici, tu peux t’entraîner ou rejoindre une épreuve, sans changer l’état de tes cultures.",
   moves:[
-   {label:"Voir les épreuves",tip:"Vérifie si tu entres dans un entraînement ou un tournoi, puis lis les conditions de la manche.",room:"quiz",href:href("view=school")},
+   {label:"Entrer dans l’Arène",tip:"Choisis un Buddie et tes cartes, puis joue tes six étapes. En classé, seuls les résultats sont confrontés.",room:"quiz",href:href("view=competition")},
    {label:"Retrouver l’encyclopédie",tip:"Si tu hésites, pars d’un sujet et consulte ses sources avant de retourner jouer.",room:"library",href:href("view=school&section=learn")},
  ]},
  encyclopedia: {name:"L’Encyclopédie",purpose:"Ici, tu retrouves une explication lorsque tu ne sais pas quoi observer ou choisir.",

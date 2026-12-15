@@ -1,0 +1,276 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { KqCompetitionBotteCarousel } from "./KqCompetitionBotteCarousel";
+import { KqCompetitionDuelReveal } from "./KqCompetitionDuelReveal";
+import { KqCompetitionCardArt } from "./KqCompetitionCardArt";
+import { KqChapterHeading } from "./KqChapterHeading";
+import { KqLoadingSprout } from "./KqGameLoading";
+import { KQ_COMPETITION_API, KQ_COMPETITION_DECK_LIMIT, type CompetitionAction, type CompetitionBoard, type CompetitionDuel, type CompetitionMode } from "@/lib/kq-competition-contract";
+import { KqGameDie } from "./KqGameDie";
+import "./kq-estran.css";
+import "./kq-competition-cards.css";
+import { KQ_CARD_ILLUSTRATIONS } from "@/lib/kanab-quest-artwork";
+import { KqCompetitionInterior, KqCompetitionSteps } from "./KqCompetitionInterior";
+import styles from "./KqCompetition.module.css";
+
+const modes = { practice: "Entraînement", ranked: "Partie classée" } as const;
+const buddyRanks = ["Commun", "Argent", "Or", "Épique", "Légendaire"] as const;
+const stats: Record<string, string> = { appearance: "Aspect", aroma: "Arôme", vigor: "Vigueur", mastery: "Maîtrise", regularity: "Régularité", cannabinoids: "Cannabinoïdes" };
+const outcomes: Record<string, string> = { success: "Réussite", critical: "Réussite critique", fragile: "Fragile", failure: "Échec" };
+const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Paris" });
+const scoreFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+const describeNumber = (n: number) => scoreFormat.format(n);
+
+function BotteIllustration({ code }: { code: string }) {
+  const src = KQ_CARD_ILLUSTRATIONS[code];
+  // Asset is a known project illustration; the card name and current rules are HTML.
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img className={styles.botteArtwork} data-competition-card-art={code} src={src} alt="" width={320} height={180} loading="lazy" decoding="async" /> : <KqCompetitionCardArt code={code} />;
+}
+
+function Dice({ dice, validated }: { dice: [number, number, number]; validated: boolean }) {
+  return <div className={styles.dice} role="img" aria-label={`Dés : ${dice.join(", ")}`} data-dice-source="kq-game-die">
+    {dice.map((value, index) => <KqGameDie key={index} value={value} index={index} validated={validated} />)}
+  </div>;
+}
+
+export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () => void; initialTab?: "play" | "duels" }) {
+  const [board, setBoard] = useState<CompetitionBoard | null>(null);
+  const [mode, setMode] = useState<CompetitionMode>("practice");
+  const [tab, setTab] = useState<"play" | "duels">(initialTab);
+  const [buddie, setBuddie] = useState("");
+  const [buddyIndex, setBuddyIndex] = useState(0);
+  const [selectedDuel, setSelectedDuel] = useState<CompetitionDuel | null>(null);
+  const duelOpener = useRef<number | null>(null);
+  const duelsHeading = useRef<HTMLHeadingElement>(null);
+  const buddyTouch = useRef<{x:number;y:number} | undefined>(undefined);
+  const [deck, setDeck] = useState<string[]>([]);
+  const [newAttempt, setNewAttempt] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [unknown, setUnknown] = useState(false);
+  const pending = useRef<CompetitionAction | null>(null);
+  const inFlight = useRef(false);
+
+  const refresh = useCallback(async (signal?: AbortSignal, initial = false) => {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    const timer = window.setTimeout(abort, 15_000);
+    try {
+      const response = await fetch(KQ_COMPETITION_API, { cache: "no-store", signal: controller.signal });
+      if (!response.ok) throw new Error();
+      const next = await response.json() as CompetitionBoard;
+      if (signal?.aborted) return;
+      setBoard(next);
+      setProblem("");
+      if (initial && next.ranked && !next.ranked.expired) setMode("ranked");
+    } catch {
+      if (!signal?.aborted) setProblem("Impossible de lire l’Arène. Réessaie.");
+    } finally {
+      window.clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refresh(controller.signal, true);
+    return () => controller.abort();
+  }, [refresh]);
+
+  async function send(command: CompetitionAction) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    pending.current = command;
+    setBusy(true);
+    setProblem("");
+    setUnknown(false);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 15_000);
+    try {
+      const response = await fetch(KQ_COMPETITION_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(command),
+        signal: controller.signal,
+      });
+      if (response.status >= 500) throw new Error();
+      const next = await response.json();
+      pending.current = null;
+      if (!response.ok) {
+        setProblem(typeof next.error === "string" ? next.error : "Action refusée. Actualise la partie.");
+        return;
+      }
+      setBoard(next as CompetitionBoard);
+      if (command.action === "start") setNewAttempt(false);
+    } catch {
+      setUnknown(true);
+      setProblem("La réponse n’est pas arrivée. Vérifie la même action sans la rejouer.");
+    } finally {
+      window.clearTimeout(timer);
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  const attempt = board?.[mode];
+  const blocked = busy || unknown;
+  const choosing = !attempt || newAttempt;
+  const chosenBuddy = board?.buddies.find(item => item.code === buddie);
+  const visibleBuddy = board?.buddies[buddyIndex % (board.buddies.length || 1)];
+  const changeBuddy = (delta: number) => {
+    const count = board?.buddies.length ?? 0;
+    if(count > 1) setBuddyIndex(index=>(index+delta+count)%count);
+  };
+  const showDuels = () => {
+    setSelectedDuel(null);
+    setTab("duels");
+    if (!unknown) void refresh();
+    requestAnimationFrame(()=>duelsHeading.current?.focus());
+  };
+  const playableBuddy = !!chosenBuddy && (mode === "practice" || chosenBuddy.available);
+  const act = (action: "roll" | "resolve" | "next" | "submit" | "stabilize") => {
+    if (attempt) void send({ action, attemptId: attempt.id, revision: attempt.revision, key: crypto.randomUUID() });
+  };
+
+  return <section className={styles.arena} data-kq-skin="estran" data-kq-competition data-competition-ready={Boolean(board)} data-competition-in-play={!!attempt && !choosing} aria-label="Compétition de cartes et de dés">
+    <KqChapterHeading title="L’Arène" compact actions={<button type="button" onClick={onReturn}>Retour au quartier</button>}>
+      <p>Six étapes en solo. En classé, ton score affronte ceux des autres. Rien n’est ajouté aux stocks de ta ferme.</p>
+    </KqChapterHeading>
+    {problem && <div className={styles.notice} role="alert">{problem}{" "}
+      {unknown ? <button type="button" disabled={busy} onClick={() => pending.current && void send(pending.current)}>Vérifier cette action</button>
+        : <button type="button" disabled={busy} onClick={() => void refresh()}>Actualiser</button>}
+    </div>}
+    {!board ? (!problem && <div role="status"><KqLoadingSprout compact /> Ouverture de l’Arène…</div>) : <>
+      {tab === "play" && choosing && <KqCompetitionInterior phase="entrance" />}
+      <nav className={styles.nav} aria-label="Dans l’Arène">
+        <button type="button" aria-pressed={tab === "play"} onClick={() => {setTab("play");setSelectedDuel(null);}}>Jouer</button>
+        <button type="button" aria-pressed={tab === "duels"} disabled={busy} onClick={showDuels}>Duels et classement</button>
+      </nav>
+      {tab === "duels" ? <section className={styles.sheet}>
+        {selectedDuel ? <KqCompetitionDuelReveal duel={selectedDuel} onBack={()=>{
+          setSelectedDuel(null);
+          requestAnimationFrame(()=>duelOpener.current === null ? duelsHeading.current?.focus() : document.getElementById(`competition-duel-open-${duelOpener.current}`)?.focus());
+        }} /> : <>
+        <h3 ref={duelsHeading} tabIndex={-1}>Mes confrontations</h3>
+        <p>Clôture du cycle : {dateFormat.format(new Date(board.closesAt))} (Paris).</p>
+        {board.duels.length ? <ul className={styles.results}>{board.duels.map((duel, i) => <li key={i}>
+          <p>{duel.day} · {duel.won ? "Victoire" : "Défaite"} contre {duel.opponent} · {duel.roundsWon}/{duel.rounds.length} manches</p>
+          <button id={`competition-duel-open-${i}`} type="button" aria-label={`Voir le duel contre ${duel.opponent} du ${duel.day}`} onClick={()=>{duelOpener.current=i;setSelectedDuel(duel);}}>Voir le duel</button>
+        </li>)}</ul> : <p>Aucun duel résolu pour le moment.</p>}
+        <h3>Classement des sept derniers cycles</h3>
+        <p>Les duels comparent les cinq axes en trois manches, pas la moyenne sur 10.</p>
+        {board.ranking.length ? <table className={styles.table}><thead><tr><th scope="col">Rang</th><th scope="col">Joueur</th><th scope="col">Victoires</th><th scope="col">Duels</th></tr></thead><tbody>
+          {board.ranking.map((row, i) => <tr key={i}><td>{row.rank}</td><th scope="row">{row.player}{row.own && " (toi)"}</th><td>{row.wins}</td><td>{row.duels}</td></tr>)}
+        </tbody></table> : <p>Le classement apparaîtra après les premiers duels.</p>}
+        </>}
+      </section> : <>
+        <div className={styles.nav} role="group" aria-label="Mode de jeu">
+          {(["practice", "ranked"] as const).map(item => <button key={item} type="button" aria-pressed={mode === item}
+            disabled={blocked || (item === "ranked" && !board.rankedOpen && !board.ranked)}
+            onClick={() => { setMode(item); setBuddie(""); setBuddyIndex(0); setNewAttempt(false); }}>{modes[item]}</button>)}
+        </div>
+        {!board.rankedOpen && <p className={styles.hint}>Les inscriptions classées sont fermées. Tu peux t’entraîner.</p>}
+        {choosing ? <section aria-label="Préparer ma partie" className={styles.sheet}>
+          <h3>Préparer ma partie</h3>
+          <p>{mode === "ranked" ? `Une tentative classée par cycle. Inscris ton score avant le ${dateFormat.format(new Date(board.closesAt))} (Paris).` : "L’entraînement ne compte pas au classement."}</p>
+          <fieldset disabled={blocked}><legend>1. Choisir un buddy</legend>
+            {!board.buddies.length && <p>Aucun buddy disponible dans ta collection.</p>}
+            {visibleBuddy && <section className={styles.buddyCarousel} aria-roledescription="carrousel" aria-label="Buddies" tabIndex={0}
+              onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();changeBuddy(event.key==="ArrowLeft"?-1:1);}}}>
+              <div className={styles.buddyCard} aria-live="polite" onTouchStart={event=>{
+                const point=event.touches[0];buddyTouch.current=event.touches.length===1 && point?{x:point.clientX,y:point.clientY}:undefined;
+              }} onTouchCancel={()=>{buddyTouch.current=undefined;}} onTouchEnd={event=>{
+                const start=buddyTouch.current,end=event.changedTouches[0];buddyTouch.current=undefined;
+                if(start && end && Math.abs(end.clientX-start.x)>45 && Math.abs(end.clientX-start.x)>Math.abs(end.clientY-start.y)*1.3) changeBuddy(end.clientX<start.x?1:-1);
+              }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- same collection art */}
+                {visibleBuddy.imageUrl && <img src={visibleBuddy.imageUrl} alt="" decoding="async" />}
+                <div><small>{(buddyIndex % board.buddies.length)+1} / {board.buddies.length}</small><h3>{visibleBuddy.name}</h3>
+                <p>{buddyRanks[visibleBuddy.advantage] ?? visibleBuddy.rarity} · {visibleBuddy.advantage ? `+${visibleBuddy.advantage} XP au départ` : "Sans bonus XP"}</p></div>
+              </div>
+              <div className={styles.nav}>
+                <button type="button" disabled={board.buddies.length<2} onClick={()=>changeBuddy(-1)}>‹ Précédent</button>
+                <button type="button" disabled={board.buddies.length<2} onClick={()=>changeBuddy(1)}>Suivant ›</button>
+              </div>
+              <button type="button" aria-pressed={buddie===visibleBuddy.code} disabled={mode==="ranked" && !visibleBuddy.available}
+                onClick={()=>setBuddie(visibleBuddy.code)}>{buddie===visibleBuddy.code?"Buddie choisi":"Choisir ce Buddie"}</button>
+              {mode==="ranked" && !visibleBuddy.available && <p>Indisponible en classé.</p>}
+            </section>}
+          </fieldset>
+          <fieldset disabled={blocked}><legend>2. Préparer la main ({deck.length}/{KQ_COMPETITION_DECK_LIMIT})</legend>
+            <p>Les cartes restent dans ta collection après la partie. Tu peux aussi jouer sans carte.</p>
+            <KqCompetitionBotteCarousel mode="deck" cards={board.cards} deck={deck}
+              limit={KQ_COMPETITION_DECK_LIMIT} blocked={blocked} art={card=><BotteIllustration code={card.code}/>}
+              onToggle={code=>setDeck(previous=>previous.includes(code)?previous.filter(item=>item!==code)
+                :previous.length<KQ_COMPETITION_DECK_LIMIT?[...previous,code]:previous)} />
+          </fieldset>
+          <button type="button" className={styles.primary} disabled={blocked || !playableBuddy || (mode === "ranked" && !board.rankedOpen)}
+            onClick={() => void send({ action: "start", mode, buddieCode: buddie, deck, key: crypto.randomUUID() })}>Commencer {mode === "ranked" ? "ma tentative classée" : "l’entraînement"}</button>
+        </section> : attempt && <section className={styles.sheet} aria-label="Partie actuelle" aria-busy={busy}>
+          <div className={styles.progress} role="status">
+            <strong>{attempt.phase === "complete" ? "Bilan de partie" : `Étape ${attempt.stageIndex + 1}/6 · ${attempt.stage}`}</strong>
+            <span>{attempt.buddieName}{attempt.buddieAdvantage > 0 ? ` · +${attempt.buddieAdvantage} XP au départ` : ""}</span>
+            <span>{attempt.xp} XP · Qualité {attempt.quality} · Pression {attempt.pressure}</span>
+          </div>
+          <KqCompetitionSteps active={attempt.stageIndex} complete={attempt.phase === "complete"} />
+          {attempt.expired && attempt.phase !== "complete" ? <p>Ce cycle est clos. Une tentative incomplète ne participe pas aux duels.</p> : attempt.phase === "complete" ? <>
+            {attempt.result ? <>
+              <h3>Score : {describeNumber(attempt.result.score)}/10</h3>
+              <dl className={styles.scores}>{Object.entries(attempt.result.stats).map(([name, value]) => value === undefined ? null : <div key={name}><dt>{stats[name] ?? name}</dt><dd>{describeNumber(value)}/100</dd></div>)}</dl>
+            </> : <p>Aucun score admissible pour cette tentative.</p>}
+            {mode === "ranked" ? attempt.submitted ? <><p><strong>Participation engagée.</strong> Le duel sera visible après la clôture.</p><button type="button" className={styles.primary} onClick={showDuels}>Voir mes duels</button></>
+              : attempt.expired ? <p>Le cycle est clos. Ce score ne sera pas inscrit.</p>
+              : attempt.result && <button className={styles.primary} type="button" disabled={blocked || !board.rankedOpen} onClick={() => act("submit")}>Inscrire ce score au duel</button>
+              : <button type="button" className={styles.primary} disabled={blocked} onClick={() => { setNewAttempt(true); setBuddie(""); }}>Nouvel entraînement</button>}
+          </> : <>
+            {attempt.situation && (() => {
+              const { situation } = attempt;
+              const art = situation.verdict?.artwork ?? situation.artwork;
+              return <article className={styles.situationCard} data-competition-situation={situation.code || undefined}>
+                {/* The original situation art gives context; the live target and outcome stay readable as text. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {art && <img className={styles.situationArtwork} data-competition-situation-art src={art.src} alt={art.alt} width={480} height={480} decoding="async" />}
+                <div>
+                  <h3>{situation.verdict?.label ?? situation.name}</h3>
+                  <p>{situation.verdict?.trait ?? situation.story}</p>
+                  {!situation.verdict && <p className={styles.target}><strong>Réussites requises : {situation.target}</strong></p>}
+                </div>
+              </article>;
+            })()}
+            <KqCompetitionInterior phase="play">
+              {attempt.dice ? <Dice dice={attempt.dice} validated={attempt.phase === "resolved"} /> : <span className={styles.tableState}>{busy ? "Lancer en cours…" : "Dés prêts à lancer"}</span>}
+            </KqCompetitionInterior>
+            {attempt.dice && <ul className={styles.diceKey} aria-label="Lecture des dés"><li><b>1</b> Danger</li><li><b>2–3</b> Neutre</li><li><b>4–6</b> Réussite</li></ul>}
+            <div className={styles.nav}>
+              {attempt.phase === "prepare" && <>
+                <button type="button" className={styles.primary} disabled={blocked} onClick={() => act("roll")}>Lancer les dés</button>
+                {attempt.stabilize && <div>
+                  <button type="button" disabled={blocked || !attempt.stabilize.allowed} onClick={() => act("stabilize")}>Stabiliser · 2 XP</button>
+                  <small>{attempt.stabilize.reason}</small>
+                </div>}
+              </>}
+              {attempt.phase === "rolled" && <button type="button" className={styles.primary} disabled={blocked} onClick={() => act("resolve")}>Valider les dés</button>}
+              {attempt.phase === "resolved" && <button type="button" className={styles.primary} disabled={blocked} onClick={() => act("next")}>{attempt.stageIndex === 5 ? "Voir mon score" : "Étape suivante"}</button>}
+            </div>
+          </>}
+          {mode === "ranked" && attempt.day !== board.day && board.rankedOpen &&
+            <button type="button" className={styles.primary} disabled={blocked}
+              onClick={() => { setNewAttempt(true); setBuddie(""); }}>Préparer la nouvelle tentative</button>}
+          {!!attempt.notices.length && <ul aria-live="polite">{attempt.notices.map((notice, i) => <li key={i}>{notice}</li>)}</ul>}
+          {!!attempt.cards.length && <details open={attempt.phase === "prepare" || attempt.phase === "rolled"}><summary>Ma main{!attempt.expired && (attempt.phase === "prepare" || attempt.phase === "rolled") && ` · ${attempt.cards.filter(card => card.allowed && !card.used).length} jouable(s)`}</summary>
+            <KqCompetitionBotteCarousel key={attempt.id+":"+attempt.stageIndex+":"+attempt.phase} mode="hand" cards={attempt.cards}
+              blocked={blocked || attempt.expired} art={card=><BotteIllustration code={card.code}/>}
+              onPlay={code=>void send({action:"card",code,attemptId:attempt.id,revision:attempt.revision,key:crypto.randomUUID()})} />
+          </details>}
+          {!!attempt.history.length && <details open={attempt.phase === "resolved" || attempt.phase === "complete"}><summary>Résultats des étapes ({attempt.history.length}/6)</summary>
+            <ol className={styles.results}>{attempt.history.map((entry, i) => <li key={i}><strong>{entry.stage} · {outcomes[entry.outcome] ?? entry.outcome}</strong><span>{entry.trait} · Dés {entry.dice?.join(" · ")}{entry.qualityDelta !== undefined ? ` · Qualité ${entry.qualityDelta >= 0 ? "+" : ""}${entry.qualityDelta}` : ""}{entry.xpGain ? ` · +${entry.xpGain} XP` : ""}</span></li>)}</ol>
+          </details>}
+        </section>}
+      </>}
+    </>}
+    {busy && <p role="status">Action en cours…</p>}
+  </section>;
+}

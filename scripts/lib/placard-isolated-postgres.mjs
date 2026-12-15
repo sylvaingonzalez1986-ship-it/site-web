@@ -39,6 +39,10 @@ export async function openPlacardIsolatedPostgres({ acceptJsonText = false } = {
     opened.push(connection);
     return {
       query: async (statement, parameters = []) => ({ rows: Array.from(await connection.unsafe(statement, parameters)) }),
+      close: () => connection.end(),
+      transaction: callback => connection.begin(tx => callback({
+        query: async (statement, parameters = []) => ({ rows: Array.from(await tx.unsafe(statement, parameters)) }),
+      })),
       exec: async statement => {
         // The same dedicated cluster may already contain the fixture roles.
         const sql = statement.replace(/\bCREATE ROLE (anon|authenticated|service_role);/gi,

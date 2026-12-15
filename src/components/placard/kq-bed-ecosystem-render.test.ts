@@ -1,5 +1,5 @@
-import {describe,expect,it} from "vitest";
-import {kqBedLayerAt,kqBedWormSample} from "./kq-bed-ecosystem-render";
+import {describe,expect,it,vi} from "vitest";
+import {createKqEcosystemRenderer,type KqEcosystemScene,kqBedActorDrawingIndex,kqBedLayerAt,kqBedWormSample} from "./kq-bed-ecosystem-render";
 
 describe("Identités et couches de la coupe Canvas",()=>{
  const groups=["epigeic","endogeic","anecic"];
@@ -22,6 +22,32 @@ describe("Identités et couches de la coupe Canvas",()=>{
   }
   expect(kqBedWormSample([],"anecic:2")).toEqual([]);
   expect(kqBedWormSample(["endogeic:4"],"anecic:2")).toEqual(["endogeic:4"]);
+ });
+ it("ancre l’identité indépendamment du rang ou du choix d’un autre habitant",()=>{
+  for(const id of ["endogeic:32","woodlice:8","springtails:19"]){
+   expect(kqBedActorDrawingIndex(id,0)).toBe(kqBedActorDrawingIndex(id,5));
+  }
+ });
+ it("ne déplace pas un survivant dans la vraie fonction de dessin à phase égale",()=>{
+  // Stub Canvas operations, not the renderer or its hit targets. No pixels here.
+  const noop=()=>{};
+  const ctx=new Proxy({}, {get:(target,key)=>Reflect.get(target,key)??(
+   key==="createImageData"?(width:number,height:number)=>({data:new Uint8ClampedArray(width*height*4)}):
+   String(key).includes("Gradient")?()=>({addColorStop:noop}):noop)}) as CanvasRenderingContext2D;
+  vi.stubGlobal("document",{createElement:()=>({getContext:()=>ctx})});
+  try{
+   const renderer=createKqEcosystemRenderer();
+   const single={worms:["epigeic:2"],woodlice:["woodlice:2"],springtails:["springtails:2"]};
+   const pair={worms:["epigeic:1",...single.worms],woodlice:["woodlice:1",...single.woodlice],springtails:["springtails:1",...single.springtails]};
+   const scene:KqEcosystemScene={seed:314,activity:.64,worms:2,woodlice:2,springtails:2,actorIds:pair};
+   const at=30_000_000;
+   const before=renderer.draw(ctx,scene,at).filter(hit=>hit.id.endsWith(":2"));
+   const after=renderer.draw(ctx,{...scene,worms:1,woodlice:1,springtails:1,actorIds:single},at);
+   expect(after).toEqual(before);
+   const recovering=renderer.draw(ctx,{...scene,actorMotion:{"epigeic:2":.99}},at);
+   expect(Math.abs(recovering.find(h=>h.id==="epigeic:2")!.y-before[0].y)).toBeLessThan(3);
+   renderer.dispose();
+  }finally{vi.unstubAllGlobals();}
  });
  it("réutilise les frontières du geste sur les trois niveaux",()=>{
   expect([124,125,256,257,388,389,519,520].map(kqBedLayerAt)).toEqual([0,0,0,1,1,2,2,2]);

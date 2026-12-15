@@ -1,3 +1,4 @@
+import { isKqFarmStageAssessment } from "./kq-farm-stage-assessment";
 import { kqBedFlowerProfile } from "./kq-bed-flower-profile";
 import { isKqIncidentSimulation } from "./kanab-quest-incident-run";
 import { isKqEnergyQuoteValid } from "@/lib/kanab-quest-energy";
@@ -96,6 +97,7 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
     const knownSituations = new Set(KQ_SITUATIONS.map((situation) => situation.code));
     if (!isFiniteNumber(state.seed) || !isFiniteNumber(state.stageIndex) || state.stageIndex < 0 || state.stageIndex >= KQ_STAGES.length) return null;
     if (!phases.includes(String(state.phase)) || !isFiniteNumber(state.xp) || state.xp < 0 || !isFiniteNumber(state.quality)) return null;
+    if (state.farmObservationVersion !== undefined && state.farmObservationVersion !== 1) return null;
     if (state.cultureDead !== undefined && typeof state.cultureDead !== "boolean") return null;
     if (state.firstCultureRescue !== undefined && typeof state.firstCultureRescue !== "boolean") return null;
     const cultureDead = state.cultureDead === true;
@@ -199,6 +201,7 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
     if (!Array.isArray(state.history) || state.history.length > KQ_STAGES.length || !Array.isArray(state.traits) || !Array.isArray(state.combos)) return null;
     if (state.history.some((entry) => {
       if (!isRecord(entry)) return true;
+      if (entry.observation !== undefined && (state.farmObservationVersion !== 1 || entry.dice !== null || !isKqFarmStageAssessment(entry.observation))) return true;
       if (entry.rescued !== undefined && typeof entry.rescued !== "boolean") return true;
       if (entry.qualityDelta !== undefined && (!Number.isInteger(entry.qualityDelta) || Number(entry.qualityDelta) < -1 || Number(entry.qualityDelta) > 7)) return true;
       if (entry.xpGain !== undefined && (!Number.isInteger(entry.xpGain) || Number(entry.xpGain) < 0 || Number(entry.xpGain) > 20)) return true;
@@ -394,7 +397,7 @@ export function createKqIntegrityCode(state: KqGameState) {
     ...(state.equipment?.scope ? { equipmentScope: state.equipment.scope } : {}),
     equipmentCodes: state.equipment?.codes ?? [], equipmentQualityBonus: state.equipmentQualityBonus ?? 0, harvestGrams: state.harvestGrams ?? null,
     powerOutage: state.powerOutage ?? false, harvestLossPercent: state.harvestLossPercent ?? 0,
-    history: state.history.map((entry) => ({ stage: entry.stage, dice: entry.dice, total: entry.total, target: entry.target, outcome: entry.outcome, trait: entry.trait, dangers: entry.dangers, sparks: entry.sparks, pressureAfter: entry.pressureAfter, qualityDelta: entry.qualityDelta, xpGain: entry.xpGain, harvestLossPercent: entry.harvestLossPercent, ...(entry.buildingHarvestLosses ? { buildingHarvestLosses: entry.buildingHarvestLosses } : {}), ...(entry.rescued === true ? { rescued: true } : {}), ...(entry.decision ? { decision: entry.decision } : {}) })),
+    history: state.history.map((entry) => ({ stage: entry.stage, dice: entry.dice, observation: entry.observation, total: entry.total, target: entry.target, outcome: entry.outcome, trait: entry.trait, dangers: entry.dangers, sparks: entry.sparks, pressureAfter: entry.pressureAfter, qualityDelta: entry.qualityDelta, xpGain: entry.xpGain, harvestLossPercent: entry.harvestLossPercent, ...(entry.buildingHarvestLosses ? { buildingHarvestLosses: entry.buildingHarvestLosses } : {}), ...(entry.rescued === true ? { rescued: true } : {}), ...(entry.decision ? { decision: entry.decision } : {}) })),
   });
   let hash = 2166136261;
   for (let index = 0; index < canonical.length; index += 1) {

@@ -32,7 +32,20 @@ export async function GET(request: Request) {
       decided += settled.data;
       if (queue.data.length < 150 || settled.data === 0) break;
     }
-    return Response.json({ admitted: admitted.data, decided }, { headers });
+    let competitionDecided = 0;
+    // Keep the new format behind its own release flag; the old league keeps
+    // receiving and settling exactly the same results as before.
+    if (!isKqMaintenanceEnabled() && process.env.KQ_COMPETITION_RANKED_ENABLED === "true") {
+      const queued = await db.rpc("rpc_kq_competition_pending", { p_limit: 150 });
+      if (queued.error || !Array.isArray(queued.data)) throw new Error("competition_queue_failed");
+      if (queued.data.length) {
+        const outcomes = (queued.data as LotLeaguePair[]).map(resolveLotLeaguePair);
+        const settled = await db.rpc("rpc_kq_competition_write", { p_results: outcomes });
+        if (settled.error || !Number.isSafeInteger(settled.data)) throw new Error("competition_settle_failed");
+        competitionDecided = settled.data;
+      }
+    }
+    return Response.json({ admitted: admitted.data, decided, ...(competitionDecided ? { competitionDecided } : {}) }, { headers });
   } catch {
     console.warn("[lot-league:cron] processing unavailable");
     return Response.json({ error: "Service unavailable" }, { status: 503, headers });

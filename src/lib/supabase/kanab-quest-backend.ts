@@ -21,6 +21,7 @@ import { arenaPublicPlayerKey } from "@/lib/arena-public-player-key";
 import { isKqEnergyMode, type KqEnergyMode } from "@/lib/kanab-quest-energy";
 
 import { normalizeEmail } from "@/lib/admin-allowlist";
+import { assessFarmStage, usesKqFarmObservation } from "@/lib/kq-farm-stage-assessment";
 import { activateKqHeritage, advanceKqStage, canPlayKqCard, getKqHarvestTier, getKqSituation, getKqTheftZones, isKqCultureDead, KQ_BUDDIES, KQ_CARDS, KQ_SITUATIONS, KQ_STAGES, playKqCard, redrawKqHand, resolveKqStage, rollKqDice, startKqGame, swapKqHeritageHandCard, type KqGameState } from "@/lib/kanab-quest-game";
 import { getKqWarehouseRunSnapshot } from "./kanab-quest-warehouse-backend";
 import { getKqWarehouseRunSnapshot as deriveWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
@@ -1023,6 +1024,9 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
       return { ...mapKqStartRunResult(replay.data), state: publicKqIncidentRun(state), buddieRotation: await getKqPlayerBuddieRotation(ownerId) };
     }
   }
+  if (input.zoneId !== undefined && input.deckCodes.length) {
+    throw new Error("La Botte du Chanvrier se joue à l’Arène. Aucun deck n’est réservé pour ce semis.");
+  }
   if ((input.campaign || input.zoneId !== undefined) && input.deckCodes.some(code => !KQ_ACTIVE_CARDS.some(card => card.code === code && card.category !== "pbi"))) {
     throw new Error("Le deck contient une carte indisponible pour cette culture.");
   }
@@ -1121,8 +1125,13 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
   });
   if (livingIncidents) {
     state.incidentVersion = 1;
-    state.incidentSimulation = { ...createKqIncidentState(kqDay(business.startedAt, plantedAt, await readKqIncidentClockCutover())),
-      seedKey: crypto.getRandomValues(new Uint32Array(1))[0], extendedSchedule: true, soilSchedule: true };
+    const incidentCutover=await readKqIncidentClockCutover();
+    const day=kqDay(business.startedAt,plantedAt,incidentCutover);
+    const seedKey=crypto.getRandomValues(new Uint32Array(1))[0];
+    // The ordinary incident deck knows the family, not the species. Only an
+    // explicitly typed scenario can supply a basil arrival; never infer one
+    // from a generic APHIDS draw, indoors or outside.
+    state.incidentSimulation={...createKqIncidentState(day),seedKey,extendedSchedule:true,soilSchedule:true};
     // The scenario and the secret daily incident are independent. Do not retain
     // the first pre-opt-in observation from startKqGame.
     if (state.care) state.care = { ...state.care, problems: [], history: state.care.history.filter(e => e.kind !== "observation") };
@@ -2702,6 +2711,7 @@ export async function playKqPlayerCard(
     throw new Error("La culture a changé d’étape. Vérifie la culture avant de jouer une carte.");
   }
   if (state.campaign && state.campaign.leaderRunId !== runId) throw new Error("Ouvre la campagne commune pour jouer cette carte.");
+  if (usesKqFarmObservation(state)) throw new Error("Les cartes se jouent désormais à l’Arène.");
   assertKqCultureCycleAction(state, "card", Date.parse(clock.serverNow));
   const { nextState, useKind } = prepareKqCardPlay(state, cardCode);
   const result = await supabase.rpc("rpc_kq_play_support_card", {
@@ -2738,14 +2748,16 @@ export async function playKqAdminCard(
   return playKqPlayerCard(ownerId, runId, cardCode, options);
 }
 
-export type KqRunAction = "roll" | "resolve" | "advance" | "redraw" | "heritage" | "heritage-swap";
+export type KqRunAction = "observe" | "roll" | "resolve" | "advance" | "redraw" | "heritage" | "heritage-swap";
 
 export function applyKqRunAction(
   state: KqGameState,
   action: KqRunAction,
   options?: { handIndex?: number; reserveIndex?: number; warehouseSecurity?: KqWarehouseSecurityDecision; dryingExposure?: number; roomCrop?: KqRoomCropAdjustment },
 ) {
-  const nextState = action === "roll" ? rollKqDice(state)
+  const nextState = action === "observe" ? state.phase === "prepare" && usesKqFarmObservation(state)
+    ? { ...state, phase: "rolled" as const, farmObservationVersion: 1 as const, dice: null, bonusDie: null } : state
+    : action === "roll" ? rollKqDice(state)
     : action === "resolve" ? resolveKqStage(state, options?.warehouseSecurity)
       : action === "advance" ? advanceKqStage(state,options?.dryingExposure,options?.roomCrop)
         : action === "redraw" ? redrawKqHand(state)
@@ -2765,7 +2777,7 @@ export async function applyKqPlayerRunAction(
   if (!/^[0-9a-f-]{36}$/i.test(runId)) throw new Error("Culture invalide.");
   if (options?.dryingMethod !== undefined && (action !== "advance" || options.expectedStageIndex !== 4
     || !isKqDryingMethod(options.dryingMethod))) throw new Error("Méthode de séchage invalide pour cette étape.");
-  if (options?.workChoice !== undefined && (action !== "roll" || !isKqCultureWorkChoice(options.workChoice))) throw new Error("culture_work_changed");
+  if (options?.workChoice !== undefined && ((action !== "roll" && action !== "observe") || !isKqCultureWorkChoice(options.workChoice))) throw new Error("culture_work_changed");
   const clock = await settleKqCultureCycles(ownerId);
   await settleKqStaffIfAvailable(ownerId);
   await settleKqIncidents(ownerId, clock);
@@ -2808,8 +2820,13 @@ export async function applyKqPlayerRunAction(
       ? { id: leaderFlower.id, status: leaderFlower.status, createdAt: leaderFlower.createdAt } : null, replayed: true };
   }
   if (runResult.data.status !== "active") throw new Error("Culture active introuvable.");
-  // A retry of a confirmed stage must not roll or spend another half-hour.
-  if (action === "roll" && state.phase !== "prepare") return { state: publicKqIncidentRun(state), persistedFlower: null, replayed: true };
+  const isObservation = usesKqFarmObservation(state);
+  if (isObservation && ["roll", "redraw", "heritage", "heritage-swap"].includes(action)) {
+    throw new Error("Les cartes et les dés sont à l’Arène. Ici, vérifie l’étape de ta culture.");
+  }
+  if (action === "observe" && !isObservation) throw new Error("Cette culture conserve son ancien parcours.");
+  // A retry of confirmed work must not spend another half-hour.
+  if ((action === "roll" || action === "observe") && state.phase !== "prepare") return { state: publicKqIncidentRun(state), persistedFlower: null, replayed: true };
   const now = Date.parse(clock.serverNow);
   assertKqCultureCycleAction(state, action, now);
   const warehouseSecurity = action === "resolve" && state.phase === "rolled" && state.warehouse && getKqSituation(state).incident === "crop-theft"
@@ -2835,7 +2852,15 @@ export async function applyKqPlayerRunAction(
       roomCrop = projectKqRoomCropAdjustment(state.warehouse, exposure.data) ?? undefined;
     }
   }
-  let nextState = recordKqCultureCycleAction(state, applyKqRunAction(assessed, action, { ...options, warehouseSecurity,dryingExposure,roomCrop }), action, now);
+  const isMeasured = action === "resolve" && isObservation && state.farmObservationVersion === 1 && state.phase === "rolled" && state.dice === null;
+  const measured = isMeasured ? assessFarmStage({
+    vitality: state.stageIndex < 5 ? assessed.care?.vitality ?? null : null,
+    waterPercent: state.stageIndex < 5 ? state.cultureCycle?.events[state.stageIndex]?.irrigation?.waterPercent ?? null : null,
+    appliedYieldLossPercent: state.stageIndex < 5 ? assessed.care?.yieldLossPercent ?? null : null,
+  }) : undefined;
+  const advanced = measured ? resolveKqStage(assessed, undefined, { observation: measured })
+    : applyKqRunAction(assessed, action, { ...options, warehouseSecurity,dryingExposure,roomCrop });
+  let nextState = recordKqCultureCycleAction(state, advanced, action, now);
   if (action === "resolve" && state.phase === "rolled" && state.stageIndex === 4 && state.rulesVersion === 3 &&
       state.cultureCycle && state.warehouse?.zoneId && !state.campaign && nextState.phase === "resolved" && !nextState.cultureDead) {
     const soil = await supabase.rpc("rpc_kq_bed_flower_bonus", { p_user_id: ownerId, p_run_id: runId });
@@ -2856,7 +2881,7 @@ export async function applyKqPlayerRunAction(
     if (state.playedThisStage.includes("BOTTE-029")) {
       nextState.incidentSimulation = kqQueueRunCare(nextState, "defoliate", "card:" + state.stageIndex, undefined, state.stageIndex) ?? nextState.incidentSimulation;
     }
-    if (roll) nextState.incidentSimulation = bindKqIncidentDecisionRoll(nextState.incidentSimulation, state.stageIndex, roll);
+    if (roll && !isMeasured) nextState.incidentSimulation = bindKqIncidentDecisionRoll(nextState.incidentSimulation, state.stageIndex, roll);
   }
   const flower = nextState.phase === "complete" && !isKqCultureDead(nextState) ? createKqFlower(nextState) : null;
   const flowerPayload = (memberState: KqGameState, memberFlower: KqFlowerCard | null) => memberFlower ? {
@@ -2865,7 +2890,7 @@ export async function applyKqPlayerRunAction(
     cannabinoidReport: memberFlower.cannabinoidReport ?? null, integrityCode: memberFlower.integrityCode,
     cultivationProfile: memberFlower.cultivationProfile ?? null, terpeneReport: memberFlower.terpeneReport ?? null,
   } : null;
-  const result = action === "roll"
+  const result = action === "roll" || action === "observe"
     ? await supabase.rpc("rpc_kq_roll_culture_step", {
         p_user_id: ownerId, p_run_id: runId, p_expected_updated_at: runResult.data.updated_at,
         p_next_state: nextState, p_work_choice: options?.workChoice ?? "auto",

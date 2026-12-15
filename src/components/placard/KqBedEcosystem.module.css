@@ -99,3 +99,36 @@
  .journalContent[data-compared=true] ol{margin:0}
  .journalContent[data-compared=true] ol li{grid-template-columns:1fr}
 }
+
+.freshness {
+  align-self: flex-start;
+  margin: 0;
+  padding: .3rem .6rem;
+  color: #173b31;
+  background: #fff3d4;
+  border-radius: .3rem;
+  font-size: .85rem;
+}
+
+.waterPassage{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:.3rem 0 .1rem}
+.waterPassage caption{text-align:start;color:#e4d7b6;font-size:.82rem;padding-bottom:.2rem}
+.waterPassage th,.waterPassage td{text-align:start;padding:.16rem .24rem;border-top:1px solid #88745566}
+.waterPassage th[scope="row"]{font-weight:550}
+.waterPassage td:last-child{white-space:nowrap}
+
+.actionPanel,.placePanel{pointer-events:auto;background:#1a2a22fa;color:#f6e8c7;border:1px solid #887455;border-radius:.45rem;
+ box-shadow:0 2px 14px #0006;width:min(100%,29rem);justify-self:start;max-height:53dvh;overflow:auto;padding:.6rem;
+ scrollbar-width:thin}
+.actionPanel[hidden]{display:none}
+.actionPanel>header{display:flex;align-items:center;gap:.6rem;padding-bottom:.4rem;border-bottom:1px solid #88745577;position:sticky;top:0;background:#1a2a22;z-index:1}
+.actionPanel :global([role="group"]){margin-top:.65rem}
+.actionPanel .noteBody{overflow:visible}
+.actionPanel :is(p,li,label,small){overflow-wrap:break-word}
+.actionPanel :is(input,select),.placePanel input[type=range]{max-width:100%}
+.placePanel{display:grid;gap:.35rem;max-height:28dvh}
+.placePanel label{display:block}
+.placePanel button{justify-self:start}
+@media (max-height:460px) and (orientation:landscape){
+ .actionPanel{max-height:58dvh;width:min(50%,29rem)}
+ .placePanel{width:min(54%,29rem);max-height:39dvh}
+}

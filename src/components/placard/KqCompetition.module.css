@@ -1,0 +1,86 @@
+.arena { display:grid; gap:.85rem; color:var(--kq-ink,#122f2c); max-width:65rem; margin-inline:auto; width:100%; overflow-wrap:break-word; font-size:1rem; }
+.arena p { margin:.45rem 0; }
+.arena h3 { margin:.35rem 0 .6rem; font-size:1.2rem; }
+.arena button { display:inline-grid; place-content:center; min-height:44px; padding:.25rem .75rem; border:6px solid transparent; background:transparent; color:inherit; font:inherit; font-weight:700; border-image:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; text-align:center; }
+.arena button:not(:disabled), .arena summary, .arena label { cursor:pointer; }
+.arena button:disabled { opacity:.58; }
+.arena button.primary, .arena button[aria-pressed=true] { border-image-source:var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.arena button[aria-pressed=true]::before { content:"✓"; position:absolute; inset-inline-start:.5rem; }
+.arena button[aria-pressed=true] { position:relative; padding-inline-start:1.5rem; }
+.arena :focus-visible { outline:3px solid #18514d; outline-offset:3px; }
+.nav { display:flex; flex-wrap:wrap; gap:.45rem; }
+.sheet, .notice { padding:clamp(.65rem, 3vw, 1.15rem); border:11px solid transparent; border-image:var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.notice { color:#772e23; }
+.arena fieldset { margin:.8rem 0; border:1px solid #6f8881; border-radius:.4rem; min-inline-size:0; }
+.arena legend { font-weight:800; padding-inline:.25rem; }
+.gallery, .cards, .scores { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 10rem),1fr)); gap:.55rem; }
+.buddy, .card, .scores div { display:grid; align-content:start; gap:.35rem; padding:.5rem; background:#fff5d9; border:1px solid #6f8881; border-radius:.45rem; min-width:0; }
+.buddy:has(input:checked), .card:has(input:checked) { border-color:#174c45; box-shadow:inset 0 0 0 2px #174c45; }
+.buddy img { width:100%; height:5.25rem; object-fit:contain; object-position:left center; }
+.card p, .buddy span, .hint, .results span { font-size:.9rem; }
+.card label, .buddy { min-height:44px; }
+.card input, .buddy input { accent-color:#166256; width:1.1rem; height:1.1rem; }
+.progress { display:flex; gap:.3rem .85rem; align-items:baseline; flex-wrap:wrap; padding-block-end:.6rem; margin-block-end:.6rem; border-block-end:1px solid #78948a; }
+.arena summary { font-weight:700; min-height:36px; align-content:center; }
+/* Original KqGameDie artwork; only the row's footprint and placement change. */
+.dice { display:flex; align-items:center; justify-content:center; gap:clamp(.65rem,3vw,1.05rem); max-width:100%; margin:0; perspective:800px; }
+.dice > span[data-die-index] { --die-size:clamp(2.6rem,12.5vw,4.2rem); }
+.scores dd { margin:0; font-weight:800; }
+.results li { margin:.45rem 0; }
+.results li span { display:block; }
+.table { width:100%; border-collapse:collapse; text-align:start; font-size:.9rem; }
+.table td, .table th { text-align:start; border-bottom:1px solid #6f8881; padding:.35rem .15rem; overflow-wrap:anywhere; }
+
+.interior { position:relative; isolation:isolate; display:grid; overflow:hidden; min-height:clamp(9.25rem,32vw,16rem); border:2px solid #183d35; border-radius:.65rem; }
+.interior[data-competition-interior="entrance"] { min-height:clamp(8.5rem,32vw,14rem); }
+.painting { position:absolute; inset:0; z-index:-1; background:#204740 url("/placard/ui/competition/arene-estran-v1.webp") center 58% / cover no-repeat; }
+.floor { display:grid; justify-items:center; align-items:end; padding:0 .65rem 1.15rem; }
+.tableState { color:#fff1cf; background:#1b4841; border:1px solid #cfb47d; border-radius:.34rem; padding:.22rem .55rem; font-weight:750; font-size:.875rem; }
+.steps { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.26rem; list-style:none; padding:0; margin:.42rem 0 .82rem; }
+.steps li { min-width:0; display:grid; justify-items:center; align-content:start; text-align:center; gap:.25rem; font-size:clamp(.65rem,2.4vw,.82rem); }
+.steps li b { display:grid; place-items:center; width:clamp(1.4rem,5vw,2rem); aspect-ratio:1; border:1px solid #667d6e; border-radius:50%; background:#fff4d7; }
+.steps [data-done] b { background:#295b4e; color:#fff5d6; border-color:#245345; }
+.steps [aria-current="step"] b { background:#eac67b; border:2px solid #263d36; }
+.steps [aria-current="step"] span { font-weight:800; }
+.diceKey { display:flex; flex-wrap:wrap; gap:.25rem .8rem; list-style:none; padding:0; margin:.45rem 0; font-size:.86rem; }
+.diceKey b { min-width:1.55rem; display:inline-block; text-align:center; background:#ece3c8; border:1px solid #a48f68; color:#26473e; border-radius:.25rem; }
+@media (orientation:landscape) and (max-height:450px) { .interior, .interior[data-competition-interior="entrance"] { min-height:9.25rem; } }
+.situationCard { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:.7rem; margin:.2rem 0 .65rem; }
+.situationCard:has(.situationArtwork) { grid-template-columns:clamp(4.4rem,24%,8rem) minmax(0,1fr); }
+.situationArtwork { inline-size:100%; block-size:auto; aspect-ratio:1; object-fit:cover; object-position:center; border:1px solid #536e5d; border-radius:.4rem; }
+.situationCard h3 { margin:.12rem 0 .25rem; line-height:1.2; }
+.situationCard p { margin:.25rem 0; line-height:1.35; }
+.target { display:inline-block; padding:.2rem .42rem; background:#f6e1aa; border-left:3px solid #98743b; }
+.botteArtwork { inline-size:100%; max-inline-size:12rem; block-size:5.2rem; object-fit:cover; object-position:center; border:1px solid #8e9b80; border-radius:.3rem; }
+.cardFacts { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .6rem; font-size:.84rem; }
+.cardFacts b { border:1px solid #6c806f; border-radius:.3rem; padding:.12rem .34rem; background:#ece7c7; }
+
+.duelReveal{display:grid;gap:.55rem}
+.duelHeader{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap;background:var(--kq-sea);color:var(--kq-paper);border-bottom:4px double var(--kq-tin);padding:.65rem}
+.duelHeader h3,.duelHeader p{margin:0}
+.duelHeader button{color:var(--kq-ink)}
+.duelRing{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.35rem;min-height:8rem;border:3px double var(--kq-tin);background:linear-gradient(#103f3b66,#103f3bda),url("/placard/ui/competition/arene-estran-v1.webp") center / cover;color:var(--kq-paper);text-align:center;padding:.5rem}
+.duelSide,.duelTally{display:grid;justify-items:center;gap:.2rem;min-width:0}
+.duelSide{animation:duel-enter .4s both ease-out}
+.duelSide:last-child{--from:28px}
+.duelSide span,.duelTally b{background:var(--kq-brass);color:var(--kq-ink);padding:.23rem .55rem;border:1px solid #73451b;font-weight:800}
+.duelSide strong,.duelTally strong{background:var(--kq-sea);max-width:100%;overflow-wrap:anywhere;padding:.05rem .3rem}
+.duelRounds{margin:.25rem 0;padding-inline-start:1.5rem}
+.duelRounds li{border-bottom:1px solid #aeb8a1;padding:.35rem 0}
+.duelRounds li span{display:inline-block;margin-inline-start:.55rem}
+.duelRounds [data-round-revealed="true"] span{animation:duel-stamp .24s both ease-out}
+.duelResult{background:#ede8cd;border-left:4px solid var(--kq-slate);padding:.55rem .65rem}
+.duelResult h3{margin:0}
+.duelResult[data-visible="true"]{background:#fae3a9;border-color:var(--kq-brass);animation:duel-stamp .24s both ease-out}
+@keyframes duel-enter{from{transform:translateX(var(--from,-28px));opacity:.3}to{transform:none;opacity:1}}
+@keyframes duel-stamp{from{transform:translateY(.25rem);opacity:.5}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.duelSide,.duelRounds li span,.duelResult{animation:none!important}.duelReplay{display:none!important}}
+.buddyCarousel{max-width:31rem;margin-inline:auto}
+.buddyCard{display:grid;grid-template-columns:clamp(4.5rem,32%,10rem) minmax(0,1fr);align-items:center;gap:.45rem;background:#e8e8d0;border:1px solid #6f8881;padding:.55rem;touch-action:pan-y pinch-zoom}
+.buddyCard img{width:100%;max-height:12rem;object-fit:contain}
+.buddyCard img:first-child{grid-column:1}
+.buddyCard div:last-child{grid-column:2}
+.buddyCard div:only-child{grid-column:1/-1}
+.arena button{touch-action:manipulation}
+.arena{grid-template-columns:minmax(0,1fr);min-inline-size:0}
+.sheet{min-inline-size:0}

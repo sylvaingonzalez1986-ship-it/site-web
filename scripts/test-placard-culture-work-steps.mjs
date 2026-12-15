@@ -97,6 +97,20 @@ async function cultureChecks({ db, vite, scalar, query, migration, section, chec
     const saved = await whole(user); await rejects(name, call, pattern); check(`${name}: atomic rollback`, await whole(user), saved);
   };
 
+  const observer = await player({ allocation: 0 });
+  const observationRun = await start(observer.user);
+  const assessment = await vite.ssrLoadModule("/src/lib/kq-farm-stage-assessment.ts");
+  const observationParams = rollParams(observer.user, observationRun, "auto", {
+    ...observationRun.state, phase:"rolled", dice:null, bonusDie:null, farmObservationVersion:1,
+  });
+  const observationWork = await roll(observationParams);
+  check("A crop observation uses the existing half-hour receipt with no dice", [observationWork.state.dice, await hours(observer.user)], [null,.5]);
+  check("Replay does not debit a second observation", [(await roll(observationParams)).replayed,await hours(observer.user)], [true,.5]);
+  const openedObservation = await row(observationRun.id);
+  const observation = assessment.assessFarmStage({vitality:openedObservation.state.care.vitality,waterPercent:55,appliedYieldLossPercent:0});
+  await persist(observer.user,openedObservation,"resolve",game.resolveKqStage(openedObservation.state,undefined,{observation}));
+  check("Resolved crop journal stores evidence and no roll", [(await row(observationRun.id)).state.history[0].dice,(await row(observationRun.id)).state.history[0].observation,await hours(observer.user)], [null,observation,.5]);
+
   const expert = await player(), run = await start(expert.user), startQuote = await quote(expert.user, run.id);
   check("Quote selects booked Culture employee with exact half hour and skill", [startQuote.source, startQuote.stepHours, startQuote.employee.level, startQuote.employee.remainingHours], ["employee", .5, 10, 3]);
   check("Quote obeys shared UI validator", quoteModule.isKqCultureWorkQuote(startQuote), true);

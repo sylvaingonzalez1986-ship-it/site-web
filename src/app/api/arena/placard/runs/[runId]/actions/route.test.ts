@@ -62,6 +62,13 @@ describe("POST /api/arena/placard/runs/[runId]/actions", () => {
     expect(applyKqPlayerRunAction).not.toHaveBeenCalled();
   });
 
+  it("submits a crop observation for the selected zone without accepting client measurements", async () => {
+    const response = await POST(request({action:"observe",expectedStageIndex:2,expectedZoneId:"zone-est",workChoice:"player",dice:[6,6,6],vitality:100}),context);
+    expect(response.status).toBe(200);
+    expect(applyKqPlayerRunAction).toHaveBeenCalledExactlyOnceWith(customerId,runId,"observe",{
+      expectedStageIndex:2,expectedZoneId:"zone-est",workChoice:"player",
+    });
+  });
   it("binds a modern drying booking to the inspected zone, not a zone from a previous view",async()=>{
     const options={expectedStageIndex:4,expectedZoneId:"zone-est",dryingMethod:"net-dry-trim"};
     const res=await POST(request({action:"advance",...options}),context);

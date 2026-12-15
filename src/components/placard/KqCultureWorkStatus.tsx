@@ -88,8 +88,8 @@ function PlayerPortrait() {
   return player.profile ? <ChanvrierAvatar profile={player.profile} view="portrait" /> : <UserRound size={34} aria-hidden="true" />;
 }
 
-export function KqCultureWorkStatus({ quote, error, onRefresh, compact = false, detailsOnly = false, choices = [], selectedChoice = "player", onSelectChoice, selectionDisabled = false, playerRemainingHours }: {
-  quote: KqCultureWorkQuote | null; error: string; onRefresh: () => void; compact?: boolean; detailsOnly?: boolean;
+export function KqCultureWorkStatus({ quote, error, onRefresh, compact = false, detailsOnly = false, farmObservation = false, choices = [], selectedChoice = "player", onSelectChoice, selectionDisabled = false, playerRemainingHours }: {
+  quote: KqCultureWorkQuote | null; error: string; onRefresh: () => void; compact?: boolean; detailsOnly?: boolean; farmObservation?: boolean;
   choices?: KqCultureWorkOption[]; selectedChoice?: string; onSelectChoice?: (choice: string) => void; selectionDisabled?: boolean; playerRemainingHours?: number;
 }) {
   const employee = quote?.employee;
@@ -107,13 +107,13 @@ export function KqCultureWorkStatus({ quote, error, onRefresh, compact = false, 
       <div className={styles.top}>
         {!legacyStage ? <span className={styles.portrait} aria-hidden="true">{employee ? <KqStaffPortrait person={employee} /> : <PlayerPortrait />}</span> : null}
         <div className={styles.identity}><strong>{legacyStage ? "Étape déjà engagée" : employeeWorking ? `${employee.name} ${quote.paid ? "a assuré" : "assure"} cette étape` : quote.source === "blocked" ? "Culture en attente" : `Tu ${quote.paid ? "as assuré" : "assures"} cette étape`}</strong>
-          <span>{legacyStage ? "Pas de temps supplémentaire pour cette étape." : employeeWorking ? `${hours(quote.stepHours)} sur sa réservation · 0 h pour toi` : quote.source === "blocked" ? quote.reason ?? "La réservation ne couvre plus cette étape." : `${hours(quote.stepHours)} ${quote.paid ? "déjà comptée" : "au lancer"} sur ta journée`}</span>
+          <span>{legacyStage ? "Pas de temps supplémentaire pour cette étape." : employeeWorking ? `${hours(quote.stepHours)} sur sa réservation · 0 h pour toi` : quote.source === "blocked" ? quote.reason ?? "La réservation ne couvre plus cette étape." : `${hours(quote.stepHours)} ${quote.paid ? "déjà comptée" : farmObservation ? "à la vérification" : "au lancer"} sur ta journée`}</span>
           {legacyStage && quote.reason ? <small>{quote.reason}</small> : null}
           {quote.paid ? <small>Étape déjà comptabilisée.</small> : null}
         </div>
       </div>
       {employee ? <KqProgressMeter label={`${employee.name} · Culture restante`} value={employee.remainingHours} max={employee.allocatedHours} valueLabel={`${hours(employee.remainingHours)} / ${hours(employee.allocatedHours)}`} tone={employee.remainingHours >= quote.stepHours ? "teal" : "red"} /> : <p className={styles.remaining}>Ta réserve restante : <strong>{hours(quote.playerRemainingHours)}</strong></p>}
-      {quote.source === "blocked" ? <><p>{choices.some(option => option.available) ? "Choisis un autre portrait pour prendre le relais." : employee ? "Ajoute des heures Culture dans Personnel, ou attends le prochain jour travaillé." : "Ta réserve personnelle doit couvrir 0,5 h pour jouer cette étape."}</p><button type="button" onClick={onRefresh}>Actualiser les heures</button></> : null}
+      {quote.source === "blocked" ? <><p>{choices.some(option => option.available) ? "Choisis un autre portrait pour prendre le relais." : employee ? "Ajoute des heures Culture dans Personnel, ou attends le prochain jour travaillé." : "Ta réserve personnelle doit couvrir 0,5 h pour cette étape."}</p><button type="button" onClick={onRefresh}>Actualiser les heures</button></> : null}
       {!compact ? <details open={detailsOnly || undefined}><summary>Heures et bonus de cette étape</summary>
         <KqHelpDashboard>
         <KqHelpGrid art="help-time" items={[

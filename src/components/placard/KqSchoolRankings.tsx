@@ -102,7 +102,7 @@ function RankingsSession({ ownerId, onTournament }: Props) {
             : <p>Les finales de la semaine et les titres remportés.</p>}
         </KqChapterHeading>
         <div className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={onTournament}>Tournoi <ArrowRight size={18} aria-hidden="true" /></button>
+          <button type="button" className={styles.primary} onClick={onTournament}>Ma partie d’archive <ArrowRight size={18} aria-hidden="true" /></button>
           {ownerId ? <button type="button" onClick={() => void load()} disabled={loading} data-school-ranking-refresh>
             <RefreshCw size={17} aria-hidden="true" />Actualiser
           </button> : null}

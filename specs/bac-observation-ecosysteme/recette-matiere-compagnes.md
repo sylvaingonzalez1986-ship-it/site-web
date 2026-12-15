@@ -1,0 +1,8 @@
+# Retour de matière des plantes compagnes
+
+La taille, le retrait et la sénescence ne créditent pas directement l’azote. La matière rejoint le stock frais du bac, puis le moteur la transforme selon les mêmes relevés d’eau, d’air et d’activité que ceux déjà utilisés pour ce stock. À l’enregistrement suivant de cet état (par exemple un arrosage réussi), chaque tranche de 12 points de matière transformée par m² crédite un point au compte d’azote existant. Le reliquat reste en mémoire. Ce sont des indices d’équilibrage du jeu, pas des grammes ni une calibration agronomique.
+
+Les nouvelles compagnes s’inscrivent au premier geste enregistré. Pour un bac déjà doté de compagnes, le premier point confirmé ouvre le suivi sans convertir rétroactivement la matière déjà comptée. La simple lecture peut montrer une transformation projetée, sans muter le compte ni consommer de matière une seconde fois. Aucun nouveau bonus indépendant n’est créé à la récolte : le compte conserve le seuil et les conditions du dispositif existant. Aucun bonus aromatique ou commercial lié à l’espèce compagne.
+
+## Recette
+Lancer `node_modules/.bin/vitest run src/lib/supabase/kq-living-beds.test.ts`. Sur le vrai parcours de commande en base isolée, un bac fictif au repos dispose de 18 points frais et d’un habitat favorable. Après six jours de jeu, la projection indique 18 points transformés, mais zéro crédit durable. Arrosage confirmé : 1 point d’azote au compte, reliquat 6. Rejouer le même reçu : même total. Un ancien stock de 120 points transformés reste historique, sans crédit rétroactif. Les galeries, plantes, masses et coûts ne sont pas modifiés par le calcul d’azote.

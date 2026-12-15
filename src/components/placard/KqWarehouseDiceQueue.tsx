@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Dices } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { KQ_BUDDIES } from "@/lib/kanab-quest-game";
 import { KQ_CULTIVATION_EVENTS } from "@/lib/kanab-quest-buddie-cultivation";
 import { getKqCultureEventWindow } from "@/lib/kanab-quest-culture-cycle";
@@ -36,7 +36,7 @@ export function KqWarehouseDiceQueue({ runs, now, blocked, refresh, open }: {
   }, [next, now, refresh, blocked]);
   // On return the player gets the queue. Only a newly witnessed opening can interrupt idle viewing.
   useEffect(() => {
-    const newlyReady = ready.find(({ event, run }) => Date.parse(event.openedAt ?? event.opensAt) > firstObservation.current && !seen.current.has(run.runId + event.id));
+    const newlyReady = ready.find(({ event, run }) => Boolean(run.campaignId) && Date.parse(event.openedAt ?? event.opensAt) > firstObservation.current && !seen.current.has(run.runId + event.id));
     if (!newlyReady || blocked) return;
     const show = () => {
       if (document.hidden || document.querySelector('dialog[open],[popover]:popover-open') || seen.current.has(newlyReady.run.runId + newlyReady.event.id)) return;
@@ -47,7 +47,7 @@ export function KqWarehouseDiceQueue({ runs, now, blocked, refresh, open }: {
     document.addEventListener("close", show, true);
     return () => { clearTimeout(timer); document.removeEventListener("close", show, true); };
   }, [blocked, ready, open]);
-  return ready.length ? <details className={board.contextSection}><summary><Dices size={16} aria-hidden="true" /> Dés disponibles · {ready.length}</summary>
+  return ready.length ? <details className={board.contextSection}><summary><CalendarClock size={16} aria-hidden="true" /> Étapes disponibles · {ready.length}</summary>
     {ready.map(({ run, event, href }) => <button key={run.runId + event.id} type="button" className={board.control} disabled={blocked}
       onClick={() => open(href)}>{KQ_BUDDIES.find(item => item.code === run.buddieCode)?.name ?? run.buddieCode} · {KQ_CULTIVATION_EVENTS.find(item => item.id === event.kind)?.label}</button>)}
   </details> : null;

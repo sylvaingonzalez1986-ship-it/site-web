@@ -1,0 +1,21 @@
+# Habitats racinaires et chaîne de litière
+
+**Choix du joueur :** construire un couvert avec des plantes qui exploitent la même couche, les répartir en profondeur, ou isoler une compagne en pot. Le pot garde son eau et ne concurrence pas le bac. Les classes de profondeur sont des paramètres du jeu : les nouveaux plants puisent d’abord en surface ; après leur installation, le basilic et l’œillet d’Inde puisent principalement au milieu, tandis que le thym et l’alysson restent en surface. Aucun effet par cellule horizontale fictive. Les anciens pieds ne sont pas repartis rétroactivement.
+
+**Calcul:** le simulateur place tout ou partie du prélèvement déjà compris dans la baisse de la réserve dans la couche des racines, avant les échanges habituels. Plafond par réserve de couche et par baisse réellement calculée : pas de seconde soustraction, pas d’eau créée. À eau moyenne identique, la répartition peut changer. La croissance des nouvelles compagnes utilise la réserve de leur couche et la concurrence des seules racines voisines dans cette couche (sans se pénaliser elle-même). Le Canvas et la fiche lisent cette couche du serveur, sans modèle parallèle.
+
+**Chaîne de matière:** la litière fraîche peut être transformée directement ou fragmentée par les cloportes observés en surface et les vers épigés adultes actifs en surface. Les fragments restent une ressource au pas suivant. Le mycélium actif module la transformation. Une matière fragmentée ne constitue pas un crédit d’azote ; seule la matière transformée suit le compte unique existant. L’humidité, l’air et la faune utilisée proviennent du même habitat. Les lots déjà plantés gardent leur flux historique jusqu’à une nouvelle plantation.
+
+## Reproduire sur la branche isolée
+
+- `node_modules/.bin/vitest run src/lib/supabase/kq-living-beds.test.ts`
+- `CHROME_PATH=/chemin/chromium node scripts/audit-kq-bed-warehouse-immersion.mjs --companions`
+- Après un arrosage, le signal dans la coupe utilise les différences du reçu serveur, pas la différence entre deux visites. Sans paire fiable, seul l’apport est signalé, sans surlignage par couche. Rouvrir la même coupe ne rejoue pas le signal.
+- Dans **Entrepôt → Zone → Sol vivant → Ouvrir la coupe → Observer**, sélectionner le basilic ; la profondeur des racines et la lecture d’eau correspondent. **Indices** distingue les états de la litière.
+- Eau : deux variantes du même bac, même arrosage et même horloge : seule la profondeur de prélèvement change. La moyenne et le total restent égaux, le milieu est plus sec s’il porte les racines. Un basilic témoin à 60 points de biomasse arrive à 66 quand son voisin exploite une autre couche, contre 64 dans la même couche. Revoir fiche et habitat après rechargement ne rejoue aucune plantation ni recharge.
+- Matière : pour 12 unités fraîches, sans faune, 9 fraîches + 3 transformées. Avec deux groupes compatibles, 5 fraîches + 4 fragmentées + 3 transformées. La somme reste 12 ; à sec, aucun transfert. Aucune conversion immédiate des fragments.
+- Les fenêtres de prélèvement après plantation, leur durée, les correspondances par espèce et les coefficients de croissance/transformation sont des réglages fictifs. L’architecture en couches s’inspire du [modèle de prélèvement racinaire de Couvreur et al.](https://hess.copernicus.org/articles/16/2957/2012/), sans emprunter ses équations ni ses valeurs.
+
+## Interactions non activées
+
+Le prélèvement et la chaîne de matière sont des interactions jouables dans cette version candidate. Les fleurs ne créent pas de syrphe, et une chrysope stockée n’est pas une population maintenue par une plante. Le basilic ne reçoit aucun effet générique contre les pucerons : l’essai sur poivron et puceron vert du pêcher ne se transpose pas au chanvre ni à d’autres espèces. [L’essai comparatif sur chanvre](https://pubmed.ncbi.nlm.nih.gov/39826128/) trouve des dynamiques différentes selon les espèces et ne soutient pas une colonisation durable par le puceron vert du pêcher sur le cultivar Maverick testé. Le scénario fictif explicitement typé reste disponible au test et lit dorénavant la couche effectivement utilisée par les racines. L’aleurode et le syrphe ne sont pas remplacés par des espèces tierces.

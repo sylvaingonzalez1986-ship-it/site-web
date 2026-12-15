@@ -36,7 +36,7 @@ export function KqVisitChanges({ storageKey, storage, cashCents, readyLotCount, 
     : change.kind === "affinage" && change.flowerId !== primaryFlowerId;
   return <section className={styles.visitChange} aria-label="Depuis ton dernier passage" data-visit-change={change.kind}>
     <p><strong>Depuis ton dernier passage</strong>
-      <span>{change.kind === "culture" ? "Le prochain lancer est disponible." : change.kind === "affinage"
+      <span>{change.kind === "culture" ? "Une étape de culture est disponible." : change.kind === "affinage"
         ? `${change.varietyName} a fini de s’affiner.`
         : `Ta caisse a ${change.deltaCents > 0 ? "augmenté" : "diminué"} de ${formatKqCash(Math.abs(change.deltaCents))}.`}</span></p>
     {showAction && change.kind !== "caisse" && <button type="button" onClick={() => change.kind === "culture" ? onCulture(change.runId) : onLot(change.flowerId)}>

@@ -8,7 +8,7 @@ import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/securit
 import { applyKqPlayerRunAction, type KqRunAction } from "@/lib/supabase/kanab-quest-backend";
 import { isKqCultureWorkChoice, type KqCultureWorkChoice } from "@/lib/kanab-quest-culture-work";
 
-const ACTIONS = new Set<KqRunAction>(["roll", "resolve", "advance", "redraw", "heritage", "heritage-swap"]);
+const ACTIONS = new Set<KqRunAction>(["roll", "observe", "resolve", "advance", "redraw", "heritage", "heritage-swap"]);
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -55,7 +55,7 @@ export async function POST(request: Request, context: { params: Promise<{ runId:
   if (!action || !ACTIONS.has(action)) {
     return NextResponse.json({ error: "Action invalide." }, { status: 400 });
   }
-  if (body.workChoice !== undefined && (action !== "roll" || !isKqCultureWorkChoice(body.workChoice))) {
+  if (body.workChoice !== undefined && ((action !== "roll" && action !== "observe") || !isKqCultureWorkChoice(body.workChoice))) {
     return NextResponse.json({ error: "Prise en charge invalide." }, { status: 400 });
   }
   if (body.dryingMethod !== undefined && (action !== "advance" || body.expectedStageIndex !== 4 || !isKqDryingMethod(body.dryingMethod))) {
@@ -80,7 +80,7 @@ export async function POST(request: Request, context: { params: Promise<{ runId:
   const { runId } = await context.params;
   try {
     const result = await applyKqPlayerRunAction(session.customerId, runId, action,
-      action === "roll" || Object.keys(options).length ? options : undefined);
+      action === "roll" || action === "observe" || Object.keys(options).length ? options : undefined);
     return NextResponse.json({ ...result, serverNow: new Date().toISOString() }, {
       headers: {
         "Cache-Control": "private, no-store, max-age=0",

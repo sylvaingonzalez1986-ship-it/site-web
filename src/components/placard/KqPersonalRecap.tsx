@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { usesKqFarmObservation } from "@/lib/kq-farm-stage-assessment";
 import { FlaskConical, Heart, Leaf } from "lucide-react";
 import { getKqStageDisplayName, KQ_STAGES, type KqGameState } from "@/lib/kanab-quest-game";
 import { getKqPersonalCultureSummary, getKqPersonalJurySummary } from "@/lib/kanab-quest-player-feedback";
@@ -56,6 +57,7 @@ function CultureAdvice({ advice }: { advice: KqCultureCardAdvice }) {
 }
 
 export function KqCultureRecap({ state }: { state: KqGameState }) {
+  const farmObservation = usesKqFarmObservation(state);
   const summary = getKqPersonalCultureSummary(state);
   const analysis = getKqCultureAnalysis(state);
   if (!summary || !analysis) return null;
@@ -133,14 +135,14 @@ export function KqCultureRecap({ state }: { state: KqGameState }) {
                 {stage.effects.length ? <ul className={styles.explanationList}>{stage.effects.map((effect, index) => <li key={index}>{effect}</li>)}</ul> : null}
                 {stage.careActions.length ? <div className={styles.episodeCare}><h5>Tes interventions</h5>{stage.careActions.map((action, index) => <p key={index}>{action}</p>)}</div> : null}
                 {evidence.playedCards.length ? <p><strong>Cartes jouées :</strong> {evidence.playedCards.map(card => card.name).join(" · ")}.</p> : null}
-                <details className={styles.disclosure} data-recap-calculations><summary>Dés et calculs de cette étape</summary><ul className={styles.explanationList}>{evidence.evidence.map((fact, index) => <li key={index}>{fact}</li>)}</ul></details>
+                <details className={styles.disclosure} data-recap-calculations><summary>{farmObservation ? state.history[stage.index]?.dice ? "Ancien lancer et calculs" : "Relevé et calculs de cette étape" : "Dés et calculs de cette étape"}</summary><ul className={styles.explanationList}>{evidence.evidence.map((fact, index) => <li key={index}>{fact}</li>)}</ul></details>
               </div>
             </li>;
           })}
         </ol>
         {story.notes.length ? <div data-analysis-legacy>{story.notes.map((note, index) => <p key={index} className={styles.note}>{note}</p>)}</div> : null}
       </details>
-      {analysis.advice.length ? <section className={styles.nextCulture} aria-label="Cartes à considérer pour une prochaine culture"><div className={styles.sectionHeading}><h4>Une piste pour la prochaine</h4><small>À partir de tes dés</small></div><CultureAdvice advice={analysis.advice[0]} />
+      {!farmObservation && analysis.advice.length ? <section className={styles.nextCulture} aria-label="Cartes à considérer pour une prochaine culture"><div className={styles.sectionHeading}><h4>Une piste pour la prochaine</h4><small>À partir de tes dés</small></div><CultureAdvice advice={analysis.advice[0]} />
         {analysis.advice.length > 1 ? <details className={styles.disclosure}><summary>Voir une autre possibilité</summary><CultureAdvice advice={analysis.advice[1]} /></details> : null}
       </section> : null}
     </div>

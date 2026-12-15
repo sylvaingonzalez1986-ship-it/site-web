@@ -356,3 +356,12 @@
 .wormPopulation [data-worm-population="epigeic"] { --worm-bar: #9e4c34; }
 .wormPopulation [data-worm-population="endogeic"] { --worm-bar: #42755f; }
 .wormPopulation [data-worm-population="anecic"] { --worm-bar: #665279; }
+
+.companions ul {list-style:none;padding:0;margin:0;}
+.companions li {padding:.6rem 0;border-bottom:1px solid #53685655;overflow-wrap:anywhere;}
+.companions p {margin:.3rem 0;}
+.companions details {margin-top:.75rem;}
+.companions summary {min-height:44px;align-content:center;cursor:pointer;font-weight:700;}
+.companionFields {display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0;}
+.companionFields label {flex:1 1 8rem;min-width:0;}
+.companionFields select {display:block;width:100%;min-height:44px;font:inherit;}

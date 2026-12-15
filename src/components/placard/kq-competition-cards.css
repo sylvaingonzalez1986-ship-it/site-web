@@ -1,0 +1,44 @@
+/* Botte: a proper tabletop hand, not a row of expanded information panels. */
+[data-kq-competition] .botte-hand-heading{display:flex;align-items:baseline;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
+[data-kq-competition] .botte-hand-heading span{font-size:.92rem;color:#315f54;font-weight:700}
+[data-kq-competition] .botte-carousel{max-width:29rem;margin-inline:auto;min-width:0}
+[data-kq-competition] .botte-navigation{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;gap:.35rem;margin:.5rem 0 .72rem}
+[data-kq-competition] .botte-navigation div>small{display:block;color:#3c5a51;font-size:.81rem}
+[data-kq-competition] .botte-counter{font-variant-numeric:tabular-nums;font-weight:700}
+[data-kq-competition] .botte-arrow{font-size:1.75rem;padding:0;line-height:1;min-width:44px;touch-action:manipulation}
+[data-kq-competition] .botte-arrow:disabled{opacity:.42;cursor:default}
+[data-kq-competition] .botte-stage{position:relative;touch-action:pan-y pinch-zoom;padding:0 clamp(.5rem,5vw,1.3rem) .3rem;isolation:isolate}
+[data-kq-competition] .botte-stage[data-stack=true]::before,.botte-stage[data-stack=true]::after{content:"";position:absolute;z-index:-1;top:11%;bottom:7%;width:58%;border:2px solid #163e3a;border-radius:13px;background:repeating-linear-gradient(45deg,#244957 0 2px,#2a5360 2px 6px);box-shadow:0 3px 0 #183a3977;pointer-events:none}
+[data-kq-competition] .botte-stage[data-stack=true]::before{left:5%;transform:rotate(-5deg)}
+[data-kq-competition] .botte-stage[data-stack=true]::after{right:5%;transform:rotate(5deg)}
+[data-kq-competition] .botte-card{--card-metal:#9eb8a7;--card-glint:#d8e5ce;--card-ink:#133934;--card-deep:#113d38;position:relative;min-width:0;display:grid;grid-template-rows:auto auto auto auto auto;gap:0;padding:6px;border:2px solid #142b30;border-radius:13px;background:var(--card-metal);box-shadow:0 4px 0 #1b3234,0 6px 12px #16312b38;overflow:hidden;color:var(--card-ink)}
+[data-kq-competition] .botte-card[data-botte-rarity=uncommon]{--card-metal:#6eaaa1;--card-glint:#c7e6d8;--card-ink:#133a36;--card-deep:#174944}
+[data-kq-competition] .botte-card[data-botte-rarity=rare]{--card-metal:#8ea8bf;--card-glint:#dce7f1;--card-ink:#213747;--card-deep:#28445a}
+[data-kq-competition] .botte-card[data-botte-rarity=epic]{--card-metal:#d6a64c;--card-glint:#ffe4a0;--card-ink:#452c0e;--card-deep:#514022}
+[data-kq-competition] .botte-card-header{display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.45rem .55rem;background:var(--card-deep);color:#fff4d8;border:1px solid var(--card-glint);border-radius:8px 8px 0 0}
+[data-kq-competition] .botte-title{min-width:0}
+[data-kq-competition] .botte-title>span,.botte-footer{font-weight:700;letter-spacing:.07em;text-transform:uppercase;font-size:.67rem}
+[data-kq-competition] .botte-title h3{margin:.12rem 0 .1rem;font-size:clamp(1.38rem,5.1vw,1.83rem);line-height:1.03;overflow-wrap:normal}
+[data-kq-competition] .botte-xp{display:grid;place-items:center;align-content:center;flex:none;width:2.55rem;aspect-ratio:1;line-height:1;background:var(--card-glint);color:var(--card-ink);border:1px solid var(--card-ink);border-radius:50%;box-shadow:inset 0 0 0 2px var(--card-metal)}
+[data-kq-competition] .botte-xp strong{font-family:var(--font-display);font-size:1.36rem}
+[data-kq-competition] .botte-xp span{font-weight:700;font-size:.62rem}
+[data-kq-competition] .botte-picture{position:relative;display:grid;place-items:center;isolation:isolate;height:clamp(8.7rem,40vw,13rem);border:1px solid var(--card-ink);border-block:0;background:var(--card-deep);overflow:hidden}
+[data-kq-competition] .botte-picture::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 2px #f4e7b65c,inset 0 0 16px #132f3844;pointer-events:none}
+[data-kq-competition] .botte-picture img.card-art{display:block;width:100%;height:100%;max-height:none;min-height:0;object-fit:cover;object-position:center;border-radius:0}
+[data-kq-competition] .botte-picture svg{width:53%;max-height:85%;filter:drop-shadow(0 3px 2px #0e292b77)}
+[data-kq-competition] .botte-type{display:flex;justify-content:space-between;align-items:center;gap:.2rem .55rem;flex-wrap:wrap;padding:.32rem .5rem;background:var(--card-glint);border:1px solid var(--card-ink);font-weight:700;font-size:.82rem}
+[data-kq-competition] .botte-type strong{font-size:.95rem;line-height:1}
+[data-kq-competition] .botte-effect{padding:.52rem .6rem;background:#fff3d4;border-inline:1px solid var(--card-ink);font-size:.97rem;line-height:1.35;min-height:3.75rem}
+[data-kq-competition] .botte-effect p{margin:0}
+[data-kq-competition] .botte-footer{display:flex;justify-content:space-between;align-items:center;gap:.25rem;padding:.29rem .5rem;color:#fff4d8;background:var(--card-deep);border:1px solid var(--card-glint);border-radius:0 0 8px 8px}
+[data-kq-competition] .botte-command{text-align:center;margin-top:.62rem;min-height:44px}
+[data-kq-competition] .botte-command p{margin:.3rem 0;color:#315247;font-size:.88rem}
+[data-kq-competition] .botte-command p span{display:block}
+[data-kq-competition] .botte-command button{max-width:100%}
+[data-kq-competition] .botte-command button:disabled{opacity:.55}
+@media(min-width:740px) and (max-height:450px){[data-kq-competition] .botte-picture{height:8.25rem}}
+
+[data-kq-competition] .botte-card-header h3{margin:.12rem 0 .1rem;font-family:var(--font-display,inherit);line-height:1.04;font-size:clamp(1.38rem,5.1vw,1.83rem)}
+[data-kq-competition] .botte-command button.gold{border-image-source:var(--game-control-gold)}
+[data-kq-competition] .botte-picture img{width:100%;height:100%;max-inline-size:none;block-size:100%;object-fit:cover;border:0;border-radius:0}
+[data-kq-competition] .botte-arrow:disabled{opacity:.42}

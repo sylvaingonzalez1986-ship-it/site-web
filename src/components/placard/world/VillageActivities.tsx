@@ -39,9 +39,9 @@ const ACTIVITIES: Record<VillageBuildingKind, readonly Activity[]> = {
     { label: "Mes packs", detail: "Packs et Maison des cartes", href: "/arene/placard?view=shop", Icon: ShoppingBag },
     { label: "Ma collection", detail: "Parcourir mon album", href: "/arene/placard?view=shop&tab=collection", Icon: Boxes },
   ],
-  arena: [{ label: "Jury & duels", detail: "Présenter mes Fleurs et participer aux duels", href: "/arene/placard?view=arena", Icon: Swords }],
+  arena: [{ label: "Présenter une Fleur au jury", detail: "Retrouver aussi l’historique des anciens duels", href: "/arene/placard?view=arena", Icon: Swords }],
   missions: [{ label: "Mes missions", detail: "Défis et récompenses", href: "/arene/placard?view=missions", Icon: Target }],
-  collection: [{ label: "Ouvrir le QuizzShow", detail: "", href: "/arene/placard?view=school", Icon: DoorOpen }],
+  collection: [{ label: "Entrer dans l’Arène", detail: "Joue les six étapes avec ton buddy, tes cartes et les dés.", href: "/arene/placard?view=competition", Icon: DoorOpen }],
 };
 
 export function VillageActivities({ id, name, nodeRef, fallback, onClose, snapshot, onNavigate }: {

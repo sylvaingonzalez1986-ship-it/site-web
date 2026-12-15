@@ -13,7 +13,7 @@ const CONTEXT_LESSONS = ["livingBed", "mulch", "coverage", "cleaning", "irrigati
 export type SylvainLessonId = (typeof INITIAL_LESSONS)[number] | (typeof CONTEXT_LESSONS)[number];
 
 type SylvainDestination = {
-  view: "hub" | "workshop" | "game" | "harvests" | "staff" | "school" | "market" | "missions" | "shop" | "treasury" | "social" | "arena";
+  view: "hub" | "workshop" | "game" | "harvests" | "staff" | "school" | "market" | "missions" | "shop" | "treasury" | "social" | "arena" | "competition";
   section?: string;
   href?: string;
 };
@@ -176,13 +176,13 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   encyclopedia: {
     title: "Chercher dans l’encyclopédie",
-    body: "Dans QuizzShow, l’encyclopédie permet d’ouvrir une fiche et d’en consulter les sources. Cherche un sujet rencontré dans ta partie pour retrouver l’explication.",
+    body: "À l’École, l’encyclopédie permet d’ouvrir une fiche et d’en consulter les sources. Cherche un sujet rencontré dans ta partie pour retrouver l’explication.",
     action: "Repérer les fiches", targets: ["encyclopedia"], destination: { view: "school", section: "learn" },
   },
   quiz: {
-    title: "Découvrir le tournoi QuizzShow",
-    body: "Ouvre le tournoi pour voir les sessions et leurs conditions. Tu peux revenir à l’encyclopédie pour approfondir le sujet avant de rejoindre une session.",
-    action: "Repérer les sessions du tournoi", targets: ["quiz"], destination: { view: "school", section: "tournament" },
+    title: "Découvrir l’Arène de cartes et de dés",
+    body: "Choisis ton Buddie et tes cartes, puis joue les six étapes. L’entraînement n’engage ni classement, ni stock, ni argent.",
+    action: "Repérer les commandes de l’Arène", targets: ["quiz"], destination: { view: "competition" },
   },
   individualJury: {
     title: "Noter ce lot sans duel",

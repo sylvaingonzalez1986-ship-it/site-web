@@ -338,7 +338,7 @@ export async function playKqRemoteCard(
 
 export async function applyKqRemoteAction(
   runId: string,
-  action: "roll" | "resolve" | "advance" | "redraw" | "heritage",
+  action: "roll" | "observe" | "resolve" | "advance" | "redraw" | "heritage",
   request: typeof fetch = fetch,
   options: { expectedStageIndex?: number; expectedZoneId?: string; workChoice?: KqCultureWorkChoice; dryingMethod?: KqDryingMethod } = {},
 ) {

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterAll,beforeAll,expect,it,vi } from "vitest";
+import { openPlacardIsolatedPostgres } from "../../../scripts/lib/placard-isolated-postgres.mjs";
 import { installWarehouseCareFixture } from "../../../scripts/lib/warehouse-care-fixture.mjs";
 import { KQ_MEDIUM_ACCOUNT,getKqBedCyclesBeforeFeed,getKqBedMixVolume,isKqSameBedDosage,parseKqMediumRequest,type KqBedArthropodLife,type KqBedHabitat,type KqBedMixQuote,type KqBedWormLife,type KqMediumSnapshot } from "../kq-medium-recipes";
 
@@ -13,6 +14,7 @@ import { privateBedCycle, type CycleFixture } from "../kq-private-bed-cycle";
 import type { KqStorageLot } from "../kanab-quest-storage";
 import type { KqDryingTransferReceipt } from "../kanab-quest-api";
 import { applyKqPlayerRunAction,applyKqRunAction } from "./kanab-quest-backend";
+import { kqSettledIncidentRuns } from "../kanab-quest-incident-schedule";
 import { startKqGame,type KqGameState } from "../kanab-quest-game";
 import { getKqBuddieCultivationProfile } from "../kanab-quest-buddie-cultivation";
 import { kqSoloDryingTransferReadyAt } from "../kq-drying-method";
@@ -30,7 +32,13 @@ vi.mock("@/lib/security-rate-limit",()=>({getRequestIp:()=>"127.0.0.1",
  hitRateLimit:async()=>({allowed:true,retryAfterSeconds:0}),logRateLimitRejection:vi.fn()}));
 
 const database=mkdtempSync(join(tmpdir(),"kq-bac-stock-"));
-let db=new PGlite(database);
+let db: PGlite;
+let native: Awaited<ReturnType<typeof openPlacardIsolatedPostgres>> | undefined;
+const onNative = process.env.KQ_TEST_POSTGRES_NATIVE === "1";
+const concurrent = () => {
+ if (!native) throw new Error("Missing isolated PostgreSQL");
+ return native.open() as unknown as PGlite;
+};
 const user=randomUUID(), other=randomUUID();
 const zones=[
  {id:"bac",name:"Bac",active:true,x:3,y:4,width:1,height:1,optionCodes:["SIM-SUBSTRATE-01"]},
@@ -38,8 +46,8 @@ const zones=[
 ];
 const layout={version:1,floor:{columns:10,rows:10},zones,stationPlacements:[]};
 const read=(name:string)=>readFileSync(`supabase/migrations/${name}.sql`,"utf8");
-async function call(command?:object,key:string|null=command?randomUUID():null,id:string=user){
- return (await db.query<{s:KqMediumSnapshot}>("SELECT rpc_kq_medium($1,$2,$3) s",[id,key,command??null])).rows[0].s;
+async function call(command?:object,key:string|null=command?randomUUID():null,id:string=user,session=db){
+ return (await session.query<{s:KqMediumSnapshot}>("SELECT rpc_kq_medium($1,$2,$3) s",[id,key,command??null])).rows[0].s;
 }
 const bed=async()=>(await call()).livingSoil!.beds.bac;
 async function sow(zone="bac",id=user){
@@ -52,6 +60,10 @@ const finish=async(run:string)=>db.query("UPDATE kq_runs SET status='completed' 
 const fill={action:"bed-fill",zoneId:"bac",expectedArea:1,expectedCents:12900};
 
 beforeAll(async()=>{
+ if(onNative){
+  native=await openPlacardIsolatedPostgres({acceptJsonText:true});
+  db=concurrent();
+ }else db=new PGlite(database);
  await installWarehouseCareFixture(db,{cleaning:true,network:true});
 
  const calendar=read("20261205001600_kq_culture_play_windows");
@@ -72,7 +84,7 @@ beforeAll(async()=>{
   await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[id,layout]);
  }
 },30000);
-afterAll(async()=>{try{await db.close();}finally{rmSync(database,{recursive:true,force:true});}});
+afterAll(async()=>{try{if(native)await native.close();else await db?.close();}finally{rmSync(database,{recursive:true,force:true});}});
 
 it("parses exact commands and never trusts a client-supplied volume",()=>{
  const key=randomUUID();
@@ -1272,7 +1284,7 @@ it("transfère deux récoltes comparables au Stockage une seule fois après le S
  expect(stored.bac.map((score,i)=>score-stored.grand[i])).toEqual([6,4]);
  const persisted=await rows();
  await db.close();
- db=new PGlite(database);
+ db=native?concurrent():new PGlite(database);
  await clock(ready+3600000);
  expect(await queued()).toEqual([]);
  expect(await move(first.flowerId)).toEqual(persisted.find(row=>row.state.flowerId===first.flowerId)?.state.dryingTransfer);
@@ -2187,7 +2199,7 @@ it("S6 : refuse le retrait fantôme et supprime ses effets sur le nouveau pailla
   fastCompost:true,habitat:{arthropodLife:{springtails:{deaths:4,animals:[{id:5},{id:6}]}}}});
  expect((await call(revive,freshKey,owner)).cashCents).toBe(fresh.cashCents);
  await expect(call(revive,undefined,owner)).rejects.toThrow("kq_bed_plan_changed");
- await db.close();db=new PGlite(database);
+ await db.close();db=native?concurrent():new PGlite(database);
  expect(await current()).toEqual(fresh.livingSoil!.beds.bac);
 },120000);
 
@@ -2644,3 +2656,848 @@ it("Mémoire : un rattrapage antérieur n'antidate pas les relevés ni ne rempla
   [JSON.stringify([first,current]),{...delayed,water:99,worms:43,woodlice:18,springtails:2}])).rows[0].entries;
  expect(out).toEqual([first,delayed,current]);
 });
+
+it("Galeries : conserve les contours hérités et fermés sans inventer de creusement",async()=>{
+ await db.exec(read("20261215172000_kq_bed_gallery_geometry"));
+ const owner=randomUUID(),run=randomUUID();
+ const {rows:[result]}=await db.query<{legacy:unknown[];closed:unknown[];cap:unknown[];unknown:unknown}>(`
+  WITH p AS (
+   SELECT jsonb_populate_record(NULL::public.kq_bed_habitat_history,
+    jsonb_build_object('user_id',$1::uuid,'run_id',$2::uuid,'zone_id','bac','gallery_tracked',true,
+     'gallery_top',4,'gallery_mid',0,'gallery_deep',0)) h
+  ), inherited AS (SELECT public.kq_bed_sync_gallery(h,true) h FROM p)
+  SELECT (h).gallery_segments legacy,
+   (public.kq_bed_sync_gallery(jsonb_populate_record(h,'{"gallery_top":0}'),false)).gallery_segments closed,
+   (public.kq_bed_sync_gallery(jsonb_populate_record(h,'{"gallery_top":24,"gallery_mid":24,"gallery_deep":24}'),false)).gallery_segments cap,
+   (public.kq_bed_sync_gallery(jsonb_populate_record(h,'{"gallery_tracked":false,"gallery_segments":null}'),true)).gallery_segments unknown
+  FROM inherited`,[owner,run]);
+ expect(result.legacy).toEqual([
+  expect.objectContaining({id:"0-0",inherited:true,progress:1,open:1}),
+  expect.objectContaining({id:"0-1",inherited:true,progress:.333333,open:.333333})
+ ]);
+ expect(result.closed).toEqual(result.legacy.map(g=>({...g as object,open:0})));
+ expect(result.cap).toHaveLength(24);
+ expect(result.unknown).toBeNull();
+},60000);
+
+
+it("Galeries : même rattrapage, checkpoint d’arrosage, repos puis nouveau semis",async()=>{
+ const savedClock=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  const owner=randomUUID(),run=randomUUID(),next=randomUUID(),card=randomUUID(),code="eco-gallery-history";
+  const anchor=(await db.query<{t:string}>("SELECT (clock_timestamp()-interval '18 hours')::text t")).rows[0].t;
+  async function clock(t:string){await db.query("UPDATE fixture_storage_clock SET at_time=$1",[t]);}
+  async function at(origin:string,slots:number){
+   return (await db.query<{t:string}>("SELECT kq_game_elapsed_deadline($1,$2*21600,rpc_kq_game_clock_cutover())::text t",[origin,slots])).rows[0].t;
+  }
+  await clock(anchor);
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,{...layout,zones:[{...zones[0],buddieCode:code}]}]);
+  const filled=await call(fill,undefined,owner);
+  const cover=await call({action:"bed-mulch",zoneId:"bac",expectedRevision:filled.livingSoil!.beds.bac.revision,material:"leaves",
+   origin:"buy",expectedCents:500,expectedMinutes:30},undefined,owner);
+  const guild=await call({action:"bed-worms",zoneId:"bac",expectedRevision:cover.livingSoil!.beds.bac.revision,
+   expectedCents:750,guild:"epigeic"},undefined,owner);
+  expect(guild.livingSoil!.beds.bac.colonies?.wormGuilds?.epigeic).toBe(true);
+  await db.query(`UPDATE public.kq_living_beds SET mulch_since=$2::timestamptz-interval '2 hours',
+   worm_guild_since=$2::timestamptz-interval '1 hour',worm_galleries_since=$2::timestamptz-interval '1 hour',
+   colony_day=public.kq_bed_colony_day($2::timestamptz) WHERE user_id=$1`,[owner,anchor]);
+  const state={warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+   warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code};
+  await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,
+   warehouse_water_percent,warehouse_water_at,warehouse_olla_start,warehouse_olla_end,warehouse_olla_ml,warehouse_olla_area)
+   VALUES($1,$2,'bac',$3,$4,$5,80,$5,$5,$5::timestamptz+interval '18 hours',3000,1)`,[run,owner,card,state,anchor]);
+  await db.query("UPDATE kq_bed_habitat_history SET since=$2 WHERE run_id=$1",[run,anchor]);
+  type Segment=NonNullable<KqBedHabitat["gallerySegments"]>[number];
+  const stored=async()=>(await db.query<{run_id:string;slot:number;closed_at:string|null;gallery_segments:Segment[]|null}>(`
+   SELECT run_id,slot,closed_at::text,gallery_segments FROM kq_bed_habitat_history WHERE user_id=$1 AND zone_id='bac'`,[owner])).rows[0];
+  const readAt=async(t:string)=>(await db.query<{hab:KqBedHabitat}>(`
+   SELECT public.kq_bed_habitat_summary(b,$2) hab FROM kq_living_beds b WHERE user_id=$1 AND zone_id='bac'`,[owner,t])).rows[0].hab;
+  const hydrated=await at(anchor,6);
+  const dryEnd=await at(anchor,80);
+  const before=await stored();
+  const early=await readAt(hydrated);
+  expect(early.gallerySegments!.length).toBeGreaterThan(0);
+  expect(early.gallerySegments!.every(s=>!s.inherited)).toBe(true);
+  expect(await stored()).toEqual(before);
+  await clock(hydrated);
+  await db.query("SELECT public.kq_warehouse_care_apply_water($1,$2,60,85,1,1)",[run,hydrated]);
+  expect((await stored()).gallery_segments).toEqual(early.gallerySegments);
+  const {rows:[later]}=await db.query<{single:Segment[];steps:Segment[];waterIdentical:boolean}>(`
+   WITH RECURSIVE initial AS (
+    SELECT h,r,h.slot n,h.since t,public.rpc_kq_game_clock_cutover() cut,
+     coalesce((b.mix#>>'{profile,air}')::int,50) air
+    FROM kq_bed_habitat_history h JOIN kq_runs r ON r.id=h.run_id JOIN kq_living_beds b ON b.user_id=h.user_id AND b.zone_id=h.zone_id
+    WHERE h.run_id=$1
+   ), sampled(i,next) AS (
+    SELECT n,h FROM initial UNION ALL
+    SELECT i+1,public.kq_bed_habitat_project(s.next,r,air,public.kq_game_elapsed_deadline(t,(i+1)*21600,cut))
+    FROM sampled s CROSS JOIN initial WHERE i<80
+   ), final AS (
+    SELECT public.kq_bed_habitat_project(h,r,air,$2) single,(SELECT next FROM sampled WHERE i=80) stepwise FROM initial
+   )
+   SELECT (single).gallery_segments single,(stepwise).gallery_segments steps,
+    (single).pockets->'water'=(stepwise).pockets->'water' "waterIdentical" FROM final`,[run,dryEnd]);
+  expect(later.single).toEqual(later.steps);
+  expect(later.waterIdentical).toBe(true);
+  expect(later.single).toEqual(expect.arrayContaining(early.gallerySegments!.map(({id,x1,y1,x2,y2})=>
+   expect.objectContaining({id,x1,y1,x2,y2}))));
+  expect(later.single.some(s=>s.progress>0&&s.open===0)).toBe(true);
+  await clock(dryEnd);
+  await finish(run);
+  const closed=await stored();
+  expect(closed.closed_at).not.toBeNull();
+  expect(closed.gallery_segments).toEqual(later.single);
+  const rest=await at(closed.closed_at!,4);
+  await clock(rest);
+  const rested=await readAt(rest);
+  expect(rested.active).toBe(false);
+  expect(rested.gallerySegments).toEqual(closed.gallery_segments);
+  const oldBed=(await call(undefined,null,owner)).livingSoil!.beds.bac;
+  const tidied=await call({action:"bed-tidy",zoneId:"bac",expectedRevision:oldBed.revision,cover:true},undefined,owner);
+  expect(tidied.livingSoil!.beds.bac.careDue).toBe(false);
+  await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+   VALUES($1,$2,'bac',$3,$4,$5,80,$5)`,[next,owner,card,state,rest]);
+  const resumed=await stored();
+  expect(resumed).toMatchObject({run_id:next,slot:0,closed_at:null,gallery_segments:rested.gallerySegments});
+  expect((await readAt(rest)).gallerySegments).toEqual(rested.gallerySegments);
+ }finally{await clockRestore(savedClock);}
+ async function clockRestore(t:string){await db.query("UPDATE fixture_storage_clock SET at_time=$1",[t]);}
+},60000);
+
+it("Compagnes : reprise, compartiments, débit unique, taille et bilan de matière",async()=>{
+ const previousClock=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  await db.exec(read("20261215173000_kq_bed_companions")
+   .replaceAll("clock_timestamp()","public.fixture_storage_now()")
+   .replaceAll("statement_timestamp()","public.fixture_storage_now()"));
+  const owner=randomUUID(), outsider=randomUUID(), card=randomUUID(), code="eco-companion-history";
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000),($2,200000)",[owner,outsider]);
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$3),($2,$3)",[owner,outsider,{...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+  type CompanionBed=ReturnType<typeof withLog> & {companions?:{id:string;stage:string;container:string;position:number;biomass:number;water:number|null}[];
+   companionLitter?:{fresh:number;processed:number}};
+  const readBed=(s:KqMediumSnapshot)=>s.livingSoil!.beds.bac as CompanionBed;
+  const refresh=async()=>readBed(await call(undefined,null,owner));
+  const tick=async(n:number)=>db.query("UPDATE fixture_storage_clock SET at_time=kq_game_elapsed_deadline(at_time,$1*14400,rpc_kq_game_clock_cutover())",[n]);
+  await call(fill,undefined,outsider);
+  const old=readBed(await call(fill,undefined,owner));
+  expect(old.companions).toBeUndefined();
+  expect(await refresh()).toEqual(old);
+  const pot={action:"bed-companion-plant",zoneId:"bac",species:"alyssum",container:"pot",position:0,expectedRevision:old.revision,expectedPriceCents:900};
+  const key=randomUUID();
+  await expect(call({...pot,expectedPriceCents:899},key,owner)).rejects.toThrow("kq_medium_price");
+  const plantingSession=native?concurrent():null;
+  const [planted,replayed]=plantingSession
+   ? await Promise.all([call(pot,key,owner),call(pot,key,owner,plantingSession)])
+   : [await call(pot,key,owner),null];
+  if(replayed)expect(replayed.cashCents).toBe(planted.cashCents);
+  expect(planted.cashCents).toBe(186200);
+  expect(readBed(planted).companions).toMatchObject([{id:key,stage:"seedling",biomass:12,water:72}]);
+  expect((await call(pot,key,owner)).cashCents).toBe(planted.cashCents);
+  await expect(call({...pot,position:1},key,owner)).rejects.toThrow("kq_medium_replay");
+  await expect(call({...pot,expectedRevision:readBed(planted).revision},undefined,owner)).rejects.toThrow("kq_bed_companion_slot");
+  const wide=await call({...pot,species:"basil",container:"bed",position:1,expectedRevision:readBed(planted).revision,expectedPriceCents:500},undefined,owner);
+  expect(readBed(wide).companions?.[1].water).toBeNull();
+  const rawBefore=(await db.query("SELECT companion_state FROM kq_living_beds WHERE user_id=$1",[owner])).rows;
+  await tick(6);
+  const grown=await refresh();
+  expect(grown.companions).toMatchObject([{id:key,stage:"flowering",biomass:54,water:54},{container:"bed",biomass:12,water:null}]);
+  expect((await db.query("SELECT companion_state FROM kq_living_beds WHERE user_id=$1",[owner])).rows).toEqual(rawBefore);
+  const prune={action:"bed-companion-prune",zoneId:"bac",companionId:key,expectedRevision:grown.revision};
+  const pruning=randomUUID();
+  const pruningSession=native?concurrent():null;
+  const [cut,pruningReplay]=pruningSession
+   ? await Promise.all([call(prune,pruning,owner),call(prune,pruning,owner,pruningSession)])
+   : [await call(prune,pruning,owner),null];
+  if(pruningReplay)expect(readBed(pruningReplay).companionLitter).toEqual(readBed(cut).companionLitter);
+  const cutBed=readBed(cut);
+  expect(cutBed.companions?.[0]).toMatchObject({biomass:36,stage:"growing"});
+  expect(cutBed.companionLitter).toEqual({fresh:18,processed:0});
+  expect(readBed(await call(prune,pruning,owner)).companionLitter).toEqual(cutBed.companionLitter);
+  await expect(call(prune,undefined,owner)).rejects.toThrow("kq_bed_plan_changed");
+  await expect(call({...prune,expectedRevision:readBed(await call(undefined,null,outsider)).revision},undefined,outsider)).rejects.toThrow("kq_bed_companion_missing");
+  const potWatered=readBed(await call({...prune,action:"bed-companion-water",expectedRevision:cutBed.revision},undefined,owner));
+  expect(potWatered.companions).toMatchObject([{water:72},{water:null}]);
+  expect(potWatered.nitrogen).toEqual(old.nitrogen);
+  await db.query(`UPDATE kq_living_beds SET companion_state=companion_state || '{"sharedWater":65,"sharedAir":50}' WHERE user_id=$1`,[owner]);
+  const {rows:[cmp]}=await db.query<{identical:boolean}>(`
+   WITH RECURSIVE initial AS (
+    SELECT companion_state s,fixture_storage_now() t,rpc_kq_game_clock_cutover() c FROM kq_living_beds WHERE user_id=$1
+   ), stepped AS (
+    SELECT 0 n,s FROM initial UNION ALL
+    SELECT n+1,kq_bed_companion_project(stepped.s,kq_game_elapsed_deadline(t,(n+1)*14400,c))
+    FROM stepped CROSS JOIN initial WHERE n<10
+   )
+   SELECT stepped.s=kq_bed_companion_project(initial.s,kq_game_elapsed_deadline(t,144000,c)) identical
+   FROM stepped CROSS JOIN initial WHERE n=10`,[owner]);
+  expect(cmp.identical).toBe(true);
+  const {rows:[late]}=await db.query<{mass:number}>(`
+   WITH b AS (SELECT companion_state s,fixture_storage_now() t,rpc_kq_game_clock_cutover() c FROM kq_living_beds WHERE user_id=$1)
+   SELECT (kq_bed_companion_project(jsonb_set(s,'{plants,0,plantedAt}',to_jsonb(kq_game_elapsed_deadline(t,14300,c))),
+      kq_game_elapsed_deadline(t,14400,c))#>>'{plants,0,biomass}')::int mass FROM b`,[owner]);
+  expect(late.mass).toBe(36);
+  // A stale event sample may not decompose litter when there is no native habitat.
+  await tick(4);
+  const stillUnknown=await refresh();
+  expect(stillUnknown.companionLitter).toEqual({fresh:18,processed:0});
+  expect(stillUnknown.companions?.[1].biomass).toBe(12);
+  const cycleId=randomUUID();
+  await db.query("INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at) VALUES($1,$2,'bac',$3,$4,fixture_storage_now(),92,fixture_storage_now())",
+   [cycleId,owner,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code}]);
+  await finish(cycleId);
+  await db.query(`UPDATE kq_bed_habitat_history SET closed_at=fixture_storage_now(),rest_anchor_at=fixture_storage_now(),rest_anchor_slot=0,rest_slot=0,
+   water_last=72,air_last=58,pockets='{"water":[72,72,72],"woodlice":[2,0,0]}',mycelium=ARRAY[4,0,0]::smallint[],worm_life='{}' WHERE user_id=$1`,[owner]);
+  await tick(4);
+  const processed=await refresh();
+  expect(processed.companionLitter).toEqual({fresh:0,processed:18});
+  expect(processed.companions?.[1].biomass).toBeGreaterThan(12);
+  await tick(32);
+  const dry=await refresh();
+  expect(dry.companions?.[1].water).toBeLessThan(38);
+  expect(dry.companions?.[1].biomass).toBeLessThan(100);
+  expect(dry.nitrogen).toEqual(old.nitrogen);
+  const gone=readBed(await call({action:"bed-companion-remove",zoneId:"bac",companionId:key,expectedRevision:dry.revision},undefined,owner));
+  expect(gone.companions).toHaveLength(1);
+  expect(gone.companionLitter?.fresh).toBe((dry.companionLitter?.fresh??0)+(dry.companions?.[0].biomass??0));
+  expect((await db.query(`SELECT has_function_privilege('authenticated','public.kq_bed_companion_project(jsonb,timestamptz,public.kq_living_beds)','execute') perf`)).rows).toEqual([{perf:false}]);
+ }finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[previousClock]);}
+},60000);
+
+it("Basilic : relève la présence à l’arrivée, conserve le reçu à la taille et protège le règlement CAS",async()=>{
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  const integrity=read("20261212075458_kq_incident_snapshot_integrity");
+  await db.exec("CREATE OR REPLACE FUNCTION rpc_kq_incident_clock_cutover() RETURNS timestamptz LANGUAGE sql STABLE AS $$SELECT public.rpc_kq_game_clock_cutover()$$");
+  await db.exec(integrity);
+  await db.exec(read("20261215174000_kq_basil_arrival_evidence")
+   .replaceAll("clock_timestamp()","public.fixture_storage_now()")
+   .replaceAll("statement_timestamp()","public.fixture_storage_now()"));
+  const [owner,outsider,card,basil]=Array.from({length:4},()=>randomUUID());
+  const run="fac15d1d-6108-4fd8-afa5-212c2fd18103";
+  const code="eco-basil-arrival";
+  const setTime=async(t:string)=>db.query("UPDATE fixture_storage_clock SET at_time=$1",[t]);
+  const anchor=(await db.query<{t:string}>("SELECT (clock_timestamp()-interval '10 minutes')::text t")).rows[0].t;
+  await setTime(anchor);
+  const moment=async(seconds:number)=>(await db.query<{t:string}>(
+   "SELECT kq_game_elapsed_deadline($1,$2,rpc_kq_game_clock_cutover())::text t",[anchor,seconds])).rows[0].t;
+  const due=await moment(4*14400),before=await moment(4*14400-10);
+  const plan={day:14,at:due};
+  const initial={version:1,day:10,incidents:[],interventions:[],lastGeneratedId:0,seedKey:14,
+   soilSchedule:true,extendedSchedule:true,basilArrival:plan};
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000),($2,200000)",[owner,outsider]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,{...layout,zones:[{...zones[0],buddieCode:code}]}]);
+  const soil=(await call(fill,undefined,owner)).livingSoil!.beds.bac;
+  const location={warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+   warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code};
+  await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,$5,80,$5)`,[run,owner,card,{...location,incidentVersion:1,incidentSimulation:initial},anchor]);
+  const testPlant={id:basil,species:"basil",position:0,container:"pot",stage:"growing",water:77,age:10,biomass:54,roots:46,cover:48,flowers:0,plantedAt:anchor};
+  await db.query(`UPDATE kq_living_beds SET companion_state=$2 WHERE user_id=$1`,[owner,{plants:[testPlant],at:anchor,fresh:0,processed:0}]);
+  const readEvidence=async(user:string)=>(await db.query<{payload:unknown[]}>("SELECT rpc_kq_basil_arrival_evidence($1) payload",[user])).rows[0].payload;
+  const version=() => db.query<{updated_at:string}>("SELECT updated_at::text FROM kq_runs WHERE id=$1",[run]);
+  const updatedAt=(await version()).rows[0].updated_at;
+  const starter=createKqWarehouseStarter();
+  const actualZone={...starter.zones[0],...zones[0]};
+  const warehouseState=getKqWarehouseQuote({...starter,zones:[actualZone]}).nextState;
+  const runState=startKqGame(442,{warehouse:getKqWarehouseRunSnapshot(warehouseState,0,"bac"),careInvestigations:true});
+  const result=kqSettledIncidentRuns([{id:run,state:runState,updatedAt,plantedDay:10,simulation:{...initial,
+    version:1,soilSchedule:true,extendedSchedule:true},basilEvidence:{day:14,eligible:true}}],14)[0].simulation;
+  expect(result.basilArrival?.blocked).toBe(true);
+  const settle=(simulation:object,version=updatedAt,session=db)=>session.query<{ok:boolean}>("SELECT rpc_kq_settle_incidents($1,$2) ok",
+   [owner,JSON.stringify([{id:run,updatedAt:version,simulation}])]);
+  await setTime(before);
+  expect(await readEvidence(owner)).toEqual([]);
+  expect((await settle(result)).rows[0].ok).toBe(false);
+  await setTime(due);
+  // A real command at the boundary can remove the plant without erasing
+  // the evidence from the habitat before the command.
+  await call({action:"bed-companion-remove",zoneId:"bac",companionId:basil,
+   expectedRevision:(await call(undefined,null,owner)).livingSoil!.beds.bac.revision},undefined,owner);
+  const evidence=[{runId:run,day:14,eligible:true}];
+  expect(await readEvidence(owner)).toEqual(evidence);
+  expect(await readEvidence(outsider)).toEqual([]);
+  await expect(settle({...result,basilArrival:{...plan,day:15,blocked:true}})).rejects.toThrow("kq_incident_invalid_simulation");
+  if(native){
+   const aborted=concurrent();
+   await aborted.query("BEGIN");
+   try{expect((await settle(result,updatedAt,aborted)).rows[0].ok).toBe(true);}
+   finally{await aborted.query("ROLLBACK");}
+   expect((await db.query("SELECT updated_at::text AS updated_at FROM kq_runs WHERE id=$1",[run])).rows[0]).toEqual({updated_at:updatedAt});
+   expect((await call(undefined,null,owner)).livingSoil!.beds.bac.timeline?.events.some(e=>e.kind==="basil-arrival-blocked")??false).toBe(false);
+   const rival=concurrent(), inspector=concurrent();
+   const pid=(session:PGlite)=>session.query<{pid:number}>("SELECT pg_backend_pid() AS pid");
+   const [first,second]=await Promise.all([pid(db),pid(rival)]);
+   expect(first.rows[0].pid).not.toBe(second.rows[0].pid);
+   await db.query("BEGIN");
+   let race: ReturnType<typeof settle> | undefined;
+   try{
+    expect((await settle(result)).rows[0].ok).toBe(true);
+    race=settle(result,updatedAt,rival);
+    const blockers=async()=>(await inspector.query<{waiting:boolean}>(
+     "SELECT $1::integer=ANY(pg_blocking_pids($2::integer)) AS waiting",[first.rows[0].pid,second.rows[0].pid])).rows[0].waiting;
+    await expect.poll(blockers,{timeout:3000}).toBe(true);
+    await db.query("COMMIT");
+   }finally{await db.query("ROLLBACK");}
+   expect((await race!).rows[0].ok).toBe(false);
+  }else expect((await settle(result)).rows[0].ok).toBe(true);
+  expect((await settle(result)).rows[0].ok).toBe(false);
+  expect(await readEvidence(owner)).toEqual(evidence);
+  expect((await db.query("SELECT COUNT(*)::int n FROM kq_basil_arrival_evidence WHERE run_id=$1",[run])).rows[0]).toEqual({n:1});
+  const game=(await call(undefined,null,owner)).livingSoil!.beds.bac;
+  const history=game.timeline?.events.filter(e=>e.kind==="basil-arrival-blocked");
+  expect(history).toHaveLength(1);
+  expect(history?.[0].water).toBeUndefined();
+  expect((await db.query("SELECT (state#>>'{incidentSimulation,basilArrival,blocked}')::bool blocked FROM kq_runs WHERE id=$1",[run])).rows[0]).toEqual({blocked:true});
+  expect(soil.companions).toBeUndefined();
+  // Same real run creation and due time, but no basil before exposure.
+  const ownerB=randomUUID(),runB=randomUUID();
+  await setTime(anchor);
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[ownerB]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[ownerB,{...layout,zones:[{...zones[0],buddieCode:code}]}]);
+  await call(fill,undefined,ownerB);
+  await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,$5,80,$5)`,[runB,ownerB,card,{...location,incidentVersion:1,incidentSimulation:initial},anchor]);
+  await setTime(due);
+  expect(await readEvidence(ownerB)).toEqual([{runId:runB,day:14,eligible:false}]);
+  const nothing=await call(undefined,null,ownerB);
+  await call({action:"bed-companion-plant",zoneId:"bac",species:"basil",container:"pot",position:0,
+   expectedRevision:nothing.livingSoil!.beds.bac.revision,expectedPriceCents:800},undefined,ownerB);
+  expect(await readEvidence(ownerB)).toEqual([{runId:runB,day:14,eligible:false}]);
+ }catch(error){await db.exec("ROLLBACK");throw error;}
+ finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[saved]);}
+},60000);
+
+it("Olla du bac : pas d’eau créée à la pose, débit progressif et reçu unique",async()=>{
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  // Compare before/after at a fractional reserve, on the real medium RPC.
+  await db.exec(`DO $$DECLARE f text:=pg_get_functiondef('public.kq_medium_before_pots(uuid,uuid,jsonb)'::regprocedure);
+   BEGIN EXECUTE replace(f,'clock_timestamp()','public.fixture_storage_now()'); END $$;`);
+  const at=(await db.query<{t:string}>("SELECT clock_timestamp()::text t")).rows[0].t;
+  const card=randomUUID(),code="eco-olla-water";
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+  const setup=async(container?:"bed"|"pot")=>{
+   const owner=randomUUID(),run=randomUUID(),key=randomUUID();
+   await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+   await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,
+    {...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+   let soil=(await call(fill,undefined,owner)).livingSoil!.beds.bac;
+   if(container){
+    soil=(await call({action:"bed-companion-plant",zoneId:"bac",species:"thyme",container,position:0,
+     expectedRevision:soil.revision,expectedPriceCents:container==="pot"?1000:700},undefined,owner)).livingSoil!.beds.bac;
+    expect(soil).toBeDefined();
+   }
+   await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,$5,48.4,$5)`,[run,owner,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+     warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code},at]);
+   await call({action:"buy-olla",model:"terr-bottle-1",expectedCents:1890},undefined,owner);
+   const fillOlla=(session=db)=>call({action:"fill-olla",model:"terr-bottle-1",zoneId:"bac"},key,owner,session);
+   const readRun=(when:string)=>db.query<{level:string;exact:string;dry:string;capacity:number|null}>(
+    `SELECT warehouse_water_percent::text level,kq_bed_habitat_water(r,$2)::text exact,
+     kq_bed_habitat_water(jsonb_populate_record(r,'{"warehouse_olla_start":null,"warehouse_olla_end":null,
+      "warehouse_olla_ml":null,"warehouse_olla_area":null}'),$2)::text dry,
+     warehouse_olla_ml capacity FROM kq_runs r WHERE id=$1`,[run,when]).then(out=>out.rows[0]);
+   return {owner,key,fillOlla,readRun};
+  };
+  const legacy=await setup();
+  const prior=await legacy.readRun(at);
+  expect(Number(prior.exact)).toBeCloseTo(48.4,8);
+  await legacy.fillOlla();
+  expect(Number((await legacy.readRun(at)).exact)).toBe(48); // before the fix, water vanished at placement
+  await db.exec(read("20261215180500_kq_bed_olla_water_anchor"));
+
+  const outputs=[];
+  for(const container of [undefined,"bed","pot"] as const){
+   const test=await setup(container);
+   const before=await test.readRun(at);
+   expect(Number(before.exact)).toBeCloseTo(48.4,8);
+   if(native)await Promise.all([test.fillOlla(),test.fillOlla(concurrent())]);
+   else{await test.fillOlla();await test.fillOlla();}
+   const after=await test.readRun(at);
+   expect(Number(after.level)).toBeCloseTo(48.4,8);
+   expect(Number(after.exact)).toBeCloseTo(Number(before.exact),8);
+   expect(after.capacity).toBe(1000);
+   expect((await db.query("SELECT count(*)::int n FROM kq_medium_receipts WHERE user_id=$1 AND request_key=$2",
+    [test.owner,test.key])).rows).toEqual([{n:1}]);
+   const later=(await db.query<{t:string}>("SELECT ($1::timestamptz+interval '1 second')::text t",[at])).rows[0].t;
+   const projected=await test.readRun(later);
+   expect(Number(projected.exact)).toBeGreaterThan(Number(projected.dry));
+   expect(projected.level).toBe(after.level);
+   // Direct snapshot projection (no wall clock or ordering side effects).
+   const readout=await db.query<{exact:string}>(`SELECT
+    kq_bed_habitat_summary(b,$2)->>'waterExact' exact FROM kq_living_beds b WHERE user_id=$1 AND zone_id='bac'`,[test.owner,later]);
+   expect(Number(readout.rows[0].exact)).toBeCloseTo(Number(projected.exact),8);
+   expect((await db.query("SELECT water FROM kq_warehouse_care_needs($1,$2) WHERE zone_id='bac'",[test.owner,later])).rows)
+    .toEqual([{water:Math.round(Number(projected.exact))}]);
+   outputs.push(Number(projected.exact));
+  }
+  // Existing behavior: same-bed placement does not deduct root demand yet.
+  // Never claim that these equal curves demonstrate actual resource sharing.
+  expect(new Set(outputs).size).toBe(1);
+ }catch(error){await db.exec("ROLLBACK");throw error;}
+ finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[saved]);}
+},60000);
+
+it("Eau partagée : une compagne en bac puise dans la même mesure ; le pot reste indépendant",async()=>{
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  await db.exec(read("20261215191500_kq_bed_companion_water_share"));
+  const at=(await db.query<{t:string}>("SELECT clock_timestamp()::text t")).rows[0].t;
+  const setTime=async(t:string)=>db.query("UPDATE fixture_storage_clock SET at_time=$1",[t]);
+  const moment=async(day:number)=>(await db.query<{t:string}>(
+   "SELECT kq_game_elapsed_deadline($1,$2::numeric*14400,rpc_kq_game_clock_cutover())::text t",[at,day])).rows[0].t;
+  const planted=await moment(1),next=await moment(2),later=await moment(3);
+  const card=randomUUID(),code="eco-shared-reserve";
+  await setTime(at);
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+  const setup=async()=>{
+   const owner=randomUUID(),run=randomUUID();
+   await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+   await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,
+    {...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+   await call(fill,undefined,owner);
+   await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,$5,78.4,$5)`,[run,owner,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+     warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code},at]);
+   return {owner,run};
+  };
+  const bare=await setup(),shared=await setup(),pot=await setup(),removed=await setup();
+  const provision=async(who:typeof bare,container:"bed"|"pot",companionId:string)=>{
+   const revision=(await call(undefined,null,who.owner)).livingSoil!.beds.bac.revision;
+   const command={action:"bed-companion-plant",zoneId:"bac",species:"thyme",container,position:0,
+    expectedRevision:revision,expectedPriceCents:container==="pot"?1000:700};
+   if(native&&who===shared)await Promise.all([db,concurrent()].map(session=>call(command,companionId,who.owner,session)));
+   else await call(command,companionId,who.owner);
+  };
+  const exact=async(who:typeof bare,t:string)=>Number((await db.query<{n:string}>(
+   "SELECT kq_bed_habitat_water(r,$2)::text n FROM kq_runs r WHERE id=$1",[who.run,t])).rows[0].n);
+  const measure=async(who:typeof bare,t:string)=>Number((await db.query<{n:string}>(
+   "SELECT kq_bed_habitat_summary(b,$2)->>'waterExact' n FROM kq_living_beds b WHERE user_id=$1 AND zone_id='bac'",[who.owner,t])).rows[0].n);
+  const stored=async(who:typeof bare)=>(await db.query(
+   "SELECT warehouse_water_percent::text w,warehouse_water_at::text anchor FROM kq_runs WHERE id=$1",[who.run])).rows[0];
+  const id=randomUUID(),removedId=randomUUID();
+  await setTime(planted);
+  const starting=await stored(shared);
+  await provision(shared,"bed",id);
+  await provision(pot,"pot",randomUUID());
+  await provision(removed,"bed",removedId);
+  expect(await exact(shared,at)).toBeCloseTo(await exact(bare,at),8);
+  expect(await exact(shared,planted)).toBeCloseTo(await exact(bare,planted),8);
+  expect(await stored(shared)).toEqual(starting);
+  const atNext=await exact(shared,next);
+  expect(await exact(bare,next)-atNext).toBeCloseTo(1,8);
+  expect(await exact(pot,next)).toBeCloseTo(await exact(bare,next),8);
+  expect(await measure(shared,next)).toBeCloseTo(atNext,8);
+  expect((await db.query("SELECT water FROM kq_warehouse_care_needs($1,$2) WHERE zone_id='bac'",[shared.owner,next])).rows)
+   .toEqual([{water:Math.round(atNext)}]);
+  expect((await db.query("SELECT count(*)::int n FROM kq_bed_root_water_windows WHERE user_id=$1 AND plant_id=$2",[shared.owner,id])).rows)
+   .toEqual([{n:1}]);
+  expect((await db.query("SELECT count(*)::int n FROM kq_bed_root_water_windows WHERE user_id=$1",[pot.owner])).rows).toEqual([{n:0}]);
+  expect((await db.query("SELECT has_table_privilege('authenticated','public.kq_bed_root_water_windows','select') allowed")).rows)
+   .toEqual([{allowed:false}]);
+
+  await setTime(next);
+  await call({action:"bed-companion-remove",zoneId:"bac",expectedRevision:(await call(undefined,null,removed.owner)).livingSoil!.beds.bac.revision,
+   companionId:removedId},undefined,removed.owner);
+  expect(await exact(bare,later)-await exact(removed,later)).toBeCloseTo(1,8);
+  expect(await exact(bare,later)-await exact(shared,later)).toBeCloseTo(2,8);
+  expect(await stored(shared)).toEqual(starting); // reads and placement didn't rebase the water clock
+  expect(await measure(shared,later)).toBeCloseTo(await exact(shared,later),8);
+
+  // The actual watering routine anchors once; yesterday's root draw no
+  // longer applies. Compare a later read with and without intermediate reads.
+  for(const who of [bare,shared,pot]){
+   const w=Math.round(await exact(who,next));
+   await db.query("SELECT kq_warehouse_care_apply_water($1,$2,$3,80,1,1)",[who.run,next,w]);
+   expect(await exact(who,next)).toBeCloseTo(80,8);
+  }
+  expect(await measure(shared,next)).toBeCloseTo(80,8);
+  expect(await exact(bare,later)-await measure(shared,later)).toBeCloseTo(1,8);
+  expect(await exact(pot,later)).toBeCloseTo(await exact(bare,later),8);
+  expect(await measure(shared,later)).toBeCloseTo(await measure(shared,later),8);
+  expect((await db.query<{n:string}>("SELECT kq_bed_root_water_demand($1,'bac',$2,$3)::text n",
+   [shared.owner,planted,await moment(24)])).rows.map(r=>Number(r.n))).toEqual([12]);
+  expect(await exact(shared,await moment(30))).toBeGreaterThanOrEqual(28);
+  const low=await db.query<{n:string}>(`SELECT
+   kq_bed_water_with_companions(r,28.4,$2,1,$3)::text n FROM kq_runs r WHERE id=$1`,
+   [shared.run,next,await moment(2.1)]);
+  expect(Number(low.rows[0].n)).toBe(28);
+
+  // The actual stage trigger must re-anchor the post-draw curve, not restore
+  // the demand consumed during the preceding stage. Only its clock is mocked.
+  await db.exec(`DO $$DECLARE f text:=pg_get_functiondef('public.kq_warehouse_water_before_stage()'::regprocedure);
+   BEGIN EXECUTE replace(f,'clock_timestamp()','public.fixture_storage_now()'); END $$;`);
+  await setTime(later);
+  for(const who of [bare,shared,pot]){
+   const atBoundary=await exact(who,later);
+   await db.query("UPDATE kq_runs SET state=jsonb_set(state,'{stageIndex}','2') WHERE id=$1",[who.run]);
+   expect(await exact(who,later)).toBeCloseTo(atBoundary,8);
+  }
+  expect(await exact(bare,await moment(4))-await exact(shared,await moment(4))).toBeCloseTo(2,8);
+  const history=async(who:typeof bare)=>db.query<{n:number}>(`SELECT count(*)::int n
+   FROM kq_bed_timeline t,jsonb_array_elements(t.events) e WHERE t.user_id=$1 AND e->>'kind'='water'`,[who.owner]).then(r=>r.rows[0].n);
+  expect(await history(shared)).toBe(1);
+
+  // Resume from the same rested natural samples without mutating the bed.
+  // Stored integer rest slots use a cumulative difference for fractional demand.
+  await setTime(later);
+  for(const who of [bare,shared,pot]){
+   await finish(who.run);
+   await db.query(`UPDATE kq_bed_habitat_history SET closed_at=$2,rest_anchor_at=$2,rest_anchor_slot=0,rest_slot=0,
+    water_last=55,air_last=58,pockets='{"water":[55,55,55]}',mycelium=ARRAY[0,0,0]::smallint[],worm_life='{}'
+    WHERE user_id=$1 AND zone_id='bac'`,[who.owner,later]);
+  }
+  const rest1=await moment(4.5),rest3=await moment(7.5);
+  const rest=async(who:typeof bare)=>db.query<{fold:number;step:number}>(`SELECT
+   (kq_bed_rest_project(h,b,$3)).water_last fold,
+   (kq_bed_rest_project(kq_bed_rest_project(h,b,$2),b,$3)).water_last step
+   FROM kq_living_beds b JOIN kq_bed_habitat_history h USING(user_id,zone_id)
+   WHERE b.user_id=$1 AND b.zone_id='bac'`,[who.owner,rest1,rest3]).then(r=>r.rows[0]);
+  const [without,withRoots,separate]=await Promise.all([rest(bare),rest(shared),rest(pot)]);
+  expect(withRoots.fold).toBe(withRoots.step);
+  expect(without.fold-withRoots.fold).toBe(4);
+  expect(separate).toEqual(without);
+
+  // Run the unmodified migration against the real textual definition, then
+  // re-inject the test clock in the rewritten checkpoint trigger.
+  const checkpointClock=async(from:string,to:string)=>db.exec(`DO $$
+   DECLARE f text:=pg_get_functiondef('public.kq_bed_companion_checkpoint()'::regprocedure);
+   BEGIN EXECUTE replace(f,'${from}','${to}'); END $$;`);
+  await checkpointClock("public.fixture_storage_now()","clock_timestamp()");
+  await db.exec(read("20261215194000_kq_bed_companion_root_lifecycle"));
+  await checkpointClock("clock_timestamp()","public.fixture_storage_now()");
+  const demand=async(who:typeof bare,from:string,to:string)=>Number((await db.query<{n:string}>(
+   "SELECT kq_bed_root_water_demand($1,'bac',$2,$3)::text n",[who.owner,from,to])).rows[0].n);
+  expect(await demand(shared,planted,await moment(220))).toBeCloseTo(12,8); // v1 never extended
+  await setTime(at);
+  const lifecycle=await setup(),drought=await setup(),newPot=await setup(),planned=await setup();
+  const lifecycleId=randomUUID(),droughtId=randomUUID();
+  await setTime(planted);
+  await provision(lifecycle,"bed",lifecycleId);
+  await provision(drought,"bed",droughtId);
+  await provision(newPot,"pot",randomUUID());
+  await provision(planned,"bed",randomUUID());
+  expect(await demand(newPot,planted,await moment(220))).toBe(0);
+  expect(await demand(lifecycle,planted,await moment(13))).toBeCloseTo(12,8);
+  expect(await demand(lifecycle,await moment(12.5),await moment(13.5))).toBeCloseTo(0.75,8);
+  expect(await demand(lifecycle,await moment(13),await moment(14))).toBeCloseTo(0.5,8);
+  expect(await demand(lifecycle,await moment(109),await moment(110))).toBeCloseTo(0.5,8);
+  expect(await demand(lifecycle,await moment(110),await moment(220))).toBe(0);
+  expect(await demand(lifecycle,planted,await moment(220))).toBeCloseTo(60.5,8);
+  // Drought fixture: the previous day left a living plant with one point of
+  // biomass, on an observed dry layer. A confirmed refill sees the death first.
+  const day15=await moment(15),day16=await moment(16);
+  await setTime(day15);
+  await db.query(`UPDATE kq_living_beds SET companion_state=companion_state||jsonb_build_object(
+   'at',$2::timestamptz,'plants',jsonb_build_array((companion_state#>'{plants,0}')||
+   '{"age":14,"biomass":1,"stage":"seedling"}'::jsonb)) WHERE user_id=$1`,[drought.owner,day15]);
+  await db.query("UPDATE kq_bed_habitat_history SET water_last=28,pockets=jsonb_set(pockets,'{water}','[28,28,28]') WHERE user_id=$1",
+   [drought.owner]);
+  expect(await demand(drought,day16,await moment(20))).toBeCloseTo(2,8);
+  await setTime(day16);
+  await db.query("SELECT kq_warehouse_care_apply_water($1,$2,$3,80,1,1)",[drought.run,day16,Math.round(await exact(drought,day16))]);
+  const dead=(await db.query<{stage:string}>("SELECT companion_state#>>'{plants,0,stage}' stage FROM kq_living_beds WHERE user_id=$1",[drought.owner])).rows[0];
+  expect(dead.stage).toBe("senescent");
+  expect(await exact(drought,day16)).toBeCloseTo(80,8);
+  expect(await demand(drought,day16,await moment(20))).toBe(0);
+  expect(await demand(drought,day15,day16)).toBeCloseTo(0.5,8);
+
+  await db.query(`UPDATE kq_living_beds SET companion_state=companion_state||jsonb_build_object(
+   'at',$2::timestamptz,'plants',jsonb_build_array((companion_state#>'{plants,0}')||
+   '{"age":15,"biomass":65,"stage":"growing"}'::jsonb)) WHERE user_id=$1`,[lifecycle.owner,day16]);
+  const pruneId=randomUUID();
+  const prune={action:"bed-companion-prune",zoneId:"bac",companionId:lifecycleId,
+   expectedRevision:(await call(undefined,null,lifecycle.owner)).livingSoil!.beds.bac.revision};
+  const trim=await call(prune,pruneId,lifecycle.owner);
+  const replay=await call(prune,pruneId,lifecycle.owner);
+  expect(replay.livingSoil!.beds.bac.companionLitter!.fresh).toBe(trim.livingSoil!.beds.bac.companionLitter!.fresh);
+  expect(await demand(lifecycle,day16,await moment(17))).toBeCloseTo(0.5,8); // the plant and its roots remain
+  await call({action:"bed-companion-remove",zoneId:"bac",companionId:lifecycleId,
+   expectedRevision:replay.livingSoil!.beds.bac.revision},undefined,lifecycle.owner);
+  expect(await demand(lifecycle,day15,day16)).toBeCloseTo(0.5,8);
+  expect(await demand(lifecycle,day16,await moment(17))).toBe(0);
+
+  // The actual planner queues visits and the real settle runner executes them,
+  // using the same continuous curve. No page-open or direct watering call.
+  const workday=read("20261205001800_kq_clock_workday").match(/CREATE OR REPLACE FUNCTION public\.kq_player_work_day\([\s\S]*?\$\$;/)?.[0];
+  if(!workday)throw new Error("Missing authoritative workday");
+  await db.exec(workday);
+  await db.exec(read("20261215102500_kq_manual_water_schedule"));
+  await db.exec(read("20261215200000_kq_bed_water_profiles"));
+  const order=randomUUID();
+  await db.query("SELECT kq_manual_water_plan($1,$2,$3,$4,$5)",[planned.owner,layout,
+   {action:"schedule-water",zoneId:"bac",count:2,actorId:"player",intervalDays:3},order,day16]);
+  const settledAt=await moment(22.8);
+  await setTime(settledAt);
+  const settle=()=>db.query("SELECT kq_warehouse_care_settle($1,$2,$3,true)",[planned.owner,layout,settledAt]);
+  const visitState=()=>db.query<{s:string;reason:string;at:string}>(`SELECT care_status s,reason,care_resolved_at::text at
+   FROM kq_warehouse_cleaning_work WHERE user_id=$1 AND order_id=$2 ORDER BY care_planned_at`,[planned.owner,order]).then(r=>r.rows);
+  const used=()=>db.query<{n:string}>(`SELECT coalesce(sum((d->>'usedHours')::numeric),0)::text n
+   FROM kq_staff_accounts a,jsonb_each(a.state->'playerWorkDays') p(k,d) WHERE a.user_id=$1`,[planned.owner]).then(r=>Number(r.rows[0].n));
+  const baselineHours=await used();
+  await settle();
+  const paid=await visitState(),watered=await stored(planned);
+  expect(paid.map(p=>p.s),JSON.stringify(paid)).toEqual(["completed","completed"]);
+  expect(await history(planned)).toBe(1); // timeline groups consecutive waterings
+  const waterEvents=()=>db.query(`SELECT e->>'count' n FROM kq_bed_timeline t,jsonb_array_elements(t.events) e
+   WHERE t.user_id=$1 AND e->>'kind'='water'`,[planned.owner]).then(r=>r.rows);
+  expect(await waterEvents()).toEqual([{n:"2"}]);
+  expect(await used()-baselineHours).toBe(1);
+  const passage=()=>db.query<{pair:{before:number[];after:number[]}}>(`SELECT e->'waterLayers' pair
+   FROM kq_bed_timeline t,jsonb_array_elements(t.events) e WHERE t.user_id=$1 AND e->>'kind'='water'`,
+   [planned.owner]).then(r=>r.rows[0]?.pair);
+  const savedPair=await passage();
+  expect(savedPair?.before).toHaveLength(3);
+  expect(savedPair?.after).toHaveLength(3);
+  expect(savedPair?.before).not.toEqual(savedPair?.after);
+  await settle();
+  expect(await passage()).toEqual(savedPair);
+  const delayed=await db.query<{x:Array<Record<string,unknown>>}>(`SELECT kq_bed_log_push(
+   $1::jsonb,$2::jsonb) x`,[[{kind:"water",detail:"crop",at:settledAt,waterLayers:savedPair}],
+   {kind:"water",detail:"crop",at:day16,waterLayers:savedPair}]);
+  expect(delayed.rows[0].x.map(x=>x.waterLayers)).toEqual([undefined,savedPair]);
+  expect(await stored(planned)).toEqual(watered);
+  expect(await visitState()).toEqual(paid);
+  expect(await waterEvents()).toEqual([{n:"2"}]);
+  expect(await used()-baselineHours).toBe(1);
+
+  const restingBefore=(await call(undefined,null,shared.owner)).livingSoil!.beds.bac;
+  const restingKey=randomUUID(),restingOrder={action:"bed-water-rest",zoneId:"bac",expectedMinutes:30,
+   expectedRevision:restingBefore.revision};
+  const wateredRest=(await call(restingOrder,restingKey,shared.owner)).livingSoil!.beds.bac;
+  const restWater=wateredRest.timeline?.events.filter(x=>x.kind==="water"&&x.detail==="rest");
+  expect(restWater).toHaveLength(1);
+  expect(restWater?.[0].waterLayers?.before).toEqual(restingBefore.colonies?.habitat?.pockets?.water);
+  expect(restWater?.[0].waterLayers?.after).toEqual(wateredRest.colonies?.habitat?.pockets?.water);
+  expect(restWater?.[0].waterLayers?.before).not.toEqual(restWater?.[0].waterLayers?.after);
+  expect((await call(restingOrder,restingKey,shared.owner)).livingSoil!.beds.bac.timeline).toEqual(wateredRest.timeline);
+ }catch(error){await db.exec("ROLLBACK");throw error;}
+ finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[saved]);}
+},60000);
+
+
+it("Azote des compagnes : verse une seule fois la matière réellement transformée",async()=>{
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  await db.exec(read("20261215201000_kq_bed_companion_litter_nitrogen"));
+  const owner=randomUUID(),older=randomUUID(),key=randomUUID(),code="eco-litter-nitrogen";
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000),($2,200000)",[owner,older]);
+  for(const id of [owner,older]){
+   await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[id,{...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+   await call(fill,undefined,id);
+  }
+  const state=(await call(undefined,null,owner)).livingSoil!.beds.bac;
+  await call({action:"bed-companion-plant",zoneId:"bac",species:"thyme",container:"bed",position:0,
+   expectedPriceCents:700,expectedRevision:state.revision},key,owner);
+  const started=(await call(undefined,null,owner)).livingSoil!.beds.bac;
+  const card=randomUUID(),run=randomUUID();
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+  await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,fixture_storage_now(),92,fixture_storage_now())`,
+   [run,owner,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+    warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code}]);
+  await finish(run);
+  await db.query(`UPDATE kq_living_beds SET companion_state=companion_state||'{"fresh":18}'::jsonb WHERE user_id=$1`,[owner]);
+  await db.query(`UPDATE kq_bed_habitat_history SET closed_at=fixture_storage_now(),rest_anchor_at=fixture_storage_now(),
+   rest_anchor_slot=0,rest_slot=0,water_last=72,air_last=58,pockets='{"water":[72,72,72]}',
+   mycelium=ARRAY[4,0,0]::smallint[],worm_life='{}' WHERE user_id=$1`,[owner]);
+  const check=async(id:string)=>(await call(undefined,null,id)).livingSoil!.beds.bac;
+  await db.query("UPDATE fixture_storage_clock SET at_time=kq_game_elapsed_deadline(at_time,6*14400,rpc_kq_game_clock_cutover())");
+  const projection=await check(owner);
+  expect(projection.companionLitter).toEqual({fresh:0,processed:18,nitrogenCredited:0});
+  expect(projection.nitrogen?.released).toBe(started.nitrogen?.released);
+  const command={action:"bed-water-rest",zoneId:"bac",expectedMinutes:30,expectedRevision:projection.revision};
+  const actionId=randomUUID();
+  const after=(await call(command,actionId,owner)).livingSoil!.beds.bac;
+  expect(after.companionLitter).toEqual({fresh:0,processed:18,nitrogenCredited:1});
+  expect(after.nitrogen?.released).toBe((started.nitrogen?.released??0)+1);
+  expect(after.nitrogen?.available).toBe((started.nitrogen?.available??0)+1);
+  expect((await call(command,actionId,owner)).livingSoil!.beds.bac.nitrogen).toEqual(after.nitrogen);
+  expect((await db.query("SELECT remainder n FROM kq_bed_companion_nitrogen WHERE user_id=$1 AND zone_id='bac'",[owner])).rows).toEqual([{n:6}]);
+
+  await db.query(`UPDATE kq_living_beds SET companion_state=jsonb_build_object('at',fixture_storage_now(),
+   'fresh',0,'processed',120,'plants','[]'::jsonb) WHERE user_id=$1`,[older]);
+  expect((await check(older)).companionLitter?.nitrogenCredited).toBe(0);
+  expect((await check(older)).nitrogen?.released).toBe(0);
+ }catch(error){await db.exec("ROLLBACK");throw error;}
+ finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[saved]);}
+},60000);
+
+
+it("Racines locales : même eau totale, couche différente, et aucune réserve prise par un pot",async()=>{
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  await db.exec(read("20261215203500_kq_bed_local_root_water").replaceAll("statement_timestamp()","public.fixture_storage_now()"));
+  const at=(await db.query<{t:string}>("SELECT clock_timestamp()::text t")).rows[0].t;
+  const time=async(day:number)=>(await db.query<{t:string}>(
+   "SELECT kq_game_elapsed_deadline($1,$2::numeric*14400,rpc_kq_game_clock_cutover())::text t",[at,day])).rows[0].t;
+  const setTime=(t:string)=>db.query("UPDATE fixture_storage_clock SET at_time=$1",[t]);
+  await setTime(at);
+  const card=randomUUID(),code="root-profile-witness";
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+  const setup=async(species:"basil"|"marigold",container:"bed"|"pot")=>{
+   const user=randomUUID(),id=randomUUID(),run=randomUUID();
+   await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[user]);
+   await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[user,
+    {...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+   await call(fill,undefined,user);
+   await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,$5,90,$5)`,[run,user,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+     warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code},at]);
+   const revision=(await call(undefined,null,user)).livingSoil!.beds.bac.revision;
+   const cmd={action:"bed-companion-plant",zoneId:"bac",species,position:0,container,expectedRevision:revision,
+    expectedPriceCents:(species==="basil"?500:800)+(container==="pot"?300:0)};
+   await call(cmd,id,user);
+   return {id,user,run,cmd};
+  };
+  const shared=await setup("basil","bed"),pot=await setup("marigold","pot");
+  const persisted=()=>db.query<{phase:number;root_layer:number}>(`SELECT phase,root_layer FROM kq_bed_root_water_windows
+    WHERE user_id=$1 AND plant_id=$2 ORDER BY phase`,[shared.user,shared.id]).then(r=>r.rows);
+  expect(await persisted()).toEqual([{phase:1,root_layer:0},{phase:2,root_layer:1}]);
+  expect((await db.query("SELECT count(*)::int n FROM kq_bed_root_water_windows WHERE user_id=$1",[pot.user])).rows).toEqual([{n:0}]);
+  await call(shared.cmd,shared.id,shared.user);
+  expect(await persisted()).toHaveLength(2);
+  const moisture=async(t:string)=>db.query<{p:{water:number[]}}>(`SELECT kq_bed_root_redistribute($1,'bac',
+   '{"water":[60,60,60]}',55,$2) p`,[shared.user,t]).then(r=>r.rows[0].p.water);
+  expect(await moisture(await time(4))).toEqual([51,60,60]);
+  expect(await moisture(await time(15))).toEqual([60,55,60]);
+  const day15=await time(15);
+  // Same run, same event time, same scalar water. Only the depth assigned
+  // to the established segment changes in the synthetic comparison.
+  const real=async()=>db.query<{p:number[];w:number}>(`SELECT
+   kq_bed_habitat_summary(b,$2)#>'{pockets,water}' p,
+   (kq_bed_habitat_summary(b,$2)->>'waterExact')::numeric::float w
+   FROM kq_living_beds b WHERE user_id=$1`,[shared.user,day15]).then(r=>r.rows[0]);
+  const day13=await time(13);
+  await setTime(day13);
+  await db.query("SELECT kq_warehouse_care_apply_water($1,$2,28,80,1,1)",[shared.run,day13]);
+  await setTime(day15);
+  const local=await real();
+  await db.query("UPDATE kq_bed_root_water_windows SET root_layer=0 WHERE user_id=$1 AND phase=2",[shared.user]);
+  const shallow=await real();
+  await db.query("UPDATE kq_bed_root_water_windows SET root_layer=1 WHERE user_id=$1 AND phase=2",[shared.user]);
+  expect(local.w).toBe(shallow.w);
+  expect(local.p.reduce((s,n)=>s+n)).toBe(shallow.p.reduce((s,n)=>s+n));
+  expect(local.p).not.toEqual(shallow.p);
+  expect(local.p[1]).toBeLessThan(shallow.p[1]);
+  const first=(await call(undefined,null,shared.user)).livingSoil!.beds.bac;
+  const resumed=(await call(undefined,null,shared.user)).livingSoil!.beds.bac;
+  expect(first.companions).toEqual(resumed.companions);
+  expect(first.companions?.[0]).toMatchObject({rootLayer:1,water:local.p[1]});
+  expect((await call(undefined,null,pot.user)).livingSoil!.beds.bac.companions?.[0].rootLayer).toBeUndefined();
+  const day16=await time(16);
+  await db.query("SELECT kq_warehouse_care_apply_water($1,$2,$3,80,1,1)",[shared.run,day15,Math.round(local.w)]);
+  const exemplar={id:shared.id,species:"basil",position:0,container:"bed",stage:"growing",localRoots:true,
+   roots:60,water:60,age:15,biomass:60,cover:54,flowers:0,plantedAt:at};
+  const growth=async(other:"thyme"|"marigold")=>db.query<{mass:number}>(`SELECT
+   (kq_bed_companion_project($2,$3,b)#>>'{plants,0,biomass}')::int mass
+   FROM kq_living_beds b WHERE user_id=$1`,[shared.user,{at:day15,sharedWater:65,sharedAir:50,fresh:0,processed:0,
+    plants:[exemplar,{...exemplar,id:pot.id,position:1,species:other}]},day16]).then(r=>r.rows[0].mass);
+  expect(await growth("thyme")).toBe(66);
+  expect(await growth("marigold")).toBe(64);
+  await db.exec(read("20261215204500_kq_bed_companion_litter_food_chain"));
+  const step=async(fresh:number,frag:number,done:number,fungi:number,fauna:number)=>
+   (await db.query<{l:{fresh:number;fragments:number;processed:number}}>(
+    "SELECT kq_bed_companion_litter_step($1,$2,$3,$4,$5) l",[fresh,frag,done,fungi,fauna])).rows[0].l;
+  const absent=await step(12,0,0,0,0),withFauna=await step(12,0,0,0,2);
+  expect(absent).toEqual({fresh:9,fragments:0,processed:3});
+  expect(withFauna).toEqual({fresh:5,fragments:4,processed:3});
+  expect(await step(withFauna.fresh,withFauna.fragments,withFauna.processed,0,0))
+   .toEqual({fresh:2,fragments:0,processed:10});
+  for(const sample of [absent,withFauna,await step(12,0,0,1,100)]){
+   expect(sample.fresh+sample.fragments+sample.processed).toBe(12);
+  }
+  // Fragment stock enters the existing nitrogen account only after an
+  // authoritative environmental write; a dry layer can't process any.
+  const projected=async(water:number)=>db.query<{x:{fresh:number;fragments:number;processed:number}}>(
+   "SELECT kq_bed_companion_project($1,$2) x",
+   [{at:day15,litterVersion:2,fresh:9,fragments:3,processed:0,plants:[],sharedWater:water,sharedAir:50},day16]).then(r=>r.rows[0].x);
+  expect(await projected(20)).toMatchObject({fresh:9,fragments:3,processed:0});
+  expect(await projected(60)).toMatchObject({fresh:6,fragments:0,processed:6});
+  const observed=await call(undefined,null,shared.user);
+  expect(observed.livingSoil!.beds.bac.companionLitter?.fragments).toBeUndefined(); // no retroactive stage rewrite
+  // At less than one resting-habitat step, the settled native pocket is
+  // authoritative. Change only a measured, living group in that pocket.
+  await finish(shared.run);
+  await db.query(`UPDATE kq_bed_habitat_history SET closed_at=$2,rest_anchor_at=$2,rest_slot=0,rest_anchor_slot=0,
+   water_last=65,air_last=58,pockets='{"water":[65,65,65],"woodlice":[0,0,0]}',
+   mycelium=ARRAY[0,0,0]::smallint[] WHERE user_id=$1 AND zone_id='bac'`,[shared.user,day15]);
+  const observedFauna=async(n:number)=>{
+   const animals=n?[{id:1,age:30,stage:"adult",layer:0,health:90,activity:"fragment"}]:[];
+   await db.query(`UPDATE kq_bed_habitat_history SET pockets=jsonb_set(pockets,'{woodlice}',$2::jsonb),
+    arthropod_life=$3 WHERE user_id=$1 AND zone_id='bac'`,
+    [shared.user,[n,0,0],{woodlice:{animals,serial:1,births:0,deaths:0,cooldown:0}}]);
+   return (await db.query<{x:{fresh:number;fragments:number;processed:number}}>(`SELECT
+    kq_bed_companion_project($2,$3,b) x FROM kq_living_beds b WHERE user_id=$1`,
+    [shared.user,{at:day15,litterVersion:2,fresh:12,fragments:0,processed:0,plants:[exemplar],sharedWater:65,sharedAir:50},day16])).rows[0].x;
+  };
+  const without=await observedFauna(0),withWoodlice=await observedFauna(1);
+  expect(withWoodlice.fragments-without.fragments).toBe(2);
+  expect(withWoodlice.processed).toBe(without.processed);
+  expect(withWoodlice.fresh+withWoodlice.fragments+withWoodlice.processed).toBe(12);
+
+
+
+ }catch(error){await db.exec("ROLLBACK");throw error;}
+ finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[saved]);}
+},60000);
+
+it("place et confirme dans le bac réel : position persistante, collision refusée et reçu unique",async()=>{
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  await db.exec(read("20261215214900_kq_bed_companion_placement"));
+  await db.exec(read("20261215215000_kq_bed_fauna_placement").replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+  const at=(await db.query<{t:string}>("SELECT clock_timestamp()::text t")).rows[0].t;
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+  const owner=randomUUID(),card=randomUUID(),code="cutaway-place";
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,
+   {...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+  const fillBed=await call(fill,undefined,owner);
+  const plantedAt={x:355,layer:0};
+  const plant={action:"bed-companion-plant",zoneId:"bac",species:"thyme",container:"bed",position:0,
+   expectedPriceCents:700,expectedRevision:fillBed.livingSoil!.beds.bac.revision,placement:plantedAt};
+  const key=randomUUID();
+  const planted=await call(plant,key,owner);
+  expect(planted.livingSoil!.beds.bac.companions?.[0].placement).toEqual(plantedAt);
+  expect((await call(plant,key,owner)).cashCents).toEqual(planted.cashCents);
+  await expect(call({...plant,placement:{x:405,layer:0}},key,owner)).rejects.toThrow("kq_medium_replay");
+  await expect(call({...plant,expectedRevision:planted.livingSoil!.beds.bac.revision,position:1,placement:{x:405,layer:0}},
+   undefined,owner)).rejects.toThrow("kq_bed_companion_slot");
+  const covered=await call({action:"bed-mulch",zoneId:"bac",material:"leaves",origin:"buy",expectedCents:500,expectedMinutes:30,
+   expectedRevision:planted.livingSoil!.beds.bac.revision},undefined,owner);
+  const site={x:617,y:423,layer:1};
+  const introduce={action:"bed-worms",zoneId:"bac",guild:"endogeic",expectedRevision:covered.livingSoil!.beds.bac.revision,
+   expectedCents:750,placement:site};
+  const wormsKey=randomUUID(),introduced=await call(introduce,wormsKey,owner);
+  const replay=await call(introduce,wormsKey,owner);
+  const release=introduced.livingSoil!.beds.bac.faunaPlacements!.endogeic!;
+  expect(release).toMatchObject(site);
+  expect(replay.livingSoil!.beds.bac.faunaPlacements!.endogeic).toEqual(release);
+  expect(covered.cashCents-introduced.cashCents).toBe(750);
+  expect(replay.cashCents).toBe(introduced.cashCents);
+  await expect(call({...introduce,placement:{...site,x:735}},wormsKey,owner)).rejects.toThrow("kq_medium_replay");
+  const fauna={action:"bed-fauna",zoneId:"bac",expectedCents:450,expectedRevision:introduced.livingSoil!.beds.bac.revision,
+   placement:{x:295,y:123,layer:0}};
+  const spring=await call(fauna,undefined,owner);
+  expect(spring.livingSoil!.beds.bac.faunaPlacements?.springtails).toMatchObject(fauna.placement);
+  expect(parseKqMediumRequest({...introduce,requestKey:wormsKey})?.command).toEqual(introduce);
+  expect(parseKqMediumRequest({...introduce,requestKey:wormsKey,placement:{x:617,y:423,layer:0}})).toBeNull();
+  const run=randomUUID();
+  await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,$5,80,$5)`,[run,owner,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+     warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code},at]);
+  const geometry=await db.query<{segments:{id:string;x1:number;y1:number}[]}>(`WITH staged AS (
+   SELECT jsonb_populate_record(h,'{"gallery_tracked":true,"gallery_top":0,"gallery_mid":6,"gallery_deep":0,
+    "gallery_segments":[{"id":"1-0","guild":"endogeic","x1":0.2,"x2":0.25,"y1":0.4,"y2":0.4,"progress":1,"open":1,"inherited":true}]}'::jsonb) h
+   FROM kq_bed_habitat_history h WHERE run_id=$1
+  ) SELECT (kq_bed_sync_gallery(h,false)).gallery_segments segments FROM staged`,[run]);
+  expect(geometry.rows[0].segments).toMatchObject([{id:"1-0",x1:.2,y1:.4},{id:"1-1",x1:.617,y1:.423}]);
+ }catch(error){await db.exec("ROLLBACK");throw error;}
+ finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[saved]);}
+},60000);

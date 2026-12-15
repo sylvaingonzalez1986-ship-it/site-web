@@ -208,3 +208,40 @@ describe("incidents des cultures indépendantes", () => {
     expect(nothing.terpeneTotalPercent).toBe(early.terpeneTotalPercent);
   });
 });
+
+describe("Arrivée ciblée liée au basilic",()=>{
+ it("a une seule décision datée, sans modifier une infestation installée",()=>{
+  const [base]=fixture();
+  const id="fac15d1d-6108-4fd8-afa5-212c2fd18103", plantedDay=10;
+  const simulation={...createKqIncidentState(10),seedKey:14,extendedSchedule:true as const,soilSchedule:true as const,
+    basilArrival:{day:14,at:"2026-12-15T12:00:00Z"}};
+  const run={...base,id,plantedDay,simulation};
+  const companion={...run,basilEvidence:{day:14,eligible:true}};
+  expect(slices([run],14)[0].simulation.incidents).toEqual([
+   expect.objectContaining({id:id+"-14",pestSpecies:"myzus-persicae",cause:"APHIDS",pressure:19})
+  ]);
+  expect(slices([{...run,basilEvidence:{day:15,eligible:true}}],14)[0].simulation.incidents).toHaveLength(1);
+  const settled=slices([companion],18)[0].simulation;
+  expect(settled.incidents).toHaveLength(0);
+  expect(settled.basilArrival?.blocked).toBe(true);
+  let progress:KqLiveIncidentRun["simulation"]=companion.simulation;
+  for(const day of [11,12,13,14,18]) progress=slices([{...companion,simulation:progress}],day)[0].simulation;
+  const one={...settled},two={...progress};
+  delete one.recapFrom;
+  delete two.recapFrom;
+  expect(two).toEqual(one);
+  const first=slices([run],14)[0].simulation;
+  expect(slices([{...companion,simulation:first}],18)[0].simulation)
+    .toEqual(slices([{...run,simulation:first}],18)[0].simulation);
+  const legacy:KqLiveIncidentRun["simulation"]={...simulation};
+  delete legacy.basilArrival;
+  const unidentified=slices([{...companion,simulation:legacy}],14)[0].simulation;
+  expect(unidentified).toEqual(slices([{...run,simulation:legacy}],14)[0].simulation);
+  expect(unidentified.incidents).toEqual([expect.objectContaining({cause:"APHIDS",pressure:19})]);
+  expect(unidentified.incidents[0].pestSpecies).toBeUndefined();
+  // A pre-existing focus or other cause never receives this protection.
+  const mites={...companion,simulation:{...simulation,seedKey:84,basilArrival:{...simulation.basilArrival,day:12}},basilEvidence:{day:12,eligible:true}};
+  expect(slices([mites],14)[0].simulation.incidents[0].cause).toBe("SCIARIDS");
+  expect(publicKqIncidentRun({...run.state,incidentSimulation:settled})).not.toHaveProperty("incidentSimulation");
+ });
+});

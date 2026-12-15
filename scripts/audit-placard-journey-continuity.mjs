@@ -17,7 +17,9 @@ const scheduleWaterOnly = process.argv.includes('--schedule-water');
 const cutawayWaterOnly = scheduleWaterOnly || process.argv.includes('--cutaway-water');
 const sowingTargetOnly = process.argv.includes('--sowing-target');
 const careFocusOnly = process.argv.includes('--care-focus-target');
-const diceResultOnly = process.argv.includes('--dice-result-once');
+const farmObservationOnly = process.argv.includes('--farm-observation');
+// --dice-result-once remains an alias for checking old saved results in the current zone UI.
+const diceResultOnly = farmObservationOnly || process.argv.includes('--dice-result-once');
 const zoneHealthOnly = !inputOrderOnly && process.argv.includes('--zone-health');
 const resumeCareOnly = inputOrderOnly || process.argv.includes('--resume-care');
 const loicCleaning = process.argv.includes('--loic-cleaning');
@@ -44,7 +46,7 @@ const cultureCarouselVisualOnly = process.argv.includes('--culture-carousel-visu
 const cultureQualityOnly = process.argv.includes('--culture-quality-only');
 const cultureBadgesOnly = process.argv.includes('--culture-badges-only');
 const cultureCarouselOnly = cultureBadgesOnly || cultureQualityOnly || cultureCarouselVisualOnly || process.argv.includes('--culture-carousel-only');
-const reportName = diceResultOnly ? 'dice-result-once-report.json' : scheduleWaterOnly ? 'schedule-water-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
+const reportName = farmObservationOnly ? 'farm-observation-report.json' : diceResultOnly ? 'dice-result-once-report.json' : scheduleWaterOnly ? 'schedule-water-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
 const targetId = 'c0a00002-0000-4000-8000-000000000002', decoyId = 'c0a00001-0000-4000-8000-000000000001';
 const planEmployeeId = 'c0a00003-0000-4000-8000-000000000003';
 const supportCheckoutUrls = {
@@ -1062,7 +1064,8 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
         } else await page.goto(url(variant),{waitUntil:'domcontentloaded'});
         if(variant==='pending'){
           await page.waitForSelector(scene+'[data-phase=rolled]',{visible:true});
-          assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Valider le résultat');
+          assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Enregistrer le bilan');
+          assert.equal(await page.$(scene+' [aria-label^="Résultat des dés"],'+scene+' [aria-label="Légende des faces de dés"]'),null);
         }
         if(variant==='first'||variant==='next'){
           const entry=zone+' [data-culture-open-dice]';
@@ -1070,6 +1073,8 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
           assert.equal(await page.$(scene),null);
           await press(entry);
           await page.waitForSelector(scene+'[data-phase=prepare]',{visible:true});
+          assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Vérifier l’étape');
+          assert.equal(await page.$(scene+' [aria-label="Légende des faces de dés"],'+zone+' [data-culture-hand]'),null);
           assert.equal((await mutations()).length,0);
         }
         if(variant==='result'){
@@ -1079,7 +1084,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
           await page.waitForSelector(scene+'[data-phase=resolved]',{visible:true});
           const before=(await fixture()).production.game;
           await page.$eval(action,node=>node.scrollIntoView({block:'center',behavior:'instant'}));
-          if(process.env.KQ_SKIP_JOURNEY_CAPTURES!=='1')await page.screenshot({path:resolve(output,`lancer-resultat-${width}.png`)});
+          if(process.env.KQ_SKIP_JOURNEY_CAPTURES!=='1')await page.screenshot({path:resolve(output,`${farmObservationOnly?'suivi-sans-des':'lancer-resultat'}-${width}.png`)});
           await press(action);
           await page.waitForSelector(scene,{hidden:true});
           await page.waitForSelector(next+' time,'+waiting+' time',{visible:true});

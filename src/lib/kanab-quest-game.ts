@@ -184,6 +184,7 @@ export type KqGameState = {
   completedAt?: string;
   /** A terminal loss; completed cultures saved before this rule stay unchanged. */
   cultureDead?: boolean;
+  farmObservationVersion?: 1;
   /** Server grants one rescue to the account's first official culture only. */
   firstCultureRescue?: boolean;
   varietyCode: string;
@@ -231,7 +232,8 @@ export type KqGameState = {
   history: Array<{
     stage: KqStage;
     situation: string;
-    dice: [number, number, number];
+    dice: [number, number, number] | null;
+    observation?: import("./kq-farm-stage-assessment").KqFarmStageAssessment;
     total: number;
     target: number;
     outcome: KqOutcome;
@@ -1010,7 +1012,7 @@ export function getKqVisibleActionCards(state: KqGameState) {
   });
 }
 
-export function playKqCard(state: KqGameState, cardCode: string): KqGameState {
+export function playKqCard(state: KqGameState, cardCode: string, drawDie = deterministicDie): KqGameState {
   const card = KQ_CARDS.find((item) => item.code === cardCode);
   if (!card) throw new Error("Carte inconnue.");
   const permission = canPlayKqCard(state, card);
@@ -1024,7 +1026,7 @@ export function playKqCard(state: KqGameState, cardCode: string): KqGameState {
   if (card.effect === "reroll-two-low" && dice) {
     const indexes = [0, 1, 2].sort((a, b) => dice![a] - dice![b]).slice(0, 2);
     const nextDice: [number, number, number] = [...dice];
-    indexes.forEach((index, offset) => { nextDice[index] = deterministicDie(state.seed, state.stageIndex, rollNonce + offset + 1, index); });
+    indexes.forEach((index, offset) => { nextDice[index] = drawDie(state.seed, state.stageIndex, rollNonce + offset + 1, index); });
     dice = nextDice;
     rollNonce += 2;
   }
@@ -1069,7 +1071,7 @@ export function playKqCard(state: KqGameState, cardCode: string): KqGameState {
   if (dice && card.effect === "thermal-check") {
     const index = dice.indexOf(Math.min(...dice));
     const previous = dice[index];
-    const next = deterministicDie(state.seed, state.stageIndex, rollNonce + 1, index);
+    const next = drawDie(state.seed, state.stageIndex, rollNonce + 1, index);
     dice = dice.map((die, dieIndex) => dieIndex === index ? next : die) as [number, number, number];
     rollNonce += 1;
     if (next > previous) effectXpRefund += 1;
@@ -1113,7 +1115,7 @@ export function playKqCard(state: KqGameState, cardCode: string): KqGameState {
   };
 }
 
-export function rollKqDice(state: KqGameState): KqGameState {
+export function rollKqDice(state: KqGameState, drawDie = deterministicDie): KqGameState {
   if (state.phase !== "prepare") return state;
   const situation = getKqSituation(state);
   let nonce = state.rollNonce + 1;
@@ -1121,7 +1123,7 @@ export function rollKqDice(state: KqGameState): KqGameState {
   const mainVerte = playedEffects.includes("four-keep-three") || playedEffects.includes("harvest-four-quality");
   const heritageFiveDice = state.heritageArmed && getKqStateHeritage(state)?.effect === "five-keep-three";
   const dieCount = heritageFiveDice ? 5 : mainVerte ? 4 : 3;
-  let rolled = Array.from({ length: dieCount }, (_, index) => deterministicDie(state.seed, state.stageIndex, nonce, index));
+  let rolled = Array.from({ length: dieCount }, (_, index) => drawDie(state.seed, state.stageIndex, nonce, index));
   let bonusDie: number | null = null;
   const effectNotices = [...(state.effectNotices ?? [])];
   if (dieCount > 3) {
@@ -1140,7 +1142,7 @@ export function rollKqDice(state: KqGameState): KqGameState {
     if (index >= 0) {
       const previous = dice[index];
       nonce += 1;
-      dice = dice.map((die, dieIndex) => dieIndex === index ? deterministicDie(state.seed, state.stageIndex, nonce, index) : die) as [number, number, number];
+      dice = dice.map((die, dieIndex) => dieIndex === index ? drawDie(state.seed, state.stageIndex, nonce, index) : die) as [number, number, number];
       effectNotices.push(`Carte de relance : dé neutre ${previous} relancé en ${dice[index]}.`);
     }
     else effectNotices.push(`Carte de relance : aucun dé neutre, relance non déclenchée.`);
@@ -1149,7 +1151,7 @@ export function rollKqDice(state: KqGameState): KqGameState {
     const index = dice.findIndex((die) => die === 2 || die === 3);
     if (index >= 0) {
       nonce += 1;
-      dice[index] = Math.max(dice[index], deterministicDie(state.seed, state.stageIndex, nonce, index));
+      dice[index] = Math.max(dice[index], drawDie(state.seed, state.stageIndex, nonce, index));
       effectNotices.push("Effeuillage mesuré : relance sans perte, Pression +1.");
     }
   }
@@ -1304,10 +1306,27 @@ export function getKqTheftZones(state: KqGameState) {
   return state.campaign?.members.flatMap(member => member.warehouse.zones) ?? state.warehouse?.zones ?? [];
 }
 
-export function resolveKqStage(state: KqGameState, warehouseSecurity?: KqWarehouseSecurityDecision): KqGameState {
-  if (state.phase !== "rolled" || !state.dice) return state;
-  const situation = getKqSituation(state);
-  const result = previewKqResolution(state);
+export function resolveKqStage(state: KqGameState, warehouseSecurity?: KqWarehouseSecurityDecision,
+  options?: { completeAllStages?: boolean; observation?: import("./kq-farm-stage-assessment").KqFarmStageAssessment }): KqGameState {
+  const observation = options?.observation;
+  if (state.phase !== "rolled" || (!state.dice && !observation)) return state;
+  const legacySituation = getKqSituation(state);
+  // Real-zone incidents have their own journal. No fictitious theft, bill or
+  // inspection is inferred from a snapshot of the crop's vitality.
+  const situation: KqSituation = observation ? {
+    ...legacySituation, incident: undefined, pest: undefined,
+    name: state.stageIndex < 5 ? "Observation de la culture" : "Contrôle du séchage",
+    tags: state.stageIndex === 0 ? ["roots"] : state.stageIndex === 5 ? ["drying"] : [],
+    successTrait: "Conditions favorables", fragileTrait: "Conditions à surveiller", failureTrait: "Vitalité faible",
+  } : legacySituation;
+  if (observation?.outcome === null) return {
+    ...state, phase: "resolved", dice: null, bonusDie: null, lastOutcome: null,
+    history: [...state.history, { stage: situation.stage, situation: situation.name, dice: null,
+      total: 0, target: 0, outcome: "fragile", trait: "Non noté", expired: true, observation, qualityDelta: 0, xpGain: 0 }],
+  };
+  const result = observation?.outcome ? {
+    target: 0, total: observation.outcome === "success" ? 1 : 0, outcome: observation.outcome, dangers: 0, sparks: 0,
+  } : previewKqResolution(state);
   if (!situation || !result) return state;
   const heritage = getKqStateHeritage(state);
   const failureRecovery = !state.heritageUsed && heritage?.effect === "failure-to-fragile" && result.outcome === "failure";
@@ -1366,7 +1385,7 @@ export function resolveKqStage(state: KqGameState, warehouseSecurity?: KqWarehou
   const heritageXpBonus = heritage?.effect === "first-success-xp-two" && won ? (firstSuccessfulStage ? 3 : 1) : 0;
   const xpGain = (effectiveOutcome === "critical" ? 3 : effectiveOutcome === "success" ? 2 : 1) + result.sparks + aphidiusBonus + cleanCutBonus + heritageXpBonus + (newCombos.includes("PBI ciblée") ? 1 : 0);
   const cooledHarvest = state.playedThisStage.some((code) => KQ_CARDS.find((card) => card.code === code)?.effect === "harvest-cool")
-    && state.dice.filter((die) => die === 1).length > 0;
+    && (state.dice?.filter((die) => die === 1).length ?? 0) > 0;
   const pressureBeforeHeritage = Math.max(0, Math.min(4, state.pressure + result.dangers - (effectiveOutcome === "critical" ? 1 : 0) - (cooledHarvest ? 1 : 0)));
   const sparkPressureRelief = !state.heritageUsed
     && heritage?.effect === "spark-pressure-relief"
@@ -1436,7 +1455,8 @@ export function resolveKqStage(state: KqGameState, warehouseSecurity?: KqWarehou
     history: [...state.history, {
       stage: situation.stage,
       situation: situation.name,
-      dice: state.dice,
+      dice: observation ? null : state.dice,
+      ...(observation ? { observation } : {}),
       total: result.total,
       target: result.target,
       outcome: effectiveOutcome,
@@ -1473,12 +1493,12 @@ export function resolveKqStage(state: KqGameState, warehouseSecurity?: KqWarehou
       },
     }],
   };
-  return (state.rulesVersion === 3 ? care?.vitality === 0 : getKqUnrescuedZeroSuccessStageCount(resolved) >= 2) ? endKqDeadCulture(resolved) : resolved;
+  return (!options?.completeAllStages && (state.rulesVersion === 3 ? care?.vitality === 0 : getKqUnrescuedZeroSuccessStageCount(resolved) >= 2)) ? endKqDeadCulture(resolved) : resolved;
 }
 
-export function advanceKqStage(state: KqGameState, dryingExposure?: number, roomCrop?: KqRoomCropAdjustment): KqGameState {
+export function advanceKqStage(state: KqGameState, dryingExposure?: number, roomCrop?: KqRoomCropAdjustment, options?: { completeAllStages: boolean }): KqGameState {
   if (state.phase !== "resolved") return state;
-  if (state.rulesVersion === 3 ? state.care?.vitality === 0 : getKqUnrescuedZeroSuccessStageCount(state) >= 2) return endKqDeadCulture(state);
+  if (!options?.completeAllStages && (state.rulesVersion === 3 ? state.care?.vitality === 0 : getKqUnrescuedZeroSuccessStageCount(state) >= 2)) return endKqDeadCulture(state);
   if (state.stageIndex >= KQ_STAGES.length - 1) {
     const projection = getKqRunProjection(state, roomCrop);
     const { equipmentQualityBonus, projectedQuality: quality, harvestGrams } = projection;

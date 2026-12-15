@@ -55,7 +55,7 @@ export function normalizeKqVillageLocation(search: string): string {
     if (!legacyWorld && !retiredDiscussion && params.getAll("room").length === 1) return search;
     params.set("room", room);
   } else {
-    const view = isIsometricBuilding(room) ? BUILDING_VIEWS[room] : room === "warehouse" ? "workshop" : room === "collection" ? "school" : undefined;
+    const view = isIsometricBuilding(room) ? BUILDING_VIEWS[room] : room === "warehouse" ? "workshop" : room === "collection" ? "competition" : undefined;
     params.delete("room");
     if (!params.has("view") && view) {
       params.set("view", view);

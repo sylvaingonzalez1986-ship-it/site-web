@@ -24,22 +24,23 @@ const destinations = {
   staff: { label: "Personnel", short: "Personnel", building: "office" },
   social: { label: "Réseaux", short: "Réseaux", building: "market" },
   missions: { label: "Missions", short: "Missions", building: "missions" },
-  arena: { label: "Jury & duels", short: "Jury & duels", building: "arena" },
-  school: { label: "QuizzShow", short: "QuizzShow", building: "school" },
+  arena: { label: "Jury", short: "Jury", building: "arena" },
+  competition: { label: "Arène", short: "Arène", building: "collection" },
+  school: { label: "École", short: "École", building: null },
   shop: { label: "Maison des cartes", short: "Cartes", building: "shop" },
 } as const;
 type DestinationKey = keyof typeof destinations;
 const destinationArt: Partial<Record<DestinationKey, KqPrintedArtKind>> = {
   hub: "quarter", harvests: "harvest", workshop: "warehouse", market: "commerce",
   treasury: "accounts", staff: "staff", social: "social", missions: "missions",
-  school: "school", shop: "card-shop", arena: "arena",
+  school: "school", shop: "card-shop", arena: "arena", competition: "arena",
 };
 export type PlacardNavKey = DestinationKey | "collection";
 
 const activityGroups = [
   { label: "Produire et vendre", keys: ["game", "harvests", "workshop", "market"] },
   { label: "Gérer ma partie", keys: ["treasury", "staff", "social", "missions"] },
-  { label: "Apprendre et jouer", keys: ["school", "shop", "arena"] },
+  { label: "Apprendre et jouer", keys: ["school", "shop", "competition", "arena"] },
 ] as const;
 const mobileKeys = ["hub", "game", "harvests", "market"] as const;
 const arenaHref = "/arene";
@@ -94,14 +95,14 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   }
 
   function arenaLink(compact = false) {
-    return <Link href={arenaHref} prefetch={false} className={styles.arenaReturn} data-compact={compact || undefined} aria-label="Retour à l’Arène" onNavigate={event => {
+    return <Link href={arenaHref} prefetch={false} className={styles.arenaReturn} data-compact={compact || undefined} aria-label="Retour à l’accueil du jeu" onNavigate={event => {
       event.preventDefault();
       const leave = () => navigateWithDraftGuard(() => navigateAfterOverlays(() => router.push(arenaHref)));
       if (open && !localNavigation) history.navigate(leave);
       else leave();
     }}>
       <KqPrintedArt kind="arena" variant="destination" className={styles.commandArt} />
-      {compact ? <><span className={styles.fullReturn}>Retour à l’Arène</span><span className={styles.shortReturn}>Arène</span></> : <span>Retour à l’Arène</span>}
+      {compact ? <><span className={styles.fullReturn}>Retour à l’accueil du jeu</span><span className={styles.shortReturn}>Accueil</span></> : <span>Retour à l’accueil du jeu</span>}
     </Link>;
   }
 
@@ -124,7 +125,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       aria-label={reason ? `${item.label} · ${reason}` : undefined} data-placard-unavailable={reason ? true : undefined}
       onClick={() => navigate(key)} onMouseEnter={() => onHighlight(item.building)} onMouseLeave={() => onHighlight(null)}
       onFocus={() => onHighlight(item.building)} onBlur={() => onHighlight(null)}>
-      {art ? <KqPrintedArt kind={art} variant="destination" className={styles.navArt} /> : <KqEmblem kind={key} className={styles.navArt} />}
+      {art ? <KqPrintedArt kind={art} variant="destination" className={styles.navArt} /> : <KqEmblem kind={key === "competition" ? "arena" : key} className={styles.navArt} />}
       <span className={styles.navLabel}>{quick ? item.short : item.label}</span>
       {current ? <KqCut kind="tick" className={styles.navState} size={16} />
         : reason ? <KqCut kind="lock" className={styles.navState} size={14} /> : null}

@@ -73,7 +73,7 @@ export function getKqGameChallengeDate(game: KqGameState, fallback = new Date())
 }
 
 export function getKqChallengeProgress(game: KqGameState, code: string) {
-  const sparks = game.history.reduce((sum, entry) => sum + (entry.sparks ?? entry.dice.filter((die) => die === 6).length), 0);
+  const sparks = game.history.reduce((sum, entry) => sum + (entry.sparks ?? (entry.dice ?? []).filter((die) => die === 6).length), 0);
   const successes = game.history.filter((entry) => entry.outcome === "success" || entry.outcome === "critical").length;
   const criticals = game.history.filter((entry) => entry.outcome === "critical").length;
   const failures = game.history.filter((entry) => entry.outcome === "failure").length;
@@ -87,7 +87,7 @@ export function getKqChallengeProgress(game: KqGameState, code: string) {
 }
 
 export function evaluateKqChallenges(game: KqGameState, battle: KqBattle, date = getKqGameChallengeDate(game)): KqChallengeResult[] {
-  const sparks = game.history.reduce((sum, entry) => sum + (entry.sparks ?? entry.dice.filter((die) => die === 6).length), 0);
+  const sparks = game.history.reduce((sum, entry) => sum + (entry.sparks ?? (entry.dice ?? []).filter((die) => die === 6).length), 0);
   const successfulStages = game.history.filter((entry) => entry.outcome === "success" || entry.outcome === "critical").length;
   const criticalStages = game.history.filter((entry) => entry.outcome === "critical").length;
   const failedStages = game.history.filter((entry) => entry.outcome === "failure").length;

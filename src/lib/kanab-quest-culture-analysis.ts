@@ -1,3 +1,4 @@
+import { usesKqFarmObservation } from "./kq-farm-stage-assessment";
 import {
   canPlayKqCard, doesKqCardMatchSituation, getKqCardTradeoff, getKqSituation, getKqStageTarget,
   getKqStateHeritage, KQ_CARDS, KQ_RETIRED_SUBSTRATE_CODES, KQ_STAGES,
@@ -13,7 +14,7 @@ export type KqCultureStageAnalysis = {
   stage: string;
   situation: string;
   outcome: KqOutcome;
-  dice: [number, number, number];
+  dice: [number, number, number] | null;
   total: number;
   target: number;
   qualityDelta: number | null;
@@ -87,7 +88,7 @@ export function isKqStageDecision(value: unknown): value is KqStageDecision {
 function resultOf(state: KqGameState): KqCultureCardResult {
   const entry = state.history.at(-1)!;
   return {
-    dice: [...entry.dice], total: entry.total, target: entry.target, outcome: entry.outcome,
+    dice: [...entry.dice!], total: entry.total, target: entry.target, outcome: entry.outcome,
     qualityDelta: entry.qualityDelta!, xpGain: entry.xpGain!, pressureAfter: entry.pressureAfter!,
     harvestLossPercent: entry.harvestLossPercent!, cultureDead: state.cultureDead === true,
   };
@@ -96,7 +97,7 @@ function resultOf(state: KqGameState): KqCultureCardResult {
 /** No dice are rolled here. Refuse a snapshot whose fixed validation no longer matches. */
 function restoreDecision(state: KqGameState, index: number): KqGameState | null {
   const entry = state.history[index];
-  if (!entry || !isKqStageDecision(entry.decision) || entry.stage !== KQ_STAGES[index]) return null;
+  if (!entry?.dice || !isKqStageDecision(entry.decision) || entry.stage !== KQ_STAGES[index]) return null;
   if (!Array.isArray(entry.dice) || entry.dice.length !== 3 || !entry.dice.every(die => integer(die, 1, 6))) return null;
   const { version: _version, warehouseSecurity, ...decision } = entry.decision;
   void _version;
@@ -126,7 +127,7 @@ function restoreDecision(state: KqGameState, index: number): KqGameState | null 
 function describeStage(entry: Receipt, index: number, position: KqGameState | null): KqCultureStageAnalysis {
   const warehouseSecurity = entry.decision?.warehouseSecurity;
   const evidence: string[] = [
-    `Dés validés : ${entry.dice.join(" · ")}. ${entry.total} réussite${entry.total === 1 ? "" : "s"} pour un seuil de ${entry.target}.`,
+    entry.dice ? `Dés validés : ${entry.dice?.join(" · ")}. ${entry.total} réussite${entry.total === 1 ? "" : "s"} pour un seuil de ${entry.target}.` : entry.observation?.outcome ? "Bilan établi à partir des mesures enregistrées." : "Aucune note pour ce relevé, aucun dé lancé.",
   ];
   if (position?.rulesVersion === 3 && position.care) {
     const after = resolveKqStage(position, warehouseSecurity).care!;
@@ -154,7 +155,7 @@ function describeStage(entry: Receipt, index: number, position: KqGameState | nu
       const withoutDangers = resolveKqStage({ ...position, cancelledDangers: 3 }, warehouseSecurity).history.at(-1)!;
       evidence.push(`${preview.dangers} Danger${preview.dangers > 1 ? "s" : ""} non protégé${preview.dangers > 1 ? "s" : ""}${withoutDangers.outcome !== entry.outcome ? ` : sans ces Dangers, le même nombre de réussites donnait ${OUTCOME[withoutDangers.outcome]}` : " à la validation"}.`);
     }
-    const shielded = Math.min(position.cancelledDangers, entry.dice.filter(die => die === 1).length);
+    const shielded = Math.min(position.cancelledDangers, (entry.dice ?? []).filter(die => die === 1).length);
     if (shielded > 0) evidence.push(`${shielded} Danger${shielded > 1 ? "s" : ""} neutralisé${shielded > 1 ? "s" : ""} par les protections ; aucun dé supplémentaire n’est devenu une réussite.`);
     // Removing only a validation bonus does not undo or claim the preceding random roll.
     const resolutionBonusEffects = new Set(["patient-curing", "harvest-four-quality", "clean-cut", "pbi-success-xp"]);
@@ -171,7 +172,7 @@ function describeStage(entry: Receipt, index: number, position: KqGameState | nu
     evidence.push("La main, les XP disponibles et les actions avant validation ne sont pas vérifiables pour cette étape.");
   }
   return {
-    index, stage: entry.stage, situation: entry.situation, outcome: entry.outcome, dice: [...entry.dice],
+    index, stage: entry.stage, situation: entry.situation, outcome: entry.outcome, dice: entry.dice ? [...entry.dice] : null,
     total: entry.total, target: entry.target, qualityDelta: entry.qualityDelta ?? null,
     xpGain: entry.xpGain ?? null, pressureBefore: position?.pressure ?? null,
     pressureAfter: entry.pressureAfter ?? null, harvestLossPercent: entry.harvestLossPercent ?? null,
@@ -220,6 +221,7 @@ function verifiedAdvice(position: KqGameState, index: number, warehouseSecurity?
 }
 
 function nextRunAdvice(state: KqGameState, stage: KqCultureStageAnalysis, position: KqGameState | null): KqCultureCardAdvice | null {
+  if (!stage.dice || usesKqFarmObservation(state)) return null;
   const situation = getKqSituation({ ...state, stageIndex: stage.index });
   const dangerous = stage.dice.includes(1);
   const weak = stage.outcome === "failure" || stage.outcome === "fragile";

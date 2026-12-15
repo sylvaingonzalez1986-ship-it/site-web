@@ -4,6 +4,7 @@ import { kqSettledIncidentRuns, type KqLiveIncidentRun } from "@/lib/kanab-quest
 import { kqDay, publicKqIncidentRun } from "@/lib/kanab-quest-incident-run";
 import { encodeKqSave, parseKqGameSave } from "@/lib/kanab-quest-persistence";
 export { kqQueueRunCare } from "@/lib/kanab-quest-incident-treatment";
+import { getKqWarehouseCare } from "./kanab-quest-warehouse-care-backend";
 import { createSupabaseServiceClient } from "./admin";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -24,6 +25,7 @@ export async function settleKqIncidents(userId: string, clock: Clock) {
   if (!clock.businessStartedAt) return;
   const supabase = createSupabaseServiceClient();
   let cutoverMs: number | undefined;
+  let irrigationCaughtUp=false;
   for (let attempt = 0; attempt < 4; attempt++) {
     const result = await supabase.from("kq_runs").select("id,state,updated_at,started_at").eq("user_id", userId)
       .eq("status", "active").is("campaign_id", null).eq("state->>incidentVersion", "1").limit(53);
@@ -38,6 +40,23 @@ export async function settleKqIncidents(userId: string, clock: Clock) {
       return [{ id: row.id, state, updatedAt: row.updated_at, simulation: state.incidentSimulation,
         plantedDay: kqDay(clock.businessStartedAt!, Date.parse(state.cultureCycle?.plantedAt ?? row.started_at), cutoverMs) }];
     });
+    if(runs.some(r=>r.simulation.basilArrival&&r.simulation.basilArrival.day<=day&&r.simulation.basilArrival.day>r.simulation.day)){
+      if(!irrigationCaughtUp){
+        // Resolve due irrigation through its native owner-locked command
+        // before making an irreversible arrival observation.
+        await getKqWarehouseCare(userId);
+        irrigationCaughtUp=true;
+        continue;
+      }
+      const frozen=await supabase.rpc("rpc_kq_basil_arrival_evidence",{p_user_id:userId});
+      // Never use a modern snapshot as retroactive exposure. Without the
+      // migration on a preview environment, the feature fails closed.
+      if(frozen.error && frozen.error.code!=="PGRST202" && frozen.error.code!=="42883")throw new Error("[supabase:kq-incidents] Relevé des compagnes indisponible.");
+      if(Array.isArray(frozen.data))for(const r of runs){
+        const e=frozen.data.find(x=>x.runId===r.id&&Number.isSafeInteger(x.day)&&typeof x.eligible==="boolean");
+        if(e)r.basilEvidence={day:e.day,eligible:e.eligible};
+      }
+    }
     const batch = kqSettledIncidentRuns(runs, day);
     if (!batch.length) return;
     // Validate the entire candidate before requesting a single atomic write.

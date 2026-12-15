@@ -16,7 +16,9 @@ export const KQ_LIVE_INCIDENT_CAUSES: readonly KqIncidentCause[] = [
 
 const soilCandidates: readonly KqIncidentCause[] = [...KQ_LIVE_INCIDENT_CAUSES, "SCIARIDS"];
 
-export type KqLiveIncidentRun = { id: string; updatedAt: string; plantedDay: number; state: KqGameState; simulation: KqIncidentState };
+// Coefficient de gameplay, pas une efficacité issue d’un essai agronomique.
+export const KQ_BASIL_ARRIVAL_PERCENT = 15;
+export type KqLiveIncidentRun = { id: string; updatedAt: string; plantedDay: number; state: KqGameState; simulation: KqIncidentState; basilEvidence?: {day:number;eligible:boolean} };
 type SceneZone = NonNullable<ReturnType<typeof getKqLivingIncidentZone>>;
 export function kqIncidentNear(a: SceneZone, b: SceneZone) {
   const dx = Math.max(a.x - b.x - b.width + 1, b.x - a.x - a.width + 1, 0);
@@ -38,6 +40,7 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
   let combined = createKqIncidentState(cursor);
   combined.lastGeneratedId = Math.max(...ready.map(r => r.simulation.lastGeneratedId));
   const injected = new Set<string>();
+  const companionBlocked = new Set<string>();
   const inject = (at: number) => {
     for (const r of ordered) {
       if (injected.has(r.id) || r.simulation.day > at) continue;
@@ -88,7 +91,14 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
           r.state.warehousePreparations?.[zone.id], isKqIncidentPest(cause));
         if (kqIncidentProtectionBlocks(preventionPercent, "arrival", draw, r.id, next)) continue;
       }
-      combined = seedKqIncident(combined, { id, zoneId: zone.id, cause, day: next });
+      const typed= cause==="APHIDS"&&r.simulation.basilArrival?.day===next;
+      if(typed&&r.basilEvidence?.day===next&&r.basilEvidence.eligible
+        &&kqIncidentProtectionBlocks(KQ_BASIL_ARRIVAL_PERCENT,"companion-arrival-v1",draw,r.id,next)){
+        companionBlocked.add(r.id);
+        continue;
+      }
+      combined = seedKqIncident(combined, { id, zoneId: zone.id, cause, day: next,
+        ...(typed?{pestSpecies:"myzus-persicae" as const}:{}) });
     }
   }
   const { unfocusedInterventions, ...settled } = combined;
@@ -99,6 +109,8 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
     const sectorReceipts = unfocusedInterventions?.filter(i => i.target.zoneId === zone) ?? [];
     return { id: r.id, updatedAt: r.updatedAt, simulation: { ...settled,
       ...(sectorReceipts.length ? { unfocusedInterventions: sectorReceipts } : {}),
+      ...(r.simulation.basilArrival ? {basilArrival:{...r.simulation.basilArrival,
+        ...(companionBlocked.has(r.id)?{blocked:true as const}:{})}} : {}),
       ...(r.simulation.seedKey !== undefined ? { seedKey: r.simulation.seedKey } : {}),
       ...(r.simulation.soilSchedule ? { soilSchedule: true as const } : {}),
       ...(r.simulation.extendedSchedule ? { extendedSchedule: true as const } : {}),

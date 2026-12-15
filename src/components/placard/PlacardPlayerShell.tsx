@@ -87,6 +87,7 @@ const KqMissionCenter = dynamic(
   { loading: PlacardViewLoading },
 );
 const KqBotteCollection = dynamic(() => import("./KqBotteCollection").then((module) => module.KqBotteCollection), { ssr: false, loading: PlacardViewLoading });
+const KqCompetition = dynamic(() => import("./KqCompetition").then(module => module.KqCompetition), { loading: PlacardViewLoading });
 const KqSchool = dynamic(() => import("./KqSchool").then(module => module.KqSchool), { loading: PlacardViewLoading });
 const KqWarehouseEntry = dynamic(() => import("./KqWarehouseEntry").then((module) => module.KqWarehouseEntry), { loading: PlacardViewLoading });
 const KqPlacardHud = dynamic(() => import("./KqPlacardHud").then((module) => module.KqPlacardHud), { loading: PlacardViewLoading });
@@ -100,13 +101,13 @@ const VillageWorld = dynamic(() => import("./world/VillagePrototype").then(modul
 });
 const BuildingRoom = dynamic(() => import("./world/BuildingRoom"), { loading: PlacardViewLoading });
 
-type PlacardView = "harvests" | "hub" | "shop" | "school" | "game" | "arena" | "market" | "social" | "treasury" | "staff" | "missions" | "workshop";
+type PlacardView = "harvests" | "hub" | "shop" | "school" | "competition" | "game" | "arena" | "market" | "social" | "treasury" | "staff" | "missions" | "workshop";
 type CardSection = "botte" | "buddies";
-type PlacardNavigationOptions = { employeeId?: string; equipmentCode?: string; catalog?: boolean; shopSection?: CardSection; cardsTab?: "packs" | "collection"; buddyCode?: string; schoolModule?: string; schoolSection?: SchoolSection; schoolPassage?: string; from?: PlacardView; fromMarketSection?: KqMarketSection; fromSection?: KqMarketSection | "storage" | "processing" | "accounting" | "active"; fromFlowerId?: string; fromLotId?: string; fromListingId?: string; fromBusinessView?: KqOnlineBusinessTab; fromGame?: "missions"; bankDesk?: KqBankDesk; staffSection?: "accounting"; marketSection?: KqMarketSection; computerReturn?: "sales" | "dashboard"; businessView?: KqOnlineBusinessTab; warehouseSection?: "storage" | "processing" | "irrigation" | "drying" | "equipment"; configureStorage?: boolean; capacityForDryingLot?: string; harvestSection?: "storage"; flowerId?: string; lotId?: string; listingId?: string; contactId?: string; tourId?: string; zoneId?: string; runId?: string; campaign?: boolean; chooseVariety?: boolean; focusCare?: boolean };
+type PlacardNavigationOptions = { competitionSection?: "duels"; employeeId?: string; equipmentCode?: string; catalog?: boolean; shopSection?: CardSection; cardsTab?: "packs" | "collection"; buddyCode?: string; schoolModule?: string; schoolSection?: SchoolSection; schoolPassage?: string; from?: PlacardView; fromMarketSection?: KqMarketSection; fromSection?: KqMarketSection | "storage" | "processing" | "accounting" | "active"; fromFlowerId?: string; fromLotId?: string; fromListingId?: string; fromBusinessView?: KqOnlineBusinessTab; fromGame?: "missions"; bankDesk?: KqBankDesk; staffSection?: "accounting"; marketSection?: KqMarketSection; computerReturn?: "sales" | "dashboard"; businessView?: KqOnlineBusinessTab; warehouseSection?: "storage" | "processing" | "irrigation" | "drying" | "equipment"; configureStorage?: boolean; capacityForDryingLot?: string; harvestSection?: "storage"; flowerId?: string; lotId?: string; listingId?: string; contactId?: string; tourId?: string; zoneId?: string; runId?: string; campaign?: boolean; chooseVariety?: boolean; focusCare?: boolean };
 const LOCATION_EVENT = "kq:placard-location";
 
 function isPlacardView(value: string | null): value is PlacardView {
-  return value === "harvests" || value === "hub" || value === "shop" || value === "school" || value === "game" || value === "arena" || value === "market" || value === "social" || value === "treasury" || value === "staff" || value === "missions" || value === "workshop";
+  return value === "harvests" || value === "hub" || value === "shop" || value === "school" || value === "competition" || value === "game" || value === "arena" || value === "market" || value === "social" || value === "treasury" || value === "staff" || value === "missions" || value === "workshop";
 }
 
 function businessTab(value: string | null): KqOnlineBusinessTab {
@@ -133,7 +134,8 @@ const PLACARD_VIEW_LABELS: Record<PlacardView, string> = {
   workshop: "de l’Entrepôt",
   hub: "de Kanab Quest",
   shop: "de la Maison des cartes",
-  school: "de QuizzShow",
+  school: "de l’École",
+  competition: "de l’Arène",
   game: "de la Culture",
   arena: "du Jury et des duels",
   market: "du Commerce",
@@ -155,7 +157,8 @@ const PLACARD_RETURN_LABELS: Record<PlacardView, { label: string; accessibleLabe
   staff: { label: "Personnel", accessibleLabel: "Retour au personnel" },
   missions: { label: "Missions", accessibleLabel: "Retour aux missions" },
   shop: { label: "Maison des cartes", accessibleLabel: "Retour à la Maison des cartes" },
-  school: { label: "QuizzShow", accessibleLabel: "Retour à QuizzShow" },
+  school: { label: "École", accessibleLabel: "Retour à l’École" },
+  competition: { label: "Arène", accessibleLabel: "Retour à l’Arène" },
 };
 
 type PlayerShellProps = { draftOwnerId?: string; connectionKey?: string | null; initialGuideOpen?: boolean; roomEquipmentAdmin?: boolean };
@@ -310,6 +313,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       url.searchParams.set("pole", "bank");
       url.searchParams.set("section", options.bankDesk ?? "loans");
     }
+    if (nextView === "competition" && options.competitionSection) url.searchParams.set("section", options.competitionSection);
     if (nextView === "staff" && options.staffSection) url.searchParams.set("section", options.staffSection);
     if (nextView === "market" && options.marketSection) url.searchParams.set("section", options.marketSection);
     if (nextView === "market" && options.marketSection === "management" && options.computerReturn) url.searchParams.set("computerReturn", options.computerReturn);
@@ -512,7 +516,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const unifiedCulture = !isTutorial && view === "game";
   const warehouseView = view === "workshop" || unifiedCulture;
   const currentTitle =
-    view === "hub" ? "Mon quartier" : view === "harvests" ? "Mes récoltes" : view === "workshop" ? (warehouseSection === "processing" ? "L’Atelier" : warehouseSection === "storage" ? "Le Stockage" : warehouseSection === "drying" ? "Le Séchoir" : "L’Entrepôt") : view === "shop" ? "Maison des cartes" : view === "school" ? "QuizzShow" : view === "game" ? unifiedCulture ? "L’Entrepôt" : requestedRunId ? "Culture" : "Mes cultures" : view === "market" ? "Mon commerce" : view === "social" ? "Mes réseaux" : view === "staff" ? "Personnel" : view === "treasury" ? KQ_BANK_DESK_LABELS[bankDesk] : view === "missions" ? "Mes missions" : "Jury & duels";
+    view === "hub" ? "Mon quartier" : view === "harvests" ? "Mes récoltes" : view === "workshop" ? (warehouseSection === "processing" ? "L’Atelier" : warehouseSection === "storage" ? "Le Stockage" : warehouseSection === "drying" ? "Le Séchoir" : "L’Entrepôt") : view === "shop" ? "Maison des cartes" : view === "school" ? "École" : view === "competition" ? "Arène" : view === "game" ? unifiedCulture ? "L’Entrepôt" : requestedRunId ? "Culture" : "Mes cultures" : view === "market" ? "Mon commerce" : view === "social" ? "Mes réseaux" : view === "staff" ? "Personnel" : view === "treasury" ? KQ_BANK_DESK_LABELS[bankDesk] : view === "missions" ? "Mes missions" : "Jury";
 
   const trimStorageReturn = getKqTrimStorageReturn(params);
   const returnToCulture = (view === "workshop" || view === "shop") && from === "game";
@@ -526,7 +530,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const returnView: PlacardView = computerReturn ? "market" : trimStorageReturn ? "workshop" : returnToPreparation || returnToCultures ? "game" : contextualReturn ?? (returnToSchoolHome ? "school" : view === "game" ? "workshop" : view === "arena" ? "harvests"
       : view === "shop" ? shopReturnView : "hub");
   const returnLabel = computerReturn ? { label: computerReturn === "sales" ? "Retour à la vente" : "Retour aux annonces", accessibleLabel: computerReturn === "sales" ? "Retour à la vente" : "Retour aux annonces" } : trimStorageReturn ? { label: "Stockage", accessibleLabel: "Revenir au lot dans le Stockage" } : returnToCultures ? { label: "Mes cultures", accessibleLabel: "Revenir aux cultures en cours" } : returnToPreparation ? { label: "Préparation", accessibleLabel: "Revenir à ma préparation" }
-    : returnToSchoolHome ? { label: "La salle", accessibleLabel: "Revenir à la salle de QuizzShow" } : PLACARD_RETURN_LABELS[returnView];
+    : returnToSchoolHome ? { label: "La salle", accessibleLabel: "Revenir à l’École" } : PLACARD_RETURN_LABELS[returnView];
   const returnToParent = () => {
     if (computerReturn) {
       openView("market", { ...marketContext, marketSection: computerReturn });
@@ -706,6 +710,8 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
             onExit={returnToParent}
           />}
           </>
+        ) : view === "competition" ? (
+          <KqCompetition key={guideSection ?? "play"} initialTab={guideSection === "duels" ? "duels" : "play"} onReturn={closeWorldActivity} />
         ) : view === "school" ? (
           <KqSchool initialSection={schoolSection} initialModuleId={schoolModule} initialPassageId={schoolPassage} hasHallReturn={returnToSchoolHome && !fromRoom}
             onSectionChange={(section, moduleId, passageId?: string) => openView("school", { schoolSection: section, schoolModule: moduleId, schoolPassage: passageId, buddyCode, from: from === "shop" ? "shop" : undefined })}
@@ -803,7 +809,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       <VillageWorld unifiedWarehouse={!isTutorial} activeNav={activeNav} locationLabel={menuLocation}
         onNavigate={key => { if (key !== "hub" || view !== "hub" || room) navigate(key); else if (supportOpen) closeWorldActivity(); else setOverviewOpen(false); }}
         onNavigateHref={openWorldHref} onOpenSupport={openSupport} supportOpen={supportOpen} restoreSupportView={params.get("supportReturn") === "1"}
-        competitionControl={!isTutorial && draftOwnerId ? <KqRank className={retro.sectionSign} onDuel={() => openView("arena")} /> : null}
+        competitionControl={!isTutorial && draftOwnerId ? <KqRank className={retro.sectionSign} onDuel={() => openView("arena")} onCompetition={() => openView("competition", { competitionSection: "duels" })} /> : null}
         activityOpen={panelOpen} showActivityReturn={!computerReturn && (!!room || view === "hub" || !warehouseView && (returnView !== "hub" || !!fromRoom))} onOpenOverview={() => openView("hub", {}, true)} onCloseActivity={closeWorldActivity} onObjectiveHost={setObjectiveHost}>
         {content}
         {view === "hub" && !panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} onTourSnapshot={setTourSnapshot} /> : null}

@@ -67,12 +67,13 @@ export function getKqDiceWaiting(cycle: KqCultureCycle | undefined, serverNowMs?
   };
 }
 
-export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compact = false, waitingSummaryVisible = false }: {
+export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compact = false, waitingSummaryVisible = false, farmObservation = false }: {
   cycle: KqCultureCycle;
   serverNowMs: number;
   businessStartedAt?: string | null;
   compact?: boolean;
   waitingSummaryVisible?: boolean;
+  farmObservation?: boolean;
 }) {
   const next = getKqNextConfirmedCultureEvent(cycle);
   const ageDays = getKqCultureAgeDays(cycle, serverNowMs);
@@ -82,7 +83,7 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
   const opening = next ? getKqCultureEventWindow(cycle, cycle.events.indexOf(next)).opensAt : 0;
   const wait = next ? Math.max(0, opening - serverNowMs) : 0;
   const closesIn = next ? getKqCultureEventWindow(cycle, cycle.events.indexOf(next)).closesAt - serverNowMs : 0;
-  const nextLabel = next?.status === "available" ? "dés disponibles" : wait === 0 ? "ouverture à confirmer"
+  const nextLabel = next?.status === "available" ? farmObservation ? "à vérifier" : "dés disponibles" : wait === 0 ? "ouverture à confirmer"
     : wait < dayMs ? "dans moins d’un jour de jeu" : `dans ${Math.ceil(wait / dayMs)} j de jeu`;
   // The pending segment shows time elapsed to the next opening, not a crop score
   // or an entitlement to play. Only the server can mark a milestone available.
@@ -101,7 +102,7 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
     </div>
     <ol className={styles.steps} aria-label="Jalons de la culture">
       {cycle.events.map((event, index) => {
-        const status = statuses[event.status];
+        const status = farmObservation && event.status === "available" ? { label: "À vérifier", icon: CalendarClock } : farmObservation && event.status === "resolved" ? { label: "Bilan enregistré", icon: Check } : statuses[event.status];
         const Icon = status.icon;
         const current = cycle.stage === event.kind;
         const fill = segmentFill(event, index);
@@ -118,7 +119,7 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
       <Hourglass size={15} aria-hidden="true" />
       <div>
         <strong>{getKqCultureEventLabel(next.kind)} · {nextLabel}</strong>
-        {(next.status !== "upcoming" || !waitingSummaryVisible) && <p>{next.status === "upcoming" ? wait ? `Prochain lancer dans ${wait < 60_000 ? "moins d’une minute" : formatKqCultureRealDelay(wait)} (temps réel).` : "Le délai estimé est écoulé. Vérification à la prochaine actualisation."
+        {(next.status !== "upcoming" || !waitingSummaryVisible) && <p>{next.status === "upcoming" ? wait ? `${farmObservation ? "Prochaine étape" : "Prochain lancer"} dans ${wait < 60_000 ? "moins d’une minute" : formatKqCultureRealDelay(wait)} (temps réel).` : "Le délai estimé est écoulé. Vérification à la prochaine actualisation."
           : closesIn > 0 ? `Il reste ${formatKqCultureRealDelay(closesIn)} (temps réel).` : "Clôture à confirmer."}</p>}
         {getSimulatedDate(next.opensAt, businessStartedAt) && <details className={styles.details}>
           <summary>Dates en jeu</summary>

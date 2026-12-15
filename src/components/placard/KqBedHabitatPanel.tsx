@@ -1,4 +1,5 @@
 import {Droplet,Wind} from "lucide-react";
+import {KQ_BED_GAME_HOURS_PER_STEP} from "@/lib/kq-bed-observation-clock";
 import type {KqBedHabitat} from "@/lib/kq-medium-recipes";
 import {KQ_BED_WATER_LAYER_NAMES,describeKqBedWaterContrast,formatKqBedWaterIndex,getKqBedWaterProfile} from "@/lib/kq-bed-water-reading";
 import styles from "./KqBedHabitatPanel.module.css";
@@ -23,7 +24,7 @@ export function KqBedHabitatPanel({habitat:h}:{habitat:KqBedHabitat}){
    "La structure laisse peu de place à l’air. À revoir au prochain cycle.":"Laisse le bac se ressuyer avant le prochain apport d’eau."):
   recover?"Encore un relevé équilibré pour rétablir les bénéfices de la faune.":
   alert?"L’eau et l’air sont revenus dans la bonne plage. Attends les deux prochains relevés avant d’intervenir à nouveau.":
-  "Le bac est suivi toutes les 6 h de jeu, même hors connexion.";
+  `Un relevé toutes les ${KQ_BED_GAME_HOURS_PER_STEP} h de jeu, même hors connexion.`;
  return <div className={styles.habitat} data-bed-habitat={h.pressure} data-habitat-active={h.active}>
   <div className={styles.metrics}>
    <span><Droplet size={17} aria-hidden="true"/><span>Eau moyenne <small>indice de jeu</small></span><strong>{waterReading===null?"—":`${waterReading}/100`}</strong></span>

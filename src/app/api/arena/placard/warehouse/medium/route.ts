@@ -11,6 +11,14 @@ import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store, max-age=0"};
 const feedback:Record<string,string>={
+ kq_bed_companion_invalid:"Vérifie la plante, le contenant et l’emplacement.",
+ kq_bed_companion_slot:"Cet emplacement est occupé ou trop près d’une autre plante.",
+ kq_bed_companion_placement:"Choisis un point à la surface, entre les deux bords du bac.",
+ kq_bed_fauna_placement_invalid:"Choisis un point valide à l’intérieur de la terre.",
+ kq_bed_companion_capacity:"Les racines occupent déjà la place disponible. Essaie un pot séparé ou libère une place.",
+ kq_bed_companion_missing:"Cette plante n’est plus dans le bac. Actualise le relevé.",
+ kq_bed_companion_prune:"La plante est trop jeune ou en fin de vie pour être taillée.",
+ kq_bed_companion_water:"Ce pot n’a pas besoin d’être arrosé maintenant.",
  kq_pot_retired:"Les pots en tissu ne sont plus en vente. Tes anciens pots restent en stock.",
  kq_bed_mix_invalid:"Vérifie les dosages par m² et laisse assez de terreau de base.",
  kq_bed_mix_quote_changed:"Le stock ou le tarif a changé. Calcule de nouveau le mélange.",
@@ -81,7 +89,7 @@ async function requestMedium(request?:Request,refreshHabitat=false) {
   // The explicit habitat view uses the same offline catch-up as Irrigation.
   // Settle already-authorized water orders before interpreting dry intervals.
   const action=received?.command.action;
-  if(refreshHabitat||action==="bed-mulch"||action==="bed-mulch-remove"||action==="bed-water-rest"||action==="bed-arthropod-reseed")await getKqWarehouseCare(account);
+  if(refreshHabitat||action?.startsWith("bed-companion-")||action==="bed-mulch"||action==="bed-mulch-remove"||action==="bed-water-rest"||action==="bed-arthropod-reseed")await getKqWarehouseCare(account);
   if(received?.command.action==="fill-olla"||received?.command.action==="repot")await settleKqCultureCycles(account);
   const {data,error}=await createSupabaseServiceClient().rpc("rpc_kq_medium",{p_user_id:account,p_request_key:received?.requestKey??null,p_command:received?.command??null});
   if(error){

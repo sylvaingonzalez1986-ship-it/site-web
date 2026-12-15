@@ -8,6 +8,7 @@ import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 import { auditCameraScene } from './fixtures/village-audit-camera.mjs';
 
+const competition = process.argv.includes('--competition');
 const lifecycle = process.argv.includes('--interiors-lifecycle');
 const interiors = process.argv.includes('--interiors') || process.argv.includes('--interiors-builder') || lifecycle;
 const studio = process.argv.includes('--avatar-studio');
@@ -116,6 +117,35 @@ if (preview) {
   console.log(`Village 3D : ${origin}`);
   const stop = async () => { await server.close(); process.exit(0); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
+} else if (competition) {
+  let browser;
+  try {
+    browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true,
+      args: ['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage'] });
+    for (const [width, height] of [[390,844],[844,390]]) {
+      const page = await browser.newPage();
+      await page.setViewport({ width, height, isMobile: true, hasTouch: true });
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.setRequestInterception(true);
+      page.on('request', request => {
+        if (request.url().startsWith(origin + '/api/')) return void request.respond({status:200,contentType:'application/json',body:JSON.stringify({activeRun:false,cashCents:50000,readyLotCount:0})});
+        if (request.url().startsWith(origin + '/') || request.url().startsWith('data:') || request.url().startsWith('blob:')) return void request.continue();
+        void request.abort();
+      });
+      // API/polling may keep network-idle from becoming a meaningful signal.
+      await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 90000 });
+      await page.waitForSelector('canvas[data-village-ready="true"]', {timeout: 90000});
+      await page.tap('[data-village-building="collection"]');
+      const href = '[data-building="collection"] a';
+      await page.waitForSelector(href, { visible: true });
+      assert.equal(await page.$eval(href, node => node.getAttribute('href')), '/arene/placard?view=competition');
+      await page.screenshot({path:resolve(output,`arene-3d-${width}x${height}.png`)});
+      assert.deepEqual(errors, []);
+      console.log(`Arène réelle du village — ${width}×${height}: sélection tactile et destination OK`);
+      await page.close();
+    }
+  } finally { await browser?.close(); await server.close(); }
 } else if (korriganPg) {
   try { await (await import('./audit-korrigan-postgres.mjs')).auditKorriganPostgres(origin); } finally { await server.close(); }
 } else if (korrigans) {
@@ -421,6 +451,8 @@ if (preview) {
         `${width}px: building signs must leave the mailbox model reachable`);
       await page.tap('[data-village-building="collection"]');
       await page.waitForSelector('[data-building="collection"][data-positioned]');
+      assert.equal(await page.$eval('[data-building="collection"] h2', node => node.textContent), 'Arène');
+      assert.equal(await page.$eval('[data-building="collection"] a', node => node.getAttribute('href')), '/arene/placard?view=competition');
       await page.tap('[aria-label="Fermer les activités du bâtiment"]');
       await page.waitForSelector('[data-building="collection"]', { hidden: true });
     }
@@ -549,6 +581,11 @@ if (preview) {
     assert.match(await page.$eval(`${fallback} [role="alert"]`, node => node.textContent), /indisponible/);
     assert.equal(await page.$(oldMap), null);
     assert.equal(await page.$$eval(`${fallback} ${destinations}`, nodes => nodes.length), 9);
+    await page.focus(`${fallback} [data-village-building="collection"]`);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('[data-building="collection"][data-fallback]');
+    assert.equal(await page.$eval('[data-building="collection"] a', node => node.getAttribute('href')), '/arene/placard?view=competition');
+    await page.click('[data-building="collection"] [aria-label="Fermer les activités du bâtiment"]');
     await page.focus(`${fallback} [data-village-building="hemp-farm"]`); await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__villageNavigations?.at(-1) === '/arene/placard?support=1');
     const fallbackFarm = `${fallback} [data-village-building="warehouse"]`;

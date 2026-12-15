@@ -32,7 +32,7 @@ const furniture: Record<Exclude<InteriorRoom["id"], "warehouse">, InteriorObject
     obj("community", "board", "Missions de la communauté", 2.6, -.85, 3.35, .65, "view=missions&section=community", "Retrouver les missions collectives"),
   ],
   arena: [obj("jury", "podium", "Jury & duels", -.65, -1.45, 3.4, 1.45, "view=arena", "Présenter mes Fleurs et participer aux duels"), obj("arena-storage", "storage", "Préparer mes Fleurs", 3.65, -.9, 1.6, 1.05, "view=harvests&section=storage", "Vérifier l’affinage des récoltes")],
-  collection: [obj("quiz", "podium", "Jouer à QuizzShow", 0, -2.4, 3.6, 1.3, "view=school"), obj("library", "bookshelf", "Lire l’encyclopédie", -3.8, -.7, 1.4, .65, "view=school&section=learn", "Les connaissances et leurs sources")],
+  collection: [obj("quiz", "podium", "Jouer dans l’Arène", 0, -2.4, 3.6, 1.3, "view=competition"), obj("library", "bookshelf", "Lire l’encyclopédie", -3.8, -.7, 1.4, .65, "view=school&section=learn", "Les connaissances et leurs sources")],
   shop: [obj("packs", "cards", "Packs Botte du Chanvrier", -2.65, -2.15, 2.45, 1.25, "view=shop"), obj("collection", "cards", "Ma collection", -.65, 1.2, 2.5, 1.65, "view=shop&tab=collection", "Cartes et albums"), obj("buddies", "cards", "Packs Buddies", 2.75, -2.15, 2.3, 1.25, "view=shop&section=buddies")],
 };
 

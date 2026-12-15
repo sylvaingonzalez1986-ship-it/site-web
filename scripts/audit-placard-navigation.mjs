@@ -38,7 +38,8 @@ const exportDayPosters=buildingRoomsNight&&process.argv.includes('--export-day-p
 const buildingRooms=buildingRoomsNight||bankOfficeOnly||process.argv.includes('--building-rooms');
 const warehousePlayer=process.argv.includes('--warehouse-player');
 const quarterMenu=process.argv.includes('--quarter-menu');
-const world3d=resumeOnce||coast||quarterTeam||buildingRooms||warehousePlayer||quarterMenu||process.argv.includes('--world-3d');
+const competitionRoute=process.argv.includes('--competition-route');
+const world3d=resumeOnce||coast||quarterTeam||buildingRooms||warehousePlayer||quarterMenu||competitionRoute||process.argv.includes('--world-3d');
 const motionOnly=process.argv.includes('--motion-only');
 const focusOnly=process.argv.includes('--focus-only');
 const cardsOnly=process.argv.includes('--cards-only');
@@ -73,7 +74,7 @@ const socialAudit=socialNetworks?await import('./audit-social-networks.mjs'):nul
 const schoolFixture=schoolReal?await createSchoolFixture():null;
 const schoolPlayerFixtures=new Map([[1,Promise.resolve(schoolFixture)]]);
 let tournamentFixturePromise;
-const reportName=schoolStatus?`school-status-${schoolStatusWidth}-report.json`:resumeActivities?'resume-activities-report.json':resumeOnce?'resume-once-report.json':socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
+const reportName=competitionRoute?'competition-route-report.json':schoolStatus?`school-status-${schoolStatusWidth}-report.json`:resumeActivities?'resume-activities-report.json':resumeOnce?'resume-once-report.json':socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
 const MAP_ASSET='/placard/map/placard-world-quizzshow-v9.webp';
 const BUILDING_IDS=['warehouse','bank','office','market','shop','arena','missions','collection'];
 // Independently inspected landmarks in the 1536 x 1024 v6 painting. These do
@@ -158,7 +159,7 @@ const destinations={
  './KqSupportBoosterShop':stub('KqSupportBoosterShop','<h1>Boutique</h1><p data-catalog>Packs</p><p data-shop-section>{props.initialSection}</p><button onClick={()=>props.onSectionChange("buddies")}>Packs Buddies</button><button onClick={props.onExit}>Quitter la boutique</button><button data-open-shop-collection onClick={()=>props.onOpenCollection(props.initialSection)}>Collections</button>'),
  './KqMissionCenter':stub('KqMissionCenter','<h1>Missions</h1><button onClick={()=>props.onOpen("shop")}>Mes packs</button>'),
 };
-if(schoolReal)delete destinations['./KqSchool'];
+if(schoolReal||competitionRoute)delete destinations['./KqSchool'];
 if(socialAudit)delete destinations['./KqSocialNetworks'];
 if(world3d)destinations['./KqStaffDesk']=stub('KqStaffDesk','<h1>Personnel</h1><button onClick={()=>props.onOpenTrim("fixture-employee")}>Trim dans l’Atelier</button><ol>{Array.from({length:18},(_,i)=><li key={i} style={{padding:12}}>Affectation locale {i+1} · horaires et coût du travail simulés.</li>)}</ol><button data-world-panel-end onClick={()=>props.onOpenTrim("fixture-last-employee")}>Ouvrir la dernière affectation</button>');
 if(buildingRooms){
@@ -274,6 +275,7 @@ else try {
    }
    return void reply(snapshot());
   }
+  if(competitionRoute&&url.pathname==='/api/arena/placard/competition'&&request.method()==='GET')return void request.respond({status:200,contentType:'application/json',body:JSON.stringify({closesAt:'2026-12-15T20:00:00Z',day:'2026-12-15',rankedOpen:true,buddies:[],cards:[],ranked:null,practice:null,duels:[],ranking:[]})});
   if(schoolFixture&&url.pathname.startsWith('/api/arena/placard/school'))return void schoolFixture.handle(request,url);
   if(request.method()!=='GET')return void request.respond({status:405,contentType:'application/json',body:'{"error":"Local audit is read-only"}'});
   if(world3d&&scenario==='world-signed-out'&&url.pathname==='/api/arena/tutorial')return void request.respond({status:401,contentType:'application/json',body:'{}'});
@@ -570,6 +572,29 @@ else try {
  }else if(buildingRooms){
    const {auditBuildingRooms}=await import('./audit-building-rooms-scenarios.mjs');
    await auditBuildingRooms({page,visit,click,assertNoOverflow,results,output,bankOfficeOnly});
+ }else if(competitionRoute){
+   for(const [w,h] of [[390,844],[844,390]]){
+    width=w;
+    await page.setViewport({width:w,height:h,isMobile:true,hasTouch:true,isLandscape:w===844});
+    await visit('starter','view=hub');
+    await page.waitForSelector('canvas[data-village-ready="true"]');
+    await page.tap('[data-village-building="collection"]');
+    await page.waitForSelector('[data-building="collection"] a[href$="view=competition"]',{visible:true});
+    await page.tap('[data-building="collection"] a[href$="view=competition"]');
+    await page.waitForSelector('[data-kq-competition][data-competition-ready="true"] [aria-label="Préparer ma partie"]',{visible:true});
+    assert.equal(new URL(page.url()).searchParams.get('view'),'competition');
+    await page.screenshot({path:resolve(output,`competition-preparation-${w}.png`)});
+    await page.evaluate(()=>[...document.querySelectorAll('[data-kq-competition] button')].find(node=>node.textContent.trim()==='Retour au quartier').click());
+    await page.waitForSelector('[data-placard-view="hub"]');
+    await page.waitForSelector('canvas[data-village-ready="true"]');
+    await page.tap('button[aria-label="Ouvrir le menu du quartier"]');
+    await page.waitForSelector('dialog[open] [data-placard-nav="school"]',{visible:true});
+    await page.tap('dialog[open] [data-placard-nav="school"]');
+    await page.waitForSelector('[data-school-destination="learn"]',{visible:true});
+    await page.tap('[data-school-destination="learn"]');
+    await page.waitForFunction(()=>new URL(location.href).searchParams.get('view')==='school'&&new URL(location.href).searchParams.get('section')==='learn');
+    results.push({scenario:'competition-route',width:w,height:h,preparation:true,returnToVillage:true,encyclopedia:true});
+   }
  }else if(quarterMenu){
    await auditQuarterMenu({page,visit,setScenario:next=>{scenario=next;},results,assertNoOverflow,origin,output});
  }else if(world3d){

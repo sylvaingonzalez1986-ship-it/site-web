@@ -179,7 +179,7 @@ export function createKqFlower(state: KqGameState, ownerName = "Toi"): KqFlowerC
   const identity = state.cultivationProfile
     ? `-${state.cultivationProfile.buddieCode}${state.warehouse?.version === 2 ? `-${state.warehouse.zoneId}` : ""}` : "";
   return {
-    id: `FLOWER-${state.seed}-${state.history.map((entry) => entry.dice.join("")).join("")}${identity}`,
+    id: `FLOWER-${state.seed}-${state.history.map((entry) => entry.dice?.join("") ?? "O").join("")}${identity}`,
     ...(newRules ? { rulesVersion: 3 as const } : {}),
     ...(state.harvestTierVersion === 2 ? {
       harvestTierVersion: 2 as const,

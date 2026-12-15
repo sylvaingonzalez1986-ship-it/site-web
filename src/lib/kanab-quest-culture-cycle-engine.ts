@@ -1,3 +1,4 @@
+import { usesKqFarmObservation } from "./kq-farm-stage-assessment";
 import { getKqBuddieCultivationProfile } from "./kanab-quest-buddie-cultivation";
 import { createKqCultureCycle, getKqCultureEventWindow, type KqCultureCycle, type KqCultureEvent, type KqCultureEventStatus } from "./kanab-quest-culture-cycle";
 import { advanceKqStage, getKqSituation, type KqGameState } from "./kanab-quest-game";
@@ -51,9 +52,12 @@ export function getKqCultureCycleBoundary(state: KqGameState, now: number): KqCu
   }
   if (Date.parse(event.closesAt) > now) return null;
   const situation = getKqSituation(state);
+  const missedObservation = usesKqFarmObservation(state);
   const outcome = {
-    stage: situation.stage, situation: situation.name, dice: [1, 1, 1] as [number, number, number],
-    total: 1, target: 1, outcome: "fragile" as const, trait: "Fenêtre passée", expired: true as const, xpGain: 0, qualityDelta: 0,
+    stage: situation.stage, situation: missedObservation ? "Étape non observée" : situation.name,
+    dice: missedObservation ? (state.phase === "rolled" ? state.dice : null) : [1, 1, 1] as [number, number, number],
+    total: missedObservation ? 0 : 1, target: missedObservation ? 0 : 1, outcome: "fragile" as const,
+    trait: missedObservation ? "Non observé" : "Fenêtre passée", expired: true as const, xpGain: 0, qualityDelta: 0,
   };
   const next = updateEvent(cycle, index, { status: "expired", settledAt: event.closesAt });
   return { kind: "expire", at: event.closesAt, index, state: { ...assessKqCycleOpeningConditions(state), cultureCycle: next,

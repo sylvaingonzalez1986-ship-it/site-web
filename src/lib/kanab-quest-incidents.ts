@@ -41,6 +41,7 @@ type UnfocusedIntervention = {
 };
 export type KqIncident = {
   id: string; zoneId: string; cause: KqIncidentCause; appearedDay: number; lastDay: number; sourceId?: string;
+  pestSpecies?: "myzus-persicae";
   pressure: number; trend: Trend; isolationUntil: number; protectUntil: number; inspectedDay?: number;
   permanent: Stats; recoverableStress: number;
 };
@@ -50,6 +51,7 @@ export type KqIncidentExposureEdge = {
 };
 export type KqIncidentState = {
   version: 1; day: number; incidents: KqIncident[]; interventions: Intervention[]; unfocusedInterventions?: UnfocusedIntervention[]; lastGeneratedId: number; seedKey?: number; extendedSchedule?: true; soilSchedule?: true; recapFrom?: number;
+  basilArrival?: {day:number;at:string;blocked?:true};
 };
 export const KQ_INCIDENT_RULES = rules;
 export const KQ_INCIDENT_BALANCE = {
@@ -133,6 +135,11 @@ export function isKqIncidentState(value: unknown): value is KqIncidentState {
     || !inRange(value.lastGeneratedId, 0, Number.MAX_SAFE_INTEGER) || !Array.isArray(value.incidents)
     || (value.soilSchedule !== undefined && (value.soilSchedule !== true || value.extendedSchedule !== true))
     || (value.extendedSchedule !== undefined && value.extendedSchedule !== true)
+    || (value.basilArrival !== undefined && (!objectRecord(value.basilArrival) || value.soilSchedule !== true
+      || !inRange(value.basilArrival.day, 1, Number.MAX_SAFE_INTEGER)
+      || typeof value.basilArrival.at !== "string" || !Number.isFinite(Date.parse(value.basilArrival.at))
+      || (value.basilArrival.blocked !== undefined && (value.basilArrival.blocked !== true
+        || Number(value.basilArrival.day)>Number(value.day)))))
     || (value.seedKey !== undefined && !inRange(value.seedKey, 0, 0xffffffff))
     || (value.recapFrom !== undefined && !inRange(value.recapFrom, 1, Number(value.day) - 2))
     || !Array.isArray(value.interventions) || value.incidents.length > B.maxIncidents
@@ -143,6 +150,7 @@ export function isKqIncidentState(value: unknown): value is KqIncidentState {
   for (const i of value.incidents as unknown[]) {
     if (!objectRecord(i) || !validId(i.id) || known.has(i.id) || !validId(i.zoneId)
       || typeof i.cause !== "string" || !isKqIncidentCause(i.cause) || !inRange(i.appearedDay, 0, day)
+      || (i.pestSpecies !== undefined && (i.cause !== "APHIDS" || i.pestSpecies !== "myzus-persicae"))
       || i.lastDay !== day || !inRange(i.pressure, 0, B.maxPressure) || !validTrend(i.trend)
       || !inRange(i.isolationUntil, -1, day + 4)
       || !inRange(i.protectUntil, -1, day + 3)
@@ -189,16 +197,16 @@ export function createKqIncidentState(day: number): KqIncidentState {
   if (!dayIsValid(day)) throw new Error("Jour de culture invalide.");
   return { version: 1, day, incidents: [], interventions: [], lastGeneratedId: 0 };
 }
-function newIncident(id: string, zoneId: string, cause: KqIncidentCause, day: number, sourceId?: string): KqIncident {
-  return { id, zoneId, cause, appearedDay: day, lastDay: day, ...(sourceId === undefined ? {} : { sourceId }), pressure: B.startPressure,
+function newIncident(id: string, zoneId: string, cause: KqIncidentCause, day: number, sourceId?: string, pestSpecies?: KqIncident["pestSpecies"]): KqIncident {
+  return { id, zoneId, cause, appearedDay: day, lastDay: day, ...(sourceId === undefined ? {} : { sourceId }), ...(pestSpecies?{pestSpecies}:{}), pressure: B.startPressure,
     trend: "new", isolationUntil: -1, protectUntil: -1, permanent: { ...zero }, recoverableStress: 0 };
 }
 
-export function seedKqIncident(state: KqIncidentState, input: { id: string; zoneId: string; cause: KqIncidentCause; day: number }): KqIncidentState {
+export function seedKqIncident(state: KqIncidentState, input: { id: string; zoneId: string; cause: KqIncidentCause; day: number; pestSpecies?:KqIncident["pestSpecies"] }): KqIncidentState {
   if (input.day !== state.day || !hasId(input.id) || !hasId(input.zoneId) || !isKqIncidentCause(input.cause)
-    || state.incidents.length >= B.maxIncidents
+    || (input.pestSpecies && input.cause!=="APHIDS") || state.incidents.length >= B.maxIncidents
     || state.incidents.some(i => i.id === input.id || (i.zoneId === input.zoneId && i.cause === input.cause && i.pressure > 0))) return state;
-  return { ...state, incidents: [...state.incidents, newIncident(input.id, input.zoneId, input.cause, state.day)] };
+  return { ...state, incidents: [...state.incidents, newIncident(input.id, input.zoneId, input.cause, state.day,undefined,input.pestSpecies)] };
 }
 export function queueKqIncidentIntervention(
   state: KqIncidentState,
@@ -369,7 +377,7 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
         let id: string;
         do { id = "linked-" + (++lastGeneratedId); } while (usedIds.has(id));
         usedIds.add(id);
-        spread.push(newIncident(id, edge.to, source.cause, day, source.id));
+        spread.push(newIncident(id, edge.to, source.cause, day, source.id,source.pestSpecies));
         active.add(exposure);
       }
     }

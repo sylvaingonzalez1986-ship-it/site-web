@@ -5,7 +5,7 @@ import {resolve} from "node:path";
 const out=resolve("output/kq-warehouse-immersion");
 await mkdir(out,{recursive:true});
 let source=(await readFile("scripts/audit-placard-warehouse-v4.mjs","utf8")).split("if(process.argv.includes('--preview'))")[0];
-source=source.replace("'output/warehouse-v4'","'output/kq-warehouse-immersion'").replace("?? 3248","?? "+(process.env.KQ_BASELINE==="1"?3397:3396)).replace("export default function Link","export const useLinkStatus=()=>({pending:false}); export default function Link");
+source=source.replace("'output/warehouse-v4'","'output/kq-warehouse-immersion'").replace("?? 3248","?? "+(process.env.KQ_BASELINE==="1"?3397:process.argv.includes("--photo-all")?3405:(process.argv.includes("--companions")||process.argv.includes("--water-passage")||process.argv.includes("--placements"))?3398:3396)).replace("export default function Link","export const useLinkStatus=()=>({pending:false}); export default function Link");
 if(process.env.KQ_BASELINE==="1"){
  const old=execFileSync("git",["show","407a71f:src/components/placard/KqLivingBedControls.tsx"],{encoding:"utf8"});
  source=source.replace("async load(id){", "async load(id){if(id.endsWith('/src/components/placard/KqLivingBedControls.tsx'))return "+JSON.stringify(old)+";");
@@ -31,7 +31,7 @@ source=source.replace("const fetchOriginal=window.fetch.bind(window);", `
     window.__snapshot.state={...window.__snapshot.state,zones:[z1,z2]};
     const watered=sessionStorage.getItem("test-water-snapshot")==="yes";
     window.__snapshot.serverNow=watered?"2026-12-13T17:10:00.000Z":"2026-12-13T17:00:00.000Z";
-    window.__mediumReads=0;window.__mediumWrites=0;
+    window.__mediumReads=0;window.__habitatReads=0;window.__mediumWrites=0;window.__bedOrders=[];
     const c={points:3,capacity:4,status:"steady"};
     const individual=(id,layer,health)=>({id,layer,health,age:9,stage:"adult"});
     const bed=(id)=>({area:1,volumeMl:250000,revision:7,cycles:1,covered:true,worms:true,springtails:true,residueUnits:2,careDue:false,feedReadyAt:null,reserve:3,
@@ -64,6 +64,37 @@ source=source.replace("const fetchOriginal=window.fetch.bind(window);", `
        chips:{priceCents:650,collectMinutes:150,days:30,slow:10,matter:1,food:1},
        jute:{priceCents:950,collectMinutes:null,days:24,slow:16,matter:0,food:0}
      },requiredZoneIds:[z1.id,z2.id],beds:{[z1.id]:displayBed(1),[z2.id]:displayBed(21)},mlPerM2:250000,compostFree:0}};
+    if(query.has("companions")){
+      const h=medium.livingSoil.beds[z1.id].colonies.habitat;
+      h.gallerySegments=[{id:"0-0",x1:.25,y1:.1,x2:.32,y2:.15,open:.68,progress:1,guild:"epigeic",actorId:1,inherited:false}];
+      medium.livingSoil.companionOptions={potCents:300,prices:{basil:500,alyssum:600,thyme:700,marigold:800}};
+      const b=medium.livingSoil.beds[z1.id];
+      b.companions=[{id:"00000000-0000-4000-8000-000000000022",species:"alyssum",position:2,container:"pot",stage:"flowering",water:38,roots:38,cover:52,biomass:60,flowers:60}];
+      b.companions.push({id:"00000000-0000-4000-8000-000000000033",species:"basil",position:1,container:"bed",stage:"growing",water:37,roots:46,cover:52,biomass:54,flowers:0,rootLayer:1});
+      b.companionLitter={fresh:12,fragments:4,processed:18,nitrogenCredited:1};
+      if(query.has("photoAll")){
+        Object.assign(b.companions[1],{stage:"flowering",flowers:55,biomass:72});
+        b.companions.push({id:"00000000-0000-4000-8000-000000000044",species:"thyme",position:0,container:"bed",stage:"flowering",water:57,roots:48,cover:58,biomass:71,flowers:51,rootLayer:0});
+        b.companions.push({id:"00000000-0000-4000-8000-000000000055",species:"marigold",position:3,container:"bed",stage:"flowering",water:56,roots:50,cover:60,biomass:72,flowers:61,rootLayer:1});
+      }
+      if(query.has("placements")){
+        medium.livingSoil.wormPriceCents=750;
+        medium.livingSoil.springtailPriceCents=450;
+        b.colonies.wormGuilds={epigeic:true,endogeic:false,anecic:true};
+        b.colonies.observation={epigeic:"tracked",endogeic:"absent",anecic:"tracked",springtails:"tracked",woodlice:"tracked"};
+        h.wormLife.endogeic.animals=[];
+      }
+      if(query.has("waterPassage")||query.has("waterLegacy"))b.timeline={events:[{kind:"water",detail:"crop",at:new Date().toISOString(),water:50,count:2,
+       ...(query.has("waterLegacy")?{}:{waterLayers:{before:[30,50,70],after:[40,50,60]}})}]};
+      if(query.has("basilReceipt"))b.timeline={events:[{kind:"basil-arrival-blocked",at:"2026-12-15T12:00:00Z"}]};
+
+      if(query.get("observation")==="earlier"){
+       h.gallerySegments[0].progress=.33;h.gallerySegments[0].open=.33;
+       Object.assign(b.companions[0],{stage:"growing",water:57,roots:20,cover:27,biomass:32,flowers:0});
+       b.companionLitter={fresh:0,processed:0};
+      }
+
+    }
     const dense=medium.livingSoil.beds.east.colonies.habitat;
     dense.mycelium=[0,0,24];
     dense.pockets={water:[61,73,79],worms:[6,6,6],springtails:[0,0,1],woodlice:[0,0,1]};
@@ -97,13 +128,217 @@ source=source.replace("const fetchOriginal=window.fetch.bind(window);", `
       }
     }
     const fetchOriginal=window.fetch.bind(window);`);
-source=source.replace("if(!String(url).startsWith('/api/'))","if(String(url).includes('/warehouse/medium')){if(init.method==='POST')window.__mediumWrites++;else window.__mediumReads++;return Response.json(medium,{headers:{'X-Kq-Medium-Account':'warehouse-observation-test'}});}if(!String(url).startsWith('/api/'))");
+source=source.replace("if(!String(url).startsWith('/api/'))",`if(String(url).includes('/warehouse/medium')){if(init.method==='POST'){window.__mediumWrites++;if(query.has('placements')){
+ const cmd=JSON.parse(init.body);window.__bedOrders.push(cmd);const b=medium.livingSoil.beds[cmd.zoneId];
+ if(cmd.action==='bed-companion-plant'){b.companions.push({id:cmd.requestKey,species:cmd.species,stage:'seedling',biomass:12,roots:9,cover:10,water:50,flowers:0,container:cmd.container,position:cmd.position,placement:cmd.placement});medium.cashCents-=cmd.expectedPriceCents;}
+ if(cmd.action==='bed-worms'){b.faunaPlacements={...b.faunaPlacements,[cmd.guild]:{...cmd.placement,introducedAt:new Date().toISOString()}};
+ b.colonies.wormGuilds[cmd.guild]=true;b.colonies.observation[cmd.guild]='introduced';medium.cashCents-=cmd.expectedCents;}
+ b.revision++;}}else {window.__mediumReads++;if(String(url).includes('habitat=1'))window.__habitatReads++;}return Response.json(medium,{headers:{'X-Kq-Medium-Account':'warehouse-observation-test'}});}if(!String(url).startsWith('/api/'))`);
 source=source.replace("embedded={!query.has('modal')}",'workspaceNavigation renderZoneCulture={()=>null} embedded={!query.has("modal")}');
-const temp=resolve(process.env.KQ_BASELINE==="1"?"scripts/.kq-bed-warehouse-baseline.mjs":"scripts/.kq-bed-warehouse-fixture.mjs");
+const temp=resolve(process.env.KQ_BASELINE==="1"?"scripts/.kq-bed-warehouse-baseline.mjs":process.argv.includes("--photo-all")?"scripts/.kq-bed-photo-all-fixture.mjs":process.argv.includes("--companions")?"scripts/.kq-bed-companions-fixture.mjs":"scripts/.kq-bed-warehouse-fixture.mjs");
 await writeFile(temp,source+"\nexport {server,origin,puppeteer,Launcher};\n");
 const {server,origin,puppeteer}=await import(temp);
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||"/usr/bin/chromium",headless:true,args:["--no-sandbox","--disable-gpu"]});
 try{
+ if(process.argv.includes("--companions")||process.argv.includes("--basil-receipt")||process.argv.includes("--water-passage")||process.argv.includes("--placements")||process.argv.includes("--photo-all")){
+  for(const [width,height,legacy] of [[320,640,false],[390,844,false],[844,390,false],...(process.argv.includes("--water-passage")?[[320,640,true]]:[])]){
+   const page=await browser.newPage(),errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.setViewport({width,height,hasTouch:true,isMobile:true});
+   await page.evaluateOnNewDocument(()=>{
+    const paint=CanvasRenderingContext2D.prototype.fillRect;
+    window.bedFrameTimes=[];window.wetPaint=[];window.plantPaint=new Set();
+    const draw=CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage=function(asset,...args){
+     if(asset instanceof HTMLImageElement&&asset.src.includes("/bed-companions/"))window.plantPaint.add(new URL(asset.src).pathname.split("/").at(-1));
+     return draw.call(this,asset,...args);
+    };
+    CanvasRenderingContext2D.prototype.fillRect=function(...args){
+     if(this.canvas.matches('dialog[data-bed-ecosystem] canvas')&&this.fillStyle==="#101b15"&&window.bedFrameTimes.length<240)
+      window.bedFrameTimes.push(performance.now());
+     if(this.canvas.matches('dialog[data-bed-ecosystem] canvas')&&this.fillStyle==="#8ac4c3")
+      window.wetPaint.push(args[1]);
+     return paint.apply(this,args);
+    };
+   });
+   const tap=async(sel)=>{await (await page.waitForSelector(sel,{visible:true,timeout:14000})).tap();};
+   const selector='dialog[data-bed-ecosystem][open]';
+   const basilReceipt=process.argv.includes("--basil-receipt");
+   const waterPassage=process.argv.includes("--water-passage");
+   const placements=process.argv.includes("--placements");
+   const photoAll=process.argv.includes("--photo-all");
+   await page.goto(origin+"/?compact&companions"+(basilReceipt?"&basilReceipt":waterPassage?(legacy?"&waterLegacy":"&waterPassage"):placements?"&placements":photoAll?"&photoAll":""),{waitUntil:"domcontentloaded"});
+   await tap("[data-plan-access-list] > summary");
+   await tap('[data-grow-pick="starter"]');
+   await tap('dialog[data-warehouse-unified-zone="starter"][open] [data-zone-section=soil]');
+   const before=await page.evaluate(()=>window.__habitatReads);
+   await page.evaluate(()=>{window.bedOpenStarted=performance.now();});
+   await tap('[data-living-bed="starter"] [data-bed-ecosystem-open]');
+   await page.waitForFunction(count=>window.__habitatReads>count,{},before);
+   const foreground=await page.evaluate(()=>{const n=window.__habitatReads;document.dispatchEvent(new Event("visibilitychange"));return n;});
+   await page.waitForFunction(count=>window.__habitatReads>count,{},foreground);
+   await page.waitForSelector(selector+" select",{visible:true});
+   if(photoAll){
+    const assets=["alyssum","basil","marigold","thyme"].map(name=>name+"-flowering.webp");
+    await page.waitForFunction(files=>files.every(f=>window.plantPaint.has(f)),{},assets);
+    await page.screenshot({path:resolve(out,`compagnes-photo-${width}x${height}.png`)});
+    assert.equal(await page.evaluate(()=>window.__mediumWrites),0);
+    assert.deepEqual(errors,[]);
+    console.log(`${width}×${height} : quatre plantes photo réellement dessinées, sans chargement bloquant ni écriture.`);
+    await page.close();
+    continue;
+   }
+   if(placements){
+    const footer=async(text)=>{
+     const buttons=await page.$$(selector+" footer button");
+     const idx=await page.$$eval(selector+" footer button",(els,text)=>els.findIndex(e=>e.textContent===text),text);
+     assert(idx>=0);await buttons[idx].tap();
+    };
+    const field=selector+" [data-cutaway-action-panel]";
+    const pickWorld=async(x,y)=>{
+     const xy=await page.$eval(selector+" canvas",(c,p)=>{
+      const r=c.getBoundingClientRect(),s=Math.min(r.width/1000,r.height/520);
+      return [r.left+r.width/2+(p.x-500)*s,r.top+r.height/2+(p.y-260)*s];
+     },{x,y});
+     await page.touchscreen.tap(...xy);
+    };
+    await footer("Agir");
+    await tap(selector+' [aria-label="Intervenir dans le bac"] button:nth-child(4)');
+    await tap(field+" [data-bed-pick-plant-site]");
+    await page.waitForSelector(selector+" [data-cutaway-placement]",{visible:true});
+    await pickWorld(452,126);
+    await page.waitForSelector(field+" [data-bed-chosen-site]",{visible:true});
+    await tap(field+" [data-bed-companion-plant]");
+    assert.equal(await page.evaluate(()=>window.__bedOrders.length),0);
+    const confirmation=field+' [aria-label="Confirmation du bac"]';
+    await tap(confirmation+" button:last-child");
+    assert.equal(await page.evaluate(()=>window.__bedOrders.length),0);
+    await tap(field+" [data-bed-companion-plant]");
+    await tap(confirmation+" button:first-child");
+    await page.waitForFunction(()=>window.__bedOrders.length===1);
+    const plant=await page.evaluate(()=>window.__bedOrders[0]);
+    assert.equal(plant.action,"bed-companion-plant");assert(Math.abs(plant.placement.x-452)<=4);
+    assert.equal(plant.placement.layer,0);
+    await page.waitForFunction(sel=>[...document.querySelectorAll(sel+" [data-bed-companion]")].some(e=>e.textContent.includes("45 % depuis la gauche")),{},field);
+    await page.screenshot({path:resolve(out,`plantation-directe-${width}x${height}.png`)});
+    await tap(field+' [aria-label="Retour au menu Agir"]');
+    await tap(selector+' [aria-label="Intervenir dans le bac"] button:nth-child(3)');
+    await tap(field+' [data-worm-guild="endogeic"] [data-bed-worms]');
+    await page.waitForSelector(selector+" [data-cutaway-placement]",{visible:true});
+    await pickWorld(606,289);
+    await page.waitForSelector(confirmation,{visible:true});
+    assert.equal(await page.evaluate(()=>window.__bedOrders.length),1);
+    await tap(confirmation+" button:first-child");
+    await page.waitForFunction(()=>window.__bedOrders.length===2);
+    const worm=await page.evaluate(()=>window.__bedOrders[1]);
+    assert.equal(worm.action,"bed-worms");assert.equal(worm.guild,"endogeic");
+    assert(Math.abs(worm.placement.x-606)<=4);assert.equal(worm.placement.layer,1);assert(Math.abs(worm.placement.y-415)<=8);
+    await page.waitForFunction(sel=>document.querySelector(sel)?.textContent.includes("introduits dans le bac"),{},field);
+    await footer("Indices");
+    assert.match(await page.$eval(selector+" [data-bed-release-sites]",e=>e.textContent),/Endogés.*Milieu.*61 %/i);
+    assert.equal(await page.$eval(selector,d=>d.open),true);
+    await page.screenshot({path:resolve(out,`depot-direct-${width}x${height}.png`)});
+    await tap(selector+" header button:last-child");
+    await page.waitForSelector(selector,{hidden:true});
+    await tap('[data-living-bed="starter"] [data-bed-ecosystem-open]');
+    const overlayAlreadyOpen=await page.$$eval(selector+" footer button",buttons=>buttons.find(b=>b.textContent==="Indices")?.getAttribute("aria-pressed")==="true");
+    if(!overlayAlreadyOpen)await footer("Indices");
+    await page.waitForSelector(selector+" [data-bed-release-sites]",{visible:true});
+    assert.match(await page.$eval(selector+" [data-bed-release-sites]",e=>e.textContent),/Endogés.*Milieu.*61 %/i);
+    assert.equal(await page.evaluate(()=>window.__bedOrders.length),2);
+    assert.deepEqual(errors,[]);
+    console.log(`${width}×${height} : plantation et dépôt tactile dans la coupe, confirmation requise, deux commandes et aucun envoi à l’annulation.`);
+    await page.close();
+    continue;
+   }
+   if(waterPassage){
+    if(!legacy){
+     await page.waitForFunction(()=>window.wetPaint.length>0);
+     assert.deepEqual(await page.evaluate(()=>[...new Set(window.wetPaint)]),[125]);
+    }
+    const journal=(await page.$$(selector+" footer button"))[await page.$$eval(selector+" footer button",buttons=>buttons.findIndex(b=>b.textContent==="Journal"))];
+    assert(journal);await journal.tap();
+    if(legacy){
+     const legacy=await page.waitForSelector(selector+" [data-bed-water-no-pair]",{visible:true});
+     assert.match(await legacy.evaluate(e=>e.textContent),/Pas de relevé avant\/après/);
+     assert.equal(await page.$(selector+" [data-bed-water-passage]"),null);
+     assert.deepEqual(await page.evaluate(()=>window.wetPaint),[]);
+    }else{
+     const passage=selector+" [data-bed-water-passage]";
+     await page.waitForSelector(passage,{visible:true});
+     const data=await page.$$eval(passage+" tbody tr",rows=>rows.map(r=>[...r.cells].map(c=>c.textContent)));
+     assert.deepEqual(data,[["Surface","30","40 (+10)"],["Milieu","50","50"],["Fond","70","60 (-10)"]]);
+     assert.equal(await page.$eval(passage+" table",t=>t.getBoundingClientRect().right<=t.closest("section").getBoundingClientRect().right),true);
+    }
+    await page.screenshot({path:resolve(out,`arrosage-couches-${width}x${height}${legacy?"-sans-releve":""}.png`)});
+    await tap(selector+' [aria-label="Fermer le journal"]');
+    assert.equal(await page.$(selector+" [data-bed-timeline]"),null);
+    if(!legacy){
+     await tap(selector+" header button:last-child");
+     await page.evaluate(()=>{window.wetPaint=[];window.bedFrameTimes=[];});
+     await tap('[data-living-bed="starter"] [data-bed-ecosystem-open]');
+     await page.waitForFunction(()=>window.bedFrameTimes.length>=8);
+     assert.deepEqual(await page.evaluate(()=>window.wetPaint),[]);
+    }
+    assert.equal(await page.evaluate(()=>window.__mediumWrites),0);
+    assert.deepEqual(errors,[]);
+    console.log(`${width}×${height} : journal eau, lecture par couche ou absence explicite du relevé.`);
+    await page.close();
+    continue;
+   }
+   if(basilReceipt){
+    await page.$eval(selector+' footer',e=>[...e.querySelectorAll("button")].find(b=>b.textContent==="Journal").click());
+    const row=await page.waitForSelector(selector+" [data-bed-timeline-events] li",{visible:true});
+    assert.match(await row.evaluate(e=>e.textContent),/Basilic.*installation de pucerons a été évitée/);
+    assert.equal(await page.evaluate(()=>window.__mediumWrites),0);
+    assert.deepEqual(errors,[]);
+    await page.screenshot({path:resolve(out,`basilic-journal-${width}x${height}.png`)});
+    console.log(`${width}×${height} : reçu de prévention lisible dans le journal ; aucune écriture du navigateur.`);
+    await page.close();
+    continue;
+   }
+
+   await page.select(selector+" select","companion:00000000-0000-4000-8000-000000000022");
+   await page.waitForSelector(selector+" [data-kq-companion-observed]",{visible:true});
+   assert.match(await page.$eval(selector+" [data-kq-companion-observed]",e=>e.textContent),/Alysson maritime.*En fleurs.*Pot séparé/);
+   await page.screenshot({path:resolve(out,`compagne-${width}x${height}.png`)});
+   await page.select(selector+" select","companion:00000000-0000-4000-8000-000000000033");
+   await page.waitForFunction(sel=>document.querySelector(sel+" [data-kq-companion-observed]")?.textContent.includes("Eau au milieu : 37/100"),{},selector);
+   assert.match(await page.$eval(selector+" [data-bed-companion-need]",e=>e.textContent),/Racines au sec.*compare les couches/);
+   await page.screenshot({path:resolve(out,`racines-locales-${width}x${height}.png`)});
+   const indices=(await page.$$(selector+" footer button"))[await page.$$eval(selector+" footer button",buttons=>buttons.findIndex(b=>b.textContent==="Indices"))];
+   assert(indices);await indices.tap();
+   await page.waitForFunction(sel=>document.querySelector(sel+" [data-bed-food-chain]")?.textContent.includes("4 fragmentée"),{},selector);
+   await page.select(selector+" select","gallery:0-0");
+   await page.waitForFunction(sel=>document.querySelector(sel+" aside")?.innerText.includes("comblée"),{},selector);
+   await page.screenshot({path:resolve(out,`galerie-${width}x${height}.png`)});
+   await page.waitForFunction(()=>window.bedFrameTimes.length>=34,{timeout:10000});
+   const timing=await page.evaluate(()=>{
+    const samples=window.bedFrameTimes.slice(8,34),delays=samples.slice(1).map((t,i)=>t-samples[i]).sort((a,b)=>a-b);
+    return {firstMs:Math.round(window.bedFrameTimes[0]-window.bedOpenStarted),
+      p50FrameMs:Math.round(delays[Math.floor(delays.length*.5)]),p90FrameMs:Math.round(delays[Math.floor(delays.length*.9)])};
+   });
+   await writeFile(resolve(out,`temps-compagnes-${width}x${height}.json`),JSON.stringify({width,height,environment:"Chromium headless, tactile émulé, GPU désactivé",...timing},null,2)+"\n");
+
+   await tap(selector+" header button:last-child");
+   await tap('[data-living-bed="starter"] [data-bed-panel="companions"]');
+   const panel='[data-living-bed="starter"] [data-bed-companions]';
+   assert.match(await page.$eval(panel+" [data-bed-companion-litter]",e=>e.textContent),/1 point d’azote déjà restitué/);
+   await tap(panel+" summary");
+   assert.match(await page.$eval(panel+" details p",e=>e.textContent),/puise dans l’eau du bac.*Au milieu après 12 jours de jeu/);
+   await page.select(panel+" label:nth-child(2) select","pot");
+   await page.waitForFunction(sel=>document.querySelector(sel+" details p")?.textContent.includes("Réserve d’eau séparée"),{},panel);
+   await tap(panel+" [data-bed-companion-plant]");
+   const confirmation=panel+' [aria-label="Confirmation du bac"]';
+   await page.waitForSelector(confirmation,{visible:true});
+   assert.match(await page.$eval(confirmation,e=>e.textContent),/Basilic.*pot séparé.*8(?:,00)?\s*€/);
+   await tap(confirmation+" button:last-child");
+   assert.equal(await page.evaluate(()=>window.__mediumWrites),0);
+   assert.deepEqual(errors,[]);
+   console.log(`${width}×${height} : actualisation en coupe, compagne et galerie sélectionnées, devis de pot annulé sans écriture.`);
+   await page.close();
+  }
+ }else
  for(const [width,height] of [[390,844],[844,390],[667,375],[320,640]]){
   const page=await browser.newPage(),errors=[];
   page.on("pageerror",err=>errors.push(err.message));

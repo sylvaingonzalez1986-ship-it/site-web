@@ -11,12 +11,12 @@ import { isArenaRewardSeasonOpen } from "@/lib/arena-reward-presentation";
 import type { ArenaCustomerRewardPool } from "./ArenaCustomerRewards";
 import css from "./KqRank.module.css";
 
-type Props = { snapshot?: ArenaCustomerRewardPool; inline?: boolean; onDuel?: () => void; className?: string };
+type Props = { snapshot?: ArenaCustomerRewardPool; inline?: boolean; onDuel?: () => void; onCompetition?: () => void; className?: string };
 const number = (n: number) => n.toLocaleString("fr-FR", {maximumFractionDigits: 1});
 const grams = (n?: number | null) => n != null && Number.isFinite(n) ? number(n) + " g" : "Non disponible";
 const duels = (n:number) => n + (n === 1 ? " duel humain" : " duels humains");
 
-function RankSheet({snapshot: pool, onDuel}: Props) {
+function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
   if (!pool) return null;
   const {summary, viewer, surpriseReward: surprise} = pool;
   const score = summary?.contributions;
@@ -43,6 +43,7 @@ function RankSheet({snapshot: pool, onDuel}: Props) {
       {active && !viewer.eligible && remaining != null && remaining > 0 ? " · Encore " + duels(remaining) + " sans achat, gagnés ou perdus" + (tasting ? ", ou un avis validé sur une fleur admissible achetée cette saison." : ".") :
        !settled ? draw ? surprise.estimatedGrams ? " · Fleur Surprise : une chance sur " + surprise.eligiblePlayers + ". Aucun lot attribué." : " · Fleur Surprise : pas encore de gramme à tirer." : " · Aucun lot attribué. Estimation selon le relevé actuel." : grant?.kind === "surprise" ? " · Fleur Surprise" : null}</>}</p>
     <div className={css.terms}><span>Clôture : <b>{rankDeadline(pool.endsAt)}</b></span><span>Remise : <b>{rankDelivery(pool.formulaVersion)}</b></span></div>
+    {onCompetition && <p><button className={css.action} type="button" onClick={onCompetition}>Classement de l’Arène</button> <small>Distinct de « Mon rang et mes gains ».</small></p>}
     {active && known && onDuel && <button className={css.action} type="button" onClick={onDuel}>Préparer un duel humain</button>}
     {known && <details><summary>Mes points et le rang suivant</summary>
       {score ? <><p>Carnet : {number(score.notebookScore)} pts · Duels : {number(score.placardScore)} pts · Entreprise : {number(score.businessScore)} pts.</p>
@@ -67,7 +68,7 @@ function RankSheet({snapshot: pool, onDuel}: Props) {
   </section>;
 }
 
-export function KqRank({inline, onDuel, snapshot, className}: Props) {
+export function KqRank({inline, onDuel, onCompetition, snapshot, className}: Props) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -88,7 +89,7 @@ export function KqRank({inline, onDuel, snapshot, className}: Props) {
     dialog.current = node;
     if (node && !node.open) node.showModal();
   }, []);
-  if (inline) return <RankSheet snapshot={snapshot} onDuel={onDuel}/>;
+  if (inline) return <RankSheet snapshot={snapshot} onDuel={onDuel} onCompetition={onCompetition}/>;
   const refresh = async () => {
     pending.current?.abort();
     setError(false);
@@ -117,7 +118,7 @@ export function KqRank({inline, onDuel, snapshot, className}: Props) {
       onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }}
       onCancel={event => { event.preventDefault(); event.stopPropagation(); history.close(); }}>
       <div className={css.bar}><strong id={id}>Mon rang et mes gains</strong><button className={css.action} type="button" onClick={history.close}>Fermer</button></div>
-      {snapshot || pool ? <RankSheet snapshot={snapshot ?? pool ?? undefined} onDuel={onDuel ? ()=>history.navigate(onDuel) : undefined}/> :
+      {snapshot || pool ? <RankSheet snapshot={snapshot ?? pool ?? undefined} onDuel={onDuel ? ()=>history.navigate(onDuel) : undefined} onCompetition={onCompetition ? ()=>history.navigate(onCompetition) : undefined}/> :
         error ? <p role="alert">Relevé indisponible. <button className={css.action} type="button" onClick={()=>void refresh()}>Réessayer</button></p> : <KqGameLoading>Lecture du classement…</KqGameLoading>}
     </dialog>,document.body)}
   </>;

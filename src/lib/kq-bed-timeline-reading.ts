@@ -1,9 +1,10 @@
+import {KQ_BED_COMPANION_NAMES,isKqBedCompanionSpecies} from "./kq-bed-companions";
 import {KQ_MULCH_LABELS,type KqMulchCode} from "./kq-bed-mulch";
-import {formatKqBedWaterIndex} from "./kq-bed-water-reading";
+import {formatKqBedWaterIndex,KQ_BED_WATER_LAYER_NAMES} from "./kq-bed-water-reading";
 import type {KqBedTimeline,KqBedTimelineCheckpoint,KqBedTimelineEvent} from "./kq-medium-recipes";
 
 const dateFormat=new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Paris"});
-const knownKind=new Set(["mulch","remove","water","sow","close","introduce","relocate"]);
+const knownKind=new Set(["mulch","remove","water","sow","close","introduce","relocate","bed-companion-plant","bed-companion-prune","bed-companion-remove","bed-companion-water","basil-arrival-blocked"]);
 export const kqBedDate=(value:unknown)=>typeof value==="string"&&Number.isFinite(Date.parse(value))?dateFormat.format(new Date(value)):null;
 const count=(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0;
 const point=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&n<=100;
@@ -14,7 +15,13 @@ export function getKqBedTimelineEvents(timeline:KqBedTimeline|undefined) {
 const introLabels:Record<string,string>={worms:"Vers introduits",epigeic:"Vers épigés introduits",endogeic:"Vers endogés introduits",anecic:"Vers anéciques introduits",springtails:"Collemboles introduits",woodlice:"Cloportes introduits"};
 const own=(o:object,v:string)=>Object.prototype.hasOwnProperty.call(o,v);
 export function describeKqBedTimelineEvent(e:KqBedTimelineEvent) {
+ const companion=isKqBedCompanionSpecies(e.detail)?KQ_BED_COMPANION_NAMES[e.detail]:"Plante compagne";
  switch(e.kind) {
+  case "basil-arrival-blocked": return "Basilic · une installation de pucerons a été évitée (règle du jeu)";
+  case "bed-companion-plant":return companion+" · plantation";
+  case "bed-companion-prune":return companion+" · taille";
+  case "bed-companion-remove":return companion+" · retrait";
+  case "bed-companion-water":return companion+" · pot arrosé";
   case "water": {
    const label=e.detail==="crop"?(count(e.count)&&e.count>1?"Arrosages en culture ×"+e.count:"Arrosage en culture"):e.detail==="rest"?"Arrosage au repos":"Arrosage enregistré";
    return point(e.water)?label+" · eau après apport : "+formatKqBedWaterIndex(e.water)+"/100":label;
@@ -39,4 +46,14 @@ export function compareKqBedTimelineCheckpoint(checkpoint:KqBedTimelineCheckpoin
   if(count(before)&&count(after)&&before!==after)items.push(`${label} observés : ${before} → ${after}`);
  }
  return items;
+}
+
+export function getKqBedWaterPassage(events:KqBedTimelineEvent[]) {
+ const event=events.find(e=>e.kind==="water");
+ const pair=event?.waterLayers;
+ const profile=(value:unknown):value is [number,number,number]=>Array.isArray(value)&&value.length===3&&
+  [...value].every(point);
+ if(!event||!profile(pair?.before)||!profile(pair?.after))return null;
+ const {before,after}=pair;
+ return {at:event.at,rows:KQ_BED_WATER_LAYER_NAMES.map((name,i)=>({name,before:before[i],after:after[i]}))};
 }

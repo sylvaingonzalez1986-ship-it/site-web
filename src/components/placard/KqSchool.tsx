@@ -52,7 +52,7 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
       const payload = await response.json();
       if (request.current !== controller) return;
       if (response.status === 401) setReconnectHref(getKqStaffReconnectHref(window.location));
-      if (!response.ok) throw new Error(payload.error || 'La connexion à QuizzShow est momentanément indisponible.');
+      if (!response.ok) throw new Error(payload.error || 'La connexion à l’École est momentanément indisponible.');
       setReconnectHref(''); setSnapshot(payload as KqSchoolSnapshot);
     } catch (cause) {
       if (request.current === controller) setError(cause instanceof Error && cause.name !== 'AbortError' ? cause.message : 'Connexion interrompue. Réessaie pour retrouver ta partie.');
@@ -67,8 +67,8 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
   }, [load]);
   const navigate = (next: KqSchoolSection, moduleId?: string, passageId?: string) => onSectionChange(next, moduleId, passageId);
   return <div className={styles.school} data-school>
-    <span ref={chapterTitle} id="school-chapter-title" tabIndex={-1} className={styles.screenReaderOnly}>{section === 'home' ? 'Accueil de QuizzShow' : section === 'learn' ? 'Encyclopédie du chanvre' : section === 'ranking' ? 'Classement de QuizzShow' : 'Tournoi du chanvre'}</span>
-    {section !== 'home' ? <nav className={styles.tabs} aria-label="Les espaces de QuizzShow">
+    <span ref={chapterTitle} id="school-chapter-title" tabIndex={-1} className={styles.screenReaderOnly}>{section === 'home' ? 'École' : section === 'learn' ? 'Encyclopédie du chanvre' : section === 'ranking' ? 'Classement de QuizzShow' : 'Tournoi du chanvre'}</span>
+    {section !== 'home' ? <nav className={styles.tabs} aria-label="Les espaces de l’École">
       {!hasHallReturn ? <button type="button" className={styles.hallReturn} onClick={() => navigate('home')} data-school-home-return><ArrowLeft size={16} aria-hidden/>La salle</button> : null}
       {schoolDestinations.map(({ id, title, icon: Icon }) => id === section
         ? <span key={id} className={retro.sectionSign} data-school-nav-section={id} aria-current="page"><Icon size={17} aria-hidden/>{title}</span>
@@ -79,7 +79,7 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
     {section === 'home' ? <KqSchoolHome onChoose={navigate}/> : section === 'learn' ? <Reference moduleId={initialModuleId} passageId={initialPassageId} onOpen={(module, passage) => navigate('learn', module, passage)} onHome={() => navigate('learn')}/>
       : error && !snapshot ? null
       : section === 'ranking' ? loading && !snapshot ? <KqGameLoading>Connexion au classement…</KqGameLoading> : <Rankings ownerId={snapshot?.ownerId} onTournament={() => navigate('tournament')}/>
-      : loading && !snapshot ? <KqGameLoading>Connexion à QuizzShow…</KqGameLoading> : <Tournament key={'tournament:'+(snapshot?.ownerId || 'guest')} ownerId={snapshot?.ownerId} onEncyclopedia={() => navigate('learn')} onOpen={(module, passage) => navigate('learn', module, passage)} onExit={onExit}/>}
+      : loading && !snapshot ? <KqGameLoading>Lecture de l’ancienne partie…</KqGameLoading> : <><p>Le QuizShow n’accepte plus de nouvelles inscriptions. Une partie déjà engagée reste consultable ici.</p><Tournament key={'tournament:'+(snapshot?.ownerId || 'guest')} ownerId={snapshot?.ownerId} onEncyclopedia={() => navigate('learn')} onOpen={(module, passage) => navigate('learn', module, passage)} onExit={onExit}/></>}
     {snapshot && snapshot.totalPaidCents > 0 ? <details><summary>Mes gains déjà reçus</summary><p>{formatKqCash(snapshot.totalPaidCents)} déjà versés.</p></details> : null}
   </div>;
 }

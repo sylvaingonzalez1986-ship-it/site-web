@@ -1007,104 +1007,44 @@ function missions(p: BuildingParts) {
   p.box([1.39, 0.12, 0.36], [-0.03, 0.11, 0.47], "stone");
 }
 
+// The former QuizShow keeps its map slot and approach path, now opening into a tall stone ring.
 function collection(p: BuildingParts) {
-  wall(p, 4.35, 3.08, 2.6, 1.3); roof(p, 4.85, 3.58, 2.73, 1.32, "slateViolet");
-  cottageDetails(p, 4.35, 3.08, 2.6, 1.3);
-  p.box([2.86, 1.72, 0.16], [-0.32, 1.16, 1.59], "ink");
-  p.box([2.73, 0.15, 0.9], [-0.32, 0.32, 1.86], "red");
-  for (const side of [-1, 1]) {
-    const x = -0.32 + side * 1.18;
-    p.box([0.38, 1.54, 0.18], [x, 1.17, 1.77], "red");
-    for (let fold = 0; fold < 3; fold++) p.cylinder(0.065, 1.5, [x - 0.13 + fold * 0.13, 1.17, 1.89], fold % 2 ? "wood" : "red");
-    p.box([0.45, 0.09, 0.1], [x, 0.94, 1.96], "gold");
-    for (const dx of [-0.115, 0.025, 0.14]) p.beam([x + dx * 0.5, 0.95, 1.99], [x + dx, 0.44, 1.97], 0.019, "wood");
-    p.torus(0.045, 0.018, [x + side * 0.2, 0.94, 1.98], "gold");
-    p.beam([x + side * 0.2, 0.94, 1.98], [x + side * 0.23, 0.69, 1.98], 0.027, "gold");
-    p.sphere(0.055, [x + side * 0.23, 0.66, 1.98], "gold", [0.65, 1.4, 0.65]);
-  }
-  for (let i = 0; i < 4; i++) {
-    const x = -1.2 + i * 0.59;
-    p.box([0.45, 0.54, 0.37], [x, 0.66, 1.96], "woodLight");
-    p.box([0.49, 0.08, 0.42], [x, 0.97, 1.96], "teal");
-    p.box([0.29, 0.32, 0.035], [x, 0.67, 2.16], "gold");
-    p.box([0.21, 0.24, 0.025], [x, 0.67, 2.19], "paper");
-    p.sphere(0.085, [x, 1.05, 1.96], "red", [1, 0.55, 1]);
-    p.cylinder(0.11, 0.025, [x, 1.01, 1.96], "ink");
-    p.box([0.035, 0.48, 0.04], [x - 0.185, 0.67, 2.17], "wood");
-    p.box([0.035, 0.48, 0.04], [x + 0.185, 0.67, 2.17], "wood");
-    p.box([0.27, 0.025, 0.02], [x, 0.56, 2.21], "stone");
-    for (const dx of [-0.16, 0.16]) p.sphere(0.018, [x + dx, 0.87, 2.18], "gold");
-  }
-  door(p, 1.6, 1.58, 0.7, 1.9, "wood");
-  const plate = new THREE.Shape();
-  plate.moveTo(-1.49, -0.27); plate.lineTo(1.49, -0.27); plate.quadraticCurveTo(1.7, 0, 1.49, 0.27);
-  plate.lineTo(-1.49, 0.27); plate.quadraticCurveTo(-1.7, 0, -1.49, -0.27); plate.closePath();
-  p.movable("library-sign", [-0.28, 2.63, 1.72], sign => {
-    sign.shape(plate, 0.11, [-0.28, 2.33, 1.72], "gold", 0.035);
-    for (const y of [2.125, 2.535]) sign.box([2.68, 0.022, 0.02], [-0.28, y, 1.86], "wood");
-    for (const x of [-1.58, 1.02]) sign.sphere(0.032, [x, 2.33, 1.86], "ink", [1, 1, 0.4]);
-    for (const x of [-1.27, 0.71]) {
-      sign.torus(0.075, 0.025, [x, 2.66, 1.78], "ink");
-      sign.beam([x, 2.54, 1.78], [x, 2.75, 1.78], 0.035, "ink");
+  const tau = Math.PI * 2;
+  const entrance = 0.79;
+  const sections = 16;
+  p.cylinder(2.70, 0.19, [0, 0.095, 0], "granite");
+  p.cylinder(1.69, 0.09, [0, 0.235, 0], "paper");
+  p.torus(1.53, 0.036, [0, 0.282, 0], "woodLight", [Math.PI / 2, 0, 0]);
+  for (let i = 0; i < sections; i++) {
+    const angle = entrance + i * tau / sections;
+    const radial = (radius: number, y: number): [number, number, number] =>
+      [Math.sin(angle) * radius, y, Math.cos(angle) * radius];
+    if (i === 0) continue; // One unobstructed opening aligned with the existing path.
+    const height = Math.cos(angle) > 0.42 ? 0.96 : 1.17;
+    p.box([1.06, height, 0.48], radial(2.44, 0.19 + height / 2), i % 2 ? "stone" : "granite", [0, angle, 0]);
+    p.box([1.07, 0.11, 0.60], radial(2.44, 0.25 + height), "slate", [0, angle, 0]);
+    p.box([1.05, 0.09, 0.05], radial(2.68, 0.51), "stone", [0, angle, 0]);
+    p.box([0.75, 0.17, 0.24], radial(1.77, 0.36), "woodLight", [0, angle, 0]);
+    p.box([0.82, 0.18, 0.22], radial(1.96, 0.53), "woodLight", [0, angle, 0]);
+    p.box([0.87, 0.17, 0.22], radial(2.14, 0.70), "wood", [0, angle, 0]);
+    if (i === 4 || i === 8 || i === 12) {
+      p.cylinder(0.047, 0.61, radial(2.44, 0.46 + height), "wood");
+      p.box([0.28, 0.27, 0.055], radial(2.44, 0.56 + height), i === 8 ? "gold" : "teal", [0, angle, 0]);
     }
-    // Carved book motif keeps the sign decorative; destination text stays in HTML.
-    for (const side of [-1, 1]) {
-      sign.box([0.3, 0.31, 0.022], [-0.28 + side * 0.16, 2.33, 1.865], "paper", [0, 0, side * 0.06]);
-      for (let line = 0; line < 3; line++) sign.box([0.21, 0.013, 0.012], [-0.28 + side * 0.16, 2.4 - line * 0.07, 1.883], "wood");
+  }
+  p.facing([1.75, 0, 1.73], entrance, gate => {
+    gate.box([1.04, 0.18, 0.55], [0, 0.09, 0.17], "stone");
+    for (const x of [-0.55, 0.55]) {
+      gate.box([0.34, 1.40, 0.56], [x, 0.87, 0.035], "granite");
+      gate.box([0.43, 0.105, 0.62], [x, 1.62, 0.035], "slate");
+      gate.sphere(0.057, [x, 1.20, 0.33], "gold");
     }
-    sign.box([0.025, 0.34, 0.015], [-0.28, 2.33, 1.885], "wood");
+    gate.box([1.33, 0.28, 0.22], [0, 1.48, 0.18], "tealDark");
+    gate.box([0.98, 0.062, 0.029], [0, 1.38, 0.31], "gold");
+    gate.box([0.26, 0.26, 0.048], [0, 1.54, 0.31], "paper", [0, 0, 0.19]);
+    for (const [x, y] of [[-0.068, 1.61], [0, 1.54], [0.068, 1.47]])
+      gate.sphere(0.018, [x, y, 0.34], "ink", [1, 1, 0.35]);
   });
-  p.box([2.78, 0.14, 0.23], [-0.32, 1.95, 1.8], "wood");
-  for (let i = 0; i < 10; i++) {
-    p.cylinder(0.073, 0.035, [-1.62 + i * 0.29, 1.94, 1.93], "gold", [Math.PI / 2, 0, 0]);
-    p.sphere(0.048, [-1.62 + i * 0.29, 1.94, 1.964], "light", [1, 1, 0.5]);
-  }
-  p.cylinder(0.23, 0.07, [-0.28, 2.91, 1.7], "gold", [Math.PI / 2, 0, 0]);
-  p.torus(0.19, 0.035, [-0.28, 2.91, 1.76], "wood");
-  questionMark(p, -0.28, 2.91, 1.805, 0.53);
-  for (const x of [-0.91, 0.35]) {
-    const star = new THREE.Shape();
-    for (let i = 0; i < 10; i++) {
-      const angle = Math.PI / 2 + i * Math.PI / 5, radius = i % 2 ? 0.085 : 0.17;
-      if (i === 0) star.moveTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
-      else star.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
-    }
-    star.closePath(); p.shape(star, 0.04, [x, 2.89, 1.65], "gold", 0.01);
-  }
-  p.box([0.92, 0.13, 0.83], [0, 4.04, -0.08], "stone");
-  for (const x of [-0.33, 0.33]) p.box([0.12, 0.66, 0.12], [x, 4.36, -0.01], "cream");
-  p.box([0.72, 0.6, 0.09], [0, 4.37, -0.36], "ink"); roof(p, 1.03, 0.92, 4.7, 0.43);
-  p.cylinder(0.09, 0.25, [0, 4.42, 0.05], "gold");
-  p.sphere(0.09, [0, 4.57, 0.05], "gold");
-  for (let row = 0; row < 6; row++) p.torus(0.092, 0.008, [0, 4.33 + row * 0.042, 0.05], "ink", [Math.PI / 2, 0, 0]);
-  p.beam([-0.14, 4.49, 0.05], [-0.14, 4.26, 0.05], 0.028, "gold");
-  p.beam([0.14, 4.49, 0.05], [0.14, 4.26, 0.05], 0.028, "gold");
-  p.beam([-0.14, 4.26, 0.05], [0.14, 4.26, 0.05], 0.028, "gold");
-  p.beam([0, 4.13, 0.05], [0, 4.29, 0.05], 0.035, "gold");
-  p.box([0.21, 0.04, 0.12], [0, 4.13, 0.05], "gold");
-  p.sphere(0.1, [0, 5.24, -0.08], "gold");
-  for (const x of [-0.33, 0.33]) p.box([0.21, 0.07, 0.2], [x, 4.64, 0.01], "stone");
-  // Original question-mark easel at the entrance, with two real support legs.
-  p.box([0.67, 0.88, 0.08], [2.33, 0.72, 1.95], "wood", [-0.1, 0, -0.07]);
-  p.box([0.54, 0.72, 0.035], [2.33, 0.73, 2.016], "gold", [-0.1, 0, -0.07]);
-  p.box([0.45, 0.63, 0.025], [2.33, 0.73, 2.047], "paper", [-0.1, 0, -0.07]);
-  questionMark(p, 2.33, 0.75, 2.1, 1);
-  for (const x of [2.08, 2.57]) {
-    p.beam([x, 0.1, 1.72], [x, 1.12, 1.89], 0.065, "woodLight");
-    p.beam([x, 0.1, 2.09], [x, 1.12, 1.89], 0.065, "woodLight");
-  }
-  p.facing([-2.21, 0, 0.84], -Math.PI / 2, face => {
-    face.box([0.75, 0.63, 0.38], [0, 0.51, 0.1], "wood");
-    for (const y of [0.24, 0.82]) face.box([0.83, 0.07, 0.44], [0, y, 0.12], "woodLight");
-    for (let i = 0; i < 4; i++) book(face, -0.27 + i * 0.18, 0.29, 0.12, 0.14, 0.38 + i % 2 * 0.07, ["teal", "red", "gold", "tealDark"][i] as Paint);
-  });
-}
-
-function questionMark(p: BuildingParts, x: number, y: number, z: number, scale: number) {
-  const points = [[-0.1, 0.1], [-0.09, 0.19], [0.04, 0.22], [0.12, 0.14], [0.09, 0.04], [0.005, -0.025], [0.005, -0.07]];
-  const curve = new THREE.CatmullRomCurve3(points.map(([px, py]) => new THREE.Vector3(px * scale, py * scale, 0)));
-  p.add(new THREE.TubeGeometry(curve, 16, 0.028 * scale, 6, false), "ink", [x, y, z]);
-  p.sphere(0.034 * scale, [x + 0.005 * scale, y - 0.16 * scale, z], "ink", [1, 1, 0.45]);
 }
 
 /** Each call owns its geometries/materials. Origin: ground level; front: +Z. */

@@ -169,7 +169,7 @@ export function WarehouseProduction({ serverNowMs, runs, lots, selectedZoneId, l
     {runs.length + curing.length > 0 && <ul className={styles.timeline}>
       {runs.map(run => <li key={run.runId}>
         {run.cultureCycle && Number.isFinite(serverNowMs) && run.stageIndex < 5
-          ? <><strong>{run.zoneId ? labelZone(run.zoneId) : "Culture"}</strong><KqCultureTimeline compact cycle={run.cultureCycle} serverNowMs={serverNowMs!} /></>
+          ? <><strong>{run.zoneId ? labelZone(run.zoneId) : "Culture"}</strong><KqCultureTimeline compact farmObservation={!!run.zoneId && !run.campaignId} cycle={run.cultureCycle} serverNowMs={serverNowMs!} /></>
           : <KqProgressMeter label={run.zoneId ? labelZone(run.zoneId) : "Culture"} value={run.stageIndex + 1} max={KQ_STAGES.length}
           valueLabel={warehouseCultureStage(run)} hint={`Étape ${run.stageIndex + 1} sur ${KQ_STAGES.length}`} />}
         {run.zoneId && <button type="button" data-warehouse-stage-zone={run.zoneId} className={styles.control} aria-pressed={selectedZoneId === run.zoneId}

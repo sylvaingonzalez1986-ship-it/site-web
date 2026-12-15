@@ -1,4 +1,6 @@
 "use client";
+
+import { usesKqFarmObservation } from "@/lib/kq-farm-stage-assessment";
 import { kqIncidentNear } from "@/lib/kanab-quest-incident-schedule";
 
 import { ArrowRight, BookOpen, CalendarClock, Check, CircleAlert, Dices, Droplet, Hourglass, Leaf, MapPin, Minus, Wrench, Zap } from "lucide-react";
@@ -37,10 +39,11 @@ export function getKqCultureOverviewCount(runs: readonly KqRemoteActiveRun[]) {
 
 function getNextAction(state: KqGameState, serverNowMs?: number) {
   const { cultureCycle: cycle, phase, stageIndex } = state;
+  const observe = usesKqFarmObservation(state);
   const scene = getKqCultureScene(state, serverNowMs ?? Number.NaN, false);
   if (state.cultureDead) return { title: "Culture arrêtée", button: "Voir le bilan", icon: CircleAlert, kind: "blocked" };
   if (phase === "complete") return { title: "Culture terminée", button: "Voir le bilan", icon: Check, kind: "quiet" };
-  if (phase === "rolled") return { title: "Lancer à valider", button: "Voir le lancer", icon: Dices, kind: "ready" };
+  if (phase === "rolled") return { title: observe ? "Bilan à enregistrer" : "Lancer à valider", button: observe ? "Ouvrir le suivi" : "Voir le lancer", icon: observe ? Check : Dices, kind: "ready" };
   if (scene.harvestReady) return { title: "Récolte à effectuer", button: "Ouvrir la récolte", icon: Leaf, kind: "ready" };
   if (phase === "resolved") return { title: "Résultat à consulter", button: "Voir le résultat", icon: Check, kind: "ready" };
   if (stageIndex >= 5 && phase === "prepare" && cycle?.dryingReadyAt && !Number.isFinite(serverNowMs))
@@ -50,7 +53,7 @@ function getNextAction(state: KqGameState, serverNowMs?: number) {
     detail: `Fin prévue dans ${formatKqCultureRealDelay(scene.dryingReadyTime - serverNowMs)} (temps réel)`,
   };
   if (scene.decisionAvailable || (!cycle && phase === "prepare") || (stageIndex >= 5 && phase === "prepare"))
-    return { title: "Dé disponible", button: "Accéder au lancer", icon: Dices, kind: "ready",
+    return { title: observe ? "Étape à vérifier" : "Dé disponible", button: observe ? "Ouvrir le suivi" : "Accéder au lancer", icon: observe ? CalendarClock : Dices, kind: "ready",
       detail: scene.decisionAvailable && cycle ? getKqCultureEventLabel(cycle.events[stageIndex].kind) : undefined };
   if (!cycle || stageIndex >= 5) return { title: "Étape à poursuivre", icon: ArrowRight, kind: "quiet" };
   const next = getKqNextConfirmedCultureEvent(cycle);
@@ -58,9 +61,9 @@ function getNextAction(state: KqGameState, serverNowMs?: number) {
   if (next.status === "available") return { title: "Cycle à consulter", icon: CalendarClock, kind: "quiet" };
   const waiting = getKqDiceWaiting(cycle, serverNowMs);
   return {
-    title: waiting?.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles",
+    title: observe ? "Prochaine étape" : waiting?.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles",
     detail: waiting?.checking ? "L’heure prévue est passée. Attends la confirmation du jeu."
-      : waiting?.delay ? `Prochain lancer dans ${waiting.delay} (temps réel)`
+      : waiting?.delay ? `${observe ? "Prochaine étape" : "Prochain lancer"} dans ${waiting.delay} (temps réel)`
       : waiting ? `Prévu ${waiting.date} (heure de Paris)` : getKqCultureEventLabel(next.kind),
     icon: CalendarClock, kind: "quiet",
   };

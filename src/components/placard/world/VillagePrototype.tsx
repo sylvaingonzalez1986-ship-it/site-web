@@ -168,7 +168,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     router.push(key === "collection" ? "/arene/placard?view=shop&tab=collection" : `/arene/placard?view=${key}`);
   };
   const highlight = (building: string | null) => {
-    const id = building === "school" ? "collection" : building;
+    const id = building;
     setHovered(VILLAGE_PLACES.find(place => place.id === id)?.id ?? null);
   };
   const zoom = (amount: number) => setCamera(previous => ({ ...previous, zoom: Math.max(0.7, Math.min(2.5, previous.zoom + amount)) }));
