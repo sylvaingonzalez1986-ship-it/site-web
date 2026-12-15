@@ -1,17 +1,44 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import styles from "./KqCultureLoading.module.css";
 
 const atlas = "/placard/ui/culture-sprout-poses-v1.webp";
 
 export function KqLoadingSprout({ compact = false }: { compact?: boolean }) {
   const [ready, setReady] = useState(false);
+  const [pose, setPose] = useState<number | null>(null);
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer: number | undefined;
+    function syncMotion() {
+      window.clearInterval(timer);
+      if (document.hidden || reduced.matches) {
+        setPose(null);
+        return;
+      }
+      let step = 0;
+      setPose(0);
+      // Discrete frames avoid relying on CSS animation of a clipped image.
+      timer = window.setInterval(() => {
+        step = (step + 1) % 6;
+        setPose(Math.min(3, step));
+      }, 170);
+    }
+    syncMotion();
+    reduced.addEventListener("change", syncMotion);
+    document.addEventListener("visibilitychange", syncMotion);
+    return () => {
+      window.clearInterval(timer);
+      reduced.removeEventListener("change", syncMotion);
+      document.removeEventListener("visibilitychange", syncMotion);
+    };
+  }, []);
   const inspectImage = useCallback((image: HTMLImageElement | null) => {
     if (image?.complete && image.naturalWidth > 0) setReady(true);
   }, []);
 
-  return <span className={styles.illustration} data-culture-sprout="" data-compact={compact || undefined} aria-hidden="true">
+  return <span className={styles.illustration} data-culture-sprout="" data-sprout-pose={pose ?? undefined} data-compact={compact || undefined} aria-hidden="true">
     {!ready && <svg className={styles.fallback} viewBox="0 0 90 70" fill="none" focusable="false" data-sprout-fallback="">
       <path d="M14 59c13-6 28-8 43-5 8 1 14 3 19 5-9 5-20 7-31 7s-23-2-31-7Z" fill="#c69455" stroke="#674622" strokeWidth="2"/>
       <g className={styles.fallbackGrowth} data-sprout-growth="">

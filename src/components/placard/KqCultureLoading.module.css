@@ -17,13 +17,13 @@
 .fallback { display: block; width: 100%; height: 100%; }
 .atlas {
   position: absolute;
-  inset: 0 auto auto 0;
+  top: -100%;
+  left: -100%;
   display: block;
   width: 200%;
   height: 200%;
   max-width: none;
   opacity: 0;
-  transform: translate(-50%, -50%);
 }
 .atlas[data-sprout-ready] { opacity: 1; }
 .statusLine {
@@ -35,20 +35,24 @@
 }
 .statusLine > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {
-  .atlas[data-sprout-ready] { animation: sprout-grow 1.45s step-end infinite; }
-  .fallbackGrowth { transform-origin: 50% 83%; animation: sprout-fallback-grow 1.45s ease-out infinite; }
+  .illustration:not([data-sprout-pose]) .fallbackGrowth {
+    transform-origin: 50% 83%;
+    animation: sprout-fallback-grow 1.02s ease-out infinite;
+  }
+  .illustration[data-sprout-pose="0"] .atlas { top: 0; left: 0; }
+  .illustration[data-sprout-pose="1"] .atlas { top: 0; }
+  .illustration[data-sprout-pose="2"] .atlas { left: 0; }
+
+  .illustration[data-sprout-pose] .fallbackGrowth { transform-origin: 50% 83%; }
+  .illustration[data-sprout-pose="0"] .fallbackGrowth { transform: scale(.13, .07); }
+  .illustration[data-sprout-pose="1"] .fallbackGrowth { transform: scale(.34, .41); }
+  .illustration[data-sprout-pose="2"] .fallbackGrowth { transform: scale(.64, .72); }
 }
-:global([data-motion="off"]) .atlas,
-:global([data-motion="off"]) .fallbackGrowth { animation: none; }
+:global([data-motion="off"]) .illustration[data-sprout-pose] .atlas { top: -100%; left: -100%; }
+:global([data-motion="off"]) .illustration .fallbackGrowth { animation: none; transform: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   .illustration { inline-size: 4.25rem; }
   .illustration[data-compact] { inline-size: 2.5rem; }
-}
-@keyframes sprout-grow {
-  0% { transform: translate(0, 0); }
-  12% { transform: translate(-50%, 0); }
-  25% { transform: translate(0, -50%); }
-  38%, 100% { transform: translate(-50%, -50%); }
 }
 @keyframes sprout-fallback-grow {
   0% { transform: scale(.13, .07); }

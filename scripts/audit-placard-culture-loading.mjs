@@ -106,13 +106,14 @@ try {
     await open("slow",width,height,motion);
     await requireSelector(sprout);
     await requireSelector(stem);
-    const frames=await page.$eval(stem,(n)=>{
-      const animation=n.getAnimations()[0];
-      if(!animation)return [getComputedStyle(n).transform];
-      animation.pause();
-      const poses=[0,200,385,605].map(ms=>{animation.currentTime=ms;return getComputedStyle(n).transform;});
-      animation.play();
-      return poses;
+    const frames=await page.$eval(stem,async n=>{
+      const samples=[];
+      for(let i=0;i<18;i++){
+        const css=getComputedStyle(n);
+        samples.push(css.top+"/"+css.left);
+        await new Promise(resolve=>setTimeout(resolve,42));
+      }
+      return samples;
     });
     assert.equal(new Set(frames).size,motion==="reduce"?1:4);
     assert(await page.$eval(stem,n=>n.naturalWidth>0&&getComputedStyle(n).opacity==="1"));
@@ -127,28 +128,33 @@ try {
   assert.equal(await page.$(stem),null);
   assert.match(await page.$eval('[data-kq-game-loading]',n=>n.textContent),/Kanab Quest/);
   report.checks.push("Image bloquée : dessin intégré visible au chargement de la route.");
-  const fallbackCycle=await page.$eval("[data-sprout-growth]",n=>{
-    const a=n.getAnimations()[0]; if(!a)return null;
-    a.pause(); const samples=[50,350,700,1510,1810].map(t=>{a.currentTime=t;return getComputedStyle(n).transform;});
-    return {duration:a.effect.getTiming().duration,repeat:a.effect.getTiming().iterations===Infinity,samples};
+  const fallbackCycle=await page.$eval("[data-sprout-growth]",async n=>{
+    const samples=[];
+    for(let i=0;i<32;i++){
+      samples.push(getComputedStyle(n).transform);
+      await new Promise(resolve=>setTimeout(resolve,36));
+    }
+    return samples;
   });
-  assert(fallbackCycle?.repeat);
-  assert(new Set(fallbackCycle.samples).size>=3);
-  assert.notEqual(fallbackCycle.samples[3],fallbackCycle.samples[2]);
+  assert(new Set(fallbackCycle).size>=4);
+  assert(fallbackCycle.some((pose,i)=>i>20 && pose===fallbackCycle[0]));
   report.checks.push("Image bloquée : la pousse SVG grandit et recommence.");
   await open("slow",390,844,"reduce","&entry",true);
   await requireSelector("[data-sprout-growth]");
   assert.equal(await page.$eval("[data-sprout-growth]",n=>n.getAnimations().length),0);
   await open("slow",844,390,"no-preference","&entry");
   await requireSelector(stem);
-  const atlasCycle=await page.$eval(stem,n=>{
-    const a=n.getAnimations()[0]; if(!a)return null;
-    a.pause(); const samples=[50,250,450,650,1500,1700,1900,2100].map(t=>{a.currentTime=t;return getComputedStyle(n).transform;});
-    return {repeat:a.effect.getTiming().iterations===Infinity,samples};
+  const atlasCycle=await page.$eval(stem,async n=>{
+    const samples=[];
+    for(let i=0;i<50;i++){
+      const css=getComputedStyle(n);
+      samples.push(css.top+"/"+css.left);
+      await new Promise(resolve=>setTimeout(resolve,45));
+    }
+    return samples;
   });
-  assert(atlasCycle?.repeat);
-  assert.equal(new Set(atlasCycle.samples.slice(0,4)).size,4);
-  assert.deepEqual(atlasCycle.samples.slice(0,4),atlasCycle.samples.slice(4));
+  assert.equal(new Set(atlasCycle.slice(0,23)).size,4);
+  assert.equal(new Set(atlasCycle.slice(23,46)).size,4);
   report.checks.push("Image disponible : quatre poses répétées tant que le chargement dure.");
 
   await open("slow",844,390,"no-preference","&warehouse");
@@ -160,17 +166,17 @@ try {
     await open("cycle",390,844,"no-preference",extra,blocked);
     await requireSelector(element);
     const samples=await page.$eval(element,async n=>{
-      const a=n.getAnimations()[0]; if(!a)return [];
       const samples=[],start=performance.now();
       while(n.isConnected && performance.now()-start<3250){
-        samples.push({t:Number(a.currentTime),pose:getComputedStyle(n).transform});
+        const css=getComputedStyle(n);
+        samples.push({t:performance.now()-start,pose:n.tagName==="IMG"?css.top+"/"+css.left:css.transform});
         await new Promise(resolve=>setTimeout(resolve,55));
       }
       return samples;
     });
     const cycle=(from,to)=>new Set(samples.filter(v=>v.t>=from&&v.t<to).map(v=>v.pose));
     assert(samples.at(-1)?.t>=2900,"Deux cycles observés sans déplacer le temps");
-    assert(cycle(0,1250).size>=3 && cycle(1450,2700).size>=3,"Croissance visible pendant les deux cycles");
+    assert(cycle(0,1020).size===4 && cycle(1020,2040).size===4,"Croissance visible pendant les deux cycles");
     await requireSelector(after);
     assert.equal(await page.$(element),null);
     report.checks.push(`Temps réel : 2 cycles puis disparition (${extra?'compact':'culture'}, ${blocked?'image bloquée':'image chargée'}).`);
