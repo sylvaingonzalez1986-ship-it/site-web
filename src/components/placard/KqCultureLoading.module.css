@@ -6,6 +6,8 @@
   min-inline-size: 0;
 }
 .illustration {
+  /* Four frames at 24 fps: one complete cycle every 1/6 second. */
+  --sprout-cycle: 166.667ms;
   position: relative;
   display: block;
   inline-size: clamp(5rem, 23vw, 8rem);
@@ -17,13 +19,13 @@
 .fallback { display: block; width: 100%; height: 100%; }
 .atlas {
   position: absolute;
-  top: -100%;
-  left: -100%;
+  inset: 0 auto auto 0;
   display: block;
   width: 200%;
   height: 200%;
   max-width: none;
   opacity: 0;
+  transform: translate(-50%, -50%);
 }
 .atlas[data-sprout-ready] { opacity: 1; }
 .statusLine {
@@ -35,28 +37,29 @@
 }
 .statusLine > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {
-  .illustration:not([data-sprout-pose]) .fallbackGrowth {
+  .illustration .fallbackGrowth {
     transform-origin: 50% 83%;
-    animation: sprout-fallback-grow 1.02s ease-out infinite;
+    animation: sprout-fallback-grow var(--sprout-cycle) step-end infinite;
   }
-  .illustration[data-sprout-pose="0"] .atlas { top: 0; left: 0; }
-  .illustration[data-sprout-pose="1"] .atlas { top: 0; }
-  .illustration[data-sprout-pose="2"] .atlas { left: 0; }
-
-  .illustration[data-sprout-pose] .fallbackGrowth { transform-origin: 50% 83%; }
-  .illustration[data-sprout-pose="0"] .fallbackGrowth { transform: scale(.13, .07); }
-  .illustration[data-sprout-pose="1"] .fallbackGrowth { transform: scale(.34, .41); }
-  .illustration[data-sprout-pose="2"] .fallbackGrowth { transform: scale(.64, .72); }
+  .illustration .atlas[data-sprout-ready] {
+    animation: sprout-atlas-grow var(--sprout-cycle) step-end infinite;
+  }
 }
-:global([data-motion="off"]) .illustration[data-sprout-pose] .atlas { top: -100%; left: -100%; }
+:global([data-motion="off"]) .illustration .atlas[data-sprout-ready] { animation: none; }
 :global([data-motion="off"]) .illustration .fallbackGrowth { animation: none; transform: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   .illustration { inline-size: 4.25rem; }
   .illustration[data-compact] { inline-size: 2.5rem; }
 }
+@keyframes sprout-atlas-grow {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-50%, 0, 0); }
+  50% { transform: translate3d(0, -50%, 0); }
+  75% { transform: translate3d(-50%, -50%, 0); }
+}
 @keyframes sprout-fallback-grow {
-  0% { transform: scale(.13, .07); }
-  20% { transform: scale(.28, .36); }
-  39%, 90% { transform: scale(1, 1); }
-  100% { transform: scale(.13, .07); }
+  0%, 100% { transform: scale(.13, .07); }
+  25% { transform: scale(.34, .41); }
+  50% { transform: scale(.64, .72); }
+  75% { transform: scale(1); }
 }

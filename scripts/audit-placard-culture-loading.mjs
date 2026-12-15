@@ -1,5 +1,6 @@
 // Exercise the real player culture component with simulated network latency.
 import assert from "node:assert/strict";
+import sharp from "sharp";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createServer, transformWithOxc } from "vite";
@@ -110,8 +111,8 @@ try {
       const samples=[];
       for(let i=0;i<18;i++){
         const css=getComputedStyle(n);
-        samples.push(css.top+"/"+css.left);
-        await new Promise(resolve=>setTimeout(resolve,42));
+        samples.push(css.transform);
+        await new Promise(resolve=>setTimeout(resolve,21));
       }
       return samples;
     });
@@ -137,7 +138,7 @@ try {
     return samples;
   });
   assert(new Set(fallbackCycle).size>=4);
-  assert(fallbackCycle.some((pose,i)=>i>20 && pose===fallbackCycle[0]));
+  assert(fallbackCycle.slice(16).includes(fallbackCycle[0]));
   report.checks.push("Image bloquée : la pousse SVG grandit et recommence.");
   await open("slow",390,844,"reduce","&entry",true);
   await requireSelector("[data-sprout-growth]");
@@ -148,14 +149,45 @@ try {
     const samples=[];
     for(let i=0;i<50;i++){
       const css=getComputedStyle(n);
-      samples.push(css.top+"/"+css.left);
-      await new Promise(resolve=>setTimeout(resolve,45));
+      samples.push(css.transform);
+      await new Promise(resolve=>setTimeout(resolve,21));
     }
     return samples;
   });
   assert.equal(new Set(atlasCycle.slice(0,23)).size,4);
   assert.equal(new Set(atlasCycle.slice(23,46)).size,4);
   report.checks.push("Image disponible : quatre poses répétées tant que le chargement dure.");
+  // Confirm paint, not merely computed styles: sample each of the four
+  // half-open frame intervals twice on both sizes of the actual component.
+  for (const [variant, blockAtlas, target] of [
+    ["entry", false, stem], ["", false, stem], ["entry", true, "[data-sprout-growth]"],
+  ]) {
+    await open("long",390,844,"no-preference",variant ? "&entry" : "",blockAtlas);
+    await requireSelector(target);
+    const duration=await page.$eval(target,n=>n.getAnimations()[0].effect.getComputedTiming().duration);
+    assert(Math.abs(duration-4*1000/24)<.1,"Quatre poses à 24 images/s");
+    const art=await page.$(sprout);
+    const frames=[];
+    for (let frame=0;frame<8;frame++) {
+      await page.$eval(target,async(n,ms)=>{
+        const motion=n.getAnimations()[0];
+        motion.pause(); motion.currentTime=ms;
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      },frame*1000/24+10);
+      const png=await art.screenshot({path:resolve(output,`image-${variant||"culture"}-${blockAtlas?"svg":"atlas"}-${frame}.png`)});
+      frames.push(await sharp(png).removeAlpha().raw().toBuffer());
+    }
+    const different=(a,b)=>{ assert.equal(a.length,b.length); let pixels=0;
+      for(let i=0;i<a.length;i+=3) if(Math.max(...[0,1,2].map(j=>Math.abs(a[i+j]-b[i+j])))>4)pixels++;
+      return pixels/(a.length/3);
+    };
+    for(let i=0;i<4;i++) {
+      for(let j=i+1;j<4;j++) assert(different(frames[i],frames[j])>.025,"Quatre rendus réellement différents");
+      assert(different(frames[i],frames[i+4])<.015,"Les mêmes dessins reviennent, à l’antialiasing près");
+    }
+    report.checks.push(`Captures 390 px : quatre images à 24 i/s, boucle répétée (${variant||"culture"}, ${blockAtlas?"SVG":"atlas"}).`);
+  }
+
 
   await open("slow",844,390,"no-preference","&warehouse");
   await requireSelector(sprout);
@@ -169,8 +201,8 @@ try {
       const samples=[],start=performance.now();
       while(n.isConnected && performance.now()-start<3250){
         const css=getComputedStyle(n);
-        samples.push({t:performance.now()-start,pose:n.tagName==="IMG"?css.top+"/"+css.left:css.transform});
-        await new Promise(resolve=>setTimeout(resolve,55));
+        samples.push({t:performance.now()-start,pose:css.transform});
+        await new Promise(resolve=>setTimeout(resolve,21));
       }
       return samples;
     });
