@@ -150,7 +150,7 @@ export function KqStaffWeeklyPlanner({ employee, snapshot, prepare, disabled }: 
       <details className={styles.rules}><summary>Départs, pauses et activités indisponibles</summary><KqHelpDashboard>
         <KqHelpSteps art="help-plan" steps={[
           { label: "Départs dans l’ordre", detail: "Selon les créneaux du jour.", art: "help-plan" },
-          { label: "Rattrapage à ton retour", detail: "Pas besoin de revenir toutes les 4 h.", art: "help-time" },
+          { label: "Rattrapage à ton retour", detail: "Pas besoin de te reconnecter chaque jour de jeu.", art: "help-time" },
           { label: "Passer à la journée", detail: "Mettre d’abord la semaine type en pause.", art: "help-rest" },
         ]} />
         <KqHelpGrid art="help-plan" items={[

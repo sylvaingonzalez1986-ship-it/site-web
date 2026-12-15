@@ -7,6 +7,8 @@ import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { getKqStorageContainer, isKqStorageCapacity } from "@/lib/kanab-quest-storage";
 import { getKqStoragePlacementAvailability } from "@/lib/kanab-quest-storage-placement";
 import { KQ_STORAGE_CONTAINER_ARTWORK } from "@/lib/kanab-quest-storage-artwork";
+import { useKqPlayerActionTime } from "./KqPlayerActionTime";
+import { useKqTutorialApi } from "./KqTutorialApiContext";
 import styles from "./KqStoragePlacement.module.css";
 
 const grams = (units: number) => `${(units / 10).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g`;
@@ -25,14 +27,20 @@ export function openKqStoragePlacement(root: ParentNode | null | undefined, flow
 }
 
 /** A placement reserves installed containers for this harvest only, with no purchase. */
-export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPlace, onRetry }: {
+export function KqStoragePlacement({ snapshot, flowerId, disabled = false, storageError, onPlace, onRetry }: {
   snapshot: KqStorageSnapshot;
   flowerId: string;
   disabled?: boolean;
+  storageError?: string;
   onPlace: (flowerId: string, containerCode: string) => Promise<boolean>;
   onRetry?: () => void;
 }) {
   const id = useId();
+  const api = useKqTutorialApi();
+  const time = useKqPlayerActionTime("storage", "place");
+  const insufficient = time.hours !== null && time.remainingHours !== null && time.remainingHours + 1e-8 < time.hours;
+  const cost = <strong>0 € · {time.hours === null ? time.label : `${Math.round(time.hours * 60)} min de ta journée`}</strong>;
+  const [failedSnapshot, setFailedSnapshot] = useState<KqStorageSnapshot | null>(null);
   const details = useRef<HTMLDetailsElement>(null);
   const confirmationPanel = useRef<HTMLElement>(null);
   const inFlight = useRef(false);
@@ -40,6 +48,14 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const stale = failedSnapshot === snapshot;
+  const message = storageError || (stale ? error || "Actualise le stockage avant de réessayer." : "")
+    || (insufficient ? "Temps de travail insuffisant. Libère du temps ou attends la prochaine journée de jeu."
+      : time.requiresVerification ? "Durée du rangement à vérifier avant de confirmer." : "");
+  const recovery = message ? <>
+    <p className={styles.warning} role="alert">{message}</p>
+    <button type="button" disabled={pending} onClick={() => { api.notify("kq:player-work-updated"); onRetry?.(); }}>Actualiser les disponibilités</button>
+  </> : null;
   const lot = Array.isArray(snapshot.lots) ? snapshot.lots.find(item => item.flowerId === flowerId) : undefined;
   const capacity = lot?.projection?.capacity;
   const allocations = Array.isArray(capacity?.allocations) ? capacity.allocations : null;
@@ -58,7 +74,7 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
   const enough = container && quantity !== null && quantity > 0 && quantity <= container.freeQuantity;
   const alreadyPlaced = Boolean(container && currentCode === container.code && allocations?.[0].storedUnits === units && allocations?.[0].quantity === quantity);
   const locked = disabled || pending;
-  const canPlace = Boolean(inventory && enough && !alreadyPlaced && !locked);
+  const canPlace = Boolean(inventory && enough && !alreadyPlaced && !locked && !message);
   const allocationFingerprint = JSON.stringify(allocations);
   const confirmationCurrent = Boolean(confirmation && container && confirmation.code === container.code && confirmation.units === units && confirmation.quantity === quantity && confirmation.previousAllocation === allocationFingerprint && enough && !alreadyPlaced);
   const currentPlacement = !isKqStorageCapacity(capacity) ? "Rangement à confirmer"
@@ -76,8 +92,12 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
           details.current.open = false;
           details.current.querySelector("summary")?.focus({ preventScroll: true });
         }
-      } else setError("Le rangement n’a pas été confirmé. Vérifie le message du stockage avant de réessayer.");
+      } else {
+        setFailedSnapshot(snapshot);
+        setError("Rangement non confirmé. Actualise les disponibilités avant de réessayer.");
+      }
     } catch (reason) {
+      setFailedSnapshot(snapshot);
       setError(reason instanceof Error ? reason.message : "Le rangement est indisponible. Réessaie après actualisation du stockage.");
     } finally { inFlight.current = false; setPending(false); }
   }
@@ -85,12 +105,13 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
   return <details ref={details} className={styles.placement} data-storage-placement={flowerId} onToggle={event => { if (!event.currentTarget.open && !pending) { setConfirmation(null); setError(""); } }}>
     <summary><PackageCheck size={18} aria-hidden="true" /><span className={styles.summaryCopy}><strong>{allocations?.length ? "Changer de contenant" : "Choisir un contenant"}</strong><small>{currentPlacement}</small></span><ChevronDown size={17} aria-hidden="true" /></summary>
     <div className={styles.editor}>
-      {!lot || !knownUnits || !inventory ? <><p className={styles.notice}>La quantité du lot ou les réservations sont indisponibles. Actualise le stockage avant de choisir un contenant.</p>{onRetry ? <button type="button" disabled={locked} onClick={onRetry}>Actualiser les disponibilités</button> : null}</>
+      {!lot || !knownUnits || !inventory ? <><p className={styles.notice}>La quantité du lot ou les réservations sont indisponibles. Actualise le stockage avant de choisir un contenant.</p>{onRetry ? <button type="button" disabled={pending} onClick={onRetry}>Actualiser les disponibilités</button> : null}</>
         : units === 0 ? <p className={styles.notice}>Ce lot ne contient plus de stock à ranger.</p>
           : !options.length ? <p className={styles.notice}>Aucun contenant installé. Installe les contenants dans ta zone de stockage, puis reviens ranger ce lot.</p>
             : container && quantity !== null ? <>
               <div hidden={Boolean(confirmation)}>
-                <p id={`${id}-scope`} className={styles.scope}><strong>{lot.varietyName} · {grams(units!)}</strong> à ranger · Aucun achat</p>
+                <p id={`${id}-scope`} className={styles.scope}><strong>{lot.varietyName} · {grams(units!)}</strong> à ranger · Aucun achat<br />{cost}</p>
+                {!confirmation && recovery}
                 {suggestJars && <p className={styles.help}>Deux bocaux de 1 L suffisent. Le fût reste disponible pour un lot de 3 kg.</p>}
                 <fieldset className={styles.models} disabled={locked} aria-describedby={`${id}-scope`}>
                   <legend>Modèle pour ce lot</legend>
@@ -116,13 +137,14 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, onPla
               </div>
               {!confirmation ? <button type="button" className={styles.primary} disabled={!canPlace} onClick={() => { setError(""); setConfirmation({ code: container.code, units: units!, quantity, previousAllocation: allocationFingerprint }); requestAnimationFrame(() => { const panel = confirmationPanel.current; panel?.focus({ preventScroll: true }); panel?.scrollIntoView({ block: "nearest", behavior: "instant" }); }); }}>Ranger ce lot</button> : <section ref={confirmationPanel} className={styles.confirmation} aria-labelledby={`${id}-confirm`} tabIndex={-1}>
                 <h4 id={`${id}-confirm`}>Confirmer le rangement</h4>
-                <p><strong>{grams(confirmation.units)}</strong> de {lot.varietyName} seront rangés dans <strong>{confirmation.quantity} × {container.name}</strong>.</p>
-                <p>Aucun débit. Les anciens contenants sont libérés. Le début de l’affinage et les autres lots restent inchangés.</p>
+                <p><strong>{grams(confirmation.units)}</strong> de {lot.varietyName} seront rangés dans <strong>{confirmation.quantity} × {getKqStorageContainer(confirmation.code)?.name ?? confirmation.code}</strong>.</p>
+                <p>{cost} · Aucun achat</p>
+                {recovery}
+                <p>Les anciens contenants sont libérés. Le début de l’affinage et les autres lots restent inchangés.</p>
                 {!confirmationCurrent ? <p className={styles.warning} role="status">Le stock ou les disponibilités ont changé. Reviens au choix du contenant pour vérifier le nouveau rangement.</p> : null}
-                <div className={styles.actions}><button type="button" disabled={locked} onClick={() => { setConfirmation(null); setError(""); requestAnimationFrame(() => details.current?.querySelector<HTMLInputElement>("input:checked")?.focus()); }}>Revenir au choix</button><button type="button" className={styles.primary} disabled={locked || !confirmationCurrent} onClick={() => void confirmPlacement()}>{pending ? "Rangement…" : "Confirmer le rangement"}</button></div>
+                <div className={styles.actions}><button type="button" disabled={pending} onClick={() => { setConfirmation(null); setError(""); requestAnimationFrame(() => details.current?.querySelector<HTMLInputElement>("input:checked")?.focus()); }}>Revenir au choix</button><button type="button" className={styles.primary} disabled={!canPlace || !confirmationCurrent} onClick={() => void confirmPlacement()}>{pending ? "Rangement…" : "Confirmer le rangement"}</button></div>
               </section>}
             </> : null}
-      {error ? <p className={styles.warning} role="alert">{error}</p> : null}
     </div>
   </details>;
 }

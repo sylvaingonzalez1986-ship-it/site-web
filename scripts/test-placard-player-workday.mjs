@@ -260,6 +260,8 @@ END $$;`);
   const fill = await personal(user, "communication", 6);
   check("Exactly twelve shared hours are allowed", await hours(user), 12);
   await rejectUnchanged("Over-cap command rolls back business debit and receipt", user, () => commerce(user, "prepare"), /player_work_exhausted/);
+  await rejectUnchanged("Over-cap placement rolls back the receipt and hours", user,
+    () => scalar("SELECT rpc_kq_storage_capacity_command($1,'place',NULL,'GLASS-1L',NULL,$2,$3)", [user, randomUUID(), randomUUID()]), /player_work_exhausted/);
   await rejectUnchanged("Over-cap personal task rolls back staff receipt and state", user, () => personal(user, "sales", 0.5), /player_work_exhausted/);
   const atCap = await stored(user);
   check("Nested receipt replay succeeds at cap", (await commerce(user, "sell", nestedKey, { nested: true })).receipt.replayed, true);
@@ -408,6 +410,17 @@ END $$;`);
       }
       checks.push(`Full catalogue matches ${skill} level ${level}, with other skills and Culture unchanged`);
     }
+  }
+  // Same profiles as the placement panel. This exercises the real work wrapper,
+  // not the storage engine: this suite substitutes the command behind it.
+  for (const [processing, minutes] of [[0, 30], [400, 24], [8100, 3]]) {
+    const actor = await player(), key = randomUUID(), lot = randomUUID();
+    await setSkills(actor, { processing, sales: 1600 });
+    const place = () => scalar("SELECT rpc_kq_storage_capacity_command($1,'place',NULL,'GLASS-1L',NULL,$3,$2)", [actor, key, lot]);
+    await place();
+    check(`Placement at ${processing} processing XP debits ${minutes} minutes`, (await hours(actor)) * 60, minutes);
+    await place();
+    check(`Placement replay at ${processing} XP is free`, (await hours(actor)) * 60, minutes);
   }
   const legacy = await player();
   await setSkills(legacy, { processing: 100 });

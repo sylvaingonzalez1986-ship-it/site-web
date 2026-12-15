@@ -43,6 +43,18 @@ const motionOnly=process.argv.includes('--motion-only');
 const focusOnly=process.argv.includes('--focus-only');
 const cardsOnly=process.argv.includes('--cards-only');
 const schoolStatus=process.argv.includes('--school-status');
+const schoolStatusCases=[[320,640,409],[390,844,503],[844,390,200],[1440,900,200]];
+const schoolStatusWidth=Number(process.env.SCHOOL_STATUS_WIDTH||0);
+if(schoolStatus&&!schoolStatusWidth){
+ // New browser process per viewport: mixing ranking and tournament reloads in
+ // the same intercepted Chromium page can stall the next simulated request.
+ const {execFileSync}=await import('node:child_process');
+ for(const [width] of schoolStatusCases){
+  execFileSync(process.execPath,process.argv.slice(1),{env:{...process.env,SCHOOL_STATUS_WIDTH:String(width)},stdio:'inherit'});
+ }
+ process.exit(0);
+}
+if(schoolStatus)assert(schoolStatusCases.some(([width])=>width===schoolStatusWidth),'Unknown school-status width');
 const schoolVisual=process.argv.includes('--school-visual');
 const schoolHistory=process.argv.includes('--school-history');
 const schoolBotany=process.argv.includes('--school-botany');
@@ -61,7 +73,7 @@ const socialAudit=socialNetworks?await import('./audit-social-networks.mjs'):nul
 const schoolFixture=schoolReal?await createSchoolFixture():null;
 const schoolPlayerFixtures=new Map([[1,Promise.resolve(schoolFixture)]]);
 let tournamentFixturePromise;
-const reportName=schoolStatus?'school-status-report.json':resumeActivities?'resume-activities-report.json':resumeOnce?'resume-once-report.json':socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
+const reportName=schoolStatus?`school-status-${schoolStatusWidth}-report.json`:resumeActivities?'resume-activities-report.json':resumeOnce?'resume-once-report.json':socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
 const MAP_ASSET='/placard/map/placard-world-quizzshow-v9.webp';
 const BUILDING_IDS=['warehouse','bank','office','market','shop','arena','missions','collection'];
 // Independently inspected landmarks in the 1536 x 1024 v6 painting. These do
@@ -563,13 +575,17 @@ else try {
  }else if(world3d){
    await auditWorld3d({page,visit,click,screenshot,assertNoOverflow,results,origin,warehousePlayer});
  }else if(schoolStatus){
-  await page.evaluateOnNewDocument(()=>{ if(location.protocol==='http:') sessionStorage.clear(); });
-  for(const [w,h,status] of [[320,720,409],[390,844,503],[844,390,200],[1280,900,200]]){
+  for(const [w,h,status] of schoolStatusCases.filter(([w])=>w===schoolStatusWidth)){
    width=w; schoolAnswerResponse=status; schoolAnswer=null;
    await page.setViewport({width:w,height:h,isMobile:w<1000,hasTouch:w<1000,isLandscape:w===844});
    for(const [section,message] of [['ranking','Connexion au classement'],['tournament','Connexion à QuizzShow']]){
     await page.goto(origin+'/arene/placard?scenario=cards&view=school&section='+section,{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(msg=>[...document.querySelectorAll('[data-school] [data-kq-game-loading]')].some(node=>node.textContent.includes(msg)&&node.querySelector('[data-culture-sprout]')),{},message);
+    await page.waitForFunction(msg=>[...document.querySelectorAll('[data-school] [data-kq-game-loading][role="status"]')].some(node=>{
+     const icon=node.querySelector('[data-culture-sprout][aria-hidden="true"]');
+     const art=icon?.querySelector('[data-sprout-ready], [data-sprout-fallback]');
+     return node.textContent.includes(msg)&&!!art&&icon.getBoundingClientRect().width>0
+      &&(!icon.hasAttribute('data-sprout-pose'))&&(!art.getAnimations({subtree:true}).length);
+    }),{},message);
    }
    const question='[data-tournament-question]';
    const answer=await page.waitForSelector(question+' [data-tournament-answer=a]:enabled',{visible:true});
@@ -580,7 +596,14 @@ else try {
    await statusIs(status===409?'Réponse refusée':status===503?'en attente de confirmation':'Réponse enregistrée');
    assert.equal(await page.$eval(question+' [data-tournament-answer=a]',node=>node.getAttribute('aria-pressed')),String(status!==409));
    await assertNoOverflow('Réponse de QuizzShow');
-   results.push({scenario:'school-status',width:w,loaders:2,http:status,truthfulStatus:true});
+   assert.equal(requests.filter(req=>req.path===schoolApi+'/tournament'&&req.method==='POST').length,1);
+   const labels=await page.$$eval('[data-school] nav[aria-label="Les espaces de QuizzShow"] > :is(button,span)',nodes=>nodes.map(node=>{
+    const text=[...node.childNodes].find(child=>child.nodeType===Node.TEXT_NODE&&child.textContent.trim());
+    const range=document.createRange();range.selectNodeContents(text);
+    return {text:text.textContent.trim(),lines:range.getClientRects().length};
+   }));
+   assert(labels.every(label=>label.lines===1),JSON.stringify(labels));
+   results.push({scenario:'school-status',width:w,height:h,loaders:2,reducedMotion:true,http:status,truthfulStatus:true,labels});
    await page.screenshot({path:resolve(output,'school-status-'+w+'.png')});
   }
  }else if(schoolChallenge){

@@ -83,7 +83,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
   const [feedback, setFeedback] = useState("");
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [targetNode, setTargetNode] = useState<HTMLElement | null>(null);
-  const [historyChecked, setHistoryChecked] = useState(false);
+  const [history, setHistory] = useState<"checking" | "ready" | "partial" | "error">(ownerId ? "checking" : "ready");
   const [dialogHost, setDialogHost] = useState<HTMLElement | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLElement | null>(null);
@@ -95,7 +95,9 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
   const guide = getSylvainGuide(state, observations);
   const { current, replay, hint } = guide;
   const active = state.mode === "active";
-  const invite = state.mode === "invited" && destination.view === "hub" && (!ownerId || historyChecked);
+  const invite = state.mode === "invited" && history !== "checking";
+  const hub = destination.view === "hub";
+  const historyIssue = history === "error" || history === "partial";
   const shown = active || invite || state.mode === "paused";
   const started = state.mode !== "invited";
 
@@ -196,7 +198,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
       observationsKey.current = key;
       setObservations(fresh);
     }
-    const next = active && !bookOpen ? apply({ type: "observe", observations: fresh }) : stateRef.current;
+    const next = active && !bookOpen && !replay ? apply({ type: "observe", observations: fresh }) : stateRef.current;
     const recommendation = getSylvainGuide(next, fresh);
     const target = active && recommendation.current && !recommendation.replay && !bookOpen
       ? findTarget(recommendation.current, dialog ?? root) : null;
@@ -214,26 +216,29 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
     onActiveChange(active, started, guide.initialComplete, shown);
   }, [active, started, guide.initialComplete, shown, onActiveChange]);
 
-  const shouldReadHistory = state.mode === "invited" || active;
+  const shouldReadHistory = history === "checking" && (state.mode === "invited" || active || bookOpen);
   useEffect(() => {
     if (!shouldReadHistory || !ownerId) return;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
-    // A past harvest can establish the first launch even from the village.
-    // Each response stands alone when the other register is unavailable.
-    let remaining = 2;
-    for (const register of ["runs", "flowers"]) {
-      void fetch(`/api/arena/placard/${register}`, { cache: "no-store", signal }).then(async response => {
-        if (!response.ok) return;
-        const achieved = getLoicHistoricalAchievements(await response.json());
-        if (!controller.signal.aborted && achieved.length) {
-          if (stateRef.current.mode === "invited") apply({ type: "restore", achieved });
-          else apply({ type: "observe", observations: { ...emptyObservations, achieved } });
-        }
-      }).catch(() => { /* No historical proof: keep the guide optional. */ }).finally(() => {
-        if (--remaining === 0 && !controller.signal.aborted) setHistoryChecked(true);
-      });
-    }
+    // Read both registers before dismissing the invitation. A failure is not
+    // evidence of an empty account; only merge facts from successful reads.
+    const read = async (register: "runs" | "flowers") => {
+      try {
+        const response = await fetch(`/api/arena/placard/${register}`, { cache: "no-store", signal });
+        if (!response.ok) return null;
+        const data = await response.json();
+        if (!data || data.error || !Array.isArray(register === "runs" ? data.activeRuns : data.flowers)) return null;
+        return getLoicHistoricalAchievements(data);
+      } catch {
+        return null;
+      }
+    };
+    void Promise.all([read("runs"), read("flowers")]).then(([runs, flowers]) => {
+      if (controller.signal.aborted) return;
+      apply({ type: "restore", achieved: [...(runs ?? []), ...(flowers ?? [])] });
+      setHistory(runs && flowers ? "ready" : runs || flowers ? "partial" : "error");
+    });
     return () => controller.abort();
   }, [shouldReadHistory, ownerId, apply]);
 
@@ -327,12 +332,16 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
 
   const step = !replay && current?.id === (observations.firstStep === "install" || observations.firstStep === "manual" ? "install" : "prepare")
     ? warehouseFirstStep(observations.firstStep) : null;
-  const title = invite ? SYLVAIN_INVITATION.title : state.mode === "paused" ? "Guide en pause"
+  const inviteTitle = historyIssue ? "Retrouver tes gestes" : hub ? SYLVAIN_INVITATION.title
+    : destination.view === "workshop" ? "Besoin d’aide dans l’Entrepôt ?" : "Besoin d’un guide ?";
+  const inviteBody = historyIssue ? "Historique incomplet. Vérifie tes acquis dans le carnet."
+    : hub ? SYLVAIN_INVITATION.body : "Loïc te guide pour tes premiers gestes. Tu restes ici.";
+  const title = invite ? inviteTitle : state.mode === "paused" ? "Guide en pause"
     : step?.label ?? current?.title ?? (guide.initialComplete ? "Tes premiers gestes sont faits" : "À toi de jouer");
   const stage = current?.kind === "initial" ? initialLessons.indexOf(current) + 1 : 0;
   const precise = current && targetNode && !replay
     ? coachAction(targetNode.dataset.sylvainTarget, current.targets) : undefined;
-  const instruction = current && (precise ?? step?.tip ?? hint ?? current.instruction ?? current.body.split(/(?<=\.)\s/, 1)[0]);
+  const instruction = replay && current ? `Pour mémoire : ${current.body} Rien à refaire.` : current && (precise ?? step?.tip ?? hint ?? current.instruction ?? current.body.split(/(?<=\.)\s/, 1)[0]);
   const hasTarget = !!targetNode;
   const canLocate = Boolean(current && !replay && (hasTarget || !here));
   const status = storageUnavailable ? "Ce navigateur n’a pas pu enregistrer la progression." : guide.recovery ? "" : feedback;
@@ -352,7 +361,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
             {!invite && closeButton}
             {!invite && <span className={styles.speaker}>Loïc{replay ? " · Relecture" : stage ? ` · Étape ${stage} sur ${initialLessons.length}` : ""}</span>}
             <h2 id={titleId}>{title}</h2>
-            {invite ? <p>{SYLVAIN_INVITATION.body}</p> : active && instruction && !dialogHost ? <p className={hint ? styles.hint : undefined}>{instruction}</p> : null}
+            {invite ? <p>{inviteBody}</p> : active && instruction && !dialogHost ? <p className={hint ? styles.hint : undefined}>{instruction}</p> : null}
             {active && !current ? <p>{guide.initialComplete ? "Retrouve la prochaine échéance dans Culture, ou explore le Quartier." : "Retrouve les gestes de ta ferme dans le carnet."}</p> : null}
             <p className={status ? styles.status : styles.srOnly} role="status">
               {!storageUnavailable && status && <Check size={14} aria-hidden="true" />}
@@ -362,9 +371,11 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
         </div>
         <div className={styles.actions}>
           {invite ? <button type="button" className={styles.primary} data-sylvain-control="start" onClick={() => {
+            if (historyIssue) return setBookOpen(true);
+            if (!hub) return toggleMode({ type: "start" });
             apply({ type: "start" });
             onNavigate({ view: "workshop", section: "equipment" });
-          }}><ArrowRight size={16} aria-hidden="true" />{SYLVAIN_INVITATION.destinationLabel}</button> : null}
+          }}><ArrowRight size={16} aria-hidden="true" />{historyIssue ? "Voir le carnet" : hub ? SYLVAIN_INVITATION.destinationLabel : "Activer Loïc"}</button> : null}
           {invite ? <button type="button" data-sylvain-control="off" onClick={() => toggleMode({ type: "off" })}>Jouer librement</button> : null}
           {state.mode === "paused" ? <button type="button" className={styles.primary} data-sylvain-control="resume" onClick={() => toggleMode({ type: "resume" })}>Reprendre</button> : null}
           {canLocate ? <button type="button" className={styles.primary} data-sylvain-control="locate" onClick={locate}><MapPin size={16} aria-hidden="true" />{hasTarget ? "Me montrer" : "Y aller"}</button> : null}
@@ -392,6 +403,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
       </div>, dialogHost,
     )}
     <KqTutorialLibrary open={bookOpen} onClose={() => setBookOpen(false)} mode={state.mode} guide={guide}
+      history={history} onRetry={() => setHistory("checking")} destination={destination} relevant={observations.relevant}
       onAction={action => {
         if (action.type !== "skip") toggleMode(action);
         else if (getSylvainGuide(stateRef.current, observations).current?.id === current?.id) toggleMode({ ...action, observations });

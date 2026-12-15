@@ -71,8 +71,8 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
     {section !== 'home' ? <nav className={styles.tabs} aria-label="Les espaces de QuizzShow">
       {!hasHallReturn ? <button type="button" className={styles.hallReturn} onClick={() => navigate('home')} data-school-home-return><ArrowLeft size={16} aria-hidden/>La salle</button> : null}
       {schoolDestinations.map(({ id, title, icon: Icon }) => id === section
-        ? <span key={id} className={retro.sectionSign} aria-current="page"><Icon size={17} aria-hidden/>{title}</span>
-        : <button type="button" key={id} className={retro.sectionSign} data-school-switch={id} onClick={() => navigate(id)}><Icon size={17} aria-hidden/>{title}</button>)}
+        ? <span key={id} className={retro.sectionSign} data-school-nav-section={id} aria-current="page"><Icon size={17} aria-hidden/>{title}</span>
+        : <button type="button" key={id} className={retro.sectionSign} data-school-switch={id} data-school-nav-section={id} onClick={() => navigate(id)}><Icon size={17} aria-hidden/>{title}</button>)}
     </nav> : null}
     {error ? <div className={styles.error} role="alert"><p>{error}</p><button type="button" disabled={loading} onClick={() => void load()}>Réessayer la connexion</button></div> : null}
     {reconnectHref ? <a className={styles.buttonLink} href={reconnectHref}>Se reconnecter et reprendre</a> : null}

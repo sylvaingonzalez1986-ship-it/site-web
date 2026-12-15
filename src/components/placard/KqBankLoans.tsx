@@ -7,6 +7,7 @@ import { BadgeCheck, ChevronDown, RefreshCw, TrendingDown, TrendingUp } from "lu
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { getKqBankerDialogue, getKqBankTerms, isKqBankSnapshot, parseKqBankEuros, KQ_BANK_INSTALLMENT_COUNT, KQ_BANK_SCENARIOS, KQ_BANK_TIERS, type KqBankSnapshot } from "@/lib/kanab-quest-bank";
 import { KqFinanceRecoveryNotice, useKqFinanceRecovery } from "./KqFinanceRecovery";
+import { getKqBankCadence, type KqBankCadence } from "@/lib/kanab-quest-bank-cadence";
 import { getKqBankLoanSummary } from "@/lib/kanab-quest-bank-summary";
 import { KqAllocationBar, KqBarChart, KqProgressMeter } from "./KqVisuals";
 import { KqBankCreditChart, KqBankRepaymentChart } from "./KqBankVisuals";
@@ -73,9 +74,9 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
   }, [api]);
   const amountCents = parseKqBankEuros(amount) ?? 0;
   const offer = data?.offer;
-  const fast = (offer?.termDays ?? 35) < 35 || Boolean(data?.loan?.clockCutoverAt && Date.parse(data.loan.clockCutoverAt) <= Date.parse(data.serverNow));
-  const monthLabel = fast ? "40 h réelles" : "5 jours réels";
-  const durationLabel = fast ? "11 jours et 16 h réels" : "35 jours réels";
+  const timing = data && getKqBankCadence(data);
+  const [reviewTiming, setReviewTiming] = useState<KqBankCadence | null>(null);
+  const durationLabel = timing?.total ?? "210 jours de jeu";
   const validAmount = !!offer && amountCents >= offer.minCents && amountCents <= offer.maxCents;
   const terms = validAmount && offer ? getKqBankTerms(amountCents, offer.rateBps) : null;
   const installmentMinCents = terms ? Math.min(...terms.installments) : 0;
@@ -83,6 +84,7 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
   function review(value: KqBankDraft) {
     if (inFlight.current || recovery.blocked) return;
     setNotice("");
+    setReviewTiming(timing);
     setDraft(value); setError("");
   }
   function cancelReview() {
@@ -92,6 +94,12 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
   async function confirm() {
     const command = recovery.saved?.command ?? (draft ? { ...draft, requestKey: createClientRequestKey() } : null);
     if (!command || inFlight.current) return;
+    if (!recovery.saved && draft?.action === "borrow" && (!offer || !timing || !reviewTiming ||
+      offer.quoteId !== draft.quoteId || offer.rateBps !== draft.expectedRateBps || timing.total !== reviewTiming.total ||
+      timing.cadence !== reviewTiming.cadence)) {
+      setError("L’offre ou son échéancier a changé. Reviens au dossier pour la vérifier.");
+      return;
+    }
     inFlight.current = true; mutationVersion.current++; setError(""); setNotice("");
     try {
       const value = await recovery.send(command, recovery.saved?.summary ?? `${command.action === "borrow" ? "Emprunt" : "Remboursement"} · ${euros(Number(command.amountCents))}${command.action === "borrow" ? ` · taux ${percent(Number(command.expectedRateBps))}` : ""}`, isKqBankSnapshot);
@@ -150,13 +158,14 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
         <details className={styles.details} data-bank-schedule-details>
           <summary>Échéancier et contrat <ChevronDown size={16} aria-hidden="true" /></summary>
         <p className={styles.fixedTerms}>Taux signé : <strong>{percent(loan.rateBps)} fixe</strong> pour ce contrat. Les intérêts convenus restent dus même si tu soldes maintenant.</p>
-          <KqBankRepaymentChart installments={loan.schedule} serverNow={data.serverNow} />
+          <KqBankRepaymentChart cadence={timing?.cadence} installments={loan.schedule} serverNow={data.serverNow} />
           <KqHelpGrid items={[
             { art: "help-accounts" as const, label: "Capital reçu", value: euros(loan.principalCents) },
             { art: "accounts" as const, label: "Intérêts fixes", value: euros(loan.interestCents) },
+            { art: "accounts" as const, label: "Total convenu", value: euros(loan.totalCents) },
             { art: "help-time" as const, label: "Dernière échéance", value: date(loan.dueAt) },
           ]} />
-          <ol className={styles.schedule}>{loan.schedule.map((item, i) => <li key={item.at}><span><strong>Échéance {i + 1}</strong><time dateTime={item.at}>{date(item.at)}</time></span><span><strong>{euros(item.amountCents)}</strong><small>{euros(item.paidCents)} réglés · {euros(item.amountCents - item.paidCents)} restant</small></span></li>)}</ol>
+          <ol className={styles.schedule}>{loan.schedule.map((item, i) => <li key={item.at}><span><strong>Échéance {i + 1}</strong><time dateTime={item.at}>{date(item.at)}</time>{timing?.mixed && <small>Intervalle : {timing.intervals[i]}</small>}</span><span><strong>{euros(item.amountCents)}</strong><small>{euros(item.paidCents)} réglés · {euros(item.amountCents - item.paidCents)} restant</small></span></li>)}</ol>
         </details>
       </div> : offer ? <div className={styles.offer} data-bank-offer>
         <div className={styles.termsGrid}>
@@ -176,7 +185,7 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
             <div><dt>Intérêts fixes · {percent(offer.rateBps)}</dt><dd>{euros(terms.interestCents)}</dd></div>
             <div><dt>Total à rembourser</dt><dd>{euros(terms.totalCents)}</dd></div>
           </dl>
-          <p className={styles.installments} id="bank-installment-repayment"><strong>{KQ_BANK_INSTALLMENT_COUNT} prélèvements de {installmentMinCents === installmentMaxCents ? euros(installmentMinCents) : euros(installmentMinCents) + " à " + euros(installmentMaxCents)}</strong><span>Tous les {monthLabel}, pendant {durationLabel}. Premier prélèvement {fast ? "40 h" : "5 jours"} après la signature.</span></p>
+          <p className={styles.installments} id="bank-installment-repayment"><strong>{KQ_BANK_INSTALLMENT_COUNT} prélèvements de {installmentMinCents === installmentMaxCents ? euros(installmentMinCents) : euros(installmentMinCents) + " à " + euros(installmentMaxCents)}</strong><span>{timing?.cadence} · {durationLabel}. Premier prélèvement {timing?.first} après la signature.</span></p>
         </> : <p className={styles.error} role="status">Saisis un montant entre {euros(offer.minCents)} et {euros(offer.maxCents)}, avec au maximum deux décimales.</p>}
         <button type="button" className={styles.primary} data-bank-review data-kq-finance-primary disabled={!terms || busy} onClick={() => { if (terms) review({ action: "borrow", quoteId: offer.quoteId, amountCents, expectedRateBps: offer.rateBps }); }}>Examiner le contrat</button>
         </section>
@@ -191,8 +200,8 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
         </details>
         {terms ? <details className={styles.details} data-bank-schedule-details><summary>Répartition et échéancier <ChevronDown size={16} aria-hidden="true" /></summary>
           <KqAllocationBar label="Ce que tu rembourseras" items={[{ label: "Capital reçu", value: amountCents, displayValue: euros(amountCents), tone: "teal" }, { label: "Intérêts fixes", value: terms.interestCents, displayValue: euros(terms.interestCents), tone: "gold" }]} />
-          <KqBankRepaymentChart installments={terms.installments.map(cents => ({ amountCents: cents }))} />
-          <KqHelpNote>Repères « J + » en jours de jeu : 30 jours de jeu = {monthLabel}.</KqHelpNote>
+          <KqBankRepaymentChart cadence={timing?.cadence} installments={terms.installments.map((amountCents, i) => ({ amountCents, at: timing?.dates[i] }))} />
+          <KqHelpNote>Dates indicatives pour une signature le {date(data.serverNow)}. Le calendrier définitif est fixé à la signature.</KqHelpNote>
         </details> : null}
       </div> : <div className={styles.eligibility} data-bank-blocked-reason>
         <p className={styles.priorityLabel}>Aucun prêt disponible pour le moment</p>
@@ -219,7 +228,7 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
         <KqHelpDashboard><KqHelpGrid items={[
           { art: "help-accounts" as const, label: "Prêt en cours", value: "1 maximum", detail: "Monnaie de jeu uniquement." },
           { art: "help-quality" as const, label: "Accès", value: "200 points", detail: "Et 24 h après la première culture terminée." },
-          { art: "help-accounts" as const, label: "Remboursement", value: "7 prélèvements", detail: `Tous les ${monthLabel} (30 jours de jeu).` },
+          { art: "help-accounts" as const, label: "Remboursement", value: "7 prélèvements", detail: timing?.cadence ?? "Tous les 30 jours de jeu." },
           { art: "help-time" as const, label: "Durée totale", value: durationLabel, detail: "210 jours de jeu." },
           { art: "accounts" as const, label: "Intérêts", value: "Coût fixe total", detail: "Pas un taux annuel. Dus même en remboursement anticipé, sans frais supplémentaires." },
           { art: "help-time" as const, label: "Retards", value: "Aucun intérêt ajouté", detail: "Échéances rattrapées automatiquement pendant le jeu, dans la limite de ta trésorerie." },
@@ -230,6 +239,6 @@ export function KqBankLoans({ onOpenCulture }: { onOpenCulture?: () => void } = 
       </details>
       {data.history.length ? <details className={styles.details}><summary>Prêts remboursés <ChevronDown size={16} aria-hidden="true" /></summary><ul>{data.history.map(item => <li key={item.id}>{euros(item.principalCents)} empruntés · {euros(item.totalCents)} remboursés · {item.paidAt ? "soldé le " + date(item.paidAt) : "date de clôture indisponible"}.</li>)}</ul></details> : null}
     </> : null}
-    <KqBankConfirmation draft={draft} cashCents={data?.cashCents ?? null} busy={recovery.busy} retrying={retrying} error={error} onCancel={cancelReview} onConfirm={() => void confirm()} />
+    <KqBankConfirmation timing={reviewTiming} draft={draft} cashCents={data?.cashCents ?? null} busy={recovery.busy} retrying={retrying} error={error} onCancel={cancelReview} onConfirm={() => void confirm()} />
   </section>;
 }

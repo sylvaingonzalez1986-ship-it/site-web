@@ -66,8 +66,8 @@ export function KqSocialDraft({ platform, text, choice, cost, disabled, reason, 
   return <article className={styles.draft} data-social-draft={ignored ? undefined : choice.id} data-social-decision={ignored ? choice.id : undefined} data-draft-platform={platform}>
     {ignored ? <p className={styles.draftText}>Tu laisses ce commentaire sans réponse. Il reste visible ; aucun message n’est publié en ton nom.</p> : <><div className={styles.draftHeader}><Identity author={player} player={player} /><span className={styles.draftBadge}>{action === "reply" ? "Réponse envisagée" : "Brouillon"}</span></div>
     {action === "reply" && replyTo ? <span className={styles.draftReply}>En réponse à {replyTo}</span> : null}<p className={styles.draftText}>{text}</p></>}
-    <div className={styles.decision}><div className={styles.decisionHeading}><span>{intentions[choice.intent]}</span><span className={styles.cost}><Brain size={14} aria-hidden="true" />{cost} pts de mental</span></div><h5>{choice.label}</h5><div className={styles.tradeoff}><p><b>À gagner.</b> {choice.upside}</p><p><b>En contrepartie.</b> {choice.downside}</p></div></div>
-    <div className={styles.publishRow}><span>{reason}</span><button type="button" disabled={disabled} onClick={onPublish} aria-label={`${verb} : ${choice.label}`} data-social-choice={choice.id}>{verb}{ignored ? null : <Send size={15} aria-hidden="true" />}</button></div>{children}
+    <div className={styles.decision}><div className={styles.decisionHeading}><span>{intentions[choice.intent]}</span><span className={styles.cost} data-social-draft-cost><Brain size={14} aria-hidden="true" />{cost} pts de mental</span></div><h5>{choice.label}</h5><div className={styles.tradeoff} data-social-draft-tradeoff><p><b>À gagner.</b> {choice.upside}</p><p><b>En contrepartie.</b> {choice.downside}</p></div></div>
+    <div className={styles.publishRow}><span data-social-draft-reason>{reason}</span><button type="button" disabled={disabled} onClick={onPublish} aria-label={`${verb} : ${choice.label}`} data-social-choice={choice.id}>{verb}{ignored ? null : <Send size={15} aria-hidden="true" />}</button></div>{children}
   </article>;
 }
 

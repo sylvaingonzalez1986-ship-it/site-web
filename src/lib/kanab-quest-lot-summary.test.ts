@@ -192,3 +192,13 @@ describe("quality and historical data", () => {
     expect(getKqLotSummary({ kind: "product", stock }).quality.value).toBeNull();
   });
 });
+
+it("qualifies current conservation after an individual verdict even though the Flower remains available", () => {
+  const lot = storageLot("available");
+  lot.individualJury = { scoreTenths: 82, units: 625, judgedAt: now };
+  const row = getKqHarvestRows([flower()], { ...snapshot, lots: [lot] })[0];
+  const result = getKqLotSummary({ kind: "harvest", row });
+  expect(result.quality).toEqual({ label: "Qualité actuelle", value: 7.2, unit: "/ 10" });
+  expect(result.quantity.grams).toBe(62.5);
+  expect(result.state).not.toMatch(/jury/i);
+});

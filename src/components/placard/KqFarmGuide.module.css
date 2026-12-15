@@ -83,7 +83,7 @@
   align-items: baseline;
   gap: 4px;
   color: #1c6151;
-  font-size: .8125rem;
+  font-size: .875rem;
 }
 
 .status svg {
@@ -222,7 +222,7 @@
   display: inline-block;
   margin-inline-start: .55em;
   color: #344b42;
-  font-size: .8125rem;
+  font-size: .875rem;
   font-weight: 500;
 }
 
@@ -309,7 +309,7 @@
   }
 
   .copy .hint {
-    font-size: .8125rem;
+    font-size: .875rem;
   }
 
   .libraryBody {

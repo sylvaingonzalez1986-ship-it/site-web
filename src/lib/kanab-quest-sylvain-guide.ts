@@ -108,7 +108,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   care: {
     title: "Examiner les signes",
     instruction: "Lis les signes de cette culture avant de décider si tu interviens.",
-    body: "Ouvre Santé et lis les signes. Tu peux examiner de plus près ou comparer les pistes sans acheter ni appliquer un soin. Si un soin est déjà appliqué, attends le bilan avant d’en prévoir un autre.",
+    body: "Dans Soins, lis les signes de Santé de la culture. Tu peux examiner de plus près ou comparer les pistes sans acheter ni appliquer un soin. Si un soin est déjà appliqué, attends le bilan avant d’en prévoir un autre.",
     action: "Repérer les signes", targets: ["care-signs", "care"], destination: CAMPAIGN,
   },
   zones: {
@@ -187,7 +187,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   individualJury: {
     title: "Noter ce lot sans duel",
     body: "Au Stockage, sélectionne Jury individuel une fois le lot rangé, le trim terminé et l’affinage confirmé. Le reçu garde la note du même lot ; il n’utilise pas ta Fleur d’Arène.",
-    action: "Repérer le jury du lot", targets: ["individual-jury", "storage"], destination: HARVESTS,
+    action: "Repérer le jury du lot", targets: ["individual-jury", "storage"], destination: { view: "workshop", section: "storage" },
   },
   duels: {
     title: "Distinguer entraînement et duel classé",
@@ -347,14 +347,20 @@ export function getSylvainGuide(state: SylvainState, observations: SylvainObserv
     ? observations.recovery : null;
   const currentId = state.mode === "active" ? recovery ?? state.selected ?? initial ?? contextual : null;
   const current = lessons.find(entry => entry.lesson.id === currentId)?.lesson ?? null;
-  const replay = !recovery && currentId != null && resolved(state, currentId);
+  // An old run proves the sowing, not that its quote was read. Never ask
+  // for another sowing just to show a quote that is no longer accessible.
+  const replay = !recovery && currentId != null && (resolved(state, currentId)
+    || (launched && currentId === "supplies" && !observations.achieved.includes("supplies")));
+  const completed = INITIAL_LESSONS.filter(id => state.completed.includes(id)).length;
+  const skipped = INITIAL_LESSONS.filter(id => state.skipped.includes(id)).length;
   return {
     current,
     replay,
     recovery: Boolean(recovery),
     hint: current ? observations.hints[current.id] ?? (recovery ? RECOVERY_HINTS[recovery] : null) : null,
     lessons,
-    initialComplete: launched && resolved(state, "next"),
+    completed, skipped, pending: INITIAL_LESSONS.length - completed - skipped,
+    initialComplete: completed === INITIAL_LESSONS.length,
   };
 }
 
@@ -371,13 +377,21 @@ export function updateSylvainGuide(state: SylvainState, action: SylvainAction): 
     case "follow":
       return state.mode === "active" && state.selected ? { ...state, selected: null } : state;
     case "restore": {
-      if (state.mode !== "invited" || !action.achieved.includes("launch")) return state;
-      return { ...state, mode: "off", completed: readLessonIds(action.achieved), skipped: ["next"] };
+      if (!action.achieved.includes("launch")) return state;
+      const added = readLessonIds(action.achieved).filter(id => !state.completed.includes(id));
+      if (!added.length) return state;
+      return {
+        ...state,
+        mode: state.mode === "invited" ? "off" : state.mode,
+        completed: [...state.completed, ...added],
+        skipped: state.skipped.filter(id => !added.includes(id)),
+      };
     }
     case "select": {
-      if (state.mode !== "active" || state.selected === action.id) return state;
+      if (state.mode === "active" && state.selected === action.id) return state;
+      if (state.mode !== "active" && !resolved(state, action.id)) return state;
       const entry = getSylvainGuide(state, action.observations).lessons.find(({ lesson }) => lesson.id === action.id);
-      return !entry || entry.status === "later" ? state : { ...state, selected: action.id };
+      return !entry || entry.status === "later" ? state : { ...state, mode: "active", selected: action.id };
     }
     case "skip": {
       if (state.mode !== "active") return state;

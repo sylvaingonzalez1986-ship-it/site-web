@@ -43,7 +43,10 @@ async function journey(browser, origin, target, viewport, welcome) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   let db;
-  if (localHandoff) {
+  // The current starter kit includes an empty wooden bed: even the default
+  // welcome route must quote and fill it before opening the seed picker.
+  const needsBed = welcome || localHandoff;
+  if (needsBed) {
     db = new PGlite();
     await installLivingBedSqlFixture(db);
     const id = randomUUID();
@@ -60,7 +63,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     });
   }
   // Keep the Vite test modules independent between the fixture's hard reloads.
-  if (localHandoff) await page.setCacheEnabled(false);
+  if (needsBed) await page.setCacheEnabled(false);
   page.setDefaultNavigationTimeout(120000);
   const checkpoints = [];
   const firstDraftGestures = [];
@@ -372,7 +375,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     phase = 'revoir le plan enregistré puis ouvrir directement le choix de variété';
     const installedPrepare = '[data-warehouse-first-installation] [data-warehouse-campaign-action=start]';
     await wait(`[data-warehouse-first-installation] [data-first-installation-cash="${cashAfterInstallation}"]`);
-    assert.match(await page.$eval('[data-warehouse-first-installation]', element => element.textContent), localHandoff ? /Matériel installé/ : /Zone équipée pour semer/);
+    assert.match(await page.$eval('[data-warehouse-first-installation]', element => element.textContent), needsBed ? /Matériel installé.*Remplir mon bac/ : /Zone équipée pour semer/);
     assert.match(await page.$eval('[data-warehouse-first-installation] [data-first-harvest-preparation]', element => element.textContent), /Matériel de récolte installé.*séchage.*stockage/);
     await focused(installedPrepare);
     await capture('confirmation-travaux');
@@ -383,7 +386,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     }
     let cashAfterBed = cashAfterInstallation;
     const plantedZone = installed.production.warehouse.zones[0].id;
-    if (localHandoff) {
+    if (needsBed) {
       phase = 'recharger puis remplir le même bac';
       const openBed = '[data-bed-compose-now]';
       if (!manualHandoff) await wait(openBed);
@@ -565,7 +568,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     await waitForCompletion(page, 'launch');
     const launched = await fixtureState(page);
     assert(launched.production.game.campaign, 'La campagne n’est pas enregistrée dans la partie');
-    if (localHandoff) assert.equal(launched.production.game.campaign.members[0].zoneId, plantedZone);
+    if (needsBed) assert.equal(launched.production.game.campaign.members[0].zoneId, plantedZone);
     const progress = await guideState(page);
     assert.deepEqual(progress.completed.filter(id => initialLessons.slice(0, -1).includes(id)), initialLessons.slice(0, -1));
     await checkpoint('Semis confirmé dans la partie réelle');
@@ -610,7 +613,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     await wait(book);
     await wait(`${book} [data-sylvain-initial-complete]`);
     assert.equal(await page.$eval(`${book} [role=meter]`, meter => `${meter.getAttribute('aria-valuenow')}/${meter.getAttribute('aria-valuemax')}`), '6/6');
-    assert.equal(await page.$$eval(`${book} [data-sylvain-library-additional] [data-sylvain-lesson]`, lessons => lessons.length), 24);
+    assert.equal(await page.$$eval(`${book} [data-sylvain-library-additional] [data-sylvain-lesson]`, lessons => lessons.length), 31);
     await act(`${book} [data-sylvain-lesson=warehouse] summary`, !hasTouch);
     await wait(`${book} [data-sylvain-lesson=warehouse] details[open]`);
     assert.deepEqual(await guideState(page), completed, 'La relecture a changé la progression');
@@ -683,6 +686,7 @@ async function journey(browser, origin, target, viewport, welcome) {
 }
 
 export async function auditLoicJourney({ origin, output, browser, welcomeOnly = false }) {
+  if (process.argv.includes('--loic-carnet')) return auditLoicLibrary(browser, origin, output);
   const target = resolve(output, manualHandoff ? 'placement-manuel' : welcomeOnly ? 'loic-welcome' : 'loic');
   await mkdir(target, { recursive: true });
   const results = [];
@@ -789,5 +793,115 @@ export async function auditLoicZoneChoice({ origin, output, browser }) {
       results.push({ viewport: `${width} × ${height}`, plan: 'complet', paidCents: 91_935, cashCents: 108_065, couldChooseBuddie: true });
     } finally { await context.close(); }
   }
+  assert(results.length > 0);
+  await writeFile(resolve(target, 'rapport.json'), JSON.stringify(results, null, 2));
+}
+
+async function auditLoicLibrary(browser, origin, output) {
+  const target = resolve(output, 'carnet');
+  await mkdir(target, { recursive: true });
+  const results = [];
+  for (const [width, height] of [[390, 844], [320, 640], [844, 390], [1440, 900]]) {
+    if (process.env.KQ_LOIC_WIDTH && width !== Number(process.env.KQ_LOIC_WIDTH)) continue;
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    const mobile = width !== 1440;
+    const viewport = { width, height, deviceScaleFactor: 1, hasTouch: mobile, isMobile: mobile };
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.setViewport(viewport);
+    page.setDefaultTimeout(90000);
+    if (mobile) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    const wait = selector => page.waitForSelector(selector, { visible: true, timeout: 20000 });
+    const act = async selector => {
+      const element = await wait(selector);
+      await element.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      if (mobile) await element.tap();
+      else { await element.focus(); await page.keyboard.press('Enter'); }
+    };
+    const openBook = async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('kq:farm-guide-open')));
+      await wait(book);
+    };
+    const snapshot = name => page.screenshot({path: resolve(target, width + '-' + name + '.png')});
+    const url = origin + '/arene/placard?view=workshop&welcome&empty&persist&poor';
+    try {
+      await page.goto(url);
+      await page.waitForSelector(guide);
+      await page.waitForSelector('[data-sylvain-warehouse-room=culture]');
+      await wait(guide + ' [data-invitation]');
+      await snapshot('arrivee');
+      await act(guide + ' ' + control('start'));
+      await waitForCompletion(page, 'warehouse');
+      assert.equal(new URL(page.url()).searchParams.get('view'), 'workshop');
+      const fresh = await fixtureState(page);
+      await act(guide + ' ' + control('book'));
+      await wait(book);
+      await act(book + ' ' + control('skip'));
+      await page.waitForSelector(book, { hidden: true });
+      const skipped = await guideState(page);
+      assert(skipped.skipped.includes('install'));
+      await act(guide + ' ' + control('book'));
+      await act(book + ' [data-sylvain-lesson=install] summary');
+      await act(book + ' [data-sylvain-select=install]');
+      await wait(guide + ' ' + control('follow'));
+      assert.equal(await page.$(highlight), null);
+      assert.deepEqual((await guideState(page)).skipped, skipped.skipped);
+      await act(guide + ' ' + control('follow'));
+      assert.deepEqual((await fixtureState(page)).production, fresh.production);
+      await page.evaluate(() => localStorage.removeItem('kq:sylvain-guide:v1:loic-local-fixture'));
+      await page.goto(url + '&history-test=partial');
+      await page.waitForFunction(() => document.querySelector('[data-sylvain-guide]')?.dataset.mode === 'off');
+      await openBook();
+      await wait('[data-loic-history=partial]');
+      assert.equal(await page.$eval(book + ' [role=meter]', el => el.getAttribute('aria-valuenow')), '3');
+      assert.equal(await page.$('[data-sylvain-initial-complete]'), null);
+      assert.deepEqual((await guideState(page)).skipped, []);
+      const ids = await page.$$eval(book + ' [data-sylvain-lesson]', els => els.map(el => el.dataset.sylvainLesson));
+      assert.equal(ids.length, 37);
+      assert.equal(new Set(ids).size, 37);
+      await snapshot('apres-carnet');
+      const restored = await fixtureState(page);
+      await act(book + ' [data-sylvain-lesson=launch] summary');
+      await act(book + ' [data-sylvain-select=launch]');
+      await wait(guide + ' ' + control('follow'));
+      assert.equal(await page.$(highlight), null);
+      assert.deepEqual((await fixtureState(page)).production, restored.production);
+      assert.deepEqual((await fixtureState(page)).calls.filter(c => c.method === 'POST'), restored.calls.filter(c => c.method === 'POST'));
+      await page.evaluate(() => localStorage.removeItem('kq:sylvain-guide:v1:loic-local-fixture'));
+      await page.goto(url + '&section=storage&history-test=error');
+      await page.waitForSelector('[data-sylvain-warehouse-room=storage]');
+      await act(guide + ' ' + control('start'));
+      await wait('[data-loic-history=error]');
+      assert.equal(await page.$(book + ' [role=meter]'), null);
+      await page.evaluate(() => { window.loicFixture.historyRepaired = true; });
+      await act(book + ' [data-loic-history=error] button');
+      await wait(book + ' [role=meter]');
+      await act(book + ' [data-loic-here=storage]');
+      const storage = book + ' [data-sylvain-lesson=storage] details[open]';
+      await wait(storage);
+      if (width === 390) {
+        await page.setViewport({ ...viewport, width: 844, height: 390 });
+        await wait(storage);
+        await page.setViewport(viewport);
+        await wait(storage);
+      }
+      assert.equal(await page.$eval(book, el => el.scrollWidth <= el.clientWidth + 1), true);
+      await snapshot('stockage');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector(book, { hidden: true });
+      await act(guide + ' ' + control('off'));
+      assert.equal(new URL(page.url()).searchParams.get('section'), 'storage');
+      assert.equal((await guideState(page)).mode, 'off');
+      assert.deepEqual(errors, []);
+      results.push({ width, height, mobile, steps: skipped.skipped, restored: 3, lessons: ids.length, errors });
+      await writeFile(resolve(target, width + '-verification.json'), JSON.stringify(results.at(-1), null, 2));
+    } catch (error) {
+      console.error(error, errors, await page.evaluate(() => document.body.innerText.slice(0, 450)));
+      await snapshot('error').catch(() => {});
+      throw error;
+    } finally { await context.close(); }
+  }
+  assert(results.length > 0);
   await writeFile(resolve(target, 'rapport.json'), JSON.stringify(results, null, 2));
 }

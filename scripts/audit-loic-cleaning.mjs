@@ -71,6 +71,7 @@ export async function auditLoicCleaning({origin, output, browser}) {
     await press('dialog[open] [data-arena-learning-trigger]');
     await press(book+' '+mode('start'));
     await press(guide+' '+mode('book'));
+    await press(book+' [data-loic-group]:has('+card+') > summary');
     await press(book+' '+card+' summary');
     await press(book+' [data-sylvain-select="cleaning"]');
     await page.waitForSelector(guide+'[data-lesson=cleaning]');

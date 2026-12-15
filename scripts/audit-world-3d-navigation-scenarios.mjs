@@ -24,7 +24,7 @@ export async function auditQuarterMenu({page, visit, setScenario, assertNoOverfl
   const menu = 'dialog[aria-label="Menu de Kanab Quest"][open]';
   const returnLink = 'a[href="/arene"][aria-label="Retour à l’Arène"]';
   const readyCanvas = 'canvas[data-village-ready="true"]';
-  const destinations = ['hub', 'game', 'harvests', 'workshop', 'market', 'social', 'treasury', 'staff', 'school', 'missions', 'shop'];
+  const destinations = ['hub', 'harvests', 'workshop', 'market', 'social', 'treasury', 'staff', 'school', 'missions', 'shop', 'arena'];
   const mobile = () => page.viewport().width === 320;
   const activate = async selector => {
     await page.waitForSelector(selector, {visible: true});
@@ -90,6 +90,88 @@ export async function auditQuarterMenu({page, visit, setScenario, assertNoOverfl
     await assertNoOverflow('Quarter HUD error and retry');
     results.push({scenario: 'quarter-hud-retry', width: 320, errorVisible: true, keyboardRetry: true});
   };
+  if (process.env.QUARTER_HUD_FINITION) {
+    const baseline = process.env.QUARTER_HUD_FINITION === 'avant';
+    const hud = 'nav[aria-label="Commandes du quartier"]';
+    const rank = '[data-kq-rank-trigger]';
+    const rankPanel = 'dialog[open]:has(strong[id])';
+    const expected = ['Menu','Quartier','Objectif','Mon rang et mes gains'];
+    const readHud = () => page.$eval(hud, node => [...node.querySelectorAll(':scope > button')].map(button => {
+      const r=button.getBoundingClientRect();
+      const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return {text:button.innerText.trim().replace(/\s+/g,' '),x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,hit:button===hit||button.contains(hit)};
+    }).filter(b=>b.w>0 && b.h>0));
+    const checks=(buttons,width,height)=> {
+      assert.deepEqual(buttons.map(b=>b.text),expected);
+      assert(buttons.every(b=> b.w>=44 && b.h>=44 && b.x>=0 && b.y>=0 && b.right<=width && b.bottom<=height && b.hit));
+      assert(buttons.every((b,i)=>!i || b.x>=buttons[i-1].right-1));
+    };
+    const afterClose=async()=> {
+      await page.waitForSelector(rankPanel,{hidden:true});
+      await page.waitForFunction(selector=>document.activeElement?.matches(selector),{},rank);
+      assert.equal(new URL(page.url()).searchParams.get('view'),'arena');
+    };
+    const widths = [[320,640],[390,844],[844,390],[1440,900]].filter(([width])=>!process.env.QUARTER_HUD_WIDTH || width===Number(process.env.QUARTER_HUD_WIDTH));
+    for(const [width,height] of widths) {
+      console.log('Finition HUD',width,height);
+      await page.setViewport({width,height,isMobile:width<1000,hasTouch:width<1000,isLandscape:width>height,deviceScaleFactor:1});
+      await visit('starter','villageDay=1&villageMinute=720');
+      await page.waitForSelector(readyCanvas);
+      await page.waitForSelector('[data-village-activity-state="ready"]');
+      const invitation=await page.$('[data-sylvain-control="off"]'); if(invitation) await invitation.click();
+      if(await page.$('[data-beta-welcome][open]')) await page.keyboard.press('Escape');
+      const village=await readHud();
+      await page.screenshot({path:resolve(output,`hud-finition-${width}-village.png`)});
+      await visit('starter','view=arena');
+      await page.waitForSelector('[data-placard-stage="arena"] h1',{visible:true});
+      const activity=await readHud();
+      await page.screenshot({path:resolve(output,`hud-finition-${width}-jury.png`)});
+      await openMenu();
+      const current=await page.$$eval(`${menu} [aria-current="page"]`, nodes=>nodes.map(node=>node.dataset.placardNav));
+      await checkOverflow();
+      await page.screenshot({path:resolve(output,`hud-finition-${width}-jury-menu.png`)});
+      await page.keyboard.press('Escape'); await awaitMenuClose();
+      let closings=[];
+      if(!baseline) {
+        checks(village,width,height); checks(activity,width,height);
+        assert.deepEqual(activity.map(b=>[b.x,b.y]),village.map(b=>[b.x,b.y]),'Controls keep their places');
+        assert.deepEqual(current,['arena']);
+        assert.equal(await page.$$eval(rank, nodes=>nodes.length),1,'No duplicate rank entry');
+        await openMenu();
+        await activate(`${menu} [data-placard-nav="harvests"]`);
+        await page.waitForSelector('[data-placard-stage="harvests"] h1',{visible:true});
+        await openMenu(); await checkActive('harvests');
+        await activate(`${menu} [data-placard-nav="arena"]`);
+        await page.waitForSelector('[data-placard-stage="arena"] h1',{visible:true});
+        await page.reload({waitUntil:'domcontentloaded'});
+        await page.waitForSelector('[data-placard-stage="arena"] h1',{visible:true});
+        await openMenu(); await checkActive('arena'); await page.keyboard.press('Escape'); await awaitMenuClose();
+        for(const how of ['back','escape','button']) {
+          await page.click(`${hud} ${rank}`); await page.waitForSelector(rankPanel,{visible:true});
+          if(how==='back' && width===390){
+            const cdp=await page.createCDPSession();
+            const metrics=(w,h)=>cdp.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,mobile:true,deviceScaleFactor:1,
+              screenOrientation:{type:w>h?'landscapePrimary':'portraitPrimary',angle:w>h?90:0}});
+            await metrics(844,390);
+            await page.waitForFunction(()=>innerWidth===844);
+            assert(await page.$eval(rankPanel,n=>n.open && n.getBoundingClientRect().right<=innerWidth));
+            assert.equal(await page.$eval(hud,n=>n.contains(document.elementFromPoint(n.getBoundingClientRect().left+6,n.getBoundingClientRect().top+6))),false,'The modal blocks the toolbar');
+            await metrics(width,height); await cdp.detach();
+          }
+          if(how==='back') await page.evaluate(()=>history.back());
+          else if(how==='escape') await page.keyboard.press('Escape');
+          else await page.$eval(`${rankPanel} button`,b=>b.click());
+          await afterClose(); closings.push(how);
+        }
+        await page.click(summary);
+        await page.waitForSelector('[data-village-activity-panel] [data-placard-lobby]',{visible:true});
+        assert.equal(new URL(page.url()).searchParams.has('view'),false);
+      }
+      results.push({scenario:'hud-finition',width,height,village,activity,current,closings});
+      console.log('Finition HUD OK',width);
+    }
+    return;
+  }
   if (process.env.QUARTER_HUD_PORTRAIT_ONLY === '1') {
     page.setDefaultTimeout(16000);
     await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
@@ -255,10 +337,10 @@ export async function auditQuarterMenu({page, visit, setScenario, assertNoOverfl
       ['view=hub&room=office', 'staff'],
       ['view=hub&room=market', 'market'],
       ['view=hub&room=missions', 'missions'],
-      ['view=hub&room=arena', 'harvests'],
+      ['view=hub&room=arena', 'arena'],
       ['view=hub&room=shop', 'shop'],
       ['view=collection&section=buddies', 'shop'],
-      ['view=arena', 'harvests'],
+      ['view=arena', 'arena'],
     ]) {
       await page.evaluate(search => {
         history.pushState({}, '', `?${search}`);
@@ -497,9 +579,9 @@ export async function auditWorld3d({page,visit,click,screenshot,assertNoOverflow
     await page.waitForSelector('canvas[data-village-ready="true"]',{timeout:60000});
     await waitView('hub');await rememberCanvas();await sameCanvas();
     await click(menu);await page.waitForSelector(drawer);
-    assert.deepEqual(await page.$$eval(`${drawer} [data-placard-nav]`,nodes=>nodes.map(node=>node.dataset.placardNav).sort()),['hub','game','harvests','workshop','market','social','treasury','staff','school','missions','shop'].sort());
+    assert.deepEqual(await page.$$eval(`${drawer} [data-placard-nav]`,nodes=>nodes.map(node=>node.dataset.placardNav).sort()),['hub','harvests','workshop','market','social','treasury','staff','school','missions','shop','arena'].sort());
     await page.keyboard.press('Escape');await page.waitForSelector(drawer,{hidden:true});
-    for(const destination of ['game','harvests','workshop','market','social','treasury','staff','school','missions','shop','hub'])await nav(destination);
+    for(const destination of ['harvests','workshop','market','social','treasury','staff','school','missions','shop','arena','hub'])await nav(destination);
     await assertNoOverflow('3D village');
     await screenshot(`world-3d-hub-${width}`);
     results.push({scenario:'world-3d-all-navigation',width,destinations:11,persistentCanvas:true,noDuplicateMap:true});

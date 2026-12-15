@@ -11,6 +11,7 @@ import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqHarvestStep, getKqStorageHarvestOverview, isKqHarvestBeforeJury, type KqHarvestMarketSection } from "@/lib/kanab-quest-harvests";
 import { getKqTrimHref, getKqTrimPresentation } from "@/lib/kanab-quest-jury-readiness";
 import { KQ_STORAGE_CONTAINER_ARTWORK } from "@/lib/kanab-quest-storage-artwork";
+import { getOverflowQuote } from "@/lib/kq-overflow-sale";
 import { getKqStorageLotIdentities } from "@/lib/kq-storage-lot-identity";
 import { getKqStoragePlacementAvailability } from "@/lib/kanab-quest-storage-placement";
 import { KqProgressMeter } from "./KqVisuals";
@@ -165,7 +166,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
                 </button>)}
               </div>}
             <KqLotSummary source={{ kind: "storage", lot }} level={4} selected={selected} lotReference={lotReference} artwork={artwork ? <Image src={artwork.src} alt="" width={64} height={64} sizes="48px" /> : <Package size={30} />}
-              primaryAction={storage && onPlace && canChooseContainer ? <KqStoragePlacement snapshot={storage} flowerId={lot.flowerId} disabled={actionsDisabled} onPlace={onPlace} onRetry={onRetry} /> : null}>
+              primaryAction={storage && onPlace && canChooseContainer ? <KqStoragePlacement storageError={error} snapshot={storage} flowerId={lot.flowerId} disabled={actionsDisabled} onPlace={onPlace} onRetry={onRetry} /> : null}>
             {lot.dryingTransfer && <p data-kq-storage-transfer-history>Transféré du Séchoir le {dateLabel(lot.dryingTransfer.transferredAt)} · {mass(lot.dryingTransfer.units / 10)}</p>}
             {known(projection.qualityLoss) && known(projection.terpeneRetentionPercent) && projection.terpeneRetentionPercent <= 100 && <details data-storage-lot-aging>
               <summary>Conservation du lot</summary>
@@ -175,7 +176,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
             </details>}
             {lot.individualJury&&<div data-individual-jury-receipt={lot.flowerId}>
               <strong>Note du jury · {score(lot.individualJury.scoreTenths/10)} / 10</strong>
-              <p>{mass(lot.individualJury.units/10)} évalués · aucun duel.</p>
+              <p>{mass(lot.individualJury.units/10)} évalués · stock et Fleur d’Arène conservés au jury individuel.</p>
             </div>}
             <div className={styles.lotAction}>
               {needsTrim && <>
@@ -204,7 +205,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
             </div>
             <div className={styles.overflowActions}>
               {placement.status === 'insufficient' ? onProtectOverflow ? <button type="button" className={styles.action} data-protect-overflow={lot.flowerId} disabled={actionsDisabled} onClick={() => onProtectOverflow(lot.flowerId)}><Package size={17} aria-hidden="true" />Ajouter des contenants<ArrowRight size={17} aria-hidden="true" /></button> : warehouseHref ? <Link className={styles.action} data-protect-overflow={lot.flowerId} aria-disabled={actionsDisabled || undefined} onClick={event => { if (actionsDisabled) event.preventDefault(); }} href={warehouseHref(lot.flowerId)}><Package size={17} aria-hidden="true" />Ajouter des contenants<ArrowRight size={17} aria-hidden="true" /></Link> : null : null}
-              {!beforeJury && lot.overflowOffer ? <>
+              {!beforeJury && lot.overflowOffer && getOverflowQuote(storage, lot.flowerId) ? <>
               <button type="button" className={styles.action} data-sell-overflow={lot.flowerId} disabled={actionsDisabled} onClick={() => onSellOverflow(lot.flowerId)}>Vendre le surplus · {mass(lot.overflowOffer.units / 10)} <ArrowRight size={17} aria-hidden="true" /></button>
               <small>{formatKqCash(lot.overflowOffer.payoutCents)} TTC · environ {formatKqCash(lot.overflowOffer.netPayoutCents)} nets après TVA et charges. Montant recalculé à la vente, selon le quota grossiste.</small>
             </> : !beforeJury ? <small>Aucune offre de reprise disponible pour le moment.</small> : null}</div>

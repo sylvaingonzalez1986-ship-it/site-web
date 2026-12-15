@@ -24,6 +24,7 @@ const destinations = {
   staff: { label: "Personnel", short: "Personnel", building: "office" },
   social: { label: "Réseaux", short: "Réseaux", building: "market" },
   missions: { label: "Missions", short: "Missions", building: "missions" },
+  arena: { label: "Jury & duels", short: "Jury & duels", building: "arena" },
   school: { label: "QuizzShow", short: "QuizzShow", building: "school" },
   shop: { label: "Maison des cartes", short: "Cartes", building: "shop" },
 } as const;
@@ -31,14 +32,14 @@ type DestinationKey = keyof typeof destinations;
 const destinationArt: Partial<Record<DestinationKey, KqPrintedArtKind>> = {
   hub: "quarter", harvests: "harvest", workshop: "warehouse", market: "commerce",
   treasury: "accounts", staff: "staff", social: "social", missions: "missions",
-  school: "school", shop: "card-shop",
+  school: "school", shop: "card-shop", arena: "arena",
 };
 export type PlacardNavKey = DestinationKey | "collection";
 
 const activityGroups = [
   { label: "Produire et vendre", keys: ["game", "harvests", "workshop", "market"] },
   { label: "Gérer ma partie", keys: ["treasury", "staff", "social", "missions"] },
-  { label: "Apprendre et jouer", keys: ["school", "shop"] },
+  { label: "Apprendre et jouer", keys: ["school", "shop", "arena"] },
 ] as const;
 const mobileKeys = ["hub", "game", "harvests", "market"] as const;
 const arenaHref = "/arene";
@@ -117,7 +118,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
     const item = destinations[key];
     const art = destinationArt[key];
     const reason = unavailable?.[key];
-    const current = currentKey === key && !(key === "workshop" && ((onOpenWorkshop && atelierActive) || locationLabel === "Le Séchoir" || locationLabel === "Le Stockage"));
+    const current = currentKey === key && !(key === "workshop" && ((onOpenWorkshop && atelierActive) || (onOpenPostHarvest && (locationLabel === "Le Séchoir" || locationLabel === "Le Stockage"))));
     return <button type="button" key={key} className={styles.navDestination} data-placard-nav={key}
       aria-current={current ? "page" : undefined} disabled={!!reason} title={reason}
       aria-label={reason ? `${item.label} · ${reason}` : undefined} data-placard-unavailable={reason ? true : undefined}
@@ -135,7 +136,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       {destination("hub")}
       {activityGroups.map(group => <div className={styles.navGroup} role="group" aria-label={group.label} key={group.label}>
         <p className={styles.navGroupLabel}>{group.label}</p>
-        {group.keys.filter(key => !unifiedWarehouse || key !== "game").map(key => destination(key))}
+        {group.keys.filter(key => (key !== "arena" || !localNavigation) && (!unifiedWarehouse || key !== "game")).map(key => destination(key))}
         {group.keys.some(key => key === "workshop") && onOpenWorkshop ? <button type="button" className={styles.navDestination} data-placard-nav-workshop
           aria-current={atelierActive ? "page" : undefined}
           onClick={() => { if (open) history.navigate(onOpenWorkshop); else onOpenWorkshop(); }}>

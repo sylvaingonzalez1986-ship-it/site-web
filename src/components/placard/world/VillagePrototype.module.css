@@ -2,7 +2,7 @@
 :global(#main-content):has(.root) { z-index: 80; }
 .header { position: absolute; top: var(--hud-top); left: var(--hud-left); z-index: 7; display: flex; align-items: flex-start; gap: 10px; pointer-events: none; }
 .headerActions { display: flex; align-items: stretch; gap: 4px; max-width: 100%; }
-.headerActions > button[aria-controls] { width: 92px; }
+.headerActions > button[aria-controls]:not([data-kq-rank-trigger]) { width: 92px; }
 .contextCommand {
   --kq-menu-art-size: 28px;
   --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
@@ -120,7 +120,7 @@
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 @media (max-width: 760px), (pointer: coarse) and (max-height: 540px) {
   .root { --hud-top: max(8px, env(safe-area-inset-top)); --hud-left: max(8px, env(safe-area-inset-left)); --hud-right: max(8px, env(safe-area-inset-right)); }
-  .headerActions > button[aria-controls] { width: 80px; }
+  .headerActions > button[aria-controls]:not([data-kq-rank-trigger]) { width: 80px; }
   .headerActions > :is(button, a) { --game-control-edge: 9px; gap: 4px; padding-inline: 6px; font-size: 14px; }
   .headerActions > :is(button, a) > [aria-hidden="true"] { --kq-menu-art-size: 24px; }
   .cameraControls { top: var(--hud-top); transform: none; }
@@ -171,7 +171,7 @@
 @media (max-width: 420px) {
   .headerActions { gap: 2px; }
   .headerActions > :is(button, a) { padding-inline: 5px; }
-  .headerActions > button[aria-controls] { width: 76px; }
+  .headerActions > button[aria-controls]:not([data-kq-rank-trigger]) { width: 76px; }
   .root[data-activity-open] .header { max-width: calc(100% - var(--hud-left) - var(--hud-right)); }
   .settingsText { display: none; }
   .walletRow:has(.cash) { gap: 8px; }
@@ -181,10 +181,10 @@
 @media (max-width: 360px) {
   /* Keep the same four controls beside the camera rail on narrow phones. */
   .headerActions > :is(button, a) { min-width: 44px; padding-inline: 4px; }
-  .headerActions > button[aria-controls] { flex: 0 0 62px; }
+  .headerActions > button[aria-controls]:not([data-kq-rank-trigger]) { flex: 0 0 62px; }
   .headerActions > .contextCommand { flex: 0 0 51px; }
 
-  .headerActions > button[aria-haspopup="dialog"]:not([aria-controls]) { font-size: 12px; line-height: 1.08; }
+  .headerActions > button[data-kq-rank-trigger] { font-size: 12px; line-height: 1.08; }
 }
 @media (max-width: 900px), (min-width: 1000px) and (max-width: 1100px) {
   .gameSummary:has(.calendar) { flex-direction: column; align-items: stretch; max-width: 100%; padding: 6px 10px 4px; }
@@ -203,7 +203,7 @@
 }
 
 @media (max-width: 620px) {
-  .headerActions > :is(button[aria-controls], .contextCommand) {
+  .headerActions > :is(button[aria-controls]:not([data-kq-rank-trigger]), .contextCommand) {
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -211,8 +211,8 @@
     font-size: 12px;
     line-height: 1.05;
   }
-  .headerActions > :is(button[aria-controls], .contextCommand) > [aria-hidden="true"] { --kq-menu-art-size: 22px; }
-  .headerActions > :is(button[aria-controls], .contextCommand) > span:not([aria-hidden], [hidden]) {
+  .headerActions > :is(button[aria-controls]:not([data-kq-rank-trigger]), .contextCommand) > [aria-hidden="true"] { --kq-menu-art-size: 22px; }
+  .headerActions > :is(button[aria-controls]:not([data-kq-rank-trigger]), .contextCommand) > span:not([aria-hidden], [hidden]) {
     text-align: center;
     white-space: nowrap;
   }
@@ -228,8 +228,8 @@
 }
 
 @media (max-width: 360px) {
-  .headerActions > :is(button[aria-controls], .contextCommand) { font-size: 11.5px; }
-  .headerActions > :is(button[aria-controls], .contextCommand) > [aria-hidden="true"] { --kq-menu-art-size: 19px; }
+  .headerActions > :is(button[aria-controls]:not([data-kq-rank-trigger]), .contextCommand) { font-size: 11.5px; }
+  .headerActions > :is(button[aria-controls]:not([data-kq-rank-trigger]), .contextCommand) > [aria-hidden="true"] { --kq-menu-art-size: 19px; }
 }
 @media (hover: hover) {
   .root :is(.control, .iconControl, .label, .activity):not(:disabled, :active, [aria-pressed="false"], [aria-expanded="true"]):hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
@@ -304,7 +304,7 @@
 }
 @media (max-width:760px), (max-width:1000px) and (max-height:540px), (pointer:coarse) and (max-height:540px) {
   .root[data-village-building-open] .gameSummary,
-  .root[data-village-building-open] .headerActions .contextCommand { display:none; }
+  .root[data-village-building-open]:not([data-village-stable-hud]) .headerActions .contextCommand { display:none; }
   .root[data-village-building-open] .buildingBubble:not([data-fallback]) {
     max-height: min(74%, calc(100% - var(--hud-top) - 74px - env(safe-area-inset-bottom))) !important;
   }
@@ -330,3 +330,18 @@
 }
 .root:not([data-activity-open]):has(> .stage[data-village-unavailable]) .headerActions { flex-wrap: wrap; }
 .root:not([data-activity-open]) .stage[data-village-unavailable] .notice { margin: 0 0 10px; }
+
+/* Keep the same grid when the camera rail is hidden by an activity. */
+.root[data-village-stable-hud] .headerActions > button[data-kq-rank-trigger] {
+  min-height:46px; min-width:44px; max-width:9rem; white-space:normal;
+}
+@media (max-width:620px) {
+  .root[data-village-stable-hud][data-activity-open] .header {
+    max-width:calc(100% - var(--hud-left) - var(--hud-right) - var(--camera-rail) - 4px);
+  }
+  .root[data-village-stable-hud] .headerActions > button[data-kq-rank-trigger] { width:5.25rem; }
+}
+@media (max-width:360px) {
+  .root[data-village-stable-hud] .headerActions { display:grid; grid-template-columns:59px 48px 48px minmax(0,1fr); width: min(232px, 100%); }
+  .root[data-village-stable-hud] .headerActions > :is(button, a) { width:auto; min-width:44px; margin:0; }
+}

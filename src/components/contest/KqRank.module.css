@@ -3,7 +3,8 @@
   margin:auto; padding: 0 clamp(10px,2vw,20px) 12px;
   width:min(42rem,96vw); max-width:96vw; max-height:94dvh;
   overflow:auto; overscroll-behavior:contain;
-  color:#183829; background:#fff4d8; border:3px solid #163b32; border-radius:14px;
+  color:var(--kq-ink,#183829); background:var(--kq-paper,#fff4d8); border:3px solid transparent; border-radius:0;
+  border-image:var(--game-panel-paper,url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice,48) fill / 16px / 0 stretch;
   box-shadow:inset 0 0 0 3px #d5bd85, 0 8px 26px #0e222f66;
   font: 1rem/1.35 system-ui,sans-serif;
 }
@@ -14,12 +15,14 @@
 .bar {position:sticky; top:0; z-index:1; padding-block:6px; background:#fff4d8; border-bottom:3px double #183829}
 .action {
   display:inline-flex; align-items:center; justify-content:center;
-  border:2px solid #163b32; padding:5px 12px; min-height:44px;
-  color:#11382e; background:#f9c453; box-shadow:inset 0 0 0 2px #ffe4a0,0 2px #163b32;
-  border-radius:10px 5px; font:inherit; font-weight:800; line-height:1.16;
+  border:2px solid transparent; padding:5px 12px; min-height:44px;
+  color:var(--kq-ink,#11382e); background:transparent; box-shadow:none;
+  border-image:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")) var(--game-control-slice,40) fill / 10px / 0 stretch;
+  border-radius:0; font:inherit; font-weight:800; line-height:1.16;
   cursor:pointer; touch-action:manipulation;
 }
-.action:active {transform:translateY(2px);box-shadow:none}
+.bar .action { border-image-source:var(--game-control-paper,url("/placard/ui/control-paper-v2.webp")); }
+@media (prefers-reduced-motion:no-preference) { .action:active {transform:translateY(2px)} }
 .action:focus-visible,.sheet summary:focus-visible {outline:3px solid #0b7269;outline-offset:2px}
 .sheet {box-sizing:border-box; min-width:0; max-width:100%; overflow-wrap:anywhere; background:#fff4d8; color:#183829; padding:.65rem; font-size:1rem; text-align:left; line-height:1.35}
 .modal .sheet {padding-inline:0}

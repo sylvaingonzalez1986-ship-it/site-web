@@ -15,11 +15,22 @@ export function KqLotSummary({ source, level = 3, artwork, selected = false, com
   const lot = getKqLotSummary(source);
   const varietyCode = source.kind === "product" ? source.stock.varietyCode : source.kind === "raw" ? source.lot.varietyCode : undefined;
   const Heading = level === 4 ? "h4" : "h3";
+  const ordinary = source.kind === "harvest" && (!source.row.drying || !!source.row.lot);
+  const zone = source.kind === "harvest" && source.row.lot?.origin?.zoneName;
+  const facts = <dl className={styles.facts} data-harvest-facts>
+        <div><dt>{lot.quantity.label}</dt><dd>{lot.quantity.grams === null ? "À confirmer" : <>{number(lot.quantity.grams)} g{lot.quantity.equivalent ? <small>équivalent fleurs</small> : null}</>}</dd></div>
+        <div data-lot-quality><dt>{lot.quality.label}</dt><dd>{lot.quality.value === null ? "À confirmer" : <>{number(lot.quality.value)} <span>{lot.quality.unit}</span></>}</dd></div>
+      </dl>;
   if (journey) return <div className={styles.journeySheet} data-lot-summary={lot.flowerId}>
+    <div>
     <header className={styles.journeyHeader}>
       {artwork ? <div className={styles.journeyArt} aria-hidden="true">{artwork}</div> : null}
-      <div><Heading>{lot.name}</Heading><p className={styles.reference}>Lot {lot.flowerId.slice(0, 8)}{selected ? " · sélectionné" : ""}</p></div>
+      <div><Heading>{lot.name}</Heading><p className={styles.reference}>{ordinary ? <>
+        {zone && <>{zone} · </>}{lot.harvestedAt ? <time dateTime={lot.harvestedAt}>{dateLabel(lot.harvestedAt)}</time> : "Date à confirmer"}
+      </> : <>Lot {lot.flowerId.slice(0, 8)}</>}{selected ? " · sélectionné" : ""}</p></div>
     </header>
+    {ordinary && facts}
+    </div>
     <div className={styles.journeyStatus}>
       <strong className={styles.journeyState} data-lot-state data-curing-status>{journey.state ?? lot.state}</strong>
       {journey.notice}
@@ -27,11 +38,8 @@ export function KqLotSummary({ source, level = 3, artwork, selected = false, com
     {journey.primary ? <div className={styles.journeyPrimary}>{journey.primary}</div> : null}
     <details className={styles.journeyDetails} data-harvest-lot-details>
       <summary>Détails du lot{journey.alternatives ? " et autres actions" : ""}</summary>
-      {lot.harvestedAt && <p>Récolté le <time dateTime={lot.harvestedAt}>{dateLabel(lot.harvestedAt)}</time></p>}
-      <dl className={styles.facts} data-harvest-facts>
-        <div><dt>{lot.quantity.label}</dt><dd>{lot.quantity.grams === null ? "À confirmer" : <>{number(lot.quantity.grams)} g{lot.quantity.equivalent ? <small>équivalent fleurs</small> : null}</>}</dd></div>
-        <div data-lot-quality><dt>{lot.quality.label}</dt><dd>{lot.quality.value === null ? "À confirmer" : <>{number(lot.quality.value)} <span>{lot.quality.unit}</span></>}</dd></div>
-      </dl>
+      {ordinary ? <p>Référence du lot : {lot.flowerId.slice(0, 8)}</p> : lot.harvestedAt && <p>Récolté le <time dateTime={lot.harvestedAt}>{dateLabel(lot.harvestedAt)}</time></p>}
+      {!ordinary && facts}
       {lot.progress !== null ? <div className={styles.progress} data-curing-progress><KqProgressMeter label="Affinage" value={lot.progress} max={100} valueLabel={`${Math.floor(lot.progress)} %`} /></div> : null}
       {lot.quantity.equivalent ? <p className={styles.scope}>Hors paquets déjà emballés dans Commerce.</p> : null}
       {journey.alternatives}
@@ -55,10 +63,7 @@ export function KqLotSummary({ source, level = 3, artwork, selected = false, com
     <div className={styles.state} data-lot-state data-curing-status>{lot.state}</div>
     {lead}
     {primaryAction}
-    <dl className={styles.facts} data-harvest-facts>
-      <div><dt>{lot.quantity.label}</dt><dd>{lot.quantity.grams === null ? "À confirmer" : <>{number(lot.quantity.grams)} g{lot.quantity.equivalent ? <small>équivalent fleurs</small> : null}</>}</dd></div>
-      <div data-lot-quality><dt>{lot.quality.label}</dt><dd>{lot.quality.value === null ? "À confirmer" : <>{number(lot.quality.value)} <span>{lot.quality.unit}</span></>}</dd></div>
-    </dl>
+    {facts}
     {lot.quantity.equivalent ? <p className={styles.scope}>Hors paquets déjà emballés dans Commerce.</p> : null}
     {lot.progress !== null ? <div className={styles.progress} data-curing-progress><KqProgressMeter label="Affinage" value={lot.progress} max={100} valueLabel={`${Math.floor(lot.progress)} %`} /></div> : null}
     {lot.readyAt && !lead ? <p className={styles.timing}>{source.kind === "product" && source.stock.processingReadyAt === lot.readyAt ? "Fin de préparation" : "Fin d’affinage"} le <time dateTime={lot.readyAt}>{dateLabel(lot.readyAt)}</time></p> : null}

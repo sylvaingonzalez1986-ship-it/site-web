@@ -498,3 +498,5 @@ button.storageCompactRow:focus-visible { outline: 2px solid #08786b; outline-off
 .maintenance [data-room-life-card] { padding-block: .6rem; font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere; }
 .maintenance [data-room-life-card] p { margin: .35rem 0; font-size: inherit; }
 .maintenance [data-room-life-card] button { font-size: .92rem; white-space: normal; max-width: 100%; min-height: 44px; }
+.dryingClimate .dryingForecast dd small { display: block; font-size: .875rem; line-height: 1.4; }
+.dryingClimate .dryingForecast dt { font-size: .875rem; }

@@ -206,3 +206,11 @@
   .ledgerActions { margin-left: 0; }
   .ledgerActions button { flex: 1 1 130px; }
 }
+
+/* The previous period must remain fully readable even when the refresh control wraps. */
+.page .toolbar > label { flex: 1 1 14rem; min-width: 0; }
+.page .toolbar select { min-width: 0; }
+.page .toolbar > label, .page .dossierPicker, .page .periodNote, .page .error p,
+.page .financeNav > button, .page .error button, .page .refresh { font-size: .875rem; }
+.page .error button, .page .refresh { min-height: 44px; }
+.page .financeNav > button[aria-pressed=true] { text-decoration: underline; text-underline-offset: .15em; }

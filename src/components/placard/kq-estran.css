@@ -167,3 +167,19 @@
   filter:brightness(.86) saturate(1.15);
   transition-duration:0s;
 }
+
+/* A clear secondary cue identifies the current choice even without the colours.
+   Do not restyle quiz answer shapes, switch inputs, counters or chart marks. */
+[data-kq-skin="estran"] #placard-content :is(
+  [data-treasury-bank] nav, [data-treasury-bank] [role="tablist"],
+  [data-staff-overview], [data-staff-team-files], [data-placard-stage="staff"] nav,
+  [data-placard-stage="market"] nav, [data-placard-stage="market"] fieldset,
+  [data-social-networks] nav, [data-school] nav
+) :is(button[aria-pressed="true"], [role="tab"][aria-selected="true"], [aria-current="page"]) {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: .21em;
+}
+[data-kq-skin="estran"] :is([data-social-confirm],[data-management-confirmation]) footer button[aria-busy="true"] {
+  cursor: progress;
+}

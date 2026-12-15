@@ -64,6 +64,11 @@ window.fetch = async (input, init = {}) => {
   const body = init.body ? JSON.parse(init.body) : null;
   api.calls.push({ path, method, body });
   const json = body => Response.json(body);
+  if (method === 'GET' && init.cache === 'no-store' && params.has('history-test') && !api.historyRepaired) {
+    const scenario = params.get('history-test');
+    if (path.endsWith('/runs') && scenario === 'partial') return json({ activeRuns: [{ runId: 'old', state: { phase: 'active' } }] });
+    if (path.endsWith('/flowers') || path.endsWith('/runs')) return Response.json({ error: 'Historique indisponible' }, { status: 503 });
+  }
   if (method === 'POST' && path.endsWith('/runs') && api.rejectNextLaunch) {
     api.rejectNextLaunch = false;
     return Response.json({ error: 'Semis fictif refusé. Relis le devis puis réessaie.' }, { status: 409 });

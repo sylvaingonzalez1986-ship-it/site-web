@@ -11,6 +11,8 @@ import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { startArenaVisiblePolling } from "@/lib/arena-visible-polling";
 import { getKqStorageRefreshDelay, KQ_STORAGE_REFRESH_MS } from "@/lib/kanab-quest-storage-refresh";
+import { getOverflowQuote } from "@/lib/kq-overflow-sale";
+import { useKqOverflowSale } from "./useKqOverflowSale";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { KqCannabinoidReport } from "./KqCannabinoidReport";
 import { KqStorageStatus } from "./KqStorageStatus";
@@ -21,8 +23,7 @@ import styles from "./KqWarehouseStorage.module.css";
 type StorageAction = { action: "buy"; containerCode: string; quantity: number }
   | { action: "select-default"; methodCode: string }
   | { action: "assign"; methodCode: string; flowerId: string }
-  | { action: "place"; containerCode: string; flowerId: string }
-  | { action: "sell-overflow"; flowerId: string };
+  | { action: "place"; containerCode: string; flowerId: string };
 const METHOD_PRESENTATION = {
   "STORAGE-GLASS": { family: "Verre à vis", protection: "Standard", level: 1, detail: "Un bocal réutilisable pour accueillir tes premières récoltes." },
   "STORAGE-GROVE": { family: "Sachet de conservation", protection: "Améliorée", level: 2, detail: "Un format souple et refermable pour préserver tes fleurs." },
@@ -87,12 +88,19 @@ export function KqWarehouseStorage({ onChanged, onBusyChange }: { onChanged?: ()
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Modification du stockage impossible.");
       receipt.current = null; loadFailed.current = false; acceptSnapshot(result);
-      setNotice(body.action === "buy" ? "Contenants ajoutés. La place disponible est attribuée aux lots qui en ont besoin." : body.action === "assign" || body.action === "place" ? "Rangement enregistré. Les pertes passées et les échéances restent inchangées." : body.action === "sell-overflow" ? "Surplus vendu au grossiste. La partie stockée est conservée." : "Préférence enregistrée pour les prochains lots.");
+      setNotice(body.action === "buy" ? "Contenants ajoutés. La place disponible est attribuée aux lots qui en ont besoin." : body.action === "assign" || body.action === "place" ? "Rangement enregistré. Les pertes passées et les échéances restent inchangées." : "Préférence enregistrée pour les prochains lots.");
       api.notify("kq:storage-updated"); api.notify("kq:equipment-updated"); onChanged?.();
       return true;
     } catch (reason) { loadFailed.current = true; setError(reason instanceof Error ? reason.message : "Modification impossible."); return false; }
     finally { lock.current = false; setPending(null); onBusyChange?.(false); polling.current?.reschedule(); }
   };
+  const sale = useKqOverflowSale(snapshot, {
+    lock, disabled: !!error,
+    begin() { invalidateReads(); onBusyChange?.(true); setPending("surplus"); setNotice(""); },
+    end() { setPending(null); onBusyChange?.(false); polling.current?.reschedule(); },
+    accept(data) { loadFailed.current = false; acceptSnapshot(data); setError(""); },
+    onSold: onChanged,
+  });
   const containers = snapshot?.containers ?? KQ_STORAGE_CONTAINERS;
   const nowMs = snapshot ? Date.parse(snapshot.serverNow) : undefined;
   const inventory = getKqStorageInventory(snapshot?.installedContainers ?? snapshot?.ownedContainers ?? {}, (snapshot?.lots ?? []).flatMap(lot => lot.projection.capacity?.allocations ?? []));
@@ -102,9 +110,10 @@ export function KqWarehouseStorage({ onChanged, onBusyChange }: { onChanged?: ()
     .sort((left, right) => Date.parse(left) - Date.parse(right))[0];
   return <section className={styles.section} aria-labelledby="warehouse-storage-title" data-warehouse-storage>
     <header className={styles.heading}><div><h3 id="warehouse-storage-title" ref={heading} tabIndex={-1}>Stockage & affinage</h3><p>À chaque récolte, le bon contenant. Protège tes fleurs et leurs arômes jusqu’à la vente.</p></div><button type="button" onClick={() => void polling.current?.refresh()} disabled={!!pending} aria-label="Actualiser le stockage"><RefreshCw size={18} /></button></header>
+    {sale.dialog}
     <KqStorageInventory snapshot={snapshot} />
-    <div className={styles.timeline} aria-label="Parcours de la récolte"><span><Check size={15} /> Récolte</span><span><PackageCheck size={15} /> Rangement</span><strong><Clock3 size={15} /> Affinage · 6 heures réelles</strong><span>Jury et duel</span><span>Vente</span></div>
-    <p className={styles.help}>L’affinage commence <strong>dès la récolte, avant le jury</strong>. L’échéance est indiquée sur chaque lot. Range tes fleurs par variété pour améliorer leur conservation. Après le verdict, un surplus sans contenant doit être stocké ou vendu dans le délai indiqué ; la reprise automatique au grossiste ne commence pas avant le jury.</p>
+    <div className={styles.timeline} aria-label="Parcours de la récolte"><span><Check size={15} /> Récolte</span><span><PackageCheck size={15} /> Rangement</span><strong><Clock3 size={15} /> Affinage</strong><span>Jury et duel</span><span>Vente</span></div>
+    <p className={styles.help}>L’affinage commence <strong>au Stockage, avant le jury</strong>. L’échéance est indiquée sur chaque lot. Range tes fleurs par variété pour améliorer leur conservation. Après le verdict, un surplus sans contenant doit être stocké ou vendu dans le délai indiqué ; la reprise automatique au grossiste ne commence pas avant le jury.</p>
     {error ? <p className={styles.error} role="alert">{error}<button type="button" onClick={() => void polling.current?.refresh()} disabled={!!pending}>Réessayer</button></p> : null}
     {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
     {firstOverflowDeadline ? <div className={styles.overflowDeadline}><Clock3 size={20} aria-hidden="true" /><div><strong>Première vente automatique : {new Date(firstOverflowDeadline).toLocaleString("fr-FR")}.</strong><a href="#storage-lots-title">Voir les lots et vendre le surplus <ArrowUpRight size={15} aria-hidden="true" /></a></div></div> : null}
@@ -114,12 +123,19 @@ export function KqWarehouseStorage({ onChanged, onBusyChange }: { onChanged?: ()
       <p className={styles.starterNote}>Deux bocaux de 1 L offerts au départ · 100 g de capacité dans le jeu.</p>
     </section></details> : null}
     <section className={styles.lots} aria-labelledby="storage-lots-title"><h4 id="storage-lots-title">Mes fleurs stockées & en affinage {snapshot ? `· ${snapshot.lots.length}` : ""}</h4>
-      {!snapshot ? <KqGameLoading>Chargement des lots…</KqGameLoading> : !snapshot.lots.length ? <p className={styles.empty}>Tes fleurs arrivent ici dès la récolte. Choisis leurs contenants, laisse-les s’affiner, puis présente-les au jury.</p> : snapshot.lots.map(lot => {
+      {!snapshot ? <KqGameLoading>Chargement des lots…</KqGameLoading> : !snapshot.lots.length ? <p className={styles.empty}>Tes fleurs arrivent ici après le Séchoir. Choisis leurs contenants, laisse-les s’affiner, puis présente-les au jury.</p> : snapshot.lots.map(lot => {
         const placement = lot.projection.capacity;
         return <article key={lot.flowerId} className={styles.lot}><header><div><h5>{lot.varietyName}</h5><small>Récolte initiale {lot.harvestGrams.toLocaleString("fr-FR")} g · lot {lot.flowerId.slice(0, 8)}</small></div><span>Expression des terpènes <b>{lot.projection.terpenes.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/99</b></span></header><KqStorageStatus storage={lot.projection} flowerStatus={lot.flowerStatus} nowMs={nowMs} />
           {placement ? <><p><strong>{grams(placement.protectedUnits)} stockés</strong> sur {grams(placement.totalUnits)} restants.</p><ul className={styles.allocations}>{placement.allocations.map(allocation => <li key={allocation.containerCode}><span>{allocation.quantity} × {containers.find(container => container.code === allocation.containerCode)?.name ?? allocation.containerCode}</span><strong>{grams(allocation.storedUnits)}</strong></li>)}</ul>
-            {placement.overflowUnits > 0 ? <div className={styles.overflow} data-storage-overflow><strong>{grams(placement.overflowUnits)} sans contenant</strong><p>Achète des contenants avant l’échéance pour conserver ce surplus, ou vends-le maintenant au tarif grossiste. Le reste du lot demeure stocké.</p>{lot.overflowOffer ? <p>{formatKqCash(lot.overflowOffer.payoutCents)} TTC · environ <strong>{formatKqCash(lot.overflowOffer.netPayoutCents)} versés</strong> après TVA et charges échues. Le net est recalculé à la vente.</p> : null}<button type="button" disabled={!!pending} onClick={() => void act({ action: "sell-overflow", flowerId: lot.flowerId })}>{pending === lot.flowerId ? "Enregistrement…" : `Vendre les ${grams(placement.overflowUnits)} de surplus`}</button></div> : null}</> : null}
-          <KqStoragePlacement snapshot={snapshot} flowerId={lot.flowerId} disabled={!!pending || !!error} onPlace={(flowerId, containerCode) => act({ action: "place", flowerId, containerCode })} /><KqCannabinoidReport report={lot.projection.cannabinoidReport} /></article>;
+            {placement.overflowUnits > 0 && <div className={styles.overflow} data-storage-overflow>
+              <strong>{grams(placement.overflowUnits)} sans contenant</strong>
+              <p>Range ce surplus pour le protéger. Le reste du lot demeure stocké.</p>
+              {lot.overflowOffer && getOverflowQuote(snapshot, lot.flowerId) ? <>
+                <p>{formatKqCash(lot.overflowOffer.payoutCents)} TTC · environ <strong>{formatKqCash(lot.overflowOffer.netPayoutCents)} versés</strong> après TVA et charges échues. Le net est recalculé à la vente.</p>
+                <button type="button" disabled={!!pending || !!error} onClick={() => sale.review(lot.flowerId)}>Vendre les {grams(lot.overflowOffer.units)} de surplus</button>
+              </> : <p>Aucune offre de reprise disponible pour le moment.</p>}
+            </div>}</> : null}
+          <KqStoragePlacement storageError={error} onRetry={() => void polling.current?.refresh()} snapshot={snapshot} flowerId={lot.flowerId} disabled={!!pending || !!error} onPlace={(flowerId, containerCode) => act({ action: "place", flowerId, containerCode })} /><KqCannabinoidReport report={lot.projection.cannabinoidReport} /></article>;
       })}
     </section>
     <details className={styles.purchasePanel} data-storage-shop>

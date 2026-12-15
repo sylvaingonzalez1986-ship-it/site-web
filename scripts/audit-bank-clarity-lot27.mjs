@@ -25,6 +25,11 @@ const quoteId='11111111-1111-4111-8111-111111111111',loanId='22222222-2222-4222-
 const now='2026-10-30T12:00:00.000Z';
 const loan=(acceptedAt='2026-10-26T10:00:00.000Z')=>{const terms=getKqBankTerms(100000,700),schedule=terms.installments.map((amountCents,index)=>({at:new Date(Date.parse(acceptedAt)+(index+1)*KQ_BANK_INSTALLMENT_MS).toISOString(),amountCents,paidCents:0}));schedule[0].paidCents=5000;return{id:loanId,principalCents:100000,interestCents:terms.interestCents,totalCents:terms.totalCents,paidCents:5000,remainingCents:terms.totalCents-5000,rateBps:700,acceptedAt,dueAt:schedule.at(-1).at,paidAt:null,overdueCents:0,schedule};};
 let snapshot={version:1,serverNow:now,cashCents:200000,reputation:750,eligibleAt:'2026-10-20T12:00:00.000Z',market:{id:quoteId,scenario:'inflation',rateBps:950,changeBps:75,startsAt:'2026-10-30T00:00:00.000Z',expiresAt:'2026-10-31T00:00:00.000Z'},offer:{quoteId,minCents:10000,maxCents:3750000,rateBps:900,termDays:KQ_BANK_TERM_DAYS,expiresAt:'2026-10-31T00:00:00.000Z'},blockedReason:null,loan:null,history:[],autoPaidCents:0,replayed:false};
+const fast=scenario==='fast', mixed=scenario==='mixed';
+const clockCutoverAt=fast?now:mixed?'2026-11-05T12:00:00.000Z':undefined;
+if(fast) snapshot.offer.termDays/=3;
+if(mixed) snapshot.offer.clockCutoverAt=clockCutoverAt;
+const deadline=n=>new Date(Date.parse(now)+(fast?40*n:mixed&&n>=2?96+40*n:120*n)*3600000).toISOString();
 if(['active','overdue','poor','repay-failure','repay-lost-response'].includes(scenario)){snapshot.loan=loan();snapshot.offer=null;snapshot.blockedReason='active';}
 if(scenario==='overdue'){snapshot.loan=loan('2026-10-20T10:00:00.000Z');snapshot.loan.schedule[0].paidCents=snapshot.loan.schedule[0].amountCents;snapshot.loan.schedule[1].paidCents=5000;snapshot.loan.paidCents=snapshot.loan.schedule[0].paidCents+5000;snapshot.loan.remainingCents=snapshot.loan.totalCents-snapshot.loan.paidCents;snapshot.loan.overdueCents=snapshot.loan.schedule[1].amountCents-5000;snapshot.blockedReason='arrears';}
 if(scenario==='poor')snapshot.cashCents=50000;
@@ -42,7 +47,7 @@ const request=async(input,init={})=>{const path=new URL(String(input),location.o
  if(scenario==='stale'&&window.__calls.filter(call=>call.method==='POST').length===1)return Response.json({error:'Cette offre a expiré. Actualise ton dossier avant de signer.'},{status:409});
  if(scenario==='repay-failure')return Response.json({error:'Le remboursement est momentanément indisponible. Réessaie.'},{status:503});
  if(receipts.has(body.requestKey))return Response.json({...receipts.get(body.requestKey),replayed:true});
- if(body.action==='borrow'){const terms=getKqBankTerms(body.amountCents,body.expectedRateBps),acceptedAt=now;snapshot={...snapshot,cashCents:snapshot.cashCents+body.amountCents,offer:null,blockedReason:'active',loan:{id:loanId,principalCents:body.amountCents,interestCents:terms.interestCents,totalCents:terms.totalCents,paidCents:0,remainingCents:terms.totalCents,rateBps:body.expectedRateBps,acceptedAt,dueAt:new Date(Date.parse(now)+7*KQ_BANK_INSTALLMENT_MS).toISOString(),paidAt:null,overdueCents:0,schedule:terms.installments.map((amountCents,index)=>({at:new Date(Date.parse(now)+(index+1)*KQ_BANK_INSTALLMENT_MS).toISOString(),amountCents,paidCents:0}))}};}
+ if(body.action==='borrow'){const terms=getKqBankTerms(body.amountCents,body.expectedRateBps),acceptedAt=now;snapshot={...snapshot,cashCents:snapshot.cashCents+body.amountCents,offer:null,blockedReason:'active',loan:{id:loanId,principalCents:body.amountCents,interestCents:terms.interestCents,totalCents:terms.totalCents,paidCents:0,remainingCents:terms.totalCents,rateBps:body.expectedRateBps,acceptedAt,clockCutoverAt,dueAt:deadline(7),paidAt:null,overdueCents:0,schedule:terms.installments.map((amountCents,index)=>({at:deadline(index+1),amountCents,paidCents:0}))}};}
  else{const previous=snapshot.loan;if(!previous||previous.id!==body.loanId||body.amountCents!==previous.remainingCents)throw new Error('Wrong repayment');snapshot={...snapshot,cashCents:snapshot.cashCents-body.amountCents,blockedReason:null,offer:window.__initial.offer??{quoteId,minCents:10000,maxCents:3750000,rateBps:900,termDays:KQ_BANK_TERM_DAYS,expiresAt:'2026-10-31T00:00:00.000Z'},loan:null,history:[{...previous,paidCents:previous.totalCents,remainingCents:0,overdueCents:0,paidAt:now,schedule:previous.schedule.map(item=>({...item,paidCents:item.amountCents}))}]};}
  if(!isKqBankSnapshot(snapshot))throw new Error('Invalid local result');window.__snapshot=snapshot;receipts.set(body.requestKey,structuredClone(snapshot));
  if(['lost-response','repay-lost-response'].includes(scenario)&&window.__calls.filter(call=>call.method==='POST').length===1)return Response.json({error:'Confirmation interrompue. Réessaie la même opération.'},{status:503});return Response.json(snapshot);
@@ -62,7 +67,7 @@ const results=[],errors=[],external=[],consoleErrors=[];
 const report={passed:false,mode,results,errors,external,consoleErrors,backend:'Actual bank UI; valid local snapshots and original command validator; no live writes.'};
 let browser,page;
 try{
- await mkdir(output,{recursive:true});await server.listen();browser=await puppeteer.launch({executablePath:Launcher.getInstallations()[0],userDataDir:resolve(output,'chrome-profile-'+process.pid),headless:true,args:['--no-sandbox','--disable-gpu']});page=await browser.newPage();page.setDefaultTimeout(20000);page.setDefaultNavigationTimeout(90000);
+ await mkdir(output,{recursive:true});await server.listen();browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],userDataDir:resolve(output,'chrome-profile-'+process.pid),headless:true,args:['--no-sandbox','--disable-gpu']});page=await browser.newPage();page.setDefaultTimeout(20000);page.setDefaultNavigationTimeout(90000);
  page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error')consoleErrors.push(message.text())});await page.setRequestInterception(true);page.on('request',request=>{const url=new URL(request.url());if(url.origin===origin&&url.pathname==='/favicon.ico')void request.respond({status:204});else if(['data:','blob:'].includes(url.protocol)||url.origin===origin&&!url.pathname.startsWith('/api/'))void request.continue();else{external.push(request.url());void request.abort();}});await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
  const frames=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  async function open(scenario='offer',shell=false){await page.goto(origin+'/?scenario='+scenario+(shell?'&shell=1':''),{waitUntil:'networkidle0'});await page.waitForSelector('#bank-loans-title');await page.waitForFunction(()=>window.__calls?.some(call=>call.method==='GET'));await page.evaluate(()=>document.fonts.ready);await frames();}
@@ -73,6 +78,28 @@ try{
  if(before){
   for(const [width,height] of [[320,844],[390,844],[1440,900]]){await page.setViewport({width,height,isMobile:width<700,hasTouch:width<700});for(const scenario of ['offer','active','overdue']){await open(scenario);const measurement=await metrics();assert.equal(measurement.overflow,false);assert.equal(measurement.posts,0);await shot(scenario+'-'+width);await shot(scenario+'-'+width+'-full',true);results.push({scenario,width,...measurement});}}
   await page.setViewport({width:320,height:422,isMobile:true,hasTouch:true});for(const scenario of ['offer','active']){await open(scenario);await clickButton(scenario==='offer'?'Examiner le contrat':'Solder le prêt');await page.waitForSelector('dialog[open]');const measurement=await page.$eval('dialog[open]',element=>{const rect=element.getBoundingClientRect(),buttons=[...element.querySelectorAll('button')];return{dialogTop:rect.top,dialogBottom:rect.bottom,scrollHeight:element.scrollHeight,clientHeight:element.clientHeight,buttons:buttons.map(button=>({text:button.textContent,top:button.getBoundingClientRect().top,bottom:button.getBoundingClientRect().bottom})),focused:document.activeElement?.textContent};});await shot(scenario+'-confirmation-320x422');results.push({scenario:scenario+' confirmation',width:320,height:422,...measurement});}
+ }else if(process.argv.includes('--cadence')){
+  for(const [width,height,scenario,expected] of [[320,640,'offer','5 jours réels'],[390,844,'fast','40 h réelles'],[844,390,'fast','40 h réelles'],[1440,900,'mixed','Intervalles variables']]){
+   await page.setViewport({width,height,isMobile:width<900,hasTouch:width<900});
+   await open(scenario,true);await noOverflow();
+   const quote=await page.$eval('#bank-installment-repayment',node=>node.textContent);
+   assert(quote.includes(expected),quote);
+   await clickButton('Examiner le contrat');await page.waitForSelector('dialog[open]');
+   const modal=await page.$eval('dialog[open]',node=>({copy:node.textContent,overflow:node.scrollWidth>node.clientWidth+1}));
+   await shot('cadence-'+scenario+'-'+width);
+   assert(modal.copy.includes(expected.toLocaleLowerCase("fr")),modal.copy);assert(!modal.overflow);
+   const times=await page.$$eval('dialog[open] time',nodes=>nodes.map(node=>node.dateTime));
+   assert.equal(times.length,7);
+   assert.equal(await page.evaluate(()=>window.__calls.filter(c=>c.method==='POST').length),0);
+   if(width===390)await page.setViewport({width:844,height:390,isMobile:true,hasTouch:true});
+   await page.evaluate(()=>{const b=document.querySelector('[data-bank-confirm]');b.click();b.click()});
+   await page.waitForSelector('[data-bank-active-loan]');
+   assert.deepEqual(await page.$$eval('[data-bank-schedule-details] time',nodes=>nodes.map(node=>node.dateTime)),times);
+   assert.equal(await page.evaluate(()=>window.__calls.filter(c=>c.method==='POST').length),1);
+   const receipt=await page.evaluate(()=>window.__snapshot.loan);
+   assert.deepEqual([receipt.principalCents,receipt.interestCents,receipt.totalCents],[100000,9000,109000]);
+   await noOverflow();results.push({width,height,scenario,expected,times,oneSignature:true});
+  }
  }else if(!serviceOnly){
   const clean=value=>value.replace(/[\u00a0\u202f]/g,' ');
   const text=async selector=>clean(await page.$eval(selector,element=>element.innerText));

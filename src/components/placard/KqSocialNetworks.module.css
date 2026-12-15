@@ -44,13 +44,13 @@
 .partnershipDetails > p { margin-bottom:12px; }
 .social .sponsorsHeading h4 { text-transform:none; }
 .social .partnershipEmpty { font-size:14px; }
-.social :is(.activeSponsor,.offer) :is(p,small,.requirements,.blockers,.offerState,.sponsorDisclosure,.forecast,.pricingLines>div,.textButton,.eyebrow) { font-size:12px; line-height:1.6; }
-.social :is(.activeSponsor,.offer) button { font-size:13px; }
+.social :is(.activeSponsor,.offer) :is(p,small,.requirements,.blockers,.offerState,.sponsorDisclosure,.forecast,.pricingLines>div,.textButton,.eyebrow) { font-size:max(14px,.875rem); line-height:1.55; }
+.social :is(.activeSponsor,.offer) button { min-height:44px; font-size:max(14px,.875rem); }
 .social .activeSponsor .format { padding:12px 0; border:0; border-image:none; border-bottom:1px solid #17292335; background:transparent; box-shadow:none; }
 .social .activeSponsor { --game-panel-art:var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')); }
 .social .activeSponsor h4 { text-transform:none; }
 .social .activeSponsor .eyebrow { text-transform:none; letter-spacing:normal; }
-.social .offer .offerFee > span { font-size:12px; }
+.social .offer .offerFee > span { font-size:max(14px,.875rem); }
 .social .offer .blockers { background:transparent; border:0; border-left:3px solid #a86722; }
 .social .activeSponsor button:disabled,.social .offer button:disabled { opacity:1; color:#596358; background:transparent; border-color:transparent; box-shadow:none; --game-control-art:var(--game-control-paper, url('/placard/ui/control-paper-v2.webp')); }
 
@@ -132,4 +132,28 @@
   .harbour { height:auto; width:100%; }
   .feedAction[data-harbour]::after { background:linear-gradient(90deg,#c8e8d8 0%,#c8e8d8ee 32%,transparent 69%); }
   .dateline { max-width:14ch; }
+}
+
+/* Decision text, independently of the density of labels around it. */
+.social :is(.prose p,.choice > p,.offer > p,.activeSponsor > div > p,.journal p,.dialogBody p) {
+  font-size:max(16px,1rem); line-height:1.52;
+}
+.social :is(.cost,.tradeoff,.choiceFooter > span,.requirements,.blockers,.offerState,.contractStatus,.offerFee > span,.pricingLines > div,.format small,.audienceHint,.sponsorDisclosure,.forecast summary,.forecast p,.forecast > ul > li,.confirmRisk,.dialogBody ul,.miniMetrics dt,.sceneContext > summary) {
+  font-size:max(14px,.875rem); line-height:1.5;
+}
+.social .cooldown { font-size:max(14px,.875rem)!important; }
+.social .choiceTop { flex-wrap:wrap; }
+.social .cost { white-space:normal; }
+.social .dialogActions { flex-wrap:wrap; }
+.social .dialogActions > button { min-height:44px; }
+.social :is(.modes,.networkTabs,.reportAccounts) button[aria-pressed=true] {
+  text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.2em;
+}
+
+.social .filComposer > :is(button,small),.social .quickMental,.social .feedAction > span {
+  font-size:max(14px,.875rem); line-height:1.5;
+}
+.social .filComposer > button { min-height:44px; }
+.social .subjects button[aria-pressed=true] {
+  text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.2em;
 }

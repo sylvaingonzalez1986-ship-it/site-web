@@ -56,6 +56,7 @@ type Props = {
   beforeConfiguration?: ReactNode;
   afterOverview?: ReactNode;
   roomForecast?: KqDryerRoomForecast;
+  dryingClock?: { serverTime: number; cutoverAt?: string | null };
   roomControls?: boolean;
   view?: "room" | "shop" | "all";
 };
@@ -135,7 +136,7 @@ function StorageClimateFold({ fold, installed, failed, children }: { fold: boole
   </details> : <>{children}</>;
 }
 
-export function KqWarehousePostHarvest({ kind, state, installedState = state, billing, serviceReadout, maintenance, onInspectFailed, storageFreeUnits, storage, onOpenStorageLot, storagePlanView, locateStorageCell, disabled, onPlaceDevice, onEditZone, onUpgradeZone, onSetStorageClimate, onSetDryingClimate, onExpandDryer, onMoveDryerObject, dryerMoveConfirmation, dryerClimateConfirmation, beforeConfiguration, afterOverview, roomForecast, roomControls = false, view = "all" }: Props) {
+export function KqWarehousePostHarvest({ kind, state, installedState = state, billing, serviceReadout, maintenance, onInspectFailed, storageFreeUnits, storage, onOpenStorageLot, storagePlanView, locateStorageCell, disabled, onPlaceDevice, onEditZone, onUpgradeZone, onSetStorageClimate, onSetDryingClimate, onExpandDryer, onMoveDryerObject, dryerMoveConfirmation, dryerClimateConfirmation, beforeConfiguration, afterOverview, roomForecast, dryingClock, roomControls = false, view = "all" }: Props) {
   const [pickedMethod, setPickedMethod] = useState<KqDryingMethod>();
   const [pickedGrams, setPickedGrams] = useState<number>();
   const drying = kind === "drying";
@@ -181,7 +182,7 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
 
   const climateControls = drying && onSetDryingClimate && <DryerClimateFold fold={roomControls} value={`${state.dryingClimate?.heat && (appliances === undefined || appliances.some(code => getKqDryerAppliance(code)?.control === "heat"))
       ? state.dryingClimate.temperatureC ?? KQ_DRYER_AMBIENT_C : KQ_DRYER_AMBIENT_C} °C`}>
-      <KqDryingClimateControls draft={state.dryingClimate} installed={installedState.dryingClimate}
+      <KqDryingClimateControls clock={dryingClock} draft={state.dryingClimate} installed={installedState.dryingClimate}
         initial={KQ_DEFAULT_DRYING_CLIMATE} hasRack={capacity > 0} appliances={getKqDryerAppliances(state)} availableAppliances={appliances}
         heatCoveragePermille={state.dryingApplianceLayout === 1 ? getKqDryerHeatCoveragePermille(effective, { columns, rows }) : undefined}
         capacityGrams={trial?.capacity ?? capacity} trialGrams={trial?.grams} roomM3={columns * rows * KQ_DRYING_ROOM_HEIGHT_M} estimatedDryGrams={summary.estimatedHarvestGrams}

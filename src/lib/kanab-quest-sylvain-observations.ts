@@ -107,7 +107,7 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
   const registerReady = supplies && find("[data-launch-supplies] details[data-sylvain-supplies-ready=true]");
   const quoteReady = registerReady && (!sowing || (sowing.contains(registerReady)
     && Array.from(sowing.querySelectorAll("[data-sowing-budget]")).some(isObservable)));
-  if (officialRun || quoteReady) achieved.push("supplies");
+  if (quoteReady) achieved.push("supplies");
   if (officialRun) achieved.push("launch");
   if (find('[data-warehouse-production][data-sylvain-run], [data-sylvain-run] [data-culture-work-status][data-work-source], [data-sylvain-run] [data-first-sown-next][data-sylvain-target="next"]')) achieved.push("next");
   if (installedZones > 1) achieved.push("zones");

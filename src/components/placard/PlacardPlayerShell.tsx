@@ -245,7 +245,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const [pendingView, setPendingView] = useState<PlacardView | null>(null);
   const navigationTimerRef = useRef<number | null>(null);
   const [workAvailability, setWorkAvailability] = useState<KqPlayerWorkAvailability>({ status: "loading" });
-  const actionWorkAvailability = useKqPlayerWorkAvailability(!room && (view === "market" || view === "social") ? view : null);
+  const actionWorkAvailability = useKqPlayerWorkAvailability(!room && (view === "market" || view === "social" || view === "harvests" || view === "workshop") ? `${view}:${draftOwnerId}` : null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const requestedFlowerId = params.get("flower") ?? undefined;
   const requestedEmployeeId = params.get("employee") ?? undefined;
@@ -505,7 +505,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   ) : null;
 
   const menuView = room ? BUILDING_VIEWS[room] : view;
-  const activeNav: PlacardNavKey = menuView === "arena" ? "harvests" : !isTutorial && menuView === "game" ? "workshop" : menuView;
+  const activeNav: PlacardNavKey = !isTutorial && menuView === "game" ? "workshop" : menuView;
   const menuLocation = isPostHarvestRoom(room) ? POST_HARVEST_ROOMS[room] : menuView === "arena" ? "Jury & duels" : supportOpen ? "Producteurs"
     : collectionOpen ? "Collection" : overviewOpen && view === "hub" && !room ? "Ma partie"
       : !room && menuView === "workshop" ? ({ processing: "L’Atelier", storage: "Le Stockage", drying: "Le Séchoir", irrigation: undefined, equipment: undefined, none: undefined } as const)[warehouseSection ?? "none"] : undefined;
@@ -749,7 +749,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
         ) : view === "social" ? (
           <div className={styles.socialPage}><KqSocialNetworks /></div>
         ) : (
-          <>{view === "arena" && !isTutorial && <KqRank />}
+          <>{view === "arena" && !isTutorial && !draftOwnerId && <KqRank />}
           <KanabQuestDicePrototype key={view} apiScope="player" viewMode={view === "arena" ? "arena" : "game"} showWarehouseNavigation={false} initialFlowerId={requestedFlowerId}
             onOpenMissionDestination={(destination, code) => { const target = code ? getKqMissionTarget(code) : { view: destination }; if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, { ...target.options, from: view }); }}
             initialZoneId={requestedZoneId} initialRunId={requestedRunId} initialCampaign={requestedCampaign} chooseVariety={chooseVariety} focusCare={params.get("focus") === "care"}
@@ -803,8 +803,8 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       <VillageWorld unifiedWarehouse={!isTutorial} activeNav={activeNav} locationLabel={menuLocation}
         onNavigate={key => { if (key !== "hub" || view !== "hub" || room) navigate(key); else if (supportOpen) closeWorldActivity(); else setOverviewOpen(false); }}
         onNavigateHref={openWorldHref} onOpenSupport={openSupport} supportOpen={supportOpen} restoreSupportView={params.get("supportReturn") === "1"}
-        competitionControl={!isTutorial && draftOwnerId && guideShown === false ? <KqRank className={retro.sectionSign} onDuel={() => openView("arena")} /> : null}
-        activityOpen={panelOpen} showActivityReturn={!computerReturn && (!!room || view === "hub" || !warehouseView && (returnView !== "hub" || !!fromRoom))} onOpenOverview={() => setOverviewOpen(true)} onCloseActivity={closeWorldActivity} onObjectiveHost={setObjectiveHost}>
+        competitionControl={!isTutorial && draftOwnerId ? <KqRank className={retro.sectionSign} onDuel={() => openView("arena")} /> : null}
+        activityOpen={panelOpen} showActivityReturn={!computerReturn && (!!room || view === "hub" || !warehouseView && (returnView !== "hub" || !!fromRoom))} onOpenOverview={() => openView("hub", {}, true)} onCloseActivity={closeWorldActivity} onObjectiveHost={setObjectiveHost}>
         {content}
         {view === "hub" && !panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} onTourSnapshot={setTourSnapshot} /> : null}
         {showTourReturn && tourReturn && objectiveHost ? <KqTourReturn entry={tourReturn} host={objectiveHost}

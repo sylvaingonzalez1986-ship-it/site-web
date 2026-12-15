@@ -110,7 +110,7 @@ export function KqStaffEmployeeSheet({ employee, employeeName, snapshot, origin,
                 { label: "Motif", value: reasons[employee.reason], art: "help-team" },
                 { label: "Classification", value: `Palier ${employee.classification}`, art: "help-training" },
                 { label: "Charges estimées du jeu", value: `${number(KQ_STAFF_EMPLOYER_RATE * 100)} %`, art: "help-accounts" },
-                { label: "Un mois de paie", value: "5 jours réels", art: "help-time" },
+                { label: "Période de paie", value: "30 jours de jeu", detail: employee.status === "active" ? `Prochaine paie : ${dateTime(employee.nextPayrollAt)} (temps réel).` : "Contrat terminé.", art: "help-time" },
               ]} />
               <KqHelpSteps art="help-accounts" steps={[
                 { label: "Tarif horaire brut", detail: formatKqCash(employee.hourlyCents), art: "help-accounts" },

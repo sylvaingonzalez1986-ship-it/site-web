@@ -5,6 +5,7 @@ import { createKqOperationsLesson, getKqOperationsStorage } from "@/lib/kanab-qu
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { KqDryingBalance } from "./KqDryingBalance";
 import { KqWarehouseHarvests } from "./KqWarehouseHarvests";
+import { KqPlayerWorkAvailabilityContext } from "./KqPlayerActionTime";
 import { KqStoragePlacement } from "./KqStoragePlacement";
 
 function setup() {
@@ -73,6 +74,16 @@ describe("Small lot previews", () => {
     });
     const html=renderToStaticMarkup(createElement(KqWarehouseHarvests,{storage,onOpenWorkshop:vi.fn(),onSellOverflow:vi.fn(),onPlace:vi.fn()}));
     expect([...html.matchAll(/data-conservation-lot="([^"]+)"/g)].map(match=>match[1]).sort()).toEqual(storage.lots.map(lot=>lot.flowerId).sort());
+  });
+  it.each([[0,30],[400,24],[8100,3]])("shows the effective placement time at %i processing XP", (processing, minutes) => {
+    const snapshot=setup();
+    const html=renderToStaticMarkup(createElement(KqPlayerWorkAvailabilityContext.Provider,{value:{
+      status:"ready",serverNow:snapshot.serverNow,workday:{day:1,dailyHours:12,usedHours:11.9,remainingHours:0.1,nextDayAt:snapshot.serverNow},
+      skills:{processing,sales:900,communication:100,administration:0,culture:0},
+    }},createElement(KqStoragePlacement,{snapshot,flowerId:snapshot.lots[0].flowerId,onPlace:vi.fn()})));
+    expect(html).toContain(`0 € · ${minutes} min de ta journée`);
+    expect(html).not.toContain("Aucun débit");
+    expect(html.includes("Temps de travail insuffisant")).toBe(minutes > 6);
   });
   it("offers a manual alternative to an existing drum without changing its reservation", () => {
     const snapshot=setup(); snapshot.lots=snapshot.lots.slice(0,1);

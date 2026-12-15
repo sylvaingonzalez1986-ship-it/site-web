@@ -60,7 +60,7 @@ modules['next/navigation']+='export const usePathname=()=>location.pathname;expo
 modules['next/dynamic']=\`import React from 'react';export default function dynamic(loader,options={}){const Component=React.lazy(()=>loader().then(m=>({default:m.default||m})));return props=><React.Suspense fallback={options.loading?<options.loading/>:null}><Component {...props}/></React.Suspense>}\`;
 const server = await createServer`);
 replace("publicDir: resolve(root, 'public'), resolve: {alias: {'@': resolve(root, 'src')}},",
-  "publicDir: resolve(root, 'public'), css:{postcss:{plugins:[tailwindcss({base:root})]}}, resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom']},");
+  "publicDir: resolve(root, 'public'), define:{'process.env.NEXT_PUBLIC_KQ_ROOM_EQUIPMENT_PREVIEW':'undefined'}, css:{postcss:{plugins:[tailwindcss({base:root})]}}, resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom']},");
 replace("'react-dom/client', 'lucide-react']", "'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three', '@react-three/fiber', '@vercel/analytics/react', 'three/addons/controls/OrbitControls.js', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/utils/BufferGeometryUtils.js']");
 replace("if(req.url?.split('?')[0]!=='/')return next();", "if(!['/','/arene/placard'].includes(req.url?.split('?')[0]))return next();");
 fixture += String.raw`
@@ -76,12 +76,17 @@ try {
   const go=async q=>{await page.goto(origin+'/arene/placard?compact&'+q,{waitUntil:'domcontentloaded'});};
   const press=async (selector,mobile)=>{const el=await page.waitForSelector(selector,{visible:true});await el.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));if(mobile)await el.tap();else{await el.focus();await page.keyboard.press('Enter');}};
   const shot=async label=>{await page.evaluate(()=>document.fonts.ready);await page.$eval('[data-village-activity-panel]',e=>e.scrollTop=0);await page.screenshot({path:resolve(output,label+'.png')});};
-  for(const [width,height] of [[320,740],[390,844],[844,390],[1440,900]]){
+  for(const [width,height] of [[320,640],[390,844],[844,390],[1440,900]]){
     if(process.env.KQ_TEST_WIDTH && width!==Number(process.env.KQ_TEST_WIDTH))continue;
     const mobile=width<1000;console.log('Atelier '+width);
     await page.setViewport({width,height,hasTouch:mobile,isMobile:mobile});
     await go(baseline?'view=workshop&catalog=equipment&equipment=COMPUTER&from=market&fromSection=sales&ownedComputer':'view=workshop&section=processing&workshop=machines&from=market&fromSection=sales&ownedComputer');
     await page.waitForSelector('[data-workshop-tabs]',{visible:true});await closeGuide();await closeBanner();
+    if(!baseline){
+      await page.waitForFunction(()=>document.querySelector('[data-sylvain-control="off"], [data-warehouse-context-navigation] [data-kq-guide-reopen]'));
+      const invitation=await page.$('[data-sylvain-control="off"]');
+      if(invitation)await press('[data-sylvain-control="off"]',mobile);
+    }
     await page.waitForSelector(baseline?'[aria-label="Matériel de vente en ligne"]':'[data-workshop-scene]',{visible:true});
     const layout=await page.$eval('[data-warehouse-v4]',root=>{
       const tabs=root.querySelector('[data-workshop-tabs]');
@@ -92,7 +97,7 @@ try {
     assert.equal(layout.horizontalOverflow,false);
     if(baseline){results.push({width,...layout});continue;}
     assert.equal(await page.$('[aria-label="Matériel de vente en ligne"]'),null);
-    assert.equal(await page.$('[data-village-toolbar-return]'),null);
+    assert.deepEqual(await page.$$eval('nav[aria-label="Commandes du quartier"] > button',nodes=>nodes.filter(n=>n.checkVisibility()).map(n=>n.innerText.trim().replace(/\s+/g,' '))),['Menu','Quartier','Objectif','Mon rang et mes gains']);
     await page.waitForSelector('[data-warehouse-context-navigation] [data-kq-guide-reopen]',{visible:true});
     assert.equal(layout.before.filter(label=>/^(Commerce|Retour au village|Entrepôt)$/.test(label)).length,1,'One visible back destination');
     await press('[data-warehouse-context-navigation] summary',mobile);
@@ -180,7 +185,7 @@ try {
       for(const section of ['equipment','drying','storage']){
         await go('view=workshop&section='+section);
         await page.waitForSelector('[data-warehouse-context-navigation] [data-placard-back="hub"]',{visible:true});
-        assert.equal(await page.$('[data-village-toolbar-return]'),null);
+        assert.deepEqual(await page.$$eval('nav[aria-label="Commandes du quartier"] > button',nodes=>nodes.filter(n=>n.checkVisibility()).map(n=>n.innerText.trim().replace(/\s+/g,' '))),['Menu','Quartier','Objectif','Mon rang et mes gains']);
         assert.equal(await page.$('[data-warehouse-context-navigation] a[href*="room="], [data-workspace-scene]'),null);
         if(section!=='equipment'){
           assert.equal(await page.$('[data-warehouse-context-navigation] summary'),null);

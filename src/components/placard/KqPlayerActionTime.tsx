@@ -1,8 +1,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { getKqCommunicationActionLevel, getKqPlayerActionHours, type KqPlayerActionDomain } from "@/lib/kanab-quest-player-action-costs";
+import { getKqCommunicationActionLevel, getKqPlayerActionSkill, getKqPlayerActionHours, type KqPlayerActionDomain } from "@/lib/kanab-quest-player-action-costs";
 import { getKqPlayerSkills, getKqPlayerWorkday, KQ_WORK_EVENTS, type KqPlayerWorkAvailability } from "@/lib/kanab-quest-player-work";
+import { KQ_STAFF_SKILLS } from "@/lib/kanab-quest-staff";
 import type { KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 
@@ -72,17 +73,19 @@ export function useKqPlayerWorkAvailability(scope: string | null) {
 /** Only a loaded skill can provide the player's current action duration. */
 export function useKqPlayerActionTime(domain: KqPlayerActionDomain, action: string) {
   const availability = useContext(KqPlayerWorkAvailabilityContext);
-  const experience = availability?.status === "ready" ? availability.skills?.communication : undefined;
-  if (typeof experience !== "number" || !Number.isFinite(experience) || experience < 0) {
+  const skill = getKqPlayerActionSkill(domain, action);
+  const remainingHours = availability?.status === "ready" ? availability.workday.remainingHours : null;
+  const experience = availability?.status === "ready" && skill ? availability.skills?.[skill] : undefined;
+  if (!skill || typeof experience !== "number" || !Number.isFinite(experience) || experience < 0) {
     const baseMinutes = Math.round(getKqPlayerActionHours(domain, action) * 60);
     return {
-      hours: null,
+      hours: null, remainingHours, requiresVerification: availability !== null,
       communicationLevel: null,
       label: baseMinutes ? `Temps exact à confirmer · jusqu’à ${baseMinutes} min selon ton niveau.` : "Temps joueur à confirmer.",
     };
   }
-  const communicationLevel = getKqCommunicationActionLevel(experience);
-  const hours = getKqPlayerActionHours(domain, action, { communication: experience });
-  const duration = `${hours.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} h${hours < 1 ? ` (${Math.round(hours * 60)} min)` : ""}`;
-  return { hours, communicationLevel, label: `Temps joueur : ${duration} de ta journée · Communication niveau ${communicationLevel}.` };
+  const level = getKqCommunicationActionLevel(experience);
+  const hours = getKqPlayerActionHours(domain, action, { [skill]: experience });
+  const duration = `${hours.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} h${hours < 1 ? ` (${Math.round(hours * 60)} min)` : ""}`;
+  return { hours, remainingHours, requiresVerification: false, communicationLevel: skill === "communication" ? level : null, label: `Temps joueur : ${duration} de ta journée · ${KQ_STAFF_SKILLS[skill]} niveau ${level}.` };
 }

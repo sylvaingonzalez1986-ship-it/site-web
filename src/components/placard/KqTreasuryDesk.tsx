@@ -164,28 +164,48 @@ export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, embedded = false }: 
   const [period, setPeriod] = useState<KqTreasuryPeriod>("current");
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
-  const [state, setState] = useState<{ key: string; data: KqTreasurySnapshot | null; error: string }>({ key: "", data: null, error: "" });
-  const key = `${period}:${offset}:${refresh}`;
-  const matching = state.key === key;
-  const data = matching ? state.data : null;
+  const [state, setState] = useState<{ api: typeof api; key: string; scope: string; data: KqTreasurySnapshot | null; error: string }>();
+  const scope = `${period}:${offset}`;
+  const key = `${scope}:${refresh}`;
+  const matching = state?.api === api && state.key === key;
+  const data = state?.api === api && state.scope === scope ? state.data : null;
+  const stale = !matching || !!state.error;
   const report = data ? getKqTreasuryReport(data) : null;
   useEffect(() => {
     const controller = new AbortController();
+    function fail(error: string, keep = true) {
+      if (controller.signal.aborted) return;
+      setState(previous => ({
+        api, key, scope, error,
+        data: keep && previous?.api === api && previous.scope === scope ? previous.data : null,
+      }));
+    }
+    // A tutorial adapter or a stalled body reader may ignore AbortSignal.
+    const timeout = window.setTimeout(() => {
+      fail("La lecture prend trop de temps. Réessaie sur la même période.");
+      controller.abort();
+    }, 15_000);
     async function load() {
       try {
         const response = await api.request(`/api/arena/placard/treasury?period=${period}&offset=${offset}&limit=25`, { cache: "no-store", signal: controller.signal });
+        if (response.status === 401 || response.status === 403) {
+          fail("Accès aux comptes interrompu. Vérifie ta connexion au jeu.", false);
+          return;
+        }
         const payload: unknown = await response.json();
         if (!response.ok) throw new Error(payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string" ? payload.error : "La comptabilité est momentanément indisponible.");
-        if (!isKqTreasurySnapshot(payload)) throw new Error("Les données comptables sont incomplètes. Actualise les comptes.");
+        if (!isKqTreasurySnapshot(payload) || payload.period.key !== period || payload.journal.offset !== offset) throw new Error("Les données comptables sont incomplètes. Actualise les comptes.");
         getKqTreasuryReport(payload);
-        if (!controller.signal.aborted) { setState({ key, data: payload, error: "" }); }
+        if (!controller.signal.aborted) { setState({ api, scope, key, data: payload, error: "" }); }
       } catch (failure) {
-        if (!controller.signal.aborted) setState({ key, data: null, error: failure instanceof Error ? failure.message : "Impossible de charger les comptes." });
+        fail(failure instanceof Error && !(failure instanceof SyntaxError) ? failure.message : "Impossible de charger les comptes.");
+      } finally {
+        window.clearTimeout(timeout);
       }
     }
     void load();
-    return () => controller.abort();
-  }, [api, key, offset, period]);
+    return () => { window.clearTimeout(timeout); controller.abort(); };
+  }, [api, key, offset, period, scope]);
   useEffect(() => {
     const update = () => setRefresh(value => value + 1);
     const resume = () => { if (!document.hidden) update(); };
@@ -203,13 +223,14 @@ export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, embedded = false }: 
     {tab !== "invoices" ? <label className={styles.dossierPicker} htmlFor="treasury-dossier"><span>Dossier comptable</span><select id="treasury-dossier" value={tab} onChange={event => selectTab(event.target.value as Tab)} aria-controls={`treasury-panel-${tab}`}>{TABS.filter(item => item.id !== "invoices").map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : null}
     <section id={`treasury-panel-${tab}`} aria-label={TABS.find(item => item.id === tab)?.label} className={styles.tabPanel}>
       {tab === "invoices" ? <KqTreasuryManagement key="invoices" onOpenShop={onOpenShop} section="invoices" /> : <>
-        <div className={styles.toolbar}><label>Période comptable<select id="treasury-period" value={period} onChange={event => { setPeriod(event.target.value as KqTreasuryPeriod); setOffset(0); }}>{(Object.keys(KQ_TREASURY_PERIODS) as KqTreasuryPeriod[]).map(value => <option key={value} value={value}>{KQ_TREASURY_PERIODS[value]}</option>)}</select></label><button type="button" className={styles.refresh} disabled={!matching} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={17} aria-hidden="true" /> Actualiser</button>{data ? <TreasuryClock key={data.serverNow} startedAt={data.businessStartedAt} serverNow={data.serverNow} cutoverAt={data.gameClockCutoverAt ?? undefined} /> : null}</div>
-        {!matching ? <KqGameLoading className={styles.loading}>Lecture de tes comptes…</KqGameLoading> : state.error ? <div className={styles.error} role="alert"><strong>Les comptes n’ont pas pu être chargés.</strong><p>{state.error}</p><button type="button" className={styles.primary} onClick={() => setRefresh(value => value + 1)}>Réessayer</button></div> : data && report ? <>
-          <p className={styles.periodNote}>{period === "previous" ? "Situation historique" : "Situation actualisée"} au {fullDate(data.period.to)} · Comptes ouverts le {shortDate(data.startedAt)}.</p>
+        <div className={styles.toolbar}><label>Période comptable<select id="treasury-period" value={period} onChange={event => { setPeriod(event.target.value as KqTreasuryPeriod); setOffset(0); setRefresh(value => value + 1); }}>{(Object.keys(KQ_TREASURY_PERIODS) as KqTreasuryPeriod[]).map(value => <option key={value} value={value}>{KQ_TREASURY_PERIODS[value]}</option>)}</select></label>{matching && state.error ? null : <button type="button" className={styles.refresh} disabled={!matching} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={17} aria-hidden="true" /> Actualiser</button>}{data && !stale ? <TreasuryClock key={data.serverNow} startedAt={data.businessStartedAt} serverNow={data.serverNow} cutoverAt={data.gameClockCutoverAt ?? undefined} /> : null}</div>
+        {!matching ? <KqGameLoading className={styles.loading}>Lecture de tes comptes…</KqGameLoading> : state.error ? <div className={styles.error} role="alert"><strong>{data ? "Actualisation impossible." : "Les comptes n’ont pas pu être chargés."}</strong><p>{state.error}</p><button type="button" className={styles.primary} onClick={() => setRefresh(value => value + 1)}>Réessayer</button></div> : null}
+        {data && report ? <>
+          <p className={styles.periodNote}>{stale ? "Dernière situation confirmée, non actualisée" : period === "previous" ? "Situation historique" : "Situation actualisée"} au {fullDate(data.period.to)} · Comptes ouverts le {shortDate(data.startedAt)}.</p>
           {period === "previous" && data.period.from === data.period.to ? <p className={styles.periodNote}>Le suivi comptable a commencé après cette période. Seule la situation d’ouverture est disponible.</p> : null}
           {report.reconciled === false ? <p className={styles.reconciliation} role="status">Les comptes présentent un écart avec les soldes du jeu. Actualise pour vérifier la situation.</p> : null}
           {tab === "overview" ? <>
-            <div className={styles.metrics}><article><small>Trésorerie disponible{period === "previous" ? " à cette date" : ""}</small><strong>{money(report.cash.availableCents)}</strong><span>{signed(report.cash.changeCents)} sur la période</span></article><article><small>Ventes hors TVA</small><strong>{money(report.income.salesHtCents)}</strong><span>Chiffre d’affaires de la période</span></article><article data-negative={report.income.resultCents < 0}><small>Résultat de la période</small><strong>{signed(report.income.resultCents)}</strong><span>{report.income.resultCents < 0 ? "Perte après charges" : "Bénéfice après charges"}</span></article><article><small>Factures et paies à payer</small><strong>{money(report.cash.unpaidCents)}</strong><span>Factures {money(report.cash.invoiceDebtCents)} · Paies {money(report.cash.payrollDebtCents)}</span></article></div>
+            <div className={styles.metrics}><article><small>Trésorerie disponible{stale || period === "previous" ? " à cette date" : ""}</small><strong>{money(report.cash.availableCents)}</strong><span>{signed(report.cash.changeCents)} sur la période</span></article><article><small>Ventes hors TVA</small><strong>{money(report.income.salesHtCents)}</strong><span>Chiffre d’affaires de la période</span></article><article data-negative={report.income.resultCents < 0}><small>Résultat de la période</small><strong>{signed(report.income.resultCents)}</strong><span>{report.income.resultCents < 0 ? "Perte après charges" : "Bénéfice après charges"}</span></article><article><small>Factures et paies à payer</small><strong>{money(report.cash.unpaidCents)}</strong><span>Factures {money(report.cash.invoiceDebtCents)} · Paies {money(report.cash.payrollDebtCents)}</span></article></div>
             <div className={styles.chartColumns}><section className={styles.card}><KqAllocationBar label="Répartition des fonds et placements" items={[
               { label: "Disponible", value: report.cash.availableCents, displayValue: money(report.cash.availableCents), tone: "teal" },
               { label: "TVA réservée", value: report.cash.reservedVatCents, displayValue: money(report.cash.reservedVatCents), tone: "gold" },

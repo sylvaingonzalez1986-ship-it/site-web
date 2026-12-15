@@ -194,7 +194,8 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     return () => previous.forEach(({ node, inert }) => { node.inert = inert; });
   }, []);
 
-  return <div className={`${styles.root} ${retro.surface}`} data-village-prototype data-kq-skin="estran" data-village-integrated={!!navigateGame || undefined} data-activity-open={activityOpen || undefined} data-village-building-open={!activityOpen && !!selectedPlace || undefined} onKeyDown={event => {
+  const stableHud = !!(unifiedWarehouse && onObjectiveHost && onOpenOverview);
+  return <div className={`${styles.root} ${retro.surface}`} data-village-prototype data-kq-skin="estran" data-village-integrated={!!navigateGame || undefined} data-village-stable-hud={stableHud || undefined} data-activity-open={activityOpen || undefined} data-village-building-open={!activityOpen && !!selectedPlace || undefined} onKeyDown={event => {
     if (event.key === "Escape" && !event.defaultPrevented && !(event.target as Element).closest("dialog")) {
       if (activityOpen) { event.stopPropagation(); onCloseActivity?.(); }
       else if (selected) { event.stopPropagation(); closeActivities(); }
@@ -204,11 +205,18 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
       <h1 className={styles.srOnly} hidden={activityOpen}>Mon quartier</h1>
       <nav className={styles.headerActions} aria-label="Commandes du quartier">
         <KqPlacardNavigation unifiedWarehouse={unifiedWarehouse} active={activeNav} locationLabel={locationLabel} onNavigate={navigate} onHighlight={highlight} onOpenWorkshop={() => openDestination("/arene/placard?view=workshop&section=processing")} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
-          activityOpen && !showActivityReturn ? null : onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqPrintedArt kind="quarter" variant="destination" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
+          stableHud ? <>
+            <button type="button" className={styles.contextCommand} data-village-toolbar-return={activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : "Recentrer le Quartier"} onClick={() => activityOpen ? navigate("hub") : reset()}>
+              <KqPrintedArt kind="quarter" variant="destination" /><span>Quartier</span>
+            </button>
+            <button type="button" className={styles.contextCommand} data-village-objective-trigger aria-label="Objectif : ouvrir le bilan de ma partie" onClick={onOpenOverview}>
+              <KqEmblem kind="missions" /><span>Objectif</span>
+            </button>
+          </> : activityOpen && !showActivityReturn ? null : onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqPrintedArt kind="quarter" variant="destination" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
             {activityOpen ? <KqPrintedArt kind="quarter" variant="destination" /> : <KqEmblem kind="missions" />}<span>{activityOpen ? "Quartier" : onObjectiveHost ? "Objectif" : "Ma partie"}</span>
           </button></> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqPrintedArt kind="quarter" variant="destination" /><span>Retour au jeu</span></Link>
         } />
-        {!activityOpen && !selected && !marketOpen && competitionControl}
+        {(stableHud || !activityOpen && !selected && !marketOpen) && competitionControl}
       </nav>
       <div className={styles.gameSummary} data-village-activity-state={status} hidden={activityOpen}>
         <div className={styles.walletRow}>

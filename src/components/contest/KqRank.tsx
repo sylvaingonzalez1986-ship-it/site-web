@@ -1,7 +1,9 @@
 "use client";
 import { KqGameLoading } from "../placard/KqGameLoading";
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { useOverlayHistory } from "@/hooks/useOverlayHistory";
 import { ARENA_CUSTOMER_PRIZE_FORMULA, ARENA_CUSTOMER_REWARD_TOP_SIZE } from "@/lib/arena-customer-rewards";
 import { ARENA_FORMULA_VERSION, ARENA_POINTS_PER_FLOWER } from "@/lib/arena-ranking";
 import { rankDeadline, rankDelivery } from "@/lib/kq-rank";
@@ -68,17 +70,23 @@ function RankSheet({snapshot: pool, onDuel}: Props) {
 export function KqRank({inline, onDuel, snapshot, className}: Props) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const pending = useRef<AbortController | null>(null);
   const [pool, setPool] = useState<ArenaCustomerRewardPool | null>(null);
   const [error,setError] = useState(false);
   const [mounted,setMounted] = useState(false);
+  const history = useOverlayHistory(mounted, () => {
+    pending.current?.abort();
+    pending.current = null;
+    dialog.current?.close();
+    setMounted(false);
+    if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
+  });
+  useBodyScrollLock(mounted);
+  useEffect(() => () => pending.current?.abort(), []);
   const attachDialog = useCallback((node: HTMLDialogElement | null) => {
     dialog.current = node;
     if (node && !node.open) node.showModal();
-    if (!node) {
-      pending.current?.abort();
-      pending.current = null;
-    }
   }, []);
   if (inline) return <RankSheet snapshot={snapshot} onDuel={onDuel}/>;
   const refresh = async () => {
@@ -99,14 +107,17 @@ export function KqRank({inline, onDuel, snapshot, className}: Props) {
     finally { clearTimeout(timer); }
   };
   return <>
-    <button className={className ?? css.action} type="button" aria-haspopup="dialog" onClick={()=>{
-      if (mounted) dialog.current?.showModal();
-      else setMounted(true);
-      void refresh();
-    }}>Mon rang et mes gains</button>
-    {mounted && createPortal(<dialog className={css.modal} aria-labelledby={id} ref={attachDialog} onClose={()=>{pending.current?.abort();pending.current=null;setMounted(false);}}>
-      <div className={css.bar}><strong id={id}>Mon rang et mes gains</strong><button className={css.action} type="button" onClick={()=>dialog.current?.close()}>Fermer</button></div>
-      {snapshot || pool ? <RankSheet snapshot={snapshot ?? pool ?? undefined} onDuel={onDuel ? ()=>{dialog.current?.close();onDuel();} : undefined}/> :
+    <button className={className ?? css.action} ref={trigger} type="button" aria-haspopup="dialog"
+      aria-expanded={mounted} aria-controls={mounted ? `${id}-dialog` : undefined} data-kq-rank-trigger onClick={()=>{
+        if (mounted) return;
+        setMounted(true);
+        void refresh();
+      }}>Mon rang et mes gains</button>
+    {mounted && createPortal(<dialog className={css.modal} id={`${id}-dialog`} aria-labelledby={id} ref={attachDialog} data-kq-skin="estran"
+      onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }}
+      onCancel={event => { event.preventDefault(); event.stopPropagation(); history.close(); }}>
+      <div className={css.bar}><strong id={id}>Mon rang et mes gains</strong><button className={css.action} type="button" onClick={history.close}>Fermer</button></div>
+      {snapshot || pool ? <RankSheet snapshot={snapshot ?? pool ?? undefined} onDuel={onDuel ? ()=>history.navigate(onDuel) : undefined}/> :
         error ? <p role="alert">Relevé indisponible. <button className={css.action} type="button" onClick={()=>void refresh()}>Réessayer</button></p> : <KqGameLoading>Lecture du classement…</KqGameLoading>}
     </dialog>,document.body)}
   </>;

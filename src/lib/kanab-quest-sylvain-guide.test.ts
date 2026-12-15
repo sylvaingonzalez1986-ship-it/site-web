@@ -50,7 +50,7 @@ describe("parcours tycoon de Loïc", () => {
     expect(status(state, "next")).toBe("available");
 
     const followed = observe(state, "next");
-    expect(getSylvainGuide(followed).initialComplete).toBe(true);
+    expect(getSylvainGuide(followed)).toMatchObject({ initialComplete: false, completed: 3, skipped: 0, pending: 3 });
     expect(getSylvainGuide(followed).current).toBeNull();
     expect(status(followed, "supplies")).toBe("available");
   });
@@ -161,5 +161,35 @@ describe("parcours tycoon de Loïc", () => {
     const processing = entries.find(({ lesson }) => lesson.id === "processing")?.lesson;
     expect(air?.destination).toEqual({ view: "workshop", section: "equipment" });
     expect(processing?.destination).toEqual({ view: "workshop", section: "processing" });
+  });
+});
+
+describe("Reprise des gestes de Loïc", () => {
+  const restore = { type: "restore", achieved: ["install", "prepare", "launch"] } as const;
+
+  it("n’invente ni visite ni étape passée et complète seulement les preuves manquantes", () => {
+    const restored = updateSylvainGuide(invited(), restore);
+    expect(restored).toMatchObject({ mode: "off", skipped: [], completed: restore.achieved });
+    expect(getSylvainGuide(restored)).toMatchObject({ initialComplete: false, completed: 3, skipped: 0, pending: 3 });
+    expect(updateSylvainGuide(restored, restore)).toBe(restored);
+    const old = { ...restored, skipped: ["next"] as SylvainLessonId[] };
+    expect(getSylvainGuide(old)).toMatchObject({ initialComplete: false, completed: 3, skipped: 1, pending: 2 });
+    const withHarvest = updateSylvainGuide(old, { type: "restore", achieved: [...restore.achieved, "harvest"] });
+    expect(withHarvest.completed).toEqual([...restore.achieved, "harvest"]);
+    expect(withHarvest.skipped).toEqual(["next"]);
+  });
+
+  it("réactive une relecture sans valider le geste passé ni proposer un deuxième semis", () => {
+    const saved = updateSylvainGuide(invited(), restore);
+    const skipped = updateSylvainGuide(updateSylvainGuide(saved, { type: "resume" }), { type: "skip" });
+    for (const id of ["next", "install"] as const) {
+      const paused = updateSylvainGuide(skipped, { type: "pause" });
+      const opened = updateSylvainGuide(paused, { type: "select", id, observations: observations() });
+      expect(getSylvainGuide(opened)).toMatchObject({ current: { id }, replay: true });
+      expect(observe(opened, id)).toBe(opened);
+      expect(updateSylvainGuide(opened, { type: "follow" })).toEqual(skipped);
+    }
+    const quote = updateSylvainGuide(skipped, { type: "select", id: "supplies", observations: observations() });
+    expect(getSylvainGuide(quote)).toMatchObject({ replay: true, completed: 3, skipped: 1 });
   });
 });

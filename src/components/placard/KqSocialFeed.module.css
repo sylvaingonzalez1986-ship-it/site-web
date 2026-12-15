@@ -36,3 +36,14 @@
 
 .filReceipt,.filWaiting{font-size:.875rem;line-height:1.35;color:#28564c;margin:.35rem 0 0}
 .filReceipt{font-weight:730}
+
+/* Cost, blocking reason and trade-off precede publication, including in the real feed. */
+.feed .cost,.feed .publishRow > :is(span,small,button),.feed .mediaNote,.feed .replyContext,.feed .targetComment,
+.feed .tradeoff p,.feed .filRetry p,.feed .filWaiting,.feed .filReceipt {
+  font-size:max(14px,.875rem); line-height:1.5;
+}
+.feed :is(.draftText,.draftsHeading p,.discussionNote,.comment p),.feed[data-social-feed=x] .comment p {
+  font-size:max(16px,1rem); line-height:1.5;
+}
+.feed .publishRow button { min-height:44px; }
+.feed .decisionHeading,.feed .publishRow { flex-wrap:wrap; }

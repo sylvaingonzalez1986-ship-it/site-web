@@ -176,19 +176,19 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
       {loaded && rows.length > 0 && errors.length ? <p className={styles.partialSummary} data-harvest-summary-unavailable>Liste partielle : seules les récoltes retrouvées sont comptées.</p> : null}
       {errors.map(error => <p role="alert" key={error} className={styles.error}>{error} <button type="button" onClick={() => void polling.current?.refresh()}>Réessayer</button></p>)}
       {targetFlowerId && selection !== "selected" ? <div ref={selectionNotice} className={styles.selectionNotice} data-harvest-selection={selection} tabIndex={-1} role={selection === "unavailable" ? "alert" : "status"}><div><strong>Lot {targetFlowerId.slice(0, 8)}</strong><p>{selection === "loading" ? "Recherche dans tes récoltes…" : selection === "unavailable" ? "Impossible de retrouver ce lot tant que les données sont indisponibles." : "Ce lot n’apparaît plus dans tes récoltes. Il a pu être vendu ou transformé."}</p></div>{selection !== "loading" ? <button type="button" data-harvest-selection-retry onClick={retrySelection}><RefreshCw size={15} aria-hidden="true" /> Réessayer</button> : null}</div> : null}
-      {!loaded ? <KqGameLoading className={styles.empty}>Ouverture de tes récoltes…</KqGameLoading> : visible.length ? <ul className={styles.list}>{visible.map(row => <li key={row.id} data-harvest-id={row.id} data-harvest-state={row.state} data-selected={row.id === targetFlowerId || undefined} tabIndex={-1} aria-label={`Lot ${row.name} · ${row.id.slice(0, 8)}`}>
+      {!loaded ? <KqGameLoading className={styles.empty}>Ouverture de tes récoltes…</KqGameLoading> : visible.length ? <ul className={styles.list}>{visible.map(row => <li key={row.id} data-harvest-id={row.id} data-harvest-state={row.state} data-selected={row.id === targetFlowerId || undefined} tabIndex={-1} aria-label={`Lot ${row.name}`}>
         {harvestCard(row)}
       </li>)}</ul> : !errors.length ? <div className={styles.empty}><Sprout size={32} aria-hidden="true" /><h3>{filter === "all" ? "Aucune récolte" : "Aucune récolte dans cette catégorie"}</h3><p>{filter === "all" ? "Tes récoltes apparaîtront ici jusqu’à leur vente." : "Essaie un autre filtre."}</p><button type="button" className={styles.primary} onClick={filter === "all" ? onOpenGame : () => setFilter("all")}>{filter === "all" ? "Commencer une culture" : "Voir toutes mes récoltes"}<ArrowRight size={16} /></button></div> : null}
       {loaded && rows.length > 0 ? <details className={styles.distribution} data-harvest-distribution><summary>Répartition par étape</summary><KqAllocationBar label={errors.length ? "Récoltes disponibles · données partielles" : `${rows.length} récolte${rows.length > 1 ? "s" : ""} par étape`} items={harvestCounts.map(item => ({ ...item, displayValue: String(item.value) }))} />{rows.some(row => row.state === "overflow" && isKqHarvestAtJury(row)) ? <p>Chaque récolte est comptée une seule fois. Un lot avec surplus figure dans « Surplus à protéger », même pendant son passage au jury.</p> : null}</details> : null}
       <details className={styles.note}><summary>De la récolte à la vente</summary><KqHelpDashboard>
         <KqHelpSteps art="help-culture" steps={[
-          { label: "Terminer le séchage", detail: "Cette dernière étape se joue dans Mes cultures.", art: "help-time" },
-          { label: "Ranger et affiner", detail: "Après la récolte, l’affinage avance même hors connexion. Consulte la date sur le lot.", art: "warehouse" },
+          { label: "Terminer le séchage", detail: "Ouvre le lot au Séchoir. Une fois sec, transfère-le au Stockage.", art: "help-time" },
+          { label: "Ranger et affiner", detail: "Au Stockage, l’affinage avance même hors connexion. Consulte la date sur le lot.", art: "warehouse" },
           { label: "Trimer dans l’Atelier", detail: "Toi ou un employé, pendant l’affinage.", art: "help-workshop" },
-          { label: "Passer le jury", detail: "Après trim et affinage. Conservation prise en compte.", art: "help-quality" },
-          { label: "Vendre le stock", detail: "Stock conservé, sans nouvel affinage.", art: "commerce" },
+          { label: "Jury individuel", detail: "Après le trim et l’affinage, fais noter ton lot au Stockage. Tu gardes le stock et la Fleur d’Arène.", art: "help-quality" },
+          { label: "Préparer la vente", detail: "Ouvre Commerce pour comparer les offres.", art: "commerce" },
         ]} />
-        <KqHelpNote>Le jury consomme définitivement la Fleur d’Arène.</KqHelpNote>
+        <KqHelpNote>En duel classé ou en entraînement, tu dépenses la Fleur d’Arène au verdict. Le stock reste disponible.</KqHelpNote>
       </KqHelpDashboard></details>
     </>}
   </main>;

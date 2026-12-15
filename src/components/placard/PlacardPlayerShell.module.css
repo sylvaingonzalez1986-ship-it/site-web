@@ -21,7 +21,7 @@
 .worldPanel :where([data-placard-lobby]) { outline: none; }
 .worldPanel[data-producer-support-panel] { width: min(880px, calc(100% - 16px)); }
 .worldPanel[data-warehouse-activity-panel] { width: min(1470px, calc(100% - 28px)); padding: 4px 6px 16px; }
-.worldShell:has(.worldPanel[data-warehouse-activity-panel]:not([hidden]) [data-placard-back="hub"]) [data-village-toolbar-return] { display: none; }
+.worldShell:has(.worldPanel[data-warehouse-activity-panel]:not([hidden]) [data-placard-back="hub"]) :global([data-village-prototype]:not([data-village-stable-hud])) [data-village-toolbar-return] { display: none; }
 @media (max-width: 680px) {
   .worldPanel[data-warehouse-activity-panel] { width: calc(100% - 12px); padding: 3px 3px 10px; scrollbar-gutter: auto; }
 }

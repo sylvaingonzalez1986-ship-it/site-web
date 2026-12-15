@@ -12,6 +12,7 @@ const port=Number(process.env.KQ_SOCIAL_AUDIT_PORT || 3438);
 const origin="http://127.0.0.1:"+port;
 const modules={
  entry:`import React from "react";import {createRoot} from "react-dom/client";
+ import "/src/components/placard/kq-estran.css";
  import {KqSocialNetworks} from "/src/components/placard/KqSocialNetworks";
  import {KqTutorialApiProvider} from "/src/components/placard/KqTutorialApiContext";
  import {applyKqSocialCommand,createKqSocialSnapshot} from "/src/lib/kanab-quest-social";
@@ -67,7 +68,7 @@ const modules={
     return snapshotResponse(payload());
    }catch(e){return Response.json({error:e.message},{status:409});}
   }};
- createRoot(document.querySelector("#root")).render(<KqTutorialApiProvider api={api}><KqSocialNetworks/></KqTutorialApiProvider>);`,
+ createRoot(document.querySelector("#root")).render(<KqTutorialApiProvider api={api}><div data-kq-skin="estran"><KqSocialNetworks/></div></KqTutorialApiProvider>);`,
  "next/image":`import React from "react";export default function Image({src,fill,priority,preload,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return <img {...props} src={typeof src==="string"?src:src.src}/>;}`,
  "next/link":`import React from "react";export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,...p}){return <a {...p}/>;}`,
  "next/navigation":`export const usePathname=()=>"/";export const useSearchParams=()=>new URLSearchParams();export const useRouter=()=>({push:()=>{},replace:()=>{},refresh:()=>{}});`,
@@ -82,10 +83,11 @@ await server.listen();
 let browser;
 try{
  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu","--disable-dev-shm-usage"]});
+ const typeOnly=process.argv.includes("--decision-type");
  const receiptOnly=process.argv.includes("--receipt-only");
  const ownerOnly=process.argv.includes("--owner-only");
  for(const width of (process.env.KQ_SOCIAL_AUDIT_WIDTH ? [Number(process.env.KQ_SOCIAL_AUDIT_WIDTH)] : [320,390,844,1440])){
-  const context=await browser.createBrowserContext(),page=await context.newPage(); await page.setViewport({width,height:width===844?390:width<500?710:900,isMobile:width<=844,hasTouch:width<=844});
+  const context=await browser.createBrowserContext(),page=await context.newPage(); await page.setViewport({width,height:width===844?390:width===320?640:width===390?844:900,isMobile:width<=844,hasTouch:width<=844});
   const external=[],errors=[]; page.on("pageerror",error=>{errors.push(error.message);console.error(error.message);}); await page.setRequestInterception(true);
   page.on("request",r=>{if(r.url().startsWith(origin+"/")||r.url().startsWith("data:"))void r.continue();else{external.push(r.url());void r.abort();}});
   if(width<=844)await page.evaluateOnNewDocument(()=>{
@@ -99,6 +101,38 @@ try{
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   const counts=()=>page.$$eval('[data-social-mini-stats] dd',els=>Object.fromEntries(els.map(el=>[el.dataset.socialMetric,Number(el.textContent)])));
   await page.waitForSelector('[data-social-mini-stats]',{visible:true});
+  if(typeOnly){
+    await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Publier'));
+    await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Publier').click());
+    await page.waitForSelector('[data-social-draft], [data-social-decision]',{visible:true});
+    const decision=await page.$$eval('[data-social-draft], [data-social-decision]',cards=>cards.flatMap(card=>{
+      const audited=[...card.querySelectorAll('[data-social-draft-cost], [data-social-draft-tradeoff] p, [data-social-draft-reason], [data-social-choice]')];
+      const nodes=audited.length===1 ? [...card.querySelectorAll('p,span,[data-social-choice]')].filter(n=>n.matches('[data-social-choice]') || /pts de mental|^À gagner\.|^En contrepartie\.|^Ce brouillon|^Choisis la culture/.test(n.textContent.trim())) : audited;
+      return nodes.filter(n=>n.textContent.trim()).map(n=>({text:n.textContent.trim().slice(0,100),px:parseFloat(getComputedStyle(n).fontSize),height:n.getBoundingClientRect().height,button:n.tagName==='BUTTON'}));
+    }));
+    if(!process.argv.includes("--baseline")){
+      assert(decision.length>=4,JSON.stringify(decision));
+      assert(decision.every(x=>x.px>=14 && (!x.button||x.height>=44)),JSON.stringify(decision));
+    }
+    await page.screenshot({path:resolve(output,`fil-decision-${width}.png`),fullPage:true});
+    await page.click('[data-social-view="sponsors"]');
+    await page.waitForSelector('[data-social-offer]',{visible:true});
+    const actual=await page.$$eval('[data-social-offer]',cards=>cards.flatMap(card=>[...card.querySelectorAll('p,small,ul,button')].map(node=>{
+      const css=getComputedStyle(node), box=node.getBoundingClientRect();
+      return {text:node.textContent.trim().slice(0,100),px:parseFloat(css.fontSize),height:box.height,right:box.right,color:css.color,bg:css.backgroundColor,button:node.tagName==='BUTTON'};
+    })));
+    assert(actual.length>0);
+    if(!process.argv.includes("--baseline")){
+      assert(actual.every(x=>x.px>=14),JSON.stringify(actual.filter(x=>x.px<14)));
+      assert(actual.filter(x=>x.button).every(x=>x.height>=44),JSON.stringify(actual.filter(x=>x.button && x.height<44)));
+      assert(actual.every(x=>x.right<=width+1));
+      assert.equal(await page.$eval('[data-social-view="sponsors"]',n=>getComputedStyle(n).textDecorationLine),'underline');
+    }
+    await page.screenshot({path:resolve(output,`decision-${width}.png`),fullPage:true});
+    console.log(JSON.stringify({width,minimumPx:Math.min(...actual.map(x=>x.px)),minimumButton:Math.min(...actual.filter(x=>x.button).map(x=>x.height)),measured:actual.length,feed:decision,errors,external}));
+    assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
+    await context.close(); continue;
+  }
   assert.equal((await counts()).posts,0);
   assert.equal((await counts()).replies,0);
   const openWrite=async()=>{

@@ -1,6 +1,7 @@
 import "server-only";
 import { createSupabaseServiceClient } from "./admin";
-import { isKqBankSnapshot, isKqBankUuid, parseKqBankCommand, type KqBankCommand, type KqBankSnapshot } from "../kanab-quest-bank";
+import { readKqGameClockCutover } from "./kanab-quest-culture-cycle-backend";
+import { KQ_BANK_TERM_DAYS, isKqBankSnapshot, isKqBankUuid, parseKqBankCommand, type KqBankCommand, type KqBankSnapshot } from "../kanab-quest-bank";
 
 export class KqBankError extends Error {
   constructor(message: string, public status: number) { super(message); }
@@ -25,5 +26,11 @@ export async function getKqBank(userId: string, command?: KqBankCommand): Promis
     throw new Error("[supabase:bank] unavailable");
   }
   if (!isKqBankSnapshot(result.data)) throw new Error("[supabase:bank] invalid response");
+  // Legacy offers only describe today's rate, even when the clock is due to change.
+  // Never gate a mutation receipt on another read.
+  if (!command && result.data.offer?.termDays === KQ_BANK_TERM_DAYS) {
+    const cutover = await readKqGameClockCutover();
+    if (cutover !== undefined) return { ...result.data, offer: { ...result.data.offer, clockCutoverAt: new Date(cutover).toISOString() } };
+  }
   return result.data;
 }

@@ -6,7 +6,8 @@ import {
   KQ_DRYER_AMBIENT_C, KQ_DRYER_MAX_C, KQ_DRYER_MINUTES_PER_GAME_DAY, projectKqDryingClimate,
   type KqDryingClimateSettings,
 } from "@/lib/kanab-quest-drying-climate";
-import { KQ_GAME_CLOCK_ACCELERATION } from "@/lib/kanab-quest-game-clock";
+import { kqGameDeadlineMs } from "@/lib/kanab-quest-game-clock";
+import { realHoursLabel } from "./kq-duration-label";
 import { getKqDryerAppliance, normalizeKqDryerSwitches } from "@/lib/kq-dryer-appliances";
 import type { KqDryerMoveConfirmation } from "./KqDryerAirPlan";
 import { KqDryerDisclosureHeading } from "./KqDryerDisclosureHeading";
@@ -19,7 +20,8 @@ const controls = [
 ] as const;
 const decimal = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
-export function KqDryingClimateControls({ draft, installed, initial, hasRack, capacityGrams, roomM3, estimatedDryGrams, appliances, availableAppliances = appliances, heatCoveragePermille, trialGrams, disabled, onChange, confirmation }: {
+export function KqDryingClimateControls({ clock, draft, installed, initial, hasRack, capacityGrams, roomM3, estimatedDryGrams, appliances, availableAppliances = appliances, heatCoveragePermille, trialGrams, disabled, onChange, confirmation }: {
+  clock?: { serverTime: number; cutoverAt?: string | null };
   draft?: KqDryingClimateSettings;
   installed?: KqDryingClimateSettings;
   initial: KqDryingClimateSettings;
@@ -53,7 +55,13 @@ export function KqDryingClimateControls({ draft, installed, initial, hasRack, ca
   const baseline = installed && projectKqDryingClimate(installed, load, availableAppliances, heatCoveragePermille);
   const comparing = baseline && (baseline.version !== preview.version || baseline.baseMinutes !== preview.baseMinutes);
   const days = preview.baseMinutes / KQ_DRYER_MINUTES_PER_GAME_DAY;
-  const wait = Math.round(preview.baseMinutes / KQ_GAME_CLOCK_ACCELERATION);
+  function realWait(baseMinutes: number) {
+    // The warehouse clock is for new settings, never for committed lot deadlines.
+    const cutover = clock?.cutoverAt ? Date.parse(clock.cutoverAt) : undefined;
+    if (!clock || !Number.isFinite(clock.serverTime) || Number.isNaN(cutover)) return "Temps réel à confirmer";
+    const end = kqGameDeadlineMs(clock.serverTime, baseMinutes * 60_000, cutover);
+    return `≈ ${realHoursLabel((end - clock.serverTime) / 60_000)}`;
+  }
   const pending = draft?.temperatureC !== undefined && (["temperatureC", "heat", ...controls.map(item => item.key)] as const)
     .some(key => installed?.[key] !== draft[key]);
 
@@ -73,16 +81,16 @@ export function KqDryingClimateControls({ draft, installed, initial, hasRack, ca
       {!hasHeater && <small id={`${temperatureId}-heater`}>Installe un chauffage pour régler la température.</small>}
     </label>
     <dl className={styles.dryingForecast} aria-label="Prévision de séchage" aria-live="polite">
-      <div><dt>{comparing ? "Durée proposée" : "Durée estimée"}</dt><dd data-drying-duration={days}>{decimal.format(days)} j de jeu</dd></div>
+      <div><dt>{comparing ? "Durée proposée" : "Durée estimée"}</dt><dd data-drying-duration={days}>{decimal.format(days)} j de jeu<small> {realWait(preview.baseMinutes)}</small></dd></div>
       <div><dt>Arômes perdus par chauffe</dt><dd data-drying-heat-loss={preview.version === 5 ? preview.heatAromaLoss : 0}>
         {`${preview.version === 5 ? preview.heatAromaLoss : 0} pts / 100`}</dd></div>
     </dl>
     {comparing && <p className={styles.thermalNote} data-drying-comparison aria-live="polite">
-      Réglage enregistré : <strong>{decimal.format(baseline.baseMinutes / KQ_DRYER_MINUTES_PER_GAME_DAY)} j de jeu</strong> à charge et équipement identiques, hors effet du support.
+      Réglage enregistré : <strong>{decimal.format(baseline.baseMinutes / KQ_DRYER_MINUTES_PER_GAME_DAY)} j de jeu {realWait(baseline.baseMinutes)}</strong> à charge et équipement identiques, hors effet du support.
       {baseline.version !== 5 && preview.version === 5 && " Adopter une consigne change le calcul de durée, même sans chauffage."}
       {" "}Les lots déjà au séchage gardent leur échéance.
     </p>}
-    <p className={styles.thermalNote}>{trialGrams !== undefined ? `Lot d’essai : ${decimal.format(grams)} g · ` : ""}Repère : 14–20 j</p>
+    <p className={styles.thermalNote}>{trialGrams !== undefined ? `Lot d’essai : ${decimal.format(grams)} g · ` : ""}Repère : 14–20 jours de jeu, hors effet du support.</p>
     {pending && <p className={styles.thermalNote} role="status">À enregistrer · prochains lots uniquement</p>}
     {draft?.temperatureC === undefined && <button type="button" className={styles.secondary} disabled={disabled}
       onClick={() => onChange({ ...trial, heat: trial.temperatureC > KQ_DRYER_AMBIENT_C && trial.heat })}>Adopter ce réglage</button>}
@@ -108,7 +116,6 @@ export function KqDryingClimateControls({ draft, installed, initial, hasRack, ca
         <input id={loadId} type="range" min={1} max={limit} value={grams} onChange={event => setPickedGrams(event.target.valueAsNumber)}
           aria-valuetext={`${decimal.format(grams)} grammes secs équivalents`} data-drying-load />
       </label>}
-      <p className={styles.thermalNote}>Hors effet du support. Environ {Math.floor(wait / 60)} h {String(wait % 60).padStart(2, "0")} en temps réel à ×{KQ_GAME_CLOCK_ACCELERATION}.</p>
     </details>
   </section>;
 }

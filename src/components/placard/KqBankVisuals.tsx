@@ -42,18 +42,18 @@ export function KqBankCreditChart({ reputation, maxCents }: { reputation: number
 }
 
 type Installment = { amountCents: number; paidCents?: number; at?: string };
-export function KqBankRepaymentChart({ installments, serverNow }: { installments: Installment[]; serverNow?: string }) {
+export function KqBankRepaymentChart({ installments, serverNow, cadence }: { cadence?: string; installments: Installment[]; serverNow?: string }) {
   const [selected, setSelected] = useState(0);
   const active = installments[Math.min(selected, installments.length - 1)];
   if (!active) return null;
   const maximum = Math.max(1, ...installments.map(item => item.amountCents));
   const label = (item: Installment, index: number) => item.at
-    ? new Date(item.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : `J + ${(index + 1) * 30}`;
+    ? new Date(item.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : `J + ${(index + 1) * 30}`;
   const status = (item: Installment) => item.paidCents === item.amountCents ? "Réglée"
     : item.at && serverNow && Date.parse(item.at) <= Date.parse(serverNow) ? "En retard"
       : (item.paidCents ?? 0) > 0 ? "En partie réglée" : "À venir";
   return <figure className={styles.repayments} aria-label="Échéancier du prêt" data-bank-schedule>
-    <figcaption><strong>7 échéances</strong><span>Tous les 30 jours de jeu · 5 jours réels</span></figcaption>
+    <figcaption><strong>{installments.length} échéances</strong><span>{cadence ?? "Tous les 30 jours de jeu"}</span></figcaption>
     <ol>{installments.map((item, index) => <li key={index}><button type="button" aria-pressed={selected === index}
       aria-label={`Échéance ${index + 1}, ${label(item, index)}, ${money(item.amountCents)}, ${status(item)}`}
       onClick={() => setSelected(index)} data-overdue={status(item) === "En retard" || undefined}>

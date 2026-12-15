@@ -296,7 +296,7 @@
 @media (orientation:landscape) and (max-height:500px) { .aquarium[data-compact=true] .aquariumArt { max-height:45dvh; } }
 .bed:has(> .dashboard) { border-top:0; gap:.3rem; padding-top:.35rem; }
 @media (orientation:landscape) and (max-height:500px) {
-  :global(dialog[data-app-dialog]:has([data-bed-dashboard]) > header) {
+  :global(dialog[data-app-dialog]):has(.dashboard[data-bed-dashboard]) > header {
     box-sizing:border-box; min-height:0; padding-block:4px;
   }
   .aquarium[data-compact=true] .aquariumArt { max-height:40dvh; }

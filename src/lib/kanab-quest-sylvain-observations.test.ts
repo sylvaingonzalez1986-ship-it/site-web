@@ -121,7 +121,8 @@ describe("Découvertes : la consultation suffit, jamais le simple chargement", (
 
   it("ne fait pas revenir un semis déjà confirmé au registre", () => {
     const current = observedMarkup({ "[data-sylvain-run], [data-sylvain-active-run]": {}, [supplies]: {} });
-    expect(current.achieved).toEqual(expect.arrayContaining(["install", "prepare", "supplies", "launch"]));
+    expect(current.achieved).toEqual(expect.arrayContaining(["install", "prepare", "launch"]));
+    expect(current.achieved).not.toContain("supplies");
     expect(current.hints.supplies).toBeUndefined();
   });
 

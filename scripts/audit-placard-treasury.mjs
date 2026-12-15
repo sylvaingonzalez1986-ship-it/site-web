@@ -338,6 +338,47 @@ try{
   const navigation=await auditNavigation();assert.deepEqual(errors,[]);await writeFile(resolve(output,'report-navigation.json'),JSON.stringify({passed:true,navigation,errors},null,2));console.log(JSON.stringify({passed:true,navigation,output}));
  } else if(process.argv.includes('--crypto-refresh-only')){
   const cryptoAutomaticRecovery=await auditCryptoAutomaticRecovery();assert.deepEqual(errors,[]);await writeFile(resolve(output,'report-crypto-refresh.json'),JSON.stringify({passed:true,cryptoAutomaticRecovery,errors},null,2));console.log(JSON.stringify({passed:true,cryptoAutomaticRecovery,output}));
+ } else if(process.argv.includes('--accounting-recovery')){
+  const panel='#treasury-panel-overview', graph=panel+' [aria-label="Évolution de la trésorerie"]';
+  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+  await page.goto('http://127.0.0.1:3218/?view=staff&section=accounting',{waitUntil:'networkidle0'});
+  await selectTab('overview');
+  await page.waitForSelector(graph);
+  await page.select('#treasury-period','previous');
+  await page.waitForFunction(()=>document.body.innerText.includes('Situation historique'));
+  // Deliberately ignore AbortSignal, including after the timeout and successful retry.
+  await page.evaluate(()=>{
+   const original=window.fetch;
+   window.fetch=async (url,options)=>{
+    if(!String(url).startsWith('/api/arena/placard/treasury'))return original(url,options);
+    if(window.__fault==='http')return new Response(JSON.stringify({error:'Erreur de lecture'}),{status:503});
+    if(window.__fault==='stall'){
+     await new Promise(resolve=>{window.__release=resolve;});
+     window.__released=true;
+     return new Response(JSON.stringify({error:'Erreur tardive'}),{status:503});
+    }
+    return original(url,options);
+   };
+   window.__fault='stall';
+  });
+  await clickSelector(panel+' label + button');
+  await page.waitForSelector(panel+' [role="alert"]',{timeout:21000});
+  assert.match(await text(),/trop de temps/);assert.match(await text(),/Dernière situation confirmée/);
+  await page.waitForSelector(graph);await noOverflow();await shot('accounting-timeout-390');
+  await page.evaluate(()=>{window.__fault='http';});await click('Réessayer');
+  await page.waitForFunction(()=>document.body.innerText.includes('Erreur de lecture'));
+  await page.waitForSelector(graph);await page.evaluate(()=>{window.__fault='';});await click('Réessayer');
+  await page.waitForFunction(()=>document.body.innerText.includes('Situation historique'));
+  assert((await page.evaluate(()=>window.__financeRequests.at(-1))).includes('period=previous'));
+  await page.evaluate(()=>window.__release());
+  await page.waitForFunction(()=>window.__released);await page.waitForSelector(graph);
+  assert.match(await text(),/Situation historique/);assert.doesNotMatch(await text(),/Erreur tardive/);
+  await page.evaluate(()=>{window.__fault='http';});await page.select('#treasury-period','current');
+  await page.waitForSelector(panel+' [role="alert"]');
+  assert.equal(await page.$(graph),null);assert.doesNotMatch(await text(),/Situation historique/);
+  await page.evaluate(()=>{window.__fault='';});await click('Réessayer');
+  await page.waitForSelector(graph);assert.match(await text(),/Situation actualisée/);
+  await noOverflow();assert.deepEqual(errors,[]);console.log('Accounting recovery passed');
  } else if(outlookOnly){
   for (const [width,height] of [[320,710],[390,844],[844,390],[1280,900]]) {
    await page.setViewport({width,height,isMobile:width<900,hasTouch:width<900});

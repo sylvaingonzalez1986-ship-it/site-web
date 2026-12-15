@@ -7,9 +7,9 @@ import {
   getKqBankTerms,
   KQ_BANK_INSTALLMENT_COUNT,
   KQ_BANK_INSTALLMENT_GAME_DAYS,
-  KQ_BANK_TERM_DAYS,
   type KqBankCommand,
 } from "@/lib/kanab-quest-bank";
+import type { KqBankCadence } from "@/lib/kanab-quest-bank-cadence";
 import styles from "./KqBankConfirmation.module.css";
 
 export type KqBankDraft =
@@ -17,6 +17,7 @@ export type KqBankDraft =
   | Omit<Extract<KqBankCommand, { action: "repay" }>, "requestKey">;
 
 type Props = {
+  timing: KqBankCadence | null;
   draft: KqBankDraft | null;
   cashCents: number | null;
   busy: boolean;
@@ -28,9 +29,9 @@ type Props = {
 
 const euros = (cents: number) => (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 const percent = (bps: number) => `${(bps / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
-const realDaysPerInstallment = KQ_BANK_TERM_DAYS / KQ_BANK_INSTALLMENT_COUNT;
 
-export function KqBankConfirmation({ draft, cashCents, busy, retrying, error, onCancel, onConfirm }: Props) {
+
+export function KqBankConfirmation({ timing, draft, cashCents, busy, retrying, error, onCancel, onConfirm }: Props) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -101,20 +102,22 @@ export function KqBankConfirmation({ draft, cashCents, busy, retrying, error, on
           <div><dt>Intérêts fixes</dt><dd data-bank-contract-interest>{euros(terms.interestCents)}</dd></div>
           <div className={styles.total}><dt>Total à rembourser</dt><dd data-bank-contract-total>{euros(terms.totalCents)}</dd></div>
         </dl>
-        <p className={styles.rate}>{percent(draft.expectedRateBps)} pour les {KQ_BANK_TERM_DAYS} jours réels du prêt. Ce taux n’est pas annuel.</p>
+        <p className={styles.rate}>{percent(draft.expectedRateBps)} pour toute la durée du prêt : {timing?.total}. Ce taux n’est pas annuel.</p>
         <div className={styles.cadence}>
-          <strong>{KQ_BANK_INSTALLMENT_COUNT} prélèvements, tous les {realDaysPerInstallment} jours réels</strong>
+          <strong>{KQ_BANK_INSTALLMENT_COUNT} prélèvements · {timing?.cadence.toLocaleLowerCase("fr")}</strong>
           <span data-bank-contract-payment-range>{installmentMin !== null && installmentMax !== null
             ? installmentMin === installmentMax ? euros(installmentMin) : `${euros(installmentMin)} à ${euros(installmentMax)}`
             : null} par prélèvement</span>
-          <span>Premier prélèvement {realDaysPerInstallment} jours réels après la signature.</span>
+          <span>Premier prélèvement {timing?.first} après la signature.</span>
           <small>Soit {KQ_BANK_INSTALLMENT_GAME_DAYS} jours de jeu entre deux prélèvements.</small>
         </div>
         <p className={styles.condition}>Les intérêts restent dus même si tu rembourses plus tôt, sans frais supplémentaires.</p>
         <details className={styles.schedule} data-bank-contract-schedule>
           <summary>Les {KQ_BANK_INSTALLMENT_COUNT} prélèvements<ChevronDown size={16} aria-hidden="true" /></summary>
+          <p>Dates indicatives, fixées à la signature.</p>
           <ol>{terms.installments.map((amountCents, index) => <li key={index}>
-            <span><strong>Après {(index + 1) * realDaysPerInstallment} jours réels</strong><small>{(index + 1) * KQ_BANK_INSTALLMENT_GAME_DAYS} jours de jeu après la signature</small></span>
+            <span><strong>Après {timing?.after[index]}</strong>
+              {timing && <time dateTime={timing.dates[index]}>{new Date(timing.dates[index]).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>}<small>{(index + 1) * KQ_BANK_INSTALLMENT_GAME_DAYS} jours de jeu après la signature</small></span>
             <b>{euros(amountCents)}</b>
           </li>)}</ol>
         </details>

@@ -112,6 +112,7 @@ type Room = "culture" | "drying" | "processing" | "storage";
 import type { KqPostHarvestService } from "@/lib/kq-postharvest-service";
 
 export type KqWarehouseViewSnapshot = {
+  cutoverAt?: string | null;
   businessStartedAt?: string | null;
   serverNow?: string;
   tcoPosition?: KqTcoPosition;
@@ -683,7 +684,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       if (!response.ok) throw new Error(result.error || "Cet aménagement n’a pas pu être enregistré.");
       if (!isKqWarehouseState(result.state) || !Number.isSafeInteger(result.revision) || result.revision <= snapshot.revision || !Number.isSafeInteger(result.cashCents) || result.cashCents < 0 || result.productionReservation !== undefined && !isKqProductionReservation(result.productionReservation)) throw new Error("Le reçu est incomplet. Réessaie la même confirmation pour vérifier son résultat.");
       if (mounted.current) {
-        setSnapshot(result); setDraft(result.state); setPlacementCode(null); setFixtureTarget(null); clearCoverage();
+        setSnapshot({ serverNow: snapshot.serverNow, cutoverAt: snapshot.cutoverAt, ...result }); setDraft(result.state); setPlacementCode(null); setFixtureTarget(null); clearCoverage();
         const placed = pendingPotPlacement.current;
         pendingPotPlacement.current = null;
         if (placed && !api.isTutorial && !activeRuns.some(run => run.zoneId === placed.zoneId && run.stageIndex < 5)) {
@@ -2919,6 +2920,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               hidden={postHarvestShopVisible} data-warehouse-wide-activity>
               {room === "drying" && (issues.length ? <>{dryingQueue}<div role="alert"><p>{issues[0]}</p><button type="button" className={styles.secondary} onClick={() => postHarvestView ? resetDraft() : setMode(true)}>{postHarvestView ? "Revenir aux dimensions enregistrées" : "Corriger les dimensions sur le plan"}</button></div></> : <KqWarehousePostHarvest kind={room} state={draft} installedState={snapshot.state} billing={snapshot.storageClimateBilling} serviceReadout={snapshot.postHarvestService} maintenance={postHarvestMaintenance} disabled={locked || !!reservation} roomControls={!!postHarvestView} onPlaceDevice={placeDevice} onEditZone={editServiceZone} onUpgradeZone={upgradeServiceZone} onSetStorageClimate={setStorageClimate}
                 afterOverview={room === "drying" ? dryingQueue : undefined} roomForecast={roomForecast}
+                dryingClock={{ serverTime, cutoverAt: snapshot.cutoverAt }}
                 onMoveDryerObject={postHarvestView === "drying" ? movePostHarvestObject : undefined}
                 dryerClimateConfirmation={inlineThermostatSave ? {
                   onSave: () => void save(), onCancel: resetDraft, pending, disabled: saveLocked || !affordable || adoptionBlocked || productionInstallationBlocked,

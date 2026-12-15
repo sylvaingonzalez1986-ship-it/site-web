@@ -1,3 +1,4 @@
+import { getKqBankCadence } from "./kanab-quest-bank-cadence";
 import { describe, expect, it } from "vitest";
 import { getKqBankerDialogue, getKqBankLimitCents, getKqBankTerms, isKqBankSnapshot, parseKqBankCommand, parseKqBankEuros, KQ_BANK_INSTALLMENT_MS, KQ_BANK_TERM_DAYS, KQ_BANK_TIERS, KQ_BANK_MAX_CENTS, KQ_BANK_MAX_REPAYMENT_CENTS, type KqBankSnapshot } from "./kanab-quest-bank";
 const id = "12345678-1234-4123-8123-123456789abc";
@@ -117,5 +118,30 @@ describe("bank contracts", () => {
     expect(getKqBankerDialogue({ ...bankFixture(), blockedReason: "experience" })).toContain("24 heures");
     expect(getKqBankerDialogue({ ...bankFixture(), blockedReason: "arrears" })).toContain("retard");
     expect(getKqBankerDialogue(bankFixture())).toContain("5\u202f000 €");
+  });
+});
+
+describe("bank timing across the game clock change", () => {
+  it.each([
+    [35, undefined, "5 jours réels", "35 jours réels"],
+    [35/3, undefined, "40 h réelles", "11 j 16 h (temps réel)"],
+    [35, "2026-09-29T12:00:00Z", "5 jours réels", "15 j 16 h (temps réel)"],
+  ] as const)("projects the server schedule for %s days, cutover %s", (termDays, clockCutoverAt, first, total) => {
+    const snapshot = bankFixture();
+    snapshot.offer = { ...snapshot.offer!, termDays, clockCutoverAt };
+    const quote = getKqBankCadence(snapshot)!;
+    expect(quote.first).toBe(first);
+    expect(quote.total).toBe(total);
+    expect(quote.mixed).toBe(Boolean(clockCutoverAt));
+    const intervals = clockCutoverAt ? [120,56,40,40,40,40,40] : Array(7).fill(termDays === 35 ? 120 : 40);
+    let elapsed = 0;
+    const schedule = intervals.map(hours => ({ at: new Date(Date.parse(snapshot.serverNow) + (elapsed += hours) * 3600000).toISOString(), amountCents:15000, paidCents:0 }));
+    const signed: KqBankSnapshot = { ...snapshot, offer:null, blockedReason:"active", loan:{
+      id, principalCents:100000, rateBps:500, interestCents:5000, totalCents:105000, remainingCents:105000, paidCents:0,
+      overdueCents:0, acceptedAt:snapshot.serverNow, paidAt:null, dueAt:schedule[6].at, schedule,
+      clockCutoverAt:clockCutoverAt ?? (termDays < 35 ? snapshot.serverNow : undefined),
+    }};
+    expect(isKqBankSnapshot(signed)).toBe(true);
+    expect(getKqBankCadence(signed)).toEqual(quote);
   });
 });

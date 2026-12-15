@@ -86,7 +86,7 @@ export function getKqLotSummary(source: KqLotSummarySource): KqLotSummary {
   }
   if (source.kind === "storage") {
     const { lot } = source;
-    return summary({ flowerId: lot.flowerId, name: lot.varietyName, status: lot.flowerStatus, storage: lot.projection, trim: lot.trim });
+    return summary({ flowerId: lot.flowerId, name: lot.varietyName, status: lot.individualJury ? "burned" : lot.flowerStatus, storage: lot.projection, trim: lot.trim });
   }
   if (source.kind === "raw") {
     const { lot } = source;

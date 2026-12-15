@@ -51,7 +51,7 @@ export type KqBankLoan = {
 export type KqBankSnapshot = {
   version: 1; serverNow: string; cashCents: number; reputation: number; eligibleAt: string | null;
   market: { id: string; scenario: string; rateBps: number; changeBps: number; startsAt: string; expiresAt: string };
-  offer: { quoteId: string; minCents: number; maxCents: number; rateBps: number; termDays: number; expiresAt: string } | null;
+  offer: { quoteId: string; minCents: number; maxCents: number; rateBps: number; termDays: number; clockCutoverAt?: string; expiresAt: string } | null;
   blockedReason: "reputation" | "experience" | "active" | "arrears" | null;
   loan: KqBankLoan | null; history: KqBankLoan[]; autoPaidCents: number; replayed: boolean;
 };
@@ -122,6 +122,7 @@ export function isKqBankSnapshot(value: unknown): value is KqBankSnapshot {
   if (value.offer === null) return value.blockedReason !== null;
   return value.blockedReason === null && value.loan === null && object(value.offer) && value.offer.quoteId === value.market.id
     && value.offer.minCents === KQ_BANK_MIN_CENTS && integer(value.offer.maxCents, KQ_BANK_MIN_CENTS, KQ_BANK_MAX_CENTS)
+    && (value.offer.clockCutoverAt === undefined || date(value.offer.clockCutoverAt))
     && integer(value.offer.rateBps, 100, KQ_BANK_MAX_RATE_BPS) && (value.offer.termDays === KQ_BANK_TERM_DAYS || value.offer.termDays === KQ_BANK_TERM_DAYS / KQ_GAME_CLOCK_ACCELERATION) && date(value.offer.expiresAt);
 }
 export function getKqBankerDialogue(data: KqBankSnapshot) {

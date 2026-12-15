@@ -392,9 +392,15 @@ try {
     if (kind === 'countryside') await keyActivate('[data-player-prospecting-mode="countryside"]');
   }
   if (hiringOutlook) {
-    for (const [width,height] of [[320,710],[390,844],[844,390],[1280,900]]) {
+    for (const [width,height] of [[320,640],[390,844],[844,390],[1440,900]]) {
       await page.setViewport({width,height,isMobile:width<900,hasTouch:width<900});
       await page.goto(origin, {waitUntil:'domcontentloaded'});
+      await page.waitForSelector('[data-guide-staff-ready=true]');
+      const help = await page.evaluateHandle(()=>Array.from(document.querySelectorAll('summary')).find(el=>el.textContent.includes('Comment fonctionnent les contrats')));
+      await help.asElement().click();
+      await help.asElement().evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+      assert.match(await help.asElement().evaluate(el=>el.parentElement.textContent),/1 h 20 réelles.*40 h réelles/s);
+      await shot('horloge-'+width);
       await keyActivate('[data-staff-tab="candidates"]');
       await button('Choisir ce profil', '[data-candidate-code="anna"]');
       await select('Temps hebdomadaire','7');
