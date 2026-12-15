@@ -17,6 +17,7 @@ const scheduleWaterOnly = process.argv.includes('--schedule-water');
 const cutawayWaterOnly = scheduleWaterOnly || process.argv.includes('--cutaway-water');
 const sowingTargetOnly = process.argv.includes('--sowing-target');
 const careFocusOnly = process.argv.includes('--care-focus-target');
+const diceResultOnly = process.argv.includes('--dice-result-once');
 const zoneHealthOnly = !inputOrderOnly && process.argv.includes('--zone-health');
 const resumeCareOnly = inputOrderOnly || process.argv.includes('--resume-care');
 const loicCleaning = process.argv.includes('--loic-cleaning');
@@ -43,7 +44,7 @@ const cultureCarouselVisualOnly = process.argv.includes('--culture-carousel-visu
 const cultureQualityOnly = process.argv.includes('--culture-quality-only');
 const cultureBadgesOnly = process.argv.includes('--culture-badges-only');
 const cultureCarouselOnly = cultureBadgesOnly || cultureQualityOnly || cultureCarouselVisualOnly || process.argv.includes('--culture-carousel-only');
-const reportName = scheduleWaterOnly ? 'schedule-water-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
+const reportName = diceResultOnly ? 'dice-result-once-report.json' : scheduleWaterOnly ? 'schedule-water-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
 const targetId = 'c0a00002-0000-4000-8000-000000000002', decoyId = 'c0a00001-0000-4000-8000-000000000001';
 const planEmployeeId = 'c0a00003-0000-4000-8000-000000000003';
 const supportCheckoutUrls = {
@@ -147,10 +148,30 @@ if(scenario.startsWith('resume-care')&&!waterRest){
  }
  cultureCycle.stage='growth';
  cultureCycle.events[0]={...cultureCycle.events[0],status:'resolved',settledAt:new Date(now).toISOString()};
- const ready=scenario==='resume-care-ready'||scenario==='resume-care-return';
+ const ready=scenario==='resume-care-ready'||scenario==='resume-care-return'||scenario==='resume-care-dice' ;
  if(scenario==='resume-care-return-checking')cultureCycle.events[1]={...cultureCycle.events[1],status:'upcoming',opensAt:new Date(now-60000).toISOString()};
  if(ready)cultureCycle.events[1]={...cultureCycle.events[1],status:'available',opensAt:new Date(now-60000).toISOString(),openedAt:new Date(now-60000).toISOString()};
  production.game={...state,stageIndex:1,warehouse,cultureCycle,incidentVersion:1,incidentSimulation,care:{...state.care,vitality:scenario==='resume-care-fragile'?46:100}};
+ if(scenario==='resume-care-dice'){
+  const step = new URLSearchParams(location.search).get('diceCase') || 'result';
+  if(step==='pending' || step==='result'){
+   act({type:'roll'});
+   if(step==='result'){
+    act({type:'resolve'});
+    production.game.cultureCycle.events[1]={...production.game.cultureCycle.events[1],status:'resolved',settledAt:new Date(now).toISOString()};
+   }
+  } else if(step==='next'){
+   cultureCycle.events[1]={...cultureCycle.events[1],status:'resolved',settledAt:new Date(now).toISOString()};
+   cultureCycle.events[2]={...cultureCycle.events[2],status:'available',opensAt:new Date(now-60000).toISOString()};
+   production.game={...production.game,phase:'prepare',stageIndex:2};
+  } else if(step==='first'){
+   cultureCycle.stage='installation';
+   cultureCycle.events[0]={...cultureCycle.events[0],status:'available',opensAt:new Date(now-60000).toISOString()};
+   cultureCycle.events[1]={...cultureCycle.events[1],status:'upcoming'};
+   production.game={...production.game,phase:'prepare',stageIndex:0};
+  }
+ }
+
 }
 if(${cultureBadgesOnly}&&badgeCase){
  const hand=['BOTTE-005','BOTTE-005','BOTTE-017','BOTTE-003','BOTTE-006','BOTTE-024'];
@@ -485,7 +506,7 @@ const request=async(input,init={})=>{
   return response({cashCents:production.cashCents,serverNow:new Date(production.clock).toISOString(),
    quoteKey:'local-harvest-restart',entranceAirlock:false,items:[],programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
  }
- if((${cultureCarouselOnly}||${trimJourneyOnly}||${zoneHealthOnly || inputOrderOnly || careFocusOnly || sowingTargetOnly || cutawayWaterOnly})&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
+ if((${cultureCarouselOnly}||${trimJourneyOnly}||${zoneHealthOnly || inputOrderOnly || careFocusOnly || sowingTargetOnly || cutawayWaterOnly || diceResultOnly})&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
   const never={completedAt:null,expiresAt:null,pending:null};
   return response({cashCents:production.cashCents,serverNow:new Date(production.clock).toISOString(),items:[],programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
  }
@@ -644,9 +665,9 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
   const mutations = () => page.evaluate(() => window.__calls.filter(call => call.method !== 'GET'));
   async function load(scenario, width = 390, query = '') {
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => {});
-    const landscape = (cutawayWaterOnly || zoneHealthOnly || resumeCareOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && (width === 844 || width === 667);
-    await page.setViewport({ width, height: landscape ? width === 667 ? 375 : 390 : width === 320 ? 720 : width === 390 ? 844 : 1000, ...(landscape || ((cutawayWaterOnly || financialSupportOnly || zoneHealthOnly || resumeCareOnly || trimJourneyOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && width <= 390) ? { isMobile: true, hasTouch: true, isLandscape: landscape } : {}) });
-    const navigation = cutawayWaterOnly || cultureBadgesOnly || financialSupportOnly || sectionSignsOnly || zoneHealthOnly || inputOrderOnly || sowingTargetOnly || careFocusOnly ? { waitUntil: 'domcontentloaded', timeout: 360000 } : { waitUntil: 'networkidle0' };
+    const landscape = (diceResultOnly || cutawayWaterOnly || zoneHealthOnly || resumeCareOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && (width === 844 || width === 667);
+    await page.setViewport({ width, height: landscape ? width === 667 ? 375 : 390 : width === 320 ? 720 : width === 390 ? 844 : 1000, ...(landscape || ((diceResultOnly || cutawayWaterOnly || financialSupportOnly || zoneHealthOnly || resumeCareOnly || trimJourneyOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && width <= 390) ? { isMobile: true, hasTouch: true, isLandscape: landscape } : {}) });
+    const navigation = diceResultOnly || cutawayWaterOnly || cultureBadgesOnly || financialSupportOnly || sectionSignsOnly || zoneHealthOnly || inputOrderOnly || sowingTargetOnly || careFocusOnly ? { waitUntil: 'domcontentloaded', timeout: 360000 } : { waitUntil: 'networkidle0' };
     const path = scenario.startsWith('financial-support-return') ? '/soutenir/retour' : scenario === 'financial-support-standalone' ? '/soutenir' : guideOnly || financialSupportOnly ? '/arene/placard' : '/';
     await page.goto(`${origin}${path}?scenario=${scenario}${query ? '&' + query : ''}`, navigation); await page.evaluate(() => document.fonts.ready);
   }
@@ -1017,6 +1038,68 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       assert.equal((await mutations()).some(x=>x.body.action!=='quote'),false);
       await layout();await screenshot('cutaway-water-'+variant+'-'+width);
       results.push({width,variant,exactBed:true,openedReadOnly:true,blockedOrQuoted:true,returnToRefreshedCutaway:true});
+    }
+  } else if (diceResultOnly) {
+    const runId='61000000-0000-4000-8000-000000000001';
+    const zone='dialog[data-warehouse-unified-zone][open]';
+    const scene=zone+' [data-culture-decision]';
+    const next=zone+' [data-culture-next-summary]';
+    const waiting=zone+' [data-culture-dice-waiting]';
+    const action=zone+' [data-culture-primary-action]';
+    const readKey='kq:dice-result-read:v1:';
+    const url=(variant)=>`${origin}/arene/placard?scenario=resume-care-dice&view=game&zone=culture-1&run=${runId}&diceCase=${variant}`;
+    for (const width of (process.env.KQ_DICE_RESULT_WIDTHS?.split(',').map(Number) ?? [320,390,844,1440])) {
+      const touch=width<1000;
+      const press=async selector=>{
+        const el=await page.waitForSelector(selector,{visible:true});
+        await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+        if(touch)await el.tap();else await keyClick(selector);
+      };
+      for(const variant of ['pending','first','result','next']){
+        if(variant==='pending') {
+          await load('resume-care-dice', width, 'view=game&zone=culture-1&run='+runId+'&diceCase=pending');
+          await page.goto(url(variant),{waitUntil:'domcontentloaded'});
+        } else await page.goto(url(variant),{waitUntil:'domcontentloaded'});
+        if(variant==='pending'){
+          await page.waitForSelector(scene+'[data-phase=rolled]',{visible:true});
+          assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Valider le résultat');
+        }
+        if(variant==='first'||variant==='next'){
+          const entry=zone+' [data-culture-open-dice]';
+          await page.waitForSelector(entry,{visible:true});
+          assert.equal(await page.$(scene),null);
+          await press(entry);
+          await page.waitForSelector(scene+'[data-phase=prepare]',{visible:true});
+          assert.equal((await mutations()).length,0);
+        }
+        if(variant==='result'){
+          await page.waitForSelector(scene+'[data-phase=resolved]',{visible:true});
+          assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Fermer le résultat');
+          await page.reload({waitUntil:'domcontentloaded'});
+          await page.waitForSelector(scene+'[data-phase=resolved]',{visible:true});
+          const before=(await fixture()).production.game;
+          await page.$eval(action,node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+          if(process.env.KQ_SKIP_JOURNEY_CAPTURES!=='1')await page.screenshot({path:resolve(output,`lancer-resultat-${width}.png`)});
+          await press(action);
+          await page.waitForSelector(scene,{hidden:true});
+          await page.waitForSelector(next+' time,'+waiting+' time',{visible:true});
+          await page.waitForFunction(()=>document.activeElement?.matches('[data-culture-next-summary], [data-culture-dice-waiting], [data-culture-waiting]'));
+          assert.deepEqual((await fixture()).production.game,before);
+          assert.equal((await mutations()).length,0,'Fermer le résultat ne rejoue ni le lancer ni la validation');
+          assert.equal((await page.evaluate(prefix=>Object.keys(localStorage).filter(key=>key.startsWith(prefix)),readKey)).length,1);
+          await page.reload({waitUntil:'domcontentloaded'});
+          await page.waitForSelector(next+' time,'+waiting+' time',{visible:true});
+          assert.equal(await page.$(scene),null);
+          await page.goto(`${origin}/arene/placard?scenario=resume-care-dice&view=workshop`,{waitUntil:'domcontentloaded'});
+          await page.waitForSelector('[data-plan-access-list]',{visible:true});
+          await page.goto(url('result'),{waitUntil:'domcontentloaded'});
+          await page.waitForSelector(next+' time,'+waiting+' time',{visible:true});
+          assert.equal(await page.$(scene),null,'Le résultat ne réapparaît pas au retour dans la zone');
+          await layout();
+          if(process.env.KQ_SKIP_JOURNEY_CAPTURES!=='1')await page.screenshot({path:resolve(output,`lancer-replie-${width}.png`)});
+        }
+      }
+      results.push({width,touch,firstRequiresOpening:true,unvalidatedStillVisible:true,unreadSurvivesReload:true,closedStaysClosed:true,nextTurnAvailable:true,mutations:0});
     }
   } else if (zoneHealthOnly) {
     const runId='61000000-0000-4000-8000-000000000001';
@@ -2749,7 +2832,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
     assert.equal((await mutations()).length, 0);
     results.push({ unreadableSavePreserved: true });
   }
-  if (!cutawayWaterOnly && !careFocusOnly && !sowingTargetOnly && !sectionSignsOnly && !zoneHealthOnly && !resumeCareOnly && !trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !storageOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
+  if (!diceResultOnly && !cutawayWaterOnly && !careFocusOnly && !sowingTargetOnly && !sectionSignsOnly && !zoneHealthOnly && !resumeCareOnly && !trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !storageOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
   for (const width of [1440, 390, 320]) {
     await load('preparation', width); const expected = await prepare(); await openPlan(); await layout();
     await screenshot('plan-return-' + width); await keyClick('[data-placard-back="game"]');
@@ -2802,7 +2885,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
   assert.deepEqual((await fixture()).production.game, launched); assert.equal((await mutations()).length, 0);
   results.push({ scenario: 'a culture already started elsewhere is resumed without applying the remembered preparation' });
   }
-  if (!cutawayWaterOnly && !careFocusOnly && !sowingTargetOnly && !sectionSignsOnly && !zoneHealthOnly && !resumeCareOnly && !trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !preparationOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
+  if (!diceResultOnly && !cutawayWaterOnly && !careFocusOnly && !sowingTargetOnly && !sectionSignsOnly && !zoneHealthOnly && !resumeCareOnly && !trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !preparationOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
   const linkedStorage = `[data-harvest-open-storage="${targetId}"]`;
   async function activateStorageShortcut() {
     // When the main action is a sale or a trim, storage is legitimately

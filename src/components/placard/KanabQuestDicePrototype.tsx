@@ -20,6 +20,7 @@ import { KqCultureZoneWater } from "./KqCultureZoneWater";
 import { KqCultureBuddies, hasKqFreePreparationZone } from "./KqCultureBuddies";
 import { getKqBuddieSelectionContext, KqBuddieCultivationStats } from "./KqBuddieCultivationStats";
 import { KqCultureTimeline, formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqDiceWaiting, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
+import { hasReadKqDiceResult, KQ_DICE_RESULTS_READ_PREFIX, saveReadKqDiceResult } from "./kq-dice-result-read";
 import { formatKqFarmDate, getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { KQ_PLAYER_DAILY_HOURS } from "@/lib/kanab-quest-player-work";
 import { measureKqGameMilestone } from "@/lib/kq-first-session-measurement";
@@ -70,7 +71,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import Link from "@/components/navigation/NavigationLink";
 import { ArrowRight, Banknote, CalendarDays, Check, ChevronDown, CircleHelp, Dices, Flame, Layers3, Leaf, RotateCcw, Scale, ShoppingBag, Sparkles, Sprout, Star, Swords, Target, Trophy, X, Zap } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { playKqDiceAnimation } from "@/lib/kanab-quest-dice-animation";
 import {
   advanceKqStage,
@@ -491,6 +492,14 @@ type KqDiceProps = {
   initialPreparation?: KqPreparationSelection;
 };
 
+function subscribeToReadDiceResults(notify: () => void) {
+  const sync = (event: StorageEvent) => {
+    if (event.key?.startsWith(KQ_DICE_RESULTS_READ_PREFIX) || event.key === null) notify();
+  };
+  window.addEventListener("storage", sync);
+  return () => window.removeEventListener("storage", sync);
+}
+
 export function KanabQuestDicePrototype(props: KqDiceProps) {
   const warehouseHref = `/arene/placard?view=workshop${props.initialZoneId ? `&zone=${encodeURIComponent(props.initialZoneId)}` : ""}`;
   return <>{props.showWarehouseNavigation !== false && props.apiScope === "player" && !props.tutorial && props.viewMode !== "arena" ? <nav className={styles.zoneNavigation} aria-label="Navigation de la culture">{props.onOpenWarehouse ? <button type="button" onClick={() => props.onOpenWarehouse?.(props.initialZoneId)}>← L’entrepôt</button> : <Link href={warehouseHref}>← L’entrepôt</Link>}</nav> : null}<KqGameSession key={`${props.apiScope ?? "admin"}:${props.initialZoneId ?? ""}:${props.initialRunId ?? ""}:${props.initialCampaign ? "campaign" : "single"}:${props.focusCare ? "care" : "default"}`} {...props} /></>;
@@ -864,15 +873,24 @@ function KqGameSession({
   const cycleView = state.cultureCycle;
   const currentEvent = cycleView?.events[state.stageIndex];
   const currentOccurrence = currentEvent && `${remoteRunId}:${currentEvent.id}`;
+  const resultRun = state.campaign?.leaderRunId ?? remoteRunId;
+  const resolvedResult = resultRun && currentEvent?.status === "resolved" && state.phase === "resolved"
+    ? `${resultRun}:${currentEvent.id}` : null;
+  const readResult = useCallback(() => {
+    if (!resolvedResult) return false;
+    try { return hasReadKqDiceResult(tutorial?.storage ?? isolatedStorage?.persistent ?? window.localStorage, resolvedResult); }
+    catch { return false; }
+  }, [resolvedResult, tutorial, isolatedStorage]);
+  const resultRead = useSyncExternalStore(subscribeToReadDiceResults, readResult, () => false);
   const zoneBriefMode = inWarehouseZone && !!onOpenZoneHealth && !!cycleView && !state.campaign && !api.isTutorial
     && !state.cultureDead && state.stageIndex < 5 && state.phase !== "complete";
-  // A confirmed new turn can be opened from the fiche without rolling. Do not
-  // hide a roll or result already in progress, or change the first-semis guide.
-  const gateZoneDice = zoneBriefMode && state.stageIndex > 0 && state.phase === "prepare"
+  // An available turn is opt-in in the zone fiche. An unfinished roll and an
+  // unread result remain visible even after navigating away.
+  const gateZoneDice = inWarehouseZone && !api.isTutorial && !state.cultureDead && state.stageIndex < 5 && state.phase === "prepare"
     && currentOccurrence !== undefined && openedZoneDice !== currentOccurrence;
   const { decisionAvailable: cycleDecisionAvailable, harvestReady: cycleHarvestReady, dryingReadyTime,
     drying: cycleDrying, open: cycleSceneOpen } = getKqCultureScene(state, cycleNowMs,
-      gateZoneDice || deferredEvent !== undefined && deferredEvent === currentOccurrence);
+      gateZoneDice || resultRead || deferredEvent !== undefined && deferredEvent === currentOccurrence);
   const manualDryingChoice = isPlayerMode && !practiceSession && !!remoteRunId && !!state.warehouse
     && !state.campaign && cycleHarvestReady;
   const [dryingOffer, setDryingOffer] = useState<{ runId: string; methods: KqDryingMethod[]; airflow: Partial<Record<KqDryingMethod,KqDryerAirSnapshot>> } | null>(null);
@@ -3456,8 +3474,19 @@ function KqGameSession({
     if (primaryAction === "roll") {
       await roll();
     } else if (cycleView && primaryAction === "advance" && (state.stageIndex < 4 || manualDryingChoice)) {
+      if (resolvedResult) {
+        try { saveReadKqDiceResult(tutorial?.storage ?? isolatedStorage?.persistent ?? window.localStorage, resolvedResult); }
+        catch { /* Closing still works now if browser storage is unavailable. */ }
+      }
       setDeferredEvent(currentOccurrence);
-      window.requestAnimationFrame(() => gameViewportRef.current?.querySelector<HTMLElement>("[data-culture-next-summary], [data-culture-waiting]")?.focus({ preventScroll: true }));
+      window.requestAnimationFrame(() => {
+        const viewport = gameViewportRef.current;
+        const next = viewport?.querySelector<HTMLElement>("[data-culture-next-summary]")
+          ?? viewport?.querySelector<HTMLElement>("[data-culture-dice-waiting]")
+          ?? viewport?.querySelector<HTMLElement>("[data-culture-waiting]");
+        next?.focus({ preventScroll: true });
+        next?.scrollIntoView({ block: "nearest", behavior: "instant" });
+      });
     } else {
       const nextState = await applyGameAction(primaryAction);
       if (nextState?.phase === "prepare") focusTurnElement("[data-culture-situation]");
@@ -3526,7 +3555,7 @@ function KqGameSession({
               {state.phase === "prepare" ? <Dices aria-hidden="true" /> : null}
               {cardRecovery ? "Culture à vérifier" : rolling ? "Les dés roulent…" : diceVisualSyncing ? "Mise à jour des dés…" : (remoteAction !== null || careBusy) ? "Confirmation…"
                 : culturePanel !== "play" ? "Revenir aux dés" : state.phase === "prepare" ? cultureRollBlocked ? cultureWork.quote?.source === "blocked" ? "Culture en attente" : "Heures à vérifier" : "Lancer les dés" : state.phase === "rolled" ? "Valider le résultat"
-                  : state.stageIndex === KQ_STAGES.length - 1 ? "Révéler la Récolte" : cycleView ? state.stageIndex === 4 ? "Lancer la récolte" : "Fermer le résultat" : "Étape suivante"}
+                  : state.stageIndex === KQ_STAGES.length - 1 ? "Révéler la Récolte" : cycleView ? state.stageIndex === 4 && !manualDryingChoice ? "Lancer la récolte" : "Fermer le résultat" : "Étape suivante"}
             </button>
   </div>;
 
@@ -3557,7 +3586,7 @@ function KqGameSession({
         <p><strong>{diceWaiting.checking ? "Ouverture des dés à confirmer" : diceWaiting.delay ? `Prochain lancer dans ${diceWaiting.delay}` : "Prochain lancer prévu"}</strong>{diceWaiting.delay && " (temps réel)"}</p>
         <p><time dateTime={diceWaiting.opensAt}>{diceWaiting.date}</time> (Paris)</p>
       </div>
-      : cycleDecisionAvailable && !cycleSceneOpen ? <button className={styles.primaryButton} type="button" data-zone-next-dice
+      : cycleDecisionAvailable && !cycleSceneOpen ? <button className={styles.primaryButton} type="button" data-zone-next-dice data-culture-open-dice
         disabled={cycleRefreshPaused} onClick={openDiceScene}>Voir les dés</button>
       : cycleSceneOpen ? <p><strong>{state.phase === "rolled" ? "Lancer en cours · bilan à valider" : state.phase === "resolved" ? "Bilan disponible" : "Tour prêt à jouer"}</strong></p>
       : <p><strong>Aucune échéance confirmée</strong></p>)}
@@ -3598,7 +3627,7 @@ function KqGameSession({
           ? "L’heure prévue est passée. Le jeu doit encore confirmer l’ouverture des dés. Heure prévue : "
           : "Prochain lancer : "}<time dateTime={firstSownNext.opensAt}>{firstSownNext.date}</time> (heure de Paris).</p>
           : <p>Les dés sont disponibles. Tu peux examiner la situation avant de lancer.</p>}
-        {firstSownNext.kind === "ready" && <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={openDiceScene}>Voir les dés</button>}
+        {firstSownNext.kind === "ready" && <button type="button" className={styles.primaryButton} data-culture-open-dice disabled={cycleRefreshPaused} onClick={openDiceScene}>Voir les dés</button>}
         {firstSownNext.kind === "waiting" && !firstSownNext.checking && !api.isTutorial && <FirstDecision />}
       </aside>}
 
@@ -3627,7 +3656,7 @@ function KqGameSession({
             {visibleClue && <p data-culture-first-clue>{visibleClue}</p>}
           </div>
         )}
-        {diceWaiting && !firstSownNext ? <div className={styles.zoneFollowupDate} data-culture-dice-waiting>
+        {diceWaiting && !firstSownNext ? <div className={styles.zoneFollowupDate} data-culture-dice-waiting tabIndex={-1}>
           <strong>{diceWaiting.checking ? "Ouverture des dés à confirmer" : diceWaiting.delay ? `Prochain lancer dans ${diceWaiting.delay}` : "Prochain lancer prévu"}</strong>
           <small>{diceWaiting.stage} · <time dateTime={diceWaiting.opensAt}>{diceWaiting.date}</time> (heure de Paris){diceWaiting.checking ? "" : " · temps réel"}</small>
         </div> : !firstSownNext && cycleSceneOpen && cycleDecisionAvailable ? <p className={styles.zoneFollowupDate}>Prochaine action : les dés sont disponibles.</p> : null}
@@ -3663,7 +3692,7 @@ function KqGameSession({
       {!cycleSceneOpen && (!simpleZone || cycleHarvestReady) && <section className={styles.cycleWaiting} data-culture-waiting tabIndex={-1}>
         <div>
           {!firstSownNext && !(hasFollowupSummary && diceWaiting) && <KqChapterHeading title={trimInProgress ? "Trim à frais en cours" : cycleDrying ? "Séchage en cours" : cycleHarvestReady ? "Récolte à organiser" : cycleDecisionAvailable ? "Dés disponibles" : diceWaiting ? diceWaiting.checking ? "Ouverture des dés à confirmer" : "Dés pas encore disponibles" : "Préparer la suite"} compact />}
-          {diceWaiting && !firstSownNext && !hasFollowupSummary && <div data-culture-dice-waiting>
+          {diceWaiting && !firstSownNext && !hasFollowupSummary && <div data-culture-dice-waiting tabIndex={-1}>
             <p>{diceWaiting.checking
               ? "L’heure prévue est passée. Le jeu doit encore confirmer que les dés sont disponibles."
               : "Il faut laisser passer du temps réel avant de pouvoir lancer les dés."}</p>
@@ -3693,7 +3722,7 @@ function KqGameSession({
           </div> : !manualDryingChoice || dryingMethods?.length === 0
             ? <p>Le lot peut être récolté. Vérifie la place au Séchoir avant de lancer.</p> : null)}
           <div className={styles.cycleActions}>
-            {cycleDecisionAvailable && !firstSownNext && <button type="button" className={styles.primaryButton} disabled={cycleRefreshPaused} onClick={openDiceScene}>Ouvrir les dés</button>}
+            {cycleDecisionAvailable && !firstSownNext && <button type="button" className={styles.primaryButton} data-culture-open-dice disabled={cycleRefreshPaused} onClick={openDiceScene}>Ouvrir les dés</button>}
             {cycleHarvestReady && (!manualDryingChoice || dryingMethods !== undefined) && <button type="button" className={styles.primaryButton}
               disabled={cycleRefreshPaused || remoteAction !== null || (!!dryingMethods?.length && !pickedDryingMethod)}
               onClick={() => void applyGameAction("advance", pickedDryingMethod)}>{pickedDryingMethod ? "Confirmer le séchage du lot" : "Lancer la récolte"}</button>}
