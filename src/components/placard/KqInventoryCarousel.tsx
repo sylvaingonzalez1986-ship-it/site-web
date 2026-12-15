@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import { useState, type CSSProperties } from "react";
 import { ZoomIn } from "lucide-react";
@@ -36,7 +37,7 @@ export function KqInventoryCarousel({ inventory, selectedCodes, onAdd, onRemove,
     <KqCardCarousel id="inventory-carousel-title" title="Ton inventaire" label="Cartes Botte du Chanvrier de ton inventaire" count={cards.length} resetKey={`${filter}:${category}:${rarity}`}
       intro={<div className={styles.toolbar}>
         <nav className={styles.ownership} aria-label="Filtrer ton inventaire">{([['owned', 'Possédées'], ['all', 'Toutes'], ['missing', 'Manquantes']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}</nav>
-        <span role="status">{loading ? "Chargement de tes cartes…" : error ? "Stock indisponible" : `${owned}/${KQ_CARDS.length} cartes possédées · ${cards.length} affichée${cards.length > 1 ? "s" : ""} · ${selectedCodes.length} dans ton deck`}</span>
+        {loading ? <KqGameLoading>Chargement de tes cartes…</KqGameLoading> : <span role="status">{error ? "Stock indisponible" : `${owned}/${KQ_CARDS.length} cartes possédées · ${cards.length} affichée${cards.length > 1 ? "s" : ""} · ${selectedCodes.length} dans ton deck`}</span>}
         <details className={styles.filters}>
           <summary>Affiner les cartes <small>{category !== "all" || rarity !== "all" ? [category !== "all" ? CATEGORIES[category] : null, rarity !== "all" ? KQ_CARD_RARITY_LABELS[rarity as keyof typeof KQ_CARD_RARITY_LABELS] : null].filter(Boolean).join(" · ") : "Catégorie · rareté"}</small></summary>
           <nav className={styles.categories} aria-label="Filtrer par catégorie">

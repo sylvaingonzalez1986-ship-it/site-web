@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -206,7 +207,7 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSow
           { label: "Soins facultatifs", value: "Hors réserve", detail: "Payés séparément." },
           { label: "À la vente", value: `TVA de jeu de ${KQ_VAT_PERCENT} % du HT`, detail: "Les frais éventuels dépendent du canal choisi." },
         ]} /></details>
-      </> : loading ? <p role="status">{snapshot ? "Actualisation des charges…" : "Calcul des charges…"}</p>
+      </> : loading ? <KqGameLoading>{snapshot ? "Actualisation des charges…" : "Calcul des charges…"}</KqGameLoading>
         : !error ? <p className={styles.error} role="alert">Les charges sont incomplètes. Actualise pour vérifier les montants et la surface avant de commencer.</p> : null}
       {campaignMembers && <details><summary>Détail par zone</summary><ul>{campaignMembers.map(member => <li key={member.runId}><span>{member.warehouse.zones[0]?.name}</span><b>{formatKqCash(member.warehouse.operatingCostCents)}</b></li>)}</ul>{invoices.map(item => <p key={item.runId}>{campaignMembers.find(member => member.runId === item.runId)?.warehouse.zones[0]?.name} : {formatKqCash(item.remainingCents)} restant.</p>)}</details>}
       {campaignMembers && <p><Link href="/arene/placard?view=staff&section=accounting">Consulter les factures</Link></p>}
@@ -245,7 +246,7 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSow
       })}</ul><p>{formatKqCash(quote.tariffCentsPerKwh)} virtuel / kWh. Le temps hors ligne ne change pas le montant.{physicalQuote ? " La consommation découle des appareils entiers et des heures équivalentes simulées. L’installation est figée pour toute la culture." : sharedInstallation ? " Cette ancienne culture conserve son devis : séchoir et sécurité comptés une seule fois, solaire appliqué à l’installation." : lockedQuote ? " Les consommations suivent le matériel enregistré au début de cette culture. Ce devis reste inchangé." : buildingInstallation ? " Chaque tente consomme pour sa culture ; séchoir et sécurité sont comptés une fois par bâtiment. Le solaire réduit la facture de son bâtiment." : " Chaque tente paie ses appareils, y compris son séchoir à fleurs et sa sécurité. Son solaire réduit uniquement sa propre facture."}</p></details>
       {invoice ? <p className={styles.stamp} data-paid={invoice.remainingCents === 0}>{invoice.remainingCents === 0 ? <><Check size={17} /> Réglée</> : `Reste sur ce cycle : ${formatKqCash(invoice.remainingCents)}`}</p> : null}
       {lockedQuote && invoice && quote.totalWattHours > 0 ? <p><Leaf size={16} /> Rendement énergétique : {(invoice.harvestGrams * 1000 / quote.totalWattHours).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} g/kWh</p> : null}
-    </> : !snapshot && !error ? <p role="status">Lecture du compteur…</p> : null}
+    </> : !snapshot && !error ? <KqGameLoading>Lecture du compteur…</KqGameLoading> : null}
     {selectedMode && brokenEquipment.length > 0 ? <p className={styles.error} role="status"><strong>Matériel hors service :</strong> {brokenEquipment.join(", ")}. Ses bonus sont désactivés.{fallbackEquipment.length > 0 ? ` Dépannage : ${fallbackEquipment.join(", ")}.` : ""} Remplace-le dans ton entrepôt pour retrouver ses bonus.</p> : null}
     {selectedMode && wearPreviews.length > 0 ? <section className={styles.wearPreview} aria-label="Usure prévue du matériel">
       <strong>Usure du matériel historique · {KQ_ENERGY_MODES[selectedMode].name}</strong>

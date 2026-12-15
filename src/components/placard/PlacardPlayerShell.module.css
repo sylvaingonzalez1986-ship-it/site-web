@@ -112,8 +112,6 @@
 .commandArt { --kq-menu-art-size: 30px; }
 .menuTrigger, .arenaReturn { min-height: 46px; }
 .shortReturn { display: none; }
-.triggerLabel { display: grid; gap: 1px; text-align: left; }
-.triggerLabel small { font-size: 12px; line-height: 1.05; }
 .drawerClose { flex: none; width: 44px; height: 44px; padding: 0; --game-control-edge: 9px; }
 :is(.navDestination, .menuTrigger, .arenaReturn, .drawerClose, .learningButton):focus-visible { outline: 3px solid #086356; outline-offset: 2px; box-shadow: 0 0 0 5px #fff3d5; }
 @media (hover: hover) {

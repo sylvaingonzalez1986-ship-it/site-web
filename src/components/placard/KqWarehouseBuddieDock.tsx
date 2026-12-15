@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripHorizontal, LockKeyhole, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
@@ -203,7 +204,7 @@ export function KqWarehouseBuddieDock({ buddies, runs, zones, disabled, open, on
 
   return <section ref={dock} className={styles.dock} data-warehouse-buddie-dock data-open={open} aria-labelledby={`${id}-title`}>
     <header className={styles.header}>
-      <div><h3 id={`${id}-title`}><button ref={toggle} type="button" className={styles.toggle} data-warehouse-buddie-toggle aria-expanded={open} aria-controls={`${id}-panel`} aria-label={open ? "Réduire le carrousel des Buddies" : "Choisir mes Buddies"} onClick={changeOpen}><span>{open ? "Mes Buddies" : "Choisir mes Buddies"} <small>{owned.length}</small></span>{open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}</button></h3>{open && <p role="status" aria-live="polite">{!buddies ? "Chargement…" : ghost ? "Relâche dans une zone" : selectedCode ? "Choisis une zone" : "Fiche au clic · glisse pour placer"}</p>}</div>
+      <div><h3 id={`${id}-title`}><button ref={toggle} type="button" className={styles.toggle} data-warehouse-buddie-toggle aria-expanded={open} aria-controls={`${id}-panel`} aria-label={open ? "Réduire le carrousel des Buddies" : "Choisir mes Buddies"} onClick={changeOpen}><span>{open ? "Mes Buddies" : "Choisir mes Buddies"} <small>{owned.length}</small></span>{open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}</button></h3>{open && <p role="status" aria-live="polite">{!buddies ? null : ghost ? "Relâche dans une zone" : selectedCode ? "Choisis une zone" : "Fiche au clic · glisse pour placer"}</p>}</div>
       {open && <div className={styles.actions}>
         <button type="button" data-warehouse-buddie-scroll-by="previous" aria-label="Buddies précédents" aria-controls={`${id}-cards`} disabled={!scroll.previous} onClick={() => scrollBy(-1)}><ChevronLeft size={19} /></button>
         <button type="button" data-warehouse-buddie-scroll-by="next" aria-label="Buddies suivants" aria-controls={`${id}-cards`} disabled={!scroll.next} onClick={() => scrollBy(1)}><ChevronRight size={19} /></button>
@@ -245,7 +246,7 @@ export function KqWarehouseBuddieDock({ buddies, runs, zones, disabled, open, on
           </button>
         </div>;
       })}</div>
-      {!owned.length && <p className={styles.empty}>{buddies ? "Tes cartes de collection apparaîtront ici." : "Chargement de tes cartes…"}</p>}
+      {!owned.length && (buddies ? <p className={styles.empty}>Tes cartes de collection apparaîtront ici.</p> : <KqGameLoading className={styles.empty}>Chargement de tes cartes…</KqGameLoading>)}
     </div>
     <div className={styles.scrollBand} data-warehouse-buddie-scroll role="scrollbar" aria-label="Faire défiler les Buddies" aria-controls={`${id}-cards`} aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scroll.percent} tabIndex={owned.length ? 0 : -1}
       onKeyDown={scrollKey} onPointerDown={startScroll} onPointerMove={moveScroll} onPointerUp={finishScroll} onPointerCancel={finishScroll} onLostPointerCapture={finishScroll}>

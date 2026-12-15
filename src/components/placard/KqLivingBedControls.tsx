@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import {KQ_BED_WORM_GUILDS,KQ_BED_WORM_LABELS} from "@/lib/kq-medium-recipes";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {createClientRequestKey} from "@/lib/client-request-key";
@@ -270,7 +271,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
  }
  return <section className={`${styles.card} ${mixStyles.bed}`} aria-label="Bac de sol vivant" data-living-bed={zoneId}
   onKeyDown={event=>{if(offer&&event.key==="Escape"){event.preventDefault();event.stopPropagation();if(!busy)cancelOffer();}}}>
-  {!view&&!error&&<p role="status">Lecture du bac…</p>}
+  {!view&&!error&&<KqGameLoading>Lecture du bac…</KqGameLoading>}
   {error&&!offer&&<p role="alert">{error}</p>}
   {view&&!living&&<p>Le parcours du bac n’est pas disponible sur cette version.</p>}
   {view&&living&&zone&&!bed&&item&&<>

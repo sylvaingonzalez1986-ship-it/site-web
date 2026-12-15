@@ -37,3 +37,22 @@ describe("Gravures de la version Estran", () => {
     }
   });
 });
+
+describe("Illustrations du menu Destinations", () => {
+  it.each(["quarter", "harvest", "warehouse", "commerce", "help-workshop", "accounts",
+    "staff", "social", "missions", "school", "card-shop", "field-guide", "arena"] as const)(
+    "utilise le dessin original pour %s même avec le thème Estran", kind => {
+      const game = renderToStaticMarkup(createElement(KqEstranArt, null,
+        createElement(KqPrintedArt, { kind, variant: "destination" })));
+      expect(game).toContain(`/placard/ui/navigation/${kind}-v2.webp`);
+      expect(game).toContain('alt=""');
+      expect(game).toContain('aria-hidden="true"');
+      expect(game).not.toContain("data-kq-emblem");
+    });
+  it("ne remplace pas l’illustration d’aide de l’Atelier", () => {
+    const game = renderToStaticMarkup(createElement(KqEstranArt, null,
+      createElement(KqPrintedArt, { kind: "help-workshop" })));
+    expect(game).toContain('data-kq-emblem="atelier"');
+    expect(game).not.toContain("help-workshop-v2.webp");
+  });
+});

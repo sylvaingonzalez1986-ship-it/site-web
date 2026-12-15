@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import { KqCounterArt, KqLotSeal } from "./KqCounterArt";
 import Link from "next/link";
@@ -605,7 +606,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     </section> : null}
     {!loading && demands ? <KqCustomerDemandDashboard data={data} now={liveNow} busy={busy || refreshing} onRetry={() => void load()} onChooseLot={chooseDemandLot} onOpenCulture={onOpenCulture} onOpenListings={openDemandListings} onBrowseLots={browseDemandLots} /> : null}
     {!workshop && !demands && mode === undefined ? <button type="button" className={styles.back} onClick={() => changeMode("demands")}>← Demandes du moment</button> : null}
-    {loading ? <p className={styles.loading}><LoaderCircle className={styles.spin} /> {workshop ? "Lecture des lots de l’atelier…" : "Ouverture du comptoir…"}</p> : data && !demands && !missingRequestedLot ? <section key={screen} className={styles.flow} aria-labelledby={dashboard ? undefined : "commerce-step-title"}>
+    {loading ? <KqGameLoading className={styles.loading}>{workshop ? "Lecture des lots de l’atelier…" : "Ouverture du comptoir…"}</KqGameLoading> : data && !demands && !missingRequestedLot ? <section key={screen} className={styles.flow} aria-labelledby={dashboard ? undefined : "commerce-step-title"}>
       {!workshop && !dashboard && !starterPath && !emptyComptoir && !saleComplete ? <ol className={styles.steps} aria-label="Les étapes de la vente">{["Récolte", "Préparation", "Mode de vente", "Validation"].map((step, index) => <li key={step} aria-current={index === currentStep ? "step" : undefined} data-complete={index < currentStep}><span aria-hidden="true">{index < currentStep ? <Check size={13} /> : index + 1}</span>{step}</li>)}</ol> : null}
       {!dashboard && !saleComplete && (raw || stock || onlineScreen) ? <button className={styles.back} disabled={workshop && workshopBusy} onClick={() => stock && channel ? chooseChannel(null) : choose("")}>← {stock && channel ? "Comparer les circuits" : "Retour aux lots"}</button> : null}
       {!dashboard ? <h2 id="commerce-step-title" ref={heading} data-commerce-view-heading tabIndex={-1} className={onlineScreen ? "sr-only" : undefined}>{title}</h2> : null}

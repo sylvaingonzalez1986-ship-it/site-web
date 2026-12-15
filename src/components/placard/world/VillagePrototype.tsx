@@ -1,11 +1,12 @@
 "use client";
 
+import "../kq-estran.css";
 import { KqGameLoading } from "../KqGameLoading";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Component, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { BookOpen, Compass, House, Landmark, Mail, Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan, Settings, ShoppingBag, Sprout, Store, Swords, Target, UsersRound } from "lucide-react";
+import { Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan, Settings } from "lucide-react";
 import { QuarterAppearanceEditorContext, QuarterCharacterContext } from "../../contest/QuarterCharacterContext";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_FARM_GUIDE_OPEN_EVENT } from "@/lib/kanab-quest-guide-navigation";
@@ -16,6 +17,8 @@ import { HEMP_FARM, HEMP_FARM_ID, VILLAGE_PLACES, type VillagePlaceId } from "./
 import { KqMailbox } from "../KqMailbox";
 import { KqPlacardNavigation, type PlacardNavKey } from "../KqPlacardNavigation";
 import { KqEmblem } from "../KqEmblem";
+import { KqPrintedArt } from "../KqPrintedArt";
+import { KqVillageArt } from "./KqVillageArt";
 import type { VillageCameraRequest } from "./VillageCanvas";
 import { VillageActivities } from "./VillageActivities";
 import { useVillageActivity, useVillageMotionPreference, villageBuildingStatus } from "./useVillageActivity";
@@ -27,7 +30,6 @@ import styles from "./VillagePrototype.module.css";
 
 const Scene = dynamic(() => import("./VillageCanvas"), { ssr: false });
 const KorriganMarket = dynamic(() => import("./KorriganMarket").then(module => module.KorriganMarket), { ssr: false });
-const ICONS = { warehouse: House, bank: Landmark, office: UsersRound, market: Store, shop: ShoppingBag, arena: Swords, missions: Target, collection: BookOpen, [HEMP_FARM_ID]: Sprout };
 const DESTINATIONS = [...VILLAGE_PLACES, HEMP_FARM];
 const DEFAULT_CAMERA: VillageCameraRequest = { rotation: 0, zoom: 1, reset: 0 };
 const HIDDEN_LABELS_KEY = "kq:village:building-labels-hidden";
@@ -192,7 +194,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     return () => previous.forEach(({ node, inert }) => { node.inert = inert; });
   }, []);
 
-  return <div className={`${styles.root} ${retro.surface}`} data-village-prototype data-village-integrated={!!navigateGame || undefined} data-activity-open={activityOpen || undefined} data-village-building-open={!activityOpen && !!selectedPlace || undefined} onKeyDown={event => {
+  return <div className={`${styles.root} ${retro.surface}`} data-village-prototype data-kq-skin="estran" data-village-integrated={!!navigateGame || undefined} data-activity-open={activityOpen || undefined} data-village-building-open={!activityOpen && !!selectedPlace || undefined} onKeyDown={event => {
     if (event.key === "Escape" && !event.defaultPrevented && !(event.target as Element).closest("dialog")) {
       if (activityOpen) { event.stopPropagation(); onCloseActivity?.(); }
       else if (selected) { event.stopPropagation(); closeActivities(); }
@@ -202,9 +204,9 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
       <h1 className={styles.srOnly} hidden={activityOpen}>Mon quartier</h1>
       <nav className={styles.headerActions} aria-label="Commandes du quartier">
         <KqPlacardNavigation unifiedWarehouse={unifiedWarehouse} active={activeNav} locationLabel={locationLabel} onNavigate={navigate} onHighlight={highlight} onOpenWorkshop={() => openDestination("/arene/placard?view=workshop&section=processing")} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
-          activityOpen && !showActivityReturn ? null : onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqEmblem kind="hub" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
-            <KqEmblem kind={activityOpen ? "hub" : "missions"} /><span>{activityOpen ? "Quartier" : onObjectiveHost ? "Objectif" : "Ma partie"}</span>
-          </button></> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqEmblem kind="hub" /><span>Retour au jeu</span></Link>
+          activityOpen && !showActivityReturn ? null : onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqPrintedArt kind="quarter" variant="destination" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
+            {activityOpen ? <KqPrintedArt kind="quarter" variant="destination" /> : <KqEmblem kind="missions" />}<span>{activityOpen ? "Quartier" : onObjectiveHost ? "Objectif" : "Ma partie"}</span>
+          </button></> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqPrintedArt kind="quarter" variant="destination" /><span>Retour au jeu</span></Link>
         } />
         {!activityOpen && !selected && !marketOpen && competitionControl}
       </nav>
@@ -248,7 +250,6 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
         {unavailable && !isNight && <button className={styles.control} type="button" data-npc-access="loic"
           aria-label="Ouvrir le tutoriel avec Loïc" aria-haspopup="dialog" onClick={openGuide}>Loïc · Tutoriel</button>}
         {DESTINATIONS.map(place => {
-          const Icon = ICONS[place.id];
           const support = place.id === HEMP_FARM_ID;
           const status = villageBuildingStatus(place.id, snapshot);
           return <button type="button" key={place.id} ref={node => { if (node) labels.current.set(place.id, node); else labels.current.delete(place.id); }}
@@ -259,14 +260,14 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
             onFocus={event => {
               if (event.currentTarget.matches(":focus-visible") && (!support || (!restoringFocus.current && event.currentTarget.dataset.offscreen === "true"))) setFocused(place.id);
             }} onBlur={() => setFocused(null)}>
-            <Icon className={styles.labelIcon} size={18} aria-hidden="true" /><span>{place.name}{status ? <small>{status}</small> : null}</span>
+            <span>{place.name}{status ? <small>{status}</small> : null}</span>
           </button>;
         })}
         <KqMailbox onOpenPacks={() => openDestination("/arene/placard?view=shop")} renderTrigger={open =>
           <button ref={node => { mailboxTrigger.current = node; if (node) labels.current.set("mailbox", node); else labels.current.delete("mailbox"); }}
             className={unavailable ? styles.control : `${styles.label} ${styles.mailboxTrigger}`} type="button" aria-label="Ouvrir la boîte aux lettres" aria-haspopup="dialog" onClick={open}
             onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setMailboxFocused(true); }} onBlur={() => setMailboxFocused(false)}>
-            <Mail className={styles.labelIcon} size={18} aria-hidden="true" /><span>Courrier</span>
+            <KqVillageArt kind="mailbox" className={styles.labelIcon} /><span>Courrier</span>
           </button>
         } />
         {isNight && <button type="button" ref={node => {
@@ -296,7 +297,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
         <button className={styles.iconControl} type="button" data-village-motion-toggle aria-label={motionStopped ? "Lancer les animations" : "Mettre les animations en pause"} aria-pressed={!motionStopped} onClick={toggleMotion}>{motionStopped ? <Play size={18} /> : <Pause size={18} />}</button>
         <span />
         <button ref={orientationTrigger} className={`${styles.iconControl} ${styles.orientationToggle}`} type="button" aria-label="Orientation de la caméra" aria-expanded={orientationOpen} aria-controls={orientationId}
-          onClick={() => setOrientationOpen(open => !open)}><Compass size={20} aria-hidden="true" /></button>
+          onClick={() => setOrientationOpen(open => !open)}><KqVillageArt kind="camera-compass" /></button>
         <div id={orientationId} className={styles.orientationChoices} data-open={orientationOpen || undefined}>
           <button className={styles.iconControl} type="button" aria-label="Tourner à gauche" onClick={() => rotate(-1)}><RotateCcw size={19} /></button>
           <button className={styles.iconControl} type="button" aria-label="Tourner à droite" onClick={() => rotate(1)}><RotateCw size={19} /></button>

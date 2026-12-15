@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { X } from "lucide-react";
 import { applyKqRemoteCare, createKqScopedRequest, getKqRemoteActiveRun, getKqRemoteCareShop, type KqRemoteActiveRun } from "@/lib/kanab-quest-api";
@@ -99,7 +100,7 @@ export function KqWarehouseHealthDose({product, artRef, target, plan, runs, disa
       <div><dt>Stock après le soin</dt><dd>{record.stock-1} / {record.stock}</dd></div>
       <div><dt>Coût immédiat</dt><dd>0 €</dd></div></dl><p>{product.id === "CARE-TERRALBA-LC1" ? "Effet attendu sous deux jours de jeu dans le suivi vivant, seulement si le besoin est compatible." : terralba && record.run.state.incidentVersion === 1 ? `Effet suivi après ${terralba.delay} jour${terralba.delay === 1 ? "" : "s"} de jeu.` : "Le prochain bilan de culture suit les effets de ce soin."}</p></>}
     {terralba && <p>{terralba.description}</p>}
-    {!record && !error && !refusal && <p role="status">Lecture du diagnostic et du stock du lot…</p>}
+    {!record && !error && !refusal && <KqGameLoading>Lecture du diagnostic et du stock du lot…</KqGameLoading>}
     {error && <p role="alert">{error}</p>}
     <div className={styles.actions}>
       {selected && !refusal && <button type="button" data-primary data-care-dose-confirm disabled={disabled || busy} onClick={() => void apply()}>

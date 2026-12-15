@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Pin, PinOff, RefreshCw } from "lucide-react";
 import { KQ_MISSION_COPY, type KqMission, type KqMissionCode } from "@/lib/kanab-quest-missions";
@@ -92,7 +93,7 @@ export function KqPinnedMission({ onChoose, onContinue }: { onChoose: () => void
       <KqProgressMeter label={copy.progressLabel} value={mission.progress} max={mission.target} valueLabel={`${mission.progress.toLocaleString("fr-FR")} / ${mission.target.toLocaleString("fr-FR")}`} />
       {mission.claimed ? <p>Objectif accompli, récompense récupérée.</p> : mission.claimable ? <p>Objectif atteint · récompense à récupérer dans Missions.</p> : !mission.unlocked ? <p>Récupère la récompense précédente pour débloquer cette étape.</p> : null}
       <button type="button" className={styles.pin} onClick={() => mission.claimed || mission.claimable || !mission.unlocked ? onChoose() : onContinue(code)}>{mission.claimed ? "Choisir un autre objectif" : mission.claimable ? "Voir ma récompense" : !mission.unlocked ? "Voir les étapes" : copy.action}<ArrowRight size={16} aria-hidden="true" /></button>
-    </> : <p role="status">{current?.error ? <>Progression indisponible. Ton objectif reste épinglé. <button type="button" className={styles.pin} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15} aria-hidden="true" />Réessayer</button></> : "Lecture de ta progression…"}</p>}
+    </> : current?.error ? <p role="status">Progression indisponible. Ton objectif reste épinglé. <button type="button" className={styles.pin} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15} aria-hidden="true" />Réessayer</button></p> : <KqGameLoading>Lecture de ta progression…</KqGameLoading>}
     {focus.unavailable ? <p className={styles.warning}>Ce navigateur ne peut pas sauvegarder ton choix. Il reste épinglé tant que cette partie est ouverte.</p> : null}
   </section>;
 }

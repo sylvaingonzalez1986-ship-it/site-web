@@ -303,7 +303,7 @@ export function KqSupportCampaign({ standalone = false, gameReturnHref }: { stan
       {summary ? summary.contributions.length ? <ul>{summary.contributions.map(item => <li key={item.id}>
         <span><strong>{item.pseudonym}</strong><time dateTime={item.paidAt}>{supportDate(item.paidAt)}</time></span>
         <span>{item.amountCents === null ? "Montant masqué" : supportEuros(item.amountCents)}</span>
-      </li>)}</ul> : <p>Les contributions confirmées apparaîtront ici.</p> : <p>{error ? "Historique momentanément indisponible." : "Chargement de l’historique…"}</p>}
+      </li>)}</ul> : <p>Les contributions confirmées apparaîtront ici.</p> : error ? <p>Historique momentanément indisponible.</p> : <KqGameLoading>Chargement de l’historique…</KqGameLoading>}
       {summary?.nextOffset != null && <button type="button" ref={moreButton} aria-disabled={loadingMore} onClick={() => void more()}>{loadingMore ? "Chargement…" : "Voir les soutiens précédents"}</button>}
     </section>
     <details className={styles.details}><summary>Utilisation des fonds et confidentialité</summary>

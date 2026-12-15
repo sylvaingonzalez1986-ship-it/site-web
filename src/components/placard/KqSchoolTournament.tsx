@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import Image from 'next/image';
 import { createClientRequestKey } from '@/lib/client-request-key';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -400,7 +401,7 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen, onExit }: Props) {
       ? <button type="button" data-tournament-retry onClick={() => void submit(pending)}>Retrouver cette validation</button>
       : <button type="button" data-tournament-retry onClick={() => { clearPending(); void load(); }}>Retrouver le tournoi enregistré</button> : null}</div> : null}
     {!ownerId ? <p>Connecte-toi pour rejoindre le tournoi et retrouver ton classement.</p> : null}
-    {loading && !snapshot ? <p role="status">Ouverture du tournoi…</p> : null}
+    {loading && !snapshot ? <KqGameLoading>Ouverture du tournoi…</KqGameLoading> : null}
 
     {!room || status === 'lobby' ? <KqChapterHeading title="Le tournoi du fauteuil" compact>
       <p data-tournament-question-bank>Quatre pupitres et un fauteuil à conquérir · {HEMP_QUIZ_BANK_SIZE} questions en réserve</p>

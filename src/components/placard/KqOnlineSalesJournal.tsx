@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronDown, RefreshCw } from "lucide-react";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
@@ -78,7 +79,7 @@ function JournalEntries({ revision }: { revision: string }) {
     </ol> : !loading && !error ? <p>Aucune vente effectuée pour le moment.</p> : null}
     {error ? <div className={styles.error} role="alert"><p>{error}</p><button type="button" onClick={() => void load(retryCursor.current, revision)} disabled={loading} data-online-sales-retry>Réessayer</button></div> : null}
     <div className={styles.footer}>
-      <p role="status">{loading ? "Chargement des ventes…" : page?.receipts.length ? `${page.receipts.length.toLocaleString("fr-FR")} vente${page.receipts.length > 1 ? "s" : ""} affichée${page.receipts.length > 1 ? "s" : ""}.` : ""}</p>
+      {loading ? <KqGameLoading>Chargement des ventes…</KqGameLoading> : <p role="status">{page?.receipts.length ? `${page.receipts.length.toLocaleString("fr-FR")} vente${page.receipts.length > 1 ? "s" : ""} affichée${page.receipts.length > 1 ? "s" : ""}.` : ""}</p>}
       {page?.receipts.length ? <button type="button" disabled={loading || !page.nextCursor} onClick={() => void load(page.nextCursor, revision)} data-online-sales-more>{page.nextCursor ? "Afficher les ventes précédentes" : "Toutes les ventes sont affichées"}<ChevronDown size={16} aria-hidden="true" /></button> : null}
     </div>
   </div>;

@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { formatKqMediumIngredientQuantity, getKqMediumPackQuantity, KQ_MEDIUM_ACCOUNT, KQ_MEDIUM_ROUTE, type KqMediumCommand, type KqMediumSnapshot } from "@/lib/kq-medium-recipes";
@@ -80,7 +81,7 @@ export function KqMediumWorkbench({ equipment, onPaid, targetZoneId }: { equipme
   return <>
    {confirmCard}
    {error&&<p style={{gridColumn:"1 / -1"}} role="alert">{error}</p>}{status&&<p style={{gridColumn:"1 / -1"}} role="status">{status}</p>}
-   {!snapshot&&!error&&<p style={{gridColumn:"1 / -1"}} role="status">Lecture du matériel…</p>}
+   {!snapshot&&!error&&<div style={{gridColumn:"1 / -1"}}><KqGameLoading>Lecture du matériel…</KqGameLoading></div>}
    {snapshot&&equipment==="pots"&&pots.length>0&&<div style={{gridColumn:"1 / -1",order:1}}><KqPotControls view={snapshot} busy={busy} confirm={setConfirm} targetZoneId={targetZoneId}/></div>}
    {snapshot&&equipment==="pots"&&snapshot.repot&&<div style={{gridColumn:"1 / -1",order:1}}><KqRepotControls view={snapshot} busy={busy} confirm={setConfirm}/></div>}
    {snapshot&&equipment==="water"&&snapshot.olla&&Object.entries(snapshot.olla.models).filter(([_,item])=>ollaArt[item.sourceVariant]).map(([code,item])=><article className={shelf.product} data-warehouse-shop-product={code} key={code}>
@@ -97,7 +98,7 @@ export function KqMediumWorkbench({ equipment, onPaid, targetZoneId }: { equipme
   <summary className={board.control}>{targetZoneId ? "Mélange de l’ancienne zone" : "Mélanges des anciennes zones"}</summary>
   {open&&<div className={styles.inner}>
    {error&&<p role="alert">{error}</p>}{status&&<p role="status">{status}</p>}
-   {!snapshot&&!error&&<p role="status">Lecture du stock et des zones…</p>}
+   {!snapshot&&!error&&<KqGameLoading>Lecture du stock et des zones…</KqGameLoading>}
    {snapshot&&<>
     <p>Fabrique un lot, puis réserve-le pour le prochain semis. Rien ne change pour les cultures en cours.</p>
     <details>

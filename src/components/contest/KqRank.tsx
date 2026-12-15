@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "../placard/KqGameLoading";
 import { useCallback, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ARENA_CUSTOMER_PRIZE_FORMULA, ARENA_CUSTOMER_REWARD_TOP_SIZE } from "@/lib/arena-customer-rewards";
@@ -106,7 +107,7 @@ export function KqRank({inline, onDuel, snapshot, className}: Props) {
     {mounted && createPortal(<dialog className={css.modal} aria-labelledby={id} ref={attachDialog} onClose={()=>{pending.current?.abort();pending.current=null;setMounted(false);}}>
       <div className={css.bar}><strong id={id}>Mon rang et mes gains</strong><button className={css.action} type="button" onClick={()=>dialog.current?.close()}>Fermer</button></div>
       {snapshot || pool ? <RankSheet snapshot={snapshot ?? pool ?? undefined} onDuel={onDuel ? ()=>{dialog.current?.close();onDuel();} : undefined}/> :
-        error ? <p role="alert">Relevé indisponible. <button className={css.action} type="button" onClick={()=>void refresh()}>Réessayer</button></p> : <p role="status">Lecture du classement…</p>}
+        error ? <p role="alert">Relevé indisponible. <button className={css.action} type="button" onClick={()=>void refresh()}>Réessayer</button></p> : <KqGameLoading>Lecture du classement…</KqGameLoading>}
     </dialog>,document.body)}
   </>;
 }

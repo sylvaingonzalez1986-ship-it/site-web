@@ -32,7 +32,7 @@ const modules = {
         const route=String(path).split("?")[0].split("/").at(-1);
         const timing={route,start:performance.now()};
         window.timings.push(timing);
-        const wait=speed==="slow"?({bootstrap:1200,runs:440,warehouse:1000}[route]??0):speed==="long"&&route==="bootstrap"?8600:8;
+        const wait=speed==="slow"?({bootstrap:1200,runs:440,warehouse:1000}[route]??0):speed==="long"&&route==="bootstrap"?8600:speed==="cycle"&&(route==="bootstrap"||route==="warehouse")?4300:8;
         await new Promise(resolve=>setTimeout(resolve,wait));
         timing.end=performance.now();
         if(options.signal?.aborted) throw new DOMException("Aborted","AbortError");
@@ -127,11 +127,54 @@ try {
   assert.equal(await page.$(stem),null);
   assert.match(await page.$eval('[data-kq-game-loading]',n=>n.textContent),/Kanab Quest/);
   report.checks.push("Image bloquée : dessin intégré visible au chargement de la route.");
+  const fallbackCycle=await page.$eval("[data-sprout-growth]",n=>{
+    const a=n.getAnimations()[0]; if(!a)return null;
+    a.pause(); const samples=[50,350,700,1510,1810].map(t=>{a.currentTime=t;return getComputedStyle(n).transform;});
+    return {duration:a.effect.getTiming().duration,repeat:a.effect.getTiming().iterations===Infinity,samples};
+  });
+  assert(fallbackCycle?.repeat);
+  assert(new Set(fallbackCycle.samples).size>=3);
+  assert.notEqual(fallbackCycle.samples[3],fallbackCycle.samples[2]);
+  report.checks.push("Image bloquée : la pousse SVG grandit et recommence.");
+  await open("slow",390,844,"reduce","&entry",true);
+  await requireSelector("[data-sprout-growth]");
+  assert.equal(await page.$eval("[data-sprout-growth]",n=>n.getAnimations().length),0);
+  await open("slow",844,390,"no-preference","&entry");
+  await requireSelector(stem);
+  const atlasCycle=await page.$eval(stem,n=>{
+    const a=n.getAnimations()[0]; if(!a)return null;
+    a.pause(); const samples=[50,250,450,650,1500,1700,1900,2100].map(t=>{a.currentTime=t;return getComputedStyle(n).transform;});
+    return {repeat:a.effect.getTiming().iterations===Infinity,samples};
+  });
+  assert(atlasCycle?.repeat);
+  assert.equal(new Set(atlasCycle.samples.slice(0,4)).size,4);
+  assert.deepEqual(atlasCycle.samples.slice(0,4),atlasCycle.samples.slice(4));
+  report.checks.push("Image disponible : quatre poses répétées tant que le chargement dure.");
+
   await open("slow",844,390,"no-preference","&warehouse");
   await requireSelector(sprout);
   await requireSelector('[data-grow-isometric]');
   assert.equal(await page.$(sprout),null);
   report.checks.push("Entrepôt : la pousse apparaît pendant la lecture de l’installation.");
+  for (const [extra,blocked,element,after] of [["",false,stem,ready],["",true,"[data-sprout-growth]",ready],["&warehouse",true,"[data-sprout-growth]",'[data-grow-isometric]']]) {
+    await open("cycle",390,844,"no-preference",extra,blocked);
+    await requireSelector(element);
+    const samples=await page.$eval(element,async n=>{
+      const a=n.getAnimations()[0]; if(!a)return [];
+      const samples=[],start=performance.now();
+      while(n.isConnected && performance.now()-start<3250){
+        samples.push({t:Number(a.currentTime),pose:getComputedStyle(n).transform});
+        await new Promise(resolve=>setTimeout(resolve,55));
+      }
+      return samples;
+    });
+    const cycle=(from,to)=>new Set(samples.filter(v=>v.t>=from&&v.t<to).map(v=>v.pose));
+    assert(samples.at(-1)?.t>=2900,"Deux cycles observés sans déplacer le temps");
+    assert(cycle(0,1250).size>=3 && cycle(1450,2700).size>=3,"Croissance visible pendant les deux cycles");
+    await requireSelector(after);
+    assert.equal(await page.$(element),null);
+    report.checks.push(`Temps réel : 2 cycles puis disparition (${extra?'compact':'culture'}, ${blocked?'image bloquée':'image chargée'}).`);
+  }
   await open("long",390,844);
   await page.waitForFunction(()=>document.querySelector('[data-culture-loader] [role="status"]')?.textContent.includes("plus de temps"),{timeout:14000});
   await page.click("header button");

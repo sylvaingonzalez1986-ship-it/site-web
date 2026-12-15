@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "../KqGameLoading";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, DoorOpen, Pause, Play } from "lucide-react";
 import { isPostHarvestRoom, type IsometricBuilding } from "@/lib/kanab-quest-world-mode";
@@ -137,10 +138,10 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
         <div id={relatedId} className={styles.related} data-collapsible={!!primary || undefined} data-open={relatedOpen || undefined}>
           {related.map(object => renderSign(object))}
         </div>
-        {postHarvestKind && <p className={styles.roomStatus} role="status">{inventory === "unavailable" ? "Le matériel n’a pas pu être chargé."
-          : !equipment ? "Chargement du matériel…" : equipment.capacityGrams === null ? "Salle non aménagée."
+        {postHarvestKind && (inventory !== "unavailable" && !equipment ? <KqGameLoading className={styles.roomStatus}>Chargement du matériel…</KqGameLoading> : <p className={styles.roomStatus} role="status">{inventory === "unavailable" ? "Le matériel n’a pas pu être chargé."
+          : !equipment || equipment.capacityGrams === null ? "Salle non aménagée."
           : equipment.legacy ? `${equipment.capacityGrams.toLocaleString("fr-FR")} g de capacité historique · aucun emplacement enregistré`
-          : `${equipment.zones.length} poste${equipment.zones.length > 1 ? "s" : ""} · ${equipment.capacityGrams.toLocaleString("fr-FR")} g de capacité`}</p>}
+          : `${equipment.zones.length} poste${equipment.zones.length > 1 ? "s" : ""} · ${equipment.capacityGrams.toLocaleString("fr-FR")} g de capacité`}</p>)}
         <div className={styles.utility}>
           <a className={styles.exit} href={VILLAGE_HREF}><DoorOpen size={18} aria-hidden="true" /> Sortir au village</a>
           <button type="button" className={`${styles.exit} ${styles.motion}`} aria-pressed={paused} onClick={() => setPaused(value => !value)}>

@@ -10,6 +10,8 @@ import { useOverlayHistory } from "@/hooks/useOverlayHistory";
 import { navigateWithDraftGuard } from "@/lib/navigation-guard";
 import { navigateAfterOverlays } from "@/lib/overlay-history";
 import { ArenaLearningLauncher } from "../contest/ArenaLearningLauncher";
+import { KqPrintedArt, type KqPrintedArtKind } from "./KqPrintedArt";
+import { KqVillageArt } from "./world/KqVillageArt";
 import styles from "./PlacardPlayerShell.module.css";
 
 const destinations = {
@@ -26,6 +28,11 @@ const destinations = {
   shop: { label: "Maison des cartes", short: "Cartes", building: "shop" },
 } as const;
 type DestinationKey = keyof typeof destinations;
+const destinationArt: Partial<Record<DestinationKey, KqPrintedArtKind>> = {
+  hub: "quarter", harvests: "harvest", workshop: "warehouse", market: "commerce",
+  treasury: "accounts", staff: "staff", social: "social", missions: "missions",
+  school: "school", shop: "card-shop",
+};
 export type PlacardNavKey = DestinationKey | "collection";
 
 const activityGroups = [
@@ -92,7 +99,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       if (open && !localNavigation) history.navigate(leave);
       else leave();
     }}>
-      <KqEmblem kind="arena" className={styles.commandArt} />
+      <KqPrintedArt kind="arena" variant="destination" className={styles.commandArt} />
       {compact ? <><span className={styles.fullReturn}>Retour à l’Arène</span><span className={styles.shortReturn}>Arène</span></> : <span>Retour à l’Arène</span>}
     </Link>;
   }
@@ -100,14 +107,15 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   function menuTrigger(quick = false) {
     return <button type="button" className={styles.menuTrigger} ref={trigger} aria-haspopup="dialog" aria-label={quick ? "Plus d’activités" : "Ouvrir le menu du quartier"} aria-describedby={`${drawerId}-trigger-location`} aria-expanded={open} aria-controls={drawerId}
       onClick={() => { drawer.current?.showModal(); setOpen(true); }}>
-      <KqEmblem kind="menu" className={styles.commandArt} />
-      {quick ? <span>Plus</span> : <span className={styles.triggerLabel}>Menu<small>{currentLabel}</small></span>}
+      <KqVillageArt kind="menu-compass" className={styles.commandArt} />
+      <span>{quick ? "Plus" : "Menu"}</span>
       <span id={`${drawerId}-trigger-location`} hidden>Rubrique actuelle · {currentLabel}</span>
     </button>;
   }
 
   function destination(key: DestinationKey, quick = false) {
     const item = destinations[key];
+    const art = destinationArt[key];
     const reason = unavailable?.[key];
     const current = currentKey === key && !(key === "workshop" && ((onOpenWorkshop && atelierActive) || locationLabel === "Le Séchoir" || locationLabel === "Le Stockage"));
     return <button type="button" key={key} className={styles.navDestination} data-placard-nav={key}
@@ -115,7 +123,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       aria-label={reason ? `${item.label} · ${reason}` : undefined} data-placard-unavailable={reason ? true : undefined}
       onClick={() => navigate(key)} onMouseEnter={() => onHighlight(item.building)} onMouseLeave={() => onHighlight(null)}
       onFocus={() => onHighlight(item.building)} onBlur={() => onHighlight(null)}>
-      <KqEmblem kind={key} className={styles.navArt} />
+      {art ? <KqPrintedArt kind={art} variant="destination" className={styles.navArt} /> : <KqEmblem kind={key} className={styles.navArt} />}
       <span className={styles.navLabel}>{quick ? item.short : item.label}</span>
       {current ? <KqCut kind="tick" className={styles.navState} size={16} />
         : reason ? <KqCut kind="lock" className={styles.navState} size={14} /> : null}
@@ -131,7 +139,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
         {group.keys.some(key => key === "workshop") && onOpenWorkshop ? <button type="button" className={styles.navDestination} data-placard-nav-workshop
           aria-current={atelierActive ? "page" : undefined}
           onClick={() => { if (open) history.navigate(onOpenWorkshop); else onOpenWorkshop(); }}>
-          <KqEmblem kind="atelier" className={styles.navArt} /><span className={styles.navLabel}>Atelier</span>
+          <KqPrintedArt kind="help-workshop" variant="destination" className={styles.navArt} /><span className={styles.navLabel}>Atelier</span>
           {atelierActive && <KqCut kind="tick" className={styles.navState} size={16} />}
         </button> : null}
         {group.keys.some(key => key === "workshop") && onOpenPostHarvest && (["drying", "storage"] as const).map(room => {
@@ -147,7 +155,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       </div>)}
     </nav>
     {unavailable && [...new Set(Object.values(unavailable))].map(reason => <p key={reason} className={styles.availabilityNote}><KqCut kind="lock" size={13} />{reason}</p>)}
-    {!localNavigation && showLearning && <div className={styles.learningEntry} data-placard-learning-entry><ArenaLearningLauncher className={styles.learningButton} /></div>}
+    {!localNavigation && showLearning && <div className={styles.learningEntry} data-placard-learning-entry><ArenaLearningLauncher className={styles.learningButton} illustration={<KqPrintedArt kind="field-guide" variant="destination" className={styles.commandArt} />} /></div>}
   </div>;
 
   return <>

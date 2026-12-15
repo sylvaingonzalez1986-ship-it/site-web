@@ -1,4 +1,39 @@
 {
+  "villageDestinations": {
+    "date": "2026-12-14",
+    "generator": "OpenAI ImageGen",
+    "sourceSha256": "1c8ab0354f9d4993ba2baaec46d15a1dd0c07ecad2e9585c091d3ce37e697ac0",
+    "usage": "Boussole laiton du bouton Menu, boussole vert pétrole de l’orientation et Courrier dans le mode sans 3D ou au focus. Pancartes flottantes des bâtiments sans icône. Le bouton de retour au Quartier réutilise le phare ImageGen de Destinations.",
+    "processing": "Recadrage et détourage d’une planche originale ; export WebP alpha 96 × 96. Pas de redessin, pas de modification des modèles 3D ni des commandes.",
+    "files": [
+      "camera-compass-v1.webp",
+      "mailbox-v1.webp",
+      "menu-compass-v1.webp"
+    ]
+  },
+  "destinationIllustrations": {
+    "date": "2026-12-14",
+    "generator": "OpenAI ImageGen",
+    "sourceSha256": "cc7852b905c000ee1c804d95d1ab2fa591bc745ab3279e438de225b728633047",
+    "usage": "Menu Destinations de Kanab Quest : variante destination de KqPrintedArt, sans modifier la boutique, les titres, ni les raccourcis d’aide des autres écrans.",
+    "direction": "Vignettes encrées, façon enseignes de village breton ; silhouettes franches, pierre, ardoise, crème, ocre et vert pétrole. Aucun texte dans les dessins.",
+    "processing": "Découpe 4 × 4, détourage du fond blanc, cadrage 112 × 112 et export WebP avec alpha. Pas de redessin vectoriel.",
+    "assets": [
+      "accounts-v2.webp",
+      "arena-v2.webp",
+      "card-shop-v2.webp",
+      "commerce-v2.webp",
+      "field-guide-v2.webp",
+      "harvest-v2.webp",
+      "help-workshop-v2.webp",
+      "missions-v2.webp",
+      "quarter-v2.webp",
+      "school-v2.webp",
+      "social-v2.webp",
+      "staff-v2.webp",
+      "warehouse-v2.webp"
+    ]
+  },
   "quarterMenu": {
     "date": "2026-11-23",
     "directory": "/placard/ui/navigation/",

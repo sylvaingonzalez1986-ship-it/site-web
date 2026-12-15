@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useState } from "react";
 import { getKqWorkshopJobResults, getKqWorkshopProducts } from "@/lib/kanab-quest-workshop-results";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
@@ -39,7 +40,7 @@ export function KqWorkshopMachineResults({ code, level, history = false }: { cod
     {products.length > 2 ? <details><summary>Autres produits ({products.length - 2})</summary>{rendered(products.slice(2))}</details> : null}
     {history ? <section className={styles.history} data-machine-history aria-label="Derniers lots terminés">
       <h4>Derniers lots terminés</h4>
-      {!known ? <p role="status">Lecture des résultats…</p> : known.rows === null ? <p>Résultats indisponibles. <button type="button" onClick={() => { setResults(null); setRetry(value => value + 1); }}>Réessayer</button></p>
+      {!known ? <KqGameLoading>Lecture des résultats…</KqGameLoading> : known.rows === null ? <p>Résultats indisponibles. <button type="button" onClick={() => { setResults(null); setRetry(value => value + 1); }}>Réessayer</button></p>
         : known.rows.length === 0 ? <p>Aucun résultat enregistré pour cette machine.</p>
         : <ul>{known.rows.map(row => <li key={row.key}><strong>{row.name}</strong>{row.lotName ? <small>{row.lotName}</small> : null}
           <span>{format(row.inputGrams)} g traités sur le lot · {row.productGrams === null ? "quantité produite à confirmer" : `${format(row.productGrams)} g de produit obtenus`}</span></li>)}</ul>}

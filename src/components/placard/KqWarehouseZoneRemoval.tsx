@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
@@ -96,7 +97,7 @@ export function KqWarehouseZoneRemoval({ zoneId, revision, saved, dirty, locked,
       : otherPending ? <p role="alert">Une autre suppression doit être vérifiée. Rouvre la zone concernée avant de continuer.</p>
       : dirty ? <p role="status">Enregistre ou annule les modifications du plan avant de supprimer une zone installée.</p>
       : <>
-        {reading && <p role="status">Calcul du montant de reprise…</p>}
+        {reading && <KqGameLoading>Calcul du montant de reprise…</KqGameLoading>}
         <fieldset disabled={busy || retry || locked} className={styles.removalChoices}>
           <legend>Matériel de la zone</legend>
           <label><input type="radio" name={`removal-${zoneId}`} checked={!resell} onChange={() => setResell(false)} /><span><strong>Garder en réserve</strong><small>Disponible pour une autre zone, avec son usure actuelle.</small></span></label>

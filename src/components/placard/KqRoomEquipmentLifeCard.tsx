@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useRef, useState } from "react";
 import { KQ_LEGACY_GAME_DAY_MS } from "@/lib/kanab-quest-game-clock";
 
@@ -134,7 +135,7 @@ export function KqRoomEquipmentLifeCard({ assetId, adapter, disabled, buttonClas
           </>}
         </>}
       {disabled && !report.operational && <p>{postHarvest ? "Termine les opérations en cours et enregistre ou annule le devis avant de réparer." : "Ferme l’aménagement avant de réparer."}</p>}
-    </> : !notice && <p role="status">Lecture de l’état…</p>}
+    </> : !notice && <KqGameLoading>Lecture de l’état…</KqGameLoading>}
     {notice && !report && showWearGauge && <KqEquipmentWearGauge />}
     {notice && <p role="status" data-room-life-feedback>{notice}</p>}
     {!report && notice && <button className={buttonClass} type="button" onClick={() => { setNotice(null); setRefresh(value => value + 1); }}>Relire l’état</button>}

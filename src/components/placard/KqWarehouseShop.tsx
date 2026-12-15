@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { ArrowRight, Droplets, Fan, FlaskConical, Flower2, LampDesk, Package, Shield, SlidersHorizontal, Sparkles, Thermometer, Wind, X, type LucideIcon } from "lucide-react";
@@ -234,7 +235,7 @@ export function KqWarehouseShop({
         {open && department === "nutrition" && supplyRegister && <>
           {supplyRegister.error && <p role="alert">{supplyRegister.error}</p>}
           {supplyRegister.error && <button type="button" className={styles.close} disabled={supplyRegister.busy} onClick={supplyRegister.refresh}>Actualiser la réserve</button>}
-          {supplyRegister.state ? <KqWarehouseInputCatalog register={supplyRegister} /> : <p role="status">Lecture de la réserve…</p>}
+          {supplyRegister.state ? <KqWarehouseInputCatalog register={supplyRegister} /> : <KqGameLoading>Lecture de la réserve…</KqGameLoading>}
         </>}
         {open && department === "hygiene" && <KqWarehouseSupplies initialCode={targetedCode} onPaid={onPaid} />}
         {open && department === "security" && <KqWarehouseSecurity onChanged={onPaid} onPlacementChange={setCameraPlacement} />}

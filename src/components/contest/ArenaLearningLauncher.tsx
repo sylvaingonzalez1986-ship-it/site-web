@@ -1,12 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Compass } from "lucide-react";
 import { useRouter } from "@/components/navigation/NavigationFeedback";
 import { KQ_FARM_GUIDE_OPEN_EVENT } from "@/lib/kanab-quest-guide-navigation";
 import { navigateAfterOverlays } from "@/lib/overlay-history";
 
-export function ArenaLearningLauncher({ className, disabled = false }: { className?: string; disabled?: boolean }) {
+export function ArenaLearningLauncher({ className, disabled = false, illustration }: { className?: string; disabled?: boolean; illustration?: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const startGuide = () => {
@@ -16,6 +17,6 @@ export function ArenaLearningLauncher({ className, disabled = false }: { classNa
     });
   };
   return <button type="button" className={className} data-arena-learning-trigger disabled={disabled} onClick={startGuide}>
-      <Compass size={17} aria-hidden="true" />Carnet de Loïc
+      {illustration ?? <Compass size={17} aria-hidden="true" />}Carnet de Loïc
     </button>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { KqGameLoading } from "./KqGameLoading";
 import { getKqFirstHarvestPreparation } from "@/lib/kanab-quest-warehouse-first-plan";
 import { isKqWarehouseZoneOperational } from "@/lib/kanab-quest-warehouse";
 import Image from "next/image";
@@ -288,7 +289,7 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
       {onOpenBuddiePacks ? <button type="button" data-sylvain-target="prepare-packs" disabled={disabled || blocked} onClick={onOpenBuddiePacks}>Découvrir les Packs Buddies</button>
         : !api.isTutorial ? <Link href="/arene/placard?view=shop&section=buddies&from=game" data-sylvain-target="prepare-packs" aria-disabled={disabled || blocked || undefined} onClick={event => { if (disabled || blocked) event.preventDefault(); }}>Découvrir les Packs Buddies</Link> : null}
     </div> : null}
-    {!snapshot ? <div className={styles.empty}><p>{loading ? "Lecture des zones de culture…" : "Les zones de culture sont indisponibles."}</p><button type="button" disabled={disabled || blocked || loading} onClick={onRefresh}>Actualiser</button></div>
+    {!snapshot ? <div className={styles.empty}>{loading ? <KqGameLoading>Lecture des zones de culture…</KqGameLoading> : <p>Les zones de culture sont indisponibles.</p>}<button type="button" disabled={disabled || blocked || loading} onClick={onRefresh}>Actualiser</button></div>
       : !zones.length ? <p className={styles.empty}>Ajoute une zone de culture dans ton entrepôt pour accueillir un Buddie.</p>
         : <div className={styles.zones}>
           {displayedZones.map(zone => {

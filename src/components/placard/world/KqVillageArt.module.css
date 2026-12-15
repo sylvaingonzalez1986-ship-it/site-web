@@ -1,0 +1,9 @@
+.art {
+  display: inline-block;
+  flex: none;
+  width: var(--kq-menu-art-size, 22px);
+  aspect-ratio: 1;
+  vertical-align: middle;
+  pointer-events: none;
+}
+.art > img { display: block; width: 100%; height: auto; }

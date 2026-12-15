@@ -1,4 +1,5 @@
 "use client";
+import { KqGameLoading } from "./KqGameLoading";
 import {useEffect,useState} from "react";
 import {KQ_MEDIUM_ROUTE,type KqMediumSnapshot} from "@/lib/kq-medium-recipes";
 import {getKqWarehouseProductArtwork} from "@/lib/kanab-quest-warehouse-product-artwork";
@@ -35,7 +36,7 @@ export function KqSupportPotPreview({zoneId,supportCode,supportName,onChoose,dis
     </div>}
     <div style={{minWidth:0,flex:"1 1 150px"}}>
       <strong>{supportName}</strong>
-      {failed ? <p role="status">Impossible de vérifier les pots pour l’instant.</p> : !data ? <p role="status">Lecture des pots…</p> : !zone ? <p>Cette zone n’est pas disponible pour le choix des pots.</p> : pot ?
+      {failed ? <p role="status">Impossible de vérifier les pots pour l’instant.</p> : !data ? <KqGameLoading>Lecture des pots…</KqGameLoading> : !zone ? <p>Cette zone n’est pas disponible pour le choix des pots.</p> : pot ?
         <p>{zone.running ? "En culture" : "Réservés pour le prochain semis"} : {zone.area} × {pot.name}{!zone.running&&assignment?.requiredMl ? ` · ${volume} L de substrat` : ""}.</p> :
         <p>{zone.running ? "Pas de pot identifié pour la culture en cours." : "Aucun pot choisi pour le prochain semis."}</p>}
     </div>

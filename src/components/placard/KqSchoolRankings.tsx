@@ -121,7 +121,7 @@ function RankingsSession({ ownerId, onTournament }: Props) {
         : authProblem === 'owner-changed' ? <button type="button" onClick={() => window.location.reload()}>Recharger la page</button>
           : <button type="button" disabled={loading} onClick={() => void load()}>Réessayer</button>}
     </div> : null}
-    {loading ? (snapshot ? <p className={styles.small} role="status">Actualisation du classement…</p> : <KqGameLoading className={styles.small}>Chargement du classement…</KqGameLoading>) : null}
+    {loading ? <KqGameLoading className={styles.small}>{snapshot ? "Actualisation du classement…" : "Chargement du classement…"}</KqGameLoading> : null}
 
     {snapshot ? <>
       <div className={styles.highlights}>
