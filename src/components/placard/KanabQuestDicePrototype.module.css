@@ -1402,4 +1402,4 @@ dialog.verdictDialog[data-sowing-confirmation] { background: transparent; }
 .zonePriority > button, .zonePriorityCare > button { margin: .2rem 0 0; min-height: 44px; max-width: 100%; }
 .zonePriorityCare { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; }
 .zonePriority:focus-visible { outline: 2px solid #146356; outline-offset: 3px; }
-[data-zone-culture-details] > summary { min-height: 44px; }
+.cultureDisclosure[data-zone-culture-details] > summary { min-height: 44px; }
