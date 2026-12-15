@@ -43,7 +43,7 @@ const request = createReleveCultureTransport({
   getState: () => farm,
   setState: next => { farm = next; sessionStorage.setItem(key, JSON.stringify(next)); },
 });
-const api = { calls: [], rejectNextSave: false, read: () => structuredClone(farm) };
+const api = { calls: [], rejectNextSave: false, rejectNextLaunch: false, read: () => structuredClone(farm) };
 api.addFirstCycle = () => {
   const plantedAt = Date.parse(farm.game.startedAt);
   farm.game.cultureCycle = createKqCultureCycle({
@@ -64,6 +64,10 @@ window.fetch = async (input, init = {}) => {
   const body = init.body ? JSON.parse(init.body) : null;
   api.calls.push({ path, method, body });
   const json = body => Response.json(body);
+  if (method === 'POST' && path.endsWith('/runs') && api.rejectNextLaunch) {
+    api.rejectNextLaunch = false;
+    return Response.json({ error: 'Semis fictif refusé. Relis le devis puis réessaie.' }, { status: 409 });
+  }
   if (shop && (['/api/account/tickets', '/api/account/welcome-pack', '/api/account/collection', '/api/arena/placard/boosters'].includes(path)
     || path.startsWith('/api/account/tickets/'))) {
     const response = await shop(input, init);

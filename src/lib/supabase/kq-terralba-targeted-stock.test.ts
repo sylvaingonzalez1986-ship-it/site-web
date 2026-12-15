@@ -46,10 +46,10 @@ it("offers verified targeted packs and debits the same shared reserve across cro
     const supplies = catalog.items.filter(item => item.kind === "consumable");
     expect(supplies).toHaveLength(23);
     expect(supplies.every(item => Number(item.packPriceCents) > 0 && Number(item.chargesPerPack) > 0)).toBe(true);
-    expect(shelf).toHaveLength(21);
-    expect(shelf.filter(product => product.id.startsWith("CARE-TERRALBA-"))).toHaveLength(5);
+    expect(shelf).toHaveLength(18);
+    expect(shelf.filter(product => product.id.startsWith("CARE-TERRALBA-"))).toHaveLength(4);
     expect(supplies.filter(item => !shelf.some(product => product.id === item.code)).map(item => item.code).sort())
-      .toEqual(["WAREHOUSE-MAINTENANCE", "WAREHOUSE-PBI"]);
+      .toEqual(["CARE-PERLITE", "CARE-TERRALBA-LC1", "CARE-VERMICOMPOST", "WAREHOUSE-MAINTENANCE", "WAREHOUSE-PBI"]);
     await db.query("INSERT INTO kq_warehouse_input_stock VALUES($1,'CARE-VERMICOMPOST',3,3,'{[0,3)}')",[user]);
     for(const [run,zone] of [[a,"a"],[b,"b"]]) await db.query(
       "INSERT INTO kq_runs(id,user_id,warehouse_zone_id,state,started_at) VALUES($1,$2,$3,$4,now()-interval '2 hours')",

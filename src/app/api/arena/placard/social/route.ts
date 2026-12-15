@@ -3,6 +3,7 @@ import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { isKqSameOriginRequest } from "@/lib/kanab-quest-request-origin";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
+import { KQ_SOCIAL_ACCOUNT_CHANGED, KQ_SOCIAL_OWNER_HEADER } from "@/lib/kq-social-account";
 import { parseKqFilRetry } from "@/lib/kq-fil-retry";
 import { parseKqSocialCommand } from "@/lib/kanab-quest-social";
 import { getKqSocial, KqSocialError } from "@/lib/supabase/kanab-quest-social-backend";
@@ -22,6 +23,13 @@ async function handle(request: Request, mutation = false) {
     if (mutation && !isKqSameOriginRequest(request)) {
       return NextResponse.json({ error: "Origine non autorisée." }, { status: 403, headers });
     }
+    const scoped = { ...headers, [KQ_SOCIAL_OWNER_HEADER]: session.customerId };
+    const displayedOwner = request.headers.get(KQ_SOCIAL_OWNER_HEADER);
+    // Older same-origin clients have no header; scoped clients must match the session.
+    // Always use the session, never the header, as the database identity.
+    if (displayedOwner !== null && displayedOwner.toLowerCase() !== session.customerId.toLowerCase()) {
+      return NextResponse.json({ code: KQ_SOCIAL_ACCOUNT_CHANGED, error: "Le compte a changé. Reviens au compte de ce fil pour continuer." }, { status: 409, headers: scoped });
+    }
     const key = `kq_social:${session.customerId}`;
     const rate = await hitRateLimit({ key, windowSeconds: 60, maxHits: 30 });
     if (!rate.allowed) {
@@ -34,7 +42,7 @@ async function handle(request: Request, mutation = false) {
     const unified = process.env.KQ_SOCIAL_UNIFIED_ENABLED !== "false" && isAllowedAdminEmail(session.customer.email);
     async function respond(user: string, snapshot: Awaited<ReturnType<typeof getKqSocial>>, filRetryOutcome?: string) {
       const filReactions = unified ? await readKqFilReactions(user, snapshot).catch(() => []) : [];
-      return NextResponse.json(unified ? { ...snapshot, filEnabled: true, filReactions, ...(filRetryOutcome ? { filRetryOutcome } : {}) } : snapshot, { headers });
+      return NextResponse.json(unified ? { ...snapshot, filEnabled: true, filReactions, ...(filRetryOutcome ? { filRetryOutcome } : {}) } : snapshot, { headers: scoped });
     }
     if (!mutation) return respond(session.customerId, await getKqSocial(session.customerId));
     if (Number(request.headers.get("content-length")) > 2048) {

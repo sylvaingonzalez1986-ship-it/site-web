@@ -40,6 +40,16 @@ describe("rafraîchissement du reçu d'arrosage", () => {
     expect(getKqCareRefreshInterval(wrongStation)).toBe(60_000);
   });
 
+  it("prévoit le prochain passage manuel sans sonder rapidement une file déjà différée", () => {
+    const manual = state(null);
+    const visit = { id:"visit", orderId:"series", zoneId:"a", runId:"run", kind:"water", status:"queued",
+      reason:null, startsAt:null, worksAt:null, endsAt:null } as const;
+    manual.missions = [{...visit, plannedAt:at(4500)}];
+    expect(getKqCareRefreshInterval(manual)).toBe(4600);
+    manual.missions = [{...visit, plannedAt:at(-1000)}];
+    expect(getKqCareRefreshInterval(manual)).toBe(60_000);
+  });
+
   it("relit la fin du cycle en cours et conserve le contrôle périodique distant", () => {
     const running=state(at(120_000));
     expect(getKqCareRefreshInterval(running)).toBe(60_000);

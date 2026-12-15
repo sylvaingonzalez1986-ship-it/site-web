@@ -42,6 +42,7 @@ const world3d=resumeOnce||coast||quarterTeam||buildingRooms||warehousePlayer||qu
 const motionOnly=process.argv.includes('--motion-only');
 const focusOnly=process.argv.includes('--focus-only');
 const cardsOnly=process.argv.includes('--cards-only');
+const schoolStatus=process.argv.includes('--school-status');
 const schoolVisual=process.argv.includes('--school-visual');
 const schoolHistory=process.argv.includes('--school-history');
 const schoolBotany=process.argv.includes('--school-botany');
@@ -55,12 +56,12 @@ const schoolHarvest=process.argv.includes('--school-harvest');
 const schoolProducts=process.argv.includes('--school-products');
 const schoolSoil=process.argv.includes('--school-soil');
 const socialNetworks=process.argv.includes('--social-networks');
-const schoolReal=process.argv.includes('--school-real')||schoolVisual||schoolHistory||schoolBotany||schoolTerpenes||schoolCannabinoids||schoolCultivation||schoolHealth||schoolSoil||schoolProducts||schoolHarvest||schoolQuizFlow||schoolChallenge||socialNetworks;
+const schoolReal=process.argv.includes('--school-real')||schoolStatus||schoolVisual||schoolHistory||schoolBotany||schoolTerpenes||schoolCannabinoids||schoolCultivation||schoolHealth||schoolSoil||schoolProducts||schoolHarvest||schoolQuizFlow||schoolChallenge||socialNetworks;
 const socialAudit=socialNetworks?await import('./audit-social-networks.mjs'):null;
 const schoolFixture=schoolReal?await createSchoolFixture():null;
 const schoolPlayerFixtures=new Map([[1,Promise.resolve(schoolFixture)]]);
 let tournamentFixturePromise;
-const reportName=resumeActivities?'resume-activities-report.json':resumeOnce?'resume-once-report.json':socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
+const reportName=schoolStatus?'school-status-report.json':resumeActivities?'resume-activities-report.json':resumeOnce?'resume-once-report.json':socialNetworks?'social-networks-report.json':quarterMenu?'quarter-menu-report.json':buildingRoomsNight?'building-rooms-night-report.json':bankOfficeOnly?'bank-office-report.json':buildingRooms?'building-rooms-report.json':world3d?'world-3d-report.json':schoolChallenge?'school-challenge-report.json':schoolQuizFlow?'school-quiz-flow-report.json':schoolHarvest?'school-harvest-report.json':schoolProducts?'school-products-report.json':schoolSoil?'school-soil-report.json':schoolHealth?'school-health-report.json':schoolCultivation?'school-cultivation-report.json':schoolCannabinoids?'school-cannabinoids-report.json':schoolTerpenes?'school-terpenes-report.json':schoolBotany?'school-botany-report.json':schoolHistory?'school-history-report.json':schoolVisual?(process.env.SCHOOL_VISUAL_LAYOUT_ONLY?(process.env.SCHOOL_AUDIT_WIDTHS?'school-visual-layout-320-report.json':'school-visual-layout-report.json'):'school-visual-report.json'):schoolReal?(process.env.SCHOOL_AUDIT_WIDTHS?'school-regression-report.json':'school-real-report.json'):cardsOnly?'cards-school-report.json':focusOnly?'focus-report.json':motionOnly?'motion-report.json':clarityOnly?'clarity-report.json':'report.json';
 const MAP_ASSET='/placard/map/placard-world-quizzshow-v9.webp';
 const BUILDING_IDS=['warehouse','bank','office','market','shop','arena','missions','collection'];
 // Independently inspected landmarks in the 1536 x 1024 v6 painting. These do
@@ -121,6 +122,7 @@ async function previewApi(req,res,url){
   if(req.method!=='GET')return json(405,{error:'Démo locale : cette action n’est pas simulée'});
   const scenario=new URL(req.headers.referer||origin,origin).searchParams.get('scenario')||(schoolReal?'cards':'starter');
   const body=await readFixture(url,scenario);
+  if(body&&url.pathname==='/api/arena/placard/social')res.setHeader('X-Kq-Social-Owner',owner);
   return json(body?200:404,body||{error:'API non simulée'});
  }catch{
   if(!res.headersSent)json(400,{error:'Requête de démonstration invalide'});else res.end();
@@ -181,10 +183,10 @@ modules['navigation-consent']='export const useCookieConsent=()=>({showBanner:fa
 const fonts=`@font-face{font-family:Display;src:url('/src/app/fonts/BarlowCondensed-Latin-Black.woff2');font-weight:900}@font-face{font-family:Body;src:url('/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2');font-weight:300 700}:root{--font-display:Display;--font-body:Body;--font-sans:Body}body{margin:0;background:#003f30}button{cursor:pointer}`;
 // This isolated navigation fixture has no hosting environment or payment destination.
 modules['entry'] = `window.process={env:{NEXT_PUBLIC_KQ_FINANCIAL_SUPPORT_URL:''}};${modules['entry']}`;
-const server=await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,resumeOnce?'vite-cache-resume-once':world3d?'vite-cache-world-3d':'vite-cache'),publicDir:resolve(root,'public'),optimizeDeps:{...(resumeOnce&&{noDiscovery:true}),include:['react','react-dom','react-dom/client','lucide-react',...(resumeOnce?['react/jsx-dev-runtime']:[]),...(world3d||schoolReal?['react/jsx-runtime','three','@react-three/fiber','three/addons/controls/OrbitControls.js','three/addons/utils/BufferGeometryUtils.js','three/addons/geometries/RoundedBoxGeometry.js']:[])]},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom',...(world3d?['three']:[])]},css:{postcss:{plugins:[tailwindcss({base:root})]}},plugins:[{name:'placard-clarity',enforce:'pre',resolveId(id,importer){if(resumeOnce&&id==='./VillageCanvas'&&importer?.endsWith('/VillagePrototype.tsx'))return '\0resume-canvas';if(id.replaceAll('\\','/').endsWith('/CookieConsentProvider'))return '\0navigation-consent';if(importer?.replaceAll('\\','/').endsWith('/PlacardPlayerShell.tsx')&&id in destinations)return '\0destination:'+id;if(id in modules)return '\0'+id;},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code;},configureServer(vite){vite.middlewares.use((req,res,next)=>{
+const server=await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,schoolStatus?'vite-cache-school-status':resumeOnce?'vite-cache-resume-once':world3d?'vite-cache-world-3d':'vite-cache'),publicDir:resolve(root,'public'),optimizeDeps:{...((resumeOnce||schoolStatus)&&{noDiscovery:true}),include:['react','react-dom','react-dom/client','lucide-react',...(resumeOnce||schoolStatus?['react/jsx-dev-runtime']:[]),...(world3d||schoolReal?['react/jsx-runtime','three','@react-three/fiber','three/addons/controls/OrbitControls.js','three/addons/utils/BufferGeometryUtils.js','three/addons/geometries/RoundedBoxGeometry.js']:[])]},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom',...(world3d?['three']:[])]},css:{postcss:{plugins:[tailwindcss({base:root})]}},plugins:[{name:'placard-clarity',enforce:'pre',resolveId(id,importer){if(resumeOnce&&id==='./VillageCanvas'&&importer?.endsWith('/VillagePrototype.tsx'))return '\0resume-canvas';if(id.replaceAll('\\','/').endsWith('/CookieConsentProvider'))return '\0navigation-consent';if(importer?.replaceAll('\\','/').endsWith('/PlacardPlayerShell.tsx')&&id in destinations)return '\0destination:'+id;if(id in modules)return '\0'+id;},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code;},configureServer(vite){vite.middlewares.use((req,res,next)=>{
  const url=new URL(req.url||'/',origin);
  const path=decodeURIComponent(url.pathname).replaceAll('\\','/');
- const privateOutput=/\/output(?:\/|$)/i.test(path)&&!/\/output\/placard-navigation\/vite-cache(?:-world-3d|-resume-once)?\//i.test(path);
+ const privateOutput=/\/output(?:\/|$)/i.test(path)&&!/\/output\/placard-navigation\/vite-cache(?:-world-3d|-resume-once|-school-status)?\//i.test(path);
  if(privateOutput||/(?:^|\/)(?:scripts\/|\.vercel(?:\/|$)|kanab-quest-school-(?:answers|server|(?:history|botany|terpenes|cannabinoids|cultivation|health|soil|products|harvest)(?:-[a-z-]+)?-answers)\.)/i.test(path)){res.statusCode=403;res.end('Source privée de la démo');return;}
  if(preview&&(url.pathname==='/api'||url.pathname.startsWith('/api/'))){void previewApi(req,res,url);return;}
  const entry=servesArenaHub&&url.pathname==='/arene'?'arena-entry':quarterMenu&&url.pathname==='/menu-indisponible'?'menu-unavailable-entry':['/','/arene/placard'].includes(url.pathname)?'entry':null;
@@ -225,6 +227,7 @@ else try {
  page.on('pageerror',error=>errors.push(error.message));
  await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
  await page.setRequestInterception(true);
+ let schoolAnswer=null,schoolAnswerResponse=409;
  page.on('request',async request=>{
   const url=new URL(request.url());
   if(url.protocol==='data:'||url.protocol==='blob:')return void request.continue();
@@ -238,13 +241,34 @@ else try {
   if(!url.pathname.startsWith('/api/'))return void request.continue();
   requests.push({path:url.pathname,method:request.method()});
   if(teamFixture&&url.pathname==='/api/arena/placard/staff')return void teamFixture.handle(request);
+  if(schoolStatus&&url.pathname===schoolApi) {
+   await new Promise(resolve=>setTimeout(resolve,1400));
+   return void schoolFixture.handle(request,url);
+  }
+  if(schoolStatus&&url.pathname===schoolApi+'/tournament'){
+   const reply=body=>request.respond({status:200,contentType:'application/json',body:JSON.stringify(body)});
+   const now=Date.now(), date=ms=>new Date(now+ms).toISOString();
+   const ownerId=schoolFixture.snapshot.ownerId;
+   const player={userId:ownerId,displayName:'Joueur test',isActive:true,seat:1,ready:true,connected:true,score:0,stageScore:0,answered:schoolAnswer!==null};
+   const snapshot=()=>({version:1,ownerId,serverNow:date(0),qualificationEnabled:true,champion:null,leaderboard:[],weeklyLeaderboard:[],
+     event:{timeZone:'Europe/Paris',isOpen:true,editionDate:'2026-12-13',opensAt:date(-360000),closesAt:date(360000),nextOpensAt:date(360000),awardAt:date(360000),participated:true,completed:false},
+     room:{id:'00000000-0000-4000-8000-000000000099',status:'question',stage:2,players:[player],questionNumber:2,
+      openedAt:date(-1000),closesAt:date(20000),eliminatedIds:[],ownAnswerId:schoolAnswer,
+      question:{id:'test-q',prompt:'Question de test',themeId:'soil',level:'beginner',options:['a','b','c','d'].map(id=>({id,text:'Choix '+id}))}}});
+   if(request.method()==='POST'){
+    await new Promise(resolve=>setTimeout(resolve,700));
+    if(schoolAnswerResponse!==200)return void request.respond({status:schoolAnswerResponse,contentType:'application/json',body:'{"error":"Réponse simulée"}'});
+    schoolAnswer=JSON.parse(request.postData()).optionId;
+   }
+   return void reply(snapshot());
+  }
   if(schoolFixture&&url.pathname.startsWith('/api/arena/placard/school'))return void schoolFixture.handle(request,url);
   if(request.method()!=='GET')return void request.respond({status:405,contentType:'application/json',body:'{"error":"Local audit is read-only"}'});
   if(world3d&&scenario==='world-signed-out'&&url.pathname==='/api/arena/tutorial')return void request.respond({status:401,contentType:'application/json',body:'{}'});
   const payload=await readFixture(url,scenario);
   if(scenario==='error'&&!failed&&url.pathname==='/api/arena/placard/equipment') { failed=true; return void request.respond({status:503,contentType:'application/json',body:'{"error":"Essai local"}'}); }
   if(scenario==='overflow-equipment-error'&&url.pathname==='/api/arena/placard/equipment')return void request.respond({status:503,contentType:'application/json',body:'{"error":"Résumé indisponible"}'});
-  void request.respond({status:payload?200:404,contentType:'application/json',body:JSON.stringify(payload??{error:'API non simulée'})});
+  void request.respond({status:payload?200:404,contentType:'application/json',headers:payload&&url.pathname==='/api/arena/placard/social'?{'X-Kq-Social-Owner':'world-audit-player'}:undefined,body:JSON.stringify(payload??{error:'API non simulée'})});
  });
  const visit=async(state='starter',query='')=>{
   scenario=state;failed=false;
@@ -538,6 +562,27 @@ else try {
    await auditQuarterMenu({page,visit,setScenario:next=>{scenario=next;},results,assertNoOverflow,origin,output});
  }else if(world3d){
    await auditWorld3d({page,visit,click,screenshot,assertNoOverflow,results,origin,warehousePlayer});
+ }else if(schoolStatus){
+  await page.evaluateOnNewDocument(()=>{ if(location.protocol==='http:') sessionStorage.clear(); });
+  for(const [w,h,status] of [[320,720,409],[390,844,503],[844,390,200],[1280,900,200]]){
+   width=w; schoolAnswerResponse=status; schoolAnswer=null;
+   await page.setViewport({width:w,height:h,isMobile:w<1000,hasTouch:w<1000,isLandscape:w===844});
+   for(const [section,message] of [['ranking','Connexion au classement'],['tournament','Connexion à QuizzShow']]){
+    await page.goto(origin+'/arene/placard?scenario=cards&view=school&section='+section,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(msg=>[...document.querySelectorAll('[data-school] [data-kq-game-loading]')].some(node=>node.textContent.includes(msg)&&node.querySelector('[data-culture-sprout]')),{},message);
+   }
+   const question='[data-tournament-question]';
+   const answer=await page.waitForSelector(question+' [data-tournament-answer=a]:enabled',{visible:true});
+   await answer.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+   if(w<1000)await answer.tap();else {await answer.focus();await page.keyboard.press('Enter');}
+   const statusIs=msg=>page.waitForFunction((q,msg)=>document.querySelector(q+' [role=status]')?.textContent.includes(msg),{},question,msg);
+   await statusIs('Envoi de la réponse');
+   await statusIs(status===409?'Réponse refusée':status===503?'en attente de confirmation':'Réponse enregistrée');
+   assert.equal(await page.$eval(question+' [data-tournament-answer=a]',node=>node.getAttribute('aria-pressed')),String(status!==409));
+   await assertNoOverflow('Réponse de QuizzShow');
+   results.push({scenario:'school-status',width:w,loaders:2,http:status,truthfulStatus:true});
+   await page.screenshot({path:resolve(output,'school-status-'+w+'.png')});
+  }
  }else if(schoolChallenge){
   await auditSchoolChallenge({page,visit,click,screenshot,assertNoOverflow,results,fixture:schoolFixture,setWidth:value=>{width=value;}});
  }else if(schoolQuizFlow){

@@ -8,6 +8,7 @@ export type KqHarvestRow = {
   id: string;
   name: string;
   state: KqHarvestState;
+  drying?: NonNullable<KqStorageSnapshot["dryingTransfers"]>[number];
   flower?: KqOfficialFlower;
   lot?: KqStorageSnapshot["lots"][number];
 };
@@ -43,6 +44,7 @@ function harvestState(status: string, projection?: StorageLot["projection"], tri
 }
 
 export function isKqHarvestAtJury(row: KqHarvestRow) {
+  if (row.drying) return false;
   const step = getKqHarvestStep((row.lot?.individualJury ? "burned" : row.lot?.flowerStatus) ?? row.flower?.status ?? "unknown", row.lot?.projection ?? row.flower?.storage, row.lot ? row.lot.trim : row.flower?.trim);
   return step === "jury" || step === "queued" || step === "duel";
 }
@@ -53,6 +55,7 @@ type HarvestAction = { destination: "storage"; label: string }
   | { destination: "market"; label: string; section: KqHarvestMarketSection };
 
 export function getKqHarvestActions(row: KqHarvestRow): HarvestAction[] {
+  if (row.drying) return [];
   const status = (row.lot?.individualJury ? "burned" : row.lot?.flowerStatus) ?? row.flower?.status ?? "unknown";
   const trim = getKqTrimPresentation(row.lot ? row.lot.trim : row.flower?.trim);
   const step = getKqHarvestStep(status, row.lot?.projection ?? row.flower?.storage, row.lot ? row.lot.trim : row.flower?.trim);
@@ -209,6 +212,13 @@ export function getKqHarvestRows(flowers: readonly KqOfficialFlower[], storage: 
   for (const flower of flowers) {
     if (flower.status === "burned" || rows.has(flower.id)) continue;
     rows.set(flower.id, { id: flower.id, name: flower.varietyName, state: harvestState(flower.status, flower.storage, flower.trim), flower });
+  }
+  // /flowers can be unavailable or limited to its latest 40 entries.
+  // A confirmed storage record takes precedence during a transfer.
+  for (const drying of storage?.dryingTransfers ?? []) {
+    const row = rows.get(drying.flowerId);
+    if (row?.lot) continue;
+    rows.set(drying.flowerId, { ...row, id: drying.flowerId, name: drying.varietyName, state: "storage", drying });
   }
   return [...rows.values()].sort((a, b) => order[a.state] - order[b.state]);
 }

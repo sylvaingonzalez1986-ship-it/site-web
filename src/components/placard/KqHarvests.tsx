@@ -116,7 +116,7 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
     void polling.current?.refresh();
   }
   function harvestCard(row: KqHarvestRow) {
-    const queuedLot = storage?.dryingTransfers?.find(lot => lot.flowerId === row.id);
+    const queuedLot = row.drying;
     if (storage && queuedLot && !row.lot) {
       const balance = getKqDryingBalance(queuedLot, Date.parse(storage.serverNow), storage.capacity.freeUnits);
       return <KqLotSummary source={{ kind: "harvest", row }} selected={row.id === targetFlowerId} artwork={<Sprout size={24} />}
@@ -153,7 +153,8 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
     : `${label} · ${count}${errors.length ? ` connue${count > 1 ? "s" : ""}` : ""}`;
   const harvestCounts = [
       { label: "Jury et duels", value: rows.filter(row => ["jury", "queued", "duel"].includes(row.state)).length, tone: "ink" as const },
-      { label: "Stockage à vérifier", value: rows.filter(row => row.state === "storage").length, tone: "ink" as const },
+      { label: "Au Séchoir", value: rows.filter(row => row.drying).length, tone: "gold" as const },
+      { label: "Stockage à vérifier", value: rows.filter(row => row.state === "storage" && !row.drying).length, tone: "ink" as const },
       { label: "Trim à terminer", value: rows.filter(row => row.state === "trim").length, tone: "gold" as const },
       { label: "Trim à vérifier", value: rows.filter(row => row.state === "trim-check").length, tone: "ink" as const },
       { label: "En affinage", value: rows.filter(row => row.state === "curing").length, tone: "gold" as const },

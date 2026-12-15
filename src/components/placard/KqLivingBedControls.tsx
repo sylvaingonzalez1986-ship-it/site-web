@@ -4,7 +4,7 @@ import {KQ_BED_WORM_GUILDS,KQ_BED_WORM_LABELS} from "@/lib/kq-medium-recipes";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {createClientRequestKey} from "@/lib/client-request-key";
 import Image from "next/image";
-import {Bug, Leaf, Network, Package, Shell, Worm, Layers3, Droplets, ChevronDown, TriangleAlert} from "lucide-react";
+import {Bug, Leaf, Network, Package, Shell, Worm, Layers3, Sprout, ChevronDown, TriangleAlert} from "lucide-react";
 import {estimateBedWithKits} from "@/lib/kq-bed-kit-budget";
 import {KQ_WOOD_BED} from "@/lib/kq-wood-bed";
 import {formatKqCash} from "@/lib/kanab-quest-equipment";
@@ -12,6 +12,8 @@ import {KQ_MEDIUM_ACCOUNT,KQ_MEDIUM_ROUTE,formatKqMediumIngredientQuantity,getKq
 import board from "./KqWarehousePilotage.module.css";
 import styles from "./KqTcoWorkbench.module.css";
 import mixStyles from "./KqLivingBedControls.module.css";
+import {KqWarehouseInputPurchase} from "./KqWarehouseInputCatalog";
+import type {useWarehousePreparations} from "./useWarehousePreparations";
 import {KqContextCourse} from "./KqContextCourse";
 import {KQ_SUBSTRATE_COURSE,KQ_SUBSTRATE_SOURCES} from "@/lib/kq-substrate-course";
 import {getKqBedNitrogenReading} from "@/lib/kq-bed-nitrogen-reading";
@@ -53,9 +55,9 @@ const fields:[keyof KqBedDosage,string,string,string][]=[
 ];
 type Offer={ command:KqMediumCommand; label:string; result:string; reprice?:{action:"bed-mix-quote";zoneId:string;expectedArea:number;dosage:KqBedDosage} };
 
-export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,onSnapshot,compactSowing,onFollow,onOpenHealth,onOpenWater,cultureStage,cultureCycle,cultureServerNow,refreshRevision}:{
- zoneId:string;disabled:boolean;refreshRevision?:number;onPaid:(cash:number)=>void;onLegacy?:()=>void;
- onContinue?:()=>void;onFollow?:()=>void;onOpenHealth?:()=>void;onOpenWater?:()=>void;cultureStage?:string;cultureCycle?:KqCultureCycle;cultureServerNow?:number;onSnapshot?:(snapshot:KqMediumSnapshot|null)=>void;compactSowing?:boolean;
+export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,onSnapshot,compactSowing,onFollow,onOpenHealth,onOpenWater,onResumeCutaway,cultureStage,cultureCycle,cultureServerNow,refreshRevision,preparations}:{
+ preparations?:ReturnType<typeof useWarehousePreparations>;zoneId:string;disabled:boolean;refreshRevision?:number;onPaid:(cash:number)=>void;onLegacy?:()=>void;
+ onContinue?:()=>void;onFollow?:()=>void;onOpenHealth?:()=>void;onOpenWater?:(origin?:"cutaway")=>void;onResumeCutaway?:()=>void;cultureStage?:string;cultureCycle?:KqCultureCycle;cultureServerNow?:number;onSnapshot?:(snapshot:KqMediumSnapshot|null)=>void;compactSowing?:boolean;
 }){
  const [view,setView]=useState<KqMediumSnapshot|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const [dosage,setDosage]=useState<KqBedDosage>(blank),[mixQuote,setMixQuote]=useState<KqBedMixQuote|null>(null);
@@ -150,6 +152,13 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
   }finally{if(cmd){working.current=false;setBusy(false);}}
  },[compactSowing,zoneId]);
  useEffect(()=>{const ctl=new AbortController();void load({signal:ctl.signal});return()=>ctl.abort();},[zoneId,load,refreshRevision]);
+ const compostPurchase=preparations?.lastPackPurchase;
+ const lastCompostPurchase=useRef(compostPurchase);
+ useEffect(()=>{
+  if(compostPurchase===lastCompostPurchase.current)return;
+  lastCompostPurchase.current=compostPurchase;
+  if(compostPurchase?.code==="CARE-TERRALBA-LC1")void load();
+ },[compostPurchase,load]);
  const zone=view?.zones.find(z=>z.id===zoneId),living=view?.livingSoil,bed=living?.beds[zoneId];
  const readiness=zone&&bed&&living?getKqBedReservePanel(bed,zone.running,living.compostFree>=bed.area):null;
  const faunaArea=living?.faunaPricesPerM2 ? bed?.area??1 : 1;
@@ -437,6 +446,9 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
   </>}
   {zone&&living&&bed&&readiness&&<>
    {notice&&<p role="status">{notice}</p>}
+   <div ref={cutawayEntry} className={mixStyles.aquariumEntry} data-bed-aquarium-entry>
+    <KqBedEcosystem key={zoneId} zoneId={zoneId} bed={bed} previewMulch={dashboard==="mulch"&&!bed.covered&&!bed.mulch?previewMulch:null} animatePreview={dashboard==="mulch"} running={zone.running} stage={cultureStage} cycle={cultureCycle} serverNow={cultureServerNow} observationOwner={account.current??undefined} disabled={disabled||!!offer} onWater={onOpenWater?()=>onOpenWater("cutaway"):undefined} onResume={onResumeCutaway} onHealth={onOpenHealth} onPanel={panel=>{setDashboard(panel);requestAnimationFrame(()=>document.getElementById(dashboardId+"-"+panel)?.scrollIntoView({block:"start"}));}}/>
+   </div>
    <section aria-label="Tableau du bac" className={mixStyles.dashboard} data-bed-dashboard>
     <div className={mixStyles.dashboardHeading}>
      <h4 ref={lifeHeading} tabIndex={-1} data-bed-life-title>Sol vivant</h4>
@@ -447,14 +459,14 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
      {(canRelocate||showWater)&&<div className={mixStyles.dashboardAlertActions} aria-label="Agir sur le bac">
       {canRelocate&&<button type="button" disabled={disabled||busy||!!offer} data-bed-relocate
        onClick={()=>choose({action:"bed-relocate-fauna",zoneId,expectedRevision:bed.revision},`Réduire l’excédent dans « ${zone.name} » ? 30 min de travail, 0 €. L’indice revient à la capacité du bac ; les individus suivis restent sur place.`,"Excédent réduit. Les individus suivis restent dans le bac.")}>Réduire l’excédent · 30 min</button>}
-      {showWater&&<button type="button" disabled={disabled||busy||!!offer} data-bed-open-water onClick={onOpenWater}>Voir l’arrosage</button>}
+      {showWater&&<button type="button" disabled={disabled||busy||!!offer} data-bed-open-water onClick={()=>onOpenWater?.()}>Voir l’arrosage</button>}
      </div>}
     </div>}
     {offer?.command.action==="bed-relocate-fauna"&&confirmation}
     <div className={mixStyles.dashboardGrid}>
      <button type="button" className={mixStyles.dashboardTile} data-bed-panel="life" data-warning={lifeAlerts.length>0||undefined}
       aria-expanded={dashboard==="life"} aria-controls={dashboardId+"-life"} disabled={!!offer} onClick={()=>toggleDashboard("life")}>
-      <span><Worm size={17} aria-hidden="true"/> Populations <ChevronDown size={14} aria-hidden="true"/></span>
+      <span><Worm size={17} aria-hidden="true"/> Habitants <ChevronDown size={14} aria-hidden="true"/></span>
       <strong>{populationSummary==="Colonies éteintes"||lifeAlerts.length===0?populationSummary:"À surveiller"}</strong>
       {population.length>0&&<span className={mixStyles.colonyMarks} aria-hidden="true">{population.map(([name,item])=><i key={name} data-state={item?.status}/>)}</span>}
      </button>
@@ -466,7 +478,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
      </button>
      <button type="button" className={mixStyles.dashboardTile} data-bed-panel="reserve" data-warning={readiness.available===0||undefined}
       aria-expanded={dashboard==="reserve"} aria-controls={dashboardId+"-reserve"} disabled={!!offer} onClick={()=>toggleDashboard("reserve")}>
-      <span><Droplets size={17} aria-hidden="true"/> Réserve <ChevronDown size={14} aria-hidden="true"/></span>
+      <span><Sprout size={17} aria-hidden="true"/> Nutrition <ChevronDown size={14} aria-hidden="true"/></span>
       <strong>{readiness.available}/4{readiness.pending?" · Apport en cours":zone.running?"":sowingStatus==="ready"?" · Semis possible":""}</strong>
       <span className={mixStyles.reserveMarks} aria-hidden="true">{[1,2,3,4].map(i=><i key={i} data-full={i<=readiness.available}/>)}</span>
      </button>
@@ -580,7 +592,7 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
    <p ref={nextAction} tabIndex={-1} role="status" data-bed-next>{mayRecycle&&!zone.running?"Recycle les résidus pour remonter la réserve sans lombricompost.":{
     running:cultureStage?`Culture en cours · ${cultureStage}.`:"Culture en cours.",tidy:"Remets le bac en état avant de repartir.",wait:"Réserve épuisée : attends que l’apport se libère avant de semer.",
     feed:bed.reserve===0?"Réserve épuisée : prépare un apport avant de semer.":mayIntroduce?"Tu peux ressemer ou introduire des vers pour aérer le sol.":"Tu peux semer ou enrichir le sol.",
-    restock:bed.reserve===0?"Réserve épuisée : prends du lombricompost avant de semer.":mayIntroduce?"Tu peux semer ou introduire des vers pour aérer le sol.":"Réserve basse. Le lombricompost se trouve dans le rayon des intrants.",
+    restock:bed.reserve===0?"Réserve épuisée : prends du lombricompost avant de semer.":mayIntroduce?"Tu peux semer ou introduire des vers pour aérer le sol.":"Réserve basse. Prépare un apport de lombricompost avant la prochaine culture.",
     sow:"Le bac est prêt pour le semis.",
    }[readiness.action]}</p>
    <div className={mixStyles.bedActions}>
@@ -591,6 +603,10 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
      onClick={()=>choose({action:"bed-worms",zoneId,expectedRevision:bed.revision,expectedCents:wormPrice},`Introduire des vers de compost dans ce bac pour ${formatKqCash(wormPrice)} de jeu ? Leurs galeries aéreront le sol progressivement.`,"Vers installés dans le bac.")}>Introduire des vers · {formatKqCash(wormPrice)}</button>}
    {readiness.action==="tidy"&&<button type="button" className={board.control} disabled={unavailable||!!offer} data-primary onClick={()=>choose({action:"bed-tidy",zoneId,expectedRevision:bed.revision,cover:!living.mulchOptions&&bed.cycles>0},living.mulchOptions?"Remettre le bac en état ? Les résidus récupérables rejoindront la réserve. Aucun achat.":"Retirer les résidus encombrants et couvrir le sol avec les résidus disponibles ? Aucun achat.","Bac remis en état.")}>Remettre le bac en état</button>}
    {readiness.action==="feed"&&<button type="button" className={board.control} disabled={unavailable||!!offer} data-primary={!mayRecycle&&sowingStatus!=="ready"||undefined} onClick={()=>choose({action:"bed-feed",zoneId,expectedRevision:bed.revision},`Utiliser ${bed.area} dose(s) de lombricompost du stock ? La réserve n’augmentera qu’à la fin de la décomposition.`,"Apport en décomposition.")}>Utiliser {bed.area} dose{bed.area===1?"":"s"} de lombricompost</button>}
+   {!zone.running&&readiness.action==="restock"&&preparations&&<details className={mixStyles.bedOptions} data-bed-buy-compost>
+    <summary>Acheter du lombricompost pour le bac</summary>
+    <KqWarehouseInputPurchase register={preparations} code="CARE-TERRALBA-LC1" disabled={unavailable||!!offer} compact/>
+   </details>}
    {readiness.pending&&!error&&<button type="button" className={board.control} disabled={busy||disabled||!!offer} onClick={()=>void load({refreshDue:true})}>Actualiser la réserve</button>}
    </div>
    {offer&&(!colonies||!["bed-worms","bed-fauna","bed-woodlice","bed-relocate-fauna","bed-water-rest","bed-arthropod-reseed"].includes(offer.command.action))&&!["bed-mulch","bed-mulch-store","bed-mulch-remove","bed-remove","bed-fauna"].includes(offer.command.action)&&confirmation}
@@ -610,9 +626,6 @@ export function KqLivingBedControls({zoneId,disabled,onPaid,onLegacy,onContinue,
    {bed.springtails&&!colonies&&<p>Collemboles installés : les prochains apports sous couvert se décomposent plus vite.</p>}
    {!colonies&&bed.covered&&!bed.springtails&&<button type="button" className={board.control} disabled={unavailable||!!offer||view!.cashCents<springtailPrice} onClick={()=>choose({action:"bed-fauna",zoneId,expectedRevision:bed.revision,expectedCents:springtailPrice},`Introduire des collemboles pour ${formatKqCash(springtailPrice)} de jeu ? Ils accélèrent la décomposition des prochains apports sous couvert.`,"Collemboles introduits.")}>Introduire des collemboles · {formatKqCash(springtailPrice)}</button>}
    <button type="button" className={board.control} disabled={unavailable||!!offer} onClick={()=>choose({action:"bed-remove",zoneId,expectedRevision:bed.revision},"Vider le bac ? Le sol, la couverture et les organismes de ce bac ne seront pas récupérés.","Bac vidé.")}>Vider le bac</button>{(offer?.command.action==="bed-remove"||!colonies&&offer?.command.action==="bed-fauna")&&confirmation}</details>}
-   </div>
-   <div ref={cutawayEntry} className={mixStyles.aquariumEntry} data-bed-aquarium-entry>
-    <KqBedEcosystem key={zoneId} zoneId={zoneId} bed={bed} previewMulch={dashboard==="mulch"&&!bed.covered&&!bed.mulch?previewMulch:null} animatePreview={dashboard==="mulch"} running={zone.running} stage={cultureStage} cycle={cultureCycle} serverNow={cultureServerNow} observationOwner={account.current??undefined} disabled={disabled||!!offer} onWater={onOpenWater} onHealth={onOpenHealth} onPanel={panel=>{setDashboard(panel);requestAnimationFrame(()=>document.getElementById(dashboardId+"-"+panel)?.scrollIntoView({block:"start"}));}}/>
    </div>
    <div id={dashboardId+"-mulch"} hidden={dashboard!=="mulch"} className={mixStyles.dashboardDetail} aria-label="Paillage du bac">
     <KqBedMulchPanel embedded key={zoneId} bed={bed} living={living} zoneId={zoneId} running={zone.running} busy={disabled||busy||!!offer} cash={view.cashCents} choose={choose} onPreview={setPreviewMulch} onSeeCutaway={showCutaway} refresh={()=>void load({refreshDue:true})}/>

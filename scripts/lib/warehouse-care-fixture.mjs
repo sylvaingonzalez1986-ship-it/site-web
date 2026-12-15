@@ -15,6 +15,8 @@ const migrations = {
   links: "20261128000100_kq_warehouse_station_links",
   care: "20261128000200_kq_warehouse_care_orders",
   network: "20261201000100_kq_irrigation_network",
+  clock: "20261205001600_kq_culture_play_windows",
+  clockWorkday: "20261205001800_kq_clock_workday",
 };
 const migration = (name) => readFileSync("supabase/migrations/" + migrations[name] + ".sql", "utf8");
 async function install(db, file, fn) {
@@ -99,4 +101,14 @@ export async function installWarehouseIrrigationFixture(db) {
     "20261210052219_kq_irrigation_compatible_refill"]) {
     await db.exec(readFileSync("supabase/migrations/" + file + ".sql", "utf8"));
   }
+}
+
+export async function installManualWaterPlanFixture(db) {
+  const policy = migration("clock").match(/CREATE TABLE public\.kq_game_clock_policy \([\s\S]*?\);/)?.[0];
+  if (!policy) throw new Error("Missing authoritative clock policy");
+  await db.exec(policy);
+  for (const fn of ["rpc_kq_game_clock_cutover", "kq_retime_culture_deadline", "kq_game_elapsed_seconds", "kq_game_elapsed_deadline"])
+    await install(db,"clock",fn);
+  await install(db,"clockWorkday","kq_player_work_day");
+  await db.exec(readFileSync("supabase/migrations/20261215102500_kq_manual_water_schedule.sql","utf8"));
 }

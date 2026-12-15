@@ -1394,3 +1394,12 @@ dialog.verdictDialog[data-sowing-confirmation] { background: transparent; }
 .officialFlowerReserve > .duelHelp > summary:is(:hover,:active,:focus-visible),
 .officialFlowerReserve > .duelHelp[open] > summary { color:#124238; background:#ffedbb; }
 .officialFlowerReserve > .duelHelp > summary:focus-visible { outline:3px solid #124238; outline-offset:2px; }
+
+/* La fiche de la zone indique la décision avant les statistiques du tour. */
+.zonePriority { border-top: 1px solid #214e433e; margin-top: .5rem; padding-top: .45rem; color: #172923; min-width: 0; }
+.zonePriority p { margin: 0 0 .25rem; font-size: .86rem; line-height: 1.35; }
+.zonePriority time, .zonePriority small { color: #39534a; }
+.zonePriority > button, .zonePriorityCare > button { margin: .2rem 0 0; min-height: 44px; max-width: 100%; }
+.zonePriorityCare { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; }
+.zonePriority:focus-visible { outline: 2px solid #146356; outline-offset: 3px; }
+[data-zone-culture-details] > summary { min-height: 44px; }

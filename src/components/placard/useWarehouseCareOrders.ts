@@ -34,6 +34,7 @@ export function useWarehouseCareOrders(scope: string, enabled: boolean, onPaid: 
   const writing = useRef(false);
   const owner = useRef<string | null>(null);
   const automaticRead = useRef(false);
+  const observedWork = useRef<{ account: string | null; ids: Set<string> }>({ account: null, ids: new Set() });
   const request = useCallback(async (command?: KqWarehouseCareCommand) => {
     if (!enabled || writing.current) return null;
     const seq = ++sequence.current;
@@ -61,6 +62,13 @@ export function useWarehouseCareOrders(scope: string, enabled: boolean, onPaid: 
       owner.current = response.headers.get(KQ_WAREHOUSE_CARE_ACCOUNT_HEADER);
       const snapshot = body as KqWarehouseCareSnapshot;
       setState(snapshot); setError("");
+      // startsAt only exists once the authoritative work debit succeeded.
+      const started = snapshot.missions.filter(mission => mission.plannedAt && mission.startsAt);
+      const known = observedWork.current;
+      const newWork = started.filter(mission => known.account !== owner.current || !known.ids.has(mission.id));
+      observedWork.current = { account: owner.current, ids: new Set(started.map(mission => mission.id)) };
+      if (newWork.some(mission => (mission.actorId ?? "player") === "player")) api.notify("kq:player-work-updated");
+      if (newWork.some(mission => mission.actorId?.startsWith("employee:"))) api.notify("kq:staff-updated");
       if (command) {
         if (command.action !== "quote") storePending(account, null);
         setRetry(null);

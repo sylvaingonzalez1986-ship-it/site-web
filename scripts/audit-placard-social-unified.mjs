@@ -8,7 +8,8 @@ import puppeteer from "puppeteer-core";
 
 const root=process.cwd(), output=resolve(root,"output/fil-unifie");
 await mkdir(output,{recursive:true});
-const origin="http://127.0.0.1:3438";
+const port=Number(process.env.KQ_SOCIAL_AUDIT_PORT || 3438);
+const origin="http://127.0.0.1:"+port;
 const modules={
  entry:`import React from "react";import {createRoot} from "react-dom/client";
  import {KqSocialNetworks} from "/src/components/placard/KqSocialNetworks";
@@ -17,7 +18,12 @@ const modules={
  const now=Date.parse("2026-12-05T16:00:00Z");
  let state=JSON.parse(localStorage.getItem("state")||"null")||createKqSocialSnapshot(now);
  let filReactions=JSON.parse(localStorage.getItem("reactions")||"[]");
- let failedOnce=false;
+ let failedOnce=false, hiddenReceiptOnce=false, staleSnapshot;
+ window.__socialFixtureRequests=[];
+ window.__socialOwner="owner-a";
+ window.__socialOwnerWrites=[];
+ const ownerHeader="X-Kq-Social-Owner";
+ const snapshotResponse=(value)=>Response.json(value,{headers:{[ownerHeader]:window.__socialOwner}});
  const events=new EventTarget();
  const payload=()=>({...state,serverNow:new Date(now+60000).toISOString(),filEnabled:true,filReactions});
  const api={isTutorial:false,notify:name=>events.dispatchEvent(new Event(name)),
@@ -25,30 +31,40 @@ const modules={
   request:async(path,options={})=>{
    if(path==="/api/arena/placard/social/player")return Response.json({firstName:"Malo",profile:null});
    if(path!=="/api/arena/placard/social") return new Response(null,{status:404});
-   if(options.method!=="POST")return Response.json(payload());
+   const expectedOwner=new Headers(options.headers).get(ownerHeader);
+   if(options.method==="POST")window.__socialOwnerWrites.push({expectedOwner,owner:window.__socialOwner,body:JSON.parse(options.body)});
+   if(expectedOwner&&expectedOwner!==window.__socialOwner)return Response.json({code:"social_account_changed",error:"Le compte a changé."},{status:409});
+   if(options.method!=="POST")return snapshotResponse(staleSnapshot??payload());
    try{
     const c=JSON.parse(options.body);
+    window.__socialFixtureRequests.push(c);
+    if(window.__testSocialReceipt && state.history.some(entry=>entry.id===c.requestKey)){staleSnapshot=undefined;return snapshotResponse({...payload(),replayed:true});}
     if(c.action==="retry-fil-reaction"){
       const post=state.history.find(e=>e.id===c.postId&&e.filIntegrated&&e.action==="publish");
       if(!post) return Response.json({error:"Publication absente"},{status:404});
       const count=Number(localStorage.getItem("retries")||"0")+1;
       localStorage.setItem("retries",String(count));
-      if(count===1)return Response.json({...payload(),filRetryOutcome:"quiet"});
+      if(count===1)return snapshotResponse({...payload(),filRetryOutcome:"quiet"});
       filReactions.push({entryId:post.id,person:"anne",name:"Anne",text:"Ça se voit sur la parcelle. Le nez et le volume, ce sont deux choses différentes."});
       localStorage.setItem("reactions",JSON.stringify(filReactions));
-      return Response.json({...payload(),filRetryOutcome:"saved"});
+      return snapshotResponse({...payload(),filRetryOutcome:"saved"});
     }
-    if(c.action==="fil-publish"&&!failedOnce){
+    if(c.action==="fil-publish"&&!failedOnce&&!window.__testSocialOwner){
       failedOnce=true;
       return Response.json({error:"Échec fictif : recommence."},{status:409});
     }
+    const before=payload();
     const next=applyKqSocialCommand(state,c,now,0,50,false,false,false,false,{unified:true});
     const e=next.history[0];
     if(e.filIntegrated && !(e.action==="publish"&&e.platform==="instagram")){filReactions.push({entryId:e.id,person:"anne",name:"Anne",text:e.filRootId?
       "C’est le prix final que je compare, pas la taille du chiffre barré.":
       c.text?.includes("sécheresse") ? "Ça se voit sur la parcelle. Le nez et le volume, ce sont deux choses différentes." : "Si je retrouve le même prix mardi prochain, je peux commander quand j’en ai besoin."});}
     state=next;localStorage.setItem("state",JSON.stringify(state));localStorage.setItem("reactions",JSON.stringify(filReactions));
-    return Response.json(payload());
+    if(window.__testSocialReceipt && !hiddenReceiptOnce && c.action==="fil-publish"){
+      hiddenReceiptOnce=true;staleSnapshot=before;
+      return snapshotResponse({...payload(),history:state.history.filter(entry=>entry.id!==c.requestKey)});
+    }
+    return snapshotResponse(payload());
    }catch(e){return Response.json({error:e.message},{status:409});}
   }};
  createRoot(document.querySelector("#root")).render(<KqTutorialApiProvider api={api}><KqSocialNetworks/></KqTutorialApiProvider>);`,
@@ -61,12 +77,14 @@ const server=await createServer({root,configFile:false,envDir:false,cacheDir:res
  plugins:[{name:"social-unified-fixture",enforce:"pre",resolveId(id){if(id in modules)return "\0"+id;},
  async load(id){if(id.startsWith("\0")&&modules[id.slice(1)])return (await transformWithOxc(modules[id.slice(1)],id+".tsx",{lang:"tsx",jsx:{runtime:"automatic"}})).code;},
  configureServer(vite){vite.middlewares.use((request,response,next)=>{if(request.url?.startsWith("/api/")){response.statusCode=403;return response.end();}if(request.url!=="/")return next();response.setHeader("Content-Type","text/html");response.end(html);});}}],
- server:{host:"127.0.0.1",port:3438,strictPort:true,hmr:false,watch:null}});
+ server:{host:"127.0.0.1",port,strictPort:true,hmr:false,watch:null}});
 await server.listen();
 let browser;
 try{
- browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
- for(const width of [320,390,844,1440]){
+ browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu","--disable-dev-shm-usage"]});
+ const receiptOnly=process.argv.includes("--receipt-only");
+ const ownerOnly=process.argv.includes("--owner-only");
+ for(const width of (process.env.KQ_SOCIAL_AUDIT_WIDTH ? [Number(process.env.KQ_SOCIAL_AUDIT_WIDTH)] : [320,390,844,1440])){
   const context=await browser.createBrowserContext(),page=await context.newPage(); await page.setViewport({width,height:width===844?390:width<500?710:900,isMobile:width<=844,hasTouch:width<=844});
   const external=[],errors=[]; page.on("pageerror",error=>{errors.push(error.message);console.error(error.message);}); await page.setRequestInterception(true);
   page.on("request",r=>{if(r.url().startsWith(origin+"/")||r.url().startsWith("data:"))void r.continue();else{external.push(r.url());void r.abort();}});
@@ -78,7 +96,7 @@ try{
     Object.defineProperty(window,"visualViewport",{value:viewport,configurable:true});
     window.__simulateKeyboard=value=>{height=value;viewport.dispatchEvent(new Event("resize"));};
   });
-  await page.goto(origin+"/",{waitUntil:"networkidle0"});
+  await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   const counts=()=>page.$$eval('[data-social-mini-stats] dd',els=>Object.fromEntries(els.map(el=>[el.dataset.socialMetric,Number(el.textContent)])));
   await page.waitForSelector('[data-social-mini-stats]',{visible:true});
   assert.equal((await counts()).posts,0);
@@ -105,6 +123,81 @@ try{
     input.dispatchEvent(new Event("input",{bubbles:true}));
   }, value);
   const publish = () => page.locator("form button[type=submit]").filter(el=>el.textContent.includes("Publier · 12 pts")).click();
+  if(ownerOnly){
+    await page.click('[data-platform="x"]');
+    await topic(2);
+    const draft="Un message écrit sur mon compte d’origine.";
+    await page.waitForSelector(draftInput); await setDraft(draft); await waitDraft(draft);
+    await page.evaluate(()=>{window.__testSocialOwner=true;window.__testSocialReceipt=true;window.__socialOwner="owner-b";});
+    await publish();
+    await page.waitForSelector('[data-social-account-notice]',{visible:true});
+    await page.waitForFunction(()=>!document.querySelector('[data-social-account-notice] button')?.disabled);
+    await waitDraft(draft);
+    assert.deepEqual(await page.evaluate(()=>window.__socialFixtureRequests),[],"No accepted command on the other account");
+    assert.equal((await counts()).posts,0);
+    assert.match(await page.$eval("body",n=>n.innerText),/Mental\s+100\/100/);
+    await page.screenshot({path:resolve(output,`compte-change-${width}.png`)});
+    await page.evaluate(()=>{window.__socialOwner="owner-a";});
+    await page.click('[data-social-account-notice] button');
+    await page.waitForSelector('[data-social-retry]:enabled');
+    await page.click('[data-social-retry]');
+    await page.waitForFunction(()=>window.__socialFixtureRequests.length===1);
+    await page.waitForSelector('[data-social-retry]:enabled');
+    await waitDraft(draft);
+    const accepted=await page.evaluate(()=>localStorage.getItem("state"));
+    await page.evaluate(()=>{window.__socialOwner="owner-b";});
+    await page.click('[data-social-retry]');
+    await page.waitForSelector('[data-social-account-notice]',{visible:true});
+    await page.waitForFunction(()=>!document.querySelector('[data-social-account-notice] button')?.disabled);
+    await waitDraft(draft);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("state")),accepted);
+    assert.equal(await page.evaluate(()=>window.__socialFixtureRequests.length),1);
+    await page.evaluate(()=>{window.__socialOwner="owner-a";});
+    await page.click('[data-social-account-notice] button');
+    await page.waitForSelector('[data-social-retry]:enabled');
+    await page.click('[data-social-retry]');
+    await page.waitForSelector('[data-social-published]');
+    assert.equal(await page.evaluate(()=>localStorage.getItem("state")),accepted,"One publication and one debit");
+    assert.match(await page.$eval("body",n=>n.innerText),/Mental\s+88\/100/);
+    const writes=await page.evaluate(()=>window.__socialOwnerWrites);
+    assert.equal(writes.length,4); assert.deepEqual(writes.map(r=>r.owner),["owner-b","owner-a","owner-b","owner-a"]);
+    assert(writes.every(r=>r.expectedOwner==="owner-a"));
+    assert(writes.every(r=>JSON.stringify(r.body)===JSON.stringify(writes[0].body)),"Original request key survives both account changes");
+    assert.deepEqual(external,[]); assert.deepEqual(errors,[]);
+    console.log(`${width} px : refus sur autre compte à l’envoi et au rejeu, même brouillon, une publication, un débit.`);
+    await context.close(); continue;
+  }
+  if(receiptOnly){
+    await page.click('[data-platform="x"]');
+    await topic(2);
+    const dry="Un message sans illustration.";
+    await page.waitForSelector("form textarea");
+    await page.type("form textarea", dry);
+    await publish();
+    await page.waitForFunction(()=>document.body.innerText.includes("Échec fictif : recommence."));
+    await page.evaluate(()=>{window.__testSocialReceipt=true;});
+    await publish();
+    await page.waitForFunction(()=>document.querySelector('[data-social-retry]:enabled') || /Ton action est enregistrée|cette action était déjà enregistrée/.test(document.body.innerText),{timeout:6000});
+    assert.ok(!(await page.$eval("body",n=>/Ton action est enregistrée|cette action était déjà enregistrée/.test(n.innerText))),"No success notice without this command’s receipt");
+    await waitDraft(dry);
+    assert.equal((await counts()).posts,0,"The uncertain response cannot show a new post");
+    assert.match(await page.$eval("body",n=>n.innerText),/Mental\s+100\/100/,"Do not display a debit before its receipt");
+    assert.equal(await page.$('[data-social-published]'),null);
+    assert.equal(await page.$("[data-fil-ai-comment]"),null);
+    await page.screenshot({path:resolve(output,`verification-publication-${width}.png`)});
+    const savedWithoutReceipt=await page.evaluate(()=>localStorage.getItem("state"));
+    const retry=await page.$('[data-social-retry]');
+    if(width<=844) await retry.tap(); else {await retry.focus();await page.keyboard.press("Enter");}
+    await page.waitForSelector("[data-social-published]");
+    assert.match(await page.$eval("body",n=>n.innerText),/Mental\s+88\/100/,"Display the confirmed 12-point cost once");
+    const commands=await page.evaluate(()=>window.__socialFixtureRequests.filter(command=>command.action==="fil-publish"));
+    assert.deepEqual(commands.at(-1),commands.at(-2),"Retry must reuse the exact original command");
+    assert.equal(await page.evaluate(()=>localStorage.getItem("state")),savedWithoutReceipt,"No second publication or charge");
+    assert.deepEqual(external,[]); assert.deepEqual(errors,[]);
+    await page.screenshot({path:resolve(output,`recu-publication-${width}.png`)});
+    console.log(`${width} px : révision sans reçu → réserve → rejeu confirmé, sans double débit.`);
+    await context.close(); continue;
+  }
   assert.ok(!(await page.$eval("body",n=>/Essayer les personnages|OpenAI|Personnage IA/i.test(n.innerText))));
   await topic(2);
   await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(n=>n.textContent.trim()==="Texte 1"));
@@ -193,7 +286,7 @@ try{
   assert.equal(await page.$('[data-social-published]'),null);
   await page.click('[data-social-view="story"]');
   await page.waitForSelector('[data-fil-ai-comment]',{visible:true});
-  await page.reload({waitUntil:"networkidle0"});
+  await page.reload({waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.querySelectorAll("[data-fil-ai-comment]").length>=2);
   assert.ok(await page.$eval("body", n=>n.innerText.includes("Je parle du prix payé, pas du prix barré.")));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
@@ -206,7 +299,7 @@ try{
   await page.click('[data-social-view="sponsors"]');
   await page.waitForSelector("[data-social-locked-offers], [data-social-available-offers]");
   await page.evaluate(()=>localStorage.clear());
-  await page.reload({waitUntil:"networkidle0"});
+  await page.reload({waitUntil:"domcontentloaded"});
   await page.click('[data-platform="x"]');
   await openWrite();
   await topic(2);

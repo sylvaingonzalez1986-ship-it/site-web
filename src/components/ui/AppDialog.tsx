@@ -22,13 +22,14 @@ export type AppDialogProps = {
   closeLabel?: string;
   closeOnBackdrop?: boolean;
   historyManagedByUrl?: boolean;
+  headerAction?: ReactNode;
   navigation?: ReactNode;
   footer?: ReactNode;
   dialogProps?: { id?: string } & { [key: `data-${string}`]: string | boolean | undefined };
 };
 
 /** A native top-layer dialog with a persistent exit and one scrolling body. */
-export function AppDialog({ open, onClose, title, label, labelledBy, children, className = "", bodyClassName = "", headerClassName = "", closeLabel = "Fermer", closeOnBackdrop = true, historyManagedByUrl = false, navigation, footer, dialogProps }: AppDialogProps) {
+export function AppDialog({ open, onClose, title, label, labelledBy, children, className = "", bodyClassName = "", headerClassName = "", closeLabel = "Fermer", closeOnBackdrop = true, historyManagedByUrl = false, headerAction, navigation, footer, dialogProps }: AppDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -88,6 +89,7 @@ export function AppDialog({ open, onClose, title, label, labelledBy, children, c
   >
     <header className={`${styles.header} ${headerClassName}`}>
       {title ? <div className={styles.title} id={titleId}>{title}</div> : <span />}
+      {headerAction}
       <button ref={closeRef} type="button" className={styles.close} aria-label={closeLabel} onClick={close}>
         <X size={20} aria-hidden="true" /><span>Fermer</span>
       </button>

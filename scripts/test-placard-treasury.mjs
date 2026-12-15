@@ -756,6 +756,105 @@ async function checkSupplierAccounting() {
   }
   console.log('PASS: supplier production cost capitalization, payment neutrality, cost upon sale and private invoice accounting permissions.');
 }
+async function checkReportClock() {
+  // Extract the real shared clock functions and policy table, without unrelated
+  // culture cutover migrations/fixture schema.
+  const source=await migration('20261205001600_kq_culture_play_windows.sql');
+  const clockSql=source.slice(source.indexOf('CREATE TABLE public.kq_game_clock_policy'),source.indexOf('REVOKE ALL ON FUNCTION public.kq_game_elapsed_seconds'));
+  assert.ok(clockSql.includes('CREATE FUNCTION public.kq_game_elapsed_deadline'));
+  await db.exec(clockSql);
+
+  const fullSignature='public.rpc_kq_treasury_snapshot(uuid,text,integer,integer)';
+  const initialDefinition=(await result('SELECT pg_get_functiondef($1::regprocedure) AS body',[fullSignature])).body;
+  // Simulate server definitions with CRLF and keep the same stock/paie/etc.
+  // extensions actually present in this isolated accounting harness.
+  await db.exec(initialDefinition.replaceAll('\n','\r\n'));
+  const sql=await migration('20261215103000_kq_treasury_report_clock.sql');
+  await db.exec(sql);
+  const patched=(await result('SELECT pg_get_functiondef($1::regprocedure) AS body',[fullSignature])).body;
+  await db.exec(sql);
+  assert.equal((await result('SELECT pg_get_functiondef($1::regprocedure) AS body',[fullSignature])).body,patched);
+  assert.equal((await result("SELECT has_function_privilege('authenticated',$1,'EXECUTE') AS access",[fullSignature])).access,false);
+  assert.equal((await result("SELECT has_function_privilege('service_role',$1,'EXECUTE') AS access",[fullSignature])).access,true);
+
+  const atMs=(clock)=>Date.parse(clock), H=3_600_000;
+  const cases=[
+    // Mode, real hours elapsed, offset of accounting opening (real hours),
+    // real hours elapsed at start of game month, prior start, rows in current.
+    ['legacy',39,0,0,0,10], ['legacy',120,0,120,0,1],
+    ['fast',39,0,0,0,30], ['fast',40,0,40,0,1], ['fast',80,0,80,40,1],
+    ['fast',81,0,80,40,1], ['fast',120,0,120,80,1],
+    ['fast',81,70,80,70,1], ['fast',81,80.5,80.5,80.5,1],
+    ['mixed',59,0,0,0,30], ['mixed',61,0,60,0,1],
+    ['at-cutover',30,0,0,0,8], ['before-cutover',29,0,0,0,8],
+  ];
+  for (const [mode, elapsed, opened, currentFrom, previousFrom, pointCount] of cases) {
+    await db.exec('BEGIN');
+    try {
+      const owner=await player({balance:200000,completed:false});
+      const {tick} = await result('SELECT now() AS tick');
+      const origin=atMs(tick)-elapsed*H, started=origin+opened*H;
+      const cutover=mode==='fast'?origin : mode==='legacy'?null : mode==='at-cutover'?atMs(tick):origin+30*H;
+      await db.query('INSERT INTO public.kq_game_clock_policy(singleton,cutover_at) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET cutover_at=excluded.cutover_at',[cutover===null?null:new Date(cutover)]);
+      await db.query('UPDATE kq_commerce_accounts SET business_started_at=$2 WHERE user_id=$1',[owner,new Date(origin)]);
+      await db.query('UPDATE kq_treasury_accounts SET started_at=$2 WHERE user_id=$1',[owner,new Date(started)]);
+      await db.query("UPDATE kq_treasury_journal SET occurred_at=$2 WHERE user_id=$1 AND kind='opening'",[owner,new Date(started)]);
+
+      // Real trigger and wallet command; fixture moves only the timestamp of
+      // its original posting. One operation straddles both 40/80h thresholds
+      // when a previous month exists, one sits on the opening boundary, and
+      // a third shares the current boundary or lands within 1 ms of reporting.
+      const currentAt=origin+currentFrom*H;
+      const posted=[
+        ...(opened<currentFrom ? [[currentAt-1000,100]] : []),
+        [currentAt,200],[Math.max(currentAt,atMs(tick)-1),300],
+      ];
+      for(const [when,cents] of posted){
+        await db.query("UPDATE kq_equipment_wallets SET cash_cents=cash_cents+$2 WHERE user_id=$1",[owner,cents]);
+        await db.query("INSERT INTO kq_pioneer_pack_grants(user_id,cash_cents) VALUES($1,$2)",[owner,cents]);
+        await db.query("UPDATE kq_treasury_journal SET occurred_at=$2 WHERE user_id=$1 AND kind='reward' AND (postings->0->>'deltaCents')::INTEGER=$3",[owner,new Date(when),cents]);
+        // Match the corresponding wallet posting in the same catalogue of
+        // movements to its paired timestamp so chronology mirrors a real sale.
+        await db.query("UPDATE kq_treasury_journal SET occurred_at=$2 WHERE user_id=$1 AND kind='cash-movement' AND (postings->0->>'deltaCents')::INTEGER=$3",[owner,new Date(when),cents]);
+      }
+      const current=await treasury(owner,'current'), previous=await treasury(owner,'previous'), all=await treasury(owner,'all');
+      const hint=`${mode} elapsed=${elapsed} opened=${opened}`;
+      assert.equal(atMs(current.period.from),currentAt,hint);
+      assert.equal(atMs(previous.period.from),origin+previousFrom*H,hint);
+      assert.equal(atMs(previous.period.to),currentAt,hint);
+      assert.equal(current.gameClockCutoverAt===null?null:atMs(current.gameClockCutoverAt),cutover,hint);
+      assert.equal(current.series.length,pointCount,hint);
+      assert.equal(getKqTreasuryReport(current).income.resultCents,500,hint);
+      assert.equal(getKqTreasuryReport(previous).income.resultCents,opened<currentFrom?100:0,hint);
+      assert.equal(getKqTreasuryReport(all).income.resultCents,opened<currentFrom?600:500,hint);
+      assert.equal(current.series.reduce((sum,row)=>sum+row.inflowsCents,0),500,hint);
+      if (mode==='fast' && elapsed===39) {
+        assert.equal(atMs(current.series[0].to)-atMs(current.series[0].from),4_800_000,hint);
+        assert.equal(atMs(all.series[0].from),origin,hint);
+      }
+      if (mode==='fast' && elapsed===120) {
+        assert.equal(atMs(all.series[0].to)-atMs(all.series[0].from),40*H,hint);
+      }
+      for(const view of [current,previous,all]){
+        const report=getKqTreasuryReport(view);
+        assert.equal(report.balanceSheet.differenceCents,0,hint);
+        if(view.period.key!=='previous') assert.equal(report.reconciled,true,hint);
+        if(view.series.length){
+          assert.equal(atMs(view.series[0].from),atMs(view.period.from),hint);
+          assert.equal(atMs(view.series.at(-1).to),atMs(view.period.to),hint);
+          assert.equal(view.series.at(-1).cashClosingCents,report.cash.availableCents,hint);
+          for(let i=1;i<view.series.length;i++) assert.equal(atMs(view.series[i-1].to),atMs(view.series[i].from),hint);
+        }
+      }
+      const viewIds=(v)=>v.journal.items.map(row=>row.id);
+      assert.ok(viewIds(previous).every(id=>!viewIds(current).includes(id)),hint);
+      const page1=await treasury(owner,'all',0,1), page2=await treasury(owner,'all',1,1);
+      assert.deepEqual([...viewIds(page1),...viewIds(page2)],viewIds(all).slice(0,2),hint);
+      assert.deepEqual(page1.series,page2.series,hint);
+      console.log(`PASS: real treasury RPC ${hint}; ${current.series.length} current chart buckets, reconciled.`);
+    } finally {await db.exec('ROLLBACK');}
+  }
+}
 try {
   await bootstrap();await extendSchema();
   await db.exec(await migration('20260921000100_kq_business_calendar.sql'));
@@ -786,6 +885,7 @@ try {
   await checkSupplierAccounting();
   await db.exec(await migration('20261122001600_kq_starting_budget_2000.sql'));
   await checkFutureAccount();
+  await checkReportClock();
   console.log('PASS: isolated treasury accounting integration with real economy migrations.');
 } catch(error) {console.error(error.stack??error.message,error.where??'');process.exitCode=1;}
 finally {await vite.close();await db.close();}

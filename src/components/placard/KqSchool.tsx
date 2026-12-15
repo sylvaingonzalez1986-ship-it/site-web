@@ -78,8 +78,8 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
     {reconnectHref ? <a className={styles.buttonLink} href={reconnectHref}>Se reconnecter et reprendre</a> : null}
     {section === 'home' ? <KqSchoolHome onChoose={navigate}/> : section === 'learn' ? <Reference moduleId={initialModuleId} passageId={initialPassageId} onOpen={(module, passage) => navigate('learn', module, passage)} onHome={() => navigate('learn')}/>
       : error && !snapshot ? null
-      : section === 'ranking' ? loading && !snapshot ? <p role="status">Connexion au classement…</p> : <Rankings ownerId={snapshot?.ownerId} onTournament={() => navigate('tournament')}/>
-      : loading && !snapshot ? <p role="status">Connexion à QuizzShow…</p> : <Tournament key={'tournament:'+(snapshot?.ownerId || 'guest')} ownerId={snapshot?.ownerId} onEncyclopedia={() => navigate('learn')} onOpen={(module, passage) => navigate('learn', module, passage)} onExit={onExit}/>}
+      : section === 'ranking' ? loading && !snapshot ? <KqGameLoading>Connexion au classement…</KqGameLoading> : <Rankings ownerId={snapshot?.ownerId} onTournament={() => navigate('tournament')}/>
+      : loading && !snapshot ? <KqGameLoading>Connexion à QuizzShow…</KqGameLoading> : <Tournament key={'tournament:'+(snapshot?.ownerId || 'guest')} ownerId={snapshot?.ownerId} onEncyclopedia={() => navigate('learn')} onOpen={(module, passage) => navigate('learn', module, passage)} onExit={onExit}/>}
     {snapshot && snapshot.totalPaidCents > 0 ? <details><summary>Mes gains déjà reçus</summary><p>{formatKqCash(snapshot.totalPaidCents)} déjà versés.</p></details> : null}
   </div>;
 }

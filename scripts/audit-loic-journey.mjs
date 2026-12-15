@@ -5,6 +5,7 @@ import { installLivingBedSqlFixture } from './lib/living-bed-sql-fixture.mjs';
 
 const manualHandoff = process.env.KQ_FIRST_SALE_HANDOFF === 'manual';
 const localHandoff = manualHandoff || process.env.KQ_FIRST_SALE_HANDOFF === 'local';
+const sowingPortrait = process.env.KQ_LOIC_PORTRAIT_ONLY === '1';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -58,6 +59,8 @@ async function journey(browser, origin, target, viewport, welcome) {
       return result;
     });
   }
+  // Keep the Vite test modules independent between the fixture's hard reloads.
+  if (localHandoff) await page.setCacheEnabled(false);
   page.setDefaultNavigationTimeout(120000);
   const checkpoints = [];
   const firstDraftGestures = [];
@@ -149,11 +152,9 @@ async function journey(browser, origin, target, viewport, welcome) {
       await page.waitForSelector('dialog[open][data-chanvrier-profile]', { hidden: true });
       await focused(create);
       await act(create);
-      if (localHandoff) {
-        await wait(nickname);
-        // The editor reopens on Visage; reopen the hair tab to verify the saved choice.
-        await tapText('dialog[open] button', 'Cheveux');
-      }
+      await wait(nickname);
+      // The editor reopens on Visage; reopen Cheveux to verify the saved choice.
+      if (!(await page.$(choice))) await tapText('dialog[open] button', 'Cheveux');
       await wait(`${choice}[aria-pressed=true]`);
       assert.equal(await page.$eval(nickname, input => input.value), 'Marin29');
       await capture('avatar-repris');
@@ -312,7 +313,7 @@ async function journey(browser, origin, target, viewport, welcome) {
       assert.deepEqual((await fixtureState(page)).production, baseline.production);
       await act('[data-plan-edit-toggle]:enabled');
       await wait('[data-warehouse-first-plan]:enabled');
-    } else await act('[data-warehouse-mode=arrangement]:enabled');
+    }
     if (hasTouch) {
       if (localHandoff) await page.$eval('[data-warehouse-first-plan]', button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await assertOnScreen('[data-warehouse-first-plan]:enabled');
@@ -411,6 +412,11 @@ async function journey(browser, origin, target, viewport, welcome) {
     await checkpoint('Depuis le plan enregistré, focus direct sur la variété ou le pack requis');
     await capture('preparation-directe');
 
+    if (process.env.KQ_LOIC_BED_ONLY === '1') return {
+      width, height, touch: hasTouch, firstDraftGestures, checkpoints, installationCostCents: price,
+      plantedZone, soilCostCents: cashAfterInstallation - cashAfterBed, pageErrors, progress: await guideState(page),
+    };
+    if (!sowingPortrait) {
     phase = 'reprendre après pause et rechargement';
     await act(`${guide} ${control('pause')}`);
     await wait(`${guide}[data-mode=paused]`);
@@ -455,21 +461,23 @@ async function journey(browser, origin, target, viewport, welcome) {
     await wait(`${highlight}[data-sylvain-target~=${prepareMarker}]`);
     await checkpoint('Carnet rouvert par le menu et repère restauré après reprise volontaire');
 
+    }
+
     phase = 'placer une variété disponible';
     if (welcome) {
       phase = 'obtenir les premiers Buddies via le pack de bienvenue';
       await wait('[data-empty-buddie-collection] [data-sylvain-target~=prepare-packs]');
       assert.equal(await page.$('[data-culture-buddie-change]:enabled'), null, 'Le joueur peut choisir avant d’avoir une variété');
-      await act(`${guide} ${control('locate')}`);
+      if (!sowingPortrait) await act(`${guide} ${control('locate')}`);
       await act('[data-empty-buddie-collection] [data-sylvain-target~=prepare-packs]:enabled');
       await wait('[data-placard-view=shop]');
       await wait('[data-buddie-pack-welcome][data-sylvain-highlight]:enabled');
-      await act(`${guide} ${control('locate')}`);
+      if (!sowingPortrait) await act(`${guide} ${control('locate')}`);
       await capture('pack-offert');
       await act('[data-buddie-pack-welcome]:enabled');
       await wait('[data-buddie-pack-open][data-sylvain-highlight]:enabled');
       assert.deepEqual((await fixtureState(page)).production.ownedBuddies, [], 'Récupérer un pack révèle ses cartes avant de l’ouvrir');
-      await act(`${guide} ${control('locate')}`);
+      if (!sowingPortrait) await act(`${guide} ${control('locate')}`);
       await act('[data-buddie-pack-open]:enabled');
       await act('[data-pack-phase=idle] [data-open-action]:enabled');
       await wait('[data-pack-phase=cards]');
@@ -500,7 +508,7 @@ async function journey(browser, origin, target, viewport, welcome) {
       phase = 'revenir affecter un Buddie du pack offert';
       await act('[data-placard-back=game]');
       await wait('[data-sylvain-culture-setup]');
-      await act(`${guide} ${control('locate')}`);
+      if (!sowingPortrait) await act(`${guide} ${control('locate')}`);
     }
     if (!await page.$('[data-culture-buddie-picker]')) await act('[data-culture-buddie-change]:enabled');
     await act('[data-culture-buddie-picker] [data-buddie-select]:enabled', !hasTouch);
@@ -510,6 +518,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     if (welcome) assert(welcomePack.revealed.some(card => assigned.production.warehouse.zones.some(zone => zone.buddieCode === card.code)));
     await checkpoint('Variété affectée');
 
+    if (!sowingPortrait) {
     phase = 'récupérer après retrait de la variété';
     await act('[data-culture-buddie-remove]:enabled', !hasTouch);
     await wait(`${guide}[data-lesson=prepare]`);
@@ -528,16 +537,29 @@ async function journey(browser, origin, target, viewport, welcome) {
     assert.equal((await guideState(page)).completed.filter(id => id === 'prepare').length, 1, 'L’acquis a été enregistré deux fois');
     await checkpoint('Prérequis retiré puis réparé sans nouveau débit');
 
+    }
+
     phase = 'vérifier les stocks et confirmer le semis';
     await act('[data-culture-start-review]:enabled');
     await wait('[data-launch-supplies] details[data-sylvain-supplies-ready=true]');
-    assert.equal((await guideState(page)).completed.includes('supplies'), false, 'Le devis seul valide la lecture des stocks');
-    await act('summary[data-sylvain-target~=supplies]', !hasTouch);
-    await wait('[data-launch-supplies] details[open][data-sylvain-supplies-ready=true]');
+    await wait('[data-sowing-budget]');
+    await waitForCompletion(page, 'supplies');
     await wait(`${guide}[data-lesson=launch]`);
     assert.equal((await guideState(page)).completed.includes('launch'), false, 'Le récapitulatif valide un semis');
     await checkpoint('Stocks vérifiés avant le semis');
     await capture('semis');
+    const beforeLaunch = (await fixtureState(page)).production;
+    assert.equal(beforeLaunch.game, null);
+    if (sowingPortrait) {
+      await page.evaluate(() => { window.loicFixture.rejectNextLaunch = true; });
+      await act('[data-culture-confirm-start]:enabled');
+      await page.waitForFunction(() => document.body.innerText.includes('Semis fictif refusé.'));
+      assert.deepEqual((await fixtureState(page)).production, beforeLaunch);
+      assert.equal((await guideState(page)).completed.includes('launch'), false);
+      assert.equal(await page.$('[data-sylvain-run]'), null);
+      await capture('semis-refuse');
+      if (!(await page.$('[data-culture-confirm-start]:enabled'))) await act('[data-culture-start-review]:enabled');
+    }
     await act('[data-culture-confirm-start]:enabled');
     await wait('[data-sylvain-run]');
     await waitForCompletion(page, 'launch');
@@ -550,14 +572,26 @@ async function journey(browser, origin, target, viewport, welcome) {
     await capture('culture');
     if (localHandoff) {
       // Only the in-memory rehearsal, never credentials or a real profile.
+      if (sowingPortrait) {
+        assert.equal(launched.production.cashCents, beforeLaunch.cashCents, "Pas de débit au semis, comme annoncé");
+        assert.equal(launched.calls.filter(call => call.method === 'POST' && call.path.endsWith('/runs')).length, 2, 'Un refus simulé et une seule création effectuée');
+        assert.equal(launched.production.game.campaign.members.length, 1);
+      }
       await page.reload({ waitUntil: 'domcontentloaded' });
       await wait('[data-sylvain-run]');
       const resumed = await fixtureState(page);
       assert.deepEqual(resumed.production, launched.production);
+      if (sowingPortrait) {
+        const runId = resumed.production.game.campaign.leaderRunId;
+        assert.equal(await page.$eval('[data-sylvain-run]', node => node.dataset.sylvainRun), runId);
+        await wait('[data-sylvain-run] [data-culture-work-status][data-work-source], [data-sylvain-run] [data-first-sown-next]');
+        await checkpoint('Même semis et tâche suivante au rechargement');
+        await capture('semis-repris');
+      }
       assert.equal(resumed.calls.filter(call => call.method === 'POST' && call.path.endsWith('/runs')).length, 0);
       assert.deepEqual(pageErrors, []);
       await writeFile(resolve(target, `first-sale-handoff-${width}.json`), JSON.stringify(resumed.production, null, 2));
-      return { width, height, touch: hasTouch, seededFromBrowser: true, plantedZone, price, cashAfterBed, manualCosts, checkpoints };
+      return { width, height, touch: hasTouch, seededFromBrowser: true, plantedZone, price, cashAfterBed, manualCosts, checkpoints, ...(sowingPortrait ? { runId: resumed.production.game.campaign.leaderRunId, launchCalls: launched.calls.filter(call => call.method === 'POST' && call.path.endsWith('/runs')).length, cashBeforeLaunch: beforeLaunch.cashCents, cashAfterLaunch: launched.production.cashCents, progress: await guideState(page) } : {}) };
     }
 
     phase = 'retrouver la prochaine échéance';
@@ -653,11 +687,12 @@ export async function auditLoicJourney({ origin, output, browser, welcomeOnly = 
   await mkdir(target, { recursive: true });
   const results = [];
   const mobile = { width: 320, height: 710, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
-  for (const viewport of localHandoff ? [{ ...mobile, width: 667, height: 375 }, { ...mobile, width: 844, height: 390 }] : [
-    { width: 1440, height: 900, deviceScaleFactor: 1, hasTouch: false },
-    mobile,
-    ...(welcomeOnly ? [{ ...mobile, height: 540 }] : []),
-  ]) results.push(await journey(browser, origin, target, viewport, welcomeOnly));
+  const portraitOnly = process.env.KQ_LOIC_BED_ONLY === "1" || process.env.KQ_LOIC_PORTRAIT_ONLY === "1";
+  const largePortrait = { ...mobile, width: 390, height: 844 };
+  const viewports = localHandoff && !portraitOnly ? [{ ...mobile, width: 667, height: 375 }, { ...mobile, width: 844, height: 390 }]
+    : portraitOnly ? [mobile, largePortrait]
+      : [{ width: 1440, height: 900, deviceScaleFactor: 1, hasTouch: false }, mobile, largePortrait, ...(welcomeOnly ? [{ ...mobile, height: 540 }] : [])];
+  for (const viewport of viewports) results.push(await journey(browser, origin, target, viewport, welcomeOnly));
   await writeFile(resolve(target, 'rapport.json'), JSON.stringify(results, null, 2));
   return results;
 }

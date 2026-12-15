@@ -7,10 +7,18 @@ import tailwindcss from '@tailwindcss/postcss';
 import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
+const checkoutSql = process.argv.includes('--checkout-sql');
+const postharvestChain = process.argv.includes('--postharvest-chain');
 const harvestRestart = process.argv.includes('--harvest-restart');
 const leagueReport = process.argv.includes('--league-report');
 const returningVisit = process.argv.includes('--returning-visit');
-const resumeCareOnly = process.argv.includes('--resume-care');
+const inputOrderOnly = process.argv.includes('--input-order');
+const scheduleWaterOnly = process.argv.includes('--schedule-water');
+const cutawayWaterOnly = scheduleWaterOnly || process.argv.includes('--cutaway-water');
+const sowingTargetOnly = process.argv.includes('--sowing-target');
+const careFocusOnly = process.argv.includes('--care-focus-target');
+const zoneHealthOnly = !inputOrderOnly && process.argv.includes('--zone-health');
+const resumeCareOnly = inputOrderOnly || process.argv.includes('--resume-care');
 const loicCleaning = process.argv.includes('--loic-cleaning');
 const loicWelcome = process.argv.includes('--loic-welcome');
 const loicZoneChoice = process.argv.includes('--loic-zone-choice');
@@ -35,7 +43,7 @@ const cultureCarouselVisualOnly = process.argv.includes('--culture-carousel-visu
 const cultureQualityOnly = process.argv.includes('--culture-quality-only');
 const cultureBadgesOnly = process.argv.includes('--culture-badges-only');
 const cultureCarouselOnly = cultureBadgesOnly || cultureQualityOnly || cultureCarouselVisualOnly || process.argv.includes('--culture-carousel-only');
-const reportName = leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
+const reportName = scheduleWaterOnly ? 'schedule-water-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
 const targetId = 'c0a00002-0000-4000-8000-000000000002', decoyId = 'c0a00001-0000-4000-8000-000000000001';
 const planEmployeeId = 'c0a00003-0000-4000-8000-000000000003';
 const supportCheckoutUrls = {
@@ -49,6 +57,7 @@ import{PlacardPlayerShell}from'/src/components/placard/PlacardPlayerShell';
 import{SupportPaymentReturn}from'/src/components/placard/SupportPaymentReturn';
 import{KqFinancialSupport}from'/src/components/placard/KqFinancialSupport';
 import{AdminSupportPanel}from'/src/components/admin/AdminSupportPanel';
+import{quoteKqMarketRoutes}from'/src/lib/kanab-quest-market';
 import{KqTutorialApiProvider,createKqTutorialApi}from'/src/components/placard/KqTutorialApiContext';
 import{createReleveCultureTransport}from'/src/lib/kanab-quest-releve-culture';
 import{createKqReleveProduction,applyKqReleveProductionAction,suggestKqRelevePlan}from'/src/lib/kanab-quest-releve-production';
@@ -85,13 +94,33 @@ if(scenario==='financial-support-return-legacy'||scenario==='financial-support-r
  sessionStorage.setItem('lcb-support-attempt-v1',JSON.stringify({id:supportRow.id,token:'a'.repeat(64),pseudonym:'Camille',amountCents:1000,publishName:true,publishAmount:true,...(scenario.endsWith('wrong')?{provider:'swiss-bitcoin-pay'}:{})}));
 }
 const workdayScenario=scenario==='workday';
+const sowingTarget=scenario==='sowing-target';
+const reserveOrderScenario=scenario==='resume-care-input-order-healthy';
+let reserveOrderKey=null, reserveOrderArrived=false;
+const cutawayWaterScenario=scenario.startsWith('resume-care-water-');
+const waterRest=scenario==='resume-care-water-rest',waterExcess=scenario==='resume-care-water-excess',waterSchedule=scenario.startsWith('resume-care-water-schedule'), waterNoStaff=scenario.endsWith('-schedule-solo');
+let observedWater=waterExcess?92:waterSchedule?74:34;
+const scheduleKey='kq-test-water-plan';
+let scheduled=waterSchedule?JSON.parse(sessionStorage.getItem(scheduleKey)??'[]'):[];
+
+if(cutawayWaterScenario)window.__advanceCutawayReading=()=>{observedWater=60;};
+const reserveDeliveryAt='2030-01-02T13:00:00Z';
+const reserveRows=()=>reserveOrderKey?[{productCode:'CARE-ORGANIC-FEED',quantity:reserveOrderArrived?1:0,...(reserveOrderArrived?{}:{deliveryAt:reserveDeliveryAt})}]:[];
+
 const workshopScenario=scenario==='workshop',staffGuideScenario=scenario==='staff-guide',staffPlanScenario=scenario==='staff-plan',storageScenario=${trimJourneyOnly}||scenario.startsWith('storage')||workshopScenario||staffPlanScenario;
 if(!${financialSupportOnly}&&!new URLSearchParams(location.search).has('view'))history.replaceState(null,'','?scenario='+scenario+'&view='+(storageScenario?'harvests':'game&campaign=1'));
 let production=createKqReleveProduction();const act=action=>production=applyKqReleveProductionAction(production,action);
 const badgeCase=new URLSearchParams(location.search).get('badgeCase');
-act({type:'draft',warehouse:suggestKqRelevePlan(production,1,badgeCase==='target-input'?2:1)});act({type:'save-plan'});
+act({type:'draft',warehouse:suggestKqRelevePlan(production,sowingTarget||cutawayWaterScenario?2:1,badgeCase==='target-input'||scenario==='resume-care-two-foci'?2:1)});act({type:'save-plan'});
 for(let index=0;index<3;index++)act({type:'reveal-buddie'});
 act({type:'assign',zoneId:production.warehouse.zones[0].id,buddieCode:production.ownedBuddies[0]});act({type:'save-plan'});
+if(sowingTarget){
+ production.recentBuddieCodes=[];
+ act({type:'assign',zoneId:'culture-2',buddieCode:production.ownedBuddies[1]});act({type:'save-plan'});
+ const previous=JSON.parse(sessionStorage.getItem('kq-test-sowing-target')??'null');
+ if(previous)production=previous;
+}
+
 if(scenario.startsWith('harvest-restart')){
  act({type:'launch'});
  for(let index=0;index<6;index++){act({type:'roll'});act({type:'assist'});act({type:'resolve'});act({type:'advance'});}
@@ -103,7 +132,7 @@ if(scenario.startsWith('culture-carousel')){
  if(scenario==='culture-carousel-complete'||scenario==='culture-carousel-solo-complete')for(let index=0;index<6;index++){act({type:'roll'});act({type:'assist'});act({type:'resolve'});act({type:'advance'});}
  if(scenario==='culture-carousel-dead')production.game={...production.game,phase:'complete',cultureDead:true,harvestGrams:0,completedAt:new Date(production.clock).toISOString(),care:{...production.game.care,vitality:0}};
 }
-if(scenario.startsWith('resume-care')){
+if(scenario.startsWith('resume-care')&&!waterRest){
  act({type:'launch'});
  const now=production.clock;
  const zoneId=production.warehouse.zones[0].id;
@@ -111,7 +140,11 @@ if(scenario.startsWith('resume-care')){
  const state=production.game;
  const cultureCycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile(state.varietyCode),businessStartedAt:new Date(now).toISOString(),plantedAt:now-3600000});
  let incidentSimulation=createKqIncidentState(0);
- if(!scenario.startsWith('resume-care-return')&&scenario!=='resume-care-calm'&&scenario!=='resume-care-fragile')incidentSimulation=seedKqIncident(incidentSimulation,{id:'resume-care-fixture',zoneId,day:0,cause:'MITES'});
+ if(!scenario.startsWith('resume-care-return')&&scenario!=='resume-care-calm'&&scenario!=='resume-care-fragile'&&!reserveOrderScenario&&!cutawayWaterScenario)incidentSimulation=seedKqIncident(incidentSimulation,{id:'resume-care-fixture',zoneId,day:0,cause:'MITES'});
+ if(scenario==='resume-care-two-foci'){
+  incidentSimulation=seedKqIncident(incidentSimulation,{id:'resume-care-fixturf',zoneId,day:0,cause:'APHIDS'});
+  incidentSimulation={...incidentSimulation,incidents:incidentSimulation.incidents.map(item=>({...item,inspectedDay:0}))};
+ }
  cultureCycle.stage='growth';
  cultureCycle.events[0]={...cultureCycle.events[0],status:'resolved',settledAt:new Date(now).toISOString()};
  const ready=scenario==='resume-care-ready'||scenario==='resume-care-return';
@@ -164,6 +197,26 @@ if(scenario==='storage-return')for(const [index,lot] of lots.entries()){
  lot.flowerStatus='available';
  lot.projection={...lot.projection,stage:'ready',progressPercent:100,readyAt:new Date(now-(index?1:2)*3600000).toISOString(),capacity:{...lot.projection.capacity,overflowUnits:0,overflowDeadlineAt:null}};
 }
+let postTransferCalls=0, postTransferred=null, postMature=false, postFreeUnits=1500;
+const postUnits=1200, postNow=new Date().toISOString();
+const postDrying={flowerId:targetId,varietyName:'Cherry Abacus',units:postUnits,readyAt:new Date(Date.parse(postNow)-60000).toISOString(),source:'manual'};
+const postLot=(id, transferred)=>{
+  const {projection}=baseStorage.lots[0];
+  const ready=id===decoyId||postMature;
+  const capacity={...projection.capacity,totalUnits:postUnits,protectedUnits:postUnits,overflowUnits:0,overflowDeadlineAt:null,
+    allocations:[{containerCode:'GLASS-1L',quantity:3,storedUnits:postUnits}]};
+  return {...baseStorage.lots[0],flowerId:id,varietyName:postDrying.varietyName,harvestGrams:postUnits/10,juryScore:9,
+    trim:{status:'ready',totalGrams:null,completedGrams:null},flowerStatus:ready?'burned':'available',...(transferred?{dryingTransfer:transferred}:{}),
+    projection:{...projection,stage:ready?'ready':'curing',progressPercent:ready?100:10,conditionScore:9,serverNow:postNow,
+      readyAt:new Date(Date.parse(postNow)+(ready?-60:60)*60000).toISOString(),capacity}};
+};
+const postChainStorage=()=>({...baseStorage,serverNow:postNow,cashCents:production.cashCents,
+  capacity:{totalUnits:2700,usedUnits:postTransferred?2400:1200,reservedUnits:2700-postFreeUnits,overflowUnits:0,freeUnits:postFreeUnits},
+  dryingTransfers:postTransferred?[]:[postDrying],lots:[postLot(decoyId,null),...(postTransferred?[postLot(targetId,postTransferred)]:[])]});
+if(${postharvestChain})window.__postharvest={
+  inspect:()=>structuredClone({postTransferCalls,postTransferred,postMature,postFreeUnits,cashCents:production.cashCents}),
+  increaseCapacity:()=>{postFreeUnits=1500;}, completeCuringAndJury:()=>{postMature=true;},
+};
 let trimEvidenceMode='known';
 const trimEvidence=(id,createdAt)=>trimEvidenceMode==='unknown'?undefined:trimEvidenceMode==='malformed'?{status:'ready',totalGrams:360,completedGrams:12}:createKqFlowerTrimReader(staffMode==='known'?staffRaw:null)(id,createdAt);
 if(${trimJourneyOnly}){
@@ -236,8 +289,83 @@ const request=async(input,init={})=>{
   if(method==='POST'){if(body.action==='campaign')Object.assign(supportCampaign,{active:body.active,goalCents:body.goalCents});if(body.action==='fees')Object.assign(supportRow,{feesCents:body.feesCents,feeReference:body.reference,feeUpdatedAt:'2026-11-11T12:00:00Z'});if(body.action==='visibility')supportRow.hidden=body.hidden;return response({ok:true});}
   return response({campaign:supportCampaign,configured:true,configurationError:null,providers:['viva','swiss-bitcoin-pay'],rows:[supportRow,lightningRow],total:2,page:0,totals:{capturedCents:1000,refundedCents:0,feesCents:supportRow.feesCents??0,missingFees:supportRow.feesCents===null?1:0,reviewCount:0}});
  }
+ if((scenario==='resume-care-input-order'||reserveOrderScenario)&&method==='GET'&&path.endsWith('/care')){
+  return response({cashCents:production.cashCents,inventory:reserveRows(),catalog:[{code:"CARE-ORGANIC-FEED",priceCents:590}]});
+ }
+ if(reserveOrderScenario&&method==='POST'&&path==='/api/arena/placard/care'){
+  if(body.productCode!=='CARE-ORGANIC-FEED'||body.expectedPriceCents!==590||body.quantity!==1||typeof body.requestKey!=='string')return response({error:'Commande inattendue.'},400);
+  if(reserveOrderKey===body.requestKey)return response({cashCents:production.cashCents,inventory:reserveRows(),totalPriceCents:590,replayed:true});
+  if(reserveOrderKey)return response({error:'Deuxième commande inattendue.'},409);
+  reserveOrderKey=body.requestKey; production.cashCents-=590;
+  return response({error:'Réponse simulée perdue.'},503);
+ }
  if(path.endsWith('/social/player')&&method==='GET')return response({firstName:'Joueur',profile:null});
+ if(${checkoutSql}&&path.endsWith('/commerce')&&typeof window.__checkoutSql==='function'){const {status,payload}=await window.__checkoutSql(method,body);return response(payload,status);}
+ if(${postharvestChain}&&path.endsWith('/storage')){
+  if(method==='GET')return response(postChainStorage());
+  if(method==='POST'&&body.action==='transfer-dried'&&body.flowerId===targetId){
+    postTransferCalls++;
+    if(postTransferCalls===1){postFreeUnits=1000;return response({error:'Le Stockage manque de place. Le lot reste au Séchoir.'},409);}
+    if(postFreeUnits<postUnits)return response({error:'Le Stockage manque de place.'},409);
+    if(!postTransferred){postFreeUnits-=postUnits;postTransferred={flowerId:targetId,units:postUnits,transferredAt:postNow};}
+    return response(postTransferred);
+  }
+  window.__unexpected.push({path,method,body});return response({error:'Action hors du scénario fictif.'},400);
+ }
+ if(${postharvestChain}&&method==='GET'&&path.endsWith('/commerce')){
+  const commerce=getKqOperationsCommerce(createKqOperationsLesson('market'));
+  return response({...commerce,rawLots:postChainStorage().lots.filter(lot=>lot.flowerStatus==='burned').map(lot=>({
+    ...commerce.rawLots[0],flowerId:lot.flowerId,varietyName:lot.varietyName,harvestGrams:lot.harvestGrams,juryScore:9,storage:lot.projection,
+    options:quoteKqMarketRoutes({juryScore:9,harvestGrams:lot.harvestGrams,equipmentCodes:[]}),
+  }))});
+ }
  const permittedPlay=allowPlay&&method==='POST'&&(path.endsWith('/runs')||/\\/runs\\/[^/]+\\/actions$/.test(path)||(${cultureBadgesOnly}&&(path.endsWith('/care')||/\\/runs\\/[^/]+\\/cards$/.test(path))));
+ if(cutawayWaterScenario && path==='/api/arena/placard/warehouse/care-orders'){
+  const [first,second]=production.warehouse.zones;
+  const need=(zoneId,waterPercent,status)=>({zoneId,waterPercent,status,runId:production.game?.runId??'local-run',targetPercent:75,pending:null,nutritionAvailable:0});
+  const empty={"WAREHOUSE-NUTRITION-BASE":0,"WAREHOUSE-NUTRITION-SUPPLEMENT":0};
+  const base={serverNow:new Date(production.clock).toISOString(),needs:waterRest?[]:[need(first.id,observedWater,waterExcess?'excess':waterSchedule?'good':'care'),need(second.id,25,'care')],
+   missions:scheduled,operators:[{actorId:'player',name:'Mon personnage'},...(waterNoStaff?[]:[{actorId:'employee:lou',name:'Lou'}])],
+   programs:[],network:{cashCents:production.cashCents,lineUnitsOwned:0,lineUnitsAvailable:0,linePriceCents:0,spareInjectors:0,
+    nutritionDosesAvailable:0,nutritionStock:empty,nutritionReserved:empty,stations:[],zones:[],cycles:[],history:[]}};
+  const scope={headers:{'X-Kq-Warehouse-Care-Account':'journey-local-fixture'}};
+  if(method==='GET')return Response.json(base,scope);
+  if(waterSchedule&&body.action==='schedule-water'&&body.zoneId===first.id&&body.replacesOrderId===scheduled[0]?.orderId&&body.replacesOrderId&&body.actorId==='player'&&body.intervalDays===3&&body.count===2){
+   scheduled=scheduled.map(item=>({...item,orderId:body.requestKey,actorId:body.actorId,plannedAt:new Date(Date.parse(item.plannedAt)+14400000).toISOString()}));
+   sessionStorage.setItem(scheduleKey,JSON.stringify(scheduled));return Response.json({...base,missions:scheduled},scope);
+  }
+  if(waterSchedule&&body.action==='schedule-water'&&body.zoneId===first.id&&body.actorId===(waterNoStaff?'player':'employee:lou')&&body.intervalDays===2&&body.count===2){
+   if(scheduled.length) return scheduled[0].orderId===body.requestKey ? Response.json(base,scope) : response({error:'Nouvelle clé inattendue.'},400);
+   scheduled=Array.from({length:body.count},(_,i)=>({id:'scheduled-'+i,orderId:body.requestKey,zoneId:first.id,runId:base.needs[0].runId,kind:'water',
+    actorId:body.actorId,status:'queued',reason:null,startsAt:null,worksAt:null,endsAt:null,plannedAt:new Date(production.clock+(i+1)*body.intervalDays*14400000).toISOString()}));
+   sessionStorage.setItem(scheduleKey,JSON.stringify(scheduled));
+   return response({error:'Réponse de confirmation perdue.'},503);
+  }
+  if(waterSchedule&&body.action==='cancel-water-plan'&&body.zoneId===first.id&&body.orderId===scheduled[0]?.orderId){
+   scheduled=scheduled.map(item=>({...item,status:'cancelled'}));sessionStorage.setItem(scheduleKey,JSON.stringify(scheduled));
+   return Response.json({...base,missions:scheduled},scope);
+  }
+  if(body.action==='quote'&&body.kind==='water'&&!waterExcess&&!waterRest&&!waterSchedule&&body.zoneIds.join()===first.id){
+   return response({...base,quote:{kind:'water',quoteKey:'cutaway-quote',durationSeconds:120,workHours:.5,inputDoses:0,
+    targets:[{zoneId:first.id,accepted:true,reason:null,waterLitres:6,inputDoses:0}]}});
+  }
+  return response({error:'Commande non prévue par la recette.'},400);
+ }
+ if(cutawayWaterScenario && path==='/api/arena/placard/warehouse/medium'){
+  const first=production.warehouse.zones[0];
+  const area=first.width*first.height;
+  if(method==='POST'){
+   if(!waterRest||body.action!=='bed-water-rest'||body.zoneId!==first.id||body.expectedMinutes!==30*area)return response({error:'Commande de bac inattendue.'},400);
+   observedWater+=24;
+  }
+  const empty={points:0,capacity:4,status:'absent'};
+  const bed={area,volumeMl:250000*area,revision:observedWater===34?1:2,cycles:1,covered:false,worms:false,springtails:false,residueUnits:0,careDue:false,feedReadyAt:null,reserve:2,
+   colonies:{worms:empty,springtails:empty,habitat:{water:observedWater,air:62,pressure:'none',active:!waterRest,dryNow:observedWater<40,
+    samples:waterRest?0:1,restSamples:waterRest?1:0,restWaterMinutes:waterRest?30*area:null,pockets:{water:[observedWater,observedWater,observedWater],worms:[0,0,0],springtails:[0,0,0],woodlice:[0,0,0]}}}};
+  return Response.json({cashCents:production.cashCents,zones:[{id:first.id,name:first.name,area,running:!waterRest}],inventory:{},rules:{ingredients:{}},
+   livingSoil:{beds:{[first.id]:bed},requiredZoneIds:[first.id],compostFree:0,mlPerM2:250000,mulchWorkMinutes:720}},
+   {headers:{'X-Kq-Medium-Account':'journey-local-fixture'}});
+ }
  if(method!=='GET'&&(${trimJourneyOnly}||${sectionSignsOnly}||staffGuideScenario||staffPlanScenario||(!(method==='PATCH'&&path.endsWith('/warehouse'))&&!permittedPlay))){window.__unexpected.push({path,method,body});return response({error:'Mutation interdite dans cette recette.'},403)}
  if(permittedPlay&&actionMode==='reject')return response({error:'Action refusée dans la recette locale. Aucun changement enregistré.'},409);
  if(permittedPlay&&(actionMode==='pending'||careMutationMode==='pending'&&path.endsWith('/care')))await new Promise(done=>deferred.push(done));
@@ -309,7 +437,14 @@ const request=async(input,init={})=>{
  }
 
  if(workdayScenario&&path.endsWith('/commerce'))return response({});
- if((scenario.startsWith('resume-care') || ${trimJourneyOnly}) && method==='GET' && path==='/api/arena/placard/warehouse/care-orders')return response({serverNow:new Date(production.clock).toISOString(),needs:[],missions:[],programs:[]});
+ if((scenario==='resume-care-input-order'||reserveOrderScenario||scenario==='resume-care-two-foci'||sowingTarget) && method==='GET' && path==='/api/arena/placard/warehouse/care-orders'){
+  const zero={"WAREHOUSE-NUTRITION-BASE":0,"WAREHOUSE-NUTRITION-SUPPLEMENT":0};
+  return response({serverNow:new Date(production.clock).toISOString(),needs:[],missions:[],programs:[],
+   network:{cashCents:production.cashCents,lineUnitsOwned:0,lineUnitsAvailable:0,linePriceCents:0,spareInjectors:0,
+    nutritionDosesAvailable:0,nutritionStock:zero,nutritionReserved:zero,stations:[],zones:[],cycles:[],history:[]}});
+ }
+ if((scenario.startsWith('resume-care') || scenario==='zone-settings-old-bed' || ${trimJourneyOnly}) && method==='GET' && path==='/api/arena/placard/warehouse/care-orders')return response({serverNow:new Date(production.clock).toISOString(),needs:[],missions:[],programs:[],...(${zoneHealthOnly || inputOrderOnly}?{network:{stations:[],zones:[],cycles:[],history:[],nutritionStock:{'WAREHOUSE-NUTRITION-BASE':0,'WAREHOUSE-NUTRITION-SUPPLEMENT':0},nutritionReserved:{'WAREHOUSE-NUTRITION-BASE':0,'WAREHOUSE-NUTRITION-SUPPLEMENT':0}}}:{})});
+ if(scenario==='zone-settings-old-bed' && method==='GET' && path==='/api/arena/placard/warehouse/medium')return response({cashCents:production.cashCents,zones:[],inventory:{},rules:{ingredients:{}},livingSoil:{beds:{}}});
  if(path.endsWith('/contracts'))return response({error:'Contrats hors périmètre de cette recette.'},404);
  if((${financialSupportOnly}||${guideOnly})&&path.endsWith('/commerce'))return response({error:'Finances hors périmètre de cette recette.'},503);
  if(path.endsWith('/bootstrap')){
@@ -327,14 +462,30 @@ const request=async(input,init={})=>{
  }
  if(path.endsWith('/warehouse')){
   const received=await transport(input,init),payload=await received.json();
+  if(sowingTarget&&method==='PATCH'&&received.ok){
+   sessionStorage.setItem('kq-test-sowing-target',JSON.stringify(production));
+   payload.receipt={requestKey:body.requestKey,revision:payload.revision,investmentCents:0,creditUsedCents:0,chargedCents:0,replayed:false};
+  }
+  if(${zoneHealthOnly || inputOrderOnly || careFocusOnly || cutawayWaterOnly} && (scenario.startsWith('resume-care') || scenario==='zone-settings-old-bed')) {
+   for(const run of payload.activeRuns??[]){delete run.campaignId;delete run.leaderRunId;}
+   const support=scenario==='zone-settings-old-bed'?"SIM-SUBSTRATE-02":"SIM-SUBSTRATE-01";
+   for(const zone of payload.state?.zones??[])zone.optionCodes=[...(zone.optionCodes??[]).filter(code=>!code.startsWith("SIM-SUBSTRATE-")),support];
+  }
   return response(storageScenario?{...payload,stockGrams:lots.reduce((sum,lot)=>sum+lot.harvestGrams,0),storageReservedGrams:0}:payload,received.status);
  }
- if(scenario.startsWith('harvest-restart')&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
+ if(reserveOrderScenario&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
+  const never={completedAt:null,expiresAt:null,pending:null};
+  return response({cashCents:production.cashCents,serverNow:new Date(production.clock).toISOString(),
+   items:[{code:'CARE-ORGANIC-FEED',kind:'consumable',name:'Apport organique',availableQuantity:reserveOrderArrived?1:0,
+    reservedQuantity:0,packPriceCents:590,chargesPerPack:100,...(reserveOrderKey&&!reserveOrderArrived?{deliveryAt:reserveDeliveryAt}:{})}],
+   programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
+ }
+ if((scenario.startsWith('harvest-restart')||scenario==='resume-care-input-order')&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
   const never={completedAt:null,expiresAt:null,pending:null};
   return response({cashCents:production.cashCents,serverNow:new Date(production.clock).toISOString(),
    quoteKey:'local-harvest-restart',entranceAirlock:false,items:[],programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
  }
- if((${cultureCarouselOnly}||${trimJourneyOnly})&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
+ if((${cultureCarouselOnly}||${trimJourneyOnly}||${zoneHealthOnly || inputOrderOnly || careFocusOnly || sowingTargetOnly || cutawayWaterOnly})&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
   const never={completedAt:null,expiresAt:null,pending:null};
   return response({cashCents:production.cashCents,serverNow:new Date(production.clock).toISOString(),items:[],programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
  }
@@ -380,6 +531,10 @@ window.__control.workHours=remaining=>{const day=projectKqStaffSnapshot(staffRaw
 window.__control.employeeWorkHours=remaining=>{const task=staffRaw.state.tasks.find(task=>task.id==='relay-culture-task');task.cultureUsedHours=task.hours-remaining;api.notify('kq:staff-updated')};
 window.__control.workQuoteMode=mode=>nextWorkQuoteMode=mode;
 window.__control.releaseWorkQuotes=()=>pendingWorkQuotes.splice(0).forEach(done=>done());
+if(scenario==='resume-care-two-foci')window.__control.closeObservation=id=>{
+ production.game.incidentSimulation.incidents=production.game.incidentSimulation.incidents.map(item=>item.id===id?{...item,pressure:0}:item);
+};
+if(reserveOrderScenario)window.__control.receiveCareOrder=()=>{reserveOrderArrived=true;};
 window.__control.actionMode=value=>actionMode=value;window.__control.careMode=value=>careMode=value;
 window.__control.careMutationMode=value=>careMutationMode=value;
 window.__control.nextWorkday=()=>{staffRaw.serverNow=projectKqStaffSnapshot(staffRaw).calendar.nextDayAt;api.notify('kq:staff-updated')};
@@ -427,7 +582,8 @@ const modules = {
 };
 const fonts = `@font-face{font-family:Display;src:url('/src/app/fonts/BarlowCondensed-Latin-Black.woff2');font-weight:900}@font-face{font-family:Body;src:url('/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2');font-weight:300 700}:root{--font-display:Display;--font-body:Body;--font-sans:Body}body{margin:0;background:#fff1d6}.fixture-tools{padding:12px 18px;font:12px Body;background:#182b24;color:#fff1d6}.fixture-tools p{margin:5px 0}.fixture-tools select{max-width:100%;margin-left:8px;color:#182b24}`;
 const server = await createServer({ root, configFile: false, envDir: false, cacheDir: resolve(output, 'vite-cache', loicZoneChoice ? 'loic-zone-choice' : reportName), publicDir: resolve(root, 'public'),
-  optimizeDeps: { include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', '@vercel/analytics/react',
+  define: { "process.env.NEXT_PUBLIC_KQ_ROOM_EQUIPMENT_PREVIEW": loic ? "undefined" : JSON.stringify("0") },
+  optimizeDeps: { ...(storageOnly || loic || postharvestChain || checkoutSql ? { noDiscovery: true } : {}), include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', '@vercel/analytics/react',
     'cannon-es', 'three', '@react-three/fiber', 'three/addons/utils/BufferGeometryUtils.js', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/controls/OrbitControls.js',
     ...(loicWelcome ? ['gsap'] : [])] },
   resolve: { alias: { '@': resolve(root, 'src') }, dedupe: ['react', 'react-dom'] }, css: { postcss: { plugins: [tailwindcss({ base: root })] } },
@@ -448,10 +604,12 @@ function mockSupportRedirect(provider, contributionId) {
 let browser, page;
 await mkdir(output, { recursive: true }); await server.listen();
 origin = 'http://127.0.0.1:' + server.httpServer.address().port;
-if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) && !preview) {
+if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) && !preview) {
   try {
-    browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', ...(['local', 'manual'].includes(process.env.KQ_FIRST_SALE_HANDOFF) ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader'])] });
-    if (harvestRestart) await (await import('./audit-harvest-restart.mjs')).auditHarvestRestart({ origin, output, browser });
+    browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', ...(['local', 'manual'].includes(process.env.KQ_FIRST_SALE_HANDOFF) ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader'])] });
+    if (checkoutSql) await (await import('./audit-placard-checkout-sql.mjs')).auditCheckoutSql({ origin, output, browser });
+    else if (postharvestChain) await (await import('./audit-placard-postharvest-chain.mjs')).auditPostharvestChain({ origin, output, browser, targetId, decoyId });
+    else if (harvestRestart) await (await import('./audit-harvest-restart.mjs')).auditHarvestRestart({ origin, output, browser });
     else if (leagueReport) await (await import('./audit-league-report.mjs')).auditLeagueReport({ origin, output, browser });
     else if (returningVisit) await (await import('./audit-returning-visit.mjs')).auditReturningVisit({ origin, output, browser, targetId, decoyId });
     else if (prizeDelivery) await (await import('./audit-arena-prize-delivery.mjs')).auditArenaPrizeDelivery({ origin, output, browser });
@@ -463,7 +621,7 @@ if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) 
   console.log(`Local journey continuity demo: ${origin} (PID ${process.pid}). In-memory data only.`);
   await new Promise(resolveStop => { const stop = () => { void server.close().then(resolveStop); }; process.once('SIGINT', stop); process.once('SIGTERM', stop); });
 } else try {
-  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', financialSupportOnly ? '--enable-unsafe-swiftshader' : '--disable-gpu'] });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', financialSupportOnly || inputOrderOnly ? '--enable-unsafe-swiftshader' : '--disable-gpu'] });
   page = await browser.newPage(); page.setDefaultTimeout(financialSupportOnly ? 60000 : 30000); page.setDefaultNavigationTimeout(120000);
   page.on('pageerror', error => errors.push(error.message));
   await page.setRequestInterception(true);
@@ -486,15 +644,15 @@ if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) 
   const mutations = () => page.evaluate(() => window.__calls.filter(call => call.method !== 'GET'));
   async function load(scenario, width = 390, query = '') {
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => {});
-    const landscape = (resumeCareOnly || sectionSignsOnly) && width === 844;
-    await page.setViewport({ width, height: landscape ? 390 : width === 320 ? 720 : width === 390 ? 844 : 1000, ...(landscape || ((financialSupportOnly || resumeCareOnly || trimJourneyOnly || sectionSignsOnly) && width <= 390) ? { isMobile: true, hasTouch: true, isLandscape: landscape } : {}) });
-    const navigation = cultureBadgesOnly || financialSupportOnly || sectionSignsOnly ? { waitUntil: 'domcontentloaded', timeout: 360000 } : { waitUntil: 'networkidle0' };
+    const landscape = (cutawayWaterOnly || zoneHealthOnly || resumeCareOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && (width === 844 || width === 667);
+    await page.setViewport({ width, height: landscape ? width === 667 ? 375 : 390 : width === 320 ? 720 : width === 390 ? 844 : 1000, ...(landscape || ((cutawayWaterOnly || financialSupportOnly || zoneHealthOnly || resumeCareOnly || trimJourneyOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && width <= 390) ? { isMobile: true, hasTouch: true, isLandscape: landscape } : {}) });
+    const navigation = cutawayWaterOnly || cultureBadgesOnly || financialSupportOnly || sectionSignsOnly || zoneHealthOnly || inputOrderOnly || sowingTargetOnly || careFocusOnly ? { waitUntil: 'domcontentloaded', timeout: 360000 } : { waitUntil: 'networkidle0' };
     const path = scenario.startsWith('financial-support-return') ? '/soutenir/retour' : scenario === 'financial-support-standalone' ? '/soutenir' : guideOnly || financialSupportOnly ? '/arene/placard' : '/';
     await page.goto(`${origin}${path}?scenario=${scenario}${query ? '&' + query : ''}`, navigation); await page.evaluate(() => document.fonts.ready);
   }
   async function layout() { assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'No horizontal page overflow'); }
   const settled = () => page.waitForFunction(() => !document.querySelector('[data-placard-view] > [role="status"]'));
-  async function screenshot(name) { await settled(); await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))); await page.screenshot({ path: resolve(output, name + '.png'), fullPage: false }); }
+  async function screenshot(name) { if (process.env.KQ_SKIP_JOURNEY_CAPTURES === '1') return; await settled(); await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))); await page.screenshot({ path: resolve(output, name + '.png'), fullPage: false }); }
   async function visibleBelowHeader(selector) {
     await settled();
     const position = await page.$eval(selector, node => ({ top: node.getBoundingClientRect().top, headerBottom: document.querySelector('#placard-content > header').getBoundingClientRect().bottom }));
@@ -569,6 +727,510 @@ if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) 
         await layout();
         results.push({width,view,oneHeading:true,selectedGoldUnderlined:true,switched:true,mutations:0});
       }
+    }
+  } else if (careFocusOnly) {
+    for(const width of [390,844]){
+      const press=async sel=>{
+        if(process.env.KQ_JOURNEY_TRACE)console.log(width,sel);
+        const el=await page.waitForSelector(sel,{visible:true});
+        await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+        if(width<1000) await el.tap(); else await keyClick(sel);
+      };
+      await load('resume-care-two-foci',width,'view=workshop');
+      const zone='dialog[data-warehouse-unified-zone][open]';
+      const selector=zone+' [data-incident-focus] select';
+      const toggle=zone+' [data-zone-health-toggle]';
+      const treatment=zone+' [data-incident-treatment]';
+      await press('[data-plan-access-list] > summary');
+      await press('[data-plan-access-list] [data-grow-pick]');
+      await press(zone+' [data-zone-section=care]');
+      await press(toggle);
+      await page.waitForSelector(selector,{visible:true});
+      const cases=await page.$$eval(selector+' option',els=>els.map(el=>({id:el.value,label:el.textContent})));
+      assert.equal(cases.length,2);
+      assert.ok(cases[0].label.includes('case')&&cases[1].label.includes('case'));
+      assert.notEqual(cases[0].label.split(' · ').at(-1),cases[1].label.split(' · ').at(-1));
+      assert.equal(await page.$eval(selector,el=>!!(el.compareDocumentPosition(el.closest('[data-living-incidents]').querySelector('[data-incident-treatment]'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+      assert.equal(await page.$$eval(zone+' [data-incident-observation]',els=>els.filter(e=>e.checkVisibility()).length),1);
+      await page.select(selector,cases[1].id);
+      await page.waitForFunction((zone, label)=>document.querySelector(zone+' [data-incident-observation]')?.textContent.includes(label),{},zone,cases[1].label.split(' · ').slice(1).join(' · '));
+      assert.equal(await page.$eval(toggle,el=>el.textContent),'Retour aux soins');
+      await press(toggle);
+      assert.equal(await page.$eval(toggle,el=>el.getAttribute('aria-expanded')),'false');
+      await press(toggle);
+      assert.equal(await page.$eval(selector,el=>el.value),cases[1].id);
+      await press(zone+' [data-zone-section=culture]');
+      await press(zone+' [data-zone-section=care]');
+      await press(toggle);
+      assert.equal(await page.$eval(selector,el=>el.value),cases[1].id);
+      await page.evaluate(id=>window.__control.closeObservation(id),cases[1].id);
+      await press(zone+' [data-zone-section=culture]');
+      await press(zone+' [data-zone-section=care]');
+      await press(toggle);
+      await page.waitForFunction(sel=>document.querySelector(sel)?.value==='',{},selector);
+      assert.equal(await page.$(treatment),null,'No automatic treatment for a different case');
+      assert.match(await page.$eval(zone+' [data-incident-focus]',el=>el.textContent),/précédent n’est plus actif/);
+      await page.select(selector,cases[0].id);
+      await page.waitForSelector(treatment,{visible:true});
+      assert.equal((await mutations()).length,0,'Observation, target choice and navigation are read-only');
+      await layout();
+      results.push({width,twoDistinctCases:true,selectorBeforeCare:true,oneActiveCard:true,retainedSelection:true,noRetargetOnClosure:true,mutations:0});
+    }
+  } else if (sowingTargetOnly) {
+    const sheet='dialog[data-warehouse-unified-zone="culture-1"][open]';
+    const panel=sheet+' [data-zone-culture-panel="culture-1"]';
+    for (const width of [390,844]) {
+      await load('sowing-target',width,'view=workshop');
+      const press=async selector=>{
+        if(process.env.KQ_JOURNEY_TRACE)console.log(width,selector);
+        const el=await page.waitForSelector(selector,{visible:true});
+        await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+        if(width<1000) await el.tap(); else await keyClick(selector);
+      };
+      const entry=async()=>{
+        const list='[data-plan-access-list]';
+        await page.waitForSelector(list+' > summary',{visible:true});
+        if(!await page.$eval(list,el=>el.open)) await press(list+' > summary');
+        await press(list+' [data-grow-pick="culture-1"]');
+      };
+      const before=(await fixture()).production;
+      const a=before.warehouse.zones[0], b=before.warehouse.zones[1];
+      assert.equal(a.id,'culture-1');
+      assert.equal(b.id,'culture-2');
+      assert.notEqual(a.buddieCode,b.buddieCode);
+      await entry();
+      await press(sheet+' [data-zone-settings-toggle]');
+      await page.waitForSelector(sheet+' [data-zone-settings-heading]',{visible:true});
+      assert.equal(await page.$(sheet+' [data-warehouse-zone-action=buddies]'),null,'No second entry to choose a variety in structural settings');
+      await press(sheet+' [data-zone-section=culture]');
+      await press(panel+' [data-culture-buddie-change="culture-1"]');
+      await page.waitForSelector(panel+' [data-culture-buddie-picker="culture-1"]',{visible:true});
+      const scopes=await page.$$eval(panel+' [data-culture-buddie-zone]',els=>els.map(el=>el.dataset.cultureBuddieZone));
+      assert.deepEqual(scopes,['culture-1'],'The second free zone is not editable from this sheet');
+      assert.equal(await page.$$('dialog[open]').then(els=>els.length),1,'No second variety editor');
+      assert.equal(await page.$eval(panel+' [data-buddie-select="'+b.buddieCode+'"]',el=>el.disabled),true);
+      assert.equal((await mutations()).length,0,'Opening the picker or seeing a refusal never writes');
+      await press(panel+' [aria-label="Fermer le choix du Buddie"]');
+      assert.equal((await mutations()).length,0,'Cancelling the picker never writes');
+      await press(panel+' [data-culture-buddie-change="culture-1"]');
+      const chosen=before.ownedBuddies.find(code=>code!==a.buddieCode&&code!==b.buddieCode);
+      assert.ok(chosen);
+      const choice=panel+' [data-buddie-select="'+chosen+'"]:enabled';
+      await page.waitForSelector(choice,{visible:true,timeout:10000});
+      await page.$eval(choice,el=>el.scrollIntoView({block:'center',inline:'center',behavior:'instant'}));
+      await page.waitForFunction(sel=>{
+        const el=document.querySelector(sel);
+        const r=el?.getBoundingClientRect();
+        return r&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      },{polling:120,timeout:6000},choice);
+      await press(choice);
+      if(process.env.KQ_JOURNEY_TRACE)console.log(width,'choice dispatched',await mutations());
+      await page.waitForFunction(code=>window.__fixture().production.warehouse.zones[0].buddieCode===code,{polling:250,timeout:10000},chosen);
+      const writes=await mutations();
+      assert.equal(writes.length,1);
+      assert.equal(writes[0].method,'PATCH');
+      assert.equal(writes[0].body.expectedCostCents,0);
+      assert.equal(writes[0].body.state.zones.find(zone=>zone.id===a.id).buddieCode,chosen);
+      assert.deepEqual(writes[0].body.state.zones.find(zone=>zone.id===b.id),b);
+      assert.equal((await fixture()).production.cashCents,before.cashCents);
+      assert.equal((await fixture()).production.game,null,'Affectation never sows');
+      await page.waitForSelector(panel+' [data-culture-buddie-picker]',{hidden:true});
+      await page.waitForSelector(panel+' [data-culture-buddies][aria-busy="false"]',{visible:true});
+      await page.reload({waitUntil:'domcontentloaded'});
+      await entry();
+      await press(sheet+' [data-zone-section=culture]');
+      await page.waitForSelector(panel+' [data-culture-buddie-zone="culture-1"]',{visible:true});
+      assert.equal(await page.$$eval(panel+' [data-culture-buddie-zone]',els=>els.length),1);
+      assert.equal((await fixture()).production.warehouse.zones[0].buddieCode,chosen);
+      assert.deepEqual((await fixture()).production.warehouse.zones[1],b);
+      assert.equal((await mutations()).length,0,'Reload neither repeats nor launches the assignment');
+      await layout();
+      results.push({width, oneZone:true, otherBuddieLocked:true, cancellationReadOnly:true, exactAssignment:true, reload:true});
+    }
+  } else if (scheduleWaterOnly) {
+    for(const width of [320,390,844,1280]){
+      const url='view=workshop', solo=width===320;
+      await load(solo?'resume-care-water-schedule-solo':'resume-care-water-schedule',width,url);
+      const dialog='dialog[data-warehouse-unified-zone][open]';
+      const planPanel=dialog+' [data-manual-water-plan]';
+      const openPlan=dialog+' [data-open-water-plan]';
+      const press=async sel=>{
+        const el=await page.waitForSelector(sel,{visible:true});
+        await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+        if(width<1000)await el.tap();else {await el.focus();await page.keyboard.press('Enter');}
+      };
+      const [bed,other]=(await fixture()).production.warehouse.zones;
+      const enter=async()=>{
+        await press('[data-plan-access-list] > summary');
+        await press('[data-plan-access-list] [data-grow-pick="'+bed.id+'"]');
+        await press(dialog+' [data-zone-section=care]');
+        await press(openPlan);
+        await page.waitForSelector(planPanel,{visible:true});
+      };
+      await enter();
+      assert.equal(await page.$eval(planPanel,el=>el.dataset.manualWaterPlan),bed.id);
+      assert.equal(await page.$(dialog+' [data-care-order-preview]'),null);
+      assert.equal((await mutations()).length,0);
+      assert.equal(await page.$$eval(planPanel+' [data-water-plan-confirm]',els=>els.length),1);
+      const fields=await page.$$(planPanel+' select');
+      assert.equal(await fields[0].evaluate(el=>el.value),'player');
+      if(solo) assert.deepEqual(await fields[0].evaluate(el=>Array.from(el.options,op=>op.text)),['Mon personnage']);
+      else await fields[0].select('employee:lou');
+      await fields[1].select('2');await fields[2].select('2');
+      if(width===390){
+        await page.setViewport({width:844,height:390,isMobile:true,hasTouch:true,isLandscape:true});
+        await page.waitForSelector(planPanel,{visible:true});
+        assert.deepEqual(await page.$$eval(planPanel+' select',els=>els.map(el=>el.value)),['employee:lou','2','2']);
+        assert.equal((await mutations()).length,0);
+        await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,isLandscape:false});
+      }
+      assert.match(await page.$eval(planPanel,el=>el.innerText),/Premier passage dans 2 j.*30 min.*60 min/s);
+      await press(planPanel+' [data-water-plan-confirm]');
+      await page.waitForSelector(dialog+' [role=alert]',{visible:true});
+      await press(dialog+' [role=alert] button');
+      await page.waitForSelector(planPanel+' [data-water-plan-dates]',{visible:true});
+      const writes=await mutations();
+      assert.equal(writes.length,2);
+      assert.deepEqual(writes[1].body,writes[0].body);
+      assert.match(writes[0].body.requestKey,/^[a-f0-9-]+$/);
+      assert.deepEqual({...writes[0].body,requestKey:null},{action:'schedule-water',zoneId:bed.id,actorId:solo?'player':'employee:lou',intervalDays:2,count:2,requestKey:null});
+      assert(!writes.some(x=>x.body.zoneId===other.id||x.body.action==='enqueue'));
+      assert.equal(await page.$$eval(planPanel+' time',els=>els.length),2);
+      const times=await page.$$eval(planPanel+' time',els=>els.map(e=>e.dateTime));
+      await page.reload({waitUntil:'domcontentloaded'});
+      await enter();
+      await page.waitForSelector(planPanel+' [data-water-plan-dates]',{visible:true});
+      assert.deepEqual(await page.$$eval(planPanel+' time',els=>els.map(e=>e.dateTime)),times);
+      assert.equal((await mutations()).length,0);
+      await button('Modifier les passages à venir',planPanel);
+      await button('Garder les dates actuelles',planPanel);
+      assert.equal((await mutations()).length,0);
+      await button('Modifier les passages à venir',planPanel);
+      await page.select(planPanel+' label:nth-of-type(1) select','player');
+      await page.select(planPanel+' label:nth-of-type(3) select','3');
+      await button('Enregistrer les nouvelles dates',planPanel);
+      await page.waitForFunction((sel,old)=>[...document.querySelectorAll(sel+' time')].some(el=>!old.includes(el.dateTime)),{},planPanel,times);
+      const replacement=(await mutations())[0].body;
+      assert.deepEqual({...replacement,requestKey:null},{action:'schedule-water',zoneId:bed.id,replacesOrderId:writes[0].body.requestKey,actorId:'player',intervalDays:3,count:2,requestKey:null});
+      await layout(); await screenshot('water-plan-'+width);
+      await button('Annuler les passages à venir (2)',planPanel);
+      assert.equal((await mutations()).length,1);
+      await button('Confirmer l’annulation',planPanel);
+      await page.waitForFunction(sel=>[...document.querySelectorAll(sel+' [data-water-plan-dates] li')].every(e=>e.textContent.includes('Annulé')),{},planPanel);
+      const cancellation=await mutations();
+      assert.equal(cancellation.length,2);assert.equal(cancellation[1].body.action,'cancel-water-plan');
+      assert.equal(cancellation[1].body.orderId,replacement.requestKey);
+      await layout();
+      results.push({width,healthyBed:true,readOnlyOnOpen:true,exactOperator:true,correctZone:true,sameKeyRetry:true,datesAfterReload:true,confirmedCancel:true});
+    }
+  } else if (cutawayWaterOnly) {
+    const dialog='dialog[data-warehouse-unified-zone][open]';
+    const ecosystem=dialog+' dialog[data-bed-ecosystem][open]';
+    const section=dialog+' [data-irrigation-section=manual]';
+    const selectorLabel=async(label,scope)=>{
+      const handle=await page.waitForFunction((label,scope)=>[...document.querySelectorAll(scope+' button')]
+        .find(node=>node.textContent.trim()===label&&node.getClientRects().length),{},label,scope);
+      return handle.asElement();
+    };
+    for(const [width,variant] of [[320,'needed'],[390,'needed'],[667,'excess'],[844,'needed'],[844,'excess'],[390,'rest'],[1280,'needed']]){
+      console.log('Cutaway watering:',width,variant);
+      await load('resume-care-water-'+variant,width,'view=workshop');
+      const press=async target=>{
+        const el=typeof target==='string'?await page.waitForSelector(target,{visible:true}):target;
+        await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+        if(width<1000)await el.tap();
+        else {await el.focus();await page.keyboard.press('Enter');}
+      };
+      const label=async(text,scope)=>press(await selectorLabel(text,scope));
+      const [bed,other]=(await fixture()).production.warehouse.zones;
+      assert(bed&&other);
+      await press('[data-plan-access-list] > summary');
+      await press('[data-plan-access-list] [data-grow-pick="'+bed.id+'"]');
+      await press(dialog+' [data-zone-section=soil]');
+      const nutrition=dialog+' [data-bed-panel=reserve]', life=dialog+' [data-bed-panel=life]';
+      await page.waitForSelector(nutrition,{visible:true});
+      assert.equal(await page.$eval(dialog,el=>{
+        const cut=el.querySelector('[data-bed-ecosystem-open]'),dash=el.querySelector('[data-bed-dashboard]');
+        return el.querySelectorAll('[data-bed-ecosystem-open]').length===1&&!!(cut.compareDocumentPosition(dash)&Node.DOCUMENT_POSITION_FOLLOWING);
+      }),true,'The single cutaway comes before management controls');
+      assert.match(await page.$eval(nutrition,el=>el.textContent),/Nutrition.*2\/4/);
+      assert.match(await page.$eval(life,el=>el.textContent),/Habitants/);
+      await press(dialog+' [data-bed-ecosystem-open]');
+      await label('Agir',ecosystem);
+      if(width===320){
+        await label('Nutrition',ecosystem);
+        await page.waitForSelector(ecosystem,{hidden:true});
+        assert.equal(await page.$eval(nutrition,el=>el.getAttribute('aria-expanded')),'true');
+        await press(dialog+' [data-bed-ecosystem-open]');
+        await label('Agir',ecosystem);
+      }
+      if(variant==='rest'){
+        assert.equal(await page.$$eval(ecosystem+' button',els=>els.some(el=>el.textContent.trim()==='Arroser')),false);
+        await press(ecosystem+' button[class*="exit"]');
+        await page.waitForSelector(ecosystem,{hidden:true});
+        await press(dialog+' button[aria-controls$="-life"]');
+        await press(dialog+' [data-bed-water-rest]');
+        const confirm=dialog+' [aria-label="Confirmation du bac"]';
+        assert.match(await page.$eval(confirm,el=>el.textContent),/bac au repos.*30 min de travail, 0 €/s);
+        assert.equal((await mutations()).length,0);
+        await press(confirm+' button[data-primary]');
+        await page.waitForFunction(()=>document.body.textContent.includes('Bac arrosé. Les galeries restent en place.'));
+        const writes=await mutations();
+        assert.equal(writes.length,1);assert.equal(writes[0].body.action,'bed-water-rest');assert.equal(writes[0].body.zoneId,bed.id);
+        results.push({width,variant,localAction:true,oneExplicitCommand:true});continue;
+      }
+
+      if(width===667){
+        await label('Indices',ecosystem);
+        await label('Arrosage',ecosystem);
+      }else await label('Arroser',ecosystem);
+      await page.waitForSelector(section,{visible:true});
+      await page.waitForFunction(sel=>document.activeElement?.matches(sel),{},section+' [data-care-context-heading]');
+      assert.equal(await page.$eval(dialog,el=>el.dataset.warehouseUnifiedZone),bed.id);
+      assert.equal(await page.$$('dialog[open]').then(els=>els.length),1,'No stacked care dialog');
+      assert.equal((await mutations()).length,0,'Opening the watering view is read only');
+      const status=section+' [data-manual-water-status]';
+      const quote=section+' [data-care-order-preview]';
+      await page.waitForSelector(status,{visible:true});
+      assert.match(await page.$eval(status,el=>el.textContent),variant==='excess'?/92 %.*Trop humide.*drainage/s:/34 %.*À arroser/s);
+      assert.equal(await page.$eval(quote,el=>el.disabled),variant==='excess');
+      if(variant==='needed'){
+        await press(quote);
+        const preview=section+' [data-care-order-quote]';
+        try { await page.waitForSelector(preview,{visible:true,timeout:6000}); }
+        catch(error){console.error(await mutations(),await page.$eval(section,el=>el.innerText),await page.$eval(quote,el=>{
+          const r=el.getBoundingClientRect();return [r.toJSON(),document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,200)];
+        }));throw error;}
+        assert.match(await page.$eval(preview,el=>el.textContent),/6 L d’eau.*0,5 h de travail/s);
+        const writes=await mutations();
+        assert.equal(writes.length,1);assert.equal(writes[0].body.action,'quote');assert.deepEqual(writes[0].body.zoneIds,[bed.id]);
+      }
+      const refreshedReading=width===844&&variant==='needed';
+      if(refreshedReading)await page.evaluate(()=>window.__advanceCutawayReading());
+      const reads=await page.evaluate(()=>window.__calls.filter(x=>x.path.endsWith('/warehouse/medium')).length);
+      await press(section+' [data-workspace-back-zone]');
+      await page.waitForSelector(ecosystem,{visible:true});
+      assert.equal(await page.$eval(ecosystem,el=>el.closest('[data-zone-soil-panel]').dataset.zoneSoilPanel),bed.id);
+      assert(await page.evaluate(n=>window.__calls.filter(x=>x.path.endsWith('/warehouse/medium')).length>n,reads));
+      await label('Indices',ecosystem);
+      assert.match(await page.$eval(ecosystem+' [data-bed-water-profile]',el=>el.textContent),refreshedReading?/Surface 60/:variant==='excess'?/Surface 92/:/Surface 34/);
+      assert.equal((await mutations()).some(x=>x.body.action!=='quote'),false);
+      await layout();await screenshot('cutaway-water-'+variant+'-'+width);
+      results.push({width,variant,exactBed:true,openedReadOnly:true,blockedOrQuoted:true,returnToRefreshedCutaway:true});
+    }
+  } else if (zoneHealthOnly) {
+    const runId='61000000-0000-4000-8000-000000000001';
+    const dialog='dialog[data-warehouse-unified-zone][open]';
+    const culture=dialog+' [data-zone-culture-panel]', care=dialog+' [data-zone-care-panel]';
+    const brief=culture+' [data-culture-next-summary]', details=culture+' [data-zone-culture-details]';
+    const gauge='[data-culture-health]', summary='[data-zone-health-summary]', toggle=summary+' [data-zone-health-toggle]';
+    for (const width of [320,390,667,844,1280]) {
+      const touch=width<1000;
+      const press=async selector=>{
+        await page.waitForSelector(selector,{visible:true});
+        await page.$eval(selector,element=>element.scrollIntoView({block:'center',behavior:'instant'}));
+        if(touch)await page.tap(selector);else await keyClick(selector);
+      };
+      await load('resume-care',width,'view=workshop');
+      await press('[data-plan-access-list] > summary');
+      await press('[data-plan-access-list] [data-grow-pick]');
+      await page.waitForSelector(brief,{visible:true});
+      assert.deepEqual(await page.$$eval(dialog+' [data-zone-section]',nodes=>nodes.map(node=>node.textContent)),['Culture','Soins','Sol vivant','Effets']);
+      assert.match(await page.$eval(brief,el=>el.textContent),/Prochain lancer.*temps réel/);
+      assert.equal(await page.$eval(culture+' [data-culture-run-header] h1',el=>el.textContent),(await fixture()).production.game.varietyName);
+      assert.equal(await page.$eval(details,el=>el.open),false,'Secondary statistics do not compete with the next action');
+      assert.equal(await page.$eval(details+' [data-culture-timeline]',el=>el.checkVisibility()),false);
+      await layout(); await screenshot('culture-prochain-geste-'+width);
+      const settings=dialog+' [data-zone-settings-toggle]';
+      assert.equal(await page.$eval(settings,el=>{
+        const gear=el.getBoundingClientRect(), close=el.parentElement.querySelector('[aria-label="Fermer"]').getBoundingClientRect();
+        const title=el.previousElementSibling.getBoundingClientRect();
+        return gear.width>=44&&gear.height>=44&&title.right<=gear.left&&gear.right<=close.left&&close.right<=innerWidth;
+      }),true,'Settings and close have independent touch targets');
+      await press(settings);
+      const settingsHeading=dialog+' [data-zone-settings-heading]';
+      await page.waitForSelector(settingsHeading,{visible:true});
+      await page.waitForFunction(selector=>document.activeElement?.matches(selector),{},settingsHeading);
+      assert.equal(await page.$eval(settings,el=>el.getAttribute('aria-pressed')),'true');
+      for(const action of ['furnish','dimensions','remove']){
+        const available=await page.$eval(dialog+' [data-warehouse-zone-action='+action+']',el=>({label:el.textContent,visible:el.checkVisibility(),disabled:el.disabled}));
+        assert.ok(available.visible&&available.label,action+' remains visible in Réglages');
+        assert.equal(available.disabled,action!=='furnish','Active culture retains existing locks');
+      }
+      const history=dialog+' details:has(> summary)';
+      assert.ok(await page.$$eval(history,els=>els.some(el=>!el.open&&el.querySelector('summary')?.textContent==='Installations de la zone')));
+      await layout();
+      await screenshot('zone-reglages-'+width);
+      await press(dialog+' [data-zone-section=effects]');
+      await page.waitForSelector(dialog+' [data-zone-equipment-effects]',{visible:true});
+      assert.equal(await page.$eval(settings,el=>el.getAttribute('aria-pressed')),'false');
+      await press(dialog+' [data-zone-section=culture]');
+      await page.waitForSelector(brief,{visible:true});
+
+      await press(details+' > summary');
+      await page.waitForSelector(details+' [data-culture-timeline]',{visible:true});
+      await press(details+' > summary');
+      assert.equal(await page.$(culture+' '+gauge),null,'No health gauge in Culture');
+      await press(brief+' [data-zone-next-care]');
+      await page.waitForSelector(care+' [data-living-incidents]',{visible:true});
+      assert.equal(await page.$eval(dialog+' [data-zone-section=care]',el=>el.getAttribute('aria-pressed')),'true');
+      assert.equal((await mutations()).length,0,'Seeing the signs does not attempt an inspection or roll');
+      await press(care+' '+toggle);
+      await page.waitForSelector(care+' '+gauge,{visible:true});
+      assert.equal(await page.$eval(care+' '+gauge,node=>node.getAttribute('aria-valuenow')),'100');
+      assert.equal(await page.$eval(care+' '+toggle,node=>node.textContent),'Examiner les signes');
+      assert.equal(await page.$eval(care+' [data-culture-first-clue]',node=>node.textContent),'Une feuille présente de très fines ponctuations claires.');
+      assert.equal(await page.$eval(care+' '+toggle,node=>node.getAttribute('aria-expanded')),'false');
+      await screenshot('zone-health-'+width);
+      await press(care+' '+toggle);
+      await page.waitForSelector(care+' [data-living-incidents]',{visible:true});
+      assert.equal(await page.$eval(care+' '+toggle,node=>node.getAttribute('aria-expanded')),'true');
+      await press(care+' '+toggle);
+      await page.waitForSelector(care+' [data-living-incidents]',{hidden:true});
+      await press(dialog+' [data-zone-section=culture]');
+      await page.waitForSelector(brief,{visible:true});
+      await layout();
+      assert.equal((await mutations()).length,0);
+      results.push({width,touch,zoneEntry:true,zoneSettings:true,effectsSeparate:true,briefBeforeDetails:true,healthOnlyInCare:true,inspection:true,returnToCulture:true,mutations:0});
+    }
+    for(const width of [390,844]){
+      await load('resume-care-ready',width,'view=workshop');
+      const press=async selector=>{
+        const el=await page.waitForSelector(selector,{visible:true});
+        await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+        await el.tap();
+      };
+      await press('[data-plan-access-list] > summary');
+      await press('[data-plan-access-list] [data-grow-pick]');
+      await page.waitForSelector(brief+' [data-zone-next-dice]',{visible:true});
+      assert.equal(await page.$(culture+' [data-culture-decision]'),null);
+      await press(brief+' [data-zone-next-dice]');
+      await page.waitForSelector(culture+' [data-culture-decision]',{visible:true});
+      assert.equal(await page.$eval(culture+' [data-culture-decision]',el=>el.dataset.phase),'prepare');
+      assert.equal((await mutations()).length,0,'Opening the dice must not roll or pay');
+      results.push({width,readyTurn:true,diceOpenedWithoutPlaying:true});
+    }
+    await load('resume-care-fragile',390,`view=game&run=${runId}&focus=care`);
+    await page.waitForSelector(care+' '+gauge,{visible:true});
+    assert.equal(await page.$eval(care+' '+gauge,node=>node.getAttribute('aria-valuenow')),'46');
+    await page.waitForSelector(care+' [data-living-incidents]',{visible:true});
+    assert.equal((await mutations()).length,0);
+    results.push({focusCare:true,vitality:46,mutations:0});
+    await load('zone-settings-old-bed',390,'view=workshop');
+    await page.waitForSelector('[data-plan-access-list] > summary',{visible:true});
+    await page.tap('[data-plan-access-list] > summary');
+    await page.tap('[data-plan-access-list] [data-grow-pick]');
+    const upgrade=dialog+' [data-warehouse-bed-upgrade]';
+    await page.waitForSelector(upgrade+':enabled',{visible:true});
+    assert.equal(await page.$(dialog+' [data-zone-section=soil]'),null);
+    await page.tap(upgrade);
+    const review='[data-warehouse-plan-review]';
+    await page.waitForSelector(review,{visible:true});
+    assert.equal((await mutations()).length,0,'A conversion quote does not buy the new bed');
+    await page.tap(review+' [data-warehouse-action=reset]');
+    await page.waitForSelector(review,{hidden:true});
+    assert.equal((await mutations()).length,0,'Cancelling conversion leaves the saved plan unchanged');
+    results.push({oldSupport:true,conversionQuote:true,cancel:true,mutations:0});
+  } else if (inputOrderOnly) {
+    for(const width of [390,844]){
+      await load('resume-care-input-order-healthy',width,'view=workshop');
+      const press=async sel=>{
+        const el=await page.waitForSelector(sel,{visible:true});
+        await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+        await el.tap();
+      };
+      const zone='dialog[data-warehouse-unified-zone][open]';
+      const stock=zone+' [data-zone-care-reserve]';
+      const cards=stock+' [data-care-stock-only]';
+      const row=cards+' [data-incident-stock-row="CARE-ORGANIC-FEED"]';
+      const buy=row+' [data-incident-order="CARE-ORGANIC-FEED"]';
+      const confirm=row+' [data-incident-order-confirm="CARE-ORGANIC-FEED"]';
+      const before=(await fixture()).production.cashCents;
+      await press('[data-plan-access-list] > summary');
+      await press('[data-plan-access-list] [data-warehouse-zone-chip]');
+      await press(zone+' [data-zone-section=care]');
+      const irrigation=zone+' [data-zone-intrants]';
+      await press(irrigation+' > summary');
+      assert.match(await page.$eval(irrigation+' > summary',el=>el.textContent),/Solutions d’irrigation/);
+      assert.equal(await page.$(zone+' [data-zone-restock]'),null);
+      assert.equal(await page.$(zone+' [data-warehouse-supply]'),null,'The full shop is not copied into Soins');
+      await press(irrigation+' > summary');
+      await press(stock+' > details > summary');
+      await press(cards+' [data-incident-category=input]');
+      await page.waitForSelector(buy,{visible:true});
+      const items=await page.$$eval(cards+' [data-incident-stock-row]',els=>els.map(el=>el.dataset.incidentStockRow));
+      assert.equal(items.length,10);
+      assert.equal(new Set(items).size,10);
+      for(const soil of ['CARE-PERLITE','CARE-TERRALBA-LC1','CARE-VERMICOMPOST'])assert(!items.includes(soil));
+      assert.equal(await page.$(cards+' [data-incident-product]'),null,'Stock mode never applies a product');
+      await press(buy);
+      assert.match(await page.$eval(cards+' [data-incident-order-quote]',el=>el.textContent),/100 charges.*5,90.*48 h de jeu/s);
+      assert.equal((await mutations()).length,0);
+      assert.equal(await page.$$('dialog[open]').then(els=>els.length),1);
+      await press(confirm);
+      await page.waitForFunction(sel=>document.querySelector(sel)?.textContent.includes('Vérifier la commande'),{},confirm);
+      await press(confirm);
+      await page.waitForSelector(row+' [data-incident-delivery]',{visible:true});
+      const writes=await mutations();
+      assert.equal(writes.length,2,'Retry transmits only the same checkout');
+      assert.ok(writes.every(call=>call.method==='POST'&&call.path==='/api/arena/placard/care'&&call.body.requestKey===writes[0].body.requestKey));
+      assert.equal((await fixture()).production.cashCents,before-590,'Only one debit despite the lost reply');
+      assert.equal(await page.$(buy),null);
+      const due=await page.$eval(row+' [data-incident-delivery]',el=>el.textContent.match(/arrivée le (.*) \(heure locale\)/)[1]);
+      await press(zone+' button[aria-label="Fermer"]');
+      await press('[data-warehouse-general-shop]');
+      const shop='dialog[data-warehouse-shop][open]';
+      if(width===390) await page.select(shop+' label select','nutrition');
+      else await press(shop+' [data-warehouse-shop-category=nutrition]');
+      const shopItem=shop+' [data-warehouse-supply="CARE-ORGANIC-FEED"]';
+      await page.waitForFunction((sel,due)=>document.querySelector(sel)?.textContent.includes(due),{},shopItem,due);
+      assert.equal(await page.$eval(shopItem+' [data-supply-stock]',el=>el.dataset.supplyStock),'0','still in transit in the shop');
+      await press(shop+' [aria-label="Fermer le catalogue"]');
+      await press('[data-plan-access-list] [data-warehouse-zone-chip]');
+      await press(zone+' [data-zone-section=care]');
+      await press(stock+' > details > summary');
+      await press(cards+' [data-incident-category=input]');
+      await page.waitForSelector(row+' [data-incident-delivery]',{visible:true});
+      await page.evaluate(()=>window.__control.receiveCareOrder());
+      await press(row+' [data-incident-delivery] + button');
+      await page.waitForFunction(sel=>document.querySelector(sel)?.textContent.includes('1 charge en réserve'),{},row);
+      assert.equal(await page.$(row+' [data-incident-product]'),null);
+      await layout(); await screenshot('soins-reserve-sans-incident-'+width);
+      await press(zone+' button[aria-label="Fermer"]');
+      await press('[data-warehouse-general-shop]');
+      if(width===390) await page.select(shop+' label select','nutrition');
+      else await press(shop+' [data-warehouse-shop-category=nutrition]');
+      await page.waitForSelector(shopItem+' [data-supply-stock="1"]',{visible:true});
+      results.push({width,healthyBed:true,oneStockList:true,solutionsSeparate:true,costAndDelay:true,retrySameKey:true,oneDebit:true,arrivedInReserve:true,noTreatment:true});
+    }
+    for(const width of [390,844]){
+      await load('resume-care-input-order',width,'view=workshop');
+      const activate = async selector=>{
+        const el=await page.waitForSelector(selector,{visible:true});
+        await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+        await el.tap();
+      };
+      await activate('[data-plan-access-list] > summary');
+      await activate('[data-plan-access-list] [data-warehouse-zone-chip]');
+      const zone='[data-warehouse-unified-zone][open]';
+      await activate(zone+' [data-zone-section=care]');
+      await activate(zone+' [data-zone-health-toggle]');
+      assert.equal(await page.$eval(zone+' [data-zone-care-reserve]',el=>el.hidden),true);
+      await activate(zone+' [data-incident-treatment] [data-incident-category=input]');
+      await page.waitForSelector(zone+' [data-incident-stock-row]',{visible:true});
+      const rows=await page.$$eval(zone+' [data-incident-stock-row]',els=>els.map(el=>el.dataset.incidentStockRow));
+      assert.equal(rows.length,10);
+      assert.equal(new Set(rows).size,10);
+      for(const soil of ["CARE-PERLITE","CARE-TERRALBA-LC1","CARE-VERMICOMPOST"])assert(!rows.includes(soil));
+      assert.equal(await page.$$eval('dialog[open]',els=>els.length),1);
+      const buy=zone+' [data-incident-order="CARE-ORGANIC-FEED"]';
+      await activate(buy);
+      const quote=zone+' [data-incident-order-quote]';
+      assert.match(await page.$eval(quote,n=>n.textContent),/5,90.*48 h de jeu/s);
+      assert.equal(await page.$$eval('dialog[open]',els=>els.length),1,'No shopping dialog over the zone');
+      assert.equal((await mutations()).length,0);
+      await layout(); await screenshot('soins-intrants-apport-'+width);
+      results.push({width,oneZoneDialog:true,tenCareRows:true,soilExcluded:true,quoteInPlace:true,noMutations:true});
     }
   } else if (resumeCareOnly) {
     const runId='61000000-0000-4000-8000-000000000001';
@@ -2087,7 +2749,7 @@ if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) 
     assert.equal((await mutations()).length, 0);
     results.push({ unreadableSavePreserved: true });
   }
-  if (!sectionSignsOnly && !resumeCareOnly && !trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !storageOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
+  if (!cutawayWaterOnly && !careFocusOnly && !sowingTargetOnly && !sectionSignsOnly && !zoneHealthOnly && !resumeCareOnly && !trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !storageOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
   for (const width of [1440, 390, 320]) {
     await load('preparation', width); const expected = await prepare(); await openPlan(); await layout();
     await screenshot('plan-return-' + width); await keyClick('[data-placard-back="game"]');
@@ -2140,11 +2802,20 @@ if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) 
   assert.deepEqual((await fixture()).production.game, launched); assert.equal((await mutations()).length, 0);
   results.push({ scenario: 'a culture already started elsewhere is resumed without applying the remembered preparation' });
   }
-  if (!sectionSignsOnly && !resumeCareOnly && !trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !preparationOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
-  for (const width of [1440, 390, 320]) {
+  if (!cutawayWaterOnly && !careFocusOnly && !sowingTargetOnly && !sectionSignsOnly && !zoneHealthOnly && !resumeCareOnly && !trimJourneyOnly && !cultureCarouselOnly && !cultureWorkOnly && !cultureRelayOnly && !sharedTrimOnly && !preparationOnly && !guideOnly && !workshopOnly && !staffGuideOnly && !workPlanOnly && !financialSupportOnly) {
+  const linkedStorage = `[data-harvest-open-storage="${targetId}"]`;
+  async function activateStorageShortcut() {
+    // When the main action is a sale or a trim, storage is legitimately
+    // inside the lot's "Autres actions" disclosure.
+    const action = await page.waitForSelector(linkedStorage);
+    const closed = await action.evaluate(node => Boolean(node.closest('details:not([open])')));
+    if (closed) await keyClick(`[data-harvest-id="${targetId}"] [data-harvest-lot-details] > summary`);
+    await keyClick(linkedStorage);
+  }
+  for (const width of [320, 390, 1440]) {
     await load('storage', width); await page.waitForSelector(`[data-harvest-open-storage="${targetId}"]`);
     const before = await fixture(); await page.evaluate(() => window.__control.storageDelay(220));
-    await keyClick(`[data-harvest-open-storage="${targetId}"]`);
+    await activateStorageShortcut();
     await page.waitForSelector(`[data-conservation-lot="${targetId}"][data-selected="true"]`, { visible: true });
     await page.waitForFunction(id => document.activeElement?.getAttribute('data-conservation-lot') === id, {}, targetId);
     await visibleBelowHeader(`[data-conservation-lot="${targetId}"]`);
@@ -2160,7 +2831,7 @@ if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) 
   }
   for (const state of ['missing', 'error', 'malformed']) {
     await load('storage'); await page.waitForSelector(`[data-harvest-open-storage="${targetId}"]`);
-    await page.evaluate(state => window.__control.storage(state), state); await keyClick(`[data-harvest-open-storage="${targetId}"]`);
+    await page.evaluate(state => window.__control.storage(state), state); await activateStorageShortcut();
     await page.waitForSelector(`[data-storage-selection="${state === 'missing' ? 'missing' : 'unavailable'}"]`, { visible: true });
     assert.equal(await page.$('[data-conservation-lot][data-selected="true"]'), null, 'Unavailable target never selects a homonym');
     await layout(); await screenshot('storage-' + state + '-390');
@@ -2169,7 +2840,7 @@ if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) 
     assert.equal((await mutations()).length, 0); results.push({ scenario: 'storage ' + state + ': explicit state, read-only retry restores target' });
   }
   await load('storage', 320); await page.waitForSelector(`[data-harvest-open-storage="${targetId}"]`);
-  await page.evaluate(() => window.__control.storageDelay('pending')); await keyClick(`[data-harvest-open-storage="${targetId}"]`);
+  await page.evaluate(() => window.__control.storageDelay('pending')); await activateStorageShortcut();
   await page.waitForSelector('[data-storage-selection="loading"]', { visible: true });
   assert.equal(await page.$('[data-conservation-lot][data-selected="true"]'), null);
   await page.evaluate(() => window.__control.resolve());
@@ -2178,7 +2849,7 @@ if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) 
   await page.waitForFunction(id => document.activeElement?.getAttribute('data-harvest-id') === id, {}, targetId);
   assert.equal((await mutations()).length, 0); results.push({ scenario: 'pending storage never means missing; browser Back focuses originating row' });
   await load('storage-overflow', 390); await page.waitForSelector(`[data-harvest-open-storage="${targetId}"]`);
-  await keyClick(`[data-harvest-open-storage="${targetId}"]`);
+  await activateStorageShortcut();
   await page.waitForSelector(`[data-conservation-lot="${targetId}"][data-selected="true"]`);
   assert.equal((await mutations()).length, 0); results.push({ scenario: 'Protéger le surplus targets the exact homonymous lot without buying or selling' });
   }
@@ -2187,7 +2858,7 @@ if ((loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) 
   await writeFile(resolve(output, reportName), JSON.stringify({ ok: true, checks: results.length, results, errors, forbiddenRequests }, null, 2));
   console.log(JSON.stringify({ ok: true, checks: results.length, output }));
 } catch (error) {
-  if (page) { await page.screenshot({ path: resolve(output, 'failure.png'), fullPage: false }).catch(() => {}); await writeFile(resolve(output, 'failure.html'), await page.content()).catch(() => {}); }
+  if (page) { await page.content().then(content => writeFile(resolve(output, 'failure.html'), content)).catch(() => {}); if(process.env.KQ_SKIP_JOURNEY_CAPTURES!=='1')await page.screenshot({ path: resolve(output, 'failure.png'), fullPage: false }).catch(() => {}); }
   const calls = page ? await page.evaluate(() => window.__calls).catch(() => []) : [];
   await writeFile(resolve(output, reportName), JSON.stringify({ ok: false, results, error: String(error.stack ?? error), errors, forbiddenRequests, calls }, null, 2)); throw error;
 } finally { if (!preview) { await browser?.close(); await server.close(); } }

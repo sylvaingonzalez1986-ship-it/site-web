@@ -5,8 +5,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { BriefcaseBusiness, GraduationCap, UserRoundPlus } from "lucide-react";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
-import { KQ_STAFF_CITIES, KQ_STAFF_CONTRACTS, KQ_STAFF_ROLES, KQ_STAFF_SKILLS, KQ_STAFF_TRAITS, canKqStaffAssignWithOutstandingPayroll, getKqStaffCapacity, getKqStaffExtraQuote, getKqStaffLeave, getKqStaffLeavePeriod, getKqStaffLevel, getKqStaffMonthlyCost, getKqStaffTrainingCost } from "@/lib/kanab-quest-staff";
+import { KQ_STAFF_CITIES, KQ_STAFF_CONTRACTS, KQ_STAFF_ROLES, KQ_STAFF_SKILLS, KQ_STAFF_TRAITS, canKqStaffAssignWithOutstandingPayroll, getKqStaffCapacity, getKqStaffExtraQuote, getKqStaffLeave, getKqStaffLeavePeriod, getKqStaffLevel, getKqStaffMonthlyCost, getKqStaffTrainingCost, staffInitialPayroll } from "@/lib/kanab-quest-staff";
 import type { KqStaffCandidate, KqStaffCommand, KqStaffContractKind, KqStaffEmployee, KqStaffSkill, KqStaffSkills, KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
+import { formatKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { getKqStaffEffectiveContractEnd, getKqStaffRoleContractBlock } from "@/lib/kanab-quest-staff-contracts";
 import { KqProgressMeter } from "./KqVisuals";
 import { KqStaffPortrait } from "./KqStaffPortrait";
@@ -91,6 +92,10 @@ function HireForm({ candidate, snapshot, prepare, disabled }: { candidate: KqSta
   const cost = getKqStaffMonthlyCost(candidate, weeklyHours);
   const durationMonths = contract === "cdi" ? 0 : months;
   const contractBlock = getKqStaffRoleContractBlock(snapshot, candidate.role, contract);
+  const { nextPayrollAt } = staffInitialPayroll(snapshot);
+  const cutover = snapshot.context.gameClockCutoverAt ? Date.parse(snapshot.context.gameClockCutoverAt) : undefined;
+  const firstPay = formatKqFarmDate(snapshot.context.businessStartedAt, Date.parse(nextPayrollAt), cutover);
+  const afterPayroll = snapshot.cashCents - snapshot.outstandingCents - cost.totalCents;
   function submit(event: FormEvent) {
     event.preventDefault();
     if (disabled || contractBlock) return;
@@ -100,6 +105,8 @@ function HireForm({ candidate, snapshot, prepare, disabled }: { candidate: KqSta
       ["Motif", contract === "cdi" ? "Emploi permanent" : contract === "seasonal" ? "Récolte saisonnière" : reason === "replacement" ? "Remplacement" : "Surcroît temporaire d’activité"],
       ["Brut mensuel", money(cost.grossCents)], ["Charges employeur estimées", money(cost.employerCents)], ["Coût mensuel récurrent estimé", money(cost.totalCents)],
       ...(contract !== "cdi" ? [["Fin du contrat", contract === "cdd" ? "Prime de 10 % du brut cumulé, plus les congés non pris et les charges estimées" : "Congés non pris indemnisés et charges estimées ; pas de prime de précarité"] as [string, string]] : []),
+      ["Première paie estimée", firstPay],
+      ["Solde indicatif après paies", afterPayroll < 0 ? `Manque ${money(-afterPayroll)} à trésorerie inchangée` : money(afterPayroll)],
       ["Débit à la signature", money(0)],
     ], command: { action: "hire", candidateCode: candidate.code, contract, weeklyHours, durationMonths, reason: contract === "cdi" ? "permanent" : contract === "seasonal" ? "harvest" : reason, expectedMonthlyCostCents: cost.totalCents }, debitCents: 0, confirmLabel: "Signer ce contrat" });
   }
@@ -108,6 +115,12 @@ function HireForm({ candidate, snapshot, prepare, disabled }: { candidate: KqSta
     {contract !== "cdi" ? <div className={styles.fields}><label>Durée du contrat<select value={months} onChange={event => setMonths(Number(event.target.value))}>{(contract === "cdd" ? [3, 6, 12] : [1, 2, 3, 6]).map(duration => <option key={duration} value={duration}>{duration} mois de jeu</option>)}</select></label>{contract === "cdd" ? <label>Motif du CDD<select value={reason} onChange={event => setReason(event.target.value as typeof reason)}><option value="temporary-increase">Surcroît temporaire d’activité</option><option value="replacement">Remplacement</option></select></label> : <p className={styles.muted}>Contrat réservé aux travaux de récolte.</p>}</div> : null}
     <Schedule weeklyHours={weeklyHours} />
     <dl className={styles.numbers}><div><dt>Brut par mois</dt><dd>{money(cost.grossCents)}</dd></div><div><dt>Coût employeur estimé / mois</dt><dd>{money(cost.totalCents)}</dd></div></dl>
+    <div className={styles.callout} data-staff-hire-first-pay>
+      <p><strong>Première paie estimée : {firstPay}</strong> · {money(cost.totalCents)}. Rien à payer à la signature.</p>
+      {afterPayroll < 0 ? <p><strong>Il manque {money(-afterPayroll)} pour couvrir les paies</strong> à trésorerie inchangée.</p>
+        : <p>{money(afterPayroll)} resteraient une fois cette première paie et les éventuelles paies déjà dues réglées.</p>}
+      <small>Estimation à partir du solde disponible. Les ventes, factures et autres paies futures ne sont pas incluses.</small>
+    </div>
     {contractBlock ? <p className={styles.callout} role="status" data-staff-hire-contract-block>{contractBlock}</p> : null}
     <button type="submit" className={styles.primary} disabled={!!contractBlock}><UserRoundPlus size={18} aria-hidden="true" /> Vérifier le contrat</button>
   </fieldset></form>;
@@ -204,6 +217,7 @@ export function KqStaffDesk({ embedded = false, initialTab = "overview", onOpenT
 } = {}) {
   const router = useRouter();
   const [localAccounting, setLocalAccounting] = useState(initialTab === "accounting");
+  const [jumpToPayroll, setJumpToPayroll] = useState(false);
   const accounting = onAccountingChange ? initialTab === "accounting" : localAccounting;
   const selectAccounting = onAccountingChange ?? setLocalAccounting;
   const openShop = onOpenShop ?? ((code?: string) => {
@@ -214,10 +228,10 @@ export function KqStaffDesk({ embedded = false, initialTab = "overview", onOpenT
   return <main className={styles.page} data-embedded={embedded || undefined}>
     {!embedded ? <KqChapterHeading title="Personnel" level={1} /> : null}
     <nav className={styles.departments} aria-label="Rubriques du personnel">
-      <button type="button" className={retro.sectionSign} data-staff-department="team" aria-pressed={!accounting} onClick={() => selectAccounting(false)}>Équipe</button>
-      <button type="button" className={retro.sectionSign} data-staff-department="accounting" aria-pressed={accounting} onClick={() => selectAccounting(true)}>Comptabilité</button>
+      <button type="button" className={retro.sectionSign} data-staff-department="team" aria-pressed={!accounting} onClick={() => { setJumpToPayroll(false); selectAccounting(false); }}>Équipe</button>
+      <button type="button" className={retro.sectionSign} data-staff-department="accounting" aria-pressed={accounting} onClick={() => { setJumpToPayroll(false); selectAccounting(true); }}>Comptabilité</button>
     </nav>
-    {accounting ? <KqTreasuryDesk embedded onOpenShop={openShop} /> : <TeamDesk key={initialTab} initialTab={initialTab === "accounting" ? "overview" : initialTab} onOpenTrim={onOpenTrim} />}
+    {accounting ? <KqTreasuryDesk embedded onOpenShop={openShop} onOpenPayroll={() => { setJumpToPayroll(true); selectAccounting(false); }} /> : <TeamDesk key={jumpToPayroll ? "payroll" : initialTab} initialTab={jumpToPayroll ? "payroll" : initialTab === "accounting" ? "overview" : initialTab} onOpenTrim={onOpenTrim} />}
   </main>;
 }
 

@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import { startKqGame, type KqGameState } from "../kanab-quest-game";
-import { applyKqCareProduct } from "../kanab-quest-care";
+import { applyKqCareProduct, KQ_CARE_PRODUCTS } from "../kanab-quest-care";
+import { hasKqCareDelivery } from "../kq-care-delivery";
 import { kqQueueRunCare } from "../kanab-quest-incident-treatment";
 import { advanceKqIncidents, createKqIncidentState, seedKqIncident } from "../kanab-quest-incidents";
 import { kqSettledIncidentRuns } from "../kanab-quest-incident-schedule";
@@ -96,6 +97,7 @@ describe("bilan persistant du soin après une absence", () => {
   it.each([
     {code:"CARE-STRATIOLAELAPS",cause:"SCIARIDS",price:1490,charges:5,expires:true,due:11},
     {code:"CARE-TERRALBA-EPSOM",cause:"MAGNESIUM",price:320,charges:10,expires:false,due:10},
+    {code:"CARE-ORGANIC-FEED",cause:"NITROGEN",price:590,charges:100,expires:false,due:10},
   ] as const)("réserve $code pendant 48 h de jeu et ne débite qu’une fois", async ({code,cause,price,charges,expires,due}) => {
     const db = new PGlite();
     try {
@@ -109,9 +111,16 @@ describe("bilan persistant du soin après une absence", () => {
       await db.exec(extract(prep, "CREATE FUNCTION public.rpc_kq_warehouse_preparations(", "$$;")
         .replace("public.rpc_kq_warehouse_preparations(", "public.kq_preparations_before_live_batches("));
       await db.exec(extract(prep, "CREATE OR REPLACE FUNCTION public.rpc_kq_purchase_care_v2(", "END $$;"));
-      for (const name of ["20261208000300_kq_terralba_first_pack","20261208000600_kq_terralba_targeted_corrections","20261208001800_kq_terralba_frass","20261210225000_kq_sciarid_auxiliary","20261212135000_kq_deficiency_supply_delivery"])
+      for (const name of ["20261208000300_kq_terralba_first_pack","20261208000600_kq_terralba_targeted_corrections","20261208001800_kq_terralba_frass","20261210225000_kq_sciarid_auxiliary","20261212135000_kq_deficiency_supply_delivery","20261215082803_kq_inputs_delivery"])
         await db.exec(await sql(name));
 
+      const delivery = (await db.query<{trigger:string; stock:string}>(
+        "SELECT pg_get_functiondef('public.kq_warehouse_record_live_batch()'::regprocedure) AS trigger, pg_get_functiondef('public.kq_supply_run_stock(uuid)'::regprocedure) AS stock"
+      )).rows[0];
+      const delayedCodes = delivery.trigger.match(/delayed_input boolean:=NEW.code IN \(([\s\S]*?)\);/)?.[1].match(/CARE-[A-Z0-9-]+/g) ?? [];
+      expect(delayedCodes.sort()).toEqual(KQ_CARE_PRODUCTS.filter(item => item.kind === "input" && hasKqCareDelivery(item.code)).map(item => item.code).sort());
+      for (const code of delayedCodes) expect(delivery.stock).toContain(`'${code}'`);
+      expect(delayedCodes).toHaveLength(10);
       await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,20000),($2,15000)",[owner, otherAccount]);
       const base = createKqWarehouseStarter();
       const zones = ["A","B"].map((id,i)=>({...base.zones[0],id,name:id,x:i+1,y:1,width:1,height:1}));

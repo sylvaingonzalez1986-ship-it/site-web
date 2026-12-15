@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
-import { KQ_WAREHOUSE_CARE_ACCOUNT_HEADER, KQ_WAREHOUSE_CARE_SETPOINT, KQ_WAREHOUSE_MANUAL_DOSE_LIMIT, type KqWarehouseCareCommand, type KqWarehouseNutritionCode } from "@/lib/kanab-quest-warehouse-care";
+import { KQ_MANUAL_WATER_PLAN, KQ_WAREHOUSE_CARE_ACCOUNT_HEADER, KQ_WAREHOUSE_CARE_SETPOINT, KQ_WAREHOUSE_MANUAL_DOSE_LIMIT, type KqWarehouseCareCommand, type KqWarehouseNutritionCode } from "@/lib/kanab-quest-warehouse-care";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
 import { getKqWarehouseCare } from "@/lib/supabase/kanab-quest-warehouse-care-backend";
 
@@ -18,7 +18,7 @@ function readCommand(value: unknown): KqWarehouseCareCommand | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const body = value as Record<string, unknown>;
   const { action, kind, zoneIds, requestKey, expectedQuoteKey, missionId, direction, zoneId, targetPercent,
-    stationId, enabled, quantity, expectedCents, expectedLineUnitsOwned, productCode, actorId, inputDoses } = body;
+    stationId, enabled, quantity, expectedCents, expectedLineUnitsOwned, productCode, actorId, inputDoses, orderId, intervalDays, count } = body;
   const careKind = kind === "water" || kind === "nutrition";
   const nutritionCode = productCode === "WAREHOUSE-NUTRITION-BASE" || productCode === "WAREHOUSE-NUTRITION-SUPPLEMENT";
   const validProduct = productCode === undefined || kind === "nutrition" && nutritionCode;
@@ -37,6 +37,16 @@ function readCommand(value: unknown): KqWarehouseCareCommand | null {
   if (action === "quote") return careKind && validZones(zoneIds) && validProduct ? { action, kind, zoneIds, ...product, ...operator, ...dosage, ...stationOverride } : null;
   if (!validUuid(requestKey)) return null;
   switch (action) {
+    case "schedule-water": {
+      const replacesOrderId = body.replacesOrderId;
+      return validId(zoneId) && typeof actorId === "string" && typeof intervalDays === "number" && Number.isInteger(intervalDays)
+        && intervalDays >= 1 && intervalDays <= KQ_MANUAL_WATER_PLAN.maxIntervalDays
+        && typeof count === "number" && Number.isInteger(count) && count >= 1 && count <= KQ_MANUAL_WATER_PLAN.maxVisits
+        && (replacesOrderId === undefined || validUuid(replacesOrderId))
+        ? { action, zoneId, actorId, intervalDays, count, requestKey, ...(typeof replacesOrderId === "string" ? { replacesOrderId } : {}) } : null;
+    }
+    case "cancel-water-plan":
+      return validId(zoneId) && validUuid(orderId) ? { action, zoneId, orderId, requestKey } : null;
     case "enqueue":
       return careKind && validZones(zoneIds) && validProduct && typeof expectedQuoteKey === "string" && /^[a-f0-9]{32}$/.test(expectedQuoteKey)
         ? { action, kind, zoneIds, requestKey, expectedQuoteKey, ...product, ...operator, ...dosage, ...stationOverride } : null;

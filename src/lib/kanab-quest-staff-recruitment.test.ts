@@ -94,3 +94,48 @@ describe("staff recruitment periods", () => {
     expect(() => getKqStaffRecruitment(START, "invalid")).toThrow(/Calendrier/);
   });
 });
+
+describe("staff recruitment with game clock acceleration", () => {
+  const origin = Date.parse(START);
+  const iso = (at: number) => new Date(at).toISOString();
+
+  it("uses the same accelerated day and wall-clock deadline as Personnel", () => {
+    const boundary = origin + 15 * KQ_GAME_DAY_MS / 3;
+    const project = (now: number) => {
+      const current = raw(iso(now));
+      current.context.gameClockCutoverAt = START;
+      return projectKqStaffSnapshot(current);
+    };
+    const before = project(boundary - 1), after = project(boundary);
+    expect(before.calendar.day).toBe(15);
+    expect(before.recruitment).toMatchObject({ startDay: 1, nextDay: 16, refreshAt: iso(boundary) });
+    expect(after.calendar.day).toBe(16);
+    expect(after.recruitment).toMatchObject({ startDay: 16, nextDay: 31, refreshAt: iso(origin + 30 * KQ_GAME_DAY_MS / 3) });
+    expect(after.candidates).toEqual(getKqStaffRecruitment(START, dayAt(16)).candidates);
+  });
+
+  it("does not expire an active offer at the speed change; the remaining game time is shortened", () => {
+    const cutover = origin + 12 * KQ_GAME_DAY_MS;
+    const boundary = cutover + 3 * KQ_GAME_DAY_MS / 3;
+    expect(getKqStaffRecruitment(START, iso(cutover - 1), cutover).candidates).toEqual(KQ_STAFF_CANDIDATES);
+    expect(getKqStaffRecruitment(START, iso(cutover), cutover).candidates).toEqual(KQ_STAFF_CANDIDATES);
+    expect(getKqStaffRecruitment(START, iso(boundary - 1), cutover).recruitment).toMatchObject({ cycle: 0, refreshAt: iso(boundary) });
+    expect(getKqStaffRecruitment(START, iso(boundary), cutover).recruitment.cycle).toBe(1);
+  });
+
+  it("rejects an open legacy offer after the corrected boundary without changing existing contracts", () => {
+    const initial = raw(START);
+    initial.context.gameClockCutoverAt = START;
+    const original = applyKqStaffCommand(initial, hire(KQ_STAFF_CANDIDATES[0]), "accepted").state;
+    const saved = structuredClone(original);
+    const current = raw(iso(origin + 15 * KQ_GAME_DAY_MS / 3), original);
+    current.context.gameClockCutoverAt = START;
+    expect(() => applyKqStaffCommand(current, hire(KQ_STAFF_CANDIDATES[1]), "stale")).toThrow(/Actualise|actualise/);
+    const fresh = projectKqStaffSnapshot(current).candidates[0];
+    const accepted = applyKqStaffCommand(current, hire(fresh), "fresh");
+    expect(accepted.debitCents).toBe(0);
+    expect(accepted.state.employees[0]).toEqual(saved.employees[0]);
+    expect(original).toEqual(saved);
+    expect(() => applyKqStaffCommand({ ...current, state: accepted.state }, hire(fresh), "duplicate")).toThrow(/plus disponible/);
+  });
+});

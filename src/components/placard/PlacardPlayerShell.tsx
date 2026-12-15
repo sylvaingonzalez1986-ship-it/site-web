@@ -625,12 +625,12 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     onNavigate={guideNavigate} onActiveChange={updateGuideActive} />;
   const showTourReturn = !panelOpen && guideShown === false && !isTutorial && !!draftOwnerId && !!tourReturn && tourReturn.at > seenAt;
   const buildingLesson = supportOpen ? null : tutorialForLocation({ view: warehouseView ? "workshop" : view, room, warehouse: warehouseSection, school: schoolSection, harvest: harvestSection });
-  function renderWarehouseCulture(selection: { zoneId?: string; runId?: string; focusCare?: boolean }, controls: { close: () => void; openCare?: () => void; openEquipment?: () => void; onBusyChange?: (busy: boolean) => void }) {
+  function renderWarehouseCulture(selection: { zoneId?: string; runId?: string; focusCare?: boolean; focusVariety?: boolean }, controls: { close: () => void; openCare?: () => void; openHealth?: () => void; openEquipment?: () => void; onBusyChange?: (busy: boolean) => void }) {
     const { zoneId, runId } = selection;
     return <KanabQuestDicePrototype viewMode="game" apiScope="player" showWarehouseNavigation={false}
-      inWarehouseZone={!!zoneId} onZoneActionBusy={controls.onBusyChange}
+      inWarehouseZone={!!zoneId} onZoneActionBusy={controls.onBusyChange} onOpenZoneHealth={controls.openHealth}
       initialZoneId={zoneId} initialRunId={runId} initialCampaign={unifiedCulture ? requestedCampaign : !runId}
-      chooseVariety={unifiedCulture && chooseVariety} focusCare={selection.focusCare || unifiedCulture && params.get("focus") === "care"}
+      chooseVariety={selection.focusVariety || unifiedCulture && chooseVariety} focusCare={selection.focusCare || unifiedCulture && params.get("focus") === "care"}
       cultureSection={!runId && unifiedCulture ? cultureSection : undefined}
       initialPreparation={!runId ? preparation ?? undefined : undefined} onPreparationChange={!runId ? rememberPreparation : undefined}
       onPreparationConsumed={consumePreparation}
@@ -713,7 +713,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
             onExit={() => navigateWithDraftGuard(() => navigateAfterOverlays(() => router.push("/arene")))} />
         ) : warehouseView ? (
           <KqWarehouseEntry key={`${unifiedCulture ? [requestedRunId, requestedCampaign, cultureSection, params.get("focus")].join(":") : "plan"}:${warehouseSection}:${requestedWorkshopTab}:${requestedEmployeeId ?? ""}:${requestedZoneId ?? ""}:${requestedFlowerId ?? ""}:${autoOpenEquipmentCatalog}:${autoOpenStorageEquipment}:${requestedEquipmentCode ?? ""}`} embedded workspaceNavigation roomEquipmentTrial={!isTutorial && (roomEquipmentAdmin || (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_KQ_ROOM_EQUIPMENT_PREVIEW === "1"))} draftOwnerId={draftOwnerId} initialCareOverview={fromCultureDirectory} initialCultureOpen={unifiedCulture && (!!requestedZoneId || !!requestedRunId || requestedCampaign || chooseVariety || cultureSection === "prepare")}
-            initialCultureRunId={unifiedCulture ? requestedRunId : undefined} onCloseCulture={() => openView("workshop", { from: contextualReturn === "workshop" ? undefined : contextualReturn ?? undefined })}
+            initialCultureRunId={unifiedCulture ? requestedRunId : undefined} initialCultureCare={unifiedCulture && params.get("focus") === "care"} onCloseCulture={() => openView("workshop", { from: contextualReturn === "workshop" ? undefined : contextualReturn ?? undefined })}
             renderZoneCulture={isTutorial ? undefined : renderWarehouseCulture} initialZoneId={requestedZoneId} initialFlowerId={requestedFlowerId} capacityForDryingLot={params.get("capacityFor") ?? undefined} initialShopOpen={autoOpenEquipmentCatalog} initialStorageEquipmentOpen={autoOpenStorageEquipment} initialEquipmentCode={requestedEquipmentCode} initialSection={warehouseSection} initialWorkshopTab={requestedWorkshopTab} initialEmployeeId={requestedEmployeeId} onClose={returnToParent} onOpenShop={openEquipmentCatalog} onOpenCulture={openWarehouseCulture}
             onReturnToVillage={closeWorldActivity}
             onOpenPostHarvest={(kind, flowerId, equipmentCode, capacityForDryingLot) => openView("workshop", { warehouseSection: kind, flowerId, equipmentCode, capacityForDryingLot, catalog: equipmentCode ? true : undefined })}

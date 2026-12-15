@@ -1,5 +1,6 @@
 "use client";
 
+import { getKqInvoiceOutlook } from "@/lib/kq-invoice-outlook";
 import { invoiceAvailability } from "@/lib/kanab-quest-invoice-confirmation";
 import { useState } from "react";
 import { CalendarClock, Check, FlaskConical, Package, ReceiptText, RefreshCw, Snowflake, Zap } from "lucide-react";
@@ -16,6 +17,12 @@ import { KqDeskStamp } from "./KqEstranOfficeArt";
 import styles from "./KqTreasuryInvoices.module.css";
 
 const date = (value: string) => new Date(value).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const invoiceStatus = (overdue: boolean, remaining: number, amount: number) => remaining < amount
+  ? overdue ? "Échue · paiement partiel" : "Partiellement réglée"
+  : overdue ? "Échue" : "À régler";
+const invoiceOriginalAmount = (remaining: number, amount: number) => remaining < amount
+  ? `Déjà réglé : ${money(amount - remaining)} sur ${money(amount)}`
+  : `Facture initiale : ${money(amount)}`;
 type Ask = (title: string, description: string, body: Record<string, unknown>, cost?: number) => void;
 export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, busy, onAsk, onRetry, onPayEnergy }: {
   data: KqCommerceSnapshot; energy: KqEnergySnapshot | null; energyError: string; now?: number; busy: boolean;
@@ -26,6 +33,10 @@ export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, bu
   if (!business) return null;
   const now = liveNow ?? Date.parse(business.serverNow);
   const { lab, vat, shop, domiciliation, suppliers } = business;
+  const cutoverAt = data.gameClockCutoverAt ? Date.parse(data.gameClockCutoverAt) : NaN;
+  const outlook = suppliers && Number.isFinite(now)
+    ? getKqInvoiceOutlook(now, Number.isFinite(cutoverAt) ? cutoverAt : undefined, lab, suppliers)
+    : null;
   const site = data.online?.site ?? shop;
   const siteMonthlyCents = data.online ? getKqOnlineSiteTier(data.online.site.tier).monthlyCents : KQ_SHOP_MONTHLY_CENTS;
   const siteStatus = !site.createdAt ? "Site non créé" : !site.active ? "Site suspendu" : siteMonthlyCents === 0 ? "Boutique de base · sans abonnement" : site.paidUntil ? `${site.renew ? "Renouvellement" : "Fin d’accès"} le ${date(site.paidUntil)}` : "Aucune période payée";
@@ -50,7 +61,7 @@ export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, bu
     <KqChapterHeading title="Factures & échéances" compact actions={<button type="button" className={styles.secondary} disabled={busy} onClick={onRetry} aria-label="Actualiser les factures"><RefreshCw size={16} aria-hidden="true" /><span>Actualiser</span></button>} />
     <section className={styles.inbox} aria-label="Factures à régler">
       <dl className={styles.summary} aria-label="Situation avant règlement">
-        <div data-priority><dt><KqDeskStamp kind="payroll" size={26} />Total à régler</dt><dd><strong>{canPayAll ? money(due) : "À actualiser"}</strong><span>Factures émises, toutes catégories</span></dd></div>
+        <div data-priority><dt><KqDeskStamp kind="payroll" size={26} />Total à régler</dt><dd><strong>{canPayAll ? money(due) : "À actualiser"}</strong><span>Factures d’exploitation · hors paie et prêt</span></dd></div>
         <div><dt>Trésorerie disponible</dt><dd><strong>{money(data.cashCents)}</strong><span>{!canPayAll ? "Solde après règlement à confirmer" : due > data.cashCents ? `Il manque ${money(due - data.cashCents)} pour tout régler` : `${money(data.cashCents - due)} après règlement`}</span></dd></div>
         <div data-warning={overdue !== null && overdue > 0 || undefined}><dt>Fournisseurs & labo échus</dt><dd><strong>{overdue !== null ? money(overdue) : "À actualiser"}</strong><span>Inclus dans le total à régler</span></dd></div>
       </dl>
@@ -62,7 +73,7 @@ export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, bu
             { action: "pay-all-invoices", expectedCents: due }, due)}>
           <Check size={18} aria-hidden="true" /> Régler toutes les factures · {canPayAll ? money(due) : "Total à actualiser"}
         </button>
-        <small id="pay-all-invoices-help" role="status" className={!canPayAll ? styles.incomplete : undefined}>{!canPayAll ? energyError || "Actualise les factures pour charger le total complet." : due <= 0 ? "Toutes tes factures sont réglées." : data.cashCents < due ? `Il manque ${money(due - data.cashCents)} pour tout régler. ${alternative}` : "Toutes les catégories, y compris les factures non échues."}</small>
+        <small id="pay-all-invoices-help" role="status" className={!canPayAll ? styles.incomplete : undefined}>{!canPayAll ? energyError || "Actualise les factures pour charger le total complet." : due <= 0 ? "Aucune facture d’exploitation à payer. Vérifie la paie dans « Équipe »." : data.cashCents < due ? `Il manque ${money(due - data.cashCents)} pour tout régler. ${alternative}` : "Toutes les catégories, y compris les factures non échues."}</small>
       </div>
       {canPayAll ? <details className={styles.breakdown} data-invoice-coverage>
         <summary>Répartition et couverture des factures</summary>
@@ -78,14 +89,24 @@ export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, bu
         </div>
       </details> : null}
     </section>
+    {outlook ? <section className={styles.register} aria-label="Échéances sur 7 jours du jeu" data-invoice-outlook>
+      <header className={styles.heading}><h2>Dans les 7 prochains jours du jeu</h2></header>
+      <dl className={styles.summary}>
+        <div><dt>Factures datées à venir</dt><dd><strong>{money(outlook.nextCents)}</strong><span>Fournisseurs et laboratoire</span></dd></div>
+        <div><dt>Factures datées échues</dt><dd><strong>{money(outlook.overdueCents)}</strong><span>En plus des échéances à venir</span></dd></div>
+      </dl>
+      {outlook.next.length ? <details className={styles.breakdown}><summary>Voir les dates et les montants</summary><ul className={styles.invoices}>{outlook.next.map(row =>
+        <li key={row.kind + ":" + row.id}><span>{row.kind === "supplier" ? "Fournisseur" : "Laboratoire"}</span><time dateTime={row.dueAt}>{date(row.dueAt)}</time><strong>{money(row.remainingCents)}</strong></li>)}</ul></details> : <p>Aucune échéance datée dans ces catégories sur la période.</p>}
+      <p>Hors électricité, soins, paies et prêts. Aucune vente prévue n’est comptée ici.{outlook.undatedCents > 0 ? ` ${money(outlook.undatedCents)} de factures fournisseur ou laboratoire n’ont pas d’échéance disponible dans ce relevé.` : ""}</p>
+    </section> : null}
     <section className={styles.register} aria-label="Détail des factures">
       <header className={styles.heading}><h2>Registre des factures</h2></header>
       <div className={styles.filters} role="group" aria-label="Type de factures">{([{ id: "all", label: "Toutes" }, { id: "suppliers", label: "Fournisseurs" }, { id: "lab", label: "Laboratoire" }, { id: "energy", label: "Électricité & soins" }] as const).map(item => <button type="button" key={item.id} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}</div>
       {filter === "all" || filter === "suppliers" ? <section className={styles.folder} aria-label="Factures fournisseurs"><header><Package size={20} aria-hidden="true" /><h3>Fournisseurs · consommables</h3><strong>{suppliers ? money(suppliers.outstandingCents) : "À actualiser"}</strong></header>
         {supplierInvoices.length ? <ul className={styles.invoices}>{supplierInvoices.map(invoice => { const overdue = Date.parse(invoice.dueAt) <= now; return <li key={invoice.id} data-supplier-invoice={invoice.id}>
-          <div className={styles.invoiceTitle}><strong>Consommables de culture</strong><small>Culture {invoice.runId.slice(0, 8)} · facturée le <time dateTime={invoice.issuedAt}>{date(invoice.issuedAt)}</time></small><span className={styles.status} data-overdue={overdue}>{overdue ? "Échue" : invoice.remainingCents < invoice.amountCents ? "Partiellement réglée" : "À régler"}</span></div>
-          <div className={styles.invoiceDue}><small>Échéance</small><time dateTime={invoice.dueAt}>{date(invoice.dueAt)}</time><small>30 jours de jeu · 5 jours réels après le lancement</small></div>
-          <div className={styles.invoiceAmount}><small>Reste à payer</small><strong>{money(invoice.remainingCents)}</strong><small>Facture initiale : {money(invoice.amountCents)}</small></div>
+          <div className={styles.invoiceTitle}><strong>Consommables de culture</strong><small>Culture {invoice.runId.slice(0, 8)} · facturée le <time dateTime={invoice.issuedAt}>{date(invoice.issuedAt)}</time></small><span className={styles.status} data-overdue={overdue}>{invoiceStatus(overdue, invoice.remainingCents, invoice.amountCents)}</span></div>
+          <div className={styles.invoiceDue}><small>Échéance</small><time dateTime={invoice.dueAt}>{date(invoice.dueAt)}</time><small>Date de règlement enregistrée</small></div>
+          <div className={styles.invoiceAmount}><small>Reste à payer</small><strong>{money(invoice.remainingCents)}</strong><small>{invoiceOriginalAmount(invoice.remainingCents, invoice.amountCents)}</small></div>
           <div className={styles.invoiceAction}><button type="button" className={styles.primary} data-kq-finance-primary disabled={busy || data.cashCents < invoice.remainingCents} aria-label={`Régler les consommables de la culture ${invoice.runId.slice(0, 8)} de ${money(invoice.remainingCents)}`} onClick={() => onAsk("Régler le fournisseur", `Le solde de ${money(invoice.remainingCents)} des consommables de la culture ${invoice.runId.slice(0, 8)} sera débité de ta trésorerie. L’échéance de cette facture est le ${date(invoice.dueAt)}.`, { action: "pay-supplier", invoiceId: invoice.id }, invoice.remainingCents)}>Régler · {money(invoice.remainingCents)}</button>{data.cashCents < invoice.remainingCents ? <small>Il manque {money(invoice.remainingCents - data.cashCents)} pour ce règlement.</small> : null}</div>
         </li>; })}</ul> : <p className={styles.clear}>{suppliers ? <><Check size={17} aria-hidden="true" /> Aucune facture fournisseur à régler.</> : "Factures fournisseur indisponibles. Actualise pour les consulter."}</p>}
         {suppliers && suppliers.outstandingCents > supplierInvoices.reduce((sum, invoice) => sum + invoice.remainingCents, 0) ? <p>Seules les dernières factures sont détaillées ici. Le solde inclut aussi les plus anciennes.</p> : null}
@@ -94,9 +115,9 @@ export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, bu
       </section> : null}
       {filter === "all" || filter === "lab" ? <section className={styles.folder} aria-label="Factures laboratoire"><header><FlaskConical size={20} aria-hidden="true" /><h3>Laboratoire</h3><strong>{money(lab.outstandingCents)}</strong></header>
         {invoices.length ? <ul className={styles.invoices}>{invoices.map(invoice => { const overdue = Date.parse(invoice.dueAt) <= now; return <li key={invoice.id}>
-          <div className={styles.invoiceTitle}><strong>Analyse de lot</strong><small>Culture {invoice.runId.slice(0, 8)} · facturée le <time dateTime={invoice.issuedAt}>{date(invoice.issuedAt)}</time></small><span className={styles.status} data-overdue={overdue}>{overdue ? "Échue" : invoice.remainingCents < invoice.amountCents ? "Partiellement réglée" : "À régler"}</span></div>
+          <div className={styles.invoiceTitle}><strong>Analyse de lot</strong><small>Culture {invoice.runId.slice(0, 8)} · facturée le <time dateTime={invoice.issuedAt}>{date(invoice.issuedAt)}</time></small><span className={styles.status} data-overdue={overdue}>{invoiceStatus(overdue, invoice.remainingCents, invoice.amountCents)}</span></div>
           <div className={styles.invoiceDue}><small>Échéance</small><time dateTime={invoice.dueAt}>{date(invoice.dueAt)}</time><small>5 jours réels après la récolte</small></div>
-          <div className={styles.invoiceAmount}><small>Reste à payer</small><strong>{money(invoice.remainingCents)}</strong><small>Facture initiale : {money(invoice.amountCents)}</small></div>
+          <div className={styles.invoiceAmount}><small>Reste à payer</small><strong>{money(invoice.remainingCents)}</strong><small>{invoiceOriginalAmount(invoice.remainingCents, invoice.amountCents)}</small></div>
           <div className={styles.invoiceAction}><button type="button" className={styles.primary} data-kq-finance-primary disabled={busy || data.cashCents < invoice.remainingCents} aria-label={`Régler l’analyse du ${date(invoice.issuedAt)} de ${money(invoice.remainingCents)}`} onClick={() => onAsk("Régler l’analyse", `Règlement du solde de l’analyse facturée le ${date(invoice.issuedAt)}. Cette facture ne sera pas prélevée une seconde fois.`, { action: "pay-lab", invoiceId: invoice.id }, invoice.remainingCents)}>Régler · {money(invoice.remainingCents)}</button>{data.cashCents < invoice.remainingCents ? <small>Il manque {money(invoice.remainingCents - data.cashCents)}.</small> : null}</div>
         </li>; })}</ul> : <p className={styles.clear}><Check size={17} aria-hidden="true" /> Aucune analyse à régler.</p>}
         {lab.overdueCents > 0 ? <p className={styles.warning}>{money(lab.overdueCents)} d’analyses échues : tes prochaines ventes les remboursent en priorité.</p> : null}

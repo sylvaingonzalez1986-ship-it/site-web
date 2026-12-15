@@ -480,3 +480,18 @@
   }
   .layout[data-choice] .stepHeading [data-kq-chapter] h2 + div { margin:0; }
 }
+
+/* Keep the field, its feedback and the next step above an overlaying keyboard. */
+.dialog[data-profile-step="look"][data-nickname-keyboard][open] {
+  position: fixed;
+  inset: calc(var(--nickname-visible-top) + max(4px, env(safe-area-inset-top))) 0 auto;
+  margin: 0 auto;
+  height: calc(var(--nickname-visible-height) - max(4px, env(safe-area-inset-top)) - max(4px, env(safe-area-inset-bottom)));
+  max-height: calc(var(--nickname-visible-height) - max(4px, env(safe-area-inset-top)) - max(4px, env(safe-area-inset-bottom)));
+}
+.dialog[data-nickname-keyboard] .layout[data-workshop="true"] {
+  grid-template: "heading" auto "controls" minmax(0, 1fr) / minmax(0, 1fr);
+}
+.dialog[data-nickname-keyboard] .layout[data-workshop="true"] :is(.workshopPreview, .wardrobe) { display: none; }
+.dialog[data-nickname-keyboard] .layout[data-workshop="true"] .controls { scroll-padding-block: 4px; }
+.dialog[data-nickname-keyboard] .nickname input { font-size: 16px; }

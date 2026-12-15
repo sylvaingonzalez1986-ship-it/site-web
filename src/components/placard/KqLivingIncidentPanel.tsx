@@ -66,7 +66,9 @@ export type KqObservationActions = (context: {
   blocked: boolean;
 }) => ReactNode;
 
-export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, renderTreatment, renderObservationActions, labelSector, labelZone }: {
+export type KqCareObservationSelection = { id?: string; onChange: (id: string) => void };
+
+export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, renderTreatment, renderObservationActions, labelSector, labelZone, observationSelection }: {
   view: KqIncidentView;
   canAct: boolean;
   busy: boolean;
@@ -76,6 +78,7 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
   renderObservationActions?: KqObservationActions;
   labelSector: (sector: NonNullable<Observation["sector"]>) => string;
   labelZone: string;
+  observationSelection?: KqCareObservationSelection;
 }) {
   const titleId = useId();
   const lock = useRef(false);
@@ -83,8 +86,14 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
   const [message, setMessage] = useState("");
   const [isolate, setIsolate] = useState<Observation | null>(null);
   const [dismissedRecap, setDismissedRecap] = useState("");
-  const [hypothesisTarget, setHypothesisTarget] = useState("");
-  const [hypothesis, setHypothesis] = useState<{ incidentId: string; title: string } | null>(null);
+  const [localSelection, setLocalSelection] = useState<string>();
+  const [hypotheses, setHypotheses] = useState<Partial<Record<string, string>>>({});
+  const selectedId = observationSelection ? observationSelection.id : localSelection;
+  const selectObservation = (id: string) => {
+    if (pending || busy) return;
+    if (observationSelection) observationSelection.onChange(id);
+    else setLocalSelection(id);
+  };
   const act = async (id: string, action: "inspect" | "isolate") => {
     if (lock.current || busy) return;
     lock.current = true;
@@ -106,17 +115,58 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
       setMessage(error instanceof Error ? error.message : "Actualise le suivi.");
     } finally { lock.current = false; setPending(false); }
   };
-  const observations = [...view.observations].reverse().sort((a, b) => Number(a.stage === "controlled") - Number(b.stage === "controlled"));
+  const observations = view.observations;
+  // Keep the first default focus stable when new observations arrive.
   const active = observations.filter(entry => entry.stage !== "controlled");
-  const incidentForGuide = active.find(entry => entry.id === hypothesisTarget) ?? active[0];
+  const selected = selectedId ? active.find(entry => entry.id === selectedId) : active[0];
+  const selectionOutdated = !!selectedId && !selected && active.length > 0;
+  const resolved = observations.filter(entry => entry.stage === "controlled").reverse();
   const quickActions=Boolean(renderObservationActions||renderTreatment);
   const {last,review,controlled,losses}=incidentReadout(view);
   const showFollowup=quickActions && Boolean(last||review||losses);
-  const currentHypothesis = incidentForGuide?.id === hypothesis?.incidentId ? hypothesis : null;
+  const currentHypothesis = selected ? hypotheses[selected.id] : undefined;
   const recapKey = view.catchup ? `${view.day}:${view.catchup.days}` : "";
   const quote = isolate && active.find(entry => entry.id === isolate.id && entry.isolationUntil === undefined);
   const location = (entry: Observation) => entry.sector ? labelSector(entry.sector) : labelZone;
   const due = (day: number) => day > view.day ? `Bilan prévu dans ${dayLabel(day - view.day)}.` : "Bilan à vérifier lors de l’actualisation.";
+
+  function renderObservation(entry: Observation) {
+    const Trend = trendIcons[entry.trend];
+    return <article key={entry.id} data-incident-observation data-stage={entry.stage} data-incident-inspected={entry.observedDay !== undefined || undefined}>
+      <div className={styles.incidentTrend}>
+        <Trend size={17} aria-hidden="true" />
+        <h4 id={`${titleId}-observation-${entry.id}`} tabIndex={-1}>{trend[entry.trend]}</h4>
+      </div>
+      <p><strong>{stage[entry.stage]}</strong> · {location(entry)} · {entry.appearedDay >= view.day ? "observé aujourd’hui" : `observé il y a ${dayLabel(view.day - entry.appearedDay)}`}</p>
+      {stageSteps[entry.stage] > 0 ? <span className={styles.incidentStageTrack} aria-hidden="true">
+        {[1, 2, 3, 4].map(step => <i key={step} data-filled={step <= stageSteps[entry.stage] || undefined} />)}
+      </span> : null}
+      {quickActions ? <details className={styles.basicCareDetails} data-incident-signs>
+        <summary data-sylvain-target={entry.stage !== "controlled" && entry.symptoms.length ? "care-signs" : undefined}>Voir les signes observés</summary>
+        <ul>{entry.symptoms.map(text => <li key={text}>{text}</li>)}</ul>
+      </details> : <ul>{entry.symptoms.map(text => <li key={text}>{text}</li>)}</ul>}
+      {canAct && entry.id === selected?.id && renderObservationActions?.({ observation: entry,
+        openIsolation: () => { if (!pending && !busy && entry.stage !== "controlled" && entry.isolationUntil === undefined) setIsolate(entry); },
+        blocked: pending || busy })}
+
+      <div className={styles.incidentLimits}>
+        {entry.permanent.yieldLoss || entry.permanent.qualityLoss || entry.permanent.cbdLoss || entry.permanent.terpeneLoss
+          ? <span><TriangleAlert size={15} aria-hidden="true" />Une partie du potentiel est définitivement perdue.</span> : null}
+        {entry.recoverableStress > 0 ? <span><ShieldCheck size={15} aria-hidden="true" />{entry.stage === "controlled" ? "Stress résiduel, encore réversible." : "Stress en cours, encore réversible."}</span> : null}
+        {entry.awaitingEffect ? <span data-incident-pending><Clock3 size={15} aria-hidden="true" />Soin appliqué. {entry.effectDueDay === undefined ? "Effet à vérifier." : due(entry.effectDueDay)}</span> : null}
+        {entry.isolationUntil !== undefined ? <span><ShieldCheck size={15} aria-hidden="true" />Zone isolée temporairement.</span> : null}
+      </div>
+      {canAct && entry.stage !== "controlled" ? <div className={styles.actions}>
+        {entry.observedDay === undefined ? <button className={styles.basicCare} data-incident-inspect disabled={pending || busy} type="button" onClick={() => void act(entry.id, "inspect")}>Examiner de plus près</button> : null}
+        {!renderObservationActions && entry.isolationUntil === undefined ? <button className={styles.basicCare} disabled={pending || busy} type="button" onClick={() => setIsolate(entry)}>Isoler temporairement</button> : null}
+      </div> : null}
+      {canAct && renderTreatment && entry.id === selected?.id && (entry.sector &&
+        active.some(other => other.id !== entry.id && other.sector?.zoneId === entry.sector?.zoneId
+          && other.sector?.x === entry.sector?.x && other.sector?.y === entry.sector?.y)
+          ? <p>Plusieurs foyers occupent cette case. Les produits ciblent la case, pas un foyer en particulier.</p> : null)}
+      {canAct && renderTreatment && entry.id === selected?.id && renderTreatment(entry, location(entry), pending || busy)}
+    </article>;
+  }
 
   return <section data-living-incidents tabIndex={-1} aria-labelledby={titleId} className={styles.livingIncidents} aria-busy={pending}>
     <div className={styles.incidentHeader}>
@@ -138,59 +188,38 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
       {losses&&<span>Pertes définitives : {losses}.</span>}
     </p>}
     {!quickActions && <KqIncidentOutcome view={view} />}
-    {observations.length === 0 ? <p>Aucun signe inhabituel observé.</p> : <div className={styles.problems}>
-      {observations.map(entry => {
-        const Trend = trendIcons[entry.trend];
-        return <article key={entry.id} data-incident-observation data-stage={entry.stage} data-incident-inspected={entry.observedDay !== undefined || undefined}>
-          <div className={styles.incidentTrend}>
-            <Trend size={17} aria-hidden="true" />
-            <h4 id={`${titleId}-observation-${entry.id}`} tabIndex={-1}>{trend[entry.trend]}</h4>
-          </div>
-          <p><strong>{stage[entry.stage]}</strong> · {location(entry)} · {entry.appearedDay >= view.day ? "observé aujourd’hui" : `observé il y a ${dayLabel(view.day - entry.appearedDay)}`}</p>
-          {stageSteps[entry.stage] > 0 ? <span className={styles.incidentStageTrack} aria-hidden="true">
-            {[1, 2, 3, 4].map(step => <i key={step} data-filled={step <= stageSteps[entry.stage] || undefined} />)}
-          </span> : null}
-          {quickActions ? <details className={styles.basicCareDetails} data-incident-signs>
-            <summary data-sylvain-target={entry.stage !== "controlled" && entry.symptoms.length ? "care-signs" : undefined}>Voir les signes observés</summary>
-            <ul>{entry.symptoms.map(text => <li key={text}>{text}</li>)}</ul>
-          </details> : <ul>{entry.symptoms.map(text => <li key={text}>{text}</li>)}</ul>}
-          {canAct && renderObservationActions?.({ observation: entry,
-            openIsolation: () => { if (!pending && !busy && entry.stage !== "controlled" && entry.isolationUntil === undefined) setIsolate(entry); },
-            blocked: pending || busy })}
-          {canAct && renderTreatment && entry.id===incidentForGuide?.id && <div id={titleId + "-treatment"}>{renderTreatment(entry,location(entry),pending||busy)}</div>}
-
-          <div className={styles.incidentLimits}>
-            {entry.permanent.yieldLoss || entry.permanent.qualityLoss || entry.permanent.cbdLoss || entry.permanent.terpeneLoss
-              ? <span><TriangleAlert size={15} aria-hidden="true" />Une partie du potentiel est définitivement perdue.</span> : null}
-            {entry.recoverableStress > 0 ? <span><ShieldCheck size={15} aria-hidden="true" />{entry.stage === "controlled" ? "Stress résiduel, encore réversible." : "Stress en cours, encore réversible."}</span> : null}
-            {entry.awaitingEffect ? <span data-incident-pending><Clock3 size={15} aria-hidden="true" />Soin appliqué. {entry.effectDueDay === undefined ? "Effet à vérifier." : due(entry.effectDueDay)}</span> : null}
-            {entry.isolationUntil !== undefined ? <span><ShieldCheck size={15} aria-hidden="true" />Zone isolée temporairement.</span> : null}
-          </div>
-          {canAct && entry.stage !== "controlled" ? <div className={styles.actions}>
-            {entry.observedDay === undefined ? <button className={styles.basicCare} data-incident-inspect disabled={pending || busy} type="button" onClick={() => { setHypothesisTarget(entry.id); void act(entry.id, "inspect"); }}>Examiner de plus près</button> : null}
-            {!renderObservationActions && entry.isolationUntil === undefined ? <button className={styles.basicCare} disabled={pending || busy} type="button" onClick={() => setIsolate(entry)}>Isoler temporairement</button> : null}
-          </div> : null}
-        </article>;
-      })}
+    {(selected || selectionOutdated) && <div className={styles.incidentSearch} data-incident-focus>
+      {active.length > 1 || selectionOutdated ? <label>
+        <span>Foyer suivi</span>
+        <select className={styles.guideSearch} value={selected?.id ?? ""} disabled={pending || busy}
+          onChange={event => selectObservation(event.target.value)}>
+          {selectionOutdated && <option value="" disabled>Choisir un foyer</option>}
+          {active.map((entry, index) => <option key={entry.id} value={entry.id}>Foyer {index + 1} · {location(entry)}</option>)}
+        </select>
+      </label> : selected ? <p><strong>Foyer suivi :</strong> {location(selected)}</p> : null}
+      {selectionOutdated && <p role="status">Le foyer précédent n’est plus actif. Choisis un foyer avant d’agir.</p>}
     </div>}
+    {!observations.length ? <p>Aucun signe inhabituel observé.</p> : selected
+      ? <div className={styles.problems}>{renderObservation(selected)}</div>
+      : <div className={styles.problems}>{resolved.map(renderObservation)}</div>}
+    {selected && resolved.length > 0 && <details className={styles.basicCareDetails}>
+      <summary>Foyers maîtrisés ({resolved.length})</summary>
+      <div className={styles.problems}>{resolved.map(renderObservation)}</div>
+    </details>}
     {quickActions && <details className={styles.basicCareDetails}>
       <summary>Bilan du bac</summary><KqIncidentOutcome view={view} />
     </details>}
     <p role="status">{message}</p>
-    {active.length > 0 && canAct ? <>
-      {active.length > 1 ? <label className={styles.incidentSearch}>Observation à comparer
-        <select className={styles.guideSearch} value={incidentForGuide.id} onChange={event => setHypothesisTarget(event.target.value)}>
-          {active.map((entry, index) => <option key={entry.id} value={entry.id}>Observation {index + 1} · {location(entry)}</option>)}
-        </select>
-      </label> : null}
-      <KqCareFieldGuide onSelectHypothesis={title => {
-        setHypothesis({ incidentId: incidentForGuide.id, title });
-        if (renderTreatment) requestAnimationFrame(() => document.getElementById(titleId + "-treatment")?.querySelector<HTMLElement>("[data-incident-treatment-title]")?.focus());
+    {selected && canAct ? <>
+      <KqCareFieldGuide returnLabel="Retour à l’enquête" onSelectHypothesis={title => {
+        setHypotheses(current => ({ ...current, [selected.id]: title }));
       }} />
-      {currentHypothesis ? <p className={styles.incidentHypothesis}><span><strong>Ma piste :</strong> {currentHypothesis.title} <small>· {location(incidentForGuide)}</small></span><button className={styles.basicCare} type="button" onClick={() => setHypothesis(null)}>Effacer la piste</button></p> : null}
+      {currentHypothesis ? <p className={styles.incidentHypothesis}><span><strong>Ma piste :</strong> {currentHypothesis} <small>· {location(selected)}</small></span><button className={styles.basicCare} type="button" onClick={() => {
+        setHypotheses(current => ({ ...current, [selected.id]: undefined }));
+      }}>Effacer la piste</button></p> : null}
       {!renderTreatment && onProducts && <button className={styles.qualityLink} data-incident-open-reserve type="button" onClick={() => onProducts({
-        id: incidentForGuide.id, target: location(incidentForGuide), sign: incidentForGuide.symptoms[0],
-        hypothesis: currentHypothesis?.title, focusId: `${titleId}-observation-${incidentForGuide.id}`,
+        id: selected.id, target: location(selected), sign: selected.symptoms[0],
+        hypothesis: currentHypothesis, focusId: `${titleId}-observation-${selected.id}`,
       })} disabled={pending || busy}>Choisir un soin dans ma réserve</button>}
     </> : null}
     {view.recent.length ? <details className={styles.basicCareDetails}>

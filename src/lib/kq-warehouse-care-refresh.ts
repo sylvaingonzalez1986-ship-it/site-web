@@ -17,7 +17,7 @@ export function getKqCareRefreshInterval(state: KqWarehouseCareSnapshot) {
   }
 
   for (const mission of state.missions) {
-    if (mission.status === "queued") { observe(mission.startsAt); observe(mission.worksAt); observe(mission.endsAt, true); }
+    if (mission.status === "queued") { observe(mission.plannedAt ?? null); observe(mission.startsAt); observe(mission.worksAt); observe(mission.endsAt, true); }
     else if (mission.status === "travel") { observe(mission.worksAt, true); observe(mission.endsAt, true); }
     else if (mission.status === "working") observe(mission.endsAt, true);
   }

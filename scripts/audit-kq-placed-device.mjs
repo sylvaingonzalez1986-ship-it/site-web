@@ -2,24 +2,27 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
+const effectsLink=process.argv.includes("--effects-link");
 const out=resolve("output/kq-zone-equipment-effects");
 await mkdir(out,{recursive:true});
 let source=(await readFile("scripts/audit-placard-warehouse-v4.mjs","utf8")).split("if(process.argv.includes('--preview'))")[0];
-source=source.replace("?? 3248",process.argv.includes("--fiche")?"?? 3412":"?? 3411");
+source=source.replace("?? 3248",effectsLink?"?? 3413":process.argv.includes("--fiche")?"?? 3412":"?? 3411");
 source=source.replace("import {KqWarehouse}", 'import "/src/components/placard/kq-estran.css"; import retro from "/src/components/contest/ArenaRetro.module.css"; import {KqWarehouse}');
 source=source.replace(".render(<Fixture/>);", '.render(<main className={retro.surface} data-kq-skin="estran"><Fixture/></main>);');
 source=source.replace("export default function Link","export const useLinkStatus=()=>({pending:false}); export default function Link");
 source=source.replace("createKqWarehouseStarter,getKqWarehouseQuote}", "createKqWarehouseStarter,getKqWarehouseQuote,validateKqWarehouseState}");
 source=source.replace("    window.__requests=[];",`
     const bed={...window.__snapshot.state.zones[0],x:3,y:2,width:2,height:2,active:true,optionCodes:["SIM-SUBSTRATE-01"]};
-    const far={...bed,id:"far",x:8,y:8,width:1,height:1};
+    const far={...bed,id:"far",x:8,y:8,width:1,height:1,optionCodes:query.has("effects-link")?["SIM-SUBSTRATE-01","SIM-CLIMATE-01"]:bed.optionCodes};
     const roomEquipment=[
       {id:"climate",code:"SIM-CLIMATE-UNIT-01",x:1,y:2,assetId:"local-ac"},
+      ...(query.has("effects-link")?[{id:"backup",code:"SIM-CLIMATE-UNIT-01",x:2,y:2,assetId:"local-backup"}]:[]),
       {id:"control",code:"SIM-CONTROL-UNIT-03",x:3,y:1,assetId:"local-control"},
     ];
     window.__snapshot.state={...window.__snapshot.state,zones:[bed,far],roomEquipment,airPlacements:[{id:"fixture-fan",code:"SIM-AIR-01",x:5,y:1}],
-      optionInventory:[{code:"SIM-LOGISTICS-02",quantity:1}], handlingPlacements:[{code:"SIM-LOGISTICS-02",x:2,y:5}],stationPlacements:[{id:"fixture-sas",code:"SIM-HYGIENE-03",x:5,y:9}]};
+      optionInventory:[{code:"SIM-LOGISTICS-02",quantity:1},...(query.has("effects-link")?[{code:"SIM-CLIMATE-01",quantity:1},{code:"SIM-WATER-03",quantity:1}]:[])], handlingPlacements:[{code:"SIM-LOGISTICS-02",x:2,y:5}],stationPlacements:[{id:"fixture-sas",code:"SIM-HYGIENE-03",x:5,y:9},...(query.has("effects-link")?[{id:"fixture-central",code:"SIM-WATER-03",x:2,y:6,zoneIds:[]}]:[])]};
     if(validateKqWarehouseState(window.__snapshot.state).length) throw new Error(validateKqWarehouseState(window.__snapshot.state).join(" / "));
+    if(query.has("effects-link"))window.__quoteFixtureIssue=(()=>{try{getKqWarehouseQuote(window.__snapshot.state,window.__snapshot.state);return null;}catch(e){return String(e);}})();
     // A move starts with a plan that was already purchased and prepared.
     if(query.has("move")) window.__snapshot.state=getKqWarehouseQuote(window.__snapshot.state,window.__snapshot.state).nextState;
     window.__snapshot.activeRun=true;
@@ -36,6 +39,14 @@ source=source.replace("    window.__requests=[];",`
         jute:{priceCents:950,collectMinutes:null,days:30,slow:10,matter:0,food:0}
       },mulchWorkMinutes:30,
     }};
+
+    const care={serverNow:"2026-12-10T12:00:00Z",needs:[],programs:[],missions:[],network:{
+      cashCents:1500000,lineUnitsOwned:3,lineUnitsAvailable:0,linePriceCents:100,spareInjectors:0,nutritionDosesAvailable:0,
+      nutritionStock:{"WAREHOUSE-NUTRITION-BASE":0,"WAREHOUSE-NUTRITION-SUPPLEMENT":0},
+      nutritionReserved:{"WAREHOUSE-NUTRITION-BASE":0,"WAREHOUSE-NUTRITION-SUPPLEMENT":0},
+      stations:[{stationId:"fixture-central",capacityLitres:60,remainingLitres:40,recipe:"water",productCode:null,inputDoses:0,injectorInstalled:false,preparationWorkHours:0,status:"ready",x:2,y:6,nextAt:null}],
+      zones:[{zoneId:bed.id,stationId:"fixture-central",route:[],lineUnits:3,requiredLineUnits:3,status:"connected",nextAt:null,programEnabled:false,programKind:"water",reason:null,lastNutritionAt:null,lastNutritionProduct:null}],
+      cycles:[],history:[]}};
     window.__roomReads=[];
     const adapter={read:async assetId=>{
       window.__roomReads.push(assetId);
@@ -45,7 +56,7 @@ source=source.replace("    window.__requests=[];",`
     },repair:async()=>{throw new Error("Essai en lecture seule");}};
     window.__requests=[];`);
 source=source.replace("embedded={!query.has('modal')}",'workspaceNavigation roomEquipmentTrial roomLife={adapter} renderZoneCulture={()=> <section data-fixture-crop><strong>ACDC</strong><p>Santé de la culture</p></section>} embedded={!query.has("modal")}');
-source=source.replace("window.__apiCalls.push({url:String(url),method:init.method??'GET'});","window.__apiCalls.push({url:String(url),method:init.method??'GET'}); if(init.method && init.method!=='GET' && !(query.has('move') && init.method==='PATCH' && String(url)==='/api/arena/placard/warehouse'))return Response.json({error:'Essai en lecture seule'},{status:403}); if(String(url).includes('/warehouse/medium'))return Response.json(medium,{headers:{'X-Kq-Medium-Account':'warehouse-observation-test'}});");
+source=source.replace("window.__apiCalls.push({url:String(url),method:init.method??'GET'});","window.__apiCalls.push({url:String(url),method:init.method??'GET'}); if(init.method && init.method!=='GET' && !(query.has('move') && init.method==='PATCH' && String(url)==='/api/arena/placard/warehouse'))return Response.json({error:'Essai en lecture seule'},{status:403}); if(query.has('effects-link') && String(url).endsWith('/warehouse/care-orders'))return Response.json(care); if(String(url).includes('/warehouse/medium'))return Response.json(medium,{headers:{'X-Kq-Medium-Account':'warehouse-observation-test'}});");
 const fixture=resolve("scripts/.kq-placed-device-fixture-"+process.pid+".mjs");
 let server,browser;
 try {
@@ -53,11 +64,11 @@ try {
   await writeFile(fixture,source+"\nexport {server,origin,puppeteer,Launcher};\n");
   const runtime=await import(fixture);server=runtime.server;
   browser=await runtime.puppeteer.launch({executablePath:process.env.CHROME_PATH||runtime.Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
-  for(const [width,height] of [[390,844],[844,390],[320,640],[667,375]]){
+  for(const [width,height] of effectsLink?[[320,640],[390,844],[667,375],[844,390],[1280,900]]:[[390,844],[844,390],[320,640],[667,375]]){
     const page=await browser.newPage();
     page.on("pageerror",err=>console.log("PAGEERROR",err.stack));
     await page.setViewport({width,height,hasTouch:width<1000,isMobile:width<1000});
-    const tap=async(sel)=>{const entry=await page.waitForSelector(sel,{visible:true,timeout:20000}); if(width<1000) await entry.tap(); else await entry.click();};
+    const tap=async(sel)=>{const entry=await page.waitForSelector(sel,{visible:true,timeout:20000}); await entry.evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"})); if(width<1000) await entry.tap(); else if(effectsLink) { await entry.focus(); await page.keyboard.press("Enter"); } else await entry.click();};
     const open=async(id)=>{
       const list=await page.waitForSelector("[data-plan-access-list]",{visible:true,timeout:30000});
       if(!await list.evaluate(e=>e.open))await tap("[data-plan-access-list] > summary");
@@ -67,6 +78,70 @@ try {
       assert.equal(await page.$(menu+" [data-zone-equipment-effects]"),null,"Le tableau ne doit pas recouvrir l’onglet initial.");
       return menu;
     };
+    if(effectsLink){
+      const mode=width===667?"&unknown":width===844?"&broken":"";
+      await page.goto(runtime.origin+"/?compact&effects-link"+mode,{waitUntil:"domcontentloaded"});
+      const menu=await open("starter");
+      await tap(menu+' [data-zone-section="effects"]');
+      const detail=menu+' [data-zone-effect-detail]';
+      for(const id of ["climate","backup","fixture-fan","lamp","fixture-central"]){
+        const tile=menu+' [data-zone-effect-device="'+id+'"]';
+        await tap(tile);
+        const inspect=menu+' [data-zone-effect-inspect="'+id+'"]';
+        if(id==="climate" || id==="backup") {
+          const label=await page.$eval(tile,e=>e.getAttribute("aria-label"));
+          assert.match(label,id==="climate"?/Climat 1.*Meaco/:/Climat 2.*Meaco/);
+          const expected=id==="climate"?(mode==="&broken"?/En panne.*Aucun effet actuel/s:mode==="&unknown"?/État non confirmé/:/3\/4 m²/):(mode==="&broken"?/4\/4 m²/:/1\/4 m²/);
+          await page.waitForFunction((sel,pattern,flags)=>new RegExp(pattern,flags).test(document.querySelector(sel)?.textContent??""),{timeout:8000},detail,expected.source,expected.flags);
+        }
+        await tap(inspect);
+        const sheet=id==="fixture-central"?'dialog[data-plan-care="fixture-central"][open]'
+          :'dialog[data-warehouse-device-sheet="'+(id==="lamp"?"starter":id)+'"][open]';
+        try { await page.waitForSelector(sheet,{visible:true,timeout:6500}); }
+        catch(error){console.error(id,await page.evaluate(sel=>{
+          const el=document.querySelector(sel),r=el?.getBoundingClientRect();
+          return {dialogs:[...document.querySelectorAll("dialog[open]")].map(d=>[d.dataset.warehouseDeviceSheet,d.dataset.planCare,d.innerText.slice(0,200)]),
+            working:document.querySelector("[data-app-dialog-body]")?.scrollTop,hit:r&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,200),
+            planQuoteIssue:window.__quoteFixtureIssue, history:history.state, coverage:[...document.querySelectorAll("[data-coverage-details]")].map(e=>e.getAttribute("data-coverage-details")),
+            active:document.activeElement?.outerHTML.slice(0,200), errors:[...document.querySelectorAll('[role=alert]')].map(e=>e.innerText)};
+        },inspect));throw error;}
+        if(id==="climate"||id==="backup"){
+          assert(await page.$(sheet+' [data-device-grid="'+id+'"]'));
+          assert.equal(await page.$$eval(sheet+' [data-device-served-cell]',cells=>cells.length),
+            id==="climate"?(mode==="&broken"?0:3):(mode==="&broken"?4:1));
+        }
+        if(id==="fixture-central") assert.match(await page.$eval(sheet,e=>e.textContent),/Centrale d’irrigation/);
+        if(id==="fixture-fan"||id==="lamp")assert.match(await page.$eval(sheet,e=>e.textContent),/Puissance nominale/i);
+        if(id==="climate"&&width===1280)await page.keyboard.press("Escape");
+        else await tap(sheet+' button[aria-label="Retour aux effets"]');
+        await page.waitForSelector(sheet,{hidden:true,timeout:9000});
+        assert.equal(await page.$eval(tile,e=>e.getAttribute("aria-pressed")),"true");
+        await page.waitForFunction(sel=>document.activeElement?.matches(sel),{timeout:5000},inspect);
+      }
+      assert.equal(await page.$$eval("dialog[open]",els=>els.length),1);
+      await tap(menu+' button[aria-label="Fermer"]');
+      await page.waitForSelector(menu,{hidden:true});
+      const legacy=await open("far");
+      await tap(legacy+' [data-zone-section="effects"]');
+      await tap(legacy+' [data-zone-effect-device="module:SIM-CLIMATE-01"]');
+      assert.match(await page.$eval(legacy+' [data-zone-effect-detail]',e=>e.textContent),/sans emplacement distinct/);
+      assert.equal(await page.$(legacy+' [data-zone-effect-inspect]'),null);
+      assert.equal(await page.evaluate(()=>window.__apiCalls.some(c=>c.method!=="GET")),false);
+      if(width===844){
+        await tap(legacy+' button[aria-label="Fermer"]');
+        await page.waitForSelector(legacy,{hidden:true});
+        await open("starter"); await tap(menu+' [data-zone-section="effects"]');
+        await tap(menu+' [data-zone-effect-device="backup"]');
+        await tap(menu+' [data-zone-effect-inspect="backup"]');
+        await tap('dialog[data-warehouse-device-sheet="backup"][open] [data-device-move="backup"]');
+        await page.waitForSelector('[data-fixture-placement]',{visible:true,timeout:9000});
+        assert.equal(await page.$('dialog[open]'),null);
+        assert.equal(await page.evaluate(()=>window.__apiCalls.some(c=>c.method!=="GET")),false);
+      }
+      console.log("Effets → fiche → même appareil",width,height,mode||"normal","OK");
+      await page.close();
+      continue;
+    }
     for (const test of ["normal","broken",...(width===390?["low","unknown"]:[])]) {
       const broken=test==="broken";
       await page.goto(runtime.origin+"/?compact&"+test,{waitUntil:"domcontentloaded"});

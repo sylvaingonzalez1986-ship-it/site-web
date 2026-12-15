@@ -122,7 +122,11 @@ export function useWarehousePreparations(onPaid?: (cashCents: number) => void, e
   useEffect(() => {
     if (!enabled || !state || uncertain || busy) return;
     const serverNow = state.serverNow ? Date.parse(state.serverNow) : Date.now();
-    const dates = [...state.programs.map(p => p.expiresAt), ...Object.values(state.cleaning).flatMap(step => [step.expiresAt, step.pending?.endsAt])];
+    const dates = [
+      ...state.programs.map(p => p.expiresAt),
+      ...Object.values(state.cleaning).flatMap(step => [step.expiresAt, step.pending?.endsAt]),
+      ...state.items.flatMap(item => item.kind === "consumable" ? [item.deliveryAt] : []),
+    ];
     const times = dates.flatMap(date => date ? [Date.parse(date)] : []);
     if (state.cleaning.vacuum.expiresAt) times.push(Date.parse(state.cleaning.vacuum.expiresAt) - KQ_GAME_DAY_MS / 24);
     const next = Math.min(...times.filter(time => time > serverNow));

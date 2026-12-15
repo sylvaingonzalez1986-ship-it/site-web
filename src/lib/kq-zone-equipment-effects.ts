@@ -10,9 +10,10 @@ import type { KqWarehouseIrrigationNetwork } from "./kanab-quest-warehouse-care"
 
 export type KqZoneEquipmentStatus = "verified" | "plan" | "unknown" | "broken" | "off";
 export type KqZoneCoverageMap = { width:number; height:number; cells:{x:number;y:number}[] };
+export type KqZoneEquipmentPlanTarget = "room" | "air" | "lighting" | "station";
 export type KqZoneEquipmentEffect = { id: string; name: string; role: string;
   family: "climate" | "control" | "air" | "light" | "water"; status: KqZoneEquipmentStatus; map?: KqZoneCoverageMap;
-  area?: number; zoneArea?: number; yieldPercent?: number; qualityPoints?: number };
+  planTarget?: KqZoneEquipmentPlanTarget; area?: number; zoneArea?: number; yieldPercent?: number; qualityPoints?: number };
 type Options = { condition?: KqWarehouseCondition | null; network?: KqWarehouseIrrigationNetwork;
   metered?: boolean; reports?: Readonly<Record<string, { operational: boolean }>>; powerOutage?: boolean };
 
@@ -45,7 +46,7 @@ export function getKqZoneEquipmentEffects(state: KqWarehouseState, zoneId: strin
     const area = cells.length;
     if (!area) continue;
     effects.push({ id:item.id, name:offer.name, role:offer.family === "climate" ? "Climat" : "Pilotage",
-      family:offer.family, status:deviceStatus, area, zoneArea, map:localMap(cells),
+      family:offer.family, planTarget:"room", status:deviceStatus, area, zoneArea, map:localMap(cells),
       yieldPercent:offer.yieldBonusPercent * area / zoneArea, qualityPoints:offer.qualityBonus * area / zoneArea });
   }
   for (const code of zone.optionCodes ?? []) {
@@ -61,7 +62,7 @@ export function getKqZoneEquipmentEffects(state: KqWarehouseState, zoneId: strin
     const quantity = getKqWarehouseLightingCount(zone.width,zone.height,zone.lightingCode);
     const stopped = slots.filter(id => id && reports[id]?.operational === false).length;
     const checked = slots.length === quantity && slots.every(id => id && reports[id]?.operational === true);
-    effects.push({ id:"lamp", family:"light", name:quantity > 1 ? `${quantity} × ${lamp.name}` : lamp.name,
+    effects.push({ id:"lamp", family:"light", planTarget:"lighting", name:quantity > 1 ? `${quantity} × ${lamp.name}` : lamp.name,
       role:stopped > 0 && stopped < quantity ? `Éclairage · ${stopped} en panne` : "Éclairage de la culture",
       status:!zone.active || powerOutage ? "off" : stopped > 0 && stopped === quantity ? "broken" : checked ? "verified" : "plan",
       qualityPoints:stopped ? undefined : getKqWarehouseDeviceQualityBonus(lamp.code) });
@@ -78,7 +79,7 @@ export function getKqZoneEquipmentEffects(state: KqWarehouseState, zoneId: strin
       const area = cells.length;
       if (!area) continue;
       if (metered && fan.assetId) readAssets.add(fan.assetId);
-      effects.push({ id:fan.id, name:model.name, role:"Ventilation", family:"air", status:deviceStatus, area, zoneArea, map:localMap(cells),
+      effects.push({ id:fan.id, name:model.name, role:"Ventilation", family:"air", planTarget:"air", status:deviceStatus, area, zoneArea, map:localMap(cells),
         yieldPercent:(1 - KQ_WAREHOUSE_SIMULATION.unventilatedYieldFactor) * 100 * area / zoneArea,
         qualityPoints:getKqWarehouseDeviceQualityBonus(fan.code) * area / zoneArea });
     }
@@ -95,6 +96,7 @@ export function getKqZoneEquipmentEffects(state: KqWarehouseState, zoneId: strin
     const role = busy ? station.status === "cleaning" ? "En nettoyage : pas d’arrosage" : "Réservoir vide : pas d’arrosage"
       : link.programEnabled ? "Arrosage programmé" : "Raccordée, aucun programme actif";
     effects.push({id:station.stationId,name:KQ_WAREHOUSE_STATIONS["SIM-WATER-03"].name,role,family:"water",
+      planTarget:state.stationPlacements?.some(item=>item.id===station.stationId&&item.code==="SIM-WATER-03")?"station":undefined,
       status:station.status === "broken" ? "broken" : off ? "off" : "plan"});
   }
   const order = {climate:0,control:1,air:2,light:3,water:4};

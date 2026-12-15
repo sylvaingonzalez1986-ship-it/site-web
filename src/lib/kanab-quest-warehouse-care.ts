@@ -1,6 +1,7 @@
 export const KQ_WAREHOUSE_CARE_ACCOUNT_HEADER = "X-Kq-Warehouse-Care-Account";
 export const KQ_WAREHOUSE_CARE_SETPOINT = { min: 55, max: 90, initial: 75 } as const;
 export const KQ_WAREHOUSE_MANUAL_DOSE_LIMIT = 3;
+export const KQ_MANUAL_WATER_PLAN = { maxVisits: 7, maxIntervalDays: 3, minutesPerVisit: 30 } as const;
 
 export type KqWarehouseCareKind = "water" | "nutrition";
 export type KqWarehouseNutritionCode = "WAREHOUSE-NUTRITION-BASE" | "WAREHOUSE-NUTRITION-SUPPLEMENT";
@@ -25,6 +26,7 @@ export type KqWarehouseCareMission = {
   runId: string;
   kind: KqWarehouseCareKind;
   actorId?: string;
+  plannedAt?: string | null;
   status: KqWarehouseCareMissionStatus;
   reason: string | null;
   startsAt: string | null;
@@ -122,6 +124,8 @@ export type KqWarehouseCareSnapshot = {
 };
 
 export type KqWarehouseCareCommand =
+  | { action: "schedule-water"; zoneId: string; actorId: string; intervalDays: number; count: number; requestKey: string; replacesOrderId?: string }
+  | { action: "cancel-water-plan"; zoneId: string; orderId: string; requestKey: string }
   | { action: "quote"; kind: KqWarehouseCareKind; zoneIds: readonly string[]; productCode?: KqWarehouseNutritionCode; actorId?: string; inputDoses?: number; stationId?: string }
   | { action: "enqueue"; kind: KqWarehouseCareKind; zoneIds: readonly string[]; productCode?: KqWarehouseNutritionCode; actorId?: string; inputDoses?: number; stationId?: string; expectedQuoteKey: string; requestKey: string }
   | { action: "cancel"; missionId: string; requestKey: string }

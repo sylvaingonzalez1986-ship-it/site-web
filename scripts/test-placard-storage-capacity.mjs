@@ -1,10 +1,13 @@
 // Local PostgreSQL integration only: no environment files, credentials or network.
 import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { checkoutBridge } from './audit-placard-checkout-bridge.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { createServer } from 'vite';
+export async function auditStorageCapacity({checkout}={}){
 const db=new PGlite();
 const vite=await createServer({configFile:false,envDir:false,resolve:{alias:{'@':path.resolve('src')}},server:{middlewareMode:true,watch:null}});
 const scalar=async(query,values=[])=>Object.values((await db.query(query,values)).rows[0])[0];
@@ -263,19 +266,25 @@ try {
  await command(preserve,'buy',{containerCode:'GROVE-1OZ',quantity:1});
  equal('unrelated purchase never moves premium mass to glass',(await storage(preserve)).lots.find(l=>l.flowerId===preserveFlower).state.capacity.allocations,protectedBefore);
  // Finish first lot preparation, sell it in pieces, and release whole containers.
- async function prepareRaw(user,flower){
+ async function previewRaw(user,flower){
   const lot=(await storage(user)).lots.find(l=>l.flowerId===flower),grams=lot.state.capacity.totalUnits/10;
   const quotes=quoteKqMarketRoutes({juryScore:9,harvestGrams:grams,equipmentCodes:[]}).map(o=>({...o,storageRevision:lot.revision,storageChangeAt:engine.projectKqStorageLot(lot.state,Date.now()).nextChangeAt}));
   await scalar("SELECT rpc_kq_prepare_market_lot($1,$2,$3,9,'signature',ARRAY[]::TEXT[],$4::jsonb)",[user,flower,grams,JSON.stringify(quotes)]);
+  return {flowerId:flower,harvestGrams:grams,varietyName:lot.varietyName,juryScore:9,options:quotes,storage:engine.projectKqStorageLot(lot.state,Date.now(),9)};
+ }
+ async function prepareRaw(user,flower){
+  await previewRaw(user,flower);
   return commerce(user,'prepare',{flowerId:flower,route:'raw',expectedCostCents:0});
  }
  const prepared=await prepareRaw(owner,first);
- async function quoteAndSell(user,stockId,units){
+ async function quoteAndSell(user,stockId,units,{key,payoutOffset=0}={}){
   const current=await scalar('SELECT rpc_kq_commerce_state($1)',[user]),stock=current.stocks.find(s=>s.id===stockId);
   stock.storage=engine.projectKqStorageLot(stock.storageState,Date.now(),stock.juryScore);
   const offer=quoteKqCommerce(current,stock,'wholesale','advised',units,Date.now()),id=randomUUID();
   await db.query('INSERT INTO kq_commerce_quotes(id,user_id,stock_id,account_revision,campaign_id,campaign_revision,stock_units,reputation,offer,expires_at,storage_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11)',[id,user,stockId,current.revision,current.campaign?.id,current.campaign?.revision,stock.remainingUnits,current.reputation,JSON.stringify(offer),stock.storage.nextChangeAt,stock.storageRevision]);
-  return commerce(user,'sell',{quoteId:id,expectedPayoutCents:offer.payoutCents});
+  const payload={quoteId:id,expectedPayoutCents:offer.payoutCents+payoutOffset};
+  const result=await commerce(user,'sell',payload,key);
+  return {...result,quotePayload:payload};
  }
  await quoteAndSell(owner,prepared.stockId,700);
  const partial=(await storage(owner)).lots.find(l=>l.flowerId===first);
@@ -327,6 +336,88 @@ try {
  for(const role of ['anon','authenticated']) equal('warehouse RPC denies '+role,await scalar("SELECT has_function_privilege($1,'rpc_kq_warehouse_storage_state(uuid)','EXECUTE')",[role]),false);
  equal('warehouse RPC service grant',await scalar("SELECT has_function_privilege('service_role','rpc_kq_warehouse_storage_state(uuid)','EXECUTE')"),true);
  for(const signature of ['kq_storage_prepare_state(uuid)','kq_storage_snapshot(uuid,boolean)']) equal(signature+' private',await scalar("SELECT has_function_privilege('service_role',$1,'EXECUTE')",[signature]),false);
+ // One manual harvest from its completed-run envelope through a sale.
+ // Start at the harvest insert (not at gameplay or dice); old registries have no floor plan.
+ await db.exec("CREATE TABLE kq_warehouse_layouts(user_id UUID PRIMARY KEY,state JSONB NOT NULL)");
+ const onlineFixture=await sql('20261011150000_kq_online_commerce.sql');
+ await db.exec(onlineFixture.slice(onlineFixture.indexOf('CREATE TABLE public.kq_online_listings'),onlineFixture.indexOf('CREATE TABLE public.kq_online_sales')));
+ await db.exec(serviceZones.slice(serviceZones.indexOf("CREATE FUNCTION public.kq_warehouse_installed_containers"),serviceZones.indexOf("CREATE FUNCTION public.kq_warehouse_free_service_slots")));
+ const curingGate=await sql("20261029000300_kq_curing_before_jury.sql");
+ await db.exec(curingGate.slice(curingGate.indexOf("DO $$"),curingGate.indexOf("CREATE FUNCTION public.rpc_kq_jury_readiness")));
+ await db.exec("ALTER TABLE kq_commerce_accounts ADD COLUMN business_started_at TIMESTAMPTZ");
+ await db.exec("ALTER TABLE kq_equipment_wallets ADD COLUMN created_at TIMESTAMPTZ NOT NULL DEFAULT now()");
+ await db.exec(await sql('20261120000100_kq_village_calendar_origin.sql'));
+ await db.exec(await sql("20261208001600_kq_drying_transfer.sql"));
+ const chainOwner=await player(), chainRun="2baba000-0000-4000-8000-000000000001", chainFlower="2baba000-0000-4000-8000-000000000002";
+ const massUnits=1200, initialWallet=(await warehouse(chainOwner)).cashCents;
+ const dryReadyAt=new Date(Date.now()+3600_000).toISOString();
+ const chainRunState={harvestGrams:massUnits/10,care:{terpenes:90,cannabinoidExpression:90,cannabinoidConversion:5,cannabinoidOxidation:0},
+  cultureCycle:{dryingClimate:{version:2},dryingReadyAt:dryReadyAt}};
+ await db.query("INSERT INTO kq_runs(id,user_id,state,status,completed_at) VALUES($1,$2,$3,'completed',now())",[chainRun,chainOwner,JSON.stringify(chainRunState)]);
+ await db.query("INSERT INTO kq_flowers(id,owner_id,run_id,status) VALUES($1,$2,$3,'available')",[chainFlower,chainOwner,chainRun]);
+ const transfer=user=>scalar('SELECT rpc_kq_transfer_dried_lot($1,$2)',[user,chainFlower]);
+ const drying=await warehouse(chainOwner);
+ equal('the harvest appears only in the drying queue with the same id and mass',drying.dryingTransfers,[{flowerId:chainFlower,varietyName:'Test',units:massUnits,readyAt:dryReadyAt}]);
+ equal('a drying lot is not ready stock',drying.lots,[]);
+ await reject('the dryer refuses an early transfer',()=>transfer(chainOwner),'drying_transfer_not_ready');
+ await reject('another owner cannot transfer the harvest',()=>transfer(outsider),'drying_transfer_unavailable');
+ equal('the wallet is untouched while drying',(await warehouse(chainOwner)).cashCents,initialWallet);
+ // Advance the readiness date in the isolated fixture; do not model drying kinetics here.
+ await db.query("UPDATE kq_runs SET state=jsonb_set(state,'{cultureCycle,dryingReadyAt}',to_jsonb(now()-interval '1 second')) WHERE id=$1",[chainRun]);
+ await reject('the dryer refuses a 120 g transfer into 100 g of jars',()=>transfer(chainOwner),'drying_transfer_no_space');
+ equal('a failed transfer keeps the lot in the dryer',(await warehouse(chainOwner)).dryingTransfers[0].flowerId,chainFlower);
+ equal('a failed transfer creates no storage lot',(await warehouse(chainOwner)).lots,[]);
+ equal('a capacity refusal never debits the wallet',(await warehouse(chainOwner)).cashCents,initialWallet);
+ await command(chainOwner,'buy',{containerCode:'GLASS-1L',quantity:1});
+ const walletAfterJars=(await warehouse(chainOwner)).cashCents;
+ equal('fixture charges the catalog price exactly once',walletAfterJars,initialWallet-500);
+ const receipt=await transfer(chainOwner);
+ equal('transfer retains the flower id',receipt.flowerId,chainFlower);
+ equal('transfer retains saleable mass in tenths of a gram',receipt.units,massUnits);
+ equal('transfer replay returns the original receipt',await transfer(chainOwner),receipt);
+ const stored=await warehouse(chainOwner), storeLot=stored.lots[0], storeProjection=engine.projectKqStorageLot(storeLot.state,Date.parse(stored.serverNow));
+ equal('the queue is emptied only after a successful transfer',stored.dryingTransfers,[]);
+ equal('storage retains one lot under the same flower id',stored.lots.map(lot=>lot.flowerId),[chainFlower]);
+ equal('storage retains all 120 grams',storeLot.state.capacity.totalUnits,massUnits);
+ equal('storage starts curing, not ready to sell',storeProjection.stage,'curing');
+ equal('transfer itself is free',stored.cashCents,walletAfterJars);
+ await reject('jury before curing does not submit',()=>scalar('SELECT rpc_kq_prepare_flower_jury($1,$2)',[chainOwner,chainFlower]),'kq_curing_required');
+ // Advance only the fixture clock fields; jury input is real, the verdict is a seeded 9/10.
+ await db.query("UPDATE kq_storage_lots SET state=state||jsonb_build_object('harvestedAt',now()-interval '6 hours 2 seconds','curingStartedAt',now()-interval '6 hours 1 second','lastSettledAt',now()-interval '6 hours 1 second','readyAt',now()-interval '1 second') WHERE flower_id=$1",[chainFlower]);
+ const jury=await scalar('SELECT rpc_kq_prepare_flower_jury($1,$2)',[chainOwner,chainFlower]);
+ equal('confirmed jury material is stable on repeat',await scalar('SELECT rpc_kq_prepare_flower_jury($1,$2)',[chainOwner,chainFlower]),jury);
+ await db.query("UPDATE kq_flowers SET status='burned',burned_at=now() WHERE id=$1",[chainFlower]);
+ await db.query("INSERT INTO kq_bot_battles VALUES($1,$2::jsonb,now())",[chainFlower,JSON.stringify([{playerScore:90,opponentScore:80}])]);
+ if(checkout) await checkoutBridge({db,scalar,sql,storage,commerce,previewRaw,engine,quoteKqCommerce,user:chainOwner,flower:chainFlower,run:checkout});
+ const chainStock=await prepareRaw(chainOwner,chainFlower);
+ equal('commerce points to the original lot',chainStock.flowerId,chainFlower);
+ const stockBefore=(await scalar('SELECT rpc_kq_commerce_state($1)',[chainOwner])).stocks.find(lot=>lot.id===chainStock.stockId);
+ equal('the commerce stock still contains 120 g',stockBefore.remainingUnits,massUnits);
+ equal('the commerce jury grade follows the seeded lot',stockBefore.juryScore,9);
+ await reject('an unconfirmed price is refused',()=>quoteAndSell(chainOwner,chainStock.stockId,400,{payoutOffset:1}),'commerce_offer_changed');
+ equal('the rejected sale does not credit cash',(await storage(chainOwner)).cashCents,walletAfterJars);
+ const sellOnceKey=randomUUID(), sale=await quoteAndSell(chainOwner,chainStock.stockId,400,{key:sellOnceKey});
+ equal('sale receipt retains the original lot and exact quantity',[sale.flowerId,sale.units],[chainFlower,400]);
+ const afterPartial=await storage(chainOwner);
+ equal('the net receipt reconciles the wallet',afterPartial.cashCents,walletAfterJars+sale.netPayoutCents);
+ equal('80 g are left after selling 40 g',afterPartial.lots[0].state.capacity.totalUnits,800);
+ const duplicate=await commerce(chainOwner,'sell',sale.quotePayload,sellOnceKey);
+ equal('sale replay retains the same receipt',[duplicate.flowerId,duplicate.units,duplicate.netPayoutCents],[sale.flowerId,sale.units,sale.netPayoutCents]);
+ equal('duplicate sale cannot credit cash twice',(await storage(chainOwner)).cashCents,afterPartial.cashCents);
+ const lastSale=await quoteAndSell(chainOwner,chainStock.stockId,800);
+ const finalChain=await storage(chainOwner);
+ equal('no mass or jars are reserved after the final sale',finalChain.capacity.reservedUnits,0);
+ equal('selling the remainder reconciles cash',finalChain.cashCents,afterPartial.cashCents+lastSale.netPayoutCents);
+ equal('lot is sold rather than replaced in history',finalChain.lots.map(lot=>[lot.flowerId,lot.marketStatus]),[[chainFlower,'sold']]);
+ const persistedSales=(await db.query("SELECT flower_id,harvest_grams::integer AS grams,jury_score::numeric::text AS grade,sales_channel FROM kq_market_sale_receipts WHERE flower_id=$1 ORDER BY harvest_grams",[chainFlower])).rows;
+ equal('only two persisted sales, same lot, mass conserved and original grade kept',
+  persistedSales.map(row=>[row.flower_id,row.grams,Number(row.grade),row.sales_channel]),
+  [[chainFlower,40,9,'wholesale'],[chainFlower,80,9,'wholesale']]);
+ console.log(JSON.stringify({chainFlower,runId:chainRun,massUnits,dryingReadyAt:dryReadyAt,receipt,conditionScoreAtStorage:storeProjection.conditionScore,
+  beforeJury:jury.battleStats,gradeAtCommerce:stockBefore.juryScore,initialWallet,walletAfterJars,netFirstSale:sale.netPayoutCents,walletAfterPartial:afterPartial.cashCents,
+  balanceMassUnitsAfterPartial:800,netLastSale:lastSale.netPayoutCents,finalWallet:finalChain.cashCents,persistedSales}));
  console.log(`Warehouse payload fixture (100 archived, 1 active): ${historicBytes} -> ${activeBytes} bytes.`);
  console.log(`Storage capacity SQL passed: ${checks} assertions.`);
 } finally {await vite.close();await db.close();}
+}
+if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) await auditStorageCapacity();

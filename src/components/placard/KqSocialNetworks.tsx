@@ -3,6 +3,7 @@ import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, BatteryCharging, BookOpen, Brain, Check, Clock3, Handshake, Instagram, RefreshCw, ShieldAlert, Sparkles, Users } from "lucide-react";
 import { AppDialog } from "@/components/ui/AppDialog";
+import { KQ_SOCIAL_ACCOUNT_CHANGED, KQ_SOCIAL_OWNER_HEADER } from "@/lib/kq-social-account";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqSocialChoicePreview, getKqSocialFame, getKqSponsorOffers, getKqSponsorPostPreview, isKqSocialSnapshot, KQ_SOCIAL_SCENARIOS, KQ_SOCIAL_SPONSOR_REGISTRY, KQ_SOCIAL_TAG_LABELS, type KqSocialChoice, type KqSocialChoicePreview, type KqSocialCommand, type KqSocialHistoryEntry, type KqSocialPlatform, type KqSocialSnapshot, type KqSocialSponsorOffer, type KqSocialTag } from "@/lib/kanab-quest-social";
@@ -23,7 +24,7 @@ import { KqDeskStamp, KqHarbourPrint } from "./KqEstranOfficeArt";
 import styles from "./KqSocialNetworks.module.css";
 
 type DraftInFlight = { key: string; raw: string; text: string };
-type Pending = { draft?: DraftInFlight; command: KqSocialCommand; title: string; description: string; facts: string[]; risk: string; attempted: boolean };
+type Pending = { owner: string | null; draft?: DraftInFlight; command: KqSocialCommand; title: string; description: string; facts: string[]; risk: string; attempted: boolean };
 const number = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${number(Math.abs(n))}`;
 const networkName = (p: KqSocialPlatform) => p === "instagram" ? "Instagram" : "X";
@@ -74,6 +75,8 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   const filPostTime = useKqPlayerActionTime("social", "fil-publish");
   const sponsorTime = useKqPlayerActionTime("social", "sponsor-post");
   const player = useKqSocialPlayer();
+  const owner = useRef<string | null>(null);
+  const [accountIssue, setAccountIssue] = useState<"changed" | "unverified" | null>(null);
   const [snapshot, setSnapshot] = useState<KqSocialSnapshot | null>(null);
   const socialRef = useRef<HTMLElement>(null);
   useKqSocialKeyboard(socialRef, !!snapshot);
@@ -106,30 +109,50 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
     }
     setSnapshot(current => current && current.revision > data.revision ? current : data);
   }, [api.isTutorial]);
+  const verifyOwner = useCallback((response: Response) => {
+    if (api.isTutorial) return;
+    const received = response.headers.get(KQ_SOCIAL_OWNER_HEADER)?.toLowerCase();
+    if (!received) {
+      setAccountIssue("unverified");
+      throw new Error("Compte non confirmé. Actualise le fil sans fermer ton brouillon.");
+    }
+    if (owner.current && owner.current !== received) {
+      setAccountIssue("changed");
+      throw new Error("Le compte a changé. Reconnecte-toi au compte de ce fil.");
+    }
+    owner.current = received;
+    setAccountIssue(null);
+  }, [api.isTutorial]);
   const load = useCallback(async () => {
     if (inFlight.current) return;
     const sequence = ++requestNumber.current; setRefreshing(true);
     try {
-      const response = await api.request("/api/arena/placard/social", { cache: "no-store" });
+      const response = await api.request("/api/arena/placard/social", { cache: "no-store", ...(owner.current ? { headers: { [KQ_SOCIAL_OWNER_HEADER]: owner.current } } : {}) });
       const data: unknown = await response.json();
-      if (!response.ok) throw new Error(data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : "Ton fil ne répond pas. Réessaie.");
+      if (!response.ok) {
+        if (mounted.current && sequence === requestNumber.current && data && typeof data === "object" && "code" in data && data.code === KQ_SOCIAL_ACCOUNT_CHANGED) setAccountIssue("changed");
+        throw new Error(data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : "Ton fil ne répond pas. Réessaie.");
+      }
       if (!isKqSocialSnapshot(data)) throw new Error(data && typeof data === "object" && "version" in data && data.version === 1 ? "La nouvelle aventure attend la mise à jour du jeu. Tes abonnés sont conservés. Réessaie dans un moment." : "Les données de tes réseaux sont incomplètes. Réessaie.");
-      if (mounted.current && sequence === requestNumber.current) { acceptSnapshot(data); setLoadError(""); }
+      if (mounted.current && sequence === requestNumber.current) { verifyOwner(response); acceptSnapshot(data); setLoadError(""); }
     } catch (error) { if (mounted.current && sequence === requestNumber.current) setLoadError(error instanceof Error ? error.message : "Impossible de charger tes réseaux."); }
     finally { if (mounted.current && sequence === requestNumber.current) { setLoading(false); setRefreshing(false); } }
-  }, [api, acceptSnapshot]);
+  }, [api, acceptSnapshot, verifyOwner]);
   async function retryFilReaction(postId: string): Promise<string> {
     if (inFlight.current) return "Une action est déjà en cours.";
+    if (!api.isTutorial && (!owner.current || accountIssue)) return "Actualise le fil avec le bon compte pour relancer.";
     inFlight.current = true;
     ++requestNumber.current;
     setMutating(true);
     try {
       const response = await api.request("/api/arena/placard/social", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", ...(owner.current ? { [KQ_SOCIAL_OWNER_HEADER]: owner.current } : {}) },
         body: JSON.stringify({ action: "retry-fil-reaction", postId }),
       });
       const data = await response.json();
+      if (mounted.current && data?.code === KQ_SOCIAL_ACCOUNT_CHANGED) setAccountIssue("changed");
       if (!response.ok || !isKqSocialSnapshot(data)) return "La discussion est indisponible. Ton post reste publié.";
+      if (mounted.current) verifyOwner(response);
       if (mounted.current) acceptSnapshot(data);
       if (data.filReactions?.some(reaction => reaction.entryId === postId)) return "";
       const result = "filRetryOutcome" in data ? data.filRetryOutcome : undefined;
@@ -184,20 +207,30 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   }
   async function execute(action: Pending) {
     if (inFlight.current || parentBusy) return;
+    if (!api.isTutorial && (!action.owner || action.owner !== owner.current || accountIssue)) return;
     inFlight.current = true; requestNumber.current++; setMutating(true); setRefreshing(false); setActionError(""); setNotice(""); setPending({ ...action, attempted: true });
     let receivedSnapshot = false;
     try {
-      const response = await api.request("/api/arena/placard/social", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action.command) });
+      const response = await api.request("/api/arena/placard/social", { method: "POST", headers: { "Content-Type": "application/json", ...(action.owner ? { [KQ_SOCIAL_OWNER_HEADER]: action.owner } : {}) }, body: JSON.stringify(action.command) });
       const data: unknown = await response.json();
       if (!response.ok) {
+        if (response.status === 409 && data !== null && typeof data === "object" && "code" in data && data.code === KQ_SOCIAL_ACCOUNT_CHANGED) {
+          if (mounted.current) { setAccountIssue("changed"); setConfirmationOpen(false); }
+          throw new Error("Le compte a changé. Ton brouillon et ton action restent sur ce fil.");
+        }
         if (mounted.current && response.status >= 400 && response.status < 500) { setPending(null); setConfirmationOpen(false); }
         throw new Error(data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : "Le résultat n’a pas pu être confirmé. Vérifie la même action.");
       }
       if (!isKqSocialSnapshot(data)) throw new Error("Le résultat n’a pas pu être confirmé. Vérifie la même action.");
+      if (mounted.current) verifyOwner(response);
+      const result = data.history.find(entry => entry.id === action.command.requestKey);
+      // A 2xx snapshot alone does not confirm this command. A request-bound
+      // receipt (or an explicit replay with a journal entry already evicted)
+      // is needed before closing the draft or announcing success.
+      if (!result && data.replayed !== true) throw new Error("Le résultat n’a pas pu être confirmé. Vérifie la même action.");
       receivedSnapshot = true;
       if (mounted.current) {
         acceptSnapshot(data); setLoadError(""); setPending(null); setConfirmationOpen(false);
-        const result = data.history.find(entry => entry.id === action.command.requestKey);
         const sentDraft = action.draft;
         if (sentDraft && result?.filIntegrated && result.action === "publish" && result.filText === sentDraft.text) {
           setFilDrafts(current => {
@@ -211,7 +244,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
           setComposerOpen(false);
           if (result.platform) setPlatform(result.platform);
         }
-        if (result) setSpotlightId(result.id); else setNotice("Ton action est enregistrée. Tes réseaux et ton journal sont à jour.");
+        if (result) setSpotlightId(result.id); else setNotice("Le serveur confirme que cette action était déjà enregistrée.");
       }
       api.notify("kq:commerce-updated"); api.notify("kq:social-updated"); if (action.command.action === "sponsor-claim") api.notify("kq:treasury-updated");
     } catch (error) { if (mounted.current) setActionError(error instanceof Error ? error.message : "Ton choix n’a pas pu être confirmé."); }
@@ -233,7 +266,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
 
   const feed = getKqSocialFeed(scenario, state.memory, player);
   const postWait = remaining(state.nextPostAt, publicationNow), recoverWait = remaining(snapshot.recoverReadyAt, now);
-  const disabled = parentBusy || mutating || refreshing || reading || !!pending;
+  const disabled = parentBusy || mutating || refreshing || reading || !!pending || !!accountIssue;
   const offers = getKqSponsorOffers(snapshot), availableOffers = offers.filter(o => o.status === "available").length;
   const availableProposals = offers.filter(offer => offer.status === "available");
   const lockedProposals = offers.filter(offer => offer.status === "locked");
@@ -285,7 +318,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
     if (disabled || inFlight.current) return;
     const sentText = command.action === "fil-publish" ? command.text : command.action === "choose" ? command.filText : undefined;
     const draft = sentText && sentText === caption ? { key: draftKey, raw: filDraft, text: sentText } : undefined;
-    const action: Pending = { command, title, description, facts, risk, attempted: false, draft };
+    const action: Pending = { owner: owner.current, command, title, description, facts, risk, attempted: false, draft };
     setActionError(""); setNotice("");
     if (confirm) { setPending(action); setConfirmationOpen(true); } else void execute(action);
   }
@@ -312,11 +345,14 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
     data-sylvain-seen={!api.isTutorial && !loadError && !refreshing ? "networks" : undefined} tabIndex={-1}>
     {api.isTutorial && <header className={styles.header}><div><h3>Dans le fil.</h3></div><span className={styles.fame}><Sparkles size={15} aria-hidden="true" />{fame.label}</span></header>}
     {(api.isTutorial || view === "report") && <div className={styles.overview}><div className={styles.audience}><div className={styles.metric}><strong>{number(snapshot.socialFollowers)}</strong><span>abonnés sur tes réseaux</span></div><small>+{number(snapshot.additionalVisitsPerDay)} visites potentielles / jour{snapshot.siteActive ? " vers ta boutique" : " · site suspendu"}</small></div><div className={styles.energy}><KqProgressMeter label="Énergie mentale" value={snapshot.energy} max={100} valueLabel={`${snapshot.energy} / 100`} tone={snapshot.energy < 25 ? "red" : "teal"} /><div className={styles.energyActions}><button type="button" className={styles.textButton} disabled={disabled || !!recoverWait || snapshot.energy >= 100} onClick={() => start({ ...baseCommand(), action: "recover" }, "Faire une pause")} data-social-recover><BatteryCharging size={15} aria-hidden="true" />{snapshot.energy >= 100 ? "Mental au maximum" : `Pause · +${Math.min(30, 100 - snapshot.energy)} pts`}</button><small>{recoverWait ? `Pause dans ${recoverWait}` : `+1 pt / 5 min ${timeKind}`}</small></div></div></div>}
-    {loadError ? <div className={styles.error} role="alert"><p>{loadError} Les dernières données confirmées restent affichées.</p><button type="button" className={styles.secondary} disabled={mutating || refreshing} onClick={() => void load()}>{refreshing ? "Actualisation…" : "Actualiser"}</button></div> : null}
+    {accountIssue ? <div className={styles.error} role="alert" data-social-account-notice><p>{accountIssue === "changed"
+      ? "Le compte a changé. Reconnecte-toi au compte de ce fil et actualise. Ton brouillon reste ici."
+      : "Le compte n’est pas confirmé. Actualise le fil pour reprendre ton brouillon."}</p><button type="button" className={styles.secondary} disabled={mutating || refreshing} onClick={() => void load()}>Actualiser le compte</button></div> : null}
+    {loadError && !accountIssue ? <div className={styles.error} role="alert"><p>{loadError} Les dernières données confirmées restent affichées.</p><button type="button" className={styles.secondary} disabled={mutating || refreshing} onClick={() => void load()}>{refreshing ? "Actualisation…" : "Actualiser"}</button></div> : null}
     {snapshot.culture?.source === "unknown" && view === "story" && showScenario ? <div className={styles.notice} role="status"><p>Le suivi de ta culture ne s’est pas chargé. Les sujets de métier restent disponibles ; les nouvelles de tes plantes reviendront après actualisation.</p><button type="button" className={styles.secondary} disabled={mutating || refreshing} onClick={() => void load()}>Actualiser la culture</button></div> : null}
     {notice ? <p className={styles.notice} role="status"><Check size={17} aria-hidden="true" />{notice}</p> : null}
     {actionError && !confirmationOpen ? <p className={styles.error} role="alert">{actionError}</p> : null}
-    {pending && !confirmationOpen ? <div className={styles.notice}><p>{mutating ? "Ton choix est en cours d’enregistrement." : "Le résultat reste à vérifier. Reprendre cette action ne la compte pas une seconde fois."}</p><button type="button" className={styles.secondary} disabled={mutating || parentBusy} onClick={() => void execute(pending)} data-social-retry>{mutating ? "Enregistrement…" : "Vérifier le résultat"}</button></div> : null}
+    {pending && !confirmationOpen ? <div className={styles.notice}><p>{mutating ? "Ton choix est en cours d’enregistrement." : "Le résultat reste à vérifier. Reprendre cette action ne la compte pas une seconde fois."}</p><button type="button" className={styles.secondary} disabled={mutating || parentBusy || !!accountIssue} onClick={() => void execute(pending)} data-social-retry>{mutating ? "Enregistrement…" : "Vérifier le résultat"}</button></div> : null}
     <div className={styles.modes} data-compact={!api.isTutorial || undefined} role="group" aria-label="Explorer les réseaux">
       <button type="button" aria-pressed={view === "story"} onClick={() => setView("story")} data-social-view="story"><KqDeskStamp kind="story" size={23} />{api.isTutorial ? "L’aventure" : "Fil"}</button>
       <button type="button" ref={sponsorsRef} aria-pressed={view === "sponsors"} onClick={() => setView("sponsors")} data-social-view="sponsors"><KqDeskStamp kind="sponsors" size={23} />Partenariats{availableOffers || active ? <span className={styles.modeCount}>{availableOffers + (active ? 1 : 0)}</span> : null}</button>
@@ -440,7 +476,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
       { art: "help-rest" as const, label: "Pression des haters", value: "−2 points / heure", detail: `Heure ${api.isTutorial ? "fictive" : "réelle"} ; indice sur 100, pas un nombre de personnes.` },
     ]} />{api.isTutorial ? <KqHelpNote>Avancer le temps fictif de l’essai ne débloque pas un autre post.</KqHelpNote> : null}{filEnabled ? <KqHelpNote>Le texte nécessaire à la réponse est traité par un service d’IA. N’y mets pas de données personnelles. Les échanges restent dans le journal de ta partie.</KqHelpNote> : null}<KqHelpNote>Réseaux et marques simulés. Aucun compte externe connecté, aucune publication sur les vrais réseaux.</KqHelpNote></KqHelpDashboard></details>
     </div>}
-    <AppDialog open={confirmationOpen && !!pending} onClose={closeConfirmation} title="Confirmer ta décision" className={styles.dialog} bodyClassName={styles.dialogBody} dialogProps={{ "data-social-confirm": true }} footer={<div className={styles.dialogActions}><button type="button" className={styles.secondary} onClick={closeConfirmation}>{pending?.attempted ? "Fermer" : "Revenir"}</button><button type="button" className={styles.primary} disabled={mutating || parentBusy} onClick={() => { if (pending) void execute(pending); }} data-social-confirm-action>{mutating ? "Enregistrement…" : pending?.attempted ? "Vérifier le résultat" : "Confirmer"}</button></div>}>
+    <AppDialog open={confirmationOpen && !!pending} onClose={closeConfirmation} title="Confirmer ta décision" className={styles.dialog} bodyClassName={styles.dialogBody} dialogProps={{ "data-social-confirm": true }} footer={<div className={styles.dialogActions}><button type="button" className={styles.secondary} onClick={closeConfirmation}>{pending?.attempted ? "Fermer" : "Revenir"}</button><button type="button" className={styles.primary} disabled={mutating || parentBusy || !!accountIssue} onClick={() => { if (pending) void execute(pending); }} data-social-confirm-action>{mutating ? "Enregistrement…" : pending?.attempted ? "Vérifier le résultat" : "Confirmer"}</button></div>}>
       {pending ? <><h4>{pending.title}</h4><p>{pending.description}</p>{pending.facts.length ? <ul>{pending.facts.map((f, i) => <li key={i}>{f}</li>)}</ul> : null}{pending.risk ? <p className={styles.confirmRisk}>{pending.risk}</p> : null}{pending.attempted && !mutating ? <p>Le résultat reste à vérifier. Réessayer vérifie la même action.</p> : null}{actionError ? <p className={styles.error} role="alert">{actionError}</p> : null}{mutating ? <p role="status">Tu peux fermer cette fenêtre ; l’enregistrement continue.</p> : null}</> : null}
     </AppDialog>
   </section>;

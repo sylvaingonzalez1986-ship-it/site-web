@@ -6,8 +6,9 @@ import styles from "./KqCultureCare.module.css";
 
 const sampleClues = ["Nervures vertes", "Stries argentées", "Taches blanches", "Feuilles qui tombent"];
 
-export function KqCareFieldGuide({ onSelectHypothesis, inline, externalQuery }: {
+export function KqCareFieldGuide({ onSelectHypothesis, inline, externalQuery, returnLabel = "Fermer le carnet" }: {
   onSelectHypothesis?: (title: string) => void; inline?: boolean; externalQuery?: string;
+  returnLabel?: string;
 } = {}) {
   const searchId = useId();
   const headingId = useId();
@@ -67,7 +68,7 @@ export function KqCareFieldGuide({ onSelectHypothesis, inline, externalQuery }: 
         }}>Retenir cette piste</button>}
       </div>
     </details>)}</div>}
-    {!inline && <button className={styles.qualityLink} data-care-field-guide-return type="button" onClick={() => closeGuide(true)}>Retour à la culture</button>}
+    {!inline && <button className={styles.qualityLink} data-care-field-guide-return type="button" onClick={() => closeGuide(Boolean(onSelectHypothesis))}>{returnLabel}</button>}
   </div>;
 
   if (inline) return <section className={styles.fieldGuide} aria-labelledby={headingId} data-care-field-guide>{content}</section>;

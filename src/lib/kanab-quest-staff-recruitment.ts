@@ -1,4 +1,5 @@
-import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
+import { getKqBusinessClock, KQ_GAME_DAY_MS } from "./kanab-quest-business";
+import { kqGameDeadlineMs } from "./kanab-quest-game-clock";
 import type { KqStaffCandidate, KqStaffRole, KqStaffSkills, KqStaffTrait, KqStaffRecruitment } from "./kanab-quest-staff-types";
 
 export const KQ_STAFF_RECRUITMENT_DAYS = 15;
@@ -29,13 +30,13 @@ function recruitmentRandom(seed: string) {
   };
 }
 
-export function getKqStaffRecruitment(startedAt: string, serverNow: string): { candidates: KqStaffCandidate[]; recruitment: KqStaffRecruitment } {
+export function getKqStaffRecruitment(startedAt: string, serverNow: string, cutoverMs?: number): { candidates: KqStaffCandidate[]; recruitment: KqStaffRecruitment } {
   const origin = Date.parse(startedAt), now = Date.parse(serverNow);
-  if (!Number.isFinite(origin) || !Number.isFinite(now)) throw new Error("Calendrier de recrutement indisponible.");
-  const cycle = Math.floor(Math.max(0, now - origin) / (KQ_STAFF_RECRUITMENT_DAYS * KQ_GAME_DAY_MS));
+  if (!Number.isFinite(origin) || !Number.isFinite(now) || cutoverMs !== undefined && !Number.isFinite(cutoverMs)) throw new Error("Calendrier de recrutement indisponible.");
+  const cycle = Math.floor((getKqBusinessClock(startedAt, now, cutoverMs).day - 1) / KQ_STAFF_RECRUITMENT_DAYS);
   const startDay = cycle * KQ_STAFF_RECRUITMENT_DAYS + 1;
   const nextDay = startDay + KQ_STAFF_RECRUITMENT_DAYS;
-  const recruitment = { cycle, startDay, nextDay, refreshAt: new Date(origin + (nextDay - 1) * KQ_GAME_DAY_MS).toISOString() };
+  const recruitment = { cycle, startDay, nextDay, refreshAt: new Date(kqGameDeadlineMs(origin, (nextDay - 1) * KQ_GAME_DAY_MS, cutoverMs)).toISOString() };
   // Keep launch offers compatible; already hired employees retain their full stored profile.
   if (cycle === 0) return { recruitment, candidates: structuredClone(KQ_STAFF_CANDIDATES) };
   const random = recruitmentRandom(`${origin}:${cycle}`);

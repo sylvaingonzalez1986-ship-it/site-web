@@ -200,3 +200,9 @@
   .page.embedded > .financeNav button svg { display:none; }
   .page.embedded > .tabPanel { flex:1 0 100%; min-width:0; }
 }
+.ledgerActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+.ledgerActions button { min-height: 44px; }
+@media (max-width: 650px) {
+  .ledgerActions { margin-left: 0; }
+  .ledgerActions button { flex: 1 1 130px; }
+}

@@ -33,6 +33,23 @@ describe("social adventure API", () => {
     expect(read.headers.get("Cache-Control")).toContain("private, no-store");
     expect(write.headers.get("Cache-Control")).toContain("private, no-store");
   });
+  it("binds the displayed social account to the session before a command or replay", async () => {
+    const ownerHeader = "X-Kq-Social-Owner";
+    expect((await GET(getRequest())).headers.get(ownerHeader)).toBe("owner");
+    vi.clearAllMocks();
+    session.mockResolvedValue({customerId: "second-owner", customer: {email: "second@example.test"}});
+    for (const body of [command, {action: "retry-fil-reaction", postId: id}]) {
+      const response = await POST(request(body, {[ownerHeader]: "owner"}));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({code: "social_account_changed"});
+    }
+    const refreshed = await GET(new Request(getRequest(), {headers: {[ownerHeader]: "owner"}}));
+    expect(refreshed.status).toBe(409);
+    expect(social).not.toHaveBeenCalled(); expect(rate).not.toHaveBeenCalled(); expect(generate).not.toHaveBeenCalled();
+    session.mockResolvedValue({customerId: "owner", customer: {email: "player@example.test"}});
+    expect((await POST(request(command, {[ownerHeader]: "owner"}))).status).toBe(200);
+    expect(social).toHaveBeenLastCalledWith("owner", command, false);
+  });
   it.each([{ userId: "victim" }, { followers: 5000 }, { expectedRevision: -1 }, { requestKey: "bad" }])("rejects invalid or forged command fields %j", async extra => {
     expect((await POST(request({ ...command, ...extra }))).status).toBe(400); expect(social).not.toHaveBeenCalled();
   });

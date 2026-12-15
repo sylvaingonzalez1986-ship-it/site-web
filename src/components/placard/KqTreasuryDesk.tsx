@@ -30,15 +30,17 @@ const shortDate = (value: string) => new Date(value).toLocaleDateString("fr-FR",
 const fullDate = (value: string) => new Date(value).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const signed = (cents: number) => `${cents > 0 ? "+" : cents < 0 ? "−" : ""}${money(Math.abs(cents))}`;
 
-function TreasuryClock({ startedAt, serverNow }: { startedAt: string; serverNow: string }) {
+function TreasuryClock({ startedAt, serverNow, cutoverAt }: { startedAt: string; serverNow: string; cutoverAt?: string }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const received = performance.now();
     const timer = window.setInterval(() => setElapsed(Math.max(0, performance.now() - received)), 15000);
     return () => window.clearInterval(timer);
   }, []);
-  const today = formatKqFarmDate(startedAt, Date.parse(serverNow) + elapsed);
-  return <span className={styles.clock}><CalendarClock size={19} aria-hidden="true" /><span><strong>{today}</strong><small>1 jour de jeu = 4 h réelles</small></span></span>;
+  const current = Date.parse(serverNow) + elapsed;
+  const cutover = cutoverAt ? Date.parse(cutoverAt) : undefined;
+  const today = formatKqFarmDate(startedAt, current, cutover);
+  return <span className={styles.clock}><CalendarClock size={19} aria-hidden="true" /><span><strong>{today}</strong><small>{cutover !== undefined ? current >= cutover ? "1 jour de jeu = 1 h 20 réelle" : "1 jour de jeu = 4 h réelles" : "Date du jeu"}</small></span></span>;
 }
 
 function CashChart({ data }: { data: KqTreasurySnapshot }) {
@@ -54,7 +56,11 @@ function CashChart({ data }: { data: KqTreasurySnapshot }) {
   const y = (cents: number) => bottom - cents / maximum * (height - pad * 2);
   const path = points.map((point, position) => `${position ? "L" : "M"}${x(position)},${y(point.cashClosingCents)}`).join(" ");
   const barWidth = Math.min(22, (width - 2 * pad) / Math.max(1, points.length) / 2.6);
-  const label = (position: number) => data.period.key === "all" ? `Période ${getKqBusinessClock(data.businessStartedAt, Date.parse(points[position].from)).month}` : `Jour ${getKqBusinessClock(data.businessStartedAt, Date.parse(points[position].from)).dayOfMonth}`;
+  const cutover = data.gameClockCutoverAt ? Date.parse(data.gameClockCutoverAt) : undefined;
+  const label = (position: number) => {
+    const clock = getKqBusinessClock(data.businessStartedAt, Date.parse(points[position].from), cutover);
+    return data.period.key === "all" ? `Période ${clock.month}` : `Jour ${clock.dayOfMonth}`;
+  };
   return <section className={styles.card} aria-label="Évolution de la trésorerie"><header className={styles.cardHeader}><div><h2>Évolution de la trésorerie</h2></div><div className={styles.toggle} aria-label="Données du graphique"><button type="button" aria-pressed={mode === "balance"} onClick={() => setMode("balance")}>Solde</button><button type="button" aria-pressed={mode === "flows"} onClick={() => setMode("flows")}>Entrées / sorties</button></div></header>
     <div className={styles.chartSummary} aria-live="polite"><span>{label(index)} · {shortDate(active.from)}</span><strong>{mode === "balance" ? money(active.cashClosingCents) : `${money(active.inflowsCents)} / ${money(active.outflowsCents)}`}</strong><small>{mode === "balance" ? `Solde au début : ${money(active.cashOpeningCents)}` : "Entrées / sorties de trésorerie"}</small></div>
     <div className={styles.plot}><div className={styles.axis} aria-hidden="true"><span>{money(maximum)}</span><span>{money(Math.round(maximum / 2))}</span><span>0 €</span></div><svg role="img" aria-label={`${mode === "balance" ? "Solde disponible" : "Encaissements et décaissements"}, de ${shortDate(points[0].from)} à ${shortDate(points.at(-1)!.to)}. Données détaillées dans le tableau ci-dessous.`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" onPointerMove={event => {
@@ -148,8 +154,9 @@ function ChartOfAccounts({ data }: { data: KqTreasurySnapshot }) {
   </section>;
 }
 
-export function KqTreasuryDesk({ onOpenShop, embedded = false }: {
+export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, embedded = false }: {
   onOpenShop: (equipmentCode?: string) => void;
+  onOpenPayroll?: () => void;
   embedded?: boolean;
 }) {
   const api = useKqTutorialApi();
@@ -196,13 +203,13 @@ export function KqTreasuryDesk({ onOpenShop, embedded = false }: {
     {tab !== "invoices" ? <label className={styles.dossierPicker} htmlFor="treasury-dossier"><span>Dossier comptable</span><select id="treasury-dossier" value={tab} onChange={event => selectTab(event.target.value as Tab)} aria-controls={`treasury-panel-${tab}`}>{TABS.filter(item => item.id !== "invoices").map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : null}
     <section id={`treasury-panel-${tab}`} aria-label={TABS.find(item => item.id === tab)?.label} className={styles.tabPanel}>
       {tab === "invoices" ? <KqTreasuryManagement key="invoices" onOpenShop={onOpenShop} section="invoices" /> : <>
-        <div className={styles.toolbar}><label>Période comptable<select id="treasury-period" value={period} onChange={event => { setPeriod(event.target.value as KqTreasuryPeriod); setOffset(0); }}>{(Object.keys(KQ_TREASURY_PERIODS) as KqTreasuryPeriod[]).map(value => <option key={value} value={value}>{KQ_TREASURY_PERIODS[value]}</option>)}</select></label><button type="button" className={styles.refresh} disabled={!matching} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={17} aria-hidden="true" /> Actualiser</button>{data ? <TreasuryClock key={data.serverNow} startedAt={data.businessStartedAt} serverNow={data.serverNow} /> : null}</div>
+        <div className={styles.toolbar}><label>Période comptable<select id="treasury-period" value={period} onChange={event => { setPeriod(event.target.value as KqTreasuryPeriod); setOffset(0); }}>{(Object.keys(KQ_TREASURY_PERIODS) as KqTreasuryPeriod[]).map(value => <option key={value} value={value}>{KQ_TREASURY_PERIODS[value]}</option>)}</select></label><button type="button" className={styles.refresh} disabled={!matching} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={17} aria-hidden="true" /> Actualiser</button>{data ? <TreasuryClock key={data.serverNow} startedAt={data.businessStartedAt} serverNow={data.serverNow} cutoverAt={data.gameClockCutoverAt ?? undefined} /> : null}</div>
         {!matching ? <KqGameLoading className={styles.loading}>Lecture de tes comptes…</KqGameLoading> : state.error ? <div className={styles.error} role="alert"><strong>Les comptes n’ont pas pu être chargés.</strong><p>{state.error}</p><button type="button" className={styles.primary} onClick={() => setRefresh(value => value + 1)}>Réessayer</button></div> : data && report ? <>
           <p className={styles.periodNote}>{period === "previous" ? "Situation historique" : "Situation actualisée"} au {fullDate(data.period.to)} · Comptes ouverts le {shortDate(data.startedAt)}.</p>
           {period === "previous" && data.period.from === data.period.to ? <p className={styles.periodNote}>Le suivi comptable a commencé après cette période. Seule la situation d’ouverture est disponible.</p> : null}
           {report.reconciled === false ? <p className={styles.reconciliation} role="status">Les comptes présentent un écart avec les soldes du jeu. Actualise pour vérifier la situation.</p> : null}
           {tab === "overview" ? <>
-            <div className={styles.metrics}><article><small>Trésorerie disponible{period === "previous" ? " à cette date" : ""}</small><strong>{money(report.cash.availableCents)}</strong><span>{signed(report.cash.changeCents)} sur la période</span></article><article><small>Ventes hors TVA</small><strong>{money(report.income.salesHtCents)}</strong><span>Chiffre d’affaires de la période</span></article><article data-negative={report.income.resultCents < 0}><small>Résultat de la période</small><strong>{signed(report.income.resultCents)}</strong><span>{report.income.resultCents < 0 ? "Perte après charges" : "Bénéfice après charges"}</span></article><article><small>Factures restant à payer</small><strong>{money(report.cash.unpaidCents)}</strong><span>Fournisseurs, analyses, électricité et soins</span></article></div>
+            <div className={styles.metrics}><article><small>Trésorerie disponible{period === "previous" ? " à cette date" : ""}</small><strong>{money(report.cash.availableCents)}</strong><span>{signed(report.cash.changeCents)} sur la période</span></article><article><small>Ventes hors TVA</small><strong>{money(report.income.salesHtCents)}</strong><span>Chiffre d’affaires de la période</span></article><article data-negative={report.income.resultCents < 0}><small>Résultat de la période</small><strong>{signed(report.income.resultCents)}</strong><span>{report.income.resultCents < 0 ? "Perte après charges" : "Bénéfice après charges"}</span></article><article><small>Factures et paies à payer</small><strong>{money(report.cash.unpaidCents)}</strong><span>Factures {money(report.cash.invoiceDebtCents)} · Paies {money(report.cash.payrollDebtCents)}</span></article></div>
             <div className={styles.chartColumns}><section className={styles.card}><KqAllocationBar label="Répartition des fonds et placements" items={[
               { label: "Disponible", value: report.cash.availableCents, displayValue: money(report.cash.availableCents), tone: "teal" },
               { label: "TVA réservée", value: report.cash.reservedVatCents, displayValue: money(report.cash.reservedVatCents), tone: "gold" },
@@ -210,12 +217,13 @@ export function KqTreasuryDesk({ onOpenShop, embedded = false }: {
               { label: "Crypto · coût d’achat", value: report.cash.cryptoCostCents, displayValue: money(report.cash.cryptoCostCents) },
               { label: "Bourse · coût d’achat", value: report.cash.securitiesCostCents, displayValue: money(report.cash.securitiesCostCents) },
             ]} /></section><section className={styles.card}><KqBarChart title="Disponible et engagements" items={[
-              { label: "Factures à payer", value: report.cash.unpaidCents, displayValue: money(report.cash.unpaidCents), tone: "gold" },
+              { label: "Factures d’exploitation", value: report.cash.invoiceDebtCents, displayValue: money(report.cash.invoiceDebtCents), tone: "gold" },
+              { label: "Paies restant à régler", value: report.cash.payrollDebtCents, displayValue: money(report.cash.payrollDebtCents), tone: "gold" },
               { label: "Emprunts restant dus", value: report.cash.loanDebtCents, displayValue: money(report.cash.loanDebtCents), tone: "ink" },
-              { label: "Disponible après factures", value: report.cash.afterDebtCents, displayValue: money(report.cash.afterDebtCents), tone: report.cash.afterDebtCents < 0 ? "red" : "teal" },
+              { label: "Reste après factures et paies", value: report.cash.afterDebtCents, displayValue: money(report.cash.afterDebtCents), tone: report.cash.afterDebtCents < 0 ? "red" : "teal" },
             ]} /></section></div>
             <div className={styles.chartColumns}><CashChart key={`cash:${period}:${data.period.from}`} data={data} /><ExpenseChart key={`expenses:${period}:${data.period.from}`} rows={report.income.expenses} /></div>
-            <section className={styles.managementCallout}><ReceiptText size={26} aria-hidden="true" /><div><h2>Prochaines échéances</h2></div><button type="button" className={styles.primary} onClick={() => selectTab("invoices")}>Voir mes factures <ArrowRight size={18} aria-hidden="true" /></button></section>
+            <section className={styles.managementCallout}><ReceiptText size={26} aria-hidden="true" /><div><h2>Prochaines échéances</h2></div><div className={styles.ledgerActions}><button type="button" className={styles.primary} onClick={() => selectTab("invoices")}>Voir les factures <ArrowRight size={18} aria-hidden="true" /></button>{onOpenPayroll && period !== "previous" ? <button type="button" className={styles.inlineLink} onClick={onOpenPayroll}>Voir les paies <ArrowRight size={16} aria-hidden="true" /></button> : null}</div></section>
           </> : tab === "accounts" ? <Accounts data={data} report={report} /> : tab === "chartOfAccounts" ? <ChartOfAccounts data={data} /> : <section className={styles.card} aria-label="Journal comptable"><header className={styles.cardHeader}><div><h2>Journal des opérations</h2></div><span className={styles.journalCount}>{data.journal.total.toLocaleString("fr-FR")} écriture{data.journal.total > 1 ? "s" : ""}</span></header><p className={styles.explanation}>Ouvre une opération pour voir les comptes débités et crédités. Le montant affiché correspond à son effet sur la trésorerie disponible.</p>{data.journal.items.length ? <ul className={styles.journal}>{data.journal.items.map(entry => <JournalEntry key={entry.id} entry={entry} />)}</ul> : <p className={styles.empty}>Aucune écriture sur cette période.</p>}<nav className={styles.pagination} aria-label="Pages du journal"><button type="button" disabled={data.journal.offset === 0} onClick={() => setOffset(Math.max(0, data.journal.offset - data.journal.limit))}><ChevronLeft size={18} aria-hidden="true" /> Précédent</button><span>{data.journal.total ? `${data.journal.offset + 1}–${Math.min(data.journal.offset + data.journal.items.length, data.journal.total)} sur ${data.journal.total}` : "0 écriture"}</span><button type="button" disabled={data.journal.offset + data.journal.limit >= data.journal.total} onClick={() => setOffset(data.journal.offset + data.journal.limit)}>Suivant <ChevronRight size={18} aria-hidden="true" /></button></nav><button type="button" className={styles.inlineLink} onClick={() => selectTab("invoices")}>Consulter les prochaines échéances <ArrowRight size={16} aria-hidden="true" /></button></section>}
         </> : null}
       </>}

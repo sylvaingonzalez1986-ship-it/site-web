@@ -353,3 +353,13 @@ describe("treasury snapshot validation", () => {
     expect(isKqTreasurySnapshot(value)).toBe(false);
   });
 });
+
+it("distinguishes operating invoices from payroll without changing spending authority", () => {
+  const data = snapshot([entry("due-payroll", { expense_other: 12000, staff_payable: -12000 })]);
+  data.checks.staffDebtCents = 12000;
+  expect(getKqTreasuryReport(data).cash).toMatchObject({
+    availableCents: 35000, afterDebtCents: 23000, unpaidCents: 12000, invoiceDebtCents: 0, payrollDebtCents: 12000,
+  });
+  expect(isKqTreasurySnapshot({ ...data, gameClockCutoverAt: to })).toBe(true);
+  expect(isKqTreasurySnapshot({ ...data, gameClockCutoverAt: "date inconnue" })).toBe(false);
+});

@@ -354,7 +354,13 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen, onExit }: Props) {
   const eventOpen = entry.kind === 'open';
   const fillingSeconds = room?.autofillAt ? Math.max(0, Math.ceil((Date.parse(room.autofillAt) - serverNow) / 1000)) : null;
   const stage = KQ_TOURNAMENT_STAGES.find(item => item.stage === room?.stage);
-  const selected = room?.ownAnswerId || (pending?.action === 'answer' && pending.questionId === question?.id ? pending.optionId : null);
+  const answerPending = pending?.action === 'answer' && pending.roomId === room?.id && pending.questionId === question?.id ? pending : null;
+  const selected = room?.ownAnswerId || (!rejected ? answerPending?.optionId : null);
+  const answerStatus = room?.ownAnswerId ? 'Réponse enregistrée. La correction arrive à la clôture.'
+    : answerPending ? rejected ? 'Réponse refusée. Elle n’a pas été enregistrée.'
+      : busy ? 'Envoi de la réponse…' : 'Réponse en attente de confirmation.'
+    : !self?.isActive ? 'Observe les réponses. La correction sera dévoilée à la clôture.'
+    : remaining <= 0 ? 'Les réponses sont fermées. En attente de la correction…' : 'Choisis une réponse. Ton choix est définitif.';
   const pendingFits = Boolean(snapshot && pending && !rejected && (pending.action === 'join'
     ? (!room || terminal) && !titleHolder && eventOpen
     : room && room.id === pending.roomId && (pending.action === 'answer' ? questionOpen && question?.id === pending.questionId && remaining > 0
@@ -445,7 +451,7 @@ function TournamentSession({ ownerId, onEncyclopedia, onOpen, onExit }: Props) {
             <div className={styles.questionMeta}><span>Question {room.questionNumber} / 3</span><span>{HEMP_QUIZ_TOPICS.find(topic => topic.id === question.themeId)?.title} · {HEMP_TOURNAMENT_LEVEL_LABELS[question.level]}</span></div>
             <div className={styles.timer} data-expired={remaining <= 0}><div><Clock size={19} aria-hidden/><span>{remaining > 0 ? 'Temps pour répondre' : 'Temps écoulé'}</span><strong role="timer" aria-label={`${seconds} secondes restantes`}>{seconds} s</strong></div><div className={styles.timerTrack} aria-hidden><span style={{ width: `${Math.min(100, remaining / KQ_TOURNAMENT_QUESTION_MS * 100)}%` }}/></div></div>
             <h3 ref={questionHeading} tabIndex={-1} className={styles.prompt}>{question.prompt}</h3>
-            <p className={styles.answerHint} role="status">{selected ? 'Ton choix est enregistré ou en cours de confirmation. La correction arrive à la clôture.' : !self?.isActive ? 'Observe les réponses. La correction sera dévoilée à la clôture.' : remaining <= 0 ? 'Les réponses sont fermées. En attente de la correction…' : 'Choisis une réponse. Ton choix est définitif.'}</p>
+            <p className={styles.answerHint} role="status">{answerStatus}</p>
             <div className={styles.options} role="group" aria-label="Les quatre réponses">{question.options.map((option, index) => { const Shape = shapes[index] || Square; return <button key={option.id} type="button" className={styles.option} data-tournament-answer={option.id} data-tone={index + 1} data-selected={selected === option.id} aria-pressed={selected === option.id} disabled={busy || Boolean(pending) || !self?.isActive || Boolean(room.ownAnswerId) || Boolean(self?.answered) || remaining <= 0} onClick={() => void submit({ action: 'answer', requestKey: createClientRequestKey(), roomId: room.id, questionId: question.id, optionId: option.id })}><span className={styles.answerMarker} aria-hidden><Shape size={24}/><span>{index + 1}</span></span><span>{option.text}{selected === option.id ? <small>Ton choix</small> : null}</span></button>; })}</div>
           </div> : null}
 

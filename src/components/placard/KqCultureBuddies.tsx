@@ -148,9 +148,14 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
 
   const zones = snapshot?.state.zones ?? [];
   const reservation = snapshot?.productionReservation;
+  // The preparation already has a launch target when opened from a bed.
+  // Never reuse the global zone switcher inside that scoped sheet.
+  const scopedZoneId = individual && !api.isTutorial ? preferredZoneId : undefined;
+  const scopedZone = scopedZoneId ? zones.find(zone => zone.id === scopedZoneId) : undefined;
+  const scopedLabel = scopedZone && snapshot ? getKqZoneIdentity(snapshot.state, scopedZone.id)?.label ?? scopedZone.name : undefined;
   const assignedZones = zones.filter(zone => isKqWarehouseZoneOperational(zone) && zone.buddieCode && zone.id !== reservation?.zoneId);
   const assignedArea = assignedZones.reduce((area, zone) => area + zone.width * zone.height, 0);
-  const selectedZone = zones.find(zone => zone.id === selectedZoneId && zone.id !== reservation?.zoneId);
+  const selectedZone = zones.find(zone => zone.id === selectedZoneId && zone.id !== reservation?.zoneId && (!scopedZoneId || zone.id === scopedZoneId));
   const selectedIdentity = snapshot && selectedZone ? getKqZoneIdentity(snapshot.state, selectedZone.id) : null;
   const cultivationContext = snapshot && selectedZone && plantedOn
     ? getKqBuddieSelectionContext(snapshot.state, selectedZone.id, plantedOn, selectedIdentity?.label ?? "Zone sélectionnée")
@@ -158,7 +163,7 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
   const occupied = (zoneId: string) => isPreparationZoneOccupied(snapshot, activeRuns, zoneId);
   const buddies = KQ_BUDDIES.filter(buddie => ownedCodes?.includes(buddie.code));
   const freeZones = getFreePreparationZones(snapshot, activeRuns);
-  const displayedZones = individual ? [...freeZones, ...zones.filter(zone => !freeZones.includes(zone))] : zones;
+  const displayedZones = scopedZoneId ? (scopedZone ? [scopedZone] : []) : individual ? [...freeZones, ...zones.filter(zone => !freeZones.includes(zone))] : zones;
   const reservedCodes = new Set(zones.filter(zone => !freeZones.includes(zone)).map(zone => zone.buddieCode));
   const rotationPool = buddies.map(buddy => buddy.code).filter(code => !reservedCodes.has(code));
   const plannedCodes = freeZones.flatMap(zone => zone.buddieCode ? [zone.buddieCode] : []);
@@ -240,7 +245,7 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
     } finally { mutating.current = false; }
   }
   function choose(zoneId: string, buddieCode: string | null) {
-    if (!snapshot || disabled || blocked || mutating.current) return;
+    if (!snapshot || disabled || blocked || mutating.current || scopedZoneId && zoneId !== scopedZoneId) return;
     try {
       const request = getKqBuddieAssignmentRequest(snapshot, { zoneId, buddieCode }, { ownedCodes, rotation }, createClientRequestKey());
       const current = { request, body: JSON.stringify(request), zoneId, buddieCode };
@@ -257,13 +262,13 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
   const harvestMissing = snapshot && freeZones.length > 0 && activeRuns.length === 0 && !snapshot.activeRun && !snapshot.legacyActiveRun
     ? getKqFirstHarvestPreparation(snapshot.state).missing : [];
 
-  return <section ref={section} tabIndex={-1} className={styles.section} data-culture-buddies aria-labelledby={`${id}-title`} aria-busy={status === "saving"}
+  return <section ref={section} tabIndex={-1} className={styles.section} data-culture-buddies data-culture-buddie-scope={scopedZoneId} aria-labelledby={`${id}-title`} aria-busy={status === "saving"}
     data-guide-saved-zone-count={snapshot?.state.zones.filter(isKqWarehouseZoneOperational).length}
     data-guide-assigned-zone-count={snapshot ? assignedZones.length : undefined}>
     <header className={styles.header}>
-      <div><h2 id={`${id}-title`}>{individual ? "Zone de culture" : "Tes Buddies"}</h2>
+      <div><h2 id={`${id}-title`}>{scopedZoneId ? `Variété · ${scopedLabel ?? "Zone indisponible"}` : individual ? "Zone de culture" : "Tes Buddies"}</h2>
         {snapshot ? <p className={styles.summary} data-culture-buddie-summary>
-          {individual ? <><strong>{freeZones.length}</strong> zone{freeZones.length === 1 ? " disponible" : "s disponibles"}</>
+          {scopedZoneId ? scopedZone ? `${scopedZone.width * scopedZone.height} m² · Ce bac uniquement` : "Ce bac n’est plus disponible." : individual ? <><strong>{freeZones.length}</strong> zone{freeZones.length === 1 ? " disponible" : "s disponibles"}</>
             : <><strong>{assignedZones.length}</strong> zone{assignedZones.length > 1 ? "s" : ""} affectée{assignedZones.length > 1 ? "s" : ""} · <strong>{assignedArea} m²</strong></>}
         </p> : null}
       </div>
@@ -274,7 +279,7 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
       <strong>À prévoir pour la récolte :</strong> {harvestMissing.join(" et ")}. Tu peux semer sans les installer maintenant.
     </p>}
     {!individual && <p className={styles.intro}>Un Buddie par zone, les mêmes cartes pour toutes. Les zones vides ou réservées au personnel ne participent pas à la campagne.</p>}
-    {individual && snapshot && zones.length > 0 && !freeZones.length && <div className={styles.noFree}>
+    {individual && !scopedZoneId && snapshot && zones.length > 0 && !freeZones.length && <div className={styles.noFree}>
       <p>{zones.every(zone => occupied(zone.id))
         ? "Toutes tes zones accueillent déjà une culture."
         : "Aucune zone équipée et libre pour semer."}</p>
@@ -284,7 +289,7 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
       Après ce semis, ta collection permettra de préparer {nextCapacity} zone{nextCapacity > 1 ? "s" : ""} sur {freeZones.length} au cycle suivant.
       {nextCapacity < freeZones.length ? " Tu peux retirer une affectation pour semer uniquement les zones de ton choix." : " Tu pourras alterner les variétés sur toutes ces zones."}
     </p> : null}
-    {emptyCollection && (!individual || freeZones.length > 0) ? <div className={styles.empty} data-empty-buddie-collection>
+    {emptyCollection && (!individual || (scopedZoneId ? freeZones.some(zone => zone.id === scopedZoneId) : freeZones.length > 0)) ? <div className={styles.empty} data-empty-buddie-collection>
       <p role="status"><strong>Un Buddie pour commencer</strong><br />Il te faut une carte Buddie dans ta collection pour choisir une variété. Elle est conservée pendant la culture.</p>
       {onOpenBuddiePacks ? <button type="button" data-sylvain-target="prepare-packs" disabled={disabled || blocked} onClick={onOpenBuddiePacks}>Découvrir les Packs Buddies</button>
         : !api.isTutorial ? <Link href="/arene/placard?view=shop&section=buddies&from=game" data-sylvain-target="prepare-packs" aria-disabled={disabled || blocked || undefined} onClick={event => { if (disabled || blocked) event.preventDefault(); }}>Découvrir les Packs Buddies</Link> : null}
@@ -331,7 +336,7 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
                 </div>
               </article>;
             }
-            const unavailable = disabled || blocked || !zone.active;
+            const unavailable = disabled || blocked || !zone.active || !!scopedZoneId && !isKqWarehouseZoneOperational(zone);
             const statusLabel = !zone.active ? "Zone en pause" : !isKqWarehouseZoneOperational(zone) ? "Éclairage à équiper"
               : !zone.buddieCode ? "À choisir" : ownedCodes === null ? "Collection à vérifier"
                 : !ownedCodes.includes(zone.buddieCode) ? "Absent de ta collection" : !rotation ? "Disponibilité à vérifier"
@@ -374,7 +379,7 @@ export function KqCultureBuddies({ snapshot, ownedCodes, artwork, rotation, choo
       {status === "conflict" ? <button type="button" data-culture-buddie-refresh onClick={refresh}><RotateCw size={15} aria-hidden="true" /> Actualiser les affectations</button> : null}
     </div>
     {selectedZone && !occupied(selectedZone.id) && !emptyCollection ? <div ref={picker} id={`${id}-picker`} tabIndex={-1} className={styles.picker} data-culture-buddie-picker={selectedZone.id}>
-      <div className={styles.pickerBar}><span>{selectedZone.width * selectedZone.height} m² · Affectation gratuite</span><button type="button" className={styles.secondary} disabled={blocked} aria-label="Fermer le choix du Buddie" onClick={() => { setSelectedZoneId(null); restoreFocus(selectedZone.id); }}><X size={15} aria-hidden="true" /> Fermer</button></div>
+      <div className={styles.pickerBar}><span>{scopedZoneId && scopedLabel ? `${scopedLabel} · ` : ""}{selectedZone.width * selectedZone.height} m² · Affectation gratuite</span><button type="button" className={styles.secondary} disabled={blocked} aria-label="Fermer le choix du Buddie" onClick={() => { setSelectedZoneId(null); restoreFocus(selectedZone.id); }}><X size={15} aria-hidden="true" /> Fermer</button></div>
       <KqBuddieCarousel key={selectedZone.id} id={`${id}-choices`} title={`Un Buddie pour la ${(selectedIdentity?.label ?? "zone").toLowerCase()}`} buddies={buddies} artwork={artwork}
         selectedCode={selectedZone.buddieCode ?? ""} rotation={rotation} compactRotation cultivationContext={cultivationContext}
         disabled={disabled || blocked || !selectedZone.active || occupied(selectedZone.id) || ownedCodes === null}

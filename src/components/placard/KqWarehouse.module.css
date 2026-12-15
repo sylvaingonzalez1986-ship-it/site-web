@@ -426,6 +426,7 @@
   gap: 4px; background: var(--game-paper, #fff4d8);
   padding: 2px 0 6px; border-bottom: 1px solid #47645860; margin: 8px 16px 0;
 }
+.zoneSections:empty { display: none; }
 .zoneSections button {
   min-height: 44px; padding: 4px; border: 1px solid #33594d80; border-radius: 6px;
   color: #173a30; background: #e8ebd8; font: 700 clamp(.76rem, 3.25vw, 1rem)/1.1 var(--font-body, sans-serif);
@@ -440,6 +441,26 @@
     grid-template-columns: minmax(44px, 1fr) minmax(44px, .9fr) minmax(44px, 1fr) minmax(44px, .9fr) minmax(52px, 1.15fr);
   }
   .zoneSections:has([data-zone-section="effects"]) button { min-width: 0; padding-inline: 1px; font-size: .74rem; }
+}
+.zoneSettingsButton {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 44px; margin-inline-start: auto; padding: 5px 8px; border: 2px solid transparent;
+  background: transparent; color: #173a30; border-radius: 0; box-shadow: none; cursor: pointer;
+  font: 750 .78rem/1.1 var(--font-body, sans-serif);
+  border-image: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
+}
+.zoneSettingsButton[aria-pressed="true"] {
+  color: #fff4d8;
+  border-image-source: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+}
+.zoneSettingsButton:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.zoneSettingsButton:disabled { opacity: .6; cursor: not-allowed; }
+.zoneSettingsHeading { margin: 0 0 .6rem; font-size: 1.15rem; }
+.zoneInstalledDetails { margin-block: .8rem; }
+.zoneInstalledDetails > summary { cursor: pointer; font-weight: 750; padding-block: .55rem; }
+@media (max-width: 360px) {
+  .zoneSettingsButton { padding-inline: 5px; }
+  .zoneSettingsButton svg { display: none; }
 }
 .zoneCrop { min-width: 0; }
 .zoneCrop > main { min-height: 0; padding: 0 0 12px; margin-inline: 0; width: 100%; background: transparent; }

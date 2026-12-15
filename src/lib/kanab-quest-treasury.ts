@@ -53,7 +53,7 @@ export type KqTreasuryPoint = {
   inflowsCents: number; outflowsCents: number; revenueCents: number; expenseCents: number;
 };
 export type KqTreasurySnapshot = {
-  version: 1; serverNow: string; startedAt: string; businessStartedAt: string;
+  version: 1; serverNow: string; startedAt: string; businessStartedAt: string; gameClockCutoverAt?: string | null;
   period: { key: KqTreasuryPeriod; from: string; to: string };
   openingBalances: KqTreasuryBalances; closingBalances: KqTreasuryBalances;
   series: KqTreasuryPoint[];
@@ -145,7 +145,9 @@ export function getKqTreasuryReport(data: KqTreasurySnapshot) {
   const debtCents = total(debts.map(row => row.cents));
   const equityCents = total(equity.map(row => row.cents));
   const cashCents = balance(closing, "cash");
-  const unpaidCents = credit(sumAccounts(closing, ["lab_payable", "energy_payable", "supplier_payable", "staff_payable"]));
+  const invoiceDebtCents = credit(sumAccounts(closing, ["lab_payable", "energy_payable", "supplier_payable"]));
+  const payrollDebtCents = credit(balance(closing, "staff_payable"));
+  const unpaidCents = invoiceDebtCents + payrollDebtCents;
   const sourceDifferences = {
     cash: cashCents - data.checks.walletCashCents,
     vatReserve: balance(closing, "vat_reserve") - data.checks.vatReserveCents,
@@ -170,7 +172,7 @@ export function getKqTreasuryReport(data: KqTreasurySnapshot) {
       liabilitiesCents: debtCents + equityCents, differenceCents: assetsCents - debtCents - equityCents },
     cash: { availableCents: cashCents, reservedVatCents: balance(closing, "vat_reserve"),
       savingsCents: balance(closing, "savings"), supplierDebtCents: credit(balance(closing, "supplier_payable")), staffDebtCents: credit(balance(closing, "staff_payable")), loanDebtCents: credit(balance(closing, "loan_payable")),
-      cryptoCostCents: balance(closing, "crypto_assets"), securitiesCostCents: balance(closing, "securities_assets"), unpaidCents, afterDebtCents: cashCents - unpaidCents,
+      cryptoCostCents: balance(closing, "crypto_assets"), securitiesCostCents: balance(closing, "securities_assets"), unpaidCents, invoiceDebtCents, payrollDebtCents, afterDebtCents: cashCents - unpaidCents,
       openingCents: balance(data.openingBalances, "cash"), changeCents: balance(movement, "cash"),
       inflowsCents: total(data.series.map(point => point.inflowsCents)),
       outflowsCents: total(data.series.map(point => point.outflowsCents)) },
@@ -194,6 +196,7 @@ function validBalances(value: unknown) {
 
 /** Reject partial/old schemas instead of presenting an invented zero balance. */
 export function isKqTreasurySnapshot(value: unknown): value is KqTreasurySnapshot {
+  if (object(value) && value.gameClockCutoverAt != null && (typeof value.gameClockCutoverAt !== "string" || !Number.isFinite(Date.parse(value.gameClockCutoverAt)))) return false;
   if (!object(value) || value.version !== 1 || !date(value.serverNow) || !date(value.startedAt) || !date(value.businessStartedAt)
     || !object(value.period) || !Object.hasOwn(KQ_TREASURY_PERIODS, String(value.period.key))
     || !date(value.period.from) || !date(value.period.to)

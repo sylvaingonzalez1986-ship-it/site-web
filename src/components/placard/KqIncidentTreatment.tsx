@@ -4,7 +4,7 @@ import Image from "next/image";
 import { Bug, FlaskConical, ChevronRight } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { canApplyKqCareProduct, KQ_CARE_PRODUCTS } from "@/lib/kanab-quest-care";
-import { formatKqCareDelivery, hasKqCareDelivery, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
+import { formatKqCareDelivery, hasKqCareDelivery, isKqSoilPreparationProduct, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
 import { getKqWarehouseInputPack } from "@/lib/kanab-quest-warehouse-preparations";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqCareZoneStock, type KqCareReserveSnapshot } from "@/lib/kanab-quest-care-reserve";
@@ -27,12 +27,16 @@ const countLabel = (count: number, unit: string) => `${count} ${unit}${count ===
 const stockLabel = (count: number, kind: Category) => countLabel(count, kind === "pbi" ? "lâcher" : "charge");
 const categories = [{ kind: "pbi", name: "Auxiliaires (PBI)", icon: Bug }, { kind: "input", name: "Intrants", icon: FlaskConical }] as const;
 
-export function KqIncidentTreatment({ state, sector, target, reserve, loading, reserveError, disabled, onLoad, onApply, onOrder }: {
-  state: KqGameState; sector: KqCareSector; target: string; reserve: KqCareReserveSnapshot | null;
+type TreatmentTarget = { sector: KqCareSector; target: string; onApply: (code: string, sector: KqCareSector, key: string) => Promise<void>; zoneId?: never }
+  | { sector?: never; target?: never; onApply?: never; zoneId: string };
+
+export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, loading, reserveError, disabled, onLoad, onApply, onOrder, onPendingChange }: TreatmentTarget & {
+  state: KqGameState; reserve: KqCareReserveSnapshot | null;
   loading: boolean; reserveError: string; disabled: boolean; onLoad: () => void;
   onOrder?: (code: string, key: string, price: number) => Promise<void>;
-  onApply: (code: string, sector: KqCareSector, key: string) => Promise<void>;
+  onPendingChange?: (pending: boolean) => void;
 }) {
+  const reserveOnly = !sector;
   const [kind, setKind] = useState<Category | null>(null);
   const [choice, setChoice] = useState<{ code: string; key: string } | null>(null);
   const [order, setOrder] = useState<{code:string; key:string; price:number; retry?:boolean} | null>(null);
@@ -49,15 +53,15 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
       element.focus({ preventScroll: true });
     } else element.focus();
   });
-  const stockOf = (code: string) => reserve ? getKqCareZoneStock(reserve, code, sector.zoneId) : 0;
-  const items = KQ_CARE_PRODUCTS.filter(product => stockOf(product.code) > 0);
-  const unavailablePbi = kind === "pbi" ? KQ_CARE_PRODUCTS.filter(item => item.kind === kind && stockOf(item.code) === 0) : [];
-  const availableToOrder = onOrder && state.incidentVersion === 1 ? KQ_CARE_PRODUCTS.filter(p =>
-    p.kind === kind && hasKqCareDelivery(p.code) && (stockOf(p.code) === 0 || !!reserve?.deliveries?.[p.code] || order?.code === p.code)
-    && (reserve?.prices[p.code] !== undefined || !!reserve?.deliveries?.[p.code] || order?.code === p.code)) : [];
+  const stockOf = (code: string) => reserve ? getKqCareZoneStock(reserve, code, sector?.zoneId ?? zoneId!) : 0;
+  const products = KQ_CARE_PRODUCTS.filter(product => !isKqSoilPreparationProduct(product.code));
+  const items = products.filter(product => stockOf(product.code) > 0);
+  const categoryProducts = products.filter(product => product.kind === kind)
+    .sort((a, b) => Number(stockOf(b.code) > 0) - Number(stockOf(a.code) > 0));
+  const canOrder = (code: string) => !!onOrder && state.incidentVersion === 1 && hasKqCareDelivery(code);
   const orderStock = async () => {
     if (!order || !onOrder || lock.current || disabled) return;
-    lock.current = true; setSending(true); setError("");
+    lock.current = true; setSending(true); setError(""); onPendingChange?.(true);
     try {
       await onOrder(order.code, order.key, order.price);
       setOrder(null);
@@ -66,15 +70,15 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
       setError(reason instanceof Error ? reason.message : "Commande à vérifier avant de réessayer.");
       setOrder({...order,retry:true});
       moveFocus("[data-incident-treatment-error]");
-    } finally { lock.current = false; setSending(false); }
+    } finally { lock.current = false; setSending(false); onPendingChange?.(false); }
   };
-  const quote = choice && describeKqLivingCare(choice.code, target, true);
+  const quote = choice && target && describeKqLivingCare(choice.code, target, true);
   const chosenArtwork = choice ? getKqCareProductArtwork(choice.code) : undefined;
   const chosenUse = productUse(KQ_CARE_PRODUCTS.find(product => product.code === choice?.code)?.targets ?? []);
-  const pending = state.incidentView?.pendingSectors.some(cell => cell.zoneId === sector.zoneId && cell.x === sector.x && cell.y === sector.y);
+  const pending = sector && state.incidentView?.pendingSectors.some(cell => cell.zoneId === sector.zoneId && cell.x === sector.x && cell.y === sector.y);
   const apply = async () => {
-    if (!choice || disabled || lock.current || !canApplyKqCareProduct(state, choice.code, sector).allowed) return;
-    lock.current = true; setSending(true); setError("");
+    if (!choice || !sector || !onApply || disabled || lock.current || !canApplyKqCareProduct(state, choice.code, sector).allowed) return;
+    lock.current = true; setSending(true); setError(""); onPendingChange?.(true);
     try {
       await onApply(choice.code, sector, choice.key);
       setChoice(null); setKind(null);
@@ -82,10 +86,11 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Résultat indisponible. Réessaie sans nouvelle consommation.");
       moveFocus("[data-incident-treatment-error]");
-    } finally { lock.current = false; setSending(false); }
+    } finally { lock.current = false; setSending(false); onPendingChange?.(false); }
   };
-  return <section ref={panel} className={styles.incidentTreatment} aria-labelledby={id} data-incident-treatment>
-    <h4 id={id} tabIndex={-1} data-incident-treatment-title>Choisir un soin</h4>
+  return <section ref={panel} className={styles.incidentTreatment} aria-labelledby={id} data-incident-treatment={!reserveOnly || undefined} data-care-stock-only={reserveOnly || undefined}>
+    <h4 id={id} tabIndex={-1} data-incident-treatment-title>{reserveOnly ? "Réserve de soins" : "Choisir un soin"}</h4>
+    {reserveOnly && <p>Les commandes rejoignent la réserve commune. Aucun soin n’est appliqué depuis cette liste.</p>}
     {pending && !choice ? <p role="status">Soin en cours sur cette case. Le bilan indiquera si le problème a ralenti ou s’il est maîtrisé.</p> : <>
       {!choice && <div className={styles.incidentTreatmentChoices}>
         {categories.map(({ kind: value, name, icon: Icon }) => <button key={value} data-incident-category={value} type="button" className={styles.qualityLink}
@@ -96,73 +101,75 @@ export function KqIncidentTreatment({ state, sector, target, reserve, loading, r
       </div>}
       {kind && !choice && <div id={id + "-products"}>
         {loading ? <KqGameLoading>Chargement de la réserve…</KqGameLoading> : reserveError ? <p role="status">{reserveError} <button type="button" className={styles.basicCare} onClick={onLoad}>Réessayer</button></p> : reserve ? <>
-          {items.some(p => p.kind === kind) ? <ul className={styles.incidentTreatmentList}>{items.filter(p => p.kind === kind).map(p => {
-            const art = getKqCareProductArtwork(p.code);
-            const intendedUse = productUse(p.targets);
-            const permission = canApplyKqCareProduct(state, p.code, sector);
-            return <li key={p.code}><button type="button" data-incident-product={p.code} disabled={disabled || !permission.allowed} onClick={() => {
-              setError(""); setChoice({ code: p.code, key: createClientRequestKey() }); moveFocus("[data-incident-treatment-quote]");
-            }}>
-              {art && <Image src={art.src} alt="" width={42} height={42} />}
-              <span className={styles.incidentTreatmentIdentity}><strong>{p.name}</strong><small>{intendedUse || "Usage polyvalent"}</small>{p.pbi && <small>{p.pbi.role}</small>}
-                <small className={styles.incidentTreatmentStock}>{stockLabel(stockOf(p.code), p.kind)} en réserve</small>
-                {!permission.allowed && <small>{permission.reason}</small>}
-              </span>{permission.allowed && <ChevronRight size={17} aria-hidden="true" />}
-            </button></li>;
-          })}</ul> : <p>Aucun {kind === "pbi" ? "auxiliaire" : "intrant"} en réserve pour ce bac.</p>}
-          {availableToOrder.filter(p => !order || order.code === p.code).map(p => {
+          <ul className={styles.incidentTreatmentList} aria-label={kind === "input" ? "Intrants du bac" : "Auxiliaires du bac"}>
+          {categoryProducts.map(p => {
+            const stock = stockOf(p.code);
             const price = reserve.prices[p.code];
             const delivery = reserve.deliveries?.[p.code];
             const art = getKqCareProductArtwork(p.code);
             const pack = getKqWarehouseInputPack(p.code);
             const isSciarid = p.code === "CARE-STRATIOLAELAPS";
-            return <div key={p.code} className={styles.incidentTreatmentQuote}>
-              <div className={styles.incidentTreatmentProduct}>
-                {art && <Image src={art.src} alt="" width={42} height={42} />}
-                <div><strong>{pack?.name ?? p.name}</strong><small className={styles.incidentTreatmentUse}>{productUse(p.targets)}</small></div>
-              </div>
-              {delivery && <><p role="status" tabIndex={-1} data-incident-delivery={p.code}>En livraison · arrivée le {formatKqCareDelivery(delivery)} (heure locale). Aucun soin lancé.</p>
-                <button type="button" className={styles.basicCare} disabled={disabled || sending} onClick={onLoad}>Actualiser la réserve</button></>}
-              {!delivery && !order && price !== undefined && <>
-                <button type="button" className={styles.qualityLink} data-sciarid-order={isSciarid || undefined} data-incident-order={p.code}
-                  disabled={disabled || reserve.cashCents < price} onClick={() => {
-                    setError(""); setOrder({code:p.code,key:createClientRequestKey(),price}); moveFocus("[data-incident-order-quote]");
-                  }}>Commander · {formatKqCash(price)} · {KQ_CARE_DELIVERY_HOURS} h de jeu</button>
-                {reserve.cashCents < price && <p>Trésorerie insuffisante.</p>}
-              </>}
-              {order?.code === p.code && <>
-                <dl data-incident-order-quote data-sciarid-order-quote={isSciarid || undefined} tabIndex={-1}>
-                  <div><dt>Commande</dt><dd>1 {isSciarid ? "lot" : "conditionnement"}{pack ? ` · ${stockLabel(pack.chargesPerPack, p.kind)} de jeu` : ""}</dd></div>
-                  <div><dt>Coût</dt><dd>{formatKqCash(order.price)} virtuels</dd></div>
-                  <div><dt>Livraison</dt><dd>{KQ_CARE_DELIVERY_HOURS} h de jeu · retour dans la réserve</dd></div>
-                </dl>
-                <p>{isSciarid ? "En attendant, le foyer peut s’étendre. Tu peux isoler le bac." : "La culture continue d’évoluer. Cette commande ne lance aucun soin."}</p>
-                {error && <p role="alert" tabIndex={-1} data-incident-treatment-error>{error}</p>}
-                <div className={styles.incidentTreatmentChoices}>
-                  {!order.retry && <button type="button" className={styles.basicCare} disabled={sending} onClick={() => {
-                    setOrder(null); setError(""); moveFocus(`[data-incident-order="${p.code}"]`);
-                  }}>Annuler</button>}
-                  <button type="button" className={styles.qualityLink} data-sciarid-order-confirm={isSciarid || undefined} data-incident-order-confirm={p.code}
-                    disabled={disabled || sending} onClick={() => void orderStock()}>
-                    {sending ? "Enregistrement…" : order.retry ? "Vérifier la commande" : "Confirmer la commande"}
-                  </button>
-                </div></>}
-            </div>;
+            const orderable = canOrder(p.code) && Number.isSafeInteger(price) && price > 0;
+            const permission = stock > 0 && sector ? canApplyKqCareProduct(state, p.code, sector) : null;
+            return <li key={p.code} data-incident-stock-row={p.code}>
+              {stock > 0 && order?.code !== p.code ? <>
+                {reserveOnly ? <div className={styles.incidentTreatmentUnavailable}>
+                  {art && <Image src={art.src} alt="" width={42} height={42} />}
+                  <span className={styles.incidentTreatmentIdentity}><strong>{p.name}</strong>
+                    <small>{productUse(p.targets) || "Usage polyvalent"}</small>
+                    <small className={styles.incidentTreatmentStock}>{stockLabel(stock, p.kind)} en réserve</small>
+                  </span>
+                </div> : <button type="button" data-incident-product={p.code} disabled={disabled || !!order || !permission?.allowed} onClick={() => {
+                  setError(""); setChoice({ code: p.code, key: createClientRequestKey() }); moveFocus("[data-incident-treatment-quote]");
+                }}>
+                  {art && <Image src={art.src} alt="" width={42} height={42} />}
+                  <span className={styles.incidentTreatmentIdentity}><strong>{p.name}</strong><small>{productUse(p.targets) || "Usage polyvalent"}</small>
+                    {p.pbi && <small>{p.pbi.role}</small>}
+                    <small className={styles.incidentTreatmentStock}>{stockLabel(stock, p.kind)} en réserve</small>
+                    {permission && !permission.allowed && <small>{permission.reason}</small>}
+                  </span>{permission?.allowed && <ChevronRight size={17} aria-hidden="true" />}
+                </button>}
+                {delivery && <small tabIndex={-1} data-incident-delivery={p.code}>Réapprovisionnement en cours · arrivée le {formatKqCareDelivery(delivery)} (heure locale)</small>}
+              </> : <div className={order?.code === p.code ? styles.incidentTreatmentQuote : styles.incidentTreatmentUnavailable}>
+                {art && order?.code !== p.code && <Image src={art.src} alt="" width={42} height={42} />}
+                <div className={styles.incidentTreatmentIdentity}>
+                  <strong>{p.name}</strong>
+                  <small>{productUse(p.targets) || "Usage polyvalent"}</small>
+                  {delivery && <><p role="status" tabIndex={-1} data-incident-delivery={p.code}>En livraison · arrivée le {formatKqCareDelivery(delivery)} (heure locale)</p>
+                    <button type="button" className={styles.basicCare} disabled={disabled || sending} onClick={onLoad}>Actualiser la réserve</button></>}
+                  {!delivery && order?.code !== p.code && <small>{orderable ? "Hors stock" : canOrder(p.code) ? "Hors stock · tarif à vérifier" : "Hors stock · voir la Boutique de l’Entrepôt"}</small>}
+                  {!delivery && orderable && order?.code !== p.code && <button type="button" className={styles.qualityLink}
+                    aria-label={`Commander ${p.name} · ${formatKqCash(price)} · ${KQ_CARE_DELIVERY_HOURS} h de jeu`}
+                    data-sciarid-order={isSciarid || undefined} data-incident-order={p.code}
+                    disabled={disabled || !!order || reserve.cashCents < price} onClick={() => {
+                      setError(""); setOrder({code:p.code,key:createClientRequestKey(),price}); moveFocus("[data-incident-order-quote]");
+                    }}>Commander · {formatKqCash(price)} · {KQ_CARE_DELIVERY_HOURS} h de jeu</button>}
+                  {!delivery && orderable && reserve.cashCents < price && <small>Trésorerie insuffisante.</small>}
+                  {order?.code === p.code && <>
+                    <dl data-incident-order-quote data-sciarid-order-quote={isSciarid || undefined} tabIndex={-1}>
+                      <div><dt>Commande</dt><dd>1 {isSciarid ? "lot" : "conditionnement"}{pack ? ` · ${stockLabel(pack.chargesPerPack, p.kind)} de jeu` : ""}</dd></div>
+                      <div><dt>Coût</dt><dd>{formatKqCash(order.price)} virtuels</dd></div>
+                      <div><dt>Livraison</dt><dd>{KQ_CARE_DELIVERY_HOURS} h de jeu · retour dans la réserve</dd></div>
+                    </dl>
+                    <p>{isSciarid && !reserveOnly ? "En attendant, le foyer peut s’étendre. Tu peux isoler le bac." : "Aucun soin lancé à l’achat."}</p>
+                    {error && <p role="alert" tabIndex={-1} data-incident-treatment-error>{error}</p>}
+                    <div className={styles.incidentTreatmentChoices}>
+                      {!order.retry && <button type="button" className={styles.basicCare} disabled={sending} onClick={() => {
+                        setOrder(null); setError(""); moveFocus(`[data-incident-order="${p.code}"]`);
+                      }}>Annuler</button>}
+                      <button type="button" className={styles.qualityLink} data-sciarid-order-confirm={isSciarid || undefined} data-incident-order-confirm={p.code}
+                        disabled={disabled || sending} onClick={() => void orderStock()}>
+                        {sending ? "Enregistrement…" : order.retry ? "Vérifier la commande" : "Confirmer la commande"}
+                      </button>
+                    </div></>}
+                </div>
+              </div>}
+            </li>;
           })}
-          {unavailablePbi.some(p => !availableToOrder.includes(p)) && <details className={styles.basicCareDetails}>
-            <summary>Autres auxiliaires hors stock</summary>
-            <ul className={styles.incidentTreatmentList}>{unavailablePbi.filter(p => !availableToOrder.includes(p)).map(p => {
-              const art = getKqCareProductArtwork(p.code);
-              return <li key={p.code} className={styles.incidentTreatmentUnavailable}>
-                {art && <Image src={art.src} alt="" width={42} height={42} />}
-                <span className={styles.incidentTreatmentIdentity}><strong>{p.name}</strong><small>{productUse(p.targets)}</small>
-                  <small className={styles.incidentTreatmentStock}>Aucun lâcher</small></span>
-              </li>;
-            })}</ul>
-          </details>}
+          </ul>
         </> : null}
       </div>}
-      {quote && <div className={styles.incidentTreatmentQuote}>
+      {quote && sector && <div className={styles.incidentTreatmentQuote}>
         <div className={styles.incidentTreatmentProduct}>
           {chosenArtwork && <Image src={chosenArtwork.src} alt="" width={42} height={42} />}
           <div>

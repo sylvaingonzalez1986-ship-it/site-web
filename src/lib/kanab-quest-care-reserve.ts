@@ -1,4 +1,5 @@
 import { canApplyKqCareProduct, canPerformKqBasicCare, getKqCarePricing, getKqCareProblem, getKqCareProduct, kqCareProductMatchesProblem, KQ_CARE_PRODUCTS, type KqCareProduct } from "./kanab-quest-care";
+import { isKqSoilPreparationProduct } from "./kq-care-delivery";
 import { getKqCareProblemPlants, getKqCareSectors, isKqRunSector, sectorKey, type KqCareSector } from "./kanab-quest-care-spatial";
 import { getKqZoneIdentity } from "./kanab-quest-zone-identity";
 import type { KqGameState } from "./kanab-quest-game";
@@ -84,13 +85,14 @@ export function getKqCareAvailabilityScope(state: KqGameState, runId?: string | 
 export function getKqCareActionAvailability(snapshot: KqCareReserveSnapshot | null, state?: KqGameState) {
   if (!snapshot) return null;
   const sectors = state && snapshot.zoneQuantities ? getKqCareSectors(state) : [];
-  const usable = state ? KQ_CARE_PRODUCTS.filter(product => {
+  const products = KQ_CARE_PRODUCTS.filter(product => !isKqSoilPreparationProduct(product.code));
+  const usable = state ? products.filter(product => {
     if (!(snapshot.inventory[product.code] > 0) || !canApplyKqCareProduct(state, product.code).allowed) return false;
     if (!sectors.length || !snapshot.zoneQuantities?.[product.code]) return true;
     return sectors.some(target => getKqCareZoneStock(snapshot, product.code, target.zoneId) > 0
       && canApplyKqCareProduct(state, product.code, target).allowed);
   }) : [];
-  const affordable = KQ_CARE_PRODUCTS.filter(product => snapshot.prices[product.code] !== undefined
+  const affordable = products.filter(product => snapshot.prices[product.code] !== undefined
     && snapshot.cashCents >= snapshot.prices[product.code]);
   const basic = !!state && canPerformKqBasicCare(state).allowed
     && snapshot.basicCarePriceCents !== undefined && snapshot.basicCarePriceCents > 0

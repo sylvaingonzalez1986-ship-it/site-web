@@ -90,6 +90,80 @@ export async function auditQuarterMenu({page, visit, setScenario, assertNoOverfl
     await assertNoOverflow('Quarter HUD error and retry');
     results.push({scenario: 'quarter-hud-retry', width: 320, errorVisible: true, keyboardRetry: true});
   };
+  if (process.env.QUARTER_HUD_PORTRAIT_ONLY === '1') {
+    page.setDefaultTimeout(16000);
+    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+    const toolbar='nav[aria-label="Commandes du quartier"]';
+    const rank='button[aria-haspopup="dialog"]';
+    const hudGeometry=()=>page.$eval(toolbar, nav => [...nav.querySelectorAll(':scope > :is(button,a)')].map(button=>{
+      const r=button.getBoundingClientRect(), style=getComputedStyle(button);
+      const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      const text=button.innerText.trim().replace(/\s+/g,' ');
+      return {text, x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,hit:button===hit||button.contains(hit),visible:style.visibility==='visible'};
+    }));
+    const open=async selector=>{
+      const el=await page.waitForSelector(selector,{visible:true});
+      await el.evaluate(node=>node.scrollIntoView({block:'nearest',behavior:'instant'}));
+      const hit=await el.evaluate(node=>{const r=node.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return node===hit||node.contains(hit);});
+      assert(hit,selector+' must be reachable by touch');
+      await el.tap();
+    };
+    for(const [width,height] of [[320,710],[390,844],[844,390]]){
+      await page.setViewport({width,height,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+      console.log('Load village',width,height);
+      await visit('starter','villageDay=1&villageMinute=720');
+      await page.waitForSelector(readyCanvas);
+      await page.waitForSelector('[data-village-activity-state="ready"]');
+      const invitation=await page.$('[data-sylvain-control="off"]');
+      if(invitation)await invitation.tap();
+      await page.waitForFunction(()=>[...document.querySelectorAll('nav[aria-label="Commandes du quartier"] button')].some(n=>n.innerText.trim()==='Mon rang et mes gains'));
+      if(await page.$('[data-beta-welcome][open]'))await page.keyboard.press('Escape');
+      const geometry=await hudGeometry();
+      console.log('HUD',width,JSON.stringify(geometry));
+      assert.deepEqual(geometry.map(x=>x.text),['Menu','Quartier','Objectif','Mon rang et mes gains']);
+      assert(geometry.every(x=>x.x>=0&&x.y>=0&&x.right<=width+1&&x.bottom<=height&&x.width>=44&&x.height>=44&&x.hit&&x.visible));
+      for(const [index,a] of geometry.entries()) for(const b of geometry.slice(index+1)) {
+        assert(a.right<=b.x+1||b.right<=a.x+1||a.bottom<=b.y+1||b.bottom<=a.y+1,'No HUD controls overlap');
+      }
+      await assertNoOverflow('HUD village'); await page.screenshot({path:resolve(output,`hud-portrait-${width}.png`)});
+      await page.evaluate(sel=>{window.__auditCanvas=document.querySelector(sel);},readyCanvas);
+      await open('button[aria-label="Recentrer le Quartier"]');
+      await page.waitForSelector(readyCanvas);
+      await open(summary);
+      const next=await page.waitForSelector('[data-village-activity-panel] [data-placard-next-action] button',{visible:true});
+      const objectiveText=await next.evaluate(n=>n.textContent.trim());
+      assert(objectiveText.length);
+      await open(villageBack);
+      await page.waitForSelector('[data-village-activity-panel]',{hidden:true});
+      const rankControl=await page.waitForFunction(sel=>[...document.querySelectorAll(sel+' '+ 'button[aria-haspopup="dialog"]')].find(n=>n.textContent.trim()==='Mon rang et mes gains'),{},toolbar);
+      await rankControl.asElement().tap();
+      const rankDialog=await page.waitForFunction(()=>[...document.querySelectorAll('dialog[open]')].find(n=>n.querySelector('strong')?.textContent==='Mon rang et mes gains'));
+      const rankClose=await rankDialog.asElement().$('button');
+      await rankClose.tap(); await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+      const settings='[data-village-settings] > summary';
+      await open(settings); await open('[data-village-toggle-labels]');
+      await page.waitForSelector('[aria-label="Les bâtiments du village"][data-hide-labels]');
+      await open(settings); await open('[data-village-toggle-labels]');
+      assert.equal(await page.$('[aria-label="Les bâtiments du village"][data-hide-labels]'),null);
+      await open(trigger); await checkOverflow();
+      await open(`${menu} [data-arena-learning-trigger]`);
+      await page.waitForSelector('dialog[data-sylvain-library][open]',{visible:true}); await awaitMenuClose();
+      await assertNoOverflow('Carnet'); await page.screenshot({path:resolve(output,`carnet-portrait-${width}.png`)});
+      await open('dialog[data-sylvain-library][open] button[aria-label="Fermer le carnet"]');
+      await page.waitForSelector('dialog[data-sylvain-library][open]',{hidden:true});
+      await open(trigger); await open(`${menu} [data-placard-nav="school"]`);
+      await page.waitForSelector('[data-school-home]',{visible:true}); await awaitMenuClose();
+      assert.equal(await page.$$eval('[data-school-home] [data-school-destination]',n=>n.length),3);
+      await assertNoOverflow('Accueil QuizzShow'); await page.screenshot({path:resolve(output,`quizzshow-portrait-${width}.png`)});
+      await open('[data-village-activity-panel] button[data-placard-back="hub"]');
+      await page.waitForSelector('[data-village-activity-panel]',{hidden:true});
+      assert.equal(await page.evaluate(sel=>window.__auditCanvas===document.querySelector(sel),readyCanvas),true,'The same rendered village survives destinations');
+      assert.deepEqual((await hudGeometry()).map(x=>x.text),geometry.map(x=>x.text));
+      results.push({scenario:'hud-portrait',width,height,geometry,objectiveText,rankOpenClose:true,settingsToggle:true,guideRoundTrip:true,quizzShowRoundTrip:true,canvasRetained:true});
+      console.log('PASS village',width,height);
+    }
+    return;
+  }
   if (visualStage === 'reessai') return checkRetry();
   for (const width of [1440, 320]) {
     await page.setViewport({width, height: width === 320 ? 710 : 900, isMobile: width === 320, hasTouch: width === 320});

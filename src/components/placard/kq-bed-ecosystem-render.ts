@@ -372,8 +372,16 @@ function movement(s:KqEcosystemScene,species:"worms"|"springtails"|"woodlice",i:
   const key=s.actorIds?.[species]?.[i];
   return key ? s.actorMotion?.[key]??1 : 1;
 }
+// Keep each guild legible at the same segment size. Naturalistic tints
+// echo the population bars; they encode role, not health or activity.
+const wormTints={
+  epigeic:['#853427','#ab5436','#963d2f','#eca277','#c95f4c','#ffe5ae','#ffb398'],
+  endogeic:['#485143','#7d845e','#606a50','#d1c791','#a4a675','#fff1c4','#d8d1a1'],
+  anecic:['#533545','#926171','#704c63','#d29e9a','#aa778e','#ffdbb7','#dfb4ba'],
+} as const;
 function worm(c:Pen,s:KqEcosystemScene,i:number,time:number,zoom:number){
   const id=s.actorIds?.worms?.[i],layer=id?s.actorLayers?.[id]:undefined;
+  const palette=id?.startsWith('endogeic:')?wormTints.endogeic:id?.startsWith('anecic:')?wormTints.anecic:wormTints.epigeic;
   const anchor=lane(s,i,.35,layer);
   const speed=activity(s,anchor.x,anchor.y)*movement(s,"worms",i),z=time*speed;
   const phase=z*(.128+i*.008)+i*2.8+.16*sin(.36*z+i*3.7);
@@ -386,14 +394,14 @@ function worm(c:Pen,s:KqEcosystemScene,i:number,time:number,zoom:number){
     points.push(lane(s,i,unit(f),layer));
   }
   path(c,points);c.strokeStyle='#170805';c.lineWidth=6.9;c.stroke();
-  c.strokeStyle='#853427';c.lineWidth=4.9;c.stroke();
+  c.strokeStyle=palette[0];c.lineWidth=4.9;c.stroke();
   for(let j=0;j<=n;j++){
     const p=points[j],q=points[j<n?j+1:j-1],v=j/n;
     const k=sin(v*PI)**.4,r=(1.34+1.68*k)*(.94+.095*sin(v*9-z*2.5));
     const a=atan2(q.y-p.y,q.x-p.x),band=v>.21&&v<.35;
-    oval(c,p.x,p.y,r*.93,r+(.24*(+band)),band?'#ab5436':'#963d2f',a);
-    oval(c,p.x-.33,p.y-.5,r*.84,r*.79,band?'#eca277':'#c95f4c',a);
-    oval(c,p.x-.7,p.y-1.11,r*.59,r*.28,band?'#ffe5ae':'#ffb398',a);
+    oval(c,p.x,p.y,r*.93,r+(.24*(+band)),band?palette[1]:palette[2],a);
+    oval(c,p.x-.33,p.y-.5,r*.84,r*.79,band?palette[3]:palette[4],a);
+    oval(c,p.x-.7,p.y-1.11,r*.59,r*.28,band?palette[5]:palette[6],a);
     if(j%2===0&&zoom>1.8)line(c,p.x+cos(a+PI/2)*r,p.y+sin(a+PI/2)*r,p.x-cos(a+PI/2)*r,p.y-sin(a+PI/2)*r,'#6933256a',.26);
   }
   // A transient depiction of an already fragmented leaf. It is not a new

@@ -5,6 +5,9 @@ import { createSupabaseServiceClient } from "./admin";
 import { settleKqCultureCycles } from "./kanab-quest-culture-cycle-backend";
 
 const errors: Record<string, string> = {
+  kq_manual_water_already_planned: "Ce bac a déjà une série d’arrosages. Annule les passages à venir pour en programmer une autre.",
+  kq_manual_water_no_access: "Ce bac n’est pas accessible. Libère une allée avant de programmer l’arrosage.",
+  kq_manual_water_no_operator: "Cet intervenant n’est plus disponible. Choisis quelqu’un d’autre.",
   kq_care_order_invalid: "Cette demande de soin est invalide.",
   kq_care_order_profile: "Ouvre ton entrepôt pour accéder aux soins.",
   kq_care_order_quote_changed: "Les besoins ou les ressources ont changé. Relis le devis avant de confirmer.",

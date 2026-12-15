@@ -57,6 +57,7 @@ function ProfileDialog({ profile, onSaved, onClose, onDiscard, draftScope, owner
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLDivElement>(null);
+  const nickname = useRef<HTMLInputElement>(null);
   const controls = useRef<HTMLElement>(null);
   const errorMessage = useRef<HTMLParagraphElement>(null);
   const inFlight = useRef(false);
@@ -108,6 +109,45 @@ function ProfileDialog({ profile, onSaved, onClose, onDiscard, draftScope, owner
     errorMessage.current?.focus({ preventScroll: true });
     errorMessage.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }, [error]);
+  useEffect(() => {
+    const modal = dialog.current;
+    const viewport = window.visualViewport;
+    if (step !== "look" || !modal || !viewport) return;
+    let frame = 0;
+    const clear = () => {
+      modal.removeAttribute("data-nickname-keyboard");
+      modal.style.removeProperty("--nickname-visible-top");
+      modal.style.removeProperty("--nickname-visible-height");
+    };
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        // Account for keyboards overlaying an unchanged layout viewport, not zoom.
+        const reduced = Math.abs(viewport.scale - 1) < .05 && window.innerHeight - viewport.height > 100;
+        const editing = document.activeElement === nickname.current;
+        if (!reduced || (!editing && !modal.hasAttribute("data-nickname-keyboard"))) {
+          clear();
+          return;
+        }
+        // Keep the controls in place during the blur preceding a touch click.
+        modal.style.setProperty("--nickname-visible-top", `${viewport.offsetTop}px`);
+        modal.style.setProperty("--nickname-visible-height", `${viewport.height}px`);
+        modal.setAttribute("data-nickname-keyboard", "");
+        if (editing) nickname.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+      });
+    };
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    modal.addEventListener("focusin", sync);
+    sync();
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      modal.removeEventListener("focusin", sync);
+      cancelAnimationFrame(frame);
+      clear();
+    };
+  }, [step]);
   useEffect(() => () => saveController.current?.abort(), []);
 
   const save = async () => {
@@ -159,7 +199,7 @@ function ProfileDialog({ profile, onSaved, onClose, onDiscard, draftScope, owner
   </div>;
 
   const nicknameField = <label className={styles.nickname} key="nickname">Ton surnom
-    <input autoComplete="nickname" autoCapitalize="none" spellCheck={false} value={draft.nickname} maxLength={24} placeholder="Ex. Loic29" aria-invalid={nicknameError || undefined} aria-describedby={`${nicknameHintId}${nicknameError ? ` ${nicknameErrorId}` : ""}`} onBlur={() => setNicknameTouched(true)} onChange={event => updateEditor({ nickname: event.target.value })} />
+    <input ref={nickname} autoComplete="nickname" autoCapitalize="none" spellCheck={false} value={draft.nickname} maxLength={24} placeholder="Ex. Loic29" aria-invalid={nicknameError || undefined} aria-describedby={`${nicknameHintId}${nicknameError ? ` ${nicknameErrorId}` : ""}`} onBlur={() => setNicknameTouched(true)} onChange={event => updateEditor({ nickname: event.target.value })} />
     <small id={nicknameHintId}>3 à 24 caractères : A–Z, a–z, 0–9, . _ -</small>
     {nicknameError ? <span id={nicknameErrorId} className={styles.fieldError}>Choisis un surnom de 3 à 24 caractères autorisés pour continuer.</span> : null}
   </label>;

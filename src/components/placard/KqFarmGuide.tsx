@@ -88,6 +88,8 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
   const anchor = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLElement | null>(null);
   const focusFrame = useRef(0);
+  const sowingFocus = useRef<HTMLDialogElement | null>(null);
+  const sowingFocusFrame = useRef(0);
   const titleId = useId();
 
   const guide = getSylvainGuide(state, observations);
@@ -135,11 +137,45 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
           if (r.top < 72 || r.bottom > height - 12) target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
         });
       }
+      const sowingDialog = sowingFocus.current;
+      if (sowingDialog && target.matches('[data-sylvain-target="prepare-packs"], [data-sylvain-target="prepare-choice"]') && sowingDialog.contains(target)) {
+        sowingFocus.current = null;
+        sowingFocusFrame.current = requestAnimationFrame(() => {
+          sowingFocusFrame.current = 0;
+          if (!sowingDialog.open || !target.isConnected || marker.current !== target) return;
+          const focused = document.activeElement;
+          if (focused && focused !== document.body && !focused.matches('[data-zone-section="culture"][aria-pressed="true"]')) return;
+          target.focus({ preventScroll: true });
+        });
+      }
       if (!target.classList.contains(styles.target)) target.classList.add(styles.target);
       if (!target.hasAttribute("data-sylvain-highlight")) target.setAttribute("data-sylvain-highlight", "");
     }
     marker.current = target;
   }, []);
+
+  useEffect(() => {
+    if (!active || replay || bookOpen) return;
+    function rememberSowing(event: MouseEvent) {
+      cancelSowing();
+      const sender = event.target instanceof Element && event.target.closest<HTMLElement>('[data-sylvain-target="prepare-bed-sow"]');
+      sowingFocus.current = sender ? sender.closest<HTMLDialogElement>('dialog[data-warehouse-unified-zone][open]') : null;
+    }
+    function cancelSowing() {
+      sowingFocus.current = null;
+      cancelAnimationFrame(sowingFocusFrame.current);
+      sowingFocusFrame.current = 0;
+    }
+    document.addEventListener("click", rememberSowing, true);
+    document.addEventListener("keydown", cancelSowing, true);
+    document.addEventListener("pointerdown", cancelSowing, true);
+    return () => {
+      cancelSowing();
+      document.removeEventListener("click", rememberSowing, true);
+      document.removeEventListener("keydown", cancelSowing, true);
+      document.removeEventListener("pointerdown", cancelSowing, true);
+    };
+  }, [active, replay, bookOpen]);
 
   const scan = useEffectEvent(() => {
     const root = anchor.current?.closest("[data-placard-view]");

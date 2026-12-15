@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState } from "react";
-import { ChevronRight, CircleAlert, Droplets, Fan, Gauge, Lightbulb, Snowflake } from "lucide-react";
+import { ChevronRight, CircleAlert, Droplets, Fan, Gauge, Lightbulb, MapPin, Snowflake } from "lucide-react";
 import { getKqZoneEquipmentEffects, type KqZoneEquipmentEffect } from "@/lib/kq-zone-equipment-effects";
 import type { KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import type { KqWarehouseCondition } from "@/lib/kanab-quest-warehouse-condition";
 import type { KqWarehouseIrrigationNetwork } from "@/lib/kanab-quest-warehouse-care";
 import type { RoomLifeAdapter, RoomLifeReport } from "@/lib/kq-room-life-contract";
 import styles from "./KqWarehouse.module.css";
+import board from "./KqWarehousePilotage.module.css";
 
 const format = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const describeNumber = (n: number, unit: string) => n && n < 0.005 ? `< 0,01 ${unit}` : `${n ? "+" : ""}${format(n)} ${unit}`;
@@ -43,10 +44,10 @@ function Coverage({device}: {device:KqZoneEquipmentEffect}) {
   </figure>;
 }
 
-export function KqZoneEquipmentEffects({state, zoneId, condition, network, adapter, reports, onReport, powerOutage, inProgress}: {
+export function KqZoneEquipmentEffects({state, zoneId, condition, network, adapter, reports, onReport, powerOutage, inProgress, canInspectPlaced, onInspectPlaced}: {
   state: KqWarehouseState; zoneId: string; condition?: KqWarehouseCondition | null; network?: KqWarehouseIrrigationNetwork;
   adapter?: RoomLifeAdapter; reports: Readonly<Record<string, RoomLifeReport>>; onReport: (report:RoomLifeReport) => void;
-  powerOutage?: boolean; inProgress: boolean;
+  powerOutage?: boolean; inProgress: boolean; canInspectPlaced?: (device: KqZoneEquipmentEffect) => boolean; onInspectPlaced?: (device: KqZoneEquipmentEffect) => void;
 }) {
   const id = useId();
   const [picked, setPicked] = useState<string>();
@@ -83,12 +84,14 @@ export function KqZoneEquipmentEffects({state, zoneId, condition, network, adapt
       <div className={styles.effectDevices} role="group" aria-label="Choisir un appareil">
         {effects.map(item => {
           const {icon: Icon,label} = families[item.family];
+          const similar = effects.filter(effect => effect.family === item.family);
+          const title = similar.length > 1 ? `${label} ${similar.indexOf(item) + 1}` : label;
           const chosen = item.id === device.id;
           return <button key={item.id} type="button" aria-pressed={chosen} aria-controls={`${id}-detail`}
-            aria-label={`${label} : ${item.name}, ${statuses[item.status]}`} data-zone-effect-device={item.id} data-zone-effect-status={item.status}
+            aria-label={`${title} : ${item.name}, ${statuses[item.status]}`} data-zone-effect-device={item.id} data-zone-effect-status={item.status}
             className={styles.effectTile} onClick={() => setPicked(item.id)}>
             <Icon aria-hidden="true" size={18} />
-            <span>{label}<small>{isInterrupted(item) ? statuses[item.status] : item.area !== undefined ? `${item.area}/${item.zoneArea} m²` : item.family === "water" ? "Raccordement" : "Installé"}</small></span>
+            <span>{title}<small>{isInterrupted(item) ? statuses[item.status] : item.area !== undefined ? `${item.area}/${item.zoneArea} m²` : item.family === "water" ? "Raccordement" : "Installé"}</small></span>
             <ChevronRight className={styles.effectTileArrow} aria-hidden="true" size={16} />
           </button>;
         })}
@@ -106,6 +109,12 @@ export function KqZoneEquipmentEffects({state, zoneId, condition, network, adapt
                 {device.qualityPoints ? <div><dt>Qualité au départ</dt><dd>{describeNumber(device.qualityPoints,"pt")}</dd></div> : null}
               </dl> : <p className={styles.effectNone}>{summary}</p>}
         </div>
+        {device.planTarget && onInspectPlaced && canInspectPlaced?.(device) ? <button type="button" className={board.control} aria-haspopup="dialog"
+          data-zone-effect-inspect={device.id} onClick={() => onInspectPlaced(device)}>
+          <MapPin size={16} aria-hidden="true" /> {device.planTarget === "lighting" ? "Voir l’éclairage sur le plan" : "Voir l’appareil sur le plan"}
+        </button> : !device.planTarget && <p className={styles.effectNone}>{
+          device.family === "water" ? "La centrale n’est pas localisée sur ce plan."
+            : "Équipement associé au bac, sans emplacement distinct sur le plan."}</p>}
       </div>
       <details className={styles.effectHelp}>
         <summary>{inProgress ? "Plan actuel, pas le bilan de la culture" : "Comment lire les effets ?"}</summary>

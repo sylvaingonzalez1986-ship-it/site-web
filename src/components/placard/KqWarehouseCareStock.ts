@@ -1,3 +1,4 @@
+import { isKqSoilPreparationProduct } from "@/lib/kq-care-delivery";
 import { getKqTerralbaEffect } from "@/lib/kq-terralba-effects";
 import { getKqCareProduct, KQ_CARE_PRODUCTS } from "@/lib/kanab-quest-care";
 import { getKqWarehouseInputPack, type KqWarehouseInputCode, type KqWarehousePreparations } from "@/lib/kanab-quest-warehouse-preparations";
@@ -36,6 +37,7 @@ export function getWarehouseCareShelfProducts(state: KqWarehouseCareSnapshot, st
     };
   });
   const products = KQ_CARE_PRODUCTS.flatMap((product): StockArticle[] => {
+    if (isKqSoilPreparationProduct(product.code)) return [];
     const item = stock?.items.find(entry => entry.code === product.code && entry.kind === "consumable");
     if (!item) return [];
     const quantity = item.availableQuantity;

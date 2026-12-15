@@ -9,12 +9,14 @@ import puppeteer from 'puppeteer-core';
 const root = process.cwd(), output = resolve(root, 'output/placard-staff-ui');
 const port = Number(process.env.KQ_STAFF_AUDIT_PORT ?? 3438);
 const origin = `http://127.0.0.1:${port}`;
+const hiringOutlook = process.argv.includes('--hiring-outlook');
 const recoveryOnly = process.argv.includes('--recovery-only');
 const reauthOnly = process.argv.includes('--reauth-only');
 const carouselOnly = process.argv.includes('--carousel-only');
 const productionOnly = process.argv.includes('--production-only');
 const benefitsOnly = process.argv.includes('--benefits-only');
-const impactDashboardOnly = process.argv.includes('--impact-dashboard-only');
+const impactPortraitOnly = process.argv.includes('--impact-portrait');
+const impactDashboardOnly = impactPortraitOnly || process.argv.includes('--impact-dashboard-only');
 const workPlanOnly = process.argv.includes('--work-plan-only');
 const workSceneOnly = process.argv.includes('--work-scene-only');
 const workScenePreview = workSceneOnly && process.argv.includes('--preview');
@@ -37,10 +39,11 @@ const processingQuotesOnly = process.argv.includes('--processing-quotes-only');
 const processingWorkOnly = processingQuotesOnly || process.argv.includes('--processing-work-only');
 const sharedTrimEdgeOnly = process.argv.includes('--shared-trim-edge-only');
 const sharedTrimOnly = process.argv.includes('--shared-trim-only') || sharedTrimEdgeOnly || trimMotionAlias;
-const reportName = commerceProspecting ? 'commerce-prospecting-report.json' : reauthOnly ? 'reauth-report.json' : recoveryOnly ? 'recovery-report.json' : carouselOnly ? 'carousel-report.json' : productionOnly ? 'production-report.json' : impactDashboardOnly ? 'impact-dashboard-report.json' : benefitsOnly ? 'benefits-report.json' : contractLifecycleOnly ? 'contract-lifecycle-report.json' : helpOnly ? 'help-dashboard-report.json' : dashboardOnly ? 'dashboard-report.json' : processingWorkOnly ? 'processing-work-report.json' : cultureWorkOnly ? 'culture-work-report.json' : weeklyPlanOnly ? 'weekly-plan-report.json' : employeeSheetOnly ? 'employee-sheet-report.json' : sharedTrimEdgeOnly ? 'shared-trim-edge-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : archiveOnly ? 'archive-report.json' : workScenePreview ? 'work-scene-preview-report.json' : workSceneOnly ? 'work-scene-report.json' : staffMomentsOnly ? 'staff-moments-report.json' : visualClarityOnly ? 'visual-clarity-report.json' : playerWorkOnly ? 'player-work-report.json' : prospectingOnly ? 'prospecting-report.json' : workPlanOnly ? 'work-plan-report.json' : 'report.json';
+const reportName = hiringOutlook ? 'hiring-outlook-report.json' : impactPortraitOnly ? 'impact-portrait-report.json' : commerceProspecting ? 'commerce-prospecting-report.json' : reauthOnly ? 'reauth-report.json' : recoveryOnly ? 'recovery-report.json' : carouselOnly ? 'carousel-report.json' : productionOnly ? 'production-report.json' : impactDashboardOnly ? 'impact-dashboard-report.json' : benefitsOnly ? 'benefits-report.json' : contractLifecycleOnly ? 'contract-lifecycle-report.json' : helpOnly ? 'help-dashboard-report.json' : dashboardOnly ? 'dashboard-report.json' : processingWorkOnly ? 'processing-work-report.json' : cultureWorkOnly ? 'culture-work-report.json' : weeklyPlanOnly ? 'weekly-plan-report.json' : employeeSheetOnly ? 'employee-sheet-report.json' : sharedTrimEdgeOnly ? 'shared-trim-edge-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : archiveOnly ? 'archive-report.json' : workScenePreview ? 'work-scene-preview-report.json' : workSceneOnly ? 'work-scene-report.json' : staffMomentsOnly ? 'staff-moments-report.json' : visualClarityOnly ? 'visual-clarity-report.json' : playerWorkOnly ? 'player-work-report.json' : prospectingOnly ? 'prospecting-report.json' : workPlanOnly ? 'work-plan-report.json' : 'report.json';
 const entry = `
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
 import {KqStaffDesk} from '/src/components/placard/KqStaffDesk';
+${hiringOutlook ? "import '/src/components/placard/kq-estran.css';" : ""}
 import {KqMarketHub} from '/src/components/placard/KqMarketHub';
 import {KqStaffRecoveryProvider} from '/src/components/placard/KqStaffRecoveryContext';
 ${reauthOnly ? "import {AccountLoginForm} from '/src/components/account/AccountLoginForm';" : ''}
@@ -62,6 +65,7 @@ const playerProfile=parseChanvrierProfile({nickname:'Sylvain',gender:'male',skin
 if(!playerProfile)throw Error('Invalid audit player profile');
 let profileState=new URLSearchParams(location.search).get('profile')??'ready',profileReads=0;
 let raw={state:createKqStaffState(now),revision:0,serverNow:now,cashCents:2500000,context:{businessStartedAt:now,reputation:800,instagramFollowers:3500,shopPartners:2,activeRuns:[{id:'test-run',name:'Culture de démonstration'}],processingBatches:[{id:'test-batch',flowerId:'test-flower',name:'Lot de démonstration',startedAt:now,readyAt:'2026-11-09T12:00:00.000Z'}],supplierInvoices:[],trimLots:[{flowerId:'trim-manual',name:'Récolte pour trim manuel',requiredWork:6,completedWork:0,mode:null,completedAt:null},{flowerId:'trim-machine',name:'Récolte pour trim machine',requiredWork:6,completedWork:0,mode:null,completedAt:null}]}};
+if(${hiringOutlook}){raw.cashCents=50000;raw.context.gameClockCutoverAt=now;}
 raw.context.trimQueueVersion=2;raw.context.trimLots=raw.context.trimLots.map((lot,index)=>({...lot,totalGrams:360,completedGrams:0,createdAt:new Date(Date.parse(now)-(2-index)*60000).toISOString()}));
 if(${recoveryOnly || reauthOnly}||${carouselOnly}||${productionOnly}||${benefitsOnly}||(${impactDashboardOnly}&&!new URLSearchParams(location.search).has('empty'))||(${dashboardOnly}&&new URLSearchParams(location.search).get('dashboard')!=='empty')||${processingWorkOnly}||${cultureWorkOnly}||${weeklyPlanOnly}||${employeeSheetOnly}||${sharedTrimOnly}||${workPlanOnly}||${workSceneOnly}||(${visualClarityOnly}&&new URLSearchParams(location.search).has('team'))){
  for(const code of ['anna','mael']){const candidate=projectKqStaffSnapshot(raw).candidates.find(candidate=>candidate.code===code),temporary=(${employeeSheetOnly}||${weeklyPlanOnly})&&code==='mael',weeklyHours=temporary?14:35;raw.state=applyKqStaffCommand(raw,{action:'hire',candidateCode:code,contract:temporary?'cdd':'cdi',weeklyHours,durationMonths:temporary?3:0,reason:temporary?'temporary-increase':'permanent',expectedMonthlyCostCents:getKqStaffMonthlyCost(candidate,weeklyHours).totalCents},'work-plan-'+code).state}
@@ -308,7 +312,7 @@ function CommerceProspectingFixture(){
  return <KqStaffRecoveryProvider ownerId="staff-owner-a"><KqTutorialApiProvider api={api}><KqMarketHub section={section} onSectionChange={setSection} onOpenShop={()=>{}} onOpenContact={id=>{window.__chosenShop=id}}/></KqTutorialApiProvider></KqStaffRecoveryProvider>;
 }
 function ProcessingFixture(){return <KqTutorialApiProvider api={processingApi}><main style={{maxWidth:980,margin:'24px auto',padding:16}}><KqCommerceDesk mode='sales' initialFlowerId={processingFlower} onOpenShop={()=>{}}/></main></KqTutorialApiProvider>}
-createRoot(document.getElementById('root')).render(${commerceProspecting}?<CommerceProspectingFixture/>:${reauthOnly}&&location.pathname==='/compte/connexion'?<main style={{maxWidth:480,margin:'24px auto',padding:16}}><h1>Connexion</h1><AccountLoginForm nextUrl={new URLSearchParams(location.search).get('next')??'/profil'}/></main>:${recoveryOnly || reauthOnly}?<RecoveryFixture/>:${processingWorkOnly}&&new URLSearchParams(location.search).has('processing')?<ProcessingFixture/>:${cultureWorkOnly}&&new URLSearchParams(location.search).has('culture-status')?<KqTutorialApiProvider api={api}><main style={{maxWidth:680,margin:'24px auto',padding:16}}><CultureStatusFixture/></main></KqTutorialApiProvider>:<Fixture/>);
+createRoot(document.getElementById('root')).render(${commerceProspecting}?<CommerceProspectingFixture/>:${reauthOnly}&&location.pathname==='/compte/connexion'?<main style={{maxWidth:480,margin:'24px auto',padding:16}}><h1>Connexion</h1><AccountLoginForm nextUrl={new URLSearchParams(location.search).get('next')??'/profil'}/></main>:${recoveryOnly || reauthOnly}?<RecoveryFixture/>:${processingWorkOnly}&&new URLSearchParams(location.search).has('processing')?<ProcessingFixture/>:${cultureWorkOnly}&&new URLSearchParams(location.search).has('culture-status')?<KqTutorialApiProvider api={api}><main style={{maxWidth:680,margin:'24px auto',padding:16}}><CultureStatusFixture/></main></KqTutorialApiProvider>:${hiringOutlook}?<div data-kq-skin="estran"><Fixture/></div>:<Fixture/>);
 `;
 const modules = {
   entry,
@@ -334,7 +338,7 @@ let browser, page;
 try {
   await server.listen();
   const trimSoftwareGl = sharedTrimOnly ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
-  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu', ...trimSoftwareGl] });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', ...trimSoftwareGl] });
   page = await browser.newPage(); page.setDefaultTimeout(30000); page.setDefaultNavigationTimeout(120000);
   page.on('pageerror', error => errors.push(error.message));
   await page.setRequestInterception(true); page.on('request', request => { const url = new URL(request.url()); if (['data:', 'blob:'].includes(url.protocol)) return void request.continue(); if (url.origin !== origin || url.pathname.startsWith('/api/')) { forbiddenRequests.push(request.url()); return void request.abort(); } void request.continue(); });
@@ -386,6 +390,29 @@ try {
     await keyActivate(`[data-staff-station="${kind === 'countryside' ? 'sales' : kind}"]`);
     if (kind !== 'trim') await page.waitForSelector('[data-player-work-form]', { visible: true });
     if (kind === 'countryside') await keyActivate('[data-player-prospecting-mode="countryside"]');
+  }
+  if (hiringOutlook) {
+    for (const [width,height] of [[320,710],[390,844],[844,390],[1280,900]]) {
+      await page.setViewport({width,height,isMobile:width<900,hasTouch:width<900});
+      await page.goto(origin, {waitUntil:'domcontentloaded'});
+      await keyActivate('[data-staff-tab="candidates"]');
+      await button('Choisir ce profil', '[data-candidate-code="anna"]');
+      await select('Temps hebdomadaire','7');
+      const firstPay = '[data-staff-hire-first-pay]';
+      assert.match(await page.$eval(firstPay,n=>n.textContent),/Première paie estimée.+504,09.+4,09/s);
+      assert.equal((await raw()).state.employees.length,0);
+      assert.equal((await calls()).length,0);
+      await page.$eval(firstPay,n=>n.scrollIntoView({block:'center',behavior:'instant'})); await shot('premiere-paie-'+width);
+      await button('Vérifier le contrat');
+      const review = await page.waitForSelector('dialog[open]');
+      assert.match(await review.evaluate(n=>n.textContent),/Première paie estimée.+Manque 4,09.+Débit à la signature/s);
+      assert.equal((await calls()).length,0);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]',{hidden:true});
+      assert.equal((await raw()).cashCents,50000);
+      assert.equal((await calls()).length,0);
+      await layout();results.push({width,height,firstPay:50409,shortfall:409,zeroCommand:true});
+    }
   }
   if (reauthOnly) {
     const dialog = '[data-staff-confirmation]', recover = '[data-staff-recover]', reconnect = '[data-staff-reconnect]';
@@ -990,7 +1017,36 @@ try {
     assert.equal((await calls()).length,1,'Hash station selection and preparation do not start work');
     await layout();results.push({width:320,passed:'Hash route enables sieve station and prefills transformation without starting work'});
   }
-  if (impactDashboardOnly) {
+  if (impactPortraitOnly) {
+    const impact='[data-staff-impact-dashboard]', manager='[data-staff-manage-details]', sectors=impact+' [role=tablist]', people=impact+' [data-staff-impact-person="all"]';
+    for (const width of [320,390]) {
+      await page.setViewport({width,height:844,hasTouch:true,isMobile:true});
+      await page.goto(origin,{waitUntil:'domcontentloaded'});
+      await page.waitForSelector('[data-guide-staff-ready="true"]');
+      await disclosure(manager,true);
+      await page.waitForSelector(sectors,{visible:true});
+      const measures=await page.evaluate((sectors,people)=>{
+        const groups=[document.querySelector(sectors),document.querySelector(people).parentElement];
+        return groups.map(node=>({visible:node.clientWidth,total:node.scrollWidth,buttons:node.querySelectorAll('button').length}));
+      },sectors,people);
+      assert(measures.every(group=>group.visible+1>=group.total));
+      assert(measures[0].buttons>=7&&measures[1].buttons>=3);
+      await keyActivate(people.replace('="all"','="work-plan-anna"'));
+      await keyActivate(sectors+' [data-staff-impact-sector="culture"]');
+      await page.focus(sectors+' [data-staff-impact-sector="culture"]');
+      await page.keyboard.press('ArrowRight');
+      await page.waitForSelector(sectors+' [data-staff-impact-sector="processing"][aria-selected=true]');
+      await page.setViewport({width:844,height:390,hasTouch:true,isMobile:true,isLandscape:true});
+      await page.waitForSelector(sectors+' [data-staff-impact-sector="processing"][aria-selected=true]',{visible:true});
+      await page.setViewport({width,height:844,hasTouch:true,isMobile:true});
+      await page.waitForSelector(sectors+' [data-staff-impact-sector="processing"][aria-selected=true]',{visible:true});
+      assert.equal((await calls()).length,0);
+      await layout();
+      await (await page.$(impact)).screenshot({path:resolve(output,`impact-portrait-${width}.png`)});
+      results.push({width,scope:'portrait impact dashboard',measures,keyboard:true,rotationKeptSelection:true,mutations:0});
+    }
+  }
+  if (impactDashboardOnly && !impactPortraitOnly) {
     const impact = '[data-staff-benefits-dashboard]', panel = '[data-staff-impact-panel]';
     const sectors = ['culture', 'processing', 'trim', 'communication', 'sales', 'administration', 'training'];
     const dayHours = [3, 2, 1, 2, 2, .5, 2], weekHours = [4, 5, 3, 5, 4, 1.5, 4];
@@ -2891,7 +2947,7 @@ try {
       results.push({ width, scope: 'Brittany prospecting map', checks: ['four departments and eight usable city buttons', 'keyboard and touch navigation', 'changing flavor and product profiles', 'informational exploration without writes', 'exact destination hours and travel cost', 'cancellation without mutation', 'network 125→126→127', 'Brest revisited beyond former local pool', 'two travel payments only', 'completed rewards do not replay', 'no horizontal overflow'], mutations: commands.length });
     }
   }
-  for (const width of reauthOnly || recoveryOnly || carouselOnly || productionOnly || impactDashboardOnly || benefitsOnly || process.argv.includes('--recruitment-only') || dashboardOnly || processingWorkOnly || cultureWorkOnly || weeklyPlanOnly || employeeSheetOnly || sharedTrimOnly || archiveOnly || workSceneOnly || workPlanOnly || prospectingOnly || playerWorkOnly || visualClarityOnly || staffMomentsOnly ? [] : [320, 390, 1440]) {
+  for (const width of hiringOutlook || reauthOnly || recoveryOnly || carouselOnly || productionOnly || impactDashboardOnly || benefitsOnly || process.argv.includes('--recruitment-only') || dashboardOnly || processingWorkOnly || cultureWorkOnly || weeklyPlanOnly || employeeSheetOnly || sharedTrimOnly || archiveOnly || workSceneOnly || workPlanOnly || prospectingOnly || playerWorkOnly || visualClarityOnly || staffMomentsOnly ? [] : [320, 390, 1440]) {
     await page.setViewport({ width, height: width < 500 ? 844 : 1000 });
     await page.goto(origin, { waitUntil: 'networkidle0' }); await page.evaluate(() => document.fonts.ready);
     await page.waitForSelector('[data-staff-desk] [role="meter"]'); await shot(`empty-${width}`);
@@ -2965,7 +3021,7 @@ try {
     await page.evaluate(() => window.__staff.unavailable()); await button('Actualiser'); await page.waitForSelector('[role="alert"]'); await shot(`unavailable-${width}`);
     results.push({ width, checks: ['layout', 'profile avatar renderer ready', 'keyboard dialogs', 'review without mutation', 'hire', 'invalid training', 'shared capacity', 'travel confirmation', 'part-time leave and cancellation', 'payroll', 'independent workshop', 'initial lot', 'parent locking', 'workshop retry', 'actual lot counts', 'player manual trim', 'machine purchase', 'employee machine trim', 'quality penalty review', 'trim completion', 'harvest callback', 'shared hours on return to Personnel', 'unavailable isolation'], mutations: (await calls()).length });
   }
-  for (const width of reauthOnly || recoveryOnly || carouselOnly || productionOnly || impactDashboardOnly || benefitsOnly || dashboardOnly || processingWorkOnly || cultureWorkOnly || weeklyPlanOnly || employeeSheetOnly || sharedTrimOnly || archiveOnly || workSceneOnly || workPlanOnly || prospectingOnly || playerWorkOnly || visualClarityOnly || staffMomentsOnly ? [] : [320, 1440]) {
+  for (const width of hiringOutlook || reauthOnly || recoveryOnly || carouselOnly || productionOnly || impactDashboardOnly || benefitsOnly || dashboardOnly || processingWorkOnly || cultureWorkOnly || weeklyPlanOnly || employeeSheetOnly || sharedTrimOnly || archiveOnly || workSceneOnly || workPlanOnly || prospectingOnly || playerWorkOnly || visualClarityOnly || staffMomentsOnly ? [] : [320, 1440]) {
     await page.setViewport({ width, height: width < 500 ? 844 : 1000 });
     await page.goto(origin, { waitUntil: 'networkidle0' }); await button('Recruter');
     await page.waitForSelector('[data-recruitment-cycle="0"]');

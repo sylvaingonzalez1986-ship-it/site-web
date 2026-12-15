@@ -65,7 +65,7 @@ function staffClockCutover(context: Pick<KqStaffRawSnapshot["context"], "gameClo
   return context.gameClockCutoverAt === undefined ? undefined : at(context.gameClockCutoverAt);
 }
 
-function staffInitialPayroll(raw: KqStaffRawSnapshot): Pick<KqStaffEmployee, "nextPayrollAt" | "payrollClockCutoverAt"> {
+export function staffInitialPayroll(raw: Pick<KqStaffRawSnapshot, "serverNow" | "context">): Pick<KqStaffEmployee, "nextPayrollAt" | "payrollClockCutoverAt"> {
   const startsAt = at(raw.serverNow), cutover = staffClockCutover(raw.context);
   if (cutover === undefined || startsAt < cutover) return { nextPayrollAt: new Date(startsAt + KQ_GAME_MONTH_MS).toISOString() };
   return { nextPayrollAt: new Date(kqGameDeadlineMs(startsAt, KQ_GAME_MONTH_MS, cutover)).toISOString(), payrollClockCutoverAt: new Date(cutover).toISOString() };
@@ -179,7 +179,7 @@ export function projectKqStaffSnapshot(raw: KqStaffRawSnapshot): KqStaffSnapshot
   const state = raw.state ?? createKqStaffState(raw.serverNow);
   assert(isKqStaffState(state), "État du personnel incompatible. Actualise le bureau.");
   const active = state.employees.filter(employee => employee.status === "active");
-  const { candidates, recruitment } = getKqStaffRecruitment(raw.context.businessStartedAt, raw.serverNow);
+  const { candidates, recruitment } = getKqStaffRecruitment(raw.context.businessStartedAt, raw.serverNow, staffClockCutover(raw.context));
   return { ...raw, state, calendar: staffCalendar(raw.context, raw.serverNow),
     recruitment, candidates: candidates.filter(candidate => !state.employees.some(employee => employee.code === candidate.code)),
     monthlyGrossCents: active.reduce((sum, employee) => sum + getKqStaffMonthlyCost(employee, employee.weeklyHours).grossCents, 0),
@@ -778,7 +778,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
       ...staffInitialPayroll(raw), paidUntil: raw.serverNow,
       grossEarnedCents: 0, overtimeGrossCents: 0, finalPaid: false, workDays, leave: [], completedTasks: 0 });
   } else if (command.action === "hire") {
-    const candidate = getKqStaffRecruitment(raw.context.businessStartedAt, raw.serverNow).candidates.find(row => row.code === command.candidateCode);
+    const candidate = getKqStaffRecruitment(raw.context.businessStartedAt, raw.serverNow, staffClockCutover(raw.context)).candidates.find(row => row.code === command.candidateCode);
     assert(candidate && !state.employees.some(row => row.code === candidate.code), "Ce candidat n’est plus disponible. Les candidatures changent tous les 15 jours de jeu ; ferme cette proposition et actualise les dossiers.");
     assert(state.employees.filter(row => row.status === "active").length < 8, "L’équipe peut accueillir huit salariés au maximum.");
     validateKqStaffContractTerms(candidate, command);

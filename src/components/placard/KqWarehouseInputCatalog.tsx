@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { getKqTerralbaEffect } from "@/lib/kq-terralba-effects";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
-import { formatKqCareDelivery, hasKqCareDelivery, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
+import { formatKqCareDelivery, hasKqCareDelivery, isKqSoilPreparationProduct, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqWarehouseInputPack, type KqWarehousePreparationItem } from "@/lib/kanab-quest-warehouse-preparations";
 import type { useWarehousePreparations } from "./useWarehousePreparations";
@@ -88,6 +88,7 @@ export function KqWarehouseInputCatalog({ register, initialCode, initialOnlyOwne
   const panel = useRef<HTMLDivElement>(null);
   const focused = useRef<string | undefined>(undefined);
   const entries = (register.state?.items ?? []).flatMap(item => {
+    if (isKqSoilPreparationProduct(item.code)) return [];
     const pack = item.kind === "consumable" && getKqWarehouseInputPack(item.code);
     return item.kind === "consumable" && pack ? [{ item, pack }] : [];
   });
@@ -102,7 +103,7 @@ export function KqWarehouseInputCatalog({ register, initialCode, initialOnlyOwne
     if (card) { focused.current = initialCode; card.scrollIntoView({ block: "start", behavior: "instant" }); card.focus({ preventScroll: true }); }
   }, [initialCode, register.state]);
   return <div className={styles.catalog} ref={panel}>
-    <p>Achète tes produits en flacons, sacs ou boîtes. En culture, ouvre <strong>Santé → Produits de soin</strong> pour traiter un problème. Les corrections locales Terralba restent achetables après le semis.</p>
+    <p>Pour traiter une culture, ouvre <strong>Soins</strong> sur le bac. Pour la perlite et le lombricompost du mélange, ouvre <strong>Sol vivant</strong> avant de semer.</p>
     <div className={styles.filters} role="group" aria-label="Famille de produits">
       <button type="button" aria-pressed={family === "all"} onClick={() => setFamily("all")}>Tout le catalogue</button>
       {(Object.keys(families) as Array<keyof typeof families>).map(key => <button key={key} type="button" aria-pressed={family === key} onClick={() => setFamily(key)}>{families[key]}</button>)}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import Image from "next/image";
 import { Bug, ChevronDown, Leaf, RefreshCw, Wallet } from "lucide-react";
 import { KQ_CARE_PRODUCTS, canApplyKqCareProduct } from "@/lib/kanab-quest-care";
-import { formatKqCareDelivery, hasKqCareDelivery, isKqDeficiencyOrder, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
+import { formatKqCareDelivery, hasKqCareDelivery, isKqSoilPreparationProduct, isKqInputDelivery, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqWarehouseInputPack } from "@/lib/kanab-quest-warehouse-preparations";
 import { getKqCareSectors, sectorKey, type KqCareSector } from "@/lib/kanab-quest-care-spatial";
@@ -158,8 +158,10 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
   };
   const matches = blindDiagnosis ? [] : getKqCareReserveProducts(state);
   const known = !!wallet && !loading && !loadError;
-  const products = view === "context" ? matches.filter(({ product }) => !cycleStock || !known
-    || (wallet.inventory[product.code] ?? 0) > 0 || !!getKqWarehouseInputPack(product.code) || retryApply === product.code).map(match => match.product) : KQ_CARE_PRODUCTS.filter(product => product.kind === view);
+  const products = (view === "context" ? matches.filter(({ product }) => !cycleStock || !known
+    || (wallet.inventory[product.code] ?? 0) > 0 || !!getKqWarehouseInputPack(product.code) || retryApply === product.code).map(match => match.product) : KQ_CARE_PRODUCTS.filter(product => product.kind === view))
+    .filter(product => !isKqSoilPreparationProduct(product.code))
+    .sort((a, b) => reserveView && wallet ? Number((wallet.inventory[b.code] ?? 0) > 0) - Number((wallet.inventory[a.code] ?? 0) > 0) : 0);
   const actions = getKqCareActionAvailability(known && !disabled && !pending && !recovering && !reserveState?.recovering ? wallet : null, state);
   const rayonCounts = reserveView ? actions?.usable : actions?.affordable;
   const badgeLabel = (count?: number) => reserveView ? count === 1 ? "produit utilisable" : "produits utilisables" : count === 1 ? "achat possible" : "achats possibles";
@@ -195,8 +197,8 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
       const pack = cycleStock || warehouseShop ? getKqWarehouseInputPack(product.code) : null;
       const delayed = !storage && hasKqCareDelivery(product.code);
       const delivery = wallet?.deliveries?.[product.code];
-      const orderHere = cycleStock && isKqDeficiencyOrder(product.code) && (stock !== null || retryBuy);
-      const canRestock = cycleStock && !!pack && !isKqDeficiencyOrder(product.code);
+      const orderHere = cycleStock && isKqInputDelivery(product.code) && (stock !== null || retryBuy);
+      const canRestock = cycleStock && !!pack && !isKqInputDelivery(product.code);
       const restocking = canRestock && restockCode === product.code;
       const order = orderQuote?.scope === applyScope && orderQuote.code === product.code ? orderQuote : null;
       const focus = spatial && state && observedTargets ? getKqCareFocusSectors(state, product) : [];
@@ -215,7 +217,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
         <div className={styles.productMain}>
           <div className={styles.illustration}>{artwork ? <Image src={artwork.src} alt={artwork.alt} width={72} height={72} sizes="72px" className={styles.productImage} /> : <Leaf aria-hidden="true" />}</div>
           <div className={styles.productIdentity}>
-            <small className={styles.stock} data-care-stock={stock ?? undefined} data-stocked={stock !== null && stock > 0 || undefined}>{stock === null ? "Stock à vérifier" : spatial || warehouseShop ? `${stock} charge${stock > 1 ? "s" : ""} en stock` : `${stock} passage${stock > 1 ? "s" : ""} disponible${stock > 1 ? "s" : ""}`}</small>
+            <small className={styles.stock} data-care-stock={stock ?? undefined} data-stocked={stock !== null && stock > 0 || undefined}>{stock === null ? "Stock à vérifier" : stock === 0 ? "Hors stock" : spatial || warehouseShop ? `${stock} charge${stock > 1 ? "s" : ""} en stock` : `${stock} passage${stock > 1 ? "s" : ""} disponible${stock > 1 ? "s" : ""}`}</small>
             <h3>{product.name}</h3>
             {known && wallet.deliveries?.[product.code] && <small>En livraison · arrivée le {formatKqCareDelivery(wallet.deliveries[product.code])}</small>}
             {pack && <small>{pack.name} · {pack.format}</small>}
@@ -245,7 +247,7 @@ export function KqCareShop({ request, storage, state, runId, disabled, embedded,
             {!order && <button type="button" className={styles.buy} data-care-order={product.code}
               disabled={disabled || busyNow || (!retryBuy && (!known || price === undefined || insufficientCash))}
               onClick={() => retryBuy ? void act(product.code, false) : price !== undefined && setOrderQuote({code:product.code, scope:applyScope, price})}>
-              {retryBuy ? "Vérifier la commande" : `${stock && stock > 0 ? "Réapprovisionner" : "Commander"} · ${price === undefined ? "prix à vérifier" : formatPrice(price)} · ${KQ_CARE_DELIVERY_HOURS} h de jeu`}
+              {retryBuy ? "Vérifier la commande" : `${stock && stock > 0 ? "Réapprovisionner" : "Acheter"} · ${price === undefined ? "prix à vérifier" : formatPrice(price)} · ${KQ_CARE_DELIVERY_HOURS} h de jeu`}
             </button>}
             {order && <div role="group" aria-label="Confirmer la commande" data-care-order-quote={product.code}>
               <p>1 conditionnement{pack ? ` · ${pack.chargesPerPack} charges` : ""} · {formatPrice(order.price)} · {KQ_CARE_DELIVERY_HOURS} h de jeu. Aucun soin lancé.</p>

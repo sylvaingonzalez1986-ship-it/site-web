@@ -42,6 +42,17 @@ describe("harvest navigation state", () => {
     expect(rows.find(row => row.id === "ready")?.flower).toBeUndefined();
   });
 
+  it("keeps a dryer-only lot when flowers are unavailable, never duplicating a confirmed stored lot", () => {
+    const transfer = { flowerId: "drying", varietyName: "Cherry Abacus", units: 270, readyAt: new Date(now + 60000).toISOString() };
+    const storage = { ...snapshot(), dryingTransfers: [transfer, { ...transfer, flowerId: "ready" }] };
+    const rows = getKqHarvestRows([], storage);
+    expect(rows.filter(row => row.id === "drying")).toEqual([{ id: "drying", name: transfer.varietyName, state: "storage", drying: transfer }]);
+    expect(rows.filter(row => row.id === "ready").map(row => row.state)).toEqual(["ready"]);
+    const recovered = getKqHarvestRows([flower("drying", "available")], storage);
+    expect(recovered.filter(row => row.id === "drying")).toHaveLength(1);
+    expect(isKqHarvestAtJury(recovered.find(row => row.id === "drying")!)).toBe(false);
+  });
+
   it("retains the available source during a partial API failure", () => {
     expect(getKqHarvestRows([flower("jury", "available")], null).map(row => row.id)).toEqual(["jury"]);
     expect(getKqHarvestRows([], snapshot()).map(row => row.id)).toEqual(["overflow", "ready", "curing"]);

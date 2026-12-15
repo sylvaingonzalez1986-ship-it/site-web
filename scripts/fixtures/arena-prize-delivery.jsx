@@ -8,12 +8,14 @@ import { ARENA_CUSTOMER_PRIZE_FORMULA } from '/src/lib/arena-customer-rewards';
 const key = 'arena-prize-delivery-fixture';
 const delivery = { id: '00000000-0000-4000-8000-000000000001', seasonCode: 'SAISON-TEST', kind: 'ranking', grams: 27, orderId: sessionStorage.getItem(key) };
 const calls = window.prizeDeliveryCalls = [];
+const payloads = window.prizeDeliveryPayloads = [];
 window.fetch = async (input, init) => {
   const url = new URL(input, location.href);
   const method = init?.method ?? 'GET';
   calls.push({ path: url.pathname, method });
   if (url.pathname !== '/api/arena/rewards/delivery' || method !== 'POST') throw new Error('Appel inattendu');
   const body = JSON.parse(init.body);
+  payloads.push(body);
   if (body.grantId !== delivery.id || body.postalCode !== '29200') return Response.json({ error: 'Données incorrectes' }, { status: 422 });
   const stored = sessionStorage.getItem(key);
   if (!stored) {

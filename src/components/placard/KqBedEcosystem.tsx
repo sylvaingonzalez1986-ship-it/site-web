@@ -22,7 +22,7 @@ const isFamily=(type:KqEcosystemHit["kind"]):type is Family=>type==="worms"||typ
 type Point={x:number;y:number};
 const maxZoom=18;
 type Camera=Point&{zoom:number};
-type BedProps={previewMulch?:KqMulchCode|null;animatePreview?:boolean;bed:KqLivingBed;zoneId:string;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number;observationOwner?:string;onPanel?:(name:"life"|"mulch"|"reserve"|"mix")=>void;onWater?:()=>void;onHealth?:()=>void;disabled?:boolean};
+type BedProps={previewMulch?:KqMulchCode|null;animatePreview?:boolean;bed:KqLivingBed;zoneId:string;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number;observationOwner?:string;onPanel?:(name:"life"|"mulch"|"reserve"|"mix")=>void;onWater?:()=>void;onResume?:()=>void;onHealth?:()=>void;disabled?:boolean};
 type Actor=KqBedWorm&{key:string;kind:Family;label:string;role:string;activity?:string;refuge?:boolean};
 type Reading={key:string;actors:Actor[];populations?:Partial<Record<Family,KqBedColony>>;pressure?:string|null;scene:KqEcosystemScene;spatial:ReturnType<typeof kqBedSpatial>;cycleCount:number;reserve:number;pending:KqLivingBed["feedSource"];phase:string|null;observedAt:number};
 const bounded=(cam:Camera):Camera=>({zoom:cam.zoom,x:clamp(cam.x,W/(2*cam.zoom),W-W/(2*cam.zoom)),y:clamp(cam.y,H/(2*cam.zoom),H-H/(2*cam.zoom))});
@@ -59,7 +59,7 @@ function reading(props:BedProps):Reading{
  return {key,scene,spatial,populations,pressure,actors,cycleCount:bed.cycles,reserve:bed.reserve,pending:bed.feedReadyAt?bed.feedSource:null,phase:growth?.label??null,observedAt:serverNow??0};
 }
 export function KqBedEcosystem(props:BedProps){
- const {bed,zoneId,running,stage,cycle,serverNow,observationOwner,onPanel,onWater,onHealth,disabled,previewMulch,animatePreview}=props;
+ const {bed,zoneId,running,stage,cycle,serverNow,observationOwner,onPanel,onWater,onResume,onHealth,disabled,previewMulch,animatePreview}=props;
  const latest=useMemo(()=>reading({bed,zoneId,running,stage,cycle,serverNow}),[bed,zoneId,running,stage,cycle,serverNow]);
  const [record,setRecord]=useState<{owner:string|undefined;readings:Reading[]}>({owner:observationOwner,readings:[]});
  const history=record.owner===observationOwner?record.readings:[];
@@ -211,6 +211,18 @@ export function KqBedEcosystem(props:BedProps){
   document.addEventListener("visibilitychange",visibility);
   return ()=>{requestDraw.current=()=>{};cancelAnimationFrame(raf);rect.disconnect();renderer.dispose();hits.current=[];document.removeEventListener("visibilitychange",visibility);};
  },[active,still]);
+ // The parent requests a return only after it has closed the watering view.
+ // On a remount the dialog is rendered after the bed's new reading arrives.
+ useEffect(()=>{
+  if(!onResume||disabled)return;
+  const frame=requestAnimationFrame(()=>{
+   const cutaway=dialog.current;
+   if(!cutaway?.isConnected||!trigger.current?.getClientRects().length)return;
+   if(!cutaway.open){cutaway.showModal();setActive(true);}
+   onResume();
+  });
+  return ()=>cancelAnimationFrame(frame);
+ },[onResume,disabled]);
  const open=()=>{if(!dialog.current||dialog.current.open)return;dialog.current.showModal();setActive(true);};
  const close=()=>dialog.current?.close();
  const finish=()=>{setActive(false);setJournal(false);setReplay(null);setInterventions(false);setPlayingHistory(false);setClean(false);if(!handoff.current)trigger.current?.focus();handoff.current=false;};
@@ -269,6 +281,10 @@ export function KqBedEcosystem(props:BedProps){
  const direct=(panel:"life"|"mulch"|"reserve"|"mix")=>{handoff.current=true;close();onPanel?.(panel);};
  const pickedActor=picked?chosen.actors.find(a=>a.key===picked.id):null;
  const namedOptions=chosen.actors;
+ const namedGroups=[
+  ...KQ_BED_WORM_GUILDS.map(guild=>({id:guild,label:KQ_BED_WORM_LABELS[guild].name,actors:namedOptions.filter(actor=>actor.key.startsWith(guild+":"))})),
+  ...(["springtails","woodlice"] as const).map(kind=>({id:kind,label:labels[kind],actors:namedOptions.filter(actor=>actor.kind===kind)})),
+ ].filter(group=>group.actors.length);
  const pickedPopulation=picked&&isFamily(picked.kind)?chosen.populations?.[picked.kind]:null;
  const selectedCell=cell===null?null:chosen.spatial.cells[cell];
  const timeline=bed.timeline;
@@ -318,7 +334,7 @@ export function KqBedEcosystem(props:BedProps){
          <div><dt>Âge et stade</dt><dd data-kq-individual-age>{Math.floor(pickedActor.age/4)} j {pickedActor.age%4*6} h de jeu · {pickedActor.stage==="adult"?"Adulte":"Juvénile"}</dd></div>
          <div><dt>Santé</dt><dd data-kq-individual-health>{pickedActor.health}/100</dd></div>
         </dl>
-        <p data-kq-habitat-live><b>Activité :</b> {pickedActor.activity??(live?.id===picked.id?live.action:picked.action)}</p>
+        <p data-kq-habitat-live><b>{pickedActor.activity?"Activité relevée":"Mouvement illustré"} :</b> {pickedActor.activity??(live?.id===picked.id?live.action:picked.action)}</p>
         <p><b>Fonction :</b> {pickedActor.role}</p>
        </article>:<>
         <strong>{picked.label}</strong>
@@ -345,7 +361,7 @@ export function KqBedEcosystem(props:BedProps){
       {chosen.spatial.decay!==null&&<p>Paillage transformé : {Math.round(chosen.spatial.decay*100)} % · indice de jeu.</p>}
       {chosen.scene.galleryDepths&&<p data-bed-observed-galleries>Galeries (surface · milieu · fond) : {chosen.scene.galleryDepths.join(" · ")} · indices de jeu.</p>}
       <p>Réserve : {chosen.reserve}/4{chosen.pending?` · ${chosen.pending==="residues"?"Résidus":"Lombricompost"} en transformation`:""}</p></div><div className={css.noteActions}>
-      {replay===null&&onWater&&<button type="button" onClick={()=>{handoff.current=true;close();onWater();}}>Arrosage</button>}
+      {replay===null&&running&&onWater&&<button type="button" onClick={()=>{handoff.current=true;close();onWater();}}>Arrosage</button>}
       {replay===null&&onPanel&&<button type="button" onClick={()=>direct("mulch")}>Paillage</button>}</div>
     </aside>}
     {journal&&<section id={journalId} aria-labelledby={journalId+"-title"} className={css.journal} data-bed-timeline>
@@ -379,7 +395,7 @@ export function KqBedEcosystem(props:BedProps){
     {interventions&&<aside className={css.note} aria-label="Intervenir dans le bac">
       <div className={css.noteBody} tabIndex={0}><strong>Intervenir dans ce bac</strong><p>Vérifie le coût, le temps et les prérequis avant de confirmer.</p></div>
       <div className={css.noteActions}>
-       {onPanel&&<><button type="button" onClick={()=>direct("mulch")}>Paillage</button><button type="button" onClick={()=>direct("reserve")}>Amendements</button><button type="button" onClick={()=>direct("life")}>Habitants</button></>}
+       {onPanel&&<><button type="button" onClick={()=>direct("mulch")}>Paillage</button><button type="button" onClick={()=>direct("reserve")}>Nutrition</button><button type="button" onClick={()=>direct("life")}>Habitants</button></>}
        {onWater&&running&&<button type="button" onClick={()=>{handoff.current=true;close();onWater();}}>Arroser</button>}
        {onHealth&&running&&<button type="button" onClick={()=>{handoff.current=true;close();onHealth();}}>Soins</button>}
       </div>
@@ -390,7 +406,7 @@ export function KqBedEcosystem(props:BedProps){
      <label className={css.select}><span className={css.sr}>Observer un habitant ou une matière</span><select value={(pickedActor?pickedActor.key:picked?.kind)??""} onChange={e=>{const value=e.target.value;const target=hits.current.find(h=>h.id===value||h.kind===value);
        const actor=namedOptions.find(a=>a.key===value);
        setPicked(target??(actor?{id:actor.key,kind:actor.kind,label:actor.label,x:W/2,y:H/2,action:"Observation en cours…",detail:""}:null));setInterventions(false);setTracked(null);setOverlay(false);setJournal(false);}}>
-       <option value="">Observer…</option>{namedOptions.length>0&&<optgroup label="Habitants suivis">{namedOptions.map(a=><option key={a.key} value={a.key}>{a.label} · nº {a.id}</option>)}</optgroup>}
+       <option value="">Observer…</option>{namedGroups.map(group=><optgroup key={group.id} label={group.label}>{group.actors.map(a=><option key={a.key} value={a.key}>{a.label} · nº {a.id}</option>)}</optgroup>)}
        {Object.entries(labels).filter(([v])=>!namedOptions.some(a=>a.kind===v)).map(([v,name])=><option key={v} value={v} disabled={v==="worms"?!chosen.scene.worms:v==="springtails"?!chosen.scene.springtails:v==="woodlice"?!chosen.scene.woodlice:v==="fungi"?!chosen.scene.fungi:v==="roots"?!chosen.scene.roots:!shownScene.mulch}>{name}</option>)}
      </select></label>
      {(onPanel||onWater||onHealth)&&<button type="button" aria-pressed={interventions} onClick={()=>{setInterventions(v=>!v);setJournal(false);setReplay(null);setPlayingHistory(false);setOverlay(false);setPicked(null);setTracked(null);}}>Agir</button>}

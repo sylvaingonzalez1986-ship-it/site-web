@@ -62,3 +62,11 @@
 @media (hover:hover) { .dashboard :is(.modes,.people,.sectors) button:hover:not(:disabled),.rules > summary:hover { --game-control-art:var(--game-control-gold,url('/placard/ui/control-gold-v2.webp')); } }
 @media (max-width:700px) { .dashboard { padding:14px; gap:12px; } .summary { grid-template-columns:minmax(0,1fr); gap:14px; } .total { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; } .outcomes { grid-template-columns:minmax(0,1fr); } .panel { padding:14px; } .sectors { grid-auto-columns:120px; } .hourStates { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; } .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } .allocation ul { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; } }
 @media (max-width:380px) { .dashboard { padding:12px 10px; } .modes { gap:5px; } .dashboard .modes button { padding:10px; font-size:13px; } .metrics dd { font-size:18px; } }
+
+/* Portrait: keep the filters and all sector tabs accessible in normal reading order. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .people { flex-wrap:wrap; overflow:visible; }
+  .dashboard .people button { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+  .sectors { grid-auto-flow:row; grid-auto-columns:auto; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; }
+  .dashboard .sectors button { overflow-wrap:anywhere; }
+}

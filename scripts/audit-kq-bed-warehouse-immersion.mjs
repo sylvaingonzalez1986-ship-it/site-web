@@ -10,6 +10,7 @@ if(process.env.KQ_BASELINE==="1"){
  const old=execFileSync("git",["show","407a71f:src/components/placard/KqLivingBedControls.tsx"],{encoding:"utf8"});
  source=source.replace("async load(id){", "async load(id){if(id.endsWith('/src/components/placard/KqLivingBedControls.tsx'))return "+JSON.stringify(old)+";");
 }
+source=source.replace("  optimizeDeps: {include: ['react', 'react-dom', 'react-dom/client', 'lucide-react']},", "  optimizeDeps: {noDiscovery: true,include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', '@vercel/analytics/react']},");
 assert(source.includes("const fetchOriginal=window.fetch.bind(window);"));
 const refugeWitness=await readFile("scripts/fixtures/kq-bed-refuge-outcomes.json","utf8").then(JSON.parse,error=>{
  if(error.code==="ENOENT")return null;
@@ -174,6 +175,10 @@ try{
    }
    await page.select(dlg+" select","anecic:"+(fixtureId+2));
    await page.waitForSelector(dlg+' [data-kq-individual="anecic:'+(fixtureId+2)+'"]');
+   const groups=await page.$$eval(dlg+" select optgroup",els=>els.map(group=>group.label));
+   assert.equal(groups.length,5,"Les trois familles de vers et les deux groupes d’arthropodes ont leur propre groupe");
+   assert.match(await page.$eval(dlg+' [data-kq-habitat-live]',e=>e.textContent),/Mouvement illustré/);
+
    assert.equal(await page.$eval(dlg+' [data-kq-individual-health]',e=>e.textContent),"91/100");
    await tap(dlg+' button[aria-label="Zoom avant"]');
    assert(await page.$eval(dlg,e=>e.getBoundingClientRect().width>=innerWidth-1));
@@ -188,6 +193,12 @@ try{
    await page.waitForSelector(menu+' [data-living-bed="'+id+'"]',{visible:true});console.log("Coupe refermée",id);
    assert.equal(await page.evaluate(()=>window.__mediumWrites),0);
    const button=await page.waitForSelector(menu+' button[aria-label="Fermer"]',{visible:true,timeout:10000});await button.tap();
+  }
+  if(process.argv.includes("--fauna-visual")) {
+   assert.deepEqual(errors,[]);
+   console.log(`${width}×${height}: deux bacs, groupes d’habitants, fiche tactile et aucune écriture`);
+   await page.close();
+   continue;
   }
   if(width===390){
    await page.waitForFunction(()=>Object.keys(localStorage).some(k=>k.startsWith("kq-bed-receipts-v2-")));
