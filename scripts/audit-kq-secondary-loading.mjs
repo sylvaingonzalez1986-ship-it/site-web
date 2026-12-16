@@ -96,7 +96,7 @@ try {
   await server.listen();
   browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
   let page;
-  const loader="[data-culture-loader]", sprout="[data-culture-sprout]", stem="[data-sprout-ready]";
+  const loader="[data-culture-loader]", sprout="[data-culture-sprout]", stem="[data-sprout-ready] [data-sprout-image]";
   const ready="[data-culture-view]";
   const open=async(speed,width,height,motion="no-preference",extra="",blockAtlas=false)=>{
     await page?.close();
@@ -105,7 +105,7 @@ try {
     if(blockAtlas){
       await page.setCacheEnabled(false);
       await page.setRequestInterception(true);
-      page.on("request",req=>req.url().endsWith("/culture-sprout-poses-v1.webp") ? req.abort() : req.continue());
+      page.on("request",req=>/culture-sprout-.*-v2\./.test(req.url()) ? req.abort() : req.continue());
     }
     await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:motion}]);
     await page.setViewport({width,height,isMobile:width<1000,hasTouch:width<1000});
@@ -129,6 +129,10 @@ try {
     assert.match(await page.$eval(status,n=>n.textContent),label);
     await requireSelector(status+" "+stem);
     assert(await page.$eval(status+" "+stem,n=>n.naturalWidth>0));
+    assert(await page.$eval(status+" [data-kq-loading-content]", n=>{
+      const art=n.firstElementChild.getBoundingClientRect(), label=n.lastElementChild.getBoundingClientRect();
+      return label.top>=art.bottom && Math.abs(art.left+art.width/2-label.left-label.width/2)<2;
+    }));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
     await page.waitForFunction(()=>!document.querySelector("[data-kq-game-loading]"),{timeout:5000});
     if(key==="sales") assert.match(await page.evaluate(()=>document.body.innerText),/Aucune vente/);

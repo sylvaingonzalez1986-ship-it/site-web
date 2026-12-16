@@ -6,7 +6,7 @@ import { KqCompetitionBotteCarousel } from "./KqCompetitionBotteCarousel";
 import { KqCompetitionDuelReveal } from "./KqCompetitionDuelReveal";
 import { KqCompetitionCardArt } from "./KqCompetitionCardArt";
 import { KqChapterHeading } from "./KqChapterHeading";
-import { KqLoadingSprout } from "./KqGameLoading";
+import { KqGameLoading } from "./KqGameLoading";
 import { KQ_COMPETITION_API, KQ_COMPETITION_DECK_LIMIT, type CompetitionAction, type CompetitionBoard, type CompetitionDuel, type CompetitionMode } from "@/lib/kq-competition-contract";
 import { KqGameDie } from "./KqGameDie";
 import "./kq-estran.css";
@@ -172,7 +172,7 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
       {unknown ? <button type="button" disabled={busy} onClick={() => pending.current && void send(pending.current)}>Vérifier cette action</button>
         : <button type="button" disabled={busy} onClick={() => void refresh()}>Actualiser</button>}
     </div>}
-    {!board ? (!problem && <div role="status"><KqLoadingSprout compact /> Ouverture de l’Arène…</div>) : <>
+    {!board ? (!problem && <KqGameLoading>Ouverture de l’Arène…</KqGameLoading>) : <>
       {tab !== "hall" && <nav className={styles.nav} aria-label="Dans l’Arène">
         <button type="button" onClick={returnToHall}>Retour à l’intérieur</button>
         {tab === "play" && <button type="button" onClick={showModes}>Changer de mode</button>}

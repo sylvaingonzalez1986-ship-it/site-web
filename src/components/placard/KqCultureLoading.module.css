@@ -1,13 +1,12 @@
 .loader {
   display: grid;
-  justify-items: start;
+  justify-items: center;
+  text-align: center;
   gap: .45rem;
   inline-size: 100%;
   min-inline-size: 0;
 }
 .illustration {
-  /* Four frames at 24 fps: one complete cycle every 1/6 second. */
-  --sprout-cycle: 166.667ms;
   position: relative;
   display: block;
   inline-size: clamp(5rem, 23vw, 8rem);
@@ -15,51 +14,40 @@
   overflow: hidden;
   flex: none;
 }
-.illustration[data-compact] { inline-size: clamp(2.5rem, 9vw, 3.75rem); }
-.fallback { display: block; width: 100%; height: 100%; }
-.atlas {
-  position: absolute;
-  inset: 0 auto auto 0;
-  display: block;
-  width: 200%;
-  height: 200%;
-  max-width: none;
-  opacity: 0;
-  transform: translate(-50%, -50%);
-}
-.atlas[data-sprout-ready] { opacity: 1; }
+.illustration[data-compact] { inline-size: clamp(3.125rem, 12vw, 4.25rem); }
+.fallback, .image { display: block; width: 100%; height: 100%; }
+.media { position: absolute; inset: 0; display: block; visibility: hidden; }
+.illustration[data-sprout-ready] .media { visibility: visible; }
+.illustration[data-sprout-ready] .fallback { visibility: hidden; }
 .statusLine {
-  display: inline-flex;
-  align-items: center;
-  gap: .6rem;
-  max-width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: .3rem;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  margin-inline: auto;
+  text-align: center;
   color: inherit;
 }
-.statusLine > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.statusLine > span:last-child { min-inline-size: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {
-  .illustration .fallbackGrowth {
+  .illustration:not([data-sprout-ready]) .fallbackGrowth {
+    transform-box: view-box;
     transform-origin: 50% 83%;
-    animation: sprout-fallback-grow var(--sprout-cycle) step-end infinite;
-  }
-  .illustration .atlas[data-sprout-ready] {
-    animation: sprout-atlas-grow var(--sprout-cycle) step-end infinite;
+    animation: sprout-fallback-grow 2s ease-out infinite;
   }
 }
-:global([data-motion="off"]) .illustration .atlas[data-sprout-ready] { animation: none; }
+:global([data-motion="off"]) .illustration[data-sprout-ready] .media { display: none; }
+:global([data-motion="off"]) .illustration[data-sprout-ready] .fallback { visibility: visible; }
 :global([data-motion="off"]) .illustration .fallbackGrowth { animation: none; transform: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   .illustration { inline-size: 4.25rem; }
-  .illustration[data-compact] { inline-size: 2.5rem; }
-}
-@keyframes sprout-atlas-grow {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  25% { transform: translate3d(-50%, 0, 0); }
-  50% { transform: translate3d(0, -50%, 0); }
-  75% { transform: translate3d(-50%, -50%, 0); }
+  .illustration[data-compact] { inline-size: 2.75rem; }
 }
 @keyframes sprout-fallback-grow {
-  0%, 100% { transform: scale(.13, .07); }
-  25% { transform: scale(.34, .41); }
-  50% { transform: scale(.64, .72); }
-  75% { transform: scale(1); }
+  0%, 12%, 100% { transform: scale(.13, .07); }
+  36% { transform: scale(.42, .45); }
+  65% { transform: scale(.76, .83); }
+  85%, 94% { transform: scale(1); }
 }

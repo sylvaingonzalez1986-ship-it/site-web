@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useSyncExternalStore } from 'react';
 import { useCookieConsent } from '@/components/cookies/CookieConsentProvider';
 import { ARENA_RELEVE_SCENES } from '@/lib/arena-releve';
-import { KqGameLoading, KqLoadingSprout } from '../placard/KqGameLoading';
+import { KqGameLoading, KqLoadingContent } from '../placard/KqGameLoading';
 import { KqBetaWelcome } from '../placard/KqBetaWelcome';
 import { QuarterCharacterGate } from './QuarterCharacterGate';
 import styles from './ArenaGameEntry.module.css';
@@ -13,7 +13,7 @@ import styles from './ArenaGameEntry.module.css';
 function IntroductionLoading() {
   return <div className={styles.loading} data-arena-introduction-loading role="status">
     <Image src={ARENA_RELEVE_SCENES.arrival} alt="" fill sizes="100vw" loading="eager" fetchPriority="high" />
-    <span className={styles.loadingLabel}><KqLoadingSprout compact />Ton accueil se prépare…</span>
+    <span className={styles.loadingLabel}><KqLoadingContent>Ton accueil se prépare…</KqLoadingContent></span>
   </div>;
 }
 

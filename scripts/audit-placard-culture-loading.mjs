@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import sharp from "sharp";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createServer, transformWithOxc } from "vite";
 import { Launcher } from "chrome-launcher";
 import puppeteer from "puppeteer-core";
 
-const root = process.cwd(), output = resolve(root,"output/culture-loading");
-const port = 3452, origin = `http://127.0.0.1:${port}`;
+const root = process.cwd(), output = resolve(root,process.env.WEBKIT_MODULE?"output/culture-loading-webkit":"output/culture-loading");
+const port = process.env.WEBKIT_MODULE?3453:3452, origin = `http://127.0.0.1:${port}`;
 const modules = {
   "next/image": `import React from "react";export default function Image({src,fill,priority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return <img {...props} src={src}/>;}`,
   "next/link": `import React from "react";export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,...p}){return <a {...p}/>;}`,
@@ -17,6 +18,7 @@ const modules = {
     import React from "react"; import { createRoot } from "react-dom/client";
     import arena from "/src/components/contest/ArenaRetro.module.css";
     import EntryLoading from "/src/app/arene/placard/loading";
+    import { KqGameLoading } from "/src/components/placard/KqGameLoading";
     import { KqWarehouse } from "/src/components/placard/KqWarehouse";
     import { KanabQuestDicePrototype } from "/src/components/placard/KanabQuestDicePrototype";
     import { KqTutorialApiProvider } from "/src/components/placard/KqTutorialApiContext";
@@ -33,7 +35,7 @@ const modules = {
         const route=String(path).split("?")[0].split("/").at(-1);
         const timing={route,start:performance.now()};
         window.timings.push(timing);
-        const wait=speed==="slow"?({bootstrap:1200,runs:440,warehouse:1000}[route]??0):speed==="long"&&route==="bootstrap"?8600:speed==="cycle"&&(route==="bootstrap"||route==="warehouse")?4300:8;
+        const wait=speed==="slow"?({bootstrap:1200,runs:440,warehouse:1000}[route]??0):speed==="long"&&route==="bootstrap"?8600:speed==="cycle"&&(route==="bootstrap"||route==="warehouse")?7500:8;
         await new Promise(resolve=>setTimeout(resolve,wait));
         timing.end=performance.now();
         if(options.signal?.aborted) throw new DOMException("Aborted","AbortError");
@@ -46,8 +48,8 @@ const modules = {
       }};
     function Fixture(){
       const [screen,setScreen]=React.useState("culture");
-      return <main className={"shell "+arena.surface}><header><button type="button" onClick={()=>setScreen("retour")}>← Mes cultures</button><strong>Culture</strong></header>
-        {params.has("entry")?<EntryLoading/>:params.has("warehouse")?<KqTutorialApiProvider api={api}><KqWarehouse embedded onClose={()=>setScreen("retour")}/></KqTutorialApiProvider>:screen==="culture"?<KqTutorialApiProvider api={api}><KanabQuestDicePrototype apiScope="player" viewMode="game" showAdminOperations={false}
+      return <main className={"shell "+arena.surface} data-motion={params.has("motion-off")?"off":undefined}><header><button type="button" onClick={()=>setScreen("retour")}>← Mes cultures</button><strong>Culture</strong></header>
+        {params.has("compact")?<KqGameLoading>Chargement en cours…</KqGameLoading>:params.has("entry")?<EntryLoading/>:params.has("warehouse")?<KqTutorialApiProvider api={api}><KqWarehouse embedded onClose={()=>setScreen("retour")}/></KqTutorialApiProvider>:screen==="culture"?<KqTutorialApiProvider api={api}><KanabQuestDicePrototype apiScope="player" viewMode="game" showAdminOperations={false}
            showWarehouseNavigation={false} cultureSection="active" onCultureSection={()=>setScreen("retour")}/></KqTutorialApiProvider>:<p data-return>Mes cultures</p>}
       </main>;
     }
@@ -73,148 +75,106 @@ const server = await createServer({root,configFile:false,envDir:false,cacheDir:r
       if(request.url?.split("?")[0]!=="/")return next();response.setHeader("Content-Type","text/html");response.end(html);
     });}}],
   server:{host:"127.0.0.1",port,strictPort:true,hmr:false,watch:null}});
-const errors=[], report={checks:[],timings:[]};
-let browser;
+const errors=[], report={engine:process.env.WEBKIT_MODULE?"WebKit":"Chromium",checks:[],pixels:[]};
+let browser, context, page;
 try {
   await mkdir(output,{recursive:true});
   await server.listen();
-  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
-  let page;
-  const loader="[data-culture-loader]", sprout="[data-culture-sprout]", stem="[data-sprout-ready]";
+  const nativeWebKit=process.env.WEBKIT_MODULE ? (await import(pathToFileURL(resolve(process.env.WEBKIT_MODULE)).href)).webkit : null;
+  browser=nativeWebKit ? await nativeWebKit.launch() : await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
+  const loader="[data-culture-loader]", sprout="[data-culture-sprout]", visibleImage="[data-sprout-ready] [data-sprout-image]";
   const ready="[data-culture-view]";
-  const open=async(speed,width,height,motion="no-preference",extra="",blockAtlas=false)=>{
+  const open=async(speed,width,height,motion="no-preference",extra="",blockImage=false)=>{
     await page?.close();
-    page=await browser.newPage();
-    page.on("pageerror",error=>errors.push(error.message));
-    if(blockAtlas){
-      await page.setCacheEnabled(false);
-      await page.setRequestInterception(true);
-      page.on("request",req=>req.url().endsWith("/culture-sprout-poses-v1.webp") ? req.abort() : req.continue());
+    await context?.close();
+    if(nativeWebKit){
+      context=await browser.newContext({viewport:{width,height},isMobile:width<1000,hasTouch:width<1000,reducedMotion:motion});
+      page=await context.newPage();
+      if(blockImage)await page.route("**/culture-sprout-*-v2.*",route=>route.abort());
+    }else{
+      page=await browser.newPage();
+      if(blockImage){
+        await page.setCacheEnabled(false);
+        await page.setRequestInterception(true);
+        page.on("request",req=>/culture-sprout-.*-v2\./.test(req.url())?req.abort():req.continue());
+      }
+      await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:motion}]);
+      await page.setViewport({width,height,isMobile:width<1000,hasTouch:width<1000});
     }
-    await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:motion}]);
-    await page.setViewport({width,height,isMobile:width<1000,hasTouch:width<1000});
+    page.on("pageerror",error=>errors.push(error.message));
     await page.goto(origin+"/?speed="+speed+extra,{waitUntil:"domcontentloaded"});
   };
-  const requireSelector=async(sel)=>page.waitForSelector(sel,{visible:true,timeout:14000}).catch(async cause=>{
+  const requireSelector=async(sel)=>page.waitForSelector(sel,nativeWebKit?{state:"visible",timeout:14000}:{visible:true,timeout:14000}).catch(async cause=>{
     console.error("Context",errors,await page.evaluate(()=>document.body.innerText.slice(0,700)));
     throw cause;
   });
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const diff=(a,b)=>{
+    assert.equal(a.length,b.length);
+    let pixels=0;
+    for(let i=0;i<a.length;i+=3)if(Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]))>10)pixels++;
+    return pixels/(a.length/3);
+  };
+  const takeFrames=async(name,count)=>{
+    const node=await requireSelector(sprout);
+    const box=await node.boundingBox();
+    assert(box && box.width>=40,"Pousse lisible sur écran étroit");
+    const clip={x:Math.floor(box.x),y:Math.floor(box.y),width:Math.floor(box.width),height:Math.floor(box.height)};
+    const frames=[];
+    const start=Date.now();
+    for(let i=0;i<count;i++){
+      const buf=await page.screenshot(nativeWebKit?{clip,animations:"allow"}:{clip});
+      if(i===0||i===3||i===6||i===9)await writeFile(resolve(output,name+"-"+i+".png"),buf);
+      frames.push({time:Date.now()-start,data:await sharp(buf).removeAlpha().raw().toBuffer()});
+      await wait([109,157,207][i%3]);
+    }
+    return frames;
+  };
+  const assertCentered=async()=>{
+    const rects=await page.$eval("[data-kq-loading-content]",root=>{
+      const art=root.firstElementChild.getBoundingClientRect(),label=root.lastElementChild.getBoundingClientRect();
+      return {delta:Math.abs((art.left+art.width/2)-(label.left+label.width/2)),gap:label.top-art.bottom,overflow:document.documentElement.scrollWidth>innerWidth+1};
+    });
+    assert(rects.delta<2 && rects.gap>=0 && !rects.overflow,JSON.stringify(rects));
+  };
   await open("fast",390,844);
   await requireSelector(ready);
   assert.equal(await page.$(loader),null);
-  report.checks.push("Rapide : écran disponible sans durée minimale imposée.");
-  for(const [width,height,motion] of [[320,740,"reduce"],[390,844,"no-preference"],[667,375,"no-preference"],[844,390,"no-preference"],[1280,900,"no-preference"]]){
-    await open("slow",width,height,motion);
-    await requireSelector(sprout);
-    await requireSelector(stem);
-    const frames=await page.$eval(stem,async n=>{
-      const samples=[];
-      for(let i=0;i<18;i++){
-        const css=getComputedStyle(n);
-        samples.push(css.transform);
-        await new Promise(resolve=>setTimeout(resolve,21));
-      }
-      return samples;
-    });
-    assert.equal(new Set(frames).size,motion==="reduce"?1:4);
-    assert(await page.$eval(stem,n=>n.naturalWidth>0&&getComputedStyle(n).opacity==="1"));
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-    if(width===390||width===320)await page.screenshot({path:resolve(output,`pousse-${width}.png`)});
-    await requireSelector(ready);
-    assert.equal(await page.$(loader),null);
-    report.checks.push(`${width} × ${height} : ${motion==="reduce"?"plante fixe visible":"quatre étapes animées"} puis disparition.`);
+  report.checks.push("Rapide : aucune durée minimale imposée.");
+  for(const [width,height] of [[320,640],[390,844],[844,390],[1280,900]]){
+    await open("slow",width,height,"no-preference","&compact");
+    await requireSelector(visibleImage);
+    await assertCentered();
+    if(width===390)await page.screenshot({path:resolve(output,"centrage-390.png")});
+    report.checks.push(width+" × "+height+" : libellé sous la pousse, axes alignés.");
   }
-  await open("slow",390,844,"no-preference","&entry",true);
-  await requireSelector(sprout+" [data-sprout-fallback]");
-  assert.equal(await page.$(stem),null);
-  assert.match(await page.$eval('[data-kq-game-loading]',n=>n.textContent),/Kanab Quest/);
-  report.checks.push("Image bloquée : dessin intégré visible au chargement de la route.");
-  const fallbackCycle=await page.$eval("[data-sprout-growth]",async n=>{
-    const samples=[];
-    for(let i=0;i<32;i++){
-      samples.push(getComputedStyle(n).transform);
-      await new Promise(resolve=>setTimeout(resolve,36));
-    }
-    return samples;
-  });
-  assert(new Set(fallbackCycle).size>=4);
-  assert(fallbackCycle.slice(16).includes(fallbackCycle[0]));
-  report.checks.push("Image bloquée : la pousse SVG grandit et recommence.");
-  await open("slow",390,844,"reduce","&entry",true);
-  await requireSelector("[data-sprout-growth]");
-  assert.equal(await page.$eval("[data-sprout-growth]",n=>n.getAnimations().length),0);
-  await open("slow",844,390,"no-preference","&entry");
-  await requireSelector(stem);
-  const atlasCycle=await page.$eval(stem,async n=>{
-    const samples=[];
-    for(let i=0;i<50;i++){
-      const css=getComputedStyle(n);
-      samples.push(css.transform);
-      await new Promise(resolve=>setTimeout(resolve,21));
-    }
-    return samples;
-  });
-  assert.equal(new Set(atlasCycle.slice(0,23)).size,4);
-  assert.equal(new Set(atlasCycle.slice(23,46)).size,4);
-  report.checks.push("Image disponible : quatre poses répétées tant que le chargement dure.");
-  // Confirm paint, not merely computed styles: sample each of the four
-  // half-open frame intervals twice on both sizes of the actual component.
-  for (const [variant, blockAtlas, target] of [
-    ["entry", false, stem], ["", false, stem], ["entry", true, "[data-sprout-growth]"],
-  ]) {
-    await open("long",390,844,"no-preference",variant ? "&entry" : "",blockAtlas);
-    await requireSelector(target);
-    const duration=await page.$eval(target,n=>n.getAnimations()[0].effect.getComputedTiming().duration);
-    assert(Math.abs(duration-4*1000/24)<.1,"Quatre poses à 24 images/s");
-    const art=await page.$(sprout);
-    const frames=[];
-    for (let frame=0;frame<8;frame++) {
-      await page.$eval(target,async(n,ms)=>{
-        const motion=n.getAnimations()[0];
-        motion.pause(); motion.currentTime=ms;
-        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      },frame*1000/24+10);
-      const png=await art.screenshot({path:resolve(output,`image-${variant||"culture"}-${blockAtlas?"svg":"atlas"}-${frame}.png`)});
-      frames.push(await sharp(png).removeAlpha().raw().toBuffer());
-    }
-    const different=(a,b)=>{ assert.equal(a.length,b.length); let pixels=0;
-      for(let i=0;i<a.length;i+=3) if(Math.max(...[0,1,2].map(j=>Math.abs(a[i+j]-b[i+j])))>4)pixels++;
-      return pixels/(a.length/3);
-    };
-    for(let i=0;i<4;i++) {
-      for(let j=i+1;j<4;j++) assert(different(frames[i],frames[j])>.025,"Quatre rendus réellement différents");
-      assert(different(frames[i],frames[i+4])<.015,"Les mêmes dessins reviennent, à l’antialiasing près");
-    }
-    report.checks.push(`Captures 390 px : quatre images à 24 i/s, boucle répétée (${variant||"culture"}, ${blockAtlas?"SVG":"atlas"}).`);
+  for(const [name,extra,blocked,motion] of [
+    ["image-native","&compact",false,"no-preference"],
+    ["svg-secours","&entry",true,"no-preference"],
+    ["mouvement-reduit","&compact",false,"reduce"],
+    ["mouvement-coupe","&compact&motion-off",false,"no-preference"],
+  ]){
+    await open("cycle",390,844,motion,extra,blocked);
+    if(blocked)await requireSelector("[data-sprout-fallback]");
+    else if(name!=="mouvement-coupe")await requireSelector(visibleImage);
+    await assertCentered();
+    if(motion==="reduce")assert(await page.$eval("[data-sprout-image]",n=>n.currentSrc.endsWith("/culture-sprout-still-v2.webp")));
+    const snapshots=await takeFrames(name,blocked||name==="image-native"?19:6);
+    const deltas=snapshots.slice(1).map((next,i)=>diff(snapshots[i].data,next.data));
+    if(blocked||name==="image-native"){
+      assert(snapshots.at(-1).time>3600,"Observation spontanée sur presque deux cycles");
+      assert(deltas.slice(0,8).filter(x=>x>.02).length>=2 && deltas.slice(8).filter(x=>x>.02).length>=2,name+": "+JSON.stringify(deltas));
+    }else assert(deltas.every(x=>x<.004),name+": la réduction de mouvement doit être respectée.");
+    report.pixels.push({name,tempsMs:snapshots.at(-1).time,variations:deltas.map(x=>Math.round(x*1000)/1000)});
   }
-
-
-  await open("slow",844,390,"no-preference","&warehouse");
-  await requireSelector(sprout);
-  await requireSelector('[data-grow-isometric]');
+  await open("cycle",390,844,"no-preference","&warehouse");
+  await requireSelector(visibleImage);
+  await assertCentered();
+  await requireSelector("[data-grow-isometric]");
   assert.equal(await page.$(sprout),null);
-  report.checks.push("Entrepôt : la pousse apparaît pendant la lecture de l’installation.");
-  for (const [extra,blocked,element,after] of [["",false,stem,ready],["",true,"[data-sprout-growth]",ready],["&warehouse",true,"[data-sprout-growth]",'[data-grow-isometric]']]) {
-    await open("cycle",390,844,"no-preference",extra,blocked);
-    await requireSelector(element);
-    const samples=await page.$eval(element,async n=>{
-      const samples=[],start=performance.now();
-      while(n.isConnected && performance.now()-start<3250){
-        const css=getComputedStyle(n);
-        samples.push({t:performance.now()-start,pose:css.transform});
-        await new Promise(resolve=>setTimeout(resolve,21));
-      }
-      return samples;
-    });
-    const cycle=(from,to)=>new Set(samples.filter(v=>v.t>=from&&v.t<to).map(v=>v.pose));
-    assert(samples.at(-1)?.t>=2900,"Deux cycles observés sans déplacer le temps");
-    assert(cycle(0,1020).size===4 && cycle(1020,2040).size===4,"Croissance visible pendant les deux cycles");
-    await requireSelector(after);
-    assert.equal(await page.$(element),null);
-    report.checks.push(`Temps réel : 2 cycles puis disparition (${extra?'compact':'culture'}, ${blocked?'image bloquée':'image chargée'}).`);
-  }
+  report.checks.push("Entrepôt : affichage provisoire puis disparition à la réponse.");
   await open("long",390,844);
-  await page.waitForFunction(()=>document.querySelector('[data-culture-loader] [role="status"]')?.textContent.includes("plus de temps"),{timeout:14000});
+  await page.waitForFunction(()=>document.querySelector('[data-culture-loader] [role="status"]')?.textContent.includes("plus de temps"),...(nativeWebKit?[undefined,{timeout:14000}]:[{timeout:14000}]));
   await page.click("header button");
   await requireSelector("[data-return]");
   assert.equal(await page.$(loader),null);

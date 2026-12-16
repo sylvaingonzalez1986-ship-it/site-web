@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { KqLoadingSprout } from "./KqGameLoading";
+import { KqLoadingContent } from "./KqGameLoading";
 import { getKqRoomEquipmentOffer, projectKqRoomEquipment, validateKqRoomEquipment } from "@/lib/kq-warehouse-room-equipment";
 import { kqWarehouseShopPlacement } from "@/lib/kq-warehouse-shop-placement";
 import { KqZoneIncidentCare } from "./KqZoneIncidentCare";
@@ -2685,7 +2685,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       {adoptingServicePlan && <p className={styles.warning} data-warehouse-adoption>Seul le matériel affecté aux zones comptera dans la capacité. Le reste sera conservé en réserve.{adoptionBlocked && " Agrandis le stockage pour accueillir tes lots."}</p>}
       {adoptionBlocked && !adoptingServicePlan && <p className={styles.warning} data-warehouse-capacity-blocked>Stockage insuffisant pour tes lots. Agrandis la zone ou change de gamme.</p>}
       {!snapshot || !draft || !summary || !installedSummary ? <div className={styles.loading} role="status">{loading
-        ? <><KqLoadingSprout compact />Chargement de ton installation…</>
+        ? <KqLoadingContent>Chargement de ton installation…</KqLoadingContent>
         : "L’entrepôt n’est pas disponible. Tu peux réessayer avec le bouton Actualiser."}</div> : <>
           {firstInstallationConfirmed && <div className={`${styles.campaignLaunch} ${styles.preparationAccess}`} data-warehouse-first-installation>
             <div className={styles.firstInstallation}>
