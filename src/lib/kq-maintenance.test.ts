@@ -8,8 +8,10 @@ it("makes the maintenance switch reversible", () => {
   expect(isKqMaintenanceEnabled()).toBe(false);
 });
 it("keeps the Carnet and ranking entry outside maintenance", () => {
-  expect(isKqMaintenancePlayEntry({})).toBe(true);
+  expect(isKqMaintenancePlayEntry({})).toBe(false);
   expect(isKqMaintenancePlayEntry({ mode: "jouer" })).toBe(true);
+  expect(isKqMaintenancePlayEntry({ vue: "jouer" })).toBe(true);
+  expect(isKqMaintenancePlayEntry({ mode: "jouer", vue: "carnet" })).toBe(false);
   expect(isKqMaintenancePlayEntry({ vue: "carnet" })).toBe(false);
   expect(isKqMaintenancePlayEntry({ mode: "classement" })).toBe(false);
 });

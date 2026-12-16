@@ -60,6 +60,7 @@ beforeEach(() => {
   vi.stubEnv("CONTEST_FEATURE_ALLOW_PRODUCTION", "true");
   vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "true");
   vi.stubEnv("KQ_PLAYER_API_LIVE", "false");
+  vi.stubEnv("KQ_GAME_MAINTENANCE", "false");
   vi.stubEnv("CONTEST_NOTEBOOK_ENABLED", "true");
   vi.spyOn(Date, "now").mockReturnValue(openingAt + 1);
   mocks.cookieValues.mockReturnValue([]);
@@ -80,11 +81,20 @@ afterEach(() => {
 });
 
 describe("Arena discovery page access", () => {
+  it("shows discovery during maintenance without advertising access to the game", async () => {
+    vi.stubEnv("KQ_GAME_MAINTENANCE", "true");
+    vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "false");
+    const hub = await visit();
+    expect(hub.type).toBe(ContestArenaHub);
+    expect(hub.props).toMatchObject({ maintenance: true, gameOpen: false, publicBeta: false, notebookOpen: true });
+    expect(mocks.session).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])("opens the game and rankings without an unapproved prize season, signed in=%s", async signedIn => {
     vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "false");
     if (signedIn) connectOrdinaryCustomer();
     const hub = await visit();
-    expect(hub.props).toMatchObject({ guest: !signedIn, gameOpen: true, notebookOpen: true });
+    expect(hub.props).toMatchObject({ guest: !signedIn, gameOpen: true, notebookOpen: true, publicBeta: true });
     const ranking = await visit({ vue: "classement" });
     expect(ranking.type).toBe(ContestHubClient);
     expect(ranking.props).toMatchObject({ initialView: "classement", isAuthenticated: signedIn, isPlacardPlayerEnabled: true, seasonPrizesOpen: false });

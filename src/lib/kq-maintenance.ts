@@ -7,6 +7,5 @@ export function isKqMaintenanceEnabled(): boolean {
 }
 
 export function isKqMaintenancePlayEntry(params: { mode?: string; vue?: string }): boolean {
-  if (params.vue && params.vue !== "jouer") return false;
-  return !params.mode || params.mode === "jouer";
+  return (params.vue ?? params.mode) === "jouer";
 }

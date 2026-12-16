@@ -68,8 +68,9 @@ export async function getCompetitionBoard(owner: string): Promise<CompetitionBoa
       .order("created_at", { ascending: false }).limit(32).then(r => (checked(r) ?? []) as Row[]),
     db.from(attemptsTable).select(attemptColumns).eq("owner_id", owner).eq("version", KQ_COMPETITION_VERSION).eq("mode", "practice")
       .order("created_at", { ascending: false }).limit(1).maybeSingle().then(r => checked(r) as Row | null),
-    db.rpc("rpc_kq_competition_ranking", { p_owner: owner, p_from: clock.rankingFrom }).then(r => checked(r) as Array<{rank:number;owner_id:string;wins:number;duels:number}>),
+    db.rpc("rpc_kq_competition_complete_ranking", { p_owner: owner, p_from: clock.rankingFrom }).then(r => checked(r) as { calculating: boolean; ranking: Array<{rank:number;owner_id:string;wins:number;duels:number}> }),
   ]);
+  if (typeof rank?.calculating !== "boolean" || !Array.isArray(rank.ranking)) throw new Error("competition_ranking_unavailable");
   const ranked = rated.find(row => row.day === clock.day) ?? rated[0];
   const recent = rated.filter(row => row.day !== clock.day).slice(0, 2).map(row => row.buddie_code);
   const ownEntries = rated.filter(row => row.submitted_at).map(row => row.id);
@@ -90,7 +91,8 @@ export async function getCompetitionBoard(owner: string): Promise<CompetitionBoa
     cards: KQ_COMPETITION_CARD_CATALOG.filter(c => c.status === "deck" && (stock[c.code]?.copies ?? 0) > 0).map(c => displayCard(c, stock)),
     ranked: ranked ? publicAttempt(ranked, stock, clock) : null,
     practice: practice ? publicAttempt(practice, stock, clock) : null,
-    ranking: (rank ?? []).map(row => ({ rank: row.rank, player: playerLabel(row.owner_id), wins: row.wins, duels: row.duels, own: row.owner_id === owner })),
+    rankingCalculating: rank.calculating,
+    ranking: rank.ranking.map(row => ({ rank: row.rank, player: playerLabel(row.owner_id), wins: row.wins, duels: row.duels, own: row.owner_id === owner })),
     duels: duels.map(d => {
       const wasA = ownSet.has(d.a);
       const rounds = (d.rounds as Array<{ label: string; winner: string; tieBreak?: boolean }>).map((round, index) => ({

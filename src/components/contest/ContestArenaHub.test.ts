@@ -16,6 +16,19 @@ vi.mock("./ArenaJourneyEntry", () => ({ ArenaJourneyEntry: () => createElement("
 vi.mock("./ArenaPrelaunchCharacter", () => ({ ArenaPrelaunchCharacter: () => createElement("button", {}, "Créer mon personnage") }));
 
 describe("Arena home", () => {
+  it("keeps the original illustrated choices in public beta and in maintenance", () => {
+    const beta = renderToStaticMarkup(createElement(ContestArenaHub, { gameOpen: true, publicBeta: true }));
+    const maintenance = renderToStaticMarkup(createElement(ContestArenaHub, { gameOpen: false, maintenance: true }));
+    expect(beta).toContain('data-arena-release="beta"');
+    expect(beta).toContain('href="/arene/placard"');
+    expect(maintenance).toContain('data-arena-release="maintenance"');
+    expect(maintenance).not.toContain('href="/arene/placard"');
+    for (const html of [beta, maintenance]) {
+      expect(html).toContain('/contest/map/arena-roman-sylvain-v7.webp');
+      expect(html).toContain('href="/arene/carnet/regular"');
+    }
+  });
+
   it("lets a guest read public activities while the Quarter is still in private testing", () => {
     const html = renderToStaticMarkup(createElement(ContestArenaHub, { gameOpen: false, guest: true }));
     expect(html).toContain('href="/arene/carnet/regular"');

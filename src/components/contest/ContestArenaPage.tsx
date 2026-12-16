@@ -40,6 +40,8 @@ import {
   sanitizePublicContestRankingItem,
 } from "@/lib/contest-public-api";
 import type { PublicCustomer } from "@/types/customer";
+import { isKqMaintenanceEnabled } from "@/lib/kq-maintenance";
+import { isKqMaintenanceAdminIdentity } from "@/lib/kanab-quest-player-request-access";
 
 export type ContestArenaPageProps = {
   searchParams: Promise<{ season?: string; category?: string; track?: string; vue?: string; mode?: string; ouverture?: string; entry?: string; edit?: string; view?: string; "premiere-culture"?: string }>;
@@ -143,7 +145,12 @@ export async function ContestArenaPage({ searchParams, surface = "arena" }: Cont
       || (contestEnabled && hasArenaBetaAccess(session?.customer));
     const gameOpen = isKqGameOpen() || seasonPrizesOpen;
     if (surface === "arena" && !params.vue && contestEnabled) {
-      return <ContestArenaHub key={session?.customerId ?? "guest"} notebookOpen={notebookOpen} gameOpen={gameOpen} guest={!session} />;
+      const maintenance = isKqMaintenanceEnabled();
+      const requested = params.mode;
+      const initialMode = requested === "carnet" || requested === "classement" ? requested : "jouer";
+      return <ContestArenaHub key={session?.customerId ?? "guest"} notebookOpen={notebookOpen}
+        gameOpen={maintenance ? isKqMaintenanceAdminIdentity(session) : gameOpen} guest={!session}
+        maintenance={maintenance} publicBeta={!maintenance && isKqGameOpen()} initialMode={initialMode} />;
     }
     if (notebookRequested ? !notebookOpen : !canCustomerAccessContestFeatureServer(session?.customer ?? null, { adminAuthorized })) {
       if (notebookRequested) notFound();

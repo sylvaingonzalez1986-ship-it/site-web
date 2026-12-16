@@ -1,4 +1,4 @@
-/** Real ArenaWorldMap geometry and input audit. All navigation/profile destinations are local fixtures. */
+/** Real ArenaWorldMap geometry and input audit. All navigation destinations are local fixtures. */
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -11,25 +11,24 @@ const root = process.cwd();
 const output = resolve(root, 'output/arena-silhouettes');
 const port = Number(process.argv.find(argument => argument.startsWith('--port='))?.slice(7) ?? 3238);
 const origin = `http://127.0.0.1:${port}`;
-const ids = ['carnet', 'jouer', 'classement', 'profil'];
+const ids = ['carnet', 'jouer', 'classement'];
 const routes = { carnet: '/arene/carnet/regular', jouer: '/arene/placard', classement: '/arene?vue=classement' };
 // Read independently from the source artwork, not copied from the geometry implementation.
-const landmarks = { profil: [580, 880], carnet: [877, 697], jouer: [1085, 400], classement: [215, 490] };
+const landmarks = { carnet: [877, 697], jouer: [1085, 400], classement: [215, 490] };
 const emptyDecor = [[20, 30], [600, 200], [1450, 950], [480, 395]];
 const modules = {
   entry: `import React from 'react';import {createRoot} from 'react-dom/client';
     import '/src/app/globals.css';
-    import {ArenaWorldMap} from '/src/components/contest/ArenaWorldMap';
-    import styles from '/src/components/contest/ArenaHome.module.css';
-    import retro from '/src/components/contest/ArenaRetro.module.css';
+    import {ContestArenaHub} from '/src/components/contest/ContestArenaHub';
     const params=new URLSearchParams(location.search);
     window.auditActions=[];
     document.addEventListener('click',event=>{const link=event.target.closest('a');if(link){event.preventDefault();window.auditActions.push({type:'navigation',href:link.getAttribute('href')});}});
-    const launcher={current:{open:origin=>window.auditActions.push({type:'profile',origin:origin.getAttribute('data-arena-place')})}};
-    createRoot(document.getElementById('root')).render(React.createElement('main',{className:retro.surface+' '+styles.home,'data-world':'arena'},
-      React.createElement('section',{className:styles.activities},React.createElement(ArenaWorldMap,{
-        activitiesLocked:params.get('locked')==='1',notebookOpen:params.get('locked')!=='1',initialMode:params.get('mode')||'jouer',profileLauncher:launcher,profileAvailability:params.get('profile')||'ready'
-      }))));`,
+    const locked=params.get('locked')==='1';
+    const maintenance=params.get('maintenance')==='1';
+    createRoot(document.getElementById('root')).render(React.createElement(ContestArenaHub,{
+      activitiesLocked:locked,notebookOpen:!locked,initialMode:params.get('mode')||'jouer',
+      gameOpen:!maintenance,maintenance,publicBeta:!maintenance&&!locked,guest:true
+    }));`,
   'next/image': `import React from 'react';export default function Image({src,fill,priority,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return React.createElement('img',{...props,src:typeof src==='string'?src:src.src,style:{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}})}`,
   'next/link': `import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,...props}){return React.createElement('a',props)}`,
   'next/navigation': `export const useRouter=()=>({});`,
@@ -56,7 +55,7 @@ const errors = [], blockedRequests = [], results = [], screenshots = [];
 await mkdir(output, { recursive: true });
 try {
   await server.listen();
-  browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu'] });
   page = await browser.newPage();
   page.setDefaultTimeout(20000);
   page.setDefaultNavigationTimeout(60000);
@@ -98,7 +97,7 @@ try {
     await page.evaluate(() => window.auditActions = []);
     if (touch) await page.touchscreen.tap(point.x, point.y); else await page.mouse.click(point.x, point.y);
     const actual = await page.evaluate(() => window.auditActions);
-    assert.deepEqual(actual, [id === 'profil' ? { type: 'profile', origin: id } : { type: 'navigation', href: routes[id] }], `${id} activates its own destination once`);
+    assert.deepEqual(actual, [{ type: 'navigation', href: routes[id] }], `${id} activates its own destination once`);
   };
   const inspect = async () => page.evaluate(({ landmarks, emptyDecor }) => {
     const image = document.querySelector('[data-arena-scene] > img'), bounds = image.getBoundingClientRect();
@@ -126,10 +125,11 @@ try {
       emptyDecor: emptyDecor.map(point => inspectPoint(point)) };
   }, { landmarks, emptyDecor });
 
-  for (const width of [1440, 390, 320]) {
-    const mobile = width < 700;
-    await page.setViewport({ width, height: mobile ? 844 : 1120, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
+  for (const [width, height] of [[1440, 900], [390, 844], [320, 640], [844, 390]]) {
+    const mobile = width < 1000;
+    await page.setViewport({ width, height, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
     await visit();
+    assert.match(await page.$eval('[data-arena-release="beta"]', node => node.textContent), /Kanab Quest est en bêta/);
     const measured = await inspect();
     assert.equal(measured.overflow, false, `${width}: no page overflow`);
     assert.equal(measured.svgAligned, true, `${width}: SVG contours aligned with artwork`);
@@ -175,10 +175,12 @@ try {
       assert.notEqual(focus.label, 'none', `${width}: readable label keeps keyboard focus ring`);
       await page.evaluate(() => window.auditActions = []);
       await page.keyboard.press('Enter');
-      assert.deepEqual(await page.evaluate(() => window.auditActions), [id === 'profil' ? { type: 'profile', origin: id } : { type: 'navigation', href: routes[id] }]);
+      assert.deepEqual(await page.evaluate(() => window.auditActions), [{ type: 'navigation', href: routes[id] }]);
     }
-    await screenshot(`keyboard-profil-${width}`);
-    if (mobile) {
+    await screenshot(`keyboard-${width}`);
+    const zoomAvailable = await page.$eval('[data-arena-map-zoom]', element => element.getClientRects().length > 0);
+    assert.equal(zoomAvailable, width <= 700, `${width}: the zoom is offered on the compact layout`);
+    if (zoomAvailable) {
       await page.click('[data-arena-map-zoom]');
       assert.equal(await page.$eval('[data-arena-map-zoom]', element => element.getAttribute('aria-pressed')), 'true');
       for (const id of ids) {
@@ -195,18 +197,14 @@ try {
       await page.click('[data-arena-map-zoom]');
       assert.equal(await page.$eval('[data-arena-map-zoom]', element => element.getAttribute('aria-pressed')), 'false');
     }
-    results.push({ width, measured, mouseOrTouchDestinations: ids, keyboardDestinations: ids, zoomChecked: mobile });
+    results.push({ width, height, measured, mouseOrTouchDestinations: ids, keyboardDestinations: ids, zoomChecked: zoomAvailable });
   }
 
   await page.setViewport({ width: 1440, height: 1120, deviceScaleFactor: 1 });
-  for (const state of ['loading', 'blocked']) {
-    await visit(`profile=${state}`);
-    assert.equal(await page.$eval('[data-arena-place="profil"]', element => element.disabled), true);
-    const point = await pointFor('profil'); await page.mouse.move(point.x, point.y); await page.mouse.click(point.x, point.y);
-    assert.deepEqual(await page.evaluate(() => window.auditActions), [], `${state}: disabled profile cannot open`);
-    assert.equal(await page.$('[data-arena-silhouette="profil"][data-active]'), null, `${state}: disabled profile is not highlighted`);
-  }
-  await visit('profile=error'); await action('profil', await pointFor('profil'));
+  await visit('maintenance=1');
+  assert.match(await page.$eval('[data-arena-release="maintenance"]', node => node.textContent), /Jeu en maintenance/);
+  assert.equal(await page.$eval('[data-arena-place="jouer"]', node => node.getAttribute('aria-disabled')), 'true');
+  await action('carnet', await pointFor('carnet'));
   await visit('locked=1');
   for (const id of ['carnet', 'jouer', 'classement']) {
     assert.equal(await page.$eval(`[data-arena-place="${id}"]`, element => element.getAttribute('aria-disabled')), 'true');
@@ -214,9 +212,8 @@ try {
     assert.equal(await page.$(`[data-arena-silhouette="${id}"][data-active]`), null, `locked: ${id} does not invite interaction`);
   }
   assert.deepEqual(await page.evaluate(() => window.auditActions), [], 'Locked activities never navigate');
-  await action('profil', await pointFor('profil'));
   assert.deepEqual(errors, []); assert.deepEqual(blockedRequests, []);
-  const report = { passed: true, createdAt: new Date().toISOString(), scope: 'Actual ArenaWorldMap and ArenaHome/ArenaRetro styles; only Next infrastructure and destination side effects stubbed. No API calls.', results, disabledProfile: ['loading', 'blocked'], profileRetry: true, lockedActivities: true, screenshots, errors, blockedRequests };
+  const report = { passed: true, createdAt: new Date().toISOString(), scope: 'Actual ContestArenaHub and ArenaWorldMap and ArenaHome/ArenaRetro styles; only Next infrastructure and destination side effects stubbed. No API calls.', results, maintenanceNotice: true, lockedActivities: true, screenshots, errors, blockedRequests };
   await writeFile(resolve(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({ passed: true, widths: results.map(result => result.width), screenshots: screenshots.length, output }, null, 2));
 } catch (error) {

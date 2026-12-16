@@ -14,6 +14,8 @@ test("deux tentatives indépendantes : six étapes réelles, reprise, confrontat
     await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create table farm_sentinel(balance int,quantity int,clock int); insert into farm_sentinel values(50000,250,42)");
     const migration = readFileSync("supabase/migrations/20261215221000_kq_competition.sql", "utf8");
     await db.exec(migration);
+    const completeRankingMigration = readFileSync("supabase/migrations/20261216115049_kq_competition_complete_ranking.sql", "utf8");
+    await db.exec(completeRankingMigration);
     const get = async <T>(sql: string, values: unknown[] = []) => (await db.query<{value:T}>(sql, values)).rows[0].value;
     const day = await get<string>("select ((clock_timestamp() at time zone 'Europe/Paris' - interval '21h')::date+1)::text value");
     const a = randomUUID(), b = randomUUID();
@@ -54,6 +56,8 @@ test("deux tentatives indépendantes : six étapes réelles, reprise, confrontat
     await db.exec("update kq_competition_attempts set day=day-1");
     const queue = await get<LotLeaguePair[]>("select rpc_kq_competition_pending(150) value");
     expect(queue).toHaveLength(1);
+    const ranking = () => get("select rpc_kq_competition_complete_ranking($1,$2) value", [a,"2026-01-01"]);
+    expect(await ranking()).toEqual({calculating:true,ranking:[]});
     const verdicts = queue.map(resolveLotLeaguePair);
     expect(verdicts[0].rounds).toHaveLength(3);
     const settle = () => get("select rpc_kq_competition_write($1::jsonb) value",[JSON.stringify(verdicts)]);
@@ -61,6 +65,8 @@ test("deux tentatives indépendantes : six étapes réelles, reprise, confrontat
     expect(await settle()).toBe(0);
     await db.exec(migration);
     expect(await settle()).toBe(0);
+    await db.exec(completeRankingMigration);
+    expect(await ranking()).toMatchObject({calculating:false,ranking:[{wins:1,duels:1},{wins:0,duels:1}]});
     expect(await get<{wins:number;duels:number}[]>("select rpc_kq_competition_ranking($1,$2) value",[a,"2026-01-01"]))
       .toMatchObject([{wins:1,duels:1},{wins:0,duels:1}]);
     expect(await get("select to_jsonb(farm_sentinel) value from farm_sentinel")).toEqual({balance:50000,quantity:250,clock:42});

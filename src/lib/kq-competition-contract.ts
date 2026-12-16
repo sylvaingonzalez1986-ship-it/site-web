@@ -48,6 +48,7 @@ export type CompetitionBoard = {
   practice: CompetitionAttempt | null;
   duels: CompetitionDuel[];
   ranking: CompetitionRank[];
+  rankingCalculating: boolean;
 };
 export type CompetitionAction = (
   | { action: "start"; mode: CompetitionMode; buddieCode: string; deck: string[] }

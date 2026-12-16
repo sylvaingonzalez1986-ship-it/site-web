@@ -196,9 +196,10 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
         }} /> : <>
                 <h3 ref={duelsHeading} tabIndex={-1}>Classement des sept derniers cycles</h3>
         <p>Les duels comparent les cinq axes en trois manches, pas la moyenne sur 10.</p>
+        {board.rankingCalculating && <p role="status">Calcul en cours. Seuls les cycles terminés comptent ici. <button type="button" onClick={() => void refresh()}>Actualiser le classement</button></p>}
         {board.ranking.length ? <table className={styles.table}><thead><tr><th scope="col">Rang</th><th scope="col">Joueur</th><th scope="col">Victoires</th><th scope="col">Duels</th></tr></thead><tbody>
           {board.ranking.map((row, i) => <tr key={i}><td>{row.rank}</td><th scope="row">{row.player}{row.own && " (toi)"}</th><td>{row.wins}</td><td>{row.duels}</td></tr>)}
-        </tbody></table> : <p>Le classement apparaîtra après les premiers duels.</p>}
+        </tbody></table> : !board.rankingCalculating && <p>Le classement apparaîtra après les premiers duels.</p>}
         <h3>Mes confrontations</h3>
         <p>Clôture du cycle : {dateFormat.format(new Date(board.closesAt))} (Paris).</p>
         {board.duels.length ? <ul className={styles.results}>{board.duels.map((duel, i) => <li key={i}>

@@ -40,3 +40,6 @@
   .home .topBar {padding:3px 0 10px}
   .horizon {width:50%}
 }
+
+.releaseNotice { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; margin:0 0 12px; padding:9px 13px; border:1px solid #deb567; border-radius:6px; background:#184e48; color:#fff4d8; font-size:.875rem; line-height:1.45; }
+.releaseNotice strong { color:#ffda81; }
