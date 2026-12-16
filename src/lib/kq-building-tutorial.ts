@@ -77,10 +77,16 @@ export const BUILDING_TUTORIALS = {
    {label:"Vérifier que la Fleur est prête",tip:"Consulte le lot, son trim et son affinage avant de le présenter.",room:"arena-storage",href:href("view=harvests&section=storage")},
    {label:"Distinguer jury et duels",tip:"Le jury individuel se fait depuis le lot. La Ligue de 21 h est une épreuve distincte ; une fleur n’est pas reconduite le lendemain.",room:"jury",href:href("view=arena")},
  ]},
- school: {name:"QuizzShow",purpose:"Ici, tu peux t’entraîner ou rejoindre une épreuve, sans changer l’état de tes cultures.",
+ competition: {name:"L’Arène",purpose:"La Table de dés sert à jouer. Le tableau sert à lire tes duels et ton classement.",
   moves:[
-   {label:"Entrer dans l’Arène",tip:"Choisis un Buddie et tes cartes, puis joue tes six étapes. En classé, seuls les résultats sont confrontés.",room:"quiz",href:href("view=competition")},
-   {label:"Retrouver l’encyclopédie",tip:"Si tu hésites, pars d’un sujet et consulte ses sources avant de retourner jouer.",room:"library",href:href("view=school&section=learn")},
+   {label:"Repérer la Table de dés",tip:"Ouvre la Table de dés. En entraînement, joue tes six étapes avec un Buddie et tes cartes, sans effet sur le classement.",result:"L’entraînement ne modifie ni tes stocks, ni la progression de ta ferme.",target:"[data-arena-station=competition-table]"},
+   {label:"Comprendre l’inscription",tip:"Quand le classé est ouvert, joue tes six étapes seul, puis utilise « Inscrire ce score au duel » avant la clôture affichée. Ton adversaire joue de son côté.",result:"Un résultat terminé ne s’inscrit pas tout seul. Choisir un mode ne lance pas de partie.",target:"[data-arena-station=competition-table]"},
+   {label:"Voir ses résultats",tip:"Touche « Classement des duels » sur le tableau. Retrouve tes confrontations et le détail des manches.",result:"Tu peux consulter le classement sans t’inscrire.",target:"[data-arena-station=competition-board]"},
+ ]},
+ school: {name:"L’École",purpose:"Retrouve les ressources pour apprendre. Pour jouer aux cartes et aux dés, va à l’Arène.",
+  moves:[
+   {label:"Ouvrir la Bibliothèque",tip:"Pars d’un sujet et consulte ses sources avant de retourner jouer.",room:"library",href:href("view=school&section=learn&from=hub")},
+   {label:"Visiter l’Arène",tip:"La Table de dés et le tableau des duels se trouvent dans ce bâtiment.",href:href("view=competition")},
  ]},
  encyclopedia: {name:"L’Encyclopédie",purpose:"Ici, tu retrouves une explication lorsque tu ne sais pas quoi observer ou choisir.",
   moves:[
@@ -104,6 +110,7 @@ export function tutorialForLocation({view,room,warehouse,school,harvest}:Locatio
   return "warehouse";
  }
  if(view==="game")return "culture";
+ if(view==="competition")return "competition";
  if(view==="harvests")return harvest==="storage"?"storage":"harvests";
  if(view==="school")return school==="learn"?"encyclopedia":"school";
  if(view==="staff")return "office";

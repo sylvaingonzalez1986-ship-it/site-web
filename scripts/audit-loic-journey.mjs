@@ -184,7 +184,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     phase = 'contrôler les deux choix de l’invitation';
     await wait(`${guide}[data-mode=invited]`);
     await wait(`${guide}[data-mode=invited] ${closeGuide}`);
-    assert.equal(await page.$eval(`${guide} h2`, node => node.textContent), 'Lance ta première culture');
+    assert.equal(await page.$eval(`${guide} h2`, node => node.textContent), 'Bienvenue chez toi !');
     assert.equal(await page.$eval(`${guide} ${control('start')}`, node => node.textContent.trim()), 'Aller à l’entrepôt');
     assert.equal(await page.$('[data-world-objective]'), null, 'L’objectif de reprise ne doit pas recouvrir le guide actif');
 
@@ -608,6 +608,16 @@ async function journey(browser, origin, target, viewport, welcome) {
     await checkpoint('Prochaine échéance consultée');
     const completed = await guideState(page);
 
+    phase = 'fermer la fiche de zone sans modifier la culture';
+    const zoneSheet = 'dialog[open]:is([data-warehouse-zone-menu], [data-warehouse-culture-sheet])';
+    if (await page.$(zoneSheet)) {
+      await act(`${zoneSheet} button[aria-label="Fermer"]`, !hasTouch);
+      await page.waitForSelector(zoneSheet, { hidden: true });
+      assert.deepEqual((await fixtureState(page)).production, launched.production, 'Fermer la zone a changé la partie');
+      assert.deepEqual(await guideState(page), completed, 'Fermer la zone a changé les acquis');
+      await checkpoint('Fiche de zone fermée, semis et acquis conservés');
+    }
+
     phase = 'relire et désactiver le guide';
     await act(`${guide} ${control('book')}`, !hasTouch);
     await wait(book);
@@ -831,6 +841,77 @@ async function auditLoicLibrary(browser, origin, output) {
       await page.waitForSelector('[data-sylvain-warehouse-room=culture]');
       await wait(guide + ' [data-invitation]');
       await snapshot('arrivee');
+      const beforePaths = await fixtureState(page);
+      const paths = book + ' [data-loic-point-path]';
+      await act(guide + ' ' + control('book'));
+      await wait(paths);
+      assert.deepEqual(await page.$$eval(paths, els => els.map(el => el.dataset.loicPointPath)), ['farm', 'arena', 'tasting']);
+      await snapshot('trois-parcours');
+      for (const id of ['farm', 'tasting', 'arena']) {
+        await act(paths + '[data-loic-point-path=' + id + '] summary');
+        const details = paths + '[data-loic-point-path=' + id + '] details[open]';
+        await wait(details + ' button');
+        assert.equal(await page.$eval(details + ' button', el => el.getBoundingClientRect().height >= 44), true);
+      }
+      await snapshot('parcours-expliques');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector(book, { hidden: true });
+      assert.equal(await page.evaluate(selector => document.activeElement.matches(selector), guide + ' ' + control('book')), true);
+      const hubUrl = origin + '/arene/placard?welcome&empty&persist&poor';
+      await page.goto(hubUrl);
+      const beforeFarm = await fixtureState(page);
+      await act(guide + ' ' + control('book'));
+      await act(paths + '[data-loic-point-path=farm] summary');
+      await act(paths + '[data-loic-point-path=farm] button');
+      await wait('[data-placard-view=workshop]');
+      assert.deepEqual((await fixtureState(page)).calls.filter(call => call.method === 'POST'), beforeFarm.calls.filter(call => call.method === 'POST'));
+      await page.waitForSelector(book, { hidden: true });
+      await page.evaluate(() => history.back());
+      await wait('[data-placard-view=hub]');
+      await act(guide + ' ' + control('book'));
+      await act(paths + '[data-loic-point-path=tasting] summary');
+      await page.setRequestInterception(true);
+      const catchCarnet = request => {
+        if (request.isNavigationRequest() && new URL(request.url()).pathname === '/arene/carnet/regular') {
+          return request.respond({ status: 200, contentType: 'text/html', body: '<title>Carnet (destination contrôlée)</title><h1 data-carnet-navigation-proof>Mon Carnet</h1>' });
+        }
+        return request.continue();
+      };
+      page.on('request', catchCarnet);
+      await act(paths + '[data-loic-point-path=tasting] button');
+      await wait('[data-carnet-navigation-proof]');
+      assert.equal(new URL(page.url()).pathname, '/arene/carnet/regular');
+      await page.setRequestInterception(false);
+      page.off('request', catchCarnet);
+      await page.goto(url);
+      await act(guide + ' ' + control('book'));
+      await act(paths + '[data-loic-point-path=arena] summary');
+      await act(paths + '[data-loic-point-path=arena] button');
+      await wait('[data-arena-station=competition-table]');
+      assert.equal(new URL(page.url()).searchParams.get('view'), 'competition');
+      await act('[data-arena-station=competition-table]');
+      await wait('[data-loic-arena-modes]');
+      await wait('#kq-ranked-note');
+      assert.match(await page.$eval('#kq-ranked-note', el => el.textContent), /fermées/);
+      assert.equal(await page.$eval('button[aria-describedby=kq-ranked-note]', el => el.disabled), true);
+      await page.evaluate(() => Array.from(document.querySelectorAll('button')).find(el => el.textContent === 'Retour à l’intérieur')?.click());
+      await act('[data-arena-station=competition-board]');
+      await wait('[data-loic-arena-board]');
+      await act(guide + ' ' + control('off'));
+      await act('[data-kq-guide-reopen=competition]');
+      await wait('[data-kq-building-tutorial=competition] button[aria-expanded=true]');
+      assert.match(await page.$eval('[data-kq-building-tutorial=competition]', el => el.innerText), /Table de dés/);
+      const afterPaths = await fixtureState(page);
+      // A hard navigation rebuilds the fixture clock; all actual game records
+      // must stay identical across the three read-only destinations.
+      const unchanged = ({ clock, ...production }) => {
+        assert(Number.isFinite(clock));
+        return production;
+      };
+      assert.deepEqual(unchanged(afterPaths.production), unchanged(beforePaths.production));
+      assert.deepEqual(afterPaths.calls.filter(call => call.method === 'POST'), beforePaths.calls.filter(call => call.method === 'POST'));
+      await page.evaluate(() => localStorage.removeItem('kq:sylvain-guide:v1:loic-local-fixture'));
+      await page.goto(url);
       await act(guide + ' ' + control('start'));
       await waitForCompletion(page, 'warehouse');
       assert.equal(new URL(page.url()).searchParams.get('view'), 'workshop');
@@ -894,7 +975,7 @@ async function auditLoicLibrary(browser, origin, output) {
       assert.equal(new URL(page.url()).searchParams.get('section'), 'storage');
       assert.equal((await guideState(page)).mode, 'off');
       assert.deepEqual(errors, []);
-      results.push({ width, height, mobile, steps: skipped.skipped, restored: 3, lessons: ids.length, errors });
+      results.push({ width, height, mobile, steps: skipped.skipped, restored: 3, lessons: ids.length, paths: 3, arenaRankedClosed: true, noWrite: true, errors });
       await writeFile(resolve(target, width + '-verification.json'), JSON.stringify(results.at(-1), null, 2));
     } catch (error) {
       console.error(error, errors, await page.evaluate(() => document.body.innerText.slice(0, 450)));

@@ -64,6 +64,10 @@ window.fetch = async (input, init = {}) => {
   const body = init.body ? JSON.parse(init.body) : null;
   api.calls.push({ path, method, body });
   const json = body => Response.json(body);
+  if (method === 'GET' && path === '/api/arena/placard/competition') return json({
+    day: '2026-12-16', closesAt: '2026-12-16T20:00:00Z', rankedOpen: false,
+    buddies: [], cards: [], ranked: null, practice: null, duels: [], ranking: [],
+  });
   if (method === 'GET' && init.cache === 'no-store' && params.has('history-test') && !api.historyRepaired) {
     const scenario = params.get('history-test');
     if (path.endsWith('/runs') && scenario === 'partial') return json({ activeRuns: [{ runId: 'old', state: { phase: 'active' } }] });

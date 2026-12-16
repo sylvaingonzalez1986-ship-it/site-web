@@ -120,7 +120,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
           : names.length === 1 ? `Étape validée — ${names[0]}.` : `${names.length} étapes validées.`);
       }
     } else {
-      setFeedback(action.type === "skip" ? "Étape passée. Elle reste dans le carnet." : "");
+      setFeedback(action.type === "skip" ? "Étape passée. Tu peux la relire dans le guide de Loïc." : "");
     }
     return next;
   }, [accountId]);
@@ -334,8 +334,8 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
     ? warehouseFirstStep(observations.firstStep) : null;
   const inviteTitle = historyIssue ? "Retrouver tes gestes" : hub ? SYLVAIN_INVITATION.title
     : destination.view === "workshop" ? "Besoin d’aide dans l’Entrepôt ?" : "Besoin d’un guide ?";
-  const inviteBody = historyIssue ? "Historique incomplet. Vérifie tes acquis dans le carnet."
-    : hub ? SYLVAIN_INVITATION.body : "Loïc te guide pour tes premiers gestes. Tu restes ici.";
+  const inviteBody = historyIssue ? "Historique incomplet. Vérifie tes acquis dans le guide de Loïc."
+    : hub ? SYLVAIN_INVITATION.body : "Loïc peut t’aider ici. Entreprise, duels et dégustations : retrouve les trois parcours dans son guide.";
   const title = invite ? inviteTitle : state.mode === "paused" ? "Guide en pause"
     : step?.label ?? current?.title ?? (guide.initialComplete ? "Tes premiers gestes sont faits" : "À toi de jouer");
   const stage = current?.kind === "initial" ? initialLessons.indexOf(current) + 1 : 0;
@@ -352,7 +352,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
 
   return <>
     <div ref={anchor} className={styles.anchor} data-farm-guide-anchor data-sylvain-guide
-      data-guide-revision="geste-3" data-mode={state.mode} data-lesson={current?.id} hidden={!shown}>
+      data-guide-revision="geste-4" data-mode={state.mode} data-lesson={current?.id} hidden={!shown}>
       {shown && <section className={styles.guide} aria-labelledby={titleId} data-invitation={invite || undefined}>
         {invite && closeButton}
         <div className={styles.dialogue}>
@@ -362,7 +362,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
             {!invite && <span className={styles.speaker}>Loïc{replay ? " · Relecture" : stage ? ` · Étape ${stage} sur ${initialLessons.length}` : ""}</span>}
             <h2 id={titleId}>{title}</h2>
             {invite ? <p>{inviteBody}</p> : active && instruction && !dialogHost ? <p className={hint ? styles.hint : undefined}>{instruction}</p> : null}
-            {active && !current ? <p>{guide.initialComplete ? "Retrouve la prochaine échéance dans Culture, ou explore le Quartier." : "Retrouve les gestes de ta ferme dans le carnet."}</p> : null}
+            {active && !current ? <p>{guide.initialComplete ? "Suis ta prochaine échéance dans Culture, ou découvre les duels et les dégustations dans le guide de Loïc." : "Retrouve les gestes de ta ferme dans le guide de Loïc."}</p> : null}
             <p className={status ? styles.status : styles.srOnly} role="status">
               {!storageUnavailable && status && <Check size={14} aria-hidden="true" />}
               {status || (active && current ? `Étape proposée — ${step?.label ?? current.title}.` : "")}
@@ -375,18 +375,18 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
             if (!hub) return toggleMode({ type: "start" });
             apply({ type: "start" });
             onNavigate({ view: "workshop", section: "equipment" });
-          }}><ArrowRight size={16} aria-hidden="true" />{historyIssue ? "Voir le carnet" : hub ? SYLVAIN_INVITATION.destinationLabel : "Activer Loïc"}</button> : null}
+          }}><ArrowRight size={16} aria-hidden="true" />{historyIssue ? "Voir le guide" : hub ? SYLVAIN_INVITATION.destinationLabel : "Activer Loïc"}</button> : null}
           {invite ? <button type="button" data-sylvain-control="off" onClick={() => toggleMode({ type: "off" })}>Jouer librement</button> : null}
           {state.mode === "paused" ? <button type="button" className={styles.primary} data-sylvain-control="resume" onClick={() => toggleMode({ type: "resume" })}>Reprendre</button> : null}
           {canLocate ? <button type="button" className={styles.primary} data-sylvain-control="locate" onClick={locate}><MapPin size={16} aria-hidden="true" />{hasTarget ? "Me montrer" : "Y aller"}</button> : null}
           {active && replay ? <button type="button" className={styles.primary} data-sylvain-control="follow" onClick={() => toggleMode({ type: "follow" })}>Suivre ma partie</button> : null}
-          {!invite && <button type="button" data-sylvain-control="book" onClick={() => setBookOpen(true)}><BookOpen size={16} aria-hidden="true" />Carnet</button>}
+          <button type="button" data-sylvain-control="book" onClick={() => setBookOpen(true)}><BookOpen size={16} aria-hidden="true" />{invite ? "Les trois parcours" : "Guide de Loïc"}</button>
           {active && <button type="button" data-sylvain-control="pause" aria-label="Mettre le guide en pause" onClick={() => toggleMode({ type: "pause" })}><Pause size={16} aria-hidden="true" /><span>Pause</span></button>}
         </div>
       </section>}
     </div>
     {active && current && (current.kind === "initial" && current.id !== "next" ||
-      targetNode?.matches('[data-sylvain-target~="care-signs"], [data-sylvain-target~="storage-details"]'))
+      targetNode?.matches('[data-sylvain-target~="care-signs"], [data-sylvain-target~="storage-details"], [data-arena-station], [data-kq-rank-trigger]'))
       && targetNode?.isConnected && !replay && !bookOpen &&
       <KqTutorialHand target={targetNode} />}
     {dialogHost?.isConnected && !bookOpen && (state.mode === "paused" || active && current) && createPortal(
@@ -404,6 +404,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
     )}
     <KqTutorialLibrary open={bookOpen} onClose={() => setBookOpen(false)} mode={state.mode} guide={guide}
       history={history} onRetry={() => setHistory("checking")} destination={destination} relevant={observations.relevant}
+      onNavigate={onNavigate}
       onAction={action => {
         if (action.type !== "skip") toggleMode(action);
         else if (getSylvainGuide(stateRef.current, observations).current?.id === current?.id) toggleMode({ ...action, observations });

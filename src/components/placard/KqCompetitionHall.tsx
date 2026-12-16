@@ -54,6 +54,7 @@ export function KqCompetitionHall({ onChoose }: { onChoose: (station: Station) =
     </div>
     <div className={styles.hallSigns} aria-label="Les deux espaces de l’Arène">
       {stations.map(station => <button key={station.id} type="button" data-arena-station={station.id}
+        data-sylvain-target={station.id === "competition-table" ? "arena-table" : "arena-board"}
         onFocus={() => runtime.current?.setFocus(station.id)} onBlur={() => runtime.current?.setFocus(null)}
         onClick={() => onChoose(station.id)}>
         <span className={styles.hallSignArt} aria-hidden="true">{station.id === "competition-table" ? <KqEmblem kind="dice" /> : <KqPrintedArt kind="arena" variant="destination" />}</span>

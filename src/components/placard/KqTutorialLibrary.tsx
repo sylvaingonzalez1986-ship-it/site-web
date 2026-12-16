@@ -4,8 +4,9 @@ import { useRef } from "react";
 import type { FarmGuideDestination } from "@/lib/kanab-quest-guide-navigation";
 import { AppDialog, useDialogNavigation } from "@/components/ui/AppDialog";
 import {
-  SYLVAIN_INVITATION, type SylvainLessonId, type SylvainState, type getSylvainGuide,
+  LOIC_POINT_PATHS, SYLVAIN_INVITATION, type SylvainLessonId, type SylvainState, type getSylvainGuide,
 } from "@/lib/kanab-quest-sylvain-guide";
+import { KqPrintedArt } from "./KqPrintedArt";
 import { KqProgressMeter } from "./KqVisuals";
 import styles from "./KqFarmGuide.module.css";
 
@@ -14,6 +15,7 @@ type LibraryProps = {
   destination: FarmGuideDestination;
   relevant: readonly string[];
   onRetry: () => void;
+  onNavigate: (destination: FarmGuideDestination) => void;
   mode: SylvainState["mode"];
   guide: ReturnType<typeof getSylvainGuide>;
   onAction: (action: { type: "start" | "pause" | "resume" | "off" | "skip" | "follow" }) => void;
@@ -33,10 +35,10 @@ const groups: { title: string; ids: SylvainLessonId[] }[] = [
   { title: "Récolter, sécher et stocker", ids: ["harvest", "drying", "transfer", "storage"] },
   { title: "Transformer et vendre", ids: ["trim", "processing", "commerce", "networks"] },
   { title: "Gérer ma ferme", ids: ["staff", "bank", "quarter", "missions"] },
-  { title: "Apprendre et jouer", ids: ["encyclopedia", "quiz", "individualJury", "duels", "ranking", "cards"] },
+  { title: "Apprendre et jouer", ids: ["encyclopedia", "arenaTable", "arenaBoard", "generalPoints", "individualJury", "cards"] },
 ];
 
-function LibraryContents({ mode, guide, history, destination, relevant, onRetry, onAction, onSelect }: LibraryProps) {
+function LibraryContents({ mode, guide, history, destination, relevant, onRetry, onAction, onSelect, onNavigate }: LibraryProps) {
   const navigate = useDialogNavigation();
   const active = mode === "active";
   const firstSteps = guide.lessons.filter(({ lesson }) => lesson.kind === "initial");
@@ -75,6 +77,19 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
       <p>{history === "checking" ? "Lecture des acquis…" : history === "partial" ? "Historique partiel. Seuls les gestes vérifiés comptent." : "Historique indisponible. Tes acquis enregistrés ici sont conservés."}</p>
       {history !== "checking" && <button type="button" onClick={onRetry}>Vérifier à nouveau</button>}
     </div>}
+    <section className={styles.librarySection} data-loic-point-paths aria-label="Trois façons de te classer">
+      <h3>Trois façons de te classer</h3>
+      <p>Les points de l’entreprise et des dégustations se lisent dans « Mon rang et mes gains ». Pour les duels, consulte le tableau de l’Arène.</p>
+      <ul className={styles.pathways}>
+        {LOIC_POINT_PATHS.map(path => <li key={path.id} data-loic-point-path={path.id}>
+          <details>
+            <summary><strong>{path.title}</strong><span>{path.intro}</span></summary>
+            <p>{path.detail}</p>
+            <button type="button" onClick={() => navigate(() => onNavigate(path.destination))}><KqPrintedArt kind={path.id === "farm" ? "warehouse" : path.id === "arena" ? "arena" : "field-guide"} variant="destination" className={styles.pathArt} />{path.action}</button>
+          </details>
+        </li>)}
+      </ul>
+    </section>
     {(history === "ready" || guide.completed > 0) && <>
       <KqProgressMeter label="Gestes de départ validés" value={guide.completed} max={firstSteps.length} />
       {!guide.initialComplete && <p>{guide.skipped > 0 && `${guide.skipped} passé${guide.skipped > 1 ? "s" : ""} · `}{guide.pending} à découvrir ou à vérifier</p>}
@@ -127,7 +142,7 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
 }
 
 export function KqTutorialLibrary({ open, onClose, ...props }: LibraryProps & { open: boolean; onClose: () => void }) {
-  return <AppDialog open={open} onClose={onClose} title="Carnet de Loïc" closeLabel="Fermer le carnet"
+  return <AppDialog open={open} onClose={onClose} title="Guide de Loïc" closeLabel="Fermer le guide de Loïc"
     className={styles.library} bodyClassName={styles.libraryBody} dialogProps={{ "data-sylvain-library": true }}>
     <LibraryContents {...props} />
   </AppDialog>;

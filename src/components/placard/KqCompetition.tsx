@@ -178,7 +178,7 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
         {tab === "play" && <button type="button" onClick={showModes}>Changer de mode</button>}
       </nav>}
       {tab === "hall" ? <KqCompetitionHall onChoose={station => station === "competition-table" ? showModes() : showDuels()} />
-        : tab === "modes" ? <section className={styles.sheet} aria-labelledby="competition-modes-heading">
+        : tab === "modes" ? <section className={styles.sheet} aria-labelledby="competition-modes-heading" data-loic-arena-modes>
           <h3 ref={modeHeading} tabIndex={-1} id="competition-modes-heading">Table de dés</h3>
           <div className={styles.modes}>
             <div><button type="button" className={styles.primary} aria-describedby="kq-practice-note" disabled={blocked} onClick={() => chooseMode("practice")}>Entraînement</button>
@@ -189,7 +189,7 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
               disabled={blocked || (!board.rankedOpen && !board.ranked)} onClick={() => chooseMode("ranked")}>{modes.ranked}</button>
               <p id="kq-ranked-note">{board.rankedOpen ? "Ton résultat compte au classement après le duel." : "Les inscriptions classées sont fermées."}</p></div>
           </div>
-        </section> : tab === "duels" ? <section className={styles.sheet}>
+        </section> : tab === "duels" ? <section className={styles.sheet} data-loic-arena-board>
         {selectedDuel ? <KqCompetitionDuelReveal duel={selectedDuel} onBack={()=>{
           setSelectedDuel(null);
           requestAnimationFrame(()=>duelOpener.current === null ? duelsHeading.current?.focus() : document.getElementById(`competition-duel-open-${duelOpener.current}`)?.focus());

@@ -100,7 +100,7 @@ export async function runVillageNpcAudit(origin) {
       assert.equal(await page.$eval(book, node => node.matches(':modal') && node.contains(document.activeElement)), true);
     };
     const closeBook = async () => {
-      await page.click(`${book} [aria-label="Fermer le carnet"]`);
+      await page.click(`${book} [aria-label="Fermer le guide de Loïc"]`);
       await page.waitForSelector(book, { hidden: true });
       assert.equal(await page.$eval('canvas', node => node.dataset.villageReady), 'true');
     };

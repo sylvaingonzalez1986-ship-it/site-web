@@ -1,14 +1,45 @@
+import type { FarmGuideDestination } from "./kanab-quest-guide-navigation";
+
+export const LOIC_POINT_PATHS = [
+  {
+    id: "farm",
+    title: "Entreprise",
+    intro: "Fais grandir ta ferme, du premier semis à la vente.",
+    detail: "À l’Entrepôt, équipe une zone, sème et prends soin de ton bac au fil des jours de jeu. Récolte, sèche et range ton lot avant de le vendre. La surface réellement cultivée, les ventes encaissées en jeu et ta réputation commerciale comptent dans le Général. Acheter du matériel ne donne pas de points à lui seul.",
+    action: "Ouvrir l’Entrepôt",
+    destination: { view: "workshop", section: "equipment" },
+  },
+  {
+    id: "arena",
+    title: "Duels",
+    intro: "Joue tes six étapes en solo ; en classé, ton résultat affronte ceux des autres.",
+    detail: "À la Table de dés, choisis ton Buddie et tes cartes, puis joue tes six étapes seul, à ton rythme. Entraînement : aucun effet sur le classement. Quand les inscriptions classées sont ouvertes, termine ta partie et inscris toi-même ton score avant la clôture affichée. Les adversaires n’ont pas besoin d’être connectés en même temps. Le tableau de l’Arène montre les verdicts et le classement des duels : il est distinct du Général.",
+    action: "Visiter l’Arène",
+    destination: { view: "competition" },
+  },
+  {
+    id: "tasting",
+    title: "Dégustations",
+    intro: "Donne ton avis dans Mon Carnet sur une fleur admissible que tu as achetée cette saison.",
+    detail: "Dans Mon Carnet, connecte-toi puis ouvre « Mes dégustations ». Choisis une fleur admissible achetée cette saison, rédige ton avis, relis-le et envoie-le. Un avis validé donne des points au Général une fois par fleur distincte, quelle que soit la note. L’avis validé est public sous ton pseudo. Ce Carnet est distinct du guide de Loïc.",
+    action: "Ouvrir Mon Carnet",
+    destination: { view: "notebook", href: "/arene/carnet/regular" },
+  },
+] as const satisfies readonly {
+  id: string; title: string; intro: string; detail: string; action: string; destination: FarmGuideDestination;
+}[];
+
 export const SYLVAIN_INVITATION = {
-  title: "Lance ta première culture",
-  body: "Loïc te montre où préparer ta zone, puis comment semer.",
+  title: "Bienvenue chez toi !",
+  body: "Développe ton entreprise, découvre les duels à l’Arène ou note tes fleurs dans Mon Carnet. Loïc te montre les premiers gestes de culture.",
   action: "Commencer ma culture",
   destinationLabel: "Aller à l’entrepôt",
 };
 
 const INITIAL_LESSONS = ["warehouse", "install", "prepare", "supplies", "launch", "next"] as const;
 const CONTEXT_LESSONS = ["livingBed", "mulch", "coverage", "cleaning", "irrigation", "inputs", "care", "zones", "staff", "air", "camera",
-  "alarm", "subscription", "harvest", "transfer", "drying", "storage", "trim", "processing", "encyclopedia", "quiz",
-  "individualJury", "duels", "ranking", "commerce", "returnBed", "missions", "cards", "bank", "networks", "quarter"] as const;
+  "alarm", "subscription", "harvest", "transfer", "drying", "storage", "trim", "processing", "encyclopedia", "arenaTable",
+  "individualJury", "arenaBoard", "generalPoints", "commerce", "returnBed", "missions", "cards", "bank", "networks", "quarter"] as const;
 
 export type SylvainLessonId = (typeof INITIAL_LESSONS)[number] | (typeof CONTEXT_LESSONS)[number];
 
@@ -176,30 +207,31 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   encyclopedia: {
     title: "Chercher dans l’encyclopédie",
-    body: "À l’École, l’encyclopédie permet d’ouvrir une fiche et d’en consulter les sources. Cherche un sujet rencontré dans ta partie pour retrouver l’explication.",
-    action: "Repérer les fiches", targets: ["encyclopedia"], destination: { view: "school", section: "learn" },
+    body: "À la Bibliothèque, l’encyclopédie permet d’ouvrir une fiche et d’en consulter les sources. Cherche un sujet rencontré dans ta partie pour retrouver l’explication.",
+    action: "Repérer les fiches", targets: ["encyclopedia"], destination: { view: "school", section: "learn", href: "/arene/placard?view=school&section=learn&from=hub" },
   },
-  quiz: {
-    title: "Découvrir l’Arène de cartes et de dés",
-    body: "Choisis ton Buddie et tes cartes, puis joue les six étapes. L’entraînement n’engage ni classement, ni stock, ni argent.",
-    action: "Repérer les commandes de l’Arène", targets: ["quiz"], destination: { view: "competition" },
+  arenaTable: {
+    title: "Choisir un mode à la Table de dés",
+    instruction: "Ouvre la Table de dés pour comparer les modes sans lancer de partie.",
+    body: LOIC_POINT_PATHS[1].detail,
+    action: "Repérer la Table de dés", targets: ["arena-table"], destination: { view: "competition" },
   },
   individualJury: {
     title: "Noter ce lot sans duel",
     body: "Au Stockage, sélectionne Jury individuel une fois le lot rangé, le trim terminé et l’affinage confirmé. Le reçu garde la note du même lot ; il n’utilise pas ta Fleur d’Arène.",
     action: "Repérer le jury du lot", targets: ["individual-jury", "storage"], destination: { view: "workshop", section: "storage" },
   },
-  duels: {
-    title: "Distinguer entraînement et duel classé",
-    instruction: "Ouvre les statistiques des duels, sans engager de fleur.",
-    body: "Lis les conditions et les conséquences de chaque mode avant de lancer un duel. Consulter ton historique n’engage rien.",
-    action: "Repérer les statistiques des duels", targets: ["duels"], destination: { view: "arena" },
+  arenaBoard: {
+    title: "Retrouver les résultats des duels",
+    instruction: "Ouvre le Classement des duels depuis le tableau de l’Arène.",
+    body: "Après les duels, le tableau montre les victoires et les confrontations. Deux manches gagnées sur trois donnent la victoire : la moyenne sur 10 ne décide pas à elle seule. Le classement regarde d’abord les victoires, puis le taux de victoire sur les sept derniers cycles. Tu peux consulter le tableau sans t’inscrire.",
+    action: "Repérer le tableau de l’Arène", targets: ["arena-board"], destination: { view: "competition" },
   },
-  ranking: {
-    title: "Lire le classement de QuizzShow",
-    instruction: "Ouvre Classement et regarde la semaine affichée.",
-    body: "Le classement de QuizzShow est indépendant du classement de la Ligue des lots. Vérifie la période avant de comparer deux scores.",
-    action: "Repérer Classement", targets: ["school-ranking"], destination: { view:"school", section:"ranking" },
+  generalPoints: {
+    title: "Retrouver ses points au Général",
+    instruction: "Ouvre « Mon rang et mes gains », puis « Mes points et le rang suivant » si le relevé est disponible.",
+    body: "Le Général détaille les points du Carnet et de l’entreprise. Pour lire le classement des Duels, va au tableau de l’Arène. Le jury individuel note un lot de ton exploitation : ce n’est ni un duel classé ni un avis de dégustation.",
+    action: "Repérer Mon rang et mes gains", targets: ["general-points", "general-rank"], destination: { view: "hub" },
   },
   commerce: {
     title: "Comparer les offres de vente",

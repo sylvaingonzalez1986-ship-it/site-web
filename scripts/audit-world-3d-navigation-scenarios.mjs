@@ -231,7 +231,7 @@ export async function auditQuarterMenu({page, visit, setScenario, assertNoOverfl
       await open(`${menu} [data-arena-learning-trigger]`);
       await page.waitForSelector('dialog[data-sylvain-library][open]',{visible:true}); await awaitMenuClose();
       await assertNoOverflow('Carnet'); await page.screenshot({path:resolve(output,`carnet-portrait-${width}.png`)});
-      await open('dialog[data-sylvain-library][open] button[aria-label="Fermer le carnet"]');
+      await open('dialog[data-sylvain-library][open] button[aria-label="Fermer le guide de Loïc"]');
       await page.waitForSelector('dialog[data-sylvain-library][open]',{hidden:true});
       await open(trigger); await open(`${menu} [data-placard-nav="school"]`);
       await page.waitForSelector('[data-school-home]',{visible:true}); await awaitMenuClose();

@@ -140,8 +140,9 @@ describe("Découvertes : la consultation suffit, jamais le simple chargement", (
   it.each([
     ["livingBed", "button[data-bed-ecosystem-open]:enabled", "dialog[data-bed-ecosystem][open]"],
     ["mulch", "[data-mulch-nutrients] > summary", "[data-mulch-nutrients][open]"],
-    ["duels", "[data-battle-statistics] > summary", "[data-battle-statistics][open]"],
-    ["ranking", "[data-school-destination=ranking]:enabled", "[data-school-rankings][data-tutorial-observation=school-ranking]"],
+    ["arenaTable", "[data-arena-station=competition-table]:enabled", "[data-loic-arena-modes]"],
+    ["arenaBoard", "[data-arena-station=competition-board]:enabled", "[data-loic-arena-board]"],
+    ["generalPoints", "[data-kq-rank-trigger]:enabled, [data-loic-rank-details] > summary", "[data-loic-rank-details][open]"],
     ["bank", "[data-sylvain-seen~=bank] [data-bank-schedule-details]", "[data-sylvain-seen~=bank] [data-bank-schedule-details][open]"],
     ["cards", "[data-sylvain-seen~=cards] button[data-card-code]:enabled", "dialog[data-tutorial-card-detail][open]"],
   ])("distingue la cible et sa consultation : %s", (lesson, selector, evidence) => {

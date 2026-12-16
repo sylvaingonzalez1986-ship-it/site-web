@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getSylvainGuide,
+  LOIC_POINT_PATHS,
   readSylvainState,
   sylvainStorageKey,
   updateSylvainGuide,
@@ -191,5 +192,28 @@ describe("Reprise des gestes de Loïc", () => {
     }
     const quote = updateSylvainGuide(skipped, { type: "select", id: "supplies", observations: observations() });
     expect(getSylvainGuide(quote)).toMatchObject({ replay: true, completed: 3, skipped: 1 });
+  });
+});
+
+describe("les trois parcours de points", () => {
+  it("sépare les destinations et l’effet de chaque parcours", () => {
+    expect(LOIC_POINT_PATHS.map(path => path.destination)).toEqual([
+      { view: "workshop", section: "equipment" },
+      { view: "competition" },
+      { view: "notebook", href: "/arene/carnet/regular" },
+    ]);
+    expect(LOIC_POINT_PATHS[0].detail).toContain("ventes encaissées");
+    expect(LOIC_POINT_PATHS[1].detail).toContain("distinct du Général");
+    expect(LOIC_POINT_PATHS[2].detail).toContain("quelle que soit la note");
+  });
+
+  it("garde les acquis du semis sans convertir l'ancien quiz en découverte de l'Arène", () => {
+    const restored = readSylvainState({
+      getItem: () => JSON.stringify({ mode: "active", completed: ["launch", "quiz", "duels", "ranking", "harvest"], skipped: ["install"], selected: "quiz" }),
+    }, "ancien-compte");
+    expect(restored).toEqual({ mode: "active", completed: ["launch", "harvest"], skipped: ["install"], selected: null });
+    expect(status(restored, "arenaTable")).not.toBe("completed");
+    expect(status(restored, "arenaBoard")).not.toBe("completed");
+    expect(status(restored, "generalPoints")).not.toBe("completed");
   });
 });

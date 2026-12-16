@@ -372,3 +372,45 @@
   .guide:not([data-invitation]) { gap: 6px; padding-block: 4px; }
   .guide:not([data-invitation]) .speaker { font-size: .75rem; }
 }
+
+.pathways {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.pathways li + li {
+  border-top: 1px solid currentColor;
+}
+.pathways summary {
+  display: grid;
+  min-height: 44px;
+  padding: .5rem 1.5rem .5rem 0;
+  position: relative;
+  cursor: pointer;
+}
+.pathways summary::after {
+  content: "+";
+  position: absolute;
+  right: .25rem;
+  top: .5rem;
+  font-weight: bold;
+}
+.pathways details[open] > summary::after {
+  content: "−";
+}
+.pathways summary span {
+  font-size: .9rem;
+  line-height: 1.45;
+}
+.pathways button {
+  min-height: 44px;
+  margin-block: .25rem .75rem;
+}
+
+.pathArt {
+  display: inline-grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  margin-inline-end: .4rem;
+}
