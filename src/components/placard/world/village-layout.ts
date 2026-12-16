@@ -55,7 +55,7 @@ export const VILLAGE_PLACES: readonly VillagePlace[] = [
   { id: "office", name: "Personnel", description: "Le bureau de ton équipe et de la comptabilité.", href: "/arene/placard?view=staff", scale: 1.1, depth: 3.6 },
   { id: "market", name: "Commerce", description: "Le marché et son étal de produits sous la toile dorée.", href: "/arene/placard?view=market", scale: 1.15, depth: 3.2 },
   { id: "missions", name: "Missions", description: "Le tableau des missions, au croisement des chemins.", href: "/arene/placard?view=missions", scale: 1.05, depth: 0.7 },
-  { id: "arena", name: "Encyclopédie", description: "La bibliothèque du quartier et son grand livre ouvert.", href: "/arene/placard?view=school&section=home&from=hub", scale: 1.15, depth: 3.8 },
+  { id: "arena", name: "Encyclopédie", description: "La bibliothèque du quartier et son grand livre ouvert.", href: "/arene/placard?view=school&section=learn&from=hub", scale: 1.15, depth: 3.8 },
   { id: "collection", name: "Arène", description: "Une arène en pierre à ciel ouvert, avec gradins et portique des dés.", href: "/arene/placard?view=competition", scale: 1.1, depth: 4.08, doorX: 1.84 },
   { id: "shop", name: "Maison des cartes", description: "L’album, les collections et les packs sous l’auvent turquoise.", href: "/arene/placard?view=shop", scale: 1.1, depth: 3.5, doorX: -1 },
 ];

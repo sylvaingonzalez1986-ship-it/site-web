@@ -7,11 +7,12 @@ import type { CannabisReferenceCatalog } from '@/lib/kanab-quest-cannabis-refere
 import { KqCannabisArticle } from './KqCannabisArticle';
 import { KqSchoolEncyclopedia } from './KqSchoolEncyclopedia';
 
-export function KqCannabisReference({ moduleId, passageId, onOpen, onHome }: {
+export function KqCannabisReference({ moduleId, passageId, onOpen, onHome, libraryOnly = false }: {
   moduleId?: string;
   passageId?: string;
   onOpen: (moduleId?: string, passageId?: string) => void;
   onHome: () => void;
+  libraryOnly?: boolean;
 }) {
   const [catalog, setCatalog] = useState<CannabisReferenceCatalog>();
   const [error, setError] = useState(false);
@@ -31,6 +32,6 @@ export function KqCannabisReference({ moduleId, passageId, onOpen, onHome }: {
       topic={catalog.topics.find(topic => topic.id === article.topicId)}
       relatedArticles={[...catalog.articles, ...catalog.records].filter(item => article.relatedArticleIds.includes(item.id))}
       onOpenArticle={id => onOpen('reference', id)} onOpenTopic={id => onOpen(undefined, `library-theme-${id}`)} onHome={onHome}/>
-      : <KqSchoolEncyclopedia key={topicId || 'library'} initialShelfId={topicId} onOpen={onOpen}/>}
+      : <KqSchoolEncyclopedia key={topicId || 'library'} initialShelfId={topicId} onOpen={onOpen} libraryOnly={libraryOnly}/>}
   </div>;
 }

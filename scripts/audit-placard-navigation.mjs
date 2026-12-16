@@ -196,7 +196,7 @@ modules['navigation-consent']='export const useCookieConsent=()=>({showBanner:fa
 const fonts=`@font-face{font-family:Display;src:url('/src/app/fonts/BarlowCondensed-Latin-Black.woff2');font-weight:900}@font-face{font-family:Body;src:url('/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2');font-weight:300 700}:root{--font-display:Display;--font-body:Body;--font-sans:Body}body{margin:0;background:#003f30}button{cursor:pointer}`;
 // This isolated navigation fixture has no hosting environment or payment destination.
 modules['entry'] = `window.process={env:{NEXT_PUBLIC_KQ_FINANCIAL_SUPPORT_URL:''}};${modules['entry']}`;
-const server=await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,schoolStatus?'vite-cache-school-status':resumeOnce?'vite-cache-resume-once':world3d?'vite-cache-world-3d':'vite-cache'),publicDir:resolve(root,'public'),optimizeDeps:{...((resumeOnce||schoolStatus)&&{noDiscovery:true}),include:['react','react-dom','react-dom/client','lucide-react',...(resumeOnce||schoolStatus?['react/jsx-dev-runtime']:[]),...(world3d||schoolReal?['react/jsx-runtime','three','@react-three/fiber','three/addons/controls/OrbitControls.js','three/addons/utils/BufferGeometryUtils.js','three/addons/geometries/RoundedBoxGeometry.js']:[])]},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom',...(world3d?['three']:[])]},css:{postcss:{plugins:[tailwindcss({base:root})]}},plugins:[{name:'placard-clarity',enforce:'pre',resolveId(id,importer){if(resumeOnce&&id==='./VillageCanvas'&&importer?.endsWith('/VillagePrototype.tsx'))return '\0resume-canvas';if(id.replaceAll('\\','/').endsWith('/CookieConsentProvider'))return '\0navigation-consent';if(importer?.replaceAll('\\','/').endsWith('/PlacardPlayerShell.tsx')&&id in destinations)return '\0destination:'+id;if(id in modules)return '\0'+id;},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code;},configureServer(vite){vite.middlewares.use((req,res,next)=>{
+const server=await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,schoolStatus?'vite-cache-school-status':resumeOnce?'vite-cache-resume-once':world3d?'vite-cache-world-3d':'vite-cache'),publicDir:resolve(root,'public'),optimizeDeps:{...((resumeOnce||schoolStatus)&&{noDiscovery:true}),include:['react','react-dom','react-dom/client','lucide-react',...(resumeOnce||schoolStatus||competitionRoute?['react/jsx-dev-runtime']:[]),...(world3d||schoolReal?['react/jsx-runtime','three','@react-three/fiber','three/addons/controls/OrbitControls.js','three/addons/utils/BufferGeometryUtils.js','three/addons/geometries/RoundedBoxGeometry.js']:[])]},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom',...(world3d?['three']:[])]},css:{postcss:{plugins:[tailwindcss({base:root})]}},plugins:[{name:'placard-clarity',enforce:'pre',resolveId(id,importer){if(resumeOnce&&id==='./VillageCanvas'&&importer?.endsWith('/VillagePrototype.tsx'))return '\0resume-canvas';if(id.replaceAll('\\','/').endsWith('/CookieConsentProvider'))return '\0navigation-consent';if(importer?.replaceAll('\\','/').endsWith('/PlacardPlayerShell.tsx')&&id in destinations)return '\0destination:'+id;if(id in modules)return '\0'+id;},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code;},configureServer(vite){vite.middlewares.use((req,res,next)=>{
  const url=new URL(req.url||'/',origin);
  const path=decodeURIComponent(url.pathname).replaceAll('\\','/');
  const privateOutput=/\/output(?:\/|$)/i.test(path)&&!/\/output\/placard-navigation\/vite-cache(?:-world-3d|-resume-once|-school-status)?\//i.test(path);
@@ -604,20 +604,56 @@ else try {
       await page.waitForSelector('[data-building="collection"]',{hidden:true});
     }
     await page.tap('[data-village-building="arena"]');
-    await page.waitForSelector('[data-school-library-only] [data-quizzshow-scene="library"]',{visible:true});
-    await page.tap('[data-school-library-only] [data-school-destination="learn"]');
-    await page.waitForSelector('[data-school-encyclopedia] input[type="search"]',{visible:true});
-    const search = await page.$('[data-school-encyclopedia] input[type="search"]');
+    await page.waitForSelector('[data-school-library-only] [data-school-encyclopedia] input[type="search"]',{visible:true});
+    const libraryUrl = new URL(page.url());
+    assert.equal(libraryUrl.searchParams.get('section'),'learn');
+    assert.equal(await page.$('[data-school-library-only] > [data-quizzshow-scene], [data-school-library-only] [data-school-home-return], [data-school-library-only] [data-school-destination]'),null);
+    await assertNoOverflow('L’encyclopédie ouverte directement');
+    await page.screenshot({path:resolve(output,`bibliotheque-recherche-directe-${w}.png`)});
+    const librarySearch = '[data-school-library-only] [data-school-encyclopedia] input[type="search"]';
+    const result = '[data-reference-view="search"] [data-reference-entry]';
+    const returnToQuarter = '[data-village-activity-panel] button[data-placard-back="hub"]';
+    await page.$eval('[data-school-encyclopedia] nav[aria-label="Navigation de l’encyclopédie"] button', button => button.click());
+    await page.waitForSelector('[data-reference-topic="history"]',{visible:true});
+    await page.$eval('[data-reference-topic="history"]', topic => topic.click());
+    await page.waitForFunction(()=>document.querySelector('[data-school-encyclopedia] h2')?.textContent.includes('Histoire et anecdotes'));
+    await page.$eval(returnToQuarter, button => button.click());
+    await page.waitForSelector('[data-placard-view="hub"]');
+    await page.waitForSelector('canvas[data-village-ready="true"]');
+    await page.tap('[data-village-building="arena"]');
+    await page.waitForSelector(librarySearch,{visible:true,timeout:10000});
+    assert.equal(await page.$eval(librarySearch, field=>document.activeElement===field),false,'The keyboard is not forced open');
+    assert.match(await page.$eval('[data-school-encyclopedia] h2', node=>node.textContent),/Histoire et anecdotes/);
+    const search = await page.$(librarySearch);
     await search.focus();
     await search.evaluate(node => node.select());
     await page.keyboard.press('Backspace');
-    await search.type('terpènes');
-    await page.waitForSelector('[data-reference-view="search"] [data-reference-entry]');
+    await search.type('trichômes');
+    await page.waitForSelector(result);
     assert.equal(new URL(page.url()).searchParams.get('from'),'hub');
     assert.equal(await page.$('[data-school-nav-section="ranking"],[data-school-destination="tournament"]'),null);
-    await page.tap('[data-school-library-only] [data-school-home-return]');
-    await page.waitForSelector('[data-school-library-only] [data-quizzshow-scene="library"]');
-    results.push({scenario:'competition-route',width:w,height:h,board:true,preparation:true,returnToVillage:true,librarySearch:true});
+    const trigger = await page.$eval(result, entry=>{
+      entry.scrollIntoView({block:'start',behavior:'instant'});
+      const panel = entry.closest('[data-village-activity-panel]');
+      const before = {id:entry.dataset.referenceEntry,y:panel?.scrollTop??window.scrollY};
+      entry.click();
+      return before;
+    });
+    await page.waitForFunction(() => new URL(location.href).searchParams.has('passage'));
+    assert.equal(new URL(page.url()).searchParams.get('from'),'hub');
+    await page.goBack();
+    await page.waitForSelector(librarySearch,{visible:true});
+    assert.equal(await page.$eval(librarySearch, field=>field.value),'trichômes');
+    await page.waitForFunction(({id,y})=>{
+      const active=document.activeElement;
+      const panel=active?.closest('[data-village-activity-panel]');
+      return active?.dataset.referenceEntry===id && Math.abs((panel?.scrollTop??window.scrollY)-y)<4;
+    },{timeout:10000},trigger);
+    await page.$eval(returnToQuarter, button => button.click());
+    await page.waitForSelector('[data-placard-view="hub"]');
+    await visit('starter','view=school&section=home&from=hub');
+    await page.waitForSelector(librarySearch,{visible:true});
+    results.push({scenario:'competition-route',width:w,height:h,board:true,preparation:true,returnToVillage:true,librarySearch:true,libraryDirect:true,libraryArticleBack:true,libraryArticleResume:true,libraryHistoryReopen:true,legacyLibraryUrl:true});
    }
  }else if(quarterMenu){
    await auditQuarterMenu({page,visit,setScenario:next=>{scenario=next;},results,assertNoOverflow,origin,output});

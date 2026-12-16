@@ -9,7 +9,7 @@ describe("Arène de cartes et de dés dans le village", () => {
     expect(hall).toMatchObject({ name: "Arène", href: "/arene/placard?view=competition", depth: 4.08, doorX: 1.84 });
     expect(VILLAGE_PLACES.filter(place => place.href === hall?.href)).toHaveLength(1);
     expect(VILLAGE_PLACES.find(place => place.id === "arena"))
-      .toMatchObject({ name: "Encyclopédie", href: "/arene/placard?view=school&section=home&from=hub" });
+      .toMatchObject({ name: "Encyclopédie", href: "/arene/placard?view=school&section=learn&from=hub" });
   });
 
   it("mounts a full ImageGen book face over a relief following the same silhouette", () => {

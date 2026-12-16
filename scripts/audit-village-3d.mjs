@@ -163,7 +163,7 @@ if (preview) {
       assert.equal(await page.$eval(entry, node => node.getAttribute('aria-label')), 'Encyclopédie');
       await page.screenshot({path:resolve(output,`bibliotheque-${width}x${height}.png`)});
       await page.tap(entry);
-      await page.waitForFunction(() => window.__villageNavigations?.some(href => href === '/arene/placard?view=school&section=home&from=hub'));
+      await page.waitForFunction(() => window.__villageNavigations?.some(href => href === '/arene/placard?view=school&section=learn&from=hub'));
       assert.equal(await page.$('[data-building="arena"]'), null);
       await page.tap('[data-village-building="collection"]');
       const href = '[data-building="collection"] a';

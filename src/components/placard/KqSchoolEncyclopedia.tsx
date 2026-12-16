@@ -19,6 +19,7 @@ const HistoryTimeline = dynamic(() => import('./KqHistoryTimeline').then(module 
 export type KqSchoolEncyclopediaProps = {
   onOpen: (courseId: string, passageId?: string) => void;
   initialShelfId?: string;
+  libraryOnly?: boolean;
 };
 type View = "home" | "topic" | "index" | "glossary" | "search";
 type LibraryState = { view: View; topicId?: CannabisTopicId; topicSection?: 'articles' | 'records'; query: string; letter: string; page: number; recordQuery: string; recordPage: number; returnTo?: string; scrollY?: number };
@@ -35,7 +36,6 @@ const ARTICLE_ARTWORK: Readonly<Record<string, string>> = {
   'ref-photoperiode': '/placard/school/cultivation/greenhouse-v1.webp',
 };
 const firstLetter = (text: string) => { const letter = normalize(text).charAt(0).toUpperCase(); return /^[A-Z]$/.test(letter) ? letter : "#"; };
-const articleHref = (id: string) => `?view=school&section=learn&module=reference&passage=${encodeURIComponent(id)}`;
 const plainActivation = (event: MouseEvent<HTMLAnchorElement>) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 const alphabetically = (a: CannabisReferenceArticle, b: CannabisReferenceArticle) => a.title.localeCompare(b.title, "fr");
 function restore(initialShelfId?: string): LibraryState {
@@ -51,7 +51,7 @@ function restore(initialShelfId?: string): LibraryState {
 }
 function remember(state: LibraryState) { try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* Browsing also works without session storage. */ } }
 
-export function KqSchoolEncyclopedia({ onOpen, initialShelfId }: KqSchoolEncyclopediaProps) {
+export function KqSchoolEncyclopedia({ onOpen, initialShelfId, libraryOnly = false }: KqSchoolEncyclopediaProps) {
   const [state, setState] = useState<LibraryState>(() => restore(initialShelfId));
   const [catalog, setCatalog] = useState<CannabisReferenceCatalog>();
   const [terpeneCard, setTerpeneCard] = useState<{ id: string; ids: readonly string[] }>();
@@ -61,6 +61,8 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId }: KqSchoolEncyclo
   const focusNext = useRef(false);
   const titleId = useId(), searchId = useId(), recordSearchId = useId();
   const { view, topicId, query, letter, page, recordQuery, recordPage } = state;
+  const scopedLibraryHref = libraryOnly ? "&from=hub" : "";
+  const articleHref = (id: string) => `?view=school&section=learn&module=reference&passage=${encodeURIComponent(id)}${scopedLibraryHref}`;
   const isHistory = view === 'topic' && topicId === 'history';
   useEffect(() => { let current = true; void loadCannabisReferenceCatalog().then(value => { if (current) setCatalog(value); }, () => { if (current) setError(true); }); return () => { current = false; }; }, [retry]);
   useEffect(() => { remember(state); }, [state]);
@@ -160,7 +162,7 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId }: KqSchoolEncyclo
     <div className={styles.header}>{view === 'home'
       ? <h2 id={titleId}>Encyclopédie du cannabis</h2>
       : <KqChapterHeading compact title={isHistory ? 'Histoire et anecdotes' : 'Encyclopédie du cannabis'} titleId={titleId}/>}</div>
-    {!isHistory ? <search className={styles.search} aria-label="Recherche encyclopédique"><label htmlFor={searchId}><Search size={19} aria-hidden/>Rechercher dans l’encyclopédie</label><div className={styles.inputRow}><input ref={input} id={searchId} type="search" autoComplete="off" maxLength={200} value={query} placeholder="Un symptôme, une variété, une molécule…" onChange={event => { returnTarget.current = { id: undefined, y: undefined }; setState({ ...INITIAL, view: event.target.value ? "search" : "home", query: event.target.value }); }}/>{query ? <button type="button" aria-label="Effacer la recherche" onClick={() => { setState(INITIAL); input.current?.focus(); }}><X size={18} aria-hidden/></button> : null}</div></search> : null}
+    {(libraryOnly || !isHistory) ? <search className={styles.search} aria-label="Recherche encyclopédique"><label htmlFor={searchId}><Search size={19} aria-hidden/>Rechercher dans l’encyclopédie</label><div className={styles.inputRow}><input ref={input} id={searchId} type="search" autoComplete="off" maxLength={200} value={query} placeholder="Un symptôme, une variété, une molécule…" onChange={event => { returnTarget.current = { id: undefined, y: undefined }; setState({ ...INITIAL, view: event.target.value ? "search" : "home", query: event.target.value }); }}/>{query ? <button type="button" aria-label="Effacer la recherche" onClick={() => { setState(INITIAL); input.current?.focus(); }}><X size={18} aria-hidden/></button> : null}</div></search> : null}
     <nav className={styles.mainNav} aria-label="Navigation de l’encyclopédie"><button type="button" aria-current={view === "home" ? "page" : undefined} onClick={() => navigate({ view: "home" })}>{isHistory ? <ArrowLeft size={17} aria-hidden/> : null}Rayons</button>{!isHistory ? <><button type="button" data-reference-index aria-current={view === "index" ? "page" : undefined} onClick={() => navigate({ view: "index" })}>Articles A–Z</button><button type="button" data-reference-glossary aria-current={view === "glossary" ? "page" : undefined} onClick={() => navigate({ view: "glossary" })}>Lexique A–Z</button></> : null}</nav>
     <div ref={content} className={styles.content} data-reference-content>
         {view === "home" ? <>
@@ -169,7 +171,7 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId }: KqSchoolEncyclo
             <nav className={styles.directory} aria-label="Rayons de la bibliothèque">
               <h3>Choisir un rayon</h3>
               <ul>{CANNABIS_REFERENCE_TOPICS.map(item => <li key={item.id}>
-                <a href={`?view=school&section=learn&passage=library-theme-${item.id}`}
+                <a href={`?view=school&section=learn&passage=library-theme-${item.id}${scopedLibraryHref}`}
                   onClick={event => topicLink(event, item.id)} data-reference-topic={item.id}>
                   {item.title}<ArrowRight size={16} aria-hidden/>
                 </a>

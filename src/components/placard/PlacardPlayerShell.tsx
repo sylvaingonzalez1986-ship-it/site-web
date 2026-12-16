@@ -798,7 +798,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       if (!link || link.getAttribute("href")?.startsWith("#") || link.hasAttribute("download") || link.target && link.target !== "_self") return;
       if (link.closest("[data-playable-lesson], [data-releve-native-culture], [data-releve-production], [data-arena-journey-ui]")) return;
       // The reader saves the selected entry and scroll position in its own click handler.
-      if (link.matches("[data-reference-entry], [data-reference-read]") || link.closest("[data-cannabis-article]")) return;
+      if (link.matches("[data-reference-entry], [data-reference-read], [data-reference-topic]") || link.closest("[data-cannabis-article]")) return;
       const target = new URL(link.href, window.location.href);
       if (target.origin !== window.location.origin || target.pathname !== "/arene/placard") return;
       if (link.closest("[data-world-objective]")) dismissResume();
