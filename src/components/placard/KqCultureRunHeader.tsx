@@ -16,21 +16,22 @@ type Props = {
   xp: number | null;
   projectedQuality: number;
   pressure: number;
+  farmObservation?: boolean;
   onReset?: () => void;
   compactStage?: string;
   priority?: ReactNode;
 };
 
-export function KqCultureRunStats({ xp, projectedQuality, pressure }: Pick<Props, "xp" | "projectedQuality" | "pressure">) {
+export function KqCultureRunStats({ xp, projectedQuality, pressure, farmObservation = false }: Pick<Props, "xp" | "projectedQuality" | "pressure" | "farmObservation">) {
   const number = (value: number) => value.toLocaleString("fr-FR");
-  return <dl className={styles.stats} aria-label="Caractéristiques de la culture">
-    <div><dt>XP</dt><dd>{xp === null ? <small>À vérifier</small> : number(xp)}</dd></div>
+  return <dl className={styles.stats} data-farm-stats={farmObservation || undefined} aria-label="Caractéristiques de la culture">
+    {!farmObservation && <div><dt>XP</dt><dd>{xp === null ? <small>À vérifier</small> : number(xp)}</dd></div>}
     <div data-culture-quality><dt>Qualité estimée</dt><dd>{number(projectedQuality)} <small>pts</small></dd></div>
-    <div data-pressure={pressure >= 3 ? "high" : undefined}><dt>Pression</dt><dd>{number(pressure)}<small> / 4</small></dd></div>
+    {!farmObservation && <div data-pressure={pressure >= 3 ? "high" : undefined}><dt>Pression</dt><dd>{number(pressure)}<small> / 4</small></dd></div>}
   </dl>;
 }
 
-export function KqCultureRunHeader({ title, zoneLabel, contextLabel, buddie, imageUrl, xp, projectedQuality, pressure, onReset, compactStage, priority }: Props) {
+export function KqCultureRunHeader({ title, zoneLabel, contextLabel, buddie, imageUrl, xp, projectedQuality, pressure, farmObservation, onReset, compactStage, priority }: Props) {
   const panelId = useId();
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   const isOpen = trigger !== null && buddie !== undefined;
@@ -52,7 +53,7 @@ export function KqCultureRunHeader({ title, zoneLabel, contextLabel, buddie, ima
       <h1>{title}</h1>
       {compactStage ? <p className={styles.zone} data-zone-culture-stage>{compactStage}</p> : <>
         {zoneLabel && <p className={styles.zone}>{zoneLabel}</p>}
-        <KqCultureRunStats xp={xp} projectedQuality={projectedQuality} pressure={pressure} />
+        <KqCultureRunStats xp={xp} projectedQuality={projectedQuality} pressure={pressure} farmObservation={farmObservation} />
       </>}
       {priority}
     </div>

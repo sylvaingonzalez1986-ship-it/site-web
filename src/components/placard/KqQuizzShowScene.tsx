@@ -25,6 +25,7 @@ type Props = {
 };
 
 export function KqQuizzShowScene({ mode, seats = emptySeats, motion = true, featuredSeat, focus = null, onChoose }: Props) {
+  const interactiveLibrary = mode === "library" && Boolean(onChoose);
   const canvas = useRef<HTMLCanvasElement>(null);
   const runtime = useRef<ReturnType<typeof createQuizzShowRenderer> | null>(null);
   const latest = useRef({ seats, motion, onChoose, focus, featuredSeat });
@@ -52,6 +53,7 @@ export function KqQuizzShowScene({ mode, seats = emptySeats, motion = true, feat
           choose: destination => latest.current.onChoose?.(destination),
           ready: () => { target.dataset.live = "true"; },
           unavailable,
+          interactiveLibrary,
         });
         runtime.current.update(latest.current.seats, latest.current.motion, latest.current.featuredSeat);
         runtime.current.focus(latest.current.focus);
@@ -72,9 +74,9 @@ export function KqQuizzShowScene({ mode, seats = emptySeats, motion = true, feat
       runtime.current = null;
       unavailable();
     };
-  }, [mode]);
+  }, [mode, interactiveLibrary]);
 
-  return <div className={styles.frame} data-quizzshow-scene={mode} data-featured-seat={featuredSeat} role="img" aria-label={descriptions[mode]}>
+  return <div className={styles.frame} data-quizzshow-scene={mode} data-featured-seat={featuredSeat} role="img" aria-label={interactiveLibrary ? "La bibliothèque historique en vue isométrique, avec son globe et son livre ouvert." : descriptions[mode]}>
     <div className={styles.poster}>
       <KqEstranStudio mode={mode} occupied={mode === "tournament" ? seats.map(Boolean) : []} />
     </div>

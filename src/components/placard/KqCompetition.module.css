@@ -84,3 +84,29 @@
 .arena button{touch-action:manipulation}
 .arena{grid-template-columns:minmax(0,1fr);min-inline-size:0}
 .sheet{min-inline-size:0}
+
+.hall { display:grid; gap:.65rem; }
+.hallStage { position:relative; isolation:isolate; min-width:0; height:clamp(16rem,72vw,27rem); overflow:hidden; border-radius:.6rem; border:1px solid #769286; background:radial-gradient(ellipse at 50% 38%,#e0e6cd,#91aa97); }
+.hallStage canvas { inline-size:100%; block-size:100%; display:block; touch-action:pan-y pinch-zoom; }
+.hall[data-hall-scene="fallback"] .hallStage { height:auto; }
+.hallSigns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
+.arena .hallSigns button { grid-template-columns:clamp(1.7rem,9vw,3rem) minmax(0,1fr); align-items:center; justify-content:stretch; gap:.35rem; min-height:60px; padding:.32rem .35rem; text-align:start; line-height:1.15; }
+.hallSigns strong,.hallSigns small { display:block; }
+.hallSigns small { font-size:.875rem; font-weight:500; margin-block-start:.22rem; }
+.hall[data-hall-hover="competition-table"] button[data-arena-station="competition-table"],.hall[data-hall-hover="competition-board"] button[data-arena-station="competition-board"] { border-image-source:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); }
+.modes { display:grid; gap:.5rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); }
+.modes > div { min-width:0; }
+.modes button { width:100%; }
+.modes p { font-size:.92rem; }
+@media (max-width:390px) { .arena .hallSigns button { grid-template-columns:minmax(0,1fr); justify-items:center; text-align:center; } }
+@media (orientation:landscape) and (max-height:450px) { .hallStage { height:clamp(10rem,52svh,14rem); } }
+.hallSignArt { display:grid; place-items:center; inline-size:2rem; block-size:2rem; color:#24544b; }
+.hallSignArt :is(svg,img,span) { inline-size:100%; block-size:100%; object-fit:contain; }
+
+.hallIllustration { position:relative; display:none; width:min(100%,36rem); margin-inline:auto; aspect-ratio:4/3; background:url("/placard/ui/competition/arene-estran-plein-air-v2.webp") center / contain no-repeat; }
+.hall[data-hall-scene="fallback"] canvas { display:none; }
+.hall[data-hall-scene="fallback"] .hallIllustration { display:block; }
+.arena button.hallHotspot { position:absolute; border:0; border-image:none; background:none; border-radius:.25rem; padding:0; min-height:44px; }
+.hallHotspot[data-hall-hotspot="competition-table"] { left:34%; top:43%; width:26%; height:24%; }
+.hallHotspot[data-hall-hotspot="competition-board"] { left:75%; top:36%; width:13%; height:28%; }
+.arena button.hallHotspot:hover,.arena button.hallHotspot:focus-visible { outline:3px solid #fff1ca; box-shadow:0 0 0 3px #1c5752; }

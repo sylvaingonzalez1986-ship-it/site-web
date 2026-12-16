@@ -414,6 +414,32 @@ export function createBuildingIsometricRenderer(
   invalidatePrint = invalidate;
   schedule();
 
+  if (room.id === "competition") {
+    // Replace only this scene's granite grain. Render immediately with the stock
+    // material, keep it on errors and never retain a texture after leaving.
+    const texture = new THREE.TextureLoader().load("/placard/ui/competition/granit-estran-v1.webp", loaded => {
+      if (disposed) { loaded.dispose(); return; }
+      const previous = new Set<THREE.Texture>();
+      const granite = new Set<THREE.MeshStandardMaterial>();
+      for (const mesh of meshes) {
+        if (mesh.name.startsWith("competition-open-air-granite-") && mesh.material instanceof THREE.MeshStandardMaterial)
+          granite.add(mesh.material);
+      }
+      for (const material of granite) {
+        if (material.map) previous.add(material.map);
+        material.map = loaded;
+        material.needsUpdate = true;
+      }
+      if (!granite.size) { loaded.dispose(); return; }
+      previous.forEach(map => map.dispose());
+      canvas.dataset.granite = "illustrated";
+      invalidate();
+    }, undefined, () => texture.dispose());
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  }
+
   return {
     activate,
     setOutside(calendar) {

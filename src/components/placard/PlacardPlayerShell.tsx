@@ -286,6 +286,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const requestedSchoolSection = params.get(view === "school" ? "section" : "schoolSection");
   const schoolSection = resolveKqSchoolSection(requestedSchoolSection, schoolModule, schoolPassage);
   const from = params.get("from");
+  const libraryOnly = view === "school" && from === "hub";
   const fromGame = params.get("fromGame") === "missions" ? "missions" : undefined;
   const fromSection = params.get("fromSection");
   const fromFlowerId = params.get("fromFlower") ?? undefined;
@@ -516,7 +517,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const unifiedCulture = !isTutorial && view === "game";
   const warehouseView = view === "workshop" || unifiedCulture;
   const currentTitle =
-    view === "hub" ? "Mon quartier" : view === "harvests" ? "Mes récoltes" : view === "workshop" ? (warehouseSection === "processing" ? "L’Atelier" : warehouseSection === "storage" ? "Le Stockage" : warehouseSection === "drying" ? "Le Séchoir" : "L’Entrepôt") : view === "shop" ? "Maison des cartes" : view === "school" ? "École" : view === "competition" ? "Arène" : view === "game" ? unifiedCulture ? "L’Entrepôt" : requestedRunId ? "Culture" : "Mes cultures" : view === "market" ? "Mon commerce" : view === "social" ? "Mes réseaux" : view === "staff" ? "Personnel" : view === "treasury" ? KQ_BANK_DESK_LABELS[bankDesk] : view === "missions" ? "Mes missions" : "Jury";
+    view === "hub" ? "Mon quartier" : view === "harvests" ? "Mes récoltes" : view === "workshop" ? (warehouseSection === "processing" ? "L’Atelier" : warehouseSection === "storage" ? "Le Stockage" : warehouseSection === "drying" ? "Le Séchoir" : "L’Entrepôt") : view === "shop" ? "Maison des cartes" : view === "school" ? (libraryOnly ? "Bibliothèque" : "École") : view === "competition" ? "Arène" : view === "game" ? unifiedCulture ? "L’Entrepôt" : requestedRunId ? "Culture" : "Mes cultures" : view === "market" ? "Mon commerce" : view === "social" ? "Mes réseaux" : view === "staff" ? "Personnel" : view === "treasury" ? KQ_BANK_DESK_LABELS[bankDesk] : view === "missions" ? "Mes missions" : "Jury";
 
   const trimStorageReturn = getKqTrimStorageReturn(params);
   const returnToCulture = (view === "workshop" || view === "shop") && from === "game";
@@ -713,8 +714,8 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
         ) : view === "competition" ? (
           <KqCompetition key={guideSection ?? "play"} initialTab={guideSection === "duels" ? "duels" : "play"} onReturn={closeWorldActivity} />
         ) : view === "school" ? (
-          <KqSchool initialSection={schoolSection} initialModuleId={schoolModule} initialPassageId={schoolPassage} hasHallReturn={returnToSchoolHome && !fromRoom}
-            onSectionChange={(section, moduleId, passageId?: string) => openView("school", { schoolSection: section, schoolModule: moduleId, schoolPassage: passageId, buddyCode, from: from === "shop" ? "shop" : undefined })}
+          <KqSchool libraryOnly={libraryOnly} initialSection={schoolSection} initialModuleId={schoolModule} initialPassageId={schoolPassage} hasHallReturn={returnToSchoolHome && !fromRoom}
+            onSectionChange={(section, moduleId, passageId?: string) => openView("school", { schoolSection: section, schoolModule: moduleId, schoolPassage: passageId, buddyCode, from: libraryOnly ? "hub" : from === "shop" ? "shop" : undefined })}
             onOpenBuddy={(code, moduleId, passageId?: string) => openView("shop", { cardsTab: "collection", shopSection: "buddies", buddyCode: code, schoolModule: moduleId, schoolSection, schoolPassage: passageId ?? schoolPassage, from: "school" })}
             onExit={() => navigateWithDraftGuard(() => navigateAfterOverlays(() => router.push("/arene")))} />
         ) : warehouseView ? (

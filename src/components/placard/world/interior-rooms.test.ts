@@ -105,7 +105,7 @@ describe("interiors connected to the shared game", () => {
       if (object.kind === "exit") continue;
       const href = new URL(object.href!, "https://example.test");
       expect(href.pathname).toBe("/arene/placard");
-      expect(["game", "workshop", "harvests", "market", "social", "treasury", "staff", "shop", "arena", "missions", "school"]).toContain(href.searchParams.get("view"));
+      expect(["game", "workshop", "harvests", "market", "social", "treasury", "staff", "shop", "arena", "missions", "school", "competition"]).toContain(href.searchParams.get("view"));
     }
   });
 

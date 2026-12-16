@@ -71,6 +71,5 @@ export function villageBuildingStatus(id: string, snapshot: VillageSnapshot | nu
   if (!snapshot) return null;
   if (id === "warehouse") return snapshot.activeRun ? "En culture" : snapshot.curingFlowerCount ? `${snapshot.curingFlowerCount} lot${snapshot.curingFlowerCount > 1 ? "s" : ""} en affinage` : "À cultiver";
   if (id === "market") return snapshot.readyLotCount ? `${snapshot.readyLotCount} lot${snapshot.readyLotCount > 1 ? "s" : ""} à vendre` : "Aucun lot prêt";
-  if (id === "arena") return snapshot.availableFlowerCount ? `${snapshot.availableFlowerCount} Fleur${snapshot.availableFlowerCount > 1 ? "s prêtes" : " prête"}` : "Aucune Fleur prête";
   return null;
 }

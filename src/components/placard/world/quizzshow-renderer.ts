@@ -5,7 +5,7 @@ import { disposeInteriorArt } from "./interior-art";
 import { makeQuizzShowSet, QUIZZSHOW_SEATS, QUIZZSHOW_VIEWS, type QuizzShowMode } from "./quizzshow-set";
 
 export type QuizzShowDestination = "tournament" | "learn" | "ranking";
-type Events = { choose: (destination: QuizzShowDestination) => void; ready: () => void; unavailable: () => void };
+type Events = { choose: (destination: QuizzShowDestination) => void; ready: () => void; unavailable: () => void; interactiveLibrary?: boolean };
 
 export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzShowMode, events: Events) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
@@ -141,7 +141,7 @@ export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzSh
   function hover(event: PointerEvent) { const id = pick(event); canvas.style.cursor = id ? "pointer" : ""; focus(id); }
   function leave() { focus(null); canvas.style.cursor = ""; }
   function choose(event: MouseEvent) { const destination = pick(event); if (destination) events.choose(destination); }
-  if (mode === "hall") {
+  if (mode === "hall" || (mode === "library" && events.interactiveLibrary)) {
     canvas.addEventListener("pointermove", hover);
     canvas.addEventListener("pointerleave", leave);
     canvas.addEventListener("click", choose);

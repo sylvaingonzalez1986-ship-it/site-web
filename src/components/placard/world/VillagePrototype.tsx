@@ -144,6 +144,15 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
       else router.push(HEMP_FARM.href, { scroll: false });
       return;
     }
+    if (id === "arena") {
+      const library = VILLAGE_PLACES.find(place => place.id === id);
+      if (library) {
+        setSelected(null);
+        if (onNavigateHref) onNavigateHref(library.href);
+        else router.push(library.href, { scroll: false });
+        return;
+      }
+    }
     setCamera(previous => previous.observe ? { ...previous, observe: undefined } : previous);
     setReaction(previous => ({ building: id, sequence: (previous?.sequence ?? 0) + 1 }));
   }, [activityOpen, onNavigateHref, onOpenSupport, router]);
@@ -259,11 +268,12 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
           aria-label="Ouvrir le tutoriel avec Loïc" aria-haspopup="dialog" onClick={openGuide}>Loïc · Tutoriel</button>}
         {DESTINATIONS.map(place => {
           const support = place.id === HEMP_FARM_ID;
+          const direct = support || place.id === "arena";
           const status = villageBuildingStatus(place.id, snapshot);
           return <button type="button" key={place.id} ref={node => { if (node) labels.current.set(place.id, node); else labels.current.delete(place.id); }}
             className={unavailable ? styles.control : styles.label} data-village-building={place.id} data-selected={selected === place.id || undefined} data-highlighted={support && hovered === place.id || undefined} aria-label={place.name}
             aria-haspopup={support ? "dialog" : undefined}
-            aria-expanded={support ? undefined : selected === place.id} aria-controls={!support && selected === place.id ? "village-building-activities" : undefined}
+            aria-expanded={direct ? undefined : selected === place.id} aria-controls={!direct && selected === place.id ? "village-building-activities" : undefined}
             onClick={() => select(place.id)} onPointerEnter={() => setHovered(place.id)} onPointerLeave={() => setHovered(null)}
             onFocus={event => {
               if (event.currentTarget.matches(":focus-visible") && (!support || (!restoringFocus.current && event.currentTarget.dataset.offscreen === "true"))) setFocused(place.id);

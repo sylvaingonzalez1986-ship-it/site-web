@@ -1403,3 +1403,9 @@ dialog.verdictDialog[data-sowing-confirmation] { background: transparent; }
 .zonePriorityCare { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; }
 .zonePriority:focus-visible { outline: 2px solid #146356; outline-offset: 3px; }
 .cultureDisclosure[data-zone-culture-details] > summary { min-height: 44px; }
+
+.page[data-culture-play] [data-farm-followup]{min-height:0;align-items:stretch;text-align:left;justify-content:flex-start}
+.page[data-culture-play] [data-farm-followup] .turnActions{margin-block:0}
+.farmFollowupReceipt{padding:.75rem 0 0;border-top:1px solid currentColor}
+.farmFollowupReceipt p{margin:.45rem 0 0}
+.farmFollowupReceipt ul{margin:.1rem 0;padding-inline-start:1.2rem}

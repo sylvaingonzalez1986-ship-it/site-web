@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { projectVillageSurface, villageMaterial, type VillageSurface } from "./village-surfaces";
 import { HEMP_FARM, HEMP_FARM_ID } from "./village-layout";
+import { createLibraryBookSign } from "./library-book-sign";
 
 export type VillageBuildingKind = "warehouse" | "bank" | "office" | "market" | "shop" | "arena" | "missions" | "collection";
 
@@ -578,25 +579,6 @@ function marketActivity(p: BuildingParts) {
   }, false);
 }
 
-function juryActivity(p: BuildingParts) {
-  p.group("activity-jury", [0, 0, 0], active => {
-    active.box([3.28, 0.13, 1.04], [0, 1.36, 0.79], "woodLight");
-    for (const x of [-1.35, 1.35]) for (const z of [0.43, 1.16]) {
-      active.box([0.12, 0.83, 0.12], [x, 0.91, z], "wood");
-    }
-    for (let stripe = 0; stripe < 7; stripe++) {
-      const x = -1.41 + stripe * 0.47, paint = stripe % 2 === 0 ? "teal" : "paper";
-      active.box([0.47, 0.04, 1.08], [x, 1.445, 0.79], paint);
-      active.box([0.47, 0.61, 0.045], [x, 1.15, 1.34], paint);
-    }
-    for (const x of [-0.85, 0, 0.85]) {
-      activityJar(active, x, 1.47, 0.86);
-      active.cylinder(0.08, 0.035, [x + 0.34, 1.49, 1.09], "gold");
-    }
-    for (const x of [-1.7, 1.7]) activityLantern(active, x, 2.28, 0.67);
-  }, false);
-}
-
 function warehouse(p: BuildingParts) {
   wall(p, 4.35, 3.1, 2.52, 1.42, true); roof(p, 4.85, 3.65, 2.65, 1.44, "slateGreen");
   dormer(p, [1.76, 3.19, 0.22], true);
@@ -905,61 +887,33 @@ function shop(p: BuildingParts) {
   });
 }
 
-function arena(p: BuildingParts) {
-  p.box([4.72, 0.27, 3.1], [0, 0.33, 0], "wood");
-  for (let i = 0; i < 9; i++) p.box([0.025, 0.025, 3.06], [-2.1 + i * 0.53, 0.478, 0], "woodLight");
-  for (let i = 0; i < 10; i++) for (const z of [-1.32, 1.31]) p.sphere(0.025, [-2.14 + i * 0.47, 0.476, z], "ink", [1, 0.35, 1]);
-  for (const x of [-2.08, 2.08]) for (const z of [-1.2, 1.22]) {
-    p.box([0.21, 2.7, 0.21], [x, 1.78, z], "wood");
-    p.box([0.35, 0.14, 0.35], [x, 0.51, z], "woodLight");
-    p.box([0.29, 0.16, 0.29], [x, 2.85, z], "woodLight");
-    woodGrain(p, x, 1.6, z + 0.115, 0.19, 1.8);
-    for (const y of [0.77, 2.62]) p.box([0.23, 0.075, 0.23], [x, y, z], "ink");
-  }
-  p.box([4.28, 2.05, 0.16], [0, 1.52, -1.19], "tealDark");
-  for (let i = 0; i < 13; i++) p.box([0.021, 2, 0.025], [-1.99 + i * 0.33, 1.52, -1.09], "ink");
-  for (const y of [0.66, 2.26]) p.box([4.2, 0.11, 0.1], [0, y, -1.06], "wood");
-  // Carved leaf medallion and books on the rear judging bench.
-  p.cylinder(0.49, 0.08, [0, 1.72, -1.04], "woodLight", [Math.PI / 2, 0, 0]);
-  p.cylinder(0.4, 0.05, [0, 1.72, -0.98], "cream", [Math.PI / 2, 0, 0]);
-  p.torus(0.42, 0.028, [0, 1.72, -0.94], "gold");
-  leafEmblem(p, 0, 1.71, -0.94, 1.8);
-  p.box([3.43, 0.12, 0.48], [0, 0.84, -0.76], "woodLight");
-  for (const x of [-1.48, 1.48]) p.box([0.1, 0.38, 0.1], [x, 0.62, -0.76], "wood");
-  for (let i = 0; i < 3; i++) book(p, -1.45 + i * 0.17, 0.91, -0.77, 0.14, 0.39 + i % 2 * 0.08, i % 2 ? "red" : "teal");
-  for (const x of [-2.08, 2.08]) {
-    p.beam([x, 2.88, 1.22], [x - Math.sign(x) * 0.64, 2.28, 1.22], 0.15, "woodLight");
-    p.box([0.14, 0.5, 2.3], [x, 0.97, -0.1], "wood");
-    p.box([0.24, 0.11, 2.4], [x, 1.26, -0.1], "woodLight");
-    for (let i = 0; i < 6; i++) p.box([0.105, 0.56, 0.075], [x, 0.95, -1 + i * 0.37], "woodLight");
-  }
-  p.box([4.37, 0.22, 0.23], [0, 2.94, 1.22], "woodLight"); roof(p, 5.05, 3.58, 3.05, 1.05, "slateGreen");
-  for (let i = 0; i < 3; i++) stool(p, -1.15 + i * 1.15, 0.47, 1.1);
-  p.box([1.88, 0.16, 0.48], [0, 0.12, 1.94], "woodLight");
-  p.box([1.88, 0.18, 0.43], [0, 0.27, 1.66], "woodLight");
-  for (const z of [1.7, 1.95]) p.box([1.8, 0.018, 0.023], [0, z === 1.7 ? 0.367 : 0.207, z], "wood");
-  for (const x of [-1.92, 1.92]) p.box([0.15, 0.53, 0.15], [x, 0.31, 1.53], "wood");
-  p.cylinder(0.21, 0.52, [0, 3.1, 1.59], "gold", [0, 0, 0], 0.41);
-  p.cylinder(0.34, 0.035, [0, 3.37, 1.59], "wood");
-  p.torus(0.4, 0.045, [0, 3.38, 1.59], "gold", [Math.PI / 2, 0, 0]);
-  for (const side of [-1, 1]) p.torus(0.2, 0.045, [side * 0.39, 3.12, 1.59], "gold");
-  p.cylinder(0.085, 0.21, [0, 2.75, 1.59], "gold");
-  p.box([0.52, 0.11, 0.38], [0, 2.61, 1.59], "gold");
-  for (let i = 0; i < 7; i++) {
-    const x = -1.55 + i * 0.52, y = 2.61 - 0.22 * (1 - (x / 1.65) ** 2);
-    if (i > 0) {
-      const px = x - 0.52, py = 2.61 - 0.22 * (1 - (px / 1.65) ** 2);
-      p.beam([px, py, 1.53], [x, y, 1.53], 0.025, "ink");
+function library(p: BuildingParts) {
+  // A new enclosed building on the old plot, using the village's own materials and detail kit.
+  const front = 1.49;
+  wall(p, 4.46, 2.92, 2.78, 1.38);
+  roof(p, 4.96, 3.45, 2.93, 1.42, "slateGreen");
+  chimney(p, -1.41, 3.38, -0.65);
+  door(p, 0, front, 1.29, 1.65, "tealDark", true);
+  wallLantern(p, -0.89, 1.86, front + 0.06);
+  wallLantern(p, 0.89, 1.86, front + 0.06);
+  for (const x of [-1.57, 1.57]) {
+    // Tall library windows with books displayed at village scale.
+    p.box([1.13, 1.06, 0.11], [x, 1.31, front + 0.04], "ink");
+    p.box([0.97, 0.89, 0.06], [x, 1.31, front + 0.102], "wood");
+    for (const y of [0.92, 1.34]) p.box([1.03, 0.072, 0.2], [x, y, front + 0.14], "woodLight");
+    const colors = ["teal", "red", "gold", "tealDark", "woodLight"] as const;
+    for (let i = 0; i < colors.length; i++) {
+      book(p, x - 0.38 + i * 0.18, 0.965, front, 0.145, 0.22 + i % 3 * 0.045, colors[i]);
+      book(p, x - 0.38 + i * 0.18, 1.385, front, 0.143, 0.23 + (i + 1) % 3 * 0.04, colors[(i + 2) % colors.length]);
     }
-    const triangle = new THREE.Shape(); triangle.moveTo(-0.17, 0); triangle.lineTo(0.17, 0); triangle.lineTo(0, -0.32); triangle.closePath();
-    p.shape(triangle, 0.025, [x, y, 1.55], i % 2 === 0 ? "paper" : "teal", 0);
+    p.box([1.25, 0.114, 0.30], [x, 0.72, front + 0.10], "light");
+    p.box([0.055, 0.92, 0.055], [x, 1.31, front + 0.205], "light");
   }
-  for (const x of [-2.1, 2.1]) {
-    for (const y of [0.36, 1.14, 2.47, 2.84]) p.sphere(0.035, [x, y, 1.355], "ink");
-    activityLantern(p, x, 2.09, -0.95);
-  }
-  for (let i = 0; i < 8; i++) p.box([0.47, 0.19, 0.04], [-1.87 + i * 0.53, 0.29, 1.58], "woodLight", [0, 0, 0], 0.83 + i % 3 * 0.06);
-  juryActivity(p);
+  for (const side of [-1, 1]) p.facing([side * 2.26, 0, -0.13], side * Math.PI / 2, face => window(face, 0, 0.89, 0, true));
+
+  // Recessed mounts stay hidden behind the sculpted book face.
+  for (const x of [-0.56, 0.56]) p.box([0.24, 0.22, 0.16], [x, 2.92, front + 0.067], "ink");
+  for (const x of [-1.89, 1.89]) plantPot(p, x, 0, front + 0.28, 0.72);
 }
 
 function missions(p: BuildingParts) {
@@ -1051,10 +1005,12 @@ function collection(p: BuildingParts) {
 export function createVillageBuilding(kind: VillageBuildingKind): THREE.Group {
   const parts = new BuildingParts();
   const factories: Record<VillageBuildingKind, (parts: BuildingParts) => void> = {
-    warehouse, bank, office, market, shop, arena, missions, collection,
+    warehouse, bank, office, market, shop, arena: library, missions, collection,
   };
   factories[kind](parts);
-  return parts.finish(kind);
+  const building = parts.finish(kind);
+  if (kind === "arena") building.add(createLibraryBookSign());
+  return building;
 }
 
 export function createVillageHempFarm() {

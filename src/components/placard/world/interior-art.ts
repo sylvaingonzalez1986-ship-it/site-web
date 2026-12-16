@@ -500,6 +500,164 @@ function collectionHost(a: Art) {
   a.pivot("collection-host-head", [0, 1.27, .015]).attach(createInteriorPortrait("host"));
 }
 
+function furnishCompetitionStation(a: Art, id: string, w: number, d: number) {
+  if (id === "competition-table") {
+    table(a, w, d, .86);
+    // Oak tray, petrol felt and brass trim. The live dice are rendered in the game.
+    a.bevelBox(w*.75, .10, d*.72, .04, 0, .97, 0, "honey");
+    a.bevelBox(w*.68, .035, d*.61, .016, 0, 1.026, 0, "velvet");
+    for (const z of [-d*.335, d*.335]) a.box(w*.65, .025, .018, 0, 1.042, z, "brass");
+    for (const x of [-w*.37,w*.37]) a.box(.018,.025,d*.65,x,1.04,0,"brass");
+    for (const x of [-w*.355,w*.355]) for (const z of [-d*.317,d*.317]) {
+      a.bevelBox(.17,.064,.16,.022,x,1.044,z,"brass");
+      a.sphere(.034,x,1.078,z,"brass",[1,.45,1]);
+    }
+    for (const z of [-d*.44,d*.44]) {
+      a.box(w*.73,.042,.024,0,.79,z,"honey");
+      for(const x of [-w*.26,w*.26]) a.sphere(.023,x,.805,z*1.022,"brass",[1,1,.43]);
+    }
+    for (const [x,z,r] of [[-.27,.09,.2],[.02,-.08,-.13],[.28,.07,.39]]) {
+      a.bevelBox(.17,.17,.17,.021,x,1.129,z,"cream",[0,r,0]);
+      a.sphere(.021,x,1.216,z,"darkTeal",[1,.17,1]);
+      if(x!==.02) for(const offset of [-.047,.047])
+        a.sphere(.021,x+offset*Math.cos(r),1.216,z+offset*Math.sin(r),"darkTeal",[1,.17,1]);
+    }
+    return true;
+  }
+  if (id === "competition-board") {
+    for (const x of [-w*.37,w*.37]) {
+      a.box(.15,2.1,.15,x,1.05,0,"wood");
+      a.box(.35,.15,d*.9,x,.075,0,"slate");
+    }
+    a.bevelBox(w,1.43,.17,.04,0,1.58,0,"wood");
+    a.box(w*.91,1.29,.043,0,1.58,.096,"brass");
+    a.box(w*.87,1.20,.029,0,1.58,.127,"darkTeal");
+    // Incised medal and chart glyph; no imaginary scores painted into the scene.
+    a.cylinder(.15,.024,0,1.996,.154,"gold",.15,[Math.PI/2,0,0]);
+    for (const [i,h] of [.24,.40,.57].entries()) a.box(.17,h,.022,(i-1)*.32,1.11+h/2,.154,i===2?"gold":"cream");
+    a.box(w*.68,.04,.026,0,1.09,.154,"honey");
+    for(const x of [-w*.426,w*.426]) for(const y of [.96,2.2])
+      a.sphere(.055,x,y,.164,"brass",[1,1,.39]);
+    return true;
+  }
+  return false;
+}
+
+/** Open-air, elliptical amphitheatre. The forecourt stays low to reveal the table. */
+function createCompetitionArenaArt() {
+  const a = new Art(true);
+  const angle = (n: number) => n * Math.PI / 180;
+  const ellipse = (rx: number, rz: number, depth: number, y: number, paint: Pigment) => {
+    const slab = new THREE.CylinderGeometry(1,1,depth,40);
+    slab.scale(rx,1,rz);
+    a.add(slab, paint, [0,y,0]);
+  };
+  ellipse(4.08,3.34,.075,-.22,"earth");
+  ellipse(3.96,3.22,.19,-.17,"slate");
+  ellipse(3.86,3.12,.10,-.04,"stone");
+  ellipse(3.06,2.38,.03,.021,"sandKnit");
+  ellipse(1.95,1.52,.025,.032,"limestone");
+  ellipse(1.84,1.42,.022,.035,"sandKnit");
+  const ring = (rx: number, rz: number, t: number) => {
+    const rad = angle(t);
+    return { x: rx*Math.cos(rad), z: rz*Math.sin(rad), yaw: -Math.atan2(rz*Math.cos(rad),-rx*Math.sin(rad)) };
+  };
+  // Individual ashlar blocks, staggered joints, separate coping stones and aisle gaps.
+  for (let t=0;t<360;t+=10) {
+    if (t>=34 && t<=62) continue;
+    const back=t>=123 && t<=328, seat=back && !(t>=206 && t<=227);
+    const outer=ring(3.63,2.91,t);
+    const height=back?1.89:.43;
+    a.box(.68,height,.36,outer.x,height/2,outer.z,"slate",[0,outer.yaw,0]);
+    const courses=back?5:1;
+    for(let n=0;n<courses;n++){
+      const point=ring(3.46,2.75,t+(n%2?5:0));
+      a.box(.62-(t%30===0?.025:0),.305,.11,point.x,.205+n*.345,point.z,
+        (t/10+n)%4===0?"stone":"limestone",[0,point.yaw,0],.78+((t/10+n*3)%6)*.06);
+    }
+    a.bevelBox(.69,.13,.44,.03,outer.x,height+.06,outer.z,back?"slate":"stone",[0,outer.yaw,0]);
+    // Tiny, broken lichen patches are geometry batched by pigment, not more draw calls per rock.
+    if(t%20===0) {
+      const stain=ring(3.64,2.93,t+1.4);
+      const y=height+.126;
+      for(let j=0;j<3;j++){
+        const dx=(j-1)*.067;
+        a.sphere(.043+j*.007,stain.x+dx,y,stain.z+(j%2)*.034,j===1?"leaf":"sandKnit",[1.37,.17,.76]);
+      }
+    }
+    if (seat) for(let j=0;j<3;j++){
+      const bench=ring(2.42+j*.38,1.84+j*.34,t);
+      const h=.29+j*.31;
+      a.box(.58,h,.38,bench.x,h/2,bench.z,"slate",[0,bench.yaw,0]);
+      a.bevelBox(.55,.14,.36,.025,bench.x,h+.05,bench.z,j===2?"stone":"limestone",[0,bench.yaw,0]);
+      const seam=ring(2.33+j*.38,1.76+j*.34,t+1.5);
+      if ((j+t/10)%3===0) a.sphere(.063,seam.x,h+.115,seam.z,"leaf",[1.25,.13,.75]);
+    }
+  }
+  for(const [x,z] of [[-2.55,-2.14],[.2,-2.85],[2.65,-1.97]]){
+    a.bevelBox(.39,2.37,.43,.042,x,1.18,z,"slate");
+    a.bevelBox(.54,.18,.55,.033,x,2.34,z,"limestone");
+    a.rod([x-.31,2.12,z+.26],[x+.31,2.12,z+.26],.039,"brass");
+    a.box(.56,.78,.045,x,1.70,z+.26,"teal");
+    a.box(.46,.036,.022,x,1.39,z+.29,"gold");
+    a.torus(.126,.017,x,1.78,z+.293,"gold");
+    for(const d of [-.04,.04]) a.sphere(.02,x+d,1.78+d,z+.31,"cream");
+  }
+  // Maritime bunting above the upper gallery. Far enough back to leave the board legible.
+  for(const [x1,z1,x2,z2] of [[-2.55,-1.89,.2,-2.61],[.2,-2.61,2.65,-1.72]]) {
+    const point=(t:number):V3=>[x1+(x2-x1)*t,2.13-.25*Math.sin(t*Math.PI),z1+(z2-z1)*t];
+    for(let i=0;i<8;i++) {
+      const t=i/8,start=point(t),end=point((i+1)/8);
+      a.rod(start,end,.023,"bronze");
+      if(i===0 || i===7) continue;
+      const geometry=new THREE.BufferGeometry();
+      const last=point(t+.092),mid=point(t+.046);
+      geometry.setAttribute("position",new THREE.Float32BufferAttribute([
+        ...start, ...last, mid[0],mid[1]-.23,mid[2]+.025,
+        ...start, mid[0],mid[1]-.23,mid[2]+.025, ...last,
+      ],3));
+      geometry.setAttribute("uv",new THREE.Float32BufferAttribute([0,1,1,1,.5,0,0,1,.5,0,1,1],2));
+      geometry.computeVertexNormals();
+      a.add(geometry,i%2?"sandKnit":"cream",ZERO);
+    }
+  }
+  for(const t of [9,20,78,95,113,139,160,197,225,279,315,344]){
+    const p=ring(3.91,3.13,t);
+    for(let n=0;n<5;n++){
+      const lateral=(n-2)*.053;
+      const x=p.x+lateral,z=p.z+Math.sin(n*2.7+t)*.067;
+      const h=.14+((n*3+t)%6)*.036;
+      a.rod([x,-.15,z],[x+lateral,h-.14,z+.037],.035,n%2?"leaf":"green");
+      if(n%3===0)a.sphere(.034,x+lateral,h-.12,z+.037,t%2?"roseGlaze":"sandKnit",[.75,1.16,.78]);
+    }
+    a.bevelBox(.16,.095,.135,.034,p.x+.10,-.155,p.z-.08,"stone");
+  }
+  // An open gate in the foreground with two low piers, a worn stair and no roof.
+  for(const t of [29,66]){
+    const p=ring(3.55,2.81,t);
+    a.bevelBox(.46,.8,.41,.035,p.x,.4,p.z,"slate",[0,p.yaw,0]);
+    a.bevelBox(.55,.14,.5,.034,p.x,.82,p.z,"limestone",[0,p.yaw,0]);
+    a.sphere(.075,p.x,.93,p.z,"brass");
+  }
+  for(let n=0;n<3;n++) a.bevelBox(.88,.09,.19,.018,2.38+n*.11,-.01-n*.04,2.02+n*.11,"stone",[0,-.8,0]);
+  for(let i=0;i<20;i++){
+    const p=ring(1.94,1.49,i*18);
+    a.box(.24,.018,.045,p.x,.053,p.z,i%5===0?"brass":"honey",[0,p.yaw,0]);
+  }
+  for (const z of [-.78,1.14]) {
+    const back=z+(z>0 ? .22 : -.22);
+    for (const x of [-.22,.22]) for (const dz of [-.19,.19])
+      a.box(.074,.47,.074,x,.235,z+dz,"wood");
+    a.bevelBox(.54,.115,.49,.028,0,.49,z,"teal");
+    a.bevelBox(.54,.33,.083,.025,0,.81,back,"teal");
+    for (const x of [-.22,.22]){
+      a.box(.077,.43,.077,x,.679,back,"honey");
+      a.sphere(.028,x,.797,back+.051,"brass",[1,1,.45]);
+    }
+  }
+  return a.finish("competition-open-air");
+}
+
 /** Local origin at the footprint centre, feet at y=0; final dimensions already include yaw. */
 export function createInteriorObjectArt(object: InteriorObject, room?: InteriorRoom["id"]): THREE.Group {
   const quarterTurn = object.rotation === 90 || object.rotation === 270;
@@ -507,7 +665,8 @@ export function createInteriorObjectArt(object: InteriorObject, room?: InteriorR
   const w = (quarterTurn ? object.depth : object.width) * inset;
   const d = (quarterTurn ? object.width : object.depth) * inset;
   const a = new Art(room !== undefined && Boolean(cutawayPalettes[room]));
-  const furnished = room === "bank" || room === "office" ? furnishOfficeStation(a, object.id, w, d)
+  const furnished = room === "competition" ? furnishCompetitionStation(a, object.id, w, d)
+    : room === "bank" || room === "office" ? furnishOfficeStation(a, object.id, w, d)
     : room === "market" || room === "shop" ? furnishMarketStation(a, object.id, w, d)
       : room === "arena" || room === "missions" ? furnishCivicStation(a, object.id, w, d) : false;
   if (!furnished) switch (object.kind) {
@@ -688,6 +847,7 @@ const cutawayPalettes: Partial<Record<InteriorRoom["id"], {
 }>> = {
   drying: { wall: "apricot", trim: "darkTeal", floor: ["honey", "wood"], tiles: false },
   storage: { wall: "plaster", trim: "blue", floor: ["limestone", "stone"], tiles: true },
+  competition: { wall: "stone", trim: "darkTeal", floor: ["limestone", "stone"], tiles: true },
   bank: { wall: "cream", trim: "darkTeal", floor: ["limestone", "stone"], tiles: true },
   office: { wall: "cream", trim: "darkTeal", floor: ["honey", "wood"], tiles: false },
   market: { wall: "apricot", trim: "darkTeal", floor: ["honey", "apricot"], tiles: false },
@@ -761,6 +921,7 @@ function makeCutaway(room: InteriorRoom, palette: NonNullable<(typeof cutawayPal
 
 /** Architecture only. Furniture and gameplay state belong exclusively to object art. */
 export function createInteriorRoomArt(room: InteriorRoom, { cutaway = false }: { cutaway?: boolean } = {}): THREE.Group {
+  if (room.id === "competition") return createCompetitionArenaArt();
   const palette = cutawayPalettes[room.id];
   if (cutaway && palette) return makeCutaway(room, palette);
   const a = new Art(), w = room.width, d = room.depth, h = room.height;

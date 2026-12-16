@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { KqCompetitionHall } from "./KqCompetitionHall";
 import { KqCompetitionBotteCarousel } from "./KqCompetitionBotteCarousel";
 import { KqCompetitionDuelReveal } from "./KqCompetitionDuelReveal";
 import { KqCompetitionCardArt } from "./KqCompetitionCardArt";
@@ -14,7 +15,7 @@ import { KQ_CARD_ILLUSTRATIONS } from "@/lib/kanab-quest-artwork";
 import { KqCompetitionInterior, KqCompetitionSteps } from "./KqCompetitionInterior";
 import styles from "./KqCompetition.module.css";
 
-const modes = { practice: "Entraînement", ranked: "Partie classée" } as const;
+const modes = { practice: "Entraînement", ranked: "Duel classé" } as const;
 const buddyRanks = ["Commun", "Argent", "Or", "Épique", "Légendaire"] as const;
 const stats: Record<string, string> = { appearance: "Aspect", aroma: "Arôme", vigor: "Vigueur", mastery: "Maîtrise", regularity: "Régularité", cannabinoids: "Cannabinoïdes" };
 const outcomes: Record<string, string> = { success: "Réussite", critical: "Réussite critique", fragile: "Fragile", failure: "Échec" };
@@ -38,7 +39,11 @@ function Dice({ dice, validated }: { dice: [number, number, number]; validated: 
 export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () => void; initialTab?: "play" | "duels" }) {
   const [board, setBoard] = useState<CompetitionBoard | null>(null);
   const [mode, setMode] = useState<CompetitionMode>("practice");
-  const [tab, setTab] = useState<"play" | "duels">(initialTab);
+  const [tab, setTab] = useState<"hall" | "modes" | "play" | "duels">(initialTab === "duels" ? "duels" : "hall");
+  const modeHeading = useRef<HTMLHeadingElement>(null);
+  const preparation = useRef<HTMLElement>(null);
+  const hallReturn = useRef<"competition-table" | "competition-board">("competition-table");
+  const returning = useRef(false);
   const [buddie, setBuddie] = useState("");
   const [buddyIndex, setBuddyIndex] = useState(0);
   const [selectedDuel, setSelectedDuel] = useState<CompetitionDuel | null>(null);
@@ -125,10 +130,34 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
     if(count > 1) setBuddyIndex(index=>(index+delta+count)%count);
   };
   const showDuels = () => {
+    hallReturn.current = "competition-board";
     setSelectedDuel(null);
     setTab("duels");
     if (!unknown) void refresh();
     requestAnimationFrame(()=>duelsHeading.current?.focus());
+  };
+  const showModes = () => {
+    hallReturn.current = "competition-table";
+    setTab("modes");
+  };
+  const returnToHall = () => {
+    setSelectedDuel(null);
+    returning.current = true;
+    setTab("hall");
+  };
+  useEffect(() => {
+    if (tab === "modes") modeHeading.current?.focus();
+    if (tab === "play") preparation.current?.focus();
+    if (tab === "hall" && returning.current) {
+      returning.current = false;
+      document.querySelector<HTMLElement>(`[data-arena-station="${hallReturn.current}"]`)?.focus();
+    }
+  }, [tab]);
+  const chooseMode = (next: CompetitionMode) => {
+    if (next !== mode) {
+      setMode(next); setBuddie(""); setBuddyIndex(0); setNewAttempt(false);
+    }
+    setTab("play");
   };
   const playableBuddy = !!chosenBuddy && (mode === "practice" || chosenBuddy.available);
   const act = (action: "roll" | "resolve" | "next" | "submit" | "stabilize") => {
@@ -144,36 +173,42 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
         : <button type="button" disabled={busy} onClick={() => void refresh()}>Actualiser</button>}
     </div>}
     {!board ? (!problem && <div role="status"><KqLoadingSprout compact /> Ouverture de l’Arène…</div>) : <>
-      {tab === "play" && choosing && <KqCompetitionInterior phase="entrance" />}
-      <nav className={styles.nav} aria-label="Dans l’Arène">
-        <button type="button" aria-pressed={tab === "play"} onClick={() => {setTab("play");setSelectedDuel(null);}}>Jouer</button>
-        <button type="button" aria-pressed={tab === "duels"} disabled={busy} onClick={showDuels}>Duels et classement</button>
-      </nav>
-      {tab === "duels" ? <section className={styles.sheet}>
+      {tab !== "hall" && <nav className={styles.nav} aria-label="Dans l’Arène">
+        <button type="button" onClick={returnToHall}>Retour à l’intérieur</button>
+        {tab === "play" && <button type="button" onClick={showModes}>Changer de mode</button>}
+      </nav>}
+      {tab === "hall" ? <KqCompetitionHall onChoose={station => station === "competition-table" ? showModes() : showDuels()} />
+        : tab === "modes" ? <section className={styles.sheet} aria-labelledby="competition-modes-heading">
+          <h3 ref={modeHeading} tabIndex={-1} id="competition-modes-heading">Table de dés</h3>
+          <div className={styles.modes}>
+            <div><button type="button" className={styles.primary} aria-describedby="kq-practice-note" disabled={blocked} onClick={() => chooseMode("practice")}>Entraînement</button>
+              <p id="kq-practice-note">Joue seul, sans effet sur le classement.</p></div>
+            <div><button type="button" disabled aria-describedby="kq-friendly-note">Duel amical</button>
+              <p id="kq-friendly-note">Comparer deux parties hors classement. Pas encore disponible.</p></div>
+            <div><button type="button" aria-describedby="kq-ranked-note"
+              disabled={blocked || (!board.rankedOpen && !board.ranked)} onClick={() => chooseMode("ranked")}>{modes.ranked}</button>
+              <p id="kq-ranked-note">{board.rankedOpen ? "Ton résultat compte au classement après le duel." : "Les inscriptions classées sont fermées."}</p></div>
+          </div>
+        </section> : tab === "duels" ? <section className={styles.sheet}>
         {selectedDuel ? <KqCompetitionDuelReveal duel={selectedDuel} onBack={()=>{
           setSelectedDuel(null);
           requestAnimationFrame(()=>duelOpener.current === null ? duelsHeading.current?.focus() : document.getElementById(`competition-duel-open-${duelOpener.current}`)?.focus());
         }} /> : <>
-        <h3 ref={duelsHeading} tabIndex={-1}>Mes confrontations</h3>
+                <h3 ref={duelsHeading} tabIndex={-1}>Classement des sept derniers cycles</h3>
+        <p>Les duels comparent les cinq axes en trois manches, pas la moyenne sur 10.</p>
+        {board.ranking.length ? <table className={styles.table}><thead><tr><th scope="col">Rang</th><th scope="col">Joueur</th><th scope="col">Victoires</th><th scope="col">Duels</th></tr></thead><tbody>
+          {board.ranking.map((row, i) => <tr key={i}><td>{row.rank}</td><th scope="row">{row.player}{row.own && " (toi)"}</th><td>{row.wins}</td><td>{row.duels}</td></tr>)}
+        </tbody></table> : <p>Le classement apparaîtra après les premiers duels.</p>}
+        <h3>Mes confrontations</h3>
         <p>Clôture du cycle : {dateFormat.format(new Date(board.closesAt))} (Paris).</p>
         {board.duels.length ? <ul className={styles.results}>{board.duels.map((duel, i) => <li key={i}>
           <p>{duel.day} · {duel.won ? "Victoire" : "Défaite"} contre {duel.opponent} · {duel.roundsWon}/{duel.rounds.length} manches</p>
           <button id={`competition-duel-open-${i}`} type="button" aria-label={`Voir le duel contre ${duel.opponent} du ${duel.day}`} onClick={()=>{duelOpener.current=i;setSelectedDuel(duel);}}>Voir le duel</button>
         </li>)}</ul> : <p>Aucun duel résolu pour le moment.</p>}
-        <h3>Classement des sept derniers cycles</h3>
-        <p>Les duels comparent les cinq axes en trois manches, pas la moyenne sur 10.</p>
-        {board.ranking.length ? <table className={styles.table}><thead><tr><th scope="col">Rang</th><th scope="col">Joueur</th><th scope="col">Victoires</th><th scope="col">Duels</th></tr></thead><tbody>
-          {board.ranking.map((row, i) => <tr key={i}><td>{row.rank}</td><th scope="row">{row.player}{row.own && " (toi)"}</th><td>{row.wins}</td><td>{row.duels}</td></tr>)}
-        </tbody></table> : <p>Le classement apparaîtra après les premiers duels.</p>}
+
         </>}
       </section> : <>
-        <div className={styles.nav} role="group" aria-label="Mode de jeu">
-          {(["practice", "ranked"] as const).map(item => <button key={item} type="button" aria-pressed={mode === item}
-            disabled={blocked || (item === "ranked" && !board.rankedOpen && !board.ranked)}
-            onClick={() => { setMode(item); setBuddie(""); setBuddyIndex(0); setNewAttempt(false); }}>{modes[item]}</button>)}
-        </div>
-        {!board.rankedOpen && <p className={styles.hint}>Les inscriptions classées sont fermées. Tu peux t’entraîner.</p>}
-        {choosing ? <section aria-label="Préparer ma partie" className={styles.sheet}>
+        {choosing ? <section ref={preparation} tabIndex={-1} aria-label="Préparer ma partie" className={styles.sheet}>
           <h3>Préparer ma partie</h3>
           <p>{mode === "ranked" ? `Une tentative classée par cycle. Inscris ton score avant le ${dateFormat.format(new Date(board.closesAt))} (Paris).` : "L’entraînement ne compte pas au classement."}</p>
           <fieldset disabled={blocked}><legend>1. Choisir un buddy</legend>
@@ -209,7 +244,7 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
           </fieldset>
           <button type="button" className={styles.primary} disabled={blocked || !playableBuddy || (mode === "ranked" && !board.rankedOpen)}
             onClick={() => void send({ action: "start", mode, buddieCode: buddie, deck, key: crypto.randomUUID() })}>Commencer {mode === "ranked" ? "ma tentative classée" : "l’entraînement"}</button>
-        </section> : attempt && <section className={styles.sheet} aria-label="Partie actuelle" aria-busy={busy}>
+        </section> : attempt && <section ref={preparation} tabIndex={-1} className={styles.sheet} aria-label="Partie actuelle" aria-busy={busy}>
           <div className={styles.progress} role="status">
             <strong>{attempt.phase === "complete" ? "Bilan de partie" : `Étape ${attempt.stageIndex + 1}/6 · ${attempt.stage}`}</strong>
             <span>{attempt.buddieName}{attempt.buddieAdvantage > 0 ? ` · +${attempt.buddieAdvantage} XP au départ` : ""}</span>

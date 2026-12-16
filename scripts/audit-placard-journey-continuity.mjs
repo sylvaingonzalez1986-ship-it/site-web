@@ -1065,6 +1065,10 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
         if(variant==='pending'){
           await page.waitForSelector(scene+'[data-phase=rolled]',{visible:true});
           assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Enregistrer le bilan');
+          assert.equal(await page.$eval(scene,node=>node.querySelector('h2')?.textContent),'Bilan de l’étape');
+          assert.equal(await page.$(scene+' [role="meter"], '+scene+' [data-dice-show-room], '+zone+' [data-culture-carousel-prev], '+zone+' [data-culture-carousel-next]'),null);
+          assert.equal(await page.$eval(scene,node=>/Buddie cultivé|tension à partir|XP gagnés/.test(node.textContent)),false);
+          if(process.env.KQ_SKIP_JOURNEY_CAPTURES!=='1')await page.screenshot({path:resolve(output,`bilan-culture-${width}.png`)});
           assert.equal(await page.$(scene+' [aria-label^="Résultat des dés"],'+scene+' [aria-label="Légende des faces de dés"]'),null);
         }
         if(variant==='first'||variant==='next'){
@@ -1079,7 +1083,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
         }
         if(variant==='result'){
           await page.waitForSelector(scene+'[data-phase=resolved]',{visible:true});
-          assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Fermer le résultat');
+          assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Fermer le bilan');
           await page.reload({waitUntil:'domcontentloaded'});
           await page.waitForSelector(scene+'[data-phase=resolved]',{visible:true});
           const before=(await fixture()).production.game;

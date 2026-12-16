@@ -11,7 +11,9 @@ const obj = (id: string, kind: InteriorObject["kind"], label: string, x: number,
   id, kind, label, x, z, width, depth, rotation: 0, href: `/arene/placard?${query}`, detail,
 });
 
-const furniture: Record<Exclude<InteriorRoom["id"], "warehouse">, InteriorObject[]> = {
+// Competition is a dedicated outdoor set, not a room opened through this factory.
+type BuildingInteriorId = Exclude<InteriorRoom["id"], "competition">;
+const furniture: Record<Exclude<BuildingInteriorId, "warehouse">, InteriorObject[]> = {
   drying: [obj("drying-controls", "board", "Gérer le séchage", 0, -2.35, 3.2, .5, "view=workshop&section=drying", "Capacité et matériel du séchoir")],
   storage: [obj("storage-controls", "board", "Gérer le stockage", 0, -2.35, 3.2, .5, "view=workshop&section=storage", "Lots, contenants et climatisation")],
   bank: [
@@ -36,7 +38,7 @@ const furniture: Record<Exclude<InteriorRoom["id"], "warehouse">, InteriorObject
   shop: [obj("packs", "cards", "Packs Botte du Chanvrier", -2.65, -2.15, 2.45, 1.25, "view=shop"), obj("collection", "cards", "Ma collection", -.65, 1.2, 2.5, 1.65, "view=shop&tab=collection", "Cartes et albums"), obj("buddies", "cards", "Packs Buddies", 2.75, -2.15, 2.3, 1.25, "view=shop&section=buddies")],
 };
 
-export function createInteriorRoom(id: InteriorRoom["id"], snapshot: KqWarehouseViewSnapshot | null = null, postHarvest: KqPostHarvestRoomView | null = null): InteriorRoom {
+export function createInteriorRoom(id: BuildingInteriorId, snapshot: KqWarehouseViewSnapshot | null = null, postHarvest: KqPostHarvestRoomView | null = null): InteriorRoom {
   const name = isPostHarvestRoom(id) ? POST_HARVEST_ROOMS[id] : VILLAGE_PLACES.find(place => place.id === id)!.name;
   let width = 11, depth = 9;
   let objects: InteriorObject[];

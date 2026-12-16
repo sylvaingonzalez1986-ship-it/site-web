@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { buildingRoomHref, isIsometricBuilding } from "@/lib/kanab-quest-world-mode";
 import { useEffect, type RefObject } from "react";
-import { ArrowRight, Bitcoin, Boxes, ChartCandlestick, DoorOpen, Landmark, Megaphone, PackageCheck, PiggyBank, ShoppingBag, Sprout, Store, Swords, Target, UsersRound, Wallet, Warehouse, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bitcoin, Boxes, ChartCandlestick, DoorOpen, Landmark, Megaphone, PackageCheck, PiggyBank, ShoppingBag, Sprout, Store, Target, UsersRound, Wallet, Warehouse, X, type LucideIcon } from "lucide-react";
 import type { VillageBuildingKind } from "./village-buildings";
 import { villageBuildingStatus, type VillageSnapshot } from "./useVillageActivity";
 import styles from "./VillagePrototype.module.css";
@@ -39,7 +39,7 @@ const ACTIVITIES: Record<VillageBuildingKind, readonly Activity[]> = {
     { label: "Mes packs", detail: "Packs et Maison des cartes", href: "/arene/placard?view=shop", Icon: ShoppingBag },
     { label: "Ma collection", detail: "Parcourir mon album", href: "/arene/placard?view=shop&tab=collection", Icon: Boxes },
   ],
-  arena: [{ label: "Présenter une Fleur au jury", detail: "Retrouver aussi l’historique des anciens duels", href: "/arene/placard?view=arena", Icon: Swords }],
+  arena: [],
   missions: [{ label: "Mes missions", detail: "Défis et récompenses", href: "/arene/placard?view=missions", Icon: Target }],
   collection: [{ label: "Entrer dans l’Arène", detail: "Joue les six étapes avec ton buddy, tes cartes et les dés.", href: "/arene/placard?view=competition", Icon: DoorOpen }],
 };

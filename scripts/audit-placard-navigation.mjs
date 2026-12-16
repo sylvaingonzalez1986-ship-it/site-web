@@ -578,22 +578,46 @@ else try {
     await page.setViewport({width:w,height:h,isMobile:true,hasTouch:true,isLandscape:w===844});
     await visit('starter','view=hub');
     await page.waitForSelector('canvas[data-village-ready="true"]');
+    await page.evaluate(()=>[...document.querySelectorAll('button')].find(node=>node.textContent.trim()==='Jouer librement')?.click());
     await page.tap('[data-village-building="collection"]');
     await page.waitForSelector('[data-building="collection"] a[href$="view=competition"]',{visible:true});
     await page.tap('[data-building="collection"] a[href$="view=competition"]');
-    await page.waitForSelector('[data-kq-competition][data-competition-ready="true"] [aria-label="Préparer ma partie"]',{visible:true});
+    await page.waitForSelector('[data-kq-competition][data-competition-ready="true"] [data-arena-station="competition-table"]',{visible:true});
     assert.equal(new URL(page.url()).searchParams.get('view'),'competition');
+    await page.$eval('[data-arena-station="competition-board"]', node=>node.click());
+    await page.waitForFunction(()=>document.querySelector('[data-kq-competition]')?.textContent.includes('Classement des sept derniers cycles'));
+    await page.evaluate(()=>[...document.querySelectorAll('[data-kq-competition] button')].find(node=>node.textContent.trim()==='Retour à l’intérieur').click());
+    await page.waitForSelector('[data-arena-station="competition-table"]',{visible:true});
+    await page.$eval('[data-arena-station="competition-table"]', node=>node.click());
+    await page.waitForSelector('[data-kq-competition] #competition-modes-heading');
+    await page.evaluate(()=>[...document.querySelectorAll('[data-kq-competition] button')].find(node=>node.textContent.trim()==='Entraînement').click());
+    await page.waitForSelector('[data-kq-competition] [aria-label="Préparer ma partie"]',{visible:true});
     await page.screenshot({path:resolve(output,`competition-preparation-${w}.png`)});
+    // The local guide can move the viewport while loading. Invoke the real
+    // rendered button's handler after verifying that its label exists.
     await page.evaluate(()=>[...document.querySelectorAll('[data-kq-competition] button')].find(node=>node.textContent.trim()==='Retour au quartier').click());
     await page.waitForSelector('[data-placard-view="hub"]');
     await page.waitForSelector('canvas[data-village-ready="true"]');
-    await page.tap('button[aria-label="Ouvrir le menu du quartier"]');
-    await page.waitForSelector('dialog[open] [data-placard-nav="school"]',{visible:true});
-    await page.tap('dialog[open] [data-placard-nav="school"]');
-    await page.waitForSelector('[data-school-destination="learn"]',{visible:true});
-    await page.tap('[data-school-destination="learn"]');
-    await page.waitForFunction(()=>new URL(location.href).searchParams.get('view')==='school'&&new URL(location.href).searchParams.get('section')==='learn');
-    results.push({scenario:'competition-route',width:w,height:h,preparation:true,returnToVillage:true,encyclopedia:true});
+    const previousDestination = await page.$('[data-building="collection"] button[aria-label="Fermer les activités du bâtiment"]');
+    if (previousDestination) {
+      await previousDestination.evaluate(node => node.click());
+      await page.waitForSelector('[data-building="collection"]',{hidden:true});
+    }
+    await page.tap('[data-village-building="arena"]');
+    await page.waitForSelector('[data-school-library-only] [data-quizzshow-scene="library"]',{visible:true});
+    await page.tap('[data-school-library-only] [data-school-destination="learn"]');
+    await page.waitForSelector('[data-school-encyclopedia] input[type="search"]',{visible:true});
+    const search = await page.$('[data-school-encyclopedia] input[type="search"]');
+    await search.focus();
+    await search.evaluate(node => node.select());
+    await page.keyboard.press('Backspace');
+    await search.type('terpènes');
+    await page.waitForSelector('[data-reference-view="search"] [data-reference-entry]');
+    assert.equal(new URL(page.url()).searchParams.get('from'),'hub');
+    assert.equal(await page.$('[data-school-nav-section="ranking"],[data-school-destination="tournament"]'),null);
+    await page.tap('[data-school-library-only] [data-school-home-return]');
+    await page.waitForSelector('[data-school-library-only] [data-quizzshow-scene="library"]');
+    results.push({scenario:'competition-route',width:w,height:h,board:true,preparation:true,returnToVillage:true,librarySearch:true});
    }
  }else if(quarterMenu){
    await auditQuarterMenu({page,visit,setScenario:next=>{scenario=next;},results,assertNoOverflow,origin,output});

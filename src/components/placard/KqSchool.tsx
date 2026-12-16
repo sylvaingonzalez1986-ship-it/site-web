@@ -9,6 +9,7 @@ import { formatKqCash } from '@/lib/kanab-quest-equipment';
 import { getKqStaffReconnectHref } from '@/lib/kanab-quest-staff-reauth';
 import { resolveKqSchoolSection, type KqSchoolSection } from '@/lib/kanab-quest-school-navigation';
 import { KqSchoolHome, schoolDestinations } from './KqSchoolHome';
+import { KqQuizzShowScene } from './KqQuizzShowScene';
 import retro from '../contest/ArenaRetro.module.css';
 import styles from './KqSchool.module.css';
 
@@ -20,16 +21,18 @@ export type { KqSchoolSection } from '@/lib/kanab-quest-school-navigation';
 export function SchoolSources({ sources }: { sources: readonly KqSchoolSource[] }) {
   return <details><summary>Sources</summary><ul className={styles.sources}>{sources.map(source => <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a> — {source.organization}.</li>)}</ul></details>;
 }
-export function KqSchool({ initialSection, initialModuleId, initialPassageId, onSectionChange, onExit, hasHallReturn = false }: {
+export function KqSchool({ initialSection, initialModuleId, initialPassageId, onSectionChange, onExit, hasHallReturn = false, libraryOnly = false }: {
   initialSection?: KqSchoolSection | 'quiz' | 'workshops'; initialModuleId?: string; initialPassageId?: string;
   onSectionChange: (section: KqSchoolSection, moduleId?: string, passageId?: string) => void;
   onOpenBuddy: (buddyCode: string, moduleId: string, passageId?: string) => void;
   onExit: () => void;
   hasHallReturn?: boolean;
+  libraryOnly?: boolean;
 }) {
   const [snapshot, setSnapshot] = useState<KqSchoolSnapshot | null>(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [reconnectHref, setReconnectHref] = useState('');
-  const section = resolveKqSchoolSection(initialSection, initialModuleId, initialPassageId);
+  const requestedSection = resolveKqSchoolSection(initialSection, initialModuleId, initialPassageId);
+  const section = libraryOnly && requestedSection !== "learn" ? "home" : requestedSection;
   const chapterTitle = useRef<HTMLSpanElement>(null);
   const previousSection = useRef(section);
   const request = useRef<AbortController | null>(null);
@@ -62,10 +65,27 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
     }
   }, []);
   useEffect(() => {
+    if (libraryOnly) return;
     void load();
     return () => { request.current?.abort(); request.current = null; };
-  }, [load]);
+  }, [load, libraryOnly]);
   const navigate = (next: KqSchoolSection, moduleId?: string, passageId?: string) => onSectionChange(next, moduleId, passageId);
+  if (libraryOnly) return <div className={styles.school} data-school data-school-library-only>
+    <span ref={chapterTitle} id="school-chapter-title" tabIndex={-1} className={styles.screenReaderOnly}>
+      {section === "home" ? "La bibliothèque" : "Encyclopédie du chanvre"}
+    </span>
+    {section === "home" ? <>
+      <KqQuizzShowScene mode="library" onChoose={destination => { if (destination === "learn") navigate("learn"); }} />
+      <nav className={styles.tabs} aria-label="Bibliothèque">
+        <button type="button" className={retro.sectionSign} data-school-destination="learn" onClick={() => navigate("learn")}>Rechercher dans l’encyclopédie</button>
+      </nav>
+    </> : <>
+      <nav className={styles.tabs} aria-label="Bibliothèque">
+        <button type="button" className={styles.hallReturn} onClick={() => navigate("home")} data-school-home-return><ArrowLeft size={16} aria-hidden />La bibliothèque</button>
+      </nav>
+      <Reference moduleId={initialModuleId} passageId={initialPassageId} onOpen={(module, passage) => navigate("learn", module, passage)} onHome={() => navigate("learn")} />
+    </>}
+  </div>;
   return <div className={styles.school} data-school>
     <span ref={chapterTitle} id="school-chapter-title" tabIndex={-1} className={styles.screenReaderOnly}>{section === 'home' ? 'École' : section === 'learn' ? 'Encyclopédie du chanvre' : section === 'ranking' ? 'Classement de QuizzShow' : 'Tournoi du chanvre'}</span>
     {section !== 'home' ? <nav className={styles.tabs} aria-label="Les espaces de l’École">

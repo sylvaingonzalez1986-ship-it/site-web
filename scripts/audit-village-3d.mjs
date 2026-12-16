@@ -26,6 +26,25 @@ const korriganPg = process.argv.includes('--korrigans-postgres');
 const korrigans = process.argv.includes('--korrigans') || korriganPg;
 const port = Number(process.env.VILLAGE_PREVIEW_PORT ?? 3618), origin = `http://127.0.0.1:${port}`;
 const modules = {
+  'library-detail': `
+    import * as THREE from 'three';
+    import {createVillageBuilding} from '/src/components/placard/world/village-buildings';
+    const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+    renderer.setSize(520,520);
+    document.querySelector('main').appendChild(renderer.domElement);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9ca680);
+    const camera=new THREE.OrthographicCamera(-3.85,3.85,3.85,-3.85,.1,80);
+    if(location.search.includes('book')) {
+      camera.left=-1.52;camera.right=1.52;camera.top=1.52;camera.bottom=-1.52;
+      camera.position.set(5,5.25,12);camera.lookAt(0,2.77,1.55);camera.updateProjectionMatrix();
+    } else { camera.position.set(9,8.5,12);camera.lookAt(0,1.9,0); }
+    scene.add(new THREE.HemisphereLight(0xfff0d7,0x646a60,2.1));
+    const sun=new THREE.DirectionalLight(0xfff2d6,2.25);sun.position.set(-5,12,8);scene.add(sun);
+    scene.add(createVillageBuilding('arena'));
+    const ground=new THREE.Mesh(new THREE.CircleGeometry(3.12,35),new THREE.MeshStandardMaterial({color:0x687a63}));
+    ground.rotation.x=-Math.PI/2;ground.position.y=-0.08;scene.add(ground);
+    renderer.render(scene,camera);document.querySelector('canvas').dataset.libraryRender='true';
+  `,
   'audit-village-camera': 'export { _roots as fiberRoots } from "@react-three/fiber"; export { Vector3 } from "three";',
   entry: `import React from 'react';import {createRoot} from 'react-dom/client';import {VillagePrototype} from '/src/components/placard/world/VillagePrototype';createRoot(document.getElementById('main-content')).render(<VillagePrototype/>);`,
   'next/image': `import React from 'react';export default function Image({src,fill,priority,unoptimized,...props}){return <img {...props} src={typeof src==='string'?src:src.src} style={{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}}/>;}`,
@@ -104,6 +123,10 @@ const server = await createServer({ root, configFile: false, envDir: false, publ
       return readFile(resolve(characterSnapshot, relative(worldDirectory, id)), 'utf8');
     },
     configureServer(vite) { vite.middlewares.use((req, res, next) => {
+      if (competition && req.url?.split('?')[0] === '/library-detail') {
+        res.setHeader('Content-Type','text/html; charset=utf-8');
+        return res.end('<!doctype html><meta charset="utf-8"><style>body{margin:0}</style><main></main><script type="module" src="/@id/__x00__library-detail"></script>');
+      }
       if (req.url?.startsWith('/api/')) { res.statusCode = 404; return res.end(); }
       if (req.url?.startsWith('/arene')) { res.writeHead(302, { Location: `http://localhost:3000${req.url}` }); return res.end(); }
       if (req.url?.split('?')[0] !== '/') return next();
@@ -136,6 +159,12 @@ if (preview) {
       // API/polling may keep network-idle from becoming a meaningful signal.
       await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 90000 });
       await page.waitForSelector('canvas[data-village-ready="true"]', {timeout: 90000});
+      const entry = '[data-village-building="arena"]';
+      assert.equal(await page.$eval(entry, node => node.getAttribute('aria-label')), 'Encyclopédie');
+      await page.screenshot({path:resolve(output,`bibliotheque-${width}x${height}.png`)});
+      await page.tap(entry);
+      await page.waitForFunction(() => window.__villageNavigations?.some(href => href === '/arene/placard?view=school&section=home&from=hub'));
+      assert.equal(await page.$('[data-building="arena"]'), null);
       await page.tap('[data-village-building="collection"]');
       const href = '[data-building="collection"] a';
       await page.waitForSelector(href, { visible: true });
@@ -145,6 +174,15 @@ if (preview) {
       console.log(`Arène réelle du village — ${width}×${height}: sélection tactile et destination OK`);
       await page.close();
     }
+    const detail = await browser.newPage();
+    await detail.setViewport({width:520,height:520});
+    await detail.goto(origin + '/library-detail', {waitUntil:'domcontentloaded'});
+    await detail.waitForSelector('canvas[data-library-render="true"]');
+    await detail.screenshot({path:resolve(output,'bibliotheque-detail.png')});
+    await detail.goto(origin + '/library-detail?book=1',{waitUntil:'domcontentloaded'});
+    await detail.waitForSelector('canvas[data-library-render="true"]');
+    await detail.screenshot({path:resolve(output,'bibliotheque-livre-detail.png')});
+    await detail.close();
   } finally { await browser?.close(); await server.close(); }
 } else if (korriganPg) {
   try { await (await import('./audit-korrigan-postgres.mjs')).auditKorriganPostgres(origin); } finally { await server.close(); }

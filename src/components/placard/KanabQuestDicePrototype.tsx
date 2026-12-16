@@ -3549,7 +3549,7 @@ function KqGameSession({
               window.requestAnimationFrame(() => gameViewportRef.current?.querySelector<HTMLElement>("[data-culture-next-summary], [data-culture-waiting]")?.focus({ preventScroll: true }));
             }}>{farmObservation ? "Revenir plus tard" : "Jouer plus tard"}</button>}
             {culturePanel === "care" || culturePanel === "cards" ? <button type="button" className={styles.turnOptionsLink} data-culture-show-room onClick={showRoom}>Voir la salle</button> : !farmObservation && state.phase !== "resolved" && (!zoneFollowup || cardChoices.playableCount > 0) ? <button type="button" className={styles.turnOptionsLink} data-culture-options-action={cardChoices.playableCount > 0 ? "cards" : "options"} onClick={showTurnOptions}>{cardChoices.playableCount > 0 ? "Cartes" : "Soins"} <KqActionBadge count={cardChoices.playableCount > 0 ? playableActionCount : careActionCount} /></button> : null}
-            <small className={styles.turnActionContext} data-warning={!rolling && state.phase === "rolled" && (turnPreview?.dead || turnPreview?.rescued || preview?.total === 0) || undefined}>{farmObservation ? state.phase === "prepare" ? "Vérifie l’état actuel de la culture." : state.phase === "rolled" ? "Le bilan suit l’état relevé dans la zone." : "Bilan de l’étape enregistré." : actionContext}</small>
+            <small className={styles.turnActionContext} data-warning={!rolling && state.phase === "rolled" && (turnPreview?.dead || turnPreview?.rescued || preview?.total === 0) || undefined}>{farmObservation ? state.phase === "prepare" ? "Vérifie l’état actuel de la culture." : state.phase === "rolled" ? "Étape vérifiée. Enregistre le relevé dans le journal." : "Bilan de l’étape enregistré." : actionContext}</small>
             <button type="button" className={state.phase === "prepare" ? styles.rollButton : styles.primaryButton}
               data-culture-primary-action data-action={primaryAction}
               disabled={Boolean(cardRecovery) || Boolean(pendingBurnCode) || (remoteAction !== null || careBusy) || rolling || diceVisualSyncing || culturePanel === "play" && state.phase === "prepare" && cultureRollBlocked}
@@ -3563,7 +3563,7 @@ function KqGameSession({
               {state.phase === "prepare" && !farmObservation ? <Dices aria-hidden="true" /> : null}
               {cardRecovery ? "Culture à vérifier" : rolling ? "Les dés roulent…" : diceVisualSyncing ? "Mise à jour des dés…" : (remoteAction !== null || careBusy) ? "Confirmation…"
                 : culturePanel !== "play" ? farmObservation ? "Revenir au suivi" : "Revenir aux dés" : state.phase === "prepare" ? cultureRollBlocked ? cultureWork.quote?.source === "blocked" ? "Culture en attente" : "Heures à vérifier" : farmObservation ? "Vérifier l’étape" : "Lancer les dés" : state.phase === "rolled" ? farmObservation ? "Enregistrer le bilan" : "Valider le résultat"
-                  : state.stageIndex === KQ_STAGES.length - 1 ? "Révéler la Récolte" : cycleView ? state.stageIndex === 4 && !manualDryingChoice ? "Lancer la récolte" : "Fermer le résultat" : "Étape suivante"}
+                  : state.stageIndex === KQ_STAGES.length - 1 ? "Révéler la Récolte" : cycleView ? state.stageIndex === 4 && !manualDryingChoice ? (farmObservation ? "Récolter" : "Lancer la récolte") : (farmObservation ? "Fermer le bilan" : "Fermer le résultat") : "Étape suivante"}
             </button>
   </div>;
 
@@ -3620,6 +3620,7 @@ function KqGameSession({
         buddie={showRunVariety ? KQ_BUDDIES.find(item => item.code === state.varietyCode) : undefined}
         imageUrl={ownedBuddieArtwork[state.varietyCode]?.imageUrl}
         xp={cardRecovery ? null : state.xp}
+        farmObservation={farmObservation}
         projectedQuality={runProjection.projectedQuality}
         pressure={state.pressure}
         onReset={!isPlayerMode ? reset : undefined}
@@ -3748,7 +3749,7 @@ function KqGameSession({
 
       {simpleZone ? <details data-zone-culture-details className={styles.cultureDisclosure}>
         <summary>Détails de la culture</summary>
-        <KqCultureRunStats xp={cardRecovery ? null : state.xp} projectedQuality={runProjection.projectedQuality} pressure={state.pressure} />
+        <KqCultureRunStats xp={cardRecovery ? null : state.xp} projectedQuality={runProjection.projectedQuality} pressure={state.pressure} farmObservation={farmObservation} />
         {progressDetail}
         {cultureQueue}
         {!cycleSceneOpen && !cycleHarvestReady && cultureWork.playerRemainingHours !== undefined && <KqProgressMeter label="Travail disponible aujourd’hui"
@@ -3761,19 +3762,19 @@ function KqGameSession({
         {!zoneFollowup && <button type="button" onClick={() => focusTurnElement("[data-culture-options]")}>Santé</button>}
         <button type="button" data-room-show-dice onClick={() => focusTurnElement("[data-culture-decision]")}>{farmObservation ? "Voir le suivi" : "Voir les dés"}</button>
       </nav>}
-      <KqCardRecoveryNotice pending={Boolean(cardRecovery)} checking={cardChecking} message={cardRecoveryMessage}
-        result={cardRecoveryResult} onCheck={() => void checkCardRecovery()} />
+      {!farmObservation && <KqCardRecoveryNotice pending={Boolean(cardRecovery)} checking={cardChecking} message={cardRecoveryMessage}
+        result={cardRecoveryResult} onCheck={() => void checkCardRecovery()} />}
       {!state.cultureCycle && <nav className={styles.stageTrack} aria-label="Étapes de production">
         {KQ_STAGES.map((stage, index) => <span key={stage} data-current={index === state.stageIndex || undefined} data-done={index < state.stageIndex || undefined} aria-current={index === state.stageIndex ? "step" : undefined}><b>{index + 1}</b><small>{getKqStageDisplayName(stage)}</small></span>)}
       </nav>}
 
       {cycleSceneOpen && <>
-      {!state.care && state.firstCultureRescue ? <aside className={styles.rescueNotice} data-culture-rescue data-status={firstCultureRescueAvailable ? "available" : "used"} role="status">
+      {!farmObservation && !state.care && state.firstCultureRescue ? <aside className={styles.rescueNotice} data-culture-rescue data-status={firstCultureRescueAvailable ? "available" : "used"} role="status">
         <strong>{firstCultureRescueAvailable ? "Première culture · 1 secours gratuit disponible" : `Secours utilisé à l’étape ${rescuedStageIndex + 1}`}</strong>
         <span>{firstCultureRescueAvailable
           ? "Au deuxième résultat validé à zéro, ta culture continuera. Les dés, la qualité et les XP de l’étape garderont leur résultat normal."
           : "Ta culture a pu continuer. Un nouveau résultat validé à zéro mettra fin à cette culture sans récolte."}</span>
-      </aside> : !state.care && zeroSuccessStages > 0 ? <aside className={styles.cultureFailureRule} data-warning role="status"><strong>1 étape à 0 réussite.</strong> {tutorial ? "Dans cet essai, un dé sera assisté si nécessaire pour te laisser découvrir la récolte." : "Une deuxième étape validée à 0, même plus tard, entraînera la mort de la culture sans récolte."}</aside> : null}
+      </aside> : !farmObservation && !state.care && zeroSuccessStages > 0 ? <aside className={styles.cultureFailureRule} data-warning role="status"><strong>1 étape à 0 réussite.</strong> {tutorial ? "Dans cet essai, un dé sera assisté si nécessaire pour te laisser découvrir la récolte." : "Une deuxième étape validée à 0, même plus tard, entraînera la mort de la culture sans récolte."}</aside> : null}
 
       <div className={styles.cultureWorkOverview}>
           {cultureWorkEnabled ? <KqCultureWorkStatus compact farmObservation={farmObservation} quote={cultureWork.quote} error={cultureWork.error} onRefresh={cultureWork.refresh}
@@ -3784,7 +3785,7 @@ function KqGameSession({
       {!simpleZone && zoneFollowup && followup && (followup.tone === "notice" || followup.tone === "waiting") && !treatment &&
         <p data-culture-turn-followup className={styles.turnFollowupLink}>{followup.label} · <button type="button"
           className={styles.turnOptionsLink} disabled={careBusy} onClick={openZoneFollowup}>{followup.action}</button></p>}
-      <KqCultureCarousel activeId={zoneFollowup && culturePanel === "care" ? "play" : culturePanel} onChange={setCulturePanel}
+      <KqCultureCarousel farmObservation={farmObservation} activeId={zoneFollowup && culturePanel === "care" ? "play" : culturePanel} onChange={setCulturePanel}
         disabled={Boolean(pendingBurnCode) || remoteAction !== null || careBusy || rolling || diceVisualSyncing}
         panels={[
           { id: "play", label: farmObservation ? "Suivi" : "Jouer", detail: currentEvent ? getKqCultureEventLabel(currentEvent.kind) : `Étape ${state.stageIndex + 1}/6`, content: (
@@ -3810,14 +3811,16 @@ function KqGameSession({
           {!farmObservation && <div className={styles.target}><small>Réussites requises</small><strong>{stageTarget}</strong></div>}
         </div>
 
-        <div className={styles.diceBoard} aria-label={farmObservation ? "Suivi de l’étape" : "Décision du tour"} data-culture-decision data-phase={state.phase} tabIndex={-1}>
-          <span className={styles.buddyName}>{state.campaign ? state.campaign.members.length === 1 ? "1 culture" : `${state.campaign.members.length} cultures réunies` : "Buddie cultivé"}</span>
-          <h2>{state.campaign ? "Un lancer pour tous" : state.varietyName}</h2>
+        <div className={styles.diceBoard} aria-label={farmObservation ? "Suivi de l’étape" : "Décision du tour"} data-culture-decision data-farm-followup={farmObservation || undefined} data-phase={state.phase} tabIndex={-1}>
+          {farmObservation ? <h2>Bilan de l’étape</h2> : <>
+            <span className={styles.buddyName}>{state.campaign ? state.campaign.members.length === 1 ? "1 culture" : `${state.campaign.members.length} cultures réunies` : "Buddie cultivé"}</span>
+            <h2>{state.campaign ? "Un lancer pour tous" : state.varietyName}</h2>
+          </>}
           {state.powerOutage && !farmObservation ? <div className={styles.outageAlert}><Zap /><span><strong>Coupure de courant</strong><small>Le meilleur dé deviendra un Danger pendant cette étape.</small></span></div> : null}
-          <div className={styles.pressureMeter} role="meter" aria-label={`Pression ${state.pressure} sur 4`} aria-valuemin={0} aria-valuemax={4} aria-valuenow={state.pressure}>
+          {!farmObservation && <div className={styles.pressureMeter} role="meter" aria-label={`Pression ${state.pressure} sur 4`} aria-valuemin={0} aria-valuemax={4} aria-valuenow={state.pressure}>
             <span>{[1, 2, 3, 4].map((level) => <i key={level} data-filled={level <= state.pressure || undefined} data-danger={level >= 3 || undefined} />)}</span>
             <small>{getKqPressureHint(state)}</small>
-          </div>
+          </div>}
           {!farmObservation && <div ref={diceTrayRef} className={styles.diceTray} data-phase={state.phase} data-motion-phase={diceMotionPhase} data-rolling={rolling || undefined} data-result={state.phase === "rolled" && !rolling || undefined} data-direct-result={directDiceResult || undefined} data-physics={physicsDiceActive || undefined}>
             {hydrated && !directDiceResult && !reducedMotion ? <KqPhysicsDice ref={physicsDiceRef} onStatusChange={setDiceStatus} /> : null}
             {diceMotionPhase === "preparing" || (!staticDice && diceStatus === "loading") ? (
@@ -3829,7 +3832,7 @@ function KqGameSession({
             {staticDice && !rolling && state.bonusDie ? <span className={styles.discardedDie}><GameDie value={state.bonusDie} index={3} validated={state.phase === "resolved"} /><small>4e dé · écarté</small></span> : null}
           </div>}
           {culturePanel === "play" && turnControls}
-          {(!inWarehouseZone || onOpenWarehouse) && <div className={styles.roomShortcuts}>
+          {!farmObservation && (!inWarehouseZone || onOpenWarehouse) && <div className={styles.roomShortcuts}>
             <button type="button" data-dice-show-room
               disabled={inWarehouseZone && (remoteAction !== null || rolling || diceVisualSyncing || careBusy || !!pendingBurnCode)}
               onClick={inWarehouseZone ? () => onOpenWarehouse?.(initialZoneId) : showRoom}>Revenir à la salle</button>
@@ -3859,8 +3862,8 @@ function KqGameSession({
               <p>{cardChoices.playableCount > 0 ? `${cardChoices.label} avant de valider. Leur effet est indiqué dans ta main.` : "Aucune carte de réaction ne peut être jouée maintenant."}</p>
             </div>
           ) : null}
-          {farmObservation && state.phase === "rolled" && <p className={styles.rollResult} role="status">Étape vérifiée. Enregistre le bilan pour retrouver ce relevé dans le journal.</p>}
-          {state.phase === "resolved" && outcomeArtwork && outcomeArtwork.outcome !== "dead" ? (
+
+          {!farmObservation && state.phase === "resolved" && outcomeArtwork && outcomeArtwork.outcome !== "dead" ? (
             <div className={styles.outcome} data-culture-result tabIndex={-1} data-outcome={outcomeArtwork.outcome} data-outcome-stage={outcomeArtwork.stage} role="status" aria-live="polite">
               <span key={outcomeArtwork.src} className={styles.outcomeReaction}>
                 <Image
@@ -3870,19 +3873,22 @@ function KqGameSession({
                   sizes="(max-width: 760px) 110px, 220px"
                 />
               </span>
-              {!farmObservation && state.history.at(-1)?.dice?.every(face => face === 6) ? <div className={styles.tripleSpark} role="status"><Sparkles size={22} /><div><strong>Triple étincelle !</strong><span>Trois 6 conservés. Termine la culture pour avancer dans ce succès.</span></div></div> : null}
+              {state.history.at(-1)?.dice?.every(face => face === 6) ? <div className={styles.tripleSpark} role="status"><Sparkles size={22} /><div><strong>Triple étincelle !</strong><span>Trois 6 conservés. Termine la culture pour avancer dans ce succès.</span></div></div> : null}
                 <h3>{KQ_OUTCOME_LABELS[outcomeArtwork.outcome]}</h3><strong>{lastStageReward?.trait ?? state.traits.at(-1)}</strong>{(lastStageReward?.combos?.length ?? 0) > 0 ? <small className={styles.comboNotice}><Sparkles aria-hidden="true" /> {lastStageReward?.combos?.join(" · ")}</small> : null}{outcomeArtwork.outcome === "critical" ? <small className={styles.pressureRelief}>Pression −1 · la culture reprend son souffle</small> : null}
               {lastStageReward ? <div className={styles.stageRewardReceipt} aria-label="Gains de l’étape"><span data-negative={(lastStageReward.qualityDelta ?? 0) < 0 || undefined}><Star aria-hidden="true" /><strong>{(lastStageReward.qualityDelta ?? 0) > 0 ? "+" : ""}{lastStageReward.qualityDelta ?? 0}</strong><small>Qualité</small></span><span><Zap aria-hidden="true" /><strong>+{lastStageReward.xpGain ?? 0}</strong><small>XP gagnés</small></span><span><Scale aria-hidden="true" /><strong>{displayedHarvestGrams.toLocaleString("fr-FR")} g</strong><small>Lot projeté</small></span>{(lastStageReward.harvestLossPercent ?? 0) > 0 ? <span data-negative><Flame aria-hidden="true" /><strong>−{lastStageReward.harvestLossPercent} %</strong><small>Récolte volée</small></span> : null}</div> : null}
-              {farmObservation && lastStageReward?.observation && <ul aria-label="Mesures du bilan">
+              <p>Réserve disponible : {state.xp} XP.</p>
+              {lastStageReward?.rescued ? <p className={styles.rescueReceipt} data-culture-rescue-receipt><strong>Ton secours a permis de continuer.</strong> Le résultat et les gains de cette étape restent inchangés. Le secours de première culture est maintenant utilisé.</p> : null}
+            </div>
+          ) : null}
+          {farmObservation && state.phase === "resolved" && <div className={styles.farmFollowupReceipt} data-culture-result tabIndex={-1} role="status">
+            {lastStageReward?.observation && <ul aria-label="Mesures du bilan">
                 {lastStageReward.observation.measurement.vitality !== null && <li>Santé : {lastStageReward.observation.measurement.vitality}/100</li>}
                 {lastStageReward.observation.measurement.waterPercent !== null && <li>Réserve d’eau : {lastStageReward.observation.measurement.waterPercent} %</li>}
                 {lastStageReward.observation.measurement.appliedYieldLossPercent !== null && lastStageReward.observation.measurement.appliedYieldLossPercent > 0 && <li>Pertes déjà constatées : {lastStageReward.observation.measurement.appliedYieldLossPercent} %</li>}
                 {lastStageReward.observation.outcome === null && <li>Données insuffisantes pour qualifier cet état.</li>}
               </ul>}
-              {!farmObservation && <p>Réserve disponible : {state.xp} XP.</p>}
-              {lastStageReward?.rescued ? <p className={styles.rescueReceipt} data-culture-rescue-receipt><strong>Ton secours a permis de continuer.</strong> Le résultat et les gains de cette étape restent inchangés. Le secours de première culture est maintenant utilisé.</p> : null}
-            </div>
-          ) : null}
+            <p>Lot projeté : <strong>{displayedHarvestGrams.toLocaleString("fr-FR")} g</strong></p>
+          </div>}
         </div>
       </section>
           ) },
@@ -4004,19 +4010,19 @@ function KqGameSession({
               <KqChapterHeading title="Journal de culture" compact />
         <section className={styles.cultureSheet}>
 
-          {state.history.length > 0 ? <ol className={styles.cultureHistory}>{state.history.map((entry, index) => <li key={`${entry.stage}-${index}`}><span><strong>{index + 1}. {recordedStageLabel(state, index)} · {entry.expired ? "Fenêtre passée" : KQ_OUTCOME_LABELS[entry.outcome]}{entry.rescued ? " · secours utilisé" : ""}</strong>{!entry.expired && <small>{entry.situation}{entry.dice && <> · Ancien lancer : {entry.dice.join("–")}</>}</small>}</span>{!entry.expired && <b>{entry.qualityDelta === undefined ? "Ancien reçu" : `${entry.qualityDelta > 0 ? "+" : ""}${entry.qualityDelta} qualité · +${entry.xpGain ?? 0} XP`}</b>}</li>)}</ol> : <p className={styles.cultureHelp}>Aucune étape validée pour le moment.</p>}
-          <div className={styles.ashes}><Flame /><span><small>Cendres de cette culture · {state.usedCards.length} copie{state.usedCards.length === 1 ? "" : "s"} brûlée{state.usedCards.length === 1 ? "" : "s"}</small><div>{state.usedCards.map((code, index) => <b key={`${code}-${index}`}>{KQ_CARDS.find((card) => card.code === code)?.name ?? code}</b>)}</div></span></div>
+          {state.history.length > 0 ? <ol className={styles.cultureHistory}>{state.history.map((entry, index) => <li key={`${entry.stage}-${index}`}><span><strong>{index + 1}. {recordedStageLabel(state, index)} · {entry.expired ? "Fenêtre passée" : KQ_OUTCOME_LABELS[entry.outcome]}{entry.rescued ? " · secours utilisé" : ""}</strong>{!entry.expired && <small>{entry.situation}{!farmObservation && entry.dice && <> · Ancien lancer : {entry.dice.join("–")}</>}</small>}</span>{!entry.expired && <b>{entry.qualityDelta === undefined ? "Ancien reçu" : `${entry.qualityDelta > 0 ? "+" : ""}${entry.qualityDelta} qualité${farmObservation ? "" : ` · +${entry.xpGain ?? 0} XP`}`}</b>}</li>)}</ol> : <p className={styles.cultureHelp}>Aucune étape validée pour le moment.</p>}
+          {!farmObservation && <div className={styles.ashes}><Flame /><span><small>Cendres de cette culture · {state.usedCards.length} copie{state.usedCards.length === 1 ? "" : "s"} brûlée{state.usedCards.length === 1 ? "" : "s"}</small><div>{state.usedCards.map((code, index) => <b key={`${code}-${index}`}>{KQ_CARDS.find((card) => card.code === code)?.name ?? code}</b>)}</div></span></div>}
         </section>
-        <details className={styles.cultureDisclosure}>
+        {!farmObservation && <details className={styles.cultureDisclosure}>
           <summary><span>Défis du jour</span><small>{runChallenges.filter((challenge) => getKqChallengeProgress(state, challenge.code).reached).length}/{runChallenges.length} atteints</small></summary>
           <section className={styles.liveChallenges} aria-label="Progression des défis du jour">
             {runChallenges.map((challenge) => { const progress = getKqChallengeProgress(state, challenge.code); const claimed = claimedChallengeCodes.includes(challenge.claimKey); return <article key={challenge.claimKey} data-reached={progress.reached || undefined} data-claimed={claimed || undefined}><Star /><div><strong>{challenge.title}</strong><small>{claimed ? "Déjà gagné aujourd’hui" : progress.label}</small></div></article>; })}
           </section>
-        </details>
+        </details>}
 
             </div>
           ) },
-          { id: "rules", label: "Repères", detail: "Règles et dés", content: (
+          { id: "rules", label: "Repères", detail: farmObservation ? "Temps et bilans" : "Règles et dés", content: (
             <div>
               <KqChapterHeading title="Repères de culture" compact />
               {cultureWorkEnabled ? <KqCultureWorkStatus detailsOnly farmObservation={farmObservation} quote={cultureWork.quote} error={cultureWork.error} onRefresh={cultureWork.refresh} /> : null}

@@ -149,7 +149,7 @@ export function getKqHarvestJourney(row: KqHarvestRow, serverNow?: string) {
       break;
     }
     case "trim-check": reason = "Le trim doit être confirmé avant le jury."; break;
-    case "jury": reason = "La Fleur d’Arène est jugée ; le stock reste à toi."; break;
+    case "jury": reason = row.lot ? "Fais calculer la note de vente au Stockage, sans duel." : "Retrouve cette Fleur dans l’ancien jury."; break;
     case "queued": reason = "Le jeu recherche un adversaire. Ton stock est conservé."; break;
     case "duel": reason = "La vente s’ouvrira après le verdict."; break;
     case "ready": reason = "Compare les offres de ce lot avant de vendre."; break;

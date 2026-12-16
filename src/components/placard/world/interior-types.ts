@@ -23,7 +23,7 @@ export type InteriorObject = {
   solid?: boolean;
 };
 export type InteriorRoom = {
-  id: VillageBuildingKind | "drying" | "storage";
+  id: VillageBuildingKind | "drying" | "storage" | "competition";
   name: string;
   width: number;
   depth: number;
