@@ -4,7 +4,8 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
 import { useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
+import { ArrowRight } from "lucide-react";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { CustomSection } from "@/components/CustomSection";
 import { ProductCard, type ShopCardOrigin } from "@/components/ProductCard";
@@ -30,6 +31,7 @@ import { getShopMarketSelection, getShopPriceSort, type ShopMarketSelection } fr
 import { sortShopProductsByPrice } from "@/lib/shop-price-sort";
 import type { BoutiqueSection, Producer, PublicStoreResponse } from "@/types/store";
 import type { PublicContestProductTastingSummary } from "@/lib/contest-public-api";
+import { ContestNotebookCoverPreview } from "@/components/contest/ContestNotebookCoverFace";
 import styles from "./BoutiquePageClient.module.css";
 
 const RegionProducerShowcase = dynamic(
@@ -99,6 +101,7 @@ type BoutiquePageClientProps = {
   copainsProducts: Product[];
   globalAccessoriesProducts: Product[];
   boutiqueSections: BoutiqueSection[];
+  showTastingInvite?: boolean;
   tastingSummariesByProductId: Record<string, PublicContestProductTastingSummary>;
 };
 
@@ -114,6 +117,7 @@ export function BoutiquePageClient({
   copainsProducts,
   globalAccessoriesProducts,
   boutiqueSections,
+  showTastingInvite = false,
   tastingSummariesByProductId = {},
 }: BoutiquePageClientProps) {
   const search = useSearchParams() ?? new URLSearchParams(initialSearch);
@@ -402,11 +406,32 @@ export function BoutiquePageClient({
     }
   };
 
+  const headingIndex = boutiqueSections.findIndex(section => section.type === "header");
+  const tastingInvite = showTastingInvite ? (
+    <aside className={styles.tastingInvite} aria-labelledby="market-tasting-title" data-market-tasting-invite>
+      <div className={styles.tastingCopy}>
+        <p className={styles.tastingLabel}>Le Carnet de dégustation</p>
+        <h2 id="market-tasting-title">Vous avez goûté nos fleurs&nbsp;?</h2>
+        <p>Connectez-vous au Carnet, puis choisissez une fleur achetée dans « Mes dégustations ».</p>
+      </div>
+      <div className={styles.tastingArt}><ContestNotebookCoverPreview /></div>
+      <Link href="/arene/carnet/regular" className={styles.tastingLink}>
+        Noter une fleur <ArrowRight size={16} aria-hidden="true" />
+      </Link>
+    </aside>
+  ) : null;
+
   return (
     <section data-ui-commerce="shop" className={`section-band paper-grain pt-32 ${styles.page}`}>
       <ShopResultsRestore />
       <div className="retro-container">
-        {boutiqueSections.map((section, index) => renderBoutiqueSection(section, index))}
+        {headingIndex === -1 ? tastingInvite : null}
+        {boutiqueSections.map((section, index) => (
+          <Fragment key={section.id}>
+            {renderBoutiqueSection(section, index)}
+            {index === headingIndex ? tastingInvite : null}
+          </Fragment>
+        ))}
       </div>
     </section>
   );

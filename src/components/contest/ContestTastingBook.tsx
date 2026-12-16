@@ -19,6 +19,7 @@ import { ContestFlowerImage } from "./ContestFlowerImage";
 import { ContestBundleNotebookNote } from "./ContestBundleNotebookNote";
 import { ContestNotebookHelp } from "./ContestNotebookHelp";
 import styles from "./ContestTastingBook.module.css";
+import { ContestNotebookCoverFace } from "./ContestNotebookCoverFace";
 import { useKqTutorialApi } from "../placard/KqTutorialApiContext";
 
 const NotebookPanel = dynamic(() => import("./ContestNotebookPanel").then((module) => module.ContestNotebookPanel), {
@@ -442,13 +443,11 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
     <h1 className={styles.srOnly}>Mon carnet de dégustation</h1>
     {!open || opening ? <div className={styles.closedStage} data-opening={opening || undefined} aria-hidden={open || undefined}>
       <button ref={coverRef} data-arena-tour="notebook" type="button" className={styles.cover} tabIndex={open ? -1 : 0} onClick={() => { setOpening(true); setOpen(true); go(landingView); }} aria-label="Ouvrir mon carnet de dégustation" aria-describedby={hasContestBundleOffer ? coverBonusId : undefined}>
-        <span className={styles.coverBorder}>
-          <span className={styles.coverEmblem}><Image src="/contest/mascot/tasting/tasting-start.png" alt="La mascotte avec son carnet" width={390} height={463} sizes="(max-width: 600px) 140px, 190px" preload /></span>
-          <span className={styles.coverTitle}>Mon carnet<span>de dégustation</span></span>
+        <ContestNotebookCoverFace>
           {hasContestBundleOffer ? <span id={coverBonusId} className={styles.coverBonus} data-contest-bundle-cover><Gift size={14} aria-hidden="true" /> Bonus Concours à découvrir</span> : null}
           <span className={styles.coverSignature}>{viewerProfile?.pseudo || "À toi d’écrire la suite"}</span>
           <span className={styles.coverAction}>Ouvrir le carnet <ArrowRight size={18} aria-hidden="true" /></span>
-        </span>
+        </ContestNotebookCoverFace>
       </button>
       <div className={styles.closedActions}>
         {!api.isTutorial && <p className={styles.closedHint}>Tirage mensuel des clients dès janvier 2027 · règles dans le sommaire</p>}

@@ -132,3 +132,55 @@
   text-decoration: underline;
   text-underline-offset: .22em;
 }
+
+.tastingInvite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(126px, 20vw, 210px) auto;
+  grid-template-areas: "copy art action";
+  align-items: center;
+  gap: 8px clamp(15px, 3vw, 38px);
+  margin: 14px 0;
+  padding: clamp(12px, 1.8vw, 20px) clamp(15px, 2.5vw, 28px);
+  border: 1px solid #214e41;
+  border-radius: 12px 4px 12px 4px;
+  background: radial-gradient(at 78% 15%, #346451 0, transparent 68%), #14392f;
+  box-shadow: inset 0 0 0 1px #fff2bd30, 0 3px 0 #153f3322;
+  color: #fff3da;
+}
+.tastingCopy { grid-area: copy; min-width: 0; }
+.tastingArt { grid-area: art; display: grid; min-width: 0; place-items: center; padding: 7px 8px 12px 4px; }
+.tastingInvite h2 { margin: 0; text-wrap: balance; color: #fff3da; font: 900 clamp(1.3rem, 3vw, 2.05rem)/1.07 var(--font-display), sans-serif; }
+.tastingCopy p { margin: 6px 0 0; max-width: 43ch; font-size: .875rem; line-height: 1.4; }
+.tastingCopy .tastingLabel {
+  margin: 0 0 5px;
+  color: #f2ce80;
+  font: 750 .74rem/1.3 var(--font-body), sans-serif;
+  letter-spacing: .045em;
+}
+.tastingLink {
+  grid-area: action;
+  justify-self: start;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 15px;
+  border: 2px solid transparent;
+  border-image: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
+  color: #183229;
+  font-weight: 800;
+  font-size: .875rem;
+  text-decoration: none;
+}
+.tastingLink svg { flex: none; }
+.tastingLink:is(:hover, :focus-visible) { color: #183229; text-decoration: underline; text-underline-offset: .2em; }
+.tastingLink:focus-visible { outline: 3px solid #fff3da; outline-offset: 3px; }
+@media (max-width: 720px) {
+  .tastingInvite {
+    grid-template-columns: minmax(0, 1fr) clamp(88px, 29vw, 162px);
+    grid-template-areas: "copy art" "action art";
+    gap: 7px 8px;
+  }
+  .tastingArt { padding-inline: 3px 8px; }
+}

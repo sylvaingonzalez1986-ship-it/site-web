@@ -334,7 +334,7 @@
     radial-gradient(ellipse at 42% 0%, #397168, #163d3a 75%);
 }
 .desk .closedHint { color:#fff4d8; }
-.desk .cover {
+.desk .cover, .coverPreview {
   background:
     linear-gradient(90deg, #102d2c 4%,#e0ad52 4% 4.5%,#061e2460 5%,transparent 10%),
     repeating-linear-gradient(30deg,#fff8d20a 0 1px,transparent 1px 5px),
@@ -396,3 +396,17 @@
   .desk[data-notebook-view=home] .pageHeading { padding-block:2px; }
   .desk[data-notebook-view=home] .landing, .homeTask, .homeExplorer { gap:4px; }
 }
+
+/* A miniature of the original closed cover, independent of the desk layout. */
+.coverPreview {
+  --gold: #edb641;
+  width: min(100%, 112px);
+  aspect-ratio: .69;
+  padding: 8px 8px 8px 12px;
+  transform: rotate(-5deg);
+  text-align: center;
+}
+.coverPreview .coverBorder { gap: 5px; padding: 4px; outline-offset: 2px; }
+.coverPreview .coverEmblem { min-height: 34px; }
+.coverPreview .coverTitle { font-size: clamp(11px, 3.2vw, 16px); }
+.coverPreview .coverTitle > span { margin-top: 2px; font-size: clamp(8px, 2vw, 10px); }

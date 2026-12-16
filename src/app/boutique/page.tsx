@@ -13,6 +13,7 @@ import {
 import { getProductCardTastingSummaries } from "@/lib/product-card-tasting-backend";
 import { getCurrentProductRotationDay } from "@/lib/product-rotation-server";
 import { shopSearchParams } from "@/lib/shop-origin";
+import { isContestNotebookEnabledServer } from "@/lib/contest-notebook-access";
 
 export default async function BoutiquePage({ searchParams }: PageProps<"/boutique">) {
   const [store, rotationDay, query] = await Promise.all([
@@ -73,6 +74,7 @@ export default async function BoutiquePage({ searchParams }: PageProps<"/boutiqu
       copainsProducts={copainsProducts}
       globalAccessoriesProducts={globalAccessoriesProducts}
       boutiqueSections={boutiqueSections}
+      showTastingInvite={isContestNotebookEnabledServer()}
       tastingSummariesByProductId={tastingSummariesByProductId}
     />
     <section className="section-band bg-cream" aria-labelledby="catalogue-navigation-title">
