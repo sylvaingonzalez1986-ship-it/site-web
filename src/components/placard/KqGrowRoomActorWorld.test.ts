@@ -25,7 +25,7 @@ describe("player in the shared grow room renderer", () => {
       expect(actor.tick(0)).toBe(false);
     } finally { actor.dispose(); }
   });
-  it("shows the worker at each reachable station with reduced motion, without replaying the trip on resume", () => {
+  it.each([false, true])("respects reduced motion and skips the return trip on resume even with motion=%s", motion => {
     const actor = createGrowRoomActor(new THREE.Group(), () => {});
     const paths = createGrowRoomPaths(layout);
     try {
@@ -33,7 +33,7 @@ describe("player in the shared grow room renderer", () => {
       for (const targetId of ["herbes", "sechoir"]) {
         const route = paths.route(from, targetId)!;
         const { x, z } = route.points.at(-1)!;
-        actor.update({ ...base, targetId, reducedMotion: true, motion: false });
+        actor.update({ ...base, targetId, reducedMotion: true, motion });
         expect(actor.getPose()).toMatchObject({ x, z, yaw: route.yaw, visible: true });
         expect(actor.tick(10)).toBe(false);
         from = { x, z };
@@ -303,6 +303,37 @@ describe("player in the shared grow room renderer", () => {
     expect(states.indexOf("inspect")).toBeGreaterThan(states.lastIndexOf("walking"));
     expect(states.at(-1)).toBe("idle");
     actor.dispose();
+  });
+  it("holds the hand and watering can through pause and invalidates the pose on redirection", () => {
+    const world = new THREE.Group(), actor = createGrowRoomActor(world, () => {});
+    const input = { ...base, targetId: "herbes", event: { id: 8, zoneId: "herbes", gesture: "water" as const } };
+    const paused = { ...input, motion: false };
+    const hand = () => world.getObjectByName("working-hand")!.getWorldPosition(new THREE.Vector3());
+    const watering = () => world.getObjectByName("water")!.visible;
+    try {
+      actor.update(input);
+      let now = 0;
+      while (now < 20000 && actor.getPose().state !== "water") actor.tick(now += 50);
+      actor.tick(now += 460);
+      expect(watering()).toBe(true);
+      const frozen = hand();
+      actor.update(paused);
+      expect(watering()).toBe(true);
+      expect(hand().distanceTo(frozen)).toBeLessThan(1e-6);
+      expect(actor.tick(now += 60000)).toBe(false);
+      actor.update(input);
+      actor.tick(now += 20);
+      expect(hand().distanceTo(frozen)).toBeLessThan(1e-6);
+      actor.tick(now += 150);
+      expect(hand().distanceTo(frozen)).toBeGreaterThan(.001);
+      actor.update({ ...paused, profile: { ...base.profile, gender: "male" } });
+      expect(watering()).toBe(true);
+      actor.update({ ...paused, layout: { ...layout, width: 12 } });
+      expect(watering()).toBe(false);
+      actor.update({ ...paused, event: { ...input.event, id: 9, gesture: "harvest" } });
+      expect(watering()).toBe(false);
+      expect(world.getObjectByName("harvest")!.visible).toBe(false);
+    } finally { actor.dispose(); }
   });
   it("freezes offscreen and on manual pause without advancing the gesture clock", () => {
     const actor = createGrowRoomActor(new THREE.Group(), () => { });

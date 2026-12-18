@@ -1,3 +1,4 @@
+import { ROOM_ACTIVITY, bindRoomActivity } from "./building-room-activity";
 import * as THREE from "three";
 import { lightBuildingRoom } from "./building-room-lighting";
 import { addContactShadows, createStationHalo } from "./building-station-feedback";
@@ -24,15 +25,6 @@ type BuildingIsometricRenderer = {
   setMotion: (enabled: boolean) => void;
   setNight: (night: boolean) => void;
   setOutside: (calendar: VillageCalendar | null) => void;
-};
-
-const ROOM_GESTURES: Partial<Record<InteriorRoom["id"], { pivot: string; pitch: number; yaw: number; hand: number; rest: number }>> = {
-  bank: { pivot: "bank-banker", pitch: .10, yaw: .16, hand: .14, rest: 4300 },
-  office: { pivot: "office-clerk", pitch: .13, yaw: .12, hand: .1, rest: 4600 },
-  market: { pivot: "market-loic", pitch: .14, yaw: .14, hand: -.28, rest: 4500 },
-  shop: { pivot: "shop-loic", pitch: -.035, yaw: .23, hand: -.24, rest: 5100 },
-  arena: { pivot: "arena-judge", pitch: .18, yaw: .20, hand: -.15, rest: 5100 },
-  missions: { pivot: "", pitch: .05, yaw: .28, hand: .0, rest: 6600 },
 };
 
 function frameRoom(camera: THREE.OrthographicCamera, meshes: THREE.Mesh[]) {
@@ -156,12 +148,9 @@ export function createBuildingIsometricRenderer(
 
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  const gesture = ROOM_GESTURES[room.id];
-  const head = gesture?.pivot ? model.getObjectByName(`${gesture.pivot}-head`) : undefined;
-  const hand = gesture?.pivot ? model.getObjectByName(`${gesture.pivot}-hand`) : undefined;
+  const cue = ROOM_ACTIVITY[room.id];
+  const applyActivity = bindRoomActivity(model, room.id);
   const wheel = bank ? model.getObjectByName("bank-vault-wheel") : undefined;
-  const herbs = model.getObjectByName("market-herbs");
-  const flag = model.getObjectByName("shop-flag");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let motion = true;
   let night = false;
@@ -169,7 +158,9 @@ export function createBuildingIsometricRenderer(
   let focused: string | null = null;
   let active: { id: string; at: number } | null = null;
   let timer = 0;
-  let nextGesture = performance.now() + 2200;
+  let elapsed = -(cue?.start ?? 0);
+  let previous: number | undefined;
+  let cycle = 0;
   let guidePosing = false;
   let press: { pointerId: number; id: string; x: number; y: number } | undefined;
   let released: typeof press;
@@ -224,30 +215,31 @@ export function createBuildingIsometricRenderer(
       const progress = enabled && active?.id === "bank" ? activationProgress : 0;
       wheel.rotation.z = Math.sin(Math.PI * progress) * -.36;
     }
-    if (!night && gesture && (head || hand || guide)) {
-      // Short working gestures run at 15 Hz, with no frames drawn through the longer rest.
-      const duration = guide ? 3200 : 2200;
-      if (now >= nextGesture + duration) nextGesture = now + gesture.rest;
-      const progress = enabled ? Math.max(0, (now - nextGesture) / duration) : 0;
-      const weight = Math.sin(Math.PI * progress) ** 2;
-      if (herbs) herbs.rotation.z = .115 * weight * Math.sin(progress * 3 * Math.PI);
-      if (flag) flag.rotation.x = -.105 * weight * (.62 + .38 * Math.sin(progress * 2 * Math.PI));
-      const acknowledges = active && enabled && active.id !== "exit" ? Math.sin(Math.PI * activationProgress) : 0;
-      if (head) {
-        head.rotation.x = weight * gesture.pitch - acknowledges * .05;
-        head.rotation.y = Math.sin(progress * Math.PI * 2) * weight * gesture.yaw + acknowledges * .12;
+    if (cue && !night && (enabled || reduced.matches)) {
+      // Advance only while visible. Long sleeps between gestures don't need frames.
+      const delta = previous === undefined ? 0 : Math.max(0, now - previous);
+      previous = enabled ? now : undefined;
+      if (enabled) elapsed += Math.min(delta, Math.max(0, -elapsed) + 100);
+      else elapsed = -cue.start;
+      if (elapsed >= cue.duration) {
+        cycle++;
+        elapsed = -cue.rest - (cycle * 541 % 1350);
       }
-      if (hand) hand.rotation.x = weight * (gesture.hand + .07 * Math.sin(progress * 6 * Math.PI));
-      const guideGreeting = progress > 0 || acknowledges > 0;
-      if (guide && (guideGreeting || guidePosing)) {
-        guide.update({ time: now / 1000, delta: .066, reduced: !guideGreeting, quality: "low", visible: () => true }, {
-          activity: guideGreeting ? "greeting" : "idle",
-          speed: 0, stride: 0, lookYaw: gesture.yaw * weight, lookPitch: -gesture.pitch * weight,
-          emphasis: acknowledges, attention: weight, fishingPhase: "wait", phaseProgress: progress,
+      const progress = Math.max(0, elapsed / cue.duration);
+      const nod = active && enabled && active.id !== "exit" ? Math.sin(Math.PI * activationProgress) : 0;
+      applyActivity(progress, nod);
+      if (guide && (progress || guidePosing)) {
+        const weight = Math.sin(Math.PI * progress) ** 2;
+        const greeting = progress > 0 && progress < .77;
+        guide.update({ time: progress * cue.duration / 1000, delta: Math.min(.1, delta / 1000),
+          reduced: !progress, quality: "low", visible: () => true }, {
+          activity: greeting ? "greeting" : "idle",
+          speed: 0, stride: 0, lookYaw: -.78 * weight, lookPitch: .12 * weight,
+          emphasis: nod, attention: weight, fishingPhase: "wait", phaseProgress: progress,
         });
-        guidePosing = guideGreeting;
+        guidePosing = progress > 0;
       }
-      if (enabled) delay = Math.min(delay, progress ? 66 : Math.max(0, nextGesture - now));
+      if (enabled) delay = Math.min(delay, elapsed >= 0 ? 66 : -elapsed);
     }
     if (Number.isFinite(delay)) timer = window.setTimeout(invalidate, delay);
   }
@@ -370,6 +362,7 @@ export function createBuildingIsometricRenderer(
 
   function contextLost(event: Event) {
     event.preventDefault();
+    previous = undefined;
     lost = true;
     ready = false;
     cancelAnimationFrame(frame);
@@ -389,6 +382,7 @@ export function createBuildingIsometricRenderer(
   function updateVisibility() {
     if (canDraw()) invalidate();
     else {
+      previous = undefined;
       cancelAnimationFrame(frame);
       frame = 0;
       stopTimer();
@@ -458,6 +452,7 @@ export function createBuildingIsometricRenderer(
     },
     setNight(value) {
       if (night === value || disposed) return;
+      previous = undefined;
       night = value;
       for (const resident of residents) resident.visible = !value;
       canvas.dataset.residents = value ? "absent" : "present";
@@ -473,12 +468,13 @@ export function createBuildingIsometricRenderer(
     setMotion(enabled) {
       if (disposed || motion === enabled) return;
       motion = enabled;
-      nextGesture = performance.now() + 2200;
+      previous = undefined;
       invalidate();
     },
     dispose() {
       disposed = true;
       invalidatePrint = undefined;
+      previous = undefined;
       cancelAnimationFrame(frame);
       stopTimer();
       canvas.style.cursor = "";

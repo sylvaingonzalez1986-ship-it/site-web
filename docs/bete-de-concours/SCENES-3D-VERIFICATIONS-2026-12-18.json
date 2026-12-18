@@ -1,0 +1,589 @@
+{
+  "date": "2026-12-18",
+  "timezone": "Europe/Paris",
+  "scope": "Scènes 3D vivantes, états opérationnels, pause et reprise ; bac/plante/racines/faune conservés en 2D",
+  "base": {
+    "local_commit": "52897c72b1e138bf06a6c40e8595513a94c7cb81",
+    "public_commit": "db10e2e70731fdb52f7478be04eb457bd3c576cd",
+    "tree": "bad196544a576f5328a49228fe052f98622e0c58",
+    "branch": "astra/ecosysteme-bac-2026-12-18"
+  },
+  "model_selection": {
+    "model": "gpt-6.3-astra",
+    "explicit": true,
+    "agents": [
+      "astra63_interieurs_vivants",
+      "astra63_ateliers_vivants",
+      "astra63_bibliotheque_vivante"
+    ]
+  },
+  "typecheck": {
+    "command": [
+      "node",
+      "--max-old-space-size=4096",
+      "node_modules/typescript/bin/tsc",
+      "--noEmit",
+      "--pretty",
+      "false"
+    ],
+    "exitCode": 0,
+    "seconds": 71.56
+  },
+  "typecheck_after_final_pose_fix": {
+    "command": [
+      "node",
+      "--max-old-space-size=4096",
+      "node_modules/typescript/bin/tsc",
+      "--noEmit",
+      "--pretty",
+      "false"
+    ],
+    "exitCode": 0,
+    "seconds": 17.35,
+    "reason": "Correction finale de la conservation de pose au cours de la pause manuelle."
+  },
+  "lint": {
+    "command": [
+      "node",
+      "node_modules/eslint/bin/eslint.js",
+      "src/components/placard/KqCareShelfScene.ts",
+      "src/components/placard/KqCompetitionHall.tsx",
+      "src/components/placard/KqGrowRoomActorWorld.test.ts",
+      "src/components/placard/KqGrowRoomActorWorld.ts",
+      "src/components/placard/KqGrowRoomIsometric.tsx",
+      "src/components/placard/KqGrowRoomRenderer.ts",
+      "src/components/placard/KqQuizzShowScene.tsx",
+      "src/components/placard/KqSchoolEncyclopedia.tsx",
+      "src/components/placard/KqTrimRoomArt.ts",
+      "src/components/placard/KqTrimRoomRenderer.ts",
+      "src/components/placard/KqTrimWorld.tsx",
+      "src/components/placard/world/building-isometric-renderer.ts",
+      "src/components/placard/world/building-room-activity.test.ts",
+      "src/components/placard/world/building-room-activity.ts",
+      "src/components/placard/world/interior-art.ts",
+      "src/components/placard/world/library-activity.test.ts",
+      "src/components/placard/world/library-activity.ts",
+      "src/components/placard/world/quizzshow-renderer.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 9.81
+  },
+  "lint_after_pose_fix": {
+    "files": [
+      "src/components/placard/KqGrowRoomActorWorld.ts",
+      "src/components/placard/KqGrowRoomActorWorld.test.ts"
+    ],
+    "status": "passed",
+    "reported_by": "astra63_ateliers_vivants"
+  },
+  "tests": {
+    "distinct_tests": 79,
+    "files": 6,
+    "status": "passed",
+    "groups": [
+      {
+        "paths": [
+          "src/components/placard/world/building-room-activity.test.ts",
+          "src/components/placard/world/interior-rooms.test.ts",
+          "src/components/placard/world/interior-movement.test.ts"
+        ],
+        "tests": 47,
+        "status": "passed"
+      },
+      {
+        "paths": [
+          "src/components/placard/KqGrowRoomActorWorld.test.ts",
+          "src/components/placard/KqGrowRoomWorldArt.test.ts"
+        ],
+        "tests": 31,
+        "initial_run": 30,
+        "after_final_fix": {
+          "path": "src/components/placard/KqGrowRoomActorWorld.test.ts",
+          "tests": 19,
+          "repeated_subset_not_additional_tests": true
+        },
+        "status": "passed"
+      },
+      {
+        "paths": [
+          "src/components/placard/world/library-activity.test.ts"
+        ],
+        "tests": 1,
+        "poses_inside_test": 25,
+        "status": "passed"
+      }
+    ]
+  },
+  "village": {
+    "environment": "Chromium 158, Linux, SwiftShader, DPR 1 ; aucun appareil physique",
+    "browser": "HeadlessChrome/158.0.8127.0",
+    "passed": true,
+    "errors": [],
+    "forbiddenRequests": [],
+    "local_fake_equipment_reads": 3,
+    "scenes": [
+      {
+        "viewport": [
+          1080,
+          680
+        ],
+        "triangles": 496304,
+        "draw_calls": 243,
+        "geometries": 234,
+        "textures": 19,
+        "reduced_stable": true,
+        "paused_stable": true,
+        "running_render_frames": 5
+      },
+      {
+        "viewport": [
+          390,
+          844
+        ],
+        "triangles": 495128,
+        "draw_calls": 243,
+        "geometries": 234,
+        "textures": 19,
+        "reduced_stable": true,
+        "paused_stable": true,
+        "running_render_frames": 7
+      }
+    ],
+    "source_edits": false,
+    "raw_probe_note": "Full internal report also inventories materials and lights. Color-space heuristics are diagnostic only; the five existing procedural glow maps keep their original interpretation."
+  },
+  "isolated_browser_checks": {
+    "interiors": {
+      "renderer_canvases": 9,
+      "canvas_dimensions": [
+        768,
+        510
+      ],
+      "react_components": [
+        "BuildingRoom bank",
+        "KqCompetitionHall"
+      ],
+      "viewports": [
+        [
+          320,
+          780
+        ],
+        [
+          390,
+          780
+        ]
+      ],
+      "pause_keyboard_touch": true,
+      "reduced_motion": true,
+      "offscreen": true,
+      "visibility_event_simulated": true,
+      "webgl_extension_loss_restore": true,
+      "horizontal_overflow": false
+    },
+    "library": {
+      "canvas_dimensions": [
+        710,
+        500
+      ],
+      "ui_viewports": [
+        [
+          320,
+          780
+        ],
+        [
+          390,
+          780
+        ]
+      ],
+      "search_clear_refocus_shelf": true,
+      "pause_keyboard_touch": true,
+      "reduced_motion": true,
+      "offscreen": true,
+      "visibility_event_simulated": true,
+      "webgl_extension_loss_restore": true,
+      "manual_camera_rotation": false,
+      "draw_calls": [
+        3,
+        25
+      ],
+      "triangles": [
+        17246,
+        51090
+      ],
+      "active_frame_intervals_ms": {
+        "samples": [
+          17,
+          27
+        ],
+        "median": [
+          150,
+          216
+        ],
+        "p95": [
+          234,
+          334
+        ],
+        "no_mobile_fps_claim": true
+      }
+    },
+    "workshops": {
+      "viewport": [
+        660,
+        430
+      ],
+      "shelf_canvas": [
+        660,
+        180
+      ],
+      "manual_machine_idle": true,
+      "working_flow_authority": true,
+      "idle_without_worker_or_active_fan_has_no_periodic_frames": true,
+      "fan_phase_preserved_after_pause_ms": 910,
+      "actor_hand_pose_preserved_after_simulated_pause_ms": 60000,
+      "real_trim_hook_motion_checked": true,
+      "visibility_event_simulated": true,
+      "webgl_extension_loss_restore": true,
+      "no_frames_after_cleanup_observation_ms": 300
+    }
+  },
+  "shell_navigation": {
+    "status": "passed_targeted",
+    "targeted_scenarios": 18,
+    "mobile": {
+      "command": "CHROME_PATH=/tmp/chromium NAVIGATION_AUDIT_PORT=3663 BUILDING_ROOMS_PHASE=mobile-scenes node scripts/audit-placard-navigation.mjs --building-rooms",
+      "viewport": [
+        320,
+        568
+      ],
+      "dpr": 1,
+      "results": [
+        {
+          "scenario": "mobile-room-playback",
+          "room": "bank",
+          "width": 320,
+          "paused": 188,
+          "resumed": 193,
+          "service": "bank",
+          "touchReturn": true
+        },
+        {
+          "scenario": "mobile-room-playback",
+          "room": "office",
+          "width": 320,
+          "paused": 22,
+          "resumed": 28,
+          "service": "team",
+          "touchReturn": true
+        },
+        {
+          "scenario": "mobile-room-playback",
+          "room": "market",
+          "width": 320,
+          "paused": 54,
+          "resumed": 68,
+          "service": "sales",
+          "touchReturn": true
+        },
+        {
+          "scenario": "mobile-room-playback",
+          "room": "missions",
+          "width": 320,
+          "paused": 105,
+          "resumed": 259,
+          "service": "missions",
+          "touchReturn": true
+        },
+        {
+          "scenario": "mobile-room-playback",
+          "room": "arena",
+          "width": 320,
+          "paused": 18,
+          "resumed": 23,
+          "service": "jury",
+          "touchReturn": true
+        },
+        {
+          "scenario": "mobile-room-playback",
+          "room": "shop",
+          "width": 320,
+          "paused": 46,
+          "resumed": 58,
+          "service": "packs",
+          "touchReturn": true
+        }
+      ],
+      "errors": []
+    },
+    "night_and_no_webgl": {
+      "command": "CHROME_PATH=/tmp/chromium NAVIGATION_AUDIT_PORT=3663 node scripts/audit-placard-navigation.mjs --building-rooms-night",
+      "results": [
+        {
+          "scenario": "isometric-building-room-night",
+          "room": "bank",
+          "existingCanvas": true,
+          "shadowMatchesFirstNight": true,
+          "service": "bank"
+        },
+        {
+          "scenario": "isometric-building-room-night",
+          "room": "office",
+          "existingCanvas": true,
+          "shadowMatchesFirstNight": true,
+          "service": "team"
+        },
+        {
+          "scenario": "isometric-building-room-night",
+          "room": "market",
+          "existingCanvas": true,
+          "shadowMatchesFirstNight": true,
+          "service": "sales"
+        },
+        {
+          "scenario": "isometric-building-room-night",
+          "room": "missions",
+          "existingCanvas": true,
+          "shadowMatchesFirstNight": true,
+          "service": "missions"
+        },
+        {
+          "scenario": "isometric-building-room-night",
+          "room": "arena",
+          "existingCanvas": true,
+          "shadowMatchesFirstNight": true,
+          "service": "jury"
+        },
+        {
+          "scenario": "isometric-building-room-night",
+          "room": "shop",
+          "existingCanvas": true,
+          "shadowMatchesFirstNight": true,
+          "service": "packs"
+        },
+        {
+          "scenario": "isometric-building-room-night-without-webgl",
+          "room": "bank",
+          "width": 320,
+          "poster": true,
+          "service": "bank"
+        },
+        {
+          "scenario": "isometric-building-room-night-without-webgl",
+          "room": "office",
+          "width": 320,
+          "poster": true,
+          "service": "team"
+        },
+        {
+          "scenario": "isometric-building-room-night-without-webgl",
+          "room": "market",
+          "width": 320,
+          "poster": true,
+          "service": "sales"
+        },
+        {
+          "scenario": "isometric-building-room-night-without-webgl",
+          "room": "missions",
+          "width": 320,
+          "poster": true,
+          "service": "missions"
+        },
+        {
+          "scenario": "isometric-building-room-night-without-webgl",
+          "room": "arena",
+          "width": 320,
+          "poster": true,
+          "service": "jury"
+        },
+        {
+          "scenario": "isometric-building-room-night-without-webgl",
+          "room": "shop",
+          "width": 320,
+          "poster": true,
+          "service": "packs"
+        }
+      ],
+      "errors": []
+    },
+    "wide_audit": {
+      "status": "interrupted_after_desktop_rooms",
+      "completed_desktop_rooms": [
+        "bank",
+        "office",
+        "market",
+        "missions",
+        "arena",
+        "shop"
+      ],
+      "viewport": [
+        1440,
+        1000
+      ],
+      "full_audit_success_claim": false,
+      "evidence": "Internal log and six captures. Broad mobile and no-WebGL phases replaced by targeted checks."
+    },
+    "expected_fixture_warnings": [
+      "onNavigate in mocked link",
+      "THREE.Clock deprecation",
+      "Vite/PostCSS configuration",
+      "WebGL context creation errors only in intentionally disabled WebGL scenario"
+    ]
+  },
+  "production_build": {
+    "run_for_this_lot": false,
+    "reason": "Presentation-only lot, checked by complete TypeScript, fixture bundles and focused shell scenarios."
+  },
+  "preserved": {
+    "server_and_migrations": true,
+    "public_assets": true,
+    "dependencies": true,
+    "plant_bed_2d": true,
+    "rules_economy_save_ids": true,
+    "village_demand_loop": true
+  },
+  "limitations": [
+    "Chromium 158 software SwiftShader; no physical iPhone or Safari/WebKit test.",
+    "Night silhouettes retain small static head shadows; moving arms/accessories excluded from static shadow maps.",
+    "Drying/storage rooms expose equipment but not active lot status; new animations are ambient.",
+    "Library animation adds a character and rendering cost; physical device performance remains to measure.",
+    "Library camera remains fixed."
+  ],
+  "sources": [
+    {
+      "path": "scripts/audit-building-rooms-scenarios.mjs",
+      "bytes": 31209,
+      "sha256": "41fe2fe125f6a1a70fb71177d3db61fd7007883f0e7c44ddf4f66699859eaaba",
+      "base_sha256": "ca526b7e7197e19397ad4b8da8b4b61dcf8bb49347dcab47849032c408266ffb"
+    },
+    {
+      "path": "src/components/placard/KqCareShelfScene.ts",
+      "bytes": 16298,
+      "sha256": "c1101a9b9e420b454c0e52fd8ce94094242924e27d2e229b4091d2d249b07a37",
+      "base_sha256": "6d77096d8cca8848409d9ce7a38c99c0aac6fe12cbc9587d22a02222e2af948e"
+    },
+    {
+      "path": "src/components/placard/KqCompetition.module.css",
+      "bytes": 11382,
+      "sha256": "90eb3d7a2781832b50497dfffe9ee30c23f7f0127a73b02ebc1069ff780bfcdf",
+      "base_sha256": "7756f264bf6f424fd802b675779f943f4ffec192f839fdb3a297e18dde65ee54"
+    },
+    {
+      "path": "src/components/placard/KqCompetitionHall.tsx",
+      "bytes": 4183,
+      "sha256": "ea75856a4a1a4ef8934281b6f92e3d78e3cfce89ccaac82d2f4f11d84f8a357f",
+      "base_sha256": "c216a9d2bb97f355867186a95dd1a18898e26e6e55f0d36c1887bd5cbe913d81"
+    },
+    {
+      "path": "src/components/placard/KqGrowRoomActorWorld.test.ts",
+      "bytes": 17140,
+      "sha256": "871967fd010f2aff35f55256f8487e802db3bbf7b60af56b99ea9f27d4de2964",
+      "base_sha256": "3eb176b821a6e1b7c16b071480947eecdba0eeeb8590a3b36a91c9057a52adf5"
+    },
+    {
+      "path": "src/components/placard/KqGrowRoomActorWorld.ts",
+      "bytes": 11216,
+      "sha256": "a7ac51157be80a771c65541e1660947a83f53857d45dc8a8680122f17372537d",
+      "base_sha256": "8b316a65e1481deb742e311d5dcb9fbfa0bfbeda4e4c0b57f926f16414cc203f"
+    },
+    {
+      "path": "src/components/placard/KqGrowRoomIsometric.tsx",
+      "bytes": 86309,
+      "sha256": "4ec9cdf6cf0491e4f3f7b166df3224fda8006d59ad62b907c400395932b7e1fe",
+      "base_sha256": "ece0b609d9341a10a39525fda11a681bc0d1d6fa4898e948b226abecf9ab3cf2"
+    },
+    {
+      "path": "src/components/placard/KqGrowRoomRenderer.ts",
+      "bytes": 14333,
+      "sha256": "e4696a8bb2d6a6b4058dbbf3e13c4dba6584dc72e5c83ae1cdd14ad29e900507",
+      "base_sha256": "4bbbbc49674374d8654e27902a96fc19d932c2a06a84fddafa6abf5f1474e123"
+    },
+    {
+      "path": "src/components/placard/KqQuizzShowScene.tsx",
+      "bytes": 3783,
+      "sha256": "0d647f4b2248b25de9ecfa9232fe586d56e01a76ceb9b018b5645dbb1e404501",
+      "base_sha256": "95f2e31abc1a370a77ef159470c8186ee44787913f138dee8659e31c9a8e7948"
+    },
+    {
+      "path": "src/components/placard/KqSchoolEncyclopedia.module.css",
+      "bytes": 13014,
+      "sha256": "bc9bbc4086fc86f89bda0a9c55ffddea900fa46bffd2d24e95851f4161c67d9e",
+      "base_sha256": "29e183aa0a7d0b5e59ed23be1add4fafc652d79e3062345a04f0ce80eabf5e8d"
+    },
+    {
+      "path": "src/components/placard/KqSchoolEncyclopedia.tsx",
+      "bytes": 22763,
+      "sha256": "3cfbdc0397d6a0c3e8bfe6706d7b9f5ee74275b7be7b4eb7b651dccd037c9d30",
+      "base_sha256": "b2b5f0c7a02ccc55024dbf7bff5fd7c2bac8ed95a1f979448894419e9ec73764"
+    },
+    {
+      "path": "src/components/placard/KqTrimRoomArt.ts",
+      "bytes": 11048,
+      "sha256": "2d7da49749c84c428ef0359b14eb2aea2df05390df8f64f60b58da9ee3bc8a3f",
+      "base_sha256": "028509a5c32a4fcb2aae56788713f69959a5205b1c6d95b284df002f6d7f4f67"
+    },
+    {
+      "path": "src/components/placard/KqTrimRoomRenderer.ts",
+      "bytes": 9898,
+      "sha256": "1829a4102089fcd59b9adb5089f9449416b970738fd3840fe836dc837d671c83",
+      "base_sha256": "316f98d22e3b00b1c1ada42fac189c59c329ed2a899cdbc9e3971cebea37cc64"
+    },
+    {
+      "path": "src/components/placard/KqTrimWorld.tsx",
+      "bytes": 2181,
+      "sha256": "5343818ce551bf781f59ecd8a94935afbac44020f5e3915064d51184c53c1a11",
+      "base_sha256": "509e161d2b38a78dfe5f6553d6bbdcbd072842b6744018b682f12aca6e7375cc"
+    },
+    {
+      "path": "src/components/placard/world/building-isometric-renderer.ts",
+      "bytes": 18369,
+      "sha256": "b3c4ba091c4ede7fd50bf87f7fdc413098517d297063227dc2377cff7ce3721c",
+      "base_sha256": "0d13933a0d3a44cd3c1a5b25d903e4725cac5c83ca41d5f1538e4ff8b7e4c485"
+    },
+    {
+      "path": "src/components/placard/world/building-room-activity.test.ts",
+      "bytes": 2923,
+      "sha256": "5b7d8263602f678e4cd9e664773cc2b6db0c258170afed2958ca30d630d459ba",
+      "base_sha256": null
+    },
+    {
+      "path": "src/components/placard/world/building-room-activity.ts",
+      "bytes": 5260,
+      "sha256": "0f2ee67b7509f4895862ee4d7d9e81926e595de3d5180934d26af4278f87346d",
+      "base_sha256": null
+    },
+    {
+      "path": "src/components/placard/world/interior-art.ts",
+      "bytes": 58478,
+      "sha256": "3874d903a3058487b6d7d3596d389ae975100be3184704f59ab1ff092c707dec",
+      "base_sha256": "9d26f2306784cd9f3124c26c87651d20664e6f15df562532d460f7dca0e542fa"
+    },
+    {
+      "path": "src/components/placard/world/library-activity.test.ts",
+      "bytes": 1033,
+      "sha256": "8f5b4a47042afb78b79add92da5638ff5a2cc889af2f59a48172fee3b47d2acb",
+      "base_sha256": null
+    },
+    {
+      "path": "src/components/placard/world/library-activity.ts",
+      "bytes": 1731,
+      "sha256": "201f3125de09f77eb5e13043c1be572bab7c07b26a77a92154351c6e27a46810",
+      "base_sha256": null
+    },
+    {
+      "path": "src/components/placard/world/quizzshow-renderer.ts",
+      "bytes": 10731,
+      "sha256": "da453f308805a84627613e7f86ac6582e822257eaae0cd69b7684f6e6cabd23b",
+      "base_sha256": "b6871ce7adde55be0933cd5f9482683708dd5aae1131eae4ff66e4335dcdc593"
+    }
+  ],
+  "publication": {
+    "status": "pending",
+    "repository": "sylvaingonzalez1986-ship-it/site-web",
+    "branch": "astra/ecosysteme-bac-2026-12-18",
+    "master_merge": false,
+    "deployment": false
+  },
+  "reproduction_commands": [
+    "node node_modules/vitest/vitest.mjs run --maxWorkers=2 src/components/placard/world/building-room-activity.test.ts src/components/placard/world/interior-rooms.test.ts src/components/placard/world/interior-movement.test.ts src/components/placard/KqGrowRoomActorWorld.test.ts src/components/placard/KqGrowRoomWorldArt.test.ts src/components/placard/world/library-activity.test.ts",
+    "node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit --pretty false"
+  ]
+}

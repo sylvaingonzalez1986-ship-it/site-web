@@ -89,6 +89,9 @@
 .hallStage { position:relative; isolation:isolate; min-width:0; height:clamp(16rem,72vw,27rem); overflow:hidden; border-radius:.6rem; border:1px solid #769286; background:radial-gradient(ellipse at 50% 38%,#e0e6cd,#91aa97); }
 .hallStage canvas { inline-size:100%; block-size:100%; display:block; touch-action:pan-y pinch-zoom; }
 .hall[data-hall-scene="fallback"] .hallStage { height:auto; }
+.arena button.hallMotion { justify-self:center; font-size:.875rem; }
+.arena .hall:not([data-hall-scene="live"]) .hallMotion { display:none; }
+@media (prefers-reduced-motion:reduce) { .arena button.hallMotion { display:none; } }
 .hallSigns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
 .arena .hallSigns button { grid-template-columns:clamp(1.7rem,9vw,3rem) minmax(0,1fr); align-items:center; justify-content:stretch; gap:.35rem; min-height:60px; padding:.32rem .35rem; text-align:start; line-height:1.15; }
 .hallSigns strong,.hallSigns small { display:block; }

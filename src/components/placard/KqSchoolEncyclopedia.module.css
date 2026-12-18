@@ -34,6 +34,11 @@
 .featured figcaption { font-size: 11px; line-height: 1.5; margin-top: 9px; }
 .library .readLink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; text-decoration: underline !important; text-underline-offset: 3px; }
 .readingRoom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: center; }
+.readingScene { position: relative; min-width: 0; }
+.library .readingPause { display: none; position: absolute; right: 10px; bottom: 10px; width: 44px; height: 44px; padding: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .readingScene:has(canvas[data-live="true"]) .readingPause { display: inline-flex; }
+}
 .directory {
   min-width: 0; padding: clamp(14px, 2vw, 24px);
   border: 2px solid transparent; background: transparent; box-shadow: none;

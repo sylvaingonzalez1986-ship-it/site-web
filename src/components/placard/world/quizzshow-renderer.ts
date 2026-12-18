@@ -40,6 +40,7 @@ export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzSh
   scene.add(set, people, key, rim, new THREE.HemisphereLight("#e1e9ea", "#ab8364", 1.25));
   const stage = mode === "hall" || mode === "tournament";
   const globe = set.getObjectByName("globe-de-lecture");
+  let reader: ReturnType<typeof import("./library-activity").createLibraryReader> | undefined;
   const featuredLight = mode === "tournament" ? new THREE.SpotLight("#ffe7b5", 0, 6, .37, .65, 2) : null;
   if (featuredLight) scene.add(featuredLight, featuredLight.target);
   if (stage) {
@@ -63,36 +64,65 @@ export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzSh
   let width = 0, height = 0, frame = 0, lastDraw = 0;
   let motion = true, visible = true, lost = false, disposed = false;
   let idleTimer = 0, poseStart = 0, focused: QuizzShowDestination | null = null;
+  let readingTime = 0, previousFrame = 0;
+  if (mode === "library") {
+    // Keep the furnished room available even if the optional actor fails to load.
+    void import("./library-activity").then(({ createLibraryReader }) => {
+      if (disposed) return;
+      reader = createLibraryReader();
+      people.rotation.y = set.rotation.y;
+      people.add(reader.object);
+      schedule();
+    }).catch(() => {});
+  }
   function stop() {
+    previousFrame = 0;
     cancelAnimationFrame(frame); frame = 0;
     clearTimeout(idleTimer); idleTimer = 0;
   }
   function schedule() {
     if (!frame && !disposed && !lost && visible && !document.hidden && width && height) frame = requestAnimationFrame(draw);
   }
+  function beginTurn() {
+    clearTimeout(idleTimer);
+    idleTimer = 0;
+    previousFrame = readingTime = 0;
+    poseStart = performance.now();
+    schedule();
+  }
   function draw(now: number) {
     frame = 0;
-    if (disposed || lost || !visible || document.hidden) return;
+    if (disposed || lost || !visible || document.hidden || !width || !height) return;
     const moving = motion && !reduced.matches;
-    const progress = poseStart ? Math.min(1,(now - poseStart) / 2400) : 1;
+    if (mode === "library" && moving && !idleTimer) {
+      if (previousFrame) readingTime += Math.min(120, now - previousFrame);
+      previousFrame = now;
+    }
+    const progress = mode === "library"
+      ? Math.min(1, readingTime / 3000)
+      : poseStart ? Math.min(1,(now - poseStart) / 2400) : 1;
     const turning = !!globe && moving && progress < 1;
     const animate = moving && (candidates?.moving || turning);
     if (!animate || now - lastDraw >= 1000 / 24) {
       candidates?.pose(animate ? now / 1000 : undefined);
-      if (globe) globe.rotation.y = turning ? .69 * Math.sin(progress * Math.PI) ** 2 : 0;
+      if (reader && !idleTimer) reader.read(progress);
+      if (mode === "library" && globe) {
+        // The axle runs from (-.10,-.32) to (+.10,+.32) about the sphere centre.
+        globe.rotation.set(0, -.22 + 1.18 * Math.sin(progress * Math.PI) ** 2, -Math.atan2(.10, .32), "ZYX");
+      } else if (globe) globe.rotation.y = turning ? .69 * Math.sin(progress * Math.PI) ** 2 : 0;
       renderer.render(scene, camera);
       lastDraw = now;
       events.ready();
     }
     if (animate) schedule();
     else if (globe && moving && !idleTimer) {
-      idleTimer = window.setTimeout(() => { idleTimer = 0; poseStart = performance.now(); schedule(); }, 5500);
+      idleTimer = window.setTimeout(beginTurn, 5500);
     }
   }
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    if (!width || !height) return;
+    if (!width || !height) { stop(); return; }
     renderer.setSize(width, height, false);
     const ratio = width / height;
     const span = Math.max(view.height, view.width / ratio);
@@ -135,8 +165,8 @@ export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzSh
       const material = node.material as THREE.MeshStandardMaterial;
       if (material.userData.highlightable) material.emissive.setHex(node.userData.destination === id ? 0x49300e : 0);
     }
-    if (id === "learn") { clearTimeout(idleTimer); idleTimer = 0; poseStart = performance.now(); }
-    schedule();
+    if (id === "learn" && (mode !== "library" || idleTimer)) beginTurn();
+    else schedule();
   }
   function hover(event: PointerEvent) { const id = pick(event); canvas.style.cursor = id ? "pointer" : ""; focus(id); }
   function leave() { focus(null); canvas.style.cursor = ""; }
@@ -204,6 +234,7 @@ export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzSh
       canvas.removeEventListener("click", choose);
       canvas.removeEventListener("webglcontextlost", contextLost);
       canvas.removeEventListener("webglcontextrestored", restored);
+      reader?.dispose();
       candidates?.dispose();
       disposeInteriorArt(set);
       key.shadow.dispose();

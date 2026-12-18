@@ -1,4 +1,12 @@
-# Kanab Quest : reprise Astra du bac et de la plante
+# Kanab Quest : reprises Astra
+
+## Nouvelle passe : scènes 3D vivantes
+
+Sylvain a demandé une reprise des scènes 3D et des animations dans tous les bâtiments. Trois spécialistes ont été lancés explicitement sur `gpt-6.3-astra`. **Lire [le bilan des scènes 3D](docs/bete-de-concours/SCENES-3D-VIVANTES-2026-12-18.md)** pour les gestes, les conditions d'activité, les vérifications et les limites.
+
+Les salles civiques, le hall de l'arène, la bibliothèque, l'atelier, l'entrepôt et l'étagère de soins réutilisent leurs composants existants. Les gestes sont intermittents et les scènes se suspendent lorsqu'elles ne sont plus visibles. Les machines et les fleurs de l'atelier suivent l'activité disponible. Le bac, sa plante, ses racines et ses habitants restent en 2D ; la maquette de taille demeure autonome.
+
+Le [dossier de réalisation](specs/scenes-3d-vivantes-2026-12-18/spec.md) fixe le périmètre et les critères. Ce lot n'ajoute aucune migration. La récupération par Léon passe par la même branche publique autorisée ; comparer les changements à sa copie actuelle et préserver ses travaux plus récents.
 
 ## Nouvelle passe : feuillage, taille, palissage et lumière
 

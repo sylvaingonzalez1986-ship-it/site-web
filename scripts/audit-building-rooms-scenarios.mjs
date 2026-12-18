@@ -145,8 +145,12 @@ export async function assertBankService(page, section) {
   await page.waitForSelector(`#bank-panel-${section}[role="region"]`, {visible: true});
   assert.deepEqual(await page.$$eval('[id^="bank-panel-"]', nodes => nodes.map(node => node.id)), [`bank-panel-${section}`]);
   assert.equal(await page.$('[id^="bank-desk-"], [aria-label="Guichets de la banque"], img[src*="bureau-bank-"]'), null);
-  const shortcuts = `${activityPanel} a[href*="view=treasury"], button[aria-label="Ouvrir le menu du quartier"], button[data-village-toolbar-return]`;
-  assert.deepEqual(await page.$$eval(shortcuts, nodes => nodes.filter(node => node.checkVisibility()).map(node => node.textContent)), []);
+  // The shared toolbar stays visible above the service. Only the local header
+  // offers a bank return, with no cross-service shortcut in the activity panel.
+  assert.equal(await page.$(`${activityPanel} a[href*="view=treasury"]`), null);
+  const toolbar = '[data-village-stable-hud] nav[aria-label="Commandes du quartier"]';
+  await page.waitForSelector(`${toolbar} button[aria-label="Ouvrir le menu du quartier"]`, {visible: true});
+  await page.waitForSelector(`${toolbar} button[data-village-toolbar-return][aria-label="Quartier : revenir au village 3D"]`, {visible: true});
   const headerControls = await page.$$eval(`${activityPanel} > header :is(a,button)`, nodes => nodes.filter(node => node.checkVisibility()).map(node => ({
     label: node.textContent.trim(), name: node.getAttribute('aria-label') || node.textContent.trim(), href: node.getAttribute('href'),
   })));
@@ -198,23 +202,32 @@ export async function auditBuildingRooms({page, visit, click, assertNoOverflow, 
     }
     await page.keyboard.press('Enter');
   };
-  const openVillageBuilding = async (id, query) => {
+  const openVillageBuilding = async (id, query, label = 'Entrer dans le bâtiment', subtitle = null) => {
     const closeBubble = `${activityBubble} button`;
     if (await page.$(closeBubble)) await keyActivate(closeBubble);
     await keyActivate(`[data-village-building="${id}"]`);
     const entry = await page.waitForSelector(`${activityBubble}[data-building="${id}"] nav a`, {visible: true});
     assert.deepEqual(await entry.evaluate(node => ({
-      label: node.textContent.trim(),
+      label: node.querySelector("span").firstChild.textContent.trim(),
       href: node.getAttribute('href'),
-      subtitle: Boolean(node.querySelector('small')),
-    })), {label: 'Entrer dans le bâtiment', href: `${path}?${query}`, subtitle: false}, `${id}: the first link opens the building`);
+      subtitle: node.querySelector('small')?.textContent ?? null,
+    })), {label, href: `${path}?${query}`, subtitle}, `${id}: the first link opens the building`);
     if (id === 'bank' || id === 'office') {
       const activities = roomActivities[id];
       const shortcuts = id === 'bank' ? Object.values(activities) : [activities.team, activities.accounts];
       assert.deepEqual(await page.$$eval(`${activityBubble} nav a`, nodes => nodes.map(node => node.search.slice(1))), [query, ...shortcuts]);
     }
   };
-  const enterFromVillage = async id => {
+  const enterRoom = async id => {
+    // The former jury plot opens the encyclopedia directly. The jury room
+    // remains accessible from the Jury & duels activity header.
+    if (id === 'arena') {
+      await visit('starter', 'view=arena');
+      await assertQuery('view=arena');
+      await keyActivate(`${activityPanel} [data-kq-section-header] ${link(roomQuery(id))}`);
+      await assertQuery(roomQuery(id));
+      return;
+    }
     await openVillageBuilding(id, roomQuery(id));
     await keyActivate(`${activityBubble} ${link(roomQuery(id))}`);
     await assertQuery(roomQuery(id));
@@ -331,6 +344,8 @@ export async function auditBuildingRooms({page, visit, click, assertNoOverflow, 
   const visitFurnitureByKeyboard = async (id, room, activities) => {
     for (const [object, query] of Object.entries(activities)) {
       const destination = fromRoom(id, query);
+      // Returning mounts a new compact room with its secondary actions folded.
+      await expandRoomActions(page, id);
       await keyActivate(`${room} ${link(destination)}[data-building-object="${object}"]`, true);
       await assertActivity(id, destination);
       if (page.viewport().width === 1440 && object === 'accounts') {
@@ -352,15 +367,72 @@ export async function auditBuildingRooms({page, visit, click, assertNoOverflow, 
     return Object.keys(activities);
   };
 
+  // A focused pass for scene changes. The default audit still covers every service.
+  if (process.env.BUILDING_ROOMS_PHASE === 'mobile-scenes') {
+    await page.setViewport({width: 320, height: 568, isMobile: true, hasTouch: true, deviceScaleFactor: 1});
+    await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'no-preference'}]);
+    const probe = await page.evaluateOnNewDocument(() => {
+      const proto = WebGL2RenderingContext.prototype;
+      const draw = proto.drawElements;
+      proto.drawElements = function (...args) {
+        this.canvas.roomDraws = (this.canvas.roomDraws || 0) + 1;
+        return draw.apply(this, args);
+      };
+    });
+    try {
+      await visit('starter', roomQuery('bank') + '&villageDay=1&villageMinute=720');
+      for (const [id, activities] of rooms) {
+        console.log(`Checking ${id} on mobile`);
+        if (id !== 'bank') await enterRoom(id);
+        const room = await checkRoom(id, activities);
+        const canvas = await page.waitForSelector(`${room} ${liveCanvas}:not([data-residents="absent"])`, {visible: true});
+        const toggle = `${room} button[aria-pressed]`;
+        await page.tap(toggle);
+        await page.waitForSelector(`${toggle}[aria-pressed="true"]`);
+        await canvas.evaluate(node => node.scrollIntoView({block: 'center', behavior: 'instant'}));
+        const count = () => canvas.evaluate(node => node.roomDraws);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        const paused = await count();
+        assert(paused > 0);
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        assert.equal(await count(), paused, `${id}: paused canvas keeps its last frame`);
+        await page.tap(toggle);
+        await page.waitForSelector(`${toggle}[aria-pressed="false"]`);
+        await canvas.evaluate(node => node.scrollIntoView({block: 'center', behavior: 'instant'}));
+        await new Promise(resolve => setTimeout(resolve, 450));
+        const resumed = await count();
+        await page.waitForFunction((node, before) => node.roomDraws > before, {timeout: 11000}, canvas, resumed);
+        const [object, query] = Object.entries(activities)[0];
+        await page.tap(`${room} [data-building-object="${object}"]`);
+        await assertQuery(fromRoom(id, query));
+        await checkBackToRoom(id, 'touch');
+        await expandRoomActions(page, id);
+        await exitRoom(id);
+        results.push({scenario: 'mobile-room-playback', room: id, width: 320, paused, resumed, service: object, touchReturn: true});
+      }
+    } finally {
+      await page.removeScriptToEvaluateOnNewDocument(probe.identifier);
+    }
+    return;
+  }
+
   await page.setViewport({width: 1440, height: 1000, deviceScaleFactor: 1});
   await visit('starter');
   await page.waitForSelector('canvas[data-village-ready="true"]');
   if (!bankOfficeOnly) {
-    await openVillageBuilding('warehouse', 'view=workshop');
-    await openVillageBuilding('collection', 'view=school');
+    await keyActivate('[data-village-building="arena"][aria-label="Encyclopédie"]');
+    await assertQuery('view=school&section=learn&from=hub');
+    // --building-rooms stubs KqSchool. The real library is exercised by --competition-route.
+    const section = await page.waitForSelector('[data-destination="KqSchool"] [data-school-section]', {visible: true});
+    assert.equal(await section.evaluate(node => node.textContent), 'learn');
+    await keyActivate(`${activityPanel} button[data-placard-back="hub"]`);
+    await page.waitForSelector(activityPanel, {hidden: true});
+    await openVillageBuilding('warehouse', 'view=workshop', 'Aménager mon entrepôt');
+    await openVillageBuilding('collection', 'view=competition', 'Entrer dans l’Arène', 'Joue les six étapes avec ton buddy, tes cartes et les dés.');
   }
   for (const [id, activities] of rooms) {
-    await enterFromVillage(id);
+    console.log(`Checking ${id} on desktop`);
+    await enterRoom(id);
     const room = await checkRoom(id, activities);
     const canvas = await page.waitForSelector(`${room} ${liveCanvas}`, {visible: true});
     await canvas.screenshot({path: resolve(screenshotDir, `${id}.png`)});
@@ -398,7 +470,7 @@ export async function auditBuildingRooms({page, visit, click, assertNoOverflow, 
     }
     const furnitureClicked = await visitFurniture(id, room, activities);
     const keyboardFurniture = await visitFurnitureByKeyboard(id, room, activities);
-    results.push({scenario: 'isometric-building-room', room: id, width: 1440, village: true, activities, history: true, activityEntry: true, contextRestored: id === 'bank', furnitureClicked, keyboardFurniture, visibleFocus: true});
+    results.push({scenario: 'isometric-building-room', room: id, width: 1440, village: id !== 'arena', activities, history: true, activityEntry: true, contextRestored: id === 'bank', furnitureClicked, keyboardFurniture, visibleFocus: true});
     await exitRoom(id);
   }
 
@@ -406,7 +478,7 @@ export async function auditBuildingRooms({page, visit, click, assertNoOverflow, 
     await page.setViewport({width, height, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
     await visit('starter', roomQuery('bank'));
     for (const [id, activities] of rooms) {
-      if (id !== 'bank') await enterFromVillage(id);
+      if (id !== 'bank') await enterRoom(id);
       const room = await checkRoom(id, activities);
       await page.waitForSelector(`${room} ${liveCanvas}`, {visible: true});
       if (id === 'bank' || id === 'office') {
@@ -441,7 +513,7 @@ export async function auditBuildingRooms({page, visit, click, assertNoOverflow, 
     await visit('starter');
     await page.waitForSelector('[data-village-unavailable]', {visible: true});
     for (const [id, activities] of rooms) {
-      await enterFromVillage(id);
+      await enterRoom(id);
       let room = await checkRoom(id, activities);
       if (id === 'bank') {
         await page.reload({waitUntil: 'networkidle0'});

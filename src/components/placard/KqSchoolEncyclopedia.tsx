@@ -3,7 +3,7 @@ import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import dynamic from 'next/dynamic';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
-import { ArrowLeft, ArrowRight, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pause, Play, Search, X } from "lucide-react";
 import { CANNABIS_REFERENCE_TOPICS, loadCannabisReferenceCatalog, normalizeCannabisSearch as normalize } from "@/lib/kanab-quest-cannabis-reference";
 import type { CannabisReferenceArticle, CannabisReferenceCatalog, CannabisReferenceTerm, CannabisTopicId } from "@/lib/kanab-quest-cannabis-reference-types";
 import styles from "./KqSchoolEncyclopedia.module.css";
@@ -53,6 +53,7 @@ function remember(state: LibraryState) { try { sessionStorage.setItem(STORAGE_KE
 
 export function KqSchoolEncyclopedia({ onOpen, initialShelfId, libraryOnly = false }: KqSchoolEncyclopediaProps) {
   const [state, setState] = useState<LibraryState>(() => restore(initialShelfId));
+  const [readingPaused, setReadingPaused] = useState(false);
   const [catalog, setCatalog] = useState<CannabisReferenceCatalog>();
   const [terpeneCard, setTerpeneCard] = useState<{ id: string; ids: readonly string[] }>();
   const [error, setError] = useState(false), [retry, setRetry] = useState(0);
@@ -167,7 +168,14 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId, libraryOnly = fal
     <div ref={content} className={styles.content} data-reference-content>
         {view === "home" ? <>
           <div className={styles.readingRoom}>
-            <KqQuizzShowScene mode="library"/>
+            <div className={styles.readingScene}>
+              <KqQuizzShowScene mode="library" motion={!readingPaused}/>
+              <button type="button" className={styles.readingPause}
+                aria-label={readingPaused ? "Reprendre l’animation de la bibliothèque" : "Mettre en pause l’animation de la bibliothèque"}
+                onClick={() => setReadingPaused(paused => !paused)}>
+                {readingPaused ? <Play size={20} aria-hidden/> : <Pause size={20} aria-hidden/>}
+              </button>
+            </div>
             <nav className={styles.directory} aria-label="Rayons de la bibliothèque">
               <h3>Choisir un rayon</h3>
               <ul>{CANNABIS_REFERENCE_TOPICS.map(item => <li key={item.id}>

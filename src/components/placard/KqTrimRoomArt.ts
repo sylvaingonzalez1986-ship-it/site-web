@@ -124,7 +124,7 @@ function addBench(art: Assembly) {
   art.box([x, .311, z], [.566, .034, .439], tealLight);
   art.box([x, .155, z + .209], [.234, .050, .018], ink);
   for (const offset of [-.164, 0, .164]) art.box([x + offset, .087, z + .211], [.018, .062, .020], tealLight);
-  flowers(art, x, .329, z, 1.4);
+
 }
 
 export function addTrimRoom(parent: THREE.Object3D, material: THREE.Material) {
@@ -141,8 +141,21 @@ export function createTrimTray(parent: THREE.Object3D, material: THREE.Material)
   art.box([0, .059, 0], [.350, .021, .211], "#dfbe8a");
   for (const x of [-.203, .203]) art.box([x, .068, 0], [.030, .059, .267], "#f3dcb1");
   for (const z of [-.129, .129]) art.box([0, .068, z], [.400, .059, .029], "#f3dcb1");
-  flowers(art, 0, .078, 0, 1.14);
-  return art.finish("bac", parent, material);
+  const tray = art.finish("bac", parent, material);
+  const batch = new Assembly();
+  flowers(batch, 0, .078, 0, 1.14);
+  const flowersInTray = batch.finish("fleurs", tray, material);
+  return { tray, flowersInTray };
+}
+
+export function createTrimSprig(parent: THREE.Object3D, material: THREE.Material) {
+  const sprig = new Assembly();
+  sprig.rod([-.14, .019, -.063], [.115, .022, .035], .012, leaves[3]);
+  for (const side of [-1, 1]) {
+    sprig.ball([-.052, .024, side * .054], .032, leaves[side + 1], [.9, .51, 1.62]);
+  }
+  flowers(sprig, .066, .025, .02, .78);
+  return sprig.finish("brin", parent, material);
 }
 
 export function createTrimScissors(parent: THREE.Object3D, material: THREE.Material) {
@@ -207,6 +220,8 @@ export function createTrimMachine(parent: THREE.Object3D, material: THREE.Materi
   for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
     art.add(new THREE.BoxGeometry(.081, .026, .198).rotateY(angle), steel, [Math.sin(angle) * .148, .328, Math.cos(angle) * .148]);
   }
+  // A single brass index on one paddle reveals the drum’s direction.
+  art.box([0, .344, .203], [.075, .009, .049], gold);
   cylinder(art, [0, .345, 0], .073, .084, .054, gold);
   art.finish("rotor", rotor, material);
   object.add(rotor);

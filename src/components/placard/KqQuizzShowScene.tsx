@@ -11,7 +11,7 @@ const emptySeats: readonly (KqTournamentPlayer | null)[] = [];
 const descriptions: Record<QuizzShowMode, string> = {
   hall: "La salle de QuizzShow en vue isométrique, avec quatre pupitres à buzzer, une grande bibliothèque et le tableau du classement.",
   tournament: "Le plateau du tournoi et ses quatre pupitres numérotés. Les participants sont indiqués dans la liste des places.",
-  library: "La grande bibliothèque de QuizzShow en vue isométrique.",
+  library: "La bibliothèque en vue isométrique, avec son globe et son livre de botanique ouvert.",
   ranking: "Le tableau du classement dans la salle de QuizzShow.",
 };
 

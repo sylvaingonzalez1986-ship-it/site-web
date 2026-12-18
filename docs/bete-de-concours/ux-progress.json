@@ -1,4 +1,15 @@
 {
+  "scenes3dVivantes20261218": {
+    "date": "2026-12-18",
+    "livraison": "Scènes 3D vivantes : gestes distincts dans les six salles civiques, ambiance séchoir et stockage, fanions du hall, lecteur à la loupe, manucure rythmée, extracteurs liés aux zones actives et reflet de réserve.",
+    "modele": "Trois spécialistes explicitement sélectionnés sur gpt-6.3-astra ; provenance des travaux précédents distinguée dans le bilan.",
+    "regles": "Bac, plante, racines et faune conservés en 2D ; maquette de taille autonome ; aucun changement de serveur, de sauvegardes, de tâches ou de règles économiques.",
+    "verification": "79 tests distincts sur six fichiers, TypeScript complet et lint ciblé réussis. 18 scénarios du vrai shell réussis : pause/reprise et accès/retour tactile des six salles à 320 px, nuit–jour–nuit stable à 1440 px et repli clavier sans WebGL à 320 px. Fixtures des ateliers, du hall et de la bibliothèque vérifiées. Safari physique non testé.",
+    "mesures": "Coût stable dans les six salles civiques et la culture. Bibliothèque : 3 à 25 appels et 17246 à 51090 triangles par image ; Chromium logiciel partagé, aucune promesse de FPS mobile.",
+    "reproduction": "docs/bete-de-concours/SCENES-3D-VIVANTES-2026-12-18.md ; specs/scenes-3d-vivantes-2026-12-18/.",
+    "publication": "Branche publique autorisée astra/ecosysteme-bac-2026-12-18 ; aucun déploiement ni fusion dans master.",
+    "suite": "Essai Safari sur iPhone physique, particulièrement bibliothèque et reprise après veille ; les deux salles après récolte n’exposent pas l’état détaillé des lots."
+  },
   "planteLumiere20261218": {
     "date": "2026-12-18",
     "livraison": "Maquette2D: 19 feuilles initiales distinctes, taille et palissage précis, annulation et reprise; lumière orientée, captation foliaire et budget partagé, progression propre aux rameaux, phase de floraison explicite. Bac existant: carence active maintenue pendant un blocage et fin des faux succès au plafond de l’essai.",

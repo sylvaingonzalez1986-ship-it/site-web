@@ -629,6 +629,7 @@ function createCompetitionArenaArt() {
     a.torus(.126,.017,x,1.78,z+.293,"gold");
     for(const d of [-.04,.04]) a.sphere(.02,x+d,1.78+d,z+.31,"cream");
   }
+  const bunting = a.pivot("gallery-bunting", ZERO);
   // Maritime bunting above the upper gallery. Far enough back to leave the board legible.
   for(const [x1,z1,x2,z2] of [[-2.55,-1.89,.2,-2.61],[.2,-2.61,2.65,-1.72]]) {
     const point=(t:number):V3=>[x1+(x2-x1)*t,2.13-.25*Math.sin(t*Math.PI),z1+(z2-z1)*t];
@@ -644,7 +645,7 @@ function createCompetitionArenaArt() {
       ],3));
       geometry.setAttribute("uv",new THREE.Float32BufferAttribute([0,1,1,1,.5,0,0,1,.5,0,1,1],2));
       geometry.computeVertexNormals();
-      a.add(geometry,i%2?"sandKnit":"cream",ZERO);
+      bunting.add(geometry,i%2?"sandKnit":"cream",ZERO);
     }
   }
   for(const t of [9,20,78,95,113,139,160,197,225,279,315,344]){
@@ -763,7 +764,13 @@ export function createInteriorObjectArt(object: InteriorObject, room?: InteriorR
       }
       a.box(w * 0.87, 1.18, Math.min(d * 0.3, 0.09), 0, 1.3, 0, "wood");
       a.box(w * 0.77, 1.05, 0.016, 0, 1.3, Math.min(d * 0.15, 0.045) + 0.015, "darkTeal");
-      for (let n = 0; n < 3; n++) paper(a, (n - 1) * w * 0.24, 1.3 + (n % 2) * 0.1, Math.min(d * 0.15, 0.045) + 0.032, w * 0.19, 0.55);
+      for (let n = 0; n < 3; n++) {
+        const x = (n - 1) * w * .24, y = 1.3 + (n % 2) * .1, z = Math.min(d * .15, .045) + .032;
+        if ((room === "drying" && n === 0) || (room === "storage" && n === 2)) {
+          const pin = .55 * .43;
+          paper(a.pivot("control-sheet", [x, y + pin, z]), 0, -pin, 0, w * .19, .55);
+        } else paper(a, x, y, z, w * .19, .55);
+      }
       break;
     case "cards":
       table(a, w, d, 0.88);
@@ -949,6 +956,25 @@ function makeCutaway(room: InteriorRoom, palette: NonNullable<(typeof cutawayPal
   else if (room.id === "market" || room.id === "shop") furnishMarket(a, room.id);
   else if (room.id === "arena" || room.id === "missions") furnishCivic(a, room.id);
   addPostHarvestRoomDetail(a, room, h);
+  if (room.id === "drying" || room.id === "storage") {
+    // Suspended trade sign inside the existing wall trim. Never part of the equipment.
+    const z = d * .18;
+    a.rod([left + .04, 1.94, z], [left + .26, 1.94, z], .06, "brass");
+    const sign = a.pivot("service-sign", [left + .19, 1.94, z]);
+    for (const side of [-1, 1]) sign.rod([0, 0, 0], [0, -.38, side * .47], .036, "ink");
+    sign.bevelBox(.078, .75, 1.47, .032, 0, -.72, 0, "honey");
+    sign.box(.026, .62, 1.34, .05, -.72, 0, room.id === "drying" ? "darkTeal" : "blue");
+    if (room.id === "drying") {
+      for (const y of [-.87, -.72, -.57]) {
+        sign.box(.019, .044, .78, .074, y, 0, "sandKnit");
+        sign.rod([.074, y, -.39], [.074, y + .09, -.49], .043, "sandKnit");
+      }
+    } else {
+      for (const y of [-.92, -.52]) sign.box(.019, .045, .72, .074, y, 0, "sandKnit");
+      for (const offset of [-.335, .335]) sign.box(.019, .44, .045, .074, -.72, offset, "sandKnit");
+      sign.rod([.074, -.92, -.335], [.074, -.52, .335], .049, "sandKnit");
+    }
+  }
   const group = a.finish(`interior-cutaway-${room.id}`);
   group.userData.generated = true;
   return group;

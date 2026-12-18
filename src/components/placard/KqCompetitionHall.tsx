@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { KqEmblem } from "./KqEmblem";
 import { KqPrintedArt } from "./KqPrintedArt";
 import type { createBuildingIsometricRenderer } from "./world/building-isometric-renderer";
@@ -24,6 +24,12 @@ export function KqCompetitionHall({ onChoose }: { onChoose: (station: Station) =
   const canvas = useRef<HTMLCanvasElement>(null);
   const target = useRef<HTMLDivElement>(null);
   const runtime = useRef<ReturnType<typeof createBuildingIsometricRenderer> | null>(null);
+  const [paused, setPaused] = useState(false);
+  const playback = useRef(true);
+  useEffect(() => {
+    playback.current = !paused;
+    runtime.current?.setMotion(!paused);
+  }, [paused]);
   const choose = useRef(onChoose);
   useEffect(() => { choose.current = onChoose; }, [onChoose]);
   useEffect(() => {
@@ -39,8 +45,7 @@ export function KqCompetitionHall({ onChoose }: { onChoose: (station: Station) =
         hover: id => { surface.dataset.hallHover = id ?? ""; },
         choose: id => { if (id === "competition-table" || id === "competition-board") choose.current(id); },
       });
-      // Like the other interiors, rerender on demand. No idle animation is needed here.
-      runtime.current.setMotion(false);
+      runtime.current.setMotion(playback.current);
     }).catch(() => { if (active) unavailable(); });
     return () => { active = false; runtime.current?.dispose(); runtime.current = null; };
   }, []);
@@ -61,5 +66,6 @@ export function KqCompetitionHall({ onChoose }: { onChoose: (station: Station) =
         <span><strong>{station.label}</strong><small>{station.detail}</small></span>
       </button>)}
     </div>
+    <button type="button" className={styles.hallMotion} aria-pressed={paused} onClick={() => setPaused(value => !value)}>Pause des animations</button>
   </div>;
 }

@@ -23,6 +23,7 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
   let pos: GrowPoint = { x: 0, z: 0 }, yaw = 0, distance = 0, targetYaw = 0, speed = 0;
   let route: GrowPoint[] = [], waypoint = 0, acting: Gesture | null = null, elapsed = 0;
   let workReceipt: KqGrowRoomEvent | null = null, deposited: KqGrowRoomEvent | null = null;
+  let lastIdlePose: number | null = null;
   let state: ActorState = "idle", time: number | null = null, walk = 0, poseTime = 0;
   let name = "", blockedUnderFurniture = false, deviceCode: string | undefined;
   let inspectionTimer: ReturnType<typeof setTimeout> | undefined;
@@ -33,6 +34,8 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
   }
 
   function update(next: ActorInput) {
+    if (next.reducedMotion && next.motion) next = { ...next, motion: false };
+    if (!next.motion || !next.visible) lastIdlePose = null;
     const prev = input;
     const look = JSON.stringify(next.profile ?? null);
     if (!worker) {
@@ -66,7 +69,8 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
     const endedCare = !!prev?.event?.carePhase && !e?.carePhase;
     const targetChanged = prev?.targetId !== next.targetId;
     if (rebuilt || targetChanged || newEvent || !next.visible || !next.motion || !next.inspectAtRest) cancelInspectionTimer();
-    if (rebuilt || targetChanged || newEvent || endedCare) {
+    const redirected = rebuilt || targetChanged || newEvent || endedCare;
+    if (redirected) {
       if (targetChanged || newEvent) {
         workReceipt = newEvent ? e : null;
         deposited = null;
@@ -122,7 +126,10 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
     worker.object.visible = !blockedUnderFurniture;
     worker.object.position.set(pos.x, 0, pos.z);
     worker.object.rotation.y = yaw;
-    if (!next.motion) {
+    // A manual pause freezes the actual limbs, tool and gait. Appearance
+    // changes already reapply that pose to the new body in updateAppearance.
+    // Redirection invalidates the old gesture, reduced motion uses a still.
+    if (!next.motion && (redirected || next.reducedMotion || prev?.reducedMotion)) {
       speed = 0;
       walk = 0;
       const gesture = staticDestination && e?.carePhase !== "travel" ? e?.gesture ?? (next.inspectAtRest ? "inspect" : null) : null;
@@ -199,6 +206,12 @@ export function createGrowRoomActor(world: THREE.Group, requestFrame: () => void
     const { more, activity, phase } = progress;
     worker.object.position.set(pos.x, 0, pos.z);
     worker.object.rotation.y = yaw;
+    // Idle redraws advance only breathing and gaze. Never advance a route or an
+    // action by time spent asleep between the room’s occasional redraws.
+    if (!more && !activity && lastIdlePose !== null) {
+      poseTime += THREE.MathUtils.clamp((now - lastIdlePose) / 1000, 0, .18);
+    }
+    lastIdlePose = more || activity ? null : now;
     worker.pose(distance, walk, activity, phase, input.stage, deviceCode, poseTime);
     if (!more) {
       time = null;

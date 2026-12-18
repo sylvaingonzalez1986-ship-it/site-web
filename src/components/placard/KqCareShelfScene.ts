@@ -210,9 +210,41 @@ export function mountCareShelfScene(canvas: HTMLCanvasElement, track: HTMLDivEle
     stage.add(slot);
     return { id: product.id, slot, model };
   });
-  let frame = 0;
+  // A soft, divided window reflection on the plank. It works underneath both
+  // the HTML illustrations and WebGL packaging, without moving their anchors.
+  const windowLight = texture(128, 16, context => {
+    const band = context.createLinearGradient(0, 0, 128, 0);
+    for (const [at, alpha] of [[0, 0], [.28, .9], [.33, .18], [.38, .95], [.71, .72], [1, 0]]) {
+      band.addColorStop(at, `rgba(255,244,183,${alpha})`);
+    }
+    context.fillStyle = band;
+    context.fillRect(0, 0, 128, 16);
+  });
+  const reflection = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.84),
+    new THREE.MeshBasicMaterial({ map: windowLight, transparent: true, depthWrite: false, toneMapped: false }));
+  reflection.rotation.x = -Math.PI / 2;
+  reflection.position.y = -.934;
+  reflection.renderOrder = -1;
+  stage.add(reflection);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let frame = 0, timer = 0, started = 0, targetX = 0;
+  let lost = false, disposed = false, inView = true;
+  let selected: string | undefined;
+  const visible = () => !disposed && !lost && inView && !document.hidden;
+  function illuminate(now: number) {
+    timer = 0;
+    if (!visible()) return;
+    if (!started) started = now;
+    const t = reduced.matches ? 1 : Math.min(1, (now - started) / 2800);
+    reflection.position.x = targetX + (.5 - .5 * Math.cos(Math.PI * t) - 1) * reflection.scale.x * .64;
+    reflection.material.opacity = (selected ? .24 : .10) + .22 * Math.sin(Math.PI * t);
+    renderer.render(stage, camera);
+    canvas.dataset.ready = "true";
+    if (t < 1) timer = window.setTimeout(() => illuminate(performance.now()), 90);
+  }
   function paint() {
     frame = 0;
+    if (!visible()) return;
     const { width, height, left } = canvas.getBoundingClientRect();
     if (!width || !height) return;
     if (canvas.width !== Math.floor(width * renderer.getPixelRatio()) || canvas.height !== Math.floor(height * renderer.getPixelRatio())) {
@@ -228,6 +260,12 @@ export function mountCareShelfScene(canvas: HTMLCanvasElement, track: HTMLDivEle
     plankMap.repeat.x = Math.max(1, width / 212);
     const trackBounds = track.getBoundingClientRect();
     const buttons = new Map(Array.from(track.querySelectorAll<HTMLButtonElement>("[data-care-product]"), node => [node.dataset.careProduct, node]));
+    const active = Array.from(buttons.values()).find(button => button.getAttribute("aria-pressed") === "true");
+    if (selected !== active?.dataset.careProduct) started = 0;
+    selected = active?.dataset.careProduct;
+    const focus = active?.getBoundingClientRect();
+    targetX = focus ? (focus.left + focus.width / 2 - left - width / 2) * units : width * units * .17;
+    reflection.scale.x = focus ? focus.width * units : Math.min(4, width * units * .69);
     models.forEach(({ id, slot, model }) => {
       const button = buttons.get(id);
       if (!button) {
@@ -241,10 +279,24 @@ export function mountCareShelfScene(canvas: HTMLCanvasElement, track: HTMLDivEle
       model.visible = !button.hasAttribute("data-care-in-hand");
       model.rotation.y = button.getAttribute("aria-pressed") === "true" ? .10 : -.21;
     });
-    renderer.render(stage, camera);
-    canvas.dataset.ready = "true";
+    clearTimeout(timer);
+    illuminate(performance.now());
   }
-  const requestPaint = () => { if (!frame) frame = requestAnimationFrame(paint); };
+  const requestPaint = () => { if (!frame && visible()) frame = requestAnimationFrame(paint); };
+  function refresh() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    frame = 0;
+    started = 0;
+    requestPaint();
+  }
+  const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    refresh();
+  });
+  observer?.observe(canvas);
+  document.addEventListener("visibilitychange", refresh);
+  reduced.addEventListener("change", refresh);
   const size = new ResizeObserver(requestPaint);
   size.observe(canvas);
   const buttons = new MutationObserver(requestPaint);
@@ -252,10 +304,13 @@ export function mountCareShelfScene(canvas: HTMLCanvasElement, track: HTMLDivEle
   track.addEventListener("scroll", requestPaint, { passive: true });
   const contextLost = (event: Event) => {
     event.preventDefault();
+    lost = true;
+    refresh();
     delete canvas.dataset.ready;
   };
+  const contextRestored = () => { lost = false; refresh(); };
   canvas.addEventListener("webglcontextlost", contextLost);
-  canvas.addEventListener("webglcontextrestored", requestPaint);
+  canvas.addEventListener("webglcontextrestored", contextRestored);
   requestPaint();
   function drawProduct(id: string, preview: HTMLCanvasElement) {
     const model = models.find(entry => entry.id === id)?.model;
@@ -276,11 +331,16 @@ export function mountCareShelfScene(canvas: HTMLCanvasElement, track: HTMLDivEle
     renderer.render(stage, camera);
   }
   function cleanup() {
+    disposed = true;
+    clearTimeout(timer);
+    observer?.disconnect();
+    document.removeEventListener("visibilitychange", refresh);
+    reduced.removeEventListener("change", refresh);
     size.disconnect();
     buttons.disconnect();
     track.removeEventListener("scroll", requestPaint);
     canvas.removeEventListener("webglcontextlost", contextLost);
-    canvas.removeEventListener("webglcontextrestored", requestPaint);
+    canvas.removeEventListener("webglcontextrestored", contextRestored);
     cancelAnimationFrame(frame);
     delete canvas.dataset.ready;
     dispose(stage);

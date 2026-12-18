@@ -410,9 +410,9 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
     return () => { active = false; intersection?.disconnect(); picture.removeEventListener("webglcontextlost", lost); picture.removeEventListener("webglcontextrestored", restored); runtime.current?.dispose(); runtime.current = null; };
   }, [generation]);
   useEffect(() => {
-    const input = { layout, zones, selected, actorTargetId, inspectAtRest, profile, event, motion, visible, reducedMotion, camera, ...size };
+    const input = { layout, zones, selected, actorTargetId, inspectAtRest, profile, event, operatingCultures, motion: animateActivity, visible, reducedMotion, camera, ...size };
     current.current = input; runtime.current?.update(input);
-  }, [layout, zones, selected, actorTargetId, inspectAtRest, profile, event, motion, visible, reducedMotion, camera, size]);
+  }, [layout, zones, selected, actorTargetId, inspectAtRest, profile, event, operatingCultures, animateActivity, visible, reducedMotion, camera, size]);
   function cameraGesture(from: Point, to: Point, factor: number) {
     setCamera(old => {
       const zoom = Math.max(1, Math.min(6, old.zoom * factor));

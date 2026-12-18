@@ -28,7 +28,11 @@ export function KqTrimWorld({ actors, mode, motion, viewportRef }: {
     let cancelled = false;
     import("./KqTrimRoomRenderer").then(({ createKqTrimRoomRenderer }) => {
       if (cancelled) return;
-      const room = createKqTrimRoomRenderer(canvas, () => setState("fallback"));
+      const room = createKqTrimRoomRenderer(canvas, () => setState("fallback"), () => {
+        if (cancelled) return;
+        room.update(current.current.actors, current.current.motion);
+        setState("ready");
+      });
       renderer.current = room;
       room.update(current.current.actors, current.current.motion);
       setState("ready");

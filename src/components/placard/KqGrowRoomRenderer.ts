@@ -14,6 +14,7 @@ export type WorldInput = {
   inspectAtRest: boolean;
   event?: KqGrowRoomEvent | null;
   profile?: ChanvrierAvatarProfile | null;
+  operatingCultures?: ReadonlySet<string>;
   motion: boolean;
   reducedMotion: boolean;
   visible: boolean;
@@ -28,7 +29,7 @@ type Station = {
   key: string;
   box: THREE.Box3;
   ghost: boolean;
-  rotor?: { mesh: THREE.InstancedMesh; rests: THREE.Matrix4[] };
+  rotor?: { mesh: THREE.InstancedMesh; offset: number; rests: THREE.Matrix4[] };
   serviceFaces: THREE.Object3D[] | null;
   lastProbe?: {
     x: number;
@@ -62,6 +63,7 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
   const res = createRoomResources(), stations = new Map<string, Station>(), ghosts = new Map<THREE.Material, THREE.Material>();
   let building: THREE.Group | null = null, lastFloor = "", lastSignature = "", frame = 0, disposed = false, latest: WorldInput | null = null;
   let prevWidth = 0, prevHeight = 0;
+  let resumeVent = false;
   let ventTimer = 0, ventPhase = 0, lastVentDraw = -Infinity;
   const turn = new THREE.Matrix4(), bladeMatrix = new THREE.Matrix4();
   const actorWorld = new THREE.Group();
@@ -80,7 +82,16 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
     edge.renderOrder = 5;
     marker.add(edge);
   }
-  function requestFrame() { if (!frame && !disposed && latest?.visible)
+  let contextLost = false;
+  function suspend() {
+    contextLost = true;
+    clearTimeout(ventTimer);
+    ventTimer = 0;
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
+  canvas.addEventListener("webglcontextlost", suspend);
+  function requestFrame() { if (!frame && !disposed && !contextLost && latest?.visible)
     frame = requestAnimationFrame(render); }
   const translucent = (m: THREE.Material) => {
     let copy = ghosts.get(m);
@@ -139,38 +150,55 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
       const hideActor = pose.visible && obstruction(s.box, pose.x, .99, pose.z) && (s !== focus || serviceCoversWorker(s, pose.x, pose.z));
       fade(s, hideActor || Boolean(focus && s !== focus && obstruction(s.box, cx, .44, cz)));
     }
-    // Ventilation cycles briefly. Between cycles the camera and the entire room sleep.
-    const rotors = latest.motion && Array.from(stations.values()).some(station => station.rotor);
+    if (resumeVent && latest.motion) {
+      // Anchor to the first actual frame after resume, even after a long tab sleep.
+      const progress = THREE.MathUtils.clamp(lastVentDraw - ventPhase, 0, 1760);
+      ventPhase = time - progress;
+      lastVentDraw = time;
+      resumeVent = false;
+    }
+    const operating = latest.operatingCultures;
+    const rotors = latest.motion && operating && Array.from(operating).some(id => stations.get(id)?.rotor);
+    const breathe = latest.motion && latest.profile && pose.visible && pose.state === "idle";
     if (rotors && time >= lastVentDraw + 90) {
-      const t = Math.max(0, (time-ventPhase)/1450);
-      if (t < 1) {
-        const phase = 2*Math.PI*(t-Math.sin(t*2*Math.PI)/(2*Math.PI));
-        turn.makeRotationY(phase);
-        for (const s of stations.values()) if (s.rotor) {
-          s.rotor.rests.forEach((rest,i) => s.rotor!.mesh.setMatrixAt(i,bladeMatrix.multiplyMatrices(rest,turn)));
-          s.rotor.mesh.instanceMatrix.needsUpdate = true;
-        }
+      for (const id of operating) {
+        const rotor = stations.get(id)?.rotor;
+        if (!rotor) continue;
+        rotor.rests.forEach((rest, i) => {
+          const delay = (rotor.offset + i * 127) % 310;
+          const t = THREE.MathUtils.clamp((time - ventPhase - delay) / 1450, 0, 1);
+          // Ease into a full revolution and land exactly back on the saved matrix.
+          turn.makeRotationY(2 * Math.PI * t - Math.sin(2 * Math.PI * t));
+          rotor.mesh.setMatrixAt(i, bladeMatrix.multiplyMatrices(rest, turn));
+        });
+        rotor.mesh.instanceMatrix.needsUpdate = true;
       }
-      lastVentDraw=time;
+      lastVentDraw = time;
     }
     renderer.render(scene, camera);
     if (moving)
       requestFrame();
-    if (rotors && !ventTimer) {
-      const resting = time-ventPhase >= 1450;
+    if ((rotors || breathe) && !ventTimer && !moving) {
+      const resting = time - ventPhase >= 1760;
       ventTimer = window.setTimeout(() => {
         ventTimer=0;
         if (resting) ventPhase=performance.now();
         requestFrame();
-      }, resting ? 4700 : 110);
+      }, resting ? 4900 : rotors ? 110 : 160);
     }
   }
   function update(input: WorldInput) {
+    if (input.reducedMotion && input.motion) input = { ...input, motion: false };
     const previous = latest;
     latest = input;
     const { layout, width, height } = input;
-    if (!width || !height)
+    if (!width || !height) {
+      clearTimeout(ventTimer);
+      ventTimer = 0;
+      cancelAnimationFrame(frame);
+      frame = 0;
       return;
+    }
     if (width !== prevWidth || height !== prevHeight) {
       renderer.setSize(width, height, false);
       prevWidth = width;
@@ -219,7 +247,7 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
         const serviceFaces = item.kind === "drying" || item.kind === "storage" ? group.children.filter(child => child instanceof THREE.Mesh &&
           child.material !== res.materials.net && child.material !== res.materials.jar && child.material !== res.materials.shadow) : null;
         const blades=group.getObjectByName("rotor-running");
-        const rotor = blades instanceof THREE.InstancedMesh ? {mesh:blades,rests:Array.from({length:blades.count},(_,i)=>{
+        const rotor = zone?.status === "growing" && blades instanceof THREE.InstancedMesh ? {mesh:blades, offset: zoneIndex * 191, rests:Array.from({length:blades.count},(_,i)=>{
           const rest=new THREE.Matrix4(); blades.getMatrixAt(i,rest); return rest;
         })} : undefined;
         stations.set(item.id, { group, key, box: new THREE.Box3().setFromObject(group), ghost: false, serviceFaces, rotor });
@@ -243,7 +271,8 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
     actor.update({ layout, targetId: input.actorTargetId, stage: activeZone?.stageIndex ?? null, inspectAtRest: input.inspectAtRest,
       event: input.event, profile: input.profile, motion: input.motion, visible: input.visible, reducedMotion: input.reducedMotion });
     if (!input.visible || !input.motion) { clearTimeout(ventTimer); ventTimer=0; }
-    else if (!previous?.visible || !previous.motion) ventPhase=performance.now();
+    else if (!previous) ventPhase = performance.now();
+    else if (!previous.visible || !previous.motion || !previous.width || !previous.height) resumeVent = true;
     if (!input.visible && frame) {
       cancelAnimationFrame(frame);
       frame = 0;
@@ -263,7 +292,7 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
     }
     return null;
   }
-  function dispose() { disposed = true; clearTimeout(ventTimer); cancelAnimationFrame(frame); actor.dispose(); if (building)
-    releaseStation(building); stations.forEach(s => releaseStation(s.group)); ghosts.forEach(m => m.dispose()); rail.dispose(); ringMaterial.dispose(); key.shadow.dispose(); res.dispose(); renderer.dispose(); renderer.forceContextLoss(); }
+  function dispose() { disposed = true; canvas.removeEventListener("webglcontextlost", suspend); clearTimeout(ventTimer); cancelAnimationFrame(frame); actor.dispose(); if (building)
+    releaseStation(building); stations.forEach(s => releaseStation(s.group)); ghosts.forEach(m => m.dispose()); rail.dispose(); ringMaterial.dispose(); key.shadow.dispose(); res.dispose(); renderer.dispose(); if (!contextLost) renderer.forceContextLoss(); }
   return { update, pick, dispose };
 }
