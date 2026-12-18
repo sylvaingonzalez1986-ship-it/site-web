@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "KQ_CONSTRAINED_BUILD=1 NODE_OPTIONS=--max-old-space-size=4096 npm run build -- --webpack",
   "git": {
     "deploymentEnabled": {
       "astra/audit-global-corrections-2026-12-18": false,
