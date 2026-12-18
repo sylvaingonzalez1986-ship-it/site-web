@@ -67,7 +67,9 @@ export function KqHarvestMoment({ state, flowers, runId, artwork, fresh, onConti
     data-harvest-moment
     data-outcome={result.outcome}
     data-guide-harvest-confirmed={reserveConfirmed || undefined}
-    data-guide-flower-id={alive ? result.rows.find(row => row.flowerId)?.flowerId ?? undefined : undefined}
+    data-guide-flower-id={alive && !campaign ? result.rows[0].flowerId ?? undefined : undefined}
+    data-loic-lot-run={!campaign ? runId : undefined}
+    data-loic-lot-zone={harvestedZone?.id}
     data-fresh={fresh && alive || undefined}
     aria-labelledby={titleId}
   >

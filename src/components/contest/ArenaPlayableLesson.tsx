@@ -9,6 +9,7 @@ import { ARENA_PLAYABLE_LESSONS, type ArenaLessonProgress, type ArenaPlayableLes
 import { resetKqPlayableOperationsLesson } from "@/lib/kanab-quest-operations-session";
 import styles from "./ArenaPlayableLesson.module.css";
 import { kqPlayableLessonPrefix } from "@/lib/kanab-quest-playable-lesson";
+import { KQ_NOTEBOOK_PRACTICED, KQ_NOTEBOOK_PRACTICE_PROOF, notebookPracticeGuideKey, notebookPracticeKey, notebookPracticeProofKey, readNotebookPracticeSteps } from "@/lib/kq-notebook-practice";
 import { getReleveLessonGuide } from "@/lib/arena-releve-lesson-guide";
 import { ArenaReleveGuide, ReleveGuideProvider } from "./ArenaReleveGuide";
 
@@ -18,11 +19,16 @@ const Operations = dynamic(() => import("../placard/KqPlayableOperationsLesson")
 const Treasury = dynamic(() => import("../placard/KqTreasuryTutorial").then(module => module.KqTreasuryTutorial), { ssr: false, loading });
 const Discovery = dynamic(() => import("./ArenaPlayableDiscovery").then(module => module.ArenaPlayableDiscovery), { ssr: false, loading });
 
-export function ArenaPlayableLesson({ lesson, onClose, onCompleted, embedded = false, coachContainer }: { lesson: ArenaPlayableLessonId; onClose: () => void; onCompleted: (id: ArenaPlayableLessonId) => void; embedded?: boolean; coachContainer?: HTMLElement | null }) {
+export function ArenaPlayableLesson({ lesson, onClose, onCompleted, embedded = false, coachContainer, notebookOwner, notebookExitLabel = "Retour au carnet" }: { lesson: ArenaPlayableLessonId; onClose: () => void; onCompleted: (id: ArenaPlayableLessonId) => void; embedded?: boolean; coachContainer?: HTMLElement | null; notebookOwner?: string; notebookExitLabel?: string }) {
   const definition = ARENA_PLAYABLE_LESSONS.find(item => item.id === lesson)!;
   const [progress, setProgress] = useState<ArenaLessonProgress>({ instruction: definition.instruction, complete: false });
   const [generation, setGeneration] = useState(0);
-  const [acknowledgedSteps, setAcknowledgedSteps] = useState<string[]>([]);
+  const practiceOwner = lesson === "notebook" ? notebookOwner : undefined;
+  const [acknowledgedSteps, setAcknowledgedSteps] = useState<string[]>(() => {
+    if (practiceOwner === undefined) return [];
+    try { return readNotebookPracticeSteps(localStorage.getItem(notebookPracticeGuideKey(practiceOwner))); }
+    catch { return []; }
+  });
   const [coachHost, setCoachHost] = useState<HTMLElement | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const embeddedElement = useRef<HTMLDivElement>(null);
@@ -30,8 +36,15 @@ export function ArenaPlayableLesson({ lesson, onClose, onCompleted, embedded = f
   useBodyScrollLock(!embedded);
   const updateProgress = useCallback((next: ArenaLessonProgress) => setProgress(current => current.instruction === next.instruction && current.complete === next.complete ? current : next), []);
   useEffect(() => {
-    if (progress.complete && !recorded.current) { recorded.current = true; onCompleted(lesson); }
-  }, [progress.complete, lesson, onCompleted]);
+    if (!progress.complete || recorded.current) return;
+    recorded.current = true;
+    if (practiceOwner !== undefined) {
+      try { localStorage.setItem(notebookPracticeProofKey(practiceOwner), KQ_NOTEBOOK_PRACTICE_PROOF); }
+      catch { /* The in-memory confirmation is still valid. */ }
+      window.dispatchEvent(new CustomEvent(KQ_NOTEBOOK_PRACTICED, { detail: { owner: practiceOwner, proof: KQ_NOTEBOOK_PRACTICE_PROOF } }));
+    }
+    onCompleted(lesson);
+  }, [progress.complete, lesson, onCompleted, practiceOwner]);
   useLayoutEffect(() => {
     const element = dialog.current;
     const previous = document.activeElement;
@@ -61,7 +74,23 @@ export function ArenaPlayableLesson({ lesson, onClose, onCompleted, embedded = f
     resize.observe(coachElement);
     return () => resize.disconnect();
   }, [coachHost]);
+  const acknowledge = useCallback((id: string) => {
+    setAcknowledgedSteps(current => current.includes(id) ? current : [...current, id]);
+    if (practiceOwner !== undefined) {
+      try {
+        const key = notebookPracticeGuideKey(practiceOwner);
+        const saved = readNotebookPracticeSteps(localStorage.getItem(key));
+        localStorage.setItem(key, JSON.stringify([...new Set([...saved, id])]));
+      } catch { /* Hints remain usable if storage is disabled. */ }
+    }
+  }, [practiceOwner]);
   const restart = () => {
+    if (practiceOwner !== undefined) {
+      try {
+        localStorage.removeItem(notebookPracticeKey(practiceOwner));
+        localStorage.removeItem(notebookPracticeGuideKey(practiceOwner));
+      } catch { /* Only fictional progress is reset. */ }
+    }
     if (lesson === "equipment" || lesson === "warehouse" || lesson === "market") {
       resetKqPlayableOperationsLesson(lesson);
     } else if (lesson === "cards" || lesson === "culture" || lesson === "jury") {
@@ -77,8 +106,8 @@ export function ArenaPlayableLesson({ lesson, onClose, onCompleted, embedded = f
   };
   const coach = <div className={embedded && coachHost === coachContainer ? undefined : styles.guideDock} data-playable-coach data-releve-floating-guide={embedded && coachHost === coachContainer ? undefined : true}>
     <ArenaReleveGuide compact paced={lesson === "notebook"} steps={getReleveLessonGuide(lesson, progress, acknowledgedSteps)} instruction={progress.instruction} complete={progress.complete}
-      onAcknowledgeStep={lesson === "notebook" ? id => setAcknowledgedSteps(current => current.includes(id) ? current : [...current, id]) : undefined}>
-      <button type="button" className={styles.guideReturn} data-releve-finish-lesson aria-label={lesson === "notebook" ? "Retour au carnet" : "Quitter cet essai"} onClick={onClose}>{progress.complete ? <Check size={17} aria-hidden="true" /> : <ArrowLeft size={17} aria-hidden="true" />}{lesson === "notebook" ? "Retour au carnet" : progress.complete ? "Essai terminé" : "Retour"}</button>
+      autoAcknowledge={lesson === "notebook"} onAcknowledgeStep={lesson === "notebook" ? acknowledge : undefined}>
+      <button type="button" className={styles.guideReturn} data-releve-finish-lesson aria-label={lesson === "notebook" ? notebookExitLabel : "Quitter cet essai"} onClick={onClose}>{progress.complete ? <Check size={17} aria-hidden="true" /> : <ArrowLeft size={17} aria-hidden="true" />}{lesson === "notebook" ? notebookExitLabel : progress.complete ? "Essai terminé" : "Retour"}</button>
       <button type="button" className={styles.guideRestart} onClick={restart} aria-label="Recommencer cet essai"><RotateCcw size={17} aria-hidden="true" /></button>
     </ArenaReleveGuide>
   </div>;
@@ -86,7 +115,7 @@ export function ArenaPlayableLesson({ lesson, onClose, onCompleted, embedded = f
       {lesson === "cards" || lesson === "culture" || lesson === "jury" ? <Culture lesson={lesson} scope="discovery-visual" onClose={onClose} onProgress={updateProgress} />
         : lesson === "equipment" || lesson === "warehouse" || lesson === "market" ? <Operations lesson={lesson} onProgress={updateProgress} />
           : lesson === "bank" || lesson === "investments" || lesson === "business" ? <Treasury lesson={lesson} onProgress={updateProgress} />
-            : <Discovery lesson={lesson} onClose={onClose} onProgress={updateProgress} />}
+            : <Discovery lesson={lesson} onClose={onClose} onProgress={updateProgress} practiceOwner={practiceOwner} />}
     </div>
     {coachHost ? createPortal(coach, coachHost) : null}</>;
   return <ReleveGuideProvider>{embedded ? <div ref={embeddedElement} data-playable-lesson={lesson} aria-label={`Didacticiel : ${definition.title}`}>{content}</div> : <dialog ref={dialog} className={styles.dialog} data-playable-lesson={lesson} aria-label={`Didacticiel : ${definition.title}`}

@@ -119,14 +119,14 @@ export function KqPlantCare({runId,zoneId,disabled,onSaved,tone}:{tone:KqEcosyst
   finally{setBusy(false);working.current=false;}
  }
  return <>
-  <button type="button" ref={trigger} data-plant-open disabled={disabled} onClick={()=>{
+  <button type="button" ref={trigger} data-plant-open data-sylvain-target="plant-open" disabled={disabled} onClick={()=>{
    setSnapshot(undefined);setOpen(true);ref.current?.showModal();void act();
   }}>Conduire</button>
-  <dialog ref={ref} className={css.sheet} aria-label="Conduite de la plante" onCancel={e=>{e.stopPropagation();if(busy)e.preventDefault();}}
+  <dialog ref={ref} className={css.sheet} aria-label="Conduite de la plante" data-loic-plant-zone={zoneId} onCancel={e=>{e.stopPropagation();if(busy)e.preventDefault();}}
    onClose={e=>{e.stopPropagation();setOpen(false);trigger.current?.focus();}}>
    <div className={css.head}><h3>Conduite de la plante</h3><button type="button" disabled={busy} onClick={()=>ref.current?.close()}>Fermer</button></div>
    {open&&snapshot&&Date.parse(snapshot.serverNow)<Date.parse(snapshot.cycle.events[1].opensAt)?<p>Avant la croissance. Les gestes s’ouvriront le {new Date(snapshot.cycle.events[1].opensAt).toLocaleString("fr-FR")}.</p>:open&&snapshot&&<Plant tone={tone} key={snapshot.serverNow+"-"+snapshot.plantCare?.revision} snapshot={snapshot} busy={busy||disabled} send={act}/>}
-   <div className={css.foot}><p role="status">{message}</p><button type="button" disabled={busy} onClick={()=>void act()}>Actualiser</button></div>
+   <div data-farm-guide-host/><div className={css.foot}><p role="status">{message}</p><button type="button" disabled={busy} onClick={()=>void act()}>Actualiser</button></div>
   </dialog>
  </>;
 }
@@ -196,7 +196,7 @@ function Plant({snapshot,busy,send,tone}:{tone:KqEcosystemScene["foliageTone"];s
   };
   const observer=new ResizeObserver(draw);observer.observe(el);draw();return ()=>observer.disconnect();
  },[art,s,shown,tool,id,locked,map,after,options,zoom,target,tone]);
- return <section className={css.body} data-plant-revision={revision}>
+ return <section className={css.body} data-plant-revision={revision} data-loic-plant-preview={map || !!target && candidate !== s || undefined}>
   <div className={css.lens}><canvas ref={canvas} role="img" aria-label="Plante en coupe. Les repères se choisissent aussi dans la liste." onClick={e=>{
    if(locked||zoom)return;
    const rect=e.currentTarget.getBoundingClientRect(),[x,y,k]=camera.current;
@@ -212,7 +212,7 @@ function Plant({snapshot,busy,send,tone}:{tone:KqEcosystemScene["foliageTone"];s
   <div className={css.panel}>
    {canAct&&snapshot.stageIndex<4?<fieldset disabled={busy}>
     <div className={css.tools}>{(Object.keys(tools) as Tool[]).map(t=><button type="button" key={t} data-plant-tool={t} aria-pressed={tool===t} onClick={()=>{pick("");setTool(t);}}>{tools[t]}</button>)}</div>
-    {options.length?<select ref={menu} value={id} aria-label="Organe de la plante" onChange={e=>pick(e.target.value)}>
+    {options.length?<select ref={menu} value={id} aria-label="Organe de la plante" data-sylvain-target="plant-select" onChange={e=>pick(e.target.value)}>
      <option value="">{close.length?"Repères voisins · choisis":"Choisir la cible"}</option>
      {[...options].sort((a,b)=>Number(close.includes(b.id))-Number(close.includes(a.id))).map(o=><option value={o.id} key={o.id}>{close.includes(o.id)?"• ":""}{o.label}</option>)}
     </select>:<p>{tool==="thin"?"Aucun rameau latéral à retirer.":"Aucune cible disponible à ce stade."}</p>}
@@ -222,7 +222,7 @@ function Plant({snapshot,busy,send,tone}:{tone:KqEcosystemScene["foliageTone"];s
     {target&&<><small>0 € · sans travail ni stock. Rendement de −100 à +5 % sous plafond de pièce, qualité ±2 points. Sans fleurs à la récolte, aucun rendement.</small>
      <button type="button" data-plant-confirm disabled={candidate===s} onClick={()=>send(command,tick)}>Confirmer · {tools[tool]}</button></>}
    </fieldset>:<p>{revision>=KQ_PLANT_COMMAND_LIMIT?"Limite de gestes atteinte.":"Gestes disponibles de la croissance à l’ouverture de la récolte."}</p>}
-   <button type="button" aria-pressed={map} onClick={()=>setMap(!map)}>Lumière {map?"· disque plein = maximum":""}</button>
+   <button type="button" aria-pressed={map} data-sylvain-target="plant-light" onClick={()=>setMap(!map)}>Lumière {map?"· disque plein = maximum":""}</button>
    <p>{indicators(after)}</p>
    <details><summary>Exposition et fleurs par pointe</summary>
    <p>Les tiges sont numérotées de gauche à droite. G et D désignent les départs latéraux, ² le niveau haut. * indique un rameau faible. L’induction (Ind.) précède le gonflement des fleurs. La structure florale et l’homogénéité sont des indices de qualité du jeu. La plante évolue avec le temps de la culture. Actualise pour revoir sa croissance.</p>

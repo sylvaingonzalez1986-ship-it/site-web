@@ -1,5 +1,6 @@
 "use client";
 
+import { notebookPracticeKey, readNotebookPractice } from "@/lib/kq-notebook-practice";
 import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -65,6 +66,7 @@ type ContestNotebookPanelProps = {
   onOpenPersonal?: () => void;
   onReviewSaved?: (review: ViewerContestReview) => void;
   draftOwnerId?: string | null;
+  practiceOwner?: string;
 };
 
 type ReviewScoreMap = Record<ContestScoreCriterion, number>;
@@ -545,6 +547,7 @@ function ContestNotebookEditor({
   onOpenPersonal,
   onReviewSaved,
   draftOwnerId,
+  practiceOwner,
 }: ContestNotebookPanelProps) {
   const api = useKqTutorialApi();
   const serverReview = useRef(initialServerReview).current;
@@ -613,7 +616,9 @@ function ContestNotebookEditor({
   const [olderDraft, setOlderDraft] = useState<ContestNotebookDraft | null>(null);
   const [reviewConflict, setReviewConflict] = useState(false);
   const [hasDraftEdits, setHasDraftEdits] = useState(false);
-  const draftKey = draftOwnerId ? contestDraftKey(draftOwnerId, entry.id) : null;
+  const practice = api.isTutorial && practiceOwner !== undefined;
+  const draftOwner = api.isTutorial ? practiceOwner : draftOwnerId;
+  const draftKey = draftOwner ? practice ? notebookPracticeKey(draftOwner) : contestDraftKey(draftOwner, entry.id) : null;
 
   useEffect(() => {
     if (!reviewMessage && !reviewError) return;
@@ -622,12 +627,13 @@ function ContestNotebookEditor({
   }, [reviewMessage, reviewError]);
 
   useEffect(() => {
-    if (draftKey && draftOwnerId) {
+    if (draftKey && draftOwner) {
       try {
         const raw = localStorage.getItem(draftKey);
-        const draft = readContestDraft(raw, draftOwnerId, entry.id, serverReview);
+        const draft = practice ? readNotebookPractice(raw, draftOwner, entry.id) : readContestDraft(raw, draftOwner, entry.id, serverReview);
         if (draft) {
           setScores(draft.scores);
+          if (practice && "modeConfirmed" in draft) setModeConfirmed(draft.modeConfirmed === true);
           setConsumptionMethod(draft.consumptionMethod);
           setConsumptionDetails(draft.consumptionDetails ?? "");
           setComment(draft.comment);
@@ -639,9 +645,9 @@ function ContestNotebookEditor({
           setIsEditingReview(Boolean(serverReview));
           setIsGuideOpen(true);
           setHasDraftEdits(true);
-          setDraftMessage("Brouillon retrouvé sur cet appareil. Tu peux reprendre ta dégustation.");
-        } else if (raw) {
-          const older = readContestDraft(raw, draftOwnerId, entry.id, serverReview, Date.now(), true);
+          setDraftMessage(practice ? "Essai retrouvé sur cet appareil." : "Brouillon retrouvé sur cet appareil. Tu peux reprendre ta dégustation.");
+        } else if (raw && !practice) {
+          const older = readContestDraft(raw, draftOwner, entry.id, serverReview, Date.now(), true);
           if (older) setOlderDraft(older);
           else localStorage.removeItem(draftKey);
         }
@@ -650,19 +656,19 @@ function ContestNotebookEditor({
       }
     }
     setDraftLoaded(true);
-  }, [draftKey, draftOwnerId, entry.id, serverReview]);
+  }, [draftKey, draftOwner, entry.id, serverReview, practice]);
 
   useEffect(() => {
-    if (!draftLoaded || !draftKey || !draftOwnerId || !hasDraftEdits || (viewerReview && !isEditingReview)) return;
+    if (!draftLoaded || !draftKey || !draftOwner || (!hasDraftEdits && !practice) || (viewerReview && !isEditingReview)) return;
     const draft: ContestNotebookDraft = {
-      version: CONTEST_NOTEBOOK_DRAFT_VERSION, ownerId: draftOwnerId, entryId: entry.id, baseReviewVersion: contestReviewVersion(viewerReview), savedAt: Date.now(), pageIndex,
+      version: CONTEST_NOTEBOOK_DRAFT_VERSION, ownerId: draftOwner, entryId: entry.id, baseReviewVersion: contestReviewVersion(viewerReview), savedAt: Date.now(), pageIndex,
       scores, consumptionMethod, consumptionDetails, comment, evaluatedCriteria,
       aromaTags: selectedTags.map((tag) => tag === "other" ? { tag, customLabel: otherAromaLabel } : { tag }),
       terpeneGuesses: selectedTerpenes,
     };
-    try { localStorage.setItem(draftKey, JSON.stringify(draft)); }
+    try { localStorage.setItem(draftKey, JSON.stringify(practice ? { ...draft, modeConfirmed } : draft)); }
     catch { setDraftMessage("La sauvegarde sur cet appareil est indisponible. Garde cette page ouverte jusqu’à l’envoi."); }
-  }, [draftLoaded, draftKey, draftOwnerId, hasDraftEdits, viewerReview, isEditingReview, entry.id, pageIndex, scores, consumptionMethod, consumptionDetails, comment, evaluatedCriteria, selectedTags, otherAromaLabel, selectedTerpenes]);
+  }, [draftLoaded, draftKey, draftOwner, hasDraftEdits, viewerReview, isEditingReview, entry.id, pageIndex, scores, consumptionMethod, consumptionDetails, comment, evaluatedCriteria, selectedTags, otherAromaLabel, selectedTerpenes, practice, modeConfirmed]);
 
   const scoreAverage = useMemo(() => {
     const values = evaluatedCriteria.map((criterion) => scores[criterion]);
@@ -908,7 +914,7 @@ function ContestNotebookEditor({
     setReviewError(null);
     setReviewConflict(false);
     setReviewUncertain(false);
-    if (showMissingCriteria()) return;
+    if (showMissingCriteria() || (api.isTutorial && !assertPracticeMode())) return;
     submissionLock.current = true;
     setIsSubmitting(true);
 
@@ -937,6 +943,7 @@ function ContestNotebookEditor({
           scores,
           aromaTags,
           terpeneGuesses: isConcoursEntry ? selectedTerpenes : [],
+          ...(api.isTutorial ? { evaluatedCriteria, modeConfirmed } : {}),
         } satisfies ContestReviewSubmissionInput),
       });
 
@@ -955,7 +962,7 @@ function ContestNotebookEditor({
       }
 
       setReviewMessage(
-        api.isTutorial ? "Fiche d’essai terminée. Ces notes fictives restent dans le didacticiel."
+        api.isTutorial ? "Fiche d’essai terminée. Aucun avis publié."
           : isBookDisplayMode ? isUpdate ? "Avis modifié. Il reste en vérification." : "Avis envoyé. Il est en vérification avant publication."
           : isUpdate ? "Guide modifié. Il reste en modération avant publication." : "Guide envoyé. Il apparaîtra publiquement après modération.",
       );
@@ -1126,7 +1133,7 @@ function ContestNotebookEditor({
         <ContestTastingStepMascot step="verdict" compact />
       </div>
       <p className={styles.bookReviewStatus}>
-        {viewerReview ? CONTEST_REVIEW_STATUS_LABELS[viewerReview.status] : `Brouillon · ${evaluatedCriteria.length}/${CONTEST_SCORE_CRITERIA.length} critères évalués · notes non envoyées`}
+        {viewerReview ? api.isTutorial ? "Essai terminé" : CONTEST_REVIEW_STATUS_LABELS[viewerReview.status] : `Brouillon · ${evaluatedCriteria.length}/${CONTEST_SCORE_CRITERIA.length} critères évalués · notes non envoyées`}
         {isEditingReview ? " · Modifications en cours" : ""}
       </p>
       <div className={styles.bookScoreTotals}>
@@ -1146,7 +1153,7 @@ function ContestNotebookEditor({
           Ton profil graphique apparaîtra une fois toutes tes notes renseignées.
         </p>
       )}
-      <p className={styles.bookScoreCaption}>{entry.stats.approvedReviewCount > 0
+      <p className={styles.bookScoreCaption}>{api.isTutorial ? "Ces notes fictives restent dans l’essai." : entry.stats.approvedReviewCount > 0
         ? `Moyenne calculée sur ${entry.stats.approvedReviewCount} avis validé${entry.stats.approvedReviewCount > 1 ? "s" : ""}.`
         : "Pas encore d’avis validé : la moyenne apparaîtra après les premières validations."}</p>
     </section>
@@ -1174,11 +1181,11 @@ function ContestNotebookEditor({
       <div className={styles.bookNotesActions}>
         {submittedReview && onOpenPersonal && <button type="button" className={styles.navButton} onClick={onOpenPersonal}>Mes dégustations</button>}
         <button type="button" className={styles.navButton} onClick={onCloseGuide}>Retour à la fleur</button>
-        <button type="button" className={`${styles.navButton} ${styles.navButtonPrimary}`} onClick={() => {
+        {(!api.isTutorial || !submittedReview) && <button type="button" className={`${styles.navButton} ${styles.navButtonPrimary}`} onClick={() => {
           if ((viewerReview?.status === "pending" || viewerReview?.status === "rejected") && !isEditingReview) startReviewEdit();
           else if (viewerReview && !isEditingReview) openGuide();
           else setIsGuideOpen(true);
-        }}>{viewerReview?.status === "rejected" ? "Corriger mes notes" : viewerReview?.status === "pending" ? "Modifier mes notes" : viewerReview ? "Lire mes notes" : "Continuer la dégustation"}</button>
+        }}>{viewerReview?.status === "rejected" ? "Corriger mes notes" : viewerReview?.status === "pending" ? "Modifier mes notes" : viewerReview ? "Lire mes notes" : "Continuer la dégustation"}</button>}
       </div>
     </div>
   );
@@ -1432,6 +1439,7 @@ function ContestNotebookEditor({
   };
 
   const renderNotesTabContent = () => {
+    if (api.isTutorial && viewerReview) return <p role="status">Fiche d’essai terminée. Aucun avis publié.</p>;
     if (!viewerReview) {
       return renderNotesOpenButton();
     }
@@ -1463,8 +1471,15 @@ function ContestNotebookEditor({
     );
   };
 
+  const assertPracticeMode = () => {
+    if (modeConfirmed) return true;
+    setReviewError("Choisis un mode de dégustation pour cet essai.");
+    setPageIndex(0);
+    return false;
+  };
+
   const openReviewConfirmation = () => {
-    if (showMissingCriteria()) return;
+    if (showMissingCriteria() || (api.isTutorial && !assertPracticeMode())) return;
     setReviewError(null);
     setReviewUncertain(false);
     setReviewConfirmation(true);
@@ -1473,15 +1488,25 @@ function ContestNotebookEditor({
 
   const renderBookConfirmation = () => (
     <section className={styles.reviewConfirmation} aria-labelledby={`${fieldId}-confirm-review`} data-notebook-review-confirm>
-      <h3 ref={confirmationHeadingRef} id={`${fieldId}-confirm-review`} tabIndex={-1}>Relire mon avis</h3>
+      <h3 ref={confirmationHeadingRef} id={`${fieldId}-confirm-review`} tabIndex={-1}>{api.isTutorial ? "Relire ma fiche d’essai" : "Relire mon avis"}</h3>
       <p><strong>{entry.title}</strong> · {formatContestAverage(visibleScoreAverage)}/100 · {CONTEST_SCORE_CRITERIA.length} critères évalués.</p>
       {visibleComment.trim() && <p className={styles.confirmComment}>{visibleComment}</p>}
-      <p>Ton avis sera public après modération, sous le pseudo <strong>{viewerProfile?.pseudo ?? viewerReview?.pseudo ?? "de ton profil"}</strong>.</p>
+      {api.isTutorial ? <>
+        <p>{CONTEST_CONSUMPTION_METHOD_LABELS[visibleConsumptionMethod]}{visibleAromaLabels.length ? ` · ${visibleAromaLabels.join(", ")}` : ""}</p>
+        <details><summary>Voir mes dix notes</summary>
+          <dl className={styles.practiceRecap}>
+            {CONTEST_SCORE_CRITERIA.map(criterion => <div key={criterion}>
+              <dt>{CONTEST_SCORE_CRITERION_LABELS[criterion]}</dt><dd>{visibleScores[criterion]}/{CONTEST_SCORE_MAX}</dd>
+            </div>)}
+          </dl>
+        </details>
+        <p>Aucun avis publié. Cet essai ne rapporte aucun point et ne modifie pas ton Carnet.</p>
+      </> : <p>Ton avis sera public après modération, sous le pseudo <strong>{viewerProfile?.pseudo ?? viewerReview?.pseudo ?? "de ton profil"}</strong>.</p>}
       <div className={styles.confirmActions}>
         <button type="button" className={styles.navButton} onClick={() => { setReviewConfirmation(false); window.requestAnimationFrame(resetGuideScroll); }}>Revenir au verdict</button>
         <button type="button" className={`${styles.navButton} ${styles.navButtonPrimary}`} onClick={submitReview}
           data-notebook-submit disabled={isPending || isSubmitting || reviewUncertain}>
-          {isPending || isSubmitting ? "Envoi…" : viewerReview?.status === "rejected" && isEditingReview ? "Renvoyer mon avis corrigé" : isEditingReview ? "Enregistrer mes modifications" : "Envoyer mon avis"}
+          {isPending || isSubmitting ? api.isTutorial ? "Vérification…" : "Envoi…" : api.isTutorial ? "Terminer l’essai" : viewerReview?.status === "rejected" && isEditingReview ? "Renvoyer mon avis corrigé" : isEditingReview ? "Enregistrer mes modifications" : "Envoyer mon avis"}
         </button>
       </div>
     </section>
@@ -1578,12 +1603,15 @@ function ContestNotebookEditor({
           type="button"
           onClick={bookVerdict && !reviewConfirmation ? openReviewConfirmation : isBookDisplayMode && pageIndex === GUIDE_PAGES.length - 1 ? () => { setReviewConfirmation(false); setIsGuideOpen(false); } : goToNextPage}
           data-notebook-next
+          data-notebook-review={!reviewConfirmation && bookVerdict && !missingCriteria.length && (!api.isTutorial || modeConfirmed) || undefined}
+          data-notebook-mode-missing={!reviewConfirmation && bookVerdict && !missingCriteria.length && api.isTutorial && !modeConfirmed || undefined}
+          data-notebook-missing={!reviewConfirmation && bookVerdict && missingCriteria.length > 0 || undefined}
           disabled={!isBookDisplayMode && pageIndex === GUIDE_PAGES.length - 1}
           className={`${styles.navButton} ${styles.navButtonPrimary}`}
         >
           {bookVerdict && !reviewConfirmation ? missingCriteria.length
             ? `Voir ${missingCriteria.length === 1 ? "le critère manquant" : `les ${missingCriteria.length} critères manquants`}`
-            : "Relire et envoyer"
+            : api.isTutorial ? modeConfirmed ? "Relire ma fiche d’essai" : "Choisir un mode" : "Relire et envoyer"
             : isBookDisplayMode && pageIndex === GUIDE_PAGES.length - 1 ? "Mes notes" : "Suivant"}
         </button>
       </footer>
@@ -1971,14 +1999,14 @@ function ContestNotebookEditor({
                   className={styles.verdictTextarea}
                 />
               </div>
-              {isBookDisplayMode && <details className={styles.verdictComparison}>
+              {isBookDisplayMode && <details className={styles.verdictComparison} data-notebook-profile>
                 <summary>Comparer mes notes à la communauté</summary>
                 {renderBookScoreSummary()}
                 <button type="button" className={styles.navButton} data-notebook-review-summary onClick={() => setIsGuideOpen(false)}>Mes notes</button>
               </details>}
               {isReviewReadOnly ? null : (
                 <>
-                  <p className={styles.bookScoreCaption}>Un avis validé peut rapporter des points de dégustation et débloquer des avantages du Carnet, quelle que soit la note. <Link className="underline" href="/reglement-jeu-promo#autres-avantages">Règles des récompenses du Carnet</Link>.</p>
+                  {api.isTutorial ? <p className={styles.bookScoreCaption}>Cet essai ne rapporte aucun point et ne publie aucun avis.</p> : <p className={styles.bookScoreCaption}>Un avis validé peut rapporter des points de dégustation et débloquer des avantages du Carnet, quelle que soit la note. <Link className="underline" href="/reglement-jeu-promo#autres-avantages">Règles des récompenses du Carnet</Link>.</p>}
                   {!isBookDisplayMode && <button
                     type="button"
                     onClick={submitReview}

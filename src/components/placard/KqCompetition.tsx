@@ -6,6 +6,7 @@ import { KqCompetitionBotteCarousel } from "./KqCompetitionBotteCarousel";
 import { KqCompetitionDuelReveal } from "./KqCompetitionDuelReveal";
 import { KqCompetitionCardArt } from "./KqCompetitionCardArt";
 import { KqChapterHeading } from "./KqChapterHeading";
+import { KqTutorialHand } from "./KqTutorialHand";
 import { KqGameLoading } from "./KqGameLoading";
 import { KQ_COMPETITION_API, KQ_COMPETITION_DECK_LIMIT, type CompetitionAction, type CompetitionBoard, type CompetitionDuel, type CompetitionMode } from "@/lib/kq-competition-contract";
 import { KqGameDie } from "./KqGameDie";
@@ -14,6 +15,8 @@ import "./kq-competition-cards.css";
 import { KQ_CARD_ILLUSTRATIONS } from "@/lib/kanab-quest-artwork";
 import { KqCompetitionInterior, KqCompetitionSteps } from "./KqCompetitionInterior";
 import styles from "./KqCompetition.module.css";
+import { getLoicDiceProof, getLoicDiceStep } from "./kq-competition-loic";
+import { canReplaceLoicDiceExample, readLoicDiceExample, restoreLoicDiceExample, serializeLoicDiceExample, startLoicDiceExample, stepLoicDiceExample, type LoicDiceExample } from "./kq-competition-loic-example";
 
 const modes = { practice: "Entraînement", ranked: "Duel classé" } as const;
 const buddyRanks = ["Commun", "Argent", "Or", "Épique", "Légendaire"] as const;
@@ -36,10 +39,21 @@ function Dice({ dice, validated }: { dice: [number, number, number]; validated: 
   </div>;
 }
 
-export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () => void; initialTab?: "play" | "duels" }) {
+export function KqCompetition({ onReturn, initialTab = "play", initialTutorial = false, tutorialOwnerId, onTutorialPracticeComplete }: {
+  onReturn: () => void;
+  initialTab?: "play" | "duels";
+  initialTutorial?: boolean;
+  tutorialOwnerId?: string;
+  onTutorialPracticeComplete?: (attemptId: string, source: "example" | "practice") => void;
+}) {
+  const [tutorial, setTutorial] = useState(initialTutorial);
+  const arena = useRef<HTMLElement>(null);
+  const helpButton = useRef<HTMLButtonElement>(null);
+  const [pointedControl, setPointedControl] = useState<HTMLButtonElement | null>(null);
+  const reportedPractice = useRef<string | null>(null);
   const [board, setBoard] = useState<CompetitionBoard | null>(null);
   const [mode, setMode] = useState<CompetitionMode>("practice");
-  const [tab, setTab] = useState<"hall" | "modes" | "play" | "duels">(initialTab === "duels" ? "duels" : "hall");
+  const [tab, setTab] = useState<"hall" | "modes" | "play" | "duels">(initialTab === "duels" ? "duels" : initialTutorial ? "modes" : "hall");
   const modeHeading = useRef<HTMLHeadingElement>(null);
   const preparation = useRef<HTMLElement>(null);
   const hallReturn = useRef<"competition-table" | "competition-board">("competition-table");
@@ -52,6 +66,15 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
   const buddyTouch = useRef<{x:number;y:number} | undefined>(undefined);
   const [deck, setDeck] = useState<string[]>([]);
   const [newAttempt, setNewAttempt] = useState(false);
+  const [exampleSession, setExampleSession] = useState<{ ownerId?: string; value: LoicDiceExample } | null>(null);
+  const example = exampleSession?.ownerId === tutorialOwnerId ? exampleSession?.value : undefined;
+  const exampleKey = tutorialOwnerId ? `kq:loic-dice-example:v1:${encodeURIComponent(tutorialOwnerId)}` : null;
+  useEffect(() => {
+    if (!example || !exampleKey) return;
+    try {
+      if (canReplaceLoicDiceExample(localStorage.getItem(exampleKey))) localStorage.setItem(exampleKey, serializeLoicDiceExample(example));
+    } catch { /* The example still works without storage. */ }
+  }, [example, exampleKey]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [unknown, setUnknown] = useState(false);
@@ -70,14 +93,14 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
       if (signal?.aborted) return;
       setBoard(next);
       setProblem("");
-      if (initial && next.ranked && !next.ranked.expired) setMode("ranked");
+      if (initial && !initialTutorial && next.ranked && !next.ranked.expired) setMode("ranked");
     } catch {
       if (!signal?.aborted) setProblem("Impossible de lire l’Arène. Réessaie.");
     } finally {
       window.clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
     }
-  }, []);
+  }, [initialTutorial]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -120,7 +143,8 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
     }
   }
 
-  const attempt = board?.[mode];
+  const isExample = mode === "practice" && !!example;
+  const attempt = board && isExample ? readLoicDiceExample(example, { day:board.day, closesAt:board.closesAt }) : board?.[mode];
   const blocked = busy || unknown;
   const choosing = !attempt || newAttempt;
   const chosenBuddy = board?.buddies.find(item => item.code === buddie);
@@ -160,16 +184,84 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
     setTab("play");
   };
   const playableBuddy = !!chosenBuddy && (mode === "practice" || chosenBuddy.available);
+  const beginExample = (resume = false) => {
+    let saved: LoicDiceExample | null = null;
+    if (resume && exampleKey) {
+      try { saved = restoreLoicDiceExample(localStorage.getItem(exampleKey)); } catch { /* A fresh local example is safe. */ }
+    }
+    setExampleSession({ ownerId:tutorialOwnerId, value:saved ?? startLoicDiceExample(crypto.randomUUID(), new Date().toISOString()) });
+    setNewAttempt(false);
+  };
   const act = (action: "roll" | "resolve" | "next" | "submit" | "stabilize") => {
+    if (isExample) {
+      if (action === "roll" || action === "resolve" || action === "next") {
+        setExampleSession(current => current && current.ownerId === tutorialOwnerId
+          ? {...current,value:stepLoicDiceExample(current.value,action)} : current);
+      }
+      return;
+    }
     if (attempt) void send({ action, attemptId: attempt.id, revision: attempt.revision, key: crypto.randomUUID() });
   };
 
-  return <section className={styles.arena} data-kq-skin="estran" data-kq-competition data-competition-ready={Boolean(board)} data-competition-in-play={!!attempt && !choosing} aria-label="Compétition de cartes et de dés">
+  const proof = getLoicDiceProof(attempt);
+  const lesson = board && tutorial ? getLoicDiceStep({
+    tab, mode, attempt, choosing, busy, unknown,
+    canChooseBuddie: board.buddies.some(item => mode === "practice" || item.available),
+    visibleBuddyAvailable: !!visibleBuddy && (mode === "practice" || visibleBuddy.available),
+    hasBuddie: playableBuddy,
+    canStartExample:mode === "practice" && board.buddies.length === 0,
+    isExample,
+    practiceContext: mode === "practice",
+  }) : undefined;
+  const targetSelector = lesson?.target === "table" ? '[data-arena-station="competition-table"]'
+    : lesson?.target ? `[data-loic-dice-control="${lesson.target}"]` : undefined;
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const control = targetSelector ? arena.current?.querySelector<HTMLButtonElement>(targetSelector) : null;
+      setPointedControl(control && !control.matches(":disabled") ? control : null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [targetSelector, visibleBuddy?.code]);
+  const showGuide = () => {
+    setTutorial(true);
+    requestAnimationFrame(() => arena.current?.querySelector<HTMLElement>("[data-loic-dice-guide] h3")?.focus({ preventScroll:true }));
+  };
+  useEffect(() => {
+    const id = proof.practiceAttemptId;
+    if (tutorial && tab === "play" && !choosing && id && onTutorialPracticeComplete && reportedPractice.current !== id) {
+      reportedPractice.current = id;
+      onTutorialPracticeComplete(id, isExample ? "example" : "practice");
+    }
+  }, [tutorial, tab, choosing, isExample, proof.practiceAttemptId, onTutorialPracticeComplete]);
+
+  return <section ref={arena} className={styles.arena} data-loic-dice-current={lesson?.target} data-kq-skin="estran" data-kq-competition data-competition-ready={Boolean(board)} data-competition-in-play={!!attempt && !choosing} aria-label="Compétition de cartes et de dés">
     <KqChapterHeading title="L’Arène" compact actions={<button type="button" onClick={onReturn}>Retour au quartier</button>}>
       <p>Six étapes en solo. En classé, ton score affronte ceux des autres. Rien n’est ajouté aux stocks de ta ferme.</p>
     </KqChapterHeading>
+    {board && !tutorial && <button ref={helpButton} type="button" className={styles.guideOpen} onClick={showGuide}>Aide de Loïc pour la Table</button>}
+    {lesson && <aside className={styles.loicDiceGuide} data-loic-dice-guide aria-labelledby="loic-dice-lesson">
+      <h3 id="loic-dice-lesson" tabIndex={-1}>Loïc · {lesson.title}</h3>
+      <p role="status">{lesson.instruction}</p>
+      {tab === "play" && !choosing && attempt && <p className={styles.lessonProof} data-loic-dice-attempt={attempt.id}>
+        {mode === "practice" && proof.practiceAttemptId ? "Essayé · " : ""}{proof.resolved}/6 étapes {isExample ? "essayées" : "confirmées"}
+      </p>}
+      <div className={styles.nav}>
+        {targetSelector && <button type="button" className={styles.primary} onClick={() => {
+          const control = arena.current?.querySelector<HTMLButtonElement>(targetSelector);
+          if (!control || control.matches(":disabled") || !control.getClientRects().length) return;
+          control.scrollIntoView({ block:"center" });
+          control.focus({ preventScroll:true });
+        }}>Me montrer</button>}
+        <button type="button" onClick={() => {
+          setTutorial(false);
+          requestAnimationFrame(() => helpButton.current?.focus({ preventScroll:true }));
+        }}>Mettre l’aide en pause</button>
+      </div>
+      {lesson.detail && <details><summary>Pourquoi ?</summary><p>{lesson.detail}</p></details>}
+    </aside>}
+    {pointedControl && targetSelector && pointedControl.matches(targetSelector) && <KqTutorialHand target={pointedControl} />}
     {problem && <div className={styles.notice} role="alert">{problem}{" "}
-      {unknown ? <button type="button" disabled={busy} onClick={() => pending.current && void send(pending.current)}>Vérifier cette action</button>
+      {unknown ? <button type="button" data-loic-dice-control="check" disabled={busy} onClick={() => pending.current && void send(pending.current)}>Vérifier cette action</button>
         : <button type="button" disabled={busy} onClick={() => void refresh()}>Actualiser</button>}
     </div>}
     {!board ? (!problem && <KqGameLoading>Ouverture de l’Arène…</KqGameLoading>) : <>
@@ -181,8 +273,8 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
         : tab === "modes" ? <section className={styles.sheet} aria-labelledby="competition-modes-heading" data-loic-arena-modes>
           <h3 ref={modeHeading} tabIndex={-1} id="competition-modes-heading">Table de dés</h3>
           <div className={styles.modes}>
-            <div><button type="button" className={styles.primary} aria-describedby="kq-practice-note" disabled={blocked} onClick={() => chooseMode("practice")}>Entraînement</button>
-              <p id="kq-practice-note">Joue seul, sans effet sur le classement.</p></div>
+            <div><button type="button" className={styles.primary} aria-describedby="kq-practice-note" data-loic-dice-control="practice" disabled={blocked} onClick={() => chooseMode("practice")}>Entraînement</button>
+              <p id="kq-practice-note">{board.practice && !board.practice.expired && board.practice.phase !== "complete" ? "Reprends ta tentative en cours, hors classement." : "Joue seul, sans effet sur le classement."}</p></div>
             <div><button type="button" disabled aria-describedby="kq-friendly-note">Duel amical</button>
               <p id="kq-friendly-note">Comparer deux parties hors classement. Pas encore disponible.</p></div>
             <div><button type="button" aria-describedby="kq-ranked-note"
@@ -213,7 +305,7 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
           <h3>Préparer ma partie</h3>
           <p>{mode === "ranked" ? `Une tentative classée par cycle. Inscris ton score avant le ${dateFormat.format(new Date(board.closesAt))} (Paris).` : "L’entraînement ne compte pas au classement."}</p>
           <fieldset disabled={blocked}><legend>1. Choisir un buddy</legend>
-            {!board.buddies.length && <p>Aucun buddy disponible dans ta collection.</p>}
+            {!board.buddies.length && <p>Aucun Buddie disponible dans ta collection.</p>}
             {visibleBuddy && <section className={styles.buddyCarousel} aria-roledescription="carrousel" aria-label="Buddies" tabIndex={0}
               onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();changeBuddy(event.key==="ArrowLeft"?-1:1);}}}>
               <div className={styles.buddyCard} aria-live="polite" onTouchStart={event=>{
@@ -229,9 +321,9 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
               </div>
               <div className={styles.nav}>
                 <button type="button" disabled={board.buddies.length<2} onClick={()=>changeBuddy(-1)}>‹ Précédent</button>
-                <button type="button" disabled={board.buddies.length<2} onClick={()=>changeBuddy(1)}>Suivant ›</button>
+                <button type="button" data-loic-dice-control={mode === "ranked" && !visibleBuddy.available ? "buddie" : undefined} disabled={board.buddies.length<2} onClick={()=>changeBuddy(1)}>Suivant ›</button>
               </div>
-              <button type="button" aria-pressed={buddie===visibleBuddy.code} disabled={mode==="ranked" && !visibleBuddy.available}
+              <button type="button" data-loic-dice-control={mode === "practice" || visibleBuddy.available ? "buddie" : undefined} aria-pressed={buddie===visibleBuddy.code} disabled={mode==="ranked" && !visibleBuddy.available}
                 onClick={()=>setBuddie(visibleBuddy.code)}>{buddie===visibleBuddy.code?"Buddie choisi":"Choisir ce Buddie"}</button>
               {mode==="ranked" && !visibleBuddy.available && <p>Indisponible en classé.</p>}
             </section>}
@@ -243,9 +335,14 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
               onToggle={code=>setDeck(previous=>previous.includes(code)?previous.filter(item=>item!==code)
                 :previous.length<KQ_COMPETITION_DECK_LIMIT?[...previous,code]:previous)} />
           </fieldset>
-          <button type="button" className={styles.primary} disabled={blocked || !playableBuddy || (mode === "ranked" && !board.rankedOpen)}
+          {tutorial && mode === "practice" && !board.buddies.length && <div>
+            <p>Exemple local avec un Buddie prêté. Rien n’est ajouté à ta partie ou au classement.</p>
+            <button type="button" data-loic-dice-control="example" onClick={() => beginExample(true)} disabled={blocked}>Essayer ou reprendre avec un Buddie prêté</button>
+          </div>}
+          <button type="button" data-loic-dice-control="start" className={styles.primary} disabled={blocked || !playableBuddy || (mode === "ranked" && !board.rankedOpen)}
             onClick={() => void send({ action: "start", mode, buddieCode: buddie, deck, key: crypto.randomUUID() })}>Commencer {mode === "ranked" ? "ma tentative classée" : "l’entraînement"}</button>
         </section> : attempt && <section ref={preparation} tabIndex={-1} className={styles.sheet} aria-label="Partie actuelle" aria-busy={busy}>
+          {isExample && <p><strong>Exemple local</strong> · rien n’est inscrit en jeu.</p>}
           <div className={styles.progress} role="status">
             <strong>{attempt.phase === "complete" ? "Bilan de partie" : `Étape ${attempt.stageIndex + 1}/6 · ${attempt.stage}`}</strong>
             <span>{attempt.buddieName}{attempt.buddieAdvantage > 0 ? ` · +${attempt.buddieAdvantage} XP au départ` : ""}</span>
@@ -257,10 +354,11 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
               <h3>Score : {describeNumber(attempt.result.score)}/10</h3>
               <dl className={styles.scores}>{Object.entries(attempt.result.stats).map(([name, value]) => value === undefined ? null : <div key={name}><dt>{stats[name] ?? name}</dt><dd>{describeNumber(value)}/100</dd></div>)}</dl>
             </> : <p>Aucun score admissible pour cette tentative.</p>}
-            {mode === "ranked" ? attempt.submitted ? <><p><strong>Participation engagée.</strong> Le duel sera visible après la clôture.</p><button type="button" className={styles.primary} onClick={showDuels}>Voir mes duels</button></>
+            {mode === "ranked" ? attempt.submitted ? <><p><strong>Participation engagée.</strong> Le duel sera visible après la clôture.</p><button type="button" className={styles.primary} data-loic-dice-control="ranking" onClick={showDuels}>Voir mes duels</button></>
               : attempt.expired ? <p>Le cycle est clos. Ce score ne sera pas inscrit.</p>
               : attempt.result && <button className={styles.primary} type="button" disabled={blocked || !board.rankedOpen} onClick={() => act("submit")}>Inscrire ce score au duel</button>
-              : <button type="button" className={styles.primary} disabled={blocked} onClick={() => { setNewAttempt(true); setBuddie(""); }}>Nouvel entraînement</button>}
+              : <div className={styles.nav}><button type="button" className={styles.primary} disabled={blocked} onClick={() => { if (isExample) beginExample(); else { setNewAttempt(true); setBuddie(""); } }}>{isExample ? "Recommencer l’exemple" : "Nouvel entraînement"}</button>
+                <button type="button" data-loic-dice-control="ranking" disabled={blocked} onClick={showDuels}>Voir le classement de la Table</button></div>}
           </> : <>
             {attempt.situation && (() => {
               const { situation } = attempt;
@@ -282,14 +380,14 @@ export function KqCompetition({ onReturn, initialTab = "play" }: { onReturn: () 
             {attempt.dice && <ul className={styles.diceKey} aria-label="Lecture des dés"><li><b>1</b> Danger</li><li><b>2–3</b> Neutre</li><li><b>4–6</b> Réussite</li></ul>}
             <div className={styles.nav}>
               {attempt.phase === "prepare" && <>
-                <button type="button" className={styles.primary} disabled={blocked} onClick={() => act("roll")}>Lancer les dés</button>
-                {attempt.stabilize && <div>
+                <button type="button" className={styles.primary} data-loic-dice-control="roll" disabled={blocked} onClick={() => act("roll")}>Lancer les dés</button>
+                {!isExample && attempt.stabilize && <div>
                   <button type="button" disabled={blocked || !attempt.stabilize.allowed} onClick={() => act("stabilize")}>Stabiliser · 2 XP</button>
                   <small>{attempt.stabilize.reason}</small>
                 </div>}
               </>}
-              {attempt.phase === "rolled" && <button type="button" className={styles.primary} disabled={blocked} onClick={() => act("resolve")}>Valider les dés</button>}
-              {attempt.phase === "resolved" && <button type="button" className={styles.primary} disabled={blocked} onClick={() => act("next")}>{attempt.stageIndex === 5 ? "Voir mon score" : "Étape suivante"}</button>}
+              {attempt.phase === "rolled" && <button type="button" className={styles.primary} data-loic-dice-control="resolve" disabled={blocked} onClick={() => act("resolve")}>Valider les dés</button>}
+              {attempt.phase === "resolved" && <button type="button" className={styles.primary} data-loic-dice-control="next" disabled={blocked} onClick={() => act("next")}>{attempt.stageIndex === 5 ? "Voir mon score" : "Étape suivante"}</button>}
             </div>
           </>}
           {mode === "ranked" && attempt.day !== board.day && board.rankedOpen &&

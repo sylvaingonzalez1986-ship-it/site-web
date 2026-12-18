@@ -7,12 +7,20 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
   const target=resolve(output,'postharvest-chain');
   await mkdir(target,{recursive:true});
   const result=[];
+  const loic = process.env.KQ_LOIC_CYCLE === "1";
+  const guideKey = "kq:sylvain-guide:v1:journey-local-fixture";
   for(const [width,height] of [[320,710],[390,844],[1280,900]]){
     const context=await browser.createBrowserContext();
     const page=await context.newPage();
     await page.setCacheEnabled(false);
     const mobile=width<500;
     await page.setViewport({width,height,hasTouch:mobile,isMobile:mobile});
+    if (loic) await page.evaluateOnNewDocument((key,id)=>{
+      if (!sessionStorage.getItem("loic-cycle-fixture")) {
+        localStorage.setItem(key,JSON.stringify({mode:"active",completed:["warehouse","install","prepare","supplies","launch","next"],skipped:[],selected:null,cycle:{flowerId:id,steps:["harvest","drying"]}}));
+        sessionStorage.setItem("loic-cycle-fixture","ready");
+      }
+    },guideKey,targetId);
     await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
     const forbidden=[],errors=[],checks=[];
     page.on('pageerror',error=>errors.push(String(error)));
@@ -59,6 +67,7 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       assert.equal(refused.postTransferred,null);
       assert.equal(refused.cashCents,before.cashCents);
       assert.equal(await page.$('[data-drying-transfer-confirmed]'),null);
+      if (loic) assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).cycle.transferred ?? false,guideKey),false);
       await screen('02-refus',row);
       await tap(row+' [data-drying-open-storage]:enabled');
       await wait('[data-return-drying-lot]');
@@ -75,6 +84,10 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       await transferButton.evaluate(button=>{button.click();button.click();});
       await transferButton.dispose();
       await wait('[data-drying-transfer-confirmed]');
+      if (loic) await page.waitForFunction((key,id)=>{
+        const cycle=JSON.parse(localStorage.getItem(key))?.cycle;
+        return cycle?.flowerId===id&&cycle.transferred===true&&cycle.steps?.includes("transfer");
+      },{timeout:10000},guideKey,targetId);
       const receipt=(await inspect()).postTransferred;
       assert.deepEqual({flowerId:receipt.flowerId,units:receipt.units},{flowerId:targetId,units:1200});
       assert.equal(await page.$(row),null);
@@ -98,6 +111,12 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       await wait(stock);
       assert.equal(new URL(page.url()).searchParams.get('flower'),targetId);
       await screen('06-retour',stock);
+      if (loic) {
+        const cycle=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).cycle,guideKey);
+        assert.equal(cycle.flowerId,targetId);
+        assert.equal(cycle.transferred,true);
+        assert.equal(cycle.sold,undefined); // A view/offer is not a sale.
+      }
       const writes=await page.evaluate(()=>window.__calls.filter(call=>call.method!=='GET'));
       assert.deepEqual(writes.map(call=>call.body),Array.from({length:2},()=>({action:'transfer-dried',flowerId:targetId})));
       assert.equal((await inspect()).cashCents,before.cashCents);

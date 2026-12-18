@@ -6,10 +6,11 @@ import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 
 import { createPortal } from "react-dom";
 import { KQ_FARM_GUIDE_OPEN_EVENT, type FarmGuideDestination } from "@/lib/kanab-quest-guide-navigation";
 import {
-  getSylvainGuide, readSylvainState, sylvainStorageKey, SYLVAIN_INVITATION, SYLVAIN_LESSONS, updateSylvainGuide, writeSylvainState,
+  getSylvainGuide, mergeLoicProofs, readSylvainState, sylvainStorageKey, SYLVAIN_INVITATION, SYLVAIN_LESSONS, updateSylvainGuide, writeSylvainState,
   type SylvainObservations,
 } from "@/lib/kanab-quest-sylvain-guide";
 import { getLoicHistoricalAchievements, readSylvainObservations } from "@/lib/kanab-quest-sylvain-observations";
+import { getKqLoicCycleHref, sameKqLoicObject, type KqLoicCycle } from "@/lib/kq-loic-cycle";
 import { warehouseFirstStep } from "@/lib/kq-warehouse-first-step";
 import { coachAction } from "@/lib/kq-tutorial-coaching";
 import { KqTutorialLibrary } from "./KqTutorialLibrary";
@@ -44,11 +45,19 @@ function activeDialog() {
   return focused && openDialogs.includes(focused) ? focused : openDialogs.at(-1);
 }
 
-function findTarget(lesson: Lesson, root: ParentNode) {
+const cycleLesson = new Set(["harvest","drying","transfer","storage","trim","commerce","sale","returnBed"]);
+function findTarget(lesson: Lesson, root: ParentNode, cycle?: KqLoicCycle) {
   const order = lesson.id === "storage" && root.querySelector("[data-storage-for-dryer]") ? ["storage-overview"] : lesson.targets;
   for (const target of order) {
     const candidates = Array.from(root.querySelectorAll<HTMLElement>(`[data-sylvain-target~="${target}"]`))
-      .filter(node => visible(node) && !node.matches(':disabled, [aria-disabled="true"]'));
+      .filter(node => visible(node) && !node.matches(':disabled, [aria-disabled="true"]'))
+      .filter(node => {
+        if (!cycle || !cycleLesson.has(lesson.id)) return true;
+        const lot = node.closest<HTMLElement>("[data-guide-flower-id], [data-commerce-flower], [data-drying-transfer-row], [data-loic-lot-run]");
+        const flowerId = lot?.dataset.guideFlowerId ?? lot?.dataset.commerceFlower ?? lot?.dataset.dryingTransferRow;
+        const runId = lot?.dataset.loicLotRun;
+        return Boolean(lot && sameKqLoicObject(cycle, {flowerId, runId, zoneId:lot.dataset.loicLotZone}));
+      });
     const contextual = target === "storage-details" || target === "care-signs" || target === "care";
     const highlighted = contextual && candidates.length > 1
       ? candidates.filter(node => node.closest('[data-conservation-lot][data-selected=true], [data-warehouse-unified-zone]'))
@@ -67,14 +76,15 @@ function portrait(lesson?: Lesson | null) {
   return "culture";
 }
 
-export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavigate, onActiveChange }: {
+export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false, destination, onNavigate, onActiveChange }: {
   ownerId?: string;
+  practiceOnly?: boolean;
   initialOpen?: boolean;
   destination: FarmGuideDestination;
   onNavigate: (destination: FarmGuideDestination & { flowerId?: string }) => void;
   onActiveChange: (active: boolean, started: boolean, completed: boolean, shown: boolean) => void;
 }) {
-  const accountId = ownerId ?? "guest";
+  const accountId = practiceOnly ? `essai:${ownerId ?? "guest"}` : ownerId ?? "guest";
   const [state, setState] = useState(() => readSylvainState(browserStorage, accountId));
   const stateRef = useRef(state);
   const [observations, setObservations] = useState(emptyObservations);
@@ -83,7 +93,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
   const [feedback, setFeedback] = useState("");
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [targetNode, setTargetNode] = useState<HTMLElement | null>(null);
-  const [history, setHistory] = useState<"checking" | "ready" | "partial" | "error">(ownerId ? "checking" : "ready");
+  const [history, setHistory] = useState<"checking" | "ready" | "partial" | "error">(ownerId && !practiceOnly ? "checking" : "ready");
   const [dialogHost, setDialogHost] = useState<HTMLElement | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLElement | null>(null);
@@ -98,23 +108,24 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
   const invite = state.mode === "invited" && history !== "checking";
   const hub = destination.view === "hub";
   const historyIssue = history === "error" || history === "partial";
-  const shown = active || invite || state.mode === "paused";
+  const shown = (active || invite || state.mode === "paused") && destination.section !== "loic-dice";
   const started = state.mode !== "invited";
 
   const apply = useCallback((action: GuideAction) => {
-    const before = stateRef.current;
+    const local = stateRef.current;
+    const before = mergeLoicProofs(local, readSylvainState(browserStorage, accountId));
     const next = updateSylvainGuide(before, action);
-    if (before === next) return next;
+    if (JSON.stringify(local) === JSON.stringify(next)) return local;
     stateRef.current = next;
     setState(next);
     if (writeSylvainState(browserStorage, accountId, next) === false) setStorageUnavailable(true);
     if (action.type === "observe") {
-      const finished = next.completed.filter(id => !before.completed.includes(id));
+      const finished = [...new Set([...next.completed.filter(id => !before.completed.includes(id)), ...(next.cycle?.steps ?? []).filter(id => !before.cycle?.steps?.includes(id))])];
       if (finished.length) {
         const nextGuide = getSylvainGuide(next, action.observations);
         const names = nextGuide.lessons
           .filter(({ lesson }) => finished.includes(lesson.id)).map(({ lesson }) => lesson.title);
-        setFeedback(finished.includes("launch") ? "Semis confirmé. Ta culture apparaît dans le suivi."
+        setFeedback(practiceOnly ? "Geste essayé dans la démonstration. Ta vraie partie ne change pas." : finished.includes("launch") ? "Semis confirmé. Ta culture apparaît dans le suivi."
           : nextGuide.initialComplete && !getSylvainGuide(before, action.observations).initialComplete
           ? "Parcours de départ terminé."
           : names.length === 1 ? `Étape validée — ${names[0]}.` : `${names.length} étapes validées.`);
@@ -123,7 +134,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
       setFeedback(action.type === "skip" ? "Étape passée. Tu peux la relire dans le guide de Loïc." : "");
     }
     return next;
-  }, [accountId]);
+  }, [accountId, practiceOnly]);
 
   const mark = useCallback((target: HTMLElement | null) => {
     if (marker.current && marker.current !== target) {
@@ -183,8 +194,9 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
     const root = anchor.current?.closest("[data-placard-view]");
     if (!root) return;
     const dialog = activeDialog();
-    const shell = readSylvainObservations(root);
-    const modal = dialog && !dialog.matches("[data-sylvain-library]") ? readSylvainObservations(dialog) : emptyObservations;
+    const cycle = stateRef.current.cycle;
+    const shell = readSylvainObservations(root, cycle);
+    const modal = dialog && !dialog.matches("[data-sylvain-library]") ? readSylvainObservations(dialog, cycle) : emptyObservations;
     const inOverlay = dialog && dialog !== root && !dialog.contains(root) && !dialog.matches("[data-sylvain-library]");
     const fresh: SylvainObservations = {
       achieved: Array.from(new Set([...(inOverlay ? shell.achieved.filter(id => initialLessons.some(step => step.id === id)) : shell.achieved), ...modal.achieved])),
@@ -192,6 +204,9 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
       hints: inOverlay ? modal.hints : { ...shell.hints, ...modal.hints },
       recovery: modal.recovery ?? shell.recovery,
       firstStep: modal.firstStep ?? shell.firstStep,
+      activeCycle: modal.activeCycle ?? shell.activeCycle,
+      cycleEvidence: inOverlay ? modal.cycleEvidence : modal.cycleEvidence ?? shell.cycleEvidence,
+      focalLot: inOverlay ? modal.focalLot : modal.focalLot ?? shell.focalLot,
     };
     const key = JSON.stringify(fresh);
     if (key !== observationsKey.current) {
@@ -200,8 +215,8 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
     }
     const next = active && !bookOpen && !replay ? apply({ type: "observe", observations: fresh }) : stateRef.current;
     const recommendation = getSylvainGuide(next, fresh);
-    const target = active && recommendation.current && !recommendation.replay && !bookOpen
-      ? findTarget(recommendation.current, dialog ?? root) : null;
+    const target = shown && active && recommendation.current && !recommendation.replay && !bookOpen
+      ? findTarget(recommendation.current, dialog ?? root, next.cycle) : null;
     mark(target);
     setTargetNode(target);
     const showInDialog = target || (recommendation.current?.id === "care" && dialog?.querySelector("[data-living-incidents]"))
@@ -218,7 +233,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
 
   const shouldReadHistory = history === "checking" && (state.mode === "invited" || active || bookOpen);
   useEffect(() => {
-    if (!shouldReadHistory || !ownerId) return;
+    if (!shouldReadHistory || !ownerId || practiceOnly) return;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
     // Read both registers before dismissing the invitation. A failure is not
@@ -240,7 +255,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
       setHistory(runs && flowers ? "ready" : runs || flowers ? "partial" : "error");
     });
     return () => controller.abort();
-  }, [shouldReadHistory, ownerId, apply]);
+  }, [shouldReadHistory, ownerId, practiceOnly, apply]);
 
   useEffect(() => {
     const open = () => setBookOpen(true);
@@ -254,7 +269,11 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
   useEffect(() => {
     const sync = (event: StorageEvent) => {
       if (event.key !== null && event.key !== sylvainStorageKey(accountId)) return;
-      const next = readSylvainState(browserStorage, accountId);
+      const latest = readSylvainState(browserStorage, accountId);
+      const next = mergeLoicProofs(latest,stateRef.current);
+      // A stale tab can receive a different proof at the same time. Preserve
+      // the union of validated steps, not past pause/selection preferences.
+      if (next.completed.length > latest.completed.length) writeSylvainState(browserStorage, accountId, next);
       if (JSON.stringify(next) === JSON.stringify(stateRef.current)) return;
       stateRef.current = next;
       setState(next);
@@ -321,13 +340,19 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
   const locate = () => {
     if (!current || replay) return;
     const root = activeDialog() ?? anchor.current?.closest("[data-placard-view]");
-    const target = root && findTarget(current, root);
+    const target = root && findTarget(current, root, state.cycle);
     if (target) {
       target.scrollIntoView({ block: "center", inline: "nearest" });
       if (target.matches(focusableSelector)) target.focus({ preventScroll: true });
       return;
     }
-    if (!here) onNavigate(current.destination);
+    if (!here || current.id === "returnBed" && state.cycle?.sold && state.cycle.zoneId) {
+      const cycle = state.cycle;
+      const view = current.id === "returnBed" ? "bed" : current.id === "drying" || current.id === "transfer" ? "drying"
+        : current.id === "storage" ? "storage" : current.id === "trim" ? "trim" : current.id === "sale" || current.id === "commerce" ? "sales" : current.id === "harvest" || current.id === "next" ? "game" : undefined;
+      const href = cycle && view ? getKqLoicCycleHref(cycle, view) : undefined;
+      onNavigate(href ? { ...current.destination, href } : current.destination);
+    }
   };
 
   const step = !replay && current?.id === (observations.firstStep === "install" || observations.firstStep === "manual" ? "install" : "prepare")
@@ -335,15 +360,18 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
   const inviteTitle = historyIssue ? "Retrouver tes gestes" : hub ? SYLVAIN_INVITATION.title
     : destination.view === "workshop" ? "Besoin d’aide dans l’Entrepôt ?" : "Besoin d’un guide ?";
   const inviteBody = historyIssue ? "Historique incomplet. Vérifie tes acquis dans le guide de Loïc."
-    : hub ? SYLVAIN_INVITATION.body : "Loïc peut t’aider ici. Entreprise, duels et dégustations : retrouve les trois parcours dans son guide.";
+    : hub ? SYLVAIN_INVITATION.body : "Choisis le parcours qui t’intéresse.";
   const title = invite ? inviteTitle : state.mode === "paused" ? "Guide en pause"
-    : step?.label ?? current?.title ?? (guide.initialComplete ? "Tes premiers gestes sont faits" : "À toi de jouer");
+    : step?.label ?? current?.title ?? (guide.pastFirstCulture ? "Première culture déjà réalisée" : guide.initialComplete ? "Tes premiers gestes sont faits" : "À toi de jouer");
   const stage = current?.kind === "initial" ? initialLessons.indexOf(current) + 1 : 0;
   const precise = current && targetNode && !replay
     ? coachAction(targetNode.dataset.sylvainTarget, current.targets) : undefined;
-  const instruction = replay && current ? `Pour mémoire : ${current.body} Rien à refaire.` : current && (precise ?? step?.tip ?? hint ?? current.instruction ?? current.body.split(/(?<=\.)\s/, 1)[0]);
+  const instruction = replay && current ? `Pour mémoire : ${current.body} Rien à refaire.` : current && (precise ?? step?.tip ?? hint ?? (cycleLesson.has(current.id) ? observations.hints.room : undefined) ?? current.instruction ?? current.body.split(/(?<=\.)\s/, 1)[0]);
   const hasTarget = !!targetNode;
-  const canLocate = Boolean(current && !replay && (hasTarget || !here));
+  const canLocate = Boolean(current && !replay && (hasTarget || !here || current.id === "returnBed" && state.cycle?.sold && state.cycle.zoneId));
+  const otherLot = state.cycle && observations.focalLot &&
+    !!(observations.focalLot.flowerId || observations.focalLot.runId) && !sameKqLoicObject(state.cycle, observations.focalLot);
+  const emptyRoom = (!current || cycleLesson.has(current.id)) && observations.hints.room;
   const status = storageUnavailable ? "Ce navigateur n’a pas pu enregistrer la progression." : guide.recovery ? "" : feedback;
   const closeButton = <button type="button" className={styles.closeGuide} data-sylvain-control="close"
     aria-label="Fermer le guide" title="Fermer le guide" onClick={() => toggleMode({ type: "off" })}>
@@ -352,7 +380,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
 
   return <>
     <div ref={anchor} className={styles.anchor} data-farm-guide-anchor data-sylvain-guide
-      data-guide-revision="geste-4" data-mode={state.mode} data-lesson={current?.id} hidden={!shown}>
+      data-guide-revision="parcours-5" data-mode={state.mode} data-lesson={current?.id} hidden={!shown}>
       {shown && <section className={styles.guide} aria-labelledby={titleId} data-invitation={invite || undefined}>
         {invite && closeButton}
         <div className={styles.dialogue}>
@@ -362,7 +390,8 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
             {!invite && <span className={styles.speaker}>Loïc{replay ? " · Relecture" : stage ? ` · Étape ${stage} sur ${initialLessons.length}` : ""}</span>}
             <h2 id={titleId}>{title}</h2>
             {invite ? <p>{inviteBody}</p> : active && instruction && !dialogHost ? <p className={hint ? styles.hint : undefined}>{instruction}</p> : null}
-            {active && !current ? <p>{guide.initialComplete ? "Suis ta prochaine échéance dans Culture, ou découvre les duels et les dégustations dans le guide de Loïc." : "Retrouve les gestes de ta ferme dans le guide de Loïc."}</p> : null}
+            {active && !current ? <p>{emptyRoom || (guide.initialComplete || guide.pastFirstCulture ? "Reprends une culture ou choisis un autre parcours avec Loïc." : "Retrouve les gestes de ta ferme dans le guide de Loïc.")}</p> : null}
+            {active && otherLot && <p>Un autre lot est ouvert. Le lot suivi ne change pas sans ton choix.</p>}
             <p className={status ? styles.status : styles.srOnly} role="status">
               {!storageUnavailable && status && <Check size={14} aria-hidden="true" />}
               {status || (active && current ? `Étape proposée — ${step?.label ?? current.title}.` : "")}
@@ -376,16 +405,18 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
             apply({ type: "start" });
             onNavigate({ view: "workshop", section: "equipment" });
           }}><ArrowRight size={16} aria-hidden="true" />{historyIssue ? "Voir le guide" : hub ? SYLVAIN_INVITATION.destinationLabel : "Activer Loïc"}</button> : null}
-          {invite ? <button type="button" data-sylvain-control="off" onClick={() => toggleMode({ type: "off" })}>Jouer librement</button> : null}
+
           {state.mode === "paused" ? <button type="button" className={styles.primary} data-sylvain-control="resume" onClick={() => toggleMode({ type: "resume" })}>Reprendre</button> : null}
           {canLocate ? <button type="button" className={styles.primary} data-sylvain-control="locate" onClick={locate}><MapPin size={16} aria-hidden="true" />{hasTarget ? "Me montrer" : "Y aller"}</button> : null}
           {active && replay ? <button type="button" className={styles.primary} data-sylvain-control="follow" onClick={() => toggleMode({ type: "follow" })}>Suivre ma partie</button> : null}
-          <button type="button" data-sylvain-control="book" onClick={() => setBookOpen(true)}><BookOpen size={16} aria-hidden="true" />{invite ? "Les trois parcours" : "Guide de Loïc"}</button>
+          <button type="button" data-sylvain-control="book" onClick={() => setBookOpen(true)}><BookOpen size={16} aria-hidden="true" />{invite ? "Les parcours" : "Guide de Loïc"}</button>
+          {active && otherLot && observations.focalLot ? <button type="button" data-loic-change-lot onClick={() => toggleMode({type:"follow-lot", evidence:observations.focalLot!})}>Suivre ce lot</button> : null}
+          {active && emptyRoom ? <button type="button" onClick={() => onNavigate({ view:"game", href: state.cycle && getKqLoicCycleHref(state.cycle,"game") })}>Retour au suivi</button> : null}
           {active && <button type="button" data-sylvain-control="pause" aria-label="Mettre le guide en pause" onClick={() => toggleMode({ type: "pause" })}><Pause size={16} aria-hidden="true" /><span>Pause</span></button>}
         </div>
       </section>}
     </div>
-    {active && current && (current.kind === "initial" && current.id !== "next" ||
+    {shown && active && current && (cycleLesson.has(current.id) || (current.id === "livingBed" || current.id === "nutrition" || current.id === "accounts" || current.id === "plant") || current.kind === "initial" && current.id !== "next" ||
       targetNode?.matches('[data-sylvain-target~="care-signs"], [data-sylvain-target~="cutaway-examine"], [data-sylvain-target~="cutaway-care-menu"], [data-sylvain-target~="storage-details"], [data-arena-station], [data-kq-rank-trigger]'))
       && targetNode?.isConnected && !replay && !bookOpen &&
       <KqTutorialHand target={targetNode} />}
@@ -404,7 +435,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
     )}
     <KqTutorialLibrary open={bookOpen} onClose={() => setBookOpen(false)} mode={state.mode} guide={guide}
       history={history} onRetry={() => setHistory("checking")} destination={destination} relevant={observations.relevant}
-      onNavigate={onNavigate}
+      onNavigate={onNavigate} ownerId={ownerId} practiceOnly={practiceOnly} cycle={state.cycle}
       onAction={action => {
         if (action.type !== "skip") toggleMode(action);
         else if (getSylvainGuide(stateRef.current, observations).current?.id === current?.id) toggleMode({ ...action, observations });

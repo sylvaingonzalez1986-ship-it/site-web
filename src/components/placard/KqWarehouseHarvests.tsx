@@ -35,6 +35,7 @@ type Props = {
   storageReservedGrams?: number | null;
   storageCapacityGrams?: number | null;
   initialFlowerId?: string;
+  runByFlowerId?: Readonly<Record<string, string>>;
   focusRequest?: number;
   onReturnToStorageCell?: () => void;
   lotLocations?: readonly KqStorageLotLocation[];
@@ -55,7 +56,7 @@ type Props = {
   showCapacityDetails?: boolean;
 };
 
-export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams, storageCapacityGrams, initialFlowerId, focusRequest = 0, onReturnToStorageCell, lotLocations, onLocateStorageCell, disabled = false, error, onRetry, onOpenWorkshop, onOpenArena, onIndividualJury, juryReturnView = "harvests", onSellOverflow, onPlace, onProtectOverflow, onOpenHarvests, warehouseHref, showOverviewLink = true, showCapacityDetails = true }: Props) {
+export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams, storageCapacityGrams, initialFlowerId, runByFlowerId, focusRequest = 0, onReturnToStorageCell, lotLocations, onLocateStorageCell, disabled = false, error, onRetry, onOpenWorkshop, onOpenArena, onIndividualJury, juryReturnView = "harvests", onSellOverflow, onPlace, onProtectOverflow, onOpenHarvests, warehouseHref, showOverviewLink = true, showCapacityDetails = true }: Props) {
   const api = useKqTutorialApi();
   const [juryOffer,setJuryOffer]=useState<string|null>(null);
   const section = useRef<HTMLElement>(null);
@@ -150,7 +151,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
         const lotReference = lotIdentities.get(lot.flowerId)?.reference;
         const selected = selection === "selected" && lot.flowerId === initialFlowerId;
         return <article key={lot.flowerId} className={styles.lot} data-conservation-lot={lot.flowerId} data-ready={ready && lotCapacity?.overflowUnits === 0}
-          data-guide-flower-id={lot.flowerId} data-guide-storage-step={step} data-guide-storage-surplus={surplus > 0 || undefined}
+          data-guide-flower-id={lot.flowerId} data-loic-lot-run={runByFlowerId?.[lot.flowerId]} data-loic-lot-zone={lot.origin?.zoneId} data-guide-storage-step={step} data-guide-storage-surplus={surplus > 0 || undefined}
           data-guide-curing-ready={ready || undefined}
           data-guide-lot-protected={known(total) && total > 0 && known(protectedGrams) && protectedGrams >= total && lotCapacity?.overflowUnits === 0 || undefined}
           data-selected={selected || undefined} data-storage-selection={selected ? "selected" : undefined} aria-label={`Lot ${lot.varietyName} · ${lotReference ?? lot.flowerId.slice(0, 8)}`} tabIndex={-1}>

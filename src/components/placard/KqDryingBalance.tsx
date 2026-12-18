@@ -19,7 +19,7 @@ export function KqDryingBalance({ lot, now, freshGrams, reservedDryGrams, freeUn
   const readyAt = balance.kind === "drying" ? new Intl.DateTimeFormat("fr-FR", {
     dateStyle: "long", timeStyle: "short", timeZone: "Europe/Paris",
   }).format(new Date(lot.readyAt)) : null;
-  return <li className={styles.row} data-drying-transfer-row={lot.flowerId} data-drying-balance={balance.kind}
+  return <li className={styles.row} data-drying-transfer-row={lot.flowerId} data-loic-lot-run={lot.runId} data-loic-lot-zone={lot.origin?.zoneId ?? lot.harvestMassReceipt?.zoneId} data-drying-balance={balance.kind}
       data-drying-selected={selected || undefined} tabIndex={selected ? -1 : undefined}>
     <div><strong>{lot.varietyName}</strong>
       <small>{selected && "Lot sélectionné · "}{lot.source === "campaign" && "Campagne · "}{balance.label}</small>
@@ -32,7 +32,7 @@ export function KqDryingBalance({ lot, now, freshGrams, reservedDryGrams, freeUn
       <div><dt>Réservé au séchoir</dt><dd>{formatKqDryingGrams(reservedDryGrams)}{reservedDryGrams !== undefined && <small> équiv. sec</small>}</dd></div>
     </dl>
     {lot.confirmedMassBalance && <details>
-      <summary>Détail du séchage</summary>
+      <summary data-sylvain-target="drying-lot-details">Détail du séchage</summary>
       <dl className={amounts.lotWeights}>
         <div><dt>Eau évaporée</dt><dd>{formatKqDryingGrams(lot.confirmedMassBalance.evaporatedWaterGrams)}</dd></div>
         <div><dt>Sec écarté</dt><dd>{formatKqDryingGrams(lot.confirmedMassBalance.spoiledDryGrams)}</dd></div>
@@ -54,9 +54,9 @@ export function KqDryingBalance({ lot, now, freshGrams, reservedDryGrams, freeUn
         ` · ${((plan.reservedCapacityUnits - plan.protectedUnits) / 10).toLocaleString("fr-FR")} g de place non partageable`}</small>
     </div>}
     <p className={styles.detail}>{Icon && <Icon aria-hidden="true" size={17} />}{balance.detail}</p>
-    {balance.kind === "ready" && <button type="button" className={controlClass} data-drying-transfer disabled={locked}
+    {balance.kind === "ready" && <button type="button" className={controlClass} data-drying-transfer data-sylvain-target="transfer-lot" disabled={locked}
       onClick={onTransfer}>Transférer au Stockage <ArrowRight size={16} aria-hidden="true" /></button>}
-    {balance.kind === "blocked" && onOpenStorage && <button type="button" className={controlClass} data-drying-open-storage disabled={locked}
+    {balance.kind === "blocked" && onOpenStorage && <button type="button" className={controlClass} data-drying-open-storage data-sylvain-target="transfer-space" disabled={locked}
       onClick={onOpenStorage}>Faire de la place <ArrowRight size={16} aria-hidden="true" /></button>}
   </li>;
 }

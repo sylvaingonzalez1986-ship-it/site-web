@@ -196,7 +196,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const updateGuideActive = useCallback((active: boolean, started: boolean, _completed: boolean, shown: boolean) => {
     setGuideShown(shown);
     setAllowShopWelcome(!active && !started);
-    if (!active && new URLSearchParams(window.location.search).has("guide")) {
+    if (!active && new URLSearchParams(window.location.search).get("guide") === "1") {
       const url = new URL(window.location.href);
       url.searchParams.delete("guide");
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
@@ -623,8 +623,8 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     else if (view !== "hub" || room) openView("hub");
     else navigateWithDraftGuard(() => setOverviewOpen(false));
   };
-  const guide = <KqFarmGuide ownerId={draftOwnerId} initialOpen={initialGuideOpen || guidedVisit}
-    destination={{ view: collectionOpen ? "collection" : view, section: view === "school" ? schoolSection : view === "workshop" ? warehouseSection : view === "market" ? marketSection : guideSection, pole: view === "treasury" ? "bank" : undefined }}
+  const guide = <KqFarmGuide key={`${draftOwnerId ?? "guest"}:${isTutorial ? "essai" : "partie"}`} ownerId={draftOwnerId} practiceOnly={isTutorial} initialOpen={initialGuideOpen || guidedVisit}
+    destination={{ view: collectionOpen ? "collection" : view, section: view === "school" ? schoolSection : view === "workshop" ? warehouseSection : view === "market" ? marketSection : view === "competition" && params.get("guide") === "loic-dice" ? "loic-dice" : guideSection, pole: view === "treasury" ? "bank" : undefined }}
     onNavigate={guideNavigate} onActiveChange={updateGuideActive} />;
   const showTourReturn = !panelOpen && guideShown === false && !isTutorial && !!draftOwnerId && !!tourReturn && tourReturn.at > seenAt;
   const buildingLesson = supportOpen ? null : tutorialForLocation({ view: warehouseView ? "workshop" : view, room, warehouse: warehouseSection, school: schoolSection, harvest: harvestSection });
@@ -710,7 +710,10 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
           />}
           </>
         ) : view === "competition" ? (
-          <KqCompetition key={guideSection ?? "play"} initialTab={guideSection === "duels" ? "duels" : "play"} onReturn={closeWorldActivity} />
+          <KqCompetition key={params.get("guide") === "loic-dice" ? "loic-dice" : guideSection ?? "play"} initialTutorial={params.get("guide") === "loic-dice"} tutorialOwnerId={draftOwnerId} onTutorialPracticeComplete={attemptId => {
+            if (!draftOwnerId || !attemptId) return;
+            try { window.localStorage.setItem(`kq:loic:dice:proof:v1:${encodeURIComponent(draftOwnerId)}`, attemptId); } catch { /* The game result remains available. */ }
+          }} initialTab={guideSection === "duels" ? "duels" : "play"} onReturn={closeWorldActivity} />
         ) : view === "school" ? (
           <KqSchool libraryOnly={libraryOnly} initialSection={schoolSection} initialModuleId={schoolModule} initialPassageId={schoolPassage} hasHallReturn={returnToSchoolHome && !fromRoom}
             onSectionChange={(section, moduleId, passageId?: string) => openView("school", { schoolSection: section, schoolModule: moduleId, schoolPassage: passageId, buddyCode, from: libraryOnly ? "hub" : from === "shop" ? "shop" : undefined })}

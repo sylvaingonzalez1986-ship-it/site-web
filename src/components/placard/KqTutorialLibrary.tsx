@@ -1,16 +1,21 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { getKqLoicCycleHref, type KqLoicCycle } from "@/lib/kq-loic-cycle";
+import { KQ_NOTEBOOK_PRACTICED, KQ_NOTEBOOK_PRACTICE_PROOF, notebookPracticeProofKey } from "@/lib/kq-notebook-practice";
 import type { FarmGuideDestination } from "@/lib/kanab-quest-guide-navigation";
 import { AppDialog, useDialogNavigation } from "@/components/ui/AppDialog";
 import {
-  LOIC_POINT_PATHS, SYLVAIN_INVITATION, type SylvainLessonId, type SylvainState, type getSylvainGuide,
+  LOIC_POINT_PATHS, SYLVAIN_INVITATION, loicLessonProofLabel, type SylvainLessonId, type SylvainState, type getSylvainGuide,
 } from "@/lib/kanab-quest-sylvain-guide";
 import { KqPrintedArt } from "./KqPrintedArt";
 import { KqProgressMeter } from "./KqVisuals";
 import styles from "./KqFarmGuide.module.css";
 
 type LibraryProps = {
+  ownerId?: string;
+  practiceOnly?: boolean;
+  cycle?: KqLoicCycle;
   history: "checking" | "ready" | "partial" | "error";
   destination: FarmGuideDestination;
   relevant: readonly string[];
@@ -23,22 +28,35 @@ type LibraryProps = {
 };
 
 const statusLabels = {
-  completed: "Validée",
+  completed: "Vu",
   skipped: "Passée",
   available: "Disponible",
-  later: "Pour plus tard",
+  later: "En attente",
 };
 
 const groups: { title: string; ids: SylvainLessonId[] }[] = [
-  { title: "Cultiver et soigner", ids: ["livingBed", "mulch", "irrigation", "inputs", "care", "returnBed"] },
+  { title: "Cultiver et soigner", ids: ["livingBed", "mulch", "irrigation", "inputs", "nutrition", "care", "plant", "returnBed"] },
   { title: "Aménager et protéger", ids: ["coverage", "cleaning", "zones", "air", "camera", "alarm", "subscription"] },
   { title: "Récolter, sécher et stocker", ids: ["harvest", "drying", "transfer", "storage"] },
-  { title: "Transformer et vendre", ids: ["trim", "processing", "commerce", "networks"] },
-  { title: "Gérer ma ferme", ids: ["staff", "bank", "quarter", "missions"] },
+  { title: "Transformer et vendre", ids: ["trim", "processing", "commerce", "sale", "networks"] },
+  { title: "Gérer ma ferme", ids: ["staff", "accounts", "bank", "quarter", "missions"] },
   { title: "Apprendre et jouer", ids: ["encyclopedia", "arenaTable", "arenaBoard", "generalPoints", "individualJury", "cards"] },
 ];
 
-function LibraryContents({ mode, guide, history, destination, relevant, onRetry, onAction, onSelect, onNavigate }: LibraryProps) {
+const emptyProof = () => "";
+function subscribeExerciseProof(next: () => void) {
+  window.addEventListener("storage", next);
+  window.addEventListener(KQ_NOTEBOOK_PRACTICED, next);
+  return () => { window.removeEventListener("storage", next); window.removeEventListener(KQ_NOTEBOOK_PRACTICED, next); };
+}
+function readLocalProof(key: string) {
+  try { return window.localStorage.getItem(key) ?? ""; } catch { return ""; }
+}
+
+function LibraryContents({ mode, guide, history, destination, relevant, onRetry, onAction, onSelect, onNavigate, ownerId, cycle, practiceOnly }: LibraryProps) {
+  const notebookProof = useSyncExternalStore(subscribeExerciseProof, () => readLocalProof(notebookPracticeProofKey(ownerId ?? "anonymous")), emptyProof);
+  const diceProof = useSyncExternalStore(subscribeExerciseProof, () => ownerId ? readLocalProof(`kq:loic:dice:proof:v1:${encodeURIComponent(ownerId)}`) : "", emptyProof);
+  const [farmAnswer, setFarmAnswer] = useState<"wait" | "transfer" | undefined>();
   const navigate = useDialogNavigation();
   const active = mode === "active";
   const firstSteps = guide.lessons.filter(({ lesson }) => lesson.kind === "initial");
@@ -62,7 +80,7 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
       <details>
         <summary>
           <strong>{lesson.title}</strong>
-          <span className={styles.lessonStatus}>{statusLabels[status]}</span>
+          <span className={styles.lessonStatus}>{status === "completed" ? (practiceOnly ? "Essayé" : loicLessonProofLabel(lesson.id)) : guide.pastFirstCulture && lesson.id === "supplies" ? "À revoir au prochain semis" : statusLabels[status]}</span>
         </summary>
         <p>{lesson.body}</p>
         <p><strong>{lesson.action}</strong></p>
@@ -77,20 +95,50 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
       <p>{history === "checking" ? "Lecture des acquis…" : history === "partial" ? "Historique partiel. Seuls les gestes vérifiés comptent." : "Historique indisponible. Tes acquis enregistrés ici sont conservés."}</p>
       {history !== "checking" && <button type="button" onClick={onRetry}>Vérifier à nouveau</button>}
     </div>}
-    <section className={styles.librarySection} data-loic-point-paths aria-label="Trois façons de te classer">
-      <h3>Trois façons de te classer</h3>
-      <p>Les points de l’entreprise et des dégustations se lisent dans « Mon rang et mes gains ». Pour les duels, consulte le tableau de l’Arène.</p>
+    <section className={styles.librarySection} data-loic-point-paths aria-label="Les trois parcours de Loïc">
+      <h3>Choisis ton parcours</h3>
       <ul className={styles.pathways}>
         {LOIC_POINT_PATHS.map(path => <li key={path.id} data-loic-point-path={path.id}>
+          <div className={styles.pathIntroduction}>
+            <strong>{path.title}</strong>
+            <span>{path.intro}</span>
+            {(path.id === "arena" && diceProof || path.id === "tasting" && notebookProof === KQ_NOTEBOOK_PRACTICE_PROOF)
+              && <small className={styles.lessonStatus} data-loic-path-proof="practice">Essayé</small>}
+            <button type="button" className={styles.primary} onClick={() => navigate(() => {
+              if (path.id === "farm" && !active) onAction({type:mode === "invited" ? "start" : "resume"});
+              if (path.id === "farm" && cycle?.flowerId) {
+                const next = cycle.sold ? "bed" : cycle.transferred ? "storage" : "drying";
+                const href = getKqLoicCycleHref(cycle,next);
+                if (href) { onNavigate({...path.destination,href}); return; }
+              }
+              if (path.id === "farm" && cycle?.runId) {
+                const href = getKqLoicCycleHref(cycle,"game");
+                if (href) { onNavigate({view:"game",href}); return; }
+              }
+              onNavigate(path.destination);
+            })}><KqPrintedArt kind={path.id === "farm" ? "warehouse" : path.id === "arena" ? "arena" : "field-guide"} variant="destination" className={styles.pathArt} />{path.id === "farm" && cycle ? "Reprendre mon suivi" : path.action}</button>
+          </div>
           <details>
-            <summary><strong>{path.title}</strong><span>{path.intro}</span></summary>
+            <summary>Détails du parcours</summary>
             <p>{path.detail}</p>
-            <button type="button" onClick={() => navigate(() => onNavigate(path.destination))}><KqPrintedArt kind={path.id === "farm" ? "warehouse" : path.id === "arena" ? "arena" : "field-guide"} variant="destination" className={styles.pathArt} />{path.action}</button>
           </details>
         </li>)}
       </ul>
+      <details className={styles.help} data-loic-farm-example>
+        <summary>Essayer sans lot ni dépense</summary>
+        <h4>Exemple fictif : un lot n’est pas encore sec</h4>
+        <p>Le Séchoir indique une échéance future. Qu’est-ce que tu peux faire maintenant ?</p>
+        <div className={styles.actions}>
+          <button type="button" onClick={()=>setFarmAnswer("wait")}>Lire l’échéance</button>
+          <button type="button" onClick={()=>setFarmAnswer("transfer")}>Transférer tout de suite</button>
+        </div>
+        {farmAnswer && <p role="status">{farmAnswer === "wait"
+          ? "Essayé. Le lot reste au Séchoir. Pour le déplacer plus tard, il doit être sec et tenir entier au Stockage."
+          : "Le transfert n’est pas disponible. Lis l’échéance et vérifie ensuite qu’il y aura assez de place."}</p>}
+      </details>
     </section>
-    {(history === "ready" || guide.completed > 0) && <>
+    {guide.pastFirstCulture && <p data-loic-first-culture-past>Première culture déjà réalisée. Les lectures anciennes restent à revoir, sans rien acheter ni ressemer.</p>}
+    {!guide.pastFirstCulture && (history === "ready" || guide.completed > 0) && <>
       <KqProgressMeter label="Gestes de départ validés" value={guide.completed} max={firstSteps.length} />
       {!guide.initialComplete && <p>{guide.skipped > 0 && `${guide.skipped} passé${guide.skipped > 1 ? "s" : ""} · `}{guide.pending} à découvrir ou à vérifier</p>}
     </>}
@@ -142,7 +190,7 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
 }
 
 export function KqTutorialLibrary({ open, onClose, ...props }: LibraryProps & { open: boolean; onClose: () => void }) {
-  return <AppDialog open={open} onClose={onClose} title="Guide de Loïc" closeLabel="Fermer le guide de Loïc"
+  return <AppDialog open={open} onClose={onClose} title="Apprendre avec Loïc" closeLabel="Fermer le guide de Loïc"
     className={styles.library} bodyClassName={styles.libraryBody} dialogProps={{ "data-sylvain-library": true }}>
     <LibraryContents {...props} />
   </AppDialog>;

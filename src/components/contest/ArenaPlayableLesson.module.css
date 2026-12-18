@@ -13,3 +13,6 @@
  .guideRestart:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
 }
 @media (max-width: 700px) { .guideDock { padding: 9px 12px; } .guideRestart { display: none; } }
+
+.practiceActions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.practiceActions > button { min-height: 44px; }

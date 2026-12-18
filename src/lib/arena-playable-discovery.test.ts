@@ -58,8 +58,12 @@ describe("isolated visual discovery lessons", () => {
   it("accepts only a complete notebook form and returns an unpublished local review", async () => {
     const api = createDiscoveryTransport("notebook");
     expect((await api.request("/api/contest/reviews", post({ entryId: DISCOVERY_NOTEBOOK_ENTRY.id, scores: {} }))).ok).toBe(false);
-    const response = await api.request("/api/contest/reviews", post({ entryId: DISCOVERY_NOTEBOOK_ENTRY.id, scores: Object.fromEntries(CONTEST_SCORE_CRITERIA.map(key => [key, 65])), consumptionMethod: "vaporizer", comment: "Notes fictives.", aromaTags: [] }));
-    expect((await response.json()).review).toMatchObject({ id: "tutorial-review", status: "pending", comment: "Notes fictives." });
+    const form = { entryId: DISCOVERY_NOTEBOOK_ENTRY.id, scores: Object.fromEntries(CONTEST_SCORE_CRITERIA.map(key => [key, 65])), consumptionMethod: "vaporizer", comment: "Notes fictives.", aromaTags: [] };
+    expect((await api.request("/api/contest/reviews", post(form))).status).toBe(400);
+    expect((await api.request("/api/contest/reviews", post({ ...form, modeConfirmed: true, evaluatedCriteria: CONTEST_SCORE_CRITERIA.slice(0, 9) }))).status).toBe(400);
+    expect(api.progress().complete).toBe(false);
+    const response = await api.request("/api/contest/reviews", post({ ...form, modeConfirmed: true, evaluatedCriteria: CONTEST_SCORE_CRITERIA }));
+    expect(await response.json()).toMatchObject({ fictional: true, published: false, review: { id: "tutorial-review", comment: "Notes fictives." } });
     expect(api.progress().complete).toBe(true);
   });
   it("rejects unknown or unrelated operations without ever falling back to fetch", async () => {

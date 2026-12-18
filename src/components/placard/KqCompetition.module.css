@@ -114,3 +114,29 @@
 .hallHotspot[data-hall-hotspot="competition-table"] { left:34%; top:43%; width:26%; height:24%; }
 .hallHotspot[data-hall-hotspot="competition-board"] { left:75%; top:36%; width:13%; height:28%; }
 .arena button.hallHotspot:hover,.arena button.hallHotspot:focus-visible { outline:3px solid #fff1ca; box-shadow:0 0 0 3px #1c5752; }
+
+/* Loïc's assistance stays in flow: it cannot cover a rolled result, a cost or a button. */
+.loicDiceGuide {
+  min-inline-size:0;
+  border:11px solid transparent;
+  border-image:var(--game-panel-paper,url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch;
+  padding:.45rem clamp(.35rem,2vw,.9rem);
+}
+.loicDiceGuide h3 { margin:.1rem 0 .35rem; }
+.loicDiceGuide .lessonProof { color:#284b38; font-weight:750; font-size:.9rem; }
+.loicDiceGuide summary { min-block-size:44px; }
+.guideOpen { justify-self:start; }
+@media (max-width:380px) { .loicDiceGuide .nav > button { flex:1 1 11rem; } }
+.arena[data-loic-dice-current="table"] button[data-arena-station="competition-table"]:not(:disabled),
+.arena[data-loic-dice-current="practice"] button[data-loic-dice-control="practice"]:not(:disabled),
+.arena[data-loic-dice-current="buddie"] button[data-loic-dice-control="buddie"]:not(:disabled),
+.arena[data-loic-dice-current="example"] button[data-loic-dice-control="example"]:not(:disabled),
+.arena[data-loic-dice-current="start"] button[data-loic-dice-control="start"]:not(:disabled),
+.arena[data-loic-dice-current="check"] button[data-loic-dice-control="check"]:not(:disabled),
+.arena[data-loic-dice-current="roll"] button[data-loic-dice-control="roll"]:not(:disabled),
+.arena[data-loic-dice-current="resolve"] button[data-loic-dice-control="resolve"]:not(:disabled),
+.arena[data-loic-dice-current="next"] button[data-loic-dice-control="next"]:not(:disabled),
+.arena[data-loic-dice-current="ranking"] button[data-loic-dice-control="ranking"]:not(:disabled) {
+  outline:2px solid #18514d;
+  outline-offset:2px;
+}

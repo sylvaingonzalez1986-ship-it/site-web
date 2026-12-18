@@ -25,8 +25,9 @@ function isStorageSnapshot(value: KqStorageSnapshot | null): value is KqStorageS
 }
 
 /** Shared stock manager, whether entered from a harvest or from the warehouse. */
-export function KqHarvestStorage({ initialFlowerId, focusRequest, onReturnToStorageCell, lotLocations, onLocateStorageCell, onOpenMarket, onOpenArena, onOpenOverview, onOpenWarehouse, juryReturnView = "harvests", showOverviewLink = true, showWarehouseLink = true, compactInventory = false, disabled = false, onBusyChange, onStorageChange, onErrorChange, onStored }: {
+export function KqHarvestStorage({ initialFlowerId, runByFlowerId, focusRequest, onReturnToStorageCell, lotLocations, onLocateStorageCell, onOpenMarket, onOpenArena, onOpenOverview, onOpenWarehouse, juryReturnView = "harvests", showOverviewLink = true, showWarehouseLink = true, compactInventory = false, disabled = false, onBusyChange, onStorageChange, onErrorChange, onStored }: {
   initialFlowerId?: string;
+  runByFlowerId?: Readonly<Record<string, string>>;
   focusRequest?: number;
   onReturnToStorageCell?: () => void;
   lotLocations?: readonly KqStorageLotLocation[];
@@ -155,7 +156,7 @@ export function KqHarvestStorage({ initialFlowerId, focusRequest, onReturnToStor
     </div>
     {notice ? <p className={styles.storageNotice} role="status">{notice}</p> : null}
     {sale.dialog}
-    <KqWarehouseHarvests storage={storage} initialFlowerId={initialFlowerId} focusRequest={focusRequest} onReturnToStorageCell={onReturnToStorageCell} lotLocations={lotLocations} onLocateStorageCell={onLocateStorageCell} disabled={pending || disabled} error={error} showOverviewLink={showOverviewLink} showCapacityDetails={!compactInventory}
+    <KqWarehouseHarvests storage={storage} initialFlowerId={initialFlowerId} runByFlowerId={runByFlowerId} focusRequest={focusRequest} onReturnToStorageCell={onReturnToStorageCell} lotLocations={lotLocations} onLocateStorageCell={onLocateStorageCell} disabled={pending || disabled} error={error} showOverviewLink={showOverviewLink} showCapacityDetails={!compactInventory}
       onRetry={() => void poll.current?.refresh()} onOpenHarvests={onOpenOverview}
       onOpenWorkshop={onOpenMarket} onOpenArena={onOpenArena} onIndividualJury={flowerId => act({ action: "individual-jury", flowerId })} juryReturnView={juryReturnView} onSellOverflow={sale.review}
       onPlace={(flowerId, containerCode) => act({ action: "place", flowerId, containerCode })}

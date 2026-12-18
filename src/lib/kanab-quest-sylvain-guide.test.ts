@@ -199,8 +199,8 @@ describe("les trois parcours de points", () => {
   it("sépare les destinations et l’effet de chaque parcours", () => {
     expect(LOIC_POINT_PATHS.map(path => path.destination)).toEqual([
       { view: "workshop", section: "equipment" },
-      { view: "competition" },
-      { view: "notebook", href: "/arene/carnet/regular" },
+      { view: "competition", href: "/arene/placard?view=competition&guide=loic-dice" },
+      { view: "notebook", href: "/arene/carnet/regular?learn=notebook" },
     ]);
     expect(LOIC_POINT_PATHS[0].detail).toContain("ventes encaissées");
     expect(LOIC_POINT_PATHS[1].detail).toContain("distinct du Général");

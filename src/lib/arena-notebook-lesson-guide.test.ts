@@ -30,12 +30,15 @@ describe("Carnet — explanations advance only with the player's confirmation", 
       .toEqual(CONTEST_SCORE_CRITERIA.map(criterion => `notebook:score-${criterion}`));
     expect(ids.indexOf("notebook:aromas-review")).toBeLessThan(ids.indexOf("notebook:score-cold_aroma"));
     expect(ids.indexOf("notebook:other-aroma")).toBeLessThan(ids.indexOf("notebook:other-aroma-detail"));
-    expect(ids.indexOf("notebook:profile")).toBeLessThan(ids.indexOf("notebook:score-overall_impression"));
+    expect(ids.indexOf("notebook:profile")).toBeGreaterThan(ids.indexOf("notebook:score-overall_impression"));
+    expect(NOTEBOOK_LESSON_CHECKPOINTS.find(step => step.id === "notebook:profile")?.selector).toBe("[data-notebook-profile] > summary");
   });
 
-  it("still requires the native submission after all explanations were acknowledged", () => {
+  it("still requires re-reading and the native submission after all explanations were acknowledged", () => {
     const acknowledgements = NOTEBOOK_LESSON_CHECKPOINTS.map(step => step.id);
-    expect(getReleveLessonGuide("notebook", { complete: false, instruction: "" }, acknowledgements)[0].id).toBe("notebook:submit");
+    const actions = getReleveLessonGuide("notebook", { complete: false, instruction: "" }, acknowledgements);
+    expect(actions[0]).toMatchObject({ id: "notebook:recap", selector: "[data-notebook-review]:not(:disabled)" });
+    expect(actions[1]).toMatchObject({ id: "notebook:submit", selector: "[data-notebook-review-confirm] [data-notebook-submit]:not(:disabled)" });
     expect(getReleveLessonGuide("notebook", { complete: true, instruction: "" }, acknowledgements)[0].id).toBe("notebook:complete");
     expect(getNotebookLessonGuide([])[0].id).toBe("notebook:mode");
   });

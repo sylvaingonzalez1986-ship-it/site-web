@@ -1,4 +1,5 @@
 import type { SylvainLessonId, SylvainObservations } from "./kanab-quest-sylvain-guide";
+import { readKqLoicCycle, sameKqLoicObject, type KqLoicCycle, type KqLoicEvidence } from "./kq-loic-cycle";
 
 function isObservable(node: Element): boolean {
   for (let element: Element | null = node; element; element = element.parentElement) {
@@ -16,7 +17,7 @@ function isObservable(node: Element): boolean {
 // A loaded panel makes a tip relevant; it does not prove that the player used it.
 // Prefer a disclosure, a read-only detail, or an official receipt over a purchase.
 const discoveries: { id: SylvainLessonId; context: string; evidence?: string }[] = [
-  { id: "livingBed", context: "button[data-bed-ecosystem-open]:enabled", evidence: "dialog[data-bed-ecosystem][open]" },
+  { id: "livingBed", context: "button[data-bed-ecosystem-open]:enabled", evidence: "[data-loic-inhabitant]" },
   { id: "mulch", context: "[data-mulch-nutrients] > summary", evidence: "[data-mulch-nutrients][open]" },
   { id: "coverage", context: "[data-coverage-details]:not([data-coverage-details=zone])", evidence: "[data-coverage-details] details[open]" },
   { id: "cleaning", context: "[data-warehouse-clean-step]:enabled, [data-sylvain-cleaning-pending]", evidence: "[data-sylvain-seen~=cleaning]" },
@@ -24,29 +25,32 @@ const discoveries: { id: SylvainLessonId; context: string; evidence?: string }[]
     evidence: "[data-irrigation-zone-settings][open], [data-irrigation-section=network] [data-irrigation-link-status]" },
   { id: "inputs", context: "[data-care-hub-tool=stock]:enabled, [data-zone-intrants] > summary, [data-zone-restock] > summary",
     evidence: "[data-irrigation-tools] [data-care-shelf], [data-zone-intrants][open] [data-care-zone-product], [data-zone-restock][open] [data-supply-stock]" },
+  { id: "nutrition", context: "[data-sylvain-target~=nutrition-open], [data-nutrient-select][data-known=true]", evidence: "[data-loic-nutrient-read]" },
+  { id: "accounts", context: "[data-staff-accounting] [data-sylvain-target~=accounts-read]", evidence: "[data-loic-accounting-read=journal]" },
   { id: "care", context: "[data-bed-incident-clue], [data-plan-inspect-crop]:enabled[data-alert=true], [data-sylvain-run] [data-culture-care][data-critical=true], [data-sylvain-run] [data-care-alert][data-alert=true], [data-incident-signs] summary[data-sylvain-target~=care-signs], [data-incident-pending]",
     evidence: "[data-incident-signs][open] li, [data-incident-observation][data-incident-inspected=true], details[data-care-field-guide][open], [data-sylvain-run][data-sylvain-care-confirmed=true]" },
+  { id: "plant", context: "[data-plant-open]:enabled, [data-plant-revision]", evidence: "[data-loic-plant-preview=true]" },
   { id: "zones", context: "[data-coverage-details=zone], [data-warehouse-zone-menu]", evidence: "[data-warehouse-zone-menu] [data-zone-section=equipment][aria-pressed=true]" },
   { id: "staff", context: "[data-staff-desk][data-guide-staff-ready=true]", evidence: "[data-sylvain-seen~=staff], [data-staff-weekly-planner]" },
   { id: "air", context: "[data-warehouse-air-panel]", evidence: "[data-air-coverage-toggle][aria-pressed=true], [data-air-machine-detail], [data-coverage-details=air]" },
   { id: "camera", context: "[data-sylvain-installed-cameras]:not([data-sylvain-installed-cameras='0'])", evidence: "[data-sylvain-seen~=camera] button[aria-pressed=true]" },
   { id: "alarm", context: "[data-sylvain-alarm=owned]", evidence: "[data-sylvain-seen~=alarm]" },
   { id: "subscription", context: "[data-sylvain-monitoring=suspended][data-sylvain-period-paid=true]", evidence: "[data-sylvain-seen~=subscription]" },
-  { id: "harvest", context: "[data-guide-harvest-confirmed=true], [data-sylvain-seen~=harvest]", evidence: "[data-guide-harvest-confirmed=true]" },
-  { id: "transfer", context: "[data-drying-transfer-row], [data-drying-transfer-check], [data-drying-transfer-confirmed]",
-    evidence: "[data-conservation-lot][data-selected=true] [data-kq-storage-transfer-history]" },
-  { id: "drying", context: "[data-drying-register], [data-post-harvest=drying]:not([data-postharvest-view=shop])", evidence: "[data-dryer-climate-details][open], [data-dryer-equipment-details][open]" },
-  { id: "storage", context: "[data-conservation-lot] [data-lot-details], [data-storage-summary-details], [data-storage-console]" },
-  { id: "trim", context: "[data-guide-trim-ready=true] [data-guide-trim-state=required], [data-open-trim]:enabled", evidence: "[data-guide-trim-ready=true] :is([data-guide-trim-state=queued],[data-guide-trim-state=running],[data-guide-trim-state=complete])" },
+  { id: "harvest", context: "[data-guide-harvest-confirmed=true]" },
+  { id: "transfer", context: "[data-drying-transfer-row][data-drying-balance=ready] [data-drying-transfer]:enabled, [data-drying-transfer-row][data-drying-balance=blocked] [data-drying-open-storage]:enabled, [data-drying-transfer-check], [data-drying-transfer-confirmed]" },
+  { id: "drying", context: "[data-active-drying-lot], [data-drying-transfer-row]" },
+  { id: "storage", context: "[data-conservation-lot] [data-lot-details]" },
+  { id: "trim", context: "[data-guide-trim-ready=true] [data-guide-trim-state=required], [data-open-trim]:enabled", evidence: undefined },
   { id: "processing", context: "[data-warehouse-extracts][data-commerce-lot], [data-workshop-scene] [data-workshop-machine-state]", evidence: "dialog[data-workshop-machine-dialog][open]" },
   { id: "encyclopedia", context: "[data-cannabis-reference] [data-reference-entry], [data-school-destination=learn]:enabled", evidence: "[data-cannabis-article]" },
   { id: "arenaTable", context: "[data-arena-station=competition-table]:enabled", evidence: "[data-loic-arena-modes]" },
   { id: "quarter", context: "[data-village-season][data-village-phase]", evidence: "[data-village-prototype][data-village-building-open=true]" },
   { id: "individualJury", context: "[data-open-individual-jury]:enabled, [data-individual-jury-receipt]", evidence: "[data-individual-jury-receipt]" },
   { id: "arenaBoard", context: "[data-arena-station=competition-board]:enabled", evidence: "[data-loic-arena-board]" },
-  { id: "generalPoints", context: "[data-kq-rank-trigger]:enabled, [data-loic-rank-details] > summary", evidence: "[data-loic-rank-details][open]" },
-  { id: "commerce", context: "[data-commerce-lot]:not([data-warehouse-extracts])", evidence: "[data-commerce-preparation] [data-preparation-details][open], [data-sale-conditions][open], [data-guide-sale-confirmed=true]" },
-  { id: "returnBed", context: "[data-commerce-sale-receipt] [data-commerce-return-bed]", evidence: "[data-bed-repeat-sowing=true]" },
+  { id: "generalPoints", context: "[data-kq-rank-trigger]:enabled, [data-loic-rank-details] > summary", evidence: "[data-loic-rank-details][open][data-loic-contributions=ready]" },
+  { id: "commerce", context: "[data-commerce-lot]:not([data-warehouse-extracts])" },
+  { id: "sale", context: "[data-commerce-lot]:not([data-warehouse-extracts]) [data-sales-channel], [data-guide-sale-confirmed=true]" },
+  { id: "returnBed", context: "[data-commerce-sale-receipt] [data-commerce-return-bed]" },
   { id: "missions", context: "[data-sylvain-seen~=missions] [data-mission-track]", evidence: "[data-mission-overview][open], [data-mission-receipt][data-receipt-fresh=true]" },
   { id: "cards", context: "[data-sylvain-seen~=cards] button[data-card-code]:enabled", evidence: "dialog[data-tutorial-card-detail][open]" },
   { id: "bank", context: "[data-sylvain-seen~=bank] [data-bank-schedule-details]", evidence: "[data-sylvain-seen~=bank] [data-bank-schedule-details][open]" },
@@ -80,7 +84,18 @@ export function getLoicHistoricalAchievements(payload: unknown): string[] {
   return hasRun ? ["install", "prepare", "launch"] : [];
 }
 
-export function readSylvainObservations(root: ParentNode): SylvainObservations {
+export function readSylvainObservations(root: ParentNode, currentCycle?: KqLoicCycle): SylvainObservations {
+  const identity = (e?: Element, override?: string): KqLoicEvidence | undefined => readKqLoicCycle(e && {
+    zoneId: e.getAttribute("data-loic-lot-zone") ?? e.getAttribute("data-culture-zone") ?? e.getAttribute("data-warehouse-unified-zone"),
+    runId: e.getAttribute("data-loic-lot-run") ?? e.getAttribute("data-loic-active-run") ?? e.getAttribute("data-sylvain-run"),
+    flowerId: override ?? e.getAttribute("data-guide-flower-id") ?? e.getAttribute("data-drying-transfer-row") ?? e.getAttribute("data-commerce-flower"),
+    transferred: e.getAttribute("data-drying-transfer-confirmed") !== null || !!e.querySelector("[data-kq-storage-transfer-history]") || undefined,
+    sold: e.getAttribute("data-guide-sale-confirmed") === "true" || undefined,
+  });
+  const lotSelector = "[data-active-drying-lot], [data-drying-transfer-row], [data-conservation-lot], [data-commerce-lot]:not([data-warehouse-extracts])";
+  const cycleCandidates = (selector: string) => Array.from(root.querySelectorAll(selector)).filter(isObservable);
+  const candidates = cycleCandidates(lotSelector);
+  const matching = currentCycle ? candidates.find(e => { const candidate = identity(e); return candidate && sameKqLoicObject(currentCycle, candidate); }) : undefined;
   function find(selector: string): Element | undefined {
     const element = "nodeType" in root && root.nodeType === 1 ? root as Element : undefined;
     if (element?.matches(selector) && isObservable(element)) return element;
@@ -161,7 +176,28 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
   if (find("[data-plan-inspect-crop]:enabled[data-alert=true]")) hints.care = "Examine les signes de cette culture avant de décider si tu interviens.";
   if (find("[data-incident-signs] summary[data-sylvain-target~=care-signs]")) hints.care = "Ouvre « Voir les signes observés ». Lire les signes n’engage aucun soin.";
   if (find("[data-care-waiting], [data-incident-pending]")) hints.care = "Un soin est en attente de bilan. Consulte le suivi avant d’en prévoir un autre.";
-  const dryingRow = find("[data-drying-selected][data-drying-balance]")
+  const explicitlyFocused = find("[data-drying-selected][data-drying-balance], [data-conservation-lot][data-selected=true], [data-commerce-lot]:not([data-warehouse-extracts]), [data-loic-active-run][data-loic-run-selected=true], [data-sylvain-run][data-culture-zone], [data-warehouse-unified-zone][open]");
+  const focalLot = identity(explicitlyFocused);
+  const activeCrops = cycleCandidates("[data-loic-active-run]");
+  const activeCount = find("[data-loic-active-count]")?.getAttribute("data-loic-active-count");
+  const direct = find("[data-drying-transfer-confirmed], [data-guide-sale-confirmed=true], [data-guide-harvest-confirmed=true]");
+  const cycleEvidence = identity(direct) ?? identity(matching) ?? focalLot ??
+    (candidates.length === 1 ? identity(candidates[0]) : activeCrops.length === 1 ? identity(activeCrops[0]) : undefined);
+  const sameLot = (node: Element | undefined) => {
+    const evidence = identity(node);
+    return !!evidence && (!currentCycle ? !!cycleEvidence && sameKqLoicObject(cycleEvidence, evidence) : sameKqLoicObject(currentCycle, evidence));
+  };
+  if (sameLot(find("[data-guide-harvest-confirmed=true]"))) achieved.push("harvest");
+  if (sameLot(find("[data-guide-sale-confirmed=true]"))) achieved.push("sale");
+  if (sameLot(find("[data-drying-transfer-confirmed]"))) achieved.push("transfer");
+  if (currentCycle?.sold && currentCycle.zoneId &&
+    find("[data-warehouse-unified-zone][open]")?.getAttribute("data-warehouse-unified-zone") === currentCycle.zoneId) achieved.push("returnBed");
+  const commerce = find("[data-commerce-lot]:not([data-warehouse-extracts])");
+  if (sameLot(commerce) && commerce?.querySelector("[data-commerce-preparation] [data-preparation-details][open], [data-sale-conditions][open]")) achieved.push("commerce");
+  const currentTrim = find("[data-guide-trim-flower-id][data-guide-trim-state=complete]");
+  if (currentCycle?.flowerId && currentTrim?.getAttribute("data-guide-trim-flower-id") === currentCycle.flowerId) achieved.push("trim");
+
+  const dryingRow = matching?.matches("[data-drying-balance]") ? matching : find("[data-drying-selected][data-drying-balance]")
     ?? (root.querySelectorAll("[data-drying-transfer-row]").length === 1 ? find("[data-drying-transfer-row]") : undefined);
   const drying = dryingRow?.getAttribute("data-drying-balance");
   const transferError = find("[data-drying-register] [role=alert]")?.textContent?.trim();
@@ -173,12 +209,23 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
   else if (drying === "drying" || find("[data-active-drying-lot=drying], [data-active-drying-lot=preparing]")) hints.drying = "Le lot n’est pas encore sec. Consulte son échéance et reviens au moment indiqué.";
   else if (drying === "ready") hints.drying = "Le lot est prêt. Compare son poids avec la place libre avant de décider de le transférer.";
   if (hints.drying) hints.transfer = hints.drying;
-  const storageLot = find("[data-conservation-lot][data-selected=true]")
+  const ownDryerLot = matching?.matches("[data-active-drying-lot], [data-drying-transfer-row]") ? matching
+    : dryingRow ?? (candidates.length === 1 && candidates[0].matches("[data-active-drying-lot]") ? candidates[0] : undefined);
+  if (sameLot(ownDryerLot) && ownDryerLot?.querySelector("details[open] [data-sylvain-target=drying-lot-details]")) achieved.push("drying");
+  const dryerStatus = find("[data-loic-dryer-status]")?.getAttribute("data-loic-dryer-status");
+  if (dryerStatus === "empty") hints.room = "Aucun lot au Séchoir. Vérifie la capacité installée ou retourne au suivi de ta culture.";
+  if (dryerStatus === "loading" || dryerStatus === "unavailable") hints.room = "Lecture du Séchoir à confirmer. Aucune quantité n’est déduite d’un relevé manquant.";
+  if (find("dialog[data-bed-ecosystem][open]") && !find("[data-loic-inhabitant], [data-sylvain-target~=living-inhabitant], [data-sylvain-target~=living-picker]"))
+    hints.livingBed = "Aucune fiche d’habitant disponible dans ce relevé. Tu peux examiner les indices du sol sans rien acheter.";
+  if (find("[data-loic-rank-details][open][data-loic-contributions=unavailable]")) hints.generalPoints = "Le rang est consultable ; le détail des contributions n’est pas disponible.";
+  const storageLot = matching?.matches("[data-conservation-lot]") ? matching : find("[data-conservation-lot][data-selected=true]")
     ?? (root.querySelectorAll("[data-conservation-lot]").length === 1 ? find("[data-conservation-lot]") : undefined);
   const spaceForDryer = find("[data-storage-for-dryer]");
   const chosenLotDetail = storageLot?.querySelector("[data-lot-details][open]");
-  if (!spaceForDryer && ((chosenLotDetail && isObservable(chosenLotDetail))
-    || (!storageLot && find("[data-storage-summary-details][open], [data-conservation-lot] [data-lot-details][open]")))) achieved.push("storage");
+  if (!spaceForDryer && sameLot(storageLot) && chosenLotDetail && isObservable(chosenLotDetail)) achieved.push("storage");
+  if (sameLot(storageLot) && storageLot?.querySelector("[data-kq-storage-transfer-history]") && (storageLot.getAttribute("data-selected") === "true" || currentCycle?.flowerId)) achieved.push("transfer");
+  if (!spaceForDryer && !find("[data-conservation-lot]") && find("[data-loic-storage-status=ready]")) hints.room = "Aucun lot au Stockage. Regarde la place libre ; tes lots restent au Séchoir jusqu’au transfert.";
+  if (find("[data-loic-storage-status=loading], [data-loic-storage-status=unavailable]")) hints.room = "Stockage non lu. Vérifie le chargement avant de conclure qu’il est vide.";
   if (storageLot?.getAttribute("data-guide-storage-surplus") === "true") hints.storage = "Une partie du lot n’est pas protégée. Ouvre ses détails pour comparer le poids et la place réservée.";
   else if (storageLot?.getAttribute("data-guide-storage-step") === "curing") hints.storage = "L’affinage continue pendant ton absence. La date de fin est dans les détails du lot.";
   else if (!storageLot && find("[data-conservation-lot]")) hints.storage = "Choisis le lot qui t’intéresse, puis ouvre ses détails.";
@@ -196,7 +243,14 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
     // before they have examined the signs. An explicit replay stays possible.
     const competingTip = hints.care && (lesson.id === "inputs" || lesson.id === "irrigation");
     if (!competingTip && find(lesson.context)) relevant.push(lesson.id);
-    if (lesson.evidence && find(lesson.evidence)) achieved.push(lesson.id);
+    const proof = lesson.evidence && find(lesson.evidence);
+    if (!proof) continue;
+    if (currentCycle?.zoneId && (lesson.id === "livingBed" || lesson.id === "nutrition" || lesson.id === "plant")) {
+      const room = find("dialog[data-bed-ecosystem][open], dialog[data-loic-plant-zone][open]");
+      const zone = room?.getAttribute("data-loic-lot-zone") ?? room?.getAttribute("data-loic-plant-zone");
+      if (zone !== currentCycle.zoneId || !room?.contains(proof)) continue;
+    }
+    achieved.push(lesson.id);
   }
   const personalZoneCount = warehouse?.getAttribute("data-sylvain-eligible-zone-count");
   const explicitInstallRecovery = find("[data-sylvain-culture-recovery=install]");
@@ -206,5 +260,8 @@ export function readSylvainObservations(root: ParentNode): SylvainObservations {
     if (explicitInstallRecovery || personalZoneCount === "0") recovery = "install";
     else if (explicitPrepareRecovery || Number(personalZoneCount) > 0 && warehouse?.getAttribute("data-guide-assigned-zone-count") === "0") recovery = "prepare";
   }
-  return { achieved, relevant, hints, recovery, firstStep: warehouse?.getAttribute("data-warehouse-first-step") ?? undefined };
+  if (currentCycle?.sold && currentCycle.zoneId) relevant.push("returnBed");
+  const activeCycle = officialRun || activeCrops.length ? true : activeCount === "0" ? false : undefined;
+  return { achieved, relevant, hints, recovery, activeCycle, cycleEvidence, focalLot,
+    firstStep: warehouse?.getAttribute("data-warehouse-first-step") ?? undefined };
 }

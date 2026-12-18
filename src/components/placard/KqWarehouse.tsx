@@ -2615,7 +2615,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const hasDryingActivity = transferableLots.length || dryingRuns.length || transferReceipt || transferError || uncertainTransfer || storageError;
   const dryingQueue = postHarvestView === "drying" ? <>
     {dryingInventory}
-    {hasDryingActivity || storage ? <section className={board.contextSection} aria-label="Lots au séchoir" data-drying-register>
+    {hasDryingActivity || storage ? <section className={board.contextSection} aria-label="Lots au séchoir" data-drying-register data-loic-dryer-status={storageError ? "unavailable" : !storage || !snapshot ? "loading" : !hasDryingActivity ? "empty" : "ready"}>
     <h3 tabIndex={-1} data-sylvain-target="drying-register">Lots au séchoir</h3>
     {transferableLots.length > 0 && <ul className={board.register}>{transferableLots.map(lot => <KqDryingBalance
         key={lot.flowerId} lot={lot} now={dryingNow} freshGrams={lot.harvestMassReceipt?.initialFreshGrams}
@@ -2633,7 +2633,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     </p>}
     {storageError && <p role="status">Liste des transferts indisponible pour le moment.</p>}
     {transferReceipt && <div>
-      <p role="status" tabIndex={-1} data-drying-transfer-confirmed><strong>{mass(transferReceipt.units / 10)} au Stockage.</strong> Affinage commencé.</p>
+      <p role="status" tabIndex={-1} data-drying-transfer-confirmed data-guide-flower-id={transferReceipt.flowerId}><strong>{mass(transferReceipt.units / 10)} au Stockage.</strong> Affinage commencé.</p>
       {onOpenPostHarvest && <button type="button" className={board.control} data-drying-see-received={transferReceipt.flowerId} data-sylvain-target="drying-receipt" onClick={() => {
         if (ownTransferHint?.flowerId === transferReceipt.flowerId) saveTransferHint(null);
         onOpenPostHarvest("storage", transferReceipt.flowerId);
@@ -2641,7 +2641,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     </div>}
     {dryingRuns.length ? <ul className={board.register}>{dryingRuns.map(run => {
       const buddieName = KQ_BUDDIES.find(buddie => buddie.code === run.buddieCode)?.name;
-      return <KqActiveDryingLot key={run.runId} name={run.varietyName ?? buddieName ?? "Récolte"} zone={run.zoneId ? labelZone(run.zoneId) : undefined}
+      return <KqActiveDryingLot key={run.runId} runId={run.runId} zoneId={run.zoneId ?? undefined} name={run.varietyName ?? buddieName ?? "Récolte"} zone={run.zoneId ? labelZone(run.zoneId) : undefined}
         cycle={run.cultureCycle!} loss={run.dryingLoss} freshGrams={run.harvestMassReceipt?.initialFreshGrams}
         expectedDryGrams={run.dryingLoss?.usableDryGrams} grossDryGrams={run.dryingLoss?.grossDryGrams} provisional={run.dryingLoss?.provisional} campaign={!!run.campaignId} showLotHumidity={!roomForecast || roomForecast.status !== "forecast" || !!run.campaignId} now={dryingNow} href={`/arene/placard?view=game&run=${encodeURIComponent(run.leaderRunId ?? run.runId)}`}
         onOpen={onOpenCulture} locked={dirty || pending} />;
@@ -2669,6 +2669,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     <section ref={page} className={`${styles.page} ${board.board}`} aria-labelledby={`${id}-title`} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} data-warehouse-v4 data-warehouse-workshop-page={inWorkshop || undefined} data-arena-tour-surface="warehouse"
       data-warehouse-first-step={firstStep}
       data-sylvain-warehouse-room={guidePlanReady ? room : undefined}
+      data-loic-active-count={guidePlanReady && snapshot?.activeRuns ? snapshot.activeRuns.length : undefined}
       data-sylvain-warehouse-mode={guidePlanReady ? editing ? "arrangement" : "pilotage" : undefined}
       data-warehouse-editing={editing || undefined}
       data-sylvain-warehouse-draft={dirty || undefined}
@@ -3034,7 +3035,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                 </div>}
               </>}
               {room === "storage" && <div>
-                {postHarvestView === "storage" && !issues.length && <KqWarehousePostHarvest kind="storage" state={draft} installedState={snapshot.state}
+                {postHarvestView === "storage" && !issues.length && <KqWarehousePostHarvest kind="storage" storageReadFailed={!!storageError} state={draft} installedState={snapshot.state}
                   billing={snapshot.storageClimateBilling} serviceReadout={snapshot.postHarvestService} maintenance={postHarvestMaintenance} disabled={locked || !!reservation} roomControls view="room"
                   storageFreeUnits={!storageError ? storage?.capacity?.freeUnits : undefined}
                   storage={!storageError ? storage : null} onOpenStorageLot={selectLot} storagePlanView={storagePlanView} locateStorageCell={locateStorageCell}
@@ -3046,7 +3047,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                   } : undefined} />}
                 {dirty && <p className={styles.warning}>Enregistre ou annule ton aménagement avant de déplacer les récoltes.</p>}
                 {staffStockLots.length > 0 && <KqStaffPostHarvest lots={staffStockLots} now={staffServerTime} storage />}
-                <KqHarvestStorage initialFlowerId={storageFlowerId} focusRequest={storageFocusRequest} onReturnToStorageCell={storageReturnCell ? returnToStorageCell : undefined} lotLocations={lotLocations} onLocateStorageCell={cellId => setLocateStorageCell({ id: cellId })} juryReturnView="workshop" showWarehouseLink={false} showOverviewLink={false} compactInventory={postHarvestView === "storage"}
+                <KqHarvestStorage initialFlowerId={storageFlowerId} runByFlowerId={Object.fromEntries([...storedOrCompletedRuns].map(([run, flower]) => [flower, run]))} focusRequest={storageFocusRequest} onReturnToStorageCell={storageReturnCell ? returnToStorageCell : undefined} lotLocations={lotLocations} onLocateStorageCell={cellId => setLocateStorageCell({ id: cellId })} juryReturnView="workshop" showWarehouseLink={false} showOverviewLink={false} compactInventory={postHarvestView === "storage"}
                   disabled={pending || loading || workshopBusy || dirty} onBusyChange={setStorageBusy} onStorageChange={acceptStorage} onErrorChange={setStorageError}
                   onStored={id => { if (currentService) setRoomEvent({ id, zoneId: currentService.id, gesture: "store" }); }}
                   onOpenMarket={(flowerId, section) => onOpenMarket ? onOpenMarket(flowerId, section) : router.push(destinationHref("market", flowerId, section))}
@@ -3057,7 +3058,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                   }} />
                 {issues.length ? <div role="alert"><p>{issues[0]}</p><button type="button" className={styles.secondary} onClick={() => postHarvestView ? resetDraft() : setMode(true)}>{postHarvestView ? "Revenir aux dimensions enregistrées" : "Corriger les dimensions sur le plan"}</button></div> : !postHarvestView && <details className={styles.storageEquipment} data-storage-equipment open={storageEquipmentOpen} onToggle={event => setStorageEquipmentOpen(event.currentTarget.open)}>
                   <summary><strong>{postHarvestView ? "Mes installations" : "Aménager le stockage et le climat"}</strong><span>Climatisation : {formatKqCash(snapshot.storageClimateBilling?.monthlyCostCents ?? installedClimateCost)} / mois de jeu</span></summary>
-                  <KqWarehousePostHarvest kind="storage" state={draft} installedState={snapshot.state} billing={snapshot.storageClimateBilling} serviceReadout={snapshot.postHarvestService} maintenance={postHarvestMaintenance} disabled={locked || !!reservation} roomControls={!!postHarvestView} onPlaceDevice={placeDevice} onEditZone={editServiceZone} onUpgradeZone={upgradeServiceZone} onSetStorageClimate={setStorageClimate}
+                  <KqWarehousePostHarvest kind="storage" storageReadFailed={!!storageError} state={draft} installedState={snapshot.state} billing={snapshot.storageClimateBilling} serviceReadout={snapshot.postHarvestService} maintenance={postHarvestMaintenance} disabled={locked || !!reservation} roomControls={!!postHarvestView} onPlaceDevice={placeDevice} onEditZone={editServiceZone} onUpgradeZone={upgradeServiceZone} onSetStorageClimate={setStorageClimate}
                     beforeConfiguration={postHarvestView ? undefined : protectionBanner} view={postHarvestView ? "room" : "all"} />
                 </details>}
               </div>}

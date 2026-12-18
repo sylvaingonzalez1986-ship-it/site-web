@@ -395,3 +395,7 @@
   .bookPanel .stepIntro { padding-bottom: 6px; }
   .bookPanel .stepMascot { display: none; }
 }
+
+.practiceRecap { display: grid; gap: .3rem; padding: 0; }
+.practiceRecap > div { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: .6rem; }
+.practiceRecap dd { margin: 0; font-weight: 700; }

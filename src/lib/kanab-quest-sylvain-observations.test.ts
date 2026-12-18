@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { KqLoicCycle } from "./kq-loic-cycle";
 import { warehouseFirstStep } from "./kq-warehouse-first-step";
 import { SYLVAIN_LESSONS } from "./kanab-quest-sylvain-guide";
 import { getLoicHistoricalAchievements, readSylvainObservations } from "./kanab-quest-sylvain-observations";
 
-function observedMarkup(matches: Record<string, Record<string, string>> = {}) {
+function observedMarkup(matches: Record<string, Record<string, string>> = {}, cycle?: KqLoicCycle) {
   const root = {
     querySelectorAll(selector: string) {
       return Object.hasOwn(matches, selector) ? [{
         matches: () => false,
         contains: () => true,
-        querySelector: () => null,
+        querySelector: (inner: string) => matches[selector][inner] === "yes" ? { matches: () => false, parentElement:null, ownerDocument:{ defaultView:null } } : null,
         querySelectorAll: (inner: string) => Object.hasOwn(matches, inner) ? [{
           matches: () => false, parentElement: null, ownerDocument: { defaultView: null },
         }] : [],
@@ -20,7 +21,7 @@ function observedMarkup(matches: Record<string, Record<string, string>> = {}) {
       }] : [];
     },
   };
-  return readSylvainObservations(root as unknown as ParentNode);
+  return readSylvainObservations(root as unknown as ParentNode, cycle);
 }
 
 describe("Conseils de Loïc selon les commandes disponibles", () => {
@@ -138,11 +139,11 @@ describe("Découvertes : la consultation suffit, jamais le simple chargement", (
   });
 
   it.each([
-    ["livingBed", "button[data-bed-ecosystem-open]:enabled", "dialog[data-bed-ecosystem][open]"],
+    ["livingBed", "button[data-bed-ecosystem-open]:enabled", "[data-loic-inhabitant]"],
     ["mulch", "[data-mulch-nutrients] > summary", "[data-mulch-nutrients][open]"],
     ["arenaTable", "[data-arena-station=competition-table]:enabled", "[data-loic-arena-modes]"],
     ["arenaBoard", "[data-arena-station=competition-board]:enabled", "[data-loic-arena-board]"],
-    ["generalPoints", "[data-kq-rank-trigger]:enabled, [data-loic-rank-details] > summary", "[data-loic-rank-details][open]"],
+    ["generalPoints", "[data-kq-rank-trigger]:enabled, [data-loic-rank-details] > summary", "[data-loic-rank-details][open][data-loic-contributions=ready]"],
     ["bank", "[data-sylvain-seen~=bank] [data-bank-schedule-details]", "[data-sylvain-seen~=bank] [data-bank-schedule-details][open]"],
     ["cards", "[data-sylvain-seen~=cards] button[data-card-code]:enabled", "dialog[data-tutorial-card-detail][open]"],
   ])("distingue la cible et sa consultation : %s", (lesson, selector, evidence) => {
@@ -181,7 +182,9 @@ describe("Soins, transfert et lots : garde-fous du guide", () => {
       "[data-drying-transfer-row], [data-drying-transfer-check], [data-drying-transfer-confirmed]": {} });
     expect(receipt.hints.transfer).toContain("Voir ce lot au Stockage");
     expect(receipt.achieved).not.toContain("transfer");
-    expect(observedMarkup({ "[data-conservation-lot][data-selected=true] [data-kq-storage-transfer-history]": {} }).achieved).toContain("transfer");
+    const stored = { "[data-conservation-lot][data-selected=true]": { "data-guide-flower-id": "lot-a", "data-selected":"true", "[data-kq-storage-transfer-history]":"yes" } };
+    expect(observedMarkup(stored, {flowerId:"lot-b"}).achieved).not.toContain("transfer");
+    expect(observedMarkup(stored, {flowerId:"lot-a"}).achieved).toContain("transfer");
   });
   it("ne termine pas l'aide de Stockage avec le détail d'un autre lot", () => {
     const chosen = { "[data-conservation-lot][data-selected=true]": { "data-guide-storage-step": "curing" } };
@@ -201,4 +204,27 @@ it("garde l’aide sur la capacité lorsqu’un autre lot occupe le Stockage", (
   expect(view.hints.storage).toMatch(/capacité libre/);
   expect(view.hints.storage).toMatch(/toujours au Séchoir/);
   expect(view.achieved).not.toContain("storage");
+});
+
+
+it("ne présente pas un Séchoir vide ou non lu comme un parcours de lot", () => {
+  const empty = observedMarkup({"[data-loic-dryer-status]":{"data-loic-dryer-status":"empty"}, "[data-drying-register]":{}});
+  expect(empty.hints.room).toContain("Aucun lot");
+  expect(empty.relevant).not.toContain("drying");
+  const unavailable = observedMarkup({"[data-loic-dryer-status]":{"data-loic-dryer-status":"unavailable"}});
+  expect(unavailable.hints.room).toContain("à confirmer");
+  expect(unavailable.hints.room).not.toContain("Aucun lot");
+});
+
+it("ouvre le Général sans valider une contribution indisponible", () => {
+  const current = observedMarkup({"[data-loic-rank-details][open][data-loic-contributions=unavailable]":{}});
+  expect(current.achieved).not.toContain("generalPoints");
+  expect(current.hints.generalPoints).toContain("n’est pas disponible");
+});
+
+it("une vente confirmée appartient au bon lot et ne se confond pas avec l’offre", () => {
+  const seen = {"[data-guide-sale-confirmed=true]":{"data-guide-sale-confirmed":"true","data-guide-flower-id":"lot-a"}};
+  expect(observedMarkup(seen, {flowerId:"lot-b"}).achieved).not.toContain("sale");
+  expect(observedMarkup(seen, {flowerId:"lot-a"}).achieved).toContain("sale");
+  expect(observedMarkup({"[data-commerce-lot]:not([data-warehouse-extracts])":{"data-commerce-flower":"lot-a","[data-commerce-preparation] [data-preparation-details][open], [data-sale-conditions][open]":"yes"}},{flowerId:"lot-a"}).achieved).toEqual(["commerce"]);
 });

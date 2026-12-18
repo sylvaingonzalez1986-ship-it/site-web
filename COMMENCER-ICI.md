@@ -1,5 +1,10 @@
 # Kanab Quest : reprises Astra
 
+## Branche de travail : les trois parcours de Loïc
+
+Lire [le périmètre et la recette](specs/loic-parcours-interactifs/README.md). La branche locale `kq/loic-parcours-interactifs` part du master qui contient le suivi des quantités au Séchoir. Elle refond l’aide de la Ferme, de la Table de dés et du Carnet fictif ; aucune migration, aucun recalcul de classement, aucun déploiement.
+
+
 ## Dernière passe : examen visuel de la plante
 
 **Lire [le bilan de l’examen visuel](docs/bete-de-concours/EXAMEN-PLANTE-VISUEL-2026-12-18.md)**. À la demande de Sylvain, trois intervenants explicitement sélectionnés sur `gpt-6.3-astra` ont remplacé le long compte rendu initial par une plante de repérage, une loupe et des indices sélectionnables. Évolution, stress réversible et pertes définitives sont distingués ; soins et comparaison des signes restent proches du visuel.

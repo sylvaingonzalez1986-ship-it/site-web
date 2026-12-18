@@ -45,7 +45,7 @@ function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
     <div className={css.terms}><span>Clôture : <b>{rankDeadline(pool.endsAt)}</b></span><span>Remise : <b>{rankDelivery(pool.formulaVersion)}</b></span></div>
     {onCompetition && <p><button className={css.action} type="button" onClick={onCompetition}>Classement de l’Arène</button> <small>Distinct de « Mon rang et mes gains ».</small></p>}
     {active && known && onDuel && <button className={css.action} type="button" onClick={onDuel}>Préparer un duel humain</button>}
-    {known && <details data-loic-rank-details><summary data-sylvain-target="general-points">Mes points et le rang suivant</summary>
+    {known && <details data-loic-rank-details data-loic-contributions={score ? "ready" : "unavailable"}><summary data-sylvain-target="general-points">Mes points et le rang suivant</summary>
       {score ? <><p>Carnet : {number(score.notebookScore)} pts · Duels : {number(score.placardScore)} pts · Entreprise : {number(score.businessScore)} pts.</p>
       {tasting && <p>Chaque fleur admissible distincte achetée avec avis validé vaut {ARENA_POINTS_PER_FLOWER} pts. Tes {number(score.duelSeasonPoints)} pts de duels sont convertis en {number(score.placardScore)} pts au Général, avec un rendement décroissant.</p>}</> : <p>Détail des contributions indisponible.</p>}
       <p>{next ? "Rang #" + next.rank + " : " + number(next.score) + " pts" + (summary?.score != null ? " · Écart : " + number(next.score - summary.score) + " pts." : ".") : rank === 1 ? "Tu es en tête." : "Pas encore de rang de référence."}

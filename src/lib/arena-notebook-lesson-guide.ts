@@ -38,14 +38,13 @@ export const NOTEBOOK_LESSON_CHECKPOINTS: readonly NotebookCheckpoint[] = [
     '[data-notebook-aroma="other"]'),
   ...CONTEST_SCORE_CRITERIA.slice(3, 6).map(criterion => score(criterion, 2)),
   ...CONTEST_SCORE_CRITERIA.slice(6, 9).map(criterion => score(criterion, 3)),
-  checkpoint("profile", 4, "Le bilan · lire ta note et le dessin",
-    "Ta note est la moyenne des critères déjà évalués ; l’impression générale y comptera aussi. Le dessin compare tes neuf notes d’aspect, d’odeur et de goût : plus le tracé s’éloigne du centre, plus la note est haute. La moyenne des joueurs apparaît lorsqu’il existe des avis validés.",
-    '[data-score="player"]'),
   score("overall_impression", 4),
   checkpoint("comment", 4, NOTEBOOK_LESSON_FIELDS.comment.title, NOTEBOOK_LESSON_FIELDS.comment.instruction,
     "[data-notebook-comment]", '[data-notebook-comment][data-notebook-filled="true"]', "Écris ou préremplis ton avis"),
-  checkpoint("recap", 4, NOTEBOOK_LESSON_FIELDS.recap.title, NOTEBOOK_LESSON_FIELDS.recap.instruction,
-    "[data-notebook-submit]"),
+  checkpoint("profile", 4, "Mon profil de dégustation",
+    "Ouvre la comparaison pour voir le dessin de tes notes. Aucun avis de joueur n’est ajouté à l’essai.",
+    "[data-notebook-profile] > summary", '[data-notebook-profile][open] [data-score="player"]', "Ouvre la comparaison"),
+  { id: "notebook:recap", page: 4, title: NOTEBOOK_LESSON_FIELDS.recap.title, instruction: "Vérifie tes dix notes puis ouvre la relecture. Aucun avis ne sera publié.", selector: "[data-notebook-review]:not(:disabled)", scope, kind: "element" },
 ];
 
 const entrySteps: ReleveGuideStep[] = [
@@ -59,15 +58,16 @@ const entrySteps: ReleveGuideStep[] = [
 
 export function getNotebookLessonGuide(acknowledged: readonly string[]): ReleveGuideStep[] {
   const index = NOTEBOOK_LESSON_CHECKPOINTS.findIndex(step => !acknowledged.includes(step.id));
-  const current = NOTEBOOK_LESSON_CHECKPOINTS[index];
+  const current = NOTEBOOK_LESSON_CHECKPOINTS[index] ?? NOTEBOOK_LESSON_CHECKPOINTS.at(-1)!;
   const page = current?.page ?? 4;
   const pageNames = ["Démarrer", "Aspect", "Odeur", "Goût", "Verdict"];
-  const progressLabel = current ? `Repère ${index + 1}/${NOTEBOOK_LESSON_CHECKPOINTS.length}` : "Prêt à terminer";
-  const target: ReleveGuideStep = current
-    ? { ...current, progressLabel }
-    : { id: "notebook:submit", title: "Termine ta fiche d’entraînement", instruction: "Les choix, les dix notes et le commentaire sont prêts. Clique sur Envoyer mon avis pour essayer la validation ; aucun avis réel n’est publié dans cet exercice.", selector: "[data-notebook-submit]", scope, progressLabel };
+  const progressLabel = index >= 0 ? `Repère ${index + 1}/${NOTEBOOK_LESSON_CHECKPOINTS.length}` : "Prêt à terminer";
+  const target: ReleveGuideStep = { ...current, progressLabel };
   return [
     target,
+    { id: "notebook:submit", title: "Termine ta fiche d’entraînement", instruction: "Termine l’essai sur la fiche relue. Aucun avis ne sera publié.", selector: "[data-notebook-review-confirm] [data-notebook-submit]:not(:disabled)", scope, progressLabel },
+    { id: "notebook:missing-scores", title: "Retrouve une note manquante", instruction: "Ouvre le premier critère non évalué. Les autres notes restent enregistrées.", selector: "[data-notebook-missing]:not(:disabled)", scope, progressLabel },
+    { id: "notebook:missing-mode", title: "Précise le contexte", instruction: "Reviens au début pour choisir un mode. Tes dix notes restent enregistrées.", selector: "[data-notebook-mode-missing]:not(:disabled)", scope, progressLabel },
     // If Autre is deselected during its lesson, bring back its native field.
     ...(current?.id === "notebook:other-aroma-detail" ? [{ id: "notebook:restore-other", title: "Retrouve le champ Autre", instruction: "Recoche Autre pour faire réapparaître le champ et essayer de nommer une nuance.", selector: '[data-notebook-aroma="other"]', scope }] : []),
     { id: `notebook:next-page-${page}`, title: `La suite · ${pageNames[page]}`, instruction: `Nous avons parcouru les choix de cette page. Clique sur Suivant pour découvrir ${page === 1 ? "ce que jugent les trois lignes d’aspect" : page === 2 ? "les cases d’arômes, puis les trois notes du nez" : page === 3 ? "ce que jugent le goût, la douceur et la persistance" : "le jugement d’ensemble, le commentaire et la relecture"}.`, selector: `[data-notebook-page="${page - 1}"] [data-notebook-next]`, scope, progressLabel },

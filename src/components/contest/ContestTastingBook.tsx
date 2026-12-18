@@ -43,6 +43,7 @@ type Props = {
   initialEntryId?: string;
   initialEditNotes?: boolean;
   draftOwnerId?: string | null;
+  practiceOwner?: string;
   contestBundleOffer?: ContestBundleOffer | null;
   onExitTutorial?: () => void;
 };
@@ -54,7 +55,7 @@ const CULTURES = {
 const CHAPTERS: Chapter[] = CONTEST_ENTRY_TRACKS.flatMap((track) => CONTEST_ENTRY_CATEGORIES.map((category) => ({ track, category })));
 const PRODUCER_REWARD_RULE = "Regular et Concours comptent ensemble : fais valider tes avis sur toutes les fleurs d’un producteur pour débloquer son bonus.";
 
-export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, isAuthenticated, seasonLabel, initialTrack, initialCategory, initialEntryId, initialEditNotes = false, draftOwnerId, contestBundleOffer: initialContestBundleOffer, onExitTutorial }: Props) {
+export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, isAuthenticated, seasonLabel, initialTrack, initialCategory, initialEntryId, initialEditNotes = false, draftOwnerId, practiceOwner, contestBundleOffer: initialContestBundleOffer, onExitTutorial }: Props) {
   const api = useKqTutorialApi();
   const initialEntry = entries.find((item) => item.id === initialEntryId);
   const [updatedBundleOffer, setUpdatedBundleOffer] = useState<{ source: typeof initialContestBundleOffer; value: ContestBundleOffer } | null>(null);
@@ -451,7 +452,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
       </button>
       <div className={styles.closedActions}>
         {!api.isTutorial && <p className={styles.closedHint}>Tirage mensuel des clients dès janvier 2027 · règles dans le sommaire</p>}
-        {!api.isTutorial && !open ? <ContestNotebookHelp className={styles.helpButton} /> : null}
+        {!api.isTutorial && !open ? <ContestNotebookHelp className={styles.helpButton} ownerId={draftOwnerId} /> : null}
         <p className={styles.closedHint}>{seasonLabel}</p>
       </div>
     </div> : null}
@@ -503,7 +504,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
                 {hasContestBundleOffer && <button type="button" className={styles.homeSecondary}
                   onClick={() => { setContentsBonusOpen(true); go("contents"); }}><Gift size={18} aria-hidden="true" /> Voir le bonus Concours</button>}
               </section>
-              <ContestNotebookHelp className={styles.helpButton} />
+              {!api.isTutorial && open && <ContestNotebookHelp className={styles.helpButton} ownerId={draftOwnerId} />}
               {!normalizedQuery && <div className={styles.homeMascot} aria-hidden="true">
                 <Image src="/contest/mascot/tasting/sylvain-vaporisateur-ocre.webp" alt="" width={383} height={512} sizes="112px" />
               </div>}
@@ -608,7 +609,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
               const item = entries.find((candidate) => candidate.id === id);
               if (!item) return null;
               return <div key={id} hidden={view !== "tasting" || entryId !== id} className={styles.notesPage}>
-                <NotebookPanel entry={item} draftOwnerId={draftOwnerId} viewerProfile={viewerProfile} viewerReview={unlockById.get(id)?.review ?? null} eligibility={eligibilityFor(item)} loginHref={loginHrefFor(item)} productHref={getContestProductHref(item.product)} displayMode="book" defaultGuideOpen={!unlockById.get(id)?.review} onCloseGuide={() => go("flower")} onOpenPersonal={api.isTutorial ? undefined : openPersonal} onReviewSaved={api.isTutorial ? undefined : (review) => saveReview(id, review)} />
+                <NotebookPanel entry={item} draftOwnerId={draftOwnerId} practiceOwner={practiceOwner} viewerProfile={viewerProfile} viewerReview={unlockById.get(id)?.review ?? null} eligibility={eligibilityFor(item)} loginHref={loginHrefFor(item)} productHref={getContestProductHref(item.product)} displayMode="book" defaultGuideOpen={!unlockById.get(id)?.review} onCloseGuide={() => go("flower")} onOpenPersonal={api.isTutorial ? undefined : openPersonal} onReviewSaved={api.isTutorial ? undefined : (review) => saveReview(id, review)} />
               </div>;
             })}
             {view === "rewards" && entry ? <div className={styles.rewardsPage}><NotebookRewards isAuthenticated={isAuthenticated} badges={badges} entryId={entry.id} entryTitle={entry.title} entryTrack={entry.track} reviewApproved={unlockById.get(entry.id)?.review?.status === "approved"} /></div> : null}

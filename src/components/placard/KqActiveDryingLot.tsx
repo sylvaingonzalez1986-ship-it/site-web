@@ -9,8 +9,8 @@ import styles from "./KqWarehousePilotage.module.css";
 import amounts from "./KqDryingInventorySummary.module.css";
 import { formatKqDryingGrams } from "@/lib/kq-drying-inventory";
 
-export function KqActiveDryingLot({ name, zone, cycle, now, href, onOpen, locked, loss, freshGrams, expectedDryGrams, provisional, campaign, grossDryGrams, showLotHumidity = true }: {
-  loss?: KqDryingLiveLoss; freshGrams?: number; expectedDryGrams?: number; grossDryGrams?: number; provisional?: boolean; campaign?: boolean; showLotHumidity?: boolean; name: string; zone?: string; cycle: KqCultureCycle; now: number; href: string; onOpen?: (href: string) => void; locked?: boolean;
+export function KqActiveDryingLot({ name, zone, runId, zoneId, cycle, now, href, onOpen, locked, loss, freshGrams, expectedDryGrams, provisional, campaign, grossDryGrams, showLotHumidity = true }: {
+  loss?: KqDryingLiveLoss; freshGrams?: number; expectedDryGrams?: number; grossDryGrams?: number; provisional?: boolean; campaign?: boolean; runId?: string; zoneId?: string; showLotHumidity?: boolean; name: string; zone?: string; cycle: KqCultureCycle; now: number; href: string; onOpen?: (href: string) => void; locked?: boolean;
 }) {
   const view = getKqDryingRunProgress(cycle, now);
   const mass = (n: number) => n.toLocaleString("fr-FR", {maximumFractionDigits:1});
@@ -18,7 +18,7 @@ export function KqActiveDryingLot({ name, zone, cycle, now, href, onOpen, locked
     : view?.phase === "drying" ? "En séchage" : "Échéance à confirmer";
   const action = view?.phase === "ready" ? "Terminer le lot" : "Voir le lot";
   const support = cycle.dryingMethod ? KQ_DRYING_METHODS[cycle.dryingMethod.code].title : undefined;
-  return <li className={styles.activeDryingLot} data-active-drying-lot={view?.phase ?? "unknown"}>
+  return <li className={styles.activeDryingLot} data-active-drying-lot={view?.phase ?? "unknown"} data-loic-lot-run={runId} data-loic-lot-zone={zoneId}>
     <div>{cycle.dryingMethod && view && view.phase !== "preparing" && <svg viewBox="-12 -27 24 33" width="46" height="62" aria-hidden="true" style={{float:"left", marginRight:8}}>
       <KqDryingSupport method={cycle.dryingMethod.code} loaded/>
     </svg>}<strong>{name}{zone && ` · ${zone}`}</strong>
@@ -36,15 +36,15 @@ export function KqActiveDryingLot({ name, zone, cycle, now, href, onOpen, locked
         {showLotHumidity && !!loss?.changes && loss.endHumidity !== undefined && <small>Humidité de l’air estimée en fin de séchage : {loss.endHumidity} %</small>}
       </>}
       {loss && view?.phase !== "preparing" && <details className={amounts.detail} data-active-drying-loss>
-        <summary>Détail du séchage</summary>
+        <summary data-sylvain-target="drying-lot-details">Détail du séchage</summary>
         <small>Sec avant avaries : <strong>{formatKqDryingGrams(grossDryGrams)}</strong></small>
         <small>Pertes totales prévues : <strong>{mass(loss.projectedGrams)} g</strong></small>
         <small>Dont pertes déjà subies : <strong>{mass(loss.incurredGrams)} g</strong></small>
       </details>}
       {support && <small>{support}</small>}
     </div>
-    {onOpen ? <button className={styles.control} type="button" disabled={locked} onClick={() => onOpen(href)}>{action}</button>
+    {onOpen ? <button className={styles.control} type="button" data-sylvain-target="drying-lot-open" disabled={locked} onClick={() => onOpen(href)}>{action}</button>
       : locked ? <button className={styles.control} type="button" disabled>{action}</button>
-      : <Link className={styles.control} href={href}>{action}</Link>}
+      : <Link className={styles.control} data-sylvain-target="drying-lot-open" href={href}>{action}</Link>}
   </li>;
 }

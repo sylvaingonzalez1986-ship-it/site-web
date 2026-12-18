@@ -42,9 +42,9 @@ function findTarget(host: HTMLDialogElement, steps: ReleveGuideStep[]): Target |
 }
 
 /** Follows the actual game UI, including its native confirmation dialogs. */
-export function ArenaReleveGuide({ steps, instruction, complete = false, children, enabled = true, compact = false, paced = false, onAcknowledgeStep }: {
+export function ArenaReleveGuide({ steps, instruction, complete = false, children, enabled = true, compact = false, paced = false, autoAcknowledge = false, onAcknowledgeStep }: {
   steps: ReleveGuideStep[]; instruction: string; complete?: boolean; children?: ReactNode; enabled?: boolean; compact?: boolean;
-  paced?: boolean; onAcknowledgeStep?: (id: string) => void;
+  paced?: boolean; autoAcknowledge?: boolean; onAcknowledgeStep?: (id: string) => void;
 }) {
   const anchor = useRef<HTMLElement>(null);
   const latest = useRef(steps);
@@ -93,6 +93,13 @@ export function ArenaReleveGuide({ steps, instruction, complete = false, childre
     sync();
     return () => { cancelAnimationFrame(frame); observer.disconnect(); owner.removeEventListener('input', sync); owner.removeEventListener('change', sync); owner.removeEventListener('toggle', sync, true); owner.removeEventListener('click', sync); document.removeEventListener('beforetoggle', syncDialog, true); document.removeEventListener('toggle', syncDialog, true); };
   }, [steps, free, enabled]);
+
+  // Only a DOM witness of an explicit edit can auto-advance an exercise.
+  useEffect(() => {
+    if (autoAcknowledge && enabled && !free && target?.ready && target.step.checkpoint?.readySelector) {
+      onAcknowledgeStep?.(target.step.id);
+    }
+  }, [autoAcknowledge, enabled, free, target, onAcknowledgeStep]);
 
   useEffect(() => {
     if (!target || !enabled || free) return;

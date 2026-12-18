@@ -198,7 +198,7 @@ async function journey(browser, origin, target, viewport, welcome) {
         .some(node => node.textContent.startsWith('Village 3D prêt')), { timeout: 60000 });
     if (hasTouch) {
       await assertOnScreen(`${guide} ${control('start')}`);
-      await assertOnScreen(`${guide} ${control('off')}`);
+      await assertOnScreen(`${guide} ${control('book')}`);
     }
     await checkpoint('Invitation du Quartier');
     await capture('invitation');
@@ -543,6 +543,7 @@ async function journey(browser, origin, target, viewport, welcome) {
     }
 
     phase = 'vérifier les stocks et confirmer le semis';
+    assert.equal(await page.$('[data-kq-contract]'), null, 'Main légère est encore proposée au nouveau joueur');
     await act('[data-culture-start-review]:enabled');
     await wait('[data-launch-supplies] details[data-sylvain-supplies-ready=true]');
     await wait('[data-sowing-budget]');
@@ -696,6 +697,7 @@ async function journey(browser, origin, target, viewport, welcome) {
 }
 
 export async function auditLoicJourney({ origin, output, browser, welcomeOnly = false }) {
+  if (process.argv.includes("--loic-invite-mobile")) return auditLoicInviteMobile(browser, origin, output);
   if (process.argv.includes('--loic-carnet')) return auditLoicLibrary(browser, origin, output);
   const target = resolve(output, manualHandoff ? 'placement-manuel' : welcomeOnly ? 'loic-welcome' : 'loic');
   await mkdir(target, { recursive: true });
@@ -850,8 +852,8 @@ async function auditLoicLibrary(browser, origin, output) {
       for (const id of ['farm', 'tasting', 'arena']) {
         await act(paths + '[data-loic-point-path=' + id + '] summary');
         const details = paths + '[data-loic-point-path=' + id + '] details[open]';
-        await wait(details + ' button');
-        assert.equal(await page.$eval(details + ' button', el => el.getBoundingClientRect().height >= 44), true);
+        await wait(details);
+        assert.equal(await page.$eval(paths + '[data-loic-point-path=' + id + '] button', el => el.getBoundingClientRect().height >= 44), true);
       }
       await snapshot('parcours-expliques');
       await page.keyboard.press('Escape');
@@ -887,17 +889,16 @@ async function auditLoicLibrary(browser, origin, output) {
       await act(guide + ' ' + control('book'));
       await act(paths + '[data-loic-point-path=arena] summary');
       await act(paths + '[data-loic-point-path=arena] button');
-      await wait('[data-arena-station=competition-table]');
-      assert.equal(new URL(page.url()).searchParams.get('view'), 'competition');
-      await act('[data-arena-station=competition-table]');
       await wait('[data-loic-arena-modes]');
+      assert.equal(new URL(page.url()).searchParams.get('view'), 'competition');
+      assert.equal(new URL(page.url()).searchParams.get('guide'), 'loic-dice');
       await wait('#kq-ranked-note');
       assert.match(await page.$eval('#kq-ranked-note', el => el.textContent), /fermées/);
       assert.equal(await page.$eval('button[aria-describedby=kq-ranked-note]', el => el.disabled), true);
       await page.evaluate(() => Array.from(document.querySelectorAll('button')).find(el => el.textContent === 'Retour à l’intérieur')?.click());
       await act('[data-arena-station=competition-board]');
       await wait('[data-loic-arena-board]');
-      await act(guide + ' ' + control('off'));
+      if (await page.$(guide + ' ' + closeGuide)) await act(guide + ' ' + closeGuide);
       await act('[data-kq-guide-reopen=competition]');
       await wait('[data-kq-building-tutorial=competition] button[aria-expanded=true]');
       assert.match(await page.$eval('[data-kq-building-tutorial=competition]', el => el.innerText), /Table de dés/);
@@ -939,8 +940,8 @@ async function auditLoicLibrary(browser, origin, output) {
       assert.equal(await page.$('[data-sylvain-initial-complete]'), null);
       assert.deepEqual((await guideState(page)).skipped, []);
       const ids = await page.$$eval(book + ' [data-sylvain-lesson]', els => els.map(el => el.dataset.sylvainLesson));
-      assert.equal(ids.length, 37);
-      assert.equal(new Set(ids).size, 37);
+      assert.equal(ids.length, 41);
+      assert.equal(new Set(ids).size, 41);
       await snapshot('apres-carnet');
       const restored = await fixtureState(page);
       await act(book + ' [data-sylvain-lesson=launch] summary');
@@ -971,7 +972,7 @@ async function auditLoicLibrary(browser, origin, output) {
       await snapshot('stockage');
       await page.keyboard.press('Escape');
       await page.waitForSelector(book, { hidden: true });
-      await act(guide + ' ' + control('off'));
+      if (await page.$(guide + ' ' + closeGuide)) await act(guide + ' ' + closeGuide);
       assert.equal(new URL(page.url()).searchParams.get('section'), 'storage');
       assert.equal((await guideState(page)).mode, 'off');
       assert.deepEqual(errors, []);
@@ -985,4 +986,45 @@ async function auditLoicLibrary(browser, origin, output) {
   }
   assert(results.length > 0);
   await writeFile(resolve(target, 'rapport.json'), JSON.stringify(results, null, 2));
+}
+
+async function auditLoicInviteMobile(browser,origin,output) {
+  const target=resolve(output,"loic-invitation");
+  await mkdir(target,{recursive:true});
+  const result=[];
+  for(const [width,height] of [[320,568],[390,844],[568,320],[844,390],[1440,900]]) {
+    const context=await browser.createBrowserContext();
+    try {
+      const page=await context.newPage();
+      const touch=width<1000;
+      await page.setViewport({width,height,hasTouch:touch,isMobile:touch,deviceScaleFactor:1});
+      await page.goto(origin+"/arene/placard?welcome&empty&persist&poor",{waitUntil:"domcontentloaded"});
+      await page.waitForSelector(guide+" [data-invitation]",{visible:true,timeout:60000});
+      const visible=await page.$$eval(guide+" [data-invitation] button", nodes=>{
+        const anchor=document.querySelector("[data-sylvain-guide]").getBoundingClientRect();
+        return nodes.map(node=>{
+          const rect=node.getBoundingClientRect();
+          const hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+          return {height:rect.height,inside:rect.x>=0&&rect.right<=innerWidth+1&&rect.y>=Math.max(0,anchor.top)-1&&rect.bottom<=Math.min(anchor.bottom,innerHeight)+1,hit:node===hit||node.contains(hit)};
+        });
+      });
+      assert(visible.length>=2&&visible.every(item=>item.height>=44&&item.inside&&item.hit),JSON.stringify({width,height,visible}));
+      const button=await page.waitForSelector(guide+" "+control("book"),{visible:true});
+      if(touch) await button.tap(); else {await button.focus();await page.keyboard.press("Enter");}
+      await page.waitForSelector(book,{visible:true});
+      assert.deepEqual(await page.$$eval(book+" [data-loic-point-path]",els=>els.map(el=>el.dataset.loicPointPath)),["farm","arena","tasting"]);
+      assert.deepEqual((await fixtureState(page)).calls.filter(call=>call.method==="POST"),[]);
+      await page.screenshot({path:resolve(target,`${width}x${height}.png`)});
+      if(width===390) {
+        const arena=await page.waitForSelector(book+" [data-loic-point-path=arena] button",{visible:true});
+        await arena.tap();
+        await page.waitForSelector("[data-loic-arena-modes]",{visible:true,timeout:60000});
+        assert.equal(new URL(page.url()).searchParams.get("guide"),"loic-dice");
+        assert.deepEqual((await fixtureState(page)).calls.filter(call=>call.method==="POST"),[]);
+      }
+      result.push({width,height,controls:visible.length,gameWrites:0});
+      console.log("Guide Loïc",width,height,"invitation et trois parcours OK");
+    } finally {await context.close();}
+  }
+  await writeFile(resolve(target,"rapport.json"),JSON.stringify(result,null,2));
 }

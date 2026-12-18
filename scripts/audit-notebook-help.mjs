@@ -22,7 +22,7 @@ const modules = {
   'next/image': `import React from'react';export default function Image({src,fill,priority,preload,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return React.createElement('img',{...props,src:typeof src==='string'?src:src.src,style:{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}})}`,
   'next/link': `import React from'react';export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,...props}){return React.createElement('a',props)}`,
   'next/dynamic': `import React from'react';export default function dynamic(load,options={}){const C=React.lazy(async()=>{const m=await load();return{default:m.default||m}});return function Dynamic(props){return React.createElement(React.Suspense,{fallback:options.loading?React.createElement(options.loading):null},React.createElement(C,props))}}`,
-  'next/navigation': `export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);export const useRouter=()=>({push:()=>{},replace:href=>history.replaceState(history.state,'',href),refresh:()=>{window.__refreshes=(window.__refreshes||0)+1}});`,
+  'next/navigation': `export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);export const useRouter=()=>({push:href=>{window.__lessonDestination=href},replace:href=>history.replaceState(history.state,'',href),refresh:()=>{window.__refreshes=(window.__refreshes||0)+1}});`,
 };
 const fonts = `
 @font-face{font-family:GameBody;src:url(/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2);font-weight:400 700}
@@ -67,6 +67,11 @@ async function snapshot(name){
   await settle();await page.screenshot({path:resolve(output,`${name}.png`),fullPage:false});
   if(before){const after=await geometry();await settle();const settled=await geometry();await writeFile(resolve(output,`${name}-geometry.json`),JSON.stringify({before,after,settled},null,2))}
 }
+async function foldRealNotebook(){
+  await page.waitForSelector('[data-tasting-book]',{visible:true});
+  const close=await page.$('[data-tasting-book] button[aria-label="Replier le carnet"]');
+  if(close){await close.click();await close.dispose();}
+}
 async function closedLayout(){
   await page.waitForSelector('[data-notebook-help]',{visible:true});
   await page.evaluate(()=>document.fonts.ready);
@@ -89,8 +94,10 @@ async function assertRestored(url){
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),draftKey),draft,'Personal draft must be untouched');
   await closedLayout();
 }
-async function openHelp(){
+async function openHelp(restart=false){
   await page.click('[data-notebook-help]');
+  const chooser=await page.waitForFunction(restart=>[...document.querySelectorAll('dialog[open] button')].find(button=>button.textContent.trim()===(restart?'Recommencer':'Reprendre mon essai'))||document.querySelector('dialog[open][data-playable-lesson="notebook"] [data-tasting-book]'),{timeout:60000},restart);
+  if(await chooser.evaluate(node=>node instanceof HTMLButtonElement))await chooser.asElement().click();
   await page.waitForSelector('dialog[open][data-playable-lesson="notebook"] [data-tasting-book]',{visible:true,timeout:60000});
   assert.equal(await page.$$eval('dialog[open] [data-notebook-help]',nodes=>nodes.length),0,'No recursive help button in lesson');
   await page.waitForSelector('[data-releve-guide-active]',{visible:true});
@@ -139,6 +146,10 @@ async function assertFreeExploration(id){
   await page.waitForFunction(id=>document.querySelector('dialog[open] [data-releve-guide-card]')?.getAttribute('data-guide-step')===id,{},id);
   return true;
 }
+const automaticCheckpoint=id=>/^notebook:(?:mode$|score-(?!scale$)|aromas$|aromas-multiple$|other-aroma$|other-aroma-detail$|comment$|profile$)/.test(id);
+async function waitAdvance(id){
+  await page.waitForFunction(id=>document.querySelector('dialog[open] [data-releve-guide-card]')?.getAttribute('data-guide-step')!==id,{timeout:15000},id);
+}
 async function advanceExpected(id,{confirm=false}={}){
   const current=await guide();assert.equal(current.id,`notebook:${id}`);
   if(id==='mode')await physicalClick('[data-notebook-method="joint_no_tobacco"]');
@@ -147,6 +158,7 @@ async function advanceExpected(id,{confirm=false}={}){
     if(confirm)await physicalClick(`[data-notebook-criterion="${criterion}"] button[aria-label^="Confirmer "]`);
     else{await page.focus(lessonSelector(`[data-notebook-criterion="${criterion}"] input[type="range"]`));await page.keyboard.press('ArrowRight');await page.keyboard.press('Tab')}
   }
+  if(automaticCheckpoint(current.id)){await waitAdvance(current.id);return;}
   await sameCheckpoint(current.id);
   if(current.acknowledge){await page.waitForSelector(lessonSelector('[data-releve-acknowledge]:not(:disabled)'));await physicalClick('[data-releve-acknowledge]')}
   else await physicalClick('[data-releve-guide-active]');
@@ -186,6 +198,23 @@ async function exerciseNavigationRecovery(){
   await physicalClick('[data-releve-finish-lesson]');
   return{nativeConfirmation:true,previousPagePreservesScores:true,emptyChapterRecovery:recovery,restartResetsLesson:true};
 }
+async function exercisePauseAndResume(url){
+  for(const id of ['taste','mode','mode-details','next-page-1','score-scale','score-appearance'])await advanceExpected(id);
+  assert.equal((await guide()).id,'notebook:score-manicure');
+  const before=await page.$eval(lessonSelector('[data-notebook-criterion="appearance"] input'),input=>input.value);
+  await physicalClick('[data-releve-finish-lesson]');
+  await assertRestored(url);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await foldRealNotebook();
+  await openHelp();
+  assert.equal((await guide()).id,'notebook:score-manicure');
+  assert.equal(await page.$eval(lessonSelector('[data-notebook-criterion="appearance"] input'),input=>input.value),before);
+  await physicalClick('[data-releve-finish-lesson]');
+  await assertRestored(url);
+  await openHelp(true);
+  assert.equal((await guide()).id,'notebook:taste');
+  return true;
+}
 async function finishLesson(width){
   let actions=0,freeExploration=false,responsiveSubmit=false;
   const visited=[],scoreExplanations=[],teachingActions=[];
@@ -197,7 +226,10 @@ async function finishLesson(width){
       assert.equal(new Set(scoreExplanations.map(item=>item.instruction)).size,criteria.length,'Criteria need specific, distinct explanations');
       assert.equal(new Set(scoreExplanations.map(item=>item.title)).size,criteria.length,'Each scoring line needs its own visible title');
       for(const id of ['mode','mode-details','score-scale','aromas','aromas-multiple','other-aroma','other-aroma-detail','aromas-review','profile','comment','recap'])assert(visited.includes(`notebook:${id}`),`Missing tutorial checkpoint: ${id}`);
-      assert(teachingActions.every(item=>item.manualAdvance),'Every teaching checkpoint must wait for the player to continue');
+      assert(teachingActions.some(item=>!item.manualAdvance)&&teachingActions.some(item=>item.manualAdvance),'Edits advance after real evidence; reading still asks for acknowledgment');
+      assert.match(await page.$eval(lessonScope,node=>node.textContent),/Aucun avis publié/);
+      assert.doesNotMatch(await page.$eval(lessonScope,node=>node.textContent),/En attente de modération/);
+      assert.equal(await page.evaluate(()=>localStorage.getItem('kq:loic:notebook:proof:v1:notebook-help-owner')),'finished-fictional-notebook:v1');
       await snapshot(`lesson-complete-${width}`);await physicalClick('[data-releve-guide-active]');
       return{actions:actions+1,checkpoints:visited.length,scoreExplanations,teachingActions,freeExploration,responsiveSubmit};
     }
@@ -206,7 +238,6 @@ async function finishLesson(width){
       assert(g.acknowledge&&!g.ready,'An initially selected mode must still require an explicit choice');
       if(!freeExploration){freeExploration=await assertFreeExploration(g.id);await guide()}
       await physicalClick('[data-releve-guide-active]');actions++;
-      await sameCheckpoint(g.id);
       const selected=await page.$$eval(lessonSelector('[data-notebook-method][aria-pressed="true"]'),nodes=>nodes.map(node=>node.dataset.notebookMethod));
       assert.equal(selected.length,1,'The consumption mode is a single choice');
     }else if(g.id==='notebook:mode-details'){
@@ -220,23 +251,27 @@ async function finishLesson(width){
       scoreExplanations.push({criterion,title:g.title,instruction:g.instruction});
       const input=await page.$(lessonSelector(`[data-notebook-criterion="${criterion}"] input[type="range"]`));assert(input,`Missing real slider for ${criterion}`);
       await input.focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('Tab');await input.dispose();actions++;
-      await sameCheckpoint(g.id);
     }else if(['notebook:aromas','notebook:aromas-multiple','notebook:other-aroma'].includes(g.id)){
       assert(g.acknowledge&&!g.ready,`${g.id} must teach an explicit checkbox action`);
-      await physicalClick('[data-releve-guide-active]');actions++;await sameCheckpoint(g.id);
+      await physicalClick('[data-releve-guide-active]');actions++;
       const selected=await page.$$eval(lessonSelector('[data-notebook-aroma]:checked'),nodes=>nodes.map(node=>node.dataset.notebookAroma));
       if(g.id==='notebook:aromas')assert(selected.includes('citrus'),'First checkbox should select Agrumes');
       if(g.id==='notebook:aromas-multiple')assert(selected.includes('citrus')&&selected.includes('floral'),'A second checkbox must preserve the first family');
       if(g.id==='notebook:other-aroma')assert(selected.includes('other'),'Other family reveals a native description field');
     }else if(g.id==='notebook:other-aroma-detail'){
       assert(!g.ready,'Other aroma needs an example before continuing the teaching step');
-      await fillNative('[data-notebook-other-aroma]','Notes de thé fictives');actions++;await sameCheckpoint(g.id);
+      await fillNative('[data-notebook-other-aroma]','Notes de thé fictives');actions++;
     }else if(g.id==='notebook:aromas-review'){
       const selected=await page.$$eval(lessonSelector('[data-notebook-aroma]:checked'),nodes=>nodes.map(node=>node.dataset.notebookAroma));
       assert(selected.includes('citrus')&&selected.includes('floral')&&selected.includes('other'),'Review must retain each taught checkbox choice');
     }else if(g.id==='notebook:comment'){
-      await fillNative('[data-notebook-comment]','Fiche fictive : aspect soigné, agrumes et floral, nuance de thé, goût doux et persistant.');actions++;await sameCheckpoint(g.id);
+      await fillNative('[data-notebook-comment]','Fiche fictive : aspect soigné, agrumes et floral, nuance de thé, goût doux et persistant.');actions++;
+    }else if(g.id==='notebook:profile'){
+      assert(g.acknowledge&&!g.ready,'A collapsed radar has not been consulted');
+      await physicalClick('[data-releve-guide-active]');actions++;
     }else if(g.id==='notebook:submit'){
+      assert.equal(g.label,'Terminer l’essai');
+      assert.match(await page.$eval(lessonSelector('[data-notebook-review-confirm]'),node=>node.textContent),/Aucun avis publié/);
       if(width===1440){
         await page.setViewport({width:800,height:600,deviceScaleFactor:1});assert.equal((await guide()).id,g.id,'Shrinking the real window must keep the submit control reachable');
         await page.setViewport({width:1440,height:1000,deviceScaleFactor:1});assert.equal((await guide()).id,g.id,'Restoring the real window must keep the submit control reachable');
@@ -244,7 +279,10 @@ async function finishLesson(width){
       }
       await snapshot(`lesson-submit-${width}`);
     }
-    if(g.acknowledge){
+    if(automaticCheckpoint(g.id)){
+      await waitAdvance(g.id);
+      teachingActions.push({id:g.id,manualAdvance:false});
+    }else if(g.acknowledge){
       await sameCheckpoint(g.id);
       await page.waitForSelector(lessonSelector('[data-releve-acknowledge]:not(:disabled)'),{visible:true});
       await physicalClick('[data-releve-acknowledge]');actions++;
@@ -258,7 +296,7 @@ async function finishLesson(width){
 }
 try{
   await mkdir(output,{recursive:true});await server.listen();
-  browser=await puppeteer.launch({executablePath:Launcher.getInstallations()[0],headless:true,userDataDir:resolve(output,'chrome-profile'),args:['--no-sandbox','--disable-gpu']});
+  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,userDataDir:resolve(output,'chrome-profile'),args:['--no-sandbox','--disable-gpu']});
   page=await browser.newPage();page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error')consoleErrors.push(message.text())});
   await page.setRequestInterception(true);page.on('request',request=>{
     const url=new URL(request.url());if(url.pathname.startsWith('/api/')){api.push({method:request.method(),url:url.pathname});void request.respond({status:200,contentType:'application/json',body:'{"campaigns":[],"availableEntitlements":[],"collection":{"cards":[]}}'});return}
@@ -268,6 +306,7 @@ try{
     await page.setViewport({width,height:width<700?844:1000,deviceScaleFactor:1});
     await page.goto(`${origin}/arene/carnet/regular?season=2026&source=notebook-help-audit`,{waitUntil:'networkidle0'});
     await page.evaluate(({key,value})=>{localStorage.clear();localStorage.setItem(key,value)},{key:draftKey,value:draft});
+    await foldRealNotebook();
     const layout=await closedLayout();await snapshot(`cover-${width}`);const url=page.url();
     const meeting=await page.evaluate(()=>window.__meetings.find(item=>item.id==='notebook'));
     assert.deepEqual(meeting.lessons,['collection'],'Game meeting should offer only the card album');
@@ -281,9 +320,16 @@ try{
     await page.focus('dialog[open] [data-releve-finish-lesson]');
     await page.keyboard.press('Escape');await assertRestored(url);
     let navigation=null;if(width===1440&&!process.argv.includes('--skip-navigation')){await openHelp();navigation=await exerciseNavigationRecovery();await assertRestored(url)}
-    await openHelp();const lesson=await finishLesson(width);await assertRestored(url);
-    results.push({width,layout,returnButton:true,escape:true,focusRestored:true,personalDraftUnchanged:true,urlUnchanged:true,collectionOnlyMeeting:true,navigation,lesson});
+    await openHelp();
+    const fictionalResume=width===390?await exercisePauseAndResume(url):null;
+    const lesson=await finishLesson(width);await assertRestored(url);
+    results.push({width,layout,fictionalResume,returnButton:true,escape:true,focusRestored:true,personalDraftUnchanged:true,urlUnchanged:true,collectionOnlyMeeting:true,navigation,lesson});
   }
+  await page.goto(`${origin}/arene/carnet/regular?learn=notebook`,{waitUntil:'domcontentloaded'});
+  await page.waitForSelector(lessonSelector('[data-tasting-book]'),{visible:true,timeout:60000});
+  assert.equal(await page.$eval(lessonSelector('[data-releve-finish-lesson]'),node=>node.getAttribute('aria-label')),'Retour au guide');
+  await page.click(lessonSelector('[data-releve-finish-lesson]'));
+  assert.equal(await page.evaluate(()=>window.__lessonDestination),'/arene/placard?guide=1');
   assert.deepEqual(api,[],'Tutorial must never contact account APIs');assert.deepEqual(errors,[]);assert.deepEqual(consoleErrors,[]);
   const report={passed:true,results,steps,api,errors,consoleErrors};await writeFile(resolve(output,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({passed:true,results:results.map(result=>({width:result.width,checkpoints:result.lesson.checkpoints,actions:result.lesson.actions,navigation:result.navigation})),api:api.length,errors,consoleErrors},null,2));
 }catch(error){

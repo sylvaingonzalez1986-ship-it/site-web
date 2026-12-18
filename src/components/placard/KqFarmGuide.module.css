@@ -349,6 +349,11 @@
     overflow-y: auto;
     padding-inline-end: 46px;
   }
+  /* Keep the actions on one thumb-friendly row at 320px. Reserve the
+     height above for the instruction, not a row containing only Pause. */
+  .guide:not([data-invitation]) .actions { flex-wrap: nowrap; gap: 4px; }
+  .guide:not([data-invitation]) .actions button { padding-inline: 7px; font-size: .8125rem; min-inline-size: 44px; }
+  .guide:not([data-invitation]) .actions button:not([data-sylvain-control=pause]) svg { display: none; }
   .guide:not([data-invitation]) .portrait { display: none; }
   .guide:not([data-invitation]) .closeGuide { position: absolute; inset: 5px 7px auto auto; }
 }
@@ -413,4 +418,45 @@
   height: 1.5rem;
   flex: none;
   margin-inline-end: .4rem;
+}
+
+.pathIntroduction {
+  display: grid;
+  align-items: start;
+  justify-items: start;
+  gap: .3rem;
+  padding-top: .75rem;
+  min-width: 0;
+}
+.pathIntroduction button {
+  max-width: 100%;
+  margin-bottom: 0;
+}
+
+/* Let the guide take the space it actually needs before scrolling its text.
+   Actions and close remain on their own row, never inside the story scroller. */
+.anchor:has(.guide[data-invitation]) {
+  align-items: start;
+  max-height: min(42dvh, 12.5rem);
+}
+.guide[data-invitation] {
+  max-height: none;
+  padding-inline-end: 60px;
+}
+.guide[data-invitation] .dialogue {
+  min-height: auto;
+  max-height: none;
+  overflow: visible;
+}
+@media (max-width: 740px) {
+  .guide[data-invitation] .portrait { display: none; }
+  .guide[data-invitation] .dialogue { display: block; padding: 0; }
+  .guide[data-invitation] .actions { display: flex; padding-inline-end: 0; }
+  .guide[data-invitation] .copy p { font-size: .8125rem; }
+}
+@media (min-width: 560px) and (max-height: 540px) {
+  .anchor:has(.guide[data-invitation]) { overflow-y: auto; }
+  .anchor .guide[data-invitation] { grid-template-columns: minmax(0, 1fr) auto; max-height: none; }
+  .anchor .guide[data-invitation] .dialogue { overflow: visible; }
+  .anchor .guide[data-invitation] .actions { display: flex; flex-wrap: nowrap; }
 }

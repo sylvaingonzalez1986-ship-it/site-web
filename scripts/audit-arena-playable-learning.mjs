@@ -93,6 +93,7 @@ async function playDiscovery(id){
     if(tasting)await button('Déguster cette fleur');
     else {await click('[aria-label="Ouvrir mon carnet de dégustation"]');await click('[data-culture="indoor"][data-track="regular"]');await click('[data-book-entry]');await button('Déguster cette fleur');}
     await page.waitForSelector('[aria-label="Étapes de notation"]');
+    await click('[data-notebook-method="vaporizer"]');
     let evaluated=0;
     for(let index=1;index<=4;index++){
       await click(`[aria-label^="Étape ${index+1} :"]`);
@@ -101,7 +102,7 @@ async function playDiscovery(id){
     }
     assert.equal(evaluated,10,'All ten real notebook criteria evaluated');
     await page.type('textarea[aria-label="Critique rédigée"]','Notes fictives pour apprendre à remplir le carnet : aspect soigné, parfum agréable et sensation douce.');
-    await button('Envoyer mon avis');await page.waitForSelector(`${lessonDialog(id)} [data-playable-coach][data-complete="true"]`);
+    await button('Relire ma fiche d’essai');await button('Terminer l’essai');await page.waitForSelector(`${lessonDialog(id)} [data-playable-coach][data-complete="true"]`);
     if(process.env.ARENA_AUDIT_EXITS){const links=await page.$$eval(`${lessonDialog(id)} [data-tasting-book] a[href]`,nodes=>nodes.map(node=>node.getAttribute('href')).filter(href=>href.startsWith('/')));assert.deepEqual(links,[],'Notebook lesson has no exit links to the live game');}
   }
 }

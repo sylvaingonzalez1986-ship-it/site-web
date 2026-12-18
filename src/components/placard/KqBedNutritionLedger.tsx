@@ -50,11 +50,11 @@ export function KqBedNutritionLedger({bed,stage,rootDiagnosis,readings={},render
  const reason=status==="access-limited"?"Eau ou aération limitante au relevé."
   :shortage?surfaceFocus?"Réserve accessible trop basse. Le dépôt agit en se décomposant.":"Réserve accessible trop basse. L’apport compte au prochain relevé."
   :"";
- return <section aria-label="Nutrition des racines" data-bed-nutrition-ledger className={`${styles.galleries} ${styles.nutrition} ${styles.visualNutrition}`}>
+ return <section aria-label="Nutrition des racines" data-bed-nutrition-ledger data-loic-nutrient-read={selection && reading ? selection : undefined} className={`${styles.galleries} ${styles.nutrition} ${styles.visualNutrition}`}>
   <div className={styles.mineralPicker} role="group" aria-label="Explorer les nutriments">
    {nutrients.map(item=>{
     const report=readings[item.id],state=report?.status??"unknown";
-    return <button type="button" key={item.id} data-nutrient-select={item.id} data-element={item.id} data-known={!!report} data-mineral-state={state}
+    return <button type="button" key={item.id} data-nutrient-select={item.id} data-sylvain-target={report ? "nutrition-read" : undefined} data-element={item.id} data-known={!!report} data-mineral-state={state}
       aria-label={`${item.name} · ${KQ_DIAL_STATUS[state]}`} aria-pressed={selected===item.id} aria-controls={readout}
       onClick={()=>setSelected(item.id)}>
       <b>{item.symbol}</b>{state==="covered"||state==="recovering"?<Check aria-hidden="true"/>:state==="access-limited"?<Droplets aria-hidden="true"/>:report?<ArrowDown aria-hidden="true"/>:<Minus aria-hidden="true"/>}

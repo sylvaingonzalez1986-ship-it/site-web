@@ -1,9 +1,10 @@
+import { isLoicCycleStep, mergeKqLoicCycles, readKqLoicCycle, reconcileKqLoicCycle, type KqLoicCycle, type KqLoicEvidence } from "./kq-loic-cycle";
 import type { FarmGuideDestination } from "./kanab-quest-guide-navigation";
 
 export const LOIC_POINT_PATHS = [
   {
     id: "farm",
-    title: "Entreprise",
+    title: "Développer ma ferme",
     intro: "Fais grandir ta ferme, du premier semis à la vente.",
     detail: "À l’Entrepôt, équipe une zone, sème et prends soin de ton bac au fil des jours de jeu. Récolte, sèche et range ton lot avant de le vendre. La surface réellement cultivée, les ventes encaissées en jeu et ta réputation commerciale comptent dans le Général. Acheter du matériel ne donne pas de points à lui seul.",
     action: "Ouvrir l’Entrepôt",
@@ -11,19 +12,19 @@ export const LOIC_POINT_PATHS = [
   },
   {
     id: "arena",
-    title: "Duels",
+    title: "Jouer à l’Arène",
     intro: "Joue tes six étapes en solo ; en classé, ton résultat affronte ceux des autres.",
     detail: "À la Table de dés, choisis ton Buddie et tes cartes, puis joue tes six étapes seul, à ton rythme. Entraînement : aucun effet sur le classement. Quand les inscriptions classées sont ouvertes, termine ta partie et inscris toi-même ton score avant la clôture affichée. Les adversaires n’ont pas besoin d’être connectés en même temps. Le tableau de l’Arène montre les verdicts et le classement des duels : il est distinct du Général.",
-    action: "Visiter l’Arène",
-    destination: { view: "competition" },
+    action: "Essayer la Table de dés",
+    destination: { view: "competition", href: "/arene/placard?view=competition&guide=loic-dice" },
   },
   {
     id: "tasting",
-    title: "Dégustations",
-    intro: "Donne ton avis dans Mon Carnet sur une fleur admissible que tu as achetée cette saison.",
+    title: "Utiliser mon Carnet",
+    intro: "Essaie la dégustation de démonstration. Aucun achat ni avis public.",
     detail: "Dans Mon Carnet, connecte-toi puis ouvre « Mes dégustations ». Choisis une fleur admissible achetée cette saison, rédige ton avis, relis-le et envoie-le. Un avis validé donne des points au Général une fois par fleur distincte, quelle que soit la note. L’avis validé est public sous ton pseudo. Ce Carnet est distinct du guide de Loïc.",
-    action: "Ouvrir Mon Carnet",
-    destination: { view: "notebook", href: "/arene/carnet/regular" },
+    action: "Ouvrir l’essai du Carnet",
+    destination: { view: "notebook", href: "/arene/carnet/regular?learn=notebook" },
   },
 ] as const satisfies readonly {
   id: string; title: string; intro: string; detail: string; action: string; destination: FarmGuideDestination;
@@ -31,15 +32,15 @@ export const LOIC_POINT_PATHS = [
 
 export const SYLVAIN_INVITATION = {
   title: "Bienvenue chez toi !",
-  body: "Développe ton entreprise, découvre les duels à l’Arène ou note tes fleurs dans Mon Carnet. Loïc te montre les premiers gestes de culture.",
+  body: "Loïc t’accompagne à la ferme, aux dés ou dans le Carnet.",
   action: "Commencer ma culture",
   destinationLabel: "Aller à l’entrepôt",
 };
 
 const INITIAL_LESSONS = ["warehouse", "install", "prepare", "supplies", "launch", "next"] as const;
-const CONTEXT_LESSONS = ["livingBed", "mulch", "coverage", "cleaning", "irrigation", "inputs", "care", "zones", "staff", "air", "camera",
-  "alarm", "subscription", "harvest", "transfer", "drying", "storage", "trim", "processing", "encyclopedia", "arenaTable",
-  "individualJury", "arenaBoard", "generalPoints", "commerce", "returnBed", "missions", "cards", "bank", "networks", "quarter"] as const;
+const CONTEXT_LESSONS = ["livingBed", "mulch", "coverage", "cleaning", "irrigation", "inputs", "nutrition", "care", "plant", "zones", "staff", "accounts", "air", "camera",
+  "alarm", "subscription", "harvest", "drying", "transfer", "storage", "trim", "processing", "encyclopedia", "arenaTable",
+  "individualJury", "arenaBoard", "generalPoints", "commerce", "sale", "returnBed", "missions", "cards", "bank", "networks", "quarter"] as const;
 
 export type SylvainLessonId = (typeof INITIAL_LESSONS)[number] | (typeof CONTEXT_LESSONS)[number];
 
@@ -108,7 +109,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     title: "Observer le sol vivant",
     instruction: "Ouvre la coupe et touche un habitant pour voir sa fiche.",
     body: "La coupe permet de voir ce qui se passe dans ton bac. Observer ou zoomer ne fait pas passer le temps de jeu.",
-    action: "Repérer la coupe du bac", targets: ["living-bed"], destination: WAREHOUSE,
+    action: "Repérer la coupe du bac", targets: ["living-inhabitant", "living-picker", "living-bed"], destination: WAREHOUSE,
   },
   mulch: {
     title: "Lire l’état du paillage",
@@ -136,11 +137,23 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     body: "Le registre montre le stock physique et ce qui est encore utilisable par une culture. Examine les réserves et le conditionnement avant d’acheter pour un prochain semis.",
     action: "Repérer le registre", targets: ["inputs"], destination: WAREHOUSE,
   },
+  nutrition: {
+    title: "Lire un nutriment du bac",
+    instruction: "Ouvre Nutrition et sélectionne un nutriment dont le relevé est disponible.",
+    body: "La réserve indique ce qui est disponible ; le prélèvement indique ce que la plante a assimilé sur ce relevé. Une mesure absente n’est pas une carence confirmée. Aucun apport n’est nécessaire pour lire ces données.",
+    action: "Repérer les nutriments", targets: ["nutrition-read", "nutrition-open", "living-bed"], destination: WAREHOUSE,
+  },
   care: {
     title: "Examiner les signes",
     instruction: "Lis les signes de cette culture avant de décider si tu interviens.",
     body: "Lis les signes de cette culture. Dans un bac vivant, ouvre la coupe, puis Nutrition → Examiner la plante. Pour les autres supports, passe par Soins. Lire les signes ne coûte rien. Si un soin est en cours, attends son bilan.",
     action: "Repérer les signes", targets: ["care-signs", "cutaway-examine", "cutaway-care-menu", "care"], destination: CAMPAIGN,
+  },
+  plant: {
+    title: "Comparer la lumière de la plante",
+    instruction: "Ouvre Conduire, puis affiche Lumière ou sélectionne un organe pour voir un aperçu.",
+    body: "L’aperçu compare la plante avant et après le choix. Tu peux quitter sans confirmer : aucun changement de ta culture n’est nécessaire pour apprendre.",
+    action: "Repérer l’aperçu de conduite", targets: ["plant-select", "plant-light", "plant-open"], destination: WAREHOUSE,
   },
   zones: {
     title: "Gérer tes zones",
@@ -181,19 +194,19 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     title: "Suivre un lot au Séchoir",
     instruction: "Regarde où en est le lot et la place disponible au Stockage.",
     body: "Dans Le Séchoir, suis la fin du séchage puis compare le poids du lot et la place disponible. Si le lot ne tient pas, il reste au Séchoir. Seul un transfert confirmé le fait entrer au Stockage.",
-    action: "Repérer les lots au Séchoir", targets: ["drying-register", "drying"], destination: { view:"workshop", section:"drying" },
+    action: "Repérer les lots au Séchoir", targets: ["drying-lot-details", "drying-lot-open"], destination: { view:"workshop", section:"drying" },
   },
   transfer: {
     title: "Suivre le transfert au Stockage",
     instruction: "Vérifie le poids du lot et la place libre avant de le transférer.",
     body: "Le lot doit être sec et tenir entier au Stockage. Après confirmation, « Voir ce lot au Stockage » ouvre le lot reçu, pas toute la liste.",
-    action: "Repérer ton lot et son état", targets: ["drying-receipt", "drying-register"], destination: { view:"workshop", section:"drying" },
+    action: "Repérer ton lot et son état", targets: ["drying-receipt", "transfer-lot", "transfer-space"], destination: { view:"workshop", section:"drying" },
   },
   storage: {
     title: "Vérifier la place et l’affinage",
     instruction: "Ouvre Détails du lot pour voir son contenant, la date et la suite.",
     body: "Dans Le Stockage, ouvre Détails du lot. Vérifie ce qui est protégé et ce qui reste à ranger. L’affinage continue pendant ton absence ; un lot affiné n’est pas forcément vendable si une autre étape reste à faire.",
-    action: "Repérer les détails du lot", targets: ["storage-details", "storage-overview", "storage"], destination: { view:"workshop", section:"storage" },
+    action: "Repérer les détails du lot", targets: ["storage-details"], destination: { view:"workshop", section:"storage" },
   },
   trim: {
     title: "Planifier le trim",
@@ -236,11 +249,17 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   commerce: {
     title: "Comparer les offres de vente",
     body: "Sélectionne un lot disponible dans Commerce. Compare les quantités, le montant net et le délai de chaque offre avant de confirmer une vente.",
-    action: "Repérer les débouchés", targets: ["commerce-details", "commerce"], destination: { view: "market", section: "sales" },
+    action: "Repérer les débouchés", targets: ["commerce-details", "sale-offer"], destination: { view: "market", section: "sales" },
+  },
+  sale: {
+    title: "Retrouver la vente de mon lot",
+    instruction: "Vérifie le montant et la quantité. Attends le reçu du lot pour confirmer la vente.",
+    body: "Tu peux t’arrêter au devis pour comparer. Seul un reçu officiel lié à ce lot montre que la vente est confirmée.",
+    action: "Repérer l’offre ou le reçu", targets: ["sale-offer", "sale-receipt"], destination: { view: "market", section: "sales" },
   },
   returnBed: {
     title: "Revenir au bac après la première vente",
-    body: "Le reçu indique la quantité vendue et le montant net. Une fois tout le lot vendu au grossiste, retourne au bac d’origine : le sol et ses habitants sont encore là. Regarde si le bac demande un amendement avant le nouveau semis.",
+    body: "Le reçu indique la quantité vendue et le montant net. Après une vente confirmée, retrouve le bac d’origine sans en ouvrir un nouveau. Regarde si le bac demande un amendement avant le nouveau semis.",
     action: "Repérer le retour au bac", targets: ["return-bed"], destination: { view:"market", section:"sales" },
   },
   missions: {
@@ -252,6 +271,12 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     title: "Retrouver tes cartes",
     body: "La Maison des cartes réunit les packs disponibles et les albums. Regarde les Buddies que tu peux cultiver et les cartes Botte du Chanvrier que tu peux jouer pendant un cycle.",
     action: "Repérer les packs et les albums", targets: ["cards"], destination: { view: "shop" },
+  },
+  accounts: {
+    title: "Lire tes comptes sans payer",
+    instruction: "Ouvre Comptabilité détaillée puis choisis le journal des opérations.",
+    body: "Distingue trésorerie, factures et résultat de la période. Une sortie d’argent et une charge n’arrivent pas toujours le même jour. Aucun paiement ni emprunt n’est demandé.",
+    action: "Repérer le dossier comptable", targets: ["accounts-read", "accounts-open"], destination: {view:"staff",section:"accounting"},
   },
   bank: {
     title: "Lire une proposition de financement",
@@ -284,6 +309,9 @@ export type SylvainObservations = {
   hints: Readonly<Record<string, string>>;
   recovery?: "install" | "prepare";
   firstStep?: string;
+  activeCycle?: boolean;
+  cycleEvidence?: KqLoicEvidence;
+  focalLot?: KqLoicEvidence;
 };
 
 export type SylvainState = {
@@ -291,6 +319,8 @@ export type SylvainState = {
   completed: SylvainLessonId[];
   skipped: SylvainLessonId[];
   selected: SylvainLessonId | null;
+  cycle?: KqLoicCycle;
+  cycleHistory?: KqLoicCycle[];
 };
 
 type LessonStatus = "completed" | "skipped" | "available" | "later";
@@ -299,7 +329,8 @@ type SylvainAction =
   | { type: "restore"; achieved: readonly string[] }
   | { type: "skip"; observations?: SylvainObservations }
   | { type: "select"; id: SylvainLessonId; observations: SylvainObservations }
-  | { type: "observe"; observations: SylvainObservations };
+  | { type: "observe"; observations: SylvainObservations }
+  | { type: "follow-lot"; evidence: KqLoicEvidence };
 
 const EMPTY_OBSERVATIONS: SylvainObservations = { achieved: [], relevant: [], hints: {} };
 const RECOVERY_HINTS = {
@@ -326,35 +357,52 @@ export function readSylvainState(storage: Pick<Storage, "getItem"> | null | unde
   if (!storage || !accountId) return initialState();
   try {
     const saved = JSON.parse(storage.getItem(sylvainStorageKey(accountId)) ?? "null") as Partial<SylvainState> | null;
-    if (!saved || (saved.mode !== "active" && saved.mode !== "paused" && saved.mode !== "off")) return initialState();
+    if (!saved || (Object.hasOwn(saved,"version") && (saved as {version?: number}).version !== 1) || (saved.mode !== "active" && saved.mode !== "paused" && saved.mode !== "off")) return initialState();
     const completed = readLessonIds(saved.completed);
+    const cycle = readKqLoicCycle(saved.cycle);
+    const cycleHistory = Array.isArray(saved.cycleHistory) ? mergeKqLoicCycles(saved.cycleHistory.flatMap(item => {const proof=readKqLoicCycle(item); return proof ? [proof] : [];})) : [];
     return {
       mode: saved.mode,
       completed,
       skipped: readLessonIds(saved.skipped).filter(id => !completed.includes(id)),
       selected: isLessonId(saved.selected) ? saved.selected : null,
+      ...(cycle ? {cycle} : {}),
+      ...(cycleHistory.length ? {cycleHistory} : {}),
     };
   } catch {
     return initialState();
   }
 }
 
-export function writeSylvainState(storage: Pick<Storage, "setItem"> | null | undefined, accountId: string | null | undefined, state: SylvainState): boolean {
+export function writeSylvainState(storage: (Pick<Storage, "setItem"> & Partial<Pick<Storage,"getItem">>) | null | undefined, accountId: string | null | undefined, state: SylvainState): boolean {
   if (!storage || !accountId) return false;
   try {
-    storage.setItem(sylvainStorageKey(accountId), JSON.stringify(state));
+    const key = sylvainStorageKey(accountId);
+    const raw = storage.getItem?.(key);
+    if (raw) {
+      let current: unknown;
+      try { current = JSON.parse(raw); } catch { current = null; }
+      if (current && typeof current === "object" && "version" in current && current.version !== 1) return false;
+    }
+    storage.setItem(key, JSON.stringify({ ...state, version: 1 }));
     return true;
   } catch {
     return false;
   }
 }
 
+function done(state: SylvainState, id: SylvainLessonId) {
+  return isLoicCycleStep(id) && state.cycle?.flowerId ? state.cycle.steps?.includes(id) ?? false : state.completed.includes(id);
+}
 function resolved(state: SylvainState, id: SylvainLessonId) {
-  return state.completed.includes(id) || state.skipped.includes(id);
+  return done(state,id) || state.skipped.includes(id);
 }
 
 function nextInitialLesson(state: SylvainState, observations: SylvainObservations): SylvainLessonId | null {
-  if (state.completed.includes("launch")) return resolved(state, "next") ? null : "next";
+  if (state.completed.includes("launch")) {
+    if (resolved(state, "next") || observations.activeCycle === false || state.completed.includes("harvest") && !observations.activeCycle) return null;
+    return "next";
+  }
   return INITIAL_LESSONS.find(id => !resolved(state, id) && (id !== "next" || observations.relevant.includes(id))) ?? null;
 }
 
@@ -364,13 +412,15 @@ export function getSylvainGuide(state: SylvainState, observations: SylvainObserv
   const relevant = new Set(observations.relevant);
   const lessons = SYLVAIN_LESSONS.map(lesson => {
     let status: LessonStatus = "later";
-    if (state.completed.includes(lesson.id)) status = "completed";
+    if (done(state,lesson.id)) status = "completed";
     else if (state.skipped.includes(lesson.id)) status = "skipped";
     else if (lesson.id === initial || lesson.id === state.selected || relevant.has(lesson.id)
       || (launched && lesson.kind === "initial")) status = "available";
     return { lesson, status };
   });
-  const contextual = lessons.find(entry => entry.lesson.kind === "context" && entry.status === "available" && relevant.has(entry.lesson.id))?.lesson.id;
+  const contextualPriority: SylvainLessonId[] = ["care","harvest","drying","transfer","storage","trim","commerce","sale","returnBed"];
+  const contextual = [...contextualPriority, ...CONTEXT_LESSONS].find(id => relevant.has(id)
+    && lessons.some(entry => entry.lesson.id === id && entry.status === "available"));
   const selection = state.selected && lessons.find(entry => entry.lesson.id === state.selected);
   const selectedForReading = selection && (selection.status === "completed" || selection.status === "skipped");
   const setupNeeded = initial === "prepare" || initial === "supplies" || initial === "launch";
@@ -392,6 +442,7 @@ export function getSylvainGuide(state: SylvainState, observations: SylvainObserv
     hint: current ? observations.hints[current.id] ?? (recovery ? RECOVERY_HINTS[recovery] : null) : null,
     lessons,
     completed, skipped, pending: INITIAL_LESSONS.length - completed - skipped,
+    pastFirstCulture: launched && initial === null && completed < INITIAL_LESSONS.length,
     initialComplete: completed === INITIAL_LESSONS.length,
   };
 }
@@ -430,16 +481,49 @@ export function updateSylvainGuide(state: SylvainState, action: SylvainAction): 
       const guide = getSylvainGuide(state, action.observations);
       return guide.current && !guide.replay && !guide.recovery ? { ...state, skipped: [...state.skipped, guide.current.id], selected: null } : state;
     }
+    case "follow-lot": {
+      if (state.mode !== "active") return state;
+      const cycle = reconcileKqLoicCycle(state.cycle, action.evidence, true);
+      if (!cycle) return state;
+      const history = mergeKqLoicCycles([...(state.cycleHistory ?? []), ...(state.cycle ? [state.cycle] : []), cycle]);
+      const prior = history.find(row => cycle.flowerId ? row.flowerId === cycle.flowerId : cycle.runId && row.runId === cycle.runId);
+      return { ...state, cycle: prior ?? cycle, cycleHistory: history, selected: null,
+        skipped:state.skipped.filter(id=>!isLoicCycleStep(id)) };
+    }
     case "observe": {
       if (state.mode !== "active" || (state.selected && resolved(state, state.selected))) return state;
-      const achieved = readLessonIds(action.observations.achieved).filter(id => !state.completed.includes(id));
-      if (!achieved.length) return state;
+      const observedCycle = reconcileKqLoicCycle(state.cycle, action.observations.cycleEvidence);
+      const observed = readLessonIds(action.observations.achieved);
+      const steps = observed.filter(isLoicCycleStep).filter(id=>!observedCycle?.steps?.includes(id));
+      const cycle = observedCycle && steps.length ? { ...observedCycle, steps:[...(observedCycle.steps ?? []), ...steps] } : observedCycle;
+      const achieved = observed.filter(id => !state.completed.includes(id));
+      if (!achieved.length && cycle === state.cycle) return state;
+      if (!achieved.length && !steps.length) return { ...state, cycle };
       return {
         ...state,
         completed: [...state.completed, ...achieved],
         skipped: state.skipped.filter(id => !achieved.includes(id)),
-        selected: state.selected && achieved.includes(state.selected) ? null : state.selected,
+        selected: state.selected && observed.includes(state.selected) ? null : state.selected,
+        ...(cycle ? {cycle} : {}),
       };
     }
   }
+}
+
+
+/** Old completion flags still reflect the original evidence, never upgrades. */
+export function loicLessonProofLabel(id: SylvainLessonId): "Vu" | "Fait dans ma partie" {
+  return ["install","launch","harvest","transfer","sale"].includes(id) ? "Fait dans ma partie" : "Vu";
+}
+
+
+/** Converge proven steps between tabs without letting an old cursor mute a newer one. */
+export function mergeLoicProofs(primary: SylvainState, other: SylvainState): SylvainState {
+  const completed = [...new Set([...primary.completed,...other.completed])];
+  const skipped = primary.skipped.filter(id=>!completed.includes(id));
+  const history = mergeKqLoicCycles([...(primary.cycleHistory ?? []), ...(other.cycleHistory ?? []), ...(other.cycle ? [other.cycle] : [])]);
+  const cycle = primary.cycle && other.cycle ? mergeKqLoicCycles([primary.cycle,other.cycle]).find(
+    row=>!!(primary.cycle?.flowerId ? row.flowerId === primary.cycle.flowerId : primary.cycle?.runId && row.runId === primary.cycle.runId),
+  ) ?? primary.cycle : primary.cycle;
+  return { ...primary, completed, skipped, ...(cycle ? {cycle} : {}), ...(history.length ? {cycleHistory:history} : {}) };
 }

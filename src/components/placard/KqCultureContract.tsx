@@ -94,23 +94,24 @@ export function KqCultureContract({ mode = "preparation", runId, refreshKey, dis
   }
 
   const renewable = snapshot?.status === "claimed" ? <KqRenewableContracts mode={mode} runId={runId} refreshKey={refreshKey} disabled={disabled} onBusyChange={onBusyChange} onOpenGame={onOpenGame} /> : null;
-  if (mode === "run" && (!runId || (snapshot ? snapshot.runId !== runId : !error || lastRunId.current !== runId))) return renewable;
-  if (mode === "preparation" && snapshot?.status === "claimed" && claimReceipt === null) return renewable;
+  // Main légère no longer accepts new entries. Keep only already accepted
+  // contracts or an unclaimed reward; renewable access is unaffected.
   const status = snapshot?.status;
+  if (status !== "accepted" && status !== "active" && status !== "succeeded" && !(status === "claimed" && claimReceipt !== null)) return renewable;
+  if (mode === "run" && (!runId || snapshot?.runId !== runId)) return renewable;
   const exceeded = snapshot?.cardsUsed != null && snapshot.cardsUsed > KQ_LIGHT_HAND_CONTRACT.maxCardsUsed;
   const reward = `${((snapshot?.rewardCents ?? KQ_LIGHT_HAND_CONTRACT.rewardCents) / 100).toLocaleString("fr-FR")} €`;
   const label = status === "accepted" ? "Accepté pour ta prochaine culture"
     : status === "active" ? exceeded ? "Limite de cartes dépassée" : "Contrat en cours"
-      : status === "succeeded" ? "Contrat réussi" : status === "failed" ? "Contrat non rempli"
-        : status === "claimed" ? "Prime reçue" : "Contrat facultatif";
+      : status === "succeeded" ? "Contrat réussi" : status === "claimed" ? "Prime reçue" : "Contrat facultatif";
   const actionDisabled = disabled || busy !== null || loading;
 
   return <><details className={styles.contract} data-kq-contract data-contract-status={status ?? (error ? "error" : "loading")}
-    data-mode={mode} open={(mode === "missions" && status !== "claimed") || status === "succeeded" || status === "failed" || (status === "claimed" && claimReceipt !== null)}>
+    data-mode={mode} open={(mode === "missions" && status !== "claimed") || status === "succeeded" || (status === "claimed" && claimReceipt !== null)}>
     <summary>
       <Hand size={20} aria-hidden="true" />
       <span><strong>{KQ_LIGHT_HAND_CONTRACT.title}</strong><small>{loading && !snapshot ? "Lecture du contrat…" : error && !snapshot ? "Suivi à actualiser" : label}</small></span>
-      <span className={styles.summaryMetrics}>{status === "active" ? <><b data-limit-exceeded={exceeded || undefined}>{snapshot?.cardsUsed ?? "—"} / 2 cartes</b><small>{snapshot?.quality ?? "—"} / 8 Qualité</small></> : <b>{status === "claimed" ? "+" : ""}{reward}{status === "failed" ? " non gagnés" : status === "claimed" ? " reçus" : " à gagner"}</b>}</span>
+      <span className={styles.summaryMetrics}>{status === "active" ? <><b data-limit-exceeded={exceeded || undefined}>{snapshot?.cardsUsed ?? "—"} / 2 cartes</b><small>{snapshot?.quality ?? "—"} / 8 Qualité</small></> : <b>{status === "claimed" ? "+" : ""}{reward}{status === "claimed" ? " reçus" : " à gagner"}</b>}</span>
       <ChevronDown size={18} aria-hidden="true" />
     </summary>
     <div className={styles.body}>
@@ -119,8 +120,7 @@ export function KqCultureContract({ mode = "preparation", runId, refreshKey, dis
       <p className={styles.hint}>Garde tes cartes pour les étapes décisives. Le sol vivant et l’Héritage ne comptent pas dans cette limite. Le reste de ton deck reste disponible.</p>
       {status === "accepted" ? <p className={styles.state} role="status"><Check size={17} aria-hidden="true" />Le contrat sera lié à la prochaine culture lancée.</p> : null}
       {status === "active" ? <p className={styles.state}>{exceeded ? "La prime ne peut plus être gagnée sur cette culture. Tu peux continuer ta partie normalement." : "Le résultat sera vérifié à la récolte. Pour une campagne, une récolte qualifiée suffit ; les deux cartes sont partagées entre tous les Buddies."}</p> : null}
-      {status === "failed" ? <p className={styles.state}>La culture est terminée sans remplir toutes les conditions. Aucune pénalité : tu peux retenter le contrat sur une prochaine culture.</p> : null}
-      {status === "succeeded" || status === "failed" || status === "claimed" ? <p className={styles.result}>Meilleure récolte : <strong>{snapshot?.quality ?? "—"} points de Qualité</strong> · <strong>{snapshot?.cardsUsed ?? "—"} carte{snapshot?.cardsUsed === 1 ? "" : "s"} jouée{snapshot?.cardsUsed === 1 ? "" : "s"}</strong>.</p> : null}
+      {status === "succeeded" || status === "claimed" ? <p className={styles.result}>Meilleure récolte : <strong>{snapshot?.quality ?? "—"} points de Qualité</strong> · <strong>{snapshot?.cardsUsed ?? "—"} carte{snapshot?.cardsUsed === 1 ? "" : "s"} jouée{snapshot?.cardsUsed === 1 ? "" : "s"}</strong>.</p> : null}
       {status === "claimed" ? <div className={styles.receipt} role="status" data-contract-receipt data-receipt-fresh={claimReceipt === "fresh" || undefined}>
         <span className={styles.receiptSeal} aria-hidden="true"><Coins size={30} /></span>
         <div><span className={styles.receiptLabel}>{claimReceipt === "fresh" ? "Contrat honoré" : "Prime enregistrée"}</span><strong>+{reward} de jeu</strong><p>{claimReceipt === "fresh" ? "La prime est créditée. Ta récolte reste à toi." : "Cette prime a déjà été reçue. Aucun nouveau versement."}</p></div>
@@ -128,7 +128,6 @@ export function KqCultureContract({ mode = "preparation", runId, refreshKey, dis
       </div> : null}
       {error ? <div className={styles.error} role="alert"><p>{error}</p><button type="button" data-contract-action="retry" disabled={loading || busy !== null || disabled} onClick={() => void refresh()}><RefreshCw size={16} aria-hidden="true" />Actualiser le contrat</button></div> : null}
       {snapshot ? <div className={styles.actions}>
-        {status === "available" || status === "failed" ? <button type="button" data-contract-action="accept" disabled={actionDisabled || !snapshot.canAccept} onClick={() => void act("accept")}>{busy === "accept" ? "Acceptation…" : status === "failed" ? "Retenter sur la prochaine culture" : "Accepter pour ma prochaine culture"}<ArrowRight size={17} aria-hidden="true" /></button> : null}
         {status === "accepted" ? <button type="button" className={styles.secondary} data-contract-action="cancel" disabled={actionDisabled} onClick={() => void act("cancel")}>{busy === "cancel" ? "Annulation…" : "Renoncer avant le départ"}</button> : null}
         {status === "succeeded" ? <button type="button" data-contract-action="claim" disabled={actionDisabled} onClick={() => void act("claim")}>{busy === "claim" ? "Attribution…" : `Récupérer mes ${reward} de jeu`}<ArrowRight size={17} aria-hidden="true" /></button> : null}
         {onOpenGame && (status === "accepted" || status === "active") ? <button type="button" className={styles.secondary} disabled={actionDisabled} onClick={onOpenGame}>{status === "active" ? "Reprendre ma culture" : "Préparer ma culture"}<ArrowRight size={17} aria-hidden="true" /></button> : null}

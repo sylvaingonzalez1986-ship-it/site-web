@@ -9,6 +9,11 @@ export async function auditCheckoutSql({ origin, output, browser }) {
  await auditStorageCapacity({checkout:async({flower,handle,inspect,calls,migration})=>{
   const context=await browser.createBrowserContext(), page=await context.newPage();
   const errors=[], blocked=[];
+  const loic = process.env.KQ_LOIC_CYCLE === "1";
+  const guideKey = "kq:sylvain-guide:v1:journey-local-fixture";
+  if(loic) await page.evaluateOnNewDocument((key,id)=>{
+   localStorage.setItem(key,JSON.stringify({mode:"active",completed:["warehouse","install","prepare","supplies","launch","next"],skipped:[],selected:null,cycle:{flowerId:id,transferred:true,steps:["harvest","drying","transfer","storage"]}}));
+  },guideKey,flower);
   await page.setCacheEnabled(false);
   await page.setViewport({width:390,height:844,hasTouch:true,isMobile:true});
   await page.setRequestInterception(true);
@@ -19,7 +24,7 @@ export async function auditCheckoutSql({ origin, output, browser }) {
    blocked.push(req.url()); return void req.abort();
   });
   await page.exposeFunction('__checkoutSql',handle);
-  const wait=selector=>page.waitForSelector(selector,{visible:true,timeout:14000});
+  const wait=selector=>page.waitForSelector(selector,{visible:true,timeout:loic?75000:14000});
   const press=async handle=>{
    await handle.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
    await handle.tap(); await handle.dispose();
@@ -53,6 +58,7 @@ export async function auditCheckoutSql({ origin, output, browser }) {
    const refused=await inspect();
    assert.equal(refused.state.cashCents,before.state.cashCents);
    assert.deepEqual(refused.receipts,[]);
+   if(loic) assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).cycle.sold ?? false,guideKey),false);
    assert.equal(refused.state.lots[0].state.capacity.totalUnits,1200);
    await shot('01-devis-expire');
    await text(button,'Recalculer l’offre');await wait(dialog);
@@ -65,6 +71,10 @@ export async function auditCheckoutSql({ origin, output, browser }) {
    await text(button,'Confirmer');
    step='reçu et rapprochement avec PGlite';
    await wait('[data-commerce-sale-receipt]');
+   if(loic) await page.waitForFunction((key,id)=>{
+    const cycle=JSON.parse(localStorage.getItem(key))?.cycle;
+    return cycle?.flowerId===id&&cycle.sold===true&&cycle.steps?.includes("sale");
+   },{timeout:10000},guideKey,flower);
    const sold=await inspect();
    const sale=calls.filter(c=>c.action==='sell'&&c.status===200);
    assert.equal(sale.length,1);

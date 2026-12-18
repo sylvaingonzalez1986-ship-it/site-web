@@ -683,7 +683,7 @@ export function KqBedEcosystem(props:BedProps){
   setPicked(target??(actor?{id:actor.key,kind:actor.kind,label:actor.label,x:W/2,y:H/2,action:"Observation en cours…",detail:""}:release?{id:release.id,kind:"pbi",label:KQ_BED_PBI_SPECIES[release.code].label,x:W/2,y:H/2,action:KQ_BED_PBI_STATUS[release.effect],detail:""}:null));
   setInterventions(false);setTracked(null);setOverlay(false);setJournal(false);
  }
- const observePicker=<label className={css.select}><span className={css.sr}>Observer un habitant ou une matière</span><select disabled={!!locating||!!actionLocked||pbiOpen} value={(pickedActor?pickedActor.key:picked?.kind==="companion"||picked?.kind==="gallery"||picked?.kind==="pbi"?picked.id:picked?.kind)??""} onChange={e=>observe(e.target.value)}>
+ const observePicker=<label className={css.select}><span className={css.sr}>Observer un habitant ou une matière</span><select data-sylvain-target={namedOptions.length || visiblePbi.length || chosen.scene.worms || chosen.scene.springtails || chosen.scene.woodlice ? "living-inhabitant" : undefined} disabled={!!locating||!!actionLocked||pbiOpen} value={(pickedActor?pickedActor.key:picked?.kind==="companion"||picked?.kind==="gallery"||picked?.kind==="pbi"?picked.id:picked?.kind)??""} onChange={e=>observe(e.target.value)}>
        <option value="">{props.onRelocateIndividual?"Choisir un habitant…":"Observer…"}</option>{namedGroups.map(group=><optgroup key={group.id} label={group.label}>{group.actors.map(a=><option key={a.key} value={a.key}>{a.label} · nº {a.id}</option>)}</optgroup>)}
        {!!chosen.scene.companions?.length&&<optgroup label="Plantes compagnes">{chosen.scene.companions.map(p=><option key={p.id} value={"companion:"+p.id}>{KQ_BED_COMPANION_NAMES[p.species]} · {kqBedPlantPositionLabel(p)}</option>)}</optgroup>}
        {!!visiblePbi.length&&<optgroup label="Auxiliaires lâchés">{visiblePbi.map(p=><option key={p.id} value={p.id}>{KQ_BED_PBI_SPECIES[p.code].label} · {p.elapsedDays===0?"aujourd’hui":`${p.elapsedDays} j`}</option>)}</optgroup>}
@@ -725,7 +725,7 @@ export function KqBedEcosystem(props:BedProps){
  return <>
   <button ref={trigger} className={css.open} type="button" onClick={open} aria-label="Ouvrir la coupe du bac en plein écran" disabled={disabled} data-sylvain-target="living-bed" data-bed-ecosystem-open><canvas ref={preview} width={480} height={250} aria-hidden="true" data-bed-cover={liveScene.mulch??"bare"} data-bed-cover-preview={!!previewMulch||undefined}/><span>Ouvrir la coupe</span></button>
   {previewMulch&&<small role="status" data-bed-mulch-preview>Aperçu non posé · {KQ_MULCH_LABELS[previewMulch]}</small>}
-  <dialog ref={dialog} onClose={finish} onCancel={e=>{e.preventDefault();e.stopPropagation();if(pbiBusy)return;if(pbiPick){setPbiPick(null);return;}if(pbiOpen){setPbiOpen(false);setPin(null);return;}if(locating){setLocating(null);return;}if(actionLocked){onCancelAction?.();return;}if(showingRoute){setNutrientView(null);setJournal(true);return;}if(trainingOpen){setTrainingOpen(false);setTrainingPick(null);return;}close();}} className={css.dialog} aria-labelledby={titleId} data-bed-ecosystem data-clean={clean||undefined} data-training-active={trainingVisible||undefined}>
+  <dialog ref={dialog} onClose={finish} onCancel={e=>{e.preventDefault();e.stopPropagation();if(pbiBusy)return;if(pbiPick){setPbiPick(null);return;}if(pbiOpen){setPbiOpen(false);setPin(null);return;}if(locating){setLocating(null);return;}if(actionLocked){onCancelAction?.();return;}if(showingRoute){setNutrientView(null);setJournal(true);return;}if(trainingOpen){setTrainingOpen(false);setTrainingPick(null);return;}close();}} className={css.dialog} aria-labelledby={titleId} data-bed-ecosystem data-loic-lot-zone={zoneId} data-loic-lot-run={props.plantRunId} data-clean={clean||undefined} data-training-active={trainingVisible||undefined}>
    {active&&<>
     <canvas className={css.canvas} ref={canvas} tabIndex={0} role="img" data-plant-saved={shownScene.trained?.revision} data-plant-tick={shownScene.trained?.tick} data-bed-extra-deposit={bed.topdress?.code} aria-label="Coupe animée : de la plante aux racines. Glisse ou utilise les flèches pour explorer ; plus et moins règlent le zoom."
      onPointerDown={pointerStart} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e)} onPointerCancel={e=>pointerEnd(e,true)} onLostPointerCapture={e=>{if(bendFinger.current?.pointer===e.pointerId)pointerEnd(e,true);}} onKeyDown={keyboard}
@@ -756,7 +756,7 @@ export function KqBedEcosystem(props:BedProps){
      <button type="button" aria-label="Retour au cadrage précédent" disabled={!previous} onClick={()=>{if(previous){const cam=lastCam.current;update(previous);setPrevious(cam);}}}>↶</button>
     </div></div>
     <div className={css.dock}>
-    <div data-farm-guide-host hidden={!running || !onHealth} />
+    <div data-farm-guide-host />
     {trainingVisible&&props.visualFreeCutTrial&&<section className={css.training} aria-label="Taille libre de la plante" data-bed-free-cut
       data-free-leaves={freeParts.leaves.length} data-free-stems={freeParts.stems.length} data-free-pick={freeCutPick?.id}
       data-free-height={freeCutPick?.kind==="stem"?freeCutPick.at.toFixed(3):undefined} data-free-kept={keptFreeShoots.length} data-strip-line={freeStripLine??undefined} data-strip-count={stripPreview?.leafLoss.length} data-strip-work={stripPreview?.workMinutes} data-free-readings={freeReads} data-bend-handles={JSON.stringify(branchHandles)} data-branch-tiers={JSON.stringify(branchHandles.map(h=>freeParts.stems.filter(stem=>freeParts.leaves.some(leaf=>leaf.segment===stem.id&&leaf.ownerShoot===h.id)).length))} data-bend-positions={JSON.stringify(freeCutState.bends??{})} data-bend-preview={bendDraft??undefined} data-bend-light={bendLight?JSON.stringify(bendLight):undefined}>
@@ -865,7 +865,7 @@ export function KqBedEcosystem(props:BedProps){
     {!renderActions&&running&&lowWater&&onWater&&!interventions&&!pbiOpen&&replay===null&&
       <button className={css.nutritionSignal} type="button" data-cutaway-water-alert disabled={disabled||!!locating||!!actionLocked}
        onClick={()=>{handoff.current=true;close();onWater();}}>Eau basse · Voir l’arrosage</button>}
-    {picked&&replay===null&&<aside className={css.note} data-opposite={picked.x<(tracked?W/2:view.x)||undefined} aria-label="Fiche de l’habitant">
+    {picked&&replay===null&&<aside className={css.note} data-opposite={picked.x<(tracked?W/2:view.x)||undefined} data-loic-inhabitant={isFamily(picked.kind) || picked.kind === "pbi" ? picked.id : undefined} aria-label="Fiche de l’habitant">
       <div className={css.noteBody} key={picked.id} tabIndex={0}>
        {pickedActor?<article data-kq-individual={pickedActor.key}>
         <div className={css.dossierTitle}><strong>{pickedActor.label} · nº {pickedActor.id}</strong>
@@ -1022,7 +1022,7 @@ export function KqBedEcosystem(props:BedProps){
         {(bed.pbi||pbiRunId)&&<section className={css.pbiResidents} data-bed-pbi-residents aria-label="Auxiliaires PBI">
          <header><strong>Auxiliaires PBI</strong>{bed.pbi?.status==="current"&&<span>{visiblePbi.length} lâcher{visiblePbi.length===1?"":"s"} visible{visiblePbi.length===1?"":"s"}</span>}</header>
          {bed.pbi?.status==="unavailable"&&<small>Relevé indisponible.</small>}
-         {visiblePbi.length>0&&<ul>{visiblePbi.map(p=><li key={p.id}><button type="button" data-bed-pbi-follow={p.code} data-bed-pbi-release={p.id} disabled={actionLocked} onClick={()=>observe(p.id)}>
+         {visiblePbi.length>0&&<ul>{visiblePbi.map(p=><li key={p.id}><button type="button" data-sylvain-target="living-inhabitant" data-bed-pbi-follow={p.code} data-bed-pbi-release={p.id} disabled={actionLocked} onClick={()=>observe(p.id)}>
           <span><b>{KQ_BED_PBI_SPECIES[p.code].label}</b><small>{p.life?KQ_PBI_STAGES[p.life.stage]:KQ_BED_PBI_STATUS[p.effect]}{props.onWithdrawPbi?` · Lâcher J${p.day}`:""}{p.life?.foodLimited?" · Nourriture limitée":""}</small></span><span aria-hidden="true">›</span>
          </button></li>)}</ul>}
          {pbiRunId&&running&&bed.pbi?.status==="current"&&<button type="button" data-bed-pbi-place disabled={actionLocked} onClick={()=>{setPbiOpen(true);setPin(null);}}>Lâcher un auxiliaire</button>}
@@ -1105,8 +1105,8 @@ export function KqBedEcosystem(props:BedProps){
        controls={{
         water:{onClick:()=>{if(running&&onWater){handoff.current=true;close();onWater();}else direct("water");},expanded:interventions&&actionPanel==="water",disabled:disabled||!!locating||!!actionLocked||pbiOpen},
         air:{onClick:()=>direct("air"),expanded:interventions&&actionPanel==="air"||interventions&&actionPanel==="mix",disabled:disabled||!!locating||!!actionLocked||pbiOpen},
-        life:{onClick:()=>direct("life"),expanded:interventions&&actionPanel==="life"||interventions&&actionPanel==="companions",disabled:disabled||!!locating||!!actionLocked||pbiOpen},
-        reserve:{onClick:()=>direct("reserve"),expanded:interventions&&actionPanel==="reserve"||interventions&&actionPanel==="mulch",disabled:disabled||!!locating||!!actionLocked||pbiOpen,tutorial:running&&onHealth&&actionPanel!=="reserve"?"cutaway-care-menu":undefined}
+        life:{onClick:()=>direct("life"),tutorial:actionPanel!=="life"&&(namedOptions.length || visiblePbi.length || chosen.scene.worms || chosen.scene.springtails || chosen.scene.woodlice)?"living-picker":undefined,expanded:interventions&&actionPanel==="life"||interventions&&actionPanel==="companions",disabled:disabled||!!locating||!!actionLocked||pbiOpen},
+        reserve:{onClick:()=>direct("reserve"),expanded:interventions&&actionPanel==="reserve"||interventions&&actionPanel==="mulch",disabled:disabled||!!locating||!!actionLocked||pbiOpen,tutorial:actionPanel!=="reserve"?(running&&onHealth?"nutrition-open cutaway-care-menu":"nutrition-open"):undefined}
        }}/>
     </div>}
     </div></div>}

@@ -5,7 +5,7 @@ import { getNotebookLessonGuide } from "./arena-notebook-lesson-guide";
 /** Contextual pointers for the real screens opened from Loïc's meetings. */
 export function getReleveLessonGuide(lesson: ArenaPlayableLessonId, progress: ArenaLessonProgress, acknowledged: readonly string[] = []): ReleveGuideStep[] {
   if (!["bank", "investments", "specialties", "missions", "notebook", "collection"].includes(lesson)) return [];
-  if (progress.complete) return [{ id: `${lesson}:complete`, title: "Cette découverte est réussie", instruction: lesson === "notebook" ? "Ta fiche d’entraînement est terminée. Retrouve ton Carnet pour noter tes propres dégustations." : "Tu as essayé les commandes de cet espace. Clique pour retrouver Loïc et la suite de l'histoire.", selector: "[data-releve-finish-lesson]", kind: "button" }];
+  if (progress.complete) return [{ id: `${lesson}:complete`, title: "Cette découverte est réussie", instruction: lesson === "notebook" ? "Essayé. Ta fiche d’entraînement est terminée. Aucun avis publié." : "Tu as essayé les commandes de cet espace. Clique pour retrouver Loïc et la suite de l'histoire.", selector: "[data-releve-finish-lesson]", kind: "button" }];
   if (lesson === "notebook") return getNotebookLessonGuide(acknowledged);
 
   const steps: ReleveGuideStep[] = [];

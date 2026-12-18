@@ -167,7 +167,7 @@ export function WarehouseProduction({ serverNowMs, runs, lots, selectedZoneId, l
     <h3>Étapes de production</h3>
     {runs.length === 0 && curing.length === 0 && <p>Aucune étape en cours dans cet entrepôt.</p>}
     {runs.length + curing.length > 0 && <ul className={styles.timeline}>
-      {runs.map(run => <li key={run.runId}>
+      {runs.map(run => <li key={run.runId} data-loic-active-run={official ? run.runId : undefined} data-loic-lot-zone={run.zoneId} data-loic-run-selected={!!run.zoneId && selectedZoneId === run.zoneId || undefined}>
         {run.cultureCycle && Number.isFinite(serverNowMs) && run.stageIndex < 5
           ? <><strong>{run.zoneId ? labelZone(run.zoneId) : "Culture"}</strong><KqCultureTimeline compact farmObservation={!!run.zoneId && !run.campaignId} cycle={run.cultureCycle} serverNowMs={serverNowMs!} /></>
           : <KqProgressMeter label={run.zoneId ? labelZone(run.zoneId) : "Culture"} value={run.stageIndex + 1} max={KQ_STAGES.length}

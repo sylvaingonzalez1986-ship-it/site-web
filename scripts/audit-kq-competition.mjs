@@ -7,10 +7,11 @@ import puppeteer from "puppeteer-core";
 import { createServer, transformWithOxc } from "vite";
 
 const root = process.cwd();
+const loic = process.argv.includes("--loic") || process.argv.includes("--loic-short");
 const out = resolve(root, "output/kq-competition-ui");
 await mkdir(out, { recursive: true });
 const html = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:12px;background:#fff2d6;font-family:system-ui}</style><div id="root"></div><script>window.process={env:{NODE_ENV:"test"}};</script><script type="module" src="/@id/__x00__competition-entry.tsx"></script>';
-const jsx = 'import {createRoot} from "react-dom/client"; import {KqCompetition} from "/src/components/placard/KqCompetition"; createRoot(document.querySelector("#root")).render(<KqCompetition onReturn={() => document.body.dataset.returned = "true"} />);';
+const jsx = `import {createRoot} from "react-dom/client"; import {KqCompetition} from "/src/components/placard/KqCompetition"; createRoot(document.querySelector("#root")).render(<KqCompetition initialTutorial={${loic}} tutorialOwnerId="fixture-owner" onTutorialPracticeComplete={(id, source) => {document.body.dataset.tried=id;document.body.dataset.lessonSource=source;}} onReturn={() => document.body.dataset.returned = "true"} />);`;
 const server = await createServer({ root, configFile: false, envDir: false, cacheDir: resolve(out, "vite-cache-estran-release"), resolve: { alias: { "@": resolve(root, "src") }, dedupe: ["react","react-dom"] },
   optimizeDeps:{include:["react","react-dom","react-dom/client","react/jsx-dev-runtime","react/jsx-runtime"]},
   oxc: { jsx: { runtime: "automatic" } }, plugins: [{ name: "competition-harness", enforce: "pre",
@@ -27,7 +28,7 @@ try {
   await server.listen();
   const origin = "http://127.0.0.1:" + server.httpServer.address().port;
   browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
-  for (const [width, height] of (process.argv.includes("--context-cycle") ? [[390,844]] : [[320, 640], [390, 844], [844, 390], [1440, 900]])) {
+  for (const [width, height] of (process.argv.includes("--context-cycle") ? [[390,844]] : process.argv.includes("--loic-short") ? [[320,568],[568,320]] : [[320, 640], [390, 844], [844, 390], [1440, 900]])) {
     const page = await browser.newPage();
     await page.setViewport({ width, height, isMobile: width < 1000, hasTouch: width < 1000 });
     if(width===1440) await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
@@ -52,7 +53,7 @@ try {
       if (receipts.has(cmd.key)) return ok(receipts.get(cmd.key));
       if (cmd.action === "start") board[cmd.mode] = {id:"fixture",revision:0,mode:cmd.mode,day:board.day,closesAt:board.closesAt,stage:stages[0],phase:"prepare",stageIndex:0,buddieCode:"fixture-buddy",buddieName:"Buddie témoin",buddieAdvantage:1,xp:2,quality:0,pressure:0,dice:null,situation:{code:"SIT-007",name:"Nuit un peu fraîche",story:"La jeune pousse attend que les conditions deviennent plus accueillantes.",target:2,artwork:{src:"/app/kanab-quest/situations/situation-SIT-007-nuit-fraiche-v3.webp",alt:"Illustration de la jeune pousse."}},history:[],cards:cmd.deck.map(code => ({...board.cards.find(item=>item.code===code),allowed:false,used:false,reason:"Après les dés"})),notices:[],result:null,submitted:false,expired:false};
       else {
-        const run = board.ranked;
+        const run = board[loic ? "practice" : "ranked"];
         assert.equal(run.revision, cmd.revision);
         run.revision++;
         if (cmd.action === "roll") { run.phase = "rolled"; run.dice = [3, 5, 6]; run.cards.forEach(c => c.allowed = !c.used); }
@@ -70,15 +71,101 @@ try {
       return ok(board);
     });
     const choose = async text => {
-      const match = await page.waitForFunction(label => [...document.querySelectorAll("button")].find(el => !el.disabled && el.textContent.trim() === label), {}, text);
+      const match = await page.waitForFunction(label => [...document.querySelectorAll("button")].find(el => !el.disabled && el.textContent.trim() === label), {}, text)
+        .catch(async () => { throw new Error(JSON.stringify({wantedButton:text,body:await page.evaluate(()=>document.body.innerText),retries,faults})); });
       const button = match.asElement();
       if(width<1000 && process.env.KQ_COMPETITION_TOUCH==="1") await button.tap();
       else { await button.focus(); await page.keyboard.press("Enter"); }
       await match.dispose();
     };
-    const wait = needle => page.waitForFunction(text => document.body.innerText.includes(text), { timeout: 5000 }, needle).catch(async () => { throw new Error(JSON.stringify({ needle, body: await page.evaluate(() => document.body.innerText), retries, faults })); });
+    const wait = needle => page.waitForFunction(text => document.body.innerText.includes(text), { timeout: loic ? 25_000 : 5_000 }, needle).catch(async () => { throw new Error(JSON.stringify({ needle, body: await page.evaluate(() => document.body.innerText), retries, faults })); });
     const assertFit = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
     await page.goto(origin);
+    if (loic) {
+      await page.waitForSelector('[data-competition-ready="true"] [data-loic-dice-guide]', {timeout:45_000});
+      await wait("Choisir l’entraînement");
+      await choose("Me montrer");
+      assert.equal(await page.evaluate(()=>document.activeElement?.dataset.loicDiceControl), "practice");
+      assert.equal(retries.length,0);
+      assert.equal(await page.evaluate(()=>document.body.dataset.tried),undefined);
+      await choose("Entraînement");
+      await wait("Sélectionner un Buddie");
+      await choose("Choisir ce Buddie");
+      await wait("Préparer la main");
+      await choose("Commencer l’entraînement");
+      await wait("Lire et lancer");
+      await choose("Lancer les dés");
+      await wait("Vérifier l’action");
+      await choose("Vérifier cette action");
+      await wait("Lire le lancer");
+      assert.equal(retries.at(-1).key,retries.at(-2).key);
+      assert.equal(board.practice.history.length,0,"Les dés non validés ne prouvent aucun verdict");
+      assert.equal(await page.evaluate(()=>document.body.dataset.tried),undefined);
+      await choose("Mettre l’aide en pause");
+      assert.equal(await page.$("[data-loic-dice-guide]"),null);
+      await choose("Aide de Loïc pour la Table");
+      await wait("Lire le lancer");
+      board.ranked={...board.practice,id:"other-ranked-attempt",mode:"ranked"};
+      const writesBeforeReload=retries.length;
+      await page.reload();
+      await wait("Reprends ta tentative en cours");
+      await choose("Entraînement");
+      await wait("Lire le lancer");
+      assert.equal(await page.$eval("[data-loic-dice-attempt]", e=>e.dataset.loicDiceAttempt),board.practice.id);
+      assert.equal(retries.length,writesBeforeReload);
+      for (let i=0;i<6;i++) {
+        if(i>0) await choose("Lancer les dés");
+        await choose("Valider les dés");
+        await wait(`${i+1}/6 étapes confirmées`);
+        assert.equal(await page.evaluate(()=>document.body.dataset.tried),undefined);
+        await choose(i===5 ? "Voir mon score" : "Étape suivante");
+      }
+      await wait("Essayé · 6/6 étapes confirmées");
+      assert.equal(await page.evaluate(()=>document.body.dataset.tried),board.practice.id);
+      assert.ok(await assertFit());
+      assert.equal(await page.$('[data-loic-dice-current="ranking"] button:not(:disabled)[data-loic-dice-control="ranking"]')!==null,true);
+      assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll("button")).some(n=>n.textContent.includes("Inscrire ce score"))),false);
+      await choose("Voir le classement de la Table");
+      await wait("La partie d’entraînement n’est pas inscrite ici.");
+      assert.equal(retries.filter(cmd=>cmd.action==="start").length,1);
+      assert.equal(retries.filter(cmd=>cmd.action==="start")[0].mode,"practice");
+      assert.equal(retries.filter(cmd=>cmd.action==="submit" || cmd.action==="card").length,0);
+      assert.equal(board.ranked.id,"other-ranked-attempt");
+      assert.equal(await page.evaluate(()=>document.body.dataset.lessonSource),"practice");
+      if (width === 320) {
+        const writesBeforeExample=retries.length;
+        board.buddies=[];
+        board.practice=null;
+        await page.reload();
+        await choose("Entraînement");
+        await wait("Essayer sans Buddie");
+        await choose("Essayer ou reprendre avec un Buddie prêté");
+        await wait("Exemple local");
+        await choose("Lancer les dés");
+        await wait("Lire le lancer");
+        const sampleId=await page.$eval("[data-loic-dice-attempt]", e=>e.dataset.loicDiceAttempt);
+        await page.waitForFunction(()=>localStorage.getItem("kq:loic-dice-example:v1:fixture-owner"));
+        await page.reload();
+        await choose("Entraînement");
+        await choose("Essayer ou reprendre avec un Buddie prêté");
+        await wait("Lire le lancer");
+        assert.equal(await page.$eval("[data-loic-dice-attempt]", e=>e.dataset.loicDiceAttempt),sampleId);
+        for (let i=0;i<6;i++) {
+          if(i>0) await choose("Lancer les dés");
+          await choose("Valider les dés");
+          await wait(`${i+1}/6 étapes essayées`);
+          await choose(i===5 ? "Voir mon score" : "Étape suivante");
+        }
+        await wait("Essayé · 6/6 étapes essayées");
+        assert.match(await page.evaluate(()=>document.body.dataset.tried),/^loic-example:/);
+        assert.equal(await page.evaluate(()=>document.body.dataset.lessonSource),"example");
+        assert.equal(retries.length,writesBeforeExample,"Aucun geste de l’exemple n’atteint l’API");
+      }
+      assert.deepEqual(faults,[]);
+      console.log(`${width}×${height}: Loïc, main facultative, reprise, même tentative, six preuves et zéro inscription : OK`);
+      await page.close();
+      continue;
+    }
     const station = id => page.waitForSelector(`[data-arena-station="${id}"]`, {visible:true});
     const pickScene = async id => {
       const canv = await page.$('[data-hall-scene="live"] canvas');

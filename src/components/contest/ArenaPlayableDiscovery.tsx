@@ -10,6 +10,7 @@ import { ChanvrierProfileEditor } from "./ChanvrierProfileEditor";
 import { ContestTastingBook } from "./ContestTastingBook";
 import { createDiscoveryTransport, DISCOVERY_NOTEBOOK_ENTRY, DISCOVERY_TICKET, DISCOVERY_TIME, type ArenaDiscoveryLesson } from "@/lib/arena-playable-discovery";
 import type { ArenaLessonProgress } from "@/lib/arena-playable-learning";
+import { notebookPracticeKey, readNotebookPractice } from "@/lib/kq-notebook-practice";
 import styles from "./ArenaPlayableDiscovery.module.css";
 
 function BuddiesLesson({ onClose }: { onClose: () => void }) {
@@ -29,7 +30,12 @@ function BuddiesLesson({ onClose }: { onClose: () => void }) {
   </div>;
 }
 
-export function ArenaPlayableDiscovery({ lesson, onProgress, onClose }: { lesson: ArenaDiscoveryLesson; onProgress?: (progress: ArenaLessonProgress) => void; onClose: () => void }) {
+export function ArenaPlayableDiscovery({ lesson, onProgress, onClose, practiceOwner }: { lesson: ArenaDiscoveryLesson; onProgress?: (progress: ArenaLessonProgress) => void; onClose: () => void; practiceOwner?: string }) {
+  const [resumePractice] = useState(() => {
+    if (lesson !== "notebook" || practiceOwner === undefined) return false;
+    try { return !!readNotebookPractice(localStorage.getItem(notebookPracticeKey(practiceOwner)), practiceOwner, DISCOVERY_NOTEBOOK_ENTRY.id); }
+    catch { return false; }
+  });
   const [transport] = useState(() => createDiscoveryTransport(lesson, onProgress));
   const [api] = useState(() => createKqTutorialApi(transport.request));
   const [missionShop, setMissionShop] = useState(false);
@@ -48,6 +54,6 @@ export function ArenaPlayableDiscovery({ lesson, onProgress, onClose }: { lesson
     </div> : null}
     {lesson === "notebook" ? <ContestTastingBook entries={[DISCOVERY_NOTEBOOK_ENTRY]} unlocks={[{ entryId: DISCOVERY_NOTEBOOK_ENTRY.id, unlockedAt: DISCOVERY_TIME, source: "purchase" }]}
       viewerProfile={{ pseudo: "Apprenti", createdAt: DISCOVERY_TIME, updatedAt: DISCOVERY_TIME }} badges={[]} isAuthenticated
-      seasonLabel="Carnet d’entraînement · notes fictives" initialTrack="regular" initialCategory="indoor" initialEntryId={DISCOVERY_NOTEBOOK_ENTRY.id} onExitTutorial={onClose} /> : null}
+      seasonLabel="Carnet d’entraînement · notes fictives" initialTrack="regular" initialCategory="indoor" initialEntryId={DISCOVERY_NOTEBOOK_ENTRY.id} initialEditNotes={resumePractice} practiceOwner={practiceOwner} onExitTutorial={onClose} /> : null}
   </KqTutorialApiProvider>;
 }

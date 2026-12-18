@@ -1,10 +1,11 @@
+import { KQ_NOTEBOOK_PRACTICE_ENTRY } from "./kq-notebook-practice";
 import { KQ_BUDDIES } from "./kanab-quest-game";
 import { getBuddieArtwork } from "./buddie-artwork";
 import { getKqCardArtwork } from "./kanab-quest-artwork";
 import { openKqSupportBooster } from "./kanab-quest-booster";
 import { parseChanvrierProfile } from "./arena-chanvrier";
 import { KQ_MISSION_DEFINITIONS, type KqMissionSnapshot } from "./kanab-quest-missions";
-import { CONTEST_SCORE_CRITERIA, type ContestEntrySummary, type ContestReviewSubmissionInput } from "@/types/contest";
+import { CONTEST_CONSUMPTION_METHODS, CONTEST_SCORE_CRITERIA, type ContestEntrySummary, type ContestReviewSubmissionInput } from "@/types/contest";
 import type { LotteryCollectedCard, LotteryCollectionPageState, LotteryTicket, ScratchResult } from "@/types/lottery";
 import type { MissionWithUserStatus } from "@/types/missions";
 import type { ViewerContestReview } from "./contest-public-api";
@@ -33,12 +34,12 @@ export function createDiscoveryAlbum(owned: boolean): LotteryCollectionPageState
       isOwned: owned && index < 3, ownedCount: owned && index < 3 ? 1 : 0, burnableCount: 0, burnableInstanceIds: [] })) };
 }
 export const DISCOVERY_NOTEBOOK_ENTRY: ContestEntrySummary = {
-  id: "tutorial-flower", slug: "fleur-d-entrainement", title: "Fleur d’entraînement", productId: "tutorial-product", seasonId: "tutorial-season",
+  id: KQ_NOTEBOOK_PRACTICE_ENTRY, slug: "fleur-d-entrainement", title: "Fleur d’entraînement", productId: "tutorial-product", seasonId: "tutorial-season",
   producerId: "tutorial-producer", category: "indoor", track: "regular", story: "Une fleur fictive pour apprendre à utiliser ton Carnet. Les notes saisies ici ne deviennent jamais un avis publié.",
   technicalSheet: { genetics: "Exemple pédagogique", soil: "Terre", harvestLabel: "Lot fictif" }, imageUrl: "/product_flower.jpg",
   galleryUrls: [], isPublished: true, position: 0, createdAt: DISCOVERY_TIME, updatedAt: DISCOVERY_TIME,
   producer: { id: "tutorial-producer", name: "Jardin d’entraînement", region: "Arène d’essai" },
-  stats: { entryId: "tutorial-flower", seasonId: "tutorial-season", category: "indoor", track: "regular", approvedReviewCount: 0, averageScore: 0, criterionAverages: {}, consumptionCounts: {} },
+  stats: { entryId: KQ_NOTEBOOK_PRACTICE_ENTRY, seasonId: "tutorial-season", category: "indoor", track: "regular", approvedReviewCount: 0, averageScore: 0, criterionAverages: {}, consumptionCounts: {} },
 };
 
 function missions(claimed: boolean, opened: boolean): KqMissionSnapshot {
@@ -133,11 +134,12 @@ export function createDiscoveryTransport(lesson: ArenaDiscoveryLesson, onProgres
     if (lesson === "notebook" && url.pathname === "/api/contest/producer-rewards" && method === "GET") return json({ campaigns: [] });
     if (lesson === "notebook" && url.pathname === "/api/contest/reviews" && ["POST", "PUT"].includes(method)) {
       const data = body as unknown as ContestReviewSubmissionInput;
-      if (data.entryId !== DISCOVERY_NOTEBOOK_ENTRY.id || !CONTEST_SCORE_CRITERIA.every(key => Number.isFinite(data.scores?.[key]) && data.scores[key] >= 0 && data.scores[key] <= 100)) return json({ error: "Vérifie les critères de ta fiche d’essai." }, 400);
+      const evaluated = body.evaluatedCriteria;
+      if (data.entryId !== DISCOVERY_NOTEBOOK_ENTRY.id || body.modeConfirmed !== true || !CONTEST_CONSUMPTION_METHODS.includes(data.consumptionMethod) || !Array.isArray(evaluated) || !CONTEST_SCORE_CRITERIA.every(key => evaluated.includes(key) && Number.isInteger(data.scores?.[key]) && data.scores[key] >= 1 && data.scores[key] <= 100)) return json({ error: "Vérifie les critères de ta fiche d’essai." }, 400);
       review = { id: "tutorial-review", entryId: data.entryId, seasonId: "tutorial-season", pseudo: "Apprenti", consumptionMethod: data.consumptionMethod,
         consumptionDetails: data.consumptionDetails, comment: data.comment ?? "", status: "pending", adminNote: "", qualityMark: "", createdAt: DISCOVERY_TIME,
         updatedAt: DISCOVERY_TIME, scores: CONTEST_SCORE_CRITERIA.map(criterion => ({ criterion, score: data.scores[criterion] })), aromaTags: data.aromaTags, terpeneGuesses: data.terpeneGuesses ?? [] };
-      onProgress?.(progress()); return json({ review });
+      onProgress?.(progress()); return json({ review, fictional: true, published: false });
     }
     return json({ error: "Cette action n’est pas disponible dans cet essai. Reviens à la consigne pour continuer." }, 400);
   };
