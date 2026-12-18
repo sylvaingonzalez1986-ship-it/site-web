@@ -4,9 +4,9 @@ import { getSiteUrl } from "@/lib/site-url";
 const BASE_URL = getSiteUrl();
 
 export const metadata: Metadata = {
-  title: "Blog CBD - Guides, Actualites & Conseils",
+  title: "Journal du CBD : guides et producteurs",
   description:
-    "Guides CBD bio, actualites legislation et conseils bien-etre. Le blog des Chanvriers Bretons.",
+    "Origine, analyses, prix et culture du chanvre : les guides et actualités des Chanvriers Bretons et de leurs producteurs partenaires.",
   alternates: {
     canonical: `${BASE_URL}/blog`,
   },
