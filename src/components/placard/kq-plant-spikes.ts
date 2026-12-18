@@ -1,0 +1,51 @@
+import type {KqLeafPattern} from "@/lib/kq-bed-leaf-pattern";
+
+type Pen=CanvasRenderingContext2D;
+type Sprites=readonly (HTMLImageElement|undefined)[];
+export const flowerPaths=["debut","formation","pleine","fin"].map(k=>"/placard/sol-vivant/floraison-"+k+".webp");
+export async function loadFlowerArt():Promise<Sprites>{
+ return Promise.all(flowerPaths.map(src=>new Promise<HTMLImageElement|undefined>(resolve=>{
+  const img=new Image();
+  img.onload=()=>resolve(img);img.onerror=()=>resolve(undefined);img.src=src;
+ })));
+}
+const clamp=(x:number)=>Math.max(0,Math.min(1,x));
+function ease(x:number){const t=clamp(x);return t*t*(3-2*t);}
+// Keep the atlas axis and its node. Short axillary groups gather towards
+// the apex. A gap at the base persists longer than the gaps at the tip.
+export function paintSpike(ctx:Pen,images:Sprites,amount:number,variant:number,look?:KqLeafPattern){
+ if(!(amount>0)||!images.length)return false;
+ const a=clamp(amount),bulk=ease((a-.08)/.77);
+ const ripeness=look?.late===false?0:ease((a-.71)/.29);
+ const stages=[1,ease((a-.23)/.25),ease((a-.45)/.28),ripeness];
+ const weights=stages.map((v,i)=>v-(stages[i+1]??0));
+ if(images.length<4||weights.some((w,i)=>w>0&&!images[i]?.naturalWidth))return false;
+ const h=17+44*ease(a/.98),span=1-(look?.nutritionLoss??0)/100;
+ // Shape only. The existing receipt remains the sole source of any loss.
+ function tuft(x:number,y:number,tilt:number,size:number){
+  ctx.save();ctx.translate(x,y);ctx.rotate(tilt);
+  const alpha=ctx.globalAlpha;
+  for(let i=0;i<4;i++){
+   const img=images[i];if(!img||!weights[i])continue;
+   const width=size*img.naturalWidth/img.naturalHeight*span*(1+.11*bulk);
+   ctx.globalAlpha=alpha*weights[i];
+   ctx.drawImage(img,-width*.5,-size+1,width,size);
+  }
+  ctx.restore();
+ }
+ ctx.save();
+ const sign=variant%2?1:-1;
+ const lean=sign*(.01+.028*(variant%4));
+ ctx.rotate(lean);
+ ctx.strokeStyle="#6a843b";ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(0,3);ctx.lineTo(0,-h*.64);ctx.stroke();
+ const side=ease((a-.19)/.59);
+ if(side>0)for(let j=0;j<5;j++){
+  const d=(j%2?1:-1)*sign;
+  const fraction=[.02,.16,.32,.41,.58][j];
+  const size=(j<2?32:34)*side*(1+.14*Math.sin(variant+j));
+  tuft(d*3*side,6-h*fraction,d*(.96-.96*fraction-.13*bulk),size);
+ }
+ tuft(0,2-h*.19,lean*.41,h*.83+3);
+ if(side>0)tuft(0,9,-lean,.63*h*side+4);
+ ctx.restore();return true;
+}

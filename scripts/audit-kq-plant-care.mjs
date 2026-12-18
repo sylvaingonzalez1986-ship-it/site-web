@@ -143,11 +143,17 @@ try{
     await press("[data-plant-open]");await rev(1);
     await p.waitForFunction(()=>document.querySelector("[data-plant-revision] canvas").width!==300);
     const panel=createHash("sha256").update(await p.$eval("[data-plant-revision] canvas",e=>e.toDataURL())).digest("hex");
-    const readings=await p.$eval("[data-plant-revision]",e=>e.innerText);
-    views.push({deficient,bed,panel,readings});
+    const {readings,caption}=await p.$eval("[data-plant-revision]",e=>{
+     const note=e.querySelector("[data-plant-nutrition]");
+     const caption=note?.innerText??"";
+     return {caption,readings:e.innerText.replace(caption,"").trim().replace(/\s+/g," ")};
+    });
+    views.push({deficient,bed,panel,readings,caption});
     await snap(deficient?"carence":"neutre");
    }
    assert.notEqual(views[0].bed,views[1].bed);assert.notEqual(views[0].panel,views[1].panel);
+   assert.doesNotMatch(views[0].caption,/Carence simulée/);
+   assert.match(views[1].caption,/N · feuilles basses jaunes/);
    assert.equal(views[0].readings,views[1].readings);
    assert.equal(JSON.stringify(plantCare),journal);assert.equal(commands.length,1);assert.deepEqual(errors,[]);
    report.push({width,height,views,commands,errors});await p.close();continue;
@@ -185,6 +191,22 @@ try{
    await p.close();continue;
   }
   await open(0);await snap("ouverture");
+  if(width===320){
+   // Exercise the real preview, including the eight upper leaves (@2 and @3).
+   await press('[data-plant-tool="defoliate"]');
+   const menu="[data-plant-revision] select";
+   const ids=await p.$$eval(menu+" option",opts=>opts.map(o=>o.value).filter(Boolean));
+   assert.equal(ids.filter(id=>/^[0-3]@[23]$/.test(id)).length,8);
+   for(const id of ids){
+    await p.select(menu,id);
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert.deepEqual(errors,[],id);
+    assert.equal(await p.$eval(menu,e=>e.value),id);
+    assert.ok(await p.$("[data-plant-confirm]:enabled"),id);
+   }
+   assert.equal(commands.length,0);
+   console.log("Aperçus sans enregistrement",ids.length);
+  }
   if(width===320||width===1250){
    await select("orient","1");await p.focus("[data-plant-revision] input");await p.keyboard.press("End");
    const delta=await p.$eval("[data-plant-revision] fieldset",f=>f.innerText.match(/bourgeon [^ ]+ (\d+) % → (\d+) %/));

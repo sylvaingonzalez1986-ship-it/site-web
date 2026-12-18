@@ -8,7 +8,10 @@ import {branches,baseLeaves,defoliate,orient,section,thin,exposure,type Point} f
 import {createPlantArt,branchCode} from "./kq-plant-art";
 import {losesLastLeaf,loss,summary,indicators,tipRows,nodeRows} from "./kq-plant-presentation";
 import type {KqEcosystemScene} from "./kq-bed-ecosystem-render";
-import {kqBotanicalPerches,kqTintFoliage} from "./kq-bed-botanical-sprite";
+import type {KqLeafPattern} from "@/lib/kq-bed-leaf-pattern";
+import {loadFlowerArt} from "./kq-plant-spikes";
+import {drawPlantMarkers} from "./kq-plant-markers";
+import {kqBotanicalPerches} from "./kq-bed-botanical-sprite";
 import css from "./KqPlantCare.module.css";
 
 // The two views share the single immutable texture atlas, including pending
@@ -19,9 +22,9 @@ function loadArt(){
  if(!cached){
   cached=new Promise<PlantArt>((resolve,reject)=>{
    const source=new Image();
+   const flowers=loadFlowerArt();
    source.onload=()=>{
-    try{resolve(createPlantArt(source));}
-    catch(error){reject(error);}
+    resolve(flowers.then(images=>createPlantArt(source,images)));
    };
    source.onerror=reject;
    source.src=typeof atlas==="string"?atlas:atlas.src;
@@ -44,7 +47,7 @@ async function readPlant(runId:string,zoneId:string,signal?:AbortSignal):Promise
 
 // Keep live canopy separate from local observation receipts. The GET started
 // by the cutaway may finish after a POST, so never regress revision or clock.
-export function usePlantCanopy(runId:string|undefined,zoneId:string,active:boolean,tone:KqEcosystemScene["foliageTone"],observedAt?:number){
+export function usePlantCanopy(runId:string|undefined,zoneId:string,active:boolean,pattern:KqLeafPattern,observedAt?:number){
  const [saved,setSaved]=useState<{runId:string;data:Snapshot}>();
  const [drawing,setDrawing]=useState<{runId:string;trained:KqEcosystemScene["trained"]}>();
  const onSaved=useCallback((data:Snapshot)=>{
@@ -79,18 +82,24 @@ export function usePlantCanopy(runId:string|undefined,zoneId:string,active:boole
    const list=branches(study);
    const points=list.flatMap(b=>[b.j,b.tip,b.extent,...b.leaves.map(l=>l.p)]);
    const k=Math.min(1.3,...points.flatMap(([x,y])=>[530/(Math.abs(x-360)+74),710/Math.max(1,579-y+74)]));
-   ctx.save();ctx.translate(540,720);ctx.scale(k,k);ctx.translate(-360,-579);
-   art.draw(ctx,study,list);ctx.restore();
+   const render=(appearance:KqLeafPattern)=>{
+    ctx.save();ctx.translate(540,720);ctx.scale(k,k);ctx.translate(-360,-579);
+    art.draw(ctx,study,list,"","",appearance);ctx.restore();
+   };
+   // PBI landing lanes are detected from greens. Marks on the lamina
+   // must not erase existing lanes or move animals to a different blade.
+   const marked=pattern.n||pattern.p||pattern.k||pattern.mg||pattern.nutritionLoss;
+   render(marked?{...pattern,n:0,p:0,k:0,mg:0,nutritionLoss:0}:pattern);
    const perches=kqBotanicalPerches(ctx.getImageData(0,0,1080,720).data,1080,720);
-   kqTintFoliage(ctx,0,0,1080,720,tone??"neutral");
+   if(marked){ctx.clearRect(0,0,1080,720);render(pattern);}
    setDrawing({runId,trained:{image,perches,revision,tick}});
   }).catch(()=>{/* Keep the normal botanical view until the image is available. */});
   return ()=>{stale=true;};
- },[saved,runId,tone]);
+ },[saved,runId,pattern]);
  return {onSaved,trained:drawing&&drawing.runId===runId?drawing.trained:undefined};
 }
 
-export function KqPlantCare({runId,zoneId,disabled,onSaved,tone}:{tone:KqEcosystemScene["foliageTone"];runId:string;zoneId:string;disabled:boolean;onSaved:(s:Snapshot)=>void}){
+export function KqPlantCare({runId,zoneId,disabled,onSaved,pattern,foliageLabel}:{foliageLabel:string|null;pattern:KqLeafPattern;runId:string;zoneId:string;disabled:boolean;onSaved:(s:Snapshot)=>void}){
  const ref=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false);
  const [snapshot,setSnapshot]=useState<Snapshot>(),[message,setMessage]=useState("");
@@ -125,13 +134,13 @@ export function KqPlantCare({runId,zoneId,disabled,onSaved,tone}:{tone:KqEcosyst
   <dialog ref={ref} className={css.sheet} aria-label="Conduite de la plante" data-loic-plant-zone={zoneId} onCancel={e=>{e.stopPropagation();if(busy)e.preventDefault();}}
    onClose={e=>{e.stopPropagation();setOpen(false);trigger.current?.focus();}}>
    <div className={css.head}><h3>Conduite de la plante</h3><button type="button" disabled={busy} onClick={()=>ref.current?.close()}>Fermer</button></div>
-   {open&&snapshot&&Date.parse(snapshot.serverNow)<Date.parse(snapshot.cycle.events[1].opensAt)?<p>Avant la croissance. Les gestes s’ouvriront le {new Date(snapshot.cycle.events[1].opensAt).toLocaleString("fr-FR")}.</p>:open&&snapshot&&<Plant tone={tone} key={snapshot.serverNow+"-"+snapshot.plantCare?.revision} snapshot={snapshot} busy={busy||disabled} send={act}/>}
+   {open&&snapshot&&Date.parse(snapshot.serverNow)<Date.parse(snapshot.cycle.events[1].opensAt)?<p>Avant la croissance. Les gestes s’ouvriront le {new Date(snapshot.cycle.events[1].opensAt).toLocaleString("fr-FR")}.</p>:open&&snapshot&&<Plant pattern={pattern} foliageLabel={foliageLabel} key={snapshot.serverNow+"-"+snapshot.plantCare?.revision} snapshot={snapshot} busy={busy||disabled} send={act}/>}
    <div data-farm-guide-host/><div className={css.foot}><p role="status">{message}</p><button type="button" disabled={busy} onClick={()=>void act()}>Actualiser</button></div>
   </dialog>
  </>;
 }
 
-function Plant({snapshot,busy,send,tone}:{tone:KqEcosystemScene["foliageTone"];snapshot:Snapshot;busy:boolean;send:(c:KqPlantCommand,tick:number)=>void}){
+function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|null;pattern:KqLeafPattern;snapshot:Snapshot;busy:boolean;send:(c:KqPlantCommand,tick:number)=>void}){
  const {study:s,revision,tick,canAct}=useMemo(()=>getKqPlantView(snapshot.cycle,Date.parse(snapshot.serverNow),snapshot.plantCare??undefined),[snapshot]);
  const [tool,setTool]=useState<Tool>("orient"),[id,setId]=useState(""),[degree,setDegree]=useState(0);
  const [zoom,setZoom]=useState(false);
@@ -177,17 +186,8 @@ function Plant({snapshot,busy,send,tone}:{tone:KqEcosystemScene["foliageTone"];s
    const k=focus?Math.min(w,h)/148:Math.min(w/(2*half),h/(bottom-top));
    const x=w/2-(focus?.[0]??360)*k,y=focus?h*.65-focus[1]*k:h-bottom*k;
    camera.current=[x,y,k];c.setTransform(k*ratio,0,0,k*ratio,x*ratio,y*ratio);
-   art.draw(c,s,shown,tool==="section"||tool==="defoliate"?id:"",tool==="thin"?id:"");
-   // Anchor the gradient to the plant even under the magnifier. Tint only
-   // tissue already painted, before adding measurement marks.
-   c.save();c.resetTransform();
-   kqTintFoliage(c,0,ratio*(y+top*k),el.width,ratio*(bottom-top)*k,tone??"neutral");
-   c.restore();
-   if(map)for(const t of after.tips){
-    c.fillStyle="#122e26";c.strokeStyle="#fffad7";c.lineWidth=1.5/k;
-    c.beginPath();c.arc(...t.p,6/k,0,Math.PI*2);c.fill();c.stroke();
-    c.beginPath();c.moveTo(...t.p);c.arc(...t.p,5/k,-Math.PI/2,2*Math.PI*t.light-Math.PI/2);c.fillStyle="#ffc454";c.fill();
-   }
+   art.draw(c,s,shown,tool==="section"||tool==="defoliate"?id:"",tool==="thin"?id:"",pattern);
+   if(map)drawPlantMarkers(c,after,k);
    if(!locked&&!zoom)for(const item of options){
     const active=item.id===id;
     const p=active&&tool==="orient"?shown.find(b=>b.key===id)!.tip:item.p;
@@ -197,7 +197,7 @@ function Plant({snapshot,busy,send,tone}:{tone:KqEcosystemScene["foliageTone"];s
    }
   };
   const observer=new ResizeObserver(draw);observer.observe(el);draw();return ()=>observer.disconnect();
- },[art,s,shown,tool,id,locked,map,after,options,zoom,target,tone]);
+ },[art,s,shown,tool,id,locked,map,after,options,zoom,target,pattern]);
  return <section className={css.body} data-plant-revision={revision} data-loic-plant-preview={map || !!target && candidate !== s || undefined}>
   <div className={css.lens}><canvas ref={canvas} role="img" aria-label="Plante en coupe. Les repères se choisissent aussi dans la liste." onClick={e=>{
    if(locked||zoom)return;
@@ -210,8 +210,9 @@ function Plant({snapshot,busy,send,tone}:{tone:KqEcosystemScene["foliageTone"];s
   }}/>
   {id&&<button type="button" className={css.zoom} aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>{zoom?"Plante entière":"Loupe"}</button>}
   {failed&&<p role="alert">Dessin indisponible. Utilise la liste des organes.</p>}
-  <p>{s.flowering?"Floraison":"Croissance"} · lumière à gauche · relevé {tick} · {revision}/{KQ_PLANT_COMMAND_LIMIT} gestes</p></div>
+  <p>{s.flowering?"Floraison":"Croissance"} · {s.lamp==="center"?"lumière verticale":s.lamp==="left"?"lumière à gauche":s.lamp==="right"?"lumière à droite":"lampe éteinte"} · relevé {tick} · {revision}/{KQ_PLANT_COMMAND_LIMIT} gestes</p></div>
   <div className={css.panel}>
+   {foliageLabel&&<p data-plant-nutrition="">{foliageLabel}</p>}
    {canAct&&snapshot.stageIndex<4?<fieldset disabled={busy}>
     <div className={css.tools}>{(Object.keys(tools) as Tool[]).map(t=><button type="button" key={t} data-plant-tool={t} aria-pressed={tool===t} onClick={()=>{pick("");setTool(t);}}>{tools[t]}</button>)}</div>
     {options.length?<select ref={menu} value={id} aria-label="Organe de la plante" data-sylvain-target="plant-select" onChange={e=>pick(e.target.value)}>
@@ -226,7 +227,7 @@ function Plant({snapshot,busy,send,tone}:{tone:KqEcosystemScene["foliageTone"];s
      <button type="button" data-plant-confirm aria-describedby={lastLeaf?warningId:undefined} disabled={candidate===s} onClick={()=>send(command,tick)}>{lastLeaf?"Confirmer la perte de la dernière feuille":"Confirmer"} · {tools[tool]}</button>
      {lastLeaf&&<button type="button" data-plant-cancel onClick={()=>{pick("");menu.current?.focus();}}>Annuler le geste</button>}</>}
    </fieldset>:<p>{revision>=KQ_PLANT_COMMAND_LIMIT?"Limite de gestes atteinte.":"Gestes disponibles de la croissance à l’ouverture de la récolte."}</p>}
-   <button type="button" aria-pressed={map} data-sylvain-target="plant-light" onClick={()=>setMap(!map)}>Lumière {map?"· disque plein = maximum":""}</button>
+   <button type="button" aria-pressed={map} data-sylvain-target="plant-light" onClick={()=>setMap(!map)}>Lumière {map?"· part directe par nœud":""}</button>
    <p>{indicators(after)}</p>
    <details><summary>Exposition et fleurs par pointe</summary>
    <p>Les tiges sont numérotées de gauche à droite. G et D désignent les départs latéraux, ² le niveau haut. * indique un rameau faible. L’induction (Ind.) précède le gonflement des fleurs. La structure florale et l’homogénéité sont des indices de qualité du jeu. La plante évolue avec le temps de la culture. Actualise pour revoir sa croissance.</p>

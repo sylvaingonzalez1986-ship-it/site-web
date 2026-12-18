@@ -9,6 +9,7 @@ import {KqPlantCare,usePlantCanopy} from "./KqPlantCare";
 import {kqBedCanopyFrame,kqBedCanopyLayout} from "./kq-bed-canopy";
 import {kqCutawayBounds,kqCutawayMinimum,kqCutawayPreset,kqCutawayScale,kqCutawayTrainingPreset,type KqCutawayCamera,type KqCutawayView} from "./kq-bed-cutaway-camera";
 import {kqBedVisualGrowth} from "@/lib/kq-bed-visual-growth";
+import {kqBedLeafPattern,kqBedLeafCaption} from "@/lib/kq-bed-leaf-pattern";
 import {kqBedFoliage} from "@/lib/kq-bed-foliage";
 import {getKqBedRootDiagnosis,type KqRootDiagnosis} from "@/lib/kq-bed-root-diagnosis";
 import {KqBedRootDiagnosis} from "./KqBedRootDiagnosis";
@@ -116,7 +117,7 @@ function reading(props:BedProps):Reading{
    topdress:bed.topdress?{id:JSON.stringify([bed.topdress.code,bed.topdress.since]),released:bed.topdress.layer.released,decayed:bed.topdress.layer.decomposedPercent}:undefined,
    uptake:n?.surfaceTaken!==undefined&&Date.parse(n.at)<=(observedAt??serverNow??0)?{at:Date.parse(n.at),points:n.surfaceTaken}:null};
  const key=JSON.stringify([crop,nutrients.uptake,bed.revision,bed.resources,bed.nitrogen,bed.pbi,bed.cycles,bed.reserve,bed.feedReadyAt,bed.mulch,bed.topdress,bed.mulchNutrients,bed.companions,bed.companionLitter,bed.mycorrhiza,bed.faunaPlacements,habitat,populations,observation,growth?.phase,rootDiagnosis,foliage]);
- return {key,scene,nutrients,foliageLabel:foliage.label,rootFlow,rootDiagnosis,spatial,populations,pressure,actors,cycleCount:bed.cycles,reserve:bed.reserve,pending:bed.feedReadyAt?bed.feedSource:null,phase:growth?.label??null,observedAt:observedAt??serverNow??0,recentWater:kqBedRecentWater(bed.timeline,observedAt??serverNow??0)};
+ return {key,scene,nutrients,foliageLabel:kqBedLeafCaption(cycle,running,foliage.label),rootFlow,rootDiagnosis,spatial,populations,pressure,actors,cycleCount:bed.cycles,reserve:bed.reserve,pending:bed.feedReadyAt?bed.feedSource:null,phase:growth?.label??null,observedAt:observedAt??serverNow??0,recentWater:kqBedRecentWater(bed.timeline,observedAt??serverNow??0)};
 }
 export function KqBedEcosystem(props:BedProps){
  const {lowWater,nutritionAttention,requestedPanel,onPanelOpened,onNutrition,pbiRunId,bed,zoneId,running,stage,cycle,serverNow,observedAt,onRefresh,companionActions,observationOwner,onPanel,onWater,onResume,onHealth,disabled,previewMulch,animatePreview,renderActions,actionLocked,onCancelAction,actionNotice,onCutawayExit}=props;
@@ -237,7 +238,8 @@ export function KqBedEcosystem(props:BedProps){
  const [reduced,setReduced]=useState(false),[allowMotion,setAllowMotion]=useState(false);
  const still=reduced&&!allowMotion;
  useEffect(()=>{const m=matchMedia("(prefers-reduced-motion: reduce)");const update=()=>setReduced(m.matches);update();m.addEventListener("change",update);return ()=>m.removeEventListener("change",update);},[]);
- const {trained,onSaved}=usePlantCanopy(props.plantRunId,zoneId,active,latest.scene.foliageTone,observedAt);
+ const pattern=useMemo(()=>kqBedLeafPattern(cycle,running),[cycle,running]);
+ const {trained,onSaved}=usePlantCanopy(props.plantRunId,zoneId,active,pattern,observedAt);
  const liveScene=useMemo(()=>({...latest.scene,trained,...(previewMulch?{mulch:previewMulch,decay:0}:{})}),[latest.scene,previewMulch,trained]);
  // The candidate cover is a paint-only preview. Recorded readings still use latest.scene.
  useEffect(()=>{
@@ -739,7 +741,7 @@ export function KqBedEcosystem(props:BedProps){
     <div className={css.viewTools}>{canExplore&&<div className={css.cutawayJumps} role="group" aria-label="Explorer la coupe">
      <button type="button" onClick={()=>jump("whole")} disabled={!!locating||!!actionLocked} title="Voir la plante et le bac">Ensemble</button>
      <button type="button" onClick={()=>jump("canopy")} disabled={!!locating||!!actionLocked}>Cime</button>
-     {props.plantRunId&&running&&replay===null&&!pbiPick&&!pbiOpen&&<KqPlantCare tone={latest.scene.foliageTone} onSaved={onSaved} key={props.plantRunId} runId={props.plantRunId} zoneId={props.zoneId} disabled={!!disabled||!!locating||!!actionLocked}/>}
+     {props.plantRunId&&running&&replay===null&&!pbiPick&&!pbiOpen&&<KqPlantCare pattern={pattern} foliageLabel={latest.foliageLabel} onSaved={onSaved} key={props.plantRunId} runId={props.plantRunId} zoneId={props.zoneId} disabled={!!disabled||!!locating||!!actionLocked}/>}
      {canUseTraining&&<button type="button" data-bed-training-open aria-expanded={trainingVisible}
         disabled={!!locating||!!actionLocked||pbiOpen} onClick={()=>{
          setTrainingOpen(!trainingOpen);setTrainingPick(null);setFreeCutPick(null);

@@ -1,5 +1,9 @@
 import {parts,trunkLeaves,baseLeaves,type Point,type Branch,type Study} from "./kq-four-study";
 
+import {createFanPainter} from "./kq-plant-fans";
+import {paintSpike} from "./kq-plant-spikes";
+import type {KqLeafPattern} from "@/lib/kq-bed-leaf-pattern";
+
 type Pen=CanvasRenderingContext2D;
 type Layer={art:HTMLCanvasElement;gold:HTMLCanvasElement};
 export function branchCode(key:string){
@@ -10,7 +14,8 @@ export function branchCode(key:string){
 
 // Registration, detached leaves and branch transforms are shared by the live
 // crop and the standalone study. Keep the 2D layers local to this atlas.
-export function createPlantArt(atlas:HTMLImageElement){
+export function createPlantArt(atlas:HTMLImageElement,flowers:readonly (HTMLImageElement|undefined)[]=[]){
+ const paintFan=createFanPainter();
  const frame=document.createElement("canvas"),pieces:Layer[]=[],leaves:Layer[][]=[],fans:Layer[]=[];
  const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(v,b));
  const art=[[8,181],[635,181],[8,749],[635,749]].map(([x,y])=>cropAt(x,y));
@@ -78,9 +83,10 @@ function tint(source:HTMLCanvasElement){
  brush.fillStyle="#ffb02dcc";brush.fillRect(0,0,layer.width,layer.height);
  return layer;
 }
-function drawBranch(ctx:Pen,b:Branch,pick:string,removed=false,whole=false){
+function drawBranch(ctx:Pen,b:Branch,pick:string,removed=false,whole=false,look?:KqLeafPattern){
  const part=parts[b.index],piece=pieces[b.index].art;
- const level=!whole&&pick.slice(0,-2)===b.key?Number(pick.at(-1)):null;
+ // Only section targets use “:”. A leaf such as 0@2 has no cut level.
+ const level=whole?null:pick===b.key+":0"?0:pick===b.key+":1"?1:null;
  ctx.save();ctx.translate(...b.j);ctx.rotate(b.angle);ctx.scale(b.scale,b.scale);
  ctx.translate(-part.base[0],-part.base[1]);
  if(b.cut){
@@ -101,21 +107,31 @@ function drawBranch(ctx:Pen,b:Branch,pick:string,removed=false,whole=false){
   for(const i of b.severed)ctx.drawImage(leaves[b.index][i].art,0,0);
  }else for(const leaf of b.leaves){
   const selected=whole||leaf.id===pick||level!==null&&part.leaves[leaf.index].tier>level;
-  ctx.drawImage(leaves[b.index][leaf.index][selected?"gold":"art"],0,0);
+  const layer=leaves[b.index][leaf.index];
+  if(selected)ctx.drawImage(layer.gold,0,0);
+  else{
+   const blade=part.leaves[leaf.index];
+   const age=b.key.includes(":")?.23:[.84,.63,.36][blade.tier];
+   paintFan(ctx,layer.art,blade.mask,look,age);
+  }
  }
  ctx.restore();
 }
 
  compose();
  const textures=new Map<string,HTMLCanvasElement>();
- function draw(ctx:Pen,state:Study,list:Branch[],pick="",thin=""){
+ function draw(ctx:Pen,state:Study,list:Branch[],pick="",thin="",look?:KqLeafPattern){
   ctx.drawImage(frame,0,0);
-  for(const l of baseLeaves(state))ctx.drawImage(fans[l.index][l.id===pick?"gold":"art"],0,0);
+  for(const l of baseLeaves(state)){
+   const layer=fans[l.index];
+   if(l.id===pick)ctx.drawImage(layer.gold,0,0);
+   else paintFan(ctx,layer.art,l.mask,look,[1,.89,.73][l.index],l.index);
+  }
   for(const b of list){
    const lower=pick.endsWith(":0")?pick.slice(0,-2):"";
    const upperLoss=lower&&list.find(branch=>branch.key===lower)?.nodes.some(n=>n.level===1&&(n.childKey===b.key||b.key.startsWith(n.childKey+":")));
    const whole=!!upperLoss||!!thin&&(b.key===thin||b.key.startsWith(thin+":"));
-   drawBranch(ctx,b,pick,false,whole);
+   drawBranch(ctx,b,pick,false,whole,look);
    for(const node of b.nodes){
     ctx.save();ctx.beginPath();ctx.moveTo(...b.joins[node.level]);ctx.lineTo(...node.p);
     ctx.strokeStyle=node.status==="removed"?"#d1a353":"#7e993a";
@@ -132,10 +148,14 @@ function drawBranch(ctx:Pen,b:Branch,pick:string,removed=false,whole=false){
    }
    function flower(p:Point,angle:number,amount:number,relative:number,variant:number){
     const key=b.index+"-"+(b.key.length%4)+"-"+variant+"-"+(amount>.62);
-    if(!textures.has(key))textures.set(key,cluster(key,amount>.62));
-    const scale=relative*b.scale*(.34+.66*Math.sqrt(amount));
     ctx.save();ctx.translate(...p);ctx.rotate(angle);
-    ctx.scale(scale,scale);ctx.drawImage(textures.get(key)!,-38,-66,76,74);ctx.restore();
+    ctx.scale(relative*b.scale,relative*b.scale);
+    if(!paintSpike(ctx,flowers,amount,3*b.index+variant+1,look)){
+     if(!textures.has(key))textures.set(key,cluster(key,amount>.62));
+     const scale=.34+.66*Math.sqrt(amount);
+     ctx.scale(scale,scale);ctx.drawImage(textures.get(key)!,-38,-66,76,74);
+    }
+    ctx.restore();
    }
    if(b.bloom&&!b.cut){
     const [x,y]=b.points[1];

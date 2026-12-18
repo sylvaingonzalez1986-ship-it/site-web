@@ -249,7 +249,6 @@
   border-radius: .3rem;
 }
 .training button { min-height: 2.75rem; }
-.training button[aria-pressed="true"] {background: #ebc575; color: #172e24;}
 .training p {margin: 0; font-size: .83rem;}
 .training small {color: #e8cf93;}
 
@@ -263,23 +262,53 @@
 .stripHeight {display:grid;min-width:7rem;max-width:100%;flex:1 1 7rem;gap:.12rem;font-size:.81rem;color:#ffe9b9}
 .stripHeight input {display:block;width:100%;min-height:2rem;margin:0;accent-color:#e7bb62}
 
-/* Only the plain text/zoom commands around the scene get the Quartier frame.
-   The illustrated dashboard and all interactive graphics keep their own skin. */
+/* Frame only the text controls, including the two training modes.
+   Leave the illustrated dashboard, instruments and canvas untouched. */
 .open > span,
-.dialog :is(.topActions,.cutawayJumps,.zoom,.bottom) > button:not(.exit,[data-bed-training-open]) {
-  border-radius: 0;
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-  border-image: var(--estran-control-teal, url("/placard/ui/control-teal-v2.webp")) var(--game-control-slice, 40) fill / 14px / 0 stretch;
+.dialog :is(.topActions,.cutawayJumps,.zoom,.bottom) > button,
+.dialog .training :is(button,select),
+.dialog button.restore {
+  --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+  border-radius:0;
+  border-color:transparent;
+  background:transparent;
+  box-shadow:none;
+  color:var(--kq-paper,#fff4d8);
+  border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
 }
-.dialog :is(.topActions,.cutawayJumps,.zoom,.bottom) > button:not(.exit,[data-bed-training-open])[aria-pressed=true]:enabled {
-  border-image-source: var(--estran-control-gold, url("/placard/ui/control-gold-v2.webp"));
+.dialog .training :is(button,select) {
+  min-height:44px;
+  padding-inline:.75rem;
+  font:800 .95rem/1.15 var(--game-control-font-family,var(--font-display,Impact)),sans-serif;
+  text-transform:uppercase;
+}
+.dialog .training select {appearance:none;text-overflow:ellipsis;text-align:center;text-align-last:center}
+.dialog .training option {background:#16322b;color:#fff4d7}
+.dialog :is(.topActions,.cutawayJumps,.zoom,.bottom,.training) button:is(.exit,[aria-pressed=true],[aria-expanded=true],[data-free-confirm],[data-bed-training-apply]) {
+  --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+  background:transparent;
+  border-color:transparent;
+  color:var(--kq-ink,#162f27);
+}
+.dialog :is(.topActions,.cutawayJumps,.zoom,.bottom,.training) button:is([aria-pressed=true],[aria-expanded=true]) {
+  text-decoration:underline;
+  text-underline-offset:.2em;
+}
+@media (hover:hover) {
+  .dialog :is(.topActions,.cutawayJumps,.zoom,.bottom) > button:hover:enabled,
+  .dialog .training :is(button,select):hover:enabled,
+  .dialog button.restore:hover {
+    --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+    color:var(--kq-ink,#162f27);
+  }
 }
 @media (forced-colors: active) {
   .open > span,
-  .dialog :is(.topActions,.cutawayJumps,.zoom,.bottom) > button:not(.exit,[data-bed-training-open]) {
-    border-image: none;
-    border-color: ButtonText;
+  .dialog :is(.topActions,.cutawayJumps,.zoom,.bottom) > button,
+  .dialog .training :is(button,select),
+  .dialog button.restore {
+    border-image:none;
+    border-color:ButtonText;
   }
+  .dialog :is(.topActions,.cutawayJumps,.zoom,.bottom,.training) button:is(.exit,[aria-pressed=true],[aria-expanded=true],[data-free-confirm],[data-bed-training-apply]) {border-color:Highlight}
 }
