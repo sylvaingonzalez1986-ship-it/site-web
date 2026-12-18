@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useSyncExternalStore } from "react";
+import { useCallback, useId, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Gift } from "lucide-react";
 import { AppDialog } from "@/components/ui/AppDialog";
@@ -17,15 +17,22 @@ const serverSnapshot = () => true;
 const unavailableStorage = { getItem: () => null, setItem: () => {} };
 function storage() { try { return window.localStorage; } catch { return unavailableStorage; } }
 
-export function KqBetaWelcome({ ownerId, connectionKey, enabled = true }: { ownerId: string; connectionKey?: string | null; enabled?: boolean }) {
+export function KqBetaWelcome({ ownerId, connectionKey, enabled = true, notice = "welcome", children }: { ownerId: string; connectionKey?: string | null; enabled?: boolean; notice?: "welcome" | "reset"; children?: ReactNode }) {
   const titleId = useId();
-  const snapshot = useCallback(() => !connectionKey || hasDismissedBetaNotice(ownerId, connectionKey, storage()), [ownerId, connectionKey]);
+  const snapshot = useCallback(() => !connectionKey || hasDismissedBetaNotice(ownerId, connectionKey, storage(), notice), [ownerId, connectionKey, notice]);
   const dismissed = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   const close = () => {
-    if (connectionKey) dismissBetaNotice(ownerId, connectionKey, storage());
+    if (connectionKey) dismissBetaNotice(ownerId, connectionKey, storage(), notice);
     window.dispatchEvent(new Event(changed));
   };
-  if (!enabled || dismissed) return null;
+  if (!enabled || dismissed) return children ?? null;
+  if (notice === "reset") return createPortal(<AppDialog open onClose={close} labelledBy={titleId} closeLabel="Fermer l’avis de remise à zéro" closeOnBackdrop={false} className={styles.dialog} bodyClassName={styles.body} dialogProps={{ "data-beta-reset-notice": true }}>
+    <KqChapterHeading title="Ta partie repart de zéro" titleId={titleId} compact />
+    <p>On a retravaillé le bac vivant : les habitants, la décomposition et la nutrition des plantes fonctionnent désormais ensemble. On a aussi animé les bâtiments du quartier.</p>
+    <p>Pour que tu puisses jouer avec ces nouvelles règles dès le départ, on a remis ta partie à zéro. <strong>Ton compte et tes identifiants ne changent pas.</strong></p>
+    <p>Kanab Quest est encore en bêta. Tant qu’on peaufine le jeu, d’autres remises à zéro pourront arriver. Merci de le tester avec nous !</p>
+    <button type="button" className={styles.play} onClick={close}>Commencer ma nouvelle partie</button>
+  </AppDialog>, document.body);
   return createPortal(<AppDialog open onClose={close} labelledBy={titleId} closeLabel="Fermer l’accueil bêta" className={styles.dialog} bodyClassName={styles.body} dialogProps={{ "data-beta-welcome": true }}>
     <KqChapterHeading title="Le jeu est en bêta" titleId={titleId} compact />
     <p>Le quartier se construit avec toi. Un bug, une difficulté ou une idée ? <strong>Tes retours sont importants pour améliorer le jeu.</strong></p>

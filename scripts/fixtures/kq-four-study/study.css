@@ -1,3 +1,9 @@
+@import "../../../src/components/placard/kq-estran.css";
+@font-face{
+ font-family:"Barlow Condensed";
+ src:url("../../../src/app/fonts/BarlowCondensed-Latin-ExtraBold.woff2?inline") format("woff2");
+ font-weight:800;font-display:swap
+}
 :root{color-scheme:dark;--cream:#fff0cd;--gold:#e5bc70;font-family:system-ui,sans-serif;background:#0f211b;color:var(--cream)}
 *{box-sizing:border-box}
 body{margin:0}
@@ -33,32 +39,41 @@ small{font-size:.74rem;color:#394b38}
 canvas{touch-action:pan-y pinch-zoom}
 canvas[data-handles]{touch-action:none}
 :root{
- --game-control-teal:url("../../../public/placard/ui/control-teal-v2.webp?inline");
- --game-control-gold:url("../../../public/placard/ui/control-gold-v2.webp?inline");
  --game-panel-art:url("../../../public/placard/ui/panel-paper-v1.webp?inline");
- --game-control-slice:40;--game-control-edge:14px;--game-panel-slice:48;--game-panel-edge:15px;
+ --game-control-edge:14px;--game-panel-slice:48;--game-panel-edge:15px;
 }
 .controls{
  background:transparent;border:2px solid transparent;box-shadow:none;
  border-image:var(--game-panel-art) var(--game-panel-slice) fill / var(--game-panel-edge) / 0 stretch;
  color:#162f27;padding:.9rem;grid-template-columns:minmax(0,1fr)
 }
+/* Use the active in-game plates rather than the older textured fallback art. */
 button,select{
- background:transparent;border:2px solid transparent;box-shadow:none;
- border-image:var(--game-control-art,var(--game-control-teal)) var(--game-control-slice) fill / var(--game-control-edge) / 0 stretch;
+ appearance:none;background:transparent;border:2px solid transparent;border-radius:0;box-shadow:none;
+ border-image:var(--game-control-art,var(--game-control-paper)) var(--game-control-slice) fill / var(--game-control-edge) / 0 stretch;
+ color:var(--kq-ink);font:800 1rem/1.1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+ text-transform:uppercase;cursor:pointer
 }
-button[aria-pressed=true],#confirm:not(:disabled),button:hover:enabled,select:hover{
- --game-control-art:var(--game-control-gold);color:#152e27
+#next{--game-control-art:var(--game-control-teal);color:var(--kq-paper)}
+button[aria-pressed=true],#confirm:not(:disabled){
+ --game-control-art:var(--game-control-gold);color:var(--kq-ink)
 }
-select{appearance:none;padding:0 .7rem;white-space:nowrap;text-overflow:ellipsis}
+button[aria-pressed=true]{text-decoration:underline;text-underline-offset:.18em}
+button:disabled,select:disabled{cursor:not-allowed}
+@media (hover:hover){
+ :is(button,select):hover:not(:disabled,[aria-pressed=true]){
+  --game-control-art:var(--game-control-apricot);color:var(--kq-ink)
+ }
+}
+select{padding:0 .7rem;white-space:nowrap;text-overflow:ellipsis}
 option{background:#193631;color:var(--cream)}
 
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #144e43;outline-offset:1px}
 
 @media (max-width:460px),(max-height:520px){
  .controls{gap:.23rem;padding:.7rem}
- button,select{font-size:.8rem;padding:0 .22rem}
- .timeline button{font-size:.76rem}
+ button,select{font-size:.94rem;padding:0 .3rem}
+ .timeline button{font-size:.89rem}
  #status{font-size:.82rem}
 }
 @media (max-width:460px) and (orientation:portrait){

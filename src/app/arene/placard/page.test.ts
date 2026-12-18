@@ -21,6 +21,8 @@ beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(openingAt + 1);
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("KQ_GAME_MAINTENANCE", "false");
+  vi.stubEnv("KQ_BETA_RESET_NOTICE_VERSION", "");
+  vi.stubEnv("KQ_BETA_RESET_NOTICE_OWNERS", "");
   vi.stubEnv("CONTEST_FEATURE_ENABLED", "true");
   vi.stubEnv("CONTEST_FEATURE_ALLOW_PRODUCTION", "true");
   vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "true");
@@ -134,6 +136,23 @@ describe("Placard page entry", () => {
     expect(entry.key).toBe("ordinary-id");
     expect(entry.props).toEqual({ userId: "ordinary-id", connectionKey: "test-connection", betaConnectionKey: null });
     expect(mocks.session).toHaveBeenCalledExactlyOnceWith("identity");
+  });
+
+  it("targets a reset notice from the server session in the public beta, not query parameters", async () => {
+    vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "false");
+    vi.stubEnv("KQ_BETA_RESET_NOTICE_VERSION", "ecosysteme-2026-12-18");
+    vi.stubEnv("KQ_BETA_RESET_NOTICE_OWNERS", "another-player, affected-player");
+    mocks.session.mockResolvedValue({ customerId: "affected-player", customer: {} });
+    expect((await renderPage()).props.resetVersion).toBe("ecosysteme-2026-12-18");
+    mocks.session.mockResolvedValue({ customerId: "unaffected-player", customer: {} });
+    expect((await renderPage({ resetVersion: "ecosysteme-2026-12-18", userId: "affected-player" })).props).not.toHaveProperty("resetVersion");
+  });
+
+  it("does not show the reset copy until an actual campaign is configured", async () => {
+    vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "false");
+    vi.stubEnv("KQ_BETA_RESET_NOTICE_OWNERS", "affected-player");
+    mocks.session.mockResolvedValue({ customerId: "affected-player", customer: {} });
+    expect((await renderPage()).props).not.toHaveProperty("resetVersion");
   });
 
   it("opens the verified player's quarter independently of the retired introduction", async () => {

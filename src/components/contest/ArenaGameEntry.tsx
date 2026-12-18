@@ -21,15 +21,16 @@ const Game = dynamic(() => import('../placard/PlacardPlayerShell').then(module =
   loading: () => <KqGameLoading>Ton quartier se prépare…</KqGameLoading>,
 });
 const subscribeHydration = () => () => undefined;
-type EntryProps = { userId: string; connectionKey?: string | null; betaConnectionKey?: string | null; roomEquipmentAdmin?: boolean };
+type EntryProps = { userId: string; connectionKey?: string | null; betaConnectionKey?: string | null; resetVersion?: string; roomEquipmentAdmin?: boolean };
 
-function ReadyEntry({ userId, connectionKey, betaConnectionKey, roomEquipmentAdmin }: EntryProps) {
+function ReadyEntry({ userId, connectionKey, betaConnectionKey, resetVersion, roomEquipmentAdmin }: EntryProps) {
   const { showBanner } = useCookieConsent();
   if (showBanner) return <IntroductionLoading />;
-  return <QuarterCharacterGate key={userId} ownerId={userId}>
-    {betaConnectionKey && <KqBetaWelcome ownerId={userId} connectionKey={betaConnectionKey} />}
+  const game = <QuarterCharacterGate key={userId} ownerId={userId}>
+    {!resetVersion && betaConnectionKey && <KqBetaWelcome ownerId={userId} connectionKey={betaConnectionKey} />}
     <Game draftOwnerId={userId} connectionKey={connectionKey} roomEquipmentAdmin={roomEquipmentAdmin} />
   </QuarterCharacterGate>;
+  return resetVersion ? <KqBetaWelcome ownerId={userId} connectionKey={resetVersion} notice="reset">{game}</KqBetaWelcome> : game;
 }
 
 /** First arrival leads through the story and character before entering the farm. */

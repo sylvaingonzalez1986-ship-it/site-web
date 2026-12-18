@@ -72,7 +72,7 @@
 
 .open{display:grid;position:relative;overflow:hidden;padding:0;width:100%;margin:0;text-align:left;background:#101b15}
 .open canvas{display:block;width:100%;height:auto;pointer-events:none}
-.open>span{position:absolute;bottom:.4rem;right:.4rem;padding:.3rem .6rem;background:#1b3029;color:#fff4d8;border:1px solid #918461;border-radius:.32rem;font-size:.95rem;pointer-events:none}
+.open>span{position:absolute;bottom:.4rem;right:.4rem;display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:0 .85rem;color:#fff4d8;border:2px solid transparent;font-size:.95rem;pointer-events:none}
 
 /* Keep the subject at the centre clear. The follow command replaces the zoom
    command instead of forcing the dossier into a second row of controls. */
@@ -262,3 +262,24 @@
 }
 .stripHeight {display:grid;min-width:7rem;max-width:100%;flex:1 1 7rem;gap:.12rem;font-size:.81rem;color:#ffe9b9}
 .stripHeight input {display:block;width:100%;min-height:2rem;margin:0;accent-color:#e7bb62}
+
+/* Only the plain text/zoom commands around the scene get the Quartier frame.
+   The illustrated dashboard and all interactive graphics keep their own skin. */
+.open > span,
+.dialog :is(.topActions,.cutawayJumps,.zoom,.bottom) > button:not(.exit,[data-bed-training-open]) {
+  border-radius: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  border-image: var(--estran-control-teal, url("/placard/ui/control-teal-v2.webp")) var(--game-control-slice, 40) fill / 14px / 0 stretch;
+}
+.dialog :is(.topActions,.cutawayJumps,.zoom,.bottom) > button:not(.exit,[data-bed-training-open])[aria-pressed=true]:enabled {
+  border-image-source: var(--estran-control-gold, url("/placard/ui/control-gold-v2.webp"));
+}
+@media (forced-colors: active) {
+  .open > span,
+  .dialog :is(.topActions,.cutawayJumps,.zoom,.bottom) > button:not(.exit,[data-bed-training-open]) {
+    border-image: none;
+    border-color: ButtonText;
+  }
+}
