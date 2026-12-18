@@ -1,5 +1,11 @@
 # Kanab Quest : reprises Astra
 
+## Dernière passe : examen visuel de la plante
+
+**Lire [le bilan de l’examen visuel](docs/bete-de-concours/EXAMEN-PLANTE-VISUEL-2026-12-18.md)**. À la demande de Sylvain, trois intervenants explicitement sélectionnés sur `gpt-6.3-astra` ont remplacé le long compte rendu initial par une plante de repérage, une loupe et des indices sélectionnables. Évolution, stress réversible et pertes définitives sont distingués ; soins et comparaison des signes restent proches du visuel.
+
+La livraison part du `master` botanique `4117bcd9f381920fa945cf8fcad4c5982b074b07` et se trouve sur `astra/examen-plante-visuel-2026-12-18`, sans déploiement automatique. Aucun changement de moteur, de reçus ni nouvelle migration. La recette utilise Chromium et des données fictives ; le bilan distingue les parcours validés et le retour depuis la coupe qui reste à essayer sur Safari iPhone.
+
 ## Dernière passe : plante, conduite et production
 
 **Lire [le bilan botanique et son intégration](docs/bete-de-concours/PLANTE-BOTANIQUE-2026-12-18.md)**. Trois spécialistes explicitement sélectionnés sur `gpt-6.3-astra` ont repris les nœuds, bourgeons, rameaux, inflorescences, ombres et conséquences des gestes. La conduite est désormais raccordée au bac jouable, à un journal serveur et au résultat de récolte ; la maquette autonome partage le même moteur.
