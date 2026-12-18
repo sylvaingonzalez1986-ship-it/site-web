@@ -6,6 +6,8 @@
 
 La coupe haute conserve les fleurs sous les ciseaux. Le palissage peut réveiller des bourgeons ; l'effeuillage coûte de la captation. Les gestes périmés et les conflits sont refusés, les reçus rejoués sans double effet. La planche ImageGen et les sources sont dans [le dossier de provenance](docs/bete-de-concours/PLANTE-BOTANIQUE-SOURCES-2026-12-18.md).
 
+**Code publié et récupéré pour vérification :** [5612807](https://github.com/sylvaingonzalez1986-ship-it/site-web/commit/561280786856eb67871f9b10a92caa70c2ce8f93). L'arbre Git complet et les empreintes des 29 fichiers de code, tests et migration correspondent à la version testée. Les commits suivants de ce dossier consignent la livraison. `master` ayant avancé pendant ce lot, Léon doit intégrer ces changements en conservant ses modifications récentes.
+
 **Migration nouvelle à vérifier avant activation :** `20261218110000_kq_plant_care.sql`. Elle a été testée localement et n'a pas été appliquée en production. Le [registre de vérification](docs/bete-de-concours/PLANTE-BOTANIQUE-VERIFICATIONS-2026-12-18.json) relie les preuves au code. Le bac reste en 2D et la branche de livraison publique reste `astra/ecosysteme-bac-2026-12-18`, sans déploiement automatique. Léon doit comparer avec son travail actuel avant intégration.
 
 Les sections suivantes décrivent les passes antérieures. Le bilan botanique ci-dessus remplace leur ancien constat « maquette non raccordée » pour les cultures modernes prises en charge.

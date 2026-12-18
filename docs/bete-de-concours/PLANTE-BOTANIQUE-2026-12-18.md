@@ -6,6 +6,8 @@ Cette passe relie la conduite de la plante au bac jouable et à la récolte. Le 
 
 Trois spécialistes ont été lancés explicitement sur `gpt-6.3-astra`, avec une coordination et une revue d'intégration distinctes : architecture, interface et production. Le code est destiné à Léon sur `astra/ecosysteme-bac-2026-12-18`. La base locale est `bf22ab27de1afa5cb21c6d278261540baae3811a`, correspondant à la tête publique `f4e29edf268f03cc1132a906cd202fcc472213c5` par son arbre. Le registre de vérification accompagne le commit. Aucune migration n'a été appliquée en production et aucun déploiement n'appartient à ce lot.
 
+**Livraison vérifiée :** le commit public [561280786856eb67871f9b10a92caa70c2ce8f93](https://github.com/sylvaingonzalez1986-ship-it/site-web/commit/561280786856eb67871f9b10a92caa70c2ce8f93) a été récupéré par Git dans un dépôt séparé. Son arbre `94772edc23877c1cc3993007311558a0266f430b` est identique à celui du commit local testé `ac8b1fc25b9c0da64e24944e4a128556d45342d3` ; les 29 empreintes SHA256 des sources ont également été vérifiées. Les commits ultérieurs du présent dossier consignent cette livraison sans changer le moteur. `master` a avancé en parallèle : comparer avant intégration et préserver le travail récent de Léon.
+
 ## Constats et corrections
 
 | Constat reproduit | Conséquence | Correction |

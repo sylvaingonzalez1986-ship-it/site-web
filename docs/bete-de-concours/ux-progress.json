@@ -2,10 +2,16 @@
   "planteBotanique20261218": {
     "date": "2026-12-18",
     "livraison": "Moteur 2D partagé : bourgeons préexistants, réveil après palissage, induction puis fleurs terminales et axillaires, coupe haute conservatrice, budget foliaire et blessures. Conduite intégrée au bac et journal serveur ; effets de récolte distincts et bornés, reçus de pertes cohérents.",
-    "verification": "219 tests intégrés/11 fichiers ; 960 transitions,21 cycles ; TypeScript complet,lint,616 migrations contrôlées ; Chromium158 320/390/844/1250, reprise, erreurs, cache, carences et aperçu périmé.",
-    "regles": "Quatre axes de référence en2D,source gauche schématique,32 gestes/30 relevés, coefficients de jeu. Aucun bonus chimique automatique. Migration20261218110000 préparée et testée localement, pas appliquée en production.",
+    "verification": "219 tests intégrés / 11 fichiers ; 960 transitions, 21 cycles ; TypeScript complet, lint, 616 migrations contrôlées ; Chromium 158 en 320/390/844/1250, reprise, erreurs, cache, carences et aperçu périmé.",
+    "regles": "Quatre axes de référence en 2D, source gauche schématique, 32 gestes / 30 relevés, coefficients de jeu. Aucun bonus chimique automatique. Migration 20261218110000 préparée et testée localement, pas appliquée en production.",
     "reproduction": "docs/bete-de-concours/PLANTE-BOTANIQUE-2026-12-18.md; PLANTE-BOTANIQUE-VERIFICATIONS-2026-12-18.json; scripts/audit-kq-plant-care.mjs",
-    "suite": "Récupération par Léon, revue des migrations manquantes, essai Safari iPhone réel avant activation. Publication sur branche autorisée, sans déploiement."
+    "suite": "Récupération par Léon, revue des migrations manquantes, essai Safari iPhone réel avant activation. Publication sur branche autorisée, sans déploiement.",
+    "publication": {
+      "commit": "561280786856eb67871f9b10a92caa70c2ce8f93",
+      "arbre": "94772edc23877c1cc3993007311558a0266f430b",
+      "recupereEtVerifie": true,
+      "empreintesSources": 29
+    }
   },
   "scenes3dVivantes20261218": {
     "date": "2026-12-18",

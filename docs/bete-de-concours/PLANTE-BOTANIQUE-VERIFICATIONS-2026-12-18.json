@@ -535,6 +535,17 @@
     "production deployment"
   ],
   "publication": {
-    "status": "pending"
+    "date": "2026-12-18",
+    "status": "published-and-fetched",
+    "branch": "astra/ecosysteme-bac-2026-12-18",
+    "publicCodeCommit": "561280786856eb67871f9b10a92caa70c2ce8f93",
+    "localCodeCommit": "ac8b1fc25b9c0da64e24944e4a128556d45342d3",
+    "tree": "94772edc23877c1cc3993007311558a0266f430b",
+    "treeMatchesTestedCommit": true,
+    "sourceHashesVerified": 29,
+    "checkedFiles": 40,
+    "method": "GitHub branch fetched into a separate bare repository; tree and all source SHA256 compared",
+    "productionDeployment": false,
+    "productionMigrationApplied": false
   }
 }
