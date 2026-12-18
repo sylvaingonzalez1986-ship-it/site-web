@@ -40,7 +40,7 @@ try{
   assert.equal((await get()).pick,"1:0");
   assert.deepEqual((await get()).cuts,{});
   await press("#confirm");
-  assert.deepEqual((await get()).cuts,{"1":{level:0,readings:0}});
+  assert.deepEqual((await get()).cuts,{"1":{level:0,modern:true,readings:0}});
   await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Section retirée"));
   await p.waitForFunction(()=>!document.querySelector("canvas").hasAttribute("data-departing"));
   await snap("section");
@@ -51,8 +51,8 @@ try{
   const stationary=await screen([405,267]);
   for(let n=1;n<=7;n++){
    await press("#next");
-   assert.deepEqual((await get()).cuts,{"1":{level:0,readings:n}});
-   if(n===4){
+   assert.deepEqual((await get()).cuts,{"1":{level:0,modern:true,readings:n}});
+   if(n===5){
     const moving=width!==320;
     assert.equal(await p.$eval("#trellis",e=>e.disabled),moving);
     assert.equal(await p.$eval("#cuts select",e=>e.disabled),moving);
@@ -71,7 +71,13 @@ try{
    if(n===4||n===7)await snap("repousse-"+n);
   }
   await press("#next");await settled();
-  assert.deepEqual((await get()).cuts,{"1":{level:0,readings:7}});
+  assert.deepEqual((await get()).cuts,{"1":{level:0,modern:true,readings:7}});
+  await press("#thin");await p.select("#cuts select","1:1");
+  assert.match(await p.$eval("#status",e=>e.textContent),/rameau/);
+  await press("#confirm");
+  assert.deepEqual(await p.$eval("main",el=>JSON.parse(el.dataset.thinned)),["1:1"]);
+  await press("#undo");
+  assert.deepEqual(await p.$eval("main",el=>JSON.parse(el.dataset.thinned)),[]);
   await press("#trellis");
   const handles=()=>p.$eval("canvas",el=>JSON.parse(el.dataset.handles).sort((a,b)=>b.key.length-a.key.length));
   const readAngles=()=>p.$eval("main",el=>JSON.parse(el.dataset.angles));
@@ -102,13 +108,13 @@ try{
   await press("#mode");
   await wait("#cuts:not([hidden])");
   await p.select("#cuts select","3:1");await press("#confirm");
-  assert.deepEqual((await get()).cuts,{"1":{level:0,readings:7},"3":{level:1,readings:0}});
+  assert.deepEqual((await get()).cuts,{"1":{level:0,modern:true,readings:7},"3":{level:1,modern:true,readings:0}});
   assert.equal(await p.$eval('option[value="1:0"]',e=>e.disabled),true);
   for(const candidate of ["0:0","2:1"]){
    await p.select("#cuts select",candidate);await press("#confirm");
   }
   assert.deepEqual(Object.keys((await get()).cuts).sort(),["0","1","2","3"]);
-  for(const key of ["1:0","1:0:1"]){
+  for(const key of ["1:0","1:0:3"]){
    const id=key+":1";
    const mark=await p.$eval("canvas",(el,id)=>JSON.parse(el.dataset.targets).find(m=>m.id===id).p,id);
    await tap(await screen(mark));
@@ -117,13 +123,13 @@ try{
    await press("#confirm");
    assert.equal(await p.$eval("canvas",el=>el.dataset.camera),camera);
    assert.equal((await get()).cuts[key].level,1);
-   for(let i=0;i<7;i++)await press("#next");
+   for(let i=0;i<15;i++)await press("#next");
    await settled();
   }
   await press("#trellis");
   const deep=await handles();
-  const leaf=deep.find(h=>h.key==="1:0:1:0"),sibling=deep.find(h=>h.key==="1:0:1:1");
-  assert.deepEqual(leaf.j,sibling.j);
+  const leaf=deep.find(h=>h.key==="1:0:3:2"),sibling=deep.find(h=>h.key==="1:0:3:3");
+  assert.ok(Math.hypot(leaf.j[0]-sibling.j[0],leaf.j[1]-sibling.j[1])<6);
   // A shaded sibling may still be growing after reading seven. Its joint
   // and orientation must not move when another branch is cut.
   const siblingAfter=deep.find(h=>h.key==="1:1");
@@ -187,7 +193,10 @@ try{
   assert.deepEqual(await data("progress"),frozen);assert.deepEqual(await data("blooms"),{});
   await p.select("#lamp","left");await snap("exposition");
   await press("#map");
-  for(let n=0;n<4;n++)await press("#next");
+  await press("#next");await settled();
+  assert.ok(Object.keys(await data("induction")).length);
+  assert.deepEqual(await data("blooms"),{});
+  for(let n=0;n<6;n++)await press("#next");
   await settled();
   const blooms=await data("blooms");
   assert.ok(blooms["0"]>(blooms["3"]??0));
@@ -200,6 +209,8 @@ try{
   assert.equal(await p.$eval("#lamp",e=>e.value),"left");
   await press("summary");
   await wait("tbody tr");
+  await press("#axils summary");await wait("#axils tbody tr");
+  assert.ok(await p.$$eval("#axils tbody tr",rows=>rows.length>=12));
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   p.once("dialog",d=>void d.accept());await press("#reset");
   assert.deepEqual(errors,[]);assert.deepEqual(network,[]);

@@ -22,7 +22,7 @@ describe("expression du lot propre à son bac",()=>{
  });
  it("refuse autre zone, autre surface, données incohérentes et résolutions jumelles",()=>{
   const base=sameFlower();
-  for(const raw of [null,{...sample,zoneId:"voisin"},{...sample,area:1},{...sample,slots:2},{...sample,cannabinoids:300}])
+  for(const raw of [null,{...sample,favorable:0,active:0},{...sample,active:7},{...sample,favorable:7,active:0,cannabinoids:0},{...sample,zoneId:"voisin"},{...sample,area:1},{...sample,slots:2},{...sample,cannabinoids:300}])
    expect(applyKqBedFlowerProfile(base,raw)).toBe(base);
   const final=applyKqBedFlowerProfile(base,sample);
   expect(applyKqBedFlowerProfile(final,sample)).toBe(final);

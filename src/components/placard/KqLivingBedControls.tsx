@@ -4,7 +4,7 @@ import {KQ_BED_WORM_GUILDS,KQ_BED_WORM_LABELS} from "@/lib/kq-medium-recipes";
 import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from "react";
 import {createClientRequestKey} from "@/lib/client-request-key";
 import Image from "next/image";
-import {Bug, Leaf, Network, Package, Shell, Worm, Layers3, Sprout} from "lucide-react";
+import {Bug, Network, Package, Shell, Worm, Layers3, Sprout} from "lucide-react";
 import {estimateBedWithKits} from "@/lib/kq-bed-kit-budget";
 import {KQ_WOOD_BED} from "@/lib/kq-wood-bed";
 import {formatKqCash} from "@/lib/kanab-quest-equipment";
@@ -764,7 +764,8 @@ export function KqLivingBedControls({careInsideCutaway=false,onOpenNutrition,pbi
   {zone&&living&&bed&&readiness&&<>
    {notice&&<p role="status">{notice}</p>}
    <div ref={cutawayEntry} className={mixStyles.aquariumEntry} data-bed-aquarium-entry>
-    <KqBedEcosystem key={zoneId} canVacateFauna={living.canVacateFauna} relocationWorkAvailable={(living.mulchWorkMinutes??0)>=30}
+    <KqBedEcosystem key={zoneId}
+     plantRunId={zone.running&&cultureCycle&&!cultureCycle.migratedAt&&!cultureCycle.legacyStartedAt&&!cultureCycle.harvestedAt?pbiRunId:undefined} canVacateFauna={living.canVacateFauna} relocationWorkAvailable={(living.mulchWorkMinutes??0)>=30}
      onWithdrawPbi={living.pbiWithdrawal&&zone.running?(releaseKey,label,day)=>{
       choose({action:"bed-pbi-withdraw",zoneId,expectedRevision:bed.revision,releaseKey},
        `Retirer ${label}, lâché à J${day} ? 30 min de travail, 0 €. La dose n’est pas récupérée.`,

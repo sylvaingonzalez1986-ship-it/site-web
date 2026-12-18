@@ -1,4 +1,12 @@
 {
+  "planteBotanique20261218": {
+    "date": "2026-12-18",
+    "livraison": "Moteur 2D partagé : bourgeons préexistants, réveil après palissage, induction puis fleurs terminales et axillaires, coupe haute conservatrice, budget foliaire et blessures. Conduite intégrée au bac et journal serveur ; effets de récolte distincts et bornés, reçus de pertes cohérents.",
+    "verification": "219 tests intégrés/11 fichiers ; 960 transitions,21 cycles ; TypeScript complet,lint,616 migrations contrôlées ; Chromium158 320/390/844/1250, reprise, erreurs, cache, carences et aperçu périmé.",
+    "regles": "Quatre axes de référence en2D,source gauche schématique,32 gestes/30 relevés, coefficients de jeu. Aucun bonus chimique automatique. Migration20261218110000 préparée et testée localement, pas appliquée en production.",
+    "reproduction": "docs/bete-de-concours/PLANTE-BOTANIQUE-2026-12-18.md; PLANTE-BOTANIQUE-VERIFICATIONS-2026-12-18.json; scripts/audit-kq-plant-care.mjs",
+    "suite": "Récupération par Léon, revue des migrations manquantes, essai Safari iPhone réel avant activation. Publication sur branche autorisée, sans déploiement."
+  },
   "scenes3dVivantes20261218": {
     "date": "2026-12-18",
     "livraison": "Scènes 3D vivantes : gestes distincts dans les six salles civiques, ambiance séchoir et stockage, fanions du hall, lecteur à la loupe, manucure rythmée, extracteurs liés aux zones actives et reflet de réserve.",
@@ -48,7 +56,11 @@
   "etagereNutrition20261202": {
     "livraison": "Dans Piloter, la réserve se parcourt sur une planche sous l’entrepôt. Le produit et la zone ouvrent le devis. Les apports, les soins de case et les lâchers utilisent les registres du jeu.",
     "verification": "Chrome et WebGL avec deux cultures fictives, à 1440 × 900, 390 × 710, 320 × 710 et 844 × 390. Souris, clavier et tactile émulé. Registre de nutrition sur PGlite et contrôle concurrent sur PostgreSQL natif.",
-    "preuves": ["specs/irrigation-nutrition/etagere/revue.html", "specs/irrigation-nutrition/etagere/produits.md", "specs/irrigation-nutrition/etagere/recette.json"],
+    "preuves": [
+      "specs/irrigation-nutrition/etagere/revue.html",
+      "specs/irrigation-nutrition/etagere/produits.md",
+      "specs/irrigation-nutrition/etagere/recette.json"
+    ],
     "suite": "Essai sans consigne avec un joueur, sur téléphone physique."
   },
   "surbrillanceEntrepot20261202": {
@@ -61,13 +73,24 @@
     "recetteFinition": "19 scénarios sous Chrome, formats tactiles jusqu’à 844 × 320 en paysage, lecture à 200 %, clavier, mouvement réduit, campagne de 52 zones et 782 contrôles métier sur PGlite. Comparaison avant/après dans docs/bete-de-concours/mes-cultures/revue-culture.html, détails dans docs/bete-de-concours/mes-cultures/recette-finition.json.",
     "livraison": "Mes cultures ouvre le suivi des lots actifs. Préparer réunit les zones libres, les soutiens, l’héritage et le devis existant. L’ouverture d’un lot conserve le brouillon de préparation.",
     "verification": "Chrome local avec profil fictif et réponses API en mémoire, à 320, 390 et 1440 px. Clavier, tactile émulé, historique, lien direct, lots homonymes, états de calendrier et de soin, soutien indisponible et semis en seconde zone.",
-    "preuves": ["docs/bete-de-concours/mes-cultures/rapport-apres.json", "docs/bete-de-concours/mes-cultures/avant-390.png", "docs/bete-de-concours/mes-cultures/apres-390.png", "output/calendrier-culture/seconde-zone/rapport.json"],
+    "preuves": [
+      "docs/bete-de-concours/mes-cultures/rapport-apres.json",
+      "docs/bete-de-concours/mes-cultures/avant-390.png",
+      "docs/bete-de-concours/mes-cultures/apres-390.png",
+      "output/calendrier-culture/seconde-zone/rapport.json"
+    ],
     "suite": "Prise en main à confirmer avec un joueur, puis essai sur iPhone physique sous Safari."
   },
   "calendrierCultureEtSaisons20261201": {
     "semisDeuxiemeZone": "Lorsqu’une autre zone cultive déjà, la préparation vérifie les soutiens contre les copies encore disponibles. Régression reproduite dans Chrome tactile à 390 px avec un lot en zone 1 et une seule copie libre pour la zone 2. Rapport dans output/calendrier-culture/seconde-zone/rapport.json.",
     "livraison": "Calendrier grégorien de l’exploitation, 52 fiches Buddies, cinq occurrences par nouveau lot zoné et quatre saisons dans la scène Fiber.",
-    "preuves": ["specs/calendrier-culture/recette.md", "docs/bete-de-concours/calendrier-culture.md", "specs/calendrier-culture/profils-buddies.csv", "specs/calendrier-culture/saisons-recette.md", "specs/calendrier-culture/preuves/rapport-semis.json"],
+    "preuves": [
+      "specs/calendrier-culture/recette.md",
+      "docs/bete-de-concours/calendrier-culture.md",
+      "specs/calendrier-culture/profils-buddies.csv",
+      "specs/calendrier-culture/saisons-recette.md",
+      "specs/calendrier-culture/preuves/rapport-semis.json"
+    ],
     "verification": "Temps contrôlé, moteur de dés, stockage PGlite, Chrome sur bureau et émulation tactile. Comparaison du village sans particules et de la sélection à 320 et 1440 px.",
     "compatibilite": "Les campagnes collectives historiques terminent leur journal commun. Les nouveaux lots utilisent une zone par lancement.",
     "suite": "Confirmer le coût du village et le confort de la fiche sur téléphone physique."
@@ -76,25 +99,43 @@
     "pilotageGraphique": "L’installation sélectionnable remplace le formulaire de réseau. Châssis, table de culture, lignes et intrants reprennent le matériel du jeu. Captures comparables à 320, 390 et 1440 px dans specs/irrigation-nutrition/pilotage-graphique/recette.md.",
     "livraison": "Piloter réunit cultures prioritaires, tournée manuelle, salarié, stock des apports, centrale, pose, raccordement et cycles par zone.",
     "verification": "13 contrôles Chrome à 320, 390 et 1440 px. La zone de 6 m² reçoit 6 L et la cuve passe de 60 à 54 L. Neuf scénarios concurrents en PostgreSQL natif. Migration et stocks vérifiés localement.",
-    "preuves": ["specs/irrigation-nutrition/recette.md", "output/irrigation-nutrition/apres/rapport-apres.json", "output/irrigation-nutrition/ui-spot/rapport.json", "output/irrigation-nutrition/concurrence/rapport.json"],
+    "preuves": [
+      "specs/irrigation-nutrition/recette.md",
+      "output/irrigation-nutrition/apres/rapport-apres.json",
+      "output/irrigation-nutrition/ui-spot/rapport.json",
+      "output/irrigation-nutrition/concurrence/rapport.json"
+    ],
     "deploiement": "Les neuf migrations d’irrigation du 1er décembre 2026 sont appliquées. Leurs versions locales et distantes concordent dans le registre du projet Supabase lié.",
     "suite": "Confirmer le confort tactile sur téléphone physique."
   },
   "deploiementVentesEtLots20261130": {
-    "migrations": ["20261122000800", "20261122001200", "20261122001300"],
+    "migrations": [
+      "20261122000800",
+      "20261122001200",
+      "20261122001300"
+    ],
     "verification": "Trois versions confirmées dans le registre Supabase distant le 30 novembre 2026. Solde des factures sur les reçus, classement des nouvelles lignes de vente, droits serveur et contrainte des commandes de lot à 0 € vérifiés en lecture seule.",
     "suite": "À l’activation d’une saison rétroactive, rapprocher les anciennes ventes de fleurs dont la catégorie Concours est inconnue."
   },
   "entrepotContextuel20261128": {
     "deploiement": "Les migrations 20261128000100 (raccordements) et 20261128000200 (soins) ont été appliquées le 28 novembre 2026 et vérifiées dans le registre Supabase distant.",
     "livraison": "Arc et liste sur la scène, aperçu puis devis, raccordements par centrale, consignes d’eau et file du personnage avec arrosoir et nutrition.",
-    "preuves": ["specs/entrepot-contextuel/recette.md", "output/entrepot-contextuel/apres/rapport-apres.json", "output/warehouse-v4/contextual/report.json", "output/entrepot-contextuel/concurrence/rapport.json"],
+    "preuves": [
+      "specs/entrepot-contextuel/recette.md",
+      "output/entrepot-contextuel/apres/rapport-apres.json",
+      "output/warehouse-v4/contextual/report.json",
+      "output/entrepot-contextuel/concurrence/rapport.json"
+    ],
     "verification": "Chrome bureau et mobile émulé, trajets et gestes Three.js, migrations locales, reprise après absence et concurrence PostgreSQL à deux connexions.",
     "suite": "Sur un téléphone physique, vérifier le confort du pouce près des bords et la lisibilité du geste d’arrosage."
   },
   "quizShowQualification20261127": {
     "livraison": "Deux questions individuelles, choix verrouillé Duo 1 / Carré 2 / Réponse libre 5, qualification de trois candidats sur quatre. Présentateur Noé, son facultatif et reprise au pupitre.",
-    "preuves": ["specs/quiz-show-qualification/recette.md", "output/quiz-show-qualification/apres/rapport.json", "output/quiz-show-qualification/bundles.json"],
+    "preuves": [
+      "specs/quiz-show-qualification/recette.md",
+      "output/quiz-show-qualification/apres/rapport.json",
+      "output/quiz-show-qualification/bundles.json"
+    ],
     "verification": "Parcours Chrome du plateau au fauteuil et retour à l’Arène, bureau et mobile émulé. PostgreSQL natif à deux connexions, PGlite, 52 tests Vitest ciblés et contrôle des permissions. Migration 20261127000100 appliquée le 27 novembre 2026 et confirmée dans le registre Supabase distant.",
     "suite": "Essayer la saisie libre et la validation avec les claviers système iOS et Android sur téléphone physique."
   },
@@ -106,7 +147,12 @@
   "questionsTournoi20261127": {
     "revision": "2026-11-27.hemp873.783f2d81d2e1",
     "bilan": "1 000 questions relues individuellement, 873 jouables, 127 suspendues. Les trois niveaux sont affichés au pupitre. Les corrections observées sont consultables au résultat.",
-    "preuves": ["docs/quiz-audit-2026-11-27/registre.jsonl", "docs/quiz-audit-2026-11-27/inventaire.json", "output/quiz-audit-2026-11-27/ui/report.json", "output/quiz-audit-2026-11-27/tournoi-complet/report.json"],
+    "preuves": [
+      "docs/quiz-audit-2026-11-27/registre.jsonl",
+      "docs/quiz-audit-2026-11-27/inventaire.json",
+      "output/quiz-audit-2026-11-27/ui/report.json",
+      "output/quiz-audit-2026-11-27/tournoi-complet/report.json"
+    ],
     "suite": "Après une éventuelle publication autorisée, comparer les taux de réussite par niveau si des statistiques agrégées sont disponibles."
   },
   "poseBanquier20261127": {
@@ -175,7 +221,10 @@
   "villageSansDialogues20261122": {
     "livraison": "Menu Observer et conversations du sonneur et du pêcheur retirés temporairement. Les habitants poursuivent leurs activités. Loïc ouvre directement son carnet et le panneau nocturne donne accès au marché des korrigans.",
     "verification": "22 tests ciblés réussis. Chromium vérifie les clics et les touchers sur les trois modèles, le carnet et l’entrepôt au clavier, ainsi que l’accès au marché nocturne à 320 px et sur ordinateur.",
-    "preuves": ["output/village-npcs/report.json", "output/korrigans/navigateur.json"],
+    "preuves": [
+      "output/village-npcs/report.json",
+      "output/korrigans/navigateur.json"
+    ],
     "pointDeReprise": "Les répliques sont conservées dans village-npc-dialogue.ts pour une éventuelle réactivation."
   },
   "positionJoueurDansMaCulture20261122": {
@@ -190,7 +239,11 @@
   },
   "betaPubliqueQuartier20261122": {
     "livraison": "Tout compte peut jouer à Kanab Quest lorsque le module de production est actif et que les invitations sont désactivées. Le lien du Quartier conserve la destination après connexion.",
-    "preuves": ["src/lib/kanab-quest-player-request-access.test.ts", "src/app/arene/placard/page.test.ts", "src/lib/arena-opening.test.ts"],
+    "preuves": [
+      "src/lib/kanab-quest-player-request-access.test.ts",
+      "src/app/arene/placard/page.test.ts",
+      "src/lib/arena-opening.test.ts"
+    ],
     "pointDeReprise": "Les réglages de la bêta et les contrôles du déploiement figurent dans PLACARD-ACCES-BETA.md."
   },
   "tutorielZonesApresRecolte20261122": {
@@ -200,50 +253,85 @@
   },
   "pnjDuQuartier20261122": {
     "livraison": "23 identités de PNJ harmonisées avec le créateur, dont les trois korrigans et les onze profils de recrutement. Loïc conserve sa tête dans ses quatre lieux. Les six affiches de jour utilisent les nouvelles scènes.",
-    "preuves": ["docs/bete-de-concours/pnj-quartier/comparaison-visages.webp", "docs/bete-de-concours/pnj-quartier/apres-recrues.webp", "docs/bete-de-concours/pnj-quartier/recette.json"],
+    "preuves": [
+      "docs/bete-de-concours/pnj-quartier/comparaison-visages.webp",
+      "docs/bete-de-concours/pnj-quartier/apres-recrues.webp",
+      "docs/bete-de-concours/pnj-quartier/recette.json"
+    ],
     "pointDeReprise": "Mesurer sur un téléphone physique le rendu du marché et de la boutique pendant les gestes de Loïc."
   },
   "atelierPersonnage20261122": {
     "livraison": "Créateur Three.js refondu. Le même modèle habillé alimente les gros plans des traits, l’aperçu, le Quartier et la salle de culture. Les formes et leurs couleurs sont présentées ensemble. Le brouillon reprend après rechargement et la validation reste explicite.",
-    "preuves": ["docs/bete-de-concours/atelier-personnage/atelier.json", "docs/bete-de-concours/atelier-personnage/comparaison-personnage.webp", "docs/bete-de-concours/atelier-personnage/comparaison-maquette-atelier.webp", "docs/bete-de-concours/atelier-personnage/recette-chromium.json"],
+    "preuves": [
+      "docs/bete-de-concours/atelier-personnage/atelier.json",
+      "docs/bete-de-concours/atelier-personnage/comparaison-personnage.webp",
+      "docs/bete-de-concours/atelier-personnage/comparaison-maquette-atelier.webp",
+      "docs/bete-de-concours/atelier-personnage/recette-chromium.json"
+    ],
     "pointDeReprise": "Vérifier la rotation, la lisibilité du nuancier et la sauvegarde sur un téléphone physique avec un compte de préproduction."
   },
   "areneConsultationPublique20261122": {
     "livraison": "L’entrée de l’Arène, le Carnet et les classements sont accessibles aux visiteurs depuis la navigation du site.",
     "verification": "Les routes de classement servent la projection publique. Le rang personnel est calculé à partir de la session du lecteur.",
-    "preuves": ["src/app/api/arena/rankings/route.test.ts", "src/lib/kanab-quest-player-request-access.test.ts"],
+    "preuves": [
+      "src/app/api/arena/rankings/route.test.ts",
+      "src/lib/kanab-quest-player-request-access.test.ts"
+    ],
     "pointDeReprise": "Le dossier de la saison avec lots réels est encore au stade de projet. Les commandes personnelles du Quartier restent soumises au contrôle d’accès joueur."
   },
   "resetAventure20261122": {
     "livraison": "Le 22 novembre à 16 h 56, les 3 personnages et les 31 cultures ont été remis à zéro. Les 42 portefeuilles repartent avec 2 000 € de base, dont 7 à 7 000 € avec leur bonus Pionnier.",
     "verification": "Relecture en production après validation de la transaction. Les 16 dégustations et les 22 écritures totalisant 545 points sont intactes. Les 3 285 cartes conservées correspondent aux achats, aux échanges de points et aux avantages Pionnier. Les 74 packs de bienvenue sont prêts à ouvrir.",
     "archive": "game_reset_20261122, accès réservé à l’administration. La transaction a archivé 16 998 lignes et vérifié le contenu des 120 tables protégées.",
-    "preuves": ["scripts/prepare-game-reset-20261122.mjs", "scripts/audit-quarter-character-entry.mjs", "output/game-reset-20261122/verified.json"],
+    "preuves": [
+      "scripts/prepare-game-reset-20261122.mjs",
+      "scripts/audit-quarter-character-entry.mjs",
+      "output/game-reset-20261122/verified.json"
+    ],
     "pointDeReprise": "La remise à zéro a été appliquée une fois. Les créations de personnage suivantes appartiennent à la nouvelle aventure."
   },
   "dotationDepart20261122": {
     "livraison": "À l’ouverture, chaque portefeuille reçoit 2 000 € de jeu. Le bonus unique de 650 € porte celui du Trésorier à 2 650 €.",
     "verification": "PostgreSQL vérifie l’ouverture, la reconnexion, le journal comptable et la conservation des anciens soldes. Dans Chromium à 1440 × 900, 320 × 710 et 320 × 540, le premier devis de 786,74 € laisse 1 213,26 € en caisse.",
-    "preuves": ["scripts/test-chanvrier-customization.mjs", "scripts/test-placard-treasury.mjs", "scripts/test-warehouse-air-service.mjs", "output/parcours-loic/loic-welcome/rapport.json"],
+    "preuves": [
+      "scripts/test-chanvrier-customization.mjs",
+      "scripts/test-placard-treasury.mjs",
+      "scripts/test-warehouse-air-service.mjs",
+      "output/parcours-loic/loic-welcome/rapport.json"
+    ],
     "migrationProduction": "La migration 20261122001600 a été appliquée en production le 22 novembre 2026."
   },
   "cultureIntrantsDistincts20261122": {
     "livraison": "Plusieurs intrants distincts peuvent être appliqués au même tour et sur la même case. Le filet d’ombrage peut être posé pendant qu’une PBI du tour précédent est encore active.",
     "verification": "Parcours Chromium à 390 px avec PBI, filet puis extrait d’algues, doublon refusé. PostgreSQL isolé vérifie la consommation du stock, le rejeu et la reprise après les anciens plafonds.",
-    "preuves": ["output/culture-room/pbi-smoke/report.json", "src/lib/kanab-quest-care-spatial.test.ts", "scripts/test-placard-culture-care.mjs"],
+    "preuves": [
+      "output/culture-room/pbi-smoke/report.json",
+      "src/lib/kanab-quest-care-spatial.test.ts",
+      "scripts/test-placard-culture-care.mjs"
+    ],
     "migrationProduction": "20261122001500 appliquée seule le 22 novembre 2026. La vérification Supabase du lot isolé confirme son application.",
     "pointDeReprise": "Vérifier dans une culture en cours que le rayon Intrants propose le filet après un lâcher de PBI."
   },
   "marcheKorrigans20261122": {
     "livraison": "Quartier nocturne, ronde de trois flûtistes Three.js autour du chêne, alternance des habitants, offrande de récolte et trois tirages sauvegardés.",
     "economie": "Minimum de reprise 100 € de jeu. Pertes 85 % par tirage, rendement monétaire moyen de 0,765 fois la valeur de vente par session, délai réel de 168 heures.",
-    "preuves": ["docs/bete-de-concours/korrigans/marche.md", "output/korrigans/navigateur.json", "output/korrigans/navigateur-postgres.json", "output/placard-navigation/building-rooms-night-report.json", "scripts/test-korrigan-market.mjs"],
+    "preuves": [
+      "docs/bete-de-concours/korrigans/marche.md",
+      "output/korrigans/navigateur.json",
+      "output/korrigans/navigateur-postgres.json",
+      "output/placard-navigation/building-rooms-night-report.json",
+      "scripts/test-korrigan-market.mjs"
+    ],
     "pointDeReprise": "Valider sur téléphone physique et préproduction Supabase avec la migration 20261122001400_kq_korrigan_market.sql."
   },
   "maisonCartesBuddies20261122": {
     "livraison": "Loïc présente le booster Buddies illustré du champ de cannabis au couchant. Les deux cartes du comptoir reprennent les personnages HH2026-001 et HH2026-010.",
     "verification": "Boutique ouverte dans Chromium à 320 et 1440 px. Loïc, son pack, les deux cartes et l’enseigne Buddies restent visibles aux deux formats.",
-    "preuves": ["public/placard/card-shop-buddies-v2.json", "output/placard-card-shop/buddies-panorama-v2/maison-des-cartes-320.png", "output/placard-card-shop/buddies-panorama-v2/maison-des-cartes-1440.png"],
+    "preuves": [
+      "public/placard/card-shop-buddies-v2.json",
+      "output/placard-card-shop/buddies-panorama-v2/maison-des-cartes-320.png",
+      "output/placard-card-shop/buddies-panorama-v2/maison-des-cartes-1440.png"
+    ],
     "nextBoundedTask": "Recueillir le retour visuel sur la reconnaissance du pack dans la boutique."
   },
   "plan80Execution20261122": {
@@ -310,7 +398,15 @@
     "date": "2026-11-22",
     "livraison": "Les neuf bâtiments portent leur nom dès l’ouverture du village sur smartphone. Les pancartes s’écartent les unes des autres et laissent la boîte aux lettres accessible. Dans les réglages du village, le joueur peut masquer ou réafficher les noms et modifier son personnage. Le navigateur mémorise le choix des pancartes. Observer propose les trois PNJ du village, le sonneur de biniou, le pêcheur près du pont et Loïc.",
     "verification": "21 scénarios Chromium réussis pour le village. À 320 et 390 px en portrait, les neuf noms sont lisibles et leurs cibles tactiles distinctes. À 320 px, chaque choix d’Observer cadre le PNJ correspondant. Le réglage des pancartes persiste après rechargement, et le clavier comme le toucher permettent toujours d’ouvrir les bâtiments. Le scénario de l’atelier confirme l’accès à l’éditeur du personnage depuis les réglages.",
-    "evidence": ["output/village-3d/report.json", "output/village-3d/mobile-observer-320.png", "output/village-3d/mobile.png", "output/village-3d/mobile-390.png", "output/village-3d/mobile-noms-masques-320.png", "output/chanvrier-studio/report.json", "output/village-npcs/report.json"],
+    "evidence": [
+      "output/village-3d/report.json",
+      "output/village-3d/mobile-observer-320.png",
+      "output/village-3d/mobile.png",
+      "output/village-3d/mobile-390.png",
+      "output/village-3d/mobile-noms-masques-320.png",
+      "output/chanvrier-studio/report.json",
+      "output/village-npcs/report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Contrôler la lisibilité des pancartes sur un téléphone physique après publication."
   },
@@ -320,14 +416,21 @@
     "livraison": "La fiche du don affiche Ouvrir Swiss Bitcoin Pay dès que la facture est prête. Les appels marchands de la Ferme passent par Paris. Un refus définitif permet de préparer une nouvelle contribution. Une réponse perdue conserve la référence à vérifier.",
     "local": "Sur localhost:3000, l’API de soutien propose uniquement Viva. La tuile Bitcoin Lightning ouvre le formulaire officiel dans un nouvel onglet. Vérification du lien de la Ferme à 320 px parmi 18 scénarios Chromium, puis sélection de Bitcoin sur le site officiel depuis le serveur local, sans création de facture.",
     "verification": "Don simulé de 2,50 € depuis la Ferme à 320 px, ouverture du lien Swiss Bitcoin Pay au clavier et retour confirmé. 129 tests ciblés de paiement. Droits vérifiés sur 435 migrations.",
-    "evidence": ["scripts/fixtures/support-campaign-browser.mjs", "src/lib/supabase/support-campaign-sql.test.ts", "supabase/migrations/20261122000700_support_swiss_creation_refused.sql"],
+    "evidence": [
+      "scripts/fixtures/support-campaign-browser.mjs",
+      "src/lib/supabase/support-campaign-sql.test.ts",
+      "supabase/migrations/20261122000700_support_swiss_creation_refused.sql"
+    ],
     "nextBoundedTask": "Vérifier le rapprochement du prochain soutien effectivement réglé avec le relevé marchand."
   },
   "retourVillageEntrepot20261122": {
     "date": "2026-11-22",
     "livraison": "Bouton Retour au village dans l’en-tête de l’entrepôt en Pilotage et en Aménager. Le bouton du bandeau du village s’efface lorsque celui de l’entrepôt est affiché. Le retour conserve le dialogue de confirmation du brouillon.",
     "verification": "Chromium à 1440 px en Pilotage et 320 px en Aménager. Retour au clavier, annulation du départ et reprise du brouillon vérifiés. Le nettoyage en cours reste visible après un retour au village. TypeScript et ESLint passent.",
-    "evidence": ["output/parcours-loic/nettoyage.json", "output/parcours-loic/retour-village-320.png"],
+    "evidence": [
+      "output/parcours-loic/nettoyage.json",
+      "output/parcours-loic/retour-village-320.png"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier le retour au village sur le Quartier hébergé après publication."
   },
@@ -335,7 +438,12 @@
     "date": "2026-11-22",
     "livraison": "Suppression de « Références de cette zone », des titres de rayon répétés, des accroches du stockage et du séchage et des rappels redondants du plan, du matériel et du trim. Le bouton Modifier les dimensions est accessible directement. Les quantités de matériel, les capacités et les charges sont regroupées dans la fiche de zone.",
     "verification": "37 contrôles Chromium à 320 et 1440 px. Le devis global reste consultable depuis les dimensions d’une autre zone à 390 × 480 px. TypeScript, ESLint et 47 tests ciblés passent.",
-    "evidence": ["output/warehouse-menus-simplifies/rapport-apres.json", "output/warehouse-menus-simplifies/apres-reglages-zone-320.png", "output/clarity-lot20/dimensions-plan-short.png", "output/clarity-lot20/report.json"],
+    "evidence": [
+      "output/warehouse-menus-simplifies/rapport-apres.json",
+      "output/warehouse-menus-simplifies/apres-reglages-zone-320.png",
+      "output/clarity-lot20/dimensions-plan-short.png",
+      "output/clarity-lot20/report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier le menu d’une zone de culture et son devis sur le Quartier hébergé."
   },
@@ -343,7 +451,13 @@
     "date": "2026-11-21",
     "livraison": "Retrait des comparatifs de prix publics, relevés, références fabricant et liens vendeurs dans les fiches joueur de l’entrepôt, du catalogue et de l’atelier. Les fiches affichent les prix du jeu, les stocks, les cadences et les actions d’achat.",
     "verification": "35 contrôles Chromium à 320 et 1440 px dans l’entrepôt. Achats et devis des six appareils de climat et de pilotage vérifiés aux deux formats. Devis de transformation vérifiés à 320, 390 et 1440 px. Les 99 tests ciblés passent.",
-    "evidence": ["output/warehouse-fiches-epurees/apres-securite-1440.png", "output/warehouse-fiches-epurees/apres-intrants-320.png", "output/warehouse-fiches-epurees/rapport-apres.json", "output/warehouse-climate-control/rapport.json", "output/placard-staff-ui/processing-work-report.json"],
+    "evidence": [
+      "output/warehouse-fiches-epurees/apres-securite-1440.png",
+      "output/warehouse-fiches-epurees/apres-intrants-320.png",
+      "output/warehouse-fiches-epurees/rapport-apres.json",
+      "output/warehouse-climate-control/rapport.json",
+      "output/placard-staff-ui/processing-work-report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier la fiche caméra et le devis d’achat dans le Quartier hébergé."
   },
@@ -351,7 +465,11 @@
     "date": "2026-11-21",
     "livraison": "L’entrepôt réunit Pilotage et Aménager dans un même sélecteur. Le mode actif est turquoise et souligné. Les libellés expliquent les deux usages. Pendant un brouillon, Aménager reste actif et l’option Pilotage indique « Brouillon en cours ».",
     "verification": "Chromium à 320 et 1440 px. Position du volet, libellés, basculement au clavier et au tactile, restauration du brouillon, devis et retour au Pilotage vérifiés.",
-    "evidence": ["output/warehouse-mode-switch/apres-mode-pilotage-1440.png", "output/warehouse-mode-switch/apres-mode-arrangement-320.png", "output/warehouse-mode-switch/rapport-apres.json"],
+    "evidence": [
+      "output/warehouse-mode-switch/apres-mode-pilotage-1440.png",
+      "output/warehouse-mode-switch/apres-mode-arrangement-320.png",
+      "output/warehouse-mode-switch/rapport-apres.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier le basculement entre les deux modes dans une partie hébergée sur un téléphone physique."
   },
@@ -374,7 +492,13 @@
     "date": "2026-11-21",
     "livraison": "Les six onglets de la culture ont des titres de 14 à 15 px, des états de 12 px et une place dédiée aux compteurs. Les vignettes représentent le cannabis sur les boutons concernés, avec un carnet et des dés pour les deux autres. Les onglets tiennent en deux colonnes sur téléphone.",
     "verification": "Chromium à 320, 390, 768 et 1440 px avec contrôle de la séparation des textes, des images et des compteurs. Navigation clavier, précédente, suivante et geste tactile vérifiés. TypeScript, ESLint et 22 tests des libellés et états réussis.",
-    "evidence": ["output/placard-journey-continuity/culture-navigation-320.png", "output/placard-journey-continuity/culture-navigation-1440.png", "output/placard-journey-continuity/culture-carousel-visual-report.json", "output/culture-navigation/verification-nav.json", "docs/bete-de-concours/ui-navigation-provenance.json"],
+    "evidence": [
+      "output/placard-journey-continuity/culture-navigation-320.png",
+      "output/placard-journey-continuity/culture-navigation-1440.png",
+      "output/placard-journey-continuity/culture-carousel-visual-report.json",
+      "output/culture-navigation/verification-nav.json",
+      "docs/bete-de-concours/ui-navigation-provenance.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier la navigation de culture d’une partie existante sur le Quartier hébergé."
   },
@@ -384,7 +508,15 @@
     "verification": "Chromium à 1440 et 320 px, 17 points de contrôle par format. Plan proposé en quatre gestes, devis de 786,74 €, refus puis réussite, retrait puis réaffectation d’une variété, stocks lus, semis et échéance. L’aspiration en attente a été quittée puis retrouvée à l’échéance sur horloge locale. Les RPC de campagne et le budget initial sont vérifiés séparément en PostgreSQL local.",
     "fermeture": "La croix Fermer le guide est accessible dès l’invitation, pendant une étape et en pause. La fiche et ses repères disparaissent, la fermeture persiste au rechargement et le menu permet de reprendre la même étape.",
     "albumVide": "À 320 px avec zéro point, le joueur récupère et ouvre un seul pack offert, choisit l’un des trois Buddies révélés, sème et retrouve une étape passée après rechargement.",
-    "evidence": ["docs/bete-de-concours/parcours-loic.md", "output/parcours-loic/loic/rapport.json", "output/parcours-loic/loic-welcome/rapport.json", "output/parcours-loic/nettoyage.json", "output/parcours-loic/loic/devis-1440.png", "output/parcours-loic/loic-welcome/semis-320.png", "output/parcours-loic/loic/culture-320.png"],
+    "evidence": [
+      "docs/bete-de-concours/parcours-loic.md",
+      "output/parcours-loic/loic/rapport.json",
+      "output/parcours-loic/loic-welcome/rapport.json",
+      "output/parcours-loic/nettoyage.json",
+      "output/parcours-loic/loic/devis-1440.png",
+      "output/parcours-loic/loic-welcome/semis-320.png",
+      "output/parcours-loic/loic/culture-320.png"
+    ],
     "deployed": false,
     "nextBoundedTask": "Rejouer le parcours sur téléphone physique avec un compte de recette du Quartier hébergé."
   },
@@ -392,7 +524,13 @@
     "date": "2026-11-21",
     "livraison": "Le poste de trim passe en 3D isométrique. L’établi, la machine, les ciseaux et les avatars partagent la même scène. Le suivi de l’équipe est à côté sur ordinateur et sous la scène sur mobile. Les postes actifs s’animent et une vue fixe isométrique reste disponible sans WebGL.",
     "verification": "Recette Chromium à 320, 390 et 1440 px. Trim manuel, rotor, arrêt faute de fleurs compatibles, pause, mouvement réduit, identité de l’équipe et commandes vérifiés. 35 tests unitaires ciblés passent.",
-    "evidence": ["output/placard-staff-ui/shared-trim-team-1440.png", "output/placard-staff-ui/shared-trim-team-320.png", "output/placard-staff-ui/shared-trim-machine-390.png", "output/placard-staff-ui/shared-trim-report.json", "output/placard-staff-ui/shared-trim-edge-report.json"],
+    "evidence": [
+      "output/placard-staff-ui/shared-trim-team-1440.png",
+      "output/placard-staff-ui/shared-trim-team-320.png",
+      "output/placard-staff-ui/shared-trim-machine-390.png",
+      "output/placard-staff-ui/shared-trim-report.json",
+      "output/placard-staff-ui/shared-trim-edge-report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier le trim sur un téléphone physique dans le Quartier hébergé."
   },
@@ -400,7 +538,12 @@
     "date": "2026-11-21",
     "livraison": "L’atelier affiche d’emblée Trim, Extractions et Machines avec un retour à l’entrepôt. Le laboratoire reprend ses panneaux papier et ses commandes. Le décor entier est cadré, avec les effectifs en haut et les six postes à droite sur ordinateur, sous le plan sur mobile.",
     "verification": "Recette Chromium à 1440, 390 et 320 px. Accès depuis l’entrepôt, zoom et déplacement du plan, fiches des six machines, entretien, achat simulé et retour clavier vérifiés.",
-    "evidence": ["output/atelier-pilotage/integration/apres-atelier-machines-1440.png", "output/atelier-pilotage/integration/apres-atelier-machines-320.png", "output/atelier-pilotage/integration/rapport-apres.json", "output/atelier-pilotage/machines/report.json"],
+    "evidence": [
+      "output/atelier-pilotage/integration/apres-atelier-machines-1440.png",
+      "output/atelier-pilotage/integration/apres-atelier-machines-320.png",
+      "output/atelier-pilotage/integration/rapport-apres.json",
+      "output/atelier-pilotage/machines/report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier le cadrage de l’atelier dans le Quartier hébergé sur un téléphone physique."
   },
@@ -409,7 +552,13 @@
     "navigation": "Le bouton illustré « Quartier » a été retiré de l’en-tête de l’entrepôt. Le retour « Au village » est exercé au clavier dans scripts/audit-loic-cleaning.mjs.",
     "livraison": "Le Pilotage ouvre la scène isométrique et quatre indicateurs. Les priorités, étapes, zones et équipements ouvrent leur fiche ou leur action. Les modules de nettoyage, sécurité, extraction d’air, irrigation, intrants et atelier sont accessibles depuis l’entrepôt. Aménager conserve le brouillon, le devis, la pose et les confirmations existantes.",
     "verification": "33 vérifications Chromium à 1440 × 900 et 320 × 710 sur trois états de partie. Accès clavier et tactile émulé, couvertures, échéances, quantités par cycle, devis et reprise du brouillon. Pose et sauvegarde de l’extracteur, de la centrale et du sas vérifiées aux deux tailles. Les 817 tests ciblés passent.",
-    "evidence": ["output/warehouse-pilotage/rapport-avant.json", "output/warehouse-pilotage/rapport-apres.json", "output/warehouse-pilotage/equipements/rapport-equipements.json", "output/warehouse-pilotage/apres-actif-1440.png", "output/warehouse-pilotage/apres-actif-320.png"],
+    "evidence": [
+      "output/warehouse-pilotage/rapport-avant.json",
+      "output/warehouse-pilotage/rapport-apres.json",
+      "output/warehouse-pilotage/equipements/rapport-equipements.json",
+      "output/warehouse-pilotage/apres-actif-1440.png",
+      "output/warehouse-pilotage/apres-actif-320.png"
+    ],
     "deployed": false,
     "nextBoundedTask": "Rejouer l’installation et le retour depuis la boutique sur un téléphone physique dans une partie de test hébergée."
   },
@@ -417,7 +566,10 @@
     "date": "2026-11-21",
     "livraison": "Dans l’en-tête de l’entrepôt, Nettoyer ouvre l’affectation, les deux passages et leurs échéances. Le rayon Nettoyage vend les outils et le sas. Le nettoyage fonctionne sur un plan vide dès l’achat des outils.",
     "verification": "Parcours Chromium à 320 et 1440 px sans sas. Achat des deux outils, affectation manuelle ou automatique, aspiration puis lavage, contrôle des temps et reprise après rechargement. Les 5 tests PostgreSQL de préparation passent.",
-    "evidence": ["output/warehouse-fresh-local/rapport.json", "output/warehouse-fresh-local/nettoyage-320.png"],
+    "evidence": [
+      "output/warehouse-fresh-local/rapport.json",
+      "output/warehouse-fresh-local/nettoyage-320.png"
+    ],
     "deployed": false,
     "nextBoundedTask": "Publier l’interface et vérifier l’action Nettoyer dans l’entrepôt hébergé."
   },
@@ -426,7 +578,13 @@
     "livraison": "18 références illustrées au conditionnement et au prix public TTC. Le joueur achète des paquets entiers, puis choisit en culture les soins adaptés au foyer et à la case. Les nouvelles cultures partagent le stock encore disponible qui était présent au semis. Les mélanges de centrale et les anciennes réserves sont conservés.",
     "verification": "Parcours de la boutique au bilan de santé vérifié dans Chromium à 320 et 1440 px. Pour 200 charges présentes au semis et 100 achetées ensuite, une application laisse 199 utilisables et 299 physiquement en stock, sans nouveau paiement. 357 contrôles PostgreSQL et compilation de production réussie.",
     "database": "Migrations 20261122000500 et 20261122000510 appliquées. La base liée contient 433 migrations, 18 produits et 14 soins ciblés. L’heure de référence du semis a été vérifiée sur la base liée. Le contrôle des droits couvre les 433 migrations.",
-    "evidence": ["output/warehouse-provisions/rapport.json", "output/warehouse-provisions/catalogue-1440.png", "output/warehouse-provisions/soin-320.png", "output/warehouse-fresh-local/rapport.json", "docs/bete-de-concours/prix-publics-entrepot.md"],
+    "evidence": [
+      "output/warehouse-provisions/rapport.json",
+      "output/warehouse-provisions/catalogue-1440.png",
+      "output/warehouse-provisions/soin-320.png",
+      "output/warehouse-fresh-local/rapport.json",
+      "docs/bete-de-concours/prix-publics-entrepot.md"
+    ],
     "deployed": false,
     "nextBoundedTask": "Publier l’interface du jeu et vérifier le rayon et le premier soin dans la version hébergée."
   },
@@ -435,7 +593,12 @@
     "livraison": "Six appareils aux prix publics TTC à l’unité, avec besoin arrondi séparément dans chaque zone. Les deux appareils portables sont sans frais de pose. Les anciens modules conservent leurs surfaces acquises et leur usure.",
     "verification": "Six achats vérifiés à 320 et 1440 px avec annulation, devis, confirmation et réinstallation depuis la réserve. Tests TypeScript et PostgreSQL sur les seuils, paniers mixtes, stocks anciens et semis. Compilation de production réussie.",
     "database": "Migration 20261122000400 appliquée. Les six prix, les besoins pour 21 m² et les exemptions de pose ont été vérifiés sur la base liée. Aucune migration en attente.",
-    "evidence": ["output/warehouse-climate-control/rapport.json", "output/warehouse-climate-control/climat-1440.png", "output/warehouse-climate-control/pilotage-320.png", "docs/bete-de-concours/prix-publics-entrepot.md"],
+    "evidence": [
+      "output/warehouse-climate-control/rapport.json",
+      "output/warehouse-climate-control/climat-1440.png",
+      "output/warehouse-climate-control/pilotage-320.png",
+      "docs/bete-de-concours/prix-publics-entrepot.md"
+    ],
     "deployed": false,
     "nextBoundedTask": "Publier l’interface et vérifier les deux rayons dans la boutique hébergée."
   },
@@ -444,7 +607,12 @@
     "livraison": "Le sas unique se place au seuil de la porte sud et coûte 15 000 € pose comprise. Chaque nouvelle culture bénéficie dans tout le bâtiment de 75 % de réduction du risque restant de foyer infectieux, viral ou de ravageurs. La protection est figée au semis.",
     "verification": "Parcours Chromium à 320 et 1440 px, devis mixte et réinstallation gratuite, tests PostgreSQL et simulation des trois types de foyers. Compilation de production réussie.",
     "database": "Les deux migrations 20261122000300 et 20261122000310 sont appliquées. Supabase confirme qu’aucune migration ne reste en attente. Lecture distante vérifiée à 1 500 000 centimes, avec activation au seuil uniquement.",
-    "evidence": ["output/warehouse-coverage/rapport-equipements.json", "output/warehouse-coverage/fiche-sas-1440.png", "output/warehouse-coverage/repli-sas-seuil-320.png", "docs/bete-de-concours/prix-publics-entrepot.md"],
+    "evidence": [
+      "output/warehouse-coverage/rapport-equipements.json",
+      "output/warehouse-coverage/fiche-sas-1440.png",
+      "output/warehouse-coverage/repli-sas-seuil-320.png",
+      "docs/bete-de-concours/prix-publics-entrepot.md"
+    ],
     "deployed": false,
     "nextBoundedTask": "Publier l’interface du jeu et vérifier la fiche du sas dans la boutique hébergée."
   },
@@ -466,7 +634,12 @@
     "date": "2026-11-21",
     "livraison": "Stock partagé et quantités verrouillées par culture, mélange fini en centrale, injecteur réutilisable, entretien hebdomadaire, manutention et planning du Quartier, caméras orientables, alarme et télésurveillance.",
     "verification": "Recettes Chromium à 320 et 1440 px depuis un atelier vide, réinitialisation locale, 269 contrôles PostgreSQL des soins et des provisions, tests des échéances, incidents et planning. Compilation Next.js réussie, 155 pages générées, droits contrôlés sur 423 migrations.",
-    "evidence": ["output/warehouse-provisions/rapport.json", "output/warehouse-security/rapport.json", "output/warehouse-fresh-local/rapport.json", "docs/bete-de-concours/warehouse-equipment-decisions.md"],
+    "evidence": [
+      "output/warehouse-provisions/rapport.json",
+      "output/warehouse-security/rapport.json",
+      "output/warehouse-fresh-local/rapport.json",
+      "docs/bete-de-concours/warehouse-equipment-decisions.md"
+    ],
     "deployed": false,
     "database": "Les huit migrations d’entrepôt ont été appliquées au projet Supabase lié le 21 novembre 2026. Les neuf nouvelles versions du lot, soutien producteur inclus, sont enregistrées. Le contrôle final confirme 423 versions et aucune migration en attente.",
     "nextBoundedTask": "Vérifier le parcours intégré après publication de l’application avec un compte de jeu neuf."
@@ -478,7 +651,14 @@
     "paiement": "Carte via Viva Smart Checkout et facture Lightning en euros via l’adaptateur Swiss Bitcoin Pay existant. La contribution est confirmée après vérification serveur. Le registre et le CSV par prestataire indiquent les références et anomalies. Swiss Bitcoin Pay applique la répartition marchande du compte.",
     "saison2": "L’identité hemp-farm, son implantation, son modèle, sa zone interactive et l’action de soutien peuvent évoluer séparément.",
     "verification": "Recettes Chromium du soutien, des retours simulés et des accès existants au Quartier. Les tests de paiement couvrent aussi la concurrence, la reprise, les rappels, les expirations et les paiements tardifs. TypeScript, ESLint ciblé et grants Supabase vérifiés.",
-    "evidence": ["output/placard-journey-continuity/ferme-continent-printemps-1440.png", "output/placard-journey-continuity/ferme-continent-nuit-320.png", "output/placard-journey-continuity/soutien-320.png", "output/placard-journey-continuity/appel-aux-dons-320.png", "output/placard-journey-continuity/financial-support-report.json", "output/village-3d/report.json"],
+    "evidence": [
+      "output/placard-journey-continuity/ferme-continent-printemps-1440.png",
+      "output/placard-journey-continuity/ferme-continent-nuit-320.png",
+      "output/placard-journey-continuity/soutien-320.png",
+      "output/placard-journey-continuity/appel-aux-dons-320.png",
+      "output/placard-journey-continuity/financial-support-report.json",
+      "output/village-3d/report.json"
+    ],
     "deployed": false,
     "database": "La migration de soutien producteur 20261121000400 a été appliquée au projet Supabase lié le 21 novembre 2026.",
     "nextBoundedTask": "Activer SWISS_BITCOIN_PAY_SUPPORT_ENABLED avec la clé marchande, le secret webhook et CRON_SECRET. Confirmer les retours Viva avec la source de soutien en démo."
@@ -488,7 +668,12 @@
     "livraison": "Les lampes s’alignent en rangées le long de la culture. La sélection d’une zone affiche toutes les emprises et la fiche permet d’isoler un luminaire. Le tracé, le changement de gamme, l’agrandissement et la rotation utilisent le même calcul de couverture que les rangées affichées.",
     "reglage": "Le devis et le plan utilisent le même nombre entier de lampes selon la capacité du modèle. Les surfaces réparties entre les lampes couvrent exactement la zone, sans recouvrement ni débordement. Les zones en pause et les supports sans éclairage gardent leur état.",
     "verification": "Sur une zone de 4 × 3 m, six lampes standard de 2 m² couvrent 12 m² en deux rangées. Le passage au haut de gamme donne trois lampes de 4 m². Tests de géométrie, de rotation, du devis et du rendu, puis confirmation et rechargement dans Chromium à 1440 et 320 px.",
-    "evidence": ["output/warehouse-lighting/rangees-standard-1440.png", "output/warehouse-lighting/couverture-standard-320.png", "output/warehouse-lighting/rangees-webgl-320.png", "output/warehouse-lighting/rapport.json"],
+    "evidence": [
+      "output/warehouse-lighting/rangees-standard-1440.png",
+      "output/warehouse-lighting/couverture-standard-320.png",
+      "output/warehouse-lighting/rangees-webgl-320.png",
+      "output/warehouse-lighting/rapport.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier le toucher sur une rangée dense sur téléphone physique."
   },
@@ -497,7 +682,14 @@
     "livraison": "Le plan montre le flux des extracteurs posés au sol ou fixés à un mur ou à une cloison. La centrale d’irrigation occupe une case libre et le sas d’entretien occupe le seuil de la porte sud. Sélectionner un appareil affiche sa portée et les m² réellement desservis dans chaque zone.",
     "reglage": "Les avantages et les charges suivent la fraction desservie. La capacité se partage entre les zones et les cloisons coupent la portée. Les postes retirés retournent à la pièce en réserve. Les anciennes cultures gardent leurs effets enregistrés.",
     "verification": "Recette Chromium à 1440 et 320 px au clavier et au toucher émulé. Un extracteur mural dessert 6 m² dans deux zones, une centrale dessert 12 m² et le sas est installé au seuil. Pose, devis unique et inspection après rechargement vérifiés. 371 tests intégrés de l’entrepôt, des campagnes et des chemins, dont la réserve, les achats et la parité avec PostgreSQL. TypeScript, ESLint ciblé et droits Supabase vérifiés.",
-    "evidence": ["output/warehouse-coverage/mur-deux-zones-1440.png", "output/warehouse-coverage/paroi-interieure-320.png", "output/warehouse-coverage/centrale-portee-320.png", "output/warehouse-coverage/sas-seuil-320.png", "output/warehouse-coverage/rapport-equipements.json", "output/warehouse-coverage/rapport-equipements-repli.json"],
+    "evidence": [
+      "output/warehouse-coverage/mur-deux-zones-1440.png",
+      "output/warehouse-coverage/paroi-interieure-320.png",
+      "output/warehouse-coverage/centrale-portee-320.png",
+      "output/warehouse-coverage/sas-seuil-320.png",
+      "output/warehouse-coverage/rapport-equipements.json",
+      "output/warehouse-coverage/rapport-equipements-repli.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier sur téléphone physique la sélection d’un appareil fixé près d’une cloison avant publication de la bêta."
   },
@@ -506,7 +698,13 @@
     "livraison": "Depuis la Ferme, Aménager ouvre la boutique sur les supports. Une nouvelle partie dispose de 1 000 € et de 100 m² libres. Chaque article se place après son choix, sur une case, sur un rectangle tracé ou dans une zone compatible. Le devis rassemble les modifications et affiche le budget disponible.",
     "sauvegardes": "Le support seul reste en pause avec ses modules. La première lampe le rend actif. Le serveur conserve les plans existants, récupère les achats historiques et protège la confirmation du devis contre les doubles débits. Aucune réinitialisation de compte ou de dégustation.",
     "verification": "PostgreSQL local, droits Supabase, 351 tests ciblés entrepôt et guides, TypeScript et ESLint. Dans Chromium, entrée depuis la Ferme, pose au clavier et au toucher émulé, modification de la taille et de la cible, dépassement puis correction du budget, confirmation unique et recharge. Deux zones enregistrées pour 912,40 € sur ordinateur et 788,95 € dans le scénario mobile. La Relève effectue 35 actions depuis un sol vide jusqu’au Buddie affecté et enregistré.",
-    "evidence": ["output/warehouse-shop-first/boutique-support-320.png", "output/warehouse-shop-first/cibles-eclairage-320.png", "output/warehouse-shop-first/plan-recharge-1440.png", "output/warehouse-shop-first/rapport.json", "output/arena-releve-guide/report.json"],
+    "evidence": [
+      "output/warehouse-shop-first/boutique-support-320.png",
+      "output/warehouse-shop-first/cibles-eclairage-320.png",
+      "output/warehouse-shop-first/plan-recharge-1440.png",
+      "output/warehouse-shop-first/rapport.json",
+      "output/arena-releve-guide/report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Recette tactile sur téléphone physique avant publication de la bêta."
   },
@@ -515,7 +713,12 @@
     "livraison": "Chariot unique, temps de chargement du lyophilisateur, reprise des anciens chariots. Extraction sur grille avec portée, capacité partagée, parois et puissance répartie entre les zones actives. La boutique, le devis, les campagnes et la production autonome utilisent la couverture du plan.",
     "reglage": "Les nouveaux plans donnent à la manutention locale et à la sécurité une économie de fournitures. L’hygiène agit sur la qualité. Anciennes cultures figées. Décisions et coûts par objet dans warehouse-equipment-decisions.md.",
     "verification": "Tests ciblés des devis, sauvegardes et traitements. Vérification SQL locale des prix, de la migration, des projections par zone et des refus de doubles achats. Parcours Chromium au clavier et au toucher émulé, devis, pose, déplacement, réserve et recharge.",
-    "evidence": ["output/warehouse-coverage/multizone-1440.png", "output/warehouse-coverage/apercu-tactile-320.png", "output/warehouse-coverage/chariot-acquis-1440.png", "output/warehouse-coverage/rapport.json"],
+    "evidence": [
+      "output/warehouse-coverage/multizone-1440.png",
+      "output/warehouse-coverage/apercu-tactile-320.png",
+      "output/warehouse-coverage/chariot-acquis-1440.png",
+      "output/warehouse-coverage/rapport.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier le placement sur un téléphone physique lors de la recette bêta."
   },
@@ -524,7 +727,12 @@
     "livraison": "La carte 3D affiche le mois, le jour, la saison, le moment et l’heure sur le papier du solde. L’éclairage de l’île, la mer, les vitres et les lanternes suivent cette heure. Les feuillus fleurissent au printemps, portent leurs feuilles en été, roussissent en automne et perdent leur couronne en hiver.",
     "horloge": "Origine économique de la sauvegarde et heure du serveur. Un jour dure quatre heures réelles, un mois compte trente jours et les saisons se succèdent tous les trois mois à partir du printemps. Les essais guidés utilisent leur horloge de simulation.",
     "verification": "Comparaisons Chromium au même cadrage et navigation nocturne au clavier, écran de 320 px et paysage de 844 px, passage du jour 90 au jour 91 à minuit, rechargement, pause visuelle et mouvement réduit. TypeScript, ESLint ciblé, tests du calendrier, de la simulation et de l’API, essai SQL local et vérification des grants.",
-    "evidence": ["output/village-calendar/journee.webp", "output/village-calendar/saisons.webp", "output/village-calendar/nuit-320.png", "output/village-calendar/rapport.json"],
+    "evidence": [
+      "output/village-calendar/journee.webp",
+      "output/village-calendar/saisons.webp",
+      "output/village-calendar/nuit-320.png",
+      "output/village-calendar/rapport.json"
+    ],
     "recette": "node scripts/audit-village-3d.mjs --calendar",
     "preview": "/arene/placard?villageDay=181&villageMinute=1170",
     "deployed": false,
@@ -535,7 +743,12 @@
     "livraison": "La jauge personnelle est visible dans le Quartier, y compris lorsque Mon équipe est replié, et dans l’encart Ton temps de Personnel. Le bilan du Quartier garde le détail du renouvellement et des coûts par geste.",
     "reglage": "Les missions personnelles, le planning du Quartier et le trim ouvrent le réglage sur demande. Le curseur avance par demi-heure selon les heures disponibles. Appliquer la durée prépare le récapitulatif de l’activité. La confirmation réserve les heures.",
     "verification": "Recettes Chromium Quartier, travail personnel et guide à 320, 390 et 1440 px. Navigation, clavier, ouverture tactile, annulation, retour du focus, durée appliquée, heures épuisées, renouvellement et accès guidé au détail des heures. TypeScript, ESLint ciblé et 153 tests Vitest validés.",
-    "evidence": ["output/placard-navigation/quarter-team-report.json", "output/placard-staff-ui/player-work-report.json", "output/placard-journey-continuity/staff-guide-report.json", "output/placard-staff-ui/player-duration-320.png"],
+    "evidence": [
+      "output/placard-navigation/quarter-team-report.json",
+      "output/placard-staff-ui/player-work-report.json",
+      "output/placard-journey-continuity/staff-guide-report.json",
+      "output/placard-staff-ui/player-duration-320.png"
+    ],
     "deployed": false,
     "nextBoundedTask": "Essayer le curseur de durée sur un téléphone physique à la prochaine recette."
   },
@@ -552,7 +765,13 @@
     "panneaux": "Les quatre choix de la banque portent uniquement le nom du service et la flèche. Le menu du village reprend les mêmes libellés.",
     "livraison": "Dans la banque 3D, le banquier ouvre les prêts, la tirelire l’épargne, le panneau CAC 40 la bourse et l’ordinateur BTC la crypto. Chaque service s’ouvre en haut de son écran. Son unique commande de navigation, « Retour à la banque », retrouve la pièce 3D. Le portrait 2D et les onglets entre services ont été retirés.",
     "verification": "11 scénarios navigateur sur la banque et le personnel, avec les quatre objets, les liens directs des quatre services et le retour à la souris, au clavier et au toucher émulé. Les en-têtes ont été vérifiés à 320, 390 et 1440 px. TypeScript, ESLint ciblé et 140 tests unitaires validés.",
-    "evidence": ["output/placard-navigation/bank-office-report.json", "output/placard-navigation/building-rooms/bank-loans-320.png", "output/placard-treasury/report-headers.json", "output/clarity-lot27/service/report.json", "output/banque-comparaison-services/report.json"],
+    "evidence": [
+      "output/placard-navigation/bank-office-report.json",
+      "output/placard-navigation/building-rooms/bank-loans-320.png",
+      "output/placard-treasury/report-headers.json",
+      "output/clarity-lot27/service/report.json",
+      "output/banque-comparaison-services/report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Essayer les quatre objets puis le retour dans la pièce sur un téléphone physique à la prochaine recette."
   },
@@ -560,7 +779,10 @@
     "date": "2026-11-19",
     "livraison": "Retrait des petites illustrations décoratives des titres du site, dont Banque, les 32 usages du titre de chapitre et les en-têtes personnalisés du jeu, de l’accueil et des collections. Les titres et leurs actions occupent l’espace libéré.",
     "verification": "Banque, Personnel, Comptabilité et Factures & échéances vérifiés à 320, 390 et 1440 px. La fenêtre Nouveautés du marché a été vérifiée dans six formats et Pack Buddies à 320 et 1440 px, y compris au clavier. TypeScript et ESLint ciblé validés.",
-    "evidence": ["output/placard-treasury/report-headers.json", "output/new-products-popup/report.json"],
+    "evidence": [
+      "output/placard-treasury/report-headers.json",
+      "output/new-products-popup/report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Contrôle visuel des titres lors de la prochaine recette sur téléphone physique."
   },
@@ -569,7 +791,12 @@
     "livraison": "Personnel accueille le comptable, son registre et les factures. Le banquier reçoit seul pour les prêts. La tirelire sur son bureau ouvre l’épargne, le panneau mural CAC 40 la bourse et l’ordinateur Bitcoin les cryptos. Les liens comptables du marché, des missions, du guide et des alertes rejoignent Personnel.",
     "compatibilite": "Les favoris avec pole=accounting ouvrent la comptabilité du personnel. Un ancien retour vers la banque depuis ce poste ramène au bureau du personnel.",
     "verification": "10 scénarios navigateur sur données de démonstration. Les huit objets des deux pièces ouvrent leurs activités à la souris, au clavier et au toucher émulé, dont 320 × 568 et 844 × 390. Les flèches préservent le focus et le défilement entre les guichets. Précédent et Suivant restaurent la rubrique du personnel. Les images de repli proviennent des nouvelles scènes. TypeScript et ESLint ciblé validés.",
-    "evidence": ["public/placard/building-rooms/bank.webp", "public/placard/building-rooms/office.webp", "public/placard/bureau-bank-sylvain-v3.webp", "output/placard-navigation/bank-office-report.json"],
+    "evidence": [
+      "public/placard/building-rooms/bank.webp",
+      "public/placard/building-rooms/office.webp",
+      "public/placard/bureau-bank-sylvain-v3.webp",
+      "output/placard-navigation/bank-office-report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier le toucher sur la tirelire et le retour au comptable sur téléphone physique à la prochaine recette."
   },
@@ -578,44 +805,168 @@
     "livraison": "Finition des huit intérieurs locaux. L’entrée des huit menus porte le libellé « Entrer ». Les registres, stocks, réponses du tournoi et placements du joueur continuent de venir des écrans existants.",
     "direction": "Les captures initiales montraient des sols à fort contraste, des reflets proches sur des matières différentes et plusieurs silhouettes fusionnées. La banque a servi de pièce témoin. Sa revue a conduit à ajouter une applique sur le mur gauche et une arête patinée sur le coffre. Les variations de matière restent déterministes. Chaque pièce dispose d’une seule carte d’ombres.",
     "pieces": [
-      {"lieu":"Banque","sources":["bureau-bank-sylvain-v2.webp","bureau-accounting-sylvain-v2.webp"],"constat":"Le damier dominait le banquier et le flanc du coffre se perdait à petite taille.","finition":"Guichets en bois mouluré, soubassement, calcaire, tapis tissé et roue en relief. La fenêtre réchauffe le bureau. Le banquier consulte son document et la roue réagit à la sollicitation du coffre."},
-      {"lieu":"Personnel","sources":["ui/staff-production-v1.webp","staff-motion/staff-desk-v1.webp","ui/help-team-v1.webp"],"constat":"Les trois postes et leurs papiers se confondaient sous une lumière uniforme.","finition":"Papiers à onglets, registres, plateaux chanfreinés et rayonnages. Le jour froid de la fenêtre isole le plan de travail. La personne au bureau incline la tête et la main."},
-      {"lieu":"Marché","sources":["market-counter-v2.webp","market-workshop-sylvain-v2.webp","market-brand-studio-sylvain-v3.webp"],"constat":"Les colis, les bottes suspendues et les bocaux avaient presque la même surface.","finition":"Feuilles en volume, bocaux brillants et étals en bois bordent la vue sur la place. La lampe au-dessus du comptoir éclaire la préparation du colis. Loïc se penche sur sa marchandise."},
-      {"lieu":"Maison des cartes","sources":["card-shop-sylvain-v1.webp"],"constat":"La fenêtre, les trois cadres, les cartes et le drapeau manquaient de relief.","finition":"Arcade de pierre, drapeau breton plissé, cartes en relief et album ouvert. Un jour frais éclaire le comptoir. Loïc bouge la tête et la main auprès des cartes."},
-      {"lieu":"Missions","sources":["ui/missions-v1.webp","ui/mission-levels-v1.webp","ui/mission-rewards-v2.webp"],"constat":"Les papiers et les panneaux à toit étaient difficiles à séparer à petite échelle.","finition":"Boiseries, ferrures et encadrements des deux tableaux séparent les annonces du coffre. Lumière chaude du kiosque et salut intermittent du guide."},
-      {"lieu":"Jury et duels","sources":["map/placard-activity-jury-v1.webp","ui/harvest-v1.webp"],"constat":"Les trois bocaux et le juge ressortaient peu devant la nappe et l’estrade.","finition":"Bocaux épaulés, cerclages, pupitre et notes du juge entre les drapés du kiosque. La lanterne chaude modèle la table. Le juge examine les échantillons."},
-      {"lieu":"Ferme","sources":["warehouse-v4/overhead-room-renovated-v1.webp"],"constat":"Les rampes émettaient peu de lumière visible et la tôle se lisait comme la résine du sol.","finition":"Lumière au pied des rampes et sur le mur, tôles de protection, joints et bornes annelées. Les extracteurs des baies actives tournent par cycles. Les gestes de travail et la position des postes suivent le plan du joueur."},
-      {"lieu":"QuizzShow","sources":["school/interior-v4.webp","school/isometric/hall.webp"],"constat":"Plateau et bibliothèque partageaient un seul fini mat. Le globe du hall restait immobile.","finition":"Rideaux de velours, pupitres laqués, fenêtre de pierre en arcade, planche botanique du livre ouvert et globe émaillé. Les projecteurs éclairent les pupitres, la lampe éclaire le folio. Le globe pivote et les voyants restent liés aux réponses réelles."}
+      {
+        "lieu": "Banque",
+        "sources": [
+          "bureau-bank-sylvain-v2.webp",
+          "bureau-accounting-sylvain-v2.webp"
+        ],
+        "constat": "Le damier dominait le banquier et le flanc du coffre se perdait à petite taille.",
+        "finition": "Guichets en bois mouluré, soubassement, calcaire, tapis tissé et roue en relief. La fenêtre réchauffe le bureau. Le banquier consulte son document et la roue réagit à la sollicitation du coffre."
+      },
+      {
+        "lieu": "Personnel",
+        "sources": [
+          "ui/staff-production-v1.webp",
+          "staff-motion/staff-desk-v1.webp",
+          "ui/help-team-v1.webp"
+        ],
+        "constat": "Les trois postes et leurs papiers se confondaient sous une lumière uniforme.",
+        "finition": "Papiers à onglets, registres, plateaux chanfreinés et rayonnages. Le jour froid de la fenêtre isole le plan de travail. La personne au bureau incline la tête et la main."
+      },
+      {
+        "lieu": "Marché",
+        "sources": [
+          "market-counter-v2.webp",
+          "market-workshop-sylvain-v2.webp",
+          "market-brand-studio-sylvain-v3.webp"
+        ],
+        "constat": "Les colis, les bottes suspendues et les bocaux avaient presque la même surface.",
+        "finition": "Feuilles en volume, bocaux brillants et étals en bois bordent la vue sur la place. La lampe au-dessus du comptoir éclaire la préparation du colis. Loïc se penche sur sa marchandise."
+      },
+      {
+        "lieu": "Maison des cartes",
+        "sources": [
+          "card-shop-sylvain-v1.webp"
+        ],
+        "constat": "La fenêtre, les trois cadres, les cartes et le drapeau manquaient de relief.",
+        "finition": "Arcade de pierre, drapeau breton plissé, cartes en relief et album ouvert. Un jour frais éclaire le comptoir. Loïc bouge la tête et la main auprès des cartes."
+      },
+      {
+        "lieu": "Missions",
+        "sources": [
+          "ui/missions-v1.webp",
+          "ui/mission-levels-v1.webp",
+          "ui/mission-rewards-v2.webp"
+        ],
+        "constat": "Les papiers et les panneaux à toit étaient difficiles à séparer à petite échelle.",
+        "finition": "Boiseries, ferrures et encadrements des deux tableaux séparent les annonces du coffre. Lumière chaude du kiosque et salut intermittent du guide."
+      },
+      {
+        "lieu": "Jury et duels",
+        "sources": [
+          "map/placard-activity-jury-v1.webp",
+          "ui/harvest-v1.webp"
+        ],
+        "constat": "Les trois bocaux et le juge ressortaient peu devant la nappe et l’estrade.",
+        "finition": "Bocaux épaulés, cerclages, pupitre et notes du juge entre les drapés du kiosque. La lanterne chaude modèle la table. Le juge examine les échantillons."
+      },
+      {
+        "lieu": "Ferme",
+        "sources": [
+          "warehouse-v4/overhead-room-renovated-v1.webp"
+        ],
+        "constat": "Les rampes émettaient peu de lumière visible et la tôle se lisait comme la résine du sol.",
+        "finition": "Lumière au pied des rampes et sur le mur, tôles de protection, joints et bornes annelées. Les extracteurs des baies actives tournent par cycles. Les gestes de travail et la position des postes suivent le plan du joueur."
+      },
+      {
+        "lieu": "QuizzShow",
+        "sources": [
+          "school/interior-v4.webp",
+          "school/isometric/hall.webp"
+        ],
+        "constat": "Plateau et bibliothèque partageaient un seul fini mat. Le globe du hall restait immobile.",
+        "finition": "Rideaux de velours, pupitres laqués, fenêtre de pierre en arcade, planche botanique du livre ouvert et globe émaillé. Les projecteurs éclairent les pupitres, la lampe éclaire le folio. Le globe pivote et les voyants restent liés aux réponses réelles."
+      }
     ],
     "activites": {
-      "bank":["accounts → trésorerie/comptabilité","bank → trésorerie/banque"],
-      "office":["team → personnel/aperçu","team-register → personnel/équipe","recruitment → personnel/candidats"],
-      "market":["sales → commerce/ventes","stock → commerce/tableau de bord","business → commerce/gestion","communication → réseaux sociaux"],
-      "missions":["missions → missions","community → missions/communauté"],
-      "arena":["jury → jury et duels","arena-storage → récoltes/stockage"],
-      "shop":["packs → packs","collection → album","buddies → Buddies"]
+      "bank": [
+        "accounts → trésorerie/comptabilité",
+        "bank → trésorerie/banque"
+      ],
+      "office": [
+        "team → personnel/aperçu",
+        "team-register → personnel/équipe",
+        "recruitment → personnel/candidats"
+      ],
+      "market": [
+        "sales → commerce/ventes",
+        "stock → commerce/tableau de bord",
+        "business → commerce/gestion",
+        "communication → réseaux sociaux"
+      ],
+      "missions": [
+        "missions → missions",
+        "community → missions/communauté"
+      ],
+      "arena": [
+        "jury → jury et duels",
+        "arena-storage → récoltes/stockage"
+      ],
+      "shop": [
+        "packs → packs",
+        "collection → album",
+        "buddies → Buddies"
+      ]
     },
-    "verificationNavigation":"24 scénarios Chromium, dont les huit entrées portant exactement « Entrer ». Seize destinations exactes vérifiées par clic sur la géométrie, par toucher en 320 × 568 et en 844 × 390, et par commandes clavier avec focus visible sur la vue 3D et sur les affiches de secours. Sur l’album, une double activation tactile a été corrigée en déclenchant la navigation au clic natif après validation du geste.",
-    "mouvement":"Pauses entre les gestes, préférence de mouvement réduit, affichage à la demande et arrêt au démontage. Une botte d’herbes se balance devant l’ouverture du marché et le drapeau de la boutique oscille sur sa tringle. Les objets répondent au focus ou au survol. Les silhouettes, gestes et fenêtres restent à l’échelle des meubles.",
-    "visualisation":["docs/bete-de-concours/assets/interieurs-du-quartier/planche-huit.webp","docs/bete-de-concours/assets/interieurs-du-quartier/avant-apres.webp","docs/bete-de-concours/assets/interieurs-du-quartier/details.webp","docs/bete-de-concours/assets/interieurs-du-quartier/animation-banque.webp","docs/bete-de-concours/assets/interieurs-du-quartier/mobile-paysage.webp","output/placard-navigation/building-rooms/bank-mobile-page.png","output/placard-navigation/building-rooms/bank-landscape-page.png"],
-    "protocole":"Chrome sur Intel Iris Xe, WebGL 2 natif. Caméra, surface et densité identiques dans chaque paire. 960 × 690 à DPR 1, 320 × 240 à DPR 2 demandé et 700 × 300 à DPR 1,25. Chaque moteur conserve son plafond de DPR. Quatre images de chauffe puis 21 rendus synchronisés par lecture d’un pixel. Le CSV distingue les appels de rendu à ombres déjà calculées, le temps médian, le P95, le maximum, l’initialisation locale de chaque scène après import et les ressources. Les octets de géométrie portent sur les attributs et index des maillages. Les échantillons de la ferme proviennent du même scénario de quatre postes avec personnage, ceux de QuizzShow du hall vide de candidats.",
-    "rapports":["docs/bete-de-concours/assets/interieurs-du-quartier/mesures.csv","output/interieurs-finition/before/metrics.json","output/interieurs-finition/after/metrics.json","output/interieurs-finition/before/metrics-mobile.json","output/interieurs-finition/after/metrics-mobile.json","output/placard-navigation/building-rooms-report.json","output/placard-navigation/building-entrances-report.json"],
-    "resultatsMesures":"Médiane des P95 des huit salles (avant → après), en millisecondes : 10,6 → 9,0 à 960 px, 8,3 → 8,0 à 320 px, 7,6 → 7,4 à 700 px. Sur les six salles du Quartier, somme des appels pour un rendu de chacune : 484 → 276, matériaux distincts : 465 → 223. Le total des attributs géométriques passe de 32,1 à 33,5 Mo, les textures déclarées de 87 à 132. La ferme compte 70 → 71 appels, le hall de QuizzShow 8 → 10. À 960 px, le plus grand échantillon après modification est de 12,7 ms. L’initialisation après import des huit scènes finales varie de 201 à 793 ms dans ce banc local. Les compteurs Three de géométries et de textures reviennent à zéro après chaque sortie.",
-    "testsProjet":"68 tests Vitest réussis, vérifications ESLint ciblées et compilation Next.js de production réussies. Le test de déplacement vérifie aussi que le personnage atteint son poste à cinq images par seconde.",
-    "ecole":"Deux parcours complets, à 320 et 1440 px : clic sur le folio visible, encyclopédie, article, classement, retour au clavier et quatre pupitres au tournoi. Zéro erreur navigateur. Rapport dans output/placard-navigation/school-visual-report.json.",
-    "fermeEnJeu":"Sept contrôles sur GPU natif, avec stock, séchage, baies plantées, rotation, collisions, réduction des mouvements et absence de mutation des données. Le retour du stock vers une culture active transmet le geste d’inspection lors du remontage de la scène. Avec sept zones et changements rapides de cible à 320 px émulés, 21,8 images/s, puis 42,0 images/s dans la scène chaude. Un intervalle atteint 683 ms dans le premier scénario. Ces mesures du parcours complet et celles du rendu isolé ont des périmètres différents. Rapport dans output/culture-room/warehouse-native-gpu/report.json.",
-    "renduLogiciel":"Le même parcours de 4,76 m vers culture-2, geste d’inspection compris, dure 5,5 s sur Iris Xe et 83,2 s sur SwiftShader forcé. La recette complète passe sur les deux moteurs. Le rendu logiciel reste lent dans l’entrepôt de sept zones. Rapport dans output/culture-room/warehouse/report.json.",
-    "nextBoundedTask":"Vérifier les seize cibles au doigt et mesurer la cadence après plusieurs minutes sur un smartphone physique.",
-    "deployed":false
+    "verificationNavigation": "24 scénarios Chromium, dont les huit entrées portant exactement « Entrer ». Seize destinations exactes vérifiées par clic sur la géométrie, par toucher en 320 × 568 et en 844 × 390, et par commandes clavier avec focus visible sur la vue 3D et sur les affiches de secours. Sur l’album, une double activation tactile a été corrigée en déclenchant la navigation au clic natif après validation du geste.",
+    "mouvement": "Pauses entre les gestes, préférence de mouvement réduit, affichage à la demande et arrêt au démontage. Une botte d’herbes se balance devant l’ouverture du marché et le drapeau de la boutique oscille sur sa tringle. Les objets répondent au focus ou au survol. Les silhouettes, gestes et fenêtres restent à l’échelle des meubles.",
+    "visualisation": [
+      "docs/bete-de-concours/assets/interieurs-du-quartier/planche-huit.webp",
+      "docs/bete-de-concours/assets/interieurs-du-quartier/avant-apres.webp",
+      "docs/bete-de-concours/assets/interieurs-du-quartier/details.webp",
+      "docs/bete-de-concours/assets/interieurs-du-quartier/animation-banque.webp",
+      "docs/bete-de-concours/assets/interieurs-du-quartier/mobile-paysage.webp",
+      "output/placard-navigation/building-rooms/bank-mobile-page.png",
+      "output/placard-navigation/building-rooms/bank-landscape-page.png"
+    ],
+    "protocole": "Chrome sur Intel Iris Xe, WebGL 2 natif. Caméra, surface et densité identiques dans chaque paire. 960 × 690 à DPR 1, 320 × 240 à DPR 2 demandé et 700 × 300 à DPR 1,25. Chaque moteur conserve son plafond de DPR. Quatre images de chauffe puis 21 rendus synchronisés par lecture d’un pixel. Le CSV distingue les appels de rendu à ombres déjà calculées, le temps médian, le P95, le maximum, l’initialisation locale de chaque scène après import et les ressources. Les octets de géométrie portent sur les attributs et index des maillages. Les échantillons de la ferme proviennent du même scénario de quatre postes avec personnage, ceux de QuizzShow du hall vide de candidats.",
+    "rapports": [
+      "docs/bete-de-concours/assets/interieurs-du-quartier/mesures.csv",
+      "output/interieurs-finition/before/metrics.json",
+      "output/interieurs-finition/after/metrics.json",
+      "output/interieurs-finition/before/metrics-mobile.json",
+      "output/interieurs-finition/after/metrics-mobile.json",
+      "output/placard-navigation/building-rooms-report.json",
+      "output/placard-navigation/building-entrances-report.json"
+    ],
+    "resultatsMesures": "Médiane des P95 des huit salles (avant → après), en millisecondes : 10,6 → 9,0 à 960 px, 8,3 → 8,0 à 320 px, 7,6 → 7,4 à 700 px. Sur les six salles du Quartier, somme des appels pour un rendu de chacune : 484 → 276, matériaux distincts : 465 → 223. Le total des attributs géométriques passe de 32,1 à 33,5 Mo, les textures déclarées de 87 à 132. La ferme compte 70 → 71 appels, le hall de QuizzShow 8 → 10. À 960 px, le plus grand échantillon après modification est de 12,7 ms. L’initialisation après import des huit scènes finales varie de 201 à 793 ms dans ce banc local. Les compteurs Three de géométries et de textures reviennent à zéro après chaque sortie.",
+    "testsProjet": "68 tests Vitest réussis, vérifications ESLint ciblées et compilation Next.js de production réussies. Le test de déplacement vérifie aussi que le personnage atteint son poste à cinq images par seconde.",
+    "ecole": "Deux parcours complets, à 320 et 1440 px : clic sur le folio visible, encyclopédie, article, classement, retour au clavier et quatre pupitres au tournoi. Zéro erreur navigateur. Rapport dans output/placard-navigation/school-visual-report.json.",
+    "fermeEnJeu": "Sept contrôles sur GPU natif, avec stock, séchage, baies plantées, rotation, collisions, réduction des mouvements et absence de mutation des données. Le retour du stock vers une culture active transmet le geste d’inspection lors du remontage de la scène. Avec sept zones et changements rapides de cible à 320 px émulés, 21,8 images/s, puis 42,0 images/s dans la scène chaude. Un intervalle atteint 683 ms dans le premier scénario. Ces mesures du parcours complet et celles du rendu isolé ont des périmètres différents. Rapport dans output/culture-room/warehouse-native-gpu/report.json.",
+    "renduLogiciel": "Le même parcours de 4,76 m vers culture-2, geste d’inspection compris, dure 5,5 s sur Iris Xe et 83,2 s sur SwiftShader forcé. La recette complète passe sur les deux moteurs. Le rendu logiciel reste lent dans l’entrepôt de sept zones. Rapport dans output/culture-room/warehouse/report.json.",
+    "nextBoundedTask": "Vérifier les seize cibles au doigt et mesurer la cadence après plusieurs minutes sur un smartphone physique.",
+    "deployed": false
   },
   "interieursIllustresDuQuartier20261119": {
     "date": "2026-11-19",
     "parcours": "Les Finances, le Personnel, le Commerce, les Missions, Jury & duels et la Maison des cartes proposent une salle isométrique depuis le bâtiment et ses activités. Seize meubles ouvrent les écrans du jeu. Les deux autres bâtiments disposent déjà de la culture isométrique et du plateau de QuizzShow.",
     "decors": "Coffre à roue de laiton, banque et comptabilité occupées, bureau du personnel et dossiers, étal aux herbes suspendues et presse, boutique de Loïc avec fenêtre sur la côte, kiosque du jury aux trois bocaux, panneaux de missions à toit et coffre de récompenses. Les six affiches de secours sont tirées du rendu 3D.",
-    "references": ["bureau-bank-sylvain-v2.webp", "bureau-accounting-sylvain-v2.webp", "staff-motion/staff-desk-v1.webp", "ui/help-team-v1.webp", "ui/staff-production-v1.webp", "market-counter-v2.webp", "market-workshop-sylvain-v2.webp", "market-brand-studio-sylvain-v3.webp", "commerce-office-sylvain-v3.webp", "card-shop-sylvain-v1.webp", "map/placard-activity-jury-v1.webp", "ui/harvest-v1.webp", "ui/achievements-v1.webp", "ui/missions-v1.webp", "ui/mission-levels-v1.webp", "ui/mission-rewards-v2.webp"],
+    "references": [
+      "bureau-bank-sylvain-v2.webp",
+      "bureau-accounting-sylvain-v2.webp",
+      "staff-motion/staff-desk-v1.webp",
+      "ui/help-team-v1.webp",
+      "ui/staff-production-v1.webp",
+      "market-counter-v2.webp",
+      "market-workshop-sylvain-v2.webp",
+      "market-brand-studio-sylvain-v3.webp",
+      "commerce-office-sylvain-v3.webp",
+      "card-shop-sylvain-v1.webp",
+      "map/placard-activity-jury-v1.webp",
+      "ui/harvest-v1.webp",
+      "ui/achievements-v1.webp",
+      "ui/missions-v1.webp",
+      "ui/mission-levels-v1.webp",
+      "ui/mission-rewards-v2.webp"
+    ],
     "estampes": "Sources sous public/placard. L’atlas building-rooms/wall-prints.webp comporte six cases de 256 px sur trois colonnes, marge de 3 px. Rangée haute : tableau du banquier, frise staff-production, place du marché. Rangée basse : mission-levels, achievements, cartes encadrées de la boutique. Pour les trois recadrages, rectangles x/y/l/h ramenés à une largeur source de 624 px : banque 264/22/65/53, marché 402/40/164/112, cartes 138/38/90/55.",
     "verification": "39 tests ciblés de destinations, géométrie et déplacement. Chrome local avec données de jeu simulées à 1440 × 1000 et en tactile émulé à 320 × 568. Liens accessibles, clic sur le coffre et le tableau du marché, toucher, historique, affiches sans WebGL et restauration du contexte.",
-    "evidence": ["output/placard-navigation/building-rooms-report.json", "output/placard-navigation/building-rooms/apercu-six-interieurs.webp", "output/placard-navigation/building-rooms/bank-mobile-page.png"],
+    "evidence": [
+      "output/placard-navigation/building-rooms-report.json",
+      "output/placard-navigation/building-rooms/apercu-six-interieurs.webp",
+      "output/placard-navigation/building-rooms/bank-mobile-page.png"
+    ],
     "deployed": false,
     "nextBoundedTask": "Essayer les seize meubles au toucher sur un téléphone physique."
   },
@@ -627,7 +978,19 @@
     "fluidite": "Chrome 157 et Intel Iris Xe. Trois fenêtres de 5 s en carte avec le joueur et les trois PNJ, puis 5 s en observation. Bureau 1440 × 1000 : 58,4–60,0 i/s avant, 56,1–59,9 après ; gros plan 60,1 puis 60,0 i/s. Paysage tactile 844 × 390 émulé à DPR 2 (tampon 1055 × 487) : 30,1 i/s avant et après dans les trois séries ; gros plan 30,2 i/s. P95 mobile final de 34,1 à 39,8 ms sur la carte. Un premier essai mobile avait atteint 83,6 ms ; après mise en cache des appuis immobiles et ajustement de la cadence des poses lointaines, le maximum final était de 42,1 ms. Aucun appareil physique relié.",
     "parcours": "Comparaison des modèles de départ et des modèles livrés, à pose, caméra et lumière identiques. Essai des prises du sonneur et du pêcheur, de la marche et du salut de Loïc. Dialogues et tutoriel exercés au pointeur et au toucher émulé en 844 × 390, 568 × 320 et 320 × 568.",
     "verification": "118 tests ciblés, ESLint, TypeScript et compilation Next.js de production réussis. 27 poses de référence et deux démontages sans géométrie ni texture retenue. Lors du contrôle final sur écran tactile émulé de 320 × 568, les trois habitants mesurent de 159 à 175 pixels CSS dans Observer et aucun des six points testés par personnage n’est masqué par un bâtiment. Les yeux de Loïc restent cadrés au zoom manuel × 2,5. L’atelier a enregistré puis rechargé la personnalisation avec les API locales simulées. Le portrait de secours a été vérifié avec WebGL désactivé.",
-    "evidence": ["output/portraits-quartier/portraits-habitants.webp", "output/portraits-quartier/portraits-joueur.webp", "output/portraits-quartier/joueur-avant-apres.png", "output/portraits-quartier/quartier-avant-apres.png", "output/portraits-quartier/marche-virage-salut.gif", "output/portraits-quartier/dialogues/report.json", "output/portraits-quartier/atelier/report.json", "output/portraits-quartier/observer-mobile/report.json", "output/portraits-quartier/after/report.json", "output/portraits-quartier/timing/before/report.json", "output/portraits-quartier/timing/after/report.json"],
+    "evidence": [
+      "output/portraits-quartier/portraits-habitants.webp",
+      "output/portraits-quartier/portraits-joueur.webp",
+      "output/portraits-quartier/joueur-avant-apres.png",
+      "output/portraits-quartier/quartier-avant-apres.png",
+      "output/portraits-quartier/marche-virage-salut.gif",
+      "output/portraits-quartier/dialogues/report.json",
+      "output/portraits-quartier/atelier/report.json",
+      "output/portraits-quartier/observer-mobile/report.json",
+      "output/portraits-quartier/after/report.json",
+      "output/portraits-quartier/timing/before/report.json",
+      "output/portraits-quartier/timing/after/report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Confirmer les vues rapprochées et le confort des dialogues sur téléphone physique."
   },
@@ -644,7 +1007,20 @@
     "mesures": "Chrome 157 sur Intel Iris Xe Direct3D 11. Trois fenêtres de 4,5 s en vue générale. Bureau 1440 × 900 à DPR 1 : 55,0–60,0 puis 59,9–60,2 i/s. Paysage tactile émulé 844 × 390 : 29,9–30,1 i/s avant et après. Le tampon mobile passe de 1266 × 585 à 1055 × 487 ; chaque commande HTML garde sa résolution native. Le rendu passe de 343–345 à 239–244 appels par image et d’environ 565 000 à 519 000 triangles. Aucun intervalle supérieur à 50 ms sur ces fenêtres. Première scène disponible après 3,6 s sur ordinateur et 2,2 s en paysage, contre 6,4 s et 3,8 s sur le serveur local de recette.",
     "rotations": "Sur le premier parcours de rotations et recentrage, maximum de 118,2 ms sur ordinateur et de 35,2 ms en paysage tactile émulé. Trois nouvelles séries identiques donnent 58,4–60,1 i/s sur ordinateur avec un pic à 53,2 ms pendant une rotation, et 42,7–43,3 i/s pendant le parcours tactile avec deux images à 50,1 et 50,3 ms, caméra immobile. Le pic à 118 ms ne s’est pas reproduit. Avant modification, les maxima des trois parcours répétés étaient de 35,8 ms sur ordinateur et 51 ms en paysage.",
     "equipe": "Coordination et intégration par Codex (GPT-6), avec trois agents GPT-6.2-Sol pour les décors, le littoral et les animations. Revue croisée de la ferme, du troupeau, de la mer et du QuizzShow.",
-    "evidence": ["output/village-faune/comparatif-quartier.webp", "output/village-faune/comparatif-parcours.webp", "output/village-faune/comparatif-interieurs.webp", "output/village-faune/apres/troupeau.webm", "output/village-faune/apres/vol-littoral.webm", "output/village-faune/avant/mesures.json", "output/village-faune/apres/mesures.json", "output/village-faune/avant/parcours.json", "output/village-faune/apres/parcours.json", "output/village-faune/avant/parcours-reprises.json", "output/village-faune/apres/parcours-reprises.json", "output/placard-navigation/coast-after.json"],
+    "evidence": [
+      "output/village-faune/comparatif-quartier.webp",
+      "output/village-faune/comparatif-parcours.webp",
+      "output/village-faune/comparatif-interieurs.webp",
+      "output/village-faune/apres/troupeau.webm",
+      "output/village-faune/apres/vol-littoral.webm",
+      "output/village-faune/avant/mesures.json",
+      "output/village-faune/apres/mesures.json",
+      "output/village-faune/avant/parcours.json",
+      "output/village-faune/apres/parcours.json",
+      "output/village-faune/avant/parcours-reprises.json",
+      "output/village-faune/apres/parcours-reprises.json",
+      "output/placard-navigation/coast-after.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Rejouer le parcours sur un smartphone physique avec une partie enregistrée."
   },
@@ -652,7 +1028,10 @@
     "date": "2026-11-18",
     "parcours": "Le littoral rejoint les deux côtés du carré de mer. La lande occupe tout le coin arrière jusqu’à la pointe, y compris au dézoom maximal.",
     "verification": "14 tests sur la mer et la vie du village, dont les limites des sommets du terrain et de l’écume, la présence de terre émergée derrière le rivage et le passage du bateau. Vue du carré entier vérifiée dans Chromium à la molette puis par rotation.",
-    "evidence": ["output/placard-navigation/coin-littoral-vue-haute-apres.png", "output/placard-navigation/coast-corner-after.json"],
+    "evidence": [
+      "output/placard-navigation/coin-littoral-vue-haute-apres.png",
+      "output/placard-navigation/coast-corner-after.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier ce cadrage à la prochaine mise en ligne."
   },
@@ -660,7 +1039,12 @@
     "date": "2026-11-18",
     "parcours": "Le canvas du Quartier occupe tout l’écran. Le titre reste accessible aux lecteurs d’écran. Menu et Ma partie flottent sur le paysage. En paysage tactile, Mon équipe se place en bas à droite. Les caps de granite, les anses, la lande, les pins et les ajoncs utilisent la projection et l’éclairage du village. La mer anime l’écume sur ce deuxième rivage.",
     "verification": "Chromium local avec données de jeu simulées, en 1440 × 900, 390 × 844, 844 × 390 et 320 × 568 : bords du canvas, ratio de rendu, interactions à travers l’espace libre, ouverture des commandes et des panneaux, clavier, rotation, encoche simulée et plein écran. 13 tests de mer, de vie du village et de faune.",
-    "evidence": ["output/placard-navigation/comparatif-littoral-bureau.webp", "output/placard-navigation/comparatif-littoral-paysage.webp", "output/placard-navigation/comparatif-littoral-portrait.webp", "output/placard-navigation/coast-after.json"],
+    "evidence": [
+      "output/placard-navigation/comparatif-littoral-bureau.webp",
+      "output/placard-navigation/comparatif-littoral-paysage.webp",
+      "output/placard-navigation/comparatif-littoral-portrait.webp",
+      "output/placard-navigation/coast-after.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Contrôler la fluidité sur un téléphone physique lors de la prochaine recette matérielle."
   },
@@ -668,7 +1052,10 @@
     "date": "2026-11-18",
     "parcours": "Le Quartier s’ouvre en 3D pour tous les joueurs. Les anciens liens 2D retrouvent l’activité demandée en 3D. Le jeu ignore les anciennes préférences de vue. Sans WebGL, une liste donne accès aux bâtiments et au courrier. La relève conserve son objectif et la reprise du chapitre.",
     "verification": "96 tests ciblés réussis. Chromium à 320 et 1440 px avec données locales simulées : 15 scénarios de navigation et 18 contrôles du village, dont favoris 2D, préférence mémorisée, démarrage sans WebGL et perte de contexte. Reprise de La relève vérifiée au clavier au chapitre 5.",
-    "evidence": ["output/placard-navigation/world-3d-report.json", "output/village-3d/report.json"],
+    "evidence": [
+      "output/placard-navigation/world-3d-report.json",
+      "output/village-3d/report.json"
+    ],
     "deployed": false,
     "nextBoundedTask": "Vérifier l’entrée en 3D depuis un ancien favori à la prochaine mise en ligne."
   },
@@ -677,7 +1064,12 @@
     "parcours": "Salle Three.js avec quatre pupitres numérotés et leurs buzzers, tableau du classement et grande bibliothèque. Les meubles ouvrent leur destination, également accessible au clavier. Le catalogue garde recherche, index et neuf rayons. Les articles reprennent la vignette de la bibliothèque et le lien de retour.",
     "tournoi": "Une scène orthographique du salon à la finale. Les places, avatars, réponses et scores proviennent du salon serveur. Chaque réponse enregistrée allume le témoin du pupitre. Affiches isométriques et silhouettes par place en secours WebGL. Les commandes, noms, points et temps restent en HTML.",
     "verification": "Tournoi local avec le SQL en mémoire, douze réponses au clavier, trois éliminations et finale. Clics sur les meubles, accès aux articles, au classement et au tournoi dans Chromium à 320 et 1440 px. Repli sans WebGL, puis perte et restauration du contexte depuis le Quartier 3D. Compilation Next.js, ESLint ciblé et 35 tests de navigation, contrat et backend du tournoi réussis.",
-    "evidence": ["output/quizzshow-3d-tournament/report.json", "output/quizzshow-isometric/navigation.json", "output/quizzshow-isometric/world.json", "output/quizzshow-isometric/home-1440.png"],
+    "evidence": [
+      "output/quizzshow-3d-tournament/report.json",
+      "output/quizzshow-isometric/navigation.json",
+      "output/quizzshow-isometric/world.json",
+      "output/quizzshow-isometric/home-1440.png"
+    ],
     "nextBoundedTask": "Vérifier la lisibilité du plateau avec quatre participants et le toucher des réponses sur un téléphone physique."
   },
   "finitionPersonnages3d20261118": {
@@ -691,7 +1083,15 @@
       "Au démarrage, la racine avançait pendant que le pied porteur glissait. Le contrôleur utilise la distance parcourue, accélère et freine, ancre la semelle dans le repère du sol, échantillonne chaque pied et coordonne le regard avec le buste. Sur le trajet simulé de 2,80 m, la dérive de départ passe de 25 cm à moins de 10⁻⁸ m en appui."
     ],
     "verification": "78 tests ciblés sur 12 fichiers. Recette sur le vrai créateur, sauvegarde avec refus simulé puis reprise, rechargement et passage par la culture, la boutique et le Quartier. Cinq scénarios PNJ sous Chromium, dont neuf segments de chanson, six phases de pêche, interruption de gorgée, reprise et ouverture du tutoriel après rechargement.",
-    "captures": ["output/finition-personnages/quartier-avant-apres.png", "output/finition-personnages/joueur-avant-apres.png", "output/finition-personnages/joueur-details-avant-apres.png", "output/finition-personnages/comparaison-sonneur.png", "output/finition-personnages/comparaison-pecheur.png", "output/finition-personnages/comparaison-loic.png", "output/finition-personnages/marche-virage-salut.gif"],
+    "captures": [
+      "output/finition-personnages/quartier-avant-apres.png",
+      "output/finition-personnages/joueur-avant-apres.png",
+      "output/finition-personnages/joueur-details-avant-apres.png",
+      "output/finition-personnages/comparaison-sonneur.png",
+      "output/finition-personnages/comparaison-pecheur.png",
+      "output/finition-personnages/comparaison-loic.png",
+      "output/finition-personnages/marche-virage-salut.gif"
+    ],
     "protocole": "Instantané des sources de départ, 27 poses à temps fixé, réglages de caméra et lumière identiques. Quatre comparaisons recadrées sur le terrain, prélevées à la résolution du jeu. Séquence filmée de Loïc de 12 secondes à dix images par seconde. Les captures du créateur et des interactions utilisent des réponses API simulées.",
     "mesuresQuartier": {
       "protocole": "Chromium 157, Intel Iris Xe, trois fenêtres de cinq secondes par format et version, même scène. Les valeurs résument les médianes des trois fenêtres. L’intervalle P95 représente les images les plus lentes.",
@@ -699,7 +1099,14 @@
       "paysageEmule844x390": "Avant puis après : 30,1 et 30,0 i/s, intervalle P95 de 34,1 et 34,4 ms, soumission CPU médiane de 3,1 et 4,6 ms. Tas JS observé de 268,7 et 301,4 Mio, sans collecte forcée.",
       "animation": "Lot de trois PNJ et trois animaux témoins, hors rendu : 0,042 à 0,575 ms CPU médians par image ; P95 final de 0,627 ms. Joueur seul en pose de marche : 0,64 ms. Les compteurs géométries et textures retrouvent leur niveau initial après chaque démontage sur deux cycles.",
       "atelier": "Marche à 60 i/s en moyenne sur ordinateur et en portrait tactile émulé. 18 changements de tenue, 12 de coiffure et 6 de couleur, puis sauvegarde, rechargement et contrôle du rendu logiciel.",
-      "rapports": ["output/finition-personnages/timing/before/report.json", "output/finition-personnages/timing/after/report.json", "output/finition-personnages/after/report.json", "output/finition-personnages/joueur-mesures.json", "output/chanvrier-studio/report.json", "output/village-npcs/report.json"]
+      "rapports": [
+        "output/finition-personnages/timing/before/report.json",
+        "output/finition-personnages/timing/after/report.json",
+        "output/finition-personnages/after/report.json",
+        "output/finition-personnages/joueur-mesures.json",
+        "output/chanvrier-studio/report.json",
+        "output/village-npcs/report.json"
+      ]
     },
     "limites": "Paysage 844 × 390 émulé sous Chromium sur Intel Iris Xe. Le test d’appui reproduit le terrain porteur hors galets décoratifs. La mémoire exposée par le navigateur est le tas JavaScript. Le chronométrage des commandes GPU et la mémoire vidéo ne sont pas disponibles dans ces relevés.",
     "integration": "Compilation de production Next.js et TypeScript réussis, 151 pages générées. Avertissements d’accès réseau aux articles, au CMS et à la boutique pendant le pré-rendu local. ESLint ciblé et validation PostgreSQL locale de la personnalisation réussis.",
@@ -712,15 +1119,32 @@
     "directionArtistique": "Sourire et paupières affinés, nez, joues et orbites modelés, clignement et transfert d’appui. Les cheveux suivent le crâne et les oreilles. Les coupes longues ont un revers, les tresses trois brins et les boucles un relief sculpté. Chaque coiffe a sa ligne de pose. Le studio ouvre de trois quarts. La vue Quartier garde sa lumière de jeu.",
     "catalogue": "Deux silhouettes et trois gabarits. Huit visages, quatorze choix de cheveux dont tête nue, quatre formes d’yeux, trois sourcils, trois nez, trois bouches et quatre choix de pilosité. Douze hauts, huit bas, six paires de chaussures, cinq vestes, huit couvre-chefs et huit accessoires. Six carnations, huit teintes de cheveux, six teintes d’iris, seize couleurs de tissu et neuf zones de couleur libre.",
     "ensembles": {
-      "maritimes": ["Quart au port", "Retour de pêche", "Grain au large"],
-      "traditionnels": ["Dimanche glazik", "Fête en pays bigouden", "Matin au marché"],
-      "references": ["https://www.musee-marine.fr/ressources/ressources-en-ligne/mer-en-famille/un-vrai-look-de-marin.html", "https://musee-breton.finistere.fr/fr/notice/1991-19-1-42-breton-en-costume-traditionnel-musee-departemental-breton-c86062f3-a086-4de2-ac9d-85bb0ae60668", "https://musee-breton.finistere.fr/r/9b3d0240-62ed-4a09-9820-92a2eeb68885"]
+      "maritimes": [
+        "Quart au port",
+        "Retour de pêche",
+        "Grain au large"
+      ],
+      "traditionnels": [
+        "Dimanche glazik",
+        "Fête en pays bigouden",
+        "Matin au marché"
+      ],
+      "references": [
+        "https://www.musee-marine.fr/ressources/ressources-en-ligne/mer-en-famille/un-vrai-look-de-marin.html",
+        "https://musee-breton.finistere.fr/fr/notice/1991-19-1-42-breton-en-costume-traditionnel-musee-departemental-breton-c86062f3-a086-4de2-ac9d-85bb0ae60668",
+        "https://musee-breton.finistere.fr/r/9b3d0240-62ed-4a09-9820-92a2eeb68885"
+      ]
     },
     "sauvegarde": "Migration 20261118000500_chanvrier_appearance_v2.sql. Les choix connus et les identifiants sont repris, les emplacements manquants reçoivent une valeur déterministe. Les anciens clients fusionnent uniquement leurs choix connus avec la ligne verrouillée. Migration, rechargement, refus de sauvegarde, reprise, spécialité et bonus unique testés localement.",
     "verification": "Comparaison avant/après, face, profil et dos, vêtements en mouvement, intégration dans le Quartier, la boutique en qualité réduite et la culture. Sur cinq configurations et les huit couvre-chefs, 10 350 rayons au-dessus des bords n’ont rencontré ni peau ni cheveux devant la coiffe. Parcours Chromium avec API simulée en 1360 × 900, 390 × 844 tactile, 844 × 390 et 320 × 640. Les options restent locales pendant dix-huit changements de tenue, douze de coiffure et six de couleur. Portrait logiciel vérifié en l’absence de WebGL.",
     "mesures": "Chromium sur Intel Iris Xe, marche dans l’atelier sur deux fenêtres de 2,4 s. Ordinateur et téléphone émulé à 60 images/s en moyenne, 95e percentile de 17,5 ms dans les deux vues. Le tas JavaScript de la page passe de 27,0 à 27,9 Mio entre les relevés encadrant dix-huit changements de tenue. La mémoire GPU et les téléphones physiques restent à mesurer.",
     "controles": "Compilation de production Next.js et TypeScript réussis, 50 tests ciblés sur 7 fichiers, ESLint ciblé, migration testée avec PGlite et contrôle des permissions sur 404 migrations.",
-    "evidence": ["output/chanvrier-model-check/avant-apres.png", "output/chanvrier-model-check/portraits-atelier.png", "output/chanvrier-wardrobe/coiffes/report.json", "output/chanvrier-studio/report.json"],
+    "evidence": [
+      "output/chanvrier-model-check/avant-apres.png",
+      "output/chanvrier-model-check/portraits-atelier.png",
+      "output/chanvrier-wardrobe/coiffes/report.json",
+      "output/chanvrier-studio/report.json"
+    ],
     "equipe": "Astra pour la direction et l’intégration, trois agents gpt-6.2-sol au niveau high pour le personnage, le vestiaire et l’atelier. Revue visuelle croisée après intégration.",
     "nextBoundedTask": "Tester la rotation, le sélecteur de couleur et la fluidité sur un smartphone physique avant la mise en production de la migration."
   },
@@ -739,7 +1163,10 @@
     "interactionReview": "Clic tactile traité après le relâchement, sans activation dans le dialogue ouvert ; désélection sur case vide ; gestes attachés à leur zone d’origine ; rejet parent sans faux message de succès. Le dock Buddie consomme le clic suivant un dépôt sans minuterie. Dimensions et consignes sur papier lisible.",
     "validation": "185 tests ciblés, TypeScript global sur les sources finales et ESLint ciblé réussis. 27 scénarios entrepôt réussis : souris/tactile/clavier, trois types de zone, déplacement/taille, parois, devis et confirmation, sauvegarde/rechargement, conflit/réponse perdue, Buddies, suppression/revente et tutoriel. Captures finales 320/1440 px inspectées, dont repli illustré chargé sans WebGL à 320 px. Vérifications séparées réussies : statut réel du séchage, stock en grammes, retour Culture sans écriture, sélection et ciblage PBI hors éditeur avec une seule action acceptée sur la bonne case.",
     "browserReport": "output/warehouse-zone-actions/report.json",
-    "regressionReports": ["output/culture-room/warehouse-services/report.json", "output/culture-room/pbi-smoke/report.json"],
+    "regressionReports": [
+      "output/culture-room/warehouse-services/report.json",
+      "output/culture-room/pbi-smoke/report.json"
+    ],
     "documentation": "docs/bete-de-concours/salle-de-culture.md",
     "limits": "API simulées et tactile émulé ; aucune transaction distante ni migration. Le premier rapport warehouse reste en échec historique : géométrie/sélection aux trois largeurs franchies, statut service corrigé puis revérifié séparément. La marche chronométrée à 30 s a expiré sous Chromium logiciel lors d’une relance intermédiaire ; aucune performance sur téléphone physique n’est revendiquée. Comparatif de parité complet non relancé, modèles inchangés.",
     "deployed": false,

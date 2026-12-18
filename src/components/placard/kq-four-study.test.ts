@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {advance,baseLeaves,branches,createHistory,cutImpact,defoliate,exposure,flower,illuminate,initialStudy,maxCuts,orient,parts,recover,section,type Point,type Study} from "./kq-four-study";
+import {advance,baseLeaves,branches,createHistory,cutImpact,defoliate,exposure,flower,illuminate,initialStudy,maxCuts,orient,parts,recover,section,thin,thinImpact,sectionImpact,type Point,type Study} from "./kq-four-study";
 
 const four=()=>({...initialStudy(),stage:3});
 function grow(s:Study,count:number){
@@ -20,15 +20,20 @@ describe("illustration 2D isolée",()=>{
    const current=branch(next,b.key);
    expect(current.j).toEqual(b.j);
    expect(current.points).toEqual(b.points);
-   expect(branch(next,b.key+":0").j).toEqual(b.joins[current.cut!.level]);
+   const pair=b.nodes.filter(n=>n.level===current.cut!.level);
+   expect(pair[0].p).not.toEqual(pair[1].p);
+   for(const node of pair){
+    expect(branch(next,node.childKey).j).toEqual(node.p);
+    expect(node.p).not.toEqual(current.tip);
+   }
   }
   expect(branches({...reload({...next,stage:0}),stage:3})).toEqual(branches(next));
  });
- it("fige le nœud retaillé au quatrième relevé sans bloquer sa voisine",()=>{
-  const state=grow(section(four(),"1",1),4);
-  const old=branch(state,"1:0"),cut=section(state,"1:0",0),after=grow(cut,4);
+ it("fige le nœud retaillé dès sa disponibilité sans bloquer sa voisine",()=>{
+  const state=grow(section(four(),"1",0),5);
+  const old=branch(state,"1:0"),cut=section(state,"1:0",0),after=grow(cut,5);
   expect(branch(after,"1:0").points).toEqual(old.points);
-  expect(branch(after,"1:0:1").j).toEqual(old.joins[0]);
+  expect(branch(after,"1:0:1").j).toEqual(old.nodes[1].p);
   expect(branch(after,"1:1").scale).toBeGreaterThan(branch(state,"1:1").scale);
   expect(branch(after,"1:1").j).toEqual(branch(state,"1:1").j);
   expect(branches(reload(after))).toEqual(branches(after));
@@ -41,22 +46,22 @@ describe("illustration 2D isolée",()=>{
    expect(section(state,key,i%2)).toBe(state);
    state=grow(state,3);
    expect(section(state,key+":0",0)).toBe(state);
-   state=reload(advance(state));
+   state=reload(grow(state,7));
    for(const wing of [0,1]){
-    expect(branch(state,key+":"+wing).j).toEqual(before.joins[i%2]);
-    expect(branch(state,key+":"+wing).ready).toBe(true);
+    expect(branch(state,key+":"+(2*(i%2)+wing)).j).toEqual(before.nodes[2*(i%2)+wing].p);
+    expect(branch(state,key+":"+(2*(i%2)+wing)).ready).toBe(true);
    }
-   key+=":"+(i%2);
+   key+=":"+(3*(i%2));
   }
   expect(new Set(branches(state).map(b=>b.key)).size).toBe(52);
  });
  it("pivote la descendance solidaire autour de la même attache",()=>{
-  const state=grow(section(grow(section(four(),"0",1),7),"0:0",1),7);
+  const state=grow(section(grow(section(four(),"0",0),9),"0:0",0),9);
   const bent=reload({...state,angles:{"0:0":.55}});
   const a=branch(state,"0:0:1"),b=branch(bent,"0:0:1");
   expect(branch(bent,"0:1")).toEqual(branch(state,"0:1"));
   expect(branch(bent,"0:0").j).toEqual(branch(state,"0:0").j);
-  expect(b.j).toEqual(branch(bent,"0:0").joins[1]);
+  expect(b.j).toEqual(branch(bent,"0:0").nodes[1].p);
   expect(b.angle-a.angle).toBeCloseTo(.55);
   expect(b.j).not.toEqual(a.j);
  });
@@ -99,25 +104,25 @@ describe("feuilles et gestes de la maquette",()=>{
  it("distingue retrait, taille et repousse sur la même branche",()=>{
   const base=four(),thin=defoliate(base,"1@3");
   expect(thin.cuts).toEqual({});
-  expect(advance(thin)).toBe(thin);
+  expect(advance(thin).wound).toBeLessThan(thin.wound);
   expect(defoliate(thin,"1@3")).toBe(thin);
   expect(cutImpact(branch(thin,"1"),1)).toBe(1);
   expect(cutImpact(branch(thin,"1"),0)).toBe(3);
   const cut=section(thin,"1",1);
   expect(branch(cut,"1").severed).toEqual([2]);
   expect(defoliate(cut,"1@2")).toBe(cut);
-  const next=reload(grow(defoliate(cut,"1@0"),7));
+  const next=reload(grow(defoliate(cut,"1@0"),10));
   expect(branch(next,"1").leaves.map(l=>l.id)).toEqual(["1@1"]);
   expect(branch(next,"1").removed).toEqual([0,3]);
-  expect(branch(next,"1:0").leaves).toHaveLength(4);
-  expect(branch(next,"1:1").leaves).toHaveLength(4);
+  expect(branch(next,"1:2").leaves).toHaveLength(4);
+  expect(branch(next,"1:3").leaves).toHaveLength(4);
   expect(branch(next,"0")).toEqual(branch(base,"0"));
  });
  it("refuse les gestes précoces et suit une feuille après deux rotations",()=>{
   const young=grow(section(four(),"2",0),3);
   expect(defoliate(young,"2:1@2")).toBe(young);
   expect(orient(young,"2:1",.4)).toBe(young);
-  const ready=advance(young);
+  const ready=grow(young,3);
   expect(orient(ready,"2:1",NaN)).toBe(ready);
   const s=orient(defoliate(ready,"2:1@2"),"2:1",-.3);
   const turned=orient(s,"2",.5);
@@ -153,11 +158,12 @@ describe("feuilles et gestes de la maquette",()=>{
   expect(h.canUndo).toBe(false);
  });
  it("reprend la v1, signale les incohérences sans confondre les âges plafonnés",()=>{
-  const a=grow(section(four(),"0",1),4);
-  const b=grow(section(a,"0:0",1),7);
+  const a=grow(section(four(),"0",0),10);
+  const b=grow(section(a,"0:0",0),7);
   expect(reload(b)).toEqual(b);
-  const legacy=reload({stage:3,cuts:b.cuts,angles:{}});
-  expect(legacy.cuts).toEqual(b.cuts);
+  const legacyCuts={"0":{level:1,readings:7},"0:0":{level:1,readings:7,frozen:4}};
+  const legacy=reload({stage:3,cuts:legacyCuts,angles:{}});
+  expect(legacy.cuts).toEqual(legacyCuts);
   expect(branch(legacy,"0:0").progress).toBe(4);
   expect(branch(legacy,"0:0:1").progress).toBe(7);
   expect(legacy.blooms).toEqual({});
@@ -166,7 +172,7 @@ describe("feuilles et gestes de la maquette",()=>{
   const invalid=()=>{count++;};
   recover(null,invalid);
   for(const s of [
-   {...b,cuts:{...b.cuts,...a.cuts}},
+   {...b,cuts:{...b.cuts,"0":{...a.cuts["0"],readings:3}}},
    {...b,removed:["0:0@1","0:0@1"]},
    {...a,removed:["0:1:0@2"]},
    {...b,removed:["0@4"]},
@@ -201,28 +207,31 @@ describe("éclairage et floraison de la maquette",()=>{
   expect(dark.cuts["0"].readings).toBe(7);
   expect(exposure(dark).capture).toBe(0);
   expect(branches(reload(dark))).toHaveLength(4);
-  expect(tip(dark,"0:1").progress).toBe(0);
+  expect(dark.wake).toEqual({});
   expect(advance(dark)).toBe(dark);
   const lit=illuminate(reload(dark),"center");
   expect(branches(lit)).toEqual(branches(dark));
-  expect(branch(advance(lit),"0:1").progress).toBeGreaterThan(0);
+  expect(advance(lit).wake["0:3"]).toBeGreaterThan(0);
+  expect(branch(grow(lit,6),"0:3").progress).toBeGreaterThan(0);
  });
  it("éclaire un départ sous une feuille retirée sans rallonger le passé",()=>{
-  const shade=grow(section(four(),"0",1),2);
-  const lit=defoliate(shade,"0@3");
-  expect(tip(shade,"0:1").light).toBeLessThan(.5);
-  expect(tip(lit,"0:1").light).toBe(1);
-  expect(branch(shade,"0:1").tip).toEqual(branch(lit,"0:1").tip);
+  const shade=grow(section(four(),"2",0),6);
+  const lit=defoliate(shade,"1@3");
+  expect(tip(shade,"2:0").light).toBeLessThan(1);
+  expect(tip(lit,"2:0").light).toBe(1);
+  expect(branch(shade,"2:0").tip).toEqual(branch(lit,"2:0").tip);
   const next=advance(lit);
-  expect(branch(next,"0:1").scale).toBeGreaterThan(branch(advance(shade),"0:1").scale);
-  expect(branch(next,"0:1").progress).toBeGreaterThan(branch(next,"0:0").progress);
+  expect(branch(next,"2:0").scale).toBeGreaterThan(branch(advance(shade),"2:0").scale);
   expect(grow(reload(next),5)).toEqual(grow(next,5));
  });
  it("réserve les fleurs à la phase choisie et module leur progression selon le palissage",()=>{
   const s=orient(four(),"1",-1);
   expect(tip(s,"1").light).toBeLessThan(tip(s,"2").light);
   expect(grow(s,9).blooms).toEqual({});
-  const active=advance(flower(s,true));
+  const induced=advance(flower(s,true));
+  expect(induced.induction["1"]).toBeLessThan(induced.induction["2"]);
+  expect(induced.blooms).toEqual({});
+  const active=grow(induced,4);
   expect(active.blooms["1"]).toBeGreaterThan(0);
   expect(active.blooms["1"]).toBeLessThan(active.blooms["2"]);
   expect(grow(flower(active,false),4).blooms).toEqual(active.blooms);
@@ -234,25 +243,25 @@ describe("éclairage et floraison de la maquette",()=>{
   expect(reload(cut)).toEqual(cut);
  });
  it("déplace réellement l’ombre d’une feuille quand le faisceau change de direction",()=>{
-  const pose=grow(section(four(),"3",1),3);
+  const pose=grow(section(four(),"2",0),6);
   const left=illuminate(pose,"left"),right=illuminate(pose,"right");
-  const a=tip(left,"3:1"),b=tip(right,"3:1");
+  const a=tip(left,"2:0"),b=tip(right,"2:0");
   expect(a.p).toEqual(b.p);
   expect(exposure(left).leaves.map(l=>l.surface)).toEqual(exposure(right).leaves.map(l=>l.surface));
   // direct counts unobstructed rays, independently of the lamp's falloff.
   expect(a.field).toBeGreaterThan(0);
   expect(a.direct).toBeLessThan(.5);
   expect(b.direct).toBe(1);
-  const cleared=tip(defoliate(left,"3@2"),"3:1");
+  const cleared=tip(defoliate(left,"1@3"),"2:0");
   expect(cleared.field).toBe(a.field);
   expect(cleared.direct).toBeGreaterThan(a.direct);
-  expect(tip(defoliate(right,"3@2"),"3:1").direct).toBe(b.direct);
+  expect(tip(defoliate(right,"1@3"),"2:0").direct).toBe(b.direct);
  });
  it("inverse le côté privilégié et rétablit la lumière sans réécrire les fleurs",()=>{
   const h=createHistory(),s=flower(four(),true);
   const left=h.record(s,illuminate(s,"left")),right=h.record(left,illuminate(left,"right"));
-  expect(advance(left).blooms["0"]).toBeGreaterThan(advance(right).blooms["0"]);
-  expect(advance(right).blooms["3"]).toBeGreaterThan(advance(left).blooms["3"]);
+  expect(advance(left).induction["0"]).toBeGreaterThan(advance(right).induction["0"]);
+  expect(advance(right).induction["3"]).toBeGreaterThan(advance(left).induction["3"]);
   expect(h.undo(right)).toEqual(left);
   expect(h.redo(left)).toEqual(right);
   expect(reload(advance(right))).toEqual(advance(right));
@@ -262,7 +271,7 @@ describe("éclairage et floraison de la maquette",()=>{
   const thin=exposure(s).leaves.reduce((a,l)=>l.id==="base@2"?a:defoliate(a,l.id),s);
   const bare=defoliate(thin,"base@2");
   expect(exposure(thin).capture).toBeLessThan(exposure(s).capture);
-  expect(advance(thin).blooms["0"]).toBeLessThan(advance(s).blooms["0"]);
+  expect(advance(thin).induction["0"]).toBeLessThan(advance(s).induction["0"]);
   expect(exposure(bare).capture).toBe(0);
   expect(advance(bare)).toBe(bare);
   expect(branches(grow(section(bare,"1",0),10))).toHaveLength(4);
@@ -285,15 +294,173 @@ describe("éclairage et floraison de la maquette",()=>{
   expect(a.capture).toEqual(b.capture);
   expect(b.factor).toBeLessThan(a.factor);
   for(const s of [sparse,dense]){
-   const cost=Object.values(advance(s).blooms).reduce((sum,v)=>sum+4*v,0);
+   const cost=Object.values(advance(s).induction).reduce((sum,v)=>sum+v,0);
    expect(cost).toBeLessThanOrEqual(a.budget+1e-10);
   }
  });
  it("refuse lampes, âges et fleurs impossibles",()=>{
   const s=advance(section(four(),"0",0));
   for(const patch of [
-   {lamp:"unknown"},{flowering:1},{progress:{"0:0":2}},{progress:{"3:1":0}},
+   {lamp:"unknown"},{flowering:1},{progress:{"0:0":2}},{progress:{"2:0":0}},
    {blooms:{"0:1":.2}},{blooms:{"0":1}},{blooms:{"1":1.1}},
   ])expect(reload({...s,...patch})).toEqual(initialStudy());
+ });
+});
+
+describe("architecture partagée avec le bac",()=>{
+ it("garde les axilles identifiées même après retrait du limbe",()=>{
+  const base=four(),axis=branch(base,"0"),n=axis.nodes[0];
+  expect(n.leafId).toBe("0@0");
+  expect(exposure(base).nodes).toHaveLength(16);
+  expect(axis.nodes.every(n=>n.status==="dormant")).toBe(true);
+  const stripped=defoliate(base,n.leafId!);
+  expect(branch(stripped,"0").nodes).toEqual(axis.nodes);
+  expect(grow(stripped,15).wake).toEqual({});
+  const cut=section(stripped,"0",0),awake=advance(cut);
+  expect(branch(cut,"0").nodes).toEqual(axis.nodes.slice(0,2));
+  expect(awake.wake[n.childKey]).toBeGreaterThan(0);
+  expect(awake.wake[n.childKey]).toBeLessThan(1);
+  expect(branches(awake)).toHaveLength(4);
+  expect(branch(grow(awake,7),n.childKey).j).toEqual(n.p);
+ });
+ it("déploie progressivement les feuilles au lieu de créditer un rameau entier au réveil",()=>{
+  const cut=section(four(),"0",0);
+  const stages=[5,6,8].map(t=>branch(grow(cut,t),"0:0"));
+  expect(stages.map(b=>b.leaves.length)).toEqual([0,2,4]);
+  expect(stages[0].scale).toBeLessThan(stages[1].scale);
+  expect(stages[1].scale).toBeLessThan(stages[2].scale);
+  expect(stages[0].weak).toBe(true);
+  expect(branch(grow(cut,35),"0:0").weak).toBe(false);
+ });
+ it("réveille sous flexion sans coupe, conserve la pousse redressée et en limite la descendance",()=>{
+  const s=four();
+  expect(grow(orient(s,"1",.2),16).wake).toEqual({});
+  const bent=orient(s,"1",-1);
+  expect(bent.wake).toEqual({});
+  expect(grow(illuminate(bent,"off"),8).wake).toEqual({});
+  expect(advance(bent,0).wake).toEqual({});
+  const opened=grow(bent,12),released=orient(opened,"1",0);
+  expect(opened.cuts).toEqual({});
+  expect(branch(released,"1:2").j).toEqual(branch(s,"1").nodes[2].p);
+  expect(branch(released,"1:2").progress).toEqual(branch(opened,"1:2").progress);
+  expect(branches(grow(bent,60))).toHaveLength(6);
+  expect(reload(released)).toEqual(released);
+ });
+ it("distingue la coupe au-dessus des départs et la coupe emportant tout le sous-arbre",()=>{
+  const bent=grow(orient(four(),"2",-1),12);
+  const state=grow(section(bent,"2:2",0),10);
+  expect(sectionImpact(state,"2",0).branches).toBe(4);
+  expect(sectionImpact(state,"2",1).branches).toBe(0);
+  const high=section(state,"2",1),low=section(state,"2",0);
+  expect(branch(high,"2:2:0")).toEqual(branch(state,"2:2:0"));
+  expect(branches(low)).toHaveLength(4);
+  expect(low.wake).toEqual({});
+  expect(low.progress).toEqual({});
+  expect(Object.keys(low.cuts)).toEqual(["2"]);
+  expect(reload(low)).toEqual(low);
+  expect(reload(high)).toEqual(high);
+ });
+ it("éclaircit tout un latéral sans le recréer au relevé suivant",()=>{
+  const state=grow(section(grow(section(four(),"1",0),8),"1:1",1),10);
+  const marked=orient(defoliate(state,"1:1@1"),"1:1",.5);
+  const loss=thinImpact(marked,"1:1"),next=thin(marked,"1:1");
+  expect(loss.branches).toBe(3);
+  expect(loss.leaves).toBe(exposure(marked).leaves.length-exposure(next).leaves.length);
+  expect(next.angles).toEqual({});
+  expect(next.removed).toEqual([]);
+  expect(thin(next,"1:1")).toBe(next);
+  expect(thin(next,"1")).toBe(next);
+  expect(branch(next,"1").nodes[1].status).toBe("removed");
+  expect(branches(grow(reload(next),20)).map(b=>b.key)).toEqual(["0","1","2","3","1:0"]);
+  expect(next.wound).toBeGreaterThan(marked.wound);
+  expect(grow(next,6).wound).toBe(0);
+ });
+ it("ralentit puis ferme les nouveaux grands départs sans interrompre les fleurs axillaires",()=>{
+  const start=flower(four(),true),mid=advance(start),late=grow(start,7);
+  const flex=(s:Study)=>advance(orient(s,"1",1)).wake["1:2"];
+  const cut=(s:Study)=>advance(section(s,"1",0)).wake["1:0"];
+  expect(cut(start)).toBeGreaterThan(cut(mid));
+  expect(cut(mid)).toBeGreaterThan(0);
+  expect(flex(start)).toBeGreaterThan(0);
+  expect(flex(mid)).toBeUndefined();
+  expect(flex(late)).toBeUndefined();
+  expect(flex(flower(grow(start,3),false))).toBeUndefined();
+  expect(exposure(late).nodes.filter(n=>n.floret>0)).toHaveLength(8);
+  expect(exposure(late).mass).toBe(4);
+  const lateCut=section(late,"1",0);
+  expect(exposure(lateCut).mass).toBeCloseTo(3);
+  expect(grow(lateCut,12).wake).toEqual({});
+  expect(reload(lateCut)).toEqual(lateCut);
+  const high=section(late,"1",1);
+  expect(exposure(high).mass).toBeCloseTo(3.2);
+  expect(sectionImpact(late,"1",1).flowers).toBe(1);
+  expect(sectionImpact(late,"1",0).flowers).toBe(3);
+  expect(branch(high,"1").nodes.map(n=>n.floret)).toEqual([0,0,1,1]);
+  expect(reload(high)).toEqual(high);
+  const early=section(grow(start,3),"1",1);
+  expect(advance(early).florets["1:2"].bloom).toBeGreaterThan(early.florets["1:2"].bloom);
+  expect(advance(early).blooms["1"]).toBeUndefined();
+ });
+ it("conserve la qualité formée dans l’ombre et distingue homogénéité, qualité et masse",()=>{
+  const s=flower(four(),true);
+  const shadow=grow(illuminate(s,"left"),6);
+  const center=illuminate(shadow,"center");
+  const a=exposure(shadow),b=exposure(center);
+  expect(a.quality).toBeGreaterThan(0);
+  expect(a.quality).toBeLessThan(exposure(grow(s,6)).quality);
+  expect(a.uniformity).toBeLessThan(1);
+  expect([a.mass,a.quality,a.uniformity]).toEqual([b.mass,b.quality,b.uniformity]);
+  expect(reload(center)).toEqual(center);
+ });
+ it("impute chaque étape au même budget sans crédit à la reprise",()=>{
+  const sum=(m:Record<string,number>)=>Object.values(m).reduce((a,v)=>a+v,0);
+  const work=(s:Study)=>sum(s.wake)+sum(s.progress)+sum(s.induction)+4*sum(s.blooms)
+   +.1*Object.values(s.florets).reduce((a,t)=>a+t.induction+4*t.bloom,0);
+  let s=section(orient(four(),"0",1),"2",0);
+  for(let i=0;i<35;i++){
+   if(i===14)s=flower(s,true);
+   const v=i%5===0?.35:1,view=exposure(s,v),after=advance(s,v);
+   expect(work(after)-work(s)).toBeCloseTo(view.spent,10);
+   expect(view.spent).toBeLessThanOrEqual(view.budget+1e-10);
+   expect(reload(after)).toEqual(after);
+   s=after;
+  }
+  expect(sum(s.wake)).toBeGreaterThan(0);
+  expect(sum(s.induction)).toBeGreaterThan(0);
+  expect(sum(s.blooms)).toBeGreaterThan(0);
+ });
+ it("rejette les nouvelles références orphelines et les incohérences de développement",()=>{
+  const s=grow(section(four(),"0",0),8);
+  for(const patch of [
+   {ages:{}},{wake:{"0:0":.1,"0:1":1}},{wound:-1},{transition:1.2},
+   {thinned:["0:0"]},{fill:{"0:0":.5}},{induction:{"0:0":.2}},{ages:{"0:0":7,"0:1":7,"3:3":1}},
+  ])expect(reload({...s,...patch})).toEqual(initialStudy());
+ });
+});
+
+describe("continuité des sauvegardes et mesures florales",()=>{
+ it("reprend une ancienne paire haute puis en conserve la reprise après une nouvelle coupe",()=>{
+  const legacy=reload({stage:3,cuts:{"0":{level:1,readings:6}},angles:{"0:1":.4},
+    removed:["0:0@3"],progress:{"0:0":4.75,"0:1":5.5},blooms:{"1":.75}});
+  expect(branch(legacy,"0:0").j).toEqual(branch(legacy,"0").nodes[2].p);
+  expect(branch(legacy,"0:1").angle).not.toBe(0);
+  expect(branch(legacy,"1").induction).toBe(1);
+  expect(legacy.transition).toBe(.875);
+  expect(exposure(legacy).mass).toBeCloseTo(.75);
+  const extended=grow(section(legacy,"0:0",1),9);
+  expect(branch(extended,"0:0:2").progress).toBeGreaterThan(0);
+  expect(reload(extended)).toEqual(extended);
+ });
+ it("pondère la masse par la dimension des axes sans pénaliser deux fois les fleurs jeunes",()=>{
+  const first=exposure(grow(flower(four(),true),2));
+  expect(first.mass).toBeCloseTo(.8);
+  expect(first.quality).toBe(1);
+  const family=section(grow(section(four(),"1",0),12),"1:1",0);
+  const read=exposure(grow(flower(grow(family,30),true),30));
+  const child=read.tips.find(t=>t.key==="1:0")!,grandchild=read.tips.find(t=>t.key==="1:1:0")!;
+  expect(child.bloom).toBe(1);
+  expect(grandchild.bloom).toBe(1);
+  expect(grandchild.scale).toBeLessThan(child.scale);
+  expect(read.mass).toBeCloseTo(3+.54+2*.54*.86);
  });
 });

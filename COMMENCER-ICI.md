@@ -1,6 +1,16 @@
 # Kanab Quest : reprises Astra
 
-## Nouvelle passe : scènes 3D vivantes
+## Dernière passe : plante, conduite et production
+
+**Lire [le bilan botanique et son intégration](docs/bete-de-concours/PLANTE-BOTANIQUE-2026-12-18.md)**. Trois spécialistes explicitement sélectionnés sur `gpt-6.3-astra` ont repris les nœuds, bourgeons, rameaux, inflorescences, ombres et conséquences des gestes. La conduite est désormais raccordée au bac jouable, à un journal serveur et au résultat de récolte ; la maquette autonome partage le même moteur.
+
+La coupe haute conserve les fleurs sous les ciseaux. Le palissage peut réveiller des bourgeons ; l'effeuillage coûte de la captation. Les gestes périmés et les conflits sont refusés, les reçus rejoués sans double effet. La planche ImageGen et les sources sont dans [le dossier de provenance](docs/bete-de-concours/PLANTE-BOTANIQUE-SOURCES-2026-12-18.md).
+
+**Migration nouvelle à vérifier avant activation :** `20261218110000_kq_plant_care.sql`. Elle a été testée localement et n'a pas été appliquée en production. Le [registre de vérification](docs/bete-de-concours/PLANTE-BOTANIQUE-VERIFICATIONS-2026-12-18.json) relie les preuves au code. Le bac reste en 2D et la branche de livraison publique reste `astra/ecosysteme-bac-2026-12-18`, sans déploiement automatique. Léon doit comparer avec son travail actuel avant intégration.
+
+Les sections suivantes décrivent les passes antérieures. Le bilan botanique ci-dessus remplace leur ancien constat « maquette non raccordée » pour les cultures modernes prises en charge.
+
+## Passe précédente : scènes 3D vivantes
 
 Sylvain a demandé une reprise des scènes 3D et des animations dans tous les bâtiments. Trois spécialistes ont été lancés explicitement sur `gpt-6.3-astra`. **Lire [le bilan des scènes 3D](docs/bete-de-concours/SCENES-3D-VIVANTES-2026-12-18.md)** pour les gestes, les conditions d'activité, les vérifications et les limites.
 
@@ -10,7 +20,7 @@ Le [dossier de réalisation](specs/scenes-3d-vivantes-2026-12-18/spec.md) fixe l
 
 **Code publié et récupéré pour vérification :** [a13263c](https://github.com/sylvaingonzalez1986-ship-it/site-web/commit/a13263ce126182fd836d5959eb0db2193c697390). Son arbre est identique à la référence locale testée. Les vérifications et la correspondance des commits figurent dans [le registre 3D](docs/bete-de-concours/SCENES-3D-VERIFICATIONS-2026-12-18.json). Les éventuels commits suivants de ce dossier consignent la livraison.
 
-## Nouvelle passe : feuillage, taille, palissage et lumière
+## Historique : feuillage, taille, palissage et lumière
 
 Le lot du 18 décembre poursuit les améliorations avec trois intervenants lancés explicitement sur Astra 6.3. **Lire [le bilan de la plante](docs/bete-de-concours/PLANTE-CONDUITE-2026-12-18.md)** : 19 feuilles initiales individualisées, gestes réversibles, ombres calculées, progression propre aux rameaux et floraison alimentée par la lumière captée. Le bac reste en 2D.
 
@@ -49,7 +59,7 @@ Les trois lots de réalisation ont été confiés à des agents lancés explicit
 
 ## Décisions à garder
 - Le bac, sa plante, ses racines et ses habitants restent en **2D**. Pas de conversion du bac. La finition 3D ne vise que les scènes et objets déjà en 3D ; ne pas changer les règles, les sauvegardes ni l’identité des personnages.
-- Dans la maquette de taille : conserver le dessin de référence, distinguer la coupe de tige de l’effeuillage à la barre horizontale, et garder la continuité graphique des repousses. La maquette doit rester isolée tant qu’elle n’est pas validée.
+- Conserver la distinction entre coupe de tige, retrait d'une feuille et suppression d'un rameau, ainsi que les attaches. La maquette reste un essai local ; son moteur validé est maintenant réutilisé par la conduite serveur selon le périmètre du bilan botanique.
 - Les agents de cette passe ont utilisé Astra 6.3. L'installation Codex propre à Léon et son éventuel refus de connexion demandent toujours un diagnostic sur sa machine ; cette copie ne modifie pas cette installation.
 
 ## Démarrer depuis le dossier décompressé
@@ -77,7 +87,7 @@ Les lots plante, bac et 3D ont respectivement 18, 40 et 56 tests ciblés réussi
 
 ## Reste à corriger ou vérifier
 - Rejouer sur Safari iPhone réel : transitions après retaille, lisibilité des attaches en forte densité, gestes de palissage et retour à la coupe. La retaille récursive est implémentée dans le prototype isolé.
-- Brancher et tester séparément la persistance serveur, l’isolation des cycles et le rejeu sans double effet.
+- Persistance serveur, isolation et rejeu : réalisés dans le lot botanique ; vérifier la migration avant activation et préserver les anciennes cultures hors périmètre.
 - La Bibliothèque en rotation et le Créateur restent des parcours distincts à valider avant une publication de l'ensemble des lots initiaux. Consulter le bilan pour le résultat de compilation ; aucune mesure FPS ni recette sur appareil physique n'est revendiquée.
 
 ## Hors archive

@@ -1,0 +1,1316 @@
+{
+  "unites": "Indices fictifs du moteur 2D, sans équivalent physique",
+  "runtime": "v24.24.0",
+  "formuleGain": "Variations de réveil + pousse + induction + 4 × remplissage, plus 0,1 × (induction + 4 × remplissage) aux axilles",
+  "lampeEteinte": {
+    "releves": 12,
+    "avant": {
+      "pointes": [
+        [
+          "0",
+          7,
+          1,
+          0
+        ],
+        [
+          "2",
+          7,
+          1,
+          0
+        ],
+        [
+          "3",
+          7,
+          1,
+          0
+        ],
+        [
+          "1:0",
+          0.95,
+          0,
+          0
+        ],
+        [
+          "1:1",
+          1.25,
+          0,
+          0
+        ]
+      ],
+      "reveil": {
+        "1:0": 1,
+        "1:1": 1
+      },
+      "axilles": {
+        "0:2": {
+          "induction": 0.8125,
+          "bloom": 0,
+          "fill": 0
+        },
+        "0:3": {
+          "induction": 0.8125,
+          "bloom": 0,
+          "fill": 0
+        },
+        "2:2": {
+          "induction": 0.8125,
+          "bloom": 0,
+          "fill": 0
+        },
+        "2:3": {
+          "induction": 0.8125,
+          "bloom": 0,
+          "fill": 0
+        },
+        "3:2": {
+          "induction": 0.8125,
+          "bloom": 0,
+          "fill": 0
+        },
+        "3:3": {
+          "induction": 0.85,
+          "bloom": 0,
+          "fill": 0
+        }
+      },
+      "structure": {}
+    },
+    "apres": {
+      "pointes": [
+        [
+          "0",
+          7,
+          1,
+          0
+        ],
+        [
+          "2",
+          7,
+          1,
+          0
+        ],
+        [
+          "3",
+          7,
+          1,
+          0
+        ],
+        [
+          "1:0",
+          0.95,
+          0,
+          0
+        ],
+        [
+          "1:1",
+          1.25,
+          0,
+          0
+        ]
+      ],
+      "reveil": {
+        "1:0": 1,
+        "1:1": 1
+      },
+      "axilles": {
+        "0:2": {
+          "induction": 0.8125,
+          "bloom": 0,
+          "fill": 0
+        },
+        "0:3": {
+          "induction": 0.8125,
+          "bloom": 0,
+          "fill": 0
+        },
+        "2:2": {
+          "induction": 0.8125,
+          "bloom": 0,
+          "fill": 0
+        },
+        "2:3": {
+          "induction": 0.8125,
+          "bloom": 0,
+          "fill": 0
+        },
+        "3:2": {
+          "induction": 0.8125,
+          "bloom": 0,
+          "fill": 0
+        },
+        "3:3": {
+          "induction": 0.85,
+          "bloom": 0,
+          "fill": 0
+        }
+      },
+      "structure": {}
+    }
+  },
+  "memeRameau": {
+    "id": "1:0",
+    "centre": {
+      "lumiere": 0.55,
+      "avant": 0.4,
+      "apres": 0.95
+    },
+    "droite": {
+      "lumiere": 0.1369,
+      "avant": 0.4,
+      "apres": 0.52749
+    }
+  },
+  "palissage": {
+    "tige": "1",
+    "degres": -57,
+    "expositions": [
+      {
+        "id": "1:0",
+        "avant": 0.55,
+        "apres": 0.25
+      },
+      {
+        "id": "1:1",
+        "avant": 0.85,
+        "apres": 1
+      }
+    ],
+    "gainImmediat": 0
+  },
+  "effeuillage": {
+    "entier": {
+      "pointes": 4,
+      "feuilles": 19,
+      "surface": 2.89942,
+      "captation": 1.00265,
+      "facteur": 1,
+      "budget": 12.03175,
+      "gain": 4.65375
+    },
+    "partiel": {
+      "pointes": 4,
+      "feuilles": 1,
+      "surface": 0.30439,
+      "captation": 0.25873,
+      "facteur": 0.21135,
+      "budget": 2.02898,
+      "gain": 1.01449
+    },
+    "total": {
+      "pointes": 4,
+      "feuilles": 0,
+      "surface": 0,
+      "captation": 0,
+      "facteur": 0,
+      "budget": 0,
+      "gain": 0
+    }
+  },
+  "floraison": {
+    "vegetatifApres12": {},
+    "floraison": [
+      {
+        "releve": 0,
+        "induction": {},
+        "fleurs": {},
+        "axilles": 0,
+        "masse": 0
+      },
+      {
+        "releve": 1,
+        "induction": {
+          "0": 1,
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "fleurs": {},
+        "axilles": 0,
+        "masse": 0
+      },
+      {
+        "releve": 2,
+        "induction": {
+          "0": 1,
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "fleurs": {
+          "0": 0.25,
+          "1": 0.25,
+          "2": 0.25,
+          "3": 0.25
+        },
+        "axilles": 0,
+        "masse": 0.8
+      },
+      {
+        "releve": 3,
+        "induction": {
+          "0": 1,
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "fleurs": {
+          "0": 0.5,
+          "1": 0.5,
+          "2": 0.5,
+          "3": 0.5
+        },
+        "axilles": 8,
+        "masse": 1.76344
+      },
+      {
+        "releve": 4,
+        "induction": {
+          "0": 1,
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "fleurs": {
+          "0": 0.75,
+          "1": 0.75,
+          "2": 0.75,
+          "3": 0.75
+        },
+        "axilles": 8,
+        "masse": 2.72688
+      },
+      {
+        "releve": 5,
+        "induction": {
+          "0": 1,
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "fleurs": {
+          "0": 1,
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "axilles": 8,
+        "masse": 3.69031
+      },
+      {
+        "releve": 6,
+        "induction": {
+          "0": 1,
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "fleurs": {
+          "0": 1,
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "axilles": 8,
+        "masse": 3.85375
+      },
+      {
+        "releve": 7,
+        "induction": {
+          "0": 1,
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "fleurs": {
+          "0": 1,
+          "1": 1,
+          "2": 1,
+          "3": 1
+        },
+        "axilles": 8,
+        "masse": 4
+      }
+    ],
+    "phaseLaterale": {
+      "apresDeuxPasCentres": {
+        "0": 0.25,
+        "1": 0.25,
+        "2": 0.25,
+        "3": 0.25
+      },
+      "puisDeuxAGauche": {
+        "0": 0.74459,
+        "1": 0.70475,
+        "2": 0.45196,
+        "3": 0.26923
+      },
+      "apresCoupe": {
+        "1": 0.70475,
+        "2": 0.45196,
+        "3": 0.26923
+      }
+    }
+  },
+  "reprise": {
+    "annule": {},
+    "retabli": {
+      "0": 0.25,
+      "1": 0.25,
+      "2": 0.25,
+      "3": 0.25
+    },
+    "recharge": {
+      "0": 0.25,
+      "1": 0.25,
+      "2": 0.25,
+      "3": 0.25
+    }
+  },
+  "partage": [
+    {
+      "pointes": 4,
+      "feuilles": 1,
+      "surface": 0.30439,
+      "captation": 0.25873,
+      "facteur": 0.21135,
+      "budget": 2.02898,
+      "gain": 1.01449
+    },
+    {
+      "pointes": 8,
+      "feuilles": 1,
+      "surface": 0.30439,
+      "captation": 0.0761,
+      "facteur": 0.04281,
+      "budget": 0.41093,
+      "gain": 0.41093
+    },
+    {
+      "pointes": 16,
+      "feuilles": 1,
+      "surface": 0.30439,
+      "captation": 0.0761,
+      "facteur": 0.0214,
+      "budget": 0.41093,
+      "gain": 0.38268
+    }
+  ],
+  "ouvertureLocale": {
+    "id": "2:0",
+    "obstacle": "1@3",
+    "avantRetrait": {
+      "left": {
+        "p": [
+          379.56867,
+          231.99255
+        ],
+        "field": 0.61231,
+        "direct": 0.4,
+        "light": 0.33677,
+        "capture": 0.7526,
+        "avant": 3.25,
+        "apres": 3.56682
+      },
+      "right": {
+        "p": [
+          379.56867,
+          231.99255
+        ],
+        "field": 0.72102,
+        "direct": 1,
+        "light": 0.72102,
+        "capture": 0.70935,
+        "avant": 3.25,
+        "apres": 3.88932
+      }
+    },
+    "apresRetrait": {
+      "left": {
+        "p": [
+          379.56867,
+          231.99255
+        ],
+        "field": 0.61231,
+        "direct": 0.6,
+        "light": 0.42862,
+        "capture": 0.74419,
+        "avant": 3.25,
+        "apres": 3.64104
+      },
+      "right": {
+        "p": [
+          379.56867,
+          231.99255
+        ],
+        "field": 0.72102,
+        "direct": 1,
+        "light": 0.72102,
+        "capture": 0.69456,
+        "avant": 3.25,
+        "apres": 3.86394
+      }
+    }
+  },
+  "occlusion": [
+    {
+      "id": "base@0",
+      "obstacle": "0@2",
+      "avant": {
+        "left": {
+          "p": [
+            193.57377,
+            407.2427
+          ],
+          "field": 1,
+          "direct": 0.2,
+          "light": 0.4
+        },
+        "right": {
+          "p": [
+            193.57377,
+            407.2427
+          ],
+          "field": 0.20437,
+          "direct": 0,
+          "light": 0.05109
+        }
+      },
+      "apres": {
+        "left": {
+          "p": [
+            193.57377,
+            407.2427
+          ],
+          "field": 1,
+          "direct": 0.8,
+          "light": 0.85
+        },
+        "right": {
+          "p": [
+            193.57377,
+            407.2427
+          ],
+          "field": 0.20437,
+          "direct": 0,
+          "light": 0.05109
+        }
+      }
+    },
+    {
+      "id": "base@1",
+      "obstacle": "3@3",
+      "avant": {
+        "left": {
+          "p": [
+            535.86885,
+            407.2427
+          ],
+          "field": 0.17814,
+          "direct": 0,
+          "light": 0.04454
+        },
+        "right": {
+          "p": [
+            535.86885,
+            407.2427
+          ],
+          "field": 1,
+          "direct": 0.4,
+          "light": 0.55
+        }
+      },
+      "apres": {
+        "left": {
+          "p": [
+            535.86885,
+            407.2427
+          ],
+          "field": 0.17814,
+          "direct": 0,
+          "light": 0.04454
+        },
+        "right": {
+          "p": [
+            535.86885,
+            407.2427
+          ],
+          "field": 1,
+          "direct": 0.8,
+          "light": 0.85
+        }
+      }
+    }
+  ],
+  "tailleEnFleurs": {
+    "temoin": [
+      {
+        "apres": 0,
+        "masse": 1.76344,
+        "qualite": 0.99069,
+        "homogeneite": 0.76342,
+        "captation": 1.00265,
+        "pointes": 4,
+        "axilles": 8,
+        "rameaux": 4,
+        "axille12": 0.20313
+      },
+      {
+        "apres": 1,
+        "masse": 2.72688,
+        "qualite": 0.98796,
+        "homogeneite": 0.72682,
+        "captation": 1.00265,
+        "pointes": 4,
+        "axilles": 8,
+        "rameaux": 4,
+        "axille12": 0.40625
+      },
+      {
+        "apres": 6,
+        "masse": 4,
+        "qualite": 0.97989,
+        "homogeneite": 1,
+        "captation": 1.00265,
+        "pointes": 4,
+        "axilles": 8,
+        "rameaux": 4,
+        "axille12": 1
+      }
+    ],
+    "haute": [
+      {
+        "apres": 0,
+        "masse": 1.36344,
+        "qualite": 0.98796,
+        "homogeneite": 0.74389,
+        "captation": 0.97355,
+        "pointes": 3,
+        "axilles": 8,
+        "rameaux": 4,
+        "axille12": 0.20313
+      },
+      {
+        "apres": 1,
+        "masse": 2.1025,
+        "qualite": 0.96733,
+        "homogeneite": 0.67324,
+        "captation": 0.97355,
+        "pointes": 3,
+        "axilles": 8,
+        "rameaux": 4,
+        "axille12": 0.30312
+      },
+      {
+        "apres": 6,
+        "masse": 3.13812,
+        "qualite": 0.95271,
+        "homogeneite": 0.84001,
+        "captation": 0.97355,
+        "pointes": 3,
+        "axilles": 8,
+        "rameaux": 4,
+        "axille12": 0.80312
+      }
+    ],
+    "basse": [
+      {
+        "apres": 0,
+        "masse": 1.32281,
+        "qualite": 0.99076,
+        "homogeneite": 0.76373,
+        "captation": 0.90281,
+        "pointes": 3,
+        "axilles": 6,
+        "rameaux": 4,
+        "axille12": 0
+      },
+      {
+        "apres": 1,
+        "masse": 2.04563,
+        "qualite": 0.97147,
+        "homogeneite": 0.72743,
+        "captation": 0.90281,
+        "pointes": 3,
+        "axilles": 6,
+        "rameaux": 4,
+        "axille12": 0
+      },
+      {
+        "apres": 6,
+        "masse": 3,
+        "qualite": 0.96381,
+        "homogeneite": 0.31401,
+        "captation": 0.91714,
+        "pointes": 3,
+        "axilles": 6,
+        "rameaux": 6,
+        "axille12": 0
+      }
+    ]
+  },
+  "cycles": {
+    "croissance": 18,
+    "floraison": 12,
+    "gestesAuDepart": {
+      "palissage": [
+        [
+          "3",
+          -0.6
+        ],
+        [
+          "2",
+          -0.5
+        ]
+      ],
+      "palissageIsole": [
+        [
+          "2",
+          1
+        ]
+      ],
+      "uniteAngles": "radian",
+      "retrait": "1@3",
+      "axeCoupe": "1"
+    },
+    "left": {
+      "temoin": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.79135,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.79135,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "fin": {
+          "masse": 2.87744,
+          "qualite": 0.87076,
+          "homogeneite": 0.161,
+          "captation": 0.79135,
+          "pointes": 3,
+          "axilles": 6,
+          "rameaux": 4
+        }
+      },
+      "palissage": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.79472,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.79472,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "fin": {
+          "masse": 3.63826,
+          "qualite": 0.87265,
+          "homogeneite": 0.68673,
+          "captation": 0.79472,
+          "pointes": 4,
+          "axilles": 4,
+          "rameaux": 4
+        }
+      },
+      "palissageIsole": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.76849,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.76849,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 2,
+          "qualite": 0.95974,
+          "homogeneite": 0.00147,
+          "captation": 0.76899,
+          "pointes": 2,
+          "axilles": 4,
+          "rameaux": 6
+        }
+      },
+      "retrait": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.79284,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.79284,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "fin": {
+          "masse": 2.87909,
+          "qualite": 0.87064,
+          "homogeneite": 0.16068,
+          "captation": 0.79284,
+          "pointes": 3,
+          "axilles": 6,
+          "rameaux": 4
+        }
+      },
+      "coupeHaute": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.78364,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.75766,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 2.81229,
+          "qualite": 0.86567,
+          "homogeneite": 0.19356,
+          "captation": 0.76306,
+          "pointes": 4,
+          "axilles": 8,
+          "rameaux": 6
+        }
+      },
+      "coupeBasse": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.70984,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.73668,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 2.88127,
+          "qualite": 0.86053,
+          "homogeneite": 0.17436,
+          "captation": 0.73668,
+          "pointes": 4,
+          "axilles": 8,
+          "rameaux": 6
+        }
+      },
+      "effeuillageIntegral": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "fin": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        }
+      }
+    },
+    "center": {
+      "temoin": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 1.00265,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 1.00265,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "fin": {
+          "masse": 4,
+          "qualite": 0.97989,
+          "homogeneite": 1,
+          "captation": 1.00265,
+          "pointes": 4,
+          "axilles": 8,
+          "rameaux": 4
+        }
+      },
+      "palissage": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 1.13338,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 1.1113,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 4.54,
+          "qualite": 0.93395,
+          "homogeneite": 0.29416,
+          "captation": 1.13232,
+          "pointes": 5,
+          "axilles": 6,
+          "rameaux": 8
+        }
+      },
+      "palissageIsole": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.95951,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.96703,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 3.5,
+          "qualite": 0.92398,
+          "homogeneite": 0.19554,
+          "captation": 0.96106,
+          "pointes": 4,
+          "axilles": 6,
+          "rameaux": 6
+        }
+      },
+      "retrait": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.99042,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.99042,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "fin": {
+          "masse": 4,
+          "qualite": 0.97989,
+          "homogeneite": 1,
+          "captation": 0.99042,
+          "pointes": 4,
+          "axilles": 8,
+          "rameaux": 4
+        }
+      },
+      "coupeHaute": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.97355,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.95709,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 4.08,
+          "qualite": 0.97988,
+          "homogeneite": 1,
+          "captation": 0.95709,
+          "pointes": 5,
+          "axilles": 10,
+          "rameaux": 6
+        }
+      },
+      "coupeBasse": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.90281,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.92394,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 4.08,
+          "qualite": 0.97988,
+          "homogeneite": 1,
+          "captation": 0.92394,
+          "pointes": 5,
+          "axilles": 10,
+          "rameaux": 6
+        }
+      },
+      "effeuillageIntegral": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "fin": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        }
+      }
+    },
+    "right": {
+      "temoin": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.78592,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.78592,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "fin": {
+          "masse": 2.88355,
+          "qualite": 0.8736,
+          "homogeneite": 0.15984,
+          "captation": 0.78592,
+          "pointes": 3,
+          "axilles": 6,
+          "rameaux": 4
+        }
+      },
+      "palissage": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.92359,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.92093,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 2.93937,
+          "qualite": 0.74979,
+          "homogeneite": 0.15717,
+          "captation": 0.92297,
+          "pointes": 4,
+          "axilles": 4,
+          "rameaux": 6
+        }
+      },
+      "palissageIsole": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.56165,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.56428,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 1.82073,
+          "qualite": 0.83177,
+          "homogeneite": 0.24123,
+          "captation": 0.56488,
+          "pointes": 3,
+          "axilles": 4,
+          "rameaux": 6
+        }
+      },
+      "retrait": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.77114,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.77114,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "fin": {
+          "masse": 2.85039,
+          "qualite": 0.87615,
+          "homogeneite": 0.16279,
+          "captation": 0.77114,
+          "pointes": 3,
+          "axilles": 6,
+          "rameaux": 4
+        }
+      },
+      "coupeHaute": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.7684,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.75394,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 2,
+          "qualite": 0.96313,
+          "homogeneite": 0.00113,
+          "captation": 0.76955,
+          "pointes": 2,
+          "axilles": 4,
+          "rameaux": 6
+        }
+      },
+      "coupeBasse": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.74492,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0.74681,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 6
+        },
+        "fin": {
+          "masse": 2,
+          "qualite": 0.96313,
+          "homogeneite": 0.00019,
+          "captation": 0.76179,
+          "pointes": 2,
+          "axilles": 4,
+          "rameaux": 6
+        }
+      },
+      "effeuillageIntegral": {
+        "depart": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "avantFloraison": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        },
+        "fin": {
+          "masse": 0,
+          "qualite": 0,
+          "homogeneite": 0,
+          "captation": 0,
+          "pointes": 0,
+          "axilles": 0,
+          "rameaux": 4
+        }
+      }
+    }
+  },
+  "controleAleatoire": {
+    "graine": 20261218,
+    "essais": {
+      "orient": 75,
+      "flower": 91,
+      "advance": 264,
+      "illuminate": 94,
+      "section": 80,
+      "defoliate": 82,
+      "undo": 97,
+      "thin": 92,
+      "redo": 85
+    },
+    "changements": {
+      "flower": 91,
+      "advance": 223,
+      "illuminate": 70,
+      "section": 40,
+      "defoliate": 81,
+      "undo": 95,
+      "orient": 48,
+      "redo": 5,
+      "thin": 39
+    }
+  }
+}

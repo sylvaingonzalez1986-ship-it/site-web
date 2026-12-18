@@ -5,6 +5,7 @@ import {kqBedFaunaSize,kqBedReleaseOrigin,kqBedReleasePoint} from "@/lib/kq-bed-
 import {useEffect,useId,useMemo,useRef,useState,type PointerEvent,type KeyboardEvent,type ReactNode} from "react";
 import {KQ_BED_WORM_GUILDS,KQ_BED_WORM_LABELS,type KqBedColony,type KqBedGallerySegment,type KqBedPopulationGroup,type KqLivingBed,type KqBedWorm} from "@/lib/kq-medium-recipes";
 import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
+import {KqPlantCare,usePlantCanopy} from "./KqPlantCare";
 import {kqBedCanopyFrame,kqBedCanopyLayout} from "./kq-bed-canopy";
 import {kqCutawayBounds,kqCutawayMinimum,kqCutawayPreset,kqCutawayScale,kqCutawayTrainingPreset,type KqCutawayCamera,type KqCutawayView} from "./kq-bed-cutaway-camera";
 import {kqBedVisualGrowth} from "@/lib/kq-bed-visual-growth";
@@ -50,7 +51,7 @@ export type KqBedActionPanel="life"|"mulch"|"reserve"|"companions"|"mix";
 type InternalBedPanel=KqBedActionPanel|"water"|"air";
 import type {KqWarehouseNutritionCode} from "@/lib/kanab-quest-warehouse-care";
 export type KqCutawayTools={locate:(surface:boolean,apply:(point:KqBedPlacement)=>void)=>void;openMulch:()=>void;lifeShortcuts?:ReactNode;nutritionActions?:(next:KqNutritionNext,focus:KqNutritionFocus)=>ReactNode};
-type BedProps={visualFreeCutTrial?:boolean;visualLightTrial?:boolean;visualTrainingTrial?:boolean;onVisualTrainingObservation?:()=>void;onWithdrawPbi?:(releaseKey:string,label:string,day:number)=>void; onRelocateIndividual?:(kind:KqBedPopulationGroup,id:number,last:boolean)=>void; canVacateFauna?:boolean; relocationWorkAvailable?:boolean; pbiPrevention?:ReactNode;nutritionAttention?:string;lowWater?:boolean;requestedPanel?:KqBedActionPanel|"actions"|null;onPanelOpened?:()=>void;surfaceActions?:boolean;topdressActions?:boolean;onNutrition?:(code?:KqWarehouseNutritionCode)=>void;pbiRunId?:string;renderActions?:(panel:InternalBedPanel,tools:KqCutawayTools)=>ReactNode; actionLocked?:boolean; onCancelAction?:()=>void; actionNotice?:string; onCutawayExit?:()=>void;previewMulch?:KqMulchCode|null;animatePreview?:boolean;bed:KqLivingBed;zoneId:string;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number;observedAt?:number;onRefresh?:()=>Promise<boolean>;observationOwner?:string;companionActions?:boolean;onPanel?:(name:"life"|"mulch"|"reserve"|"mix"|"companions")=>void;onWater?:()=>void;onResume?:()=>void;onHealth?:()=>void;disabled?:boolean};
+type BedProps={plantRunId?:string;visualFreeCutTrial?:boolean;visualLightTrial?:boolean;visualTrainingTrial?:boolean;onVisualTrainingObservation?:()=>void;onWithdrawPbi?:(releaseKey:string,label:string,day:number)=>void; onRelocateIndividual?:(kind:KqBedPopulationGroup,id:number,last:boolean)=>void; canVacateFauna?:boolean; relocationWorkAvailable?:boolean; pbiPrevention?:ReactNode;nutritionAttention?:string;lowWater?:boolean;requestedPanel?:KqBedActionPanel|"actions"|null;onPanelOpened?:()=>void;surfaceActions?:boolean;topdressActions?:boolean;onNutrition?:(code?:KqWarehouseNutritionCode)=>void;pbiRunId?:string;renderActions?:(panel:InternalBedPanel,tools:KqCutawayTools)=>ReactNode; actionLocked?:boolean; onCancelAction?:()=>void; actionNotice?:string; onCutawayExit?:()=>void;previewMulch?:KqMulchCode|null;animatePreview?:boolean;bed:KqLivingBed;zoneId:string;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number;observedAt?:number;onRefresh?:()=>Promise<boolean>;observationOwner?:string;companionActions?:boolean;onPanel?:(name:"life"|"mulch"|"reserve"|"mix"|"companions")=>void;onWater?:()=>void;onResume?:()=>void;onHealth?:()=>void;disabled?:boolean};
 type Actor=KqBedWorm&{key:string;kind:Family;group:KqBedPopulationGroup;label:string;role:string;activity?:string;refuge?:boolean};
 type Reading={key:string;nutrients?:KqBedNutrientReading;foliageLabel:string|null;rootDiagnosis?:KqRootDiagnosis|null;actors:Actor[];populations?:Partial<Record<Family,KqBedColony>>;pressure?:string|null;scene:KqEcosystemScene;spatial:ReturnType<typeof kqBedSpatial>;cycleCount:number;reserve:number;pending:KqLivingBed["feedSource"];phase:string|null;observedAt:number;recentWater?:string;wetBands?:readonly number[];rootFlow?:{run:string;points:number}};
 function reading(props:BedProps):Reading{
@@ -236,7 +237,8 @@ export function KqBedEcosystem(props:BedProps){
  const [reduced,setReduced]=useState(false),[allowMotion,setAllowMotion]=useState(false);
  const still=reduced&&!allowMotion;
  useEffect(()=>{const m=matchMedia("(prefers-reduced-motion: reduce)");const update=()=>setReduced(m.matches);update();m.addEventListener("change",update);return ()=>m.removeEventListener("change",update);},[]);
- const liveScene=useMemo(()=>previewMulch?{...latest.scene,mulch:previewMulch,decay:0}:latest.scene,[latest.scene,previewMulch]);
+ const {trained,onSaved}=usePlantCanopy(props.plantRunId,zoneId,active,latest.scene.foliageTone,observedAt);
+ const liveScene=useMemo(()=>({...latest.scene,trained,...(previewMulch?{mulch:previewMulch,decay:0}:{})}),[latest.scene,previewMulch,trained]);
  // The candidate cover is a paint-only preview. Recorded readings still use latest.scene.
  useEffect(()=>{
   const target=preview.current,ctx=target?.getContext("2d",{alpha:false});
@@ -725,7 +727,7 @@ export function KqBedEcosystem(props:BedProps){
   {previewMulch&&<small role="status" data-bed-mulch-preview>Aperçu non posé · {KQ_MULCH_LABELS[previewMulch]}</small>}
   <dialog ref={dialog} onClose={finish} onCancel={e=>{e.preventDefault();e.stopPropagation();if(pbiBusy)return;if(pbiPick){setPbiPick(null);return;}if(pbiOpen){setPbiOpen(false);setPin(null);return;}if(locating){setLocating(null);return;}if(actionLocked){onCancelAction?.();return;}if(showingRoute){setNutrientView(null);setJournal(true);return;}if(trainingOpen){setTrainingOpen(false);setTrainingPick(null);return;}close();}} className={css.dialog} aria-labelledby={titleId} data-bed-ecosystem data-clean={clean||undefined} data-training-active={trainingVisible||undefined}>
    {active&&<>
-    <canvas className={css.canvas} ref={canvas} tabIndex={0} role="img" data-bed-extra-deposit={bed.topdress?.code} aria-label="Coupe animée : de la plante aux racines. Glisse ou utilise les flèches pour explorer ; plus et moins règlent le zoom."
+    <canvas className={css.canvas} ref={canvas} tabIndex={0} role="img" data-plant-saved={shownScene.trained?.revision} data-plant-tick={shownScene.trained?.tick} data-bed-extra-deposit={bed.topdress?.code} aria-label="Coupe animée : de la plante aux racines. Glisse ou utilise les flèches pour explorer ; plus et moins règlent le zoom."
      onPointerDown={pointerStart} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e)} onPointerCancel={e=>pointerEnd(e,true)} onLostPointerCapture={e=>{if(bendFinger.current?.pointer===e.pointerId)pointerEnd(e,true);}} onKeyDown={keyboard}
      onWheel={e=>{if(e.ctrlKey||!e.deltaY||actionLocked)return;const cam=lastCam.current;const ratio=e.deltaMode===1?17:e.deltaMode===2?180:1;update({...cam,y:cam.y+clamp(e.deltaY*ratio,-200,200)*canvas.current!.width/canvas.current!.clientWidth/transform.current.scale});}}/>
     {!clean&&<div className={css.chrome}>
@@ -737,6 +739,7 @@ export function KqBedEcosystem(props:BedProps){
     <div className={css.viewTools}>{canExplore&&<div className={css.cutawayJumps} role="group" aria-label="Explorer la coupe">
      <button type="button" onClick={()=>jump("whole")} disabled={!!locating||!!actionLocked} title="Voir la plante et le bac">Ensemble</button>
      <button type="button" onClick={()=>jump("canopy")} disabled={!!locating||!!actionLocked}>Cime</button>
+     {props.plantRunId&&running&&replay===null&&!pbiPick&&!pbiOpen&&<KqPlantCare tone={latest.scene.foliageTone} onSaved={onSaved} key={props.plantRunId} runId={props.plantRunId} zoneId={props.zoneId} disabled={!!disabled||!!locating||!!actionLocked}/>}
      {canUseTraining&&<button type="button" data-bed-training-open aria-expanded={trainingVisible}
         disabled={!!locating||!!actionLocked||pbiOpen} onClick={()=>{
          setTrainingOpen(!trainingOpen);setTrainingPick(null);setFreeCutPick(null);

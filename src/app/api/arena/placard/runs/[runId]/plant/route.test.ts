@@ -1,0 +1,89 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { expect, it, vi } from "vitest";
+import { getKqBuddieCultivationProfile } from "@/lib/kanab-quest-buddie-cultivation";
+import { createKqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
+import { getKqCultureCycleBoundary } from "@/lib/kanab-quest-culture-cycle-engine";
+import { startKqGame } from "@/lib/kanab-quest-game";
+import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
+import { GET, POST } from "./route";
+
+const {session,client,clock,limit}=vi.hoisted(()=>({session:vi.fn(),client:vi.fn(),clock:vi.fn(),limit:vi.fn()}));
+vi.mock("@/lib/customer-backend",()=>({getCurrentCustomerSessionByBackend:session}));
+vi.mock("@/lib/kanab-quest-player-request-access",()=>({isKqGameRequestEnabled:()=>true}));
+vi.mock("@/lib/security-rate-limit",()=>({getRequestIp:()=>"127.0.0.1",hitRateLimit:limit}));
+vi.mock("@/lib/supabase/admin",()=>({createSupabaseServiceClient:client}));
+vi.mock("@/lib/supabase/kanab-quest-culture-cycle-backend",()=>({settleKqCultureCycles:clock}));
+
+const owner=randomUUID(),runId=randomUUID(),context={params:Promise.resolve({runId})};
+const url="http://localhost/api/arena/placard/runs/"+runId+"/plant";
+const post=(body:unknown)=>POST(new Request(url,{method:"POST",body:JSON.stringify(body)}),context);
+const command={expectedZoneId:"starter",expectedStageIndex:1,expectedTick:0,expectedRevision:0,command:{kind:"orient",key:"0",angle:.2}};
+
+it("refuse avant la lecture du profil les requêtes anonymes, trop fréquentes, volumineuses ou enrichies",async()=>{
+  session.mockResolvedValueOnce(null).mockResolvedValue({customerId:owner});
+  limit.mockResolvedValueOnce({allowed:false,retryAfterSeconds:30}).mockResolvedValue({allowed:true});
+  expect((await post(command)).status).toBe(401);
+  expect((await post(command)).status).toBe(429);
+  expect((await post("a".repeat(1024))).status).toBe(413);
+  expect((await post({...command,expectedTick:undefined})).status).toBe(400);
+  expect((await post({...command,plantCare:{}})).status).toBe(400);
+  expect(clock).not.toHaveBeenCalled();
+});
+
+it("rejoue la commande serveur avec la migration locale, protège le propriétaire, le journal et la concurrence",async()=>{
+  const db=new PGlite();
+  try {
+    await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+      CREATE TABLE kq_runs(id uuid PRIMARY KEY,user_id uuid,warehouse_zone_id text,campaign_id uuid,
+        status text,updated_at timestamptz,state jsonb);`);
+    await db.exec(readFileSync("supabase/migrations/20261218110000_kq_plant_care.sql","utf8"));
+    const privileges=await db.query("SELECT has_function_privilege('authenticated','public.rpc_kq_plant_care(uuid,uuid,timestamptz,integer,jsonb)','execute') player,has_function_privilege('service_role','public.rpc_kq_plant_care(uuid,uuid,timestamptz,integer,jsonb)','execute') server");
+    expect(privileges.rows).toEqual([{player:false,server:true}]);
+    const profile=getKqBuddieCultivationProfile("HH2026-022",2);
+    const now=Date.now(),businessStartedAt=new Date(now-100*86400000).toISOString();
+    const planned=createKqCultureCycle({profile,businessStartedAt,plantedAt:now});
+    const plantedAt=now-(Date.parse(planned.events[1].opensAt)-now)-60000;
+    const cycle=createKqCultureCycle({profile,businessStartedAt,plantedAt});
+    const warehouse=getKqWarehouseRunSnapshot(createKqWarehouseStarter(),1,"starter");
+    let game=startKqGame(901,{warehouse,cultivationProfile:profile,varietyCode:profile.buddieCode,cultureCycle:cycle,deckCodes:[]});
+    while(true) {
+      const next=getKqCultureCycleBoundary(game,now);
+      if(!next) break;
+      game=next.state;
+    }
+    const serverNow=new Date(now).toISOString();
+    await db.query("INSERT INTO kq_runs VALUES($1,$2,'starter',NULL,'active',$3,$4)",[runId,owner,serverNow,JSON.stringify(game)]);
+    const read=async()=> (await db.query<{state:typeof game;updated_at:string}>("SELECT state,updated_at::text,warehouse_zone_id,status,campaign_id FROM kq_runs")).rows[0];
+    const rpc=async(user:string,stamp:string,care:unknown)=>(await db.query<{r:unknown}>(
+      "SELECT public.rpc_kq_plant_care($1,$2,$3,1,$4) r",[user,runId,stamp,JSON.stringify(care)])).rows[0].r;
+    session.mockResolvedValue({customerId:owner});
+    limit.mockResolvedValue({allowed:true});
+    clock.mockResolvedValue({serverNow});
+    const filter={eq:vi.fn().mockReturnThis(),maybeSingle:async()=>({data:await read()})};
+    client.mockReturnValue({from:()=>({select:()=>filter}),rpc:async(name:string,args:Record<string,string>)=>{
+      expect(name).toBe("rpc_kq_plant_care");
+      return {data:await rpc(args.p_user_id,args.p_expected_updated_at,args.p_care)};
+    }});
+    expect((await post({...command,expectedTick:1})).status).toBe(409);
+    const first=await post(command);
+    expect(first.status).toBe(200);
+    const result=await first.json();
+    expect(result).toMatchObject({plantCare:{revision:1},serverNow,replayed:false});
+    expect(filter.eq).toHaveBeenCalledWith("user_id",owner);
+    expect(await (await post(command)).json()).toEqual({...result,replayed:true});
+    const current=await read();
+    expect(current.state).toEqual(JSON.parse(JSON.stringify({...game,plantCare:result.plantCare})));
+    expect(await rpc(owner,serverNow,result.plantCare)).toEqual({replayed:true});
+    expect(await rpc(randomUUID(),current.updated_at,result.plantCare)).toBeNull();
+    expect(await rpc(owner,current.updated_at,{...result.plantCare,quality:99})).toBeNull();
+    expect(await rpc(owner,serverNow,{...result.plantCare,revision:2,entries:[...result.plantCare.entries,...result.plantCare.entries]})).toBeNull();
+    expect((await post({...command,command:{kind:"section",key:"0",level:1}})).status).toBe(409);
+    expect(await (await GET(new Request(url),context)).json()).toEqual({serverNow,cycle:game.cultureCycle,stageIndex:1,
+      zoneId:"starter",plantCare:result.plantCare});
+    expect(await read()).toEqual(current);
+    expect((await post({...command,expectedRevision:1,command:{kind:"defoliate",id:"base@1"}})).status).toBe(200);
+    expect((await read()).state.plantCare?.revision).toBe(2);
+  } finally {await db.close();}
+},30000);

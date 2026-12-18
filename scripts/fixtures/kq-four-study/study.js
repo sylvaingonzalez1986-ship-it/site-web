@@ -4,8 +4,9 @@ import atlasUrl from "./atlas.png?inline";
 // Private storyboard: recorded illustrations as textures on the real 2D cutaway.
 // These units locate marks in the illustration, not on a real plant.
 const labels=["Départs","Feuilles","Allongement","Quatre tiges"];
-const crops=[[8,181],[635,181],[8,749],[635,749]];
-import {advance,lampSlope,exposure,illuminate,flower,baseLeaves,trunkLeaves,branches,createHistory,defoliate,cutImpact,orient,initialStudy,lastReading,maxAngle,parts,recover,section} from "../../../src/components/placard/kq-four-study";
+import {indicators,loss,summary,tipRows,nodeRows} from "../../../src/components/placard/kq-plant-presentation";
+import {createPlantArt,branchCode} from "../../../src/components/placard/kq-plant-art";
+import {advance,lampSlope,exposure,illuminate,flower,baseLeaves,branches,createHistory,defoliate,thin,orient,initialStudy,maxAngle,recover,section} from "../../../src/components/placard/kq-four-study";
 const storageKey="kq.four-study.v1";
 const main=document.querySelector("main"),notice=document.querySelector("small");
 let state=initialStudy();
@@ -21,10 +22,11 @@ const scene={seed:42,moisture:.54,roots:.81,branches:.61,mulch:"straw",decay:.15
 const renderer=createKqEcosystemRenderer(()=>paint());
 const canvas=document.querySelector("canvas"),ctx=canvas.getContext("2d");
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-const atlas=new Image(), art=[];
-let leafMode=false,mode=false,pick="",frame,lastPaint=0,t0=performance.now(),layout;
+const atlas=new Image();
+const gourmand=document.querySelector("#thin");
+let thinMode=false,leafMode=false,mode=false,pick="",frame,lastPaint=0,t0=performance.now(),layout;
 let detach=null,tween=null,trellisMode=false,chosenChild="",drag=null;
-const pieces=[],leaves=[],fans=[];
+
 const trellis=document.querySelector("#trellis"),child=document.querySelector("#child"),angleInput=document.querySelector("#angle");
 const buttons=labels.map((label,i)=>{
  const b=document.createElement("button");b.type="button";b.textContent=["Départs","Feuilles","Pousse","4 tiges"][i];b.title=label;b.dataset.stage=String(i);
@@ -33,100 +35,11 @@ const buttons=labels.map((label,i)=>{
 const modeButton=document.querySelector("#mode"),next=document.querySelector("#next"),select=document.querySelector("select"),confirm=document.querySelector("#confirm"),status=document.querySelector("#status");
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 function path(c,points){c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p);c.closePath();}
-function cropAt(x,y){
- const c=document.createElement("canvas");c.width=720;c.height=581;
- const brush=c.getContext("2d",{willReadFrequently:true});
- brush.drawImage(atlas,x,y,610,445,0,55,720,526);
- // Matte the olive backdrop during composition. Cached once per pose.
- const data=brush.getImageData(0,0,c.width,c.height);
- for(let i=0;i<data.data.length;i+=4){
-  const g=data.data[i+1],b=data.data[i+2];
-  const opacity=clamp((Math.max(g-42,(g-b)-14)-2)/20,0,1);
-  data.data[i+3]=Math.round(data.data[i+3]*opacity);
- }
- brush.putImageData(data,0,0);return c;
-}
-// Extract each original stem once. Descendants reuse the two inner illustrations,
-// with the same local registration for drawing, cutting, dragging and hit tests.
-function compose(){
- frame=document.createElement("canvas");frame.width=720;frame.height=581;
- const base=frame.getContext("2d");base.drawImage(art[3],0,0);
- base.globalCompositeOperation="destination-out";
- for(const part of parts){
-  const piece=document.createElement("canvas");piece.width=720;piece.height=350;
-  const c=piece.getContext("2d");
-  c.beginPath();path(c,part.mask);c.clip();c.drawImage(art[3],0,0);
-  base.beginPath();path(base,part.mask);base.fill();
-  // Separate leaves before slicing the stem. A blade can cross the cut
-  // line even when its attachment is below it.
-  leaves.push(extract(piece,part.leaves));
-  // Restore stem segments hidden behind the foreground fans in the atlas.
-  if(part===parts[0])bridge(c,[[192,292],[211,315],[236,331]]);
-  if(part===parts[3])bridge(c,[[489,331],[514,315],[538,290]]);
-  pieces.push({art:piece,gold:tint(piece)});
- }
- fans.push(...extract(frame,trunkLeaves));
- // Continue the printed trunk behind the centre fan with its own texture.
- base.globalCompositeOperation="destination-over";
- base.drawImage(art[3],349,394,22,32,349,420,22,100);
-}
-function bridge(c,points){
- c.save();c.globalCompositeOperation="destination-over";c.lineCap="round";
- c.beginPath();c.moveTo(...points[0]);c.quadraticCurveTo(...points[1],...points[2]);
- c.lineWidth=3;c.strokeStyle="#86962a";c.stroke();
- c.lineWidth=6;c.strokeStyle="#273514";c.stroke();c.restore();
-}
-function extract(source,blades){
- const c=source.getContext("2d");c.save();c.globalCompositeOperation="destination-out";
- const layers=blades.map(({mask})=>{
-  const leaf=document.createElement("canvas");
-  leaf.width=source.width;leaf.height=source.height;
-  const brush=leaf.getContext("2d");
-  brush.beginPath();path(brush,mask);brush.clip();brush.drawImage(source,0,0);
-  c.beginPath();path(c,mask);c.fill();
-  return {art:leaf,gold:tint(leaf)};
- });
- c.restore();return layers;
-}
-function tint(source){
- const layer=document.createElement("canvas");
- layer.width=source.width;layer.height=source.height;
- const brush=layer.getContext("2d");
- brush.drawImage(source,0,0);brush.globalCompositeOperation="source-atop";
- brush.fillStyle="#ffb02dcc";brush.fillRect(0,0,layer.width,layer.height);
- return layer;
-}
-function drawBranch(b,removed=false){
- const part=parts[b.index],piece=pieces[b.index].art;
- const level=mode&&!leafMode&&pick.slice(0,-2)===b.key?Number(pick.at(-1)):null;
- ctx.save();ctx.translate(...b.j);ctx.rotate(b.angle);ctx.scale(b.scale,b.scale);
- ctx.translate(-part.base[0],-part.base[1]);
- if(b.cut){
-  const [x,y]=part.points[b.cut.level];
-  const start=removed?0:y,end=removed?y:piece.height;
-  ctx.drawImage(piece,0,start,720,end-start,0,start,720,end-start);
-  if(!removed){
-   ctx.beginPath();ctx.ellipse(x,y,3.55,2.1,-.22,0,Math.PI*2);ctx.fillStyle="#e1bd7b";ctx.fill();
-  }
- }else{
-  ctx.drawImage(piece,0,0);
-  if(level!==null){
-   const y=part.points[level][1];
-   ctx.drawImage(pieces[b.index].gold,0,0,720,y,0,0,720,y);
-  }
- }
- if(removed){
-  for(const i of b.severed)ctx.drawImage(leaves[b.index][i].art,0,0);
- }else for(const leaf of b.leaves){
-  const selected=leaf.id===pick||level!==null&&part.leaves[leaf.index].tier>level;
-  ctx.drawImage(leaves[b.index][leaf.index][selected?"gold":"art"],0,0);
- }
- ctx.restore();
-}
 function leafGroups(list){
  return [...list.filter(b=>b.ready),{key:"base",leaves:baseLeaves(state)}];
 }
 function targets(list){
+ if(thinMode)return list.filter(b=>b.key.includes(":")).map(b=>({id:b.key,p:b.tip}));
  if(leafMode)return leafGroups(list).flatMap(b=>b.leaves.map(({id,p})=>({id,p})));
  return list.filter(b=>b.canCut).flatMap(b=>b.points.map((p,i)=>({id:b.key+":"+i,p})));
 }
@@ -154,55 +67,51 @@ const lamp=document.querySelector("#lamp"),flowerButton=document.querySelector("
 const mapButton=document.querySelector("#map"),readings=document.querySelector("#readings");
 const impact=document.querySelector("#impact");
 let lightMap=false,baseline,measured,current;
-const percent=n=>n>0&&n<.01?"< 1 %":(n>=1?100:Math.min(99,Math.round(n*100)))+" %";
-const units=n=>n>0&&n<.01?"< 0,01":n.toFixed(2).replace(".",",");
 function preview(){
  if(drag)return orient(state,drag.key,drag.angle);
  if(!pick)return state;
- return leafMode?defoliate(state,pick):section(state,pick.slice(0,-2),Number(pick.at(-1)));
+ return thinMode?thin(state,pick):leafMode?defoliate(state,pick):section(state,pick.slice(0,-2),Number(pick.at(-1)));
 }
-function lightLabel(light){return light>=.65?"Directe":light>0?"Filtrée":"Noir";}
 function measure(){
  lamp.value=state.lamp;
  flowerButton.setAttribute("aria-pressed",String(state.flowering));
  mapButton.setAttribute("aria-pressed",String(lightMap));
  document.querySelector("#legend").hidden=!lightMap;
- readings.hidden=state.stage!==3;
+ const axils=document.querySelector("#axils");
+ axils.hidden=readings.hidden=state.stage!==3;
  if(current!==state){
   baseline=exposure(state);current=state;
-  for(const key of buds.keys())if(!state.blooms[key])buds.delete(key);
+
  }
  const candidate=preview();
  measured=candidate===state?baseline:exposure(candidate);
- const before=new Map(baseline.tips.map(t=>[t.key,t]));
+
  impact.hidden=state.stage!==3;
  main.dataset.lamp=state.lamp;main.dataset.flowering=String(state.flowering);
  main.dataset.blooms=JSON.stringify(state.blooms);main.dataset.progress=JSON.stringify(state.progress);
- let message="Captation "+units(baseline.capture);
- if(candidate!==state){
-  const gains=measured.tips.filter(t=>before.has(t.key)&&t.light>before.get(t.key).light+.001).length;
-  const losses=measured.tips.filter(t=>before.has(t.key)&&t.light<before.get(t.key).light-.001).length;
-  message+=" → "+units(measured.capture)+" u. · pointes ↑ "+gains+" ↓ "+losses;
- }else{
-  const open=measured.tips.filter(t=>t.bloom>0);
-  message+=" u. · "+open.length+"/"+measured.tips.length+" en fleurs";
- }
- if(impact.textContent!==message)impact.textContent=message;
- if(!readings.open)return;
- const rows=measured.tips.map(t=>{
-  const tr=document.createElement("tr"),prev=before.get(t.key);
-  const display=t=>lightLabel(t.light)+" "+percent(t.light);
-  const old=prev?display(prev):"Nouvelle",next=display(t);
-  for(const value of [code(t),old===next?next:old+" → "+next,percent(t.progress/lastReading),percent(t.bloom)]){
+ main.dataset.thinned=JSON.stringify(state.thinned);
+ main.dataset.wake=JSON.stringify(state.wake);
+ main.dataset.induction=JSON.stringify(state.induction);
+ impact.textContent=summary(baseline,measured);
+ const metrics=document.querySelector("#metrics");
+ metrics.hidden=impact.hidden;
+ metrics.textContent=indicators(measured);
+ for(const [panel,table] of [[readings,tipRows],[axils,nodeRows]]){
+ if(!panel.open)continue;
+ const rows=table(baseline,measured).map(row=>{
+  const tr=document.createElement("tr");
+  for(const value of row){
    const cell=document.createElement(tr.children.length?"td":"th");cell.textContent=value;tr.append(cell);
   }
   return tr;
  });
- readings.querySelector("tbody").replaceChildren(...rows);
+ panel.querySelector("tbody").replaceChildren(...rows);
+ }
 }
+document.querySelector("#axils").ontoggle=()=>measure();
 readings.ontoggle=()=>{if(readings.open)measure();};
 function lighting(updated,message){
- mode=leafMode=trellisMode=false;drag=cutPointer=null;chosenChild=pick="";
+ mode=thinMode=leafMode=trellisMode=false;drag=cutPointer=null;chosenChild=pick="";
  status.textContent=message;
  if(state.stage!==3)change({...updated,stage:3});
  else{state=edits.record(state,updated);save();refresh();}
@@ -213,9 +122,10 @@ lamp.onchange=()=>{
 };
 flowerButton.onclick=()=>{lightMap=false;lighting(flower({...state,stage:3},!state.flowering),state.flowering
  ?"Floraison suspendue. Les fleurs présentes sont conservées."
- :"Floraison active. Les pointes adultes éclairées fleurissent à chaque relevé.");};
+ :"Floraison active. Observe l’induction puis le gonflement des fleurs au fil des relevés.");};
 mapButton.onclick=()=>{
  lightMap=!lightMap;
+ if(state.stage===3){refresh();return;}
  lighting(state,lightMap?"La carte indique la lumière reçue par les feuilles et les pointes.":"Repères de lumière masqués.");
 };
 function drawLight(w,ground){
@@ -252,58 +162,12 @@ function lightPoint({p,light,bloom}){
  }
  ctx.restore();
 }
-// Stable local texture per shoot. Grow the same cluster between readings
-// instead of rerolling its bracts and pistils on every animation frame.
-const buds=new Map();
-function budTexture(key){
- let seed=23;
- for(const c of key)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
- const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- const art=document.createElement("canvas");art.width=96;art.height=120;
- const c=art.getContext("2d");c.scale(2,2);c.translate(24,44);
- c.rotate((random()-.5)*.44);
- const tall=15+random()*7,wide=6+random()*3;
- // Narrow, pointed leaves peeking out beneath the bracts.
- for(const side of [-1,1,-1,1]){
-  c.save();c.translate(side*3,-random()*9);c.rotate(side*(.54+random()*.83));
-  const h=7+random()*8;
-  c.beginPath();c.moveTo(0,4);c.quadraticCurveTo(-4,-3,1,-h);
-  c.quadraticCurveTo(3,-4,0,4);c.fillStyle="#557922";c.strokeStyle="#33461e";c.lineWidth=.9;c.fill();c.stroke();
-  c.beginPath();c.moveTo(0,2);c.lineTo(.5,-h*.7);c.strokeStyle="#9ead50";c.stroke();c.restore();
- }
- const greens=["#708d34","#aac44e","#89a547","#b6c66b","#69872f","#95ad49"];
- for(let i=0;i<36;i++){
-  const t=random(),x=(random()*2-1)*wide*(1-.63*t*t),y=3-t*tall;
-  c.save();c.translate(x,y);c.rotate(x*.09+(random()-.5)*1.3);
-  c.scale(.75+random()*.6,.8+random()*.45);
-  c.beginPath();c.moveTo(0,2);c.bezierCurveTo(-4,1,-3,-4,1,-7);
-  c.quadraticCurveTo(4,0,0,2);
-  c.fillStyle=greens[Math.floor(random()*greens.length)];
-  c.strokeStyle="#334220b0";c.lineWidth=.82;c.fill();c.stroke();
-  c.fillStyle="#f2ef9f93";c.fillRect(-1,-3,1.3,1.3);
-  if(random()<.37){
-   c.beginPath();c.moveTo(0,-2);c.quadraticCurveTo(-2,-6,random()*7-3,-7-random()*3);
-   c.strokeStyle=random()<.6?"#fff1c8":"#eba15b";c.lineWidth=1.1;c.stroke();
-  }
-  c.restore();
- }
- buds.set(key,art);return art;
-}
-function blossom(b){
- if(!b.bloom)return;
- const scale=Math.max(b.scale,Math.min(.88,b.scale*1.35)/layout.plantScale);
- ctx.save();ctx.translate(...b.tip);ctx.rotate(b.angle);
- ctx.scale(scale*(.38+.65*b.bloom),scale*(.44+.64*b.bloom));
- ctx.drawImage(buds.get(b.key)??budTexture(b.key),-24,-44,48,60);
- ctx.restore();
-}
-
 // A growing tip is drawn at a fractional age. Only the settled geometry is
 // actionable, including when a touch starts before the final animation frame.
 let cutPointer=null;
 function lockGestures(locked){
  lamp.disabled=flowerButton.disabled=mapButton.disabled=locked;
- modeButton.disabled=foliage.disabled=select.disabled=child.disabled=trellis.disabled=locked;
+ gourmand.disabled=modeButton.disabled=foliage.disabled=select.disabled=child.disabled=trellis.disabled=locked;
  undo.disabled=locked||!edits.canUndo;redo.disabled=locked||!edits.canRedo;
  confirm.disabled=locked||!pick;
  angleInput.disabled=locked||!chosenChild;
@@ -349,17 +213,15 @@ function paint(now=performance.now()){
  if(state.stage===3)drawLight(w,ground);
  ctx.save();ctx.translate(px,py);ctx.scale(plantScale,plantScale);
  function draw(stage){
-  if(stage!==3){ctx.drawImage(art[stage],0,0);return;}
-  ctx.drawImage(frame,0,0);
-  for(const l of baseLeaves(state))ctx.drawImage(fans[l.index][l.id===pick?"gold":"art"],0,0);
-  for(const b of list){drawBranch(b);blossom(b);}
+  if(stage!==3){ctx.drawImage(frame.art[stage],0,0);return;}
+  frame.draw(ctx,state,list,thinMode?"":pick,thinMode?pick:"");
  }
  if(tween&&tween.from.stage!==state.stage){
   ctx.globalAlpha=1-ease;draw(tween.from.stage);ctx.globalAlpha=ease;
  }
  draw(state.stage);ctx.globalAlpha=1;
- if(lightMap&&!mode&&!trellisMode&&!tween&&state.stage===3&&measured){
-  for(const point of [...measured.leaves,...measured.tips])lightPoint(point);
+ if(lightMap&&!tween&&state.stage===3&&measured){
+  for(const point of mode||trellisMode?measured.tips:[...measured.leaves,...measured.tips])lightPoint(point);
  }
  if(mode&&!tween){
   const marks=targets(list);
@@ -387,7 +249,7 @@ function paint(now=performance.now()){
   const p=reduced.matches?1:clamp((now-detach.at)/780,0,1);
   if(p<1){
    ctx.save();ctx.translate((detach.b.index<2?-1:1)*95*p,145*p*p);
-   ctx.globalAlpha=1-p*.88;drawBranch(detach.b,true);ctx.restore();
+   ctx.globalAlpha=1-p*.88;frame.drawBranch(ctx,detach.b,"",true);ctx.restore();
   }else{detach=null;delete canvas.dataset.departing;}
  }
  ctx.restore();
@@ -405,26 +267,23 @@ function showAngle(){
  main.dataset.angles=JSON.stringify(state.angles);
  measure();
 }
-function code(b){
- if(b.key==="base")return "Pied";
- const [axis,...steps]=b.key.split(":");
- return (Number(axis)+1)+steps.map(s=>s==="0"?"G":"D").join("");
-}
+function code(b){return branchCode(b.key);}
 function refresh(){
  buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===state.stage)));
- modeButton.setAttribute("aria-pressed",String(mode&&!leafMode));
+ modeButton.setAttribute("aria-pressed",String(mode&&!leafMode&&!thinMode));
+ gourmand.setAttribute("aria-pressed",String(thinMode));
  foliage.setAttribute("aria-pressed",String(leafMode));
  const choices=handles();
- const options=(leafMode?leafGroups(choices):choices).flatMap(b=>leafMode
+ const options=thinMode?branches(state).filter(b=>b.key.includes(":")).map(b=>new Option("Tige "+code(b)+(b.weak?" · faible":""),b.key)):(leafMode?leafGroups(choices):choices).flatMap(b=>leafMode
   ?b.leaves.map(l=>new Option(code(b)+" · "+l.name,l.id))
   :[0,1].map(i=>{
    const option=new Option(code(b)+(i?" · Haute":" · Basse"),b.key+":"+i);
    option.disabled=!b.canCut;return option;
   }));
- select.replaceChildren(new Option(leafMode?"Choisir la feuille":"Choisir la coupe",""),...options);
- select.setAttribute("aria-label",leafMode?"Choisir la feuille":"Choisir la section");
+ select.replaceChildren(new Option(thinMode?"Choisir le rameau":leafMode?"Choisir la feuille":"Choisir la coupe",""),...options);
+ select.setAttribute("aria-label",thinMode?"Choisir le rameau":leafMode?"Choisir la feuille":"Choisir la section");
  select.value=pick;
- confirm.textContent=leafMode?"Retirer":"Sectionner";
+ confirm.textContent=leafMode||thinMode?"Retirer":"Sectionner";
  document.querySelector("#cuts").hidden=!mode;
  trellis.setAttribute("aria-pressed",String(trellisMode));
  document.querySelector("#orienter").hidden=!trellisMode;
@@ -448,13 +307,14 @@ function change(updated){
  state=edits.record(state,updated);save();refresh();
 }
 function choose(n){
- lightMap=false;mode=false;leafMode=false;pick="";trellisMode=false;drag=null;chosenChild="";detach=null;delete canvas.dataset.departing;
+ lightMap=false;mode=false;thinMode=leafMode=false;pick="";trellisMode=false;drag=null;chosenChild="";detach=null;delete canvas.dataset.departing;
  status.textContent=n<3?"Vue initiale. Retrouve tes interventions dans « 4 tiges ».":labels[n]+" · pose "+(n+1)+"/4";
  change({...state,stage:n});
 }
 function hint(){
  if(trellisMode)return "Glisse un point ou choisis la tige et règle l’angle. G = gauche, D = droite.";
  if(!mode)return "Choisis un outil. Les tiges sont numérotées de gauche à droite.";
+ if(thinMode)return branches(state).some(b=>b.key.includes(":"))?"Compare les rameaux faibles et leur exposition avant de les retirer.":"Aucun rameau latéral à retirer. Palisse une tige ou taille, puis avance les relevés.";
  if(leafMode)return leafGroups(branches(state)).some(b=>b.leaves.length)
   ?"Barre horizontale ou liste pour retirer une feuille sans couper la tige."
   :"Aucune feuille disponible sur les tiges adultes.";
@@ -463,15 +323,14 @@ function hint(){
   :branches(state).some(b=>!b.ready)||baseline?.tips.some(t=>t.progress<1)?"Éclaire les repousses et avance les relevés pour les tailler.":"Limite de coupes atteinte pour cet essai.";
 }
 function tool(button){
- lightMap=false;
  const open=button.getAttribute("aria-pressed")!=="true";
  trellisMode=open&&button===trellis;
- leafMode=open&&button===foliage;
+ leafMode=open&&button===foliage;thinMode=open&&button===gourmand;
  mode=open&&!trellisMode;drag=null;cutPointer=null;pick="";chosenChild="";
  status.textContent=hint();
  if(state.stage!==3)change({...state,stage:3});else refresh();
 }
-for(const button of [modeButton,trellis,foliage])button.onclick=()=>tool(button);
+for(const button of [modeButton,trellis,foliage,gourmand])button.onclick=()=>tool(button);
 child.onchange=()=>{
  chosenChild=child.value;refresh();
  status.textContent=chosenChild?"Le trait relie l’attache au sommet. Les descendants suivent la tige.":hint();
@@ -505,25 +364,25 @@ next.onclick=()=>{
  }
  pick="";
  const growing=exposure(updated).tips;
- const changed=growing.filter((t,i)=>t.progress>baseline.tips[i].progress).length;
- const blooming=growing.filter((t,i)=>t.bloom>baseline.tips[i].bloom).length;
+ const previous=new Map(baseline.tips.map(t=>[t.key,t]));
+ const changed=growing.filter(t=>t.progress>(previous.get(t.key)?.progress??0)).length;
+ const blooming=growing.filter(t=>t.bloom>(previous.get(t.key)?.bloom??0)||t.induction>(previous.get(t.key)?.induction??0)).length;
  status.textContent=changed||blooming
   ?"Sur "+growing.length+" pointes, "+changed+" en croissance et "+blooming+" en progression florale."
-  :"Aucune progression. Vérifie la lumière et le feuillage.";
+  :"Relevé enregistré. Observe les bourgeons et la récupération de la plante.";
  change(updated);
 };
 function chooseMark(id){
  pick=id;
  if(!pick)status.textContent=hint();
+ else if(thinMode)status.textContent="Tige "+branchCode(id)+" · retrait de "+loss(state,id)+".";
  else if(leafMode){
   const b=leafGroups(handles()).find(h=>h.leaves.some(l=>l.id===id));
   const leaf=b.leaves.find(l=>l.id===id);
   status.textContent=(b.key==="base"?"Pied":"Tige "+code(b))+" · "+leaf.name+" — 1 feuille en moins. La tige reste entière.";
  }else{
   const b=handles().find(h=>h.key===pick.slice(0,-2));
-  const count=cutImpact(b,Number(pick.at(-1)));
-  const loss=count?" et "+count+" feuille"+(count>1?"s":""):"";
-  status.textContent="Tige "+code(b)+" — sommet"+(b.bloom?" fleuri":"")+loss+" en moins. Deux départs sous lumière.";
+  status.textContent="Tige "+code(b)+" · retrait de "+loss(state,b.key,Number(pick.at(-1)))+".";
  }
  refresh();
 }
@@ -531,12 +390,13 @@ select.onchange=()=>chooseMark(select.value);
 confirm.onclick=()=>{
  if(!pick||!mode)return;
  const key=pick.slice(0,-2);
- const updated=leafMode?defoliate(state,pick):section(state,key,Number(pick.at(-1)));
+ const updated=preview();
  if(updated===state)return;
  const focus=document.activeElement===confirm;
  state=edits.record(state,updated);save();tween=null;
  pick="";
  if(focus)select.focus({preventScroll:true});
+ if(thinMode){status.textContent="Rameau et ramifications retirés.";refresh();return;}
  if(leafMode){
   status.textContent="Feuille retirée. La tige et son orientation sont conservées.";
   refresh();return;
@@ -544,7 +404,7 @@ confirm.onclick=()=>{
  const b=branches(state).find(b=>b.key===key);
  detach=reduced.matches?null:{at:performance.now(),b};
  if(detach)canvas.dataset.departing="true";
- status.textContent="Section retirée. Éclaire les deux départs et avance les relevés.";
+ status.textContent="Section retirée. Observe les bourgeons conservés aux prochains relevés.";
  refresh();
 };
 function pointFromEvent(e){
@@ -620,16 +480,15 @@ function replay(button){
 undo.onclick=()=>replay(undo);
 redo.onclick=()=>replay(redo);
 document.querySelector("#reset").onclick=()=>{
- if(edits.canUndo||edits.canRedo||state.flowering||state.lamp!=="center"||Object.keys(state.blooms).length||state.removed.length||Object.keys(state.cuts).length||Object.keys(state.angles).length){
+ if(edits.canUndo||edits.canRedo||state.thinned.length||Object.keys(state.wake).length||state.flowering||state.lamp!=="center"||Object.keys(state.blooms).length||state.removed.length||Object.keys(state.cuts).length||Object.keys(state.angles).length){
   if(!window.confirm("Effacer cet essai local et son historique ?"))return;
  }
  edits.clear();state=initialStudy();choose(0);
 };
 reduced.addEventListener("change",()=>paint());
 atlas.onload=()=>{
- for(const [x,y] of crops)art.push(cropAt(x,y));
- compose();
- if(state.flowering||state.lamp!=="center"||Object.keys(state.blooms).length||state.removed.length||Object.keys(state.cuts).length||Object.keys(state.angles).length)status.textContent=state.stage===3?"Essai local repris. Interventions conservées, historique vide.":"Retrouve tes interventions dans « 4 tiges ».";
+ frame=createPlantArt(atlas);
+ if(state.thinned.length||Object.keys(state.wake).length||state.flowering||state.lamp!=="center"||Object.keys(state.blooms).length||state.removed.length||Object.keys(state.cuts).length||Object.keys(state.angles).length)status.textContent=state.stage===3?"Essai local repris. Interventions conservées, historique vide.":"Retrouve tes interventions dans « 4 tiges ».";
  new ResizeObserver(size).observe(canvas);size();refresh();
  main.dataset.ready="true";
  requestAnimationFrame(function tick(t){if(!document.hidden&&!reduced.matches&&t-lastPaint>29){lastPaint=t;paint(t);}requestAnimationFrame(tick);});
