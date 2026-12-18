@@ -1,0 +1,188 @@
+{
+  "date": "2026-12-18",
+  "timezone": "Europe/Paris",
+  "scope": "Bac 2D, stocks persistants, réseau alimentaire et reprise par Léon",
+  "tests": {
+    "files": 13,
+    "tests": 148,
+    "status": "passed",
+    "after_last_sql_fix": {
+      "files": 2,
+      "tests": 71,
+      "status": "passed",
+      "repeated_subset_not_additional_tests": true
+    }
+  },
+  "typecheck": {
+    "command": [
+      "node",
+      "--max-old-space-size=4096",
+      "node_modules/typescript/bin/tsc",
+      "--noEmit",
+      "--incremental",
+      "false"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 112.54
+  },
+  "sql_permissions": {
+    "command": [
+      "npm",
+      "run",
+      "check:supabase-grants"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 1.81
+  },
+  "lint": {
+    "global_exit_code": 1,
+    "global_errors_before_finish": 5,
+    "global_warnings": 28,
+    "errors_reproduced_on": "280650108559b00434ae836e7bddc203d5d4571a",
+    "corrected_files": [
+      "scripts/fixtures/kq-bed-nutrient-route.jsx",
+      "scripts/fixtures/kq-bed-training.jsx",
+      "src/components/placard/KqBedEcosystem.tsx"
+    ],
+    "targeted_after_fix": {
+      "errors": 0,
+      "warnings": 0,
+      "status": "passed",
+      "reviewer_model": "gpt-6.3-astra"
+    },
+    "global_rerun_after_targeted_fix": false
+  },
+  "standard_build": {
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "exit_code": 137,
+    "duration_seconds": 31.91,
+    "environment_overrides": {
+      "NODE_OPTIONS": "--max-old-space-size=4096",
+      "RAYON_NUM_THREADS": "2",
+      "NEXT_TELEMETRY_DISABLED": "1"
+    }
+  },
+  "webpack_full_build": {
+    "command": [
+      "npm",
+      "run",
+      "build",
+      "--",
+      "--webpack"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 537.92,
+    "environment_overrides": {
+      "NODE_OPTIONS": "--max-old-space-size=4096",
+      "NEXT_TELEMETRY_DISABLED": "1"
+    },
+    "build_mode": "full standard webpack build; no compile-only mode or skipped types"
+  },
+  "build_scope_note": "Webpack a compilé le cœur avant la petite finition des horloges ; cette finition a ensuite été vérifiée dans les parcours Chromium. TypeScript du build et génération complète ont réussi.",
+  "browser_final_panels": [
+    {
+      "width": 320,
+      "height": 640,
+      "panel": "reserve",
+      "open": true,
+      "client": 281,
+      "scroll": 281,
+      "text": "Disponible · 12 N · 5 P · 10 K · 4 Mg",
+      "focus": true,
+      "errors": []
+    },
+    {
+      "width": 320,
+      "height": 640,
+      "panel": "life",
+      "open": true,
+      "client": 281,
+      "scroll": 281,
+      "text": "Matière organique · 4 C/m²",
+      "focus": true,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "panel": "reserve",
+      "open": true,
+      "client": 443,
+      "scroll": 443,
+      "text": "Disponible · 12 N · 5 P · 10 K · 4 Mg",
+      "focus": true,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "panel": "life",
+      "open": true,
+      "client": 443,
+      "scroll": 443,
+      "text": "Matière organique · 4 C/m²",
+      "focus": true,
+      "errors": []
+    }
+  ],
+  "browser_isolated_training": [
+    {
+      "width": 320,
+      "height": 640,
+      "touch": "two leaf targets and apex on actual 2D canvas",
+      "leaf": true,
+      "shadowControl": true,
+      "lightReadings": 2,
+      "stake": true,
+      "regrowth": true,
+      "gameWrites": 0
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "touch": "two leaf targets and apex on actual 2D canvas",
+      "leaf": true,
+      "shadowControl": true,
+      "lightReadings": 2,
+      "stake": true,
+      "regrowth": true,
+      "gameWrites": 0
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "touch": "two leaf targets and apex on actual 2D canvas",
+      "leaf": true,
+      "shadowControl": true,
+      "lightReadings": 2,
+      "stake": true,
+      "regrowth": true,
+      "gameWrites": 0
+    }
+  ],
+  "browser_limits": [
+    "Chromium uniquement, données fictives",
+    "Pas de Safari ni iPhone physique",
+    "Le trajet nutritif utilise des relevés synthétiques"
+  ],
+  "git_core_import": {
+    "status": "passed",
+    "source_commit": "ae253199c6a08314e20d2a7e8572e0a5c5e79d6d",
+    "imported_commit": "ae253199c6a08314e20d2a7e8572e0a5c5e79d6d",
+    "source_tree": "ebabaa9c1e460e7d56b8ee0bc4dfee98251df8c1",
+    "imported_tree": "ebabaa9c1e460e7d56b8ee0bc4dfee98251df8c1"
+  },
+  "production_access": false,
+  "public_branch_authorized": true,
+  "automatic_vercel_deployment_for_branch": false,
+  "simulation_limits": [
+    "Paramètres de jeu sans calibration agronomique",
+    "Bilan C distinct des N/P/K/Mg de biomasse",
+    "Rations de proies sans démographie détaillée",
+    "Anciennes doses écrasées non reconstituables"
+  ]
+}

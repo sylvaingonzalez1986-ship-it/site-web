@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-18",
+  "repository": "sylvaingonzalez1986-ship-it/site-web",
+  "branch": "astra/ecosysteme-bac-2026-12-18",
+  "base": "ef9556cf314f79e5908cdf5e4e3fa33f66db9918",
+  "transport": "Connexion GitHub ; les identifiants de commits diffèrent des références locales.",
+  "code_and_runtime_assets_preserved": true,
+  "reference_assets_delivered_separately": {
+    "archive": "Kanab-Quest-References-Graphiques-2026-12-18.zip",
+    "files": [
+      {
+        "path": "docs/bete-de-concours/refonte-3d/references/ferme-et-lanterne.png",
+        "bytes": 2546853,
+        "sha256": "ac918e3e58f199bd9151ff2034cb8fde41faa82dadf58c8ed55bf1eabda2e928"
+      },
+      {
+        "path": "docs/bete-de-concours/refonte-3d/references/quartier-gouttieres-paves.png",
+        "bytes": 2600083,
+        "sha256": "8c416fe7b52d809128c390ea7e0da2e74972b68e78a60691f510ae5b762799da"
+      }
+    ],
+    "runtime_usage": "Aucune référence dans le code ou les écrans du jeu."
+  },
+  "commits": [
+    {
+      "source_commit": "3fe18569eea0bb8bc97818ce341f6760fd8dd145",
+      "source_tree": "00338e9a1fa700170bd4c2d296fa295c47205da4",
+      "published_commit": "a9581b6a162af4b5a24917bcb6ee35530b7a1199",
+      "published_tree": "446552ccb522d84b60e1c33c562fd9636e282da9",
+      "code_and_runtime_assets_preserved": true
+    },
+    {
+      "source_commit": "280650108559b00434ae836e7bddc203d5d4571a",
+      "source_tree": "2e38bd10c610d1455cf1246c0fbff9d982741ff5",
+      "published_commit": "99b6e831e580a85694598123099be9af45d31187",
+      "published_tree": "20497fa5dad9f8b134501e9c89a7e4ee647397ce",
+      "code_and_runtime_assets_preserved": true
+    },
+    {
+      "source_commit": "ae253199c6a08314e20d2a7e8572e0a5c5e79d6d",
+      "source_tree": "ebabaa9c1e460e7d56b8ee0bc4dfee98251df8c1",
+      "published_commit": "526026b768a98c3b2b087298ce81858dca798f6f",
+      "published_tree": "e0b5eea5d0e7c2047da87373668061fd924a4700",
+      "code_and_runtime_assets_preserved": true
+    },
+    {
+      "source_commit": "c49247281132e8b2eb625e8ed8d82a6cff0c6d14",
+      "source_tree": "9e6a60db5449c325a331ab8229a011fa797dcecb",
+      "published_commit": "014dc215736316ee1b9058b9a28b01c1b752ca84",
+      "published_tree": "2fa71690fad94841d4c7b644540f559220a87e85",
+      "code_and_runtime_assets_preserved": true
+    }
+  ]
+}

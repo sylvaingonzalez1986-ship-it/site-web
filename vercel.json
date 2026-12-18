@@ -1,7 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
-    "deploymentEnabled": { "reprise-astra-2026-12-17": false }
+    "deploymentEnabled": {
+      "reprise-astra-2026-12-17": false,
+      "astra/ecosysteme-bac-2026-12-18": false
+    }
   },
   "functions": {
     "src/app/api/checkout/viva/route.ts": { "regions": ["cdg1"] },

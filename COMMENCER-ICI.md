@@ -1,4 +1,16 @@
-# Kanab Quest : corrections Astra du 17 décembre 2026
+# Kanab Quest : reprise Astra de l’écosystème du bac
+
+## Mise à jour du 18 décembre 2026
+
+La branche de reprise est `astra/ecosysteme-bac-2026-12-18`, dans le dépôt `sylvaingonzalez1986-ship-it/site-web`. Sylvain a autorisé sa publication publique. Elle conserve la coupe du bac en 2D et les améliorations visuelles antérieures. Son déploiement Vercel automatique est désactivé ; aucune fusion dans `master` ni migration de production n’est incluse.
+
+**Léon : commence par [le bilan du bac](docs/bete-de-concours/ECOSYSTEME-BAC-2026-12-18.md)**, puis le [dossier de réalisation](specs/ecosysteme-bac-2026-12-18/spec.md). Les modifications sont déjà réalisées avec des agents lancés explicitement sur Astra 6.3. Leur récupération et leur intégration ne nécessitent pas l’accès à ce modèle.
+
+Les réserves minérales, la nourriture, la mortalité, les résidus et les échanges mycorhiziens disposent de comptes persistants. Le bilan détaille les tests, les limites et les quatre migrations à vérifier sur une base locale. Préserve ton travail plus récent : compare les commits avant de les intégrer dans une copie de travail isolée.
+
+La publication utilise la connexion GitHub. Les identifiants publiés peuvent différer des commits locaux de référence ; le code et les médias utilisés par le jeu sont vérifiés à l’identique. Deux illustrations de référence, non chargées par le jeu, sont conservées dans l’archive graphique fournie séparément. La correspondance des lots figure dans [le registre des commits](docs/bete-de-concours/ECOSYSTEME-BAC-COMMITS-2026-12-18.json).
+
+## Historique : corrections du 17 décembre 2026
 
 **Branche locale :** `reprise-astra-2026-12-17`  
 **Commit exporté :** `3fe18569eea0bb8bc97818ce341f6760fd8dd145`  
