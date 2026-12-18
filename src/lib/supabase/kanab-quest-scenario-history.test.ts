@@ -46,7 +46,7 @@ describe("server culture scenario history", () => {
     ]);
     expect(await getKqRecentSituationCodes(userId)).toEqual([...recent, ...older]);
     expect(historyCalls).toEqual([
-      ["select", "scenario_codes,status,state"], ["eq", "user_id", userId], ["in", "status", ["completed", "abandoned"]],
+      ["select", "scenario_codes,status,state,beta_reset_archived"], ["eq", "user_id", userId], ["in", "status", ["completed", "abandoned"]],
       ["order", "started_at", { ascending: false }], ["order", "id", { ascending: false }], ["limit", 12],
     ]);
   });
@@ -54,6 +54,7 @@ describe("server culture scenario history", () => {
   it("counts reached abandoned stages and ignores unknown or malformed history", async () => {
     const path = buildKqScenarioPath(42);
     database([
+      { scenario_codes: path, status: "abandoned", state: {stageIndex:4}, beta_reset_archived:true },
       { scenario_codes: path, status: "abandoned", state: { stageIndex: 1 } },
       { scenario_codes: ["SIT-999", path[2], null], status: "completed", state: {} },
       { scenario_codes: path, status: "abandoned", state: {} },

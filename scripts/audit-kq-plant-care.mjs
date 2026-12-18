@@ -12,6 +12,7 @@ const zoneId="bac-essai",start=Date.UTC(2026,11,17,6);
 const at=h=>new Date(start+h*3600000).toISOString();
 const cycle={version:1,plantedAt:at(-24),stage:"growth",events:["installation","growth","flowering","maturation","harvest"].map((kind,i)=>({kind,opensAt:at([-10,0,18,24,30][i]),closesAt:at([-1,17,23,29,33][i]),status:"available"}))};
 let plantCare,hour,fail,commands,conflict;
+const generation="beta-conduite-fixture";
 const server=await createServer({root,cacheDir:resolve(out,"cache"),configFile:false,optimizeDeps:{include:["lucide-react"],exclude:["next/image"]},resolve:{alias:{"@":resolve(root,"src")},dedupe:["react","react-dom"]},server:{host:"127.0.0.1",port:3679,strictPort:true,hmr:false,watch:null},plugins:[{
  name:"plant-fixture",enforce:"pre",configureServer(s){s.middlewares.use(async(req,res,next)=>{
   if(req.url.startsWith("/?hour=")){
@@ -28,7 +29,7 @@ const server=await createServer({root,cacheDir:resolve(out,"cache"),configFile:f
   if(req.url!=="/api/arena/placard/runs/11111111-2222-4333-8444-555555555555/plant")return next();
   res.setHeader("Content-Type","application/json");
   const serverNow=at(hour);
-  if(req.method==="GET")return res.end(JSON.stringify({zoneId,cycle,stageIndex:1,serverNow,plantCare}));
+  if(req.method==="GET")return res.end(JSON.stringify({zoneId,cycle,stageIndex:1,serverNow,plantCare,generation}));
   let body="";for await(const chunk of req)body+=chunk;
   const input=JSON.parse(body);
   commands.push(input);
@@ -55,7 +56,8 @@ try{
  const report=[];
  const lastLeaf=process.argv.includes("--last-leaf");
  const foliage=process.argv.includes("--foliage"),witness=process.argv.includes("--witness"),cache=process.argv.includes("--cache");
- const sizes=lastLeaf?[[320,568],[390,844],[568,320],[844,390],[1250,940]]:[[320,640],[390,844],[844,390],[1250,940]];
+ const unified=process.argv.includes("--unified");
+ const sizes=unified?[[320,568],[390,844],[667,375],[844,390],[1250,940]]:lastLeaf?[[320,568],[390,844],[568,320],[844,390],[1250,940]]:[[320,640],[390,844],[844,390],[1250,940]];
  for(const [width,height] of sizes){
   if(witness&&width!==320&&width!==1250||(foliage||cache)&&width!==320)continue;
   hour=2;plantCare=null;commands=[];fail=conflict=false;
@@ -103,6 +105,102 @@ try{
    await p.select("[data-plant-revision] select",id);
   };
   const submit=async n=>{await press("[data-plant-confirm]");await rev(n);};
+  if(unified){
+   function seed(key,degrees){
+    const now=Date.parse(at(hour)),{tick}=getKqPlantView(cycle,now,plantCare??undefined);
+    const state={phase:"playing",rulesVersion:3,stageIndex:1,warehouse:{version:2,zoneId},cultureCycle:cycle,plantCare};
+    const command={kind:"orient",key,angle:degrees*Math.PI/180};
+    plantCare=prepareKqPlantCommand(state,now,{expectedZoneId:zoneId,expectedTick:tick,expectedStageIndex:1,
+     expectedGeneration:generation,expectedRevision:plantCare?.revision??0,command}).plantCare;
+   }
+   seed("2",54);seed("3",-60);
+   const toggle="[data-sylvain-target=plant-light]",list="[data-plant-light-select]",panel="[data-plant-light-reading]";
+   const setAngle=degrees=>p.$eval("[data-plant-revision] input", (e,d)=>{
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,String(d));
+    e.dispatchEvent(new Event("input",{bubbles:true}));
+    e.dispatchEvent(new Event("change",{bubbles:true}));
+   },degrees);
+   const selectBourgeon=async()=>{
+    await press(toggle);await p.select(list,"n:2#0/-1");await p.waitForSelector(panel,{visible:true});
+   };
+   await open(2);
+   if(process.argv.includes("--rays")){
+    const reading=()=>p.$eval(panel,n=>n.textContent);
+    const see=async name=>{
+     await p.$eval("[data-plant-revision] canvas",e=>e.closest("dialog").scrollTo(0,0));
+     await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+     await snap(name);
+    };
+    const again=async()=>{
+     await press(toggle);await p.select(list,"n:1#1/-1");
+     await p.waitForSelector(panel,{visible:true});
+    };
+    await again();
+    assert.match(await reading(),/2G².*0 % de direct.*haute droite/);
+    await select("section","1:1");
+    assert.match(await reading(),/aperçu inchangé.*basse droite/);
+    await submit(3);await select("section","0:0");await submit(4);
+    await press('[data-plant-tool="thin"]');
+    assert.match(await reading(),/2G².*0 % de direct.*5 bloqués.*basse droite.*tige 2/);
+    assert.match(await p.$eval("[data-plant-revision] fieldset",f=>f.textContent),/0,84 u/);
+    await see("2g-deux-coupes");
+    await press("[data-plant-revision] canvas + button");await see("2g-loupe");
+    await press("[data-plant-try-leaf]");
+    assert.match(await reading(),/0 % → 80 % de direct.*1 bloqué.*basse gauche/);
+    assert.equal(commands.length,2);
+    await see("2g-apercu");
+    await press("[data-plant-cancel]");
+    assert.match(await reading(),/0 % de direct.*basse droite/);
+    assert.equal(commands.length,2);
+    await press("[data-plant-try-leaf]");await submit(5);
+    assert.equal(plantCare.last.command.id,"1@1");
+    await cutaway(5);await press("[data-plant-open]");await rev(5);await again();
+    assert.match(await reading(),/80 % de direct.*basse gauche/);
+    await press("[data-plant-try-leaf]");
+    assert.match(await reading(),/80 % → 100 % de direct.*5\/5/);
+    await submit(6);
+    assert.equal(plantCare.last.command.id,"1@0");
+    assert.equal(commands.length,4);assert.deepEqual(errors,[]);
+    await see("2g-direct");
+    report.push({width,height,direct:[0,80,100],confirmed:commands.length,revision:plantCare.revision});
+    console.log(report.at(-1));await p.close();continue;
+   }
+   if(width===320){
+    await press('[data-plant-tool="defoliate"]');
+    const leafMenu="[data-plant-revision] fieldset select";
+    const ids=await p.$$eval(leafMenu+" option",opts=>opts.map(o=>o.value).filter(Boolean));
+    assert.equal(ids.length,19);
+    for(const id of ids){
+     await p.select(leafMenu,id);
+     await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>r())));
+     assert.deepEqual(errors,[],id);
+     assert.ok(await p.$("[data-plant-confirm]:enabled"),id);
+    }
+    assert.equal(commands.length,0);
+   }
+   await select("orient","3");await selectBourgeon();
+   assert.equal(await p.$$eval(list+" option",opts=>opts.filter(o=>o.value).length),27);
+   assert.match(await p.$eval(panel,n=>n.textContent),/0 % de direct/);
+   await snap("unifie-ombre");
+   await setAngle(-38);await p.waitForFunction(()=>document.querySelector("[data-plant-light-reading]")?.textContent.includes("100 % de direct"));
+   await snap("unifie-avant-confirmation");
+   assert.equal(commands.length,0);
+   await press("[data-plant-cancel]");
+   assert.match(await p.$eval(panel,n=>n.textContent),/0 % de direct/);
+   await p.select("[data-plant-revision] fieldset select","3");await setAngle(-38);await submit(3);
+   assert.equal(commands.length,1);assert.equal(commands[0].expectedGeneration,generation);
+   assert.equal(plantCare.last.command.key,"3");
+   await cutaway(3);await press("[data-plant-open]");await rev(3);await selectBourgeon();
+   assert.match(await p.$eval(panel,n=>n.textContent),/100 % de direct/);
+   assert.equal(commands.length,1);assert.deepEqual(errors,[]);
+   await snap("unifie-reprise");
+   hour=29;await open(3);await snap("unifie-floraison");
+   const ending=getKqPlantView(cycle,Date.parse(at(hour)),plantCare).study;
+   assert.ok(ending.progress["2:0"]>0);
+   report.push({width,height,direct:[0,100],confirmed:commands.length,revision:plantCare.revision,
+    progress:ending.progress["2:0"],floralFill:ending.blooms["2:0"]??0});
+   console.log(report.at(-1));await p.close();continue;
+  }
   if(lastLeaf){
    // Replay actual journal entries up to the penultimate leaf. No fabricated score.
    const {baseLeaves,branches}=await server.ssrLoadModule("/src/components/placard/kq-four-study.ts");
@@ -111,14 +209,14 @@ try{
    for(const id of leaves.slice(0,-2)){
     const state={phase:"playing",rulesVersion:3,stageIndex:1,warehouse:{version:2,zoneId},cultureCycle:cycle,plantCare};
     plantCare=prepareKqPlantCommand(state,now,{expectedZoneId:zoneId,expectedTick:tick,expectedStageIndex:1,
-     expectedRevision:plantCare?.revision??0,command:{kind:"defoliate",id}}).plantCare;
+     expectedGeneration:generation,expectedRevision:plantCare?.revision??0,command:{kind:"defoliate",id}}).plantCare;
    }
    await open(plantCare.revision);
    await select("defoliate",leaves.at(-2));
-   assert.equal(await p.$("[data-plant-cancel]"),null);
+   assert.ok(await p.$("[data-plant-cancel]"));
    await submit(leaves.length-1);
    await select("orient","1");
-   assert.equal(await p.$("[data-plant-cancel]"),null);
+   assert.ok(await p.$("[data-plant-cancel]"));
    await select("defoliate",leaves.at(-1));
    await p.focus("[data-plant-confirm]");
    assert.match(await p.$eval("[data-plant-confirm]",b=>document.getElementById(b.getAttribute("aria-describedby")).innerText),/risques de perdre/);
@@ -225,14 +323,14 @@ try{
   }
   await select("section","1:0");assert.equal(commands.length,0);
   await snap("coupe");await submit(1);
-  assert.equal(plantCare.entries[0].command.kind,"section");
+  assert.equal(plantCare.last.command.kind,"section");
   hour=15;await open(1);await select("thin","1:1");await snap("gourmands");
   await submit(2);
   await close();const before=await canopy(2);
   await p.screenshot({path:resolve(out,width+"-bac-avant.png")});
   await press("[data-plant-open]");await rev(2);
   await select("orient","0");await p.focus("[data-plant-revision] input");await p.keyboard.press("ArrowRight");await p.keyboard.press("End");
-  await submit(3);assert.ok(plantCare.entries[2].command.angle>0);
+  await submit(3);assert.ok(plantCare.last.command.angle>0);
   await close();const after=await canopy(3);
   assert.notEqual(after,before);
   await p.screenshot({path:resolve(out,width+"-bac-apres.png")});
@@ -242,7 +340,7 @@ try{
   await select("defoliate","base@0");fail=true;await press("[data-plant-confirm]");
   await p.waitForFunction(()=>document.body.textContent.includes("Échec temporaire"));
   assert.equal(plantCare.revision,3);conflict=true;await submit(4);
-  assert.equal(plantCare.entries.at(-1).command.id,"base@2");
+  assert.equal(plantCare.last.command.id,"base@2");
   assert.ok(await p.evaluate(()=>document.body.textContent.includes("La culture a changé")));
   await select("defoliate","base@0");await submit(5);
   hour=29;await open(5);await snap("fleurs");
@@ -256,5 +354,5 @@ try{
   report.push({width,height,before,after,commands:commands.length,revision:plantCare.revision,errors});
   console.log(report.at(-1));await p.close();
  }
- await writeFile(resolve(out,lastLeaf?"derniere-feuille.json":foliage?"feuillage.json":cache?"cache.json":witness?"temoins.json":"resultats.json"),JSON.stringify({browser:await browser.version(),report},null,2));
+ await writeFile(resolve(out,process.argv.includes("--rays")?"rayons-2G.json":unified?"conduite-unifiee.json":lastLeaf?"derniere-feuille.json":foliage?"feuillage.json":cache?"cache.json":witness?"temoins.json":"resultats.json"),JSON.stringify({browser:await browser.version(),report},null,2));
 }finally{await browser?.close();await server.close();}

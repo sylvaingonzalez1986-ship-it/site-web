@@ -1,18 +1,20 @@
 // Pure simulation shared by the authoritative replay and the 2D study. Coordinates are registration marks in atlas.png.
 // Each path component after the original stem is a side, never a list index.
 export type Point = [number, number];
-type Cut = { level: number; readings: number; frozen?: number; modern?:true };
+type Cut = { level: number; readings: number; frozen?: number; modern?:true; recut?:true };
 const lamps=["center","left","right","off"] as const;
 type Lamp=typeof lamps[number];
 type Floret={induction:number; bloom:number; fill:number};
+type LightHistory={first:number; streak:number};
 export type Study = {
- florets:Record<string,Floret>;
+ florets:Record<string,Floret>; lightHistory:Record<string,LightHistory>;
  lamp:Lamp; flowering:boolean; progress:Record<string,number>; blooms:Record<string,number>;
  wake:Record<string,number>; ages:Record<string,number>; induction:Record<string,number>;
  fill:Record<string,number>; thinned:string[]; wound:number; transition:number;
  stage: number; cuts: Record<string,Cut>; angles: Record<string,number>; removed:string[] };
-export function initialStudy(): Study { return {florets:{},wake:{},ages:{},induction:{},fill:{},thinned:[],wound:0,transition:0,lamp:"center",flowering:false,progress:{},blooms:{},stage:0,cuts:{},angles:{},removed:[]}; }
+export function initialStudy(): Study { return {florets:{},lightHistory:{},wake:{},ages:{},induction:{},fill:{},thinned:[],wound:0,transition:0,lamp:"center",flowering:false,progress:{},blooms:{},stage:0,cuts:{},angles:{},removed:[]}; }
 export const lastReading = 7;
+const floralReadiness = 3;
 export const maxAngle = Math.PI / 3;
 type Blade = { name:string; p:Point; mask:Point[]; tier:number };
 // Outlines digitised on the fourth atlas pose, in source pixels. The two
@@ -62,7 +64,6 @@ const foliage:Blade[][]=[
   blade("Haute droite",1,[1132,928],[[1108,926],[1124,916],[1155,918],[1165,950],[1147,939],[1120,939],[1102,936]]),
  ],
 ];
-export const maxCuts=512;
 export const parts: {name:string; base:Point; tip:Point; points:Point[]; joins:Point[]; mask:Point[]; leaves:Blade[]}[] = [
  {leaves:foliage[0],name:"Extérieure gauche",base:[260,345],tip:[139,199],points:[[184,284],[153,239]],joins:[[229,327],[169,263]],
   mask:[[0,140],[177,140],[191,217],[216,217],[232,280],[293,303],[293,345],[0,345]]},
@@ -97,7 +98,6 @@ function growth(age:number) {
 export function branches(state:Study, ages:Record<string,number>={},includeDormant=false):Branch[] {
  const result:Branch[]=[];
  const stripped=new Set(state.removed),lost=new Set(state.thinned);
- const space=Object.keys(state.cuts).length<maxCuts;
  function append(key:string,index:number,name:string,j:Point,rotation:number,age:number,depth:number,legacy=false) {
   const part=parts[index],cut=state.cuts[key];
   const progress=state.progress[key]??cut?.frozen??age;
@@ -140,7 +140,7 @@ export function branches(state:Study, ages:Record<string,number>={},includeDorma
   // flowers have no history and are credited at their existing fill.
   const quality=bloom?(state.fill[key]??bloom)/bloom:0;
   const weak=depth>0&&progress>0&&!cut&&age>=4&&progress<Math.min(age*.45,3);
-  result.push({nodes,induction,quality,weak,maturity:bloom,progress,bloom,leaves,removed,severed,canCut:space&&ready&&!cut,key,index,name,j,angle,scale,points,joins,extent:local(part.tip),tip:cut?points[cut.level]:local(part.tip),ready,cut});
+  result.push({nodes,induction,quality,weak,maturity:bloom,progress,bloom,leaves,removed,severed,canCut:ready&&(!cut||cut.level>0),key,index,name,j,angle,scale,points,joins,extent:local(part.tip),tip:cut?points[cut.level]:local(part.tip),ready,cut});
  }
  parts.forEach((p,i)=>append(String(i),i,p.name,p.base,0,lastReading,0));
  for(const b of result){
@@ -156,14 +156,20 @@ export function branches(state:Study, ages:Record<string,number>={},includeDorma
  }
  return result;
 }
+export function canSection(b:Branch,level:number){
+ return b.canCut&&(level===0||level===1)&&(!b.cut||level<b.cut.level)
+   &&(b.key.indexOf(":")<0||b.progress>=(level?2:1));
+}
 export function cutImpact(b:Branch,level:number){
- if(!b.canCut||(level!==0&&level!==1))return 0;
+ if(!canSection(b,level))return 0;
  return b.leaves.filter(l=>parts[b.index].leaves[l.index].tier>level).length;
 }
 export function defoliate(state:Study,id:string):Study {
  if(state.stage!==3)return state;
  if(!baseLeaves(state).some(l=>l.id===id)&&!branches(state).some(b=>b.ready&&b.leaves.some(l=>l.id===id)))return state;
- return {...state,removed:[...state.removed,id],wound:Math.min(1,state.wound+.035)};
+ const l=shape(state).blades.find(leaf=>leaf.id===id);
+ const surface=l?area(l.poly)/unitArea:0;
+ return {...state,removed:[...state.removed,id],wound:woundAfter(state,.024+.045*surface)};
 }
 export function orient(state:Study,key:string,angle:number):Study {
  if(state.stage!==3||!Number.isFinite(angle)||Math.abs(angle)>maxAngle||
@@ -184,7 +190,7 @@ export function thinImpact(state:Study,key:string){
 }
 export function sectionImpact(state:Study,key:string,level:number){
  const list=branches(state),b=list.find(x=>x.key===key);
- if(!b?.canCut||(level!==0&&level!==1))return impact([]);
+ if(!b||!canSection(b,level))return impact([]);
  const roots=b.nodes.filter(n=>n.level>level).map(n=>n.childKey);
  const loss=impact(list.filter(x=>under(x.key,roots)));
  return {...loss,leaves:loss.leaves+cutImpact(b,level),flowers:loss.flowers+Number(b.bloom>0)+b.nodes.filter(n=>n.level>level&&n.floret>0).length};
@@ -192,31 +198,34 @@ export function sectionImpact(state:Study,key:string,level:number){
 function prune(state:Study,roots:string[],wound:number):Study {
  const keep=(key:string)=>!under(key,roots);
  const trim=<T>(map:Record<string,T>)=>Object.fromEntries(Object.entries(map).filter(([key])=>keep(key)));
- return {...state,wound:Math.min(1,state.wound+wound),cuts:trim(state.cuts),angles:trim(state.angles),
+ return {...state,wound:woundAfter(state,wound),cuts:trim(state.cuts),angles:trim(state.angles),
    progress:trim(state.progress),ages:trim(state.ages),wake:trim(state.wake),blooms:trim(state.blooms),
-   florets:trim(state.florets),induction:trim(state.induction),fill:trim(state.fill),thinned:state.thinned.filter(keep),
+   florets:trim(state.florets),lightHistory:trim(state.lightHistory),induction:trim(state.induction),fill:trim(state.fill),thinned:state.thinned.filter(keep),
    removed:state.removed.filter(id=>keep(id.split("@")[0]))};
 }
 export function thin(state:Study,key:string):Study {
  if(state.stage!==3||!key.includes(":")||!branches(state).some(b=>b.key===key))return state;
- const next=prune(state,[key],.12);
+ const loss=thinImpact(state,key);
+ const next=prune(state,[key],.07+.02*loss.leaves+.04*loss.flowers+.012*loss.branches);
  next.thinned.push(key);
  return next;
 }
 export function section(state:Study,key:string,level:number):Study {
  const b=branches(state).find(s=>s.key===key);
- if(state.stage!==3||!b?.canCut||(level!==0&&level!==1))return state;
+ if(state.stage!==3||!b||!canSection(b,level))return state;
  const parent=state.cuts[key.slice(0,key.lastIndexOf(":"))];
- const cut:Cut={level,readings:0,modern:true};
- if(key.includes(":"))cut.frozen=state.ages[key]??parent.readings;
- const next=prune(state,b.nodes.filter(n=>n.level>level).map(n=>n.childKey),.16);
+ const cut:Cut={level,readings:0,modern:true,...(b.cut?{recut:true as const}:{})};
+ if(key.includes(":"))cut.frozen=b.cut?.frozen??state.ages[key]??parent?.readings??lastReading;
+ const loss=sectionImpact(state,key,level);
+ const next=prune(state,b.nodes.filter(n=>n.level>level).map(n=>n.childKey),.12+.03*loss.leaves+.06*loss.flowers+.015*loss.branches);
  next.cuts[key]=cut;
  delete next.blooms[key];delete next.induction[key];delete next.fill[key];
  return next;
 }
 // Horizontal travel per vertical drawing unit, shared with the beam overlay.
 export function lampSlope(lamp:Lamp){
- return lamp==="left"?.62:lamp==="right"?-.62:0;
+ void lamp;
+ return 0;
 }
 export function illuminate(state:Study,lamp:Lamp):Study {
  if(state.stage!==3||state.lamp===lamp||!lamps.includes(lamp))return state;
@@ -228,8 +237,7 @@ export function flower(state:Study,flowering:boolean):Study {
 }
 
 type Obstacle={id:string; poly:Point[]; open?:boolean};
-const maxBranches=4+2*maxCuts;
-// Parallel light from several directions, projected onto narrow vertical strips.
+// One vertical obstacle pass, sampled at five nearby points per receiver.
 // Keep the nearest two distinct silhouettes to ignore the receiver itself.
 // This bounds work even when many overlapping branches share a single strip.
 function lightMap(shapes:Obstacle[],slope:number){
@@ -256,7 +264,7 @@ function lightMap(shapes:Obstacle[],slope:number){
  return ([x,y]:Point,id:string)=>{
   const pair=columns.get(Math.floor((x+slope*y)/2));
   const nearest=pair?.[0].id===id?pair[1]:pair?.[0];
-  return !nearest||nearest.y>=y-1;
+  return !nearest||nearest.y>=y-1?null:nearest;
  };
 }
 function area(poly:Point[]){
@@ -271,7 +279,11 @@ const unitArea=area(trunkLeaves[0].mask);
 // These are illustration and game units only. A dark lamp contributes nothing.
 // Five samples approximate direct light plus a small diffuse share in shade.
 // The capture score weights the remaining blade silhouettes by their area.
-export function exposure(state:Study,vigor=1){
+function woundAfter(state:Study,amount:number){
+ // Injury debt accumulates; it is not clipped before computing the growth penalty.
+ return state.wound+amount*(state.flowering?1.35:1)*(1+Math.min(2,state.wound)*.35);
+}
+function shape(state:Study){
  const axes=branches(state,{},true);
  const blades=baseLeaves(state).map(({id,p,mask})=>({id,p,poly:mask}));
  const stems:Obstacle[]=[];
@@ -287,18 +299,30 @@ export function exposure(state:Study,vigor=1){
   }
   stems.push({id:b.key,open:true,poly:[b.j,...b.points.slice(0,b.cut?.level??2),b.tip]});
  }
- const shapes=[...blades,...stems];
- // At y=0 the projected source intercept is x+slope*y. A lamp on the
- // left sends the beam down and right. Its falloff across the scene is
- // independent of which silhouettes actually intersect the beam.
- const offset=-lampSlope(state.lamp);
- const rays=[-.48,-.22,0,.22,.48].map(slope=>lightMap(shapes,slope+offset));
- function lightAt(p:Point,id:string){
-  const distance=state.lamp==="left"?p[0]:720-p[0];
-  const field=state.lamp==="off"?0:state.lamp==="center"?1:Math.max(0,Math.min(1,(600-distance)/360));
-  const direct=field===0?0:rays.filter(ray=>ray(p,id)).length/rays.length;
-  return {field,direct,light:field*(.25+.75*direct)};
- }
+ return {axes,blades,stems};
+}
+// Shared by the simulation and the overlay. Disc positions are UI only.
+export const probes=[-4,-2,0,2,4] as const;
+function lightSampler(shapes:Obstacle[],on:boolean){
+ const ray=lightMap(shapes,0);
+ return (p:Point,id:string)=>{
+  const stops=probes.map(dx=>ray([p[0]+dx,p[1]],id));
+  const mask=stops.map(hit=>on&&hit===null);
+  const direct=mask.filter(Boolean).length/probes.length;
+  return {field:Number(on),direct,light:on?.25+.75*direct:0,mask,stops};
+ };
+}
+let referenceDirect:Map<string,number>|undefined;
+function baselineDirect(){
+ if(referenceDirect)return referenceDirect;
+ const {axes,blades,stems}=shape({...initialStudy(),stage:3});
+ const sample=lightSampler([...blades,...stems],true);
+ return referenceDirect=new Map(axes.flatMap(b=>b.nodes.map(n=>[n.childKey,sample(n.p,b.key).direct])));
+}
+export function exposure(state:Study,vigor=1){
+ const {axes,blades,stems}=shape(state);
+ const lightAt=lightSampler([...blades,...stems],state.lamp!=="off");
+ const baseline=baselineDirect();
  const leaves=blades.map(({id,p,poly})=>({id,p,...lightAt(p,id),surface:area(poly)/unitArea}));
  const capture=leaves.reduce((sum,l)=>sum+l.surface*l.light,0);
  // The first intact apex inhibits its axils. A sustained bend can release
@@ -307,13 +331,20 @@ export function exposure(state:Study,vigor=1){
   key,p,progress,bloom,induction,quality,weak,maturity,scale,...lightAt(p,key),
  }));
  const apexLight=new Map(tips.map(t=>[t.key,t.light]));
- let slots=maxBranches-axes.length-state.thinned.length;
+
  const nodes=axes.flatMap(b=>b.nodes.map(n=>{
   const light=lightAt(n.p,b.key);
   // Local tie radians in this atlas only. Inherited rotation changes
   // illumination but is not a second tie on every descendant.
   const bend=Math.max(0,Math.min(1,(Math.abs(state.angles[b.key]??0)-.38)/.58));
-  const release=b.cut?Number(n.level===b.cut.level):n.level===1&&b.ready?bend*.8:0;
+  const remembered=state.lightHistory?.[n.childKey];
+  const first=remembered?.first??baseline.get(n.childKey)??light.direct;
+  const brightening=light.direct>=.6-1e-8&&light.direct-first>=.2-1e-8;
+  const streak=brightening?Math.min(2,(remembered?.streak??0)+1):0;
+  // A cut releases the axils immediately; a bend or light gain only
+  // removes dominance following two distinct favourable readings.
+  const release=b.cut?Number(n.level===b.cut.level):b.ready&&streak>=2?Math.max(.5,bend*.8):0;
+
   let drive=0;
   if(n.status==="waking"&&n.wake<1)drive=Math.max(.15,release);
   // Transition progressively closes the window for long vegetative
@@ -321,15 +352,15 @@ export function exposure(state:Study,vigor=1){
   // An axil already wearing florets cannot switch into an elongated
   // shoot when the lamp moves or the flowering phase is paused.
   const available=b.bloom>0||n.floretInduction>0?0:state.flowering?1-state.transition:1;
-  if(n.status==="dormant"&&release*available>0&&light.light>0&&slots>0){
-   drive=release*available;slots--;
+  if(n.status==="dormant"&&release*available>0&&light.light>0){
+   drive=release*available;
   }
   // Upper sites share the terminal cluster's light while it exists.
   // After a high cut each retained floret relies on its own axil.
   const floralSite=n.level===1&&n.status==="dormant"&&!drive&&
-    (n.floretInduction>0||(!b.cut&&b.progress===lastReading));
+    (n.floretInduction>0||(!b.cut&&b.progress>=floralReadiness));
   const floretLight=.25*light.light+.75*(apexLight.get(b.key)??light.light);
-  return {...n,...light,drive,floralSite,floretLight,scale:b.scale,parent:b.key};
+  return {...n,...light,drive,floralSite,floretLight,first,streak,scale:b.scale,parent:b.key};
  }));
  const waking=new Set(nodes.filter(n=>n.wake<1&&n.status==="waking").map(n=>n.childKey));
  const demand=nodes.filter(n=>n.drive>0).length+tips.filter(t=>!waking.has(t.key)&&
@@ -337,15 +368,20 @@ export function exposure(state:Study,vigor=1){
  // Game units only. Injury temporarily throttles leaf supply. Work on
  // initiation, length, floral induction and filling is mutually exclusive
  // per site and is charged against the same finite whole-plant capture.
- const health=1-.55*state.wound;
- const supply=health*capture*(Number.isFinite(vigor)?Math.max(0,Math.min(1,vigor)):0);
+ const health=1/(1+1.4*state.wound);
+ const environment=Number.isFinite(vigor)?Math.max(0,Math.min(1,vigor)):0;
+ const activity=health*environment;
+ const supply=activity*capture;
  const budget=12*supply;
  const floretDemand=state.flowering?.1*nodes.filter(n=>n.floralSite&&n.floret<1).length:0;
- const factor=Math.min(1,supply/.8,budget/Math.max(1,demand+floretDemand));
+ const factor=Math.min(activity,supply/.8,budget/Math.max(1,demand+floretDemand));
  const allocation=tips.map(t=>{
   const gain=waking.has(t.key)?0:t.light*factor;
-  const length=Math.min(lastReading-t.progress,gain);
-  const floral=state.flowering&&t.progress===lastReading?gain:0;
+  // Flowering sites can begin filling while an established axis finishes
+  // elongating; both uses draw from the very same gain for this reading.
+  const reproductive=state.flowering&&t.progress>=floralReadiness&&t.bloom<1;
+  const length=Math.min(lastReading-t.progress,gain*(reproductive?.28:1));
+  const floral=reproductive?gain-length:0;
   const induce=Math.min(1-t.induction,floral);
   const fill=t.induction===1?Math.min(1-t.bloom,floral/4):0;
   return {length,induce,fill};
@@ -375,12 +411,28 @@ export function exposure(state:Study,vigor=1){
  const mean=capacity?mass/capacity:0;
  const variance=capacity?sites.reduce((a,t)=>a+t.capacity*(t.bloom-mean)**2,0)/capacity:0;
  const uniformity=mass?Math.max(0,1-2*Math.sqrt(variance)):0;
- return {tips,leaves,nodes,capture,factor,demand,floretDemand,budget,spent,health,quality,uniformity,mass,allocation,starts,lateral};
+ const forks=axes.filter(b=>!b.key.includes(":")).map(b=>({key:b.key,p:b.j,...lightAt(b.j,b.key)}));
+ // Extra attachment marks do not create sites or compete for plant supply.
+ const joins=axes.flatMap(b=>{
+  if(b.cut||b.progress<1||b.scale<=0)return [];
+  const part=parts[b.index],fans=part.leaves.filter(l=>l.tier===2);
+  if(!fans.length)return [];
+  const [x0,y0]=part.points[1],[x1,y1]=part.tip;
+  const y=fans.reduce((sum,l)=>sum+l.p[1],0)/fans.length;
+  const x=x0+(x1-x0)*(y-y0)/(y1-y0);
+  const dx=x-part.base[0],dy=y-part.base[1],cs=Math.cos(b.angle),sn=Math.sin(b.angle);
+  const p:Point=[b.j[0]+b.scale*(cs*dx-sn*dy),b.j[1]+b.scale*(sn*dx+cs*dy)];
+  return [{key:b.key,p,...lightAt(p,b.key)}];
+ });
+ const basal:Point=[(parts[1].base[0]+parts[2].base[0])/2,trunkLeaves[2].p[1]];
+ joins.push({key:"trunk",p:basal,...lightAt(basal,"trunk")});
+ return {joins,forks,tips,leaves,nodes,capture,factor,demand,floretDemand,budget,spent,health,quality,uniformity,mass,allocation,starts,lateral};
 }
 export function advance(state:Study,vigor=1):Study {
  if(state.stage<3)return {...state,stage:state.stage+1};
  const {tips,nodes,allocation,starts,health,factor,lateral}=exposure(state,vigor);
  const florets={...state.florets};
+ const lightHistory={...state.lightHistory};
  const progress={...state.progress},blooms={...state.blooms},cuts={...state.cuts};
  const induction={...state.induction},fill={...state.fill},wake={...state.wake},ages={...state.ages};
  const wound=Math.max(0,state.wound-.09*factor);
@@ -389,6 +441,13 @@ export function advance(state:Study,vigor=1):Study {
  let transition=state.transition;
  let changed=wound!==state.wound;
  nodes.forEach((n,i)=>{
+  if(n.status!=="removed"&&!n.floretInduction&&n.status!=="growing"){
+   const old=lightHistory[n.childKey];
+   const streak=factor>0?n.streak:0;
+   if((factor>0&&!old)||(old&&old.streak!==streak)){
+    lightHistory[n.childKey]={first:n.first,streak};changed=true;
+   }
+  }
   const {induce,fill:packed}=lateral[i];
   if(induce||packed){
    const bloom=Math.min(1,n.floret+packed);
@@ -426,34 +485,34 @@ export function advance(state:Study,vigor=1):Study {
    changed=true;
   }
  }
- return changed?{...state,florets,progress,blooms,cuts,ages,wake,induction,fill,wound,transition}:state;
+ return changed?{...state,florets,lightHistory,progress,blooms,cuts,ages,wake,induction,fill,wound,transition}:state;
 }
 // Rebuild from validated scalars, never deserialize transforms or markup.
 export function recover(raw:string|null,onInvalid?:()=>void):Study {
  if(raw===null)return initialStudy();
  try {
+  if(raw.length>4_000_000)throw Error(); // Parse limit for the standalone study, not a count of accepted commands.
   const {version,stage,cuts,angles,removed=[],lamp="center",flowering=false,progress={},blooms={},
-    ages={},wake={},induction={},fill={},thinned=[],wound=0,transition,florets}=JSON.parse(raw);
+    ages={},wake={},induction={},fill={},thinned=[],wound=0,transition,florets,lightHistory={}}=JSON.parse(raw);
   if(version!==1||![0,1,2,3].includes(stage)||!record(cuts)||!record(angles))throw Error();
-  if(Object.keys(cuts).length>maxCuts||Object.keys(angles).length>maxBranches||
-     !Array.isArray(removed)||removed.length>4*maxBranches+trunkLeaves.length||
-     !Array.isArray(thinned)||thinned.length>maxBranches||new Set(thinned).size!==thinned.length)throw Error();
+  if(!Array.isArray(removed)||!Array.isArray(thinned)||new Set(thinned).size!==thinned.length)throw Error();
   if(!lamps.includes(lamp)||typeof flowering!=="boolean"||
-    typeof wound!=="number"||!Number.isFinite(wound)||wound<0||wound>1)throw Error();
+    typeof wound!=="number"||!Number.isFinite(wound)||wound<0)throw Error();
   if(transition!==undefined&&(typeof transition!=="number"||!Number.isFinite(transition)||transition<0||transition>1))throw Error();
   const valid:Study={...initialStudy(),stage,lamp,flowering,wound,transition:transition??0};
   function path(key:string){
-   return key.length<=2*maxBranches+1&&/^[0-3](:[0-3])*$/.test(key);
+   return /^[0-3](:[0-3])*$/.test(key);
   }
   for(const id of thinned){
    if(typeof id!=="string"||!path(id)||!id.includes(":"))throw Error();
    valid.thinned.push(id);
   }
   for(const [key,c] of Object.entries(cuts)){
-   if(!path(key)||!record(c)||!(c.level===0||c.level===1)||(c.modern!==undefined&&c.modern!==true)
+   if(!path(key)||!record(c)||!(c.level===0||c.level===1)||(c.modern!==undefined&&c.modern!==true)||(c.recut!==undefined&&(c.recut!==true||!c.modern||c.level!==0))
      ||typeof c.readings!=="number"||!Number.isInteger(c.readings)||c.readings<0||c.readings>lastReading)throw Error();
    const cut:Cut={level:c.level,readings:c.readings};
    if(c.modern)cut.modern=true;
+   if(c.recut)cut.recut=true;
    if(key.includes(":")){
     if(typeof c.frozen!=="number"||!Number.isInteger(c.frozen)||c.frozen<4||c.frozen>lastReading)throw Error();
     cut.frozen=c.frozen;
@@ -461,7 +520,7 @@ export function recover(raw:string|null,onInvalid?:()=>void):Study {
    valid.cuts[key]=cut;
   }
   function numbers(map:unknown,target:Record<string,number>,max=1){
-   if(!record(map)||Object.keys(map).length>maxBranches)throw Error();
+   if(!record(map))throw Error();
    for(const [key,x] of Object.entries(map)){
     if(!path(key)||typeof x!=="number"||!Number.isFinite(x)||x<0||x>max)throw Error();
     target[key]=x;
@@ -470,8 +529,15 @@ export function recover(raw:string|null,onInvalid?:()=>void):Study {
   numbers(progress,valid.progress,lastReading);numbers(ages,valid.ages,lastReading);
   numbers(wake,valid.wake);numbers(induction,valid.induction);
   numbers(fill,valid.fill);numbers(blooms,valid.blooms);
+  if(!record(lightHistory))throw Error();
   const all=branches(valid,{},true);
-  if(all.length+thinned.length>maxBranches)throw Error();
+  const lightSites=new Set(all.flatMap(b=>b.nodes.filter(n=>n.status!=="removed").map(n=>n.childKey)));
+  for(const [key,value] of Object.entries(lightHistory)){
+   if(!lightSites.has(key)||!record(value)||typeof value.first!=="number"||
+      !Number.isFinite(value.first)||value.first<0||value.first>1||
+      typeof value.streak!=="number"||!Number.isInteger(value.streak)||value.streak<0||value.streak>2)throw Error();
+   valid.lightHistory[key]={first:value.first,streak:value.streak};
+  }
   const live=new Map(all.map(b=>[b.key,b]));
   const lost=new Set(all.flatMap(b=>b.nodes.filter(n=>n.status==="removed").map(n=>n.childKey)));
   if(lost.size!==thinned.length)throw Error();
@@ -493,19 +559,19 @@ export function recover(raw:string|null,onInvalid?:()=>void):Study {
      const parentAge=valid.ages[parentKey];
      if((age<lastReading&&progress>age-1)||(parentAge<lastReading&&age>parentAge-4))throw Error();
      if(!Number.isInteger(age)||age<1||!(valid.wake[key]>0)||!(key in valid.progress)||
-       (valid.wake[key]<1&&progress>0)||(parent&&age>parent.readings&&Number(key.slice(-1))<2))throw Error();
+       (valid.wake[key]<1&&progress>0)||(parent&&!parent.recut&&age>parent.readings&&Number(key.slice(-1))<2))throw Error();
     }
     if(progress>(cut?.frozen??age)||(cut&&progress<1))throw Error();
-    if(cut&&age!==Math.min(lastReading,cut.frozen!+cut.readings))throw Error();
+    if(cut&&age<Math.min(lastReading,cut.frozen!+cut.readings))throw Error();
    }else if(key in valid.progress||key in valid.ages||key in valid.wake)throw Error();
    if((key in valid.induction||key in valid.blooms||key in valid.fill)&&
-      (cut||progress!==lastReading||!induction))throw Error();
+      (cut||progress<floralReadiness||!induction))throw Error();
    if(key in valid.blooms&&(!bloom||induction!==1))throw Error();
    if(key in valid.fill&&(!valid.fill[key]||valid.fill[key]>bloom))throw Error();
    if(transition===undefined)valid.transition=Math.max(valid.transition,.5*(induction+bloom));
    else if(.5*(induction+bloom)>transition)throw Error();
   }
-  if(florets!==undefined&&(!record(florets)||Object.keys(florets).length>2*maxBranches))throw Error();
+  if(florets!==undefined&&!record(florets))throw Error();
   // Split an old terminal-only signal among its existing sites without
   // changing either its aggregate amount or its historical quality.
   if(florets===undefined)for(const b of all){
@@ -514,7 +580,7 @@ export function recover(raw:string|null,onInvalid?:()=>void):Study {
     valid.florets[n.childKey]={induction:1,bloom:b.bloom,fill:b.quality*b.bloom};
    }
   }
-  const possibleSites=new Set(all.flatMap(b=>b.progress===lastReading?b.nodes
+  const possibleSites=new Set(all.flatMap(b=>b.progress>=floralReadiness?b.nodes
    .filter(n=>n.level===1&&n.status==="dormant").map(n=>n.childKey):[]));
   for(const [key,site] of Object.entries(florets??{})){
    if(!possibleSites.has(key)||!record(site))throw Error();
@@ -559,7 +625,7 @@ export function createHistory(){
   get canRedo(){return future.length>0;},
   clear(){past.length=future.length=0;},
   record(before:Study,after:Study){
-   if(before.wake!==after.wake||before.induction!==after.induction||before.wound!==after.wound||before.cuts!==after.cuts||before.angles!==after.angles||before.removed!==after.removed||
+   if(before.lightHistory!==after.lightHistory||before.wake!==after.wake||before.induction!==after.induction||before.wound!==after.wound||before.cuts!==after.cuts||before.angles!==after.angles||before.removed!==after.removed||
       before.lamp!==after.lamp||before.flowering!==after.flowering||before.blooms!==after.blooms||before.progress!==after.progress){
     past.push(before);
     if(past.length>32)past.shift();

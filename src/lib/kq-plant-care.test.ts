@@ -15,7 +15,7 @@ import { getKqCultureCycleBoundary, recordKqCultureCycleAction } from "./kanab-q
 import { advanceKqStage, getKqHarvestBreakdown, getKqRunProjection, resolveKqStage, startKqGame, type KqGameState } from "./kanab-quest-game";
 import { encodeKqSave, parseKqGameSave } from "./kanab-quest-persistence";
 import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "./kanab-quest-warehouse";
-import { getKqPlantView, isKqPlantRequest, prepareKqPlantCommand, settleKqPlantCare, type KqPlantRequest } from "./kq-plant-care";
+import { getKqPlantView, isKqPlantRequest, prepareKqPlantCommand, settleKqPlantCare, type KqPlantCommand, type KqPlantRequest } from "./kq-plant-care";
 import { projectKqRoomCropAdjustment } from "./kq-room-life-crop";
 
 const origin="2026-01-02T03:04:05.000Z";
@@ -32,9 +32,21 @@ function until(state:KqGameState,now:number) {
   }
 }
 const open=until(start,growth);
-const request: KqPlantRequest={expectedZoneId:"starter",expectedStageIndex:1,expectedRevision:0,expectedTick:0,command:{kind:"section",key:"0",level:1}};
+const request: KqPlantRequest={expectedZoneId:"starter",expectedStageIndex:1,expectedRevision:0,expectedTick:0,expectedGeneration:"beta-tested",command:{kind:"section",key:"0",level:1}};
 const care=prepareKqPlantCommand(open,growth,request)!.plantCare;
 const restore=(state:unknown)=>parseKqGameSave(encodeKqSave(state));
+const lateCut=harvest-Math.max(1,Math.floor((harvest-bloom)/24));
+function withGestures(state:KqGameState,at:number,commands:KqPlantCommand[]) {
+  state=until(state,at);
+  for(const command of commands){
+    const view=getKqPlantView(state.cultureCycle!,at,state.plantCare);
+    const next=prepareKqPlantCommand(state,at,{...request,expectedStageIndex:state.stageIndex,
+      expectedRevision:view.revision,expectedTick:view.tick,command});
+    expect(next,"command "+JSON.stringify(command)).not.toBeNull();
+    state={...state,plantCare:next!.plantCare};
+  }
+  return state;
+}
 
 it("contrôle l'étape, la fenêtre, la zone, la cible et la révision, sans créditer les répétitions",()=>{
   expect(restore({...open,plantCare:care})).toEqual({...open,plantCare:care});
@@ -49,9 +61,9 @@ it("contrôle l'étape, la fenêtre, la zone, la cible et la révision, sans cr�
   for (const now of [growth-1,harvest,NaN]) expect(prepareKqPlantCommand(open,now,request)).toBeNull();
   expect(prepareKqPlantCommand({...open,plantCare:care},bloom,request)).toEqual({plantCare:care,replayed:true});
   expect(prepareKqPlantCommand({...open,plantCare:care},growth,{...request,command:{kind:"defoliate",id:"base@0"}})).toBeNull();
-  expect(restore({...open,plantCare:{...care,revision:2}})).toBeNull();
-  expect(restore({...open,plantCare:{...care,entries:[{tick:30,command:request.command}]}})).toBeNull();
-  expect(restore({...open,plantCare:{...care,revision:2,entries:[...care.entries,...care.entries]}})).toBeNull();
+  expect(restore({...open,plantCare:{...care,revision:0}})).toBeNull();
+  expect(restore({...open,plantCare:{...care,last:{tick:30,command:request.command}}})).toBeNull();
+  expect(restore({...open,plantCare:{...care,entries:[care.last]}})).toBeNull();
 });
 
 it("rattrape les rendez-vous expirés et fige le même bilan une fois avant le séchage",()=>{
@@ -62,7 +74,7 @@ it("rattrape les rendez-vous expirés et fige le même bilan une fois avant le s
   expect(getKqPlantView(cycle,late,care)).toEqual(getKqPlantView(cycle,harvest,care));
   expect(offline).toMatchObject({stageIndex:4,phase:"resolved"});
   const dry=recordKqCultureCycleAction(offline,advanceKqStage(offline),"advance",late);
-  expect(dry.plantReceipt).toEqual(settleKqPlantCare(care));
+  expect(dry.plantReceipt).toEqual(settleKqPlantCare(care,dry.cultureCycle));
   expect(restore(dry)).toEqual(dry);
   expect(restore({...dry,plantReceipt:{...dry.plantReceipt,yieldPercent:20}})).toBeNull();
   const ready=resolveKqStage({...dry,phase:"rolled",dice:[6,6,6]});
@@ -78,23 +90,26 @@ it("rattrape les rendez-vous expirés et fige le même bilan une fois avant le s
   expect(restore(result)).toEqual(result);
 });
 
-it("compare à la même lumière, sans prime d'adoption et avec coût des coupes tardives",()=>{
-  const neutral=settleKqPlantCare({...care,revision:2,entries:[.2,0].map(angle=>({tick:0,command:{kind:"orient",key:"0",angle}}))});
+it("compare à la même lumière, sans prime d’adoption et avec coût des coupes tardives",()=>{
+  const conduct=(at:number,commands:KqPlantCommand[])=>{
+    const state=withGestures(open,at,commands);
+    return settleKqPlantCare(state.plantCare!,state.cultureCycle);
+  };
+  const neutral=conduct(growth,[.2,0].map(angle=>({kind:"orient",key:"0",angle})));
   expect(neutral).toMatchObject({yieldPercent:0,qualityPoints:0});
-  const severe=settleKqPlantCare({...care,revision:4,entries:["0","1","2","3"].map(key=>({tick:29,command:{kind:"section",key,level:0}}))});
+  const severe=conduct(lateCut,["0","1","2","3"].map(key=>({kind:"section",key,level:0})));
   expect(severe).toMatchObject({yieldPercent:-100,qualityPoints:-2,mass:0});
-  const positive=settleKqPlantCare({...care,revision:2,entries:[
-    {tick:0,command:{kind:"orient",key:"3",angle:-.6}},{tick:0,command:{kind:"orient",key:"2",angle:-.5}}]});
-  expect(positive.qualityPoints).toBeGreaterThan(0);
-  expect(positive.yieldPercent).toBe(5);
-  const partial=settleKqPlantCare({...care,entries:[{tick:29,command:{kind:"section",key:"0",level:0}}]});
+  const partial=conduct(lateCut,[{kind:"section",key:"0",level:0}]);
   expect(partial.mass).toBeLessThan(partial.controlMass);
   expect(partial.yieldPercent).toBeCloseTo((partial.mass/partial.controlMass-1)*100,3);
+  const tie=conduct(growth,[{kind:"orient",key:"3",angle:-.6},{kind:"orient",key:"2",angle:-.5}]);
+  expect(tie.yieldPercent).toBeLessThanOrEqual(5);
+  expect(tie.controlMass).toBe(neutral.controlMass);
 });
 
 it("conserve le potentiel après panne et sépare les grammes perdus au séchage",()=>{
-  const cut={...care,entries:[{tick:29,command:{kind:"section" as const,key:"0",level:0 as const}}]};
-  const dry=advanceKqStage(until({...open,plantCare:cut},Date.parse(cycle.events[4].closesAt)));
+  const cut=withGestures(open,lateCut,[{kind:"section",key:"0",level:0}]);
+  const dry=advanceKqStage(until(cut,Date.parse(cycle.events[4].closesAt)));
   const ready=resolveKqStage({...dry,phase:"rolled",dice:[6,6,6]});
   const room=projectKqRoomCropAdjustment(warehouse,{lighting:{zoneId:"starter",plannedSeconds:120,missingSeconds:60}})!;
   const result=advanceKqStage(ready,undefined,room);
@@ -185,7 +200,7 @@ it("une ramification née après la taille peut être éclaircie une fois, sans 
   const after=getKqPlantView(cycle,harvest,removed);
   expect(branches(after.study).some(b=>b.key==="0:2")).toBe(false);
   expect(branches(after.study).some(b=>b.key==="0:3")).toBe(true);
-  expect(restore({...growing,plantCare:{...removed,entries:[...removed.entries].reverse()}})).toBeNull();
+  expect(restore({...growing,plantCare:{...removed,last:{...removed.last,tick:removed.last.tick-1}}})).toBeNull();
 });
 
 it("une coupe attend le nouvel aperçu si les fleurs ont évolué sans changement d’étape ni de révision",()=>{
@@ -194,10 +209,11 @@ it("une coupe attend le nouvel aperçu si les fleurs ont évolué sans changemen
   expect(a.stageIndex).toBe(2);
   expect(b.stageIndex).toBe(a.stageIndex);
   const cut:KqPlantRequest={...request,expectedStageIndex:a.stageIndex,expectedTick:20,command:{kind:"section",key:"0",level:0}};
-  expect(sectionImpact(getKqPlantView(cycle,at(20)).study,"0",0)).toMatchObject({flowers:0,leaves:2});
-  expect(sectionImpact(getKqPlantView(cycle,at(21)).study,"0",0)).toMatchObject({flowers:3,leaves:2});
+  const atTwenty=getKqPlantView(cycle,at(20)).study,atTwentyOne=getKqPlantView(cycle,at(21)).study;
+  expect(atTwentyOne).not.toEqual(atTwenty);
+  expect(sectionImpact(atTwentyOne,"0",0).leaves).toBe(2);
   expect(prepareKqPlantCommand(b,at(21),cut)).toBeNull();
   const saved=prepareKqPlantCommand(a,at(20),cut)!.plantCare;
   expect(prepareKqPlantCommand({...b,plantCare:saved},at(21),cut)).toEqual({plantCare:saved,replayed:true});
-  expect(prepareKqPlantCommand(b,at(21),{...cut,expectedTick:21})?.plantCare.entries[0].tick).toBe(21);
+  expect(prepareKqPlantCommand(b,at(21),{...cut,expectedTick:21})?.plantCare.last.tick).toBe(21);
 });

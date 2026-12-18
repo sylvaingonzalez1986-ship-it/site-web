@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Gift } from "lucide-react";
 import { AppDialog } from "@/components/ui/AppDialog";
 import { dismissBetaNotice, hasDismissedBetaNotice } from "@/lib/arena-beta-notice";
+import { KQ_LIVING_BED_BETA_GENERATION } from "@/lib/kq-beta-generation";
 import { KqChapterHeading } from "./KqChapterHeading";
 import styles from "./KqBetaWelcome.module.css";
 
@@ -28,8 +29,13 @@ export function KqBetaWelcome({ ownerId, connectionKey, enabled = true, notice =
   if (!enabled || dismissed) return children ?? null;
   if (notice === "reset") return createPortal(<AppDialog open onClose={close} labelledBy={titleId} closeLabel="Fermer l’avis de remise à zéro" closeOnBackdrop={false} className={styles.dialog} bodyClassName={styles.body} dialogProps={{ "data-beta-reset-notice": true }}>
     <KqChapterHeading title="Ta partie repart de zéro" titleId={titleId} compact />
-    <p>On a retravaillé le bac vivant : les habitants, la décomposition et la nutrition des plantes fonctionnent désormais ensemble. On a aussi animé les bâtiments du quartier.</p>
-    <p>Pour que tu puisses jouer avec ces nouvelles règles dès le départ, on a remis ta partie à zéro. <strong>Ton compte et tes identifiants ne changent pas.</strong></p>
+    {connectionKey === KQ_LIVING_BED_BETA_GENERATION ? <>
+      <p>Le bac vivant et la croissance des plantes fonctionnent désormais ensemble.</p>
+      <p>Pour cette mise à jour, toutes les parties repartent à zéro avec <strong>10 000 € de jeu</strong>. Ton carnet de dégustation est conservé.</p>
+    </> : <>
+      <p>On a retravaillé le bac vivant : les habitants, la décomposition et la nutrition des plantes fonctionnent désormais ensemble. On a aussi animé les bâtiments du quartier.</p>
+      <p>Pour que tu puisses jouer avec ces nouvelles règles dès le départ, on a remis ta partie à zéro. <strong>Ton compte et tes identifiants ne changent pas.</strong></p>
+    </>}
     <p>Kanab Quest est encore en bêta. Tant qu’on peaufine le jeu, d’autres remises à zéro pourront arriver. Merci de le tester avec nous !</p>
     <button type="button" className={styles.play} onClick={close}>Commencer ma nouvelle partie</button>
   </AppDialog>, document.body);

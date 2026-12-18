@@ -85,6 +85,12 @@ describe("owned zone culture reads", () => {
     expect(await getKqPlayerRunsSnapshot(owner, { runId: secondId })).toEqual({ activeRun: null, activeRuns: [], serverNow: "2026-10-13T12:00:00.000Z", businessStartedAt: null });
   });
 
+  it("does not restore an archive belonging to the previous beta generation", async () => {
+    const {reads}=database({ runs: [{...row(firstId,zoneId,owner,"abandoned"),beta_reset_archived:true,state:{invalid:"old simulation"}}] });
+    expect(await getKqPlayerRunsSnapshot(owner,{runId:firstId})).toMatchObject({activeRun:null,activeRuns:[]});
+    expect(reads.some(read=>read.table==="kq_card_burn_receipts")).toBe(false);
+  });
+
   it("applies the same explicit selection to consolidated snapshots", () => {
     const activeRuns = [firstId, secondId].map((runId, index) => ({ runId, state: game(index ? "other" : zoneId), startedAt: "now", updatedAt: "now" }));
     expect(mapKqPlayerCoreSnapshot({ activeRuns }).activeRun).toBeNull();
@@ -136,10 +142,9 @@ describe("idempotent zone launch boundary", () => {
     expect(rpc.mock.calls.some(([name]) => name === "rpc_kq_start_zone_run")).toBe(false);
   });
 
-  it("keeps order and duplicate cards identical in the canonical request and persisted deck", async () => {
+  it("reserves no arena cards for a new zone sowing", async () => {
     const { rpc } = database();
-    const cards = KQ_ACTIVE_CARDS.filter(card => card.category !== "pbi");
-    const deckCodes = [cards[1].code, cards[0].code, cards[1].code];
+    const deckCodes: string[] = [];
     await startKqPlayerRun(owner, { zoneId, requestKey, buddieCode: buddie, deckCodes, energyMode: "eco" });
     const args = rpc.mock.calls.find(([name]) => name === "rpc_kq_start_zone_run")![1];
     expect(args.p_request).toMatchObject({ deckCodes, energyMode: "balanced" });
@@ -147,10 +152,12 @@ describe("idempotent zone launch boundary", () => {
     expect(args.p_initial_state.deckCodes).toEqual(deckCodes);
   });
 
-  it("rejects archived care cards instead of changing the deck after signing the intention", async () => {
+  it.each([
+    ...KQ_ACTIVE_CARDS.slice(0,1).map(card=>card.code),
+    KQ_CARDS.find(card => !KQ_ACTIVE_CARDS.some(active => active.code === card.code))!.code,
+  ])("rejects arena card %s at the new zone sowing boundary", async (code) => {
     const { rpc } = database();
-    const archived = KQ_CARDS.find(card => !KQ_ACTIVE_CARDS.some(active => active.code === card.code))!;
-    await expect(startKqPlayerRun(owner, { zoneId, requestKey, buddieCode: buddie, deckCodes: [archived.code] })).rejects.toThrow("indisponible");
+    await expect(startKqPlayerRun(owner, { zoneId, requestKey, buddieCode: buddie, deckCodes: [code] })).rejects.toThrow("Aucun deck");
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(mocks.warehouse).not.toHaveBeenCalled();
   });

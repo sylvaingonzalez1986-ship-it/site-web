@@ -1561,7 +1561,7 @@ export function advanceKqStage(state: KqGameState, dryingExposure?: number, room
   }
   const stageIndex = state.stageIndex + 1;
   const plantReceipt = stageIndex === 5 && state.plantCare && !state.plantReceipt
-    ? settleKqPlantCare(state.plantCare) : undefined;
+    ? settleKqPlantCare(state.plantCare,state.cultureCycle) : undefined;
   // A lot without flowers cannot enter drying or mint a battle card.
   if (plantReceipt?.mass === 0 && state.care) {
     return endKqDeadCulture({...state,plantReceipt,care:{...state.care,vitality:0}});

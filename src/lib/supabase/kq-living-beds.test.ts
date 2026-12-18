@@ -4635,3 +4635,9 @@ it("avance un seul P déjà en réserve pour le besoin restant au rattrapage",as
  const {exerciseMycoLedger}=await import("./kq-resource-ledger-fixture");
  await exerciseMycoLedger(db,layout);
 },60000);
+
+it("ajuste une seule fois les quatre prélèvements au couvert au prochain bilan",async()=>{
+ await db.exec(read("20261218195000_kq_plant_root_stage_demand"));
+ const {exercisePlantRootDemand}=await import("./kq-plant-root-demand-fixture");
+ await exercisePlantRootDemand(db,layout);
+},60000);

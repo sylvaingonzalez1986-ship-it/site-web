@@ -1,45 +1,54 @@
-import { advance, defoliate, exposure, flower, initialStudy, maxAngle, orient, section, thin, type Study } from "../components/placard/kq-four-study";
+import { advance, defoliate, exposure, flower, illuminate, initialStudy, maxAngle, orient, section, thin, type Study } from "../components/placard/kq-four-study";
 import type { KqCultureCycle } from "./kanab-quest-culture-cycle";
 import type { KqGameState } from "./kanab-quest-game";
+import { kqPlantEnvironment } from "./kq-plant-environment";
 
 export type KqPlantCommand =
   | { kind: "orient"; key: string; angle: number }
   | { kind: "section"; key: string; level: 0 | 1 }
   | { kind: "defoliate"; id: string }
   | { kind: "thin"; key: string };
+export const KQ_INITIAL_BETA_GENERATION = "beta-initial";
 export type KqPlantRequest = {
-  expectedRevision: number; expectedTick: number; expectedStageIndex: number; expectedZoneId: string; command: KqPlantCommand;
+  expectedRevision: number; expectedTick: number; expectedStageIndex: number; expectedZoneId: string;
+  expectedGeneration: string; command: KqPlantCommand;
 };
-export type KqPlantCare = {
-  version: 1; zoneId: string; revision: number;
-  entries: { tick: number; command: KqPlantCommand }[];
-};
+type Entry = {tick:number; command:KqPlantCommand};
+type Checkpoint = {tick:number; study:Study; control:Study};
+export type KqPlantCheckpoint = {version:2; zoneId:string; revision:number; checkpoint:Checkpoint; last:Entry};
+export type KqPlantCare = KqPlantCheckpoint;
 export type KqPlantReceipt = {
   mass: number; controlMass: number; uniformity: number; quality: number;
   controlUniformity: number; controlQuality: number; yieldPercent: number; qualityPoints: number;
 };
-export const KQ_PLANT_COMMAND_LIMIT = 32;
 const flowering = 18, harvest = flowering + 12;
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const integer = (value: unknown, max: number): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max;
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= max;
+const axis = /^[0-3](?::[0-3])*$/;
+const leaf = /^(?:base|[0-3](?::[0-3])*)@[0-9]{1,2}$/;
+const withinRequest = (value: unknown, pattern: RegExp): value is string =>
+  typeof value === "string" && value.length<=768 && pattern.test(value);
+const number = (value:unknown) => typeof value==="number"&&Number.isFinite(value)&&value>=0;
 
+export function isKqPlantGeneration(value:unknown):value is string {
+  return typeof value==="string"&&/^[a-z0-9][a-z0-9-]{0,63}$/.test(value);
+}
 function isCommand(value: unknown): value is KqPlantCommand {
   if (!record(value)) return false;
   const count = Object.keys(value).length;
-  if (value.kind === "defoliate") return count === 2 && typeof value.id === "string"
-    && /^(?:base|[0-3](?::[0-3]){0,32})@[0-9]{1,2}$/.test(value.id);
-  if (typeof value.key !== "string" || !/^[0-3](?::[0-3]){0,32}$/.test(value.key)) return false;
+  if (value.kind === "defoliate") return count === 2 && withinRequest(value.id,leaf);
+  if (!withinRequest(value.key,axis)) return false;
   if (value.kind === "thin") return count === 2;
   if (value.kind === "section") return count === 3 && integer(value.level, 1);
   return count === 3 && value.kind === "orient" && typeof value.angle === "number" && Math.abs(value.angle) <= maxAngle;
 }
 
 export function isKqPlantRequest(raw: unknown): raw is KqPlantRequest {
-  return record(raw) && Object.keys(raw).length === 5 && integer(raw.expectedTick,harvest-1)
-    && integer(raw.expectedRevision,KQ_PLANT_COMMAND_LIMIT-1)
-    && integer(raw.expectedStageIndex,4) && typeof raw.expectedZoneId === "string"
+  return record(raw) && Object.keys(raw).length === 6 && integer(raw.expectedTick,harvest-1)
+    && integer(raw.expectedRevision,Number.MAX_SAFE_INTEGER-1) && isKqPlantGeneration(raw.expectedGeneration)
+    && integer(raw.expectedStageIndex,3) && typeof raw.expectedZoneId === "string"
     && !!raw.expectedZoneId.trim() && raw.expectedZoneId.length <= 80 && isCommand(raw.command);
 }
 
@@ -51,103 +60,146 @@ function apply(s: Study, command: KqPlantCommand) {
     case "orient": return orient(s,command.key,command.angle);
   }
 }
-
-// No client transforms, growth, timestamps or scores. Replay is bounded even after years offline.
-function replay(entries: KqPlantCare["entries"], end: number) {
-  let study: Study = {...initialStudy(),stage:3,lamp:"left"};
-  let tick = 0;
-  function reach(target: number) {
-    while (tick < target) {
-      study = advance(study);
-      if (++tick === flowering) study = flower(study,true);
-    }
-  }
-  for (const entry of entries) {
-    if (!record(entry) || Object.keys(entry).length !== 2 || !integer(entry.tick,harvest-1)
-      || entry.tick < tick || !isCommand(entry.command)) throw new Error("invalid_plant_entry");
-    reach(entry.tick);
-    const next = apply(study,entry.command);
-    if (next === study) throw new Error("invalid_plant_target");
-    study = next;
-  }
-  reach(end);
-  return study;
+function isEntry(value:unknown):value is Entry {
+  return record(value)&&Object.keys(value).length===2&&integer(value.tick,harvest-1)&&isCommand(value.command);
 }
-export function getKqPlantView(cycle: KqCultureCycle, serverNow: number, plantCare?: KqPlantCare) {
-  const opening = (index: number) => Date.parse(cycle.events[index].opensAt);
-  const start = opening(1), bloom = opening(2), finish = opening(4);
+
+function clock(cycle:KqCultureCycle) {
+  const opening = (index: number) => Date.parse(cycle.events[index]?.opensAt ?? "");
+  return {start:opening(1), bloom:opening(2), finish:opening(4)};
+}
+function readingAt(cycle:KqCultureCycle,tick:number) {
+  const {start,bloom,finish}=clock(cycle);
+  return tick<=flowering?start+Math.ceil(tick*(bloom-start)/flowering):
+    bloom+Math.ceil((tick-flowering)*(finish-bloom)/(harvest-flowering));
+}
+function makePlant():Study { return {...initialStudy(),stage:3,lamp:"center"}; }
+function directAt(study:Study,cycle:KqCultureCycle,at:number,powerOutage:boolean) {
+  // Instantaneous illumination only affects the preview, not accumulated work.
+  return illuminate(study,powerOutage||kqPlantEnvironment(cycle,at).directLight===false?"off":"center");
+}
+function reach(checkpoint:Checkpoint,end:number,cycle?:KqCultureCycle):Checkpoint {
+  let {tick,study,control}=checkpoint;
+  while (tick<end) {
+    const next=tick+1;
+    const at=cycle?readingAt(cycle,next):0;
+    const env=cycle?kqPlantEnvironment(cycle,at):{vigor:1,directLight:true};
+    const lamp=env.directLight===false?"off":"center";
+    function step(plant:Study) {
+      // The stage switch precedes the reading and any gesture at the boundary,
+      // both on the next live request and when catching up after absence.
+      if(next===flowering) plant=flower(plant,true);
+      return advance(illuminate(plant,lamp),env.vigor);
+    }
+    study=step(study);control=step(control);tick=next;
+  }
+  return {tick,study,control};
+}
+function fromStart():Checkpoint {return {tick:0,study:makePlant(),control:makePlant()};}
+function checkpointAt(cycle:KqCultureCycle,plantCare:KqPlantCare|undefined,tick:number) {
+  return reach(plantCare?.checkpoint??fromStart(),tick,cycle);
+}
+
+export function getKqPlantView(cycle: KqCultureCycle, serverNow: number, plantCare?: KqPlantCare, powerOutage=false) {
+  const {start,bloom,finish}=clock(cycle);
   const activeClock = Number.isFinite(serverNow) && start < bloom && bloom < finish;
   const scheduled = !activeClock || serverNow < start ? 0 : serverNow >= finish ? harvest :
     serverNow < bloom ? Math.floor(flowering * (serverNow-start)/(bloom-start))
       : flowering + Math.floor((harvest-flowering) * (serverNow-bloom)/(finish-bloom));
   const revision = plantCare?.revision ?? 0;
-  const tick = Math.max(scheduled,plantCare?.entries.at(-1)?.tick ?? 0);
-  const canAct = activeClock && !cycle.migratedAt && !cycle.harvestedAt && serverNow >= start && serverNow < finish
-    && revision < KQ_PLANT_COMMAND_LIMIT;
-  return {study:replay(plantCare?.entries ?? [],tick), tick, canAct, revision};
+  const previousTick=plantCare?.checkpoint.tick;
+  const tick = Math.max(scheduled,previousTick ?? 0);
+  const canAct = activeClock && !cycle.migratedAt && !cycle.harvestedAt && serverNow >= start && serverNow < finish;
+  const reached=checkpointAt(cycle,plantCare,tick);
+  return {study:directAt(reached.study,cycle,serverNow,powerOutage), tick, canAct, revision};
 }
 export function supportsKqPlantCare(state: KqGameState) {
   return state.rulesVersion === 3 && state.warehouse?.version === 2 && !!state.warehouse.zoneId
     && !state.campaign && !!state.cultureCycle && !state.cultureCycle.migratedAt && !state.cultureCycle.legacyStartedAt;
 }
 
+function sameCommand(a:KqPlantCommand,b:KqPlantCommand) {
+  return a.kind===b.kind&&Object.entries(a).every(([k,v])=>Reflect.get(b,k)===v);
+}
 export function prepareKqPlantCommand(state: KqGameState, now: number, request: KqPlantRequest) {
   if (!isKqPlantRequest(request) || !supportsKqPlantCare(state) || !state.cultureCycle
     || state.warehouse?.zoneId !== request.expectedZoneId || state.cultureDead || state.phase === "complete") return null;
   const old = state.plantCare;
   const {command,expectedRevision} = request;
-  if (old && old.revision === expectedRevision+1) {
-    const last = old.entries[expectedRevision].command;
-    if (old.entries[expectedRevision].tick === request.expectedTick && Object.entries(command).every(([k,v])=>Reflect.get(last,k)===v)) return {plantCare:old,replayed:true};
-  }
+  if (old && old.revision===expectedRevision+1 &&
+      old.last.tick===request.expectedTick && sameCommand(command,old.last.command)) return {plantCare:old,replayed:true};
   if (state.stageIndex !== request.expectedStageIndex || state.stageIndex >= 4
     || (old?.revision ?? 0) !== expectedRevision) return null;
-  const {study,tick,canAct} = getKqPlantView(state.cultureCycle,now,old);
-  if (!canAct || tick !== request.expectedTick || apply(study,command) === study) return null;
-  const plantCare: KqPlantCare = {version:1,zoneId:request.expectedZoneId,revision:expectedRevision+1,
-    entries:[...(old?.entries ?? []),{tick,command}]};
+  const {study,tick,canAct} = getKqPlantView(state.cultureCycle,now,old,state.powerOutage===true);
+  if (!canAct || tick !== request.expectedTick) return null;
+  const next=apply(study,command);
+  if(next===study) return null;
+  const reached=checkpointAt(state.cultureCycle,old,tick);
+  const plantCare:KqPlantCheckpoint={version:2,zoneId:request.expectedZoneId,revision:expectedRevision+1,
+    checkpoint:{...reached,study:next},last:{tick,command}};
   return {plantCare,replayed:false};
 }
 
 const round = (n: number) => Math.round(n*10000)/10000;
 type Score = Pick<KqPlantReceipt,"mass"|"quality"|"uniformity">;
-// Repeated reads of a settled run validate the receipt against exactly the same
-// gesture sequence. Cache only the numeric score and the anonymous input, never a run.
-const scores = new Map<string,Score>();
-function score(entries: KqPlantCare["entries"]) {
-  const key = JSON.stringify(entries);
-  const known = scores.get(key);
-  if (known) return known;
-  const {mass,quality,uniformity} = exposure(replay(entries,harvest));
-  const result = {mass:round(mass),quality:round(quality),uniformity:round(uniformity)};
-  if (scores.size>=64) scores.delete(scores.keys().next().value!);
-  scores.set(key,result);
-  return result;
+function score(study:Study):Score {
+  const {mass,quality,uniformity}=exposure(study);
+  return {mass:round(mass),quality:round(quality),uniformity:round(uniformity)};
 }
-// Fictional comparison within the already reserved room capacity. Nutrition,
-// disease, power outages and drying keep their own existing accounting paths.
-export function settleKqPlantCare(care: KqPlantCare): KqPlantReceipt {
-  const current = score(care.entries), control = score([]);
+// Both runs encounter the same recorded environment. The difference is the
+// effect of plant care, not a second nutrient, light-service or incident tax.
+export function settleKqPlantCare(care: KqPlantCare, cycle?:KqCultureCycle): KqPlantReceipt {
+  const pair=reach(care.checkpoint,harvest,cycle);
+  const current=score(pair.study),control=score(pair.control);
   const ratio = control.mass > 0 ? current.mass/control.mass : 1;
   const yieldPercent = round(Math.max(-100,Math.min(5,(ratio-1)*100)));
   const qualityDelta = .75*(current.quality-control.quality)+.25*(current.uniformity-control.uniformity);
-  const qualityPoints = Math.max(-2,Math.min(ratio < .5 ? 0 : 2,Math.round(qualityDelta*8))) || 0; // canonical JSON zero
+  const qualityPoints = Math.max(-2,Math.min(ratio < .5 ? 0 : 2,Math.round(qualityDelta*8))) || 0;
   return {...current,controlMass:control.mass,controlQuality:control.quality,controlUniformity:control.uniformity,
     yieldPercent,qualityPoints};
 }
 
+function isStudy(study:unknown):study is Study {
+  if(!record(study)||!integer(study.stage,3)||typeof study.flowering!=="boolean"
+    || !["center","off"].includes(String(study.lamp)) || !number(study.transition) || !number(study.wound)) return false;
+  // No transforms, markup or arbitrary keys are accepted in a checkpoint.
+  const allowed=new Set(Object.keys(initialStudy()));
+  if(Object.keys(study).some(key=>!allowed.has(key))) return false;
+  for(const name of ["progress","blooms","wake","ages","induction","fill"]){
+    const map=study[name];
+    if(!record(map)||Object.entries(map).some(([key,value])=>!axis.test(key)||!number(value)))return false;
+  }
+  if(!record(study.angles)||Object.entries(study.angles).some(([key,value])=>
+    !axis.test(key)||typeof value!=="number"||!Number.isFinite(value)||Math.abs(value)>maxAngle))return false;
+  if(!record(study.cuts)||Object.entries(study.cuts).some(([key,value])=>
+    !axis.test(key)||!record(value)||!integer(value.level,1)||!number(value.readings)
+    ||(value.frozen!==undefined&&!number(value.frozen))
+    ||(value.modern!==undefined&&value.modern!==true)
+    ||(value.recut!==undefined&&(value.recut!==true||value.modern!==true||value.level!==0))))return false;
+  for(const [name,pattern] of [["removed",leaf],["thinned",axis]] as const) {
+    const values=study[name];
+    if(!Array.isArray(values)||values.some(value=>typeof value!=="string"||!pattern.test(value)))return false;
+  }
+  if(!record(study.lightHistory)||Object.entries(study.lightHistory).some(([key,value])=>
+    !axis.test(key)||!record(value)||!number(value.first)||(value.first as number)>1||!integer(value.streak,2)))return false;
+  return record(study.florets)&&Object.entries(study.florets).every(([key,value])=>
+    axis.test(key)&&record(value)&&[value.induction,value.bloom,value.fill].every(number));
+}
+export function isKqPlantCheckpoint(raw:unknown):raw is KqPlantCheckpoint {
+  return record(raw)&&Object.keys(raw).length===5&&raw.version===2&&typeof raw.zoneId==="string"
+    &&!!raw.zoneId.trim()&&raw.zoneId.length<=80&&integer(raw.revision,Number.MAX_SAFE_INTEGER)&&raw.revision>0
+    &&isEntry(raw.last)&&record(raw.checkpoint)&&Object.keys(raw.checkpoint).length===3
+    &&raw.checkpoint.tick===raw.last.tick&&isStudy(raw.checkpoint.study)&&isStudy(raw.checkpoint.control);
+}
 export function isKqPlantSave(state: KqGameState) {
   const care = state.plantCare;
   if (care === undefined) return state.plantReceipt === undefined;
-  if (!supportsKqPlantCare(state) || !record(care) || Object.keys(care).length !== 4
-    || care.version !== 1 || care.zoneId !== state.warehouse?.zoneId || !integer(care.revision,KQ_PLANT_COMMAND_LIMIT)
-    || !care.revision || !Array.isArray(care.entries) || care.entries.length !== care.revision) return false;
+  if (!supportsKqPlantCare(state)||!isKqPlantCheckpoint(care)||care.zoneId!==state.warehouse?.zoneId) return false;
   try {
     if (state.stageIndex < 5 && !(state.stageIndex===4 && state.cultureDead && state.plantReceipt?.mass===0)) {
-      replay(care.entries,0);
       return state.plantReceipt === undefined;
     }
-    const expected = settleKqPlantCare(care);
+    const expected = settleKqPlantCare(care,state.cultureCycle);
     const receipt = state.plantReceipt;
     return (expected.mass>0 || state.cultureDead===true) && record(receipt) && Object.keys(receipt).length === Object.keys(expected).length
       && Object.entries(expected).every(([k,v])=>Reflect.get(receipt,k)===v);

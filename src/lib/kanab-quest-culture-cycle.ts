@@ -20,6 +20,10 @@ export type KqCultureEvent = {
   status: KqCultureEventStatus;
   openedAt?: string;
   settledAt?: string;
+  /** Server-side balance coefficient, relative to a witness canopy (1000 = unchanged). */
+  rootDemandPermille?: number;
+  /** Vitality observed at opening, separate from root uptake. */
+  plantVitality?: number;
   rootNitrogen?:KqRootNitrogen;
   rootPK?:KqRootPK;
   rootMg?:KqRootMineral;
@@ -82,6 +86,10 @@ export function isKqCultureCycle(value: unknown): value is KqCultureCycle {
       && (event.status === "upcoming" || event.status === "available" || event.status === "resolved" || event.status === "expired")
       && (event.openedAt === undefined || isDate(event.openedAt))
       && (event.settledAt === undefined || isDate(event.settledAt))
+      && (event.rootDemandPermille === undefined || (index > 0 && index < 4 && isDate(event.openedAt)
+        && Number.isInteger(event.rootDemandPermille) && event.rootDemandPermille >= 250 && event.rootDemandPermille <= 1250))
+      && (event.plantVitality === undefined || (isDate(event.openedAt)
+        && Number.isInteger(event.plantVitality) && event.plantVitality >= 0 && event.plantVitality <= 100))
       && (event.rootNitrogen===undefined||(cycle.rootNitrogenVersion===1&&index<4&&isKqRootNitrogen(event.rootNitrogen)
         &&isDate(event.openedAt)&&Date.parse(event.openedAt)===Date.parse(event.rootNitrogen.at)))
       && (event.rootPK===undefined||(cycle.rootPKVersion===1&&!!event.rootNitrogen&&isKqRootPK(event.rootPK,event.rootNitrogen.at)))

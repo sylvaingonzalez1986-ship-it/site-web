@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase/kanab-quest-culture-cycle-backend",()=>({settleKqCulture
 const owner=randomUUID(),runId=randomUUID(),context={params:Promise.resolve({runId})};
 const url="http://localhost/api/arena/placard/runs/"+runId+"/plant";
 const post=(body:unknown)=>POST(new Request(url,{method:"POST",body:JSON.stringify(body)}),context);
-const command={expectedZoneId:"starter",expectedStageIndex:1,expectedTick:0,expectedRevision:0,command:{kind:"orient",key:"0",angle:.2}};
+const command={expectedZoneId:"starter",expectedStageIndex:1,expectedTick:0,expectedRevision:0,expectedGeneration:"beta-tested",command:{kind:"orient",key:"0",angle:.2}};
 
 it("refuse avant la lecture du profil les requêtes anonymes, trop fréquentes, volumineuses ou enrichies",async()=>{
   session.mockResolvedValueOnce(null).mockResolvedValue({customerId:owner});
@@ -32,15 +32,24 @@ it("refuse avant la lecture du profil les requêtes anonymes, trop fréquentes, 
   expect(clock).not.toHaveBeenCalled();
 });
 
-it("rejoue la commande serveur avec la migration locale, protège le propriétaire, le journal et la concurrence",async()=>{
+it("dépasse 100 gestes et l’ancienne taille de journal dans la route et les vraies fonctions SQL, sans transport du journal",async()=>{
   const db=new PGlite();
   try {
     await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
       CREATE TABLE kq_runs(id uuid PRIMARY KEY,user_id uuid,warehouse_zone_id text,campaign_id uuid,
-        status text,updated_at timestamptz,state jsonb);`);
+        status text,updated_at timestamptz,state jsonb);
+      CREATE TABLE kq_beta_reset_notices(user_id uuid PRIMARY KEY,version text NOT NULL);
+    `);
     await db.exec(readFileSync("supabase/migrations/20261218110000_kq_plant_care.sql","utf8"));
-    const privileges=await db.query("SELECT has_function_privilege('authenticated','public.rpc_kq_plant_care(uuid,uuid,timestamptz,integer,jsonb)','execute') player,has_function_privilege('service_role','public.rpc_kq_plant_care(uuid,uuid,timestamptz,integer,jsonb)','execute') server");
-    expect(privileges.rows).toEqual([{player:false,server:true}]);
+    await db.exec(readFileSync("supabase/migrations/20261218194000_kq_plant_command_journal.sql","utf8"));
+    const privileges=await db.query(`SELECT has_function_privilege('authenticated',
+      'public.rpc_kq_plant_command(uuid,uuid,timestamptz,text,text,bigint,integer,integer,jsonb,jsonb)','execute') player,
+      has_function_privilege('service_role',
+      'public.rpc_kq_plant_command(uuid,uuid,timestamptz,text,text,bigint,integer,integer,jsonb,jsonb)','execute') server,
+      has_function_privilege('service_role',
+      'public.rpc_kq_plant_care(uuid,uuid,timestamptz,integer,jsonb)','execute') old_server,
+      has_table_privilege('service_role','public.kq_plant_command_journal','insert') direct`);
+    expect(privileges.rows).toEqual([{player:false,server:true,direct:false,old_server:false}]);
     const profile=getKqBuddieCultivationProfile("HH2026-022",2);
     const now=Date.now(),businessStartedAt=new Date(now-100*86400000).toISOString();
     const planned=createKqCultureCycle({profile,businessStartedAt,plantedAt:now});
@@ -55,35 +64,66 @@ it("rejoue la commande serveur avec la migration locale, protège le propriétai
     }
     const serverNow=new Date(now).toISOString();
     await db.query("INSERT INTO kq_runs VALUES($1,$2,'starter',NULL,'active',$3,$4)",[runId,owner,serverNow,JSON.stringify(game)]);
-    const read=async()=> (await db.query<{state:typeof game;updated_at:string}>("SELECT state,updated_at::text,warehouse_zone_id,status,campaign_id FROM kq_runs")).rows[0];
-    const rpc=async(user:string,stamp:string,care:unknown)=>(await db.query<{r:unknown}>(
-      "SELECT public.rpc_kq_plant_care($1,$2,$3,1,$4) r",[user,runId,stamp,JSON.stringify(care)])).rows[0].r;
+    await db.query("INSERT INTO kq_beta_reset_notices VALUES($1,$2)",[owner,command.expectedGeneration]);
+    const read=async()=> (await db.query<{state:typeof game;updated_at:string}>(
+      "SELECT state,updated_at::text,warehouse_zone_id,status,campaign_id FROM kq_runs")).rows[0];
+    const rpc=async(args:Record<string,unknown>)=>(await db.query<{r:unknown}>(
+      "SELECT public.rpc_kq_plant_command($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) r",[
+        args.p_user_id,args.p_run_id,args.p_expected_updated_at,args.p_generation,args.p_zone_id,args.p_expected_revision,
+        args.p_stage,args.p_tick,JSON.stringify(args.p_command),args.p_care===null?null:JSON.stringify(args.p_care)
+      ])).rows[0].r;
     session.mockResolvedValue({customerId:owner});
     limit.mockResolvedValue({allowed:true});
     clock.mockResolvedValue({serverNow});
     const filter={eq:vi.fn().mockReturnThis(),maybeSingle:async()=>({data:await read()})};
-    client.mockReturnValue({from:()=>({select:()=>filter}),rpc:async(name:string,args:Record<string,string>)=>{
-      expect(name).toBe("rpc_kq_plant_care");
-      return {data:await rpc(args.p_user_id,args.p_expected_updated_at,args.p_care)};
-    }});
+    const epoch={eq:vi.fn().mockReturnThis(),maybeSingle:async()=>({data:(await db.query("SELECT version FROM kq_beta_reset_notices")).rows[0]})};
+    const call=vi.fn(async(name:string,args:Record<string,unknown>)=>{
+      expect(name).toBe("rpc_kq_plant_command");
+      return {data:await rpc(args)};
+    });
+    client.mockReturnValue({from:(tab:string)=>({select:()=>tab==="kq_beta_reset_notices"?epoch:filter}),rpc:call});
+
+    expect((await post({...command,expectedGeneration:undefined})).status).toBe(409);
+    expect((await post({...command,expectedGeneration:"beta-stale"})).status).toBe(409);
     expect((await post({...command,expectedTick:1})).status).toBe(409);
     const first=await post(command);
     expect(first.status).toBe(200);
     const result=await first.json();
-    expect(result).toMatchObject({plantCare:{revision:1},serverNow,replayed:false});
+    expect(result).toMatchObject({plantCare:{version:2,revision:1},serverNow,generation:"beta-tested",replayed:false});
     expect(filter.eq).toHaveBeenCalledWith("user_id",owner);
     expect(await (await post(command)).json()).toEqual({...result,replayed:true});
     const current=await read();
     expect(current.state).toEqual(JSON.parse(JSON.stringify({...game,plantCare:result.plantCare})));
-    expect(await rpc(owner,serverNow,result.plantCare)).toEqual({replayed:true});
-    expect(await rpc(randomUUID(),current.updated_at,result.plantCare)).toBeNull();
-    expect(await rpc(owner,current.updated_at,{...result.plantCare,quality:99})).toBeNull();
-    expect(await rpc(owner,serverNow,{...result.plantCare,revision:2,entries:[...result.plantCare.entries,...result.plantCare.entries]})).toBeNull();
-    expect((await post({...command,command:{kind:"section",key:"0",level:1}})).status).toBe(409);
+    const write=call.mock.calls[0][1];
+    expect(await rpc({...write,p_user_id:randomUUID()})).toBeNull();
+    expect(await rpc({...write,p_generation:"beta-stale"})).toBeNull();
+
+    // Two tabs issuing different intentions against the same revision cannot
+    // both win even if both server handlers read it before the first commits.
+    const race=await Promise.all([post({...command,expectedRevision:1,command:{kind:"orient",key:"0",angle:.4}}),
+      post({...command,expectedRevision:1,command:{kind:"orient",key:"0",angle:-.4}})]);
+    expect(race.map(r=>r.status).sort()).toEqual([200,409]);
+    for(let revision=2;revision<112;revision++) {
+      const next=await post({...command,expectedRevision:revision,command:{kind:"orient",key:"0",angle:revision%2?.123456789012345:-.123456789012345}});
+      expect(next.status,"revision "+revision).toBe(200);
+    }
+    const final=await read();
+    const persisted=final.state.plantCare;
+    expect(persisted).toMatchObject({version:2,revision:112,checkpoint:{tick:0}});
+    expect(persisted?.checkpoint.study.progress).toEqual(result.plantCare.checkpoint.study.progress);
+    expect(JSON.stringify(persisted).length).toBeLessThan(1500);
+    const journal=(await db.query<{n:number; bytes:number}>(`SELECT count(*)::int n,
+      octet_length(jsonb_agg(jsonb_build_object('tick',tick,'command',command) ORDER BY revision)::text) bytes
+      FROM kq_plant_command_journal`)).rows[0];
+    expect(journal.n).toBe(112);
+    expect(journal.bytes).toBeGreaterThan(8192);
+    expect(await (await post(command)).json()).toMatchObject({plantCare:persisted,replayed:true});
+    expect(await read()).toEqual(final);
     expect(await (await GET(new Request(url),context)).json()).toEqual({serverNow,cycle:game.cultureCycle,stageIndex:1,
-      zoneId:"starter",plantCare:result.plantCare});
-    expect(await read()).toEqual(current);
-    expect((await post({...command,expectedRevision:1,command:{kind:"defoliate",id:"base@1"}})).status).toBe(200);
-    expect((await read()).state.plantCare?.revision).toBe(2);
+      generation:"beta-tested",powerOutage:false,zoneId:"starter",plantCare:persisted});
+    expect((await post({...command,command:{kind:"section",key:"0",level:1}})).status).toBe(409);
+    await db.query("UPDATE kq_beta_reset_notices SET version='beta-next' WHERE user_id=$1",[owner]);
+    expect((await post(command)).status).toBe(409);
+    expect(await read()).toEqual(final);
   } finally {await db.close();}
 },30000);

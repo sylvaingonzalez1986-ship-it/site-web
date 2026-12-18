@@ -4,16 +4,18 @@ import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 const resetVersionFormat = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const uuidFormat = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-export async function resolveArenaBetaResetVersion(authenticatedOwner: string): Promise<string | null> {
+export async function resolveArenaBetaResetVersion(authenticatedOwner: string, strict = false): Promise<string | null> {
   const configuredVersion = getArenaBetaResetVersion(authenticatedOwner);
   if (!uuidFormat.test(authenticatedOwner)) return configuredVersion;
   try {
     const { data, error } = await createSupabaseServiceClient()
       .from("kq_beta_reset_notices").select("version").eq("user_id", authenticatedOwner).maybeSingle();
+    if (error && strict) throw error;
     if (!error && typeof data?.version === "string" && resetVersionFormat.test(data.version)) {
       return data.version;
     }
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     // An unavailable notice must not prevent entering the game.
   }
   return configuredVersion;

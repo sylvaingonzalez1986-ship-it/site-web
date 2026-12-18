@@ -1,7 +1,7 @@
 import {parts,trunkLeaves,baseLeaves,type Point,type Branch,type Study} from "./kq-four-study";
 
 import {createFanPainter} from "./kq-plant-fans";
-import {paintSpike} from "./kq-plant-spikes";
+import {paintFlowerStigmas,paintSpike} from "./kq-plant-spikes";
 import type {KqLeafPattern} from "@/lib/kq-bed-leaf-pattern";
 
 type Pen=CanvasRenderingContext2D;
@@ -146,24 +146,26 @@ function drawBranch(ctx:Pen,b:Branch,pick:string,removed=false,whole=false,look?
     ctx.fillStyle=node.status==="waking"?"#ffe484":"#afc948";ctx.strokeStyle="#233814";ctx.lineWidth=1.6;ctx.fill();ctx.stroke();
     ctx.restore();
    }
-   function flower(p:Point,angle:number,amount:number,relative:number,variant:number){
+   function flower(p:Point,angle:number,amount:number,induction:number,relative:number,variant:number){
     const key=b.index+"-"+(b.key.length%4)+"-"+variant+"-"+(amount>.62);
     ctx.save();ctx.translate(...p);ctx.rotate(angle);
     ctx.scale(relative*b.scale,relative*b.scale);
-    if(!paintSpike(ctx,flowers,amount,3*b.index+variant+1,look)){
+    if(amount<.17){
+     paintFlowerStigmas(ctx,Math.max(induction,amount/.17),b.index+variant);
+    }else if(!paintSpike(ctx,flowers,amount,3*b.index+variant+1,look)){
      if(!textures.has(key))textures.set(key,cluster(key,amount>.62));
      const scale=.34+.66*Math.sqrt(amount);
      ctx.scale(scale,scale);ctx.drawImage(textures.get(key)!,-38,-66,76,74);
     }
     ctx.restore();
    }
-   if(b.bloom&&!b.cut){
+   if((b.bloom||b.induction)&&!b.cut){
     const [x,y]=b.points[1];
     const tilt=Math.atan2(b.tip[0]-x,y-b.tip[1]);
-    flower(b.tip,tilt*.72+b.angle*.28,b.bloom,1,0);
+    flower(b.tip,tilt*.72+b.angle*.28,b.bloom,b.induction,1,0);
    }
    for(const node of b.nodes){
-    if(node.floret&&node.status==="dormant")flower(node.p,b.angle+node.side*.65,node.floret,.52,node.side);
+    if((node.floret||node.floretInduction)&&node.status==="dormant")flower(node.p,b.angle+node.side*.65,node.floret,node.floretInduction,.52,node.side);
    }
   }
  }

@@ -26,7 +26,7 @@ type EntryProps = { userId: string; connectionKey?: string | null; betaConnectio
 function ReadyEntry({ userId, connectionKey, betaConnectionKey, resetVersion, roomEquipmentAdmin }: EntryProps) {
   const { showBanner } = useCookieConsent();
   if (showBanner) return <IntroductionLoading />;
-  const game = <QuarterCharacterGate key={userId} ownerId={userId}>
+  const game = <QuarterCharacterGate key={userId} ownerId={userId} gameGeneration={resetVersion} trackBetaGeneration={!roomEquipmentAdmin}>
     {!resetVersion && betaConnectionKey && <KqBetaWelcome ownerId={userId} connectionKey={betaConnectionKey} />}
     <Game draftOwnerId={userId} connectionKey={connectionKey} roomEquipmentAdmin={roomEquipmentAdmin} />
   </QuarterCharacterGate>;

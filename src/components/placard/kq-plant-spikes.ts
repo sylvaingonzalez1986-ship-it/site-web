@@ -11,6 +11,19 @@ export async function loadFlowerArt():Promise<Sprites>{
 }
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 function ease(x:number){const t=clamp(x);return t*t*(3-2*t);}
+export const kqFlowerVisualPhases=["Préfloraison","Premiers stigmates","Bouquets","Densification","Gonflement","Maturation"] as const;
+export function kqFlowerVisualPhase(amount:number,induction:number,late:boolean) {
+ return amount>=.72&&late?5:amount>=.66?4:amount>=.42?3:amount>=.17?2:induction>0||amount>0?1:0;
+}
+export function paintFlowerStigmas(ctx:Pen,induction:number,variant:number){
+ const length=3+4*clamp(induction);
+ ctx.strokeStyle="#fff0bd";ctx.lineWidth=1.35;ctx.lineCap="round";
+ for(let i=0;i<Math.ceil(3*induction);i++){
+  const side=(i+variant)%2?1:-1,x=side*(1+i),y=-i*2.7;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x-side*3,y-length*.6,x-side*4,y-length);
+  ctx.moveTo(x,y);ctx.quadraticCurveTo(x+side*2,y-length*.6,x+side*2.7,y-length);ctx.stroke();
+ }
+}
 // Keep the atlas axis and its node. Short axillary groups gather towards
 // the apex. A gap at the base persists longer than the gaps at the tip.
 export function paintSpike(ctx:Pen,images:Sprites,amount:number,variant:number,look?:KqLeafPattern){
@@ -20,14 +33,14 @@ export function paintSpike(ctx:Pen,images:Sprites,amount:number,variant:number,l
  const stages=[1,ease((a-.23)/.25),ease((a-.45)/.28),ripeness];
  const weights=stages.map((v,i)=>v-(stages[i+1]??0));
  if(images.length<4||weights.some((w,i)=>w>0&&!images[i]?.naturalWidth))return false;
- const h=17+44*ease(a/.98),span=1-(look?.nutritionLoss??0)/100;
- // Shape only. The existing receipt remains the sole source of any loss.
+ const h=17+44*ease(a/.98);
+ // The simulated amount already accounts for growth; do not shrink it again for a nutrient loss.
  function tuft(x:number,y:number,tilt:number,size:number){
   ctx.save();ctx.translate(x,y);ctx.rotate(tilt);
   const alpha=ctx.globalAlpha;
   for(let i=0;i<4;i++){
    const img=images[i];if(!img||!weights[i])continue;
-   const width=size*img.naturalWidth/img.naturalHeight*span*(1+.11*bulk);
+   const width=size*img.naturalWidth/img.naturalHeight*(1+.11*bulk);
    ctx.globalAlpha=alpha*weights[i];
    ctx.drawImage(img,-width*.5,-size+1,width,size);
   }

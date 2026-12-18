@@ -1,4 +1,11 @@
 {
+  "exposition2G20261218": {
+    "base": "c9aa30a",
+    "livraison": "Trajets verticaux jusqu’au premier obstacle, aperçu réversible et affichage cohérent du direct. La lumière diffuse reste dans le moteur. Aucun changement de sauvegarde.",
+    "verification": "48 tests ciblés, typage du composant et scénarios Chromium sur cinq formats. Après deux coupes, 2G² reçoit 0/5. Les deux feuilles restantes donnent successivement 4/5 et 5/5 lors du retrait. Le palissage du scénario 3G donne 0 puis 100 %.",
+    "reproduction": "CHROME_PATH=/chemin/vers/chromium node scripts/audit-kq-plant-care.mjs --unified --rays",
+    "suite": "Vérifier le toucher et la lisibilité sur Safari iPhone physique."
+  },
   "auditGlobalCorrections20261218": {
     "date": "2026-12-18",
     "livraison": "Corrections des constats F01–F24 de l’audit à 77/100 : Table et reçus versionnés, sept journées closes, suivi du même lot, factures et délais, projections de paie, seuil de qualité, Pot garanti éligible, tutoriel compact, navigation, clavier, unités et mesures consenties.",

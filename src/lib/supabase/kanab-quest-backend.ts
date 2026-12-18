@@ -962,13 +962,13 @@ export function mapKqStartRunResult(data: unknown) {
 export async function getKqRecentSituationCodes(ownerId: string): Promise<string[]> {
   if (!/^[0-9a-f-]{36}$/i.test(ownerId)) throw new Error("Compte Kanab Quest invalide.");
   const result = await createSupabaseServiceClient().from("kq_runs")
-    .select("scenario_codes,status,state")
+    .select("scenario_codes,status,state,beta_reset_archived")
     .eq("user_id", ownerId).in("status", ["completed", "abandoned"])
     .order("started_at", { ascending: false }).order("id", { ascending: false }).limit(12);
   if (result.error) throw new Error(`[supabase:kq_runs:scenario-history] ${result.error.message}`);
   const known = new Set(KQ_SITUATIONS.map(situation => situation.code));
   return (result.data ?? []).flatMap(row => {
-    if (!Array.isArray(row.scenario_codes)) return [];
+    if (row.beta_reset_archived === true || !Array.isArray(row.scenario_codes)) return [];
     const stageIndex = row.state && typeof row.state === "object" ? row.state.stageIndex : undefined;
     const seen = row.status === "completed" ? KQ_STAGES.length
       : typeof stageIndex === "number" && Number.isInteger(stageIndex) ? Math.max(0, Math.min(KQ_STAGES.length, stageIndex + 1)) : 0;
@@ -1229,26 +1229,27 @@ async function readKqPlayerRuns(ownerId: string, selection?: KqRunSelection) {
   // A shared manifest already describes every member. Read only tiny routing
   // metadata first, so a 52-zone campaign does not transfer/validate 52 copies.
   let metadataQuery = supabase.from("kq_runs")
-    .select("id,campaign_leader_id:state->campaign->>leaderRunId")
+    .select("id,campaign_leader_id:state->campaign->>leaderRunId,beta_reset_archived")
     .eq("user_id", ownerId);
   metadataQuery = selection?.runId ? metadataQuery.eq("id", selection.runId) : metadataQuery.eq("status", "active");
   const metadata = await metadataQuery;
   if (metadata.error) throw new Error(`[supabase:kq_runs] ${metadata.error.message}`);
-  const runIds = [...new Set((metadata.data ?? []).map(run => String(run.campaign_leader_id ?? run.id)))];
+  const runIds = [...new Set((metadata.data ?? []).filter(run => run.beta_reset_archived !== true).map(run => String(run.campaign_leader_id ?? run.id)))];
   if (!runIds.length) return [];
   if (runIds.some(id => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error("État de culture Supabase invalide.");
-  let query = supabase.from("kq_runs").select("id,state,started_at,updated_at")
+  let query = supabase.from("kq_runs").select("id,state,started_at,updated_at,beta_reset_archived")
     .eq("user_id", ownerId).in("id", runIds);
   // The campaign may finish between both reads; active lists must stay active.
   if (!selection?.runId) query = query.eq("status", "active");
   const runResult = await query.order("started_at", { ascending: true }).order("id", { ascending: true });
   if (runResult.error) throw new Error(`[supabase:kq_runs] ${runResult.error.message}`);
-  if (!runResult.data?.length) return [];
+  const liveRows = (runResult.data ?? []).filter(run => run.beta_reset_archived !== true);
+  if (!liveRows.length) return [];
   const receiptsResult = await supabase.from("kq_card_burn_receipts")
     .select("id,run_id,card_instance_id,card_code,stage_index,use_kind,burned_at")
-    .eq("user_id", ownerId).in("run_id", runResult.data.map(run => run.id)).order("burned_at", { ascending: false });
+    .eq("user_id", ownerId).in("run_id", liveRows.map(run => run.id)).order("burned_at", { ascending: false });
   if (receiptsResult.error) throw new Error(`[supabase:kq_card_burn_receipts] ${receiptsResult.error.message}`);
-  return runResult.data.map(run => {
+  return liveRows.map(run => {
     const state = parseKqGameSave(encodeKqSave(run.state));
     if (!state) throw new Error("État de culture Supabase invalide.");
     return {
