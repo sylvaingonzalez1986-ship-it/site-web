@@ -7,7 +7,7 @@
 - [x] **T5 / R7** Terminer l’audit du chemin de jeu réel et les corrections confirmées : carence maintenue en absorption limitée ; aucun faux succès au plafond de l’essai de conduite.
 - [x] **T6 / R2–R8** Revue indépendante et vérifications d’intégration ; résoudre les défauts concrets restants.
 - [x] **T7 / R1, R7, R8** Rédiger bilan et limites, mettre à jour le point d’entrée et préparer la démonstration autonome vérifiée.
-- [ ] **T8 / R8** Publier les changements vérifiés sur la branche autorisée et contrôler la tête et l’arbre distants, sans déploiement.
+- [x] **T8 / R8** Publier les changements vérifiés sur la branche autorisée et contrôler la tête et l’arbre distants, sans déploiement. Code publié : `1b38ef090ad6c8609d97e8136b0e7c822f046530`, arbre identique au lot local testé : `b835bcb08e4edefcd64929c6445c9f3a5d0a5d36`. Récupération Git publique vérifiée.
 - [x] **T9 / R9, R10, R12** Ajouter l’exposition, la captation et la progression individuelles ; tester lumière directe, ombre, extinction et pertes foliaires.
 - [x] **T10 / R11, R13** Ajouter la phase de floraison et ses effets cumulés ; garantir reprise, annulation et sites supprimés.
 - [x] **T11 / R6, R9–R13** Recette indépendante moteur et navigateur de la causalité lumière, palissage, feuilles et inflorescences.

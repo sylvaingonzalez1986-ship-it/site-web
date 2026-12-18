@@ -8,6 +8,12 @@ Le travail prolonge la branche publique `astra/ecosysteme-bac-2026-12-18`, à pa
 
 **La conduite avec lumière et floraison reste dans la maquette indépendante.** Elle n’est pas branchée aux cultures, stocks, coûts, rendements ou sauvegardes serveur. La correction de lecture du feuillage concerne, elle, le chemin du bac existant.
 
+### Publication vérifiée
+
+Le [commit public du code](https://github.com/sylvaingonzalez1986-ship-it/site-web/commit/1b38ef090ad6c8609d97e8136b0e7c822f046530) est `1b38ef090ad6c8609d97e8136b0e7c822f046530`. Il correspond au commit local `1db11f0b8040303db48b1ab988d110ede20f85c9`, avec l’arbre identique `b835bcb08e4edefcd64929c6445c9f3a5d0a5d36`. Une récupération par Git public a confirmé cette égalité. Les identifiants de commit diffèrent parce que la connexion GitHub crée ses propres métadonnées de commit.
+
+La tête de branche peut ensuite inclure le reçu de publication de cette documentation. `master` a été vérifiée inchangée à `ef9556cf314f79e5908cdf5e4e3fa33f66db9918`. Le déploiement automatique de la branche reste désactivé dans `vercel.json`.
+
 ## Qui avait réalisé la version précédente ?
 
 L’archive de Léon contenait une première maquette. La passe du 17 décembre réalisée ici l’avait déjà reprise avec Astra 6.3 : tailles récursives, attaches stables, déplacements des descendants, reprise locale et protection des gestes pendant les transitions. Les preuves figurent dans [le bilan de cette passe](REPRISE-ASTRA-2026-12-17-CORRECTIONS.md) et dans [son plan](../../specs/reprise-astra-2026-12-17/plan.md).
