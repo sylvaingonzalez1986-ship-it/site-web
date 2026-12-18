@@ -1,0 +1,31 @@
+.summary {
+  display: grid;
+  gap: var(--kq-space-3, .75rem);
+  min-inline-size: 0;
+  padding: .8rem;
+  color: var(--game-ink, #18372e);
+  background: var(--game-surface-warm, #f8e6bf);
+  border-block-start: 2px solid currentColor;
+}
+.numbers, .lotWeights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: .55rem;
+  margin: 0;
+}
+.numbers > div, .lotWeights > div {
+  min-inline-size: 0;
+  border-block-end: 1px solid currentColor;
+  padding-block: .2rem .4rem;
+}
+.numbers dd, .lotWeights dd {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.numbers dd { font-size: clamp(1.05rem, 3vw, 1.45rem); }
+.numbers small { display: block; }
+.numbers small, .lotWeights dt, .capacity small { font-size: .78rem; }
+.capacity p, .detail p { margin: .25rem 0; }
+.detail summary { cursor: pointer; min-block-size: 2rem; }

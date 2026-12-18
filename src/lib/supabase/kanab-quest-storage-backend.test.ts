@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), staff: vi.fn() }));
-vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient: () => ({ rpc: mocks.rpc }) }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), staff: vi.fn(), from: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient: () => ({ rpc: mocks.rpc, from: mocks.from }) }));
 vi.mock("./kanab-quest-staff-backend", () => ({ settleKqStaffIfAvailable: mocks.staff }));
 import { getKqStorageRecords, getKqStorageSnapshot, handleKqStorageAction } from "./kanab-quest-storage-backend";
+import { createKqHarvestMassReceipt } from "@/lib/kq-harvest-mass-receipt";
 import { createKqStorageLot } from "@/lib/kanab-quest-storage";
 const user = "00000000-0000-4000-8000-000000000001", flower = "00000000-0000-4000-8000-000000000002", key = "00000000-0000-4000-8000-000000000003";
 const now = "2026-10-10T12:00:00.000Z";
@@ -33,6 +34,25 @@ describe("server storage API", () => {
     const result=await getKqStorageSnapshot(user);
     expect(result.lots[0].origin).toEqual(origin);
     expect(result.dryingTransfers?.[0].origin).toEqual({source:"campaign",zoneId:"ouest",areaM2:2});
+  });
+  it("keeps the original booking separate from current occupation and confirmed transfer units", async () => {
+    const old = "00000000-0000-4000-8000-000000000004";
+    const transfer = { flowerId: flower, varietyName: "Manuel", units: 800, readyAt: now, source: "manual" };
+    const legacy = { ...transfer, flowerId: old };
+    const mass = createKqHarvestMassReceipt({ lotId: key, zoneId: "est", varietyCode: "KQ-VAR-001", harvestedAt: now }, 100);
+    const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
+      in: vi.fn().mockResolvedValue({ data: [
+        { id: flower, run: { id: key, reserved: 70, net: 80, spoiled: 20, mass } },
+        { id: old, run: { reserved: null, net: 80 } },
+      ], error: null }) };
+    mocks.from.mockReturnValue(query);
+    mocks.rpc.mockResolvedValue({ data: { ...stored(), dryingTransfers: [transfer, legacy] }, error: null });
+    const result = await getKqStorageSnapshot(user);
+    expect(query.eq.mock.calls).toEqual([["owner_id", user], ["run.user_id", user]]);
+    expect(result.dryingTransfers).toEqual([{
+      ...transfer, runId: key, reservedDryGrams: 70, occupiedDryGrams: 80, harvestMassReceipt: mass,
+      confirmedMassBalance: { freshGrams: 333.3, evaporatedWaterGrams: 233.3, spoiledDryGrams: 20, transferableDryGrams: 80 },
+    }, legacy]);
   });
   it("transfers only the authenticated player's selected flower", async () => {
     const receipt = { flowerId: flower, units: 600, transferredAt: now };

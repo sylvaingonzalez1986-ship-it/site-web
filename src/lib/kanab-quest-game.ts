@@ -1,3 +1,4 @@
+import type { KqHarvestMassReceipt } from "./kq-harvest-mass-receipt";
 import { settleKqPlantCare, type KqPlantCare, type KqPlantReceipt } from "./kq-plant-care";
 import { getKqNutritionHarvest } from "./kq-nutrition-harvest";
 import type { KqRoomCropAdjustment } from "./kq-room-life-crop";
@@ -160,6 +161,8 @@ export type KqStageDecision = {
 };
 
 export type KqGameState = {
+  harvestMassReceipt?: KqHarvestMassReceipt;
+  harvestMassReceiptPending?: 1;
   incidentVersion?: 1;
   /** Private authoritative state; strip before returning this run to a player. */
   incidentSimulation?: import("./kanab-quest-incidents").KqIncidentState;

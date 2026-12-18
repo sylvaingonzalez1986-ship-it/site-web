@@ -156,6 +156,7 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
   const forecast = coolerFailed ? { ...effective, storageClimateCode: undefined } : effective;
   const profile = getKqWarehousePostHarvestProfile(forecast);
   const capacity = drying ? summary.dryingCapacityGrams : summary.storageCapacityGrams;
+  const installedCapacity = drying ? getKqWarehouseSummary(installedState).dryingCapacityGrams : capacity;
   const installedMethods = drying && roomControls ? getKqInstalledDryingMethods(installedState) : [];
   const method = pickedMethod && installedMethods.includes(pickedMethod) ? pickedMethod : installedMethods[0];
   const methodCapacity = method ? getKqDryingSupportCapacity(installedState, method) : 0;
@@ -192,8 +193,9 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
   const composedStorage = roomControls && !drying && view === "room";
   const installedStorageClimate = climateDevices.find(device => device.code === installedClimate.code);
   const roomStats = <dl className={styles.dryerStats}>
-    <div><dt>Capacité</dt><dd>{mass(capacity)}</dd></div>
-    <div><dt>Place libre</dt><dd>{number(columns * rows - area)} m²</dd></div>
+    <div><dt>Capacité installée</dt><dd>{mass(installedCapacity)}{drying ? " équiv. sec" : ""}</dd></div>
+    {drying && installedCapacity !== capacity && <div><dt>Capacité au devis</dt><dd>{mass(capacity)} équiv. sec</dd></div>}
+    <div><dt>Surface de sol disponible</dt><dd>{number(columns * rows - area)} m²</dd></div>
     <div><dt>Surface</dt><dd>{columns * rows} m²</dd></div>
   </dl>;
 
@@ -201,6 +203,9 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
     {beforeConfiguration}
     {showRoom && <>
     {composedDryer ? <>
+      <div className={styles.dryerLots} data-dryer-lots>
+        {afterOverview ?? <p className={styles.dryerEmptyLots}><Package size={18} aria-hidden="true" />Aucun lot au séchoir</p>}
+      </div>
       {stopped.size > 0 && <p className={styles.dryerDraftNotice} role="status">En panne : {listedZones.filter(zone => stopped.has(zone.id)).map(zone => getKqDryerAppliance(zone.deviceCode)?.name).join(", ")}. Ouvre « Matériel installé » pour vérifier chaque appareil.</p>}
       <div className={styles.dryerWorkbench} data-dryer-workbench>
         <div className={styles.dryerWorkArea}>
@@ -214,9 +219,6 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
             {climateControls}
           </section>
         </div>
-      </div>
-      <div className={styles.dryerLots} data-dryer-lots>
-        {afterOverview ?? <p className={styles.dryerEmptyLots}><Package size={18} aria-hidden="true" />Aucun lot au séchoir</p>}
       </div>
     </> : composedStorage ? <div className={styles.dryerWorkbench} data-storage-workbench>
       <div className={styles.dryerWorkArea}>
@@ -278,7 +280,7 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
         </article>;
       }
       return <article className={styles.zone} key={zone.id} data-post-harvest-zone={zone.id}>
-        <div className={styles.zoneIdentity}><DeviceArt device={device} className={styles.zoneArt} sizes="96px" /><div><small>{fixtureLabel(device)}</small><h5><b className={styles.zoneNumber} style={{ backgroundColor: identity?.color }} aria-label={identity?.label ?? "Zone"} data-zone-number={identity?.number}>{identity?.number ?? "Zone"}</b><span>{number(quote.areaM2)} m²</span></h5><span>{mass(quote.capacityGrams)} de capacité</span></div><button className={styles.iconButton} type="button" disabled={disabled} onClick={() => onEditZone(zone.id)} aria-label={`Configurer la ${(identity?.label ?? "zone").toLowerCase()}`}><Grid2X2 size={18} aria-hidden="true" /></button></div>
+        <div className={styles.zoneIdentity}><DeviceArt device={device} className={styles.zoneArt} sizes="96px" /><div><small>{fixtureLabel(device)}</small><h5><b className={styles.zoneNumber} style={{ backgroundColor: identity?.color }} aria-label={identity?.label ?? "Zone"} data-zone-number={identity?.number}>{identity?.number ?? "Zone"}</b><span>{number(quote.areaM2)} m²</span></h5><span>{mass(quote.capacityGrams)}{drying ? " équiv. sec" : ""} de capacité</span></div><button className={styles.iconButton} type="button" disabled={disabled} onClick={() => onEditZone(zone.id)} aria-label={`Configurer la ${(identity?.label ?? "zone").toLowerCase()}`}><Grid2X2 size={18} aria-hidden="true" /></button></div>
         <div className={styles.zoneBonus}><Sparkles size={15} aria-hidden="true" /><span>Bonus de cette gamme</span><strong>+{number(benefit.qualityBonus)} / 10</strong></div>
         {view === "room" ? null : upgrades.length > 0 ? <div className={styles.upgrades}>{upgrades.map(upgrade => <button type="button" className={styles.upgradeButton} key={upgrade.code} disabled={disabled} onClick={() => onUpgradeZone(zone.id, upgrade.code)} data-postharvest-upgrade={zone.id} data-device-code={upgrade.code}><span><ArrowUp size={15} aria-hidden="true" />Améliorer · {fixtureLabel(upgrade)}</span><small>{mass(capacityPerM2(upgrade) * quote.areaM2)} · +{number(getKqPostHarvestDeviceBenefits(upgrade.code).qualityBonus)} / 10</small></button>)}</div> : <div className={styles.maximum}><Check size={16} aria-hidden="true" />Meilleure gamme installée sur le plan</div>}
       </article>;
@@ -409,7 +411,7 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
 
         <div className={styles.metrics} aria-label="Configuration de la salle">
           <div><span><Grid2X2 size={15} aria-hidden="true" />Surface aménagée</span><strong>{number(area)} <small>m²</small></strong></div>
-          <div><span><Package size={15} aria-hidden="true" />{drying ? "Capacité de séchage" : "Capacité des contenants"}</span><strong>{mass(capacity)}</strong><small>{drying ? "Par passage en salle" : "Équivalent fleurs"}</small></div>
+          <div><span><Package size={15} aria-hidden="true" />{drying ? "Capacité de séchage" : "Capacité des contenants"}</span><strong>{mass(capacity)}</strong><small>{drying ? "Équiv. sec · par passage en salle" : "Équivalent fleurs"}</small></div>
           <div><span><Sparkles size={15} aria-hidden="true" />{drying ? "Bonus de séchage" : "Bonus d’affinage"}</span><strong>+{number(qualityBonus)} <small>/ 10</small></strong><QualityBar value={qualityBonus} max={maxBonus} label={drying ? "Bonus de qualité du séchage" : "Bonus de qualité des contenants"} /></div>
         </div>
 

@@ -64,6 +64,9 @@ import { getKqDryerAppliance, getKqDryerAppliances, normalizeKqDryerSwitches } f
 import { draftKqDryerAppliance } from "@/lib/kq-dryer-installation";
 import { getKqDryerRoomForecast } from "@/lib/kq-dryer-room-forecast";
 import { KqActiveDryingLot } from "./KqActiveDryingLot";
+import { KqDryingInventorySummary } from "./KqDryingInventorySummary";
+import { getKqDryingRunProgress } from "@/lib/kq-drying-run-progress";
+import { knownKqMass, uniqueKqActiveDryingLots, type KqDryingInventoryLine } from "@/lib/kq-drying-inventory";
 import { KqPostHarvestRoomNav } from "./KqPostHarvestRoomNav";
 import { isKqPostHarvestPositionsOnlyChange, previewKqPostHarvestObjectMove, type KqDryerCell } from "@/lib/kq-dryer-plan-placement";
 import { KqFarmRoomSwitch, type KqFarmRoomId } from "./KqFarmRoomSwitch";
@@ -2509,7 +2512,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     {(room === "drying" || room === "storage") && <section className={board.contextSection}>
       <h3>{room === "drying" ? "Capacité de séchage" : "Place en stockage"}</h3>
       {room === "drying" && <KqProgressMeter label="Capacité par récolte" value={summary.dryingCapacityGrams} max={Math.max(summary.dryingCapacityGrams, summary.estimatedHarvestGrams)}
-        valueLabel={mass(summary.dryingCapacityGrams)} hint={summary.activeAreaM2 ? `Potentiel matériel du plan · ${mass(summary.estimatedHarvestGrams)}` : "La récolte dépend des zones actives."} />}
+        valueLabel={`${mass(summary.dryingCapacityGrams)} équiv. sec`} hint={summary.activeAreaM2 ? `Potentiel matériel du plan · ${mass(summary.estimatedHarvestGrams)}` : "La récolte dépend des zones actives."} />}
       {room === "storage" && (availableStorage === null
         ? <p>Place libre à confirmer · {mass(savedActualStorageCapacity)} de capacité installée.</p>
         : <KqProgressMeter label="Capacité réservée" value={savedActualStorageCapacity - availableStorage} max={savedActualStorageCapacity}
@@ -2529,7 +2532,11 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                     {onOpenHarvests ? <button type="button" className={styles.secondary} disabled={pending || dirty || storageBusy} data-return-protection-lot onClick={() => onOpenHarvests(protectionFlowerId)}>Revenir au lot<ArrowRight size={16} aria-hidden="true" /></button> : <Link className={styles.secondary} data-return-protection-lot aria-disabled={pending || dirty || storageBusy || undefined} onClick={event => { if (pending || dirty || storageBusy) event.preventDefault(); }} href={destinationHref("harvests", protectionFlowerId)}>Revenir au lot<ArrowRight size={16} aria-hidden="true" /></Link>}
                   </aside> : null;
 
-  const dryingRuns = postHarvestView === "drying" ? activeRuns.filter(run => run.cultureCycle?.dryingReadyAt && run.stageIndex === 5 && run.phase !== "complete") : [];
+  const storedOrCompletedRuns = new Map((snapshot?.completedRuns ?? []).flatMap(run =>
+    run.flowerId ? [[run.runId, run.flowerId] as const] : []));
+  const activeDryingRuns = postHarvestView === "drying" ? activeRuns.filter(run =>
+    run.cultureCycle?.dryingReadyAt && run.stageIndex === 5 && run.phase !== "complete"
+    && !storedOrCompletedRuns.has(run.runId)) : [];
   const roomForecast = postHarvestView === "drying" && snapshot && !api.isTutorial
     ? getKqDryerRoomForecast(snapshot.state, activeRuns, serverTime, storageError ? [] : storage?.staffPostHarvest) : undefined;
   const staffLots = storageError ? [] : storage?.staffPostHarvest ?? [];
@@ -2544,7 +2551,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const awaitingTransferRead = uncertainTransfer !== null && !transferReceipt && storage === uncertainTransfer.before;
   const transferStillPending = uncertainTransfer !== null && !transferReceipt
     && storage?.dryingTransfers?.some(lot => lot.flowerId === uncertainTransfer.flowerId);
-  const transferableLots = (storage?.dryingTransfers ?? []).filter(lot => lot.flowerId !== transferReceipt?.flowerId);
+  const storedFlowerIds = new Set((storage?.lots ?? []).map(lot => lot.flowerId));
+  const transferableLots = storageError ? [] : [...new Map((storage?.dryingTransfers ?? [])
+    .filter(lot => lot.flowerId !== transferReceipt?.flowerId && !storedFlowerIds.has(lot.flowerId))
+    .map(lot => [lot.flowerId, lot] as const)).values()];
+  const confirmedRunIds = storageError ? [] : (storage?.dryingTransfers ?? []).flatMap(lot => lot.runId ? [lot.runId] : []);
+  const dryingRuns = uniqueKqActiveDryingLots(activeDryingRuns, confirmedRunIds);
   const selectedDriedLot = postHarvestView === "drying" && transferableLots.some(lot => lot.flowerId === initialFlowerId) ? initialFlowerId : undefined;
   const focusedDryingLot = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -2573,12 +2585,41 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   }, [postHarvestView, transferIdentity]);
   const transferSnapshotCurrent = !transferReceipt || !storage?.dryingTransfers?.some(lot => lot.flowerId === transferReceipt.flowerId);
   const transferFreeUnits = !storageError && transferSnapshotCurrent ? storage?.capacity?.freeUnits : undefined;
+  const dryingNow = Math.max(Number.isFinite(serverTime) ? serverTime : 0, Date.parse(storage?.serverNow ?? "") || 0);
+  const dryingInventoryLines: KqDryingInventoryLine[] = postHarvestView === "drying" ? [
+    ...dryingRuns.map(run => ({
+      id: `run:${run.runId}`,
+      phase: getKqDryingRunProgress(run.cultureCycle!, dryingNow)?.phase === "ready" ? "ready" as const : "drying" as const,
+      reservedDryGrams: run.cultureCycle!.dryingMethod?.reservedGrams,
+      expectedDryGrams: run.dryingLoss?.usableDryGrams,
+    })),
+    ...transferableLots.map(lot => ({
+      id: `flower:${lot.flowerId}`,
+      phase: Date.parse(lot.readyAt) <= dryingNow ? "ready" as const : "drying" as const,
+      reservedDryGrams: lot.occupiedDryGrams ?? lot.reservedDryGrams,
+      confirmedDryGrams: knownKqMass(lot.units) ? lot.units / 10 : undefined,
+    })),
+    ...staffInProgress.filter(lot => lot.stage === "drying").map(lot => ({
+      id: `staff:${lot.id}`, phase: Date.parse(lot.readyAt) <= dryingNow ? "ready" as const : "drying" as const,
+      expectedDryGrams: lot.grams,
+    })),
+  ] : [];
+  const dryingInventory = postHarvestView === "drying" && <KqDryingInventorySummary
+    lines={dryingInventoryLines} completeRead={!!snapshot?.activeRuns && !storageError && !!storage?.dryingTransfers
+      && transferSnapshotCurrent && !!storage?.staffPostHarvest && !snapshot?.legacyActiveRun
+      && Number.isFinite(serverTime)
+      && dryingRuns.every(run => getKqDryingRunProgress(run.cultureCycle!, dryingNow) !== null)
+      && transferableLots.every(lot => Number.isFinite(Date.parse(lot.readyAt)))}
+    installedDryGrams={installedSummary?.dryingCapacityGrams}
+    storage={storageError ? undefined : storage?.stockBreakdown} />;
   const hasDryingActivity = transferableLots.length || dryingRuns.length || transferReceipt || transferError || uncertainTransfer || storageError;
-  const dryingQueue = postHarvestView === "drying" && (hasDryingActivity || staffInProgress.length) ? <>
-    {hasDryingActivity ? <section className={board.contextSection} aria-label="Lots au séchoir" data-drying-register>
+  const dryingQueue = postHarvestView === "drying" ? <>
+    {dryingInventory}
+    {hasDryingActivity || storage ? <section className={board.contextSection} aria-label="Lots au séchoir" data-drying-register>
     <h3 tabIndex={-1} data-sylvain-target="drying-register">Lots au séchoir</h3>
     {transferableLots.length > 0 && <ul className={board.register}>{transferableLots.map(lot => <KqDryingBalance
-        key={lot.flowerId} lot={lot} now={Math.max(Number.isFinite(serverTime) ? serverTime : 0, Date.parse(storage!.serverNow))}
+        key={lot.flowerId} lot={lot} now={dryingNow} freshGrams={lot.harvestMassReceipt?.initialFreshGrams}
+        reservedDryGrams={lot.reservedDryGrams}
         storage={transferFreeUnits === undefined ? undefined : storage ?? undefined} freeUnits={transferFreeUnits} locked={transferBusy || dirty || pending || (awaitingTransferRead && lot.flowerId === uncertainTransfer?.flowerId)} selected={lot.flowerId === selectedDriedLot} controlClass={board.control}
         onTransfer={() => void transferDriedLot(lot)}
         onOpenStorage={onOpenPostHarvest ? () => onOpenPostHarvest("storage", undefined, undefined, lot.flowerId) : undefined}
@@ -2600,8 +2641,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     </div>}
     {dryingRuns.length ? <ul className={board.register}>{dryingRuns.map(run => {
       const buddieName = KQ_BUDDIES.find(buddie => buddie.code === run.buddieCode)?.name;
-      return <KqActiveDryingLot key={run.runId} name={buddieName ?? "Récolte"} zone={run.zoneId ? labelZone(run.zoneId) : undefined}
-        cycle={run.cultureCycle!} loss={run.dryingLoss} showLotHumidity={!roomForecast || roomForecast.status !== "forecast" || !!run.campaignId} now={serverTime} href={`/arene/placard?view=game&run=${encodeURIComponent(run.leaderRunId ?? run.runId)}`}
+      return <KqActiveDryingLot key={run.runId} name={run.varietyName ?? buddieName ?? "Récolte"} zone={run.zoneId ? labelZone(run.zoneId) : undefined}
+        cycle={run.cultureCycle!} loss={run.dryingLoss} freshGrams={run.harvestMassReceipt?.initialFreshGrams}
+        expectedDryGrams={run.dryingLoss?.usableDryGrams} grossDryGrams={run.dryingLoss?.grossDryGrams} provisional={run.dryingLoss?.provisional} campaign={!!run.campaignId} showLotHumidity={!roomForecast || roomForecast.status !== "forecast" || !!run.campaignId} now={dryingNow} href={`/arene/placard?view=game&run=${encodeURIComponent(run.leaderRunId ?? run.runId)}`}
         onOpen={onOpenCulture} locked={dirty || pending} />;
     })}</ul> : !transferableLots.length && !transferReceipt && !uncertainTransfer && storage && !storageError && <p>Aucun lot au Séchoir.</p>}
   </section> : null}

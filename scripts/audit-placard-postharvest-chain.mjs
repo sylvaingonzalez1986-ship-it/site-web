@@ -7,11 +7,12 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
   const target=resolve(output,'postharvest-chain');
   await mkdir(target,{recursive:true});
   const result=[];
-  for(const [width,height] of [[320,710],[390,844]]){
+  for(const [width,height] of [[320,710],[390,844],[1280,900]]){
     const context=await browser.createBrowserContext();
     const page=await context.newPage();
     await page.setCacheEnabled(false);
-    await page.setViewport({width,height,hasTouch:true,isMobile:true});
+    const mobile=width<500;
+    await page.setViewport({width,height,hasTouch:mobile,isMobile:mobile});
     await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
     const forbidden=[],errors=[],checks=[];
     page.on('pageerror',error=>errors.push(String(error)));
@@ -23,11 +24,13 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       return void request.continue();
     });
     let step='ouvrir le Séchoir';
-    const wait=selector=>page.waitForSelector(selector,{visible:true,timeout:14000});
+    const wait=selector=>page.waitForSelector(selector,{visible:true,timeout:75000});
     const tap=async selector=>{
       const button=await wait(selector);
       await button.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
-      await button.tap();await button.dispose();
+      if(mobile) await button.tap();
+      else { await button.focus(); await page.keyboard.press("Enter"); }
+      await button.dispose();
     };
     const screen=async(label,selector)=>{
       const element=await wait(selector);
@@ -44,6 +47,9 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       await page.goto(`${origin}/arene/placard?scenario=postharvest-chain&view=workshop&section=drying&flower=${targetId}`,{waitUntil:'domcontentloaded'});
       await wait(row+' [data-drying-transfer]:enabled');
       const before=await inspect();
+      assert.match(await page.$eval(row,node=>node.textContent),/440\s*g/);
+      assert.match(await page.$eval(row,node=>node.textContent),/120\s*g/);
+      assert.match(await page.$eval(row,node=>node.textContent),/140\s*g/);
       await screen('01-sechoir',row);
       step='refus du serveur puis détour Stockage';
       await tap(row+' [data-drying-transfer]:enabled');
@@ -65,7 +71,9 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       await tap('[data-return-drying-lot]');
       await wait(row+' [data-drying-transfer]:enabled');
       assert.equal(new URL(page.url()).searchParams.get('flower'),targetId);
-      await tap(row+' [data-drying-transfer]:enabled');
+      const transferButton = await wait(row+' [data-drying-transfer]:enabled');
+      await transferButton.evaluate(button=>{button.click();button.click();});
+      await transferButton.dispose();
       await wait('[data-drying-transfer-confirmed]');
       const receipt=(await inspect()).postTransferred;
       assert.deepEqual({flowerId:receipt.flowerId,units:receipt.units},{flowerId:targetId,units:1200});

@@ -336,7 +336,7 @@ export function KqDryerAirPlan({ state, failed, installedState = state, kind = "
     </section>}
     {kind === "drying" && roomForecast?.status === "unavailable" && <p data-dryer-room-unavailable>Prévision de la pièce indisponible pour ces lots.</p>}
     {estimate && trial && <details className={styles.dryerDetails} data-dryer-air-details>
-      <KqDryerDisclosureHeading kind="air" title="Lot d’essai" value={`${trial.grams.toLocaleString("fr-FR")} g`} />
+      <KqDryerDisclosureHeading kind="air" title="Simulation · lot d’essai" value={`${trial.grams.toLocaleString("fr-FR")} g équiv. sec`} />
       <div className={styles.dryerTrialBench}>
         <div className={styles.airControls}>
           {trial.methods.length > 1 && <label>Support <select value={trial.method} onChange={event => {

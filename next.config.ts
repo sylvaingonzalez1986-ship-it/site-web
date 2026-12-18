@@ -9,10 +9,14 @@ const withBundleAnalyzer = bundleAnalyzer({
 
 const supabaseUrl = new URL(getSupabasePublicOrigin());
 
+const constrainedBuild = process.env.KQ_CONSTRAINED_BUILD === "1";
+
 const nextConfig: NextConfig = {
   reactCompiler: true,
   allowedDevOrigins: ["192.168.1.124"],
   experimental: {
+    // Worker and cache tuning only, for local production builds on small machines.
+    ...(constrainedBuild ? { cpus: 1, webpackBuildWorker: true, webpackMemoryOptimizations: true } : {}),
     // Avoid the Turbopack task-restoration panic when restarting local dev.
     turbopackFileSystemCacheForDev: false,
     optimizePackageImports: ["lucide-react", "simple-icons"],

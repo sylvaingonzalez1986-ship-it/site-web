@@ -238,7 +238,9 @@ if(scenario==='storage-return')for(const [index,lot] of lots.entries()){
 }
 let postTransferCalls=0, postTransferred=null, postMature=false, postFreeUnits=1500;
 const postUnits=1200, postNow=new Date().toISOString();
-const postDrying={flowerId:targetId,varietyName:'Cherry Abacus',units:postUnits,readyAt:new Date(Date.parse(postNow)-60000).toISOString(),source:'manual'};
+const postDrying={flowerId:targetId,varietyName:'Cherry Abacus',units:postUnits,readyAt:new Date(Date.parse(postNow)-60000).toISOString(),source:'manual',reservedDryGrams:140,occupiedDryGrams:140,
+  harvestMassReceipt:{version:1,ruleVersion:1,basis:'flowers-only',lotId:targetId,zoneId:targetId,varietyCode:'cherry-abacus',harvestedAt:postNow,dryReferenceGrams:132,initialWaterGrams:308,initialFreshGrams:440},
+  confirmedMassBalance:{freshGrams:440,evaporatedWaterGrams:308,spoiledDryGrams:12,transferableDryGrams:120}};
 const postLot=(id, transferred)=>{
   const {projection}=baseStorage.lots[0];
   const ready=id===decoyId||postMature;
@@ -251,6 +253,7 @@ const postLot=(id, transferred)=>{
 };
 const postChainStorage=()=>({...baseStorage,serverNow:postNow,cashCents:production.cashCents,
   capacity:{totalUnits:2700,usedUnits:postTransferred?2400:1200,reservedUnits:2700-postFreeUnits,overflowUnits:0,freeUnits:postFreeUnits},
+  staffPostHarvest:[],stockBreakdown:{bulkUnits:postTransferred?2400:1200,bulkProtectedUnits:postTransferred?2400:1200,bulkOverflowUnits:0,packedUnits:0,packedActiveUnits:0,packedPausedUnits:0,packedOtherUnits:0,packedPackets:0},
   dryingTransfers:postTransferred?[]:[postDrying],lots:[postLot(decoyId,null),...(postTransferred?[postLot(targetId,postTransferred)]:[])]});
 if(${postharvestChain})window.__postharvest={
   inspect:()=>structuredClone({postTransferCalls,postTransferred,postMature,postFreeUnits,cashCents:production.cashCents}),

@@ -1,3 +1,4 @@
+import { isKqHarvestMassReceipt } from "./kq-harvest-mass-receipt";
 import { isKqPlantSave } from "./kq-plant-care";
 import { isKqFarmStageAssessment } from "./kq-farm-stage-assessment";
 import { kqBedFlowerProfile } from "./kq-bed-flower-profile";
@@ -42,6 +43,14 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
     if (state.incidentVersion !== undefined && state.incidentVersion !== 1) return null;
     if (state.incidentSimulation !== undefined && (state.incidentVersion !== 1 || !isKqIncidentSimulation(state.incidentSimulation))) return null;
     const warehouse = isKqWarehouseRunSnapshot(state.warehouse) ? state.warehouse : undefined;
+    if ((state.harvestMassReceipt !== undefined || state.harvestMassReceiptPending !== undefined)
+      && (state.stageIndex !== 5 || state.rulesVersion !== 3 || state.farmObservationVersion !== 1 || state.campaign !== undefined
+        || !warehouse?.zoneId || !isRecord(state.cultureCycle) || typeof state.cultureCycle.harvestedAt !== "string")) return null;
+    if (state.harvestMassReceiptPending !== undefined
+      && (state.harvestMassReceiptPending !== 1 || state.harvestMassReceipt !== undefined || state.phase === "complete")) return null;
+    if (state.harvestMassReceipt !== undefined && (!isKqHarvestMassReceipt(state.harvestMassReceipt)
+      || state.harvestMassReceipt.zoneId !== warehouse?.zoneId || state.harvestMassReceipt.varietyCode !== state.varietyCode
+      || state.harvestMassReceipt.harvestedAt !== (state.cultureCycle as Record<string, unknown>).harvestedAt)) return null;
     if (warehouse && (warehouse.activeAreaM2 <= 0 || !isRecord(state.equipment)
       || !Array.isArray(state.equipment.codes) || state.equipment.codes.length !== 0
       || state.equipment.productionUnits !== undefined || state.equipment.tents !== undefined

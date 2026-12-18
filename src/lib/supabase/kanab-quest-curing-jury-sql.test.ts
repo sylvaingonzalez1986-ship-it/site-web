@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { createKqHarvestMassReceipt, reconcileKqHarvestMass } from "../kq-harvest-mass-receipt";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -680,10 +681,11 @@ it("keeps a net and a rack distinct across absence, trim and transfer to storage
     (await bench.query<{value: T}>(sql, args)).rows[0].value;
   const launch = async (lot: typeof net, ms: number) => {
     const old = {stageIndex:4, phase:"resolved", warehouse:{estimatedHarvestGrams:lot.grams}};
-    await bench.query("INSERT INTO kq_runs(id,user_id,state,status) VALUES($1,$2,$3,'active')", [lot.run, owner, old]);
+    await bench.query("INSERT INTO kq_runs(id,user_id,state,status,warehouse_zone_id) VALUES($1,$2,$3,'active','bac')", [lot.run, owner, old]);
     return value<{dryingReadyAt: string; dryingMethod: {preparationMinutes:number}; dryingAir:{stillCells:number}}>(
       "UPDATE kq_runs SET state=$2 WHERE id=$1 RETURNING state->'cultureCycle' AS value",
       [lot.run, {...old, stageIndex:5, phase:"prepare", requestedDryingMethod:lot.method,
+        ...(lot.run === net.run ? { rulesVersion:3, farmObservationVersion:1, harvestMassReceiptPending:1, varietyCode:"KQ" } : {}),
         cultureCycle:{harvestedAt:iso(ms), spedUpAt:iso(ms), dryingReadyAt:iso(ms+2*msHour)}}]);
   };
   const read = (run: string) => value<{changes:number; incurredLostGrams:number; projectedLostGrams:number; profile:{stillCells:number;humidity:KqDryerHumidity;ambientHumidity?:KqDryerHumidity}}>(
@@ -704,7 +706,7 @@ it("keeps a net and a rack distinct across absence, trim and transfer to storage
     "SELECT jsonb_build_object('grams',completed_grams,'ready',completed_at IS NOT NULL) AS value FROM kq_staff_trim_lots WHERE flower_id=$1", [flower]);
   try {
     await installStorageFixture(bench, false, false);
-    await bench.exec(`ALTER TABLE kq_runs ADD COLUMN campaign_id uuid;
+    await bench.exec(`ALTER TABLE kq_runs ADD COLUMN campaign_id uuid, ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
       CREATE TABLE public.test_dryer_clock(now_at timestamptz NOT NULL);
       INSERT INTO public.test_dryer_clock VALUES('2026-01-10T08:00:00Z');
       CREATE TABLE public.kq_staff_trim_lots(flower_id uuid PRIMARY KEY,user_id uuid,total_grams numeric,
@@ -743,6 +745,7 @@ it("keeps a net and a rack distinct across absence, trim and transfer to storage
     await bench.exec(migration("20261209001400_kq_dryer_local_heat"));
     await bench.exec(migration("20261209183000_kq_dryer_heat_humidity"));
     await bench.exec(migration("20261210070000_kq_live_dryer_air_journal"));
+    await bench.exec(migration("20261218121000_kq_harvest_mass_receipt"));
     await bench.exec(`CREATE OR REPLACE FUNCTION public.kq_dryer_journal_now() RETURNS timestamptz
       LANGUAGE sql VOLATILE SET search_path='' AS $$ SELECT now_at FROM public.test_dryer_clock $$;`);
     const layout = {postHarvestLayout:1, dryingApplianceLayout:1, floor:{columns:10,rows:10},
@@ -757,6 +760,9 @@ it("keeps a net and a rack distinct across absence, trim and transfer to storage
     await bench.query("INSERT INTO kq_storage_accounts(user_id,capacity_initialized) VALUES($1,true)", [owner]);
     await bench.query("INSERT INTO kq_storage_containers VALUES($1,'GLASS-1L',40)", [owner]);
     const netCycle = await launch(net, startAt);
+    const mass = createKqHarvestMassReceipt({lotId:net.run,zoneId:"bac",varietyCode:"KQ",harvestedAt:iso(startAt)},net.grams);
+    const record = () => value("SELECT rpc_kq_record_harvest_mass_receipt($1,$2,(SELECT updated_at FROM kq_runs WHERE id=$2),$3) AS value", [owner,net.run,mass]);
+    expect(await Promise.all([record(),record()])).toEqual([mass,mass]);
     const netAlone = await read(net.run);
     await tick(startAt + msHour/6);
     const rackCycle = await launch(rack, startAt + msHour/6);
@@ -877,6 +883,11 @@ it("keeps a net and a rack distinct across absence, trim and transfer to storage
     const netReceipt = await move(net.flower);
     expect(netReceipt).toMatchObject({flowerId:net.flower,units:Math.round((800-savedNet.projectedLostGrams)*10)});
     expect(await move(net.flower)).toEqual(netReceipt);
+    const frozen = await value("SELECT state->'harvestMassReceipt' AS value FROM public.kq_runs WHERE id=$1", [net.run]);
+    expect(frozen).toEqual(mass);
+    const balance = reconcileKqHarvestMass(mass, savedNet.projectedLostGrams, netReceipt.units/10);
+    expect(balance).toMatchObject({freshGrams:mass.initialFreshGrams, evaporatedWaterGrams:mass.initialWaterGrams,
+      spoiledDryGrams:savedNet.projectedLostGrams, transferableDryGrams:netReceipt.units/10});
     expect(await queued()).toEqual([]);
     await expect(tryLoad(net,201,netReady)).resolves.toBeDefined();
     expect(await value<number>("SELECT count(*)::int AS value FROM kq_storage_lots WHERE user_id=$1", [owner])).toBe(2);

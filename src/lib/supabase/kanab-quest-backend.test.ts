@@ -12,6 +12,7 @@ import { applyKqPlayerRunAction, applyKqRunAction, buildKqLaunchReadiness, build
 import { KQ_ACTIVE_CARDS, startKqGame, type KqGameState } from "@/lib/kanab-quest-game";
 import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot } from "../kanab-quest-warehouse";
 import { projectKqDryingClimate } from "../kanab-quest-drying-climate";
+import { reconcileKqHarvestMass } from "../kq-harvest-mass-receipt";
 import { createKqCultureCycle } from "../kanab-quest-culture-cycle";
 import { getKqBuddieCultivationProfile } from "../kanab-quest-buddie-cultivation";
 
@@ -580,6 +581,71 @@ describe("ten-card hands through server run actions", () => {
       const unchanged=await applyKqPlayerRunAction(owner,runId,"advance");
       expect(unchanged.state.harvestGrams).toBe(original.harvestGrams);
       expect(database.rpc.mock.calls.some(([name])=>name==="rpc_kq_room_life_crop_service")).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("records fresh once from closed equipment service and preserves confirmed dry yield", async () => {
+    const warehouse=getKqWarehouseRunSnapshot(createKqWarehouseStarter(),1,"starter");
+    let grown=startKqGame(44,{warehouse});
+    for(let i=0;i<5;i++) {
+      grown=applyKqRunAction({...grown,phase:"rolled",dice:[6,6,6]},"resolve");
+      if(i<4) grown=applyKqRunAction(grown,"advance");
+    }
+    const cycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile(grown.varietyCode),
+      businessStartedAt:"2026-10-01T00:00:00Z",plantedAt:Date.parse("2026-10-01T01:00:00Z")});
+    const air={version:1 as const,cells:2,stillCells:2,spoilagePermille:200};
+    const method={version:1 as const,code:"net-dry-trim" as const,preparationMinutes:0,dryingMinutes:240,aromaLoss:2,reservedGrams:250,activeWh:200};
+    const lighting={zoneId:"starter",plannedSeconds:120,missingSeconds:60};
+    let saved:KqGameState={...grown, farmObservationVersion:1, cultureCycle:cycle};
+    database.from.mockImplementation(() => ({
+      select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),
+      maybeSingle:vi.fn().mockImplementation(async()=>({data:{state:structuredClone(saved),status:"active",warehouse_zone_id:"starter",updated_at:updatedAt},error:null})),
+    }));
+    database.rpc.mockImplementation(async (name:string,args:{p_next_state:KqGameState;p_receipt?:KqGameState["harvestMassReceipt"]}) => {
+      if(name==="rpc_kq_room_life_crop_service") {
+        expect(saved.stageIndex).toBe(5);
+        return {data:{lighting},error:null};
+      }
+      if(name==="rpc_kq_dryer_journal_batch") return {data:[{runId,incurredExposure:100000000,projectedExposure:100000000,profile:air,changes:1}],error:null};
+      if(name==="rpc_kq_record_harvest_mass_receipt") {
+        expect(saved.harvestMassReceiptPending).toBe(1);
+        saved={...saved,harvestMassReceipt:args.p_receipt};
+        delete saved.harvestMassReceiptPending;
+        return {data:args.p_receipt,error:null};
+      }
+      if(name==="rpc_kq_update_run_state" || name==="rpc_kq_roll_culture_step") {
+        saved=structuredClone(args.p_next_state);
+        if(saved.stageIndex===5 && saved.phase==="prepare") {
+          delete (saved as unknown as Record<string,unknown>).requestedDryingMethod;
+          saved.cultureCycle={...saved.cultureCycle!,harvestedAt:"2026-10-12T08:00:00Z",dryingReadyAt:"2026-10-12T12:00:00Z",dryingMethod:method,dryingAir:air,
+            dryingClimate:projectKqDryingClimate({airflow:true,heat:false,dehumidify:false},{estimatedDryGrams:250,capacityGrams:1000,roomM3:250})};
+        }
+        return {data:{state:saved,flower:null},error:null};
+      }
+      return {data:{serverNow:updatedAt,businessStartedAt:null,pending:[]},error:null};
+    });
+    try {
+      vi.stubEnv("KQ_ROOM_LIFE_SANDBOX","1");
+      vi.stubEnv("VERCEL_ENV","preview");
+      const opts={expectedZoneId:"starter",expectedStageIndex:4,dryingMethod:"net-dry-trim" as const};
+      const first=await applyKqPlayerRunAction(owner,runId,"advance",opts);
+      const receipt=first.state.harvestMassReceipt!;
+      expect(receipt).toMatchObject({basis:"flowers-only",lotId:runId,zoneId:"starter"});
+      const duplicate=await applyKqPlayerRunAction(owner,runId,"advance",opts);
+      expect(duplicate).toMatchObject({state:{harvestMassReceipt:receipt},replayed:true});
+      expect(database.rpc.mock.calls.filter(([name])=>name==="rpc_kq_record_harvest_mass_receipt")).toHaveLength(1);
+      await applyKqPlayerRunAction(owner,runId,"observe");
+      const resolved=await applyKqPlayerRunAction(owner,runId,"resolve");
+      expect(resolved.state.history.at(-1)).toMatchObject({trait:"Non noté",qualityDelta:0,xpGain:0});
+      const final=await applyKqPlayerRunAction(owner,runId,"advance");
+      expect(reconcileKqHarvestMass(receipt,final.state.cultureCycle!.spoiledDryGrams!,final.state.harvestGrams!)).not.toBeNull();
+      const net=final.state.harvestGrams;
+      const quality=final.state.quality;
+      saved={...resolved.state};
+      delete saved.harvestMassReceipt;
+      const historical=await applyKqPlayerRunAction(owner,runId,"advance");
+      expect(historical.state).toMatchObject({harvestGrams:net,quality});
+      expect(historical.state.harvestMassReceipt).toBeUndefined();
     } finally { vi.unstubAllEnvs(); }
   });
 

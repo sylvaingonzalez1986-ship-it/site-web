@@ -1,10 +1,11 @@
 import "server-only";
+import { isKqHarvestMassReceipt, reconcileKqHarvestMass } from "@/lib/kq-harvest-mass-receipt";
 import { readKqHarvestOrigin } from "@/lib/kq-harvest-origin";
 import {readKqIndividualJuryReceipt} from "@/lib/kanab-quest-storage";
 
 import { getKqStorageContainer, getKqStorageMethod, isKqStorageLot, KQ_STORAGE_CONTAINERS, KQ_STORAGE_METHODS, projectKqStorageLot, type KqStorageLot } from "@/lib/kanab-quest-storage";
 import { getKqProductionDryingReadyMs } from "@/lib/kanab-quest-staff-production";
-import type { KqDryingTransferReceipt, KqStaffPostHarvestLot, KqStorageSnapshot } from "@/lib/kanab-quest-api";
+import type { KqDryingTransfer, KqDryingTransferReceipt, KqStaffPostHarvestLot, KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { createSupabaseServiceClient } from "./admin";
 import { settleKqStaffIfAvailable } from "./kanab-quest-staff-backend";
 import { createKqFlowerTrimReader } from "@/lib/kanab-quest-flower-trim";
@@ -81,15 +82,49 @@ function snapshot(current: StoredSnapshot, staff?: unknown): KqStorageSnapshot {
     ...(lot.overflowOffer ? { overflowOffer: lot.overflowOffer } : {}),
   })) };
 }
+async function withKqDryingTransferMass(
+  client: ReturnType<typeof createSupabaseServiceClient>, userId: string, transfers: KqDryingTransfer[],
+): Promise<KqDryingTransfer[]> {
+  const flowerIds = transfers.map(lot => lot.flowerId);
+  if (!flowerIds.length) return transfers;
+  try {
+    const { data, error } = await client.from("kq_flowers")
+      .select("id,run:kq_runs!inner(id,reserved:state->cultureCycle->dryingMethod->reservedGrams,net:state->harvestGrams,spoiled:state->cultureCycle->spoiledDryGrams,mass:state->harvestMassReceipt)")
+      .eq("owner_id", userId).eq("run.user_id", userId).in("id", flowerIds);
+    if (error || !data) return transfers;
+    const runsByFlower = new Map(data.map(row => [row.id, row.run]));
+    return transfers.map(lot => {
+      const row = runsByFlower.get(lot.flowerId);
+      // An absent recorded support is not a zero reservation. Capacity for
+      // confirmed lots with a selected support follows its equipment guard.
+      const run = Array.isArray(row) ? row[0] : row;
+      if (!run) return lot;
+      if (lot.source === "campaign") return typeof run.id === "string" ? { ...lot, runId: run.id } : lot;
+      const mass = isKqHarvestMassReceipt(run.mass) && run.mass.lotId === run.id
+        ? { harvestMassReceipt: run.mass } : {};
+      const balance = mass.harvestMassReceipt && typeof run.spoiled === "number" && typeof run.net === "number"
+        ? reconcileKqHarvestMass(mass.harvestMassReceipt, run.spoiled, run.net) : null;
+      const receipt = { ...(typeof run.id === "string" ? { runId: run.id } : {}), ...mass, ...(balance ? { confirmedMassBalance: balance } : {}) };
+      if (typeof run.reserved !== "number" || !Number.isFinite(run.reserved) || run.reserved <= 0
+        || typeof run.net !== "number" || !Number.isFinite(run.net) || run.net < 0) return {...lot, ...receipt};
+      return {...lot, ...receipt, reservedDryGrams: run.reserved, occupiedDryGrams: Math.max(run.reserved, run.net)};
+    });
+  } catch { return transfers; }
+}
+
 export async function getKqStorageSnapshot(userId: string) {
   uuid(userId);
   let staff: Awaited<ReturnType<typeof settleKqStaffIfAvailable>> = null;
   // Keep stock readable when trim cannot be confirmed; never grant readiness.
   try { staff = await settleKqStaffIfAvailable(userId); } catch { /* unknown trim */ }
-  const result = await createSupabaseServiceClient().rpc("rpc_kq_warehouse_storage_state", { p_user_id: uuid(userId) });
+  const client = createSupabaseServiceClient();
+  const result = await client.rpc("rpc_kq_warehouse_storage_state", { p_user_id: uuid(userId) });
   if (result.error) databaseError(result.error.message);
   const stored = result.data as StoredSnapshot;
   const storage = snapshot(stored, staff);
+  if (storage.dryingTransfers?.length) {
+    storage.dryingTransfers = await withKqDryingTransferMass(client, userId, storage.dryingTransfers);
+  }
   // Older SQL snapshots omitted the origin. The staff snapshot uses the same rule.
   const businessStartedAt = stored.businessStartedAt === undefined ? staff?.context?.businessStartedAt : stored.businessStartedAt;
   const cutover = staff?.context.gameClockCutoverAt ? Date.parse(staff.context.gameClockCutoverAt) : undefined;
@@ -105,7 +140,7 @@ export async function getKqStorageSnapshot(userId: string) {
       ...(lot.dryingClimate && lot.dryingStartedAt ? {dryingStartedAt:lot.dryingStartedAt} : {}),
       ...(job ? { workEndsAt: job.completesAt } : {}) }];
   });
-  return { ...storage, businessStartedAt, ...(staffPostHarvest ? { staffPostHarvest } : {}) };
+  return { ...storage, businessStartedAt, ...(staff ? { staffPostHarvest: staffPostHarvest ?? [] } : {}) };
 }
 export async function handleKqStorageAction(userId: string, body: Record<string, unknown>) {
   uuid(userId);

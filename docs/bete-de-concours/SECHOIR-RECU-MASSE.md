@@ -1,0 +1,7 @@
+# Séchoir : reçu de masse v1
+
+Le reçu est un compte fictif des fleurs réservées au lot, sans tiges ni grandes feuilles. L'unité interne est le dixième de gramme. Le sec de référence est le calcul de récolte existant avant les avaries de séchage. La règle fictive v1 attribue 70 % du frais à l'eau initiale avant arrondi : eau = arrondi(sec × 7/3). Elle n'est ni une mesure ni une recommandation horticole. Une projection sèche ne vaut jamais un stock disponible.
+
+Le passage en étape 5 enregistre une marque interne, puis la transaction ferme les compteurs d'éclairage et de ventilation. Après ce commit, le serveur lit leur état figé et installe le reçu entier par verrou et comparaison de version. Réponse perdue, rechargement ou appel en double : le reçu existant est renvoyé et n'est jamais réécrit. Les lots déjà au Séchoir avant activation et les circuits salariés/campagnes historiques ne créent pas rétroactivement de reçu.
+
+Il n'y a pas de mesure de masse humide courante. À clôture, la réconciliation (lorsque les composantes réelles sont complètes et concordent) expose l'eau initiale comme évaporée, le sec écarté pour avaries, et les grammes transférables. Aucun résidu comptable n'est inventé en cas de divergence. Aucune quantité du reçu n'alimente la capacité, les pertes, le trim, le stockage, l'affinage, les coûts ou les ventes. Les contrôles d'intégrité et règles du moteur de rejeu ne changent pas.

@@ -1,9 +1,11 @@
 import { isKqRoomLifeEnabledForUser } from "@/lib/kq-room-life-release";
 import { projectKqRoomEquipment } from "../kq-warehouse-room-equipment";
 import { readKqDryerJournals } from "./kq-drying-live-backend";
+import { readKqHarvestRoomCrop, resolveKqHarvestMassReceipt } from "./kq-harvest-mass-receipt-backend";
+import type { KqHarvestMassReceipt } from "../kq-harvest-mass-receipt";
 import { getKqRunProjection } from "../kanab-quest-game";
 import { encodeKqSave, parseKqGameSave } from "../kanab-quest-persistence";
-import { getKqDryerExposureSpoilage, type KqDryingLiveLoss } from "../kq-drying-live-loss";
+import { getKqDryingLiveLoss, type KqDryingLiveLoss } from "../kq-drying-live-loss";
 import { getKqSoldLotBed } from "@/lib/kq-warehouse-bed-destination";
 import { getKqPostHarvestRoomView, type KqPostHarvestRoomKind } from "../kanab-quest-post-harvest-room";
 import { getKqWarehouseAirCoverage } from "../kanab-quest-warehouse-air";
@@ -68,6 +70,8 @@ export type KqWarehouseActiveRun = {
   powerOutage?: boolean;
   cultureCycle?: KqCultureCycle;
   dryingLoss?: KqDryingLiveLoss;
+  varietyName?: string;
+  harvestMassReceipt?: KqHarvestMassReceipt;
 };
 export type KqWarehouseCompletedRun = {
   runId: string; zoneId: string; buddieCode: string; flowerId: string | null; completedAt: string;
@@ -327,31 +331,48 @@ async function withRoomObservations<T extends { state: KqWarehouseState; activeR
   const ids = [...new Set(snapshot.activeRuns.map(run => run.leaderRunId ?? run.runId))];
   try {
     const { data, error } = await createSupabaseServiceClient().from("kq_runs")
-      .select("id,stage:state->stageIndex,phase:state->>phase,care:state->care,incidents:state->incidentSimulation,outage:state->powerOutage,cycle:state->cultureCycle")
+      .select("id,stage:state->stageIndex,phase:state->>phase,variety:state->>varietyName,care:state->care,incidents:state->incidentSimulation,outage:state->powerOutage,cycle:state->cultureCycle")
       .eq("user_id", userId).eq("status", "active").in("id", ids);
     if (error || !data) return snapshot;
     const rows = new Map(data.map(row => [row.id, row]));
     const projectedLoss = new Map<string,KqDryingLiveLoss>();
+    const receipts = new Map<string,KqHarvestMassReceipt>();
     const tracked = snapshot.activeRuns.filter(run=>!run.campaignId && run.stageIndex===5 && rows.get(run.runId)?.stage===5).map(run=>run.runId);
     if (tracked.length) {
       // This optional enrichment must not hide a playable room when a read
       // fails. Never substitute reserved capacity for projected harvest.
       try {
-        const journal = await readKqDryerJournals(userId,tracked);
-        if (journal.size) {
-          const saved = await createSupabaseServiceClient().from("kq_runs").select("id,state")
-            .eq("user_id",userId).eq("status","active").in("id",[...journal.keys()]);
-          if (!saved.error) for (const row of saved.data ?? []) {
-            const state = parseKqGameSave(encodeKqSave(row.state));
-            const j = journal.get(row.id);
-            if (!j || state?.stageIndex !== 5 || state.campaign || state.phase === "complete") continue;
-            const gross = getKqRunProjection(state).harvestGrams;
-            projectedLoss.set(row.id, {
-              incurredGrams:getKqDryerExposureSpoilage(gross,j.incurredExposure).spoiledGrams,
-              projectedGrams:getKqDryerExposureSpoilage(gross,j.projectedExposure).spoiledGrams,
-              changes:j.changes,endHumidity:j.profile.humidity?.end,
-            });
+        const client = createSupabaseServiceClient();
+        const [journal, saved] = await Promise.all([
+          readKqDryerJournals(userId, tracked).catch(() => undefined),
+          client.from("kq_runs").select("id,state,updated_at")
+            .eq("user_id", userId).eq("status", "active").in("id", tracked),
+        ]);
+        if (!saved.error) for (const row of saved.data ?? []) {
+          const state = parseKqGameSave(encodeKqSave(row.state));
+          if (state?.stageIndex !== 5 || state.campaign || state.phase === "complete") continue;
+          const receipt = await resolveKqHarvestMassReceipt(client, userId, row.id, state, row.updated_at)
+            .catch(() => null);
+          if (receipt) receipts.set(row.id, receipt);
+          const j = journal?.get(row.id);
+          if (!j) continue;
+          const warehouse = state.warehouse;
+          let roomCrop;
+          let provisional = false;
+          if (!receipt && warehouse?.version === 2) {
+            const reconcileService = await isKqRoomLifeEnabledForUser(userId).catch(() => null);
+            provisional = reconcileService !== false;
+            if (reconcileService) {
+              // Closed crop-service report used at final harvest settlement too.
+              roomCrop = await readKqHarvestRoomCrop(client, userId, row.id, state).catch(() => undefined);
+              provisional = !roomCrop;
+            }
           }
+          const gross = receipt?.dryReferenceGrams ?? getKqRunProjection(state, roomCrop).harvestGrams;
+          projectedLoss.set(row.id, getKqDryingLiveLoss(gross, {
+            incurredExposure: j.incurredExposure, projectedExposure: j.projectedExposure,
+            changes: j.changes, endHumidity: j.profile.humidity?.end,
+          }, provisional));
         }
       } catch { /* The clock and lot presentation remain available. */ }
     }
@@ -360,7 +381,9 @@ async function withRoomObservations<T extends { state: KqWarehouseState; activeR
       if (!row || row.stage !== run.stageIndex || row.phase !== run.phase) return run;
       const zone = snapshot.state.zones.find(item => item.id === run.zoneId);
       const roomTreatment = zone && !run.campaignId && run.stageIndex < 5 ? getKqRoomIncidentTreatment(row.incidents, zone) : undefined;
-      return { ...run, ...(projectedLoss.has(run.runId) ? { dryingLoss: projectedLoss.get(run.runId) } : {}), ...(roomTreatment ? { roomTreatment } : {}), ...(isKqCareState(row.care) ? { roomCare: getKqRoomCare(run.stageIndex, row.care, run.zoneId) } : {}),
+      return { ...run, ...(typeof row.variety === "string" && row.variety ? { varietyName: row.variety } : {}),
+        ...(receipts.has(run.runId) ? { harvestMassReceipt: receipts.get(run.runId) } : {}),
+        ...(projectedLoss.has(run.runId) ? { dryingLoss: projectedLoss.get(run.runId) } : {}), ...(roomTreatment ? { roomTreatment } : {}), ...(isKqCareState(row.care) ? { roomCare: getKqRoomCare(run.stageIndex, row.care, run.zoneId) } : {}),
         ...(typeof row.outage === "boolean" ? { powerOutage: row.outage } : {}),
         ...(isKqCultureCycle(row.cycle) ? { cultureCycle: row.cycle } : {}) };
     }) };

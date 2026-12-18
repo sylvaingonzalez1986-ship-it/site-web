@@ -1,5 +1,5 @@
-import { isKqRoomLifeEnabledForUser } from "@/lib/kq-room-life-release";
-import { projectKqRoomCropAdjustment, type KqRoomCropAdjustment } from "@/lib/kq-room-life-crop";
+import type { KqRoomCropAdjustment } from "@/lib/kq-room-life-crop";
+import { readKqHarvestRoomCrop, resolveKqHarvestMassReceipt } from "./kq-harvest-mass-receipt-backend";
 import { applyKqBedFlowerProfile } from "@/lib/kq-bed-flower-profile";
 import { isKqDryingMethod, type KqDryingMethod } from "../kq-drying-method";
 import "server-only";
@@ -2802,6 +2802,15 @@ export async function applyKqPlayerRunAction(
     && (options?.expectedStageIndex===undefined || options.expectedStageIndex===4)) {
     return {state:publicKqIncidentRun(state),persistedFlower:null,replayed:true};
   }
+  // Stage five is never scored in modern runs. Recover a pending receipt
+  // before making any more changes, including replaying the harvest response.
+  if (state.harvestMassReceiptPending === 1) {
+    const receipt = await resolveKqHarvestMassReceipt(supabase,ownerId,runId,state,runResult.data.updated_at);
+    if (receipt) {
+      state.harvestMassReceipt = receipt;
+      delete state.harvestMassReceiptPending;
+    }
+  }
   // If the request succeeded but the reply was lost, report the existing
   // schedule. A conflicting choice is still rejected, never applied twice.
   if (options?.dryingMethod && state.stageIndex === 5 && state.phase === "prepare"
@@ -2851,15 +2860,8 @@ export async function applyKqPlayerRunAction(
     && !state.campaign && state.cultureCycle?.dryingAir
     ? (await readKqDryerJournals(ownerId,[runId])).get(runId)?.projectedExposure
     : undefined;
-  let roomCrop: KqRoomCropAdjustment | undefined;
-  if (action === "advance" && state.stageIndex === 5 && state.phase === "resolved"
-    && !state.campaign && state.warehouse?.version === 2 && await isKqRoomLifeEnabledForUser(ownerId)) {
-    const exposure = await supabase.rpc("rpc_kq_room_life_crop_service", { p_user_id: ownerId, p_run_id:runId });
-    if (exposure.error) throw new Error("Le service du matériel n’a pas pu être vérifié. Réessaie.");
-    if (exposure.data != null) {
-      roomCrop = projectKqRoomCropAdjustment(state.warehouse, exposure.data) ?? undefined;
-    }
-  }
+  const roomCrop = action === "advance" && state.stageIndex === 5 && state.phase === "resolved"
+    ? await readKqHarvestRoomCrop(supabase,ownerId,runId,state) : undefined;
   const isMeasured = action === "resolve" && isObservation && state.farmObservationVersion === 1 && state.phase === "rolled" && state.dice === null;
   const measured = isMeasured ? assessFarmStage({
     vitality: state.stageIndex < 5 ? assessed.care?.vitality ?? null : null,
@@ -2890,6 +2892,11 @@ export async function applyKqPlayerRunAction(
       nextState.incidentSimulation = kqQueueRunCare(nextState, "defoliate", "card:" + state.stageIndex, undefined, state.stageIndex) ?? nextState.incidentSimulation;
     }
     if (roll && !isMeasured) nextState.incidentSimulation = bindKqIncidentDecisionRoll(nextState.incidentSimulation, state.stageIndex, roll);
+  }
+  if (action === "advance" && state.stageIndex === 4 && state.phase === "resolved"
+    && nextState.stageIndex === 5 && nextState.phase === "prepare" && isObservation
+    && nextState.cultureCycle?.harvestedAt) {
+    nextState = { ...nextState, farmObservationVersion: 1, harvestMassReceiptPending: 1 };
   }
   const flower = nextState.phase === "complete" && !isKqCultureDead(nextState) ? createKqFlower(nextState) : null;
   const flowerPayload = (memberState: KqGameState, memberFlower: KqFlowerCard | null) => memberFlower ? {
@@ -2949,10 +2956,18 @@ export async function applyKqPlayerRunAction(
   const payload = result.data && typeof result.data === "object" && !Array.isArray(result.data)
     ? result.data as Record<string, unknown> : null;
   if (!payload?.state) throw new Error("Réponse de progression Supabase invalide.");
+  const savedState = payload.state as KqGameState;
+  if (savedState.harvestMassReceiptPending === 1) {
+    const receipt = await resolveKqHarvestMassReceipt(supabase,ownerId,runId,savedState);
+    if (receipt) {
+      savedState.harvestMassReceipt = receipt;
+      delete savedState.harvestMassReceiptPending;
+    }
+  }
   const persistedFlower = payload.flower && typeof payload.flower === "object"
     ? payload.flower as Record<string, unknown> : null;
   return {
-    state: publicKqIncidentRun(payload.state as KqGameState),
+    state: publicKqIncidentRun(savedState),
     ...(isKqCultureWorkQuote(payload.cultureWork) ? { cultureWork: payload.cultureWork } : {}),
     ...(payload.replayed === true ? { replayed: true } : {}),
     ...(Array.isArray(payload.flowers) ? { persistedFlowers: payload.flowers.map((entry: Record<string, unknown>) => ({

@@ -1,13 +1,15 @@
 import { formatKqHarvestOrigin } from "@/lib/kq-harvest-origin";
 import { ArrowRight, CircleAlert, PackageCheck } from "lucide-react";
 import styles from "./KqDryingBalance.module.css";
+import amounts from "./KqDryingInventorySummary.module.css";
+import { formatKqDryingGrams } from "@/lib/kq-drying-inventory";
 import { getKqStorageContainer } from "@/lib/kanab-quest-storage";
 import { previewKqDryingPlacement } from "@/lib/kanab-quest-storage-placement";
 import type { KqDryingTransfer, KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { getKqDryingBalance } from "@/lib/kq-postharvest-balance";
 
-export function KqDryingBalance({ lot, now, freeUnits, storage, locked, selected, controlClass, onTransfer, onOpenStorage }: {
-  lot: KqDryingTransfer; now: number; freeUnits?: number; storage?: KqStorageSnapshot; locked?: boolean; selected?: boolean; controlClass: string;
+export function KqDryingBalance({ lot, now, freshGrams, reservedDryGrams, freeUnits, storage, locked, selected, controlClass, onTransfer, onOpenStorage }: {
+  lot: KqDryingTransfer; now: number; freshGrams?: number; reservedDryGrams?: number; freeUnits?: number; storage?: KqStorageSnapshot; locked?: boolean; selected?: boolean; controlClass: string;
   onTransfer: () => void; onOpenStorage?: () => void;
 }) {
   const plan = Date.parse(lot.readyAt) <= now ? previewKqDryingPlacement(storage, lot.units) : null;
@@ -19,11 +21,23 @@ export function KqDryingBalance({ lot, now, freeUnits, storage, locked, selected
   }).format(new Date(lot.readyAt)) : null;
   return <li className={styles.row} data-drying-transfer-row={lot.flowerId} data-drying-balance={balance.kind}
       data-drying-selected={selected || undefined} tabIndex={selected ? -1 : undefined}>
-    <div><strong>{lot.varietyName}{!capacity && ` · ${balance.quantity}`}</strong>
+    <div><strong>{lot.varietyName}</strong>
       <small>{selected && "Lot sélectionné · "}{lot.source === "campaign" && "Campagne · "}{balance.label}</small>
       {readyAt && <small>Fin prévue le <time dateTime={lot.readyAt}>{readyAt}</time> (Paris)</small>}
       {lot.origin && <small>Zone d’origine : {formatKqHarvestOrigin(lot.origin)}</small>}
     </div>
+    <dl className={amounts.lotWeights} aria-label="Quantités du lot confirmé">
+      <div><dt>Frais récolté</dt><dd>{formatKqDryingGrams(freshGrams, "Non enregistré")}</dd></div>
+      <div><dt>Sec net confirmé</dt><dd>{balance.quantity}</dd></div>
+      <div><dt>Réservé au séchoir</dt><dd>{formatKqDryingGrams(reservedDryGrams)}{reservedDryGrams !== undefined && <small> équiv. sec</small>}</dd></div>
+    </dl>
+    {lot.confirmedMassBalance && <details>
+      <summary>Détail du séchage</summary>
+      <dl className={amounts.lotWeights}>
+        <div><dt>Eau évaporée</dt><dd>{formatKqDryingGrams(lot.confirmedMassBalance.evaporatedWaterGrams)}</dd></div>
+        <div><dt>Sec écarté</dt><dd>{formatKqDryingGrams(lot.confirmedMassBalance.spoiledDryGrams)}</dd></div>
+      </dl>
+    </details>}
     {capacity && <div className={styles.capacity} aria-label="Lot et place au Stockage">
       <dl>
         <div><dt>Lot à ranger</dt><dd>{balance.quantity}</dd></div>

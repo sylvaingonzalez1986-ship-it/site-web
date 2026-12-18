@@ -134,7 +134,19 @@ export async function readKqResponse<T>(response: Response): Promise<T> {
 }
 
 export type KqCareInventory = Array<{ productCode: string; quantity: number; deliveryAt?: string; legacyQuantity?: number; areaQuantity?: number; zoneQuantities?: Record<string, number> }>;
-export type KqDryingTransfer = { flowerId: string; varietyName: string; units: number; readyAt: string; source?: "manual" | "campaign"; origin?: KqHarvestOrigin };
+import type { KqHarvestMassReceipt, reconcileKqHarvestMass } from "./kq-harvest-mass-receipt";
+export type KqDryingTransfer = {
+  flowerId: string; varietyName: string; units: number; readyAt: string;
+  source?: "manual" | "campaign"; origin?: KqHarvestOrigin;
+  /** Original settled manual run, to avoid counting the same lot across snapshots. */
+  runId?: string;
+  /** Original booking of a selected support, in equivalent dry grams. */
+  reservedDryGrams?: number;
+  /** Current load counted by the support guard, in equivalent dry grams. */
+  occupiedDryGrams?: number;
+  harvestMassReceipt?: KqHarvestMassReceipt;
+  confirmedMassBalance?: NonNullable<ReturnType<typeof reconcileKqHarvestMass>>;
+};
 export type KqStaffPostHarvestLot = {
   id: string; grams: number; stage: "drying" | "trim" | "processing" | "ready"; route: "flower" | "dry-sift"; readyAt: string;
   dryingStartedAt?: string; origin?: KqHarvestOrigin;
