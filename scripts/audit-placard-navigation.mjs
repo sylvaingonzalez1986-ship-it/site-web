@@ -609,7 +609,7 @@ else try {
     await page.waitForSelector('[data-kq-competition][data-competition-ready="true"] [data-arena-station="competition-table"]',{visible:true});
     assert.equal(new URL(page.url()).searchParams.get('view'),'competition');
     await page.$eval('[data-arena-station="competition-board"]', node=>node.click());
-    await page.waitForFunction(()=>document.querySelector('[data-kq-competition]')?.textContent.includes('Classement des sept derniers cycles'));
+    await page.waitForFunction(()=>document.querySelector('[data-kq-competition]')?.textContent.includes('Classement des sept dernières journées closes'));
     await page.evaluate(()=>[...document.querySelectorAll('[data-kq-competition] button')].find(node=>node.textContent.trim()==='Retour à l’intérieur').click());
     await page.waitForSelector('[data-arena-station="competition-table"]',{visible:true});
     await page.$eval('[data-arena-station="competition-table"]', node=>node.click());
@@ -617,11 +617,12 @@ else try {
     await page.evaluate(()=>[...document.querySelectorAll('[data-kq-competition] button')].find(node=>node.textContent.trim()==='Entraînement').click());
     await page.waitForSelector('[data-kq-competition] [aria-label="Préparer ma partie"]',{visible:true});
     await page.screenshot({path:resolve(output,`competition-preparation-${w}.png`)});
-    // The local guide can move the viewport while loading. Invoke the real
-    // rendered button's handler after verifying that its label exists.
-    await page.evaluate(()=>[...document.querySelectorAll('[data-kq-competition] button')].find(node=>node.textContent.trim()==='Retour au quartier').click());
+    assert.equal(await page.$$eval('[data-village-toolbar-return], [data-placard-back="hub"]', nodes=>nodes.length),1);
+    await page.focus('[data-village-toolbar-return]');
+    await page.keyboard.press('Enter');
     await page.waitForSelector('[data-placard-view="hub"]');
     await page.waitForSelector('canvas[data-village-ready="true"]');
+    await page.waitForFunction(()=>document.activeElement?.matches('[data-building="collection"] a[href$="view=competition"]'));
     const previousDestination = await page.$('[data-building="collection"] button[aria-label="Fermer les activités du bâtiment"]');
     if (previousDestination) {
       await previousDestination.evaluate(node => node.click());
@@ -636,7 +637,7 @@ else try {
     await page.screenshot({path:resolve(output,`bibliotheque-recherche-directe-${w}.png`)});
     const librarySearch = '[data-school-library-only] [data-school-encyclopedia] input[type="search"]';
     const result = '[data-reference-view="search"] [data-reference-entry]';
-    const returnToQuarter = '[data-village-activity-panel] button[data-placard-back="hub"]';
+    const returnToQuarter = 'button[data-village-toolbar-return]';
     await page.$eval('[data-school-encyclopedia] nav[aria-label="Navigation de l’encyclopédie"] button', button => button.click());
     await page.waitForSelector('[data-reference-topic="history"]',{visible:true});
     await page.$eval('[data-reference-topic="history"]', topic => topic.click());
@@ -778,7 +779,7 @@ else try {
   for(width of [320,1440]){
    await page.setViewport({width,height:844,isMobile:width<=390,hasTouch:width<=390,deviceScaleFactor:1});
    await visit('starter');await view('hub');
-   const lobbySelector='main[data-placard-lobby][aria-label="Mon quartier"][tabindex="-1"]';
+   const lobbySelector='[data-placard-lobby][aria-label="Mon quartier"][tabindex="-1"]';
    assert.equal(await page.$eval(lobbySelector,element=>element===document.activeElement),false,'Initial entry keeps its existing focus');
    const verifyHubFocus=async label=>{
     await view('hub');

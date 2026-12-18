@@ -47,14 +47,16 @@ const server=await createServer({root,cacheDir:resolve(out,"cache"),configFile:f
  resolveId(id){if(id==="next/image")return "\0fixture-image";},
  load(id){if(id==="\0fixture-image")return 'import{createElement}from"react";export default p=>createElement("img",p)';}
 }]});
-const {prepareKqPlantCommand}=await server.ssrLoadModule("/src/lib/kq-plant-care.ts");
+const {prepareKqPlantCommand,getKqPlantView}=await server.ssrLoadModule("/src/lib/kq-plant-care.ts");
 let browser;
 try{
  await server.listen();
  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,headless:true,args:["--no-sandbox","--disable-gpu"]});
  const report=[];
+ const lastLeaf=process.argv.includes("--last-leaf");
  const foliage=process.argv.includes("--foliage"),witness=process.argv.includes("--witness"),cache=process.argv.includes("--cache");
- for(const [width,height] of [[320,640],[390,844],[844,390],[1250,940]]){
+ const sizes=lastLeaf?[[320,568],[390,844],[568,320],[844,390],[1250,940]]:[[320,640],[390,844],[844,390],[1250,940]];
+ for(const [width,height] of sizes){
   if(witness&&width!==320&&width!==1250||(foliage||cache)&&width!==320)continue;
   hour=2;plantCare=null;commands=[];fail=conflict=false;
   const p=await browser.newPage(),errors=[];
@@ -101,6 +103,36 @@ try{
    await p.select("[data-plant-revision] select",id);
   };
   const submit=async n=>{await press("[data-plant-confirm]");await rev(n);};
+  if(lastLeaf){
+   // Replay actual journal entries up to the penultimate leaf. No fabricated score.
+   const {baseLeaves,branches}=await server.ssrLoadModule("/src/components/placard/kq-four-study.ts");
+   const now=Date.parse(at(hour)),{study,tick}=getKqPlantView(cycle,now);
+   const leaves=[...branches(study).flatMap(b=>b.leaves),...baseLeaves(study)].map(l=>l.id);
+   for(const id of leaves.slice(0,-2)){
+    const state={phase:"playing",rulesVersion:3,stageIndex:1,warehouse:{version:2,zoneId},cultureCycle:cycle,plantCare};
+    plantCare=prepareKqPlantCommand(state,now,{expectedZoneId:zoneId,expectedTick:tick,expectedStageIndex:1,
+     expectedRevision:plantCare?.revision??0,command:{kind:"defoliate",id}}).plantCare;
+   }
+   await open(plantCare.revision);
+   await select("defoliate",leaves.at(-2));
+   assert.equal(await p.$("[data-plant-cancel]"),null);
+   await submit(leaves.length-1);
+   await select("orient","1");
+   assert.equal(await p.$("[data-plant-cancel]"),null);
+   await select("defoliate",leaves.at(-1));
+   await p.focus("[data-plant-confirm]");
+   assert.match(await p.$eval("[data-plant-confirm]",b=>document.getElementById(b.getAttribute("aria-describedby")).innerText),/risques de perdre/);
+   await snap("derniere-feuille");
+   await p.keyboard.press("Tab");
+   assert(await p.$eval("[data-plant-cancel]",b=>b.matches(":focus-visible")));
+   await p.keyboard.press("Enter");
+   assert(await p.$eval("[data-plant-revision] select",s=>s.matches(":focus")&&!s.value));
+   assert.equal(await p.$("[data-plant-confirm]"),null);
+   await close();assert.equal(commands.length,1);assert.deepEqual(errors,[]);
+   report.push({width,height,commands:commands.length,cancelled:true});
+   console.log(width,"dernière feuille, palissage et annulation OK");
+   await p.close();continue;
+  }
   if(foliage){
    await open(0);await select("section","1:0");await submit(1);
    const journal=JSON.stringify(plantCare),views=[];
@@ -202,5 +234,5 @@ try{
   report.push({width,height,before,after,commands:commands.length,revision:plantCare.revision,errors});
   console.log(report.at(-1));await p.close();
  }
- await writeFile(resolve(out,foliage?"feuillage.json":cache?"cache.json":witness?"temoins.json":"resultats.json"),JSON.stringify({browser:await browser.version(),report},null,2));
+ await writeFile(resolve(out,lastLeaf?"derniere-feuille.json":foliage?"feuillage.json":cache?"cache.json":witness?"temoins.json":"resultats.json"),JSON.stringify({browser:await browser.version(),report},null,2));
 }finally{await browser?.close();await server.close();}

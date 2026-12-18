@@ -237,13 +237,13 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   arenaBoard: {
     title: "Retrouver les résultats des duels",
     instruction: "Ouvre le Classement des duels depuis le tableau de l’Arène.",
-    body: "Après les duels, le tableau montre les victoires et les confrontations. Deux manches gagnées sur trois donnent la victoire : la moyenne sur 10 ne décide pas à elle seule. Le classement regarde d’abord les victoires, puis le taux de victoire sur les sept derniers cycles. Tu peux consulter le tableau sans t’inscrire.",
+    body: "Après les duels, le tableau montre les victoires et les confrontations. Deux manches gagnées sur trois donnent la victoire : la moyenne sur 10 ne décide pas à elle seule. Le classement regarde d’abord les victoires, puis le taux de victoire sur les sept dernières journées closes. Tu peux consulter le tableau sans t’inscrire.",
     action: "Repérer le tableau de l’Arène", targets: ["arena-board"], destination: { view: "competition" },
   },
   generalPoints: {
     title: "Retrouver ses points au Général",
     instruction: "Ouvre « Mon rang et mes gains », puis « Mes points et le rang suivant » si le relevé est disponible.",
-    body: "Le Général détaille les points du Carnet et de l’entreprise. Pour lire le classement des Duels, va au tableau de l’Arène. Le jury individuel note un lot de ton exploitation : ce n’est ni un duel classé ni un avis de dégustation.",
+    body: "Le Général additionne les points du Carnet, des duels humains de Fleurs et de l’entreprise. Dans Jury & duels, une Fleur jugée en entraînement avance aussi la mission « Premier duel terminé ». La Table de dés a son propre classement, sans effet sur cette mission ni sur le Général.",
     action: "Repérer Mon rang et mes gains", targets: ["general-points", "general-rank"], destination: { view: "hub" },
   },
   commerce: {

@@ -445,3 +445,9 @@
   @keyframes findNorth { from { rotate: -55deg; } to { rotate: 35deg; } }
   @keyframes unfurl { from { translate: -10px 0; opacity: .48; } }
 }
+
+.navLabel small {
+  display: block;
+  font: 600 .78rem/1.2 var(--font-body), sans-serif;
+  overflow-wrap: anywhere;
+}

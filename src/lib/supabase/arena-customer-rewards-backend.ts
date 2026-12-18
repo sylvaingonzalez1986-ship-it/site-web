@@ -29,6 +29,10 @@ type RewardPoolRpcPayload = {
   status?: unknown;
   formulaVersion?: unknown;
   baseGrams?: unknown;
+  guaranteedBaseGrams?: unknown;
+  seasonSalesGrams?: unknown;
+  adjustmentGrams?: unknown;
+  floorSupplementGrams?: unknown;
   carryInGrams?: unknown;
   carryPending?: unknown;
   reportGrams?: unknown;
@@ -118,6 +122,10 @@ export async function getArenaCustomerRewardPool(input: { finalizePreviousWeeks?
     ? await loadSharedRewardPool(input.finalizePreviousWeeks === true)
     : await readCachedRewardPool();
   const poolGrams = Math.max(0, toNumber(raw.poolGrams));
+  const funding = {
+    base: raw.guaranteedBaseGrams, carry: raw.carryInGrams, sales: raw.seasonSalesGrams,
+    adjustments: raw.adjustmentGrams, supplement: raw.floorSupplementGrams,
+  };
   const prizeRules = raw.formulaVersion === ARENA_CUSTOMER_PRIZE_FORMULA;
   const minHumanBattles = Math.max(0, Math.floor(toNumber(raw.minHumanBattles, 3)));
   const preview = buildArenaCustomerRewardPreview(poolGrams, standings, minHumanBattles);
@@ -151,6 +159,10 @@ export async function getArenaCustomerRewardPool(input: { finalizePreviousWeeks?
       grant: viewerGrant,
     } : null,
     formulaVersion: String(raw.formulaVersion ?? "arena-customer-v1"),
+    ...(typeof funding.base === "number" && typeof funding.carry === "number" && typeof funding.sales === "number"
+      && typeof funding.adjustments === "number" && typeof funding.supplement === "number"
+      && Math.round((funding.base + funding.carry + funding.sales + funding.adjustments + funding.supplement) * 10) === Math.round(poolGrams * 10)
+      ? { funding: { base: funding.base, carry: funding.carry, sales: funding.sales, adjustments: funding.adjustments, supplement: funding.supplement } } : {}),
     ...(prizeRules ? {
       baseGrams: toNumber(raw.baseGrams), carryInGrams: toNumber(raw.carryInGrams), carryPending: raw.carryPending === true,
       reportGrams: raw.reportGrams == null
@@ -324,6 +336,7 @@ export async function settleArenaCustomerRewards(execute: boolean) {
   const supabase = createSupabaseServiceClient();
   const seasonCode = await getActiveRewardSeasonCode();
   const pool = await getArenaCustomerRewardPool({ finalizePreviousWeeks: true });
+  if (pool.seasonCode !== seasonCode) throw new Error("Saisons incompatibles.");
   const seasonResult = await supabase.from("arena_customer_reward_seasons").select("*").eq("season_code", seasonCode).single();
   if (seasonResult.error) throw new Error("Classement de clôture indisponible.");
   let standings = seasonResult.data?.standings_snapshot as ArenaCustomerRewardStanding[] | null;
@@ -369,10 +382,12 @@ export async function settleArenaCustomerRewards(execute: boolean) {
   if (result.error) throw new Error(`[supabase:rpc_arena_settle_customer_rewards] ${result.error.message}`);
   if (execute) invalidateArenaSharedReads();
   return {
-    ...(result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : {}),
     seasonCode,
     poolGrams: pool.poolGrams,
     candidateHash,
+    // A concurrent fractional correction can preserve every whole-gram award.
+    // The SQL receipt remains authoritative, including on an idempotent retry.
+    ...(result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : {}),
     shares: ARENA_CUSTOMER_REWARD_SLOTS.map((slot) => ({ code: slot.code, shareBps: slot.shareBps })),
   };
 }

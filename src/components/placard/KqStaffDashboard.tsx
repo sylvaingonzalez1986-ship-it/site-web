@@ -33,7 +33,7 @@ export function KqStaffDashboard({ snapshot, disabled, stale, onOpenTeam, onRecr
   const date = (value: string) => new Date(value).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const rest = snapshot.calendar.weekend ? "Repos du week-end" : "Repos au contrat ou congé prévu aujourd’hui";
   const next = payrollDue
-    ? { title: "La paie attend ton règlement", description: `${formatKqCash(snapshot.outstandingCents)} de salaires échus. ${payrollAdministrator ? `Tu peux confier une mission Administration à ${payrollAdministrator.name} pour appliquer les règles de paiement autorisées.` : "Règle-les pour confier de nouveaux travaux aux salariés. Tu peux travailler toi-même."}`, label: "Voir la paie", run: onPayroll }
+    ? { title: "La paie attend ton règlement", description: `${formatKqCash(snapshot.outstandingCents)} de salaires échus. ${snapshot.cashCents < snapshot.outstandingCents ? `Il manque ${formatKqCash(snapshot.outstandingCents - snapshot.cashCents)}. ${hours(player.remainingHours)} de travail personnel disponibles. ` : "Trésorerie suffisante pour régler le total. "}${payrollAdministrator ? `Tu peux confier une mission Administration à ${payrollAdministrator.name} pour appliquer les règles de paiement autorisées.` : "Règle-les pour confier de nouveaux travaux aux salariés. Tu peux travailler toi-même."}`, label: "Voir la paie", run: onPayroll }
     : !team.length
       ? { title: "Tu peux commencer seul", description: "Recruter est facultatif. Un salarié peut partager le travail quand tes cultures se développent.", label: "Voir les candidats", run: onRecruit }
       : snapshot.calendar.weekend || (remaining === 0 && player.remainingHours === 0)

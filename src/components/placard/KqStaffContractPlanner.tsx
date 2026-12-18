@@ -2,6 +2,8 @@
 
 import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { hireReturnRows, hireAssumptions } from "./kq-hire-outlook";
+import { previewKqHirePayroll } from "@/lib/kanab-quest-staff";
 import { KQ_GAME_MONTH_MS } from "@/lib/kanab-quest-business";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_STAFF_CONTRACTS, KQ_STAFF_ROLES, KQ_STAFF_SKILLS, getKqStaffLevel, getKqStaffMonthlyCost } from "@/lib/kanab-quest-staff";
@@ -126,6 +128,11 @@ function RehireContractForm({ employee, snapshot, disabled, prepare, onPayroll }
   const [reason, setReason] = useState<"replacement" | "temporary-increase">(employee.reason === "replacement" ? "replacement" : "temporary-increase");
   const cost = getKqStaffMonthlyCost(employee, weeklyHours);
   const durationMonths = contract === "cdi" ? 0 : months;
+  const payroll = previewKqHirePayroll(snapshot, employee, contract, weeklyHours, durationMonths);
+  const returnRows: [string, string][] = [
+    ["Première paie estimée", dateTime(payroll.first.at) + " · " + money(payroll.first.hireCents)],
+    ...hireReturnRows(payroll), ["Hypothèses", hireAssumptions],
+  ];
   const contractReason = contract === "cdi" ? "permanent" : contract === "seasonal" ? "harvest" : reason;
   const block = getKqStaffRehireBlock(snapshot, employee, contract);
   const durations = contract === "seasonal" ? [1, 2, 3, 6] : [3, 6, 12];
@@ -142,7 +149,7 @@ function RehireContractForm({ employee, snapshot, disabled, prepare, onPayroll }
         ["Motif", reasons[contractReason]], ["Compétences conservées", `${number(skillKeys.reduce((sum, skill) => sum + employee.skills[skill], 0))} XP · niveaux inchangés`],
         ["Brut mensuel", money(cost.grossCents)], ["Charges employeur estimées", money(cost.employerCents)], ["Coût mensuel récurrent estimé", money(cost.totalCents)],
         ...(contract !== "cdi" ? [["Fin du contrat", contract === "cdd" ? "Prime de 10 % du brut cumulé, congés non pris et charges estimées" : "Congés non pris et charges estimées ; pas de prime de précarité"]] as Array<[string, string]> : []),
-        ["Débit à la signature", money(0)],
+        ...returnRows, ["Débit à la signature", money(0)],
       ],
       command: { action: "rehire", sourceContractId: employee.id, contract, weeklyHours, durationMonths, reason: contractReason, expectedMonthlyCostCents: cost.totalCents },
       debitCents: 0, confirmLabel: "Signer le nouveau contrat",
@@ -162,6 +169,7 @@ function RehireContractForm({ employee, snapshot, disabled, prepare, onPayroll }
       { label: "Nouveau contrat", value: contract === "cdi" ? "Sans terme" : `${durationMonths} mois de jeu`, detail: "Départ à la confirmation", art: "help-plan" },
       { label: "Expérience conservée", value: `${number(skillKeys.reduce((sum, skill) => sum + employee.skills[skill], 0))} XP`, detail: "Niveaux inchangés", art: "help-training" },
     ]} />
+    <div className={desk.callout}>{returnRows.map(([label, value]) => <p key={label}><strong>{label}</strong> · {value}</p>)}</div>
     {block ? <p className={desk.callout} role="status" data-staff-rehire-block>{block}</p> : null}
     {snapshot.outstandingCents > 0 ? <button type="button" disabled={disabled} onClick={onPayroll}>Voir les salaires à régler</button> : null}
     <PreservedSkills employee={employee} />

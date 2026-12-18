@@ -426,11 +426,11 @@ export function changeKqStorageMethod(lot: KqStorageLot, code: KqStorageMethodCo
 }
 /** Reallocation checkpoints the old protection. Resolving a temporary shortage
  * never grants a fresh one-hour grace period if the same lot overflows again. */
-export function changeKqStorageCapacity(lot: KqStorageLot, capacity: KqStorageCapacity, nowMs: number): KqStorageLot {
+export function changeKqStorageCapacity(lot: KqStorageLot, capacity: KqStorageCapacity, nowMs: number, cutoverMs?: number): KqStorageLot {
   if (!isKqStorageCapacity(capacity)) throw new Error("Capacité de stockage invalide.");
   const previousDeadline = lot.capacity?.overflowDeadlineAt;
   const nextCapacity = { ...structuredClone(capacity), overflowDeadlineAt: previousDeadline ?? capacity.overflowDeadlineAt };
-  const next = { ...settleKqStorageLot(lot, nowMs), capacity: nextCapacity };
+  const next = { ...settleKqStorageLot(lot, nowMs, cutoverMs), capacity: nextCapacity };
   if (next.postHarvest) next.postHarvest = { ...next.postHarvest, containerQualityBonus: getKqStorageContainerQualityBonus(next) };
   return next;
 }

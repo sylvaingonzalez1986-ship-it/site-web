@@ -182,7 +182,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
       {nextAction.href ? <a href={nextAction.href} onClick={onFollowObjective}>{nextAction.buttonLabel}</a>
         : <button type="button" onClick={() => { onFollowObjective?.(); openPrimary(); }}>{nextAction.buttonLabel}</button>}
     </section>, objectiveHost);
-  return <>{compact}<main className={styles.lobby} data-placard-lobby aria-label="Mon quartier" tabIndex={-1}>
+  return <>{compact}<section className={styles.lobby} data-placard-lobby aria-label="Mon quartier" tabIndex={-1}>
     <div className={styles.dayBrief}>
     {teamPanel}
     {loading ? <div className={styles.loading} role="status">Vérification de tes activités et de ton stockage…</div> : <section className={styles.nextAction} aria-label={resume.tone === "attention" ? "À faire maintenant" : resume.tone === "waiting" ? "Attente automatique" : "Reprendre ma partie"} data-placard-next-action data-priority={resume.kind} data-tone={resume.tone}>
@@ -204,5 +204,5 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     </section>}
     {children}
     </div>
-  </main></>;
+  </section></>;
 }

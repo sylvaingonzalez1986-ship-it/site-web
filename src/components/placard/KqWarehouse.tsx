@@ -287,6 +287,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const [confirmedTransfer, setTransferReceipt] = useState<KqDryingTransferReceipt | null>(null);
   const [uncertainTransfer, setUncertainTransfer] = useState<{ flowerId: string; units: number; before: KqStorageSnapshot } | null>(null);
   const [transferError, setTransferError] = useState("");
+  const [transferErrorFlowerId, setTransferErrorFlowerId] = useState<string | null>(null);
   const transferHintOwner = api.isTutorial ? undefined : draftOwnerId;
   const [savedTransferHint, setSavedTransferHint] = useState<{ owner: string; intent: KqDryingTransferIntent | null } | null>(null);
   const ownTransferHint = savedTransferHint?.owner === transferHintOwner ? savedTransferHint?.intent : null;
@@ -1514,6 +1515,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     transferLock.current = true;
     setTransferBusy(true);
     setTransferError("");
+    setTransferErrorFlowerId(lot.flowerId);
     setTransferReceipt(null);
     setUncertainTransfer(null);
     saveTransferHint({ flowerId: lot.flowerId, units: lot.units, savedAt: Date.now() });
@@ -1534,6 +1536,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       if (!response.ok || reply.flowerId !== lot.flowerId || reply.units !== lot.units || !reply.transferredAt || !Number.isFinite(Date.parse(reply.transferredAt))) {
         throw new Error("Transfert non confirmé. Actualise la liste ou réessaie.");
       }
+      if (!api.isTutorial && reply.replayed === false) void measureKqGameMilestone("jeu_transfert_confirme", `${reply.flowerId}:${reply.transferredAt}`);
       if (mounted.current) setTransferReceipt({ flowerId: reply.flowerId, units: reply.units, transferredAt: reply.transferredAt });
     } catch {
       if (mounted.current) setUncertainTransfer({ flowerId: lot.flowerId, units: lot.units, before: storage });
@@ -1685,7 +1688,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     const container = page.current;
     const sheet = Array.from(container?.querySelectorAll<HTMLElement>("[data-storage-cell-sheet]") ?? [])
       .find(node => node.dataset.storageCellSheet === storageReturnCell);
-    const target = sheet ?? container?.querySelector<HTMLElement>("[data-storage-plan] h4");
+    const target = sheet ?? container?.querySelector<HTMLElement>("[data-storage-plan] > h3");
     if (target) {
       if (!sheet) target.tabIndex = -1;
       target.focus({ preventScroll: true });
@@ -2617,15 +2620,15 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     {dryingInventory}
     {hasDryingActivity || storage ? <section className={board.contextSection} aria-label="Lots au séchoir" data-drying-register data-loic-dryer-status={storageError ? "unavailable" : !storage || !snapshot ? "loading" : !hasDryingActivity ? "empty" : "ready"}>
     <h3 tabIndex={-1} data-sylvain-target="drying-register">Lots au séchoir</h3>
-    {transferableLots.length > 0 && <ul className={board.register}>{transferableLots.map(lot => <KqDryingBalance
-        key={lot.flowerId} lot={lot} now={dryingNow} freshGrams={lot.harvestMassReceipt?.initialFreshGrams}
+    {transferableLots.length > 0 && <ul className={board.register}>{transferableLots.map((lot, index) => <KqDryingBalance
+        key={lot.flowerId} lot={lot} lotNumber={index + 1} now={dryingNow} freshGrams={lot.harvestMassReceipt?.initialFreshGrams}
         reservedDryGrams={lot.reservedDryGrams}
         storage={transferFreeUnits === undefined ? undefined : storage ?? undefined} freeUnits={transferFreeUnits} locked={transferBusy || dirty || pending || (awaitingTransferRead && lot.flowerId === uncertainTransfer?.flowerId)} selected={lot.flowerId === selectedDriedLot} controlClass={board.control}
         onTransfer={() => void transferDriedLot(lot)}
         onOpenStorage={onOpenPostHarvest ? () => onOpenPostHarvest("storage", undefined, undefined, lot.flowerId) : undefined}
       />)}</ul>}
-    {transferError && <p role="alert">{transferError}</p>}
-    {uncertainTransfer && !transferReceipt && <p role="status" data-drying-transfer-check>
+    {transferError && <p role="alert" data-guide-flower-id={transferErrorFlowerId ?? undefined}>{transferError}</p>}
+    {uncertainTransfer && !transferReceipt && <p role="status" data-drying-transfer-check data-guide-flower-id={uncertainTransfer.flowerId}>
       {storageError ? "Confirmation indisponible. Actualise le suivi avant de réessayer."
         : awaitingTransferRead ? "Confirmation non reçue. Vérification du Stockage…"
           : transferStillPending ? "Le lot est encore au Séchoir. Tu peux réessayer."

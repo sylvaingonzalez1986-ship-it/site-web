@@ -8,20 +8,22 @@ import { previewKqDryingPlacement } from "@/lib/kanab-quest-storage-placement";
 import type { KqDryingTransfer, KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { getKqDryingBalance } from "@/lib/kq-postharvest-balance";
 
-export function KqDryingBalance({ lot, now, freshGrams, reservedDryGrams, freeUnits, storage, locked, selected, controlClass, onTransfer, onOpenStorage }: {
-  lot: KqDryingTransfer; now: number; freshGrams?: number; reservedDryGrams?: number; freeUnits?: number; storage?: KqStorageSnapshot; locked?: boolean; selected?: boolean; controlClass: string;
+export function KqDryingBalance({ lot, lotNumber, now, freshGrams, reservedDryGrams, freeUnits, storage, locked, selected, controlClass, onTransfer, onOpenStorage }: {
+  lot: KqDryingTransfer; lotNumber?: number; now: number; freshGrams?: number; reservedDryGrams?: number; freeUnits?: number; storage?: KqStorageSnapshot; locked?: boolean; selected?: boolean; controlClass: string;
   onTransfer: () => void; onOpenStorage?: () => void;
 }) {
   const plan = Date.parse(lot.readyAt) <= now ? previewKqDryingPlacement(storage, lot.units) : null;
   const balance = getKqDryingBalance(lot, now, plan?.overflowUnits ? plan.protectedUnits : freeUnits);
   const capacity = balance.kind === "ready" || balance.kind === "blocked" ? balance.capacity : undefined;
   const Icon = balance.kind === "blocked" ? CircleAlert : balance.kind === "ready" ? PackageCheck : undefined;
+  const reference = lotNumber ? `${lot.flowerId.slice(0, 8)} · ligne ${lotNumber}` : lot.flowerId.slice(-8);
+  const identity = `${lot.varietyName} · lot ${reference}`;
   const readyAt = balance.kind === "drying" ? new Intl.DateTimeFormat("fr-FR", {
     dateStyle: "long", timeStyle: "short", timeZone: "Europe/Paris",
   }).format(new Date(lot.readyAt)) : null;
   return <li className={styles.row} data-drying-transfer-row={lot.flowerId} data-loic-lot-run={lot.runId} data-loic-lot-zone={lot.origin?.zoneId ?? lot.harvestMassReceipt?.zoneId} data-drying-balance={balance.kind}
       data-drying-selected={selected || undefined} tabIndex={selected ? -1 : undefined}>
-    <div><strong>{lot.varietyName}</strong>
+    <div><strong>{lot.varietyName}</strong> <small>Lot {reference}</small>
       <small>{selected && "Lot sélectionné · "}{lot.source === "campaign" && "Campagne · "}{balance.label}</small>
       {readyAt && <small>Fin prévue le <time dateTime={lot.readyAt}>{readyAt}</time> (Paris)</small>}
       {lot.origin && <small>Zone d’origine : {formatKqHarvestOrigin(lot.origin)}</small>}
@@ -32,7 +34,7 @@ export function KqDryingBalance({ lot, now, freshGrams, reservedDryGrams, freeUn
       <div><dt>Réservé au séchoir</dt><dd>{formatKqDryingGrams(reservedDryGrams)}{reservedDryGrams !== undefined && <small> équiv. sec</small>}</dd></div>
     </dl>
     {lot.confirmedMassBalance && <details>
-      <summary data-sylvain-target="drying-lot-details">Détail du séchage</summary>
+      <summary data-sylvain-target="drying-lot-details" aria-label={`Détail du séchage · ${identity}`}>Détail du séchage</summary>
       <dl className={amounts.lotWeights}>
         <div><dt>Eau évaporée</dt><dd>{formatKqDryingGrams(lot.confirmedMassBalance.evaporatedWaterGrams)}</dd></div>
         <div><dt>Sec écarté</dt><dd>{formatKqDryingGrams(lot.confirmedMassBalance.spoiledDryGrams)}</dd></div>
@@ -55,8 +57,8 @@ export function KqDryingBalance({ lot, now, freshGrams, reservedDryGrams, freeUn
     </div>}
     <p className={styles.detail}>{Icon && <Icon aria-hidden="true" size={17} />}{balance.detail}</p>
     {balance.kind === "ready" && <button type="button" className={controlClass} data-drying-transfer data-sylvain-target="transfer-lot" disabled={locked}
-      onClick={onTransfer}>Transférer au Stockage <ArrowRight size={16} aria-hidden="true" /></button>}
+      aria-label={`Transférer au Stockage · ${identity}`} onClick={onTransfer}>Transférer au Stockage <ArrowRight size={16} aria-hidden="true" /></button>}
     {balance.kind === "blocked" && onOpenStorage && <button type="button" className={controlClass} data-drying-open-storage data-sylvain-target="transfer-space" disabled={locked}
-      onClick={onOpenStorage}>Faire de la place <ArrowRight size={16} aria-hidden="true" /></button>}
+      aria-label={`Faire de la place · ${identity}`} onClick={onOpenStorage}>Faire de la place <ArrowRight size={16} aria-hidden="true" /></button>}
   </li>;
 }

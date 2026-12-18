@@ -32,3 +32,4 @@
 @media(orientation:landscape){
  .body>div:first-child{position:sticky;top:.25rem;align-self:start}
 }
+.warning{border-inline-start:4px solid currentColor;padding-inline-start:.5rem;color:#7f3218;overflow-wrap:anywhere}

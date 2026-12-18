@@ -104,6 +104,10 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   const bubble = useRef<HTMLElement>(null);
   const bubbleTail = useRef<SVGPathElement>(null);
   const restoringFocus = useRef(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const rememberMenu = () => {
+    if (!activityOpen) opener.current = headerNode.current?.querySelector<HTMLElement>("[data-placard-menu-trigger]") ?? null;
+  };
   const previousActivityOpen = useRef(activityOpen);
   const selectedPlace = VILLAGE_PLACES.find(place => place.id === selected);
   const onReady = useCallback(() => {
@@ -137,6 +141,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   }
   const select = useCallback((id: VillagePlaceId) => {
     if (id === HEMP_FARM_ID && activityOpen) return;
+    opener.current = labels.current.get(id) ?? null;
     setSelected(id);
     if (id === HEMP_FARM_ID) {
       if (onOpenSupport) onOpenSupport();
@@ -176,17 +181,22 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     if (key === "hub") { reset(); return; }
     router.push(key === "collection" ? "/arene/placard?view=shop&tab=collection" : `/arene/placard?view=${key}`);
   };
-  const highlight = (building: string | null) => {
-    const id = building;
-    setHovered(VILLAGE_PLACES.find(place => place.id === id)?.id ?? null);
+  // A menu target without a building (Jury) must also suppress stale map selection.
+  const [menuFocus, setMenuFocus] = useState<VillageBuildingKind | null>();
+  const highlight = (building: string | null, menuTarget = false) => {
+    setMenuFocus(menuTarget ? VILLAGE_PLACES.find(place => place.id === building)?.id ?? null : undefined);
   };
+  const focusBuilding = menuFocus !== undefined ? menuFocus
+    : hovered === HEMP_FARM_ID || focused === HEMP_FARM_ID ? null : hovered ?? focused ?? selectedPlace?.id ?? null;
   const zoom = (amount: number) => setCamera(previous => ({ ...previous, zoom: Math.max(0.7, Math.min(2.5, previous.zoom + amount)) }));
   const rotate = (amount: number) => setCamera(previous => ({ ...previous, rotation: previous.rotation + amount }));
   const openDestination = (href: string) => onNavigateHref ? onNavigateHref(href) : router.push(href);
 
   useEffect(() => {
     if (previousActivityOpen.current && !activityOpen) {
-      const target = unavailable && selectedPlace ? bubble.current?.querySelector("a") : labels.current.get(selected ?? "warehouse");
+      const target = opener.current?.isConnected && !opener.current.closest("[hidden]") ? opener.current
+        : unavailable && selectedPlace ? bubble.current?.querySelector("a") : labels.current.get(selected ?? "warehouse");
+      opener.current = null;
       restoringFocus.current = selected === HEMP_FARM_ID;
       target?.focus({ preventScroll: !unavailable });
       restoringFocus.current = false;
@@ -213,7 +223,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     <header ref={headerNode} className={styles.header}>
       <h1 className={styles.srOnly} hidden={activityOpen}>Mon quartier</h1>
       <nav className={styles.headerActions} aria-label="Commandes du quartier">
-        <KqPlacardNavigation unifiedWarehouse={unifiedWarehouse} active={activeNav} locationLabel={locationLabel} onNavigate={navigate} onHighlight={highlight} onOpenWorkshop={() => openDestination("/arene/placard?view=workshop&section=processing")} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
+        <KqPlacardNavigation unifiedWarehouse={unifiedWarehouse} active={activeNav} locationLabel={locationLabel} onNavigate={key => { rememberMenu(); navigate(key); }} onHighlight={highlight} onOpenWorkshop={() => { rememberMenu(); openDestination("/arene/placard?view=workshop&section=processing"); }} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
           stableHud ? <>
             <button type="button" className={styles.contextCommand} data-village-toolbar-return={activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : "Recentrer le Quartier"} onClick={() => activityOpen ? navigate("hub") : reset()}>
               <KqPrintedArt kind="quarter" variant="destination" /><span>Quartier</span>
@@ -254,13 +264,18 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
       </div>
     </header>
 
-    <section className={styles.stage} data-village-unavailable={unavailable || undefined} data-clock-pending={awaitingCalendar || undefined} inert={activityOpen} aria-hidden={activityOpen || undefined} aria-label={unavailable ? "Activités du quartier" : "Vue 3D du quartier"}>
+    <section className={styles.stage} data-village-focus={focusBuilding ?? ""} onFocusCapture={event => {
+      if (!activityOpen && event.target instanceof HTMLAnchorElement) opener.current = event.target;
+    }} onPointerDownCapture={event => {
+      const link = (event.target as Element).closest("a");
+      if (link) opener.current = link;
+    }} data-village-unavailable={unavailable || undefined} data-clock-pending={awaitingCalendar || undefined} inert={activityOpen} aria-hidden={activityOpen || undefined} aria-label={unavailable ? "Activités du quartier" : "Vue 3D du quartier"}>
       {unavailable ? <p className={styles.notice} role="alert">La vue 3D est indisponible. Choisis un bâtiment pour accéder à ses activités.</p>
         : <SceneBoundary onError={onUnavailable}>
           <Scene calendar={calendar} profile={profile} playerIndoors={activityOpen && (activeNav === "workshop" || activeNav === "game")} selected={selected} onSelect={select} onOpenMailbox={openMailbox} cameraRequest={camera} labelNodes={labels}
             headerNode={headerNode} bubbleNode={bubble} bubbleTail={bubbleTail} onCloseActivities={closeActivities} onReady={onReady} onUnavailable={onUnavailable}
             onOpenGuide={openGuide} korriganReaction={korriganReaction} controlsBlocked={activityOpen || marketOpen} supportOpen={supportOpen} restoreSupportView={restoreSupportView}
-            activity={activity} motion={motion} onHover={setHovered} focusBuilding={hovered === HEMP_FARM_ID || focused === HEMP_FARM_ID ? null : hovered ?? focused ?? selectedPlace?.id ?? null} keyboardFocus={mailboxFocused ? "mailbox" : focused} reaction={reaction} />
+            activity={activity} motion={motion} onHover={setHovered} focusBuilding={focusBuilding} keyboardFocus={mailboxFocused ? "mailbox" : focused} reaction={reaction} />
         </SceneBoundary>}
       {!unavailable && (!ready || awaitingCalendar) ? <KqGameLoading className={styles.loading}>Chargement du village…</KqGameLoading> : null}
       <nav className={unavailable ? styles.destinations : styles.labels} data-hide-labels={!unavailable && labelsHidden || undefined} hidden={unavailable && !!selectedPlace} aria-label="Les bâtiments du village">

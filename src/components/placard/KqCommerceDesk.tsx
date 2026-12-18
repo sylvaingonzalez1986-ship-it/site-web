@@ -1,4 +1,5 @@
 "use client";
+import { measureKqGameMilestone } from "@/lib/kq-first-session-measurement";
 import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import { KqCounterArt, KqLotSeal } from "./KqCounterArt";
@@ -22,6 +23,7 @@ import { isKqCommerceOfferChangedCode, KqCommerceOfferChangedError } from "@/lib
 import { KQ_MARKET_ROUTES, type KqMarketQuote, type KqMarketRouteCode } from "@/lib/kanab-quest-market";
 import { KqCommerceOverview } from "./KqCommerceOverview";
 import { KqSaleOutlook } from "./KqSaleOutlook";
+import { kqDeadlineLabel } from "./kq-duration-label";
 import { KqSaleReceiptAmounts } from "./KqSaleReceiptAmounts";
 import { KqCommerceEmptyState } from "./KqCommerceEmptyState";
 import { KqEarnedMission } from "./KqEarnedMission";
@@ -65,7 +67,7 @@ const grams = (units: number) => `${(units / 10).toLocaleString("fr-FR", { maxim
 const productName = (route: string) => route === "raw" ? "Fleurs entières" : KQ_MARKET_ROUTES.find(r => r.code === route)?.name ?? route;
 const qualityScore = (score: number) => `${score.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}/10`;
 function DemandStatus({ data, channel, offer, now, compact = false }: { data: KqCommerceSnapshot; channel: KqSalesChannel; offer: KqCommerceOffer; now?: number; compact?: boolean }) {
-  if (channel === "wholesale" && data.wholesale) return <span className={styles.demandStatus}><span><Clock3 size={16} aria-hidden="true" /><strong>{grams(offer.maxUnits)} achetables maintenant</strong></span><small>Quota commun : {grams(data.wholesale.remainingEquivalentUnits)} équivalent fleurs disponibles sur une fenêtre de jeu.</small></span>;
+  if (channel === "wholesale" && data.wholesale) return <span className={styles.demandStatus}><span><Clock3 size={16} aria-hidden="true" /><strong>{grams(offer.maxUnits)} achetables maintenant</strong></span><small>Quota commun : {grams(data.wholesale.remainingEquivalentUnits)} équivalent fleurs disponibles. {data.wholesale.resetsAt && <>Prochaine recharge le <time dateTime={data.wholesale.resetsAt}>{kqDeadlineLabel(data.wholesale.resetsAt, now)}</time>.</>}</small></span>;
   const refill = getKqCommerceReplenishment(data, channel, now);
   if (!refill) return channel === "wholesale" ? <span className={styles.demandStatus}><Check size={16} /> {grams(offer.maxUnits)} achetables maintenant</span> : null;
   const minutes = Math.ceil(refill.remainingMs / 60000);
@@ -140,7 +142,7 @@ function Confirm({ confirmation, busy, error, now, onRequote, onActorChange, onC
     <h2 id="commerce-confirm-title">{confirmation.title}</h2><p>{confirmation.description}</p>
     {confirmation.processingWork ? <><KqProcessingActorSelector quote={confirmation.processingWork.quote} actorId={String(confirmation.body.actorId ?? "auto")} disabled={busy || confirmation.retrySameWork} onChange={onActorChange} /><KqProcessingWorkSummary {...confirmation.processingWork} /></> : null}
     {confirmation.preparation ? <><KqPreparationSummary {...confirmation.preparation} /><p>La vente sera choisie à l’étape suivante{confirmation.preparation.quote.family === "hash" || confirmation.preparation.quote.family === "rosin" ? ", et ne pourra avoir lieu qu’après la transformation" : ""}.</p></> : confirmation.offer ? <dl><div><dt>Quantité vendue</dt><dd>{grams(confirmation.offer.offer.units)}</dd></div>{confirmation.offer.offer.shopAskCentsPerGram !== undefined ? <div><dt>Prix convenu</dt><dd>{formatKqCash(confirmation.offer.offer.shopAskCentsPerGram)} TTC/g{confirmation.offer.offer.customerDemand ? " hors prime" : ""}</dd></div> : null}<div><dt>Recette TTC</dt><dd>{formatKqCash(confirmation.offer.offer.payoutCents)}</dd></div><div><dt>TVA mise de côté</dt><dd>−{formatKqCash(confirmation.offer.vatCents ?? 0)}</dd></div><div><dt>Analyses échues réglées</dt><dd>−{formatKqCash(confirmation.offer.labPaidCents ?? 0)}</dd></div><div><dt>Électricité et soins réglés</dt><dd>−{formatKqCash(confirmation.offer.electricityPaidCents)}</dd></div>{(confirmation.offer.supplierPaidCents ?? 0) > 0 ? <div><dt>Fournisseurs échus réglés</dt><dd>−{formatKqCash(confirmation.offer.supplierPaidCents ?? 0)}</dd></div> : null}<div><dt>Versé au portefeuille</dt><dd>{formatKqCash(confirmation.offer.netPayoutCents)}</dd></div></dl> : confirmation.body.command === "discard-listing" ? null : <strong className={styles.total}>{confirmation.cost ? formatKqCash(confirmation.cost) : "Aucun débit immédiat"}</strong>}
-    {confirmation.offer ? <><p>{confirmation.offer.offer.message}</p><small>Offre valable jusqu’à {new Date(confirmation.offer.expiresAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}. Les nouvelles commandes ne modifient pas ce montant.</small></> : null}
+    {confirmation.offer ? <><p>{confirmation.offer.offer.message}</p><small>Offre valable jusqu’à {new Date(confirmation.offer.expiresAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}. Les nouvelles commandes ne modifient pas ce montant.</small></> : null}
     {expired ? <p className={styles.error}>Cette offre a expiré. Recalcule-la pour voir les commandes actuelles.</p> : null}
     {confirmation.retrySameSale && !needsRequote ? <p role="status">Le résultat de cette vente reste à vérifier. Confirmer à nouveau vérifie la même demande.</p> : null}
     {error ? <p role="alert" className={styles.error}>{error}</p> : null}
@@ -280,11 +282,11 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     const tick = () => {
       if (!document.hidden && clock.current) setLiveNow(clock.current.server + Math.max(0, performance.now() - clock.current.received));
     };
-    const resume = () => { tick(); if (!document.hidden && clock.current && performance.now() - clock.current.received > 60000) void load(); };
-    const timer = window.setInterval(tick, 15000);
+    const resume = () => { tick(); if (!document.hidden && clock.current) void load(); };
+    const timer = window.setInterval(tick, confirmation?.offer ? 1000 : 15000);
     document.addEventListener("visibilitychange", resume);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", resume); };
-  }, [load]);
+  }, [load, confirmation?.offer]);
   useEffect(() => {
     if (!data?.online && !data?.customerDemand) return;
     const timer = window.setInterval(() => { if (!document.hidden && !busy && !confirmation) void load(); }, 60000);
@@ -292,7 +294,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
   }, [data?.online, data?.customerDemand, busy, confirmation, load]);
   useEffect(() => {
     const demandPreviewAt = data?.customerDemand ? new Date(Date.parse(data.customerDemand.endsAt) - 24 * 60 * 60 * 1000).toISOString() : undefined;
-    const events = [data?.customerDemand?.endsAt, demandPreviewAt, data?.demand?.growthResetsAt, data?.business?.nextEventAt, ...(data?.rawLots ?? []).map(lot => lot.storage?.nextChangeAt), ...(data?.stocks ?? []).flatMap(lot => [lot.storage?.nextChangeAt, lot.processingWork?.readyAt, lot.processingWork?.finalReadyAt, lot.processingWork ? null : lot.processingReadyAt])].filter((value): value is string => Boolean(value) && !refreshedPeriods.current.has(value!));
+    const events = [data?.wholesale?.resetsAt, data?.customerDemand?.endsAt, demandPreviewAt, data?.demand?.growthResetsAt, data?.business?.nextEventAt, ...(data?.rawLots ?? []).map(lot => lot.storage?.nextChangeAt), ...(data?.stocks ?? []).flatMap(lot => [lot.storage?.nextChangeAt, lot.processingWork?.readyAt, lot.processingWork?.finalReadyAt, lot.processingWork ? null : lot.processingReadyAt])].filter((value): value is string => Boolean(value) && !refreshedPeriods.current.has(value!));
     const reset = events.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
     if (reset && liveNow && liveNow >= Date.parse(reset) && !busy && !confirmation) {
       refreshedPeriods.current.add(reset); void load();
@@ -506,6 +508,11 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
         ? { satisfaction, clientsDelta: result.clientsAfter! - clientsBefore! } : undefined;
       focusMode.current = true;
       setConfirmation(null); setReceipt({ ...result, feedback }); setQuantity(null);
+      if (!api.isTutorial && result.action === "sell" && !result.replayed
+        && result.flowerId && typeof result.units === "number" && Number.isSafeInteger(result.units) && result.units > 0
+        && Number.isSafeInteger(result.cashAfterCents) && typeof confirmation.body.requestKey === "string") {
+        void measureKqGameMilestone("jeu_vente_confirmee", confirmation.body.requestKey);
+      }
       if (result.action === "prepare" && result.stockId) {
         const flowerId = result.flowerId ?? raw?.flowerId;
         initialLot.current = { flowerId, lotId: result.stockId, resolved: true };
@@ -584,9 +591,10 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
         <Link prefetch={false} data-commerce-open-lot-storage className={styles.back} href={storageHref} onClick={openStorage}>Stockage de cette récolte <ArrowRight size={16} aria-hidden="true" /></Link>
       </KqLotSummary></div> : null;
   if (activeMode === "overview") return <KqShopOverview data={data} loading={loading} refreshing={refreshing} error={error || loadError} now={liveNow} headingRef={heading} onRefresh={() => void load()} onPrepareStock={browseDemandLots} onViewSales={listingId => changeMode("dashboard", listingId)} onViewDemands={() => changeMode("demands")} onOpenBusiness={onOpenBusiness} onOpenMerch={onOpenMerch} onOpenTreasury={onOpenTreasury} onOpenCulture={onOpenCulture} />;
-  return <main className={styles.page} data-screen={screen} data-warehouse-extracts={workshop || undefined} data-commerce-flower={raw?.flowerId ?? stock?.flowerId} data-commerce-lot={raw || stock ? selectedId : undefined} data-commerce-missing-flower={missingRequestedLot ? initialFlowerId : undefined} data-commerce-missing-lot={missingRequestedLot ? initialLotId ?? selectedId : undefined}
+  return <section className={styles.page} data-screen={screen} data-warehouse-extracts={workshop || undefined} data-commerce-flower={raw?.flowerId ?? stock?.flowerId} data-commerce-lot={raw || stock ? selectedId : undefined} data-commerce-missing-flower={missingRequestedLot ? initialFlowerId : undefined} data-commerce-missing-lot={missingRequestedLot ? initialLotId ?? selectedId : undefined}
     data-sylvain-target={workshop ? "processing" : "commerce"} data-sylvain-seen={!api.isTutorial && !loading && !refreshing && !error && !loadError && (raw || stock) ? workshop ? "processing" : "commerce" : undefined} tabIndex={-1}
-    data-guide-sale-confirmed={saleComplete && typeof receipt.units === "number" && Number.isFinite(receipt.units) && receipt.units > 0 || undefined}
+    data-guide-sale-confirmed={saleComplete && typeof receipt.flowerId === "string" && receipt.flowerId.trim().length > 0
+      && typeof receipt.units === "number" && Number.isFinite(receipt.units) && receipt.units > 0 || undefined}
     data-guide-flower-id={saleComplete ? receipt.flowerId : undefined}>
     {!workshop && !dashboard && mode === undefined && <div className={styles.scenery} aria-hidden="true"><Image key={channel ?? "workshop"} src={channel ? KQ_CHANNELS[channel].image : "/placard/market-workshop-sylvain-v2.webp"} alt="" fill sizes="(max-width: 1200px) 100vw, 1120px" priority /></div>}
     {!workshop && <h1 className="sr-only" ref={!sales || loading || !data ? heading : undefined} data-commerce-view-heading={!sales || loading || !data || undefined} tabIndex={-1}>{demands ? "Demandes du moment" : dashboard ? "Mon stock en vente" : "Vendre"}</h1>}
@@ -608,7 +616,17 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     {!workshop && !demands && mode === undefined ? <button type="button" className={styles.back} onClick={() => changeMode("demands")}>← Demandes du moment</button> : null}
     {loading ? <KqGameLoading className={styles.loading}>{workshop ? "Lecture des lots de l’atelier…" : "Ouverture du comptoir…"}</KqGameLoading> : data && !demands && !missingRequestedLot ? <section key={screen} className={styles.flow} aria-labelledby={dashboard ? undefined : "commerce-step-title"}>
       {!workshop && !dashboard && !starterPath && !emptyComptoir && !saleComplete ? <ol className={styles.steps} aria-label="Les étapes de la vente">{["Récolte", "Préparation", "Mode de vente", "Validation"].map((step, index) => <li key={step} aria-current={index === currentStep ? "step" : undefined} data-complete={index < currentStep}><span aria-hidden="true">{index < currentStep ? <Check size={13} /> : index + 1}</span>{step}</li>)}</ol> : null}
-      {!dashboard && !saleComplete && (raw || stock || onlineScreen) ? <button className={styles.back} disabled={workshop && workshopBusy} onClick={() => stock && channel ? chooseChannel(null) : choose("")}>← {stock && channel ? "Comparer les circuits" : "Retour aux lots"}</button> : null}
+      {!dashboard && !saleComplete && (raw || stock || onlineScreen) ? <button className={styles.back} data-commerce-flow-back disabled={workshop && workshopBusy}
+        onFocus={event => {
+          // A partially visible control may still be hidden by the sticky chapter bar.
+          const button = event.currentTarget;
+          if (!button.matches(":focus-visible")) return;
+          const panel = button.closest<HTMLElement>("[data-village-activity-panel]");
+          const bar = panel?.querySelector<HTMLElement>(":scope > [data-kq-section-header]");
+          if (!panel || !bar) return;
+          const offset = button.getBoundingClientRect().top - bar.getBoundingClientRect().bottom - 6;
+          if (offset < 0) panel.scrollBy({ top: offset, behavior: "instant" });
+        }} onClick={() => stock && channel ? chooseChannel(null) : choose("")}>← {stock && channel ? "Comparer les circuits" : "Retour aux lots"}</button> : null}
       {!dashboard ? <h2 id="commerce-step-title" ref={heading} data-commerce-view-heading tabIndex={-1} className={onlineScreen ? "sr-only" : undefined}>{title}</h2> : null}
       {sales && !workshop && !saleComplete && prospectedShopId && !contact ? <div data-commerce-target-shop>
         <p>{contactMissing ? "Cette boutique n’est pas disponible dans ton réseau. Aucun autre acheteur n’a été sélectionné."
@@ -626,6 +644,11 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
         {Number.isSafeInteger(receipt.cashAfterCents) && <p className={styles.receiptBalance}>Trésorerie après cette vente : <b>{formatKqCash(receipt.cashAfterCents)}</b></p>}
         <p>{receipt.lotName ?? soldStock?.name ?? "Lot vendu"}{receipt.units === undefined ? "" : ` · ${grams(receipt.units)} vendus`}{receipt.remainingUnits === undefined ? "" : ` · ${grams(receipt.remainingUnits)} restants`}.</p>
         {getKqProspectedShopName(receipt.prospectedShopId) ? <p data-commerce-receipt-shop>Boutique livrée : <strong>{getKqProspectedShopName(receipt.prospectedShopId)}</strong>.</p> : null}
+        {Number.isSafeInteger(receipt.payoutCents) && Number.isSafeInteger(receipt.netPayoutCents)
+          && receipt.payoutCents! >= receipt.netPayoutCents! && <p data-sale-cash-change>
+          {formatKqCash(receipt.payoutCents!)} TTC − {formatKqCash(receipt.payoutCents! - receipt.netPayoutCents!)} de retenues
+          {" = "}{formatKqCash(receipt.netPayoutCents!)} ajoutés en caisse.
+        </p>}
         <details className={styles.saleBreakdown}>
           <summary>Détail du versement et des factures</summary>
           <p>Le versement tient compte de la TVA et des factures prélevées sur cette vente. Ce n’est pas le bénéfice de la culture.</p>
@@ -664,6 +687,11 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
       </div> : workshop ? stock ? null : extractionLots : stock && !channel ? <>
         {starterPath ? <p><strong>{stock.name}</strong> · {qualityScore(getKqCommerceStockQuality(stock))}</p>
           : <p>Le devis confirme le montant net avant la vente.</p>}
+        {stock.route === "raw" && <p data-commercial-threshold>
+          Qualité commerciale <strong>{qualityScore(getKqCommerceStockQuality(stock))}</strong>.
+          {" "}Sous 6,50/10, les CBD shops refusent la fleur entière{data.online?.version === 1 ? " et le tarif de base grossiste tombe à 0,30 €/g au maximum, hors prime" : ""}.
+          {" "}À partir de 6,50, vérifie les quotas et le devis du circuit.
+        </p>}
         {data.campaign && data.campaign.event !== "normal" ? <p className={styles.event}>{KQ_COMMERCE_EVENTS[data.campaign.event]}</p> : null}
         <div className={channelStyles.choices} aria-label="Circuits de vente">{channelOrder.map(code => {
           if (code === "online" && data.online) {
@@ -723,7 +751,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
                 {shop.name} · {shop.city} · {shop.served ? "déjà livrée" : shopNetwork ? willingShopIds?.has(shop.id) ? `jusqu’à ${grams(Math.min(shop.capacityUnits, shopNetwork.maxUnits))}` : "indisponible à ce prix ou pour ce lot" : grams(shop.capacityUnits)}
               </option>)}
             </select></div>
-            {contact ? <p>{contact.profile} · {contact.city} · Minimum jury : {qualityScore(contact.minimumQuality)}. Jusqu’à {grams(contact.capacityUnits)} par cycle, selon les commandes disponibles.</p> : null}
+            {contact ? <p>{contact.profile} · {contact.city} · Minimum jury · {qualityScore(contact.minimumQuality)}. Qualité commerciale requise · 6,50/10. Le contact applique aussi son plafond de prix. Jusqu’à {grams(contact.capacityUnits)} par cycle, selon les commandes disponibles.</p> : null}
           </div> : null}
           {priceInvalid ? null : needsNamedBuyer ? <p data-sale-blocked>
             {shopNetwork?.interested.length ? "Choisis une boutique intéressée pour lui proposer ce prix." : "Aucune boutique disponible pour ce lot à ce prix. Ajuste ton prix ou choisis un autre circuit."}
@@ -803,5 +831,5 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     {!workshop && data && !dashboard && screen === "lots" ? <KqCommerceOverview data={data} onOpenShop={() => onOpenShop()} /> : null}
     {pendingWork && !confirmation ? <p role="status">Une demande de transformation attend son reçu. <button type="button" onClick={() => setConfirmation(pendingWork)}>Vérifier la même demande</button></p> : null}
     {confirmation ? <Confirm confirmation={confirmation} busy={busy} error={error} now={liveNow} onRequote={() => void (confirmation.processingWork || confirmation.preparation?.quote.processingWork ? askProcessingWork(confirmation) : examineSale(confirmation))} onActorChange={actorId => void askProcessingWork(confirmation, actorId)} onClose={() => { if (!busy) { setConfirmation(null); setError(""); } }} onConfirm={() => void commit()} /> : null}
-  </main>;
+  </section>;
 }

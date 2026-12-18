@@ -106,6 +106,18 @@ describe("reward season data", () => {
   });
  });
 
+ it("preserves the SQL receipt after a fractional correction or replay", async () => {
+  status="frozen"; snapshot=[standing];
+  mocks.rpc.mockResolvedValueOnce({data:{seasonCode:"S1",status,poolGrams:100,minHumanBattles:3}})
+    .mockResolvedValueOnce({data:{poolGrams:100.1,candidateHash:"settled-hash",alreadySettled:true}});
+  expect(await settleArenaCustomerRewards(true)).toMatchObject({poolGrams:100.1,candidateHash:"settled-hash",alreadySettled:true});
+ });
+ it("refuses to settle a pool read from a different season", async () => {
+  status="frozen"; snapshot=[standing];
+  mocks.rpc.mockResolvedValueOnce({data:{seasonCode:"S2",status,poolGrams:100,minHumanBattles:3}});
+  await expect(settleArenaCustomerRewards(true)).rejects.toThrow("Saisons incompatibles");
+  expect(mocks.rpc).toHaveBeenCalledTimes(1);
+ });
  it("settles tied v3 snapshots with more than ten recipients without losing decimal scores or eligibility metadata", async () => {
   status="frozen";
   snapshot=Array.from({length:15},(_,index)=>({...standing,playerId:`customer-${String(index+1).padStart(2,"0")}`,score:1234.5,wins:0,losses:0,tastedFlowerCount:1,rankingFormulaVersion:ARENA_FORMULA_VERSION}));

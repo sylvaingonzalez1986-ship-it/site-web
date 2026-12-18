@@ -92,10 +92,11 @@ export function quoteKqDogCare(completedCycles: number): KqDogCareSchedule {
 export type KqEnergyInvoice = { runId: string; createdAt: string; totalCents: number; remainingCents: number; harvestGrams: number; quote: KqEnergyQuote; dogCare?: KqDogCare | null };
 export type KqEnergySummary = { outstandingCents: number; invoiceCount: number; bestGramsPerKwh: number | null; invoices: KqEnergyInvoice[]; dogCare?: KqDogCareSchedule | null;
   /** Invoice for the active run; null means no supplier invoice, absent means an older response. */
+  storageClimate?: KqStorageClimateBilling;
   supplierInvoice?: KqSupplierInvoice | null;
   supplierInvoices?: KqSupplierInvoice[] };
 export type KqEnergySnapshot = KqEnergySummary & {
-  storageClimate?: KqStorageClimateBilling;
+  serverNow?: string;
   warehouse?: KqWarehouseRunSnapshot;
   campaignZoneCount?: number;
   equipmentScopeVersion?: 2 | 3;

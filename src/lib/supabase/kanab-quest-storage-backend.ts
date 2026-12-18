@@ -3,7 +3,7 @@ import { isKqHarvestMassReceipt, reconcileKqHarvestMass } from "@/lib/kq-harvest
 import { readKqHarvestOrigin } from "@/lib/kq-harvest-origin";
 import {readKqIndividualJuryReceipt} from "@/lib/kanab-quest-storage";
 
-import { getKqStorageContainer, getKqStorageMethod, isKqStorageLot, KQ_STORAGE_CONTAINERS, KQ_STORAGE_METHODS, projectKqStorageLot, type KqStorageLot } from "@/lib/kanab-quest-storage";
+import { changeKqStorageCapacity, getKqStorageContainer, getKqStorageMethod, isKqStorageLot, KQ_STORAGE_CONTAINERS, KQ_STORAGE_METHODS, projectKqStorageLot, type KqStorageLot } from "@/lib/kanab-quest-storage";
 import { getKqProductionDryingReadyMs } from "@/lib/kanab-quest-staff-production";
 import type { KqDryingTransfer, KqDryingTransferReceipt, KqStaffPostHarvestLot, KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { createSupabaseServiceClient } from "./admin";
@@ -38,7 +38,7 @@ function databaseError(message: string): never {
     warehouse_storage_purchase: "Ajoute ou agrandis une zone de stockage sur le plan de l’entrepôt pour acheter les contenants correspondants.",
     warehouse_storage_method_not_installed: "Cette méthode de conservation n’est pas installée dans une zone du plan.",
     storage_prepared_overflow: "Ce stock transformé nécessite des contenants supplémentaires.",
-    warehouse_wholesale_exhausted: "La capacité d’achat des grossistes est épuisée. Elle revient 24 h après chaque vente.",
+    warehouse_wholesale_exhausted: "La capacité d’achat des grossistes est épuisée. Consulte la prochaine recharge au comptoir.",
   };
   for (const [code, explanation] of Object.entries(messages)) if (message.includes(code)) throw new Error(explanation);
   throw new Error(`[supabase:storage] ${message}`);
@@ -66,6 +66,28 @@ export async function getKqStorageRecords(userId: string): Promise<StoredSnapsho
   if (!stored.gameClockCutoverAt) return stored;
   return { ...stored, lots: stored.lots.map(lot => ({ ...lot, gameClockCutoverAt: stored.gameClockCutoverAt })) };
 }
+/** One comparable horizon for every available model. Only scores are public.
+ * UI and placement RPC still check reservations against the entire inventory. */
+function storageOutlook(lot: KqStoredStorageLot, current: StoredSnapshot, nowMs: number) {
+  const cutoverAt = current.gameClockCutoverAt ?? lot.gameClockCutoverAt;
+  const cutover = cutoverAt ? Date.parse(cutoverAt) : undefined;
+  const projection = projectKqStoredStorageLot(lot, nowMs, cutover);
+  const capacity = lot.state.capacity;
+  if (!capacity?.totalUnits) return { projection };
+  const at = projection.nextChangeAt;
+  const installed = current.installedContainers ?? current.ownedContainers;
+  const scores: Record<string, number> = {};
+  for (const container of KQ_STORAGE_CONTAINERS) {
+    const quantity = Math.ceil(capacity.totalUnits / container.capacityUnits);
+    if ((installed?.[container.code] ?? 0) < quantity) continue;
+    const state = changeKqStorageCapacity(lot.state, {
+      ...capacity, allocations: [{ containerCode: container.code, quantity, storedUnits: capacity.totalUnits }],
+    }, nowMs, cutover);
+    scores[container.code] = projectKqStoredStorageLot({ ...lot, state }, Date.parse(at), cutover).conditionScore;
+  }
+  return { projection, placementForecast: { at, scores } };
+}
+
 function snapshot(current: StoredSnapshot, staff?: unknown): KqStorageSnapshot {
   const nowMs = Date.parse(current.serverNow);
   const trim = createKqFlowerTrimReader(staff);
@@ -78,7 +100,7 @@ function snapshot(current: StoredSnapshot, staff?: unknown): KqStorageSnapshot {
     individualJury: readKqIndividualJuryReceipt(lot.state.individualJury),
     ...originFields(lot.state.origin),
     ...(lot.state.dryingTransfer ? { dryingTransfer: lot.state.dryingTransfer } : {}),
-    projection: projectKqStoredStorageLot(lot, nowMs, current.gameClockCutoverAt ? Date.parse(current.gameClockCutoverAt) : undefined),
+    ...storageOutlook(lot, current, nowMs),
     ...(lot.overflowOffer ? { overflowOffer: lot.overflowOffer } : {}),
   })) };
 }

@@ -1,5 +1,5 @@
 "use client";
-import {useState,type ReactNode} from "react";
+import {useId,useState,type ReactNode} from "react";
 import {formatKqCash} from "@/lib/kanab-quest-equipment";
 import {describeKqCompanionNeed,describeKqCompanionWater,kqBedPlantX,kqBedPlantPositionLabel,KQ_BED_PLANT_ANCHORS,KQ_BED_COMPANION_HINTS,KQ_BED_COMPANION_NAMES,KQ_BED_COMPANION_POSITION,KQ_BED_COMPANION_STAGES,isKqBedCompanionSpecies,type KqBedPlacement,type KqBedCompanion,type KqBedCompanionContainer,type KqBedCompanionOptions,type KqBedCompanionSpecies} from "@/lib/kq-bed-companions";
 import type {KqLivingBed,KqMediumCommand} from "@/lib/kq-medium-recipes";
@@ -11,6 +11,7 @@ export function KqBedCompanions({bed,zoneId,options,cash,disabled,choose,confirm
  bed:KqLivingBed;zoneId:string;options:KqBedCompanionOptions;cash:number;disabled:boolean;
  choose:(cmd:KqMediumCommand,label:string,result:string)=>void;confirmation?:ReactNode;onObserve?:()=>void;placementTools?:KqCutawayTools;
 }){
+ const prefix=useId();
  const [species,setSpecies]=useState<KqBedCompanionSpecies>("basil");
  const [container,setContainer]=useState<KqBedCompanionContainer>("bed");
  const [preferred,setPosition]=useState<number|null>(null);
@@ -43,9 +44,13 @@ export function KqBedCompanions({bed,zoneId,options,cash,disabled,choose,confirm
     <p>{describeKqCompanionWater(p)} · Couvert : {p.cover}/100</p>
     {p.shadedByStraw&&<p data-bed-clover-shade>La paille fraîche ralentit sa levée.</p>}
     {describeKqCompanionNeed(p)&&<p data-bed-companion-need>{describeKqCompanionNeed(p)}</p>}
+    {p.stage!=="senescent"&&<>
+     <p id={`${prefix}-prune-${p.id}`}>Biomasse {p.biomass}/100 · taille possible dès 35.</p>
+     {p.container==="pot"&&<p id={`${prefix}-water-${p.id}`}>{p.water===null?"Arrosage indisponible sans relevé d’eau.":"Arrosage possible sous 65/100 d’eau."}</p>}
+    </>}
     <div className={css.bedActions}>
-     {p.container==="pot"&&p.stage!=="senescent"&&<button type="button" className={board.control} disabled={disabled||p.water===null||p.water>=65} onClick={()=>act(p,"bed-companion-water")}>Arroser le pot</button>}
-     {p.stage!=="senescent"&&<button type="button" className={board.control} disabled={disabled||p.biomass<35} onClick={()=>act(p,"bed-companion-prune")}>{p.species==="white-clover"?"Couper et laisser":"Tailler"}</button>}
+     {p.container==="pot"&&p.stage!=="senescent"&&<button type="button" className={board.control} aria-describedby={`${prefix}-water-${p.id}`} disabled={disabled||p.water===null||p.water>=65} onClick={()=>act(p,"bed-companion-water")}>Arroser le pot</button>}
+     {p.stage!=="senescent"&&<button type="button" className={board.control} aria-describedby={`${prefix}-prune-${p.id}`} disabled={disabled||p.biomass<35} onClick={()=>act(p,"bed-companion-prune")}>{p.species==="white-clover"?"Couper et laisser":"Tailler"}</button>}
      <button type="button" className={board.control} disabled={disabled} onClick={()=>act(p,"bed-companion-remove")}>Retirer</button>
     </div>
    </li>)}

@@ -163,7 +163,7 @@ export function createKqFlower(state: KqGameState, ownerName = "Toi"): KqFlowerC
   const newRules = state.rulesVersion === 3;
   // SIT-006 rewards successful preservation. A negative trait mentioning
   // "Arômes" must never turn an aromatic loss into a bonus on new cultures.
-  const aromaBonus = newRules
+  const aromaBonus = newRules || state.competitionScoringVersion === 2
     ? state.history.some((entry, index) => state.situationCodes[index] === "SIT-006"
       && (entry.outcome === "success" || entry.outcome === "critical")) ? 4 : 0
     : state.traits.some((trait) => trait.includes("Arômes")) ? 4 : 0;

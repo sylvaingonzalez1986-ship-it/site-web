@@ -172,25 +172,28 @@ describe("Soins, transfert et lots : garde-fous du guide", () => {
     const before = observedMarkup({
       "[data-drying-selected][data-drying-balance]": {"data-drying-balance":"ready"},
       "[data-drying-transfer-row], [data-drying-transfer-check], [data-drying-transfer-confirmed]": {},
-      "[data-drying-register] [role=alert]": { textContent: "Pas assez de place" },
-    });
+      "[data-drying-register] [role=alert]": { textContent: "Pas assez de place", "data-guide-flower-id": "lot-a" },
+    }, { flowerId: "lot-a" });
     expect(before.hints.transfer).toBe("Pas assez de place");
     expect(before.achieved).not.toContain("transfer");
   });
   it("garde le passage vers le bon lot tant que seul le reçu du Séchoir est affiché", () => {
     const receipt = observedMarkup({ "[data-drying-transfer-confirmed]": {},
       "[data-drying-transfer-row], [data-drying-transfer-check], [data-drying-transfer-confirmed]": {} });
-    expect(receipt.hints.transfer).toContain("Voir ce lot au Stockage");
+    expect(receipt.hints.transfer).toBeUndefined();
     expect(receipt.achieved).not.toContain("transfer");
+    const identified = observedMarkup({ "[data-drying-transfer-confirmed]": { "data-guide-flower-id": "lot-a" } }, { flowerId: "lot-a" });
+    expect(identified.hints.transfer).toContain("Voir ce lot au Stockage");
+    expect(identified.achieved).toContain("transfer");
     const stored = { "[data-conservation-lot][data-selected=true]": { "data-guide-flower-id": "lot-a", "data-selected":"true", "[data-kq-storage-transfer-history]":"yes" } };
     expect(observedMarkup(stored, {flowerId:"lot-b"}).achieved).not.toContain("transfer");
     expect(observedMarkup(stored, {flowerId:"lot-a"}).achieved).toContain("transfer");
   });
   it("ne termine pas l'aide de Stockage avec le détail d'un autre lot", () => {
-    const chosen = { "[data-conservation-lot][data-selected=true]": { "data-guide-storage-step": "curing" } };
+    const chosen = { "[data-conservation-lot][data-selected=true]": { "data-guide-storage-step": "curing", "data-guide-flower-id": "lot-a" } };
     expect(observedMarkup({ ...chosen,
       "[data-storage-summary-details][open], [data-conservation-lot] [data-lot-details][open]": {} }).achieved).not.toContain("storage");
-    expect(observedMarkup(chosen).hints.storage).toContain("pendant ton absence");
+    expect(observedMarkup(chosen, { flowerId: "lot-a" }).hints.storage).toContain("pendant ton absence");
   });
 });
 

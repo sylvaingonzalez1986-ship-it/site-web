@@ -12,6 +12,11 @@ describe("cartes de compétition", () => {
     expect(catalog.filter(card => card.status !== "archive").some(card => /définitivement brûlée/.test(card.tradeoff?.risk ?? ""))).toBe(false);
   });
 
+  it("distingue la protection de Récolte et la relance polyvalente avant le départ", () => {
+    expect(catalog.find(card => card.code === "BOTTE-034")?.stages).toEqual(["Récolte"]);
+    expect(catalog.find(card => card.code === "BOTTE-006")?.stages).toEqual(KQ_STAGES);
+  });
+
   it.each(catalog.filter(card => card.status !== "archive"))("$id dispose d’une fenêtre et d’un effet moteur", card => {
     const faces: [number, number, number][] = [[1, 2, 3], [1, 1, 1], [4, 4, 2], [6, 6, 6]];
     let verified = false;

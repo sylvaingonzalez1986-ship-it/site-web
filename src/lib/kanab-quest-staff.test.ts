@@ -3,7 +3,7 @@ import { KQ_SHOP_CATALOG } from "./kanab-quest-shop-catalog";
 import { describe, expect, it } from "vitest";
 import { KQ_GAME_DAY_MS, KQ_GAME_MONTH_MS } from "./kanab-quest-business";
 import {
-  advanceKqStaff, applyKqStaffCommand, createKqStaffState, getKqStaffCalendar,
+  previewKqHirePayroll, previewKqProductionSlot, advanceKqStaff, applyKqStaffCommand, createKqStaffState, getKqStaffCalendar,
   getKqStaffCapacity, getKqStaffExtraQuote, getKqStaffLeave, getKqStaffLevel,
   getKqStaffMonthlyCost, getKqStaffProspectChance, getKqStaffTrainingCost, planKqStaffTour,
   isKqStaffState, KQ_STAFF_CANDIDATES, KQ_STAFF_CITIES, parseKqStaffCommand, projectKqStaffSnapshot,
@@ -636,5 +636,53 @@ describe("staff command trust boundaries", () => {
     const state = createKqStaffState(monthAt(1));
     expect(() => advanceKqStaff(snapshot(state, dayAt(1)))).toThrow(/Horloge/);
     expect(() => advanceKqStaff(snapshot(hired(), "invalid"))).toThrow(/Horloge/);
+  });
+});
+
+describe("contract and queue forecasts use the staff clock", () => {
+  const hour = 3_600_000;
+  const raw = snapshot();
+  raw.context.gameClockCutoverAt = raw.serverNow;
+  const anna = KQ_STAFF_CANDIDATES.find(item => item.code === "anna")!;
+  it.each([2_000,10_000])("same 168h wages at three check-in cadences, opening cash %i", cash => {
+    const opening = { ...raw, cashCents: cash * 100 };
+    for (const hours of [7,35]) {
+      const offer = previewKqHirePayroll(projectKqStaffSnapshot(opening), anna, "cdi", hours, 0);
+      const monthly = hours === 35 ? 252048 : 50409;
+      expect(offer.first.hireCents).toBe(monthly);
+      expect(offer.returns.map(row => row.dueCents)).toEqual([monthly,4 * monthly]);
+      expect(offer.returns[1].balanceCents).toBe(cash * 100 - 4 * monthly);
+      const initial = applyKqStaffCommand(opening, hireCommand("anna", hours), "employee-1").state;
+      for (const interval of [168,24,4]) {
+        let state = structuredClone(initial);
+        for (let h=interval; h<=168; h+=interval) {
+          state = advanceKqStaff({ ...opening, state, serverNow: iso(START+h*hour) }).state;
+        }
+        const replay = advanceKqStaff({ ...opening, state, serverNow: iso(START+168*hour) }).state;
+        expect(replay.payroll).toEqual(state.payroll);
+        expect(replay.payroll).toHaveLength(4);
+        expect(replay.payroll.reduce((total,row)=>total+row.totalCents,0)).toBe(4*monthly);
+      }
+    }
+  });
+  it("includes terminal amounts and previous debts without modifying the save",()=>{
+    const initial = applyKqStaffCommand(raw,hireCommand("anna",35,"cdd",3),"employee-1").state;
+    const end = advanceKqStaff({...raw,state:initial,serverNow:iso(START+168*hour)}).state;
+    const forecast = previewKqHirePayroll(projectKqStaffSnapshot(raw),anna,"cdd",35,3);
+    const total = end.payroll.reduce((sum,row)=>sum+row.totalCents,0);
+    expect(total).toBeGreaterThan(3*252048);
+    expect(forecast.returns[1].hireCents).toBe(total);
+    const debt = projectKqStaffSnapshot({...raw,state:end,serverNow:iso(START+168*hour)});
+    expect(previewKqHirePayroll(debt,anna,"cdi",7,0).first.dueCents).toBe(total+50409);
+    expect(debt.state.payroll).toHaveLength(4);
+  });
+  it("converts the interval from the actual queued start through a cutover",()=>{
+    const before = snapshot();
+    expect(previewKqProductionSlot(before,[],"anna",3).durationMs).toBe(1_800_000);
+    expect(previewKqProductionSlot(raw,[],"anna",3).durationMs).toBe(600_000);
+    before.context.gameClockCutoverAt=iso(START+900_000);
+    expect(previewKqProductionSlot(before,[],"anna",3).durationMs).toBe(1_200_000);
+    const queue=[{ employeeId:"anna",status:"running",completesAt:iso(START+hour) }] as KqStaffState["tasks"];
+    expect(previewKqProductionSlot(before,queue,"anna",3).completesAt).toBe(iso(START+hour+600_000));
   });
 });

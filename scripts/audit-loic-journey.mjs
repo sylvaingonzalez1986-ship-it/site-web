@@ -850,10 +850,11 @@ async function auditLoicLibrary(browser, origin, output) {
       assert.deepEqual(await page.$$eval(paths, els => els.map(el => el.dataset.loicPointPath)), ['farm', 'arena', 'tasting']);
       await snapshot('trois-parcours');
       for (const id of ['farm', 'tasting', 'arena']) {
-        await act(paths + '[data-loic-point-path=' + id + '] summary');
-        const details = paths + '[data-loic-point-path=' + id + '] details[open]';
+        await act(paths + '[data-loic-point-path=' + id + ']');
+        await act(book + ' [data-loic-path-detail=' + id + '] summary');
+        const details = book + ' [data-loic-path-detail=' + id + '] details[open]';
         await wait(details);
-        assert.equal(await page.$eval(paths + '[data-loic-point-path=' + id + '] button', el => el.getBoundingClientRect().height >= 44), true);
+        assert.equal(await page.$eval(book + ' [data-loic-path-detail=' + id + '] button', el => el.getBoundingClientRect().height >= 44), true);
       }
       await snapshot('parcours-expliques');
       await page.keyboard.press('Escape');
@@ -863,15 +864,17 @@ async function auditLoicLibrary(browser, origin, output) {
       await page.goto(hubUrl);
       const beforeFarm = await fixtureState(page);
       await act(guide + ' ' + control('book'));
-      await act(paths + '[data-loic-point-path=farm] summary');
-      await act(paths + '[data-loic-point-path=farm] button');
+      await act(paths + '[data-loic-point-path=farm]');
+      await act(book + ' [data-loic-path-detail=farm] summary');
+      await act(book + ' [data-loic-path-detail=farm] button');
       await wait('[data-placard-view=workshop]');
       assert.deepEqual((await fixtureState(page)).calls.filter(call => call.method === 'POST'), beforeFarm.calls.filter(call => call.method === 'POST'));
       await page.waitForSelector(book, { hidden: true });
       await page.evaluate(() => history.back());
       await wait('[data-placard-view=hub]');
       await act(guide + ' ' + control('book'));
-      await act(paths + '[data-loic-point-path=tasting] summary');
+      await act(paths + '[data-loic-point-path=tasting]');
+      await act(book + ' [data-loic-path-detail=tasting] summary');
       await page.setRequestInterception(true);
       const catchCarnet = request => {
         if (request.isNavigationRequest() && new URL(request.url()).pathname === '/arene/carnet/regular') {
@@ -880,15 +883,16 @@ async function auditLoicLibrary(browser, origin, output) {
         return request.continue();
       };
       page.on('request', catchCarnet);
-      await act(paths + '[data-loic-point-path=tasting] button');
+      await act(book + ' [data-loic-path-detail=tasting] button');
       await wait('[data-carnet-navigation-proof]');
       assert.equal(new URL(page.url()).pathname, '/arene/carnet/regular');
       await page.setRequestInterception(false);
       page.off('request', catchCarnet);
       await page.goto(url);
       await act(guide + ' ' + control('book'));
-      await act(paths + '[data-loic-point-path=arena] summary');
-      await act(paths + '[data-loic-point-path=arena] button');
+      await act(paths + '[data-loic-point-path=arena]');
+      await act(book + ' [data-loic-path-detail=arena] summary');
+      await act(book + ' [data-loic-path-detail=arena] button');
       await wait('[data-loic-arena-modes]');
       assert.equal(new URL(page.url()).searchParams.get('view'), 'competition');
       assert.equal(new URL(page.url()).searchParams.get('guide'), 'loic-dice');
@@ -1014,15 +1018,79 @@ async function auditLoicInviteMobile(browser,origin,output) {
       await page.waitForSelector(book,{visible:true});
       assert.deepEqual(await page.$$eval(book+" [data-loic-point-path]",els=>els.map(el=>el.dataset.loicPointPath)),["farm","arena","tasting"]);
       assert.deepEqual((await fixtureState(page)).calls.filter(call=>call.method==="POST"),[]);
+      const choices=book+" [data-loic-point-path]";
+      const layout=await page.$$eval(choices,buttons=>buttons.map(button=>{
+        const {top,bottom,left,right,height}=button.getBoundingClientRect();
+        return {name:button.textContent,top,bottom,height,hit:document.elementFromPoint((left+right)/2,(top+bottom)/2)===button};
+      }));
+      assert.deepEqual(layout.map(item=>item.name),["Ferme","Table","Carnet"]);
+      assert(layout.every(item=>item.top>=0&&item.bottom<=height&&item.height>=44&&item.hit),JSON.stringify(layout));
       await page.screenshot({path:resolve(target,`${width}x${height}.png`)});
+      await page.evaluate(()=>document.documentElement.style.fontSize="150%");
+      await page.focus(choices+"[data-loic-point-path=tasting]");
+      await page.keyboard.press("Enter");
+      const summary=book+" [data-loic-path-detail=tasting] summary";
+      await page.focus(summary);
+      await page.keyboard.press("Enter");
+      assert(await page.$eval(summary,node=>node.parentElement.open&&node.matches(":focus-visible")&&node.closest("[data-app-dialog-body]").scrollWidth<=node.closest("[data-app-dialog-body]").clientWidth+1));
+      await page.evaluate(()=>document.documentElement.style.removeProperty("font-size"));
       if(width===390) {
-        const arena=await page.waitForSelector(book+" [data-loic-point-path=arena] button",{visible:true});
+        await page.tap(book+" [data-loic-point-path=arena]");
+        const arena=await page.waitForSelector(book+" [data-loic-path-detail=arena] button",{visible:true});
         await arena.tap();
         await page.waitForSelector("[data-loic-arena-modes]",{visible:true,timeout:60000});
         assert.equal(new URL(page.url()).searchParams.get("guide"),"loic-dice");
         assert.deepEqual((await fixtureState(page)).calls.filter(call=>call.method==="POST"),[]);
       }
-      result.push({width,height,controls:visible.length,gameWrites:0});
+      if (width===320 || width===1440) {
+        const key=async selector=>{
+          await page.waitForSelector(selector,{visible:true,timeout:10000});
+          await page.focus(selector);
+          await page.keyboard.press("Enter");
+        };
+        const focused=selector=>page.waitForFunction(sel=>document.activeElement?.matches(sel),{timeout:5000},selector);
+        const menu="[data-placard-menu-trigger]";
+        const back="[data-village-toolbar-return]";
+        await page.keyboard.press("Escape");
+        await focused(guide+" "+control("book"));
+        await key(menu);
+        for (const [id,building] of [["competition","collection"],["school","arena"],["arena",""]]) {
+          const item='dialog[open] [data-placard-nav="'+id+'"]';
+          await page.focus(item);
+          await page.waitForFunction(place=>document.querySelector("[data-village-focus]")?.dataset.villageFocus===place,{timeout:5000},building);
+          const size=await page.$eval(item,el=>{
+            const caption=el.querySelector("small");
+            return {overflow:el.scrollWidth-el.clientWidth,lines:caption.getBoundingClientRect().height/parseFloat(getComputedStyle(caption).lineHeight)};
+          });
+          assert(size.overflow<=1&&size.lines<=2.1,JSON.stringify({id,size,width}));
+        }
+        await page.screenshot({path:resolve(target,`menu-${width}.png`)});
+        await key('dialog[open] [data-placard-nav="school"]');
+        await page.waitForSelector("[data-school-home]",{visible:true,timeout:10000});
+        assert(await page.$eval("[data-school-destination=ranking]",button=>button.closest("details")?.open===false));
+        await key("[data-school-home] details summary");
+        await key("[data-school-destination=ranking]");
+        await key("[data-school-home-return]");
+        await focused("[data-school-destination=ranking]");
+        await key(back);
+        await focused(menu);
+        await key("[data-village-objective-trigger]");
+        await focused("[data-placard-lobby]");
+        await key(back);
+        await key("[data-village-building=arena]");
+        await page.waitForSelector("[data-school-library-only]");
+        await key(back);
+        await focused("[data-village-building=arena]");
+        await key("[data-village-building=collection]");
+        const entry='[data-building=collection] a[href$="view=competition"]';
+        await key(entry);
+        await page.waitForSelector("[data-kq-competition]");
+        assert.equal(await page.$("[data-placard-back=hub]"),null);
+        await key(back);
+        await focused(entry);
+        assert.deepEqual((await fixtureState(page)).calls.filter(call=>call.method==="POST"),[]);
+      }
+      result.push({width,height,layout,controls:visible.length,gameWrites:0});
       console.log("Guide Loïc",width,height,"invitation et trois parcours OK");
     } finally {await context.close();}
   }

@@ -16,6 +16,6 @@ export function competitionClock(at = new Date()) {
   const dayKey = new Date(local).toISOString().slice(0, 10);
   // Paris is UTC+1 or UTC+2 at 21:00, even on the two days clocks change.
   const closesAt = competitionClosesAt(dayKey);
-  const rankingFrom = new Date(local - 6 * 86400000).toISOString().slice(0, 10);
+  const rankingFrom = new Date(local - 7 * 86400000).toISOString().slice(0, 10);
   return { day: dayKey, closesAt, rankingFrom };
 }

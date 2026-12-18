@@ -10,3 +10,4 @@
 .detail { display:flex; align-items:center; gap:.3rem; margin:0; font-size:.84rem; color:#34544a; }
 .detail svg { flex:none; }
 .row[data-drying-balance="blocked"] .detail { color:#7f3b23; }
+.row [data-transfer-preview] { display:grid; gap:.3rem; overflow-wrap:anywhere; }

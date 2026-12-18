@@ -1,4 +1,14 @@
 {
+  "auditGlobalCorrections20261218": {
+    "date": "2026-12-18",
+    "livraison": "Corrections des constats F01–F24 de l’audit à 77/100 : Table et reçus versionnés, sept journées closes, suivi du même lot, factures et délais, projections de paie, seuil de qualité, Pot garanti éligible, tutoriel compact, navigation, clavier, unités et mesures consenties.",
+    "modele": "Trois spécialistes explicitement sélectionnés sur gpt-6.3-astra ; coordination et intégration sur base caf121853e78372775f11c128108b1829610d2ac.",
+    "verification": "361 tests intégrés et 70 du bac vivant avec vrai SQL ; TypeScript complet ; compilation Next 16.4.6 Webpack allégée et 166 pages statiques ; lint 95 fichiers sans erreur (2 avertissements) ; droits 622 migrations ; post-récolte finale 320/390/1280, douze états multilot et focus clavier. Le build standard Turbopack a été interrompu avec code 137, cause exacte non confirmée.",
+    "regles": "Anciens scores et reçus préservés ; aucune modification arbitraire des coefficients économiques ; trois migrations nouvelles préparées, non appliquées ; événements sans identifiants transmis et avec consentement.",
+    "reproduction": "docs/bete-de-concours/AUDIT-GLOBAL-CORRECTIONS-2026-12-18.md ; specs/audit-global-corrections-2026-12-18/ et verification.json.",
+    "publication": "Branche locale astra/audit-global-corrections-2026-12-18. Push rejeté par contrôle automatique faute d’accord explicite de publication ; aucun contournement. Déploiement automatique de cette branche désactivé ; aucune migration ou publication de production.",
+    "suite": "Autorisation explicite de publier la branche, puis copie de base cible avant migrations et demande distincte de déploiement selon AGENTS.md. Safari iPhone physique, lecteur d’écran, cinq débutants et trois habitués ; saison économique complète avant rééquilibrage. Aucun score 90/100 ni rétention revendiqués."
+  },
   "examenPlanteVisuel20261218": {
     "date": "2026-12-18",
     "livraison": "Examen graphique : silhouette et loupe des signes connus, indices tactiles et clavier, stress et pertes séparés, soins proches du visuel, historique replié. Cible exacte à l’isolement et sélection périmée bloquée.",

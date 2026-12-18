@@ -41,7 +41,7 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
   const [cityFilter, setCityFilter] = useState("");
   const cities = [...new Set(contacts.map(shop => shop.city))].sort((a, b) => a.localeCompare(b, "fr"));
   const shown = contacts.filter(shop => !cityFilter || shop.city === cityFilter);
-  return <main className={styles.page} data-commerce-prospecting>
+  return <section className={styles.page} data-commerce-prospecting>
     <header><h2 ref={headingRef} tabIndex={-1} data-prospecting-heading>Prospection</h2>
       <p>Pars rencontrer des boutiques et retrouve ici tes contacts pour leur proposer un lot.</p>
     </header>
@@ -84,5 +84,5 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
       {tours.length ? <details className={styles.register}><summary>Journal des sorties</summary><KqStaffTaskList snapshot={snapshot} tasks={tours} title="Rendez-vous et résultats" /></details> : null}
     </> : null}
     <KqStaffOperationsConfirmation controller={controller} />
-  </main>;
+  </section>;
 }

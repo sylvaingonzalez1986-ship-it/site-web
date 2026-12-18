@@ -235,9 +235,9 @@ export async function auditQuarterMenu({page, visit, setScenario, assertNoOverfl
       await page.waitForSelector('dialog[data-sylvain-library][open]',{hidden:true});
       await open(trigger); await open(`${menu} [data-placard-nav="school"]`);
       await page.waitForSelector('[data-school-home]',{visible:true}); await awaitMenuClose();
-      assert.equal(await page.$$eval('[data-school-home] [data-school-destination]',n=>n.length),3);
+      assert.equal(await page.$$eval('[data-school-home] [data-school-destination]',n=>n.length),2);
       await assertNoOverflow('Accueil QuizzShow'); await page.screenshot({path:resolve(output,`quizzshow-portrait-${width}.png`)});
-      await open('[data-village-activity-panel] button[data-placard-back="hub"]');
+      await open('button[data-village-toolbar-return]');
       await page.waitForSelector('[data-village-activity-panel]',{hidden:true});
       assert.equal(await page.evaluate(sel=>window.__auditCanvas===document.querySelector(sel),readyCanvas),true,'The same rendered village survives destinations');
       assert.deepEqual((await hudGeometry()).map(x=>x.text),geometry.map(x=>x.text));

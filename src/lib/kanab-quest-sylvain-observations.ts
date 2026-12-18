@@ -180,37 +180,41 @@ export function readSylvainObservations(root: ParentNode, currentCycle?: KqLoicC
   const focalLot = identity(explicitlyFocused);
   const activeCrops = cycleCandidates("[data-loic-active-run]");
   const activeCount = find("[data-loic-active-count]")?.getAttribute("data-loic-active-count");
-  const direct = find("[data-drying-transfer-confirmed], [data-guide-sale-confirmed=true], [data-guide-harvest-confirmed=true]");
-  const cycleEvidence = identity(direct) ?? identity(matching) ?? focalLot ??
+  const direct = cycleCandidates("[data-drying-transfer-confirmed], [data-guide-sale-confirmed=true], [data-guide-harvest-confirmed=true]")
+    .find(node => !currentCycle || !!identity(node) && sameKqLoicObject(currentCycle, identity(node)!));
+  const cycleEvidence = (currentCycle ? identity(direct) ?? identity(matching) : focalLot ?? identity(direct)) ?? focalLot ??
     (candidates.length === 1 ? identity(candidates[0]) : activeCrops.length === 1 ? identity(activeCrops[0]) : undefined);
   const sameLot = (node: Element | undefined) => {
     const evidence = identity(node);
     return !!evidence && (!currentCycle ? !!cycleEvidence && sameKqLoicObject(cycleEvidence, evidence) : sameKqLoicObject(currentCycle, evidence));
   };
-  if (sameLot(find("[data-guide-harvest-confirmed=true]"))) achieved.push("harvest");
-  if (sameLot(find("[data-guide-sale-confirmed=true]"))) achieved.push("sale");
-  if (sameLot(find("[data-drying-transfer-confirmed]"))) achieved.push("transfer");
+  const findOwn = (selector: string) => cycleCandidates(selector).find(sameLot);
+  if (findOwn("[data-guide-harvest-confirmed=true]")) achieved.push("harvest");
+  if (findOwn("[data-guide-sale-confirmed=true]")) achieved.push("sale");
+  if (findOwn("[data-drying-transfer-confirmed]")) achieved.push("transfer");
   if (currentCycle?.sold && currentCycle.zoneId &&
     find("[data-warehouse-unified-zone][open]")?.getAttribute("data-warehouse-unified-zone") === currentCycle.zoneId) achieved.push("returnBed");
-  const commerce = find("[data-commerce-lot]:not([data-warehouse-extracts])");
+  const commerce = findOwn("[data-commerce-lot]:not([data-warehouse-extracts])");
   if (sameLot(commerce) && commerce?.querySelector("[data-commerce-preparation] [data-preparation-details][open], [data-sale-conditions][open]")) achieved.push("commerce");
-  const currentTrim = find("[data-guide-trim-flower-id][data-guide-trim-state=complete]");
-  if (currentCycle?.flowerId && currentTrim?.getAttribute("data-guide-trim-flower-id") === currentCycle.flowerId) achieved.push("trim");
+  if (currentCycle?.flowerId && cycleCandidates("[data-guide-trim-flower-id][data-guide-trim-state=complete]")
+    .some(node => node.getAttribute("data-guide-trim-flower-id") === currentCycle.flowerId)) achieved.push("trim");
 
-  const dryingRow = matching?.matches("[data-drying-balance]") ? matching : find("[data-drying-selected][data-drying-balance]")
-    ?? (root.querySelectorAll("[data-drying-transfer-row]").length === 1 ? find("[data-drying-transfer-row]") : undefined);
+  const dryingRow = findOwn("[data-drying-transfer-row]") ?? findOwn("[data-drying-selected][data-drying-balance]");
   const drying = dryingRow?.getAttribute("data-drying-balance");
-  const transferError = find("[data-drying-register] [role=alert]")?.textContent?.trim();
-  if (find("[data-drying-transfer-check]")) hints.drying = "Le transfert n’est pas encore confirmé. Vérifie le suivi avant de recommencer.";
-  else if (find("[data-drying-transfer-confirmed]")) hints.drying = "Le transfert est confirmé. Ouvre « Voir ce lot au Stockage » pour le retrouver.";
+  const activeDryerLot = findOwn("[data-active-drying-lot]");
+  const activeDrying = activeDryerLot?.getAttribute("data-active-drying-lot");
+  const transferError = findOwn("[data-drying-register] [role=alert]")?.textContent?.trim();
+  if (findOwn("[data-drying-transfer-check]")) hints.drying = "Le transfert n’est pas encore confirmé. Vérifie le suivi avant de recommencer.";
+  else if (findOwn("[data-drying-transfer-confirmed]")) hints.drying = "Le transfert est confirmé. Ouvre « Voir ce lot au Stockage » pour le retrouver.";
   else if (transferError) hints.drying = transferError;
   else if (drying === "blocked") hints.drying = "Il manque de la place : le lot reste entier au Séchoir. Vérifie la capacité avant de réessayer.";
   else if (drying === "check") hints.drying = "Une quantité ou la place au Stockage reste à vérifier. Attends avant de transférer.";
-  else if (drying === "drying" || find("[data-active-drying-lot=drying], [data-active-drying-lot=preparing]")) hints.drying = "Le lot n’est pas encore sec. Consulte son échéance et reviens au moment indiqué.";
+  else if (drying === "drying" || activeDrying === "drying" || activeDrying === "preparing") hints.drying = "Le lot n’est pas encore sec. Consulte son échéance et reviens au moment indiqué.";
   else if (drying === "ready") hints.drying = "Le lot est prêt. Compare son poids avec la place libre avant de décider de le transférer.";
+  else if (find("[data-drying-register]") && candidates.some(node => node.matches("[data-active-drying-lot], [data-drying-transfer-row]")))
+    hints.drying = "Retrouve le lot suivi dans le Séchoir et ouvre ses détails. Les autres lots peuvent avoir des échéances différentes.";
   if (hints.drying) hints.transfer = hints.drying;
-  const ownDryerLot = matching?.matches("[data-active-drying-lot], [data-drying-transfer-row]") ? matching
-    : dryingRow ?? (candidates.length === 1 && candidates[0].matches("[data-active-drying-lot]") ? candidates[0] : undefined);
+  const ownDryerLot = dryingRow ?? activeDryerLot;
   if (sameLot(ownDryerLot) && ownDryerLot?.querySelector("details[open] [data-sylvain-target=drying-lot-details]")) achieved.push("drying");
   const dryerStatus = find("[data-loic-dryer-status]")?.getAttribute("data-loic-dryer-status");
   if (dryerStatus === "empty") hints.room = "Aucun lot au Séchoir. Vérifie la capacité installée ou retourne au suivi de ta culture.";
@@ -218,8 +222,7 @@ export function readSylvainObservations(root: ParentNode, currentCycle?: KqLoicC
   if (find("dialog[data-bed-ecosystem][open]") && !find("[data-loic-inhabitant], [data-sylvain-target~=living-inhabitant], [data-sylvain-target~=living-picker]"))
     hints.livingBed = "Aucune fiche d’habitant disponible dans ce relevé. Tu peux examiner les indices du sol sans rien acheter.";
   if (find("[data-loic-rank-details][open][data-loic-contributions=unavailable]")) hints.generalPoints = "Le rang est consultable ; le détail des contributions n’est pas disponible.";
-  const storageLot = matching?.matches("[data-conservation-lot]") ? matching : find("[data-conservation-lot][data-selected=true]")
-    ?? (root.querySelectorAll("[data-conservation-lot]").length === 1 ? find("[data-conservation-lot]") : undefined);
+  const storageLot = findOwn("[data-conservation-lot]") ?? findOwn("[data-conservation-lot][data-selected=true]");
   const spaceForDryer = find("[data-storage-for-dryer]");
   const chosenLotDetail = storageLot?.querySelector("[data-lot-details][open]");
   if (!spaceForDryer && sameLot(storageLot) && chosenLotDetail && isObservable(chosenLotDetail)) achieved.push("storage");
@@ -231,7 +234,7 @@ export function readSylvainObservations(root: ParentNode, currentCycle?: KqLoicC
   else if (!storageLot && find("[data-conservation-lot]")) hints.storage = "Choisis le lot qui t’intéresse, puis ouvre ses détails.";
 
   if (spaceForDryer || (!find("[data-conservation-lot]") && find("[data-storage-console]"))) hints.storage = "Vérifie la capacité libre ici. Un lot qui n’a pas été transféré est toujours au Séchoir.";
-  if (find("[data-commerce-lot]:not([data-warehouse-extracts]) [data-commerce-preparation]")) {
+  if (commerce?.querySelector("[data-commerce-preparation]")) {
     hints.commerce = "Ce lot est déjà choisi. Vérifie le poids, les frais et le temps de préparation avant de décider.";
   }
   if (find("[data-sylvain-installed-cameras='0']")) hints.camera = "Aucune caméra n’est posée. Tu peux consulter son prix et sa portée dans Sécurité.";

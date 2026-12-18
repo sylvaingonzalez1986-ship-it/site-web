@@ -67,6 +67,45 @@ try {
   assert.equal((await pool("test")).poolGrams, 168.5);
   assert.equal((await pool("legacy")).poolGrams, 30);
   await assert.rejects(db.exec("UPDATE arena_customer_reward_seasons SET status='frozen',ends_at=now() WHERE season_code='test'"), /prize_season_not_finished/);
-  console.log(JSON.stringify({ allocation: { base:100, carryIn:61, soldContestGrams:1000, returnedBeforeFinalization:250,
+  // Replay all four settlement guards, including the original spending cap.
+  const rank = await migration("20261018000400_arena_reward_score_v3");
+  await db.exec("ALTER TABLE arena_customer_reward_seasons ADD COLUMN standings_snapshot jsonb");
+  await db.exec(between(initial,"CREATE OR REPLACE FUNCTION public.rpc_arena_settle_customer_rewards", "ALTER TABLE public.arena_customer_reward_seasons ENABLE"));
+  await db.exec(between(rank,"ALTER TABLE public.arena_customer_reward_seasons","CREATE FUNCTION public.kq_arena_reward_current_standings"));
+  await db.exec(between(rank,"CREATE FUNCTION public.kq_arena_reward_plan_v3","ALTER FUNCTION public.rpc_arena_freeze_customer_reward_snapshot"));
+  await db.exec(between(rank,"ALTER FUNCTION public.rpc_arena_settle_customer_rewards","COMMIT;"));
+  await db.exec(between(prizes,"ALTER FUNCTION public.rpc_arena_settle_customer_rewards","CREATE FUNCTION public.rpc_arena_order_customer_prize"));
+  await db.exec(await migration("20261218190000_arena_reward_floor"));
+  assert.equal((await pool("legacy")).poolGrams,130);
+  assert.equal((await pool("test")).poolGrams,168.5);
+  assert.equal(await value("SELECT guaranteed_base FROM arena_customer_reward_seasons WHERE season_code='prior'"), false);
+  await db.exec(`
+    INSERT INTO arena_customer_reward_adjustments(season_code,grams,reason,actor_email) VALUES
+      ('test',-75,'fixture','test@example.org'),('legacy',-33.9,'fixture','test@example.org');
+  `);
+  const protectedPool = await pool("test");
+  assert.equal(protectedPool.poolGrams,100);
+  assert.equal(protectedPool.floorSupplementGrams,6.5);
+  assert.equal(protectedPool.guaranteedBaseGrams+protectedPool.carryInGrams+protectedPool.seasonSalesGrams
+    +protectedPool.adjustmentGrams+protectedPool.floorSupplementGrams,protectedPool.poolGrams);
+  assert.equal((await pool("legacy")).poolGrams,100);
+  await db.exec("CREATE FUNCTION public.kq_arena_reward_current_standings(text) RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'expected frozen standings'; END $$");
+  const standing = {playerId:"00000000-0000-4000-8000-000000000001",wins:3,losses:0,leaderboardRank:1,
+    rankingFormulaVersion:"arena-v3-tasting-first",score:120,rating:1000};
+  await db.exec(`
+    INSERT INTO auth.users VALUES ('${standing.playerId}');
+    UPDATE arena_customer_reward_seasons SET ends_at=now()-interval '1 second' WHERE season_code IN ('test','legacy');
+    UPDATE arena_customer_reward_seasons SET status='frozen',
+      standings_snapshot='[${JSON.stringify(standing)}]' WHERE season_code IN ('test','legacy');
+  `);
+  const plan = await value("SELECT kq_arena_reward_plan_v3($1,100,3)", [JSON.stringify([standing])]);
+  const settle = (code, execute) => value("SELECT rpc_arena_settle_customer_rewards($1,$2,$3,$4,$5,$6)",
+    [code,JSON.stringify(plan.topRewards),"[]",plan.candidateHash,plan.surpriseGrams,execute]);
+  assert.equal((await settle("legacy",false)).rankingGrams,27);
+  assert.equal((await settle("test",false)).rankingGrams,27);
+  assert.equal((await settle("test",true)).reportGrams,73);
+  assert.equal((await settle("test",true)).alreadySettled,true);
+  assert.equal(await value("SELECT count(*)::int FROM arena_customer_reward_grants"),1);
+  console.log(JSON.stringify({ guaranteedPool:100, awarded:27, carryOut:73, allocation: { base:100, carryIn:61, soldContestGrams:1000, returnedBeforeFinalization:250,
     finalBonus:finalWeek.contributionGrams, lateReturnGrams:50, poolGrams:168.5, unknownSaleLines:1 }, legacyPoolGrams:30 }));
 } finally { await db.close(); }

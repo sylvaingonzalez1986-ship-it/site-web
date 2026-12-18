@@ -6,7 +6,7 @@ vi.mock("./kanab-quest-warehouse-backend", () => ({ getKqWarehouseRunSnapshot: m
 vi.mock("./kanab-quest-equipment-backend", () => ({ getKqEquipmentShopSnapshot: mocks.shop }));
 vi.mock("./kanab-quest-backend", () => ({ getKqPlayerActiveRun: mocks.run }));
 
-import { getKqEnergySnapshot } from "./kanab-quest-energy-backend";
+import { getKqEnergySnapshot, getKqEnergySummary } from "./kanab-quest-energy-backend";
 import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot, KQ_WAREHOUSE_SIMULATION } from "../kanab-quest-warehouse";
 import { quoteKqEnergy, quoteKqTentEnergy, quoteKqDogCare, type KqEnergySummary } from "../kanab-quest-energy";
 import { startKqGame } from "../kanab-quest-game";
@@ -18,6 +18,15 @@ const profiles = tents.map(tent => ({ tentNumber: tent.tentNumber, codes: tent.c
 function emptySummary(): KqEnergySummary { return { outstandingCents: 0, invoiceCount: 0, bestGramsPerKwh: null, invoices: [] }; }
 
 describe("energy backend across the physical warehouse transition", () => {
+  it("can read invoices even when the warehouse has no active zone for a new quote", async () => {
+    const starter = createKqWarehouseStarter();
+    mocks.warehouse.mockImplementationOnce(async () => getKqWarehouseRunSnapshot({
+      ...starter, zones: starter.zones.map(zone => ({...zone, active:false})),
+    }));
+    await expect(getKqEnergySnapshot(userId)).rejects.toThrow(/Active au moins une zone/);
+    await expect(getKqEnergySummary(userId)).resolves.toEqual(emptySummary());
+    expect(mocks.warehouse).toHaveBeenCalledTimes(1);
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.rpc.mockResolvedValue({ data: emptySummary(), error: null });

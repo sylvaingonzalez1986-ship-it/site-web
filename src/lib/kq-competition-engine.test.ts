@@ -51,3 +51,32 @@ it("stabilise sans carte à un coût réel et ferme le créneau de préparation"
   expect(stepCompetition(adjusted, action)).toBe(adjusted);
   expect(stepCompetition({...initial,xp:1}, action).pressure).toBe(2);
 });
+
+it("fige le barème au départ, indépendamment du libellé et de la reprise", () => {
+  const initial = startCompetition(11, "HH2026-001", ["BOTTE-034"], "");
+  function finish(state: KqGameState) {
+    for (let stage = 0; stage < 6; stage++) {
+      const loaded = JSON.parse(JSON.stringify(state)) as KqGameState;
+      state = play(play(play(loaded, "roll", () => stage < 4 ? 4 : 2), "resolve"), "next");
+    }
+    return state;
+  }
+  const old = finish({ ...initial, competitionScoringVersion: undefined });
+  expect(old.traits).toContain("Arômes dissipés");
+  expect(competitionResult(old)).toMatchObject({ stats: { aroma: 86 }, score: 7.8 });
+  const corrected = finish(initial);
+  expect(competitionResult(corrected)).toMatchObject({ stats: { aroma: 82 }, score: 7.7 });
+  expect(competitionResult({ ...corrected, traits: ["Aromas lost"] })).toEqual(competitionResult(corrected));
+  const history = corrected.history.map((entry, i) => i === 5 ? { ...entry, outcome: "success" as const, trait: "Conservés" } : entry);
+  const witness = { ...corrected, history, traits: ["Conservés"] };
+  const preserved = { ...witness, situationCodes: [...witness.situationCodes.slice(0, 5), "SIT-006"] };
+  expect(competitionResult(preserved)!.stats.aroma - competitionResult(witness)!.stats.aroma).toBe(4);
+});
+
+it.each([
+  ["2026-01-07T19:59:59Z", "2025-12-31"], ["2026-01-07T20:00:00Z", "2026-01-01"],
+  ["2026-03-29T18:59:59Z", "2026-03-22"], ["2026-03-29T19:00:00Z", "2026-03-23"],
+  ["2026-10-25T19:59:59Z", "2026-10-18"], ["2026-10-25T20:00:00Z", "2026-10-19"],
+])("prend sept dates civiles closes à %s", (at, rankingFrom) => {
+  expect(competitionClock(new Date(at)).rankingFrom).toBe(rankingFrom);
+});

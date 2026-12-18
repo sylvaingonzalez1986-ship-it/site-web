@@ -79,6 +79,8 @@
 }
 
 .copy .status {
+  margin-top: 0;
+  font-weight: 750;
   display: flex;
   align-items: baseline;
   gap: 4px;
@@ -378,13 +380,20 @@
   .guide:not([data-invitation]) .speaker { font-size: .75rem; }
 }
 
-.pathways {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.pathChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .35rem;
 }
-.pathways li + li {
-  border-top: 1px solid currentColor;
+.library .pathChoices button {
+  padding-inline: .25rem;
+  font-size: .95rem;
+}
+.library .pathChoices button[aria-pressed=true] {
+  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+  color: #fff8e7;
+  text-decoration: underline;
+  text-underline-offset: .15em;
 }
 .pathways summary {
   display: grid;

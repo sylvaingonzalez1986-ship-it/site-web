@@ -8,6 +8,7 @@ import { getKqBuddieRotationRemaining } from "../kanab-quest-buddie-rotation";
 import { KQ_BUDDIES, KQ_STAGES, type KqGameState } from "../kanab-quest-game";
 import { KQ_COMPETITION_CARD_CATALOG, getKqCompetitionCardAction, validateKqCompetitionDeck } from "../kq-competition-cards";
 import { KQ_COMPETITION_VERSION, type CompetitionAttempt, type CompetitionBoard, type CompetitionAction, type CompetitionCard, type CompetitionMode, type CompetitionResult } from "../kq-competition-contract";
+import { competitionRounds } from "../kq-competition-rounds";
 import { competitionResult, competitionScenarioSeed, competitionSituation, competitionStabilize, startCompetition, stepCompetition } from "../kq-competition-engine";
 import { competitionClock, competitionClosesAt } from "../kq-competition-clock";
 
@@ -37,7 +38,7 @@ async function inventory(owner: string): Promise<Inventory> {
 }
 
 function displayCard(card: (typeof KQ_COMPETITION_CARD_CATALOG)[number], stock: Inventory): CompetitionCard {
-  return { code: card.code, name: card.name, rarity: card.rarityLabel, description: card.description, timing: card.window, xp: card.xpCost, imageUrl: stock[card.code]?.imageUrl };
+  return { code: card.code, name: card.name, rarity: card.rarityLabel, description: card.description, timing: card.window, stages: card.stages, xp: card.xpCost, imageUrl: stock[card.code]?.imageUrl };
 }
 
 function publicAttempt(row: Row, stock: Inventory, clock: ReturnType<typeof competitionClock>): CompetitionAttempt {
@@ -68,11 +69,11 @@ export async function getCompetitionBoard(owner: string): Promise<CompetitionBoa
       .order("created_at", { ascending: false }).limit(32).then(r => (checked(r) ?? []) as Row[]),
     db.from(attemptsTable).select(attemptColumns).eq("owner_id", owner).eq("version", KQ_COMPETITION_VERSION).eq("mode", "practice")
       .order("created_at", { ascending: false }).limit(1).maybeSingle().then(r => checked(r) as Row | null),
-    db.rpc("rpc_kq_competition_complete_ranking", { p_owner: owner, p_from: clock.rankingFrom }).then(r => checked(r) as { calculating: boolean; ranking: Array<{rank:number;owner_id:string;wins:number;duels:number}> }),
+    db.rpc("rpc_kq_competition_complete_ranking", { p_owner: owner, p_from: clock.rankingFrom }).then(r => checked(r) as { calculating: boolean; entries?: CompetitionBoard["entries"]; ranking: Array<{rank:number;owner_id:string;wins:number;duels:number}> }),
   ]);
   if (typeof rank?.calculating !== "boolean" || !Array.isArray(rank.ranking)) throw new Error("competition_ranking_unavailable");
   const ranked = rated.find(row => row.day === clock.day) ?? rated[0];
-  const recent = rated.filter(row => row.day !== clock.day).slice(0, 2).map(row => row.buddie_code);
+  const recent = rated.slice(0, 2).map(row => row.buddie_code);
   const ownEntries = rated.filter(row => row.submitted_at).map(row => row.id);
   const duels = ownEntries.length ? checked(await db.from("kq_competition_duels").select("day,a,b,winner,rounds")
     .eq("version", KQ_COMPETITION_VERSION).or(`a.in.(${ownEntries.join(",")}),b.in.(${ownEntries.join(",")})`)
@@ -85,19 +86,18 @@ export async function getCompetitionBoard(owner: string): Promise<CompetitionBoa
     day: clock.day, closesAt: clock.closesAt, rankedOpen: isCompetitionRankedOpen(),
     buddies: owned.flatMap(entry => {
       const buddy = KQ_BUDDIES.find(b => b.code === entry.code);
+      const rotationRemaining = getKqBuddieRotationRemaining(entry.code, recent);
       return buddy ? [{ code: entry.code, name: entry.name, rarity: entry.rarity, imageUrl: entry.imageUrl,
-        advantage: buddy.advantageLevel, available: getKqBuddieRotationRemaining(entry.code, recent) === 0 }] : [];
+        advantage: buddy.advantageLevel, rotationRemaining, available: rotationRemaining === 0 }] : [];
     }),
     cards: KQ_COMPETITION_CARD_CATALOG.filter(c => c.status === "deck" && (stock[c.code]?.copies ?? 0) > 0).map(c => displayCard(c, stock)),
     ranked: ranked ? publicAttempt(ranked, stock, clock) : null,
     practice: practice ? publicAttempt(practice, stock, clock) : null,
-    rankingCalculating: rank.calculating,
+    rankingCalculating: rank.calculating, entries: rank.entries,
     ranking: rank.ranking.map(row => ({ rank: row.rank, player: playerLabel(row.owner_id), wins: row.wins, duels: row.duels, own: row.owner_id === owner })),
     duels: duels.map(d => {
       const wasA = ownSet.has(d.a);
-      const rounds = (d.rounds as Array<{ label: string; winner: string; tieBreak?: boolean }>).map((round, index) => ({
-        label: round.label ?? `Manche ${index + 1}`, won: round.winner === (wasA ? "player" : "opponent"), tieBreak: round.tieBreak === true,
-      }));
+      const rounds = competitionRounds(d.rounds, wasA);
       return { day: d.day, opponent: players.get(wasA ? d.b : d.a) ?? "Adversaire", won: ownSet.has(d.winner),
         roundsWon: rounds.filter(round => round.won).length, rounds };
     }),
@@ -154,7 +154,7 @@ export async function runCompetitionAction(owner: string, cmd: CompetitionAction
       throw new CompetitionConflict("Cette action n’est pas disponible à cette étape.");
     }
     status = checked(await db.rpc("rpc_kq_competition_move", { p_owner: owner, p_id: cmd.attemptId, p_key: key, p_signature: signature,
-      p_revision: cmd.revision, p_state: state, p_result: competitionResult(state), p_submit: cmd.action === "submit" }));
+      p_revision: cmd.revision, p_state: state, p_result: cmd.action === "submit" ? row.result : competitionResult(state), p_submit: cmd.action === "submit" }));
   }
   if (status !== "ok") {
     const errors: Record<string, string> = { conflict: "La partie a avancé dans un autre onglet.", expired: "La session de 21 h est clôturée.",

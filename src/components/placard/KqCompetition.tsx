@@ -8,7 +8,7 @@ import { KqCompetitionCardArt } from "./KqCompetitionCardArt";
 import { KqChapterHeading } from "./KqChapterHeading";
 import { KqTutorialHand } from "./KqTutorialHand";
 import { KqGameLoading } from "./KqGameLoading";
-import { KQ_COMPETITION_API, KQ_COMPETITION_DECK_LIMIT, type CompetitionAction, type CompetitionBoard, type CompetitionDuel, type CompetitionMode } from "@/lib/kq-competition-contract";
+import { KQ_COMPETITION_API, KQ_COMPETITION_DECK_LIMIT, type CompetitionAction, type CompetitionBoard, type CompetitionDuel, type CompetitionEntry, type CompetitionMode } from "@/lib/kq-competition-contract";
 import { KqGameDie } from "./KqGameDie";
 import "./kq-estran.css";
 import "./kq-competition-cards.css";
@@ -26,6 +26,16 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeSty
 const scoreFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 const describeNumber = (n: number) => scoreFormat.format(n);
 
+function EntryStatus({ entry }: { entry: CompetitionEntry }) {
+  const labels = {
+    registered: "Inscription reçue. Duels possibles après la clôture si un autre joueur s’inscrit.",
+    alone: "Sans adversaire. Tu étais seul à la clôture.",
+    calculating: "En calcul. Les duels compteront quand toute la journée sera résolue.",
+    complete: "Résultat disponible.",
+  };
+  return <p>{entry.day} · <strong>{entry.duels} duel{entry.duels === 1 ? " compté" : "s comptés"}</strong> · {labels[entry.status]}</p>;
+}
+
 function BotteIllustration({ code }: { code: string }) {
   const src = KQ_CARD_ILLUSTRATIONS[code];
   // Asset is a known project illustration; the card name and current rules are HTML.
@@ -40,7 +50,7 @@ function Dice({ dice, validated }: { dice: [number, number, number]; validated: 
 }
 
 export function KqCompetition({ onReturn, initialTab = "play", initialTutorial = false, tutorialOwnerId, onTutorialPracticeComplete }: {
-  onReturn: () => void;
+  onReturn?: () => void;
   initialTab?: "play" | "duels";
   initialTutorial?: boolean;
   tutorialOwnerId?: string;
@@ -145,6 +155,9 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
 
   const isExample = mode === "practice" && !!example;
   const attempt = board && isExample ? readLoicDiceExample(example, { day:board.day, closesAt:board.closesAt }) : board?.[mode];
+  const entry = board?.entries?.find(item => item.day === attempt?.day);
+  const preview = attempt?.situation?.preview;
+  const hand = board?.cards.filter(card => deck.includes(card.code)) ?? [];
   const blocked = busy || unknown;
   const choosing = !attempt || newAttempt;
   const chosenBuddy = board?.buddies.find(item => item.code === buddie);
@@ -235,7 +248,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
   }, [tutorial, tab, choosing, isExample, proof.practiceAttemptId, onTutorialPracticeComplete]);
 
   return <section ref={arena} className={styles.arena} data-loic-dice-current={lesson?.target} data-kq-skin="estran" data-kq-competition data-competition-ready={Boolean(board)} data-competition-in-play={!!attempt && !choosing} aria-label="Compétition de cartes et de dés">
-    <KqChapterHeading title="L’Arène" compact actions={<button type="button" onClick={onReturn}>Retour au quartier</button>}>
+    <KqChapterHeading title="L’Arène" level={onReturn ? 2 : 1} compact actions={onReturn && <button type="button" onClick={onReturn}>Retour au quartier</button>}>
       <p>Six étapes en solo. En classé, ton score affronte ceux des autres. Rien n’est ajouté aux stocks de ta ferme.</p>
     </KqChapterHeading>
     {board && !tutorial && <button ref={helpButton} type="button" className={styles.guideOpen} onClick={showGuide}>Aide de Loïc pour la Table</button>}
@@ -279,23 +292,36 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
               <p id="kq-friendly-note">Comparer deux parties hors classement. Pas encore disponible.</p></div>
             <div><button type="button" aria-describedby="kq-ranked-note"
               disabled={blocked || (!board.rankedOpen && !board.ranked)} onClick={() => chooseMode("ranked")}>{modes.ranked}</button>
-              <p id="kq-ranked-note">{board.rankedOpen ? "Ton résultat compte au classement après le duel." : "Les inscriptions classées sont fermées."}</p></div>
+              <p id="kq-ranked-note">{board.rankedOpen ? "Classement de la Table uniquement. Inscris ton score avant la clôture. Il faut au moins un adversaire." : "Les inscriptions classées sont fermées."}</p></div>
           </div>
+          <details><summary>Et pour le Général ou les missions de duel ?</summary>
+            <p>La Table de dés ne fait avancer ni le Général ni les missions de duel. Dans Jury &amp; duels, chaque Fleur avec un verdict compte une fois pour les missions, même en entraînement. Seuls les duels classés contre un humain contribuent aux points de duel du Général.</p>
+          </details>
         </section> : tab === "duels" ? <section className={styles.sheet} data-loic-arena-board>
         {selectedDuel ? <KqCompetitionDuelReveal duel={selectedDuel} onBack={()=>{
           setSelectedDuel(null);
           requestAnimationFrame(()=>duelOpener.current === null ? duelsHeading.current?.focus() : document.getElementById(`competition-duel-open-${duelOpener.current}`)?.focus());
         }} /> : <>
-                <h3 ref={duelsHeading} tabIndex={-1}>Classement des sept derniers cycles</h3>
-        <p>Les duels comparent les cinq axes en trois manches, pas la moyenne sur 10.</p>
-        {board.rankingCalculating && <p role="status">Calcul en cours. Seuls les cycles terminés comptent ici. <button type="button" onClick={() => void refresh()}>Actualiser le classement</button></p>}
-        {board.ranking.length ? <table className={styles.table}><thead><tr><th scope="col">Rang</th><th scope="col">Joueur</th><th scope="col">Victoires</th><th scope="col">Duels</th></tr></thead><tbody>
+        <h3 ref={duelsHeading} tabIndex={-1}>Classement des sept dernières journées closes</h3>
+        <p>Table de dés uniquement. Une journée se termine à 21 h, heure de Paris.</p>
+        <details><summary>Comment se décide le rang ?</summary>
+          <p>Le jury compare cinq axes. Deux manches gagnées sur trois donnent la victoire, quelle que soit la moyenne sur 10. Le classement cumule les victoires, puis départage au taux de victoire. Les jours de forte affluence offrent davantage de duels et de victoires possibles.</p>
+        </details>
+
+        {board.rankingCalculating && <p role="status">Classement provisoire. Calcul en cours, seules les journées entièrement résolues comptent.</p>}
+        {board.ranking.length ? <table className={styles.table}>{board.rankingCalculating && <caption>Rangs provisoires</caption>}<thead><tr><th scope="col">Rang</th><th scope="col">Joueur</th><th scope="col">Victoires</th><th scope="col">Duels</th></tr></thead><tbody>
           {board.ranking.map((row, i) => <tr key={i}><td>{row.rank}</td><th scope="row">{row.player}{row.own && " (toi)"}</th><td>{row.wins}</td><td>{row.duels}</td></tr>)}
         </tbody></table> : !board.rankingCalculating && <p>Le classement apparaîtra après les premiers duels.</p>}
         <h3>Mes confrontations</h3>
-        <p>Clôture du cycle : {dateFormat.format(new Date(board.closesAt))} (Paris).</p>
+        {!!board.entries?.length && <div aria-live="polite">
+          {board.entries.map(item => <EntryStatus key={item.day} entry={item} />)}
+        </div>}
+        {(board.rankingCalculating || board.entries?.some(item => item.status === "registered")) &&
+          <button type="button" onClick={() => void refresh()}>Actualiser le classement</button>}
+        <p>Prochaine clôture · {dateFormat.format(new Date(board.closesAt))} (Paris).</p>
+        {board.duels.length === 30 && <p>Les 30 derniers duels sont affichés.</p>}
         {board.duels.length ? <ul className={styles.results}>{board.duels.map((duel, i) => <li key={i}>
-          <p>{duel.day} · {duel.won ? "Victoire" : "Défaite"} contre {duel.opponent} · {duel.roundsWon}/{duel.rounds.length} manches</p>
+          <p>{duel.day} · {duel.won ? "Victoire" : "Défaite"} contre {duel.opponent}{duel.rounds.length > 0 && duel.rounds.every(round => round.won !== undefined) && ` · ${duel.roundsWon}/${duel.rounds.length} manches`}</p>
           <button id={`competition-duel-open-${i}`} type="button" aria-label={`Voir le duel contre ${duel.opponent} du ${duel.day}`} onClick={()=>{duelOpener.current=i;setSelectedDuel(duel);}}>Voir le duel</button>
         </li>)}</ul> : <p>Aucun duel résolu pour le moment.</p>}
 
@@ -303,8 +329,9 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
       </section> : <>
         {choosing ? <section ref={preparation} tabIndex={-1} aria-label="Préparer ma partie" className={styles.sheet}>
           <h3>Préparer ma partie</h3>
-          <p>{mode === "ranked" ? `Une tentative classée par cycle. Inscris ton score avant le ${dateFormat.format(new Date(board.closesAt))} (Paris).` : "L’entraînement ne compte pas au classement."}</p>
-          <fieldset disabled={blocked}><legend>1. Choisir un buddy</legend>
+          <p>{mode === "ranked" ? `Une tentative classée par cycle. Inscris ton score avant le ${dateFormat.format(new Date(board.closesAt))} (Paris).` : "En entraînement, tous tes Buddies sont disponibles et la rotation reste inchangée."}</p>
+          {mode === "ranked" && <p>Commencer engage la variété, même si tu abandonnes ou si tu n’inscris pas ton score. Pour la reprendre, joue deux autres variétés en classé.</p>}
+          <fieldset disabled={blocked}><legend>1. Choisir un Buddie</legend>
             {!board.buddies.length && <p>Aucun Buddie disponible dans ta collection.</p>}
             {visibleBuddy && <section className={styles.buddyCarousel} aria-roledescription="carrousel" aria-label="Buddies" tabIndex={0}
               onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();changeBuddy(event.key==="ArrowLeft"?-1:1);}}}>
@@ -325,16 +352,23 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
               </div>
               <button type="button" data-loic-dice-control={mode === "practice" || visibleBuddy.available ? "buddie" : undefined} aria-pressed={buddie===visibleBuddy.code} disabled={mode==="ranked" && !visibleBuddy.available}
                 onClick={()=>setBuddie(visibleBuddy.code)}>{buddie===visibleBuddy.code?"Buddie choisi":"Choisir ce Buddie"}</button>
-              {mode==="ranked" && !visibleBuddy.available && <p>Indisponible en classé.</p>}
+              {mode==="ranked" && !visibleBuddy.available && <p>Indisponible en classé. {visibleBuddy.rotationRemaining === 1 ? "Joue encore une autre variété en classé pour le retrouver." : "Joue deux autres variétés différentes en classé pour le retrouver."}</p>}
             </section>}
           </fieldset>
           <fieldset disabled={blocked}><legend>2. Préparer la main ({deck.length}/{KQ_COMPETITION_DECK_LIMIT})</legend>
             <p>Les cartes restent dans ta collection après la partie. Tu peux aussi jouer sans carte.</p>
+            <details><summary>Comment les cartes influencent-elles la note ?</summary>
+              <p>Une carte jouée ajoute 2 points au calcul de Maîtrise, dans la limite de 99, même si sa protection ne sert pas. Le poids simulé de la récolte n’entre pas dans la note de la Table.</p>
+            </details>
             <KqCompetitionBotteCarousel mode="deck" cards={board.cards} deck={deck}
               limit={KQ_COMPETITION_DECK_LIMIT} blocked={blocked} art={card=><BotteIllustration code={card.code}/>}
               onToggle={code=>setDeck(previous=>previous.includes(code)?previous.filter(item=>item!==code)
                 :previous.length<KQ_COMPETITION_DECK_LIMIT?[...previous,code]:previous)} />
           </fieldset>
+          <div aria-live="polite">
+            {chosenBuddy && <p><strong>{chosenBuddy.name}</strong> · {hand.length ? `${hand.length} carte${hand.length === 1 ? "" : "s"} en main` : "Sans carte"}</p>}
+            {hand.length > 0 && <ul aria-label="Ma sélection">{hand.map(card => <li key={card.code}>{card.name} · {card.xp} XP · {card.timing}</li>)}</ul>}
+          </div>
           {tutorial && mode === "practice" && !board.buddies.length && <div>
             <p>Exemple local avec un Buddie prêté. Rien n’est ajouté à ta partie ou au classement.</p>
             <button type="button" data-loic-dice-control="example" onClick={() => beginExample(true)} disabled={blocked}>Essayer ou reprendre avec un Buddie prêté</button>
@@ -354,7 +388,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
               <h3>Score : {describeNumber(attempt.result.score)}/10</h3>
               <dl className={styles.scores}>{Object.entries(attempt.result.stats).map(([name, value]) => value === undefined ? null : <div key={name}><dt>{stats[name] ?? name}</dt><dd>{describeNumber(value)}/100</dd></div>)}</dl>
             </> : <p>Aucun score admissible pour cette tentative.</p>}
-            {mode === "ranked" ? attempt.submitted ? <><p><strong>Participation engagée.</strong> Le duel sera visible après la clôture.</p><button type="button" className={styles.primary} data-loic-dice-control="ranking" onClick={showDuels}>Voir mes duels</button></>
+            {mode === "ranked" ? attempt.submitted ? <>{entry ? <EntryStatus entry={entry} /> : <p>Score inscrit pour la journée du {attempt.day}. Consulte le tableau pour voir les duels enregistrés.</p>}<button type="button" className={styles.primary} data-loic-dice-control="ranking" onClick={showDuels}>Voir mes duels</button></>
               : attempt.expired ? <p>Le cycle est clos. Ce score ne sera pas inscrit.</p>
               : attempt.result && <button className={styles.primary} type="button" disabled={blocked || !board.rankedOpen} onClick={() => act("submit")}>Inscrire ce score au duel</button>
               : <div className={styles.nav}><button type="button" className={styles.primary} disabled={blocked} onClick={() => { if (isExample) beginExample(); else { setNewAttempt(true); setBuddie(""); } }}>{isExample ? "Recommencer l’exemple" : "Nouvel entraînement"}</button>
@@ -378,6 +412,9 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
               {attempt.dice ? <Dice dice={attempt.dice} validated={attempt.phase === "resolved"} /> : <span className={styles.tableState}>{busy ? "Lancer en cours…" : "Dés prêts à lancer"}</span>}
             </KqCompetitionInterior>
             {attempt.dice && <ul className={styles.diceKey} aria-label="Lecture des dés"><li><b>1</b> Danger</li><li><b>2–3</b> Neutre</li><li><b>4–6</b> Réussite</li></ul>}
+            {attempt.phase === "rolled" && preview && <p role="status" aria-atomic="true">
+              {preview.total} sur {preview.target} · {preview.dangers} danger{preview.dangers === 1 ? " actif" : "s actifs"} · <strong>{outcomes[preview.outcome]} si tu valides</strong>
+            </p>}
             <div className={styles.nav}>
               {attempt.phase === "prepare" && <>
                 <button type="button" className={styles.primary} data-loic-dice-control="roll" disabled={blocked} onClick={() => act("roll")}>Lancer les dés</button>

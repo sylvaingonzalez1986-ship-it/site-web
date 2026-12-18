@@ -54,3 +54,14 @@ describe("mission reward continuation", () => {
     expect(getKqMissionContinuation(missing, "twenty-varieties")).toEqual({ status: "pending" });
   });
 });
+
+it("distingue la mission de Fleurs des points humains et de la Table", () => {
+  const jury = KQ_MISSION_DEFINITIONS.filter(mission => mission.track === "jury");
+  expect(jury).toHaveLength(6);
+  for (const mission of jury) {
+    expect(mission.destination).toBe("arena");
+    expect(mission.description).toContain("en entraînement ou en classé");
+    expect(mission.description).toContain("Hors Table de dés");
+    expect(mission.description).toContain("duels humains classés");
+  }
+});

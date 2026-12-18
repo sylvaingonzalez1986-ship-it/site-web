@@ -20,7 +20,9 @@ const card = (code: string, name: string): KqMissionReward => ({ kind: "card", c
 const pack = (cardCount: number): KqMissionReward => ({ kind: "pack", cardCount });
 function mission<const Code extends string>(code: Code, track: KqMissionTrack, step: MissionCopy["difficulty"], metric: string, target: number, reward: KqMissionReward, title: string, description: string, action: string, destination: KqMissionDestination, progressLabel: string) {
   return { code, track, step, metric, target, reward, title, xp: step * 50,
-    description: track === "quality" ? `${description} Les fleurs déjà qualifiées continuent de compter.` : description,
+    description: track === "quality" ? `${description} Les fleurs déjà qualifiées continuent de compter.`
+      : track === "jury" ? `${description} Hors Table de dés, jury individuel et Ligue. Seuls les duels humains classés contribuent au Général.`
+      : description,
     action, destination, progressLabel, difficulty: step };
 }
 
@@ -135,17 +137,17 @@ export const KQ_MISSION_DEFINITIONS = [
   mission("collection-fifty", "collection", 6, "collection_buddies", 50, pack(10), "La grande collection",
     "Possède 50 Buddies jouables différents au moment de récupérer la récompense. Les doublons ne comptent qu’une fois.", "Voir mes Buddies", "collection", "Buddies jouables différents possédés"),
   mission("jury-one", "jury", 1, "jury_flowers", 1, cash(5000), "Premier duel terminé",
-    "Reçois un verdict pour 1 Fleur en entraînement ou en classé. Une fois par Fleur, victoire ou défaite. Hors jury individuel et Ligue.", "Choisir un duel", "arena", "Fleurs passées en duel"),
+    "Reçois un verdict pour 1 Fleur en entraînement ou en classé. Une fois par Fleur, victoire ou défaite.", "Choisir un duel de Fleurs", "arena", "Fleurs passées en duel"),
   mission("jury-five", "jury", 2, "jury_flowers", 5, cash(10000), "Cinq duels terminés",
-    "Reçois un verdict pour 5 Fleurs en entraînement ou en classé. Une fois par Fleur, victoire ou défaite. Hors jury individuel et Ligue.", "Choisir un duel", "arena", "Fleurs passées en duel"),
+    "Reçois un verdict pour 5 Fleurs en entraînement ou en classé. Une fois par Fleur, victoire ou défaite.", "Choisir un duel de Fleurs", "arena", "Fleurs passées en duel"),
   mission("jury-fifteen", "jury", 3, "jury_flowers", 15, card("BOTTE-006", "Deuxième chance"), "Des récoltes à comparer",
-    "Reçois un verdict pour 15 Fleurs en entraînement ou en classé. Une fois par Fleur, victoire ou défaite. Hors jury individuel et Ligue.", "Choisir un duel", "arena", "Fleurs passées en duel"),
+    "Reçois un verdict pour 15 Fleurs en entraînement ou en classé. Une fois par Fleur, victoire ou défaite.", "Choisir un duel de Fleurs", "arena", "Fleurs passées en duel"),
   mission("jury-thirty", "jury", 4, "jury_flowers", 30, card("BOTTE-032", "Loupe à trichomes"), "Une expérience reconnue",
-    "Reçois un verdict pour 30 Fleurs en entraînement ou en classé. Une fois par Fleur, victoire ou défaite. Hors jury individuel et Ligue.", "Choisir un duel", "arena", "Fleurs passées en duel"),
+    "Reçois un verdict pour 30 Fleurs en entraînement ou en classé. Une fois par Fleur, victoire ou défaite.", "Choisir un duel de Fleurs", "arena", "Fleurs passées en duel"),
   mission("jury-sixty", "jury", 5, "jury_flowers", 60, pack(3), "Habitué des concours",
-    "Reçois un verdict pour 60 Fleurs en entraînement ou en classé. Une fois par Fleur, victoire ou défaite. Hors jury individuel et Ligue.", "Choisir un duel", "arena", "Fleurs passées en duel"),
+    "Reçois un verdict pour 60 Fleurs en entraînement ou en classé. Une fois par Fleur, victoire ou défaite.", "Choisir un duel de Fleurs", "arena", "Fleurs passées en duel"),
   mission("jury-hundred", "jury", 6, "jury_flowers", 100, pack(10), "Cent fleurs sous les regards",
-    "Reçois un verdict pour 100 Fleurs en entraînement ou en classé. Une fois par Fleur, victoire ou défaite. Hors jury individuel et Ligue.", "Choisir un duel", "arena", "Fleurs passées en duel"),
+    "Reçois un verdict pour 100 Fleurs en entraînement ou en classé. Une fois par Fleur, victoire ou défaite.", "Choisir un duel de Fleurs", "arena", "Fleurs passées en duel"),
   mission("finance-one", "finance", 1, "supplier_invoices_paid", 1, cash(5000), "La première facture réglée",
     "Solde 1 facture fournisseur de montant positif. Les paiements partiels ne comptent pas encore.", "Voir mes factures", "staff", "Factures fournisseurs intégralement réglées"),
   mission("finance-three", "finance", 2, "supplier_invoices_paid", 3, cash(10000), "Des comptes suivis",

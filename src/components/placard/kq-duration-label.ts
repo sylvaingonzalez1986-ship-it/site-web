@@ -19,3 +19,15 @@ export function staffClockPreview(serverNow: string, cutoverAt?: string) {
     firstPayrollAt: new Date(deadline(KQ_GAME_MONTH_MS)).toISOString(),
   };
 }
+
+/** Server timestamps only. A past deadline is not proof of settlement. */
+export function kqDeadlineLabel(deadline: string | null, now?: number) {
+  const end = deadline ? Date.parse(deadline) : NaN;
+  if (!Number.isFinite(end)) return "Date à confirmer";
+  const date = new Date(end).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  if (now === undefined || !Number.isFinite(now)) return date;
+  const minutes = Math.ceil((end - now) / 60_000);
+  if (minutes <= 0) return date + " · à actualiser";
+  const hours = Math.floor(minutes / 60);
+  return date + " · dans " + [hours ? hours + " h" : "", minutes % 60 ? minutes % 60 + " min" : ""].filter(Boolean).join(" ");
+}

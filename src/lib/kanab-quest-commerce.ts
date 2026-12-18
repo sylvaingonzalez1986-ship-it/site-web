@@ -179,8 +179,8 @@ export function quoteKqCommerce(state: KqCommerceState, stock: KqCommerceStock, 
     if (!state.business.shop.createdAt) reason = "Économise 1 000 € et crée ton shop pour vendre en ligne.";
     else if (!isKqShopActive(state.business, nowMs)) reason = "Réactive ton site : 100 € pour 30 jours de jeu.";
   } else if (channel === "online" && !campaign?.internetPaid) reason = "Crée ton shop pour vendre en ligne.";
-  if (channel === "online" && (salvage || commercialQuality < getKqCommerceMinimumQuality(stock.route, "online")!)) reason = "Qualité insuffisante pour la vente directe. Le grossiste reprend ce lot.";
-  if (channel === "cbd-shop" && (salvage || commercialQuality < getKqCommerceMinimumQuality(stock.route, "cbd-shop")!)) reason = "La boutique refuse cette qualité. Le grossiste reste disponible.";
+  if (channel === "online" && (salvage || commercialQuality < getKqCommerceMinimumQuality(stock.route, "online")!)) reason = "Qualité insuffisante pour la vente directe. Vérifie la reprise au grossiste.";
+  if (channel === "cbd-shop" && (salvage || commercialQuality < getKqCommerceMinimumQuality(stock.route, "cbd-shop")!)) reason = "La boutique refuse cette qualité. Vérifie le quota et le tarif du grossiste.";
   const storageNow = nowMs ?? (state.business ? Date.parse(state.business.serverNow) : state.demand ? Date.parse(state.demand.serverNow) : undefined);
   if (!stock.processingWork && stock.processingReadyAt && (storageNow === undefined || Date.parse(stock.processingReadyAt) > storageNow)) reason = "Transformation en cours : ce stock sera disponible à la fin du travail de l’atelier.";
   if (stock.processingWork && stock.processingWork.status !== "completed") reason = stock.processingWork.status === "blocked"
@@ -196,7 +196,7 @@ export function quoteKqCommerce(state: KqCommerceState, stock: KqCommerceStock, 
     : channel === "cbd-shop" ? Math.max(0, shopBudget - (campaign?.shopUsed ?? 0)) : stock.remainingUnits * eqPerUnit;
   const maxUnits = reason ? 0 : Math.min(stock.remainingUnits, Math.max(0, Math.floor(availableEq / eqPerUnit + 1e-8)));
   if (!reason && maxUnits === 0) reason = channel === "wholesale" && state.wholesale
-    ? "La capacité d’achat des grossistes est épuisée. Elle revient 24 h après chaque vente."
+    ? "La capacité d’achat des grossistes est épuisée. Consulte la prochaine recharge au comptoir."
     : "Les commandes reviennent progressivement. Attends un peu ou choisis un autre circuit.";
   const units = clamp(Math.floor(Number.isFinite(requestedUnits) ? requestedUnits! : maxUnits), 0, maxUnits);
   const equivalentSold = round6(units * eqPerUnit);

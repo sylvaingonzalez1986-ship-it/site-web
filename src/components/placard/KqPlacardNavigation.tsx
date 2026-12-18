@@ -24,16 +24,19 @@ const destinations = {
   staff: { label: "Personnel", short: "Personnel", building: "office" },
   social: { label: "Réseaux", short: "Réseaux", building: "market" },
   missions: { label: "Missions", short: "Missions", building: "missions" },
-  arena: { label: "Jury", short: "Jury", building: "arena" },
+  arena: { label: "Jury", short: "Jury", building: null },
   competition: { label: "Arène", short: "Arène", building: "collection" },
-  school: { label: "École", short: "École", building: null },
+  school: { label: "École", short: "École", building: "arena" },
   shop: { label: "Maison des cartes", short: "Cartes", building: "shop" },
 } as const;
 type DestinationKey = keyof typeof destinations;
 const destinationArt: Partial<Record<DestinationKey, KqPrintedArtKind>> = {
   hub: "quarter", harvests: "harvest", workshop: "warehouse", market: "commerce",
   treasury: "accounts", staff: "staff", social: "social", missions: "missions",
-  school: "school", shop: "card-shop", arena: "arena", competition: "arena",
+  school: "school", shop: "card-shop", arena: "achievements", competition: "arena",
+};
+const destinationDetail: Partial<Record<DestinationKey, string>> = {
+  arena: "Récoltes", competition: "Table de dés", school: "Encyclopédie",
 };
 export type PlacardNavKey = DestinationKey | "collection";
 
@@ -49,7 +52,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   active: PlacardNavKey;
   locationLabel?: string;
   onNavigate: (key: PlacardNavKey) => void;
-  onHighlight: (building: string | null) => void;
+  onHighlight: (building: string | null, menuTarget?: boolean) => void;
   unavailable?: Partial<Record<PlacardNavKey, string>>;
   localNavigation?: boolean;
   showLearning?: boolean;
@@ -107,7 +110,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   }
 
   function menuTrigger(quick = false) {
-    return <button type="button" className={styles.menuTrigger} ref={trigger} aria-haspopup="dialog" aria-label={quick ? "Plus d’activités" : "Ouvrir le menu du quartier"} aria-describedby={`${drawerId}-trigger-location`} aria-expanded={open} aria-controls={drawerId}
+    return <button type="button" className={styles.menuTrigger} data-placard-menu-trigger ref={trigger} aria-haspopup="dialog" aria-label={quick ? "Plus d’activités" : "Ouvrir le menu du quartier"} aria-describedby={`${drawerId}-trigger-location`} aria-expanded={open} aria-controls={drawerId}
       onClick={() => { drawer.current?.showModal(); setOpen(true); }}>
       <KqVillageArt kind="menu-compass" className={styles.commandArt} />
       <span>{quick ? "Plus" : "Menu"}</span>
@@ -119,14 +122,15 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
     const item = destinations[key];
     const art = destinationArt[key];
     const reason = unavailable?.[key];
+    const detail = !quick && destinationDetail[key];
     const current = currentKey === key && !(key === "workshop" && ((onOpenWorkshop && atelierActive) || (onOpenPostHarvest && (locationLabel === "Le Séchoir" || locationLabel === "Le Stockage"))));
     return <button type="button" key={key} className={styles.navDestination} data-placard-nav={key}
       aria-current={current ? "page" : undefined} disabled={!!reason} title={reason}
       aria-label={reason ? `${item.label} · ${reason}` : undefined} data-placard-unavailable={reason ? true : undefined}
-      onClick={() => navigate(key)} onMouseEnter={() => onHighlight(item.building)} onMouseLeave={() => onHighlight(null)}
-      onFocus={() => onHighlight(item.building)} onBlur={() => onHighlight(null)}>
-      {art ? <KqPrintedArt kind={art} variant="destination" className={styles.navArt} /> : <KqEmblem kind={key === "competition" ? "arena" : key} className={styles.navArt} />}
-      <span className={styles.navLabel}>{quick ? item.short : item.label}</span>
+      onClick={() => navigate(key)} onMouseEnter={() => onHighlight(item.building, true)} onMouseLeave={() => onHighlight(null)}
+      onFocus={() => onHighlight(item.building, true)} onBlur={() => onHighlight(null)}>
+      {art ? <KqPrintedArt kind={art} variant={key === "arena" ? "menu" : "destination"} className={styles.navArt} /> : <KqEmblem kind={key === "competition" ? "arena" : key} className={styles.navArt} />}
+      <span className={styles.navLabel}>{quick ? item.short : item.label}{detail && <small>{detail}</small>}</span>
       {current ? <KqCut kind="tick" className={styles.navState} size={16} />
         : reason ? <KqCut kind="lock" className={styles.navState} size={14} /> : null}
     </button>;

@@ -54,6 +54,48 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
     try {
       await page.goto(`${origin}/arene/placard?scenario=postharvest-chain&view=workshop&section=drying&flower=${targetId}`,{waitUntil:'domcontentloaded'});
       await wait(row+' [data-drying-transfer]:enabled');
+      if (width === 320) {
+        const observations = await page.evaluate(async ({ targetId, decoyId }) => {
+          const { readSylvainObservations } = await import('/src/lib/kanab-quest-sylvain-observations.ts');
+          const host = document.createElement('section');
+          document.body.append(host);
+          const a = `<article data-drying-transfer-row="${targetId}" data-drying-balance="ready" data-drying-selected="true"><details open><summary data-sylvain-target="drying-lot-details">Lot A</summary></details></article>`;
+          const b = `<article data-active-drying-lot="drying" data-guide-flower-id="${decoyId}">Lot B</article>`;
+          const c = '<p data-drying-transfer-confirmed data-guide-flower-id="receipt-other-lot">Lot C transféré</p>';
+          const observe = (markup, flowerId = targetId) => {
+            host.innerHTML = `<section data-drying-register>${markup}</section>`;
+            return readSylvainObservations(host, { flowerId });
+          };
+          try {
+            return {
+              alone: observe(a), neighbours: observe(a+b+c), reversed: observe(c+b+a),
+              otherError: observe(a+`<p role="alert" data-guide-flower-id="${decoyId}">Erreur du lot B</p>`),
+              ownError: observe(a+`<p role="alert" data-guide-flower-id="${targetId}">Place à actualiser pour A</p>`),
+              otherPending: observe(a+`<p data-drying-transfer-check data-guide-flower-id="${decoyId}"></p>`),
+              ownPending: observe(a+`<p data-drying-transfer-check data-guide-flower-id="${targetId}"></p>`),
+              ownReceipt: observe(c+`<p data-drying-transfer-confirmed data-guide-flower-id="${targetId}">A transféré</p>`),
+              unknown: observe(a+b+c, 'unidentified-lot'),
+              hiddenReceipt: observe(a+`<div hidden><p data-drying-transfer-confirmed data-guide-flower-id="${targetId}"></p></div>`),
+              trimBehind: observe(`<p data-guide-trim-flower-id="${decoyId}" data-guide-trim-state="complete"></p><p data-guide-trim-flower-id="${targetId}" data-guide-trim-state="complete"></p>`),
+              otherTrim: observe(`<p data-guide-trim-flower-id="${decoyId}" data-guide-trim-state="complete"></p>`),
+            };
+          } finally { host.remove(); }
+        }, { targetId, decoyId });
+        for (const name of ['alone','neighbours','reversed','otherError','otherPending','hiddenReceipt']) {
+          assert.match(observations[name].hints.drying, /Le lot est prêt/, name);
+          assert(!observations[name].achieved.includes('transfer'), name+' does not infer a transfer');
+          assert(observations[name].achieved.includes('drying'), name+' keeps the observed lot');
+        }
+        assert.equal(observations.ownError.hints.drying, 'Place à actualiser pour A');
+        assert.match(observations.ownPending.hints.drying, /pas encore confirmé/);
+        assert.match(observations.ownReceipt.hints.drying, /transfert est confirmé/);
+        assert(observations.ownReceipt.achieved.includes('transfer'));
+        assert.match(observations.unknown.hints.drying, /Retrouve le lot suivi/);
+        assert(!observations.unknown.achieved.includes('drying') && !observations.unknown.achieved.includes('transfer'));
+        assert(observations.trimBehind.achieved.includes('trim'));
+        assert(!observations.otherTrim.achieved.includes('trim'));
+        checks.push({ label: 'Loïc : 12 états multilot sur le DOM réel', observations });
+      }
       const before=await inspect();
       assert.match(await page.$eval(row,node=>node.textContent),/440\s*g/);
       assert.match(await page.$eval(row,node=>node.textContent),/120\s*g/);
@@ -69,6 +111,11 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       assert.equal(await page.$('[data-drying-transfer-confirmed]'),null);
       if (loic) assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).cycle.transferred ?? false,guideKey),false);
       await screen('02-refus',row);
+      assert(await page.$eval(row+" [data-transfer-preview]",preview=>{
+        const [plan,surplus]=preview.children;
+        return plan.getBoundingClientRect().bottom<=surplus.getBoundingClientRect().top
+          && /Surplus : 20\s*g · le lot entier/.test(surplus.textContent);
+      }));
       await tap(row+' [data-drying-open-storage]:enabled');
       await wait('[data-return-drying-lot]');
       assert.equal(new URL(page.url()).searchParams.get('capacityFor'),targetId);
@@ -88,6 +135,21 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
         const cycle=JSON.parse(localStorage.getItem(key))?.cycle;
         return cycle?.flowerId===id&&cycle.transferred===true&&cycle.steps?.includes("transfer");
       },{timeout:10000},guideKey,targetId);
+      if (loic) {
+        const status="[data-sylvain-guide] [role=status]";
+        await page.waitForFunction(selector=>document.querySelector(selector)?.textContent.includes("Transfert confirmé."),{},status);
+        for (const scale of ["150%",""]) {
+          await page.evaluate(size=>document.documentElement.style.fontSize=size,scale);
+          const fits=await page.$eval(status,node=>{
+            const box=node.getBoundingClientRect(),dialogue=node.parentElement.parentElement;
+            const story=dialogue.getBoundingClientRect();
+            const buttons=[...dialogue.nextElementSibling.querySelectorAll("button")];
+            return {visible:box.top>=story.top-1&&box.bottom<=story.bottom+1&&dialogue.scrollTop===0,
+              buttons:buttons.every(button=>{const r=button.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;})};
+          });
+          assert(fits.visible&&fits.buttons,JSON.stringify({width,scale,fits}));
+        }
+      }
       const receipt=(await inspect()).postTransferred;
       assert.deepEqual({flowerId:receipt.flowerId,units:receipt.units},{flowerId:targetId,units:1200});
       assert.equal(await page.$(row),null);
@@ -98,6 +160,8 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       assert.match(await page.$eval(stock+' [data-kq-storage-transfer-history]',node=>node.textContent),/120\s*g/);
       assert.equal(await page.$(stock+' [data-open-commerce]'),null);
       await screen('04-affinage',stock+' [data-kq-storage-transfer-history]');
+      assert.equal(await page.$eval("[data-storage-plan] > h3",title=>title.textContent),"Plan du stockage");
+      assert(await page.$$eval("[data-storage-cell-sheet]",sheets=>sheets.every(sheet=>sheet.querySelector("h4"))));
       step='même lot de la conservation au Commerce puis retour';
       await page.evaluate(()=>window.__postharvest.completeCuringAndJury());
       await tap('[aria-label="Actualiser le stockage"]:enabled');
@@ -107,6 +171,17 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       assert.match(await page.$eval(commerce+' [data-commerce-preparation]',node=>node.textContent),/120\s*g/);
       assert.match(await page.$eval(commerce+' [data-commerce-preparation] header',node=>node.textContent),/Qualité actuelle : 9(?:,0)?\s*\/\s*10/);
       await screen('05-commerce',commerce+' [data-commerce-preparation] header');
+      await page.focus("#commerce-step-title");
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("Tab");
+      await page.keyboard.up("Shift");
+      const back=await page.$eval("[data-commerce-flow-back]",button=>{
+        const bar=document.querySelector("[data-kq-section-header]").getBoundingClientRect();
+        const rect=button.getBoundingClientRect();
+        return {focused:button.matches(":focus-visible"),clearance:rect.top-bar.bottom,
+          height:rect.height,hit:button.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2))};
+      });
+      assert(back.focused&&back.clearance>=0&&back.height>=44&&back.hit,JSON.stringify({width,back}));
       await tap('[data-placard-back="workshop"]');
       await wait(stock);
       assert.equal(new URL(page.url()).searchParams.get('flower'),targetId);

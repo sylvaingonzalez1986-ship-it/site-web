@@ -7,6 +7,9 @@ import { BriefcaseBusiness, GraduationCap, UserRoundPlus } from "lucide-react";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_STAFF_CITIES, KQ_STAFF_CONTRACTS, KQ_STAFF_ROLES, KQ_STAFF_SKILLS, KQ_STAFF_TRAITS, canKqStaffAssignWithOutstandingPayroll, getKqStaffCapacity, getKqStaffExtraQuote, getKqStaffLeave, getKqStaffLeavePeriod, getKqStaffLevel, getKqStaffMonthlyCost, getKqStaffTrainingCost } from "@/lib/kanab-quest-staff";
 import type { KqStaffCandidate, KqStaffCommand, KqStaffContractKind, KqStaffEmployee, KqStaffSkill, KqStaffSkills, KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
+import { useKqTutorialApi } from "./KqTutorialApiContext";
+import { hireReturnRows, hireAssumptions } from "./kq-hire-outlook";
+import { previewKqHirePayroll } from "@/lib/kanab-quest-staff";
 import { staffClockPreview } from "./kq-duration-label";
 import { formatKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { getKqStaffEffectiveContractEnd, getKqStaffRoleContractBlock } from "@/lib/kanab-quest-staff-contracts";
@@ -93,10 +96,12 @@ function HireForm({ candidate, snapshot, prepare, disabled }: { candidate: KqSta
   const cost = getKqStaffMonthlyCost(candidate, weeklyHours);
   const durationMonths = contract === "cdi" ? 0 : months;
   const contractBlock = getKqStaffRoleContractBlock(snapshot, candidate.role, contract);
-  const { firstPayrollAt } = staffClockPreview(snapshot.serverNow, snapshot.context.gameClockCutoverAt);
+  const payroll = previewKqHirePayroll(snapshot, candidate, contract, weeklyHours, durationMonths);
+  const firstPayrollAt = payroll.first.at;
+  const returnRows = hireReturnRows(payroll);
   const cutover = snapshot.context.gameClockCutoverAt ? Date.parse(snapshot.context.gameClockCutoverAt) : undefined;
   const firstPay = `${dateTime(firstPayrollAt)} (temps réel) · ${formatKqFarmDate(snapshot.context.businessStartedAt, Date.parse(firstPayrollAt), cutover)} en jeu`;
-  const afterPayroll = snapshot.cashCents - snapshot.outstandingCents - cost.totalCents;
+  const afterPayroll = payroll.first.balanceCents;
   function submit(event: FormEvent) {
     event.preventDefault();
     if (disabled || contractBlock) return;
@@ -106,7 +111,8 @@ function HireForm({ candidate, snapshot, prepare, disabled }: { candidate: KqSta
       ["Motif", contract === "cdi" ? "Emploi permanent" : contract === "seasonal" ? "Récolte saisonnière" : reason === "replacement" ? "Remplacement" : "Surcroît temporaire d’activité"],
       ["Brut mensuel", money(cost.grossCents)], ["Charges employeur estimées", money(cost.employerCents)], ["Coût mensuel récurrent estimé", money(cost.totalCents)],
       ...(contract !== "cdi" ? [["Fin du contrat", contract === "cdd" ? "Prime de 10 % du brut cumulé, plus les congés non pris et les charges estimées" : "Congés non pris indemnisés et charges estimées ; pas de prime de précarité"] as [string, string]] : []),
-      ["Première paie estimée", firstPay],
+      ["Première paie estimée", firstPay + " · " + money(payroll.first.hireCents)],
+      ...returnRows, ["Hypothèses", hireAssumptions],
       ["Solde indicatif après paies", afterPayroll < 0 ? `Manque ${money(-afterPayroll)} à trésorerie inchangée` : money(afterPayroll)],
       ["Débit à la signature", money(0)],
     ], command: { action: "hire", candidateCode: candidate.code, contract, weeklyHours, durationMonths, reason: contract === "cdi" ? "permanent" : contract === "seasonal" ? "harvest" : reason, expectedMonthlyCostCents: cost.totalCents }, debitCents: 0, confirmLabel: "Signer ce contrat" });
@@ -117,10 +123,11 @@ function HireForm({ candidate, snapshot, prepare, disabled }: { candidate: KqSta
     <Schedule weeklyHours={weeklyHours} />
     <dl className={styles.numbers}><div><dt>Brut par mois</dt><dd>{money(cost.grossCents)}</dd></div><div><dt>Coût employeur estimé / mois</dt><dd>{money(cost.totalCents)}</dd></div></dl>
     <div className={styles.callout} data-staff-hire-first-pay>
-      <p><strong>Première paie estimée : {firstPay}</strong> · {money(cost.totalCents)}. Rien à payer à la signature.</p>
+      <p><strong>Première paie estimée : {firstPay}</strong> · {money(payroll.first.hireCents)}. Rien à payer à la signature.</p>
       {afterPayroll < 0 ? <p><strong>Il manque {money(-afterPayroll)} pour couvrir les paies</strong> à trésorerie inchangée.</p>
-        : <p>{money(afterPayroll)} resteraient une fois cette première paie et les éventuelles paies déjà dues réglées.</p>}
-      <small>Estimation à partir du solde disponible. Les ventes, factures et autres paies futures ne sont pas incluses.</small>
+        : <p>{money(afterPayroll)} resteraient après toutes les paies dues à cette date.</p>}
+      {returnRows.map(([label, amount]) => <p key={label}><strong>{label}</strong> · {amount}</p>)}
+      <small>{hireAssumptions}</small>
     </div>
     {contractBlock ? <p className={styles.callout} role="status" data-staff-hire-contract-block>{contractBlock}</p> : null}
     <button type="submit" className={styles.primary} disabled={!!contractBlock}><UserRoundPlus size={18} aria-hidden="true" /> Vérifier le contrat</button>
@@ -226,18 +233,19 @@ export function KqStaffDesk({ embedded = false, initialTab = "overview", onOpenT
     if (code) params.set("equipment", code);
     router.push(`/arene/placard?${params}`);
   });
-  return <main className={styles.page} data-embedded={embedded || undefined}>
+  return <section className={styles.page} data-embedded={embedded || undefined}>
     {!embedded ? <KqChapterHeading title="Personnel" level={1} /> : null}
     <nav className={styles.departments} aria-label="Rubriques du personnel">
       <button type="button" className={retro.sectionSign} data-staff-department="team" aria-pressed={!accounting} onClick={() => { setJumpToPayroll(false); selectAccounting(false); }}>Équipe</button>
       <button type="button" className={retro.sectionSign} data-staff-department="accounting" aria-pressed={accounting} onClick={() => { setJumpToPayroll(false); selectAccounting(true); }}>Comptabilité</button>
     </nav>
     {accounting ? <KqTreasuryDesk embedded onOpenShop={openShop} onOpenPayroll={() => { setJumpToPayroll(true); selectAccounting(false); }} /> : <TeamDesk key={jumpToPayroll ? "payroll" : initialTab} initialTab={jumpToPayroll ? "payroll" : initialTab === "accounting" ? "overview" : initialTab} onOpenTrim={onOpenTrim} />}
-  </main>;
+  </section>;
 }
 
 function TeamDesk({ initialTab = "overview", onOpenTrim }: TeamDeskProps) {
   const router = useRouter();
+  const api = useKqTutorialApi();
   const player = useKqSocialPlayer();
   const [planMotionPaused, setPlanMotionPaused] = useState(false);
   const [tab, setTab] = useState<KqStaffPanelId>(initialTab);
@@ -403,7 +411,9 @@ function TeamDesk({ initialTab = "overview", onOpenTrim }: TeamDeskProps) {
       })}</div>{!candidates.length ? <p data-staff-candidates-empty="true" className={styles.empty}>Tous les profils disponibles ont déjà rejoint ton équipe.</p> : null}</section></> },
     { id: "payroll", label: "Paie", art: "accounts", actionCount: payable.length, content: <>
       {contractTarget && snapshot.context.contractLifecycleVersion === 1 ? <KqStaffContractPlanner key={`${contractTarget.mode}:${contractTarget.id}`} contractId={contractTarget.id} mode={contractTarget.mode} snapshot={snapshot} disabled={locked} prepare={prepare} onSnapshot={controller.acceptSnapshot} onClose={closeContract} onPayroll={openPayroll} /> : null}
-      <section className={styles.panel}><header className={styles.sectionHeader}><div><h2>Paie & contrats</h2>{nextPayroll && <p>Prochaine paie : <time dateTime={nextPayroll}>{dateTime(nextPayroll)}</time> (temps réel).</p>}</div></header><dl className={styles.numbers}><div><dt>Brut mensuel contractuel</dt><dd>{money(snapshot.monthlyGrossCents)}</dd></div><div><dt>Coût employeur mensuel estimé</dt><dd>{money(snapshot.monthlyEmployerCostCents)}</dd></div><div><dt>Total à régler maintenant</dt><dd>{money(snapshot.outstandingCents)}</dd></div></dl>{snapshot.outstandingCents > 0 ? <><div className={styles.actions}><button type="button" className={styles.primary} disabled={locked || snapshot.outstandingCents > snapshot.cashCents} onClick={() => prepare({ title: "Régler les salaires échus", description: "Ce règlement paie l’intégralité des salaires, charges et indemnités actuellement dus. Le montant est débité de la trésorerie du jeu.", rows: [["Échéances", `${payable.length} paie${payable.length > 1 ? "s" : ""}`], ["Montant total", money(snapshot.outstandingCents)], ["Disponible avant", money(snapshot.cashCents)]], command: { action: "payroll", expectedCents: snapshot.outstandingCents }, debitCents: snapshot.outstandingCents, confirmLabel: "Payer les salaires" })}>Vérifier le règlement</button></div>{snapshot.outstandingCents > snapshot.cashCents ? <p className={styles.error}>Il manque {money(snapshot.outstandingCents - snapshot.cashCents)} pour régler la paie complète.</p> : null}</> : <p className={styles.muted}>Aucune paie à régler pour le moment.</p>}<ul className={styles.taskList}>{payable.map(pay => <li key={pay.id}><div><strong>{snapshot.state.employees.find(employee => employee.id === pay.employeeId)?.name ?? "Ancien employé"}</strong><small>Échéance : {dateTime(pay.dueAt)}</small><small>Brut {money(pay.grossCents)} · charges {money(pay.employerCents)}{pay.indemnityCents ? ` · indemnités ${money(pay.indemnityCents)}` : ""}</small></div><span className={styles.status}>{money(pay.totalCents - pay.paidCents)} dus</span></li>)}</ul><details><summary>Contrats et prochaines échéances ({snapshot.state.employees.length})</summary><ul className={styles.taskList}>{snapshot.state.employees.map(employee => <li key={employee.id}><div><strong>{employee.name}</strong><small>{KQ_STAFF_CONTRACTS[employee.contract]} · {hoursLabel(employee.weeklyHours)} / semaine · embauché le {dateTime(employee.hiredAt)}</small><small>{employee.endsAt ? `Fin du contrat : ${dateTime(getKqStaffEffectiveContractEnd(employee, snapshot.context.gameClockCutoverAt ? Date.parse(snapshot.context.gameClockCutoverAt) : undefined)!)}` : "Contrat à durée indéterminée"}</small><small>{employee.status === "active" ? `Prochaine paie : ${dateTime(employee.nextPayrollAt)}` : "Contrat terminé"}</small>{snapshot.context.contractLifecycleVersion === 1 ? employee.status === "active" ? employee.contract !== "cdi" ? <button type="button" data-staff-manage-contract={employee.id} disabled={locked} onClick={event => openContract(employee.id, "manage", event.currentTarget)}>Prolonger / CDI</button> : <small>CDI sans date de fin.</small> : employee.finalPaid ? <button type="button" data-staff-rehire={employee.id} disabled={locked} onClick={event => openContract(employee.id, "rehire", event.currentTarget)}>Réembaucher</button> : <small data-staff-rehire-unsettled>Réembauche après règlement du solde et fin des tâches.</small> : null}</div><span className={styles.status}>{employee.status === "active" ? "En poste" : payable.some(pay => pay.employeeId === employee.id) ? "Solde à régler" : employee.finalPaid ? "Solde réglé" : "Solde à vérifier"}</span></li>)}</ul>{ended.length ? <p className={styles.muted}>{snapshot.archiveCount === undefined ? "Les contrats terminés restent dans ce registre." : "Les contrats terminés restent ici tant que leur solde ou leurs tâches ne sont pas terminés."}</p> : null}</details>{snapshot.archiveCount !== undefined ? <KqStaffArchive count={snapshot.archiveCount} disabled={locked} onRehire={snapshot.context.contractLifecycleVersion === 1 ? (id, origin) => openContract(id, "rehire", origin) : undefined} /> : null}</section>
+      <section className={styles.panel}><header className={styles.sectionHeader}><div><h2>Paie & contrats</h2>{nextPayroll && <p>Prochaine paie : <time dateTime={nextPayroll}>{dateTime(nextPayroll)}</time> (temps réel).</p>}</div></header><dl className={styles.numbers}><div><dt>Brut mensuel contractuel</dt><dd>{money(snapshot.monthlyGrossCents)}</dd></div><div><dt>Coût employeur mensuel estimé</dt><dd>{money(snapshot.monthlyEmployerCostCents)}</dd></div><div><dt>Total à régler maintenant</dt><dd>{money(snapshot.outstandingCents)}</dd></div></dl>{snapshot.outstandingCents > 0 ? <><div className={styles.actions}><button type="button" className={styles.primary} disabled={locked || snapshot.outstandingCents > snapshot.cashCents} onClick={() => prepare({ title: "Régler les salaires échus", description: "Ce règlement paie l’intégralité des salaires, charges et indemnités actuellement dus. Le montant est débité de la trésorerie du jeu.", rows: [["Échéances", `${payable.length} paie${payable.length > 1 ? "s" : ""}`], ["Montant total", money(snapshot.outstandingCents)], ["Disponible avant", money(snapshot.cashCents)]], command: { action: "payroll", expectedCents: snapshot.outstandingCents }, debitCents: snapshot.outstandingCents, confirmLabel: "Payer les salaires" })}>Vérifier le règlement</button></div>{snapshot.outstandingCents > snapshot.cashCents ? <p className={styles.error}>Il manque {money(snapshot.outstandingCents - snapshot.cashCents)} pour régler la paie complète. Tu peux toujours travailler toi-même. Le devis de vente est gratuit et indique le net disponible après retenues.</p> : null}
+        {snapshot.outstandingCents > snapshot.cashCents && <button type="button" disabled={locked} onClick={openTeamOverview}>Voir mes heures et mes postes</button>}
+        {snapshot.outstandingCents > snapshot.cashCents && !api.isTutorial && <button type="button" disabled={locked} onClick={() => router.push("/arene/placard?view=market&section=sales")}>Voir les lots et demander un devis</button>}</> : <p className={styles.muted}>Aucune paie à régler pour le moment.</p>}<ul className={styles.taskList}>{payable.map(pay => <li key={pay.id}><div><strong>{snapshot.state.employees.find(employee => employee.id === pay.employeeId)?.name ?? "Ancien employé"}</strong><small>Échéance : {dateTime(pay.dueAt)}</small><small>Brut {money(pay.grossCents)} · charges {money(pay.employerCents)}{pay.indemnityCents ? ` · indemnités ${money(pay.indemnityCents)}` : ""}</small></div><span className={styles.status}>{money(pay.totalCents - pay.paidCents)} dus</span></li>)}</ul><details><summary>Contrats et prochaines échéances ({snapshot.state.employees.length})</summary><ul className={styles.taskList}>{snapshot.state.employees.map(employee => <li key={employee.id}><div><strong>{employee.name}</strong><small>{KQ_STAFF_CONTRACTS[employee.contract]} · {hoursLabel(employee.weeklyHours)} / semaine · embauché le {dateTime(employee.hiredAt)}</small><small>{employee.endsAt ? `Fin du contrat : ${dateTime(getKqStaffEffectiveContractEnd(employee, snapshot.context.gameClockCutoverAt ? Date.parse(snapshot.context.gameClockCutoverAt) : undefined)!)}` : "Contrat à durée indéterminée"}</small><small>{employee.status === "active" ? `Prochaine paie : ${dateTime(employee.nextPayrollAt)}` : "Contrat terminé"}</small>{snapshot.context.contractLifecycleVersion === 1 ? employee.status === "active" ? employee.contract !== "cdi" ? <button type="button" data-staff-manage-contract={employee.id} disabled={locked} onClick={event => openContract(employee.id, "manage", event.currentTarget)}>Prolonger / CDI</button> : <small>CDI sans date de fin.</small> : employee.finalPaid ? <button type="button" data-staff-rehire={employee.id} disabled={locked} onClick={event => openContract(employee.id, "rehire", event.currentTarget)}>Réembaucher</button> : <small data-staff-rehire-unsettled>Réembauche après règlement du solde et fin des tâches.</small> : null}</div><span className={styles.status}>{employee.status === "active" ? "En poste" : payable.some(pay => pay.employeeId === employee.id) ? "Solde à régler" : employee.finalPaid ? "Solde réglé" : "Solde à vérifier"}</span></li>)}</ul>{ended.length ? <p className={styles.muted}>{snapshot.archiveCount === undefined ? "Les contrats terminés restent dans ce registre." : "Les contrats terminés restent ici tant que leur solde ou leurs tâches ne sont pas terminés."}</p> : null}</details>{snapshot.archiveCount !== undefined ? <KqStaffArchive count={snapshot.archiveCount} disabled={locked} onRehire={snapshot.context.contractLifecycleVersion === 1 ? (id, origin) => openContract(id, "rehire", origin) : undefined} /> : null}</section>
       <KqStaffAdministrationRules snapshot={snapshot} prepare={prepare} disabled={locked} />
     </> },
   ] : [];

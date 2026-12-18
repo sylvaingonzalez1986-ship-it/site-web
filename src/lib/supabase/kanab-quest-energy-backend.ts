@@ -32,7 +32,7 @@ export async function getKqEnergySnapshot(userId: string, selection: KqRunSelect
     operatingCostCents: totals.energyCostCents + totals.consumablesCostCents } : aggregate;
   const supplierInvoices = rawSummary.supplierInvoices ?? (rawSummary.supplierInvoice ? [rawSummary.supplierInvoice] : []);
   const memberRunIds = selected?.state.campaign?.members.map(member => member.runId);
-  const summary = { ...rawSummary, supplierInvoices: memberRunIds ? supplierInvoices.filter(invoice => memberRunIds.includes(invoice.runId)) : supplierInvoices,
+  const summary = { serverNow: new Date().toISOString(), ...rawSummary, supplierInvoices: memberRunIds ? supplierInvoices.filter(invoice => memberRunIds.includes(invoice.runId)) : supplierInvoices,
     supplierInvoice: campaignMembers ? null : selected ? supplierInvoices.find(invoice => invoice.runId === selected.runId) ?? null
       : selection.zoneId ? null : rawSummary.supplierInvoice ?? null };
   if (warehouse) {

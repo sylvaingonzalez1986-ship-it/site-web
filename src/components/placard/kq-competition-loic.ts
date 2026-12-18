@@ -62,7 +62,7 @@ export function getLoicDiceStep(s: Situation): LoicDiceStep {
   };
   if (attempt.phase === "rolled") return {
     title:"Lire le lancer", instruction:"Compare les dés à l’objectif. Joue une carte si tu veux, puis valide les dés.", target:"resolve",
-    detail:"1 : danger ; 2–3 : neutre ; 4–6 : réussite. La Table applique elle-même les effets et affiche le verdict.",
+    detail:"Un 1 est un danger, 2 et 3 sont neutres, 4 à 6 sont des réussites. Même si tu atteins la cible, un danger actif rend le résultat fragile.",
   };
   if (attempt.phase === "resolved") return {
     title:"Lire le verdict", instruction:attempt.stageIndex === 5 ? "Lis ce qui a changé, puis ouvre ton score." : "Regarde ce qui a changé, puis passe à l’étape suivante.",

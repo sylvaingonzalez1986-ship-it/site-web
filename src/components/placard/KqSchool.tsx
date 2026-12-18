@@ -40,8 +40,11 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
     previousSection.current = section;
     const school = chapterTitle.current?.parentElement;
     const target = section === 'home' ? school?.querySelector<HTMLElement>(`[data-school-destination="${previous}"]`) : chapterTitle.current;
-    (target ?? chapterTitle.current)?.focus({ preventScroll: true });
+    const archives = target?.closest("details");
+    if (archives) archives.open = true;
     (school?.closest('[data-village-activity-panel]') ?? window).scrollTo({ top: 0, behavior: 'instant' });
+    (target ?? chapterTitle.current)?.focus({ preventScroll: !archives });
+    if (archives) target?.scrollIntoView({ block: "nearest" });
   }, [section]);
   const load = useCallback(async () => {
     request.current?.abort();
@@ -73,7 +76,7 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
     <Reference libraryOnly moduleId={initialModuleId} passageId={initialPassageId} onOpen={(module, passage) => navigate("learn", module, passage)} onHome={() => navigate("learn")} />
   </div>;
   return <div className={styles.school} data-school>
-    <span ref={chapterTitle} id="school-chapter-title" tabIndex={-1} className={styles.screenReaderOnly}>{section === 'home' ? 'École' : section === 'learn' ? 'Encyclopédie du chanvre' : section === 'ranking' ? 'Classement de QuizzShow' : 'Tournoi du chanvre'}</span>
+    <span ref={chapterTitle} id="school-chapter-title" tabIndex={-1} className={styles.screenReaderOnly}>{section === 'home' ? 'École' : section === 'learn' ? 'Encyclopédie du chanvre' : section === 'ranking' ? 'Archives du QuizShow' : 'Tournoi du chanvre'}</span>
     {section !== 'home' ? <nav className={styles.tabs} aria-label="Les espaces de l’École">
       {!hasHallReturn ? <button type="button" className={styles.hallReturn} onClick={() => navigate('home')} data-school-home-return><ArrowLeft size={16} aria-hidden/>La salle</button> : null}
       {schoolDestinations.map(({ id, title, icon: Icon }) => id === section

@@ -25,7 +25,7 @@ export function KqStorageCellDetails({sectionRef, cell, known, incomplete, ident
   return <section ref={sectionRef} tabIndex={-1} className={styles.storageCellSheet} data-storage-cell-sheet={cell.id} data-storage-cell-compact={compact || undefined} aria-label={`Case ${cell.x+1}, ${cell.y+1} du Stockage`}>
     <header className={styles.storageCellHeader}>
 
-      <div><h5>{product?.name ?? "Contenant"}</h5><small>Case {cell.x+1} · {cell.y+1}</small></div>
+      <div><h4>{product?.name ?? "Contenant"}</h4><small>Case {cell.x+1} · {cell.y+1}</small></div>
       {known && cell.lots.length > 1 && <div className={styles.storageCellTotals}>
         <strong>{cell.lots.length} lots</strong>
         {compact && !incomplete && <small>{cell.occupied} / {cell.slots} {cell.code === "GLASS-1L" ? "bocaux" : "contenants"} occupés</small>}

@@ -1,7 +1,7 @@
 import { createKqFlower } from "@/lib/kanab-quest-battle";
 import type { CompetitionAttempt, CompetitionBoard } from "@/lib/kq-competition-contract";
 import {
-  advanceKqStage, getKqSituation, getKqStageTarget, KQ_BUDDIES, KQ_STAGES,
+  advanceKqStage, getKqSituation, getKqStageTarget, KQ_BUDDIES, KQ_STAGES, previewKqResolution,
   resolveKqStage, rollKqDice, startKqGame, type KqGameState,
 } from "@/lib/kanab-quest-game";
 import { getKqJuryScoreFromStats } from "@/lib/kanab-quest-market";
@@ -15,8 +15,8 @@ const completeAllStages = { completeAllStages: true };
 // owned Buddie, a server attempt, a collection item or a ranking entry.
 export function startLoicDiceExample(id: string, startedAt: string): LoicDiceExample {
   const buddy = KQ_BUDDIES.find(item => item.advantageLevel === 0) ?? KQ_BUDDIES[0];
-  return { id:`loic-example:${id}`, startedAt, steps:0, state:startKqGame(167, { varietyCode:buddy.code,
-    deckCodes:[], collectionCodes:[], rulesVersion:2, startingXp:1, startedAt }) };
+  return { id:`loic-example:${id}`, startedAt, steps:0, state:{ competitionScoringVersion: 2, ...startKqGame(167, { varietyCode:buddy.code,
+    deckCodes:[], collectionCodes:[], rulesVersion:2, startingXp:1, startedAt }) } };
 }
 
 export function stepLoicDiceExample(example: LoicDiceExample, action: "roll" | "resolve" | "next"): LoicDiceExample {
@@ -33,14 +33,15 @@ export function stepLoicDiceExample(example: LoicDiceExample, action: "roll" | "
 
 // Save only the replay inputs, never a trusted gameplay state from storage.
 export function serializeLoicDiceExample(example: LoicDiceExample): string {
-  return JSON.stringify({ version:1, id:example.id.slice("loic-example:".length), startedAt:example.startedAt, steps:example.steps });
+  return JSON.stringify({ version:1, scoring:example.state.competitionScoringVersion, id:example.id.slice("loic-example:".length), startedAt:example.startedAt, steps:example.steps });
 }
 
 export function canReplaceLoicDiceExample(raw: string | null): boolean {
   if (!raw) return true;
   try {
     const data: unknown = JSON.parse(raw);
-    return !data || typeof data !== "object" || !("version" in data) || data.version === 1;
+    return !data || typeof data !== "object" || !("version" in data)
+      || (data.version === 1 && (!("scoring" in data) || data.scoring === 2));
   } catch {
     return true;
   }
@@ -58,6 +59,8 @@ export function restoreLoicDiceExample(raw: string | null): LoicDiceExample | nu
       || typeof steps !== "number" || !Number.isInteger(steps) || steps < 0 || steps > KQ_STAGES.length*3) return null;
     const actions = ["roll","resolve","next"] as const;
     let example = startLoicDiceExample(id,startedAt);
+    if (record.scoring === undefined) delete example.state.competitionScoringVersion;
+    else if (record.scoring !== 2) return null;
     for (let i=0; i<steps; i++) example = stepLoicDiceExample(example,actions[i%3]);
     return example.steps === steps ? example : null;
   } catch {
@@ -69,6 +72,7 @@ export function readLoicDiceExample(example:LoicDiceExample, board:Pick<Competit
   const s = example.state;
   const situation = s.phase === "complete" ? null : getKqSituation(s);
   const reaction = s.phase === "resolved" ? getKqOutcomeArtwork(s) : null;
+  const preview = s.phase === "rolled" ? previewKqResolution(s) : null;
   const verdict = s.history.at(-1);
   const art = situation && getKqSituationArtwork(situation.code,Boolean(s.powerOutage));
   const stats = s.phase === "complete" && s.history.length === KQ_STAGES.length ? createKqFlower(s).stats : null;
@@ -81,6 +85,7 @@ export function readLoicDiceExample(example:LoicDiceExample, board:Pick<Competit
     submitted:false, expired:false,
     situation:situation ? {
       code:situation.code, name:situation.name, story:situation.story, target:getKqStageTarget(s),
+      ...(preview ? {preview} : {}),
       ...(art ? {artwork:{src:art.src,alt:art.alt}} : {}),
       ...(reaction && verdict ? {verdict:{label:reaction.name,trait:verdict.trait,artwork:{src:reaction.src,alt:reaction.alt}}} : {}),
     } : null,

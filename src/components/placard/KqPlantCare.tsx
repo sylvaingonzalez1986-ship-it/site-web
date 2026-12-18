@@ -1,12 +1,12 @@
 "use client";
 
-import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useCallback,useEffect,useId,useMemo,useRef,useState} from "react";
 import {getKqPlantView,KQ_PLANT_COMMAND_LIMIT,type KqPlantCare as Care,type KqPlantCommand} from "@/lib/kq-plant-care";
 import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
 import atlas from "../../../scripts/fixtures/kq-four-study/atlas.png";
 import {branches,baseLeaves,defoliate,orient,section,thin,exposure,type Point} from "./kq-four-study";
 import {createPlantArt,branchCode} from "./kq-plant-art";
-import {loss,summary,indicators,tipRows,nodeRows} from "./kq-plant-presentation";
+import {losesLastLeaf,loss,summary,indicators,tipRows,nodeRows} from "./kq-plant-presentation";
 import type {KqEcosystemScene} from "./kq-bed-ecosystem-render";
 import {kqBotanicalPerches,kqTintFoliage} from "./kq-bed-botanical-sprite";
 import css from "./KqPlantCare.module.css";
@@ -149,6 +149,8 @@ function Plant({snapshot,busy,send,tone}:{tone:KqEcosystemScene["foliageTone"];s
  const command:KqPlantCommand=tool==="orient"?{kind:tool,key:id,angle:degree*Math.PI/180}:tool==="defoliate"?{kind:tool,id}:tool==="thin"?{kind:tool,key:id}:{kind:tool,key,level};
  const candidate=!target?s:command.kind==="orient"?orient(s,id,command.angle):tool==="section"?section(s,key,level):tool==="thin"?thin(s,id):defoliate(s,id);
  const after=candidate===s?before:exposure(candidate);
+ const warningId=useId();
+ const lastLeaf=losesLastLeaf(before,after,tool);
  const shown=tool==="orient"?branches(candidate):list;
  const locked=!canAct||busy||snapshot.stageIndex>=4;
  function pick(id:string){
@@ -220,7 +222,9 @@ function Plant({snapshot,busy,send,tone}:{tone:KqEcosystemScene["foliageTone"];s
     <p role="status">{target?target.label+" · "+(tool==="orient"?"L’attache reste fixe. Les ramifications suivent.":"Retrait définitif de "+(tool==="defoliate"?"1 feuille":tool==="thin"?loss(s,id):loss(s,key,level))+"."):tool==="thin"?"Les rameaux faibles sont des gourmands possibles. Compare leur lumière et les feuilles perdues.":"Choisis un repère ou utilise la liste."}</p>
     <p>{summary(before,after)}</p>
     {target&&<><small>0 € · sans travail ni stock. Rendement de −100 à +5 % sous plafond de pièce, qualité ±2 points. Sans fleurs à la récolte, aucun rendement.</small>
-     <button type="button" data-plant-confirm disabled={candidate===s} onClick={()=>send(command,tick)}>Confirmer · {tools[tool]}</button></>}
+     {lastLeaf&&<strong id={warningId} role="alert" className={css.warning}>Dernière feuille fonctionnelle. Après ce retrait définitif, la plante ne captera plus de lumière pour le moment. Tu risques de perdre la récolte.</strong>}
+     <button type="button" data-plant-confirm aria-describedby={lastLeaf?warningId:undefined} disabled={candidate===s} onClick={()=>send(command,tick)}>{lastLeaf?"Confirmer la perte de la dernière feuille":"Confirmer"} · {tools[tool]}</button>
+     {lastLeaf&&<button type="button" data-plant-cancel onClick={()=>{pick("");menu.current?.focus();}}>Annuler le geste</button>}</>}
    </fieldset>:<p>{revision>=KQ_PLANT_COMMAND_LIMIT?"Limite de gestes atteinte.":"Gestes disponibles de la croissance à l’ouverture de la récolte."}</p>}
    <button type="button" aria-pressed={map} data-sylvain-target="plant-light" onClick={()=>setMap(!map)}>Lumière {map?"· disque plein = maximum":""}</button>
    <p>{indicators(after)}</p>

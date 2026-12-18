@@ -69,6 +69,10 @@ it("lets a no-Buddie player try all six phases without a server attempt", () => 
   }
   const restored=restoreLoicDiceExample(serializeLoicDiceExample(example));
   expect(restored).toEqual(example);
+  expect(restored?.state.competitionScoringVersion).toBe(2);
+  const old = restoreLoicDiceExample('{"version":1,"id":"test","startedAt":"2026-12-18T00:00:00Z","steps":1}');
+  expect(old?.state.phase).toBe("rolled");
+  expect(old?.state.competitionScoringVersion).toBeUndefined();
   expect(canReplaceLoicDiceExample(serializeLoicDiceExample(example))).toBe(true);
   expect(canReplaceLoicDiceExample('{"version":2,"id":"future-draft"}')).toBe(false);
   expect(restoreLoicDiceExample('{"version":1,"id":"test","startedAt":"2026-12-18T00:00:00Z","steps":19}')).toBeNull();

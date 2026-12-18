@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const { session, enabled, snapshot, pay, rate, log } = vi.hoisted(() => ({session:vi.fn(), enabled:vi.fn(), snapshot:vi.fn(), pay:vi.fn(), rate:vi.fn(), log:vi.fn()}));
+const { session, enabled, snapshot, summary, pay, rate, log } = vi.hoisted(() => ({session:vi.fn(), enabled:vi.fn(), snapshot:vi.fn(), summary:vi.fn(), pay:vi.fn(), rate:vi.fn(), log:vi.fn()}));
 vi.mock("@/lib/customer-backend", () => ({getCurrentCustomerSessionByBackend:session}));
 vi.mock("@/lib/kanab-quest-player-request-access", () => ({isKqGameRequestEnabled:enabled}));
-vi.mock("@/lib/supabase/kanab-quest-energy-backend", () => ({getKqEnergySnapshot:snapshot,payKqEnergy:pay}));
+vi.mock("@/lib/supabase/kanab-quest-energy-backend", () => ({getKqEnergySnapshot:snapshot,getKqEnergySummary:summary,payKqEnergy:pay}));
 vi.mock("@/lib/security-rate-limit", () => ({getRequestIp:()=>"127.0.0.1",hitRateLimit:rate,logRateLimitRejection:log}));
 import {GET,POST} from "./route";
 const request = (body:unknown) => new Request("http://localhost/api/arena/placard/energy",{method:"POST",body:JSON.stringify(body)});
@@ -22,6 +22,14 @@ describe("electricity payment API",()=>{
   snapshot.mockClear();expect((await GET(new Request("http://localhost/api/arena/placard/energy?runId=bad"))).status).toBe(400);expect(snapshot).not.toHaveBeenCalled();
  });
  beforeEach(()=>{vi.clearAllMocks();enabled.mockResolvedValue(true);session.mockResolvedValue({customerId:"owner",customer:{email:"owner@example.test"}});rate.mockResolvedValue({allowed:true});snapshot.mockResolvedValue({outstandingCents:603});pay.mockResolvedValue({paidCents:603});});
+ it("reads account invoices independently of crop quotes, without hiding service failures",async()=>{
+   const url = "http://localhost/api/arena/placard/energy?invoices=1&userId=foreign";
+   summary.mockResolvedValueOnce({outstandingCents:0,invoices:[]}).mockRejectedValueOnce(new Error("[supabase:energy] private"));
+   expect(await (await GET(new Request(url))).json()).toEqual({outstandingCents:0,invoices:[]});
+   expect(summary).toHaveBeenCalledWith("owner");
+   expect(snapshot).not.toHaveBeenCalled();
+   expect((await GET(new Request(url))).status).toBe(503);
+ });
  it("hides the feature when access is disabled",async()=>{enabled.mockResolvedValue(false);expect((await GET(getRequest())).status).toBe(404);expect((await POST(request({}))).status).toBe(404);expect(session).not.toHaveBeenCalled();});
  it("requires authentication before reading or paying",async()=>{session.mockResolvedValue(null);expect((await GET(getRequest())).status).toBe(401);expect((await POST(request({}))).status).toBe(401);expect(snapshot).not.toHaveBeenCalled();expect(pay).not.toHaveBeenCalled();expect(rate).not.toHaveBeenCalled();});
  it("reads the signed-in account and disables caching",async()=>{const response=await GET(getRequest());expect(snapshot).toHaveBeenCalledWith("owner");expect(response.headers.get("cache-control")).toContain("no-store");});

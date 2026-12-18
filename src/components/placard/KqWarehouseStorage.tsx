@@ -4,7 +4,7 @@ import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowUpRight, Check, ChevronDown, Clock3, PackageCheck, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
-import { KQ_STORAGE_CONTAINERS, KQ_STORAGE_METHODS, getKqStorageInventory } from "@/lib/kanab-quest-storage";
+import { KQ_STORAGE_OVERFLOW_CENTS_PER_GRAM, KQ_STORAGE_CONTAINERS, KQ_STORAGE_METHODS, getKqStorageInventory } from "@/lib/kanab-quest-storage";
 import { KQ_STORAGE_CONTAINER_ARTWORK } from "@/lib/kanab-quest-storage-artwork";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
@@ -131,6 +131,7 @@ export function KqWarehouseStorage({ onChanged, onBusyChange }: { onChanged?: ()
               <strong>{grams(placement.overflowUnits)} sans contenant</strong>
               <p>Range ce surplus pour le protéger. Le reste du lot demeure stocké.</p>
               {lot.overflowOffer && getOverflowQuote(snapshot, lot.flowerId) ? <>
+                <p>Reprise du surplus · {formatKqCash(KQ_STORAGE_OVERFLOW_CENTS_PER_GRAM)} TTC/g. {capacity && Number.isSafeInteger(capacity.freeUnits) && <>Place libre · {grams(capacity.freeUnits)}.</>} Les offres ordinaires dépendent de la qualité et du quota.</p>
                 <p>{formatKqCash(lot.overflowOffer.payoutCents)} TTC · environ <strong>{formatKqCash(lot.overflowOffer.netPayoutCents)} versés</strong> après TVA et charges échues. Le net est recalculé à la vente.</p>
                 <button type="button" disabled={!!pending || !!error} onClick={() => sale.review(lot.flowerId)}>Vendre les {grams(lot.overflowOffer.units)} de surplus</button>
               </> : <p>Aucune offre de reprise disponible pour le moment.</p>}

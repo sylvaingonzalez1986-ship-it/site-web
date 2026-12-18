@@ -199,7 +199,7 @@ export function KqDryerAirPlan({ state, failed, installedState = state, kind = "
     ? shared ? `${stillSupports} ${stillSupports === 1 ? "support mal brassé" : "supports mal brassés"} · cases hachurées`
       : `${stillCount} ${stillCount === 1 ? "case mal brassée" : "cases mal brassées"}` : "Supports bien brassés";
   return <section ref={motionRef} data-motion-enabled={motionEnabled || undefined} className={styles.dryerPlan} aria-labelledby={titleId} data-dryer-air-plan={kind === "drying" || undefined} data-storage-plan={kind === "storage" || undefined}>
-    <h4 id={titleId}>{kind === "drying" ? "Plan du séchoir" : "Plan du stockage"}</h4>
+    {kind === "drying" ? <h4 id={titleId}>Plan du séchoir</h4> : <h3 id={titleId}>Plan du stockage</h3>}
     {kind === "storage" && !!onMove && <button type="button" className={styles.secondary} aria-pressed={moveMode}
       disabled={!!confirmation || (disabled && !moveMode)} onClick={() => { stopSelecting(); setMoveMode(!moveMode); }}>
       {moveMode ? "Revenir aux lots" : "Déplacer le matériel"}

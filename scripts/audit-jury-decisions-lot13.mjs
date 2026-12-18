@@ -29,6 +29,7 @@ source = source.replace("'output/ux-implementation/jury'", "'output/clarity-lot1
       // Queue polling uses POST: stub it locally without matching a duel.
       if(method==='POST'&&action==='poll')return Response.json({matchStatus:'queued',flowerId:flower.id,queuedAt:new Date().toISOString()});
       if(method!=='GET')throw Error('Read-only fixture rejected '+method+' '+path);
+      if(path.endsWith('/runs'))return Response.json({activeRun:null,activeRuns:[]});
       if(state.mode==='error'&&['/bootstrap','/session'].some(s=>path.endsWith(s)))return Response.json({error:'Lecture de la réserve indisponible'},{status:503});
       if(state.mode==='loading'&&path.endsWith('/bootstrap'))await new Promise(resolve=>{state.releaseLoading=resolve;});`)
   .replace('state.mode=mode;state.readsFail=false;', 'state.mode=mode;delete state.flowerCount;state.readsFail=false;')
@@ -59,11 +60,18 @@ try{
   await page.focus(selector);await page.keyboard.press('Enter');await page.waitForSelector(kind==='ranked'?'#random-queue-title':'#remote-battle-title');
   assert.equal(await page.$eval('[data-jury-confirm-flower]',n=>n.dataset.juryConfirmFlower),id,'Confirmation uses the selected Flower');
   assert.match(await page.$eval('[data-jury-stock-consequence]',n=>n.textContent),/stock récolté.*conservé/);
+  const contribution=await page.$eval('dialog[open]',node=>node.textContent);
+  assert.match(contribution,/missions de duels/);
+  assert.match(contribution,kind==='ranked'?/duel humain sont convertis en points au Général/:/aucun point de duel au Général/);
   const dialog=await page.$eval('dialog[open]',n=>({overflow:n.scrollWidth>n.clientWidth+1,close:n.querySelector('header button').getBoundingClientRect().top>=0}));assert(!dialog.overflow&&dialog.close,'Confirmation fits and can be closed');
   await close();assert.equal(await page.$eval(selector,n=>document.activeElement===n),true,'Dialog restores exact action focus');await clean();
  };
  for(const width of [320,390,1440]){
   await page.setViewport({width,height:844,isMobile:width<700,hasTouch:width<700});await page.goto(origin,{waitUntil:'networkidle0'});await page.waitForSelector('[data-jury-flower-card]');await page.evaluate(()=>document.fonts.ready);
+  if(process.argv.includes('--contributions')){
+   await confirm('flower-demo','ranked');await confirm('flower-demo','training');
+   checks.push({width,case:'mission-and-ranking'});continue;
+  }
   const initial=await page.evaluate(()=>{
    const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
    return {ranked:rect('[data-culture-ranked-flower]'),training:rect('[data-culture-training-flower]'),card:rect('[data-jury-flower-card]'),detailsOpen:document.querySelector('[data-jury-flower-details]').open,copy:document.getElementById('jury-flower-use-flower-demo').textContent};
@@ -110,8 +118,10 @@ try{
   await show('loading',false);await page.waitForSelector('[data-jury-loading][role="status"]');assert.equal(await page.$('[data-jury-flower-card]'),null);await clean();await page.evaluate(()=>window.__jury.releaseLoading());await page.waitForSelector('[data-jury-flower-card]');checks.push({width,case:'loading',noFalseEmptyState:true});
   await show('error',false);await page.waitForSelector('[data-jury-loading][role="alert"]');assert.equal(await page.$('[data-jury-flower-card]'),null);assert.match(await page.$eval('[data-jury-loading]',n=>n.textContent),/indisponible/);await page.evaluate(()=>{window.__jury.mode='success';});await click('[data-jury-loading] button');await page.waitForSelector('[data-jury-flower-card]');await clean();checks.push({width,case:'error',retryRestoresReserve:true});
  }
+ if(!process.argv.includes('--contributions')){
  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);await show('multiple');await click(nextSelector);await waitCard('flower-1');const still=await scrollPosition();await new Promise(resolve=>setTimeout(resolve,700));assert.equal(await scrollPosition(),still,'Carousel never advances automatically');await clean();checks.push({width:390,case:'reduced-motion',navigationWorks:true,noAutoplay:true});
  await show('refresh');await click(nextSelector);await waitCard('flower-1');await page.evaluate(()=>{window.__jury.flowerCount=3;window.dispatchEvent(new Event('focus'));});await page.waitForFunction(()=>document.querySelectorAll('[data-jury-flower-card]').length===3);await waitCard('flower-1');assert.equal(await page.$eval('#placard-reserve nav [role="status"]',n=>n.getAttribute('aria-label')),'Carte 2 sur 3');await clean();checks.push({width:390,case:'count-refresh',selectedFlowerPreserved:true,counterUpdated:true});
+ }
  await page.setViewport({width:320,height:568,isMobile:true,hasTouch:true});await show('success');await confirm('flower-demo','training');await clean();checks.push({width:320,height:568,case:'short-screen',confirmationAccessible:true});
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log(JSON.stringify({checks:checks.length,errors,external}));
 }catch(error){if(page){await page.screenshot({path:resolve(output,'failure.png')});await writeFile(resolve(output,'failure.json'),JSON.stringify({message:error.message,layout:await page.evaluate(()=>({focus:document.activeElement?.outerHTML,track:[...document.querySelectorAll('#placard-reserve [role="list"]')].map(n=>({left:n.scrollLeft,width:n.clientWidth,children:[...n.children].map(c=>({id:c.id,left:c.offsetLeft}))}))})),text:await page.evaluate(()=>document.body.innerText),requests:await page.evaluate(()=>window.__jury?.requests)},null,2));}throw error;}

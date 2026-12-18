@@ -10,7 +10,7 @@ import { KqFinanceRecoveryNotice, useKqFinanceRecovery } from "./KqFinanceRecove
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { KQ_COMPUTER_PRICE_CENTS, type KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { getKqPlayerActionHours } from "@/lib/kanab-quest-player-action-costs";
-import type { KqEnergySnapshot } from "@/lib/kanab-quest-energy";
+import type { KqEnergySummary } from "@/lib/kanab-quest-energy";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { KqBusinessPanel } from "./KqBusinessPanel";
@@ -20,7 +20,7 @@ import styles from "./KqTreasuryManagement.module.css";
 
 type Confirmation = { title: string; description: string; body: Record<string, unknown>; cost: number; endpoint: "commerce" | "energy" };
 async function request<T>(api: KqTutorialApi, body?: Record<string, unknown>, endpoint: "commerce" | "energy" = "commerce"): Promise<T> {
-  const response = await api.request(`/api/arena/placard/${endpoint}${body || endpoint === "energy" ? "" : "?shop=1"}`, body
+  const response = await api.request(`/api/arena/placard/${endpoint}${body ? "" : endpoint === "energy" ? "?invoices=1" : "?shop=1"}`, body
     ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
     : { cache: "no-store", signal: AbortSignal.timeout(20_000) });
   const result = await response.json();
@@ -107,7 +107,7 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
   const recovery = useKqFinanceRecovery("invoices");
   const [stale, setStale] = useState(false);
   const [data, setData] = useState<KqCommerceSnapshot | null>(null);
-  const [energy, setEnergy] = useState<KqEnergySnapshot | null>(null);
+  const [energy, setEnergy] = useState<KqEnergySummary | null>(null);
   const [energyError, setEnergyError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -127,7 +127,7 @@ export function KqTreasuryManagement({ onOpenShop, onUpdated, onPrepareStock, on
       try {
         const [commerceResult, energyResult] = await Promise.allSettled([
           request<KqCommerceSnapshot>(api),
-          section === "invoices" ? request<KqEnergySnapshot>(api, undefined, "energy") : Promise.resolve(null),
+          section === "invoices" ? request<KqEnergySummary>(api, undefined, "energy") : Promise.resolve(null),
         ]);
         if (commerceResult.status === "rejected") throw commerceResult.reason;
         const result = commerceResult.value;

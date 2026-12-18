@@ -1,4 +1,5 @@
 "use client";
+import { kqDeadlineLabel } from "./kq-duration-label";
 import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -47,6 +48,7 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSow
 }) {
   const api = useKqTutorialApi();
   const [snapshot, setSnapshot] = useState<KqEnergySnapshot | null>(null);
+  const [liveNow, setLiveNow] = useState<number>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -65,7 +67,7 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSow
       const response = await api.request(`/api/arena/placard/energy${params.size ? `?${params}` : ""}`, { cache: "no-store" });
       const body = await response.json() as KqEnergySnapshot & { error?: string };
       if (!response.ok) throw new Error(body.error || "Compteur indisponible.");
-      if (id === generation.current) { setSnapshot(body); setError(""); }
+      if (id === generation.current) { setSnapshot(body); setLiveNow(body.serverNow ? Date.parse(body.serverNow) : undefined); setError(""); }
     } catch (reason) {
       if (id === generation.current) setError(reason instanceof Error ? reason.message : "Compteur indisponible.");
     } finally {
@@ -79,6 +81,24 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSow
     const invalidate = () => { generation.current++; };
     return () => { invalidate(); unsubscribe(); };
   }, [refresh, api]);
+  useEffect(() => {
+    const next = snapshot?.storageClimate?.nextBillingAt;
+    if (!next || selectedMode || campaign) return;
+    const resume = () => { if (!document.hidden && !inFlight.current) void refresh(); };
+    const start = snapshot.serverNow ? Date.parse(snapshot.serverNow) : NaN;
+    const received = performance.now();
+    const timer = window.setInterval(() => {
+      if (!Number.isFinite(start) || document.hidden) return;
+      const now = start + performance.now() - received;
+      setLiveNow(now);
+      if (start < Date.parse(next) && now >= Date.parse(next)) {
+        window.clearInterval(timer);
+        resume();
+      }
+    }, 15_000);
+    document.addEventListener("visibilitychange", resume);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", resume); };
+  }, [snapshot, selectedMode, campaign, refresh]);
   const quote = lockedQuote ?? (campaign ? snapshot?.quotes?.balanced : selectedMode ? snapshot?.quotes?.[selectedMode] : undefined);
   const warehouse = lockedQuote ? lockedWarehouse : snapshot?.warehouse;
   const recordedCampaign = Boolean(campaignMembers?.length);
@@ -220,7 +240,7 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSow
       { label: "Électricité", value: warehouse.energyCostCents, displayValue: formatKqCash(warehouse.energyCostCents), tone: "gold" },
       { label: "Consommables", value: warehouse.consumablesCostCents, displayValue: formatKqCash(warehouse.consumablesCostCents), tone: "teal" },
     ]} />{lockedQuote ? <>{supplierInvoice ? <p>{supplierInvoice.remainingCents === 0 ? "Facture fournisseur réglée." : <>Facture fournisseur : <strong>{formatKqCash(supplierInvoice.remainingCents)}</strong> à régler avant le <time dateTime={supplierInvoice.dueAt}>{new Date(supplierInvoice.dueAt).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</time>.</>}</p> : null}<p><Link href="/arene/placard?view=staff&section=accounting">Consulter les factures fournisseur</Link></p></> : <details><summary>Quand les consommables sont-ils facturés ?</summary><KqHelpGrid art="help-accounts" items={[
-  { label: "Après le lancement", value: "5 jours réels", detail: "30 jours de jeu.", art: "help-time" },
+  { label: "Après le lancement", value: "5 jours réels", detail: "Vérifie la date sur la facture.", art: "help-time" },
   { label: "Au lancement", value: "Aucun débit", detail: "Consommables réglés à l’échéance." },
 ]} /></details>}</> : !physicalQuote && (quote || snapshot) ? <p><strong>{units} tente{units>1?"s":""} {lockedQuote ? "pour cette culture" : "dans ton installation"}</strong></p> : null}
     {selectedMode && snapshot?.chanvrierStrength === "green-thumb" ? <p><Leaf size={16} /> Main Verte · +2 XP au départ, en plus du bonus de ton Buddie.</p> : null}
@@ -281,7 +301,7 @@ export function KqEnergyPanel({ selectedMode, onModeChange, onQuoteChange, onSow
     </div> : null}
     {selectedMode && quote && snapshot?.dogCare ? <p><strong>Total prévu : {formatKqCash(quote.totalCents + snapshot.dogCare.nextTotalCents)}</strong> · électricité et soins du compagnon.</p> : null}
     {snapshot && !selectedMode ? <>
-      {snapshot.storageClimate && (snapshot.storageClimate.code || snapshot.storageClimate.outstandingCents > 0) && <p><strong>Climatisation du stockage : {formatKqCash(snapshot.storageClimate.monthlyCostCents)} / mois de jeu</strong> · {snapshot.storageClimate.areaM2} m². Facturée séparément des cultures, tous les 5 jours réels.{snapshot.storageClimate.outstandingCents > 0 ? ` ${formatKqCash(snapshot.storageClimate.outstandingCents)} d’impayés inclus dans le solde ci-dessous.` : ""} <Link href="/arene/placard?view=staff&section=accounting">Voir les factures</Link></p>}
+      {snapshot.storageClimate && (snapshot.storageClimate.code || snapshot.storageClimate.outstandingCents > 0) && <p><strong>Climatisation du stockage : {formatKqCash(snapshot.storageClimate.monthlyCostCents)} / mois de jeu</strong> · {snapshot.storageClimate.areaM2} m². Facturée séparément chaque mois de jeu. {snapshot.storageClimate.nextBillingAt && <>Prochaine échéance le <time dateTime={snapshot.storageClimate.nextBillingAt}>{kqDeadlineLabel(snapshot.storageClimate.nextBillingAt, liveNow)}</time>.</>}{snapshot.storageClimate.outstandingCents > 0 ? ` ${formatKqCash(snapshot.storageClimate.outstandingCents)} d’impayés inclus dans le solde ci-dessous.` : ""} <Link href="/arene/placard?view=staff&section=accounting">Voir les factures</Link></p>}
       {snapshot.bestGramsPerKwh !== null ? <p><Leaf size={16} /> Record personnel : {Number(snapshot.bestGramsPerKwh).toLocaleString("fr-FR")} g/kWh</p> : null}
       {due > 0 ? <div className={styles.payment}><strong>Électricité et soins restant dus : {formatKqCash(due)}</strong><button type="button" disabled={pending || snapshot.cashCents < due} onClick={() => void pay()}>{pending ? "Règlement…" : `Régler l’électricité et les soins · ${formatKqCash(due)}`}</button><p>Sinon, tes prochaines ventes règlent automatiquement les factures, dans la limite de 50 % de chaque versement. Tu peux continuer à jouer.</p>{snapshot.cashCents < due ? <small>Trésorerie disponible : {formatKqCash(snapshot.cashCents)}</small> : null}</div> : <p className={styles.stamp} data-paid><Check size={17} /> Aucune facture d’électricité ou de soins en attente</p>}
       {!lockedQuote && snapshot.invoices.length > 0 ? <details><summary>Dernières factures d’énergie et de soins · {snapshot.invoiceCount} cycles au total</summary><ul>{snapshot.invoices.map((item) => <li key={item.runId}><span>{new Date(item.createdAt).toLocaleDateString("fr-FR")} · {KQ_ENERGY_MODES[item.quote.mode].name}<small>Cycle {item.runId.slice(0, 8)}</small>{item.dogCare ? <small>Électricité : {formatKqCash(item.quote.totalCents)} · Nourriture : {formatKqCash(item.dogCare.foodCents)}{item.dogCare.vetCents > 0 ? ` · Vétérinaire : ${formatKqCash(item.dogCare.vetCents)}` : ""} · Soins prélevés à la récolte : {formatKqCash(item.dogCare.paidCents)}</small> : null}</span><b>{formatKqCash(item.totalCents)}<small>{item.remainingCents ? `${formatKqCash(item.remainingCents)} restants` : "Réglée"}</small></b></li>)}</ul></details> : null}

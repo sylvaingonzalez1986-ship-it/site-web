@@ -5,6 +5,7 @@ import { AppDialog } from "@/components/ui/AppDialog";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
+import { KQ_STORAGE_OVERFLOW_CENTS_PER_GRAM } from "@/lib/kanab-quest-storage";
 import { getOverflowQuote, newOverflowReceipt } from "@/lib/kq-overflow-sale";
 import { useKqPlayerActionTime } from "./KqPlayerActionTime";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
@@ -111,11 +112,13 @@ export function useKqOverflowSale(snapshot: KqStorageSnapshot | null, options: {
         <strong>{quote.name}</strong>
         <dl>
           <div><dt>{receipt ? "Surplus vendu" : "Surplus à vendre"}</dt><dd>{mass(amounts.units)}</dd></div>
+          {!receipt && <div><dt>Tarif de reprise du surplus</dt><dd>{formatKqCash(KQ_STORAGE_OVERFLOW_CENTS_PER_GRAM)} TTC/g</dd></div>}
+          {!receipt && snapshot && Number.isSafeInteger(snapshot.capacity?.freeUnits) && <div><dt>Place libre au stockage</dt><dd>{mass(snapshot.capacity.freeUnits)}</dd></div>}
           <div><dt>{receipt ? "Montant TTC" : "Offre TTC estimée"}</dt><dd>{formatKqCash(amounts.payoutCents)}</dd></div>
           <div><dt>{receipt ? "Net versé" : "Net estimé"}</dt><dd>{formatKqCash(amounts.netPayoutCents)}</dd></div>
         </dl>
         {receipt ? <p role="status">Vente manuelle enregistrée le {new Date(receipt.soldAt).toLocaleString("fr-FR")}.</p> : <>
-          {state === "review" && <><p>{work.label}</p><p>Poids recalculé selon le quota du grossiste. Le surplus non vendu reste à ranger. Net après TVA et charges.</p></>}
+          {state === "review" && <><p>{work.label}</p><p>Poids recalculé selon le quota du grossiste. Tu peux annuler et choisir un contenant pour comparer plus tard les offres ordinaires, selon la qualité et les quotas. Le surplus non vendu reste à ranger. Net après TVA et charges.</p></>}
           <div role="status">{busy ? "En cours…" : state === "review" && stale ? "Offre à actualiser avant de vendre." : work.requiresVerification && state === "review" ? "Durée à vérifier avant de vendre." : short && state === "review" ? "Temps de travail insuffisant aujourd’hui." : sale.message}</div>
           {state === "review" && !stale && (short || work.requiresVerification) &&
             <button type="button" className={styles.action} disabled={busy} onClick={() => api.notify("kq:player-work-updated")}>Actualiser les disponibilités</button>}

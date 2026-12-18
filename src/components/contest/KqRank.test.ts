@@ -20,6 +20,17 @@ describe("Le Général, relevé privé",()=>{
     expect(rendered.includes("aucun candidat")).toBe(size<=10);
     expect(rendered).not.toContain("NaN");
   });
+  it("sépare la surprise des places vacantes et réserve le minimum aux relevés confirmés",()=>{
+    const pool=makeRankFixture(7);
+    expect(html(pool)).not.toContain("minimum par saison");
+    const rendered=html({...pool,poolGrams:100, funding:{base:100,carry:0,sales:6.1,adjustments:-10,supplement:3.9}});
+    expect(rendered).toContain("100 g minimum par saison");
+    expect(rendered).toContain("− 10 g d’ajustements");
+    expect(rendered).toContain("+ 3,9 g pour maintenir le minimum");
+    expect(rendered).toContain("aucun candidat, part vacante sans tirage");
+    expect(rendered).toContain("720 dernières heures réelles");
+    expect(rendered).not.toContain("Fleur Surprise incluse");
+  });
   it("affiche les ex æquo du seuil sans les envoyer au tirage",()=>{
     const pool=makeRankFixture(11,"tie");
     expect(pool.surpriseReward.eligiblePlayers).toBe(0);

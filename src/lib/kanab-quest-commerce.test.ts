@@ -14,6 +14,18 @@ function consume(s: KqCommerceState, item: KqCommerceStock, q: KqCommerceOffer) 
   if (s.campaign) { s.campaign.directUsed += q.directCost; s.campaign.shopUsed += q.shopCost; s.campaign.shopGoodUnits=q.shopGoodUnitsAfter; s.campaign.shopBadUnits=q.shopBadUnitsAfter; s.campaign.goodUnits = q.goodUnitsAfter; s.campaign.disappointmentUnits = q.disappointmentAfter; }
 }
 describe("Three sales channels", () => {
+  it("applies the raw flower boundary before quoting and never promises a spent quota",()=>{
+    const current = { ...state, online: {version:1} as KqCommerceState["online"] };
+    const accepted = {...stock,juryScore:6.50}, rejected = {...stock,juryScore:6.49};
+    expect(quoteKqCommerce(current,accepted,"cbd-shop","advised",1000).payoutCents).toBe(30000);
+    expect(quoteKqCommerce(current,accepted,"wholesale","advised",1000).payoutCents).toBe(21000);
+    expect(quoteKqCommerce(current,rejected,"cbd-shop").reason).toMatch(/refuse/);
+    expect(quoteKqCommerce(current,rejected,"wholesale","advised",1000).payoutCents).toBeLessThanOrEqual(3000);
+    const exhausted = quoteKqCommerce({...current,wholesale:{remainingEquivalentUnits:0,capacityEquivalentUnits:1000,resetsAt:null}},accepted,"wholesale");
+    expect(exhausted.units).toBe(0);
+    expect(exhausted.reason).toMatch(/épuisée/);
+    expect(exhausted.reason).not.toContain("24 h");
+  });
   it.each([20, 21, 100, 101, 1000])("keeps volume growth and periodic recruitment beyond %i partners, with bounded prices", (partners) => {
     const established = { ...state, shopPartners: partners, campaign: { ...state.campaign!, shopPartnersStart: partners } };
     const units = 1_000_000;

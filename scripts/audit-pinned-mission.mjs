@@ -46,7 +46,7 @@ try {
  const clickText=async(text)=>page.$$eval('button',(buttons,text)=>{const button=buttons.find(b=>b.textContent===text);if(!button)throw new Error('Missing button '+text);button.click();},text);
  const check=async(name,width)=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,name+' overflow');assert.deepEqual(await page.evaluate(()=>window.__writes),[]);observations.push({name,width});};
  const checkUnpinned=async(name,width,expectedGets=0)=>{
-  await page.waitForSelector('main[data-placard-lobby]');
+  await page.waitForSelector('[data-placard-lobby]');
   assert.equal(await page.$$('[data-pinned-mission]').then(items=>items.length),0,name+' has no pinned objective');
   assert.equal(await page.$$eval('button',buttons=>buttons.some(button=>button.textContent==='Choisir un objectif')),false,name+' has no empty objective action');
   await page.evaluate(async()=>{window.__refresh();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});

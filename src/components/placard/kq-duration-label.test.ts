@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { KQ_DEFAULT_DRYING_CLIMATE, projectKqDryingClimate } from "@/lib/kanab-quest-drying-climate";
 import { KqDryingClimateControls } from "./KqDryingClimateControls";
-import { staffClockPreview } from "./kq-duration-label";
+import { kqDeadlineLabel, staffClockPreview } from "./kq-duration-label";
 
 const now = Date.UTC(2026, 11, 12);
 const iso = (hours: number) => new Date(now + hours * 3_600_000).toISOString();
@@ -29,4 +29,10 @@ describe("new periods relative to the snapshot clock", () => {
     expect(html).toMatch(/Réglage enregistré : <strong>[^<]+ j de jeu ≈ [^<]+ réelles/);
     expect(html).toContain("Les lots déjà au séchage gardent leur échéance.");
   });
+});
+
+it("uses the supplied time instead of a fixed delay for climate and quota",()=>{
+  for (const delay of [8,24,40,120]) expect(kqDeadlineLabel(iso(delay),now)).toContain("dans "+delay+" h");
+  expect(kqDeadlineLabel(iso(8),now + 10 * 3600000)).toContain("à actualiser");
+  expect(kqDeadlineLabel(null,now)).toContain("à confirmer");
 });

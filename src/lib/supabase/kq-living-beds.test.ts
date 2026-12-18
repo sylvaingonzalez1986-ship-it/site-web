@@ -1141,6 +1141,8 @@ it("transfère deux récoltes comparables au Stockage une seule fois après le S
   END $$;
  `);
  await db.exec(read("20261213141000_kq_harvest_origin"));
+ await db.exec(read("20261218121000_kq_harvest_mass_receipt"));
+ await db.exec(read("20261218170000_kq_drying_transfer_receipt_replay"));
  const [{user_id:owner,bac,grand}]= (await db.query<{user_id:string;bac:string;grand:string}>(`
   SELECT user_id,max(run_id::text) FILTER(WHERE zone_id='bac') bac,max(run_id::text) FILTER(WHERE zone_id='grand') grand
   FROM kq_bed_habitat_history WHERE flower_fit=8 OR zone_id='grand' GROUP BY user_id HAVING count(DISTINCT zone_id)=2`)).rows;
@@ -1165,6 +1167,7 @@ it("transfère deux récoltes comparables au Stockage une seule fois après le S
   async rpc(name:string,args:Record<string,unknown>) {
    rpcNames.push(name);
    const parameters=name==="rpc_kq_bed_flower_bonus"?[args.p_user_id,args.p_run_id]:
+    name==="rpc_kq_record_harvest_mass_receipt"?[args.p_user_id,args.p_run_id,args.p_expected_updated_at,args.p_receipt]:
     name==="rpc_kq_update_run_state"?[args.p_user_id,args.p_run_id,args.p_expected_updated_at,args.p_action,args.p_next_state,args.p_flower]:
     name==="rpc_kq_transfer_dried_lot"?[args.p_user_id,args.p_flower_id]:null;
    if(!parameters)throw Error("unexpected RPC: "+name);
@@ -1197,6 +1200,9 @@ it("transfère deux récoltes comparables au Stockage une seule fois après le S
   await expect(applyKqPlayerRunAction(owner,run,"resolve",{expectedStageIndex:4})).rejects.toThrow();
   const options={expectedStageIndex:4,expectedZoneId:zone,dryingMethod:"net-dry-trim" as const};
   const book=await applyKqPlayerRunAction(owner,run,"advance",options);
+  const massReceipt=book.state.harvestMassReceipt;
+  expect(massReceipt).toMatchObject({version:1,basis:"flowers-only",lotId:run,zoneId:zone,varietyCode:base.varietyCode});
+  expect(massReceipt!.initialFreshGrams).toBeCloseTo(massReceipt!.dryReferenceGrams+massReceipt!.initialWaterGrams,1);
   await expect(applyKqPlayerRunAction(owner,run,"advance",{...options,expectedZoneId:"inconnue"})).rejects.toThrow("ne correspond plus à la zone");
   const booking=book.state.cultureCycle?.dryingMethod;
   expect(booking).toMatchObject({code:"net-dry-trim",aromaLoss:2});
@@ -1210,6 +1216,7 @@ it("transfère deux récoltes comparables au Stockage une seule fois après le S
   const final=await applyKqPlayerRunAction(owner,run,"advance",{expectedStageIndex:5});
   const retry=await applyKqPlayerRunAction(owner,run,"advance",{expectedStageIndex:5});
   expect(final.persistedFlower).not.toBeNull();
+  expect(final.state.harvestMassReceipt).toEqual(massReceipt);
   expect(retry).toMatchObject({state:final.state,persistedFlower:{id:final.persistedFlower!.id,status:"available"},replayed:true});
   expect(Date.parse(retry.persistedFlower!.createdAt)).toBe(Date.parse(final.persistedFlower!.createdAt));
   expect((await db.query("SELECT kq_drying_pending_transfers($1) lots",[owner])).rows[0]).toMatchObject({
@@ -1269,7 +1276,8 @@ it("transfère deux récoltes comparables au Stockage une seule fois après le S
   const [receipt,retry]=await Promise.all([move(lot.flowerId),move(lot.flowerId)]) as KqDryingTransferReceipt[];
   expect(receipt).toMatchObject({flowerId:lot.flowerId,units:Math.round(lot.grams*10)});
   expect(Date.parse(receipt.transferredAt)).toBe(ready);
-  expect(retry).toEqual(receipt);
+  expect(receipt.replayed).toBe(false);
+  expect(retry).toEqual({...receipt,replayed:true});
   const saved=(await rows()).find(row=>row.state.flowerId===lot.flowerId)!;
   expect(saved.original_units).toBe(receipt.units);
   expect(saved.state.origin).toMatchObject({source:"manual",zoneId:zone,
@@ -1289,7 +1297,7 @@ it("transfère deux récoltes comparables au Stockage une seule fois après le S
  db=native?concurrent():new PGlite(database);
  await clock(ready+3600000);
  expect(await queued()).toEqual([]);
- expect(await move(first.flowerId)).toEqual(persisted.find(row=>row.state.flowerId===first.flowerId)?.state.dryingTransfer);
+ expect(await move(first.flowerId)).toEqual({...persisted.find(row=>row.state.flowerId===first.flowerId)?.state.dryingTransfer,replayed:true});
  expect(await rows()).toEqual(persisted);
  const dryAt=iso(instant);
  for(const version of [1,2,3,4,5,6]){
@@ -1370,7 +1378,8 @@ it("part d’un bac vide et joue les cinq rendez-vous jusqu’au lot rangé sans
   await act("shelf");
   const receipt=await act("store");
   expect(receipt).toMatchObject({units:Math.round((await c.status()).state!.harvestGrams!*10)});
-  expect(await act("store")).toEqual(receipt);
+  expect(receipt?.replayed).toBe(false);
+  expect(await act("store")).toEqual({...receipt,replayed:true});
   const end=await c.status();
   expect(end.lot?.baseline.care.terpenes).toBe(end.state?.care?.terpenes);
   expect(end.bed?.cycles).toBe(1);
@@ -1846,7 +1855,8 @@ it("change le paillage en culture et garde les traces après absence, récolte e
   await act("net");await act("dry");await act("roll");await act("resolve");await act("finish");await act("shelf");
   const receipt=await act("store");
   expect(receipt?.units).toBeGreaterThan(0);
-  expect(await act("store")).toEqual(receipt);
+  expect(receipt?.replayed).toBe(false);
+  expect(await act("store")).toEqual({...receipt,replayed:true});
   const end=await c.status();
   if(!covered) extinctWormWitness=owner;
   if(covered&&inspect) restedWaterWitness=owner;

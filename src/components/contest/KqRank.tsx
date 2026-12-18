@@ -1,4 +1,5 @@
 "use client";
+import { ArenaRewardFunding } from "./ArenaRewardFunding";
 import { KqGameLoading } from "../placard/KqGameLoading";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -28,7 +29,7 @@ function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
   const remaining = viewer ? Math.max(0, pool.minimumHumanBattles - viewer.battles) : null;
   const draw = rank && rank > ARENA_CUSTOMER_REWARD_TOP_SIZE && viewer?.eligible;
   const shares = pool.topRewards.reduce((sum,row) => sum + row.estimatedGrams,0);
-  const vacant = pool.wholePoolGrams - shares - (surprise.eligiblePlayers ? surprise.estimatedGrams : 0);
+  const vacant = pool.wholePoolGrams - shares - surprise.estimatedGrams;
   const next = summary?.nextRank;
   const grant = settled ? viewer?.grant : null;
   return <section className={css.sheet} aria-label="Mon rang et mes gains">
@@ -48,14 +49,16 @@ function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
     {known && <details data-loic-rank-details data-loic-contributions={score ? "ready" : "unavailable"}><summary data-sylvain-target="general-points">Mes points et le rang suivant</summary>
       {score ? <><p>Carnet : {number(score.notebookScore)} pts · Duels : {number(score.placardScore)} pts · Entreprise : {number(score.businessScore)} pts.</p>
       {tasting && <p>Chaque fleur admissible distincte achetée avec avis validé vaut {ARENA_POINTS_PER_FLOWER} pts. Tes {number(score.duelSeasonPoints)} pts de duels sont convertis en {number(score.placardScore)} pts au Général, avec un rendement décroissant.</p>}</> : <p>Détail des contributions indisponible.</p>}
+      {tasting && <p>L’entreprise cumule les points de surface moyenne cultivée sur les 720 dernières heures réelles, de ventes HT de la saison et de réputation actuelle. Chaque contribution progresse de moins en moins vite. Les dépenses ne sont pas déduites. Tu peux gagner des points même à perte. Les points d’entreprise seuls ne qualifient pas pour le Pot.</p>}
       <p>{next ? "Rang #" + next.rank + " : " + number(next.score) + " pts" + (summary?.score != null ? " · Écart : " + number(next.score - summary.score) + " pts." : ".") : rank === 1 ? "Tu es en tête." : "Pas encore de rang de référence."}
       {summary && summary.tied > 1 && " " + summary.tied + " ex æquo à ton rang."} {tasting && "À égalité de total, le Carnet départage, puis les duels et l’entreprise."}</p>
       <p>Qualification : {viewer?.battles}/{pool.minimumHumanBattles} duels humains terminés{tasting && " ou " + (viewer?.tastedFlowerCount ?? "—") + "/1 fleur admissible avec avis validé"}. Un adversaire et une Fleur d’Arène sont nécessaires par duel.</p>
     </details>}
     <details><summary>Répartition du Pot · {grams(pool.poolGrams)}</summary>
+      <ArenaRewardFunding pool={pool} />
       {settled ? <p>Seule une attribution confirmée fait foi.</p> : summary && <>
-        <p>Top 10 : {grams(shares)} de parts individuelles estimées. Fleur Surprise : {grams(surprise.estimatedGrams)} · {surprise.eligiblePlayers ? surprise.eligiblePlayers + " éligibles hors Top 10, une chance chacun." : "aucun candidat, pas de tirage."}</p>
-        <p>Parts vacantes : {grams(vacant)}{!surprise.eligiblePlayers && " (Fleur Surprise incluse)"}. Fraction hors partage : {grams(pool.carriedGrams)}. {pool.formulaVersion === ARENA_CUSTOMER_PRIZE_FORMULA ? "Report prévu sur la saison suivante." : "Pas de redistribution aux autres joueurs."}</p>
+        <p>Top 10 : {grams(shares)} de parts individuelles estimées. Fleur Surprise : {grams(surprise.estimatedGrams)} · {surprise.eligiblePlayers ? surprise.eligiblePlayers + " éligibles hors Top 10, une chance chacun." : "aucun candidat, part vacante sans tirage."}</p>
+        <p>Places vacantes du Top 10 · {grams(vacant)}. Fraction hors partage : {grams(pool.carriedGrams)}. {pool.formulaVersion === ARENA_CUSTOMER_PRIZE_FORMULA ? "Report prévu sur la saison suivante." : "Pas de redistribution aux autres joueurs."}</p>
         <ol>{pool.topRewards.map((r,i) => <li key={r.entryKey ?? i}><span>#{r.rewardRank} · {r.pseudo}</span><b>≈ {grams(r.estimatedGrams)}</b></li>)}</ol>
       </>}
       <p>Les grammes entiers sont répartis selon les plus forts restes. {tasting && "Les ex æquo se partagent les places couvertes jusqu’à la 10e. Les grammes indivisibles suivent l’ordre des identifiants. Les parts inéligibles restent vacantes."}</p>

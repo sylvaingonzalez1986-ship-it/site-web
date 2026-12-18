@@ -123,15 +123,15 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
       const finished = [...new Set([...next.completed.filter(id => !before.completed.includes(id)), ...(next.cycle?.steps ?? []).filter(id => !before.cycle?.steps?.includes(id))])];
       if (finished.length) {
         const nextGuide = getSylvainGuide(next, action.observations);
-        const names = nextGuide.lessons
-          .filter(({ lesson }) => finished.includes(lesson.id)).map(({ lesson }) => lesson.title);
-        setFeedback(practiceOnly ? "Geste essayé dans la démonstration. Ta vraie partie ne change pas." : finished.includes("launch") ? "Semis confirmé. Ta culture apparaît dans le suivi."
-          : nextGuide.initialComplete && !getSylvainGuide(before, action.observations).initialComplete
-          ? "Parcours de départ terminé."
-          : names.length === 1 ? `Étape validée — ${names[0]}.` : `${names.length} étapes validées.`);
+        setFeedback(practiceOnly ? "Essai en démo."
+          : finished.includes("sale") ? "Vente confirmée."
+          : finished.includes("transfer") ? "Transfert confirmé."
+          : finished.includes("launch") ? "Semis confirmé."
+          : nextGuide.initialComplete && !getSylvainGuide(before, action.observations).initialComplete ? "Départ terminé."
+          : finished.length === 1 ? "Étape validée." : `${finished.length} étapes validées.`);
       }
     } else {
-      setFeedback(action.type === "skip" ? "Étape passée. Tu peux la relire dans le guide de Loïc." : "");
+      setFeedback(action.type === "skip" ? "Étape passée." : "");
     }
     return next;
   }, [accountId, practiceOnly]);
@@ -373,6 +373,10 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
     !!(observations.focalLot.flowerId || observations.focalLot.runId) && !sameKqLoicObject(state.cycle, observations.focalLot);
   const emptyRoom = (!current || cycleLesson.has(current.id)) && observations.hints.room;
   const status = storageUnavailable ? "Ce navigateur n’a pas pu enregistrer la progression." : guide.recovery ? "" : feedback;
+  const dialogue = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (status && dialogue.current) dialogue.current.scrollTop = 0;
+  }, [status, current?.id]);
   const closeButton = <button type="button" className={styles.closeGuide} data-sylvain-control="close"
     aria-label="Fermer le guide" title="Fermer le guide" onClick={() => toggleMode({ type: "off" })}>
     <X size={20} aria-hidden="true" />
@@ -383,19 +387,19 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
       data-guide-revision="parcours-5" data-mode={state.mode} data-lesson={current?.id} hidden={!shown}>
       {shown && <section className={styles.guide} aria-labelledby={titleId} data-invitation={invite || undefined}>
         {invite && closeButton}
-        <div className={styles.dialogue}>
+        <div ref={dialogue} className={styles.dialogue}>
           {invite && <Image src={`/placard/tutorial/sylvain-${portrait(current)}-v1.webp`} alt="" width={76} height={76} unoptimized className={styles.portrait} />}
           <div className={styles.copy}>
             {!invite && closeButton}
+            <p className={status ? styles.status : styles.srOnly} role="status">
+              {!storageUnavailable && status && <Check size={14} aria-hidden="true" />}
+              {status || (active && current ? `Étape proposée — ${step?.label ?? current.title}.` : "")}
+            </p>
             {!invite && <span className={styles.speaker}>Loïc{replay ? " · Relecture" : stage ? ` · Étape ${stage} sur ${initialLessons.length}` : ""}</span>}
             <h2 id={titleId}>{title}</h2>
             {invite ? <p>{inviteBody}</p> : active && instruction && !dialogHost ? <p className={hint ? styles.hint : undefined}>{instruction}</p> : null}
             {active && !current ? <p>{emptyRoom || (guide.initialComplete || guide.pastFirstCulture ? "Reprends une culture ou choisis un autre parcours avec Loïc." : "Retrouve les gestes de ta ferme dans le guide de Loïc.")}</p> : null}
             {active && otherLot && <p>Un autre lot est ouvert. Le lot suivi ne change pas sans ton choix.</p>}
-            <p className={status ? styles.status : styles.srOnly} role="status">
-              {!storageUnavailable && status && <Check size={14} aria-hidden="true" />}
-              {status || (active && current ? `Étape proposée — ${step?.label ?? current.title}.` : "")}
-            </p>
           </div>
         </div>
         <div className={styles.actions}>

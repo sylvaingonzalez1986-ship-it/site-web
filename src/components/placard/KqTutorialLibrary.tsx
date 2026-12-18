@@ -56,6 +56,7 @@ function readLocalProof(key: string) {
 function LibraryContents({ mode, guide, history, destination, relevant, onRetry, onAction, onSelect, onNavigate, ownerId, cycle, practiceOnly }: LibraryProps) {
   const notebookProof = useSyncExternalStore(subscribeExerciseProof, () => readLocalProof(notebookPracticeProofKey(ownerId ?? "anonymous")), emptyProof);
   const diceProof = useSyncExternalStore(subscribeExerciseProof, () => ownerId ? readLocalProof(`kq:loic:dice:proof:v1:${encodeURIComponent(ownerId)}`) : "", emptyProof);
+  const [path, setPath] = useState<(typeof LOIC_POINT_PATHS)[number]>(LOIC_POINT_PATHS[0]);
   const [farmAnswer, setFarmAnswer] = useState<"wait" | "transfer" | undefined>();
   const navigate = useDialogNavigation();
   const active = mode === "active";
@@ -97,33 +98,37 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
     </div>}
     <section className={styles.librarySection} data-loic-point-paths aria-label="Les trois parcours de Loïc">
       <h3>Choisis ton parcours</h3>
-      <ul className={styles.pathways}>
-        {LOIC_POINT_PATHS.map(path => <li key={path.id} data-loic-point-path={path.id}>
-          <div className={styles.pathIntroduction}>
-            <strong>{path.title}</strong>
-            <span>{path.intro}</span>
-            {(path.id === "arena" && diceProof || path.id === "tasting" && notebookProof === KQ_NOTEBOOK_PRACTICE_PROOF)
-              && <small className={styles.lessonStatus} data-loic-path-proof="practice">Essayé</small>}
-            <button type="button" className={styles.primary} onClick={() => navigate(() => {
-              if (path.id === "farm" && !active) onAction({type:mode === "invited" ? "start" : "resume"});
-              if (path.id === "farm" && cycle?.flowerId) {
-                const next = cycle.sold ? "bed" : cycle.transferred ? "storage" : "drying";
-                const href = getKqLoicCycleHref(cycle,next);
-                if (href) { onNavigate({...path.destination,href}); return; }
-              }
-              if (path.id === "farm" && cycle?.runId) {
-                const href = getKqLoicCycleHref(cycle,"game");
-                if (href) { onNavigate({view:"game",href}); return; }
-              }
-              onNavigate(path.destination);
-            })}><KqPrintedArt kind={path.id === "farm" ? "warehouse" : path.id === "arena" ? "arena" : "field-guide"} variant="destination" className={styles.pathArt} />{path.id === "farm" && cycle ? "Reprendre mon suivi" : path.action}</button>
-          </div>
-          <details>
-            <summary>Détails du parcours</summary>
-            <p>{path.detail}</p>
-          </details>
-        </li>)}
-      </ul>
+      <div className={styles.pathChoices} role="group" aria-label="Parcours">
+        {LOIC_POINT_PATHS.map(choice => <button key={choice.id} type="button" data-loic-point-path={choice.id}
+          aria-pressed={choice.id === path.id} onClick={() => setPath(choice)}>
+          {choice.id === "farm" ? "Ferme" : choice.id === "arena" ? "Table" : "Carnet"}
+        </button>)}
+      </div>
+      <div key={path.id} className={styles.pathways} data-loic-path-detail={path.id}>
+        <div className={styles.pathIntroduction}>
+          <strong aria-live="polite">{path.title}</strong>
+          <span>{path.intro}</span>
+          {(path.id === "arena" && diceProof || path.id === "tasting" && notebookProof === KQ_NOTEBOOK_PRACTICE_PROOF)
+            && <small className={styles.lessonStatus} data-loic-path-proof="practice">Essayé</small>}
+          <button type="button" className={styles.primary} onClick={() => navigate(() => {
+            if (path.id === "farm" && !active) onAction({type:mode === "invited" ? "start" : "resume"});
+            if (path.id === "farm" && cycle?.flowerId) {
+              const next = cycle.sold ? "bed" : cycle.transferred ? "storage" : "drying";
+              const href = getKqLoicCycleHref(cycle,next);
+              if (href) { onNavigate({...path.destination,href}); return; }
+            }
+            if (path.id === "farm" && cycle?.runId) {
+              const href = getKqLoicCycleHref(cycle,"game");
+              if (href) { onNavigate({view:"game",href}); return; }
+            }
+            onNavigate(path.destination);
+          })}><KqPrintedArt kind={path.id === "farm" ? "warehouse" : path.id === "arena" ? "arena" : "field-guide"} variant="destination" className={styles.pathArt} />{path.id === "farm" && cycle ? "Reprendre mon suivi" : path.action}</button>
+        </div>
+        <details>
+          <summary aria-label={`Détails du parcours · ${path.title}`}>Détails du parcours</summary>
+          <p>{path.detail}</p>
+        </details>
+      </div>
       <details className={styles.help} data-loic-farm-example>
         <summary>Essayer sans lot ni dépense</summary>
         <h4>Exemple fictif : un lot n’est pas encore sec</h4>

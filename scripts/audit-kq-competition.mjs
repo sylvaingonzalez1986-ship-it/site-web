@@ -35,10 +35,10 @@ try {
     const faults = [];
     page.on("pageerror", error => faults.push(error.stack ?? error.message));
     const stages = ["Germination", "Enracinement", "Croissance", "Floraison", "Récolte", "Séchage & affinage"];
-    const card = {code:"BOTTE-018",name:"Thermomètre infrarouge",rarity:"Peu commune",timing:"Après les dés",description:"Relance le dé le plus faible. Récupère 1 XP si sa valeur augmente.",xp:2};
-    const card2 = {code:"BOTTE-006",name:"Deuxième chance",rarity:"Rare",timing:"Après les dés",description:"Relance les dés les plus faibles.",xp:2};
+    const card = {code:"BOTTE-018",stages:["Germination","Floraison","Récolte"],name:"Thermomètre infrarouge",rarity:"Peu commune",timing:"Après les dés",description:"Relance le dé le plus faible. Récupère 1 XP si sa valeur augmente.",xp:2};
+    const card2 = {code:"BOTTE-006",stages,name:"Deuxième chance",rarity:"Rare",timing:"Après les dés",description:"Relance les dés les plus faibles.",xp:2};
     const board = {day:"2026-12-16",closesAt:"2026-12-16T20:00:00Z",rankedOpen:true,
-      buddies:[{code:"fixture-buddy",name:"Buddie témoin",rarity:"Argent",imageUrl:"",advantage:1,available:true},{code:"fixture-buddy-2",name:"Second Buddie",rarity:"Épique",imageUrl:"",advantage:3,available:true}],
+      buddies:[{code:"fixture-buddy",name:"Buddie témoin",rarity:"Argent",imageUrl:"",advantage:1,available:true},{code:"fixture-buddy-2",name:"Second Buddie",rarity:"Épique",imageUrl:"",advantage:3,available:false,rotationRemaining:1}],
       cards:[card,card2],ranked:null,practice:null,duels:[],ranking:[]};
     const receipts = new Map(), retries = [];
     let emittedLoss = false;
@@ -56,15 +56,18 @@ try {
         const run = board[loic ? "practice" : "ranked"];
         assert.equal(run.revision, cmd.revision);
         run.revision++;
-        if (cmd.action === "roll") { run.phase = "rolled"; run.dice = [3, 5, 6]; run.cards.forEach(c => c.allowed = !c.used); }
-        if (cmd.action === "card") { const played=run.cards.find(card=>card.code===cmd.code); assert.ok(played && !played.used); played.allowed=false; played.used=true; run.dice=[4,5,6]; run.xp--; }
+        if (cmd.action === "roll") { run.phase = "rolled"; run.dice = [1, 5, 6]; run.situation.preview = {total:2,target:2,dangers:1,outcome:"fragile"}; run.cards.forEach(c => c.allowed = !c.used); }
+        if (cmd.action === "card") { const played=run.cards.find(card=>card.code===cmd.code); assert.ok(played && !played.used); played.allowed=false; played.used=true; run.dice=[4,5,6];run.situation.preview={total:3,target:2,dangers:0,outcome:"critical"}; run.xp--; }
         if (cmd.action === "resolve") {
-          run.phase="resolved"; run.quality++;
+          run.phase="resolved"; delete run.situation.preview; run.quality++;
           if (run.stageIndex === 0) run.situation.verdict = {label:"Germination · Réussite",trait:"Réveil énergique",artwork:{src:"/app/kanab-quest/reactions/stages-v3/germination-success.webp",alt:"Loïc satisfait devant la pousse."}};
           run.history.push({stage:run.stage,situation:"Témoin",dice:run.dice,total:3,target:2,outcome:"success",trait:"Réussite témoin",qualityDelta:1});
         }
         if (cmd.action === "next") { if (run.stageIndex < 5) { run.stageIndex++;run.stage=stages[run.stageIndex];run.phase="prepare";run.dice=null;delete run.situation.verdict; } else { run.phase="complete";run.result={score:8.4,stats:{appearance:82,aroma:84}}; } }
-        if (cmd.action === "submit") run.submitted=true;
+        if (cmd.action === "submit") {
+          run.submitted=true;
+          board.entries=[{day:run.day,status:"registered",duels:0}];
+        }
       }
       receipts.set(cmd.key, structuredClone(board));
       if (cmd.action === "roll" && !emittedLoss) { emittedLoss = true; return request.abort(); }
@@ -204,7 +207,7 @@ try {
       await page.waitForSelector(selector);
       for (let cycle = 0; cycle < 3; cycle++) {
         await openFromHall("competition-board");
-        await wait("Classement des sept derniers cycles");
+        await wait("Classement des sept dernières journées closes");
         assert.equal(await page.$('canvas[data-granite="illustrated"]'), null);
         await choose("Retour à l’intérieur");
         await page.waitForSelector(selector);
@@ -218,7 +221,7 @@ try {
     }
     await page.screenshot({path:resolve(out,`arene-${width}x${height}.png`),fullPage:true});
     if (width===390) await pickScene("competition-board"); else await openFromHall("competition-board");
-    await wait("Classement des sept derniers cycles");
+    await wait("Classement des sept dernières journées closes");
     assert.equal(retries.length,0);
     await choose("Retour à l’intérieur");
     await page.waitForFunction(()=>document.activeElement?.dataset.arenaStation==="competition-board");
@@ -230,15 +233,19 @@ try {
     assert.equal(retries.length,0);
     await choose("Suivant ›");
     await wait("Second Buddie");
+    await wait("Joue encore une autre variété");
     await choose("‹ Précédent");
     await choose("Choisir ce Buddie");
     await choose("Ajouter à ma sélection");
     await page.focus('[data-botte-carousel="deck"]');
     await page.keyboard.press("ArrowRight");
     await wait("Deuxième chance");
+    await wait("Toutes les étapes");
     assert.equal(await page.$eval('[data-botte-carousel="deck"] article', el=>el.dataset.botteRarity),"rare");
     await choose("Ajouter à ma sélection");
     await wait("Une tentative classée par cycle");
+    await wait("2 cartes en main");
+    assert.ok(await assertFit());
     await choose("Commencer ma tentative classée");
     await wait("Étape 1/6");
     await page.waitForFunction(() => { const img = document.querySelector("[data-competition-situation-art]"); return img?.complete && img.naturalWidth > 0; });
@@ -251,7 +258,10 @@ try {
     await choose("Vérifier cette action");
     await wait("Jouer Thermomètre infrarouge");
     assert.equal(retries.at(-1).key, retries.at(-2).key);
+    await wait("1 danger actif");
+    await wait("Fragile si tu valides");
     await choose("Jouer Thermomètre infrarouge");
+    await wait("Réussite critique si tu valides");
     await wait("Déjà jouée");
     await page.reload();
     await openFromHall("competition-table");
@@ -274,11 +284,21 @@ try {
     }
     await wait("Score : 8,4/10");
     await choose("Inscrire ce score au duel");
-    await wait("Participation engagée");
+    await wait("Inscription reçue");
     await choose("Voir mes duels");
     await wait("Aucun duel résolu pour le moment.");
     assert.equal(await page.$("[data-competition-duel]"), null);
-    board.duels=[{day:board.day,opponent:"Profil témoin",won:true,roundsWon:2,rounds:[{label:"Aspect",won:true,tieBreak:false},{label:"Arôme",won:false,tieBreak:false},{label:"Maîtrise",won:true,tieBreak:true}]}];
+    board.day = "2026-12-17";
+    board.closesAt = "2026-12-17T20:00:00Z";
+    board.entries = [{day:board.ranked.day,status:"calculating",duels:0},{day:"2026-12-15",status:"alone",duels:0}];
+    board.rankingCalculating = true;
+    await choose("Actualiser le classement");
+    await wait("En calcul");
+    await wait("Sans adversaire");
+    await wait("Classement provisoire");
+    board.entries[0] = {day:board.ranked.day,status:"complete",duels:1};
+    board.rankingCalculating = false;
+    board.duels=[{day:board.ranked.day,opponent:"Profil témoin",won:true,roundsWon:2,rounds:[{label:"Aspect",won:true,tieBreak:false,ownScore:82.5,opponentScore:75,explanation:"Aspect et vigueur."},{label:"Arôme",won:false,tieBreak:false},{label:"Maîtrise",won:true,tieBreak:true}]}];
     board.ranking=[{rank:1,player:"Buddie",wins:1,duels:1,own:true}];
     await choose("Retour à l’intérieur");
     await openFromHall("competition-board");
@@ -293,18 +313,22 @@ try {
     } else if (width!==1440) await choose("Passer l’animation");
     else assert.equal(await page.$eval('[data-competition-duel]', el=>el.dataset.finished),"true");
     await wait("Gagnée au départage");
+    await page.focus("[data-competition-duel] summary");
+    await page.keyboard.press("Enter");
+    await wait("Aspect et vigueur.");
+    await wait("Toi · 82,5");
+    await wait("Profil témoin · 75");
+    assert.ok(await assertFit());
     assert.equal(await page.$eval('[data-competition-duel]', el=>el.dataset.finished),"true");
     assert.equal(retries.length,writesBefore,"Animer un duel ne doit envoyer aucune commande");
     await choose("Retour aux duels");
     assert.equal(await page.$("[data-competition-duel]"), null);
     assert.ok(await assertFit(),JSON.stringify(await page.evaluate(()=>[innerWidth,document.documentElement.clientWidth,document.documentElement.scrollWidth,[...document.querySelectorAll("*")].filter(el=>el.getBoundingClientRect().right>document.documentElement.clientWidth+1).slice(0,15).map(e=>[e.tagName,e.className,e.getBoundingClientRect().right,getComputedStyle(e).width])])));
     await page.screenshot({path:resolve(out,`classement-${width}x${height}.png`),fullPage:true});
-    board.day = "2026-12-17";
-    board.closesAt = "2026-12-17T20:00:00Z";
     await page.reload();
     await openFromHall("competition-table");
     await choose("Duel classé");
-    await wait("Participation engagée");
+    await wait("Résultat disponible");
     await choose("Préparer la nouvelle tentative");
     await wait("Une tentative classée par cycle");
     assert.equal(board.ranked.day, "2026-12-16", "L'ouverture de la préparation ne doit pas créer une tentative");
@@ -322,7 +346,7 @@ try {
       assert.ok(await page.evaluate(async () => (await fetch("/placard/ui/competition/arene-estran-plein-air-v2.webp")).ok));
       const illustratedBoard = await page.waitForSelector('button[data-hall-hotspot="competition-board"]', {visible:true});
       await illustratedBoard.tap();
-      await wait("Classement des sept derniers cycles");
+      await wait("Classement des sept dernières journées closes");
       await choose("Retour à l’intérieur");
       const illustratedTable = await page.waitForSelector('button[data-hall-hotspot="competition-table"]', {visible:true});
       await illustratedTable.tap();

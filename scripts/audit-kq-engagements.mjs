@@ -31,7 +31,10 @@ function Storage({profile}){
  const [snapshot,setSnapshot]=React.useState(()=>{
   const s=getKqOperationsStorage(createKqOperationsLesson("warehouse"));
   s.installedContainers={"GLASS-1L":24,"CURTEC-60L":4};s.capacity.freeUnits=132000;
-  s.lots=s.lots.slice(0,1);Object.assign(s.lots[0].projection.capacity,{totalUnits:1000,allocations:[{containerCode:"CURTEC-60L",quantity:1,storedUnits:1000}]});return s;
+  s.lots=s.lots.slice(0,1);
+  s.lots[0].projection.conditionScore=6.50;
+  s.lots[0].placementForecast={at:s.serverNow,scores:{"GLASS-1L":6.49}};
+  Object.assign(s.lots[0].projection.capacity,{totalUnits:1000,allocations:[{containerCode:"CURTEC-60L",quantity:1,storedUnits:1000}]});return s;
  });
  const [error,setError]=React.useState("");
  const availability={status:"ready",serverNow:now,skills:{processing:profile==="novice"?0:400},workday:{remainingHours:2}};
@@ -65,6 +68,8 @@ source=source.slice(0,start)+`
   const panel=()=>page.$eval("section[tabindex]",s=>s.innerText);
   const expected=scenario==="novice"?"30 min":"24 min";
   const copy=await panel();assert(copy.includes(baseline?"Aucun débit":expected),copy);
+  if(!baseline)assert(copy.includes("6,49/10")&&copy.includes("6,50/10")&&copy.includes("CBD shops"),copy);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Confirmation width " + width);
   await page.screenshot({path:resolve(output,"rangement-"+width+".png"),fullPage:true});
   await clickButton("Confirmer le rangement");await frames();
   const refused=await panel();

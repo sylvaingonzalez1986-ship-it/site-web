@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-18",
+  "timezone": "Europe/Paris",
+  "base": "caf121853e78372775f11c128108b1829610d2ac",
+  "source_revision": "5392d02a5a8b2190b6aa1ce413523a605964db6a",
+  "integrated_selection": {
+    "files": 21,
+    "tests": 361,
+    "passed": 361,
+    "failed": 0,
+    "skipped": 0
+  },
+  "living_beds_real_sql": {
+    "files": 1,
+    "tests": 70,
+    "passed": 70,
+    "failed": 0,
+    "exit_code": 0,
+    "duration_seconds": 159.31
+  },
+  "distinct_tests_in_these_runs": 431,
+  "eslint": {
+    "files": 95,
+    "errors": 0,
+    "warnings": 2,
+    "exit_code": 0
+  },
+  "supabase_grants": {
+    "migrations": 622,
+    "exit_code": 0
+  },
+  "postharvest_browser": {
+    "exit_code": 0,
+    "viewports": [
+      [
+        320,
+        710
+      ],
+      [
+        390,
+        844
+      ],
+      [
+        1280,
+        900
+      ]
+    ],
+    "same_lot_all_steps": true,
+    "cash_unchanged": true,
+    "loic_multilot_dom_variants": 12,
+    "webgl_disabled_intentionally": true,
+    "keyboard_return_visible": true
+  },
+  "production_build": {
+    "standard_turbopack_exit_code": 137,
+    "standard_result": "Processus tué par environnement, cause exacte non confirmée",
+    "constrained_webpack_result": "Réussi",
+    "constrained_webpack_exit_code": 0,
+    "next_version": "16.4.6",
+    "compile_minutes": 4.8,
+    "typescript_minutes": 2.2,
+    "typescript_enabled": true,
+    "static_pages": 166,
+    "command": "KQ_CONSTRAINED_BUILD=1 NODE_OPTIONS=--max-old-space-size=6144 npm run build -- --webpack"
+  },
+  "remote": {
+    "push": "Rejeté par la revue automatique : accord explicite demandé pour publication de la branche",
+    "production_deployment": false,
+    "migrations_applied": false,
+    "automatic_vercel_deployment_for_branch": false
+  },
+  "limits": [
+    "Données de recette fictives",
+    "Aucun Safari physique ni lecteur d’écran réel",
+    "Aucun test humain",
+    "Aucune mesure de rétention",
+    "Pas de saison économique complète",
+    "Pas de nouveau score UX"
+  ]
+}

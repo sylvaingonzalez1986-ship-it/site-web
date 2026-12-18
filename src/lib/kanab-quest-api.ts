@@ -153,7 +153,7 @@ export type KqStaffPostHarvestLot = {
   /** End of an assigned work segment, not a promise of finishing the whole lot. */
   workEndsAt?: string;
 };
-export type KqDryingTransferReceipt = { flowerId: string; units: number; transferredAt: string };
+export type KqDryingTransferReceipt = { flowerId: string; units: number; transferredAt: string; replayed?: boolean };
 import type {KqIndividualJuryReceipt} from "./kanab-quest-storage";
 export type KqStorageSnapshot = {
   dryingTransfers?: KqDryingTransfer[];
@@ -172,6 +172,7 @@ export type KqStorageSnapshot = {
     trim?: KqFlowerTrim;
     individualJury?: KqIndividualJuryReceipt;
     dryingTransfer?: KqDryingTransferReceipt; origin?: KqHarvestOrigin;
+    placementForecast?: { at: string; scores: Record<string, number> };
     overflowOffer?: { units: number; payoutCents: number; netPayoutCents: number } }>;
 };
 export async function getKqRemoteStorage(request: typeof fetch = fetch) {

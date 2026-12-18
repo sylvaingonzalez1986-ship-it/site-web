@@ -14,9 +14,9 @@ export function KqDryingInventorySummary({ lines, completeRead, installedDryGram
     : `${group.partial ? "Sous-total · " : ""}${formatKqDryingGrams(group.grams)} sec ${kind}`;
   return <section className={styles.summary} aria-label="Quantités au séchoir" data-drying-inventory>
     <dl className={styles.numbers}>
-      <div><dt>En séchage</dt><dd>{knownCount(inventory.drying.count)}</dd><small>lots</small><small>{weightNote(inventory.drying, "attendu")}</small></div>
-      <div><dt>Prêts au séchoir</dt><dd>{knownCount(inventory.ready.count)}</dd><small>lots sur support</small><small>{weightNote(inventory.ready, "confirmé")}</small></div>
-      <div><dt>Au Stockage</dt><dd>{formatKqDryingGrams(inventory.stockGrams)}</dd><small>équiv. fleur sèche, hors stock de l’équipe</small></div>
+      <div><dt>En séchage</dt><dd>{knownCount(inventory.drying.count)} <small>lots</small> <small>{weightNote(inventory.drying, "attendu")}</small></dd></div>
+      <div><dt>Prêts au séchoir</dt><dd>{knownCount(inventory.ready.count)} <small>lots sur support</small> <small>{weightNote(inventory.ready, "confirmé")}</small></dd></div>
+      <div><dt>Au Stockage</dt><dd>{formatKqDryingGrams(inventory.stockGrams)} <small>équiv. fleur sèche, hors stock de l’équipe</small></dd></div>
     </dl>
     <div className={styles.capacity} data-drying-capacity-summary>
       {inventory.occupiedDryGrams !== undefined && installedDryGrams !== undefined && installedDryGrams > 0

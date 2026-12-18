@@ -425,7 +425,7 @@ export async function auditBuildingRooms({page, visit, click, assertNoOverflow, 
     // --building-rooms stubs KqSchool. The real library is exercised by --competition-route.
     const section = await page.waitForSelector('[data-destination="KqSchool"] [data-school-section]', {visible: true});
     assert.equal(await section.evaluate(node => node.textContent), 'learn');
-    await keyActivate(`${activityPanel} button[data-placard-back="hub"]`);
+    await keyActivate('button[data-village-toolbar-return]');
     await page.waitForSelector(activityPanel, {hidden: true});
     await openVillageBuilding('warehouse', 'view=workshop', 'Aménager mon entrepôt');
     await openVillageBuilding('collection', 'view=competition', 'Entrer dans l’Arène', 'Joue les six étapes avec ton buddy, tes cartes et les dés.');

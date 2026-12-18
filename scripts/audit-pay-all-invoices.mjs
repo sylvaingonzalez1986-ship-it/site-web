@@ -84,7 +84,7 @@ const errors = [], checks = [], layouts = [], blockedRequests = [];
 const batch = '[data-pay-all-invoices]';
 try {
   await mkdir(output, { recursive: true }); await server.listen();
-  browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, userDataDir: resolve(output, 'chrome-profile'), args: ['--no-sandbox', '--disable-gpu'] });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, userDataDir: resolve(output, 'chrome-profile'), args: ['--no-sandbox', '--disable-gpu'] });
   page = await browser.newPage(); page.setDefaultTimeout(35_000); page.on('pageerror', error => errors.push(error.message));
   await page.setRequestInterception(true); page.on('request', request => {
     const url = new URL(request.url());
@@ -185,6 +185,15 @@ try {
         assert.match(await page.$eval('[aria-label="Situation avant règlement"]', element => element.textContent), /Total à réglerÀ actualiser/);
         assert.match(await page.$eval('[aria-label="Situation avant règlement"]', element => element.textContent), /Solde après règlement à confirmer/);
       }
+      const energyFolder = '[aria-label="Factures électricité et soins"]';
+      if (mode === 'energy-unavailable') {
+        await page.$eval(energyFolder + ' button', b => b.click());
+        await page.waitForFunction(() => window.__invoiceAudit.reads.filter(p => p.endsWith('/energy')).length >= 2);
+        const text = await page.$eval(energyFolder, e => e.textContent);
+        assert.match(text, /À actualiser/);
+        assert.doesNotMatch(text, /Aucune facture/);
+      }
+      if (mode === 'none') assert.match(await page.$eval(energyFolder, e => e.textContent), /Aucune facture/);
       if (mode === 'suppliers-unavailable') assert.match(await page.$eval('[aria-label="Factures fournisseurs"]', element => element.textContent), /Factures fournisseur indisponibles/);
       await page.screenshot({ path: resolve(output, `${mode}-${width}.png`), fullPage: true });
       checks.push({ scenario: mode, width });
@@ -197,9 +206,9 @@ try {
     assert.match(await page.$eval('dialog[open] [role="alert"]', element => element.textContent), /montant a changé/);
     assert.equal(await page.evaluate(() => window.__invoiceAudit.paidCents), 0, 'Server rejects stale amount without debiting');
     await click('Revenir', 'dialog[open]'); checks.push({ scenario: 'stale-total-no-payment', width });
-    await scenario('lost-response'); await open(); await confirm(); await page.waitForSelector('dialog[open] [role="alert"]');
+    await scenario('lost-response'); await open(); await confirm(); await page.waitForSelector('[data-finance-recovery] button');
     assert.equal(await page.evaluate(() => window.__invoiceAudit.paidCents), 22000);
-    await confirm(); await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+    await click('Vérifier cette confirmation', '[data-finance-recovery]'); await page.waitForFunction(() => window.__invoiceAudit.posts.length === 2 && !document.querySelector('[data-finance-recovery] button'));
     assert.deepEqual(await page.evaluate(() => ({ posts: window.__invoiceAudit.posts.length, paid: window.__invoiceAudit.paidCents, cash: window.__invoiceAudit.commerce.cashCents, sameKey: window.__invoiceAudit.posts[0].body.requestKey === window.__invoiceAudit.posts[1].body.requestKey })), { posts: 2, paid: 22000, cash: 28000, sameKey: true });
     checks.push({ scenario: 'lost-response-retry-same-key-no-double-debit', width });
   }

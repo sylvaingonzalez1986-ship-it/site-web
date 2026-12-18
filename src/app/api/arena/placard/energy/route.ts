@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
-import { getKqEnergySnapshot, payKqEnergy } from "@/lib/supabase/kanab-quest-energy-backend";
+import { getKqEnergySnapshot, getKqEnergySummary, payKqEnergy } from "@/lib/supabase/kanab-quest-energy-backend";
 import { readKqRunSelection } from "@/lib/supabase/kanab-quest-backend";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
@@ -19,6 +19,11 @@ export async function GET(request: Request) {
   if (!session) return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
   try {
     const selection = readKqRunSelection(request);
+    // Billing is account-wide. Quoting a new crop additionally requires a valid
+    // warehouse layout and equipment, neither of which is needed for receipts.
+    if (new URL(request.url).searchParams.get("invoices") === "1") {
+      return NextResponse.json(await getKqEnergySummary(session.customerId), { headers });
+    }
     const campaign = new URL(request.url).searchParams.get("campaign") === "true";
     return NextResponse.json(await (campaign ? getKqEnergySnapshot(session.customerId, { ...selection, campaign: true })
       : Object.keys(selection).length ? getKqEnergySnapshot(session.customerId, selection) : getKqEnergySnapshot(session.customerId)), { headers });

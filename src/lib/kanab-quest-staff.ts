@@ -419,20 +419,7 @@ function completeTask(state: KqStaffState, task: KqStaffTask, raw: KqStaffRawSna
   }
 }
 
-/** Settle work already authorized, without creating a new recurring occurrence. */
-function advanceKqStaffBase(raw: KqStaffRawSnapshot) {
-  const state = structuredClone(raw.state ?? createKqStaffState(raw.serverNow));
-  assert(isKqStaffState(state), "État du personnel incompatible. Actualise le bureau.");
-  state.prospecting ??= {};
-  state.trimmerOwned ??= false; state.playerWorkDays ??= {}; state.playerProcessingXp ??= 0;
-  const now = at(raw.serverNow), effects: KqStaffEffect[] = [];
-  assert(Number.isFinite(now) && now >= at(state.lastSettledAt), "Horloge du personnel invalide.");
-  advanceKqStaffProduction(state, raw, effects);
-  const finishing = state.tasks.filter(item => item.status === "running" && at(item.completesAt) <= now).sort((a, b) => at(a.completesAt) - at(b.completesAt));
-  for (const task of finishing.filter(item => !item.trimQueue)) completeTask(state, task, raw, effects);
-  advanceKqSharedTrim(state, raw, effects);
-  for (const task of finishing.filter(item => item.trimQueue)) completeTask(state, task, raw, effects);
-  const scheduledPayrollCutover = staffClockCutover(raw.context);
+function settleContractPayroll(state: Pick<KqStaffState, "employees" | "payroll">, now: number, scheduledPayrollCutover?: number) {
   const payrollCutover = scheduledPayrollCutover !== undefined && scheduledPayrollCutover <= now ? scheduledPayrollCutover : undefined;
   for (const employee of state.employees) {
     if (employee.status === "ended" && employee.finalPaid) continue;
@@ -476,6 +463,58 @@ function advanceKqStaffBase(raw: KqStaffRawSnapshot) {
       employee.status = "ended"; employee.finalPaid = true;
     }
   }
+}
+
+/** Project only signed wages and this offer, using the settlement engine on
+ * fresh copies. Never advance production, authorize work or mutate the save. */
+export function previewKqHirePayroll(snapshot: KqStaffSnapshot, candidate: KqStaffCandidate,
+  contract: KqStaffContractKind, weeklyHours: number, durationMonths: number) {
+  const start = at(snapshot.serverNow), cutover = staffClockCutover(snapshot.context);
+  const proposed: KqStaffEmployee = {
+    ...candidate, id: "hire-preview", contract, weeklyHours, hiredAt: snapshot.serverNow,
+    reason: contract === "cdi" ? "permanent" : contract === "seasonal" ? "harvest" : "temporary-increase",
+    endsAt: contract === "cdi" ? null : new Date(start + durationMonths * KQ_GAME_MONTH_MS).toISOString(),
+    status: "active", ...staffInitialPayroll(snapshot), paidUntil: snapshot.serverNow,
+    grossEarnedCents: 0, overtimeGrossCents: 0, finalPaid: false, workDays: {}, leave: [], completedTasks: 0,
+  };
+  function project(now: number) {
+    // Only top-level payroll counters are updated. Leave and plans stay read-only.
+    const payroll: KqStaffState["payroll"] = [];
+    const employees = [...snapshot.state.employees, proposed].map(employee => ({ ...employee }));
+    settleContractPayroll({ employees, payroll }, now, cutover);
+    const offer = payroll.filter(row => row.employeeId === proposed.id);
+    const hireCents = offer.reduce((sum, row) => sum + row.totalCents, 0);
+    const dueCents = snapshot.outstandingCents + payroll.reduce((sum, row) => sum + row.totalCents, 0);
+    return { at: new Date(now).toISOString(), hireCents, dueCents, balanceCents: snapshot.cashCents - dueCents };
+  }
+  return {
+    first: project(kqGameDeadlineMs(start, KQ_GAME_MONTH_MS, cutover)),
+    returns: [40,168].map(hours => ({ hours, ...project(start + hours * 3_600_000) })),
+  };
+}
+
+export function previewKqProductionSlot(raw: Pick<KqStaffRawSnapshot, "context" | "serverNow">,
+  tasks: KqStaffTask[], employeeId: string, hours: number) {
+  const queuedUntil = Math.max(slotStartAt(raw.serverNow), getKqWorkerBusyUntil(raw.context, employeeId),
+    ...tasks.filter(task => task.employeeId === employeeId && task.status === "running").map(task => slotStartAt(task.completesAt)));
+  const end = kqGameDeadlineMs(queuedUntil, hours * HOUR_MS, staffClockCutover(raw.context));
+  return { queuedUntil, completesAt: new Date(end).toISOString(), durationMs: end - queuedUntil };
+}
+
+/** Settle work already authorized, without creating a new recurring occurrence. */
+function advanceKqStaffBase(raw: KqStaffRawSnapshot) {
+  const state = structuredClone(raw.state ?? createKqStaffState(raw.serverNow));
+  assert(isKqStaffState(state), "État du personnel incompatible. Actualise le bureau.");
+  state.prospecting ??= {};
+  state.trimmerOwned ??= false; state.playerWorkDays ??= {}; state.playerProcessingXp ??= 0;
+  const now = at(raw.serverNow), effects: KqStaffEffect[] = [];
+  assert(Number.isFinite(now) && now >= at(state.lastSettledAt), "Horloge du personnel invalide.");
+  advanceKqStaffProduction(state, raw, effects);
+  const finishing = state.tasks.filter(item => item.status === "running" && at(item.completesAt) <= now).sort((a, b) => at(a.completesAt) - at(b.completesAt));
+  for (const task of finishing.filter(item => !item.trimQueue)) completeTask(state, task, raw, effects);
+  advanceKqSharedTrim(state, raw, effects);
+  for (const task of finishing.filter(item => item.trimQueue)) completeTask(state, task, raw, effects);
+  settleContractPayroll(state, now, staffClockCutover(raw.context));
   if (state.supplierDiscountUntil && at(state.supplierDiscountUntil) <= now) { state.supplierDiscountUntil = null; state.supplierDiscountPercent = 0; }
   const { week: currentWeek, day: currentDay } = staffCalendar(raw.context, raw.serverNow);
   if (state.dayPlans) state.dayPlans = state.dayPlans.filter(plan => plan.day >= currentDay
@@ -606,8 +645,7 @@ function applyKqStaffManualCommand(raw: KqStaffRawSnapshot, command: KqStaffComm
     number(command.hours, 0.5, 7, 0.5);
     assert(!state.tasks.some(task => task.employeeId === employee.id && task.day === calendar.day && (task.cultureShift || task.processingShift)), "Ce salarié accompagne déjà les cultures jouées aujourd’hui. Prévois la production autonome un autre jour.");
     consume(command.hours);
-    const queuedUntil = Math.max(slotStartAt(raw.serverNow), getKqWorkerBusyUntil(raw.context, employee.id), ...state.tasks.filter(task => task.employeeId === employee.id && task.status === "running").map(task => slotStartAt(task.completesAt)));
-    const completesAt = new Date(kqGameDeadlineMs(queuedUntil, command.hours * HOUR_MS, staffClockCutover(raw.context))).toISOString();
+    const { queuedUntil, completesAt } = previewKqProductionSlot(raw, state.tasks, employee.id, command.hours);
     assert(at(completesAt) <= at(calendar.nextDayAt) && (!employee.endsAt || at(completesAt) <= at(getKqStaffEffectiveContractEnd(employee, staffClockCutover(raw.context))!)), "Le créneau dépasserait la journée ou la fin du contrat.");
     const productionSalaryCents = Math.round(getKqStaffMonthlyCost(employee, employee.weeklyHours).totalCents * 7 / (30 * employee.weeklyHours) * command.hours);
     state.production.stats.salaryCostCents += productionSalaryCents;

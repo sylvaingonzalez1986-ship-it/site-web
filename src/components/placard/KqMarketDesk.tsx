@@ -466,7 +466,7 @@ export function LegacyKqMarketDesk({ onOpenShop }: { onOpenShop: (equipmentCode?
   };
 
   return (
-    <main ref={pageRef} className={styles.page}>
+    <section ref={pageRef} className={styles.page}>
       <section className={styles.hero}>
         <div className={styles.heroCopy}>
           <h1>Le Marché</h1>
@@ -774,7 +774,7 @@ export function LegacyKqMarketDesk({ onOpenShop }: { onOpenShop: (equipmentCode?
           <button type="button" onClick={() => setSaleReceipt(null)}>Continuer</button>
         </section>
       </div> : null}
-    </main>
+    </section>
   );
 }
 

@@ -161,6 +161,8 @@ export type KqStageDecision = {
 };
 
 export type KqGameState = {
+  /** Table only. Absent on existing attempts, which retain legacy scoring. */
+  competitionScoringVersion?: 2;
   harvestMassReceipt?: KqHarvestMassReceipt;
   harvestMassReceiptPending?: 1;
   incidentVersion?: 1;
@@ -1366,7 +1368,10 @@ export function resolveKqStage(state: KqGameState, warehouseSecurity?: KqWarehou
       && state.care?.problems.some(problem => product.targets.includes(getKqCareProblem(problem.code)!.target)
         && (!intervention.target || getKqCareProblemPlants(state, problem).some(p => sameKqCareSector(p, intervention.target))));
   });
-  const trait = effectiveOutcome === "critical" || effectiveOutcome === "success" ? situation.successTrait : effectiveOutcome === "fragile" ? situation.fragileTrait : situation.failureTrait;
+  const theftAtTable = state.competitionScoringVersion === 2 && situation.incident === "crop-theft";
+  const guardPlayed = state.playedThisStage.some(code => KQ_CARDS.find(card => card.code === code)?.effect === "theft-guard");
+  const avoidedLoss = theftAtTable && guardPlayed ? getKqTheftLoss(effectiveOutcome) : 0;
+  const trait = avoidedLoss ? "Tentative de vol évitée" : effectiveOutcome === "critical" || effectiveOutcome === "success" ? situation.successTrait : effectiveOutcome === "fragile" ? situation.fragileTrait : situation.failureTrait;
   const harvestQualityBonus = effectiveOutcome === "critical" || effectiveOutcome === "success"
     ? state.playedThisStage.filter(code => ["harvest-four-quality", "harvest-team"].includes(KQ_CARDS.find(card => card.code === code)?.effect ?? "")).length : 0;
   const heritageQualityBonus = heritage?.effect === "critical-quality-boost" ? (effectiveOutcome === "critical" ? 2 : effectiveOutcome === "success" ? 1 : 0)
@@ -1384,7 +1389,7 @@ export function resolveKqStage(state: KqGameState, warehouseSecurity?: KqWarehou
     ...(effectiveOutcome === "critical" ? ["Coup parfait"] : []),
     ...(state.playedThisStage.filter((code) => KQ_CARDS.find((card) => card.code === code)?.timing !== "passive").length >= 2 ? ["Main bien préparée"] : []),
     ...(situation.incident === "ddtm-inspection" && state.playedThisStage.some((code) => KQ_CARDS.find((card) => card.code === code)?.effect === "compliance-clearance") ? ["Dossier béton"] : []),
-    ...(situation.incident === "crop-theft" && state.playedThisStage.some((code) => KQ_CARDS.find((card) => card.code === code)?.effect === "theft-guard") ? ["Gardien du lot"] : []),
+    ...(situation.incident === "crop-theft" && guardPlayed ? ["Gardien du lot"] : []),
     ...(situation.incident === "electricity-bill" && (state.equipment?.unlocks.includes("power-backup") ?? false) && (effectiveOutcome === "fragile" || effectiveOutcome === "failure") ? ["Autonomie solaire"] : []),
   ];
   const newCombos = stageCombos.filter((combo) => !state.combos.includes(combo));
@@ -1415,7 +1420,7 @@ export function resolveKqStage(state: KqGameState, warehouseSecurity?: KqWarehou
   const buildingScope = state.equipment?.scope === "building";
   const powerOutage = buildingScope ? false : state.powerOutage ? false : billFailed && !hasPowerBackup;
   const theftProtected = (state.equipment?.unlocks.includes("theft-protection") ?? false)
-    || state.playedThisStage.some((code) => KQ_CARDS.find((card) => card.code === code)?.effect === "theft-guard")
+    || guardPlayed
     || heritage?.effect === "harvest-theft-shield";
   const rawTheftLoss = situation.incident === "crop-theft" && !theftProtected ? getKqTheftLoss(effectiveOutcome) : 0;
   const security = state.warehouse && rawTheftLoss > 0 ? warehouseSecurity : undefined;
@@ -1441,13 +1446,19 @@ export function resolveKqStage(state: KqGameState, warehouseSecurity?: KqWarehou
     ...(!buildingScope && billFailed && hasPowerBackup ? ["Panneau solaire : la batterie prend le relais, aucune coupure."] : []),
     ...(powerOutage ? ["Surcharge électrique : coupure de courant à la prochaine étape."] : []),
     ...(!buildingScope && situation.incident === "crop-theft" && theftProtected ? [
-      heritage?.effect === "harvest-theft-shield"
+      theftAtTable && guardPlayed
+        ? avoidedLoss ? `Gros molosse a évité une perte simulée de ${avoidedLoss} %. Le verdict des dés reste le même.`
+          : "Gros molosse n’a pas eu à intervenir. Le lancer suffisait à éviter le vol."
+        : heritage?.effect === "harvest-theft-shield"
         ? `${heritage.name} : la mémoire du gardien protège toute la récolte.`
-        : state.playedThisStage.some((code) => KQ_CARDS.find((card) => card.code === code)?.effect === "theft-guard")
+        : guardPlayed
           ? "Gros molosse : récolte intégralement protégée."
           : `${state.equipment?.codes.map(getKqEquipmentDefinition).find((item) => item?.category === "security")?.name ?? "Sécurité"} : récolte intégralement protégée.`,
     ] : []),
-    ...(!buildingScope && theftLoss > 0 && theftLoss === rawTheftLoss ? [`Renard à deux pattes : -${theftLoss} % sur le poids final.`] : []),
+    ...(!buildingScope && theftLoss > 0 && theftLoss === rawTheftLoss ? [
+      theftAtTable ? `Vol simulé de ${theftLoss} % de la récolte. Aucun stock de la ferme n’est touché.`
+        : `Renard à deux pattes : -${theftLoss} % sur le poids final.`,
+    ] : []),
     ...(security && theftLoss < rawTheftLoss ? [`Sécurité de l’entrepôt : la perte liée au vol passe de ${rawTheftLoss} % à ${theftLoss} %${state.campaign ? " sur la surface de la campagne" : ""}.`] : []),
   ];
   const heritageEffectNotices = heritageNotices.reduce((notices, notice) => appendKqEffectNotice(notices, notice), state.effectNotices);

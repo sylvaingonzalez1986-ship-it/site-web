@@ -82,6 +82,9 @@ export function KqCompetitionBotteCarousel(props: Props) {
         </footer>
       </article>
     </div>
+    {mode === "deck" && !!card.stages?.length && <p aria-live="polite">
+      <strong>Selon la situation</strong> · {card.stages.length === 6 ? "Toutes les étapes" : card.stages.join(" · ")}
+    </p>}
     {mode === "hand" && hand ? <div className="botte-command" aria-live="polite">
       {hand.allowed && !used ? <button className="gold" type="button" disabled={blocked} onClick={()=>props.onPlay(card.code)}>Jouer {card.name}</button> :
         <p><b>{used?"✓ Déjà jouée":"Indisponible"}</b>{!used && <span>{hand.reason}</span>}</p>}

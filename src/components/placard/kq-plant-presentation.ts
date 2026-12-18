@@ -10,6 +10,10 @@ export function loss(s:Study,key:string,level?:number){
  const {branches,leaves,flowers}=impact;
  return [level===undefined?"":"sommet",branches?branches+" rameau"+(branches>1?"x":""):"",leaves?leaves+" feuille"+(leaves>1?"s":""):"",flowers?flowers+" site"+(flowers>1?"s":"")+" en fleurs":""].filter(Boolean).join(", ");
 }
+export function losesLastLeaf(before:Reading,after:Reading,tool:string) {
+ return tool!=="orient" && before.capture>0 && after.capture===0 && after.leaves.length<before.leaves.length;
+}
+
 export function summary(a:Reading,b:Reading){
  const tips=new Map(a.tips.map(t=>[t.key,t]));
  const changes=b.tips.map(t=>({t,delta:t.light-(tips.get(t.key)?.light??t.light)})).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));

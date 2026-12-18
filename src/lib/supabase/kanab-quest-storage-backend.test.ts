@@ -16,6 +16,17 @@ const stored = () => ({ serverNow: now, cashCents: 20000, ownedMethodCodes: ["ST
 }] });
 describe("server storage API", () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.staff.mockResolvedValue(null); mocks.rpc.mockResolvedValue({ data: stored(), error: null }); });
+  it("previews installed protection at the next accelerated event without moving the lot",async()=>{
+    const data = stored();
+    const before = structuredClone(data);
+    mocks.rpc.mockResolvedValueOnce({data:{...data,gameClockCutoverAt:now,installedContainers:{"GLASS-3L":1}},error:null});
+    const result = await getKqStorageSnapshot(user);
+    const lot = result.lots[0];
+    expect(lot.placementForecast?.at).toBe(lot.projection.nextChangeAt);
+    expect(lot.placementForecast?.scores["GLASS-3L"]).toBeCloseTo(8,1);
+    expect(lot.placementForecast?.scores["CANNATROL"]).toBeUndefined();
+    expect(data).toEqual(before);
+  });
   it("projects at server time, uses actual verdict score and hides persistence details", async () => {
     const result = await getKqStorageSnapshot(user);
     expect(result.lots[0].projection).toMatchObject({ conditionScore: 8, stage: "curing", serverNow: now });

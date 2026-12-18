@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useId, useRef, useState } from "react";
 import { Check, ChevronDown, PackageCheck } from "lucide-react";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
+import { isKqHarvestBeforeJury } from "@/lib/kanab-quest-harvests";
 import { getKqStorageContainer, isKqStorageCapacity } from "@/lib/kanab-quest-storage";
 import { getKqStoragePlacementAvailability } from "@/lib/kanab-quest-storage-placement";
 import { KQ_STORAGE_CONTAINER_ARTWORK } from "@/lib/kanab-quest-storage-artwork";
@@ -11,6 +12,7 @@ import { useKqPlayerActionTime } from "./KqPlayerActionTime";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import styles from "./KqStoragePlacement.module.css";
 
+const quality = (value: number) => value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "/10";
 const grams = (units: number) => `${(units / 10).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g`;
 type Confirmation = { code: string; units: number; quantity: number; previousAllocation: string };
 
@@ -75,7 +77,15 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
   const alreadyPlaced = Boolean(container && currentCode === container.code && allocations?.[0].storedUnits === units && allocations?.[0].quantity === quantity);
   const locked = disabled || pending;
   const canPlace = Boolean(inventory && enough && !alreadyPlaced && !locked && !message);
-  const allocationFingerprint = JSON.stringify(allocations);
+  const forecast = lot?.placementForecast;
+  const projected = container && enough ? forecast?.scores[container.code] : undefined;
+  const current = lot?.projection?.conditionScore;
+  const allocationFingerprint = JSON.stringify([allocations, current, projected]);
+  const outlook = lot && typeof current === "number" && Number.isFinite(current) ? <p className={styles.scope} data-placement-quality>
+    {isKqHarvestBeforeJury(lot) ? "Qualité indicative avant jury" : "Qualité commerciale"} · <strong>{quality(current)}</strong>.
+    {forecast && Number.isFinite(projected) && <> Avec ce contenant, estimation au <time dateTime={forecast.at}>{new Date(forecast.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time> · <strong>{quality(projected!)}</strong>.</>}
+    {" "}Sous 6,50/10, les CBD shops refusent la fleur entière et la reprise grossiste est réduite. Le devis confirme le prix et le quota.
+  </p> : null;
   const confirmationCurrent = Boolean(confirmation && container && confirmation.code === container.code && confirmation.units === units && confirmation.quantity === quantity && confirmation.previousAllocation === allocationFingerprint && enough && !alreadyPlaced);
   const currentPlacement = !isKqStorageCapacity(capacity) ? "Rangement à confirmer"
     : !allocations?.length ? "Aucun contenant attribué"
@@ -132,6 +142,7 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
                 </fieldset>
                 <p className={styles.help}>{quantity} contenant{quantity > 1 ? "s" : ""} nécessaire{quantity > 1 ? "s" : ""} · {grams(quantity * container.capacityUnits)} réservés{reusable > 0 ? " (contenants actuels inclus dans le choix)" : ""}.</p>
                 <p className={styles.help}>Surplus avec ce modèle : {grams(Math.max(0, units! - container.freeQuantity * container.capacityUnits))}{enough ? ` · ${grams(quantity * container.capacityUnits - units!)} de place non partageable.` : " · aucun rangement partiel."}</p>
+                {!confirmation && outlook}
                 {!enough ? <p className={styles.warning} role="status">Il manque {Math.max(0, quantity - container.freeQuantity)} contenant{quantity - container.freeQuantity > 1 ? "s" : ""} de ce modèle pour ranger tout le lot. Choisis un autre modèle ou installe davantage de contenants.</p>
                   : alreadyPlaced ? <p className={styles.help}><Check size={16} aria-hidden="true" />Ce lot est déjà rangé dans {quantity} contenant{quantity > 1 ? "s" : ""} de ce modèle.</p> : null}
               </div>
@@ -140,6 +151,7 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
                 <p><strong>{grams(confirmation.units)}</strong> de {lot.varietyName} seront rangés dans <strong>{confirmation.quantity} × {getKqStorageContainer(confirmation.code)?.name ?? confirmation.code}</strong>.</p>
                 <p>{cost} · Aucun achat</p>
                 {recovery}
+                {confirmationCurrent && outlook}
                 <p>Les anciens contenants sont libérés. Le début de l’affinage et les autres lots restent inchangés.</p>
                 {!confirmationCurrent ? <p className={styles.warning} role="status">Le stock ou les disponibilités ont changé. Reviens au choix du contenant pour vérifier le nouveau rangement.</p> : null}
                 <div className={styles.actions}><button type="button" disabled={pending} onClick={() => { setConfirmation(null); setError(""); requestAnimationFrame(() => details.current?.querySelector<HTMLInputElement>("input:checked")?.focus()); }}>Revenir au choix</button><button type="button" className={styles.primary} disabled={!canPlace || !confirmationCurrent} onClick={() => void confirmPlacement()}>{pending ? "Rangement…" : "Confirmer le rangement"}</button></div>

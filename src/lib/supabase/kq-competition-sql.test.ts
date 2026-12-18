@@ -75,3 +75,19 @@ test("rotation classée indépendante et entraînement sans rotation", async () 
   expect(await start(randomUUID(),a,"practice",randomUUID(),"practice")).toBe("ok");
   expect(await start(randomUUID(),a,"practice",randomUUID(),"duplicate")).toBe("already_started");
 });
+
+test("A, B, C puis A, même en abandonnant sans inscrire de score", async () => {
+  const owner = randomUUID();
+  const attempt = (buddy: string) => start(randomUUID(), owner, "ranked", randomUUID(), "abandon", buddy);
+  const age = () => db.query("update public.kq_competition_attempts set day=day-1, created_at=created_at-interval '1 day' where owner_id=$1 and mode='ranked'", [owner]);
+  expect(await attempt("A")).toBe("ok");
+  await age();
+  expect(await start(randomUUID(),owner,"practice",randomUUID(),"free","A")).toBe("ok");
+  expect(await attempt("A")).toBe("rotation");
+  expect(await attempt("B")).toBe("ok");
+  await age();
+  expect(await attempt("A")).toBe("rotation");
+  expect(await attempt("C")).toBe("ok");
+  await age();
+  expect(await attempt("A")).toBe("ok");
+});

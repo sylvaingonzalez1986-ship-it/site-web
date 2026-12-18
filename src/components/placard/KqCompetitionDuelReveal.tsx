@@ -23,7 +23,8 @@ export function KqCompetitionDuelReveal({ duel, onBack }: { duel: CompetitionDue
   const final = shown > length;
   const revealed = duel.rounds.slice(0,shown);
   const wins = final ? duel.roundsWon : revealed.filter(round=>round.won).length;
-  const losses = (final ? length : revealed.length)-wins;
+  const losses = revealed.filter(round => round.won === false).length;
+  const hasTally = length > 0 && revealed.every(round => round.won !== undefined);
   return <section className={styles.duelReveal} aria-labelledby="competition-duel-heading" data-competition-duel data-finished={final}>
     <header className={styles.duelHeader}>
       <div><p>Duel du {duel.day}</p><h3 id="competition-duel-heading" ref={heading} tabIndex={-1}>Le verdict du jury</h3></div>
@@ -31,11 +32,18 @@ export function KqCompetitionDuelReveal({ duel, onBack }: { duel: CompetitionDue
     </header>
     <div key={run} className={styles.duelRing}>
       <div className={styles.duelSide}><span aria-hidden="true">✦</span><strong>Toi</strong></div>
-      <div className={styles.duelTally}><b>VS</b><strong aria-label={`Manches : toi ${wins}, adversaire ${losses}`}>{wins} : {losses}</strong></div>
+      <div className={styles.duelTally}><b>VS</b>{hasTally && <strong aria-label={`Manches : toi ${wins}, adversaire ${losses}`}>{wins} : {losses}</strong>}</div>
       <div className={styles.duelSide}><span aria-hidden="true">◆</span><strong>{duel.opponent}</strong></div>
     </div>
     <ol className={styles.duelRounds} aria-label="Manches du jury">{duel.rounds.map((round,i)=><li key={i} data-round-revealed={i<shown}>
-      <b>{round.label}</b><span>{i<shown ? `${round.won?"Gagnée":"Perdue"}${round.tieBreak?" au départage":""}` : "En attente"}</span>
+      <b>{round.label}</b><span>{i<shown ? round.won === undefined ? "Verdict de manche indisponible" : `${round.won?"Gagnée":"Perdue"}${round.tieBreak?" au départage":""}` : "En attente"}</span>
+      {i < shown && (round.explanation || round.ownScore !== undefined || round.opponentScore !== undefined) &&
+        <details>
+          <summary>Détail de la manche {i + 1}</summary>
+          {round.explanation && <p>{round.explanation}</p>}
+          <p>Toi · {round.ownScore?.toLocaleString("fr-FR") ?? "note indisponible"}<br/>
+            {duel.opponent} · {round.opponentScore?.toLocaleString("fr-FR") ?? "note indisponible"}</p>
+        </details>}
     </li>)}</ol>
     <div className={styles.duelResult} data-visible={final} aria-live="polite">
       <h3 ref={result} tabIndex={-1}>{final ? `${duel.won?"Victoire":"Défaite"} contre ${duel.opponent}` : "Le jury dévoile les manches…"}</h3>

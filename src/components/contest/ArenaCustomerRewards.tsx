@@ -1,4 +1,5 @@
 "use client";
+import { ArenaRewardFunding } from "./ArenaRewardFunding";
 import Image from "next/image";
 import type { RankSummary } from "@/lib/kq-rank";
 import Link from "@/components/navigation/NavigationLink";
@@ -22,6 +23,7 @@ export type ArenaCustomerRewardPool = {
   poolGrams: number;
   wholePoolGrams: number;
   carriedGrams: number;
+  funding?: { base: number; carry: number; sales: number; adjustments: number; supplement: number };
   baseGrams?: number;
   carryInGrams?: number;
   carryPending?: boolean;
@@ -210,7 +212,7 @@ export function ArenaCustomerRewardPot({
         <summary><Gift size={20} aria-hidden="true" /><span>Répartition et fonctionnement<small>Top 10, Fleur Surprise et calcul de la dotation</small></span><ChevronDown size={20} aria-hidden="true" /></summary>
         <div className={styles.overview}>
         <div className={styles.numbers}>
-          {prizeRules ? <p>La dotation réunit un socle de 100 g, les reports de la saison précédente et le bonus des ventes de fleurs Concours.</p>
+          {rewardPool?.funding ? <ArenaRewardFunding pool={rewardPool} /> : prizeRules ? <p>La dotation réunit un socle de 100 g, les reports de la saison précédente et le bonus des ventes de fleurs Concours.</p>
             : <p><strong>Les ventes remplissent le bocal.</strong> Une part des grammes de fleurs vendus devient une récompense en nature pour les joueurs éligibles.</p>}
           {rewardPool ? <>
             <div className={styles.metrics}>

@@ -1,11 +1,12 @@
 "use client";
 
+import { kqDeadlineLabel } from "./kq-duration-label";
 import { getKqInvoiceOutlook } from "@/lib/kq-invoice-outlook";
 import { invoiceAvailability } from "@/lib/kanab-quest-invoice-confirmation";
 import { useState } from "react";
 import { CalendarClock, Check, FlaskConical, Package, ReceiptText, RefreshCw, Snowflake, Zap } from "lucide-react";
 import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
-import type { KqEnergySnapshot } from "@/lib/kanab-quest-energy";
+import type { KqEnergySummary } from "@/lib/kanab-quest-energy";
 import { formatKqCash as money } from "@/lib/kanab-quest-equipment";
 import { KQ_LAB_ANALYSIS_CENTS, KQ_SHOP_MONTHLY_CENTS } from "@/lib/kanab-quest-business";
 import { getKqOnlineSiteTier } from "@/lib/kanab-quest-online";
@@ -25,7 +26,7 @@ const invoiceOriginalAmount = (remaining: number, amount: number) => remaining <
   : `Facture initiale : ${money(amount)}`;
 type Ask = (title: string, description: string, body: Record<string, unknown>, cost?: number) => void;
 export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, busy, onAsk, onRetry, onPayEnergy }: {
-  data: KqCommerceSnapshot; energy: KqEnergySnapshot | null; energyError: string; now?: number; busy: boolean;
+  data: KqCommerceSnapshot; energy: KqEnergySummary | null; energyError: string; now?: number; busy: boolean;
   onAsk: Ask; onRetry: () => void; onPayEnergy: (amount: number) => void;
 }) {
   const [filter, setFilter] = useState<"all" | "lab" | "energy" | "suppliers">("all");
@@ -40,9 +41,10 @@ export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, bu
   const site = data.online?.site ?? shop;
   const siteMonthlyCents = data.online ? getKqOnlineSiteTier(data.online.site.tier).monthlyCents : KQ_SHOP_MONTHLY_CENTS;
   const siteStatus = !site.createdAt ? "Site non créé" : !site.active ? "Site suspendu" : siteMonthlyCents === 0 ? "Boutique de base · sans abonnement" : site.paidUntil ? `${site.renew ? "Renouvellement" : "Fin d’accès"} le ${date(site.paidUntil)}` : "Aucune période payée";
-  const energyDue = energy?.outstandingCents ?? data.electricityOutstandingCents;
+  const verified = energy && !energyError;
+  const energyDue = verified ? energy.outstandingCents : data.electricityOutstandingCents;
   const due = lab.outstandingCents + energyDue + (suppliers?.outstandingCents ?? 0);
-  const canPayAll = Boolean(energy && !energyError && suppliers);
+  const canPayAll = Boolean(verified && suppliers);
   const invoices = lab.invoices.filter(invoice => invoice.remainingCents > 0).toSorted((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
   const energyInvoices = energy?.invoices.filter(invoice => invoice.remainingCents > 0) ?? [];
   const paidEnergy = energy?.invoices.filter(invoice => invoice.remainingCents === 0) ?? [];
@@ -123,16 +125,16 @@ export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, bu
         {lab.overdueCents > 0 ? <p className={styles.warning}>{money(lab.overdueCents)} d’analyses échues : tes prochaines ventes les remboursent en priorité.</p> : null}
         {paidLab.length ? <details className={styles.history}><summary>Dernières analyses réglées · {paidLab.length}</summary><ul>{paidLab.map(invoice => <li key={invoice.id}><span>Culture {invoice.runId.slice(0, 8)} · <time dateTime={invoice.issuedAt}>{date(invoice.issuedAt)}</time></span><strong>{money(invoice.amountCents)}</strong><span>Réglée</span></li>)}</ul></details> : null}
       </section> : null}
-      {filter === "all" || filter === "energy" ? <section className={styles.folder} aria-label="Factures électricité et soins"><header><Zap size={20} aria-hidden="true" /><h3>Électricité & soins du compagnon</h3><strong>{money(energyDue)}</strong></header>
+      {filter === "all" || filter === "energy" ? <section className={styles.folder} aria-label="Factures électricité et soins"><header><Zap size={20} aria-hidden="true" /><h3>Électricité & soins du compagnon</h3><strong>{verified ? money(energyDue) : "À actualiser"}</strong></header>
         {energyError ? <p className={styles.warning} role="alert">{energyError} <button type="button" className={styles.secondary} onClick={onRetry}>Réessayer</button></p> : null}
-        {energyDue > 0 ? <>
+        {!verified ? <p>Détail indisponible. {Number.isSafeInteger(data.electricityOutstandingCents) && <>Solde indiqué par le commerce à confirmer · {money(data.electricityOutstandingCents)}.</>}</p> : energyDue > 0 ? <>
           {energyInvoices.length ? <ul className={styles.invoices}>{energyInvoices.map(invoice => <li key={invoice.runId}><div className={styles.invoiceTitle}><strong>Électricité{invoice.dogCare ? " & soins du compagnon" : " de culture"}</strong><small>Facturée le <time dateTime={invoice.createdAt}>{date(invoice.createdAt)}</time></small><span className={styles.status}>{invoice.remainingCents < invoice.totalCents ? "Partiellement réglée" : "À régler"}</span></div><div className={styles.invoiceDue}><small>Règlement</small><span>Dans Factures ou sur les ventes</span></div><div className={styles.invoiceAmount}><small>Reste à payer</small><strong>{money(invoice.remainingCents)}</strong><small>Facture initiale : {money(invoice.totalCents)}</small></div></li>)}</ul> : null}
           {climateInvoices.length > 0 && <ul className={styles.invoices}>{climateInvoices.map(invoice => <li key={invoice.id} data-climate-invoice={invoice.id}><div className={styles.invoiceTitle}><strong>Climatisation du stockage</strong><small>Du {date(invoice.periodStartedAt)} au {date(invoice.periodEndedAt)}</small><span className={styles.status} data-overdue>{invoice.remainingCents < invoice.amountCents ? "Partiellement réglée" : "À régler"}</span></div><div className={styles.invoiceDue}><small>Échéance mensuelle</small><time dateTime={invoice.periodEndedAt}>{date(invoice.periodEndedAt)}</time></div><div className={styles.invoiceAmount}><small>Reste à payer</small><strong>{money(invoice.remainingCents)}</strong><small>Facture initiale : {money(invoice.amountCents)}</small></div></li>)}</ul>}
           {energy && energyInvoices.reduce((sum, invoice) => sum + invoice.remainingCents, 0) + climateInvoices.reduce((sum, invoice) => sum + invoice.remainingCents, 0) < energyDue ? <p>Seules les dernières factures sont détaillées ici. Le solde à régler inclut aussi les plus anciennes.</p> : null}
           <div className={styles.payment}><button type="button" className={styles.primary} data-kq-finance-primary disabled={busy || !energy || data.cashCents < energyDue} onClick={() => onPayEnergy(energyDue)}>Régler l’électricité et les soins · {money(energyDue)}</button>{data.cashCents < energyDue ? <small>Il manque {money(energyDue - data.cashCents)} pour régler ce solde.</small> : !energy ? <small>Actualise le détail des factures pour régler ce solde.</small> : null}</div>
         </> : <p className={styles.clear}><Check size={17} aria-hidden="true" /> Aucune facture d’électricité ou de soins à régler.</p>}
-        {paidEnergy.length ? <details className={styles.history}><summary>Dernières factures d’énergie réglées · {paidEnergy.length}</summary><ul>{paidEnergy.map(invoice => <li key={invoice.runId}><time dateTime={invoice.createdAt}>{date(invoice.createdAt)}</time><strong>{money(invoice.totalCents)}</strong><span>Réglée</span></li>)}</ul></details> : null}
-        {paidClimate.length > 0 && <details className={styles.history}><summary>Dernières factures de climatisation réglées · {paidClimate.length}</summary><ul>{paidClimate.map(invoice => <li key={invoice.id}><span>Climatisation · <time dateTime={invoice.periodEndedAt}>{date(invoice.periodEndedAt)}</time></span><strong>{money(invoice.amountCents)}</strong><span>Réglée</span></li>)}</ul></details>}
+        {verified && paidEnergy.length ? <details className={styles.history}><summary>Dernières factures d’énergie réglées · {paidEnergy.length}</summary><ul>{paidEnergy.map(invoice => <li key={invoice.runId}><time dateTime={invoice.createdAt}>{date(invoice.createdAt)}</time><strong>{money(invoice.totalCents)}</strong><span>Réglée</span></li>)}</ul></details> : null}
+        {verified && paidClimate.length > 0 && <details className={styles.history}><summary>Dernières factures de climatisation réglées · {paidClimate.length}</summary><ul>{paidClimate.map(invoice => <li key={invoice.id}><span>Climatisation · <time dateTime={invoice.periodEndedAt}>{date(invoice.periodEndedAt)}</time></span><strong>{money(invoice.amountCents)}</strong><span>Réglée</span></li>)}</ul></details>}
       </section> : null}
     </section>
     <KqCulturePurchases refreshKey={business.serverNow} />
@@ -153,7 +155,7 @@ export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, bu
         {climate && (climate.code || climate.accruedCents > 0) && <section className={styles.calendar} aria-label="Échéance de la climatisation">
           <header><Snowflake size={20} aria-hidden="true" /><h3>Climatisation du stockage</h3></header>
           <strong className={styles.reserve}>{money(climate.monthlyCostCents)} <small>/ mois de jeu</small></strong>
-          <dl><div><dt>Consommation engagée</dt><dd>{money(climate.accruedCents)}</dd></div>{climate.nextBillingAt && <div><dt>Prochain débit automatique</dt><dd><time dateTime={climate.nextBillingAt}>{date(climate.nextBillingAt)}</time></dd></div>}</dl>
+          <dl><div><dt>Consommation engagée</dt><dd>{money(climate.accruedCents)}</dd></div>{climate.nextBillingAt && <div><dt>Prochain débit automatique</dt><dd><time dateTime={climate.nextBillingAt}>{kqDeadlineLabel(climate.nextBillingAt, now)}</time></dd></div>}</dl>
         </section>}
         <section className={styles.calendar} aria-label="TVA réservée">
           <header><ReceiptText size={20} aria-hidden="true" /><h3>TVA déjà mise de côté</h3></header>

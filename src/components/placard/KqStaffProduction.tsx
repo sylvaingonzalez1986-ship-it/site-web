@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import Link from "@/components/navigation/NavigationLink";
 import { isKqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
+import { previewKqProductionSlot } from "@/lib/kanab-quest-staff";
 import { getKqProductionFacilities } from "@/lib/kanab-quest-staff-production";
 import { KQ_STAFF_PRODUCTION_STEPS } from "@/lib/kanab-quest-staff-weekly";
 import type { KqProductionRoute, KqProductionStep } from "@/lib/kanab-quest-staff-production-types";
@@ -60,8 +61,11 @@ export function KqStaffProduction({ snapshot, disabled, prepare, onWeekly }: {
   function assign() {
     const duration = Number(hours), employee = employees.find(person => person.id === employeeId);
     if (!employee || disabled || !Number.isFinite(duration) || duration < .5 || duration > 7 || !Number.isInteger(duration * 2)) return;
+    const slot = previewKqProductionSlot(snapshot, snapshot.state.tasks, employee.id, duration);
+    const seconds = Math.ceil(slot.durationMs / 1000);
     prepare({ title: "Réserver un créneau autonome", description: "Le salarié travaille selon les lots et les délais disponibles. Les heures réservées ne peuvent pas servir à une autre activité. Les dépenses suivent les limites du circuit.",
-      rows: [["Employé", employee.name], ["Activité", KQ_STAFF_PRODUCTION_STEPS[step]], ["Heures réservées", `${n(duration)} h`], ["Durée réelle du créneau", `${n(duration * 10)} min`]],
+      rows: [["Employé", employee.name], ["Activité", KQ_STAFF_PRODUCTION_STEPS[step]], ["Heures réservées", `${n(duration)} h`], ["Durée réelle du créneau", `${Math.floor(seconds / 60)} min${seconds % 60 ? " " + seconds % 60 + " s" : ""}`],
+        ["Début estimé après la file", date(new Date(slot.queuedUntil).toISOString())], ["Fin estimée", date(slot.completesAt)]],
       command: { action: "assign-production", employeeId, hours: duration, productionStep: step }, debitCents: 0, confirmLabel: "Réserver le créneau" });
   }
   function openAssignment(nextStep: KqProductionStep) {
@@ -105,7 +109,7 @@ export function KqStaffProduction({ snapshot, disabled, prepare, onWeekly }: {
         <label>Heures aujourd’hui<input type="number" min="0.5" max="7" step="0.5" value={hours} onChange={event => setHours(event.target.value)} /></label></div>
       <div className={styles.actions}><button type="button" disabled={!employeeId || !hours || Number(hours) < .5 || Number(hours) > 7 || !Number.isInteger(Number(hours) * 2)} onClick={assign}>Vérifier le créneau</button><button type="button" disabled={!employeeId} onClick={() => onWeekly(employeeId)}>Organiser la semaine</button></div>
     </fieldset></details> : null}
-    <details className={styles.history}><summary>Durées, compétences et débouchés</summary><p>Une heure de travail du jeu dure 10 minutes réelles. Les gestes utilisent les heures réservées ; les temps de maturation continuent hors horaires. Un travail inachevé reprend au prochain créneau. Une même personne ne travaille jamais sur deux gestes en parallèle.</p>
+    <details className={styles.history}><summary>Durées, compétences et débouchés</summary><p>La durée réelle dépend de la cadence du jeu. Vérifie le début et la fin après les tâches en attente avant de réserver. Les gestes utilisent les heures réservées ; les temps de maturation continuent hors horaires. Un travail inachevé reprend au prochain créneau. Une même personne ne travaille jamais sur deux gestes en parallèle.</p>
       <p>La chaîne complète vend d’abord les produits prêts, assure les gestes de culture arrivés à échéance et les nouveaux cycles autorisés, puis prépare les récoltes. Les spécialistes suivent uniquement leur poste. Les compétences de chaque intervenant déterminent la qualité, la cadence et le prix.</p>
       <p>La demande est limitée à 500 g équivalent fleur par jour du jeu pour toute l’entreprise. Les lots restent commerciaux : aucune entrée au jury, aucun point, aucune XP joueur ni progression de défi.</p>
     </details>

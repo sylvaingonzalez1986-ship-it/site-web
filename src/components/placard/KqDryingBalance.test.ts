@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { createKqOperationsLesson, getKqOperationsStorage } from "@/lib/kanab-quest-operations-lesson";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
+import { KqDryingInventorySummary } from "./KqDryingInventorySummary";
 import { KqDryingBalance } from "./KqDryingBalance";
 import { KqWarehouseHarvests } from "./KqWarehouseHarvests";
 import { KqPlayerWorkAvailabilityContext } from "./KqPlayerActionTime";
@@ -14,13 +15,34 @@ function setup() {
   snapshot.capacity.freeUnits = 132000;
   return snapshot;
 }
-function render(snapshot: KqStorageSnapshot, units: number) {
+function render(snapshot: KqStorageSnapshot, units: number, flowerId = "f", lotNumber?: number) {
   return renderToStaticMarkup(createElement(KqDryingBalance, { storage:snapshot, freeUnits:snapshot.capacity.freeUnits,
-    now:Date.parse(snapshot.serverNow), lot:{flowerId:"f", readyAt:snapshot.serverNow, varietyName:"Lot", units},
+    now:Date.parse(snapshot.serverNow), lotNumber, lot:{flowerId, readyAt:snapshot.serverNow, varietyName:"Lot", units},
     onTransfer:vi.fn(), onOpenStorage:vi.fn(), controlClass:"test" }));
 }
 
 describe("Small lot previews", () => {
+  it("names the exact lot for transfer and storage recovery even with identical varieties", () => {
+    const snapshot=setup(); snapshot.lots=[];
+    snapshot.installedContainers={"GLASS-1L":2}; snapshot.capacity.freeUnits=1000;
+    for (const line of [1,2]) {
+      const lot=render(snapshot,1000,`12345678-${line}-00000000`,line);
+      expect(lot).toContain(`aria-label="Transférer au Stockage · Lot · lot 12345678 · ligne ${line}"`);
+    }
+    for (const id of ["00000001", "00000002"]) {
+      expect(render(snapshot,1000,"same-prefix-"+id)).toContain(`aria-label="Transférer au Stockage · Lot · lot ${id}"`);
+      const blocked=render(snapshot,1200,"same-prefix-"+id);
+      expect(blocked).toContain(`aria-label="Faire de la place · Lot · lot ${id}"`);
+      expect(blocked).toContain("Surplus : 20 g · le lot entier reste au Séchoir");
+    }
+  });
+  it("keeps units and notes inside each definition, including a partial inventory", () => {
+    for (const completeRead of [true,false]) {
+      const html=renderToStaticMarkup(createElement(KqDryingInventorySummary,{lines:[],completeRead}));
+      expect(html.match(/<dt>[^<]+<\/dt><dd>[^<]+<small>/g)).toHaveLength(3);
+      expect(html).not.toContain("</dd><small>");
+    }
+  });
   it("announces the scheduled deadline while a lot is drying without offering a transfer", () => {
     const readyAt = "2026-12-14T16:30:00Z";
     const html = renderToStaticMarkup(createElement(KqDryingBalance, {
