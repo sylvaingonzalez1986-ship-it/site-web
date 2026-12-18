@@ -62,4 +62,39 @@ describe("remise à jour des relevés du bac",()=>{
    expect(deps.care.mock.invocationCallOrder[0]).toBeLessThan(deps.rpc.mock.invocationCallOrder[0]);
    expect(deps.rpc).toHaveBeenCalledWith("rpc_kq_medium",{p_user_id:"owner",p_request_key:requestKey,p_command:command});
  });
+ it("envoie le renfort de la bonne zone et du bon compte après les arrosages dus",async()=>{
+   const requestKey="4cbce7ad-f7d2-48c3-85ce-f215b4439772";
+   const command={action:"bed-fauna-reinforce",zoneId:"bac",kind:"epigeic",expectedRevision:2,expectedCents:1500,placement:{x:815,y:250,layer:0}};
+   const post=(body:object,account="owner")=>POST(new Request(url,{method:"POST",
+     headers:{"Content-Type":"application/json",[KQ_MEDIUM_ACCOUNT]:account},body:JSON.stringify({...body,requestKey})}));
+   expect((await post(command,"other")).status).toBe(409);
+   for(const changed of [{placement:undefined},{placement:{x:815,y:250,layer:2}},{kind:"aphid"},{expectedCents:0}]){
+    expect((await post({...command,...changed})).status).toBe(400);
+   }
+   expect(deps.care).not.toHaveBeenCalled();expect(deps.rpc).not.toHaveBeenCalled();
+   deps.rpc.mockResolvedValue({data:null,error:{message:"kq_bed_reinforce_capacity"}});
+   const result=await post(command);
+   expect(result.status).toBe(409);
+   expect(await result.json()).toMatchObject({error:expect.stringMatching(/capacité.*Rien n’a été débité/)});
+   expect(deps.care.mock.invocationCallOrder[0]).toBeLessThan(deps.rpc.mock.invocationCallOrder[0]);
+   expect(deps.rpc).toHaveBeenCalledWith("rpc_kq_medium",{p_user_id:"owner",p_request_key:requestKey,p_command:command});
+ });
+ it("applique une dose seulement au bon compte et sans prix fourni par le client",async()=>{
+   const requestKey="4cbce7ad-f7d2-48c3-85ce-f215b4439772";
+   const command={action:"bed-mycorrhiza-inoculate",zoneId:"bac",expectedRevision:2};
+   const post=(body:object,account="owner")=>POST(new Request(url,{method:"POST",
+     headers:{"Content-Type":"application/json",[KQ_MEDIUM_ACCOUNT]:account},body:JSON.stringify({...body,requestKey})}));
+   expect((await post(command,"other")).status).toBe(409);
+   for(const changed of [{expectedRevision:undefined},{expectedRevision:-1},{expectedCents:0},{placement:{x:815,y:250,layer:0}}]){
+    expect((await post({...command,...changed})).status).toBe(400);
+   }
+   expect(deps.care).not.toHaveBeenCalled();expect(deps.rpc).not.toHaveBeenCalled();
+   deps.rpc.mockResolvedValue({data:null,error:{message:"kq_bed_mycorrhiza_stock"}});
+   const result=await post(command);
+   expect(result.status).toBe(409);
+   expect(await result.json()).toMatchObject({error:expect.stringMatching(/Aucune dose.*stock/i)});
+   expect(deps.care.mock.invocationCallOrder[0]).toBeLessThan(deps.rpc.mock.invocationCallOrder[0]);
+   expect(deps.rpc).toHaveBeenCalledWith("rpc_kq_medium",{p_user_id:"owner",p_request_key:requestKey,p_command:command});
+ });
+
 });

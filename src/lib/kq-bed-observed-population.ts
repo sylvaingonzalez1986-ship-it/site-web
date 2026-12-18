@@ -10,6 +10,7 @@ export function getKqBedPopulationSummary(colonies:KqBedColonies|undefined, lega
   if(values.includes("introduced"))return "Premier relevé en attente";
   if(values.includes("unknown"))return "Faune à observer";
   if(values.includes("extinct"))return "Colonies éteintes";
+  if(values.includes("vacated"))return "Habitants déplacés";
   return "Aucune colonie";
  }
  if(groups.some(group=>group?.status==="steady"))return "En équilibre";
@@ -30,6 +31,7 @@ export function getKqBedWormReadings(colonies: KqBedColonies) {
   const state = colonies.observation?.[guild];
   const animals = colonies.habitat?.wormLife?.[guild]?.animals;
   if (state === "absent") return { guild, count: null, label: "Absents" };
+  if (state === "vacated") return { guild, count: 0, label: "0 · Déplacés hors du bac" };
   if (state === "extinct") return { guild, count: 0, label: "0 · Colonie éteinte" };
   if (state === "introduced") return { guild, count: null, label: "Relevé en attente" };
   if (state === "unknown" || !animals) return { guild, count: null, label: "Aucun relevé" };

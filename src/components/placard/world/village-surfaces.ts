@@ -23,12 +23,21 @@ function pigment(surface: VillageSurface, u: number, v: number) {
   const patches = noise(u * 18, v * 18, 18, 78);
   const grain = noise(u * size, v * size, size, 13);
   switch (surface) {
-    case "granite": return 236 + broad * 21 + patches * 25 + grain * 33 - (grain > 0.38 ? 24 : 0);
-    case "slate": return 247 + broad * 13 + noise(u * 7, v * 42, 7, 61, 42) * 16 + grain * 13;
+    case "granite": {
+      const mineral = noise(u * 56, v * 56, 56, 319);
+      // A few darker grains and broad warm-grey patches, not an embossed RGB texture.
+      return 231 + broad * 28 + patches * 22 + mineral * 32 + grain * 17 - (mineral > 0.33 ? 18 : 0);
+    }
+    case "slate": {
+      const bedding = noise(u * 6, v * 25, 6, 61, 25);
+      const patina = Math.max(0, noise(u * 11, v * 14, 11, 235, 14) - .22);
+      return 241 + broad * 19 + bedding * 23 + grain * 10 - patina * 52;
+    }
     case "timber": {
       const waviness = noise(u * 3, v * 3, 3, 77) * 0.13;
       const fibers = Math.sin((u + waviness) * 28 * Math.PI * 2);
-      return 241 + broad * 14 + Math.min(0.18, fibers) * 24 + grain * 9;
+      const pores = noise(u * 61, v * 11, 61, 508, 11);
+      return 241 + broad * 14 + Math.min(0.18, fibers) * 20 + pores * 12 + grain * 6;
     }
     case "silt": return 242 + broad * 11 + patches * 18 + grain * 21 - (grain > 0.42 ? 18 : 0);
     case "turf": return 242 + broad * 21 + patches * 13 + grain * 14;

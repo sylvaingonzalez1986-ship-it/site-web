@@ -1,0 +1,7 @@
+# La coupe, de la cime aux racines
+
+**Entrepôt → zone en culture → Sol vivant → Ouvrir la coupe.** En portrait, l'ouverture cadre le niveau du sol. Le glissement explore la même scène sans zoom préalable. Les raccourcis Ensemble, Cime, Surface et Racines visent des cadrages, pas des écrans différents. Les flèches du clavier déplacent la vue et +/− règlent le zoom. « Voir de près » suit le même auxiliaire ; arrêter le suivi ou glisser rend la main.
+
+- Dessin piloté par `kqBedVisualGrowth` : plantule et cotylédons, ramification, étirement, premières fleurs, plein et fin de floraison. Les quatre textures de fleurs déjà présentes dans `public/placard/sol-vivant` sont réutilisées aux stades correspondants. En cas d'image absente, la silhouette de la fleur reste visible. Aucun stade ne peut faire avancer l'horloge de culture.
+- Les nervures, dents, épidermes et branches sont dessinés en couches et conservés dans un calque en cache. Les auxiliaires aériens échantillonnent les points de la même feuille que le dessin. Les feuilles restent illustrées et le niveau de détail ne représente ni la variété particulière ni une mesure de terrain.
+- Origine et dimensions des couches souterraines, placements, arrosage, élevage, récolte et données enregistrées inchangés. Les prises de vue utilisent une culture fictive et les vrais composants. Le sol reste visible après récolte, sans plante fantôme.

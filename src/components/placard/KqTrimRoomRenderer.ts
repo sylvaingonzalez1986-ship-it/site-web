@@ -3,7 +3,7 @@ import type { ChanvrierAvatarProfile } from "@/lib/arena-chanvrier";
 import type { KqStaffTrimMode } from "@/lib/kanab-quest-staff-types";
 import { createGrowWorker } from "./kq-grow-worker-model";
 import { addTrimRoom, createTrimMachine, createTrimScissors, createTrimTray, trimTableHeight } from "./KqTrimRoomArt";
-import { characterMaterial } from "./world/village-character-art";
+import { ESTRAN } from "./world/estran-materials";
 
 export type KqTrimRoomActor = {
   id: string;
@@ -23,7 +23,12 @@ export function createKqTrimRoomRenderer(canvas: HTMLCanvasElement, onContextLos
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
   renderer.setClearColor(0x000000, 0);
   const world = new THREE.Scene();
-  const room = new THREE.Group(), material = characterMaterial();
+  const room = new THREE.Group();
+  const finish = (surface: keyof typeof ESTRAN) => new THREE.MeshStandardMaterial({ vertexColors: true, ...ESTRAN[surface] });
+  const shellMaterial = finish("paintedTimber");
+  const toolMaterial = finish("brushedSteel");
+  const trayMaterial = finish("timber");
+  const housingMaterial = finish("enamel");
   world.add(room, new THREE.HemisphereLight("#fff5de", "#b79877", 2.25));
   const sun = new THREE.DirectionalLight("#fff1d4", 2.15);
   sun.position.set(-3, 7, 4);
@@ -35,12 +40,12 @@ export function createKqTrimRoomRenderer(canvas: HTMLCanvasElement, onContextLos
   camera.updateMatrixWorld();
   const bounds = new THREE.Box3().setFromPoints(frameCorners.map(point => new THREE.Vector3(...point).applyMatrix4(camera.matrixWorldInverse)));
   const center = bounds.getCenter(new THREE.Vector3()), size = bounds.getSize(new THREE.Vector3());
-  addTrimRoom(room, material);
+  addTrimRoom(room, shellMaterial);
 
-  const machine = createTrimMachine(room, material);
+  const machine = createTrimMachine(room, housingMaterial);
   const stations = Array.from({ length: 3 }, () => ({
-    tray: createTrimTray(room, material),
-    scissors: createTrimScissors(room, material),
+    tray: createTrimTray(room, trayMaterial),
+    scissors: createTrimScissors(room, toolMaterial),
   }));
   const workers = new Map<string, Worker>();
   const handPosition = new THREE.Vector3();
@@ -185,7 +190,7 @@ export function createKqTrimRoomRenderer(canvas: HTMLCanvasElement, onContextLos
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       for (const worker of workers.values()) removeWorker(worker);
       room.traverse(node => { if (node instanceof THREE.Mesh) node.geometry.dispose(); });
-      material.dispose();
+      for (const material of [shellMaterial, toolMaterial, trayMaterial, housingMaterial]) material.dispose();
       renderer.dispose();
       if (!lost) renderer.forceContextLoss();
     },

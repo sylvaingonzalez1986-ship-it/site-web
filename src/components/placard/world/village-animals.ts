@@ -28,7 +28,11 @@ function anatomy(material: THREE.Material, shapes: { at: XYZ; size: XYZ; color: 
     const tint = new THREE.Color(color), colors = new Float32Array(geometry.getAttribute("position").count * 3);
     const inner = coneInterior ? new THREE.Color(coneInterior) : null;
     const normal = geometry.getAttribute("normal");
-    for (let i = 0; i < normal.count; i++) (inner && normal.getZ(i) > 0.7 ? inner : tint).toArray(colors, i * 3);
+    const strand = new THREE.Color();
+    for (let i = 0; i < normal.count; i++) {
+      const brow = .96 + .055 * normal.getY(i) + .018 * Math.sin(normal.getX(i) * 11 + normal.getZ(i) * 9);
+      strand.copy(inner && normal.getZ(i) > .7 ? inner : tint).multiplyScalar(brow).toArray(colors, i * 3);
+    }
     geometry.scale(...size).translate(...at);
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return geometry;

@@ -6,6 +6,7 @@ import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
 import { getKqFarmDate } from "./kanab-quest-farm-calendar";
 import { KQ_FAST_GAME_DAY_MS, kqAccelerateDeadline, kqGameElapsedMs } from "./kanab-quest-game-clock";
 import type { KqWarehouseNutritionCode } from "./kanab-quest-warehouse-care";
+import {isKqRootNitrogen,isKqRootPK,isKqRootMg,type KqRootNitrogen,type KqRootPK,type KqRootMineral} from "./kq-root-nitrogen";
 
 export const KQ_CULTURE_EVENTS = ["installation", "growth", "flowering", "maturation", "harvest"] as const;
 export type KqCultureEventKind = (typeof KQ_CULTURE_EVENTS)[number];
@@ -19,6 +20,9 @@ export type KqCultureEvent = {
   status: KqCultureEventStatus;
   openedAt?: string;
   settledAt?: string;
+  rootNitrogen?:KqRootNitrogen;
+  rootPK?:KqRootPK;
+  rootMg?:KqRootMineral;
   irrigation?: { zoneId: string; waterPercent: number; nutritionStatus?: "recent" | null;
     lastNutritionAt?: string | null; lastNutritionProduct?: KqWarehouseNutritionCode | null };
 };
@@ -26,6 +30,10 @@ export type KqCultureEvent = {
 export type KqCultureCycle = {
   version: 1;
   profileVersion: KqBuddieCultivationProfile["version"];
+  rootNitrogenVersion?:1;
+  rootPKVersion?:1;
+  rootMgVersion?:1;
+  rootHarvestVersion?:1;
   spedUpAt?: string;
   plantedAt: string;
   stage: KqCultureEventKind;
@@ -48,6 +56,10 @@ export function isKqCultureCycle(value: unknown): value is KqCultureCycle {
   const cycle = value as KqCultureCycle;
   const { events, stage, plantedAt } = cycle;
   return cycle.version === 1 && (cycle.profileVersion === 1 || cycle.profileVersion === 2)
+    && (cycle.rootNitrogenVersion===undefined||cycle.rootNitrogenVersion===1)
+    && (cycle.rootPKVersion===undefined||(cycle.rootPKVersion===1&&cycle.rootNitrogenVersion===1))
+    && (cycle.rootMgVersion===undefined||(cycle.rootMgVersion===1&&cycle.rootNitrogenVersion===1))
+    && (cycle.rootHarvestVersion===undefined||(cycle.rootHarvestVersion===1&&cycle.rootNitrogenVersion===1))
     && (cycle.spedUpAt === undefined || isDate(cycle.spedUpAt))
     && isDate(plantedAt) && KQ_CULTURE_EVENTS.includes(stage)
     && (cycle.migratedAt === undefined || isDate(cycle.migratedAt))
@@ -70,6 +82,10 @@ export function isKqCultureCycle(value: unknown): value is KqCultureCycle {
       && (event.status === "upcoming" || event.status === "available" || event.status === "resolved" || event.status === "expired")
       && (event.openedAt === undefined || isDate(event.openedAt))
       && (event.settledAt === undefined || isDate(event.settledAt))
+      && (event.rootNitrogen===undefined||(cycle.rootNitrogenVersion===1&&index<4&&isKqRootNitrogen(event.rootNitrogen)
+        &&isDate(event.openedAt)&&Date.parse(event.openedAt)===Date.parse(event.rootNitrogen.at)))
+      && (event.rootPK===undefined||(cycle.rootPKVersion===1&&!!event.rootNitrogen&&isKqRootPK(event.rootPK,event.rootNitrogen.at)))
+      && (event.rootMg===undefined||(cycle.rootMgVersion===1&&!!event.rootNitrogen&&isKqRootMg(event.rootMg,event.rootNitrogen.at)))
       && (event.irrigation === undefined || (event.irrigation && typeof event.irrigation.zoneId === "string"
         && Number.isFinite(event.irrigation.waterPercent) && event.irrigation.waterPercent >= 0 && event.irrigation.waterPercent <= 100
         && (event.irrigation.lastNutritionAt == null || isDate(event.irrigation.lastNutritionAt))

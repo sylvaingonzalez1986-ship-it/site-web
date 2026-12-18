@@ -5,7 +5,7 @@ export const KQ_CARE_DELIVERY_HOURS = 48;
 // Keep in sync with kq_inputs_delivery. Only consumable care products, never
 // equipment, standard irrigation recipes, or other live auxiliaries.
 const otherDelayedInputs = new Set([
-  "CARE-COMPOST-TEA", "CARE-ORGANIC-FEED", "CARE-SEAWEED", "CARE-SHADE", "CARE-BLUE-TRAPS",
+  "CARE-TERRALBA-RI1", "CARE-COMPOST-TEA", "CARE-ORGANIC-FEED", "CARE-SEAWEED", "CARE-SHADE", "CARE-BLUE-TRAPS",
 ]);
 // The equivalent perlite blend and compost belong to the existing soil workflow.
 const soilPreparationProducts = new Set(["CARE-PERLITE", "CARE-TERRALBA-LC1", "CARE-VERMICOMPOST"]);

@@ -27,7 +27,7 @@ try {
   await server.listen();
   const origin = "http://127.0.0.1:" + server.httpServer.address().port;
   browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
-  for (const [width, height] of [[320, 640], [390, 844], [844, 390], [1440, 900]]) {
+  for (const [width, height] of (process.argv.includes("--context-cycle") ? [[390,844]] : [[320, 640], [390, 844], [844, 390], [1440, 900]])) {
     const page = await browser.newPage();
     await page.setViewport({ width, height, isMobile: width < 1000, hasTouch: width < 1000 });
     if(width===1440) await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
@@ -102,6 +102,33 @@ try {
     await page.waitForSelector('[data-hall-scene="live"] canvas',{timeout:8500}).catch(async error=>{console.log(await page.evaluate(()=>[document.body.innerText,document.querySelector("[data-hall-scene]")?.dataset.hallScene]),faults);throw error;});
     await page.waitForSelector('canvas[data-granite="illustrated"]');
     assert.ok(await assertFit());
+    if (process.argv.includes("--context-cycle")) {
+      const selector = '[data-hall-scene="live"] canvas';
+      await page.$eval(selector, canvas => {
+        const extension = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+        if (!extension) throw new Error("WEBGL_lose_context indisponible");
+        canvas.auditRestoreContext = () => extension.restoreContext();
+        extension.loseContext();
+      });
+      const fallback = '[data-hall-scene="fallback"]';
+      await page.waitForSelector(fallback);
+      assert.ok(await page.$(`${fallback} button[data-hall-hotspot="competition-board"]`));
+      await page.$eval(`${fallback} canvas`, canvas => canvas.auditRestoreContext());
+      await page.waitForSelector(selector);
+      for (let cycle = 0; cycle < 3; cycle++) {
+        await openFromHall("competition-board");
+        await wait("Classement des sept derniers cycles");
+        assert.equal(await page.$('canvas[data-granite="illustrated"]'), null);
+        await choose("Retour à l’intérieur");
+        await page.waitForSelector(selector);
+        assert.equal(await page.$$(selector).then(nodes => nodes.length), 1);
+      }
+      assert.deepEqual(faults, []);
+      assert.equal(retries.length, 0);
+      console.log(JSON.stringify({width,height,webglLostAndRestored:true,sceneCycles:3,gameWrites:0}));
+      await page.close();
+      continue;
+    }
     await page.screenshot({path:resolve(out,`arene-${width}x${height}.png`),fullPage:true});
     if (width===390) await pickScene("competition-board"); else await openFromHall("competition-board");
     await wait("Classement des sept derniers cycles");

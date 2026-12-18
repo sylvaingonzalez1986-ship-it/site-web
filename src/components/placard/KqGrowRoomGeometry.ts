@@ -1,3 +1,4 @@
+import { ESTRAN } from "./world/estran-materials";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { makeDistantPlantCrown } from "./KqGrowRoomCanopy";
@@ -150,10 +151,10 @@ export function createRoomResources() {
   const floor = texture("floor"), timber = texture("wood"), plaster = texture("wall"), contact = texture("shadow"), net = texture("net"), pool = texture("wash");
   const standard = (props: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: .79, ...props });
   const materials: Record<Metal, THREE.Material> = {
-    steel: standard({ metalness: .48, roughness: .34 }), wood: standard({ map: timber, roughness: .83 }), plastic: standard({ roughness: .55 }),
+    steel: standard(ESTRAN.brushedSteel), wood: standard({ map: timber, ...ESTRAN.timber }), plastic: standard(ESTRAN.enamel),
     soil: standard({ roughness: 1 }), leaf: standard({ side: THREE.DoubleSide, vertexColors: true, roughness: .74 }),
-    flower: standard({ vertexColors: true, roughness: 1 }), stone: standard({ roughness: .95 }), wall: standard({ map: plaster, roughness: .96 }),
-    floor: standard({ map: floor, roughness: .63 }), glass: standard({ metalness: .18, roughness: .23 }), light: new THREE.MeshBasicMaterial({ color: "#fff2c7", toneMapped:false }),
+    flower: standard({ vertexColors: true, roughness: 1 }), stone: standard(ESTRAN.granite), wall: standard({ map: plaster, ...ESTRAN.limewash }),
+    floor: standard({ map: floor, roughness: .63 }), glass: standard(ESTRAN.glazing), light: new THREE.MeshBasicMaterial({ color: "#fff2c7", toneMapped:false }),
     wash: new THREE.MeshBasicMaterial({map:pool, transparent:true, depthWrite:false, toneMapped:false}),
     net: standard({ side: THREE.DoubleSide, alphaMap: net, transparent: true, opacity: .53, depthWrite: false }),
     jar: standard({ side: THREE.FrontSide, transparent: true, opacity: .30, roughness: .16, metalness: .14, depthWrite: false }),

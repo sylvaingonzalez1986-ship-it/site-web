@@ -11,7 +11,7 @@ import type {KqMediumSnapshot} from "./kq-medium-recipes";
 import type {KqStorageLot} from "./kanab-quest-storage";
 import type {KqDryingTransferReceipt} from "./kanab-quest-api";
 
-export type CycleFixture={owner:string;run:string;plan:KqWarehouseState;card:string;start:string};
+export type CycleFixture={owner:string;run:string;plan:KqWarehouseState;card:string;start:string;rootCheckpoints?:true};
 export type CycleAction="fill"|"worms"|"worms-epigeic"|"worms-endogeic"|"worms-anecic"|"mulch"|"remove-mulch"|"sow"|"next"|"water-next"|"roll"|"resolve"|"net"|"rack"|"dry"|"finish"|"shelf"|"store";
 const hour=3_600_000;
 const iso=(ms:number)=>new Date(ms).toISOString();
@@ -58,7 +58,7 @@ export function privateBedCycle(db:PGlite, f:CycleFixture){
    const cycle=createKqCultureCycle({profile,businessStartedAt:f.start,plantedAt:now,accelerated:true});
    const warehouse=getKqWarehouseRunSnapshot(f.plan,0,"bac",2,2,2,undefined,2);
    const seed=startKqGame(93051,{varietyCode:profile.buddieCode,warehouse,cultivationProfile:profile,cultureCycle:cycle,deckCodes:[],firstCultureRescue:true});
-   await db.query("INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at) VALUES($1,$2,'bac',$3,$4,$5,70,$5)",[f.run,f.owner,f.card,{...seed,incidentVersion:1},iso(now)]);
+   await db.query("INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at) VALUES($1,$2,'bac',$3,$4,$5,70,$5)",[f.run,f.owner,f.card,{...seed,incidentVersion:1,...(f.rootCheckpoints?{cultureCycle:{...cycle,rootNitrogenVersion:1,rootPKVersion:1}}:{})},iso(now)]);
    return;
   }
   if(!stored)throw Error("Lance d’abord le semis.");
@@ -97,7 +97,11 @@ export function privateBedCycle(db:PGlite, f:CycleFixture){
    await setTime(at);
    const point=getKqCultureCycleBoundary(old,at);
    if(point?.kind!=="open")throw Error("Rendez-vous indisponible.");
-   await db.query("UPDATE kq_runs SET state=$3,updated_at=greatest(now(),updated_at+interval '1 microsecond') WHERE id=$1 AND user_id=$2",[f.run,f.owner,point.state]);
+   if(f.rootCheckpoints){
+    const changed=await one<{state:KqGameState}|null>("SELECT rpc_kq_settle_culture_cycle($1,$2,$3,$4,$5,$6,$7) x",
+      [f.owner,f.run,stored.updatedAt,point.kind,point.index,point.at,point.state]);
+    if(!changed)throw Error("La nouvelle lecture des racines n’a pas été enregistrée.");
+   }else await db.query("UPDATE kq_runs SET state=$3,updated_at=greatest(now(),updated_at+interval '1 microsecond') WHERE id=$1 AND user_id=$2",[f.run,f.owner,point.state]);
    return;
   }
   if(old.phase==="complete")return;

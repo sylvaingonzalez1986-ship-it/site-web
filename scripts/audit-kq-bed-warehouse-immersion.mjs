@@ -202,8 +202,9 @@ try{
      },{x,y});
      await page.touchscreen.tap(...xy);
     };
-    await footer("Agir");
-    await tap(selector+' [aria-label="Intervenir dans le bac"] button:nth-child(4)');
+    await tap(selector+' [data-cutaway-dashboard] [data-bed-panel=life]');
+    const companions=await page.waitForFunction(sel=>Array.from(document.querySelectorAll(sel+' button')).find(e=>e.textContent.trim()==='Plantes compagnes'),{},field);
+    await companions.asElement().tap();
     await tap(field+" [data-bed-pick-plant-site]");
     await page.waitForSelector(selector+" [data-cutaway-placement]",{visible:true});
     await pickWorld(452,126);
@@ -221,8 +222,8 @@ try{
     assert.equal(plant.placement.layer,0);
     await page.waitForFunction(sel=>[...document.querySelectorAll(sel+" [data-bed-companion]")].some(e=>e.textContent.includes("45 % depuis la gauche")),{},field);
     await page.screenshot({path:resolve(out,`plantation-directe-${width}x${height}.png`)});
-    await tap(field+' [aria-label="Retour au menu Agir"]');
-    await tap(selector+' [aria-label="Intervenir dans le bac"] button:nth-child(3)');
+    await tap(field+' [aria-label="Fermer ce panneau"]');
+    await tap(selector+' [data-cutaway-dashboard] [data-bed-panel=life]');
     await tap(field+' [data-worm-guild="endogeic"] [data-bed-worms]');
     await page.waitForSelector(selector+" [data-cutaway-placement]",{visible:true});
     await pickWorld(606,289);

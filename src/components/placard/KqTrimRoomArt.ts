@@ -187,6 +187,22 @@ export function createTrimMachine(parent: THREE.Object3D, material: THREE.Materi
   body.box([0, .164, .288], [.226, .106, .076], ink);
   body.box([0, .166, .329], [.184, .067, .015], "#4e9e89");
   body.ball([.045, .166, .342], .020, gold, [1, 1, .50]);
+  // Raised service panel, countersunk hardware and vent louvers on the visible casing.
+  for (const x of [-.095, .095]) {
+    body.ball([x, .197, .335], .011, steel, [1, 1, .40]);
+    body.ball([x, .129, .335], .011, steel, [1, 1, .40]);
+  }
+  body.box([-.037, .167, .34], [.073, .027, .008], ink);
+  body.box([-.037, .167, .345], [.052, .010, .004], tealLight);
+  for (let vent = 0; vent < 5; vent++) {
+    const y = .098 + vent * .027, x = .304 - Math.abs(y - .17) * .14;
+    body.box([x, y, .045], [.012, .012, .142], ink);
+    body.box([x + .005, y + .009, .045], [.008, .004, .142], "#5e8b80");
+  }
+  for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+    const x = Math.sin(angle) * .245, z = Math.cos(angle) * .245;
+    cylinder(body, [x, .031, z], .055, .061, .041, woodDark);
+  }
   body.finish("carter", object, material);
   for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
     art.add(new THREE.BoxGeometry(.081, .026, .198).rotateY(angle), steel, [Math.sin(angle) * .148, .328, Math.cos(angle) * .148]);

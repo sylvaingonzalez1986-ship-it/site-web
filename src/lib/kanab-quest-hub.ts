@@ -169,7 +169,7 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
       kind = "inspection"; tone = "attention";
       primary = { destination: "game", options: { runId: culture.runId, focusCare: true },
         eyebrow: "Suivi de culture", title: "Des signes à examiner",
-        description: "Ouvre la culture concernée pour observer les indices. Pas besoin d’attendre le prochain lancer.",
+        description: "Ouvre la culture concernée pour observer les signes avant de décider si tu interviens.",
         buttonLabel: "Examiner la culture" };
     } else if (snapshot.activeRun && culture?.kind === "ready") {
       primary = { ...primary, options: { runId: culture.runId }, title: "Une étape de culture à jouer",

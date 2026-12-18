@@ -9,16 +9,18 @@ import { installWarehouseCareFixture } from "../../../scripts/lib/warehouse-care
 import { KQ_MEDIUM_ACCOUNT,getKqBedCyclesBeforeFeed,getKqBedMixVolume,isKqSameBedDosage,parseKqMediumRequest,type KqBedArthropodLife,type KqBedHabitat,type KqBedMixQuote,type KqBedWormLife,type KqMediumSnapshot } from "../kq-medium-recipes";
 
 import { POST as postStorage } from "@/app/api/arena/placard/storage/route";
-import { POST as postMedium } from "@/app/api/arena/placard/warehouse/medium/route";
+import { GET as getMedium, POST as postMedium } from "@/app/api/arena/placard/warehouse/medium/route";
 import { privateBedCycle, type CycleFixture } from "../kq-private-bed-cycle";
 import type { KqStorageLot } from "../kanab-quest-storage";
 import type { KqDryingTransferReceipt } from "../kanab-quest-api";
 import { applyKqPlayerRunAction,applyKqRunAction } from "./kanab-quest-backend";
 import { kqSettledIncidentRuns } from "../kanab-quest-incident-schedule";
+import { isKqIncidentState } from "../kanab-quest-incidents";
 import { startKqGame,type KqGameState } from "../kanab-quest-game";
 import { getKqBuddieCultivationProfile } from "../kanab-quest-buddie-cultivation";
 import { kqSoloDryingTransferReadyAt } from "../kq-drying-method";
 import { createKqCultureCycle } from "../kanab-quest-culture-cycle";
+import { kqBedFoliage } from "../kq-bed-foliage";
 import { createKqWarehouseStarter,getKqWarehouseQuote,getKqWarehouseRunSnapshot } from "../kanab-quest-warehouse";
 
 const rehearsal=vi.hoisted(()=>({client:vi.fn(),session:vi.fn(),now:""}));
@@ -3451,6 +3453,7 @@ it("place et confirme dans le bac réel : position persistante, collision refus�
  try{
   await db.exec(read("20261215214900_kq_bed_companion_placement"));
   await db.exec(read("20261215215000_kq_bed_fauna_placement").replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+  await db.exec(read("20261216163000_kq_bed_release_origin"));
   const at=(await db.query<{t:string}>("SELECT clock_timestamp()::text t")).rows[0].t;
   await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
   const owner=randomUUID(),card=randomUUID(),code="cutaway-place";
@@ -3482,22 +3485,1100 @@ it("place et confirme dans le bac réel : position persistante, collision refus�
   expect(covered.cashCents-introduced.cashCents).toBe(750);
   expect(replay.cashCents).toBe(introduced.cashCents);
   await expect(call({...introduce,placement:{...site,x:735}},wormsKey,owner)).rejects.toThrow("kq_medium_replay");
-  const fauna={action:"bed-fauna",zoneId:"bac",expectedCents:450,expectedRevision:introduced.livingSoil!.beds.bac.revision,
-   placement:{x:295,y:123,layer:0}};
-  const spring=await call(fauna,undefined,owner);
-  expect(spring.livingSoil!.beds.bac.faunaPlacements?.springtails).toMatchObject(fauna.placement);
   expect(parseKqMediumRequest({...introduce,requestKey:wormsKey})?.command).toEqual(introduce);
   expect(parseKqMediumRequest({...introduce,requestKey:wormsKey,placement:{x:617,y:423,layer:0}})).toBeNull();
   const run=randomUUID();
   await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
     VALUES($1,$2,'bac',$3,$4,$5,80,$5)`,[run,owner,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
      warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code},at]);
+  // The cutaway also introduces a new guild after sowing; no reset or second debit.
+  const active=await call(undefined,null,owner);
+  expect(active.zones.find(z=>z.id==="bac")?.running).toBe(true);
+  expect(active.livingSoil).toMatchObject({activeFaunaPlacement:true});
+  const oldSite=active.livingSoil!.beds.bac.faunaPlacements!.endogeic;
+  // Project elapsed slots under the PREVIOUS state before either release.
+  await db.query("UPDATE kq_bed_habitat_history SET since=$2::timestamptz-interval '4 hours' WHERE run_id=$1",[run,at]);
+  const activeKey=randomUUID(), laterSite={x:815,y:250,layer:0};
+  const activeAddition={action:"bed-worms",zoneId:"bac",guild:"epigeic",expectedRevision:active.livingSoil!.beds.bac.revision,
+   expectedCents:750,placement:laterSite};
+  const added=await call(activeAddition,activeKey,owner);
+  expect(added.cashCents).toBe(active.cashCents-750);
+  expect(added.livingSoil!.beds.bac.faunaPlacements?.epigeic).toMatchObject(laterSite);
+  expect(added.livingSoil!.beds.bac.faunaPlacements?.endogeic).toEqual(oldSite);
+  expect((await call(activeAddition,activeKey,owner)).cashCents).toBe(added.cashCents);
+  expect((await db.query<{active_run:string}>("SELECT active_run::text FROM kq_living_beds WHERE user_id=$1 AND zone_id='bac'",[owner])).rows[0].active_run).toBe(run);
+  const instant=added.livingSoil!.beds.bac.colonies?.habitat;
+  expect(instant?.wormLife?.epigeic?.animals[0]).toMatchObject({age:16,release:laterSite});
+  expect(instant?.gallerySegments?.some(g=>g.guild==="epigeic")??false).toBe(false);
+  const fauna={action:"bed-fauna",zoneId:"bac",expectedCents:450,expectedRevision:added.livingSoil!.beds.bac.revision,
+   placement:{x:815,y:125,layer:0}};
+  const springKey=randomUUID(),spring=await call(fauna,springKey,owner);
+  expect(spring.livingSoil!.beds.bac.faunaPlacements?.springtails).toMatchObject(fauna.placement);
+  expect(spring.livingSoil!.beds.bac.colonies?.habitat?.arthropodLife?.springtails?.animals[0])
+   .toMatchObject({age:8,release:fauna.placement,layer:0});
+  expect(spring.cashCents).toBe(added.cashCents-450);
+  expect((await call(fauna,springKey,owner)).cashCents).toBe(spring.cashCents);
+  const wood={action:"bed-woodlice",zoneId:"bac",expectedRevision:spring.livingSoil!.beds.bac.revision,
+   placement:{x:713,y:355,layer:1}};
+  const woodKey=randomUUID(),woodResult=await call(wood,woodKey,owner);
+  expect(woodResult.livingSoil!.beds.bac.faunaPlacements?.woodlice).toMatchObject(wood.placement);
+  expect((await call(wood,woodKey,owner)).livingSoil!.beds.bac.revision).toBe(woodResult.livingSoil!.beds.bac.revision);
+  const checkpoint=(await db.query<{slot:number;prior:boolean}>(`SELECT slot,
+   coalesce(arthropod_life ?| ARRAY['springtails','woodlice'],false) prior FROM kq_bed_habitat_history WHERE run_id=$1`,[run])).rows[0];
+  expect(checkpoint.slot).toBeGreaterThan(0);
+  expect(checkpoint.prior).toBe(true);
+  expect(woodResult.livingSoil!.beds.bac.colonies?.habitat?.arthropodLife?.woodlice?.animals[0])
+   .toMatchObject({age:16,release:wood.placement,layer:1});
+  type Actor={id:number;age:number;release?:{x:number;y:number;introducedAt:string}};
+  type Census={animals:Actor[]};
+  const observe=async(slots:number)=>(await db.query<{worms:Census;spring:Census;wood:Census;segments:{x1:number;y1:number;guild:string}[]}>(`
+   WITH projected AS MATERIALIZED (
+    SELECT kq_bed_habitat_project(h,r,50,kq_game_elapsed_deadline(h.since,(h.slot+$2::int)*21600,rpc_kq_game_clock_cutover())) as v
+    FROM kq_bed_habitat_history h JOIN kq_runs r ON r.id=h.run_id WHERE h.run_id=$1
+   ) SELECT (v).worm_life->'endogeic' worms,(v).arthropod_life->'springtails' spring,
+     (v).arthropod_life->'woodlice' wood,(v).gallery_segments segments FROM projected`,[run,slots])).rows[0];
+  const first=await observe(1),next=await observe(2);
+  expect(first.spring.animals[0]).toMatchObject({age:9,release:fauna.placement});
+  expect(first.wood.animals[0]).toMatchObject({age:17,release:wood.placement});
+  expect(first.worms.animals[0].release).toMatchObject(site);
+  expect(first.segments.find(g=>g.guild==="endogeic")).toMatchObject({x1:.617,y1:.423});
+  expect(first.segments.find(g=>g.guild==="epigeic")).toMatchObject({x1:.815,y1:.250});
+  for(const kind of ["spring","wood","worms"] as const){
+   expect(next[kind].animals[0].release).toEqual(first[kind].animals[0].release);
+   expect(next[kind].animals[0].age).toBe(first[kind].animals[0].age+1);
+   expect(first[kind].animals[0].release?.introducedAt).toBeTruthy();
+  }
+  expect(await observe(2)).toEqual(next);
+  const births=(await db.query<{worm:Census;spring:Census}>(`SELECT
+   kq_worm_life_step($1::jsonb||'{"cooldown":0}'::jsonb,'endogeic',62,true,1,false) worm,
+   kq_bed_arthropod_step($2::jsonb||'{"cooldown":0}'::jsonb,'springtails',ARRAY[58,58,58],true,1,false) spring`,
+   [first.worms,first.spring])).rows[0];
+  for(const cohort of [births.worm,births.spring]){
+   expect(cohort.animals[2]).toMatchObject({age:0,id:3});
+   expect(cohort.animals[2].release).toBeUndefined();
+  }
   const geometry=await db.query<{segments:{id:string;x1:number;y1:number}[]}>(`WITH staged AS (
    SELECT jsonb_populate_record(h,'{"gallery_tracked":true,"gallery_top":0,"gallery_mid":6,"gallery_deep":0,
     "gallery_segments":[{"id":"1-0","guild":"endogeic","x1":0.2,"x2":0.25,"y1":0.4,"y2":0.4,"progress":1,"open":1,"inherited":true}]}'::jsonb) h
    FROM kq_bed_habitat_history h WHERE run_id=$1
   ) SELECT (kq_bed_sync_gallery(h,false)).gallery_segments segments FROM staged`,[run]);
   expect(geometry.rows[0].segments).toMatchObject([{id:"1-0",x1:.2,y1:.4},{id:"1-1",x1:.617,y1:.423}]);
+  await db.exec(read("20261216173000_kq_bed_fauna_reinforcement")
+   .replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+  const priceBook=(await call(undefined,null,owner)).livingSoil!.faunaReinforcementCentsPerM2!;
+  expect(priceBook).toMatchObject({epigeic:750,endogeic:750,anecic:750,springtails:450,woodlice:500});
+  const now= (await db.query<{t:string}>(`SELECT kq_game_elapsed_deadline(h.since,(h.slot+1)*21600,rpc_kq_game_clock_cutover())::text t
+    FROM kq_bed_habitat_history h WHERE run_id=$1`,[run])).rows[0].t;
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[now]);
+  const stock=await call(undefined,null,owner), current=stock.livingSoil!.beds.bac;
+  const old= current.colonies!.habitat!.wormLife!.epigeic!;
+  const reinforcement={action:"bed-fauna-reinforce",zoneId:"bac",kind:"epigeic",expectedRevision:current.revision,
+   expectedCents:priceBook.epigeic,placement:{x:901,y:286,layer:0}};
+  const reinforcementKey=randomUUID(), reinforced=await call(reinforcement,reinforcementKey,owner);
+  const recent=reinforced.livingSoil!.beds.bac;
+  expect(reinforced.cashCents).toBe(stock.cashCents-750);
+  expect(recent.faunaPlacements!.epigeic).toEqual(current.faunaPlacements!.epigeic);
+  const after=recent.colonies!.habitat!.wormLife!.epigeic!;
+  expect(after.animals.slice(0,old.animals.length)).toEqual(old.animals);
+  expect(after.animals.at(-1)).toMatchObject({id:(old.serial??-1)+1,age:16,release:reinforcement.placement});
+  expect(recent.colonies!.habitat!.gallerySegments).toEqual(current.colonies!.habitat!.gallerySegments);
+  expect((await call(reinforcement,reinforcementKey,owner)).cashCents).toBe(reinforced.cashCents);
+  await expect(call({...reinforcement,placement:{x:825,y:286,layer:0}},reinforcementKey,owner)).rejects.toThrow("kq_medium_replay");
+  await expect(call(reinforcement,undefined,owner)).rejects.toThrow("kq_bed_plan_changed");
+  await expect(call({...reinforcement,expectedCents:1,expectedRevision:recent.revision},undefined,owner)).rejects.toThrow("kq_medium_price");
+  await expect(call({...reinforcement,kind:"anecic",expectedRevision:recent.revision},undefined,owner)).rejects.toThrow("kq_bed_reinforce_population");
+  // Keep the test bed hydrated after purchase so the next progression
+  // actually opens a new segment (a dry habitat is not allowed to dig).
+  await db.query("SELECT public.kq_warehouse_care_apply_water($1,$2,60,85,1,1)",[run,now]);
+  const segments=(await observe(5)).segments;
+  expect(segments).toEqual(expect.arrayContaining([expect.objectContaining({guild:"epigeic",x1:.901,y1:.286,actorId:(old.serial??-1)+1})]));
+  expect(segments).toEqual(expect.arrayContaining((recent.colonies!.habitat!.gallerySegments??[]).map(({id,x1,y1,x2,y2})=>
+   expect.objectContaining({id,x1,y1,x2,y2}))));
+  let post=reinforced;
+  for(let i=after.animals.length;i<6;i++) post=await call({...reinforcement,
+   expectedRevision:post.livingSoil!.beds.bac.revision},undefined,owner);
+  await expect(call({...reinforcement,expectedRevision:post.livingSoil!.beds.bac.revision},undefined,owner))
+   .rejects.toThrow("kq_bed_reinforce_capacity");
+  expect((await call(undefined,null,owner)).cashCents).toBe(post.cashCents);
+  for(const [kind,x] of [["springtails",764],["woodlice",766]] as const){
+   const current=post.livingSoil!.beds.bac;
+   const before=current.colonies!.habitat!.arthropodLife![kind]!;
+   post=await call({...reinforcement,kind,placement:{x,y:252,layer:0},
+    expectedCents:priceBook[kind],expectedRevision:current.revision},undefined,owner);
+   const after=post.livingSoil!.beds.bac.colonies!.habitat!.arthropodLife![kind]!;
+   expect(after.animals.slice(0,-1)).toEqual(before.animals);
+   expect(after.animals.at(-1)).toMatchObject({id:(before.serial??-1)+1,release:{x,y:252,layer:0}});
+  }
  }catch(error){await db.exec("ROLLBACK");throw error;}
  finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[saved]);}
+},60000);
+
+it("Endomycorhize : livraison, dose unique aux racines et accès borné au phosphore du paillis",async()=>{
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  // The compact fixture lacks unrelated production PBI/run-inventory wrappers.
+  // Install their real delivery tables and trigger definitions here.
+  for(const name of ["20261210225000_kq_sciarid_auxiliary","20261215082803_kq_inputs_delivery"])
+   await db.exec(read(name).split("DO $migration$")[0]+"COMMIT;");
+  await db.exec(read("20261216183000_kq_bed_mycorrhiza").replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+  const at=new Date().toISOString();
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+  const owner=randomUUID(),card=randomUUID(),code="mycorrhiza-test",sku="CARE-TERRALBA-RI1",run=randomUUID();
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,
+   {...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+  const filled=(await call(fill,undefined,owner)).livingSoil!.beds.bac;
+  const command=(revision:number)=>({action:"bed-mycorrhiza-inoculate",zoneId:"bac",expectedRevision:revision});
+  await expect(call(command(filled.revision),undefined,owner)).rejects.toThrow("kq_bed_mycorrhiza_roots");
+  await call({action:"bed-mulch",zoneId:"bac",material:"leaves",origin:"buy",expectedCents:500,
+   expectedMinutes:30,expectedRevision:filled.revision},undefined,owner);
+  await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+   VALUES($1,$2,'bac',$3,$4,$5,80,$5)`,[run,owner,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+    warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code},at]);
+  const view=(await call(undefined,null,owner)).livingSoil!;
+  expect(view).toMatchObject({mycorrhizaAvailable:true,beds:{bac:{mycorrhizaCanInoculate:true}}});
+  await expect(call(command(view.beds.bac.revision),undefined,owner)).rejects.toThrow("kq_bed_mycorrhiza_stock");
+  const buyKey=randomUUID(),wallet=(await call(undefined,null,owner)).cashCents;
+  await db.query("SELECT rpc_kq_warehouse_preparation_command($1,$2,$3)",[owner,buyKey,
+   {action:"purchasePack",code:sku,quantity:1,expectedCents:690,requestKey:buyKey}]);
+  const {rows:[delivery]}=await db.query<{at:string}>(
+   "SELECT available_from::text at FROM kq_warehouse_live_batches WHERE user_id=$1 AND code=$2",[owner,sku]);
+  expect(delivery.at).toBeTruthy();
+  await expect(call(command(view.beds.bac.revision),undefined,owner)).rejects.toThrow("kq_bed_mycorrhiza_stock");
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1::timestamptz+interval '1 minute'",[delivery.at]);
+  // Explicit fixture arrival leaves application independent from execution speed.
+  await db.query("UPDATE kq_warehouse_live_batches SET available_from=clock_timestamp()-interval '1 minute' WHERE user_id=$1 AND code=$2",[owner,sku]);
+  const key=randomUUID(), applied=await call(command(view.beds.bac.revision),key,owner);
+  expect(applied.cashCents).toBe(wallet-690);
+  expect(applied.livingSoil!.beds.bac).toMatchObject({mycorrhizaCanInoculate:false,
+   mycorrhiza:{runId:run,state:"inoculated",progress:0,mobilizedP:0}});
+  const replay=await call(command(view.beds.bac.revision),key,owner);
+  expect(replay.livingSoil!.beds.bac).toEqual(applied.livingSoil!.beds.bac);
+  await expect(call(command(applied.livingSoil!.beds.bac.revision),undefined,owner)).rejects.toThrow("kq_bed_mycorrhiza_roots");
+  const {rows:[stock]}=await db.query<{quantity:number;receipts:number}>(`SELECT quantity::int AS quantity,(SELECT count(*)::int
+   FROM kq_medium_receipts WHERE user_id=$1 AND command->>'action'='bed-mycorrhiza-inoculate') receipts
+   FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2`,[owner,sku]);
+  expect(stock).toMatchObject({quantity:0,receipts:1});
+
+  // Fix the cursor at identical simulated soil conditions, varying only the
+  // symbiosis establishment or the available release, never adding P.
+  const {rows:[p]}=await db.query<{established:{eligibleP:number;mobilizedP:number};unready:{mobilizedP:number};
+    dry:{mobilizedP:number;state:string};released:number}>(`
+   WITH subjects AS (
+    SELECT jsonb_populate_record(h,jsonb_build_object('pockets',jsonb_build_object('water',ARRAY[65,65,65]),
+      'mulch_work_since',b.mulch_since,'mulch_work_code','leaves','mulch_work',5000,
+      'mycorrhiza',h.mycorrhiza||jsonb_build_object('sampledLayer',b.mulch_since::text,'progress',4))) h,
+      b,r,fixture_storage_now()+interval '10 minutes' at_time,rpc_kq_game_clock_cutover() cut
+    FROM kq_bed_habitat_history h JOIN kq_living_beds b USING(user_id,zone_id)
+    JOIN kq_runs r ON r.id=h.run_id WHERE h.run_id=$1)
+   SELECT kq_bed_mycorrhiza_step(h,b,r,at_time,60,1,cut) established,
+    kq_bed_mycorrhiza_step(jsonb_populate_record(h,jsonb_build_object('mycorrhiza',(h).mycorrhiza||'{"progress":2}')),b,r,at_time,60,1,cut) unready,
+    kq_bed_mycorrhiza_step(h,b,r,at_time,0,20,cut) dry,
+    kq_bed_mycorrhiza_p(h,b,at_time,cut) released FROM subjects`,[run]);
+  expect(p.released).toBeGreaterThan(0);
+  expect(p.established.eligibleP).toBe(p.released);
+  expect(p.established.mobilizedP).toBe(Math.floor(p.released/2));
+  expect(p.unready.mobilizedP).toBe(0);
+  expect(p.dry).toMatchObject({mobilizedP:0,state:"stalled"});
+  const {rows:[trace]}=await db.query<{single:unknown;split:unknown;decomposerBefore:unknown;decomposerAfter:unknown}>(`
+   WITH subjects AS (
+    SELECT h,r,kq_game_elapsed_deadline(h.since,21600*8,rpc_kq_game_clock_cutover()) mid,
+      kq_game_elapsed_deadline(h.since,21600*16,rpc_kq_game_clock_cutover()) stop
+    FROM kq_bed_habitat_history h JOIN kq_runs r ON r.id=h.run_id WHERE h.run_id=$1)
+   SELECT (kq_bed_habitat_project(h,r,50,stop)).mycorrhiza single,
+    (kq_bed_habitat_project(kq_bed_habitat_project(h,r,50,mid),r,50,stop)).mycorrhiza split,
+    (kq_bed_habitat_project(jsonb_populate_record(h,'{"mycorrhiza":null}'),r,50,stop)).mycelium "decomposerBefore",
+    (kq_bed_habitat_project(h,r,50,stop)).mycelium "decomposerAfter"
+   FROM subjects`,[run]);
+  expect(trace.single).toEqual(trace.split);
+  expect(trace.decomposerBefore).toEqual(trace.decomposerAfter);
+
+  await db.query("UPDATE kq_runs SET status='completed' WHERE id=$1",[run]);
+  expect((await call(undefined,null,owner)).livingSoil!.beds.bac).toMatchObject({
+   mycorrhizaCanInoculate:false,mycorrhiza:{runId:run,state:"ended"}});
+  // Confirm the inherited habitat row resets only the symbiosis on a new run.
+  const nextRun=randomUUID();
+  await db.query(`UPDATE kq_living_beds SET care_due=false WHERE user_id=$1 AND zone_id='bac'`,[owner]);
+  await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+   VALUES($1,$2,'bac',$3,$4,fixture_storage_now(),80,fixture_storage_now())`,[nextRun,owner,card,
+   {warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},warehousePreparations:{bac:{used:{}}},
+    stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code}]);
+  const next=(await call(undefined,null,owner)).livingSoil!.beds.bac;
+  expect(next.mycorrhizaCanInoculate).toBe(true);
+  expect(next.mycorrhiza).toBeUndefined();
+
+ }catch(error){await db.exec("ROLLBACK");throw error;}
+ finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[saved]);}
+},60000);
+
+it("sème le trèfle une fois, ralentit sa levée sous paille et rend l’azote après décomposition seulement",async()=>{
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  await db.exec(read("20261216190000_kq_bed_white_clover").replaceAll("statement_timestamp()","public.fixture_storage_now()"));
+  const at=(await db.query<{t:string}>("SELECT clock_timestamp()::text t")).rows[0].t;
+  const time=async(day:number)=>(await db.query<{t:string}>(
+   "SELECT kq_game_elapsed_deadline($1,$2::numeric*14400,rpc_kq_game_clock_cutover())::text t",[at,day])).rows[0].t;
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+  const owner=randomUUID(),key=randomUUID();
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,layout]);
+  const initial=await call(fill,undefined,owner);
+  const readBed=(s:KqMediumSnapshot)=>s.livingSoil!.beds.bac;
+  const cmd={action:"bed-companion-plant",zoneId:"bac",species:"white-clover",container:"bed",position:1,
+   expectedPriceCents:250,expectedRevision:readBed(initial).revision,placement:{x:306,layer:0}};
+  expect(initial.livingSoil?.companionOptions?.prices["white-clover"]).toBe(250);
+  expect(parseKqMediumRequest({...cmd,requestKey:key})?.command).toEqual(cmd);
+  expect(parseKqMediumRequest({...cmd,container:"pot",requestKey:key})).toBeNull();
+  await expect(call({...cmd,container:"pot"},key,owner)).rejects.toThrow("kq_bed_companion_invalid");
+  const planted=await call(cmd,key,owner);
+  expect(initial.cashCents-planted.cashCents).toBe(250);
+  expect(readBed(await call(cmd,key,owner)).companions).toEqual(readBed(planted).companions);
+  expect(readBed(planted).companions?.[0]).toMatchObject({id:key,species:"white-clover",stage:"seedling",placement:cmd.placement});
+  expect(readBed(planted).nitrogen).toEqual(readBed(initial).nitrogen);
+  // Controlled moisture and aeration, without a native layer history in this fixture.
+  // Read the same surface water through the whole-bed fallback in both variants.
+  const day1=await time(1),day2=await time(2),day7=await time(7),day12=await time(12),day20=await time(20);
+  const {rows:[p]}=await db.query<{bare:number;mulched:number;fresh:boolean;settled:boolean;identical:boolean;grown:unknown}>(`
+   WITH b AS (SELECT jsonb_set(companion_state||'{"sharedWater":65,"sharedAir":60}','{plants,0,localRoots}','false') s,
+    jsonb_populate_record(NULL::kq_living_beds,jsonb_build_object('mulch_code','straw','mulch_since',$2::timestamptz,
+    'mulch_until',$7::timestamptz)) straw,rpc_kq_game_clock_cutover() cut FROM kq_living_beds WHERE user_id=$1)
+   SELECT (kq_bed_companion_project(s,$4)#>>'{plants,0,biomass}')::int bare,
+    (kq_bed_companion_project(s,$4,straw)#>>'{plants,0,biomass}')::int mulched,
+    kq_bed_clover_shaded(straw,$3,cut) fresh,kq_bed_clover_shaded(straw,$5,cut) settled,
+    kq_bed_companion_project(kq_bed_companion_project(s,$4),$6)=kq_bed_companion_project(s,$6) identical,
+    kq_bed_companion_project(s,$6) grown FROM b`,[owner,at,day1,day2,day7,day12,day20]);
+  expect(p).toMatchObject({bare:24,mulched:16,fresh:true,settled:false,identical:true,grown:{fresh:0,processed:0}});
+  // Same controlled aged clover saved into the test bed. No production save is touched.
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[day12]);
+  await db.query("UPDATE kq_living_beds SET companion_state=$2 WHERE user_id=$1",[owner,p.grown]);
+  const adult=readBed(await call(undefined,null,owner));
+  expect(adult.companions?.[0]).toMatchObject({stage:"flowering",biomass:84,cover:84});
+  const prune={action:"bed-companion-prune",zoneId:"bac",companionId:key,expectedRevision:adult.revision};
+  const cutKey=randomUUID(),cut=readBed(await call(prune,cutKey,owner));
+  expect(cut.companions?.[0].biomass).toBe(62);
+  expect(cut.companionLitter).toMatchObject({fresh:22,processed:0,nitrogenCredited:0});
+  expect(cut.nitrogen).toEqual(adult.nitrogen);
+  expect(readBed(await call(prune,cutKey,owner)).companionLitter).toEqual(cut.companionLitter);
+  // Persist the controlled transformation through the same settlement trigger; the ledger credits only once.
+  await db.query(`UPDATE kq_living_beds SET companion_state=kq_bed_companion_project(companion_state,$2)
+    WHERE user_id=$1`,[owner,day20]);
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[day20]);
+  const after=readBed(await call(undefined,null,owner));
+  expect(after.companionLitter).toMatchObject({fresh:0,processed:22,nitrogenCredited:1});
+  await db.query(`UPDATE kq_living_beds SET companion_state=kq_bed_companion_project(companion_state,$2)
+    WHERE user_id=$1`,[owner,day20]);
+  expect(readBed(await call(undefined,null,owner)).companionLitter).toEqual(after.companionLitter);
+ }catch(error){await db.exec("ROLLBACK");throw error;}
+ finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[saved]);}
+},60000);
+it("Apports organiques : choix du catalogue, dépôt en culture, reprise, humidité et bilan unique",async()=>{
+ const migration=read("20261217101500_kq_organic_surface_inputs");
+ await db.exec(migration);
+ const initial=(await db.query<{x:string}>("SELECT date_trunc('milliseconds',clock_timestamp())::text x")).rows[0].x;
+ const starter=createKqWarehouseStarter();
+ const plan=getKqWarehouseQuote({...starter,preparedAreaM2:5,postHarvestLayout:1 as const,dryingClimate:{heat:false,dehumidify:false,airflow:true},
+  zones:[{...starter.zones[0],optionCodes:["SIM-SUBSTRATE-01"],id:"bac",name:"Bac",buddieCode:"HH2026-022",x:3,y:4,width:1,height:1}],
+  serviceZones:[{id:"filet",name:"Filet",kind:"drying" as const,deviceCode:"SJ-DRYIT90",x:1,y:4,width:1,height:1}]},starter).nextState;
+ const outcomes=[];
+ for(const [code,n,p,k] of [["kitchen-compost",8,6,7],["garden-greens",5,2,6],["coffee-compost",9,2,3]] as const){
+  const [owner,card,run,key]=[randomUUID(),randomUUID(),randomUUID(),randomUUID()];
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[initial]);
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,'HH2026-022')",[card]);
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,plan]);
+  const c=privateBedCycle(db,{owner,run,card,start:initial,plan});
+  const act=(step:Parameters<typeof c.action>[0])=>c.action(step,randomUUID());
+  await act("fill");
+  const waiting=(await call(undefined,null,owner)).livingSoil!;
+  const rule=waiting.mulchOptions![code];
+  expect(rule.nutrients).toEqual({n,p,k});
+  const work=Math.ceil(((rule.collectMinutes??0)+15)/30)*30;
+  await call({action:"bed-mulch-store",zoneId:"bac",expectedRevision:waiting.beds.bac.revision,
+   material:code,origin:"collect",expectedCents:0,expectedMinutes:work},undefined,owner);
+  await act("sow");
+  const before=await call(undefined,null,owner);
+  expect(before.livingSoil!.mulchStock?.[code]).toBe(1);
+  const cmd={action:"bed-mulch",zoneId:"bac",expectedRevision:before.livingSoil!.beds.bac.revision,
+   material:code,origin:"stock",expectedCents:0,expectedMinutes:30};
+  expect(parseKqMediumRequest({...cmd,requestKey:key})?.command).toEqual(cmd);
+  const placed=await call(cmd,key,owner);
+  const placedBed=placed.livingSoil!.beds.bac;
+  expect(placed.cashCents).toBe(before.cashCents);
+  expect(placed.livingSoil!.mulchStock?.[code]??0).toBe(0);
+  expect(placedBed.mulch?.code).toBe(code);
+  expect(placedBed.nitrogen).toMatchObject({tracking:true,released:0,absorbed:0});
+  expect((await call(cmd,key,owner)).livingSoil!.beds.bac.revision).toBe(placedBed.revision);
+  await expect(call({...cmd,expectedRevision:placedBed.revision},randomUUID(),owner)).rejects.toThrow("kq_bed_mulch_present");
+  await db.exec("BEGIN");
+  try{
+   await db.query("UPDATE kq_runs SET warehouse_water_percent=20 WHERE id=$1",[run]);
+   await db.query("UPDATE fixture_storage_clock SET at_time=public.kq_game_elapsed_deadline($1,77*21600,public.rpc_kq_game_clock_cutover())",[initial]);
+   const dry=(await c.status()).bed!;
+   expect(dry.mulchNutrients!.layer).toMatchObject({decomposedPercent:0,released:{n:0,p:0,k:0}});
+  }finally{await db.exec("ROLLBACK");}
+  for(let j=0;j<5;j++){await act("water-next");await act("roll");await act("resolve");}
+  const seen=(await c.status()).bed!;
+  const layer=seen.mulchNutrients!.layer!;
+  expect(layer.decomposedPercent).toBeGreaterThan(0);
+  expect(layer.released.n).toBeGreaterThan(0);
+  expect(layer.released.n).toBeLessThanOrEqual(n);
+  expect(layer.released.p).toBeLessThanOrEqual(p);
+  expect(layer.released.k).toBeLessThanOrEqual(k);
+  expect((await c.status()).bed!.mulchNutrients).toEqual(seen.mulchNutrients);
+  outcomes.push({code,n,p,k,layer});
+ }
+ if(process.env.KQ_ORGANIC_WITNESS)writeFileSync(process.env.KQ_ORGANIC_WITNESS,JSON.stringify(outcomes));
+},180000);
+
+it("Rayon Terralba : quatre prix par sachet, décomposition et achat unique en culture",async()=>{
+ await db.exec(read("20261217103000_kq_terralba_surface_inputs"));
+ const rootBalance=read("20261216203000_kq_root_phosphore_potassium").match(/CREATE FUNCTION public\.kq_root_pk_balance\([\s\S]*?\$\$;/)?.[0];
+ if(!rootBalance)throw new Error("Missing authoritative root balance");
+ await db.exec(rootBalance);
+ const initial=(await db.query<{x:string}>("SELECT date_trunc('milliseconds',clock_timestamp())::text x")).rows[0].x;
+ const starter=createKqWarehouseStarter();
+ const plan=getKqWarehouseQuote({...starter,preparedAreaM2:5,postHarvestLayout:1 as const,dryingClimate:{heat:false,dehumidify:false,airflow:true},
+  zones:[{...starter.zones[0],optionCodes:["SIM-SUBSTRATE-01"],id:"bac",name:"Bac",buddieCode:"HH2026-022",x:3,y:4,width:1,height:1}],
+  serviceZones:[{id:"filet",name:"Filet",kind:"drying" as const,deviceCode:"SJ-DRYIT90",x:1,y:4,width:1,height:1}]},starter).nextState;
+ const outcomes=[];
+ for(const [code,cost,n,p,k] of [["terralba-alfalfa",490,8,3,5],["terralba-nettle",590,7,2,6],
+                                ["terralba-horsetail",690,1,1,3],["terralba-comfrey",790,5,4,8]] as const){
+  const [owner,card,run,key]=[randomUUID(),randomUUID(),randomUUID(),randomUUID()];
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[initial]);
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,'HH2026-022')",[card]);
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,plan]);
+  const c=privateBedCycle(db,{owner,run,card,start:initial,plan});
+  const act=(step:Parameters<typeof c.action>[0])=>c.action(step,randomUUID());
+  await act("fill"); await act("sow");
+  const before=await call(undefined,null,owner);
+  const rule=before.livingSoil!.mulchOptions![code];
+  expect(rule).toMatchObject({priceCents:cost,collectMinutes:null,nutrients:{n,p,k}});
+  const cmd={action:"bed-mulch",zoneId:"bac",expectedRevision:before.livingSoil!.beds.bac.revision,
+   material:code,origin:"buy",expectedCents:cost,expectedMinutes:30};
+  await expect(call({...cmd,expectedCents:cost-1},randomUUID(),owner)).rejects.toThrow("kq_medium_price");
+  await expect(call({...cmd,origin:"collect",expectedCents:0},randomUUID(),owner)).rejects.toThrow("kq_bed_mulch_origin");
+  expect((await call(undefined,null,owner)).cashCents).toBe(before.cashCents);
+  const placed=await call(cmd,key,owner);
+  expect(placed.cashCents).toBe(before.cashCents-cost);
+  expect(placed.livingSoil!.beds.bac).toMatchObject({mulch:{code},mulchNutrients:{layer:{decomposedPercent:0}}});
+  expect((await call(cmd,key,owner)).cashCents).toBe(placed.cashCents);
+  expect((await call(undefined,null,owner)).livingSoil!.mulchStock?.[code]??0).toBe(0);
+  // Same individual, same three wet layers and clock. Change only the
+  // presence of the commercial organic material on the real server bed.
+  const fed=await db.query<{food:unknown;bare:unknown}>(`
+   WITH b AS (SELECT x AS bed,x.mulch_since+interval '2 hours' AS at
+    FROM kq_living_beds x WHERE x.user_id=$1 AND x.zone_id='bac'),
+   trial AS (SELECT b.*,jsonb_populate_record(NULL::kq_bed_habitat_history,
+    '{"pockets":{"water":[66,66,66]},"arthropod_life":{"woodlice":{"animals":[{"id":41,"age":21,"health":76,"layer":0}]}}}') AS h FROM b)
+   SELECT (kq_bed_arthropods_advance(h,bed,at,1,false)).arthropod_life#>'{woodlice,animals,0}' food,
+    (kq_bed_arthropods_advance(h,jsonb_populate_record(bed,'{"covered":false,"mulch_code":null}'),at,1,false)).arthropod_life#>'{woodlice,animals,0}' bare
+    FROM trial`,[owner]);
+  expect(fed.rows[0]).toMatchObject({food:{id:41,health:79,activity:"fragment"},bare:{id:41,health:75,activity:"refuge"}});
+  for(let j=0;j<5;j++){await act("water-next");await act("roll");await act("resolve");}
+  const layer=(await c.status()).bed!.mulchNutrients!.layer!;
+  expect(layer.decomposedPercent).toBeGreaterThan(0);
+  expect(layer.released.k).toBeGreaterThan(0);
+  expect(layer.released.k).toBeLessThanOrEqual(k);
+  // Feed this actual release into the exact function used by the stage
+  // checkpoint. The no-deposit witness has the same previous root balance.
+  const uptake=await db.query<{corrected:unknown;unfed:unknown}>(`
+   SELECT kq_root_pk_balance(0,$1,'{"remaining":3,"observedReturn":0}',4,fixture_storage_now(),false) corrected,
+    kq_root_pk_balance(0,0,'{"remaining":3,"observedReturn":0}',4,fixture_storage_now(),false) unfed`,[layer.released.k]);
+  expect(uptake.rows[0]).toMatchObject({corrected:{credited:layer.released.k,taken:4,status:"covered"},
+   unfed:{credited:0,taken:3,status:"short"}});
+  outcomes.push({code,watered:layer,fauna:fed.rows[0],rootK:uptake.rows[0]});
+ }
+ if(process.env.KQ_TERRALBA_SURFACE_WITNESS)writeFileSync(process.env.KQ_TERRALBA_SURFACE_WITNESS,JSON.stringify(outcomes));
+},180000);
+
+it("suit la consoude du même bac jusqu’au prélèvement et au feuillage, avec témoins",async()=>{
+ const getSql=(file:string,name:string)=>{
+  const def=read(file).match(new RegExp("CREATE (?:OR REPLACE )?FUNCTION public\\."+name+"\\([\\s\\S]*?\\$\\$;"))?.[0];
+  if(!def)throw new Error("Missing "+name);
+  return def;
+ };
+ const beforeClock=(await db.query<{x:string}>("SELECT at_time::text x FROM fixture_storage_clock")).rows[0].x;
+ // Only time is substituted. Deposits, water, habitat, release and root
+ // checkpoints all use the project's SQL on the same living bed and run.
+ for(const fn of ["kq_culture_event_window","rpc_kq_settle_culture_cycle"]){
+  const def=getSql("20261205001600_kq_culture_play_windows",fn);
+  await db.exec(def.replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+ }
+ await db.exec("ALTER TABLE public.kq_runs ADD COLUMN IF NOT EXISTS warehouse_nutrition_extra_minutes smallint NOT NULL DEFAULT 0");
+ await db.exec(getSql("20261202000100_kq_manual_nutrition_dosage","kq_warehouse_care_complete_input"));
+ await db.exec(read("20261216201500_kq_root_nitrogen_checkpoint"));
+ const root=read("20261216203000_kq_root_phosphore_potassium");
+ await db.exec(root.replace(/CREATE FUNCTION public\.kq_root_pk_balance\([\s\S]*?\$\$;/,"")
+   .replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+ await db.exec(read("20261217104500_kq_root_soil_nitrogen"));
+ const faunaReseedMigration=read("20261217110000_kq_bed_fauna_active_reseed");
+ await db.exec(faunaReseedMigration);
+ await db.exec(faunaReseedMigration);
+ const surfaceMigration=read("20261217111000_kq_bed_topdress");
+ await db.exec(surfaceMigration.replace("at_time:=clock_timestamp();","at_time:=public.fixture_storage_now();"));
+
+ const initial=(await db.query<{x:string}>("SELECT date_trunc('milliseconds',clock_timestamp())::text x")).rows[0].x;
+ const starter=createKqWarehouseStarter();
+ const plan=getKqWarehouseQuote({...starter,preparedAreaM2:5,postHarvestLayout:1 as const,dryingClimate:{heat:false,dehumidify:false,airflow:true},
+  zones:[{...starter.zones[0],optionCodes:["SIM-SUBSTRATE-01"],id:"bac",name:"Bac",buddieCode:"HH2026-022",x:3,y:4,width:1,height:1}],
+ serviceZones:[{id:"filet",name:"Filet",kind:"drying" as const,deviceCode:"SJ-DRYIT90",x:1,y:4,width:1,height:1}]},starter).nextState;
+ const outcomes=[];
+ try{
+ for(const mode of ["bare","comfrey","comfrey-woodlice","comfrey-root-only","topdress"] as const){
+  const [owner,card,run,key]=[randomUUID(),randomUUID(),randomUUID(),randomUUID()];
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[initial]);
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,'HH2026-022')",[card]);
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,plan]);
+  const c=privateBedCycle(db,{owner,run,card,start:initial,plan,rootCheckpoints:true});
+  const act=(step:Parameters<typeof c.action>[0])=>c.action(step,randomUUID());
+  await act("fill");
+  if(mode==="topdress"){
+   const cover=await c.status();
+   await call({action:"bed-mulch",zoneId:"bac",expectedRevision:cover.bed!.revision,
+     material:"jute",origin:"buy",expectedCents:950,expectedMinutes:30},randomUUID(),owner);
+  }
+  await act("sow");
+  await act("water-next"); await act("roll"); await act("resolve"); // baseline without credit
+  const baseline=await c.status();
+  expect(baseline.state?.cultureCycle?.events[0].rootPK?.k).toMatchObject({credited:0,observedReturn:0});
+  // Same seven conserved points from former deposits in both comparison
+  // branches. The current layer's five are created only by the real engine.
+  if(mode==="comfrey"||mode==="comfrey-root-only")await db.query(
+   "UPDATE kq_living_beds SET nitrogen_sealed=7 WHERE user_id=$1 AND zone_id='bac'",[owner]);
+  let placement=null;
+  let deposited=null;
+  if(mode!=="bare"){
+   const cmd={action:mode==="topdress"?"bed-topdress":"bed-mulch",zoneId:"bac",expectedRevision:baseline.bed!.revision,
+     material:"terralba-comfrey",origin:"buy",expectedCents:790,expectedMinutes:30};
+   const s=await call(cmd,key,owner);
+   const replay=await call(cmd,key,owner);
+   expect(replay.cashCents).toBe(baseline.cash-790);
+   expect(replay.livingSoil!.beds.bac.revision).toBe(s.livingSoil!.beds.bac.revision);
+   placement=s.livingSoil!.beds.bac.mulch;
+   if(mode==="topdress"){
+    expect(parseKqMediumRequest({requestKey:key,...cmd})?.command).toEqual(cmd);
+    expect(parseKqMediumRequest({requestKey:key,...cmd,material:"jute"})).toBeNull();
+    expect(parseKqMediumRequest({requestKey:key,...cmd,dose:10})).toBeNull();
+    expect(s.livingSoil!.topdressAvailable).toBe(true);
+    expect(s.livingSoil!.beds.bac.mulch).toEqual(baseline.bed!.mulch);
+    expect(s.livingSoil!.beds.bac.topdress).toMatchObject({code:"terralba-comfrey",layer:{
+      decomposedPercent:0,released:{n:0,p:0,k:0},remaining:{n:5,p:4,k:8}}});
+    await expect(call({...cmd,expectedRevision:s.livingSoil!.beds.bac.revision},randomUUID(),owner)).rejects.toThrow("kq_bed_topdress_present");
+    await expect(call({...cmd,expectedCents:1},key,owner)).rejects.toThrow("kq_medium_replay");
+    expect((await call(undefined,null,owner)).cashCents).toBe(s.cashCents);
+   }else expect(s.livingSoil!.beds.bac.mulchNutrients?.layer?.released.k).toBe(0);
+   if(mode==="comfrey-woodlice"){
+    await call({action:"bed-woodlice",zoneId:"bac",expectedRevision:s.livingSoil!.beds.bac.revision,
+     placement:{x:750,layer:0}},randomUUID(),owner);
+   }
+  }
+  const atDeposit=await c.status();
+  if(mode==="comfrey-woodlice"){
+   deposited={at:placement?.since,layer:atDeposit.bed?.mulchNutrients?.layer};
+   expect(deposited.layer?.decomposedPercent).toBe(0);
+  }
+  expect(kqBedFoliage(atDeposit.state?.cultureCycle,true)).toEqual(kqBedFoliage(baseline.state?.cultureCycle,true));
+  const endpoint="http://fixture.test/api/arena/placard/warehouse/medium";
+  async function readFromRoute(zoneId:string,now:string){
+   rehearsal.now=now;
+   rehearsal.session.mockResolvedValue({customerId:owner,customer:{email:"nutrition-fixture@example.test"}});
+   const dbCalls:string[]=[];
+   rehearsal.client.mockReturnValue({
+    rpc:async(name:string,args:{p_user_id:string;p_request_key:string;p_command:object})=>{
+     dbCalls.push(name);
+     if(name==="rpc_kq_medium")return {data:await call(args.p_command,args.p_request_key,args.p_user_id),error:null};
+     if(name==="rpc_kq_warehouse_care_orders")return {data:(await db.query<{x:unknown}>(
+      "SELECT public.rpc_kq_warehouse_care_orders($1,$2) x",[args.p_user_id,args.p_command])).rows[0].x,error:null};
+     throw Error("Unexpected RPC: "+name);
+    },
+    from:(table:string)=>{
+     expect(table).toBe("kq_runs");
+     const filters=new Map<string,unknown>();
+     const query={
+      select(){return query;},
+      eq(k:string,v:unknown){filters.set(k,v);return query;},
+      is(k:string,v:unknown){filters.set(k,v);return query;},
+      async limit(n:number){
+       expect(filters.get("user_id")).toBe(owner);
+       expect(filters.get("warehouse_zone_id")).toBe(zoneId);
+       expect(filters.get("status")).toBe("active");
+       expect(filters.has("campaign_id")).toBe(true);
+       expect(filters.get("campaign_id")).toBeNull();
+       const {rows}=await db.query(`SELECT id,state->'cultureCycle' cycle,state->>'incidentVersion' "incidentVersion",
+         state->'incidentSimulation' simulation FROM kq_runs
+         WHERE user_id=$1 AND warehouse_zone_id=$2 AND status=$3 AND campaign_id IS NULL LIMIT $4`,
+        [filters.get("user_id"),filters.get("warehouse_zone_id"),filters.get("status"),n]);
+       return {data:rows,error:null};
+      },
+     };
+     return query;
+    },
+   });
+   const response=await getMedium(new Request(endpoint+"?habitat=1&zone="+zoneId));
+   const snapshot=await response.json() as KqMediumSnapshot;
+   expect(response.status,JSON.stringify(snapshot)).toBe(200);
+   expect(response.headers.get(KQ_MEDIUM_ACCOUNT)).toBe(owner);
+   expect(response.headers.get("Cache-Control")).toContain("no-store");
+   expect(dbCalls).toEqual(["rpc_kq_warehouse_care_orders","rpc_kq_medium"]);
+   return snapshot;
+  }
+  const history=[];
+  for(let i=1;i<=3;i++){
+   if(i===3&&mode!=="comfrey-root-only"&&mode!=="topdress"){
+    // Isolate P/K for the foliage: equal verified N delivery in every
+    // scenario via the same completing function as manual irrigation.
+    const ready="WAREHOUSE-NUTRITION-BASE";
+    await db.query("INSERT INTO kq_warehouse_input_stock(user_id,code,quantity,issued,remaining_units) VALUES($1,$2,1,1,'{[0,1)}')",[owner,ready]);
+    await db.query(`SELECT public.kq_warehouse_care_complete_input($1,
+      jsonb_populate_record(NULL::public.kq_warehouse_cleaning_work,
+       jsonb_build_object('run_id',$2::text,'ends_at',fixture_storage_now(),'nutrition_product',$3::text,'input_units','{[0,1)}')))`,[owner,run,ready]);
+    expect((await db.query("SELECT quantity::int AS quantity FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2",[owner,ready])).rows[0]).toEqual({quantity:0});
+   }
+   await act("water-next");
+   const crop=await c.status();
+   const event=crop.state!.cultureCycle!.events[i];
+   const released=mode==="topdress"?crop.bed?.topdress?.layer:crop.bed?.mulchNutrients?.layer;
+   const account=crop.bed?.nitrogen;
+   expect(account?.released).toBe((account?.available??0)+(account?.absorbed??0));
+   const k=event.rootPK?.k;
+   expect(k).toBeDefined();
+   expect(k!.observedReturn).toBe(crop.bed?.mulchNutrients?.returned?.k??0);
+   const population=crop.bed?.colonies?.habitat?.arthropodLife?.woodlice;
+   let routeSnapshot:KqMediumSnapshot|undefined;
+   if(mode==="comfrey-root-only"&&i>=2){
+    routeSnapshot=await readFromRoute("bac",crop.now);
+    expect(routeSnapshot.livingSoil?.beds.bac.cultureObservation?.cycle.events[i].rootNitrogen).toEqual(event.rootNitrogen);
+    expect(routeSnapshot.livingSoil?.beds.bac.cultureObservation?.at).toBe(crop.now);
+    expect(routeSnapshot.livingSoil?.beds.bac.nitrogen).toEqual(account);
+    expect((await readFromRoute("bac",crop.now)).livingSoil?.beds.bac.cultureObservation)
+      .toEqual(routeSnapshot.livingSoil?.beds.bac.cultureObservation);
+    expect((await readFromRoute("table",crop.now)).livingSoil?.beds.bac.cultureObservation).toBeUndefined();
+    rehearsal.session.mockResolvedValueOnce(null);
+    const rejected=await getMedium(new Request(endpoint+"?habitat=1&zone=bac"));
+    expect(rejected.status).toBe(401);
+    expect(await rejected.json()).not.toHaveProperty("livingSoil");
+    const plain=await getMedium(new Request(endpoint));
+    expect((await plain.json()).livingSoil.beds.bac.cultureObservation).toBeUndefined();
+    expect((await c.status()).bed?.nitrogen).toEqual(account);
+   }
+   history.push({stage:event.kind,released,account,routeSnapshot,woodlice:population?.animals.map(a=>({activity:a.activity,health:a.health})),
+     habitat:mode==="comfrey-woodlice"?crop.bed?.colonies?.habitat:undefined,
+     p:event.rootPK?.p,k,n:event.rootNitrogen,foliage:kqBedFoliage(crop.state?.cultureCycle,true)});
+   expect((await c.status()).state?.cultureCycle?.events[i].rootPK?.k).toEqual(k);
+   await act("roll"); await act("resolve");
+  }
+  const beforeCut=(await c.status()).bed!.nitrogen;
+  let harvest;
+  if(mode==="comfrey"||mode==="comfrey-root-only"){
+   // Isolate the cut rule's 1–2 reserve gate using the same two units in
+   // both witnesses, after all root readings are frozen.
+   await db.query("UPDATE kq_living_beds SET reserve=2 WHERE user_id=$1 AND zone_id='bac'",[owner]);
+   await act("water-next"); await act("roll"); await act("resolve");
+   const cut=(await db.query<{eligible:boolean;fit:number}>(`SELECT nitrogen_cut_run IS NOT DISTINCT FROM run_id eligible,
+    flower_fit fit FROM kq_bed_habitat_history WHERE run_id=$1`,[run])).rows[0];
+   expect(cut.fit).toBeGreaterThanOrEqual(8);
+   expect(cut.eligible).toBe(mode==="comfrey");
+   const key=randomUUID();
+   await c.action("net",key);
+   const after=(await c.status()).bed!;
+   await db.query("UPDATE kq_runs SET state=state WHERE id=$1",[run]);
+   expect((await c.status()).bed!.nitrogen).toEqual(after.nitrogen);
+   expect(after.nitrogen).toMatchObject(mode==="comfrey"
+    ?{released:12,absorbed:12,available:0,lastSaved:true}
+    :{released:12,absorbed:5,available:7,lastSaved:false});
+   harvest={cut,beforeCut,after:after.nitrogen};
+  }
+  if(mode==="topdress"){
+   const before=await c.status();
+   expect(before.bed?.mulch?.code).toBe("jute");
+   expect(before.bed?.topdress?.layer.released.k).toBeGreaterThan(0);
+   expect(before.bed?.nitrogen?.absorbed).toBeGreaterThan(0);
+   expect(before.bed?.mulchNutrients?.returned.k).toBe(before.bed?.topdress?.layer.released.k);
+   expect(history.some(x=>(x.n?.surfaceTaken??0)>0)).toBe(true);
+   expect(history.some(x=>(x.k?.credited??0)>0)).toBe(true);
+   await db.query("UPDATE fixture_storage_clock SET at_time=at_time+interval '20 days'");
+   const spent=(await call(undefined,null,owner)).livingSoil!.beds.bac;
+   expect(spent.topdress?.layer).toMatchObject({decomposedPercent:100,released:{n:5,p:4,k:8}});
+   const replace={action:"bed-topdress",zoneId:"bac",expectedRevision:spent.revision,
+    material:"garden-greens",origin:"collect",expectedCents:0,expectedMinutes:90};
+   const next=(await call(replace,randomUUID(),owner)).livingSoil!.beds.bac;
+   expect(next.topdress).toMatchObject({code:"garden-greens",layer:{decomposedPercent:0,released:{n:0,p:0,k:0}}});
+   expect(next.mulchNutrients?.returned).toEqual(spent.mulchNutrients?.returned);
+   expect(next.nitrogen).toEqual(spent.nitrogen);
+  }
+  outcomes.push({mode,placement:placement?.code??null,deposited,history,harvest});
+ }
+ if(process.env.KQ_CONTINUOUS_BED_WITNESS)writeFileSync(process.env.KQ_CONTINUOUS_BED_WITNESS,JSON.stringify(outcomes,null,2));
+ const [bare,mulch,animals,soilOnly]=outcomes;
+ expect(bare.history[2].k?.status).toBe("short");
+ expect(mulch.history.some(x=>(x.released?.released.k??0)>0)).toBe(true);
+ expect(animals.history.some(x=>x.woodlice?.some(a=>a.activity==="fragment"))).toBe(true);
+ expect(animals.history.some((x,i)=>(x.released?.decomposedPercent??0)>(mulch.history[i].released?.decomposedPercent??0))).toBe(true);
+ expect(animals.history[2].k?.taken).toBeGreaterThan(bare.history[2].k?.taken??0);
+ expect(outcomes.slice(0,3).every(x=>x.history[2].n?.status==="covered"&&x.history[2].n?.credited===8)).toBe(true);
+ expect(bare.history[2].foliage).toMatchObject({tone:"watch",label:expect.stringMatching(/P, K/)});
+ expect(mulch.history[2].foliage.tone).toBe("neutral");
+ expect(animals.history[2].foliage.tone).toBe("neutral");
+ expect(soilOnly.history[0].n?.surfaceTaken).toBe(0);
+ expect(soilOnly.history[2].n).toMatchObject({availableBefore:2,credited:0,surfaceTaken:5,taken:7,remaining:0,status:"covered"});
+ expect(soilOnly.history[2].foliage.tone).toBe("neutral");
+ } finally{
+ await db.query("UPDATE fixture_storage_clock SET at_time=$1",[beforeClock]);
+ }
+},180000);
+
+it("Réintroduction active : origine, historique, paillis récents et paiement unique",async()=>{
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ try{
+  const owner=randomUUID(),card=randomUUID(),run=randomUUID(),code="reseed-active",at=new Date().toISOString();
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,
+   {...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+  const stock=async()=>call(undefined,null,owner);
+  const bed=async()=> (await stock()).livingSoil!.beds.bac;
+  const {revision}= (await call(fill,undefined,owner)).livingSoil!.beds.bac;
+  await call({action:"bed-mulch",zoneId:"bac",material:"garden-greens",origin:"collect",
+   expectedCents:0,expectedMinutes:90,expectedRevision:revision},undefined,owner);
+  await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,$5,70,$5)`,[run,owner,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+     warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code},at]);
+  const placement={x:819,y:266,layer:0};
+  const command=(kind:string,rev:number,expectedCents:number,expectedMinutes=0)=>({action:"bed-fauna-reseed",
+   kind,zoneId:"bac",expectedRevision:rev,expectedCents,expectedMinutes,placement});
+  expect((await stock()).livingSoil?.activeFaunaReseed).toBe(true);
+  await expect(call(command("epigeic",(await bed()).revision,750),undefined,owner)).rejects.toThrow("kq_bed_arthropod_reseed_population");
+  // Put the evidence for three already-tracked extinct colonies at the same
+  // sampling boundary; everything after the fixture is the production RPC.
+  await db.query(`UPDATE kq_bed_habitat_history SET water_last=34,
+    worm_life='{"epigeic":{"animals":[],"serial":8,"births":3,"deaths":8,"cooldown":1}}',
+    arthropod_life='{"springtails":{"animals":[],"serial":5,"births":3,"deaths":5,"cooldown":1},
+     "woodlice":{"animals":[],"serial":6,"births":4,"deaths":6,"cooldown":1}}' WHERE run_id=$1`,[run]);
+  const before=await stock();
+  await db.query("UPDATE kq_runs SET warehouse_water_percent=34 WHERE id=$1",[run]);
+  await expect(call(command("woodlice",(await bed()).revision,0,30),undefined,owner)).rejects.toThrow("kq_bed_arthropod_reseed_water");
+  await db.query("UPDATE kq_runs SET warehouse_water_percent=68 WHERE id=$1",[run]);
+  await expect(call(command("epigeic",(await bed()).revision,700),undefined,owner)).rejects.toThrow("kq_medium_price");
+  for(const [kind,cash,minutes,serial] of [["epigeic",750,0,8],["springtails",450,0,5],["woodlice",0,30,6]] as const){
+   const current=await stock();
+   const cmd=command(kind,current.livingSoil!.beds.bac.revision,cash,minutes),key=randomUUID();
+   expect(parseKqMediumRequest({...cmd,requestKey:key})?.command).toEqual(cmd);
+   expect(parseKqMediumRequest({...cmd,requestKey:key,placement:undefined})).toBeNull();
+   const after=await call(cmd,key,owner);
+   const reading=after.livingSoil!.beds.bac.colonies!.habitat!;
+   const colony=kind==="epigeic"?reading.wormLife?.epigeic:reading.arthropodLife?.[kind];
+   expect(colony).toMatchObject({serial:serial+2,deaths:serial,animals:[
+    {id:serial+1,release:placement},{id:serial+2,release:placement}]});
+   expect((await call(cmd,key,owner)).livingSoil!.beds.bac.revision).toBe(after.livingSoil!.beds.bac.revision);
+   expect(after.cashCents).toBe(current.cashCents-cash);
+   expect(after.livingSoil!.mulchWorkMinutes).toBe((current.livingSoil!.mulchWorkMinutes??0)-minutes);
+   await expect(call({...cmd,placement:{...placement,x:777}},key,owner)).rejects.toThrow("kq_medium_replay");
+   await expect(call(cmd,undefined,owner)).rejects.toThrow("kq_bed_plan_changed");
+   await expect(call({...cmd,expectedRevision:after.livingSoil!.beds.bac.revision},undefined,owner))
+    .rejects.toThrow("kq_bed_arthropod_reseed_population");
+  }
+  expect((await stock()).cashCents).toBe(before.cashCents-1200);
+  // Both paid paths share this bed. Taking the cover off does not remove
+  // the distinct amendment, change its date, or credit its nitrogen again.
+  const seeded=await bed(),pay=randomUUID();
+  const topdress={action:"bed-topdress",zoneId:"bac",material:"terralba-comfrey",origin:"buy",
+   expectedRevision:seeded.revision,expectedCents:790,expectedMinutes:30};
+  const deposited=await call(topdress,pay,owner);
+  const twoLayers=deposited.livingSoil!.beds.bac;
+  expect(twoLayers.mulch).toEqual(seeded.mulch);
+  expect(twoLayers.topdress).toMatchObject({code:"terralba-comfrey",layer:{decomposedPercent:0}});
+  const time=(await db.query<{x:string}>(`SELECT (topdress_since+(topdress_until-topdress_since)*.5)::text x
+   FROM kq_living_beds WHERE user_id=$1 AND zone_id='bac'`,[owner])).rows[0].x;
+  await db.query("UPDATE fixture_storage_clock SET at_time=$1",[time]);
+  const observed=await bed();
+  expect(observed.topdress?.layer.released.n).toBeGreaterThan(0);
+  const remove={action:"bed-mulch-remove",zoneId:"bac",expectedRevision:observed.revision,expectedCents:0,expectedMinutes:30};
+  const unwrapped=(await call(remove,randomUUID(),owner)).livingSoil!.beds.bac;
+  expect(unwrapped.mulch).toBeNull();
+  expect(unwrapped.topdress).toEqual(observed.topdress);
+  expect(unwrapped.mulchNutrients?.returned).toEqual(observed.mulchNutrients?.returned);
+  expect(unwrapped.nitrogen).toEqual(observed.nitrogen);
+  const replay=await call(topdress,pay,owner);
+  expect(replay.cashCents).toBe(deposited.cashCents);
+  expect(replay.livingSoil!.beds.bac.topdress).toEqual(observed.topdress);
+
+ }finally{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[saved]);}
+},60000);
+
+it("déplacement individuel : seul le vivant choisi quitte le bac, actif ou au repos, sans décès ni double débit",async()=>{
+ const migration=read("20261217112000_kq_bed_individual_relocation").replace(
+  "at_time:=clock_timestamp();","at_time:=public.fixture_storage_now();");
+ await db.exec(migration);
+ await db.exec(migration); // DDL replay does not rename wrappers twice.
+ const [owner,neighbor,card,run]=[randomUUID(),randomUUID(),randomUUID(),randomUUID()];
+ const code="relocate-one-fixture",at=new Date().toISOString();
+ await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+ await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+ for(const id of [owner,neighbor]){
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[id]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[id,
+   {...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+  await call(fill,undefined,id);
+ }
+ await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,$5,70,$5)`,[run,owner,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+     warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code},at]);
+ const worms={
+  animals:[{id:7,age:2,stage:"juvenile",layer:0,health:67},{id:8,age:19,stage:"adult",layer:1,health:83},
+   {id:9,age:20,stage:"adult",layer:2,health:87}],
+  serial:9,births:8,deaths:6,cooldown:3,
+ };
+ const springs={
+  animals:[{id:4,age:2,stage:"juvenile",layer:0,health:77,activity:"refuge"},
+   {id:5,age:19,stage:"adult",layer:1,health:88,activity:"litter"},
+   {id:6,age:20,stage:"adult",layer:2,health:89,activity:"litter"}],
+  serial:6,births:5,deaths:4,cooldown:3,
+ };
+ const gallery=[{id:"0-0",guild:"epigeic",actorId:8,x1:.2,y1:.1,x2:.27,y2:.133,progress:1,open:1,inherited:false}];
+ await db.query(`UPDATE kq_bed_habitat_history SET worm_life=$2,arthropod_life=$3,
+  gallery_segments=$4,since=$5,pockets='{"water":[66,67,68],"worms":[1,1,1],"springtails":[1,1,1],"woodlice":[0,0,0]}'
+  WHERE run_id=$1`,[run,{epigeic:worms},{springtails:springs},JSON.stringify(gallery),at]);
+ await db.query("UPDATE kq_living_beds SET worm_points=5,spring_points=4 WHERE user_id=$1",[owner]);
+ const readBed=(id=owner)=>call(undefined,null,id);
+ const snapshot=async()=> (await readBed()).livingSoil!.beds.bac;
+ const before=await readBed(),rev=before.livingSoil!.beds.bac.revision;
+ expect(before.livingSoil).toHaveProperty("individualFaunaRelocation",true);
+ const command={action:"bed-fauna-relocate-one",zoneId:"bac",expectedRevision:rev,kind:"epigeic",individualId:8};
+ const key=randomUUID();
+ const raw=async()=> (await db.query<{worms:typeof worms;springs:typeof springs;gallery:typeof gallery}>(`SELECT
+  worm_life->'epigeic' worms,arthropod_life->'springtails' springs,gallery_segments gallery FROM kq_bed_habitat_history WHERE run_id=$1`,[run])).rows[0];
+ await expect(call({...command,individualId:"8"},undefined,owner)).rejects.toThrow("kq_medium_invalid");
+ await expect(call({...command,individualId:2147483648},undefined,owner)).rejects.toThrow("kq_medium_invalid");
+ await expect(call({...command,zoneId:"table"},undefined,owner)).rejects.toThrow("kq_bed_unavailable");
+ await expect(call({...command,expectedRevision:(await readBed(neighbor)).livingSoil!.beds.bac.revision},undefined,neighbor))
+  .rejects.toThrow("kq_bed_relocate_individual");
+ await expect(call({...command,individualId:16},undefined,owner)).rejects.toThrow("kq_bed_relocate_individual");
+ expect(await raw()).toEqual({worms,springs,gallery});
+ expect((await readBed()).livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes);
+ const replayConnection=native?concurrent():null;
+ const moved=replayConnection?(await Promise.all([
+  call(command,key,owner),call(command,key,owner,replayConnection),
+ ]).then(([left,right])=>{expect(left).toEqual(right);return left;})):await call(command,key,owner);
+ const after=moved.livingSoil!.beds.bac;
+ const kept={...worms,animals:[worms.animals[0],worms.animals[2]]};
+ expect(await raw()).toEqual({worms:kept,springs,gallery});
+ expect(after.colonies).toMatchObject({worms:{points:4},springtails:{points:4}});
+ expect(moved.cashCents).toBe(before.cashCents);
+ expect(moved.livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes!-30);
+ expect(after.revision).toBe(rev+1);
+ expect((await snapshot()).colonies?.habitat?.wormLife?.epigeic?.animals.map(a=>a.id)).toEqual([7,9]);
+ expect((await call(command,key,owner)).livingSoil!.mulchWorkMinutes).toBe(moved.livingSoil!.mulchWorkMinutes);
+ await expect(call({...command,individualId:9},key,owner)).rejects.toThrow("kq_medium_replay");
+ await expect(call(command,randomUUID(),owner)).rejects.toThrow("kq_bed_plan_changed");
+ await expect(call({...command,expectedRevision:after.revision},randomUUID(),owner)).rejects.toThrow("kq_bed_relocate_individual");
+ const another=await call({...command,expectedRevision:after.revision,individualId:9},undefined,owner);
+ const last=another.livingSoil!.beds.bac;
+ await expect(call({...command,expectedRevision:last.revision,individualId:7},undefined,owner)).rejects.toThrow("kq_bed_relocate_last");
+ expect((await raw()).worms).toEqual({...worms,animals:[worms.animals[0]]});
+ expect((await readBed()).livingSoil!.mulchWorkMinutes).toBe(moved.livingSoil!.mulchWorkMinutes!-30);
+ expect((await db.query<{n:number}>(`SELECT count(*)::int n FROM kq_bed_timeline
+  CROSS JOIN LATERAL jsonb_array_elements(events) e
+  WHERE user_id=$1 AND zone_id='bac' AND e->>'kind'='relocate' AND e->>'detail'='epigeic:8'`,[owner])).rows[0].n).toBe(1);
+
+ // Enter the exact persisted rest state without moving any other participant.
+ await finish(run);
+ await db.query(`UPDATE fixture_storage_clock SET at_time=greatest(at_time,
+  (SELECT closed_at FROM kq_bed_habitat_history WHERE run_id=$1))`,[run]);
+ const justClosed=await snapshot();
+ expect(justClosed.careDue).toBe(true);
+ await expect(call({...command,expectedRevision:justClosed.revision,kind:"springtails",individualId:5},undefined,owner))
+  .rejects.toThrow("kq_bed_plan_changed");
+ await call({action:"bed-tidy",zoneId:"bac",expectedRevision:justClosed.revision,cover:false},undefined,owner);
+ const restBefore=await readBed();
+ const restCommand={...command,expectedRevision:restBefore.livingSoil!.beds.bac.revision,kind:"springtails",individualId:5};
+ const restAfter=await call(restCommand,undefined,owner);
+ expect(await raw()).toEqual({worms:{...worms,animals:[worms.animals[0]]},springs:{...springs,animals:[springs.animals[0],springs.animals[2]]},gallery});
+ expect(restAfter.livingSoil!.beds.bac.colonies).toMatchObject({worms:{points:last.colonies?.worms.points},springtails:{points:3}});
+ expect(restAfter.cashCents).toBe(restBefore.cashCents);
+ expect(restAfter.livingSoil!.mulchWorkMinutes).toBe(restBefore.livingSoil!.mulchWorkMinutes!-30);
+ expect((await db.query<{b:boolean}>(`SELECT has_function_privilege('authenticated','public.rpc_kq_medium(uuid,uuid,jsonb)','execute') b`)).rows[0].b).toBe(false);
+},60000);
+
+it("retrait de groupe PBI : réservé à la vraie dose au bon jour, et le reçu ne débite qu’une fois",async()=>{
+ const migration=read("20261217113000_kq_bed_pbi_withdrawal").replace(
+  "at_time:=clock_timestamp();","at_time:=public.fixture_storage_now();");
+ await db.exec(migration);
+ await db.exec(migration);
+ // The warehouse fixture has no care service. Populate its authoritative
+ // receipt relation with the already-purchased doses of this test.
+ await db.exec(`CREATE TABLE IF NOT EXISTS public.kq_care_interventions(user_id uuid,request_key uuid,
+  run_id uuid,product_code text,PRIMARY KEY(user_id,request_key));`);
+ const [owner,card,neighborCard,run,neighbor,a,b,pending,hidden,legacy,unbacked]=Array.from({length:11},()=>randomUUID());
+ const at=new Date().toISOString(),code="pbi-withdraw-fixture",neighborCode="pbi-withdraw-neighbor",product="CARE-ORIUS";
+ await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+ await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2),($3,$4)",[card,code,neighborCard,neighborCode]);
+ await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents,created_at) VALUES($1,200000,$2::timestamptz-interval '100 hours')",[owner,at]);
+ await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,
+  {...layout,zones:[{...zones[0],buddieCode:code},{...zones[1],buddieCode:neighborCode,optionCodes:["SIM-SUBSTRATE-01"]}]}]);
+ for(const id of ["bac","table"])await call({...fill,zoneId:id},undefined,owner);
+ const clock=(await db.query<{day:number}>(`SELECT 1+floor(public.kq_game_elapsed_seconds(
+  coalesce(c.business_started_at,w.created_at),public.fixture_storage_now(),public.rpc_kq_incident_clock_cutover())/14400)::int AS day
+  FROM public.kq_equipment_wallets w LEFT JOIN public.kq_commerce_accounts c USING(user_id) WHERE w.user_id=$1`,[owner])).rows[0].day;
+ expect(clock).toBeGreaterThan(11);
+ const releaseDay=clock-10;
+ const cohort=(receipt:string,zoneId:string)=>({version:2,receipt,zoneId,code:product,day:releaseDay,
+  energy:80,fedDays:6,developed:10,foodBudgetVersion:1,foodLimited:true});
+ const focus=(id:string,zoneId:string)=>({id,zoneId,cause:"THRIPS",pressure:23,appearedDay:releaseDay-1,lastDay:clock,
+  isolationUntil:-1,protectUntil:releaseDay+3,trend:"stable",permanent:{yieldLoss:1,qualityLoss:2,cbdLoss:0,terpeneLoss:0},recoverableStress:4});
+ const intervention=(key:string,incidentId:string,effect:string)=>({
+  id:`${key}:${incidentId}`,incidentId,action:product,day:releaseDay,dueDay:releaseDay+2,effect,
+ });
+ const brood={...cohort(a,"bac"),energy:0,parentEndedDay:clock-1,broodDay:clock-4,broodProgress:4,broodEnergy:71};
+ const simulation={version:1,day:clock,lastGeneratedId:0,incidents:[focus("focal","bac")],
+  interventions:[intervention(a,"focal","effective"),intervention(pending,"focal","effective"),
+   intervention(legacy,"focal","effective"),intervention(unbacked,"focal","effective")],
+  unfocusedInterventions:[
+   {id:b+":sector",target:{zoneId:"bac",x:0,y:0},action:product,day:releaseDay,dueDay:releaseDay+2,order:1,effect:"unmatched"},
+   {id:pending+":sector",target:{zoneId:"bac",x:0,y:0},action:product,day:clock,dueDay:clock+2,order:2,effect:"pending"},
+  ],
+  pbiCohorts:[brood,cohort(b,"bac"),cohort(pending,"bac"),
+   {...cohort(legacy,"bac"),version:1,developed:6,foodBudgetVersion:undefined,foodLimited:undefined},cohort(unbacked,"bac")],
+ };
+ const neighborSimulation={...simulation,incidents:[focus("neighbor","table")],
+  interventions:[intervention(hidden,"neighbor","effective")],unfocusedInterventions:undefined,pbiCohorts:[cohort(hidden,"table")]};
+ for(const [id,zone,active] of [[run,"bac",simulation],[neighbor,"table",neighborSimulation]] as const){
+  const state={warehouse:{version:2,zoneId:zone,activeAreaM2:1,preparationVersion:2},warehousePreparations:{[zone]:{used:{}}},
+   stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:zone==="bac"?code:neighborCode,incidentVersion:1,incidentSimulation:active};
+  await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,$3,$4,$5,$6,70,$6)`,[id,owner,zone,zone==="bac"?card:neighborCard,state,at]);
+ }
+ for(const [receipt,source] of [[a,run],[b,run],[pending,run],[legacy,run],[hidden,neighbor]])await db.query(
+  "INSERT INTO kq_care_interventions(user_id,request_key,run_id,product_code) VALUES($1,$2,$3,$4)",[owner,receipt,source,product]);
+ await db.query(`INSERT INTO kq_warehouse_input_stock(user_id,code,quantity,issued,remaining_units)
+  VALUES($1,$2,2,7,'{[5,7)}')`,[owner,product]);
+ const stock=async()=> (await db.query<{quantity:number;units:string}>(`SELECT quantity::int AS quantity,remaining_units::text units
+  FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2`,[owner,product])).rows[0];
+ const stored=async(id=run)=>(await db.query<{sim:typeof simulation; revision:string; whole:unknown}>(`
+  SELECT state->'incidentSimulation' sim,updated_at::text revision,state-'incidentSimulation' whole FROM kq_runs WHERE id=$1`,[id])).rows[0];
+ const before=await call(undefined,null,owner),driver=await stored(),other=await stored(neighbor);
+ expect(before.livingSoil).toHaveProperty("pbiWithdrawal",true);
+ expect(isKqIncidentState(driver.sim)).toBe(true);
+ expect(isKqIncidentState(other.sim)).toBe(true);
+ const zoneId="bac",expectedRevision=before.livingSoil!.beds.bac.revision,key=randomUUID();
+ const command={action:"bed-pbi-withdraw",zoneId,expectedRevision,releaseKey:a};
+ for(const releaseKey of [hidden,legacy,unbacked,randomUUID()]) await expect(call({...command,releaseKey},undefined,owner))
+  .rejects.toThrow("kq_bed_pbi_missing");
+ await expect(call({...command,releaseKey:pending},undefined,owner)).rejects.toThrow("kq_bed_pbi_pending");
+ await expect(call({...command,expectedRevision:expectedRevision+1},undefined,owner)).rejects.toThrow("kq_bed_plan_changed");
+ await db.query(`UPDATE fixture_storage_clock SET at_time=public.kq_game_elapsed_deadline(
+  at_time,14400,public.rpc_kq_incident_clock_cutover())`);
+ await expect(call(command,key,owner)).rejects.toThrow("kq_bed_plan_changed");
+ await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+ expect((await call(undefined,null,owner)).livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes);
+ expect(await stored()).toEqual(driver);
+
+ const replayConnection=native?concurrent():null;
+ const acted=replayConnection?(await Promise.all([
+  call(command,key,owner),call(command,key,owner,replayConnection),
+ ]).then(([left,right])=>{expect(left).toEqual(right);return left;})):await call(command,key,owner);
+ expect(acted.cashCents).toBe(before.cashCents);
+ expect(acted.livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes!-30);
+ expect(acted.livingSoil!.beds.bac.revision).toBe(expectedRevision+1);
+ const after=await stored();
+ expect(after.revision).not.toBe(driver.revision);
+ expect(isKqIncidentState(after.sim)).toBe(true);
+ expect(after.whole).toEqual(driver.whole);
+ expect(after.sim).toEqual({...driver.sim,pbiCohorts:driver.sim.pbiCohorts.map((x,i)=>{
+  if(i) return x;
+  const {foodLimited:_,...previous}=brood;
+  return {...previous,energy:0,broodEnergy:0,endedDay:clock,endReason:"removed"};
+ })});
+ expect(await stored(neighbor)).toEqual(other);
+ expect((await call(command,key,owner)).livingSoil!.mulchWorkMinutes).toBe(acted.livingSoil!.mulchWorkMinutes);
+ await expect(call({...command,releaseKey:b},key,owner)).rejects.toThrow("kq_medium_replay");
+ await expect(call({...command,expectedRevision:expectedRevision+1},undefined,owner)).rejects.toThrow("kq_bed_pbi_missing");
+ expect((await db.query<{ok:boolean}>("SELECT rpc_kq_settle_incidents($1,$2) ok",[owner,JSON.stringify([
+  {id:run,updatedAt:driver.revision,simulation:driver.sim},{id:neighbor,updatedAt:other.revision,simulation:other.sim},
+ ])])).rows[0].ok).toBe(false); // A pre-removal settlement cannot resurrect the cohort.
+
+ const blind=await call({...command,releaseKey:b,expectedRevision:expectedRevision+1},undefined,owner);
+ expect(blind.cashCents).toBe(acted.cashCents);
+ expect((await stored()).sim.pbiCohorts[1]).toMatchObject({receipt:b,energy:0,endedDay:clock,parentEndedDay:clock,endReason:"removed"});
+ expect((await stored()).sim.pbiCohorts[1]).not.toHaveProperty("broodEnergy");
+ expect(isKqIncidentState((await stored()).sim)).toBe(true);
+ expect(await stock()).toEqual({quantity:2,units:"{[5,7)}"});
+ expect((await db.query<{receipts:number}>("SELECT count(*)::int receipts FROM kq_care_interventions WHERE user_id=$1",[owner])).rows[0].receipts).toBe(5);
+ expect((await db.query<{n:number}>(`SELECT count(*)::int n FROM kq_bed_timeline
+  CROSS JOIN LATERAL jsonb_array_elements(events) e
+  WHERE user_id=$1 AND zone_id='bac' AND e->>'kind'='relocate' AND e->>'detail'='pbi'`,[owner])).rows[0].n).toBe(2);
+ expect((await db.query<{b:boolean}>(`SELECT has_function_privilege('authenticated','public.rpc_kq_medium(uuid,uuid,jsonb)','execute') b`)).rows[0].b).toBe(false);
+},60000);
+
+it("une famille déplacée au complet ne renaît pas sans apport et se réintroduit en culture ou au repos",async()=>{
+ const migration=read("20261217114000_kq_bed_fauna_vacancy");
+ await db.exec(migration);
+ await db.exec(migration);
+ const [owner,card,run,nextRun]=[randomUUID(),randomUUID(),randomUUID(),randomUUID()];
+ const code="vacate-fauna-fixture",at=new Date().toISOString();
+ await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+ await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+ await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+ await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,
+  {...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+ await call(fill,undefined,owner);
+ const readBed=()=>call(undefined,null,owner);
+ const bed=async()=> (await readBed()).livingSoil!.beds.bac;
+ await call({action:"bed-mulch",zoneId:"bac",material:"garden-greens",origin:"collect",expectedRevision:(await bed()).revision,
+   expectedCents:0,expectedMinutes:90},undefined,owner);
+ const sow=(id:string)=>db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,public.fixture_storage_now(),70,public.fixture_storage_now())`,[id,owner,card,{
+  warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},warehousePreparations:{bac:{used:{}}},
+  stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code}]);
+ await sow(run);
+ const families=["epigeic","endogeic","anecic","springtails","woodlice"] as const;
+ const family=(id:number,layer:number)=>({animals:[{id,age:30,stage:"adult",layer,health:90,activity:"refuge"}],
+  serial:id,births:2,deaths:0,cooldown:3});
+ const [epigeic,endogeic,anecic,springtails,woodlice]=families.map((_,i)=>family(7+i,i%3));
+ const gallery=[{id:"vacancy-0",guild:"epigeic",actorId:7,x1:.2,y1:.1,x2:.27,y2:.133,progress:1,open:1,inherited:false}];
+ await db.query(`UPDATE kq_bed_habitat_history SET worm_life=$2,arthropod_life=$3,
+  gallery_segments=$4,since=$5,water_last=68,pockets='{"water":[66,67,68],"worms":[1,1,1],"springtails":[1,0,0],"woodlice":[0,1,0]}'
+  WHERE run_id=$1`,[run,{epigeic,endogeic,anecic},{springtails,woodlice},JSON.stringify(gallery),at]);
+ await db.query(`UPDATE kq_living_beds SET worm_points=4,spring_points=4,woodlouse_points=4 WHERE user_id=$1`,[owner]);
+ const initial=await readBed();
+ expect(initial.livingSoil).toHaveProperty("canVacateFauna",true);
+ if(process.env.KQ_TEST_HABITANTS_HTTP_BROWSER==="1"){
+  const {createServer}=await import("node:http");
+  const {spawn}=await import("node:child_process");
+  const {createRequire}=await import("node:module");
+  const {once}=createRequire(import.meta.url)("node:events") as {
+   once:(emitter:NodeJS.EventEmitter,event:string)=>Promise<unknown[]>;
+  };
+  const writes:{action:string;key:string|null;status:number}[]=[];
+  const endpoint="/api/arena/placard/warehouse/medium";
+  rehearsal.now=at;
+  rehearsal.session.mockResolvedValue({customerId:owner,customer:{email:"fauna-fixture@example.test"}});
+  rehearsal.client.mockReturnValue({
+   rpc:async(name:string,args:{p_user_id:string;p_request_key:string|null;p_command:object})=>{
+    if(args.p_user_id!==owner)throw Error("Not the isolated fixture account");
+    try{
+     if(name==="rpc_kq_medium")return {data:await call(args.p_command,args.p_request_key,owner),error:null};
+     if(name==="rpc_kq_warehouse_care_orders")return {data:(await db.query<{x:unknown}>(
+      "SELECT public.rpc_kq_warehouse_care_orders($1,$2) x",[owner,args.p_command])).rows[0].x,error:null};
+     throw Error("Unexpected RPC: "+name);
+    }catch(error){return {data:null,error:{message:String(error)}};}
+   },
+   // This scenario owns only one active run and has no PBI release.
+   from:(table:string)=>{
+    if(table!=="kq_runs")throw Error("Unexpected table: "+table);
+    const query={select:()=>query,eq:()=>query,is:()=>query,limit:async()=>({data:[],error:null})};
+    return query;
+   },
+  });
+  const server=createServer(async(req,res)=>{
+   try{
+    if(new URL(req.url??"/","http://127.0.0.1").pathname!==endpoint||!["GET","POST"].includes(req.method??"")){
+     res.writeHead(404).end();return;
+    }
+    const write=req.method==="POST",chunks:Buffer[]=[];
+    let size=0;
+    for await(const c of req){size+=c.length;if(size>4096){res.writeHead(413).end();return;}chunks.push(c);}
+    const body=write?Buffer.concat(chunks).toString():undefined;
+    const cmd=body?JSON.parse(body):null;
+    if(write&&!["bed-fauna-relocate-one","bed-fauna-reseed"].includes(cmd?.action)){res.writeHead(400).end();return;}
+    const headers=new Headers();
+    for(const [k,v] of Object.entries(req.headers))if(typeof v==="string")headers.set(k,v);
+    const request=new Request("http://127.0.0.1"+req.url,{method:req.method,headers,body});
+    const result=await (write?postMedium(request):getMedium(request));
+    if(write)writes.push({action:cmd.action,key:cmd.requestKey,status:result.status});
+    // Lose the first response only after the actual route has committed the mutation.
+    if(write&&writes.length===1&&result.ok){
+     res.writeHead(503,{"Content-Type":"application/json"}).end(JSON.stringify({error:"Réponse perdue (test)"}));return;
+    }
+    res.writeHead(result.status,Object.fromEntries(result.headers)).end(await result.text());
+   }catch(error){console.error("Local browser bridge:",error);res.writeHead(500).end();}
+  });
+  await db.exec("BEGIN");
+  try{
+   server.listen(0,"127.0.0.1");await once(server,"listening");
+   const address=server.address();
+   if(!address||typeof address==="string")throw Error("No isolated loopback port");
+   const child=spawn(process.execPath,["scripts/audit-kq-active-bed-worms.mjs"],{
+    env:{...process.env,KQ_TEST_MEDIUM_LOOPBACK_PORT:String(address.port),KQ_TEST_BED_PORT:"3705",KQ_TEST_VACATE_ONLY:"1"},
+    stdio:"inherit",
+   });
+   const deadline=setTimeout(()=>child.kill(),45_000);
+   try{const [code]=await once(child,"exit");expect(code).toBe(0);}finally{clearTimeout(deadline);}
+   expect(writes.map(x=>[x.action,x.status])).toEqual([["bed-fauna-relocate-one",200],["bed-fauna-relocate-one",200],["bed-fauna-reseed",200]]);
+   expect(writes[0].key).toBe(writes[1].key);
+   expect(writes[2].key).not.toBe(writes[0].key);
+   const fromBrowser=await readBed();
+   expect(fromBrowser.cashCents).toBe(initial.cashCents-750);
+   expect(fromBrowser.livingSoil!.mulchWorkMinutes).toBe(initial.livingSoil!.mulchWorkMinutes!-30);
+   expect(fromBrowser.livingSoil!.beds.bac.colonies).toMatchObject({observation:{epigeic:"tracked"},
+    habitat:{gallerySegments:gallery,wormLife:{epigeic:{animals:[{id:8},{id:9}],serial:9,deaths:0}}}});
+   console.log("Habitants téléphone → route HTTP → SQL : 30 min une seule fois, 7,50 € de jeu à la réintroduction, galeries et historique conservés.");
+  }finally{
+   await new Promise<void>(resolve=>{server.close(()=>resolve());server.closeAllConnections();});
+   await db.exec("ROLLBACK");
+  }
+ }
+ const key=randomUUID();
+ const remove={action:"bed-fauna-relocate-one",zoneId:"bac",expectedRevision:(await bed()).revision,kind:"epigeic",individualId:7};
+ const removed=await call(remove,key,owner);
+ expect(removed.cashCents).toBe(initial.cashCents);
+ expect(removed.livingSoil!.mulchWorkMinutes).toBe(initial.livingSoil!.mulchWorkMinutes!-30);
+ expect((await call(remove,key,owner)).livingSoil!.mulchWorkMinutes).toBe(removed.livingSoil!.mulchWorkMinutes);
+ expect((await bed()).colonies).toMatchObject({observation:{epigeic:"vacated",endogeic:"tracked"},
+  habitat:{wormLife:{epigeic:{animals:[],serial:7,births:2,deaths:0,relocatedEmpty:true}}},
+  worms:{points:0,status:"absent"}});
+ const raw=async()=> (await db.query<{worm_points:number;spring_points:number;woodlouse_points:number;gallery:unknown}>(
+  `SELECT worm_points,spring_points,woodlouse_points,h.gallery_segments gallery
+     FROM kq_living_beds JOIN kq_bed_habitat_history h USING(user_id,zone_id) WHERE user_id=$1`,[owner])).rows[0];
+ expect(await raw()).toEqual({worm_points:0,spring_points:4,woodlouse_points:4,gallery});
+ // Test both ecology reducers, without mutating the bed's previous deaths or births.
+ const steps=await db.query<{worm:unknown;bug:unknown}>(`SELECT
+  public.kq_worm_life_step($1,'epigeic',68,true,1,false) worm,
+  public.kq_bed_arthropod_step($1,'springtails',ARRAY[68,68,68],true,1,false) bug`,
+   [{...epigeic,animals:[],relocatedEmpty:true}]);
+ expect(steps.rows[0].worm).toEqual({...epigeic,animals:[],relocatedEmpty:true});
+ expect(steps.rows[0].bug).toEqual(steps.rows[0].worm);
+ const active={action:"bed-fauna-reseed",zoneId:"bac",kind:"epigeic",expectedRevision:(await bed()).revision,
+  expectedCents:750,expectedMinutes:0,placement:{x:819,y:266,layer:0}};
+ const activeKey=randomUUID(),rescued=await call(active,activeKey,owner);
+ expect(rescued.cashCents).toBe(removed.cashCents-750);
+ expect((await call(active,activeKey,owner)).cashCents).toBe(rescued.cashCents);
+ expect((await bed()).colonies).toMatchObject({observation:{epigeic:"tracked"},worms:{points:3},habitat:{
+  wormLife:{epigeic:{animals:[{id:8,release:active.placement},{id:9,release:active.placement}],serial:9,births:2,deaths:0}}}});
+ expect((await bed()).colonies?.habitat?.wormLife?.epigeic).not.toHaveProperty("relocatedEmpty");
+ expect((await raw()).gallery).toEqual(gallery);
+
+ await finish(run);
+ await db.query(`UPDATE fixture_storage_clock SET at_time=greatest(at_time,
+  (SELECT closed_at FROM kq_bed_habitat_history WHERE run_id=$1))`,[run]);
+ await call({action:"bed-tidy",zoneId:"bac",expectedRevision:(await bed()).revision,cover:true},undefined,owner);
+ for(const [kind,id] of [["springtails",10],["woodlice",11],["endogeic",8],["anecic",9]] as const) {
+  await call({...remove,expectedRevision:(await bed()).revision,kind,individualId:id},undefined,owner);
+ }
+ expect((await bed()).colonies).toMatchObject({observation:{
+  epigeic:"tracked",endogeic:"vacated",anecic:"vacated",springtails:"vacated",woodlice:"vacated"}});
+ expect(await raw()).toMatchObject({spring_points:0,woodlouse_points:0});
+ await expect(call({action:"bed-woodlice",zoneId:"bac",expectedRevision:(await bed()).revision},undefined,owner))
+  .rejects.toThrow("kq_bed_woodlouse_habitat"); // First introduction cannot bypass a deliberate reseed.
+ for(const [kind,id,cents,minutes] of [["springtails",10,450,0],["woodlice",11,0,30]] as const) {
+  const prior=await readBed(),reseedKey=randomUUID();
+  const cmd={action:"bed-arthropod-reseed",kind,zoneId:"bac",expectedRevision:prior.livingSoil!.beds.bac.revision,
+   expectedCents:cents,expectedMinutes:minutes};
+  const settled=await call(cmd,reseedKey,owner);
+  expect(settled.cashCents).toBe(prior.cashCents-cents);
+  expect(settled.livingSoil!.mulchWorkMinutes).toBe(prior.livingSoil!.mulchWorkMinutes!-minutes);
+  expect((await call(cmd,reseedKey,owner)).cashCents).toBe(settled.cashCents);
+  expect((await bed()).colonies?.habitat?.arthropodLife?.[kind]).toMatchObject({
+   animals:[{id:id+1},{id:id+2}],serial:id+2,births:2,deaths:0});
+  expect((await bed()).colonies?.habitat?.arthropodLife?.[kind]).not.toHaveProperty("relocatedEmpty");
+ }
+ await call({action:"bed-worms",zoneId:"bac",expectedRevision:(await bed()).revision,expectedCents:750,guild:"endogeic"},undefined,owner);
+ await sow(nextRun);
+ await db.query(`UPDATE fixture_storage_clock SET at_time=greatest(at_time,
+  (SELECT since FROM kq_bed_habitat_history WHERE run_id=$1))`,[nextRun]);
+ expect((await bed()).colonies).toMatchObject({observation:{endogeic:"tracked",anecic:"vacated",springtails:"tracked",woodlice:"tracked"},
+  habitat:{wormLife:{endogeic:{serial:10,animals:[{id:9},{id:10}],deaths:0},anecic:{animals:[],deaths:0,relocatedEmpty:true}}}});
 },60000);

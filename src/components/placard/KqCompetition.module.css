@@ -104,7 +104,8 @@
 .hallSignArt :is(svg,img,span) { inline-size:100%; block-size:100%; object-fit:contain; }
 
 .hallIllustration { position:relative; display:none; width:min(100%,36rem); margin-inline:auto; aspect-ratio:4/3; background:url("/placard/ui/competition/arene-estran-plein-air-v2.webp") center / contain no-repeat; }
-.hall[data-hall-scene="fallback"] canvas { display:none; }
+/* Keep a sized canvas so the renderer can redraw on WebGL restoration. */
+.hall[data-hall-scene="fallback"] canvas { position:absolute; inset:0; visibility:hidden; pointer-events:none; }
 .hall[data-hall-scene="fallback"] .hallIllustration { display:block; }
 .arena button.hallHotspot { position:absolute; border:0; border-image:none; background:none; border-radius:.25rem; padding:0; min-height:44px; }
 .hallHotspot[data-hall-hotspot="competition-table"] { left:34%; top:43%; width:26%; height:24%; }

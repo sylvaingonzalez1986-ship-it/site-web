@@ -13,6 +13,7 @@ export const KQ_WAREHOUSE_PREPARATION_CATALOG = {
   "CARE-TERRALBA-EPSOM": { name: "Sel d’Epsom Terralba · 100 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-EPSOM"].unitPriceCents, unit: "dose" },
   "CARE-TERRALBA-K51": { name: "Sulfate de potassium K51 · 100 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-K51"].unitPriceCents, unit: "dose" },
   "CARE-TERRALBA-GUANO-P": { name: "Guano phosphoré Terralba · 2 kg", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-GUANO-P"].unitPriceCents, unit: "dose" },
+  "CARE-TERRALBA-RI1": { name: "Endomycorhize Terralba · 1 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-RI1"].unitPriceCents, unit: "dose" },
   "CARE-TERRALBA-LC1": { name: "Lombricompost Terralba · 1 kg", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-LC1"].unitPriceCents, unit: "dose" },
   "CARE-VERMICOMPOST": { name: "Lombricompost", kind: "consumable", priceCents: retailSupplies["CARE-VERMICOMPOST"].unitPriceCents, unit: "dose" },
   "CARE-ORGANIC-FEED": { name: "Engrais organique", kind: "consumable", priceCents: retailSupplies["CARE-ORGANIC-FEED"].unitPriceCents, unit: "dose" },

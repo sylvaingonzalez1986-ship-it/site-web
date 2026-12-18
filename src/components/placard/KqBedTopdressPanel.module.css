@@ -1,0 +1,16 @@
+.apports{display:grid;min-width:0;gap:.45rem;margin-block:.6rem;color:var(--cutaway-ink,#fff5da);font:500 .9rem/1.35 system-ui}
+.apports small{display:block;color:var(--cutaway-muted,#e4d7b6);font-size:.77rem}
+.pick,.active{display:grid;gap:.3rem;align-items:center;padding:.5rem .55rem;border-inline-start:3px solid #e8bb5f;background:#264338}
+.pick{grid-template-columns:2.55rem minmax(0,1fr);column-gap:.6rem}
+.swatch{width:2.55rem;height:2.55rem}
+.pick h5{margin:0;color:#fff4d9;font-weight:700;font-size:1rem;line-height:1.1}
+.pick button{grid-column:1/-1;justify-self:start}
+.active>div{display:flex;align-items:center;gap:.36rem}
+.active b{margin-inline-start:auto}
+.active progress{height:.5rem;width:100%;accent-color:#e8bb5f}
+.apports svg{width:1rem;height:1rem;vertical-align:middle}
+.other summary{cursor:pointer;padding:.3rem 0;list-style-position:inside;font-weight:650}
+.other summary svg{margin-inline-end:.28rem}
+.other ul{margin:.25rem 0;padding:0;list-style:none}
+.other li{display:grid;gap:.18rem;padding:.45rem 0;border-top:1px solid #bca57755}
+.other li>div{display:flex;gap:.25rem;flex-wrap:wrap}

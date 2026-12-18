@@ -24,6 +24,21 @@ function fixture(blocked = false) {
 }
 const slices = (runs: KqLiveIncidentRun[], day: number) => kqSettledIncidentRuns(runs, day);
 describe("incidents des cultures indépendantes", () => {
+  it("rattrape et conserve les cohortes uniquement dans leur bac, y compris si les deux horloges diffèrent", () => {
+    const runs=fixture();
+    const [a,b]=runs;
+    const planted=queueKqIncidentIntervention(a.simulation,{id:"72000000-0000-4000-8000-000000000033:a1",
+      incidentId:"a1",action:"CARE-PHYTOSEIULUS"});
+    const available={...a,simulation:planted};
+    const early=slices([available,b],4)[0];
+    const direct=slices([available,b],7);
+    const staggered=slices([{...available,simulation:early.simulation},b],7);
+    expect(staggered[0].simulation.pbiCohorts).toEqual(direct[0].simulation.pbiCohorts);
+    expect(staggered[0].simulation.pbiCohorts).toMatchObject([{zoneId:"A",code:"CARE-PHYTOSEIULUS"}]);
+    expect(staggered[1].simulation.pbiCohorts).toBeUndefined();
+    const restored=parseKqGameSave(encodeKqSave({...a.state,incidentSimulation:staggered[0].simulation}));
+    expect(restored?.incidentSimulation?.pbiCohorts).toEqual(staggered[0].simulation.pbiCohorts);
+  });
   it("ne rejoue pas le tirage J3 d’un bac restauré à J3 ou J8 quand ses voisins reviennent de J1", () => {
     const runs = fixture().map(r => ({ ...r, simulation: { ...createKqIncidentState(1), seedKey: r.id === "A" ? 84 : 0,
       extendedSchedule: true as const, soilSchedule: true as const } }));
@@ -97,6 +112,42 @@ describe("incidents des cultures indépendantes", () => {
     expect(updated.soilSchedule).toBe(true);
     expect(publicKqIncidentRun({...base.state,incidentSimulation:updated}).incidentSimulation).toBeUndefined();
   });
+  it("ne tire plus de carences sans relevé pour les nouveaux semis, sans redistribuer les autres tirages", () => {
+    const [base] = fixture();
+    const seen = new Set<string>();
+    const skipped = new Set(["NITROGEN", "MAGNESIUM", "IRON", "CALCIUM", "PHOSPHORUS", "POTASSIUM"]);
+    for (let seedKey = 0; seedKey < 182; seedKey++) {
+      const plan = { ...createKqIncidentState(1), seedKey, extendedSchedule: true as const, soilSchedule: true as const };
+      const previous = slices([{...base, simulation: plan}], 8)[0].simulation;
+      const updated = slices([{...base, simulation: {...plan, nutritionNeedsEvidence:true}}], 8)[0].simulation;
+      expect(updated.nutritionNeedsEvidence).toBe(true);
+      const cause = previous.incidents[0]?.cause;
+      if(cause) seen.add(cause);
+      expect(updated.incidents).toEqual(cause && skipped.has(cause) ? [] : previous.incidents);
+    }
+    expect([...skipped].every(cause=>seen.has(cause))).toBe(true);
+    expect([...seen]).toEqual(expect.arrayContaining(["THRIPS","APHIDS","MITES","SCIARIDS","MILDEW","ROOTS","HEAT"]));
+  });
+
+  it("ne transforme ni l’historique ni une carence déjà enregistrée à la reprise", () => {
+    const [base] = fixture();
+    const initial = {...createKqIncidentState(1),seedKey:21,extendedSchedule:true as const,soilSchedule:true as const};
+    const historical = slices([{...base,simulation:initial}],8)[0].simulation;
+    expect(historical.incidents[0]?.cause).toBe("NITROGEN");
+    expect(historical.nutritionNeedsEvidence).toBeUndefined();
+    const initialNew = {...initial,nutritionNeedsEvidence:true as const};
+    const started = seedKqIncident(initialNew, {id:"examen-a",zoneId:"A",cause:"NITROGEN",day:1});
+    const direct = slices([{...base,simulation:started}],8)[0].simulation;
+    const early = slices([{...base,simulation:started}],3)[0].simulation;
+    const restored = parseKqGameSave(encodeKqSave({...base.state,incidentSimulation:early}));
+    expect(restored?.incidentSimulation).toEqual(early);
+    const later = slices([{...base,simulation:restored!.incidentSimulation!}],8)[0].simulation;
+    expect(later.incidents).toEqual(direct.incidents);
+    expect(later.incidents.map(i=>i.id)).toEqual(["examen-a"]);
+    expect(publicKqIncidentRun({...base.state,incidentSimulation:later}).incidentSimulation).toBeUndefined();
+    expect(slices([{...base,simulation:later}],8)).toEqual([]);
+  });
+
   it("conserve l’âge existant au changement d’horloge, puis tourne trois fois plus vite", () => {
     const origin = "2026-12-01T00:00:00Z";
     const cutover = Date.parse("2026-12-02T00:00:00Z");

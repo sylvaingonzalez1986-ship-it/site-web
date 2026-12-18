@@ -153,6 +153,7 @@ import { KqActionBadge } from "./KqActionBadge";
 import { getKqPressureHint, getKqTurnPreview } from "@/lib/kanab-quest-turn-preview";
 import { KqTurnPreview } from "./KqTurnPreview";
 import { KqCultureRecap, KqJuryRecap } from "./KqPersonalRecap";
+import { KqSimulationAlerts, KqSimulationJournal } from "./KqSimulationJournal";
 import { KqLotLeague } from "./KqLotLeague";
 import { clearKqZoneStartRequestKey, getKqClientRunZoneId, getKqZoneStartRequestKey, KQ_CAMPAIGN_START_SCOPE, selectKqClientRun, type KqClientRunSelection } from "@/lib/kanab-quest-client-run-selection";
 import { getKqCampaignMemberState, getKqCampaignParticipants, getKqCampaignTotals } from "@/lib/kanab-quest-campaign";
@@ -405,13 +406,14 @@ function HarvestYieldBreakdown({ state }: { state: KqGameState }) {
           {state.energy && breakdown.energyAdjustmentGrams !== 0 ? <span><small>Mode {KQ_ENERGY_MODES[state.energy.mode].name}</small><strong>{breakdown.energyAdjustmentGrams > 0 ? "+" : ""}{grams(breakdown.energyAdjustmentGrams)}</strong></span> : null}
         </div>
       </>}
+      {!!breakdown.nutritionLossPercent&&<p data-harvest-nutrition-loss>Carence confirmée : {breakdown.nutritionLossPercent} points de perte de rendement, déjà inclus dans le total.</p>}
       <p className={styles.tentHarvestTotal}><span>{isComplete ? "Total récolté" : "Total estimé"}{breakdown.harvestLossPercent > 0 ? " après pertes" : ""}</span><strong>{grams(breakdown.finalHarvestGrams)}</strong></p>
       {tentCount > 1 ? <p>Chaque tente contribue selon son propre matériel ; une tente de départ produit moins qu’une tente améliorée.</p> : null}
     </section>
   );
 }
 
-function HarvestScoreSheet({ state }: { state: KqGameState }) {
+function HarvestScoreSheet({ state, simulationOnly }: { state: KqGameState; simulationOnly?:boolean }) {
   const breakdown = getKqHarvestBreakdown(state);
   const signed = (value: number) => `${value > 0 ? "+" : ""}${value}`;
   const zone = state.warehouse?.version === 2 ? getKqZoneIdentity(state.warehouse.sourceState, state.warehouse.zoneId) : null;
@@ -444,9 +446,9 @@ function HarvestScoreSheet({ state }: { state: KqGameState }) {
         Les pertes définitives ne sont pas récupérées.
       </p> : null}
       <HarvestYieldBreakdown state={state} />
-      <ol className={styles.harvestStageLedger}>
+      {!simulationOnly&&<ol className={styles.harvestStageLedger}>
         {state.history.map((entry, index) => <li key={`${entry.stage}-${index}`} data-outcome={entry.expired ? undefined : entry.outcome}><b>{index + 1}</b><span><strong>{recordedStageLabel(state, index)}</strong>{!entry.expired && <small>{entry.situation}{entry.dice && <> · Ancien lancer : {entry.dice.join("-")}</>}</small>}</span><em>{entry.expired ? "Fenêtre passée" : KQ_OUTCOME_LABELS[entry.outcome]}</em>{!entry.expired && <mark data-negative={(entry.qualityDelta ?? 0) < 0 || undefined}>{entry.qualityDelta === undefined ? "Ancien reçu" : `${signed(entry.qualityDelta)} qualité · +${entry.xpGain ?? 0} XP`}</mark>}</li>)}
-      </ol>
+      </ol>}
     </section>
   );
 }
@@ -601,6 +603,7 @@ function KqGameSession({
   const [activeRuns, setActiveRuns] = useState<NonNullable<PlayerSessionPayload["activeRun"]>[]>([]);
   const startInFlight = useRef(false);
   const [state, setState] = useState<KqGameState>(() => tutorial?.initialGame ?? startKqGame(2026, { domiciliation: "retired" }));
+  const simulationSurface = isPlayerMode && viewMode === "game" && !api.isTutorial;
   const farmObservation = viewMode === "game" && !api.isTutorial && usesKqFarmObservation(state);
   const prepareFarmObservation = individualLaunch && viewMode === "game" && !api.isTutorial;
   const cultureDead = isKqCultureDead(state);
@@ -2666,7 +2669,7 @@ function KqGameSession({
     else router.push(`/arene/placard?view=game&run=${encodeURIComponent(run.runId)}${zoneId ? `&zone=${encodeURIComponent(zoneId)}` : ""}`);
   };
   const cultureQueue = pendingCycleRuns.length > 0 ? <details className={styles.cycleQueue} data-culture-event-queue>
-    <summary><Dices size={16} aria-hidden="true" />{pendingCycleRuns.length} rendez-vous disponible{pendingCycleRuns.length > 1 ? "s" : ""}</summary>
+    <summary>{simulationSurface?<CalendarDays size={16} aria-hidden="true" />:<Dices size={16} aria-hidden="true" />}{pendingCycleRuns.length} rendez-vous disponible{pendingCycleRuns.length > 1 ? "s" : ""}</summary>
     <ul>{pendingCycleRuns.map(({ run, next }) => <li key={run.runId}><button type="button" className={styles.primaryButton}
       disabled={cycleRefreshPaused} onClick={() => openQueuedRun(run)}>{run.state.varietyName} · {getKqCultureEventLabel(next.kind)}</button></li>)}</ul>
   </details> : null;
@@ -2712,7 +2715,7 @@ function KqGameSession({
       </section>
     </main>;
   }
-  if (!hydrated) return <main data-culture-run={state.campaign?.leaderRunId ?? remoteRunId ?? initialRunId} data-culture-campaign={state.campaign?.id} data-culture-zone={zoneContext?.id} data-culture-phase={state.phase} data-culture-stage={state.stageIndex} data-culture-variety={state.varietyCode} ref={gameViewportRef} className={styles.page}><KqGameLoading className={styles.loading}>Ouverture de Botte du Chanvrier…</KqGameLoading></main>;
+  if (!hydrated) return <main data-culture-run={state.campaign?.leaderRunId ?? remoteRunId ?? initialRunId} data-culture-campaign={state.campaign?.id} data-culture-zone={zoneContext?.id} data-culture-phase={state.phase} data-culture-stage={state.stageIndex} data-culture-variety={state.varietyCode} ref={gameViewportRef} className={styles.page}><KqGameLoading className={styles.loading}>{simulationSurface?"Ouverture du suivi de culture…":"Ouverture de Botte du Chanvrier…"}</KqGameLoading></main>;
 
   if (isPlayerMode && viewMode !== "arena" && (!selectionReady || selectionError)) {
     return <section className={styles.zoneSelection} data-culture-selection aria-busy={!selectionError}>
@@ -3038,7 +3041,7 @@ function KqGameSession({
           {viewMode === "arena" ? <details className={styles.jurySeason} data-jury-season><summary>Classement et progression <ChevronDown aria-hidden="true" /></summary>{officialRankProgress || !isPlayerMode || api.isTutorial ? seasonBoard : <p>Le classement est momentanément indisponible.</p>}</details> : null}
           {battleHistory.length > 0 ? <section className={styles.battleHistory}><span>Archives locales</span><h2>Derniers concours</h2><div>{battleHistory.slice(0, 5).map((receipt) => <article key={receipt.id}><Flame /><span><strong>{receipt.playerFlower.variety} vs {receipt.opponentFlower.variety}</strong><small>{receipt.winner === "player" ? "Victoire" : "Défaite"} · brûlées le {formatKqDate(receipt.burnedAt)}</small></span><b>{receipt.rounds.filter((round) => round.winner === "player").length}–{receipt.rounds.filter((round) => round.winner === "opponent").length}</b></article>)}</div></section> : null}
         </section>
-        {showOnboarding ? <div className={styles.onboardingBackdrop} role="presentation" onClick={closeOnboarding}><section className={styles.onboarding} role="dialog" aria-modal="true" aria-labelledby="kq-guide-title" aria-describedby="kq-guide-intro" onClick={(event) => event.stopPropagation()}><button type="button" className={styles.onboardingClose} aria-label="Fermer les règles" onClick={closeOnboarding}><X /></button><h2 id="kq-guide-title">Cultive. Transforme. Réinvestis.</h2><p id="kq-guide-intro" className={styles.onboardingIntro}>Tes choix de culture fabriquent une récolte unique. Sa qualité ouvre de meilleurs débouchés, finance ton atelier et construit ta réputation.</p><div className={styles.onboardingSteps}>
+        {showOnboarding && !simulationSurface ? <div className={styles.onboardingBackdrop} role="presentation" onClick={closeOnboarding}><section className={styles.onboarding} role="dialog" aria-modal="true" aria-labelledby="kq-guide-title" aria-describedby="kq-guide-intro" onClick={(event) => event.stopPropagation()}><button type="button" className={styles.onboardingClose} aria-label="Fermer les règles" onClick={closeOnboarding}><X /></button><h2 id="kq-guide-title">Cultive. Transforme. Réinvestis.</h2><p id="kq-guide-intro" className={styles.onboardingIntro}>Tes choix de culture fabriquent une récolte unique. Sa qualité ouvre de meilleurs débouchés, finance ton atelier et construit ta réputation.</p><div className={styles.onboardingSteps}>
           <article><ShoppingBag /><b>1. Prépare ton atelier</b><p>Remplis le bac si ta zone est équipée d’un bac de sol vivant. Choisis ton Buddie et tes cartes <strong>Botte du Chanvrier</strong>. Les équipements durables déjà achetés renforcent chaque nouvelle partie.</p></article>
           <article><Dices /><b>2. Passe les 6 étapes</b><p>Lance les dés, réponds aux situations et dépense tes cartes au bon moment. Protège à la fois la <strong>qualité</strong> et la quantité récoltée.</p></article>
           <article><Layers3 /><b>3. Range et affine ta récolte</b><p>Choisis les contenants de chaque lot, en gardant les variétés séparées. L’affinage commence à la récolte et avance hors connexion. Tes équipements protègent les fleurs pendant cette attente.</p></article>
@@ -3174,7 +3177,7 @@ function KqGameSession({
   }
 
   if (state.phase === "complete") {
-    const recoveredCardNotice = <KqCardRecoveryNotice pending={false} checking={false} message="" result={cardRecoveryResult} onCheck={() => void checkCardRecovery()} />;
+    const recoveredCardNotice = simulationSurface?null:<KqCardRecoveryNotice pending={false} checking={false} message="" result={cardRecoveryResult} onCheck={() => void checkCardRecovery()} />;
     const economy = summarizeKqCardEconomy(state);
     const burnedCards = economy.burnedCodes.map((code) => KQ_CARDS.find((card) => card.code === code)).filter((card): card is KqSupportCard => Boolean(card));
     const preservedCards = economy.preservedCodes.map((code) => KQ_CARDS.find((card) => card.code === code)).filter((card): card is KqSupportCard => Boolean(card));
@@ -3191,7 +3194,7 @@ function KqGameSession({
     };
     const harvestMoment = <><KqHarvestMoment state={state} flowers={isPlayerMode ? officialFlowers : undefined}
       runId={remoteRunId ?? initialRunId ?? officialFlowers.find(item => item.id === persistedFlowerId)?.runId}
-      artwork={outcomeArtwork ?? undefined} fresh={freshHarvestKey === (state.campaign?.id ?? `${state.startedAt}:${state.seed}`)}
+      artwork={simulationSurface?undefined:outcomeArtwork ?? undefined} fresh={freshHarvestKey === (state.campaign?.id ?? `${state.startedAt}:${state.seed}`)}
       transferPending={transferPending}
       onContinue={isPlayerMode ? state.campaign ? showCampaignLots : () => transferPending ? onOpenDrying?.(savedHarvest?.id ?? harvestFlowerId) : openStorage(harvestFlowerId) : undefined} />
       <KqCultureRoom state={state} initialZoneId={initialZoneId} freshHarvest={freshHarvestKey === (state.campaign?.id ?? `${state.startedAt}:${state.seed}`)} /></>;
@@ -3202,7 +3205,7 @@ function KqGameSession({
         {contractRun}
         <KqCultureCarousel activeId={cultureRecapPanel} onChange={setCultureRecapPanel} panels={[
           { id: "harvest", label: "Récoltes", content: <div className={styles.cultureSheet} data-campaign-lots-panel tabIndex={-1}><KqChapterHeading title="Les récoltes" compact /><KqCampaignSummary state={state} flowers={officialFlowers} request={api.request} /></div> },
-          { id: "journal", label: "Journal", content: <div className={styles.cultureSheet} data-culture-campaign-recap><KqChapterHeading title="Journal de la campagne" compact /><KqCultureRecap state={state} /><HarvestScoreSheet state={state} /><p>{burnedCards.length} copie{burnedCards.length > 1 ? "s" : ""} brûlée{burnedCards.length > 1 ? "s" : ""} · {preservedCards.length} conservée{preservedCards.length > 1 ? "s" : ""}, pour l’ensemble de la campagne.</p></div> },
+          { id: "journal", label: "Journal", content: <div className={styles.cultureSheet} data-culture-campaign-recap><KqChapterHeading title="Journal de la campagne" compact />{simulationSurface?<><KqSimulationJournal state={state} /><KqSimulationAlerts state={state} archive /></>:<KqCultureRecap state={state} />}<HarvestScoreSheet state={state} simulationOnly={simulationSurface} />{!simulationSurface&&<p>{burnedCards.length} copie{burnedCards.length > 1 ? "s" : ""} brûlée{burnedCards.length > 1 ? "s" : ""} · {preservedCards.length} conservée{preservedCards.length > 1 ? "s" : ""}, pour l’ensemble de la campagne.</p>}</div> },
           { id: "care", label: "Santé", content: <div className={styles.cultureSheet}><KqCultureCarePanel compact presentation="carousel" active={cultureRecapPanel === "care"} state={state} request={remoteRequest} runId={state.campaign.leaderRunId} disabled onStateChange={setState} onBusyChange={setCareBusy} onOpenHarvest={openCultureQuality} />{!state.care ? <p>Aucun suivi de santé enregistré pour cette culture.</p> : null}</div> },
           { id: "charges", label: "Charges", content: <div className={styles.cultureSheet} data-harvest-charges><KqChapterHeading title="Charges et factures" compact /><KqEnergyPanel campaign campaignMembers={state.campaign.members} runId={state.campaign.leaderRunId} /></div> },
         ]} />
@@ -3215,7 +3218,7 @@ function KqGameSession({
           {recoveredCardNotice}
           {contractRun}
           <section className={styles.cultureDeath} aria-labelledby="culture-death-title" data-outcome="dead" data-outcome-stage={outcomeArtwork?.stage}>
-            {outcomeArtwork?.outcome === "dead" ? (
+            {!simulationSurface&&outcomeArtwork?.outcome === "dead" ? (
               <span className={styles.cultureDeathArtwork}>
                 <Image src={outcomeArtwork.src} alt={outcomeArtwork.alt} fill sizes="(max-width: 760px) 240px, 300px" />
               </span>
@@ -3223,25 +3226,26 @@ function KqGameSession({
             <div className={styles.cultureDeathCopy}>
               <span>Culture terminée · {state.varietyName}</span>
               <h1 id="culture-death-title">Culture terminée sans récolte</h1>
-              <p>{state.care ? "La vitalité est tombée à 0 au dernier bilan. Le journal du suivi explique les problèmes et les pertes accumulées." : <>La dernière étape a été validée à 0 réussite alors que ta culture avait déjà une étape à zéro{rescuedStageIndex >= 0 ? " et que ton secours avait été utilisé" : ""}.</>}</p>
-              <strong>Aucune récolte · Aucune carte Fleur</strong>
+              <p>{simulationSurface?"Consulte les relevés de cette culture et les incidents enregistrés.":state.care ? "La vitalité est tombée à 0 au dernier bilan. Le journal du suivi explique les problèmes et les pertes accumulées." : <>La dernière étape a été validée à 0 réussite alors que ta culture avait déjà une étape à zéro{rescuedStageIndex >= 0 ? " et que ton secours avait été utilisé" : ""}.</>}</p>
+              <strong>{simulationSurface?"Aucune récolte":"Aucune récolte · Aucune carte Fleur"}</strong>
             </div>
           </section>
           <section className={styles.recoveryPanel} data-culture-recovery aria-label="Comprendre et préparer la suite">
             <h2>Ton aventure continue</h2>
-            <p><strong>Tu gardes ta collection :</strong> ton Buddie, ton Héritage et les cartes non jouées. Les copies utilisées pendant cette culture restent consommées.</p>
+            {!simulationSurface&&<p><strong>Tu gardes ta collection :</strong> ton Buddie, ton Héritage et les cartes non jouées. Les copies utilisées pendant cette culture restent consommées.</p>}
             <p><strong>Avant de repartir :</strong> relis le journal, puis vérifie la réserve du prochain lot dans le devis. Tu peux reprendre la même zone sans l’agrandir ; les charges du cycle terminé restent dues.</p>
-            <p>Tu peux aussi t’entraîner avec du matériel prêté : l’essai gratuit garantit une récolte fictive.</p>
+            {!simulationSurface&&<p>Tu peux aussi t’entraîner avec du matériel prêté : l’essai gratuit garantit une récolte fictive.</p>}
             <div className={styles.recoveryActions}>
               <button type="button" className={styles.primaryButton} data-culture-recovery-action="prepare" onClick={reset}><RotateCcw /> Préparer une nouvelle culture</button>
-              <button type="button" data-culture-recovery-action="trial" onClick={() => farmObservation ? router.push("/arene/placard?view=competition") : setRecoveryTrialOpen(true)}>{farmObservation ? "M’entraîner à l’Arène" : "M’entraîner sans frais"}</button>
+              <button type="button" data-culture-recovery-action="trial" onClick={() => simulationSurface || farmObservation ? router.push("/arene/placard?view=competition") : setRecoveryTrialOpen(true)}>{simulationSurface || farmObservation ? "Aller à l’Arène" : "M’entraîner sans frais"}</button>
             </div>
           </section>
           <KqCultureRoom state={state} initialZoneId={initialZoneId} />
           <KqCultureCarousel activeId={cultureRecapPanel} onChange={setCultureRecapPanel} panels={[
             { id: "journal", label: "Journal", content: (
           <section className={styles.traitsPanel}>
-            <KqChapterHeading title="L’histoire de cette culture" compact /><KqCultureRecap state={state} />
+            <KqChapterHeading title="L’histoire de cette culture" compact />{simulationSurface?<><KqSimulationJournal state={state} /><KqSimulationAlerts state={state} archive /></>:<KqCultureRecap state={state} />}
+            {!simulationSurface&&<>
             <ol className={styles.cultureDeathHistory} aria-label="Résultats des étapes validées">
               {state.history.map((entry, index) => (
                 <li key={`${entry.stage}-${index}`} data-zero={!entry.expired && entry.total === 0 && !entry.rescued || undefined} data-rescued={entry.rescued || undefined}>
@@ -3254,6 +3258,7 @@ function KqGameSession({
               <article><Flame /><span><small>Copies brûlées · {burnedCards.length}</small><div>{burnedCards.length > 0 ? burnedCards.map((card, index) => <b key={`${card.code}-${index}`}>{card.name}</b>) : <em>Aucune carte brûlée</em>}</div></span></article>
               <article><Sparkles /><span><small>Cartes conservées · {preservedCards.length}</small><div>{preservedCards.length > 0 ? preservedCards.map((card, index) => <b key={`${card.code}-${index}`}>{card.name}</b>) : <em>Aucune carte du deck conservée</em>}</div></span></article>
             </div>
+            </>}
           </section>
             ) },
             { id: "care", label: "Santé", content: <div className={styles.cultureSheet}>
@@ -3261,7 +3266,7 @@ function KqGameSession({
           {!state.care ? <p>Aucun suivi de santé enregistré pour cette culture.</p> : null}
             </div> },
           ]} />
-          {!farmObservation && recoveryTrialOpen ? <RecoveryTrial storageKey="recovery" continueLabel="Préparer ma prochaine culture"
+          {!simulationSurface && !farmObservation && recoveryTrialOpen ? <RecoveryTrial storageKey="recovery" continueLabel="Préparer ma prochaine culture"
             onClose={() => setRecoveryTrialOpen(false)} onContinue={() => { setRecoveryTrialOpen(false); reset(); }} /> : null}
         </main>
       );
@@ -3275,9 +3280,9 @@ function KqGameSession({
       const restartAdvice = restart?.kind === "health"
         ? <>Le suivi de santé a enregistré <strong>{restart.gramsLost.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g de pertes</strong>. Au prochain signal, ouvre « Examiner » avant de choisir un soin.</>
         : restart?.kind === "window"
-          ? <><strong>{recordedStageLabel(state, restart.stageIndex)}</strong> : la fenêtre est passée. Regarde la date du prochain lancer dans le suivi de la zone.</>
+          ? <><strong>{recordedStageLabel(state, restart.stageIndex)}</strong> : la fenêtre est passée. Regarde la date du prochain {simulationSurface?"relevé":"lancer"} dans le suivi de la zone.</>
           : restart?.kind === "roll"
-            ? <><strong>{recordedStageLabel(state, restart.stageIndex)}</strong> : un lancer a échoué. Si tu as une réaction compatible, regarde son effet avant de valider le prochain lancer difficile.</>
+            ? simulationSurface ? <>Vérifie les conditions dans le suivi de la zone avant de préparer le prochain lot.</> : <><strong>{recordedStageLabel(state, restart.stageIndex)}</strong> : un lancer a échoué. Si tu as une réaction compatible, regarde son effet avant de valider le prochain lancer difficile.</>
             : restart?.kind === "quality" ? <>Relis le journal pour choisir une seule chose à changer. Tu peux reprendre la même zone avec un Buddie disponible.</>
             : <>Il n’y a pas de lot à ranger. Vérifie les charges de la prochaine culture avant de semer à nouveau.</>;
 
@@ -3287,8 +3292,8 @@ function KqGameSession({
           {recoveredCardNotice}
           {harvestMoment}
           {contractRun}
-          {recordedFlower && !practiceSession && !api.isTutorial && <HarvestReward />}
-          {hasHarvest ? <p className={styles.harvestNote}>Le jury individuel note ton lot pour la vente. Seuls l’entraînement et le classé consomment ta Fleur d’Arène et comptent pour les missions de duels.</p> : null}
+          {!simulationSurface && recordedFlower && !practiceSession && !api.isTutorial && <HarvestReward />}
+          {hasHarvest ? <p className={styles.harvestNote}>{simulationSurface?"Retrouve la note du jury individuel dans le suivi du lot pour préparer la vente.":"Le jury individuel note ton lot pour la vente. Seuls l’entraînement et le classé consomment ta Fleur d’Arène et comptent pour les missions de duels."}</p> : null}
           {restart && <section className={styles.recoveryPanel} data-harvest-restart={restart.kind} aria-label="Préparer le prochain lot">
             <h2>Repartir sur un lot</h2>
             <p>{restartAdvice}</p>
@@ -3298,9 +3303,9 @@ function KqGameSession({
             </div>
           </section>}
           <KqCultureCarousel activeId={cultureRecapPanel} onChange={setCultureRecapPanel} panels={[
-            { id: "harvest", label: "Fleur", content: <div className={styles.cultureSheet} data-harvest-flower><KqChapterHeading title="Ma Fleur d’Arène" compact />
+            { id: "harvest", label: simulationSurface?"Lot":"Fleur", content: <div className={styles.cultureSheet} data-harvest-flower><KqChapterHeading title={simulationSurface?"Lot récolté":"Ma Fleur d’Arène"} compact />
 
-            {recordedFlower ? <>
+            {simulationSurface?<p>Retrouve le poids, la qualité et l’état du lot au Séchoir ou au Stockage.</p>:recordedFlower ? <>
             {harvestProjection.nextTier && harvestProjection.qualityToNextTier === 0 ? <p><KqHarvestTierProgress projection={harvestProjection} /></p> : null}
             <div className={styles.traitsList}>{recordedFlower.traits.map((trait, index) => <span key={`${trait}-${index}`}><Star />{trait}</span>)}</div>
             <section className={styles.harvestFlowerCard} aria-label="Carte Fleur obtenue">
@@ -3318,15 +3323,15 @@ function KqGameSession({
             </section>
             </> : <p>La Fleur d’Arène de cette culture n’a pas encore été retrouvée. Consulte le stockage pour vérifier ce lot.</p>}
             </div> },
-            { id: "journal", label: "Journal", content: <div className={styles.cultureSheet} data-harvest-journal><KqChapterHeading title="Journal et cartes" compact />
+            { id: "journal", label: "Journal", content: <div className={styles.cultureSheet} data-harvest-journal><KqChapterHeading title={simulationSurface?"Journal de culture":"Journal et cartes"} compact />
 
-            <div className={styles.cultureReceipt}>
+            {!simulationSurface&&<div className={styles.cultureReceipt}>
               <article><Flame /><span><small>Copies consommées · {burnedCards.length}</small><div>{burnedCards.length > 0 ? burnedCards.map((card, index) => <b key={`${card.code}-${index}`}>{card.name}</b>) : <em>Aucune copie consommée</em>}</div></span></article>
               <article><Sparkles /><span><small>Cartes conservées · {preservedCards.length}</small><div>{preservedCards.length > 0 ? preservedCards.map((card, index) => <b key={`${card.code}-${index}`}>{card.name}</b>) : <em>Aucune carte conservée</em>}</div></span></article>
-            </div>
-            <KqCultureRecap state={state} />
+            </div>}
+            {simulationSurface?<><KqSimulationJournal state={state} /><KqSimulationAlerts state={state} archive /></>:<KqCultureRecap state={state} />}
 
-            {hasHarvest && Number.isFinite(state.quality) ? <HarvestScoreSheet state={state} /> : <p>Le journal conserve le parcours de la culture. Aucun bulletin de récolte n’est présenté sans quantité récoltée connue.</p>}
+            {hasHarvest && Number.isFinite(state.quality) ? <HarvestScoreSheet state={state} simulationOnly={simulationSurface} /> : <p>Le journal conserve le parcours de la culture. Aucun bulletin de récolte n’est présenté sans quantité récoltée connue.</p>}
             </div> },
             { id: "care", label: "Santé", content: <div className={styles.cultureSheet}>
             <KqCultureCarePanel compact presentation="carousel" active={cultureRecapPanel === "care"} state={state} request={remoteRequest} storage={careStorage} runId={runId} disabled onStateChange={setState} onBusyChange={setCareBusy} />
@@ -3417,6 +3422,19 @@ function KqGameSession({
     );
   }
 
+  if (simulationSurface && !farmObservation) {
+    return <main className={styles.page} data-culture-compatibility data-view-mode="game">
+      <KqChapterHeading title="Suivi de culture" compact />
+      <p><strong>{state.varietyName}</strong></p>
+      <p>Cette ancienne culture reste consultable. Ses scénarios ne sont plus jouables depuis l’Entrepôt.</p>
+      <KqSimulationJournal state={state} />
+      <KqSimulationAlerts state={state} onCare={onOpenZoneHealth} />
+      <div className={styles.zoneNavigation}>
+        {onOpenWarehouse&&<button type="button" onClick={()=>onOpenWarehouse(initialZoneId)}>Revenir à la zone</button>}
+        <Link href="/arene/placard?view=competition">Aller à l’Arène</Link>
+      </div>
+    </main>;
+  }
   if (!situation) return null;
   const runChallenges = getKqDailyChallenges(getKqGameChallengeDate(state));
   const runProjection = getKqRunProjection(state);
@@ -3668,7 +3686,7 @@ function KqGameSession({
         {diceWaiting && !firstSownNext ? <div className={styles.zoneFollowupDate} data-culture-dice-waiting tabIndex={-1}>
           <strong>{diceWaiting.checking ? farmObservation ? "Ouverture de l’étape à confirmer" : "Ouverture des dés à confirmer" : diceWaiting.delay ? `${farmObservation ? "Prochaine étape" : "Prochain lancer"} dans ${diceWaiting.delay}` : farmObservation ? "Prochaine étape prévue" : "Prochain lancer prévu"}</strong>
           <small>{diceWaiting.stage} · <time dateTime={diceWaiting.opensAt}>{diceWaiting.date}</time> (heure de Paris){diceWaiting.checking ? "" : " · temps réel"}</small>
-        </div> : !firstSownNext && cycleSceneOpen && cycleDecisionAvailable ? <p className={styles.zoneFollowupDate}>Prochaine action : les dés sont disponibles.</p> : null}
+        </div> : !firstSownNext && cycleSceneOpen && cycleDecisionAvailable ? <p className={styles.zoneFollowupDate}>{farmObservation?"Prochaine action : vérifier l’étape.":"Prochaine action : les dés sont disponibles."}</p> : null}
         <div id={followupId} data-culture-options tabIndex={-1} hidden={!followupOpen} inert={!followupOpen}>
           <KqCultureCarePanel compact presentation="followup" active={followupOpen && !treatment} state={state} request={remoteRequest}
             storage={careStorage} runId={remoteRunId} disabled={actionHintsBusy} onStateChange={setState} onBusyChange={setCareBusy}
@@ -3679,10 +3697,11 @@ function KqGameSession({
             {zoneSuppliesVisited && <WarehouseRunSupplies locked={actionHintsBusy} runs={[{ runId: remoteRunId, name: contextZoneIdentity?.label ?? state.varietyName }]} />}
           </details>}
           {cycleSceneOpen && <button className={styles.turnOptionsLink} data-culture-followup-return type="button" disabled={careBusy}
-            onClick={returnFromFollowup}>Revenir au lancer</button>}
+            onClick={returnFromFollowup}>{farmObservation?"Revenir au suivi":"Revenir au lancer"}</button>}
         </div>
       </section>}
 
+      {simulationSurface&&!treatment&&<KqSimulationAlerts state={state} onCare={onOpenZoneHealth ?? (zoneFollowup?openZoneFollowup:undefined)} />}
       {!zoneFollowup && !cycleSceneOpen && !treatment && state.stageIndex < 5 && (
         (state.care?.investigationVersion === 1 && state.care.problems.length > 0)
         || state.incidentView?.observations.some(observation => observation.stage !== "controlled")
@@ -3790,7 +3809,10 @@ function KqGameSession({
         panels={[
           { id: "play", label: farmObservation ? "Suivi" : "Jouer", detail: currentEvent ? getKqCultureEventLabel(currentEvent.kind) : `Étape ${state.stageIndex + 1}/6`, content: (
       <section className={styles.gameGrid}>
-        <div className={styles.situationCard} data-culture-situation tabIndex={-1}>
+        {farmObservation ? <section className={styles.cultureSheet} data-culture-situation data-simulation-stage tabIndex={-1}>
+          <KqChapterHeading title={currentEvent ? getKqCultureEventLabel(currentEvent.kind) : "Étape de culture"} compact />
+          <p>Le relevé s’appuie sur l’état actuel de la zone. Les signes observés et les interventions sont visibles dans le suivi des soins.</p>
+        </section> : <div className={styles.situationCard} data-culture-situation tabIndex={-1}>
           <span className={styles.stepLabel}>{currentEvent ? getKqCultureEventLabel(currentEvent.kind) : `Étape ${state.stageIndex + 1}/6 · ${getKqStageDisplayName(situation.stage)}`}</span>
           {situation.incident ? <span className={styles.incidentLabel}>{INCIDENT_LABELS[situation.incident]}</span> : null}
           <div className={styles.situationArt}>
@@ -3809,7 +3831,7 @@ function KqGameSession({
             <div className={styles.tags}>{situation.tags.map((tag) => <span key={tag}>{tag === "pest" ? state.care ? "Ravageur suivi dans le panneau de santé" : state.revealedPest ? `Ravageur : ${PEST_LABELS[state.revealedPest]}` : "Ravageur non identifié" : SITUATION_TAG_LABELS[tag] ?? tag}</span>)}</div>
           </div>
           {!farmObservation && <div className={styles.target}><small>Réussites requises</small><strong>{stageTarget}</strong></div>}
-        </div>
+        </div>}
 
         <div className={styles.diceBoard} aria-label={farmObservation ? "Suivi de l’étape" : "Décision du tour"} data-culture-decision data-farm-followup={farmObservation || undefined} data-phase={state.phase} tabIndex={-1}>
           {farmObservation ? <h2>Bilan de l’étape</h2> : <>
@@ -4010,7 +4032,7 @@ function KqGameSession({
               <KqChapterHeading title="Journal de culture" compact />
         <section className={styles.cultureSheet}>
 
-          {state.history.length > 0 ? <ol className={styles.cultureHistory}>{state.history.map((entry, index) => <li key={`${entry.stage}-${index}`}><span><strong>{index + 1}. {recordedStageLabel(state, index)} · {entry.expired ? "Fenêtre passée" : KQ_OUTCOME_LABELS[entry.outcome]}{entry.rescued ? " · secours utilisé" : ""}</strong>{!entry.expired && <small>{entry.situation}{!farmObservation && entry.dice && <> · Ancien lancer : {entry.dice.join("–")}</>}</small>}</span>{!entry.expired && <b>{entry.qualityDelta === undefined ? "Ancien reçu" : `${entry.qualityDelta > 0 ? "+" : ""}${entry.qualityDelta} qualité${farmObservation ? "" : ` · +${entry.xpGain ?? 0} XP`}`}</b>}</li>)}</ol> : <p className={styles.cultureHelp}>Aucune étape validée pour le moment.</p>}
+          {farmObservation ? <><KqSimulationJournal state={state} /><KqSimulationAlerts state={state} archive /></> : state.history.length > 0 ? <ol className={styles.cultureHistory}>{state.history.map((entry, index) => <li key={`${entry.stage}-${index}`}><span><strong>{index + 1}. {recordedStageLabel(state, index)} · {entry.expired ? "Fenêtre passée" : KQ_OUTCOME_LABELS[entry.outcome]}{entry.rescued ? " · secours utilisé" : ""}</strong>{!entry.expired && <small>{entry.situation}{!farmObservation && entry.dice && <> · Ancien lancer : {entry.dice.join("–")}</>}</small>}</span>{!entry.expired && <b>{entry.qualityDelta === undefined ? "Ancien reçu" : `${entry.qualityDelta > 0 ? "+" : ""}${entry.qualityDelta} qualité${farmObservation ? "" : ` · +${entry.xpGain ?? 0} XP`}`}</b>}</li>)}</ol> : <p className={styles.cultureHelp}>Aucune étape validée pour le moment.</p>}
           {!farmObservation && <div className={styles.ashes}><Flame /><span><small>Cendres de cette culture · {state.usedCards.length} copie{state.usedCards.length === 1 ? "" : "s"} brûlée{state.usedCards.length === 1 ? "" : "s"}</small><div>{state.usedCards.map((code, index) => <b key={`${code}-${index}`}>{KQ_CARDS.find((card) => card.code === code)?.name ?? code}</b>)}</div></span></div>}
         </section>
         {!farmObservation && <details className={styles.cultureDisclosure}>
@@ -4054,11 +4076,11 @@ function KqGameSession({
             </div>
           ) },
         ]} />
-          {(state.effectNotices?.length ?? 0) > 0 ? <div className={styles.effectNotices} role="status" aria-live="polite" aria-atomic="true"><strong><Sparkles /> Résultat des effets</strong>{state.effectNotices?.map((notice, index) => { const kind = getKqEffectNoticeKind(notice); return <p key={`${notice}-${index}`} data-kind={kind}>{kind === "applied" ? "✓" : "○"} {notice}</p>; })}</div> : null}
+          {!farmObservation&&(state.effectNotices?.length ?? 0) > 0 ? <div className={styles.effectNotices} role="status" aria-live="polite" aria-atomic="true"><strong><Sparkles /> Résultat des effets</strong>{state.effectNotices?.map((notice, index) => { const kind = getKqEffectNoticeKind(notice); return <p key={`${notice}-${index}`} data-kind={kind}>{kind === "applied" ? "✓" : "○"} {notice}</p>; })}</div> : null}
       {culturePanel !== "play" && turnControls}
       </>}
 
-      {pendingBurnCode ? (() => {
+      {!farmObservation&&pendingBurnCode ? (() => {
         const card = KQ_CARDS.find((item) => item.code === pendingBurnCode);
         if (!card) return null;
         const permission = getKqPlayerCardPermission(state, card, activeInventory[card.code] ?? 0);

@@ -311,6 +311,17 @@ export function createVillageTerrain() {
           [at.x + Math.cos(angle) * offset * side, 0.042 + lift, at.z - Math.sin(angle) * offset * side],
           [0.13 + random() * 0.1, 0.037, 0.13 + random() * 0.18], angle + random() * 0.36, "track");
       }
+      // Small, intermittent bands of old granite where the dirt paths cross.
+      // Arithmetic variation is independent of the landscape RNG and keeps all later objects put.
+      if ((i + paths.length * 3) % 17 < 3 && unoccupied(at.x, at.z, .13)) {
+        const offsets = [-.34,-.11,.12,.34];
+        for (let stone = 0; stone < offsets.length; stone++) {
+          const offset = width * offsets[stone], seed = i * 11 + stone * 7 + paths.length;
+          p.granite(["#b1aa91","#c1b196","#9b9e8d","#d0c3a9"][seed % 4],
+            [at.x + Math.cos(angle) * offset, .050 + lift, at.z - Math.sin(angle) * offset],
+            [width * .119, .017 + (seed % 3) * .003, .104 + (seed % 5) * .012], angle + Math.sin(seed) * .16, "details");
+        }
+      }
       if (i % 2 === 0 && random() < 0.74) {
         const across = (random() - 0.5) * width * 0.8;
         p.granite(choose(["#c4b592", "#cfc09e", "#dbceae"]), [at.x + Math.cos(angle) * across, 0.048 + lift, at.z - Math.sin(angle) * across],

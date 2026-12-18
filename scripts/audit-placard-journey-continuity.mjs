@@ -14,7 +14,9 @@ const leagueReport = process.argv.includes('--league-report');
 const returningVisit = process.argv.includes('--returning-visit');
 const inputOrderOnly = process.argv.includes('--input-order');
 const scheduleWaterOnly = process.argv.includes('--schedule-water');
-const cutawayWaterOnly = scheduleWaterOnly || process.argv.includes('--cutaway-water');
+const cutawayRestOnly = process.argv.includes('--cutaway-water-rest');
+const bedDashboardOnly = process.argv.includes('--bed-dashboard');
+const cutawayWaterOnly = scheduleWaterOnly || cutawayRestOnly || bedDashboardOnly || process.argv.includes('--cutaway-water');
 const sowingTargetOnly = process.argv.includes('--sowing-target');
 const careFocusOnly = process.argv.includes('--care-focus-target');
 const farmObservationOnly = process.argv.includes('--farm-observation');
@@ -46,7 +48,7 @@ const cultureCarouselVisualOnly = process.argv.includes('--culture-carousel-visu
 const cultureQualityOnly = process.argv.includes('--culture-quality-only');
 const cultureBadgesOnly = process.argv.includes('--culture-badges-only');
 const cultureCarouselOnly = cultureBadgesOnly || cultureQualityOnly || cultureCarouselVisualOnly || process.argv.includes('--culture-carousel-only');
-const reportName = farmObservationOnly ? 'farm-observation-report.json' : diceResultOnly ? 'dice-result-once-report.json' : scheduleWaterOnly ? 'schedule-water-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
+const reportName = farmObservationOnly ? 'farm-observation-report.json' : diceResultOnly ? 'dice-result-once-report.json' : bedDashboardOnly ? 'bed-dashboard-report.json' : scheduleWaterOnly ? 'schedule-water-report.json' : cutawayRestOnly ? 'cutaway-water-rest-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
 const targetId = 'c0a00002-0000-4000-8000-000000000002', decoyId = 'c0a00001-0000-4000-8000-000000000001';
 const planEmployeeId = 'c0a00003-0000-4000-8000-000000000003';
 const supportCheckoutUrls = {
@@ -70,7 +72,7 @@ import{FARM_GUIDE_STEPS}from'/src/lib/kanab-quest-farm-progress';
 import{FARM_GUIDE_CHAPTERS}from'/src/lib/kanab-quest-farm-guide';
 import{encodeKqSave,parseKqGameSave}from'/src/lib/kanab-quest-persistence';
 import{createKqFlowerTrimReader}from'/src/lib/kanab-quest-flower-trim';
-import{createKqCultureCycle}from'/src/lib/kanab-quest-culture-cycle';
+import{createKqCultureCycle,isKqCultureCycle}from'/src/lib/kanab-quest-culture-cycle';
 import{getKqBuddieCultivationProfile}from'/src/lib/kanab-quest-buddie-cultivation';
 import{createKqIncidentState,seedKqIncident}from'/src/lib/kanab-quest-incidents';
 import{publicKqIncidentRun}from'/src/lib/kanab-quest-incident-run';
@@ -100,6 +102,9 @@ const workdayScenario=scenario==='workday';
 const sowingTarget=scenario==='sowing-target';
 const reserveOrderScenario=scenario==='resume-care-input-order-healthy';
 let reserveOrderKey=null, reserveOrderArrived=false;
+const bedCareLinkScenario=scenario==='resume-care-water-link';
+const bedDashboardScenario=scenario==='resume-care-water-nutrition';
+const carePotScenario=${careFocusOnly}&&scenario==='resume-care-two-foci';
 const cutawayWaterScenario=scenario.startsWith('resume-care-water-');
 const waterRest=scenario==='resume-care-water-rest',waterExcess=scenario==='resume-care-water-excess',waterSchedule=scenario.startsWith('resume-care-water-schedule'), waterNoStaff=scenario.endsWith('-schedule-solo');
 let observedWater=waterExcess?92:waterSchedule?74:34;
@@ -143,20 +148,31 @@ if(scenario.startsWith('resume-care')&&!waterRest){
  const state=production.game;
  const cultureCycle=createKqCultureCycle({profile:getKqBuddieCultivationProfile(state.varietyCode),businessStartedAt:new Date(now).toISOString(),plantedAt:now-3600000});
  let incidentSimulation=createKqIncidentState(0);
- if(!scenario.startsWith('resume-care-return')&&scenario!=='resume-care-calm'&&scenario!=='resume-care-fragile'&&!reserveOrderScenario&&!cutawayWaterScenario)incidentSimulation=seedKqIncident(incidentSimulation,{id:'resume-care-fixture',zoneId,day:0,cause:'MITES'});
+ if(!scenario.startsWith('resume-care-return')&&scenario!=='resume-care-calm'&&scenario!=='resume-care-fragile'&&!reserveOrderScenario&&(!cutawayWaterScenario||bedCareLinkScenario))incidentSimulation=seedKqIncident(incidentSimulation,{id:'resume-care-fixture',zoneId,day:0,cause:'MITES'});
  if(scenario==='resume-care-two-foci'){
   incidentSimulation=seedKqIncident(incidentSimulation,{id:'resume-care-fixturf',zoneId,day:0,cause:'APHIDS'});
   incidentSimulation={...incidentSimulation,incidents:incidentSimulation.incidents.map(item=>({...item,inspectedDay:0}))};
  }
  cultureCycle.stage='growth';
  cultureCycle.events[0]={...cultureCycle.events[0],status:'resolved',settledAt:new Date(now).toISOString()};
+ if(bedDashboardScenario){
+  const at=new Date(now).toISOString();
+  const base={at,demand:6,availableBefore:0,credited:0,taken:0,remaining:0,shortStreak:2,deficiencyActive:true};
+  cultureCycle.rootNitrogenVersion=1;cultureCycle.rootPKVersion=1;cultureCycle.rootMgVersion=1;
+  cultureCycle.events[1]={...cultureCycle.events[1],status:'available',openedAt:at,
+   rootNitrogen:{...base,status:'deficient'},
+   rootPK:{p:{...base,observedReturn:0,status:'access-limited',deficiencyActive:false,shortStreak:0},
+    k:{...base,observedReturn:0,status:'covered',availableBefore:6,taken:6,shortStreak:0,deficiencyActive:false}}};
+ }
  const ready=scenario==='resume-care-ready'||scenario==='resume-care-return'||scenario==='resume-care-dice' ;
  if(scenario==='resume-care-return-checking')cultureCycle.events[1]={...cultureCycle.events[1],status:'upcoming',opensAt:new Date(now-60000).toISOString()};
  if(ready)cultureCycle.events[1]={...cultureCycle.events[1],status:'available',opensAt:new Date(now-60000).toISOString(),openedAt:new Date(now-60000).toISOString()};
  production.game={...state,stageIndex:1,warehouse,cultureCycle,incidentVersion:1,incidentSimulation,care:{...state.care,vitality:scenario==='resume-care-fragile'?46:100}};
  if(scenario==='resume-care-dice'){
   const step = new URLSearchParams(location.search).get('diceCase') || 'result';
-  if(step==='pending' || step==='result'){
+  if(${farmObservationOnly})production.game.situationCodes=production.game.situationCodes.map((code,i)=>i===1?'SIT-024':code);
+  if(step==='legacy'){production.game={...production.game,cultureCycle:undefined};}
+  else if(step==='pending' || step==='result'){
    act({type:'roll'});
    if(step==='result'){
     act({type:'resolve'});
@@ -383,7 +399,10 @@ const request=async(input,init={})=>{
   }
   const empty={points:0,capacity:4,status:'absent'};
   const bed={area,volumeMl:250000*area,revision:observedWater===34?1:2,cycles:1,covered:false,worms:false,springtails:false,residueUnits:0,careDue:false,feedReadyAt:null,reserve:2,
-   colonies:{worms:empty,springtails:empty,habitat:{water:observedWater,air:62,pressure:'none',active:!waterRest,dryNow:observedWater<40,
+   colonies:{worms:bedDashboardScenario?{points:3,capacity:4,status:'steady'}:empty,
+    springtails:bedDashboardScenario?{points:1,capacity:4,status:'low'}:empty,
+    ...(bedDashboardScenario?{observation:{epigeic:'tracked',endogeic:'absent',anecic:'absent',springtails:'tracked',woodlice:'unknown'}}:{}),
+    habitat:{water:observedWater,air:62,pressure:'none',active:!waterRest,dryNow:observedWater<40,
     samples:waterRest?0:1,restSamples:waterRest?1:0,restWaterMinutes:waterRest?30*area:null,pockets:{water:[observedWater,observedWater,observedWater],worms:[0,0,0],springtails:[0,0,0],woodlice:[0,0,0]}}}};
   return Response.json({cashCents:production.cashCents,zones:[{id:first.id,name:first.name,area,running:!waterRest}],inventory:{},rules:{ingredients:{}},
    livingSoil:{beds:{[first.id]:bed},requiredZoneIds:[first.id],compostFree:0,mlPerM2:250000,mulchWorkMinutes:720}},
@@ -419,11 +438,11 @@ const request=async(input,init={})=>{
   if(storageMode==='malformed')return response({serverNow:baseStorage.serverNow,lots:null});
   const snapshot=storageSnapshot();return response(storageMode==='missing'?{...snapshot,lots:snapshot.lots.filter(lot=>lot.flowerId!==targetId)}:snapshot);
  }
- if(scenario.startsWith('resume-care-return')&&method==='GET'&&path.endsWith('/runs')&&url.searchParams.has('resume')){
+ if((bedCareLinkScenario||scenario.startsWith('resume-care-return'))&&method==='GET'&&path.endsWith('/runs')&&url.searchParams.has('resume')){
   const result=projectSoloSession(await (await transport(input,init)).json());
   return response({cultureActivity:getKqVillageCultureActivity(result.activeRuns,new Date(production.clock).toISOString())});
  }
- if(scenario.startsWith('resume-care-return')&&method==='GET'&&path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),activeRun:true,readyLotCount:0,trimFlowerCount:0,availableFlowerCount:0,curingFlowerCount:0});
+ if((bedCareLinkScenario||scenario.startsWith('resume-care-return'))&&method==='GET'&&path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),activeRun:true,readyLotCount:0,trimFlowerCount:0,availableFlowerCount:0,curingFlowerCount:0});
  if(scenario==='storage-return'&&method==='GET'&&path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),activeRun:false,readyLotCount:0,trimFlowerCount:2,availableFlowerCount:0,curingFlowerCount:0});
  if(path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),...(workdayScenario?{activeRun:false,readyLotCount:0,availableFlowerCount:0,curingFlowerCount:0,trimFlowerCount:0}:{}),...(workshopScenario?{cashCents:production.cashCents}:{}),routePlan:null,strength:null});
  if(${leagueReport}&&method==='GET'&&path.endsWith('/lot-league')){
@@ -466,6 +485,8 @@ const request=async(input,init={})=>{
    network:{cashCents:production.cashCents,lineUnitsOwned:0,lineUnitsAvailable:0,linePriceCents:0,spareInjectors:0,
     nutritionDosesAvailable:0,nutritionStock:zero,nutritionReserved:zero,stations:[],zones:[],cycles:[],history:[]}});
  }
+ if(scenario.startsWith('resume-care') && !cutawayWaterScenario && method==='GET' && path==='/api/arena/placard/warehouse/medium')
+  return response({zones:[],livingSoil:{beds:{}}});
  if((scenario.startsWith('resume-care') || scenario==='zone-settings-old-bed' || ${trimJourneyOnly}) && method==='GET' && path==='/api/arena/placard/warehouse/care-orders')return response({serverNow:new Date(production.clock).toISOString(),needs:[],missions:[],programs:[],...(${zoneHealthOnly || inputOrderOnly}?{network:{stations:[],zones:[],cycles:[],history:[],nutritionStock:{'WAREHOUSE-NUTRITION-BASE':0,'WAREHOUSE-NUTRITION-SUPPLEMENT':0},nutritionReserved:{'WAREHOUSE-NUTRITION-BASE':0,'WAREHOUSE-NUTRITION-SUPPLEMENT':0}}}:{})});
  if(scenario==='zone-settings-old-bed' && method==='GET' && path==='/api/arena/placard/warehouse/medium')return response({cashCents:production.cashCents,zones:[],inventory:{},rules:{ingredients:{}},livingSoil:{beds:{}}});
  if(path.endsWith('/contracts'))return response({error:'Contrats hors périmètre de cette recette.'},404);
@@ -490,9 +511,10 @@ const request=async(input,init={})=>{
    payload.receipt={requestKey:body.requestKey,revision:payload.revision,investmentCents:0,creditUsedCents:0,chargedCents:0,replayed:false};
   }
   if(${zoneHealthOnly || inputOrderOnly || careFocusOnly || cutawayWaterOnly} && (scenario.startsWith('resume-care') || scenario==='zone-settings-old-bed')) {
-   for(const run of payload.activeRuns??[]){delete run.campaignId;delete run.leaderRunId;}
+   for(const run of payload.activeRuns??[]){delete run.campaignId;delete run.leaderRunId;
+    if(bedDashboardScenario&&run.zoneId===production.game?.warehouse?.zoneId&&isKqCultureCycle(production.game.cultureCycle))run.cultureCycle=production.game.cultureCycle;}
    const support=scenario==='zone-settings-old-bed'?"SIM-SUBSTRATE-02":"SIM-SUBSTRATE-01";
-   for(const zone of payload.state?.zones??[])zone.optionCodes=[...(zone.optionCodes??[]).filter(code=>!code.startsWith("SIM-SUBSTRATE-")),support];
+   for(const [i,zone] of (payload.state?.zones??[]).entries())zone.optionCodes=[...(zone.optionCodes??[]).filter(code=>!code.startsWith("SIM-SUBSTRATE-")),(bedCareLinkScenario&&i===1||carePotScenario)?"SIM-SUBSTRATE-03":support];
   }
   return response(storageScenario?{...payload,stockGrams:lots.reduce((sum,lot)=>sum+lot.harvestGrams,0),storageReservedGrams:0}:payload,received.status);
  }
@@ -668,9 +690,9 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
   async function load(scenario, width = 390, query = '') {
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => {});
     const landscape = (diceResultOnly || cutawayWaterOnly || zoneHealthOnly || resumeCareOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && (width === 844 || width === 667);
-    await page.setViewport({ width, height: landscape ? width === 667 ? 375 : 390 : width === 320 ? 720 : width === 390 ? 844 : 1000, ...(landscape || ((diceResultOnly || cutawayWaterOnly || financialSupportOnly || zoneHealthOnly || resumeCareOnly || trimJourneyOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && width <= 390) ? { isMobile: true, hasTouch: true, isLandscape: landscape } : {}) });
+    await page.setViewport({ width, height: landscape ? width === 667 ? 375 : 390 : width === 320 ? (bedDashboardOnly ? 640 : 720) : width === 390 ? 844 : 1000, ...(landscape || ((diceResultOnly || cutawayWaterOnly || financialSupportOnly || zoneHealthOnly || resumeCareOnly || trimJourneyOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && width <= 390) ? { isMobile: true, hasTouch: true, isLandscape: landscape } : {}) });
     const navigation = diceResultOnly || cutawayWaterOnly || cultureBadgesOnly || financialSupportOnly || sectionSignsOnly || zoneHealthOnly || inputOrderOnly || sowingTargetOnly || careFocusOnly ? { waitUntil: 'domcontentloaded', timeout: 360000 } : { waitUntil: 'networkidle0' };
-    const path = scenario.startsWith('financial-support-return') ? '/soutenir/retour' : scenario === 'financial-support-standalone' ? '/soutenir' : guideOnly || financialSupportOnly ? '/arene/placard' : '/';
+    const path = scenario.startsWith('financial-support-return') ? '/soutenir/retour' : scenario === 'financial-support-standalone' ? '/soutenir' : guideOnly || financialSupportOnly || scenario==='resume-care-water-link' ? '/arene/placard' : '/';
     await page.goto(`${origin}${path}?scenario=${scenario}${query ? '&' + query : ''}`, navigation); await page.evaluate(() => document.fonts.ready);
   }
   async function layout() { assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'No horizontal page overflow'); }
@@ -752,6 +774,57 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       }
     }
   } else if (careFocusOnly) {
+    const runId='61000000-0000-4000-8000-000000000001';
+    const linked='dialog[data-warehouse-unified-zone][open]';
+    const cutaway=linked+' dialog[data-bed-ecosystem][open]';
+    const diagnosis=linked+' [data-zone-care-panel]';
+    await load('resume-care-water-link',390,'view=hub');
+    const objective=await page.waitForSelector('[data-village-objective-trigger]',{visible:true});
+    await objective.tap();
+    const alert='[data-placard-next-action][data-priority=inspection]';
+    const inspect=await page.waitForSelector(alert+' button',{visible:true});
+    assert.match(await inspect.evaluate(node=>node.textContent),/Examiner la culture/);
+    assert.doesNotMatch(await page.$eval(alert+' [data-village-reply]',node=>node.textContent),/prochain lancer|lancer les dés/);
+    await inspect.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));await inspect.tap();
+    await page.waitForFunction(()=>{
+      const p=new URLSearchParams(location.search);
+      return p.get('view')==='workshop'&&p.get('culture')==='1';
+    });
+    const opened=new URL(page.url());
+    assert.equal(opened.searchParams.get('focus'),'care',opened.search);
+    assert.equal(opened.searchParams.get('run'),runId,opened.search);
+    const [linkedBed,otherBed]=(await fixture()).production.warehouse.zones;
+    assert.notEqual(linkedBed.id,otherBed.id);
+    const guideKey='kq:sylvain-guide:v1:journey-local-fixture';
+    const guideState=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),guideKey);
+    for(const reload of [false,true]){
+      if(reload){
+        await page.evaluate(key=>localStorage.setItem(key,JSON.stringify({mode:'active',
+          completed:['warehouse','install','prepare','supplies','launch','next'],skipped:[],selected:'care'})),guideKey);
+        await page.reload({waitUntil:'domcontentloaded'});
+      }
+      await page.waitForSelector(cutaway,{visible:true});
+      assert.equal(await page.$eval(linked,node=>node.dataset.warehouseUnifiedZone),linkedBed.id);
+      assert.equal(await page.$(linked+' [data-zone-section=care]'),null);
+      assert.equal((await mutations()).length,0);
+      if(reload){
+        await page.waitForSelector(cutaway+' [data-sylvain-dialog-tip]',{visible:true});
+        assert.match(await page.$eval(cutaway+' [data-sylvain-dialog-tip]',node=>node.textContent),/Agir/);
+        assert.equal((await guideState()).completed.includes('care'),false);
+        await screenshot('loic-cutaway-care-390');
+      }
+      await button('Agir',cutaway);
+      if(reload)await page.waitForSelector(cutaway+' [data-cutaway-examine][data-sylvain-highlight]',{visible:true});
+      await button('Examiner la plante',cutaway);
+      await page.waitForSelector(diagnosis+' [data-plan-return-from-health]',{visible:true});
+      const signs=await page.waitForSelector(diagnosis+' [data-incident-signs] summary',{visible:true});
+      if(reload)assert.equal((await guideState()).completed.includes('care'),false);
+      await signs.focus();await page.keyboard.press('Enter');
+      await page.waitForSelector(diagnosis+' [data-incident-signs][open] li',{visible:true});
+      assert.equal((await mutations()).length,0,'Reading signs must not inspect, water, or pay');
+      if(reload)await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).completed.includes('care'),{},guideKey);
+    }
+    results.push({width:390,fromMaPartie:true,linkedRun:true,correctZone:true,reload:true,readsSignsWithoutMutation:true,guideInsideCutaway:true,completedOnlyAfterSigns:true});
     for(const width of [390,844]){
       const press=async sel=>{
         if(process.env.KQ_JOURNEY_TRACE)console.log(width,sel);
@@ -797,7 +870,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       await page.waitForSelector(treatment,{visible:true});
       assert.equal((await mutations()).length,0,'Observation, target choice and navigation are read-only');
       await layout();
-      results.push({width,twoDistinctCases:true,selectorBeforeCare:true,oneActiveCard:true,retainedSelection:true,noRetargetOnClosure:true,mutations:0});
+      results.push({width,potKeepsCare:true,twoDistinctCases:true,selectorBeforeCare:true,oneActiveCard:true,retainedSelection:true,noRetargetOnClosure:true,mutations:0});
     }
   } else if (sowingTargetOnly) {
     const sheet='dialog[data-warehouse-unified-zone="culture-1"][open]';
@@ -876,7 +949,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       await load(solo?'resume-care-water-schedule-solo':'resume-care-water-schedule',width,url);
       const dialog='dialog[data-warehouse-unified-zone][open]';
       const planPanel=dialog+' [data-manual-water-plan]';
-      const openPlan=dialog+' [data-open-water-plan]';
+      const openPlan=dialog+' [data-toggle-water-plan]';
       const press=async sel=>{
         const el=await page.waitForSelector(sel,{visible:true});
         await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
@@ -886,7 +959,19 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       const enter=async()=>{
         await press('[data-plan-access-list] > summary');
         await press('[data-plan-access-list] [data-grow-pick="'+bed.id+'"]');
-        await press(dialog+' [data-zone-section=care]');
+        assert.equal(await page.$(dialog+' [data-zone-open-cutaway]'),null);
+        await press(dialog+' [data-zone-section=soil]');
+        await press(dialog+' [data-bed-ecosystem-open]');
+        assert.equal(await page.$(dialog+' [data-zone-section=care]'),null);
+        const cutaway=dialog+' dialog[data-bed-ecosystem][open]';
+        for(const label of ['Agir','Arroser']){
+          const control=await page.waitForFunction((scope, label)=>[...document.querySelectorAll(scope+' button')]
+            .find(node=>node.textContent.trim()===label&&node.getClientRects().length),{},cutaway,label);
+          const clickable=control.asElement();
+          await clickable.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+          if(width<1000)await clickable.tap();else {await clickable.focus();await page.keyboard.press('Enter');}
+          await control.dispose();
+        }
         await press(openPlan);
         await page.waitForSelector(planPanel,{visible:true});
       };
@@ -946,6 +1031,72 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       await layout();
       results.push({width,healthyBed:true,readOnlyOnOpen:true,exactOperator:true,correctZone:true,sameKeyRetry:true,datesAfterReload:true,confirmedCancel:true});
     }
+  } else if (bedDashboardOnly) {
+    const zone='dialog[data-warehouse-unified-zone][open]';
+    const dashboard=zone+' [data-bed-dashboard]';
+    const cutaway=zone+' dialog[data-bed-ecosystem][open]';
+    for (const width of [320,390,844]){
+      await load('resume-care-water-nutrition',width,'view=workshop');
+      const [bed]=(await fixture()).production.warehouse.zones;
+      const touch=async sel=>{
+        const el=await page.waitForSelector(sel,{visible:true});
+        await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+        await el.tap();
+      };
+      await touch('[data-plan-access-list] > summary');
+      await touch('[data-plan-access-list] [data-grow-pick="'+bed.id+'"]');
+      await page.waitForSelector(zone+' [data-zone-culture-panel]',{visible:true});
+      assert.equal(await page.$(zone+' [data-zone-open-cutaway]'),null);
+      const soilTab=await page.waitForSelector(zone+' [data-zone-section=soil]',{visible:true});
+      await soilTab.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForSelector(dashboard+' [data-bed-instrument=water]',{visible:true});
+      assert.match(await page.$eval(dashboard+' [data-bed-instrument=water]',e=>e.textContent),/34 %/);
+      assert.match(await page.$eval(dashboard+' [data-bed-instrument=air]',e=>e.textContent),/62\/100/);
+      const alertStrip=zone+' [data-bed-alert-strip]';
+      assert.match(await page.$eval(alertStrip+' [data-bed-nutrition-attention]',e=>e.textContent),/Carence simulée · N/);
+      assert.equal(await page.$(dashboard+' [data-bed-alert-strip]'),null);
+      assert.equal(await page.$eval(dashboard,e=>e.innerText.includes('Sol vivant')||e.innerText.includes('250 L')||e.innerText.includes('Agir dans la coupe')),false);
+      const positions=await page.$$eval(dashboard+' [data-bed-gauge-line] > *',nodes=>nodes.map(node=>{
+        const {top,left,width}=node.getBoundingClientRect();return {top,left,width};
+      }));
+      assert.equal(positions.length,4);
+      assert(Math.max(...positions.map(x=>x.top))-Math.min(...positions.map(x=>x.top))<=2);
+      assert(positions.every((p,i)=>p.width>0&&(!i||p.left>positions[i-1].left)));
+      assert.deepEqual(await page.$$eval(dashboard+' [data-bed-life-dial] [data-family]',nodes=>nodes.map(node=>[node.dataset.family,node.dataset.state])),[
+        ['Vers','steady'],['Collemboles','low'],['Cloportes','unknown'],
+      ]);
+      assert.equal(await page.$(dashboard+' [data-bed-panel=life] svg.lucide, '+dashboard+' [data-bed-panel=reserve] svg.lucide, '+dashboard+' [data-bed-panel=mulch] svg, '+dashboard+' [data-bed-panel=mix] svg'),null);
+      assert.equal(await page.$eval(dashboard+' [data-mini-nutrient=mg]',e=>e.dataset.state),'unknown');
+      await page.$eval(dashboard,e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+      await screenshot('bac-tableau-'+width);
+      await touch(zone+' [data-bed-ecosystem-open]');
+      if(width===320){
+        await touch(cutaway+' [data-cutaway-water-alert]');
+        await page.waitForSelector(zone+' [data-irrigation-section=manual]',{visible:true});
+        await touch(zone+' [data-irrigation-section=manual] [data-workspace-back-zone]');
+        await page.waitForSelector(cutaway,{visible:true});
+      }
+      await touch(cutaway+' [data-cutaway-nutrition-alert]');
+      const dial=cutaway+' [data-bed-nutrition-ledger]';
+      await page.waitForSelector(dial+' [data-nutrient-select=n]',{visible:true});
+      assert.equal(await page.$eval(dial+' [data-nutrient-select=n]',e=>e.getAttribute('aria-pressed')),'true');
+      assert.equal(await page.$eval(dial+' g[data-element=p]',e=>e.dataset.mineralState),'access-limited');
+      assert.match(await page.$eval(dial+' [data-root-mineral=n]',e=>e.textContent),/Carence/);
+      if(width===390){
+        const arc=dial+' g[data-element=n] path';
+        assert.equal(await page.$eval(arc,e=>getComputedStyle(e).animationName),'none');
+        await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
+        assert.notEqual(await page.$eval(arc,e=>getComputedStyle(e).animationName),'none');
+        await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+        await screenshot('bac-nutrition-'+width);
+      }
+      await touch(dial+' [data-nutrient-select=p]');
+      assert.match(await page.$eval(dial+' [data-root-mineral=p]',e=>e.textContent),/Absorption freinée/);
+      assert.equal((await mutations()).length,0);
+      await layout();
+      results.push({width,fourAcross:true,noLabelIcons:true,alertsOutside:true,waterShortcutChecked:width===320,waterAndAir:true,unknownMg:true,exactAlert:true,accessNotDeficiency:true,firstMineralSelected:true,motionModeChecked:width===390,readOnly:true});
+    }
   } else if (cutawayWaterOnly) {
     const dialog='dialog[data-warehouse-unified-zone][open]';
     const ecosystem=dialog+' dialog[data-bed-ecosystem][open]';
@@ -955,7 +1106,10 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
         .find(node=>node.textContent.trim()===label&&node.getClientRects().length),{},label,scope);
       return handle.asElement();
     };
-    for(const [width,variant] of [[320,'needed'],[390,'needed'],[667,'excess'],[844,'needed'],[844,'excess'],[390,'rest'],[1280,'needed']]){
+    const scenarios = cutawayRestOnly ? [[390,'rest']] :
+      process.env.KQ_QUICK_CUTAWAY_SOINS==='1' ? [[320,'needed'],[390,'needed'],[844,'excess']] :
+      [[320,'needed'],[390,'needed'],[667,'excess'],[844,'needed'],[844,'excess'],[390,'rest'],[1280,'needed']];
+    for(const [width,variant] of scenarios){
       console.log('Cutaway watering:',width,variant);
       await load('resume-care-water-'+variant,width,'view=workshop');
       const press=async target=>{
@@ -969,7 +1123,15 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       assert(bed&&other);
       await press('[data-plan-access-list] > summary');
       await press('[data-plan-access-list] [data-grow-pick="'+bed.id+'"]');
-      await press(dialog+' [data-zone-section=soil]');
+      if(variant!=='rest'){
+        assert.equal(await page.$(dialog+' [data-zone-section=care]'),null);
+        assert.equal(await page.$(dialog+' [data-zone-open-cutaway]'),null);
+        await press(dialog+' [data-zone-section=soil]');
+        await press(dialog+' [data-bed-ecosystem-open]');
+        await page.waitForSelector(ecosystem,{visible:true});
+        await press(ecosystem+' button[class*="exit"]');
+        await page.waitForSelector(ecosystem,{hidden:true});
+      }else await press(dialog+' [data-zone-section=soil]');
       const nutrition=dialog+' [data-bed-panel=reserve]', life=dialog+' [data-bed-panel=life]';
       await page.waitForSelector(nutrition,{visible:true});
       assert.equal(await page.$eval(dialog,el=>{
@@ -978,29 +1140,46 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       }),true,'The single cutaway comes before management controls');
       assert.match(await page.$eval(nutrition,el=>el.textContent),/Nutrition.*2\/4/);
       assert.match(await page.$eval(life,el=>el.textContent),/Habitants/);
-      await press(dialog+' [data-bed-ecosystem-open]');
-      await label('Agir',ecosystem);
-      if(width===320){
-        await label('Nutrition',ecosystem);
-        await page.waitForSelector(ecosystem,{hidden:true});
-        assert.equal(await page.$eval(nutrition,el=>el.getAttribute('aria-expanded')),'true');
+      if(width===320&&variant!=='rest'){
+        assert.equal(await page.$eval(nutrition,el=>el.getAttribute('aria-haspopup')),'dialog');
+        await press(nutrition);
+        await page.waitForSelector(ecosystem+' [data-bed-nutrition-ledger]',{visible:true});
+        await press(ecosystem+' [aria-label="Retour au menu Agir"]');
+      }else{
         await press(dialog+' [data-bed-ecosystem-open]');
+        await label('Agir',ecosystem);
+      }
+      if(width===390&&variant==='needed'){
+        await label('Examiner la plante',ecosystem);
+        await page.waitForSelector(dialog+' [data-zone-care-panel] [data-plan-return-from-health]',{visible:true});
+        assert.match(await page.$eval(dialog+' [data-zone-care-panel] [data-plan-return-from-health]',el=>el.textContent),/Retour à la coupe/);
+        await press(dialog+' [data-zone-care-panel] [data-plan-return-from-health]');
+        await page.waitForSelector(ecosystem,{visible:true});
+        await label('Agir',ecosystem);
+        await label('Apports et prévention',ecosystem);
+        await page.waitForSelector(dialog+' [data-zone-care-panel] [data-workspace-back-zone]',{visible:true});
+        await press(dialog+' [data-zone-care-panel] [data-workspace-back-zone]');
+        await page.waitForSelector(ecosystem,{visible:true});
         await label('Agir',ecosystem);
       }
       if(variant==='rest'){
         assert.equal(await page.$$eval(ecosystem+' button',els=>els.some(el=>el.textContent.trim()==='Arroser')),false);
-        await press(ecosystem+' button[class*="exit"]');
-        await page.waitForSelector(ecosystem,{hidden:true});
-        await press(dialog+' button[aria-controls$="-life"]');
-        await press(dialog+' [data-bed-water-rest]');
-        const confirm=dialog+' [aria-label="Confirmation du bac"]';
+        await label('Arrosage au repos',ecosystem);
+        await press(ecosystem+' [data-bed-water-rest]');
+        const confirm=ecosystem+' [aria-label="Confirmation du bac"]';
         assert.match(await page.$eval(confirm,el=>el.textContent),/bac au repos.*30 min de travail, 0 €/s);
         assert.equal((await mutations()).length,0);
         await press(confirm+' button[data-primary]');
         await page.waitForFunction(()=>document.body.textContent.includes('Bac arrosé. Les galeries restent en place.'));
         const writes=await mutations();
         assert.equal(writes.length,1);assert.equal(writes[0].body.action,'bed-water-rest');assert.equal(writes[0].body.zoneId,bed.id);
-        results.push({width,variant,localAction:true,oneExplicitCommand:true});continue;
+        await page.waitForSelector(ecosystem,{visible:true});
+        await press(ecosystem+' button[class*="exit"]');
+        await page.waitForSelector(ecosystem,{hidden:true});
+        await press(dialog+' button[aria-controls$="-life"]');
+        await page.waitForSelector(dialog+' [data-bed-water-rest]',{visible:true});
+        assert.equal((await mutations()).length,1,'Returning to the legacy panel does not water again');
+        results.push({width,variant,wateredFromCutaway:true,oneExplicitCommand:true,legacyPanelStillAvailable:true});continue;
       }
 
       if(width===667){
@@ -1057,11 +1236,23 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
         await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
         if(touch)await el.tap();else await keyClick(selector);
       };
-      for(const variant of ['pending','first','result','next']){
+      for(const variant of ['pending','first','result','next',...(farmObservationOnly&&width===390?['legacy']:[])]){
         if(variant==='pending') {
           await load('resume-care-dice', width, 'view=game&zone=culture-1&run='+runId+'&diceCase=pending');
           await page.goto(url(variant),{waitUntil:'domcontentloaded'});
         } else await page.goto(url(variant),{waitUntil:'domcontentloaded'});
+        if(farmObservationOnly){
+          const alert=zone+' [data-simulation-alerts]';
+          await page.waitForSelector(alert,{visible:true});
+          assert.match(await page.$eval(alert,n=>n.textContent),/Signes à surveiller/);
+          assert.equal(await page.$(zone+' [data-culture-situation] img'),null,'Aucune carte de scénario dans le suivi');
+          assert.doesNotMatch(await page.$eval(zone,n=>n.innerText),/Contrôle DDTM|Réussites requises/);
+        }
+        if(variant==='legacy'){
+          await page.waitForSelector(zone+' [data-culture-compatibility]',{visible:true});
+          assert.equal(await page.$(zone+' [data-culture-primary-action],'+zone+' [data-culture-hand]'),null);
+          assert.equal((await mutations()).length,0);
+        }
         if(variant==='pending'){
           await page.waitForSelector(scene+'[data-phase=rolled]',{visible:true});
           assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Enregistrer le bilan');
@@ -1079,6 +1270,10 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
           await page.waitForSelector(scene+'[data-phase=prepare]',{visible:true});
           assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Vérifier l’étape');
           assert.equal(await page.$(scene+' [aria-label="Légende des faces de dés"],'+zone+' [data-culture-hand]'),null);
+          if(farmObservationOnly){
+            await page.waitForSelector(zone+' [data-simulation-stage]',{visible:true});
+            assert.equal(await page.$(zone+' [data-culture-situation] img'),null);
+          }
           assert.equal((await mutations()).length,0);
         }
         if(variant==='result'){
@@ -1108,7 +1303,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
           if(process.env.KQ_SKIP_JOURNEY_CAPTURES!=='1')await page.screenshot({path:resolve(output,`lancer-replie-${width}.png`)});
         }
       }
-      results.push({width,touch,firstRequiresOpening:true,unvalidatedStillVisible:true,unreadSurvivesReload:true,closedStaysClosed:true,nextTurnAvailable:true,mutations:0});
+      results.push({width,touch,firstRequiresOpening:true,unvalidatedStillVisible:true,unreadSurvivesReload:true,closedStaysClosed:true,nextTurnAvailable:true,simulationAlertsPreserved:farmObservationOnly||undefined,legacyScenariosHidden:farmObservationOnly||undefined,mutations:0});
     }
   } else if (zoneHealthOnly) {
     const runId='61000000-0000-4000-8000-000000000001';

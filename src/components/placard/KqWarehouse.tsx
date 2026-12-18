@@ -49,7 +49,7 @@ import { KqWarehouseEntry } from "./KqWarehouseEntry";
 import type { KqGrowRoomWarehouseEditor } from "./KqGrowRoom";
 import { KqWarehouseCultureRoom } from "./KqWarehouseCultureRoom";
 import { KqWarehouseCareOrders, type WarehouseCareTarget } from "./KqWarehouseCareOrders";
-import { getKqSowingSoilStatus } from "@/lib/kq-medium-recipes";
+import { getKqSowingSoilStatus, KQ_MEDIUM_ROUTE, type KqMediumSnapshot } from "@/lib/kq-medium-recipes";
 import { WAREHOUSE_FIRST_STEPS, type WarehouseFirstStep } from "@/lib/kq-warehouse-first-step";
 import { getKqWarehouseBedDestination } from "@/lib/kq-warehouse-bed-destination";
 import { useWarehouseCareOrders } from "./useWarehouseCareOrders";
@@ -387,6 +387,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const [potTarget, setPotTarget] = useState<{ id: string; name: string } | null>(null);
   const [bedWaterReturnRevision, setBedWaterReturnRevision] = useState(0);
   const [resumeCutawayId, setResumeCutawayId] = useState<string | null>(null);
+  const [bedCareSupport, setBedCareSupport] = useState<{key:string;installed:boolean}|null>(null);
   const [bedTarget, setBedTarget] = useState<{ id: string; name: string } | null>(null);
   const [shopVisit, setShopVisit] = useState<{ id: number; department: KqWarehouseDepartment; equipmentCode?: string | null; zone?: KqWarehouseShopZone }>({ id: 0, department: initialShopDepartment ?? getKqWarehouseDepartment(room), equipmentCode: initialShopOpen ? initialEquipmentCode : undefined });
   const [workshopEquipmentCode, setWorkshopEquipmentCode] = useState<string | undefined>(initialWorkshopCode);
@@ -616,6 +617,27 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const menuBedUpgrade = directPreparation && !!menuZone && hasOldBedSupport(menuZone) && !lockedZoneIds.includes(menuZone.id);
   const separateZoneSettings = unifiedZone && !api.isTutorial && !!menuZone && !("kind" in menuZone);
   const ZoneMenuTools = menuBedUpgrade ? "details" : "div";
+  const supportZoneId = zoneMenuId ?? initialZoneId ?? (initialCultureRunId ? growingRuns.find(run=>run.runId===initialCultureRunId)?.zoneId : undefined) ?? selectedId;
+  const supportRun = !api.isTutorial && unifiedZone && !postHarvestView && snapshot?.state.zones.some(
+    zone => zone.id === supportZoneId && zone.optionCodes?.includes("SIM-SUBSTRATE-01"),
+  ) ? growingRuns.find(run => run.zoneId === supportZoneId && run.stageIndex < 5 && !run.campaignId) : undefined;
+  const supportKey = supportRun && supportZoneId ? `${owner ?? ""}/${supportZoneId}/${supportRun.runId}/${snapshot?.revision}` : undefined;
+  const bedCareResolved = !!supportKey && bedCareSupport?.key === supportKey;
+  const careInsideCutaway = bedCareResolved && bedCareSupport?.installed === true;
+  useEffect(() => {
+    if (!supportKey || !supportZoneId) return;
+    const controller = new AbortController();
+    const update = (installed:boolean) => {
+      if (!controller.signal.aborted) setBedCareSupport({key:supportKey,installed});
+    };
+    void api.request(KQ_MEDIUM_ROUTE,{cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(6000)])})
+      .then(async response => {
+        if (!response.ok) return update(false);
+        const medium = await response.json() as KqMediumSnapshot;
+        update(!!medium.livingSoil?.beds[supportZoneId] && medium.zones?.some(zone => zone.id === supportZoneId && zone.running));
+      }).catch(() => update(false));
+    return () => controller.abort();
+  },[api,supportKey,supportZoneId]);
   const selectedRun = growingRuns.find(run => run.zoneId === selectedId);
   const busyLocked = pending || removalBusy || loading || workshopBusy || storageBusy || securityBusy || !!preparations.irrigationPreparing || (!zoneCultures && !!snapshot?.activeRun) || !!snapshot?.legacyActiveRun;
   const saveLocked = busyLocked || !!removalAttempt.current || saveOutcome === "conflict";
@@ -1555,6 +1577,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   useEffect(() => {
     if (!spacesOn || (!initialCultureOpen && (editing || initialCare || initialShopOpen || locked || workInProgress))
       || !directBedZone || !directBedDestination || focusedInitialZone.current) return;
+    if (initialCultureCare && supportKey && !bedCareResolved) return;
     const frame = requestAnimationFrame(() => {
       focusedInitialZone.current = true;
       setSelectedId(directBedZone.id);
@@ -1562,6 +1585,10 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
         setUnscopedCulture(false);
         setZoneMenuId(directBedZone.id);
         if (initialCultureCare && !locked && !editing && growingRuns.some(run => run.zoneId === directBedZone.id && run.stageIndex < 5 && !run.campaignId)) {
+          if (careInsideCutaway && supportZoneId === directBedZone.id) {
+            setZoneMenuPage("soil"); setResumeCutawayId(directBedZone.id);
+            return;
+          }
           zoneCareReturn.current = "culture";
           setCareTarget({ key: 0, zoneId: directBedZone.id, section: "object", kind: "water" });
           setZoneHealth(true);
@@ -1580,7 +1607,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [spacesOn, editing, initialCare, initialShopOpen, locked, workInProgress, directBedZone, directBedDestination, initialCultureOpen, initialCultureCare, unifiedZone, growingRuns]);
+  }, [spacesOn, editing, initialCare, initialShopOpen, locked, workInProgress, directBedZone, directBedDestination, initialCultureOpen, initialCultureCare, unifiedZone, growingRuns, supportKey, supportZoneId, bedCareResolved, careInsideCutaway]);
   const guidePlanReady = !api.isTutorial && !!snapshot && !loading && !error && saveOutcome === "idle";
   const refreshDice = useCallback(() => load(undefined, true), [load]);
   const guideCleanPlan = guidePlanReady && !dirty;
@@ -1693,6 +1720,8 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           const status = getKqSowingSoilStatus(data?.livingSoil, bed.id);
           setFirstBed({ id: bed.id, step: status === "ready" ? "ready" : status === "unfilled" ? "fill" : "check" });
         } : undefined}
+        pbiRunId={!api.isTutorial&&run?.stageIndex!==undefined&&run.stageIndex<5&&!run.campaignId?run.runId:undefined}
+        careInsideCutaway={insideZone && careInsideCutaway && supportZoneId===bed.id}
         cultureStage={run ? warehouseCultureStage(run) : undefined}
         cultureCycle={run?.cultureCycle} cultureServerNow={serverTime} refreshRevision={bedWaterReturnRevision}
         onResumeCutaway={resumeCutawayId === bed.id ? () => setResumeCutawayId(null) : undefined}
@@ -1704,9 +1733,10 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           }
           openZoneCare(zoneId, "water", origin === "cutaway");
         } : undefined}
+        onOpenNutrition={insideZone && careInsideCutaway && supportZoneId===bed.id && !editing ? (productCode) => openZoneCare(bed.id,"nutrition",true,productCode) : undefined}
         onOpenHealth={spacesOn && !editing && activeRuns.some(run => run.zoneId === bed.id && run.stageIndex < 5) ? () => {
           const zoneId = bed.id;
-          if (insideZone) { openCare({zoneId}); setZoneHealth(true); }
+          if (insideZone) { openCare({zoneId,fromCutaway:careInsideCutaway}); setZoneHealth(true); }
           else navigateAfterOverlays(() => { setBedTarget(null); openCare({zoneId}); setZoneHealth(true); });
         } : undefined}
         onFollow={insideZone ? undefined : () => {
@@ -1759,12 +1789,13 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             {inlineHealth && zoneHealth ? null : zoneHealth && careTarget?.zoneId && (renderZoneHealth || careHealthRun) ? <>
               <button type="button" className={board.control} data-plan-return-from-health
                 onClick={() => {
+                  if(careTarget.fromCutaway && careReturnsToBed){closePlanCare();return;}
                   const zoneId = careTarget.zoneId;
                   setZoneHealth(false);
                   requestAnimationFrame(() => Array.from(page.current?.querySelectorAll<HTMLButtonElement>("[data-plan-inspect-crop]") ?? [])
                     .find(control => control.dataset.planInspectCrop === zoneId && !control.disabled)?.focus({ preventScroll: true }));
                 }}>
-                <ArrowLeft size={17} aria-hidden="true" /> Retour aux soins du bac
+                <ArrowLeft size={17} aria-hidden="true" /> {careTarget?.fromCutaway && careReturnsToBed?"Retour à la coupe":"Retour aux soins du bac"}
               </button>
               {renderZoneHealth ? renderZoneHealth(careTarget.zoneId, () => { void load(undefined, true); }) : careHealthRun && <KqZoneIncidentCare
                 key={careHealthRun.runId} runId={careHealthRun.runId} zoneId={careTarget.zoneId} label={careZone ?? "Bac"}
@@ -1795,6 +1826,11 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               onMove={stationId => navigateAfterOverlays(() => { if (inspectingFromEffects) setZoneMenuId(null); setCareTarget(null); placeCentral(stationId); })}
               onInspect={stationId => leaveEffectsForDeviceAction(() => { closePlanCare(); setCoverageSelection({ kind: "station", id: stationId }); showDrawingPlan(); })} />}
     </>;
+  }
+  function openZoneCutaway(zoneId:string) {
+    if(zoneMenuId!==zoneId){rememberZoneFocus(zoneId);setSelectedId(zoneId);setZoneMenuId(zoneId);}
+    showZoneSheetPage("soil");
+    setResumeCutawayId(zoneId);
   }
   function showZoneSheetPage(next: "actions" | "culture" | "soil" | "effects", focusHealth = false, focusVariety = false) {
     setFocusCropHealth(focusHealth); setFocusCropVariety(focusVariety);
@@ -2040,8 +2076,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     openModule("irrigation"); setCareTarget({ ...target, key: Date.now(), section: target.section ?? "manual" });
     if (!dirty) focusCare(zoneFirst);
   }
-  function openZoneCare(zoneId: string, action: "water" | "nutrition" | "details", fromCutaway = false) {
-    openCare({ zoneId, section: action === "water" ? "manual" : action === "nutrition" ? "products" : "object", kind: "water", fromCutaway }, true);
+  function openZoneCare(zoneId: string, action: "water" | "nutrition" | "details", fromCutaway = false, productCode?: string) {
+    if(!fromCutaway && careInsideCutaway && supportZoneId===zoneId){openZoneCutaway(zoneId);return;}
+    openCare({ zoneId, section: action === "water" ? "manual" : action === "nutrition" ? "products" : "object", kind: "water", fromCutaway, productCode }, true);
   }
   function editPlanWorkspace() {
     if (workInProgress || pending || locked) return;
@@ -2992,7 +3029,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           disabled={zoneActionBusy} onClick={() => showZoneSheetPage("actions")}><Settings2 size={16} aria-hidden="true" />Réglages</button>}
         navigation={snapshot && menuZone && unifiedZone && !("kind" in menuZone) && ["actions", "culture", "soil", "care", "effects"].includes(zoneMenuPage) && <div className={styles.zoneSections} role="group" aria-label="Gérer cette zone">
             {(!selectedProduction && (selectedRun || zonePreparationHref || initialCultureOpen)) && <button type="button" aria-pressed={zoneMenuPage === "culture"} data-zone-section="culture" data-sylvain-target={zoneMenuPage === "culture" ? undefined : selectedRun || initialCultureRunId ? "next-open" : "prepare-semis"} disabled={zoneActionBusy} onClick={() => showZoneSheetPage("culture")}>{selectedRun || initialCultureRunId ? "Culture" : "Semis"}</button>}
-            {selectedRun && selectedRun.stageIndex < 5 && !editing && <button type="button" data-zone-section="care" aria-pressed={zoneMenuPage === "care"} disabled={locked || dirty || workInProgress || zoneActionBusy} onClick={() => openZoneCare(menuZone.id, "details")}>Soins</button>}
+            {!careInsideCutaway && selectedRun && selectedRun.stageIndex < 5 && !editing && <button type="button" data-zone-section="care" aria-pressed={zoneMenuPage === "care"} disabled={locked || dirty || workInProgress || zoneActionBusy} onClick={() => openZoneCare(menuZone.id, "details")}>Soins</button>}
             {menuSaved && menuZone.optionCodes?.includes("SIM-SUBSTRATE-01") && <button type="button" aria-pressed={zoneMenuPage === "soil"} data-zone-section="soil" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("soil")}>Sol vivant</button>}
             {menuSaved && <button type="button" aria-label="Effets du matériel" aria-pressed={zoneMenuPage === "effects"} data-zone-section="effects" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("effects")}>Effets</button>}
             {!separateZoneSettings && <button type="button" aria-pressed={zoneMenuPage === "actions"} data-zone-section="equipment" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("actions")}>Matériel</button>}
@@ -3006,8 +3043,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                 zoneId: menuZone.id, runId: initialCultureRunId ?? selectedRun?.leaderRunId ?? selectedRun?.runId, focusCare: focusCropHealth, focusVariety: focusCropVariety,
               }, {
                 close: closeZoneMenu,
-                openCare: selectedRun && selectedRun.stageIndex < 5 ? () => openZoneCare(menuZone.id, "details") : undefined,
+                openCare: selectedRun && selectedRun.stageIndex < 5 ? () => careInsideCutaway?openZoneCutaway(menuZone.id):openZoneCare(menuZone.id, "details") : undefined,
                 openHealth: selectedRun && selectedRun.stageIndex < 5 && !selectedRun.campaignId && !focusCropHealth ? () => {
+                  if(careInsideCutaway){openZoneCutaway(menuZone.id);return;}
                   openZoneCare(menuZone.id, "details");
                   setZoneHealth(true);
                   requestAnimationFrame(() => page.current?.querySelector<HTMLElement>('[data-zone-section="care"]')?.focus({ preventScroll: true }));

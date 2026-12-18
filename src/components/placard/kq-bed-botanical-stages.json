@@ -1,0 +1,22 @@
+{
+  "plantule": {
+    "width": 233,
+    "height": 241,
+    "stemX": 0.516389
+  },
+  "vegetation": {
+    "width": 508,
+    "height": 533,
+    "stemX": 0.535418
+  },
+  "premieres-fleurs": {
+    "width": 561,
+    "height": 654,
+    "stemX": 0.527029
+  },
+  "floraison": {
+    "width": 605,
+    "height": 690,
+    "stemX": 0.507587
+  }
+}

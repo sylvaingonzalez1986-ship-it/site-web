@@ -6,10 +6,11 @@ import { startKqGame, type KqGameState } from "../kanab-quest-game";
 import { applyKqCareProduct, KQ_CARE_PRODUCTS } from "../kanab-quest-care";
 import { hasKqCareDelivery } from "../kq-care-delivery";
 import { kqQueueRunCare } from "../kanab-quest-incident-treatment";
-import { advanceKqIncidents, createKqIncidentState, seedKqIncident } from "../kanab-quest-incidents";
+import { advanceKqIncidents, createKqIncidentState, isKqIncidentState, seedKqIncident } from "../kanab-quest-incidents";
 import { kqSettledIncidentRuns } from "../kanab-quest-incident-schedule";
 import { kqIncidentSector, publicKqIncidentRun } from "../kanab-quest-incident-run";
 import { installWarehouseCareFixture } from "../../../scripts/lib/warehouse-care-fixture.mjs";
+import { projectKqBedPbi } from "../kq-bed-pbi-reading";
 import { encodeKqSave, parseKqGameSave } from "../kanab-quest-persistence";
 import { createKqWarehouseStarter, getKqWarehouseRunSnapshot, getKqWarehouseQuote } from "../kanab-quest-warehouse";
 
@@ -127,7 +128,12 @@ describe("bilan persistant du soin après une absence", () => {
       const plan = getKqWarehouseQuote({...base,zones}).nextState;
       const runs = zones.map(({id}) => {
         const initial = createKqIncidentState(9);
-        const sim = id === "A" ? seedKqIncident(initial,{id:"problem-a",zoneId:id,cause,day:9}) : initial;
+        let sim = id === "A" ? seedKqIncident(initial,{id:"problem-a",zoneId:id,cause,day:9}) : initial;
+        // A persistent compatible focus permits witnessing a full cycle in the
+        // paid Stratiolaelaps scenario; never overwrite pressure afterward.
+        if (id==="A"&&code==="CARE-STRATIOLAELAPS") {
+          sim = {...sim,incidents:sim.incidents.map(focus=>({...focus,pressure:97}))};
+        }
         return {...startKqGame(442,{warehouse:getKqWarehouseRunSnapshot(plan,0,id,2,2,2,undefined,2),careInvestigations:true,varietyCode:"HH2026-002"}),
           incidentVersion:1 as const,incidentSimulation:sim,
           warehousePreparations:{[id]:{used:{},vacuum:false,mop:false,hygieneM2:0,irrigatedM2:0}}};
@@ -161,7 +167,8 @@ describe("bilan persistant du soin après une absence", () => {
       expect((await freeAt("0 ms",otherAccount)).rows[0].free).toBe(0);
       const target = kqIncidentSector(runs[0],"problem-a")!;
       const application = applyKqCareProduct(runs[0],code,target);
-      const queued = kqQueueRunCare(runs[0],code,careKey,target);
+      const origin=code==="CARE-STRATIOLAELAPS"?{medium:"soil" as const,x:740,y:186,at:"2024-01-02T12:00:00Z"}:undefined;
+      const queued = kqQueueRunCare(runs[0],code,careKey,target,undefined,origin);
       const confirm = () => db.query<{data:{replayed:boolean;chargedCents:number;state:KqGameState}}>(
         "SELECT rpc_kq_apply_incident_care($1,$2,$3,$4,$5,$6,$7) data",[owner,ids[0],code,careKey,version,application,queued]);
       await expect(confirm()).rejects.toThrow();
@@ -172,8 +179,68 @@ describe("bilan persistant du soin après une absence", () => {
       expect(first).toMatchObject({chargedCents:0,replayed:false});
       expect(first.state.incidentSimulation?.interventions[0]).toMatchObject({action:code,effect:"pending",dueDay:due});
       expect((await confirm()).rows[0].data.replayed).toBe(true);
+      const stored = await db.query<{state:KqGameState;revision:string}>(
+        "SELECT state, updated_at::text AS revision FROM kq_runs WHERE id=$1",[ids[0]]);
+      const saved = stored.rows[0];
+      const endDay=code==="CARE-STRATIOLAELAPS"?46:due;
+      if(code==="CARE-STRATIOLAELAPS"){
+        expect(saved.state.incidentSimulation?.pbiCohorts).toMatchObject([{receipt:careKey,code,version:2,energy:80,origin}]);
+        const start=saved.state.incidentSimulation!;
+        const checkpoints = [
+          {day:9,stage:"adult",visible:true,parentPresent:false},
+          {day:13,stage:"descendants",visible:true,parentPresent:true},
+          {day:22,stage:"established",visible:true,parentPresent:true},
+          {day:23,stage:"established",visible:true,parentPresent:true},
+          {day:32,stage:"established",visible:true,parentPresent:false},
+          {day:endDay,stage:"ended",visible:false,parentPresent:false},
+        ] as const;
+        const trace=[];
+        const read = async (id:string) => (await db.query<{state:KqGameState;revision:string}>(
+          "SELECT state, updated_at::text AS revision FROM kq_runs WHERE id=$1",[id])).rows[0];
+        let lastDay=9;
+        for (const {day,stage,visible,parentPresent} of checkpoints) {
+          const left=await read(ids[0]),right=await read(ids[1]);
+          const current=left.state.incidentSimulation!;
+          if (day!==lastDay) {
+            const batch=JSON.stringify([{id:ids[0],updatedAt:left.revision,simulation:advanceKqIncidents(current,day,[])},
+              {id:ids[1],updatedAt:right.revision,simulation:advanceKqIncidents(right.state.incidentSimulation!,day,[])}]);
+            const settle=()=>db.query<{ok:boolean}>("SELECT rpc_kq_settle_incidents($1,$2) ok",[owner,batch]);
+            expect((await settle()).rows[0].ok).toBe(true);
+            expect((await settle()).rows[0].ok).toBe(false); // stale retry cannot overwrite or accrue time twice
+          }
+          // Fresh database read, then the projection used by the cutaway.
+          const persisted=(await read(ids[0])).state.incidentSimulation!;
+          expect(isKqIncidentState(persisted)).toBe(true);
+          expect(persisted).toEqual(advanceKqIncidents(start,day,[]));
+          expect(persisted.pbiCohorts?.[0].origin).toEqual(origin);
+          const projection=projectKqBedPbi(ids[0],"A",persisted);
+          if(projection.status!=="current")throw new Error("Unreopenable PBI snapshot");
+          expect(projection.releases).toMatchObject([{id:`pbi:${ids[0]}:${careKey}`,visible,life:{stage,parentPresent}}]);
+          expect(projectKqBedPbi(ids[1],"B",(await read(ids[1])).state.incidentSimulation)).toEqual({status:"current",releases:[]});
+          const {life}=projection.releases[0];
+          const noRelay={...start,pbiCohorts:start.pbiCohorts?.map(({relayEnabled:_,...c})=>c)};
+          const pressure=persisted.incidents[0].pressure;
+          const controlPressure=advanceKqIncidents(noRelay,day,[]).incidents[0].pressure;
+          expect(pressure).toBe(day>=23&&day<45?controlPressure-4:controlPressure);
+          expect(life?.lastRelayDay).toBe(day<23?undefined:Math.min(day,44));
+          trace.push({pressure,controlPressure,lastRelayDay:life?.lastRelayDay,day,stage,visible,parentPresent,scale:life?.scale,vitality:life?.vitality,endedDay:life?.endedDay,endReason:life?.endReason});
+          lastDay=day;
+        }
+        expect(trace.at(-1)).toMatchObject({endedDay:45,endReason:"age"});
+        // After the brood expires, pressure can catch up but the receipt is unchanged.
+        const {pbiCohorts:_,...without}=start;
+        const persisted=(await read(ids[0])).state.incidentSimulation!;
+        const control=advanceKqIncidents(without,endDay,[]);
+        expect(persisted.incidents).toEqual(control.incidents);
+        expect(persisted.interventions).toEqual(control.interventions);
+        if(process.env.KQ_PBI_CYCLE_WITNESS)await writeFile(process.env.KQ_PBI_CYCLE_WITNESS,JSON.stringify({species:code,trace,oneOrigin:true,
+          oneDose:charges-((await db.query<{quantity:number}>("SELECT quantity FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2",[owner,code])).rows[0].quantity),
+          sameAsCatchup:true,noCohortInSecondBed:true,noAdditionalTreatment:true},null,2)+"\n");
+      }else expect(saved.state.incidentSimulation?.pbiCohorts).toBeUndefined();
+
       expect((await db.query("SELECT quantity FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2",[owner,code])).rows[0]).toEqual({quantity:charges-1});
-      expect((await db.query("SELECT state FROM kq_runs WHERE id=$1",[ids[1]])).rows[0]).toEqual({state:runs[1]});
+      const sibling=code==="CARE-STRATIOLAELAPS"?{...runs[1],incidentSimulation:advanceKqIncidents(runs[1].incidentSimulation!,endDay,[])}:runs[1];
+      expect((await db.query("SELECT state FROM kq_runs WHERE id=$1",[ids[1]])).rows[0]).toEqual({state:sibling});
       expect((await db.query("SELECT count(*)::int count FROM kq_care_interventions WHERE run_id=$1",[ids[0]])).rows[0]).toEqual({count:1});
       expect((await db.query("SELECT has_function_privilege('authenticated','public.kq_warehouse_next_live_delivery(uuid,text,timestamptz)','execute') AS helper")).rows[0]).toEqual({helper:false});
     } finally { await db.close(); }
@@ -192,7 +259,10 @@ describe("bilan persistant du soin après une absence", () => {
       const runs = zones.map(({ id }, index) => {
         const game = startKqGame(442, { warehouse: getKqWarehouseRunSnapshot(plan, 0, id, 2, 2, 2, undefined, 2), careInvestigations: true, varietyCode: "HH2026-002" });
         const empty = createKqIncidentState(9);
-        const simulation = id === "A" ? advanceKqIncidents(seedKqIncident(empty, { id: "sign-a", zoneId: "A", cause: "IRON", day: 9 }), 10, []) : createKqIncidentState(10);
+        const simulation = id === "A" ? advanceKqIncidents(seedKqIncident(empty, { id: "sign-a", zoneId: "A", cause: "IRON", day: 9 }), 10, []) : {
+          ...createKqIncidentState(10), seedKey:21, extendedSchedule:true as const, soilSchedule:true as const,
+          nutritionNeedsEvidence:true as const,
+        };
         const state: KqGameState = { ...game, incidentVersion: 1, incidentSimulation: simulation,
           warehousePreparations: { [id]: { used: {}, vacuum: false, mop: false, hygieneM2: 0, irrigatedM2: 0 } } };
         return { id: ids[index], state, updatedAt: version, simulation, plantedDay: 8 };
@@ -347,6 +417,9 @@ describe("bilan persistant du soin après une absence", () => {
       testBoundary.session.mockResolvedValue({ customerId: owner });
       expect((await order(ids[1], body)).status).toBe(409);
       expect(await charges()).toBe(2);
+      expect((await order(ids[0],{...body,placement:{medium:"soil",x:600,y:190}})).status).toBe(409);
+      expect((await order(ids[0],{...body,placement:{medium:"canopy",x:9000,y:-92}})).status).toBe(400);
+      expect(await charges()).toBe(2);
 
       const firstOrder = await order(ids[0], body);
       const appliedCare = await firstOrder.json();
@@ -415,6 +488,7 @@ describe("bilan persistant du soin après une absence", () => {
       expect(publicA.incidentView?.recent.map(item => item.status).sort()).toEqual(["contained", "effective"]);
       expect(publicKqIncidentRun(reloaded[1].state).incidentView?.recent).toEqual([]);
       expect(reloaded[1].simulation.incidents).toEqual([]);
+      expect(reloaded[1].simulation.nutritionNeedsEvidence).toBe(true);
       expect(kqSettledIncidentRuns(reloaded, 13)).toEqual([]);
       expect(await apply(reconnect)).toBe(false); // stale refresh cannot rewrite the care
       expect(await read()).toEqual(saved);

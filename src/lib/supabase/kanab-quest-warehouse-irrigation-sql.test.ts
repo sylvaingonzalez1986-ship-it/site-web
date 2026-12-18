@@ -7,6 +7,8 @@ import type { KqWarehouseCareCommand, KqWarehouseCareSnapshot } from "../kanab-q
 import { getKqIrrigationNextPasses, getKqIrrigationRinseImpact } from "../kq-irrigation-next-passes";
 
 import { kqWaterProgramBlock, lastKqWaterReceipt } from "../kq-warehouse-care-presentation";
+import {createKqCultureCycle,isKqCultureCycle,type KqCultureCycle} from "../kanab-quest-culture-cycle";
+import {getKqBuddieCultivationProfile} from "../kanab-quest-buddie-cultivation";
 
 const base = "WAREHOUSE-NUTRITION-BASE";
 const supplement = "WAREHOUSE-NUTRITION-SUPPLEMENT";
@@ -968,3 +970,94 @@ it("use la centrale seulement pendant les passages confirmés du moteur, sans co
   await settle(31);
   expect(await measure()).toEqual({litres:54,time:42,days:1});
 },30_000);
+
+it("relie les doses réellement distribuées par le moteur au bilan racinaire, sans les rejouer", async()=>{
+ // Real care-orders and cycle RPC from the migrations. Each setup is an
+ // isolated account; only the bed installation and test clock are fixture data.
+ await db.exec(`CREATE TABLE public.kq_living_beds(user_id uuid,zone_id text,active_run uuid,reserve int,mix jsonb);`);
+ const migration=(name:string)=>readFileSync(`supabase/migrations/${name}.sql`,"utf8");
+ const calendar=migration("20261205001600_kq_culture_play_windows");
+ for(const name of ["kq_culture_event_window","rpc_kq_settle_culture_cycle"]){
+  const fn=calendar.match(new RegExp("CREATE (?:OR REPLACE )?FUNCTION public\\."+name+"\\([\\s\\S]*?\\$\\$;"))?.[0];
+  if(!fn)throw Error("Missing "+name);
+  await db.exec(fn);
+ }
+ const habitat=migration("20261210231500_kq_bed_habitat_history");
+ await db.exec(habitat.match(/CREATE FUNCTION public.kq_bed_habitat_air\([\s\S]*?\$\$;/)![0]);
+ await db.exec(migration("20261216201500_kq_root_nitrogen_checkpoint"));
+ const rootPK=migration("20261216203000_kq_root_phosphore_potassium");
+ await db.exec(rootPK.match(/CREATE FUNCTION public.kq_root_pk_balance\([\s\S]*?\$\$;/)![0]);
+ await db.exec(migration("20261216205000_kq_root_magnesium_receipts"));
+ const profile=getKqBuddieCultivationProfile("HH2026-002",2);
+ const seeded=new Date(Date.now()-3_600_000).toISOString();
+ const calendarBase=createKqCultureCycle({profile,businessStartedAt:seeded,plantedAt:Date.parse(seeded)});
+ const prepareBed=async(user:string,zone:string)=>{
+  const id=await value<string>("SELECT id value FROM public.kq_runs WHERE user_id=$1 AND warehouse_zone_id=$2",[user,zone]);
+  await db.query("INSERT INTO public.kq_living_beds VALUES($1,$2,$3,1,$4)",[user,zone,id,{profile:{air:80}}]);
+  await db.query("UPDATE public.kq_runs SET state=state||$2,warehouse_water_percent=50,warehouse_water_at=$3 WHERE id=$1",[id,{cultureCycle:{...calendarBase,rootNitrogenVersion:1,rootMgVersion:1}},seeded]);
+  return id;
+ };
+ const receipt=async(id:string)=>value<number>("SELECT coalesce(sum(doses),0)::int value FROM public.kq_root_mg_deliveries WHERE run_id=$1",[id]);
+ const open=async(user:string,id:string)=>{
+  const at=new Date(Date.now()-100).toISOString();
+  const old=await value<{cultureCycle:KqCultureCycle}>("SELECT state value FROM public.kq_runs WHERE id=$1",[id]);
+  const event={...old.cultureCycle.events[0],opensAt:at,closesAt:new Date(Date.parse(at)+3_600_000).toISOString()};
+  const next={...old,cultureCycle:{...old.cultureCycle,events:[event,...old.cultureCycle.events.slice(1)]}};
+  await db.query("UPDATE public.kq_runs SET state=$2 WHERE id=$1",[id,next]);
+  const expected=await value<string>("SELECT updated_at::text value FROM public.kq_runs WHERE id=$1",[id]);
+  const proposed={...next,cultureCycle:{...next.cultureCycle,events:[{...event,status:"available",openedAt:at},...next.cultureCycle.events.slice(1)]}};
+  const run=await value<{state:{cultureCycle:KqCultureCycle}}>("SELECT rpc_kq_settle_culture_cycle($1,$2,$3,'open',0,$4,$5) value",
+   [user,id,expected,at,proposed]);
+  expect(isKqCultureCycle(run.state.cultureCycle)).toBe(true);
+  return run.state.cultureCycle.events[0];
+ };
+ const manual=await setup({withStation:false});
+ const a=await prepareBed(manual.user,"a"), b=await prepareBed(manual.user,"b"), c=await prepareBed(manual.user,"c");
+ const enqueue=async(zone:string,productCode:typeof base|typeof supplement,doses:number)=>{
+  const choice={kind:"nutrition",zoneIds:[zone],productCode,inputDoses:doses} as const;
+  const offer=(await care(manual.user,{...choice,action:"quote"})).quote!;
+  expect(offer.inputDoses).toBe(doses);
+  const c={...choice,action:"enqueue" as const,expectedQuoteKey:offer.quoteKey,requestKey:randomUUID()};
+  await care(manual.user,c);
+  return c;
+ };
+ const complement=await enqueue("a",supplement,2);
+ expect(await receipt(a)).toBe(0);
+ await finishManual(manual.user);
+ const after=await care(manual.user,complement);
+ expect(after.network.nutritionStock[supplement]).toBe(3);
+ expect(await receipt(a)).toBe(2);
+ expect(await receipt(b)).toBe(0);
+ const food=await enqueue("b",base,2);
+ await finishManual(manual.user);
+ await care(manual.user,food);
+ const cancelled=await setup({withStation:false});
+ const cancelBed=await prepareBed(cancelled.user,"b");
+ const duo={kind:"nutrition",zoneIds:["a","b"],productCode:supplement} as const;
+ const cancelOffer=(await care(cancelled.user,{...duo,action:"quote"})).quote!;
+ const cancelQueue=await care(cancelled.user,{...duo,action:"enqueue",expectedQuoteKey:cancelOffer.quoteKey,requestKey:randomUUID()});
+ const task=cancelQueue.missions.find(m=>m.zoneId==="b"&&m.kind==="nutrition")!;
+ await care(cancelled.user,{action:"cancel",missionId:task.id,requestKey:randomUUID()});
+ expect(await receipt(cancelBed)).toBe(0);
+ expect((await open(manual.user,a)).rootMg?.credited).toBe(6);
+ expect((await open(manual.user,b)).rootNitrogen?.credited).toBe(16);
+ expect((await open(manual.user,c)).rootMg?.credited).toBe(0);
+ await care(manual.user,complement);
+ expect(await receipt(a)).toBe(2);
+
+ const network=await setup();
+ const bed=await prepareBed(network.user,"a");
+ await care(network.user,{action:"buy-lines",quantity:2,expectedCents:542,expectedLineUnitsOwned:0,requestKey:randomUUID()});
+ await lay(network.user,"a");await connect(network.user,"a");
+ await care(network.user,{...stationCommand,action:"fill",kind:"nutrition",productCode:supplement,zoneIds:["a"],requestKey:randomUUID()});
+ expect(await receipt(bed)).toBe(0);
+ const go={...stationCommand,action:"cycle" as const,zoneIds:["a"],requestKey:randomUUID()};
+ await care(network.user,go);
+ expect(await receipt(bed)).toBe(0);
+ await finishNetwork(network.user,"a");
+ const result=await care(network.user,go);
+ expect(result.network.history.filter(h=>h.kind==="distributed").map(h=>h.inputDoses)).toEqual([1]);
+ expect(await receipt(bed)).toBe(1);
+ expect((await open(network.user,bed)).rootMg?.credited).toBe(3);
+ await care(network.user,go);expect(await receipt(bed)).toBe(1);
+},30000);

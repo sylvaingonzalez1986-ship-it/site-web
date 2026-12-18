@@ -1,4 +1,6 @@
 import "server-only";
+import {isKqBedPbiCode} from "@/lib/kq-pbi-cohort";
+import {isKqPbiPlacement,kqPbiMedium,kqPbiPlacementSector,type KqPbiPlacement} from "@/lib/kq-pbi-placement";
 import { publicKqIncidentRun } from "@/lib/kanab-quest-incident-run";
 import { settleKqIncidents, kqQueueRunCare } from "./kanab-quest-incidents-backend";
 import { settleKqCultureCycles } from "./kanab-quest-culture-cycle-backend";
@@ -6,7 +8,7 @@ import { getKqCareFocusSectors } from "@/lib/kanab-quest-care-reserve";
 
 import { applyKqCareProduct, canApplyKqCareProduct, canPerformKqBasicCare, getKqCarePricing, getKqCareProduct, KQ_CARE_PRODUCTS, performKqBasicCare } from "@/lib/kanab-quest-care";
 import { isKqCarePurchaseId, isKqCarePurchasesPage, type KqCarePurchasesPage } from "@/lib/kanab-quest-care-purchases";
-import { getKqCareSectors, isKqCareSector, type KqCareSector } from "@/lib/kanab-quest-care-spatial";
+import { getKqCareSectors, isKqCareSector, sameKqCareSector, type KqCareSector } from "@/lib/kanab-quest-care-spatial";
 import type { KqGameState } from "@/lib/kanab-quest-game";
 import { encodeKqSave, parseKqGameSave } from "@/lib/kanab-quest-persistence";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
@@ -69,8 +71,9 @@ export async function purchaseKqCareProduct(input: { userId: string; productCode
   return result.data as { cashCents: number; inventory: KqCareInventoryItem[]; totalPriceCents: number; replayed: boolean };
 }
 
+const targetPbi=(code:string|null,placement:KqPbiPlacement)=>!!code&&isKqBedPbiCode(code)&&kqPbiMedium(code)===placement.medium;
 export async function applyKqPlayerCare(input: {
-  confirmedFocus?: true;
+  confirmedFocus?: true; placement?:KqPbiPlacement;
   userId: string; runId: string; productCode?: string; action?: "basic"; basicPriceCents?: number; target?: KqCareSector; requestKey: string; expectedUpdatedAt?: string;
 }): Promise<KqCareInterventionResult> {
   assertId(input.userId);
@@ -81,6 +84,8 @@ export async function applyKqPlayerCare(input: {
   if (input.target !== undefined && (!isKqCareSector(input.target) || productCode === null)) {
     careError("rpc_kq_apply_care", { message: "kq_care_invalid_target" });
   }
+  if(input.placement!==undefined&&(!isKqPbiPlacement(input.placement)||!targetPbi(productCode,input.placement)||!input.target))
+    throw new Error("Choisis un point adapté à cet auxiliaire dans la coupe.");
   const target = input.target && { zoneId: input.target.zoneId, x: input.target.x, y: input.target.y };
   const supabase = createSupabaseServiceClient();
   // Replay lookup precedes state eligibility: a retry can arrive after the stage
@@ -123,6 +128,8 @@ export async function applyKqPlayerCare(input: {
   if (productCode === null && input.basicPriceCents !== getKqCarePricing(state).basicCarePriceCents) careError("rpc_kq_apply_care", { message: "kq_care_price_changed" });
   if (state.campaign && state.campaign.leaderRunId !== input.runId) throw new Error("Ouvre la campagne commune pour intervenir sur ces cultures.");
   if (state.rulesVersion !== 3) throw new Error("Cette culture conserve ses anciennes règles jusqu’à sa fin.");
+  if(input.placement&&target&&(!state.incidentSimulation||state.campaign||!sameKqCareSector(target,kqPbiPlacementSector(getKqCareSectors(state),target.zoneId,input.placement))))
+    return replayOrReject("Le secteur du lâcher n’est plus disponible. Aucune dose utilisée.");
   if (!target && productCode && getKqCareSectors(state).length) {
     careError("rpc_kq_apply_care", { message: "kq_care_invalid_target" });
   }
@@ -143,7 +150,7 @@ export async function applyKqPlayerCare(input: {
     p_request_key: input.requestKey, p_expected_updated_at: run.data.updated_at, p_next_state: nextState,
     ...(productCode === null ? { p_basic_price_cents: input.basicPriceCents } : {}),
   };
-  const simulation = kqQueueRunCare(state, productCode ?? "maintain", input.requestKey, target);
+  const simulation = kqQueueRunCare(state, productCode ?? "maintain", input.requestKey, target, undefined, input.placement?{...input.placement,at:new Date().toISOString()}:undefined);
   const result = simulation
     ? await supabase.rpc("rpc_kq_apply_incident_care", { ...args, p_simulation: simulation })
     : await supabase.rpc("rpc_kq_apply_care", args);

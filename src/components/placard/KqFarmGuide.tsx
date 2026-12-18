@@ -386,7 +386,7 @@ export function KqFarmGuide({ ownerId, initialOpen = false, destination, onNavig
       </section>}
     </div>
     {active && current && (current.kind === "initial" && current.id !== "next" ||
-      targetNode?.matches('[data-sylvain-target~="care-signs"], [data-sylvain-target~="storage-details"], [data-arena-station], [data-kq-rank-trigger]'))
+      targetNode?.matches('[data-sylvain-target~="care-signs"], [data-sylvain-target~="cutaway-examine"], [data-sylvain-target~="cutaway-care-menu"], [data-sylvain-target~="storage-details"], [data-arena-station], [data-kq-rank-trigger]'))
       && targetNode?.isConnected && !replay && !bookOpen &&
       <KqTutorialHand target={targetNode} />}
     {dialogHost?.isConnected && !bookOpen && (state.mode === "paused" || active && current) && createPortal(

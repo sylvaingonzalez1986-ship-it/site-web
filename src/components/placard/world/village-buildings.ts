@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { projectVillageSurface, villageMaterial, type VillageSurface } from "./village-surfaces";
 import { HEMP_FARM, HEMP_FARM_ID } from "./village-layout";
+import { ESTRAN } from "./estran-materials";
+import { addEstranLantern } from "./village-lantern";
 import { createLibraryBookSign } from "./library-book-sign";
 
 export type VillageBuildingKind = "warehouse" | "bank" | "office" | "market" | "shop" | "arena" | "missions" | "collection";
@@ -23,6 +25,11 @@ const familyByPaint: Partial<Record<Paint, MaterialFamily>> = {
   wood: "joinery", woodLight: "joinery", teal: "joinery", tealDark: "joinery", gold: "metal",
   window: "window", lantern: "lantern", ochreCanvas: "canvas", creamCanvas: "canvas", tealCanvas: "canvas",
 };
+const finishByFamily = {
+  masonry: ESTRAN.granite, roof: ESTRAN.slate, joinery: ESTRAN.timber,
+  metal: ESTRAN.brass, canvas: ESTRAN.canvas, solid: ESTRAN.limewash,
+  window: ESTRAN.glazing, lantern: ESTRAN.frostedGlass,
+} satisfies Record<MaterialFamily, { roughness: number; metalness: number }>;
 const surfaceByFamily: Partial<Record<MaterialFamily, VillageSurface>> = { masonry: "granite", roof: "slate", joinery: "timber" };
 
 /** Pigment is baked into the vertices, leaving one mesh per material on each animated part. */
@@ -136,7 +143,7 @@ class BuildingParts {
       const surface = surfaceByFamily[family];
       if (surface) projectVillageSurface(merged, surface);
       const material = villageMaterial({
-        vertexColors: true, roughness: 0.92, metalness: family === "metal" || family === "lantern" ? 0.2 : 0, flatShading: family !== "canvas", side: family === "canvas" ? THREE.DoubleSide : THREE.FrontSide,
+        vertexColors: true, ...finishByFamily[family], flatShading: family !== "canvas", side: family === "canvas" ? THREE.DoubleSide : THREE.FrontSide,
       }, surface);
       if (family === "lantern" || family === "window") material.name = `village-${family}`;
       const mesh = new THREE.Mesh(merged, material);
@@ -255,6 +262,17 @@ function roof(p: BuildingParts, width: number, depth: number, base: number, rise
     // Visible rafter ends and an eaves gutter return a handmade silhouette.
     for (let i = 0; i < Math.ceil(depth / 0.45); i++) p.box([0.34, 0.11, 0.105], [side * (half - 0.14), base - 0.15, -depth / 2 + 0.19 + i * 0.45], "woodLight", rotation, 0.9 + i % 3 * 0.04);
     p.cylinder(0.075, depth + 0.16, [side * (half + 0.025), base - 0.05, 0], "ink", [Math.PI / 2, 0, 0]);
+    // Repeated zinc joints and eaves clips seat the existing gutter. No extra material batch.
+    const line = side * (half + .025), gutterY = base - .05;
+    for (let k = 1; k < Math.ceil(depth / .82); k++) {
+      const along = -depth / 2 + k * depth / Math.ceil(depth / .82);
+      p.add(new THREE.CylinderGeometry(.082,.082,.041,6,1,true), "granite", [line, gutterY, along], [Math.PI/2,0,0], .52);
+      p.box([.106,.054,.032], [line - side * .065, gutterY - .037, along], "ink");
+    }
+    const outlet = depth / 2 - .24;
+    p.beam([line,gutterY,outlet], [line,gutterY-.17,outlet], .082,"ink");
+    p.beam([line,gutterY-.17,outlet], [line-side*.155,gutterY-.28,outlet], .071,"ink");
+
   }
   p.box([0.12, 0.13, depth + 0.09], [0, base + rise + 0.06, 0], "ink");
   const caps = Math.ceil(depth / 0.37), capLength = depth / caps;
@@ -416,7 +434,6 @@ function wallLantern(p: BuildingParts, x: number, y: number, z: number) {
   p.box([0.11, 0.26, 0.055], [x, y + 0.3, z], "ink");
   p.beam([x, y + 0.38, z], [x, y + 0.46, z + 0.3], 0.045, "ink");
   activityLantern(p, x, y, z + 0.3);
-  p.add(new THREE.ConeGeometry(0.25, 0.16, 4), "ink", [x, y + 0.3, z + 0.3], [0, Math.PI / 4, 0]);
 }
 
 function cottageDetails(p: BuildingParts, width: number, depth: number, height: number, rise: number) {
@@ -507,13 +524,8 @@ function activityJar(p: BuildingParts, x: number, y: number, z: number) {
 }
 
 function activityLantern(p: BuildingParts, x: number, y: number, z: number) {
-  p.beam([x, y + 0.27, z], [x, y + 0.49, z], 0.035, "ink");
-  p.torus(0.075, 0.022, [x, y + 0.3, z], "ink");
-  p.sphere(0.2, [x, y, z], "lantern", [0.8, 1.1, 0.8]);
-  for (const dy of [-0.21, 0.21]) p.cylinder(0.2, 0.07, [x, y + dy, z], "ink");
-  for (const dx of [-0.13, 0.13]) for (const dz of [-0.1, 0.1]) {
-    p.beam([x + dx, y - 0.21, z + dz], [x + dx, y + 0.21, z + dz], 0.025, "wood");
-  }
+  p.beam([x, y + 0.315, z], [x, y + 0.465, z], 0.036, "ink");
+  addEstranLantern(p, [x, y, z], { seed: Math.round(x * 13 + z * 17) });
 }
 
 /** Geometry follows the three existing activity vignettes; the caller owns visibility. */

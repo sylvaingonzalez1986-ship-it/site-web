@@ -95,6 +95,21 @@
     "unitPriceCents": 100,
     "basis": "20 charges de jeu par conditionnement. Les anciennes charges en stock gardent la même valeur d’usage."
   },
+  "CARE-TERRALBA-RI1": {
+    "name": "Endomycorhize Terralba · Rhizophagus irregularis",
+    "format": "Sachet de 1 g",
+    "chargesPerPack": 1,
+    "family": "amendment",
+    "usage": "Dans la simulation, s’applique une fois aux racines d’un Buddie en début de culture. Le réseau dépend de l’état du bac et ne crée pas de phosphore.",
+    "model": "Endomycorhizes Rhizophagus irregularis · 1 g",
+    "seller": "Terralba",
+    "url": "https://terralba.eu/shop/endomycorhizes-rhizophagus-irregularis-semis-croissance-1122",
+    "packPriceCents": 690,
+    "packQuantity": 1,
+    "packUnit": "g",
+    "unitPriceCents": 690,
+    "basis": "1 sachet = 1 dose de jeu. Prix fabricant du sachet relevé le 16 décembre 2026 ; pas de dosage agronomique transposé."
+  },
   "CARE-TERRALBA-LC1": {
     "name": "Lombricompost Terralba",
     "format": "1 kg · LC1",

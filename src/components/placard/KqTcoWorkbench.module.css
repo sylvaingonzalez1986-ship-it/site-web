@@ -39,3 +39,5 @@
 .actions { display:flex; flex-wrap:wrap; gap:.35rem; }
 .recipe label { display:grid; gap:.22rem; }
 .recipe select { min-height:44px; font-size:1rem; max-width:100%; min-width:0; }
+
+.confirm[data-bed-confirmation] { color:#19362c; }

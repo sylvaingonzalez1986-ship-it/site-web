@@ -19,7 +19,11 @@ function trestle(a: Art, x: number, z: number, width: number, depth: number, top
   for (const end of [-1, 1]) for (const side of [-1, 1]) {
     a.rod([x + end * width * .37, .03, z + side * depth * .46], [x + end * width * .37, top, z + side * depth * .23], .12, "wood");
   }
-  a.box(width * .81, .1, .12, x, top * .38, z, "wood");
+  a.box(width*.81, .1, .12, x, top*.38, z, "walnut");
+  for (const end of [-1,1]) {
+    a.box(.17,.089,depth*.76,x+end*width*.37,top*.73,z,"honey");
+    a.box(.14,.059,.074,x+end*width*.37,top*.70,z+depth*.40,"forgedIron");
+  }
   for (let i = 0; i < 4; i++) a.box(width, .105, depth / 4 - .011, x, top, z + (i - 1.5) * depth / 4, i % 2 ? "honey" : "wood");
 }
 
@@ -39,7 +43,11 @@ function fieldJar(a: Art, x: number, y: number, z: number, scale: number) {
 function lantern(a: Art, x: number, z: number, beam: number) {
   a.torus(.115, .023, x, beam - .17, z, "ink");
   a.cylinder(.23, .11, x, beam - .29, z, "ink", .1);
-  a.cylinder(.16, .35, x, beam - .505, z, "gold", .207);
+  a.cylinder(.160,.33,x,beam-.498,z,"brass",.199);
+  for (const side of [-1,1]) for (const cross of [-1,1]) {
+    const dx=side*.128,dz=cross*.128;
+    a.rod([x+dx*.84,beam-.665,z+dz*.84],[x+dx,beam-.342,z+dz],.024,"forgedIron");
+  }
   a.sphere(.11, x, beam - .49, z + .075, "paper", [.65, 1.3, .62]);
   for (const dx of [-.13, .13]) a.rod([x + dx * .8, beam - .68, z + .09], [x + dx, beam - .35, z + .115], .025, "ink");
   a.cylinder(.18, .06, x, beam - .69, z, "ink");
@@ -85,7 +93,13 @@ function juryHall(a: Art) {
     a.box(.23, 3.18, .28, x, 1.61, -4, "wood");
     for (const s of [-1, 1]) a.rod([x, 2.25, -3.95], [x + s * .6, 3, -3.95], .17, "honey");
   }
-  a.box(8.65, .21, .32, -.65, 3.14, -4, "honey");
+  a.box(8.65,.21,.32,-.65,3.14,-4,"honey");
+  a.box(8.61,.062,.047,-.65,3.116,-3.825,"walnut");
+  for(const x of [-4.45,-.65,3.15]) {
+    a.box(.29,.089,.29,x,2.944,-3.99,"walnut");
+    a.box(.08,.084,.031,x,3.124,-3.79,"brass",[0,0,Math.PI/4]);
+    a.box(.198,.42,.032,x,.559,-3.844,"walnut");
+  }
   const roof = .28;
   for (let i = 0; i < 29; i++) {
     const x = -4.9 + i * .306;
@@ -97,6 +111,8 @@ function juryHall(a: Art) {
   a.box(5.93, .17, 3.43, -.65, .094, -1.69, "wood");
   for (let i = 0; i < 13; i++) a.box(.448, .055, 3.44, -3.42 + i * .462, .193, -1.69, i % 3 ? "honey" : "wood");
   a.bevelBox(5.98, .075, .36, .021, -.65, .073, .15, "honey");
+  a.box(5.81,.038,.051,-.65,.124,.188,"walnut");
+  for (let i=0;i<7;i++) a.box(.046,.032,.018,-3.29+i*.886,.124,.214,"bronze");
   for (const x of [-2.15, .85]) stool(a, x, .52);
   // Trophy cabinet and the two seating banks frame the public aisle.
   trestle(a, 3.95, -3.45, 2.13, 1.04, .78);
@@ -167,10 +183,28 @@ function missionHouse(a: Art) {
       }
     }
   }
-  a.box(4.65, .13, .74, -2.53, 2.33, -4.01, "wood");
+  a.box(4.65,.13,.74,-2.53,2.33,-4.01,"wood");
+  a.box(4.59,.041,.087,-2.53,2.294,-3.624,"honey");
+  for (const x of [-4.793,-.265]) {
+    a.box(.093,2.13,.073,x,1.165,-3.721,"walnut");
+    a.box(.028,1.91,.039,x,1.165,-3.672,"honey");
+  }
+  for(let col=0;col<6;col++){
+    const x=-4.4+col*.75;
+    for(let row=0;row<3;row++){
+      const y=.52+row*.74;
+      a.box(.195,.058,.015,x,y-.257,-3.679,"brass");
+      a.box(.131,.029,.012,x,y-.257,-3.665,"paper");
+    }
+  }
   // Expedition map framed like the small chart pinned to the illustrated kiosk.
   a.box(3.8, 1.58, .09, 2.36, 1.85, -4.31, "honey");
-  a.box(3.57, 1.36, .055, 2.36, 1.85, -4.24, "paper");
+  a.box(3.57,1.36,.055,2.36,1.85,-4.24,"paper");
+  for(const side of [-1,1]) {
+    a.box(3.67,.032,.017,2.36,1.85+side*.69,-4.195,"walnut");
+    a.box(.037,1.35,.017,2.36+side*1.817,1.85,-4.195,"walnut");
+    for(const sy of [-1,1]) a.box(.09,.08,.019,2.36+side*1.72,1.85+sy*.62,-4.196,"bronze");
+  }
   const trail = [[.86, 1.49], [1.38, 1.97], [1.92, 1.79], [2.31, 2.14], [2.98, 1.91], [3.66, 2.25]];
   for (let i = 1; i < trail.length; i++) {
     const [x, y] = trail[i], [px, py] = trail[i - 1];
@@ -187,7 +221,12 @@ function missionHouse(a: Art) {
   // Open chest from the reward sheet: curved lid, brass clasps and teal-capped packs.
   const x = 2.96, z = 2.09;
   trestle(a, x, z, 2.5, 1.31, .61);
-  a.bevelBox(1.65, .52, .82, .045, x, .94, z, "honey");
+  a.bevelBox(1.65,.52,.82,.045,x,.94,z,"honey");
+  for(let row=0;row<3;row++){
+    a.box(1.54,.014,.026,x,.74+row*.152,z+.411,"walnut");
+    a.box(1.54,.009,.023,x,.755+row*.152,z+.412,"honey");
+  }
+  a.box(1.49,.065,.028,x,.713,z+.417,"bronze");
   a.box(1.48, .055, .68, x, 1.218, z, "earth");
   a.box(1.64, .75, .13, x, 1.51, z - .48, "wood", [-.26, 0, 0]);
   a.box(1.44, .55, .12, x, 1.5, z - .39, "teal", [-.26, 0, 0]);
@@ -254,7 +293,13 @@ export function furnishCivicStation(a: Art, id: string, w: number, d: number) {
         a.box(w * .125, .075, d * 1.02, side * w * t, 2.87 - t * w * .28, 0, i % 2 ? trim : "darkTeal", [0, 0, -side * .27]);
       }
     }
-    a.box(w * .9, .1, .22, 0, .81, 0, "honey");
+    a.box(w*.9,.1,.22,0,.81,0,"honey");
+    for(const side of [-1,1]){
+      const x=side*w*.427;
+      a.rod([x,.88,-.073],[x,1.13,.095],.054,"walnut");
+      a.box(.077,.071,.016,x,.981,.157,"brass",[0,0,Math.PI/4]);
+    }
+    a.box(w*.82,.023,.025,0,.803,.117,"walnut");
     if (id === "missions") {
       // Oversized tacked checklist and curling map, as on the navigation illustration.
       a.box(w * .49, 1.32, .045, -w * .11, 1.61, .112, "cream", [0, 0, -.045]);

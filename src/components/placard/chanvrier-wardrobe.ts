@@ -184,7 +184,15 @@ function mariniereArt(art: Assembly) {
   const color = new THREE.Color(), stitches = cut.map(([, y]) => knitBands.some(low => y >= low && y <= low + width));
   for (const [row, [, y]] of cut.entries()) {
     color.set(knitPalette[stitches[row] ? 1 : y < -.091 ? 2 : 0]);
-    for (let i = 0; i < 25; i++) color.toArray(pigments, (row * 25 + i) * 3);
+    for (let i = 0; i < 25; i++) {
+      // Circularly continuous thread shading across the closed seam, at the same vertices.
+      const angle = i * Math.PI / 12;
+      const thread = 1 - .036 * (.5 + .5 * Math.cos(angle * 12)) - .014 * Math.sin(angle * 7 + row * .7);
+      const offset = (row * 25 + i) * 3;
+      pigments[offset] = color.r * thread;
+      pigments[offset + 1] = color.g * thread;
+      pigments[offset + 2] = color.b * thread;
+    }
   }
   body.setAttribute("color", new THREE.BufferAttribute(pigments, 3));
   art.add(body, null);

@@ -98,11 +98,16 @@ function card(a: Art, x: number, y: number, z: number, paint: Pigment, mark: "st
 }
 
 function crate(a: Art, x: number, y: number, z: number, w: number, d: number) {
-  a.box(w, .085, d, x, y + .043, z, "wood");
-  for (const side of [-1, 1]) {
-    a.box(w, .21, .08, x, y + .14, z + side * d / 2, "honey");
-    a.box(.08, .21, d, x + side * w / 2, y + .14, z, "wood");
-    for (const dx of [-w * .37, w * .37]) a.sphere(.025, x + dx, y + .155, z + side * (d / 2 + .045), "ink");
+  a.box(w,.085,d,x,y+.043,z,"walnut");
+  for(const side of [-1,1]){
+    for(let row=0;row<2;row++) {
+      a.box(w,.101,.066,x,y+.088+row*.108,z+side*d/2,"honey",[0,0,0],.87+row*.12);
+      a.box(.066,.101,d,x+side*w/2,y+.088+row*.108,z,"wood",[0,0,0],1-row*.09);
+    }
+    for(const dx of [-w*.40,w*.40]){
+      a.box(.057,.215,.03,x+dx,y+.143,z+side*(d/2+.033),"walnut");
+      for(const row of [-1,1]) a.box(.029,.026,.008,x+dx,y+.143+row*.06,z+side*(d/2+.05),"forgedIron",[0,0,Math.PI/4]);
+    }
   }
 }
 
@@ -170,11 +175,18 @@ function decorateShop(a: Art) {
     for (let row = 0; row < 4; row++) {
       const y = .31 + row * .67;
       a.box(2.16, .11, .51, x, y, z, "teal");
-      a.box(2.1, .065, .07, x, y + .035, z + .253, "honey");
+      a.box(2.1,.065,.07,x,y+.035,z+.253,"honey");
+      a.box(2.08,.015,.022,x,y+.029,z+.296,"walnut");
+      for(const edge of [-1,1]) a.box(.094,.034,.022,x+edge*.926,y+.036,z+.303,"brass");
       for (let col = 0; col < 5; col++) card(a, x + (col - 2) * .39, y + .26, z + .15,
         (col + row) % 3 === 0 ? "gold" : "teal", (col + row) % 3 === 0 ? "sail" : "star");
     }
-    a.box(2.36, .13, .57, x, 2.98, z, "wood");
+    a.box(2.36,.13,.57,x,2.98,z,"wood");
+    a.box(2.29,.041,.041,x,2.947,z+.293,"honey");
+    for(const dx of [-1.08,1.08]){
+      a.box(.083,.11,.050,x+dx,.18,z+.273,"forgedIron");
+      a.box(.083,.11,.050,x+dx,2.857,z+.273,"brass");
+    }
   }
   const flagZ = -4.27;
   a.rod([1.44, 2.96, flagZ], [2.58, 2.96, flagZ], .071, "wood");
@@ -259,7 +271,12 @@ function decorateMarket(a: Art) {
   a.box(3.14, 2.86, .1, shelfX, 1.52, shelfZ - .19, "darkTeal");
   for (const dx of [-1.53, 0, 1.53]) a.box(.13, 2.93, .56, shelfX + dx, 1.53, shelfZ, "teal");
   for (const y of [.23, .82, 1.41, 2, 2.59]) {
-    a.box(3.16, .11, .56, shelfX, y, shelfZ, "wood");
+    a.box(3.16,.11,.56,shelfX,y,shelfZ,"wood");
+    a.box(3.10,.038,.042,shelfX,y+.021,shelfZ+.286,"honey");
+    for(const slot of [-1.244,.086,1.311]) {
+      a.box(.209,.047,.015,shelfX+slot,y+.024,shelfZ+.316,"bronze");
+      a.box(.156,.025,.012,shelfX+slot,y+.023,shelfZ+.327,"paper");
+    }
     for (let i = 0; i < 7; i++) {
       const x = shelfX + (i - 3) * .382 + (i >= 3 ? .17 : 0);
       if (i % 3 === 2 && y < 1.5) parcel(a, x, y + .055, shelfZ, .29);
@@ -317,12 +334,16 @@ export function furnishMarket(a: Art, room: "market" | "shop") {
 
 function counter(a: Art, w: number, d: number, pigment: "darkTeal" | "teal" | "wood") {
   a.box(w * .88, .79, d * .86, 0, .49, 0, pigment);
-  a.bevelBox(w, .139, d, .04, 0, .944, 0, "honey");
+  a.bevelBox(w,.139,d,.04,0,.944,0,"honey");
+  for(let i=0;i<4;i++) a.box(w*.942,.011,d*.217,0,1.016,(i-1.5)*d*.221,"honey",[0,0,0],[.88,1,.93,.97][i]);
   a.bevelBox(w * .95, .13, d * .9, .026, 0, .083, 0, "walnut");
   for (const x of [-w * .43, 0, w * .43]) a.box(.1, .75, .07, x, .48, d * .442, "wood");
   for (const sign of [-1, 1]) {
     a.box(w * .39, .48, .035, sign * w * .225, .485, d * .443, pigment);
-    a.frame(w * .38, .48, sign * w * .225, .485, d * .465, "honey", .034);
+    a.frame(w*.38,.48,sign*w*.225,.485,d*.465,"honey",.034);
+    const x=sign*w*.225;
+    for(const f of [-1,1]) a.box(w*.315,.019,.020,x,.485+f*.189,d*.483,"walnut");
+    for(const fx of [-1,1]) a.box(.025,.369,.021,x+fx*w*.154,.485,d*.483,"walnut");
   }
 }
 
@@ -350,7 +371,9 @@ export function furnishMarketStation(a: Art, objectId: string, w: number, d: num
     a.box(w * .91, 1.61, .085, 0, .94, -d * .38, "teal");
     for (const y of [.28, .83, 1.39]) {
       a.box(w, .09, d * .91, 0, y, 0, "wood");
-      a.box(w * .95, .05, .046, 0, y + .01, d * .46, "honey");
+      a.box(w*.95,.05,.046,0,y+.01,d*.46,"honey");
+      a.box(w*.93,.017,.022,0,y-.016,d*.485,"walnut");
+      for (const x of [-w*.416,w*.416]) a.box(.062,.039,.022,x,y+.005,d*.489,"bronze");
       for (const x of [-w * .32, 0, w * .32]) parcel(a, x, y + .05, 0, y < .5 ? .45 : .32);
     }
     a.box(w, .13, d, 0, 1.81, 0, "darkTeal");

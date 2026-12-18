@@ -49,6 +49,34 @@ describe("Identités et couches de la coupe Canvas",()=>{
    renderer.dispose();
   }finally{vi.unstubAllGlobals();}
  });
+ it("dessine les nouveaux au point choisi sans déplacer les anciens ni imiter une galerie",()=>{
+  const noop=()=>{};
+  const ctx=new Proxy({}, {get:(target,key)=>Reflect.get(target,key)??(
+   key==="createImageData"?(width:number,height:number)=>({data:new Uint8ClampedArray(width*height*4)}):
+   String(key).includes("Gradient")?()=>({addColorStop:noop}):noop)}) as CanvasRenderingContext2D;
+  vi.stubGlobal("document",{createElement:()=>({getContext:()=>ctx})});
+  try{
+   const renderer=createKqEcosystemRenderer(),at=30_000_000;
+   const ids={worms:["epigeic:1"],woodlice:["woodlice:1"],springtails:["springtails:1"]};
+   const left={x:215,y:165,layer:0,seconds:at-100},right={x:815,y:275,layer:1,seconds:at};
+   const scene:KqEcosystemScene={seed:314,activity:.64,worms:1,woodlice:1,springtails:1,actorIds:ids,
+    actorOrigins:{"epigeic:1":left,"woodlice:1":left,"springtails:1":left},gallerySegments:[]};
+   const originals=renderer.draw(ctx,scene,at);
+   const expanded:KqEcosystemScene={...scene,worms:2,woodlice:2,springtails:2,
+    actorIds:{worms:[...ids.worms,"epigeic:3"],woodlice:[...ids.woodlice,"woodlice:3"],springtails:[...ids.springtails,"springtails:3"]},
+    actorOrigins:{...scene.actorOrigins,"epigeic:3":right,"woodlice:3":right,"springtails:3":right},
+    actorScale:{"epigeic:3":.37,"woodlice:3":.42,"springtails:3":.52}};
+   const after=renderer.draw(ctx,expanded,at);
+   expect(after.filter(h=>h.id.endsWith(":1"))).toEqual(originals);
+   const placed=after.filter(h=>h.id.endsWith(":3"));
+   expect(placed).toHaveLength(3);
+   for(const hit of placed)expect(hit).toMatchObject({x:815,y:275});
+   expect(after.some(h=>h.kind==="gallery")).toBe(false);
+   const later=renderer.draw(ctx,expanded,at+9);
+   expect(later.filter(h=>h.id.endsWith(":3")).every(h=>h.x!==815||h.y!==275)).toBe(true);
+   renderer.dispose();
+  }finally{vi.unstubAllGlobals();}
+ });
  it("réutilise les frontières du geste sur les trois niveaux",()=>{
   expect([124,125,256,257,388,389,519,520].map(kqBedLayerAt)).toEqual([0,0,0,1,1,2,2,2]);
  });

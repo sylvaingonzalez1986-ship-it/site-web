@@ -1131,7 +1131,8 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
     // The ordinary incident deck knows the family, not the species. Only an
     // explicitly typed scenario can supply a basil arrival; never infer one
     // from a generic APHIDS draw, indoors or outside.
-    state.incidentSimulation={...createKqIncidentState(day),seedKey,extendedSchedule:true,soilSchedule:true};
+    state.incidentSimulation={...createKqIncidentState(day),seedKey,extendedSchedule:true,soilSchedule:true,nutritionNeedsEvidence:true};
+    if(state.cultureCycle){state.cultureCycle.rootNitrogenVersion=1;state.cultureCycle.rootPKVersion=1;state.cultureCycle.rootMgVersion=1;state.cultureCycle.rootHarvestVersion=1;}
     // The scenario and the secret daily incident are independent. Do not retain
     // the first pre-opt-in observation from startKqGame.
     if (state.care) state.care = { ...state.care, problems: [], history: state.care.history.filter(e => e.kind !== "observation") };

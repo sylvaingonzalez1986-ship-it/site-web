@@ -158,7 +158,9 @@ describe("Soins, transfert et lots : garde-fous du guide", () => {
   it("n'annonce pas un soin à l'ouverture de Santé et reconnaît une lecture sans intervention", () => {
     const source = { "[data-plan-return-from-health] ~ [data-living-incidents]": {},
       "[data-incident-signs] summary[data-sylvain-target~=care-signs]": {},
-      "[data-plan-inspect-crop]:enabled[data-alert=true], [data-sylvain-run] [data-culture-care][data-critical=true], [data-sylvain-run] [data-care-alert][data-alert=true], [data-incident-signs] summary[data-sylvain-target~=care-signs], [data-incident-pending]": {} };
+      "[data-bed-incident-clue], [data-plan-inspect-crop]:enabled[data-alert=true], [data-sylvain-run] [data-culture-care][data-critical=true], [data-sylvain-run] [data-care-alert][data-alert=true], [data-incident-signs] summary[data-sylvain-target~=care-signs], [data-incident-pending]": {} };
+    const clue = "[data-bed-incident-clue], [data-plan-inspect-crop]:enabled[data-alert=true], [data-sylvain-run] [data-culture-care][data-critical=true], [data-sylvain-run] [data-care-alert][data-alert=true], [data-incident-signs] summary[data-sylvain-target~=care-signs], [data-incident-pending]";
+    expect(observedMarkup({ [clue]: {} }).achieved).not.toContain("care");
     const seen = observedMarkup(source);
     expect(seen.relevant).toContain("care");
     expect(seen.achieved).not.toContain("care");

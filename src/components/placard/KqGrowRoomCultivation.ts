@@ -98,8 +98,16 @@ function lightFixture(a: RoomBatch, y: number, code: string, powered: boolean, d
   a.rod("plastic", "#414e45", [0, y + .24, -.13], [0, y + .44, -.15], .011);
   a.rod("steel", "#688682", [-.292, .08, -.21], [-.292, y + .44, -.21], .014);
   a.rod("steel", "#688682", [-.292, y + .44, -.21], [0, y + .44, -.15], .014);
-  if (detailed) for (const x of [-.256, .256]) for (const z of [-.143, .143])
-    a.part("tube", "steel", "#dfaa48", [x, y + .046, z], [.023, .012, .023]);
+  if (detailed) {
+    for (const x of [-.256, .256]) for (const z of [-.143, .143])
+      a.part("tube", "steel", "#dfaa48", [x, y + .046, z], [.023, .012, .023]);
+    // Folded diffuser retainers and the rear cable gland follow the same housing.
+    for (const side of [-1, 1]) {
+      a.box("steel", "#79978c", .274 * side, y - .022, 0, .026, .043, .319);
+      a.box("steel", "#c39b50", .275 * side, y - .036, .107, .031, .025, .049);
+    }
+    a.box("plastic", "#294747", .113, y + .062, -.144, .12, .035, .043);
+  }
 }
 
 function extractor(a: RoomBatch, y: number, detailed: boolean, running: boolean) {

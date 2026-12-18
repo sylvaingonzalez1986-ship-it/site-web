@@ -14,6 +14,12 @@ describe("Journal du bac : faits datés et différences observées",()=>{
   expect(text).toContain("installation de pucerons");
   expect(text).not.toMatch(/pêcher|Myzus|Phorodon/i);
  });
+ it("ne confond pas déplacement individuel, décès et correction d’indice",()=>{
+  const at="2026-12-14T07:15:00Z";
+  expect(describeKqBedTimelineEvent({kind:"relocate",at,detail:"woodlice:12"})).toBe("Cloporte nº 12 déplacé hors du bac");
+  expect(describeKqBedTimelineEvent({kind:"relocate",at})).toBe("Excédent de population réduit");
+  expect(describeKqBedTimelineEvent({kind:"relocate",at,detail:"pbi"})).toBe("Lâcher PBI retiré du bac");
+ });
  it("distingue variation et disparition, sans déduire une mort ni effacer les zéros",()=>{
   const at="2026-12-14T07:15:00Z";
   expect(compareKqBedTimelineCheckpoint({at,water:66,worms:2,woodlice:0},{water:41,worms:1,woodlice:1,springtails:3}))

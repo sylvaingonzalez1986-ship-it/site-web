@@ -1,5 +1,5 @@
 export const KQ_BED_COMPANION_NAMES = {
-  basil: "Basilic", alyssum: "Alysson maritime", thyme: "Thym", marigold: "Œillet d’Inde",
+  basil: "Basilic", alyssum: "Alysson maritime", thyme: "Thym", marigold: "Œillet d’Inde", "white-clover":"Trèfle blanc",
 } as const;
 export type KqBedCompanionSpecies = keyof typeof KQ_BED_COMPANION_NAMES;
 export type KqBedCompanionContainer = "bed" | "pot";
@@ -10,15 +10,16 @@ export type KqBedPlacement={x:number;layer:0|1|2;y?:number};
 export type KqBedCompanion = {
   id:string;species:KqBedCompanionSpecies;container:KqBedCompanionContainer;position:number;
   stage:keyof typeof KQ_BED_COMPANION_STAGES;biomass:number;cover:number;roots:number;flowers:number;water:number|null;
-  plantedAt:string;rootLayer?:0|1|2;placement?:KqBedPlacement;
+  plantedAt:string;shadedByStraw?:boolean;rootLayer?:0|1|2;placement?:KqBedPlacement;
 };
-export type KqBedCompanionOptions = {potCents:number;prices:Record<KqBedCompanionSpecies,number>};
+export type KqBedCompanionOptions = {potCents:number;prices:Partial<Record<KqBedCompanionSpecies,number>>};
 export const KQ_BED_COMPANION_POSITION = ["Bord gauche","À gauche","À droite","Bord droit"] as const;
 export const KQ_BED_COMPANION_HINTS:Record<KqBedCompanionSpecies,string>={
  basil:"Couvert souple et feuillage à tailler. N’active pas de traitement contre les pucerons.",
  alyssum:"Couvre la surface en s’étalant. Les fleurs ne font pas apparaître d’auxiliaire.",
  thyme:"Petit couvert persistant. Aucun effet antipuceron activé.",
  marigold:"Couvert dressé. Pas d’effet contre un ravageur absent du jeu.",
+ "white-clover":"Couvre le sol et partage l’eau. La coupe reste sur place et rend de l’azote en se décomposant.",
 };
 export function isKqBedCompanionSpecies(value:unknown):value is KqBedCompanionSpecies {
  return typeof value==="string"&&Object.hasOwn(KQ_BED_COMPANION_NAMES,value);

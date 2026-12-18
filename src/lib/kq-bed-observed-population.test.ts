@@ -40,3 +40,10 @@ it("compte les vers suivis, pas les points, et distingue absence, attente et ext
  expect(incomplete.map(x=>x.count)).toEqual([null,null,null]);
  expect(incomplete.map(x=>x.label)).toEqual(["Aucun relevé","Relevé en attente","Absents"]);
 });
+
+it("ne transforme pas un déplacement volontaire en extinction",()=>{
+ const settled:KqBedColonies={...population,observation:{epigeic:"vacated",woodlice:"vacated"}};
+ expect(getKqBedPopulationSummary(settled,true)).toBe("Habitants déplacés");
+ expect(getKqBedWormGroupCount(settled)).toBe(0);
+ expect(getKqBedWormReadings(settled)[0]).toMatchObject({guild:"epigeic",count:0,label:"0 · Déplacés hors du bac"});
+});

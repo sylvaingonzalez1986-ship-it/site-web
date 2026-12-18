@@ -24,7 +24,7 @@ const discoveries: { id: SylvainLessonId; context: string; evidence?: string }[]
     evidence: "[data-irrigation-zone-settings][open], [data-irrigation-section=network] [data-irrigation-link-status]" },
   { id: "inputs", context: "[data-care-hub-tool=stock]:enabled, [data-zone-intrants] > summary, [data-zone-restock] > summary",
     evidence: "[data-irrigation-tools] [data-care-shelf], [data-zone-intrants][open] [data-care-zone-product], [data-zone-restock][open] [data-supply-stock]" },
-  { id: "care", context: "[data-plan-inspect-crop]:enabled[data-alert=true], [data-sylvain-run] [data-culture-care][data-critical=true], [data-sylvain-run] [data-care-alert][data-alert=true], [data-incident-signs] summary[data-sylvain-target~=care-signs], [data-incident-pending]",
+  { id: "care", context: "[data-bed-incident-clue], [data-plan-inspect-crop]:enabled[data-alert=true], [data-sylvain-run] [data-culture-care][data-critical=true], [data-sylvain-run] [data-care-alert][data-alert=true], [data-incident-signs] summary[data-sylvain-target~=care-signs], [data-incident-pending]",
     evidence: "[data-incident-signs][open] li, [data-incident-observation][data-incident-inspected=true], details[data-care-field-guide][open], [data-sylvain-run][data-sylvain-care-confirmed=true]" },
   { id: "zones", context: "[data-coverage-details=zone], [data-warehouse-zone-menu]", evidence: "[data-warehouse-zone-menu] [data-zone-section=equipment][aria-pressed=true]" },
   { id: "staff", context: "[data-staff-desk][data-guide-staff-ready=true]", evidence: "[data-sylvain-seen~=staff], [data-staff-weekly-planner]" },

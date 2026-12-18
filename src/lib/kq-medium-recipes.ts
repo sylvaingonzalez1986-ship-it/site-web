@@ -1,3 +1,5 @@
+import type {KqCultureCycle} from "./kanab-quest-culture-cycle";
+import type {KqBedIncidentNotice,KqBedPbiReading} from "./kq-bed-pbi-reading";
 import type {KqBedPlacement} from "./kq-bed-companions";
 import {isKqBedCompanionSpecies,type KqBedCompanion,type KqBedCompanionContainer,type KqBedCompanionOptions,type KqBedCompanionSpecies} from "./kq-bed-companions";
 import {KQ_MULCH_LABELS,type KqMulchCode,type KqMulchOption,type KqMulchNutrients,type KqMulchOrigin} from "./kq-bed-mulch";
@@ -53,11 +55,12 @@ export type KqBedPockets = {
  springtails:readonly [number,number,number]; woodlice:readonly [number,number,number];
  wormLayers?:Record<KqBedWormGuild,readonly [number,number,number]>;
 };
-export type KqBedWorm = {id:number;age:number;health:number;layer:0|1|2;stage:"juvenile"|"adult"};
-export type KqBedWormLife = Partial<Record<KqBedWormGuild,{animals:KqBedWorm[];births:number;deaths:number}>>;
+export type KqBedFaunaRelease = KqBedPlacement & {introducedAt:string};
+export type KqBedWorm = {id:number;age:number;health:number;layer:0|1|2;stage:"juvenile"|"adult";release?:KqBedFaunaRelease};
+export type KqBedWormLife = Partial<Record<KqBedWormGuild,{animals:KqBedWorm[];births:number;deaths:number;serial?:number}>>;
 export type KqBedArthropodKind = "springtails"|"woodlice";
 export type KqBedArthropod = KqBedWorm & {activity:"refuge"|"litter"|"fragment"};
-export type KqBedArthropodLife = Partial<Record<KqBedArthropodKind,{animals:KqBedArthropod[];births:number;deaths:number}>>;
+export type KqBedArthropodLife = Partial<Record<KqBedArthropodKind,{animals:KqBedArthropod[];births:number;deaths:number;serial?:number}>>;
 export type KqBedGallerySegment = {id:string;x1:number;y1:number;x2:number;y2:number;progress:number;open:number;guild:KqBedWormGuild;inherited:boolean;actorId?:number};
 export type KqBedHabitat = {
  active:boolean; pressure:"none"|"dry"|"air"; dry:number; air:number; balanced:number; samples:number;
@@ -72,17 +75,23 @@ export type KqBedDecomposers = {
  breakdownUntil:string|null; breakdownMode:"fungi"|"both"|null;
 };
 export type KqBedPopulationGroup = KqBedWormGuild|KqBedArthropodKind;
-export type KqBedPopulationObservation = "unknown"|"introduced"|"tracked"|"extinct"|"absent";
+export type KqBedPopulationObservation = "unknown"|"introduced"|"tracked"|"extinct"|"vacated"|"absent";
 export type KqBedColonies = {observation?:Partial<Record<KqBedPopulationGroup,KqBedPopulationObservation>>;mulchFast?:boolean;wormGuilds?:Record<KqBedWormGuild,boolean>;woodlice?:KqBedColony;decomposers?:KqBedDecomposers;worms:KqBedColony;springtails:KqBedColony;recycleSteady:boolean;fastCompost:boolean;canRelocate:boolean;habitat?:KqBedHabitat};
 export type KqBedNitrogen = {released:number;available:number;absorbed:number;threshold:number;lastSaved:boolean;tracking:boolean};
 export type KqBedTimelineEvent = {kind:"mulch"|"remove"|"water"|"sow"|"close"|"introduce"|"relocate"|"bed-companion-plant"|"bed-companion-prune"|"bed-companion-remove"|"bed-companion-water"|"basil-arrival-blocked";at:string;detail?:string;count?:number;from?:string;water?:number;waterLayers?:{before:[number,number,number];after:[number,number,number]};worms?:number;woodlice?:number;springtails?:number};
 export type KqBedTimelineCheckpoint = {at:string;water?:number;worms?:number;springtails?:number;woodlice?:number};
 export type KqBedTimeline = {events:KqBedTimelineEvent[];checkpoint?:KqBedTimelineCheckpoint};
-export type KqLivingBed = { area:number; volumeMl:number; revision:number; cycles:number; covered:boolean;
+export type KqBedMycorrhiza = {runId:string;appliedAt:string;state:"inoculated"|"establishing"|"established"|"stalled"|"ended";progress:number;mobilizedP:number};
+export type KqBedCultureObservation={runId:string;cycle:KqCultureCycle;at:string};
+const TOPDRESS_MATERIALS: ReadonlySet<string> = new Set(["kitchen-compost","garden-greens","coffee-compost",
+ "terralba-alfalfa","terralba-nettle","terralba-horsetail","terralba-comfrey"]);
+export type KqLivingBed = { pbi?:KqBedPbiReading; incidentNotices?:KqBedIncidentNotice[]; area:number; volumeMl:number; revision:number; cycles:number; covered:boolean;
+ cultureObservation?:KqBedCultureObservation;
  mulch?:{code:KqMulchCode;since:string;until:string;active:boolean}|null; mulchMatter?:number;
- timeline?:KqBedTimeline;
- faunaPlacements?:Partial<Record<KqBedWormGuild|KqBedArthropodKind,KqBedPlacement&{introducedAt:string}>>; companions?:KqBedCompanion[]; companionLitter?:{fresh:number;fragments?:number;processed:number;nitrogenCredited?:number};
+ timeline?:KqBedTimeline; mycorrhiza?:KqBedMycorrhiza; mycorrhizaCanInoculate?:boolean;
+ faunaPlacements?:Partial<Record<KqBedWormGuild|KqBedArthropodKind,KqBedFaunaRelease>>; companions?:KqBedCompanion[]; companionLitter?:{fresh:number;fragments?:number;processed:number;nitrogenCredited?:number};
  nitrogen?:KqBedNitrogen;
+ topdress?:{code:KqMulchCode;since:string;layer:{decomposedPercent:number;released:KqMulchNutrients;remaining:KqMulchNutrients}}|null;
  mulchNutrients?:{returned:KqMulchNutrients;layer:{decomposedPercent:number;reactive?:boolean;released:KqMulchNutrients;remaining:KqMulchNutrients}|null};
  springtails:boolean; worms?:boolean; colonies?:KqBedColonies; residueUnits?:number; wormHabitatReady?:boolean;
  feedSource?:"compost"|"residues"|null; feedCredit?:number|null; careDue:boolean; feedReadyAt:string|null; reserve:number; mix?:{dosage:KqBedDosage;base:number;profile:KqBedMixProfile}|null };
@@ -104,8 +113,13 @@ export type KqMediumCommand =
  | { action:"bed-mix-quote"; zoneId:string; expectedArea:number; dosage:KqBedDosage }
  | { action:"bed-mix"; zoneId:string; expectedArea:number; dosage:KqBedDosage; quoteKey:string }
  | { action:"bed-fill"; zoneId:string; expectedArea:number; expectedCents:number }
- | { action:"bed-mulch"|"bed-mulch-store"; zoneId:string; expectedRevision:number; material:KqMulchCode; origin:KqMulchOrigin; expectedCents:number; expectedMinutes:number }
+ | { action:"bed-mulch"|"bed-mulch-store"|"bed-topdress"; zoneId:string; expectedRevision:number; material:KqMulchCode; origin:KqMulchOrigin; expectedCents:number; expectedMinutes:number }
  | { action:"bed-mulch-remove"; zoneId:string; expectedRevision:number; expectedCents:0; expectedMinutes:number }
+ | { action:"bed-mycorrhiza-inoculate"; zoneId:string; expectedRevision:number }
+ | { action:"bed-fauna-reinforce"; zoneId:string; expectedRevision:number; kind:KqBedPopulationGroup; expectedCents:number; placement?:KqBedPlacement }
+ | { action:"bed-pbi-withdraw"; zoneId:string; expectedRevision:number; releaseKey:string }
+ | { action:"bed-fauna-relocate-one"; zoneId:string; expectedRevision:number; kind:KqBedPopulationGroup; individualId:number }
+ | { action:"bed-fauna-reseed"; zoneId:string; expectedRevision:number; kind:KqBedPopulationGroup; expectedCents:number; expectedMinutes:number; placement?:KqBedPlacement }
  | { action:"bed-arthropod-reseed"; zoneId:string; expectedRevision:number; kind:KqBedArthropodKind; expectedCents:number; expectedMinutes:number; placement?:KqBedPlacement }
  | { action:"bed-water-rest"; zoneId:string; expectedRevision:number; expectedMinutes:number }
  | { action:"bed-tidy"; zoneId:string; expectedRevision:number; cover:boolean }
@@ -136,7 +150,7 @@ export function formatKqMediumIngredientQuantity(count:number,ingredient?:KqMedi
 }
 export type KqMediumSnapshot = {
  cashCents:number;
- livingSoil?:{ mlPerM2:number; springtailPriceCents:number; wormPriceCents?:number; faunaPricesPerM2?:boolean; compostFree:number; companionOptions?:KqBedCompanionOptions; requiredZoneIds?:string[]; mixCapacity?:KqBedMixCapacity; mulchOptions?:Record<KqMulchCode,KqMulchOption>; mulchStock?:Partial<Record<KqMulchCode,number>>; mulchWorkMinutes?:number; mulchDuringCulture?:boolean; beds:Record<string,KqLivingBed> };
+ livingSoil?:{ mlPerM2:number; springtailPriceCents:number; wormPriceCents?:number; faunaPricesPerM2?:boolean; activeFaunaPlacement?:boolean; activeFaunaReseed?:boolean; individualFaunaRelocation?:boolean; canVacateFauna?:boolean; pbiWithdrawal?:boolean; mycorrhizaAvailable?:boolean; faunaReinforcementCentsPerM2?:Record<KqBedPopulationGroup,number>; faunaReinforcementCaps?:Record<KqBedPopulationGroup,number>; compostFree:number; companionOptions?:KqBedCompanionOptions; requiredZoneIds?:string[]; mixCapacity?:KqBedMixCapacity; mulchOptions?:Record<KqMulchCode,KqMulchOption>; mulchStock?:Partial<Record<KqMulchCode,number>>; mulchWorkMinutes?:number; mulchDuringCulture?:boolean; topdressAvailable?:boolean; beds:Record<string,KqLivingBed> };
  repot?:{zones:{id:string;name:string;sourceModel:string;quantity:number;workHours:number;seedRecipe:string;mediumRate:number}[];
    blendOptions:Record<string,{recipe:string;mediumRate:number}>;
    history:{zoneId:string;destModel:string;addedMl:number;workHours:number;at:string}[]};
@@ -166,14 +180,14 @@ const id=(v:unknown):v is string=>typeof v==="string"&&v.trim().length>0&&v.leng
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 export function parseKqMediumRequest(value:unknown):{requestKey:string; command:KqMediumCommand}|null {
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
- const {requestKey,action,code,expectedCents,recipe,batches,expectedRecipeRevision,zoneId,lotId,expectedArea,model,offer,expectedSource,expectedRevision,cover,dosage,quoteKey,expectedMinutes,material,origin,quantity,guild,kind,species,container,position,expectedPriceCents,companionId,placement:rawPlacement}=value as Record<string,unknown>;
+ const {requestKey,action,code,expectedCents,recipe,batches,expectedRecipeRevision,zoneId,lotId,expectedArea,model,offer,expectedSource,expectedRevision,cover,dosage,quoteKey,expectedMinutes,material,origin,quantity,guild,kind,species,container,position,expectedPriceCents,companionId,individualId,releaseKey,placement:rawPlacement}=value as Record<string,unknown>;
  if(!isUuid(requestKey))return null;
  let placement:KqBedPlacement|undefined;
  if(rawPlacement!==undefined){
   if(!rawPlacement||typeof rawPlacement!=="object"||Array.isArray(rawPlacement))return null;
   const {x,layer,y}=rawPlacement as Record<string,unknown>;
   if(!int(x,60,940)||(layer!==0&&layer!==1&&layer!==2))return null;
-  if(!["bed-companion-plant","bed-worms","bed-fauna","bed-woodlice","bed-arthropod-reseed"].includes(action as string)
+  if(!["bed-companion-plant","bed-worms","bed-fauna","bed-woodlice","bed-arthropod-reseed","bed-fauna-reseed","bed-fauna-reinforce"].includes(action as string)
      ||action==="bed-companion-plant"&&layer!==0)return null;
   if(y!==undefined&&(!int(y,0,999)||Math.floor(y*3/1000)!==layer))return null;
   placement={x,layer,...(y===undefined?{}:{y})};
@@ -190,16 +204,36 @@ export function parseKqMediumRequest(value:unknown):{requestKey:string; command:
 
  if(action==="bed-fill"&&id(zoneId)&&int(expectedArea,1,1000)&&int(expectedCents,0,100000000))return {requestKey,command:{action,zoneId,expectedArea,expectedCents}};
  if(id(zoneId)&&int(expectedRevision,1,2147483647)){
-  if(action==="bed-companion-plant"&&isKqBedCompanionSpecies(species)&&(container==="bed"||container==="pot")
+  if(action==="bed-companion-plant"&&isKqBedCompanionSpecies(species)&&(container==="bed"||container==="pot"&&species!=="white-clover")
    &&int(position,0,3)&&int(expectedPriceCents,0,100000000))return {requestKey,command:{action,zoneId,expectedRevision,species,container,position,expectedPriceCents,...placed}};
   if((action==="bed-companion-prune"||action==="bed-companion-remove"||action==="bed-companion-water")&&isUuid(companionId))
    return {requestKey,command:{action,zoneId,expectedRevision,companionId}};
   if(int(expectedMinutes,30,720)&&expectedMinutes%30===0&&int(expectedCents,0,100000000)){
    if(action==="bed-mulch-remove"&&expectedCents===0)return {requestKey,command:{action,zoneId,expectedRevision,expectedCents,expectedMinutes}};
+   if(action==="bed-topdress"&&typeof material==="string"&&TOPDRESS_MATERIALS.has(material)
+    &&(origin==="buy"||origin==="collect"||origin==="stock")
+    &&Object.keys(value).every(key=>["requestKey","action","zoneId","expectedRevision","material","origin","expectedCents","expectedMinutes"].includes(key)))
+    return {requestKey,command:{action,zoneId,expectedRevision,material:material as KqMulchCode,origin,expectedCents,expectedMinutes}};
    if((action==="bed-mulch"||action==="bed-mulch-store")&&typeof material==="string"&&Object.hasOwn(KQ_MULCH_LABELS,material)
     &&(origin==="buy"||origin==="collect"||(origin==="stock"&&action==="bed-mulch")))
     return {requestKey,command:{action,zoneId,expectedRevision,material:material as KqMulchCode,origin,expectedCents,expectedMinutes}};
   }
+  if(action==="bed-mycorrhiza-inoculate")return Object.keys(value).every(key=>["requestKey","action","zoneId","expectedRevision"].includes(key))
+   ?{requestKey,command:{action,zoneId,expectedRevision}}:null;
+  if(action==="bed-pbi-withdraw"&&isUuid(releaseKey)
+   &&Object.keys(value).every(key=>["requestKey","action","zoneId","expectedRevision","releaseKey"].includes(key)))
+   return {requestKey,command:{action,zoneId,expectedRevision,releaseKey:releaseKey.toLowerCase()}};
+  if(action==="bed-fauna-relocate-one"&&int(individualId,1,2147483647)
+   &&(kind==="epigeic"||kind==="endogeic"||kind==="anecic"||kind==="springtails"||kind==="woodlice")
+   &&Object.keys(value).every(key=>["requestKey","action","zoneId","expectedRevision","kind","individualId"].includes(key)))
+   return {requestKey,command:{action,zoneId,expectedRevision,kind,individualId}};
+  if(action==="bed-fauna-reinforce"&&placement&&int(expectedCents,1,10000000)
+   &&(kind==="epigeic"||kind==="endogeic"||kind==="anecic"||kind==="springtails"||kind==="woodlice"))
+   return {requestKey,command:{action,zoneId,expectedRevision,expectedCents,kind,placement}};
+  if(action==="bed-fauna-reseed"&&placement&&int(expectedCents,0,10000000)&&int(expectedMinutes,0,30)
+   &&(kind==="epigeic"||kind==="endogeic"||kind==="anecic"||kind==="springtails"||kind==="woodlice")
+   &&expectedMinutes===(kind==="woodlice"?30:0))
+   return {requestKey,command:{action,zoneId,expectedRevision,expectedCents,expectedMinutes,kind,placement}};
   if(action==="bed-arthropod-reseed"&&int(expectedCents,0,10000000)&&int(expectedMinutes,0,720)
    &&(kind==="springtails"||kind==="woodlice"))return {requestKey,command:{action,zoneId,expectedRevision,expectedCents,expectedMinutes,kind,...placed}};
   if(action==="bed-water-rest"&&int(expectedMinutes,30,720)&&expectedMinutes%30===0)return {requestKey,command:{action,zoneId,expectedRevision,expectedMinutes}};

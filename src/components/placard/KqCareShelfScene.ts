@@ -1,5 +1,7 @@
+import { ESTRAN } from "./world/estran-materials";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { KqCareShelfProduct } from "./KqCareShelf";
 
@@ -104,13 +106,25 @@ function contactShadow() {
 
 function productModel(design: Packaging) {
   const object = new THREE.Group();
-  const shell = new THREE.MeshStandardMaterial({ color: design.body, roughness: .5 });
-  const cap = new THREE.MeshStandardMaterial({ color: design.cap, roughness: .46 });
+  const shell = new THREE.MeshStandardMaterial({ color: design.body, ...ESTRAN.enamel });
+  const cap = new THREE.MeshStandardMaterial({ color: design.cap, ...ESTRAN.canvas });
   const sticker = new THREE.MeshStandardMaterial({ map: label(design), roughness: .84 });
   function part(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z = 0) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
     object.add(mesh);
+  }
+  // One merged draw for the closure grip, regardless of tooth count.
+  function grip(radius: number, x: number, y: number) {
+    const segments = 18;
+    const ribs = Array.from({ length: segments }, (_, index) => {
+      const angle = index * Math.PI * 2 / segments;
+      return new THREE.BoxGeometry(.035, .211, .022).rotateY(-angle)
+        .translate(x + Math.sin(angle) * radius, y, Math.cos(angle) * radius);
+    });
+    const combined = mergeGeometries(ribs);
+    ribs.forEach(rib => rib.dispose());
+    if (combined) part(combined, cap, 0, 0);
   }
   const { shape } = design;
   if (shape === "jug") {
@@ -119,16 +133,16 @@ function productModel(design: Packaging) {
     part(new RoundedBoxGeometry(.2, .32, .25, 2, .08), shell, .62, 1.62);
     part(new RoundedBoxGeometry(.2, .32, .25, 2, .08), shell, -.02, 1.62);
     part(new THREE.CylinderGeometry(.24, .24, .29, 20), cap, -.54, 1.56);
+    grip(.234, -.54, 1.56);
+    part(new RoundedBoxGeometry(1.45, .076, .65, 1, .025), shell, 0, .098);
     part(new THREE.PlaneGeometry(1.32, .79), sticker, 0, .67, .368);
   } else if (shape === "bottle") {
     part(new RoundedBoxGeometry(.97, 1.53, .58, 2, .13), shell, 0, .765);
     part(new THREE.CylinderGeometry(.22, .29, .22, 20), shell, 0, 1.57);
     part(new THREE.CylinderGeometry(.29, .292, .29, 24), cap, 0, 1.76);
     part(new THREE.PlaneGeometry(.78, .87), sticker, 0, .71, .293);
-    for (let notch = 0; notch < 10; notch++) {
-      const angle = notch * Math.PI / 5;
-      part(new THREE.CylinderGeometry(.015, .015, .21, 5), cap, Math.cos(angle) * .289, 1.76, Math.sin(angle) * .289);
-    }
+    grip(.285, 0, 1.76);
+    part(new RoundedBoxGeometry(.89, .085, .54, 1, .022), shell, 0, .072);
   } else {
     const width = shape === "bag" ? 1.45 : 1.17;
     const height = shape === "bag" ? 1.8 : 1.48;
@@ -137,6 +151,11 @@ function productModel(design: Packaging) {
     if (shape !== "box") {
       part(new RoundedBoxGeometry(width * .86, .115, depth * .58, 2, .025), cap, 0, height);
       part(new RoundedBoxGeometry(width * .92, .09, depth * .82, 2, .025), shell, 0, .09);
+    }
+    if (shape === "box") {
+      part(new RoundedBoxGeometry(width * .986, .04, depth * 1.015, 1, .014), cap, 0, height - .14);
+    } else {
+      part(new RoundedBoxGeometry(width * .77, .022, depth * .62, 1, .01), cap, 0, height + .052);
     }
     part(new THREE.PlaneGeometry(width * .83, height * .56), sticker, 0, height * .52, depth / 2 + .004);
   }
@@ -175,7 +194,7 @@ export function mountCareShelfScene(canvas: HTMLCanvasElement, track: HTMLDivEle
   key.position.set(-5, 7, 5);
   stage.add(key);
   const plankMap = wood();
-  const plank = new THREE.Mesh(new THREE.BoxGeometry(1, .17, 1.85), new THREE.MeshStandardMaterial({ map: plankMap, roughness: .9 }));
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(1, .17, 1.85), new THREE.MeshStandardMaterial({ map: plankMap, ...ESTRAN.timber }));
   plank.position.y = -1.02;
   stage.add(plank);
   const shade = new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, depthWrite: false });

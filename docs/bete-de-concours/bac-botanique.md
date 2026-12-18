@@ -1,0 +1,9 @@
+# Plante naturaliste dans la coupe du bac
+
+Version de remplacement graphique de la cime schématique : quatre vues cohérentes d'un même plant, créées avec ImageGen. La planche retenue est une révision du premier rendu : folioles rayonnant du bout de leur pétiole, sommet adulte entier et feuilles moins régulières. La planche a été découpée aux limites de ses quatre illustrations, encodée en WebP avec alpha et alignée au point de sortie de la tige. Aucun visuel tiers n'est distribué. Inspiration morphologique : [University of Florida/IFAS, Cannabis sativa Plant Identification and Its Look-Alikes](https://ask.ifas.ufl.edu/publication/AG476) et [galerie Cornell Hemp](https://hemp.cals.cornell.edu/media/). Ce sont des images de jeu, pas des photographies de spécimens.
+
+Chemin : Entrepôt → zone en culture → Sol vivant → Ouvrir la coupe → Cime. Plantule, végétation, premières fleurs et floraison reprennent les phases déjà calculées. La fin de floraison garde la même silhouette et des couleurs un peu plus chaudes ; l'échelle continue de suivre la croissance. Pas de nouvelle horloge ni de transition dans la sauvegarde. Le dessin procédural est un repli si les images sont indisponibles.
+
+Les déplacements illustrés des auxiliaires aériens utilisent des segments retenus à l'intérieur des zones vertes opaques du sprite. Le suivi ne les fait pas traverser les trous entre folioles. La position et l'échelle de la tige dans la coupe, le bac et le point d'ancrage des racines restent inchangés. Aucun effet sur les soins, les stocks, les achats, la durée de culture ni le calcul des rendements.
+
+Planche de révision retenue : SHA‑256 `8e78aa8ef9dc5813ff07de6e52fb90efb7d1bbdb428619016d8fc486bf3ca1a7`. Les fichiers publiables sont uniquement les quatre WebP et leurs points d'ancrage dans `kq-bed-botanical-stages.json`.

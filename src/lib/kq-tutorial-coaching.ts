@@ -52,6 +52,8 @@ const ACTIONS: Readonly<Record<string, string>> = {
   supplies: "Ouvre Détails de préparation si tu veux vérifier les doses. C’est facultatif.",
   "launch-refresh": "Actualise le devis avant de confirmer à nouveau.",
   launch: "Vérifie la zone, la variété et le prix, puis confirme le semis.",
+  "cutaway-care-menu": "Ouvre le cadran Nutrition pour retrouver les signes de cette culture.",
+  "cutaway-examine": "Choisis Examiner la plante. Aucun soin n’est lancé.",
   "next-open": "Ouvre le suivi de ta culture pour retrouver sa prochaine échéance.",
   next: "Lis la prochaine échéance. Tu peux quitter et revenir sans arrêter le jeu.",
 };

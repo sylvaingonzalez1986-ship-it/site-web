@@ -1,0 +1,10 @@
+# Le bac vivant — partage des ressources PBI
+
+Le moteur suit des **lâchers**, pas un nombre d'individus. Les nouveaux lâchers utilisent la version 1 du partage de proies ; les cohortes enregistrées sans cette version gardent l'ancienne règle de nourriture. Pas de migration ni de resimulation des relevés passés. La dose payée, son délai, son effet initial et son reçu ne changent pas.
+
+- Après le traitement confirmé, un foyer encore actif donne une ration par jour de jeu si sa pression simulée est de 1 à 60, deux au-delà. Ce sont des réglages fictifs. Sans foyer compatible rattaché à ce reçu et encore actif, le budget est nul. Un nouveau foyer dans la même zone n'hérite pas du lien.
+- Les nouveaux lâchers en concurrence partagent les mêmes rations, y compris si plusieurs espèces utilisent ce foyer. Un groupe peut recevoir une ration par jour au maximum, même avec plusieurs foyers réellement liés au reçu. La priorité tourne selon les jours sur une liste stable de reçus. Une chrysope adulte ne consomme pas la ration de sa larve ; une jeune descendance d'Aphidius déjà dans son hôte n'exige pas de nouvelle proie tant qu'elle n'a pas mûri. Aucun partage entre bacs ni avec un foyer non lié.
+- Le groupe privé de ration perd de la vitalité suivant ses règles existantes ; sa reproduction ou son développement ralentit. Si le manque persiste, il peut disparaître. Le relais d'une descendance éligible exige qu'elle reçoive une ration ; il reste plafonné, ne clôt pas le foyer à lui seul et n'agit pas le jour du paiement d'un soin efficace sur ce foyer.
+- La coupe peut signaler **« Ressources limitées »** après un refus de ration effectivement constaté, sans afficher la pression, la proie ou une cause inconnue. Une fermeture de cycle ne conserve pas ce signal comme s'il était encore actif.
+
+Limites : seul ce budget journalier est partagé. Il n'y a pas de comptage réel, de capture individuelle ni de transfert vers un autre bac. Les rations n'ajoutent pas de réduction au ravageur en dehors du relais déjà réglé. Aucun accès de production. Les unités, rythmes et seuils ne sont pas des recommandations pour la culture réelle.

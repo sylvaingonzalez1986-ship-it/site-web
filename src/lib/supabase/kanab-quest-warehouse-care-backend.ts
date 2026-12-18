@@ -38,7 +38,11 @@ const errors: Record<string, string> = {
 };
 
 export async function getKqWarehouseCare(userId: string, command?: KqWarehouseCareCommand): Promise<KqWarehouseCareSnapshot> {
-  await settleKqCultureCycles(userId);
+  return (await getKqWarehouseCareWithClock(userId,command)).care;
+}
+
+export async function getKqWarehouseCareWithClock(userId:string,command?:KqWarehouseCareCommand){
+  const clock=await settleKqCultureCycles(userId);
   const { data, error } = await createSupabaseServiceClient().rpc("rpc_kq_warehouse_care_orders", {
     p_user_id: userId,
     p_command: command ?? null,
@@ -47,5 +51,5 @@ export async function getKqWarehouseCare(userId: string, command?: KqWarehouseCa
     const feedback = error?.message.split(/[^a-z_]+/).find(code => Object.hasOwn(errors, code));
     throw new Error(feedback ? errors[feedback] : "[supabase:kq-warehouse-care] Service indisponible.");
   }
-  return data as KqWarehouseCareSnapshot;
+  return {care:data as KqWarehouseCareSnapshot,clock};
 }

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { addPostHarvestObjectDetail, addPostHarvestRoomDetail } from "./post-harvest-detail";
 import { furnishCivic, furnishCivicStation } from "./building-civic-decor";
 import { furnishOffice, furnishOfficeStation } from "./building-office-decor";
 import { furnishMarket, furnishMarketStation } from "./building-market-decor";
@@ -502,36 +503,61 @@ function collectionHost(a: Art) {
 
 function furnishCompetitionStation(a: Art, id: string, w: number, d: number) {
   if (id === "competition-table") {
-    table(a, w, d, .86);
-    // Oak tray, petrol felt and brass trim. The live dice are rendered in the game.
-    a.bevelBox(w*.75, .10, d*.72, .04, 0, .97, 0, "honey");
-    a.bevelBox(w*.68, .035, d*.61, .016, 0, 1.026, 0, "velvet");
-    for (const z of [-d*.335, d*.335]) a.box(w*.65, .025, .018, 0, 1.042, z, "brass");
-    for (const x of [-w*.37,w*.37]) a.box(.018,.025,d*.65,x,1.04,0,"brass");
-    for (const x of [-w*.355,w*.355]) for (const z of [-d*.317,d*.317]) {
-      a.bevelBox(.17,.064,.16,.022,x,1.044,z,"brass");
-      a.sphere(.034,x,1.078,z,"brass",[1,.45,1]);
+    // Exposed oak joinery: sealed end grain, recessed aprons, cross braces and iron feet.
+    a.bevelBox(w, .14, d, .037, 0, .85, 0, "walnut");
+    for (let i=0;i<5;i++) {
+      const flow = -d*.408 + d*.204*i;
+      a.box(w*.968,.028,d*.196,0,.933,flow,"honey",ZERO,.86 + [2,0,3,1,2][i]*.042);
     }
-    for (const z of [-d*.44,d*.44]) {
-      a.box(w*.73,.042,.024,0,.79,z,"honey");
-      for(const x of [-w*.26,w*.26]) a.sphere(.023,x,.805,z*1.022,"brass",[1,1,.43]);
+    for (const x of [-w*.40,w*.40]) {
+      for (const z of [-d*.37,d*.37]) {
+        a.bevelBox(.139,.73,.139,.016,x,.42,z,"wood");
+        a.bevelBox(.158,.10,.158,.012,x,.05,z,"forgedIron");
+        a.box(.055,.042,.024,x,.685,z+Math.sign(z)*.072,"walnut");
+      }
+      a.box(.084,.105,d*.76,x,.745,0,"walnut");
+      a.box(.08,.071,d*.75,x,.29,0,"wood");
+    }
+    a.box(w*.82,.092,.073,0,.29,0,"walnut");
+    for (const z of [-d*.40,d*.40]) {
+      a.box(w*.82,.148,.055,0,.745,z,"walnut");
+      a.box(w*.78,.028,.058,0,.794,z,"honey");
+      for(const x of [-w*.26,w*.26]) a.box(.045,.037,.014,x,.747,z+Math.sign(z)*.035,"bronze");
+    }
+    // Lid-free oak dice tray, inset petrol baize, pegged brass corner guards.
+    const insetW=w*.694, insetD=d*.628;
+    a.bevelBox(w*.75,.067,d*.72,.025,0,.972,0,"honey");
+    a.bevelBox(insetW,.018,insetD,.008,0,1.008,0,"velvet");
+    for (const z of [-d*.341,d*.341]) a.box(w*.744,.075,d*.041,0,1.034,z,"walnut");
+    for (const x of [-w*.358,w*.358]) a.box(w*.028,.075,d*.65,x,1.034,0,"wood");
+    for (const z of [-d*.317,d*.317]) a.box(w*.692,.013,.016,0,1.063,z,"brass");
+    for (const x of [-w*.346,w*.346]) a.box(.016,.013,d*.634,x,1.063,0,"brass");
+    for (const x of [-w*.355,w*.355]) for (const z of [-d*.334,d*.334]) {
+      a.box(.132,.066,.089,x,1.034,z,"brass");
+      a.box(.030,.012,.030,x,1.073,z,"bronze");
     }
     for (const [x,z,r] of [[-.27,.09,.2],[.02,-.08,-.13],[.28,.07,.39]]) {
-      a.bevelBox(.17,.17,.17,.021,x,1.129,z,"cream",[0,r,0]);
-      a.sphere(.021,x,1.216,z,"darkTeal",[1,.17,1]);
+      a.bevelBox(.17,.17,.17,.021,x,1.102,z,"cream",[0,r,0]);
+      a.sphere(.021,x,1.189,z,"darkTeal",[1,.17,1]);
       if(x!==.02) for(const offset of [-.047,.047])
-        a.sphere(.021,x+offset*Math.cos(r),1.216,z+offset*Math.sin(r),"darkTeal",[1,.17,1]);
+        a.sphere(.021,x+offset*Math.cos(r),1.189,z+offset*Math.sin(r),"darkTeal",[1,.17,1]);
     }
     return true;
   }
   if (id === "competition-board") {
     for (const x of [-w*.37,w*.37]) {
-      a.box(.15,2.1,.15,x,1.05,0,"wood");
-      a.box(.35,.15,d*.9,x,.075,0,"slate");
+      a.bevelBox(.153,2.1,.151,.014,x,1.05,0,"walnut");
+      a.bevelBox(.35,.15,d*.9,.025,x,.075,0,"stone");
+      a.box(.18,.062,.18,x,.21,0,"forgedIron");
     }
-    a.bevelBox(w,1.43,.17,.04,0,1.58,0,"wood");
+    a.box(w*.79,.096,.112,0,.55,-.03,"wood");
+    a.bevelBox(w,1.43,.17,.04,0,1.58,0,"walnut");
+    a.bevelBox(w*.957,.067,.196,.019,0,2.235,.004,"honey");
+    a.bevelBox(w*.935,.077,.196,.019,0,.922,.004,"honey");
     a.box(w*.91,1.29,.043,0,1.58,.096,"brass");
-    a.box(w*.87,1.20,.029,0,1.58,.127,"darkTeal");
+    a.box(w*.873,1.207,.035,0,1.58,.127,"darkTeal");
+    // Discreet lines in the painted timber, behind the score-access pictogram.
+    for(const y of [1.216,1.467,1.704,1.931]) a.box(w*.81,.008,.01,0,y,.147,"velvet");
     // Incised medal and chart glyph; no imaginary scores painted into the scene.
     a.cylinder(.15,.024,0,1.996,.154,"gold",.15,[Math.PI/2,0,0]);
     for (const [i,h] of [.24,.40,.57].entries()) a.box(.17,h,.022,(i-1)*.32,1.11+h/2,.154,i===2?"gold":"cream");
@@ -644,16 +670,23 @@ function createCompetitionArenaArt() {
     const p=ring(1.94,1.49,i*18);
     a.box(.24,.018,.045,p.x,.053,p.z,i%5===0?"brass":"honey",[0,p.yaw,0]);
   }
+  // Two facing chairs on the existing stone apron; dark iron ferrules protect the feet.
   for (const z of [-.78,1.14]) {
-    const back=z+(z>0 ? .22 : -.22);
-    for (const x of [-.22,.22]) for (const dz of [-.19,.19])
-      a.box(.074,.47,.074,x,.235,z+dz,"wood");
-    a.bevelBox(.54,.115,.49,.028,0,.49,z,"teal");
-    a.bevelBox(.54,.33,.083,.025,0,.81,back,"teal");
-    for (const x of [-.22,.22]){
-      a.box(.077,.43,.077,x,.679,back,"honey");
-      a.sphere(.028,x,.797,back+.051,"brass",[1,1,.45]);
+    const sign = Math.sign(z), back = z + sign*.22;
+    for (const x of [-.22,.22]) {
+      a.bevelBox(.077,.43,.084,.013,x,.223,z-sign*.187,"wood");
+      a.bevelBox(.077,.894,.078,.013,x,.449,back,"walnut");
+      a.box(.087,.04,.087,x,.027,z-sign*.187,"forgedIron");
+      a.box(.087,.04,.087,x,.027,back,"forgedIron");
+      a.box(.067,.064,.408,x,.236,z,"wood");
+      a.box(.030,.035,.020,x,.754,back+sign*.043,"bronze");
     }
+    a.box(.46,.057,.063,0,.245,z-sign*.17,"walnut");
+    a.bevelBox(.54,.107,.49,.032,0,.482,z,"walnut");
+    for(let i=0;i<4;i++) a.box(.125,.038,.452,-.193+i*.129,.544,z,"teal",ZERO,.80+(i%3)*.10);
+    a.bevelBox(.54,.093,.083,.017,0,.868,back,"honey");
+    a.bevelBox(.50,.072,.076,.013,0,.653,back,"wood");
+    for(let i=-1;i<=1;i++) a.box(.096,.166,.057,i*.117,.754,back,"teal",ZERO,.89+(i+1)*.07);
   }
   return a.finish("competition-open-air");
 }
@@ -771,6 +804,7 @@ export function createInteriorObjectArt(object: InteriorObject, room?: InteriorR
       for (let n = -2; n <= 2; n++) a.box(w * 0.65, 0.004, 0.012, 0, 0.03, n * d * 0.09, "wood");
       break;
   }
+  addPostHarvestObjectDetail(a, object, w, d, room);
   const group = a.finish(`interior-object-${object.id}`);
   const localBounds = new THREE.Box3().setFromObject(group);
   const localCenter = localBounds.getCenter(new THREE.Vector3());
@@ -914,6 +948,7 @@ function makeCutaway(room: InteriorRoom, palette: NonNullable<(typeof cutawayPal
   if (room.id === "bank" || room.id === "office") furnishOffice(a, room.id);
   else if (room.id === "market" || room.id === "shop") furnishMarket(a, room.id);
   else if (room.id === "arena" || room.id === "missions") furnishCivic(a, room.id);
+  addPostHarvestRoomDetail(a, room, h);
   const group = a.finish(`interior-cutaway-${room.id}`);
   group.userData.generated = true;
   return group;

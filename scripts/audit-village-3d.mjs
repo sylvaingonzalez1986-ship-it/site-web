@@ -13,7 +13,7 @@ const lifecycle = process.argv.includes('--interiors-lifecycle');
 const interiors = process.argv.includes('--interiors') || process.argv.includes('--interiors-builder') || lifecycle;
 const studio = process.argv.includes('--avatar-studio');
 const turntable = process.argv.includes('--avatar-turntable');
-const root = process.cwd(), output = resolve(root, turntable ? process.env.CHANVRIER_TURNTABLE_DIR ?? 'output/chanvrier-turntable' : studio ? process.env.CHANVRIER_STUDIO_AUDIT_DIR ?? 'output/chanvrier-studio' : interiors ? 'output/village-interiors' : 'output/village-3d');
+const root = process.cwd(), output = resolve(root, turntable ? process.env.CHANVRIER_TURNTABLE_DIR ?? 'output/chanvrier-turntable' : studio ? process.env.CHANVRIER_STUDIO_AUDIT_DIR ?? 'output/chanvrier-studio' : interiors ? 'output/village-interiors' : process.env.KQ_VILLAGE_AUDIT_OUTPUT ?? 'output/village-3d');
 const preview = process.argv.includes('--preview');
 const life = process.argv.includes('--life');
 const npcs = process.argv.includes('--npcs');
@@ -145,7 +145,7 @@ if (preview) {
   try {
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true,
       args: ['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage'] });
-    for (const [width, height] of [[390,844],[844,390]]) {
+    for (const [width, height] of (process.argv.includes('--portrait-only') ? [[390,844]] : [[390,844],[844,390]])) {
       const page = await browser.newPage();
       await page.setViewport({ width, height, isMobile: true, hasTouch: true });
       const errors = [];

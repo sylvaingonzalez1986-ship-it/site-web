@@ -11,6 +11,6 @@ export const KQ_MULCH_COURSE: CannabisReferenceArticle = {
  sections:[
   {id:"principes",title:"Protection et vie du sol",paragraphs:lesson.essential.map(p=>p.text),sourceIds:lesson.visual.sourceIds},
   {id:"mecanique",title:"Dans le jeu",basis:"game",paragraphs:["Dans le jeu, le paillage freine le dessèchement tant qu’il protège le bac. Les couverts organiques ne rendent pas tous les mêmes nutriments au même moment. Les points restitués au bac sont des conventions de jeu, distinctes de la réserve de compost et de l’absorption par la plante.",
-   "Le bac doit être entre deux cultures pour poser ou retirer un paillage. Acheter économise du temps de travail par rapport à la collecte ; le même matériau agit de la même façon quelle que soit sa provenance."],sourceIds:[]},
+   "Quand le bac autorise le changement, tu peux retirer un couvert avant d’en poser un autre ; certains bacs ne le permettent qu’entre deux cultures. Acheter économise du temps de travail par rapport à la collecte. Le même matériau agit de la même façon quelle que soit sa provenance."],sourceIds:[]},
  ],sourceIds:lesson.visual.sourceIds,relatedArticleIds:["formation-preparer-substrat","formation-arroser-nourrir-attendre"],glossaryIds:[],legacyPassages:[],
 };

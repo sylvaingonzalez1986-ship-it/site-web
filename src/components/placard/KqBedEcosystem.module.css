@@ -22,6 +22,8 @@
 .zoom{flex-direction:column;margin-block:auto}
 .zoom button{padding:0;font-size:1.12rem}
 .dock{display:grid;gap:.45rem;min-width:0}
+.dock>[data-farm-guide-host]{pointer-events:auto;background:var(--game-surface,#fff3d7);color:var(--game-ink,#172923);border-radius:.4rem;padding:.3rem .45rem}
+.dock>[data-farm-guide-host]:empty{display:none}
 .bottom{justify-content:center;flex-wrap:wrap;min-width:0}
 .bottom button,.bottom select{background:#1b3029f7}
 .bottom .motion:disabled{color:#d7cba8}
@@ -119,10 +121,20 @@
 .actionPanel,.placePanel{pointer-events:auto;background:#1a2a22fa;color:#f6e8c7;border:1px solid #887455;border-radius:.45rem;
  box-shadow:0 2px 14px #0006;width:min(100%,29rem);justify-self:start;max-height:53dvh;overflow:auto;padding:.6rem;
  scrollbar-width:thin}
+.actionPanel{
+ --cutaway-card:#223b34;--cutaway-ink:#fff5da;--cutaway-muted:#dccda8;--cutaway-rule:#b59b68;
+ padding:0;scroll-padding-block-start:4.7rem;color:var(--cutaway-ink)
+}
 .actionPanel[hidden]{display:none}
-.actionPanel>header{display:flex;align-items:center;gap:.6rem;padding-bottom:.4rem;border-bottom:1px solid #88745577;position:sticky;top:0;background:#1a2a22;z-index:1}
+.actionPanel>header{display:flex;align-items:center;gap:.6rem;padding:.6rem;border-bottom:1px solid #88745577;position:sticky;top:0;background:#1a2a22;z-index:2}
 .actionPanel :global([role="group"]){margin-top:.65rem}
-.actionPanel .noteBody{overflow:visible}
+.actionPanel .noteBody{overflow:visible;padding:.6rem}
+.actionPanel :global([data-bed-confirmation]){background:#263f35;color:var(--cutaway-ink);border:1px solid var(--cutaway-rule)}
+.actionPanel :global([data-bed-confirmation])>p{color:var(--cutaway-ink);font:500 1rem/1.45 system-ui,sans-serif}
+.actionPanel :global([data-bed-confirmation])>p[role="alert"]{color:#ffd2b8}
+.actionPanel :global([data-bed-confirmation]) button[data-primary]:not(:disabled){background:#f1ce7f;color:#172e25;border-color:#ffe8b1}
+.actionPanel :global([data-bed-soil-products]){background:var(--cutaway-card);color:var(--cutaway-ink);border-color:var(--cutaway-rule)}
+.actionPanel :is(:global([data-bed-root-diagnosis]),:global([data-root-mineral])){scroll-margin-block-start:4rem}
 .actionPanel :is(p,li,label,small){overflow-wrap:break-word}
 .actionPanel :is(input,select),.placePanel input[type=range]{max-width:100%}
 .placePanel{display:grid;gap:.35rem;max-height:28dvh}
@@ -130,5 +142,123 @@
 .placePanel button{justify-self:start}
 @media (max-height:460px) and (orientation:landscape){
  .actionPanel{max-height:58dvh;width:min(50%,29rem)}
- .placePanel{width:min(54%,29rem);max-height:39dvh}
+ .placePanel{width:min(39%,22rem);max-height:39dvh}
 }
+
+/* These reused stock cards retain their paper surfaces inside the dark cutaway. */
+.actionPanel :global([data-warehouse-supply]){color:#193d32}
+.actionPanel :global([data-warehouse-supply]) label{color:#193d32}
+.actionPanel :global([aria-label="Réserves du bac"]) :is(dt,small){color:#e2d5b6}
+
+/* Vertical landmarks never sit on the plant's stem or the root dossier. */
+.cutawayJumps{display:grid;grid-template-columns:repeat(2,auto);gap:.24rem;pointer-events:auto}
+.cutawayJumps button{padding-inline:.43rem;font-size:.81rem;background:#1a322ae8}
+.viewTools:has(.cutawayJumps){justify-content:space-between;align-items:flex-start;gap:.22rem}
+.viewTools:has(.cutawayJumps) .zoom{margin:0}
+@media(min-height:530px) and (orientation:portrait){
+ .cutawayJumps{grid-template-columns:1fr;margin-block:auto}
+ .viewTools:has(.cutawayJumps) .zoom{margin-block:auto;flex-direction:column}
+}
+@media(orientation:landscape){
+ .cutawayJumps{grid-template-columns:repeat(4,auto)}
+}
+.cutawayJumps button,.zoom button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cutawayJumps button:active,.zoom button:active{background:#355f4b;border-color:#e8c67b}
+
+.dialog .nutritionSignal{pointer-events:auto;justify-self:start;max-width:100%;min-height:44px;padding:.3rem .6rem;color:#4f2919;background:#f8e6bf;border-color:#a96d3c}
+.nutritionSignal span{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#913c24;color:#fff4db;font-weight:800}
+
+.cutawayDashboard{pointer-events:auto;justify-self:center;width:min(100%,29rem);min-width:0}
+.dialog .cutawayDashboard :global([data-bed-dashboard]){--console-dial:clamp(42px,12vw,55px);padding:.38rem .3rem .12rem}
+.dialog .cutawayDashboard :global([data-bed-gauge-line]){padding:.02rem 0 .23rem}
+.dialog .cutawayDashboard button{min-width:0;width:100%;padding:.17rem 0;border:1px solid transparent;background:transparent;color:#fff4d8}
+.dialog .cutawayDashboard button[aria-expanded=true]{border-color:#f0d496;background:#ead8a31c}
+.dialog .cutawayDashboard button:focus-visible{outline-offset:-2px}
+.panelShortcuts{display:flex;flex-wrap:wrap;gap:.32rem;margin:0 0 .55rem}
+.panelShortcuts .select{max-width:100%}
+@media (max-height:480px) and (orientation:landscape){
+ .dialog .cutawayDashboard :global([data-bed-dashboard]){--console-dial:40px}
+ .dock:has(.cutawayDashboard) .actionPanel{max-height:min(51dvh,13.2rem)}
+}
+.nutritionActions{display:flex;flex-wrap:wrap;gap:.3rem;margin:.5rem 0;align-items:start}
+.nutritionActions button{min-height:44px;font-size:.81rem;padding:.29rem .46rem}
+.nutritionActions button[data-nutrition-next]:not(:disabled){background:#f1ce7f;color:#172e25;border-color:#ffe8b1}
+.actionPanel[data-cutaway-panel=life] .panelShortcuts{margin:.5rem 0 0}
+.actionPanel[data-cutaway-panel=life] .panelShortcuts button{min-height:44px;font-size:.81rem}
+
+.pbiResidents{display:grid;gap:.32rem;margin-top:.62rem;padding-top:.45rem;border-top:1px solid #aa956788}
+.pbiResidents header,.pbiPrevention{display:flex;align-items:center;justify-content:space-between;gap:.35rem;flex-wrap:wrap}
+.pbiResidents header span,.pbiResidents small,.pbiHint{font:600 .76rem/1.26 system-ui,sans-serif;color:#f5dc9c}
+.pbiResidents ul{list-style:none;padding:0;margin:0;display:grid;gap:.23rem}
+.pbiResidents ul button{width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:.25rem}
+.pbiResidents ul button small,.pbiPrevention small{display:block}
+.pbiResidents>button,.pbiPrevention button{min-height:44px;font-size:.81rem}
+.pbiResidents>button{justify-self:start}
+.pbiPrevention{padding:.35rem .4rem;border-radius:.32rem;background:#284339}
+.pbiPrevention strong{display:flex;align-items:center;gap:.25rem}
+.pbiConfirm{display:flex;gap:.25rem;flex-wrap:wrap;align-items:center;width:100%}
+.pbiConfirm small{width:100%}
+.pbiHint{display:block;margin:.2rem 0 .45rem}
+.pbiProducts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:.3rem}
+.pbiProducts button{display:grid;min-height:58px;text-align:left;gap:.12rem;padding:.38rem;background:#284339}
+.pbiProducts button>small,.pbiProducts button>span{display:block;font:600 .71rem/1.18 system-ui,sans-serif}
+.pbiProducts button>span{color:#f5dc9c}
+.pbiProducts button:disabled{opacity:1;background:#26352e;color:#d4ccb4}
+.pbiProducts button:disabled>span{color:#d4ccb4}
+.pbiVitality{display:grid;gap:.22rem;margin:.31rem 0;color:#ffedc5;font-size:.82rem}
+.pbiVitality>span{display:flex;justify-content:space-between}
+.pbiVitality meter{width:100%;height:.65rem;accent-color:#e4b85e}
+
+.nutrientRoute{pointer-events:auto;justify-self:start;display:grid;gap:.22rem;padding:.38rem .55rem;
+ max-width:100%;background:#172d24;color:#fff4d9;border:1px solid #ac9258;border-radius:.42rem}
+.nutrientRoute h3{margin:0;font:inherit;font-weight:700}
+.nutrientRoute b{color:#d5eea1}
+.nutrientRoute small{font-size:.77rem;color:#f2dfb6}
+.nutrientShortcut{justify-self:start;margin:.2rem .52rem}
+.nutrientNotice{pointer-events:auto;justify-self:start;display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;
+ padding:.23rem .36rem .23rem .55rem;max-width:100%;background:#172d24;color:#fff4d9;border:1px solid #ac9258;border-radius:.42rem}
+.nutrientNotice:has(button)>span{flex:1}
+
+.training {
+  pointer-events: auto;
+  margin-inline: auto;
+  width: min(100%, 33rem);
+  border: 1px solid #aa9464;
+  border-radius: .6rem;
+  background: #193229;
+  color: #fff3d4;
+  padding: .45rem .55rem;
+  display: grid;
+  gap: .34rem;
+}
+.training header, .trainingTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.training select {
+  max-width: 100%;
+  min-width: 7rem;
+  flex: 1 1 8rem;
+  font: inherit;
+  min-height: 2.75rem;
+  background: #fff3d4;
+  color: #193229;
+  border-radius: .3rem;
+}
+.training button { min-height: 2.75rem; }
+.training button[aria-pressed="true"] {background: #ebc575; color: #172e24;}
+.training p {margin: 0; font-size: .83rem;}
+.training small {color: #e8cf93;}
+
+.dialog[data-training-active] .viewTools { visibility: hidden; }
+.training header small { display: block; }
+.training header button { min-width: 2.75rem; }
+/* Keep the actual leaf hit areas outside the dock on compact landscape screens. */
+@media (orientation:landscape) and (max-height:520px) {
+  .training[data-bed-free-cut] {width:min(36vw,19rem);margin-inline:auto 0;}
+}
+.stripHeight {display:grid;min-width:7rem;max-width:100%;flex:1 1 7rem;gap:.12rem;font-size:.81rem;color:#ffe9b9}
+.stripHeight input {display:block;width:100%;min-height:2rem;margin:0;accent-color:#e7bb62}

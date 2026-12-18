@@ -1,3 +1,4 @@
+import { getKqNutritionHarvest } from "./kq-nutrition-harvest";
 import type { KqRoomCropAdjustment } from "./kq-room-life-crop";
 import { getKqDryerExposureSpoilage, isKqDryerExposure } from "./kq-drying-live-loss";
 import { getKqDryerSpoilage } from "./kq-dryer-airflow";
@@ -1575,6 +1576,7 @@ export type KqHarvestBreakdown = {
   quantityPercent: number;
   grossHarvestGrams: number;
   harvestLossPercent: number;
+  nutritionLossPercent?:number;
   lostHarvestGrams: number;
   energyAdjustmentGrams: number;
   cultivationAdjustmentGrams?: number;
@@ -1636,12 +1638,15 @@ function calculateKqInstallationHarvest(state: KqGameState, quality: number, suc
     const effects = getKqWarehousePreparationEffects(state.warehouse.activeAreaM2, preparation);
     const rootStress = state.livingBedRootStress?.zoneId === state.warehouse.zoneId
       ? state.livingBedRootStress?.lossPercent ?? 0 : 0;
+    const healthBase=(state.care?.yieldLossPercent??0)+(preparation?.waterStressLossPercent??0)+(getKqRunIncidentImpact(state)?.yieldLoss??0)+rootStress;
+    const nutrition=state.warehouse.zoneId&&!state.campaign&&state.rulesVersion===3?getKqNutritionHarvest(state.cultureCycle).lossPercent:0;
+    const nutritionLossPercent=Math.min(nutrition,Math.max(0,40-healthBase));
     const harvest = calculateKqWarehouseHarvest({ warehouse: roomPotentialGrams === undefined ? state.warehouse
       : { ...state.warehouse, estimatedHarvestGrams: roomPotentialGrams }, quality, successfulStages,
       inputBonusPercent: (state.care?.yieldBonusPercent ?? 0) + (state.warehouse.preparationVersion === 2 ? 0 : effects.yieldBonusPercent),
-      healthLossPercent: Math.min(40, (state.care?.yieldLossPercent ?? 0) + (preparation?.waterStressLossPercent ?? 0) + (getKqRunIncidentImpact(state)?.yieldLoss ?? 0) + rootStress),
+      healthLossPercent: Math.min(40, healthBase+nutritionLossPercent),
       incidentLossPercent: lossPercent });
-    return { ...harvest, beforeCultivationGrams: harvest.finalGrams,
+    return { ...harvest, nutritionLossPercent, beforeCultivationGrams: harvest.finalGrams,
       finalGrams: applyKqBuddieYield(harvest.finalGrams, state.cultivationProfile) };
   }
   const buildingLosses = state.equipment?.scope === "building" ? getKqBuildingHarvestLosses(state) : null;
@@ -1674,6 +1679,7 @@ function calculateKqInstallationHarvest(state: KqGameState, quality: number, suc
     afterIncidentGrams: Math.round(totals.afterIncidentGrams * 10) / 10,
     beforeCultivationGrams: Math.round(totals.beforeCultivationGrams * 10) / 10,
     finalGrams: Math.round(totals.finalGrams * 10) / 10,
+    nutritionLossPercent:0,
     tentHarvests: tentHarvests.map(({ tentNumber, quantityPercent, grossHarvestGrams, afterLossHarvestGrams, finalHarvestGrams }) =>
       ({ tentNumber, quantityPercent, grossHarvestGrams, afterLossHarvestGrams, finalHarvestGrams })),
   };
@@ -1690,7 +1696,7 @@ export function getKqHarvestBreakdown(state: KqGameState): KqHarvestBreakdown {
   const finalQuality = state.phase === "complete" ? state.quality : Math.max(0, beforeIncidents - (incidentImpact?.qualityLoss ?? 0));
   const quantityPercent = state.equipment?.quantityPercent ?? 0;
   const harvestLossPercent = getKqProjectedHarvestLoss(state);
-  const harvest = cultureDead ? { grossGrams: 0, afterIncidentGrams: 0, beforeCultivationGrams: 0, finalGrams: 0, tentHarvests: [] }
+  const harvest = cultureDead ? { grossGrams: 0, afterIncidentGrams: 0, beforeCultivationGrams: 0, finalGrams: 0, tentHarvests: [], nutritionLossPercent:0 }
     : calculateKqInstallationHarvest(state, beforeIncidents, successfulStages, harvestLossPercent);
   const { grossGrams: grossHarvestGrams, afterIncidentGrams, finalGrams: calculatedFinalGrams } = harvest;
   const finalHarvestGrams = cultureDead ? 0 : state.phase === "complete" && state.harvestGrams !== undefined
@@ -1705,6 +1711,7 @@ export function getKqHarvestBreakdown(state: KqGameState): KqHarvestBreakdown {
     quantityPercent,
     grossHarvestGrams,
     harvestLossPercent,
+    ...(harvest.nutritionLossPercent>0?{nutritionLossPercent:harvest.nutritionLossPercent}:{}),
     lostHarvestGrams: Math.round(Math.max(0, grossHarvestGrams - afterIncidentGrams) * 10) / 10,
     energyAdjustmentGrams: Math.round(((state.cultivationProfile ? harvest.beforeCultivationGrams : finalHarvestGrams) - afterIncidentGrams) * 10) / 10,
     ...(state.cultivationProfile ? { cultivationAdjustmentGrams: Math.round((finalHarvestGrams - harvest.beforeCultivationGrams) * 10) / 10 } : {}),

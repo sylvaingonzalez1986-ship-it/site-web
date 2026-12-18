@@ -15,6 +15,12 @@ export const KQ_LIVE_INCIDENT_CAUSES: readonly KqIncidentCause[] = [
 // shared-tool traffic are explicit actions in the living simulation.
 
 const soilCandidates: readonly KqIncidentCause[] = [...KQ_LIVE_INCIDENT_CAUSES, "SCIARIDS"];
+// Keep slots in place: an unmeasured deficiency becomes a quiet day, not
+// a replacement pest. A release reading is not a root-availability balance.
+const nutrientDeficiencies: ReadonlySet<KqIncidentCause> = new Set([
+  "NITROGEN", "MAGNESIUM", "IRON", "CALCIUM", "PHOSPHORUS", "POTASSIUM",
+]);
+
 
 // Coefficient de gameplay, pas une efficacité issue d’un essai agronomique.
 export const KQ_BASIL_ARRIVAL_PERCENT = 15;
@@ -47,6 +53,7 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
       injected.add(r.id);
       combined = { ...combined, incidents: [...combined.incidents, ...r.simulation.incidents],
         interventions: [...combined.interventions, ...r.simulation.interventions],
+        ...(r.simulation.pbiCohorts ? {pbiCohorts:[...(combined.pbiCohorts??[]),...r.simulation.pbiCohorts]} : {}),
         ...(r.simulation.unfocusedInterventions ? { unfocusedInterventions: [
           ...(combined.unfocusedInterventions ?? []), ...r.simulation.unfocusedInterventions,
         ] } : {}),
@@ -85,6 +92,7 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
       if (combined.incidents.some(i => i.zoneId === zone.id && i.pressure > 0)) continue;
       const candidates = r.simulation.soilSchedule ? soilCandidates : r.simulation.extendedSchedule ? KQ_LIVE_INCIDENT_CAUSES : legacyCandidates;
       const cause = candidates[Math.floor(draw / 7) % candidates.length];
+      if (r.simulation.nutritionNeedsEvidence && nutrientDeficiencies.has(cause)) continue;
       const id = r.id + "-" + next;
       if (r.simulation.extendedSchedule && isKqIncidentTransmissible(cause)) {
         const { preventionPercent } = getKqWarehousePreparationEffects(zone.width * zone.height,
@@ -101,18 +109,21 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
         ...(typed?{pestSpecies:"myzus-persicae" as const}:{}) });
     }
   }
-  const { unfocusedInterventions, ...settled } = combined;
+  const { unfocusedInterventions, pbiCohorts, ...settled } = combined;
   return ready.map(r => {
     const zone = getKqLivingIncidentZone(r.state)?.id;
     const incidents = combined.incidents.filter(i => i.zoneId === zone);
     const ids = new Set(incidents.map(i => i.id));
+    const cohorts = pbiCohorts?.filter(c=>c.zoneId===zone)??[];
     const sectorReceipts = unfocusedInterventions?.filter(i => i.target.zoneId === zone) ?? [];
     return { id: r.id, updatedAt: r.updatedAt, simulation: { ...settled,
+      ...(cohorts.length ? {pbiCohorts:cohorts} : {}),
       ...(sectorReceipts.length ? { unfocusedInterventions: sectorReceipts } : {}),
       ...(r.simulation.basilArrival ? {basilArrival:{...r.simulation.basilArrival,
         ...(companionBlocked.has(r.id)?{blocked:true as const}:{})}} : {}),
       ...(r.simulation.seedKey !== undefined ? { seedKey: r.simulation.seedKey } : {}),
       ...(r.simulation.soilSchedule ? { soilSchedule: true as const } : {}),
+      ...(r.simulation.nutritionNeedsEvidence ? { nutritionNeedsEvidence: true as const } : {}),
       ...(r.simulation.extendedSchedule ? { extendedSchedule: true as const } : {}),
       ...(day - r.simulation.day > 1 ? { recapFrom: r.simulation.day } : {}), incidents,
       interventions: combined.interventions.filter(i => ids.has(i.incidentId)) } };

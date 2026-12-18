@@ -71,7 +71,9 @@ function fleece(near: boolean) {
     const shoulder = THREE.MathUtils.smoothstep(z, 0.06, 0.83) * 0.047;
     positions.setXYZ(i, x * 0.395 * size, 0.651 + y * 0.351 * size + shoulder, -0.027 + z * 0.601 * size);
     crestColor.copy(slate).lerp(warmGrey, woolTint);
-    const tint = 0.045 + 0.11 * lit + Math.min(0.69, loft * (0.64 + lit * 0.1));
+    // Short, low-contrast folds at the crest of a lock. Same positions and LODs.
+    const texture = near ? .024 * loft * Math.cos(x * 23 + y * 18 + z * 15) : 0;
+    const tint = 0.045 + 0.11 * lit + Math.min(0.69, loft * (0.64 + lit * 0.1)) + texture;
     pigment.copy(shadows).lerp(charcoal, 0.48 + 0.32 * lit).lerp(crestColor, tint);
     pigment.toArray(colors, i * 3);
   }

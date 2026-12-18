@@ -1,0 +1,262 @@
+import React from "react";
+import {createRoot} from "react-dom/client";
+import {KqLivingBedControls} from "@/components/placard/KqLivingBedControls";
+import "@/components/placard/kq-estran.css";
+import {advanceKqIncidents,createKqIncidentState,queueKqIncidentIntervention,seedKqIncident} from "@/lib/kanab-quest-incidents";
+import {createKqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
+import {getKqBuddieCultivationProfile} from "@/lib/kanab-quest-buddie-cultivation";
+import {KQ_GAME_DAY_MS} from "@/lib/kanab-quest-business";
+import {startKqGame} from "@/lib/kanab-quest-game";
+import {getKqWarehouseQuote,createKqWarehouseStarter,getKqWarehouseRunSnapshot} from "@/lib/kanab-quest-warehouse";
+import {kqQueueRunCare} from "@/lib/kanab-quest-incident-treatment";
+import {KQ_BED_PBI_SPECIES,projectKqBedIncidentNotices,projectKqBedPbi} from "@/lib/kq-bed-pbi-reading";
+
+const bench={posts:[],habitatReads:0,times:[],introduced:false,reseedAttempts:[],relocationAttempts:[],withdrawalAttempts:[],pbiDay:Number(new URLSearchParams(location.search).get("pbiDay")??10),carePosts:[],careUsed:0};
+window.kqActiveBed=bench;
+const colony=(points,status)=>({points,status,capacity:4});
+function snapshot(habitat=false){
+ const parameters=new URLSearchParams(location.search);
+ const activeFaunaPlacement=!parameters.has("legacy"),reinforcement=parameters.has("renfort"),myco=parameters.has("myco"),organic=parameters.has("organique"),clover=parameters.has("trefle"),area=reinforcement||organic?2:1;
+ const z={id:"bac",name:"Bac Est",area,running:true};
+ const b={area,volumeMl:250000*area,revision:1+bench.posts.length,cycles:1,covered:true,worms:true,springtails:false,reserve:2,careDue:false,feedReadyAt:null,
+   colonies:{worms:colony(2,"steady"),springtails:colony(0,"absent"),woodlice:colony(0,"absent"),
+   decomposers:{canIntroduce:!bench.posts.some(p=>p.action==="bed-woodlice"),fungi:"active"},
+   wormGuilds:{epigeic:true,endogeic:false,anecic:true},observation:{epigeic:"tracked",endogeic:"absent",anecic:"extinct"},
+   habitat:{active:true,pressure:"none",samples:1,air:0,dry:0,balanced:0,water:62,airIndex:61,structure:62,mycelium:[4,0,2],
+    wormLife:{epigeic:{animals:[{id:1,age:30,stage:"adult",layer:0,health:90},{id:2,age:0,stage:"juvenile",layer:0,health:67}],births:1,deaths:0}}}}};
+ if(parameters.has("pbi")&&habitat){
+  let first=seedKqIncident(createKqIncidentState(10),{id:"thrips-fixture",zoneId:"bac",cause:"THRIPS",day:10});
+  if(parameters.has("brood"))first={...first,incidents:first.incidents.map(i=>({...i,pressure:97}))};
+  const started=queueKqIncidentIntervention(first,{id:"00000000-0000-4000-8000-000000000033:thrips-fixture",incidentId:"thrips-fixture",action:"CARE-ORIUS"});
+  b.pbi=projectKqBedPbi("run-example","bac",advanceKqIncidents(started,bench.pbiDay,[]));
+ }
+ if((parameters.has("rations")||parameters.has("retrait-pbi"))&&habitat){
+  let sim=seedKqIncident(createKqIncidentState(0),{id:"th-ration",zoneId:"bac",cause:"THRIPS",day:0});
+  sim={...sim,incidents:sim.incidents.map(f=>({...f,pressure:97}))};
+  const release=(state,n)=>queueKqIncidentIntervention(state,{id:`00000000-0000-4000-8000-00000000003${n}:th-ration`,incidentId:"th-ration",action:"CARE-ORIUS"});
+  sim=advanceKqIncidents(release(advanceKqIncidents(release(sim,1),3,[]),2),5,[]);
+  const withdrawn=parameters.has("retrait-pbi")&&JSON.parse(sessionStorage.getItem("test-withdraw-pbi")||"null");
+  if(withdrawn){
+   sim={...sim,pbiCohorts:sim.pbiCohorts.map(c=>c.receipt!==withdrawn.releaseKey?c:{
+    ...c,foodLimited:undefined,energy:0,endedDay:sim.day,parentEndedDay:c.parentEndedDay??sim.day,
+    ...(c.broodDay!==undefined?{broodEnergy:0}:{}),endReason:"removed",
+   })};
+   b.revision=2;b.timeline={events:[{kind:"relocate",at:"2026-12-17T15:00:00Z",detail:"pbi"}]};
+  }
+  b.pbi=projectKqBedPbi("run-example","bac",sim,parameters.has("retrait-pbi"));
+ }
+ if(parameters.has("depot")&&habitat)b.incidentNotices=projectKqBedIncidentNotices("bac",seedKqIncident(
+  createKqIncidentState(10),{id:"n1",zoneId:"bac",day:10,cause:"SCIARIDS"}));
+ if(parameters.has("depot")&&habitat)b.pbi=projectKqBedPbi("run-example","bac",careState.incidentSimulation);
+ if(parameters.has("macro")&&habitat){
+  b.pbi={status:"current",releases:Object.keys(KQ_BED_PBI_SPECIES).map(code=>({
+   id:`pbi:macro:${code}`,code,day:10,dueDay:12,elapsedDays:0,effect:"pending",visible:true,
+  }))};
+ }
+ const h=b.colonies.habitat;
+ const vacate=parameters.has("dernier"),reseed=parameters.has("reseed")||vacate, relocation=parameters.has("individu")||vacate, pbiWithdrawal=parameters.has("retrait-pbi");
+ if(reseed)h.wormLife.anecic={animals:[],serial:8,births:3,deaths:8};
+ if(parameters.has("root-reading")){
+  const water=parameters.get("root-reading")==="dry"?[20,45,77]:[68,54,75];
+  h.pockets={water,worms:[0,0,0],springtails:[0,0,0],woodlice:[0,0,0]};
+  h.airNow=false;
+ }
+ const mulchOptions={
+  residues:{priceCents:null,collectMinutes:null,days:12,slow:15,matter:2,food:2,nutrients:{n:8,p:5,k:5}},
+  leaves:{priceCents:500,collectMinutes:105,days:10,slow:12,matter:2,food:2,nutrients:{n:6,p:3,k:7}},
+  straw:{priceCents:450,collectMinutes:90,days:16,slow:18,matter:1,food:1,nutrients:{n:2,p:2,k:9}},
+  chips:{priceCents:650,collectMinutes:150,days:30,slow:10,matter:2,food:1},
+  jute:{priceCents:950,collectMinutes:null,days:24,slow:16,matter:0,food:0,nutrients:{n:0,p:0,k:0}},
+ };
+ if(organic)b.covered=false;
+ if(clover){
+  b.mulch={code:"straw",since:"2026-12-16T12:00:00Z",until:"2026-12-30T12:00:00Z",active:true};
+  if(parameters.has("grown"))b.companions=[{id:"8ff37e40-0c44-4d61-9430-f0ea52cb85de",species:"white-clover",container:"bed",
+   placement:{x:335,layer:0},position:1,stage:"flowering",biomass:78,cover:78,roots:66,flowers:78,water:62,rootLayer:0,plantedAt:b.mulch.since}];
+ }
+ let cashCents=20000,mulchWorkMinutes=pbiWithdrawal&&sessionStorage.getItem("test-withdraw-pbi")?30:60;
+ if(vacate)h.wormLife.epigeic.animals=h.wormLife.epigeic.animals.filter(a=>a.id===2);
+ const prior=relocation&&JSON.parse(sessionStorage.getItem("test-relocation")||"null");
+ const returned=vacate&&JSON.parse(sessionStorage.getItem("test-vacated-reseed")||"null");
+ if(prior){
+  h.wormLife.epigeic.animals=h.wormLife.epigeic.animals.filter(a=>a.id!==prior.individualId);
+  b.revision=2;
+  mulchWorkMinutes-=30;
+  if(vacate){b.colonies.observation.epigeic="vacated";b.colonies.worms=colony(0,"absent");}
+  b.timeline={events:[{kind:"relocate",at:"2026-12-17T15:00:00Z",detail:"epigeic:"+prior.individualId}]};
+  if(returned){
+   b.revision=3;
+   b.colonies.observation.epigeic="tracked";b.colonies.worms=colony(3,"steady");
+   h.wormLife.epigeic.animals=[3,4].map(id=>({id,age:20,stage:"adult",layer:returned.placement.layer,health:80,
+    release:{...returned.placement,introducedAt:"2026-12-17T15:01:00Z"}}));
+   b.timeline.events.push({kind:"introduce",at:"2026-12-17T15:01:00Z",detail:"epigeic"});
+   cashCents-=returned.expectedCents;
+  }
+ }
+ if(parameters.has("exces")){
+   b.colonies.observation.epigeic="tracked";
+   b.colonies.worms=colony(7,"excess");
+   b.colonies.canRelocate=true;
+ }
+
+ const inoculated=bench.posts.some(cmd=>cmd.action==="bed-mycorrhiza-inoculate");
+ if(myco){
+  b.mycorrhizaCanInoculate=!inoculated;
+  b.nitrogen={released:8,available:5,absorbed:3,threshold:12,lastSaved:false,tracking:true};
+  b.mulchNutrients={returned:{n:8,p:3,k:2},layer:null};
+  b.companionLitter={fresh:3,fragments:2,processed:1};
+  if(inoculated)b.mycorrhiza={runId:"mock-run",appliedAt:bench.times[0],state:"inoculated",progress:0,mobilizedP:0};
+  if(parameters.has("roots")){
+   b.worms=false;b.colonies.observation={epigeic:"absent",endogeic:"absent",anecic:"absent"};
+   h.wormLife={};h.mycelium=[0,0,0];b.mycorrhizaCanInoculate=false;
+   if(parameters.get("roots")==="established")b.mycorrhiza={runId:"mock-run",appliedAt:"2026-12-15T12:00:00Z",state:"established",progress:8,mobilizedP:2};
+  }
+ }
+ for(const [i,cmd] of bench.posts.entries()){
+  if(cmd.action==="bed-relocate-fauna"){
+   b.colonies.worms=colony(4,"steady");
+   b.colonies.canRelocate=false;
+   mulchWorkMinutes-=30;continue;
+  }
+
+  if(cmd.action==="bed-mycorrhiza-inoculate")continue;
+  if(cmd.action==="bed-companion-plant"){
+   const grown=parameters.has("grown");
+   b.companions=[{id:cmd.requestKey,species:cmd.species,container:cmd.container,position:cmd.position,placement:cmd.placement,
+    stage:grown?"flowering":"seedling",biomass:grown?78:12,cover:grown?78:12,roots:grown?66:10,
+    flowers:grown?78:0,water:62,rootLayer:0,shadedByStraw:!grown,plantedAt:bench.times[i]}];
+   cashCents-=cmd.expectedPriceCents;continue;
+  }
+  if(cmd.action==="bed-companion-prune"){
+   Object.assign(b.companions[0],{biomass:56,cover:56,stage:"growing",flowers:0});
+   b.companionLitter={fresh:22,fragments:0,processed:0,nitrogenCredited:0};continue;
+  }
+  if(cmd.action==="bed-mulch"){
+   b.covered=true;
+   b.mulch={code:cmd.material,since:bench.times[i],until:"2026-12-30T12:00:00Z",active:true};
+   b.mulchNutrients={returned:{n:0,p:0,k:0},layer:{reactive:true,decomposedPercent:0,
+    released:{n:0,p:0,k:0},remaining:mulchOptions[cmd.material]?.nutrients??{n:0,p:0,k:0}}};
+   cashCents-=cmd.expectedCents;mulchWorkMinutes-=cmd.expectedMinutes;continue;
+  }
+  if(cmd.action==="bed-fauna-reseed"){
+   const previous=h.wormLife[cmd.kind], release={...cmd.placement,introducedAt:bench.times[i]};
+   h.wormLife[cmd.kind]={...previous,serial:10,animals:[9,10].map(id=>({
+    id,age:16,stage:"adult",layer:cmd.placement.layer,health:84,release,
+   }))};
+   b.colonies.observation[cmd.kind]="tracked";
+   cashCents-=cmd.expectedCents;continue;
+  }
+  const k=cmd.action==="bed-fauna-reinforce"?cmd.kind:cmd.action==="bed-worms"?"endogeic":cmd.action==="bed-fauna"?"springtails":"woodlice";
+  const release={...cmd.placement,introducedAt:bench.times[i]};
+  const introduced={id:1,age:24,stage:"adult",layer:cmd.placement.layer,health:76,release};
+  if(cmd.action==="bed-fauna-reinforce"){
+   const roster=h.wormLife[k];
+   roster.animals.push({...introduced,id:roster.animals.length+1});
+   cashCents-=cmd.expectedCents;
+   continue;
+  }
+  b.faunaPlacements={...b.faunaPlacements,[k]:release};
+  b.colonies.observation[k]="tracked";
+  if(k==="endogeic"){b.colonies.wormGuilds.endogeic=true;h.wormLife.endogeic={animals:[introduced],births:0,deaths:0};cashCents-=750;}
+  else {
+   h.arthropodLife={...h.arthropodLife,[k]:{animals:[{...introduced,activity:"refuge"}],births:0,deaths:0}};
+   b.colonies[k]=colony(2,"steady");if(k==="springtails"){b.springtails=true;cashCents-=450;} else mulchWorkMinutes-=30;
+  }
+ }
+ return {zones:[z],cashCents,inventory:{},rules:{ingredients:{}},
+ livingSoil:{beds:{bac:b},requiredZoneIds:["bac"],mycorrhizaAvailable:myco,mlPerM2:250000,wormPriceCents:750,springtailPriceCents:450,compostFree:1,activeFaunaPlacement,activeFaunaReseed:reseed,individualFaunaRelocation:relocation,canVacateFauna:vacate,pbiWithdrawal,mulchWorkMinutes,
+ ...(clover?{companionOptions:{potCents:300,prices:{basil:500,"white-clover":250}}}:{}),
+ ...(organic?{mulchOptions,mulchDuringCulture:true,mulchStock:{leaves:2}}:{}),
+ ...(reinforcement?{faunaReinforcementCentsPerM2:{epigeic:750,endogeic:750,anecic:750,springtails:450,woodlice:500},faunaReinforcementCaps:{epigeic:3,endogeic:6,anecic:6,springtails:6,woodlice:5}}:{})}};
+}
+const plan0=createKqWarehouseStarter();
+const plan=getKqWarehouseQuote({...plan0,zones:[{...plan0.zones[0],id:"bac",name:"Bac Est",active:true,width:2,height:1}]}).nextState;
+let careState={...startKqGame(442,{warehouse:getKqWarehouseRunSnapshot(plan,0,"bac"),careInvestigations:true}),incidentVersion:1,incidentSimulation:createKqIncidentState(10)};
+const pbiInventory=()=>[
+ {productCode:"CARE-STRATIOLAELAPS",quantity:2-bench.careUsed},{productCode:"CARE-ORIUS",quantity:1},
+];
+const original=window.fetch.bind(window);
+window.fetch=async (url,options={})=>{
+ const path=String(url);
+ if(new URLSearchParams(location.search).has("http-medium")&&path.startsWith("/api/arena/placard/warehouse/medium")){
+  const cmd=options.method==="POST"?JSON.parse(options.body):null;
+  if(cmd?.action==="bed-fauna-relocate-one")bench.relocationAttempts.push(cmd);
+  if(cmd?.action==="bed-fauna-reseed")sessionStorage.setItem("test-vacated-reseed",JSON.stringify(cmd));
+  return original(url,options);
+ }
+ if(new URLSearchParams(location.search).has("depot")){
+  if(path.includes("/runs?"))return Response.json({activeRun:{runId:"run-example",zoneId:"bac",state:careState}});
+  if(path.includes("/placard/care?"))return Response.json({cashCents:20000,catalog:[],inventory:pbiInventory()});
+  if(path.includes("/runs/run-example/care")&&options.method==="POST"){
+   const body=JSON.parse(options.body),replayed=bench.carePosts.some(p=>p.requestKey===body.requestKey);
+   bench.carePosts.push(body);
+   if(!replayed){careState={...careState,incidentSimulation:kqQueueRunCare(careState,body.productCode,body.requestKey,body.target,undefined,{...body.placement,at:new Date().toISOString()})};bench.careUsed++;}
+   if(bench.carePosts.length===1)return Response.json({error:"Réponse perdue (test)"},{status:503});
+   return Response.json({state:{...careState,incidentSimulation:undefined},updatedAt:new Date().toISOString(),inventory:pbiInventory(),cashCents:20000,chargedCents:0,replayed});
+  }
+ }
+ if(!path.includes("/warehouse/medium"))return original(url,options);
+ if(options.method!=="POST"&&path.includes("habitat=1"))bench.habitatReads++;
+ if(options.method==="POST"){
+  const cmd=JSON.parse(options.body);
+  if(cmd.action==="bed-fauna-reseed")bench.reseedAttempts.push(cmd);
+  if(cmd.action==="bed-fauna-reseed"&&new URLSearchParams(location.search).has("dernier")){
+   sessionStorage.setItem("test-vacated-reseed",JSON.stringify(cmd));
+   return Response.json(snapshot(true),{headers:{"X-Kq-Medium-Account":"audit-test"}});
+  }
+
+  if(cmd.action==="bed-pbi-withdraw"){
+   bench.withdrawalAttempts.push(cmd);
+   if(!sessionStorage.getItem("test-withdraw-pbi")){
+    sessionStorage.setItem("test-withdraw-pbi",JSON.stringify(cmd));
+    return Response.json({error:"Réponse perdue (test)"},{status:503});
+   }
+   return Response.json(snapshot(true),{headers:{"X-Kq-Medium-Account":"audit-test"}});
+  }
+  if(cmd.action==="bed-fauna-relocate-one"){
+   bench.relocationAttempts.push(cmd);
+   if(!sessionStorage.getItem("test-relocation")){
+    sessionStorage.setItem("test-relocation",JSON.stringify(cmd));
+    return Response.json({error:"Réponse perdue (test)"},{status:503});
+   }
+   return Response.json(snapshot(true),{headers:{"X-Kq-Medium-Account":"audit-test"}});
+  }
+  if(!bench.posts.some(p=>p.requestKey===cmd.requestKey)){
+   bench.posts.push(cmd);bench.times.push(new Date().toISOString());bench.introduced=true;
+   if(cmd.action==="bed-fauna-reseed")return Response.json({error:"Réponse perdue (test)"},{status:503});
+  }
+ }
+ return Response.json(snapshot(String(url).includes("habitat=1")),{headers:{"X-Kq-Medium-Account":"audit-test"}});
+};
+const specimenDate="2026-12-10T00:00:00.000Z";
+const specimenStart=Date.parse(specimenDate);
+const specimen=createKqCultureCycle({profile:getKqBuddieCultivationProfile("HH2026-002",2),businessStartedAt:specimenDate,plantedAt:specimenStart});
+function Trial(){
+ const [stock,setStock]=React.useState(0);
+ const [,redrawStock]=React.useReducer(n=>n+1,0);
+ const product={kind:"consumable",code:"CARE-TERRALBA-LC1",name:"Lombricompost",availableQuantity:stock,reservedQuantity:0,packPriceCents:690,chargesPerPack:10};
+ const inoculant={...product,code:"CARE-TERRALBA-RI1",name:"Endomycorhize Terralba",chargesPerPack:1,
+  availableQuantity:bench.posts.some(p=>p.action==="bed-mycorrhiza-inoculate")?0:1};
+ const preparations={state:{items:[product,inoculant],cashCents:20000-stock*69},lastPackPurchase:stock?{code:product.code,charges:10}:null,
+  act:cmd=>{bench.shopOrder=cmd;setStock(x=>x+10);},refresh:redrawStock,busy:false,uncertain:false};
+ const search=new URLSearchParams(location.search);
+ const day=search.get("canopy");
+ const moments={seed:Date.parse(specimen.events[0].opensAt)+1,veg:Date.parse(specimen.events[2].opensAt)-KQ_GAME_DAY_MS*2,
+   start:Date.parse(specimen.events[2].opensAt)+KQ_GAME_DAY_MS*3,full:Date.parse(specimen.events[3].opensAt)+KQ_GAME_DAY_MS*2};
+ const at=day===null?undefined:moments[day]??specimenStart+Number(day)*KQ_GAME_DAY_MS;
+ const nitrogen=search.get("root-n");
+ const cycle=nitrogen?{...specimen,rootNitrogenVersion:1,rootPKVersion:1,rootMgVersion:1,stage:"maturation",events:specimen.events.map((e,i)=>
+  i===3?{...e,openedAt:e.opensAt,rootNitrogen:{at:e.opensAt,demand:7,availableBefore:0,
+   credited:nitrogen==="recovering"?8:0,taken:nitrogen==="recovering"?7:0,remaining:nitrogen==="recovering"?1:0,
+   shortStreak:nitrogen==="recovering"?0:2,deficiencyActive:nitrogen!=="recovering",status:nitrogen},rootPK:{
+   p:{at:e.opensAt,demand:4,availableBefore:0,credited:0,taken:0,remaining:0,shortStreak:2,
+      deficiencyActive:true,status:"deficient",observedReturn:9},
+   k:{at:e.opensAt,demand:6,availableBefore:3,credited:4,taken:6,remaining:1,shortStreak:0,
+      deficiencyActive:false,status:"recovering",observedReturn:14}},rootMg:{at:e.opensAt,demand:2,availableBefore:0,
+      credited:nitrogen==="recovering"?3:0,taken:nitrogen==="recovering"?2:0,remaining:nitrogen==="recovering"?1:0,
+      shortStreak:nitrogen==="recovering"?0:2,deficiencyActive:nitrogen!=="recovering",status:nitrogen,
+      observedReturn:nitrogen==="recovering"?3:0}}:e)}
+  :search.has("cut")?{...specimen,harvestedAt:specimen.events[4].opensAt}:specimen;
+ return <main data-kq-skin="estran"><KqLivingBedControls careInsideCutaway={search.has("exces")||search.has("individu")||search.has("retrait-pbi")||search.has("dernier")} pbiRunId={search.has("depot")?"run-example":undefined} zoneId="bac" cultureStage="Croissance" cultureCycle={day===null?undefined:cycle} cultureServerNow={at} disabled={false} onPaid={()=>{}} preparations={preparations}/></main>;
+}
+createRoot(document.getElementById("root")).render(<Trial/>);

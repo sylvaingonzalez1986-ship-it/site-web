@@ -1,0 +1,6 @@
+ImageGen intégré · référence complémentaire de fabrication, hors jeu
+Image source : vraie capture de la recette navigateur output/village-3d/bibliotheque-844x390.png (base ef9556c), entrée Quartier et caméra isométrique.
+
+undefined
+
+Contrôle de la référence retenue : les petits seuils en pavés et la distinction pierre/chêne/ardoise sont lisibles ; les gouttières sont volontairement discrètes. Le dessin généré simplifie et décale certains volumes (porche, phare, ponton) : ne reprendre ni les emprises, ni les proportions du quartier dans le code. Pour ces invariants, la capture originale et la scène en jeu restent les références. Cette image n’est pas un rendu du jeu et n’est pas chargée en partie.

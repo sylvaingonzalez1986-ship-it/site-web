@@ -365,3 +365,59 @@
 .companionFields {display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0;}
 .companionFields label {flex:1 1 8rem;min-width:0;}
 .companionFields select {display:block;width:100%;min-height:44px;font:inherit;}
+
+.soilFlow{margin-block:0 .7rem;padding:.54rem .64rem .28rem;border:1px solid #879e81;border-radius:.37rem;background:#f5efd8;color:#213b31}
+.soilFlow h4{margin:0 0 .45rem;font-size:1rem}
+.soilFlowPath{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.56rem;margin:.13rem 0 .66rem;position:relative}
+.soilFlowPath::before{content:"";position:absolute;inset-inline:16%;inset-block-start:17px;border-block-start:2px dashed #7b8b73}
+.soilFlowPath li{z-index:1;display:grid;justify-items:center;gap:.22rem;font-size:.79rem;font-weight:750;text-align:center;line-height:1.13}
+.soilFlowPath svg{width:35px;height:35px;padding:8px;stroke:#fff8df;background:#826040;border-radius:50%;box-sizing:border-box}
+.soilFlowPath li:nth-child(2) svg{background:#a45129}
+.soilFlowPath li:nth-child(3) svg{background:#246a54}
+.soilFlow>button{width:100%;margin-bottom:.22rem}
+.soilFlow>details{border-block-start:1px solid #89967e77;margin:0}
+
+/* Compact strip: four instruments on one horizontal line, even in portrait. */
+.dashboard{
+ --console-ivory:#fff0cc;--console-line:#ebca8b69;--console-dial:clamp(46px,14vw,62px);
+ color:var(--console-ivory);border:2px solid #182e27;border-radius:.6rem;
+ background:#25483d url("/placard/soil/console-atelier-bois-v1.webp") center/100% 100% no-repeat;
+ padding:.65rem .32rem .15rem;
+ box-shadow:0 2px 0 #182e27;
+}
+.gaugeLine{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;align-items:start;padding:.1rem 0 .45rem}
+.gaugeControl{
+ display:grid;place-items:start center;align-content:start;gap:.28rem;min-width:0;min-height:44px;
+ padding:.13rem 0 .30rem;background:transparent;color:var(--console-ivory);border:0;border-radius:.24rem;cursor:pointer;
+ font:750 clamp(.73rem,2.4vw,.88rem)/1.2 var(--font-body,system-ui),sans-serif;
+}
+.gaugeControl[aria-expanded=true]{box-shadow:inset 0 -3px #f7bd4c}
+[data-bed-dashboard] .dashboardLinks button[aria-expanded=true]{text-decoration:underline;text-underline-offset:.25em}
+.gaugeControl:focus-visible,.dashboardLinks button:focus-visible{outline:2px solid #ffe6a2;outline-offset:-2px}
+.gaugeControl:disabled,.dashboardLinks button:disabled{opacity:.64;cursor:default}
+.dashboardLinks{display:flex;justify-content:center;flex-wrap:wrap;gap:0;margin-inline:.25rem;border-top:1px solid var(--console-line)}
+.dashboardLinks button{
+ min-height:44px;padding:.14rem .5rem;background:transparent;border:0;color:#ffdc9b;cursor:pointer;
+ font:700 clamp(.72rem,2.8vw,.86rem)/1.15 system-ui,sans-serif
+}
+.dashboardLinks button+button{border-inline-start:1px solid var(--console-line)}
+.dashboardAlerts[data-bed-alert-strip]{
+ color:#6d351d;background:transparent;border:0;align-items:baseline;margin:.35rem 0 .05rem;padding:.1rem .25rem;
+ font-size:.75rem;line-height:1.35;
+}
+.dashboardAlerts[data-bed-alert-strip] button{
+ background:transparent;border:0;min-height:44px;padding:.1rem .2rem;color:#793a1e;
+ text-decoration:underline;text-underline-offset:.2em;font:inherit;font-weight:780;cursor:pointer;
+}
+.dashboardNotice{margin:0;padding:0 .4rem .3rem;text-align:center;color:#ffdb9e;font:650 .75rem/1.26 system-ui,sans-serif}
+
+/* The cutaway puts the species portraits first. Only the chosen family expands. */
+.colonyPanel[data-visual-fauna]{margin:0;padding:0;border:0}
+.faunaChoices[data-fauna-selected] > [data-fauna-choice]{display:none}
+.faunaChoices[data-fauna-selected=worms] > [data-fauna-choice=worms],
+.faunaChoices[data-fauna-selected=springtails] > [data-fauna-choice=springtails],
+.faunaChoices[data-fauna-selected=woodlice] > [data-fauna-choice=woodlice],
+.faunaChoices[data-fauna-selected=fungi] > [data-fauna-choice=fungi]{display:grid}
+.colonyPanel[data-visual-fauna] .faunaChoices :is(li>small,li>strong,details>small){color:#fff1d2;padding-inline-start:0}
+.colonyPanel[data-visual-fauna] .faunaChoices li>button{margin-inline-start:0}
+.colonyPanel[data-visual-fauna] .faunaChoices summary{cursor:pointer;min-height:44px;align-content:center}

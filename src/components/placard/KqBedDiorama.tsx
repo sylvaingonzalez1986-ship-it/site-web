@@ -17,6 +17,13 @@ const covers:Record<KqMulchCode,readonly string[]>={
   residues:["#796433","#665537","#b57f40","#9c884d"],
   straw:["#c19a49","#e5bf61","#aa7b34","#f5d485"],
   chips:["#a6653b","#71452e","#b98459","#daab68"],
+  "terralba-alfalfa":["#596c36","#3a5028","#9a9655","#63723d"],
+  "terralba-nettle":["#626d29","#435122","#838e41","#1f3c1f"],
+  "terralba-horsetail":["#98985b","#676a36","#ada961","#707c3d"],
+  "terralba-comfrey":["#60562d","#483d29","#867d41","#584c31"],
+  "kitchen-compost":["#593620","#845531","#b38354","#815239"],
+  "garden-greens":["#66823b","#8f9e48","#526431","#b09b52"],
+  "coffee-compost":["#3b261f","#684130","#815736","#92623d"],
   jute:["#ca955d","#ac814f","#91693b","#c79759"],
 };
 const lightShaft="M-50 -390L85 -390L450 225H229Z M108 -390L148 -390L560 225H492Z";

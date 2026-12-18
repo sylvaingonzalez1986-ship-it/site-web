@@ -3,9 +3,18 @@ import { createInteriorPortrait } from "./interior-residents";
 
 type Finish = Parameters<Art["box"]>[6];
 
+/** Oak boards run along the rim and are cut flush to the desktop bevel. */
+function deskPlankInlay(a: Art, x: number, y: number, z: number, w: number, d: number) {
+  for (let i = 0; i < 5; i++) {
+    const depth = d * .177, at = z + (i - 2) * d * .179;
+    a.box(w * .92, .012, depth, x, y, at, "honey", [0, 0, 0], [.88, .97, .92, 1, .9][i]);
+  }
+}
+
 function desk(a: Art, x: number, z: number, w: number, d: number, rounded = false) {
   const thickness = rounded ? 0.14 : 0.18;
   a.bevelBox(w, thickness, d, 0.051, x, 0.88, z, "honey");
+  deskPlankInlay(a, x, 0.88 + thickness / 2 + .003, z, w, d);
   a.bevelBox(w - 0.14, 0.075, d - 0.1, 0.023, x, 0.78, z, rounded ? "teal" : "wood");
   for (const side of [-1, 1]) {
     const leg = x + side * w * 0.36;
@@ -19,15 +28,24 @@ function desk(a: Art, x: number, z: number, w: number, d: number, rounded = fals
       }
     }
   }
-  a.box(w * 0.66, 0.015, d * 0.64, x, 0.979, z, "darkTeal");
+  a.box(w * 0.66, .015, d * .64, x, .986, z, "darkTeal");
+  for (const front of [-1, 1]) {
+    a.box(w * .58, .047, .028, x, .80, z + front * d * .451, "walnut");
+    a.box(w * .56, .010, .022, x, .812, z + front * d * .469, "honey");
+  }
 }
 
 function bankDesk(a: Art, x: number, z: number, w: number, d: number) {
   a.bevelBox(w, 0.16, d, 0.055, x, 0.91, z, "honey");
+  deskPlankInlay(a, x, .995, z, w, d);
   a.bevelBox(w - 0.038, 0.071, d - 0.047, 0.022, x, 0.824, z, "walnut");
   a.box(w * 0.82, 0.13, d * 0.79, x, 0.74, z, "wood");
   a.box(w * 0.59, 0.017, d * 0.67, x, 0.999, z, "bronze");
-  a.bevelBox(w * 0.58, 0.026, d * 0.64, 0.012, x, 1.005, z, "velvet");
+  a.bevelBox(w * .58, .026, d * .64, .012, x, 1.005, z, "velvet");
+  for (const front of [-1, 1]) {
+    a.box(w * .917, .018, .014, x, .91, z + front * d * .50, "walnut");
+    a.box(w * .875, .013, .018, x, .927, z + front * d * .50, "honey");
+  }
   for (const side of [-1, 1]) {
     const baseX = x + side * w * 0.347;
     a.bevelBox(w * 0.29, 0.097, d * 0.83, 0.023, baseX, 0.066, z, "walnut");
@@ -36,7 +54,8 @@ function bankDesk(a: Art, x: number, z: number, w: number, d: number) {
       a.bevelBox(w * 0.227, 0.155, 0.049, 0.013, baseX, y, z + d * 0.394, "wood");
       a.frame(w * 0.197, 0.118, baseX, y, z + d * 0.416, "honey", 0.015);
       a.box(0.075, 0.03, 0.022, baseX, y, z + d * 0.441, "bronze");
-      a.torus(0.031, 0.009, baseX, y - 0.014, z + d * 0.451, "brass", [0.31, 0, 0]);
+      a.torus(.031, .009, baseX, y - .014, z + d * .451, "brass", [.31, 0, 0]);
+      for (const side of [-1, 1]) a.box(.017, .017, .009, baseX + side * w * .085, y+.037, z + d * .437, "bronze");
     }
     a.box(0.036, 0.49, d * 0.61, baseX + side * w * 0.13, 0.427, z, "wood");
     for (const dy of [-0.21, 0.21]) a.box(0.045, 0.035, d * 0.68, baseX + side * w * 0.135, 0.427 + dy, z, "honey");
@@ -64,14 +83,16 @@ function ledger(a: Art, x: number, y: number, z: number, w = 0.58) {
 function chair(a: Art, x: number, z: number, leather: Finish, facingFront = true) {
   const sign = facingFront ? -1 : 1;
   a.box(0.76, 0.13, 0.66, x, 0.48, z, "wood");
-  a.box(0.69, 0.13, 0.59, x, 0.59, z, leather);
+  a.bevelBox(.69, .13, .59, .035, x, .59, z, leather);
+  a.box(.64, .022, .025, x, .582, z - sign * .29, "bronze");
   a.box(0.82, 0.85, 0.15, x, 0.91, z + sign * 0.31, "wood", [sign * 0.09, 0, 0]);
-  a.box(0.69, 0.71, 0.14, x, 0.93, z + sign * 0.24, leather, [sign * 0.09, 0, 0]);
+  a.bevelBox(.69, .71, .14, .035, x, .93, z + sign * .24, leather, [sign * .09, 0, 0]);
+  for (const seam of [-.235, .235]) a.box(.021, .52, .026, x + seam, .944, z + sign*.167, leather, [sign*.09, 0, 0], .82);
   for (const dx of [-0.31, 0.31]) {
     a.box(0.09, 0.49, 0.1, x + dx, 0.25, z - 0.22, "wood");
     a.box(0.09, 0.49, 0.1, x + dx, 0.25, z + 0.22, "wood");
     a.box(0.095, 0.1, 0.58, x + dx * 1.23, 0.76, z, "honey");
-    for (let n = 0; n < 5; n++) a.sphere(0.021, x + dx, 0.67 + n * 0.13, z + sign * 0.14, "gold");
+    for (let n = 0; n < 5; n++) a.box(.034, .032, .02, x+dx, .67+n*.13, z+sign*.14, "brass", [0, 0, Math.PI/4]);
   }
 }
 
@@ -149,7 +170,9 @@ function shelves(a: Art, x: number, z: number, w: number, files = false) {
   for (const side of [-1, 1]) a.box(0.11, 2.22, 0.48, x + side * (w / 2 - 0.05), 1.11, z, files ? "wood" : "teal");
   for (let row = 0; row < 4; row++) {
     const y = 0.21 + row * 0.56;
-    a.box(w, 0.076, 0.51, x, y, z, files ? "honey" : "teal");
+    a.box(w, .076, .51, x, y, z, files ? "honey" : "teal");
+    a.box(w*.96, .029, .028, x, y+.008, z+.261, files ? "walnut" : "wood");
+    for (const side of [-1,1]) a.box(.045, .05, .027, x+side*(w*.44), y-.048, z+.226, "bronze");
     const count = files ? 4 : 9;
     for (let n = 0; n < count; n++) {
       const bx = x + (n - (count - 1) / 2) * (w - 0.17) / count;
@@ -161,7 +184,10 @@ function shelves(a: Art, x: number, z: number, w: number, files = false) {
       if (files) {
         a.box(width * 0.5, 0.06, 0.06, bx - width * 0.17, y + h + 0.07, z - 0.02, color);
         a.box(width * 0.93, 0.022, 0.018, bx, y + 0.105, z + 0.197, "limestone");
-      } else a.sphere(0.016, bx, y + 0.12, z + 0.198, "ink", [1, 1, 0.25]);
+      } else {
+        a.box(width*.64,.012,.008,bx,y+.124,z+.198,"bronze");
+        a.box(width*.51,.012,.008,bx,y+.108,z+.198,"ink");
+      }
     }
   }
   a.box(w + 0.13, 0.09, 0.56, x, 2.21, z, files ? "honey" : "teal");
@@ -364,7 +390,12 @@ export function furnishOffice(a: Art, room: "bank" | "office") {
   if (!bank) foliage(a, -0.9, 2.26, -4.11, 0.7, true);
   for (const side of [-1, 1]) {
     a.box(2.7, 0.024, bank ? 4.7 : 3.5, side * 2.35, 0.029, 0.9, bank ? "bronze" : "wood");
-    a.box(2.55, 0.024, bank ? 4.56 : 3.36, side * 2.35, 0.043, 0.9, bank ? "velvet" : "apricot");
+    const rugDepth = bank ? 4.56 : 3.36, rugX = side * 2.35;
+    a.box(2.55, .024, rugDepth, rugX, .043, .9, bank ? "velvet" : "apricot");
+    for (const edge of [-1,1]) {
+      a.box(.041,.009,rugDepth-.22,rugX+edge*1.17,.06,.9,bank?"brass":"walnut");
+      a.box(2.34,.009,.041,rugX,.06,.9+edge*(rugDepth/2-.14),bank?"brass":"walnut");
+    }
   }
   if (bank) {
     a.bevelBox(0.06, 0.23, 0.15, 0.027, -5.36, 1.58, -2.18, "bronze");

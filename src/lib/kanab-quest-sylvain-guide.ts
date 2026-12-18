@@ -139,8 +139,8 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   care: {
     title: "Examiner les signes",
     instruction: "Lis les signes de cette culture avant de décider si tu interviens.",
-    body: "Dans Soins, lis les signes de Santé de la culture. Tu peux examiner de plus près ou comparer les pistes sans acheter ni appliquer un soin. Si un soin est déjà appliqué, attends le bilan avant d’en prévoir un autre.",
-    action: "Repérer les signes", targets: ["care-signs", "care"], destination: CAMPAIGN,
+    body: "Lis les signes de cette culture. Dans un bac vivant, ouvre la coupe, puis Nutrition → Examiner la plante. Pour les autres supports, passe par Soins. Lire les signes ne coûte rien. Si un soin est en cours, attends son bilan.",
+    action: "Repérer les signes", targets: ["care-signs", "cutaway-examine", "cutaway-care-menu", "care"], destination: CAMPAIGN,
   },
   zones: {
     title: "Gérer tes zones",

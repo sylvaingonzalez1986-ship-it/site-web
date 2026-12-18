@@ -387,6 +387,17 @@ function createBoat(material: THREE.MeshStandardMaterial) {
   p.beam(C.ink,[.40,1.88,.62],[.40,2.18,.62],.012);
   p.box(C.cream,[.60,1.84,.62],[.40,.20,.018],[0,0,-.10]);
   p.box(C.gold,[.60,1.83,.633],[.05,.19,.01]);
+  // Thin glazing frames, stern tread and brass cleats. They move with the hull
+  // as one batch and do not interfere with the animated gear.
+  for (const side of [-1,1]) {
+    const x = side*.454;
+    p.box("#6e9593", [x,1.05,.55],[.024,.24,.14]);
+    p.box(C.cream, [side*.465,1.185,.444],[.025,.030,.48]);
+    p.box(C.darkWood, [side*.500,.470,-1.34],[.155,.070,.075]);
+    p.beam(C.gold,[side*.53,.48,-1.37],[side*.48,.48,-1.29],.018);
+    for(let i=0;i<5;i++) p.box(i%2?"#af8052":"#bd9561",[side*.18,.424,-1.31+i*.062],[.26,.017,.041]);
+  }
+  p.beam(C.ink,[-.28,1.13,.824],[.20,1.03,.824],.011);
   // Work on the port side: the initial camera can see the line and catch over water.
   p.ball(C.gold,[-.22,.91,-.61],.16,[.83,1.5,.85]);
   p.ball("#e7bc87",[-.22,1.18,-.61],.115);

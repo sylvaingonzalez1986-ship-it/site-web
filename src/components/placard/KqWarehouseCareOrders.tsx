@@ -153,6 +153,7 @@ export function KqWarehouseCareOrders({
   const [quote, setQuote] = useState<KqWarehouseCareQuote | null>(null);
   const [notice, setNotice] = useState<{ message: string; screenReaderOnly?: boolean } | null>(null);
   const [receiptZoneId, setReceiptZoneId] = useState<string | null>(null);
+  const [lastSuggestion, setLastSuggestion] = useState<WarehouseCareTarget | null>(null);
   const [lastTarget, setLastTarget] = useState<WarehouseCareTarget | null>(null);
   const [pickedProduct, setPickedProduct] = useState<string | null>(null);
   const [hoveredTarget, setHoveredTarget] = useState<KqCareSceneTarget | null>(null);
@@ -371,6 +372,13 @@ export function KqWarehouseCareOrders({
       setQuote(null);
       chooseProduct(null);
     }
+  } else if (target?.fromCutaway && target.section === "products" && target.productCode && target.zoneId
+    && target !== lastSuggestion && state && !locked && !error) {
+    // A recommendation opens only its draft. Quote and confirmation still use the real workflow.
+    setLastSuggestion(target);
+    const chosen = shelfProducts.find(item => item.recipe === target.productCode);
+    const destination = {kind: "zone", id: target.zoneId} as const;
+    if (chosen && chosen.quantity > 0 && !targetReason(destination, chosen.id)) prepareProduct(chosen.id, destination);
   }
 
   function focusPanel() {
@@ -668,7 +676,8 @@ export function KqWarehouseCareOrders({
     const destination = { kind: "zone", id: zoneId } as const;
     const availableHere = (article: typeof shelfProducts[number]) => article.quantity > 0
       || !!connected && station?.status === "ready" && station.productCode === article.recipe;
-    const recipes = shelfProducts.filter(article => article.recipe);
+    const focusRecipe = target?.fromCutaway && target.section === "products" && target.zoneId === zoneId ? target.productCode : null;
+    const recipes = shelfProducts.filter(article => article.recipe && (!focusRecipe || article.recipe === focusRecipe));
     const reason = recipes[0] ? targetReason(destination, recipes[0].id) : nutritionNeedReason(need);
     if (reason && !compact) return <p className={styles.notice}>{reason}</p>;
     const stocked = recipes.filter(availableHere);
@@ -1086,7 +1095,7 @@ export function KqWarehouseCareOrders({
             </select></label>}
             {!quote && <button type="button" data-primary data-care-order-preview disabled={!manualTargets.length || !operators.some(item => item.actorId === actorId)}
               onClick={() => void act({ action: "quote", kind, zoneIds: manualTargets, actorId, productCode: kind === "nutrition" ? product : undefined })}>
-              <Droplets size={17} aria-hidden="true" /> {kind === "water" ? target?.fromCutaway ? "Voir le devis" : "Voir l’arrosage" : "Voir la préparation"}
+              <Droplets size={17} aria-hidden="true" /> {kind === "water" ? target?.fromCutaway ? "Lancer l’arrosage" : "Voir l’arrosage" : "Voir la préparation"}
             </button>}
           </fieldset>
           {quote && <div id={`${id}-quote`} className={styles.stack} tabIndex={-1} aria-label="Aperçu de l’intervention" data-care-order-quote>

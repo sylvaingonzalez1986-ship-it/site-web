@@ -1,10 +1,12 @@
+import {withKqBedPbi} from "@/lib/supabase/kq-bed-pbi-reading-backend";
 import { NextResponse } from "next/server";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
 import { KQ_MEDIUM_ACCOUNT, parseKqMediumRequest } from "@/lib/kq-medium-recipes";
-import { getKqWarehouseCare } from "@/lib/supabase/kanab-quest-warehouse-care-backend";
+import { getKqWarehouseCare,getKqWarehouseCareWithClock } from "@/lib/supabase/kanab-quest-warehouse-care-backend";
+import { settleKqIncidents } from "@/lib/supabase/kanab-quest-incidents-backend";
 import { settleKqCultureCycles } from "@/lib/supabase/kanab-quest-culture-cycle-backend";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 
@@ -22,6 +24,12 @@ const feedback:Record<string,string>={
  kq_pot_retired:"Les pots en tissu ne sont plus en vente. Tes anciens pots restent en stock.",
  kq_bed_mix_invalid:"Vérifie les dosages par m² et laisse assez de terreau de base.",
  kq_bed_mix_quote_changed:"Le stock ou le tarif a changé. Calcule de nouveau le mélange.",
+ kq_bed_mycorrhiza_roots:"L’inoculant s’applique aux racines vivantes, en début de culture.",
+ kq_bed_mycorrhiza_stock:"Aucune dose d’inoculant disponible. Vérifie le stock et les livraisons.",
+ kq_bed_mycorrhiza_exists:"Cette culture a déjà reçu son inoculant.",
+ kq_bed_reinforce_population:"Il faut une colonie vivante confirmée pour la renforcer. Actualise le bac.",
+ kq_bed_reinforce_capacity:"Cette colonie a atteint sa capacité. Rien n’a été débité.",
+ kq_bed_reinforce_habitat:"Cette famille a besoin d’un paillage adapté avant le renfort.",
  kq_bed_arthropod_reseed_water:"Réhydrate ce bac sans le saturer avant d’y réintroduire des habitants.",
  kq_bed_arthropod_reseed_habitat:"Il faut un bac remis en état et un couvert adapté.",
  kq_bed_arthropod_reseed_population:"Cette famille n’est pas déclarée éteinte. Actualise le bac.",
@@ -33,10 +41,15 @@ const feedback:Record<string,string>={
  kq_bed_feed_unused:"Cet apport n’est pas utile maintenant : vérifie la réserve et l’entretien.",
  kq_bed_worm_habitat:"Ce bac contient déjà des vers ou doit être remis en état.",
  kq_bed_woodlouse_habitat:"Il faut un paillage organique actif et un bac libre pour installer les cloportes.",
+ kq_bed_pbi_missing:"Ce groupe n’est plus présent. Actualise le relevé pour vérifier les lâchers.",
+ kq_bed_pbi_pending:"Attends le bilan du lâcher avant de déplacer le groupe.",
+ kq_bed_relocate_individual:"Cet habitant n’est plus disponible. Actualise le relevé pour en choisir un autre.",
+ kq_bed_relocate_last:"Le dernier habitant suivi de cette famille reste dans le bac.",
  kq_bed_no_colony_excess:"La population a changé : il n’y a plus d’excédent à retirer.",
  kq_bed_recycle_unavailable:"Les vers ne peuvent pas lancer ce recyclage. Vérifie les résidus, le couvert et l’apport en cours.",
  kq_bed_mulch_empty:"Ce bac n’a plus de paillage à retirer.",
  kq_bed_mulch_present:"Remets le bac en état ou retire le couvert précédent avant de pailler.",
+ kq_bed_topdress_present:"Attends la fin de la décomposition du dépôt en cours.",
  kq_bed_mulch_origin:"Cette façon d’obtenir le paillage n’est pas disponible.",
  player_tour_busy:"Ton personnage est en déplacement pour une tournée.",
  kq_bed_compost:"Il manque des doses libres de lombricompost dans ton stock.",
@@ -89,14 +102,22 @@ async function requestMedium(request?:Request,refreshHabitat=false) {
   // The explicit habitat view uses the same offline catch-up as Irrigation.
   // Settle already-authorized water orders before interpreting dry intervals.
   const action=received?.command.action;
-  if(refreshHabitat||action?.startsWith("bed-companion-")||action==="bed-mulch"||action==="bed-mulch-remove"||action==="bed-water-rest"||action==="bed-arthropod-reseed")await getKqWarehouseCare(account);
-  if(received?.command.action==="fill-olla"||received?.command.action==="repot")await settleKqCultureCycles(account);
+  const movedIndividual=received?.command.action==="bed-fauna-relocate-one"?received.command:undefined;
+  const withdrawnGroup=received?.command.action==="bed-pbi-withdraw"?received.command:undefined;
+  const observation=refreshHabitat||movedIndividual||withdrawnGroup?await getKqWarehouseCareWithClock(account):undefined;
+  if(withdrawnGroup&&observation)await settleKqIncidents(account,observation.clock);
+  if(!refreshHabitat&&(action?.startsWith("bed-companion-")||action==="bed-mulch"||action==="bed-topdress"||action==="bed-mulch-remove"||action==="bed-water-rest"||action==="bed-arthropod-reseed"||action==="bed-fauna-reseed"||action==="bed-fauna-reinforce"||action==="bed-mycorrhiza-inoculate"))await getKqWarehouseCare(account);
+  if(received?.command.action==="fill-olla"||received?.command.action==="repot"||received?.command.action==="bed-topdress")await settleKqCultureCycles(account);
   const {data,error}=await createSupabaseServiceClient().rpc("rpc_kq_medium",{p_user_id:account,p_request_key:received?.requestKey??null,p_command:received?.command??null});
   if(error){
     const token=error.message.split(/[^a-z_]/).find(x=>Object.hasOwn(feedback,x));
-    return token?respond({error:feedback[token]},409,account):respond({error:"Atelier momentanément indisponible."},503,account);
+    const message=withdrawnGroup&&token==="kq_bed_plan_changed"
+      ?"Le relevé du bac a changé. Actualise-le, puis sélectionne de nouveau ce groupe." :token?feedback[token]:undefined;
+    return message?respond({error:message},409,account):respond({error:"Atelier momentanément indisponible."},503,account);
   }
-  return data?respond(data,200,account):respond({error:feedback.kq_medium_profile},409,account);
+  if(!data)return respond({error:feedback.kq_medium_profile},409,account);
+  const observedZone=withdrawnGroup?.zoneId??movedIndividual?.zoneId??(refreshHabitat&&request?new URL(request.url).searchParams.get("zone"):null);
+  return respond(observedZone&&observedZone.length<=80?await withKqBedPbi(account,data,observedZone,observation?.clock):data,200,account);
  }catch{return respond({error:"Atelier momentanément indisponible."},503,account);}
 }
 export async function GET(request:Request){const habitat=!!request&&new URL(request.url).searchParams.get("habitat")==="1";return habitat?requestMedium(request,true):requestMedium();}

@@ -1,3 +1,4 @@
+import { advanceKqPbiRation, canKqPbiRelay, KQ_PBI_RELAY_PRESSURE, endKqPbiAtHarvest, isKqPbiCohort, kqPbiReleaseReceipt, MAX_KQ_PBI_COHORTS, needsKqPbiRation, recordKqPbiCohort, type KqPbiCohort } from "./kq-pbi-cohort";
 import { KQ_TERRALBA_EFFECTS } from "./kq-terralba-effects";
 import { getKqLivingInterventionDelay } from "./kanab-quest-incident-delays";
 import type { KqCareSector } from "./kanab-quest-care-spatial";
@@ -50,7 +51,8 @@ export type KqIncidentExposureEdge = {
   targetProtection?: { pest: number; disease: number };
 };
 export type KqIncidentState = {
-  version: 1; day: number; incidents: KqIncident[]; interventions: Intervention[]; unfocusedInterventions?: UnfocusedIntervention[]; lastGeneratedId: number; seedKey?: number; extendedSchedule?: true; soilSchedule?: true; recapFrom?: number;
+  version: 1; day: number; incidents: KqIncident[]; interventions: Intervention[]; unfocusedInterventions?: UnfocusedIntervention[]; lastGeneratedId: number; seedKey?: number; extendedSchedule?: true; soilSchedule?: true; nutritionNeedsEvidence?: true; recapFrom?: number;
+  pbiCohorts?: KqPbiCohort[];
   basilArrival?: {day:number;at:string;blocked?:true};
 };
 export const KQ_INCIDENT_RULES = rules;
@@ -135,6 +137,7 @@ export function isKqIncidentState(value: unknown): value is KqIncidentState {
     || !inRange(value.lastGeneratedId, 0, Number.MAX_SAFE_INTEGER) || !Array.isArray(value.incidents)
     || (value.soilSchedule !== undefined && (value.soilSchedule !== true || value.extendedSchedule !== true))
     || (value.extendedSchedule !== undefined && value.extendedSchedule !== true)
+    || (value.nutritionNeedsEvidence !== undefined && (value.nutritionNeedsEvidence !== true || value.soilSchedule !== true))
     || (value.basilArrival !== undefined && (!objectRecord(value.basilArrival) || value.soilSchedule !== true
       || !inRange(value.basilArrival.day, 1, Number.MAX_SAFE_INTEGER)
       || typeof value.basilArrival.at !== "string" || !Number.isFinite(Date.parse(value.basilArrival.at))
@@ -190,6 +193,22 @@ export function isKqIncidentState(value: unknown): value is KqIncidentState {
     } else if (i.effect !== "unmatched" || i.dueDay > day) return false;
     receipts.add(i.id);
   }
+  if (value.pbiCohorts !== undefined) {
+    if (!Array.isArray(value.pbiCohorts) || value.pbiCohorts.length > MAX_KQ_PBI_COHORTS) return false;
+    const zoneByFocus = new Map((value.incidents as KqIncident[]).map(i => [i.id, i.zoneId]));
+    const matching = new Set<string>();
+    for (const i of [...value.interventions as Intervention[], ...unfocused as UnfocusedIntervention[]]) {
+      const key = kqPbiReleaseReceipt(i.id);
+      if (key) matching.add(JSON.stringify([key, "target" in i ? i.target.zoneId : zoneByFocus.get(i.incidentId), i.action, i.day]));
+    }
+    const seen = new Set<string>();
+    for (const c of value.pbiCohorts) {
+      if (!isKqPbiCohort(c,day)) return false;
+      const key = JSON.stringify([c.receipt,c.zoneId]);
+      if (seen.has(key) || !matching.has(JSON.stringify([c.receipt,c.zoneId,c.code,c.day]))) return false;
+      seen.add(key);
+    }
+  }
   return true;
 }
 
@@ -234,7 +253,9 @@ export function queueKqIncidentIntervention(
   };
   const entry: Intervention = { ...input, day: state.day, order: countInterventions(state), dueDay: state.day + (getKqLivingInterventionDelay(action) ?? 0),
     effect: observation ? "effective" : isolation ? "contained" : "pending" };
-  return { ...state, incidents: state.incidents.map(i => i.id === incidentId ? updated : i), interventions: [...state.interventions, entry] };
+  const cohorts = recordKqPbiCohort(state.pbiCohorts,{...input,zoneId:incident.zoneId,day:state.day,enableRelay:true,enableFoodBudget:true});
+  return { ...state, incidents: state.incidents.map(i => i.id === incidentId ? updated : i), interventions: [...state.interventions, entry],
+    ...(cohorts ? {pbiCohorts:cohorts} : {}) };
 }
 /** No live focus existed under this valid target when the charge was used.
  * Keep a delayed no-match receipt, never attach it to a new arrival later. */
@@ -244,7 +265,8 @@ export function queueKqUnfocusedIntervention(
   const delay = getKqLivingInterventionDelay(input.action);
   if (!delay || !hasId(input.id) || !validSector(input.target) || countInterventions(state) >= B.maxInterventions
     || state.interventions.some(i => i.id === input.id) || state.unfocusedInterventions?.some(i => i.id === input.id)) return state;
-  return { ...state, unfocusedInterventions: [...(state.unfocusedInterventions ?? []), {
+  const cohorts = recordKqPbiCohort(state.pbiCohorts,{...input,zoneId:input.target.zoneId,day:state.day,enableFoodBudget:true});
+  return { ...state, ...(cohorts ? {pbiCohorts:cohorts} : {}), unfocusedInterventions: [...(state.unfocusedInterventions ?? []), {
     ...input, day: state.day, dueDay: state.day + delay, order: countInterventions(state), effect: "pending",
   }] };
 }
@@ -259,8 +281,9 @@ export function bindKqIncidentDecisionRoll(state: KqIncidentState, stage: number
 
 /** The live crop no longer exists. Keep receipts, but no post-cut treatment or recovery. */
 export function closeKqIncidentsAtHarvest(state: KqIncidentState): KqIncidentState {
-  if (!state.interventions.some(i => i.effect === "pending") && !state.unfocusedInterventions?.some(i => i.effect === "pending")) return state;
+  if (!state.pbiCohorts?.some(c=>c.endedDay===undefined) && !state.interventions.some(i => i.effect === "pending") && !state.unfocusedInterventions?.some(i => i.effect === "pending")) return state;
   return { ...state,
+    ...(state.pbiCohorts ? {pbiCohorts:state.pbiCohorts.map(c=>endKqPbiAtHarvest(c,state.day))} : {}),
     interventions: state.interventions.map(i => i.effect === "pending" ? { ...i, effect: "cut_short" } : i),
     ...(state.unfocusedInterventions ? { unfocusedInterventions: state.unfocusedInterventions
       .map(i => i.effect === "pending" ? { ...i, effect: "cut_short" as const } : i) } : {}),
@@ -300,7 +323,7 @@ export function getKqIncidentZoneImpact(state: KqIncidentState, zoneId: string) 
     ...addLoss(total, i.permanent), recoverableStress: Math.min(B.maxStress, total.recoverableStress + i.recoverableStress),
   }), { ...zero, recoverableStress: 0 });
 }
-function applyDailyUpdate(incident: KqIncident, day: number, interventions: Intervention[], result: Map<string, Intervention["effect"]>): KqIncident {
+function applyDailyUpdate(incident: KqIncident, day: number, interventions: Intervention[], result: Map<string, Intervention["effect"]>, relay: boolean): KqIncident {
   const rule = rules[incident.cause];
   const age = day - incident.appearedDay;
   const before = incident.pressure;
@@ -322,8 +345,12 @@ function applyDailyUpdate(incident: KqIncident, day: number, interventions: Inte
   const recoveringFromTreatment = before > 0 && reduction > 0;
   // No growth on the day a matching reduction lands. A surviving active case
   // can start gaining pressure again as the game clock advances.
-  const pressure = inControl ? 0 : Math.max(0, Math.min(B.maxPressure,
+  const directPressure = inControl ? 0 : Math.max(0, Math.min(B.maxPressure,
     before + (recoveringFromTreatment ? 0 : rule.growth) - reduction + addedPressure));
+  // Relay slows a surviving, confirmed focus. It is not a second dose,
+  // never clears a focus on its own and never adds to a dose on the same day.
+  const pressure = relay && !recoveringFromTreatment && directPressure>0
+    ? Math.max(1,directPressure-KQ_PBI_RELAY_PRESSURE) : directPressure;
   const irreversible = age >= B.dayLossStartsAt && pressure >= B.pressureLossStartsAt;
   const permanent = irreversible ? addLoss(incident.permanent, rule.damage) : incident.permanent;
   const recoverableStress = Math.min(B.maxStress, Math.max(0, incident.recoverableStress
@@ -332,6 +359,7 @@ function applyDailyUpdate(incident: KqIncident, day: number, interventions: Inte
     : pressure === before ? "stable" : "worsening";
   return { ...incident, lastDay: day, pressure, recoverableStress, permanent, trend };
 }
+const byStableId=(a:string,b:string)=>a<b?-1:a>b?1:0;
 export function advanceKqIncidents(state: KqIncidentState, throughDay: number, exposureEdges: readonly KqIncidentExposureEdge[]): KqIncidentState {
   if (!dayIsValid(throughDay) || throughDay <= state.day) return state;
   // Reject malformed jumps rather than spending CPU or silently skipping days.
@@ -339,7 +367,7 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
   const edges = [...exposureEdges].filter(e => hasId(e.from) && hasId(e.to) && e.from !== e.to)
     .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : a.to > b.to ? 1
       : (a.route ?? "") < (b.route ?? "") ? -1 : (a.route ?? "") > (b.route ?? "") ? 1 : 0);
-  let { incidents, interventions, lastGeneratedId } = state;
+  let { incidents, interventions, lastGeneratedId, pbiCohorts } = state;
   for (let day = state.day + 1; day <= throughDay; day += 1) {
     const due = new Map<string, Intervention[]>();
     for (const i of interventions) {
@@ -349,8 +377,73 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
       due.set(i.incidentId, list);
     }
     const result = new Map<string, Intervention["effect"]>();
-    const continued = incidents.map(i => applyDailyUpdate(i, day, due.get(i.id) ?? [], result));
+    const mature = new Map(pbiCohorts?.filter(c=>c.foodBudgetVersion!==1&&canKqPbiRelay(c,day))
+      .map(c=>[JSON.stringify([c.receipt,c.zoneId,c.code]),c]));
+    const relayByFocus = new Map<string,KqPbiCohort>();
+    const focusById = new Map(incidents.map(i=>[i.id,i]));
+    const usedCohorts = new Set<KqPbiCohort>();
+    if(mature.size)for(const i of interventions){
+      if(i.effect!=="effective"||relayByFocus.has(i.incidentId))continue;
+      const focus=focusById.get(i.incidentId);
+      const receipt=kqPbiReleaseReceipt(i.id);
+      if(!receipt||!focus?.pressure||!actions[i.action]?.causes.includes(focus.cause))continue;
+      // Give priority to today's paid matching dose and cap the relay both
+      // per focus and per original cohort, even for sector-wide receipts.
+      if(due.get(i.incidentId)?.some(j=>actions[j.action]?.strength&&actions[j.action].causes.includes(focus.cause)))continue;
+      const cohort=mature.get(JSON.stringify([receipt,focus.zoneId,i.action]));
+      if(cohort&&!usedCohorts.has(cohort)){
+        relayByFocus.set(i.incidentId,cohort);
+        usedCohorts.add(cohort);
+      }
+    }
+    let continued = incidents.map(i => applyDailyUpdate(i, day, due.get(i.id) ?? [], result,relayByFocus.has(i.id)));
     if (result.size) interventions = interventions.map(i => result.has(i.id) ? { ...i, effect: result.get(i.id)! } : i);
+    if(pbiCohorts?.some(c=>c.endedDay===undefined)){
+      // Only a settled matching receipt is evidence. For the new rules, a
+      // fully cleared focus cannot feed a release even on settlement day.
+      const currentFoci=new Map(continued.map(i=>[i.id,i]));
+      const byReceipt=new Map(pbiCohorts.filter(c=>c.endedDay===undefined)
+        .map(c=>[JSON.stringify([c.receipt,c.zoneId,c.code]),c]));
+      const legacyFood=new Set<KqPbiCohort>();
+      const candidates=new Map<string,Set<KqPbiCohort>>();
+      for(const i of interventions){
+        if(i.effect!=="effective"&&i.effect!=="contained")continue;
+        const key=kqPbiReleaseReceipt(i.id),focus=currentFoci.get(i.incidentId);
+        if(!key||!focus||!actions[i.action]?.causes.includes(focus.cause))continue;
+        const cohort=byReceipt.get(JSON.stringify([key,focus.zoneId,i.action]));
+        if(!cohort)continue;
+        if(cohort.foodBudgetVersion!==1){
+          if(focus.pressure>0||result.has(i.id))legacyFood.add(cohort);
+          continue;
+        }
+        if(!focus.pressure||!needsKqPbiRation(cohort,day))continue;
+        const group=candidates.get(focus.id)??new Set();
+        group.add(cohort);candidates.set(focus.id,group);
+      }
+      const rationed=new Map<KqPbiCohort,string>(),limited=new Set<KqPbiCohort>();
+      const newRelay=new Set<string>();
+      for(const [focusId,group] of [...candidates].sort(([a],[b])=>byStableId(a,b))){
+        const focus=currentFoci.get(focusId)!;
+        const contenders=[...group].sort((a,b)=>a.day-b.day||byStableId(a.receipt,b.receipt));
+        // A rotating first slot prevents any one receipt monopolising scarce prey.
+        const first=(day-focus.appearedDay)%contenders.length;
+        let servings=focus.pressure>60?2:1,relayed=relayByFocus.has(focusId);
+        for(let slot=0;slot<contenders.length;slot++){
+          const cohort=contenders[(first+slot)%contenders.length];
+          if(rationed.has(cohort))continue;
+          if(servings===0){limited.add(cohort);continue;}
+          servings--; rationed.set(cohort,focusId);
+          if(!relayed&&canKqPbiRelay(cohort,day)
+            &&!due.get(focusId)?.some(j=>actions[j.action]?.strength&&actions[j.action].causes.includes(focus.cause))){
+            newRelay.add(focusId);usedCohorts.add(cohort);relayed=true;
+          }
+        }
+      }
+      if(newRelay.size)continued=continued.map(i=>newRelay.has(i.id)
+        ?applyDailyUpdate(focusById.get(i.id)!,day,due.get(i.id)??[],result,true):i);
+      pbiCohorts=pbiCohorts.map(c=>advanceKqPbiRation(usedCohorts.has(c)?{...c,lastRelayDay:day}:c,day,
+        c.foodBudgetVersion===1?rationed.has(c):legacyFood.has(c),limited.has(c)&&!rationed.has(c)));
+    }
     const spread: KqIncident[] = [];
     const key = (zoneId: string, cause: KqIncidentCause) => JSON.stringify([zoneId, cause]);
     // Never seed twice from duplicated graph edges or multiple sources in the same day.
@@ -382,8 +475,10 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
       }
     }
     incidents = [...continued, ...spread];
+
   }
   return { ...state, day: throughDay, incidents, interventions, lastGeneratedId,
+    ...(pbiCohorts ? {pbiCohorts} : {}),
     // These have no canonical focus and no biological effect, even if a
     // different case appears on the same square before the deadline.
     ...(state.unfocusedInterventions ? { unfocusedInterventions: state.unfocusedInterventions.map(i =>

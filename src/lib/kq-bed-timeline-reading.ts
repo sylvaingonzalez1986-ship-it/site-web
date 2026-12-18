@@ -13,6 +13,7 @@ export function getKqBedTimelineEvents(timeline:KqBedTimeline|undefined) {
  return timeline.events.filter(e=>e&&knownKind.has(e.kind)&&kqBedDate(e.at)!==null).slice(-16).reverse();
 }
 const introLabels:Record<string,string>={worms:"Vers introduits",epigeic:"Vers épigés introduits",endogeic:"Vers endogés introduits",anecic:"Vers anéciques introduits",springtails:"Collemboles introduits",woodlice:"Cloportes introduits"};
+const relocatedLabels:Record<string,string>={epigeic:"Ver épigé",endogeic:"Ver endogé",anecic:"Ver anécique",springtails:"Collembole",woodlice:"Cloporte"};
 const own=(o:object,v:string)=>Object.prototype.hasOwnProperty.call(o,v);
 export function describeKqBedTimelineEvent(e:KqBedTimelineEvent) {
  const companion=isKqBedCompanionSpecies(e.detail)?KQ_BED_COMPANION_NAMES[e.detail]:"Plante compagne";
@@ -29,7 +30,11 @@ export function describeKqBedTimelineEvent(e:KqBedTimelineEvent) {
   case "sow": return "Culture lancée";
   case "close": return "Fin de culture";
   case "remove": return "Paillage retiré";
-  case "relocate": return "Excédent de population réduit";
+  case "relocate": {
+   if(e.detail==="pbi")return "Lâcher PBI retiré du bac";
+   const moved=typeof e.detail==="string"?/^(epigeic|endogeic|anecic|springtails|woodlice):([1-9]\d{0,9})$/.exec(e.detail):null;
+   return moved?`${relocatedLabels[moved[1]]} nº ${moved[2]} déplacé hors du bac`:"Excédent de population réduit";
+  }
   case "introduce": return e.detail&&own(introLabels,e.detail)?introLabels[e.detail]:"Habitants introduits";
   case "mulch": return e.detail&&own(KQ_MULCH_LABELS,e.detail)?KQ_MULCH_LABELS[e.detail as KqMulchCode]+" : paillage posé":"Paillage modifié";
  }

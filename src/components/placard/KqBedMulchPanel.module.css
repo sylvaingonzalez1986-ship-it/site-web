@@ -30,3 +30,81 @@
 .nitrogen>div{min-width:0;padding:.38rem .48rem;background:#dce5d16b;border-radius:.28rem}
 .nitrogen dt{font-size:.8rem;line-height:1.26}
 .nitrogen dd{margin:.12rem 0 0;font-weight:800}
+
+
+/* Small specimens like an atlas: the photographs, not cards, carry the selection. */
+.picker{grid-template-columns:1fr;gap:.45rem}
+.picker legend{font-size:.875rem;margin-bottom:.3rem}
+.chip{display:grid;grid-template-rows:auto auto;align-content:start;justify-items:center;gap:.32rem;position:relative;
+ min-width:0;padding:.3rem .16rem .4rem;border:0;border-bottom:2px solid transparent;
+ border-radius:.45rem;background:none;color:inherit;font-weight:700;font-size:.875rem;line-height:1.13;
+ text-align:center;-webkit-tap-highlight-color:transparent}
+.chip input{position:absolute;inset:0;inline-size:100%;block-size:100%;opacity:0;cursor:pointer}
+.chip:has(input:checked){background:none;border-bottom-color:#b57827;outline:none}
+.chip:has(input:checked) .swatch::after{content:"✓";position:absolute;right:-.14rem;bottom:-.05rem;width:1.16rem;height:1.16rem;
+ display:grid;place-items:center;border-radius:50%;background:#ffdf89;color:#23372c;font-size:.8rem;font-weight:900}
+.chip:has(input:focus-visible){outline:3px solid #246a54;outline-offset:2px;z-index:1}
+.chip .swatch{position:relative;width:min(3.35rem,100%);height:3.35rem;border-radius:50%;border:0}
+.choice{background:none;color:inherit;gap:.6rem;border:0;border-top:1px solid #9aab92;padding:.65rem 0 0;border-radius:0}
+.materialHead{display:grid;grid-template-columns:3.8rem minmax(0,1fr);align-items:center;gap:.65rem}
+.materialHead>.swatch{inline-size:3.8rem;block-size:3.8rem;border:0;border-radius:50%}
+.materialHead h4{margin:0 0 .22rem;font-size:1.05rem}
+.materialHead .stats{gap:.15rem .65rem;font-size:.85rem}
+.materialHead .stats svg{color:#256451}
+.potential>p{display:flex;align-items:baseline;justify-content:space-between;gap:.3rem;flex-wrap:wrap;font-size:.875rem}
+.potential>p>span,.potential>small{font-size:.875rem;color:#465b50}
+.elements{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;margin:.35rem 0 .25rem}
+.elements>div{display:grid;grid-template-columns:1fr;justify-items:center;align-content:start;gap:.16rem;position:relative;
+ min-width:0;padding:.1rem .1rem .24rem;border-bottom:1px solid #9aab9280;color:inherit;text-align:center}
+.elements dt,.elements dd{margin:0;font-weight:750}
+.elements dt{display:grid;justify-items:center;gap:.26rem;min-width:0}
+.elements dt abbr{position:absolute;top:.12rem;left:.04rem;text-decoration:none;font-size:.87rem}
+.elements dd{font-size:1.16rem;line-height:1}
+.elements dt span{font-size:.875rem;line-height:1.15;font-weight:650;min-width:0}
+.nutrientPhoto{display:block;width:min(3.2rem,100%);aspect-ratio:1;border-radius:50%;background:#fff0d0 center/contain no-repeat}
+.nutrientPhoto[data-nutrient-photo=n]{background-image:url("/placard/soil/vignettes/azote-v1.webp")}
+.nutrientPhoto[data-nutrient-photo=p]{background-image:url("/placard/soil/vignettes/phosphore-v1.webp")}
+.nutrientPhoto[data-nutrient-photo=k]{background-image:url("/placard/soil/vignettes/potassium-v1.webp")}
+.choice .actions{gap:.28rem .4rem;align-items:stretch}
+.choice .actions button{flex:1 1 43%;padding-inline:.4rem}
+.choice .actions button:disabled{opacity:.68}
+.materialDetails{border-top:1px solid #9aab9277}
+.materialDetails summary{min-height:44px;display:list-item;padding:.68rem 0;cursor:pointer;font-size:.82rem;font-weight:750}
+.materialDetails p,.materialDetails small{font-size:.83rem;line-height:1.35}
+@media (max-width:340px){.choice .actions button{font-size:.83rem}.elements{gap:.28rem}}
+
+@media (prefers-reduced-motion:no-preference){
+ .materialHead{animation:materialReveal .18s ease-out both}
+ @keyframes materialReveal{from{opacity:.68;transform:translateY(3px)}to{opacity:1;transform:none}}
+}
+
+.inner [data-mulch-progress]{display:grid;gap:.3rem}
+.inner [data-mulch-progress] progress{inline-size:100%;accent-color:var(--game-ink,#155d52)}
+
+/* Keep a single readable surface in the cutaway. Real actions retain their affordances. */
+:global([data-cutaway-action-panel]) .choice{color:var(--cutaway-ink);border-color:#b59b6870}
+:global([data-cutaway-action-panel]) .nitrogen>div{background:transparent;color:var(--cutaway-ink);border-bottom:1px solid #b59b6870}
+:global([data-cutaway-action-panel]) :is(.potential>p>span,.potential>small,.materialDetails small){color:var(--cutaway-muted)}
+:global([data-cutaway-action-panel]) .materialHead .stats svg{color:#a7dfbd}
+:global([data-cutaway-action-panel]) .chip{color:var(--cutaway-ink)}
+:global([data-cutaway-action-panel]) .chip:has(input:checked){border-bottom-color:#ffdf89}
+:global([data-cutaway-action-panel]) .chip:has(input:focus-visible){outline-color:#ffe9ac}
+:global([data-cutaway-action-panel]) .inner [data-mulch-progress] progress{accent-color:#e8c67b}
+.materialGroup{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,4.5rem),1fr));gap:.3rem;min-width:0}
+.materialGroup>strong{grid-column:1/-1}
+.swatch[data-swatch="kitchen-compost"]{background:#fff0d0 url("/placard/soil/vignettes/compost-v1.webp") center/contain no-repeat}
+.swatch[data-swatch="garden-greens"]{background:#fff0d0 url("/placard/soil/vignettes/fanes-v1.webp") center/contain no-repeat}
+.swatch[data-swatch="coffee-compost"]{background:#fff0d0 url("/placard/soil/vignettes/marc-v1.webp") center/contain no-repeat}
+.potential [data-mulch-potential-note],.mulch [data-mulch-uptake-note]{display:block;margin-top:.35rem;line-height:1.28;font-size:.875rem}
+.ecology{display:grid;gap:.45rem;margin-block:.4rem}
+.ecology p{font-size:.875rem;line-height:1.35}
+.ecology b{display:block}
+.chip small{font-size:.875rem;line-height:1.2}
+.srPack{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.swatch[data-swatch="terralba-alfalfa"]{background:#fff0d0 url("/placard/soil/vignettes/luzerne-v1.webp") center/contain no-repeat}
+.swatch[data-swatch="terralba-nettle"]{background:#fff0d0 url("/placard/soil/vignettes/ortie-v1.webp") center/contain no-repeat}
+.swatch[data-swatch="terralba-horsetail"]{background:#fff0d0 url("/placard/soil/vignettes/prele-v1.webp") center/contain no-repeat}
+.swatch[data-swatch="terralba-comfrey"]{background:#fff0d0 url("/placard/soil/vignettes/consoude-v1.webp") center/contain no-repeat}
+
+.ecologyFlow{display:grid;gap:.45rem;list-style:none;padding:.35rem 0 0;margin:.35rem 0 0;border-top:1px solid currentColor}
+.ecologyFlow li{display:grid;grid-template-columns:5.25rem 1fr;gap:.4rem;font-size:.875rem;line-height:1.26}

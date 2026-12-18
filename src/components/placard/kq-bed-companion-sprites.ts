@@ -21,7 +21,8 @@ export function createKqCompanionSpriteReader(onReady?:Listener) {
   return {
     revision:()=>revision,
     read(p:Pick<KqBedCompanion,"species"|"stage">):KqCompanionSprite|undefined {
-      if(typeof Image==="undefined")return;
+      const {species}=p;
+      if(typeof Image==="undefined"||species==="white-clover")return;
       const key=`${p.species}-${p.stage}`;
       let entry=entries.get(key);
       if(!entry) {
@@ -32,7 +33,7 @@ export function createKqCompanionSpriteReader(onReady?:Listener) {
         image.decoding="async";
         image.onload=()=>{
           asset.settled=true;
-          asset.sprite={image,anchorX:names[p.species][p.stage],anchorY:1};
+          asset.sprite={image,anchorX:names[species][p.stage],anchorY:1};
           for(const listener of asset.pending)listener();
           asset.pending.clear();
         };

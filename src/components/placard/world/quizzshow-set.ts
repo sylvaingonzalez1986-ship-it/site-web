@@ -1,3 +1,4 @@
+import { ESTRAN } from "./estran-materials";
 import * as THREE from "three";
 import { Assembly, type CharacterPoint } from "./village-character-art";
 
@@ -346,6 +347,20 @@ function library(a: Assembly) {
   turned(a,[lampX,.817,lampZ],[[.125,0],[.13,.036],[.052,.09],[.028,.105],[.028,.38],[.057,.40]],p.brass);
   a.add(new THREE.SphereGeometry(.175,16,7,0,Math.PI*2,0,Math.PI/2).scale(1,.68,.76),p.deep,[lampX,1.215,lampZ]);
   a.add(new THREE.CylinderGeometry(.175,.175,.018,16).scale(1,1,.76),p.paleGold,[lampX,1.211,lampZ]);
+  // Incised joints on the moving ladder and separate page edges on the desk.
+  // Decoration batches into the existing furniture; no overlay, labels or extra hit target.
+  for (const x of [-.198,.198]) for (let i=0;i<9;i++) {
+    const t=.09+i*.101;
+    disc(a,[ladder+x,.048+t*2.832,-.812-t*.61],.018,.011,p.darkWood);
+  }
+  for (const side of [-1,1]) {
+    const px=bx+side*.189, tilt=side*.143;
+    for (let i=0;i<3;i++) {
+      a.add(new THREE.BoxGeometry(.37,.004,.008).rotateZ(tilt),i%2?p.chalk:"#c0ab85",[px,.873+i*.013,tz+.286]);
+    }
+  }
+  // Banker's shade: the rim and lip are deliberately separated in profile.
+  a.add(new THREE.TorusGeometry(.176,.011,4,18).rotateX(Math.PI/2).scale(1,1,.76),p.brass,[lampX,1.204,lampZ]);
   const gx = 6.04, gz = -.55;
   turned(a,[gx,.018,gz],[[.29,0],[.31,.05],[.24,.102],[.086,.16],[.065,.63],[.12,.69]],p.wood);
   a.add(new THREE.TorusGeometry(.329,.017,6,36).rotateY(.6).rotateZ(.28),p.gold,[gx,.995,gz]);
@@ -438,8 +453,9 @@ export function makeQuizzShowSet(mode: QuizzShowMode): THREE.Group {
     });
   }
   if (mode === "hall" || mode === "library") {
-    destination(paint("grande-bibliotheque",set,material,zero,library),"learn");
-    const enamel = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.29,metalness:.25});
+    const varnishedOak = new THREE.MeshStandardMaterial({ vertexColors: true, ...ESTRAN.timber });
+    destination(paint("grande-bibliotheque",set,varnishedOak,zero,library),"learn");
+    const enamel = new THREE.MeshStandardMaterial({vertexColors:true, ...ESTRAN.enamel});
     enamel.userData.highlightable = true;
     destination(paint("globe-de-lecture",set,enamel,[6.04,.995,-.55],globe),"learn");
   }

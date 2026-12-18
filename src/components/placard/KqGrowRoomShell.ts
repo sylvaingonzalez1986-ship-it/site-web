@@ -79,6 +79,11 @@ export function makeGrowBuilding(res: RoomResources, layout: WarehouseSpatialLay
   const vent = s.landmark("north-extractor");
   const vf = fixtureFace(a, "north", vent.x, vent.z);
   const vw = px(95), vh = .63;
+  // The removable rear grille sits on a steel trim, with visible hinge tabs.
+  // Hardware stays within the existing wall appliance and never becomes a placement object.
+  vf.panel(0, ductY - .31, .178, vw*.87, .041, .067, "#657a77");
+  for (const sign of [-1, 1]) vf.panel(sign * vw * .39, ductY - .058, .167, .060, .40, .044, "#939f97");
+
   vf.panel(0, ductY - .06, 0, vw, vh, .31, metal);
   vf.panel(0, ductY - .06, .14, vw*.95, vh*.91, .09, "#c4cabb");
   vf.panel(0, ductY - .055, .17, vw * .84, vh * .73, .035, gasket, "plastic");
