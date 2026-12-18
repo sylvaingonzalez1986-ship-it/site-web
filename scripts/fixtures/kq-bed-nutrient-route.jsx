@@ -42,12 +42,15 @@ window.fetch=(url,options={})=>{
 };
 function Fixture(){
  const [index,setIndex]=React.useState(bench.index),[revision,setRevision]=React.useState(0);
- bench.refresh=()=>{
-  bench.index=1;
-  if(connected){document.dispatchEvent(new Event("visibilitychange"));return;}
-  setIndex(1);setRevision(n=>n+1);
- };
- bench.refreshSame=()=>{if(connected)document.dispatchEvent(new Event("visibilitychange"));else setRevision(n=>n+1);};
+ React.useLayoutEffect(()=>{
+  bench.refresh=()=>{
+   bench.index=1;
+   if(connected){document.dispatchEvent(new Event("visibilitychange"));return;}
+   setIndex(1);setRevision(n=>n+1);
+  };
+  bench.refreshSame=()=>{if(connected)document.dispatchEvent(new Event("visibilitychange"));else setRevision(n=>n+1);};
+  return ()=>{bench.refresh=()=>{};bench.refreshSame=()=>{};};
+ },[]);
  const h=witness[index];
  const expectedStages=["installation","growth","flowering","maturation","harvest"];
  const cycle={version:1,profileVersion:2,plantedAt:crop,stage:h.stage,rootNitrogenVersion:1,

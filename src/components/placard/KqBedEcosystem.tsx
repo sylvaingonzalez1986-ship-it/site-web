@@ -374,7 +374,7 @@ export function KqBedEcosystem(props:BedProps){
   el.focus({preventScroll:true});
   const renderer=createKqEcosystemRenderer(()=>wake());
   resolveOrigin.current=renderer.pickPbiOrigin;
-  let seconds=kqBedObservationSeconds(Date.now()),last=0,raf=0,lastWetFrom=-Infinity,lastRootFrom=-Infinity,lastTextAt=0,lastText="";
+  let seconds:number|undefined,last=0,raf=0,lastWetFrom=-Infinity,lastRootFrom=-Infinity,lastTextAt=0,lastText="";
   let previousRootFlow:Reading["rootFlow"],previousMinimum=-1;
   const wake=()=>{if(!raf&&!document.hidden)raf=requestAnimationFrame(loop);};
   const refresh=()=>{
@@ -386,6 +386,7 @@ export function KqBedEcosystem(props:BedProps){
   rect.observe(el);
   const loop=(t:number)=>{
    raf=0;if(document.hidden)return;
+   seconds??=kqBedObservationSeconds(Date.now());
    const f=focused.current,next=current.current;
    const recent=next.recentWater;
    const waterKey=recent?`${observationOwner??""}:${zoneId}:${recent}`:undefined;
@@ -704,15 +705,15 @@ export function KqBedEcosystem(props:BedProps){
   setReplay(null);setJournal(true);
  };
 
- function playNutrients(phase:KqBedNutrientPhase){
+ function playNutrients(phase:KqBedNutrientPhase,start:number){
   setActionPanel(null);setInterventions(false);setJournal(false);setOverlay(false);setReplay(null);setPicked(null);
-  setNutrientView({key:routeKey,phase,start:performance.now()});
+  setNutrientView({key:routeKey,phase,start});
   const el=canvas.current;
   const actorId=phase==="matter"?nutrientRoute?.matter?.[0]?.id:undefined;
   const carrier=actorId?(hits.current.find(a=>a.id===actorId)??latest.scene.actorOrigins?.[actorId]):undefined;
   if(el){setPrevious(lastCam.current);update(kqCutawayBounds({x:carrier?.x??500,y:carrier?Math.max(145,carrier.y+32):195,zoom:el.height>el.width?1.65:1},el,canExplore));}
  }
- const startNutrients=()=>{if(nutrientRoute)playNutrients(kqBedFlowPhases(nutrientRoute)[0]);};
+ const startNutrients=()=>{if(nutrientRoute)playNutrients(kqBedFlowPhases(nutrientRoute)[0],performance.now());};
  const species=(route:KqBedNutrientRoute)=>[
   ...(route.matter?.some(a=>a.kind==="worms")?["Vers"]:[]),
   ...(route.matter?.some(a=>a.kind==="woodlice")?["Cloportes"]:[]),
@@ -941,7 +942,7 @@ export function KqBedEcosystem(props:BedProps){
       <h3 ref={routeHeading} tabIndex={-1} id={journalId+"-nutrients"}>Trajet des nutriments</h3>
       <div className={css.noteActions}>
        {kqBedFlowPhases(showingRoute).map(phase=><button key={phase} type="button" data-bed-flow-phase={phase}
-        aria-pressed={nutrientView.phase===phase} onClick={()=>playNutrients(phase)}>{phaseLabel(phase)}</button>)}
+        aria-pressed={nutrientView.phase===phase} onClick={()=>playNutrients(phase,performance.now())}>{phaseLabel(phase)}</button>)}
        <button type="button" aria-label="Retour au journal" onClick={()=>{setNutrientView(null);setJournal(true);}}>×</button>
       </div>
       <div role="status" data-bed-nutrient-summary>{nutrientView.phase==="matter"?<><b>{species(showingRoute)}</b> · fragments de litière.</>:

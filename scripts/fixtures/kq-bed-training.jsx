@@ -29,7 +29,7 @@ window.kqTrainingWitness={
 };
 function Trial(){
  const [serverNow,setNow]=React.useState(initialNow);
- displayedNow=serverNow;
+ React.useLayoutEffect(()=>{displayedNow=serverNow;},[serverNow]);
  return <main data-kq-skin="estran"><KqBedEcosystem bed={bed} zoneId="bac-essai"
   running cycle={cycle} serverNow={serverNow} observedAt={serverNow}
   onVisualTrainingObservation={()=>setNow(t=>Math.min(Date.parse("2026-12-17T23:10:00Z"),t+3*3600000))}
