@@ -8,6 +8,8 @@ Les salles civiques, le hall de l'arène, la bibliothèque, l'atelier, l'entrep�
 
 Le [dossier de réalisation](specs/scenes-3d-vivantes-2026-12-18/spec.md) fixe le périmètre et les critères. Ce lot n'ajoute aucune migration. La récupération par Léon passe par la même branche publique autorisée ; comparer les changements à sa copie actuelle et préserver ses travaux plus récents.
 
+**Code publié et récupéré pour vérification :** [a13263c](https://github.com/sylvaingonzalez1986-ship-it/site-web/commit/a13263ce126182fd836d5959eb0db2193c697390). Son arbre est identique à la référence locale testée. Les vérifications et la correspondance des commits figurent dans [le registre 3D](docs/bete-de-concours/SCENES-3D-VERIFICATIONS-2026-12-18.json). Les éventuels commits suivants de ce dossier consignent la livraison.
+
 ## Nouvelle passe : feuillage, taille, palissage et lumière
 
 Le lot du 18 décembre poursuit les améliorations avec trois intervenants lancés explicitement sur Astra 6.3. **Lire [le bilan de la plante](docs/bete-de-concours/PLANTE-CONDUITE-2026-12-18.md)** : 19 feuilles initiales individualisées, gestes réversibles, ombres calculées, progression propre aux rameaux et floraison alimentée par la lumière captée. Le bac reste en 2D.

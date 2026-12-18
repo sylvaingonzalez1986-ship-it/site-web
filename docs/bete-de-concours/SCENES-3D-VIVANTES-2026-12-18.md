@@ -107,3 +107,9 @@ CHROME_PATH=/chemin/vers/chromium node scripts/audit-placard-navigation.mjs --bu
 Le filtre `BUILDING_ROOMS_PHASE=mobile-scenes` n'altère pas l'audit général lorsqu'il est absent. Les mesures de la bibliothèque et des ateliers sont celles des fixtures isolées décrites plus haut, pas celles de ces deux commandes du shell. Aucun test Safari/WebKit ou iPhone physique n'est revendiqué.
 
 Pour Léon : récupérer la branche autorisée dans une copie de travail isolée, comparer avec les changements locaux plus récents, lire ce bilan puis tester les bâtiments en activité, au repos et après une pause. La récupération du code ne nécessite pas l'accès à Astra 6.3. Ce lot ne requiert aucune nouvelle migration et n'active aucun déploiement automatique.
+
+## Publication vérifiée
+
+Le code est publié au commit [a13263ce126182fd836d5959eb0db2193c697390](https://github.com/sylvaingonzalez1986-ship-it/site-web/commit/a13263ce126182fd836d5959eb0db2193c697390), après le lot plante `db10e2e70731fdb52f7478be04eb457bd3c576cd`. Référence locale : `6f908aacdbea22dc14ceca759db462176e20ca2f`. Arbre commun : `018b3ba7ebfc917e6a576e306dd6118b6649319b`.
+
+La branche publique a été récupérée depuis GitHub et son arbre comparé à la version locale testée. Les identifiants de commits local et public diffèrent ; les contenus de l'arbre sont identiques. La présente confirmation et les cases de livraison sont ajoutées ensuite dans un commit de documentation, sans changement du code testé.

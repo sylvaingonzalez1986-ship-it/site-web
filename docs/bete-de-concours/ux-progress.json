@@ -7,7 +7,7 @@
     "verification": "79 tests distincts sur six fichiers, TypeScript complet et lint ciblé réussis. 18 scénarios du vrai shell réussis : pause/reprise et accès/retour tactile des six salles à 320 px, nuit–jour–nuit stable à 1440 px et repli clavier sans WebGL à 320 px. Fixtures des ateliers, du hall et de la bibliothèque vérifiées. Safari physique non testé.",
     "mesures": "Coût stable dans les six salles civiques et la culture. Bibliothèque : 3 à 25 appels et 17246 à 51090 triangles par image ; Chromium logiciel partagé, aucune promesse de FPS mobile.",
     "reproduction": "docs/bete-de-concours/SCENES-3D-VIVANTES-2026-12-18.md ; specs/scenes-3d-vivantes-2026-12-18/.",
-    "publication": "Branche publique autorisée astra/ecosysteme-bac-2026-12-18 ; aucun déploiement ni fusion dans master.",
+    "publication": "Code publié au commit a13263ce126182fd836d5959eb0db2193c697390 sur astra/ecosysteme-bac-2026-12-18 ; arbre récupéré et vérifié identique à la référence locale. Aucun déploiement ni fusion dans master.",
     "suite": "Essai Safari sur iPhone physique, particulièrement bibliothèque et reprise après veille ; les deux salles après récolte n’exposent pas l’état détaillé des lots."
   },
   "planteLumiere20261218": {

@@ -7,4 +7,4 @@
 - [x] T5 — Auditer l'extérieur et vérifier la cohérence du rendu (R1, R6, R8).
 - [x] T6 — Relire les changements et vérifier intégration, accessibilité et cycles de vie (R5, R6, R7, R8).
 - [x] T7 — Livrer rapport, matrice des scènes, preuves et checkpoint (R1–R9).
-- [ ] T8 — Publier sur la branche autorisée et comparer les arbres Git (R9).
+- [x] T8 — Publier sur la branche autorisée et comparer les arbres Git (R9).

@@ -576,14 +576,28 @@
     }
   ],
   "publication": {
-    "status": "pending",
+    "status": "published_and_fetched",
     "repository": "sylvaingonzalez1986-ship-it/site-web",
     "branch": "astra/ecosysteme-bac-2026-12-18",
     "master_merge": false,
-    "deployment": false
+    "deployment": false,
+    "local_code_commit": "6f908aacdbea22dc14ceca759db462176e20ca2f",
+    "public_code_commit": "a13263ce126182fd836d5959eb0db2193c697390",
+    "code_tree": "018b3ba7ebfc917e6a576e306dd6118b6649319b",
+    "public_fetch_verified": true,
+    "tree_identity_verified": true,
+    "following_receipt_commit_is_documentation_only": true
   },
   "reproduction_commands": [
     "node node_modules/vitest/vitest.mjs run --maxWorkers=2 src/components/placard/world/building-room-activity.test.ts src/components/placard/world/interior-rooms.test.ts src/components/placard/world/interior-movement.test.ts src/components/placard/KqGrowRoomActorWorld.test.ts src/components/placard/KqGrowRoomWorldArt.test.ts src/components/placard/world/library-activity.test.ts",
     "node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit --pretty false"
-  ]
+  ],
+  "lint_harness": {
+    "command": [
+      "node",
+      "node_modules/eslint/bin/eslint.js",
+      "scripts/audit-building-rooms-scenarios.mjs"
+    ],
+    "exitCode": 0
+  }
 }
