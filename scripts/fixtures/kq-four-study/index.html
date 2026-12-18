@@ -5,7 +5,7 @@
 <section class="controls" aria-label="Commandes de l’essai"><div class="timeline" aria-label="Étapes illustrées"></div>
 <div class="commands"><button id="mode" aria-pressed="false">Tailler une tige</button><button id="trellis" aria-pressed="false" disabled>Palisser</button><button id="next">Relevé suivant</button><button id="reset">Recommencer</button></div>
 <div id="cuts" hidden><label>Entre deux étages <select aria-label="Choisir la section"><option value="">Choisir une tige</option></select></label><button id="confirm" disabled>Sectionner</button></div>
-<div id="orienter" hidden><label>Rameau <select id="child" aria-label="Choisir le rameau à palisser"><option value="">Choisir un nouveau rameau</option></select></label><label>Orientation <input id="angle" aria-label="Orientation du rameau" type="range" min="-60" max="60" step="2" value="0" disabled></label></div>
+<div id="orienter" hidden><label>Rameau <select id="child" aria-label="Choisir le rameau à palisser"><option value="">Choisir un nouveau rameau</option></select></label><label>Orientation <output>0°</output><input id="angle" aria-label="Orientation du rameau" type="range" min="-60" max="60" step="1" value="0" disabled></label></div>
 <p id="status" role="status">Quatre poses illustrées. Choisis une étape pour observer la repousse.</p>
-<small>Maquette 2D. Pas de sauvegarde ni de modification de ta partie.</small>
+<small>Essai local sur ce navigateur. Ta partie reste inchangée.</small>
 </section></main><script type="module" src="./study.js"></script></body></html>

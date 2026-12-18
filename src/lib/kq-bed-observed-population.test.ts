@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {describeKqMulchActivity,getKqBedPopulationSummary,getKqBedWormGroupCount,getKqBedWormReadings} from "./kq-bed-observed-population";
+import {getKqBedJournalCounts,describeKqMulchActivity,getKqBedPopulationSummary,getKqBedWormGroupCount,getKqBedWormReadings} from "./kq-bed-observed-population";
 import type {KqBedColonies,KqBedHabitat} from "./kq-medium-recipes";
 
 const colony={points:4,capacity:4,status:"steady"} as const;
@@ -46,4 +46,17 @@ it("ne transforme pas un déplacement volontaire en extinction",()=>{
  expect(getKqBedPopulationSummary(settled,true)).toBe("Habitants déplacés");
  expect(getKqBedWormGroupCount(settled)).toBe(0);
  expect(getKqBedWormReadings(settled)[0]).toMatchObject({guild:"epigeic",count:0,label:"0 · Déplacés hors du bac"});
+});
+
+it("ne compare que les comptages confirmés dans le journal, y compris les zéros connus",()=>{
+ const animal={id:1,age:10,health:70,layer:0,stage:"juvenile",activity:"refuge"} as const;
+ const life={animals:[animal],births:1,deaths:0};
+ const habitat={...rest,wormLife:{epigeic:life,endogeic:life,anecic:life},
+  arthropodLife:{springtails:life,woodlice:life}};
+ const base={...population,habitat};
+ expect(getKqBedJournalCounts(base)).toEqual({worms:3,springtails:1,woodlice:1});
+ expect(getKqBedJournalCounts({...base,observation:{endogeic:"unknown",springtails:"introduced",woodlice:"absent"}}))
+  .toStrictEqual({worms:undefined,springtails:undefined,woodlice:undefined});
+ expect(getKqBedJournalCounts({...base,observation:{endogeic:"vacated",springtails:"extinct",woodlice:"tracked"}}))
+  .toEqual({worms:2,springtails:0,woodlice:1});
 });

@@ -11,7 +11,7 @@ await mkdir(output,{recursive:true});
 const mediumPort=Number(process.env.KQ_TEST_MEDIUM_LOOPBACK_PORT)||0;
 assert.ok(!mediumPort||Number.isInteger(mediumPort)&&mediumPort>1024&&mediumPort<65536);
 const mediumPath="/api/arena/placard/warehouse/medium";
-const server=await createServer({root,cacheDir:resolve(output,"cache"),configFile:false,define:{"process.env.NODE_ENV":JSON.stringify("development")},optimizeDeps:{exclude:["next/image"]},resolve:{alias:{"@":resolve(root,"src")},dedupe:["react","react-dom"]},server:{fs:{allow:[root,resolve(root,"node_modules")]},host:"127.0.0.1",port,strictPort:true,proxy:mediumPort?{[mediumPath]:`http://127.0.0.1:${mediumPort}`}:undefined},plugins:[{
+const server=await createServer({root,cacheDir:resolve(output,"cache"),configFile:false,define:{"process.env.NODE_ENV":JSON.stringify("development")},optimizeDeps:{include:["lucide-react"],exclude:["next/image"]},resolve:{alias:{"@":resolve(root,"src")},dedupe:["react","react-dom"]},server:{watch:null,fs:{allow:[root,resolve(root,"node_modules")]},host:"127.0.0.1",port,strictPort:true,proxy:mediumPort?{[mediumPath]:`http://127.0.0.1:${mediumPort}`}:undefined},plugins:[{
  enforce:"pre",name:"bed-active-worms",configureServer(s){s.middlewares.use((req,res,next)=>{if(!req.url.match(/^\/(\?|$)/))return next();res.setHeader("Content-Type","text/html");res.end('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;background:#143731;color:#fdf1d5;font:16px system-ui}</style><div id="root"></div><script type="module" src="/scripts/fixtures/kq-active-bed-worms.jsx"></script>');});},
  resolveId(id){if(id==="next/image")return "\0kq-test-next-image";},
  load(id){if(id==="\0kq-test-next-image")return 'import {createElement} from "react"; export default p=>createElement("img",p);';}
@@ -36,7 +36,9 @@ try{
    await page.evaluateOnNewDocument(()=>{
     const realSet=window.setTimeout.bind(window),realClear=window.clearTimeout.bind(window);
     const now=performance.now.bind(performance),long=new Map();
-    let seq=-1,offset=0,hidden=false;
+    let seq=-1,offset=0,hidden=false,sleep=0;
+    const wall=Date.now;
+    Date.now=()=>wall()+sleep;
     Object.defineProperty(performance,"now",{value:()=>now()+offset});
     Object.defineProperty(document,"hidden",{get:()=>hidden});
     window.setTimeout=(fn,ms,...a)=>{
@@ -49,6 +51,7 @@ try{
      fire(){const [id,t]=[...long.entries()][0];offset+=t.ms+10;long.delete(id);t.fn();},
      change(v){hidden=v;document.dispatchEvent(new Event("visibilitychange"));},
      advance(ms){offset+=ms;},
+     sleep(ms){sleep+=ms;},
     };
    });
    await page.goto(`http://127.0.0.1:${port}/?cadence`);
@@ -64,11 +67,20 @@ try{
     window.dispatchEvent(new Event("focus"));
    });
    assert.equal(await page.evaluate(()=>window.kqActiveBed.habitatReads),1);
+   await act("[data-bed-open-readings]");
+   await wait("[data-bed-timeline-changes]");
+   const changes=await page.$eval("[data-bed-timeline-changes]",el=>el.textContent);
+   assert.match(changes,/Eau moyenne/);
+   assert.doesNotMatch(changes,/Collemboles/);
    await page.evaluate(()=>window.kqTestCadence.fire());
    await page.waitForFunction(()=>window.kqActiveBed.habitatReads===2&&window.kqTestCadence.schedules().length===1);
+   await act("[data-bed-nutrient-open]");
+   await wait('[data-bed-nutrient-route="release"]');
+   assert.match(await page.$eval("[data-bed-nutrient-summary]",e=>e.textContent),/\+1 N/);
+   await page.screenshot({path:resolve(output,`${width}-cadence.png`)});
    await page.evaluate(()=>{
     window.kqTestCadence.change(true);
-    window.kqTestCadence.advance(5*60_000);
+    window.kqTestCadence.sleep(5*60_000);
     window.dispatchEvent(new Event("focus"));
    });
    assert.deepEqual(await page.evaluate(()=>[window.kqActiveBed.habitatReads,window.kqTestCadence.schedules().length]),[2,0]);
@@ -77,11 +89,13 @@ try{
     window.dispatchEvent(new Event("focus"));
    });
    await page.waitForFunction(()=>window.kqActiveBed.habitatReads===3&&window.kqTestCadence.schedules().length===1);
+   await wait('[data-bed-auto-flow="release"]');
+   assert.equal(await page.$("[data-bed-nutrient-route]"),null);
    await act(button("Fermer ×"));
    await page.waitForFunction(()=>window.kqTestCadence.schedules().length===0);
    assert.deepEqual(await page.evaluate(()=>[window.kqActiveBed.habitatReads,window.kqActiveBed.posts.length]),[3,0]);
    assert.deepEqual(errors,[]);
-   console.log(`PASS ${width}×${height}: ouverture immédiate, minuterie ${cadence} ms, pas de requête masquée, un seul relevé au retour`);
+   console.log(`PASS ${width}×${height}: ouverture immédiate, minuterie ${cadence} ms, pas de requête masquée, un seul relevé au retour, reprise des nutriments et colonie en attente`);
    await page.close();
    continue;
   }

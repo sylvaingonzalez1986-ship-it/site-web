@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { createVillageMarine, sampleFishingCycle, sampleFishingRoute, sampleMarineCoast, sampleVillageWaves, VILLAGE_FISHING_CYCLE_SECONDS, VILLAGE_MARINE_PRESENTATION_OFFSET } from "./village-marine";
 import { paintingToGround, VILLAGE_SEA_LEVEL, VILLAGE_SEA_SIZE } from "./village-layout";
 import { createVillageMainland, VILLAGE_MAINLAND_SHORE } from "./village-mainland";
-import { VILLAGE_SECOND_BANK } from "./village-terrain";
+import { VILLAGE_RIVER, VILLAGE_SECOND_BANK } from "./village-terrain";
 import type { VillageLifeFrame } from "./village-life-types";
 
 const frame=(time:number,overrides:Partial<VillageLifeFrame>={}):VillageLifeFrame=>({time,delta:1/30,reduced:false,quality:"high",visible:()=>true,...overrides});
@@ -14,6 +14,26 @@ const pointSegment=(x:number,z:number,a:readonly number[],b:readonly number[])=>
 };
 
 describe("village marine motion",()=>{
+  it("blends both open river ends into the sea while retaining a solid central reach", () => {
+    const marine = createVillageMarine();
+    try {
+      const river = marine.object.getObjectByName("river-current") as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+      const distances = river.geometry.getAttribute("mouthDistance");
+      const positions = river.geometry.getAttribute("position");
+      expect(distances.count).toBe(positions.count);
+      expect(river.material.transparent).toBe(true);
+      expect(river.material.depthWrite).toBe(false);
+      const coast = sampleMarineCoast(VILLAGE_RIVER);
+      for (const index of [86, 154]) {
+        const [x, z] = coast[index];
+        const i = Array.from({ length: positions.count }, (_, n) => n)
+          .find(n => Math.hypot(positions.getX(n) - x, positions.getZ(n) - z) < .001);
+        expect(i).toBeDefined();
+        expect(distances.getX(i!)).toBeLessThan(.001);
+      }
+      expect(Math.max(...distances.array)).toBeGreaterThan(2.4);
+    } finally { marine.dispose(); }
+  });
   it("fits the mainland and its surf inside the water tile and fills the land behind the coast", () => {
     const limit = VILLAGE_SEA_SIZE / 2;
     const mainland = createVillageMainland();

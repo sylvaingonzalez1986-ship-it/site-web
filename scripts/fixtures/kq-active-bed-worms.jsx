@@ -163,6 +163,15 @@ function snapshot(habitat=false){
    b.colonies[k]=colony(2,"steady");if(k==="springtails"){b.springtails=true;cashCents-=450;} else mulchWorkMinutes-=30;
   }
  }
+ if(parameters.has("cadence")){
+  const n=Math.max(0,bench.habitatReads-1);
+  b.timeline={events:[],checkpoint:{at:"2026-12-12T10:00:00Z",springtails:2,water:45}};
+  b.colonies.observation.springtails="introduced";
+  b.colonies.habitat.arthropodLife={springtails:{animals:[],births:0,deaths:0}};
+  b.mulch={code:"leaves",active:true,since:"2026-12-12T10:00:00Z",until:"2026-12-22T10:00:00Z"};
+  b.mulchNutrients={returned:{n,p:0,k:0},layer:{reactive:true,decomposedPercent:n*10,
+   released:{n,p:0,k:0},remaining:{n:5-n,p:0,k:0}}};
+ }
  return {zones:[z],cashCents,inventory:{},rules:{ingredients:{}},
  livingSoil:{beds:{bac:b},requiredZoneIds:["bac"],mycorrhizaAvailable:myco,mlPerM2:250000,wormPriceCents:750,springtailPriceCents:450,compostFree:1,activeFaunaPlacement,activeFaunaReseed:reseed,individualFaunaRelocation:relocation,canVacateFauna:vacate,pbiWithdrawal,mulchWorkMinutes,
  ...(clover?{companionOptions:{potCents:300,prices:{basil:500,"white-clover":250}}}:{}),
@@ -226,7 +235,9 @@ window.fetch=async (url,options={})=>{
    if(cmd.action==="bed-fauna-reseed")return Response.json({error:"Réponse perdue (test)"},{status:503});
   }
  }
- return Response.json(snapshot(String(url).includes("habitat=1")),{headers:{"X-Kq-Medium-Account":"audit-test"}});
+ const headers={"X-Kq-Medium-Account":"audit-test"};
+ if(new URLSearchParams(location.search).has("cadence"))headers.Date=new Date(Date.UTC(2026,11,13,10,3*bench.habitatReads)).toUTCString();
+ return Response.json(snapshot(String(url).includes("habitat=1")),{headers});
 };
 const specimenDate="2026-12-10T00:00:00.000Z";
 const specimenStart=Date.parse(specimenDate);

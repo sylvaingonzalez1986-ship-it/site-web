@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {applyPlantCut,findPlantCut,initialPlantCutState as empty,litPlantShoots,visiblePlant} from "./kq-bed-cut-graph";
+import {type PlantCutState,applyPlantCut,findPlantCut,initialPlantCutState as empty,litPlantShoots,visiblePlant} from "./kq-bed-cut-graph";
 import {advanceTrialBranches,findFreeSpecimenCut,freeCutSpecimen,moveTrialBranch,trialBranchHandles,trialLamp} from "./kq-bed-cut-specimen";
 describe("plant illustré et rameaux",()=>{
  it("des points déjà attachés restent après une section intermédiaire",()=>{
@@ -44,7 +44,7 @@ describe("plant illustré et rameaux",()=>{
  });
  it("fait pousser deux branches à trois étages de feuilles, attachés aux vrais segments",()=>{
   const initial={...empty,limits:{tronc3:.5}};
-  let state=initial;
+  let state:PlantCutState=initial;
   for(let n=0;n<14;n++)state=advanceTrialBranches(state);
   const graph=freeCutSpecimen(state),shape=visiblePlant(graph,state);
   expect(trialBranchHandles(state).map(b=>b.id)).toEqual(["p2","p3"]);

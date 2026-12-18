@@ -28,11 +28,12 @@ try{
   await press('[data-stage="1"]');assert.equal((await get()).pose,1);
   await press('[data-stage="3"]');assert.equal((await get()).pose,3);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  await snap("quatre");
+  const settled=()=>p.waitForFunction(()=>!document.querySelector("canvas").hasAttribute("data-reprise"));
+  await settled();await snap("quatre");
   await press("#mode");
   const actual=await p.$eval("canvas",el=>{
    const r=el.getBoundingClientRect(),ground=r.height*.76,k=Math.min(r.width*.93/720,(ground-8)/530);
-   return {x:r.left+(r.width-720*k)/2+307*k,y:r.top+ground-579*k+251*k};
+   return {x:r.left+(r.width-720*k)/2+316*k,y:r.top+ground-579*k+268*k};
   });
   assert.equal(await p.evaluate(({x,y})=>document.elementFromPoint(x,y)?.tagName,actual),"CANVAS");
   await tap(actual);
@@ -43,23 +44,39 @@ try{
   await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Section retirée"));
   await p.waitForFunction(()=>!document.querySelector("canvas").hasAttribute("data-departing"));
   await snap("section");
+  const screen=async([x,y])=>p.$eval("canvas",(el,v)=>{
+   const r=el.getBoundingClientRect(),[px,py,k]=JSON.parse(el.dataset.camera);
+   return {x:r.left+px+v[0]*k,y:r.top+py+v[1]*k};
+  },[x,y]);
+  const stationary=await screen([405,267]);
   for(let n=1;n<=7;n++){
    await press("#next");
    assert.deepEqual((await get()).cuts,{"1":{level:0,readings:n}});
-   await p.waitForFunction(()=>!document.querySelector("canvas").hasAttribute("data-reprise"));
+   if(n===4){
+    const moving=width!==320;
+    assert.equal(await p.$eval("#trellis",e=>e.disabled),moving);
+    assert.equal(await p.$eval("#cuts select",e=>e.disabled),moving);
+    await tap(stationary);
+    assert.equal((await get()).pick,moving?"":"2:0");
+    await settled();
+    assert.equal(await p.$eval("#trellis",e=>e.disabled),false);
+    assert.equal(await p.$eval("#cuts select",e=>e.disabled),false);
+    const childTarget=await p.$eval("canvas",el=>JSON.parse(el.dataset.targets).find(m=>m.id==="1:0:1").p);
+    await tap(await screen(childTarget));
+    assert.equal((await get()).pick,"1:0:1");
+    assert.equal(await p.$eval("#confirm",e=>e.disabled),false);
+    await p.select("#cuts select","");
+   }
+   await settled();
    if(n===4||n===7)await snap("repousse-"+n);
   }
   await press("#next");
   assert.deepEqual((await get()).cuts,{"1":{level:0,readings:7}});
   await press("#trellis");
-  const handles=()=>p.$eval("canvas",el=>JSON.parse(el.dataset.handles));
+  const handles=()=>p.$eval("canvas",el=>JSON.parse(el.dataset.handles).sort((a,b)=>b.key.length-a.key.length));
   const readAngles=()=>p.$eval("main",el=>JSON.parse(el.dataset.angles));
   const before=await handles();
-  assert.equal(before.length,2);
-  const screen=async([x,y])=>p.$eval("canvas",(el,v)=>{
-   const r=el.getBoundingClientRect(),ground=r.height*.76,k=Math.min(r.width*.93/720,(ground-8)/530);
-   return {x:r.left+(r.width-720*k)/2+v[0]*k,y:r.top+ground-579*k+v[1]*k};
-  },[x,y]);
+  assert.equal(before.length,6);
   const drag=async(h,angle,cancel=false)=>{
    const [dx,dy]=h.tip.map((v,i)=>v-h.j[i]),c=Math.cos(angle),s=Math.sin(angle);
    const from=await screen(h.tip),to=await screen([h.j[0]+dx*c-dy*s,h.j[1]+dx*s+dy*c]);
@@ -78,7 +95,10 @@ try{
   await drag(mid[1],.34);
   assert.ok(Math.abs((await readAngles())["1:1"])>.18);
   assert.deepEqual((await handles())[0],mid[0]);
+  const untouched=(await handles())[1];
   await snap("palissage");
+  // Chromium suppresses a synthetic click immediately following a touch drag.
+  await new Promise(resolve=>setTimeout(resolve,450));
   await press("#mode");
   await wait("#cuts:not([hidden])");
   await p.select("#cuts select","3:1");await press("#confirm");
@@ -88,10 +108,44 @@ try{
    await p.select("#cuts select",candidate);await press("#confirm");
   }
   assert.deepEqual(Object.keys((await get()).cuts).sort(),["0","1","2","3"]);
+  for(const key of ["1:0","1:0:1"]){
+   const id=key+":1";
+   const mark=await p.$eval("canvas",(el,id)=>JSON.parse(el.dataset.targets).find(m=>m.id===id).p,id);
+   await tap(await screen(mark));
+   assert.equal((await get()).pick,id);
+   const camera=await p.$eval("canvas",el=>el.dataset.camera);
+   await press("#confirm");
+   assert.equal(await p.$eval("canvas",el=>el.dataset.camera),camera);
+   assert.equal((await get()).cuts[key].level,1);
+   for(let i=0;i<7;i++)await press("#next");
+   await settled();
+  }
+  await press("#trellis");
+  const deep=await handles();
+  const leaf=deep.find(h=>h.key==="1:0:1:0"),sibling=deep.find(h=>h.key==="1:0:1:1");
+  assert.deepEqual(leaf.j,sibling.j);
+  assert.deepEqual(deep.find(h=>h.key==="1:1"),untouched);
+  await drag(leaf,.31,true);
+  assert.deepEqual(await handles(),deep);
+  await drag(leaf,.31);
+  assert.ok((await readAngles())[leaf.key]>.15);
+  assert.deepEqual((await handles()).find(h=>h.key===sibling.key),sibling);
+  await p.select("#child",sibling.key);await p.focus("#angle");await p.keyboard.press("ArrowRight");
+  assert.ok((await readAngles())[sibling.key]>0);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await snap("generation-3");
+  const final=await get(),angles=await readAngles(),retained=await handles();
+  await press('[data-stage="1"]');await p.reload();await wait("main[data-ready=true]");
+  assert.deepEqual(await get(),{...final,pose:1});
+  await press('[data-stage="3"]');await settled();await press("#trellis");
+  assert.deepEqual(await get(),final);assert.deepEqual(await readAngles(),angles);
+  assert.deepEqual(await handles(),retained);
+  await press("#trellis");await snap("reprise");
   await press("#reset");
+  await p.reload();await wait("main[data-ready=true]");
   assert.deepEqual(await get(),{pose:0,cuts:{},pick:""});
   assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
-  console.log(width,height,"poses dans les deux sens, quatre coupes, sept relevés et palissage indépendant au toucher");
+  console.log(width,height,"poses dans les deux sens, trois générations, orientation tactile et clavier, annulation et reprise locale");
   await p.close();
  }
 }finally{await browser.close();}

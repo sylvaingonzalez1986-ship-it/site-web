@@ -117,22 +117,30 @@ const waveGLSL = `
 
 function waterMaterial(river = false, foam = false) {
   return new THREE.ShaderMaterial({
-    transparent: foam, depthWrite: !foam, side: foam ? THREE.DoubleSide : THREE.FrontSide, forceSinglePass: foam,
+    defines: river ? { RIVER_MOUTH: 1 } : {},
+    transparent: foam || river, depthWrite: !foam && !river, side: foam ? THREE.DoubleSide : THREE.FrontSide, forceSinglePass: foam,
     uniforms: {
       uTime: { value: 0 }, uRiver: { value: river ? 1 : 0 }, uFoam: { value: foam ? 1 : 0 }, uDetail: { value: 1 },
       uWaterLight: { value: new THREE.Vector3(1, 1, 1) },
       uRain: { value: 0 },
-      uDeepColor: { value: new THREE.Color(river ? "#176563" : "#0c435b") },
-      uWaterColor: { value: new THREE.Color(river ? "#479c8d" : "#087e87") },
-      uShallowColor: { value: new THREE.Color("#83d4aa") }, uFoamColor: { value: new THREE.Color("#e2efd6") },
+      uDeepColor: { value: new THREE.Color(river ? "#176563" : "#073953") },
+      uWaterColor: { value: new THREE.Color(river ? "#479c8d" : "#05667b") },
+      uShallowColor: { value: new THREE.Color(river ? "#83d4aa" : "#62c6ad") }, uFoamColor: { value: new THREE.Color("#e2efd6") },
     },
     vertexShader: `
       uniform float uTime; uniform float uRiver;
       attribute float coastDistance;
+      #ifdef RIVER_MOUTH
+        attribute float mouthDistance;
+        varying float vMouth;
+      #endif
       varying vec2 vWater; varying float vCoast;
       ${waveGLSL}
       void main() {
         vWater = position.xz; vCoast = coastDistance;
+        #ifdef RIVER_MOUTH
+          vMouth = mouthDistance;
+        #endif
         vec3 p = position; p.y += wave(p.xz).x;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
       }
@@ -144,6 +152,9 @@ function waterMaterial(river = false, foam = false) {
       uniform float uRain;
       varying vec2 vWater; varying float vCoast;
       ${waveGLSL}
+      #ifdef RIVER_MOUTH
+        varying float vMouth;
+      #endif
       float hash21(vec2 p) {
         p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
         return fract(p.x * p.y);
@@ -167,11 +178,15 @@ function waterMaterial(river = false, foam = false) {
           float swell = noise(vWater*.61 + vec2(uTime*.095, -uTime*.054));
           float grains = noise(vWater*4.2 + vec2(uTime*.18, -uTime*.12));
           float lip = 1. - smoothstep(.04, .17 + swell*.23, vCoast);
-          float backwashOffset = (vCoast - .21 - swell*.17) * 17.;
+          // Drift both fronts within the foam ribbon. Reuse its two noise
+          // samples and let individual crests break up around the granite.
+          float runup = .065 * sin(uTime * 1.09 + swell * 6.28);
+          float backwashOffset = (vCoast - .26 - swell*.19 - runup - (grains-.5)*.13) * 19.;
           float backwash = exp(-backwashOffset * backwashOffset);
           float thread = smoothstep(.22, .76, grains*.5 + swell*.5);
-          float limit = 1. - smoothstep(.57, .76, vCoast);
-          gl_FragColor = vec4(uFoamColor, (.71*lip*thread + .36*backwash*thread) * limit);
+          float lace = smoothstep(.32, .62, grains) * (1. - smoothstep(.04, .11, abs(backwashOffset*.053 - .132)));
+          float limit = 1. - smoothstep(.53, .74, vCoast);
+          gl_FragColor = vec4(uFoamColor, min(1., .86*lip*thread + .75*backwash*thread + .38*lace) * limit);
         } else {
           vec3 waves = wave(vWater);
           float warp = noise(vWater*.19 + vec2(uTime*.012, 0.));
@@ -196,12 +211,16 @@ function waterMaterial(river = false, foam = false) {
           // The same noise drives a tidal contour and fragmented sun glints.
           // No secondary render target; the old uDetail switch still governs the chop.
           float shelf = 1.0 - smoothstep(.02, .38, abs(bed - 1.35 - patches * .78));
+          float shoals = smoothstep(.27, .73, patches) * (.5 + .5 * warp);
           float edge = 1.0 - smoothstep(.12, .96, vCoast);
-          color += vec3(.15, .31, .25) * (shelf * .42 + edge * .66) * (1.0 - uRiver);
+          color += vec3(.15, .31, .25) * (shelf * shoals * .29 + edge * .59) * (1.0 - uRiver);
           float glint = smoothstep(.56, .94, swells + chop * .28) * (.2 + patches) * (1.0 - uRain);
           color += vec3(.048,.108,.096)*(swells*.73 + chop*.42*uDetail)
                  + vec3(.75,.72,.44) * glint * uDetail;
           gl_FragColor = vec4(color, 1.);
+          #ifdef RIVER_MOUTH
+            gl_FragColor.a = smoothstep(.08, 2.4, vMouth + (warp - .5) * .32);
+          #endif
         }
         gl_FragColor.rgb *= uWaterLight;
         #include <tonemapping_fragment>
@@ -451,6 +470,18 @@ export function createVillageMarine(): VillageLifeController {
   const riverShape=new THREE.Shape(riverCoast.map(([x,z])=>new THREE.Vector2(x,-z)));
   const riverGeometry=subdivideRiver(new THREE.ShapeGeometry(riverShape)); riverGeometry.rotateX(-Math.PI/2); riverGeometry.translate(0,RIVER_LEVEL,0);
   setCoastDistances(riverGeometry,[riverCoast]);
+  // The two short closing arcs connect the banks at the open ends.
+  // Fade into the existing sea below without another mesh or render pass.
+  const stride = (riverCoast.length - 1) / VILLAGE_RIVER.length;
+  const mouths = [7, VILLAGE_RIVER.length - 1].map(i =>
+    riverCoast.slice(Math.floor(i * stride), Math.ceil((i + 1) * stride) + 1));
+  const vertices = riverGeometry.getAttribute("position");
+  const distance = new Float32Array(vertices.count);
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i), z = vertices.getZ(i);
+    distance[i] = Math.sqrt(Math.min(distanceToCoastSquared(x, z, mouths[0]), distanceToCoastSquared(x, z, mouths[1])));
+  }
+  riverGeometry.setAttribute("mouthDistance", new THREE.BufferAttribute(distance, 1));
   const river=new THREE.Mesh(riverGeometry,riverMaterial); river.name="river-current"; river.raycast=()=>{}; object.add(river);
   // Coast matches the terrain's exact curve. The foam is on the seaward side only.
   const foamHeight = SEA_LEVEL + .034;

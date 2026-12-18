@@ -441,6 +441,14 @@ export async function auditWorld3d({page,visit,click,screenshot,assertNoOverflow
   const panel='[data-village-activity-panel]';
   const legacyPresentation='[data-placard-map], img[src*="placard-world-quizzshow-v9.webp"], [aria-label="Passer à la carte 2D"], [aria-label="Voir la carte d’origine"], [aria-label="Voir le village en 3D"]';
   const waitView=async view=>{
+    // The bare legacy culture link now opens the unified warehouse plan.
+    if(warehousePlayer&&(view==='game'||view==='workshop')){
+      await page.waitForSelector('[data-placard-view="workshop"][data-placard-world="3d"] [data-warehouse-activity-panel] [data-warehouse-iso-map][data-renderer="webgl"] canvas[data-grow-canvas]',{visible:true,timeout:60000});
+      assert.equal(new URL(page.url()).pathname,'/arene/placard');
+      assert.equal(new URL(page.url()).searchParams.get('view'),'workshop');
+      assert.equal(await page.$('[data-simulated-destination]'),null);
+      return;
+    }
     await page.waitForSelector(`[data-placard-view="${view}"][data-placard-world="3d"]`);
     if(view!=='hub')await page.waitForSelector('[data-destination], [data-placard-collections]');
     else await page.waitForFunction(()=>document.querySelector('#placard-content')?.hidden);
@@ -475,6 +483,7 @@ export async function auditWorld3d({page,visit,click,screenshot,assertNoOverflow
     await click(`#village-building-activities a[href="${href}"]`);
     const params=new URL(href,origin).searchParams;
     await waitView(params.get('view'));
+    if(warehousePlayer&&params.get('view')==='game')params.set('view','workshop');
     for(const [key,value] of params)assert.equal(new URL(page.url()).searchParams.get(key),value,`${building} retains ${key}=${value}`);
     await sameCanvas();
   };
@@ -493,7 +502,7 @@ export async function auditWorld3d({page,visit,click,screenshot,assertNoOverflow
     };
     for (const [width, view] of [[1440, 'workshop'], [320, 'game']]) {
       await page.setViewport({ width, height: width === 320 ? 710 : 900 });
-      await visit('active', `view=${view}&entryGate=1`);
+      await visit('starter', `view=${view}&entryGate=1`);
       await waitView(view);
       const atEntry = await playerState(false);
       await rememberCanvas();
@@ -502,11 +511,13 @@ export async function auditWorld3d({page,visit,click,screenshot,assertNoOverflow
       const next = view === 'game' ? 'workshop' : 'game';
       await chooseActivity('warehouse', `/arene/placard?view=${next}`);
       assert.deepEqual(await playerState(false), atEntry);
+      assert.doesNotMatch(await page.$eval(panel,node=>node.innerText),/momentanément indisponibles|API non simulée/);
+      await screenshot(`warehouse-player-${width}`);
       await close();
       assert.deepEqual(await playerState(true), atEntry);
       await nav('market');
       assert.deepEqual(await playerState(true), atEntry);
-      results.push({ scenario: 'warehouse-village-player', width, direct: view, farmLink: next, sameModelAndPosition: true, visibleAtMarket: true });
+      results.push({ scenario: 'warehouse-village-player', width, direct: view, farmLink: next, destination:'workshop', realPlan:true, sameModelAndPosition: true, visibleAtMarket: true });
     }
     return;
   }

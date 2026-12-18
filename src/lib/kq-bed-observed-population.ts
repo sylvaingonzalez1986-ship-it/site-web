@@ -47,3 +47,21 @@ export function describeKqMulchActivity(habitat:KqBedHabitat|undefined,percent:n
  if(habitat.airNow||(habitat.water??0)>=90)return "Peu d’air dans le bac : la décomposition ralentit.";
  return rest?"La décomposition peut continuer au repos si le sol reste humide et aéré.":"Décomposition en cours.";
 }
+
+// The journal compares complete observations, never colony points or
+// individuals still waiting for their first observation after introduction.
+export function getKqBedJournalCounts(colonies:KqBedColonies|undefined) {
+ const groups=colonies?getKqBedWormReadings(colonies):[];
+ const arthropod=(kind:"woodlice"|"springtails")=>{
+  const state=colonies?.observation?.[kind];
+  if(state==="vacated"||state==="extinct")return 0;
+  if(state&&state!=="tracked")return undefined;
+  return colonies?.habitat?.arthropodLife?.[kind]?.animals.length;
+ };
+ return {
+  worms:groups.length===3&&groups.every(g=>g.count!==null)
+   ?groups.reduce((sum,g)=>sum+g.count!,0):undefined,
+  springtails:arthropod("springtails"),
+  woodlice:arthropod("woodlice"),
+ };
+}

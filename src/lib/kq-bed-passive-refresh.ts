@@ -4,6 +4,7 @@ const resumeAfter = 90_000;
 type Status = "reading" | "unavailable" | null;
 type RefreshClock = {
  now: () => number;
+ wallNow: () => number;
  hidden: () => boolean;
  random: () => number;
  schedule: (callback: () => void, delay: number) => () => void;
@@ -15,6 +16,7 @@ export function watchKqBedPassiveRefresh(
  status: (value: Status) => void,
 ) {
  let stopped = false, inFlight = false, last: number | undefined, dueAt = 0;
+ let lastWall = 0;
  let cancel: (() => void) | undefined;
  const clear = () => { cancel?.(); cancel = undefined; };
  function plan() {
@@ -27,6 +29,7 @@ export function watchKqBedPassiveRefresh(
   clear();
   inFlight = true;
   last = clock.now();
+  lastWall = clock.wallNow();
   // Jitter is only for reads while observing, not for the first read or a game action.
   dueAt = last + KQ_BED_PASSIVE_REFRESH_MS + Math.round((clock.random()*2-1)*spread);
   status("reading");
@@ -45,7 +48,11 @@ export function watchKqBedPassiveRefresh(
   if (clock.hidden()) { clear(); return; }
   if (inFlight) return;
   const now = clock.now();
-  if (last === undefined || now >= dueAt || (returning && now-last >= resumeAfter)) void observe();
+  // Some devices suspend performance.now() during sleep. Use elapsed wall
+  // time only on return, keeping the regular schedule monotonic.
+  const resumed = returning && last !== undefined &&
+   Math.max(now-last, clock.wallNow()-lastWall) >= resumeAfter;
+  if (last === undefined || now >= dueAt || resumed) void observe();
   else if (!cancel) plan();
  }
  wake(false);

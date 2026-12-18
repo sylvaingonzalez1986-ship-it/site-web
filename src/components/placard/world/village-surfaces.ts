@@ -40,7 +40,13 @@ function pigment(surface: VillageSurface, u: number, v: number) {
       return 241 + broad * 14 + Math.min(0.18, fibers) * 20 + pores * 12 + grain * 6;
     }
     case "silt": return 242 + broad * 11 + patches * 18 + grain * 21 - (grain > 0.42 ? 18 : 0);
-    case "turf": return 242 + broad * 21 + patches * 13 + grain * 14;
+    case "turf": {
+      // Broken tufts of pale, wind-combed grass over darker moss pockets.
+      // All three frequencies wrap at the existing atlas edge.
+      const blades = noise(u * 64, v * 31, 64, 127, 31);
+      const moss = THREE.MathUtils.smoothstep(-broad - patches * .42, .07, .42);
+      return 245 + broad * 23 + patches * 21 + grain * 15 + blades * 27 - moss * 23;
+    }
   }
 }
 

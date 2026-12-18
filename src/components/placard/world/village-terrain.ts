@@ -60,7 +60,7 @@ class LandscapeParts {
   }
 
   sphere(color: string, at: XYZ, radius: number, scale: XYZ = [1, 1, 1], layer: Layer = "details") {
-    this.add(new THREE.SphereGeometry(radius, radius < 0.2 ? 7 : 10, radius < 0.2 ? 5 : 7), color, at, scale, [0, 0, 0], layer);
+    this.add(new THREE.IcosahedronGeometry(radius, 0), color, at, scale, [0, 0, 0], layer);
   }
 
   stone(color: string, at: XYZ, radius: number, scale: XYZ = [1, 0.6, 1], angle = 0, layer: Layer = "details") {
@@ -82,8 +82,21 @@ class LandscapeParts {
       const lobe = Math.cos(Math.atan2(z, x) * 3 + salt) * (1 - y * y);
       const cut = 1 + 0.12 * lobe + 0.055 * Math.sin(x * 5.6 + y * 8.6 + z * 4.4 + salt);
       positions.setXYZ(i, x * cut, y * cut, z * cut);
-      const sun = THREE.MathUtils.smoothstep(y - x * 0.38 + z * 0.18, -0.4, 1);
+      const sun = THREE.MathUtils.smoothstep(y - x * 0.38 + z * 0.18 + .19 * lobe, -0.4, 1);
       this.color.copy(low).lerp(shade, 0.22 + sun * 0.78).lerp(tip, sun * sun * 0.27).toArray(rgb, i * 3);
+    }
+    // Light the actual lobes. Retain some of the original rounded normal along
+    // the cut edges to keep the highlights broad on a small screen.
+    const rounded = geometry.getAttribute("normal").clone();
+    geometry.computeVertexNormals();
+    const normals = geometry.getAttribute("normal"), normal = new THREE.Vector3();
+    for (let i = 0; i < normals.count; i++) {
+      normal.fromBufferAttribute(normals, i).multiplyScalar(.64);
+      normal.x += .36 * rounded.getX(i);
+      normal.y += .36 * rounded.getY(i);
+      normal.z += .36 * rounded.getZ(i);
+      normal.normalize();
+      normals.setXYZ(i, normal.x, normal.y, normal.z);
     }
     geometry.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
     this.add(geometry, color, at, size, [0.04, salt * 0.32, -0.12], layer);
@@ -290,7 +303,8 @@ export function createVillageTerrain() {
   const riverBanks: Point[][] = [RIVER.slice(0, 8) as Point[], [...RIVER.slice(8)].reverse() as Point[]];
   for (const points of riverBanks) {
     const samples = curve(points, 0.45);
-    ribbon(samples, 0.42, C.sand, 0.027, "track", 0.26);
+    // Stop the raised sand short of the tide at both open ends.
+    ribbon(samples.slice(6, -6), 0.42, C.sand, 0.027, "track", 0.26);
   }
 
   function path(points: readonly Point[], width: number) {
@@ -390,7 +404,15 @@ export function createVillageTerrain() {
   }
 
   function petal(x: number, y: number, z: number, a: number, color: string, layer: Layer, radius = .072) {
-    const petal = new THREE.IcosahedronGeometry(radius);
+    // A folded blade has a raised midrib, a narrow foot and a broad tip.
+    // Keep an underside so the same mesh works in the canopy and on the ground.
+    const petal = new THREE.OctahedronGeometry(radius);
+    const vertices = petal.getAttribute("position");
+    for (let i = 0; i < vertices.count; i++) {
+      const along = vertices.getX(i), across = vertices.getZ(i);
+      vertices.setXY(i, along + .18 * Math.abs(across), vertices.getY(i) + .62 * along);
+    }
+    petal.computeVertexNormals();
     p.add(petal, color, [x, y, z], [1.2, 0.34, 0.72], [0, -a, 0.09], layer);
   }
 
@@ -436,7 +458,12 @@ export function createVillageTerrain() {
     const [x, z] = paintingToGround(px, py);
     if (!unoccupied(x, z, size * 1.6) || !awayFromPaths(x, z, size)) return;
     navigationObstacles.push({ x, z, radius: size * 0.65 });
-    p.stone(C.grass, [x, 0.028, z], size * 1.4, [1, 0.035, 0.9], 0, "grass");
+    // Feather the root shadow into the turf instead of tilting a flattened
+    // boulder through the ground. Keep this decoration out of the hit surface.
+    p.add(new THREE.CircleGeometry(size * 1.46, 14), (tint, px, _y, pz) => {
+      const distance = Math.hypot(px - x, (pz - z) / .9) / size;
+      tint.copy(baseTurf).lerp(dampTurf, .18).multiplyScalar(.41 + .59 * THREE.MathUtils.smoothstep(distance, 0, 1.45));
+    }, [x, .021, z], [1, .9, 1], [-Math.PI / 2, 0, 0], "grass");
     const pine = (px + py) % 7 < 2;
     const canopy = pine ? "evergreen" : (px + py) % 3 === 0 ? "crownWarm" : "crown";
     const lean = pine ? 0.52 : 0.18;
@@ -603,7 +630,13 @@ export function createVillageTerrain() {
   for (let i = 0; i < 40; i++) {
     const px = 805 + i * 19, py = 1080 - i * 10 + Math.sin(i * 0.85) * 16;
     const [x, z] = paintingToGround(px, py);
-    p.stone(i % 3 ? C.stone : C.stoneLight, [x, 0.12, z], 0.22 + random() * 0.35, [1.25, 0.78, 1], random() * 3);
+    // Keep both draws in the landscape sequence so reeds and the lighthouse
+    // retain their positions. Split the smooth line into worn blocks and chips.
+    const radius = .22 + random() * .35, yaw = random() * 3;
+    p.granite([C.stoneDark, C.stone, C.stoneLight, "#989583"][i % 4],
+      [x, .075, z], [radius * 1.32, radius * .86, radius], yaw);
+    if (i % 3 !== 1) p.granite(i % 2 ? C.stoneDark : C.stone,
+      [x + radius * .73, .028, z + radius * .68], [radius * .65, .12, radius * .44], -yaw);
     if (i % 3 === 0) {
       grass(x + 0.35, z - 0.22, 1.6);
       for (let reed = 0; reed < 3; reed++) {
@@ -614,13 +647,25 @@ export function createVillageTerrain() {
     }
   }
 
+  // Scattered outcrops along the far bank leave the bridge landing clear.
+  // They join the existing granite batch, outside the terrain pick meshes.
+  const farBank = curve(riverBanks[1], .38);
+  farBank.forEach((at, i) => {
+    if (Math.hypot(at.x - end[0], at.z - end[1]) < 1.55 || Math.sin(i * .83) < -.28) return;
+    const radius = .24 + .12 * Math.sin(i * 2.4);
+    p.granite(i % 3 ? C.stone : C.stoneDark, [at.x, .026, at.z],
+      [radius * 1.25, .14 + radius * .34, radius], i * 2.4);
+  });
+
   // Lighthouse, keeper's cottage and a ring of granite rise from the sea.
   const [lx, lz] = paintingToGround(1420, 15);
   p.stone(C.stoneLight, [lx, -0.35, lz], 2.1, [1.35, 0.45, 1]);
   p.stone(C.grass, [lx, 0.06, lz], 1.5, [1.35, 0.1, 0.8]);
   for (let i = 0; i < 11; i++) {
     const a = i * 2.4;
-    p.stone(i % 2 ? C.stone : C.stoneLight, [lx + Math.cos(a) * 1.7, -0.36, lz + Math.sin(a) * 1.4], 0.4 + random() * 0.35, [1.1, 0.85, 0.9], a);
+    const radius = .4 + random() * .35;
+    p.granite(i % 2 ? C.stone : C.stoneDark, [lx + Math.cos(a) * 1.7, -.24, lz + Math.sin(a) * 1.4],
+      [radius * 1.1, radius * .85, radius * .9], a);
   }
   p.add(new THREE.CylinderGeometry(0.24, 0.48, 2.7, 16), C.cream, [lx, 1.43, lz]);
   for (const y of [0.32, 0.8, 1.3, 1.8]) p.add(new THREE.CylinderGeometry(0.48 - y * 0.085, 0.485 - y * 0.085, 0.035, 16), C.stoneLight, [lx, y, lz]);

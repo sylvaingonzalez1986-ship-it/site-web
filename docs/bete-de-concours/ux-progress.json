@@ -1,4 +1,12 @@
 {
+  "repriseAstra20261217": {
+    "livraison": "Correctifs privés sur la base 3fe18569eea0bb8bc97818ce341f6760fd8dd145 : maquette 2D à tailles récursives et palissage continu, reprise des lectures du bac après veille, comptages observés et animations nutritives, finition du terrain et de la mer du Quartier 3D.",
+    "regles": "La maquette reste isolée, avec persistance locale. Bac, plante, racines et faune restent en 2D. Aucun changement de serveur, de sauvegardes, de coefficients ou d'obstacles de navigation. Aucun push ni déploiement.",
+    "verification": "Lots plante, bac et 3D : 18, 40 et 56 tests ciblés réussis. TypeScript complet réussi après génération des types Next. Recettes Chromium de la plante et du bac en 320 × 640, 390 × 844 et 844 × 390. Entrepôt réel ouvert depuis le Quartier en 1440 × 900 et 320 × 710, deux scénarios réussis sans erreur JS ni écriture. Données fictives ; SwiftShader pour les vues 3D.",
+    "mesures": "Terrain complet : 153012 → 123900 triangles. Vue de jeu 1080 × 680 : 519176 → 496304 triangles et 243 appels de rendu inchangés. Ces mesures ne sont pas un test FPS sur appareil physique.",
+    "reproduction": "Voir docs/bete-de-concours/REPRISE-ASTRA-2026-12-17-CORRECTIONS.md et specs/reprise-astra-2026-12-17/.",
+    "suite": "Safari iPhone physique, intégration serveur éventuelle de la maquette après validation, rotation Bibliothèque et Créateur. Statut de compilation détaillé dans le bilan. L'installation Codex propre à Léon n'a pas été modifiée."
+  },
   "villageRetourTournee20261205": {
     "livraison": "Un seul retour de tournée dans l’emplacement Objectif du village, sans masquer Mon équipe. Réutilise les reçus Personnel : attend tous les jours du voyage, y compris le trajet de retour. Le bilan ouvre la tournée exacte dans Commerce → Prospection et ses raccourcis vers les contacts obtenus.",
     "regles": "Dernière tournée fiable terminée depuis sept jours réels au plus. Aucune carte sans fait nouveau, ni succès inventé. Fermeture ou ouverture du bilan mémorisée par compte sur ce navigateur. Aucun changement de serveur, de prix ou de récompense.",
@@ -1937,7 +1945,7 @@
     "preview": "http://127.0.0.1:3248/arene/placard?view=school&module=history&passage=history-index ; vrais composants avec progression/gains simulés en mémoire. Relance : npm run preview:school. PID et date dans output/placard-navigation/school-preview-process.json ; vérifier identité avant arrêt.",
     "next": "Parcours demandé terminé. Recueillir les retours concrets du joueur ou les intitulés des autres parcours. Ne pas relancer un audit général ni publier sans nouvelle demande."
   },
-  "updated": "2026-11-11",
+  "updated": "2026-12-17",
   "schoolEvolution": {
     "updated": "2026-11-12",
     "status": "Livré et vérifié localement : Maison des cartes, École des Chanvriers, intérieur cartoon animé conforme au Quartier, dix planches botaniques, cours en quatre séquences et détails dépliables, cent questions et six ateliers.",

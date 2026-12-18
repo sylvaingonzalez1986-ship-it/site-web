@@ -1,0 +1,56 @@
+# Kanab Quest : corrections Astra du 17 décembre 2026
+
+**Branche locale :** `reprise-astra-2026-12-17`  
+**Commit exporté :** `3fe18569eea0bb8bc97818ce341f6760fd8dd145`  
+**Statut :** corrections privées appliquées sur l'archive de référence. Lire `AGENTS.md`, [le bilan des corrections](docs/bete-de-concours/REPRISE-ASTRA-2026-12-17-CORRECTIONS.md) et [la note d'origine](docs/bete-de-concours/REPRISE-ASTRA-2026-12-17.md). La référence de commit désigne la base reçue, pas un nouveau commit créé ici.
+
+## Nouvelle passe Astra
+
+Les trois lots de réalisation ont été confiés à des agents lancés explicitement avec `gpt-6.3-astra`, puis relus et intégrés dans cette copie privée.
+
+- **Plante 2D :** taille récursive, identité et attache stables des rameaux, longueur figée à la coupe, palissage de leur descendance, retour aux poses initiales sans effacer les interventions et reprise locale. Une chaîne de 24 générations est vérifiée par le test du modèle. La maquette reste autonome.
+- **Bac 2D :** lecture après veille même quand le chronomètre du navigateur est suspendu, journal sans faux décompte des groupes en attente, reprise des animations nutritives après un nouveau relevé.
+- **Quartier 3D :** berges en granit, raccord des embouchures, eau et écume, feuillage et sol. Terrain complet : 153 012 → 123 900 triangles. Les obstacles de navigation gardent la même empreinte.
+- **Recette :** les scripts de navigation suivent maintenant la route Entrepôt courante et utilisent son véritable composant avec un plan fictif.
+
+## Contenu déjà présent dans l'archive initiale
+- Bac : suivi de l’eau, de la nutrition, de la faune et des dépôts. Maquette de conduite séparée : quatre rameaux à deux niveaux, retaille illustrée et déplacement indépendant des repousses. Le témoin de persistance est local et fictif, pas connecté au jeu.
+- 3D existante : matières, façades et éclairage du Quartier, salles, séchoir, stockage, atelier et Arène ; repli et reprise après perte WebGL. Voir [l’inventaire 3D](docs/bete-de-concours/refonte-3d/INVENTAIRE.md).
+
+## Décisions à garder
+- Le bac, sa plante, ses racines et ses habitants restent en **2D**. Pas de conversion du bac. La finition 3D ne vise que les scènes et objets déjà en 3D ; ne pas changer les règles, les sauvegardes ni l’identité des personnages.
+- Dans la maquette de taille : conserver le dessin de référence, distinguer la coupe de tige de l’effeuillage à la barre horizontale, et garder la continuité graphique des repousses. La maquette doit rester isolée tant qu’elle n’est pas validée.
+- Les agents de cette passe ont utilisé Astra 6.3. L'installation Codex propre à Léon et son éventuel refus de connexion demandent toujours un diagnostic sur sa machine ; cette copie ne modifie pas cette installation.
+
+## Démarrer depuis le dossier décompressé
+Installer Node.js 24 et npm, puis :
+```sh
+npm ci
+node scripts/bundle-kq-four-study.mjs
+# Ouvrir output/kq-four-study/index.html pour la maquette 2D
+npm run preview:village
+# Ouvrir http://127.0.0.1:3618 pour l’aperçu 3D (données fictives)
+```
+
+Pour l’application Next.js complète : `npm run dev`, puis `http://localhost:3000`. La configuration documentée dans `.env.example` est à fournir séparément pour les services requis, avec un projet de développement isolé. Ne jamais utiliser les identifiants ni les données de production pour cette reprise. Les aperçus isolés ne demandent pas de compte de jeu.
+
+## Tests utiles
+```sh
+npx vitest run src/components/placard/kq-four-study.test.ts src/components/placard/kq-bed-cut-graph.test.ts src/components/placard/kq-bed-cut-specimen.test.ts src/components/placard/kq-bed-cut-save-trial.test.ts
+CHROME_PATH=/chemin/vers/chromium node scripts/audit-kq-four-study.mjs
+CHROME_PATH=/chemin/vers/chromium KQ_TEST_PASSIVE_ONLY=1 node scripts/audit-kq-active-bed-worms.mjs
+CHROME_PATH=/chemin/vers/chromium node scripts/audit-placard-navigation.mjs --warehouse-player
+node node_modules/next/dist/bin/next typegen
+node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit --pretty false
+```
+Les lots plante, bac et 3D ont respectivement 18, 40 et 56 tests ciblés réussis. TypeScript passe sur le projet complet après génération des types Next. Les essais navigateur utilisent Chromium 159 et des données fictives. Voir le bilan pour leurs dimensions, leurs limites et les journaux fournis dans le paquet.
+
+## Reste à corriger ou vérifier
+- Rejouer sur Safari iPhone réel : transitions après retaille, lisibilité des attaches en forte densité, gestes de palissage et retour à la coupe. La retaille récursive est implémentée dans le prototype isolé.
+- Brancher et tester séparément la persistance serveur, l’isolation des cycles et le rejeu sans double effet.
+- La Bibliothèque en rotation et le Créateur restent des parcours distincts à valider avant une publication de l'ensemble des lots initiaux. Consulter le bilan pour le résultat de compilation ; aucune mesure FPS ni recette sur appareil physique n'est revendiquée.
+
+## Hors archive
+Pas d’historique Git, de dépendances installées, de caches, de sorties générées, d’identifiants, de sauvegardes réelles ni d’aperçus privés hébergés. Prévoir un accès au registre npm, Chromium pour les tests navigateur et, uniquement pour les parcours serveur, les services de test et leurs identifiants fournis séparément. `.env.example` est un gabarit, pas un fichier de connexion.
+
+Le cache de collecte éditoriale `docs/encyclopedia-revision/health-commons-cache.json` a été exclu ; il n’est pas utilisé pour lancer les prototypes.

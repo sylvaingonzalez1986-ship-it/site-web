@@ -4,7 +4,7 @@ import {watchKqBedPassiveRefresh} from "./kq-bed-passive-refresh";
 const clock=(random=.5)=>{
  let hidden=false;
  return {
-  now:Date.now,hidden:()=>hidden,random:()=>random,hide:(v:boolean)=>{hidden=v;},
+  now:Date.now,wallNow:Date.now,hidden:()=>hidden,random:()=>random,hide:(v:boolean)=>{hidden=v;},
   schedule:(callback:()=>void,delay:number)=>{const t=setTimeout(callback,delay);return ()=>clearTimeout(t);},
  };
 };
@@ -75,4 +75,19 @@ describe("relevés passifs de la coupe",()=>{
   expect(notify.mock.calls).toEqual([["reading"],["unavailable"],["reading"],[null]]);
   watch.stop();
  });
+});
+
+it("reprend une seule fois après la veille si le chronomètre du navigateur est suspendu",async()=>{
+ const refresh=vi.fn().mockResolvedValue(true),c=clock();
+ const watch=watchKqBedPassiveRefresh({...c,now:()=>400},refresh,vi.fn());
+ await advance(0);
+ c.hide(true);watch.onVisibility();
+ await advance(300_000);
+ expect(refresh).toHaveBeenCalledTimes(1);
+ c.hide(false);watch.onFocus();watch.onVisibility();
+ await advance(0);
+ watch.onVisibility();watch.onFocus();
+ expect(refresh).toHaveBeenCalledTimes(2);
+ expect(vi.getTimerCount()).toBe(1);
+ watch.stop();
 });

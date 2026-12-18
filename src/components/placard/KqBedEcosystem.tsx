@@ -25,6 +25,7 @@ import {describeKqBedPbiEnd,KQ_BED_PBI_SPECIES,KQ_BED_PBI_STATUS} from "@/lib/kq
 import {KqBedDashboard} from "./KqBedInstruments";
 import type {KqNutritionFocus,KqNutritionNext} from "./KqBedNutritionLedger";
 import {getKqDialReadings} from "@/lib/kq-bed-nutrient-dial";
+import {getKqBedJournalCounts} from "@/lib/kq-bed-observed-population";
 import {watchKqBedPassiveRefresh} from "@/lib/kq-bed-passive-refresh";
 import {EMPTY_KQ_BED_TRAINING,nearestBedTrainingTarget,reviseBedTraining,type KqBedTrainingMode,type KqBedTrainingTarget} from "./kq-bed-training";
 import {initialLightTrial,observeTrialLight,removeTrialLeaf,trainingArtTop,trialArtTargets,trialLeaf,trialLightReading} from "./kq-bed-light-trial";
@@ -173,6 +174,7 @@ export function KqBedEcosystem(props:BedProps){
   if(!active||!onRefresh)return;
   const watcher=watchKqBedPassiveRefresh({
    now:()=>performance.now(),
+   wallNow:Date.now,
    hidden:()=>document.hidden,
    random:()=>Math.random(),
    schedule:(callback,ms)=>{const timer=window.setTimeout(callback,ms);return ()=>window.clearTimeout(timer);},
@@ -298,13 +300,16 @@ export function KqBedEcosystem(props:BedProps){
  const earlier=history.filter(reading=>reading.key!==latest.key).at(-1);
  const nutrientRoute=useMemo(()=>previewMulch?null:getKqBedNutrientRoute(earlier?.nutrients,latest.nutrients),[earlier?.nutrients,latest.nutrients,previewMulch]);
  const routeKey=JSON.stringify([observationOwner,zoneId,earlier?.key,latest.key]);
- const showingRoute=nutrientView?.key===routeKey&&!clean&&!overlay&&!picked&&!journal
+ // A refreshed pair invalidates the selected phase. A hidden, stale
+ // selection must not suppress all subsequent automatic flows.
+ const currentNutrientView=nutrientView?.key===routeKey?nutrientView:null;
+ const showingRoute=currentNutrientView&&!clean&&!overlay&&!picked&&!journal
    &&!interventions&&!pbiOpen&&replay===null?nutrientRoute:null;
  const [autoFlow,setAutoFlow]=useState<{key:string;route:KqBedNutrientRoute;phases:KqBedNutrientPhase[];index:number;start:number}|null>(null);
  const flowBaseline=useRef<{scope:string;key:string;reading:Reading["nutrients"];open:boolean}|null>(null);
  const activeScope=JSON.stringify([observationOwner,zoneId]);
  const autoAllowed=active&&!still&&!paused&&!clean&&!overlay&&!picked&&!journal&&!interventions&&!pbiOpen&&!locating
-   &&!actionLocked&&replay===null&&!nutrientView&&!previewMulch;
+   &&!actionLocked&&replay===null&&!currentNutrientView&&!previewMulch;
  useEffect(()=>{
   const prior=flowBaseline.current;
   flowBaseline.current={scope:activeScope,key:latest.key,reading:latest.nutrients,open:active};
@@ -684,12 +689,9 @@ export function KqBedEcosystem(props:BedProps){
  const pickedPopulation=picked&&isFamily(picked.kind)?chosen.populations?.[picked.kind]:null;
  const selectedCell=cell===null?null:chosen.spatial.cells[cell];
  const habitat=bed.colonies?.habitat;
- const wormGroups=Object.values(habitat?.wormLife??{});
  const comparisons=compareKqBedTimelineCheckpoint(timeline?.checkpoint,{
   water:habitat?.waterExact??habitat?.water??undefined,
-  worms:wormGroups.length===3?wormGroups.reduce((total,group)=>total+group.animals.length,0):undefined,
-  springtails:habitat?.arthropodLife?.springtails?.animals.length,
-  woodlice:habitat?.arthropodLife?.woodlice?.animals.length,
+  ...getKqBedJournalCounts(bed.colonies),
  });
  const checkpointDate=kqBedDate(timeline?.checkpoint?.at);
  const openDeviceReadings=()=>{setJournal(false);setReplay(0);setPlayingHistory(false);};
