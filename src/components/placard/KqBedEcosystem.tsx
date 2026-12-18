@@ -22,6 +22,7 @@ import {KqBedPbiPlacement} from "./KqBedPbiPlacement";
 import type {KqPbiPlacement} from "@/lib/kq-pbi-placement";
 import {KQ_PBI_STAGES} from "@/lib/kq-pbi-cohort";
 import {describeKqBedPbiEnd,KQ_BED_PBI_SPECIES,KQ_BED_PBI_STATUS} from "@/lib/kq-bed-pbi-reading";
+import {KqBedResourceReading,kqBedRootTransfer} from "./KqBedResourceReading";
 import {KqBedDashboard} from "./KqBedInstruments";
 import type {KqNutritionFocus,KqNutritionNext} from "./KqBedNutritionLedger";
 import {getKqDialReadings} from "@/lib/kq-bed-nutrient-dial";
@@ -104,7 +105,7 @@ function reading(props:BedProps):Reading{
    worms:ids.worms?.length??spatial.counts.worms,springtails:ids.springtails?.length??spatial.counts.spring,woodlice:ids.woodlice?.length??spatial.counts.wood,
    activity:spatial.activity,
    mix:bed.mix?.dosage,zones:spatial.cells.map(c=>({moisture:c.wet??undefined,activity:c.activity??undefined,food:c.food??undefined,gallery:c.gallery,compact:c.compact??undefined,mycelium:c.mycelium??undefined}))};
- const rootFlow=running&&bed.mycorrhiza&&bed.mycorrhiza.state!=="ended"?{run:bed.mycorrhiza.runId,points:bed.mycorrhiza.mobilizedP}:undefined;
+ const rootFlow=kqBedRootTransfer(bed,running);
  const rootDiagnosis=getKqBedRootDiagnosis(bed,growth);
  const n=getKqDialReadings(cycle,running).n;
  const crop=running?cycle?.plantedAt??null:null;
@@ -113,7 +114,7 @@ function reading(props:BedProps):Reading{
  const nutrients:KqBedNutrientReading={at:observedAt??serverNow??0,crop,cover,released:cover&&layer?layer.released:null,decayed:cover?layer?.decomposedPercent:undefined,detritivores,
    topdress:bed.topdress?{id:JSON.stringify([bed.topdress.code,bed.topdress.since]),released:bed.topdress.layer.released,decayed:bed.topdress.layer.decomposedPercent}:undefined,
    uptake:n?.surfaceTaken!==undefined&&Date.parse(n.at)<=(observedAt??serverNow??0)?{at:Date.parse(n.at),points:n.surfaceTaken}:null};
- const key=JSON.stringify([crop,nutrients.uptake,bed.revision,bed.pbi,bed.cycles,bed.reserve,bed.feedReadyAt,bed.mulch,bed.topdress,bed.mulchNutrients,bed.companions,bed.companionLitter,bed.mycorrhiza,bed.faunaPlacements,habitat,populations,observation,growth?.phase,rootDiagnosis,foliage]);
+ const key=JSON.stringify([crop,nutrients.uptake,bed.revision,bed.resources,bed.nitrogen,bed.pbi,bed.cycles,bed.reserve,bed.feedReadyAt,bed.mulch,bed.topdress,bed.mulchNutrients,bed.companions,bed.companionLitter,bed.mycorrhiza,bed.faunaPlacements,habitat,populations,observation,growth?.phase,rootDiagnosis,foliage]);
  return {key,scene,nutrients,foliageLabel:foliage.label,rootFlow,rootDiagnosis,spatial,populations,pressure,actors,cycleCount:bed.cycles,reserve:bed.reserve,pending:bed.feedReadyAt?bed.feedSource:null,phase:growth?.label??null,observedAt:observedAt??serverNow??0,recentWater:kqBedRecentWater(bed.timeline,observedAt??serverNow??0)};
 }
 export function KqBedEcosystem(props:BedProps){
@@ -892,7 +893,7 @@ export function KqBedEcosystem(props:BedProps){
         <p data-kq-habitat-live><b>{paused||still?"À l’arrêt":"En ce moment"} :</b> {live?.id===picked.id?live.action:picked.action}</p>
         {pickedPopulation&&<p data-kq-population><b>{populationStatus[pickedPopulation.status]}.</b> {pickedPopulation.points} / {pickedPopulation.capacity} points de colonie, pas un nombre d’individus.</p>}
         {isFamily(picked.kind)&&!pickedPopulation&&<p>Population non renseignée dans ce relevé.</p>}
-        {picked.kind==="roots"&&(chosen.scene.rootAssociation??0)>0&&<p data-bed-root-network>Les filaments turquoise illustrent l’installation des mycorhizes autour des racines. Les points en mouvement signalent du phosphore mis à portée, pas ce que la plante a absorbé.</p>}
+        {picked.kind==="roots"&&(chosen.scene.rootAssociation??0)>0&&<p data-bed-root-network>Les filaments turquoise montrent l’installation des mycorhizes, pas ce que la plante a absorbé. Les points en mouvement signalent un prélèvement de phosphore dans la réserve lente.</p>}
         {picked.kind==="fungi"&&<p><b>{chosen.spatial.fungi?fungalStatus[chosen.spatial.fungi]:"Activité non renseignée"}.</b></p>}
         {chosen.pressure&&<p>Habitat : {chosen.pressure}.</p>}
         <p>{picked.kind==="mulch"&&previewMulch&&replay===null?"Aperçu visuel : aucun effet tant que ce paillage n’est pas posé.":roles[picked.kind]}</p>
@@ -1002,6 +1003,7 @@ export function KqBedEcosystem(props:BedProps){
        <strong>{{life:"Habitants",water:"Eau",air:"Aération",mulch:"Dépôt en surface",reserve:"Nutrition",companions:"Plantes compagnes",mix:"Mélange et entretien"}[actionPanel]}</strong></header>
       {actionPanel==="reserve"&&nutrientRoute&&<button type="button" className={css.nutrientShortcut} disabled={actionLocked} onClick={startNutrients}>Voir le trajet des nutriments</button>}
       <div className={css.noteBody} tabIndex={0}>{actionNotice&&<p role="status">{actionNotice}</p>}
+       {(actionPanel==="life"||actionPanel==="reserve")&&<KqBedResourceReading bed={bed} panel={actionPanel}/>}
        {actionPanel==="life"&&props.onRelocateIndividual&&!actionLocked&&<div className={css.panelShortcuts} data-bed-individual-picker>
         {observePicker}<small>Touche un habitant dans le bac ou choisis-le ici.</small>
        </div>}

@@ -53,6 +53,9 @@ export type KqIncidentExposureEdge = {
 export type KqIncidentState = {
   version: 1; day: number; incidents: KqIncident[]; interventions: Intervention[]; unfocusedInterventions?: UnfocusedIntervention[]; lastGeneratedId: number; seedKey?: number; extendedSchedule?: true; soilSchedule?: true; nutritionNeedsEvidence?: true; recapFrom?: number;
   pbiCohorts?: KqPbiCohort[];
+  /** A finite, shared pool per compatible outbreak. Pressure measures damage,
+   * not a prey census. Only a different outbreak can open another pool. */
+  preyV1?: {focusId:string; initial:number; remaining:number}[];
   basilArrival?: {day:number;at:string;blocked?:true};
 };
 export const KQ_INCIDENT_RULES = rules;
@@ -163,6 +166,15 @@ export function isKqIncidentState(value: unknown): value is KqIncidentState {
     const { yieldLoss, qualityLoss, cbdLoss, terpeneLoss } = i.permanent;
     if (![yieldLoss, qualityLoss, cbdLoss, terpeneLoss].every(x => inRange(x, 0, B.maxZoneLoss))) return false;
     known.set(i.id, i.appearedDay);
+  }
+  if(value.preyV1!==undefined){
+    const unique=new Set<string>();
+    if(!Array.isArray(value.preyV1)||value.preyV1.length>known.size)return false;
+    for(const pool of value.preyV1){
+      if(!objectRecord(pool)||!validId(pool.focusId)||!known.has(pool.focusId)||unique.has(pool.focusId)||
+        !inRange(pool.initial,1,40)||!inRange(pool.remaining,0,pool.initial))return false;
+      unique.add(pool.focusId);
+    }
   }
   const receipts = new Set<string>();
   for (const i of value.interventions as unknown[]) {
@@ -368,6 +380,7 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
     .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : a.to > b.to ? 1
       : (a.route ?? "") < (b.route ?? "") ? -1 : (a.route ?? "") > (b.route ?? "") ? 1 : 0);
   let { incidents, interventions, lastGeneratedId, pbiCohorts } = state;
+  const prey=new Map(state.preyV1?.map(pool=>[pool.focusId,{...pool}]));
   for (let day = state.day + 1; day <= throughDay; day += 1) {
     const due = new Map<string, Intervention[]>();
     for (const i of interventions) {
@@ -427,12 +440,17 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
         const contenders=[...group].sort((a,b)=>a.day-b.day||byStableId(a.receipt,b.receipt));
         // A rotating first slot prevents any one receipt monopolising scarce prey.
         const first=(day-focus.appearedDay)%contenders.length;
-        let servings=focus.pressure>60?2:1,relayed=relayByFocus.has(focusId);
+        // Open once at first effective feeding, including saves predating this
+        // ledger. Daily availability still limits encounters within that stock.
+        const initial=Math.min(40,focus.pressure);
+        const pool=prey.get(focusId)??{focusId,initial,remaining:initial};
+        prey.set(focusId,pool);
+        let servings=Math.min(pool.remaining,focus.pressure>60?2:1),relayed=relayByFocus.has(focusId);
         for(let slot=0;slot<contenders.length;slot++){
           const cohort=contenders[(first+slot)%contenders.length];
           if(rationed.has(cohort))continue;
           if(servings===0){limited.add(cohort);continue;}
-          servings--; rationed.set(cohort,focusId);
+          servings--; pool.remaining--; rationed.set(cohort,focusId);
           if(!relayed&&canKqPbiRelay(cohort,day)
             &&!due.get(focusId)?.some(j=>actions[j.action]?.strength&&actions[j.action].causes.includes(focus.cause))){
             newRelay.add(focusId);usedCohorts.add(cohort);relayed=true;
@@ -478,6 +496,7 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
 
   }
   return { ...state, day: throughDay, incidents, interventions, lastGeneratedId,
+    ...(prey.size?{preyV1:[...prey.values()].sort((a,b)=>byStableId(a.focusId,b.focusId))}:{}),
     ...(pbiCohorts ? {pbiCohorts} : {}),
     // These have no canonical focus and no biological effect, even if a
     // different case appears on the same square before the deadline.

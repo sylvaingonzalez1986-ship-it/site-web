@@ -1,0 +1,24 @@
+.reading {
+  margin-block-end: .65rem;
+  padding-block-end: .25rem;
+  border-bottom: 1px solid var(--cutaway-rule);
+  font: 500 .9rem/1.4 system-ui, sans-serif;
+  color: var(--cutaway-ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.reading summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: .65rem .15rem;
+  font-weight: 700;
+}
+.reading summary:focus-visible {outline: 2px solid #ffdc8a; outline-offset: 2px}
+.reading p, .reading caption {margin: .45rem 0; color: var(--cutaway-muted); text-align: start}
+.reading table {width: 100%; table-layout: fixed; border-collapse: collapse}
+.reading :is(th,td) {text-align: end; padding: .25rem .1rem}
+.reading th:first-child {text-align: start; width: 40%}
+.reading tr:nth-child(4), .reading dl > div:last-child {border-bottom: 1px solid var(--cutaway-rule)}
+.reading dl {margin: .5rem 0}
+.reading dl > div {display: flex; gap: .6rem; justify-content: space-between; padding-block: .16rem}
+.reading dd {margin: 0; font-weight: 700; text-align: end}

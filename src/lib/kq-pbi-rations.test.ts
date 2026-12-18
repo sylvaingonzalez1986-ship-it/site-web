@@ -95,3 +95,18 @@ describe("Rations fictives des lâchers PBI",()=>{
   expect(next.pbiCohorts?.every(c=>!c.foodBudgetVersion&&!c.foodLimited)).toBe(true);
  });
 });
+
+it("épuise les proies du foyer malgré une pression persistante, sans rouvrir le stock à la reprise",()=>{
+ const opening=tick(release(seed(),"focus-A",1),2);
+ const pool=opening.preyV1![0];
+ expect(pool.remaining).toBe(pool.initial-1);
+ const scarce={...opening,preyV1:[{...pool,remaining:1}]};
+ const empty=tick(scarce,3);
+ expect(empty.preyV1![0].remaining).toBe(0);
+ const hungry=tick(JSON.parse(JSON.stringify(empty)),4);
+ expect(hungry).toEqual(tick(scarce,4));
+ expect(hungry.incidents[0].pressure).toBeGreaterThan(0);
+ expect(cohort(hungry,1).energy).toBeLessThan(cohort(empty,1).energy);
+ expect(isKqIncidentState({...hungry,preyV1:[pool,pool]})).toBe(false);
+ expect(isKqIncidentState({...hungry,preyV1:[{...pool,remaining:-1}]})).toBe(false);
+});

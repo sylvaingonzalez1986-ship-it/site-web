@@ -23,7 +23,8 @@ function isReading(raw:unknown,max:number):raw is KqRootNitrogen {
       :n.taken===n.demand&&!n.deficiencyActive&&n.shortStreak===0);
 }
 export function isKqRootNitrogen(n:unknown):n is KqRootNitrogen {
- return isReading(n,120)&&[0,8,16,24].includes(n.credited)
+ // Several completed base deliveries may fall between two readings.
+ return isReading(n,1_000_000_032)&&n.demand<=120&&n.credited%8===0
   &&(n.lastDoseAt===undefined||validDate(n.lastDoseAt)&&Date.parse(n.lastDoseAt)<=Date.parse(n.at))
   &&(n.credited===0||!!n.lastDoseAt);
 }

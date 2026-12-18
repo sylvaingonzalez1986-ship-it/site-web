@@ -53,6 +53,7 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
       injected.add(r.id);
       combined = { ...combined, incidents: [...combined.incidents, ...r.simulation.incidents],
         interventions: [...combined.interventions, ...r.simulation.interventions],
+        ...(r.simulation.preyV1 ? {preyV1:[...(combined.preyV1??[]),...r.simulation.preyV1]} : {}),
         ...(r.simulation.pbiCohorts ? {pbiCohorts:[...(combined.pbiCohorts??[]),...r.simulation.pbiCohorts]} : {}),
         ...(r.simulation.unfocusedInterventions ? { unfocusedInterventions: [
           ...(combined.unfocusedInterventions ?? []), ...r.simulation.unfocusedInterventions,
@@ -109,14 +110,16 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
         ...(typed?{pestSpecies:"myzus-persicae" as const}:{}) });
     }
   }
-  const { unfocusedInterventions, pbiCohorts, ...settled } = combined;
+  const { unfocusedInterventions, pbiCohorts, preyV1, ...settled } = combined;
   return ready.map(r => {
     const zone = getKqLivingIncidentZone(r.state)?.id;
     const incidents = combined.incidents.filter(i => i.zoneId === zone);
     const ids = new Set(incidents.map(i => i.id));
+    const pools=preyV1?.filter(pool=>ids.has(pool.focusId))??[];
     const cohorts = pbiCohorts?.filter(c=>c.zoneId===zone)??[];
     const sectorReceipts = unfocusedInterventions?.filter(i => i.target.zoneId === zone) ?? [];
     return { id: r.id, updatedAt: r.updatedAt, simulation: { ...settled,
+      ...(pools.length ? {preyV1:pools} : {}),
       ...(cohorts.length ? {pbiCohorts:cohorts} : {}),
       ...(sectorReceipts.length ? { unfocusedInterventions: sectorReceipts } : {}),
       ...(r.simulation.basilArrival ? {basilArrival:{...r.simulation.basilArrival,

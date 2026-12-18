@@ -1,3 +1,5 @@
+import type {KqBedFoodWeb} from "./kq-bed-food-web";
+import type {KqBedResources} from "./kq-bed-resources";
 import type {KqCultureCycle} from "./kanab-quest-culture-cycle";
 import type {KqBedIncidentNotice,KqBedPbiReading} from "./kq-bed-pbi-reading";
 import type {KqBedPlacement} from "./kq-bed-companions";
@@ -63,6 +65,7 @@ export type KqBedArthropod = KqBedWorm & {activity:"refuge"|"litter"|"fragment"}
 export type KqBedArthropodLife = Partial<Record<KqBedArthropodKind,{animals:KqBedArthropod[];births:number;deaths:number;serial?:number}>>;
 export type KqBedGallerySegment = {id:string;x1:number;y1:number;x2:number;y2:number;progress:number;open:number;guild:KqBedWormGuild;inherited:boolean;actorId?:number};
 export type KqBedHabitat = {
+ foodWeb?:KqBedFoodWeb;
  active:boolean; pressure:"none"|"dry"|"air"; dry:number; air:number; balanced:number; samples:number;
  galleries?:{top:number;mid:number;deep:number}|null; gallerySegments?:readonly KqBedGallerySegment[]|null;
  restSamples?:number|null; restWaterMinutes?:number|null; restWateredAt?:string|null;
@@ -86,6 +89,7 @@ export type KqBedCultureObservation={runId:string;cycle:KqCultureCycle;at:string
 const TOPDRESS_MATERIALS: ReadonlySet<string> = new Set(["kitchen-compost","garden-greens","coffee-compost",
  "terralba-alfalfa","terralba-nettle","terralba-horsetail","terralba-comfrey"]);
 export type KqLivingBed = { pbi?:KqBedPbiReading; incidentNotices?:KqBedIncidentNotice[]; area:number; volumeMl:number; revision:number; cycles:number; covered:boolean;
+ resources?:KqBedResources;
  cultureObservation?:KqBedCultureObservation;
  mulch?:{code:KqMulchCode;since:string;until:string;active:boolean}|null; mulchMatter?:number;
  timeline?:KqBedTimeline; mycorrhiza?:KqBedMycorrhiza; mycorrhizaCanInoculate?:boolean;

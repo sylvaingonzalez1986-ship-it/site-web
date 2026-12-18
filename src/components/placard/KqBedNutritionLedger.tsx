@@ -7,6 +7,8 @@ import {getKqBedNitrogenReading} from "@/lib/kq-bed-nitrogen-reading";
 import {KQ_DIAL_MINERALS as nutrients,KQ_DIAL_STATUS,getKqDialAttention,type KqDialReadings,type KqDialMineral} from "@/lib/kq-bed-nutrient-dial";
 
 import type {KqRootDiagnosis} from "@/lib/kq-bed-root-diagnosis";
+import {kqBedRootTransfer} from "./KqBedResourceReading";
+import {getKqDialReadings} from "@/lib/kq-bed-nutrient-dial";
 import {KqBedRootDiagnosis} from "./KqBedRootDiagnosis";
 import type {KqLivingBed} from "@/lib/kq-medium-recipes";
 import styles from "./KqBedHabitatPanel.module.css";
@@ -28,6 +30,11 @@ export function KqBedNutritionLedger({bed,stage,rootDiagnosis,readings={},render
  const layer=bed.mulchNutrients?.returned;
  const restitution=bed.topdress?"restitué au sol":"restitué par le paillage";
  const fungi=bed.mycorrhiza;
+ // The ledger shows one stage. Only match the cumulative transfer to the
+ // current server observation, never to an older stage passed by the caller.
+ const observation=bed.cultureObservation;
+ const transfer=observation && readings.p && bed.resources?.projected &&
+  getKqDialReadings(observation.cycle,true).p?.at===readings.p.at ? kqBedRootTransfer(bed,true) : undefined;
  const litter=bed.companionLitter;
  const [selection,setSelected]=useState<KqDialMineral["id"]|null>(null);
  const readout=useId();
@@ -83,7 +90,8 @@ export function KqBedNutritionLedger({bed,stage,rootDiagnosis,readings={},render
       {label:"Déjà prélevé",displayValue:String(nitrogen.absorbed),value:nitrogen.absorbed,tone:"gold"},
     ]} emptyLabel="Aucun azote libéré sur ce relevé."/>:<p>Compte non suivi sur ce relevé.</p>}
    </div>}
-   {selected==="p"&&<p data-bed-ledger-p>{indicator(layer?.p,restitution)}{fungi&&<><br/>{indicator(fungi.mobilizedP,"mis à portée par les mycorhizes")}</>}</p>}
+   {selected==="p"&&<p data-bed-ledger-p>{indicator(layer?.p,restitution)}{transfer ? <><br/>Phosphore prélevé grâce aux mycorhizes depuis le semis · {transfer.points} P</>
+    : bed.resources===undefined&&fungi&&<><br/>{indicator(fungi.mobilizedP,"mis à portée par les mycorhizes")}</>}</p>}
    {selected==="k"&&<p data-bed-ledger-k>{indicator(layer?.k,restitution)}</p>}
    {selected==="mg"&&<p data-bed-ledger-mg>Le jeu ne mesure pas de restitution de magnésium par le paillage.</p>}
   {rootDiagnosis&&<KqBedRootDiagnosis reading={rootDiagnosis}/>}

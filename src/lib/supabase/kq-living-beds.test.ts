@@ -4581,4 +4581,47 @@ it("une famille déplacée au complet ne renaît pas sans apport et se réintrod
   (SELECT since FROM kq_bed_habitat_history WHERE run_id=$1))`,[nextRun]);
  expect((await bed()).colonies).toMatchObject({observation:{endogeic:"tracked",anecic:"vacated",springtails:"tracked",woodlice:"tracked"},
   habitat:{wormLife:{endogeic:{serial:10,animals:[{id:9},{id:10}],deaths:0},anecic:{animals:[],deaths:0,relocatedEmpty:true}}}});
+
+ for(const file of ["20261216205000_kq_root_magnesium_receipts","20261218090000_kq_bed_transaction_integrity"])
+  await db.exec(read(file).replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+
+ // A relocation settles the whole habitat at the same instant, including the
+ // symbiosis that has advanced since the last saved slot.
+ await db.exec(read("20261218090001_kq_bed_relocation_mycorrhiza"));
+ await db.query("UPDATE kq_runs SET state=jsonb_set(state,'{stageIndex}','2') WHERE id=$1",[nextRun]);
+ await db.query(`UPDATE kq_bed_habitat_history SET pockets='{"water":[70,70,70]}',
+  mycorrhiza=jsonb_build_object('runId',run_id,'appliedAt',since,'state','established',
+    'progress',5,'sampledP',0,'eligibleP',0,'mobilizedP',0) WHERE run_id=$1`,[nextRun]);
+ await db.query(`UPDATE fixture_storage_clock SET at_time=(SELECT kq_game_elapsed_deadline(since,21601,rpc_kq_game_clock_cutover())
+  FROM kq_bed_habitat_history WHERE run_id=$1)`,[nextRun]);
+ const projected=await bed();
+ expect(projected.mycorrhiza?.progress).toBe(6);
+ const moveKey=randomUUID(),move={...remove,kind:"endogeic",individualId:9,expectedRevision:projected.revision};
+ await call(move,moveKey,owner);
+ expect((await bed()).mycorrhiza).toEqual(projected.mycorrhiza);
+ await call(move,moveKey,owner);
+ expect((await bed()).mycorrhiza).toEqual(projected.mycorrhiza);
+ expect((await bed()).colonies?.habitat?.wormLife?.endogeic?.animals.map(a=>a.id)).toEqual([10]);
+},60000);
+
+it("conserve les quatre ressources du bac au fil des cultures", async () => {
+ await db.exec(read("20261218091000_kq_bed_resource_ledger"));
+ const { exerciseResourceLedger } = await import("./kq-resource-ledger-fixture");
+ await exerciseResourceLedger(db,layout);
+},60000);
+
+it("relie le carbone des deux apports, la litière, les organismes et le coût de la symbiose",async()=>{
+ await db.exec(read("20261218092000_kq_bed_food_web"));
+ const {exerciseFoodWeb}=await import("./kq-bed-food-web-fixture");
+ await exerciseFoodWeb(db);
+},60000);
+
+it("ralentit la restitution à sec, protège le dépôt et immobilise les 12 N d’entretien",async()=>{
+ const {exerciseReactiveTopdress}=await import("./kq-resource-ledger-fixture");
+ await exerciseReactiveTopdress(db,layout);
+},60000);
+
+it("avance un seul P déjà en réserve pour le besoin restant au rattrapage",async()=>{
+ const {exerciseMycoLedger}=await import("./kq-resource-ledger-fixture");
+ await exerciseMycoLedger(db,layout);
 },60000);
