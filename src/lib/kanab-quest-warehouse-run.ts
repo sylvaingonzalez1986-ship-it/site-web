@@ -29,13 +29,14 @@ export function isKqWarehouseEnergyQuote(value: unknown, warehouse: KqWarehouseR
 /** A bounded simulation, separate from the physical manufacturer's specifications. */
 export function calculateKqWarehouseHarvest(input: {
   warehouse: KqWarehouseRunSnapshot; quality: number; successfulStages: number;
-  inputBonusPercent: number; healthLossPercent: number; incidentLossPercent: number;
+  inputBonusPercent: number; healthLossPercent: number; incidentLossPercent: number; plantYieldPercent?: number;
 }) {
   const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
   const round = (value: number) => Math.round(value * 10) / 10;
   const cycleFactor = clamp((55 + input.successfulStages * 7 + input.quality * 3) / 160, 0, 1);
   const grossGrams = round(input.warehouse.estimatedHarvestGrams
-    * clamp(cycleFactor * (1 + input.inputBonusPercent / 100), 0, 1));
+    * clamp(clamp(cycleFactor * (1 + input.inputBonusPercent / 100), 0, 1)
+      * (1 + clamp(input.plantYieldPercent ?? 0,-100,5)/100), 0, 1));
   const finalGrams = round(grossGrams * (1 - clamp(input.incidentLossPercent, 0, 80) / 100)
     * (1 - clamp(input.healthLossPercent, 0, 100) / 100));
   return { grossGrams, afterIncidentGrams: finalGrams, finalGrams, tentHarvests: [] };

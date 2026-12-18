@@ -42,6 +42,8 @@ export type KqEcosystemScene = {
   rootAssociation?:number;
   rootPulse?:number;
   plant?:KqBedCanopy;
+  // Derived live drawing only, never persisted in observation history.
+  trained?:{image:HTMLCanvasElement;perches:KqBotanicalSprite["perches"];revision:number;tick:number};
   visualTraining?:KqBedTraining;
   visualFreeCut?:{state:PlantCutState;preview:PlantCut|null;loss:readonly string[];gains:readonly string[];retained:readonly string[];strip?:{line:number;after:PlantCutState};guides?:{selected:string|null;before:PlantCutState}};
   visualLightTrial?:{state:LightTrial;pick:string|null;show:boolean};
@@ -732,7 +734,7 @@ function populate(c:Pen,s:KqEcosystemScene,time:number,zoom:number,fungi:KqEcosy
   return hits;
 }
 
-type BotanyFrame={sprite:KqBotanicalSprite;layout:KqBotanicalPlacement};
+type BotanyFrame={sprite:Pick<KqBotanicalSprite,"perches">;layout:KqBotanicalPlacement};
 function nearestPbiLane(p:Point,frame:BotanyFrame){
  const {layout,sprite}=frame;
  return sprite.perches.map(lane=>{
@@ -832,7 +834,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
   }
   function draw(ctx:Pen,scene:KqEcosystemScene,seconds:number,zoom=1,selected?:string,nutrients?:{route:KqBedNutrientRoute;phase:KqBedNutrientPhase;progress:number}):KqEcosystemHit[]{
     // Pulse is transient; do not invalidate two large rasters on each frame.
-    const next=scene===last?key:JSON.stringify({...scene, foliageTone:undefined,rootPulse:undefined,wetPulse:undefined,wetBands:undefined,actorMotion:undefined,actorScale:undefined,actorOrigins:undefined,depositMarkers:undefined,plant:undefined,visualTraining:undefined,visualLightTrial:undefined,visualFreeCut:undefined,
+    const next=scene===last?key:JSON.stringify({...scene, trained:undefined,foliageTone:undefined,rootPulse:undefined,wetPulse:undefined,wetBands:undefined,actorMotion:undefined,actorScale:undefined,actorOrigins:undefined,depositMarkers:undefined,plant:undefined,visualTraining:undefined,visualLightTrial:undefined,visualFreeCut:undefined,
       shoot:Math.round((scene.shoot??0)*500),roots:Math.round((scene.roots??0)*500),
       branches:Math.round((scene.branches??0)*500)});
     last=scene;
@@ -888,11 +890,17 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
     ctx.drawImage(sky,0,SKY_TEXTURE_TOP,1000,177-SKY_TEXTURE_TOP);
     ctx.drawImage(background,0,0,1000,520);
     const frame=canopy&&botanical?{sprite:botanical,layout:kqBotanicalPlacement(botanical,canopy)}:undefined;
-    currentBotany=frame;
+    const trained=scene.trained;
+    const height=canopy?canopy.base.y-canopy.tip.y:0;
+    const drawing=trained&&height?{sprite:trained,layout:{x:500-height*.75,y:126-height,width:height*1.5,height}}:undefined;
+    currentBotany=drawing??frame;
     if(trialArt?.naturalWidth&&scene.visualFreeCut){
       const trial=scene.visualFreeCut;drawYoungCutSpecimen(ctx,trialArt,trial.state,trial.preview,trial.loss,trial.gains,trial.retained,trial.strip,trial.guides);
     }else if(useTrialArt&&trialArt&&scene.visualTraining&&scene.visualLightTrial){
       drawKqTrialPlant(ctx,trialArt,scene.visualTraining,scene.visualLightTrial.state,scene.visualLightTrial.pick,scene.visualLightTrial.show);
+    }else if(drawing&&trained){
+      const {x,y,width,height}=drawing.layout;
+      ctx.drawImage(trained.image,x,y,width,height);
     }else if(frame){
       if(tone!=="neutral"&&(paintedPlant!==frame.sprite||paintedFoliage!==tone)){
         foliagePaint??=document.createElement("canvas");
@@ -940,7 +948,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
     const visibleReleases=releases.slice(0,5);
     const focusedRelease=releases.find(p=>p.id===selected);
     if(focusedRelease&&!visibleReleases.includes(focusedRelease))visibleReleases[4]=focusedRelease;
-    for(const release of visibleReleases)points.push(drawPbi(ctx,pbiPainter,release,seconds,canopy,frame));
+    for(const release of visibleReleases)points.push(drawPbi(ctx,pbiPainter,release,seconds,canopy,currentBotany));
     if(nutrients)drawKqBedNutrientRoute(ctx,{...nutrients,targets:roots.nutrientTargets,actors:points,soilTop:125});
     ctx.restore();
     return points;

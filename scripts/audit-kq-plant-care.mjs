@@ -1,0 +1,206 @@
+/** Real cutaway and plant panel. Local HTTP fixture with the server command
+ * reducer, an independent clock and an in-memory journal. No Supabase access. */
+import {createHash} from "node:crypto";
+import assert from "node:assert/strict";
+import {createServer} from "vite";
+import {mkdir,writeFile} from "node:fs/promises";
+import {resolve} from "node:path";
+import puppeteer from "puppeteer-core";
+const root=process.cwd(),out=resolve(process.env.KQ_PLANT_EVIDENCE??"output/plant-care");
+await mkdir(out,{recursive:true});
+const zoneId="bac-essai",start=Date.UTC(2026,11,17,6);
+const at=h=>new Date(start+h*3600000).toISOString();
+const cycle={version:1,plantedAt:at(-24),stage:"growth",events:["installation","growth","flowering","maturation","harvest"].map((kind,i)=>({kind,opensAt:at([-10,0,18,24,30][i]),closesAt:at([-1,17,23,29,33][i]),status:"available"}))};
+let plantCare,hour,fail,commands,conflict;
+const server=await createServer({root,cacheDir:resolve(out,"cache"),configFile:false,optimizeDeps:{include:["lucide-react"],exclude:["next/image"]},resolve:{alias:{"@":resolve(root,"src")},dedupe:["react","react-dom"]},server:{host:"127.0.0.1",port:3679,strictPort:true,hmr:false,watch:null},plugins:[{
+ name:"plant-fixture",enforce:"pre",configureServer(s){s.middlewares.use(async(req,res,next)=>{
+  if(req.url.startsWith("/?hour=")){
+   res.setHeader("Content-Type","text/html");
+   return res.end('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;background:#143731;color:#fdf1d5;font:16px system-ui}</style><div id="root"></div><script type="module" src="/scripts/fixtures/kq-plant-care.jsx"></script>');
+  }
+  if(req.url.startsWith("/api/arena/placard/warehouse/medium")){
+   res.setHeader("Content-Type","application/json");
+   const bed={area:1,volumeMl:250000,revision:1,cycles:0,covered:true,reserve:2,careDue:false,feedReadyAt:null,
+    mulch:{code:"straw",since:at(0),until:at(33),active:true},timeline:{events:[]}};
+   return res.end(JSON.stringify({cashCents:0,inventory:{},rules:{ingredients:{}},zones:[{id:zoneId,name:"Bac Est",area:1,running:true}],
+    livingSoil:{beds:{[zoneId]:bed},requiredZoneIds:[zoneId],mlPerM2:250000,springtailPriceCents:450,compostFree:1}}));
+  }
+  if(req.url!=="/api/arena/placard/runs/11111111-2222-4333-8444-555555555555/plant")return next();
+  res.setHeader("Content-Type","application/json");
+  const serverNow=at(hour);
+  if(req.method==="GET")return res.end(JSON.stringify({zoneId,cycle,stageIndex:1,serverNow,plantCare}));
+  let body="";for await(const chunk of req)body+=chunk;
+  const input=JSON.parse(body);
+  commands.push(input);
+  const state={phase:"playing",rulesVersion:3,stageIndex:1,warehouse:{version:2,zoneId},cultureCycle:cycle,plantCare};
+  if(fail){fail=false;res.statusCode=503;return res.end(JSON.stringify({error:"Échec temporaire."}));}
+  if(conflict){
+   conflict=false;
+   state.plantCare=prepareKqPlantCommand(state,Date.parse(serverNow),{...input,command:{kind:"defoliate",id:"base@2"}}).plantCare;
+   plantCare=state.plantCare;
+  }
+  const saved=prepareKqPlantCommand(state,Date.parse(serverNow),input);
+  if(!saved){res.statusCode=409;return res.end(JSON.stringify({error:"Conflit"}));}
+  plantCare=saved.plantCare;
+  res.end(JSON.stringify({...saved,serverNow}));
+ });},
+ resolveId(id){if(id==="next/image")return "\0fixture-image";},
+ load(id){if(id==="\0fixture-image")return 'import{createElement}from"react";export default p=>createElement("img",p)';}
+}]});
+const {prepareKqPlantCommand}=await server.ssrLoadModule("/src/lib/kq-plant-care.ts");
+let browser;
+try{
+ await server.listen();
+ browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,headless:true,args:["--no-sandbox","--disable-gpu"]});
+ const report=[];
+ const foliage=process.argv.includes("--foliage"),witness=process.argv.includes("--witness"),cache=process.argv.includes("--cache");
+ for(const [width,height] of [[320,640],[390,844],[844,390],[1250,940]]){
+  if(witness&&width!==320&&width!==1250||(foliage||cache)&&width!==320)continue;
+  hour=2;plantCare=null;commands=[];fail=conflict=false;
+  const p=await browser.newPage(),errors=[];
+  if(cache)await p.evaluateOnNewDocument(()=>{
+   const original=CanvasRenderingContext2D.prototype.getImageData;
+   window.atlasCrops=0;
+   CanvasRenderingContext2D.prototype.getImageData=function(...args){
+    if(args[2]===720&&args[3]===581)window.atlasCrops++;
+    return original.apply(this,args);
+   };
+  });
+  p.on("pageerror",e=>{errors.push(e.message);console.error(e.message);});
+  await p.setViewport({width,height,hasTouch:true,isMobile:true});
+  await p.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
+  const press=async s=>{const el=await p.waitForSelector(s,{visible:true,timeout:6000});await el.tap();};
+  const rev=async n=>p.waitForSelector('[data-plant-revision="'+n+'"]',{visible:true,timeout:6000});
+  const snap=async label=>{await p.screenshot({path:resolve(out,width+"-"+label+".png")});
+   assert.equal(await p.$eval("dialog[open] dialog",d=>d.scrollWidth>d.clientWidth+1),false);};
+  const cutaway=async(n,query="")=>{
+   await p.goto("http://127.0.0.1:3679/?hour="+hour+query);
+   await press("[data-bed-ecosystem-open]");
+   if(n)await p.waitForSelector('[data-plant-saved="'+n+'"]',{visible:true,timeout:6000});
+   await p.evaluate(()=>Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="Cime").click());
+  };
+  const canopy=async n=>{
+   await p.waitForSelector('[data-plant-saved="'+n+'"]',{visible:true,timeout:6000});
+   await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r)))));
+   return createHash("sha256").update(await p.$eval("[data-plant-saved]",(e,wide)=>{
+    const crop=document.createElement("canvas");crop.width=e.width;crop.height=e.height*(wide?.67:.4);
+    crop.getContext("2d").drawImage(e,0,0);return crop.toDataURL();
+   },foliage||cache)).digest("hex");
+  };
+  const close=async()=>{
+   await p.keyboard.press("Escape");
+   await p.waitForFunction(()=>document.activeElement?.matches("[data-plant-open]"));
+  };
+  const open=async n=>{
+   await cutaway(n);
+   await press("[data-plant-open]");await rev(n);
+   await p.waitForFunction(()=>document.querySelector("[data-plant-revision] canvas").width!==300);
+  };
+  const select=async(kind,id)=>{
+   await press('[data-plant-tool="'+kind+'"]');
+   await p.select("[data-plant-revision] select",id);
+  };
+  const submit=async n=>{await press("[data-plant-confirm]");await rev(n);};
+  if(foliage){
+   await open(0);await select("section","1:0");await submit(1);
+   const journal=JSON.stringify(plantCare),views=[];
+   for(const deficient of [false,true]){
+    await cutaway(1,deficient?"&deficient":"");
+    if(deficient)await p.waitForSelector('[data-bed-foliage="deficient"]');
+    const bed=await canopy(1);
+    await press("[data-plant-open]");await rev(1);
+    await p.waitForFunction(()=>document.querySelector("[data-plant-revision] canvas").width!==300);
+    const panel=createHash("sha256").update(await p.$eval("[data-plant-revision] canvas",e=>e.toDataURL())).digest("hex");
+    const readings=await p.$eval("[data-plant-revision]",e=>e.innerText);
+    views.push({deficient,bed,panel,readings});
+    await snap(deficient?"carence":"neutre");
+   }
+   assert.notEqual(views[0].bed,views[1].bed);assert.notEqual(views[0].panel,views[1].panel);
+   assert.equal(views[0].readings,views[1].readings);
+   assert.equal(JSON.stringify(plantCare),journal);assert.equal(commands.length,1);assert.deepEqual(errors,[]);
+   report.push({width,height,views,commands,errors});await p.close();continue;
+  }
+  if(cache){
+   // Hold the host bed’s observation time constant through the stale command and reload.
+   await p.goto("http://127.0.0.1:3679/?hour=3");
+   await p.waitForSelector("[data-bed-ecosystem-open]",{visible:true});
+   const count=()=>p.evaluate(()=>window.atlasCrops);
+   const crops=[await count()];
+   assert.equal(await p.evaluate(()=>performance.getEntriesByType("resource").some(r=>r.name.endsWith("/atlas.png"))),false);
+   await press("[data-bed-ecosystem-open]");
+   await p.evaluate(()=>Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="Cime").click());
+   const initial=await canopy(0);
+   crops.push(await count());
+   await press("[data-plant-open]");await rev(0);await close();
+   const untouched=await canopy(0);
+   assert.equal(initial,untouched);assert.equal(commands.length,0);assert.equal(plantCare,null);
+   for(let i=0;i<3;i++){
+    await press("[data-plant-open]");await rev(i?1:0);
+    await p.waitForFunction(()=>document.querySelector("[data-plant-revision] canvas").width!==300);
+    if(i===0){
+     await select("section","1:0");hour=3;await press("[data-plant-confirm]");
+     await p.waitForFunction(()=>document.body.textContent.includes("La culture a changé"));
+     assert.equal(plantCare,null);
+     await select("section","1:0");await submit(1);
+    }
+    await close();await canopy(1);crops.push(await count());
+   }
+   const after=await canopy(1);assert.notEqual(initial,after);
+   await cutaway(1);const resumed=await canopy(1);assert.equal(after,resumed);
+   assert.deepEqual(crops,[0,4,4,4,4]);assert.deepEqual(errors,[]);
+   assert.deepEqual(commands.map(c=>c.expectedTick),[2,3]);
+   report.push({width,height,crops,initial,untouched,after,resumed,commands,errors});
+   await p.close();continue;
+  }
+  await open(0);await snap("ouverture");
+  if(width===320||width===1250){
+   await select("orient","1");await p.focus("[data-plant-revision] input");await p.keyboard.press("End");
+   const delta=await p.$eval("[data-plant-revision] fieldset",f=>f.innerText.match(/bourgeon [^ ]+ (\d+) % → (\d+) %/));
+   assert.ok(delta&&Number(delta[2])>Number(delta[1]),"L’orientation doit éclairer un bourgeon identifiable");
+   await snap("palissage");
+   await press("[data-plant-revision] details:last-child summary");
+   const rows=await p.$$eval("[data-plant-revision] details:last-child tbody tr",rs=>rs.map(r=>r.innerText));
+   assert.ok(rows.some(t=>t.includes("→")));assert.equal(commands.length,0);
+   await close();hour=29;await open(0);await snap("temoin");
+   await select("orient","0");await press("[data-plant-revision] canvas + button");
+   await snap("temoin-loupe");
+   if(witness){
+    report.push({width,height,delta,rows,commands:commands.length,errors});assert.deepEqual(errors,[]);await p.close();continue;
+   }
+   await close();hour=2;await open(0);
+  }
+  await select("section","1:0");assert.equal(commands.length,0);
+  await snap("coupe");await submit(1);
+  assert.equal(plantCare.entries[0].command.kind,"section");
+  hour=15;await open(1);await select("thin","1:1");await snap("gourmands");
+  await submit(2);
+  await close();const before=await canopy(2);
+  await p.screenshot({path:resolve(out,width+"-bac-avant.png")});
+  await press("[data-plant-open]");await rev(2);
+  await select("orient","0");await p.focus("[data-plant-revision] input");await p.keyboard.press("ArrowRight");await p.keyboard.press("End");
+  await submit(3);assert.ok(plantCare.entries[2].command.angle>0);
+  await close();const after=await canopy(3);
+  assert.notEqual(after,before);
+  await p.screenshot({path:resolve(out,width+"-bac-apres.png")});
+  await cutaway(3);assert.equal(await canopy(3),after);
+  await p.screenshot({path:resolve(out,width+"-bac-reprise.png")});
+  await press("[data-plant-open]");await rev(3);
+  await select("defoliate","base@0");fail=true;await press("[data-plant-confirm]");
+  await p.waitForFunction(()=>document.body.textContent.includes("Échec temporaire"));
+  assert.equal(plantCare.revision,3);conflict=true;await submit(4);
+  assert.equal(plantCare.entries.at(-1).command.id,"base@2");
+  assert.ok(await p.evaluate(()=>document.body.textContent.includes("La culture a changé")));
+  await select("defoliate","base@0");await submit(5);
+  hour=29;await open(5);await snap("fleurs");
+  await select("orient","2");await press('[data-plant-revision] canvas + button');await snap("loupe");
+  await press('[data-plant-revision] canvas + button');
+  await press("[data-plant-revision] summary");await p.waitForSelector("[data-plant-revision] td",{visible:true});
+  await snap("exposition");
+  await p.keyboard.press("Escape");
+  await p.waitForFunction(()=>document.activeElement?.matches("[data-plant-open]"));
+  assert.deepEqual(errors,[]);
+  report.push({width,height,before,after,commands:commands.length,revision:plantCare.revision,errors});
+  console.log(report.at(-1));await p.close();
+ }
+ await writeFile(resolve(out,foliage?"feuillage.json":cache?"cache.json":witness?"temoins.json":"resultats.json"),JSON.stringify({browser:await browser.version(),report},null,2));
+}finally{await browser?.close();await server.close();}

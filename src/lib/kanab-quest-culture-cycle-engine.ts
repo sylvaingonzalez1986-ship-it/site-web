@@ -83,7 +83,7 @@ export function recordKqCultureCycleAction(previous: KqGameState, next: KqGameSt
   if (action === "resolve") {
     return { ...next, cultureCycle: updateEvent(cycle, previous.stageIndex, { status: "resolved", settledAt: new Date(now).toISOString() }) };
   }
-  if (action === "advance" && previous.stageIndex === 4) {
+  if (action === "advance" && previous.stageIndex === 4 && !next.cultureDead) {
     return { ...next, cultureCycle: { ...cycle, harvestedAt: new Date(now).toISOString(),
       dryingReadyAt: new Date(now + KQ_PRODUCTION_DRYING_MS / (cycle.spedUpAt ? 3 : 1)).toISOString() } };
   }

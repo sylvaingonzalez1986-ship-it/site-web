@@ -2795,6 +2795,13 @@ export async function applyKqPlayerRunAction(
     runResult.data.warehouse_zone_id !== options.expectedZoneId || state.warehouse?.zoneId !== options.expectedZoneId)) {
     throw new Error("Cette culture ne correspond plus à la zone ouverte. Rouvre la zone avant de confirmer.");
   }
+  // A cut with no remaining flowers closes the run before a drying method
+  // is recorded. Replaying a lost reply must not reopen that decision.
+  if (action==="advance" && state.stageIndex===4 && state.phase==="complete" && state.cultureDead
+    && state.plantReceipt?.mass===0 && runResult.data.status==="abandoned"
+    && (options?.expectedStageIndex===undefined || options.expectedStageIndex===4)) {
+    return {state:publicKqIncidentRun(state),persistedFlower:null,replayed:true};
+  }
   // If the request succeeded but the reply was lost, report the existing
   // schedule. A conflicting choice is still rejected, never applied twice.
   if (options?.dryingMethod && state.stageIndex === 5 && state.phase === "prepare"

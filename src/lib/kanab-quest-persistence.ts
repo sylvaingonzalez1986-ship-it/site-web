@@ -1,3 +1,4 @@
+import { isKqPlantSave } from "./kq-plant-care";
 import { isKqFarmStageAssessment } from "./kq-farm-stage-assessment";
 import { kqBedFlowerProfile } from "./kq-bed-flower-profile";
 import { isKqIncidentSimulation } from "./kanab-quest-incident-run";
@@ -45,6 +46,14 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
       || !Array.isArray(state.equipment.codes) || state.equipment.codes.length !== 0
       || state.equipment.productionUnits !== undefined || state.equipment.tents !== undefined
       || state.equipment.shared !== undefined || state.equipment.scope !== undefined)) return null;
+    const room = state.roomHarvestReceipt;
+    if (room !== undefined && (!isRecord(room) || room.version!==1 || warehouse?.version!==2 || !warehouse.zoneId
+      || room.zoneId!==warehouse.zoneId || state.campaign !== undefined || state.phase!=="complete" || state.stageIndex!==5
+      || !isFiniteNumber(room.potentialGrams) || room.potentialGrams<0 || room.potentialGrams>warehouse.estimatedHarvestGrams
+      || !isFiniteNumber(room.missingQualityPoints) || !Number.isInteger(room.missingQualityPoints)
+      || room.missingQualityPoints<0 || room.missingQualityPoints>(warehouse.qualityBonus??0)
+      || (room.missingLightingPercent !== undefined && (!isFiniteNumber(room.missingLightingPercent)
+        || room.missingLightingPercent<0 || room.missingLightingPercent>100)))) return null;
     if (state.livingBedRootStress !== undefined && (!warehouse?.zoneId || !isRecord(state.livingBedRootStress)
       || typeof state.livingBedRootStress.zoneId !== "string"
       || !Number.isInteger(state.livingBedRootStress.lossPercent)
@@ -302,6 +311,7 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
     if (state.effectNotices !== undefined && (!Array.isArray(state.effectNotices) || state.effectNotices.length > 12 || state.effectNotices.some((notice) => typeof notice !== "string" || notice.length > 240))) return null;
     if (!isFiniteNumber(state.pressure) || state.pressure < 0 || state.pressure > 4 || !isFiniteNumber(state.cancelledDangers) || state.cancelledDangers < 0) return null;
     if (typeof state.preparationPlayed !== "boolean" || typeof state.reactionPlayed !== "boolean") return null;
+    if (!isKqPlantSave(state as KqGameState)) return null;
     return {
       ...state,
       // A damaged optional explanation must not erase an otherwise valid culture.

@@ -10,7 +10,8 @@ export function kqBedFlowerProfile(value: unknown, zone: string | null | undefin
   const valid = (n: unknown, max: number) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n <= max;
   if (x.zoneId !== zone || x.area !== area || !valid(x.slots, 1_000_000) || x.slots < 8 ||
       !valid(x.favorable, x.slots) || !valid(x.active, x.favorable) ||
-      !valid(x.terpenes, 6) || !valid(x.cannabinoids, 4)) return;
+      !valid(x.terpenes, Math.floor(6*x.favorable/x.slots)) ||
+      !valid(x.cannabinoids, Math.floor(4*x.active/x.slots))) return;
   return { zoneId: x.zoneId, area: x.area, slots: x.slots, favorable: x.favorable, active: x.active,
     terpenes: x.terpenes, cannabinoids: x.cannabinoids };
 }

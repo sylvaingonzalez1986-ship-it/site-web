@@ -387,15 +387,16 @@ const toLocalReceipt = (receipt: KqApiBurnReceipt, runSeed: number): KqBurnRecei
 
 function HarvestYieldBreakdown({ state }: { state: KqGameState }) {
   const breakdown = getKqHarvestBreakdown(state);
+  const tents = breakdown.tentHarvests ?? [];
   const tentCount = getKqProductionUnits(state.equipment?.productionUnits);
   const grams = (value: number) => `${value.toLocaleString("fr-FR")} g`;
   const isComplete = state.phase === "complete";
   return (
     <section className={styles.tentHarvestBreakdown} aria-label="Détail de la récolte">
       <h3>{state.warehouse ? `Récolte des ${state.warehouse.activeAreaM2} m² cultivés` : tentCount > 1 ? `${tentCount} tentes · récoltes additionnées` : "Récolte de la tente"}</h3>
-      {breakdown.tentHarvests === null ? <p>Le total enregistré de cette ancienne récolte est conservé.</p> : <>
-        {breakdown.tentHarvests.length > 1 ? <ul className={styles.tentHarvestList}>
-          {breakdown.tentHarvests.map(tent => <li key={tent.tentNumber}>
+      {breakdown.tentHarvests === null && !breakdown.reconciledRoom ? <p>Le total enregistré est conservé. Le détail des pertes est indisponible.</p> : <>
+        {tents.length > 1 ? <ul className={styles.tentHarvestList}>
+          {tents.map(tent => <li key={tent.tentNumber}>
             <span><b>Tente {tent.tentNumber}</b><small>{tent.quantityPercent > 0 ? `Matériel : +${tent.quantityPercent.toLocaleString("fr-FR")} % de quantité` : "Matériel : quantité de base"}</small></span>
             <span><strong>{grams(tent.finalHarvestGrams)}</strong>{breakdown.harvestLossPercent > 0 ? <small>{grams(tent.grossHarvestGrams)} avant pertes</small> : null}</span>
           </li>)}
@@ -403,9 +404,14 @@ function HarvestYieldBreakdown({ state }: { state: KqGameState }) {
         <div className={styles.yieldEquation}>
           <span><small>Total avant pertes</small><strong>{grams(breakdown.grossHarvestGrams)}</strong></span>
           <span data-loss={breakdown.harvestLossPercent > 0 || undefined}><small>Pertes{breakdown.harvestLossPercent > 0 ? ` · −${breakdown.harvestLossPercent} %` : ""}</small><strong>{breakdown.lostHarvestGrams > 0 ? `−${grams(breakdown.lostHarvestGrams)}` : "Aucune"}</strong></span>
+          {!!breakdown.cultivationAdjustmentGrams && <span><small>Variété</small><strong>{breakdown.cultivationAdjustmentGrams > 0 ? "+" : ""}{grams(breakdown.cultivationAdjustmentGrams)}</strong></span>}
+          {!!breakdown.dryingLossGrams && <span><small>Perte au séchage</small><strong>−{grams(breakdown.dryingLossGrams)}</strong></span>}
           {state.energy && breakdown.energyAdjustmentGrams !== 0 ? <span><small>Mode {KQ_ENERGY_MODES[state.energy.mode].name}</small><strong>{breakdown.energyAdjustmentGrams > 0 ? "+" : ""}{grams(breakdown.energyAdjustmentGrams)}</strong></span> : null}
         </div>
       </>}
+      {state.roomHarvestReceipt && state.warehouse && state.roomHarvestReceipt.potentialGrams < state.warehouse.estimatedHarvestGrams &&
+        <p>Potentiel de la pièce ramené de {grams(state.warehouse.estimatedHarvestGrams)} à {grams(state.roomHarvestReceipt.potentialGrams)} avant le calcul du lot.
+          {state.roomHarvestReceipt.missingLightingPercent !== undefined && <> Éclairage indisponible pendant {state.roomHarvestReceipt.missingLightingPercent < .1 ? "moins de 0,1" : state.roomHarvestReceipt.missingLightingPercent.toLocaleString("fr-FR")} % du temps prévu.</>}</p>}
       {!!breakdown.nutritionLossPercent&&<p data-harvest-nutrition-loss>Carence confirmée : {breakdown.nutritionLossPercent} points de perte de rendement, déjà inclus dans le total.</p>}
       <p className={styles.tentHarvestTotal}><span>{isComplete ? "Total récolté" : "Total estimé"}{breakdown.harvestLossPercent > 0 ? " après pertes" : ""}</span><strong>{grams(breakdown.finalHarvestGrams)}</strong></p>
       {tentCount > 1 ? <p>Chaque tente contribue selon son propre matériel ; une tente de départ produit moins qu’une tente améliorée.</p> : null}
@@ -415,7 +421,7 @@ function HarvestYieldBreakdown({ state }: { state: KqGameState }) {
 
 function HarvestScoreSheet({ state, simulationOnly }: { state: KqGameState; simulationOnly?:boolean }) {
   const breakdown = getKqHarvestBreakdown(state);
-  const signed = (value: number) => `${value > 0 ? "+" : ""}${value}`;
+  const signed = (value: number) => `${value > 0 ? "+" : ""}${value.toLocaleString("fr-FR",{maximumFractionDigits:2})}`;
   const zone = state.warehouse?.version === 2 ? getKqZoneIdentity(state.warehouse.sourceState, state.warehouse.zoneId) : null;
   const finalIncidentImpact = state.phase === "complete" ? state.incidentView?.impact : undefined;
   const lostQuality = finalIncidentImpact && state.incidentHarvestQualityBase !== undefined
@@ -429,10 +435,17 @@ function HarvestScoreSheet({ state, simulationOnly }: { state: KqGameState; simu
       <header><span><Trophy aria-hidden="true" /><strong>Détail de la qualité de culture</strong></span><p>Des points de culture, distincts de la future note du jury sur 10.</p></header>
       {state.campaign ? <p className={styles.harvestNote} data-harvest-score-scope>Calcul pour {state.varietyName}{zone ? ` · ${zone.label}` : ""}. Les quantités et qualités des autres variétés figurent dans « Tes récoltes ».</p> : null}
       <div className={styles.qualityEquation} aria-label={`${breakdown.stageQuality} points de culture plus ${breakdown.equipmentQualityBonus} points de matériel donnent ${breakdown.finalQuality} points de qualité`}>
-        <article><small>{lostQuality > 0 ? "Étapes après dégâts" : `Résultats des ${state.history.length} étapes`}</small><strong>{signed(breakdown.stageQuality)} pts</strong></article><b>+</b>
+        <article><small>{state.warehouse ? "Culture et pièce après ajustements" : lostQuality > 0 ? "Étapes après dégâts" : `Résultats des ${state.history.length} étapes`}</small><strong>{signed(breakdown.stageQuality)} pts</strong></article><b>+</b>
         <article><small>Matériel durable</small><strong>{signed(breakdown.equipmentQualityBonus)} pts</strong></article><b>=</b>
         <article data-final><small>Qualité de culture</small><strong>{breakdown.finalQuality} pts</strong></article>
       </div>
+      {state.plantReceipt && !state.cultureDead && <p className={styles.harvestNote} data-plant-receipt>
+        <strong>Conduite de la plante.</strong> Masse florale simulée {state.plantReceipt.mass.toLocaleString("fr-FR")} contre {state.plantReceipt.controlMass.toLocaleString("fr-FR")} unités sans intervention.
+        {" "}Homogénéité {Math.round(100*state.plantReceipt.uniformity)} %, qualité florale {Math.round(100*state.plantReceipt.quality)} %.
+        {" "}Effets déjà inclus dans le calcul du lot, dans les limites de la pièce et du score minimal de zéro.
+        {" "}Rendement {signed(state.plantReceipt.yieldPercent)} %, qualité de culture {signed(state.plantReceipt.qualityPoints)} pts.
+      </p>}
+      {!!state.roomHarvestReceipt?.missingQualityPoints && <p className={styles.harvestNote}>Service de la pièce réduit pendant la culture. {state.roomHarvestReceipt.missingQualityPoints} points de bonus en moins, déjà pris en compte.</p>}
       {permanentDamage && <p className={styles.harvestNote} data-harvest-incident-impact>
         <strong>Dégâts de culture conservés.</strong>
         {lostQuality > 0 ? ` −${lostQuality} pt${lostQuality > 1 ? "s" : ""} de qualité, déjà déduit${lostQuality > 1 ? "s" : ""} ci-dessus.` : ""}
@@ -3218,7 +3231,7 @@ function KqGameSession({
           {recoveredCardNotice}
           {contractRun}
           <section className={styles.cultureDeath} aria-labelledby="culture-death-title" data-outcome="dead" data-outcome-stage={outcomeArtwork?.stage}>
-            {!simulationSurface&&outcomeArtwork?.outcome === "dead" ? (
+            {!simulationSurface&&state.plantReceipt?.mass!==0&&outcomeArtwork?.outcome === "dead" ? (
               <span className={styles.cultureDeathArtwork}>
                 <Image src={outcomeArtwork.src} alt={outcomeArtwork.alt} fill sizes="(max-width: 760px) 240px, 300px" />
               </span>
@@ -3226,7 +3239,7 @@ function KqGameSession({
             <div className={styles.cultureDeathCopy}>
               <span>Culture terminée · {state.varietyName}</span>
               <h1 id="culture-death-title">Culture terminée sans récolte</h1>
-              <p>{simulationSurface?"Consulte les relevés de cette culture et les incidents enregistrés.":state.care ? "La vitalité est tombée à 0 au dernier bilan. Le journal du suivi explique les problèmes et les pertes accumulées." : <>La dernière étape a été validée à 0 réussite alors que ta culture avait déjà une étape à zéro{rescuedStageIndex >= 0 ? " et que ton secours avait été utilisé" : ""}.</>}</p>
+              <p>{state.plantReceipt?.mass===0?"Récolte perdue. Aucune inflorescence conservée au moment de la coupe. Le lot ne passe pas au séchoir.":simulationSurface?"Consulte les relevés de cette culture et les incidents enregistrés.":state.care ? "La vitalité est tombée à 0 au dernier bilan. Le journal du suivi explique les problèmes et les pertes accumulées." : <>La dernière étape a été validée à 0 réussite alors que ta culture avait déjà une étape à zéro{rescuedStageIndex >= 0 ? " et que ton secours avait été utilisé" : ""}.</>}</p>
               <strong>{simulationSurface?"Aucune récolte":"Aucune récolte · Aucune carte Fleur"}</strong>
             </div>
           </section>

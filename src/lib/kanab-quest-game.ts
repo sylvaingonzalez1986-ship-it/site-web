@@ -1,3 +1,4 @@
+import { settleKqPlantCare, type KqPlantCare, type KqPlantReceipt } from "./kq-plant-care";
 import { getKqNutritionHarvest } from "./kq-nutrition-harvest";
 import type { KqRoomCropAdjustment } from "./kq-room-life-crop";
 import { getKqDryerExposureSpoilage, isKqDryerExposure } from "./kq-drying-live-loss";
@@ -168,6 +169,9 @@ export type KqGameState = {
   warehouse?: KqWarehouseRunSnapshot;
   /** Frozen by the server at sowing. Scoped to this zone; absent on legacy runs. */
   bedReleasedForDrying?: true;
+  plantCare?: KqPlantCare;
+  plantReceipt?: KqPlantReceipt;
+  roomHarvestReceipt?: { version:1; zoneId:string; potentialGrams:number; missingQualityPoints:number; missingLightingPercent?:number };
   livingBedFlowerProfile?: import("./kq-bed-flower-profile").KqBedFlowerProfile;
   livingBedMulch?: { zoneId: string; until: string; slow: number };
   livingBedRootStress?: { zoneId: string; lossPercent: number };
@@ -1291,7 +1295,9 @@ function endKqDeadCulture(state: KqGameState): KqGameState {
     equipmentQualityBonus: 0,
     harvestGrams: 0,
     powerOutage: false,
-    effectNotices: appendKqEffectNotice(state.effectNotices, state.rulesVersion === 3
+    effectNotices: appendKqEffectNotice(state.effectNotices, state.plantReceipt?.mass===0
+      ? "Récolte perdue. Aucune inflorescence conservée à la coupe, aucun passage au séchoir ni carte Fleur."
+      : state.rulesVersion === 3
       ? "Culture perdue : la vitalité ou l’intégrité du lot est épuisée. Aucune récolte ni carte Fleur."
       : state.history.some((entry) => entry.rescued === true)
       ? "Culture morte : deux étapes à 0 réussite non secourues. Aucune récolte ni carte Fleur."
@@ -1516,7 +1522,7 @@ export function advanceKqStage(state: KqGameState, dryingExposure?: number, room
       ...state,
       phase: "complete",
       quality,
-      ...(state.incidentVersion === 1 ? { incidentHarvestQualityBase: state.quality + equipmentQualityBonus - (roomCrop?.missingQualityPoints ?? 0) } : {}),
+      ...(state.incidentVersion === 1 ? { incidentHarvestQualityBase: state.quality + equipmentQualityBonus + (state.plantReceipt?.qualityPoints ?? 0) - (roomCrop?.missingQualityPoints ?? 0) } : {}),
       ...(state.care && (state.cultureCycle?.dryingMethod || heatAromaLoss || getKqRunIncidentImpact(state)?.terpeneLoss) ? { care: {
         ...state.care, terpenes: applyKqDryingAromaLoss(
           Math.max(35, state.care.terpenes - (getKqRunIncidentImpact(state)?.terpeneLoss ?? 0) - heatAromaLoss),
@@ -1524,6 +1530,11 @@ export function advanceKqStage(state: KqGameState, dryingExposure?: number, room
       } } : {}),
       equipmentQualityBonus,
       harvestGrams: usableGrams,
+      ...(roomCrop && state.warehouse?.version===2 && state.warehouse.zoneId && !state.campaign ? {
+        roomHarvestReceipt: {version:1 as const, zoneId:state.warehouse.zoneId, potentialGrams:roomCrop.potentialGrams,
+          missingQualityPoints:roomCrop.missingQualityPoints,
+          ...(roomCrop.missingLightingPercent !== undefined ? {missingLightingPercent:roomCrop.missingLightingPercent} : {})},
+      } : {}),
       ...(dryingAir && state.cultureCycle ? { cultureCycle: { ...state.cultureCycle, spoiledDryGrams: spoiledGrams } } : {}),
       effectNotices: appendKqEffectNotice(roomCrop &&
         (roomCrop.missingQualityPoints > 0 || roomCrop.potentialGrams < (state.warehouse?.estimatedHarvestGrams ?? 0))
@@ -1535,8 +1546,15 @@ export function advanceKqStage(state: KqGameState, dryingExposure?: number, room
     };
   }
   const stageIndex = state.stageIndex + 1;
+  const plantReceipt = stageIndex === 5 && state.plantCare && !state.plantReceipt
+    ? settleKqPlantCare(state.plantCare) : undefined;
+  // A lot without flowers cannot enter drying or mint a battle card.
+  if (plantReceipt?.mass === 0 && state.care) {
+    return endKqDeadCulture({...state,plantReceipt,care:{...state.care,vitality:0}});
+  }
   const nextState: KqGameState = {
     ...state, stageIndex, phase: "prepare", dice: null, bonusDie: null, effectNotices: [], cancelledDangers: 0,
+    ...(plantReceipt ? {plantReceipt} : {}),
     ...(stageIndex === 5 && state.incidentSimulation
       ? { incidentSimulation: closeKqIncidentsAtHarvest(state.incidentSimulation) } : {}),
     preparationPlayed: false, reactionPlayed: false, revealedPest: null,
@@ -1577,6 +1595,8 @@ export type KqHarvestBreakdown = {
   grossHarvestGrams: number;
   harvestLossPercent: number;
   nutritionLossPercent?:number;
+  dryingLossGrams?: number;
+  reconciledRoom?: boolean;
   lostHarvestGrams: number;
   energyAdjustmentGrams: number;
   cultivationAdjustmentGrams?: number;
@@ -1597,7 +1617,7 @@ export function getKqRunProjection(state: KqGameState, roomCrop?: KqRoomCropAdju
     : calculateKqEquipmentQualityBonus(state.equipment?.qualityMaxBonus ?? 0, successfulStages);
   const incidentQualityLoss = getKqRunIncidentImpact(state)?.qualityLoss ?? 0;
   const preIncidentQuality = state.quality + (state.phase === "complete" ? 0 : equipmentQualityBonus - (roomCrop?.missingQualityPoints ?? 0));
-  const projectedQuality = state.phase === "complete" ? state.quality : Math.max(0, preIncidentQuality - incidentQualityLoss);
+  const projectedQuality = state.phase === "complete" ? state.quality : Math.max(0, preIncidentQuality + (state.plantReceipt?.qualityPoints ?? 0) - incidentQualityLoss);
   const tierProgress = getKqHarvestTierProgress(projectedQuality, state);
   const harvestLossPercent = getKqProjectedHarvestLoss(state);
   const harvestGrams = cultureDead ? 0 : state.phase === "complete" && state.harvestGrams !== undefined
@@ -1608,7 +1628,7 @@ export function getKqRunProjection(state: KqGameState, roomCrop?: KqRoomCropAdju
     currentQuality: state.quality,
     equipmentQualityBonus,
     projectedQuality,
-    tier: cultureDead ? "Culture morte" : tierProgress.tier,
+    tier: cultureDead ? state.plantReceipt?.mass===0 ? "Récolte perdue" : "Culture morte" : tierProgress.tier,
     nextTier: cultureDead ? null : tierProgress.nextTier,
     qualityToNextTier: cultureDead ? 0 : tierProgress.qualityToNextTier,
     successfulStages,
@@ -1645,7 +1665,8 @@ function calculateKqInstallationHarvest(state: KqGameState, quality: number, suc
       : { ...state.warehouse, estimatedHarvestGrams: roomPotentialGrams }, quality, successfulStages,
       inputBonusPercent: (state.care?.yieldBonusPercent ?? 0) + (state.warehouse.preparationVersion === 2 ? 0 : effects.yieldBonusPercent),
       healthLossPercent: Math.min(40, healthBase+nutritionLossPercent),
-      incidentLossPercent: lossPercent });
+      incidentLossPercent: lossPercent,
+      plantYieldPercent:state.plantReceipt?.yieldPercent });
     return { ...harvest, nutritionLossPercent, beforeCultivationGrams: harvest.finalGrams,
       finalGrams: applyKqBuddieYield(harvest.finalGrams, state.cultivationProfile) };
   }
@@ -1692,18 +1713,22 @@ export function getKqHarvestBreakdown(state: KqGameState): KqHarvestBreakdown {
   const equipmentQualityBonus = cultureDead ? 0 : (state.equipmentQualityBonus
     ?? calculateKqEquipmentQualityBonus(state.equipment?.qualityMaxBonus ?? 0, successfulStages));
   const incidentImpact = getKqRunIncidentImpact(state);
-  const beforeIncidents = state.phase === "complete" ? state.incidentHarvestQualityBase ?? state.quality : state.quality + equipmentQualityBonus;
+  const plantQuality = state.plantReceipt?.qualityPoints ?? 0;
+  const beforeIncidents = state.phase === "complete" ? state.incidentHarvestQualityBase ?? state.quality : state.quality + equipmentQualityBonus + plantQuality;
   const finalQuality = state.phase === "complete" ? state.quality : Math.max(0, beforeIncidents - (incidentImpact?.qualityLoss ?? 0));
   const quantityPercent = state.equipment?.quantityPercent ?? 0;
   const harvestLossPercent = getKqProjectedHarvestLoss(state);
   const harvest = cultureDead ? { grossGrams: 0, afterIncidentGrams: 0, beforeCultivationGrams: 0, finalGrams: 0, tentHarvests: [], nutritionLossPercent:0 }
-    : calculateKqInstallationHarvest(state, beforeIncidents, successfulStages, harvestLossPercent);
+    : calculateKqInstallationHarvest(state, beforeIncidents - plantQuality, successfulStages, harvestLossPercent, state.roomHarvestReceipt?.potentialGrams);
   const { grossGrams: grossHarvestGrams, afterIncidentGrams, finalGrams: calculatedFinalGrams } = harvest;
   const finalHarvestGrams = cultureDead ? 0 : state.phase === "complete" && state.harvestGrams !== undefined
     ? state.harvestGrams
     : calculatedFinalGrams;
 
+  const dryingLossGrams = state.cultureCycle?.spoiledDryGrams ?? 0;
+  const reconciledRoom = !!state.warehouse && Math.round((finalHarvestGrams+dryingLossGrams)*10)===Math.round(calculatedFinalGrams*10);
   return {
+    ...(state.warehouse ? {reconciledRoom,dryingLossGrams} : {}),
     stageQuality: finalQuality - equipmentQualityBonus,
     equipmentQualityBonus,
     finalQuality,
@@ -1713,8 +1738,8 @@ export function getKqHarvestBreakdown(state: KqGameState): KqHarvestBreakdown {
     harvestLossPercent,
     ...(harvest.nutritionLossPercent>0?{nutritionLossPercent:harvest.nutritionLossPercent}:{}),
     lostHarvestGrams: Math.round(Math.max(0, grossHarvestGrams - afterIncidentGrams) * 10) / 10,
-    energyAdjustmentGrams: Math.round(((state.cultivationProfile ? harvest.beforeCultivationGrams : finalHarvestGrams) - afterIncidentGrams) * 10) / 10,
-    ...(state.cultivationProfile ? { cultivationAdjustmentGrams: Math.round((finalHarvestGrams - harvest.beforeCultivationGrams) * 10) / 10 } : {}),
+    energyAdjustmentGrams: Math.round((harvest.beforeCultivationGrams - afterIncidentGrams) * 10) / 10,
+    ...(state.cultivationProfile ? { cultivationAdjustmentGrams: Math.round((calculatedFinalGrams - harvest.beforeCultivationGrams) * 10) / 10 } : {}),
     finalHarvestGrams,
     // An older saved receipt remains authoritative if its original formula differed.
     tentHarvests: !state.warehouse && finalHarvestGrams === calculatedFinalGrams ? harvest.tentHarvests : null,

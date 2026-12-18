@@ -1,0 +1,551 @@
+{
+  "date": "2026-12-18",
+  "timezone": "Europe/Paris",
+  "branch": "astra/ecosysteme-bac-2026-12-18",
+  "base": {
+    "localCommit": "bf22ab27de1afa5cb21c6d278261540baae3811a",
+    "publicCommit": "f4e29edf268f03cc1132a906cd202fcc472213c5",
+    "tree": "f023ad758a190bcf222979e61a9349a6f76a3a49"
+  },
+  "agents": [
+    {
+      "task": "astra63_architecture_audit",
+      "model": "gpt-6.3-astra"
+    },
+    {
+      "task": "astra63_production_audit",
+      "model": "gpt-6.3-astra"
+    },
+    {
+      "task": "astra63_plante_interface",
+      "model": "gpt-6.3-astra"
+    }
+  ],
+  "integratedTests": {
+    "passed": 219,
+    "failed": 0,
+    "skipped": 0,
+    "files": [
+      {
+        "path": "src/lib/kanab-quest-culture-cycle.test.ts",
+        "tests": 5,
+        "status": "passed"
+      },
+      {
+        "path": "src/lib/kanab-quest-game.test.ts",
+        "tests": 102,
+        "status": "passed"
+      },
+      {
+        "path": "src/lib/kanab-quest-persistence.test.ts",
+        "tests": 23,
+        "status": "passed"
+      },
+      {
+        "path": "src/lib/kanab-quest-warehouse-run.test.ts",
+        "tests": 8,
+        "status": "passed"
+      },
+      {
+        "path": "src/lib/kanab-quest-warehouse.test.ts",
+        "tests": 30,
+        "status": "passed"
+      },
+      {
+        "path": "src/lib/kq-bed-flower-profile.test.ts",
+        "tests": 3,
+        "status": "passed"
+      },
+      {
+        "path": "src/lib/kq-harvest-composition.test.ts",
+        "tests": 6,
+        "status": "passed"
+      },
+      {
+        "path": "src/lib/kq-plant-care.test.ts",
+        "tests": 7,
+        "status": "passed"
+      },
+      {
+        "path": "src/lib/kq-room-life-crop.test.ts",
+        "tests": 2,
+        "status": "passed"
+      },
+      {
+        "path": "src/components/placard/kq-four-study.test.ts",
+        "tests": 31,
+        "status": "passed"
+      },
+      {
+        "path": "src/app/api/arena/placard/runs/[runId]/plant/route.test.ts",
+        "tests": 2,
+        "status": "passed"
+      }
+    ],
+    "command": [
+      "node",
+      "--max-old-space-size=4096",
+      "node_modules/vitest/vitest.mjs",
+      "run",
+      "--no-cache",
+      "--maxWorkers=2",
+      "--reporter=default",
+      "--reporter=json",
+      "--outputFile=/workspace/scratch/6f3f465ad1dd/verification-botanique-2026-12-18/integration/unit-results.json",
+      "src/components/placard/kq-four-study.test.ts",
+      "src/lib/kanab-quest-game.test.ts",
+      "src/lib/kanab-quest-persistence.test.ts",
+      "src/lib/kq-harvest-composition.test.ts",
+      "src/lib/kq-plant-care.test.ts",
+      "src/lib/kq-room-life-crop.test.ts",
+      "src/lib/kq-bed-flower-profile.test.ts",
+      "src/lib/kanab-quest-warehouse.test.ts",
+      "src/lib/kanab-quest-warehouse-run.test.ts",
+      "src/lib/kanab-quest-culture-cycle.test.ts",
+      "src/app/api/arena/placard/runs/[runId]/plant/route.test.ts"
+    ],
+    "seconds": 10.67
+  },
+  "typeScript": {
+    "status": "passed",
+    "scope": "full project, final incremental run after final UI changes",
+    "heapMiB": 6144,
+    "command": "node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit --pretty false --incremental --tsBuildInfoFile /tmp/plant-tsbuild"
+  },
+  "lint": {
+    "status": "passed",
+    "files": [
+      "scripts/audit-kq-four-light.mjs",
+      "scripts/audit-kq-four-study.mjs",
+      "scripts/audit-kq-plant-care.mjs",
+      "scripts/fixtures/kq-four-study/study.js",
+      "scripts/fixtures/kq-plant-care.jsx",
+      "src/app/api/arena/placard/runs/[runId]/plant/route.test.ts",
+      "src/app/api/arena/placard/runs/[runId]/plant/route.ts",
+      "src/components/placard/KanabQuestDicePrototype.tsx",
+      "src/components/placard/KqBedEcosystem.tsx",
+      "src/components/placard/KqLivingBedControls.tsx",
+      "src/components/placard/KqPlantCare.tsx",
+      "src/components/placard/kq-bed-ecosystem-render.ts",
+      "src/components/placard/kq-four-study.test.ts",
+      "src/components/placard/kq-four-study.ts",
+      "src/components/placard/kq-plant-art.ts",
+      "src/components/placard/kq-plant-presentation.ts",
+      "src/lib/kanab-quest-culture-cycle-engine.ts",
+      "src/lib/kanab-quest-game.ts",
+      "src/lib/kanab-quest-persistence.ts",
+      "src/lib/kanab-quest-warehouse-run.ts",
+      "src/lib/kq-bed-flower-profile.test.ts",
+      "src/lib/kq-bed-flower-profile.ts",
+      "src/lib/kq-plant-care.test.ts",
+      "src/lib/kq-plant-care.ts",
+      "src/lib/supabase/kanab-quest-backend.ts"
+    ],
+    "finalUiRerun": true,
+    "warnings": 0
+  },
+  "grants": {
+    "status": "passed",
+    "migrations": 616,
+    "command": "npm run check:supabase-grants"
+  },
+  "sql": {
+    "engine": "PGlite 0.5.8 local",
+    "newMigration": "supabase/migrations/20261218110000_kq_plant_care.sql",
+    "productionApplied": false,
+    "limits": "Route and journal migration executed locally; crop closure tested with extracted real SQL functions/wrapper/cycle trigger and mocked ancillary services. No live Supabase, no two-connection PostgreSQL concurrency claim."
+  },
+  "browser": {
+    "main": {
+      "browser": "HeadlessChrome/158.0.8127.0",
+      "report": [
+        {
+          "width": 320,
+          "height": 640,
+          "before": "28f0d5ffc2335fadd6f3e9b7c780f2f811af64eefd9af2e1bebfbe79ac6ac35f",
+          "after": "5b650adea26c1ee51aeb8686a424b61afdecd0c7a56ae2b27de8be1878a6aef0",
+          "commands": 6,
+          "revision": 5,
+          "errors": []
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "before": "1c94474bbd4a139f7057c93795b5bc1d818f1da2d9d4001a265464f362aa9861",
+          "after": "6d4e6b71223e87f7d5ff90e21f1401e52597613a06f8abc437f25d2fdca5dbb4",
+          "commands": 6,
+          "revision": 5,
+          "errors": []
+        },
+        {
+          "width": 844,
+          "height": 390,
+          "before": "c797c7cd362f4fd9a3a58030b40ff645abf1830ceea45e188900b38ce8346723",
+          "after": "df622368e76171bcef2cc3cb921054ee227491c0063f83e4f0cbe83f5432a448",
+          "commands": 6,
+          "revision": 5,
+          "errors": []
+        },
+        {
+          "width": 1250,
+          "height": 940,
+          "before": "7cb352c24fffca04c857f3702347710866f60e5bf140c93d281a14d75fca63ef",
+          "after": "02926f12d5b61ddbdc8bc1d945a0ec3f63793454c879817dd00a008caeb7af2a",
+          "commands": 6,
+          "revision": 5,
+          "errors": []
+        }
+      ]
+    },
+    "cacheAndEmptyJournal": {
+      "browser": "HeadlessChrome/158.0.8127.0",
+      "report": [
+        {
+          "width": 320,
+          "height": 640,
+          "crops": [
+            0,
+            4,
+            4,
+            4,
+            4
+          ],
+          "initial": "526f5698275cb1cb6326d8a9cc2da8d19574b01ac7338fc8585fd77d6351065d",
+          "untouched": "526f5698275cb1cb6326d8a9cc2da8d19574b01ac7338fc8585fd77d6351065d",
+          "after": "156af29798ab6e7cedc54091abb0b2ab534dd48b73b8fda7717dbc0d0fa48b98",
+          "resumed": "156af29798ab6e7cedc54091abb0b2ab534dd48b73b8fda7717dbc0d0fa48b98",
+          "commands": [
+            {
+              "expectedZoneId": "bac-essai",
+              "expectedTick": 2,
+              "expectedRevision": 0,
+              "expectedStageIndex": 1,
+              "command": {
+                "kind": "section",
+                "key": "1",
+                "level": 0
+              }
+            },
+            {
+              "expectedZoneId": "bac-essai",
+              "expectedTick": 3,
+              "expectedRevision": 0,
+              "expectedStageIndex": 1,
+              "command": {
+                "kind": "section",
+                "key": "1",
+                "level": 0
+              }
+            }
+          ],
+          "errors": []
+        }
+      ]
+    },
+    "lightWitness": {
+      "browser": "HeadlessChrome/158.0.8127.0",
+      "report": [
+        {
+          "width": 320,
+          "height": 640,
+          "delta": [
+            "bourgeon 2D 19 % → 45 %",
+            "19",
+            "45"
+          ],
+          "rows": [
+            "1G\tBas\t25 %\tDormant",
+            "1D\tBas\t25 %\tDormant",
+            "1G²\tHaut\t40 %\tDormant",
+            "1D²\tHaut\t40 %\tDormant",
+            "2G\tBas\t19 % → 45 %\tDormant",
+            "2D\tBas\t19 % → 45 %\tDormant",
+            "2G²\tHaut\t20 % → 14 %\tStimulé",
+            "2D²\tHaut\t20 % → 14 %\tStimulé",
+            "3G\tBas\t14 %\tDormant",
+            "3D\tBas\t14 %\tDormant",
+            "3G²\tHaut\t13 %\tDormant",
+            "3D²\tHaut\t13 %\tDormant",
+            "4G\tBas\t7 %\tDormant",
+            "4D\tBas\t7 %\tDormant",
+            "4G²\tHaut\t3 %\tDormant",
+            "4D²\tHaut\t3 %\tDormant"
+          ],
+          "commands": 0,
+          "errors": []
+        },
+        {
+          "width": 1250,
+          "height": 940,
+          "delta": [
+            "bourgeon 2D 19 % → 45 %",
+            "19",
+            "45"
+          ],
+          "rows": [
+            "1G\tBas\t25 %\tDormant",
+            "1D\tBas\t25 %\tDormant",
+            "1G²\tHaut\t40 %\tDormant",
+            "1D²\tHaut\t40 %\tDormant",
+            "2G\tBas\t19 % → 45 %\tDormant",
+            "2D\tBas\t19 % → 45 %\tDormant",
+            "2G²\tHaut\t20 % → 14 %\tStimulé",
+            "2D²\tHaut\t20 % → 14 %\tStimulé",
+            "3G\tBas\t14 %\tDormant",
+            "3D\tBas\t14 %\tDormant",
+            "3G²\tHaut\t13 %\tDormant",
+            "3D²\tHaut\t13 %\tDormant",
+            "4G\tBas\t7 %\tDormant",
+            "4D\tBas\t7 %\tDormant",
+            "4G²\tHaut\t3 %\tDormant",
+            "4D²\tHaut\t3 %\tDormant"
+          ],
+          "commands": 0,
+          "errors": []
+        }
+      ]
+    },
+    "foliage": {
+      "browser": "HeadlessChrome/158.0.8127.0",
+      "report": [
+        {
+          "width": 320,
+          "height": 640,
+          "views": [
+            {
+              "deficient": false,
+              "bed": "bdbcc18dfea8e2e0643bbf044a88d8fcbe7ea689ec939ae3e321455a8c1c85de",
+              "panel": "a332f1008ed3e5e6fe6ef880e21132e5a5fec6653896d8f8d6580360abbcffe0",
+              "readings": "Croissance · lumière à gauche · relevé 2 · 1/32 gestes\n\nPalisser\nTailler\nEffeuiller\nGourmands\nChoisir la cible\nTige 1\nTige 2\nTige 3\nTige 4\n\nChoisis un repère ou utilise la liste.\n\nCaptation 0,71 u. · 0 sites en fleurs\n\nLumière\n\n0 bourgeons en réveil · 0 gourmands possibles · capacité 7,77 u.\n\nExposition et fleurs par pointe\nBourgeons aux nœuds"
+            },
+            {
+              "deficient": true,
+              "bed": "76bb3d3b7a90a7d6f4715ed1e940b5bd6ba001c157e2fc7b977acc7906c332ad",
+              "panel": "45406a4323bd3c6be0b594a234ab7892f98118187c22cc26695856548d18a81e",
+              "readings": "Croissance · lumière à gauche · relevé 2 · 1/32 gestes\n\nPalisser\nTailler\nEffeuiller\nGourmands\nChoisir la cible\nTige 1\nTige 2\nTige 3\nTige 4\n\nChoisis un repère ou utilise la liste.\n\nCaptation 0,71 u. · 0 sites en fleurs\n\nLumière\n\n0 bourgeons en réveil · 0 gourmands possibles · capacité 7,77 u.\n\nExposition et fleurs par pointe\nBourgeons aux nœuds"
+            }
+          ],
+          "commands": [
+            {
+              "expectedZoneId": "bac-essai",
+              "expectedTick": 2,
+              "expectedRevision": 0,
+              "expectedStageIndex": 1,
+              "command": {
+                "kind": "section",
+                "key": "1",
+                "level": 0
+              }
+            }
+          ],
+          "errors": []
+        }
+      ]
+    },
+    "standaloneSizes": [
+      [
+        320,
+        640
+      ],
+      [
+        390,
+        844
+      ],
+      [
+        844,
+        390
+      ]
+    ],
+    "limits": "Chromium emulation, real components, local HTTP API with server reducer in memory; no physical iPhone/Safari."
+  },
+  "scenarios": {
+    "path": "docs/bete-de-concours/PLANTE-BOTANIQUE-SCENARIOS-2026-12-18.json",
+    "sha256": "3a255333f98f7ff302ca051d06ba9d8f1c0576c88538767fae93259aec0795a7",
+    "cycles": 21,
+    "transitions": 960,
+    "syntheticSeed": 20261218
+  },
+  "sources": [
+    {
+      "path": "scripts/audit-kq-four-light.mjs",
+      "bytes": 12649,
+      "sha256": "7b261c9d044ce67bd45e422fe69f26594beb68aad87f49ff940c07eef8b736c2"
+    },
+    {
+      "path": "scripts/audit-kq-four-study.mjs",
+      "bytes": 12441,
+      "sha256": "88864e5b2a437ea2dc667075efddee03293b7bd185579afbfa8c6cc43e4ca024"
+    },
+    {
+      "path": "scripts/audit-kq-plant-care.mjs",
+      "bytes": 12832,
+      "sha256": "faed602b50b5aa0320fbd089ffa30a083ac0c0fc7e43a74c3167197a96e473b0"
+    },
+    {
+      "path": "scripts/fixtures/kq-four-study/index.html",
+      "bytes": 3612,
+      "sha256": "a014defa8785e7d6a8eb1ef0038c45564bcbb2e352f9602c23e5b17001de6879"
+    },
+    {
+      "path": "scripts/fixtures/kq-four-study/study.css",
+      "bytes": 4754,
+      "sha256": "dd1b3dd1572577472a7dad7bb1895cee96f9a0f990fd55fce82bf078dae439d3"
+    },
+    {
+      "path": "scripts/fixtures/kq-four-study/study.js",
+      "bytes": 24552,
+      "sha256": "4946a037c1dde02dd58ea04953585da5febf3a2ff5f2d6efd258eeacbb90ce78"
+    },
+    {
+      "path": "scripts/fixtures/kq-plant-care.jsx",
+      "bytes": 1091,
+      "sha256": "807ff5927489c1117505a3afb0c4e366ca0f95de1b9c8023c868e0867be5f502"
+    },
+    {
+      "path": "src/app/api/arena/placard/runs/[runId]/plant/route.test.ts",
+      "bytes": 6319,
+      "sha256": "4bb4258474f2387a349abc232e66ca5a20c1946248c7a3560f7a60ca514895e9"
+    },
+    {
+      "path": "src/app/api/arena/placard/runs/[runId]/plant/route.ts",
+      "bytes": 3883,
+      "sha256": "049a2ddd74f120726e2ad59c73feec04df7cb216162d507248f79c3ad5eb56ad"
+    },
+    {
+      "path": "src/components/placard/KanabQuestDicePrototype.tsx",
+      "bytes": 326740,
+      "sha256": "359bc77cf56b62e41f2aa5b041d80b7d660e4e81ec4651b8926b8f906e52e135"
+    },
+    {
+      "path": "src/components/placard/KqBedEcosystem.tsx",
+      "bytes": 98526,
+      "sha256": "2d567e5c96a6105a678cdbe2d1b0fa78fa44865de0611e893a52f17e6708242e"
+    },
+    {
+      "path": "src/components/placard/KqLivingBedControls.tsx",
+      "bytes": 75658,
+      "sha256": "7eb52862c6af23a71aec10019734e533131f2492a2ea5fa397ffa6128896b439"
+    },
+    {
+      "path": "src/components/placard/KqPlantCare.module.css",
+      "bytes": 2862,
+      "sha256": "91033c6b8c77ddae43fca60980cb7b8803a8c56f4f54705b665221fa19b6e7a7"
+    },
+    {
+      "path": "src/components/placard/KqPlantCare.tsx",
+      "bytes": 15999,
+      "sha256": "5e9f636e90adcf8376f84457fa61a0b3fe0ab666be8e007651f6cdc29e67453f"
+    },
+    {
+      "path": "src/components/placard/kq-bed-ecosystem-render.ts",
+      "bytes": 51644,
+      "sha256": "b17d62100a0a8dfa468e2c8ffe82e575cd75922bf4ef6f06e1f0d9d38498c9d0"
+    },
+    {
+      "path": "src/components/placard/kq-four-study.test.ts",
+      "bytes": 21794,
+      "sha256": "00554773e98e38fa8e17f1990a4ee4a1654afff02e2d04bb2910c84d2eb20538"
+    },
+    {
+      "path": "src/components/placard/kq-four-study.ts",
+      "bytes": 31167,
+      "sha256": "0711b3dd46cef4421f7e8fc3785f5268d52773cd99f55d670da0c8c1c3e85e5b"
+    },
+    {
+      "path": "src/components/placard/kq-plant-art.ts",
+      "bytes": 10057,
+      "sha256": "b4ae8a903503c474c95eb887cd28d10b6f07a86db18f2ac1ad5f655811b6dd50"
+    },
+    {
+      "path": "src/components/placard/kq-plant-presentation.ts",
+      "bytes": 3498,
+      "sha256": "1dde0fc7a18b1b79b14ee36dcce76f63f56b61fda59f3c58c1e1ce30f9d63823"
+    },
+    {
+      "path": "src/lib/kanab-quest-culture-cycle-engine.ts",
+      "bytes": 7149,
+      "sha256": "98b531946e588d9cd3c6c805735b6ca48b799b5b6689a470d78d7687c28aaa78"
+    },
+    {
+      "path": "src/lib/kanab-quest-game.ts",
+      "bytes": 133104,
+      "sha256": "06a1f1aa1341c8e8c2be48f94fb898047b0f64e797f392253d1bb1ff3272d357"
+    },
+    {
+      "path": "src/lib/kanab-quest-persistence.ts",
+      "bytes": 36579,
+      "sha256": "3f41ca8f47a34a8733df67df4cffc7f80d5acea39422a186f19dd89d0a082680"
+    },
+    {
+      "path": "src/lib/kanab-quest-warehouse-run.ts",
+      "bytes": 2586,
+      "sha256": "153170cd1d6c72bf5c75063354e3c51741e8661af81073bd1d48f2b8ab1d9a6b"
+    },
+    {
+      "path": "src/lib/kq-bed-flower-profile.test.ts",
+      "bytes": 2304,
+      "sha256": "3308636a75b0e8cf7391d89d489a79ed6f0ef715c1b1f6cc66b657c700329930"
+    },
+    {
+      "path": "src/lib/kq-bed-flower-profile.ts",
+      "bytes": 1865,
+      "sha256": "41ae5df174795e6a4459e7820da0ba4dad7578435405efea6c64e291e0ff84ec"
+    },
+    {
+      "path": "src/lib/kq-plant-care.test.ts",
+      "bytes": 14473,
+      "sha256": "3ca7a0618075bd0885a6d373c300ba7098f44252058f04e3fe92116eeaf6dd3c"
+    },
+    {
+      "path": "src/lib/kq-plant-care.ts",
+      "bytes": 8502,
+      "sha256": "35889c2fa20a98987faf38a21365cbbbc440f92a0810f86463d865ec616cfc21"
+    },
+    {
+      "path": "src/lib/supabase/kanab-quest-backend.ts",
+      "bytes": 164012,
+      "sha256": "af97a2e050d0242714d105d57f75976e19f177132e2c9a8b0eac756406d43352"
+    },
+    {
+      "path": "supabase/migrations/20261218110000_kq_plant_care.sql",
+      "bytes": 3313,
+      "sha256": "a78ec0f8d08c80da9726054359f32de643c6bc5aed40338301d34ed09f8c9544"
+    }
+  ],
+  "artReference": {
+    "path": "docs/bete-de-concours/plante-botanique/references/rameaux-inflorescences-imagegen-2026-12-18.png",
+    "bytes": 2584374,
+    "base64Chars": 3445832,
+    "sha256": "769637b55d242c7da1493fcd8855adb528cd6c1dd3e363381fd9ae5a77febc7d",
+    "gitBlob": "9896b242863771b1c0938dccae618bc6669c5ec9"
+  },
+  "standalone": {
+    "bytes": 2395992,
+    "sha256": "90973135e1b25d3aa2b7efa41fedfe26b33dc8f432d861287fdd15ec01d489c1",
+    "command": "node scripts/bundle-kq-four-study.mjs",
+    "warnings": [
+      "inlineDynamicImports deprecated",
+      "chunk > 500 kB (embedded images)"
+    ]
+  },
+  "notRun": [
+    "Next production build for this lot",
+    "physical iPhone and Safari",
+    "live Supabase migrations",
+    "production deployment"
+  ],
+  "publication": {
+    "date": "2026-12-18",
+    "status": "published-and-fetched",
+    "branch": "astra/ecosysteme-bac-2026-12-18",
+    "publicCodeCommit": "561280786856eb67871f9b10a92caa70c2ce8f93",
+    "localCodeCommit": "ac8b1fc25b9c0da64e24944e4a128556d45342d3",
+    "tree": "94772edc23877c1cc3993007311558a0266f430b",
+    "treeMatchesTestedCommit": true,
+    "sourceHashesVerified": 29,
+    "checkedFiles": 40,
+    "method": "GitHub branch fetched into a separate bare repository; tree and all source SHA256 compared",
+    "productionDeployment": false,
+    "productionMigrationApplied": false
+  }
+}
