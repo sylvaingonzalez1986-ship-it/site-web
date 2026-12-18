@@ -4,11 +4,19 @@ import { ARENA_OPENING_AT } from "@/lib/arena-opening";
 
 const openingAt = Date.parse(ARENA_OPENING_AT);
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), introduction: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), introduction: vi.fn(), lookupNotice: vi.fn() }));
 vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend: mocks.session }));
 vi.mock("@/components/contest/ArenaGameEntry", () => ({ ArenaGameEntry: () => null }));
 vi.mock("@/lib/supabase/arena-introduction-backend", () => ({ getArenaIntroductionState: mocks.introduction }));
 vi.mock("@/lib/supabase/arena-beta-connection", () => ({ getArenaBetaConnectionKey: async () => "test-connection" }));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createSupabaseServiceClient: () => ({ from: (table: string) => ({
+    select: (column: string) => ({
+      eq: (filter: string, value: string) => ({ maybeSingle: () => mocks.lookupNotice(table, column, filter, value) }),
+    }),
+  }) }),
+}));
 
 import PlacardPlayerPage from "./page";
 
@@ -136,6 +144,23 @@ describe("Placard page entry", () => {
     expect(entry.key).toBe("ordinary-id");
     expect(entry.props).toEqual({ userId: "ordinary-id", connectionKey: "test-connection", betaConnectionKey: null });
     expect(mocks.session).toHaveBeenCalledExactlyOnceWith("identity");
+  });
+
+  it("only requests the authenticated owner's committed database notice", async () => {
+    vi.stubEnv("CONTEST_BETA_ACCESS_ENABLED", "false");
+    const owners = ["10000000-0000-4000-8000-000000000001", "10000000-0000-4000-8000-000000000002",
+      "10000000-0000-4000-8000-000000000003"];
+    const outsider = "10000000-0000-4000-8000-000000000004";
+    mocks.lookupNotice.mockImplementation((_t, _c, _f, id) => Promise.resolve({
+      data: owners.includes(id) ? { version: "ecosysteme-2026-12-18" } : null,
+    }));
+    for (const owner of owners) {
+      mocks.session.mockResolvedValue({ customerId: owner, customer: {} });
+      expect((await renderPage()).props.resetVersion).toBe("ecosysteme-2026-12-18");
+    }
+    mocks.session.mockResolvedValue({ customerId: outsider, customer: {} });
+    expect((await renderPage({ userId: owners[0] })).props).not.toHaveProperty("resetVersion");
+    expect(mocks.lookupNotice).toHaveBeenLastCalledWith("kq_beta_reset_notices", "version", "user_id", outsider);
   });
 
   it("targets a reset notice from the server session in the public beta, not query parameters", async () => {

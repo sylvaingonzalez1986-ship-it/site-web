@@ -119,6 +119,28 @@ try {
     installationCents: firstQuote.totalCostCents, operatingCents: firstSummary.operatingCostCents,
     estimatedHarvestGrams: firstSummary.estimatedHarvestGrams, dryingGrams: firstSummary.dryingCapacityGrams, storageGrams: firstSummary.storageCapacityGrams,
   });
+  await db.exec(await migration("20261218115900_kq_starting_budget_10000"));
+  assert.equal((await initialize(newOwner)).cashCents, 200000, "the release does not top up existing players");
+  const expansionOwner = randomUUID();
+  const expandedOpening = await initialize(expansionOwner);
+  assert.deepEqual(expandedOpening, { state: empty, cashCents: 1000000, credit: 0 });
+  for (const area of [5, 10]) {
+    const proposal = proposeFirstWarehousePlan(empty, area);
+    assert(proposal);
+    const quote = engine.getKqWarehouseQuote(proposal, empty);
+    const summary = engine.getKqWarehouseSummary(quote.nextState);
+    const projected = await scalar("kq_warehouse_options_projection", quote.nextState);
+    await db.query("select public.kq_warehouse_validate_catalog_change($1,$2,$3)", [empty, quote.nextState, quote.totalCostCents]);
+    await db.query("select public.kq_warehouse_validate_options_change($1,$2,$3)", [empty, quote.nextState, quote.totalCostCents]);
+    await db.query("select public.kq_warehouse_validate_assets($1,$2)", [quote.nextState, ledger.initializeKqWarehouseCondition(quote.nextState).assets]);
+    assert.equal(projected.activeAreaM2, area);
+    assert.equal(projected.estimatedHarvestGrams, summary.estimatedHarvestGrams);
+    assert.equal(Number(await scalar("kq_warehouse_drying_capacity_grams", quote.nextState)), summary.dryingCapacityGrams);
+    const storage = await db.query("select public.kq_warehouse_storage_capacity_units($1,$2)/10 value", [expansionOwner, quote.nextState]);
+    assert.equal(Number(storage.rows[0].value), summary.storageCapacityGrams);
+    assert.ok(quote.totalCostCents + summary.operatingCostCents < expandedOpening.cashCents);
+  }
+  console.log("Nouveau portefeuille exact et plans 5/10 m² validés côté serveur.");
   await db.query("insert into public.kq_player_equipment values ($1,1,'LED-300',35900)", [previousOwner]);
   assert.deepEqual(await initialize(previousOwner), { state: starter, cashCents: 100000, credit: 35900 });
   const onboardingZone = { ...sample, lightingCode: engine.KQ_WAREHOUSE_UNLIT_CODE, active: false, optionCodes: ["SIM-SUBSTRATE-01"] };

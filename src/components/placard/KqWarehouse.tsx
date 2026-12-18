@@ -90,7 +90,7 @@ import { WarehouseMetrics, WarehouseModules, WarehousePriorities, WarehouseProdu
 import { getKqWarehouseLightingCount } from "@/lib/kanab-quest-warehouse-fixtures";
 import { KqWarehouseAirMountPicker } from "./KqWarehouseAirMountPicker";
 import { KqWarehouseShop } from "./KqWarehouseShop";
-import { getKqFirstHarvestPreparation, proposeFirstWarehousePlan } from "@/lib/kanab-quest-warehouse-first-plan";
+import { getKqFirstHarvestPreparation, getKqFirstWarehousePlanOptions, proposeFirstWarehousePlan } from "@/lib/kanab-quest-warehouse-first-plan";
 import { KqWarehousePlanQuote } from "./KqWarehousePlanQuote";
 import { describeKqWarehouseAirMount, getKqWarehousePlanCultureBudget, getKqWarehousePlanPayment } from "@/lib/kanab-quest-warehouse-plan-review";
 import { KqWarehouseCulture, KqZoneCareShortcut, KqZoneInstalledEquipment, warehouseCultureHref, warehouseCampaignHref, warehouseCultureStage, type KqWarehouseCultureSummary, type KqWarehouseBuddies } from "./KqWarehouseCulture";
@@ -1898,7 +1898,8 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                         : <button type="button" className={styles.primary} disabled>{directPreparation ? "Préparer mes cultures" : "Lancer mes cultures"}</button>}
                 </div>;
 
-  const firstPlan = !dirty && !placementCode && !fixtureTarget && !staleDraft && draft ? proposeFirstWarehousePlan(draft) : null;
+  const firstPlans = !dirty && !placementCode && !fixtureTarget && !staleDraft && draft && snapshot
+    ? getKqFirstWarehousePlanOptions(draft, snapshot.cashCents, snapshot.migrationCreditCents ?? 0) : [];
   const [tcoOpen, setTcoOpen] = useState(false);
   const handleTcoChange = useCallback(() => { void load(undefined, true); }, [load]);
   const pilotageMetrics = snapshot && installedSummary && activeModule === "production" && !editing ? (
@@ -1915,14 +1916,20 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     : undefined;
   const firstPreparationHref = warehouseCampaignHref(undefined, true, firstInstalledZone?.id);
   const firstWoodBed = spacesOn && firstInstalledZone?.optionCodes?.includes("SIM-SUBSTRATE-01") ? firstInstalledZone : undefined;
-  const firstPlanAction = firstPlan && !centralPlacement && (editing || activeModule === "production") && (
-    <button type="button" className={board.control} data-warehouse-first-plan data-sylvain-target="install-first"
-      disabled={locked || workInProgress} onClick={() => {
-        setMode(true); updateDraft(firstPlan); setSelectedId(firstPlan.zones[0].id); setError("");
-        setRoom("culture"); setFloorModule("production"); setProductionView("selection");
-        setNotice("Rien n’est payé avant ta confirmation.");
-        reviewPlan();
-      }}>Voir le devis de départ</button>
+  const firstPlanAction = firstPlans.length > 0 && !centralPlacement && (editing || activeModule === "production") && (
+    <div className={styles.buttons} role="group" aria-label="Plans de départ">
+      {firstPlans.map(({ area, plan }, index) => (
+        <button key={area} type="button" className={board.control} data-warehouse-first-plan={area}
+          data-sylvain-target={index === 0 ? "install-first" : undefined}
+          disabled={locked || workInProgress} onClick={() => {
+            setMode(true); updateDraft(plan); setSelectedId(plan.zones[0].id); setError("");
+            setRoom("culture"); setFloorModule("production"); setProductionView("selection");
+            setNotice("Rien n’est payé avant ta confirmation.");
+            reviewPlan();
+          }}>{area === 5 ? "Devis 5 m² · conseillé" : area === 1 && firstPlans.length === 1
+            ? "Voir le devis de départ" : `Devis ${area} m²`}</button>
+      ))}
+    </div>
   );
   const firstBedStep = firstWoodBed && firstBed?.id === firstWoodBed.id ? firstBed.step : "check";
   const firstStep: WarehouseFirstStep | undefined = guideCleanPlan && room === "culture" && spacesOn

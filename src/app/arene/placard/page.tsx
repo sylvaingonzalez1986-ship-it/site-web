@@ -10,7 +10,7 @@ import { isKqGameOpen } from "@/lib/kanab-quest-player-access";
 import { isKqMaintenanceAdminIdentity, isKqPlayerRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { sanitizeNextPath } from "@/lib/safe-next-path";
 import { getArenaBetaConnectionKey } from "@/lib/supabase/arena-beta-connection";
-import { getArenaBetaResetVersion } from "@/lib/arena-beta-reset-server";
+import { resolveArenaBetaResetVersion } from "@/lib/arena-beta-reset-server";
 import { normalizeKqVillageLocation } from "@/lib/kanab-quest-world-mode";
 
 export const metadata: Metadata = {
@@ -43,8 +43,10 @@ export default async function PlacardPlayerPage({ searchParams }: {
     redirect(`/compte/connexion?next=${encodeURIComponent(nextPath)}`);
   }
   if (!gameOpen && !await isKqPlayerRequestEnabled()) notFound();
-  const connectionKey = await getArenaBetaConnectionKey(session.customerId);
-  const resetVersion = getArenaBetaResetVersion(session.customerId);
+  const [connectionKey, resetVersion] = await Promise.all([
+    getArenaBetaConnectionKey(session.customerId),
+    resolveArenaBetaResetVersion(session.customerId),
+  ]);
   return <ArenaGameEntry key={session.customerId} userId={session.customerId} connectionKey={connectionKey}
     betaConnectionKey={gameOpen ? null : connectionKey} {...(resetVersion ? { resetVersion } : {})} />;
 }
