@@ -14,3 +14,5 @@ Pour chaque lot, conserver la date, les URL, la preuve initiale, l’aperçu, le
 À la demande explicite de Sylvain, un lot manuel corrige les métadonnées du journal, relie ses articles aux quatre guides d’achat, donne accès au bon producteur depuis les fiches fleurs, complète une description manquante avec les seuls faits du catalogue et aligne les dates attestées des guides et du sitemap. Voir le [rapport daté et ses vérifications](reports/2026-12-18.md).
 
 Le fil X transmis n’a pas pu être lu ; une copie a été demandée. Ce travail repose sur les preuves du site et n’élargit pas l’autorisation du workflow automatique. Après livraison, le prochain lot éditorial borné reste la relecture sourcée de l’article signalé en priorité 3. La mesure par requête et URL attend toujours un export Search Console autorisé.
+
+Prérequis d’intégration constaté dans la PR nº 17 : la CI de `master` présente déjà 10 échecs Kanab Quest, hors des fichiers SEO modifiés. Les dépendances Vite et semver font l’objet d’un correctif de version limité dans cette PR ; les incohérences du jeu restent documentées pour leur propre chantier, sans retrait de leurs contrôles.
