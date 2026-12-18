@@ -106,3 +106,27 @@ l’invitation à recharger au retour d’un onglet d’une génération obsolè
 Le quartier fournit un témoin, pas une partie serveur. Le catalogue a été
 relu séparément ; ni restauration réelle de la cible ni Safari iPhone
 authentifié ne sont validés par ce test.
+
+## Verrou HTTP de recette
+
+`KQ_RELEASE_FREEZE=true` est indépendant de l'écran de maintenance. Pour
+le préparer, tester le middleware sur le build destiné à la bascule. Ce
+verrou retourne 503 avec `Retry-After` sur l'entrée Placard, ses API joueurs
+et admin, les tâches HTTP de jeu, et les demandes de bonus liées au jeu,
+sans exception pour un compte administrateur. Les lectures qui règlent
+les échéances sont aussi bloquées. Le Carnet, la Boutique, la connexion
+et les routes de paiement ne sont pas redirigés par ce verrou.
+
+Ne pas prétendre que le verrou est actif sur la version déjà servie : elle
+ne contient pas ce code. Pour fermer les deux versions pendant la promotion,
+une règle Vercel temporaire avec le même périmètre est une autre option,
+à vérifier sur les domaines directs et sur les alias. Le verrou HTTP
+ne suspend pas les tâches pg_cron. Les paiements réels stockent aussi des
+droits et peuvent créditer un bonus de jeu par un déclencheur SQL : laisser
+les paiements actifs et vérifier en base isolée qu'une commande payée pendant
+la fenêtre conserve son reçu, avec versement différé et unique après réouverture.
+Ne pas désactiver le traitement des paiements pour régler le conflit.
+
+`npx vitest run src/proxy.test.ts src/lib/kanab-quest-player-request-access.test.ts`
+vérifie la fermeture des routes et les exceptions protégées. Ce test
+ne prouve ni le gel en production ni la reprise authentifiée après reset.
