@@ -1,11 +1,43 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Kanab Quest · La repousse dans le bac</title><link rel="stylesheet" href="./study.css"></head>
-<body><main><header><p>KANAB QUEST · ESSAI PRIVÉ</p><h1>Quatre tiges dans le bac</h1></header>
-<section class="lens" aria-label="Coupe du bac"><canvas role="img" aria-label="La plante et ses racines dans le bac en coupe 2D"></canvas><div id="marks" aria-hidden="true"></div></section>
-<section class="controls" aria-label="Commandes de l’essai"><div class="timeline" aria-label="Étapes illustrées"></div>
-<div class="commands"><button id="mode" aria-pressed="false">Tailler une tige</button><button id="trellis" aria-pressed="false" disabled>Palisser</button><button id="next">Relevé suivant</button><button id="reset">Recommencer</button></div>
-<div id="cuts" hidden><label>Entre deux étages <select aria-label="Choisir la section"><option value="">Choisir une tige</option></select></label><button id="confirm" disabled>Sectionner</button></div>
-<div id="orienter" hidden><label>Rameau <select id="child" aria-label="Choisir le rameau à palisser"><option value="">Choisir un nouveau rameau</option></select></label><label>Orientation <output>0°</output><input id="angle" aria-label="Orientation du rameau" type="range" min="-60" max="60" step="1" value="0" disabled></label></div>
-<p id="status" role="status">Quatre poses illustrées. Choisis une étape pour observer la repousse.</p>
-<small>Essai local sur ce navigateur. Ta partie reste inchangée.</small>
+<body><main>
+<header><h1>Quatre tiges dans le bac</h1></header>
+<section class="lens" aria-label="Coupe du bac"><canvas role="img" aria-label="La plante et ses racines dans le bac en coupe 2D"></canvas><span id="legend" hidden>● Soleil　◐ Filtrée　○ Noir</span></section>
+<section class="controls" aria-label="Commandes de l’essai">
+<div class="timeline" role="group" aria-label="Étapes illustrées"></div>
+<div class="commands" role="group" aria-label="Intervenir sur la vue à quatre tiges">
+ <button id="mode" aria-pressed="false">Tailler</button>
+ <button id="foliage" aria-pressed="false">Effeuiller</button>
+ <button id="trellis" aria-pressed="false">Palisser</button>
+</div>
+<div id="cuts" hidden>
+ <select aria-label="Choisir la section"></select>
+ <button id="confirm" disabled>Sectionner</button>
+</div>
+<div id="orienter" hidden>
+ <select id="child" aria-label="Choisir le rameau à palisser"></select>
+ <label><output for="angle">0°</output><input id="angle" aria-label="Orientation du rameau en degrés" type="range" min="-60" max="60" step="1" value="0" disabled></label>
+</div>
+<p id="impact" hidden></p>
+<p id="status" role="status">Choisis une étape pour observer la repousse ou un outil pour travailler sur les quatre tiges.</p>
+<div class="actions">
+ <button id="next">Relevé +1</button>
+ <button id="undo" disabled>Annuler</button>
+ <button id="redo" disabled>Rétablir</button>
+</div>
+<div class="lighting">
+ <select id="lamp" aria-label="Source de lumière">
+  <option value="center">Soleil haut</option><option value="left">À gauche</option>
+  <option value="right">À droite</option><option value="off">Éteinte</option>
+ </select>
+ <button id="map" aria-pressed="false">Lumière</button>
+ <button id="flower" aria-pressed="false">Floraison</button>
+</div>
+<details id="readings" hidden>
+ <summary>Exposition et croissance par pointe</summary>
+ <p>Les tiges vont de 1 à 4 de gauche à droite. G et D indiquent les ramifications. La captation est exprimée en unités de jeu. Retirer une feuille peut éclairer une pointe, mais réduit la surface qui alimente toute la plante. ↑ et ↓ comptent les pointes plus ou moins éclairées. Chaque pointe progresse plus vite au soleil, moins vite sous lumière filtrée et reste immobile dans le noir.</p>
+ <p>À 100 % de pousse, active la floraison et avance les relevés. Les pourcentages décrivent la maquette, sans prédire la récolte. Les flèches comparent le geste proposé à l’état actuel.</p>
+ <table><thead><tr><th>Pointe</th><th>Lumière</th><th>Pousse</th><th>Fleurs</th></tr></thead><tbody></tbody></table>
+</details>
+<footer><small>Essai local, sans effet sur ta partie. Historique jusqu’au rechargement.</small><button id="reset">Recommencer</button></footer>
 </section></main><script type="module" src="./study.js"></script></body></html>

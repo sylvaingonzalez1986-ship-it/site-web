@@ -1,4 +1,4 @@
-import type {KqBedTraining,KqBedTrainingTarget} from "./kq-bed-training";
+import {KQ_BED_TRAINING_LEAF_LIMIT,type KqBedTraining,type KqBedTrainingTarget} from "./kq-bed-training";
 import type {kqBedVisualGrowth} from "@/lib/kq-bed-visual-growth";
 
 type Pen=CanvasRenderingContext2D;
@@ -37,7 +37,7 @@ export function kqBedCanopyLayout(plant:KqBedCanopy|undefined,shoot=0,training?:
   const attach={x:origin.x+cos(axis)*petiole,y:origin.y+sin(axis)*petiole};
   if(training?.leaves.includes(key))return;
   branches.push({begin:origin,end:attach,thickness:Math.max(.7,length*.014)});
-  if(training&&!plantule&&/^\d/.test(key)){
+  if(training&&!plantule&&training.leaves.length<KQ_BED_TRAINING_LEAF_LIMIT&&/^\d/.test(key)){
     targets.push({id:key,tool:"leaf",x:attach.x+cos(axis)*length*.44,y:attach.y+sin(axis)*length*.44,label:`Feuille ${key.endsWith("--1")?"gauche":"droite"} · ${Number(key.split("-")[0])+1}`});
   }
   for(let i=0;i<count;i++){

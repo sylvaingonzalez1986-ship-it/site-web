@@ -70,7 +70,7 @@ try{
    await settled();
    if(n===4||n===7)await snap("repousse-"+n);
   }
-  await press("#next");
+  await press("#next");await settled();
   assert.deepEqual((await get()).cuts,{"1":{level:0,readings:7}});
   await press("#trellis");
   const handles=()=>p.$eval("canvas",el=>JSON.parse(el.dataset.handles).sort((a,b)=>b.key.length-a.key.length));
@@ -95,7 +95,7 @@ try{
   await drag(mid[1],.34);
   assert.ok(Math.abs((await readAngles())["1:1"])>.18);
   assert.deepEqual((await handles())[0],mid[0]);
-  const untouched=(await handles())[1];
+  const untouched=(await handles())[1],untouchedAngle=(await readAngles())["1:1"];
   await snap("palissage");
   // Chromium suppresses a synthetic click immediately following a touch drag.
   await new Promise(resolve=>setTimeout(resolve,450));
@@ -124,7 +124,13 @@ try{
   const deep=await handles();
   const leaf=deep.find(h=>h.key==="1:0:1:0"),sibling=deep.find(h=>h.key==="1:0:1:1");
   assert.deepEqual(leaf.j,sibling.j);
-  assert.deepEqual(deep.find(h=>h.key==="1:1"),untouched);
+  // A shaded sibling may still be growing after reading seven. Its joint
+  // and orientation must not move when another branch is cut.
+  const siblingAfter=deep.find(h=>h.key==="1:1");
+  assert.deepEqual(siblingAfter.j,untouched.j);
+  assert.equal((await readAngles())["1:1"],untouchedAngle);
+  const length=h=>Math.hypot(h.tip[0]-h.j[0],h.tip[1]-h.j[1]);
+  assert.ok(length(siblingAfter)>=length(untouched));
   await drag(leaf,.31,true);
   assert.deepEqual(await handles(),deep);
   await drag(leaf,.31);
@@ -141,11 +147,63 @@ try{
   assert.deepEqual(await get(),final);assert.deepEqual(await readAngles(),angles);
   assert.deepEqual(await handles(),retained);
   await press("#trellis");await snap("reprise");
+  p.once("dialog",d=>void d.accept());
   await press("#reset");
   await p.reload();await wait("main[data-ready=true]");
   assert.deepEqual(await get(),{pose:0,cuts:{},pick:""});
+  const data=key=>p.$eval("main",(el,k)=>JSON.parse(el.dataset[k]),key);
+  await press("#foliage");await settled();
+  const leafMarks=()=>p.$eval("canvas",el=>JSON.parse(el.dataset.targets));
+  const marks=await leafMarks();assert.equal(marks.length,19);
+  // A tap halfway between the closest marks must not arm a blade.
+  const [a,b]=marks.flatMap((m,i)=>marks.slice(i+1).map(n=>[m.p,n.p]))
+   .sort(([a,b],[c,d])=>Math.hypot(a[0]-b[0],a[1]-b[1])-Math.hypot(c[0]-d[0],c[1]-d[1]))[0];
+  await tap(await screen(a.map((x,i)=>(x+b[i])/2)));
+  assert.equal((await get()).pick,"");
+  assert.ok(await p.$$eval("#cuts optgroup option",els=>els.length>=2));
+  assert.equal(await p.$eval("#confirm",e=>e.disabled),true);
+  await tap(await screen(marks.find(m=>m.id==="base@0").p));
+  assert.equal((await get()).pick,"base@0");
+  assert.match(await p.$eval("#impact",el=>el.textContent),/→/);
+  await snap("feuille");
+  await p.focus("#confirm");await p.keyboard.press("Enter");
+  assert.deepEqual(await data("removed"),["base@0"]);
+  assert.equal(await p.evaluate(()=>document.activeElement===document.querySelector("#cuts select")),true);
+  assert.equal((await leafMarks()).length,18);
+  await press("#undo");assert.deepEqual(await data("removed"),[]);
+  await press("#redo");assert.deepEqual(await data("removed"),["base@0"]);
+  await press("#mode");await p.select("#cuts select","1:1");await snap("taille");
+  await press("#confirm");await press("#next");await settled();
+  await press("#foliage");await p.select("#cuts select","1@1");
+  await press("#confirm");await press("#trellis");
+  await p.select("#child","1");await p.focus("#angle");await p.keyboard.press("ArrowRight");
+  await p.reload();await wait("main[data-ready=true]");
+  assert.deepEqual(await data("removed"),["base@0","1@1"]);
+  assert.ok((await readAngles())["1"]>0);
+  assert.equal(await p.$eval("#undo",e=>e.disabled),true);
+  await p.select("#lamp","off");await press("#flower");
+  const frozen=await data("progress");
+  await press("#next");await settled();
+  assert.deepEqual(await data("progress"),frozen);assert.deepEqual(await data("blooms"),{});
+  await p.select("#lamp","left");await snap("exposition");
+  await press("#map");
+  for(let n=0;n<4;n++)await press("#next");
+  await settled();
+  const blooms=await data("blooms");
+  assert.ok(blooms["0"]>(blooms["3"]??0));
+  assert.notDeepEqual(await data("progress"),frozen);
+  await snap("floraison");
+  await press("#undo");assert.notDeepEqual(await data("blooms"),blooms);
+  await press("#redo");assert.deepEqual(await data("blooms"),blooms);
+  await p.reload();await wait("main[data-ready=true]");
+  assert.deepEqual(await data("blooms"),blooms);
+  assert.equal(await p.$eval("#lamp",e=>e.value),"left");
+  await press("summary");
+  await wait("tbody tr");
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  p.once("dialog",d=>void d.accept());await press("#reset");
   assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
-  console.log(width,height,"poses dans les deux sens, trois générations, orientation tactile et clavier, annulation et reprise locale");
+  console.log(width,height,"poses dans les deux sens, trois générations, orientation tactile et clavier, effeuillage, annulation et reprise locale, lumière et floraison");
   await p.close();
  }
 }finally{await browser.close();}

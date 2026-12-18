@@ -1,4 +1,12 @@
-# Kanab Quest : reprise Astra de l’écosystème du bac
+# Kanab Quest : reprise Astra du bac et de la plante
+
+## Nouvelle passe : feuillage, taille, palissage et lumière
+
+Le lot du 18 décembre poursuit les améliorations avec trois intervenants lancés explicitement sur Astra 6.3. **Lire [le bilan de la plante](docs/bete-de-concours/PLANTE-CONDUITE-2026-12-18.md)** : 19 feuilles initiales individualisées, gestes réversibles, ombres calculées, progression propre aux rameaux et floraison alimentée par la lumière captée. Le bac reste en 2D.
+
+La conduite lumineuse demeure une maquette autonome ; sa sauvegarde est locale. La correction du feuillage qui conservait mal une carence lors d’un blocage d’absorption concerne le composant de bac existant. Les réserves minérales et le réseau alimentaire du lot précédent sont préservés.
+
+Pour l’essayer : `node scripts/bundle-kq-four-study.mjs`, puis ouvrir `output/kq-four-study/index.html`. Les scénarios causaux se rejouent avec `node scripts/audit-kq-four-light.mjs`. Voir [les règles, critères et tâches](specs/plante-conduite-2026-12-18/spec.md), [les fondements du modèle](docs/bete-de-concours/PLANTE-LUMIERE-SOURCES-2026-12-18.md) et le bilan pour les limites. La branche de livraison publique reste celle ci-dessous, sans déploiement automatique.
 
 ## Mise à jour du 18 décembre 2026
 

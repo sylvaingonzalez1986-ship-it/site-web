@@ -20,6 +20,16 @@ describe("Feuillage de la coupe",()=>{
   expect(kqBedFoliage(cycle({}),true)).toEqual({tone:"neutral",label:null});
   expect(kqBedFoliage(cycle({rootNitrogen:reading("deficient")}),false)).toEqual({tone:"neutral",label:null});
  });
+ it("garde la carence confirmée pendant le blocage puis montre la reprise",()=>{
+  const blocked={...reading("access-limited"),deficiencyActive:true};
+  const {rootPK}=pk("access-limited","access-limited");
+  const event={rootNitrogen:blocked,rootPK:{...rootPK,k:{...blocked,observedReturn:0}}};
+  expect(kqBedFoliage(cycle(event),true)).toEqual({
+   tone:"deficient",label:"Carence simulée (N, K) · absorption freinée",
+  });
+  expect(kqBedFoliage(cycle(event),false)).toEqual({tone:"neutral",label:null});
+  expect(kqBedFoliage(cycle({rootNitrogen:reading("recovering")}),true)).toMatchObject({tone:"recovering"});
+ });
  it("ne masque pas une carence encore active derrière une reprise d'un autre élément",()=>{
   expect(kqBedFoliage(cycle({...pk("recovering","deficient"),rootMg:{...reading("deficient"),observedReturn:0}}),true))
     .toMatchObject({tone:"deficient",label:expect.stringContaining("(K, Mg)")});

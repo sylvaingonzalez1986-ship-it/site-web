@@ -1,4 +1,12 @@
 {
+  "planteLumiere20261218": {
+    "date": "2026-12-18",
+    "livraison": "Maquette2D: 19 feuilles initiales distinctes, taille et palissage précis, annulation et reprise; lumière orientée, captation foliaire et budget partagé, progression propre aux rameaux, phase de floraison explicite. Bac existant: carence active maintenue pendant un blocage et fin des faux succès au plafond de l’essai.",
+    "verification": "56 tests /9 fichiers, TypeScript projet complet et ESLint ciblé réussis. Chromium158 en émulation320×640,390×844,844×390 et bureau1250×940; trois générations, lumière, floraison, reprise.960 transitions causales reproductibles.",
+    "regles": "Bac2D; maquette isolée du jeu et du serveur; paramètres de simulation non calibrés. Branche publique déjà autorisée astra/ecosysteme-bac-2026-12-18, aucun déploiement.",
+    "reproduction": "docs/bete-de-concours/PLANTE-CONDUITE-2026-12-18.md; scripts/audit-kq-four-light.mjs; scripts/audit-kq-four-study.mjs",
+    "suite": "Essai Safari iPhone physique et test humain; intégration serveur éventuelle à spécifier séparément."
+  },
   "repriseAstra20261217": {
     "livraison": "Correctifs privés sur la base 3fe18569eea0bb8bc97818ce341f6760fd8dd145 : maquette 2D à tailles récursives et palissage continu, reprise des lectures du bac après veille, comptages observés et animations nutritives, finition du terrain et de la mer du Quartier 3D.",
     "regles": "La maquette reste isolée, avec persistance locale. Bac, plante, racines et faune restent en 2D. Aucun changement de serveur, de sauvegardes, de coefficients ou d'obstacles de navigation. Aucun push ni déploiement.",

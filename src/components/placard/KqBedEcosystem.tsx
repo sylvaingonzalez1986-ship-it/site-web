@@ -28,7 +28,7 @@ import type {KqNutritionFocus,KqNutritionNext} from "./KqBedNutritionLedger";
 import {getKqDialReadings} from "@/lib/kq-bed-nutrient-dial";
 import {getKqBedJournalCounts} from "@/lib/kq-bed-observed-population";
 import {watchKqBedPassiveRefresh} from "@/lib/kq-bed-passive-refresh";
-import {EMPTY_KQ_BED_TRAINING,nearestBedTrainingTarget,reviseBedTraining,type KqBedTrainingMode,type KqBedTrainingTarget} from "./kq-bed-training";
+import {EMPTY_KQ_BED_TRAINING,KQ_BED_TRAINING_LEAF_LIMIT,nearestBedTrainingTarget,reviseBedTraining,type KqBedTrainingMode,type KqBedTrainingTarget} from "./kq-bed-training";
 import {initialLightTrial,observeTrialLight,removeTrialLeaf,trainingArtTop,trialArtTargets,trialLeaf,trialLightReading} from "./kq-bed-light-trial";
 import {initialPlantCutState,litPlantShoots,previewPlantCut,previewPlantDefoliation,visiblePlant,type PlantCut} from "./kq-bed-cut-graph";
 import {advanceTrialBranches,findFreeSpecimenCut,freeCutCamera,freeCutSpecimen,moveTrialBranch,trialBranchHandles,PRUNED_DEPARTURE_MS,stripLineBounds,trialLamp,type PrunedDeparture} from "./kq-bed-cut-specimen";
@@ -812,7 +812,7 @@ export function KqBedEcosystem(props:BedProps){
       <button type="button" aria-label="Quitter la conduite" onClick={()=>{setTrainingOpen(false);setTrainingPick(null);}}>×</button></header>
      <div className={css.trainingTools} role="group" aria-label="Choisir le geste">
       {([["leaf","Feuille"],["tip","Pointe"],["tie","Tuteur"]] as const).map(([mode,label])=><button type="button" key={mode}
-        data-bed-training-tool={mode} aria-pressed={trainingMode===mode} onClick={()=>{setTrainingMode(mode);setTrainingPick(null);}}>{label}</button>)}
+        data-bed-training-tool={mode} aria-pressed={trainingMode===mode} onClick={()=>{setTrainingMode(mode);setTrainingPick(null);setTrainingNote("");}}>{label}</button>)}
      </div>
      {trainingMode==="tie"&&!training.stake?<div className={css.trainingTools}>
       {([-1,1] as const).map(side=><button type="button" key={side} data-bed-training-stake-side={side}
@@ -828,12 +828,16 @@ export function KqBedEcosystem(props:BedProps){
         if(!chosenTraining)return;
         const leaf=props.visualLightTrial&&trainingMode==="leaf"?trialLeaf(chosenTraining.id):null;
         if(leaf){
-          setLightTrial(s=>removeTrialLeaf(s,leaf));
+          const next=removeTrialLeaf(lightTrial,leaf);
+          if(next===lightTrial){setTrainingPick(null);setTrainingNote("Cette feuille a déjà été retirée.");return;}
+          setLightTrial(next);
           setTrainingPick(null);
           setTrainingNote(leaf==="cover"?"Le départ reçoit de la lumière. Regarde au prochain relevé.":"Feuille retirée. Le départ reste dans la même lumière.");
           return;
         }
-        setTraining(s=>reviseBedTraining(s,{kind:"gesture",tool:trainingMode,id:chosenTraining.id}));
+        const next=reviseBedTraining(training,{kind:"gesture",tool:trainingMode,id:chosenTraining.id});
+        if(next===training){setTrainingPick(null);setTrainingNote("Geste indisponible. Aucun changement.");return;}
+        setTraining(next);
         setTrainingPick(null);
         setTrainingNote(trainingMode==="leaf"?"Feuille retirée. Pas de nouvelle branche ici.":trainingMode==="tip"?
           "Pointe coupée. La reprise n’est pas immédiate.":"Rameau attaché au tuteur.");
@@ -848,7 +852,9 @@ export function KqBedEcosystem(props:BedProps){
         setTrainingNote(cut?(training.apex===1?"Deux départs latéraux reprennent près de la cime.":"La cime se partage en deux axes."):
           (lightTrial.observations===0?"Le petit départ éclairé s’allonge.":"Le départ devient un rameau visible."));
        }}>Relevé suivant</button>}
-     <p role="status">{props.visualLightTrial&&trainingMode==="leaf"&&chosenTraining
+     <p role="status">{trainingMode==="leaf"&&training.leaves.length>=KQ_BED_TRAINING_LEAF_LIMIT
+       ? `${KQ_BED_TRAINING_LEAF_LIMIT} feuilles retirées · limite de cet essai atteinte.`
+       : props.visualLightTrial&&trainingMode==="leaf"&&chosenTraining
        ? (chosenTraining.id==="cover"?"Aperçu : 1 départ éclairé · 1 feuille retirée":"Aperçu : lumière inchangée · 1 feuille retirée")
        :trainingNote||"Choisis un geste, puis touche la plante."}</p>
     </section>}

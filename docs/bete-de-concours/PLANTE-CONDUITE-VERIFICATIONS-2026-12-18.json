@@ -1,0 +1,133 @@
+{
+  "date": "2026-12-18",
+  "base_public_commit": "48cc74992e1a166ecc0a00d27cf0fc3c90271e77",
+  "branch": "astra/ecosysteme-bac-2026-12-18",
+  "agents": {
+    "astra63_plante_modele": "gpt-6.3-astra",
+    "astra63_plante_ux": "gpt-6.3-astra",
+    "astra63_feuillage_audit": "gpt-6.3-astra"
+  },
+  "unit_tests": {
+    "files": 9,
+    "passed": 56
+  },
+  "commands": {
+    "tests": {
+      "command": [
+        "node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--maxWorkers=2",
+        "src/components/placard/kq-four-study.test.ts",
+        "src/components/placard/kq-bed-cut-graph.test.ts",
+        "src/components/placard/kq-bed-cut-specimen.test.ts",
+        "src/components/placard/kq-bed-cut-save-trial.test.ts",
+        "src/components/placard/kq-bed-training.test.ts",
+        "src/components/placard/kq-bed-light-trial.test.ts",
+        "src/lib/kq-bed-foliage.test.ts",
+        "src/components/placard/kq-bed-canopy.test.ts",
+        "src/components/placard/kq-bed-ecosystem-render.test.ts"
+      ],
+      "exit_code": 0,
+      "seconds": 5.02
+    },
+    "typecheck": {
+      "command": [
+        "node",
+        "--max-old-space-size=4096",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "--pretty",
+        "false"
+      ],
+      "exit_code": 0,
+      "seconds": 147.24
+    },
+    "lint-ts": {
+      "command": [
+        "node",
+        "node_modules/eslint/bin/eslint.js",
+        "src/components/placard/kq-four-study.ts",
+        "src/components/placard/kq-four-study.test.ts",
+        "src/components/placard/KqBedEcosystem.tsx",
+        "src/components/placard/kq-bed-canopy.ts",
+        "src/components/placard/kq-bed-training.ts",
+        "src/components/placard/kq-bed-training.test.ts",
+        "src/lib/kq-bed-foliage.ts",
+        "src/lib/kq-bed-foliage.test.ts"
+      ],
+      "exit_code": 0,
+      "seconds": 6.69
+    },
+    "lint-js": {
+      "command": [
+        "node",
+        "node_modules/eslint/bin/eslint.js",
+        "scripts/fixtures/kq-four-study/study.js",
+        "scripts/audit-kq-four-study.mjs",
+        "scripts/audit-kq-four-light.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 4.06
+    }
+  },
+  "browser": {
+    "engine": "Chromium 158",
+    "touch_emulation": [
+      [
+        320,
+        640
+      ],
+      [
+        390,
+        844
+      ],
+      [
+        844,
+        390
+      ]
+    ],
+    "desktop": [
+      [
+        1250,
+        940
+      ]
+    ],
+    "physical_iphone_tested": false,
+    "prototype_http_requests": 0,
+    "main_journey": [
+      "320 640 poses dans les deux sens, trois générations, orientation tactile et clavier, effeuillage, annulation et reprise locale, lumière et floraison",
+      "390 844 poses dans les deux sens, trois générations, orientation tactile et clavier, effeuillage, annulation et reprise locale, lumière et floraison",
+      "844 390 poses dans les deux sens, trois générations, orientation tactile et clavier, effeuillage, annulation et reprise locale, lumière et floraison"
+    ],
+    "canvas_reload_sha256_390_reduced_motion": "61bbc54618d2fe565ac6c7883e3f97bd5b3fa682828a5868ff9acbde3b04d0e7"
+  },
+  "causal_scenarios": {
+    "command": "node scripts/audit-kq-four-light.mjs",
+    "results": "PLANTE-LUMIERE-SCENARIOS-2026-12-18.json",
+    "seed": 20261218,
+    "transitions": 960,
+    "advances_checked": 271
+  },
+  "full_next_build": "Not rerun in this lot; full TypeScript, fixture bundling, targeted tests and browser journeys passed.",
+  "production": {
+    "master_merged": false,
+    "database_changed": false,
+    "deployment_requested": false
+  },
+  "source_sha256": {
+    "src/components/placard/kq-four-study.ts": "276826d6519d90b138e68f09a255a004e00a97702a797c01b0c7cd7360bbdd2a",
+    "src/components/placard/kq-four-study.test.ts": "732407a19f70c2877585bf7d310eff84e3f1b66f4368164d8f9aa7f3f530e4a2",
+    "scripts/fixtures/kq-four-study/index.html": "9869544e63c001443b8b6fe855f864a8e5435744e139d391833e9ec106e71f48",
+    "scripts/fixtures/kq-four-study/study.css": "4d346cf8271b2139fa75fc1320bcbd8d43bf09867e5648a7c37b8e762c7b4188",
+    "scripts/fixtures/kq-four-study/study.js": "1640a2968c245cdd311cbde319e3cac11bebba8df57fbdcaaf509dc43d559a30",
+    "scripts/audit-kq-four-study.mjs": "a92178b7e64596cac4891f649834bc0d7ce2fc0ac6a9ae1ed653ae4b8efb70ba",
+    "scripts/audit-kq-four-light.mjs": "ab468c8efa40a0f2b30b37141f3ad82caaa9ba2768cf4af01a172f086b96419c",
+    "src/components/placard/KqBedEcosystem.tsx": "b33e247ff9628dd0d3d4a50b48806d961ac4f082109f9761d2ae3c0a189fa79d",
+    "src/components/placard/kq-bed-canopy.ts": "127f09a5d8db5e3b88776eadba90317abfbf80edee51f001461583cbcf4ddf7b",
+    "src/components/placard/kq-bed-training.ts": "2b8d9a1af543fd9225682c0ab26934a93ad8c24d903ae4912b59e3e706bd68e5",
+    "src/components/placard/kq-bed-training.test.ts": "73f59c44244f6b63123c8c2796ee8d7298f14ecce9562a8ad524aea759ed635d",
+    "src/lib/kq-bed-foliage.ts": "7f5099039b88ae273e3a5e678ced9bcf78e8b06a70063e913d4d910325041e1f",
+    "src/lib/kq-bed-foliage.test.ts": "c88e720468ef7f4c02bab90026ea714ba0359731ddbb1e7c72f7f2d9993f91cb"
+  }
+}

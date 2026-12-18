@@ -26,6 +26,19 @@ describe("interactive visual bed",()=>{
   expect(cut.targets!.some(x=>x.id===target.id)).toBe(false);
   expect(reviseBedTraining(next,{kind:"gesture",tool:"leaf",id:target.id})).toBe(next);
  });
+ it("retires leaf targets at the trial limit and preserves the other gestures",()=>{
+  const layout=(state:typeof empty)=>kqBedCanopyLayout(plant,0,state)!;
+  const leaves=layout(empty).targets!.filter(t=>t.tool==="leaf");
+  expect(leaves.length).toBeGreaterThan(5);
+  const capped=leaves.slice(0,5).reduce((state,{id})=>reviseBedTraining(state,{kind:"gesture",tool:"leaf",id}),empty);
+  expect(capped.leaves).toHaveLength(5);
+  expect(reviseBedTraining(capped,{kind:"gesture",tool:"leaf",id:leaves[5].id})).toBe(capped);
+  const after=layout(reviseBedTraining(capped,{kind:"stake",side:1}));
+  expect(after.targets!.some(t=>t.tool==="leaf")).toBe(false);
+  expect(after.targets!.some(t=>t.tool==="tie")).toBe(true);
+  expect(after.targets!.some(t=>t.tool==="tip")).toBe(true);
+  expect(after.leaves.some(t=>t.id===leaves[5].id+"-0")).toBe(true);
+ });
  it("keeps the cut visible and grows two offshoots on successive fictional readings",()=>{
   const base=kqBedCanopyLayout(plant,0,empty)!;
   const pruned=reviseBedTraining(empty,{kind:"gesture",tool:"tip",id:"apex"});
