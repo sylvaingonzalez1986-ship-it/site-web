@@ -1,4 +1,14 @@
 {
+  "examenPlanteVisuel20261218": {
+    "date": "2026-12-18",
+    "livraison": "Examen graphique : silhouette et loupe des signes connus, indices tactiles et clavier, stress et pertes séparés, soins proches du visuel, historique replié. Cible exacte à l’isolement et sélection périmée bloquée.",
+    "modele": "Trois intervenants explicitement sélectionnés sur gpt-6.3-astra à la demande de Sylvain.",
+    "regles": "Présentation uniquement ; aucune cause cachée ni intrant présélectionné, aucune migration, aucun changement de coefficients, reçus ou stock.",
+    "verification": "5 tests de rendu, TypeScript projet complet, lint ciblé et build Next16.4.6 de production réussis. Chromium158 en 320/390/844/1280, dont390×740, clavier et tactile émulé : chiffres, indices, cibles, confirmation, annulation, focus, double appui et foyer devenu inactif. Build relancé avec NODE_OPTIONS=--max-old-space-size=6144 après plafond mémoire du worker TypeScript.",
+    "reproduction": "docs/bete-de-concours/EXAMEN-PLANTE-VISUEL-2026-12-18.md ; scripts/audit-kq-incident-visual.mjs.",
+    "publication": "Branche de livraison astra/examen-plante-visuel-2026-12-18, basée sur master4117bcd. Déploiement automatique désactivé.",
+    "suite": "Essai Safari iPhone physique depuis la coupe, puis observation de compréhension ; l’entrée de recette actuelle passe par Soins. Ne pas relancer un audit général."
+  },
   "planteBotanique20261218": {
     "date": "2026-12-18",
     "livraison": "Moteur 2D partagé : bourgeons préexistants, réveil après palissage, induction puis fleurs terminales et axillaires, coupe haute conservatrice, budget foliaire et blessures. Conduite intégrée au bac et journal serveur ; effets de récolte distincts et bornés, reçus de pertes cohérents.",

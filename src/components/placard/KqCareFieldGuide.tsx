@@ -6,9 +6,9 @@ import styles from "./KqCultureCare.module.css";
 
 const sampleClues = ["Nervures vertes", "Stries argentées", "Taches blanches", "Feuilles qui tombent"];
 
-export function KqCareFieldGuide({ onSelectHypothesis, inline, externalQuery, returnLabel = "Fermer le carnet" }: {
+export function KqCareFieldGuide({ onSelectHypothesis, inline, compact, externalQuery, returnLabel = "Fermer le carnet" }: {
   onSelectHypothesis?: (title: string) => void; inline?: boolean; externalQuery?: string;
-  returnLabel?: string;
+  compact?: boolean; returnLabel?: string;
 } = {}) {
   const searchId = useId();
   const headingId = useId();
@@ -72,9 +72,9 @@ export function KqCareFieldGuide({ onSelectHypothesis, inline, externalQuery, re
   </div>;
 
   if (inline) return <section className={styles.fieldGuide} aria-labelledby={headingId} data-care-field-guide>{content}</section>;
-  return <details ref={guideRef} className={styles.fieldGuide} data-care-field-guide>
+  return <details ref={guideRef} data-compact={compact || undefined} className={styles.fieldGuide} data-care-field-guide>
     <summary className={styles.guideOpener}><BookOpen size={22} aria-hidden="true" />
-      <span><strong>Encyclopédie</strong><small>Rechercher un symptôme et comparer les pistes</small></span><ChevronDown size={20} aria-hidden="true" />
+      <span>{compact ? <strong>Comparer les signes</strong> : <><strong>Encyclopédie</strong><small>Rechercher un symptôme et comparer les pistes</small></>}</span><ChevronDown size={20} aria-hidden="true" />
     </summary>
     {content}
   </details>;
