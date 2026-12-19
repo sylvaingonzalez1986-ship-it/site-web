@@ -27,7 +27,7 @@ L’orchestrateur choisit le rôle métier ou un spécialiste existant selon le 
 
 ## Capacités locales
 
-L’extension VS Code a fourni Codex CLI `0.171.0-alpha.13.2` lors de la recette du 27 novembre 2026. Depuis cette racine, `node scripts/check-codex-environment.mjs` relit la configuration effective, recharge les skills via l’App Server et interroge le catalogue des modèles du compte. Le contrôle fonctionne depuis le terminal ayant accès au projet approuvé et à la session Codex. Lancer un rôle dans une nouvelle conversation permet de contrôler aussi l’exécution par nom.
+L’extension VS Code a fourni Codex CLI `0.171.0-alpha.13.2` lors de la recette du 27 novembre 2026. Depuis cette racine, `node scripts/check-codex-environment.mjs` relit la configuration effective, recharge les skills via l’App Server et interroge le catalogue des modèles du compte. Le contrôle fonctionne depuis le terminal ayant accès au projet approuvé et à la session Codex. Le catalogue confirme les noms proposés. Pour vérifier le démarrage effectif, suivre le [contrôle dans VS Code](bete-de-concours/equipe-codex.md#vérifier-dans-vs-code).
 
 Dans la session de recette, Pencil et les connecteurs Codex Apps étaient proposés par l’hôte, notamment Pages, Sites, Runway, Gmail et la gestion des plugins. ImageGen était exposé comme outil. La CLI autonome a retourné une liste MCP vide. Aucun de ces constats n’établit une connexion à Search Console, à Vercel, aux paiements ou à la production. Chrome local et Puppeteer servent aux diagnostics visuels. L’utilisation d’un service facturé requiert l’accord de Sylvain.
 

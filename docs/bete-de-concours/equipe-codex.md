@@ -1,6 +1,6 @@
 # Équipe Codex du Quartier
 
-Dans VS Code, ouvre le dépôt dans un espace de travail approuvé par Codex et démarre une nouvelle conversation. La [configuration du projet](../../.codex/config.toml) sélectionne GPT-6.2 Astra pour le fil principal et GPT-6.2 Sol pour les sous-agents, avec un effort moyen. Elle permet jusqu’à trois fils de sous-agents ouverts en plus du fil principal. La mission détermine les rôles à lancer. [Documentation des sous-agents](https://learn.chatgpt.com/docs/agent-configuration/subagents)
+Dans VS Code, ouvre le dépôt dans un espace de travail approuvé par Codex et démarre une nouvelle conversation. La [configuration du projet](../../.codex/config.toml) sélectionne GPT-6.3 Astra pour le fil principal et GPT-6.2 Sol pour les sous-agents, avec un effort moyen. Elle permet jusqu’à trois fils de sous-agents ouverts en plus du fil principal. La mission détermine les rôles à lancer. [Documentation des sous-agents](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 
 | Rôle | Périmètre et preuve attendue |
 | --- | --- |
@@ -21,7 +21,15 @@ Les procédures `$lcb-jeu-3d`, `$lcb-ui-ux` et `$lcb-seo` sont découvertes dans
 
 ## Vérifier dans VS Code
 
-Le 25 novembre 2026, l’App Server du binaire VS Code `0.171.0-alpha.13` a chargé les réglages de ce dépôt déjà approuvé. `model/list` a retourné les deux modèles et `skills/list` avec rechargement forcé a retourné les 13 compétences du projet actives, sans erreur. Les six profils TOML passent la lecture locale. La délégation Sol a servi durant la mission. L’appel des six rôles personnalisés par leur nom reste à vérifier dans un nouveau fil.
+Pour contrôler le choix par défaut, vérifier la connexion ChatGPT avec `codex login status` et la configuration active avec `node scripts/check-codex-environment.mjs`. Le contrôle du catalogue ne lance aucune requête de génération. Lorsque le test est autorisé, lancer depuis la racine approuvée avec la connexion ChatGPT et sans imposer de modèle en argument.
+
+```sh
+codex exec --ephemeral --sandbox read-only "Sans aucun outil, réponds uniquement par le résultat de 137 fois 23 en chiffres."
+```
+
+Contrôler le modèle indiqué dans le bandeau, la fin de la commande et la réponse `3151`. En cas de refus, relever la version du client et le message. Ne pas basculer vers une API facturée. Un résultat sur un poste ne valide pas les autres clients.
+
+Lors du précédent essai, le 25 novembre 2026, l’App Server du binaire VS Code `0.171.0-alpha.13` a chargé les réglages de ce dépôt déjà approuvé. `model/list` a retourné les deux modèles de cette époque et `skills/list` avec rechargement forcé a retourné les 13 compétences du projet actives, sans erreur. Les six profils TOML passent la lecture locale. La délégation Sol a servi durant la mission. L’appel des six rôles personnalisés par leur nom reste à vérifier dans un nouveau fil.
 
 Depuis une nouvelle conversation ouverte à la racine du dépôt, tu peux tester un rôle avec cette demande.
 

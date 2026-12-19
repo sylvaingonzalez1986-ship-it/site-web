@@ -40,7 +40,7 @@ try {
   await call("initialize", { clientInfo: { name: "lcb-project-check", version: "1" }, capabilities: {} });
   server.stdin.write('{"method":"initialized"}\n');
   const { config } = await call("config/read", { cwd, includeLayers: false });
-  assert.equal(config.model, "gpt-6.2-astra");
+  assert.equal(config.model, "gpt-6.3-astra");
   assert.equal(config.agents?.default_subagent_model, "gpt-6.2-sol");
   console.log("Configuration effective", config.model, config.agents.default_subagent_model);
   const { data: [catalog] } = await call("skills/list", { cwds: [cwd], forceReload: true });
@@ -60,7 +60,7 @@ try {
   } while (cursor);
   for (const name of [config.model, config.agents.default_subagent_model]) {
     assert.ok(models.has(name), "Modèle absent du catalogue " + name);
-    console.log("Modèle disponible", name);
+    console.log("Modèle au catalogue (exécution non testée)", name);
   }
   const registry = spawnSync("codex", ["debug", "prompt-input"], {
     cwd, windowsHide: true, encoding: "utf8", timeout: 30000, maxBuffer: 16 * 1024 * 1024,
