@@ -564,3 +564,10 @@
 .menuPanel>.noteBody>p[role=status]{flex:none;padding:6px 12px;color:#17452f;background:#e4efce;margin:0}
 .menuPanel :is(button,summary):focus-visible{outline:2px solid #d5982e;outline-offset:-3px}
 @media (max-height:580px){.menuPanel>header{padding:1px 5px 2px 11px}}
+
+.menuPanel[data-cutaway-panel=companions]>header h2{font-size:clamp(18px,5.55vw,25px)}
+.dialog .menuPanel[data-cutaway-panel=companions]>header button{flex:none;font-size:1em}
+@media(max-width:365px){
+ .menuPanel[data-cutaway-panel=companions]>header{padding-inline:10px 5px}
+ .menuPanel[data-cutaway-panel=companions]>header button svg{display:none}
+}

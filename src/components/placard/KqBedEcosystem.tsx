@@ -771,6 +771,9 @@ export function KqBedEcosystem(props:BedProps){
   if(onNutrition){handoff.current=true;close();onNutrition(code);}
  };
  const direct=(panel:InternalBedPanel)=>{
+  if(panel==="companions"&&renderActions)requestAnimationFrame(()=>{
+   dialog.current?.querySelector<HTMLButtonElement>('[data-cutaway-panel="companions"] [data-menu-back]')?.focus({preventScroll:true});
+  });
   setNutrientView(null);
   if(renderActions){
    setFromAuxiliaries(false);setPbiView(false);setActionPanel(panel);setInterventions(true);setPicked(null);setTracked(null);setOverlay(false);setJournal(false);setReplay(null);setPlayingHistory(false);return;
@@ -895,7 +898,8 @@ export function KqBedEcosystem(props:BedProps){
  ].join(" + ");
  const phaseLabel=(phase:KqBedNutrientPhase)=>phase==="matter"?"Matière":phase==="release"?"Libérés":"Prélevés";
  const airOpen=interventions&&actionPanel==="air"&&!!renderActions&&!locating&&!pbiOpen;
- const paperPanel=!!renderActions&&!populationOpen&&(actionPanel==="water"||actionPanel==="life"||actionPanel==="reserve");
+ const menuTitle=actionPanel==="companions"?"Plantes compagnes":actionPanel==="water"?"Eau":actionPanel==="life"?"Habitants":actionPanel==="reserve"?"Nutrition":null;
+ const paperPanel=!!renderActions&&!populationOpen&&!!menuTitle;
  const dashboardOpen=airOpen||(interventions&&paperPanel&&!locating&&!pbiOpen);
  const firstWorm=dashboardOpen?namedOptions.find(a=>a.kind==="worms"):null;
  const closeActionPanel=()=>{
@@ -909,6 +913,9 @@ export function KqBedEcosystem(props:BedProps){
   <dialog ref={dialog} onClose={finish} onCancel={e=>{e.preventDefault();e.stopPropagation();if(pbiBusy)return;if(pbiPick){setPbiPick(null);return;}if(pbiOpen){setPbiOpen(false);setPin(null);return;}if(care.visible){care.back();return;}if(locating){setLocating(null);return;}if(actionLocked){onCancelAction?.();return;}if(dashboardOpen){closeActionPanel();return;}if(showingRoute){setNutrientView(null);setJournal(true);return;}if(trainingOpen){setTrainingOpen(false);setTrainingPick(null);return;}close();}} className={css.dialog} aria-labelledby={care.visible?titleId+"-care":titleId} data-bed-ecosystem data-loic-lot-zone={zoneId} data-loic-lot-run={props.plantRunId} data-clean={clean||undefined} data-training-active={trainingVisible||undefined}>
    {active&&<>
     <canvas inert={care.visible||dashboardOpen} className={css.canvas} ref={canvas} tabIndex={0} role="img" data-plant-saved={shownScene.trained?.revision} data-plant-tick={shownScene.trained?.tick} data-bed-extra-deposit={bed.topdress?.code} aria-label="Coupe animée : de la plante aux racines. Glisse ou utilise les flèches pour explorer ; plus et moins règlent le zoom."
+     // The touch ends on the canvas after pointerUp restores the menu.
+     // Suppress its synthetic click so it cannot activate the control now under the finger.
+     onTouchEnd={event=>{if(actionPanel==="companions"&&event.cancelable)event.preventDefault();}}
      onPointerDown={pointerStart} onPointerMove={pointerMove} onPointerUp={e=>pointerEnd(e)} onPointerCancel={e=>pointerEnd(e,true)} onLostPointerCapture={e=>{if(bendFinger.current?.pointer===e.pointerId)pointerEnd(e,true);}} onKeyDown={keyboard}
      onWheel={e=>{if(e.ctrlKey||!e.deltaY||actionLocked)return;const cam=lastCam.current;const ratio=e.deltaMode===1?17:e.deltaMode===2?180:1;update({...cam,y:cam.y+clamp(e.deltaY*ratio,-200,200)*canvas.current!.width/canvas.current!.clientWidth/transform.current.scale});}}/>
     {!clean&&<div inert={care.visible} className={css.chrome} data-air-menu={airOpen||undefined} data-bed-menu={dashboardOpen||undefined}>
@@ -1200,9 +1207,9 @@ export function KqBedEcosystem(props:BedProps){
     </section>}
     {airOpen&&<KqBedAirPanel bed={bed} notice={actionNotice} onBack={closeActionPanel} onMix={()=>direct("mix")}
      onWorms={firstWorm?()=>observe(firstWorm.key):undefined}/>}
-    {interventions&&actionPanel&&actionPanel!=="air"&&renderActions&&<section hidden={!!locating||pbiOpen} key={populationOpen?"pbi":actionPanel} className={paperPanel?css.menuPanel:css.actionPanel} aria-label={paperPanel?(actionPanel==="water"?"Eau":actionPanel==="life"?"Habitants":"Nutrition"):"Actions dans la coupe"} data-cutaway-action-panel data-cutaway-panel={actionPanel}>
+    {interventions&&actionPanel&&actionPanel!=="air"&&renderActions&&<section hidden={!!locating||pbiOpen} key={populationOpen?"pbi":actionPanel} className={paperPanel?css.menuPanel:css.actionPanel} aria-label={paperPanel?menuTitle:"Actions dans la coupe"} data-cutaway-action-panel data-cutaway-panel={actionPanel}>
       {paperPanel?<header>
-       <h2>{actionPanel==="water"?"Eau":actionPanel==="life"?"Habitants":"Nutrition"}</h2>
+       <h2>{menuTitle}</h2>
        <button type="button" data-menu-back data-water-back={actionPanel==="water"||undefined} disabled={actionLocked} onClick={closeActionPanel}><Sprout size={19} aria-hidden="true"/>Voir le bac</button>
       </header>:<header>{populationOpen?<button data-pbi-back type="button" aria-label="Retour aux habitants" onClick={()=>switchPopulation(false)}>‹</button>:<button type="button" disabled={actionLocked} aria-label="Fermer ce panneau" onClick={closeActionPanel}>×</button>}
        <strong>{populationOpen?"Auxiliaires":{shop:"Aménager cette zone",olla:"Ollas",life:"Habitants",water:"Eau",mulch:"Dépôt en surface",reserve:"Nutrition",companions:"Plantes compagnes",mix:"Mélange et entretien"}[actionPanel]}</strong>

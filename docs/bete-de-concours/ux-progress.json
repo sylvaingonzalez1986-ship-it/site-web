@@ -1,4 +1,9 @@
 {
+  "plantesCompagnes20261219": {
+    "livraison": "Mon bac, Habitants, Plantes compagnes. Portrait par stade, repère dans le bac et trois jauges. Détails et résidus dépliables. Confirmation sous la plante ciblée. Le choix tactile de l’emplacement ne ferme plus le semis.",
+    "verification": "39 tests ciblés réussis. Recette des fiches sous Chromium sur quatre formats, en français et en anglais, avec des données fictives. Placement tactile vérifié sur trois formats, sans envoi à l’annulation ni double semis, et ciblage de deux alyssons distincts. Les règles et les sauvegardes restent inchangées.",
+    "suite": "Contrôler le placement et le retour sur Safari iPhone après intégration."
+  },
   "monBac20261219": {
     "livraison": "Mon bac réunit les soins, l’arrosage et les introductions d’auxiliaires. La commande et le placement se font dans la coupe de la zone. Les joueurs utilisent les ollas et l’arrosage manuel ou planifié. Les centrales déjà installées restent accessibles jusqu’à la remise à zéro.",
     "ollas": "Le catalogue, le devis et le serveur bloquent la vente des centrales et des kits goutte-à-goutte. Le thé de compost reste indépendant. Depuis Eau, remplir les ollas et arroser le sol sont deux actions distinctes. Les engrais liquides restent facultatifs.",

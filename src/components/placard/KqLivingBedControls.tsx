@@ -304,6 +304,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
    {error&&<p role="alert">{error}</p>}
    <div className={mixStyles.bedActions}>
     <button type="button" className={board.control} data-primary data-sylvain-target={offer.command.action==="bed-mix"||offer.command.action==="bed-fill"?"prepare-bed-confirm":undefined} disabled={busy} onClick={async()=>{
+      const companions=confirmHeading.current?.closest<HTMLElement>("[data-bed-companions]");
       if(await load({cmd:offer.command})){
        setNotice(offer.result);setOffer(null);
        if(offer.command.action==="bed-mycorrhiza-inoculate")preparations?.refresh();
@@ -311,6 +312,19 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
        if(offer.reprice){await load({cmd:offer.reprice});return;}
        const filled=offer.command.action==="bed-fill"||offer.command.action==="bed-mix";
        requestAnimationFrame(()=>{
+        if(companions?.isConnected){
+         const command=offer.command;
+         const rows=Array.from(companions.querySelectorAll<HTMLElement>("[data-bed-companion]"));
+         const previous=bed?.companions??[];
+         const row=rows.find(item=>command.action==="bed-companion-plant"
+          ? !previous.some(p=>p.id===item.dataset.bedCompanion)
+          : "companionId" in command&&command.companionId===item.dataset.bedCompanion);
+         const target=row?.querySelector<HTMLElement>("button[aria-expanded]")??
+           companions.querySelector<HTMLElement>("[data-companion-sowing]>summary");
+         target?.focus({preventScroll:true});
+         (row??target)?.scrollIntoView({block:"nearest"});
+         return;
+        }
         if(offer.inCutaway&&offer.command.action==="bed-fauna-relocate-one"){
          const family=cutawayEntry.current?.querySelector<HTMLElement>(
           `[data-cutaway-panel="life"] [data-bed-vacated-family="${offer.command.kind}"]`);
@@ -332,7 +346,8 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
     <button type="button" className={board.control} disabled={busy} onClick={cancelOffer}>Annuler</button>
    </div>
   </div>;
- const confirmation=offer?.inCutaway?null:offerCard;
+ // Avoid mounting a second copy of the focused confirmation in a hidden dashboard.
+ const confirmation=offer?.inCutaway||offer?.command.action.startsWith("bed-companion-")?null:offerCard;
  const chooseInside=(tools:KqCutawayTools):typeof choose=>(cmd,label,result,reprice)=>{
   if(cmd.action==="bed-worms"||cmd.action==="bed-fauna"||cmd.action==="bed-woodlice"||cmd.action==="bed-fauna-reseed"||cmd.action==="bed-arthropod-reseed"||cmd.action==="bed-fauna-reinforce"){
    tools.locate(false,point=>choose({...cmd,placement:point},label+` Départ : ${["surface","milieu","fond"][point.layer]}, à ${Math.round(point.x/10)} % du bord gauche.`,result,reprice,true));
@@ -553,6 +568,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
   if(!living?.companionOptions||!bed||!view)return null;
   return <KqBedCompanions key={zoneId} bed={bed} zoneId={zoneId} options={living.companionOptions}
      cash={view.cashCents} disabled={disabled||busy||!!offer} choose={chooseAction} placementTools={tools}
+     pendingId={offer&&"companionId" in offer.command?offer.command.companionId:undefined}
      confirmation={offer?.command.action.startsWith("bed-companion-")?confirm:null}
      onObserve={tools?undefined:()=>cutawayEntry.current?.querySelector<HTMLButtonElement>("[data-bed-ecosystem-open]")?.click()}/>;
  }
@@ -801,7 +817,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
    </div>}
    {!careInsideCutaway&&offer?.command.action==="bed-relocate-fauna"&&confirmation}
    {!careInsideCutaway&&<>{living.companionOptions&&<div id={dashboardId+"-companions"} hidden={dashboard!=="companions"} className={mixStyles.dashboardDetail}>
-    {renderCompanions(choose,confirmation)}
+    {renderCompanions(choose,offer?.inCutaway?null:offerCard)}
    </div>}
    {onContinue&&sowingStatus==="ready"&&!zone.running&&<button type="button" className={board.control} data-primary disabled={disabled||busy||!!offer} data-sylvain-target="prepare-bed-sow" onClick={onContinue}>Préparer le semis</button>}
    <div id={dashboardId+"-life"} hidden={dashboard!=="life"} className={mixStyles.dashboardDetail} aria-label="Populations et état du sol">

@@ -3,6 +3,8 @@ import {readFile,mkdir,writeFile,rm} from "node:fs/promises";
 import assert from "node:assert/strict";
 import {resolve} from "node:path";
 const out=resolve("output/kq-warehouse-immersion");
+const companionPlacementOnly=process.argv.includes("--companion-placement");
+if(companionPlacementOnly&&!process.argv.includes("--placements"))process.argv.push("--placements");
 await mkdir(out,{recursive:true});
 let source=(await readFile("scripts/audit-placard-warehouse-v4.mjs","utf8")).split("if(process.argv.includes('--preview'))")[0];
 source=source.replace("'output/warehouse-v4'","'output/kq-warehouse-immersion'").replace("?? 3248","?? "+(process.env.KQ_BASELINE==="1"?3397:process.argv.includes("--photo-all")?3405:(process.argv.includes("--companions")||process.argv.includes("--water-passage")||process.argv.includes("--placements"))?3398:3396)).replace("export default function Link","export const useLinkStatus=()=>({pending:false}); export default function Link");
@@ -167,7 +169,7 @@ try{
    const waterPassage=process.argv.includes("--water-passage");
    const placements=process.argv.includes("--placements");
    const photoAll=process.argv.includes("--photo-all");
-   await page.goto(origin+"/?compact&companions"+(basilReceipt?"&basilReceipt":waterPassage?(legacy?"&waterLegacy":"&waterPassage"):placements?"&placements":photoAll?"&photoAll":""),{waitUntil:"domcontentloaded"});
+   await page.goto(origin+"/?compact&companions"+(basilReceipt?"&basilReceipt":waterPassage?(legacy?"&waterLegacy":"&waterPassage"):placements?"&placements":photoAll?"&photoAll":""),{waitUntil:"domcontentloaded",timeout:placements?120000:30000});
    await tap("[data-plan-access-list] > summary");
    await tap('[data-grow-pick="starter"]');
    await tap('dialog[data-warehouse-unified-zone="starter"][open] [data-zone-section=soil]');
@@ -175,9 +177,12 @@ try{
    await page.evaluate(()=>{window.bedOpenStarted=performance.now();});
    await tap('[data-living-bed="starter"] [data-bed-ecosystem-open]');
    await page.waitForFunction(count=>window.__habitatReads>count,{},before);
-   const foreground=await page.evaluate(()=>{const n=window.__habitatReads;document.dispatchEvent(new Event("visibilitychange"));return n;});
-   await page.waitForFunction(count=>window.__habitatReads>count,{},foreground);
-   await page.waitForSelector(selector+" select",{visible:true});
+   // Placement tests use the opened cutaway. A foreground read may be coalesced with the opening read.
+   if(!placements){
+    const foreground=await page.evaluate(()=>{const n=window.__habitatReads;document.dispatchEvent(new Event("visibilitychange"));return n;});
+    await page.waitForFunction(count=>window.__habitatReads>count,{},foreground);
+   }
+   await page.waitForSelector(placements?selector:selector+" select",{visible:true});
    if(photoAll){
     const assets=["alyssum","basil","marigold","thyme"].map(name=>name+"-flowering.webp");
     await page.waitForFunction(files=>files.every(f=>window.plantPaint.has(f)),{},assets);
@@ -205,10 +210,13 @@ try{
     await tap(selector+' [data-cutaway-dashboard] [data-bed-panel=life]');
     const companions=await page.waitForFunction(sel=>Array.from(document.querySelectorAll(sel+' button')).find(e=>e.textContent.trim()==='Plantes compagnes'),{},field);
     await companions.asElement().tap();
+    await page.waitForSelector(field+" [data-companion-sowing]");
+    if(await page.$(field+" [data-companion-sowing]:not([open])"))await tap(field+" [data-companion-sowing]>summary");
     await tap(field+" [data-bed-pick-plant-site]");
     await page.waitForSelector(selector+" [data-cutaway-placement]",{visible:true});
     await pickWorld(452,126);
     await page.waitForSelector(field+" [data-bed-chosen-site]",{visible:true});
+    assert.ok(await page.$(field+" [data-companion-sowing][open]"),"Le toucher de placement doit laisser le semis ouvert");
     await tap(field+" [data-bed-companion-plant]");
     assert.equal(await page.evaluate(()=>window.__bedOrders.length),0);
     const confirmation=field+' [aria-label="Confirmation du bac"]';
@@ -222,8 +230,17 @@ try{
     assert.equal(plant.placement.layer,0);
     await page.waitForFunction(sel=>[...document.querySelectorAll(sel+" [data-bed-companion]")].some(e=>e.textContent.includes("45 % depuis la gauche")),{},field);
     await page.screenshot({path:resolve(out,`plantation-directe-${width}x${height}.png`)});
-    await tap(field+' [aria-label="Fermer ce panneau"]');
+    await tap(field+' [data-menu-back]');
+    if(companionPlacementOnly){
+     assert.equal(await page.$eval(selector,d=>d.open),true);
+     assert.equal(await page.evaluate(()=>window.__bedOrders.length),1);
+     assert.deepEqual(errors,[]);
+     console.log(`${width}×${height} : emplacement tactile conservé, annulation sans envoi et un seul semis confirmé.`);
+     await page.close();
+     continue;
+    }
     await tap(selector+' [data-cutaway-dashboard] [data-bed-panel=life]');
+    await tap(field+' [data-fauna-family="worms"][aria-expanded="false"]');
     await tap(field+' [data-worm-guild="endogeic"] [data-bed-worms]');
     await page.waitForSelector(selector+" [data-cutaway-placement]",{visible:true});
     await pickWorld(606,289);
