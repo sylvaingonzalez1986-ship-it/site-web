@@ -18,7 +18,7 @@ try{
  await server.listen();
  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
  const report=[];
- for(const [width,height] of [[320,640],[390,844],[844,390]]){
+ for(const [width,height] of [[320,502],[390,664],[402,690],[844,320],[1440,900]]){
   const page=await browser.newPage(),errors=[];
   page.on("pageerror",err=>errors.push(err.message));
   await page.setViewport({width,height,hasTouch:true,isMobile:true});
@@ -29,11 +29,36 @@ try{
   const text=s=>page.$eval(s,e=>e.textContent);
   const open=async()=>{await press("[data-bed-ecosystem-open]");await press("[data-cutaway-dashboard] [data-bed-panel=reserve]");};
   await open();
+  const surface='[data-nutrition-open="surface"]';
+  const panel='[data-cutaway-panel="reserve"]';
+  await wait(surface);
+  await page.waitForFunction(()=>[...document.querySelectorAll("[data-nutrition-grid] img")].every(i=>i.complete && i.naturalWidth>0));
+  assert.doesNotMatch(await text(panel),/terralba/i);
+  assert.equal(await page.$eval("[data-cutaway-dashboard]",el=>el.getBoundingClientRect().bottom<=innerHeight+1),true,"Cadrans visibles");
+  assert.equal(await page.$(panel+' details, '+panel+' [data-warehouse-supply]'),null);
+  assert.equal(await page.$$eval(panel+' [data-nutrition-grid] button',buttons=>buttons.length),6);
+  assert.equal(await page.$eval(panel,root=>{
+   const box=root.getBoundingClientRect();
+   return root.scrollWidth<=root.clientWidth+1&&[...root.querySelectorAll("button")].every(button=>{
+    const r=button.getBoundingClientRect();
+    return r.width>=44&&r.height>=44&&r.bottom<=box.bottom+1&&r.top>=box.top-1&&
+     button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+   });
+  }),true,"Toutes les actions doivent être accessibles sans défiler");
+  await page.screenshot({path:resolve(output,`${width}-nutrition.png`)});
   await press('[data-nutrient-select="p"]');
-  await wait('[data-bed-topdress-choice="kitchen-compost"]').catch(async e=>{console.error(await page.evaluate(()=>document.querySelector("[data-cutaway-panel]")?.innerText),errors);await page.screenshot({path:resolve(output,"debug.png")});throw e;});
+  await press(surface);
+  await wait('[data-bed-topdress-choice="kitchen-compost"][aria-pressed=true]');
+  await press('[data-nutrition-back]');
   await press('[data-nutrient-select="k"]');
-  await wait('[data-bed-topdress-choice="terralba-comfrey"]');
-  assert.match(await text('[data-bed-topdress-choice]'),/Consoude.*K 8/s);
+  await press(surface);
+  await wait('[data-bed-topdress-choice="terralba-comfrey"][aria-pressed=true]');
+  assert.match(await text('[data-bed-topdress]'),/Consoude.*K 8/s);
+  await press('[data-bed-topdress-recommended]');
+  await wait('[data-bed-confirmation]');
+  assert.equal(await page.$$eval('[data-bed-confirmation]',els=>els.length),1);
+  await press('[data-bed-confirmation] button:last-child');
+  assert.equal(await page.evaluate(()=>window.kqTopdress.writes.length),0);
   await page.screenshot({path:resolve(output,`${width}-choix.png`)});
   await press('[data-bed-topdress-recommended]');
   await wait('[data-bed-confirmation]');
@@ -41,13 +66,13 @@ try{
   await press('[data-bed-confirmation] [data-primary]');
   await wait('[data-bed-topdress-progress]');
   assert.match(await text('[data-bed-topdress-progress]'),/Consoude.*0 %/s);
-  assert.match(await text('[data-bed-topdress]'),/paillage reste en place/);
+  assert.match(await text('[data-bed-topdress]'),/Paillage conservé/);
   const [command]=await page.evaluate(()=>window.kqTopdress.writes);
   assert.deepEqual({...command,requestKey:undefined},{action:"bed-topdress",zoneId:"north",expectedRevision:3,material:"terralba-comfrey",origin:"stock",expectedCents:0,expectedMinutes:30,requestKey:undefined});
   assert.equal(await page.evaluate(()=>window.kqTopdress.writes.length),1);
   assert.equal(await page.$eval('[data-bed-cover]',e=>e.getAttribute("data-bed-cover")),"straw");
   assert.equal(await page.$eval('dialog[data-bed-ecosystem] canvas',e=>e.getAttribute("data-bed-extra-deposit")),"terralba-comfrey");
-  await page.reload();await open();await wait('[data-bed-topdress-progress]');
+  await page.reload();await open();await press(surface);await wait('[data-bed-topdress-progress]');
   assert.equal(await page.$('[data-bed-topdress-action]'),null);
   assert.equal(await page.evaluate(()=>window.kqTopdress.writes.length),0);
   await page.screenshot({path:resolve(output,`${width}-apport-et-paillage.png`)});

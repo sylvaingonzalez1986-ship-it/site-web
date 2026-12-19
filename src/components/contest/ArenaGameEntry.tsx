@@ -28,7 +28,7 @@ function ReadyEntry({ userId, connectionKey, betaConnectionKey, resetVersion, ro
   if (showBanner) return <IntroductionLoading />;
   const game = <QuarterCharacterGate key={userId} ownerId={userId} gameGeneration={resetVersion} trackBetaGeneration={!roomEquipmentAdmin}>
     {!resetVersion && betaConnectionKey && <KqBetaWelcome ownerId={userId} connectionKey={betaConnectionKey} />}
-    <Game draftOwnerId={userId} connectionKey={connectionKey} roomEquipmentAdmin={roomEquipmentAdmin} />
+    <Game draftOwnerId={userId} connectionKey={connectionKey} />
   </QuarterCharacterGate>;
   return resetVersion ? <KqBetaWelcome ownerId={userId} connectionKey={resetVersion} notice="reset">{game}</KqBetaWelcome> : game;
 }

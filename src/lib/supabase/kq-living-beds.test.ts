@@ -4641,3 +4641,69 @@ it("ajuste une seule fois les quatre prélèvements au couvert au prochain bilan
  const {exercisePlantRootDemand}=await import("./kq-plant-root-demand-fixture");
  await exercisePlantRootDemand(db,layout);
 },60000);
+
+it("ollas par zone · surface, devis, pose, débit fini et complément sans double débit",async()=>{
+ await db.exec(read("20261219140000_kq_zone_ollas").replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+ const card=randomUUID(),code="zone-olla-6";
+ await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+ const owner=randomUUID(),key=randomUUID(),at=new Date().toISOString();
+ await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+ await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+ await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,{...layout,zones:[{...zones[0],buddieCode:code},{...zones[1],optionCodes:zones[0].optionCodes}]}]);
+ await call(fill,undefined,owner);
+ const initial=await call({...fill,zoneId:"table"},undefined,owner);
+ for(const [area,expected] of [[1,[2,1,1,1]],[5,[10,5,3,2]],[10,[20,10,5,4]]] as const){
+  const offers=(await db.query<{v:{units:number}[]}>("select kq_zone_olla_offers($1) v",[area])).rows[0].v;
+  expect(offers.map(a=>a.units)).toEqual(expected);
+ }
+ const cmd={action:"bed-olla-install",litres:6,x:450,zoneId:"bac",expectedCents:2600,expectedRevision:initial.livingSoil!.beds.bac.revision};
+ expect(parseKqMediumRequest({...cmd,requestKey:key})?.command).toEqual(cmd);
+ await expect(call({...cmd,expectedCents:1},undefined,owner)).rejects.toThrow("kq_medium_price");
+ await call(cmd,key,owner);
+ const installed=await call(cmd,key,owner);
+ expect(installed.cashCents).toBe(initial.cashCents-2600);
+ expect(installed.zoneOllas!.table.installed).toBeNull();
+ expect(installed.zoneOllas!.bac.installed).toMatchObject({units:1,remainingMl:0});
+ const run=randomUUID();
+ await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,$5,75,$5)`,[run,owner,card,{warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+     warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code},at]);
+ const readZone=()=>call(undefined,null,owner);
+ const refill=async()=>call({action:"bed-olla-refill",zoneId:"bac",expectedRevision:(await readZone()).livingSoil!.beds.bac.revision},undefined,owner);
+ await db.query("UPDATE fixture_storage_clock SET at_time=now()+interval '1 minute'");
+ const water=async()=>Number((await db.query<{w:number}>("select kq_bed_habitat_water(r,fixture_storage_now()) w from kq_runs r where id=$1",[run])).rows[0].w);
+ const before=await water();
+ expect((await refill()).zoneOllas!.bac.installed!.remainingMl).toBe(6000);
+ expect(await water()).toBeCloseTo(before,2);
+ await db.exec("UPDATE fixture_storage_clock SET at_time=at_time+interval '2 hours'");
+ const partial=(await readZone()).zoneOllas!.bac.installed!.remainingMl;
+ expect(partial).toBeLessThan(6000);expect(partial).toBeGreaterThan(0);
+ expect((await readZone()).zoneOllas!.bac.installed!.remainingMl).toBe(partial);
+ const midway=await water();
+ expect(midway).toBeGreaterThan(62);
+ await refill();
+ expect(await water()).toBeCloseTo(midway,2);
+ expect(Number((await db.query<{s:number}>("select ceil(supplied) s from kq_zone_ollas where user_id=$1",[owner])).rows[0].s)).toBe(12000-partial);
+ // Compare the same 24 hours in 15-minute steps. Count the initial refill too.
+ const gestures=async(equipped:boolean)=>{
+  await db.exec("BEGIN");
+  try{
+   if(!equipped)await db.query("delete from kq_zone_ollas where user_id=$1",[owner]);
+   await db.query("update kq_runs set warehouse_water_percent=75,warehouse_water_at=fixture_storage_now() where id=$1",[run]);
+   let taps=equipped?1:0;
+   for(let i=0;i<96;i++){
+    await db.exec("update fixture_storage_clock set at_time=at_time+interval '15 minutes'");
+    if(await water()<=60){
+     taps++;
+     await db.query("update kq_runs set warehouse_water_percent=75,warehouse_water_at=fixture_storage_now() where id=$1",[run]);
+    }
+   }
+   return taps;
+  }finally{await db.exec("ROLLBACK");}
+ };
+ const manual=await gestures(false),assisted=await gestures(true);
+ console.log("24 h, gestes sans / avec ollas",manual,assisted);
+ expect(assisted).toBeLessThan(manual);
+ await db.exec("UPDATE fixture_storage_clock SET at_time=at_time+interval '100 hours'");
+ expect((await readZone()).zoneOllas!.bac.installed!.remainingMl).toBe(0);
+},60000);

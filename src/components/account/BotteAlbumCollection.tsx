@@ -273,7 +273,7 @@ export function BotteAlbumCollection({ isAuthenticated, gameOpen }: { isAuthenti
         <div className="mb-4">
           <p className="text-xs font-black uppercase tracking-[0.14em] text-green">{KQ_CARDS.length} cartes à collectionner</p>
           <h2 className="font-display text-2xl uppercase text-ink">Cartes Botte du Chanvrier</h2>
-          <p className="text-sm text-charcoal">Gestes, équipements ponctuels et coups de chance pour répondre aux incidents. Les intrants et PBI sont dans leur rayon de la boutique.</p>
+          <p className="text-sm text-charcoal">Gestes, équipements ponctuels et coups de chance pour répondre aux incidents. Retrouve les intrants et les auxiliaires dans la réserve de l’entrepôt.</p>
           <p className="mt-1 text-xs text-charcoal">Clique sur une carte pour l’agrandir et lire ses détails.</p>
           <label className="mt-3 flex items-center gap-3 text-sm font-bold text-ink">Rareté<select aria-label="Filtrer les cartes Botte par rareté" value={rarity} onChange={event => setRarity(event.target.value)} className="min-h-11 border-2 border-ink bg-white p-2"><option value="all">Toutes les raretés</option>{Object.entries(KQ_CARD_RARITY_LABELS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
         </div>

@@ -10,11 +10,11 @@ export const KQ_WAREHOUSE_PREPARATION_CATALOG = {
   "WAREHOUSE-MAINTENANCE": { name: "Fournitures d’entretien", kind: "consumable", priceCents: retailSupplies["WAREHOUSE-MAINTENANCE"].unitPriceCents, unit: "dose" },
   "CARE-COMPOST-TEA": { name: "Thé de compost", kind: "consumable", priceCents: retailSupplies["CARE-COMPOST-TEA"].unitPriceCents, unit: "dose" },
   "CARE-TERRALBA-FRASS-N": { name: "Déjections de vers de farine · 100 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-FRASS-N"].unitPriceCents, unit: "dose" },
-  "CARE-TERRALBA-EPSOM": { name: "Sel d’Epsom Terralba · 100 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-EPSOM"].unitPriceCents, unit: "dose" },
+  "CARE-TERRALBA-EPSOM": { name: "Sel d’Epsom · 100 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-EPSOM"].unitPriceCents, unit: "dose" },
   "CARE-TERRALBA-K51": { name: "Sulfate de potassium K51 · 100 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-K51"].unitPriceCents, unit: "dose" },
-  "CARE-TERRALBA-GUANO-P": { name: "Guano phosphoré Terralba · 2 kg", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-GUANO-P"].unitPriceCents, unit: "dose" },
-  "CARE-TERRALBA-RI1": { name: "Endomycorhize Terralba · 1 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-RI1"].unitPriceCents, unit: "dose" },
-  "CARE-TERRALBA-LC1": { name: "Lombricompost Terralba · 1 kg", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-LC1"].unitPriceCents, unit: "dose" },
+  "CARE-TERRALBA-GUANO-P": { name: "Guano phosphoré · 2 kg", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-GUANO-P"].unitPriceCents, unit: "dose" },
+  "CARE-TERRALBA-RI1": { name: "Endomycorhize · 1 g", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-RI1"].unitPriceCents, unit: "dose" },
+  "CARE-TERRALBA-LC1": { name: "Lombricompost · 1 kg", kind: "consumable", priceCents: retailSupplies["CARE-TERRALBA-LC1"].unitPriceCents, unit: "dose" },
   "CARE-VERMICOMPOST": { name: "Lombricompost", kind: "consumable", priceCents: retailSupplies["CARE-VERMICOMPOST"].unitPriceCents, unit: "dose" },
   "CARE-ORGANIC-FEED": { name: "Engrais organique", kind: "consumable", priceCents: retailSupplies["CARE-ORGANIC-FEED"].unitPriceCents, unit: "dose" },
   "CARE-SEAWEED": { name: "Extrait d’algues", kind: "consumable", priceCents: retailSupplies["CARE-SEAWEED"].unitPriceCents, unit: "dose" },
@@ -43,8 +43,8 @@ export type KqWarehouseInputPack = {
   chargesPerPack: number;
   packPriceCents: number;
   priceNote?: string;
-  seller: string;
-  url: string;
+  seller?: string;
+  url?: string;
 };
 
 /** Retail pack and game stock are different units. Server quotes govern the transaction. */

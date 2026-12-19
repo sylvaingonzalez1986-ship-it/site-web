@@ -24,7 +24,6 @@ export type KqTerralbaEntry = {
   model?: string;
   use?: string;
   specifications?: readonly string[];
-  sourceUrl?: string;
   sourceDate?: string;
   checkedArtwork?: { src: string; alt: string };
   variants: readonly KqTerralbaVariant[];
@@ -44,31 +43,19 @@ const cents = (value: number | null | undefined): value is number =>
 const formatPrice = (value: number) => euros.format(value / 100);
 const dateLabel = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join("/") : iso;
 
-function officialSource(value: string | undefined) {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && ["terralba.eu", "www.terralba.eu"].includes(url.hostname)
-      && !url.username && !url.password ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
 function Product({ entry, onPurchase, purchasePending }: { entry: KqTerralbaEntry } & Omit<Props, "entries">) {
   const titleId = useId();
   const [picked, setPicked] = useState(entry.variants[0]?.id ?? "");
   const variant = entry.variants.find(item => item.id === picked) ?? entry.variants[0];
   const integration = variant?.integration;
   const sourceDate = variant?.sourceDate ?? entry.sourceDate;
-  const sourceLink = officialSource(entry.sourceUrl);
   const fiscal = variant?.tax ? " " + variant.tax.toUpperCase() : "";
   const normal = variant?.regularPriceCents;
   const promo = variant?.promoPriceCents;
   const gamePrice = variant?.gamePriceCents;
   const isQuotable = integration === "available" && onPurchase !== undefined && cents(gamePrice);
 
-  return <article className={styles.card} aria-labelledby={titleId} data-kq-terralba-product={entry.id}>
+  return <article className={styles.card} aria-labelledby={titleId} data-kq-input-product={entry.id}>
     {entry.checkedArtwork && <div className={styles.image}>
       <Image src={entry.checkedArtwork.src} width={176} height={118} sizes="176px" alt={entry.checkedArtwork.alt} />
     </div>}
@@ -91,16 +78,15 @@ function Product({ entry, onPurchase, purchasePending }: { entry: KqTerralbaEntr
         ? <button type="button" disabled={purchasePending} onClick={() => onPurchase(entry.id, variant.id)}>Voir le devis · {formatPrice(gamePrice)}</button>
         : <strong>{integration === "out-of-scope" ? "Hors boutique du jeu" : "Offre indisponible"}</strong>}
     </div>
-    {entry.specifications?.length || sourceDate || sourceLink || variant?.integrationNote || cents(normal) || cents(promo) ? <details>
-      <summary>Usage détaillé et source</summary>
+    {entry.specifications?.length || sourceDate || variant?.integrationNote || cents(normal) || cents(promo) ? <details>
+      <summary>Usage détaillé et prix</summary>
       {variant?.integrationNote && <p>{variant.integrationNote}</p>}
       {!!entry.specifications?.length && <ul>{entry.specifications.map((spec, index) => <li key={index}>{spec}</li>)}</ul>}
       <dl className={styles.amounts}>
-        <div><dt>{variant?.priceBasis === "listing" ? "Prix Terralba à partir de" : "Prix normal Terralba"}</dt><dd>{cents(normal) ? formatPrice(normal) + fiscal : "Non vérifié"}</dd></div>
+        <div><dt>{variant?.priceBasis === "listing" ? "Prix à partir de" : "Prix normal"}</dt><dd>{cents(normal) ? formatPrice(normal) + fiscal : "Non vérifié"}</dd></div>
         {cents(promo) && <div><dt>Promo relevée</dt><dd>{formatPrice(promo) + fiscal}</dd></div>}
       </dl>
       {sourceDate && <p className={styles.small}>Relevé le {dateLabel(sourceDate)}.{!variant?.tax && " HT/TTC non confirmé."}</p>}
-      {sourceLink && <a href={sourceLink} target="_blank" rel="noopener noreferrer">Fiche officielle Terralba (nouvel onglet)</a>}
     </details> : null}
   </article>;
 }
@@ -129,7 +115,7 @@ export function KqTerralbaCatalog({ entries, onPurchase, purchasePending }: Prop
 
   return <section className={styles.catalog} aria-labelledby={titleId}>
     <header>
-      <h2 id={titleId}>Intrants Terralba</h2>
+      <h2 id={titleId}>Intrants</h2>
       <p>Choisis selon le besoin de ta culture. Prix en argent du jeu.</p>
     </header>
     <div className={styles.filters}>

@@ -1,0 +1,15 @@
+.shop {color:#fff3d4;font-size:.86rem}
+.line {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-bottom:.35rem}
+.line span {margin-left:auto;color:#ffdc91}
+.grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+.shop .grid:has(>button:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.shop.shop button {display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:44px;min-width:0;padding:.24rem;border:1px solid #e4d59a45;border-image:none;border-radius:.65rem;background:#31584466;color:inherit;box-shadow:none;font-size:clamp(.75rem,3.3vw,.94rem);line-height:1.2;overflow-wrap:anywhere}
+.shop.shop button:is(:hover,:focus-visible):enabled {border-color:#f8cf78;background:#396548}
+.shop.shop button:disabled{opacity:.6}
+.grid img{width:100%;height:clamp(36px,7dvh,68px);object-fit:contain;filter:drop-shadow(0 3px 3px #0005)}
+.grid span{color:#ffdc91}
+.grid small{font-weight:400;font-size:.78rem}
+.gauge {display:grid;gap:.5rem;padding-block:.5rem}
+.gauge meter{width:100%;height:1.2rem}
+.gauge button{color:#ffdc91}
+@media(max-height:500px){.grid img{height:30px}.grid{gap:.15rem}}

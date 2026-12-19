@@ -1,0 +1,164 @@
+"use client";
+
+import {useLayoutEffect,useRef,useState,type ReactNode} from "react";
+import {ArrowLeft} from "lucide-react";
+import Image from "next/image";
+import type {KqMediumCommand,KqLivingBed,KqMediumSnapshot} from "@/lib/kq-medium-recipes";
+import type {KqWarehouseNutritionCode} from "@/lib/kanab-quest-warehouse-care";
+import type {KqRootDiagnosis} from "@/lib/kq-bed-root-diagnosis";
+import type {KqDialReadings} from "@/lib/kq-bed-nutrient-dial";
+import {KQ_MULCH_LABELS} from "@/lib/kq-bed-mulch";
+import {KqBedNutritionLedger,mycorrhizaLabels} from "./KqBedNutritionLedger";
+import {KqBedTopdressPanel} from "./KqBedTopdressPanel";
+import {KqWarehouseInputPurchase} from "./KqWarehouseInputCatalog";
+import {KqBedResourceReading} from "./KqBedResourceReading";
+import {KqBedRootDiagnosis} from "./KqBedRootDiagnosis";
+import type {useWarehousePreparations} from "./useWarehousePreparations";
+import mulchStyles from "./KqBedMulchPanel.module.css";
+import css from "./KqBedNutritionPanel.module.css";
+
+export type KqNutritionLinks={
+ air:()=>void; route?:()=>void; examine?:()=>void; liquid?:(code?:KqWarehouseNutritionCode)=>void;
+};
+type Register=ReturnType<typeof useWarehousePreparations>;
+type Props={
+ bed:KqLivingBed; living:NonNullable<KqMediumSnapshot["livingSoil"]>; zoneId:string; cash:number;
+ running:boolean; stage?:string; readings:KqDialReadings; rootDiagnosis?:KqRootDiagnosis|null;
+ links:KqNutritionLinks; openMulch:()=>void; preparations?:Register; blocked:boolean;
+ choose:(command:KqMediumCommand,label:string,result:string)=>void;
+ confirmation:ReactNode; reserveActions:ReactNode; savedReserve:boolean;
+};
+const titles={surface:"Apport en surface",compost:"Lombricompost",myco:"Endomycorhize",report:"Relevé",roots:"Racines",stocks:"Sol"};
+type Page="menu"|keyof typeof titles;
+const compost="CARE-TERRALBA-LC1", inoculant="CARE-TERRALBA-RI1";
+
+
+function stock(register:Register|undefined,code:string){
+ if(register?.error)return "Stock à vérifier";
+ const item=register?.state?.items.find(i=>i.code===code);
+ if(item?.kind!=="consumable")return register?.state?"Indisponible":"Stock à vérifier";
+ if(!item.availableQuantity&&item.deliveryAt)return "En livraison";
+ if(!item.availableQuantity)return "Stock vide";
+ return item.availableQuantity+" dose"+(item.availableQuantity>1?"s":"")+(item.deliveryAt?" · en route":"");
+}
+
+const artwork={
+ surface:"apport-surface", mulch:"feuilles", liquid:"liquide",
+ examine:"examen", compost:"lombricompost", myco:"mycorhizes",
+} as const;
+
+// These locally hosted, transparent WebPs are also used in the close-up.
+function Sample({item}:{item:keyof typeof artwork}){
+ return <Image className={css.sample} src={`/placard/inputs-v1/${artwork[item]}-v1.webp`}
+  width={112} height={112} sizes="112px" alt="" draggable={false}/>;
+}
+
+export function KqBedNutritionPanel({bed,living,zoneId,cash,running,stage,readings,rootDiagnosis,links,
+ openMulch,preparations,blocked,choose,confirmation,reserveActions,savedReserve}:Props){
+ const [page,setPage]=useState<Page>("menu");
+ const panel=useRef<HTMLDivElement>(null);
+ const previous=useRef<Page>("menu");
+ const report=page==="report"||page==="stocks"||page==="roots";
+ const fungi=bed.mycorrhiza, litter=bed.companionLitter;
+ const progress=bed.topdress?.layer.decomposedPercent;
+ const waiting=progress!==undefined&&progress<100;
+ const stockRI=preparations?.state?.items.find(i=>i.code===inoculant)?.availableQuantity;
+ const cover=bed.mulch?KQ_MULCH_LABELS[bed.mulch.code]:bed.covered?"En place":"Sol nu";
+ const showMyco=!!(living.mycorrhizaAvailable&&preparations);
+ const mycoProgress=fungi&&fungi.state!=="ended"?<div data-bed-mycorrhiza-status={fungi.state}>
+  <b>{mycorrhizaLabels[fungi.state]} · {fungi.progress}/8</b>
+  <meter aria-label="Installation des mycorhizes" min={0} max={8} value={fungi.progress}/>
+ </div>:null;
+ const canUseStock=!blocked&&!preparations?.busy&&!preparations?.uncertain&&!preparations?.error;
+ useLayoutEffect(()=>{
+  const before=previous.current;
+  previous.current=page;
+  const root=panel.current;
+  if(!root||page===before)return;
+  const scroll=root.closest<HTMLElement>("[data-cutaway-action-panel]");
+  if(scroll)scroll.scrollTop=0;
+  // Switching between the three readings keeps focus on the active button.
+  if(page!=="menu"&&before!=="menu")return;
+  const origin=before==="roots"||before==="stocks"?"report":before;
+  root.querySelector<HTMLButtonElement>(page==="menu"?'[data-nutrition-open="'+origin+'"]':"[data-nutrition-back]")?.focus({preventScroll:true});
+ },[page]);
+
+ return <div ref={panel} className={css.panel} data-nutrition-page={page} onKeyDown={event=>{
+  if(event.key==="Escape"&&page!=="menu"&&!confirmation){event.preventDefault();event.stopPropagation();setPage("menu");}
+ }}>
+  {page!=="menu"&&<div className={css.nav}>
+    <button type="button" disabled={!!confirmation} data-nutrition-back onClick={()=>setPage("menu")} aria-label="Retour à Nutrition">
+     <ArrowLeft size={17} aria-hidden="true"/>Retour
+    </button>
+    {report?(["report","roots","stocks"] as const).map(key=>
+      <button key={key} type="button" data-nutrition-tab={key} aria-pressed={page===key} onClick={()=>setPage(key)}>{titles[key]}</button>
+    ):<strong>{page==="compost"&&!preparations?"Réserve du bac":titles[page]}</strong>}
+  </div>}
+  <KqBedNutritionLedger bed={bed} stage={stage} readings={readings}
+   mode={page==="menu"?"menu":page==="report"?"report":"action"} onReport={()=>setPage("report")} onHabitat={links.air}
+   renderActions={(next,focus)=>{
+    if(page==="surface")return <KqBedTopdressPanel bed={bed} living={living} zoneId={zoneId}
+     cash={cash} blocked={blocked} choose={choose} next={next} focus={focus}/>;
+    if(page!=="menu")return null;
+    return <div className={css.grid} data-nutrition-grid>
+     {(living.topdressAvailable||bed.topdress)&&<button type="button" data-nutrition-open="surface"
+       aria-label={waiting?`Apport en cours · ${progress} % décomposé`:living.topdressAvailable&&!bed.careDue?bed.covered||bed.mulch?"Apport solide · ajouter sans retirer le paillage":"Apport solide · ajouter en surface":undefined}
+       data-nutrition-next={next==="surface"&&!waiting&&!bed.careDue&&living.topdressAvailable||undefined} onClick={()=>setPage("surface")}>
+       <Sample item="surface"/><span>{waiting?"En cours":living.topdressAvailable?"Apport solide":"Dernier apport"}
+        <small>{waiting?progress+" % décomposé":bed.careDue?"Entretien requis":bed.covered||bed.mulch?"Paillage intact":"En surface"}</small></span>
+     </button>}
+     {living.mulchOptions&&<button type="button" data-bed-organic-mulch aria-label={`Gérer le paillage · ${cover}`} disabled={blocked} onClick={openMulch}>
+      {bed.mulch&&bed.mulch.code!=="leaves"?
+       <span aria-hidden="true" className={`${css.sample} ${mulchStyles.swatch}`} data-swatch={bed.mulch.code}/>:
+       <Sample item="mulch"/>}
+      <span>Paillage<small>{cover}</small></span>
+     </button>}
+     {links.liquid&&<button type="button" data-nutrition-next={next==="liquid"||undefined} disabled={blocked}
+       onClick={()=>links.liquid?.(focus.mineral==="mg"?"WAREHOUSE-NUTRITION-SUPPLEMENT":focus.mineral==="n"?"WAREHOUSE-NUTRITION-BASE":undefined)}>
+      <Sample item="liquid"/><span>Apport liquide</span>
+     </button>}
+     {links.examine&&<button type="button" data-cutaway-examine aria-label="Examiner la plante" data-sylvain-target="cutaway-examine" disabled={blocked}
+       data-nutrition-next={next==="examine"||undefined} onClick={links.examine}>
+       <Sample item="examine"/><span>Examiner</span>
+     </button>}
+     <button type="button" data-nutrition-open="compost" data-product="compost" onClick={()=>setPage("compost")}>
+      <Sample item="compost"/>
+      <span>{preparations?"Lombricompost":"Réserve du bac"}
+       <small>{bed.feedReadyAt?"Recharge en cours":bed.careDue?"Entretien requis":preparations?stock(preparations,compost):bed.reserve+"/4"}</small>
+      </span>
+     </button>
+     {showMyco&&<button type="button" data-nutrition-open="myco" data-product="myco" onClick={()=>setPage("myco")}>
+      <Sample item="myco"/><span>Mycorhizes<small>{fungi&&fungi.state!=="ended"?mycorrhizaLabels[fungi.state]:stock(preparations,inoculant)}</small></span>
+     </button>}
+    </div>;
+   }}/>
+  {page==="roots"&&<div className={css.reading}>
+   {rootDiagnosis?<KqBedRootDiagnosis reading={rootDiagnosis} compact/>:<p>Pas encore de relevé des racines.</p>}
+   {!showMyco&&mycoProgress}
+   {links.route&&<button type="button" onClick={links.route}>Voir le trajet des nutriments</button>}
+  </div>}
+  {page==="stocks"&&<div className={css.reading}>
+   {bed.resources?<KqBedResourceReading bed={bed} panel="reserve"/>:<p>Pas encore de bilan des stocks minéraux.</p>}
+   {litter&&<p data-bed-litter-ledger>Litière · indices de jeu<br/>Fraîche {litter.fresh} · fragmentée {litter.fragments??"—"} · transformée {litter.processed}</p>}
+   {savedReserve&&<p data-bed-reserve-saved>Le paillage a préservé 1 point de réserve à la dernière récolte.</p>}
+  </div>}
+  {page==="compost"&&<div className={css.product} data-bed-buy-compost>
+   <div className={css.summary}><Sample item="compost"/><p>{bed.feedReadyAt?(bed.feedSource==="residues"?"Résidus":"Lombricompost")+" · +"+(bed.feedCredit??2)+" le "+
+     new Date(bed.feedReadyAt).toLocaleString("fr-FR",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"})+" (Paris)"
+     :running?"À appliquer entre deux cultures."
+     :bed.careDue?"Remets le bac en état avant l’apport.":bed.reserve>2?"Réserve suffisante. Apport possible à 2/4 ou moins."
+     :bed.area+" dose"+(bed.area>1?"s":"")+" pour ce bac · effet après décomposition."}</p></div>
+   {reserveActions}
+   {preparations&&<KqWarehouseInputPurchase register={preparations} code={compost} disabled={blocked} compact bedSheet/>}
+  </div>}
+  {page==="myco"&&preparations&&<div className={css.product} data-bed-inoculant>
+   <div className={css.summary}><Sample item="myco"/>{mycoProgress??<p>{bed.mycorrhizaCanInoculate?"Aide à capter le phosphore déjà présent.":"Apport en début de culture, sur racines vivantes."}</p>}</div>
+   {bed.mycorrhizaCanInoculate&&!mycoProgress&&<button type="button" data-bed-inoculate disabled={!canUseStock||!stockRI}
+    onClick={()=>choose({action:"bed-mycorrhiza-inoculate",zoneId,expectedRevision:bed.revision},
+     "Appliquer 1 dose du stock aux racines de cette culture ? Aucun achat supplémentaire.",
+     "Dose déposée. Installation à suivre dans le bac.")}>Appliquer 1 dose aux racines</button>}
+   <KqWarehouseInputPurchase register={preparations} code={inoculant} disabled={blocked} compact bedSheet/>
+  </div>}
+  {confirmation}
+ </div>;
+}

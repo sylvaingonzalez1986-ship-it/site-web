@@ -1,4 +1,6 @@
 "use client";
+import {drawZoneOlla} from "./drawZoneOlla";
+import type {KqZoneOlla} from "@/lib/kq-medium-recipes";
 import {getKqBedLitterActivity} from "@/lib/kq-bed-litter-activity";
 import {getKqBedNutrientRoute,kqBedFlowPhases,KQ_BED_FLOW_PHASE_MS,type KqBedNutrientPhase,type KqBedNutrientReading,type KqBedNutrientRoute} from "@/lib/kq-bed-nutrient-route";
 import {kqBedFaunaSize,kqBedReleaseOrigin,kqBedReleasePoint} from "@/lib/kq-bed-fauna-visual";
@@ -26,7 +28,7 @@ import {KQ_PBI_STAGES} from "@/lib/kq-pbi-cohort";
 import {describeKqBedPbiEnd,KQ_BED_PBI_SPECIES,KQ_BED_PBI_STATUS} from "@/lib/kq-bed-pbi-reading";
 import {KqBedResourceReading,kqBedRootTransfer} from "./KqBedResourceReading";
 import {KqBedDashboard} from "./KqBedInstruments";
-import type {KqNutritionFocus,KqNutritionNext} from "./KqBedNutritionLedger";
+import type {KqNutritionLinks} from "./KqBedNutritionPanel";
 import {getKqDialReadings} from "@/lib/kq-bed-nutrient-dial";
 import {getKqBedJournalCounts} from "@/lib/kq-bed-observed-population";
 import {watchKqBedPassiveRefresh} from "@/lib/kq-bed-passive-refresh";
@@ -49,10 +51,10 @@ type Point={x:number;y:number};
 const maxZoom=18;
 type Camera=KqCutawayCamera;
 export type KqBedActionPanel="life"|"mulch"|"reserve"|"companions"|"mix";
-type InternalBedPanel=KqBedActionPanel|"water"|"air";
+type InternalBedPanel="shop"|"olla"|KqBedActionPanel|"water"|"air";
 import type {KqWarehouseNutritionCode} from "@/lib/kanab-quest-warehouse-care";
-export type KqCutawayTools={locate:(surface:boolean,apply:(point:KqBedPlacement)=>void)=>void;openMulch:()=>void;lifeShortcuts?:ReactNode;nutritionActions?:(next:KqNutritionNext,focus:KqNutritionFocus)=>ReactNode};
-type BedProps={plantRunId?:string;visualFreeCutTrial?:boolean;visualLightTrial?:boolean;visualTrainingTrial?:boolean;onVisualTrainingObservation?:()=>void;onWithdrawPbi?:(releaseKey:string,label:string,day:number)=>void; onRelocateIndividual?:(kind:KqBedPopulationGroup,id:number,last:boolean)=>void; canVacateFauna?:boolean; relocationWorkAvailable?:boolean; pbiPrevention?:ReactNode;nutritionAttention?:string;lowWater?:boolean;requestedPanel?:KqBedActionPanel|"actions"|null;onPanelOpened?:()=>void;surfaceActions?:boolean;topdressActions?:boolean;onNutrition?:(code?:KqWarehouseNutritionCode)=>void;pbiRunId?:string;renderActions?:(panel:InternalBedPanel,tools:KqCutawayTools)=>ReactNode; actionLocked?:boolean; onCancelAction?:()=>void; actionNotice?:string; onCutawayExit?:()=>void;previewMulch?:KqMulchCode|null;animatePreview?:boolean;bed:KqLivingBed;zoneId:string;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number;observedAt?:number;onRefresh?:()=>Promise<boolean>;observationOwner?:string;companionActions?:boolean;onPanel?:(name:"life"|"mulch"|"reserve"|"mix"|"companions")=>void;onWater?:()=>void;onResume?:()=>void;onHealth?:()=>void;disabled?:boolean};
+export type KqCutawayTools={open:(panel:InternalBedPanel)=>void;locate:(surface:boolean,apply:(point:KqBedPlacement)=>void)=>void;openMulch:()=>void;lifeShortcuts?:ReactNode;nutrition?:KqNutritionLinks};
+type BedProps={olla?:KqZoneOlla|null;plantRunId?:string;visualFreeCutTrial?:boolean;visualLightTrial?:boolean;visualTrainingTrial?:boolean;onVisualTrainingObservation?:()=>void;onWithdrawPbi?:(releaseKey:string,label:string,day:number)=>void; onRelocateIndividual?:(kind:KqBedPopulationGroup,id:number,last:boolean)=>void; canVacateFauna?:boolean; relocationWorkAvailable?:boolean; pbiPrevention?:ReactNode;nutritionAttention?:string;lowWater?:boolean;requestedPanel?:"shop"|KqBedActionPanel|"actions"|null;onPanelOpened?:()=>void;onNutrition?:(code?:KqWarehouseNutritionCode)=>void;pbiRunId?:string;renderActions?:(panel:InternalBedPanel,tools:KqCutawayTools)=>ReactNode; actionLocked?:boolean; onCancelAction?:()=>void; actionNotice?:string; onCutawayExit?:()=>void;previewMulch?:KqMulchCode|null;animatePreview?:boolean;bed:KqLivingBed;zoneId:string;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number;observedAt?:number;onRefresh?:()=>Promise<boolean>;observationOwner?:string;companionActions?:boolean;onPanel?:(name:"life"|"mulch"|"reserve"|"mix"|"companions")=>void;onWater?:()=>void;onResume?:()=>void;onHealth?:()=>void;disabled?:boolean};
 type Actor=KqBedWorm&{key:string;kind:Family;group:KqBedPopulationGroup;label:string;role:string;activity?:string;refuge?:boolean};
 type Reading={key:string;nutrients?:KqBedNutrientReading;foliageLabel:string|null;rootDiagnosis?:KqRootDiagnosis|null;actors:Actor[];populations?:Partial<Record<Family,KqBedColony>>;pressure?:string|null;scene:KqEcosystemScene;spatial:ReturnType<typeof kqBedSpatial>;cycleCount:number;reserve:number;pending:KqLivingBed["feedSource"];phase:string|null;observedAt:number;recentWater?:string;wetBands?:readonly number[];rootFlow?:{run:string;points:number}};
 function reading(props:BedProps):Reading{
@@ -233,7 +235,7 @@ export function KqBedEcosystem(props:BedProps){
  const playedWater=useRef<string|undefined>(undefined);
  const hits=useRef<KqEcosystemHit[]>([]), moving=useRef<Map<number,Point>>(new Map()), transform=useRef({scale:1,x:0,y:0}), lastCam=useRef(initial);
  const gesture=useRef<{start:Point;cam:Camera;span:number;changed:boolean}|null>(null);
- const focused=useRef({view,tracked,overlay,cell,picked,paused,clean,pin}), current=useRef(latest), requestDraw=useRef<()=>void>(()=>{});
+ const focused=useRef({olla:props.olla,view,tracked,overlay,cell,picked,paused,clean,pin}), current=useRef(latest), requestDraw=useRef<()=>void>(()=>{});
  const chosen=replay===null?latest:history[replay]??latest;
  const [reduced,setReduced]=useState(false),[allowMotion,setAllowMotion]=useState(false);
  const still=reduced&&!allowMotion;
@@ -360,7 +362,7 @@ export function KqBedEcosystem(props:BedProps){
   const frame=requestAnimationFrame(()=>{setPicked(null);setTracked(null);});
   return ()=>cancelAnimationFrame(frame);
  },[latest,picked,replay]);
- useEffect(()=>{focused.current={view,tracked,overlay,cell,picked,paused,clean,pin:interventions&&(actionLocked||pbiOpen)?pin:null};current.current={...chosen,scene:shownScene,wetBands,rootFlow:replay===null?chosen.rootFlow:undefined,recentWater:replay===null&&kqBedRecentWater(bed.timeline,Date.now())===chosen.recentWater?chosen.recentWater:undefined};requestDraw.current();},[view,tracked,overlay,cell,picked,paused,chosen,shownScene,clean,replay,bed.timeline,wetBands,interventions,actionLocked,pbiOpen,pin]);
+ useEffect(()=>{focused.current={olla:replay===null?props.olla:null,view,tracked,overlay,cell,picked,paused,clean,pin:interventions&&(actionLocked||pbiOpen)?pin:null};current.current={...chosen,scene:shownScene,wetBands,rootFlow:replay===null?chosen.rootFlow:undefined,recentWater:replay===null&&kqBedRecentWater(bed.timeline,Date.now())===chosen.recentWater?chosen.recentWater:undefined};requestDraw.current();},[props.olla,view,tracked,overlay,cell,picked,paused,chosen,shownScene,clean,replay,bed.timeline,wetBands,interventions,actionLocked,pbiOpen,pin]);
  useEffect(()=>{
   if(!active||!playingHistory||replay===null)return;
   if(replay>=history.length-1)return;
@@ -434,6 +436,7 @@ export function KqBedEcosystem(props:BedProps){
    hits.current=renderer.draw(ctx,visual,seconds,camera.zoom,f.picked?.id,path?{
     route:path.route,phase:path.phase,progress:still||f.paused?1:clamp((t-path.start)/KQ_BED_FLOW_PHASE_MS,0,1)
    }:undefined);
+   if(f.olla)drawZoneOlla(ctx,f.olla);
    const departure=departingCut.current;
    if(departure){
     if(t-departure.started>=PRUNED_DEPARTURE_MS){
@@ -631,6 +634,7 @@ export function KqBedEcosystem(props:BedProps){
    }
    return;
   }
+  if(replay===null&&props.olla&&Math.abs(props.olla.x-x)<54&&y>=98&&y<275){direct("olla");return;}
   if(trainingVisible&&y<125){
    const pixelRatio=canvas.current!.width/Math.max(1,canvas.current!.clientWidth);
    if(props.visualFreeCutTrial){
@@ -664,6 +668,7 @@ export function KqBedEcosystem(props:BedProps){
    setActionPanel(panel);setInterventions(true);setPicked(null);setTracked(null);setOverlay(false);setJournal(false);setReplay(null);setPlayingHistory(false);return;
   }
   if(panel==="water"){if(onWater){handoff.current=true;close();onWater();}return;}
+  if(panel==="shop"||panel==="olla")return;
   handoff.current=true;close();onPanel?.(panel==="air"?"life":panel);
  };
  const pickedActor=picked?chosen.actors.find(a=>a.key===picked.id):null;
@@ -1012,15 +1017,15 @@ export function KqBedEcosystem(props:BedProps){
     </section>}
     {interventions&&actionPanel&&renderActions&&<section hidden={!!locating||pbiOpen} key={actionPanel} className={css.actionPanel} aria-label="Actions dans la coupe" data-cutaway-action-panel data-cutaway-panel={actionPanel}>
       <header><button type="button" disabled={actionLocked} aria-label="Fermer ce panneau" onClick={()=>{const button=dialog.current?.querySelector<HTMLButtonElement>('[data-cutaway-dashboard] button[aria-expanded="true"]');setActionPanel(null);setPin(null);setInterventions(false);button?.focus({preventScroll:true});}}>×</button>
-       <strong>{{life:"Habitants",water:"Eau",air:"Aération",mulch:"Dépôt en surface",reserve:"Nutrition",companions:"Plantes compagnes",mix:"Mélange et entretien"}[actionPanel]}</strong></header>
-      {actionPanel==="reserve"&&nutrientRoute&&<button type="button" className={css.nutrientShortcut} disabled={actionLocked} onClick={startNutrients}>Voir le trajet des nutriments</button>}
+       <strong>{{shop:"Aménager cette zone",olla:"Ollas",life:"Habitants",water:"Eau",air:"Aération",mulch:"Dépôt en surface",reserve:"Nutrition",companions:"Plantes compagnes",mix:"Mélange et entretien"}[actionPanel]}</strong>
+       {actionPanel==="reserve"&&<span className={css.reserveCount}>Réserve <b>{bed.reserve}/4</b></span>}</header>
       <div className={css.noteBody} tabIndex={0}>{actionNotice&&<p role="status">{actionNotice}</p>}
-       {(actionPanel==="life"||actionPanel==="reserve")&&<KqBedResourceReading bed={bed} panel={actionPanel}/>}
+       {actionPanel==="life"&&<KqBedResourceReading bed={bed} panel={actionPanel}/>}
        {actionPanel==="life"&&props.onRelocateIndividual&&!actionLocked&&<div className={css.panelShortcuts} data-bed-individual-picker>
         {observePicker}<small>Touche un habitant dans le bac ou choisis-le ici.</small>
        </div>}
        {actionPanel==="air"&&<div className={css.panelShortcuts}><button type="button" disabled={actionLocked} onClick={()=>direct("mix")}>Mélange et entretien</button></div>}
-       {renderActions(actionPanel,{locate,lifeShortcuts:actionPanel==="life"?<>
+       {renderActions(actionPanel,{open:direct,locate,lifeShortcuts:actionPanel==="life"?<>
         {(bed.pbi||pbiRunId)&&<section className={css.pbiResidents} data-bed-pbi-residents aria-label="Auxiliaires PBI">
          <header><strong>Auxiliaires PBI</strong>{bed.pbi?.status==="current"&&<span>{visiblePbi.length} lâcher{visiblePbi.length===1?"":"s"} visible{visiblePbi.length===1?"":"s"}</span>}</header>
          {bed.pbi?.status==="unavailable"&&<small>Relevé indisponible.</small>}
@@ -1036,25 +1041,17 @@ export function KqBedEcosystem(props:BedProps){
         <div className={css.panelShortcuts}>{!props.onRelocateIndividual&&observePicker}
          {companionActions&&<button type="button" disabled={actionLocked} onClick={()=>direct("companions")}>Plantes compagnes</button>}
         </div>
-       </>:undefined,nutritionActions:(next,focus)=>{
-        const actions=[
-         {id:"habitat",visible:next==="habitat",label:"Vérifier l’eau et l’air",activate:()=>direct("air")},
-         {id:"surface",visible:props.surfaceActions,label:props.topdressActions?"Gérer le paillage":"Déposer en surface",activate:()=>direct("mulch")},
-         {id:"examine",visible:!!onHealth&&running,label:"Examiner la plante",activate:()=>{handoff.current=true;close();onHealth?.();}},
-         {id:"liquid",visible:!!onNutrition&&running,label:"Apports liquides",activate:()=>{handoff.current=true;close();onNutrition?.(focus.mineral==="mg"?"WAREHOUSE-NUTRITION-SUPPLEMENT":focus.mineral==="n"?"WAREHOUSE-NUTRITION-BASE":undefined);}},
-        ] as const;
-        return <div className={css.nutritionActions}>
-         {actions.filter(action=>action.visible).sort((a,b)=>Number(b.id===next)-Number(a.id===next)).map(({id,label,activate})=>
-          <button key={id} type="button" disabled={actionLocked} onClick={activate}
-            data-bed-organic-mulch={id==="surface"?true:undefined} data-cutaway-examine={id==="examine"?true:undefined}
-            data-sylvain-target={id==="examine"?"cutaway-examine":undefined} data-nutrition-next={id===next?true:undefined}>{label}</button>)}
-        </div>;
-       },openMulch:()=>{
+       </>:undefined,nutrition:actionPanel==="reserve"?{
+        air:()=>direct("air"),
+        route:nutrientRoute?startNutrients:undefined,
+        examine:onHealth&&running?()=>{handoff.current=true;close();onHealth();}:undefined,
+        liquid:onNutrition&&running?code=>{handoff.current=true;close();onNutrition(code);}:undefined,
+       }:undefined,openMulch:()=>{
        if(actionLocked)return;direct("mulch");requestAnimationFrame(()=>dialog.current?.querySelector<HTMLElement>('[data-cutaway-action-panel] [data-bed-mulch]')?.focus());
       }})}</div>
     </section>}
     {locating&&<section className={css.placePanel} aria-label="Choisir le point de placement" data-cutaway-placement>
-      <strong>{locating.surface?"Touche la surface pour planter.":"Touche la terre où déposer les habitants."}</strong>
+      <strong>{actionPanel==="olla"?"Touche la surface. Évite les bords pour mieux diffuser.":locating.surface?"Touche la surface pour planter.":"Touche la terre où déposer les habitants."}</strong>
       {locationError&&<span role="alert">{locationError}</span>}
       <details><summary>Choisir sans toucher la coupe</summary>
        <label>Depuis la gauche : {Math.round(keyboardX/10)} % <input ref={placementFocus} type="range" min={60} max={940} step={10} value={keyboardX} onChange={e=>setKeyboardX(+e.target.value)}/></label>
@@ -1093,6 +1090,7 @@ export function KqBedEcosystem(props:BedProps){
        <p>Aucun lâcher enregistré pour cette culture.</p>}
     </details>}
     {!((props.visualLightTrial||props.visualFreeCutTrial)&&trainingVisible)&&<footer className={css.bottom}>
+     {renderActions&&replay===null&&<button type="button" aria-label="Aménager cette zone" data-zone-open disabled={!!locating||!!actionLocked||pbiOpen} onClick={()=>direct("shop")}>Aménager</button>}
      <button className={css.motion} type="button" onClick={()=>{if(still){setAllowMotion(true);setPaused(false);}else setPaused(v=>!v);}} aria-pressed={paused||still}>{still?"Animer":paused?"Reprendre":"Pause"}</button>
      <button type="button" onClick={()=>{setOverlay(v=>!v);setJournal(false);setReplay(null);setPlayingHistory(false);setInterventions(false);setPicked(null);setTracked(null);}} aria-pressed={overlay} disabled={!!locating||!!actionLocked||pbiOpen}>Indices</button>
      {!renderActions&&observePicker}

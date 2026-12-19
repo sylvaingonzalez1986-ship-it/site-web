@@ -1,7 +1,7 @@
 "use client";
 import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { KQ_TCO_ACCOUNT, KQ_TCO_MAGNESIUM_RECIPE, KQ_TCO_ROUTE, KQ_TCO_SOURCE, quoteKqTcoBrew, type KqTcoCommand, type KqTcoFloor, type KqTcoPosition, type KqTcoSnapshot } from "@/lib/kq-tco-workbench";
+import { KQ_TCO_ACCOUNT, KQ_TCO_MAGNESIUM_RECIPE, KQ_TCO_ROUTE, quoteKqTcoBrew, type KqTcoCommand, type KqTcoFloor, type KqTcoPosition, type KqTcoSnapshot } from "@/lib/kq-tco-workbench";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import board from "./KqWarehousePilotage.module.css";
 import styles from "./KqTcoWorkbench.module.css";
@@ -142,11 +142,11 @@ export function KqTcoWorkbench({ onChange, embedded = false }: { onChange: () =>
       {!snapshot && !error && <KqGameLoading>Lecture de l’atelier…</KqGameLoading>}
       {snapshot && <>
         {!snapshot.machine ? <>
-          <h3>Kit Terralba · 11 L</h3>
+          <h3>Kit TCO · 11 L</h3>
           {/* eslint-disable-next-line @next/next/no-img-element -- Local pre-sized WebP, rendered identically in fixtures. */}
-          <img className={styles.product} src="/placard/terralba/terralba-kit-tco-11l.webp" alt="Cuve seule du kit Terralba 11 L, seau noir à robinet." width="160" height="160" />
+          <img className={styles.product} src="/placard/equipement/kit-tco-11l.webp" alt="Cuve seule du kit TCO 11 L, seau noir à robinet." width="160" height="160" />
           <p>Cuve de 11 L, pompe à air de 432 L/h, filtre de 400 µm. Capacité de préparation en jeu : {litres(snapshot.rules.usefulMl)}.</p>
-          <p>Stock inclus : {snapshot.rules.starterCompostG} g de lombricompost et {snapshot.rules.starterMolassesMl} mL de mélasse. <a href={KQ_TCO_SOURCE}>Voir la fiche du kit</a></p>
+          <p>Stock inclus : {snapshot.rules.starterCompostG} g de lombricompost et {snapshot.rules.starterMolassesMl} mL de mélasse.</p>
           <button type="button" className={board.control} disabled={working || snapshot.cashCents < snapshot.rules.priceCents} onClick={() => openConfirmation({
             command: { action: "purchase", expectedCents: snapshot.rules.priceCents }, label: `Acheter le kit pour ${formatKqCash(snapshot.rules.priceCents)} de jeu ?`,
           })}>Acheter · {formatKqCash(snapshot.rules.priceCents)}</button>
@@ -219,7 +219,7 @@ export function KqTcoWorkbench({ onChange, embedded = false }: { onChange: () =>
             </details>}
             <details className={styles.secondaryPanel}>
               <summary>Recharger les ingrédients</summary>
-              <p>{snapshot.freeCompostPortions} portions de 100 g de lombricompost Terralba libres dans ton stock.</p>
+              <p>{snapshot.freeCompostPortions} portions de 100 g de lombricompost libres dans ton stock.</p>
               <button type="button" className={board.control} disabled={working || snapshot.freeCompostPortions < 1}
                 onClick={() => openConfirmation({ command: { action: "load-compost", portions: Math.min(8, snapshot.freeCompostPortions) },
                   label: `Transférer ${Math.min(8, snapshot.freeCompostPortions) * 100} g du stock de soins au poste TCO ?` })}>Transférer du lombricompost</button>

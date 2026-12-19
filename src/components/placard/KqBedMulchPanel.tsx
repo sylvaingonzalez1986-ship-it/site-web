@@ -172,7 +172,7 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
     <header key={picked} className={styles.materialHead}>
      <span className={styles.swatch} data-swatch={picked} aria-hidden="true"/>
      <div><h4>{label}</h4>
-      {reference&&<p data-terralba-format>Terralba · {reference.pack} · {!buyableTerralba.includes(picked)?"stock utilisable · achat indisponible":`${formatKqCash(reference.cents)} le sachet`}</p>}
+      {reference&&<p data-surface-format>{reference.pack} · {!buyableTerralba.includes(picked)?"stock utilisable · achat indisponible":`${formatKqCash(reference.cents)} le sachet`}</p>}
       <div className={styles.stats}>
        <span title="Dessèchement"><Droplets size={15} aria-hidden="true"/><b aria-label={`Dessèchement jusqu’à moins ${rule.slow} %`}>−{rule.slow} %</b></span>
        <span title="Durée maximale de protection"><Clock3 size={15} aria-hidden="true"/><b aria-label={`Protection jusqu’à ${rule.days} jours de jeu`}>{rule.days} j max.</b></span>

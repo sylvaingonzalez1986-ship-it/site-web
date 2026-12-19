@@ -4,12 +4,9 @@ import {useId,useState,type ReactNode} from "react";
 import {ArrowDown,Check,Droplets,Leaf,Minus,Wind} from "lucide-react";
 import {KqAllocationBar} from "./KqVisuals";
 import {getKqBedNitrogenReading} from "@/lib/kq-bed-nitrogen-reading";
-import {KQ_DIAL_MINERALS as nutrients,KQ_DIAL_STATUS,getKqDialAttention,type KqDialReadings,type KqDialMineral} from "@/lib/kq-bed-nutrient-dial";
-
-import type {KqRootDiagnosis} from "@/lib/kq-bed-root-diagnosis";
+import {KQ_DIAL_MINERALS as nutrients,KQ_DIAL_STATUS,getKqDialAttention,getKqDialReadings,type KqDialReadings,type KqDialMineral} from "@/lib/kq-bed-nutrient-dial";
 import {kqBedRootTransfer} from "./KqBedResourceReading";
-import {getKqDialReadings} from "@/lib/kq-bed-nutrient-dial";
-import {KqBedRootDiagnosis} from "./KqBedRootDiagnosis";
+
 import type {KqLivingBed} from "@/lib/kq-medium-recipes";
 import styles from "./KqBedHabitatPanel.module.css";
 
@@ -17,15 +14,16 @@ export type KqNutritionNext="surface"|"liquid"|"habitat"|"examine"|null;
 export type KqNutritionFocus={mineral:KqDialMineral["id"];missing:number};
 
 const indicator=(value:number|undefined,suffix:string)=>typeof value==="number"&&Number.isFinite(value)&&value>=0?`${value} ${suffix}`:"Non relevé";
-const mycorrhizaLabels={
+export const mycorrhizaLabels={
  inoculated:"Dose déposée",establishing:"Le réseau prend",established:"Réseau installé",
  stalled:"Installation ralentie par le milieu",ended:"Culture terminée",
 } as const;
 
-export function KqBedNutritionLedger({bed,stage,rootDiagnosis,readings={},renderActions}:{bed:KqLivingBed;stage?:string;rootDiagnosis?:KqRootDiagnosis|null;readings?:KqDialReadings;renderActions?:(next:KqNutritionNext,focus:KqNutritionFocus)=>ReactNode}){
+export function KqBedNutritionLedger({bed,stage,readings={},renderActions,mode="report",onReport,onHabitat}:{
+ bed:KqLivingBed;stage?:string;mode?:"menu"|"action"|"report";onReport?:()=>void;onHabitat?:()=>void;
+ readings?:KqDialReadings;renderActions?:(next:KqNutritionNext,focus:KqNutritionFocus)=>ReactNode}){
  const attention=getKqDialAttention(readings);
  const nitrogenStage=readings.n;
- const mgStage=readings.mg;
  const nitrogen=getKqBedNitrogenReading(bed.nitrogen);
  const layer=bed.mulchNutrients?.returned;
  const restitution=bed.topdress?"restitué au sol":"restitué par le paillage";
@@ -35,7 +33,6 @@ export function KqBedNutritionLedger({bed,stage,rootDiagnosis,readings={},render
  const observation=bed.cultureObservation;
  const transfer=observation && readings.p && bed.resources?.projected &&
   getKqDialReadings(observation.cycle,true).p?.at===readings.p.at ? kqBedRootTransfer(bed,true) : undefined;
- const litter=bed.companionLitter;
  const [selection,setSelected]=useState<KqDialMineral["id"]|null>(null);
  const readout=useId();
  const hasN=nitrogen&&(nitrogen.tracking||nitrogen.released>0);
@@ -50,7 +47,10 @@ export function KqBedNutritionLedger({bed,stage,rootDiagnosis,readings={},render
  const reason=status==="access-limited"?"Eau ou aération limitante au relevé."
   :shortage?surfaceFocus?"Réserve accessible trop basse. Le dépôt agit en se décomposant.":"Réserve accessible trop basse. L’apport compte au prochain relevé."
   :"";
- return <section aria-label="Nutrition des racines" data-bed-nutrition-ledger data-loic-nutrient-read={selection && reading ? selection : undefined} className={`${styles.galleries} ${styles.nutrition} ${styles.visualNutrition}`}>
+ const actions=renderActions?.(next,{mineral:selected,missing:shortage&&reading?reading.demand-reading.taken:0});
+ if(mode==="action")return <>{actions}</>;
+ const compact=mode==="menu";
+ return <section aria-label="Nutrition des racines" data-bed-nutrition-ledger data-mode={mode} data-loic-nutrient-read={selection && reading ? selection : undefined} className={`${styles.galleries} ${styles.nutrition} ${styles.visualNutrition}`}>
   <div className={styles.mineralPicker} role="group" aria-label="Explorer les nutriments">
    {nutrients.map(item=>{
     const report=readings[item.id],state=report?.status??"unknown";
@@ -60,9 +60,16 @@ export function KqBedNutritionLedger({bed,stage,rootDiagnosis,readings={},render
       <b>{item.symbol}</b>{state==="covered"||state==="recovering"?<Check aria-hidden="true"/>:state==="access-limited"?<Droplets aria-hidden="true"/>:report?<ArrowDown aria-hidden="true"/>:<Minus aria-hidden="true"/>}
     </button>;
    })}
+   {compact&&<button type="button" data-nutrition-open="report" onClick={onReport}>Relevé <span aria-hidden="true">›</span></button>}
   </div>
   <div id={readout} className={styles.nutrientSnapshot} data-element={selected} role="status" aria-atomic="true"
     data-root-nitrogen-status={selected==="n"?reading?.status:undefined} data-root-mineral={selected} data-root-mineral-status={status}>
+   {compact?<div className={styles.brief}>
+    <strong>{current.name}</strong>
+    <span data-state={status}>{reading?KQ_DIAL_STATUS[status]:"À examiner"}</span>
+    {reading&&<b aria-label={reading.taken+" prélevés sur "+reading.demand}>{reading.taken}/{reading.demand}</b>}
+    {next==="habitat"&&onHabitat&&<button type="button" onClick={onHabitat} data-nutrition-next>Eau et air</button>}
+   </div>:<>
    <div className={styles.snapshotHeading}><h5>{current.name}</h5><span data-state={status}>{KQ_DIAL_STATUS[status]}</span></div>
    {reading&&<figure className={styles.uptakeChart} aria-label="Prélèvement du stade, en points de jeu">
     <div className={styles.uptakeNumbers}><span><strong>{reading.taken}/{reading.demand}</strong> prélevés</span><span>{shortage?`${reading.demand-reading.taken} manquant${reading.demand-reading.taken===1?"":"s"}`:null}</span></div>
@@ -73,10 +80,11 @@ export function KqBedNutritionLedger({bed,stage,rootDiagnosis,readings={},render
     {!!soilTaken&&<figcaption className={styles.uptakeSoilKey} data-soil-nitrogen-taken>Dont {soilTaken} du sol vivant</figcaption>}
    </figure>}
    {reason&&<div className={styles.snapshotReason}>{status==="access-limited"?<Wind size={17} aria-hidden="true"/>:<Leaf size={17} aria-hidden="true"/>}<span>{reason}</span></div>}
+   </>}
   </div>
-  {renderActions?.(next,{mineral:selected,missing:shortage&&reading?reading.demand-reading.taken:0})}
-  <details className={styles.detailNutrition}>
-   <summary>Détails du relevé</summary>
+  {actions}
+  {!compact&&<div className={styles.detailNutrition}>
+   {stage&&<small>{stage} · points de jeu</small>}
    {reading&&<dl className={styles.balanceTiles} aria-label="Bilan en points de jeu">
      <div><dt>Réserve au départ</dt><dd>{reading.availableBefore}</dd></div>
      <div><dt>{selected==="n"?"Apport liquide":"Apport reconnu"}</dt><dd>+{reading.credited}</dd></div>
@@ -94,31 +102,7 @@ export function KqBedNutritionLedger({bed,stage,rootDiagnosis,readings={},render
     : bed.resources===undefined&&fungi&&<><br/>{indicator(fungi.mobilizedP,"mis à portée par les mycorhizes")}</>}</p>}
    {selected==="k"&&<p data-bed-ledger-k>{indicator(layer?.k,restitution)}</p>}
    {selected==="mg"&&<p data-bed-ledger-mg>Le jeu ne mesure pas de restitution de magnésium par le paillage.</p>}
-  {rootDiagnosis&&<KqBedRootDiagnosis reading={rootDiagnosis}/>}
-  <small className={styles.dialNote}>Les restitutions du paillage seules ne diagnostiquent pas une carence.</small>
-  {fungi&&<details data-bed-mycorrhiza-status={fungi.state}>
-   <summary>Mycorhizes des racines</summary>
-   <p>{mycorrhizaLabels[fungi.state]} ({fungi.progress}/8)</p>
-   <meter aria-label="Installation des mycorhizes" min={0} max={8} value={fungi.progress}/>
-   <p>Le réseau ne crée pas de phosphore. Les filaments de la coupe illustrent son installation.</p>
-  </details>}
-  {litter&&<details><summary>Voir la décomposition de la litière</summary><dl aria-label="Relevés de la litière des compagnes" data-bed-litter-ledger>
-   <div><dt>Matière fraîche</dt><dd>{indicator(litter.fresh,"(indice)")}</dd></div>
-   <div><dt>Matière fragmentée</dt><dd>{indicator(litter.fragments,"(indice)")}</dd></div>
-   <div><dt>Matière transformée</dt><dd>{indicator(litter.processed,"(indice)")}</dd></div>
-  </dl></details>}
-  <details>
-   <summary>Comprendre le relevé</summary>
-   <p>La faune fragmente la litière. Les microbes et champignons libèrent des nutriments en la décomposant.</p>
-   {stage&&<p><b>Stade :</b> {stage}. {mgStage?"Le magnésium a aussi son bilan, à partir des compléments distribués.":readings.p&&readings.k?"Azote, phosphore et potassium ont chacun leur bilan.":nitrogenStage?"Seul l’azote est modélisé par stade sur ce relevé.":"Les besoins de ce stade ne sont pas encore relevés."} Pour voir les signes, reviens à <b>Nutrition → Examiner la plante</b>.</p>}
-   <ul>
-    <li><b>Azote :</b> il soutient la formation des feuilles et la croissance.</li>
-    <li><b>Phosphore :</b> il participe aux transferts d’énergie. Plus n’est pas toujours mieux.</li>
-    <li><b>Potassium :</b> il contribue à la régulation de l’eau dans la plante.</li>
-    <li><b>Magnésium :</b> il entre dans la chlorophylle, utile en croissance et en floraison.</li>
-   </ul>
-   <small>Unités de jeu. Ce que restitue le paillage n’est pas ce que la plante a absorbé.</small>
-  </details>
-  </details>
+   <small className={styles.dialNote}>Les restitutions du paillage seules ne diagnostiquent pas une carence.</small>
+  </div>}
  </section>;
 }

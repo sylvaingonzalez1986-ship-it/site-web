@@ -17,7 +17,7 @@ const families = { nutrition: "Nutrition", amendment: "Sol et racines", pbi: "Au
 const searchable = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
 const charges = (count: number) => `${count.toLocaleString("fr-FR")} utilisation${count > 1 ? "s" : ""}`;
 
-function InputCard({ item, pack, register, disabled, autoFocus, compact }: { item: Input; pack: Pack; register: Register; disabled?: boolean; autoFocus?: boolean; compact?: boolean }) {
+function InputCard({ item, pack, register, disabled, autoFocus, compact, bedSheet }: { item: Input; pack: Pack; register: Register; disabled?: boolean; autoFocus?: boolean; compact?: boolean; bedSheet?: boolean }) {
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
     if (autoFocus) card.current?.focus();
@@ -45,24 +45,27 @@ function InputCard({ item, pack, register, disabled, autoFocus, compact }: { ite
       <div><h4>{pack.name}</h4><p className={styles.format}>{pack.format}{art?.materialSample && " · Matière illustrée"}</p></div>
     </header>
     <p className={styles.use}>{pack.usage}</p></>}
-    <div className={styles.productNumbers}>
+    {bedSheet ? <div className={styles.bedQuote}>
+      <strong>{quoted ? `${formatKqCash(packPrice)} / lot` : "Tarif indisponible"}</strong>
+      {quoted && <span>{uses} dose{uses > 1 ? "s" : ""}{item.code === "CARE-TERRALBA-LC1" ? " de 100 g" : ""} · {delayed ? KQ_CARE_DELIVERY_HOURS+" h de jeu" : "Immédiat"}</span>}
+    </div> : <div className={styles.productNumbers}>
       <strong>{quoted ? `${formatKqCash(packPrice)} de jeu` : "Tarif indisponible"}</strong>
       {quoted && <span>{charges(uses)} en jeu par conditionnement</span>}
       {quoted && <span>{delayed ? `Délai : ${KQ_CARE_DELIVERY_HOURS} h de jeu` : "Disponible immédiatement dans la réserve"}</span>}
       {item.code === "CARE-TERRALBA-LC1" && <span>Portions de simulation · 100 g par utilisation · 0,69 € par portion</span>}
       {correction && <span>Charges de simulation · {correction.chargeGrams} g par utilisation · utilisable après le semis</span>}
-    </div>
-    <p className={styles.onHand} data-supply-stock={item.availableQuantity}>En stock · <strong>{charges(item.availableQuantity)}</strong>
+    </div>}
+    <p className={styles.onHand} data-supply-stock={item.availableQuantity}>En stock · <strong>{bedSheet ? item.availableQuantity+" dose"+(item.availableQuantity>1?"s":"") : charges(item.availableQuantity)}</strong>
       {item.reservedQuantity > 0 && <small>{charges(item.reservedQuantity)} déjà affectées en plus</small>}
-      {item.deliveryAt && <small>En livraison · arrivée le {formatKqCareDelivery(item.deliveryAt)} (heure locale)</small>}
+      {item.deliveryAt && <small>En livraison · {bedSheet?"":"arrivée le "}{formatKqCareDelivery(item.deliveryAt)} (heure locale)</small>}
       {!!item.legacyPassQuantity && <small>{item.legacyPassQuantity} traitement(s) de zone en réserve</small>}</p>
-    <div className={styles.purchase}>
-      <label>Quantité à acheter<input type="number" inputMode="numeric" min={1} max={100} step={1} value={quantity}
+    <div className={styles.purchase} data-bed-purchase={bedSheet||undefined}>
+      <label>{bedSheet?"Lots":"Quantité à acheter"}<input type="number" inputMode="numeric" min={1} max={100} step={1} value={quantity}
         aria-label={`Nombre de conditionnements de ${pack.name}`} disabled={disabled || register.busy || register.uncertain} onChange={e => setQuantity(e.target.value)} /></label>
       {quoted && valid && count > 1 && <small>{count} conditionnements · {charges(count * uses)}</small>}
       <button type="button" data-warehouse-buy-pack={item.code} disabled={disabled || !affordable || register.busy || register.uncertain || !!register.error}
         onClick={() => { if (total !== null) register.act({ action: "purchasePack", code: item.code, quantity: count, expectedCents: total }); }}>
-        {total === null ? valid ? "Tarif à vérifier" : "Choisir de 1 à 100" : `${delayed ? "Commander" : "Acheter"} · ${formatKqCash(total)}${delayed ? ` · ${KQ_CARE_DELIVERY_HOURS} h de jeu` : ""}`}
+        {total === null ? valid ? "Tarif à vérifier" : "Choisir de 1 à 100" : `${delayed ? "Commander" : "Acheter"} · ${formatKqCash(total)}${delayed && !bedSheet ? ` · ${KQ_CARE_DELIVERY_HOURS} h de jeu` : ""}`}
       </button>
       {total !== null && !affordable && <small>Trésorerie insuffisante pour cet achat.</small>}
       {receipt?.code === item.code && <p role="status" className={styles.receipt}>{delayed ? item.deliveryAt ? `Commande enregistrée · arrivée le ${formatKqCareDelivery(item.deliveryAt)}.` : "Commande enregistrée. Consulte le stock pour vérifier sa disponibilité." : `${charges(receipt.charges)} ajoutées au stock.`}</p>}
@@ -70,13 +73,13 @@ function InputCard({ item, pack, register, disabled, autoFocus, compact }: { ite
   </article>;
 }
 
-export function KqWarehouseInputPurchase({ register, code, disabled, autoFocus, compact }: { register: Register; code: string; disabled?: boolean; autoFocus?: boolean; compact?: boolean }) {
+export function KqWarehouseInputPurchase({ register, code, disabled, autoFocus, compact, bedSheet }: { register: Register; code: string; disabled?: boolean; autoFocus?: boolean; compact?: boolean; bedSheet?: boolean }) {
   const item = register.state?.items.find(entry => entry.code === code);
   const pack = getKqWarehouseInputPack(code);
   return <>
     {register.error && <p role="alert">{register.error}</p>}
     {register.error && <button type="button" disabled={register.busy} onClick={register.refresh}>{register.uncertain ? "Vérifier le même achat" : "Actualiser le stock"}</button>}
-    {item?.kind === "consumable" && pack ? <InputCard key={item.code} item={item} pack={pack} register={register} disabled={disabled} autoFocus={autoFocus} compact={compact} /> :
+    {item?.kind === "consumable" && pack ? <InputCard key={item.code} item={item} pack={pack} register={register} disabled={disabled} autoFocus={autoFocus} compact={compact} bedSheet={bedSheet} /> :
       <p>{register.state ? "Ce conditionnement est indisponible." : "Lecture du stock…"}</p>}
   </>;
 }

@@ -2,6 +2,7 @@ import "server-only";
 
 import type { KqWarehousePreparationCommand, KqWarehousePreparations } from "@/lib/kanab-quest-warehouse-preparations";
 import { getKqPlayerWorkErrorMessage } from "@/lib/kanab-quest-player-work-errors";
+import { withKqInputLabel } from "./kq-input-labels";
 import { createSupabaseServiceClient } from "./admin";
 import { settleKqStaffIfAvailable } from "./kanab-quest-staff-backend";
 
@@ -43,7 +44,8 @@ async function readPreparations(userId: string, request?: KqWarehousePreparation
   if (result.error) {
     throw new Error(getKqWarehousePreparationError(result.error.message) ?? "[supabase:kq-warehouse-preparations] Service indisponible.");
   }
-  return result.data as KqWarehousePreparations;
+  const snapshot = result.data as KqWarehousePreparations;
+  return snapshot?.items ? { ...snapshot, items: snapshot.items.map(withKqInputLabel) } : snapshot;
 }
 
 export async function getKqWarehousePreparations(userId: string) {

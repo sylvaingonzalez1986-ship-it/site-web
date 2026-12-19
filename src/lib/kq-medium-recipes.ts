@@ -111,7 +111,10 @@ export function getKqSowingSoilStatus(living: KqMediumSnapshot["livingSoil"], zo
  if(bed.careDue)return "tidy";
  return bed.reserve>0?"ready":"exhausted";
 }
+export type KqZoneOlla={litres:number;units:number;x:number;remainingMl:number};
 export type KqMediumCommand =
+ | {action:"bed-olla-install";zoneId:string;expectedRevision:number;litres:number;x:number;expectedCents:number}
+ | {action:"bed-olla-refill";zoneId:string;expectedRevision:number}
  | { action:"bed-companion-plant"; zoneId:string; expectedRevision:number; species:KqBedCompanionSpecies; container:KqBedCompanionContainer; position:number; expectedPriceCents:number; placement?:KqBedPlacement }
  | { action:"bed-companion-prune"|"bed-companion-remove"|"bed-companion-water"; zoneId:string; expectedRevision:number; companionId:string }
  | { action:"bed-mix-quote"; zoneId:string; expectedArea:number; dosage:KqBedDosage }
@@ -153,6 +156,7 @@ export function formatKqMediumIngredientQuantity(count:number,ingredient?:KqMedi
  return `${(count/1000).toLocaleString("fr-FR")} L`;
 }
 export type KqMediumSnapshot = {
+ zoneOllas?:Record<string,{offers:{litres:number;units:number;priceCents:number;coverage:number}[];installed:KqZoneOlla|null}>;
  cashCents:number;
  livingSoil?:{ mlPerM2:number; springtailPriceCents:number; wormPriceCents?:number; faunaPricesPerM2?:boolean; activeFaunaPlacement?:boolean; activeFaunaReseed?:boolean; individualFaunaRelocation?:boolean; canVacateFauna?:boolean; pbiWithdrawal?:boolean; mycorrhizaAvailable?:boolean; faunaReinforcementCentsPerM2?:Record<KqBedPopulationGroup,number>; faunaReinforcementCaps?:Record<KqBedPopulationGroup,number>; compostFree:number; companionOptions?:KqBedCompanionOptions; requiredZoneIds?:string[]; mixCapacity?:KqBedMixCapacity; mulchOptions?:Record<KqMulchCode,KqMulchOption>; mulchStock?:Partial<Record<KqMulchCode,number>>; mulchWorkMinutes?:number; mulchDuringCulture?:boolean; topdressAvailable?:boolean; beds:Record<string,KqLivingBed> };
  repot?:{zones:{id:string;name:string;sourceModel:string;quantity:number;workHours:number;seedRecipe:string;mediumRate:number}[];
@@ -184,7 +188,7 @@ const id=(v:unknown):v is string=>typeof v==="string"&&v.trim().length>0&&v.leng
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 export function parseKqMediumRequest(value:unknown):{requestKey:string; command:KqMediumCommand}|null {
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
- const {requestKey,action,code,expectedCents,recipe,batches,expectedRecipeRevision,zoneId,lotId,expectedArea,model,offer,expectedSource,expectedRevision,cover,dosage,quoteKey,expectedMinutes,material,origin,quantity,guild,kind,species,container,position,expectedPriceCents,companionId,individualId,releaseKey,placement:rawPlacement}=value as Record<string,unknown>;
+ const {requestKey,action,litres,x,code,expectedCents,recipe,batches,expectedRecipeRevision,zoneId,lotId,expectedArea,model,offer,expectedSource,expectedRevision,cover,dosage,quoteKey,expectedMinutes,material,origin,quantity,guild,kind,species,container,position,expectedPriceCents,companionId,individualId,releaseKey,placement:rawPlacement}=value as Record<string,unknown>;
  if(!isUuid(requestKey))return null;
  let placement:KqBedPlacement|undefined;
  if(rawPlacement!==undefined){
@@ -208,6 +212,9 @@ export function parseKqMediumRequest(value:unknown):{requestKey:string; command:
 
  if(action==="bed-fill"&&id(zoneId)&&int(expectedArea,1,1000)&&int(expectedCents,0,100000000))return {requestKey,command:{action,zoneId,expectedArea,expectedCents}};
  if(id(zoneId)&&int(expectedRevision,1,2147483647)){
+  if(action==="bed-olla-install"&&int(litres,3,12)&&litres%3===0&&int(x,60,940)&&int(expectedCents,1,10000000)
+   &&Object.keys(value).length===7)return {requestKey,command:{action,zoneId,expectedRevision,litres,x,expectedCents}};
+  if(action==="bed-olla-refill"&&Object.keys(value).length===4)return {requestKey,command:{action,zoneId,expectedRevision}};
   if(action==="bed-companion-plant"&&isKqBedCompanionSpecies(species)&&(container==="bed"||container==="pot"&&species!=="white-clover")
    &&int(position,0,3)&&int(expectedPriceCents,0,100000000))return {requestKey,command:{action,zoneId,expectedRevision,species,container,position,expectedPriceCents,...placed}};
   if((action==="bed-companion-prune"||action==="bed-companion-remove"||action==="bed-companion-water")&&isUuid(companionId))

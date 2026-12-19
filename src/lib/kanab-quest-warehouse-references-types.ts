@@ -19,7 +19,7 @@ export type KqWarehouseReferenceFamily = typeof KQ_WAREHOUSE_REFERENCE_FAMILIES[
 
 export type KqWarehouseCommercialReference = {
   id: string;
-  brand: string;
+  brand?: string;
   name: string;
   category: string;
   family: KqWarehouseReferenceFamily;
@@ -28,7 +28,7 @@ export type KqWarehouseCommercialReference = {
   currency: "EUR" | "USD" | "CAD" | null;
   priceKind: "observed" | "quote" | "unlisted";
   priceNote: string;
-  sourceUrl: string;
+  sourceUrl?: string;
   checkedAt: string;
   /** Verified commercial features only; never fictional bonuses or growing settings. */
   features: string[];

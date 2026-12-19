@@ -5,7 +5,6 @@
       "name": "LOMBRICOMPOST : croissance, floraison, universel",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/lombricompost-bio-2",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -39,7 +38,6 @@
           "priceBasis": null
         }
       ],
-      "brand": "Terralba",
       "model": "LC1",
       "use": "Amendement solide à incorporer au substrat, pas dans la cuve.",
       "integrationNote": "Seul le format de 1 kg est raccordé au registre à ce stade."
@@ -49,7 +47,6 @@
       "name": "GUANO DE VERS DE FARINE : croissance et floraison",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/guano-de-vers-de-farine-croissance-et-floraison-3",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -110,7 +107,6 @@
       "name": "GUANOGALI Pellets : engrais organiques gallinacés",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/guanogali-pellets-engrais-organiques-gallinaces-4",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -169,7 +165,6 @@
       "name": "GUANO DE CHAUVE-SOURIS Phosphore Poudre",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/guano-de-chauve-souris-phosphore-poudre-6",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -180,10 +175,9 @@
           "priceBasis": "selected"
         }
       ],
-      "brand": "Terralba",
       "use": "Amendement phosphoré : action lente en jeu si la pousse cale et que l’enquête pointe vers un manque de phosphore.",
       "specifications": [
-        "Fiche Terralba : NPK 1–16,3–1,2. Les 16,3 % sont exprimés en P₂O₅, pas en phosphore élémentaire.",
+        "NPK 1–16,3–1,2. Les 16,3 % sont exprimés en P₂O₅, pas en phosphore élémentaire.",
         "Aucun bonus automatique de floraison, d’enracinement ou de composition."
       ]
     },
@@ -192,7 +186,6 @@
       "name": "BIOCHAR : charbon actif + MO + basalte + lombricompost",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/terralba-eu-shop-biochar-charbon-vegetal-7",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -238,7 +231,6 @@
       "name": "KELP Poudre : hormones, anti-stress, floraison",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/kelp-poudre-hormones-anti-stress-floraison-8",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -269,7 +261,6 @@
       "name": "HYDROLYSAT DE KELP pur (NPK 1-0,1-21) algue, hormones",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/hydrolysat-de-kelp-pur-npk-1-0-1-21-algue-hormones-9",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -321,7 +312,6 @@
       "name": "ENGRAIS STARTER MICROGANULES : Micro-Organisme IT45",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/engrais-starter-microganules-micro-organisme-it45-13",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -386,7 +376,6 @@
       "name": "VERMICULITE Pure 3-8mm : substart neutre, aération",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/vermiculite-pure-3-8mm-substart-neutre-aeration-15",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -430,7 +419,6 @@
       "name": "Basalte volcanique : améliorez vos sols avec un amendement naturel et durable",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/basalte-volcanique-0-7-2mm-16",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -471,7 +459,6 @@
       "name": "SEL d'EPSOM : photosynthèse, magnésium",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/sel-d-epsom-photosynthese-magnesium-17",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -524,7 +511,6 @@
           "priceBasis": null
         }
       ],
-      "brand": "Terralba",
       "use": "Corrige le manque de magnésium : les nervures restent vertes sur les feuilles anciennes.",
       "specifications": [
         "Sulfate de magnésium heptahydraté. La composition de l’étiquette ne signifie pas 49,1 % de magnésium élémentaire.",
@@ -536,7 +522,6 @@
       "name": "AZOMITE ULTRA FINE 20µ : fertilisant naturel, germination, semis",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/azomite-ultra-fine-20-fertilisant-naturel-germination-semis-18",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -589,7 +574,6 @@
       "name": "Zéolithe Chabasite 0.7-2mm : Dépolluant Sol Naturel & Rétention d'Eau",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/zeolithe-chabasite-07-2mm-19",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -638,7 +622,6 @@
       "name": "ACIDES HUMIQUES ET FULVIQUES : racinaire, tous cycles",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/acides-humiques-et-fulviques-racinaire-tous-cycles-20",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -691,7 +674,6 @@
       "name": "Mélasse Noire Bio NK : 0,6-2,8 – L’allié de vos plantes pour une croissance optimale !",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/melasse-bio-21",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -755,7 +737,6 @@
       "name": "Huile de Neem : Lustrant Foliaire",
       "category": "Prévention et entretien",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/huile-de-neem-lustrant-foliaire-22",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -797,7 +778,6 @@
       "name": "LUZERNE ALFALFA BOTTE 15-20kg - Innoculum",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/luz20-luzerne-alfalfa-botte-15-20kg-innoculum-23",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -814,7 +794,6 @@
       "name": "KITS pour Machines TCO : seaux noirs",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/kits-pour-machines-tco-seaux-noirs-26",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -838,12 +817,11 @@
           "priceBasis": null
         }
       ],
-      "brand": "Terralba",
       "model": "KITM11",
       "use": "Prépare des lots de thé de compost dans le poste TCO dédié.",
       "checkedArtwork": {
-        "src": "/placard/terralba/terralba-kit-tco-11l.webp",
-        "alt": "Cuve seule du kit Terralba KITM11, seau noir à robinet et étiquette verte et blanche."
+        "src": "/placard/equipement/kit-tco-11l.webp",
+        "alt": "Cuve noire de 11 L pour le thé de compost, avec robinet."
       },
       "specifications": [
         "Variante 11 L : seau, pompe 432 L/h d’air, filtre 400 µm, diffuseur, tuyau et robinet ; pas de chauffage pour ce kit.",
@@ -856,7 +834,6 @@
       "name": "Ollas / Oyas Wepot",
       "category": "Irrigation passive",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ollas-oyas-wepot-29",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -880,7 +857,6 @@
       "name": "Ollas / Oyas Lutton",
       "category": "Irrigation passive",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ollas-oyas-lutton-30",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -897,7 +873,6 @@
       "name": "Root Pouch Boxer Line MARRON 250g/m2",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-marron-250g-m2-31",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -932,7 +907,6 @@
       "name": "Pot Géotextile Gronest - Noir 350g/m2",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-gronest-noir-350g-m2-32",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1021,7 +995,6 @@
       "name": "Gronest Transplanter Noir",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/gronest-transplanter-noir-34",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1068,7 +1041,6 @@
       "name": "Gronest Thin Black Propagation 1L",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/gronest-thin-black-propagation-1l-36",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1109,7 +1081,6 @@
       "name": "Root Pouch Boxer Line NOIR 260g/m2",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-noir-260g-m2-39",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1150,7 +1121,6 @@
       "name": "Root Pouch THIN BLACK PROPAGATION 90g/m2",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-thin-black-propagation-90g-m2-40",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1173,7 +1143,6 @@
       "name": "Root Pouch DESIGNER LINE",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-designer-line-41",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1190,7 +1159,6 @@
       "name": "Robinet",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/robinet-43",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1207,7 +1175,6 @@
       "name": "Vaporisateur",
       "category": "Hors périmètre et usages non établis",
       "scope": "outside",
-      "sourceUrl": "https://terralba.eu/shop/vapo-vaporisateur-44",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1226,7 +1193,6 @@
       "name": "Fûts PCR INFINITY Series®",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/futs-pcr-infinity-series-45",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1255,7 +1221,6 @@
       "name": "BACTERIES SOLUBLES : développement bactérien",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/bacteries-solubles-developpement-bacterien-46",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1302,7 +1267,6 @@
       "name": "LUZERNE ALFALFA pellets AB : innoculum, paillage",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/luzerne-alfalfa-pellets-ab-innoculum-paillage-47",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1361,7 +1325,6 @@
       "name": "PRELE SAUVAGE coupe feuilles : silice, défense, santé",
       "category": "Prévention et entretien",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/prele-sauvage-coupe-feuilles-silice-defense-sante-48",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1379,7 +1342,6 @@
       "name": "PRELE SAUVAGE Micronisée Aspersion : silice, défense",
       "category": "Prévention et entretien",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/prele-sauvage-micronisee-aspersion-silice-defense-49",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1421,7 +1383,6 @@
       "name": "ORTIE COMMUNE coupe feuille : croissance, vitamines",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ortie-commune-coupe-feuille-croissance-vitamines-52",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1462,7 +1423,6 @@
       "name": "ORTIE COMMUNE micronisée : croissance, vitamines, vitalité",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ortie-commune-micronisee-croissance-vitamines-vitalite-58",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1509,7 +1469,6 @@
       "name": "FEUILLES DE CONSOUDE séchées pellets : silice, oligo-éléments",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/feuilles-de-consoude-sechees-pellets-silice-oligo-elements-59",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1550,7 +1509,6 @@
       "name": "LEVURE DE BIERE : probiotique, apport nutritif, vie des sols...",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/levure-de-biere-probiotique-apport-nutritif-vie-des-sols-63",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1579,7 +1537,6 @@
       "name": "SPIRULINE BIO POUDRE NPK, minéraux, protéines",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/spiruline-bio-poudre-npk-mineraux-proteines-64",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1614,7 +1571,6 @@
       "name": "ZEOLITHE CHABASITE Micronisée 20µ",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/zeolithe-chabasite-micronisee-20-66",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1673,7 +1629,6 @@
       "name": "Sulfate de Potassium K51",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/sulfate-de-potassium-k51-67",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1726,7 +1681,6 @@
           "priceBasis": null
         }
       ],
-      "brand": "Terralba",
       "use": "Corrige le manque de potassium : examine les bordures des feuilles anciennes.",
       "specifications": [
         "Étiquette : 51 % K₂O et 45 % SO₃, pas 51 % de potassium élémentaire.",
@@ -1738,7 +1692,6 @@
       "name": "Zéolithe Clinoptilolite Micronisée : Dépolluant Sol Puissant",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/zeolithe-clinoptilolite-micronisee-68",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1797,7 +1750,6 @@
       "name": "Purin d'Ortie bio",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/purin-d-ortie-bio-69",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1826,7 +1778,6 @@
       "name": "Synergie : Consoude, Prêle, Fougère, Vinasse de betterave",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/synergie-consoude-prele-fougere-vinasse-de-betterave-71",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1843,7 +1794,6 @@
       "name": "Pack TCO Croissance",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/pack-tco-croissance-75",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1878,7 +1828,6 @@
       "name": "Pack TCO Floraison",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/pack-tco-floraison-76",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1913,7 +1862,6 @@
       "name": "Pack Enfant Les P'tites mains dans la Terre",
       "category": "Packs de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/pack-enfant-les-p-tites-mains-dans-la-terre-77",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1930,7 +1878,6 @@
       "name": "Root Pouch Boxer Line VERT FOREST 250g/m2",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-vert-forest-250g-m2-78",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -1971,7 +1918,6 @@
       "name": "Pot Géotextile Gronest - Gris 350g/m2",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-gronest-gris-350g-m2-81",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2060,7 +2006,6 @@
       "name": "Gronest Transplanter Gris",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/gronest-transplanter-gris-82",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2095,7 +2040,6 @@
       "name": "Nouveau Panier culture sol vivant universel : plantes et potagers",
       "category": "Packs de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/nouveau-panier-culture-sol-vivant-universel-plantes-et-potagers-159",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2130,7 +2074,6 @@
       "name": "Fermenteur Kit Complet BLANC ou NOIR : filtre, robinet",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/fermenteur-kit-complet-blanc-ou-noir-filtre-robinet-280",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2165,7 +2108,6 @@
       "name": "Packs Superlivingsoil DEMETEARTH SYSTEM",
       "category": "Packs de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/packs-superlivingsoil-demetearth-system-365",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2206,7 +2148,6 @@
       "name": "Bacillus IT35 Amyloliquefaciens X5_Microorganismes",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/bacillus-it35-amyloliquefaciens-x5-microorganismes-465",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2255,7 +2196,6 @@
       "name": "KITS pour Machine TCO : seaux blancs",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/kits-pour-machine-tco-seaux-blancs-702",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2284,7 +2224,6 @@
       "name": "Nettoyant Spray Organique",
       "category": "Prévention et entretien",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/nettoyant-spray-organique-754",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2302,7 +2241,6 @@
       "name": "HYDROLYSAT DE POISSON : acides aminés, protéines",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/hydrolysat-de-poisson-acides-amines-proteines-759",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2349,7 +2287,6 @@
       "name": "COMPRESSEUR AIR HAILEA 2100l/H ACO-208",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ca208-compresseur-air-hailea-2100l-h-aco-208-763",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2366,7 +2303,6 @@
       "name": "COMPRESSEUR AIR HAILEA 2700l/H ACO-308",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ca308-compresseur-air-hailea-2700l-h-aco-308-764",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2383,7 +2319,6 @@
       "name": "COMPRESSEUR AIR HAILEA 14400l/H ACO-300A",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ca300a-compresseur-air-hailea-14400l-h-aco-300a-765",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2400,7 +2335,6 @@
       "name": "COMPRESSEUR AIR HAILEA 6600l/H ACO-009",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ca009-compresseur-air-hailea-6600l-h-aco-009-766",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2417,7 +2351,6 @@
       "name": "COMPRESSEUR AIR HAILEA 4200l/H ACO-328",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ca328-compresseur-air-hailea-4200l-h-aco-328-767",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2434,7 +2367,6 @@
       "name": "COMPRESSEUR AIR PRO CH. AUSTEN 1800l/H ET30",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/caet30-compresseur-air-pro-ch-austen-1800l-h-et30-768",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2451,7 +2383,6 @@
       "name": "Root Pouch GRIS 250g/m2",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-gris-250g-m2-769",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2474,7 +2405,6 @@
       "name": "Root Pouch GRIS poignées 250g/m2",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-gris-poignees-250g-m2-770",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2491,7 +2421,6 @@
       "name": "Root Pouch Boxer Line BLEU NAVY 250g/m2",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-bleu-navy-250g-m2-771",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2526,7 +2455,6 @@
       "name": "Root Pouch Boxer line ROUGE 250g/m2",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-rouge-250g-m2-772",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2549,7 +2477,6 @@
       "name": "Root Pouch Boxer Line NOIR 260g/m2 poignées",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-boxer-line-noir-260g-m2-poignees-776",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2578,7 +2505,6 @@
       "name": "Root Pouch THIN BLACK PROPAGATION",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/root-pouch-thin-black-propagation-777",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2637,7 +2563,6 @@
       "name": "COMPRESSEUR AIR PRO CH. AUSTEN 3600l/H ET60",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/caet60-compresseur-air-pro-ch-austen-3600l-h-et60-781",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2654,7 +2579,6 @@
       "name": "COMPRESSEUR AIR PRO CH. AUSTEN 7200l/H ET120",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/caet120-compresseur-air-pro-ch-austen-7200l-h-et120-782",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2671,7 +2595,6 @@
       "name": "COMPRESSEUR AIR PRO CH. AUSTEN 2400l/H ET40",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/caet40-compresseur-air-pro-ch-austen-2400l-h-et40-783",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2688,7 +2611,6 @@
       "name": "COMPRESSEUR AIR PRO CH. AUSTEN 3000l/H ET50",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/caet50-compresseur-air-pro-ch-austen-3000l-h-et50-784",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2705,7 +2627,6 @@
       "name": "COMPRESSEUR AIR PRO CH. AUSTEN ET200",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/caet200-compresseur-air-pro-ch-austen-et200-785",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2722,7 +2643,6 @@
       "name": "SEAU + COUVERCLE NOIR",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/seau-couvercle-noir-786",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2757,7 +2677,6 @@
       "name": "SEAU + COUVERCLE BLANC + avec anse",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/seau-couvercle-blanc-avec-anse-787",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2804,7 +2723,6 @@
       "name": "FORMATION PRO MANUEL TCO GRANDES CULTURES",
       "category": "Hors périmètre et usages non établis",
       "scope": "outside",
-      "sourceUrl": "https://terralba.eu/shop/fgc-formation-pro-manuel-tco-grandes-cultures-788",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2821,7 +2739,6 @@
       "name": "FORMATION MANUEL SUR LES TCO TERRAINS SPORTIFS",
       "category": "Hors périmètre et usages non établis",
       "scope": "outside",
-      "sourceUrl": "https://terralba.eu/shop/ftco-formation-manuel-sur-les-tco-terrains-sportifs-789",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2838,7 +2755,6 @@
       "name": "KITS pour Machines TCO fûts noirs",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/kits-pour-machines-tco-futs-noirs-819",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2867,7 +2783,6 @@
       "name": "DIFFUSEUR AIR HAILEA AIR STONE",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/diffuseur-air-hailea-air-stone-835",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2891,7 +2806,6 @@
       "name": "DIFFUSEUR AIR RENFORCE HAILEA AIR STONE",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/diffuseur-air-renforce-hailea-air-stone-836",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2920,7 +2834,6 @@
       "name": "Tuyau 6x8mm 2M pour compresseur et diffuseur Hailea",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/tuyau-tuyau-6x8mm-2m-pour-compresseur-et-diffuseur-hailea-837",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2938,7 +2851,6 @@
       "name": "POMPE AIR 432l/H ACO-9602",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/pompe-air-432l-h-aco-9602-840",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2953,7 +2865,7 @@
       "model": "ACO-9602",
       "use": "Pompe pour l’aération de préparation ; ne ventile pas le bâtiment.",
       "checkedArtwork": {
-        "src": "/placard/terralba/hailea-aco-9602.webp",
+        "src": "/placard/equipement/hailea-aco-9602.webp",
         "alt": "Pompe d’aération Hailea ACO-9602, corps gris, molette verte et deux raccords."
       },
       "integrationNote": "Pompe de rechange pour la cuve TCO de 11 L. Répare la panne d’aération simulée, sans modifier le débit nominal."
@@ -2963,7 +2875,6 @@
       "name": "Thermo-plongeur Chauffe-eau HAILEA",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/thermo-plongeur-chauffe-eau-hailea-842",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -2986,7 +2897,6 @@
       "name": "GUANO DE VERS DE FARINE 400µ : croissance et floraison",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/guano-de-vers-de-farine-400-croissance-et-floraison-846",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3045,7 +2955,6 @@
       "name": "KITS PRO pour Machines TCO",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/kits-pro-pour-machines-tco-851",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3080,7 +2989,6 @@
       "name": "Filtres pour TCO 400µ",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/filtres-pour-tco-400-853",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3116,7 +3024,6 @@
       "name": "MATERIEL TCO pour cuve 1000L",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/materiel-tco-pour-cuve-1000l-855",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3145,7 +3052,6 @@
       "name": "Packs germination : DEMETEARTH SYSTEM",
       "category": "Packs de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/packs-germination-demetearth-system-931",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3174,7 +3080,6 @@
       "name": "MACHINE COMPLETE TCO PRO avec pack TCO : Demetearth System 30-60-120L",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/machine-complete-tco-pro-avec-pack-tco-demetearth-system-30-60-120l-942",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3201,7 +3106,6 @@
       "name": "MIX TCO AACT : Demetearth",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/mix-tco-aact-demetearth-965",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3230,7 +3134,6 @@
       "name": "Filtres pour TCO 200µ",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/filtres-pour-tco-200-968",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3265,7 +3168,6 @@
       "name": "Exclue : TERREAU HORTICOLE enrichi TCO à 1/10e, in & out",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/https-terralba-eu-shop-terreau-horticole-991",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3303,7 +3205,6 @@
       "name": "Pot Géotextile Gronest - Noir 350g/m2 X10",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-gronest-noir-992",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3392,7 +3293,6 @@
       "name": "Kit Semis : terreau horticole TCO + lombricompost + perlite et vermiculite + mélasse",
       "category": "Packs de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/kit-semis-terreau-horticole-tco-lombricompost-perlite-et-vermiculite-melasse-997",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3409,7 +3309,6 @@
       "name": "Gronest Transplanter Noir X5",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/gronest-transplanter-noir-x5-1046",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3450,7 +3349,6 @@
       "name": "EXTRAIT CONCENTRE ORTIE 1000ML",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/extrait-concentre-ortie-1000ml-1061",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3467,7 +3365,6 @@
       "name": "Cendres de Coques de Ricin - floraison NPK 0,1/18,6/16,5",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/cendres-de-coques-de-ricin-floraison-npk-0-1-18-6-16-5-1081",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3520,7 +3417,6 @@
       "name": "Tourteau de KARANJA - croissance NPK 4,4/5,2/2",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/tourteau-de-karanja-croissance-npk-4-4-5-2-2-1082",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3567,7 +3463,6 @@
       "name": "Pot Géotextile Gronest - Gris 350g/m2 X10",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-gronest-gris-350g-m2-x10-1086",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3644,7 +3539,6 @@
       "name": "Pot Géotextile Transplanter Gronest - Gris X10",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-transplanter-gronest-gris-x10-1090",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3679,7 +3573,6 @@
       "name": "Pot Géotextile Transplanter Gronest - Noir X10",
       "category": "Pots et contenants de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/pot-geotextile-transplanter-gronest-noir-x10-1091",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3720,7 +3613,6 @@
       "name": "FLEURS Indoor Supersoil Orange Bud 2025",
       "category": "Hors périmètre et usages non établis",
       "scope": "outside",
-      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1103",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3746,10 +3638,9 @@
     },
     {
       "id": "1118",
-      "name": "Panier Culture Intérieur + Terreau TERRALBA + Pots Gronest ou Root Pouch",
+      "name": "Panier Culture Intérieur + Terreau + Pots Gronest ou Root Pouch",
       "category": "Packs de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/panier-culture-interieur-terreau-terralba-pots-gronest-ou-root-pouch-1118",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3772,7 +3663,6 @@
       "name": "Endomycorhizes RHIZOPHAGUS IRREGULARIS, semis, croissance",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/endomycorhizes-rhizophagus-irregularis-semis-croissance-1122",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3815,7 +3705,6 @@
       "name": "Levures Saccharomyces Cerevisiae, structure du sol, décomposeur",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/levures-saccharomyces-cerevisiae-structure-du-sol-decomposeur-1123",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3862,7 +3751,6 @@
       "name": "TERREAU HORTICOLE enrichi TCO 1/10e + bacillus + endomychorizes",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/https-terralba-eu-shop-terreau-horticole-1194",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3888,10 +3776,9 @@
     },
     {
       "id": "1216",
-      "name": "Ollas / Oyas bouteille, idéal potager - TERRALBA",
+      "name": "Ollas / Oyas bouteille, idéal potager",
       "category": "Irrigation passive",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ollas-oyas-bouteille-ideal-potager-terralba-1216",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -3935,10 +3822,9 @@
     },
     {
       "id": "1222",
-      "name": "Ollas / Oyas Triangle, idéal pots - TERRALBA",
+      "name": "Ollas / Oyas Triangle, idéal pots",
       "category": "Irrigation passive",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/ollas-oyas-triangle-ideal-pots-terralba-1222",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4004,7 +3890,6 @@
       "name": "Spray organique eMC Citrus 1000ml nettoyage ustensiles",
       "category": "Prévention et entretien",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/spray-organique-emc-citrus-1000ml-nettoyage-ustensiles-1224",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4022,7 +3907,6 @@
       "name": "ACCESSOIRES pour diffuseur air 100x18mm",
       "category": "Atelier TCO et pièces",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/accessoires-pour-diffuseur-air-1232",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4039,7 +3923,6 @@
       "name": "Anciens paniers cultures sol vivant universel : avec batguano flo",
       "category": "Packs de culture",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/anciens-paniers-cultures-sol-vivant-universel-avec-batguano-flo-1274",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4068,7 +3951,6 @@
       "name": "FLEURS AB sol vivant Indica A6 2025 EXT",
       "category": "Hors périmètre et usages non établis",
       "scope": "outside",
-      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1282",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4097,7 +3979,6 @@
       "name": "FLEURS AB sol vivant 2025 Haze IBL7 GREEN HOUSE",
       "category": "Hors périmètre et usages non établis",
       "scope": "outside",
-      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1283",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4120,7 +4001,6 @@
       "name": "Extraits Solubles d'Acides Humiques et Fulviques",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/extraits-solubles-d-acides-humiques-et-fulviques-1307",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4173,7 +4053,6 @@
       "name": "Concentré protéique de Luzerne Bio",
       "category": "Nutrition et corrections",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/concentre-proteique-de-luzerne-bio-1308",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4226,7 +4105,6 @@
       "name": "Malte d'Orge Bio en grains",
       "category": "Vie du sol et préparations",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/malte-d-orge-bio-en-grains-1309",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4273,7 +4151,6 @@
       "name": "Zéolithe de Chabasite + Biochar Micronisé",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/zeolithe-de-chabasite-biochar-micronise-1310",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4320,7 +4197,6 @@
       "name": "OXYBOOST : Nettoyage et Oxygénation",
       "category": "Prévention et entretien",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/oxyboost-nettoyage-et-oxygenation-1324",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4344,7 +4220,6 @@
       "name": "AZOMITE EN GRANULES : Aération du sol, Oligo-éléments X77",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/azomite-en-granules-aeration-du-sol-oligo-elements-x77-1373",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4397,7 +4272,6 @@
       "name": "Zéolithe Chabasite 2-5mm : Dépolluant Sol Naturel & Rétention d'Eau",
       "category": "Substrats et amendements",
       "scope": "game",
-      "sourceUrl": "https://terralba.eu/shop/zeolithe-chabasite-07-2mm-1402",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4446,7 +4320,6 @@
       "name": "FLEURS Black Berzerker by Original Growing - Indoor",
       "category": "Hors périmètre et usages non établis",
       "scope": "outside",
-      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1422",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4475,7 +4348,6 @@
       "name": "FLEURS Captain Crunch by Original Growing - Indoor",
       "category": "Hors périmètre et usages non établis",
       "scope": "outside",
-      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1424",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4504,7 +4376,6 @@
       "name": "FLEURS Skunk Works by l'Herbe Enchantée - Outdoor",
       "category": "Hors périmètre et usages non établis",
       "scope": "outside",
-      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1425",
       "sourceDate": "2026-12-08",
       "variants": [
         {
@@ -4527,7 +4398,6 @@
       "name": "FLEURS Zombie Kush by l'Herbe Enchantée - Outdoor",
       "category": "Hors périmètre et usages non établis",
       "scope": "outside",
-      "sourceUrl": "https://terralba.eu/shop/cbd-bio-1426",
       "sourceDate": "2026-12-08",
       "variants": [
         {

@@ -892,9 +892,9 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
           const floor = projectEquipment(tcoPosition.x + .5, .02, tcoPosition.y + .5);
           const side = Math.max(32, scale * 1.15);
           return <g data-tco-floor-marker="" data-x={tcoPosition.x} data-y={tcoPosition.y}>
-            <title>Cuve TCO Terralba</title>
+            <title>Cuve TCO</title>
             <polygon points={footprint({ ...tcoPosition, width: 1, height: 1 })} fill="#e1dcc5" stroke="#38534b" strokeWidth="1.2"/>
-            <image href="/placard/terralba/terralba-kit-tco-11l.webp" x={floor.x - side / 2} y={floor.y - side * .88} width={side} height={side} />
+            <image href="/placard/equipement/kit-tco-11l.webp" x={floor.x - side / 2} y={floor.y - side * .88} width={side} height={side} />
           </g>;
         })()}
         {visibleHandling.map(item => {

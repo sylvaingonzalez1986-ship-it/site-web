@@ -6,7 +6,14 @@ import catalog from "./kq-terralba-shop.json";
 
 const offers=KQ_TERRALBA_CARE_SELECTION.map(({code})=>({code,kind:"consumable",...getKqWarehouseInputPack(code)!}));
 
-describe("selected Terralba care shelf", ()=>{
+describe("selected care shelf", ()=>{
+ it("keeps supplier mentions and links out of the entire client catalogue",()=>{
+  expect(JSON.stringify(catalog)).not.toMatch(/terralba|https?:\/\//i);
+  expect(catalog.entries.flatMap(entry=>entry.checkedArtwork?.src ?? [])).toEqual([
+   "/placard/equipement/kit-tco-11l.webp",
+   "/placard/equipement/hailea-aco-9602.webp",
+  ]);
+ });
  it("hides only the redundant unowned 1.5 L offer",()=>{
   expect(isKqOllaListed("wepot-15",false)).toBe(false);
   expect(isKqOllaListed("wepot-15",true)).toBe(true);

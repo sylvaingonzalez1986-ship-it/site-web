@@ -40,13 +40,15 @@
 /* A compact field reading: instrument selectors, a measured gap, then action. */
 .visualNutrition{padding:0;border:0;background:transparent!important}
 .visualNutrition .mineralPicker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem;margin:0 0 .55rem}
-.mineralPicker button[data-element]{display:flex;align-items:center;justify-content:center;gap:.22rem;min-width:0;min-height:44px;padding:0 .2rem;color:#fff4d8;background:#27483b;border:1px solid #97815b;border-radius:.32rem;font-size:1rem}
+.visualNutrition .mineralPicker button[data-element]{display:flex;align-items:center;justify-content:center;gap:.22rem;min-width:0;min-height:44px;padding:0 .2rem;color:#e8e4d1;background:none;border:0;border-radius:0;box-shadow:none;font-size:1rem}
 .mineralPicker button svg{width:15px;height:15px;color:#bfdfb2}
 .mineralPicker button:is([data-mineral-state=short],[data-mineral-state=deficient]) svg{color:#ffc49c}
 .mineralPicker button[data-mineral-state=access-limited] svg{color:#a7e5f7}
 .mineralPicker button[data-mineral-state=unknown] svg{color:inherit;opacity:.73}
-.mineralPicker button[data-element][aria-pressed=true]{background:#ffe5a7;color:#213b2e;border-color:#ffe5a7;box-shadow:inset 0 -3px #a87430}
-.mineralPicker button[data-element][aria-pressed=true] svg{color:#283f31}
+.visualNutrition .mineralPicker button[data-element][aria-pressed=true]:enabled{
+ background:none;box-shadow:inset 0 -2px #efbb4b;color:#ffda8b
+}
+.visualNutrition .mineralPicker button[data-element][aria-pressed=true] svg{color:inherit}
 .mineralPicker button:focus-visible{outline:2px solid #fff4d8;outline-offset:2px}
 .nutrientSnapshot{color:#20382c;background:#fff0cd;border:1px solid #c99953;border-radius:.4rem;padding:.55rem .65rem}
 .snapshotHeading,.uptakeNumbers{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.08rem .4rem}
@@ -67,7 +69,23 @@
 .snapshotReason{display:flex;align-items:flex-start;gap:.32rem;margin-top:.38rem;font:600 .83rem/1.26 system-ui,sans-serif}
 .snapshotReason svg{flex:none}
 .visualNutrition .detailNutrition{border-top:1px solid #a48f695e}
-.visualNutrition .detailNutrition>summary{font-size:.84rem;padding:.48rem 0;min-height:39px}
-.visualNutrition .balanceTiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem}
+.visualNutrition .detailNutrition{padding-top:.4rem}
+.visualNutrition .balanceTiles{grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr));gap:.25rem}
+.visualNutrition .balanceTiles dd{margin:0}
 .visualNutrition .balanceTiles>div{padding:.25rem;border-color:#b69c67;font-size:.73rem}
 .balanceTiles dd{font-size:1.1rem;font-variant-numeric:tabular-nums}
+
+.visualNutrition[data-mode=menu] .mineralPicker{grid-template-columns:repeat(4,minmax(44px,1fr)) minmax(4.3rem,1.3fr);gap:.22rem;margin:0}
+.visualNutrition .mineralPicker[role=group]{margin-top:0;border-bottom:1px solid #decfa335}
+.visualNutrition[data-mode=menu] .nutrientSnapshot{padding:0;border:0;background:none;color:inherit}
+.brief{display:flex;align-items:center;justify-content:center;gap:.22rem .5rem;flex-wrap:wrap;font-size:.84rem;padding:.25rem 0 .36rem;font-variant-numeric:tabular-nums}
+.brief span{color:var(--cutaway-muted)}
+.brief span:is([data-state=deficient],[data-state=short]){color:#ffbf90}
+.brief span[data-state=access-limited]{color:#a7e5f7}
+@media(max-height:560px){
+ .visualNutrition .brief{padding-block:.14rem .22rem;font-size:.81rem}
+}
+.visualNutrition[data-mode=menu] .brief{color:var(--cutaway-ink);padding:.38rem 0}
+@media(max-height:560px){
+ .visualNutrition[data-mode=menu] .brief{padding-block:.16rem}
+}

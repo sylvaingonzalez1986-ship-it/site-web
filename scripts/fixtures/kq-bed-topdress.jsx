@@ -28,7 +28,7 @@ window.fetch=(url,options={})=>{
  const habitat={active:true,pressure:"none",samples:3,water:66,airIndex:51,airNow:false};
  const body={
   zones:[{id:"north",name:"Bac Nord",area:2,running:true}],cashCents:20000,inventory:{},rules:{ingredients:{}},
-  livingSoil:{requiredZoneIds:["north"],mlPerM2:250000,compostFree:0,topdressAvailable:true,mulchDuringCulture:true,
+  livingSoil:{requiredZoneIds:["north"],mlPerM2:250000,compostFree:0,mycorrhizaAvailable:true,topdressAvailable:true,mulchDuringCulture:true,
    mulchOptions:all,mulchStock:{"terralba-comfrey":record?0:2},mulchWorkMinutes:record?90:120,beds:{north:{
     area:2,volumeMl:500000,revision:record?4:3,cycles:0,covered:true,springtails:false,reserve:2,careDue:false,feedReadyAt:null,
     mulch,topdress:record,timeline:{events:[]},colonies:{habitat,worms:{points:0,status:"absent",capacity:4},springtails:{points:0,status:"absent",capacity:4}},
@@ -43,4 +43,7 @@ const cycle={version:1,profileVersion:2,plantedAt:"2026-12-15T12:00:00Z",stage:"
 ]};
 createRoot(document.querySelector("#root")).render(<main data-kq-skin="estran"><KqLivingBedControls zoneId="north"
  careInsideCutaway cultureCycle={cycle} cultureServerNow={Date.parse(at)} cultureStage="Croissance" disabled={false}
- onPaid={()=>{}} onOpenNutrition={code=>{bench.liquid=code;}}/></main>);
+ preparations={{state:{cashCents:20000,items:["CARE-TERRALBA-LC1","CARE-TERRALBA-RI1"].map(code=>({
+   kind:"consumable",code,availableQuantity:0,reservedQuantity:0,packPriceCents:690,chargesPerPack:code.endsWith("LC1")?10:1,
+ }))},busy:false,uncertain:false,act:()=>{throw new Error("Achat non sollicité");}}}
+ onOpenHealth={()=>{bench.examine=true;}} onPaid={()=>{}} onOpenNutrition={code=>{bench.liquid=code;}}/></main>);

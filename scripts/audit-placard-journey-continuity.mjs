@@ -489,7 +489,7 @@ const request=async(input,init={})=>{
     nutritionDosesAvailable:0,nutritionStock:zero,nutritionReserved:zero,stations:[],zones:[],cycles:[],history:[]}});
  }
  if(scenario.startsWith('resume-care') && !cutawayWaterScenario && method==='GET' && path==='/api/arena/placard/warehouse/medium')
-  return response({zones:[],livingSoil:{beds:{}}});
+  return response({cashCents:production.cashCents,zones:[],inventory:{},lots:[],rules:{ingredients:{},recipes:{}},livingSoil:{beds:{}}});
  if((scenario.startsWith('resume-care') || scenario==='zone-settings-old-bed' || ${trimJourneyOnly}) && method==='GET' && path==='/api/arena/placard/warehouse/care-orders')return response({serverNow:new Date(production.clock).toISOString(),needs:[],missions:[],programs:[],...(${zoneHealthOnly || inputOrderOnly}?{network:{stations:[],zones:[],cycles:[],history:[],nutritionStock:{'WAREHOUSE-NUTRITION-BASE':0,'WAREHOUSE-NUTRITION-SUPPLEMENT':0},nutritionReserved:{'WAREHOUSE-NUTRITION-BASE':0,'WAREHOUSE-NUTRITION-SUPPLEMENT':0}}}:{})});
  if(scenario==='zone-settings-old-bed' && method==='GET' && path==='/api/arena/placard/warehouse/medium')return response({cashCents:production.cashCents,zones:[],inventory:{},rules:{ingredients:{}},livingSoil:{beds:{}}});
  if(path.endsWith('/contracts'))return response({error:'Contrats hors périmètre de cette recette.'},404);
@@ -1438,6 +1438,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       const before=(await fixture()).production.cashCents;
       await press('[data-plan-access-list] > summary');
       await press('[data-plan-access-list] [data-warehouse-zone-chip]');
+      await page.waitForSelector(zone+' [data-zone-culture-panel] [data-culture-run]',{visible:true});
       await press(zone+' [data-zone-section=care]');
       const irrigation=zone+' [data-zone-intrants]';
       await press(irrigation+' > summary');
@@ -1470,13 +1471,26 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       await press(zone+' button[aria-label="Fermer"]');
       await press('[data-warehouse-general-shop]');
       const shop='dialog[data-warehouse-shop][open]';
-      if(width===390) await page.select(shop+' label select','nutrition');
-      else await press(shop+' [data-warehouse-shop-category=nutrition]');
-      const shopItem=shop+' [data-warehouse-supply="CARE-ORGANIC-FEED"]';
-      await page.waitForFunction((sel,due)=>document.querySelector(sel)?.textContent.includes(due),{},shopItem,due);
-      assert.equal(await page.$eval(shopItem+' [data-supply-stock]',el=>el.dataset.supplyStock),'0','still in transit in the shop');
+      await page.waitForSelector(shop,{visible:true});
+      assert.equal(await page.$(shop+' [data-warehouse-shop-category="nutrition"]'),null);
+      assert.equal(await page.$(shop+' select option[value="nutrition"]'),null);
+      assert.equal(await page.$(shop+' [data-warehouse-supply]'),null);
       await press(shop+' [aria-label="Fermer le catalogue"]');
+      const dashboard='dialog[data-warehouse-dashboard][open]';
+      const openReserve=async()=>{
+        const management='details:has([data-warehouse-open-reserve])';
+        if(!await page.$(management+'[open]')) await press(management+' > summary');
+        await press('[data-warehouse-open-reserve]');
+        await page.waitForSelector(dashboard+' [data-warehouse-input-catalog]:enabled');
+        await press(dashboard+' [data-warehouse-input-catalog]');
+      };
+      await openReserve();
+      const reserveItem=dashboard+' [data-warehouse-supply="CARE-ORGANIC-FEED"]';
+      await page.waitForFunction((sel,due)=>document.querySelector(sel)?.textContent.includes(due),{},reserveItem,due);
+      assert.equal(await page.$eval(reserveItem+' [data-supply-stock]',el=>el.dataset.supplyStock),'0','still in transit in the reserve');
+      await press(dashboard+' [aria-label="Fermer le bilan"]');
       await press('[data-plan-access-list] [data-warehouse-zone-chip]');
+      await page.waitForSelector(zone+' [data-zone-culture-panel] [data-culture-run]',{visible:true});
       await press(zone+' [data-zone-section=care]');
       await press(stock+' > details > summary');
       await press(cards+' [data-incident-category=input]');
@@ -1487,10 +1501,8 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       assert.equal(await page.$(row+' [data-incident-product]'),null);
       await layout(); await screenshot('soins-reserve-sans-incident-'+width);
       await press(zone+' button[aria-label="Fermer"]');
-      await press('[data-warehouse-general-shop]');
-      if(width===390) await page.select(shop+' label select','nutrition');
-      else await press(shop+' [data-warehouse-shop-category=nutrition]');
-      await page.waitForSelector(shopItem+' [data-supply-stock="1"]',{visible:true});
+      await openReserve();
+      await page.waitForSelector(reserveItem+' [data-supply-stock="1"]',{visible:true});
       results.push({width,healthyBed:true,oneStockList:true,solutionsSeparate:true,costAndDelay:true,retrySameKey:true,oneDebit:true,arrivedInReserve:true,noTreatment:true});
     }
     for(const width of [390,844]){
@@ -1503,6 +1515,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       await activate('[data-plan-access-list] > summary');
       await activate('[data-plan-access-list] [data-warehouse-zone-chip]');
       const zone='[data-warehouse-unified-zone][open]';
+      await page.waitForSelector(zone+' [data-zone-culture-panel] [data-culture-run]',{visible:true});
       await activate(zone+' [data-zone-section=care]');
       await activate(zone+' [data-zone-health-toggle]');
       assert.equal(await page.$eval(zone+' [data-zone-care-reserve]',el=>el.hidden),true);

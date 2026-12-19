@@ -133,7 +133,6 @@
 .actionPanel :global([data-bed-confirmation])>p{color:var(--cutaway-ink);font:500 1rem/1.45 system-ui,sans-serif}
 .actionPanel :global([data-bed-confirmation])>p[role="alert"]{color:#ffd2b8}
 .actionPanel :global([data-bed-confirmation]) button[data-primary]:not(:disabled){background:#f1ce7f;color:#172e25;border-color:#ffe8b1}
-.actionPanel :global([data-bed-soil-products]){background:var(--cutaway-card);color:var(--cutaway-ink);border-color:var(--cutaway-rule)}
 .actionPanel :is(:global([data-bed-root-diagnosis]),:global([data-root-mineral])){scroll-margin-block-start:4rem}
 .actionPanel :is(p,li,label,small){overflow-wrap:break-word}
 .actionPanel :is(input,select),.placePanel input[type=range]{max-width:100%}
@@ -180,9 +179,6 @@
  .dialog .cutawayDashboard :global([data-bed-dashboard]){--console-dial:40px}
  .dock:has(.cutawayDashboard) .actionPanel{max-height:min(51dvh,13.2rem)}
 }
-.nutritionActions{display:flex;flex-wrap:wrap;gap:.3rem;margin:.5rem 0;align-items:start}
-.nutritionActions button{min-height:44px;font-size:.81rem;padding:.29rem .46rem}
-.nutritionActions button[data-nutrition-next]:not(:disabled){background:#f1ce7f;color:#172e25;border-color:#ffe8b1}
 .actionPanel[data-cutaway-panel=life] .panelShortcuts{margin:.5rem 0 0}
 .actionPanel[data-cutaway-panel=life] .panelShortcuts button{min-height:44px;font-size:.81rem}
 
@@ -214,7 +210,6 @@
 .nutrientRoute h3{margin:0;font:inherit;font-weight:700}
 .nutrientRoute b{color:#d5eea1}
 .nutrientRoute small{font-size:.77rem;color:#f2dfb6}
-.nutrientShortcut{justify-self:start;margin:.2rem .52rem}
 .nutrientNotice{pointer-events:auto;justify-self:start;display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;
  padding:.23rem .36rem .23rem .55rem;max-width:100%;background:#172d24;color:#fff4d9;border:1px solid #ac9258;border-radius:.42rem}
 .nutrientNotice:has(button)>span{flex:1}
@@ -311,4 +306,56 @@
     border-color:ButtonText;
   }
   .dialog :is(.topActions,.cutawayJumps,.zoom,.bottom,.training) button:is(.exit,[aria-pressed=true],[aria-expanded=true],[data-free-confirm],[data-bed-training-apply]) {border-color:Highlight}
+}
+
+/* Keep the sheet within the space left by the two rows of instruments. */
+.dialog .actionPanel[data-cutaway-panel=reserve] {
+  box-sizing:border-box;min-width:0;max-height:min(65dvh,calc(100dvh - 14rem));scroll-padding-block-start:3.35rem;
+}
+.actionPanel[data-cutaway-panel=reserve]>header{padding:.18rem .48rem;gap:.5rem}
+.actionPanel[data-cutaway-panel=reserve] .noteBody{padding:.38rem .5rem .5rem}
+.actionPanel[data-cutaway-panel=reserve] .noteBody>p{margin:0 0 .4rem}
+.reserveCount{margin-inline-start:auto;font-size:.88rem;color:#e3d6b7}
+.reserveCount b{color:#ffdc86;font-variant-numeric:tabular-nums}
+@media (max-height:560px) and (orientation:portrait){
+ .dock:has(.actionPanel[data-cutaway-panel=reserve]) .bottom{display:none}
+ .dialog .actionPanel[data-cutaway-panel=reserve]{max-height:calc(100dvh - 11.5rem)}
+}
+@media (orientation:landscape) and (max-height:540px){
+ .chrome:has(.actionPanel[data-cutaway-panel=reserve]) .dock{
+   grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:end;
+ }
+ .dialog .dock:has(.cutawayDashboard) .actionPanel[data-cutaway-panel=reserve]{
+   width:100%;grid-column:1;grid-row:span 2;max-height:calc(100dvh - 5rem);
+ }
+ .dock:has(.actionPanel[data-cutaway-panel=reserve])>[data-farm-guide-host]{grid-column:1/-1}
+ .dock:has(.actionPanel[data-cutaway-panel=reserve]) :is(.bottom,.cutawayDashboard){grid-column:2}
+ .dock:has(.actionPanel[data-cutaway-panel=reserve]) .bottom{align-self:end}
+}
+@media(max-height:560px){
+ .actionPanel[data-cutaway-panel=reserve]>header{padding-block:.04rem}
+ .actionPanel[data-cutaway-panel=reserve] .noteBody{padding-block:.16rem .22rem}
+}
+.actionPanel[data-cutaway-panel=reserve]>header button{
+ background:none;border:0;box-shadow:none;color:var(--cutaway-muted);font:500 1.45rem/1 system-ui
+}
+.actionPanel[data-cutaway-panel=reserve]>header button:hover:enabled{color:#ffda8b}
+/* Nutrition already shows the active nutrient alerts. Keep the dials on screen
+   even when the plant name and stage take two lines on a phone. */
+.chrome:has([data-cutaway-panel=reserve]:not([hidden])) .top [data-bed-foliage],
+.chrome:has([data-nutrition-page=menu]) [data-bed-dashboard-notice]{display:none}
+@media(max-height:730px){.chrome:has([data-cutaway-panel=reserve]:not([hidden])) .viewTools{visibility:hidden}}
+.actionPanel[data-cutaway-panel=reserve]>header strong{font-size:1.04rem}
+@media (orientation:portrait) and (max-height:700px){
+ .chrome:has([data-cutaway-panel=reserve]:not([hidden])) .top p:first-of-type{display:none}
+ .chrome:has([data-cutaway-panel=reserve]:not([hidden])){row-gap:.14rem}
+ .dock:has([data-cutaway-panel=reserve]:not([hidden])){gap:.24rem}
+}
+.dialog .bottom:has([data-zone-open]) button{border-image:none;border:0;border-radius:0;background:transparent;box-shadow:none;padding-inline:.35rem;font-size:clamp(.76rem,3.55vw,.96rem);text-shadow:0 1px 3px #000}
+.dialog .bottom:has([data-zone-open]) [data-zone-open]{color:#ffda8b}
+.dialog .bottom:has([data-zone-open]) button:is(:hover,[aria-pressed=true]){color:#ffda8b;text-decoration:underline}
+.dialog .actionPanel:is([data-cutaway-panel=shop],[data-cutaway-panel=olla]){max-height:calc(100dvh - 13rem)}
+@media(max-height:500px){
+ .dialog .dock:has(.cutawayDashboard) .actionPanel:is([data-cutaway-panel=shop],[data-cutaway-panel=olla]){max-height:65dvh}
+ .dock:has(.actionPanel:is([data-cutaway-panel=shop],[data-cutaway-panel=olla])) :is(.bottom,.cutawayDashboard){display:none}
 }

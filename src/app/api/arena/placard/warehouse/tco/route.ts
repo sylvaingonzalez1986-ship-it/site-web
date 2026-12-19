@@ -3,7 +3,8 @@ import { readRequestBody } from "@/lib/body-size-guard";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
-import { KQ_TCO_ACCOUNT, parseKqTcoRequest } from "@/lib/kq-tco-workbench";
+import { withKqInputLabel } from "@/lib/supabase/kq-input-labels";
+import { KQ_TCO_ACCOUNT, parseKqTcoRequest, type KqTcoSnapshot } from "@/lib/kq-tco-workbench";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { settleKqCultureCycles } from "@/lib/supabase/kanab-quest-culture-cycle-backend";
 
@@ -69,7 +70,9 @@ async function handle(request?: Request) {
       const known = result.error.message.split(/[^a-z_]/).find(token => Object.hasOwn(errors, token));
       return known ? json({ error: errors[known] }, 409, user) : json({ error: "Atelier TCO momentanément indisponible." }, 503, user);
     }
-    return result.data ? json(result.data, 200, user) : json({ error: errors.kq_tco_profile }, 409, user);
+    const snapshot: KqTcoSnapshot = result.data;
+    if (!snapshot) return json({ error: errors.kq_tco_profile }, 409, user);
+    return json({ ...snapshot, serviceParts: snapshot.serviceParts?.map(withKqInputLabel) }, 200, user);
   } catch {
     return json({ error: "Atelier TCO momentanément indisponible." }, 503, user);
   }

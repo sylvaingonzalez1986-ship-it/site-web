@@ -1,3 +1,4 @@
+import {withKqMediumLabels} from "@/lib/supabase/kq-input-labels";
 import {withKqBedPbi} from "@/lib/supabase/kq-bed-pbi-reading-backend";
 import { NextResponse } from "next/server";
 import { readRequestBody } from "@/lib/body-size-guard";
@@ -107,7 +108,7 @@ async function requestMedium(request?:Request,refreshHabitat=false) {
   const observation=refreshHabitat||movedIndividual||withdrawnGroup?await getKqWarehouseCareWithClock(account):undefined;
   if(withdrawnGroup&&observation)await settleKqIncidents(account,observation.clock);
   if(!refreshHabitat&&(action?.startsWith("bed-companion-")||action==="bed-mulch"||action==="bed-topdress"||action==="bed-mulch-remove"||action==="bed-water-rest"||action==="bed-arthropod-reseed"||action==="bed-fauna-reseed"||action==="bed-fauna-reinforce"||action==="bed-mycorrhiza-inoculate"))await getKqWarehouseCare(account);
-  if(received?.command.action==="fill-olla"||received?.command.action==="repot"||received?.command.action==="bed-topdress")await settleKqCultureCycles(account);
+  if(action?.startsWith("bed-olla-")||received?.command.action==="fill-olla"||received?.command.action==="repot"||received?.command.action==="bed-topdress")await settleKqCultureCycles(account);
   const {data,error}=await createSupabaseServiceClient().rpc("rpc_kq_medium",{p_user_id:account,p_request_key:received?.requestKey??null,p_command:received?.command??null});
   if(error){
     const token=error.message.split(/[^a-z_]/).find(x=>Object.hasOwn(feedback,x));
@@ -117,7 +118,8 @@ async function requestMedium(request?:Request,refreshHabitat=false) {
   }
   if(!data)return respond({error:feedback.kq_medium_profile},409,account);
   const observedZone=withdrawnGroup?.zoneId??movedIndividual?.zoneId??(refreshHabitat&&request?new URL(request.url).searchParams.get("zone"):null);
-  return respond(observedZone&&observedZone.length<=80?await withKqBedPbi(account,data,observedZone,observation?.clock):data,200,account);
+  const snapshot=observedZone&&observedZone.length<=80?await withKqBedPbi(account,data,observedZone,observation?.clock):data;
+  return respond(withKqMediumLabels(snapshot),200,account);
  }catch{return respond({error:"Atelier momentanément indisponible."},503,account);}
 }
 export async function GET(request:Request){const habitat=!!request&&new URL(request.url).searchParams.get("habitat")==="1";return habitat?requestMedium(request,true):requestMedium();}

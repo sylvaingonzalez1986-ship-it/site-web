@@ -1,10 +1,31 @@
 {
+  "amenagementZone20261219": {
+    "base": "db6ef1f48a00bd143e84972f622bdefdcf9017c8",
+    "livraison": "Entrepôt pour la centrale et le matériel. Dans la coupe, Aménager ouvre les familles et la pose d’un lot d’ollas par zone. Un geste complète le niveau actuel. Vider le bac retire le lot.",
+    "simulation": "Couvertures de jeu arrondies à 0,5 / 1 / 2 / 3 m² pour 3 / 6 / 9 / 12 L. Prix fictifs. La réserve couvre 68 % des pertes sous 72, ou 48 % en bordure, uniquement en culture. Les individus suivis représentent une densité par m². Le rendement et les prix déjà calculés par surface restent inchangés.",
+    "verification": "Migration 20261219140000_kq_zone_ollas.sql à appliquer avant le client. Tests locaux sur base isolée et Chromium. KQ_TEST_COMPACT_PHONE=1 KQ_TEST_OLLAS=1 node scripts/audit-kq-active-bed-worms.mjs avec CHROME_PATH configuré. Safari physique et production non vérifiés."
+  },
+  "nutritionMobile20261219": {
+    "base": "8bd172e5607e83b273bd939eed9db9b0dba64227",
+    "livraison": "Six accès directs dans la coupe quand les fonctions sont disponibles. Visuels réalistes sans marque et détails au toucher. Catalogue, stocks, équipements et anciennes écritures nettoyés à l’affichage. Codes et prix inchangés.",
+    "visuels": "Échantillons et outils détourés recréés pour la grille. Étiquettes de la cuve et de deux ollas neutralisées à partir des illustrations du jeu. Vignettes des matières conservées.",
+    "verification": "Génération des types Next, tsc --noEmit, 368 tests Vitest. Parcours Chromium avec données fictives, dont les apports et le diagnostic des racines. Aperçu autonome testé de 320 × 502 à 1440 × 900. Aucune migration ni modification des données de production.",
+    "reproduction": "node scripts/audit-kq-bed-topdress.mjs puis node scripts/audit-kq-active-bed-worms.mjs. Relancer le second séparément avec KQ_TEST_ROOT_DIAGNOSIS=1 et KQ_TEST_ROOT_NITROGEN=1.",
+    "suite": "Vérifier sur Safari iPhone les six choix en portrait et en paysage, le retour arrière, le stock en livraison et une annulation."
+  },
   "exposition2G20261218": {
     "base": "c9aa30a",
     "livraison": "Trajets verticaux jusqu’au premier obstacle, aperçu réversible et affichage cohérent du direct. La lumière diffuse reste dans le moteur. Aucun changement de sauvegarde.",
     "verification": "48 tests ciblés, typage du composant et scénarios Chromium sur cinq formats. Après deux coupes, 2G² reçoit 0/5. Les deux feuilles restantes donnent successivement 4/5 et 5/5 lors du retrait. Le palissage du scénario 3G donne 0 puis 100 %.",
     "reproduction": "CHROME_PATH=/chemin/vers/chromium node scripts/audit-kq-plant-care.mjs --unified --rays",
     "suite": "Vérifier le toucher et la lisibilité sur Safari iPhone physique."
+  },
+  "boutiqueEntrepot20261219": {
+    "base": "8bd172e5607e83b273bd939eed9db9b0dba64227",
+    "livraison": "Retrait du rayon Intrants de la Boutique de l’Entrepôt sur mobile et ordinateur. Les achats restent dans Gestion de l’entrepôt → Réserve et dans les soins du bac. Le solde affiché suit les achats en réserve.",
+    "verification": "114 tests Vitest, TypeScript et ESLint. Sur Chromium à 402 et 1440 px, 11 rayons de matériel, 22 produits en réserve. Un achat fictif de 13,90 € crédite 100 doses et le solde de la boutique diminue du même montant.",
+    "reproduction": "node scripts/audit-warehouse-shop-first.mjs --room-rays-only puis node scripts/audit-placard-journey-continuity.mjs --input-order",
+    "suite": "Vérifier sur iPhone le retour de la réserve au plan et la lecture du solde."
   },
   "reauditCorrections20261218": {
     "date": "2026-12-18",

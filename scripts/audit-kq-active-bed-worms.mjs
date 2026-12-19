@@ -31,6 +31,29 @@ try{
   const wait=selector=>page.waitForSelector(selector,{visible:true,timeout:14000});
   const act=async selector=>{const el=await wait(selector);await el.evaluate(async e=>{e.scrollIntoView({block:"center"});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const box=e.getBoundingClientRect();const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);if(!e.contains(hit))throw new Error("Target covered: "+e.innerText+" by "+hit?.outerHTML.slice(0,200));});await el.tap();};
   const button=(label)=>"::-p-xpath(//dialog[@open]//button[normalize-space(.)='"+label+"'])";
+  if(process.env.KQ_TEST_OLLAS==="1"){
+   for(const installed of [false,true]){
+    await page.goto(`http://127.0.0.1:${port}/?ollas&trefle${installed?"&installed":""}`);
+    await act("[data-bed-ecosystem-open]");
+    if(installed)await page.screenshot({path:resolve(output,`${width}-cut.png`)});
+    await act("[data-zone-open]");
+    await wait("[data-zone-shop]");
+    assert.equal(await page.$$eval("[data-zone-shop] button",items=>items.length),6);
+    await page.screenshot({path:resolve(output,`${width}-shop.png`)});
+    await act("[data-zone-shop] button:first-child");
+    if(installed){
+     await wait("[data-zone-shop] meter");
+     assert.match(await page.$eval("[data-zone-shop]",e=>e.innerText),/Compléter 18 L/);
+     await page.screenshot({path:resolve(output,`${width}-refill.png`)});
+    }else{
+     await act('[data-zone-shop] button:has(img):nth-child(2)');
+     await act("[data-cutaway-placement] summary");await act(button("Choisir ce point"));
+     await wait("[data-bed-confirmation]");
+     assert.match(await page.$eval("[data-bed-confirmation]",e=>e.innerText),/30 L au total/);
+    }
+   }
+   assert.deepEqual(errors,[]);await page.close();console.log(width,"OK");continue;
+  }
   if(process.env.KQ_TEST_PASSIVE_ONLY==="1"){
    // Intercept only long test timers: RAF and the React transport remain real.
    await page.evaluateOnNewDocument(()=>{
@@ -292,6 +315,8 @@ try{
     await page.goto(`http://127.0.0.1:${port}/?myco&canopy=full&root-n=${fixture}`);
     await act("[data-bed-ecosystem-open]");
     await act('[data-cutaway-dashboard] [data-bed-panel=reserve]');
+    // A deficiency in P can take priority when N has recovered.
+    await act('dialog[open] [data-nutrient-select="n"]');
     const root=`[data-root-nitrogen-status="${fixture}"]`;
     await wait(root);
     assert.ok((await page.$eval(root,e=>e.textContent)).includes(expected));
@@ -333,6 +358,8 @@ try{
     await page.goto(`http://127.0.0.1:${port}/?myco&root-reading=${fixture}`);
     await act("[data-bed-ecosystem-open]");
     await act('[data-cutaway-dashboard] [data-bed-panel=reserve]');
+    await act('[data-nutrition-open="report"]');
+    await act('[data-nutrition-tab="roots"]');
     const root=`[data-bed-root-diagnosis="${expected}"]`;
     await wait(root);
     assert.match(await page.$eval(root,e=>e.textContent),fixture==="dry"?/Zone des racines sèche.*30\/100/s:/Pas d’alerte eau ou air.*62\/100/s);
@@ -559,7 +586,7 @@ try{
   await act(`${scope} [data-fauna-family="worms"]`);
   await wait(`${scope} [data-worm-guild="endogeic"] [data-bed-worms]`);
   assert.equal(await page.$(`${scope} [data-worm-guild="epigeic"] button`),null);
-  assert.match(await page.$eval(`${scope} [data-worm-guild="anecic"]`,el=>el.textContent),/éteinte.*après la culture/s);
+  assert.match(await page.$eval(`${scope} [data-worm-guild="anecic"]`,el=>el.textContent),/éteinte.*Réintroduction possible entre deux cultures/s);
   await page.screenshot({path:resolve(output,`${width}-habitants.png`)});
   const add=()=>act(`${scope} [data-worm-guild="endogeic"] [data-bed-worms]`);
   await add();
@@ -644,10 +671,9 @@ try{
   assert.match(await page.$eval(`${scope} [data-bed-mycelium] dl`,e=>e.textContent),/Surface.*4\/24.*Milieu.*0\/24.*Fond.*2\/24/s);
   await act('[aria-label="Fermer ce panneau"]');
   await act('[data-cutaway-dashboard] [data-bed-panel=reserve]');
-  await act(`${scope} [data-bed-soil-products] summary`);
-  assert.match(await page.$eval(`${scope} [data-bed-soil-products]`,e=>e.textContent),/habitants.*azote.*lombricompost.*magnésium/is);
+  assert.equal(await page.$(`${scope} details, ${scope} [data-warehouse-supply]`),null);
   assert.equal(await page.evaluate(()=>window.kqActiveBed.posts.length),1);
-  await act(`${scope} [data-bed-buy-compost] summary`);
+  await act(`${scope} [data-nutrition-open="compost"]`);
   const compost=`${scope} [data-warehouse-buy-pack="CARE-TERRALBA-LC1"]`;
   assert.match(await page.$eval(compost,e=>e.textContent),/6,90/);
   await act(compost);
@@ -659,14 +685,15 @@ try{
   await act("[data-bed-ecosystem-open]");
   await act('[data-cutaway-dashboard] [data-bed-panel=reserve]');
   await wait(`${scope} [data-bed-nutrition-ledger]`);
+  assert.equal(await page.$(`${scope} [data-warehouse-supply]`),null);
+  await act(`${scope} [data-nutrition-open="report"]`);
   assert.match(await page.$eval(`${scope} [data-bed-nutrition-ledger]`,e=>e.textContent),/ne diagnostiquent pas une carence/);
-  assert.match(await page.$eval(`${scope} [data-bed-ledger-n]`,e=>e.textContent),/Disponible5.*Prélevé.*3/);
+  assert.match(await page.$eval(`${scope} [data-bed-ledger-n]`,e=>e.textContent),/Disponible5.*prélevé.*3/i);
   const control=key=>`${scope} [data-nutrient-select="${key}"]`;
   assert.equal(await page.$eval(control("n"),e=>e.getAttribute("aria-pressed")),"true");
   assert.equal(await page.$eval(control("n"),e=>Math.min(e.offsetWidth,e.offsetHeight)>=44),true);
   assert.equal(await page.$eval(control("mg"),e=>e.dataset.mineralState),"unknown");
-  assert.equal(await page.$eval(`${scope} [data-bed-nutrition-ledger] details`,e=>e.open),false);
-  await act(`${scope} [data-bed-nutrition-ledger] details > summary`);
+  assert.equal(await page.$(`${scope} details`),null);
   await page.focus(control("p"));
   await page.keyboard.press("Enter");
   await wait(`${scope} [data-bed-ledger-p]`);
@@ -685,7 +712,9 @@ try{
    await page.$eval(`${scope} [data-bed-nutrition-ledger]`,e=>e.scrollIntoView({block:"start"}));
    await page.screenshot({path:resolve(output,`${width}-anneau-repris.png`)});
   }
-  await act(`${scope} [data-bed-inoculant] summary`);
+  await act(`${scope} [data-nutrition-back]`);
+  assert.equal(await page.evaluate(()=>document.querySelector("dialog[open] [data-nutrition-open=report]")===document.activeElement),true);
+  await act(`${scope} [data-nutrition-open="myco"]`);
   await act(`${scope} [data-bed-inoculate]`);
   await act('[aria-label="Confirmation du bac"] button:last-child');
   assert.equal(await page.evaluate(()=>window.kqActiveBed.posts.length),0);
@@ -700,6 +729,7 @@ try{
   const {requestKey,...mycoCommand}=mycoCommands[0];
   assert.match(requestKey,/^[a-f0-9-]{36}$/);
   assert.deepEqual(mycoCommand,{action:"bed-mycorrhiza-inoculate",zoneId:"bac",expectedRevision:1});
+  await act(`${scope} [data-nutrition-back]`);
   await page.$eval(`${scope} [data-bed-nutrition-ledger]`,e=>e.scrollIntoView({block:"start"}));
   await page.screenshot({path:resolve(output,`${width}-nutrition.png`)});
   if(width===390){
@@ -733,18 +763,7 @@ try{
   await page.goto(`http://127.0.0.1:${port}/?organique`);
   await act("[data-bed-ecosystem-open]");
   await act('[data-cutaway-dashboard] [data-bed-panel=reserve]');
-  assert.deepEqual(await page.$$eval(`${scope} [data-bed-soil-products] ol:first-of-type li`,items=>items.slice(0,3).map(x=>x.textContent)),["Paillage","Vie du sol","Racines"]);
-  if(width===390){
-   await page.$eval(scope,e=>{e.scrollTop=0;});
-   await page.screenshot({path:resolve(output,`${width}-nourrir-sol-visuel.png`)});
-  }
-  await act(`${scope} [data-bed-soil-aromas] summary`);
-  assert.match(await page.$eval(`${scope} [data-bed-soil-aromas]`,e=>e.innerText),/variété.*maturité.*renforcer.*stress.*séchage.*perdre.*apport adapté.*pas de bonus/is);
-  if(width===390){
-   await page.$eval(`${scope} [data-bed-soil-aromas]`,e=>e.scrollIntoView({block:"start"}));
-   await page.screenshot({path:resolve(output,`${width}-aromes-sol-vivant.png`)});
-  }
-  await act(`${scope} [data-bed-soil-aromas] summary`);
+  assert.equal(await page.$(`${scope} details, ${scope} [data-bed-soil-products]`),null);
   await act(`${scope} [data-bed-organic-mulch]`);
   const result=`${scope} [data-mulch-potential]`;
   await wait(result);

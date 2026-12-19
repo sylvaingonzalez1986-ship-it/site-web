@@ -43,7 +43,7 @@ await rename(nested,resolve(dist,"index.html"));
 const htmlPath=resolve(dist,"index.html");
 const html=await readFile(htmlPath,"utf8");
 await writeFile(htmlPath,html.replaceAll("../../assets/","./assets/"));
-const allow=["placard/soil","placard/sol-vivant","placard/ui","placard/warehouse-v2","placard/warehouse-v3","placard/warehouse-v4","placard/warehouse-room-v1.webp","placard/warehouse-sprites-v1.webp","materiel-terralba/jardiflo-cp10010040.webp"];
+const allow=["placard/soil","placard/sol-vivant","placard/ui","placard/warehouse-v2","placard/warehouse-v3","placard/warehouse-v4","placard/warehouse-room-v1.webp","placard/warehouse-sprites-v1.webp","materiel-bac/jardiflo-cp10010040.webp"];
 for(const file of allow) {
  await mkdir(resolve(dist,file,".."),{recursive:true});
  await cp(resolve(root,"public",file),resolve(dist,file),{recursive:true,dereference:true});

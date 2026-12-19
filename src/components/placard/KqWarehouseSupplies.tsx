@@ -212,9 +212,9 @@ export function WarehouseRunSupplies({ runs, locked = false }: { runs: { runId: 
   })}</div>;
 }
 
-export function WarehouseStockRegister() {
+export function WarehouseStockRegister({ onPaid }: { onPaid: (cashCents: number) => void }) {
   const [showCatalog, setShowCatalog] = useState(false);
-  const register = useWarehousePreparations();
+  const register = useWarehousePreparations(onPaid);
   const items = register.state?.items.filter(i => i.availableQuantity + i.reservedQuantity > 0 || (i.kind === "consumable" && ((i.legacyPassQuantity ?? 0) > 0 || !!i.deliveryAt))) ?? [];
   return <section className={styles.panel} aria-label="Stock des intrants et des outils"><h3>Stock des intrants et des outils</h3>
     <RegisterStatus register={register} />

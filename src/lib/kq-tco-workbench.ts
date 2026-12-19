@@ -1,6 +1,5 @@
 export const KQ_TCO_ACCOUNT = "X-Kq-Tco-Account";
 export const KQ_TCO_ROUTE = "/api/arena/placard/warehouse/tco";
-export const KQ_TCO_SOURCE = "https://terralba.eu/shop/kits-pour-machines-tco-seaux-noirs-26";
 export const KQ_TCO_MAGNESIUM_RECIPE="magnesium-v1";
 export type KqTcoCommand = { action: "purchase" | "clean" | "buy-molasses"; expectedCents: number }
   | { action: "install"; x: number; y: number; expectedLayoutRevision: number; expectedPositionVersion: number }

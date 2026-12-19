@@ -35,7 +35,7 @@ export function KqTerralbaWarehouse({ register, locked = false }: { register?: R
   return <>
     <KqTerralbaCatalog entries={entries} purchasePending={locked || register?.busy || register?.uncertain}
       onPurchase={(id, variant) => { if (!locked) setQuoted(offers.find(offer => offer.entryId === id && offer.variantId === variant)?.code ?? null); }} />
-    {activeQuote && register && <div ref={quote} tabIndex={-1} aria-label="Devis virtuel Terralba">
+    {activeQuote && register && <div ref={quote} tabIndex={-1} aria-label="Devis virtuel">
       <h3>Devis virtuel</h3>
       <KqWarehouseInputPurchase key={activeQuote} register={register} code={activeQuote} />
       <button type="button" onClick={() => setQuoted(null)}>Fermer le devis</button>

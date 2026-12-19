@@ -32,7 +32,7 @@ export function KqSupportPotPreview({zoneId,supportCode,supportName,onChoose,dis
    <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
     {support && <div aria-hidden="true" style={{width:110,height:76,position:"relative",flex:"0 0 110px",overflow:"hidden"}}>
      <img src={support.src} alt="" width={100} height={59} style={{position:"absolute",bottom:0,left:5,width:100,height:59,objectFit:"contain"}} />
-     {illustration && <img src={`/materiel-terralba/${illustration}.webp`} alt="" width={43} height={43} style={{position:"absolute",top:4,left:35,width:43,height:43,objectFit:"contain"}} />}
+     {illustration && <img src={`/materiel-bac/${illustration}.webp`} alt="" width={43} height={43} style={{position:"absolute",top:4,left:35,width:43,height:43,objectFit:"contain"}} />}
     </div>}
     <div style={{minWidth:0,flex:"1 1 150px"}}>
       <strong>{supportName}</strong>

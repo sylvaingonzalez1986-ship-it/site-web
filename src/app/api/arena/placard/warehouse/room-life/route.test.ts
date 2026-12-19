@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { makeRoomLifeDb } from "../../../../../../../scripts/fixtures/warehouse-room-life-db.mjs";
 
-const mocks = vi.hoisted(() => ({ identity:vi.fn(), admin:vi.fn(), rpc:vi.fn(), limit:vi.fn() }));
+const mocks = vi.hoisted(() => ({ identity:vi.fn(), allowed:vi.fn(), rpc:vi.fn(), limit:vi.fn() }));
 vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend:mocks.identity }));
-vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqMaintenanceAdminIdentity:mocks.admin }));
+vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqPlayerIdentityEnabled:mocks.allowed }));
 vi.mock("@/lib/security-rate-limit", () => ({ getRequestIp:() => "127.0.0.1", hitRateLimit:mocks.limit }));
 vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient:() => ({rpc:mocks.rpc}) }));
 import { GET, POST } from "./route";
@@ -19,15 +19,15 @@ const identity = (customerId=owner) => ({customerId, customer:{email:"tester@exa
 afterEach(() => {vi.unstubAllEnvs();vi.resetAllMocks();});
 
 it("n’accède jamais à la base si l’environnement est fermé ou si l’identité n’est pas admise",async()=>{
-  vi.stubEnv("KQ_ROOM_LIFE_SANDBOX","1");
-  vi.stubEnv("VERCEL_ENV","production");
+  vi.stubEnv("KQ_ROOM_LIFE_SANDBOX","0");
+  vi.stubEnv("VERCEL_ENV","preview");
   expect((await GET(new Request(url+"?asset=a"))).status).toBe(404);
   expect(mocks.identity).not.toHaveBeenCalled();
-  vi.stubEnv("VERCEL_ENV","preview");
+  vi.stubEnv("KQ_ROOM_LIFE_SANDBOX","1");
   mocks.identity.mockResolvedValue(identity());
-  mocks.admin.mockReturnValue(false);
+  mocks.allowed.mockResolvedValue(false);
   expect((await POST(req(repair))).status).toBe(404);
-  mocks.admin.mockReturnValue(true);
+  mocks.allowed.mockResolvedValue(true);
   expect((await POST(req(repair,"https://ailleurs.example"))).status).toBe(403);
   mocks.limit.mockResolvedValue({allowed:true});
   expect((await POST(req({...repair,userId:other}))).status).toBe(400);
@@ -35,19 +35,18 @@ it("n’accède jamais à la base si l’environnement est fermé ou si l’iden
   expect(mocks.rpc).not.toHaveBeenCalled();
 });
 
-it("en production, exige le maintien en maintenance et une identité admin avant l’API", async()=>{
+it("en production, valide la session et l’accès au jeu pour un joueur ordinaire", async()=>{
   vi.stubEnv("VERCEL_ENV","production");
   vi.stubEnv("KQ_ROOM_LIFE_SANDBOX","0");
-  vi.stubEnv("KQ_ROOM_LIFE_ADMIN_ROLLOUT","1");
+  vi.stubEnv("KQ_ROOM_LIFE_ADMIN_ROLLOUT","0");
   vi.stubEnv("KQ_GAME_MAINTENANCE","false");
   expect((await GET(new Request(url+"?asset=a"))).status).toBe(404);
-  expect(mocks.identity).not.toHaveBeenCalled();
-  vi.stubEnv("KQ_GAME_MAINTENANCE","true");
+  expect(mocks.allowed).not.toHaveBeenCalled();
   mocks.identity.mockResolvedValue(identity());
-  mocks.admin.mockReturnValue(false);
+  mocks.allowed.mockResolvedValue(false);
   expect((await GET(new Request(url+"?asset=a"))).status).toBe(404);
   expect(mocks.rpc).not.toHaveBeenCalled();
-  mocks.admin.mockReturnValue(true);
+  mocks.allowed.mockResolvedValue(true);
   mocks.rpc.mockResolvedValue({data:{assetId:"a",revision:0,usedSeconds:0,remainingSeconds:10512000,usableSeconds:10512000,operational:true,repairCents:0,cashCents:10000},error:null});
   expect((await GET(new Request(url+"?asset=a"))).status).toBe(200);
   expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("rpc_kq_room_life_read",{p_user_id:owner,p_asset_id:"a"});
@@ -74,7 +73,7 @@ it("exécute les routes du jeu sur une copie de la migration, avec des comptes f
     await db.query("UPDATE public.room_life_test_time SET t=t+interval '10512000 seconds'");
     vi.stubEnv("KQ_ROOM_LIFE_SANDBOX","1");vi.stubEnv("VERCEL_ENV","preview");
     mocks.identity.mockResolvedValue(identity());
-    mocks.admin.mockReturnValue(true);
+    mocks.allowed.mockResolvedValue(true);
     mocks.limit.mockResolvedValue({allowed:true});
     mocks.rpc.mockImplementation(async (op,args) => {
       const reading = op === "rpc_kq_room_life_read";
@@ -136,5 +135,23 @@ it("exécute les routes du jeu sur une copie de la migration, avec des comptes f
       expect((await db.query("SELECT has_function_privilege($1,'public.rpc_kq_room_life_repair(uuid,text,integer,integer,uuid)','execute') AS allowed",[role])).rows).toEqual([{allowed:false}]);
     }
     expect((await db.query("SELECT has_table_privilege('service_role','public.kq_room_life_repair_actions','INSERT') AS allowed")).rows).toEqual([{allowed:false}]);
+  } finally {await db.close();}
+},30_000);
+
+it("ouvre le suivi aux anciens et nouveaux entrepôts sans modifier leur solde",async()=>{
+  const db = await makeRoomLifeDb();
+  try {
+    await db.exec("CREATE TABLE public.kq_runs(id uuid PRIMARY KEY,user_id uuid NOT NULL,warehouse_zone_id text,status text NOT NULL,state jsonb NOT NULL DEFAULT '{}');");
+    await db.exec(readFileSync("supabase/migrations/20261214063000_kq_room_life_preview.sql","utf8"));
+    await db.exec("CREATE FUNCTION public.kq_postharvest_sync_config(uuid,jsonb,timestamptz) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END $$;");
+    for (const id of [owner,other]) {
+      await db.query("INSERT INTO auth.users VALUES($1)",[id]);
+      await db.query("INSERT INTO public.kq_equipment_wallets VALUES($1)",[id]);
+    }
+    const add = "INSERT INTO public.kq_warehouse_layouts(user_id,state,culture_assets) VALUES($1,'{\"zones\":[]}','[]')";
+    await db.query(add,[owner]);
+    await db.exec(readFileSync("supabase/migrations/20261219143000_kq_equipment_players.sql","utf8"));
+    await db.query(add,[other]);
+    expect((await db.query("SELECT count(*)::int AS n FROM public.kq_room_life_preview_accounts JOIN public.kq_room_life_cursor USING(user_id) JOIN public.kq_equipment_wallets USING(user_id) WHERE cash_cents=100000")).rows).toEqual([{n:2}]);
   } finally {await db.close();}
 },30_000);

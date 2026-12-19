@@ -33,7 +33,7 @@ if(manifest.playable){
  await cp(join(build,'assets'),join(dist,'jeu-apres','assets'),{recursive:true});
  // These are only already-public assets of the game; no merchant data or secrets.
  const allows=/\.(?:png|webp|gif|jpg|jpeg|svg|woff2|json|mp3|ogg|glb|gltf|bin|ktx2)$/i;
- for(const name of ['placard','contest','mascots','fonts','materiel-terralba']){
+ for(const name of ['placard','contest','mascots','fonts','materiel-bac']){
   await cp(join(root,'public',name),join(dist,name),{recursive:true,filter:async p=>(await stat(p)).isDirectory()||allows.test(p)});
  }
  for(const name of ['app/lottery','app/kanab-quest/stages','app/kanab-quest/dice','app/kanab-quest/care','app/kanab-quest/storage']){

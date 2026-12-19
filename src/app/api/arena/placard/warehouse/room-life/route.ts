@@ -1,7 +1,7 @@
 import { isKqRoomLifeHostEnabled } from "@/lib/kq-room-life-release";
 import { NextResponse } from "next/server";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
-import { isKqMaintenanceAdminIdentity } from "@/lib/kanab-quest-player-request-access";
+import { isKqPlayerIdentityEnabled } from "@/lib/kanab-quest-player-request-access";
 import { getRequestIp, hitRateLimit } from "@/lib/security-rate-limit";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { isRoomLifeAssetId, isRoomLifeCommand, isRoomLifeReport, isRoomLifeReplacement, isRoomLifeReplacementReceipt, type RoomLifeReplacement, type RoomLifeCommand } from "@/lib/kq-room-life-contract";
@@ -11,11 +11,9 @@ const headers = { "Cache-Control": "no-store" };
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
 
 async function verifiedId() {
-  // The preview switch cannot open production. An explicit admin rollout is
-  // limited to maintenance, then verified identity and own enrolled asset.
   if (!isKqRoomLifeHostEnabled()) return null;
   const identity = await getCurrentCustomerSessionByBackend("identity");
-  return identity && isKqMaintenanceAdminIdentity(identity) ? identity.customerId : null;
+  return identity && await isKqPlayerIdentityEnabled(identity) ? identity.customerId : null;
 }
 
 async function apply(user: string, assetId: string, command?: RoomLifeCommand) {

@@ -16,7 +16,7 @@ window.kqActiveBed=bench;
 const colony=(points,status)=>({points,status,capacity:4});
 function snapshot(habitat=false){
  const parameters=new URLSearchParams(location.search);
- const activeFaunaPlacement=!parameters.has("legacy"),reinforcement=parameters.has("renfort"),myco=parameters.has("myco"),organic=parameters.has("organique"),clover=parameters.has("trefle"),area=reinforcement||organic?2:1;
+ const activeFaunaPlacement=!parameters.has("legacy"),reinforcement=parameters.has("renfort"),myco=parameters.has("myco"),organic=parameters.has("organique"),clover=parameters.has("trefle"),area=parameters.has("ollas")?5:reinforcement||organic?2:1;
  const z={id:"bac",name:"Bac Est",area,running:true};
  const b={area,volumeMl:250000*area,revision:1+bench.posts.length,cycles:1,covered:true,worms:true,springtails:false,reserve:2,careDue:false,feedReadyAt:null,
    colonies:{worms:colony(2,"steady"),springtails:colony(0,"absent"),woodlice:colony(0,"absent"),
@@ -172,7 +172,9 @@ function snapshot(habitat=false){
   b.mulchNutrients={returned:{n,p:0,k:0},layer:{reactive:true,decomposedPercent:n*10,
    released:{n,p:0,k:0},remaining:{n:5-n,p:0,k:0}}};
  }
- return {zones:[z],cashCents,inventory:{},rules:{ingredients:{}},
+ const zoneOllas=parameters.has("ollas")?{bac:{offers:[3,6,9,12].map((litres,i)=>({litres,units:[10,5,3,2][i],coverage:[.5,1,2,3][i],priceCents:[16000,13000,12900,11800][i]})),
+  installed:parameters.has("installed")?{litres:6,x:450,units:5,remainingMl:12000}:null}}:undefined;
+ return {zones:[z],zoneOllas,cashCents,inventory:{},rules:{ingredients:{}},
  livingSoil:{beds:{bac:b},requiredZoneIds:["bac"],mycorrhizaAvailable:myco,mlPerM2:250000,wormPriceCents:750,springtailPriceCents:450,compostFree:1,activeFaunaPlacement,activeFaunaReseed:reseed,individualFaunaRelocation:relocation,canVacateFauna:vacate,pbiWithdrawal,mulchWorkMinutes,
  ...(clover?{companionOptions:{potCents:300,prices:{basil:500,"white-clover":250}}}:{}),
  ...(organic?{mulchOptions,mulchDuringCulture:true,mulchStock:{leaves:2}}:{}),

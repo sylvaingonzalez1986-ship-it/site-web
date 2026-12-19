@@ -105,7 +105,7 @@ export type KqTerpeneReport = NonNullable<ReturnType<typeof getKqTerpeneReport>>
 
 export type KqCareProduct = {
   code: string; kind: "input" | "pbi"; name: string; priceCents: number;
-  description: string; sourceUrl: string; targets: string[];
+  description: string; sourceUrl?: string; targets: string[];
   /** Only changes the severity of the corresponding problem at the next check. */
   targetedCare?: { success: number; fragile?: number; containsFailure?: boolean };
   /** Fictional severity reductions at the first and second operation checks. */
@@ -116,10 +116,10 @@ export const KQ_CARE_PRODUCTS: KqCareProduct[] = [
   ...Object.entries(KQ_TERRALBA_EFFECTS).map(([key, effect]): KqCareProduct => {
     const code = key as KqTerralbaEffectCode;
     return { code, kind: "input", name: effect.name, description: effect.description,
-      sourceUrl: retailSupplies[code].url, priceCents: retailSupplies[code].unitPriceCents,
+      priceCents: retailSupplies[code].unitPriceCents,
       targets: [effect.target], targetedCare: { success: 2 } };
   }),
-  { code: "CARE-TERRALBA-LC1", kind: "input", name: "Lombricompost Terralba", priceCents: retailSupplies["CARE-TERRALBA-LC1"].unitPriceCents, description: "Amendement solide avec effet différé dans le jeu. Ne se verse pas dans la cuve et n’est pas un traitement de maladie.", sourceUrl: retailSupplies["CARE-TERRALBA-LC1"].url, targets: ["NITROGEN", "PHOSPHORUS", "POTASSIUM"] },
+  { code: "CARE-TERRALBA-LC1", kind: "input", name: "Lombricompost · 1 kg", priceCents: retailSupplies["CARE-TERRALBA-LC1"].unitPriceCents, description: "Amendement solide avec effet différé dans le jeu. Ne se verse pas dans la cuve et n’est pas un traitement de maladie.", targets: ["NITROGEN", "PHOSPHORUS", "POTASSIUM"] },
   { code: "CARE-VERMICOMPOST", kind: "input", name: "Lombricompost", priceCents: retailSupplies["CARE-VERMICOMPOST"].unitPriceCents, description: "Amendement organique, inspiré de Worm·Humus. Accompagne progressivement un trouble nutritif identifié dans la simulation.", sourceUrl: "https://biobizz.com/products/worm-humus", targets: ["nutrition"] },
   { code: "CARE-ORGANIC-FEED", kind: "input", name: "Engrais organique", priceCents: retailSupplies["CARE-ORGANIC-FEED"].unitPriceCents, description: "Inspiré de Bio·Grow et Bio·Bloom. Un apport pertinent et une opération réussie peuvent soutenir la production. Incompatible avec un stress salin.", sourceUrl: "https://biobizz.com/products/bio-grow", targets: ["nutrition"] },
   { code: "CARE-SEAWEED", kind: "input", name: "Extrait d’algues", priceCents: retailSupplies["CARE-SEAWEED"].unitPriceCents, description: "Inspiré d’Alg·A·Mic. Soutien modeste face au stress, sans restauration des pertes déjà subies.", sourceUrl: "https://biobizz.com/products/alg-a-mic", targets: ["stress"] },

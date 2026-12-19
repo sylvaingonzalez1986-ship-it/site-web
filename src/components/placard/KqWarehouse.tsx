@@ -168,7 +168,7 @@ function ZoneDialogAction({ onClick, children, disabled, action, className, leav
   return <button type="button" className={className} disabled={disabled} data-warehouse-zone-action={action} onClick={() => leave ? navigate(onClick) : onClick()}>{children}</button>;
 }
 
-export function KqWarehouse({ embedded = false, workspaceNavigation = false, roomEquipmentTrial = false, roomLife, roomLinks, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, capacityForDryingLot, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, renderZoneHealth, renderZoneCulture, initialCultureOpen = false, initialCultureRunId, initialCultureCare = false, onCloseCulture, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onOpenPostHarvest, onClose, onReturnToVillage, contextNavigation, onGuideTools, onOpenWarehouse }: {
+export function KqWarehouse({ embedded = false, workspaceNavigation = false, roomEquipmentTrial = true, roomLife, roomLinks, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, capacityForDryingLot, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, renderZoneHealth, renderZoneCulture, initialCultureOpen = false, initialCultureRunId, initialCultureCare = false, onCloseCulture, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onOpenPostHarvest, onClose, onReturnToVillage, contextNavigation, onGuideTools, onOpenWarehouse }: {
   embedded?: boolean; workspaceNavigation?: boolean; roomEquipmentTrial?: boolean; roomLife?: RoomLifeAdapter; roomLinks?: Partial<Record<KqFarmRoomId, string>>; draftOwnerId?: string; initialSection?: "equipment" | "storage" | "processing" | "irrigation" | "drying"; initialWorkshopTab?: "trim" | "machines"; initialFlowerId?: string; capacityForDryingLot?: string; initialEmployeeId?: string; initialEquipmentCode?: string | null; initialZoneId?: string | null; initialCareOverview?: boolean; initialShopOpen?: boolean; initialStorageEquipmentOpen?: boolean; onClose: () => void;
   draftStore?: { read: (revision: number) => KqWarehouseState | null; write: (state: KqWarehouseState) => void };
   initialShopDepartment?: KqWarehouseDepartment;
@@ -2220,7 +2220,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     const physical = projectKqRoomEquipment(roomPlan, dimensions, roomFixtures).devices;
     if (!roomLife || !roomFixtures.some(item => item.assetId && roomLifeReports[item.assetId]?.operational === false)) return physical;
     const operating = projectKqRoomEquipment(roomPlan, dimensions, roomFixtures.filter(item => !item.assetId || roomLifeReports[item.assetId]?.operational !== false)).devices;
-    return physical.map(item => operating.find(active => active.id === item.id) ?? { ...item, covered: [] });
+    return physical.map(item => operating.find(active => active.id === item.id) ?? { ...item, covered: [], footprint: [] });
   })() : [];
   const inspectedFan = coverageSelection?.kind === "air" && !fixtureTarget
     ? airPlan?.airPlacements.find(item => item.id === coverageSelection.id) : undefined;
@@ -2934,7 +2934,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                 {spacesOn && !editing && !centralPlacement && <details className={board.secondaryControls}>
                   <summary>Gestion de l’entrepôt</summary>
                   <div className={board.sectionActions}>
-                    <button type="button" className={board.control} onClick={() => openDashboard("reserve")}><Package size={16} aria-hidden="true" />Réserve</button>
+                    <button type="button" className={board.control} data-warehouse-open-reserve onClick={() => openDashboard("reserve")}><Package size={16} aria-hidden="true" />Réserve</button>
                     <button type="button" className={board.control} onClick={() => openDashboard("performance")}>Bilan</button>
                     <button type="button" className={board.control} data-warehouse-module="cleaning" onClick={() => { openModule("cleaning"); focusContext(); }}>Nettoyage</button>
                     <button type="button" className={board.control} onClick={() => { openModule("ventilation"); focusContext(); }}>Ventilation</button>
@@ -3235,7 +3235,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           <AppDialog open={dashboardOpen} onClose={() => setDashboardOpen(false)}
             title="Bilan de l’entrepôt" closeLabel="Fermer le bilan" dialogProps={{ id: `${id}-dashboard`, "data-warehouse-dashboard": true }}>
             <div ref={dashboard}>
-              <KqWarehouseDashboard summary={summary} installedSummary={installedSummary} condition={snapshot.cultureEquipment} projectedCondition={previewCondition} quote={quote} dirty={dirty} migrationCreditCents={snapshot.migrationCreditCents ?? 0} cultureBudget={cultureBudget} storageCapacity={storageCapacity} storageReserved={storageReserved} reservedHarvest={reservedHarvest} salesGramsPerDay={demand} tab={dashboardTab} onTabChange={setDashboardTab}
+              <KqWarehouseDashboard summary={summary} installedSummary={installedSummary} condition={snapshot.cultureEquipment} projectedCondition={previewCondition} quote={quote} dirty={dirty} migrationCreditCents={snapshot.migrationCreditCents ?? 0} cultureBudget={cultureBudget} storageCapacity={storageCapacity} storageReserved={storageReserved} reservedHarvest={reservedHarvest} salesGramsPerDay={demand} tab={dashboardTab} onTabChange={setDashboardTab} onPaid={acceptWallet}
                 onPlaceReserve={editing && canPlace && !movingBuild && !workInProgress ? code => {
                   setDashboardOpen(false);
                   if (getKqRoomEquipmentOffer(code) && (!quote || !summary.optionReserve.some(item => item.code === code && item.quantity > 0))) {
@@ -3286,7 +3286,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
         }}
         review={cellBuild?.id && <>{dirty && quoteReview(<button type="button" className={styles.primary} data-warehouse-cell-save disabled={saveLocked || !quote || !affordable || adoptionBlocked || productionInstallationBlocked} onClick={async () => { if (await save()) { setCellBuild(null); setMovingBuild(null); restoreZoneFocus(); } }}>{pending ? "Enregistrement…" : installLabel}</button>, true)}
           <button type="button" className={styles.secondary} data-warehouse-cell-cancel disabled={locked} onClick={cancelCellBuild}>Annuler cet aménagement</button></>} />
-      {snapshot && draft && <KqWarehouseShop key={shopVisit.id} open={shopOpen} equipmentZone={shopVisit.zone} supplyRegister={spacesOn && !shopVisit.zone ? preparations : undefined} onPaid={acceptWallet} initialDepartment={shopVisit.department} initialEquipmentCode={shopVisit.equipmentCode} onClose={() => {
+      {snapshot && draft && <KqWarehouseShop key={shopVisit.id} open={shopOpen} equipmentZone={shopVisit.zone} onPaid={acceptWallet} initialDepartment={shopVisit.department} initialEquipmentCode={shopVisit.equipmentCode} onClose={() => {
         setShopOpen(false); setPotTarget(null); setPlacementOrigin(null);
         if (shopVisit.zone && room === "culture" && planZones.some(zone => zone.id === shopVisit.zone?.id)) {
           setZoneMenuId(shopVisit.zone.id); setZoneMenuPage("actions");

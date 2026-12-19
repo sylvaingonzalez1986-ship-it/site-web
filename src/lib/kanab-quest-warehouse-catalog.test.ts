@@ -10,7 +10,8 @@ import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapsho
 describe("warehouse retail input packs", () => {
   it("gives every purchased pack a physical format, sourced price, whole game charges and its own illustration", () => {
     const codes = Object.keys(KQ_WAREHOUSE_PREPARATION_CATALOG).filter(isKqWarehouseInputCode);
-    expect(codes).toHaveLength(24);
+    expect(codes).toHaveLength(25);
+    expect(codes).toContain("CARE-TERRALBA-RI1");
     for (const code of codes) {
       const pack = getKqWarehouseInputPack(code)!;
       const artwork = getKqCareProductArtwork(code)!;

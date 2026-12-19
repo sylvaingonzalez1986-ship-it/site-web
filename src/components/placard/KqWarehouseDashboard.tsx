@@ -21,7 +21,7 @@ const mass = (grams: number) => grams >= 1_000 ? `${(grams / 1_000).toLocaleStri
 const area = (value: number) => `${value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} m²`;
 export type KqWarehouseDashboardTab = (typeof TABS)[number]["id"];
 
-export function KqWarehouseDashboard({ summary, installedSummary, condition, projectedCondition, quote, dirty, migrationCreditCents, cultureBudget, storageCapacity, storageReserved, reservedHarvest, salesGramsPerDay, tab, onTabChange, onPlaceReserve }: {
+export function KqWarehouseDashboard({ summary, installedSummary, condition, projectedCondition, quote, dirty, migrationCreditCents, cultureBudget, storageCapacity, storageReserved, reservedHarvest, salesGramsPerDay, tab, onTabChange, onPaid, onPlaceReserve }: {
   summary: KqWarehouseSummary;
   installedSummary?: KqWarehouseSummary;
   condition?: KqWarehouseCondition | null;
@@ -36,6 +36,7 @@ export function KqWarehouseDashboard({ summary, installedSummary, condition, pro
   salesGramsPerDay: number | null | undefined;
   tab: KqWarehouseDashboardTab;
   onTabChange: (tab: KqWarehouseDashboardTab) => void;
+  onPaid: (cashCents: number) => void;
   onPlaceReserve?: (code: string) => void;
 }) {
   const id = useId();
@@ -87,7 +88,7 @@ export function KqWarehouseDashboard({ summary, installedSummary, condition, pro
       </div>
       <div role="tabpanel" id={`${id}-costs-panel`} aria-labelledby={`${id}-costs-tab`} hidden={tab !== "costs"} tabIndex={0}><KqWarehouseCosts budget={cultureBudget} quote={quote} dirty={dirty} migrationCreditCents={migrationCreditCents} /></div>
       <div role="tabpanel" id={`${id}-reserve-panel`} aria-labelledby={`${id}-reserve-tab`} hidden={tab !== "reserve"} tabIndex={0}>
-        {tab === "reserve" && <WarehouseStockRegister />}
+        {tab === "reserve" && <WarehouseStockRegister onPaid={onPaid} />}
         {reservePreviewOnly && <p className={styles.draft}>{quote ? "La réserve enregistrée n’est pas disponible dans cette vue. Les quantités ci-dessous sont un aperçu du plan." : "La réserve enregistrée n’est pas disponible dans cette vue. Corrige le plan pour prévisualiser la réserve après installation."}</p>}
         {(!reservePreviewOnly || quote) && <KqWarehouseReserve summary={installedSummary ?? summary} condition={reservePreviewOnly ? projectedCondition : condition} mode={reservePreviewOnly ? "preview" : "current"} onPlace={onPlaceReserve} />}
         {dirty && installedSummary && <details className={styles.reserveProjection} data-warehouse-reserve-projection><summary>Après installation du plan<ChevronDown size={18} aria-hidden="true" /></summary>{quote ? <KqWarehouseReserve summary={summary} condition={projectedCondition} mode="preview" /> : <p className={styles.draft} data-warehouse-reserve-preview-unavailable>Corrige le plan pour prévisualiser la réserve après installation.</p>}</details>}

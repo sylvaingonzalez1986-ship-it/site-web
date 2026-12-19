@@ -50,10 +50,9 @@ export function KqBedResourceReading({bed, panel}: {bed: Bed; panel: "reserve" |
   if (!isKqBedResources(r)) return <p>Stocks minéraux indisponibles.</p>;
   const surface = getKqBedNitrogenReading(bed.nitrogen);
   const {n,p,k,mg} = r.available;
-  return <details className={css.reading} data-bed-resources>
-    <summary>{r.projected ? "Disponible" : "Dernier relevé"} · {n} N · {p} P · {k} K · {mg} Mg</summary>
+  return <section className={css.reading} data-bed-resources>
+    <strong>{r.projected ? "Disponible" : "Dernier relevé"} · {n} N · {p} P · {k} K · {mg} Mg</strong>
     <p>Azote de surface à part · {surface ? `${surface.available} N` : "non relevé"}</p>
-    <p>Les stocks restent dans le bac entre deux cultures. La réserve lente se libère par étapes.</p>
     <table>
       <caption>Points de jeu pour la surface cultivée</caption>
       <thead><tr><th scope="col">Bilan</th><th scope="col">N</th><th scope="col">P</th><th scope="col">K</th><th scope="col">Mg</th></tr></thead>
@@ -67,5 +66,5 @@ export function KqBedResourceReading({bed, panel}: {bed: Bed; panel: "reserve" |
     {kqBedRootTransfer(bed,true) &&
       <p>Phosphore prélevé grâce aux mycorhizes sur cette culture · {r.mycoTakenP} P</p>}
     {r.legacy && <p>Ce bilan commence à la reprise de la sauvegarde.</p>}
-  </details>;
+  </section>;
 }

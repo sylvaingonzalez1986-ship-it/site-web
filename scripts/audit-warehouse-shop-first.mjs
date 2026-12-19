@@ -80,7 +80,7 @@ const fixture = (repairOnly ? `import { warehouseRepairWitness } from ${JSON.str
     } : undefined;
     function Fixture(){
   `)
-  .replace("<KqWarehouse embedded=", `<KqWarehouse roomLife={roomLife} workspaceNavigation={${standardPlacement} || ${repairLighting} || (${roomRaysOnly} && query.has('inputProbe'))} roomEquipmentTrial={${roomEquipmentOnly || roomRaysOnly}} onOpenPostHarvest={${roomRaysOnly} ? (kind, flowerId, code) => { window.__postHarvestRoute = { kind, flowerId, code }; } : undefined} draftOwnerId={${JSON.stringify(fresh ? 'warehouse-preview' : undefined)}}
+  .replace("<KqWarehouse embedded=", `<KqWarehouse roomLife={roomLife} workspaceNavigation={${standardPlacement} || ${repairLighting} || (${roomRaysOnly} && query.has('inputProbe'))} onOpenPostHarvest={${roomRaysOnly} ? (kind, flowerId, code) => { window.__postHarvestRoute = { kind, flowerId, code }; } : undefined} draftOwnerId={${JSON.stringify(fresh ? 'warehouse-preview' : undefined)}}
     initialShopOpen={${fresh} && (query.get('rayon') === 'nutrition' || isKqWarehouseInputCode(query.get('equipment') ?? ''))}
     initialShopDepartment={${fresh} && query.get('rayon') === 'nutrition' ? 'nutrition' : undefined}
     initialEquipmentCode={${fresh} ? query.get('equipment') : undefined} embedded=`)
@@ -703,13 +703,19 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
         const activeArrangement = '[data-warehouse-mode="arrangement"][aria-pressed="true"]';
         if (await page.$(activeArrangement)) await activate(activeArrangement);
         await activate('[data-warehouse-general-shop]');
-        const inputs = shop+' [data-warehouse-shop-category="nutrition"]';
-        if (await page.$eval(inputs, el => el.getClientRects().length > 0)) await activate(inputs);
-        else await page.select(shop+' select','nutrition');
-        await page.waitForSelector(shop + ' [data-warehouse-supply="CARE-IRON"]');
+        await page.waitForSelector(shop, { visible: true });
+        assert.equal(await page.$(shop+' [data-warehouse-shop-category="nutrition"]'),null);
+        assert.equal(await page.$(shop+' select option[value="nutrition"]'),null);
+        assert.equal(await page.$(shop+' [data-warehouse-supply]'),null);
+        await activate(shop+' button[aria-label="Fermer le catalogue"]');
+        await activate('details:has([data-warehouse-open-reserve]) > summary');
+        await activate('[data-warehouse-open-reserve]');
+        const reserve='[data-warehouse-dashboard]';
+        await activate(reserve+' [data-warehouse-input-catalog]:enabled');
+        await page.waitForSelector(reserve+' [data-warehouse-supply="CARE-IRON"]');
         assert.equal(await page.$('[data-fixture-placement="CARE-IRON"]'),null);
         assert.equal((await requests()).length,0);
-        outcomes.push('nutrition');
+        outcomes.push('intrants en réserve');
         checks.push({width,touch,passed:true,outcomes,unchangedZones:original.length,noWrites:true});
         continue;
       }
@@ -774,9 +780,10 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
         const near = hit('fixture-climat'), far = hit('fixture-secours');
         const status = '[data-room-life-status]', repair = '[data-room-life-repair]';
         const reach = repairFan ? '[data-air-device="fixture-climat"]' : '[data-room-effect-cell="fixture-climat"]';
-        const detail = repairFan ? '[data-air-machine-detail]' : '[data-room-machine-detail]';
+        const detail = '[data-warehouse-device-sheet]';
         await activate(near);
         await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En panne', {}, status);
+        await page.waitForSelector(reach, {hidden:true});
         assert.equal(await page.$(reach), null);
         if (!repairFan) assert.equal(await page.$eval(near, node => node.getAttribute('aria-pressed')), 'true');
         await scroll(detail);
@@ -794,6 +801,8 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
         assert.equal((await requests()).length,0);
         await scroll(detail);
         await screenshot('climatiseur-repare');
+        await press('Escape');
+        await page.waitForSelector(detail, {hidden:true});
         await activate(far);
         await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En service', {}, status);
         assert.equal(await page.$(repair),null);
@@ -815,6 +824,7 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
         assert.equal(await witness.balance(1),100000);
         await activate(shop + ' button[aria-label="Fermer le catalogue"]');
         await page.waitForSelector(shop, {hidden:true});
+        if (!await page.$(repair)) await activate(near);
         await page.waitForSelector(repair, {visible:true});
         await activate(repair);
         await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'En service', {}, status);
@@ -838,6 +848,7 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
           await page.waitForSelector('[data-fixture-placement="' + code + '"]', { visible: true });
           await activate('[data-irrigation-suggest-location]');
           await page.waitForSelector('[data-room-equipment-preview]');
+          await page.waitForSelector('[data-room-effect-zone="north"]', { timeout: 5000 });
           assert.ok(await page.$$eval('[data-room-effect-zone]', els => els.some(el => el.dataset.roomEffectZone === 'north')));
           assert.equal(await page.$$('[data-room-effect-zone="south"]').then(a => a.length), 0);
           await screenshot('portee-' + department);

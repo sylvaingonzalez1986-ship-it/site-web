@@ -137,7 +137,7 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
                   <small>{productUse(p.targets) || "Usage polyvalent"}</small>
                   {delivery && <><p role="status" tabIndex={-1} data-incident-delivery={p.code}>En livraison · arrivée le {formatKqCareDelivery(delivery)} (heure locale)</p>
                     <button type="button" className={styles.basicCare} disabled={disabled || sending} onClick={onLoad}>Actualiser la réserve</button></>}
-                  {!delivery && order?.code !== p.code && <small>{orderable ? "Hors stock" : canOrder(p.code) ? "Hors stock · tarif à vérifier" : "Hors stock · voir la Boutique de l’Entrepôt"}</small>}
+                  {!delivery && order?.code !== p.code && <small>{orderable ? "Hors stock" : canOrder(p.code) ? "Hors stock · tarif à vérifier" : "Hors stock · Gestion de l’entrepôt → Réserve"}</small>}
                   {!delivery && orderable && order?.code !== p.code && <button type="button" className={styles.qualityLink}
                     aria-label={`Commander ${p.name} · ${formatKqCash(price)} · ${KQ_CARE_DELIVERY_HOURS} h de jeu`}
                     data-sciarid-order={isSciarid || undefined} data-incident-order={p.code}

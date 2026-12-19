@@ -6,16 +6,14 @@ import { formatKqMediumIngredientQuantity, getKqMediumPackQuantity, KQ_MEDIUM_AC
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import {KqRepotControls} from "./KqRepotControls";
 import {KqPotControls} from "./KqPotControls";
-import {KqOllaControls} from "./KqOllaControls";
 import {getKqPotSelection} from "@/lib/kq-pot-selection";
 import shelf from "./KqWarehouseShop.module.css";
 import {KqMediumBudget} from "./KqMediumBudget";
 import board from "./KqWarehousePilotage.module.css";
 import styles from "./KqTcoWorkbench.module.css";
 
-const ollaArt: Record<number,string> = {4322:"bottle",4335:"triangle",175:"lutton"};
 const litres=(ml:number)=>`${(ml/1000).toLocaleString("fr-FR")} L`;
-export function KqMediumWorkbench({ equipment, onPaid, targetZoneId }: { equipment?: "pots" | "water"; onPaid?: (cashCents: number) => void; targetZoneId?: string }) {
+export function KqMediumWorkbench({ equipment, onPaid, targetZoneId }: { equipment?: "pots"; onPaid?: (cashCents: number) => void; targetZoneId?: string }) {
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false);
  const [snapshot,setSnapshot]=useState<KqMediumSnapshot|null>(null),[error,setError]=useState(""),[status,setStatus]=useState("");
  const [recipe,setRecipe]=useState("retenteur"),[lot,setLot]=useState(""),[zone,setZone]=useState("");
@@ -76,7 +74,6 @@ export function KqMediumWorkbench({ equipment, onPaid, targetZoneId }: { equipme
     <div className={shelf.productActions}><button type="button" disabled={busy} onClick={async()=>{if(await read(confirm.cmd)){setStatus(confirm.result);setConfirm(null);}}}>Confirmer</button>
     <button type="button" disabled={busy} onClick={()=>setConfirm(null)}>Annuler</button></div>
   </div>;
-  const art=(item:string)=><div className={shelf.productArt}><img className={shelf.productImage} src={`/materiel-terralba/${item}.webp`} alt="" width={320} height={320} loading="lazy" /></div>;
   const pots=snapshot?.pots ? getKqPotSelection(snapshot.pots) : [];
   return <>
    {confirmCard}
@@ -84,14 +81,6 @@ export function KqMediumWorkbench({ equipment, onPaid, targetZoneId }: { equipme
    {!snapshot&&!error&&<div style={{gridColumn:"1 / -1"}}><KqGameLoading>Lecture du matériel…</KqGameLoading></div>}
    {snapshot&&equipment==="pots"&&pots.length>0&&<div style={{gridColumn:"1 / -1",order:1}}><KqPotControls view={snapshot} busy={busy} confirm={setConfirm} targetZoneId={targetZoneId}/></div>}
    {snapshot&&equipment==="pots"&&snapshot.repot&&<div style={{gridColumn:"1 / -1",order:1}}><KqRepotControls view={snapshot} busy={busy} confirm={setConfirm}/></div>}
-   {snapshot&&equipment==="water"&&snapshot.olla&&Object.entries(snapshot.olla.models).filter(([_,item])=>ollaArt[item.sourceVariant]).map(([code,item])=><article className={shelf.product} data-warehouse-shop-product={code} key={code}>
-    {art(ollaArt[item.sourceVariant])}
-    <div className={shelf.productHeading}><h4>{item.name} · {litres(item.capacityMl)}</h4><p className={shelf.price}><strong>{formatKqCash(item.priceCents)}</strong><span> / réserve</span></p></div>
-    <p className={shelf.usage}>Jusqu’à {item.zoneMaxM2} m² en jeu, sans réseau.</p>
-    {snapshot.olla?.owned[code] ? <KqOllaControls fixedModel={code} snapshot={snapshot.olla} cash={snapshot.cashCents} busy={busy} confirm={setConfirm}/> :
-      <div className={shelf.productActions}><button type="button" disabled={busy||snapshot.cashCents<item.priceCents} onClick={()=>setConfirm({cmd:{action:"buy-olla",model:code,expectedCents:item.priceCents},label:`Acheter ${item.name} pour ${formatKqCash(item.priceCents)} de jeu ?`,result:"Olla disponible dans ton matériel."})}>Acheter</button></div>}
-   </article>)}
-   {snapshot&&equipment==="water"&&snapshot.olla?.owned["wepot-15"]&&<div style={{gridColumn:"1 / -1",order:1}}><KqOllaControls legacyOnly snapshot={snapshot.olla} cash={snapshot.cashCents} busy={busy} confirm={setConfirm}/></div>}
   </>;
  }
  return <details className={styles.workbench} open={open} onToggle={event=>setOpen(event.currentTarget.open)}>

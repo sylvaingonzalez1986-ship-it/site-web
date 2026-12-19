@@ -11,13 +11,14 @@ const active: KqTerralbaEntry = {
 const inactive: KqTerralbaEntry={
  id:"unavailable",name:"Extrait non raccordé",category:"Essai",variants:[{id:"x",label:"2 L",integration:"pending",gamePriceCents:333}],
 };
-describe("Terralba shelf",()=>{
+describe("Input shelf",()=>{
  it("shows only a concrete use, purchasable package and game quote; puts merchant pricing in details",()=>{
   const html=renderToStaticMarkup(createElement(KqTerralbaCatalog,{entries:[active,inactive],onPurchase:vi.fn()}));
-  expect(html).toContain("Intrants Terralba");
+  expect(html).toContain(">Intrants</h2>");
+  expect(html).not.toMatch(/terralba|<a\b/i);
   expect(html).toContain("Sulfate de potassium K51");
   expect(html).toMatch(/Voir le devis · 5,50\s*€/);
-  expect(html).toMatch(/<details>.*Prix normal Terralba/);
+  expect(html).toMatch(/<details>.*Prix normal<\/dt><dd>6,00\s*€/);
   expect(html).not.toContain("Grand sac jamais vérifié");
   expect(html).not.toContain("Extrait non raccordé");
   expect(html).not.toContain("Visuel à vérifier");

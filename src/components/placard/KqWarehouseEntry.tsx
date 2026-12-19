@@ -23,7 +23,7 @@ type WarehouseEntryProps = Pick<ComponentProps<typeof KqWarehouse>, "renderZoneC
 export function KqWarehouseEntry(props: WarehouseEntryProps) {
   const api = useKqTutorialApi();
   const roomLife = useMemo<RoomLifeAdapter | undefined>(() => {
-    if (api.isTutorial || !props.roomEquipmentTrial || (process.env.NEXT_PUBLIC_KQ_ROOM_LIFE_SANDBOX !== "1" && process.env.NEXT_PUBLIC_KQ_ROOM_LIFE_ADMIN_ROLLOUT !== "1")) return undefined;
+    if (api.isTutorial || (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_KQ_ROOM_LIFE_SANDBOX !== "1")) return undefined;
     async function readReport(assetId: string, request?: RequestInit) {
       const response = await api.request(request ? KQ_ROOM_LIFE_PATH : KQ_ROOM_LIFE_PATH + "?" + new URLSearchParams({ asset: assetId }), { cache: "no-store", ...request });
       const value: unknown = await response.json();
@@ -59,7 +59,7 @@ export function KqWarehouseEntry(props: WarehouseEntryProps) {
         return report;
       },
     };
-  },[api,props.roomEquipmentTrial]);
+  },[api]);
   return (api.isTutorial && !api.nativeWarehouse) || props.workshopOnly ? <LegacyKqWarehouseEntry {...props} /> : <KqWarehouse key={props.draftOwnerId ?? "local"} {...props} roomLife={roomLife} draftStore={api.warehouseDraftStore} onOpenCulture={props.onOpenCulture ?? api.onOpenCulture} />;
 }
 

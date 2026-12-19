@@ -96,14 +96,12 @@
     "basis": "20 charges de jeu par conditionnement. Les anciennes charges en stock gardent la même valeur d’usage."
   },
   "CARE-TERRALBA-RI1": {
-    "name": "Endomycorhize Terralba · Rhizophagus irregularis",
+    "name": "Endomycorhize · Rhizophagus irregularis",
     "format": "Sachet de 1 g",
     "chargesPerPack": 1,
     "family": "amendment",
     "usage": "Dans la simulation, s’applique une fois aux racines d’un Buddie en début de culture. Le réseau dépend de l’état du bac et ne crée pas de phosphore.",
     "model": "Endomycorhizes Rhizophagus irregularis · 1 g",
-    "seller": "Terralba",
-    "url": "https://terralba.eu/shop/endomycorhizes-rhizophagus-irregularis-semis-croissance-1122",
     "packPriceCents": 690,
     "packQuantity": 1,
     "packUnit": "g",
@@ -111,20 +109,18 @@
     "basis": "1 sachet = 1 dose de jeu. Prix fabricant du sachet relevé le 16 décembre 2026 ; pas de dosage agronomique transposé."
   },
   "CARE-TERRALBA-LC1": {
-    "name": "Lombricompost Terralba",
+    "name": "Lombricompost",
     "format": "1 kg · LC1",
     "chargesPerPack": 10,
     "family": "amendment",
     "usage": "Amendement incorporé au substrat, jamais dans la cuve. Effet différé, uniquement sur un besoin nutritif compatible dans le jeu.",
     "model": "LC1",
-    "seller": "Terralba",
-    "url": "https://terralba.eu/shop/lombricompost-bio-2",
     "packPriceCents": 690,
     "packQuantity": 1000,
     "packUnit": "g",
     "unitPriceCents": 69,
     "sourceDate": "2026-12-08",
-    "priceNote": "Prix affiché par Terralba · fiscalité source non établie.",
+    "priceNote": "Prix relevé · fiscalité source non établie.",
     "basis": "10 portions fictives de 100 g par conditionnement de 1 kg. Portion de simulation, jamais une dose de culture réelle."
   },
   "CARE-VERMICOMPOST": {
@@ -380,9 +376,7 @@
   },
   "CARE-TERRALBA-FRASS-N": {
     "model": "Guano de vers de farine",
-    "name": "Déjections de vers de farine Terralba",
-    "seller": "Terralba",
-    "url": "https://terralba.eu/shop/guano-de-vers-de-farine-croissance-et-floraison-3",
+    "name": "Déjections de vers de farine",
     "packPriceCents": 490,
     "packQuantity": 100,
     "packUnit": "g",
@@ -395,10 +389,8 @@
     "priceNote": "10 charges fictives, stock séparé. Ce n’est pas une dose agronomique."
   },
   "CARE-TERRALBA-EPSOM": {
-    "model": "Sel d’Epsom Terralba",
-    "name": "Sel d’Epsom Terralba",
-    "seller": "Terralba",
-    "url": "https://terralba.eu/shop/sel-d-epsom-photosynthese-magnesium-17",
+    "model": "Sel d’Epsom",
+    "name": "Sel d’Epsom",
     "packPriceCents": 320,
     "packQuantity": 100,
     "packUnit": "g",
@@ -413,8 +405,6 @@
   "CARE-TERRALBA-K51": {
     "model": "Sulfate de potassium K51",
     "name": "Sulfate de potassium K51",
-    "seller": "Terralba",
-    "url": "https://terralba.eu/shop/sulfate-de-potassium-k51-67",
     "packPriceCents": 389,
     "packQuantity": 100,
     "packUnit": "g",
@@ -427,10 +417,8 @@
     "priceNote": "10 charges fictives, stock séparé. Ce n’est pas une dose agronomique."
   },
   "CARE-TERRALBA-GUANO-P": {
-    "model": "Guano phosphoré Terralba",
-    "name": "Guano phosphoré Terralba",
-    "seller": "Terralba",
-    "url": "https://terralba.eu/shop/guano-de-chauve-souris-phosphore-poudre-6",
+    "model": "Guano phosphoré",
+    "name": "Guano phosphoré",
     "packPriceCents": 2990,
     "packQuantity": 2000,
     "packUnit": "g",

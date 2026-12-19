@@ -366,16 +366,6 @@
 .companionFields label {flex:1 1 8rem;min-width:0;}
 .companionFields select {display:block;width:100%;min-height:44px;font:inherit;}
 
-.soilFlow{margin-block:0 .7rem;padding:.54rem .64rem .28rem;border:1px solid #879e81;border-radius:.37rem;background:#f5efd8;color:#213b31}
-.soilFlow h4{margin:0 0 .45rem;font-size:1rem}
-.soilFlowPath{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.56rem;margin:.13rem 0 .66rem;position:relative}
-.soilFlowPath::before{content:"";position:absolute;inset-inline:16%;inset-block-start:17px;border-block-start:2px dashed #7b8b73}
-.soilFlowPath li{z-index:1;display:grid;justify-items:center;gap:.22rem;font-size:.79rem;font-weight:750;text-align:center;line-height:1.13}
-.soilFlowPath svg{width:35px;height:35px;padding:8px;stroke:#fff8df;background:#826040;border-radius:50%;box-sizing:border-box}
-.soilFlowPath li:nth-child(2) svg{background:#a45129}
-.soilFlowPath li:nth-child(3) svg{background:#246a54}
-.soilFlow>button{width:100%;margin-bottom:.22rem}
-.soilFlow>details{border-block-start:1px solid #89967e77;margin:0}
 
 /* Compact strip: four instruments on one horizontal line, even in portrait. */
 .dashboard{

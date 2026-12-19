@@ -3,11 +3,12 @@ import { getKqWarehouseInputPack } from "./kanab-quest-warehouse-preparations";
 /** In-game illustrations, with commercial references kept as separate metadata. */
 const productArtwork: Record<string, { src: string; alt: string; packshot?: true; materialSample?: true }> = {
   "CARE-COMPOST-TEA": { src: "/placard/inputs-v1/comptoir-the-lombricompost-2l-v2.webp", alt: "Bidon illustré de thé de lombricompost du Comptoir des Jardins, 2 L", packshot: true },
-  "CARE-TERRALBA-LC1": { src: "/placard/inputs-v1/terralba-lc1-matiere-v1.webp", alt: "Échantillon illustré de lombricompost sombre", materialSample: true },
-  "CARE-TERRALBA-FRASS-N": { src: "/placard/inputs-v1/terralba-frass-matiere-v1.webp", alt: "Échantillon illustré de déjections de vers de farine, des granulés beiges", materialSample: true },
-  "CARE-TERRALBA-EPSOM": { src: "/placard/inputs-v1/terralba-epsom-matiere-v1.webp", alt: "Échantillon illustré de sel d’Epsom en cristaux clairs", materialSample: true },
-  "CARE-TERRALBA-K51": { src: "/placard/inputs-v1/terralba-k51-matiere-v1.webp", alt: "Échantillon illustré de sulfate de potassium K51, en poudre ivoire", materialSample: true },
-  "CARE-TERRALBA-GUANO-P": { src: "/placard/inputs-v1/terralba-guano-matiere-v1.webp", alt: "Échantillon illustré de guano phosphoré, une poudre gris-brun", materialSample: true },
+  "CARE-TERRALBA-RI1": { src: "/placard/inputs-v1/mycorhizes-v1.webp", alt: "Échantillon illustré de poudre de mycorhizes dans une coupelle", materialSample: true },
+  "CARE-TERRALBA-LC1": { src: "/placard/inputs-v1/lc1-matiere-v1.webp", alt: "Échantillon illustré de lombricompost sombre", materialSample: true },
+  "CARE-TERRALBA-FRASS-N": { src: "/placard/inputs-v1/frass-matiere-v1.webp", alt: "Échantillon illustré de déjections de vers de farine, des granulés beiges", materialSample: true },
+  "CARE-TERRALBA-EPSOM": { src: "/placard/inputs-v1/epsom-matiere-v1.webp", alt: "Échantillon illustré de sel d’Epsom en cristaux clairs", materialSample: true },
+  "CARE-TERRALBA-K51": { src: "/placard/inputs-v1/k51-matiere-v1.webp", alt: "Échantillon illustré de sulfate de potassium K51, en poudre ivoire", materialSample: true },
+  "CARE-TERRALBA-GUANO-P": { src: "/placard/inputs-v1/guano-matiere-v1.webp", alt: "Échantillon illustré de guano phosphoré, une poudre gris-brun", materialSample: true },
   "CARE-VERMICOMPOST": { src: "/app/kanab-quest/care/vermicompost-v1.webp", alt: "Sac illustré de BioBizz Worm·Humus, 40 L", packshot: true },
   "CARE-ORGANIC-FEED": { src: "/placard/inputs-v1/biobizz-bio-grow-500-v1.webp", alt: "Flacon illustré de Biobizz Bio·Grow, 500 mL", packshot: true },
   "CARE-SEAWEED": { src: "/placard/inputs-v1/biobizz-alg-a-mic-500-v1.webp", alt: "Flacon illustré de Biobizz Alg·A·Mic, 500 mL", packshot: true },

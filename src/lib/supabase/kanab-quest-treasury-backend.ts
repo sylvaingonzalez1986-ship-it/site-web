@@ -1,4 +1,5 @@
 import "server-only";
+import { kqInputLabel } from "./kq-input-labels";
 import { createSupabaseServiceClient } from "./admin";
 import { settleKqStaffIfAvailable } from "./kanab-quest-staff-backend";
 import { isKqTreasurySnapshot, KQ_TREASURY_PERIODS, type KqTreasuryPeriod, type KqTreasurySnapshot } from "../kanab-quest-treasury";
@@ -29,5 +30,11 @@ export async function getKqTreasurySnapshot(userId: string, query: KqTreasuryQue
     || result.data.journal.offset !== query.offset || result.data.journal.limit !== query.limit) {
     throw new Error("[supabase:treasury] Incomplete accounting schema or response.");
   }
-  return result.data;
+  const { journal } = result.data;
+  const items = journal.items.map(entry =>
+    entry.kind === "culture-input" || entry.kind === "tco-maintenance"
+      ? { ...entry, reference: kqInputLabel(entry.reference) }
+      : entry
+  );
+  return { ...result.data, journal: { ...journal, items } };
 }

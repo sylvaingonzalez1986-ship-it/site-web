@@ -29,11 +29,12 @@ describe("conditionnements illustrés du bac", () => {
     expect(art?.packshot).toBeUndefined();
   });
   it.each([
-    ["LC1", "1 kg · LC1"], ["FRASS-N", "100 g"], ["EPSOM", "100 g"], ["K51", "100 g"], ["GUANO-P", "2 kg"],
-  ])("labels Terralba %s as material, not packaging", (sku, format) => {
+    ["RI1", "Sachet de 1 g"], ["LC1", "1 kg · LC1"], ["FRASS-N", "100 g"], ["EPSOM", "100 g"], ["K51", "100 g"], ["GUANO-P", "2 kg"],
+  ])("labels %s as material, not packaging", (sku, format) => {
     const code = `CARE-TERRALBA-${sku}`;
     const art = getKqCareProductArtwork(code);
     expect(art?.materialSample).toBe(true);
+    expect(JSON.stringify([art,getKqWarehouseInputPack(code)])).not.toMatch(/terralba/i);
     expect(art?.packshot).toBeUndefined();
     expect(art?.alt).toMatch(/^Échantillon illustré/);
     expect(getKqWarehouseInputPack(code)?.format).toBe(format);
