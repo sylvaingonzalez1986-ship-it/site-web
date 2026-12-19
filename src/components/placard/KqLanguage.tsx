@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { identity, KQ_LANGUAGE_KEY, makeTranslator, preferredLanguage, type KqLanguage, type Messages } from "@/lib/kq-i18n/language";
 import { files } from "@/lib/kq-i18n/files";
 import core from "@/lib/kq-i18n/en/core.json";
@@ -14,13 +14,20 @@ const pending = new Map<Section, Promise<void>>();
 const loaded = new Map<Section, Messages>();
 const requested = new Set<Section>();
 const failed = new Set<Section>();
-let revision = 0;
+type LanguageState = { lang: KqLanguage; t: typeof identity; incomplete: boolean };
+const french: LanguageState = { lang: "fr", t: identity, incomplete: false };
+let englishState: LanguageState | undefined;
 let cached: ReturnType<typeof makeTranslator> | undefined;
 function english() {
   cached ??= makeTranslator(...Array.from(loaded.values()), core);
   return cached;
 }
-const notify = () => { revision++; listeners.forEach(fn => fn()); };
+// Publish the translator itself with the locale. The React compiler can
+// otherwise reuse the initial translator when a pack arrives in the same language.
+function notify() {
+  englishState = undefined;
+  listeners.forEach(fn => fn());
+}
 function storageChanged(event: StorageEvent) {
   if (event.key === KQ_LANGUAGE_KEY || event.key === null) {
     memory = undefined;
@@ -68,9 +75,13 @@ function choose(next: KqLanguage) {
   notify();
 }
 
-const getSnapshot = () => language() + ":" + revision;
-const getServerSnapshot = () => "fr:0";
-const Language = createContext({ lang: "fr" as KqLanguage, t: identity, incomplete: false });
+function getSnapshot(): LanguageState {
+  if (language() === "fr") return french;
+  englishState ??= { lang: "en", t: english(), incomplete: failed.size > 0 };
+  return englishState;
+}
+const getServerSnapshot = () => french;
+const Language = createContext<LanguageState>(french);
 
 export function useKqLanguage(section?: Section) {
   const value = useContext(Language);
@@ -82,12 +93,7 @@ export function useKqLanguage(section?: Section) {
 
 export function KqLanguageScope({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const value = useMemo(() => {
-    const lang: KqLanguage = snapshot.startsWith("en:") ? "en" : "fr";
-    const t = lang === "en" ? english() : identity;
-    return { lang, t, incomplete: lang === "en" && failed.size > 0 };
-  }, [snapshot]);
+  const value = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   useEffect(() => {
     if (value.lang !== "en") return;
     request("game");
