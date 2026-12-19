@@ -618,7 +618,7 @@ export function KqBedEcosystem(props:BedProps){
   return ()=>cancelAnimationFrame(frame);
  },[requestedPanel,onPanelOpened,disabled,actionLocked,renderActions,openTask,running,props.renderCare]);
  const close=()=>{if(!actionLocked&&!pbiBusy)dialog.current?.close();};
- const finish=()=>{care.reset();cancelBend();departingCut.current=null;stripFinger.current=null;setFreeStripLine(null);setTrainingOpen(false);setTrainingPick(null);setAutoFlow(null);flowBaseline.current=null;setNutrientView(null);setPbiOpen(false);setFromAuxiliaries(false);setPbiView(false);setPbiPick(null);setPbiError("");setActionPanel(null);setLocating(null);setPin(null);onCutawayExit?.();setActive(false);setJournal(false);setReplay(null);setInterventions(false);setPlayingHistory(false);setClean(false);if(!handoff.current)trigger.current?.focus();handoff.current=false;};
+ const finish=()=>{care.reset();cancelBend();departingCut.current=null;stripFinger.current=null;setFreeStripLine(null);setTrainingOpen(false);setTrainingPick(null);setAutoFlow(null);flowBaseline.current=null;setNutrientView(null);setPbiOpen(false);setFromAuxiliaries(false);setPbiView(false);setPbiPick(null);setPbiError("");setActionPanel(null);setLocating(null);setPin(null);if(!handoff.current)onCutawayExit?.();setActive(false);setJournal(false);setReplay(null);setInterventions(false);setPlayingHistory(false);setClean(false);if(!handoff.current)trigger.current?.focus();handoff.current=false;};
  function fromClient(x:number,y:number){const el=canvas.current!,rect=el.getBoundingClientRect();return {x:(x-rect.left)*el.width/rect.width,y:(y-rect.top)*el.height/rect.height};}
  function world(p:Point){const {scale,x,y}=transform.current;return {x:(p.x-x)/scale,y:(p.y-y)/scale};}
  function update(cam:Camera){

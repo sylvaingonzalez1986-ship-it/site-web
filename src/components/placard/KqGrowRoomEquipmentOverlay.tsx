@@ -25,7 +25,11 @@ const points = (project: Project, vertices: Vertex[]) =>
 
 const ink = "#173b3b";
 const steel = ["#52747a", "#78979c", "#b8d2d0"] as const;
-const scaleOf = (project: Project) => Math.abs(project(1, 0, 0).x - project(0, 0, 0).x) / .8;
+// Recover the orthographic scale from both floor axes, including edge-on views.
+function scaleOf(project: Project) {
+  const origin = project(0, 0, 0);
+  return Math.hypot(project(1, 0, 0).x - origin.x, project(0, 0, 1).x - origin.x);
+}
 const offsetProject = (project: Project, x: number, y: number): Project =>
   (localX, elevation, localY) => project(x + localX, elevation, y + localY);
 
@@ -34,9 +38,12 @@ function Cabinet({ project, x, y, base, height, width, depth, colors = steel }: 
   colors?: readonly [string, string, string];
 }) {
   const l = x - width / 2, r = x + width / 2, b = y - depth / 2, f = y + depth / 2, top = base + height;
+  const origin = project(0, 0, 0);
+  const side = project(1, 0, 0).y > origin.y ? r : l;
+  const front = project(0, 0, 1).y > origin.y ? f : b;
   return <g stroke={ink} strokeWidth={scaleOf(project) * .018} strokeLinejoin="round">
-    <polygon points={points(project, [[r, top, b], [r, base, b], [r, base, f], [r, top, f]])} fill={colors[0]} />
-    <polygon points={points(project, [[l, top, f], [r, top, f], [r, base, f], [l, base, f]])} fill={colors[1]} />
+    <polygon points={points(project, [[side, top, b], [side, base, b], [side, base, f], [side, top, f]])} fill={colors[0]} />
+    <polygon points={points(project, [[l, top, front], [r, top, front], [r, base, front], [l, base, front]])} fill={colors[1]} />
     <polygon points={points(project, [[l, top, b], [r, top, b], [r, top, f], [l, top, f]])} fill={colors[2]} />
   </g>;
 }
@@ -66,7 +73,7 @@ export function RoomAirModel({ item, project, flat, running, animate }: {
   const view: Project = (u, v, w) => project(x + u * dy + w * dx, height + v, y - u * dx + w * dy);
   const radius = airRadii[item.code] ?? .135;
   const length = item.code === "SIM-AIR-03" ? .43 : .32;
-  const cut = dx + dy < 0 ? -1 : 1;
+  const cut = view(0, 0, 1).y < view(0, 0, 0).y ? -1 : 1;
   const rim = (depth: number, r: number) => round((s, c) => [r * s, r * c, depth * cut]);
   const ring = (depth: number, r: number) => points(view, rim(depth, r));
   const band = (start: number, end: number, r: number, fill: string) => {
@@ -84,8 +91,8 @@ export function RoomAirModel({ item, project, flat, running, animate }: {
     </g>;
   };
   const face = view(0, 0, length / 2 * cut);
-  const bladeSize = scaleOf(project) * radius;
-  const cutaway = item.mount && (flat || item.mount.partitionId || item.mount.face === "north" || item.mount.face === "west");
+  const right = view(radius * .7, 0, length / 2 * cut), down = view(0, -radius * .7, length / 2 * cut);
+  const cutaway = item.mount && (flat || item.mount.partitionId || cut < 0);
   return <g data-warehouse-model={item.code}>
     {!item.mount && <FloorShadow project={offsetProject(project, x, y)} width={.19} depth={.24} />}
     {!item.mount && <Cabinet project={project} x={x} y={y} base={0} height={height - radius + .02} width={.29} depth={.23} />}
@@ -99,7 +106,7 @@ export function RoomAirModel({ item, project, flat, running, animate }: {
       {band(length / 2 - .052, length / 2, radius * .9, "#8bceca")}
       <polygon points={ring(length / 2, radius * .72)} fill="#183c43" />
     </g>
-    <g transform={`translate(${face.x} ${face.y}) scale(${bladeSize * .55} ${bladeSize * .7})`}>
+    <g transform={`matrix(${right.x-face.x} ${right.y-face.y} ${down.x-face.x} ${down.y-face.y} ${face.x} ${face.y})`}>
       <path data-air-rotor={running ? "running" : "still"} data-air-moving={running && animate || undefined}
         fill={running ? "#f9ecc4" : "#a2cbbe"}
         d="M0 0Q-.8-.25-.21-.89Q.21-.88.14-.24Q.55-.72.94-.15Q.95.2.28.14Q.73.53.15.84Q-.22.83-.18.27Q-.67.74-.95.15Q-.91-.17-.25-.14Z" />
@@ -159,12 +166,17 @@ function Pipe({ project, vertices, color = "#7ec1c5", diameter = .052, flowing =
 
 type IrrigationTank = KqWarehouseIrrigationNetwork["stations"][number];
 function Tank({ project, tank }: { project: Project; tank?: IrrigationTank }) {
-  const ring = (height: number, radius: number) => round((s, c) => [-.15 + radius * s, height, -.10 + radius * c]);
+  // Sample from the left silhouette to the right, keeping the visible
+  // semicircle on the viewer's side throughout the camera orbit.
+  const origin = project(0, 0, 0), scale = scaleOf(project) || 1;
+  const cos = (project(1, 0, 0).x - origin.x) / scale, sin = (origin.x - project(0, 0, 1).x) / scale;
+  const ring = (height: number, radius: number) => round((s, c) =>
+    [-.15 + radius * (s * sin - c * cos), height, -.10 + radius * (s * cos + c * sin)]);
   const bottom = ring(.13, .244);
   const shoulder = ring(.83, .267);
   const neck = ring(.95, .215);
   const side = (near: Vertex[], far: Vertex[], fill: string) => <polygon fill={fill}
-    points={points(project, [...near.slice(17), ...near.slice(0, 8), ...far.slice(0, 8).reverse(), ...far.slice(17).reverse()])} />;
+    points={points(project, [...near.slice(0, 11), ...far.slice(0, 11).reverse()])} />;
   const fraction = tank && tank.capacityLitres > 0 ? Math.min(1, Math.max(0, tank.remainingLitres / tank.capacityLitres)) : undefined;
   const gauge = (height: number): Vertex => [-.26, height, .16];
   return <g stroke={ink} strokeWidth={scaleOf(project) * .018} strokeLinejoin="round">
@@ -177,7 +189,8 @@ function Tank({ project, tank }: { project: Project; tank?: IrrigationTank }) {
     </g>)}
     {side(ring(.953, .082), ring(.995, .082), "#244653")}
     <polygon points={points(project, ring(.995, .082))} fill="#526d74" />
-    <g data-irrigation-tank-level={tank?.remainingLitres} data-irrigation-tank-capacity={tank?.capacityLitres}>
+    <g data-irrigation-tank-level={tank?.remainingLitres} data-irrigation-tank-capacity={tank?.capacityLitres}
+      visibility={-.11 * sin + .26 * cos < 0 ? "hidden" : undefined}>
       <Pipe project={project} vertices={[gauge(.24), gauge(.83)]} color="#c7d7ca" diameter={.062} />
       {fraction !== undefined && fraction > 0 && <Pipe project={project} vertices={[gauge(.24), gauge(.24 + .59 * fraction)]}
         color={tank?.recipe === "nutrition" ? "#e5aa3f" : "#31ced2"} diameter={.051} />}

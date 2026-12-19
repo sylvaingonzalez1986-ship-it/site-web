@@ -69,9 +69,9 @@ const fields:[keyof KqBedDosage,string,string,string][]=[
 ];
 type Offer={ command:KqMediumCommand; label:string; result:string; inCutaway?:boolean; reprice?:{action:"bed-mix-quote";zoneId:string;expectedArea:number;dosage:KqBedDosage} };
 
-export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careInsideCutaway=false,onOpenNutrition,pbiRunId,zoneId,disabled,onPaid,onLegacy,onContinue,onSnapshot,compactSowing,onFollow,onOpenHealth,onOpenWater,onResumeCutaway,cultureStage,cultureCycle,cultureServerNow,refreshRevision,preparations}:{
+export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careInsideCutaway=false,onOpenNutrition,pbiRunId,zoneId,disabled,onPaid,onLegacy,onContinue,onSnapshot,compactSowing,onFollow,onOpenHealth,onOpenWater,onResumeCutaway,onCutawayExit,cultureStage,cultureCycle,cultureServerNow,refreshRevision,preparations}:{
  liquidNeed?:KqWarehouseCareNeed;lastNutritionAt?:string|null;renderCare?:KqBedCareRenderer;careInsideCutaway?:boolean;onOpenNutrition?:(code?:KqWarehouseNutritionCode)=>void;preparations?:ReturnType<typeof useWarehousePreparations>;pbiRunId?:string;zoneId:string;disabled:boolean;refreshRevision?:number;onPaid:(cash:number)=>void;onLegacy?:()=>void;
- onContinue?:()=>void;onFollow?:()=>void;onOpenHealth?:()=>void;onOpenWater?:(origin?:"cutaway")=>void;onResumeCutaway?:()=>void;cultureStage?:string;cultureCycle?:KqCultureCycle;cultureServerNow?:number;onSnapshot?:(snapshot:KqMediumSnapshot|null)=>void;compactSowing?:boolean;
+ onContinue?:()=>void;onFollow?:()=>void;onOpenHealth?:()=>void;onOpenWater?:(origin?:"cutaway")=>void;onResumeCutaway?:()=>void;onCutawayExit?:()=>void;cultureStage?:string;cultureCycle?:KqCultureCycle;cultureServerNow?:number;onSnapshot?:(snapshot:KqMediumSnapshot|null)=>void;compactSowing?:boolean;
 }){
  const [view,setView]=useState<KqMediumSnapshot|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const [dosage,setDosage]=useState<KqBedDosage>(blank),[mixQuote,setMixQuote]=useState<KqBedMixQuote|null>(null);
@@ -733,7 +733,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
      {renderCare&&zone.running&&<button type="button" data-bed-quick="health" disabled={disabled||busy||!!offer} aria-haspopup="dialog" onClick={()=>setRequestedPanel("health")}>Soins</button>}
      {pbiRunId&&zone.running&&bed.pbi?.status!=="unavailable"&&<button type="button" data-bed-quick="release" disabled={disabled||busy||!!offer} aria-haspopup="dialog" onClick={()=>setRequestedPanel("release")}>Auxiliaires</button>}
     </div>
-    <KqBedEcosystem renderCare={renderCare} pbiRegister={preparations} key={zoneId} olla={view.zoneOllas?.[zoneId]?.installed}
+    <KqBedEcosystem onCutawayExit={onCutawayExit} renderCare={renderCare} pbiRegister={preparations} key={zoneId} olla={view.zoneOllas?.[zoneId]?.installed}
      plantRunId={zone.running&&cultureCycle&&!cultureCycle.migratedAt&&!cultureCycle.legacyStartedAt&&!cultureCycle.harvestedAt?pbiRunId:undefined} canVacateFauna={living.canVacateFauna} relocationWorkAvailable={(living.mulchWorkMinutes??0)>=30}
      onWithdrawPbi={living.pbiWithdrawal&&zone.running?(releaseKey,label,day,total)=>{
       choose({action:"bed-pbi-withdraw",zoneId,expectedRevision:bed.revision,releaseKey},

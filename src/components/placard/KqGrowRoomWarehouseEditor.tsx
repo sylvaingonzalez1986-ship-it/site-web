@@ -47,6 +47,8 @@ export type KqGrowRoomWarehouseEditor = {
   locked: boolean;
   managing?: boolean;
   singleTap?: boolean;
+  bedIds?: readonly string[];
+  onOpenBed?: (id: string) => void;
   lockedZoneIds?: readonly string[];
   selectedPartitionId?: string | null;
   placingBuddie?: boolean;
@@ -55,6 +57,7 @@ export type KqGrowRoomWarehouseEditor = {
   contextSelection?: KqContextSelection | null;
   onSelectFloor?: (point: RoomPoint) => void;
   fixtureCell?: RoomPoint | null;
+  invalidCell?: boolean;
   roomEquipment?: ReturnType<typeof projectKqRoomEquipment>["devices"];
   roomEquipmentFocus?: string;
   onInspectRoomEquipment?: (id: string) => void;

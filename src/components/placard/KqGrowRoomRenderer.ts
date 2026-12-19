@@ -5,10 +5,13 @@ import type { KqGrowRoomEvent, KqGrowRoomZone } from "./KqGrowRoomModel";
 import { createGrowRoomActor } from "./KqGrowRoomActorWorld";
 import { createRoomResources } from "./KqGrowRoomGeometry";
 import { makeGrowBuilding, makeGrowStation, releaseStation } from "./KqGrowRoomWorldArt";
-import { CAMERA_HEIGHT, cameraScale, type GrowCamera } from "./KqGrowRoomProjection";
+import { makeGrowRoomAppliances, type GrowRoomAppliance } from "./KqGrowRoomAppliances";
+import { setGrowRoomCutaway } from "./KqGrowRoomShell";
+import { CAMERA_HEIGHT, cameraBearing, cameraScale, ELEVATION_COS, ELEVATION_SIN, type GrowCamera } from "./KqGrowRoomProjection";
 export type WorldInput = {
   layout: WarehouseSpatialLayout;
   zones: readonly KqGrowRoomZone[];
+  roomEquipment?: readonly GrowRoomAppliance[];
   selected: string | null;
   actorTargetId: string | null;
   inspectAtRest: boolean;
@@ -23,7 +26,6 @@ export type WorldInput = {
   height: number;
 };
 export type WorldPose = ReturnType<ReturnType<typeof createGrowRoomActor>["getPose"]>;
-const direction = new THREE.Vector3(12, 12, 16).normalize();
 type Station = {
   group: THREE.Group;
   key: string;
@@ -34,6 +36,7 @@ type Station = {
   lastProbe?: {
     x: number;
     z: number;
+    yaw: number;
     covered: boolean;
   };
 };
@@ -62,6 +65,7 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
   scene.add(fill);
   const res = createRoomResources(), stations = new Map<string, Station>(), ghosts = new Map<THREE.Material, THREE.Material>();
   let building: THREE.Group | null = null, lastFloor = "", lastSignature = "", frame = 0, disposed = false, latest: WorldInput | null = null;
+  let appliances: THREE.Group | null = null, lastEquipment = "";
   let prevWidth = 0, prevHeight = 0;
   let resumeVent = false;
   let ventTimer = 0, ventPhase = 0, lastVentDraw = -Infinity;
@@ -69,6 +73,8 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
   const actorWorld = new THREE.Group();
   scene.add(actorWorld);
   const actor = createGrowRoomActor(actorWorld, requestFrame);
+  // These vectors belong to this particular room. Independent canvases can orbit simultaneously.
+  const direction = new THREE.Vector3(), right = new THREE.Vector3();
   const ray = new THREE.Ray(), aim = new THREE.Vector3(), intersection = new THREE.Vector3(), pointerRay = new THREE.Raycaster();
   const sight = new THREE.Raycaster(), sightHits: THREE.Intersection[] = [];
   sight.near = .16;
@@ -123,19 +129,20 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
   function serviceCoversWorker(s: Station, x: number, z: number) {
     if (!s.serviceFaces)
       return true;
-    if (s.lastProbe && Math.hypot(s.lastProbe.x - x, s.lastProbe.z - z) < .10)
+    const yaw = latest?.camera.yaw ?? 0;
+    if (s.lastProbe && s.lastProbe.yaw === yaw && Math.hypot(s.lastProbe.x - x, s.lastProbe.z - z) < .10)
       return s.lastProbe.covered;
     // Open racks and nets have large empty spaces inside their bounds. Only fade
     // the selected fixture if solid pieces actually cover two points on the figure.
     let covered = 0;
     for (const [side, y] of [[0, 1.54], [-.12, 1.03], [.12, 1.03]]) {
-      sight.set(aim.set(x + .8 * side, y, z - .6 * side), direction);
+      sight.set(aim.set(x + right.x * side, y, z + right.z * side), direction);
       sightHits.length = 0;
       sight.intersectObjects(s.serviceFaces, false, sightHits);
       if (sightHits.length && ++covered === 2)
         break;
     }
-    s.lastProbe = { x, z, covered: covered >= 2 };
+    s.lastProbe = { x, z, yaw, covered: covered >= 2 };
     return s.lastProbe.covered;
   }
   function render(time: number) {
@@ -204,6 +211,9 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
       prevWidth = width;
       prevHeight = height;
     }
+    const { sin, cos } = cameraBearing(input.camera.yaw);
+    direction.set(sin * ELEVATION_COS, ELEVATION_SIN, cos * ELEVATION_COS);
+    right.set(cos, 0, -sin);
     const scale = cameraScale(layout, width, height, input.camera.zoom);
     camera.left = -width / (2 * scale);
     camera.right = -camera.left;
@@ -225,6 +235,19 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
       key.position.set(-reach * .61, reach * 1.28, -reach * .54);
       key.shadow.camera.updateProjectionMatrix();
       renderer.shadowMap.needsUpdate = true;
+    }
+    if (building && setGrowRoomCutaway(building, sin, cos)) renderer.shadowMap.needsUpdate = true;
+    if (!previous?.width || !previous.height || previous.roomEquipment !== input.roomEquipment ||
+        previous?.layout.width !== layout.width || previous?.layout.depth !== layout.depth) {
+      const equipment = input.roomEquipment ?? [];
+      const signature = JSON.stringify([floorKey, equipment.map(({ id, code, x, y }) => [id, code, x, y])]);
+      if (signature !== lastEquipment) {
+        if (appliances) releaseStation(appliances);
+        appliances = equipment.length ? makeGrowRoomAppliances(res, layout, equipment) : null;
+        if (appliances) scene.add(appliances);
+        lastEquipment = signature;
+        renderer.shadowMap.needsUpdate = true;
+      }
     }
     // Navigating and playing an animation never rebuild static meshes.
     const signature = lastSignature && previous?.layout === layout && previous.zones === input.zones ? lastSignature :
@@ -292,7 +315,22 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
     }
     return null;
   }
-  function dispose() { disposed = true; canvas.removeEventListener("webglcontextlost", suspend); clearTimeout(ventTimer); cancelAnimationFrame(frame); actor.dispose(); if (building)
-    releaseStation(building); stations.forEach(s => releaseStation(s.group)); ghosts.forEach(m => m.dispose()); rail.dispose(); ringMaterial.dispose(); key.shadow.dispose(); res.dispose(); renderer.dispose(); if (!contextLost) renderer.forceContextLoss(); }
+  function dispose() {
+    disposed = true;
+    canvas.removeEventListener("webglcontextlost", suspend);
+    clearTimeout(ventTimer);
+    cancelAnimationFrame(frame);
+    actor.dispose();
+    if (appliances) releaseStation(appliances);
+    if (building) releaseStation(building);
+    stations.forEach(s => releaseStation(s.group));
+    ghosts.forEach(m => m.dispose());
+    rail.dispose();
+    ringMaterial.dispose();
+    key.shadow.dispose();
+    res.dispose();
+    renderer.dispose();
+    if (!contextLost) renderer.forceContextLoss();
+  }
   return { update, pick, dispose };
 }

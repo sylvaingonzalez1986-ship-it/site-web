@@ -35,8 +35,8 @@ function fixtureFace(a: RoomBatch, side: Side, cx: number, cz: number) {
 /** Background source: public/placard/warehouse-v4/overhead-room-renovated-v1.webp. */
 export function makeGrowBuilding(res: RoomResources, layout: WarehouseSpatialLayout) {
   const s = getGrowRoomShellRegistration(layout), a = new RoomBatch(res);
-  const { x, z, unitX, unitZ, slab, resin, wallHeight: h } = s;
-  const { panels, seam, gasket, metal, bright } = PAINT;
+  const { x, z, unitX, unitZ, slab, resin } = s;
+  const { panels, seam } = PAINT;
   const px = (n: number) => n * unitX;
   const pz = (n: number) => n * unitZ;
   const floorBand = (x0: number, y0: number, x1: number, y1: number, top: number, color: string, material: Metal) => {
@@ -56,7 +56,54 @@ export function makeGrowBuilding(res: RoomResources, layout: WarehouseSpatialLay
     a.box("plastic", seam, x(74), -.001, z(rawZ), px(56), .003, .013);
     a.box("plastic", seam, x(952), -.001, z(rawZ), px(56), .003, .013);
   }
-  walls(a, s);
+  const faces = { north: new RoomBatch(res), south: new RoomBatch(res), west: new RoomBatch(res), east: new RoomBatch(res) };
+  walls(a, faces, s);
+  rearServices(faces.north, s);
+  switchboard(faces.west, "west", s.landmark("west-power"), Math.min(.82, pz(92)), 1.37, .99);
+  sideServices(faces.west, s, "west");
+  sideServices(faces.east, s, "east");
+  southDoor(faces.south, a, s);
+  const group = a.finish();
+  group.name = "renovated-warehouse-shell";
+  for (const [side, batch] of Object.entries(faces)) {
+    const wall = batch.finish();
+    wall.name = "wall-" + side;
+    for (const child of wall.children) {
+      if (child instanceof THREE.Mesh && child.material === res.materials.jar) child.castShadow = false;
+    }
+    group.add(wall);
+  }
+  setGrowRoomCutaway(group, .6, .8);
+  for (const id of s.landmarks) {
+    const plane = s.landmark(id);
+    const locator = new THREE.Object3D();
+    locator.name = id;
+    locator.position.set(plane.x, 0, plane.z);
+    group.add(locator);
+  }
+  return group;
+}
+
+/** Keep the shallow rim and threshold fixed. Only the two far walls rise above them.
+ * Each wall owns its fixtures so none remain suspended when its panel is cut away. */
+export function setGrowRoomCutaway(group: THREE.Group, sin: number, cos: number) {
+  let changed = false;
+  for (const part of group.children) {
+    if (!(part instanceof THREE.Group)) continue;
+    const visible = part.name === "wall-north" ? cos > 0 : part.name === "wall-south" ? cos <= 0
+      : part.name === "wall-west" ? sin > 0 : part.name === "wall-east" ? sin <= 0 : part.visible;
+    if (part.visible !== visible) {
+      part.visible = visible;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function rearServices(a: RoomBatch, s: Registration) {
+  const { x, z, wallHeight: h } = s, { gasket, metal, bright } = PAINT;
+  const px = (n: number) => n * s.unitX;
+  const pz = (n: number) => n * s.unitZ;
   // Galvanised duct at the rear. Rolled collars and elbow segments follow its curved route.
   const radius = Math.min(.31, pz(12));
   const ductY = h - .41;
@@ -90,7 +137,6 @@ export function makeGrowBuilding(res: RoomResources, layout: WarehouseSpatialLay
   for (let i = 0; i < 7; i++) vf.panel(0, ductY - .26 + i * .061, .202, vw * .77, .026, .045, "#8a9c9b");
   for (const u of [-1, 1]) for (const v of [-1, 1]) vf.bolt(u * vw * .455, ductY - .055 + v * vh * .42, .163);
   switchboard(a, "north", s.landmark("north-power"), px(72), h - .63, .81);
-  switchboard(a, "west", s.landmark("west-power"), Math.min(.82, pz(92)), 1.37, .99);
   for (const id of ["north-light-west", "north-light-east"] as const) {
     const pt = s.landmark(id), f = fixtureFace(a, "north", pt.x, pt.z);
     const w = px(129), py = h - .58;
@@ -103,105 +149,69 @@ export function makeGrowBuilding(res: RoomResources, layout: WarehouseSpatialLay
     a.part("disk","wash","#fff3d2",[pt.x,py-.41,z(36)+.093],[w*1.36,1,1.06],[Math.PI/2,0,0]);
     for (const sign of [-1,1]) f.panel(sign*w*.455,py,.11,w*.035,.16,.17,"#526563");
   }
-  sideServices(a, s, "west");
-  sideServices(a, s, "east");
-  southDoor(a, s);
-  const group = a.finish();
-  group.name = "renovated-warehouse-shell";
-  for (const child of group.children) {
-    if (child instanceof THREE.Mesh && child.material === res.materials.jar) child.castShadow = false;
-  }
-  for (const id of s.landmarks) {
-    const plane = s.landmark(id);
-    const locator = new THREE.Object3D();
-    locator.name = id;
-    locator.position.set(plane.x, 0, plane.z);
-    group.add(locator);
-  }
-  return group;
 }
 
-function walls(a: RoomBatch, s: Registration) {
+function walls(a: RoomBatch, faces: Record<Side, RoomBatch>, s: Registration) {
   const { x, z, wallHeight: h } = s;
   const { panels, turquoise, bracket, seam, gasket, metal } = PAINT;
   const north = z(36), south = z(949), west = x(37), east = x(986);
   const width = east - west, depth = south - north;
-  // The east and south sides are sectioned below eye level to keep the foreground readable.
-  a.box("wall", panels, (west + east) / 2, h / 2, north, width, h, .15);
-  a.box("wall", "#dfc79e", west, h / 2, (north + south) / 2, .15, h, depth);
-  a.box("wall", panels, east, .13, (north + south) / 2, .15, .26, depth);
-  for (const [edge, limit] of [[west, x(412)], [x(614), east]]) {
-    a.box("wall", panels, (edge + limit) / 2, .14, south, limit - edge, .28, .15);
-    a.box("steel", turquoise, (edge + limit) / 2, .30, south, limit - edge + .02, .085, .19);
-  }
-  a.box("steel", turquoise, east, .29, (north + south) / 2, .19, .086, depth);
-  for (const [y, height, tint] of [[.09, .12, "#536f70"], [h - .12, .19, turquoise]] as const) {
-    a.box("steel", tint, (west + east) / 2, y, north + .02, width, height, .20);
-    a.box("steel", tint, west + .02, y, (north + south) / 2, .20, height, depth);
-  }
-  for (const rx of [38, 312, 506, 711, 986]) {
-    const f = fixtureFace(a, "north", x(rx), north), w = Math.min(.39, 17 * s.unitX);
-    f.panel(0, h / 2, .075, w, h + .055, .19, turquoise);
-    for (const y of [.17, h - .19]) {
-      f.panel(0, y, .16, w * 1.50, .26, .12, bracket);
-      for (const side of [-1, 1]) f.bolt(w * .46 * side, y, .229, .021);
+  for (const side of ["north", "south", "west", "east"] as const) {
+    const horizontal = side === "north" || side === "south";
+    const axis = side === "north" ? north : side === "south" ? south : side === "west" ? west : east;
+    const spans = side === "south" ? [[west, x(412)], [x(614), east]] : horizontal ? [[west, east]] : [[north, south]];
+    const faceAt = (batch: RoomBatch, u: number) => fixtureFace(batch, side, horizontal ? u : axis, horizontal ? axis : u);
+    for (const [start, end] of spans) {
+      const center = (start + end) / 2, length = end - start;
+      const base = faceAt(a, center);
+      base.panel(0, .13, 0, length, .26, .15, panels, "wall");
+      base.panel(0, .29, 0, length, .086, .19, turquoise);
+      const face = faceAt(faces[side], center);
+      face.panel(0, (h+.26)/2, 0, length, h-.26, .15, horizontal ? panels : "#dfc79e", "wall");
+      face.panel(0, h-.12, .02, length, .19, .20, turquoise);
+      const count = Math.ceil(length/.38), pitch = length/count;
+      face.panel(0, .51, .084, length, .63, .009, "#185650", "plastic");
+      for (let i=0; i<count; i++) {
+        const u=(i+.5)*pitch-length/2;
+        face.panel(u, .54, .092, pitch-.019, .56, .01, i%3===0 ? "#26685e" : "#2e7166", "plastic");
+      }
+      face.panel(0, .862, .091, length, .07, .041, "#9f602f", "wood");
+      face.panel(0, .912, .10, length, .032, .055, "#f1ba6b", "wood");
+      face.panel(0, h-.238, .086, length, .064, .023, "#b47a3e", "wood");
+    }
+    const studs = side === "north" ? [38, 312, 506, 711, 986] : side === "south" ? [37, 275, 391, 631, 751, 986] : [36, 216, 458, 625, 810, 949];
+    for (const u of studs) {
+      const at = horizontal ? x(u) : z(u);
+      const base = faceAt(a, at), face = faceAt(faces[side], at);
+      base.panel(0, .19, .06, .20, .38, .20, turquoise);
+      base.panel(0, .29, .14, .29, .19, .09, bracket);
+      face.panel(0, h/2, .075, .20, h+.055, .19, turquoise);
+      face.panel(0, h-.19, .16, .31, .26, .12, bracket);
+      for (const sign of [-1, 1]) face.bolt(.095 * sign, h-.19, .229, .021);
+    }
+    for (const u of (horizontal ? [142,271,380,691,752,880] : [145,295,425,568,660,843])) {
+      faceAt(faces[side], horizontal ? x(u) : z(u)).panel(0,h/2,.079,.011,h-.22,.009,seam,"plastic");
     }
   }
-  // Joinery and enamel plinths are part of the shell, never simulated equipment.
-  // Leave the registered floor, doors, sockets and picking volumes untouched.
-  const lining = (side:"north"|"west",start:number,end:number) => {
-    const center=(start+end)/2, length=end-start;
-    const face=fixtureFace(a,side,side==="north"?center:west,side==="north"?north:center);
-    const count=Math.ceil(length/.38), pitch=length/count;
-    face.panel(0,.51,.084,length,.63,.009,"#185650","plastic");
-    for(let i=0;i<count;i++){
-      const u=(i+.5)*pitch-length/2;
-      face.panel(u,.54,.092,pitch-.019,.56,.01,i%3===0?"#26685e":"#2e7166","plastic");
-    }
-    face.panel(0,.862,.091,length,.07,.041,"#9f602f","wood");
-    face.panel(0,.912,.10,length,.032,.055,"#f1ba6b","wood");
-    face.panel(0,h-.238,.086,length,.064,.023,"#b47a3e","wood");
-  };
-  lining("north",west,east);
-  lining("west",north,south);
-  // Double inlay on the edge of the scale model. It never marks valid drop positions.
-  a.box("steel","#124d47",(west+east)/2,-.12,s.slab.z+s.slab.depth/2,width,.216,.013);
-  a.box("steel","#c9974e",(west+east)/2,-.078,s.slab.z+s.slab.depth/2+.009,width,.031,.012);
-  a.box("steel","#124d47",s.slab.x+s.slab.width/2,-.12,(north+south)/2,.013,.216,depth);
-  a.box("steel","#c9974e",s.slab.x+s.slab.width/2+.009,-.078,(north+south)/2,.012,.031,depth);
+  // Dark border with a narrow brass inlay on all four exposed slab edges.
+  for (const sign of [-1, 1]) {
+    const front = s.slab.z + sign * s.slab.depth/2, end = s.slab.x + sign * s.slab.width/2;
+    a.box("steel","#124d47",(west+east)/2,-.12,front,width,.216,.013);
+    a.box("steel","#c9974e",(west+east)/2,-.078,front+sign*.009,width,.031,.012);
+    a.box("steel","#124d47",end,-.12,(north+south)/2,.013,.216,depth);
+    a.box("steel","#c9974e",end+sign*.009,-.078,(north+south)/2,.012,.031,depth);
+  }
   // Folded sheet-metal kick plates and panel laps follow the registered service walls.
   for (const [left,right] of [[38,312],[312,506],[506,711],[711,986]]) {
     const from=x(left), to=x(right), center=(from+to)/2, span=to-from-.22;
-    a.box("steel","#758b88",center,.22,north+.091,span,.19,.033);
-    a.box("steel","#b3b9a8",center,.33,north+.106,span,.024,.046);
-    const joint=fixtureFace(a,"north",center,north);
+    faces.north.box("steel","#758b88",center,.22,north+.091,span,.19,.033);
+    faces.north.box("steel","#b3b9a8",center,.33,north+.106,span,.024,.046);
+    const joint=fixtureFace(faces.north,"north",center,north);
     joint.panel(0,h*.53,.078,.022,h*.83,.018,"#abae9f");
     for (const side of [-1,1]) joint.bolt(span*.45*side,.22,.116,.023);
   }
-  for (const side of ["west", "east"] as const) {
-    const high = side === "west";
-    const sideX = high ? west : east;
-    for (const rz of [36, 216, 458, 625, 810, 949]) {
-      const height = high ? h : .35, f = fixtureFace(a, side, sideX, z(rz));
-      f.panel(0, height / 2, .05, .16, height + .04, .16, turquoise);
-      f.panel(0, height - .10, .13, .31, .20, .09, bracket);
-      for (const dz of [-.09, .09]) f.bolt(dz, height - .09, .179, .018);
-    }
-  }
-  for (const rx of [142, 271, 380, 588, 691, 752, 880]) {
-    a.box("plastic", seam, x(rx), h / 2, north + .078, .012, h - .22, .009);
-  }
-  for (const rz of [145, 295, 425, 568, 660, 843]) {
-    a.box("plastic", seam, west + .079, h / 2, z(rz), .009, h - .22, .011);
-  }
-  for (const rx of [37, 275, 391, 631, 751, 986]) {
-    const f = fixtureFace(a, "south", x(rx), south);
-    f.panel(0, .21, .035, .24, .42, .23, turquoise);
-    f.panel(0, .32, .15, .29, .18, .06, bracket);
-    f.bolt(-.079, .32, .18); f.bolt(.079, .32, .18);
-  }
   for (const [rawX, rawZ, dx, dz] of [[37, 36, 1, 1], [986, 36, -1, 1], [37, 949, 1, -1], [986, 949, -1, -1]]) {
-    const top = rawZ === 36 && rawX === 37 ? h : .40;
+    const top = .40;
     a.box("steel", bracket, x(rawX), top + .02, z(rawZ), Math.min(.55, 35*s.unitX), .075, Math.min(.55, 38*s.unitZ));
     for (const sx of [-1,1]) for (const sz of [-1,1]) {
       const xx = x(rawX) + sx * Math.min(.18, 10*s.unitX), zz = z(rawZ) + sz * Math.min(.18, 12*s.unitZ);
@@ -251,11 +261,12 @@ function sideServices(a: RoomBatch, s: Registration, side: "west" | "east") {
   for (const v of [-.14, .14]) f.panel(0, y + v, .147, .27, .018, .015, PAINT.metal);
 }
 
-function southDoor(a: RoomBatch, s: Registration) {
+function southDoor(a: RoomBatch, floor: RoomBatch, s: Registration) {
   const pt = s.landmark("south-door");
   const f = fixtureFace(a, "south", pt.x, pt.z);
   const width = (615 - 409) * s.unitX, doorHeight = Math.min(2.45, s.wallHeight - .22);
-  f.panel(0, .022, .018, width, .040, .26, "#94a8a4");
+  const base = fixtureFace(floor, "south", pt.x, pt.z);
+  base.panel(0, .022, .018, width, .040, .26, "#94a8a4");
   // Keep the double door legible in section: solid skirting and stiles enclose
   // the translucent upper panels, where the player can be seen entering.
   const stile = Math.min(.13, width * .037);
@@ -266,9 +277,9 @@ function southDoor(a: RoomBatch, s: Registration) {
   for (const sign of [-1, 1]) {
     const center = sign * width * .25, leaf = width * .485;
     f.panel(center, doorHeight / 2, -.032, leaf, doorHeight, .045, "#168d91", "jar");
-    f.panel(center, .345, -.038, leaf - .025, .63, .092, PAINT.bracket);
-    f.panel(center, .653, -.09, leaf - .027, .045, .038, PAINT.turquoise);
-    f.panel(center, .102, -.09, leaf - .027, .085, .025, "#99aca9");
+    base.panel(center, .345, -.038, leaf - .025, .63, .092, PAINT.bracket);
+    base.panel(center, .653, -.09, leaf - .027, .045, .038, PAINT.turquoise);
+    base.panel(center, .102, -.09, leaf - .027, .085, .025, "#99aca9");
     f.panel(center, windowY, -.067, windowW, windowH, .035, "#8ebfc2", "jar");
     for (const k of [-1, 1]) {
       f.panel(center, windowY + k * windowH / 2, -.080, windowW + .027, .023, .020, PAINT.turquoise);
@@ -278,9 +289,9 @@ function southDoor(a: RoomBatch, s: Registration) {
     f.panel(sign * width * .50, doorHeight / 2, -.038, stile, doorHeight, .15, PAINT.turquoise);
     f.panel(sign * (width * .50 + stile * .60), doorHeight / 2, -.043, stile * .31, doorHeight, .16, PAINT.bright);
     const xx = pt.x + sign * width * .51;
-    a.rod("steel", PAINT.yellow, [xx, .036, pt.z + .15], [xx, .65, pt.z + .15], .064);
-    a.rod("plastic", PAINT.gasket, [xx, .07, pt.z + .15], [xx, .12, pt.z + .15], .070);
+    floor.rod("steel", PAINT.yellow, [xx, .036, pt.z + .15], [xx, .65, pt.z + .15], .064);
+    floor.rod("plastic", PAINT.gasket, [xx, .07, pt.z + .15], [xx, .12, pt.z + .15], .070);
     // Black rubber grip rings on the existing yellow entrance bollards.
-    for (const y of [.39,.51]) a.rod("plastic",PAINT.gasket,[xx,y,pt.z+.15],[xx,y+.045,pt.z+.15],.065);
+    for (const y of [.39,.51]) floor.rod("plastic",PAINT.gasket,[xx,y,pt.z+.15],[xx,y+.045,pt.z+.15],.065);
   }
 }

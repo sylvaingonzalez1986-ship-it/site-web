@@ -52,6 +52,7 @@ import { KqWarehouseCareOrders, type WarehouseCareTarget } from "./KqWarehouseCa
 import { getKqSowingSoilStatus, KQ_MEDIUM_ROUTE, type KqMediumSnapshot } from "@/lib/kq-medium-recipes";
 import { WAREHOUSE_FIRST_STEPS, type WarehouseFirstStep } from "@/lib/kq-warehouse-first-step";
 import { getKqWarehouseBedDestination } from "@/lib/kq-warehouse-bed-destination";
+import { KQ_WOOD_BED_CODE } from "@/lib/kq-wood-bed";
 import { useWarehouseCareOrders } from "./useWarehouseCareOrders";
 import type { KqGrowRoomEvent } from "./KqGrowRoomModel";
 import { KqWarehouseCellMenu } from "./KqWarehouseCellMenu";
@@ -396,7 +397,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const [bedWaterReturnRevision, setBedWaterReturnRevision] = useState(0);
   const [resumeCutawayId, setResumeCutawayId] = useState<string | null>(null);
   const [bedCareSupport, setBedCareSupport] = useState<{key:string;installed:boolean}|null>(null);
-  const [bedTarget, setBedTarget] = useState<{ id: string; name: string } | null>(null);
+  const [bedTarget, setBedTarget] = useState<{ id: string; name: string; direct?: "requested" | "opened" } | null>(null);
   const [shopVisit, setShopVisit] = useState<{ id: number; department: KqWarehouseDepartment; equipmentCode?: string | null; zone?: KqWarehouseShopZone }>({ id: 0, department: initialShopDepartment ?? getKqWarehouseDepartment(room), equipmentCode: initialShopOpen ? initialEquipmentCode : undefined });
   const [workshopEquipmentCode, setWorkshopEquipmentCode] = useState<string | undefined>(initialWorkshopCode);
   const [workshopBusy, setWorkshopBusy] = useState(false);
@@ -1146,15 +1147,18 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       : "actions");
     setError("");
   }
-  function rememberZoneFocus(zoneId?: string) {
+  function rememberZoneFocus(zoneId?: string, directBed = false) {
     const trigger = document.activeElement;
     if (trigger instanceof HTMLElement && workspace.current?.contains(trigger)
-      && (!zoneId || trigger.getAttribute("data-plan-crop-hit") === zoneId || trigger.getAttribute("data-grow-pick") === zoneId)) {
+      && (!zoneId || trigger.getAttribute("data-plan-crop-hit") === zoneId
+        || trigger.getAttribute("data-warehouse-bed-link") === zoneId
+        || (!directBed && (trigger.getAttribute("data-grow-pick") === zoneId || trigger.getAttribute("data-warehouse-zone-link") === zoneId)))) {
       zoneOrigin.current = trigger;
       return;
     }
     const zone = zoneId && CSS.escape(zoneId);
-    zoneOrigin.current = zone ? page.current?.querySelector<HTMLElement>(`button[data-plan-crop-hit="${zone}"]`)
+    zoneOrigin.current = zone ? workspace.current?.querySelector<HTMLElement>(`button[data-warehouse-bed-link="${zone}"]`)
+      ?? page.current?.querySelector<HTMLElement>(`button[data-plan-crop-hit="${zone}"]`)
       ?? page.current?.querySelector<HTMLElement>(`button[data-grow-pick="${zone}"]`) ?? null : null;
   }
   function restoreZoneFocus() {
@@ -1737,7 +1741,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const bedTargetZone = bedTarget && snapshot?.state.zones.find(zone => zone.id === bedTarget.id);
   const menuTitle = `${menuIdentity?.label ?? "Zone"} · ${menuZone ? menuZone.width * menuZone.height : 0}\u202fm²`;
   const zoneDialogError = error || issues[0] || (adoptionBlocked ? "Stockage insuffisant pour tes lots. Agrandis la zone ou change de gamme." : "");
+  function closeBedTarget() {
+    setBedTarget(null);
+    restoreZoneFocus();
+  }
   function renderLivingBed(bed: { id: string; name: string }, insideZone: boolean) {
+    const direct = !insideZone && bedTarget?.id === bed.id ? bedTarget.direct : undefined;
     const run = growingRuns.find(item => item.zoneId === bed.id);
     // Share the authenticated registers. No sheet change or route change for
     // care in a running bed, including direct links opened outside the plan.
@@ -1747,10 +1756,14 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       {snapshot?.state.zones.some(zone => zone.id === bed.id && zone.lightingCode === KQ_WAREHOUSE_UNLIT_CODE) &&
         <p role="status" className={styles.warning} data-bed-light-missing>Tu peux préparer le mélange. Pour semer, installe d’abord une lampe au-dessus de ce bac depuis Aménager.</p>}
       <KqLivingBedControls key={bed.id} zoneId={bed.id} preparations={preparations} disabled={locked || insideZone && (dirty || workInProgress)} onPaid={acceptWallet}
-        onSnapshot={firstInstallationConfirmed && firstBed?.id === bed.id ? data => {
-          const status = getKqSowingSoilStatus(data?.livingSoil, bed.id);
-          setFirstBed({ id: bed.id, step: status === "ready" ? "ready" : status === "unfilled" ? "fill" : "check" });
-        } : undefined}
+        onSnapshot={data => {
+          // A new bed stays on its preparation form, even after filling it.
+          if (direct === "requested" && data && !data.livingSoil?.beds[bed.id]) setBedTarget({ id: bed.id, name: bed.name });
+          if (firstInstallationConfirmed && firstBed?.id === bed.id) {
+            const status = getKqSowingSoilStatus(data?.livingSoil, bed.id);
+            setFirstBed({ id: bed.id, step: status === "ready" ? "ready" : status === "unfilled" ? "fill" : "check" });
+          }
+        }}
         pbiRunId={!api.isTutorial&&run?.stageIndex!==undefined&&run.stageIndex<5&&!run.campaignId?run.runId:undefined}
         careInsideCutaway={localCare||insideZone && careInsideCutaway && supportZoneId===bed.id}
         liquidNeed={careNeeds?.find(item=>item.runId===run?.runId&&item.zoneId===bed.id)}
@@ -1771,7 +1784,10 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
         }:undefined}
         cultureStage={run ? warehouseCultureStage(run) : undefined}
         cultureCycle={run?.cultureCycle} cultureServerNow={serverTime} refreshRevision={bedWaterReturnRevision}
-        onResumeCutaway={resumeCutawayId === bed.id ? () => setResumeCutawayId(null) : undefined}
+        onResumeCutaway={direct === "requested"
+          ? () => setBedTarget({ id: bed.id, name: bed.name, direct: "opened" })
+          : resumeCutawayId === bed.id ? () => setResumeCutawayId(null) : undefined}
+        onCutawayExit={direct === "opened" ? closeBedTarget : undefined}
         onOpenWater={!editing && !dirty && activeRuns.some(run => run.zoneId === bed.id && run.stageIndex < 5) ? origin => {
           const zoneId = bed.id;
           if (!spacesOn) {
@@ -2039,6 +2055,21 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     setSelectedId(null); setSelectedPartitionId(null); clearCoverage();
     setSceneTarget({ kind: "floor", point });
   }
+  // Keep the normal zone sheet available for settings, older supports and reserved lots.
+  const sceneBedIds = spacesOn && activeModule === "production" && !editing && !locked && !workInProgress
+    && !fixtureTarget && !placementCode && !movingBuild && !pickedBuddie && !careTarget
+    ? snapshot?.state.zones.filter(zone => zone.optionCodes?.includes(KQ_WOOD_BED_CODE)
+      && getKqWarehouseBedDestination(zone.optionCodes, growingRuns.find(run => run.zoneId === zone.id),
+        reservation?.zoneId === zone.id) !== "zone").map(zone => zone.id)
+    : undefined;
+  function openSceneBed(zoneId: string) {
+    const zone = snapshot?.state.zones.find(item => item.id === zoneId);
+    if (!zone || !sceneBedIds?.includes(zoneId) || pickedBuddieRef.current) return;
+    rememberZoneFocus(zoneId, true);
+    clearCoverage();
+    setSceneTarget(null); setSelectedId(zoneId); setSelectedPartitionId(null);
+    setBedTarget({ id: zone.id, name: zone.name, direct: "requested" });
+  }
   function selectSceneZone(zoneId: string) {
     const zone = planZones.find(item => item.id === zoneId);
     if (!zone || pickedBuddieRef.current) { selectZone(zone); return; }
@@ -2294,16 +2325,19 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const afterStationCoverage = stationTarget && currentFixturePreview && !placementIssue
     ? getKqWarehouseStationCoverage(currentFixturePreview.state)?.placements.find(item => item.id === stationTarget.id) : undefined;
   const isPlacingCell = !!(fixtureTarget || movingBuild || placementCode === "PARTITION");
-  const fixtureConfirmation = isPlacingCell && <section className={board.placementBar} aria-label="Confirmer un emplacement">
+  const suggestCell = (roomTarget || stationTarget?.code === "SIM-WATER-03") && firstFreeCell;
+  const fixtureConfirmation = isPlacingCell && <section className={board.placementBar} data-location-error={!!placementIssue && !sameCell || undefined} aria-label="Confirmer un emplacement">
     <div role="status">
       {roomTarget && <span>{roomTarget.name}</span>}
-      <strong>{sameCell ? "Choisis le nouvel emplacement" : fixtureCell ? `Colonne ${fixtureCell.x + 1}, ligne ${fixtureCell.y + 1}` : roomTarget ? "Touche une case libre" : "Touche la destination"}</strong>
-      <span>{placementIssue ?? (previewPayable !== null ? `À payer au devis · ${formatKqCash(previewPayable)}` : "Flèches puis Entrée au clavier")}</span>
+      <strong>{sameCell ? "Déplace l’appareil sur le plan" : fixtureCell ? `Colonne ${fixtureCell.x + 1}, ligne ${fixtureCell.y + 1}` : roomTarget ? "Touche ou glisse sur une case libre" : "Touche la destination"}</strong>
+      {placementIssue && !sameCell ? <span data-cell-error>{placementIssue}</span> : previewPayable !== null && <span>À payer au devis · {formatKqCash(previewPayable)}</span>}
       {roomCovered && roomPreview && !roomPreview.error && <span data-room-equipment-preview>Portée {roomCovered.radiusM} m · {oldRoomCoverage !== undefined && !sameCell ? `${oldRoomCoverage} → ` : ""}{roomCovered.covered.length} m² desservis</span>}
       {beforeStationCoverage && afterStationCoverage && beforeStationCoverage.coveredAreaM2 !== afterStationCoverage.coveredAreaM2
         && <span>Surface desservie · {beforeStationCoverage.coveredAreaM2} → {afterStationCoverage.coveredAreaM2} m²</span>}
     </div>
     <div className={board.placementActions}>
+      {suggestCell && <button type="button" className={board.control} data-irrigation-suggest-location disabled={locked}
+        onClick={() => stageAt(suggestCell)}>Case libre</button>}
       {partitionPreview && <button type="button" className={board.control} disabled={locked} onClick={() => setWallAxis(partitionPreview.wall.axis === "x" ? "y" : "x")}>Pivoter la paroi</button>}
       {airTarget && <button type="button" className={board.control} onClick={focusContext}>Fixation</button>}
       <button type="button" className={board.control} data-fixture-cancel disabled={locked} onClick={fixtureTarget ? cancelFixture : () => {
@@ -2311,7 +2345,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
         setPlacementCode(null); setFixtureCell(null); setWallAxis(null); setPlacementOrigin(null);
       }}>Annuler</button>
       <button type="button" className={board.control} data-primary data-warehouse-confirm-placement="" disabled={locked || !fixtureCell || !currentFixturePreview || !!placementIssue}
-        onClick={() => { if (fixtureCell) { if (fixtureTarget) placeFixture(fixtureCell); else placePartition(fixtureCell); } }}>Confirmer au brouillon</button>
+        onClick={() => { if (fixtureCell) { if (fixtureTarget) placeFixture(fixtureCell); else placePartition(fixtureCell); } }}>Placer au brouillon</button>
     </div>
   </section>;
   const canUseSceneMenu = room === "culture" && !workInProgress && !fixtureTarget && !placementCode && !movingBuild && !pickedBuddie;
@@ -2320,6 +2354,8 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     selectedId: currentService?.id ?? selectedId,
     managing: room === "culture" && editing,
     singleTap: spacesOn && !editing,
+    bedIds: sceneBedIds,
+    onOpenBed: sceneBedIds?.length ? openSceneBed : undefined,
     locked: locked || room !== "culture",
     lockedZoneIds,
     selectedPartitionId,
@@ -2337,9 +2373,10 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     partitionPreview: partitionPreview?.wall,
     partitionError: partitionPreview?.error,
     placementControls: fixtureConfirmation,
+    invalidCell: !!placementIssue && !sameCell,
     locateZone,
     rotateZone,
-    interactionHint: roomTarget ? "Les hachures indiquent la portée. Les cases dorées reçoivent le bonus." : handlingTarget ? "Choisis une case libre. Au clavier, utilise les flèches puis Entrée." : airTarget ? "Choisis une case pour le ventilateur. Au clavier, utilise les flèches puis Entrée." : movingBuild || placementCode === "PARTITION" ? "Choisis une case pour la paroi. Au clavier, utilise les flèches puis Entrée." : undefined,
+    interactionHint: roomTarget ? "Hachures · portée. Or · surface desservie." : handlingTarget ? "Choisis une case libre. Au clavier, utilise les flèches puis Entrée." : airTarget ? "Choisis une case pour le ventilateur. Au clavier, utilise les flèches puis Entrée." : movingBuild || placementCode === "PARTITION" ? "Choisis une case pour la paroi. Au clavier, utilise les flèches puis Entrée." : undefined,
     handlingTarget: handlingTarget ?? undefined,
     onMoveHandling: canUseSceneMenu && (roomEquipmentTrial || editing && !locked) ? code => selectSceneFixture("handling", code) : undefined,
     previewHandling: draft && handlingTarget ? point => validateWarehouseDraft(placeKqWarehouseHandling(draft, { code: handlingTarget.code, ...point }), snapshot?.state)[0] : undefined,
@@ -2990,8 +3027,6 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                     ? "Sas déjà acquis · pose gratuite"
                     : `${formatKqCash(KQ_WAREHOUSE_STATIONS[stationTarget.code].priceCents)} · pose comprise`}</strong></p>}
                   {!roomTarget && <p>{handlingTarget ? "Choisis une case libre, puis confirme l’emplacement." : airTarget?.mount ? "Choisis un point d’accroche sur le mur ou la paroi indiquée." : stationTarget?.code === "SIM-HYGIENE-03" ? `Place le sas à la porte sud, puis confirme le devis. Dès le prochain semis, le risque d’infections, de ravageurs et de virus diminue de ${KQ_ENTRANCE_AIRLOCK_PREVENTION_PERCENT} % dans tout l’entrepôt.` : stationTarget?.code === "SIM-WATER-03" ? "Choisis une case libre. Les raccordements peuvent être réglés après confirmation de l’emplacement." : "Choisis une case sur le plan pour voir la portée de l’appareil."}</p>}
-                  {(roomTarget || stationTarget?.code === "SIM-WATER-03") && firstFreeCell && <button type="button" data-irrigation-suggest-location className={styles.secondary}
-                    disabled={locked} onClick={() => stageAt(firstFreeCell)}>Suggérer une case libre</button>}
                   {stationTarget?.code === "SIM-HYGIENE-03" && <button type="button" data-station-install-entrance className={styles.primary} disabled={locked} onClick={() => { stageAt(getKqWarehouseStationEntrance(dimensions)); showDrawingPlan(); }}>Choisir l’entrée</button>}
                   {stationTarget && draft.stationPlacements === undefined && draft.zones.some(zone => zone.optionCodes?.some(isKqWarehouseStationCode)) &&
                     <p>Au passage aux postes physiques, les anciens modules des zones retourneront en réserve. Le devis détaille les zones modifiées.</p>}
@@ -3328,7 +3363,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     <AppDialog open={tcoOpen} onClose={() => setTcoOpen(false)} title="Cuve de thé de compost">
       {tcoOpen && <KqTcoWorkbench onChange={handleTcoChange} embedded />}
     </AppDialog>
-    <AppDialog open={!!bedTarget} onClose={() => { setBedTarget(null); restoreZoneFocus(); }} title={bedTargetZone ? `${bedTargetZone.name} · ${bedTargetZone.width * bedTargetZone.height}\u202fm²` : bedTarget?.name ?? "Mon bac"}>
+    <AppDialog open={!!bedTarget} onClose={closeBedTarget} title={bedTargetZone ? `${bedTargetZone.name} · ${bedTargetZone.width * bedTargetZone.height}\u202fm²` : bedTarget?.name ?? "Mon bac"}>
       <div data-farm-guide-host />
       {bedTarget && renderLivingBed(bedTarget, false)}
     </AppDialog>

@@ -458,3 +458,88 @@
 /* The visible device stays tappable even when its 44 px shortcut must move. */
 .equipmentBodyHit { position: absolute; z-index: 5; width: 23px; height: 30px; transform: translate(-50%,-50%); padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; }
 .equipmentBodyHit:focus-visible { outline: 2px dashed #20483a; outline-offset: -2px; border-radius: 5px; }
+
+/* Warehouse controls stay outside the pick surface. Leave vertical swipes
+   available to the page in overview and dedicate the grid to placement. */
+.isoFrame[data-orbit] { cursor: grab; }
+.isoFrame[data-orbit]:active { cursor: grabbing; }
+.isoFrame[data-orbit][data-placing-cell] { touch-action: none; cursor: crosshair; }
+.orbitReadout {
+  position: absolute; z-index: 1; left: 9px; top: 9px; pointer-events: none;
+  display: inline-flex; gap: 4px; align-items: center; padding: 3px 6px;
+  color: #ffedba; background: #102f2cd9; border-radius: 5px;
+  font-size: 12px; line-height: 1.25; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.iso[data-warehouse-iso-viewport] .cameraBar[data-orbit-tools] {
+  margin: 0; padding: 3px 0; border: 0; border-image: none; gap: 4px;
+  flex-wrap: wrap; justify-content: center;
+}
+.cameraBar[data-orbit-tools] > span { flex: 1; text-align: center; min-width: 62px; font-size: 12px; }
+.cameraBar[data-orbit-tools] .tools { gap: 2px; }
+.cameraBar[data-orbit-tools] [data-grow-rotate] {
+  --game-control-art: var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+  color: #fff3d2;
+}
+.cameraBar[data-orbit-tools] [data-grow-rotate]:hover {
+  --game-control-art: var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+  color: #172923;
+}
+.iso[data-warehouse-iso-viewport] { container-type:inline-size; }
+@container (max-width: 343px) {
+  .cameraBar[data-orbit-tools] > span { order: 2; flex: 1 1 100%; }
+  .iso[data-warehouse-iso-viewport] .cameraBar[data-orbit-tools] { justify-content:space-between; gap:2px; }
+}
+@container (max-width: 275px) {
+  .cameraBar[data-orbit-tools] .tools { gap:0; }
+}
+.iso[data-warehouse-iso-viewport] .editorHint[data-compact-hint] {
+  position: absolute; clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+  width: 1px; height: 1px; padding: 0; margin: 0; border: none; border-image: none;
+}
+.bedAccess { border-top: 1px solid #173b3540; padding: 5px 2px 3px; }
+.bedAccess > strong { display: flex; align-items: center; gap: 5px; font-size: 15px; margin: 0 0 4px 3px; }
+.bedLinks {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(126px,100%),1fr));
+  gap: 5px; align-items: stretch;
+}
+.bedLink { display:flex; min-width:0; align-items:stretch; gap:1px; }
+.bedLink > button {
+  --game-control-art: var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+  display:flex; align-items:center; justify-content:center; min-height:48px; color:#fff6d8;
+  border:2px solid transparent; background:transparent; box-shadow:none; cursor:pointer;
+  border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
+}
+.bedLink .bedEnter { flex:1; min-width:0; padding:7px 10px; gap:6px; justify-content:flex-start; text-align:left; font-size:13px; font-weight:800; line-height:1.1; }
+.bedEnter span:first-child { color:#132e27; font-size:12px; display:flex; padding:3px; border-radius:4px; line-height:1; font-variant-numeric:tabular-nums; }
+.bedEnter small { display:block; font-size:12px; font-weight:600; margin-top:3px; }
+.bedEnter svg { margin-left:auto; flex:none; }
+.bedLink .bedActions { --game-control-art:var(--game-control-paper,url("/placard/ui/control-paper-v2.webp")); flex:none; width:44px; padding:0; color:#172923; }
+.bedLink > button:hover { --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); color:#172923; }
+.bedLink > button:focus-visible { outline:3px solid #0b5670; outline-offset:1px; }
+.bedAccess ~ .equipmentList summary { min-height:44px; line-height:28px; padding:6px; }
+@container (max-width: 383px) {
+  .bedLinks { grid-template-columns:repeat(auto-fit,minmax(min(102px,100%),1fr)); gap:3px; }
+  .bedLinks:has(.bedLink:nth-child(2)) .bedEnter { padding-inline:9px; gap:4px; }
+  .bedLinks:has(.bedLink:nth-child(2)) .bedEnter > svg { display:none; }
+}
+.nudge { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:3px; padding-block-end:3px; }
+.nudge > span { margin-right:6px; font-size:13px; font-weight:700; }
+.nudge button { width:44px; height:44px; padding:0; }
+.nudge button:disabled { opacity:.46; }
+.isoFrame .isoOverlay polygon[data-warehouse-cursor][data-staged] {
+  fill:#007c6140; stroke:#00624a; stroke-width:2.5px; stroke-linejoin:round;
+}
+.isoFrame .isoOverlay polygon[data-warehouse-cursor][data-air-invalid] {
+  fill:#ae302a70; stroke:#a12114; stroke-width:2.5px; stroke-dasharray:5 2;
+}
+.isoFrame[data-placing-cell] { min-height:210px; height:clamp(220px,70vw,490px); }
+@media(orientation:landscape) and (max-height:500px) {
+  .isoFrame[data-placing-cell] { height:60dvh; min-height:176px; }
+}
+
+.iso[data-warehouse-iso-viewport] > :not(.isoFrame) button { touch-action: manipulation; }
+@container (max-width: 323px) {
+  .bedLinks { grid-template-columns: repeat(auto-fit,minmax(min(88px,100%),1fr)); }
+  .bedLinks:has(.bedLink:nth-child(2)) .bedEnter { padding-inline:7px; font-size:12px; }
+  .bedLinks:has(.bedLink:nth-child(2)) .bedEnter span:first-child { padding:1px; }
+}

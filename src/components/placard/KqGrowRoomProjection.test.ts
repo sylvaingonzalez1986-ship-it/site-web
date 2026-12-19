@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OrthographicCamera, Vector3 } from "three";
 import type { WarehouseSpatialLayout } from "@/lib/kanab-quest-warehouse-spatial";
-import { CAMERA_HEIGHT, OVERVIEW, cameraScale, clampCamera, projectRoomPoint, unprojectFloor } from "./KqGrowRoomProjection";
+import { CAMERA_HEIGHT, OVERVIEW, cameraBearing, cameraScale, clampCamera, projectRoomPoint, unprojectFloor } from "./KqGrowRoomProjection";
 
 const floor = (width: number, depth: number): WarehouseSpatialLayout => ({
   version: 1, width, depth, items: [], entry: { x: 0, z: depth / 2 + .7 },
@@ -25,13 +25,13 @@ describe("caméra orthographique de l’entrepôt", () => {
     }
   });
 
-  it("utilise la même projection pour le picking, les repères et le rendu Three après déplacement et zoom", () => {
+  it.each([0, 45, 90, 180, 270, 360, -123])("aligne picking, repères et rendu Three après zoom et rotation de %i°", degrees => {
     const width = 720, height = 440;
-    const camera = { zoom: 2.45, x: -1.6, z: 2.1 };
+    const camera = { zoom: 2.45, x: -1.6, z: 2.1, yaw: degrees * Math.PI / 180 };
     const scale = cameraScale(floor(10, 10), width, height, camera.zoom);
     const reference = new OrthographicCamera(-width / (2 * scale), width / (2 * scale), height / (2 * scale), -height / (2 * scale), .1, 230);
     const target = new Vector3(camera.x, CAMERA_HEIGHT, camera.z);
-    reference.position.copy(new Vector3(12, 12, 16).normalize().multiplyScalar(85)).add(target);
+    reference.position.copy(new Vector3(12, 12, 16).applyAxisAngle(new Vector3(0, 1, 0), camera.yaw).normalize().multiplyScalar(85)).add(target);
     reference.lookAt(target);
     reference.updateMatrixWorld();
     for (const [x, z] of [[-2.132, 1.47], [3, 0], [-4.1, -1.6]]) {
@@ -43,6 +43,27 @@ describe("caméra orthographique de l’entrepôt", () => {
       expect(hit.x).toBeCloseTo(x, 7);
       expect(hit.z).toBeCloseTo(z, 7);
     }
+  });
+
+  it.each([[10, 10], [40, 25]])("cadre les quatre coins sur tout le tour sans modifier l’échelle (%i × %i)", (w, d) => {
+    const layout = floor(w, d), width = 324, height = 214;
+    const scale = cameraScale(layout, width, height, 1);
+    for (let i = 0; i <= 36; i++) {
+      const yaw = i * Math.PI / 18;
+      const camera = clampCamera({ zoom: 1, x: 4, z: -5, yaw }, layout);
+      expect(camera.x).toBe(0);
+      expect(camera.z).toBe(0);
+      expect(camera.yaw ?? 0).toBe(yaw);
+      for (const x of [-w/2-1, w/2+1]) for (const z of [-d/2-1, d/2+1]) {
+        for (const y of [0, 2.85]) {
+          const p = projectRoomPoint(x, y, z, camera, scale, width, height);
+          expect(p.x > 0 && p.x < width && p.y > 0 && p.y < height).toBe(true);
+        }
+      }
+    }
+    const { sin, cos } = cameraBearing(2 * Math.PI);
+    expect(sin).toBeCloseTo(.6);
+    expect(cos).toBeCloseTo(.8);
   });
 
   it("revient à la vue complète et borne la caméra à fort grossissement", () => {

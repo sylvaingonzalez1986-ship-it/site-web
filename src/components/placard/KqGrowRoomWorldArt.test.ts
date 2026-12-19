@@ -5,6 +5,8 @@ import type { WarehouseSpatialItem } from "@/lib/kanab-quest-warehouse-spatial";
 import { getKqWarehouseZoneLightingLayout } from "@/lib/kanab-quest-warehouse-fixtures";
 import { KQ_WAREHOUSE_UNLIT_CODE } from "@/lib/kanab-quest-warehouse";
 import { createRoomResources, type RoomResources } from "./KqGrowRoomGeometry";
+import { makeGrowBuilding, setGrowRoomCutaway } from "./KqGrowRoomShell";
+import { cameraBearing } from "./KqGrowRoomProjection";
 import { makeGrowStation, releaseStation } from "./KqGrowRoomWorldArt";
 
 describe("installed service furniture", () => {
@@ -14,6 +16,24 @@ describe("installed service furniture", () => {
     try { resources = createRoomResources(); } finally { vi.unstubAllGlobals(); }
   });
   afterAll(() => resources.dispose());
+
+  it("abaisse les murs proches et garde les appareils muraux solidaires du bâtiment sans le reconstruire", () => {
+    const building = makeGrowBuilding(resources, { version: 1, width: 10, depth: 10, entry: { x: 0, z: 5.7 }, items: [] });
+    try {
+      const walls = building.children.filter(child => child.name.startsWith("wall-"));
+      const visible = () => walls.filter(wall => wall.visible).map(wall => wall.name).sort();
+      const anchors = walls.map(wall => wall.children.map(child => child.uuid));
+      expect(walls).toHaveLength(4);
+      expect(visible()).toEqual(["wall-north", "wall-west"]);
+      for (const [step, expected] of [["south","west"], ["east","south"], ["east","north"], ["north","west"]].entries()) {
+        const { sin, cos } = cameraBearing((step + 1) * Math.PI / 2);
+        expect(setGrowRoomCutaway(building, sin, cos)).toBe(true);
+        expect(visible()).toEqual(expected.map(side => "wall-" + side));
+        expect(setGrowRoomCutaway(building, sin, cos)).toBe(false);
+      }
+      expect(walls.map(wall => wall.children.map(child => child.uuid))).toEqual(anchors);
+    } finally { releaseStation(building); }
+  });
 
   it.each([0, 90, 180, 270] as const)("positions instanced lights over the paid footprints at %d degrees", rotation => {
     const item: WarehouseSpatialItem = { id: "bed", name: "Culture", kind: "culture", x: 3, z: -1, width: 3, depth: 7, rotation };

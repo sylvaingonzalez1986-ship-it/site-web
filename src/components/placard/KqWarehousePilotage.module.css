@@ -358,3 +358,18 @@
 }
 .masthead .clock:hover { text-decoration: underline; text-underline-offset: .17em; }
 .roomToolList > a { display: inline-flex; align-items: center; padding-inline: 5px; text-decoration: underline; }
+
+/* Keep the calendar and the help action on the same line in the warehouse. */
+@media(max-width: 680px) {
+  .board:has([data-warehouse-iso-map]) .masthead [data-kq-chapter] { grid-template-columns:minmax(0,1fr) auto; column-gap:3px; row-gap:0; padding-bottom:1px; }
+  .board:has([data-warehouse-iso-map]) .masthead .contextNavigation:has(.roomHelp):not(:has(a)) { grid-area:2/2; justify-content:end; }
+  .board:has([data-warehouse-iso-map]) .masthead .clock { justify-self:start; justify-content:flex-start; padding-inline:1px; font-size:12px; }
+  .board:has([data-warehouse-iso-map]) .masthead [data-kq-chapter] :is(h1,h2) { font-size:clamp(23px,6.6vw,29px); }
+  .board:has([data-warehouse-iso-map]) .masthead .wallet strong { font-size:clamp(18px,5.2vw,22px); }
+}
+.placementBar [data-cell-error] { color:#8e2d17; font-weight:700; }
+@media(max-width:680px) {
+  .placementBar .placementActions { width:100%; gap:3px; }
+  .placementActions .control { flex:1 1 auto; padding:6px 10px; font-size:12px; }
+  .placementBar > div:first-child { font-size:14px; }
+}
