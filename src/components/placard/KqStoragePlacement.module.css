@@ -33,3 +33,11 @@
 .actions > button { flex: 1 1 150px; }
 @media (hover: hover) { .placement button:hover:not(:disabled), .placement > summary:hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); } }
 @media (max-width: 420px) { .confirmation { padding: 13px 11px; } }
+.returnForecast { display: grid; min-width: 0; gap: 6px; margin-block: 10px; padding: 10px 0; border-block: 1px solid #728472; color: #172923; font: 600 .9rem/1.4 var(--font-body, system-ui); overflow-wrap: anywhere; }
+.returnForecast p { margin: 3px 0; line-height: 1.4; }
+.returnForecast small { font-size: .82rem; color: #344c40; }
+.returnForecast .risk { border-inline-start: 3px solid #933616; padding-inline-start: 8px; color: #842d11; font-weight: 750; }
+.horizons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(55px,100%), 1fr)); gap: 6px; border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.horizons legend { font-weight: 750; margin-bottom: 5px; }
+.horizons button { padding: 9px 5px; }
+.horizons button[aria-pressed="true"], .horizons button[aria-pressed="true"]:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); text-decoration: underline; text-underline-offset: 3px; }

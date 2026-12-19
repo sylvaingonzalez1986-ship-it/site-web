@@ -80,3 +80,55 @@ it("lets a no-Buddie player try all six phases without a server attempt", () => 
   expect(done).toMatchObject({id:"loic-example:test",phase:"complete",submitted:false});
   expect(getLoicDiceProof(done)).toEqual({resolved:6,practiceAttemptId:"loic-example:test"});
 });
+
+describe("Les mains prêtées par Loïc", () => {
+  const clock = { day: "2026-12-18", closesAt: "2026-12-18T20:00:00Z" };
+  const make = (size: 2 | 6) => startLoicDiceExample("hand-" + size, "2026-12-18T00:00:00Z", size);
+
+  it.each([2, 6] as const)("permet de découvrir chacune des %i cartes en six étapes", size => {
+    let ex = make(size);
+    const available = new Set<string>();
+    for (let stage = 0; stage < 6; stage++) {
+      for (const action of ["roll", "resolve", "next"]) {
+        const view = readLoicDiceExample(ex, clock);
+        expect(view.cards).toHaveLength(size);
+        expect(view.mode).toBe("practice");
+        expect(view.submitted).toBe(false);
+        for (const card of view.cards) if (card.allowed) available.add(card.code);
+        ex = stepLoicDiceExample(ex, action);
+      }
+    }
+    expect(available.size).toBe(size);
+    expect(ex.state.history).toHaveLength(6);
+    expect(readLoicDiceExample(ex, clock).result).not.toBeNull();
+    expect(restoreLoicDiceExample(serializeLoicDiceExample(ex))).toEqual(ex);
+  });
+
+  it.each([2, 6] as const)("rejoue une réaction de la main de %i sans accepter les données de partie stockées", size => {
+    let ex = make(size);
+    for (const action of ["roll", "resolve", "next", "roll"]) ex = stepLoicDiceExample(ex, action);
+    const used = stepLoicDiceExample(ex, "BOTTE-006");
+    expect(used.state.usedCards).toEqual(["BOTTE-006"]);
+    expect(used.state.xp).toBe(ex.state.xp - 2);
+    expect(stepLoicDiceExample(used, "BOTTE-006")).toBe(used);
+    expect(stepLoicDiceExample(used, "submit")).toBe(used);
+    const raw = serializeLoicDiceExample(used);
+    expect(canReplaceLoicDiceExample(raw, size)).toBe(true);
+    expect(canReplaceLoicDiceExample(raw, size === 2 ? 6 : 2)).toBe(false);
+    expect(restoreLoicDiceExample(JSON.stringify({ ...JSON.parse(raw), state: { xp: 9999 } }))).toEqual(used);
+    for (const moves of [["BOTTE-012"], ["resolve"], ["submit"], Array(31).fill("roll"), [...used.moves, "BOTTE-006"]]) {
+      expect(restoreLoicDiceExample(JSON.stringify({ ...JSON.parse(raw), moves }))).toBeNull();
+    }
+  });
+
+  it("réserve la stabilisation à la préparation et applique le même coût que la Table", () => {
+    let ex = make(6);
+    for (const action of ["roll", "resolve", "next"]) ex = stepLoicDiceExample(ex, action);
+    expect(readLoicDiceExample(ex, clock).stabilize.allowed).toBe(true);
+    const stable = stepLoicDiceExample(ex, "stabilize");
+    expect(stable.state.xp).toBe(ex.state.xp - 2);
+    expect(stable.state.pressure).toBe(ex.state.pressure - 1);
+    expect(stepLoicDiceExample(stable, "stabilize")).toBe(stable);
+    expect(restoreLoicDiceExample(serializeLoicDiceExample(stable))).toEqual(stable);
+  });
+});

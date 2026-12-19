@@ -1,5 +1,6 @@
 "use client";
 
+import { KQ_BANK_INVOICES_HREF } from "@/lib/kanab-quest-bank-navigation";
 import Link from "next/link";
 import { buildingRoomHref, isIsometricBuilding } from "@/lib/kanab-quest-world-mode";
 import { useEffect, type RefObject } from "react";
@@ -26,6 +27,7 @@ const ACTIVITIES: Record<VillageBuildingKind, readonly Activity[]> = {
     { label: "Communiquer", detail: "Réseaux sociaux et partenariats", href: "/arene/placard?view=social", Icon: Megaphone },
   ],
   bank: [
+    { label: "Mes factures", detail: "Factures et solde disponible", href: KQ_BANK_INVOICES_HREF, Icon: Wallet },
     { label: "Prêts", detail: "", href: "/arene/placard?view=treasury&pole=bank&section=loans", Icon: Landmark },
     { label: "Épargne", detail: "", href: "/arene/placard?view=treasury&pole=bank&section=savings", Icon: PiggyBank },
     { label: "Bourse", detail: "", href: "/arene/placard?view=treasury&pole=bank&section=stocks", Icon: ChartCandlestick },

@@ -72,3 +72,12 @@ describe("Le Général, relevé privé",()=>{
     }
   });
 });
+
+it("illustre les rendements décroissants de la seule formule de dégustation", () => {
+  const fixture = makeRankFixture(7);
+  const rendered = html(fixture);
+  expect(rendered).toContain("50 pts de duels humains donnent 100 pts");
+  expect(rendered).toContain("150 pts de duels humains donnent 200 pts");
+  expect(rendered).toContain("350 pts de duels humains donnent 300 pts");
+  expect(html({...fixture, rankingFormulaVersion: "ancienne"})).not.toContain("Exemples de conversion");
+});

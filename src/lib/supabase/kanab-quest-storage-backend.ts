@@ -1,9 +1,10 @@
 import "server-only";
+import { projectKqStoragePlacement } from "@/lib/kq-storage-return";
 import { isKqHarvestMassReceipt, reconcileKqHarvestMass } from "@/lib/kq-harvest-mass-receipt";
 import { readKqHarvestOrigin } from "@/lib/kq-harvest-origin";
 import {readKqIndividualJuryReceipt} from "@/lib/kanab-quest-storage";
 
-import { changeKqStorageCapacity, getKqStorageContainer, getKqStorageMethod, isKqStorageLot, KQ_STORAGE_CONTAINERS, KQ_STORAGE_METHODS, projectKqStorageLot, type KqStorageLot } from "@/lib/kanab-quest-storage";
+import { getKqStorageContainer, getKqStorageMethod, isKqStorageLot, KQ_STORAGE_CONTAINERS, KQ_STORAGE_METHODS, projectKqStorageLot, type KqStorageLot } from "@/lib/kanab-quest-storage";
 import { getKqProductionDryingReadyMs } from "@/lib/kanab-quest-staff-production";
 import type { KqDryingTransfer, KqDryingTransferReceipt, KqStaffPostHarvestLot, KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { createSupabaseServiceClient } from "./admin";
@@ -66,26 +67,16 @@ export async function getKqStorageRecords(userId: string): Promise<StoredSnapsho
   if (!stored.gameClockCutoverAt) return stored;
   return { ...stored, lots: stored.lots.map(lot => ({ ...lot, gameClockCutoverAt: stored.gameClockCutoverAt })) };
 }
-/** One comparable horizon for every available model. Only scores are public.
- * UI and placement RPC still check reservations against the entire inventory. */
+/** Expose only projected scores and dates. The UI and placement RPC still
+ * check the actual free containers across the entire inventory. */
 function storageOutlook(lot: KqStoredStorageLot, current: StoredSnapshot, nowMs: number) {
   const cutoverAt = current.gameClockCutoverAt ?? lot.gameClockCutoverAt;
   const cutover = cutoverAt ? Date.parse(cutoverAt) : undefined;
   const projection = projectKqStoredStorageLot(lot, nowMs, cutover);
-  const capacity = lot.state.capacity;
-  if (!capacity?.totalUnits) return { projection };
-  const at = projection.nextChangeAt;
+  const individual = readKqIndividualJuryReceipt(lot.state.individualJury);
+  const jury = individual ? individual.scoreTenths / 10 : lot.juryScore ?? undefined;
   const installed = current.installedContainers ?? current.ownedContainers;
-  const scores: Record<string, number> = {};
-  for (const container of KQ_STORAGE_CONTAINERS) {
-    const quantity = Math.ceil(capacity.totalUnits / container.capacityUnits);
-    if ((installed?.[container.code] ?? 0) < quantity) continue;
-    const state = changeKqStorageCapacity(lot.state, {
-      ...capacity, allocations: [{ containerCode: container.code, quantity, storedUnits: capacity.totalUnits }],
-    }, nowMs, cutover);
-    scores[container.code] = projectKqStoredStorageLot({ ...lot, state }, Date.parse(at), cutover).conditionScore;
-  }
-  return { projection, placementForecast: { at, scores } };
+  return { projection, placementForecast: projectKqStoragePlacement(lot.state, projection, installed, jury, cutover) };
 }
 
 function snapshot(current: StoredSnapshot, staff?: unknown): KqStorageSnapshot {

@@ -3,6 +3,9 @@
 import Image from "next/image";
 import { useId, useRef, useState } from "react";
 import { Check, ChevronDown, PackageCheck } from "lucide-react";
+import { KQ_STORAGE_RETURN_HOURS, KQ_STORAGE_SHOP_MINIMUM, KQ_STORAGE_WATCH_HOURS, type KqStorageReturn, type KqStorageReturnHours } from "@/lib/kq-storage-return";
+import { getKqRawShopUnitCents, KQ_RAW_CLEARANCE_MAX_CENTS_PER_GRAM } from "@/lib/kanab-quest-commerce";
+import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { isKqHarvestBeforeJury } from "@/lib/kanab-quest-harvests";
 import { getKqStorageContainer, isKqStorageCapacity } from "@/lib/kanab-quest-storage";
@@ -14,6 +17,47 @@ import styles from "./KqStoragePlacement.module.css";
 
 const quality = (value: number) => value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "/10";
 const grams = (units: number) => `${(units / 10).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} g`;
+const date = (at: number) => new Date(at).toLocaleString("fr-FR", {
+  day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+});
+
+function ReturnEstimate({ outlook, hours, onChange, now, ready, beforeJury, current }: {
+  outlook: KqStorageReturn;
+  hours: KqStorageReturnHours;
+  onChange?: (hours: KqStorageReturnHours) => void;
+  now: number;
+  ready: number;
+  beforeJury: boolean;
+  current: number;
+}) {
+  const score = outlook.scores[hours];
+  const returnAt = now + hours * 3_600_000;
+  const below = score < KQ_STORAGE_SHOP_MINIMUM;
+  const crossing = outlook.belowAt ? Date.parse(outlook.belowAt) : null;
+  const threshold = quality(KQ_STORAGE_SHOP_MINIMUM);
+  const scope = beforeJury ? "Estimation avant jury" : "Qualité commerciale estimée";
+  return <div className={styles.returnForecast} data-placement-quality>
+    {onChange && <fieldset className={styles.horizons}>
+      <legend>Je reviens dans…</legend>
+      {KQ_STORAGE_RETURN_HOURS.map(h => <button key={h} type="button" aria-pressed={hours === h} onClick={() => onChange(h)}>{h} h</button>)}
+    </fieldset>}
+    <div role="status" aria-atomic="true" data-return-hours={hours}>
+      <p>{scope} · {hours} h réelles</p>
+      <p><strong>{quality(current)} → {quality(score)}</strong> le {date(returnAt)}</p>
+      {returnAt < ready ? <p>Affinage en cours à ton retour. Fin prévue le {date(ready)}.</p>
+        : beforeJury ? <p>Le jury doit encore confirmer la note du lot.</p>
+          : below ? <p className={styles.risk}>Les CBD shops refuseraient ce lot. Grossiste jusqu’à {formatKqCash(KQ_RAW_CLEARANCE_MAX_CENTS_PER_GRAM)}/g TTC au tarif standard.</p>
+            : <p>Seuil des CBD shops atteint · tarif standard {formatKqCash(getKqRawShopUnitCents())}/g TTC.</p>}
+      <p className={below ? styles.risk : undefined}>
+        {crossing === null ? <>Seuil boutique de {threshold} maintenu après affinage sur les {KQ_STORAGE_WATCH_HOURS / 24} prochains jours.</>
+          : crossing <= now ? <>Déjà sous le seuil boutique de {threshold}.</>
+            : <>Sous le seuil boutique de {threshold} dès le <time dateTime={outlook.belowAt ?? undefined}>{date(crossing)}</time>.</>}
+      </p>
+    </div>
+    <small>Fleurs entières à conditions constantes. Le devis de vente confirme le prix et le quota.</small>
+  </div>;
+}
+
 type Confirmation = { code: string; units: number; quantity: number; previousAllocation: string };
 
 /** Open the requested lot's editor without choosing a model or submitting a placement. */
@@ -46,6 +90,7 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
   const details = useRef<HTMLDetailsElement>(null);
   const confirmationPanel = useRef<HTMLElement>(null);
   const inFlight = useRef(false);
+  const [returnHours, setReturnHours] = useState<KqStorageReturnHours>(24);
   const [selectedCode, setSelectedCode] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [pending, setPending] = useState(false);
@@ -80,12 +125,20 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
   const forecast = lot?.placementForecast;
   const projected = container && enough ? forecast?.scores[container.code] : undefined;
   const current = lot?.projection?.conditionScore;
-  const allocationFingerprint = JSON.stringify([allocations, current, projected]);
-  const outlook = lot && typeof current === "number" && Number.isFinite(current) ? <p className={styles.scope} data-placement-quality>
+  const estimate = container && enough ? forecast?.returns?.[container.code] : undefined;
+  const now = Date.parse(snapshot.serverNow);
+  const ready = Date.parse(lot?.projection?.readyAt ?? "");
+  const allocationFingerprint = JSON.stringify([allocations, current, projected, estimate?.scores, estimate?.belowAt]);
+  const outlook = !lot || typeof current !== "number" || !Number.isFinite(current) ? null
+    : estimate && Number.isFinite(estimate.scores?.[returnHours]) && Number.isFinite(now) && Number.isFinite(ready)
+      && (estimate.belowAt === null || Number.isFinite(Date.parse(estimate.belowAt)))
+      ? <ReturnEstimate outlook={estimate} hours={returnHours} onChange={!confirmation && !locked ? setReturnHours : undefined}
+          now={now} ready={ready} beforeJury={isKqHarvestBeforeJury(lot)} current={current} />
+      : <p className={styles.scope} data-placement-quality>
     {isKqHarvestBeforeJury(lot) ? "Qualité indicative avant jury" : "Qualité commerciale"} · <strong>{quality(current)}</strong>.
     {forecast && Number.isFinite(projected) && <> Avec ce contenant, estimation au <time dateTime={forecast.at}>{new Date(forecast.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time> · <strong>{quality(projected!)}</strong>.</>}
     {" "}Sous 6,50/10, les CBD shops refusent la fleur entière et la reprise grossiste est réduite. Le devis confirme le prix et le quota.
-  </p> : null;
+  </p>;
   const confirmationCurrent = Boolean(confirmation && container && confirmation.code === container.code && confirmation.units === units && confirmation.quantity === quantity && confirmation.previousAllocation === allocationFingerprint && enough && !alreadyPlaced);
   const currentPlacement = !isKqStorageCapacity(capacity) ? "Rangement à confirmer"
     : !allocations?.length ? "Aucun contenant attribué"

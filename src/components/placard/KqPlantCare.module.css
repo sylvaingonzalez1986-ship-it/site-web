@@ -81,3 +81,7 @@
  .body>div:first-child:has(.reading){position:static}
 }
 .warning{border-inline-start:4px solid currentColor;padding-inline-start:.5rem;color:#7f3218;overflow-wrap:anywhere}
+
+.panel [data-plant-confirm]{width:100%}
+.leafActions{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:.45rem;overflow-wrap:anywhere;align-items:stretch}
+.leafActions button{scroll-margin-block:1rem}

@@ -6,6 +6,14 @@
     "reproduction": "CHROME_PATH=/chemin/vers/chromium node scripts/audit-kq-plant-care.mjs --unified --rays",
     "suite": "Vérifier le toucher et la lisibilité sur Safari iPhone physique."
   },
+  "reauditCorrections20261218": {
+    "date": "2026-12-18",
+    "base": "51ca04cc99842f89ae47d56a2e80e1667b1d6c72",
+    "branche": "astra/reaudit-kanab-quest-2026-12-18",
+    "livraison": "Reprise de bêta et initialisation de l’Entrepôt, devis et refus de Loïc, exercices, dernière feuille, Commercial, horloges, conservation du lot, Banque et mains de prêt. Barèmes inchangés.",
+    "verification": "877 tests en deux groupes distincts, 56 fichiers contrôlés par ESLint, 623 migrations vérifiées, Webpack 4 096 Mio et 166 pages. Chromium local et PGlite isolé. Scénarios détaillés dans specs/reaudit-kanab-quest-2026-12-18/README.md.",
+    "suite": "Concilier le chantier bac, contrôler les six services ensemble sur copie et les appareils réels. Ne pas rejouer le reset 20261218190513. Observer les débutants et les retours avec accord avant renotation."
+  },
   "auditGlobalCorrections20261218": {
     "date": "2026-12-18",
     "livraison": "Corrections des constats F01–F24 de l’audit à 77/100 : Table et reçus versionnés, sept journées closes, suivi du même lot, factures et délais, projections de paie, seuil de qualité, Pot garanti éligible, tutoriel compact, navigation, clavier, unités et mesures consenties.",

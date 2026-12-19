@@ -220,6 +220,12 @@ try{
    await select("defoliate",leaves.at(-1));
    await p.focus("[data-plant-confirm]");
    assert.match(await p.$eval("[data-plant-confirm]",b=>document.getElementById(b.getAttribute("aria-describedby")).innerText),/risques de perdre/);
+   const actions = await p.$$eval("[data-plant-confirm], [data-plant-cancel]",buttons=>buttons.map(button=>{
+     const r=button.getBoundingClientRect();
+     return {top:r.top, bottom:r.bottom, visible:r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight && button.scrollWidth<=button.clientWidth+1};
+   }));
+   assert.equal(actions.length,2);
+   assert.ok(actions.every(a=>a.visible),JSON.stringify({width,actions}));
    await snap("derniere-feuille");
    await p.keyboard.press("Tab");
    assert(await p.$eval("[data-plant-cancel]",b=>b.matches(":focus-visible")));

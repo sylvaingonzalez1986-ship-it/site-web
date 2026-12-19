@@ -63,3 +63,8 @@
 .firstReserve .reserve > div { flex-wrap: nowrap; gap: 8px; }
 .firstReserve .reserve dd { flex-shrink: 0; }
 .firstReserve .shortfall { margin-top: 8px; }
+
+@media (max-height: 540px) {
+  .sheet { padding: 12px 16px; gap: 8px; }
+  .sheet.compact { padding: 0; }
+}

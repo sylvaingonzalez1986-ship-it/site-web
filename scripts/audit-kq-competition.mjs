@@ -29,7 +29,9 @@ try {
   const origin = "http://127.0.0.1:" + server.httpServer.address().port;
   browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
   for (const [width, height] of (process.argv.includes("--context-cycle") ? [[390,844]] : process.argv.includes("--loic-short") ? [[320,568],[568,320]] : [[320, 640], [390, 844], [844, 390], [1440, 900]])) {
-    const page = await browser.newPage();
+    // A new local save profile per viewport, retained across its own reloads.
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
     await page.setViewport({ width, height, isMobile: width < 1000, hasTouch: width < 1000 });
     if(width===1440) await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
     const faults = [];
@@ -135,6 +137,57 @@ try {
       assert.equal(retries.filter(cmd=>cmd.action==="submit" || cmd.action==="card").length,0);
       assert.equal(board.ranked.id,"other-ranked-attempt");
       assert.equal(await page.evaluate(()=>document.body.dataset.lessonSource),"practice");
+      // A player with a Buddie but no cards may compare both loan hands.
+      // Keep genuine practice and ranked attempts on the server throughout.
+      board.cards = [];
+      const beforeTrial = structuredClone(board);
+      const writesBeforeTrial = retries.length;
+      await page.reload();
+      for (const size of [2, 6]) {
+        const label = `Essayer ${size} cartes`;
+        await choose(label);
+        await wait(`${size} cartes prêtées`);
+        await choose("Lancer les dés");
+        await choose("Valider les dés");
+        await choose("Étape suivante");
+        await choose("Lancer les dés");
+        await choose("Voir ma main · 1 carte jouable");
+        assert.equal(await page.evaluate(()=>document.activeElement?.dataset.botteCarousel),"hand");
+        await choose("Jouer Deuxième chance");
+        await wait("Déjà jouée");
+        await page.waitForFunction(()=>document.activeElement?.dataset.loicDiceControl === "resolve");
+        assert.ok(await assertFit());
+        const id = await page.$eval("[data-loic-dice-attempt]", e=>e.dataset.loicDiceAttempt);
+        await page.waitForFunction(count=>{
+          const raw = localStorage.getItem("kq:loic-dice-example:v2:"+count+":fixture-owner");
+          return raw && JSON.parse(raw).moves.at(-1)==="BOTTE-006";
+        }, {}, size);
+        await page.reload();
+        await choose(label);
+        await wait("Déjà jouée");
+        assert.equal(await page.$eval("[data-loic-dice-attempt]", e=>e.dataset.loicDiceAttempt),id);
+        assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll("button")).some(n=>n.textContent.includes("Inscrire ce score"))),false);
+        if (size === 6) {
+          await page.$eval("[data-competition-card-art]", async image => {
+            image.scrollIntoView({block:"center"});
+            await image.decode();
+          });
+          await page.screenshot({path:resolve(out,`pret-${width}x${height}.png`),fullPage:width<1000});
+          for (let stage=1; stage<6; stage++) {
+            if (stage>1) await choose("Lancer les dés");
+            await choose("Valider les dés");
+            await choose(stage===5 ? "Voir mon score" : "Étape suivante");
+          }
+          await wait("Essayé · 6/6 étapes essayées");
+          assert.equal(await page.evaluate(()=>document.body.dataset.lessonSource),"example");
+        }
+        await choose("Quitter l’essai");
+        await wait("Score : 8,4/10");
+        await choose("Changer de mode");
+      }
+      assert.equal(retries.length,writesBeforeTrial,"Aucun envoi pendant le prêt, la reprise ou le retour");
+      assert.deepEqual(board,beforeTrial);
+      console.log(JSON.stringify({width,height,loan:[2,6],stateRestored:true,requestsDuringTrial:retries.length-writesBeforeTrial}));
       if (width === 320) {
         const writesBeforeExample=retries.length;
         board.buddies=[];
@@ -166,7 +219,7 @@ try {
       }
       assert.deepEqual(faults,[]);
       console.log(`${width}×${height}: Loïc, main facultative, reprise, même tentative, six preuves et zéro inscription : OK`);
-      await page.close();
+      await context.close();
       continue;
     }
     const station = id => page.waitForSelector(`[data-arena-station="${id}"]`, {visible:true});
@@ -216,7 +269,7 @@ try {
       assert.deepEqual(faults, []);
       assert.equal(retries.length, 0);
       console.log(JSON.stringify({width,height,webglLostAndRestored:true,sceneCycles:3,gameWrites:0}));
-      await page.close();
+      await context.close();
       continue;
     }
     await page.screenshot({path:resolve(out,`arene-${width}x${height}.png`),fullPage:true});
@@ -354,7 +407,7 @@ try {
     }
     assert.deepEqual(faults, []);
     console.log(`${width}×${height}: six étapes, carrousel, réponse perdue, rechargement, inscription, attente, duel animé et classement, cycle suivant, retour : OK`);
-    await page.close();
+    await context.close();
   }
 } finally {
   await browser?.close();

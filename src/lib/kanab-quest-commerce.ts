@@ -10,6 +10,7 @@ import { getKqActiveCustomerDemand, getKqCustomerDemandPrice, isKqCustomerDemand
   type KqAppliedCustomerDemand, type KqCustomerDemandSnapshot } from "./kanab-quest-customer-demand";
 
 export const KQ_COMPUTER_PRICE_CENTS = 45000;
+export const KQ_RAW_CLEARANCE_MAX_CENTS_PER_GRAM = 30;
 /** Historical snapshots only; the live API requires the business calendar. */
 export const KQ_INTERNET_PRICE_CENTS = 1500;
 export const KQ_SALES_CHANNELS = ["online", "cbd-shop", "wholesale"] as const;
@@ -210,7 +211,7 @@ export function quoteKqCommerce(state: KqCommerceState, stock: KqCommerceStock, 
     : professionalUnitCents(stock.baseUnitCents, professionalPercent, salesMultiplier);
   const baseUnitCents = round6(boundedRawTariff
     ? channel === "cbd-shop" ? shopAskCentsPerGram ?? getKqRawShopUnitCents()
-      : commercialQuality >= 6.5 ? KQ_INDOOR_WHOLESALE_CENTS_PER_GRAM : Math.min(oldUnitCents, 30)
+      : commercialQuality >= 6.5 ? KQ_INDOOR_WHOLESALE_CENTS_PER_GRAM : Math.min(oldUnitCents, KQ_RAW_CLEARANCE_MAX_CENTS_PER_GRAM)
     : oldUnitCents);
   const customerRequest = state.online?.version === 1 && channel !== "online" && isKqCustomerDemandProduct(stock.route) && isKqCommerceStockMature(stock, storageNow)
     ? getKqActiveCustomerDemand(state.customerDemand, channel, stock.varietyCode, commercialQuality, storageNow) : null;

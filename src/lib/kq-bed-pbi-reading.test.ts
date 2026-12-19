@@ -61,8 +61,11 @@ describe("PBI visibles dans le bac vivant",()=>{
   const exact=advanceKqIncidents(introduced,21,[]);
   expect(advanceKqIncidents(JSON.parse(JSON.stringify(advanceKqIncidents(introduced,19,[]))),21,[])).toEqual(exact);
   const original={...introduced};delete original.pbiCohorts;
-  const current={...exact};delete current.pbiCohorts;
-  expect(current).toEqual(advanceKqIncidents(original,21,[]));
+  const legacy=advanceKqIncidents(original,21,[]);
+  expect(legacy.preyV1).toBeUndefined();
+  expect(exact.preyV1).toEqual([{focusId:"f1",initial:40,remaining:34}]);
+  const current={...exact};delete current.pbiCohorts;delete current.preyV1;
+  expect(current).toEqual(legacy);
   const absent=project(advanceKqIncidents(queueKqUnfocusedIntervention(createKqIncidentState(14),
    {id:key+":sector",target:{zoneId:"bac",x:0,y:0},action:"CARE-ORIUS"}),23,[]));
   expect(absent).toMatchObject({releases:[{visible:false,life:{stage:"ended",endedDay:19}}]});

@@ -318,8 +318,9 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
     {target&&<><small>0 € · sans travail ni stock. La plante réagit au fil des relevés.</small>
      {lastLeaf&&<strong id={warningId} role="alert" className={css.warning}>Dernière feuille fonctionnelle. Après ce retrait définitif, la plante ne captera plus de lumière pour le moment. Tu risques de perdre la récolte.</strong>}
      {!lastLeaf&&flowersLost>0&&<strong id={warningId} role="alert" className={css.warning}>Ce geste retire {flowersLost} site{flowersLost===1?"":"s"} en fleurs. Ce qui tombe ne rejoindra pas la récolte.</strong>}
+     <div className={lastLeaf?css.leafActions:undefined}>
      <button type="button" data-plant-confirm aria-describedby={lastLeaf||flowersLost>0?warningId:undefined} disabled={candidate===s} onClick={()=>send(command,tick)}>{lastLeaf?"Confirmer la perte de la dernière feuille":"Confirmer"} · {tools[tool]}</button>
-     <button type="button" data-plant-cancel onClick={()=>{pick("");menu.current?.focus();}}>Annuler le geste</button></>}
+     <button type="button" data-plant-cancel onClick={()=>{pick("");menu.current?.focus();}}>Annuler le geste</button></div></>}
    </fieldset>:<p>Gestes disponibles de la croissance à l’ouverture de la récolte.</p>}
    <button type="button" aria-pressed={map} data-sylvain-target="plant-light" onClick={()=>{setMap(!map);setZoom(false);}}>Exposition</button>
    {map&&<>

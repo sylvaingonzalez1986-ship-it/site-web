@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { KQ_DEFAULT_DRYING_CLIMATE, projectKqDryingClimate } from "@/lib/kanab-quest-drying-climate";
 import { KqDryingClimateControls } from "./KqDryingClimateControls";
-import { kqDeadlineLabel, staffClockPreview } from "./kq-duration-label";
+import { kqDeadlineLabel, kqMonthPreview, staffClockPreview } from "./kq-duration-label";
 
 const now = Date.UTC(2026, 11, 12);
 const iso = (hours: number) => new Date(now + hours * 3_600_000).toISOString();
@@ -13,6 +13,7 @@ describe("new periods relative to the snapshot clock", () => {
     [iso(0), "1 h 20 réelles", "40 h réelles", 40],
     [iso(1), "2 h réelles", "40 h 40 réelles", 40 + 2/3],
   ] as const)("staff estimate for cutover %s", (cutover, day, month, hours) => {
+    expect(kqMonthPreview(now, cutover)).toMatchObject({ duration: month, endsAt: Date.parse(iso(hours)) });
     expect(staffClockPreview(iso(0), cutover)).toEqual({ day, month, firstPayrollAt: iso(hours) });
   });
   const load = { capacityGrams: 500, estimatedDryGrams: 250, roomM3: 10 };
@@ -36,3 +37,5 @@ it("uses the supplied time instead of a fixed delay for climate and quota",()=>{
   expect(kqDeadlineLabel(iso(8),now + 10 * 3600000)).toContain("à actualiser");
   expect(kqDeadlineLabel(null,now)).toContain("à confirmer");
 });
+
+it("keeps an invalid cutover unknown", () => expect(kqMonthPreview(now, "invalid")).toBeNull());

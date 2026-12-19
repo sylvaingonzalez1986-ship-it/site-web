@@ -16,7 +16,7 @@ import { useKqStaffRecoveryOwner } from "./KqStaffRecoveryContext";
 import { readSale, recoverableSale, saleKey } from "@/lib/kq-sale-recovery";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { previewKqBusinessPayment } from "@/lib/kanab-quest-business";
-import { getKqCustomerDemandFlavorMatch, isKqCustomerDemandProduct } from "@/lib/kanab-quest-customer-demand";
+import { kqCustomerDemandPreviewAt, getKqCustomerDemandFlavorMatch, isKqCustomerDemandProduct } from "@/lib/kanab-quest-customer-demand";
 import { getKqCommerceFlowerSelection } from "@/lib/kanab-quest-commerce-lot-selection";
 import { parseKqSaleQuantity } from "@/lib/kanab-quest-sale-quantity";
 import { isKqCommerceOfferChangedCode, KqCommerceOfferChangedError } from "@/lib/kanab-quest-commerce-errors";
@@ -105,7 +105,7 @@ type PreparedOffer = { partner?: ShopContact; quoteId: string; offer: KqCommerce
 type SaleQuoteRequest = { stockId: string; channel: KqSalesChannel; policy: KqOnlinePrice; units: number; prospectedShopId?: string; shopAskCentsPerGram?: number };
 type Confirmation = { title: string; description: string; body: Record<string, unknown>; offer?: PreparedOffer; cost?: number; preparation?: KqPreparationReview; processingWork?: { plan: KqProcessingPlan; quote: KqProcessingWorkQuote }; saleQuoteRequest?: SaleQuoteRequest; requoteRequired?: boolean; retrySameSale?: boolean; retrySameWork?: boolean; returnFocus?: HTMLElement };
 type SaleResult = KqCommerceReceipt & { feedback?: { satisfaction: KqCommerceOffer["satisfaction"]; clientsDelta: number } };
-function CustomerFeedback({ receipt }: { receipt: SaleResult }) {
+function CustomerFeedback({ receipt, growthResetsAt }: { receipt: SaleResult; growthResetsAt?: string | null }) {
   if (!receipt.feedback) return null;
   const { satisfaction, clientsDelta } = receipt.feedback;
   const direct = receipt.channel === "online";
@@ -120,7 +120,7 @@ function CustomerFeedback({ receipt }: { receipt: SaleResult }) {
   return <section className={styles.customerFeedback} aria-label="Bilan clientèle" data-satisfaction={satisfaction}>
     <div><Icon size={28} aria-hidden="true" /><span><small>Satisfaction</small><strong>{label}</strong></span></div>
     <div><Users size={25} aria-hidden="true" /><span><strong>{change}</strong><small>{direct ? `${receipt.clientsAfter} clients fidèles au total` : shops ? `${receipt.shopPartnersAfter ?? 0} boutiques partenaires au total` : "La reprise grossiste ne développe pas ton réseau."}</small></span></div>
-    {shops && partnersDelta !== 0 ? <small>Ton nouveau réseau ajustera les prix et les volumes au prochain bilan de 24 heures.</small> : null}
+    {shops && partnersDelta !== 0 ? <small>Ton nouveau réseau ajustera la capacité de vente au prochain bilan{growthResetsAt && <> le {kqDeadlineLabel(growthResetsAt)}</>}.</small> : null}
   </section>;
 }
 function Confirm({ confirmation, busy, error, now, onRequote, onActorChange, onClose, onConfirm }: { confirmation: Confirmation; busy: boolean; error: string; now?: number; onRequote: () => void; onActorChange: (id: string) => void; onClose: () => void; onConfirm: () => void }) {
@@ -293,7 +293,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     return () => window.clearInterval(timer);
   }, [data?.online, data?.customerDemand, busy, confirmation, load]);
   useEffect(() => {
-    const demandPreviewAt = data?.customerDemand ? new Date(Date.parse(data.customerDemand.endsAt) - 24 * 60 * 60 * 1000).toISOString() : undefined;
+    const demandPreviewAt = data?.customerDemand ? kqCustomerDemandPreviewAt(data.customerDemand.endsAt, data.gameClockCutoverAt) : undefined;
     const events = [data?.wholesale?.resetsAt, data?.customerDemand?.endsAt, demandPreviewAt, data?.demand?.growthResetsAt, data?.business?.nextEventAt, ...(data?.rawLots ?? []).map(lot => lot.storage?.nextChangeAt), ...(data?.stocks ?? []).flatMap(lot => [lot.storage?.nextChangeAt, lot.processingWork?.readyAt, lot.processingWork?.finalReadyAt, lot.processingWork ? null : lot.processingReadyAt])].filter((value): value is string => Boolean(value) && !refreshedPeriods.current.has(value!));
     const reset = events.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
     if (reset && liveNow && liveNow >= Date.parse(reset) && !busy && !confirmation) {
@@ -636,7 +636,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
       </div> : null}
       {!dashboard && !saleComplete && !starterPath && !onlineScreen ? commercialLotSheet : null}
       {!dashboard && !saleComplete && stock && (stock.processingReadyAt || stock.processingWork) ? <><KqCommerceWorkshopScene stock={stock} now={loadError ? undefined : liveNow} />{stock.processingWork?.status === "blocked" ? <div className={styles.actions}><button type="button" className={styles.primary} data-resume-processing disabled={busy || refreshing || !!loadError} onClick={() => void askProcessingWork()}>Reprendre la transformation <ArrowRight size={18} aria-hidden="true" /></button><button type="button" disabled={busy || refreshing} onClick={() => void load()}>Actualiser les heures</button></div> : null}</> : null}
-      {!workshop && !dashboard && data.strength === "merchant" ? <p><Sparkles size={16} aria-hidden="true" /> Commercial · capacité de vente +50 % en ligne et en boutique. Recettes et progression du recrutement +50 %.</p> : null}
+      {!workshop && !dashboard && data.strength === "merchant" ? <p><Sparkles size={16} aria-hidden="true" /> Commercial · capacité en boutique +50 %. Le prix standard des fleurs entières reste identique. Le grossiste a un quota.</p> : null}
       {dashboard ? data.online ? <KqOnlineDashboard key={initialListingId ?? "all"} initialListingId={initialListingId} listingChange={listingChange} data={data} now={liveNow} busy={busy} onAsk={ask} onOpenBusiness={onOpenBusiness} onOpenMerch={onOpenMerch} onOpenShop={() => onOpenShop("COMPUTER", raw?.flowerId ?? stock?.flowerId, selectedId || undefined)} onPrepareStock={browseDemandLots} /> : <div className={styles.dashboardUnavailable}><p>Le suivi des annonces en ligne n’est pas disponible dans cet atelier.</p><button className={styles.primary} onClick={browseDemandLots}>Choisir un lot <ArrowRight size={18} aria-hidden="true" /></button></div> : saleComplete ? <div className={styles.saleDone} role="status" data-commerce-sale-receipt data-sylvain-target="sale-receipt" data-new-receipt={receipt !== restoredReceipt.current && !receipt.replayed || undefined}>
         <span className={styles.successEmblem}><Coins size={42} aria-hidden="true" /><Sparkles size={22} aria-hidden="true" /></span>
         <h3>{receipt.replayed ? "Reçu retrouvé · vente déjà comptée" : "Versement net"}</h3>
@@ -655,7 +655,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
           <KqSaleReceiptAmounts receipt={receipt} className={styles.receiptAmounts} />
         </details>
         {!api.isTutorial && !workshop && <KqSaleOutlook receipt={receipt} />}
-        <CustomerFeedback receipt={receipt} />
+        <CustomerFeedback receipt={receipt} growthResetsAt={data.demand?.growthResetsAt} />
         <p><strong>Loïc</strong> · {receipt.remainingUnits === undefined ? "Tu retrouveras cette livraison dans tes dernières ventes." : receipt.remainingUnits > 0 ? "Le reste du lot est conservé. Tu peux le proposer à un autre circuit." : "Tout ce produit a été vendu. Tu retrouveras son reçu dans tes dernières ventes."}</p>
         <div className={styles.receiptActions}>
           {!api.isTutorial && receipt.channel === "wholesale" && receipt.remainingUnits === 0 && receipt.flowerId
@@ -794,7 +794,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
   { art: "help-plan" as const, label: "À prévoir", value: channelTradeoffs[channel].drawback },
 ]} />
           {!offer.reason && (channel === "wholesale" || isKqCommerceStockMature(stock, liveNow)) ? <DemandStatus data={data} channel={channel} offer={offer} now={liveNow} /> : null}
-          {channel === "online" ? <KqHelpGrid items={[{ art: "help-social" as const, label: "Nouveaux clients / 24 h réelles", value: `${data.strength === "merchant" ? 7 : 5} maximum`, detail: "Selon les volumes et la qualité livrés." }]} /> : null}
+          {channel === "online" ? <KqHelpGrid items={[{ art: "help-social" as const, label: "Nouveaux clients par bilan", value: `${data.strength === "merchant" ? 7 : 5} maximum`, detail: `Selon le volume et la qualité. Prochain bilan · ${kqDeadlineLabel(data.demand?.growthResetsAt ?? null, liveNow)}.` }]} /> : null}
           <Image src={KQ_CHANNELS[channel].image} alt="" width={1200} height={800} sizes="(max-width: 700px) 100vw, 620px" />
         </details>
           {channel === "cbd-shop" && data.online && stock.route === "raw" ? <details className={offerStyles.conditions}><summary>Prix de référence indoor · 3 €/g TTC</summary><KqHelpDashboard><KqBarChart title="Fleurs indoor · base TTC hors prime temporaire" items={[
@@ -813,10 +813,10 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
             {data.strength === "merchant" ? <KqHelpNote>Seuils affichés hors bonus Commercial : ton recrutement progresse 50 % plus vite.</KqHelpNote> : null}
             <KqHelpGrid items={[
               { art: "help-social" as const, label: "Réseau de boutiques", value: "Prospection ouverte", detail: "Tu peux prospecter même sans partenaire." },
-              { art: "help-time" as const, label: "Recrutement / 24 h réelles", value: `${data.strength === "merchant" ? 2 : 1} maximum`, detail: data.strength === "merchant" ? "Selon la progression reportée." : undefined },
+              { art: "help-time" as const, label: "Recrutement par bilan", value: `${data.strength === "merchant" ? 2 : 1} maximum`, detail: data.strength === "merchant" ? "Selon la progression reportée." : undefined },
               { art: "help-social" as const, label: "Départs maximum", value: "25 % du réseau", detail: "Réseau de début de période, arrondi au supérieur." },
               { art: "help-accounts" as const, label: "Bonus réseau", value: "+1 / +2 / +3 / +4 points", detail: "Dès 1 / 4 / 8 / 12 boutiques, respectivement." },
-            ]} /><KqHelpNote>Petites livraisons cumulées ; hash et rosin comptés en fleurs utilisées. Bonus et capacité réévalués toutes les 24 h. Finir une culture ne renouvelle pas les commandes.</KqHelpNote>
+            ]} /><KqHelpNote>Les petites livraisons se cumulent. Hash et rosin comptent en fleurs utilisées. Prochain bilan du réseau · {kqDeadlineLabel(data.demand?.growthResetsAt ?? null, liveNow)}. Finir une culture ne renouvelle pas les commandes.</KqHelpNote>
           </details> : null}
       </div> : data.rawLots.length || data.stocks.length ? <>
         <p>Le verdict du jury ouvre la vente. Si un lot autorisé à la vente est encore en affinage, seul le grossiste peut le reprendre.</p>

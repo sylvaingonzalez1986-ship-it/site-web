@@ -7,6 +7,16 @@ export function realHoursLabel(minutes: number) {
   return `${Math.floor(rounded / 60)} h${rest ? " " + String(rest).padStart(2, "0") : ""} réelles`;
 }
 
+/** Durations for a newly starting game period. Existing invoices, contracts and
+ * market deadlines keep the dates returned by the server. */
+export function kqMonthPreview(now: number, cutoverAt?: string) {
+  const cut = cutoverAt ? Date.parse(cutoverAt) : NaN;
+  if (!Number.isFinite(now) || (cutoverAt && !Number.isFinite(cut))) return null;
+  const cutoverMs = Number.isFinite(cut) ? cut : undefined;
+  const endsAt = kqGameDeadlineMs(now, KQ_GAME_MONTH_MS, cutoverMs);
+  return { cutoverMs, endsAt, duration: realHoursLabel((endsAt - now) / 60_000) };
+}
+
 // Prospective periods only. An existing employee's due date comes from the server.
 export function staffClockPreview(serverNow: string, cutoverAt?: string) {
   const now = Date.parse(serverNow);

@@ -243,6 +243,9 @@ function ProfileDialog({ profile, onSaved, onClose, onDiscard, draftScope, owner
             <div><dt>Spécialité{profile ? " · définitive" : ""}</dt><dd>{strength.name}</dd></div>
             <div><dt>Avantage</dt><dd>{strength.badge}</dd></div>
           </dl>
+          {!profile && strength.code === "merchant" && <p className={styles.note}>
+            À commandes pleines, sans partenaire ni événement, tu peux vendre 600 g au lieu de 400 g en boutique. Le prix standard des fleurs entières reste identique.
+          </p>}
           {profile ? <p className={styles.note}>Ton surnom et ton apparence restent modifiables. Ta spécialité est conservée.</p> : <div className={styles.confirmation}>
             <label className={styles.confirmChoice}><input type="checkbox" name="confirm-strength" checked={confirmedStrength} disabled={busy} onChange={event => setConfirmedStrength(event.target.checked)} /><span>Je choisis <strong>{strength.name}</strong> et je comprends que ma spécialité sera définitive.</span></label>
             <p className={styles.note}>{api.isTutorial ? "Ce personnage appartient à ta partie d’essai." : "Ton surnom et ton apparence pourront toujours changer."}</p>

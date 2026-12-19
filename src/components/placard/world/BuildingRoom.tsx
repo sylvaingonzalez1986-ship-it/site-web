@@ -1,5 +1,6 @@
 "use client";
 
+import { KQ_BANK_INVOICES_HREF } from "@/lib/kanab-quest-bank-navigation";
 import { KqGameLoading } from "../KqGameLoading";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, DoorOpen, Pause, Play } from "lucide-react";
@@ -131,6 +132,9 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
     <div className={styles.layout}>
       <nav aria-label={`Activités · ${room.name}`} className={styles.signs}>
         {primary && renderSign(primary, firstAction?.label ?? primary.label)}
+        {id === "bank" && <a className={styles.sign} href={KQ_BANK_INVOICES_HREF} data-bank-invoices>
+          <span><strong>Mes factures</strong><small>Factures et solde disponible</small></span><ArrowRight size={18} aria-hidden="true" />
+        </a>}
         {primary && related.length > 0 && <button type="button" className={styles.disclosure} data-room-more
           aria-expanded={relatedOpen} aria-controls={relatedId} onClick={() => setRelatedOpen(open => !open)}>
           {postHarvestKind ? "Équipements installés" : "Autres actions"} ({related.length}) <ChevronDown size={17} aria-hidden="true" />

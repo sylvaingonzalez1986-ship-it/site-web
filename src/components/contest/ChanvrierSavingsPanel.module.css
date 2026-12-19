@@ -8,3 +8,7 @@
 @media(max-width:680px) { .panel.embedded { margin: 0; } }
 @media (hover: hover) { .body button:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); } }
 .body button:active:not(:disabled) { transform: translateY(1px); }
+
+.preview { display:grid; gap:.3rem; padding-block:.6rem; border-block:1px solid #977546; overflow-wrap:anywhere; }
+.preview span { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.15rem .5rem; }
+.preview span b { margin-inline-start:auto; font-variant-numeric:tabular-nums; }

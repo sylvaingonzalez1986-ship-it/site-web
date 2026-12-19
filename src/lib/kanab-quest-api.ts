@@ -172,7 +172,11 @@ export type KqStorageSnapshot = {
     trim?: KqFlowerTrim;
     individualJury?: KqIndividualJuryReceipt;
     dryingTransfer?: KqDryingTransferReceipt; origin?: KqHarvestOrigin;
-    placementForecast?: { at: string; scores: Record<string, number> };
+    placementForecast?: {
+      at: string;
+      scores: Record<string, number>;
+      returns?: Record<string, import("./kq-storage-return").KqStorageReturn>;
+    };
     overflowOffer?: { units: number; payoutCents: number; netPayoutCents: number } }>;
 };
 export async function getKqRemoteStorage(request: typeof fetch = fetch) {

@@ -314,7 +314,7 @@ async function journey(browser, origin, target, viewport, welcome) {
       await wait('[data-warehouse-plan-payable-cents]');
       await act('[data-warehouse-action=reset]:enabled');
       assert.deepEqual((await fixtureState(page)).production, baseline.production);
-      await act('[data-plan-edit-toggle]:enabled');
+      if (await page.$('[data-plan-edit-toggle][aria-pressed=true]')) await act('[data-plan-edit-toggle][aria-pressed=true]');
       await wait('[data-warehouse-first-plan]:enabled');
     }
     if (hasTouch) {
@@ -333,6 +333,10 @@ async function journey(browser, origin, target, viewport, welcome) {
     const priceDetails = '[data-warehouse-plan-quote-details]';
     assert.equal(await page.$eval(priceDetails, element => element.open), false);
     await wait('[aria-label="Charges du premier cycle"]');
+    await wait(guide + ' [data-first-action=quote] [data-loic-instruction]');
+    const afterReserve = '[data-warehouse-plan-cash-after-reserve-cents]';
+    assert.equal(await page.$$eval(afterReserve, nodes => nodes.length), 1);
+    assert.equal(await page.$eval(afterReserve, node => node.getBoundingClientRect().height > 0), true);
     await capture('devis-synthese');
     await act(priceDetails + ' > summary');
     for (const [name, cents] of Object.entries({ 'cash-after': cashAfterInstallation, 'operating-cost': 9_080, analysis: 4_500, 'cash-after-reserve': cashAfterInstallation - 9_080 - 4_500 })) {
@@ -354,6 +358,8 @@ async function journey(browser, origin, target, viewport, welcome) {
     assert.equal(rejected.production.cashCents, baseline.production.cashCents, 'Le refus a débité la partie');
     assert.equal((await guideState(page)).completed.includes('install'), false, 'Le refus valide le montage');
     await wait('[data-warehouse-plan-error]');
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Refus'), {}, guide + ' [data-loic-instruction]');
+    assert.doesNotMatch(await page.$eval(guide, node => node.innerText), /validée|confirmée|Entrepôt ouvert|Matériel installé/);
     assert.equal(await page.$eval('[data-warehouse-plan-payable-cents]', node => Number(node.dataset.warehousePlanPayableCents)), price);
     assert.equal(await page.$eval('[data-warehouse-plan-actions] [data-warehouse-action=save]', node => node.disabled), false);
     assert.equal(await page.$('[data-warehouse-first-installation]'), null);
@@ -378,6 +384,12 @@ async function journey(browser, origin, target, viewport, welcome) {
     assert.match(await page.$eval('[data-warehouse-first-installation]', element => element.textContent), needsBed ? /Matériel installé.*Remplir mon bac/ : /Zone équipée pour semer/);
     assert.match(await page.$eval('[data-warehouse-first-installation] [data-first-harvest-preparation]', element => element.textContent), /Matériel de récolte installé.*séchage.*stockage/);
     await focused(installedPrepare);
+    if (needsBed) {
+      await wait(guide + ' [data-first-action=bed] [data-loic-instruction]');
+      assert.match(await page.$eval(guide + ' [data-loic-instruction]', node => node.innerText), /mélange/);
+      await act(guide + ' ' + control('locate'));
+      await focused(installedPrepare);
+    }
     await capture('confirmation-travaux');
     await act('[data-warehouse-review-installed]');
     await focused('[data-warehouse-iso-map]');

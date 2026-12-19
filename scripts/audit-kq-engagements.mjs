@@ -27,14 +27,23 @@ replace("createRoot(document.getElementById('root')).render(", `
 import {KqStoragePlacement} from '/src/components/placard/KqStoragePlacement';
 import {KqPlayerWorkAvailabilityContext} from '/src/components/placard/KqPlayerActionTime';
 import {createKqOperationsLesson,getKqOperationsStorage} from '/src/lib/kanab-quest-operations-lesson';
+import {projectKqStoragePlacement} from '/src/lib/kq-storage-return';
+import {projectKqStorageLot,createKqStorageLot,applyKqStorageToJury} from '/src/lib/kanab-quest-storage';
 function Storage({profile}){
  const [snapshot,setSnapshot]=React.useState(()=>{
   const s=getKqOperationsStorage(createKqOperationsLesson("warehouse"));
-  s.installedContainers={"GLASS-1L":24,"CURTEC-60L":4};s.capacity.freeUnits=132000;
+  s.installedContainers={"GLASS-1L":24,"CURTEC-60L":4,"BOVEDA-1L":4};
   s.lots=s.lots.slice(0,1);
-  s.lots[0].projection.conditionScore=6.50;
-  s.lots[0].placementForecast={at:s.serverNow,scores:{"GLASS-1L":6.49}};
-  Object.assign(s.lots[0].projection.capacity,{totalUnits:1000,allocations:[{containerCode:"CURTEC-60L",quantity:1,storedUnits:1000}]});return s;
+  const at=Date.parse(s.serverNow),started=at-7200000,cut=started-3600000;
+  const raw=createKqStorageLot({
+   flowerId:s.lots[0].flowerId,harvestedAt:new Date(started).toISOString(),preJury:true,
+   baseline:{varietyCode:"TEST",juryScore:6.50,aroma:90,care:{terpenes:80,cannabinoidExpression:80,cannabinoidConversion:5,cannabinoidOxidation:0}},
+   postHarvest:{dryingQualityBonus:0,storageQualityBonus:0,climateQualityBonus:0,aromaRateFactor:100,chemistryRateFactor:100},
+   capacity:{totalUnits:1000,overflowDeadlineAt:null,allocations:[{containerCode:"CURTEC-60L",quantity:1,storedUnits:1000}]}
+  });
+  const lot=applyKqStorageToJury(raw,{aroma:90},at,cut).lot,projection=projectKqStorageLot(lot,at,6.50,cut);
+  Object.assign(s.lots[0],{projection,flowerStatus:"burned",placementForecast:projectKqStoragePlacement(lot,projection,s.installedContainers,6.50,cut)});
+  return s;
  });
  const [error,setError]=React.useState("");
  const availability={status:"ready",serverNow:now,skills:{processing:profile==="novice"?0:400},workday:{remainingHours:2}};
@@ -64,11 +73,27 @@ source=source.slice(0,start)+`
   await page.evaluate((profile,width)=>window.__openTest(profile,width),scenario,width);await frames();
   await page.waitForSelector("[data-storage-placement] summary");
   await page.evaluate(()=>document.fonts.ready);await page.$eval("[data-storage-placement] summary",b=>b.click());await frames();
+  if(!baseline){
+   const forecast=()=>page.$eval("[data-placement-quality]",s=>s.innerText);
+   assert((await forecast()).includes("6,46/10"));
+   await clickButton("12 h");
+   assert(!(await forecast()).includes("6,46/10"));
+   const select=async code=>{const radio=await page.$('input[value="'+code+'"]');await radio.focus();await page.keyboard.press("Space");await frames();};
+   await select("BOVEDA-1L");
+   const day=await page.$('[data-placement-quality] button:nth-of-type(3)');
+   await day.evaluate(b=>b.scrollIntoView({block:"center"}));await day.tap();await frames();
+   assert((await forecast()).includes("6,50/10 → 6,50/10"));
+   await select("GLASS-1L");
+   assert((await forecast()).includes("6,46/10"));
+   assert.equal(await page.evaluate(()=>window.__calls.length),0);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Forecast width " + width);
+   await page.screenshot({path:resolve(output,"prevision-"+width+".png"),fullPage:true});
+  }
   await clickButton("Ranger ce lot");await page.waitForSelector("section[tabindex]");
   const panel=()=>page.$eval("section[tabindex]",s=>s.innerText);
   const expected=scenario==="novice"?"30 min":"24 min";
   const copy=await panel();assert(copy.includes(baseline?"Aucun débit":expected),copy);
-  if(!baseline)assert(copy.includes("6,49/10")&&copy.includes("6,50/10")&&copy.includes("CBD shops"),copy);
+  if(!baseline)assert(copy.includes("6,46/10")&&copy.includes("6,50/10")&&copy.includes("CBD shops"),copy);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Confirmation width " + width);
   await page.screenshot({path:resolve(output,"rangement-"+width+".png"),fullPage:true});
   await clickButton("Confirmer le rangement");await frames();

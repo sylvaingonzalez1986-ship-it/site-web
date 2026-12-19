@@ -8,7 +8,7 @@ export async function auditLoicCleaning({origin, output, browser}) {
   const book = '[data-sylvain-library][open]';
   const panel = '[data-warehouse-cleaning]';
   const card = '[data-sylvain-lesson="cleaning"]';
-  const villageReturn = '[data-warehouse-v4] [data-placard-back="hub"]';
+  const villageReturn = '[data-village-toolbar-return]';
   const draft = '[data-warehouse-draft="true"]';
   const activeDialog = 'dialog[open][data-app-dialog]';
   const pressButton = async node => {
@@ -26,14 +26,23 @@ export async function auditLoicCleaning({origin, output, browser}) {
   };
   const mode = (id) => `[data-sylvain-control="${id}"]`;
   const vacuum = '[data-warehouse-clean-step="vacuum"]';
+  const openCleaning = async () => {
+    await page.waitForSelector('button[data-warehouse-module="cleaning"], [data-plan-edit-toggle][aria-pressed=true]');
+    if (await page.$('[data-plan-edit-toggle][aria-pressed=true]')) await press('[data-plan-edit-toggle][aria-pressed=true]');
+    const cleaning = 'button[data-warehouse-module="cleaning"]';
+    await page.waitForSelector(cleaning);
+    const settings = 'details:has(> div > ' + cleaning + ')';
+    if (await page.$(settings + ':not([open])')) await press(settings + ' > summary');
+    await press(cleaning);
+  };
   const writes = () => page.evaluate(() => window.loicFixture.calls.filter(call => call.method !== 'GET'));
   try {
     await page.setViewport({width:1440,height:900});
     await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
     page.setDefaultTimeout(120000);
     await page.goto(origin+'/arene/placard?view=workshop&cleaning=1', {waitUntil:'domcontentloaded',timeout:180000});
-    await page.waitForSelector('[data-warehouse-mode-switch="pilotage"]');
-    await page.waitForSelector('[data-village-toolbar-return]', {hidden:true});
+    await page.waitForSelector('[data-plan-edit-toggle][aria-pressed=false]');
+    assert.equal(await page.$('[data-warehouse-v4] [data-placard-back="hub"]'), null);
     await press(villageReturn);
     await page.waitForSelector('[data-placard-view="hub"]');
     assert.equal(new URL(page.url()).searchParams.has('view'), false);
@@ -41,16 +50,17 @@ export async function auditLoicCleaning({origin, output, browser}) {
 
     page.setDefaultTimeout(30000);
     await page.setViewport({width:320,height:844});
-    await press('[data-warehouse-mode="arrangement"]:enabled');
-    await page.waitForSelector('[data-warehouse-mode-switch="arrangement"]');
+    await press('[data-plan-edit-toggle][aria-pressed=false]:enabled');
+    await page.waitForSelector('[data-plan-edit-toggle][aria-pressed=true]');
     assert.equal(await page.$eval(villageReturn, node => {
       const {left, right, top, bottom, height} = node.getBoundingClientRect();
       return left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight && height >= 44;
     }), true);
     await page.screenshot({path:resolve(output,'retour-village-320.png')});
+    await press('[data-plan-edit-toggle][aria-pressed=true]:enabled');
     await press('[data-warehouse-first-plan]:enabled');
     await page.waitForSelector(draft);
-    await page.waitForFunction(() => document.activeElement?.matches('[data-warehouse-iso-map]'));
+    await page.waitForFunction(() => document.activeElement?.matches('[data-warehouse-first-quote]'));
     await press(villageReturn);
     await pressDialogButton('Continuer à modifier');
     await page.waitForSelector(activeDialog, {hidden:true});
@@ -65,7 +75,7 @@ export async function auditLoicCleaning({origin, output, browser}) {
 
     page.setDefaultTimeout(120000);
     await page.setViewport({width:390,height:844});
-    await press('button[data-warehouse-module="cleaning"]');
+    await openCleaning();
     await page.waitForSelector(vacuum+':enabled');
     await press('button[aria-label="Ouvrir le menu du quartier"]');
     await press('dialog[open] [data-arena-learning-trigger]');
@@ -91,7 +101,7 @@ export async function auditLoicCleaning({origin, output, browser}) {
     await page.reload({waitUntil:'domcontentloaded',timeout:180000});
     await page.waitForSelector(guide+'[data-lesson=cleaning]');
     await press(guide+' '+mode('locate'));
-    await press('button[data-warehouse-module="cleaning"]');
+    await openCleaning();
     await page.waitForSelector(panel+'[data-sylvain-seen~=cleaning]');
     await press(guide+' '+mode('book'));
     await page.waitForSelector(book+' '+card+'[data-status=completed]');

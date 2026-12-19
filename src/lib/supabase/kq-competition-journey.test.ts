@@ -6,7 +6,7 @@ import { competitionResult, competitionScenarioSeed, startCompetition, stepCompe
 import { resolveLotLeaguePair, type LotLeaguePair } from "../kq-lot-league";
 import { KQ_STAGES, KQ_BUDDIES, type KqGameState } from "../kanab-quest-game";
 import type { CompetitionAction } from "../kq-competition-contract";
-import { getKqCompetitionCardAction } from "../kq-competition-cards";
+import { getKqCompetitionCardAction, validateKqCompetitionDeck } from "../kq-competition-cards";
 
 test("deux tentatives indépendantes : six étapes réelles, reprise, confrontation et rang sans écriture de ferme", async () => {
   const db = new PGlite();
@@ -76,13 +76,16 @@ test("deux tentatives indépendantes : six étapes réelles, reprise, confrontat
 test("compare les stratégies sur 384 graines communes, sans confondre rareté et aptitude", () => {
   const profiles = [
     { name:"Commun, sans carte", buddy:KQ_BUDDIES.at(-1)!.code,deck:[] },
-    { name:"Commun, préparation", buddy:KQ_BUDDIES.at(-1)!.code,deck:["BOTTE-003","BOTTE-004","BOTTE-010","BOTTE-012","BOTTE-021","BOTTE-034"] },
-    { name:"Légendaire, même préparation", buddy:KQ_BUDDIES[0].code,deck:["BOTTE-003","BOTTE-004","BOTTE-010","BOTTE-012","BOTTE-021","BOTTE-034"] },
+    { name:"Commun, préparation", buddy:KQ_BUDDIES.at(-1)!.code,deck:["BOTTE-003","BOTTE-004","BOTTE-006","BOTTE-032","BOTTE-021","BOTTE-034"] },
+    { name:"Légendaire, même préparation", buddy:KQ_BUDDIES[0].code,deck:["BOTTE-003","BOTTE-004","BOTTE-006","BOTTE-032","BOTTE-021","BOTTE-034"] },
   ];
+  // Reserve cards (010, 012) cannot be selected in a real opening hand.
   const stats = profiles.map(profile => {
+    const owned = Object.fromEntries(profile.deck.map(code => [code, 1]));
+    const hand = validateKqCompetitionDeck(profile.deck, owned);
     let cardsUsed = 0; const scores = [];
     for (let seed=1;seed<=384;seed++) {
-      let state = startCompetition(seed,profile.buddy,profile.deck,"2026-12-15T17:00:00Z");
+      let state = startCompetition(seed,profile.buddy,hand,"2026-12-15T17:00:00Z");
       const next = (action: "roll" | "resolve" | "next" | "card", face: () => number, code = "") => {
         const base = {key:"x",attemptId:"x",revision:0};
         const command: Extract<CompetitionAction,{attemptId:string}> = action === "card" ? {...base,action,code} : {...base,action};
@@ -91,9 +94,9 @@ test("compare les stratégies sur 384 graines communes, sans confondre rareté e
       for(let stage=0;stage<6;stage++){
         let step=seed*1009+stage*193;
         const face = () => { step=(Math.imul(step,1664525)+1013904223)>>>0;return ((step>>>20)%6)+1; };
-        for(const code of profile.deck) if(getKqCompetitionCardAction(state,code).allowed) { next("card",face,code); break; }
+        for(const code of hand) if(getKqCompetitionCardAction(state,code).allowed) { next("card",face,code); break; }
         next("roll",face);
-        for(const code of profile.deck) if(getKqCompetitionCardAction(state,code).allowed) { next("card",face,code); break; }
+        for(const code of hand) if(getKqCompetitionCardAction(state,code).allowed) { next("card",face,code); break; }
         next("resolve",face);next("next",face);
       }
       cardsUsed+=state.usedCards.length;scores.push(competitionResult(state)!.score);

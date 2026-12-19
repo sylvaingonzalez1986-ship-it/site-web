@@ -469,3 +469,26 @@
   .anchor .guide[data-invitation] .dialogue { overflow: visible; }
   .anchor .guide[data-invitation] .actions { display: flex; flex-wrap: nowrap; }
 }
+
+/* Keep the current instruction and the price together, even with large text. */
+@media (max-width: 559px), (max-height: 540px) {
+  .guide[data-first-action] .speaker { display: none; }
+  .guide[data-first-action] .copy:has(.status) h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .guide[data-first-action] .copy h2 { display: block; font-size: 1rem; line-height: 1.1; }
+  .guide[data-first-action] .copy [data-loic-instruction] { margin: 0; font-size: .875rem; line-height: 1.2; }
+}
+@media (max-width: 559px) {
+  .anchor:has([data-first-action=bed]) { max-height: 36dvh; }
+  .guide[data-first-action=bed] { max-height: calc(36dvh - 10px); }
+  .guide[data-first-action] .actions button[data-sylvain-control=book],
+  .guide[data-first-action] .actions button[data-sylvain-control=pause] { flex: 0 0 44px; }
+  .guide[data-first-action] .actions button[data-sylvain-control=book] svg { display: inline; }
+  .guide[data-first-action] .actions button[data-sylvain-control=book] span,
+  .guide[data-first-action] .actions button[data-sylvain-control=pause] span { display: none; }
+}

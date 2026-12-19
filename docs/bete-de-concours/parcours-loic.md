@@ -44,7 +44,12 @@ Les sujets contextuels se présentent selon les vues et l’état de la partie. 
 
 ## Vérification locale du départ
 
-- L’initialisation dans PostgreSQL donne un plan vide et 2 000 €. Le plan proposé coûte 786,74 €. Après son paiement, il reste 1 213,26 € en caisse, dont 83,60 € de charges estimées pour le premier cycle. La projection SQL retrouve 189,375 g estimés, 1 000 g de capacité de séchage et 1 200 g de stockage. `node scripts/test-warehouse-air-service.mjs`
+Barème contrôlé le 18 décembre 2026. Deux profils distincts servent à la recette.
+
+- **Profil historique de test à 2 000 €.** Le plan de 1 m² coûte 919,35 €. Après paiement il reste 1 080,65 € en caisse. Prévoir 90,80 € de fournitures et d’énergie, plus 45 € si le lot est récolté. Le disponible estimé après ces 135,80 € de charges atteint 944,85 €, avant mélange du bac et autres coûts. La projection SQL donne 252,5 g estimés, 1 000 g de capacité de séchage et 1 200 g de stockage.
+- **Nouvelle partie à 10 000 €.** Après la migration du budget de départ, le plan conseillé de 5 m² coûte 2 835,73 €. Il resterait 7 164,27 € en caisse et 6 801,47 € après la provision de 362,80 €. Le mélange fait l’objet d’un devis séparé. La migration du budget par défaut seule ne recrédite pas les comptes existants.
+- **Contrôle des deux budgets.** Lancer `node scripts/test-warehouse-air-service.mjs` pour la projection PostgreSQL et `node_modules/.bin/vitest run src/lib/kanab-quest-warehouse-plan-review.test.ts` pour le calcul des devis.
+- **Vérification en interface.** Simuler un refus du premier plan, puis perdre la réponse à une confirmation. La visite de l’Entrepôt ne doit plus afficher de réussite dans le devis. Si le reçu est inconnu, la sortie est bloquée et la vérification reprend la même demande. Contrôler le solde et l’unique installation après réception.
 - Le test de préparation lance ce plan avec un Buddie possédé et le stock d’intrants vide. PostgreSQL enregistre les réserves du cycle sans dose, mélange ou nettoyage préalable. Cette fixture simplifie l’insertion du premier run. La suite des campagnes contrôle séparément les RPC réels de lancement, de suivi et de récolte. `node scripts/test-placard-shared-campaigns.mjs`
 - Le pack de bienvenue donne trois Buddies communs jouables et distincts. La suite du temps de travail vérifie le plafond quotidien, les échéances, les gestes simultanés et les réservations d’heures. `node scripts/test-placard-starter-buddies.mjs` et `node scripts/test-placard-player-workday.mjs`
 

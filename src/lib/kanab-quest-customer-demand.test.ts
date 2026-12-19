@@ -3,7 +3,7 @@ import { KQ_BUDDIE_FLAVOR_PROFILES } from "./kanab-quest-buddie-flavors";
 import { quoteKqCommerce, type KqCommerceState, type KqCommerceStock } from "./kanab-quest-commerce";
 import { createKqOnlinePreview, estimateKqOnlineOffer } from "./kanab-quest-online";
 import { KQ_MARKET_ROUTE_CODES } from "./kanab-quest-market";
-import { createKqCustomerDemandSnapshot, getKqActiveCustomerDemand, getKqCustomerDemandFlavorMatch, getKqCustomerDemandPrice,
+import { kqCustomerDemandPreviewAt, createKqCustomerDemandSnapshot, getKqActiveCustomerDemand, getKqCustomerDemandFlavorMatch, getKqCustomerDemandPrice,
   KQ_CUSTOMER_DEMAND_PERIOD_MS as PERIOD, KQ_CUSTOMER_DEMAND_PREVIEW_MS as PREVIEW } from "./kanab-quest-customer-demand";
 
 const now = Date.parse("2026-10-12T12:00:00Z");
@@ -194,4 +194,12 @@ it("keeps request IDs and consumed capacity through the ×3 cutover", () => {
   const after = createKqCustomerDemandSnapshot(next, {}, cut);
   expect(after.period).toBe(atCut.period + 1);
   expect(Date.parse(after.endsAt) - next).toBe(24 * hour);
+});
+
+it("ouvre chaque aperçu à 24 heures simulées du terme fourni par le serveur", () => {
+  const date = (hours: number) => new Date(Date.UTC(2026, 11, 18, hours)).toISOString();
+  expect(kqCustomerDemandPreviewAt(date(24))).toBe(date(0));
+  expect(kqCustomerDemandPreviewAt(date(24), date(0))).toBe(date(16));
+  expect(kqCustomerDemandPreviewAt(date(24), date(20))).toBe(date(8));
+  expect(kqCustomerDemandPreviewAt("invalide")).toBeUndefined();
 });

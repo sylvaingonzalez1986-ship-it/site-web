@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useOverlayHistory } from "@/hooks/useOverlayHistory";
 import { ARENA_CUSTOMER_PRIZE_FORMULA, ARENA_CUSTOMER_REWARD_TOP_SIZE } from "@/lib/arena-customer-rewards";
-import { ARENA_FORMULA_VERSION, ARENA_POINTS_PER_FLOWER } from "@/lib/arena-ranking";
+import { ARENA_FORMULA_VERSION, ARENA_POINTS_PER_FLOWER, calculateArenaScore } from "@/lib/arena-ranking";
 import { rankDeadline, rankDelivery } from "@/lib/kq-rank";
 import { isArenaRewardSeasonOpen } from "@/lib/arena-reward-presentation";
 import type { ArenaCustomerRewardPool } from "./ArenaCustomerRewards";
@@ -49,6 +49,8 @@ function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
     {known && <details data-loic-rank-details data-loic-contributions={score ? "ready" : "unavailable"}><summary data-sylvain-target="general-points">Mes points et le rang suivant</summary>
       {score ? <><p>Carnet : {number(score.notebookScore)} pts · Duels : {number(score.placardScore)} pts · Entreprise : {number(score.businessScore)} pts.</p>
       {tasting && <p>Chaque fleur admissible distincte achetée avec avis validé vaut {ARENA_POINTS_PER_FLOWER} pts. Tes {number(score.duelSeasonPoints)} pts de duels sont convertis en {number(score.placardScore)} pts au Général, avec un rendement décroissant.</p>}</> : <p>Détail des contributions indisponible.</p>}
+      {tasting && <p>Exemples de conversion au Général · {[50, 150, 350].map(points =>
+        `${points} pts de duels humains donnent ${number(calculateArenaScore({ tastedFlowerCount: 0, duelSeasonPoints: points }).placard)} pts`).join(" · ")}. Chaque exemple correspond à un total de saison.</p>}
       {tasting && <p>L’entreprise cumule les points de surface moyenne cultivée sur les 720 dernières heures réelles, de ventes HT de la saison et de réputation actuelle. Chaque contribution progresse de moins en moins vite. Les dépenses ne sont pas déduites. Tu peux gagner des points même à perte. Les points d’entreprise seuls ne qualifient pas pour le Pot.</p>}
       <p>{next ? "Rang #" + next.rank + " : " + number(next.score) + " pts" + (summary?.score != null ? " · Écart : " + number(next.score - summary.score) + " pts." : ".") : rank === 1 ? "Tu es en tête." : "Pas encore de rang de référence."}
       {summary && summary.tied > 1 && " " + summary.tied + " ex æquo à ton rang."} {tasting && "À égalité de total, le Carnet départage, puis les duels et l’entreprise."}</p>

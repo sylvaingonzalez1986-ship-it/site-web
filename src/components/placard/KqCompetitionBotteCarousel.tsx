@@ -5,12 +5,11 @@ import type { CompetitionCard } from "@/lib/kq-competition-contract";
 
 type HandCard = CompetitionCard & { allowed: boolean; used: boolean; reason: string };
 type Props = {
-  cards: CompetitionCard[];
   art: (card: CompetitionCard) => ReactNode;
   blocked?: boolean;
 } & (
-  { mode: "hand"; cards: HandCard[]; onPlay: (code: string) => void; }
-  | { mode: "deck"; deck: readonly string[]; limit: number; onToggle: (code: string) => void; }
+  { mode: "hand"; cards: HandCard[]; showPlayableFirst?: boolean; onPlay: (code: string) => void; }
+  | { mode: "deck"; cards: CompetitionCard[]; deck: readonly string[]; limit: number; onToggle: (code: string) => void; }
 );
 
 const rarity = {
@@ -24,7 +23,8 @@ const rarityCodesByLabel: Record<string, keyof typeof rarity> = {
 };
 export function KqCompetitionBotteCarousel(props: Props) {
   const {cards, mode, art, blocked} = props;
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState<string | undefined>(() =>
+    props.mode === "hand" && props.showPlayableFirst ? props.cards.find(card => card.allowed && !card.used)?.code : undefined);
   const swipe = useRef<{x:number;y:number} | undefined>(undefined);
   const swipedAt = useRef(-1000);
   const index = Math.max(0, cards.findIndex(card => card.code === picked));

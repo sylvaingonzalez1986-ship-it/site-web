@@ -17,3 +17,23 @@ export function parseSavingsAmount(value: string): number | null {
   const cents = Math.round(Number(normalized) * 100);
   return cents > 0 && cents <= 2_000_000_000 ? cents : null;
 }
+
+/** Seven complete days for the new deposit only. Older deposits have their own
+ * clocks and may use up the shared ceiling first. This never updates a balance. */
+export function previewSavingsDeposit(data: ChanvrierSavings, cents: number | null) {
+  if (!cents || ![cents, data.cashCents, data.balanceCents, data.maxBalanceCents, data.ratePercent]
+    .every(value => Number.isSafeInteger(value) && value >= 0)
+    || data.periodHours !== 24 || data.ratePercent > 100 || data.maxBalanceCents > 2_000_000_000
+    || cents > data.cashCents || cents + data.balanceCents > data.maxBalanceCents) return null;
+  let amount = cents;
+  const capacity = data.maxBalanceCents - data.balanceCents;
+  for (let day = 0; day < 7; day++) {
+    amount = Math.min(capacity, amount + Math.floor(amount * data.ratePercent / 100));
+  }
+  return {
+    cashAfter: data.cashCents - cents,
+    balanceAfter: data.balanceCents + cents,
+    interestWeek: amount - cents,
+    otherDeposits: data.balanceCents > 0,
+  };
+}

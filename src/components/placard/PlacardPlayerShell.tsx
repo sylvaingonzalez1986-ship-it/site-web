@@ -16,7 +16,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { KqTourReturn, useKqTourReturnSeen } from "./KqTourReturn";
 import { getKqTourReturn } from "@/lib/kanab-quest-tour-return";
 import type { KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
-import { KqBetaBanner } from "./KqBetaBanner";
 import { KqBuildingTutorial } from "./KqBuildingTutorial";
 import { tutorialForLocation } from "@/lib/kq-building-tutorial";
 import { KqVillageProgression } from "./KqVillageProgression";
@@ -597,8 +596,15 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       if (!overviewOpen) return;
       // The return button unmounts; resume before the recommendation, even while it loads.
       surfaceRef.current?.querySelector<HTMLElement>('[data-placard-lobby][aria-label="Mon quartier"][tabindex="-1"]')?.focus({ preventScroll: true });
-    } else if (!(requestedFlowerId && (view === "harvests" || (view === "workshop" && warehouseSection === "storage")))) headingRef.current?.focus({ preventScroll: true });
-  }, [view, bankDesk, harvestSection, requestedFlowerId, warehouseSection, surfaceRef, overviewOpen, supportOpen, panelRef]);
+    } else if (!(requestedFlowerId && (view === "harvests" || (view === "workshop" && warehouseSection === "storage")))) {
+      // The unified warehouse owns its heading. Keep the activity focusable while it loads.
+      const target = warehouseView && !isTutorial
+        ? panelRef.current?.querySelector<HTMLElement>("[data-warehouse-v4] [data-kq-chapter] h1")
+          ?? panelRef.current?.querySelector<HTMLElement>('[data-placard-stage="workshop"]')
+        : headingRef.current;
+      target?.focus({ preventScroll: true });
+    }
+  }, [view, bankDesk, harvestSection, requestedFlowerId, warehouseSection, warehouseView, isTutorial, surfaceRef, overviewOpen, supportOpen, panelRef]);
 
   const panelOpen = !!room || view !== "hub" || overviewOpen || supportOpen;
   const openWorldHref = useCallback((href: string) => {
@@ -674,8 +680,9 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
           <div className={styles.viewStage} data-placard-stage="support"><KqFinancialSupport gameReturnHref={supportPaymentReturnHref} /></div>
         </> : room ? <BuildingRoom key={room} id={room} onNavigate={openWorldHref} /> : <>
         {view === "hub" ? <h1 ref={headingRef} tabIndex={-1} className="sr-only">Ma partie</h1>
-          : warehouseView ? <h1 className="sr-only" ref={headingRef} tabIndex={-1}>{currentTitle}</h1> : view === "competition" ? null : <header className={styles.sectionHeader} data-kq-section-header>
+          : warehouseView ? (isTutorial && <h1 className="sr-only" ref={headingRef} tabIndex={-1}>{currentTitle}</h1>) : view === "competition" ? null : <header className={styles.sectionHeader} data-kq-section-header>
           {view === "treasury" ? <a className={styles.roomLink} href={buildingRoomHref("bank")}><KqCut kind="back" />Retour à la banque</a>
+            : fromRoom === "bank" && view === "staff" ? <a className={styles.roomLink} href={buildingRoomHref("bank")}><KqCut kind="back" />Retour à la banque</a>
             : fromRoom && !returnToCultures && !computerReturn ? <a className={styles.roomLink} href={buildingRoomHref(fromRoom)} aria-label="Entrer dans le bâtiment"><KqCut kind="back" />Entrer</a>
             : returnView === "hub" && !isTutorial ? null : <button type="button" data-placard-back={returnView} data-school-home-return={returnToSchoolHome || undefined} aria-label={returnLabel.accessibleLabel} onClick={returnToParent}><KqCut kind="back" />{returnLabel.label}</button>}
           <h1 ref={headingRef} tabIndex={-1}>{currentTitle}</h1>
@@ -683,7 +690,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
           <span ref={setHeadingHelp} className={styles.headingHelp} />
         </header>}
         {view === "hub" ? <ArenaJourneyEntry /> : null}
-        <div className={styles.viewStage} tabIndex={view === "competition" ? -1 : undefined} key={warehouseView ? "workshop" : view} data-placard-stage={warehouseView ? "workshop" : view}>
+        <div className={styles.viewStage} tabIndex={view === "competition" || (warehouseView && !isTutorial) ? -1 : undefined} key={warehouseView ? "workshop" : view} data-placard-stage={warehouseView ? "workshop" : view}>
         {view === "hub" ? (
           <KqPlacardLobby onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && guideShown === false && !resumeDismissed && !showTourReturn ? objectiveHost : null} onFollowObjective={dismissResume} visitOwnerId={panelOpen ? draftOwnerId : undefined}
             teamPanel={panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} /> : undefined}>
@@ -726,7 +733,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
           <KqWarehouseEntry key={`${unifiedCulture ? [requestedRunId, requestedCampaign, cultureSection, params.get("focus")].join(":") : "plan"}:${warehouseSection}:${requestedWorkshopTab}:${requestedEmployeeId ?? ""}:${requestedZoneId ?? ""}:${requestedFlowerId ?? ""}:${autoOpenEquipmentCatalog}:${autoOpenStorageEquipment}:${requestedEquipmentCode ?? ""}`} embedded workspaceNavigation roomEquipmentTrial={!isTutorial && (roomEquipmentAdmin || (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_KQ_ROOM_EQUIPMENT_PREVIEW === "1"))} draftOwnerId={draftOwnerId} initialCareOverview={fromCultureDirectory} initialCultureOpen={unifiedCulture && (!!requestedZoneId || !!requestedRunId || requestedCampaign || chooseVariety || cultureSection === "prepare")}
             initialCultureRunId={unifiedCulture ? requestedRunId : undefined} initialCultureCare={unifiedCulture && params.get("focus") === "care"} onCloseCulture={() => openView("workshop", { from: contextualReturn === "workshop" ? undefined : contextualReturn ?? undefined })}
             renderZoneCulture={isTutorial ? undefined : renderWarehouseCulture} initialZoneId={requestedZoneId} initialFlowerId={requestedFlowerId} capacityForDryingLot={params.get("capacityFor") ?? undefined} initialShopOpen={autoOpenEquipmentCatalog} initialStorageEquipmentOpen={autoOpenStorageEquipment} initialEquipmentCode={requestedEquipmentCode} initialSection={warehouseSection} initialWorkshopTab={requestedWorkshopTab} initialEmployeeId={requestedEmployeeId} onClose={returnToParent} onOpenShop={openEquipmentCatalog} onOpenCulture={openWarehouseCulture}
-            onReturnToVillage={closeWorldActivity}
+            onReturnToVillage={isTutorial ? closeWorldActivity : undefined}
             onOpenPostHarvest={(kind, flowerId, equipmentCode, capacityForDryingLot) => openView("workshop", { warehouseSection: kind, flowerId, equipmentCode, capacityForDryingLot, catalog: equipmentCode ? true : undefined })}
             onGuideTools={setRoomGuideTools}
             onOpenWarehouse={() => openView("workshop", { warehouseSection: "equipment" })}
@@ -809,7 +816,6 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
       event.preventDefault(); event.stopPropagation(); openWorldHref(link.href);
     }}>
       <a className={styles.skipLink} href="#placard-content" onClick={!panelOpen ? () => setOverviewOpen(true) : undefined}>Aller à l’activité</a>
-      {!isTutorial && !supportOpen && guideShown === false && !panelOpen && <KqBetaBanner ownerId={draftOwnerId} />}
       {guide}
       <VillageWorld unifiedWarehouse={!isTutorial} activeNav={activeNav} locationLabel={menuLocation}
         onNavigate={key => { if (key !== "hub" || view !== "hub" || room) navigate(key); else if (supportOpen) closeWorldActivity(); else setOverviewOpen(false); }}

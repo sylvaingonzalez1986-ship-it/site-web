@@ -7,6 +7,7 @@ import { quoteKqEnergy, quoteKqTentEnergy, type KqEnergyMode } from './kanab-que
 import { KQ_COMPUTER_PRICE_CENTS, KQ_SALES_CHANNELS, getKqCommerceCapacity, getKqShopBudget, quoteKqCommerce, type KqCommerceOffer, type KqCommerceReceipt, type KqCommerceSnapshot, type KqCommerceStock, type KqOnlinePrice, type KqSalesChannel } from './kanab-quest-commerce';
 import { KQ_GAME_MONTH_MS, normalizeKqShopName, previewKqBusinessPayment } from './kanab-quest-business';
 import { createKqOnlinePreview, getKqOnlineSiteTier } from './kanab-quest-online';
+import { projectKqStoragePlacement } from './kq-storage-return';
 import { getKqStorageStockBreakdown } from './kanab-quest-storage-breakdown';
 import { getKqShopActivity } from './kanab-quest-shop-activity';
 import type { KqOnlineSalesPage } from './kanab-quest-online-sales';
@@ -128,7 +129,8 @@ function sellLessonOverflow(state: KqOperationsLessonState, automatic: boolean) 
 }
 
 export function getKqOperationsStorage(state: KqOperationsLessonState) {
-  const projection = projectKqStorageLot(state.storage.lot, state.trial.clock, state.storage.lot.juryApplied ? trialQuality(state.trial) : undefined);
+  const jury = state.storage.lot.juryApplied ? trialQuality(state.trial) : undefined;
+  const projection = projectKqStorageLot(state.storage.lot, state.trial.clock, jury);
   const containers = getKqStorageInventory(state.storage.ownedContainers, state.storage.lot.capacity?.allocations);
   return { serverNow: new Date(state.trial.clock).toISOString(), cashCents: state.trial.commerce.cashCents,
     stockBreakdown: getKqStorageStockBreakdown({ capacities: [state.storage.lot.capacity!], listings: state.trial.commerce.online?.listings ?? [], stocks: state.trial.commerce.stocks }),
@@ -140,6 +142,7 @@ export function getKqOperationsStorage(state: KqOperationsLessonState) {
     lots: state.prepared && state.trial.commerce.stocks.every(stock => stock.remainingUnits === 0) ? [] : [{
       flowerId: LOT_ID, varietyName: 'La récolte de Loïc · essai', harvestGrams: state.trial.game?.harvestGrams ?? 0,
       flowerStatus: state.trial.battle!.playerFlower.status, projection,
+      placementForecast: projectKqStoragePlacement(state.storage.lot, projection, state.storage.ownedContainers, jury),
       // This standalone lesson does not simulate staff work.
       trim: { status: "ready" as const, totalGrams: null, completedGrams: null },
     }],

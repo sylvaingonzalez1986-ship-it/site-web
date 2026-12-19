@@ -16,7 +16,7 @@
 
 .masthead { display: grid; gap: 6px; }
 .masthead [data-kq-chapter] { margin: 0; padding: 0 0 9px; gap: 8px 20px; }
-.masthead [data-kq-chapter] h2 { font-size: clamp(30px, 3vw, 48px); }
+.masthead [data-kq-chapter] :is(h1,h2) { font-size: clamp(30px, 3vw, 48px); }
 .masthead [data-kq-chapter] > div:first-child { flex-basis: 8rem; }
 .masthead [data-kq-chapter] > div:last-child { flex: 0 1 auto; }
 .headingActions,.modeBar,.planToolbar,.planStatus,.moduleActions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }

@@ -4,7 +4,7 @@ import { useKqTutorialApi } from "../placard/KqTutorialApiContext";
 import { useEffect, useRef, useState } from "react";
 import { PiggyBank, RefreshCw } from "lucide-react";
 import { createClientRequestKey } from "@/lib/client-request-key";
-import { parseSavingsAmount, type ChanvrierSavings, type ChanvrierSavingsCommand } from "@/lib/chanvrier-savings";
+import { parseSavingsAmount, previewSavingsDeposit, type ChanvrierSavings, type ChanvrierSavingsCommand } from "@/lib/chanvrier-savings";
 import { KqAllocationBar } from "../placard/KqVisuals";
 import styles from "./ChanvrierSavingsPanel.module.css";
 const euro = (cents: number) => (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
@@ -22,6 +22,7 @@ export function ChanvrierSavingsPanel({ embedded = false, onSnapshot, refreshKey
   const inFlight = useRef(false);
   const pending = useRef<ChanvrierSavingsCommand | null>(null);
   const cents = parseSavingsAmount(amount);
+  const preview = data && !error && !busy ? previewSavingsDeposit(data, cents) : null;
   useEffect(() => {
     if (!open && !embedded) return;
     let disposed = false;
@@ -60,7 +61,15 @@ export function ChanvrierSavingsPanel({ embedded = false, onSnapshot, refreshKey
       {data ? <><KqAllocationBar label="Trésorerie et épargne" items={[{ label: "Sur ton livret", value: data.balanceCents, displayValue: euro(data.balanceCents), tone: "teal" }, { label: "Disponible en jeu", value: data.cashCents, displayValue: euro(data.cashCents), tone: "gold" }]} />
         {data.nextInterestAt ? <p>Prochains intérêts : {new Date(data.nextInterestAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}.</p> : <p>{data.balanceCents >= data.maxBalanceCents ? "Le plafond du livret est atteint." : "Dépose au moins 0,20 € pour commencer à gagner des intérêts."}</p>}
         {data.interestCreditedCents > 0 ? <p className={styles.gain}>+{euro(data.interestCreditedCents)} d’intérêts ajoutés au livret.</p> : null}
-        <label>Montant en euros<input inputMode="decimal" placeholder="Ex. 100,00" value={amount} disabled={busy} onChange={event => setAmount(event.target.value)} /></label>
+        <label>Montant en euros<input inputMode="decimal" placeholder="Ex. 100,00" value={amount} disabled={busy} onChange={event => { setAmount(event.target.value); setNotice(""); }} /></label>
+        {preview && cents !== null && <div className={styles.preview} data-savings-preview aria-live="polite" aria-atomic="true">
+          <strong>Si tu déposes {euro(cents)}</strong>
+          <span>Disponible après dépôt <b>{euro(preview.cashAfter)}</b></span>
+          <span>Sur le livret <b>{euro(preview.balanceAfter)}</b></span>
+          <span>Intérêts de ce dépôt sur 7 jours réels <b>{preview.otherDeposits ? "au plus " : "≈ "}{euro(preview.interestWeek)}</b></span>
+          <small>Estimation sans retrait, hors dépenses à venir.{preview.otherDeposits ? " Tes anciens dépôts partagent le plafond." : ""}</small>
+        </div>}
+        {cents && cents <= data.balanceCents && !error && !busy ? <p>Si tu retires {euro(cents)}, tu auras {euro(data.cashCents + cents)} disponibles et {euro(data.balanceCents - cents)} sur le livret.</p> : null}
         <div className={styles.actions}><button type="button" disabled={busy || !cents || cents > data.cashCents || cents + data.balanceCents > data.maxBalanceCents} onClick={() => void transfer("deposit")}>Déposer</button><button type="button" disabled={busy || !cents || cents > data.balanceCents} onClick={() => void transfer("withdraw")}>Retirer</button><button type="button" aria-label="Actualiser le livret" disabled={busy} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={17} /></button></div>
         <details><summary>Règles du livret</summary><p>Retrait libre. Chaque dépôt rapporte 5 % après 24 h complètes, puis les intérêts sont réinvestis chaque jour, même pendant ton absence. Les centimes sont arrondis à l’inférieur. Plafond, intérêts compris : {euro(data.maxBalanceCents)}. Monnaie de jeu uniquement.</p></details>
       </> : busy ? <p role="status">Ouverture du livret…</p> : <button type="button" onClick={() => setRefresh(value => value + 1)}>Réessayer</button>}

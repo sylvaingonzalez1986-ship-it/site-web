@@ -1945,6 +1945,14 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const firstPreparationAction = { ref: (node: HTMLElement | null) => { firstInstallationAction.current = node; },
     className: styles.primary, "data-warehouse-campaign-action": "start", "data-sylvain-target": "prepare-open" };
   const firstPreparationLabel = <>Préparer mes cultures<ArrowRight size={15} aria-hidden="true" /></>;
+  const firstPlanTip = !firstPurchase ? undefined
+    : pending ? "Enregistrement en cours…"
+    : saveOutcome === "unknown" ? "Vérifie la confirmation."
+    : saveOutcome === "conflict" ? "Recharge le plan."
+    : planSaveError && planSaveError.draft === draft ? "Refus. Relis le devis."
+    : !quote ? "Vérifie le plan."
+    : !affordable ? "Vérifie le manque en caisse."
+    : "Vérifie le prix.";
   const purchaseActions = <div className={styles.buttons}>
     <button className={styles.primary} type="button" disabled={!dirty || saveLocked || !!fixtureTarget || !!placementCode || !!movingBuild || !quote || !affordable || adoptionBlocked || productionInstallationBlocked} data-warehouse-action="save" data-sylvain-target="install-confirm" onClick={() => void save()}>{pending ? <LoaderCircle size={15} /> : <Save size={15} />} {pending ? "Enregistrement…" : installLabel}</button>
     {room === "culture" && <button className={styles.secondary} type="button" data-warehouse-continue-shop disabled={locked} onClick={openShop}><ShoppingBag size={15} /> Continuer en boutique</button>}
@@ -1952,9 +1960,11 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   </div>;
   const quoteReview = (actions: ReactNode, compact = false) => snapshot && draft ? <KqWarehousePlanQuote previousState={snapshot.state} draftState={draft} quote={quote} cashCents={snapshot.cashCents} migrationCreditCents={snapshot.migrationCreditCents ?? 0} cultureBudget={cultureBudget} installedCultureBudget={installedCultureBudget} potentialGrams={summary && installedSummary ? { installed: installedSummary.estimatedHarvestGrams, proposed: summary.estimatedHarvestGrams } : undefined} compact={compact} firstPurchase={firstPurchase} aside={<>
     {zoneDialogError && <p className={styles.error} role="alert">{zoneDialogError}</p>}
-    {planSaveError && planSaveError.draft === draft && <p className={styles.error} role="alert" data-warehouse-plan-error>{planSaveError.message}</p>}
+    {planSaveError && planSaveError.draft === draft && <p className={styles.error} role="alert" data-warehouse-plan-error>
+      {saveOutcome === "unknown" ? "Confirmation en attente. Le débit reste à vérifier." : planSaveError.message}
+    </p>}
     {affectsNextCycle && <p role="status">Installe le matériel maintenant. Ses bonus s’appliqueront au prochain cycle de chaque zone concernée.</p>}
-    {saveOutcome === "unknown" && <p role="status">La réponse est incertaine. Réessaie la même confirmation pour vérifier si le plan a été enregistré. L’aperçu reste verrouillé jusque-là.</p>}
+    {saveOutcome === "unknown" && <p role="status">Réessaie la même confirmation. Le jeu réutilisera la demande initiale pour vérifier le reçu. Le devis reste verrouillé jusque-là.</p>}
     {saveOutcome === "conflict" && <div><p role="alert">Le plan ou le devis a changé. Recharge le plan enregistré avant de confirmer à nouveau.</p><button type="button" className={styles.secondary} data-warehouse-reconcile disabled={pending} onClick={() => setReloadPlanOpen(true)}>Recharger le plan enregistré</button></div>}
     {productionEquipmentChanged && <div data-production-equipment-review>
       <p>Le matériel choisi s’appliquera automatiquement aux prochains cycles autonomes.</p>
@@ -1977,7 +1987,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const inlineThermostatSave = postHarvestView === "drying" && dirty && !!snapshot && !!draft && quote?.totalCostCents === 0
     && draft.dryingClimate?.temperatureC !== undefined && saveOutcome !== "conflict" && !postHarvestShopVisible
     && JSON.stringify({ ...draft, dryingClimate: snapshot.state.dryingClimate }) === JSON.stringify(snapshot.state);
-  const mainPlanReview = dirty && !inlineDryerMoveSave && !inlineThermostatSave && <div className={styles.planActions} ref={planReview} tabIndex={-1} data-warehouse-plan-actions data-warehouse-plan-review data-warehouse-first-quote={firstPurchase || undefined} aria-label={firstPurchase ? "Liste d’achats du premier plan" : "Devis de toutes les modifications du plan"}>{quoteReview(purchaseActions)}</div>;
+  const mainPlanReview = dirty && !inlineDryerMoveSave && !inlineThermostatSave && <div className={styles.planActions} ref={planReview} tabIndex={-1} data-warehouse-plan-actions data-warehouse-plan-review data-warehouse-first-quote={firstPurchase || undefined} data-loic-plan-tip={firstPlanTip} aria-label={firstPurchase ? "Liste d’achats du premier plan" : "Devis de toutes les modifications du plan"}>{quoteReview(purchaseActions)}</div>;
 
   function closeSceneMenu() {
     setSceneTarget(null);
@@ -2699,14 +2709,14 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
         </button>
       </div>}
       <div className={board.masthead} data-arena-tour="warehouse">
-        <KqChapterHeading title={postHarvestView === "drying" ? "Le Séchoir" : postHarvestView === "storage" ? "Le Stockage" : room === "processing" ? "Atelier" : "Entrepôt"} titleId={`${id}-title`} compact actions={<div className={board.headingActions}>
+        <KqChapterHeading tabIndex={planFirst ? -1 : undefined} level={planFirst ? 1 : 2} title={postHarvestView === "drying" ? "Le Séchoir" : postHarvestView === "storage" ? "Le Stockage" : room === "processing" ? "Atelier" : "Entrepôt"} titleId={`${id}-title`} compact actions={<div className={board.headingActions}>
           {calendar && calendarOrigin && <KqFarmAgenda origin={calendarOrigin} now={serverTime} runs={activeRuns} preparations={preparations.state}
             care={orders.error ? undefined : orders.state} lots={storageError ? undefined : storage?.lots} labelZone={labelZone} dryingCapacityGrams={installedSummary?.dryingCapacityGrams} />}
           <div className={board.wallet}><small>Trésorerie</small><strong>{snapshot ? formatKqCash(snapshot.cashCents) : "—"}</strong></div>
           {!postHarvestView && !spacesOn && alerts.length > 0 && <button className={board.control} type="button" data-warehouse-priorities data-alert-count="positive" disabled={!snapshot || workInProgress} onClick={openPriorities}>
             <Bell size={16} aria-hidden="true" />{alerts.length} priorité{alerts.length > 1 ? "s" : ""}
           </button>}
-          {(inWorkshop || onReturnToVillage || contextNavigation) && <div className={board.contextNavigation} data-warehouse-context-navigation>
+          {(inWorkshop || onReturnToVillage || contextNavigation || onGuideTools) && <div className={board.contextNavigation} data-warehouse-context-navigation>
             {contextNavigation ?? (inWorkshop ? workshopReturn : villageReturn)}
             {inWorkshop ? <details className={board.roomTools} onKeyDown={event => {
               if (event.key !== "Escape" || !event.currentTarget.open) return;
@@ -2910,7 +2920,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                   <div className={board.sectionActions}>
                     <button type="button" className={board.control} onClick={() => openDashboard("reserve")}><Package size={16} aria-hidden="true" />Réserve</button>
                     <button type="button" className={board.control} onClick={() => openDashboard("performance")}>Bilan</button>
-                    <button type="button" className={board.control} onClick={() => { openModule("cleaning"); focusContext(); }}>Nettoyage</button>
+                    <button type="button" className={board.control} data-warehouse-module="cleaning" onClick={() => { openModule("cleaning"); focusContext(); }}>Nettoyage</button>
                     <button type="button" className={board.control} onClick={() => { openModule("ventilation"); focusContext(); }}>Ventilation</button>
                     <button type="button" className={board.control} onClick={() => { openModule("security"); focusContext(); }}>Sécurité</button>
                     {activeModule !== "production" && <button type="button" className={board.control} onClick={() => openModule("production")}>Fermer les réglages</button>}

@@ -117,7 +117,8 @@ async function checkArrival(p, size) {
     sessionStorage.setItem('loic-character', JSON.stringify({...profile,createdAt:'2026-12-09T14:00:00Z'}));
   });
   await p.goto(origin+'/arene/placard?view=hub&welcome&empty&persist&poor&avatar',{waitUntil:'domcontentloaded'});
-  await go(p, '[data-kq-beta-close]');
+  await p.waitForSelector('[data-sylvain-guide][data-mode=off]');
+  assert.equal(await p.$('[data-placard-beta]'), null, 'No obsolete announcement, including for a profile created before 11 December');
   await p.reload({waitUntil:'domcontentloaded'});
   await p.waitForSelector('[data-sylvain-guide][data-mode=off]');
   assert.equal(await p.$('[data-placard-beta]'), null);

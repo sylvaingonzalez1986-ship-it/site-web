@@ -25,6 +25,11 @@ describe("server storage API", () => {
     expect(lot.placementForecast?.at).toBe(lot.projection.nextChangeAt);
     expect(lot.placementForecast?.scores["GLASS-3L"]).toBeCloseTo(8,1);
     expect(lot.placementForecast?.scores["CANNATROL"]).toBeUndefined();
+    const returns = lot.placementForecast?.returns;
+    expect(Object.keys(returns ?? {})).toEqual(["GLASS-3L"]);
+    expect(returns?.["GLASS-3L"]).toEqual({
+      scores: {4: 8, 12: 8, 24: 7.96, 48: 7.92}, belowAt: null,
+    });
     expect(data).toEqual(before);
   });
   it("projects at server time, uses actual verdict score and hides persistence details", async () => {

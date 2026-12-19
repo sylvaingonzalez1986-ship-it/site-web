@@ -140,3 +140,12 @@
   outline:2px solid #18514d;
   outline-offset:2px;
 }
+
+.practiceHands { border-block: 1px solid #6f8881; padding-block: .65rem; margin-block: .75rem; }
+.practiceHands .nav button { flex: 1 1 9rem; }
+.practiceHands small { display: block; margin-top: .35rem; }
+
+@media (max-width: 430px) {
+  .steps { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .45rem .15rem; }
+  .steps li { font-size: .78rem; }
+}

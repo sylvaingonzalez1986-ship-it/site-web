@@ -53,11 +53,52 @@ function readLocalProof(key: string) {
   try { return window.localStorage.getItem(key) ?? ""; } catch { return ""; }
 }
 
+const exercises = {
+  farm: {
+    title: "Un lot encore au Séchoir",
+    question: "Le lot sera sec demain. Que peux-tu faire maintenant ?",
+    options: [
+      ["Lire l’échéance", "Oui. Une fois sec, le lot devra tenir en entier au Stockage."],
+      ["Transférer le lot", "Le transfert sera possible quand le lot sera sec. Vérifie l’échéance et la place libre."],
+    ],
+  },
+  arena: {
+    title: "Une décision avant les dés",
+    question: "Tu as 2 XP et 1 de pression. Aucune préparation jouée. Comment ramener la pression à zéro avant le lancer ?",
+    options: [
+      ["Garder mes XP", "Tu conserves tes points pour la suite, mais la pression reste à 1."],
+      ["Stabiliser", "Oui. Tu dépenses 2 XP et la pression tombe à zéro. Tu ne peux plus jouer de carte de préparation à cette étape."],
+    ],
+  },
+  tasting: {
+    title: "Une note dans le Carnet",
+    question: "En essai, tu notes un arôme de fraise. Que devient cette note ?",
+    options: [
+      ["Elle reste en essai", "Oui. Aucun avis publié et aucun point au Général. Pour marquer des points, il faut un avis validé sur une fleur admissible achetée pendant la saison."],
+      ["Elle me donne des points", "Cet essai ne publie rien. Seul un avis validé sur une fleur admissible achetée pendant la saison compte au Général."],
+    ],
+  },
+} as const;
+
+function PathExercise({ path }: { path: keyof typeof exercises }) {
+  const [answer, setAnswer] = useState<string>();
+  const example = exercises[path];
+  return <details className={styles.help} data-loic-example={path} data-loic-farm-example={path === "farm" || undefined}>
+    <summary>Essayer sans lot ni dépense</summary>
+    <h4>{example.title}</h4>
+    <p>{example.question}</p>
+    <div className={styles.actions}>
+      {example.options.map(([label, explanation]) => <button key={label} type="button"
+        onClick={() => setAnswer(explanation)}>{label}</button>)}
+    </div>
+    {answer && <p role="status">{answer}</p>}
+  </details>;
+}
+
 function LibraryContents({ mode, guide, history, destination, relevant, onRetry, onAction, onSelect, onNavigate, ownerId, cycle, practiceOnly }: LibraryProps) {
   const notebookProof = useSyncExternalStore(subscribeExerciseProof, () => readLocalProof(notebookPracticeProofKey(ownerId ?? "anonymous")), emptyProof);
   const diceProof = useSyncExternalStore(subscribeExerciseProof, () => ownerId ? readLocalProof(`kq:loic:dice:proof:v1:${encodeURIComponent(ownerId)}`) : "", emptyProof);
   const [path, setPath] = useState<(typeof LOIC_POINT_PATHS)[number]>(LOIC_POINT_PATHS[0]);
-  const [farmAnswer, setFarmAnswer] = useState<"wait" | "transfer" | undefined>();
   const navigate = useDialogNavigation();
   const active = mode === "active";
   const firstSteps = guide.lessons.filter(({ lesson }) => lesson.kind === "initial");
@@ -129,18 +170,7 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
           <p>{path.detail}</p>
         </details>
       </div>
-      <details className={styles.help} data-loic-farm-example>
-        <summary>Essayer sans lot ni dépense</summary>
-        <h4>Exemple fictif : un lot n’est pas encore sec</h4>
-        <p>Le Séchoir indique une échéance future. Qu’est-ce que tu peux faire maintenant ?</p>
-        <div className={styles.actions}>
-          <button type="button" onClick={()=>setFarmAnswer("wait")}>Lire l’échéance</button>
-          <button type="button" onClick={()=>setFarmAnswer("transfer")}>Transférer tout de suite</button>
-        </div>
-        {farmAnswer && <p role="status">{farmAnswer === "wait"
-          ? "Essayé. Le lot reste au Séchoir. Pour le déplacer plus tard, il doit être sec et tenir entier au Stockage."
-          : "Le transfert n’est pas disponible. Lis l’échéance et vérifie ensuite qu’il y aura assez de place."}</p>}
-      </details>
+      <PathExercise key={path.id} path={path.id} />
     </section>
     {guide.pastFirstCulture && <p data-loic-first-culture-past>Première culture déjà réalisée. Les lectures anciennes restent à revoir, sans rien acheter ni ressemer.</p>}
     {!guide.pastFirstCulture && (history === "ready" || guide.completed > 0) && <>

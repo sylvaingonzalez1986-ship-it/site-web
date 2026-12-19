@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
+import {installWarehouseRepair} from './lib/warehouse-initializer-fixture.mjs';
 const db=new PGlite();
 const sql=name=>readFile(`supabase/migrations/${name}`,'utf8');
 const scalar=async(q,v=[])=>Object.values((await db.query(q,v)).rows[0])[0];
@@ -38,6 +39,12 @@ try {
  await db.exec(`INSERT INTO kq_crypto_quotes(asset_id,name,symbol,cmc_rank,price_eur,quoted_at,in_top100) VALUES(1,'Coin','COIN',1,100,now(),true);
  INSERT INTO kq_stock_instruments(id,symbol,name,kind,markets,currency) VALUES('TEST','TEST','Test','stock',ARRAY['cac40'],'EUR');
  INSERT INTO kq_stock_quotes(asset_id,price_native,price_eur,quoted_at,refreshed_at,market_state,fx_rate) VALUES('TEST',100,100,now(),now(),'open',1);`);
+ // Exercise the real stock command through the equipment initializer and its archive guard.
+ await installWarehouseRepair(db, owner);
+ await db.exec(`CREATE OR REPLACE FUNCTION kq_business_settle(UUID) RETURNS VOID LANGUAGE plpgsql
+   AS $$ BEGIN PERFORM public.rpc_kq_ensure_equipment_profile($1); END $$;`);
+ await command('stocks','state',{});
+ equal(await scalar('SELECT count(*)::int FROM kq_player_equipment WHERE user_id=$1',[owner]),0,'the exchange must not reinstall legacy equipment');
  for(const market of ['crypto','stocks']) {
   await clock('2026-11-15T19:00:10Z');
   const order=await preview(market);

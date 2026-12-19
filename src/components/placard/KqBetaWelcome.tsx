@@ -27,17 +27,22 @@ export function KqBetaWelcome({ ownerId, connectionKey, enabled = true, notice =
     window.dispatchEvent(new Event(changed));
   };
   if (!enabled || dismissed) return children ?? null;
-  if (notice === "reset") return createPortal(<AppDialog open onClose={close} labelledBy={titleId} closeLabel="Fermer l’avis de remise à zéro" closeOnBackdrop={false} className={styles.dialog} bodyClassName={styles.body} dialogProps={{ "data-beta-reset-notice": true }}>
+  if (notice === "reset") return createPortal(<AppDialog open onClose={close} labelledBy={titleId} closeLabel="Fermer l’avis de remise à zéro" closeOnBackdrop={false} className={styles.dialog} bodyClassName={styles.body} dialogProps={{ "data-beta-reset-notice": true }}
+    footer={<button type="button" className={styles.play} onClick={close}>Reprendre ma partie</button>}>
     <KqChapterHeading title="Ta partie repart de zéro" titleId={titleId} compact />
     {connectionKey === KQ_LIVING_BED_BETA_GENERATION ? <>
       <p>Le bac vivant et la croissance des plantes fonctionnent désormais ensemble.</p>
       <p>Pour cette mise à jour, toutes les parties repartent à zéro avec <strong>10 000 € de jeu</strong>. Ton carnet de dégustation est conservé.</p>
-    </> : <>
-      <p>On a retravaillé le bac vivant : les habitants, la décomposition et la nutrition des plantes fonctionnent désormais ensemble. On a aussi animé les bâtiments du quartier.</p>
-      <p>Pour que tu puisses jouer avec ces nouvelles règles dès le départ, on a remis ta partie à zéro. <strong>Ton compte et tes identifiants ne changent pas.</strong></p>
-    </>}
-    <p>Kanab Quest est encore en bêta. Tant qu’on peaufine le jeu, d’autres remises à zéro pourront arriver. Merci de le tester avec nous !</p>
-    <button type="button" className={styles.play} onClick={close}>Commencer ma nouvelle partie</button>
+    </> : connectionKey === "beta-reset-20261218" ? <>
+      <p><strong>Le 18 décembre 2026, ta ferme a redémarré avec 10 000 € de jeu.</strong></p>
+      <p>Tu gardes ton Carnet de dégustation, ton personnage et tes cartes. Tes cultures, ton matériel de ferme et ton épargne ont été remis à zéro.</p>
+      <details className={styles.resetDetails}>
+        <summary>Le détail de ma reprise</summary>
+        <p>Les 10 000 € correspondent au capital de départ. Le solde du Quartier tient compte des opérations effectuées depuis.</p>
+        <p>Le bac vivant tient désormais compte des habitants du sol, de la décomposition et de la nutrition.</p>
+      </details>
+    </> : <p>Ta partie a été réinitialisée pendant la bêta. Retrouve ton solde et l’état de ta ferme dans le Quartier.</p>}
+    <p>Ton compte reste le même. D’autres remises à zéro sont possibles en bêta.</p>
   </AppDialog>, document.body);
   return createPortal(<AppDialog open onClose={close} labelledBy={titleId} closeLabel="Fermer l’accueil bêta" className={styles.dialog} bodyClassName={styles.body} dialogProps={{ "data-beta-welcome": true }}>
     <KqChapterHeading title="Le jeu est en bêta" titleId={titleId} compact />

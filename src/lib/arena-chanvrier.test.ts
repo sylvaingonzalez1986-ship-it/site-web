@@ -22,7 +22,24 @@ describe("chanvrier choices and benefits", () => {
     }
     expect(getChanvrierStartingXp("treasurer")).toBe(0);
   });
-  it("multiplies both capacity and price by 1.5 while retaining quality refusals", () => {
+  it.each([6.50, 6.60, 7])("checks the merchant description against current raw offers at %s", juryScore => {
+    const bulk = { ...stock, juryScore, initialUnits: 8000, remainingUnits: 8000, equivalentUnits: 8000, originalUnits: 8000 };
+    const online = { version: 1 } as KqCommerceState["online"];
+    for (const {code, description} of CHANVRIER_STRENGTHS) {
+      const current = { ...state, strength: code, online };
+      const shop = quoteKqCommerce(current, bulk, "cbd-shop", "advised", 1000);
+      expect(shop.payoutCents).toBe(30000);
+      expect(shop.maxUnits).toBe(code === "merchant" ? 6000 : 4000);
+      expect(quoteKqCommerce(current,bulk,"wholesale","advised",1000).payoutCents).toBe(21000);
+      const wholesale = { remainingEquivalentUnits:0, capacityEquivalentUnits:1000, resetsAt:null };
+      expect(quoteKqCommerce({ ...current, wholesale },bulk,"wholesale").units).toBe(0);
+      if (code === "merchant") {
+        expect(description).toContain("300 € TTC");
+        expect(description).toContain("quota");
+      }
+    }
+  });
+  it("retains the old price multiplier for legacy snapshots without online v1", () => {
     for (const channel of ["online", "cbd-shop"] as const) {
       const usual = quoteKqCommerce(state, stock, channel);
       const boosted = quoteKqCommerce({ ...state, strength: "merchant" }, stock, channel);

@@ -72,6 +72,16 @@ export function getKqCustomerDemandRequest(period: number, channel: KqCustomerDe
   };
 }
 
+/** A market preview starts one simulated demand window before the server close,
+ * including when the acceleration starts partway through that window. */
+export function kqCustomerDemandPreviewAt(endsAt: string, cutoverAt?: string) {
+  const end = Date.parse(endsAt);
+  const cutover = cutoverAt ? Date.parse(cutoverAt) : undefined;
+  if (!Number.isFinite(end) || (cutover !== undefined && !Number.isFinite(cutover))) return undefined;
+  const offset = kqGameElapsedMs(0, end, cutover) - KQ_CUSTOMER_DEMAND_PREVIEW_MS;
+  return new Date(kqGameDeadlineMs(0, offset, cutover)).toISOString();
+}
+
 /** Used by isolated previews/tests. Production snapshots are settled by the server. */
 export function createKqCustomerDemandSnapshot(nowMs: number, consumed: Partial<Record<KqCustomerDemandChannel, number>> = {}, cutoverMs?: number): KqCustomerDemandSnapshot {
   const period = getKqCustomerDemandPeriod(nowMs, cutoverMs);

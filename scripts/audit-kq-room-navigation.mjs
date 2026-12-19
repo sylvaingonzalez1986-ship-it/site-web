@@ -45,6 +45,15 @@ replace("      if(String(url)==='/api/arena/placard/collection')", `      const 
         if(window.__refuseOnce){window.__refuseOnce=false;return Response.json({error:'Achat indisponible pour le test'},{status:503});}
         try {
           const result=applyKqOperationsRequest(commerce,{path,method:'POST',body});commerce=result.state;
+          // This scenario runs outside tutorial mode. The server issues UUIDs
+          // while the offline lesson uses short labels for its own quotes.
+          if(body.action==='quote'){
+            const label=result.payload.quoteId;
+            const quoteId=crypto.randomUUID();
+            commerce.quotes[quoteId]=commerce.quotes[label];
+            delete commerce.quotes[label];
+            return Response.json({...result.payload,quoteId});
+          }
           return Response.json(result.payload);
         } catch(error) { console.error(error); return Response.json({error:error.message},{status:400}); }
       }
@@ -74,7 +83,13 @@ try {
   const closeBanner=async()=>{const el=await page.$('[data-kq-beta-close]');if(el&&await el.isVisible())await el.click();};
   const closeGuide=async()=>{const guide=await page.$('[data-kq-guide-close]');if(guide&&await guide.isVisible())await guide.click();};
   const go=async q=>{await page.goto(origin+'/arene/placard?compact&'+q,{waitUntil:'domcontentloaded'});};
-  const press=async (selector,mobile)=>{const el=await page.waitForSelector(selector,{visible:true});await el.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));if(mobile)await el.tap();else{await el.focus();await page.keyboard.press('Enter');}};
+  const press=async (selector,mobile)=>{const el=await page.waitForSelector(selector,{visible:true});await el.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));if(mobile){
+    await page.waitForFunction(e=>{
+      const r=e.getBoundingClientRect();
+      return !e.disabled && e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+    },{timeout:5000},el).catch(async err=>{console.error(await el.evaluate(e=>{const r=e.getBoundingClientRect();return [e.innerText,e.disabled,r.toJSON(),document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.outerHTML.slice(0,200)]}));throw err});
+    await el.tap();
+  }else{await el.focus();await page.keyboard.press('Enter');}};
   const shot=async label=>{await page.evaluate(()=>document.fonts.ready);await page.$eval('[data-village-activity-panel]',e=>e.scrollTop=0);await page.screenshot({path:resolve(output,label+'.png')});};
   for(const [width,height] of [[320,640],[390,844],[844,390],[1440,900]]){
     if(process.env.KQ_TEST_WIDTH && width!==Number(process.env.KQ_TEST_WIDTH))continue;
@@ -83,9 +98,9 @@ try {
     await go(baseline?'view=workshop&catalog=equipment&equipment=COMPUTER&from=market&fromSection=sales&ownedComputer':'view=workshop&section=processing&workshop=machines&from=market&fromSection=sales&ownedComputer');
     await page.waitForSelector('[data-workshop-tabs]',{visible:true});await closeGuide();await closeBanner();
     if(!baseline){
-      await page.waitForFunction(()=>document.querySelector('[data-sylvain-control="off"], [data-warehouse-context-navigation] [data-kq-guide-reopen]'));
-      const invitation=await page.$('[data-sylvain-control="off"]');
-      if(invitation)await press('[data-sylvain-control="off"]',mobile);
+      await page.waitForFunction(()=>document.querySelector('[data-sylvain-control="close"], [data-warehouse-context-navigation] [data-kq-guide-reopen]'));
+      const invitation=await page.$('[data-sylvain-control="close"]');
+      if(invitation)await press('[data-sylvain-control="close"]',mobile);
     }
     await page.waitForSelector(baseline?'[aria-label="Matériel de vente en ligne"]':'[data-workshop-scene]',{visible:true});
     const layout=await page.$eval('[data-warehouse-v4]',root=>{
@@ -158,7 +173,9 @@ try {
       await page.waitForSelector('[data-sale-estimate]',{visible:true}).catch(async error=>{console.error(await page.$eval('[data-screen]',e=>e.innerText));throw error;});
       await press('[data-sale-review]',mobile);
       await page.waitForSelector('dialog[open] [id="commerce-confirm-title"]').catch(async error=>{console.error(await page.$eval('[data-screen]',e=>e.innerText));throw error;});
-      await press('dialog[open] footer button:last-child',mobile);
+      const confirmSale='dialog[aria-labelledby="commerce-confirm-title"][open] footer button:last-child';
+      await page.waitForFunction(selector=>document.querySelector(selector)?.textContent.includes('Confirmer'),{},confirmSale);
+      await press(confirmSale,mobile);
       await page.waitForSelector('[data-commerce-sale-receipt]',{visible:true}).catch(async error=>{console.error(await page.evaluate(()=>({dialog:document.querySelector('dialog[open]')?.innerText,purchases:window.__purchases})));throw error;});
       assert.deepEqual(await page.evaluate(()=>window.__purchases.map(x=>x.action)),['quote','sell']);
       assert.equal(await page.evaluate(()=>window.__runFixture().trial.commerce.computerOwned),false);
@@ -184,7 +201,9 @@ try {
       assert.deepEqual(await page.evaluate(()=>window.__purchases),[]);
       for(const section of ['equipment','drying','storage']){
         await go('view=workshop&section='+section);
-        await page.waitForSelector('[data-warehouse-context-navigation] [data-placard-back="hub"]',{visible:true});
+        await page.waitForSelector('[data-warehouse-v4] [data-kq-chapter] h1',{visible:true});
+        assert.equal(await page.$$eval('[data-village-toolbar-return], [data-warehouse-v4] [data-placard-back="hub"]', nodes => nodes.length),1);
+        assert.equal(await page.$$eval('[data-village-activity-panel] h1', nodes => nodes.length),1);
         assert.deepEqual(await page.$$eval('nav[aria-label="Commandes du quartier"] > button',nodes=>nodes.filter(n=>n.checkVisibility()).map(n=>n.innerText.trim().replace(/\s+/g,' '))),['Menu','Quartier','Objectif','Mon rang et mes gains']);
         assert.equal(await page.$('[data-warehouse-context-navigation] a[href*="room="], [data-workspace-scene]'),null);
         if(section!=='equipment'){

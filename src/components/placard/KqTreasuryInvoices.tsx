@@ -1,6 +1,6 @@
 "use client";
 
-import { kqDeadlineLabel } from "./kq-duration-label";
+import { kqDeadlineLabel, kqMonthPreview } from "./kq-duration-label";
 import { getKqInvoiceOutlook } from "@/lib/kq-invoice-outlook";
 import { invoiceAvailability } from "@/lib/kanab-quest-invoice-confirmation";
 import { useState } from "react";
@@ -173,7 +173,7 @@ export function KqTreasuryInvoices({ data, energy, energyError, now: liveNow, bu
       <details className={styles.history} data-upcoming-rules>
         <summary>Comprendre les montants à venir</summary>
         <KqHelpDashboard><KqHelpGrid items={[
-          { art: "help-time" as const, label: "1 mois de jeu", value: "5 jours réels", detail: "30 jours de jeu." },
+          { art: "help-time" as const, label: "1 mois de jeu", value: kqMonthPreview(now, data.gameClockCutoverAt)?.duration ?? "Durée à confirmer", detail: "30 jours de jeu à partir de maintenant. Les factures en cours gardent leur échéance affichée." },
           { art: "help-plan" as const, label: "Renouvellement à venir", value: "Pas encore impayé", detail: "Réglages : Commerce → Développer → Site internet." },
           { art: "help-accounts" as const, label: "TVA réservée à chaque vente", value: `${vat.ratePercent} %`, detail: "Reversement sans second débit du disponible." },
           { art: "accounts" as const, label: "TVA déjà reversée", value: money(vat.paidCents) },

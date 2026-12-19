@@ -41,13 +41,15 @@ describe("warehouse plan review", () => {
     const html = renderToStaticMarkup(createElement(KqWarehousePlanQuote, {
       previousState: empty, draftState: draft, quote, cashCents, migrationCreditCents: 0, cultureBudget, firstPurchase: true,
     }));
-    expect(html).toContain("Tes achats pour démarrer");
+    expect(html).toContain("Ton premier devis");
     expect(html).toContain("À garder pour ces charges");
     expect(html).toContain("Fournitures · sous 5 jours réels après le semis");
     expect(html).toContain("Électricité · à la récolte ou à la perte de la culture");
     expect(html.indexOf("À payer maintenant")).toBeLessThan(html.indexOf("Il te restera en caisse"));
     expect(html.indexOf('aria-label="Charges du premier cycle"')).toBeLessThan(html.indexOf("<details"));
     expect(html).toContain('data-warehouse-plan-cash-after-reserve-cents="94485"');
+    expect(html.match(/data-warehouse-plan-cash-after-reserve-cents/g)).toHaveLength(1);
+    expect(html.indexOf("data-warehouse-plan-cash-after-reserve-cents")).toBeLessThan(html.indexOf("<details"));
     for (const purchase of quote.purchases) expect(html).toContain(purchase.device.name);
     expect(html.indexOf("Matériel à acheter")).toBeGreaterThan(html.indexOf("<details"));
     expect(html.match(/Matériel à acheter/g)).toHaveLength(1);
