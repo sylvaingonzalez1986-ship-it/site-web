@@ -56,7 +56,9 @@ export function KqCultureZoneWater({ target, label, disabled, onManage }: {
         before = fresh;
         const latest = readCultureZoneWater(fresh, target);
         if (!latest.canWater || (review.kind === "central" && (latest.central?.stationId !== review.stationId || latest.central.litres !== review.litres))) {
-          setResult({ tone: "check", message: "Les besoins ou la cuve ont changé. Vérifie la zone avant de confirmer." });
+          setResult({ tone: "check", message: review.kind === "central"
+            ? "Les besoins ou la cuve ont changé. Vérifie la zone avant de confirmer."
+            : "Les besoins en eau ont changé. Vérifie la zone avant de confirmer." });
           setReview(null);
           focusPrimary();
           return;
@@ -106,7 +108,7 @@ export function KqCultureZoneWater({ target, label, disabled, onManage }: {
       </div>
     </div>}
     {!review && !error && live?.canWater && result?.tone !== "success" && <div className={styles.waterActions}>
-      {live.alternative && <small>{live.alternative}</small>}
+      {!!state?.network.stations.length && live.alternative && <small>{live.alternative}</small>}
       {live.central ? <>
         <button ref={primaryRef} className={`${styles.control} ${styles.open}`} disabled={locked} type="button" onClick={() => { setResult(null); setReview({ kind: "central", ...live.central! }); focusReview(); }}>Arroser via la centrale</button>
         <button className={styles.textControl} disabled={locked} type="button" onClick={() => void previewManual()}>Autre méthode : à la main</button>

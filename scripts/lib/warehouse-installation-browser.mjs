@@ -1,45 +1,65 @@
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 
+const shop = 'dialog[data-warehouse-shop][open]';
+export async function selectDepartment(page, code) {
+  const tab = shop + ' [data-warehouse-shop-category="'+code+'"]';
+  await page.waitForSelector(tab);
+  if (await page.$eval(tab, node => node.getClientRects().length > 0)) await page.click(tab);
+  else await page.select(shop + ' select', code);
+  await page.waitForSelector(tab + '[aria-selected="true"]');
+}
+
+export async function checkNoDripInShop(page) {
+  await selectDepartment(page, 'water');
+  assert.match(await page.$eval(shop + ' [data-warehouse-shop-category="water"]', node => node.textContent), /Thé de compost/);
+  for (const code of ['SIM-WATER-02','SIM-WATER-03']) {
+    assert.equal(await page.$(shop + ' :is([data-warehouse-shop-product="'+code+'"],[data-warehouse-shop-choose="'+code+'"])'), null);
+  }
+  assert.doesNotMatch(await page.$eval(shop, node => node.innerText), /centrale d.irrigation|centrale de distribution|goutte.à.goutte|installer une centrale/i);
+}
+
 export async function checkInstallation({page,origin,output,width,checks}) {
-  await page.goto(origin+'/?compact&scenario=installation&persist=liaisons-'+width,{waitUntil:'domcontentloaded'});
   const click = async selector => { await page.waitForSelector(selector,{visible:true}); await page.click(selector); };
+  await page.goto(origin+'/?compact&scenario=installation',{waitUntil:'domcontentloaded'});
   await click('[data-warehouse-mode="arrangement"]');
+  const before = await page.evaluate(() => structuredClone(window.__snapshot));
+  assert.deepEqual(before.state.stationPlacements, []);
   const free = await page.waitForFunction(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Sol libre'));
   await free.asElement().click();
   await free.dispose();
   await click('[data-warehouse-context-action="equipment"]');
-  await click('[data-warehouse-shop-category="water"]');
-  await click('[data-warehouse-shop-choose="SIM-WATER-03"]');
+  await checkNoDripInShop(page);
+  await page.screenshot({path:resolve(output,'boutique-sans-centrale-'+width+'.png')});
+  await click('dialog[data-warehouse-shop][open] button[aria-label="Fermer le catalogue"]');
+  assert.equal(await page.$('[data-fixture-placement], [data-warehouse-draft="true"]'),null);
+  assert.deepEqual(await page.evaluate(()=>window.__requests),[]);
+  assert.deepEqual(await page.evaluate(()=>window.__snapshot),before);
+  checks.push({name:'Catalogue sans centrale ni kit depuis une case libre',width,result:'ok'});
+
+  // Existing owners can still move a saved station without buying it twice.
+  await page.goto(origin+'/?compact&scenario=repos&persist=centrale-'+width,{waitUntil:'domcontentloaded'});
+  await click('[data-warehouse-mode="arrangement"]');
+  const owned = await page.evaluate(() => structuredClone(window.__snapshot));
+  const station = owned.state.stationPlacements.find(item=>item.code==='SIM-WATER-03');
+  assert.ok(station);
+  await click('[data-warehouse-equipment-hit="'+station.id+'"]');
+  await click('[data-warehouse-context-action="move-station"]');
+  await page.focus('[data-warehouse-iso-map]');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForSelector('[data-station-model="SIM-WATER-03"][data-equipment-ghost]');
   await click('[data-warehouse-confirm-placement]:enabled');
-  await page.waitForSelector('[data-station-links] input:enabled');
-  const links = await page.$$('[data-station-links] input:enabled');
-  assert.equal(links.length,2);
-  for (const link of links) await link.click();
-  await page.waitForFunction(()=>document.querySelectorAll('[data-station-links] input:checked').length===2);
-  await click('[data-station-draft-inputs] summary');
-  const preview='[data-station-draft-inputs]';
-  await page.waitForFunction(s=>document.querySelector(s)?.textContent.includes('40 doses disponibles'),{},preview);
-  for (const name of ['Culture ouest','Culture est','semis','substrat']) assert((await page.$eval(preview,n=>n.textContent)).includes(name));
-  await page.select(preview+' select','WAREHOUSE-NUTRITION-SUPPLEMENT');
-  assert((await page.$eval(preview,n=>n.textContent)).includes('exige un injecteur'));
-  await page.$eval(preview,n=>n.scrollIntoView({block:'center'}));
-  await page.screenshot({path:resolve(output,'raccordements-intrants-'+width+'.png')});
-  assert.equal(await page.evaluate(()=>window.__requests.length),0);
-  const before=await page.evaluate(()=>window.__snapshot.cashCents);
-  const review='[data-warehouse-plan-review]';
-  if (!await page.$(review)) await click('[data-sylvain-target="install-review"]');
+  assert.deepEqual(await page.evaluate(()=>window.__requests),[]);
   await click('[data-warehouse-action="save"]:enabled');
   await page.waitForFunction(()=>window.__snapshot.revision===2);
-  const result=await page.evaluate(()=>({station:window.__snapshot.state.stationPlacements[0],cash:window.__snapshot.cashCents,orders:window.__requests}));
-  assert.equal(result.orders.length,1);
-  assert.deepEqual([...result.station.zoneIds].sort(),['est','starter']);
-  assert(result.orders[0].expectedCostCents>0);
-  assert.equal(result.orders[0].expectedCostCents,before-result.cash);
+  assert.deepEqual(await page.evaluate(()=>window.__requests.map(order=>order.expectedCostCents)),[0]);
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForSelector('[data-warehouse-mode="arrangement"]');
-  assert.deepEqual(await page.evaluate(()=>window.__snapshot.state.stationPlacements[0].zoneIds.slice().sort()),['est','starter']);
-  checks.push({name:'Installer une centrale, raccorder deux cultures, consulter les intrants et enregistrer le prix du devis',width,result:'ok',costCents:before-result.cash});
+  const saved = await page.evaluate(()=>window.__snapshot);
+  assert.equal(saved.cashCents,owned.cashCents);
+  assert.deepEqual(saved.state.optionInventory,owned.state.optionInventory);
+  assert.deepEqual(saved.state.stationPlacements,[{...station,x:station.x+1}]);
+  checks.push({name:'Déplacer et retrouver une centrale déjà possédée sans nouvel achat',width,result:'ok',costCents:0});
 }
 
 export async function checkArcEdges(page, width, checks) {

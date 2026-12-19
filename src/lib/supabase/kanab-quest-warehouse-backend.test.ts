@@ -92,8 +92,23 @@ describe("warehouse service boundary", () => {
     expect(rpc.mock.calls.filter(([name]) => name === "rpc_kq_warehouse_save")).toHaveLength(1);
   });
 
-  it("copies only known nested fan mount fields and recomputes station service", async () => {
-    const base = createKqWarehouseEmpty();
+  it.each<[string, Partial<KqWarehouseState>]>([
+    ["placement", { stationPlacements: [{ id: "pump", code: "SIM-WATER-03", x: 5, y: 2 }] }],
+    ["reserve", { optionInventory: [{ code: "SIM-WATER-03", quantity: 1 }] }],
+    ["legacy zone", { zones: starter.zones.map(zone => ({ ...zone, optionCodes: ["SIM-WATER-03"] })) }],
+    ["line kit", { optionInventory: [{ code: "SIM-WATER-02", quantity: 1 }] }],
+  ])("refuses a new drip purchase by %s even with the former price", async (_, changes) => {
+    const rpc = vi.fn().mockImplementation(async name => ({ error: null, data: name === "rpc_kq_warehouse_receipt" ? null : current() }));
+    createSupabaseServiceClient.mockReturnValue({ rpc });
+    const state = { ...starter, ...changes };
+    const expectedCostCents = getKqWarehouseQuote(state, starter).totalCostCents;
+    await expect(saveKqWarehouseLayout({ userId, requestKey, expectedRevision: 1, state, expectedCostCents }))
+      .rejects.toThrow("Le goutte-à-goutte n’est plus en vente");
+    expect(rpc.mock.calls.some(([name]) => name.startsWith("rpc_kq_warehouse_save"))).toBe(false);
+  });
+
+  it("copies only known nested fan mount fields and recomputes station service for a previously owned pump", async () => {
+    const base = { ...createKqWarehouseEmpty(), optionInventory: [{ code: "SIM-WATER-03", quantity: 1 }] };
     const rpc = vi.fn().mockImplementation(async (name, args) => ({ error: null, data: name === "rpc_kq_warehouse_receipt"
       ? null : { ...current(), state: name === "rpc_kq_warehouse_save" ? args.p_next_state : base } }));
     createSupabaseServiceClient.mockReturnValue({ rpc });

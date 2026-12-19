@@ -21,12 +21,14 @@ it("affiche l’azote venu du sol et le total déjà prélevé, même après ret
  expect(html).not.toContain("Compte non suivi sur ce relevé");
 });
 
-it("met l’apport de surface en premier pour un nouveau relevé et garde la route historique",()=>{
+it("propose la surface ou attend un déficit confirmé pour suggérer le liquide",()=>{
  const short:KqRootNitrogen={...after,surfaceTaken:2,taken:4,shortStreak:1,status:"short"};
  const choices:KqNutritionNext[]=[];
  const renderActions=(next:KqNutritionNext)=>{choices.push(next);return null;};
  renderToStaticMarkup(createElement(KqBedNutritionLedger,{bed,readings:{n:short},renderActions}));
  renderToStaticMarkup(createElement(KqBedNutritionLedger,{bed,
    readings:{n:{...short,surfaceTaken:undefined,taken:2}},renderActions}));
- expect(choices).toEqual(["surface","liquid"]);
+ renderToStaticMarkup(createElement(KqBedNutritionLedger,{bed,
+   readings:{n:{...short,surfaceTaken:undefined,taken:2,shortStreak:2,status:"deficient",deficiencyActive:true}},renderActions}));
+ expect(choices).toEqual(["surface",null,"liquid"]);
 });

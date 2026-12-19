@@ -1,4 +1,5 @@
 "use client";
+import {kqZoneLiquidAdvice} from "@/lib/kq-bed-liquid-advice";
 
 import { KqGameLoading } from "./KqGameLoading";
 import { useEffect, useId, useRef, useState, type RefObject, type ReactNode } from "react";
@@ -100,13 +101,13 @@ type Props = {
   cashCents: number;
   disabled: boolean;
   canPlace: boolean;
-  centralPriceCents: number;
   onLocate: (id: string) => void;
-  onInstall: () => void;
   onMove: (stationId: string) => void;
   onInspect: (stationId: string) => void;
   onCreateZone: () => void;
   compact?: boolean;
+  insideBed?: boolean;
+  onBedBusyChange?: (busy: boolean) => void;
   workspaceMode?: "cultures" | "plan";
   onEditPlan?: () => void;
   onClosePlan?: () => void;
@@ -121,8 +122,9 @@ type Panel = "object" | "tank-conflict" | "products" | "network" | "manual" | "r
 type Pair = { stationId: string; zoneId: string };
 
 export function KqWarehouseCareOrders({
-  plan, runs, roomEditor, roomRef, roomEvent, orders, register, target, cashCents, disabled, canPlace, centralPriceCents, onLocate, onInstall, onMove, onInspect, onCreateZone, onHealthChanged, compact = false, workspaceMode, onEditPlan, onClosePlan, onReturnToCutaway, healthShownAbove = false, onInspectCrop, onOpenSoil, renderStationMaintenance,
+  plan, runs, roomEditor, roomRef, roomEvent, orders, register, target, cashCents, disabled, canPlace, onLocate, onMove, onInspect, onCreateZone, onHealthChanged, insideBed = false, onBedBusyChange, compact: compactProp = false, workspaceMode, onEditPlan, onClosePlan, onReturnToCutaway, healthShownAbove = false, onInspectCrop, onOpenSoil, renderStationMaintenance,
 }: Props) {
+  const compact = insideBed || compactProp;
   const id = useId();
   const hubRef = useRef<HTMLHeadingElement>(null);
   const toolRef = useRef<HTMLHeadingElement>(null);
@@ -132,6 +134,18 @@ export function KqWarehouseCareOrders({
   const targetResolver = useRef<{ at: (x: number, y: number) => KqCareSceneTarget | null }>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const { state, busy, error, retry, request } = orders;
+  // Unlike orders.busy, the preparations flag also covers background reads.
+  // Only keep the bed open for a write initiated by this panel.
+  const buying = useRef(false);
+  const localRegister: Props["register"] = insideBed ? {
+    ...register,
+    act: command => { buying.current = true; register.act(command); },
+    refresh: () => { buying.current = register.uncertain; register.refresh(); },
+  } : register;
+  useEffect(() => {
+    if (!register.busy) buying.current = false;
+    if (insideBed) onBedBusyChange?.(busy || (register.busy && buying.current));
+  }, [insideBed, onBedBusyChange, busy, register.busy]);
   const [picked, setPicked] = useState<IrrigationSelection | null>(null);
   const [panel, setPanel] = useState<Panel>("object");
   const [planWaterOpen, setPlanWaterOpen] = useState(false);
@@ -160,10 +174,15 @@ export function KqWarehouseCareOrders({
   const [productTarget, setProductTarget] = useState<KqCareSceneTarget | null>(null);
   const [shelfStatus, setShelfStatus] = useState("");
   const [expandedIntrantsZone, setExpandedIntrantsZone] = useState<string | null>(null);
-  const locked = disabled || busy || !!retry;
+  const locked = disabled || busy || !!retry || (insideBed && register.busy && register.uncertain);
   const network = state?.network;
   const stations = network?.stations ?? [];
+  const hasStations = stations.length > 0;
   const needs = state?.needs ?? [];
+  const adviceFor=(id:string)=>kqZoneLiquidAdvice(
+    runs.find(r=>r.zoneId===id&&r.stageIndex<5)?.cultureCycle,
+    needs.find(n=>n.zoneId===id),network?.zones.find(z=>z.zoneId===id)?.lastNutritionAt,
+  );
   const operators = state?.operators ?? [{ actorId: "player", name: "Toi" }];
   const planned = state?.missions.filter(mission => mission.kind === "water" && !!mission.plannedAt) ?? [];
   const active = state?.missions.filter(mission => activeMission(mission.status)
@@ -198,9 +217,9 @@ export function KqWarehouseCareOrders({
   const shortfall = link ? Math.max(0, link.requiredLineUnits - link.lineUnits) : 0;
   const buyQuantity = Math.max(0, shortfall - (network?.lineUnitsAvailable ?? 0));
   const linePrice = buyQuantity * (network?.linePriceCents ?? 0);
-  const connected = link?.status === "connected";
+  const connected = !!station && link?.status === "connected";
   const revalidate = link?.status === "invalid";
-  const contextualTitle = zone ? cropName(zone.id) : station ? stationLabel(station.stationId) : "Centrale";
+  const contextualTitle = zone ? cropName(zone.id) : station ? stationLabel(station.stationId) : "Soins des cultures";
   const shelfProducts = state ? getWarehouseCareShelfProducts(state, register.state) : [];
   const shelfProduct = shelfProducts.find(item => item.id === pickedProduct);
 
@@ -227,7 +246,7 @@ export function KqWarehouseCareOrders({
     if (!article) return "Ce produit est indisponible.";
     if (destination.kind === "station") {
       if (!article.recipe) return `${article.method}. Choisis sa zone de culture.`;
-      if (!stations.some(item => item.stationId === destination.id)) return "Installe une centrale et raccorde au moins une zone.";
+      if (!stations.some(item => item.stationId === destination.id)) return "Choisis une zone de culture.";
       if (!network?.zones.some(item => item.stationId === destination.id && item.status === "connected")) return "Raccorde une zone à cette centrale ou choisis l’apport manuel.";
       return null;
     }
@@ -255,7 +274,7 @@ export function KqWarehouseCareOrders({
     }
     if (!destination) {
       chooseProduct(null);
-      setShelfStatus("Produit remis sur l’étagère. Dépose-le sur une zone ou une centrale compatible.");
+      setShelfStatus("Produit remis sur l’étagère. Dépose-le sur une zone compatible.");
       return;
     }
     const reason = targetReason(destination, code);
@@ -336,8 +355,8 @@ export function KqWarehouseCareOrders({
       statuses[crop.id] = { label: confirmed?.label ?? "Suspicion à inspecter", tone: "warning" };
     } else if (run?.roomCare?.attention) {
       statuses[crop.id] = { label: "Santé à inspecter", tone: "warning" };
-    } else if (signal?.nutritionStatus === "due" || signal?.status === "care" || signal?.status === "excess") {
-      statuses[crop.id] = { label: signal.status === "excess" ? "Drainage à vérifier" : signal.nutritionStatus === "due" ? "Apport à prévoir" : "À arroser", tone: "need" };
+    } else if (adviceFor(crop.id).actionable || signal?.status === "care" || signal?.status === "excess") {
+      statuses[crop.id] = { label: signal?.status === "excess" ? "Drainage à vérifier" : signal?.status === "care" ? "À arroser" : adviceFor(crop.id).label, tone: "need" };
     }
   }
   const careScene: KqCareScene = {
@@ -354,16 +373,22 @@ export function KqWarehouseCareOrders({
     getKqZoneIdentity(plan, hoveredTarget.id)?.label ?? zoneLabel(hoveredTarget.id) : stationLabel(hoveredTarget.id));
   const hoveredReason = hoveredTarget && shelfProduct && targetReason(hoveredTarget, shelfProduct.id);
 
-  if (target !== lastTarget) {
+  // Resolve old network links against the player's actual equipment once the care snapshot arrives.
+  const stationTarget = !!target?.stationId || target?.section === "network" || target?.section === "installation";
+  if (target !== lastTarget && (!stationTarget || state)) {
     setLastTarget(target);
     if (target) {
-      const installation = target.section === "installation";
+      const manualFallback = stationTarget && !stations.some(item => !target.stationId || item.stationId === target.stationId);
+      const section = manualFallback ? "manual" : target.section;
+      const stationId = manualFallback ? undefined : target.stationId;
+      const installation = !insideBed && section === "installation";
       setContextOpen(!installation);
       setTool(installation ? "plan" : null);
-      setPicked(target.zoneId ? { kind: "zone", id: target.zoneId } : target.stationId || target.section === "network" ? { kind: "station", id: target.stationId ?? stations[0]?.stationId ?? "" } : null);
+      setPicked(target.zoneId ? { kind: "zone", id: target.zoneId } : stationId || section === "network" ? { kind: "station", id: stationId ?? stations[0].stationId } : null);
       setPlanWaterOpen(false);
-      setPanel(target.section === "network" ? target.zoneId ? "network" : "object" : target.section === "installation" ? "object" : target.section ?? "manual");
-      setPairedStation(target.stationId ?? null);
+      if (insideBed) setPanel(section === "products" ? "products" : "manual");
+      else setPanel(section === "network" ? target.zoneId ? "network" : "object" : section === "installation" ? "object" : section ?? "manual");
+      setPairedStation(stationId ?? null);
       setZoneIds(target.zoneId ? [target.zoneId] : []);
       setKind(target.kind ?? "water");
       setRestockCode(target.productCode && getKqWarehouseInputPack(target.productCode) ? target.productCode : baseNutrition);
@@ -421,6 +446,7 @@ export function KqWarehouseCareOrders({
   }
 
   function select(next: NonNullable<IrrigationSelection>) {
+    if (insideBed && next.kind !== "station" && next.id !== target?.zoneId) return;
     if (panel === "zone-picker" && next.kind !== "station") {
       setPairedStation(station?.stationId ?? null);
       setPicked({ kind: "zone", id: next.id });
@@ -442,9 +468,6 @@ export function KqWarehouseCareOrders({
       show("network");
     } else if (stations.length > 1) {
       show("station-picker");
-    } else {
-      setPicked({ kind: "station", id: "" });
-      show("object");
     }
   }
 
@@ -459,9 +482,16 @@ export function KqWarehouseCareOrders({
   }
 
   function closePanel() {
-    if (onReturnToCutaway) { if (!busy && !retry) onReturnToCutaway(); return; }
+    if (insideBed && target?.section === "products" && target.zoneId) {
+      setPicked({ kind: "zone", id: target.zoneId });
+      setTool(null);
+      show("products");
+      setQuote(null);
+      return;
+    }
+    if (!insideBed && onReturnToCutaway) { if (!busy && !retry) onReturnToCutaway(); return; }
     if (compact) {
-      setPicked(target?.zoneId ? { kind: "zone", id: target.zoneId } : target?.stationId ? { kind: "station", id: target.stationId } : null);
+      setPicked(target?.zoneId ? { kind: "zone", id: target.zoneId } : target?.stationId && stations.some(item => item.stationId === target.stationId) ? { kind: "station", id: target.stationId } : null);
       setTool(null);
       show("object");
       setQuote(null);
@@ -502,9 +532,9 @@ export function KqWarehouseCareOrders({
 
   function openManual(nextKind: KqWarehouseCareKind, tour = false) {
     setPlanWaterOpen(false);
-    if (selection) setPicked(selection);
+    if (selection && !insideBed) setPicked(selection);
     setKind(nextKind);
-    setZoneIds(tour ? needs.filter(item => !hasActiveIrrigationCare(item) && item.status !== "excess" && (nextKind === "water" ? item.status === "care" : item.nutritionStatus === "due")).map(item => item.zoneId)
+    setZoneIds(insideBed && target?.zoneId ? [target.zoneId] : tour ? needs.filter(item => !hasActiveIrrigationCare(item) && item.status !== "excess" && (nextKind === "water" ? item.status === "care" : adviceFor(item.zoneId).actionable && (adviceFor(item.zoneId).both||adviceFor(item.zoneId).correction===product))).map(item => item.zoneId)
       : zone ? [zone.id] : []);
     setQuote(null);
     show("manual");
@@ -582,10 +612,13 @@ export function KqWarehouseCareOrders({
 
   const scopedZoneId = compact ? target?.zoneId : undefined;
   const displayedZoneId = zone?.id ?? scopedZoneId;
+  const bedZone = insideBed && plan.zones.find(item => item.id === scopedZoneId);
+  const bedLink = bedZone && network?.zones.find(item => item.zoneId === bedZone.id);
+  const bedTank = bedLink && bedLink.status === "connected" && stations.find(item => item.stationId === bedLink.stationId);
   const manualChoices = needs.filter(item => !scopedZoneId || item.zoneId === scopedZoneId).map(item => ({
     id: item.zoneId,
     label: zoneLabel(item.zoneId),
-    detail: kind === "water" ? irrigationNeedSummary(item) : "Apport à prévoir",
+    detail: kind === "water" ? irrigationNeedSummary(item) : adviceFor(item.zoneId).label,
     reason: (kind === "nutrition" ? nutritionNeedReason(item)
       : hasActiveIrrigationCare(item) || item.status === "excess" ? irrigationNeedSummary(item) : null) ?? undefined,
   }));
@@ -603,12 +636,12 @@ export function KqWarehouseCareOrders({
     const cycle = network?.cycles.find(item => item.zoneId === crop.id && (item.status === "queued" || item.status === "running"));
     const engaged = !!mission || !!cycle || hasActiveIrrigationCare(signal);
     const water = !engaged && signal.status === "care";
-    const nutrition = !engaged && !nutritionNeedReason(signal);
+    const nutrition = !engaged && !nutritionNeedReason(signal) && adviceFor(signal.zoneId).actionable;
     const attention = !engaged && (water || nutrition || signal.status === "excess");
     const service = mission ? mission.kind : cycle?.kind;
     return [{ crop, engaged, working: mission?.status === "working" || cycle?.status === "running" || signal.pending === "working",
       service, water, nutrition, attention, waterLabel: irrigationNeedSummary(signal),
-      nutritionLabel: nutrition ? "Apport à prévoir" : signal.nutritionStatus === "recent" ? "Apport récent" : null }];
+      nutritionLabel: nutrition ? adviceFor(signal.zoneId).label : signal.nutritionStatus === "recent" ? "Apport récent" : null }];
   }).sort((a, b) => Number(b.attention) - Number(a.attention) || Number(b.engaged) - Number(a.engaged));
   const attentionCount = careRows.filter(row => row.attention).length;
   const runningCycles = network?.cycles.filter(item => (item.status === "queued" || item.status === "running") && (!followZoneId || item.zoneId === followZoneId)) ?? [];
@@ -660,10 +693,10 @@ export function KqWarehouseCareOrders({
 
   const otherCultures = showingStation ? plan.zones.filter(item => needs.some(signal => signal.zoneId === item.id)
     && !network?.zones.some(link => link.zoneId === item.id && link.stationId === station.stationId && link.status === "connected")) : [];
-  const panelTitle = panel === "products" ? `Préparer un apport · ${contextualTitle}` : isRestock ? getKqWarehouseInputPack(restockCode)?.name ?? "Réapprovisionner"
+  const panelTitle = noZones ? "Zones de culture" : panel === "products" ? `Préparer un apport · ${contextualTitle}` : isRestock ? getKqWarehouseInputPack(restockCode)?.name ?? "Réapprovisionner"
     : isManual ? kind === "water" ? "Arrosage manuel" : "Préparer un apport"
       : panel === "station-picker" ? "Choisir une centrale" : panel === "zone-picker" ? "Choisir une zone"
-        : panel === "tank-conflict" ? "Contenu de la cuve" : noZones ? "Zones de culture" : contextualTitle;
+        : panel === "tank-conflict" ? "Contenu de la cuve" : contextualTitle;
 
   function restockShelfProduct(code: string) {
     chooseProduct(null);
@@ -676,7 +709,8 @@ export function KqWarehouseCareOrders({
     const destination = { kind: "zone", id: zoneId } as const;
     const availableHere = (article: typeof shelfProducts[number]) => article.quantity > 0
       || !!connected && station?.status === "ready" && station.productCode === article.recipe;
-    const focusRecipe = target?.fromCutaway && target.section === "products" && target.zoneId === zoneId ? target.productCode : null;
+    const advice=adviceFor(zoneId);
+    const focusRecipe = advice.actionable && advice.correction===target?.productCode && target?.fromCutaway && target.section === "products" && target.zoneId === zoneId ? target.productCode : null;
     const recipes = shelfProducts.filter(article => article.recipe && (!focusRecipe || article.recipe === focusRecipe));
     const reason = recipes[0] ? targetReason(destination, recipes[0].id) : nutritionNeedReason(need);
     if (reason && !compact) return <p className={styles.notice}>{reason}</p>;
@@ -688,7 +722,7 @@ export function KqWarehouseCareOrders({
         : "Stock épuisé · Voir le prix";
       const content = <>{compact ? <span className={styles.productPicture}>{art ? <Image src={art.src} alt="" width={52} height={52} /> : <FlaskConical size={26} aria-hidden="true" />}</span>
         : art && <Image src={art.src} alt="" width={40} height={40} />}
-        <span><strong>{article.name}</strong><small>{label}</small></span></>;
+        <span><strong>{article.name}</strong><small>{insideBed&&article.recipe?(article.recipe==="WAREHOUSE-NUTRITION-BASE"?"Azote · ":"Magnésium · "):null}{label}</small></span></>;
       if (compact && available && reason) return <div key={article.id} className={styles.compactProduct} data-intrant-en-stock>{content}</div>;
       return <button type="button" key={article.id} disabled={locked} data-care-zone-product={article.id}
         className={compact ? styles.compactProduct : undefined}
@@ -697,11 +731,15 @@ export function KqWarehouseCareOrders({
       </button>;
     };
     return <>
+      {insideBed&&<p data-bed-liquid-advice className={styles.zoneReason}>{advice.label}{!reason&&(advice.actionable?" · Effet au prochain bilan":" · Apport facultatif")}</p>}
       {reason && <p className={styles.zoneReason}>{reason}</p>}
       {stocked.length > 0 ? <div className={styles.products} role="group" aria-label="Intrants en réserve pour cette zone">
         {stocked.map(article => card(article, true))}
-      </div> : <p className={styles.zoneReason}>{recipes.length ? "Aucune dose en réserve." : "Aucun intrant disponible."}</p>}
-      {missing.length > 0 && !reason && <details className={styles.help} open={stocked.length === 0 || undefined}>
+      </div> : insideBed && missing.length ? null : <p className={styles.zoneReason}>{recipes.length ? "Aucune dose en réserve." : "Aucun intrant disponible."}</p>}
+      {insideBed && missing.length > 0 && <div className={styles.products} role="group" aria-label="Commander pour ce bac">
+        {missing.map(article => card(article, false))}
+      </div>}
+      {!insideBed && missing.length > 0 && !reason && <details className={styles.help} open={stocked.length === 0 || undefined}>
         <summary>Réapprovisionner ({missing.length})</summary>
         <div className={styles.products}>{missing.map(article => card(article, false))}</div>
       </details>}
@@ -710,7 +748,7 @@ export function KqWarehouseCareOrders({
   const compactOverview = compact && panel === "object" && !!zone;
   const crop = zone && runs.find(run => run.zoneId === zone.id && run.stageIndex < 5);
   const observationCount = crop && (crop.roomCare?.observations ?? []).filter(item => item.status === "suspected" || item.status === "confirmed").length;
-  const waterBlock = crop && compact && (compactOverview || panel === "tank-conflict") ? kqWaterProgramBlock(program, link, station) : undefined;
+  const waterBlock = hasStations && crop && compact && (compactOverview || panel === "tank-conflict") ? kqWaterProgramBlock(program, link, station) : undefined;
   const waterPlanned = need?.status === "care" && (!!need.pending || pending.some(item => item.kind === "water"));
   const waterReceipt = state && compactOverview && zone && crop
     ? lastKqWaterReceipt(state.network.history, zone.id, crop.startedAt, state.serverNow) : undefined;
@@ -720,8 +758,9 @@ export function KqWarehouseCareOrders({
     && station?.status === "ready" && station.recipe === "water";
   const nutritionStatus = nutritionPlanned ? "Apport prévu" : nutritionWaitingForSolution ? "Attend une solution nutritive"
     : need?.nutritionStatus === "recent" ? "Apport récent"
-    : need?.nutritionStatus === "due" ? "Apport à prévoir" : "Pas d’apport prévu";
-  return <section className={styles.dashboard} data-irrigation-dashboard data-warehouse-care-orders aria-labelledby={`${id}-heading`} onKeyDown={event => {
+    : need?.nutritionStatus === "due" ? adviceFor(need.zoneId).label : "Pas d’apport prévu";
+  if (insideBed && !bedZone) return <p role="alert">Ce bac n’est plus disponible.</p>;
+  return <section className={styles.dashboard} data-care-inside-bed={insideBed || undefined} data-irrigation-dashboard data-warehouse-care-orders aria-labelledby={`${id}-heading`} onKeyDown={event => {
     if (event.target instanceof Element && event.target.closest("dialog") !== event.currentTarget.closest("dialog")) return;
     if (event.key === "Escape" && pickedProduct) {
       event.preventDefault();
@@ -745,7 +784,7 @@ export function KqWarehouseCareOrders({
         {groupedWater && <button type="button" disabled={locked} onClick={() => openManual("water", true)}>Arrosage manuel groupé</button>}
         {groupedNutrition && <button type="button" disabled={locked} onClick={() => openManual("nutrition", true)}>Apport groupé</button>}
       </div>}
-      {!noZones && <button type="button" className={styles.stationShortcut} data-irrigation-open-station
+      {!noZones && hasStations && <button type="button" className={styles.stationShortcut} data-irrigation-open-station
         aria-expanded={contextOpen && (showingStation || panel === "station-picker")} onClick={event => {
           actionOrigin.current = event.currentTarget;
           if (contextOpen && (showingStation || panel === "station-picker")) { closePanel(); return; }
@@ -755,7 +794,7 @@ export function KqWarehouseCareOrders({
           setQuote(null);
           show(stations.length > 1 ? "station-picker" : "object");
         }}>
-        <span><Droplets size={18} aria-hidden="true" />{stations.length > 1 ? "Centrales d’irrigation" : stations.length === 1 ? "Centrale d’irrigation" : "Installer une centrale"}</span>
+        <span><Droplets size={18} aria-hidden="true" />{stations.length > 1 ? "Centrales d’irrigation" : "Centrale d’irrigation"}</span>
         {stations.length === 1 && <span>{stations[0].status === "unpowered" ? "Hors tension" : `${irrigationAmount(stations[0].remainingLitres)} / ${irrigationAmount(stations[0].capacityLitres)} L`}</span>}
       </button>}
       {workspaceMode !== "cultures" ? <nav className={styles.hubTools} aria-label="Outils du pilotage">
@@ -775,7 +814,7 @@ export function KqWarehouseCareOrders({
     <div className={styles.layout} hidden={!contextOpen && !!state && !noZones && !error}>
       <section className={styles.palette} data-irrigation-section={isRestock ? "restock" : isManual ? "manual" : isNetwork ? "network" : "zone"}
         aria-labelledby={`${id}-context`} data-workspace-zone-actions={(compact || workspaceMode) && zone && panel === "object" ? zone.id : undefined} data-compact-care={compact || undefined} onKeyDown={event => {
-          if (event.target instanceof Element && event.target.closest("dialog") === event.currentTarget.closest("dialog") && (!compact || panel !== "object" || !!scopedZoneId && !zone) && event.key === "Escape" && contextOpen && !error && !retry) {
+          if (!(insideBed && panel === target?.section) && event.target instanceof Element && event.target.closest("dialog") === event.currentTarget.closest("dialog") && (!compact || panel !== "object" || !!scopedZoneId && !zone) && event.key === "Escape" && contextOpen && !error && !retry) {
             event.preventDefault();
             event.stopPropagation();
             closePanel();
@@ -786,29 +825,30 @@ export function KqWarehouseCareOrders({
             {displayedZoneId && (compact || contextualTitle !== locationLabel(displayedZoneId)) && <small>{locationLabel(displayedZoneId)}</small>}</div>
           {!compact && contextOpen && !error && !retry && <button type="button" className={styles.close} aria-label="Revenir aux cultures à suivre" onClick={closePanel}><X size={17} aria-hidden="true" /></button>}
         </header>
-        {compact && (onReturnToCutaway || (isManual || !!scopedZoneId && (!zone || panel !== "object")) && !isRestock) && <button type="button" className={styles.zoneBack}
+        {compact && !insideBed && (onReturnToCutaway || (isManual || !!scopedZoneId && (!zone || panel !== "object")) && !isRestock) && <button type="button" className={styles.zoneBack}
           data-workspace-back-zone disabled={!!onReturnToCutaway && (busy || !!retry)} onClick={closePanel}><ArrowLeft size={16} aria-hidden="true" />
-          {onReturnToCutaway ? "Retour à la coupe" : "Retour à la zone"}</button>}
+          {onReturnToCutaway ? "Retour à Mon bac" : "Retour à la zone"}</button>}
         {error && <div className={styles.notice} role="alert">{error} <button type="button" disabled={busy} onClick={() => void recover()}>
           {retry ? "Vérifier le même ordre" : "Actualiser"}</button></div>}
         <div className={notice?.screenReaderOnly ? styles.srOnly : styles.feedback} role="status" aria-atomic="true">{notice?.message}</div>
-        {!state && !error && <KqGameLoading>Lecture de l’installation…</KqGameLoading>}
-        {state && noZones && <button type="button" data-primary data-irrigation-create-zone disabled={locked || !canPlace} onClick={onCreateZone}>
+        {!state && !error && <KqGameLoading>Lecture des soins…</KqGameLoading>}
+        {state && !insideBed && noZones && <button type="button" data-primary data-irrigation-create-zone disabled={locked || !canPlace} onClick={onCreateZone}>
           <Plus size={18} aria-hidden="true" /> Créer une zone
         </button>}
         {state && !noZones && isRestock && <>
-          {zone && restockReturn === "products" && <p className={styles.careTargetLabel}>{cropName(zone.id)} · {locationLabel(zone.id)}</p>}
-          <KqWarehouseInputPurchase register={register} code={restockCode} key={restockCode} />
-          <button type="button" onClick={() => show(restockReturn)}>{restockReturn === "products" ? "Retour aux produits" : "Retour aux solutions d’irrigation"}</button>
+          {!insideBed && zone && restockReturn === "products" && <p className={styles.careTargetLabel}>{cropName(zone.id)} · {locationLabel(zone.id)}</p>}
+          <KqWarehouseInputPurchase register={localRegister} code={restockCode} key={restockCode}
+            compact={insideBed} bedSheet={insideBed} disabled={insideBed && locked} />
+          <button type="button" disabled={insideBed && register.busy} onClick={() => show(restockReturn)}>{restockReturn === "products" ? "Retour aux produits" : "Retour aux solutions d’irrigation"}</button>
         </>}
         {state && !noZones && showingStation && <div hidden={panel !== "object"}>
           <KqWarehouseStationLinks key={`${station.stationId}-${stationRevision}`} station={station} network={state.network} zones={scopedZoneId ? plan.zones.filter(item => item.id === scopedZoneId) : plan.zones} needs={scopedZoneId ? needs.filter(item => item.zoneId === scopedZoneId) : needs}
             zoneLabel={zoneLabel} targets={stationTargets[station.stationId]}
             onTargets={targetIds => setStationTargets(current => ({ ...current, [station.stationId]: targetIds }))}
-            locked={locked} canPlace={canPlace} cashCents={cashCents} register={register}
-            maintenance={renderStationMaintenance?.(station.stationId)}
+            locked={locked} canPlace={canPlace} cashCents={cashCents} register={localRegister} insideBed={insideBed}
+            maintenance={insideBed ? undefined : renderStationMaintenance?.(station.stationId)}
             onKeepStation={() => setPicked({ kind: "station", id: station.stationId })}
-            onAct={act} onMove={onMove} onInspect={onInspect} onRestock={openRestock} onPickZone={() => show("zone-picker")}
+            onAct={act} onMove={onMove} onInspect={onInspect} onRestock={openRestock} onPickZone={() => bedZone ? select({kind:"link", id:bedZone.id}) : show("zone-picker")}
             onManualWater={() => {
               if (!scopedZoneId) { openManual("water", true); return; }
               setPicked({ kind: "zone", id: scopedZoneId }); setKind("water"); setZoneIds([scopedZoneId]); show("manual");
@@ -825,10 +865,6 @@ export function KqWarehouseCareOrders({
             </button>)}
           </div>
         </details>}
-        {state && !noZones && panel === "object" && selection?.kind === "station" && !station && <>
-          <p>Matériel neuf · {formatKqCash(centralPriceCents)}</p>
-          <button type="button" data-primary data-irrigation-install disabled={locked || !canPlace} onClick={onInstall}><Plus size={17} aria-hidden="true" /> Installer une centrale</button>
-        </>}
         {state && !noZones && panel === "zone-picker" && <div className={styles.actions} role="group" aria-label="Zones à équiper">
           {plan.zones.filter(item => !scopedZoneId || item.id === scopedZoneId).map(item => <button type="button" key={item.id} onClick={() => select({ kind: "zone", id: item.id })}>{item.name}</button>)}
         </div>}
@@ -838,7 +874,7 @@ export function KqWarehouseCareOrders({
         {state && panel === "products" && zone && <>
           {workspaceMode && <button type="button" className={styles.zoneBack} data-workspace-back-zone onClick={() => show("object")}>Revenir aux actions de la zone</button>}
           {shelfStatus && <p className={styles.notice} role="status">{shelfStatus}</p>}
-          <p className={styles.careTargetLabel}><strong>{locationLabel(zone.id)}</strong> · {zone.name !== locationLabel(zone.id) && zone.name !== cropName(zone.id) ? `${zone.name} · ` : ""}Apport à la culture</p>
+          {!insideBed && <p className={styles.careTargetLabel}><strong>{locationLabel(zone.id)}</strong> · {zone.name !== locationLabel(zone.id) && zone.name !== cropName(zone.id) ? `${zone.name} · ` : ""}Apport à la culture</p>}
           {renderZoneProducts(zone.id)}
         </>}
 
@@ -925,7 +961,7 @@ export function KqWarehouseCareOrders({
               <Bug size={18} aria-hidden="true" /><span><strong>Santé</strong>{!!observationCount && <small>{observationCount} signe{observationCount > 1 ? "s" : ""} à examiner</small>}</span>
               <ChevronRight className={styles.rowChevron} size={18} aria-hidden="true" />
             </button> : null}
-            {onOpenSoil && zone.optionCodes?.includes(KQ_WOOD_BED_CODE) && <button type="button" className={styles.actionRow}
+            {!insideBed && onOpenSoil && zone.optionCodes?.includes(KQ_WOOD_BED_CODE) && <button type="button" className={styles.actionRow}
               data-zone-soil={zone.id} disabled={locked} onClick={() => onOpenSoil(zone.id)}>
               <Layers3 size={18} aria-hidden="true" /><strong>Sol du bac</strong><ChevronRight className={styles.rowChevron} size={18} aria-hidden="true" />
             </button>}
@@ -948,7 +984,7 @@ export function KqWarehouseCareOrders({
                 opening="Arroser, nourrir ou attendre ?" returnLabel="Reprendre les soins du bac"
                 cues={[
                   { label: "Eau", value: need ? `${irrigationAmount(need.waterPercent)} % · vise ${irrigationAmount(need.targetPercent)} %` : "Indisponible" },
-                  { label: "Arrosage", value: connected ? "Centrale raccordée" : link?.status === "invalid" ? "Liaison à vérifier" : network ? "Manuel" : "Non renseigné" },
+                  { label: "Arrosage", value: connected ? "Centrale raccordée" : hasStations && link?.status === "invalid" ? "Liaison à vérifier" : network ? "Manuel" : "Non renseigné" },
                   { label: "Nutrition", value: nutritionPlanned || need?.nutritionStatus ? nutritionStatus : "Non renseignée" },
                 ]} />
             </div>}
@@ -983,7 +1019,7 @@ export function KqWarehouseCareOrders({
               <button type="button" disabled={locked} onClick={() => onInspectCrop(zone.id)}>{compact ? "Maladies et ravageurs" : "Examiner la culture"}</button>}
             {compact && !healthShownAbove && !onInspectCrop && <small>Maladies et ravageurs : non disponibles dans cet essai.</small>}
             {onOpenSoil && zone.optionCodes?.includes("SIM-SUBSTRATE-01") &&
-              <button type="button" disabled={locked} onClick={() => onOpenSoil(zone.id)}>Voir le sol vivant</button>}
+              <button type="button" disabled={locked} onClick={() => onOpenSoil(zone.id)}>Mon bac</button>}
             {compact && need?.status === "care" && (!!need.pending || pending.length > 0) &&
               <button type="button" disabled={locked} data-plan-water-scheduled onClick={event => openTool("follow", event.currentTarget, zone.id)}>
                 <Droplet size={17} aria-hidden="true" /> Arrosage déjà prévu
@@ -996,10 +1032,10 @@ export function KqWarehouseCareOrders({
               : <button type="button" disabled={locked} data-care-open-products onClick={() => show("products")}><FlaskConical size={17} aria-hidden="true" /> Choisir un produit</button>}
           </details>}
           </>}
-          <details className={compact ? `${styles.help} ${styles.bedEquipment}` : styles.help} data-irrigation-zone-settings data-zone-installed={compact || undefined}>
-            <summary data-sylvain-target={!locked?"irrigation":undefined}>{compact ? "Matériel et réglages du bac" : "Réglages et raccordement"}</summary>
+          {(compact || hasStations || need || pending.length > 0 || !workspaceMode) && <details className={compact ? `${styles.help} ${styles.bedEquipment}` : styles.help} data-irrigation-zone-settings data-zone-installed={compact || undefined}>
+            <summary data-sylvain-target={!locked?"irrigation":undefined}>{compact ? "Matériel et réglages du bac" : hasStations ? "Réglages et raccordement" : "Réglages du bac"}</summary>
             {compact && <KqZoneInstalledEquipment state={plan} zoneId={zone.id} network={network} compact />}
-            <button type="button" data-irrigation-equip disabled={locked} onClick={selectForNetwork}><Cable size={17} aria-hidden="true" /> {connected ? "Voir le raccordement" : stations.length ? "Raccorder la culture" : "Installer une centrale"}</button>
+            {hasStations && <button type="button" data-irrigation-equip disabled={locked} onClick={selectForNetwork}><Cable size={17} aria-hidden="true" /> {connected ? "Voir le raccordement" : "Raccorder la culture"}</button>}
             {need?.status === "excess" && <p>Attends que la réserve redescende et vérifie le drainage.</p>}
             {need && <KqWaterTargetEditor key={`${zone.id}:${need.runId}:${need.targetPercent}`} target={need.targetPercent} disabled={locked}
               onSave={targetPercent => void act({ action: "setpoint", zoneId: zone.id, targetPercent, ...irrigationKey() })} />}
@@ -1007,11 +1043,11 @@ export function KqWarehouseCareOrders({
             {!!pending.length && !pending.some(mission => mission.kind === "water") && <button type="button" disabled={locked} onClick={() => openManual("water")}>
               <Droplet size={17} aria-hidden="true" /> Arroser
             </button>}
-            {!!pending.length && need?.nutritionStatus === "due" && !pending.some(mission => mission.kind === "nutrition") && <button type="button" disabled={locked} onClick={() => openManual("nutrition")}>
+            {!!pending.length && need && adviceFor(need.zoneId).actionable && !pending.some(mission => mission.kind === "nutrition") && <button type="button" disabled={locked} onClick={() => openManual("nutrition")}>
               <FlaskConical size={17} aria-hidden="true" /> Préparer un apport
             </button>}
             {!compact && !workspaceMode && <button type="button" onClick={() => onLocate(zone.id)}><MapPin size={16} aria-hidden="true" /> Repérer sur le plan</button>}
-          </details>
+          </details>}
         </>}
         {state && panel === "network" && zone && link && station && <fieldset className={styles.stack} disabled={locked}>
           <div className={styles.linkTitle} data-irrigation-link-status={link.status}><Cable size={18} aria-hidden="true" />
@@ -1072,8 +1108,22 @@ export function KqWarehouseCareOrders({
             </details>
           </>}
         </fieldset>}
-        {state && panel === "network" && zone && (!link || !station) && <button type="button" data-primary data-irrigation-equip disabled={locked} onClick={selectForNetwork}>Équiper la zone</button>}
-        {state && isManual && !noZones && <>
+        {state && hasStations && panel === "network" && zone && (!link || !station) && <button type="button" data-primary data-irrigation-equip disabled={locked} onClick={selectForNetwork}>Équiper la zone</button>}
+        {state && bedZone && !isRestock && panel !== "station-picker" && <div className={styles.bedActions} role="group" aria-label="Arrosage de ce bac">
+          {bedTank && !showingStation && <button type="button" data-bed-water-tank disabled={locked} onClick={() => {
+            setStationTargets(current => ({ ...current, [bedTank.stationId]: [bedZone.id] }));
+            select({ kind: "station", id: bedTank.stationId });
+          }}><Droplets size={16} aria-hidden="true" />Cuve · {irrigationAmount(bedTank.remainingLitres)} L</button>}
+          {isManual && <button type="button" data-bed-water-settings data-sylvain-target={!locked ? "irrigation" : undefined} disabled={locked} onClick={closePanel}>Réglages et suivi</button>}
+          {target?.section === "products" && panel !== "products" &&
+            <button type="button" disabled={locked} onClick={closePanel}>Apports liquides</button>}
+          {target?.section === "manual" && !isManual && !compactOverview && <button type="button" disabled={locked} onClick={() => {
+            setPicked({ kind: "zone", id: bedZone.id });
+            openManual("water");
+          }}>Arrosage manuel</button>}
+        </div>}
+        {state && isManual && !noZones && !manualChoices.length && <p className={styles.zoneReason}>Aucune culture à soigner pour le moment.</p>}
+        {state && isManual && !noZones && manualChoices.length > 0 && <>
           {compact && scopedZoneId && kind === "water" && need && <button type="button" className={styles.zoneBack}
             data-toggle-water-plan aria-expanded={planWaterOpen} disabled={locked}
             onClick={() => { setQuote(null); setPlanWaterOpen(value => !value); }}>
@@ -1083,8 +1133,8 @@ export function KqWarehouseCareOrders({
             zoneId={scopedZoneId} location={locationLabel(scopedZoneId)} missions={zoneWaterMissions} operators={operators} disabled={locked} onAct={act} />
           : <>
           <fieldset className={styles.stack} disabled={locked}>
-            <legend>Zones {kind === "water" ? "à arroser" : "ciblées"}</legend>
-            {scopedZoneId ? <strong>{zoneLabel(scopedZoneId)}</strong> : <IrrigationTargetChoices options={manualChoices} selected={manualTargets} onChange={next => { setZoneIds(next); setQuote(null); }} />}
+            {!insideBed && <legend>Zones {kind === "water" ? "à arroser" : "ciblées"}</legend>}
+            {scopedZoneId ? (!insideBed && <strong>{zoneLabel(scopedZoneId)}</strong>) : <IrrigationTargetChoices options={manualChoices} selected={manualTargets} onChange={next => { setZoneIds(next); setQuote(null); }} />}
             {scopedZoneId && kind === "water" && <p className={styles.zoneReason} data-manual-water-status>
               {need ? `${irrigationAmount(need.waterPercent)} % d’eau · ` : ""}{irrigationNeedSummary(need)}
             </p>}
@@ -1095,7 +1145,7 @@ export function KqWarehouseCareOrders({
             </select></label>}
             {!quote && <button type="button" data-primary data-care-order-preview disabled={!manualTargets.length || !operators.some(item => item.actorId === actorId)}
               onClick={() => void act({ action: "quote", kind, zoneIds: manualTargets, actorId, productCode: kind === "nutrition" ? product : undefined })}>
-              <Droplets size={17} aria-hidden="true" /> {kind === "water" ? target?.fromCutaway ? "Lancer l’arrosage" : "Voir l’arrosage" : "Voir la préparation"}
+              <Droplets size={17} aria-hidden="true" /> {kind === "water" ? insideBed ? "Vérifier l’arrosage" : target?.fromCutaway ? "Lancer l’arrosage" : "Voir l’arrosage" : "Voir la préparation"}
             </button>}
           </fieldset>
           {quote && <div id={`${id}-quote`} className={styles.stack} tabIndex={-1} aria-label="Aperçu de l’intervention" data-care-order-quote>
@@ -1121,12 +1171,12 @@ export function KqWarehouseCareOrders({
       </section>
     </div>
     {!compact && (tool === "plan" || tool === "stock") && <section className={styles.tools} data-irrigation-tools data-workspace-plan={workspaceMode === "plan" || undefined}>
-      <div className={styles.toolHeader}><h3 ref={toolRef} tabIndex={-1}>{tool === "stock" ? "Stock de produits" : workspaceMode === "plan" ? "Raccordements" : "Plan des soins"}</h3>
+      <div className={styles.toolHeader}><h3 ref={toolRef} tabIndex={-1}>{tool === "stock" ? "Stock de produits" : workspaceMode === "plan" && hasStations ? "Raccordements" : "Plan des soins"}</h3>
         {workspaceMode !== "plan" && <button type="button" className={styles.toolClose} aria-label="Fermer cet outil" onClick={closeTool}><X size={17} aria-hidden="true" /></button>}</div>
       {workspaceMode === "plan" && <div className={styles.actions}>
         <button type="button" data-primary data-workspace-edit-plan disabled={!canPlace || disabled} onClick={onEditPlan}>Modifier le plan</button>
       </div>}
-      {tool === "plan" && <div className={styles.installation}>
+      {tool === "plan" && hasStations && installed.length > 0 && <div className={styles.installation}>
         <KqIrrigationInstallation plan={plan} state={state} runs={runs} selection={selection} onSelect={next => {
           if (next.kind === "link") select(next);
           else selectScene({ kind: next.kind, id: next.id });
@@ -1158,7 +1208,7 @@ export function KqWarehouseCareOrders({
           const kind = option?.dataset.kind;
           if (kind === "zone" || kind === "station") prepareProduct(shelfProduct.id, { kind, id: option.value });
         }}>
-          <option value="">Zone ou centrale</option>
+          <option value="">{hasStations ? "Zone ou centrale" : "Zone de culture"}</option>
           {plan.zones.map(item => <option data-kind="zone" key={item.id} value={item.id}>{getKqZoneIdentity(plan, item.id)?.label ?? item.name} · {item.name}</option>)}
           {stations.map(item => <option data-kind="station" key={item.stationId} value={item.stationId}>{stationLabel(item.stationId)}</option>)}
         </select>

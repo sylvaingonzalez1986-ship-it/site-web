@@ -106,7 +106,7 @@ export function KqWarehouseInputCatalog({ register, initialCode, initialOnlyOwne
     if (card) { focused.current = initialCode; card.scrollIntoView({ block: "start", behavior: "instant" }); card.focus({ preventScroll: true }); }
   }, [initialCode, register.state]);
   return <div className={styles.catalog} ref={panel}>
-    <p>Pour traiter une culture, ouvre <strong>Soins</strong> sur le bac. Pour la perlite et le lombricompost du mélange, ouvre <strong>Sol vivant</strong> avant de semer.</p>
+    <p>Pour la perlite et le lombricompost du mélange, ouvre <strong>Mon bac</strong> avant de semer. En culture, examine la plante dans <strong>Nutrition</strong>. Sur les autres supports, passe par <strong>Soins</strong>.</p>
     <div className={styles.filters} role="group" aria-label="Famille de produits">
       <button type="button" aria-pressed={family === "all"} onClick={() => setFamily("all")}>Tout le catalogue</button>
       {(Object.keys(families) as Array<keyof typeof families>).map(key => <button key={key} type="button" aria-pressed={family === key} onClick={() => setFamily(key)}>{families[key]}</button>)}

@@ -2,9 +2,9 @@
 .open span{font-size:1.28em}
 .dialog{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;border:0;color:#f5eaca;background:#101b15;overflow:hidden;font:500 14px/1.35 system-ui,sans-serif}
 .dialog::backdrop{background:#101b15}
-.dialog button,.dialog select{min-height:44px;min-width:44px;padding:0 .69rem;border-radius:6px;border:1px solid #918461;background:#233b32;color:#fff4d8;font:inherit;font-weight:650;cursor:pointer}
+.dialog button:where(:not(.careContent *)),.dialog select:where(:not(.careContent *)){min-height:44px;min-width:44px;padding:0 .69rem;border-radius:6px;border:1px solid #918461;background:#233b32;color:#fff4d8;font:inherit;font-weight:650;cursor:pointer}
 .dialog button:disabled{opacity:.52;cursor:default}
-.dialog button[aria-pressed=true]:not(:disabled){color:#252911;background:#e8c67b;border-color:#ffe8a7}
+.dialog button[aria-pressed=true]:not(:disabled):where(:not(.careContent *)){color:#252911;background:#e8c67b;border-color:#ffe8a7}
 .dialog :is(button,select,input,canvas):focus-visible,.open:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
 .canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;user-select:none;cursor:crosshair}
 /* One layout owns all chrome. The dock uses its true height even when the
@@ -359,3 +359,208 @@
  .dialog .dock:has(.cutawayDashboard) .actionPanel:is([data-cutaway-panel=shop],[data-cutaway-panel=olla]){max-height:65dvh}
  .dock:has(.actionPanel:is([data-cutaway-panel=shop],[data-cutaway-panel=olla])) :is(.bottom,.cutawayDashboard){display:none}
 }
+/* Leave the trajectories clear of the surface, roots and zoom buttons. */
+.chrome:has(.nutrientNotice,.nutrientRoute) .viewTools{visibility:hidden}
+.nutrientNotice>span{font-size:.88rem;line-height:1.25}
+@media(max-width:370px) and (orientation:portrait){
+ .chrome:has([data-kq-individual]) .viewTools{visibility:hidden}
+ .dialog .note:has([data-kq-individual]) .noteActions button{font-size:.77rem;padding-inline:.32rem}
+ .note:has([data-kq-individual]) .dossierFacts{font-size:.77rem;margin:.1rem 0}
+}
+
+.note .meal{color:#ffe0a2;font-size:.91em;line-height:1.25;margin:.14rem 0 .28rem}
+@media (orientation:portrait) and (max-width:480px){
+ .note:has([data-kq-individual]) .dossierFacts{grid-template-columns:3fr 1fr}
+ .dialog .note:has([data-kq-individual]) .noteActions{display:grid;grid-template-columns:1fr 1fr}
+ .note:has([data-kq-individual]) .longLabel{display:none}
+}
+@media (orientation:portrait) and (max-height:590px){
+ .note:has([data-bed-meal]) .dossierTitle strong{font-size:1rem}
+ .note .meal{font-size:.8rem;margin-block:.1rem}
+}
+.microbes{padding:.35rem 0 .6rem;color:var(--cutaway-ink)}
+.microbes>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:.32rem}
+.microbes strong{color:#a7eac5}
+.microHead,.microbes>section{display:grid;grid-template-columns:minmax(5.9rem,1.35fr) repeat(3,minmax(44px,1fr));gap:.3rem;align-items:center;text-align:center}
+.microHead{margin:.35rem 0 .18rem;font-size:.78rem;color:#f3e5c4}
+.microHead span:first-child,.microbes small{text-align:left;font-size:.78rem;overflow-wrap:anywhere}
+.dialog .microbes button{display:grid;gap:.2rem;min-height:44px;min-width:0;padding:.25rem .4rem;align-content:center;font-size:.81rem;background:#204439;border:1px solid #78bc9b}
+.dialog .microbes button:disabled{opacity:1;color:#dfd9c6;border-color:#516e60;background:#20372f}
+.microTrack{height:5px;border-radius:4px;background:#10251c;overflow:hidden}
+.microTrack i{display:block;height:100%;background:#89dfb6}
+
+@media (orientation:landscape) and (max-height:370px){
+ .dialog .noteActions button{font-size:.77rem;padding-inline:.32rem}
+ .chrome:has(.note) .top p{display:none}
+ .chrome:has(.note) .note{max-height:44dvh}
+}
+
+.microbes section+section{margin-top:.3rem}
+.microbes [data-bed-guild=fungi] i{background:#ffda8f}
+
+/* Zone totals stay separate from the sample of animals drawn in the cutaway. */
+.dialog .pbiOverview,.pbiStats,.dialog .pbiSpecies button{
+ display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-width:0;font-variant-numeric:tabular-nums
+}
+.dialog .pbiOverview,.dialog .pbiSpecies button{
+ width:100%;text-align:left;background:transparent;box-shadow:none;border:0;border-radius:0;padding:.28rem .12rem
+}
+.dialog .pbiOverview{border-bottom:1px solid #aa956788;margin-bottom:.3rem}
+.dialog .pbiOverview strong,.pbiStats strong,.pbiSpecies strong{color:#a7eac5;white-space:nowrap}
+.dialog .pbiOverview:not(:disabled):hover,.dialog .pbiSpecies button:not(:disabled):hover{background:#2c473f}
+.pbiStats{line-height:1.32;flex-wrap:wrap}
+.pbiStats+.pbiStats{margin:.26rem 0;font-size:.81rem}
+.pbiStats+.pbiStats span:first-child,.pbiSpecies strong{color:#a7eac5}
+.pbiStats+.pbiStats span:last-child{color:#ffda8f}
+.pbiStages{overflow:hidden;height:.35rem;background:#ffda8f;margin-bottom:.42rem;border-radius:.28rem}
+.pbiStages i{display:block;height:100%;background:#a7eac5}
+.pbiResidents:has([data-pbi-counts]){border:0;margin:0;padding:0}
+.pbiSpecies{border-top:1px solid #aa956766;padding-block:.12rem}
+.pbiSpecies small,.pbiBalance{display:block;font:550 .77rem/1.26 system-ui,sans-serif;color:#efdfb9}
+.pbiSpecies .pbiStats{padding-top:.28rem}
+.dialog .pbiSpecies .pbiStats~button{padding-left:.65rem}
+.pbiBalance{margin:.14rem 0}
+.dialog button[data-pbi-back]{font-size:1.5rem;line-height:1}
+
+.dialog .note:has([data-pbi-release-counts]) .noteActions{display:grid;grid-template-columns:1.16fr 1fr .86fr 44px}
+.dialog .note:has([data-pbi-release-counts]) .noteActions button{font-size:.77rem;line-height:1.12;padding:.12rem .17rem}
+.note:has([data-pbi-release-counts]) .noteActions .longLabel{display:none}
+.note:has([data-pbi-release-counts]) .noteActions button:last-child{grid-column:4}
+.note:has([data-pbi-release-counts]) .noteActions button:only-child{grid-column:1/-1}
+@media (orientation:portrait) and (max-height:590px){
+ .chrome:has([data-pbi-release-counts]) .viewTools{visibility:hidden}
+ .dialog .note:has([data-pbi-release-counts]){max-height:35dvh}
+ .dialog .actionPanel:has([data-pbi-counts]){max-height:calc(100dvh - 13rem)}
+ .dialog .pbiSpecies button small{font-size:.74rem;line-height:1.2}
+ .dialog .pbiSpecies button{padding-block:.12rem}
+}
+.dialog .note:has([data-pbi-release-counts]) .noteActions:not(:has([data-bed-pbi-withdraw])){grid-template-columns:1fr 1fr 44px}
+.note:has([data-pbi-release-counts]) .noteActions:not(:has([data-bed-pbi-withdraw])) button:last-child{grid-column:3}
+@media (orientation:landscape) and (max-height:540px){
+ .chrome:has([data-pbi-counts]) .dock{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:end}
+ .dialog .dock:has(.cutawayDashboard) .actionPanel:has([data-pbi-counts]){
+   width:100%;grid-column:1;grid-row:span 2;max-height:calc(100dvh - 5rem)
+ }
+ .dock:has([data-pbi-counts])>[data-farm-guide-host]{grid-column:1/-1}
+ .dock:has([data-pbi-counts]) :is(.bottom,.cutawayDashboard){grid-column:2}
+ .actionPanel:has([data-pbi-counts])>header{padding-block:.04rem}
+ .actionPanel:has([data-pbi-counts]) .noteBody{padding-block:.16rem .22rem}
+ .chrome:has([data-pbi-counts]) .viewTools{visibility:hidden}
+ .dialog .pbiSpecies button{padding-block:.08rem}
+}
+@media (orientation:landscape) and (max-height:370px){
+ .pbiSpecies{padding-block:0}
+ .pbiStages{margin-bottom:.14rem}
+ .pbiStats+.pbiStats{margin:.08rem 0}
+ .pbiStats{line-height:1.2}
+ .dialog:has([data-pbi-release-counts]){overflow:clip}
+ .chrome:has([data-pbi-release-counts]) .dock{gap:.15rem}
+ .chrome:has([data-pbi-release-counts]) .note{font-size:.81rem;max-height:42dvh;padding-block:.28rem}
+ .note:has([data-pbi-release-counts]) .pbiBalance{margin:0}
+}
+.note[data-bed-pbi-placement]:has([data-bed-pbi-quote]){width:min(100%,23rem);max-height:42dvh}
+.note [data-bed-pbi-quote] label{display:flex;align-items:center;min-height:44px;gap:.45rem;cursor:pointer}
+.note [data-bed-pbi-quote] input{width:1.12rem;height:1.12rem;accent-color:#e8c67b;margin:0}
+.note [data-bed-pbi-quote] small{color:#f5dc9c}
+.dialog .note[data-bed-pbi-placement] [data-bed-pbi-confirm]{background:#e8c67b;color:#222d21}
+@media (max-height:430px){
+ .note[data-bed-pbi-placement]:has([data-bed-pbi-quote]){font-size:.8rem;max-height:54dvh;padding-block:.3rem}
+}
+
+/* The crop stays mounted under the task. The content has one scroll owner. */
+.dialog .carePane {
+ position:absolute;z-index:10;inset:auto 0 0;display:grid;grid-template-rows:auto minmax(0,1fr);
+ margin-inline:auto;max-width:40rem;max-height:85dvh;isolation:isolate;overflow:hidden;
+ border:1px solid #dcb771;border-bottom:none;border-radius:1rem 1rem 0 0;
+ color:#152e26;background:#fff3d9;box-shadow:0 -4px 24px #10211755,0 0 0 100vmax #07140f30;
+}
+.dialog:has(.carePane) .chrome{visibility:hidden}
+@media (max-height:500px){
+ .dialog .carePane{max-height:100dvh;border-radius:.6rem .6rem 0 0}
+}
+.carePane>header {
+ display:flex;align-items:center;gap:.8rem;color:#fff4d8;background:#18332a;
+ padding:max(.32rem,env(safe-area-inset-top)) max(.62rem,env(safe-area-inset-right)) .32rem max(.62rem,env(safe-area-inset-left));
+ border-bottom:2px solid #dcb771;
+}
+.carePane>header h2{margin:0;font:700 1.06rem/1.12 system-ui;outline:0}
+.dialog .carePane>header button{background:transparent;white-space:nowrap;min-height:44px;border:0;padding:0 .25rem;color:#ffdc91}
+.careContent {
+ overflow:auto;min-width:0;min-height:0;overscroll-behavior:contain;
+ padding:.68rem max(.65rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) max(.65rem,env(safe-area-inset-left));
+}
+.careContent :is(button,input,select):focus-visible{outline:2px solid #178466;outline-offset:1px}
+.dialog .releaseLink{display:flex;align-items:center;justify-content:space-between;width:100%;padding-inline:.25rem;color:#ffda8b;background:none;border:0;border-bottom:1px solid #aa956788}
+.dialog .releaseLink span{font-size:1.45rem}
+.dialog .bottom [data-bed-open-care]{color:#ffda8b}
+@media (max-width:374px),(max-height:390px){
+ .dialog .bottom:has([data-bed-open-care]){gap:.1rem}
+ .dialog .bottom:has([data-bed-open-care]) button{padding-inline:.2rem;font-size:.74rem}
+}
+.note[data-bed-pbi-placement]:not(:has([data-bed-pbi-quote])){width:min(100%,25rem);max-height:49dvh}
+.note[data-bed-pbi-placement]:has([data-bed-pbi-restock]){max-height:48dvh}
+.pbiProduct{position:relative;display:grid;min-width:0}
+.dialog .pbiProduct button{margin:0}
+.dialog .pbiProduct button:first-child{width:100%;height:100%;align-content:space-between}
+.dialog .pbiProduct:has([data-bed-pbi-shop]) button:first-child span{display:flex;align-items:center;min-height:36px;padding-right:2.5rem}
+.dialog .pbiProduct [data-bed-pbi-shop]{position:absolute;bottom:2px;right:2px;min-height:44px;padding:0;align-items:center;justify-content:center;color:#ffe4a3;border:0;background:#344e41}
+.dialog .pbiProduct [data-bed-pbi-product] span{color:#ffe49e}
+.pbiOrder{display:grid;gap:.32rem;color:#fff4da;max-width:100%;min-width:0}
+.pbiOrder header{display:grid;grid-template-columns:4.15rem minmax(0,1fr);gap:.45rem;align-items:center}
+.pbiOrder img{width:100%;height:4.1rem;object-fit:contain}
+.pbiOrder small{display:block;color:#f4dfae;line-height:1.26;font-size:.81rem}
+.pbiOrderControls,.pbiOrderControls label{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.pbiOrderControls input{width:4.2rem;min-height:44px;font:inherit;color:#fff4d8;background:#243b32;border:1px solid #918461;border-radius:.32rem;padding:.1rem .25rem}
+.dialog .pbiOrderControls button{margin:0;font-size:.85rem;padding-inline:.46rem}
+.dialog .pbiOrderControls [data-bed-pbi-buy]{background:#e8c67b;color:#222d21}
+.dialog .note .pbiOrder p{margin:0}
+@media (max-height:430px){
+ .note[data-bed-pbi-placement]:is(:has([data-bed-pbi-restock]),:has([data-bed-pbi-order]),:has(.pbiProducts)){max-height:56dvh;width:min(100%,25rem)}
+ .pbiOrder{gap:.15rem}
+}
+
+/* The four instruments share a paper panel above a single row of gauges. */
+.dialog .chrome[data-bed-menu]{
+ display:flex;flex-direction:column;justify-content:center;align-items:center;
+ background:radial-gradient(ellipse at 42% 0%,#315646,#102f2a 76%);pointer-events:auto;
+}
+.chrome[data-bed-menu] :is(.top,.viewTools,.bottom){display:none}
+.chrome[data-bed-menu] .dock{
+ width:min(100%,29rem);height:min(100%,48rem);min-height:0;
+ grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);gap:0;
+ box-shadow:0 3px 12px #0004;border-radius:17px;background:#0d352e;overflow:hidden;
+}
+.chrome[data-bed-menu] .dock>[data-farm-guide-host]{grid-row:1;max-height:22dvh;overflow:auto}
+.chrome[data-bed-menu] .cutawayDashboard{grid-row:3;--font-body:"KQ Baloo 2";font-family:"KQ Baloo 2",system-ui,sans-serif}
+.chrome[data-bed-menu] .cutawayDashboard [data-bed-dashboard]{border:none;box-shadow:none;background:#0b302d;border-radius:0}
+.chrome[data-bed-menu] .cutawayDashboard button[aria-expanded=true]{border-color:transparent;box-shadow:inset 0 -3px #f4c559;color:#ffdc7f}
+@media (orientation:landscape) and (max-height:500px){
+ .chrome[data-bed-menu] .dock{width:min(100%,56rem);grid-template-columns:minmax(0,1fr) min(31%,13rem);grid-template-rows:auto minmax(0,1fr)}
+ .chrome[data-bed-menu] .dock>[data-farm-guide-host]{grid-column:1/-1}
+ .chrome[data-bed-menu] .cutawayDashboard{grid-row:2;grid-column:2;align-self:center;max-height:100%;overflow:auto}
+ .chrome[data-bed-menu] .cutawayDashboard [data-bed-gauge-line]{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.chrome[data-bed-menu] .cutawayDashboard [data-bed-instrument=air] strong{font-size:clamp(10px,2.65vw,11px)}
+.chrome[data-bed-menu] .cutawayDashboard button>span:last-child{font-size:clamp(13px,3.8vw,16px)}
+.menuPanel:not([hidden]){
+ display:grid;grid-template-rows:auto minmax(0,1fr);grid-row:2;grid-column:1;min-height:0;min-width:0;
+ background:#103b32;pointer-events:auto;
+ --font-body:"KQ Baloo 2",system-ui,sans-serif;
+ font:600 clamp(15px,4.1vw,17px)/1.16 var(--font-body);
+}
+.menuPanel>header{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5px 9px 5px 16px}
+.menuPanel>header h2{color:#fff1ce;margin:0;font:750 clamp(21px,6.35vw,27px)/1.12 var(--font-body)}
+.dialog .menuPanel>header button{
+ display:flex;align-items:center;justify-content:center;gap:5px;min-height:clamp(44px,7.2dvh,52px);
+ border:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;
+ border-image:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp")) 40 fill / 14px / 0 stretch;
+ padding:3px 10px 6px;font:800 1.1em/1.05 var(--font-body);color:#fff4d8;
+}
+.menuPanel>.noteBody{
+ display:flex;flex-direction:column;min-height:0;max-height:none;min-width:0;
+ overflow:auto;padding:0;gap:0;overscroll-behavior:contain;scrollbar-width:thin;
+ background:radial-gradient(ellipse at 42% 0%,#fff9e6,#faedc8);color:#103b32;
+}
+.menuPanel>.noteBody>p[role=status]{flex:none;padding:6px 12px;color:#17452f;background:#e4efce;margin:0}
+.menuPanel :is(button,summary):focus-visible{outline:2px solid #d5982e;outline-offset:-3px}
+@media (max-height:580px){.menuPanel>header{padding:1px 5px 2px 11px}}

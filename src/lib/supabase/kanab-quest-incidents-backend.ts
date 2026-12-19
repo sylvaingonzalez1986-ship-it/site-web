@@ -37,7 +37,9 @@ export async function settleKqIncidents(userId: string, clock: Clock) {
       const state = parseKqGameSave(encodeKqSave(row.state));
       if (!state || !state.incidentSimulation) throw new Error("[supabase:kq-incidents] Suivi invalide.");
       if (state.phase === "complete" || state.stageIndex >= 5) return [];
-      return [{ id: row.id, state, updatedAt: row.updated_at, simulation: state.incidentSimulation,
+      const bloom=state.cultureCycle?.events.find(e=>e.kind==="flowering"&&e.status!=="upcoming");
+      return [{ ...(bloom?.openedAt?{floweringDay:kqDay(clock.businessStartedAt!,Date.parse(bloom.openedAt),cutoverMs)}:{}),
+        id: row.id, state, updatedAt: row.updated_at, simulation: state.incidentSimulation,
         plantedDay: kqDay(clock.businessStartedAt!, Date.parse(state.cultureCycle?.plantedAt ?? row.started_at), cutoverMs) }];
     });
     if(runs.some(r=>r.simulation.basilArrival&&r.simulation.basilArrival.day<=day&&r.simulation.basilArrival.day>r.simulation.day)){

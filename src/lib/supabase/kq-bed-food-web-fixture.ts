@@ -34,7 +34,15 @@ export async function exerciseFoodWeb(db:PGlite) {
  for(const scenario of ["cover","deposit","litter","late"]){
   const {web,health}=by(scenario);
   expect(health).toBeGreaterThan(by("bare").health);
+  expect(web.bacteria).toEqual([1,0,0]);
+  expect(web.bacterialRespiration).toEqual([1,0,0]);
   expect(web.grazed).toBe(2);
+  expect(web.feeding?.fungi[0]).toBe(7);
+  expect(web.feeding?.groups.springtails).toBe(true);
+  expect(web.feeding?.groups.epigeic).toBeUndefined();
+  expect(web.feeding?.recycled).toBe(0);
+  expect(web.feeding?.grazed).toBe(2);
+  expect(web.feeding?.returned).toBe(web.droppings);
   expect(web.droppings).toBeGreaterThan(0);
   expect(web.fungi[0]).toBe(9); // 8 + 3 - 2
  }
@@ -62,6 +70,8 @@ export async function exerciseFoodWeb(db:PGlite) {
  expect(direct).toEqual(split);
  expect(direct.deaths).toBeGreaterThanOrEqual(2);
  expect(direct.residues).toBeGreaterThan(0);
+ expect(wet.feeding?.recycled).toBeGreaterThan(0);
+ expect(wet.bacteria).toHaveLength(3);
  expect(wet.host).toBe(3);
  expect(wet.symbiosis).toBe(4);
  expect(wet.accessP).toBe(1);
@@ -92,6 +102,8 @@ export async function exerciseFoodWeb(db:PGlite) {
  const rested=rest.rows[0];
  expect(rested.direct).toEqual(rested.split);
  expect(rested.direct.inputs).toBe(121+6*4*2); // six days of companion senescence
+ expect(rested.next.bacterialRespiration).toEqual([0,0,0]);
+ expect(rested.next.bacteria).toEqual(rested.direct.bacteria?.map(v=>Math.max(0,v-1)));
  expect(rested.next.inputs).toBe(rested.direct.inputs);
  expect(rested.next.soil).toBe(rested.direct.soil);
  expect(isKqBedFoodWeb(rested.next)).toBe(true);
@@ -114,6 +126,7 @@ export async function exerciseFoodWeb(db:PGlite) {
   await db.exec(`DO $verify$
    DECLARE h kq_bed_habitat_history; b kq_living_beds; r kq_runs; sample_at timestamptz;
     rid uuid:=current_setting('kq.food_test')::uuid; prior jsonb; invalid jsonb; j jsonb;
+    seed kq_bed_habitat_history; batch kq_bed_habitat_history; one kq_bed_habitat_history; at_step timestamptz;
    BEGIN
     SELECT * INTO h FROM kq_bed_habitat_history WHERE run_id=rid;
     SELECT * INTO b FROM kq_living_beds WHERE active_run=rid;
@@ -132,6 +145,27 @@ export async function exerciseFoodWeb(db:PGlite) {
     IF (j->>'exports')::int<>2 OR (j->>'deaths')::int<>0 THEN RAISE EXCEPTION 'removal'; END IF;
     UPDATE kq_bed_habitat_history SET closed_at=sample_at WHERE run_id=rid RETURNING food_web INTO j;
     IF NOT kq_bed_food_valid(j) OR (j->>'host')::int<>0 OR (j->>'symbiosis')::int<>0 THEN RAISE EXCEPTION 'close'; END IF;
+    -- The same dry interval must produce the same ledger even when batched.
+    seed:=h; seed.mycorrhiza:=NULL; seed.mycelium:=ARRAY[0,0,0]::smallint[];
+    seed.pockets:='{"water":[37,37,37]}';
+    seed.food_web:=prior||jsonb_build_object('organic',10,'soil',0,'dormant',0,'fauna',0,
+      'residues',0,'respired',0,'exports',0,'symbiosis',0,'accessP',0,'host',0,'inputs',18,
+      'bacteria',ARRAY[5,3,0],'bacterialRespiration',ARRAY[2,1,0],'fungi',ARRAY[0,0,0]);
+    IF NOT kq_bed_food_valid(seed.food_web) OR kq_bed_food_valid(seed.food_web-'bacterialRespiration')
+      OR kq_bed_food_valid(seed.food_web||'{"bacterialRespiration":[2,1,1]}'::jsonb)
+      OR kq_bed_food_valid(seed.food_web||'{"bacterialRespiration":[2,2,0]}'::jsonb)
+      THEN RAISE EXCEPTION 'inconsistent bacterial respiration'; END IF;
+    batch:=kq_bed_food_settle(kq_bed_feed(seed,b,sample_at,true,5),seed,r,sample_at,0,5);
+    one:=seed;
+    FOR i IN 0..4 LOOP
+     at_step:=kq_game_elapsed_deadline(sample_at,i*21600::numeric,rpc_kq_game_clock_cutover());
+     one:=kq_bed_food_settle(kq_bed_feed(one,b,at_step,true,1),one,r,at_step,0,1);
+    END LOOP;
+    IF batch.food_web IS DISTINCT FROM one.food_web THEN RAISE EXCEPTION 'dry interval drift % / %',batch.food_web,one.food_web; END IF;
+    seed.pockets:='{"water":[37,38,37]}';
+    one:=kq_bed_feed(seed,b,sample_at,false,1);
+    IF one.food_web->'bacterialRespiration' IS DISTINCT FROM '[0,1,0]'::jsonb THEN
+     RAISE EXCEPTION 'neighbouring dry layer reactivated'; END IF;
     invalid:=jsonb_set(j,'{inputs}','0');
     BEGIN
      UPDATE kq_bed_habitat_history SET food_web=invalid WHERE run_id=rid;

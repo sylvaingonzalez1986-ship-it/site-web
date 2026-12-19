@@ -1,3 +1,4 @@
+import {isKqPbiPlacement} from "@/lib/kq-pbi-placement";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { isKqCareSector } from "@/lib/kanab-quest-care-spatial";
 import { NextResponse } from "next/server";
@@ -18,6 +19,9 @@ export async function POST(request: Request, context: { params: Promise<{ runId:
     raw = await boundedBody.body.json(); } catch { return NextResponse.json({ error: "Corps JSON invalide." }, { status: 400 }); }
   const body = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
   if (typeof body.requestKey !== "string" || (body.action !== "basic" && typeof body.productCode !== "string")
+    || (body.expectedPbiCoverage !== undefined && (!body.placement || typeof body.expectedPbiCoverage !== "number"
+      || !Number.isSafeInteger(body.expectedPbiCoverage) || body.expectedPbiCoverage < 2 || body.expectedPbiCoverage > 1600))
+    || (body.placement !== undefined && (!body.target || !isKqPbiPlacement(body.placement)))
     || (body.target !== undefined && (body.action === "basic" || !isKqCareSector(body.target)))
     || (body.action !== undefined && body.action !== "basic") || (body.action === "basic" && body.productCode !== undefined)
     || (body.expectedUpdatedAt !== undefined && typeof body.expectedUpdatedAt !== "string")) {
@@ -35,6 +39,8 @@ export async function POST(request: Request, context: { params: Promise<{ runId:
       ...(body.action === "basic" ? { action: "basic" as const, basicPriceCents: body.basicPriceCents as number } : { productCode: body.productCode as string }),
       ...(typeof body.expectedUpdatedAt === "string" ? { expectedUpdatedAt: body.expectedUpdatedAt } : {}),
       ...(body.target !== undefined ? { target: body.target } : {}),
+      ...(typeof body.expectedPbiCoverage === "number" ? { expectedPbiCoverage: body.expectedPbiCoverage } : {}),
+      ...(isKqPbiPlacement(body.placement)?{placement:body.placement}:{}),
     }), { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Intervention impossible." }, { status: 409 }); }
 }

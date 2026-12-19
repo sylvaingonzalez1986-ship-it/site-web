@@ -1,8 +1,9 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
 
-const deps=vi.hoisted(()=>({session:vi.fn(),care:vi.fn(),rpc:vi.fn(),rate:vi.fn(),log:vi.fn()}));
+const deps=vi.hoisted(()=>({session:vi.fn(),care:vi.fn(),cycles:vi.fn(),rpc:vi.fn(),rate:vi.fn(),log:vi.fn()}));
 vi.mock("@/lib/customer-backend",()=>({getCurrentCustomerSessionByBackend:deps.session}));
-vi.mock("@/lib/supabase/kanab-quest-warehouse-care-backend",()=>({getKqWarehouseCare:deps.care}));
+vi.mock("@/lib/supabase/kanab-quest-warehouse-care-backend",()=>({getKqWarehouseCare:deps.care,getKqWarehouseCareWithClock:deps.care}));
+vi.mock("@/lib/supabase/kanab-quest-culture-cycle-backend",()=>({settleKqCultureCycles:deps.cycles}));
 vi.mock("@/lib/supabase/admin",()=>({createSupabaseServiceClient:()=>({rpc:deps.rpc})}));
 vi.mock("@/lib/kanab-quest-player-request-access",()=>({isKqGameRequestEnabled:async()=>true}));
 vi.mock("@/lib/security-rate-limit",()=>({getRequestIp:()=>"test",hitRateLimit:deps.rate,logRateLimitRejection:deps.log}));
@@ -23,6 +24,25 @@ describe("remise à jour des relevés du bac",()=>{
    expect(deps.care).toHaveBeenCalledWith("owner");
    expect(deps.care.mock.invocationCallOrder[0]).toBeLessThan(deps.rpc.mock.invocationCallOrder[0]);
    expect(deps.rpc).toHaveBeenCalledWith("rpc_kq_medium",{p_user_id:"owner",p_request_key:null,p_command:null});
+ });
+ it.each([
+   {action:"bed-olla-install",litres:6,x:450,expectedCents:2600},
+   {action:"bed-olla-refill"},
+   {action:"bed-topdress",origin:"collect",material:"garden-greens",expectedCents:0,expectedMinutes:90}
+ ])("règle les arrosages avant $action et ne relance pas le calcul des cycles",async fields=>{
+   const requestKey="4cbce7ad-f7d2-48c3-85ce-f215b4439772";
+   const command={...fields,zoneId:"bac",expectedRevision:2};
+   const post=()=>POST(new Request(url,{method:"POST",
+     headers:{"Content-Type":"application/json",[KQ_MEDIUM_ACCOUNT]:"owner"},body:JSON.stringify({...command,requestKey})}));
+   deps.care.mockRejectedValueOnce(new Error("offline"));
+   expect((await post()).status).toBe(503);
+   expect(deps.rpc).not.toHaveBeenCalled();
+   deps.care.mockClear();
+   expect((await post()).status).toBe(200);
+   expect(deps.care).toHaveBeenCalledOnce();
+   expect(deps.care.mock.invocationCallOrder[0]).toBeLessThan(deps.rpc.mock.invocationCallOrder[0]);
+   expect(deps.cycles).not.toHaveBeenCalled();
+   expect(deps.rpc).toHaveBeenCalledWith("rpc_kq_medium",{p_user_id:"owner",p_request_key:requestKey,p_command:command});
  });
  it("sert le journal à deux lecteurs, sans régler la prochaine échéance de culture",async()=>{
    const snapshot={cashCents:10000,livingSoil:{beds:{bac:{timeline:{events:[{kind:"sow",at:"2026-12-14T08:30:00Z"}]}}}}};

@@ -417,6 +417,12 @@
 .examination .incidentTreatmentChoices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
 .incidentTreatmentChoices button { justify-content: center; min-height: 44px; margin: 0; width: 100%; }
 .incidentTreatmentChoices button[aria-expanded="true"] { outline: 2px solid #086256; outline-offset: -2px; }
+.incidentTreatmentChoices[data-bed-treatment] .qualityLink {
+  border: 1px solid #988352; border-radius: .4rem; border-image: none; background: #fff9e9; color: #17352b;
+}
+.incidentTreatmentChoices[data-bed-treatment] .qualityLink[aria-expanded="true"] { background: #d3ecdf; }
+.incidentTreatmentChoices[data-bed-treatment="multi"] [data-bed-care-pbi] { grid-column: 1 / -1; }
+.incidentTreatmentChoices[data-bed-treatment] [data-bed-care-pbi] { background: #174e42; color: #fff8df; border-color: #174e42; }
 .incidentTreatmentChoices small, .incidentTreatmentList small { display: block; font-size: .79rem; }
 .incidentTreatmentList { list-style: none; padding: 0; margin: .35rem 0; }
 .incidentTreatmentList [data-incident-product], .incidentTreatmentUnavailable { width: 100%; min-height: 56px; display: flex; align-items: center; gap: .55rem;

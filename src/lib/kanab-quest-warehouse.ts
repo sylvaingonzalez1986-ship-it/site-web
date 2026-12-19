@@ -4,7 +4,7 @@ import { isKqDryingClimateSettings, type KqDryingClimateSettings } from "./kanab
 import { KQ_WAREHOUSE_CATALOG, getKqWarehouseDeviceQualityBonus, type KqWarehouseDevice } from "./kanab-quest-warehouse-catalog";
 import { KQ_WAREHOUSE_HANDLING_CART, KQ_WAREHOUSE_OPTION_CODE_COUNT, KQ_WAREHOUSE_OPTION_LIMITS, KQ_WAREHOUSE_LEGACY_OPTION_LIMITS,
   getKqWarehouseOption, getKqWarehouseOptionLine, getKqWarehouseZoneModuleEffect, getKqWarehouseZoneOptionQuantity,
-  isKqWarehouseLegacyZoneOption, validateKqWarehouseOptionCodes, type KqWarehouseOptionLine } from "./kanab-quest-warehouse-options";
+  isKqWarehouseLegacyZoneOption, isKqWarehouseRetiredDripCode, validateKqWarehouseOptionCodes, type KqWarehouseOptionLine } from "./kanab-quest-warehouse-options";
 import { hasKqWarehouseHandling, isKqWarehouseHandlingCode, validateKqWarehouseHandlingPlacements, type KqWarehouseHandlingPlacement } from "./kanab-quest-warehouse-handling";
 import { assertKqWarehouseCondition, getKqWarehouseZoneCondition, isKqWarehouseCondition, type KqWarehouseCondition } from "./kanab-quest-warehouse-condition";
 import { getKqWarehouseAirCoverage, getKqWarehouseAirPlacements, validateKqWarehouseAirPlacements, withKqWarehouseAirService, type KqWarehouseAirPlacement, type KqWarehouseAirService, type KqWarehouseAirZoneCoverage } from "./kanab-quest-warehouse-air";
@@ -623,8 +623,18 @@ function getWarehouseFloorPreparationArea(state: KqWarehouseState) {
     + (state.stationPlacements ?? []).filter(station => station.code !== "SIM-HYGIENE-03").length;
 }
 
-/** No implicit sale: removing a zone or replacing a device keeps existing assets in reserve. */
+/** Historical plans and simulations can still be priced with the original equipment. */
 export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWarehouseState): KqWarehouseQuote {
+  return calculateWarehouseQuote(candidate, previous, "simulation");
+}
+
+/** Use this for player drafts and purchases, with the saved inventory as the source of ownership. */
+export function getKqWarehousePlanQuote(candidate: KqWarehouseState, previous: KqWarehouseState): KqWarehouseQuote {
+  return calculateWarehouseQuote(candidate, previous, "plan");
+}
+
+/** No implicit sale: removing a zone or replacing a device keeps existing assets in reserve. */
+function calculateWarehouseQuote(candidate: KqWarehouseState, previous: KqWarehouseState | undefined, mode: "plan" | "simulation"): KqWarehouseQuote {
   if (previous?.postHarvestLayout === 1 && candidate.postHarvestLayout === undefined) candidate = { ...candidate, postHarvestLayout: 1 };
   // Older 2D clients omit this optional field. Only an explicit array replaces it.
   if (candidate.partitions === undefined && previous?.partitions !== undefined) candidate = { ...candidate, partitions: previous.partitions };
@@ -672,6 +682,9 @@ export function getKqWarehouseQuote(candidate: KqWarehouseState, previous?: KqWa
   }
   const requiredOptions = new Map(optionDemand.map(item => [item.code, item.quantity]));
   for (const [code, quantity] of targetOptions) {
+    if (mode === "plan" && isKqWarehouseRetiredDripCode(code) && quantity > (ownedOptions.get(code) ?? 0)) {
+      throw new Error("Le goutte-à-goutte n’est plus en vente. Tu peux arroser à la main ou utiliser des ollas.");
+    }
     if (quantity <= Math.max(ownedOptions.get(code) ?? 0, requiredOptions.get(code) ?? 0)) continue;
     if (getKqWarehouseOption(code)?.unit === "device") throw new Error("Affecte chaque nouvel appareil à une zone de culture avant de confirmer l’achat.");
     if (candidate.stationPlacements !== undefined && isKqWarehouseStationCode(code)) throw new Error("Place les nouveaux postes communs sur le plan avant de les acheter.");

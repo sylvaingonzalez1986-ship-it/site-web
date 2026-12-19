@@ -411,3 +411,11 @@
 .colonyPanel[data-visual-fauna] .faunaChoices :is(li>small,li>strong,details>small){color:#fff1d2;padding-inline-start:0}
 .colonyPanel[data-visual-fauna] .faunaChoices li>button{margin-inline-start:0}
 .colonyPanel[data-visual-fauna] .faunaChoices summary{cursor:pointer;min-height:44px;align-content:center}
+.aquariumEntry .bedQuick{display:flex;align-items:center;gap:.45rem;margin-block:0 .45rem}
+.aquariumEntry .bedQuick button{
+  flex:1 1 0;min-width:0;min-height:44px;padding:.4rem .1rem;
+  font:700 clamp(.76rem,3.55cqi,.92rem)/1.2 system-ui,sans-serif;
+  color:#153d33;background:#105d4910;border:1px solid #406a554f;border-radius:.42rem;cursor:pointer;
+}
+.aquariumEntry .bedQuick button:is(:hover,:focus-visible){color:#fff3d4;background:#164a3e}
+.aquariumEntry .bedQuick button:disabled{opacity:.5;cursor:default}

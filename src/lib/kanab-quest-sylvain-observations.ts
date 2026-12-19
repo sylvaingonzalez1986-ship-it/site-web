@@ -21,8 +21,8 @@ const discoveries: { id: SylvainLessonId; context: string; evidence?: string }[]
   { id: "mulch", context: "[data-mulch-nutrients] > summary", evidence: "[data-mulch-nutrients][open]" },
   { id: "coverage", context: "[data-coverage-details]:not([data-coverage-details=zone])", evidence: "[data-coverage-details] details[open]" },
   { id: "cleaning", context: "[data-warehouse-clean-step]:enabled, [data-sylvain-cleaning-pending]", evidence: "[data-sylvain-seen~=cleaning]" },
-  { id: "irrigation", context: "[data-irrigation-zone-settings] > summary, [data-irrigation-open-station][data-sylvain-target~=irrigation]:enabled[aria-expanded=false]",
-    evidence: "[data-irrigation-zone-settings][open], [data-irrigation-section=network] [data-irrigation-link-status]" },
+  { id: "irrigation", context: "[data-irrigation-zone-settings] > summary, [data-bed-water-settings]:enabled, [data-water-manual]:enabled, [data-water-follow]:enabled",
+    evidence: "[data-irrigation-zone-settings][open]" },
   { id: "inputs", context: "[data-care-hub-tool=stock]:enabled, [data-zone-intrants] > summary, [data-zone-restock] > summary",
     evidence: "[data-irrigation-tools] [data-care-shelf], [data-zone-intrants][open] [data-care-zone-product], [data-zone-restock][open] [data-supply-stock]" },
   { id: "nutrition", context: "[data-sylvain-target~=nutrition-open], [data-nutrient-select][data-known=true]", evidence: "[data-loic-nutrient-read]" },
@@ -169,8 +169,10 @@ export function readSylvainObservations(root: ParentNode, currentCycle?: KqLoicC
   if (cleaningPending === "vacuum" || cleaningPending === "mop") {
     hints.cleaning = `${cleaningPending === "vacuum" ? "L’aspiration" : "Le lavage"} est en cours. Tu peux quitter l’entrepôt et revenir à l’échéance affichée.`;
   } else if (find("[data-sylvain-cleaning-renew=true]")) hints.cleaning = "L’aspiration a expiré. Tu peux relancer un passage avec l’aspirateur que tu possèdes déjà. L’écran indique les heures et l’échéance du passage.";
-  if (find("[data-irrigation-zone-settings]:not([open]) > summary")) hints.irrigation = "Ouvre les réglages du bac pour vérifier son raccordement.";
-  else if (find("[data-irrigation-open-station][data-sylvain-target~=irrigation][aria-expanded=false]:enabled")) hints.irrigation = "Ouvre la centrale pour vérifier les zones desservies.";
+  if (find("[data-irrigation-zone-settings]:not([open]) > summary")) hints.irrigation = "Ouvre les réglages du bac pour vérifier la cible d’humidité.";
+  else if (find("[data-water-manual]:enabled")) hints.irrigation = "Ouvre « Arroser le sol » pour vérifier les réglages sans confirmer d’arrosage.";
+  else if (find("[data-water-follow]:enabled")) hints.irrigation = "Ouvre le suivi de l’arrosage pour vérifier la cible et les passages programmés.";
+  else if (find("[data-bed-water-settings]:enabled")) hints.irrigation = "Ouvre « Réglages et suivi » pour vérifier les arrosages prévus.";
   if (find("[data-zone-intrants]:not([open]) > summary")) hints.inputs = "Ouvre « Choisir un intrant » pour consulter les réserves sans les utiliser.";
   else if (find("[data-care-hub-tool=stock][aria-expanded=false]")) hints.inputs = "Ouvre « Intrants » pour vérifier les quantités disponibles.";
   if (find("[data-plan-inspect-crop]:enabled[data-alert=true]")) hints.care = "Examine les signes de cette culture avant de décider si tu interviens.";

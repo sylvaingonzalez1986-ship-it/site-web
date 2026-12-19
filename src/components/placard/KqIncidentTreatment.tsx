@@ -30,13 +30,17 @@ const categories = [{ kind: "pbi", name: "Auxiliaires (PBI)", icon: Bug }, { kin
 type TreatmentTarget = { sector: KqCareSector; target: string; onApply: (code: string, sector: KqCareSector, key: string) => Promise<void>; zoneId?: never }
   | { sector?: never; target?: never; onApply?: never; zoneId: string };
 
-export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, loading, reserveError, disabled, onLoad, onApply, onOrder, onPendingChange }: TreatmentTarget & {
+export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, loading, reserveError, disabled, onLoad, onApply, onOrder, onPendingChange, onOpenPbi }: TreatmentTarget & {
   state: KqGameState; reserve: KqCareReserveSnapshot | null;
   loading: boolean; reserveError: string; disabled: boolean; onLoad: () => void;
   onOrder?: (code: string, key: string, price: number) => Promise<void>;
   onPendingChange?: (pending: boolean) => void;
+  onOpenPbi?: () => void;
 }) {
   const reserveOnly = !sector;
+  // The cutaway can point to the front row or the whole zone. Keep the
+  // exact observed sector available even when it is hidden behind that row.
+  const exactSector = sector && (state.warehouse?.activeAreaM2 ?? 1) > 1;
   const [kind, setKind] = useState<Category | null>(null);
   const [choice, setChoice] = useState<{ code: string; key: string } | null>(null);
   const [order, setOrder] = useState<{code:string; key:string; price:number; retry?:boolean} | null>(null);
@@ -90,13 +94,15 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
   };
   return <section ref={panel} className={styles.incidentTreatment} aria-labelledby={id} data-incident-treatment={!reserveOnly || undefined} data-care-stock-only={reserveOnly || undefined}>
     <h4 id={id} tabIndex={-1} data-incident-treatment-title>{reserveOnly ? "Réserve de soins" : "Choisir un soin"}</h4>
-    {reserveOnly && <p>Les commandes rejoignent la réserve commune. Aucun soin n’est appliqué depuis cette liste.</p>}
+    {reserveOnly && !onOpenPbi && <p>Les commandes rejoignent la réserve commune. Aucun soin n’est appliqué depuis cette liste.</p>}
     {pending && !choice ? <p role="status">Soin en cours sur cette case. Le bilan indiquera si le problème a ralenti ou s’il est maîtrisé.</p> : <>
-      {!choice && <div className={styles.incidentTreatmentChoices}>
-        {categories.map(({ kind: value, name, icon: Icon }) => <button key={value} data-incident-category={value} type="button" className={styles.qualityLink}
+      {!choice && <div className={styles.incidentTreatmentChoices} data-bed-treatment={onOpenPbi ? exactSector ? "multi" : "simple" : undefined}>
+        {onOpenPbi && <button type="button" data-bed-care-pbi className={styles.qualityLink}
+          disabled={disabled || sending || !!order} onClick={onOpenPbi}>Placer des auxiliaires</button>}
+        {categories.filter(c => !onOpenPbi || c.kind !== "pbi" || exactSector).map(({ kind: value, name, icon: Icon }) => <button key={value} data-incident-category={value} type="button" className={styles.qualityLink}
           aria-expanded={kind === value} aria-controls={kind === value ? id + "-products" : undefined} disabled={disabled || sending || !!order}
           onClick={() => { setKind(kind === value ? null : value); if (kind !== value && !reserve && !loading) onLoad(); }}>
-          <Icon size={18} aria-hidden="true" /><span>{name}{reserve ? <small>{countLabel(items.filter(p => p.kind === value).length, "produit")} en réserve</small> : null}</span>
+          {!onOpenPbi && <Icon size={18} aria-hidden="true" />}<span>{onOpenPbi && value === "pbi" ? "Auxiliaires sur cette case" : name}{reserve ? <small>{countLabel(items.filter(p => p.kind === value).length, "produit")} en réserve</small> : null}</span>
         </button>)}
       </div>}
       {kind && !choice && <div id={id + "-products"}>
@@ -137,7 +143,7 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
                   <small>{productUse(p.targets) || "Usage polyvalent"}</small>
                   {delivery && <><p role="status" tabIndex={-1} data-incident-delivery={p.code}>En livraison · arrivée le {formatKqCareDelivery(delivery)} (heure locale)</p>
                     <button type="button" className={styles.basicCare} disabled={disabled || sending} onClick={onLoad}>Actualiser la réserve</button></>}
-                  {!delivery && order?.code !== p.code && <small>{orderable ? "Hors stock" : canOrder(p.code) ? "Hors stock · tarif à vérifier" : "Hors stock · Gestion de l’entrepôt → Réserve"}</small>}
+                  {!delivery && order?.code !== p.code && <small>{canOrder(p.code) && !orderable ? "Hors stock · tarif à vérifier" : "Hors stock"}</small>}
                   {!delivery && orderable && order?.code !== p.code && <button type="button" className={styles.qualityLink}
                     aria-label={`Commander ${p.name} · ${formatKqCash(price)} · ${KQ_CARE_DELIVERY_HOURS} h de jeu`}
                     data-sciarid-order={isSciarid || undefined} data-incident-order={p.code}

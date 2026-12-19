@@ -16,6 +16,16 @@ function fixture(initial = createKqReleveProduction()) {
 }
 
 describe("La relève — native warehouse transport", () => {
+  it("refuse une ancienne commande de centrale sans modifier le budget ni le plan", async () => {
+    const farm = fixture();
+    const before = structuredClone(farm.get());
+    const state = { ...suggestKqRelevePlan(before), optionInventory: [{ code: "SIM-WATER-03", quantity: 1 }] };
+    const response = await farm.patch({ state, expectedRevision: before.revision, expectedCostCents: starterCostCents });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toMatch(/goutte-à-goutte/);
+    expect(farm.get()).toEqual(before);
+    expect(farm.publish).not.toHaveBeenCalled();
+  });
   it("saves the quoted equipment once and returns the updated cash and revision", async () => {
     const farm = fixture();
     const before = structuredClone(farm.get());

@@ -175,6 +175,93 @@ describe("bilan persistant du soin après une absence", () => {
       expect((await db.query("SELECT count(*)::int count FROM kq_care_interventions")).rows[0]).toEqual({count:0});
       // Fixture clock only: move the batch to just after its arrival.
       await db.query("UPDATE kq_warehouse_live_batches SET available_from=clock_timestamp()-interval '1 second',use_by=clock_timestamp()+interval '48 hours' WHERE user_id=$1",[owner]);
+      if (code==="CARE-STRATIOLAELAPS"&&origin) {
+        // A newly bought pack must be usable from the bed, including on an
+        // existing run which had no stock at sowing. Exercise the exact shop
+        // command, its receipt, the prior filter and the updated SQL together.
+        const patch=await sql("20261219180000_kq_pbi_zone_release");
+        await db.exec("BEGIN");
+        try {
+          const products=["CARE-APHIDIUS","CARE-PHYTOSEIULUS","CARE-SWIRSKII","CARE-ORIUS","CARE-CHRYSOPERLA","CARE-COCCINELLA","WAREHOUSE-PBI"];
+          const packs=(await db.query<{code:string;charges:number;pack_price:number}>(
+            "SELECT code,charges,pack_price FROM kq_supply_packs() WHERE code=ANY($1::text[]) ORDER BY code",[products])).rows;
+          expect(packs).toHaveLength(7);
+          await db.query("UPDATE kq_equipment_wallets SET cash_cents=100000 WHERE user_id=$1",[owner]);
+          let wallet=100000;
+          for(const pack of packs){
+            const requestKey=randomUUID(), command={action:"purchasePack",code:pack.code,quantity:1,expectedCents:pack.pack_price,requestKey};
+            for(let attempt=0;attempt<2;attempt++)
+              await db.query("SELECT rpc_kq_warehouse_preparation_command($1,$2,$3)", [owner,requestKey,command]);
+            wallet-=pack.pack_price;
+          }
+          expect((await db.query("SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1",[owner])).rows[0]).toEqual({cash_cents:wallet});
+          const available=async()=> (await db.query<{available:number}>(
+            "SELECT available FROM kq_supply_run_stock($1) WHERE run_id=$2 AND code=ANY($3::text[]) ORDER BY code",
+            [owner,ids[0],products])).rows.map(p=>p.available);
+          expect(await available()).toEqual(packs.map(()=>0));
+          await db.exec(patch.replace(/^BEGIN;/,"").replace(/COMMIT;\s*$/,""));
+          expect(await available()).toEqual(packs.map(p=>p.code==="WAREHOUSE-PBI"?1:p.charges));
+          const coccinelles="CARE-COCCINELLA";
+          await db.query("INSERT INTO kq_warehouse_run_inputs(run_id,code,reserved,consumed,held_units) VALUES($1,$2,1,0,'{[0,1)}')",[ids[1],coccinelles]);
+          const counts=async()=> (await db.query<{available:number}>(
+            "SELECT available FROM kq_supply_run_stock($1) WHERE code=$2 ORDER BY zone_id",[owner,coccinelles])).rows.map(p=>p.available);
+          expect(await counts()).toEqual([4,5]);
+          await db.query("SELECT kq_warehouse_consume_inputs($1,$2,$3)",[owner,ids[0],{[coccinelles]:4}]);
+          expect(await counts()).toEqual([0,1]);
+          await db.query("UPDATE kq_warehouse_live_batches SET use_by=clock_timestamp()-interval '1 second' WHERE user_id=$1 AND code=$2",[owner,coccinelles]);
+          expect(await counts()).toEqual([0,0]);
+        } finally {await db.exec("ROLLBACK");}
+        await db.exec(patch);
+        expect((await db.query("SELECT has_function_privilege('authenticated','public.rpc_kq_apply_pbi_zone(uuid,uuid,text,uuid,timestamptz,jsonb,jsonb,integer)','execute') AS allowed")).rows[0]).toEqual({allowed:false});
+        // Repeat the paid release with exactly five stock units. These checks
+        // run in an isolated branch so the original single-cell test is intact.
+        for (const area of [5,10]) {
+          await db.exec("BEGIN");
+          try {
+            const state=structuredClone(runs[0]);
+            state.warehouse!.activeAreaM2=area;
+            const zone=state.warehouse!.zones.find(z=>z.id==="A")!;
+            zone.width=5;zone.height=area/5;
+            await db.query("UPDATE kq_runs SET state=$1 WHERE id=$2",[state,ids[0]]);
+            const anchor={zoneId:"A",x:3,y:0};
+            const next=applyKqCareProduct(state,code,anchor);
+            const simulation=kqQueueRunCare(state,code,careKey,anchor,undefined,origin,area);
+            const releaseZone=(quoted:number=area,submitted=simulation)=>db.query<{data:{pbiCoverage:number;replayed:boolean;inventory:{productCode:string;quantity:number}[]}}>(
+              "SELECT rpc_kq_apply_pbi_zone($1,$2,$3,$4,$5,$6,$7,$8) data",
+              [owner,ids[0],code,careKey,version,next,submitted,quoted]);
+            const refused=async(quoted:number,reason:string,submitted=simulation)=>{
+              await db.exec("SAVEPOINT before_release");
+              await expect(releaseZone(quoted,submitted)).rejects.toThrow(reason);
+              await db.exec("ROLLBACK TO before_release");
+            };
+            await refused(area-1,"kq_care_price_changed");
+            await refused(area,"kq_care_invalid_target",queued);
+            if(area===10){
+              await refused(area,"kq_pbi_zone_stock");
+              expect((await db.query("SELECT count(*)::int count FROM kq_care_interventions")).rows[0]).toEqual({count:0});
+              expect((await db.query("SELECT quantity FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2",[owner,code])).rows[0]).toEqual({quantity:5});
+              expect((await db.query("SELECT state FROM kq_runs WHERE id=$1",[ids[0]])).rows[0]).toEqual({state});
+              // This run was seeded with historic inventory. Without a seed
+              // record the old charges must remain unavailable to this zone.
+              await db.query("INSERT INTO kq_warehouse_run_inputs(run_id,code,reserved,consumed,seed_units) VALUES($1,$2,0,0,'{}')",[ids[0],code]);
+              await db.query("INSERT INTO kq_care_inventory(user_id,product_code,quantity,area_quantity) VALUES($1,$2,0,5)",[owner,code]);
+            }
+            const paid=(await releaseZone()).rows[0].data;
+            expect(paid).toMatchObject({pbiCoverage:area,replayed:false});
+            const persisted=(await db.query<{state:KqGameState}>("SELECT state FROM kq_runs WHERE id=$1",[ids[0]])).rows[0].state;
+            expect(projectKqBedPbi(ids[0],"A",persisted.incidentSimulation,false,area)).toMatchObject({
+              status:"current",population:{area,total:50*area},releases:[{origin,code,population:{initial:50*area}}]
+            });
+            expect(paid.inventory.find(p=>p.productCode===code)?.quantity??0).toBe(0);
+            expect((await releaseZone()).rows[0].data).toMatchObject({pbiCoverage:area,replayed:true});
+            await refused(area-1,"kq_care_request_mismatch");
+            expect((await db.query("SELECT pbi_zone_units FROM kq_care_interventions")).rows).toEqual([{pbi_zone_units:area}]);
+            expect((await db.query("SELECT consumed FROM kq_warehouse_run_inputs WHERE run_id=$1 AND code=$2",[ids[0],code])).rows[0]).toEqual({consumed:area});
+            expect((await db.query("SELECT quantity FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2",[owner,code])).rows[0]).toEqual({quantity:0});
+            expect((await db.query("SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1",[owner])).rows[0]).toEqual({cash_cents:20000-price});
+          } finally {await db.exec("ROLLBACK");}
+        }
+      }
       const first=(await confirm()).rows[0].data;
       expect(first).toMatchObject({chargedCents:0,replayed:false});
       expect(first.state.incidentSimulation?.interventions[0]).toMatchObject({action:code,effect:"pending",dueDay:due});
@@ -218,7 +305,7 @@ describe("bilan persistant du soin après une absence", () => {
           expect(projection.releases).toMatchObject([{id:`pbi:${ids[0]}:${careKey}`,visible,life:{stage,parentPresent}}]);
           expect(projectKqBedPbi(ids[1],"B",(await read(ids[1])).state.incidentSimulation)).toEqual({status:"current",releases:[]});
           const {life}=projection.releases[0];
-          const noRelay={...start,pbiCohorts:start.pbiCohorts?.map(({relayEnabled:_,...c})=>c)};
+          const noRelay={...start,pbiCohorts:start.pbiCohorts?.map(c=>({...c,relayEnabled:undefined}))};
           const pressure=persisted.incidents[0].pressure;
           const controlPressure=advanceKqIncidents(noRelay,day,[]).incidents[0].pressure;
           expect(pressure).toBe(day>=23&&day<45?controlPressure-4:controlPressure);
@@ -228,7 +315,7 @@ describe("bilan persistant du soin après une absence", () => {
         }
         expect(trace.at(-1)).toMatchObject({endedDay:45,endReason:"age"});
         // After the brood expires, pressure can catch up but the receipt is unchanged.
-        const {pbiCohorts:_,...without}=start;
+        const without={...start,pbiCohorts:undefined};
         const persisted=(await read(ids[0])).state.incidentSimulation!;
         const control=advanceKqIncidents(without,endDay,[]);
         expect(persisted.incidents).toEqual(control.incidents);

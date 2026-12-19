@@ -1,7 +1,7 @@
 import { KQ_ACTIVE_CARDS, isKqCultureDead } from './kanab-quest-game';
 import { getKqCardArtwork } from './kanab-quest-artwork';
 import { KQ_BUDDIE_ROTATION_REQUIRED } from './kanab-quest-buddie-rotation';
-import { getKqWarehouseQuote, getKqWarehouseSummary, isKqWarehouseState } from './kanab-quest-warehouse';
+import { getKqWarehousePlanQuote, getKqWarehouseSummary, isKqWarehouseState } from './kanab-quest-warehouse';
 import { applyKqReleveProductionAction, type KqReleveProductionState } from './kanab-quest-releve-production';
 
 export type ReleveProductionStore = { getState: () => KqReleveProductionState; setState: (state: KqReleveProductionState) => void };
@@ -53,7 +53,7 @@ export function createReleveWarehouseTransport(store: ReleveProductionStore): ty
         if (method === 'PATCH') {
           const body = JSON.parse(typeof init?.body === 'string' ? init.body : input instanceof Request ? await input.text() : '{}');
           if (!isKqWarehouseState(body.state) || body.expectedRevision !== current.revision) return Response.json({ error: 'Ce plan a changé. Actualise avant de continuer.' }, { status: 409 });
-          const quote = getKqWarehouseQuote(body.state, current.warehouse);
+          const quote = getKqWarehousePlanQuote(body.state, current.warehouse);
           if (quote.totalCostCents !== body.expectedCostCents) return Response.json({ error: 'Le devis a changé. Vérifie le montant avant de confirmer.' }, { status: 409 });
           let next = applyKqReleveProductionAction(current, { type: 'draft', warehouse: body.state });
           next = applyKqReleveProductionAction(next, { type: 'save-plan' });

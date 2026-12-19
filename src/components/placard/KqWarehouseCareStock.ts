@@ -32,7 +32,7 @@ export function getWarehouseCareShelfProducts(state: KqWarehouseCareSnapshot, st
       station.status === "ready" && station.productCode === code && station.remainingLitres > 0);
     return {
       id: code, recipe: code, name: nutritionProducts[code], family: "Nourrir",
-      shape: index === 0 ? "jug" : "bottle", method: "En cuve ou au pied", quantity, available: quantity > 0 || prepared,
+      shape: index === 0 ? "jug" : "bottle", method: state.network.stations.length ? "En cuve ou au pied" : "Apport manuel au pied", quantity, available: quantity > 0 || prepared,
       stockLabel: prepared ? "Solution en cuve" : `${quantity} dose${quantity === 1 ? "" : "s"}`,
     };
   });

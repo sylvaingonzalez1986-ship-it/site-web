@@ -1,0 +1,96 @@
+.menu{--line:#d1b87b;--green:#113e32;--soft:#435944;min-width:0;line-height:1.15;font:600 clamp(15px,4.1vw,17px)/1.16 "KQ Baloo 2",system-ui,sans-serif;color:var(--green)}
+.menu nav{display:grid;grid-template-columns:.94fr 1.12fr 1.35fr;padding:5px 5px 7px;gap:3px;background:#103b32;border-bottom:2px solid #dcb357;position:sticky;top:0;z-index:1}
+.content{padding:10px 15px}
+.menu[data-life-view=fauna] .extras [data-bed-food-web],.menu[data-life-view=microbes] .extras>:not([data-bed-food-web]){display:none}
+.pbi:empty::before{content:"Pas de relevé des auxiliaires pour ce bac."}
+.menu.menu nav button,.menu.menu button.observe,.menu.menu [data-bed-pbi-place]{
+ --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+ min-height:clamp(44px,7.2dvh,52px);min-width:0;
+ border:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;
+ border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
+ padding:3px 4px 6px;font:800 1.1em/1.05 "KQ Baloo 2",system-ui,sans-serif;color:#fff4d8;
+}
+.menu.menu button.observe,.menu.menu [data-bed-pbi-place],.menu.menu nav button[aria-pressed=true]{
+ --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+ color:#122f2c;
+}
+.menu.menu button.observe,.menu.menu [data-bed-pbi-place]{display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.menu.menu button:active:enabled{transform:translateY(2px);filter:brightness(.93)}
+.menu.menu :is(button,summary,select):focus-visible{outline:2px solid #e08c1b;outline-offset:-3px}
+.overview{padding:0;margin:0}
+.headline,.rule{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}
+.headline{padding-bottom:7px;border-bottom:1px solid var(--line)}
+.headline h3{margin:0;color:inherit;font:800 clamp(20px,5.7vw,25px)/1.15 "KQ Baloo 2",system-ui,sans-serif}
+.headline span{color:var(--soft);font-size:.94em}
+.rule{margin:9px 0 2px;font-size:1.04em}
+.rule:after{content:"";flex:1;background:var(--line);height:1px}
+.sprite{display:block;width:var(--art);height:var(--art);flex:none;background:url("/placard/ui/bed-residents-v10.webp") 0 0/300% 300% no-repeat;clip-path:inset(0 3% 0 0)}
+.sprite[data-art=springtails]{background-position:49% 0;clip-path:polygon(4% 0,100% 0,100% 50%,91% 61%,100% 80%,100% 100%,4% 100%)}
+.sprite[data-art=woodlice]{background-position:99% 0;background-size:288% 300%;clip-path:polygon(0 42%,14% 33%,15% 0,100% 0,100% 100%,0 100%)}
+.sprite[data-art=fungi]{background-position:48% 49%;clip-path:inset(1% 0 4% 0)}
+.menu.menu .overview :is(.worms,.row){
+ --art:clamp(44px,8.35dvh,72px);display:flex;gap:9px;justify-content:flex-start;align-items:center;
+ width:100%;min-width:0;min-height:44px;border:0;border-image:none;box-shadow:none;background:none;color:var(--green);
+ border-radius:0;padding:clamp(6px,calc(4dvh - 20px),10px) 0;text-align:left;font:inherit;line-height:1.1;
+}
+.menu.menu .overview .worms{--art:clamp(65px,14.4dvh,118px);gap:14px;padding-block:5px 7px}
+.menu.menu .overview .row+.row{border-top:1px solid var(--line)}
+.menu.menu .overview button[aria-expanded=true]{background:#e2eccb;box-shadow:inset 0 -2px #c5a669}
+.menu.menu .overview button[aria-expanded=true] svg{transform:rotate(90deg)}
+.overview :is(.row,.worms) span{flex:auto;min-width:0}
+.overview :is(.row,.worms) svg{flex:none;color:#165945;stroke-width:3}
+.overview .row b{font-size:1.2em}
+.overview .worms b{font-size:1.49em}
+.overview :is(.row,.worms) small{display:block;color:var(--soft);font-size:max(.92em,14px);line-height:1.14;margin-top:3px;font-weight:600}
+.overview .worms small{font-size:1.08em}
+.overview .worms em{display:inline-block;padding:3px 8px;border-radius:5px;background:#dce9be;color:#1b563a;margin-top:6px;font-weight:750;font-size:.95em;font-style:normal}
+.overview .row strong{flex:none;max-width:30%;font-size:1.07em;color:#075949;text-align:right;font-weight:800}
+.menu.menu [data-visual-fauna] :is(li>small,li>strong,details>small,details,summary,dl),.menu.menu [data-bed-individual-picker] small{color:#244e3c}
+.menu.menu [data-visual-fauna] :is(button,summary){scroll-margin-block-start:64px}
+.menu .extras{margin-top:8px}
+.menu .extras select{max-width:100%}
+.menu.menu .extras [data-bed-food-web]{background:none;color:var(--green);font:inherit}
+.menu.menu .extras [data-bed-food-web] :is(summary,p,dt,dd){color:inherit}
+.menu.menu [data-bed-microbes]{color:var(--green);font:inherit}
+.menu.menu [data-bed-microbes]>div:first-child{font-size:1.18em;padding:8px 0 15px;border-bottom:1px solid var(--line)}
+.menu.menu [data-bed-microbes] strong{color:#075949}
+.menu.menu [data-bed-microbes]>div:nth-child(2){color:var(--soft);font:inherit;font-size:.87em;margin-block:12px}
+.menu.menu [data-bed-microbes] section{padding-block:8px}
+.menu.menu [data-bed-microbes] small{color:inherit;font:inherit}
+.menu.menu [data-bed-guild] small{text-align:center}
+.menu.menu [data-bed-guild] small:before{
+ content:"";display:block;width:60px;height:60px;margin:0 auto 2px;
+ background:url("/placard/ui/bed-residents-v10.webp") 0 50%/300% 300% no-repeat;
+ clip-path:inset(0 4% 4% 0);
+}
+.menu.menu [data-bed-guild=fungi] small:before{background-position:48% 49%;clip-path:inset(1% 0 4% 0)}
+@media(max-height:590px){.menu.menu [data-bed-guild] small:before{width:36px;height:36px}}
+.menu.menu [data-bed-microbes] button{font:inherit;min-height:48px}
+.menu.menu [data-pbi-open],.menu.menu [data-pbi-open] strong{color:var(--green);font:inherit;font-size:1.1em;min-height:54px}
+.menu.menu [data-pbi-open]:hover:enabled{background:#e2eccb}
+.menu.menu [data-bed-pbi-residents]{color:var(--green)}
+.menu.menu [data-bed-pbi-residents] :is(small,summary,header){color:inherit}
+@media(max-height:620px),(max-width:365px){
+ .content{padding:7px 10px}
+ .menu{font-size:15px}
+ .menu nav{padding-top:2px;padding-bottom:4px}
+ .menu.menu nav button{font-size:15px}
+ .menu.menu .overview .worms{--art:70px;gap:9px;padding-block:4px}
+ .menu.menu .overview .row{--art:47px;gap:6px;padding-block:4px}
+ .overview .worms b{font-size:1.33em}
+ .overview .worms small{font-size:1em}
+ .overview .worms em{padding-block:1px;margin-top:2px}
+ .overview .row small{font-size:13px}
+ .rule{margin-block:7px 0}
+ .headline{padding-bottom:4px}
+}
+@media(max-height:530px){
+ .menu.menu .overview .row{--art:41px;padding-block:2px}
+ .menu.menu .overview .worms{--art:60px}
+ .menu.menu nav button{font-size:15px}
+}
+.menu.menu nav button[aria-pressed=true]:enabled{background-color:transparent;border-color:transparent;box-shadow:none}
+.overview[data-expanded] .headline,.overview[data-expanded] .rule,.overview[data-expanded] .worms em,.overview[data-expanded] button.observe,.overview[data-expanded] .row small{display:none}
+.menu.menu .overview[data-expanded] button:is(.worms,.row){--art:39px;padding-block:2px;gap:8px}
+.overview[data-expanded] .worms b{font-size:1.16em}
+.overview[data-expanded] .worms small{font-size:.87em}

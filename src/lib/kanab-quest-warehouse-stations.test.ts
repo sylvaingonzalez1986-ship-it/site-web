@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import retail from "./kanab-quest-warehouse-retail-equipment.json";
 import { initializeKqWarehouseCondition, reconcileKqWarehouseCondition } from "./kanab-quest-warehouse-condition";
 import {
-  createKqWarehouseEmpty, createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot,
+  createKqWarehouseEmpty, createKqWarehouseStarter, getKqWarehousePlanQuote, getKqWarehouseQuote, getKqWarehouseRunSnapshot,
   getKqWarehouseSummary, isKqWarehouseRunSnapshot, validateKqWarehouseState, type KqWarehouseState,
 } from "./kanab-quest-warehouse";
-import { adoptKqWarehouseStations, getKqWarehouseStationCoverage, getKqWarehouseStationEntrance, getKqWarehouseStationReach } from "./kanab-quest-warehouse-stations";
+import { adoptKqWarehouseStations, getKqWarehouseStationCoverage, getKqWarehouseStationEntrance, getKqWarehouseStationReach, hasKqWarehouseIrrigationStation } from "./kanab-quest-warehouse-stations";
+import { proposeFirstWarehousePlan } from "./kanab-quest-warehouse-first-plan";
 
 const water = { id: "water", code: "SIM-WATER-03", x: 5, y: 2 } as const;
 const sas = { id: "sas", code: "SIM-HYGIENE-03", x: 5, y: 9 } as const;
@@ -14,6 +15,30 @@ const empty = createKqWarehouseEmpty();
 const patch = { ...starter.zones[0], id: "bed", x: 5, y: 6, width: 4, height: 1 };
 
 describe("warehouse service stations", () => {
+  it.each([1, 5, 10] as const)("vend le premier bac de %i m² et le sas sans ajouter de centrale", area => {
+    const plan = proposeFirstWarehousePlan(empty, area)!;
+    const quote = getKqWarehousePlanQuote({ ...plan, stationPlacements: [sas] }, empty);
+    expect(quote.optionPurchases.map(item => item.code).sort()).toEqual([sas.code, "SIM-SUBSTRATE-01"]);
+    expect(hasKqWarehouseIrrigationStation(quote.nextState)).toBe(false);
+    expect(quote.totalCostCents).toBe(getKqWarehouseQuote(plan, empty).totalCostCents + retail[sas.code].unitPriceCents);
+  });
+  it.each(["SIM-WATER-02", water.code])("refuse l’achat de %s en stock ou comme ancien module de zone", code => {
+    expect(() => getKqWarehousePlanQuote({ ...empty, stationPlacements: [], optionInventory: [{ code, quantity: 1 }] }, empty)).toThrow(/goutte-à-goutte/);
+    expect(() => getKqWarehousePlanQuote({ ...starter, zones: [{ ...patch, optionCodes: [code] }] }, starter)).toThrow(/goutte-à-goutte/);
+  });
+  it("refuse toute centrale à financer et permet de déplacer un exemplaire déjà acquis", () => {
+    const plan = { ...empty, stationPlacements: [water] };
+    expect(() => getKqWarehousePlanQuote(plan, empty)).toThrow(/goutte-à-goutte/);
+    const installed = getKqWarehouseQuote(plan).nextState;
+    expect(hasKqWarehouseIrrigationStation(installed)).toBe(true);
+    const moved = getKqWarehousePlanQuote({ ...installed, stationPlacements: [{ ...water, x: 6 }] }, installed);
+    expect(moved.totalCostCents).toBe(0);
+    expect(moved.nextState.optionInventory).toEqual(installed.optionInventory);
+    const stored = getKqWarehousePlanQuote({ ...installed, stationPlacements: [] }, installed).nextState;
+    expect(hasKqWarehouseIrrigationStation(stored)).toBe(true);
+    expect(getKqWarehousePlanQuote(plan, stored).optionPurchases).toEqual([]);
+    expect(() => getKqWarehousePlanQuote({ ...installed, stationPlacements: [water, { ...water, id: "new", x: 6 }] }, installed)).toThrow(/goutte-à-goutte/);
+  });
   it("isolates explicit connections, shares one funded pump and preserves automatic historical layouts", () => {
     const zones = [patch, { ...patch, id:"near", x:2, y:2, width:2, height:1 }];
     const automatic = getKqWarehouseQuote({ ...empty, zones, stationPlacements:[water] }).nextState;
@@ -28,7 +53,7 @@ describe("warehouse service stations", () => {
     expect(() => link(["missing"])).toThrow();
     expect(() => link(["bed","bed"])).toThrow();
   });
-  it("funds irrigation flooring and installation and fits the airlock to the existing entrance", () => {
+  it("replays historical irrigation flooring and installation and fits the airlock to the existing entrance", () => {
     const draft = { ...empty, stationPlacements: [water, sas] };
     const paid = getKqWarehouseQuote(draft, empty);
     expect(() => getKqWarehouseQuote({ ...draft, optionInventory: [{ code: water.code, quantity: 2 }] }, empty)).toThrow(/Place les nouveaux postes/);

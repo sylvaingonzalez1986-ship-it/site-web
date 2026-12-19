@@ -1,10 +1,11 @@
 "use client";
+import {kqLiquidAdvice} from "@/lib/kq-bed-liquid-advice";
 
 import {useLayoutEffect,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft} from "lucide-react";
 import Image from "next/image";
 import type {KqMediumCommand,KqLivingBed,KqMediumSnapshot} from "@/lib/kq-medium-recipes";
-import type {KqWarehouseNutritionCode} from "@/lib/kanab-quest-warehouse-care";
+import type {KqWarehouseCareNeed,KqWarehouseNutritionCode} from "@/lib/kanab-quest-warehouse-care";
 import type {KqRootDiagnosis} from "@/lib/kq-bed-root-diagnosis";
 import type {KqDialReadings} from "@/lib/kq-bed-nutrient-dial";
 import {KQ_MULCH_LABELS} from "@/lib/kq-bed-mulch";
@@ -22,13 +23,14 @@ export type KqNutritionLinks={
 };
 type Register=ReturnType<typeof useWarehousePreparations>;
 type Props={
+ need?:KqWarehouseCareNeed;lastNutritionAt?:string|null;
  bed:KqLivingBed; living:NonNullable<KqMediumSnapshot["livingSoil"]>; zoneId:string; cash:number;
  running:boolean; stage?:string; readings:KqDialReadings; rootDiagnosis?:KqRootDiagnosis|null;
  links:KqNutritionLinks; openMulch:()=>void; preparations?:Register; blocked:boolean;
  choose:(command:KqMediumCommand,label:string,result:string)=>void;
  confirmation:ReactNode; reserveActions:ReactNode; savedReserve:boolean;
 };
-const titles={surface:"Apport en surface",compost:"Lombricompost",myco:"Endomycorhize",report:"Relevé",roots:"Racines",stocks:"Sol"};
+const titles={surface:"Apport en surface",compost:"Lombricompost",myco:"Endomycorhize",report:"Besoins",roots:"Racines",stocks:"Sol"};
 type Page="menu"|keyof typeof titles;
 const compost="CARE-TERRALBA-LC1", inoculant="CARE-TERRALBA-RI1";
 
@@ -53,14 +55,20 @@ function Sample({item}:{item:keyof typeof artwork}){
   width={112} height={112} sizes="112px" alt="" draggable={false}/>;
 }
 
-export function KqBedNutritionPanel({bed,living,zoneId,cash,running,stage,readings,rootDiagnosis,links,
+export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash,running,stage,readings,rootDiagnosis,links,
  openMulch,preparations,blocked,choose,confirmation,reserveActions,savedReserve}:Props){
  const [page,setPage]=useState<Page>("menu");
  const panel=useRef<HTMLDivElement>(null);
  const previous=useRef<Page>("menu");
- const report=page==="report"||page==="stocks"||page==="roots";
+ const section=page==="menu"||page==="report"||page==="stocks"||page==="roots";
  const fungi=bed.mycorrhiza, litter=bed.companionLitter;
  const progress=bed.topdress?.layer.decomposedPercent;
+ const habitat=bed.colonies?.habitat;
+ const advice=kqLiquidAdvice(readings,{
+  lastNutritionAt,pending:!!need?.pending||need?.nutritionStatus==="recent",
+  waterBlocked:need?.status==="care"||need?.status==="excess"||!!(habitat?.active&&(habitat.dryNow||habitat.airNow)),
+ });
+ const maySuggest=need?.nutritionStatus==="due"&&!!(advice.correction||advice.both);
  const waiting=progress!==undefined&&progress<100;
  const stockRI=preparations?.state?.items.find(i=>i.code===inoculant)?.availableQuantity;
  const cover=bed.mulch?KQ_MULCH_LABELS[bed.mulch.code]:bed.covered?"En place":"Sol nu";
@@ -77,25 +85,30 @@ export function KqBedNutritionPanel({bed,living,zoneId,cash,running,stage,readin
   if(!root||page===before)return;
   const scroll=root.closest<HTMLElement>("[data-cutaway-action-panel]");
   if(scroll)scroll.scrollTop=0;
-  // Switching between the three readings keeps focus on the active button.
-  if(page!=="menu"&&before!=="menu")return;
+  if(root.parentElement)root.parentElement.scrollTop=0;
   const origin=before==="roots"||before==="stocks"?"report":before;
-  root.querySelector<HTMLButtonElement>(page==="menu"?'[data-nutrition-open="'+origin+'"]':"[data-nutrition-back]")?.focus({preventScroll:true});
- },[page]);
+  const target=page==="menu"?'[data-nutrition-open="'+origin+'"]':section?'[data-nutrition-tab="'+page+'"]':"[data-nutrition-back]";
+  root.querySelector<HTMLButtonElement>(target)?.focus({preventScroll:true});
+ },[page,section]);
 
  return <div ref={panel} className={css.panel} data-nutrition-page={page} onKeyDown={event=>{
   if(event.key==="Escape"&&page!=="menu"&&!confirmation){event.preventDefault();event.stopPropagation();setPage("menu");}
  }}>
-  {page!=="menu"&&<div className={css.nav}>
+  {section?<nav className={css.tabs} aria-label="Nutrition">
+    <button type="button" disabled={!!confirmation} data-nutrition-back={page!=="menu"||undefined} aria-pressed={page==="menu"} onClick={()=>setPage("menu")}>Actions</button>
+    {(["report","roots","stocks"] as const).map(key=>
+      <button key={key} type="button" disabled={!!confirmation} data-nutrition-open={key==="report"?"report":undefined}
+       data-nutrition-tab={key} aria-pressed={page===key} onClick={()=>setPage(key)}>{titles[key]}</button>
+    )}
+  </nav>:<div className={css.nav}>
     <button type="button" disabled={!!confirmation} data-nutrition-back onClick={()=>setPage("menu")} aria-label="Retour à Nutrition">
      <ArrowLeft size={17} aria-hidden="true"/>Retour
     </button>
-    {report?(["report","roots","stocks"] as const).map(key=>
-      <button key={key} type="button" data-nutrition-tab={key} aria-pressed={page===key} onClick={()=>setPage(key)}>{titles[key]}</button>
-    ):<strong>{page==="compost"&&!preparations?"Réserve du bac":titles[page]}</strong>}
+    <strong>{page==="compost"&&!preparations?"Réserve du bac":titles[page]}</strong>
   </div>}
+  <div className={css.content}>
   <KqBedNutritionLedger bed={bed} stage={stage} readings={readings}
-   mode={page==="menu"?"menu":page==="report"?"report":"action"} onReport={()=>setPage("report")} onHabitat={links.air}
+   mode={page==="menu"?"menu":page==="report"?"report":"action"} onHabitat={links.air}
    renderActions={(next,focus)=>{
     if(page==="surface")return <KqBedTopdressPanel bed={bed} living={living} zoneId={zoneId}
      cash={cash} blocked={blocked} choose={choose} next={next} focus={focus}/>;
@@ -113,17 +126,17 @@ export function KqBedNutritionPanel({bed,living,zoneId,cash,running,stage,readin
        <Sample item="mulch"/>}
       <span>Paillage<small>{cover}</small></span>
      </button>}
-     {links.liquid&&<button type="button" data-nutrition-next={next==="liquid"||undefined} disabled={blocked}
-       onClick={()=>links.liquid?.(focus.mineral==="mg"?"WAREHOUSE-NUTRITION-SUPPLEMENT":focus.mineral==="n"?"WAREHOUSE-NUTRITION-BASE":undefined)}>
-      <Sample item="liquid"/><span>Apport liquide</span>
+     {links.liquid&&<button type="button" data-nutrition-liquid data-nutrition-next={next==="liquid"&&maySuggest||undefined} disabled={blocked}
+       onClick={()=>links.liquid?.(next==="liquid"&&maySuggest?advice.correction:undefined)}>
+      <Sample item="liquid"/><span>Apport liquide<small>{advice.label}</small></span>
      </button>}
      {links.examine&&<button type="button" data-cutaway-examine aria-label="Examiner la plante" data-sylvain-target="cutaway-examine" disabled={blocked}
        data-nutrition-next={next==="examine"||undefined} onClick={links.examine}>
-       <Sample item="examine"/><span>Examiner</span>
+       <Sample item="examine"/><span>Examiner<small>État de la plante</small></span>
      </button>}
      <button type="button" data-nutrition-open="compost" data-product="compost" onClick={()=>setPage("compost")}>
       <Sample item="compost"/>
-      <span>{preparations?"Lombricompost":"Réserve du bac"}
+      <span>{preparations?<>Lombri<wbr/>compost</>:"Réserve du bac"}
        <small>{bed.feedReadyAt?"Recharge en cours":bed.careDue?"Entretien requis":preparations?stock(preparations,compost):bed.reserve+"/4"}</small>
       </span>
      </button>
@@ -132,6 +145,7 @@ export function KqBedNutritionPanel({bed,living,zoneId,cash,running,stage,readin
      </button>}
     </div>;
    }}/>
+  {(page==="menu"||page==="report")&&links.route&&<button type="button" className={css.flow} disabled={!!confirmation} onClick={links.route}>Voir le trajet des nutriments</button>}
   {page==="roots"&&<div className={css.reading}>
    {rootDiagnosis?<KqBedRootDiagnosis reading={rootDiagnosis} compact/>:<p>Pas encore de relevé des racines.</p>}
    {!showMyco&&mycoProgress}
@@ -160,5 +174,6 @@ export function KqBedNutritionPanel({bed,living,zoneId,cash,running,stage,readin
    <KqWarehouseInputPurchase register={preparations} code={inoculant} disabled={blocked} compact bedSheet/>
   </div>}
   {confirmation}
+  </div>
  </div>;
 }

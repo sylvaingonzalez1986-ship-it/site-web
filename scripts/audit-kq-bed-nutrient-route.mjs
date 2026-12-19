@@ -93,9 +93,9 @@ try{
    if(!reduced){
     await wait('[data-bed-auto-flow="matter"]');
     assert.match(await txt('[data-bed-auto-flow]'),/Cloportes/);
-    await new Promise(r=>setTimeout(r,320));
+    await new Promise(r=>setTimeout(r,760));
     const a=await scrap();
-    await new Promise(r=>setTimeout(r,1340));
+    await new Promise(r=>setTimeout(r,2350));
     const b=await scrap();
     assert.ok(a.pixels>3&&b.pixels>3&&Math.abs(a.y-b.y)>2,JSON.stringify({a,b}));
     await page.screenshot({path:resolve(output,`${width}-cloportes.png`)});
@@ -143,12 +143,20 @@ try{
    await page.setViewport({width,height,hasTouch:true,isMobile:true});
    const wait=s=>page.waitForSelector(s,{visible:true,timeout:8500});
    const press=async s=>{const el=await wait(s);await el.tap();};
+   // Simulate a return after the passive reader's 90 s resume threshold.
+   // Keep performance.now and animation frames on the same real clock.
+   await page.evaluateOnNewDocument(()=>{
+    const wall=Date.now;
+    let offset=0;
+    Date.now=()=>wall()+offset;
+    window.resumeBed=()=>{offset+=91000;window.kqNutrients.refresh();};
+   });
    await page.goto(`http://127.0.0.1:${port}/?sauvegarde=1`);
    await press("[data-bed-ecosystem-open]");
    await page.waitForFunction(()=>!document.querySelector('[data-bed-ecosystem] [role="status"]')?.textContent?.includes("Dernier relevé"));
    await new Promise(r=>setTimeout(r,450));
    assert.equal(await page.$("[data-bed-auto-flow]"),null);
-   await page.evaluate(()=>window.kqNutrients.refresh());
+   await page.evaluate(()=>window.resumeBed());
    await wait('[data-bed-auto-flow="release"]');
    await wait('[data-bed-auto-flow="absorb"]');
    await page.screenshot({path:resolve(output,`${width}-sauvegarde-preleve.png`)});

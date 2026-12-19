@@ -1,4 +1,4 @@
-import { getKqWarehouseQuote, getKqWarehouseZoneQuote, type KqWarehouseState } from "./kanab-quest-warehouse";
+import { getKqWarehousePlanQuote, getKqWarehouseZoneQuote, type KqWarehouseState } from "./kanab-quest-warehouse";
 import { initializeKqWarehouseCondition, reconcileKqWarehouseCondition, type KqWarehouseAsset, type KqWarehouseCondition } from "./kanab-quest-warehouse-condition";
 
 export type KqWarehouseReuseOrigin = "kept" | "reused" | "new";
@@ -23,7 +23,7 @@ export function getKqWarehouseReusePreview(previous: KqWarehouseState, candidate
     const zoneQuote = getKqWarehouseZoneQuote(zone);
     const line = (kind === "option" ? zoneQuote.options : zoneQuote.devices).find(item => item.code === code);
     if (!line) return null;
-    const plan = getKqWarehouseQuote(candidate, previous);
+    const plan = getKqWarehousePlanQuote(candidate, previous);
     // Source tags live only in this preview. They survive allocation splits, unlike asset IDs.
     let serial = 0;
     const newId = () => `reuse-preview-${serial++}`;

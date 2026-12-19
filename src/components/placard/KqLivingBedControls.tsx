@@ -1,4 +1,5 @@
 "use client";
+import {KqBedWaterPanel} from "./KqBedWaterPanel";
 import { KqGameLoading } from "./KqGameLoading";
 import {KQ_BED_WORM_GUILDS,KQ_BED_WORM_LABELS} from "@/lib/kq-medium-recipes";
 import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from "react";
@@ -13,6 +14,7 @@ import board from "./KqWarehousePilotage.module.css";
 import styles from "./KqTcoWorkbench.module.css";
 import mixStyles from "./KqLivingBedControls.module.css";
 import {KqWarehouseInputPurchase} from "./KqWarehouseInputCatalog";
+import type {KqBedCareRenderer} from "./useKqBedCare";
 import type {useWarehousePreparations} from "./useWarehousePreparations";
 import {KqContextCourse} from "./KqContextCourse";
 import {KQ_SUBSTRATE_COURSE,KQ_SUBSTRATE_SOURCES} from "@/lib/kq-substrate-course";
@@ -20,7 +22,7 @@ import {getKqBedNitrogenReading} from "@/lib/kq-bed-nitrogen-reading";
 import {getKqBedWormGroupCount,getKqBedWormReadings} from "@/lib/kq-bed-observed-population";
 import {KqBedCompanions} from "./KqBedCompanions";
 import {KqZoneShop} from "./KqZoneShop";
-import {KqBedEcosystem,type KqCutawayTools,type KqBedActionPanel} from "./KqBedEcosystem";
+import {KqBedEcosystem,type KqCutawayTools,type KqBedEntry} from "./KqBedEcosystem";
 import {KqBedLiveCutaway} from "./KqBedLiveCutaway";
 import {KqBedPbiPrevention} from "./KqBedPbiPrevention";
 import {KqBedFaunaOverview} from "./KqBedFaunaOverview";
@@ -32,7 +34,7 @@ import {getKqBedRootDiagnosis} from "@/lib/kq-bed-root-diagnosis";
 import {kqBedVisualGrowth} from "@/lib/kq-bed-visual-growth";
 import {KqBedHabitatPanel} from "./KqBedHabitatPanel";
 import {KqBedMulchPanel} from "./KqBedMulchPanel";
-import type {KqWarehouseNutritionCode} from "@/lib/kanab-quest-warehouse-care";
+import type {KqWarehouseCareNeed,KqWarehouseNutritionCode} from "@/lib/kanab-quest-warehouse-care";
 import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
 import {KQ_BED_WATER_LAYER_NAMES} from "@/lib/kq-bed-water-reading";
 import {KQ_MULCH_LABELS,type KqMulchCode} from "@/lib/kq-bed-mulch";
@@ -67,8 +69,8 @@ const fields:[keyof KqBedDosage,string,string,string][]=[
 ];
 type Offer={ command:KqMediumCommand; label:string; result:string; inCutaway?:boolean; reprice?:{action:"bed-mix-quote";zoneId:string;expectedArea:number;dosage:KqBedDosage} };
 
-export function KqLivingBedControls({careInsideCutaway=false,onOpenNutrition,pbiRunId,zoneId,disabled,onPaid,onLegacy,onContinue,onSnapshot,compactSowing,onFollow,onOpenHealth,onOpenWater,onResumeCutaway,cultureStage,cultureCycle,cultureServerNow,refreshRevision,preparations}:{
- careInsideCutaway?:boolean;onOpenNutrition?:(code?:KqWarehouseNutritionCode)=>void;preparations?:ReturnType<typeof useWarehousePreparations>;pbiRunId?:string;zoneId:string;disabled:boolean;refreshRevision?:number;onPaid:(cash:number)=>void;onLegacy?:()=>void;
+export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careInsideCutaway=false,onOpenNutrition,pbiRunId,zoneId,disabled,onPaid,onLegacy,onContinue,onSnapshot,compactSowing,onFollow,onOpenHealth,onOpenWater,onResumeCutaway,cultureStage,cultureCycle,cultureServerNow,refreshRevision,preparations}:{
+ liquidNeed?:KqWarehouseCareNeed;lastNutritionAt?:string|null;renderCare?:KqBedCareRenderer;careInsideCutaway?:boolean;onOpenNutrition?:(code?:KqWarehouseNutritionCode)=>void;preparations?:ReturnType<typeof useWarehousePreparations>;pbiRunId?:string;zoneId:string;disabled:boolean;refreshRevision?:number;onPaid:(cash:number)=>void;onLegacy?:()=>void;
  onContinue?:()=>void;onFollow?:()=>void;onOpenHealth?:()=>void;onOpenWater?:(origin?:"cutaway")=>void;onResumeCutaway?:()=>void;cultureStage?:string;cultureCycle?:KqCultureCycle;cultureServerNow?:number;onSnapshot?:(snapshot:KqMediumSnapshot|null)=>void;compactSowing?:boolean;
 }){
  const [view,setView]=useState<KqMediumSnapshot|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
@@ -78,7 +80,7 @@ export function KqLivingBedControls({careInsideCutaway=false,onOpenNutrition,pbi
  const pourId=useRef(0);
  const [dashboard,setDashboard]=useState<"life"|"mulch"|"reserve"|"mix"|"companions"|null>(null);
  const [faunaFocus,setFaunaFocus]=useState<KqFaunaFamily|null>(null);
- const [requestedPanel,setRequestedPanel]=useState<KqBedActionPanel|"shop"|"actions"|null>(null);
+ const [requestedPanel,setRequestedPanel]=useState<KqBedEntry|null>(null);
  const panelOpened=useCallback(()=>setRequestedPanel(null),[]);
  const [previewMulch,setPreviewMulch]=useState<KqMulchCode|null>(null);
  const cutawayEntry=useRef<HTMLDivElement>(null);
@@ -367,7 +369,7 @@ export function KqLivingBedControls({careInsideCutaway=false,onOpenNutrition,pbi
    :"Les individus seront visibles après le premier relevé de leur colonie.";
   const choicesId=dashboardId+"-fauna";
   return <>
-   {inside&&colonies&&<KqBedFaunaOverview colonies={colonies} selected={faunaFocus} controls={choicesId}
+   {inside&&colonies&&<KqBedFaunaOverview springtailPrice={springtailPrice} colonies={colonies} selected={faunaFocus} controls={choicesId}
      disabled={disabled||busy||!!offer} change={family=>setFaunaFocus(current=>current===family?null:family)}/>}
    {colonies?<section className={mixStyles.colonyPanel} data-visual-fauna={inside||undefined}>
     <ul className={mixStyles.faunaChoices} id={inside?choicesId:undefined} data-fauna-selected={inside?faunaFocus??"none":undefined}>
@@ -496,7 +498,7 @@ export function KqLivingBedControls({careInsideCutaway=false,onOpenNutrition,pbi
    </section>}
    {readiness.pending&&!error&&<button type="button" className={board.control} disabled={busy||disabled||!!offer} onClick={()=>void load({refreshDue:true})}>Actualiser la réserve</button>}
    </div>;
-  if(inside&&tools?.nutrition)return <KqBedNutritionPanel
+  if(inside&&tools?.nutrition)return <KqBedNutritionPanel need={liquidNeed} lastNutritionAt={lastNutritionAt}
    bed={bed} living={living} zoneId={zoneId} cash={view.cashCents} running={zone.running}
    readings={dialReadings} stage={zone.running?cultureStage:undefined}
    rootDiagnosis={getKqBedRootDiagnosis(bed,kqBedVisualGrowth(zone.running,liveCycle,liveClock,cultureStage))}
@@ -557,7 +559,7 @@ export function KqLivingBedControls({careInsideCutaway=false,onOpenNutrition,pbi
  if(compactSowing&&view&&!error&&(sowingStatus==="ready"||sowingStatus==="legacy")&&!zone?.running){
   return <p role="status" data-sowing-soil={sowingStatus}>{bed?`Bac prêt · ${litres(bed.volumeMl)} en place · réserve ${bed.reserve}/4.`:"Support historique · préparation inchangée."}</p>;
  }
- return <section className={`${styles.card} ${mixStyles.bed}`} aria-label="Bac de sol vivant" data-living-bed={zoneId}
+ return <section className={`${styles.card} ${mixStyles.bed}`} aria-label={zone?.name?`Mon bac · ${zone.name}`:"Mon bac"} data-living-bed={zoneId}
   onKeyDown={event=>{if(offer&&event.key==="Escape"){event.preventDefault();event.stopPropagation();if(!busy)cancelOffer();}}}>
   {!view&&!error&&<KqGameLoading>Lecture du bac…</KqGameLoading>}
   {error&&!offer&&<p role="alert">{error}</p>}
@@ -726,12 +728,16 @@ export function KqLivingBedControls({careInsideCutaway=false,onOpenNutrition,pbi
   {zone&&living&&bed&&readiness&&<>
    {notice&&<p role="status">{notice}</p>}
    <div ref={cutawayEntry} className={mixStyles.aquariumEntry} data-bed-aquarium-entry>
-    <button type="button" disabled={disabled||busy||!!offer} onClick={()=>setRequestedPanel("shop")}>Aménager cette zone</button>
-    <KqBedEcosystem key={zoneId} olla={view.zoneOllas?.[zoneId]?.installed}
+    <div className={mixStyles.bedQuick} role="group" aria-label="Actions de la zone">
+     <button type="button" data-bed-quick="shop" disabled={disabled||busy||!!offer} aria-haspopup="dialog" onClick={()=>setRequestedPanel("shop")}>Aménager</button>
+     {renderCare&&zone.running&&<button type="button" data-bed-quick="health" disabled={disabled||busy||!!offer} aria-haspopup="dialog" onClick={()=>setRequestedPanel("health")}>Soins</button>}
+     {pbiRunId&&zone.running&&bed.pbi?.status!=="unavailable"&&<button type="button" data-bed-quick="release" disabled={disabled||busy||!!offer} aria-haspopup="dialog" onClick={()=>setRequestedPanel("release")}>Auxiliaires</button>}
+    </div>
+    <KqBedEcosystem renderCare={renderCare} pbiRegister={preparations} key={zoneId} olla={view.zoneOllas?.[zoneId]?.installed}
      plantRunId={zone.running&&cultureCycle&&!cultureCycle.migratedAt&&!cultureCycle.legacyStartedAt&&!cultureCycle.harvestedAt?pbiRunId:undefined} canVacateFauna={living.canVacateFauna} relocationWorkAvailable={(living.mulchWorkMinutes??0)>=30}
-     onWithdrawPbi={living.pbiWithdrawal&&zone.running?(releaseKey,label,day)=>{
+     onWithdrawPbi={living.pbiWithdrawal&&zone.running?(releaseKey,label,day,total)=>{
       choose({action:"bed-pbi-withdraw",zoneId,expectedRevision:bed.revision,releaseKey},
-       `Retirer ${label}, lâché à J${day} ? 30 min de travail, 0 €. La dose n’est pas récupérée.`,
+       `Retirer ${label}${total===undefined?"":` (${total} en vie)`}, lâcher de J${day} ? 30 min de travail, 0 €. La dose n’est pas récupérée.`,
        "Groupe retiré de la coupe.",undefined,true);
      }:undefined}
      onRelocateIndividual={living.individualFaunaRelocation&&!bed.careDue?(kind,individualId,last)=>{
@@ -748,7 +754,12 @@ export function KqLivingBedControls({careInsideCutaway=false,onOpenNutrition,pbi
        if(cmd.action!=="bed-olla-refill")return action(cmd,label,result);
        void load({cmd}).then(ok=>{if(ok)setNotice(result);});
       }} disabled={disabled||busy||!!offer}/>;
-      return panel==="water"?(zone.running||habitat?.restWaterMinutes==null||habitat.water==null?<p>Aucun arrosage disponible sur ce relevé.</p>:renderRestWater(action,confirm)):panel==="air"?<>{habitat?<KqBedHabitatPanel habitat={habitat}/>:<p>Aucun relevé d’aération pour ce bac.</p>}</>:panel==="life"?<>
+      if(panel==="water")return confirm??<KqBedWaterPanel bed={bed} zoneId={zoneId} view={view} need={liquidNeed}
+       disabled={disabled||busy||!!offer} running={zone.running}
+       rest={habitat?.restWaterMinutes==null||habitat.water==null?<p>Aucun arrosage disponible sur ce relevé.</p>:renderRestWater(action,null)}
+       onWater={tools.manual} onLiquid={tools.liquid} onOllas={()=>tools.open("olla")}
+       onFill={()=>{setNotice("");void load({cmd:{action:"bed-olla-refill",zoneId,expectedRevision:bed.revision}});}}/>;
+      return panel==="life"?<>
        {careInsideCutaway&&legacyRelocate&&<button type="button" disabled={disabled||busy||!!offer} data-bed-relocate
          onClick={()=>action({action:"bed-relocate-fauna",zoneId,expectedRevision:bed.revision},`Réduire l’excédent dans « ${zone.name} » ? 30 min de travail, 0 €. Les individus suivis restent en place.`,"Excédent réduit. Les individus suivis restent dans le bac.")}>{living.individualFaunaRelocation?"Équilibrer l’indice · 30 min":"Réduire l’excédent · 30 min"}</button>}
        {(offer?.command.action==="bed-relocate-fauna"||offer?.command.action==="bed-fauna-relocate-one"||offer?.command.action==="bed-pbi-withdraw")&&confirm}
@@ -757,10 +768,12 @@ export function KqLivingBedControls({careInsideCutaway=false,onOpenNutrition,pbi
        panel==="reserve"?renderReserve(action,confirm,true,tools):panel==="mix"?renderMix(action,confirm):renderCompanions(action,confirm,tools);
      }} nutritionAttention={nutritionAttention?.label} lowWater={showWater} companionActions={!!living.companionOptions} observationOwner={account.current??undefined} disabled={disabled||!!offer} onWater={onOpenWater?()=>onOpenWater("cutaway"):undefined} onResume={onResumeCutaway} onHealth={onOpenHealth} onPanel={panel=>{setDashboard(panel);requestAnimationFrame(()=>document.getElementById(dashboardId+"-"+panel)?.scrollIntoView({block:"start"}));}}/>
    </div>
-   <KqBedDashboard water={habitat?.water} air={habitat?.air} waterAlert={habitat?.active&&habitat.dryNow}
+   <KqBedDashboard water={habitat?.water} air={habitat?.airIndex} waterAlert={habitat?.active&&habitat.dryNow}
     airAlert={habitat?.active&&habitat.airNow} lifeAlert={lifeAlerts.length>0} nutritionAlert={!!nutritionAttention||readiness.available===0}
     colonies={colonies} readings={dialReadings} reserveLabel={`Réserve ${readiness.available}/4${readiness.pending?" · Apport en cours":""}`} heading={<h4 ref={lifeHeading} tabIndex={-1} data-bed-life-title className="sr-only">Tableau du bac</h4>}
     controls={{
+     water:(renderCare&&zone.running||!zone.running&&habitat?.restWaterMinutes!=null||view.zoneOllas?.[zoneId]||view.olla?.zones.some(z=>z.id===zoneId))?{onClick:()=>setRequestedPanel("water"),disabled:disabled||busy||!!offer,dialog:true}:undefined,
+     air:{onClick:()=>setRequestedPanel("air"),disabled:disabled||busy||!!offer,dialog:true},
      life:{onClick:()=>toggleDashboard("life"),disabled:!!offer||careInsideCutaway&&disabled,
       expanded:careInsideCutaway?undefined:dashboard==="life",controls:careInsideCutaway?undefined:dashboardId+"-life",dialog:careInsideCutaway},
      reserve:{onClick:()=>toggleDashboard("reserve"),disabled:!!offer||careInsideCutaway&&disabled,

@@ -1,4 +1,5 @@
 "use client";
+import {kqZoneLiquidAdvice} from "@/lib/kq-bed-liquid-advice";
 
 import { usesKqFarmObservation } from "@/lib/kq-farm-stage-assessment";
 import { kqIncidentNear } from "@/lib/kanab-quest-incident-schedule";
@@ -116,7 +117,8 @@ function getCareNotices(state: KqGameState, runId: string, zoneId: string | unde
   }
   if (need?.status === "care") notices.push({ id: "water", text: waterHandled ? "Besoin en eau" : "Arrosage conseillé", icon: Droplet, kind: "need", actionable: !waterHandled });
   if (need?.status === "excess") notices.push({ id: "water", text: "Drainage à vérifier", icon: Droplet, kind: "need", actionable: !waterHandled });
-  if (need?.nutritionStatus === "due") notices.push({ id: "nutrition", text: nutritionHandled ? "Besoin nutritif" : "Apport nutritif à prévoir", icon: Leaf, kind: "need", actionable: !nutritionHandled });
+  const liquid=kqZoneLiquidAdvice(state.cultureCycle,need,snapshot?.network?.zones.find(z=>z.zoneId===zoneId)?.lastNutritionAt);
+  if (liquid.actionable) notices.push({ id: "nutrition", text: liquid.label, icon: Leaf, kind: "need", actionable: !nutritionHandled });
   if (state.powerOutage) notices.push({ id: "power", text: "Coupure de courant", icon: Zap, kind: "alert" });
   if (roomCare?.attention === "À surveiller" && !roomCare.investigation) notices.push({ id: "health", text: "Santé à surveiller", icon: CircleAlert, kind: "alert" });
   for (const [mission, label] of interventions) {

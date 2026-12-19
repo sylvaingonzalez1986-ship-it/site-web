@@ -1,4 +1,5 @@
-import { advanceKqPbiRation, canKqPbiRelay, KQ_PBI_RELAY_PRESSURE, endKqPbiAtHarvest, isKqPbiCohort, kqPbiReleaseReceipt, MAX_KQ_PBI_COHORTS, needsKqPbiRation, recordKqPbiCohort, type KqPbiCohort } from "./kq-pbi-cohort";
+import {kqPbiDemand,kqPbiPerCharge} from "./kq-pbi-population";
+import { KQ_PBI_CYCLE_V2, advanceKqPbiRation, canKqPbiRelay, KQ_PBI_RELAY_PRESSURE, endKqPbiAtHarvest, isKqPbiCohort, kqPbiReleaseReceipt, MAX_KQ_PBI_COHORTS, needsKqPbiRation, recordKqPbiCohort, type KqPbiCohort } from "./kq-pbi-cohort";
 import { KQ_TERRALBA_EFFECTS } from "./kq-terralba-effects";
 import { getKqLivingInterventionDelay } from "./kanab-quest-incident-delays";
 import type { KqCareSector } from "./kanab-quest-care-spatial";
@@ -433,7 +434,7 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
         const group=candidates.get(focus.id)??new Set();
         group.add(cohort);candidates.set(focus.id,group);
       }
-      const rationed=new Map<KqPbiCohort,string>(),limited=new Set<KqPbiCohort>();
+      const rationed=new Map<KqPbiCohort,number>(),limited=new Set<KqPbiCohort>();
       const newRelay=new Set<string>();
       for(const [focusId,group] of [...candidates].sort(([a],[b])=>byStableId(a,b))){
         const focus=currentFoci.get(focusId)!;
@@ -448,10 +449,13 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
         let servings=Math.min(pool.remaining,focus.pressure>60?2:1),relayed=relayByFocus.has(focusId);
         for(let slot=0;slot<contenders.length;slot++){
           const cohort=contenders[(first+slot)%contenders.length];
-          if(rationed.has(cohort))continue;
+          // One share per distinct focus, bounded by the paid area.
+          const portions=rationed.get(cohort)??0;
+          if(portions>=(cohort.population?.coverage??1)||
+             portions*kqPbiPerCharge(cohort.code)>=kqPbiDemand(cohort,KQ_PBI_CYCLE_V2[cohort.code].young))continue;
           if(servings===0){limited.add(cohort);continue;}
-          servings--; pool.remaining--; rationed.set(cohort,focusId);
-          if(!relayed&&canKqPbiRelay(cohort,day)
+          servings--; pool.remaining--; rationed.set(cohort,portions+1);
+          if(!relayed&&!usedCohorts.has(cohort)&&canKqPbiRelay(cohort,day)
             &&!due.get(focusId)?.some(j=>actions[j.action]?.strength&&actions[j.action].causes.includes(focus.cause))){
             newRelay.add(focusId);usedCohorts.add(cohort);relayed=true;
           }
@@ -460,7 +464,10 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
       if(newRelay.size)continued=continued.map(i=>newRelay.has(i.id)
         ?applyDailyUpdate(focusById.get(i.id)!,day,due.get(i.id)??[],result,true):i);
       pbiCohorts=pbiCohorts.map(c=>advanceKqPbiRation(usedCohorts.has(c)?{...c,lastRelayDay:day}:c,day,
-        c.foodBudgetVersion===1?rationed.has(c):legacyFood.has(c),limited.has(c)&&!rationed.has(c)));
+        c.foodBudgetVersion===1?rationed.has(c):legacyFood.has(c),
+        limited.has(c)&&!rationed.has(c)||rationed.has(c)&&!!c.population&&
+        (rationed.get(c)??0)*kqPbiPerCharge(c.code)<kqPbiDemand(c,KQ_PBI_CYCLE_V2[c.code].young),
+        rationed.get(c)??Number(legacyFood.has(c))));
     }
     const spread: KqIncident[] = [];
     const key = (zoneId: string, cause: KqIncidentCause) => JSON.stringify([zoneId, cause]);

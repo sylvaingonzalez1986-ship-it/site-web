@@ -29,6 +29,8 @@ export async function POST(request: Request, context: { params: Promise<{ runId:
     raw = await boundedBody.body.json(); } catch { return NextResponse.json({ error: "Corps JSON invalide." }, { status: 400 }); }
   const body = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
   if (typeof body.requestKey !== "string" || (body.action !== "basic" && typeof body.productCode !== "string")
+    || (body.expectedPbiCoverage !== undefined && (!body.placement || typeof body.expectedPbiCoverage !== "number"
+      || !Number.isSafeInteger(body.expectedPbiCoverage) || body.expectedPbiCoverage < 2 || body.expectedPbiCoverage > 1600))
     || (body.placement !== undefined && (!body.target || !isKqPbiPlacement(body.placement)))
     || (body.confirmedFocus !== undefined && (body.confirmedFocus !== true || !body.target))
     || (body.target !== undefined && (body.action === "basic" || !isKqCareSector(body.target)))
@@ -47,6 +49,7 @@ export async function POST(request: Request, context: { params: Promise<{ runId:
       ...(typeof body.expectedUpdatedAt === "string" ? { expectedUpdatedAt: body.expectedUpdatedAt } : {}),
       ...(body.confirmedFocus === true ? { confirmedFocus: true } : {}),
       ...(body.target !== undefined ? { target: body.target } : {}),
+      ...(typeof body.expectedPbiCoverage === "number" ? { expectedPbiCoverage: body.expectedPbiCoverage } : {}),
       ...(isKqPbiPlacement(body.placement)?{placement:body.placement}:{}),
     }), { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {

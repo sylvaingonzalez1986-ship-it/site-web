@@ -46,6 +46,27 @@ try{
    });
   }),true,"Toutes les actions doivent être accessibles sans défiler");
   await page.screenshot({path:resolve(output,`${width}-nutrition.png`)});
+  for(const entry of ["report","compost","myco"]){
+   const trigger='[data-nutrition-open="'+entry+'"]';
+   await press(trigger);
+   await wait('[data-nutrition-page="'+entry+'"]');
+   assert.doesNotMatch(await text(panel),/terralba/i);
+   if(entry==="report"){
+    for(const tab of ["roots","stocks"]){
+     await press('[data-nutrition-tab="'+tab+'"]');
+     await wait('[data-nutrition-page="'+tab+'"]');
+     assert.doesNotMatch(await text(panel),/terralba/i);
+    }
+    await page.keyboard.press("Escape");
+   }else{
+    await wait(panel+' [data-bed-purchase]');
+    assert.equal(await page.$$eval(panel+' [data-warehouse-buy-pack]',els=>els.length),1);
+    await press('[data-nutrition-back]');
+   }
+   await wait(trigger);
+   assert.equal(await page.$eval(trigger,e=>document.activeElement===e),true,"Retour sur la case d’origine");
+   assert.equal(await page.evaluate(()=>window.kqTopdress.writes.length),0);
+  }
   await press('[data-nutrient-select="p"]');
   await press(surface);
   await wait('[data-bed-topdress-choice="kitchen-compost"][aria-pressed=true]');

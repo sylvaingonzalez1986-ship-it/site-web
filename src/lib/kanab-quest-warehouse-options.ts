@@ -115,6 +115,11 @@ export function isKqWarehouseLegacyZoneOption(code: string): code is keyof typeo
   return Object.hasOwn(zoneDevices, code);
 }
 
+/** Kept in the balance tables for saved inventory and frozen runs only. */
+export function isKqWarehouseRetiredDripCode(code: string) {
+  return code === "SIM-WATER-02" || code === "SIM-WATER-03";
+}
+
 export function isKqWarehouseZoneDevice(option: KqWarehouseOption): option is Extract<KqWarehouseOption, { unit: "device" }> {
   return option.unit === "device";
 }

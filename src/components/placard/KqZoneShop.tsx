@@ -26,7 +26,7 @@ export function KqZoneShop({zoneId,view,tools,order,disabled,detail}:{
    <strong>{zone.name} · {bed.area} m²</strong><span>{formatKqCash(view.cashCents)}</span></div>
   {!detail?<div className={css.grid}>
    <button type="button" disabled={disabled} onClick={()=>tools.open("olla")}>
-    <Image alt="" width={76} height={76} src="/materiel-bac/lutton.webp"/>
+    <Image alt="" width={76} height={76} src="/materiel-bac/olla-argile.webp"/>
     {jar?"Ollas × "+jar.units:"Ollas"}</button>
    {categories.map(([panel,label,image])=>panel==="companions"&&!view.livingSoil?.companionOptions?null:
     <button key={panel} type="button" disabled={disabled} onClick={()=>tools.open(panel)}>
@@ -46,7 +46,7 @@ export function KqZoneShop({zoneId,view,tools,order,disabled,detail}:{
        zone.name+" · "+units+" × "+litres+" L · "+units*litres+" L au total. Pose à "+Math.round(x/10)+" % de la gauche"+
        (x<200||x>800?" (bordure, diffusion réduite)":"")+". Acheter pour "+formatKqCash(priceCents)+" ? Réserve vide.",
        "Ollas installées. Remplis la réserve pour démarrer."))}>
-      <Image alt="" width={72} height={72} src="/materiel-bac/lutton.webp" style={{width:32+litres*2}}/>
+      <Image alt="" width={72} height={72} src="/materiel-bac/olla-argile.webp" style={{width:32+litres*2}}/>
       <b>{units} × {litres} L</b><small>{coverage.toLocaleString("fr-FR")} m² / olla</small>
       <span>{formatKqCash(priceCents)}</span></button>)}
    </div>:<p>Modèles indisponibles.</p>}

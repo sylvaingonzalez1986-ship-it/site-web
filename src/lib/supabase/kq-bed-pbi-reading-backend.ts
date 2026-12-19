@@ -27,7 +27,7 @@ export async function withKqBedPbi(userId:string,snapshot:KqMediumSnapshot,zoneI
     cultureObservation={runId:row.id,cycle:row.cycle,at:clock.serverNow};
    }
    if(refreshedIncidents&&row.incidentVersion==="1"){
-    pbi=projectKqBedPbi(row.id,zoneId,row.simulation,soil.pbiWithdrawal===true);
+    pbi=projectKqBedPbi(row.id,zoneId,row.simulation,soil.pbiWithdrawal===true,snapshot.zones.find(z=>z.id===zoneId)?.area);
     incidentNotices=projectKqBedIncidentNotices(zoneId,row.simulation);
    }
   }

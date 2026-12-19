@@ -35,7 +35,8 @@ export const KQ_IRRIGATION_COURSE: CannabisReferenceArticle = {
       "Dans le jeu, « Eau du bac » est le niveau simulé maintenant. « Eau visée après arrosage » est le réglage pour les prochains passages. Modifier la cible ne verse rien ; les litres affichés au devis sont le volume d’eau à apporter. Ce ne sont ni l’humidité de l’air, ni des litres par point de pourcentage.",
     ] },
     { id: "agir", title: "Arroser ou attendre ?", sourceIds: [wetting, aeration], paragraphs: [
-      "Si le bac est à arroser et qu’aucun passage utile n’est prévu, choisis l’arrosage manuel ou la centrale si ce bac y est raccordé et que la cuve est prête. Si un passage est prévu, ouvre son suivi avant d’en lancer un autre. Un autre bac à côté peut ne pas être raccordé.",
+      "Si le bac a besoin d’eau, vérifie les passages prévus. Tu peux arroser à la main ou planifier un passage si personne ne s’en occupe déjà.",
+      "Dans le jeu, les ollas ralentissent le dessèchement du bac tant qu’elles contiennent de l’eau. La pose laisse la réserve vide. Dans Aménager, ouvre Ollas pour la remplir. Compte 30 minutes de travail par remplissage de la zone. L’humidité du sol reste la même au moment du remplissage.",
       "Si le jeu indique assez d’eau, attends. S’il indique « Trop humide », regarde le drainage plutôt que d’ajouter de l’eau : un milieu humide peut manquer d’air.",
     ] },
     { id: "lire-nutrition", title: "Nourrir de façon ciblée", sourceIds: [nutrients], paragraphs: [

@@ -21,7 +21,7 @@ function assertId(value: string) {
 
 export type KqCareInventoryItem = { productCode: string; quantity: number; deliveryAt?: string; legacyQuantity?: number; areaQuantity?: number; zoneQuantities?: Record<string, number> };
 export type KqCareShopSnapshot = { cashCents: number; basicCarePriceCents?: number; areaM2?: number | null; pricingUnits?: number; runId?: string | null; inventory: KqCareInventoryItem[]; catalog: typeof KQ_CARE_PRODUCTS };
-export type KqCareInterventionResult = { state: KqGameState; updatedAt: string; inventory: KqCareInventoryItem[]; cashCents: number; chargedCents: number; replayed: boolean };
+export type KqCareInterventionResult = { pbiCoverage?: number | null; state: KqGameState; updatedAt: string; inventory: KqCareInventoryItem[]; cashCents: number; chargedCents: number; replayed: boolean };
 
 function careError(operation: string, error: { message: string }): never {
   const messages: Record<string, string> = {
@@ -29,6 +29,7 @@ function careError(operation: string, error: { message: string }): never {
     kq_care_basic_insufficient_cash: "Trésorerie insuffisante pour cet entretien.",
     kq_care_price_changed: "Le prix ou la surface a changé. Actualise le suivi avant de confirmer.",
     kq_care_stock_unavailable: "Ce produit n’est plus disponible dans ton stock.",
+    kq_pbi_zone_stock: "Pas assez de doses disponibles pour toute la zone. Aucun lâcher effectué.",
     kq_preparation_stock: "Le stock de ce produit a changé. Actualise le suivi pour vérifier les charges restantes.",
     kq_preparation_reserved: "Cette zone a épuisé le stock disponible au semis. Les achats suivants serviront aux prochaines cultures.",
     warehouse_care_locked: "Achète les produits à l’entrepôt avant le semis. Cette culture utilise son stock de départ encore disponible.",
@@ -73,7 +74,7 @@ export async function purchaseKqCareProduct(input: { userId: string; productCode
 
 const targetPbi=(code:string|null,placement:KqPbiPlacement)=>!!code&&isKqBedPbiCode(code)&&kqPbiMedium(code)===placement.medium;
 export async function applyKqPlayerCare(input: {
-  confirmedFocus?: true; placement?:KqPbiPlacement;
+  confirmedFocus?: true; placement?:KqPbiPlacement; expectedPbiCoverage?:number;
   userId: string; runId: string; productCode?: string; action?: "basic"; basicPriceCents?: number; target?: KqCareSector; requestKey: string; expectedUpdatedAt?: string;
 }): Promise<KqCareInterventionResult> {
   assertId(input.userId);
@@ -86,6 +87,13 @@ export async function applyKqPlayerCare(input: {
   }
   if(input.placement!==undefined&&(!isKqPbiPlacement(input.placement)||!targetPbi(productCode,input.placement)||!input.target))
     throw new Error("Choisis un point adapté à cet auxiliaire dans la coupe.");
+  const coverage=input.expectedPbiCoverage;
+  if(coverage!==undefined&&(!input.placement||!Number.isSafeInteger(coverage)||coverage<2||coverage>1600))
+    throw new Error("Surface de lâcher invalide.");
+  const verifyCoverage=(receipt:KqCareInterventionResult)=>{
+    if((receipt.pbiCoverage??1)!==(coverage??1))
+      careError("rpc_kq_care_intervention_receipt",{message:"kq_care_request_mismatch"});
+  };
   const target = input.target && { zoneId: input.target.zoneId, x: input.target.x, y: input.target.y };
   const supabase = createSupabaseServiceClient();
   // Replay lookup precedes state eligibility: a retry can arrive after the stage
@@ -97,6 +105,7 @@ export async function applyKqPlayerCare(input: {
     });
     if (receipt.error) careError("rpc_kq_care_intervention_receipt", receipt.error);
     const stored = receipt.data as KqCareInterventionResult | null;
+    if(stored)verifyCoverage(stored);
     return stored ? { ...stored, state: publicKqIncidentRun(stored.state) } : null;
   };
   const replay = await readReceipt();
@@ -130,6 +139,15 @@ export async function applyKqPlayerCare(input: {
   if (state.rulesVersion !== 3) throw new Error("Cette culture conserve ses anciennes règles jusqu’à sa fin.");
   if(input.placement&&target&&(!state.incidentSimulation||state.campaign||!sameKqCareSector(target,kqPbiPlacementSector(getKqCareSectors(state),target.zoneId,input.placement))))
     return replayOrReject("Le secteur du lâcher n’est plus disponible. Aucune dose utilisée.");
+  if(coverage!==undefined){
+    const cells=getKqCareSectors(state).filter(cell=>cell.zoneId===target?.zoneId);
+    if(!target||!productCode||!state.warehousePreparations?.[target.zoneId]||state.incidentVersion!==1||cells.length!==coverage)
+      return replayOrReject("La surface de la zone a changé. Vérifie le nombre de doses.");
+    for(const cell of cells){
+      const check=canApplyKqCareProduct(state,productCode,cell);
+      if(!check.allowed)return replayOrReject(check.reason);
+    }
+  }
   if (!target && productCode && getKqCareSectors(state).length) {
     careError("rpc_kq_apply_care", { message: "kq_care_invalid_target" });
   }
@@ -150,12 +168,18 @@ export async function applyKqPlayerCare(input: {
     p_request_key: input.requestKey, p_expected_updated_at: run.data.updated_at, p_next_state: nextState,
     ...(productCode === null ? { p_basic_price_cents: input.basicPriceCents } : {}),
   };
-  const simulation = kqQueueRunCare(state, productCode ?? "maintain", input.requestKey, target, undefined, input.placement?{...input.placement,at:new Date().toISOString()}:undefined);
-  const result = simulation
+  const simulation = kqQueueRunCare(state, productCode ?? "maintain", input.requestKey, target, undefined, input.placement?{
+    medium:input.placement.medium,x:input.placement.x,y:input.placement.y,at:new Date().toISOString()
+  }:undefined,coverage);
+  if(coverage!==undefined&&!simulation)throw new Error("Lâcher de zone indisponible.");
+  const result = coverage!==undefined
+    ? await supabase.rpc("rpc_kq_apply_pbi_zone",{...args,p_simulation:simulation,p_expected_coverage:coverage})
+    : simulation
     ? await supabase.rpc("rpc_kq_apply_incident_care", { ...args, p_simulation: simulation })
     : await supabase.rpc("rpc_kq_apply_care", args);
   if (result.error) careError("rpc_kq_apply_care", result.error);
   const stored = result.data as KqCareInterventionResult;
+  verifyCoverage(stored);
   return { ...stored, state: publicKqIncidentRun(stored.state) };
 }
 

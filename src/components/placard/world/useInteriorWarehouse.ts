@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useKqTutorialApi } from "../KqTutorialApiContext";
 import type { KqWarehouseViewSnapshot } from "../KqWarehouse";
 import { createClientRequestKey } from "@/lib/client-request-key";
-import { getKqWarehouseDimensions, getKqWarehouseQuote, isKqWarehouseState, type KqWarehouseState } from "@/lib/kanab-quest-warehouse";
+import { getKqWarehouseDimensions, getKqWarehousePlanQuote, isKqWarehouseState, type KqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import { getKqWarehousePlanPayment } from "@/lib/kanab-quest-warehouse-plan-review";
 import { getKqWarehouseSpatialLayout, validateKqWarehouseSpatialTransition } from "@/lib/kanab-quest-warehouse-spatial";
 import { KQ_WAREHOUSE_CATALOG } from "@/lib/kanab-quest-warehouse-catalog";
@@ -95,7 +95,7 @@ export function useInteriorWarehouse(enabled: boolean, suspended: boolean) {
   const validation = useMemo(() => snapshot && draft ? validateKqWarehouseSpatialTransition(snapshot.state, draft) : [], [snapshot, draft]);
   const quote = useMemo(() => {
     if (!snapshot || !draft || validation.length) return null;
-    try { return getKqWarehouseQuote(draft, snapshot.state); } catch { return null; }
+    try { return getKqWarehousePlanQuote(draft, snapshot.state); } catch { return null; }
   }, [snapshot, draft, validation]);
   const payment = getKqWarehousePlanPayment(quote, snapshot?.cashCents ?? 0, snapshot?.migrationCreditCents ?? 0);
   const selectedItem = draft && selectedId ? getKqWarehouseSpatialLayout(draft).items.find(item => item.id === selectedId) ?? null : null;

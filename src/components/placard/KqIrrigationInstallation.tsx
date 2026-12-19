@@ -22,7 +22,7 @@ type Props = {
 };
 
 const waterLabels = { care: "À arroser", watch: "À surveiller", good: "Adaptée", excess: "Excès" } as const;
-const nutritionLabels = { recent: "Apport récent", due: "Apport à prévoir", unavailable: "Apport indisponible" } as const;
+const nutritionLabels = { recent: "Apport récent", due: "Apport disponible", unavailable: "Apport indisponible" } as const;
 const tankLabels = { empty: "Vide", ready: "Prête", cleaning: "À rincer", unpowered: "Hors tension", broken: "En panne" } as const;
 const percent = (value: number) => Math.min(100, Math.max(0, value));
 const litres = (value: number) => `${value.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} L`;

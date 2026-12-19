@@ -1,4 +1,5 @@
 "use client";
+import {kqZoneLiquidAdvice} from "@/lib/kq-bed-liquid-advice";
 
 import { projectKqRoomEquipment } from "@/lib/kq-warehouse-room-equipment";
 import Image from "next/image";
@@ -66,9 +67,9 @@ export function KqZoneInstalledEquipment({ state, zoneId, network, onAir, compac
       <div><dt>Ventilation</dt><dd>{coverage ? `${coverage.coveredAreaM2} / ${coverage.areaM2} m² desservis`
         : airModels.length ? "Extracteur de la zone" : "Aucun extracteur identifié"}
         {airModels.length > 0 && <small>{airModels.join(" ; ")}</small>}</dd></div>
-      <div><dt>Irrigation</dt><dd>{!network ? "Raccordement non vérifié" : link?.status === "connected" && station
+      <div><dt>Arrosage</dt><dd>{!network && state.stationPlacements?.some(item => item.code === "SIM-WATER-03") ? "Non vérifié" : link?.status === "connected" && station
         ? station.status === "broken" ? "Centrale en panne" : (link.powerBlocked || station.status === "unpowered") ? "Centrale raccordée, hors tension" : "Centrale raccordée"
-        : "Manuelle · pas de centrale raccordée"}</dd></div>
+        : "Manuel"}</dd></div>
       {options.map(option => <div key={option.code}><dt>{KQ_WAREHOUSE_OPTION_FAMILIES.find(item => item.code === option.family)?.label}</dt>
         <dd>{option.name}<small>Gamme : {tierLabel(option.tier)}</small></dd></div>)}
     </dl>
@@ -76,16 +77,18 @@ export function KqZoneInstalledEquipment({ state, zoneId, network, onAir, compac
   </section>;
 }
 
-export function KqZoneCareShortcut({ run, need, onCare }: {
+export function KqZoneCareShortcut({ run, need, onCare, lastNutritionAt }: {
+  lastNutritionAt?:string|null;
   run?: KqWarehouseCultureSummary; need?: KqWarehouseCareNeed; onCare?: (action: "water" | "nutrition" | "details") => void;
 }) {
   if (!run) return null;
   const engaged = hasActiveIrrigationCare(need);
   const water = !engaged && need?.status === "care";
-  const nutrition = !engaged && !nutritionNeedReason(need);
+  const advice = kqZoneLiquidAdvice(run.cultureCycle,need,lastNutritionAt);
+  const nutrition = !engaged && !nutritionNeedReason(need) && advice.actionable;
   const status = engaged ? "Soin déjà prévu"
     : need?.status === "excess" ? "Drainage à vérifier"
-      : [water && "Arrosage à prévoir", nutrition && "Apport à prévoir"].filter(Boolean).join(" · ");
+      : [water && "Arrosage à prévoir", nutrition && advice.label].filter(Boolean).join(" · ");
   return <div className={styles.zoneCareShortcut} data-culture-zone-status>
     <p><strong>{warehouseCultureStage(run)}</strong>{status ? ` · ${status}` : ""}</p>
     {onCare && <div className={styles.zoneCareActions}>
@@ -136,7 +139,7 @@ export function KqWarehouseCulture({ zone, state, zoneIdentity, run, runs, buddi
   const identity = <div className={styles.cultureIdentity}><small><b className={styles.zoneNumber} style={{ background: zoneIdentity?.color }} aria-label={zoneIdentity?.label ?? "Zone"} data-zone-number={zoneIdentity?.number}>{zoneIdentity?.number ?? "Zone"}</b> · {zone.width * zone.height} m²</small><h3>{buddie?.name ?? "Choisis ton Buddie"}</h3></div>;
   return <div className={styles.culturePanel} data-warehouse-culture={zone.id}>
     {identity}
-    <KqZoneCareShortcut run={run} need={need} onCare={onCare} />
+    <KqZoneCareShortcut run={run} need={need} lastNutritionAt={network?.zones.find(z=>z.zoneId===zone.id)?.lastNutritionAt} onCare={onCare} />
     {prepareAction}
     <KqZoneInstalledEquipment state={installedState} zoneId={zone.id} network={network} onAir={onAir} />
     <div className={styles.culturePortrait}>{artwork ? <Image src={artwork} alt={buddie!.name} width={320} height={240} /> : <Sprout size={48} />}{!run && <span>{zone.active ? "À préparer" : "En pause"}</span>}</div>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getKqRoomEquipmentOffer, projectKqRoomEquipment, validateKqRoomEquipment } from "./kq-warehouse-room-equipment";
 import { kqWarehouseShopPlacement } from "./kq-warehouse-shop-placement";
+import { getKqWarehouseShopTarget } from "./kanab-quest-warehouse-shop-target";
 import { KQ_WAREHOUSE_CATALOG } from "./kanab-quest-warehouse-catalog";
 import { KQ_WAREHOUSE_OPTIONS } from "./kanab-quest-warehouse-options";
 import type { KqWarehouseZone } from "./kanab-quest-warehouse";
@@ -16,11 +17,15 @@ const zones = [zone("proche", 3, 2, 4), zone("loin", 9, 2), zone("autre", 2, 4)]
 describe("rayons de l’Entrepôt", () => {
   it.each([
     ["SIM-SUBSTRATE-01", "bed"], ["MH-TS1000", "existing-culture"], ["SJ-DF16E350", "ventilation"],
-    ["SIM-WATER-03", "connected-station"], ["SIM-WATER-02", "reserve-or-network"], ["CARE-IRON", "reserve-or-network"],
+    ["SIM-WATER-01", "reserve-or-network"], ["CARE-IRON", "reserve-or-network"],
     ["SIM-HYGIENE-03", "entrance"], ["SIM-LOGISTICS-02", "handling"], ["SIM-SECURITY-02", "security"],
     ["SIM-DRYING-02", "drying"], ["LP-SUPER-1L", "storage"], ["SIM-STORAGE-CLIMATE-02", "storage-climate"],
     ["PARTITION", "partition"], ["SIM-CLIMATE-01", "legacy-reserve"], ["unknown", "unavailable"],
   ])("%s → %s", (code, route) => expect(kqWarehouseShopPlacement(code)).toBe(route));
+  it.each(["SIM-WATER-02", "SIM-WATER-03"])("ne propose plus %s, même depuis un ancien lien", code => {
+    expect(kqWarehouseShopPlacement(code)).toBe("unavailable");
+    expect(getKqWarehouseShopTarget(code)).toMatchObject({ kind: "unavailable", code });
+  });
   it("réserve la création de culture au bac et classe les six appareils de pièce", () => {
     const codes = [...KQ_WAREHOUSE_CATALOG, ...KQ_WAREHOUSE_OPTIONS].map(p => p.code);
     expect(codes.filter(code => kqWarehouseShopPlacement(code) === "bed")).toEqual(["SIM-SUBSTRATE-01"]);

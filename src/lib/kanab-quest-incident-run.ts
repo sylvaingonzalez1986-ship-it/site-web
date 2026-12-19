@@ -1,3 +1,5 @@
+import {kqPbiReleaseReceipt} from "./kq-pbi-cohort";
+import {getKqCareSectors} from "./kanab-quest-care-spatial";
 import { getKqBusinessClock } from "./kanab-quest-business";
 import { closeKqIncidentsAtHarvest, getKqIncidentZoneImpact, inspectKqIncident, isKqIncidentState, type KqIncidentState } from "./kanab-quest-incidents";
 import type { KqGameState } from "./kanab-quest-game";
@@ -63,6 +65,11 @@ export function getKqRunIncidentImpact(state: KqGameState): KqIncidentView["impa
 export function getKqPendingIncidentSectors(state: KqGameState): KqCareSector[] {
   const simulation = state.incidentSimulation;
   if (!simulation) return state.incidentView?.pendingSectors ?? [];
+  const zone=getKqLivingIncidentZone(state);
+  if(zone&&simulation.pbiCohorts?.some(c=>c.zoneId===zone.id&&(c.population?.coverage??0)>1&&
+    [...simulation.interventions,...simulation.unfocusedInterventions??[]].some(i=>i.effect==="pending"&&kqPbiReleaseReceipt(i.id)===c.receipt))){
+    return getKqCareSectors(state).filter(s=>s.zoneId===zone.id);
+  }
   return [
     ...simulation.interventions.flatMap(i => {
       const sector = i.effect === "pending" && kqIncidentSector(state, i.incidentId);

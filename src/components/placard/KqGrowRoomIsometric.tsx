@@ -174,7 +174,8 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
     ? [...installedStations.filter(item => item.id !== stationPreview.placement?.id), stationPreview.placement] : installedStations;
   const focusedStation = stationPreview?.error ? undefined
     : stationPreview?.placement ?? visibleStations.find(item => item.id === (warehouseEditor?.stationTarget?.id ?? warehouseEditor?.selectedStationId));
-  const irrigationNetwork = warehouseEditor?.irrigationNetwork;
+  const irrigationNetwork = installedStations.some(item => item.code === "SIM-WATER-03")
+    ? warehouseEditor?.irrigationNetwork : undefined;
   const airlockFocused = focusedStation?.code === "SIM-HYGIENE-03";
   const irrigation = focusedStation?.code === "SIM-WATER-03" ? focusedStation : undefined;
   const stationCoverage = irrigation && !irrigationNetwork ? stationPreview?.coverage ?? getKqWarehouseStationCoverage(plan) : undefined;
@@ -1025,7 +1026,7 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
         const zone = zones[zoneIndex];
         const expanded = openTreatmentZone === label.id;
         const detailsId = `${treatmentPanelId}-${label.index}`;
-        return <span key={label.id}><button type="button" className={styles.cropHotspot} style={point} aria-label={[`Voir le bac · ${zone.name}`, zone.treatment?.name, zone.treatment?.status].filter(Boolean).join(" · ")}
+        return <span key={label.id}><button type="button" className={styles.cropHotspot} style={point} aria-label={[`Mon bac · ${zone.name}`, zone.treatment?.name, zone.treatment?.status].filter(Boolean).join(" · ")}
           aria-haspopup="dialog" data-plan-crop-hit={zone.id}
           onPointerDown={event => {
             event.stopPropagation();

@@ -15,7 +15,7 @@ import { projectKqSocialCultureContext } from './kanab-quest-social-culture';
 import { createKqOnlinePreview } from './kanab-quest-online';
 import { changeKqStorageCapacity, changeKqStorageMethod, changeKqStoragePostHarvest, createKqStorageLot, getKqStorageContainer, getKqStorageInventory, KQ_STORAGE_METHODS, KQ_STORAGE_OVERFLOW_CENTS_PER_GRAM, planKqStorageAllocation, planKqStoragePlacement, projectKqStorageLot, resizeKqStorageCapacity, type KqStorageAllocation, type KqStorageLot } from './kanab-quest-storage';
 import { getKqWarehousePostHarvestProfile, getKqWarehouseRunPostHarvestProfile } from './kanab-quest-post-harvest';
-import { getKqWarehouseEquipmentDemand, getKqWarehouseQuote, getKqWarehouseRunSnapshot, isKqWarehouseState, type KqWarehouseState } from './kanab-quest-warehouse';
+import { getKqWarehouseEquipmentDemand, getKqWarehousePlanQuote, getKqWarehouseQuote, getKqWarehouseRunSnapshot, isKqWarehouseState, type KqWarehouseState } from './kanab-quest-warehouse';
 import { createKqWorkshop } from './kanab-quest-workshops';
 import { quoteKqEnergy, type KqEnergySnapshot } from './kanab-quest-energy';
 import { quoteKqWarehouseEnergy } from './kanab-quest-warehouse-run';
@@ -555,7 +555,7 @@ export function applyReleveCommerceRequest(current: KqReleveCommerceState, actio
     else throw new Error('Action narrative inconnue.');
   } else if (url.pathname === '/api/arena/placard/warehouse') {
     requireValue(method === 'PATCH' && isKqWarehouseState(body.state) && body.expectedRevision === (state.warehouseRevision ?? 0), 'Ce plan a changé. Actualise avant de continuer.');
-    const previous = commerceWarehouse(state), quote = getKqWarehouseQuote(body.state, previous);
+    const previous = commerceWarehouse(state), quote = getKqWarehousePlanQuote(body.state, previous);
     requireValue(quote.totalCostCents === body.expectedCostCents, 'Le devis a changé. Vérifie le montant avant de confirmer.');
     const oldContainers = warehouseContainers(previous), nextContainers = warehouseContainers(quote.nextState);
     const installed = { ...state.operations.storage.ownedContainers };

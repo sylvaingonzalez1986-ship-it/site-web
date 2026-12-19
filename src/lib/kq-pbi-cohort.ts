@@ -1,6 +1,7 @@
+import {advanceKqPopulation,validKqPbiPopulation,type KqPbiPopulation} from "./kq-pbi-population";
 import {isKqPbiPlacement,kqPbiMedium,type KqPbiOrigin} from "./kq-pbi-placement";
 /** A small, versioned ecological model. All durations and energy are game units;
- * each record represents a release, not a head count or a second treatment. */
+ * one record per release, with counts on newly recorded purchases. */
 const profiles = {
  "CARE-APHIDIUS": {young: 5, brood: 3, lifespan: 18},
  "CARE-PHYTOSEIULUS": {young: 3, brood: 2, lifespan: 16},
@@ -42,7 +43,7 @@ export const needsKqPbiRation=(c:KqPbiCohort,day:number)=>{
 type KqPbiEndReason="resources"|"age"|"harvest"|"removed";
 export type KqPbiCohort={
  version:1|2; receipt:string; zoneId:string; code:KqBedPbiCode; day:number;
- origin?:KqPbiOrigin; energy:number; fedDays:number; developed:number; broodDay?:number; broodProgress?:number; endedDay?:number;
+ population?:KqPbiPopulation; origin?:KqPbiOrigin; energy:number; fedDays:number; developed:number; broodDay?:number; broodProgress?:number; endedDay?:number;
  parentEndedDay?:number; broodEnergy?:number; endReason?:KqPbiEndReason; relayEnabled?:true; lastRelayDay?:number; foodBudgetVersion?:1; foodLimited?:true;
 };
 const integer=(n:unknown,min:number,max:number)=>Number.isSafeInteger(n)&&Number(n)>=min&&Number(n)<=max;
@@ -66,6 +67,7 @@ export function isKqPbiCohort(value:unknown,day:number):value is KqPbiCohort {
       Math.min(c.endedDay??day,c.broodDay+KQ_PBI_CYCLE_V2[c.code].young+KQ_PBI_CYCLE_V2[c.code].lifespan-1))))return false;
  if(c.foodBudgetVersion!==undefined&&(c.version!==2||c.foodBudgetVersion!==1))return false;
  if(c.foodLimited!==undefined&&(c.foodBudgetVersion!==1||c.foodLimited!==true||c.endedDay!==undefined||day<=Number(c.day)))return false;
+ if(!validKqPbiPopulation(c as KqPbiCohort,day))return false;
  if(c.version===1)return c.endReason!=="removed"&&(c.endedDay===undefined?Number(c.energy)>0:integer(c.endedDay,Number(c.day),day)&&c.energy===0);
  if((c.broodDay===undefined)!==(c.broodEnergy===undefined)||
     c.broodEnergy!==undefined&&!integer(c.broodEnergy,0,100)||
@@ -87,9 +89,13 @@ export function recordKqPbiCohort(cohorts:KqPbiCohort[]|undefined,input:{id:stri
   energy:80,fedDays:0,developed:input.action==="CARE-CHRYSOPERLA"?0:KQ_PBI_CYCLE_V2[input.action].young} satisfies KqPbiCohort];
 }
 
-export function advanceKqPbiCohort(c:KqPbiCohort,day:number,food:boolean):KqPbiCohort{
+export function advanceKqPbiCohort(c:KqPbiCohort,day:number,food:boolean,portions=Number(food)):KqPbiCohort{
  if(c.endedDay!==undefined||day<=c.day)return c;
- if(c.version===2)return advanceV2(c,day,food);
+ if(c.version===2){
+  const profile=KQ_PBI_CYCLE_V2[c.code];
+  const next=advanceV2(c,day,food);
+  return advanceKqPopulation(c,next,day,portions,profile.young,profile.lifespan);
+ }
  const p=profiles[c.code];
  const age=day-c.day;
  // Lacewing adults do not feed on the same prey as their larvae.
@@ -114,7 +120,10 @@ function advanceV2(c:KqPbiCohort,day:number,food:boolean):KqPbiCohort{
  const energy=c.energy&&!ageLimit?changeEnergy(c.energy,parentFed,p.hunger):0;
  const parentEndedDay=c.parentEndedDay??(energy===0?day:undefined);
  const fedDays=energy&&parentFed?c.fedDays+1:0;
- const developed=Math.min(p.young,c.developed+Number(energy>0&&parentFed));
+ // The purchased Aphidius is initially a mummy. Adult emergence is
+ // distinct from finding a new host to produce a descendant.
+ const emerges=c.population&&c.code==="CARE-APHIDIUS"&&c.developed<p.young;
+ const developed=emerges?p.young:Math.min(p.young,c.developed+Number(energy>0&&parentFed));
  let {broodDay,broodProgress,broodEnergy}=c;
  let broodAgeLimit=false;
  if(broodDay!==undefined&&broodEnergy&&broodProgress!==undefined){
@@ -133,8 +142,8 @@ function advanceV2(c:KqPbiCohort,day:number,food:boolean):KqPbiCohort{
 }
 
 /** Keep the last ration result for the cutaway without exporting prey/pressure. */
-export function advanceKqPbiRation(c:KqPbiCohort,day:number,food:boolean,limited:boolean):KqPbiCohort{
- const next=advanceKqPbiCohort(c,day,food);
+export function advanceKqPbiRation(c:KqPbiCohort,day:number,food:boolean,limited:boolean,portions=Number(food)):KqPbiCohort{
+ const next=advanceKqPbiCohort(c,day,food,portions);
  if(c.foodBudgetVersion!==1||(c===next&&next.endedDay!==undefined))return next;
  return withFoodLimited(next,limited&&next.endedDay===undefined);
 }

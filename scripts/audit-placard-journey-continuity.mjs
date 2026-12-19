@@ -362,11 +362,16 @@ const request=async(input,init={})=>{
   }))});
  }
  const permittedPlay=allowPlay&&method==='POST'&&(path.endsWith('/runs')||/\\/runs\\/[^/]+\\/actions$/.test(path)||(${cultureBadgesOnly}&&(path.endsWith('/care')||/\\/runs\\/[^/]+\\/cards$/.test(path))));
+ if(bedDashboardScenario&&method==='GET'&&path==='/api/arena/placard/runs/'+production.game.campaign.leaderRunId+'/plant'){
+  const {cultureCycle,stageIndex,warehouse,plantCare}=production.game;
+  return response({serverNow:new Date(production.clock).toISOString(),cycle:cultureCycle,stageIndex,zoneId:warehouse.zoneId,plantCare:plantCare??null});
+ }
  if(cutawayWaterScenario && path==='/api/arena/placard/warehouse/care-orders'){
   const [first,second]=production.warehouse.zones;
-  const need=(zoneId,waterPercent,status)=>({zoneId,waterPercent,status,runId:production.game?.runId??'local-run',targetPercent:75,pending:null,nutritionAvailable:0});
+  const need=(zone,waterPercent,status)=>({zoneId:zone.id,waterPercent,status,activeAreaM2:zone.width*zone.height,
+    runId:production.game?.campaign?.members.find(m=>m.zoneId===zone.id)?.runId??'other-run',targetPercent:75,pending:null,nutritionAvailable:0});
   const empty={"WAREHOUSE-NUTRITION-BASE":0,"WAREHOUSE-NUTRITION-SUPPLEMENT":0};
-  const base={serverNow:new Date(production.clock).toISOString(),needs:waterRest?[]:[need(first.id,observedWater,waterExcess?'excess':waterSchedule?'good':'care'),need(second.id,25,'care')],
+  const base={serverNow:new Date(production.clock).toISOString(),needs:waterRest?[]:[need(first,observedWater,waterExcess?'excess':waterSchedule?'good':'care'),need(second,25,'care')],
    missions:scheduled,operators:[{actorId:'player',name:'Mon personnage'},...(waterNoStaff?[]:[{actorId:'employee:lou',name:'Lou'}])],
    programs:[],network:{cashCents:production.cashCents,lineUnitsOwned:0,lineUnitsAvailable:0,linePriceCents:0,spareInjectors:0,
     nutritionDosesAvailable:0,nutritionStock:empty,nutritionReserved:empty,stations:[],zones:[],cycles:[],history:[]}};
@@ -389,7 +394,7 @@ const request=async(input,init={})=>{
   }
   if(body.action==='quote'&&body.kind==='water'&&!waterExcess&&!waterRest&&!waterSchedule&&body.zoneIds.join()===first.id){
    return response({...base,quote:{kind:'water',quoteKey:'cutaway-quote',durationSeconds:120,workHours:.5,inputDoses:0,
-    targets:[{zoneId:first.id,accepted:true,reason:null,waterLitres:6,inputDoses:0}]}});
+    targets:[{zoneId:first.id,accepted:true,reason:null,waterLitres:first.width*first.height,inputDoses:0}]}});
   }
   return response({error:'Commande non prévue par la recette.'},400);
  }
@@ -401,11 +406,11 @@ const request=async(input,init={})=>{
    observedWater+=24;
   }
   const empty={points:0,capacity:4,status:'absent'};
-  const bed={area,volumeMl:250000*area,revision:observedWater===34?1:2,cycles:1,covered:false,worms:false,springtails:false,residueUnits:0,careDue:false,feedReadyAt:null,reserve:2,
+  const bed={...(!waterRest?{pbi:{status:"current",releases:[]}}:{}),area,volumeMl:250000*area,revision:observedWater===34?1:2,cycles:1,covered:false,worms:false,springtails:false,residueUnits:0,careDue:false,feedReadyAt:null,reserve:2,
    colonies:{worms:bedDashboardScenario?{points:3,capacity:4,status:'steady'}:empty,
     springtails:bedDashboardScenario?{points:1,capacity:4,status:'low'}:empty,
     ...(bedDashboardScenario?{observation:{epigeic:'tracked',endogeic:'absent',anecic:'absent',springtails:'tracked',woodlice:'unknown'}}:{}),
-    habitat:{water:observedWater,air:62,pressure:'none',active:!waterRest,dryNow:observedWater<40,
+    habitat:{water:observedWater,air:0,airIndex:62,airNow:false,pressure:'none',active:!waterRest,dryNow:observedWater<40,
     samples:waterRest?0:1,restSamples:waterRest?1:0,restWaterMinutes:waterRest?30*area:null,pockets:{water:[observedWater,observedWater,observedWater],worms:[0,0,0],springtails:[0,0,0],woodlice:[0,0,0]}}}};
   return Response.json({cashCents:production.cashCents,zones:[{id:first.id,name:first.name,area,running:!waterRest}],inventory:{},rules:{ingredients:{}},
    livingSoil:{beds:{[first.id]:bed},requiredZoneIds:[first.id],compostFree:0,mlPerM2:250000,mulchWorkMinutes:720}},
@@ -622,7 +627,7 @@ const modules = {
   ...(financialSupportOnly ? { 'support-audit-scene': 'export { _roots as fiberRoots } from "@react-three/fiber"; export { Vector3 } from "three";' } : {}),
   'warehouse-assets': `export default ${await readFile(resolve(root, 'public/placard/warehouse-v2/manifest.json'), 'utf8')};`,
   'next/image': `import React from'react';export default function Image({src,fill,priority,preload,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return <img {...props} src={typeof src==='string'?src:src.src} style={{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}}/>}`,
-  'next/link': `import React from'react';export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,...props}){return <a {...props} onClick={event=>{props.onClick?.(event);if(${trimJourneyOnly}&&!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){const url=new URL(props.href,location.href);if(url.origin===location.origin){event.preventDefault();history.pushState({},'',url.pathname+url.search+url.hash);window.dispatchEvent(new Event('kq:placard-location'))}}}}/>}`,
+  'next/link': `import React from'react';export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,onNavigate,...props}){return <a {...props} onClick={event=>{props.onClick?.(event);if(${trimJourneyOnly}&&!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){const url=new URL(props.href,location.href);if(url.origin===location.origin){event.preventDefault();history.pushState({},'',url.pathname+url.search+url.hash);window.dispatchEvent(new Event('kq:placard-location'))}}}}/>}`,
   'next/navigation': `export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);export const useRouter=()=>({push:()=>{},replace:()=>{},refresh:()=>{}});`,
   'next/dynamic': `import React from'react';export default function dynamic(loader,options={}){const C=React.lazy(()=>loader().then(m=>({default:m.default||m})));return props=><React.Suspense fallback={options.loading?<options.loading/>:null}><C {...props}/></React.Suspense>}`,
   '@/components/cookies/CookieConsentProvider': `export const useCookieConsent=()=>({showBanner:false,consent:null,hasConsent:()=>false});`,
@@ -692,6 +697,8 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
   const mutations = () => page.evaluate(() => window.__calls.filter(call => call.method !== 'GET'));
   async function load(scenario, width = 390, query = '') {
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => {});
+    // Switching touch emulation reloads the document. Discard the previous 3D scene first.
+    if(scheduleWaterOnly&&width===1280)await page.goto('about:blank');
     const landscape = (diceResultOnly || cutawayWaterOnly || zoneHealthOnly || resumeCareOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && (width === 844 || width === 667);
     await page.setViewport({ width, height: landscape ? width === 667 ? 375 : 390 : width === 320 ? (bedDashboardOnly ? 640 : 720) : width === 390 ? 844 : 1000, ...(landscape || ((diceResultOnly || cutawayWaterOnly || financialSupportOnly || zoneHealthOnly || resumeCareOnly || trimJourneyOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && width <= 390) ? { isMobile: true, hasTouch: true, isLandscape: landscape } : {}) });
     const navigation = diceResultOnly || cutawayWaterOnly || cultureBadgesOnly || financialSupportOnly || sectionSignsOnly || zoneHealthOnly || inputOrderOnly || sowingTargetOnly || careFocusOnly ? { waitUntil: 'domcontentloaded', timeout: 360000 } : { waitUntil: 'networkidle0' };
@@ -948,9 +955,12 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
     }
   } else if (scheduleWaterOnly) {
     for(const width of [320,390,844,1280]){
+      console.log('Water planning:',width);
       const url='view=workshop', solo=width===320;
       await load(solo?'resume-care-water-schedule-solo':'resume-care-water-schedule',width,url);
       const dialog='dialog[data-warehouse-unified-zone][open]';
+      const cutaway=dialog+' dialog[data-bed-ecosystem][open]';
+      const water=cutaway+' [data-cutaway-panel=water]';
       const planPanel=dialog+' [data-manual-water-plan]';
       const openPlan=dialog+' [data-toggle-water-plan]';
       const press=async sel=>{
@@ -963,18 +973,16 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
         await press('[data-plan-access-list] > summary');
         await press('[data-plan-access-list] [data-grow-pick="'+bed.id+'"]');
         assert.equal(await page.$(dialog+' [data-zone-open-cutaway]'),null);
-        await press(dialog+' [data-zone-section=soil]');
+        await page.waitForSelector(dialog+' [data-zone-culture-panel]',{visible:true});
+        await keyClick(dialog+' [data-zone-section=soil]');
+        await page.waitForSelector(dialog+' [data-bed-dashboard]',{visible:true});
         await press(dialog+' [data-bed-ecosystem-open]');
         assert.equal(await page.$(dialog+' [data-zone-section=care]'),null);
-        const cutaway=dialog+' dialog[data-bed-ecosystem][open]';
-        for(const label of ['Agir','Arroser']){
-          const control=await page.waitForFunction((scope, label)=>[...document.querySelectorAll(scope+' button')]
-            .find(node=>node.textContent.trim()===label&&node.getClientRects().length),{},cutaway,label);
-          const clickable=control.asElement();
-          await clickable.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
-          if(width<1000)await clickable.tap();else {await clickable.focus();await page.keyboard.press('Enter');}
-          await control.dispose();
-        }
+        await press(cutaway+' [data-cutaway-dashboard] [data-bed-instrument=water]');
+        await page.waitForSelector(water+' [data-bed-water-view=good] [data-water-follow]',{visible:true});
+        assert.match(await page.$eval(water+' [data-water-reading]',el=>el.textContent),/74\s*%/);
+        assert.equal(await page.$(water+' [data-water-manual]:enabled'),null,'A hydrated bed needs no immediate irrigation');
+        await press(water+' [data-water-follow]');
         await press(openPlan);
         await page.waitForSelector(planPanel,{visible:true});
       };
@@ -1031,8 +1039,14 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       const cancellation=await mutations();
       assert.equal(cancellation.length,2);assert.equal(cancellation[1].body.action,'cancel-water-plan');
       assert.equal(cancellation[1].body.orderId,replacement.requestKey);
+      await press(cutaway+' [data-bed-care-back]');
+      await page.waitForSelector(water+' [data-water-follow]',{visible:true});
+      await press(water+' [data-water-back]');
+      await page.waitForSelector(water,{hidden:true});
+      assert.equal(await page.$eval(cutaway,el=>el.dataset.loicLotZone),bed.id);
+      assert.deepEqual(await mutations(),cancellation,'Leaving the water screen must not send an order');
       await layout();
-      results.push({width,healthyBed:true,readOnlyOnOpen:true,exactOperator:true,correctZone:true,sameKeyRetry:true,datesAfterReload:true,confirmedCancel:true});
+      results.push({width,healthyBed:true,readOnlyOnOpen:true,exactOperator:true,correctZone:true,sameKeyRetry:true,datesAfterReload:true,confirmedCancel:true,waterReturn:true});
     }
   } else if (bedDashboardOnly) {
     const zone='dialog[data-warehouse-unified-zone][open]';
@@ -1059,7 +1073,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       const alertStrip=zone+' [data-bed-alert-strip]';
       assert.match(await page.$eval(alertStrip+' [data-bed-nutrition-attention]',e=>e.textContent),/Carence simulée · N/);
       assert.equal(await page.$(dashboard+' [data-bed-alert-strip]'),null);
-      assert.equal(await page.$eval(dashboard,e=>e.innerText.includes('Sol vivant')||e.innerText.includes('250 L')||e.innerText.includes('Agir dans la coupe')),false);
+      assert.equal(await page.$eval(dashboard,e=>e.innerText.includes('Mon bac')||e.innerText.includes('250 L')||e.innerText.includes('Agir dans la coupe')),false);
       const positions=await page.$$eval(dashboard+' [data-bed-gauge-line] > *',nodes=>nodes.map(node=>{
         const {top,left,width}=node.getBoundingClientRect();return {top,left,width};
       }));
@@ -1073,21 +1087,24 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       assert.equal(await page.$eval(dashboard+' [data-mini-nutrient=mg]',e=>e.dataset.state),'unknown');
       await page.$eval(dashboard,e=>e.scrollIntoView({block:'center',behavior:'instant'}));
       await screenshot('bac-tableau-'+width);
-      await touch(zone+' [data-bed-ecosystem-open]');
       if(width===320){
-        await touch(cutaway+' [data-cutaway-water-alert]');
-        await page.waitForSelector(zone+' [data-irrigation-section=manual]',{visible:true});
-        await touch(zone+' [data-irrigation-section=manual] [data-workspace-back-zone]');
-        await page.waitForSelector(cutaway,{visible:true});
-      }
-      await touch(cutaway+' [data-cutaway-nutrition-alert]');
+        await touch(dashboard+' [data-bed-instrument=water]');
+        const water=cutaway+' [data-cutaway-panel=water]';
+        await touch(water+' [data-water-manual]');
+        await page.waitForSelector(cutaway+' [data-irrigation-section=manual]',{visible:true});
+        await touch(cutaway+' [data-bed-care-back]');
+        await touch(water+' [data-water-back]');
+        await page.waitForSelector(water,{hidden:true});
+      }else await touch(zone+' [data-bed-ecosystem-open]');
+      await touch(cutaway+' [data-cutaway-dashboard] [data-bed-panel=reserve]');
+      await touch(cutaway+' [data-nutrition-open=report]');
       const dial=cutaway+' [data-bed-nutrition-ledger]';
       await page.waitForSelector(dial+' [data-nutrient-select=n]',{visible:true});
       assert.equal(await page.$eval(dial+' [data-nutrient-select=n]',e=>e.getAttribute('aria-pressed')),'true');
-      assert.equal(await page.$eval(dial+' g[data-element=p]',e=>e.dataset.mineralState),'access-limited');
+      assert.equal(await page.$eval(dial+' [data-nutrient-select=p]',e=>e.dataset.mineralState),'access-limited');
       assert.match(await page.$eval(dial+' [data-root-mineral=n]',e=>e.textContent),/Carence/);
       if(width===390){
-        const arc=dial+' g[data-element=n] path';
+        const arc=cutaway+' [data-cutaway-dashboard] [data-bed-instrument=water] [stroke-dasharray]';
         assert.equal(await page.$eval(arc,e=>getComputedStyle(e).animationName),'none');
         await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
         assert.notEqual(await page.$eval(arc,e=>getComputedStyle(e).animationName),'none');
@@ -1103,14 +1120,16 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
   } else if (cutawayWaterOnly) {
     const dialog='dialog[data-warehouse-unified-zone][open]';
     const ecosystem=dialog+' dialog[data-bed-ecosystem][open]';
-    const section=dialog+' [data-irrigation-section=manual]';
+    const water=ecosystem+' [data-cutaway-panel=water]';
+    const dial=ecosystem+' [data-cutaway-dashboard] [data-bed-instrument=water]';
+    const section=ecosystem+' [data-irrigation-section=manual]';
     const selectorLabel=async(label,scope)=>{
       const handle=await page.waitForFunction((label,scope)=>[...document.querySelectorAll(scope+' button')]
         .find(node=>node.textContent.trim()===label&&node.getClientRects().length),{},label,scope);
       return handle.asElement();
     };
     const scenarios = cutawayRestOnly ? [[390,'rest']] :
-      process.env.KQ_QUICK_CUTAWAY_SOINS==='1' ? [[320,'needed'],[390,'needed'],[844,'excess']] :
+      process.env.KQ_QUICK_CUTAWAY_SOINS==='1' ? [[320,'needed'],[390,'needed'],[844,'excess'],[390,'rest']] :
       [[320,'needed'],[390,'needed'],[667,'excess'],[844,'needed'],[844,'excess'],[390,'rest'],[1280,'needed']];
     for(const [width,variant] of scenarios){
       console.log('Cutaway watering:',width,variant);
@@ -1129,12 +1148,32 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       if(variant!=='rest'){
         assert.equal(await page.$(dialog+' [data-zone-section=care]'),null);
         assert.equal(await page.$(dialog+' [data-zone-open-cutaway]'),null);
-        await press(dialog+' [data-zone-section=soil]');
+        await page.waitForSelector(dialog+' [data-zone-culture-panel]',{visible:true});
+        await keyClick(dialog+' [data-zone-section=soil]');
+        await page.waitForSelector(dialog+' [data-bed-quick="release"]',{visible:true});
+        await screenshot('mon-bac-zone-'+width);
+        if(width===390){
+          const dashboardWater=dialog+' [data-bed-dashboard] [data-bed-instrument=water]';
+          await keyClick(dashboardWater);
+          await page.waitForSelector(water+' [data-water-manual]',{visible:true});
+          assert.equal(await page.$eval(ecosystem,e=>e.dataset.loicLotZone),bed.id);
+          await page.keyboard.press('Escape');
+          await page.waitForSelector(water,{hidden:true});
+          await page.waitForSelector(ecosystem+' button[class*="exit"]',{visible:true});
+          await page.keyboard.press('Escape');
+          await page.waitForSelector(ecosystem,{hidden:true});
+          assert.equal((await mutations()).length,0);
+          await press(dialog+' [data-bed-quick="health"]');
+          await page.waitForSelector(ecosystem+' [data-bed-care=health]',{visible:true});
+          await press(ecosystem+' [data-bed-care-back]');
+          await press(ecosystem+' button[class*="exit"]');
+          await page.waitForSelector(ecosystem,{hidden:true});
+        }
         await press(dialog+' [data-bed-ecosystem-open]');
         await page.waitForSelector(ecosystem,{visible:true});
         await press(ecosystem+' button[class*="exit"]');
         await page.waitForSelector(ecosystem,{hidden:true});
-      }else await press(dialog+' [data-zone-section=soil]');
+      }else await keyClick(dialog+' [data-zone-section=soil]');
       const nutrition=dialog+' [data-bed-panel=reserve]', life=dialog+' [data-bed-panel=life]';
       await page.waitForSelector(nutrition,{visible:true});
       assert.equal(await page.$eval(dialog,el=>{
@@ -1146,53 +1185,109 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       if(width===320&&variant!=='rest'){
         assert.equal(await page.$eval(nutrition,el=>el.getAttribute('aria-haspopup')),'dialog');
         await press(nutrition);
-        await page.waitForSelector(ecosystem+' [data-bed-nutrition-ledger]',{visible:true});
-        await press(ecosystem+' [aria-label="Retour au menu Agir"]');
-      }else{
-        await press(dialog+' [data-bed-ecosystem-open]');
-        await label('Agir',ecosystem);
+        await page.waitForSelector(ecosystem+' [data-nutrition-grid]',{visible:true});
+      }else await press(dialog+' [data-bed-ecosystem-open]');
+      await page.waitForSelector(ecosystem,{visible:true});
+      const assertSameBed=async()=>{
+        assert.equal(await page.evaluate(()=>window.activeBed===document.querySelector('[data-bed-ecosystem][open]')),true);
+        assert.equal(await page.$(dialog+' [data-zone-care-panel]'),null);
+        assert.equal(await page.$eval(dialog+' [data-zone-section=soil]',el=>el.getAttribute('aria-pressed')),'true');
+        assert.equal(await page.$eval(ecosystem,el=>el.dataset.loicLotZone),bed.id);
+        assert.equal(await page.$eval(ecosystem,el=>el.scrollWidth>el.clientWidth+1),false);
+      };
+      await page.evaluate(()=>window.activeBed=document.querySelector('[data-bed-ecosystem][open]'));
+      const localBack=async()=>{
+        await press(ecosystem+' [data-bed-care-back]');
+        await page.waitForSelector(ecosystem+' [data-bed-care]',{hidden:true});
+        await assertSameBed();
+      };
+      const returnToBed=async()=>{
+        await press(water+' [data-water-back]');
+        await page.waitForSelector(water,{hidden:true});
+        await page.waitForSelector(dial+'[aria-expanded=false]',{visible:true});
+        await assertSameBed();
+      };
+      if(variant!=='rest'){
+        await assertSameBed();
+        if(width!==320)await press(ecosystem+' [data-cutaway-dashboard] [data-bed-panel=reserve]');
+        await press(ecosystem+' [data-cutaway-examine]');
+        await page.waitForSelector(ecosystem+' [data-bed-care=health]',{visible:true});
+        await assertSameBed();
+        await page.waitForSelector(ecosystem+' [data-bed-care-pbi]',{visible:true,timeout:8500});
+        await screenshot('mon-bac-soins-'+width);
+        await press(ecosystem+' [data-bed-care-pbi]');
+        await page.waitForSelector(ecosystem+' [data-bed-pbi-placement]',{visible:true});
+        await assertSameBed();
+        await label("Fermer",ecosystem+' [data-bed-pbi-placement]');
+        await page.waitForSelector(ecosystem+' [data-bed-care=health]',{visible:true});
+        await localBack();
+        await press(ecosystem+' [data-nutrition-liquid]');
+        await page.waitForSelector(ecosystem+' [data-bed-care=products] [data-care-inside-bed]',{visible:true});
+        await assertSameBed();
+        await page.waitForSelector(ecosystem+' [data-bed-liquid-advice]',{visible:true});
+        assert.equal(await page.$$eval(ecosystem+' [data-care-zone-product]',nodes=>nodes.length),2,'No bottle selected without a diagnosis');
+        await screenshot('mon-bac-liquide-'+width);
+        await localBack();
+        await press(ecosystem+' [data-cutaway-panel=reserve] [data-menu-back]');
+        await screenshot('mon-bac-coupe-'+width);
+        await press(ecosystem+' [data-bed-open-care]');
+        await page.waitForSelector(ecosystem+' [data-bed-care=health]',{visible:true});
+        await page.keyboard.press("Escape");
+        await page.waitForSelector(ecosystem+' [data-bed-care]',{hidden:true});
+        await assertSameBed();
       }
-      if(width===390&&variant==='needed'){
-        await label('Examiner la plante',ecosystem);
-        await page.waitForSelector(dialog+' [data-zone-care-panel] [data-plan-return-from-health]',{visible:true});
-        assert.match(await page.$eval(dialog+' [data-zone-care-panel] [data-plan-return-from-health]',el=>el.textContent),/Retour à la coupe/);
-        await press(dialog+' [data-zone-care-panel] [data-plan-return-from-health]');
-        await page.waitForSelector(ecosystem,{visible:true});
-        await label('Agir',ecosystem);
-        await label('Apports et prévention',ecosystem);
-        await page.waitForSelector(dialog+' [data-zone-care-panel] [data-workspace-back-zone]',{visible:true});
-        await press(dialog+' [data-zone-care-panel] [data-workspace-back-zone]');
-        await page.waitForSelector(ecosystem,{visible:true});
-        await label('Agir',ecosystem);
-      }
+      await press(dial);
+      await page.waitForSelector(water+' [data-water-back]',{visible:true});
+      const state=variant==='needed'?'care':variant;
+      await page.waitForSelector(water+' [data-bed-water-view='+state+']',{visible:true});
+      await assertSameBed();
+      assert.equal(await page.$eval(dial,e=>e.getAttribute('aria-expanded')),'true');
+      assert.equal(await page.$eval(water+' [data-water-reading]',el=>el.textContent.trim()),variant==='excess'?'92 %':'34 %');
+      assert.equal(await page.$(water+' [role=tab], '+water+' nav'),null,'The water screen has no submenus');
+      assert.equal(await page.$(ecosystem+' [data-bed-care]'),null);
+      assert.equal((await mutations()).length,0,'Opening the watering view is read only');
+      await screenshot('mon-bac-eau-'+variant+'-'+width);
       if(variant==='rest'){
-        assert.equal(await page.$$eval(ecosystem+' button',els=>els.some(el=>el.textContent.trim()==='Arroser')),false);
-        await label('Arrosage au repos',ecosystem);
-        await press(ecosystem+' [data-bed-water-rest]');
+        assert.equal(await page.$(water+' [data-water-liquid]:enabled'),null);
+        assert.equal(await page.$(water+' [data-water-manual]:enabled'),null);
+        await press(water+' [data-bed-water-rest]');
         const confirm=ecosystem+' [aria-label="Confirmation du bac"]';
+        await page.waitForSelector(confirm,{visible:true});
         assert.match(await page.$eval(confirm,el=>el.textContent),/bac au repos.*30 min de travail, 0 €/s);
         assert.equal((await mutations()).length,0);
         await press(confirm+' button[data-primary]');
         await page.waitForFunction(()=>document.body.textContent.includes('Bac arrosé. Les galeries restent en place.'));
         const writes=await mutations();
         assert.equal(writes.length,1);assert.equal(writes[0].body.action,'bed-water-rest');assert.equal(writes[0].body.zoneId,bed.id);
-        await page.waitForSelector(ecosystem,{visible:true});
+        await returnToBed();
         await press(ecosystem+' button[class*="exit"]');
         await page.waitForSelector(ecosystem,{hidden:true});
         await press(dialog+' button[aria-controls$="-life"]');
         await page.waitForSelector(dialog+' [data-bed-water-rest]',{visible:true});
         assert.equal((await mutations()).length,1,'Returning to the legacy panel does not water again');
-        results.push({width,variant,wateredFromCutaway:true,oneExplicitCommand:true,legacyPanelStillAvailable:true});continue;
+        results.push({width,variant,wateredFromCutaway:true,oneExplicitCommand:true,legacyPanelStillAvailable:true,waterReturn:true});continue;
       }
 
-      if(width===667){
-        await label('Indices',ecosystem);
-        await label('Arrosage',ecosystem);
-      }else await label('Arroser',ecosystem);
+      if(variant==='needed'){
+        assert.match(await page.$eval(water+' [data-water-manual]',el=>el.textContent),new RegExp('Arroser le sol.*'+bed.width*bed.height+' L.*30 min'));
+        await press(water+' [data-water-liquid]');
+        await page.waitForSelector(ecosystem+' [data-bed-care=products] [data-bed-liquid-advice]',{visible:true});
+        await assertSameBed();
+        assert.equal(await page.$$eval(ecosystem+' [data-care-zone-product]',nodes=>nodes.length),2,'The direct link presents both liquids');
+        await localBack();
+        await page.waitForSelector(water+' [data-water-manual]',{visible:true});
+        assert.equal((await mutations()).length,0,'Checking the available liquids does not consume any stock');
+        await press(water+' [data-water-manual]');
+      }else{
+        assert.equal(await page.$(water+' [data-water-manual]:enabled'),null,'Too much water for an immediate watering');
+        await press(water+' [data-water-follow]');
+      }
       await page.waitForSelector(section,{visible:true});
-      await page.waitForFunction(sel=>document.activeElement?.matches(sel),{},section+' [data-care-context-heading]');
+      await assertSameBed();
       assert.equal(await page.$eval(dialog,el=>el.dataset.warehouseUnifiedZone),bed.id);
-      assert.equal(await page.$$('dialog[open]').then(els=>els.length),1,'No stacked care dialog');
+      assert.equal(await page.$$eval(ecosystem+' [data-irrigation-install],'+ecosystem+' [data-irrigation-open-station],'+ecosystem+' [data-irrigation-equip]', nodes=>nodes.length),0);
+      assert.doesNotMatch(await page.$eval(section,el=>el.innerText),/Installer une centrale|Goutte.à.goutte|Raccorder (le|ce) bac/i);
+      await screenshot('mon-bac-arrosage-'+variant+'-'+width);
       assert.equal((await mutations()).length,0,'Opening the watering view is read only');
       const status=section+' [data-manual-water-status]';
       const quote=section+' [data-care-order-preview]';
@@ -1206,22 +1301,23 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
         catch(error){console.error(await mutations(),await page.$eval(section,el=>el.innerText),await page.$eval(quote,el=>{
           const r=el.getBoundingClientRect();return [r.toJSON(),document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,200)];
         }));throw error;}
-        assert.match(await page.$eval(preview,el=>el.textContent),/6 L d’eau.*0,5 h de travail/s);
+        assert.match(await page.$eval(preview,el=>el.textContent),new RegExp(bed.width*bed.height+' L d’eau.*0,5 h de travail','s'));
         const writes=await mutations();
         assert.equal(writes.length,1);assert.equal(writes[0].body.action,'quote');assert.deepEqual(writes[0].body.zoneIds,[bed.id]);
       }
       const refreshedReading=width===844&&variant==='needed';
       if(refreshedReading)await page.evaluate(()=>window.__advanceCutawayReading());
       const reads=await page.evaluate(()=>window.__calls.filter(x=>x.path.endsWith('/warehouse/medium')).length);
-      await press(section+' [data-workspace-back-zone]');
-      await page.waitForSelector(ecosystem,{visible:true});
+      await localBack();
+      await page.waitForSelector(water+' [data-water-back]',{visible:true});
       assert.equal(await page.$eval(ecosystem,el=>el.closest('[data-zone-soil-panel]').dataset.zoneSoilPanel),bed.id);
-      assert(await page.evaluate(n=>window.__calls.filter(x=>x.path.endsWith('/warehouse/medium')).length>n,reads));
+      await page.waitForFunction(n=>window.__calls.filter(x=>x.path.endsWith('/warehouse/medium')).length>n,{},reads);
+      await returnToBed();
       await label('Indices',ecosystem);
       assert.match(await page.$eval(ecosystem+' [data-bed-water-profile]',el=>el.textContent),refreshedReading?/Surface 60/:variant==='excess'?/Surface 92/:/Surface 34/);
       assert.equal((await mutations()).some(x=>x.body.action!=='quote'),false);
       await layout();await screenshot('cutaway-water-'+variant+'-'+width);
-      results.push({width,variant,exactBed:true,openedReadOnly:true,blockedOrQuoted:true,returnToRefreshedCutaway:true});
+      results.push({width,variant,exactBed:true,openedReadOnly:true,blockedOrQuoted:true,waterReturn:true,checkedLiquids:variant==='needed',returnToRefreshedCutaway:true});
     }
   } else if (diceResultOnly) {
     const runId='61000000-0000-4000-8000-000000000001';
@@ -1325,7 +1421,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       await press('[data-plan-access-list] > summary');
       await press('[data-plan-access-list] [data-grow-pick]');
       await page.waitForSelector(brief,{visible:true});
-      assert.deepEqual(await page.$$eval(dialog+' [data-zone-section]',nodes=>nodes.map(node=>node.textContent)),['Culture','Soins','Sol vivant','Effets']);
+      assert.deepEqual(await page.$$eval(dialog+' [data-zone-section]',nodes=>nodes.map(node=>node.textContent)),['Culture','Soins','Mon bac','Effets']);
       assert.match(await page.$eval(brief,el=>el.textContent),/Prochain lancer.*temps réel/);
       assert.equal(await page.$eval(culture+' [data-culture-run-header] h1',el=>el.textContent),(await fixture()).production.game.varietyName);
       assert.equal(await page.$eval(details,el=>el.open),false,'Secondary statistics do not compete with the next action');

@@ -107,13 +107,16 @@ async function requestMedium(request?:Request,refreshHabitat=false) {
   const withdrawnGroup=received?.command.action==="bed-pbi-withdraw"?received.command:undefined;
   const observation=refreshHabitat||movedIndividual||withdrawnGroup?await getKqWarehouseCareWithClock(account):undefined;
   if(withdrawnGroup&&observation)await settleKqIncidents(account,observation.clock);
-  if(!refreshHabitat&&(action?.startsWith("bed-companion-")||action==="bed-mulch"||action==="bed-topdress"||action==="bed-mulch-remove"||action==="bed-water-rest"||action==="bed-arthropod-reseed"||action==="bed-fauna-reseed"||action==="bed-fauna-reinforce"||action==="bed-mycorrhiza-inoculate"))await getKqWarehouseCare(account);
-  if(action?.startsWith("bed-olla-")||received?.command.action==="fill-olla"||received?.command.action==="repot"||received?.command.action==="bed-topdress")await settleKqCultureCycles(account);
+  // Care already settles the cultivation clock before applying due water orders.
+  if(!refreshHabitat&&(action?.startsWith("bed-olla-")||action?.startsWith("bed-companion-")||action==="bed-mulch"||action==="bed-topdress"||action==="bed-mulch-remove"||action==="bed-water-rest"||action==="bed-arthropod-reseed"||action==="bed-fauna-reseed"||action==="bed-fauna-reinforce"||action==="bed-mycorrhiza-inoculate"))await getKqWarehouseCare(account);
+  if(action==="fill-olla"||action==="repot")await settleKqCultureCycles(account);
   const {data,error}=await createSupabaseServiceClient().rpc("rpc_kq_medium",{p_user_id:account,p_request_key:received?.requestKey??null,p_command:received?.command??null});
   if(error){
     const token=error.message.split(/[^a-z_]/).find(x=>Object.hasOwn(feedback,x));
+    const ollaMessage=action?.startsWith("bed-olla-")&&token==="kq_olla_owned"?"Cette zone est déjà équipée d’ollas.":
+      action?.startsWith("bed-olla-")&&token==="kq_olla_water"?"Réserve pleine ou relevé en attente. Actualise le bac.":undefined;
     const message=withdrawnGroup&&token==="kq_bed_plan_changed"
-      ?"Le relevé du bac a changé. Actualise-le, puis sélectionne de nouveau ce groupe." :token?feedback[token]:undefined;
+      ?"Le relevé du bac a changé. Actualise-le, puis sélectionne de nouveau ce groupe." :ollaMessage??(token?feedback[token]:undefined);
     return message?respond({error:message},409,account):respond({error:"Atelier momentanément indisponible."},503,account);
   }
   if(!data)return respond({error:feedback.kq_medium_profile},409,account);

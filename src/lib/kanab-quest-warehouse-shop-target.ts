@@ -1,6 +1,6 @@
 import { getKqEquipmentDefinition, isKqProcessingEquipment } from "./kanab-quest-equipment";
 import { getKqWarehouseDevice, KQ_WAREHOUSE_CATALOG, type KqWarehouseDevice } from "./kanab-quest-warehouse-catalog";
-import { getKqWarehouseOption, isKqWarehouseLegacyZoneOption, type KqWarehouseOption, type KqWarehouseOptionFamily } from "./kanab-quest-warehouse-options";
+import { getKqWarehouseOption, isKqWarehouseLegacyZoneOption, isKqWarehouseRetiredDripCode, type KqWarehouseOption, type KqWarehouseOptionFamily } from "./kanab-quest-warehouse-options";
 import { isKqWarehousePreparationCode, KQ_WAREHOUSE_PREPARATION_CATALOG } from "./kanab-quest-warehouse-preparations";
 
 export type KqWarehouseDepartment = KqWarehouseOptionFamily | "lighting" | "air" | "drying" | "storage" | "workshop";
@@ -31,7 +31,7 @@ export function getKqWarehouseShopTarget(code?: string | null): KqWarehouseShopT
   if (code === "COMPUTER") return null; // Its purchase lives in Commerce, not in the warehouse catalog.
   if (isKqProcessingEquipment(code)) return { kind: "workshop", code };
   const option = getKqWarehouseOption(code);
-  if (option && isKqWarehouseLegacyZoneOption(code)) return { kind: "unavailable", code, name: option.name };
+  if (option && (isKqWarehouseLegacyZoneOption(code) || isKqWarehouseRetiredDripCode(code))) return { kind: "unavailable", code, name: option.name };
   if (option) return { kind: "catalog", code, name: option.name, department: option.family };
   const device = getKqWarehouseDevice(code) ?? KQ_WAREHOUSE_CATALOG.find(item => item.legacyCode === code);
   if (device?.purchasable !== false) {

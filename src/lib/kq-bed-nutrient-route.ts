@@ -35,7 +35,7 @@ export function getKqBedNutrientRoute(before:KqBedNutrientReading|undefined,afte
 export type KqBedNutrientRoute=NonNullable<ReturnType<typeof getKqBedNutrientRoute>>;
 
 
-export const KQ_BED_FLOW_PHASE_MS=2450;
+export const KQ_BED_FLOW_PHASE_MS=3550;
 export type KqBedNutrientPhase="matter"|"release"|"absorb";
 export function kqBedFlowPhases(route:KqBedNutrientRoute):KqBedNutrientPhase[]{
  return [...(route.matter?["matter" as const]:[]),...(route.release?["release" as const]:[]),...(route.absorbed?["absorb" as const]:[])];

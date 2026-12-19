@@ -205,7 +205,7 @@ export async function purchaseKqRemoteCareProduct(input: { productCode: string; 
   }));
 }
 
-export async function applyKqRemoteCare(runId: string, input: { placement?:KqPbiPlacement; productCode?: string; action?: "basic"; basicPriceCents?: number; target?: KqCareSector; confirmedFocus?: true; requestKey: string; expectedUpdatedAt?: string }, request: typeof fetch = fetch) {
+export async function applyKqRemoteCare(runId: string, input: { expectedPbiCoverage?:number; placement?:KqPbiPlacement; productCode?: string; action?: "basic"; basicPriceCents?: number; target?: KqCareSector; confirmedFocus?: true; requestKey: string; expectedUpdatedAt?: string }, request: typeof fetch = fetch) {
   return readKqResponse<{ state: KqGameState; updatedAt: string; cashCents: number; chargedCents: number; inventory: KqCareInventory; replayed: boolean }>(await request(`/api/admin/placard/runs/${encodeURIComponent(runId)}/care`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input),
   }));

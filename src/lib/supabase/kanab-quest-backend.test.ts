@@ -15,6 +15,8 @@ import { projectKqDryingClimate } from "../kanab-quest-drying-climate";
 import { reconcileKqHarvestMass } from "../kq-harvest-mass-receipt";
 import { createKqCultureCycle } from "../kanab-quest-culture-cycle";
 import { getKqBuddieCultivationProfile } from "../kanab-quest-buddie-cultivation";
+import { KQ_GAME_DAY_MS } from "../kanab-quest-business";
+import { createKqIncidentState, queueKqIncidentIntervention, seedKqIncident } from "../kanab-quest-incidents";
 
 import { KQ_EQUIPMENT_CATALOG } from "@/lib/kanab-quest-equipment";
 import { KQ_HERITAGE_EFFECTS } from "@/lib/kanab-quest-heritage";
@@ -22,6 +24,9 @@ import { getKqLaunchDossier, KQ_LAUNCH_ODDS_VERSION } from "@/lib/kanab-quest-la
 
 const database = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient: () => database }));
+
+// This suite has no authenticated request. Production harvest must not use a room history.
+vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend: vi.fn().mockResolvedValue(null) }));
 
 const APPROVED_LAUNCH_DECISIONS = {
   seasonCalendarApproved: true,
@@ -550,6 +555,46 @@ describe("ten-card hands through server run actions", () => {
     expect(result.state.handCodes).toHaveLength(10);
     expect(result.state.usedCards).toEqual(state.usedCards);
     expect(result.state.deckCodes).toEqual(state.deckCodes);
+  });
+
+  it.each([
+    ["WAREHOUSE-NUTRITION-BASE", "NITROGEN", "CARE-ORGANIC-FEED"],
+    ["WAREHOUSE-NUTRITION-SUPPLEMENT", "MAGNESIUM", "nutrition-supplement"],
+  ] as const)("records %s once and queues a treatment only in historical saves", async (product, cause, action) => {
+    const warehouse = getKqWarehouseRunSnapshot(createKqWarehouseStarter(), 1, "starter", 2, 2, 2, undefined, 2);
+    const profile = getKqBuddieCultivationProfile("HH2026-002", 2);
+    const lastNutritionAt = "2026-10-13T11:00:00.000Z";
+    for (const modern of [false, true]) {
+      database.rpc.mockClear();
+      const cycle = createKqCultureCycle({
+        profile, businessStartedAt: "2026-10-01T00:00:00Z",
+        plantedAt: Date.parse("2026-10-13T11:30:00Z") - profile.development.installationDay * KQ_GAME_DAY_MS,
+      });
+      const event = cycle.events[0];
+      event.status = "available";
+      event.openedAt = event.opensAt;
+      event.irrigation = { zoneId: "starter", waterPercent: 65, nutritionStatus: "recent", lastNutritionAt, lastNutritionProduct: product };
+      const incidentSimulation = seedKqIncident({
+        ...createKqIncidentState(3), extendedSchedule: true, soilSchedule: true,
+        ...(modern ? { nutritionNeedsEvidence: true } : {}),
+      }, { id: "focus", zoneId: "starter", day: 3, cause: modern ? "THRIPS" : cause });
+      persisted({
+        ...startKqGame(44, { warehouse, varietyCode: profile.buddieCode, cultivationProfile: profile, cultureCycle: cycle }),
+        phase: "rolled", dice: null, farmObservationVersion: 1, incidentVersion: 1, incidentSimulation,
+        warehousePreparations: { starter: { used: {}, vacuum: false, mop: false, hygieneM2: 0, irrigatedM2: 0 } },
+      });
+      await applyKqPlayerRunAction(owner, runId, "resolve");
+      const saved = database.rpc.mock.calls.find(([name]) => name === "rpc_kq_update_run_state")?.[1].p_next_state as KqGameState;
+      expect(saved.warehousePreparations?.starter.assessedNutritionAt).toBe(lastNutritionAt);
+      const simulation = saved.incidentSimulation!;
+      if (modern) {
+        expect(simulation.interventions).toEqual([]);
+        const treated = queueKqIncidentIntervention(simulation, { id: "release", incidentId: "focus", action: "CARE-ORIUS" });
+        expect(treated.interventions).toMatchObject([{ action: "CARE-ORIUS", effect: "pending" }]);
+      } else {
+        expect(simulation.interventions).toMatchObject([{ action, incidentId: "focus", effect: "pending" }]);
+      }
+    }
   });
 
   it("uses only the trusted room history at harvest, without changing the saved warehouse quote", async () => {

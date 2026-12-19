@@ -22,7 +22,8 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
           { ...zones[0], x: 1, y: 1, width: 2, height: 3 },
           { ...zones[0], id: 'other-culture', name: 'Deuxième culture', x: 4, y: 1, width: 2, height: 3 },
         ],
-        ...(query.has('mountedFixtures') ? { stationPlacements: [],
+        ...(query.has('mountedFixtures') ? { stationPlacements: query.has('legacyPump')
+          ? [{ id:'legacy-pump', code:'SIM-WATER-03', x:3, y:4, zoneIds:['starter','other-culture'] }] : [],
           partitions: [{ id:'fixture-wall', x:1, y:7, length:2, axis:'x' }] } : {}),
       } : { ...previous, zones };
       window.__snapshot.state = query.has('emptyAir') ? createKqWarehouseEmpty() : getKqWarehouseQuote(plan, previous).nextState;
@@ -225,19 +226,24 @@ try {
         else { await page.focus(selector); await page.keyboard.press('Enter'); }
       };
       const mapFocus = () => page.waitForFunction(selector => document.activeElement.matches(selector), {}, map);
+      const confirmPlacement = () => activate('[data-warehouse-confirm-placement]:enabled');
       const browse = async query => {
         await page.goto(origin + '/?compact&' + query, { waitUntil: 'domcontentloaded' });
+        await activate('[data-warehouse-mode="arrangement"]');
         await page.waitForSelector(map);
         await page.$eval(map, node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
         await page.waitForSelector(map + ':not([data-renderer="loading"])');
       };
       const selectMount = async value => {
-        assert.deepEqual(await page.select('[data-air-mount]', value), [value]);
+        assert.deepEqual(await page.select('select[data-air-mount]', value), [value]);
         await mapFocus();
       };
       const shopChoice = async (department, code, captureProduct = false) => {
         await activate('[data-warehouse-build-shop]');
-        await activate(shop + ' [data-warehouse-shop-category="' + department + '"]');
+        const tab = shop + ' [data-warehouse-shop-category="' + department + '"]';
+        await page.waitForSelector(tab);
+        if (await page.$eval(tab, node => node.getClientRects().length > 0)) await activate(tab);
+        else await page.select(shop + ' select', department);
         if (captureProduct) {
           const card = await page.waitForSelector(shop + ' [data-warehouse-shop-product="' + code + '"]');
           await card.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -274,7 +280,17 @@ try {
       await page.keyboard.press('Escape');
       assert.deepEqual(await requests(), []);
 
-      const query = 'multiAir&mountedFixtures&persist=fixtures-' + width + '-' + Date.now();
+      const query = 'multiAir&mountedFixtures&legacyPump&persist=fixtures-' + width + '-' + Date.now();
+      await browse(query);
+      const previousPump = (await saved()).state.stationPlacements[0];
+      await activate('[data-warehouse-equipment-hit="legacy-pump"]');
+      await activate('[data-warehouse-context-action="move-station"]');
+      await page.waitForSelector('[data-station-model="SIM-WATER-03"][data-equipment-ghost]');
+      const irrigatedArea = await page.$$eval('[data-station-served="true"]', nodes => nodes.length);
+      assert.ok(irrigatedArea > 0);
+      await screenshot('centrale-portee-' + width);
+      await activate('[data-fixture-cancel]');
+      assert.deepEqual(await requests(), []);
       await browse(query);
       await shopChoice('air', 'SIM-AIR-01');
       await selectMount('partition:fixture-wall:north');
@@ -293,17 +309,8 @@ try {
       assert.ok(covered > 0 && covered < 12);
       await screenshot('mur-deux-zones-' + width);
       await commitCursor('[data-air-anchor-point="3,0"]');
+      await confirmPlacement();
       await page.waitForSelector('[data-air-marker][data-air-mount="wall"]:not([data-air-ghost])');
-
-      await shopChoice('water', 'SIM-WATER-03');
-      for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
-      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
-      await page.waitForSelector('[data-station-model="SIM-WATER-03"][data-equipment-ghost]');
-      const irrigatedArea = await page.$$eval('[data-station-served="true"]', nodes => nodes.length);
-      assert.ok(irrigatedArea > 0);
-      await screenshot('centrale-portee-' + width);
-      await commitCursor();
-      await page.waitForSelector('[data-station-model="SIM-WATER-03"]:not([data-equipment-ghost])');
 
       const payable = () => page.$eval(review + ' [data-warehouse-plan-payable-cents]', node => Number(node.dataset.warehousePlanPayableCents));
       const beforeAirlock = await payable();
@@ -315,9 +322,11 @@ try {
       await screenshot('sas-seuil-' + width);
       await page.keyboard.press('ArrowUp');
       await page.keyboard.press('Enter');
-      await page.waitForFunction(() => /porte sud/.test(document.querySelector('[data-fixture-placement] [role="alert"]')?.textContent ?? ''));
+      await page.waitForFunction(() => /porte sud/.test(document.querySelector('[aria-label="Confirmer un emplacement"] [role="status"]')?.textContent ?? ''));
+      assert.ok(await page.$('[data-warehouse-confirm-placement]:disabled'));
       assert.equal(await payable(), beforeAirlock);
       await activate('[data-station-install-entrance]');
+      await confirmPlacement();
       await page.waitForSelector('[data-station-model="SIM-HYGIENE-03"]:not([data-equipment-ghost])');
       await page.waitForFunction(selector => document.activeElement.matches(selector), {}, review);
       const airlockInstalledCostCents = await payable() - beforeAirlock;
@@ -332,6 +341,7 @@ try {
       assert.equal(committed.state.airPlacements[0].mount.face, 'south');
       assert.deepEqual([committed.state.airPlacements[0].x, committed.state.airPlacements[0].y], [3, 0]);
       assert.equal(committed.state.stationPlacements.length, 2);
+      assert.deepEqual(committed.state.stationPlacements.find(item => item.code === 'SIM-WATER-03'), previousPump);
       const sas = committed.state.stationPlacements.find(item => item.code === 'SIM-HYGIENE-03');
       assert.deepEqual([sas.x, sas.y], [5, 9]);
       await browse(query);
@@ -352,6 +362,7 @@ try {
       const activeFloor = await saved();
       await shopChoice('hygiene', 'SIM-HYGIENE-03');
       await activate('[data-station-install-entrance]');
+      await confirmPlacement();
       await page.waitForFunction(selector => document.activeElement.matches(selector), {}, review);
       assert.equal(await payable(), airlockInstalledCostCents);
       assert.equal(await page.$eval(review + ' [data-warehouse-action="save"]', node => node.disabled), false);
@@ -362,7 +373,7 @@ try {
       assert.equal(activeFloor.cashCents - protectedFloor.cashCents, airlockInstalledCostCents);
       assert.deepEqual(protectedFloor.state.zones, activeFloor.state.zones);
       assert.deepEqual(protectedFloor.activeRuns, activeFloor.activeRuns);
-      checks.push({ name: 'fixtures-' + width, passed: true, width, touch, emptyReach, zonesServed, covered, irrigatedArea, airlockInstalledCostCents, activeCropPreserved: true, installations: 4, saves: 2 });
+      checks.push({ name: 'fixtures-' + width, passed: true, width, touch, emptyReach, zonesServed, covered, irrigatedArea, airlockInstalledCostCents, activeCropPreserved: true, legacyPumpPreserved: true, installations: 3, saves: 2 });
     } catch (error) {
       checks.push({ name: 'fixtures-' + width, passed: false, width, touch, error: error.stack });
       await screenshot('echec-fixtures-' + width).catch(() => {});

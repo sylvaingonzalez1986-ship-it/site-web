@@ -91,7 +91,7 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     const card = '[data-warehouse-culture="starter"]';
     await rendered(card);
     assert.match(await page.$eval(`${card} [data-culture-zone-status]`, element => element.textContent), /Croissance|Floraison|Végétation|Arroser|Voir les soins/i);
-    assert.match(await page.$eval(`${card} [data-culture-zone-equipment]`, element => element.textContent), /Éclairage.+Ventilation.+Irrigation/s);
+    assert.match(await page.$eval(`${card} [data-culture-zone-equipment]`, element => element.textContent), /Éclairage.+Ventilation.+Arrosage/s);
     await activate(`${card} [data-culture-zone-status] button`);
     await rendered(dashboard);
     if (await page.$('[data-irrigation-section=manual]')) await page.keyboard.press("Escape");
@@ -114,13 +114,8 @@ export async function checkIrrigationJourney({ page, origin, output, width, meas
     assert.equal(await distributed(owner, "starter"), 6);
     assert.equal(await distributed(owner, "est"), 0);
     pass("Ordre manuel localisé et un seul débit de 6 L pour la culture ouest");
-    step = "placement de centrale";
-    await activate(station);
-    await activate("[data-irrigation-install]");
-    await activate("[data-irrigation-suggest-location]");
-    await activate("[data-warehouse-confirm-placement]");
-    await activate("[data-warehouse-plan-review] [data-warehouse-action=save]");
-    await expand(tools);
+    step = "gestion de la centrale déjà installée";
+    assert.equal(await page.$("[data-irrigation-install]"), null);
     await rendered('[data-irrigation-station]:not([data-irrigation-station=""])');
     await activate(station);
     await expand(nutrition);

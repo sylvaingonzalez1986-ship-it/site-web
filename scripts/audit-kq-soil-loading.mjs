@@ -77,9 +77,19 @@ try{
       await page.waitForSelector(loader+" [data-sprout-ready]",{visible:true,timeout:14000});
       assert.match(await page.$eval(loader,e=>e.textContent),/Lecture du bac/);
       await page.waitForFunction(sel=>!document.querySelector(sel),{},loader);
-      assert.match(await page.$eval(dialog,e=>e.innerText),/Sol vivant/);
+      assert.equal(await page.$eval(dialog+' [data-zone-section="soil"]',e=>e.textContent),"Mon bac");
+      assert.match(await page.$eval(dialog,e=>document.getElementById(e.getAttribute("aria-labelledby"))?.textContent),/^Zone 01 · 4\sm²$/);
+      await page.screenshot({path:resolve(out,`${width}-mon-bac-zone.png`)});
+      const cutaway=dialog+' [data-bed-ecosystem][open]';
+      const preview=dialog+' [data-bed-ecosystem-open]';
+      assert.equal(await page.$eval(preview,e=>e.textContent),"Voir de près");
+      assert.equal(await page.$eval(preview,e=>e.getAttribute("aria-label")),"Ouvrir Mon bac en plein écran");
+      await tap(preview);
+      await page.waitForSelector(cutaway,{visible:true});
+      assert.equal(await page.$eval(cutaway,e=>document.getElementById(e.getAttribute("aria-labelledby"))?.textContent),"Mon bac");
+      await page.screenshot({path:resolve(out,`${width}-mon-bac.png`)});
       assert.equal(await page.evaluate(()=>window.__apiCalls.filter(c=>c.method!=="GET").length),0);
-      console.log(width+" × "+height+" : Entrepôt → Zone 01 → Sol vivant, pousse puis bac chargé");
+      console.log(width+" × "+height+" : Entrepôt → Zone 01 → Mon bac, pousse puis bac chargé");
     } finally {await page.close();}
   }
 } finally { await browser?.close(); await server?.close(); await rm(fixture,{force:true}); }

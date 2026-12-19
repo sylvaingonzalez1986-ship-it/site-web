@@ -24,6 +24,11 @@ type StationPlan = Pick<KqWarehouseState, "zones" | "serviceZones" | "postHarves
 const distance = (a: Cell, b: Cell) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 export const isKqWarehouseStationCode = (code: string): code is KqWarehouseStationCode => Object.hasOwn(KQ_WAREHOUSE_STATIONS, code);
+export function hasKqWarehouseIrrigationStation(state: Pick<KqWarehouseState, "stationPlacements" | "optionInventory">) {
+  return !!state.stationPlacements?.some(item => item.code === "SIM-WATER-03")
+    || !!state.optionInventory?.some(item => item.code === "SIM-WATER-03" && item.quantity > 0);
+}
+
 export const getKqWarehouseStationEntrance = (dimensions: KqWarehouseDimensions): Cell =>
   ({ x: Math.floor(dimensions.columns / 2), y: dimensions.rows - 1 });
 

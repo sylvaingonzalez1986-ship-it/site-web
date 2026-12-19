@@ -97,7 +97,7 @@ try {
     const open=sel=>page.waitForSelector(sel).then(node=>touch?node.tap():node.click());
     const has=(sel,re)=>page.$eval(sel,(n,r)=>new RegExp(r).test(n.innerText),re);
     assert(await has(first,'Arrosage conseillé'));
-    assert(await has(first,'Apport nutritif à prévoir'));
+    assert(!await has(first,'Apport nutritif à prévoir|Manque de Mg|Manque d.azote'),'A timer alone must not trigger a nutrient alert');
     assert(await has(second,'Arrosage programmé'));
     assert(!await has(second,'Arrosage conseillé'));
     assert(!await has(second,'Intervention programmée'));

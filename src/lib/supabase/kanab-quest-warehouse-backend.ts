@@ -20,7 +20,7 @@ import {
   compactKqWarehouseToStarterFloor,
   createKqWarehouseEmpty,
   createKqWarehouseStarter,
-  getKqWarehouseQuote, getKqWarehouseDimensions,
+  getKqWarehousePlanQuote, getKqWarehouseDimensions,
   getKqWarehouseRunSnapshot as deriveWarehouseRunSnapshot,
   isKqWarehouseState,
   validateKqWarehouseState,
@@ -579,8 +579,8 @@ export async function saveKqWarehouseLayout(input: {
   })) databaseError("warehouse_service_plan_required");
   // All prices, missing devices, reserve preservation and preparation costs are
   // recalculated here. Neither candidate.preparedAreaM2 nor confirmed cost grants assets.
-  let quote: ReturnType<typeof getKqWarehouseQuote>;
-  try { quote = getKqWarehouseQuote(effective, current.state); }
+  let quote: ReturnType<typeof getKqWarehousePlanQuote>;
+  try { quote = getKqWarehousePlanQuote(effective, current.state); }
   catch (error) {
     if (error instanceof Error) throw new KqWarehouseError(error.message);
     throw error;
@@ -590,12 +590,6 @@ export async function saveKqWarehouseLayout(input: {
   }
   if (quote.nextState.stationPlacements === undefined && quote.optionPurchases.some(item => isKqWarehouseStationCode(item.code))) {
     throw new KqWarehouseError("Place les nouveaux postes communs sur le plan avant de les acheter.");
-  }
-  if (quote.optionPurchases.some(item => item.code === "SIM-WATER-02")) {
-    throw new KqWarehouseError("Achète et pose les lignes depuis Piloter → Irrigation & nutrition.");
-  }
-  if (quote.optionPurchases.some(item => item.code === "SIM-WATER-02")) {
-    throw new KqWarehouseError("Achète et pose les lignes depuis Piloter → Irrigation & nutrition.");
   }
   if (quote.optionPurchases.some(item => /^SIM-(?:SECURITY-0[123]|NUTRITION-0[123]|HYGIENE-0[12])$/.test(item.code))) {
     databaseError("warehouse_retired_option_purchase");

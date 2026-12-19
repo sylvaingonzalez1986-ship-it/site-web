@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./kanab-quest-staff-backend", () => ({ settleKqStaffIfAvailable: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("./kanab-quest-culture-cycle-backend", () => ({ settleKqCultureCycles: vi.fn().mockResolvedValue({businessStartedAt:null}) }));
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), maybeSingle: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient: () => ({ rpc: mocks.rpc, from: mocks.from }) }));
 import { applyKqPlayerCare, getKqCareShopSnapshot, purchaseKqCareProduct } from "./kanab-quest-care-backend";
 import { advanceKqStage, resolveKqStage, startKqGame } from "@/lib/kanab-quest-game";
 import { applyKqCareProduct, createKqCareState, KQ_BASIC_CARE_PRICE_CENTS, KQ_CARE_PRODUCTS, performKqBasicCare, type KqCareProblem } from "@/lib/kanab-quest-care";
 import { encodeKqSave, parseKqGameSave } from "@/lib/kanab-quest-persistence";
-import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
+import { createKqIncidentState } from "@/lib/kanab-quest-incidents";
+import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
 const userId = "00000000-0000-4000-8000-000000000001", runId = "00000000-0000-4000-8000-000000000002", requestKey = "00000000-0000-4000-8000-000000000003";
 const input = { userId, runId, requestKey, productCode: "CARE-SEAWEED" };
 const problem = (code: string): KqCareProblem => ({ code, severity: 2, status: "confirmed", trend: "stable", appearedAt: 0, variant: 0 });
@@ -32,6 +34,44 @@ describe("server-authoritative care transitions", () => {
     mocks.rpc.mockResolvedValue({ data: savedReceipt, error: null });
     expect(await applyKqPlayerCare(input)).toEqual(savedReceipt);
     expect(mocks.from).not.toHaveBeenCalled(); expect(mocks.rpc).toHaveBeenCalledTimes(1);
+  });
+  const zone = { ...input, productCode: "CARE-ORIUS", target: { zoneId: "bac", x: 0, y: 0 },
+    placement: { medium: "canopy" as const, x: 290, y: 12 }, expectedPbiCoverage: 2 };
+  it("binds a retry to the number of doses even after harvest", async () => {
+    const saved = { state: { phase: "complete" }, inventory: [], replayed: true, pbiCoverage: 2 };
+    mocks.rpc.mockResolvedValue({ data: saved, error: null });
+    expect(await applyKqPlayerCare(zone)).toEqual(saved);
+    for (const expectedPbiCoverage of [undefined, 5]) {
+      await expect(applyKqPlayerCare({ ...zone, expectedPbiCoverage })).rejects.toThrow(/autre intervention/);
+    }
+    mocks.rpc.mockResolvedValue({ data: { ...saved, pbiCoverage: null }, error: null });
+    await expect(applyKqPlayerCare(zone)).rejects.toThrow(/autre intervention/);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+  it("rejects malformed zone coverage and a missing placement before using a receipt", async () => {
+    for (const expectedPbiCoverage of [0, 1, 1.5, 1601, Number.NaN]) {
+      await expect(applyKqPlayerCare({ ...zone, expectedPbiCoverage })).rejects.toThrow(/Surface/);
+    }
+    await expect(applyKqPlayerCare({ ...zone, placement: undefined })).rejects.toThrow(/Surface/);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("recomputes zone area from the stored crop and sends one receipt for all doses", async () => {
+    const base = createKqWarehouseStarter();
+    const plan = getKqWarehouseQuote({ ...base, zones: [{ ...base.zones[0], id: "bac", width: 2, height: 1 }] }).nextState;
+    const state = { ...startKqGame(442, { warehouse: getKqWarehouseRunSnapshot(plan, 0, "bac", 2, 2, 2, undefined, 2), careInvestigations: true }),
+      incidentVersion: 1, incidentSimulation: createKqIncidentState(9),
+      warehousePreparations: { bac: { used: {}, vacuum: false, mop: false, hygieneM2: 0, irrigatedM2: 0 } } };
+    mocks.maybeSingle.mockResolvedValue({ data: { state, status: "active", updated_at: "revision" }, error: null });
+    mocks.rpc.mockImplementation(async (name: string) => ({
+      data: name === "rpc_kq_care_intervention_receipt" ? null : { state, pbiCoverage: 2, replayed: false }, error: null }));
+    await expect(applyKqPlayerCare({ ...zone, expectedPbiCoverage: 3 })).rejects.toThrow(/surface de la zone/);
+    expect(mocks.rpc.mock.calls.every(([name]) => name === "rpc_kq_care_intervention_receipt")).toBe(true);
+    await applyKqPlayerCare(zone);
+    expect(mocks.rpc).toHaveBeenLastCalledWith("rpc_kq_apply_pbi_zone", expect.objectContaining({
+      p_expected_coverage: 2, p_request_key: requestKey, p_expected_updated_at: "revision",
+      p_simulation: expect.objectContaining({ pbiCohorts: [expect.objectContaining({ receipt: requestKey,
+        population: expect.objectContaining({ coverage: 2 }), origin: expect.objectContaining(zone.placement) })] })
+    }));
   });
   it("does not apply against a stale browser version", async () => {
     await expect(applyKqPlayerCare({ ...input, expectedUpdatedAt: "older" })).rejects.toThrow("La culture a évolué");

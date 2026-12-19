@@ -88,6 +88,9 @@ const fixture = (repairOnly ? `import { warehouseRepairWitness } from ${JSON.str
     if(${fresh} && new URL(url instanceof Request ? url.url : String(url),location.href).origin !== location.origin){
       throw new Error('Les requêtes distantes sont fermées dans la partie locale.');
     }
+    if (String(url) === '/api/arena/placard/warehouse/tco' && (!init.method || init.method === 'GET')) {
+      return Response.json({machine:null,batches:[],zones:[],cashCents:window.__snapshot.cashCents,rules:{usefulMl:8000,starterCompostG:2000,starterMolassesMl:100,priceCents:10900}}, {headers:{'X-Kq-Tco-Account':'warehouse-preview'}});
+    }
     if ((${fresh} || (${roomRaysOnly} && query.has('inputProbe'))) && String(url) === '/api/arena/placard/warehouse/preparations') {
       const current = window.__snapshot;
       const account = sessionStorage.getItem('audit-preparation-account') ?? 'warehouse-preview';
@@ -685,10 +688,12 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
         outcomes.push('security');
         await activate(shop+' button[aria-label="Fermer le catalogue"]');
         await openDepartment('water');
-        await activate(shop + ' [data-warehouse-shop-product="SIM-WATER-03"] button');
-        await page.waitForSelector('[data-fixture-placement="SIM-WATER-03"]');
-        outcomes.push('water');
-        await activate('[data-fixture-cancel]');
+        await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('Kit TCO'), {}, shop);
+        assert.equal(await page.$(shop + ' [data-warehouse-shop-product="SIM-WATER-03"], ' + shop + ' [data-warehouse-shop-product="SIM-WATER-02"]'), null);
+        assert.doesNotMatch(await page.$eval(shop,el=>el.innerText),/centrale de distribution|goutte.à.goutte|installer une centrale/i);
+        assert.match(await page.$eval(shop,el=>el.innerText),/Thé de compost|TCO/i);
+        outcomes.push('Thé de compost sans centrale');
+        await activate(shop+' button[aria-label="Fermer le catalogue"]');
         assert.deepEqual(await saved(),initial);
         for (const [kind, code] of [['drying','SIM-DRYING-02'],['storage','LP-SUPER-1L']]) {
           await openDepartment(kind); await activate(product(code));
@@ -1108,7 +1113,7 @@ async function checkCleaning(browser, width) {
 }
 let browser;
 try {
-  browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox'] });
+  browser = await puppeteer.launch({ executablePath: process.env.KQ_WAREHOUSE_CHROMIUM ?? Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage();
   page.setDefaultNavigationTimeout(90000);
   page.setDefaultTimeout(30000);
@@ -1137,7 +1142,13 @@ try {
   assert.equal(purchase.initial.cashCents, 200_000);
   assert.equal(purchase.bought.cashCents, purchase.initial.cashCents - ${retail['SIM-LOGISTICS-02'].unitPriceCents});
   assert.equal(purchase.bought.revision, 2);
-  const reopen = () => page.goto(origin + ${JSON.stringify(freshUrl + '&rayon=nutrition')}, { waitUntil: 'domcontentloaded' });
+  const reopen = async () => {
+    await page.goto(origin + ${JSON.stringify(freshUrl + '&rayon=nutrition')}, { waitUntil: 'domcontentloaded' });
+    const catalog = '[data-warehouse-dashboard][open] [data-warehouse-input-catalog]:enabled';
+    await page.waitForSelector(catalog, { visible: true });
+    assert.equal(await page.$('[data-warehouse-shop][open]'), null);
+    await page.click(catalog);
+  };
   await reopen();
   await page.waitForFunction(() => window.__snapshot?.revision === 2);
   const press = async selector => {
@@ -1153,7 +1164,8 @@ try {
     products: document.querySelectorAll('[data-warehouse-buy-pack]').length,
   }));
   assert.equal(boughtPack.cash, purchase.bought.cashCents - 1390);
-  assert.equal(boughtPack.products, 18);
+  assert.equal(boughtPack.products, 22);
+  assert.doesNotMatch(await page.$eval('[data-warehouse-dashboard]', node => node.innerText), /terralba/i);
   const verify = 'button::-p-text(Vérifier l’opération)';
   await page.evaluate(() => sessionStorage.setItem('audit-preparation-account', 'warehouse-preview-other'));
   await reopen();

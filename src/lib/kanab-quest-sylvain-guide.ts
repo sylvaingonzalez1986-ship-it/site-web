@@ -106,10 +106,10 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     action: "Repérer la prochaine étape", targets: ["next", "next-open", "warehouse"], destination: WAREHOUSE,
   },
   livingBed: {
-    title: "Observer le sol vivant",
-    instruction: "Ouvre la coupe et touche un habitant pour voir sa fiche.",
+    title: "Explorer « Mon bac »",
+    instruction: "Dans « Mon bac », choisis « Voir de près ». Touche un habitant pour lire sa fiche.",
     body: "La coupe permet de voir ce qui se passe dans ton bac. Observer ou zoomer ne fait pas passer le temps de jeu.",
-    action: "Repérer la coupe du bac", targets: ["living-inhabitant", "living-picker", "living-bed"], destination: WAREHOUSE,
+    action: "Repérer « Mon bac »", targets: ["living-inhabitant", "living-picker", "living-bed"], destination: WAREHOUSE,
   },
   mulch: {
     title: "Lire l’état du paillage",
@@ -128,9 +128,9 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
     action: "Repérer les passages", targets: ["cleaning"], destination: WAREHOUSE,
   },
   irrigation: {
-    title: "Vérifier l’irrigation",
-    body: "Le panneau Irrigation indique quelles zones la centrale dessert. Si tu décides de préparer un mélange, vérifie la quantité, la couverture et les réserves, puis enregistre le mélange.",
-    action: "Repérer la centrale et ses réserves", targets: ["irrigation"], destination: WAREHOUSE,
+    title: "Vérifier l’eau du bac",
+    body: "Ouvre Eau pour surveiller l’humidité et remplir les ollas. Elles ralentissent le dessèchement. Si le sol est sec, choisis « Arroser le sol ». Les réglages indiquent la cible et les prochains arrosages.",
+    action: "Vérifier les réglages du bac", targets: ["irrigation"], destination: WAREHOUSE,
   },
   inputs: {
     title: "Comparer les réserves d’intrants",
@@ -146,7 +146,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   care: {
     title: "Examiner les signes",
     instruction: "Lis les signes de cette culture avant de décider si tu interviens.",
-    body: "Lis les signes de cette culture. Dans un bac vivant, ouvre la coupe, puis Nutrition → Examiner la plante. Pour les autres supports, passe par Soins. Lire les signes ne coûte rien. Si un soin est en cours, attends son bilan.",
+    body: "Lis les signes de cette culture. Dans « Mon bac », ouvre Nutrition → Examiner la plante. Pour les autres supports, passe par Soins. Lire les signes ne coûte rien. Si un soin est en cours, attends son bilan.",
     action: "Repérer les signes", targets: ["care-signs", "cutaway-examine", "cutaway-care-menu", "care"], destination: CAMPAIGN,
   },
   plant: {

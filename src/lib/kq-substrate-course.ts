@@ -38,7 +38,7 @@ export const KQ_SUBSTRATE_COURSE: CannabisReferenceArticle = {
     ] },
     { id: "comparer", title: "3. Compare avant de remplir", sourceIds: [living], paragraphs: [
       "Appuie sur « Comparer et chiffrer », garde ce mélange comme référence A, puis modifie un seul ajout. Compare la rétention, l’air aux racines, la réserve et le coût. À rétention similaire, le meilleur choix peut changer selon l’aération ou la réserve.",
-      "La terre reste dans le bac entre deux cultures. Une réserve basse ou un couvert à renouveler se lisent dans la fiche du sol ; ils ne signifient pas qu’il faut remplacer tout le mélange.",
+      "La terre reste dans le bac entre deux cultures. « Mon bac » indique quand la réserve est basse ou quand il faut renouveler le couvert. Tu n’as pas à remplacer tout le mélange.",
     ], details: { title: "Pourquoi plus d’engrais n’est pas toujours mieux", sourceIds: [phosphorus], paragraphs: [
       "Dans un essai sur une variété riche en CBD nourrie par solution liquide, davantage de phosphore n’a pas amélioré le rendement floral ni la concentration en cannabinoïdes. Ce résultat ne fixe pas la bonne dose dans un bac de sol vivant.",
     ] } },

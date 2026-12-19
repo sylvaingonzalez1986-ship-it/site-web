@@ -4399,7 +4399,8 @@ it("retrait de groupe PBI : réservé à la vraie dose au bon jour, et le reçu 
  expect(after.whole).toEqual(driver.whole);
  expect(after.sim).toEqual({...driver.sim,pbiCohorts:driver.sim.pbiCohorts.map((x,i)=>{
   if(i) return x;
-  const {foodLimited:_,...previous}=brood;
+  const {foodLimited,...previous}=brood;
+  expect(foodLimited).toBe(true);
   return {...previous,energy:0,broodEnergy:0,endedDay:clock,endReason:"removed"};
  })});
  expect(await stored(neighbor)).toEqual(other);
@@ -4622,6 +4623,9 @@ it("conserve les quatre ressources du bac au fil des cultures", async () => {
 
 it("relie le carbone des deux apports, la litière, les organismes et le coût de la symbiose",async()=>{
  await db.exec(read("20261218092000_kq_bed_food_web"));
+ await db.exec(read("20261219150000_kq_bed_feeding_readout"));
+ await db.exec(read("20261219160000_kq_bed_bacteria"));
+ await db.exec(read("20261219165000_kq_bed_activity_review"));
  const {exerciseFoodWeb}=await import("./kq-bed-food-web-fixture");
  await exerciseFoodWeb(db);
 },60000);
@@ -4644,6 +4648,7 @@ it("ajuste une seule fois les quatre prélèvements au couvert au prochain bilan
 
 it("ollas par zone · surface, devis, pose, débit fini et complément sans double débit",async()=>{
  await db.exec(read("20261219140000_kq_zone_ollas").replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+ await db.exec(read("20261219170000_kq_zone_olla_review"));
  const card=randomUUID(),code="zone-olla-6";
  await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
  const owner=randomUUID(),key=randomUUID(),at=new Date().toISOString();
@@ -4684,6 +4689,31 @@ it("ollas par zone · surface, devis, pose, débit fini et complément sans doub
  await refill();
  expect(await water()).toBeCloseTo(midway,2);
  expect(Number((await db.query<{s:number}>("select ceil(supplied) s from kq_zone_ollas where user_id=$1",[owner])).rows[0].s)).toBe(12000-partial);
+ // The final minutes of a small reserve still belong to the interval
+ // *before* a refill. Its habitat sample must match the one seen by a reader.
+ for(const close of ["refill","finish","delete"] as const){
+  await db.exec("BEGIN");
+  try{
+   await db.exec(`DO $$DECLARE f text:=pg_get_functiondef('public.kq_bed_habitat_checkpoint()'::regprocedure);
+    BEGIN EXECUTE replace(f,'clock_timestamp()','public.fixture_storage_now()'); END $$;`);
+   await db.query("update kq_zone_ollas set remaining=330 where user_id=$1",[owner]);
+   await db.query(`update fixture_storage_clock set at_time=(select kq_game_elapsed_deadline(
+    since,(slot+1)*21600+1,rpc_kq_game_clock_cutover()) from kq_bed_habitat_history where run_id=$1)`,[run]);
+   const projection=(await db.query<{water:number;slot:number}>(`select (p).water_last water,(p).slot slot from (
+    select kq_bed_habitat_project(h,r,coalesce((b.mix#>>'{profile,air}')::int,50),fixture_storage_now()) p
+    from kq_bed_habitat_history h join kq_runs r on r.id=h.run_id
+    join kq_living_beds b on b.active_run=r.id where r.id=$1) a`,[run])).rows[0];
+   const shown=(await readZone()).zoneOllas!.bac.installed!.remainingMl;
+   if(close==="delete")await db.query("delete from kq_runs where id=$1",[run]);
+   else if(close==="finish")await finish(run);
+   else await refill();
+   const persisted=(await db.query<{water:number;slot:number}>("select water_last water,slot from kq_bed_habitat_history where run_id=$1",[run])).rows[0];
+   const settled=(await readZone()).zoneOllas!.bac.installed!.remainingMl;
+   expect(shown).toBeLessThan(330);
+   expect(persisted).toEqual(projection);
+   expect(settled).toBe(close==="refill"?6000:shown);
+  }finally{await db.exec("ROLLBACK");}
+ }
  // Compare the same 24 hours in 15-minute steps. Count the initial refill too.
  const gestures=async(equipped:boolean)=>{
   await db.exec("BEGIN");

@@ -47,7 +47,7 @@ export function KqZoneSoilSummary({ zoneId, trackable, onOpen, disabled }: {
   return <details className={`${styles.help} ${styles.soilSummary}`} data-zone-soil={zoneId}>
     <summary>
       <span className={styles.soilHeading}><Layers3 size={21} aria-hidden="true" />
-        <span><strong>{bed ? "Sol vivant" : "Sol du bac"}</strong><small>{status}</small></span>
+        <span><strong>{trackable ? "Mon bac" : "Sol du bac"}</strong><small>{status}</small></span>
         {bed && <span className={styles.soilReserve}><strong>{bed.reserve}/4</strong><span className={styles.soilReserveDots} aria-hidden="true">{[1,2,3,4].map(level => <i key={level} data-on={level <= bed.reserve || undefined} />)}</span><small>Réserve du sol</small></span>}
       </span>
     </summary>
@@ -63,6 +63,6 @@ export function KqZoneSoilSummary({ zoneId, trackable, onOpen, disabled }: {
       : result === "unavailable" ? "Impossible de vérifier le sol pour le moment." : status}</p>}
     {result === "unavailable" && <button type="button" onClick={() => { setResult(null); setRetry(current => current + 1); }}>Relire le sol</button>}
     {trackable && result && result !== "unavailable" && onOpen &&
-      <button type="button" disabled={disabled} onClick={onOpen}>Ouvrir la fiche du sol <ChevronRight size={16} aria-hidden="true" /></button>}
+      <button type="button" disabled={disabled} onClick={onOpen}>Mon bac <ChevronRight size={16} aria-hidden="true" /></button>}
   </details>;
 }

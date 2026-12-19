@@ -25,6 +25,7 @@ export function KqBedResourceReading({bed, panel}: {bed: Bed; panel: "reserve" |
     if (!isKqBedFoodWeb(web)) return <p>Bilan du carbone indisponible.</p>;
     const fungi = web.fungi.reduce((a,b) => a+b, 0);
     const pools = [
+      ...(web.bacteria?[["Bactéries",web.bacteria.reduce((a,b)=>a+b,0)] as const]:[]),
       ["Matière organique", web.organic], ["Sol", web.soil], ["Champignons actifs", fungi],
       ["Champignons en dormance", web.dormant], ["Faune du sol", web.fauna], ["Résidus", web.residues],
       ["Plante hôte", web.host], ["Mycorhizes", web.symbiosis], ["Respiration", web.respired],
@@ -32,11 +33,13 @@ export function KqBedResourceReading({bed, panel}: {bed: Bed; panel: "reserve" |
     ] as const;
     return <details className={css.reading} data-bed-food-web>
       <summary>Matière organique · {web.organic} C/m²</summary>
-      <p>Le jeu suit le carbone en unités C par m². Les collemboles peuvent manger les filaments des champignons.</p>
+      <p>Le jeu suit le carbone en unités C par m².</p>
+      {web.feeding&&<p>L’indice compare la respiration {web.bacteria?"des bactéries et des champignons":"des champignons"} au maximum simulé par couche. Le total tient compte de la capacité de chaque couche.</p>}
       <dl>
         {pools.map(([name,value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
       </dl>
       <p>Champignons de la surface au fond · {web.fungi.join(" / ")} C/m²</p>
+      {Number.isSafeInteger(web.feeding?.recycled)&&<p>Résidus recyclés au dernier relevé · {web.feeding?.recycled} C/m²</p>}
       <p>Les transferts cumulés sont déjà comptés dans le bilan.</p>
       <dl>
         <div><dt>Champignons consommés</dt><dd>{web.grazed} C/m²</dd></div>

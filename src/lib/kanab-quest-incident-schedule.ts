@@ -24,7 +24,7 @@ const nutrientDeficiencies: ReadonlySet<KqIncidentCause> = new Set([
 
 // Coefficient de gameplay, pas une efficacité issue d’un essai agronomique.
 export const KQ_BASIL_ARRIVAL_PERCENT = 15;
-export type KqLiveIncidentRun = { id: string; updatedAt: string; plantedDay: number; state: KqGameState; simulation: KqIncidentState; basilEvidence?: {day:number;eligible:boolean} };
+export type KqLiveIncidentRun = { id: string; updatedAt: string; plantedDay: number; floweringDay?:number; state: KqGameState; simulation: KqIncidentState; basilEvidence?: {day:number;eligible:boolean} };
 type SceneZone = NonNullable<ReturnType<typeof getKqLivingIncidentZone>>;
 export function kqIncidentNear(a: SceneZone, b: SceneZone) {
   const dx = Math.max(a.x - b.x - b.width + 1, b.x - a.x - a.width + 1, 0);
@@ -116,7 +116,13 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
     const incidents = combined.incidents.filter(i => i.zoneId === zone);
     const ids = new Set(incidents.map(i => i.id));
     const pools=preyV1?.filter(pool=>ids.has(pool.focusId))??[];
-    const cohorts = pbiCohorts?.filter(c=>c.zoneId===zone)??[];
+    // A living Orius group can move to flowers after a full day of bloom.
+    const cohorts = pbiCohorts?.filter(c=>c.zoneId===zone).map(c=>{
+      const p=c.population;
+      if(c.code!=="CARE-ORIUS"||!p||p.site!=="leaf"||c.endedDay!==undefined||
+        r.floweringDay===undefined||day<=r.floweringDay||day<=r.simulation.day)return c;
+      return {...c,population:{...p,site:"flower" as const}};
+    })??[];
     const sectorReceipts = unfocusedInterventions?.filter(i => i.target.zoneId === zone) ?? [];
     return { id: r.id, updatedAt: r.updatedAt, simulation: { ...settled,
       ...(pools.length ? {preyV1:pools} : {}),

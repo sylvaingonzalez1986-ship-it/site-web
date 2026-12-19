@@ -35,6 +35,8 @@ export function KqBedNutritionLedger({bed,stage,readings={},renderActions,mode="
   getKqDialReadings(observation.cycle,true).p?.at===readings.p.at ? kqBedRootTransfer(bed,true) : undefined;
  const [selection,setSelected]=useState<KqDialMineral["id"]|null>(null);
  const readout=useId();
+ const calculation=useId();
+ const [expanded,setExpanded]=useState(false);
  const hasN=nitrogen&&(nitrogen.tracking||nitrogen.released>0);
  const selected=selection??attention?.first??"n";
  const reading=readings[selected];
@@ -43,24 +45,27 @@ export function KqBedNutritionLedger({bed,stage,readings={},renderActions,mode="
  const soilTaken=selected==="n"?nitrogenStage?.surfaceTaken:undefined;
  const surfaceFocus=selected==="p"||selected==="k"||soilTaken!==undefined;
  const current=nutrients.find(item=>item.id===selected)!;
- const next:KqNutritionNext=status==="access-limited"?"habitat":shortage?surfaceFocus?"surface":"liquid":status==="unknown"?"examine":null;
+ const next:KqNutritionNext=status==="access-limited"?"habitat":shortage?surfaceFocus?"surface":status==="deficient"?"liquid":null:status==="unknown"?"examine":null;
  const reason=status==="access-limited"?"Eau ou aération limitante au relevé."
-  :shortage?surfaceFocus?"Réserve accessible trop basse. Le dépôt agit en se décomposant.":"Réserve accessible trop basse. L’apport compte au prochain relevé."
+  :shortage?surfaceFocus?"Réserve accessible trop basse. Le dépôt agit en se décomposant.":status==="deficient"?"Correction possible. Effet au prochain relevé.":"Premier manque. À vérifier au prochain relevé."
   :"";
  const actions=renderActions?.(next,{mineral:selected,missing:shortage&&reading?reading.demand-reading.taken:0});
  if(mode==="action")return <>{actions}</>;
  const compact=mode==="menu";
+ const fold=!compact&&!!reading&&!!renderActions;
+ const allCovered=fold&&nutrients.every(({id})=>readings[id]?.status==="covered"||readings[id]?.status==="recovering");
  return <section aria-label="Nutrition des racines" data-bed-nutrition-ledger data-mode={mode} data-loic-nutrient-read={selection && reading ? selection : undefined} className={`${styles.galleries} ${styles.nutrition} ${styles.visualNutrition}`}>
+  {allCovered&&<div data-all-covered><Check size={22} aria-hidden="true"/>Les 4 besoins sont couverts</div>}
   <div className={styles.mineralPicker} role="group" aria-label="Explorer les nutriments">
    {nutrients.map(item=>{
     const report=readings[item.id],state=report?.status??"unknown";
     return <button type="button" key={item.id} data-nutrient-select={item.id} data-sylvain-target={report ? "nutrition-read" : undefined} data-element={item.id} data-known={!!report} data-mineral-state={state}
       aria-label={`${item.name} · ${KQ_DIAL_STATUS[state]}`} aria-pressed={selected===item.id} aria-controls={readout}
       onClick={()=>setSelected(item.id)}>
-      <b>{item.symbol}</b>{state==="covered"||state==="recovering"?<Check aria-hidden="true"/>:state==="access-limited"?<Droplets aria-hidden="true"/>:report?<ArrowDown aria-hidden="true"/>:<Minus aria-hidden="true"/>}
+      <b>{item.symbol}</b><span data-mineral-name>{item.name}</span>{state==="covered"||state==="recovering"?<Check aria-hidden="true"/>:state==="access-limited"?<Droplets aria-hidden="true"/>:report?<ArrowDown aria-hidden="true"/>:<Minus aria-hidden="true"/>}
     </button>;
    })}
-   {compact&&<button type="button" data-nutrition-open="report" onClick={onReport}>Relevé <span aria-hidden="true">›</span></button>}
+   {compact&&onReport&&<button type="button" data-nutrition-open="report" onClick={onReport}>Relevé <span aria-hidden="true">›</span></button>}
   </div>
   <div id={readout} className={styles.nutrientSnapshot} data-element={selected} role="status" aria-atomic="true"
     data-root-nitrogen-status={selected==="n"?reading?.status:undefined} data-root-mineral={selected} data-root-mineral-status={status}>
@@ -79,11 +84,14 @@ export function KqBedNutritionLedger({bed,stage,readings={},renderActions,mode="
     </div>
     {!!soilTaken&&<figcaption className={styles.uptakeSoilKey} data-soil-nitrogen-taken>Dont {soilTaken} du sol vivant</figcaption>}
    </figure>}
+   {fold&&<div data-remaining>Solde de l’étape<b>{reading.remaining} point{reading.remaining>1?"s":""}</b></div>}
    {reason&&<div className={styles.snapshotReason}>{status==="access-limited"?<Wind size={17} aria-hidden="true"/>:<Leaf size={17} aria-hidden="true"/>}<span>{reason}</span></div>}
    </>}
   </div>
   {actions}
-  {!compact&&<div className={styles.detailNutrition}>
+  {fold&&<button type="button" data-nutrition-calculation aria-expanded={expanded} aria-controls={calculation}
+   onClick={()=>setExpanded(value=>!value)}>{expanded?"Masquer":"Voir"} le calcul de l’étape <span aria-hidden="true">{expanded?"−":"+"}</span></button>}
+  {!compact&&<div id={calculation} hidden={fold&&!expanded} className={styles.detailNutrition}>
    {stage&&<small>{stage} · points de jeu</small>}
    {reading&&<dl className={styles.balanceTiles} aria-label="Bilan en points de jeu">
      <div><dt>Réserve au départ</dt><dd>{reading.availableBefore}</dd></div>

@@ -2883,7 +2883,9 @@ export async function applyKqPlayerRunAction(
     const before = zone ? state.warehousePreparations?.[zone]?.assessedNutritionAt : undefined;
     const after = zone ? assessed.warehousePreparations?.[zone]?.assessedNutritionAt : undefined;
     const sample = state.cultureCycle?.events[state.stageIndex]?.irrigation;
-    if (after && after !== before && sample?.lastNutritionProduct) {
+    // The root ledger already accounts for nutrition in evidence-based runs.
+    // A second, generic treatment would block targeted care on unrelated incidents.
+    if (!nextState.incidentSimulation.nutritionNeedsEvidence && after && after !== before && sample?.lastNutritionProduct) {
       nextState.incidentSimulation = kqQueueRunCare(nextState,
         sample.lastNutritionProduct === "WAREHOUSE-NUTRITION-SUPPLEMENT" ? "nutrition-supplement" : "CARE-ORGANIC-FEED",
         "nutrition:" + after, undefined, state.stageIndex) ?? nextState.incidentSimulation;

@@ -93,7 +93,8 @@ const fixture = (await readFile('scripts/audit-placard-warehouse-v4.mjs', 'utf8'
           ...(irrigationScenario || scenario==='repos' ? {optionCodes:['SIM-SUBSTRATE-02']} : {})},
       ],
       airPlacements:[{...pilotageStarter.airPlacements[0],x:1,y:2}],
-      stationPlacements:irrigationScenario || ${contextual} && ['manuel','installation'].includes(scenario) ? [] : [{id:'centrale',code:'SIM-WATER-03',x:1,y:7}],
+      // The network journey starts from a pre-retirement installation. No new pump is sold.
+      stationPlacements:${contextual} && ['manuel','installation'].includes(scenario) ? [] : [{id:'centrale',code:'SIM-WATER-03',x:1,y:7}],
     }).nextState;
     const runId=scenario==='centrale'?'44444444-4444-4444-8444-444444444444':'11111111-1111-4111-8111-111111111111';
     const activeRuns=empty?[]:[{runId,zoneId:'starter',buddieCode:'HH2026-002',stageIndex:2,phase:'ready',startedAt:date(-2)}];

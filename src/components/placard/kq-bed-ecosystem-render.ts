@@ -1,8 +1,9 @@
+import {createMealPainter} from "./kq-bed-meals";
 import {drawYoungCutSpecimen,paintPrunedDeparture,type PrunedDeparture} from "./kq-bed-cut-specimen";
 import type {PlantCut,PlantCutState} from "./kq-bed-cut-graph";
 import {drawKqTrialPlant,trainingArtPath,type LightTrial} from "./kq-bed-light-trial";
 import type {KqBedTraining} from "./kq-bed-training";
-import {drawKqBedNutrientRoute} from "./kq-bed-nutrient-draw";
+import {createNutrientPainter} from "./kq-bed-nutrient-draw";
 import type {KqBedNutrientPhase,KqBedNutrientRoute} from "@/lib/kq-bed-nutrient-route";
 import type {KqFoliageTone} from "@/lib/kq-bed-foliage";
 import {isKqPbiPlacement,type KqPbiPlacement} from "@/lib/kq-pbi-placement";
@@ -29,6 +30,9 @@ type Point = { x:number; y:number };
 type Patch = { moisture?:number|null; activity?:number|null; food?:number|null; compact?:number|null;
   gallery?:number|null; mycelium?:number|null };
 export type KqEcosystemScene = {
+  bacteria?:[number,number,number];
+  bacterialRespiration?:[number,number,number];
+  feeding?:import("@/lib/kq-bed-food-web").KqBedFoodWeb["feeding"];
   actorLayers?:Record<string,number>; galleryDepths?:readonly [number,number,number]; gallerySegments?:readonly KqBedGallerySegment[];
   actorIds?:Partial<Record<"worms"|"springtails"|"woodlice",readonly string[]>>;
   actorMotion?:Readonly<Record<string,number>>;
@@ -53,8 +57,8 @@ export type KqEcosystemScene = {
   activity?:number; mix?:{verm?:number; structure?:number; compost?:number; biochar?:number};
   zones?:ReadonlyArray<Patch>;
 };
-export type KqEcosystemHit = Point & { id:string; kind:'worms'|'springtails'|'woodlice'|'fungi'|'roots'|'mulch'|'gallery'|'companion'|'pbi';
-  label:string; action:string; detail:string };
+export type KqEcosystemHit = Point & { id:string; kind:'worms'|'springtails'|'woodlice'|'fungi'|'bacteria'|'roots'|'mulch'|'gallery'|'companion'|'pbi';
+  label:string; action:string; detail:string; meal?:string; deposit?:Point&{progress:number}; foodPaths?:Point[][]; body?:Point[]; sample?:Point[]; mouth?:Point };
 const {cos, sin, PI, floor, max, min, atan2, abs} = Math;
 const tau=2*PI;
 const unit=(x:number)=>max(0,min(1,x));
@@ -364,29 +368,104 @@ function coverLayer(c:Pen,s:KqEcosystemScene,r:Random,lightDeposit=false){
 }
 // Only the confirmed bands get filaments and a matching observation target.
 // Legacy snapshots without layer data keep the old surface-only illustration.
+// Replay the last group meal, not a new debit per frame. Blue illustrates
+// water availability at companion roots, never an individual mineral dose.
+function drawFeeding(c:Pen,scene:KqEcosystemScene,hits:KqEcosystemHit[],time:number){
+  const meal=scene.feeding;
+  function particle(path:Point[],phase:number){
+    const t=phase%1,pos=t*(path.length-1),i=floor(pos),f=pos-i;
+    const a=path[i],b=path[i+1],x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f;
+    const radius=sin(PI*t);
+    c.globalAlpha=.16*radius;
+    oval(c,x,y,6,6,"#51caff");
+    c.globalAlpha=.95*radius;
+    oval(c,x,y,2,2,"#5fcfff");
+    oval(c,x-.35,y-.4,.95,.95,"#e1fcff");
+  }
+  c.save();
+  for(const h of hits){
+    if(h.foodPaths){
+      const water=h.kind==="companion";
+      if(!water&&!(Number(meal?.fungi?.[Number(h.id.slice(6))])>0))continue;
+      h.foodPaths.forEach((path,i)=>{
+        if(water){particle(path,time/3.2+i*.37);return;}
+        // Show uptake along the hypha itself instead of free floating tokens.
+        c.lineCap="round";
+        for(let j=1;j<path.length;j++){
+          c.globalAlpha=.16+.72*(.5+.5*cos(time*2.1-j*.88+i*1.3));
+          line(c,path[j-1].x,path[j-1].y,path[j].x,path[j].y,"#fff2ce",1.24);
+        }
+      });
+    }
+  }
+  c.restore();
+}
+// A magnified colony around a piece of organic matter. Density denotes
+// carbon biomass, not a head count. The current flux drives activity.
+function bacterialColonies(c:Pen,s:KqEcosystemScene,hits:KqEcosystemHit[],time:number,zoom:number,selected?:string){
+ if(!s.bacteria)return;
+ for(let row=0;row<3;row++){
+  const mass=s.bacteria[row];if(!mass)continue;
+  const flux=s.bacterialRespiration?.[row]??0;
+  const id="bacteria-"+row,focus=id===selected;
+  const rand=rng(s.seed+7251+row*23);
+  const x=385+row*83+rand()*55,y=inLayer(row,45+rand()*38);
+  const action=flux?"La colonie décompose la matière organique.":"Activité au repos.";
+  hits.push({x,y,id,kind:"bacteria",label:"Bactéries",action,detail:action});
+  c.save();c.translate(x,y);
+  c.globalAlpha=focus?1:.86;
+  clod(c,rng(s.seed+row),0,0,9,5,2);
+  if(focus||zoom>=1.6){
+   for(let j=0;j<4+mass*2;j++){
+    const a=rand()*tau,d=5+rand()*11,angle=a+rand()*2;
+    const pulse=.5+.5*cos(time*flux*.95+j*3);
+    const r=d+(flux ? .65*pulse : 0),px=cos(a)*r,py=sin(a)*r*.71;
+    c.save();c.translate(px,py);c.rotate(angle);
+    const division=flux&&j%4===0?pulse:0;
+    const length=1.55+rand()*.78;
+    for(const sign of [-1,1]){
+     const center=sign*length*(.45+.56*division);
+     oval(c,center,0,length*.68,1.05,"#092b27");
+     oval(c,center,-.08,length*.61,.84,flux?"#53bc9d":"#7c958b");
+     oval(c,center,-.36,length*.46,.34,flux?"#baffd0":"#b3c4b8");
+     oval(c,center+.25,.13,.32,.26,"#1b6359");
+    }
+    c.restore();
+   }
+  }else{
+   for(let j=0;j<3;j++)oval(c,j*4-4,j%2?-4:2,2.4,1.2,flux?"#8adec0":"#778d80",j);
+  }
+  c.restore();
+ }
+}
 function mycelium(c:Pen,s:KqEcosystemScene,r:Random,targets:KqEcosystemHit[]){
   const fungi=s.fungi??0;if(!fungi)return;
   for(let row=0;row<3;row++){
    let found=false;
+   const paths:Point[][]=[];
    for(const group of row?[4,6,2,0,3,1,5,7]:[2,3,1,6,0,4,5,7]){
     const x=group===2?leafX:50+125*group+r()*44;
     const y=inLayer(row,row?(found?40+r()*51:37+r()*13):15+r()*18);
     const density=unit(zone(s,x,y)?.mycelium??(row===0?fungi:0));
     if(!density)continue;
+    const count=paths.length;
     if(!found){
       const action=["Filaments près de la surface.","Filaments dans la couche intermédiaire.","Filaments dans la couche profonde."][row];
-      targets.push({id:"fungi-"+row,kind:"fungi",x,y,label:"Mycélium",action,detail:action});
+      targets.push({id:"fungi-"+row,kind:"fungi",foodPaths:paths,x,y,label:"Mycélium",action,detail:action});
       found=true;
     }
     const sub=rng(s.seed+group*83+row*941);
     function branch(x:number,y:number,a:number,length:number,depth:number){
+      const trace=paths.length===count&&depth===(row?2:3)?[{x,y}]:null;
       const segs=5;
       for(let i=0;i<segs;i++){
         const nx=x+cos(a)*length/segs,ny=y+sin(a)*length/segs;
         line(c,x,y,nx,ny,depth>0?'#f8e6bfaf':'#ffe6c57f',.28+depth*.21);
         if(i%2&&depth>0)branch(nx,ny,a+(sub()>.5?1:-1)*(.5+sub()*.62),length*.45,depth-1);
+        trace?.push({x:nx,y:ny});
         x=nx;y=ny;a+=(sub()-.5)*.62;
       }
+      if(trace)paths.push(trace.reverse());
     }
     c.save();c.globalAlpha=.35+.65*density;
     for(let i=0;i<1+floor(7*density);i++)branch(x,y,i*2.39,7+density*(12+sub()*32),row?2:3);
@@ -447,6 +526,7 @@ function drawCompanion(c:Pen,p:KqBedCompanion,sprite?:KqCompanionSprite):KqEcosy
     c.strokeStyle="#402b24";c.lineWidth=1.5;c.stroke();
     oval(c,x,y,23,5.9,"#a16c4e");oval(c,x,y,20,4.2,"#362419");
   }
+  const foodPaths:Point[][]=[];
   const fullness=unit(p.roots/100);
   const length=p.roots>0&&!inPot&&p.rootLayer!==undefined
     ? Math.max(12,(395/3)*(p.rootLayer+.24+.36*fullness)+125-y)
@@ -458,6 +538,10 @@ function drawCompanion(c:Pen,p:KqBedCompanion,sprite?:KqCompanionSprite):KqEcosy
       const drift=(R()-.5)*(23+64*fullness),bend=(R()-.5)*12;
       const tail=length*(i===0?1:.27+R()*.7), tone=i%2?"#c3a47794":"#e0c591b3";
       const strand=(t:number)=>({x:x+drift*t+(sin(t*8+i)-sin(i))*bend*t,y:y+tail*t});
+      if(i<3&&!inPot&&p.stage!=="senescent"&&p.rootLayer!==undefined&&(p.water??0)>0){
+        const tip=strand(1);
+        foodPaths.push([{x:tip.x+(i%2?14:-14),y:tip.y+5},...Array.from({length:8},(_,j)=>strand(1-j/7))]);
+      }
       c.beginPath();c.moveTo(x,y);
       for(let j=1;j<=7;j++){const pos=strand(j/7);c.lineTo(pos.x,pos.y);}
       c.lineWidth=i===0?1.55:.78;c.strokeStyle=tone;c.stroke();
@@ -509,7 +593,7 @@ function drawCompanion(c:Pen,p:KqBedCompanion,sprite?:KqCompanionSprite):KqEcosy
     if(p.flowers>0)for(let i=-1;i<=1;i++)oval(c,x+i*4.4,y-height+Math.abs(i)*2,3.8,3.5,flower);
   }
   const action=KQ_BED_COMPANION_STAGES[p.stage]+(inPot?" · Pot séparé.":" · Racines dans le bac.");
-  return {x,y:y-height*.67,id:"companion:"+p.id,kind:"companion",label:KQ_BED_COMPANION_NAMES[p.species],action,detail:action};
+  return {x,y:y-height*.67,foodPaths,id:"companion:"+p.id,kind:"companion",label:KQ_BED_COMPANION_NAMES[p.species],action,detail:action};
 }
 function drawGallery(c:Pen,g:KqBedGallerySegment):KqEcosystemHit{
   const a=tunnelPoint(g,0),b=tunnelPoint(g,g.progress),o=tunnelPoint(g,g.open);
@@ -543,9 +627,9 @@ function worm(c:Pen,s:KqEcosystemScene,i:number,time:number,zoom:number){
   const anchor=travel?tunnelPoint(travel,travel.open*.8):release?{x:release.x,y:release.layer===layer?release.y:inLayer(layer??release.layer,55)}:lane(s,laneId,.35,layer);
   const speed=activity(s,anchor.x,anchor.y)*movement(s,"worms",i),z=time;
   const phase=z*(.128+(laneId%11)*.008)+laneId*2.8+.16*sin(.36*z+laneId*3.7);
-  const t=.5-.39*(.20+.80*speed)*cos(phase),dir=sin(phase)>=0?1:-1;
+  const t=.5-.39*(.20+.80*speed)*cos(phase);
   const motion=abs(sin(phase));
-  const n=zoom>1.8?64:40,points:Point[]=[];
+  const n=zoom>1.8?80:48,points:Point[]=[];
   for(let j=0;j<=n;j++){
     const u=j/n;
     const f=t+(.5-u)*(.19+.018*sin(z*2.66-u*6))+.004*sin(z*3-u*7);
@@ -558,26 +642,40 @@ function worm(c:Pen,s:KqEcosystemScene,i:number,time:number,zoom:number){
   }
   const center={...points[n/2]},pose=kqBedReleasePose(release,center,time,9);
   for(const p of points){p.x=pose.x+(p.x-center.x)*size;p.y=pose.y+(p.y-center.y)*size;}
+  // A gallery segment describes travel, not the length of an animal.
+  // Keep the release midpoint and extend the body along the local tangent.
+  const dx=points[0].x-points[n].x,dy=points[0].y-points[n].y;
+  const span=Math.hypot(dx,dy),length=(46+3*sin(z*2.6+laneId))*size;
+  if(span<length){
+    const tangent=span>.01?atan2(dy,dx):.24*sin(laneId);
+    // Flatten near the surface and bottom so that a vertical passage
+    // cannot pull half the worm out of the bed.
+    const clearance=max(0,min(pose.y-131,514-pose.y));
+    const tilt=Math.asin(min(abs(sin(tangent)),2*clearance/length))*Math.sign(sin(tangent));
+    const angle=cos(tangent)<0?PI-tilt:tilt;
+    const blend=travel?1:smooth((length-span)/(length*.42));
+    for(let j=0;j<=n;j++){
+      const u=.5-j/n;
+      const bend=(travel?2.3:4.2)*size*sin(u*4.8)*cos(z*1.7+u*4+laneId);
+      const x=pose.x+u*length*cos(angle)-bend*sin(angle);
+      const y=pose.y+u*length*sin(angle)+bend*cos(angle);
+      points[j].x+=(x-points[j].x)*blend;
+      points[j].y+=(y-points[j].y)*blend;
+    }
+  }
   path(c,points);c.strokeStyle='#170805';c.lineWidth=6.9*size;c.stroke();
   c.strokeStyle=palette[0];c.lineWidth=4.9*size;c.stroke();
   for(let j=0;j<=n;j++){
     const p=points[j],q=points[j<n?j+1:j-1],v=j/n;
-    const k=sin(v*PI)**.4,r=(1.34+1.68*k)*(.94+.095*sin(v*9-z*2.5))*size;
+    const k=sin(v*PI)**.4,r=(1.34+1.68*k)*(.96+.12*sin(v*12-z*2.6))*size;
     const a=atan2(q.y-p.y,q.x-p.x),band=v>.21&&v<.35;
     oval(c,p.x,p.y,r*.93,r+(.24*(+band))*size,band?palette[1]:palette[2],a);
     oval(c,p.x-.33*size,p.y-.5*size,r*.84,r*.79,band?palette[3]:palette[4],a);
     oval(c,p.x-.7*size,p.y-1.11*size,r*.59,r*.28,band?palette[5]:palette[6],a);
     if(j%2===0&&zoom>1.8)line(c,p.x+cos(a+PI/2)*r,p.y+sin(a+PI/2)*r,p.x-cos(a+PI/2)*r,p.y-sin(a+PI/2)*r,'#6933256a',.26);
   }
-  // A transient depiction of an already fragmented leaf. It is not a new
-  // deposit: the only lasting fragments are derived from confirmed decay.
-  const carrying=(!id?i===0:id.startsWith('epigeic:'))&&s.mulch==='leaves'&&(s.decay??0)>.14&&(s.decay??0)<.97
-    &&speed>.35&&activity(s,anchor.x,anchor.y)>.35&&dir===1&&t<.31&&size>.75;
-  if(carrying){
-    const p=points[n],q=points[n-1];
-    leaf(c,p.x,p.y,atan2(p.y-q.y,p.x-q.x)+.62,.105,rng(s.seed+83),.77);
-  }
-  return {...points[n/2],moving:motion>.16&&speed>.18,carrying,inGallery:!!travel};
+  // The head stays at the same end even when the worm backs up.
+  return {...points[n/2],body:points,mouth:points[0],moving:motion>.16&&speed>.18,inGallery:!!travel};
 }
 function woodlouse(c:Pen,x:number,y:number,angle:number,step:number,size:number){
   c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size);
@@ -688,9 +786,9 @@ export function kqBedWormSample(ids:readonly string[],requested?:string){
 }
 function populate(c:Pen,s:KqEcosystemScene,time:number,zoom:number,fungi:KqEcosystemHit[]){
   const hits:KqEcosystemHit[]=[];
-  function hit(kind:KqEcosystemHit['kind'],i:number,x:number,y:number,label:string,action:string){
+  function hit(kind:KqEcosystemHit['kind'],i:number,x:number,y:number,label:string,action:string,mouth?:Point,body?:Point[]){
     const id=(kind==="worms"||kind==="springtails"||kind==="woodlice"?s.actorIds?.[kind]?.[i]:null)??kind+'-'+i;
-    hits.push({kind,id,x,y,label,action,detail:action});
+    hits.push({kind,id,x,y,label,action,detail:action,mouth,body});
   }
   if(s.mulch)hit('mulch',0,leafX,117,KQ_MULCH_LABELS[s.mulch],s.mulch==='jute'?'La toile protège sans nourrir le sol.':
     s.decay==null?'Couverture en surface.':s.decay>.9?'La couverture arrive en fin de cycle.':s.decay>.14?'Des fragments se détachent de la couverture.':'La matière recouvre le sol.');
@@ -698,7 +796,7 @@ function populate(c:Pen,s:KqEcosystemScene,time:number,zoom:number,fungi:KqEcosy
   hits.push(...fungi);
   for(let i=0;i<min(6,s.worms);i++){
     const p=worm(c,s,i,time,zoom);
-    hit('worms',i,p.x,p.y,'Ver de compost',p.carrying?'Un fragment est visible près de lui.':p.inGallery?'Il est représenté dans un passage ouvert.':p.moving?'Il se contracte pour avancer.':'Il ralentit.' );
+    hit('worms',i,p.x,p.y,'Ver de compost',p.inGallery?'Il est représenté dans un passage ouvert.':p.moving?'Il se contracte pour avancer.':'Il ralentit.',p.mouth,p.body);
   }
   for(let i=0;i<min(10,s.woodlice);i++){
     const id=s.actorIds?.woodlice?.[i],layer=id?s.actorLayers?.[id]??0:0;
@@ -708,12 +806,17 @@ function populate(c:Pen,s:KqEcosystemScene,time:number,zoom:number,fungi:KqEcosy
     const rate=activity(s,home,inLayer(layer,50))*movement(s,"woodlice",i),t=time*(resting ? .018 : .133+.013*(n%9))+n*2.7;
     const a=t+.28*sin(t*1.72+n)+.055*sin(4*t),x=home+cos(a)*(resting?3:(n?45:75)*(.20+.80*rate));
     const offset=surface(x)-122+2*sin(.09*x+n*2.1)-5*Math.exp(-((x-366)**2)/159);
-    const actualY=inLayer(layer,offset+(layer||resting?36+(n*29)%50:1));
+    // Give foragers crossing on the same piece of litter room to pass.
+    const spacing=hits.reduce((gap,h)=>h.kind==="woodlice"&&abs(h.y-125)<30
+      ?max(gap,14*smooth(1-abs(x-h.x)/32)):gap,0);
+    const actualY=inLayer(layer,offset+(layer||resting?36+(n*29)%50:1+spacing));
     const pose=kqBedReleasePose(release,{x,y:actualY},time,8);
     const theta=atan2((surface(x+6)-surface(x-6))*.68,12)+(sin(a)>0?PI:0);
     const walking=!resting&&rate>0&&abs(sin(a))>.075;
-    woodlouse(c,pose.x,pose.y,theta,walking?t*87:0,id?s.actorScale?.[id]??1:1);
-    hit('woodlice',i,pose.x,pose.y,'Cloporte',resting?"À l’abri dans le sol.":layer?"Il explore un interstice.":!walking?'Il s’immobilise.':s.mulch==='leaves'&&abs(x-leafX)<42?'Il passe sous le bord de la feuille.':'Il progresse entre les débris de surface.');
+    const scale=id?s.actorScale?.[id]??1:1;
+    woodlouse(c,pose.x,pose.y,theta,walking?t*87:0,scale);
+    const mouth={x:pose.x+cos(theta)*10*scale,y:pose.y+sin(theta)*10*scale};
+    hit('woodlice',i,pose.x,pose.y,'Cloporte',resting?"À l’abri dans le sol.":layer?"Il explore un interstice.":!walking?'Il s’immobilise.':s.mulch==='leaves'&&abs(x-leafX)<42?'Il passe sous le bord de la feuille.':'Il progresse entre les débris de surface.',mouth);
   }
   for(let i=0;i<min(24,s.springtails);i++){
     const id=s.actorIds?.springtails?.[i],layer=id?s.actorLayers?.[id]??0:0;
@@ -728,8 +831,9 @@ function populate(c:Pen,s:KqEcosystemScene,time:number,zoom:number,fungi:KqEcosy
     const offset=layer||resting?26+(n*23)%74:surface(x)-125+7+n%4*3;
     const actualY=inLayer(layer,offset+(resting?1:5)*sin(k*.61+l*.61+n)-(jump?sin(l*PI)*18:0));
     const pose=kqBedReleasePose(release,{x,y:actualY},time,8);
-    collembole(c,pose.x,pose.y,tx(k+1)>tx(k)?0:PI,u<.4?t*32:0,id?s.actorScale?.[id]??1:1);
-    hit('springtails',i,pose.x,pose.y,'Collembole',resting?"À l’abri dans le sol.":jump?'Il bondit.':rate>0&&u<.4?'Il se faufile entre les grains.':'Il marque une pause.');
+    const facing=tx(k+1)>tx(k)?1:-1,scale=id?s.actorScale?.[id]??1:1;
+    collembole(c,pose.x,pose.y,facing>0?0:PI,u<.4?t*32:0,scale);
+    hit('springtails',i,pose.x,pose.y,'Collembole',resting?"À l’abri dans le sol.":jump?'Il bondit.':rate>0&&u<.4?'Il se faufile entre les grains.':'Il marque une pause.',jump||u<.4?undefined:{x:pose.x+1.25*facing*scale,y:pose.y});
   }
   return hits;
 }
@@ -743,20 +847,27 @@ function nearestPbiLane(p:Point,frame:BotanyFrame){
   return {x,y,lane,d:Math.hypot(p.x-x,p.y-y)};
  }).sort((a,b)=>a.d-b.d)[0];
 }
-function drawPbi(c:Pen,painter:ReturnType<typeof createKqPbiPainter>,p:KqBedPbiRelease,time:number,canopy:KqCanopyLayout|null,botany?:BotanyFrame):KqEcosystemHit{
+function drawPbi(c:Pen,painter:ReturnType<typeof createKqPbiPainter>,p:KqBedPbiRelease,time:number,scene:KqEcosystemScene,canopy:KqCanopyLayout|null,botany?:BotanyFrame):KqEcosystemHit{
   const {label,layer}=KQ_BED_PBI_SPECIES[p.code];
   const r=rng(kqBedActorDrawingIndex(p.id,0)+862);
-  const young=p.life?.stage==="descendants";
+  const young=p.life?.stage==="descendants"||p.life?.stage==="growing";
   const still=young&&p.code==="CARE-APHIDIUS";
   const a=r()*tau, phase=(still?0:time)*(p.effect==="pending"?.8:.42)+a;
   let x:number,y:number,heading:number;
+  const onBloom=p.site==="flower"&&!!scene.plant&&scene.plant.phase>=3;
   if(layer==="canopy"&&botany?.sprite.perches.length){
     const {layout,sprite}=botany;
-    const lane=p.origin?nearestPbiLane(p.origin,botany)!.lane:sprite.perches[Math.floor(r()*sprite.perches.length)];
-    const ratio=.5+sin(phase)*.31;
-    x=layout.x+layout.width*(lane.left+(lane.right-lane.left)*ratio);
+    // A flowering Orius example stays on actual painted tissue near the apex.
+    const lane=onBloom?nearestPbiLane({x:layout.x+.5*layout.width,y:layout.y+.12*layout.height},botany)!.lane:
+      p.origin?nearestPbiLane(p.origin,botany)!.lane:sprite.perches[Math.floor(r()*sprite.perches.length)];
+    const left=layout.x+layout.width*lane.left,right=layout.x+layout.width*lane.right;
+    x=left+(right-left)*(.5+sin(phase)*.31);
     y=layout.y+layout.height*lane.y;
     heading=(cos(phase)>=0?0:PI)+sin(phase*1.14)*.23;
+  }else if(onBloom&&canopy?.buds.length){
+    const bud=canopy.buds[canopy.buds.length-1];
+    x=bud.point.x+sin(phase)*5;y=bud.point.y-4;
+    heading=cos(phase)>=0?0:PI;
   }else if(layer==="canopy"&&!botany&&canopy?.leaves.length){
     // Position and direction are sampled directly on the painted leaflet.
     const leaf=canopy.leaves[Math.floor(r()*canopy.leaves.length)];
@@ -768,7 +879,7 @@ function drawPbi(c:Pen,painter:ReturnType<typeof createKqPbiPainter>,p:KqBedPbiR
     const center=p.origin?.medium==="soil"?p.origin.x:layer==="soil"?210+r()*590:425+r()*150;
     x=center+sin(phase)*(layer==="soil"?25:19);
     y=(p.origin?.medium==="soil"?p.origin.y:surface(x)+(layer==="soil"?27+r()*19:-6))+sin(phase*1.6)*3;
-    heading=cos(phase)*.58;
+    heading=cos(phase)*.58+(cos(phase)<0?PI:0);
   }
   if(p.origin){
     const age=(Date.now()-Date.parse(p.origin.at))/1000;
@@ -779,7 +890,7 @@ function drawPbi(c:Pen,painter:ReturnType<typeof createKqPbiPainter>,p:KqBedPbiR
   }
   c.save();
   if(p.life?.vitality!==undefined)c.globalAlpha*=.38+.62*unit(p.life.vitality/100);
-  if(p.life?.parentPresent){
+  if(!p.population&&p.life?.parentPresent){
     // A second representative shows the overlapping stages, not an individual count.
     // Keep the offsets inside the same rendered leaf or soil pocket.
     painter.paint(c,p.code,time,a+.72,x+(heading<PI/2?-8:8),y,heading,1,"standard");
@@ -788,6 +899,58 @@ function drawPbi(c:Pen,painter:ReturnType<typeof createKqPbiPainter>,p:KqBedPbiR
     young?"young":p.code==="CARE-CHRYSOPERLA"&&p.life?.stage==="adult"?"mature":"standard");
   c.restore();
   return {x,y,id:p.id,kind:"pbi",label,action:KQ_BED_PBI_STATUS[p.effect],detail:"Représentant illustré du lâcher."};
+}
+
+
+// Display a bounded sample. A hit on any member opens the same release and
+// never creates another receipt, food event or withdrawal target.
+function drawPbiSample(c:Pen,painter:ReturnType<typeof createKqPbiPainter>,p:KqBedPbiRelease,hit:KqEcosystemHit,time:number,canopy:KqCanopyLayout|null,botany?:BotanyFrame){
+ const count=p.population;
+ if(!count||count.total<2)return;
+ const leadYoung=p.life?.stage==="growing"||p.life?.stage==="descendants";
+ const extra=min(count.total-1,3,floor(Math.log2(count.total)/2)+1);
+ // Include both life stages whenever the population is mixed.
+ const minYoung=count.young&&!leadYoung?1:0;
+ const maxYoung=count.adults&&leadYoung?extra-1:extra;
+ const young=max(minYoung,min(maxYoung,Math.round((extra+1)*count.young/count.total)-Number(leadYoung)));
+ const layer=KQ_BED_PBI_SPECIES[p.code].layer;
+ const seed=kqBedActorDrawingIndex(p.id,0);
+ const r=rng(seed*3169+231);
+ hit.sample=[{x:hit.x,y:hit.y}];
+ c.save();
+ if(p.life?.vitality!==undefined)c.globalAlpha*=.38+.62*unit(p.life.vitality/100);
+ for(let i=0;i<extra;i++){
+  const juvenile=i<young;
+  const phase=r()*tau,still=juvenile&&p.code==="CARE-APHIDIUS";
+  const t=phase+(still?0:time*(.34+.1*i));
+  let x:number,y:number,angle:number;
+  if(layer==="canopy"&&botany?.sprite.perches.length){
+   const {layout,sprite}=botany;
+   const lane=sprite.perches[(seed+i*3)%sprite.perches.length];
+   x=layout.x+layout.width*(lane.left+(lane.right-lane.left)*(.5+.32*sin(t)));
+   y=layout.y+layout.height*lane.y;
+   angle=cos(t)>0?0:PI;
+  }else if(layer==="canopy"&&!botany&&canopy?.leaves.length){
+   const leaf=canopy.leaves[(seed+i*3)%canopy.leaves.length];
+   const u=.47+.2*sin(t);
+   const from=kqCanopyLeafPoint(leaf,u,0),to=kqCanopyLeafPoint(leaf,u+.03,0);
+   x=from.x;y=from.y;angle=atan2(to.y-y,to.x-x)+(cos(t)>0?0:PI);
+  }else{
+   const center=p.origin?.x??(still?500:hit.x);
+   const base=p.origin?.y??(still?surface(center)-6:hit.y);
+   x=max(12,min(988,center+(i%2===0?1:-1)*(20+i*14)+sin(t)*9));
+   y=layer==="soil"?min(510,max(surface(x)+5,base+7*cos(t))):surface(x)-6;
+   angle=cos(t)>0?0:PI;
+  }
+  if(p.origin){
+   const amount=unit(((Date.now()-Date.parse(p.origin.at))/1000-1.6)/5);
+   x=p.origin.x+(x-p.origin.x)*amount;y=p.origin.y+(y-p.origin.y)*amount;
+  }
+  if(hit.sample.some(a=>Math.hypot(a.x-x,a.y-y)<9))continue;
+  hit.sample.push({x,y});
+  painter.paint(c,p.code,time,phase,x,y,angle,juvenile?p.life?.scale??.6:1,juvenile?"young":p.code==="CARE-CHRYSOPERLA"?"mature":"standard");
+ }
+ c.restore();
 }
 
 export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
@@ -815,6 +978,8 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
     img.src=`/placard/sol-vivant/floraison-${KQ_BUD_NAMES[i]}.webp`;
     return undefined;
   }
+  const paintNutrients=createNutrientPainter();
+  const paintMeals=createMealPainter();
   let roots:ReturnType<typeof rootNetwork>={threads:[],nutrientTargets:[]};
   const stationaryHits:KqEcosystemHit[]=[];
   let wormIds:readonly string[]|undefined,sample:readonly string[]=[],choice:string|undefined;
@@ -834,7 +999,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
   }
   function draw(ctx:Pen,scene:KqEcosystemScene,seconds:number,zoom=1,selected?:string,nutrients?:{route:KqBedNutrientRoute;phase:KqBedNutrientPhase;progress:number}):KqEcosystemHit[]{
     // Pulse is transient; do not invalidate two large rasters on each frame.
-    const next=scene===last?key:JSON.stringify({...scene, trained:undefined,foliageTone:undefined,rootPulse:undefined,wetPulse:undefined,wetBands:undefined,actorMotion:undefined,actorScale:undefined,actorOrigins:undefined,depositMarkers:undefined,plant:undefined,visualTraining:undefined,visualLightTrial:undefined,visualFreeCut:undefined,
+    const next=scene===last?key:JSON.stringify({...scene, feeding:undefined, trained:undefined,foliageTone:undefined,rootPulse:undefined,wetPulse:undefined,wetBands:undefined,actorMotion:undefined,actorScale:undefined,actorOrigins:undefined,depositMarkers:undefined,plant:undefined,visualTraining:undefined,visualLightTrial:undefined,visualFreeCut:undefined,
       shoot:Math.round((scene.shoot??0)*500),roots:Math.round((scene.roots??0)*500),
       branches:Math.round((scene.branches??0)*500)});
     last=scene;
@@ -944,12 +1109,20 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
       if(d<.97)leaf(ctx,leafX,116,-.14,1.04-.5*d,rng(scene.seed+42),d);
     }
     ctx.drawImage(front,0,0,1000,520);
-    const releases=scene.pbi?.filter(p=>p.visible)??[];
-    const visibleReleases=releases.slice(0,5);
+    const releases=scene.pbi?.filter(p=>p.visible&&p.population?.total!==0)??[];
     const focusedRelease=releases.find(p=>p.id===selected);
+    // At macro scale the selected group must remain identifiable, even
+    // where several releases share exactly the same leaflet.
+    const visibleReleases=focusedRelease?.population&&zoom>=8?[focusedRelease]:releases.slice(0,5);
     if(focusedRelease&&!visibleReleases.includes(focusedRelease))visibleReleases[4]=focusedRelease;
-    for(const release of visibleReleases)points.push(drawPbi(ctx,pbiPainter,release,seconds,canopy,currentBotany));
-    if(nutrients)drawKqBedNutrientRoute(ctx,{...nutrients,targets:roots.nutrientTargets,actors:points,soilTop:125});
+    for(const release of visibleReleases){
+      const hit=drawPbi(ctx,pbiPainter,release,seconds,scene,canopy,currentBotany);
+      drawPbiSample(ctx,pbiPainter,release,hit,seconds,canopy,currentBotany);
+      points.push(hit);
+    }
+    bacterialColonies(ctx,scene,points,seconds,zoom,selected);
+    if(!nutrients){drawFeeding(ctx,scene,points,seconds);paintMeals(ctx,scene,points,seconds,selected);}
+    if(nutrients)paintNutrients(ctx,{...nutrients,targets:roots.nutrientTargets,actors:points,soilTop:125});
     ctx.restore();
     return points;
   }

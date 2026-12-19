@@ -73,7 +73,7 @@ export function IrrigationTargetChoices({ options, selected, onChange }: {
 }
 
 export function KqWarehouseStationLinks({
-  station, network, zones, needs, zoneLabel, targets, onTargets, locked, canPlace, cashCents, register, onAct, onMove, onInspect, onRestock, onPickZone, onManualWater, onManualNutrition, onKeepStation, maintenance,
+  station, network, zones, needs, zoneLabel, targets, onTargets, locked, canPlace, cashCents, register, onAct, onMove, onInspect, onRestock, onPickZone, onManualWater, onManualNutrition, onKeepStation, maintenance, insideBed,
 }: {
   station: Station;
   network: Network;
@@ -87,6 +87,7 @@ export function KqWarehouseStationLinks({
   cashCents: number;
   register: ReturnType<typeof useWarehousePreparations>;
   onAct: (command: KqWarehouseCareCommand) => Promise<boolean>;
+  insideBed?: boolean;
   onMove: (stationId: string) => void;
   onInspect: (stationId: string) => void;
   onRestock: (code: KqWarehouseNutritionCode) => void;
@@ -121,8 +122,8 @@ export function KqWarehouseStationLinks({
     return {
       id: zone.id,
       label: zone.name,
-      recommended: !!need && (servingNutrition ? need.nutritionStatus === "due" : need.status === "care"),
-      detail: servingNutrition ? "Apport à prévoir · Raccordée" : summary,
+      recommended: !servingNutrition && need?.status === "care",
+      detail: servingNutrition ? "Apport sur demande · Raccordée" : summary,
       reason: (powerBlocked ? "Centrale hors tension pour ce bac" : cycle ? cycle.status === "running" ? "Distribution en cours" : "Distribution en attente"
         : hasActiveIrrigationCare(need) ? "Soin déjà prévu"
           : servingNutrition ? nutritionNeedReason(need) : !need || need.status === "excess" || (!mix && need.status === "good") ? summary : null) ?? undefined,
@@ -301,8 +302,10 @@ export function KqWarehouseStationLinks({
         </div>}
         {register.error && <p role="alert">{register.error} <button type="button" disabled={register.busy} onClick={register.refresh}>{register.uncertain ? "Vérifier la même opération" : "Actualiser"}</button></p>}
         <div className={styles.actions}>
-          <button type="button" onClick={() => onInspect(station.stationId)}>Repérer sur le plan</button>
-          <button type="button" disabled={locked || !canPlace} onClick={() => onMove(station.stationId)}>Déplacer</button>
+          {!insideBed && <>
+            <button type="button" onClick={() => onInspect(station.stationId)}>Repérer sur le plan</button>
+            <button type="button" disabled={locked || !canPlace} onClick={() => onMove(station.stationId)}>Déplacer</button>
+          </>}
           <button type="button" data-irrigation-zone-picker disabled={locked || !zones.length} onClick={onPickZone}>Raccordements</button>
           {station.remainingLitres > 0 && (station.status === "ready" || station.status === "broken") && <button type="button" data-irrigation-flush disabled={locked} onClick={askToFlush}>Vider et rincer</button>}
           {canFillWater && station.remainingLitres > 0 && canServe && <button type="button" disabled={locked} onClick={() => setMixMode("water")}>Compléter la cuve</button>}

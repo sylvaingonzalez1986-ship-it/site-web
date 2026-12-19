@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { Launcher } from "chrome-launcher";
 import puppeteer from "puppeteer-core";
+import { checkNoDripInShop, selectDepartment } from "./lib/warehouse-installation-browser.mjs";
 
 // Start scripts/audit-placard-warehouse-v4.mjs --preview with the same port.
 const port = Number(process.env.KQ_WAREHOUSE_AUDIT_PORT ?? 3248);
@@ -16,7 +17,7 @@ const arc = "[data-warehouse-context-arc]";
 const equipment = '[data-warehouse-context-action="equipment"]';
 const confirm = "[data-warehouse-confirm-placement]:enabled";
 const draft = '[data-warehouse-draft="true"]';
-const station = '[data-station-model="SIM-WATER-03"]';
+const cart = '[data-handling-marker="SIM-LOGISTICS-02"]';
 
 await mkdir(output, { recursive: true });
 const browser = await puppeteer.launch({
@@ -58,14 +59,18 @@ try {
     await page.click('[aria-label="Afficher les actions en liste"]');
     assert(await page.$eval(arc, node => node.dataset.list === "true"));
     assert(await checkArc(), "The list alternative fits inside the scene");
-    const anchor = await page.$eval("[data-warehouse-context-anchor]", node => {
-      const bounds = node.getBoundingClientRect();
-      return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-    });
     await page.keyboard.press("Escape");
     await page.waitForSelector(arc, { hidden: true });
-    for (const offset of [45, 62, 30, 75, 0]) {
-      const point = { x: anchor.x, y: Math.min(anchor.y + offset, height - 10) };
+    // Test a floor tap away from the starter's extractor and its touch target.
+    const points = await page.$eval(map, node => {
+      const bounds = node.getBoundingClientRect();
+      return [.65, .35, .58, .42, .5].map(ratio => ({ x: bounds.x + bounds.width * ratio, y: bounds.y + bounds.height / 2 }))
+        .filter(({x,y}) => {
+          const target = document.elementFromPoint(x,y);
+          return target && node.contains(target) && !target.closest('button, [data-device-body-hit]');
+        });
+    });
+    for (const point of points) {
       if (mobile) await page.touchscreen.tap(point.x, point.y);
       else await page.mouse.move(point.x, point.y);
       assert.equal(await page.$(arc), null, "Previewing the square keeps its actions closed");
@@ -79,10 +84,11 @@ try {
     assert(await checkArc());
     await page.screenshot({ path: `${output}/arc-${width}.png` });
     await page.click(equipment);
-    await page.click('[data-warehouse-shop-category="water"]');
-    await page.click('[data-warehouse-shop-choose="SIM-WATER-03"]');
+    await checkNoDripInShop(page);
+    await selectDepartment(page, "logistics");
+    await page.click('[data-warehouse-shop-choose="SIM-LOGISTICS-02"]');
     await page.waitForSelector(confirm);
-    assert(await page.$eval(station, node => node.hasAttribute("data-equipment-ghost")));
+    assert(await page.$eval(cart, node => node.hasAttribute("data-equipment-ghost")));
     assert.equal(await page.evaluate(() => window.__requests.length), 0);
     assert.equal(await page.$(draft), null);
     if (!mobile) {
@@ -103,16 +109,16 @@ try {
     }
     await page.screenshot({ path: `${output}/preview-${width}.png` });
     await page.click(confirm);
-    await page.waitForSelector("[data-station-links]");
+    await page.waitForSelector(cart + ':not([data-equipment-ghost])');
     await page.waitForSelector(draft);
     assert.equal(await page.evaluate(() => window.__requests.length), 0);
     await page.click('[aria-label="Annuler la dernière modification"]');
     await page.waitForSelector(draft, { hidden: true });
     await page.click('[aria-label="Rétablir la modification"]');
-    await page.waitForSelector(station);
-    assert.equal(await page.$eval(station, node => node.hasAttribute("data-equipment-ghost")), false);
+    await page.waitForSelector(cart);
+    assert.equal(await page.$eval(cart, node => node.hasAttribute("data-equipment-ghost")), false);
     assert(await isHall(), "The warehouse fits the viewport");
-    results.push({ width, height, mobile, floorTap: true, alternativeList: true, escape: true, draftConfirmation: true, undoRedo: true });
+    results.push({ width, height, mobile, floorTap: true, alternativeList: true, escape: true, dripUnavailable: true, draftConfirmation: true, undoRedo: true });
     await page.close();
   }
   const integration = await browser.newPage();

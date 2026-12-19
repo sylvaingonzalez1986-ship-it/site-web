@@ -1,4 +1,4 @@
-import { getKqWarehouseQuote, getKqWarehouseSummary, validateKqWarehouseState, type KqWarehouseState } from "./kanab-quest-warehouse";
+import { getKqWarehousePlanQuote, getKqWarehouseSummary, validateKqWarehouseState, type KqWarehouseState } from "./kanab-quest-warehouse";
 
 import { getKqWarehousePlanCultureBudget, getKqWarehousePlanPayment } from "./kanab-quest-warehouse-plan-review";
 import { validateKqWarehouseSpatialTransition } from "./kanab-quest-warehouse-spatial";
@@ -32,7 +32,7 @@ export function getKqFirstWarehousePlanOptions(state: KqWarehouseState, cashCent
   return ([5, 1, 10] as const).flatMap(area => {
     const plan = proposeFirstWarehousePlan(state, area);
     if (!plan || validateKqWarehouseState(plan).length) return [];
-    const quote = getKqWarehouseQuote(plan, state);
+    const quote = getKqWarehousePlanQuote(plan, state);
     if (validateKqWarehouseSpatialTransition(state, quote.nextState).length) return [];
     const budget = getKqWarehousePlanCultureBudget(quote.nextState);
     const payment = getKqWarehousePlanPayment(quote, cashCents, creditCents);

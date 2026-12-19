@@ -1,3 +1,4 @@
+import {kqBedFaunaSize} from "@/lib/kq-bed-fauna-visual";
 import {describe,expect,it,vi} from "vitest";
 import {createKqEcosystemRenderer,type KqEcosystemScene,kqBedActorDrawingIndex,kqBedLayerAt,kqBedWormSample} from "./kq-bed-ecosystem-render";
 
@@ -27,6 +28,52 @@ describe("Identités et couches de la coupe Canvas",()=>{
   for(const id of ["endogeic:32","woodlice:8","springtails:19"]){
    expect(kqBedActorDrawingIndex(id,0)).toBe(kqBedActorDrawingIndex(id,5));
   }
+ });
+ it("garde le même groupe d’auxiliaires sélectionnable en présence d’une ancienne trace",()=>{
+  const noop=()=>{};
+  const ctx=new Proxy({}, {get:(target,key)=>Reflect.get(target,key)??(
+   key==="createImageData"?(width:number,height:number)=>({data:new Uint8ClampedArray(width*height*4)}):
+   String(key).includes("Gradient")?()=>({addColorStop:noop}):noop)}) as CanvasRenderingContext2D;
+  vi.stubGlobal("document",{createElement:()=>({getContext:()=>ctx})});
+  try{
+   const renderer=createKqEcosystemRenderer();
+   const release={id:"mites",code:"CARE-STRATIOLAELAPS",site:"soil",visible:true,day:0,dueDay:3,elapsedDays:3,effect:"effective",
+    population:{initial:250,total:125,adults:125,young:0,births:0,deaths:125,removed:0}} as const;
+   const legacy={...release,residue:{site:"soil",kind:"droppings",day:3,events:1}};
+   const scene={seed:314,activity:.64,worms:0,woodlice:0,springtails:0};
+   const draw=(p:typeof release)=>renderer.draw(ctx,{...scene,pbi:[p]},30,9,p.id).find(h=>h.id===p.id);
+   const hit=draw(legacy);
+   expect(hit?.kind).toBe("pbi");
+   expect(hit?.sample?.length).toBeGreaterThan(1);
+   expect(hit).not.toHaveProperty("trace");
+   expect(hit).toEqual(draw(release));
+   renderer.dispose();
+  }finally{vi.unstubAllGlobals();}
+ });
+ it("garde un corps adulte visible dans une galerie courte, même à l’arrêt",()=>{
+  // Stub Canvas operations, not the renderer or its hit targets. No pixels here.
+  const noop=()=>{};
+  const ctx=new Proxy({}, {get:(target,key)=>Reflect.get(target,key)??(
+   key==="createImageData"?(width:number,height:number)=>({data:new Uint8ClampedArray(width*height*4)}):
+   String(key).includes("Gradient")?()=>({addColorStop:noop}):noop)}) as CanvasRenderingContext2D;
+  vi.stubGlobal("document",{createElement:()=>({getContext:()=>ctx})});
+  try{
+   const renderer=createKqEcosystemRenderer();
+   const id="epigeic:1";
+   const tunnel={id:"A",guild:"epigeic" as const,actorId:1,inherited:false,x1:.57,x2:.50,y1:.18,y2:.15,open:.7,progress:1};
+   function span(age:number,t:number){
+    const scene:KqEcosystemScene={seed:314,activity:.64,worms:1,woodlice:0,springtails:0,
+     actorIds:{worms:[id]},actorLayers:{[id]:0},actorTunnels:{[id]:tunnel},gallerySegments:[tunnel],
+     actorScale:{[id]:kqBedFaunaSize("epigeic",age)}};
+    const body=renderer.draw(ctx,scene,t,6).find(h=>h.id===id)!.body!;
+    const head=body[0],tail=body[body.length-1];
+    return Math.hypot(head.x-tail.x,head.y-tail.y);
+   }
+   for(const time of [0,1.5,30_000_000]){
+    expect(span(23,time)).toBeGreaterThan(40);
+    expect(span(0,time)).toBeLessThan(20);
+   }
+  }finally{vi.unstubAllGlobals();}
  });
  it("ne déplace pas un survivant dans la vraie fonction de dessin à phase égale",()=>{
   // Stub Canvas operations, not the renderer or its hit targets. No pixels here.

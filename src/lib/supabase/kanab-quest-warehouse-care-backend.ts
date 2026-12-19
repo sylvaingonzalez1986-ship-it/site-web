@@ -1,6 +1,8 @@
 import "server-only";
 
+import { isKqWarehouseState } from "@/lib/kanab-quest-warehouse";
 import type { KqWarehouseCareCommand, KqWarehouseCareSnapshot } from "@/lib/kanab-quest-warehouse-care";
+import { hasKqWarehouseIrrigationStation } from "@/lib/kanab-quest-warehouse-stations";
 import { createSupabaseServiceClient } from "./admin";
 import { settleKqCultureCycles } from "./kanab-quest-culture-cycle-backend";
 
@@ -42,8 +44,18 @@ export async function getKqWarehouseCare(userId: string, command?: KqWarehouseCa
 }
 
 export async function getKqWarehouseCareWithClock(userId:string,command?:KqWarehouseCareCommand){
+  const client = createSupabaseServiceClient();
+  // Unlike the other network commands, a line purchase carries no station ID.
+  if (command?.action === "buy-lines") {
+    const room = await client.rpc("rpc_kq_observe_warehouse_room", { p_user_id: userId });
+    if (room.error) throw new Error("[supabase:kq-warehouse-care] Plan indisponible.");
+    const state: unknown = room.data?.state;
+    if (!isKqWarehouseState(state) || !hasKqWarehouseIrrigationStation(state)) {
+      throw new Error("Les lignes sont réservées aux joueurs qui possèdent déjà une centrale d’irrigation.");
+    }
+  }
   const clock=await settleKqCultureCycles(userId);
-  const { data, error } = await createSupabaseServiceClient().rpc("rpc_kq_warehouse_care_orders", {
+  const { data, error } = await client.rpc("rpc_kq_warehouse_care_orders", {
     p_user_id: userId,
     p_command: command ?? null,
   });

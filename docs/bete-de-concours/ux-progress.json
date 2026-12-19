@@ -1,4 +1,45 @@
 {
+  "monBac20261219": {
+    "livraison": "Mon bac réunit les soins, l’arrosage et les introductions d’auxiliaires. La commande et le placement se font dans la coupe de la zone. Les joueurs utilisent les ollas et l’arrosage manuel ou planifié. Les centrales déjà installées restent accessibles jusqu’à la remise à zéro.",
+    "ollas": "Le catalogue, le devis et le serveur bloquent la vente des centrales et des kits goutte-à-goutte. Le thé de compost reste indépendant. Depuis Eau, remplir les ollas et arroser le sol sont deux actions distinctes. Les engrais liquides restent facultatifs.",
+    "menusBac": "Les quatre cadrans du bac ouvrent Eau, Aération, Habitants et Nutrition dans la même coupe. Eau présente un seul écran. Le sol sec met en avant l’arrosage manuel, même si les ollas contiennent encore de l’eau. La commande de remplissage ne modifie que la réserve.",
+    "recetteMenus": "CHROME_PATH=/chemin/chromium KQ_TEST_COMPACT_PHONE=1 KQ_TEST_CUTAWAY=1 KQ_TEST_FOUR_MENUS=1 node scripts/audit-kq-active-bed-worms.mjs. Cinq formats de 320 × 502 à 1440 × 900. Les données et les commandes de jeu sont simulées, sans écriture sur les comptes.",
+    "recetteOllas": "1 269 tests ciblés réussis dans 115 fichiers. Contrôles de la réserve d’eau sur cinq formats Chromium et du déplacement d’une ancienne centrale sans frais. Aucune mise à zéro ni écriture en production.",
+    "simulation": "Les nouveaux lâchers suivent les effectifs par zone, les naissances et les pertes. Les traces visuelles des auxiliaires ont été retirées. Les apports liquides restent facultatifs. Seul un déficit confirmé en azote ou magnésium peut motiver un conseil après vérification des conditions du bac.",
+    "aeration": "Depuis le cadran de zone et la coupe, le bilan reprend l’indice d’air sur 100. Galeries montre les trois profondeurs et donne accès aux vers. Mélange conserve le raccourci vers l’entretien. Les quatre simulations d’humidité ne modifient pas la partie. Le sprite de ver provient de la planche Habitants validée, convertie au format WebP.",
+    "recetteAeration": "992 tests ciblés réussis. Parcours tactile et clavier sur cinq formats Chromium émulés, dont 320 × 502 et 844 × 320. Relevés absent et humide vérifiés à 390 × 664. Valider ensuite sur iPhone et revoir la maquette Eau avant intégration.",
+    "verification": "Essais locaux sous Chromium et PGlite sur parties fictives. Reprendre une ancienne partie sur iPhone après intégration, vérifier le retour caméra, le stock et le relevé après un apport."
+  },
+  "revueSolVivant20261219": {
+    "livraison": "Dans Habitants, le dernier relevé reste visible entre deux cultures. Les jauges par couche partagent leurs titres. Le suivi du ver rend la main au déplacement de la caméra. Le dépôt du collembole reste au sol.",
+    "integration": "Le calcul des ollas utilise la réserve avant débit. Les arrosages dus passent avant la pose ou le remplissage. Les anciennes migrations des relevés sont conservées. Les contrôles de biomasse et de respiration et le rattrapage sec sont corrigés à la suite.",
+    "verification": "PGlite local, vérification de la reprise du bac au repos et caméra sur Chromium. Les anciennes entrées Nutrition renvoient à la réserve. Prévoir une vérification sur iPhone après intégration."
+  },
+  "bacteries20261219": {
+    "livraison": "Biomasse et respiration bactériennes par couche, croissance sur le carbone disponible, pertes vers les résidus. Dans Habitants, les jauges Bactéries et Champignons ouvrent chacune un gros plan.",
+    "limites": "Les colonies sont des représentations agrandies. Indice rapporté au maximum du jeu, sans dénombrement ni crédit minéral supplémentaire. Les anciennes sauvegardes attendent le prochain calcul.",
+    "verification": "Bilan SQL et rendu mobile sur données simulées, quatre formats. Vérifier la première actualisation sur une sauvegarde après migration."
+  },
+  "mineralisation20261219": {
+    "livraison": "Dans Habitants, le joueur peut repérer les couches actives et toucher une jauge pour voir le mycélium. Après le repas, un exemple accéléré montre le CO₂, l’ammonium et le phosphate autour du dépôt.",
+    "limites": "Indice de respiration fongique rapporté au maximum du moteur de jeu par couche (4, 3 et 2 C par relevé). Les marques vertes illustrent l’activité. Les bactéries ne sont pas dénombrées. Les espèces chimiques sont illustratives, sans ajout au stock minéral.",
+    "verification": "Bilan de carbone SQL, cap des trois couches, relevé absent, dépôt immobile et gros plan en mouvement réduit."
+  },
+  "repasDuSol20261219": {
+    "livraison": "Vers, cloportes et collemboles ingèrent des débris, de la terre humifère ou des filaments selon leur régime. Déjections visibles après la digestion. Fiches alimentaires des sept auxiliaires de lutte biologique.",
+    "limites": "Séquence accélérée. Les retours de carbone sont mesurés pour le bac entier. Aucun crédit NPK par animal. Le bilan ne mesure ni les proies individuelles ni les rejets des auxiliaires de lutte biologique.",
+    "verification": "Tests du bilan SQL, de la position des dépôts, du broutage et des repas absents. Démonstration sur une partie fictive."
+  },
+  "vieDuSol20261219": {
+    "livraison": "Longueur des vers liée à l’âge même dans un tronçon court. Sélection sur tout le corps. Eau visible sur les racines des compagnes et matière organique sur le mycélium et les groupes nourris.",
+    "limites": "Lecture du dernier repas simulé par groupe et couche. Les compagnes partagent l’eau du bac, sans relevé NPK individuel.",
+    "verification": "Épigé adulte de 34 j 12 h, santé 69, dépôt à 53 %. Essais Chromium en mouvement réduit et en animation, données fictives."
+  },
+  "trajetNutriments20261219": {
+    "livraison": "Les fragments suivent le cloporte ou le ver de surface puis restent au point de dépôt. N, P et K se diffusent séparément. Seul un nouveau prélèvement d’azote mesuré rejoint les racines. Accès direct depuis Nutrition et le journal.",
+    "limites": "Gestes illustrés sur deux relevés compatibles. Aucun changement de simulation. Les prélèvements restent ceux du sol commun.",
+    "verification": "Tests isolés du moteur et du dessin. Recette Chromium de la coupe avec scripts/audit-kq-bed-nutrient-route.mjs et les relevés SQL de test. Vérification Safari physique en attente."
+  },
   "amenagementZone20261219": {
     "base": "db6ef1f48a00bd143e84972f622bdefdcf9017c8",
     "livraison": "Entrepôt pour la centrale et le matériel. Dans la coupe, Aménager ouvre les familles et la pose d’un lot d’ollas par zone. Un geste complète le niveau actuel. Vider le bac retire le lot.",

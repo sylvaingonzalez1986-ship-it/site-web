@@ -13,12 +13,13 @@ import { useKqTutorialApi } from "./KqTutorialApiContext";
 import styles from "./KqCultureCare.module.css";
 import healthStyles from "./KanabQuestDicePrototype.module.css";
 
-export function KqZoneIncidentCare({ runId, zoneId, label, onChange, onOpenCulture, after, observationActions, overview, observationSelection, onCheckoutBusyChange }: {
+export function KqZoneIncidentCare({ runId, zoneId, label, onChange, onOpenCulture, onOpenPbi, after, observationActions, overview, observationSelection, onCheckoutBusyChange }: {
   runId: string; zoneId: string; label: string; onChange?: () => void; onOpenCulture?: () => void;
   observationActions?: (state: KqGameState, reload: () => Promise<void>) => KqObservationActions;
   overview?: { open: boolean; onToggle: () => void };
   observationSelection?: KqCareObservationSelection;
   onCheckoutBusyChange?: (busy: boolean) => void;
+  onOpenPbi?: () => void;
   after?: (state: KqGameState, reload: () => Promise<void>) => React.ReactNode;
 }) {
   const api = useKqTutorialApi();
@@ -136,26 +137,35 @@ export function KqZoneIncidentCare({ runId, zoneId, label, onChange, onOpenCultu
   const receipt = notice && <p role="status" data-incident-treatment-receipt>{notice}</p>;
   if (!run?.state.incidentView) return <>{summary}{receipt}{inventory}<div id={overview ? overviewId : undefined} ref={overviewDetails} tabIndex={-1} hidden={!details}>
     <p>Ce bac ne dispose pas d’une enquête de culture sur ce plan.</p>
-    {onOpenCulture && <button className={styles.qualityLink} type="button" onClick={onOpenCulture}>Voir le suivi dans Culture</button>}
+    {onOpenCulture && !onOpenPbi && <button className={styles.qualityLink} type="button" onClick={onOpenCulture}>Voir le suivi dans Culture</button>}
   </div></>;
   const view = run.state.incidentView;
+  const canAct = !run.state.cultureDead && run.state.phase !== "complete" && run.state.stageIndex < 5;
+  const openPbi = canAct && run.state.incidentVersion === 1 && !run.state.campaign ? onOpenPbi : undefined;
   const labelSector = (sector: KqCareSector) => getKqCareSectorLabel(run.state, sector);
   return <>{summary}{receipt}{inventory}<div id={overview ? overviewId : undefined} ref={overviewDetails} tabIndex={-1} hidden={!details}>
-    <KqLivingIncidentPanel view={view} canAct={!run.state.cultureDead && run.state.phase !== "complete" && run.state.stageIndex < 5}
+    <KqLivingIncidentPanel view={view} canAct={canAct}
       busy={loading || checkoutBusy} labelZone={label} labelSector={labelSector} observationSelection={observationSelection}
       renderObservationActions={observationActions?.(run.state, reload)}
       renderTreatment={observationActions ? undefined : (observation, target, blocked) => observation.sector?.zoneId === zoneId ? <KqIncidentTreatment
         key={observation.id} state={run.state} sector={observation.sector} target={target} reserve={reserve} onPendingChange={setPending}
-        loading={reserveLoading} reserveError={reserveError} disabled={blocked && !checkoutBusy}
+        loading={reserveLoading} reserveError={reserveError} disabled={blocked && !checkoutBusy} onOpenPbi={openPbi}
         onLoad={() => {void loadReserve(); void reload();}} onApply={(code, sector, requestKey) => submit(observation.id, code, sector, requestKey)} onOrder={order} /> : null}
       onAct={async (id, action) => {
-        const { state } = await readKqResponse<{ state: KqGameState }>(await api.request(`/api/arena/placard/runs/${encodeURIComponent(runId)}/incidents`, {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, action }),
-        }));
-        setRun(current => current && { ...current, state });
-        onChange?.();
-        return state;
+        onCheckoutBusyChange?.(true);
+        try {
+          const { state } = await readKqResponse<{ state: KqGameState }>(await api.request(`/api/arena/placard/runs/${encodeURIComponent(runId)}/incidents`, {
+            method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, action }),
+          }));
+          setRun(current => current && { ...current, state });
+          onChange?.();
+          return state;
+        } finally { onCheckoutBusyChange?.(false); }
       }} />
+    {openPbi && !view.observations.some(o => o.stage !== "controlled") &&
+      <KqIncidentTreatment state={run.state} zoneId={zoneId} reserve={reserve} loading={reserveLoading}
+        reserveError={reserveError} disabled={loading} onLoad={() => { void loadReserve(); }}
+        onOpenPbi={openPbi} onOrder={order} onPendingChange={setPending} />}
     {!view.observations.length && <KqCareFieldGuide />}
     {!after && view.observations.some(observation => observation.awaitingEffect) && <button type="button" className={styles.qualityLink}
       disabled={loading} onClick={() => void reload()}>{loading ? "Actualisation…" : "Actualiser le bilan"}</button>}

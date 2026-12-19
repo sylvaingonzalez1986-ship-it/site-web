@@ -463,3 +463,32 @@
 .soilReserveDots { display: flex; gap: 2px; margin-block: 1px 3px; justify-content: flex-end; }
 .soilReserveDots i { width: 7px; height: 7px; border: 1px solid #536e59; border-radius: 50%; }
 .soilReserveDots i[data-on="true"] { background: #355a46; }
+
+/* Mon bac owns the scrolling surface and the title bar. */
+.dashboard[data-care-inside-bed] {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.dashboard[data-care-inside-bed] :is(.layout, .palette, .paletteHeader, .tools, .stack, .recipe, .products, .zoneAtGlance, .help, .rows, fieldset) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.dashboard[data-care-inside-bed] :is(.palette, .stack, .products) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bedActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.bedActions:empty { display: none; }
+.bedActions button { flex: 1 1 8rem; }
+.dashboard[data-care-inside-bed] .palette .zoneBack { justify-self: stretch; }
+@container (max-width: 22rem) {
+  .dashboard[data-care-inside-bed] .zoneSignals { gap: .4rem; }
+  .dashboard[data-care-inside-bed] .cropStatus { padding: .5rem; }
+  .dashboard[data-care-inside-bed] .palette .actionRow { padding-inline: .5rem; }
+  .dashboard[data-care-inside-bed] .rows li { flex-wrap: wrap; }
+}

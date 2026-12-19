@@ -7,7 +7,7 @@ import { consumeKqCareStock } from "./kanab-quest-care-reserve";
 import type { KqCareSector } from "./kanab-quest-care-spatial";
 import { KQ_HERITAGE_CARDS } from "./kanab-quest-heritage";
 import { KQ_LAB_ANALYSIS_CENTS, KQ_SUPPLIER_PAYMENT_TERM_MS } from "./kanab-quest-business";
-import { getKqWarehouseEquipmentDemand, getKqWarehouseQuote, getKqWarehouseSummary, validateKqWarehouseState, type KqWarehouseState } from "./kanab-quest-warehouse";
+import { getKqWarehouseEquipmentDemand, getKqWarehousePlanQuote, getKqWarehouseQuote, getKqWarehouseSummary, validateKqWarehouseState, type KqWarehouseState } from "./kanab-quest-warehouse";
 import { applyKqStorageToJury, changeKqStorageCapacity, createKqStorageLot, getKqStorageContainer, planKqStorageAllocation, planKqStoragePlacement, projectKqStorageLot, type KqStorageLot, type KqStorageAllocation } from "./kanab-quest-storage";
 import { getKqJuryScoreFromRounds, getKqJuryScoreFromStats } from "./kanab-quest-market";
 import { getKqWarehouseRunPostHarvestProfile } from "./kanab-quest-post-harvest";
@@ -84,7 +84,7 @@ export function getKqRelevePlanReview(state: KqReleveProductionState) {
   if (state.draftWarehouse.zones.length > 2) errors.push("Cet exercice accompagne une ou deux zones de culture.");
   if (errors.length) return { errors, quote: null, summary: null, commitmentsCents: 0, availableCents: state.cashCents };
   try {
-    const quote = getKqWarehouseQuote(state.draftWarehouse, state.warehouse);
+    const quote = getKqWarehousePlanQuote(state.draftWarehouse, state.warehouse);
     const summary = getKqWarehouseSummary(quote.nextState);
     const activeCount = quote.nextState.zones.filter(zone => zone.active).length;
     const commitmentsCents = summary.operatingCostCents + activeCount * KQ_LAB_ANALYSIS_CENTS + KQ_BASIC_CARE_PRICE_CENTS * summary.activeAreaM2;
