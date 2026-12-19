@@ -5,6 +5,12 @@ import {
   readPublicStoreByBackend,
 } from "@/lib/data-backend";
 import { getActiveCatalogCategories } from "@/lib/catalog-categories";
+import { CBD_GLOSSARY_LAST_REVIEWED } from "@/lib/cbd-glossary";
+import {
+  CBD_BRETON_LAST_REVIEWED,
+  CBD_LAB_ANALYSIS_LAST_REVIEWED,
+  CBD_NATUREL_LAST_REVIEWED,
+} from "@/lib/editorial-dates";
 import { getSiteUrl } from "@/lib/site-url";
 import { bretonCities, LOCAL_SEO_LAST_REVIEWED } from "@/lib/local-seo-data";
 import { mostRecentSeoDate, parseSeoDate } from "@/lib/seo-sitemap";
@@ -53,25 +59,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${baseUrl}/cbd-naturel`,
-      lastModified: mostRecentSeoDate(["2026-11-19", ...store.products.map(product => product.updatedAt ?? product.createdAt)]),
+      lastModified: mostRecentSeoDate([
+        CBD_NATUREL_LAST_REVIEWED,
+        ...store.products.map((product) => product.updatedAt ?? product.createdAt),
+      ]),
       changeFrequency: "weekly",
       priority: 0.9,
     },
     {
       url: `${baseUrl}/cbd-breton`,
-      lastModified: new Date("2026-08-23T00:00:00.000Z"),
+      lastModified: parseSeoDate(CBD_BRETON_LAST_REVIEWED),
       changeFrequency: "weekly",
       priority: 0.85,
     },
     {
       url: `${baseUrl}/glossaire-cbd`,
-      lastModified: new Date("2026-08-23T00:00:00.000Z"),
+      lastModified: parseSeoDate(CBD_GLOSSARY_LAST_REVIEWED),
       changeFrequency: "monthly",
       priority: 0.8,
     },
     {
       url: `${baseUrl}/analyse-laboratoire-cbd`,
-      lastModified: new Date("2026-08-22T00:00:00.000Z"),
+      lastModified: parseSeoDate(CBD_LAB_ANALYSIS_LAST_REVIEWED),
       changeFrequency: "monthly",
       priority: 0.8,
     },

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BlogPostGrid } from "@/components/blog/BlogPostGrid";
+import { BlogBuyingGuides } from "@/components/blog/BlogBuyingGuides";
 import { CustomSection } from "@/components/CustomSection";
 import { EditorialWorldHero } from "@/components/EditorialWorldHero";
 import { BreadcrumbJsonLd } from "@/components/JsonLd";
@@ -11,16 +12,16 @@ import styles from "@/components/blog/Blog.module.css";
 export const revalidate = 120;
 
 export const metadata: Metadata = {
-  title: "Blog CBD | Guides, Actualites et Conseils Chanvre Bio Breton",
+  title: "Journal du CBD : guides, producteurs et culture",
   description:
-    "Retrouvez nos guides, actualites et conseils autour du CBD bio breton. Legislation CBD en France, bien-etre au chanvre, astuces et nouveautes des Chanvriers Bretons.",
+    "Guides sur l’origine, les analyses et les prix du CBD, actualités du chanvre et récits de producteurs. Le journal des Chanvriers Bretons.",
   alternates: {
     canonical: "https://www.leschanvriersbretons.com/blog",
   },
   openGraph: {
-    title: "Blog CBD - Les Chanvriers Bretons",
+    title: "Journal du CBD — Les Chanvriers Bretons",
     description:
-      "Guides, actualites et conseils autour du CBD bio. Legislation, bien-etre et nouveautes chanvre breton.",
+      "Origine, analyses et prix du CBD : des guides pratiques pour choisir, avec les actualités du chanvre et de ses producteurs.",
     url: "https://www.leschanvriersbretons.com/blog",
   },
 };
@@ -83,6 +84,7 @@ export default async function BlogPage() {
       />
       <div className="retro-container">
         {visibleSections.map((section, index) => renderBlogSection(section, index))}
+        <BlogBuyingGuides />
       </div>
     </section>
   );

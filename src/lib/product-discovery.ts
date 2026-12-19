@@ -1,4 +1,4 @@
-import type { Product } from "@/data/products";
+import { PRODUCT_CULTURE_LABELS, type Product } from "@/data/products";
 import { dedupeProducts } from "@/lib/product-dedup";
 import { normalizeAnalysisUrl } from "@/lib/product-analysis-url";
 import { getSelectableVariantOptions, isProductInStock } from "@/lib/product-stock";
@@ -74,9 +74,21 @@ export const SMALL_BUD_MIX_ID = "product-1775333841673";
 
 // Display this on the product page as well as in structured data, until the
 // catalogue has its own description. Never replace an editor's description.
-export function withProductDetailDescription(product: Product): Product {
-  if (product.id !== SMALL_BUD_MIX_ID || product.description?.trim()) return product;
-  return { ...product, description: "Un mélange de petites têtes de fleurs CBD des Chanvriers Bretons." };
+export function withProductDetailDescription(product: Product, producerName?: string): Product {
+  if (product.description?.trim()) return product;
+  if (product.id === SMALL_BUD_MIX_ID) {
+    return { ...product, description: "Un mélange de petites têtes de fleurs CBD des Chanvriers Bretons." };
+  }
+  if (product.category !== "fleurs" || product.isPack) return product;
+
+  // Use only published catalogue fields. A house reference does not prove a
+  // place of cultivation, and a missing description does not prove a flavour.
+  const culture = product.cultureMode ? PRODUCT_CULTURE_LABELS[product.cultureMode] : undefined;
+  const attribution = producerName?.trim() ? ` Référence proposée par ${producerName.trim()}.` : "";
+  return {
+    ...product,
+    description: `${product.name} : fleurs de chanvre${culture ? ` de culture ${culture.toLowerCase()}` : ""}.${attribution}`,
+  };
 }
 
 export function buildProductMetaDescription(product: Product, producer?: string): string {

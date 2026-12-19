@@ -260,7 +260,14 @@ export function ProductDetailActions({
             onClose={closeAnalysis}
           />
         </>
-      ) : <p className="text-sm text-charcoal">Aucune analyse de laboratoire publiée pour cette référence.</p>}
+      ) : (
+        <p className="text-sm text-charcoal">
+          Aucune analyse de laboratoire publiée pour cette référence.{" "}
+          <Link href="/analyse-laboratoire-cbd" className="font-bold underline underline-offset-4 hover:text-ink">
+            Que vérifier dans une analyse ?
+          </Link>
+        </p>
+      )}
       </div>
       {showMobileAction && selection && typeof document !== "undefined" && createPortal(
         <div data-ui-commerce="product-mobile" className={styles.mobileAction} aria-label="Commander ce produit">
