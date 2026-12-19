@@ -59,6 +59,7 @@ export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzSh
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let candidates: ReturnType<typeof createQuizzShowCandidates> | undefined;
+  let ready = false;
   let loadingCandidates = false;
   let seats: readonly (KqTournamentPlayer | null)[] = [];
   let width = 0, height = 0, frame = 0, lastDraw = 0;
@@ -112,7 +113,10 @@ export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzSh
       } else if (globe) globe.rotation.y = turning ? .69 * Math.sin(progress * Math.PI) ** 2 : 0;
       renderer.render(scene, camera);
       lastDraw = now;
-      events.ready();
+      if (!ready) {
+        ready = true;
+        events.ready();
+      }
     }
     if (animate) schedule();
     else if (globe && moving && !idleTimer) {
@@ -179,6 +183,7 @@ export function createQuizzShowRenderer(canvas: HTMLCanvasElement, mode: QuizzSh
   function contextLost(event: Event) {
     event.preventDefault();
     lost = true;
+    ready = false;
     stop();
     events.unavailable();
   }

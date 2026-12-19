@@ -95,18 +95,25 @@ function bindBunting(group?: THREE.Object3D) {
     const position = geometry.getAttribute("position");
     const tips = [];
     for (let i = 0; i < position.count; i++) {
-      if (position.getY(i) < 1.84) tips.push({ i, x: position.getX(i), y: position.getY(i), z: position.getZ(i) });
+      if (position.getY(i) < 1.84) tips.push({ i, x: position.getX(i), y: position.getY(i), z: position.getZ(i), angle: 0 });
     }
     return { geometry, position, tips };
   });
   return (t: number) => {
     for (const { geometry, position, tips } of batches) {
-      for (const { i, x, y, z } of tips) {
+      let changed = false;
+      for (const tip of tips) {
+        const { i, x, y, z } = tip;
         const angle = pulse(t - .046 * x, .12, .88) * (.67 + .43 * Math.sin(24 * t - 2.8 * x));
+        if (angle === tip.angle) continue;
+        tip.angle = angle;
         position.setXYZ(i, x, y + .23 * (1 - Math.cos(angle)), z + .23 * Math.sin(angle));
+        changed = true;
       }
-      position.needsUpdate = true;
-      if (geometry.hasAttribute("normal")) geometry.computeVertexNormals();
+      if (changed) {
+        position.needsUpdate = true;
+        if (geometry.hasAttribute("normal")) geometry.computeVertexNormals();
+      }
     }
   };
 }

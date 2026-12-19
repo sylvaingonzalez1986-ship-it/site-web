@@ -275,6 +275,21 @@
 
 .wideActivity[hidden] { display: none; }
 .moduleActions[data-postharvest-navigation] button { min-height: 44px; }
+.wideActivity:has([data-postharvest-room]) { margin-top: 0; }
+.moduleActions:is([data-room-shortcuts], [data-storage-shop-nav]) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 4px; }
+.moduleActions:is([data-room-shortcuts], [data-storage-shop-nav]) button { min-width: 0; padding-inline: 5px; gap: 4px; font-size: .86rem; line-height: 1.15; }
+@media (max-width: 680px) {
+  .moduleActions[data-storage-shop-nav] .roomQualifier { display: none; }
+}
+@media (max-width: 365px) {
+  .moduleActions[data-storage-shop-nav] button svg { display: none; }
+}
+@container dryer-workbench (max-width: 815px) {
+  .roomQualifier { display: none; }
+}
+@container dryer-workbench (max-width: 325px) {
+  .moduleActions[data-room-shortcuts] button svg { display: none; }
+}
 
 .farmRoomSwitch {
   --board-control-paper: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
@@ -359,13 +374,13 @@
 .masthead .clock:hover { text-decoration: underline; text-underline-offset: .17em; }
 .roomToolList > a { display: inline-flex; align-items: center; padding-inline: 5px; text-decoration: underline; }
 
-/* Keep the calendar and the help action on the same line in the warehouse. */
+/* Keep the calendar and help on one row in all three rotatable rooms. */
 @media(max-width: 680px) {
-  .board:has([data-warehouse-iso-map]) .masthead [data-kq-chapter] { grid-template-columns:minmax(0,1fr) auto; column-gap:3px; row-gap:0; padding-bottom:1px; }
-  .board:has([data-warehouse-iso-map]) .masthead .contextNavigation:has(.roomHelp):not(:has(a)) { grid-area:2/2; justify-content:end; }
-  .board:has([data-warehouse-iso-map]) .masthead .clock { justify-self:start; justify-content:flex-start; padding-inline:1px; font-size:12px; }
-  .board:has([data-warehouse-iso-map]) .masthead [data-kq-chapter] :is(h1,h2) { font-size:clamp(23px,6.6vw,29px); }
-  .board:has([data-warehouse-iso-map]) .masthead .wallet strong { font-size:clamp(18px,5.2vw,22px); }
+  .board:has([data-warehouse-iso-map], [data-postharvest-navigation]) .masthead [data-kq-chapter] { grid-template-columns:minmax(0,1fr) auto; column-gap:3px; row-gap:0; padding-bottom:1px; }
+  .board:has([data-warehouse-iso-map], [data-postharvest-navigation]) .masthead .contextNavigation:has(.roomHelp):not(:has(a)) { grid-area:2/2; justify-content:end; }
+  .board:has([data-warehouse-iso-map], [data-postharvest-navigation]) .masthead .clock { justify-self:start; justify-content:flex-start; padding-inline:1px; font-size:12px; }
+  .board:has([data-warehouse-iso-map], [data-postharvest-navigation]) .masthead [data-kq-chapter] :is(h1,h2) { font-size:clamp(23px,6.6vw,29px); }
+  .board:has([data-warehouse-iso-map], [data-postharvest-navigation]) .masthead .wallet strong { font-size:clamp(18px,5.2vw,22px); }
 }
 .placementBar [data-cell-error] { color:#8e2d17; font-weight:700; }
 @media(max-width:680px) {

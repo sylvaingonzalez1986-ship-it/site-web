@@ -14,6 +14,43 @@ const pointSegment=(x:number,z:number,a:readonly number[],b:readonly number[])=>
 };
 
 describe("village marine motion",()=>{
+  it("matches the original exhaustive coast distances on every sea and river vertex", () => {
+    const marine = createVillageMarine();
+    const coast = sampleMarineCoast();
+    const bank = sampleMarineCoast(VILLAGE_SECOND_BANK);
+    const river = sampleMarineCoast(VILLAGE_RIVER);
+    const lighthouse = paintingToGround(1420, 15);
+    const cases = [
+      { name: "sea-directional-swells", shores: [coast, bank, VILLAGE_MAINLAND_SHORE], withLighthouse: true },
+      { name: "river-current", shores: [river], withLighthouse: false },
+    ];
+    try {
+      for (const { name, shores, withLighthouse } of cases) {
+        const mesh = marine.object.getObjectByName(name) as THREE.Mesh;
+        const positions = mesh.geometry.getAttribute("position");
+        const actual = mesh.geometry.getAttribute("coastDistance").array;
+        const expected = new Float32Array(positions.count);
+        if (withLighthouse) expect(positions.count).toBe(9409);
+        for (let i = 0; i < positions.count; i++) {
+          const x = positions.getX(i), z = positions.getZ(i);
+          const light = Math.hypot((x - lighthouse[0]) / 1.12, z - lighthouse[1]) - 2.3;
+          let best = withLighthouse ? light * light : 80 * 80;
+          for (const shore of shores) {
+            best = Math.min(best, 80 * 80);
+            for (let n = 1; n < shore.length; n++) {
+              const a = shore[n - 1], b = shore[n];
+              const dx = b[0] - a[0], dz = b[1] - a[1];
+              const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / Math.max(1e-6, dx * dx + dz * dz)));
+              best = Math.min(best, (x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2);
+            }
+          }
+          expected[i] = Math.sqrt(best);
+        }
+        expect(Buffer.from(actual.buffer).equals(Buffer.from(expected.buffer)), name).toBe(true);
+      }
+    } finally { marine.dispose(); }
+  });
+
   it("blends both open river ends into the sea while retaining a solid central reach", () => {
     const marine = createVillageMarine();
     try {

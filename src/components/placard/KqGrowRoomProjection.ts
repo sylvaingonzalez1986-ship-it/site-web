@@ -37,7 +37,7 @@ export function unprojectFloor(px: number, py: number, camera: GrowCamera, scale
 export function projectedFootprint(item: Pick<WarehouseSpatialItem, "x" | "z" | "width" | "depth">, camera: GrowCamera, scale: number, width: number, height: number, planeY = .017) {
   return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const point = projectRoomPoint(item.x + i * item.width / 2, planeY, item.z + j * item.depth / 2, camera, scale, width, height); return point.x.toFixed(2) + "," + point.y.toFixed(2); }).join(" ");
 }
-export function clampCamera(next: GrowCamera, layout: WarehouseSpatialLayout): GrowCamera {
+export function clampCamera(next: GrowCamera, layout: Pick<WarehouseSpatialLayout, "width" | "depth">): GrowCamera {
   const zoom = Math.max(1, Math.min(6, next.zoom));
   if (zoom === 1)
     return next.yaw ? { ...OVERVIEW, yaw: next.yaw } : OVERVIEW;

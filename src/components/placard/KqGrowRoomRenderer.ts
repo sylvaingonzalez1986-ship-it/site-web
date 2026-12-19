@@ -67,6 +67,17 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
   let building: THREE.Group | null = null, lastFloor = "", lastSignature = "", frame = 0, disposed = false, latest: WorldInput | null = null;
   let appliances: THREE.Group | null = null, lastEquipment = "";
   let prevWidth = 0, prevHeight = 0;
+  let overview: boolean | undefined;
+  const detailMeshes: Map<THREE.InstancedMesh, THREE.BufferGeometry> = new Map();
+  function unregisterDetail(group: THREE.Group) {
+    for (const child of group.children) if (child instanceof THREE.InstancedMesh) detailMeshes.delete(child);
+  }
+  function registerDetail(group: THREE.Group) {
+    for (const child of group.children) if (child instanceof THREE.InstancedMesh && res.overviewShapes.has(child.geometry)) {
+      detailMeshes.set(child, child.geometry);
+      if (overview) child.geometry = res.overviewShapes.get(child.geometry)!;
+    }
+  }
   let resumeVent = false;
   let ventTimer = 0, ventPhase = 0, lastVentDraw = -Infinity;
   const turn = new THREE.Matrix4(), bladeMatrix = new THREE.Matrix4();
@@ -215,6 +226,15 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
     direction.set(sin * ELEVATION_COS, ELEVATION_SIN, cos * ELEVATION_COS);
     right.set(cos, 0, -sin);
     const scale = cameraScale(layout, width, height, input.camera.zoom);
+    // CSS-pixel hysteresis avoids changing detail again and again while pinching.
+    const nextOverview = scale <= (overview ? 55 : 42);
+    if (nextOverview !== overview) {
+      overview = nextOverview;
+      for (const [mesh, canonical] of detailMeshes) {
+        mesh.geometry = overview ? res.overviewShapes.get(canonical)! : canonical;
+      }
+      renderer.shadowMap.needsUpdate = true;
+    }
     camera.left = -width / (2 * scale);
     camera.right = -camera.left;
     camera.top = height / (2 * scale);
@@ -263,10 +283,13 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
         const old = stations.get(item.id);
         if (old?.key === key)
           continue;
-        if (old)
+        if (old) {
+          unregisterDetail(old.group);
           releaseStation(old.group);
+        }
         const group = makeGrowStation(res, item, zone, budget, low, zoneIndex);
         scene.add(group);
+        registerDetail(group);
         const serviceFaces = item.kind === "drying" || item.kind === "storage" ? group.children.filter(child => child instanceof THREE.Mesh &&
           child.material !== res.materials.net && child.material !== res.materials.jar && child.material !== res.materials.shadow) : null;
         const blades=group.getObjectByName("rotor-running");
@@ -277,6 +300,7 @@ export function createRoomRenderer(canvas: HTMLCanvasElement, onPose: (pose: Wor
       }
       for (const [id, station] of stations)
         if (!active.has(id)) {
+          unregisterDetail(station.group);
           releaseStation(station.group);
           stations.delete(id);
         }

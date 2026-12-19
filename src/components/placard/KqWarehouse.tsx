@@ -2742,6 +2742,8 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     {staffInProgress.length > 0 && <KqStaffPostHarvest lots={staffInProgress} now={staffServerTime} />}
   </> : null;
 
+  const postHarvestActions = postHarvestView && <KqPostHarvestRoomNav kind={postHarvestView} shop={postHarvestShopVisible} hasPlan={!issues.length}
+    busy={workInProgress || !!postHarvestPlacement} controlsId={`${id}-postharvest`} onChange={setPostHarvestShopOpen} />;
   const inWorkshop = room === "processing";
   const returnToWarehouse = () => {
     if (onOpenWarehouse) { onOpenWarehouse(); return; }
@@ -2894,8 +2896,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           </>}
           {!postHarvestView && !spacesOn && !inWorkshop && showCultureShortcut && cultureAccess && <div className={styles.cultureShortcut}>{cultureAccess}</div>}
           {notice && !dirty && !firstInstallationConfirmed && <p ref={savedNotice} tabIndex={-1} data-warehouse-save-notice className={styles.notice} role="status"><Check size={17} aria-hidden="true" />{notice}</p>}
-          {postHarvestView && <KqPostHarvestRoomNav kind={postHarvestView} shop={postHarvestShopVisible}
-            busy={workInProgress || !!postHarvestPlacement} controlsId={`${id}-postharvest`} onChange={setPostHarvestShopOpen} />}
+          {(postHarvestShopVisible || issues.length > 0) && postHarvestActions}
           {postHarvestView && <div id={`${id}-postharvest-shop`} hidden={!postHarvestShopVisible}>
             {postHarvestShopVisible && <KqWarehousePostHarvest key={postHarvestView} kind={postHarvestView} view="shop" onInspectFailed={openPostHarvestService} state={draft} installedState={snapshot.state}
               billing={snapshot.storageClimateBilling} serviceReadout={snapshot.postHarvestService} maintenance={postHarvestMaintenance} disabled={locked || !!reservation} roomControls
@@ -3095,7 +3096,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             {room !== "culture" && <div className={board.wideActivity} id={postHarvestView ? `${id}-postharvest-room` : `${id}-activity`}
               hidden={postHarvestShopVisible} data-warehouse-wide-activity>
               {room === "drying" && (issues.length ? <>{dryingQueue}<div role="alert"><p>{issues[0]}</p><button type="button" className={styles.secondary} onClick={() => postHarvestView ? resetDraft() : setMode(true)}>{postHarvestView ? "Revenir aux dimensions enregistrées" : "Corriger les dimensions sur le plan"}</button></div></> : <KqWarehousePostHarvest kind={room} state={draft} installedState={snapshot.state} billing={snapshot.storageClimateBilling} serviceReadout={snapshot.postHarvestService} maintenance={postHarvestMaintenance} disabled={locked || !!reservation} roomControls={!!postHarvestView} onPlaceDevice={placeDevice} onEditZone={editServiceZone} onUpgradeZone={upgradeServiceZone} onSetStorageClimate={setStorageClimate}
-                afterOverview={room === "drying" ? dryingQueue : undefined} roomForecast={roomForecast}
+                afterOverview={room === "drying" ? dryingQueue : undefined} roomForecast={roomForecast} roomActions={!postHarvestShopVisible && postHarvestActions}
                 dryingClock={{ serverTime, cutoverAt: snapshot.cutoverAt }}
                 onMoveDryerObject={postHarvestView === "drying" ? movePostHarvestObject : undefined}
                 dryerClimateConfirmation={inlineThermostatSave ? {
@@ -3126,7 +3127,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               {room === "storage" && <div>
                 {postHarvestView === "storage" && !issues.length && <KqWarehousePostHarvest kind="storage" storageReadFailed={!!storageError} state={draft} installedState={snapshot.state}
                   billing={snapshot.storageClimateBilling} serviceReadout={snapshot.postHarvestService} maintenance={postHarvestMaintenance} disabled={locked || !!reservation} roomControls view="room"
-                  storageFreeUnits={!storageError ? storage?.capacity?.freeUnits : undefined}
+                  roomActions={!postHarvestShopVisible && postHarvestActions} storageFreeUnits={!storageError ? storage?.capacity?.freeUnits : undefined}
                   storage={!storageError ? storage : null} onOpenStorageLot={selectLot} storagePlanView={storagePlanView} locateStorageCell={locateStorageCell}
                   onPlaceDevice={placeDevice} onEditZone={editServiceZone} onUpgradeZone={upgradeServiceZone}
                   onSetStorageClimate={setStorageClimate} onMoveDryerObject={movePostHarvestObject}

@@ -12,6 +12,7 @@ import { createVillageBreton } from "./village-breton";
 import { createVillageFisherman, VILLAGE_FISHERMAN_YAW } from "./village-fisherman";
 import { createVillageLoic } from "./village-loic";
 import { createVillageMarine } from "./village-marine";
+import { pickCharacterLimbDetail, setCharacterLimbDetail, type CharacterLimbDetail } from "./character-limb-surface";
 import { createCharacterContactShadow } from "./village-contact-shadow";
 import type { VillageGrazingSurface } from "./village-walk-surface";
 import { createVillageNpcRoutine, findVillageNpcPathSpawn } from "./village-npc-routine";
@@ -55,7 +56,7 @@ export function VillageAtmosphere({ terrain, surface, buildings, activity, motio
       const contact = createCharacterContactShadow(rig.object, ankles, .105, id === "fisherman" ? 1 : .76, surface.heightAt);
       contact.mesh.name = `npc-contact-${id}`;
       const others = rigs.filter(([otherId]) => otherId !== id && otherId !== "fisherman");
-      return { id, rig, contact, pigments, lastPoseTime: -1, posePhase: index / rigs.length, routine: createVillageNpcRoutine(id, surface, terrain.userData.groundPaths, spawn, id === "fisherman" ? VILLAGE_FISHERMAN_YAW : rig.object.rotation.y,
+      return { id, rig, contact, pigments, lastPoseTime: -1, limbDetail: "full" as CharacterLimbDetail, wasSeen: false, posePhase: index / rigs.length, routine: createVillageNpcRoutine(id, surface, terrain.userData.groundPaths, spawn, id === "fisherman" ? VILLAGE_FISHERMAN_YAW : rig.object.rotation.y,
         () => others.map(([, other]) => ({ x: other.object.position.x, z: other.object.position.z, radius: 0.4 }))) };
     });
     return { life: [createVillageAnimals(surface), createVillageMarine(), createVillageGulls(), createVillageSheep(surface)], npcs: actors, korrigans: createVillageKorrigans(surface) };
@@ -153,8 +154,9 @@ export function VillageAtmosphere({ terrain, surface, buildings, activity, motio
     seasonMotion.update(time.current, motion.reduced, quality);
     visibility.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     visibility.frustum.setFromProjectionMatrix(visibility.matrix);
-    const detail = camera instanceof THREE.OrthographicCamera
-      ? THREE.MathUtils.smoothstep(size.height * camera.zoom / (camera.top - camera.bottom), 22, 72) : 1;
+    const pixelsPerUnit = camera instanceof THREE.OrthographicCamera
+      ? size.height * camera.zoom / (camera.top - camera.bottom) : Infinity;
+    const detail = THREE.MathUtils.smoothstep(pixelsPerUnit, 22, 72);
     const frame = { time: time.current, delta: step, reduced: motion.reduced, quality, detail, visible: visibility.visible };
     life.forEach(part => part.update(frame));
     const targetMix = Number(night);
@@ -170,17 +172,28 @@ export function VillageAtmosphere({ terrain, surface, buildings, activity, motio
       rig.object.visible = presence < 1;
       pigments.forEach(material => fadeVillageCharacter(material, 1 - presence));
       (contact.mesh.material as THREE.MeshBasicMaterial).opacity = .36 * (1 - presence);
-      if (!rig.object.visible) continue;
+      if (!rig.object.visible) { actor.wasSeen = false; continue; }
       const state = routine.update(frame);
       rig.object.position.set(...state.position); rig.object.rotation.y = state.yaw;
       // Small figures keep a continuous trajectory while distant joints update in turns.
       const poseDue = Math.floor(frame.time * distantPoseRate + actor.posePhase) !== Math.floor(actor.lastPoseTime * distantPoseRate + actor.posePhase);
-      if (!running || detail > 0.25 || poseDue) {
+      // Routine and root motion continue outside the viewport. Only defer
+      // articulation, and refresh immediately before the character re-enters.
+      const seen = visibility.visible(rig.object, 2.4);
+      if (seen) {
+        const limbDetail = pickCharacterLimbDetail(pixelsPerUnit, actor.limbDetail);
+        if (limbDetail !== actor.limbDetail) {
+          setCharacterLimbDetail(rig.object, limbDetail);
+          actor.limbDetail = limbDetail;
+        }
+      }
+      if (seen && (!actor.wasSeen || !running || detail > 0.25 || poseDue)) {
         const dt = Math.min(0.08, frame.time - Math.max(0, actor.lastPoseTime));
         rig.update(running && dt > step + 0.0001 ? { ...frame, delta: dt } : frame, state.pose);
         if (visibility.visible(rig.object, 1.6)) actor.contact.update();
         actor.lastPoseTime = frame.time;
       }
+      actor.wasSeen = seen;
       rig.object.userData.destination = state.destination;
       rig.object.userData.routine = state.pose.activity;
       rig.object.userData.attention = state.pose.attention;

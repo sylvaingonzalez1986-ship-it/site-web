@@ -56,6 +56,7 @@ type Props = {
   onSetStorageClimate?: (code: string | null) => void;
   beforeConfiguration?: ReactNode;
   afterOverview?: ReactNode;
+  roomActions?: ReactNode;
   roomForecast?: KqDryerRoomForecast;
   dryingClock?: { serverTime: number; cutoverAt?: string | null };
   roomControls?: boolean;
@@ -137,7 +138,7 @@ function StorageClimateFold({ fold, installed, failed, children }: { fold: boole
   </details> : <>{children}</>;
 }
 
-export function KqWarehousePostHarvest({ kind, state, installedState = state, billing, serviceReadout, maintenance, onInspectFailed, storageFreeUnits, storage, storageReadFailed, onOpenStorageLot, storagePlanView, locateStorageCell, disabled, onPlaceDevice, onEditZone, onUpgradeZone, onSetStorageClimate, onSetDryingClimate, onExpandDryer, onMoveDryerObject, dryerMoveConfirmation, dryerClimateConfirmation, beforeConfiguration, afterOverview, roomForecast, dryingClock, roomControls = false, view = "all" }: Props) {
+export function KqWarehousePostHarvest({ kind, state, installedState = state, billing, serviceReadout, maintenance, onInspectFailed, storageFreeUnits, storage, storageReadFailed, onOpenStorageLot, storagePlanView, locateStorageCell, disabled, onPlaceDevice, onEditZone, onUpgradeZone, onSetStorageClimate, onSetDryingClimate, onExpandDryer, onMoveDryerObject, dryerMoveConfirmation, dryerClimateConfirmation, beforeConfiguration, afterOverview, roomActions, roomForecast, dryingClock, roomControls = false, view = "all" }: Props) {
   const [pickedMethod, setPickedMethod] = useState<KqDryingMethod>();
   const [pickedGrams, setPickedGrams] = useState<number>();
   const drying = kind === "drying";
@@ -204,14 +205,11 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
     {beforeConfiguration}
     {showRoom && <>
     {composedDryer ? <>
-      <div className={styles.dryerLots} data-dryer-lots>
-        {afterOverview ?? <p className={styles.dryerEmptyLots}><Package size={18} aria-hidden="true" />Aucun lot au séchoir</p>}
-      </div>
       {stopped.size > 0 && <p className={styles.dryerDraftNotice} role="status">En panne : {listedZones.filter(zone => stopped.has(zone.id)).map(zone => getKqDryerAppliance(zone.deviceCode)?.name).join(", ")}. Ouvre « Matériel installé » pour vérifier chaque appareil.</p>}
       <div className={styles.dryerWorkbench} data-dryer-workbench>
         <div className={styles.dryerWorkArea}>
           <div className={styles.dryerScene}>
-            <KqDryerAirPlan state={state} failed={stopped} installedState={installedState} disabled={disabled} onMove={onMoveDryerObject} confirmation={dryerMoveConfirmation}
+            <KqDryerAirPlan actions={roomActions} state={state} failed={stopped} installedState={installedState} disabled={disabled} onMove={onMoveDryerObject} confirmation={dryerMoveConfirmation}
               roomForecast={roomForecast} trial={trial} onTrialMethod={setPickedMethod} onTrialGrams={setPickedGrams} />
           </div>
           <section className={styles.dryerConsole} aria-label="Capacité et réglages du séchoir" data-dryer-console>
@@ -221,10 +219,13 @@ export function KqWarehousePostHarvest({ kind, state, installedState = state, bi
           </section>
         </div>
       </div>
+      <div className={styles.dryerLots} data-dryer-lots tabIndex={-1}>
+        {afterOverview ?? <p className={styles.dryerEmptyLots}><Package size={18} aria-hidden="true" />Aucun lot au séchoir</p>}
+      </div>
     </> : composedStorage ? <div className={styles.dryerWorkbench} data-storage-workbench>
       <div className={styles.dryerWorkArea}>
         <div className={styles.dryerScene}>
-          <KqDryerAirPlan kind="storage" state={state} installedState={installedState} disabled={disabled}
+          <KqDryerAirPlan actions={roomActions} kind="storage" state={state} installedState={installedState} disabled={disabled}
             onMove={onMoveDryerObject} confirmation={dryerMoveConfirmation} storage={storage} onOpenStorageLot={onOpenStorageLot} storagePlanView={storagePlanView} locateStorageCell={locateStorageCell} />
         </div>
         <section className={styles.dryerConsole} aria-label="Capacité et climat du stockage" data-storage-console data-loic-storage-status={storageReadFailed ? "unavailable" : !storage ? "loading" : "ready"} data-sylvain-target="storage-overview" tabIndex={-1}>

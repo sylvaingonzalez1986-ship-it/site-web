@@ -52,8 +52,8 @@ function relief(a: Assembly, points: number[][], depth: number, at: Point, color
   const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
   a.add(geometry, color, at);
 }
-function disc(a: Assembly, at: Point, radius: number, depth: number, color: string) {
-  a.add(new THREE.CylinderGeometry(radius, radius, depth, 28).rotateX(Math.PI / 2), color, at);
+function disc(a: Assembly, at: Point, radius: number, depth: number, color: string, sides = 28) {
+  a.add(new THREE.CylinderGeometry(radius, radius, depth, sides).rotateX(Math.PI / 2), color, at);
 }
 function ring(a: Assembly, at: Point, radius: number, width: number, color: string) {
   a.add(new THREE.TorusGeometry(radius, width, 6, 40), color, at);
@@ -233,12 +233,10 @@ function bookcase(a: Assembly, x: number, section: number) {
     arch.push([Math.cos(t)*w/2,2.86+Math.sin(t)*.61]);
   }
   relief(a,arch,.32,[x,0,z-.47],p.darkWood);
-  const curve: Point[] = [];
-  for (let i=0;i<=18;i++) {
-    const t = Math.PI*i/18;
-    curve.push([x+Math.cos(t)*.635,2.86+Math.sin(t)*.535,z+.035]);
-  }
-  for (let i=1;i<curve.length;i++) a.rod(curve[i-1],curve[i],.045,p.brass);
+  // One continuous moulding replaces eighteen individually capped cylinders.
+  // Its radial profile is still round, but the arc no longer has visible joints.
+  a.add(new THREE.TorusGeometry(.635, .045, 6, 24, Math.PI).scale(1, .535 / .635, 1),
+    p.brass, [x, 2.86, z + .035]);
   for (const dx of [-.665,.665]) {
     a.box([x+dx,1.53,z-.16],[.102,2.79,.62],p.wood);
     a.box([x+dx,1.53,z+.157],[.042,2.78,.04],p.apricot);
@@ -351,7 +349,7 @@ function library(a: Assembly) {
   // Decoration batches into the existing furniture; no overlay, labels or extra hit target.
   for (const x of [-.198,.198]) for (let i=0;i<9;i++) {
     const t=.09+i*.101;
-    disc(a,[ladder+x,.048+t*2.832,-.812-t*.61],.018,.011,p.darkWood);
+    disc(a,[ladder+x,.048+t*2.832,-.812-t*.61],.018,.011,p.darkWood,8);
   }
   for (const side of [-1,1]) {
     const px=bx+side*.189, tilt=side*.143;
@@ -373,7 +371,7 @@ function globe(a: Assembly) {
   }
   for (const lat of [-.13,0,.13]) {
     const radius = Math.sqrt(.305 ** 2 - lat ** 2);
-    a.add(new THREE.TorusGeometry(radius,.004,4,32).rotateX(Math.PI/2),"#a9d1bb",[0,lat,0]);
+    a.add(new THREE.TorusGeometry(radius,.004,4,24).rotateX(Math.PI/2),"#a9d1bb",[0,lat,0]);
   }
 }
 
@@ -455,7 +453,9 @@ export function makeQuizzShowSet(mode: QuizzShowMode): THREE.Group {
   if (mode === "hall" || mode === "library") {
     const varnishedOak = new THREE.MeshStandardMaterial({ vertexColors: true, ...ESTRAN.timber });
     destination(paint("grande-bibliotheque",set,varnishedOak,zero,library),"learn");
-    const enamel = new THREE.MeshStandardMaterial({vertexColors:true, ...ESTRAN.enamel});
+    const enamel = new THREE.MeshStandardMaterial({vertexColors:true, ...ESTRAN.enamel,
+      // Paper and wood stay matte; the glazed globe catches the cool rim light.
+      roughness: .36 });
     enamel.userData.highlightable = true;
     destination(paint("globe-de-lecture",set,enamel,[6.04,.995,-.55],globe),"learn");
   }

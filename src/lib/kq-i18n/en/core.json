@@ -1,4 +1,13 @@
 {
+  "Séchoir à 360°": "360° drying room",
+  "Stockage à 360°": "360° storage room",
+  "Vue illustrée": "Illustrated view",
+  "Poser": "Place",
+  "Retour au plan du stockage": "Back to the storage layout",
+  "Reprendre l’animation": "Resume animation",
+  "Mettre l’animation en pause": "Pause animation",
+  "Plan de {0} m sur {1} m, {2} équipement. {3}.": "{0} m by {1} m layout, {2} piece of equipment. {3}.",
+  "Plan de {0} m sur {1} m, {2} équipements. {3}.": "{0} m by {1} m layout, {2} pieces of equipment. {3}.",
   "L’Arène": "The Arena",
   "Le Carnet": "Journal",
   "Le Classement": "Rankings",

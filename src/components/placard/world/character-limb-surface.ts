@@ -8,6 +8,38 @@ export type CharacterLimbRing = {
   color: string;
 };
 
+export type CharacterLimbDetail = "full" | "coarse";
+const selectLimbDetail = new WeakMap<THREE.Object3D, (detail: CharacterLimbDetail) => void>();
+
+/** Threshold band prevents rebuilding vertex data at every small zoom adjustment. */
+export function pickCharacterLimbDetail(pixelsPerUnit: number, current: CharacterLimbDetail): CharacterLimbDetail {
+  if (pixelsPerUnit <= 45) return "coarse";
+  if (pixelsPerUnit >= 55) return "full";
+  return current;
+}
+
+export function setCharacterLimbDetail(root: THREE.Object3D, detail: CharacterLimbDetail) {
+  root.traverse(part => selectLimbDetail.get(part)?.(detail));
+}
+
+const topologies = new Map<string, Uint16Array | Uint32Array>();
+function limbTopology(rows: number, sides: number, step: number) {
+  const key = `${rows}:${sides}:${step}`;
+  const cached = topologies.get(key);
+  if (cached) return cached;
+  const Index = rows * sides > 65535 ? Uint32Array : Uint16Array;
+  const indices = new Index((rows - 1) * sides / step * 6);
+  let i = 0;
+  for (let row = 0; row + 1 < rows; row++) for (let side = 0; side < sides; side += step) {
+    const a = row * sides + side, b = row * sides + (side + step) % sides;
+    indices[i++] = a; indices[i++] = b; indices[i++] = a + sides;
+    indices[i++] = b; indices[i++] = b + sides; indices[i++] = a + sides;
+  }
+  if (topologies.size >= 32) topologies.delete(topologies.keys().next().value!);
+  topologies.set(key, indices);
+  return indices;
+}
+
 /** A tapered surface with one continuous bend. Ring coordinates 0, 1 and 2 are the three pivots. */
 export function createCharacterLimbSurface(
   parent: THREE.Object3D,
@@ -24,7 +56,6 @@ export function createCharacterLimbSurface(
   const normal = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
   const colors = new Float32Array(count * 3);
   const pigment = new THREE.Color();
-  const indices: number[] = [];
   const cos = new Float32Array(sides), sin = new Float32Array(sides);
   const folds = rings.map(({ at }) => fabricAtJoint ? Math.exp(-((at - 1) ** 2) / .052) * Math.cos((at - 1) * 24) : 0);
   for (let side = 0; side < sides; side++) {
@@ -37,15 +68,17 @@ export function createCharacterLimbSurface(
     for (let side = 0; side < sides; side++) {
       const a = row * sides + side;
       pigment.toArray(colors, a * 3);
-      if (row + 1 === rings.length) continue;
-      const b = row * sides + (side + 1) % sides;
-      indices.push(a, b, a + sides, b, b + sides, a + sides);
     }
   }
   geometry.setAttribute("position", vertex);
   geometry.setAttribute("normal", normal);
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
+  // Keep the vertex and pigment layout; only the subset addressed by the
+  // index changes. The single GPU index buffer is allocated once per mesh.
+  const fullIndex = limbTopology(rings.length, sides, 1);
+  const activeIndex = new THREE.BufferAttribute(fullIndex.slice(), 1);
+  geometry.setIndex(activeIndex);
+  geometry.setDrawRange(0, fullIndex.length);
   geometry.boundingBox = new THREE.Box3();
   geometry.boundingSphere = new THREE.Sphere();
   const mesh = new THREE.Mesh(geometry, material);
@@ -61,7 +94,24 @@ export function createCharacterLimbSurface(
   const meridian = new THREE.Vector3(), parallel = new THREE.Vector3(), rotation = new THREE.Quaternion();
   const compression = new THREE.Vector3(), lowerDirection = new THREE.Vector3();
   const previous = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  let previousWidth = NaN, previousDepth = NaN;
+  let previousWidth = NaN, previousDepth = NaN, step = 1;
+
+  selectLimbDetail.set(mesh, detail => {
+    const next = detail === "coarse" && sides >= 12 && sides % 2 === 0 ? 2 : 1;
+    if (next === step) return;
+    step = next;
+    const source = limbTopology(rings.length, sides, step);
+    activeIndex.array.set(source);
+    activeIndex.clearUpdateRanges();
+    activeIndex.addUpdateRange(0, source.length);
+    activeIndex.needsUpdate = true;
+    geometry.setDrawRange(0, source.length);
+    if (!Number.isNaN(previousWidth)) {
+      const width = previousWidth;
+      previousWidth = NaN;
+      pose(previous[0], previous[1], previous[2], previous[3], width, previousDepth);
+    }
+  });
 
   function pose(start: THREE.Vector3, joint: THREE.Vector3, end: THREE.Vector3, reference: THREE.Vector3, widthScale = 1, depthScale = widthScale) {
     if (previousWidth === widthScale && previousDepth === depthScale && start.equals(previous[0]) &&
@@ -103,7 +153,7 @@ export function createCharacterLimbSurface(
       previousAxis.copy(axis);
       depthAxis.crossVectors(axis, widthAxis);
       const pressWidth = compression.dot(widthAxis), pressDepth = compression.dot(depthAxis);
-      for (let side = 0; side < sides; side++) {
+      for (let side = 0; side < sides; side += step) {
         const facing = Math.min(1, Math.max(0, cos[side] * pressWidth + sin[side] * pressDepth));
         const thickness = 1 - .18 * folds[row] * facing;
         point.copy(center).addScaledVector(widthAxis, cos[side] * width * widthScale * thickness)
@@ -116,13 +166,13 @@ export function createCharacterLimbSurface(
     for (let row = 0; row < rings.length; row++) {
       const top = Math.max(0, row - 1) * sides, bottom = Math.min(rings.length - 1, row + 1) * sides;
       const rim = row * sides;
-      for (let side = 0; side < sides; side++) {
-        const before = rim + (side + sides - 1) % sides, after = rim + (side + 1) % sides;
+      for (let side = 0; side < sides; side += step) {
+        const before = rim + (side + sides - step) % sides, after = rim + (side + step) % sides;
         parallel.fromBufferAttribute(vertex, after).sub(point.fromBufferAttribute(vertex, before));
         if (parallel.lengthSq() < 1e-12) {
           const adjacent = row === 0 ? bottom : top;
-          parallel.fromBufferAttribute(vertex, adjacent + (side + 1) % sides)
-            .sub(point.fromBufferAttribute(vertex, adjacent + (side + sides - 1) % sides));
+          parallel.fromBufferAttribute(vertex, adjacent + (side + step) % sides)
+            .sub(point.fromBufferAttribute(vertex, adjacent + (side + sides - step) % sides));
         }
         meridian.fromBufferAttribute(vertex, bottom + side).sub(point.fromBufferAttribute(vertex, top + side));
         point.crossVectors(parallel, meridian).normalize();

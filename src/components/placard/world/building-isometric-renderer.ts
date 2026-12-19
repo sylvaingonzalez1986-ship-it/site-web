@@ -36,7 +36,7 @@ function frameRoom(camera: THREE.OrthographicCamera, meshes: THREE.Mesh[]) {
   camera.updateMatrixWorld();
 
   for (const mesh of meshes) {
-    mesh.geometry.computeBoundingBox();
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const box = mesh.geometry.boundingBox;
     if (!box || box.isEmpty()) continue;
     toCamera.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
@@ -63,6 +63,9 @@ export function createBuildingIsometricRenderer(
 ): BuildingIsometricRenderer {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
   const model = new THREE.Group();
+  // Granite in the competition scene is replaced asynchronously; leave that
+  // special venue's original texture ownership unchanged.
+  const textures = room.id === "competition" ? undefined : new Map<string, THREE.DataTexture>();
   let windowCrown: THREE.Object3D | undefined;
   const crownPaints: THREE.MeshStandardMaterial[] = [];
   const scene = new THREE.Scene();
@@ -76,7 +79,6 @@ export function createBuildingIsometricRenderer(
   const bank = room.id === "bank";
   let guide: VillageNpcRig | undefined;
   let span: THREE.Vector3;
-  let printSettled = false;
   let invalidatePrint: (() => void) | undefined;
   try {
     renderer.setClearColor(0, 0);
@@ -89,7 +91,7 @@ export function createBuildingIsometricRenderer(
     renderer.shadowMap.needsUpdate = true;
 
     scene.add(model);
-    model.add(createInteriorRoomArt(room, { cutaway: true }));
+    model.add(createInteriorRoomArt(room, { cutaway: true, textures }));
     windowCrown = model.getObjectByName("window-headland-foliage");
     windowCrown?.traverse(child => {
       if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial) {
@@ -105,7 +107,7 @@ export function createBuildingIsometricRenderer(
       model.add(guide.object);
     }
     for (const object of room.objects) {
-      const furniture = createInteriorObjectArt(object, room.id);
+      const furniture = createInteriorObjectArt(object, room.id, textures);
       furniture.position.set(object.x, .016 + (object.elevation ?? 0), object.z);
       model.add(furniture);
       if (object.href || object.kind === "exit") {
@@ -114,10 +116,9 @@ export function createBuildingIsometricRenderer(
         });
       }
     }
-    addBuildingWallPrint(model, room.id, () => {
-      printSettled = true;
-      invalidatePrint?.();
-    });
+    // A wall illustration is enhancement, not a prerequisite for the room or
+    // its hit targets. Render furniture and the painted frame immediately.
+    addBuildingWallPrint(model, room.id, () => invalidatePrint?.());
     model.updateMatrixWorld(true);
     model.traverseVisible(child => {
       if (child.name === "daytime-resident") {
@@ -146,6 +147,7 @@ export function createBuildingIsometricRenderer(
     throw error;
   }
 
+  const daylightIntensity = key.intensity;
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const cue = ROOM_ACTIVITY[room.id];
@@ -181,7 +183,7 @@ export function createBuildingIsometricRenderer(
   }
 
   function canDraw() {
-    return printSettled && visible && !document.hidden && !lost && !disposed;
+    return visible && !document.hidden && !lost && !disposed;
   }
 
   function stopTimer() {
@@ -439,21 +441,33 @@ export function createBuildingIsometricRenderer(
     setOutside(calendar) {
       if (disposed || !calendar) return;
       const palette = sampleVillageLighting(calendar.minuteOfDay, calendar.landscapeMonth, calendar.weather);
-      key.color.copy(palette.key.color);
+      let changed = !key.color.equals(palette.key.color);
+      if (changed) key.color.copy(palette.key.color);
       if (windowCrown) {
         const view = getVillageWindowFoliage(calendar.landscapeMonth);
-        windowCrown.scale.setScalar(view.size);
-        windowCrown.visible = view.size > .035;
-        crownPaints.forEach(material => material.color.copy(view.color));
+        const shown = view.size > .035;
+        if (windowCrown.scale.x !== view.size || windowCrown.visible !== shown) {
+          windowCrown.scale.setScalar(view.size);
+          windowCrown.visible = shown;
+          renderer.shadowMap.needsUpdate = true;
+        }
+        crownPaints.forEach(material => {
+          if (material.color.equals(view.color)) return;
+          material.color.copy(view.color);
+          changed = true;
+        });
       }
       canvas.dataset.outdoorWeather = calendar.weather;
       canvas.dataset.outdoorSeason = calendar.season;
-      invalidate();
+      if (changed || renderer.shadowMap.needsUpdate) invalidate();
     },
     setNight(value) {
       if (night === value || disposed) return;
       previous = undefined;
       night = value;
+      // Leave local practical lights and ambient fill intact at night. This
+      // changes the light balance without adding shadow passes or shaders.
+      key.intensity = daylightIntensity * (value ? .78 : 1);
       for (const resident of residents) resident.visible = !value;
       canvas.dataset.residents = value ? "absent" : "present";
       cancelPress();

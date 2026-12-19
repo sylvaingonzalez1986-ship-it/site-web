@@ -15,20 +15,20 @@ export function randomFrom(seed: number) {
   let cursor = seed >>> 0;
   return () => { cursor = (Math.imul(cursor, 1664525) + 1013904223) >>> 0; return cursor / 4294967296; };
 }
-function leafFan() {
+function leafFan(segments = 16) {
   const vertices: number[] = [], colors: number[] = [], indices: number[] = [];
   // Leaflets fold from a raised midrib, taper into serrated teeth and droop near the tip.
   for (let leaflet = -3; leaflet <= 3; leaflet++) {
     const angle = leaflet * .31, length = 1 - Math.abs(leaflet) * .16, base = vertices.length / 3;
-    for (let segment = 0; segment <= 16; segment++) {
-      const t = segment / 16, breadth = Math.pow(Math.sin(t * Math.PI), .84) * (.116 - Math.abs(leaflet) * .007) * (segment % 2 === 0 ? .77 : 1);
+    for (let segment = 0; segment <= segments; segment++) {
+      const t = segment / segments, breadth = Math.pow(Math.sin(t * Math.PI), .84) * (.116 - Math.abs(leaflet) * .007) * (segment % 2 === 0 ? .77 : 1);
       for (const side of [-1, 0, 1]) {
         const along = t * length, across = side * breadth;
         vertices.push(Math.sin(angle) * along + Math.cos(angle) * across, .21 * Math.sin(t * Math.PI) - .24 * t * t - (Math.abs(side) * breadth * .65), Math.cos(angle) * along - Math.sin(angle) * across);
         const value = side === 0 ? 1.16 : side < 0 ? .87 : .98;
         colors.push(value, value, value * .94);
       }
-      if (segment < 16)
+      if (segment < segments)
         for (let strip = 0; strip < 2; strip++) {
           const a = base + segment * 3 + strip;
           indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
@@ -42,12 +42,12 @@ function leafFan() {
   g.computeVertexNormals();
   return g;
 }
-function flowerColumn() {
+function flowerColumn(rings = 5, sides = 5) {
   const parts: THREE.BufferGeometry[] = [];
-  for (let ring = 0; ring < 5; ring++) {
-    const t = ring / 5, radius = .29 * (1 - t * .8);
-    for (let side = 0; side < 5; side++) {
-      const a = side * Math.PI * 2 / 5 + ring * 1.3, size = .20 * (1 - t * .6);
+  for (let ring = 0; ring < rings; ring++) {
+    const t = ring / rings, radius = .29 * (1 - t * .8);
+    for (let side = 0; side < sides; side++) {
+      const a = side * Math.PI * 2 / sides + ring * 1.3, size = .20 * (1 - t * .6);
       const part = new THREE.IcosahedronGeometry(size, 0);
       part.scale(1, 1.55, .82);
       part.rotateZ(Math.cos(a) * .35);
@@ -171,8 +171,21 @@ export function createRoomResources() {
     ring: new THREE.TorusGeometry(.5, .035, 5, 20).rotateX(Math.PI / 2), disk: new THREE.CircleGeometry(.5, 20).rotateX(-Math.PI / 2),
     oval: new THREE.IcosahedronGeometry(.5, 1), fan: leafFan(), crown: makeDistantPlantCrown(), cola: flowerColumn(), sleeve: new THREE.CylinderGeometry(.5, .5, 1, 24, 1, true)
   };
+  const overviewShapes = new Map([
+    [shapes.fan, leafFan(6)],
+    [shapes.cola, flowerColumn(3, 4)],
+  ]);
+  // Instanced culling and selection use a fixed envelope across both detail levels.
+  for (const [full, overview] of overviewShapes) {
+    full.computeBoundingBox();
+    overview.computeBoundingBox();
+    if (full.boundingBox && overview.boundingBox) {
+      full.boundingBox.union(overview.boundingBox);
+      full.boundingSphere = full.boundingBox.getBoundingSphere(new THREE.Sphere());
+    }
+  }
   const shadowPlane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  return { materials, shapes, floor, shadowPlane, dispose() { Object.values(shapes).forEach(g => g.dispose()); Object.values(materials).forEach(m => m.dispose()); [floor, timber, plaster, contact, net, pool].forEach(t => t.dispose()); shadowPlane.dispose(); } };
+  return { materials, shapes, overviewShapes, floor, shadowPlane, dispose() { Object.values(shapes).forEach(g => g.dispose()); overviewShapes.forEach(g => g.dispose()); Object.values(materials).forEach(m => m.dispose()); [floor, timber, plaster, contact, net, pool].forEach(t => t.dispose()); shadowPlane.dispose(); } };
 }
 export type RoomResources = ReturnType<typeof createRoomResources>;
 /** Static parts share geometry, material and per-instance pigment. Changes to one station leave its neighbours intact. */
@@ -216,6 +229,19 @@ export class RoomBatch {
       batch.matrices.forEach((matrix, i) => { mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, batch.colors[i]); });
       mesh.castShadow = !shade && !pool && batch.shape !== "rotor" && batch.material !== "glass" && batch.material !== "light";
       mesh.receiveShadow = !shade && !pool;
+      if (this.res.overviewShapes.has(mesh.geometry)) {
+        const canonical = mesh.geometry;
+        mesh.computeBoundingSphere();
+        mesh.raycast = (ray, hits) => {
+          const drawn = mesh.geometry;
+          try {
+            mesh.geometry = canonical;
+            THREE.InstancedMesh.prototype.raycast.call(mesh, ray, hits);
+          } finally {
+            mesh.geometry = drawn;
+          }
+        };
+      }
       if (pool) mesh.raycast = () => {};
       mesh.renderOrder = shade ? 1 : 0;
       group.add(mesh);

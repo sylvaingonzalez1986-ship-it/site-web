@@ -230,14 +230,69 @@ function waterMaterial(river = false, foam = false) {
   });
 }
 
+type CoastBounds = { minX: number; maxX: number; minZ: number; maxZ: number };
+type CoastSegment = CoastBounds & { a: Point; b: Point };
+type CoastBranch = CoastBounds & ({ segments: CoastSegment[] } | { left: CoastBranch; right: CoastBranch });
+
+function createCoastIndex(coasts: readonly (readonly Point[])[]) {
+  const segments: CoastSegment[] = [];
+  for (const coast of coasts) {
+    for (let i = 1; i < coast.length; i++) {
+      const a = coast[i - 1], b = coast[i];
+      segments.push({ a, b, minX: Math.min(a[0], b[0]), maxX: Math.max(a[0], b[0]),
+        minZ: Math.min(a[1], b[1]), maxZ: Math.max(a[1], b[1]) });
+    }
+  }
+  function build(segments: CoastSegment[]): CoastBranch {
+    const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    for (const segment of segments) {
+      bounds.minX = Math.min(bounds.minX, segment.minX); bounds.maxX = Math.max(bounds.maxX, segment.maxX);
+      bounds.minZ = Math.min(bounds.minZ, segment.minZ); bounds.maxZ = Math.max(bounds.maxZ, segment.maxZ);
+    }
+    if (segments.length <= 8) return { ...bounds, segments };
+    const alongX = bounds.maxX - bounds.minX >= bounds.maxZ - bounds.minZ;
+    segments.sort(alongX
+      ? (a, b) => a.minX + a.maxX - b.minX - b.maxX
+      : (a, b) => a.minZ + a.maxZ - b.minZ - b.maxZ);
+    const middle = segments.length >> 1;
+    return { ...bounds, left: build(segments.slice(0, middle)), right: build(segments.slice(middle)) };
+  }
+  return segments.length ? build(segments) : null;
+}
+
+function coastBoundsDistanceSquared(x: number, z: number, bounds: CoastBounds) {
+  const dx = Math.max(0, bounds.minX - x, x - bounds.maxX);
+  const dz = Math.max(0, bounds.minZ - z, z - bounds.maxZ);
+  return dx * dx + dz * dz;
+}
+
+function nearestCoastDistanceSquared(index: CoastBranch, x: number, z: number, best: number): number {
+  if ("segments" in index) {
+    for (const { a, b } of index.segments) best = Math.min(best, segmentDistanceSquared(x, z, a, b));
+    return best;
+  }
+  const left = coastBoundsDistanceSquared(x, z, index.left);
+  const right = coastBoundsDistanceSquared(x, z, index.right);
+  // Search the nearer boxes first. Keep a tiny roundoff margin so a seam
+  // on a box boundary still receives the exact original segment calculation.
+  if (left <= right) {
+    if (left <= best + 1e-10) best = nearestCoastDistanceSquared(index.left, x, z, best);
+    if (right <= best + 1e-10) best = nearestCoastDistanceSquared(index.right, x, z, best);
+  } else {
+    if (right <= best + 1e-10) best = nearestCoastDistanceSquared(index.right, x, z, best);
+    if (left <= best + 1e-10) best = nearestCoastDistanceSquared(index.left, x, z, best);
+  }
+  return best;
+}
+
 function setCoastDistances(geometry: THREE.BufferGeometry, coasts: readonly (readonly Point[])[], lighthouse?: Point) {
+  const index = createCoastIndex(coasts);
   const vertices = geometry.getAttribute("position"), distances = new Float32Array(vertices.count);
   for (let i = 0; i < vertices.count; i++) {
     const x = vertices.getX(i), z = vertices.getZ(i);
     const lighthouseDistance = lighthouse ? Math.hypot((x - lighthouse[0]) / 1.12, z - lighthouse[1]) - 2.3 : 80;
-    let distanceSquared = lighthouseDistance * lighthouseDistance;
-    for (const coast of coasts) distanceSquared = Math.min(distanceSquared, distanceToCoastSquared(x, z, coast));
-    distances[i] = Math.sqrt(distanceSquared);
+    const limit = Math.min(80 * 80, lighthouseDistance * lighthouseDistance);
+    distances[i] = Math.sqrt(index ? nearestCoastDistanceSquared(index, x, z, limit) : limit);
   }
   geometry.setAttribute("coastDistance", new THREE.BufferAttribute(distances, 1));
 }

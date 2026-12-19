@@ -206,7 +206,7 @@
 .airControls select { width: 100%; }
 
 /* The room and its decisions lead. Detailed controls are quiet disclosure rows. */
-.section[data-post-harvest="drying"][data-postharvest-view="room"] { gap: .42rem; }
+.section[data-postharvest-view="room"] { gap: .42rem; }
 .dryerStats { margin: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: .3rem 0; border-block: 1px solid #4067514d; }
 .dryerStats > div { min-width: 0; padding: 0 .45rem; }
 .dryerStats > div + div { border-inline-start: 1px solid #4067514d; }
@@ -223,7 +223,6 @@
   display: grid; gap: .32rem; min-width: 0;
 }
 .dryerPlan > :is(h3,h4) { font-size: clamp(1.2rem,4vw,1.5rem); }
-.dryerDrawing { display: block; width: 100%; max-height: 235px; color: #263f33; background: #e3e3cb; border-radius: 7px; }
 .dryerPlanKey { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .3rem .6rem; font-size: .85rem; }
 .dryerPlanKey [data-dryer-air-status="still"] { color: #803918; }
 .dryerPlanKey > button { min-height: 44px; }
@@ -233,17 +232,23 @@
 .dryerDetails[open] > summary { margin-block-end: .25rem; }
 .dryerDetails > p { font-size: .87rem; line-height: 1.35; }
 .dryerEquipment { display: grid; gap: .65rem; }
-@media (max-height: 480px) { .dryerDrawing { max-height: 160px; } }
 
-.dryerViewport { position: relative; width: 100%; margin-inline: auto; }
-.dryerViewport .dryerDrawing { width: 100%; height: auto; max-height: none; background: #e5e2c9; }
-.dryerViewport[data-dryer-placing="true"] { cursor: crosshair; }
 .dryerMoveHint { line-height: 1.3; }
 .dryerFanConfirm { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .dryerFanConfirm > p { flex-basis: 100%; }
-.dryerFanConfirm button { min-height: 44px; }
+.dryerFanConfirm button { min-height: 44px; font-size: .88rem; }
+.dryerFanConfirm .primary { flex: 1 1 9rem; width: auto; }
+.dryerPlan .secondary {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  min-height:44px; padding:5px 13px; font-weight:700; color:#173b35; cursor:pointer;
+  background:transparent; border:2px solid transparent; border-radius:0; box-shadow:none;
+  --game-control-art:var(--game-control-paper,url("/placard/ui/control-paper-v2.webp"));
+  border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
+}
+.dryerPlan .secondary:is(:hover:enabled,[aria-pressed=true]) {
+  --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+}
 .dryerSrOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-height: 480px) { .dryerViewport { width: min(100%, 410px); } }
 .dryerBrassageMark, .dryerExtractionMark { fill: none; stroke-width: 1.65; stroke-linecap: round; }
 .dryerBrassageMark { stroke: var(--dryer-air-ink); stroke-width: 2; }
 .dryerBrassageHead { fill: var(--dryer-air-ink); }
@@ -262,7 +267,7 @@
 .dryerConditions dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
 .dryerMoveContext { justify-content: space-between; min-width: 0; flex: 1 1 100%; }
 .dryerMoveContext p { margin: 0; }
-.dryerCancelSelection { min-height: 44px; padding: .24rem .45rem; color: var(--dryer-reading-ink); text-decoration: underline; text-underline-offset: .15em; }
+.dryerCancelSelection { cursor:pointer; background:transparent; border:0; border-image:none; box-shadow:none; min-height: 44px; padding: .24rem .45rem; color: var(--dryer-reading-ink); text-decoration: underline; text-underline-offset: .15em; }
 .dryerCancelSelection:focus-visible { outline: 2px solid var(--dryer-focus-ink); outline-offset: -2px; }
 
 
@@ -312,19 +317,6 @@
 }
 .dryingClimate .dryingForecast dd { font-size: clamp(1.02rem, 3.4vw, 1.3rem); color: #1c493d; }
 
-.dryerObjectHandle {
-  position: absolute; z-index: 1; transform: translate(-50%, -50%);
-  touch-action: none; padding: 0; min-height: 0; min-width: 0; background: transparent;
-  border: 0; border-radius: .25rem; cursor: grab; -webkit-tap-highlight-color: transparent;
-}
-.dryerObjectHandle:hover,.dryerObjectHandle[aria-pressed="true"],.dryerObjectHandle:focus-visible {
-  outline: 2px solid var(--dryer-focus-ink); outline-offset: 1px;
-}
-.dryerObjectHandle:focus-visible { outline: 2px dashed var(--dryer-focus-ink); box-shadow: 0 0 0 4px #f8eed0; }
-.dryerObjectHandle:active { cursor: grabbing; }
-/* Keep the selected handle under the tap's synthetic click. Otherwise it falls
-   through to the SVG and immediately attempts placement on the starting cell. */
-.dryerViewport[data-dryer-placing="true"] .dryerObjectHandle:not([aria-pressed="true"]) { pointer-events: none; }
 .dryerHeatNote { color: var(--dryer-heat-ink); }
 
 /* Working room: the shared illustrated plan is the canvas; the controls are a separate bench. */
@@ -335,17 +327,8 @@
   min-width: 0;
   align-items: start;
 }
-.dryerScene {
-  min-width: 0;
-  padding: clamp(.32rem, 1.15vw, .75rem);
-  border: 2px solid #31584e;
-  border-radius: 3px;
-  background: #d7ddc6;
-  box-shadow: inset 0 0 0 1px #eff0d4;
-}
+.dryerScene { min-width: 0; }
 .dryerScene .dryerPlan > :is(h3,h4) { padding-inline: .2rem; color: #23483e; }
-.dryerScene .dryerViewport { width: 100%; }
-.dryerScene .dryerDrawing { border-radius: 3px; background: transparent; }
 .dryerScene .dryerPlanKey { padding-inline: .18rem; }
 .dryerScene .dryerConditions { background: #edf0d9; }
 .dryerConsole {
@@ -355,7 +338,7 @@
   background: #e9ecd7;
 }
 .dryerConsole .dryerStats { border: 0; padding-block: .46rem; }
-.dryerConsole .dryerStats dd { color: #203d32; white-space: nowrap; }
+.dryerConsole .dryerStats dd { color: #203d32; overflow-wrap: anywhere; }
 .dryerConsole .dryerStats > div:first-child dd { color: #154e42; }
 .dryerConsole .dryerDetails > .dryerDisclosureHeading { margin-block: 0; border-radius: 1px; }
 .dryerDraftNotice { padding: .18rem .45rem .4rem; color: #674718; font-size: .83rem; font-weight: 750; }
@@ -378,21 +361,10 @@
   .dryerConsole .dryerStats > div:nth-child(2) { border-inline-start: 0; }
   .dryerConsole .dryerStats > div:first-child dd { font-size: 1.9rem; }
 }
-@container dryer-workbench (min-width: 930px) {
-  /* Larger plan without the standalone component's compact inline ceiling. */
-  .dryerScene .dryerViewport { width: min(100%, 640px); max-width: none !important; }
-}
-@media (orientation: landscape) and (max-height: 480px) {
-  .dryerScene .dryerViewport { width: min(100%, 430px); }
-}
-
 .storageClimateSummary { display: flex; align-items: center; gap: .55rem; padding: .5rem .65rem; border-top: 1px solid currentColor; }
 .storageClimateSummary strong, .storageClimateSummary small { display: block; }
 .storageClimateThumb { width: 3rem; height: 3rem; object-fit: contain; flex: none; }
 
-.storageInspectCell { fill: #f0dfab; fill-opacity: .18; stroke: #425f52; stroke-width: .8; cursor: pointer; }
-.storageInspectCell[data-filled] { fill: #b7c987; fill-opacity: .74; }
-.storageInspectCell:hover, .storageInspectCell:focus-visible, .storageInspectCell[data-selected] { fill: #f5cb6b; fill-opacity: .82; stroke: #243f37; stroke-width: 1.7; outline: none; }
 .storageInspectFigure { cursor: pointer; }
 .storageMapBadge { cursor: pointer; }
 .storageStatusGlyph circle { fill: #f7ead0; stroke: #344a40; stroke-width: .8; }
@@ -474,20 +446,12 @@ button.storageCompactRow:focus-visible { outline: 2px solid #08786b; outline-off
   .dryerRoomForecast p { align-self: end; }
 }
 
-.dryerScene .dryerViewport {background:radial-gradient(ellipse at center,#fbf6df,transparent 71%)}
-.dryerScene:has([data-storage-plan]) {background-color:#e4cfaa}
 .dryerScene .dryerPlan > :is(h3,h4) {margin:0;font:800 1.3rem/1.1 var(--font-display),sans-serif}
-.dryerScene .dryerDrawing {isolation:isolate}
-.dryerScene .dryerObjectHandle {border-image:none; background:none; box-shadow:none}
-.dryerScene .dryerObjectHandle:focus-visible {outline:2px solid #07594f;outline-offset:3px}
 @media (prefers-reduced-motion:no-preference) {
   .dryerPlan[data-motion-enabled] .dryerBrassageMark,
   .dryerPlan[data-motion-enabled] .dryerExtractionMark {stroke-dasharray:3 2; animation:flow 1.65s linear infinite}
 }
 @keyframes flow { to { stroke-dashoffset:-10 } }
-@media (orientation:landscape) and (max-height:480px) {
-  .dryerScene .dryerViewport {width:min(100%,93svh)}
-}
 
 .maintenance { min-width: 0; margin-top: .5rem; }
 .maintenance > summary.primary { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); font-size: .9rem; list-style: none; }

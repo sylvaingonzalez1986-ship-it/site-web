@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { IsometricBuilding } from "@/lib/kanab-quest-world-mode";
 import { isIsometricBuilding, isPostHarvestRoom } from "@/lib/kanab-quest-world-mode";
 import type { InteriorRoom } from "./interior-types";
+import { ESTRAN } from "./estran-materials";
 
 // Six plates share one 768 × 512 atlas. The first, third and last are details
 // from the original venue paintings: the banker's landscape, the market square
@@ -23,7 +24,9 @@ export function addBuildingWallPrint(model: THREE.Group, id: InteriorRoom["id"],
   frame.rotation.y = Math.PI / 2;
   frame.position.set(id === "shop" ? -5.2 : -5.34, y, z);
   const wood = new THREE.MeshStandardMaterial({ color: "#855536", roughness: 1 });
-  const trim = new THREE.MeshStandardMaterial({ color: id === "market" ? "#237773" : "#d5a552", roughness: .83 });
+  const trim = new THREE.MeshStandardMaterial(id === "market"
+    ? { color: "#237773", ...ESTRAN.paintedTimber }
+    : { color: "#d5a552", ...ESTRAN.brass });
   function timber(w: number, h: number, d: number, x: number, y: number, z: number, material = wood) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
     beam.position.set(x, y, z);
@@ -37,7 +40,11 @@ export function addBuildingWallPrint(model: THREE.Group, id: InteriorRoom["id"],
     timber(width + .38, .13, .4, 0, -height / 2 - .11, .065);
     timber(width + .42, .15, .68, 0, height / 2 + .13, .14, trim);
   }
-  const atlas = new THREE.TextureLoader().load("/placard/building-rooms/wall-prints.webp", onSettled, undefined, onSettled);
+  const atlas = new THREE.TextureLoader().load("/placard/building-rooms/wall-prints.webp", () => {
+    // Replace the frame's plain painted backing only when artwork is available.
+    print.visible = true;
+    onSettled();
+  }, undefined, () => atlas.dispose());
   atlas.colorSpace = THREE.SRGBColorSpace;
   const inset = 3 / 256;
   atlas.repeat.set((1 - 2 * inset) / 3, (1 - 2 * inset) / 2);
@@ -47,6 +54,7 @@ export function addBuildingWallPrint(model: THREE.Group, id: InteriorRoom["id"],
   }));
   print.position.z = .104;
   print.receiveShadow = true;
+  print.visible = false;
   frame.add(print);
   model.add(frame);
 }

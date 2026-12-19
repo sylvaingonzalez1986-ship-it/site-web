@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrthographicCamera, Vector3, type Group } from "three";
 import type { ChanvrierAvatarProfile } from "@/lib/arena-chanvrier";
+import { pickCharacterLimbDetail, setCharacterLimbDetail, type CharacterLimbDetail } from "./character-limb-surface";
 import { createGrowWorker } from "../kq-grow-worker-model";
 import type { VillageWalkSurface } from "./village-life-types";
 import { createVillagePlayerRoute, findVillageNpcPathSpawn } from "./village-npc-routine";
@@ -23,7 +24,7 @@ function createResident(profile: ChanvrierAvatarProfile, terrain: Group, surface
   model.object.traverse(part => { part.castShadow = false; });
   return {
     model, surface, route: createVillagePlayerRoute(surface, paths, model.object.position),
-    steps: [] as Point[], distance: 0, time: 0, posedAt: -1, screenPoint: new Vector3(), speed: 0, walk: 0, turnYaw: 0, groundY: spawn[1],
+    steps: [] as Point[], distance: 0, time: 0, posedAt: -1, limbDetail: "full" as CharacterLimbDetail, screenPoint: new Vector3(), speed: 0, walk: 0, turnYaw: 0, groundY: spawn[1],
   };
 }
 
@@ -47,7 +48,11 @@ export function useVillagePlayer(profile: ChanvrierAvatarProfile | null, layer: 
   useEffect(() => () => { actor.current?.model.dispose(); actor.current = null; }, [layer, terrain, surface]);
   useEffect(() => {
     if (!profile) { actor.current?.model.dispose(); actor.current = null; }
-    else if (actor.current) actor.current.model.updateAppearance(profile);
+    else if (actor.current) {
+      actor.current.model.updateAppearance(profile);
+      // The wardrobe can replace meshes when the player's outfit changes.
+      setCharacterLimbDetail(actor.current.model.object, actor.current.limbDetail);
+    }
     else if (layer.current) {
       actor.current = createResident(profile, terrain, surface);
       if (actor.current) layer.current.add(actor.current.model.object);
@@ -57,7 +62,13 @@ export function useVillagePlayer(profile: ChanvrierAvatarProfile | null, layer: 
   useFrame(({ camera, size }, delta) => {
     const resident = actor.current;
     if (!resident || frozen) return;
+    const pixelsPerUnit = camera instanceof OrthographicCamera ? size.height * camera.zoom / (camera.top - camera.bottom) : Infinity;
     if (reduced) {
+      const limbDetail = pickCharacterLimbDetail(pixelsPerUnit, resident.limbDetail);
+      if (limbDetail !== resident.limbDetail) {
+        setCharacterLimbDetail(resident.model.object, limbDetail);
+        resident.limbDetail = limbDetail;
+      }
       finishReducedWalk(resident);
       return;
     }
@@ -100,8 +111,16 @@ export function useVillagePlayer(profile: ChanvrierAvatarProfile | null, layer: 
     const projected = resident.screenPoint.copy(object.position);
     projected.y += 1;
     projected.project(camera);
-    if (Math.abs(projected.x) < 1.25 && Math.abs(projected.y) < 1.25) {
-      const pixelsPerUnit = camera instanceof OrthographicCamera ? size.height * camera.zoom / (camera.top - camera.bottom) : Infinity;
+    // Expand by a world-space radius so a close-up character at the edge is
+    // animated even when their centre is just outside the image.
+    const marginX = Number.isFinite(pixelsPerUnit) ? 2.8 * pixelsPerUnit / size.width : .25;
+    const marginY = Number.isFinite(pixelsPerUnit) ? 2.8 * pixelsPerUnit / size.height : .25;
+    if (Math.abs(projected.x) < 1 + marginX && Math.abs(projected.y) < 1 + marginY) {
+      const limbDetail = pickCharacterLimbDetail(pixelsPerUnit, resident.limbDetail);
+      if (limbDetail !== resident.limbDetail) {
+        setCharacterLimbDetail(object, limbDetail);
+        resident.limbDetail = limbDetail;
+      }
       // Keep navigation at frame rate. At map scale a breathing idle rarely moves a full pixel.
       const interval = pixelsPerUnit >= 52 ? 0 : resident.walk > .01 ? 1 / 30 : 1 / 12;
       if (resident.time - resident.posedAt >= interval || (previousYaw !== 0 && resident.turnYaw === 0)) {

@@ -27,6 +27,8 @@ type Pigment = keyof typeof PAINT;
 type V3 = readonly [number, number, number];
 const ZERO: V3 = [0, 0, 0];
 type Surface = "timber" | "plaster" | "granite" | "paper" | "cloth" | "metal" | "glass";
+/** Owned by one scene, never shared across renderer disposal boundaries. */
+export type InteriorTextures = Map<string, THREE.DataTexture>;
 
 const finishByPaint: Partial<Record<Pigment, { surface: Surface; roughness: number; metalness?: number }>> = {
   wood: { surface: "timber", roughness: 0.76 },
@@ -186,11 +188,11 @@ export class Art {
     this.box(thickness, h, thickness, x + w / 2, y, z, paint);
   }
 
-  finish(name: string): THREE.Group {
-    return this.merge(name, new Map(), new Map());
+  finish(name: string, textures: InteriorTextures = new Map()): THREE.Group {
+    return this.merge(name, textures, new Map());
   }
 
-  private merge(name: string, textures: Map<Surface, THREE.DataTexture>, materials: Map<string, THREE.MeshStandardMaterial>): THREE.Group {
+  private merge(name: string, textures: InteriorTextures, materials: Map<string, THREE.MeshStandardMaterial>): THREE.Group {
     const group = new THREE.Group();
     const meshes = new Map<string, { material: THREE.MeshStandardMaterial; parts: THREE.BufferGeometry[] }>();
     const strokes = new Map<number, THREE.BufferGeometry[]>();
@@ -203,7 +205,8 @@ export class Art {
         : paint === "cream" || paint === "plaster" || paint === "paper" ? "plaster"
           : paint === "stone" ? "granite" : null;
       const surface = finish?.surface ?? legacySurface;
-      if (surface && !textures.has(surface)) textures.set(surface, pigmentTexture(surface, this.detailed));
+      const textureKey = surface && (this.detailed ? `detailed:${surface}` : surface);
+      if (surface && textureKey && !textures.has(textureKey)) textures.set(textureKey, pigmentTexture(surface, this.detailed));
       const roughness = finish?.roughness ?? (paint === "steel" ? 0.63 : 0.95);
       const metalness = finish?.metalness ?? (paint === "steel" ? 0.28 : 0);
       const key = this.detailed && paint !== "gold" ? `${surface ?? "painted"}-${roughness}-${metalness}` : paint;
@@ -211,7 +214,7 @@ export class Art {
       if (!material) {
         material = new THREE.MeshStandardMaterial({
           color: this.detailed ? "#ffffff" : PAINT[paint], roughness, metalness,
-          vertexColors: true, flatShading: !this.detailed, map: surface ? textures.get(surface)! : null,
+          vertexColors: true, flatShading: !this.detailed, map: textureKey ? textures.get(textureKey)! : null,
           ...(paint === "gold" ? { emissive: PAINT.gold, emissiveIntensity: 0.035 } : {}),
         });
         materials.set(key, material);
@@ -693,7 +696,7 @@ function createCompetitionArenaArt() {
 }
 
 /** Local origin at the footprint centre, feet at y=0; final dimensions already include yaw. */
-export function createInteriorObjectArt(object: InteriorObject, room?: InteriorRoom["id"]): THREE.Group {
+export function createInteriorObjectArt(object: InteriorObject, room?: InteriorRoom["id"], textures?: InteriorTextures): THREE.Group {
   const quarterTurn = object.rotation === 90 || object.rotation === 270;
   const inset = object.kind === "partition" ? 1 : 0.94;
   const w = (quarterTurn ? object.depth : object.width) * inset;
@@ -812,7 +815,7 @@ export function createInteriorObjectArt(object: InteriorObject, room?: InteriorR
       break;
   }
   addPostHarvestObjectDetail(a, object, w, d, room);
-  const group = a.finish(`interior-object-${object.id}`);
+  const group = a.finish(`interior-object-${object.id}`, textures);
   const localBounds = new THREE.Box3().setFromObject(group);
   const localCenter = localBounds.getCenter(new THREE.Vector3());
   for (const child of group.children) {
@@ -897,7 +900,7 @@ const cutawayPalettes: Partial<Record<InteriorRoom["id"], {
   shop: { wall: "cream", trim: "darkTeal", floor: ["cream", "apricot"], tiles: true },
 };
 
-function makeCutaway(room: InteriorRoom, palette: NonNullable<(typeof cutawayPalettes)[InteriorRoom["id"]]>) {
+function makeCutaway(room: InteriorRoom, palette: NonNullable<(typeof cutawayPalettes)[InteriorRoom["id"]]>, textures?: InteriorTextures) {
   const bank = room.id === "bank";
   const a = new Art(true), { width: w, depth: d } = room;
   const h = room.id === "shop" || room.id === "market" ? 3.85 : 2.75;
@@ -975,16 +978,16 @@ function makeCutaway(room: InteriorRoom, palette: NonNullable<(typeof cutawayPal
       sign.rod([.074, -.92, -.335], [.074, -.52, .335], .049, "sandKnit");
     }
   }
-  const group = a.finish(`interior-cutaway-${room.id}`);
+  const group = a.finish(`interior-cutaway-${room.id}`, textures);
   group.userData.generated = true;
   return group;
 }
 
 /** Architecture only. Furniture and gameplay state belong exclusively to object art. */
-export function createInteriorRoomArt(room: InteriorRoom, { cutaway = false }: { cutaway?: boolean } = {}): THREE.Group {
+export function createInteriorRoomArt(room: InteriorRoom, { cutaway = false, textures }: { cutaway?: boolean; textures?: InteriorTextures } = {}): THREE.Group {
   if (room.id === "competition") return createCompetitionArenaArt();
   const palette = cutawayPalettes[room.id];
-  if (cutaway && palette) return makeCutaway(room, palette);
+  if (cutaway && palette) return makeCutaway(room, palette, textures);
   const a = new Art(), w = room.width, d = room.depth, h = room.height;
   const roof = new Art();
   const open = ["market", "missions", "arena"].includes(room.id), warehouse = room.id === "warehouse";
@@ -1092,8 +1095,8 @@ export function createInteriorRoomArt(room: InteriorRoom, { cutaway = false }: {
     }
   }
   roomInsignia(a, room);
-  const group = a.finish(`interior-room-${room.id}`);
-  const ceiling = roof.finish("interior-roof");
+  const group = a.finish(`interior-room-${room.id}`, textures);
+  const ceiling = roof.finish("interior-roof", textures);
   ceiling.userData.interiorRoof = true;
   group.add(ceiling);
   // Engine can hide just roof geometry for overhead editing without disposing room art.
