@@ -1,5 +1,6 @@
 "use client";
 
+import { KqLanguageSwitch } from "@/components/placard/KqLanguage";
 import { KqGameLoading } from '../placard/KqGameLoading';
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
@@ -118,7 +119,7 @@ export function QuarterCharacterGate({ ownerId, gameGeneration = KQ_INITIAL_BETA
     if (!enabled || state !== "ready" || !enteringVillage.current) return;
     const focusArrival = () => {
       const invite = document.querySelector<HTMLButtonElement>('[data-sylvain-guide][data-mode="invited"] [data-sylvain-control="start"]');
-      const menu = document.querySelector<HTMLElement>('[data-village-prototype] button[aria-label="Ouvrir le menu du quartier"]');
+      const menu = document.querySelector<HTMLElement>('[data-village-prototype] button[data-placard-menu-trigger]');
       const target = invite ?? menu;
       if (!target) return;
       target.focus({ preventScroll: true });
@@ -163,6 +164,7 @@ export function QuarterCharacterGate({ ownerId, gameGeneration = KQ_INITIAL_BETA
       <Image src={ARENA_RELEVE_SCENES.arrival} alt="La vieille grange du Quartier, aux portes turquoise." fill sizes="100vw" loading="eager" fetchPriority="high" />
     </picture>
     <div className={styles.content}>
+      <KqLanguageSwitch />
       <h1 ref={heading} tabIndex={-1}>Les clés de la grange</h1>
       <p>Ton grand-père t’a laissé sa grange. De l’autre côté de la cour, Loïc te fait signe. Ta première récolte commence ici.</p>
         <div className={styles.actions}><button ref={createButton} type="button" className={styles.primary} data-arrival-create onClick={() => setState("create")}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useKqLanguage } from "@/components/placard/KqLanguage";
 import Image from 'next/image';
 import { useId, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -50,7 +51,8 @@ export function KqTerpeneCardDeck({ onOpen }: { onOpen: OpenCard }) {
   const [atEnd, setAtEnd] = useState(false);
   const track = useRef<HTMLUListElement>(null);
   const searchId = useId(), headingId = useId();
-  const cards = filterTerpeneCards(query, family);
+  const { t } = useKqLanguage("library");
+  const cards = filterTerpeneCards(query, family, t);
   const resetPosition = () => { setPosition(0); setAtEnd(false); track.current?.scrollTo({ left: 0, behavior: 'instant' }); };
   function move(next: number) {
     const target = track.current?.children[Math.min(Math.max(0, next), cards.length - 1)] as HTMLElement | undefined;

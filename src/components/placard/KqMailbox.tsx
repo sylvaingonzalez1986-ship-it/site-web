@@ -136,9 +136,9 @@ export function KqMailbox({ onOpenPacks, onReveal, renderTrigger }: {
         {total === 0 && !historyError && !loading ? <p>Ton premier courrier apparaîtra ici, avec son suivi et la réponse de l’équipe.</p> : null}
         {items.map(item => <article key={item.id} className={styles.letter}>
           <div className={styles.meta}><span>{ARENA_FEEDBACK_KIND_LABELS[item.kind]} · <time dateTime={item.createdAt}>{dateLabel(item.createdAt)}</time></span><strong>{ARENA_FEEDBACK_STATUS_LABELS[item.status]}</strong></div>
-          <h3>{item.subject}</h3>
-          <details className={styles.details}><summary>Relire mon courrier</summary><p>{item.message}</p></details>
-          {item.reply ? <div className={styles.reply}><strong>Réponse de l’équipe</strong><p>{item.reply}</p></div> : null}
+          <h3 translate="no">{item.subject}</h3>
+          <details className={styles.details}><summary>Relire mon courrier</summary><p translate="no">{item.message}</p></details>
+          {item.reply ? <div className={styles.reply}><strong>Réponse de l’équipe</strong><p translate="no">{item.reply}</p></div> : null}
           {item.rewardGrantedAt && item.rewardPacks > 0 ? <div className={styles.granted}><p><Gift size={18} aria-hidden="true" /><strong>{item.rewardPacks} pack{item.rewardPacks > 1 ? "s" : ""} Botte du Chanvrier offert{item.rewardPacks > 1 ? "s" : ""}</strong></p><OpenPacks onOpen={onOpenPacks} /></div> : null}
         </article>)}
         {hasMore ? <button type="button" className={styles.button} disabled={loading} onClick={() => void loadHistory(items.length)}>Voir les courriers précédents</button> : null}

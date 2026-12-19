@@ -1,5 +1,6 @@
 "use client";
 
+import { KqLanguageSwitch } from "@/components/placard/KqLanguage";
 import "../kq-estran.css";
 import { KqGameLoading } from "../KqGameLoading";
 import dynamic from "next/dynamic";
@@ -246,6 +247,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
           {!unavailable && <details className={styles.lifeMenu} data-village-settings onKeyDown={handleMenuKeyDown}>
             <summary className={styles.control} aria-label="Réglages du village" title="Réglages du village"><Settings size={16} aria-hidden="true" /><span className={styles.settingsText}>Réglages</span></summary>
             <div className={styles.lifeChoices} role="group" aria-label="Réglages du village">
+              <KqLanguageSwitch />
               <button type="button" className={styles.control} data-village-toggle-labels onClick={event => {
                 setLabelsHidden(!labelsHidden);
                 try { localStorage.setItem(HIDDEN_LABELS_KEY, String(!labelsHidden)); }

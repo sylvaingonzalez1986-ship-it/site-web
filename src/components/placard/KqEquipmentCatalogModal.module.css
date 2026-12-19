@@ -91,7 +91,7 @@
 .categoryNav>button[data-active]{color:#173d2c}
 .cartPanel .cartItems{flex:0 0 auto;align-content:start}
 .cartItems article>div{align-content:start;gap:5px}
-.productArea>section[aria-label="Matériel de vente en ligne"]{background:#003f30e8;box-shadow:var(--game-panel-shadow, none);border:1px solid #dfbd80}
+.productArea>section:is([aria-label="Matériel de vente en ligne"],[data-kq-fr-label="Matériel de vente en ligne"]){background:#003f30e8;box-shadow:var(--game-panel-shadow, none);border:1px solid #dfbd80}
 @media(max-width:700px){.productCard>footer{padding:7px 8px}.catalogBody,.categoryNav{min-width:0;max-width:100%}.catalogHeader{min-width:0}.catalogBrand{min-width:0}.cartPanel .cartItems{padding:10px}.productCard .productArtwork::after{left:-3px;right:-3px}}
 .checkoutError{display:flex;align-items:flex-start;gap:.5rem;padding:.75rem;border:2px solid #8d2f1b;background:#ffd9cc;color:#8d2f1b;font-size:.85rem;font-weight:800}.checkoutError svg{flex-shrink:0;width:20px}
 .errorNotice,.statusNotice{position:relative;z-index:2;top:auto;left:auto;flex-shrink:0;width:auto;margin:8px 22px 0;transform:none}
@@ -143,8 +143,8 @@
 .detailPrice,.compactBenefits svg{color:#076c61}
 .detailPanel>p,.detailPanel section small,.purchaseOverlay p{color:#536058}
 .loadingState,.emptyState{background:#fff1d6;color:#172923}
-.productArea>section[aria-label="Matériel de vente en ligne"]{background:#fff1d6;color:#172923;border:2px solid #172923;border-radius:var(--game-panel-radius, 2px);box-shadow:var(--game-panel-shadow, none)}
-.productArea>section[aria-label="Matériel de vente en ligne"] small{color:#536058}
+.productArea>section:is([aria-label="Matériel de vente en ligne"],[data-kq-fr-label="Matériel de vente en ligne"]){background:#fff1d6;color:#172923;border:2px solid #172923;border-radius:var(--game-panel-radius, 2px);box-shadow:var(--game-panel-shadow, none)}
+.productArea>section:is([aria-label="Matériel de vente en ligne"],[data-kq-fr-label="Matériel de vente en ligne"]) small{color:#536058}
 .catalog button:focus-visible{outline-color:#172923;box-shadow:0 0 0 5px #fff1d6}
 .catalog a:focus-visible{outline-color:#172923;box-shadow:0 0 0 5px #fff1d6}
 .careerGate { display: block; padding: 8px; margin: 5px 0; border-left: 3px solid #a47828; background: #f5e9cf; color: #594120; font-size: 12px; font-weight: 650; line-height: 1.5; }

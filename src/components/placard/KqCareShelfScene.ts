@@ -176,7 +176,7 @@ function dispose(object: THREE.Object3D) {
   });
 }
 
-export function mountCareShelfScene(canvas: HTMLCanvasElement, track: HTMLDivElement, products: readonly ProductArt[]) {
+export function mountCareShelfScene(canvas: HTMLCanvasElement, track: HTMLDivElement, products: readonly ProductArt[], translate = (text: string) => text) {
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
@@ -201,7 +201,8 @@ export function mountCareShelfScene(canvas: HTMLCanvasElement, track: HTMLDivEle
   // A registered illustration is drawn once, in HTML over the shelf.
   const models = products.filter(product => !getKqCareProductArtwork(product.id)).map(product => {
     const slot = new THREE.Group();
-    const model = productModel(carePackaging(product));
+    const design = carePackaging(product);
+    const model = productModel({ ...design, caption: translate(design.caption) });
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.2), shade);
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = .003;

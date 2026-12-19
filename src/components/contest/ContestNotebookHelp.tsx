@@ -62,14 +62,14 @@ export function ContestNotebookHelp({ className, ownerId }: { className?: string
       <CircleHelp size={20} aria-hidden="true" />Comment faire ?
     </button>
     {view !== 'closed' ? createPortal(view === 'resume'
-      ? <AppDialog open onClose={close} title="Mon essai du Carnet" closeLabel={exitLabel} className={retro.gameSurface}>
+      ? <AppDialog open dialogProps={{ "data-kq-lang-portal": true }} onClose={close} title="Mon essai du Carnet" closeLabel={exitLabel} className={retro.gameSurface}>
         <p>Ton essai fictif est enregistré sur cet appareil. Rien n’a été publié.</p>
         <div className={styles.practiceActions}>
           <button type="button" className={styles.guideReturn} onClick={() => setView('lesson')}>Reprendre mon essai</button>
           <button type="button" className={styles.guideReturn} onClick={restart}>Recommencer</button>
         </div>
       </AppDialog>
-      : <Suspense fallback={<AppDialog open onClose={close} title="Apprendre avec Loïc" closeLabel={exitLabel} className={retro.gameSurface}><p role="status">Loïc prépare ta fiche d’entraînement…</p></AppDialog>}>
+      : <Suspense fallback={<AppDialog open dialogProps={{ "data-kq-lang-portal": true }} onClose={close} title="Apprendre avec Loïc" closeLabel={exitLabel} className={retro.gameSurface}><p role="status">Loïc prépare ta fiche d’entraînement…</p></AppDialog>}>
         <Lesson lesson="notebook" onClose={close} notebookOwner={owner} notebookExitLabel={exitLabel} onCompleted={completed} />
       </Suspense>, document.body) : null}
   </>;

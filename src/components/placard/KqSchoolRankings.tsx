@@ -129,7 +129,7 @@ function RankingsSession({ ownerId, onTournament }: Props) {
           <h3 id="school-ranking-champion"><Crown size={25} aria-hidden="true" />Le fauteuil</h3>
           {champion ? <>
             <div className={styles.identity}><Avatar key={champion.userId} player={champion} /><div>
-              <strong>{champion.displayName}{champion.userId === ownerId ? ' · toi' : ''}</strong>
+              <strong><bdi translate="no">{champion.displayName}</bdi>{champion.userId === ownerId ? ' · toi' : ''}</strong>
               <span>Champion en titre</span>
             </div></div>
             <KqProgressMeter label="Score à battre" value={champion.score} max={450} valueLabel={`${points(champion.score)} / 450`} tone="gold" />
@@ -154,7 +154,7 @@ function RankingsSession({ ownerId, onTournament }: Props) {
           {snapshot.weeklyLeaderboard.map(player => <li key={player.userId} data-own={player.userId === ownerId}>
             <span className={styles.rank} aria-label={`Rang ${player.rank}`}>{player.rank}</span>
             <Avatar player={player} />
-            <div className={styles.playerName}><strong>{player.displayName}{player.userId === ownerId ? ' · toi' : ''}</strong>
+            <div className={styles.playerName}><strong><bdi translate="no">{player.displayName}</bdi>{player.userId === ownerId ? ' · toi' : ''}</strong>
               <small>{player.correctCount} / 3 réponses justes · {duration(player.elapsedMs)}</small>
             </div>
             <strong className={styles.score}>{points(player.score)}</strong>
@@ -168,7 +168,7 @@ function RankingsSession({ ownerId, onTournament }: Props) {
           {snapshot.leaderboard.map(player => <li key={player.userId} data-own={player.userId === ownerId}>
             <span className={styles.rank} aria-label={`Rang ${player.rank}`}>{player.rank}</span>
             <Avatar player={player} />
-            <div className={styles.playerName}><strong>{player.displayName}{player.userId === ownerId ? ' · toi' : ''}</strong>
+            <div className={styles.playerName}><strong><bdi translate="no">{player.displayName}</bdi>{player.userId === ownerId ? ' · toi' : ''}</strong>
               <small>{player.tournaments} tournoi{player.tournaments > 1 ? 's' : ''} · {player.finals} finale{player.finals > 1 ? 's' : ''}</small>
             </div>
             <div className={styles.score}><strong>{player.titles} titre{player.titles > 1 ? 's' : ''}</strong>

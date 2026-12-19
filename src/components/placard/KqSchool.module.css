@@ -79,7 +79,7 @@
 .clues button { width: 100%; justify-content: flex-start; text-align: left; font-size: .88rem; }
 .wordInput, .matching select { width: 100%; min-height: 44px; padding: 10px 12px; border: 2px solid #64786b; background: #fff8e7; color: #172923; border-radius: 3px; }
 .entryBox, .matching { display: grid; gap: 12px; }
-.school nav[aria-label="Choisir un atelier"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.school nav:is([aria-label="Choisir un atelier"],[data-kq-fr-label="Choisir un atelier"]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .entryBox label { display: grid; gap: 8px; font-weight: 700; }
 .timeline { padding: 0; margin: 0; list-style: none; display: grid; gap: 8px; counter-reset: timeline; }
 .timeline li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #17292333; padding-bottom: 12px; }
@@ -99,7 +99,7 @@
   .tabs .hallReturn { grid-column: 1 / -1; justify-self: start; flex-direction: row; padding-inline: 12px; }
 }
 @media (max-width:380px) { .metrics { grid-template-columns: minmax(0,1fr); } .metric { display: flex; justify-content: space-between; align-items: center; } .questionNav button { padding-inline: 11px; } }
-@media (max-width:700px) { .school nav[aria-label="Choisir un atelier"] { grid-template-columns: repeat(2, minmax(0,1fr)); } .school nav[aria-label="Choisir un atelier"] button { padding-inline: 10px; font-size: .85rem; } }
+@media (max-width:700px) { .school nav:is([aria-label="Choisir un atelier"],[data-kq-fr-label="Choisir un atelier"]) { grid-template-columns: repeat(2, minmax(0,1fr)); } .school nav:is([aria-label="Choisir un atelier"],[data-kq-fr-label="Choisir un atelier"]) button { padding-inline: 10px; font-size: .85rem; } }
 @media (orientation:landscape) and (max-height:520px){.school{gap:7px}.tabs{padding-block:2px 6px}.tabs>:is(button,span){padding-block:4px}}
 
 /* Portrait extra-étroit : le nom d'une destination reste entier. */

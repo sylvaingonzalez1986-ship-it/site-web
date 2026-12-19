@@ -338,7 +338,7 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
         .find(node => visible(node) && !node.matches(':disabled, [aria-disabled="true"]'));
       const control = anchor.current?.querySelector<HTMLElement>(`.${styles.actions} button`);
       const menu = Array.from(document.querySelectorAll<HTMLElement>(
-        'button[aria-label="Ouvrir le menu du quartier"], [data-arena-learning-trigger]',
+        'button[data-placard-menu-trigger], [data-arena-learning-trigger]',
       )).find(visible);
       const destination = dialogControl ?? (control && visible(control) ? control : menu);
       destination?.focus({ preventScroll: true });

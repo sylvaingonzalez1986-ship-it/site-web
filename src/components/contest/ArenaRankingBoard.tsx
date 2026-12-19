@@ -105,7 +105,7 @@ export function ArenaRankingBoard({ id, mode, scope, rows, loading, unavailable,
     const content = <>
       <span className={styles.rank} data-podium={row.rank <= 3 ? row.rank : undefined} aria-label={`Place ${row.rank}`}>{row.rank === 1 ? <Trophy size={13} aria-hidden="true" /> : null}<b>{row.rank}</b></span>
       <span className={styles.avatar}><LeaderboardAvatar profile={row.avatar} pseudo={row.pseudo} /></span>
-      <span className={styles.identity}><span className={styles.playerName}><strong>{row.pseudo}</strong>{isViewer ? <em>Toi</em> : null}</span>{!row.contributions && row.detail ? <small className={styles.detail}>{row.detail}</small> : null}</span>
+      <span className={styles.identity}><span className={styles.playerName}><strong translate="no">{row.pseudo}</strong>{isViewer ? <em>Toi</em> : null}</span>{!row.contributions && row.detail ? <small className={styles.detail}>{row.detail}</small> : null}</span>
       <span className={styles.score}><strong>{formatScore(row.score)}</strong><small>{row.scoreLabel}</small>{row.rewardGrams !== null ? <em>≈ {formatScore(row.rewardGrams)} g</em> : null}</span>
       {row.contributions ? <span className={styles.rowBreakdown}>
         {contributionTotal > 0 ? <span className={styles.contributionBar} aria-hidden="true">{(["notebook", "duels", "business"] as const).map(source => <span key={source} data-source={source} style={{ width: `${Math.max(0, row.contributions![source]) / contributionTotal * 100}%` }} />)}</span> : null}

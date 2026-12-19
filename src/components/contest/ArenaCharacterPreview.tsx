@@ -35,7 +35,7 @@ function CharacterSession({ ownerId, onReset }: { ownerId: string; onReset: () =
     <section className={styles.sheet}>
       {profile ? <div className={styles.result}>
         <ChanvrierAvatar profile={profile} className={styles.avatar} />
-        <div role="status"><h2>{profile.nickname}</h2><p>{strength?.name} · {strength?.badge}</p><p>Ton personnage de test est créé. Tu peux modifier son apparence ou recommencer pour essayer une autre spécialité.</p></div>
+        <div role="status"><h2 translate="no">{profile.nickname}</h2><p>{strength?.name} · {strength?.badge}</p><p>Ton personnage de test est créé. Tu peux modifier son apparence ou recommencer pour essayer une autre spécialité.</p></div>
       </div> : <p>Cette session démarre avec un personnage vierge et la lettre de Grand-père.</p>}
       <div className={styles.actions}>
         <button type="button" data-preview-open onClick={() => setOpen(true)}>{profile ? "Modifier ce personnage" : "Ouvrir la création"}</button>

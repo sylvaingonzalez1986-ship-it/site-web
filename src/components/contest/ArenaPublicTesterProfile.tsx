@@ -13,7 +13,7 @@ export function ArenaPublicTesterProfile({ profile, backHref }: { profile: Conte
     <div className={`retro-container ${styles.container}`}>
       <nav className={styles.breadcrumb} aria-label="Fil d’Ariane">
         <Link href={backHref}><ArrowLeft size={17} aria-hidden="true" />Retour aux classements</Link>
-        <span>{profile.profile.pseudo}</span>
+        <span translate="no">{profile.profile.pseudo}</span>
       </nav>
 
       <KqChapterHeading level={1} title={`Profil de ${profile.profile.pseudo}`}>

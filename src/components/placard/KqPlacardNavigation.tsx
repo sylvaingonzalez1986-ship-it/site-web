@@ -1,5 +1,6 @@
 "use client";
 
+import { KqLanguageSwitch } from "@/components/placard/KqLanguage";
 import { KqCut, KqEmblem } from "./KqEmblem";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -167,7 +168,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   return <>
     {drawerOnly ? <>{menuTrigger()}{contextAction}{!keepArenaInMenu && arenaLink(true)}</> : <>
       <aside className={styles.sidebar}>
-        <div className={styles.drawerHeader}><h2>Destinations</h2></div>
+        <div className={styles.drawerHeader}><h2>Destinations</h2><KqLanguageSwitch /></div>
         {directory()}
         <div className={styles.navFooter}>{arenaLink()}</div>
       </aside>
@@ -185,6 +186,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
             <h2>Destinations</h2>
             {locationLabel ? <p id={`${drawerId}-location`} className={styles.drawerLocation}>Ici : {locationLabel}</p> : null}
           </div>
+          <KqLanguageSwitch />
           <button className={styles.drawerClose} type="button" aria-label="Fermer le menu" onClick={closeMenu}><KqCut kind="close" size={21} /></button>
         </header>
         {directory(true)}

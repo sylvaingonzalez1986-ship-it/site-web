@@ -1,5 +1,6 @@
 "use client";
 
+import { guideSelector, guideText } from "@/lib/kq-i18n/surface";
 import Image from 'next/image';
 import { createPortal } from 'react-dom';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -21,10 +22,10 @@ export function ReleveGuideProvider({ children }: { children: ReactNode }) {
 function findTarget(host: HTMLDialogElement, steps: ReleveGuideStep[]): Target | null {
   const foreground = Array.from(host.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')).filter(element => element.getClientRects().length && !element.closest('[hidden]')).at(-1);
   for (const step of steps) {
-    const scopes = step.scope && !host.closest(step.scope) ? Array.from(host.querySelectorAll(step.scope)) : [host];
+    const scopes = step.scope && !host.closest(guideSelector(step.scope)) ? Array.from(host.querySelectorAll(guideSelector(step.scope))) : [host];
     for (const scope of scopes) {
       const selector = step.selector ?? (step.kind === 'element' ? '[tabindex],button,summary,input,select' : step.kind ?? 'button');
-      const element = Array.from(scope.querySelectorAll<HTMLElement>(selector)).find(candidate => {
+      const element = Array.from(scope.querySelectorAll<HTMLElement>(guideSelector(selector))).find(candidate => {
         if (foreground && !foreground.contains(candidate)) return false;
         if (!candidate.getClientRects().length || candidate.closest(':disabled,[aria-disabled="true"],[inert],[hidden]')) return false;
         if (typeof candidate.checkVisibility === 'function' && !candidate.checkVisibility()) return false;
@@ -33,9 +34,9 @@ function findTarget(host: HTMLDialogElement, steps: ReleveGuideStep[]): Target |
         }
         if (candidate.closest('dialog') !== host || getComputedStyle(candidate).visibility === 'hidden') return false;
         if (!step.selector && candidate.closest('[data-releve-guide-card]')) return false;
-        return !step.text || normalize(`${candidate.textContent ?? ''} ${candidate.getAttribute('aria-label') ?? ''}`).includes(normalize(step.text));
+        return !step.text || normalize(guideText(candidate)).includes(normalize(step.text));
       });
-      if (element) return { step, element, host, ready: !step.checkpoint?.readySelector || !!scope.querySelector(step.checkpoint.readySelector) };
+      if (element) return { step, element, host, ready: !step.checkpoint?.readySelector || !!scope.querySelector(guideSelector(step.checkpoint.readySelector)) };
     }
   }
   return null;
@@ -151,7 +152,7 @@ export function ArenaReleveGuide({ steps, instruction, complete = false, childre
       const header = host.querySelector('header'), hud = host.querySelector('[data-releve-hud]');
       const top = element.closest(':popover-open') ? 0 : Math.max(0, header?.contains(element) ? 0 : header?.getBoundingClientRect().bottom ?? 0, hud?.contains(element) ? 0 : hud?.getBoundingClientRect().bottom ?? 0);
       const floating = anchor.current?.closest('[data-releve-floating-guide]');
-      const fixedBars = Array.from(host.querySelectorAll<HTMLElement>('[data-culture-actionbar],nav[aria-label="Accès rapides de Kanab Quest"]'))
+      const fixedBars = Array.from(host.querySelectorAll<HTMLElement>('[data-culture-actionbar],nav:is([aria-label="Accès rapides de Kanab Quest"],[data-kq-fr-label="Accès rapides de Kanab Quest"])'))
         .filter(bar => bar.getClientRects().length && getComputedStyle(bar).position === 'fixed' && !bar.contains(element));
       const bottom = Math.min(floating ? innerHeight : anchor.current?.getBoundingClientRect().top ?? innerHeight, ...fixedBars.map(bar => bar.getBoundingClientRect().top));
       const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);

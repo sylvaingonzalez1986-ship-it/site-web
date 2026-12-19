@@ -68,8 +68,8 @@ export function KqReleveNativeCulture({ chapter, state, onChange, onOpenWarehous
   const observe = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
-    if (target.closest('[data-setup-choice="cards"] button[aria-label^="Ajouter une copie"]')) mark("native-deck-inspected");
-    if (target.closest('[data-setup-choice="heritage"] button[aria-label^="Équiper"]')) mark("native-heritage-inspected");
+    if (target.closest('[data-setup-choice="cards"] button:is([aria-label^="Ajouter une copie"],[data-kq-fr-label^="Ajouter une copie"])')) mark("native-deck-inspected");
+    if (target.closest('[data-setup-choice="heritage"] button:is([aria-label^="Équiper"],[data-kq-fr-label^="Équiper"])')) mark("native-heritage-inspected");
     if (target.closest('[data-setup-choice="cards"] [data-culture-keep-choice]')) mark("deck-chosen");
     if (target.closest('[data-setup-choice="heritage"] [data-culture-keep-choice]')) mark("heritage-chosen");
     if (target.closest('[data-culture-campaign-recap] > summary')) mark("recap-read");
@@ -78,7 +78,7 @@ export function KqReleveNativeCulture({ chapter, state, onChange, onOpenWarehous
     const battleId = target.closest("[data-battle-id]")?.getAttribute("data-battle-id");
     const unread = battleId ? getKqReleveHarvests(current).find(harvest => harvest.battle?.id === battleId && harvest.battle?.status === "verdict" && !current.milestones.includes(`jury-read:${harvest.zoneId}`)) : undefined;
     if (unread && target.closest('[data-verdict-analysis] > summary')) mark(`jury-analysis:${unread.zoneId}`);
-    if (unread && (target.closest('[data-verdict-result]') && (target.closest('button[aria-label="Fermer le verdict"]') || target.closest('[data-verdict-result] > footer button'))
+    if (unread && (target.closest('[data-verdict-result]') && (target.closest('button:is([aria-label="Fermer le verdict"],[data-kq-fr-label="Fermer le verdict"])') || target.closest('[data-verdict-result] > footer button'))
       || target.closest('[data-archived-jury-recap] > summary'))) {
       let next = getState();
       for (let index = next.revealedRounds[unread.zoneId] ?? 0; index < unread.battle!.rounds.length; index++) next = applyKqReleveProductionAction(next, { type: "round", zoneId: unread.zoneId });

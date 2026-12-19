@@ -436,7 +436,7 @@ export function ContestDetailClient({
                           selected ? "bg-yellow text-ink" : "bg-white text-charcoal"
                         }`}
                       >
-                        <span className="block truncate text-xs font-black uppercase tracking-[0.12em]">
+                        <span className="block truncate text-xs font-black uppercase tracking-[0.12em]" translate="no">
                           {review.pseudo}
                         </span>
                         <span className="mt-1 block text-xs">
@@ -469,7 +469,7 @@ export function ContestDetailClient({
                   </div>
 
                   {selectedPublicReview.comment.trim() ? (
-                    <p className="mt-4 text-base leading-relaxed text-charcoal">{selectedPublicReview.comment}</p>
+                    <p className="mt-4 text-base leading-relaxed text-charcoal" translate="no">{selectedPublicReview.comment}</p>
                   ) : (
                     <p className="mt-4 text-sm italic text-charcoal">
                       Pas de critique redigee pour ce carnet.
@@ -618,7 +618,7 @@ export function ContestDetailClient({
                     </div>
 
                     {review.comment.trim() ? (
-                      <p className="mt-4 text-sm leading-relaxed text-charcoal">{review.comment}</p>
+                      <p className="mt-4 text-sm leading-relaxed text-charcoal" translate="no">{review.comment}</p>
                     ) : (
                       <p className="mt-4 text-sm italic text-charcoal">
                         Pas de critique rédigée pour ce carnet.

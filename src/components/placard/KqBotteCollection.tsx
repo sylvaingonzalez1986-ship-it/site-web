@@ -1,5 +1,6 @@
 "use client";
 
+import { useKqLanguage } from "@/components/placard/KqLanguage";
 import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import { BookOpen, Check, Leaf, Search, ShoppingBag, X, ZoomIn } from "lucide-react";
@@ -57,6 +58,7 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
   const [inventory, setInventory] = useState<Record<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { t } = useKqLanguage();
   const [query, setQuery] = useState("");
   const [ownership, setOwnership] = useState<Ownership>("owned");
   const [utility, setUtility] = useState("all");
@@ -93,7 +95,7 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
   const visible = KQ_CARDS.filter((card) => {
     const count = inventory?.[card.code] ?? 0, role = getKqCardRole(card);
     const guide = getKqCardGuide(card);
-    const search = `${card.name} ${card.code} ${role.label} ${guide.scope} ${guide.examples.join(" ")} ${RARITIES[card.rarity]}`.toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const search = `${[card.name, role.label, guide.scope, ...guide.examples, RARITIES[card.rarity]].map(t).join(" ")} ${card.name} ${card.code} ${role.label} ${guide.scope} ${guide.examples.join(" ")} ${RARITIES[card.rarity]}`.toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     return (ownership === "all" || (ownership === "owned" ? count > 0 : count === 0)) && (utility === "all" || role.key === utility) && (rarity === "all" || rarity === card.rarity) && (!normalized || search.includes(normalized));
   });
   if (typeof document === "undefined") return null;

@@ -1201,7 +1201,7 @@ function ContestNotebookEditor({
         <div className={styles.paperPanel}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1">
-              <h3 className="text-2xl font-bold text-ink">{viewerReview.pseudo}</h3>
+              <h3 className="text-2xl font-bold text-ink" translate="no">{viewerReview.pseudo}</h3>
             </div>
             <div className="flex items-start gap-3 self-start">
               <div className={styles.statusStamp}>
@@ -1286,7 +1286,7 @@ function ContestNotebookEditor({
           ) : null}
 
           {viewerReview.comment.trim() ? (
-            <div className={styles.writtenNote}>
+            <div className={styles.writtenNote} translate="no">
               {viewerReview.comment}
             </div>
           ) : null}

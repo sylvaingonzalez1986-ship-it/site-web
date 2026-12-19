@@ -1,5 +1,6 @@
 "use client";
 
+import { useKqLanguage } from "@/components/placard/KqLanguage";
 import { KqGameLoading } from "./KqGameLoading";
 import { Check, Search, ShoppingBag, X, ZoomIn } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -77,6 +78,7 @@ export function KqBuddiesCollection({ active, onOpenShop, initialBuddyCode, onLe
   const [error, setError] = useState("");
   const [ownership, setOwnership] = useState<Ownership>("owned");
   const [rarity, setRarity] = useState("all");
+  const { t } = useKqLanguage();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(initialBuddyCode ?? null);
   const refresh = useCallback(async () => {
@@ -109,7 +111,7 @@ export function KqBuddiesCollection({ active, onOpenShop, initialBuddyCode, onLe
   const duplicates = cards.reduce((sum, slot) => sum + Math.max(0, slot.ownedCount - 1), 0);
   const duplicateCards = cards.filter(slot => slot.ownedCount > 1).length;
   const visible = cards.filter(slot => {
-    const search = normalize(`${slot.cardNumber} ${slot.code} ${slot.ownedCount > 0 ? slot.name : "Buddie manquant"} ${rarityLabels[slot.rarity]}`);
+    const search = normalize(`${t(rarityLabels[slot.rarity])} ${slot.cardNumber} ${slot.code} ${slot.ownedCount > 0 ? slot.name : "Buddie manquant"} ${rarityLabels[slot.rarity]}`);
     return (ownership === "all" || (ownership === "owned" ? slot.ownedCount > 0 : ownership === "duplicates" ? slot.ownedCount > 1 : slot.ownedCount === 0))
       && (rarity === "all" || slot.rarity === rarity) && (!query.trim() || search.includes(normalize(query.trim())));
   });

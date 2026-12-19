@@ -1523,9 +1523,9 @@ function ContestRankingReviewsModal({
         {!loading && !error && reviews.length === 0 ? <p className={rankingReviewStyles.state} role="status">Aucune critique détaillée n’est encore publiée pour ce lot.</p> : null}
         {!loading && !error && reviews.length > 0 ? <div className={rankingReviewStyles.reviewList}>
           {reviews.map((review) => <article key={review.id} className={rankingReviewStyles.reviewRow}>
-            <header className={rankingReviewStyles.reviewTopline}><strong>{review.pseudo}</strong><time dateTime={review.reviewedAt ?? review.createdAt}>{formatContestDate(review.reviewedAt ?? review.createdAt)}</time></header>
+            <header className={rankingReviewStyles.reviewTopline}><strong translate="no">{review.pseudo}</strong><time dateTime={review.reviewedAt ?? review.createdAt}>{formatContestDate(review.reviewedAt ?? review.createdAt)}</time></header>
             <div className={rankingReviewStyles.reviewScore}><strong>{formatContestAverage(getContestReviewAverage(review.scores))}<small> / {CONTEST_SCORE_MAX}</small></strong><span>{CONTEST_CONSUMPTION_METHOD_LABELS[review.consumptionMethod]}</span></div>
-            <blockquote className={rankingReviewStyles.reviewQuote}>{review.comment}</blockquote>
+            <blockquote className={rankingReviewStyles.reviewQuote} translate="no">{review.comment}</blockquote>
             <button type="button" className={rankingReviewStyles.action} onClick={() => onSelectReview(review)} aria-label={`Lire l'avis de ${review.pseudo}`}>Voir le détail <ChevronRight size={17} aria-hidden="true" /></button>
           </article>)}
         </div> : null}
@@ -1561,7 +1561,7 @@ function ContestReviewMarquee({ items, onSelectReview }: {
     onFocusCapture={() => setInteracting(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(":hover")) setInteracting(false); }}>
     <header className={rankingReviewStyles.marqueeHeading}><h3>Avis validés</h3>{safeItems.length > 1 ? <button type="button" className={rankingReviewStyles.pause} onClick={() => setPaused((current) => !current)} aria-pressed={paused} aria-label={paused ? "Reprendre le défilement des avis" : "Mettre les avis en pause"}>{paused ? "Reprendre" : "Pause"}</button> : null}</header>
     {activeItem ? <article className={rankingReviewStyles.marqueeEntry}>
-      <p className={rankingReviewStyles.marqueeMeta}><strong>{activeItem.pseudo}</strong><span>{CONTEST_CONSUMPTION_METHOD_LABELS[activeItem.consumptionMethod]} · {formatContestDate(activeItem.validatedAt ?? activeItem.createdAt)}</span></p>
+      <p className={rankingReviewStyles.marqueeMeta}><strong translate="no">{activeItem.pseudo}</strong><span>{CONTEST_CONSUMPTION_METHOD_LABELS[activeItem.consumptionMethod]} · {formatContestDate(activeItem.validatedAt ?? activeItem.createdAt)}</span></p>
       <blockquote className={rankingReviewStyles.marqueeQuote}>{activeItem.excerpt}</blockquote>
       <p className={rankingReviewStyles.flowerName}>{activeItem.entryTitle}</p>
       <button type="button" className={rankingReviewStyles.action} onClick={() => onSelectReview(activeItem)} aria-label={`Ouvrir l'avis de ${activeItem.pseudo} pour voter`}>Lire cet avis <ChevronRight size={17} aria-hidden="true" /></button>
@@ -1606,7 +1606,7 @@ function ContestFeedReviewModal({ item, busy, error, onClose, onVote }: {
       </header>
       <div className={rankingReviewStyles.body} role="region" aria-label={`Avis de ${item.pseudo}`} tabIndex={0}>
         <div className={rankingReviewStyles.publicScore}><span>Note de cet avis</span><strong>{formatContestAverage(reviewAverage)}<small> / {CONTEST_SCORE_MAX}</small></strong><span>{reviewAverage === null ? "Notes incomplètes" : "Moyenne des critères"}</span></div>
-        <blockquote className={rankingReviewStyles.publicQuote}>{item.comment}</blockquote>
+        <blockquote className={rankingReviewStyles.publicQuote} translate="no">{item.comment}</blockquote>
         <div className={rankingReviewStyles.votes} role="group" aria-label="Donner mon avis sur cette critique">
           <button type="button" disabled={busy} onClick={() => onVote(item, 1)} className={rankingReviewStyles.vote} data-vote="up" aria-pressed={item.voteSummary?.viewerVote === 1} aria-label="Pouce haut"><ThumbsUp size={21} aria-hidden="true" />{item.voteSummary?.upvoteCount ?? "—"}</button>
           <button type="button" disabled={busy} onClick={() => onVote(item, -1)} className={rankingReviewStyles.vote} data-vote="down" aria-pressed={item.voteSummary?.viewerVote === -1} aria-label="Pouce bas"><ThumbsDown size={21} aria-hidden="true" />{item.voteSummary?.downvoteCount ?? "—"}</button>

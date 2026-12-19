@@ -109,7 +109,7 @@ export function ArenaFirstVisitTutorial({ label = "Comment fonctionne l’Arène
   }, [dismiss, open]);
 
   const modal = open ? (
-    <div className={styles.backdrop}>
+    <div className={styles.backdrop} data-kq-lang-portal>
       <section
         ref={dialogRef}
         role="dialog"

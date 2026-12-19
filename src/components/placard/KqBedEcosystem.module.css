@@ -147,7 +147,7 @@
 /* These reused stock cards retain their paper surfaces inside the dark cutaway. */
 .actionPanel :global([data-warehouse-supply]){color:#193d32}
 .actionPanel :global([data-warehouse-supply]) label{color:#193d32}
-.actionPanel :global([aria-label="Réserves du bac"]) :is(dt,small){color:#e2d5b6}
+.actionPanel :global(:is([aria-label="Réserves du bac"],[data-kq-fr-label="Réserves du bac"])) :is(dt,small){color:#e2d5b6}
 
 /* Vertical landmarks never sit on the plant's stem or the root dossier. */
 .cutawayJumps{display:grid;grid-template-columns:repeat(2,auto);gap:.24rem;pointer-events:auto}

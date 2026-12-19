@@ -47,7 +47,7 @@ export function KqFilThread({ root, snapshot, player, busy, onReply, onRetry, re
       {feedback(root)}
       {render(root.id)}
       {turns.map(turn => <div key={turn.id}><article className={styles.comment}><div className={styles.commentContent}>
-        <strong>Toi</strong><p>{turn.filText}</p>{feedback(turn)}</div></article>{render(turn.id)}</div>)}
+        <strong>Toi</strong><p translate="no">{turn.filText}</p>{feedback(turn)}</div></article>{render(turn.id)}</div>)}
       {waitingForReply && last && onReply && <p className={styles.filWaiting} role="status">{(retryNow ?? 0) - Date.parse(lastTurn.createdAt) < 45000
         ? "La réaction à ta dernière réponse peut prendre un instant." : "Pas encore de réaction à ta dernière réponse."}</p>}
       {!last && onRetry && <div className={styles.filRetry}>

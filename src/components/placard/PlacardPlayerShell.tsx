@@ -595,7 +595,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     if (view === "hub") {
       if (!overviewOpen) return;
       // The return button unmounts; resume before the recommendation, even while it loads.
-      surfaceRef.current?.querySelector<HTMLElement>('[data-placard-lobby][aria-label="Mon quartier"][tabindex="-1"]')?.focus({ preventScroll: true });
+      surfaceRef.current?.querySelector<HTMLElement>('[data-placard-lobby][tabindex="-1"]')?.focus({ preventScroll: true });
     } else if (!(requestedFlowerId && (view === "harvests" || (view === "workshop" && warehouseSection === "storage")))) {
       // The unified warehouse owns its heading. Keep the activity focusable while it loads.
       const target = warehouseView && !isTutorial

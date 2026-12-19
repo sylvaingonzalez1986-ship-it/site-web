@@ -66,3 +66,16 @@
   .map .heading { position:absolute; z-index:4; margin:2px; padding:0; min-height:0; }
   .map .heading .zoom { min-height:44px; }
 }
+
+/* The labels sit near the edges of the illustrated map. */
+@media (max-width: 700px) {
+  .map[data-arena-map]:not([data-map-zoomed]) .place .label strong {
+    font-size: clamp(11px, 3.3vw, 15px);
+    line-height: 1.15;
+  }
+  .map[data-arena-map]:not([data-map-zoomed]) .place[data-arena-activity="classement"] .label {
+    min-width: 44px;
+    max-width: 33vw;
+    padding-inline: 5px;
+  }
+}

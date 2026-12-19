@@ -1,5 +1,6 @@
 "use client";
 
+import { KqLanguageSwitch } from "@/components/placard/KqLanguage";
 import { useCallback, useId, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Gift } from "lucide-react";
@@ -29,6 +30,7 @@ export function KqBetaWelcome({ ownerId, connectionKey, enabled = true, notice =
   if (!enabled || dismissed) return children ?? null;
   if (notice === "reset") return createPortal(<AppDialog open onClose={close} labelledBy={titleId} closeLabel="Fermer l’avis de remise à zéro" closeOnBackdrop={false} className={styles.dialog} bodyClassName={styles.body} dialogProps={{ "data-beta-reset-notice": true }}
     footer={<button type="button" className={styles.play} onClick={close}>Reprendre ma partie</button>}>
+    <KqLanguageSwitch />
     <KqChapterHeading title="Ta partie repart de zéro" titleId={titleId} compact />
     {connectionKey === KQ_LIVING_BED_BETA_GENERATION ? <>
       <p>Le bac vivant et la croissance des plantes fonctionnent désormais ensemble.</p>
@@ -45,6 +47,7 @@ export function KqBetaWelcome({ ownerId, connectionKey, enabled = true, notice =
     <p>Ton compte reste le même. D’autres remises à zéro sont possibles en bêta.</p>
   </AppDialog>, document.body);
   return createPortal(<AppDialog open onClose={close} labelledBy={titleId} closeLabel="Fermer l’accueil bêta" className={styles.dialog} bodyClassName={styles.body} dialogProps={{ "data-beta-welcome": true }}>
+    <KqLanguageSwitch />
     <KqChapterHeading title="Le jeu est en bêta" titleId={titleId} compact />
     <p>Le quartier se construit avec toi. Un bug, une difficulté ou une idée ? <strong>Tes retours sont importants pour améliorer le jeu.</strong></p>
     <p>Sur la carte du quartier, ouvre la <strong>boîte aux lettres</strong> pour écrire à l’équipe.</p>

@@ -75,7 +75,7 @@ export function KqSupportPackOpening({ confirmed = false, cards, cardCount, busy
     };
   }, []);
   useEffect(() => {
-    if (cards.length) dialog.current?.querySelector<HTMLButtonElement>('[aria-label="Fermer le pack ouvert"]')?.focus({ preventScroll: true });
+    if (cards.length) dialog.current?.querySelector<HTMLButtonElement>(':is([aria-label="Fermer le pack ouvert"],[data-kq-fr-label="Fermer le pack ouvert"])')?.focus({ preventScroll: true });
   }, [cards.length]);
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId} data-mission-pack-opening onCancel={event => { event.preventDefault(); if (!busy || cards.length) onClose(); }}>
     <div className={styles.content} data-guide-pack-opened={confirmed && !api.isTutorial && !error && !busy && cards.length > 0 || undefined}>

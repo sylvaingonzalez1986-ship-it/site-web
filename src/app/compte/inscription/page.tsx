@@ -1,4 +1,5 @@
-﻿import Link from "@/components/navigation/NavigationLink";
+﻿import { KqLanguageScope, KqLanguageSwitch } from "@/components/placard/KqLanguage";
+import Link from "@/components/navigation/NavigationLink";
 import { AccountRegisterForm } from "@/components/account/AccountRegisterForm";
 import { sanitizeNextPath } from "@/lib/safe-next-path";
 import { isKqGameOpen } from "@/lib/kanab-quest-player-access";
@@ -14,10 +15,11 @@ export default async function AccountRegisterPage({
   const initialReferralCode = params.ref || "";
   const loginHref = `/compte/connexion?next=${encodeURIComponent(nextUrl)}${initialReferralCode ? `&ref=${encodeURIComponent(initialReferralCode)}` : ""}`;
 
-  return (
+  const form = (
     <section className="section-band account-page bg-mint halftone-overlay paper-grain pt-36">
       <div className="retro-container max-w-xl">
         <div className="cartoon-border bg-cream p-8">
+          {enteringGame && <KqLanguageSwitch />}
           <h1 className="section-title">Créer un compte</h1>
           <p className="mt-3 text-charcoal">
             {enteringGame
@@ -41,4 +43,5 @@ export default async function AccountRegisterPage({
       </div>
     </section>
   );
+  return enteringGame ? <KqLanguageScope>{form}</KqLanguageScope> : form;
 }

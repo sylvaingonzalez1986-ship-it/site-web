@@ -43,3 +43,9 @@
 
 .releaseNotice { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; margin:0 0 12px; padding:9px 13px; border:1px solid #deb567; border-radius:6px; background:#184e48; color:#fff4d8; font-size:.875rem; line-height:1.45; }
 .releaseNotice strong { color:#ffda81; }
+
+@media (max-width: 420px) {
+  .home .topBar { gap: 6px; align-items: center; }
+  .home .brand h1 { font-size: clamp(24px, 7.5vw, 31px); }
+  .home .brand svg { width: 30px; height: 30px; }
+}

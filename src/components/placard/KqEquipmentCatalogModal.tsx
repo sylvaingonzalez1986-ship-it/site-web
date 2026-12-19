@@ -1,5 +1,6 @@
 "use client";
 
+import { useKqLanguage } from "@/components/placard/KqLanguage";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -217,6 +218,7 @@ function LegacyKqEquipmentCatalogModal({
   const [pending, setPending] = useState<"load" | "purchase" | "equip" | null>("load");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const { t } = useKqLanguage();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<KqEquipmentCategory | "all" | "owned" | "commerce" | "care">(workshopOnly ? "processing" : "all");
   const [careBusy, setCareBusy] = useState(false);
@@ -317,7 +319,7 @@ function LegacyKqEquipmentCatalogModal({
       if (workshopOnly && !isKqSharedEquipment(equipment.code)) return false;
       if (category === "owned" && !snapshot.ownedCodes.includes(equipment.code)) return false;
       if (category !== "all" && category !== "owned" && equipment.category !== category) return false;
-      if (normalizedQuery && !`${equipment.name} ${equipment.shortDescription} ${equipment.specification}`.toLocaleLowerCase("fr-FR").includes(normalizedQuery)) return false;
+      if (normalizedQuery && ![equipment.name, equipment.shortDescription, equipment.specification].flatMap(value => [value, t(value ?? "")]).join(" ").toLocaleLowerCase("fr-FR").includes(normalizedQuery)) return false;
       if (compatibleOnly && !getKqEquipmentRequirementState({
         equipment,
         ownedCodes: snapshot.ownedCodes,
@@ -343,7 +345,7 @@ function LegacyKqEquipmentCatalogModal({
       const accessible = (code: string) => snapshot.ownedCodes.includes(code) || Boolean(snapshot.career && getChanvrierEquipmentAccess(snapshot.career, code).allowed);
       return Number(accessible(right.code)) - Number(accessible(left.code));
     }) : sorted;
-  }, [affordableOnly, cartCodes, category, compatibleOnly, query, recommendedEquipmentCode, snapshot, snapshotReady, sortMode, workshopOnly]);
+  }, [affordableOnly, cartCodes, category, compatibleOnly, query, t, recommendedEquipmentCode, snapshot, snapshotReady, sortMode, workshopOnly]);
 
   const selectedEquipment = selectedCode && snapshot && snapshotReady
     ? snapshot.catalog.find((equipment) => equipment.code === selectedCode) ?? null

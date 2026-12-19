@@ -60,7 +60,7 @@ export function KqCareerProgress({ career, profile: savedProfile, compact = fals
         </div>
         <div className={styles.identityText}>
           <small>{isTutorial ? "Parcours de démonstration" : profile?.gender === "female" ? "Ton métier de Chanvrière" : "Ton métier de Chanvrier"}</small>
-          <strong className={styles.nickname}>{profile?.nickname ?? (isTutorial ? "Chanvrier d’essai" : "Ton chanvrier")}</strong>
+          <strong translate="no" className={styles.nickname}>{profile?.nickname ?? (isTutorial ? "Chanvrier d’essai" : "Ton chanvrier")}</strong>
           {editor && character && !isTutorial && <button type="button" className={styles.editAppearance} onClick={editor.open}>Modifier mon personnage</button>}
           <div className={styles.identityMeta}>
             {career && <strong><KqCareerCrest level={career.level} /> {kqGradeName(career.level, profile?.gender)}</strong>}

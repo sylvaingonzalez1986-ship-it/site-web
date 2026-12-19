@@ -53,7 +53,7 @@ export function KqReleveWorkshop({ onComplete }: { onComplete?: () => void }) {
   useEffect(() => {
     const key = place === 'catalog' && !state.careerRead ? 'careerRead' : place === 'machines' && progress.transformed && !state.maintenanceRead ? 'maintenanceRead' : null;
     if (!key) return;
-    const selector = key === 'careerRead' ? '[data-workshop-tiers]' : '[aria-label="Entretien de la machine"]';
+    const selector = key === 'careerRead' ? '[data-workshop-tiers]' : ':is([aria-label="Entretien de la machine"],[data-kq-fr-label="Entretien de la machine"])';
     let recorded = false;
     const seen = new IntersectionObserver(entries => {
       if (recorded || !entries.some(entry => entry.isIntersecting)) return;

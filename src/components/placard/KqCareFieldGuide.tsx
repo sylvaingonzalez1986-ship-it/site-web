@@ -1,4 +1,5 @@
 "use client";
+import { useKqLanguage } from "@/components/placard/KqLanguage";
 import { BookOpen, ChevronDown, Search, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { searchKqFieldGuide } from "@/lib/kanab-quest-care-guide";
@@ -10,6 +11,7 @@ export function KqCareFieldGuide({ onSelectHypothesis, inline, compact, external
   onSelectHypothesis?: (title: string) => void; inline?: boolean; externalQuery?: string;
   compact?: boolean; returnLabel?: string;
 } = {}) {
+  const { t, lang } = useKqLanguage();
   const searchId = useId();
   const headingId = useId();
   const guideRef = useRef<HTMLDetailsElement>(null);
@@ -17,7 +19,7 @@ export function KqCareFieldGuide({ onSelectHypothesis, inline, compact, external
   const [query, setQuery] = useState("");
   const [browse, setBrowse] = useState(false);
   const activeQuery = (externalQuery ?? query).trim();
-  const matches = activeQuery || browse ? searchKqFieldGuide(activeQuery) : [];
+  const matches = activeQuery || browse ? searchKqFieldGuide(activeQuery, { translate: t }) : [];
   function closeGuide(toCulture = false) {
     const guide = guideRef.current;
     if (!guide) return;
@@ -39,14 +41,15 @@ export function KqCareFieldGuide({ onSelectHypothesis, inline, compact, external
         </div>
       </search>
       <div className={styles.guideSamples} aria-label="Exemples de symptômes">
-        {sampleClues.map(clue => <button key={clue} type="button" data-guide-clue={clue} className={styles.qualityLink} aria-pressed={query === clue} onClick={() => setQuery(clue)}>{clue}</button>)}
+        {sampleClues.map(clue => <button key={clue} type="button" data-guide-clue={clue} className={styles.qualityLink} aria-pressed={query === t(clue)} onClick={() => setQuery(t(clue))}>{clue}</button>)}
       </div>
       {!activeQuery && <button type="button" className={styles.guideBrowse} aria-expanded={browse} onClick={() => setBrowse(!browse)}>
         {browse ? "Masquer la liste des fiches" : "Parcourir toutes les fiches"}
       </button>}
     </>}
     {(activeQuery || browse) && <p role="status">{matches.length > 0
-      ? `${matches.length} fiche${matches.length > 1 ? "s" : ""} à comparer`
+      ? lang === "en" ? `${matches.length} ${matches.length === 1 ? "entry" : "entries"} to compare`
+        : `${matches.length} fiche${matches.length > 1 ? "s" : ""} à comparer`
       : "Aucune piste trouvée. Essaie un signe plus court, comme « nervures »."}</p>}
     {matches.length > 0 && <div className={styles.guideEntries}>{matches.map(entry => <details className={styles.guideCard} key={entry.id}>
       <summary>

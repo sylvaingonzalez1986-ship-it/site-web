@@ -1,4 +1,5 @@
 "use client";
+import { useKqLanguage } from "@/components/placard/KqLanguage";
 import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -28,6 +29,7 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
   hasHallReturn?: boolean;
   libraryOnly?: boolean;
 }) {
+  useKqLanguage("library");
   const [snapshot, setSnapshot] = useState<KqSchoolSnapshot | null>(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [reconnectHref, setReconnectHref] = useState('');
   const section = libraryOnly ? "learn" : resolveKqSchoolSection(initialSection, initialModuleId, initialPassageId);

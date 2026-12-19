@@ -140,12 +140,23 @@ const fieldIndex = fieldGuide.map(entry => ({
   words: new Set(wordsIn([entry.title, entry.family, entry.signs, entry.distinguish, observedWords[entry.id]].join(" ")).map(singular)),
 }));
 
-export function searchKqFieldGuide(query: string, { requireClue = false }: { requireClue?: boolean } = {}) {
-  const words = [...new Set(wordsIn(query).filter(word => !searchStopWords.has(word)).map(singular))];
+// Preserve the same symptom matches when a player switches language mid-search.
+const clueAliases = new Map([
+  ["green veins", "nervures vertes"], ["silver streaks", "stries argentées"],
+  ["white spots", "taches blanches"], ["drooping leaves", "feuilles qui tombent"],
+]);
+
+export function searchKqFieldGuide(query: string, { requireClue = false, translate }: { requireClue?: boolean; translate?: (text: string) => string } = {}) {
+  const source = clueAliases.get(query.trim().toLowerCase()) ?? query;
+  const words = [...new Set(wordsIn(source).filter(word => !searchStopWords.has(word)).map(singular))];
   if (!words.length && requireClue) return [];
-  const exact = fieldIndex.filter(({ words: index }) => words.every(word => index.has(word)));
+  const pool = translate ? fieldIndex.map(({ entry, words }) => ({
+    entry,
+    words: new Set([...words, ...wordsIn([entry.title, entry.family, entry.signs, entry.distinguish, observedWords[entry.id]].map(translate).join(" ")).map(singular)]),
+  })) : fieldIndex;
+  const exact = pool.filter(({ words: index }) => words.every(word => index.has(word)));
   if (exact.length || !words.length) return exact.map(({ entry }) => entry);
-  return fieldIndex.filter(({ words: index }) => words.every(word =>
+  return pool.filter(({ words: index }) => words.every(word =>
     index.has(word) || (word.length >= 4 && [...index].some(candidate => candidate.startsWith(word))),
   )).map(({ entry }) => entry);
 }

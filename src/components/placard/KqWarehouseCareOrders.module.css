@@ -283,7 +283,7 @@
 .careRow small { margin-top: .13rem; color: #29443a; font-size: .8rem; }
 .hubTools { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: .35rem; border-top: 1px solid #28564c44; }
 .hubTools > button { flex: 1 1 5.2rem; }
-.careHub button, .planShelfButton, .tools[aria-label="Suivi des interventions"] button {
+.careHub button, .planShelfButton, .tools:is([aria-label="Suivi des interventions"],[data-kq-fr-label="Suivi des interventions"]) button {
   min-height: 44px;
   min-width: 44px;
   border: 2px solid transparent;

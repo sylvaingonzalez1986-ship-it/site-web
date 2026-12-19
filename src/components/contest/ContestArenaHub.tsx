@@ -1,5 +1,6 @@
 "use client";
 
+import { KqLanguageSwitch } from "@/components/placard/KqLanguage";
 import { KqEstranCoast, KqEstranSeal } from "../placard/KqEstran";
 import { type ArenaLobbyMode } from "@/lib/arena-lobby";
 import { ARENA_OPENING_MESSAGE } from "@/lib/arena-opening";
@@ -26,6 +27,7 @@ export function ContestArenaHub({ activitiesLocked = false, notebookOpen = true,
     <main data-world="arena" data-lobby-mode={initialMode} className={`${retro.gameSurface} ${styles.home}`}>
       <header className={styles.topBar}>
         <div className={styles.brand}><KqEstranSeal size={62} /><h1>L’Arène<span>.</span></h1></div>
+        <KqLanguageSwitch />
         <span className={styles.horizon}><KqEstranCoast /></span>
       </header>
 

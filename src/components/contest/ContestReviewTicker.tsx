@@ -74,7 +74,7 @@ export function ContestReviewTicker({
               </div>
             ) : null}
             <div className="flex flex-col justify-between">
-              <p className="font-mono text-[11px] font-bold uppercase leading-relaxed tracking-[0.16em] text-[#9eb27f]">
+              <p className="font-mono text-[11px] font-bold uppercase leading-relaxed tracking-[0.16em] text-[#9eb27f]" translate="no">
                 {activeItem.pseudo}
                 {activeItem.methodLabel ? ` / ${activeItem.methodLabel}` : ""}
                 {activeItem.stamp ? ` / ${activeItem.stamp}` : ""}

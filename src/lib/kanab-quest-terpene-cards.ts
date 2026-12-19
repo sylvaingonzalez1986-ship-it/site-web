@@ -80,11 +80,11 @@ export function getTerpeneAromaVisuals(item: TerpeneCompound): TerpeneAromaVisua
   return keys.map(key => TERPENE_AROMA_ART[key]);
 }
 
-export function filterTerpeneCards(query: string, family: TerpeneAromaFamily | 'all' = 'all') {
+export function filterTerpeneCards(query: string, family: TerpeneAromaFamily | 'all' = 'all', translate?: (text: string) => string) {
   const words = normalizeCannabisSearch(query).split(' ').filter(Boolean);
   return TERPENE_CARDS.filter(item => {
     if (family !== 'all' && !item.aroma.families.includes(family)) return false;
-    const text = normalizeCannabisSearch([item.name, ...item.synonyms, item.aroma.description, ...item.otherPlants.map(plant => plant.name)].join(' '));
+    const text = normalizeCannabisSearch([item.name, ...item.synonyms, item.aroma.description, ...item.otherPlants.map(plant => plant.name)].flatMap(value => translate ? [value, translate(value)] : [value]).join(' '));
     const tokens = text.split(' ');
     return words.every(word => tokens.some(token => token.startsWith(word)));
   });

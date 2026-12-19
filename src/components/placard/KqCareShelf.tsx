@@ -1,5 +1,6 @@
 "use client";
 
+import { useKqLanguage } from "@/components/placard/KqLanguage";
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref, type RefObject } from "react";
 import Image from "next/image";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
@@ -91,6 +92,7 @@ export function KqCareShelf({ products, selectedProductId, onSelect, onUnavailab
   const [carried, setCarried] = useState<KqCareShelfProduct | null>(null);
   const carriedArtwork = carried ? getKqCareProductArtwork(carried.id) : undefined;
   const track = useRef<HTMLDivElement>(null);
+  const { t } = useKqLanguage();
   const canvas = useRef<HTMLCanvasElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const ghostModel = useRef<HTMLCanvasElement>(null);
@@ -138,13 +140,13 @@ export function KqCareShelf({ products, selectedProductId, onSelect, onUnavailab
 
   useEffect(() => {
     if (!canvas.current || !track.current) return;
-    const scene = mountCareShelfScene(canvas.current, track.current, sceneProducts);
+    const scene = mountCareShelfScene(canvas.current, track.current, sceneProducts, t);
     shelfScene.current = scene;
     return () => {
       shelfScene.current = undefined;
       scene?.cleanup();
     };
-  }, [sceneProducts]);
+  }, [sceneProducts, t]);
 
   function chooseFamily(next: CareShelfFamily) {
     if (next === family) return;

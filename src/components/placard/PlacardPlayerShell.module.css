@@ -451,3 +451,11 @@
   font: 600 .78rem/1.2 var(--font-body), sans-serif;
   overflow-wrap: anywhere;
 }
+
+.sidebar .drawerHeader { flex-wrap: wrap; }
+.navDrawer .drawerHeader > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 370px) {
+  .navDrawer .drawerHeader { padding-inline: 4px; gap: 4px; }
+  .navDrawer .drawerHeader h2 { font-size: 1.07rem; }
+  .navDrawer .drawerLocation { font-size: .75rem; }
+}

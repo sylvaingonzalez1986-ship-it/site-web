@@ -1,4 +1,5 @@
 "use client";
+import { useKqLanguage } from "@/components/placard/KqLanguage";
 import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, BatteryCharging, BookOpen, Brain, Check, Clock3, Handshake, Instagram, RefreshCw, ShieldAlert, Sparkles, Users } from "lucide-react";
@@ -77,6 +78,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   const player = useKqSocialPlayer();
   const owner = useRef<string | null>(null);
   const [accountIssue, setAccountIssue] = useState<"changed" | "unverified" | null>(null);
+  useKqLanguage("social");
   const [snapshot, setSnapshot] = useState<KqSocialSnapshot | null>(null);
   const socialRef = useRef<HTMLElement>(null);
   useKqSocialKeyboard(socialRef, !!snapshot);

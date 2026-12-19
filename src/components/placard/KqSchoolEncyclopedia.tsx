@@ -1,8 +1,9 @@
 ﻿"use client";
+import { useKqLanguage } from "@/components/placard/KqLanguage";
 import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
 import dynamic from 'next/dynamic';
-import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useId, useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
 import { ArrowLeft, ArrowRight, Pause, Play, Search, X } from "lucide-react";
 import { CANNABIS_REFERENCE_TOPICS, loadCannabisReferenceCatalog, normalizeCannabisSearch as normalize } from "@/lib/kanab-quest-cannabis-reference";
 import type { CannabisReferenceArticle, CannabisReferenceCatalog, CannabisReferenceTerm, CannabisTopicId } from "@/lib/kanab-quest-cannabis-reference-types";
@@ -37,7 +38,7 @@ const ARTICLE_ARTWORK: Readonly<Record<string, string>> = {
 };
 const firstLetter = (text: string) => { const letter = normalize(text).charAt(0).toUpperCase(); return /^[A-Z]$/.test(letter) ? letter : "#"; };
 const plainActivation = (event: MouseEvent<HTMLAnchorElement>) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-const alphabetically = (a: CannabisReferenceArticle, b: CannabisReferenceArticle) => a.title.localeCompare(b.title, "fr");
+
 function restore(initialShelfId?: string): LibraryState {
   const requestedTopic = initialShelfId && TOPIC_IDS.includes(initialShelfId) ? initialShelfId as CannabisTopicId : undefined;
   const fallback: LibraryState = requestedTopic ? { ...INITIAL, view: 'topic', topicId: requestedTopic } : INITIAL;
@@ -52,6 +53,9 @@ function restore(initialShelfId?: string): LibraryState {
 function remember(state: LibraryState) { try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* Browsing also works without session storage. */ } }
 
 export function KqSchoolEncyclopedia({ onOpen, initialShelfId, libraryOnly = false }: KqSchoolEncyclopediaProps) {
+  const { t, lang } = useKqLanguage("library");
+  const alphabetically = useCallback((a: CannabisReferenceArticle, b: CannabisReferenceArticle) =>
+    t(a.title).localeCompare(t(b.title), lang), [t, lang]);
   const [state, setState] = useState<LibraryState>(() => restore(initialShelfId));
   const [readingPaused, setReadingPaused] = useState(false);
   const [catalog, setCatalog] = useState<CannabisReferenceCatalog>();
@@ -98,17 +102,17 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId, libraryOnly = fal
       focusNext.current = false;
     }
   }, [catalog, isHistory, state, titleId]);
-  const articles = useMemo(() => [...(catalog?.articles || []), ...(catalog?.records || [])].sort(alphabetically), [catalog]);
+  const articles = useMemo(() => [...(catalog?.articles || []), ...(catalog?.records || [])].sort(alphabetically), [catalog, alphabetically]);
   const searching = view === "search";
-  const indexed = useMemo(() => searching ? articles.map(article => ({ article, title: normalize(article.title), text: normalize([article.title, article.lead, ...(article.facts || []).flatMap(fact => [fact.label, fact.value]), ...article.sections.flatMap(section => [section.title, ...section.paragraphs])].join(" ")) })) : [], [articles, searching]);
+  const indexed = useMemo(() => searching ? articles.map(article => ({ article, title: normalize(t(article.title)), text: normalize([article.title, article.lead, ...(article.facts || []).flatMap(fact => [fact.label, fact.value]), ...article.sections.flatMap(section => [section.title, ...section.paragraphs])].flatMap(value => [value, t(value)]).join(" ")) })) : [], [articles, searching, t]);
   const words = normalize(query).split(" ").filter(Boolean);
   const matches = indexed.filter(item => words.length && words.every(word => item.text.includes(word))).sort((a, b) => {
     const rank = (item: typeof a) => item.title === normalize(query) ? 3 : item.title.includes(normalize(query)) ? 2 : words.every(word => item.title.includes(word)) ? 1 : 0;
     return rank(b) - rank(a) || alphabetically(a.article, b.article);
   }).map(item => item.article);
-  const terms = useMemo(() => [...(catalog?.terms || [])].sort((a, b) => a.term.localeCompare(b.term, "fr")), [catalog]);
-  const symptomMatches = searching && words.length ? searchKqFieldGuide(query, { requireClue: true }) : [];
-  const matchingTerms = terms.filter(term => words.length && words.every(word => normalize(`${term.term} ${term.definition}`).includes(word)));
+  const terms = useMemo(() => [...(catalog?.terms || [])].sort((a, b) => t(a.term).localeCompare(t(b.term), lang)), [catalog, lang, t]);
+  const symptomMatches = searching && words.length ? searchKqFieldGuide(query, { requireClue: true, translate: t }) : [];
+  const matchingTerms = terms.filter(term => words.length && words.every(word => normalize(`${term.term} ${term.definition} ${t(term.term)} ${t(term.definition)}`).includes(word)));
   const topic = catalog?.topics.find(item => item.id === topicId);
   const topicArticles = catalog?.articles.filter(article => article.topicId === topicId) || [];
   const allTopicRecords = (catalog?.records || []).filter(article => article.topicId === topicId);
@@ -116,11 +120,11 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId, libraryOnly = fal
   const topicRecords = (catalog?.records || []).filter(article => {
     if (article.topicId !== topicId) return false;
     if (!recordQuery.trim()) return true;
-    const text = normalize([article.title, article.lead, ...(article.facts || []).flatMap(fact => [fact.label, fact.value]), ...article.sections.flatMap(section => [section.title, ...section.paragraphs])].join(" "));
+    const text = normalize([article.title, article.lead, ...(article.facts || []).flatMap(fact => [fact.label, fact.value]), ...article.sections.flatMap(section => [section.title, ...section.paragraphs])].flatMap(value => [value, t(value)]).join(" "));
     return recordWords.length > 0 && recordWords.every(word => text.includes(word));
   }).sort(alphabetically);
-  const alphabetArticles = articles.filter(article => firstLetter(article.title) === letter);
-  const alphabetTerms = terms.filter(term => firstLetter(term.term) === letter);
+  const alphabetArticles = articles.filter(article => firstLetter(t(article.title)) === letter);
+  const alphabetTerms = terms.filter(term => firstLetter(t(term.term)) === letter);
   const featured = catalog?.articles.find(article => article.id === "ref-cannabis-sativa") || catalog?.articles.find(article => article.topicId === "botany") || catalog?.articles[0];
 
   function navigate(next: Partial<LibraryState>) { focusNext.current = true; returnTarget.current = { id: undefined, y: undefined }; setState({ ...INITIAL, ...next }); }
@@ -200,9 +204,9 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId, libraryOnly = fal
             {state.topicSection !== 'records' || !allTopicRecords.length ? articleList(topicArticles, false, true) : <section className={styles.records}><h3 ref={recordHeading} tabIndex={-1}>Fiches de référence</h3><label className={styles.recordSearch} htmlFor={recordSearchId}>Rechercher une fiche<input id={recordSearchId} type="search" value={recordQuery} maxLength={100} onChange={event => setState(previous => ({ ...previous, recordQuery: event.target.value, recordPage: 1, returnTo: undefined }))}/></label><p className={styles.meta} role="status">{topicRecords.length} fiche{topicRecords.length > 1 ? "s" : ""}</p>{articleList(pageItems(topicRecords, recordPage), false, true)}{!topicRecords.length ? <p>Aucune fiche ne correspond à ce mot.</p> : null}{pagination(topicRecords.length, true)}</section>}
           </>}
         </> : null}
-        {view === "index" ? <section><h3>Articles A–Z</h3>{alphabet(articles.map(article => firstLetter(article.title)))}<p className={styles.count} role="status">{alphabetArticles.length} article{alphabetArticles.length > 1 ? "s" : ""} à la lettre {letter}.</p>{articleList(pageItems(alphabetArticles), true)}{pagination(alphabetArticles.length)}</section> : null}
-        {view === "glossary" ? <section><h3>Lexique A–Z</h3>{alphabet(terms.map(term => firstLetter(term.term)))}<p className={styles.count} role="status">{alphabetTerms.length} définition{alphabetTerms.length > 1 ? "s" : ""} à la lettre {letter}.</p>{termList(pageItems(alphabetTerms))}{pagination(alphabetTerms.length)}</section> : null}
-        {view === "search" ? <section data-reference-results><h3>Résultats pour « {query.trim()} »</h3>{symptomMatches.length > 0 && <KqCareFieldGuide inline externalQuery={query} />}<p className={styles.count} role="status">{matches.length} article{matches.length > 1 ? "s" : ""}{matchingTerms.length ? ` · ${matchingTerms.length} définition${matchingTerms.length > 1 ? "s" : ""}` : ""}</p>{articleList(pageItems(matches), true, true)}{pagination(matches.length)}{matchingTerms.length ? <section className={styles.definitions}><h3>Définitions</h3>{termList(matchingTerms.slice(0, 6))}{matchingTerms.length > 6 ? <p className={styles.meta}>Les autres définitions sont classées dans le lexique A–Z.</p> : null}</section> : null}{!matches.length && !matchingTerms.length && !symptomMatches.length ? <p>Aucun résultat pour ce terme. Essaie un autre mot ou consulte les rayons.</p> : null}</section> : null}
+        {view === "index" ? <section><h3>Articles A–Z</h3>{alphabet(articles.map(article => firstLetter(t(article.title))))}<p className={styles.count} role="status">{alphabetArticles.length} article{alphabetArticles.length > 1 ? "s" : ""} à la lettre {letter}.</p>{articleList(pageItems(alphabetArticles), true)}{pagination(alphabetArticles.length)}</section> : null}
+        {view === "glossary" ? <section><h3>Lexique A–Z</h3>{alphabet(terms.map(term => firstLetter(t(term.term))))}<p className={styles.count} role="status">{alphabetTerms.length} définition{alphabetTerms.length > 1 ? "s" : ""} à la lettre {letter}.</p>{termList(pageItems(alphabetTerms))}{pagination(alphabetTerms.length)}</section> : null}
+        {view === "search" ? <section data-reference-results><h3 translate="no">{lang === "en" ? `Results for “${query.trim()}”` : `Résultats pour « ${query.trim()} »`}</h3>{symptomMatches.length > 0 && <KqCareFieldGuide inline externalQuery={query} />}<p className={styles.count} role="status">{matches.length} article{matches.length > 1 ? "s" : ""}{matchingTerms.length ? ` · ${matchingTerms.length} définition${matchingTerms.length > 1 ? "s" : ""}` : ""}</p>{articleList(pageItems(matches), true, true)}{pagination(matches.length)}{matchingTerms.length ? <section className={styles.definitions}><h3>Définitions</h3>{termList(matchingTerms.slice(0, 6))}{matchingTerms.length > 6 ? <p className={styles.meta}>Les autres définitions sont classées dans le lexique A–Z.</p> : null}</section> : null}{!matches.length && !matchingTerms.length && !symptomMatches.length ? <p>Aucun résultat pour ce terme. Essaie un autre mot ou consulte les rayons.</p> : null}</section> : null}
       </>}
     </div>
     {terpeneCard ? <KqTerpeneCardDialog initialId={terpeneCard.id} ids={terpeneCard.ids} onClose={() => setTerpeneCard(undefined)} onRead={id => readEntry(id)}/> : null}

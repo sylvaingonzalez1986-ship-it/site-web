@@ -21,7 +21,7 @@ function Avatar({ author, player, ring = false }: { author: Author; player: KqSo
 }
 
 function Identity({ author, player, subtitle, ring = false }: { author: Author; player: KqSocialPlayer; subtitle?: string; ring?: boolean }) {
-  return <div className={styles.identity}><Avatar author={author} player={player} ring={ring} /><div><strong>{author.name}</strong><span>{subtitle ?? author.handle}</span></div></div>;
+  return <div className={styles.identity}><Avatar author={author} player={player} ring={ring} /><div><strong translate="no">{author.name}</strong><span>{subtitle ?? author.handle}</span></div></div>;
 }
 
 export function Illustration({ scenarioId, image, imageAlt, artwork, player, compact = false }: { scenarioId: string; image: Feed["image"]; imageAlt: string; artwork?: Feed["artwork"]; player: KqSocialPlayer; compact?: boolean }) {
@@ -84,6 +84,6 @@ export function KqSocialPublishedPost({ entry, player, children }: { entry: KqSo
   }
   return <div className={`${styles.feed} ${styles.published}`} data-social-feed={entry.platform} data-social-published={entry.id}>
     <header className={styles.publishedHeading}><span>Ta publication enregistrée</span><small>Kanab Quest · simulation</small></header>
-    <article className={styles.originalPost}><header className={styles.postHeader}><Identity author={publication.author} player={player} ring={entry.platform === "instagram"} /><Send size={17} aria-hidden="true" /></header>{!publication.textOnly && entry.platform === "instagram" ? <Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /> : null}<div className={styles.postBody}><p className={styles.caption}>{publication.text}</p>{!publication.textOnly && entry.platform === "x" ? <div className={styles.attachment} data-social-attachment><Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /></div> : null}<PostGlyphs platform={entry.platform} /></div><Comments comments={publication.comments} platform={entry.platform} player={player} />{children}</article>
+    <article className={styles.originalPost}><header className={styles.postHeader}><Identity author={publication.author} player={player} ring={entry.platform === "instagram"} /><Send size={17} aria-hidden="true" /></header>{!publication.textOnly && entry.platform === "instagram" ? <Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /> : null}<div className={styles.postBody}><p className={styles.caption} translate={entry.filText ? "no" : undefined}>{publication.text}</p>{!publication.textOnly && entry.platform === "x" ? <div className={styles.attachment} data-social-attachment><Illustration scenarioId={entry.scenarioId} image={publication.image} imageAlt={publication.imageAlt} artwork={publication.artwork} player={player} compact /></div> : null}<PostGlyphs platform={entry.platform} /></div><Comments comments={publication.comments} platform={entry.platform} player={player} />{children}</article>
   </div>;
 }
