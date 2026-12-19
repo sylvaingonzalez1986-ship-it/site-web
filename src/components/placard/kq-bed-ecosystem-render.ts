@@ -201,44 +201,78 @@ function minerals(c:Pen,s:KqEcosystemScene,r:Random) {
     }
   }
 }
-// Growth clips the same seeded skeleton on each visit; no rolling random seed.
-function rootNetwork(c:Pen,s:KqEcosystemScene){
+// Fixed geometry for a seed-grown plant. Extension and branching follow the
+// existing visual clock. Neither weather nor a redraw can move an old junction.
+type RootAxis={pts:Point[];width:number;order:number};
+export function kqBedRootGeometry(s:Pick<KqEcosystemScene,"roots"|"branches"|"seed">){
   const root=unit(s.roots??0),spread=unit(s.branches??root);
-  if(!root)return {threads:[],nutrientTargets:[]};
-  const paths:{pts:Point[];width:number}[]=[];
-  function grow(x:number,y:number,direction:number,L:number,w:number,amount:number,seed:number,depth:number){
-    if(amount<=0||y>513)return;
-    const r=rng(seed),steps=max(6,Math.ceil(L/6)),pts=[{x,y}];
-    let a=direction;
-    for(let j=1;j<=steps;j++){
-      const u=(j-1)/steps;if(u>=amount)break;
-      const len=min(L/steps,(amount-u)*L);
-      a+=.16*(direction-a)+(r()-.5)*(.5+depth*.09);
-      if(depth===1)a+=.029*(PI/2-a);
-      x+=len*cos(a);y+=len*sin(a);if(y>515||y<123)break;
-      pts.push({x,y});
-      const stride=[4,3,3][depth]??6;
-      if(depth<3&&j%stride===1&&j>1){
-        const d=(((j-1)/stride)%2?1:-1);
-        const child=depth===0?(d===1?.37:PI-.37):a+d*(.5+r()*.84);
-        const length=depth===0?(114+192*r())*(1-.59*u):L*(.17+.24*r());
-        const visible=min(smooth((amount-u)*3.65),smooth((spread-u*.58)*3.55));
-        grow(x,y,child,length,w*(depth===0?.41:.39),visible,seed*29+j,depth+1);
+  const collar={x:500,y:123},paths:RootAxis[]=[];
+  // Drawing units, not measured diameters. Keep the radicle thinner than
+  // the seedling stem (2.45) and thicken older tissue as the crown develops.
+  const maxLength=376,diameter=1.18+3.46*smooth(root)*(.55+.45*spread);
+  const lateralGrowth=unit(.36*Math.sqrt(spread)+1.3*spread);
+  function grow(start:Point,direction:number,length:number,width:number,seed:number,order:number){
+    const pts=[start],r=rng(seed);
+    const step=order===1?6:4;
+    let a=direction,side=r()<.5?-1:1;
+    let fork=order===0?3:3+floor(2*r());
+    for(let j=1;(j-1)*step<length;j++){
+      const len=min(step,length-(j-1)*step);
+      a+=.21*(direction-a)+(r()-.5)*(.47+order*.075);
+      if(order===1)a+=.034*(PI/2-a);
+      const prev=pts[j-1];
+      const p={x:prev.x+len*cos(a),y:prev.y+len*sin(a)};
+      if(p.y>515||p.y<123||p.x<0||p.x>1000)break;
+      pts.push(p);
+      if(order>=3||j!==fork)continue;
+      // Only a completed segment can sprout. The youngest part stays bare.
+      const behind=length-j*step-(order===0?8:5);
+      const angle=order===0?PI/2-side*(.83+.58*r()):a+side*(.49+.78*r());
+      const limit=order===0?(108+175*r())*(1-.64*j*step/maxLength)*lateralGrowth
+        :order===1?25+42*r():6+15*r();
+      const child=min(limit,behind*(order===0?.85:.45));
+      if(child>.4){
+        const thickness=order===0?.59+1.16*smooth(child/120):order===1?.44+.32*smooth(child/46):.32;
+        // The shared point is also the route back to the stem for uptake.
+        grow(p,angle,child,thickness,seed*29+j,order+1);
       }
+      side=-side;
+      fork+=order===0?(j<10?3+floor(2*r()):5+floor(3*r())):3+floor(3*r());
     }
-    if(pts.length>1)paths.push({pts,width:w});
+    if(pts.length>1)paths.push({pts,width,order});
   }
-  grow(500,123,1.58,376,6.5,root,s.seed*89+137,0);
-  for(const shadow of [true,false]){
-    c.save();if(shadow)c.translate(.87,1.35);
-    for(const {pts,width} of paths){
-      for(let i=1;i<pts.length;i++){
-        const p=pts[i-1],q=pts[i],w=width*(1-.86*i/pts.length);
-        line(c,p.x,p.y,q.x,q.y,shadow?'#130c09a6':width>2?'#d8ae6f':width>1?'#dbc293':'#eed6a8c9',max(.24,w)*(shadow?1.5:1));
-        if(!shadow&&w>1.3)line(c,p.x-.34*w,p.y-.15*w,q.x-.34*w,q.y-.15*w,'#fff1c4b8',.22*w);
+  grow(collar,PI/2,maxLength*root,diameter,s.seed*89+137,0);
+  return {collar,paths};
+}
+
+function rootNetwork(c:Pen,s:KqEcosystemScene,hits:KqEcosystemHit[]){
+  const {collar,paths}=kqBedRootGeometry(s);
+  const pivot=paths.at(-1);
+  if(!pivot)return {threads:[],nutrientTargets:[]};
+  const focus=pivot.pts[min(24,Math.ceil((pivot.pts.length-1)*.68))];
+  const action="Leur extension illustre le stade de la plante.";
+  hits.push({...focus,id:"roots-0",kind:"roots",label:"Racines",action,detail:action});
+  // Young roots are pale cylinders with a short tapered tip. A broad shadow
+  // or a continuous gold highlight would make a new root look like a tuber.
+  for(const {pts,width,order} of paths){
+    const taper=order===0?.16+.54*smooth((width-1.18)/3.46):.48;
+    for(let i=1;i<pts.length;i++){
+      const p=pts[i-1],q=pts[i],t=(i-.5)/(pts.length-1);
+      const w=width*(1-taper*t)*(1-.42*smooth((t-.8)/.2));
+      // Fine hairs just behind the growing tip, independent of fungal threads.
+      if(order===0&&i>1&&i<pts.length-1&&i>=pts.length-4){
+        const dx=(q.x-p.x)/4,dy=(q.y-p.y)/4;
+        for(let j=0;j<4;j++){
+          const x=p.x+(j+.5)*dx,y=p.y+(j+.5)*dy;
+          const side=(j%2?1:-1)*(1.2+.65*sin(17*i+5*j));
+          line(c,x,y,x+side*dy-.38*dx,y-side*dx-.38*dy,'#fff0cda0',.26);
+        }
       }
+      if(w>1.5)line(c,p.x+.32,p.y+.56,q.x+.32,q.y+.56,'#1c100953',w+1);
+      const color=w>2.2?'#ceb48a':order>=2?'#f0e2bcb3':order===1?'#f7e8c7e6':'#fff1d2';
+      line(c,p.x,p.y,q.x,q.y,color,w);
+      if(w>2.2)line(c,p.x-.22*w,p.y,q.x-.22*w,q.y,'#fff6d48f',.19*w);
     }
-    c.restore();
   }
   // An illustration of the confirmed root association, not a second fungus
   // simulation. A fixed seed keeps each strand in place as the network grows.
@@ -264,7 +298,7 @@ function rootNetwork(c:Pen,s:KqEcosystemScene){
     }
     c.restore();
   }
-  const candidates=paths.filter(path=>path.width<5).flatMap(path=>{
+  const candidates=paths.filter(path=>path.pts[0]!==collar).flatMap(path=>{
     const point=path.pts[Math.floor(path.pts.length*.69)];
     return point.y>150&&point.y<310?[point]:[];
   });
@@ -792,7 +826,6 @@ function populate(c:Pen,s:KqEcosystemScene,time:number,zoom:number,fungi:KqEcosy
   }
   if(s.mulch)hit('mulch',0,leafX,117,KQ_MULCH_LABELS[s.mulch],s.mulch==='jute'?'La toile protège sans nourrir le sol.':
     s.decay==null?'Couverture en surface.':s.decay>.9?'La couverture arrive en fin de cycle.':s.decay>.14?'Des fragments se détachent de la couverture.':'La matière recouvre le sol.');
-  if(s.roots)hit('roots',0,500,130+min(90,s.roots*260),'Racines','Leur extension illustre le stade de la plante.');
   hits.push(...fungi);
   for(let i=0;i<min(6,s.worms);i++){
     const p=worm(c,s,i,time,zoom);
@@ -1017,8 +1050,10 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
       if(scene.gallerySegments){
         for(const g of scene.gallerySegments)stationaryHits.push(drawGallery(c,g));
       }else for(let i=0;i<3;i++)burrow(c,scene,i);
-      roots=rootNetwork(c,scene);coverLayer(c,scene,rng(seed+52));
+      coverLayer(c,scene,rng(seed+52));
       if(scene.topdress)coverLayer(c,{...scene,mulch:scene.topdress.code,decay:scene.topdress.decay},rng(seed+431),true);
+      // Keep the collar connected to the stem through the cut face of the mulch.
+      roots=rootNetwork(c,scene,stationaryHits);
       mycelium(c,scene,rng(seed+41),stationaryHits);
       for(const p of scene.companions?.slice(0,4)??[])stationaryHits.push(drawCompanion(c,p,sprites.read(p)));
       foreground(f,scene,rng(seed+11));key=next;

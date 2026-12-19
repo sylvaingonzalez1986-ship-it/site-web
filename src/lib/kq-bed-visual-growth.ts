@@ -43,7 +43,7 @@ export function kqBedVisualGrowth(running:boolean,cycle:VisualCycle|undefined,se
  const phase=[0,3,9,29,39,53,70].reduce((current,from,index)=>age>=from?index:current,0);
  const smooth=(x:number)=>{const a=clamp(x);return a*a*(3-2*a);};
  return {phase,label:phaseLabels[phase],seed:1-smooth((age-1)/3),shoot:smooth((age-1)/32),
-  primary:smooth((age+1.5)/25),branch:(birth:number,duration:number)=>smooth((age-birth)/duration),
+  primary:smooth((age+.65)/26),branch:(birth:number,duration:number)=>smooth((age-birth)/duration),
   flower:smooth((age-28)/28),late:smooth((age-66)/12),
   blossom:(delay:number)=>{
    const a=Math.max(0,age-delay);
