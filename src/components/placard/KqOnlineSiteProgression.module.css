@@ -32,12 +32,9 @@
 .mockHero img { width: 47%; height: 135px; align-self: stretch; object-fit: cover; object-position: 48% center; }
 .mockProducts { display: flex; justify-content: center; gap: 8px; padding: 12px; }
 .mockProducts > div { display: grid; justify-items: center; flex: 1; min-width: 0; padding: 5px; border: 1px solid #17292330; border-radius: var(--game-panel-radius, 2px); background: #fffdf7; }
-.mockProducts img { width: 60px; max-width: 100%; height: 65px; object-fit: contain; }
-.mockProducts span, .mockProducts i { height: 4px; width: 75%; border-radius: 2px; background: #17292325; margin-top: 5px; }
-.mockProducts i { width: 40%; background: var(--teal); }
 .mockSignature { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0 12px 12px; padding: 7px; border-top: 1px solid #17292330; font-size: 9px; text-align: center; }
 .browser[data-level="1"] .mockHero { background: #f6e6c4; min-height: 100px; }
-.browser[data-level="1"] .mockProducts { padding-inline: 30%; }
+.browser[data-level="1"] .mockProducts { padding-inline: 12%; }
 .browser[data-level="3"] .mockBrand, .browser[data-level="4"] .mockBrand { background: var(--teal); color: var(--paper); }
 .browser[data-level="4"] .mockHero { flex-direction: column-reverse; align-items: stretch; }
 .browser[data-level="4"] .mockHero img { width: 100%; height: 100px; object-position: center 44%; }
@@ -123,8 +120,6 @@
   .mockBrand strong { font-size: 18px; }
   .mockProducts { padding: 8px; gap: 6px; }
   .mockProducts > div { padding: 3px; }
-  .mockProducts img { height: 43px; }
-  .mockProducts span, .mockProducts i { height: 3px; margin-top: 3px; }
   .mockSignature { margin: 0 8px 8px; padding: 5px; }
   .browser[data-level="4"] .mockHero { flex-direction: row; }
   .browser[data-level="4"] .mockHero img { width: 42%; height: 85px; }
@@ -140,3 +135,6 @@
   .metrics dd { font-size: 28px; }
   .comparison > div { grid-template-columns: minmax(0, 1fr); }
 }
+.mockProducts .mockPackage { width: min(100%, 110px); }
+.mockProducts strong, .mockProducts small { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+.mockProducts > p { font-size: .82rem; text-align: center; }

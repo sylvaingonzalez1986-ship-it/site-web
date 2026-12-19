@@ -15,6 +15,7 @@ import { KQ_MARKETING_BUDGETS } from "../kanab-quest-marketing";
 import { KQ_MERCH_MODULES, KQ_MERCH_PRODUCTS } from "../kanab-quest-merch";
 import { KQ_STUDIO_STYLES, KQ_STUDIO_TRACKS } from "../kanab-quest-studio";
 import { isKqCommerceOfferChangedCode, KqCommerceOfferChangedError } from "../kanab-quest-commerce-errors";
+import { normalizeKqShopLabel } from "../kq-shop-label";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function uuid(value: unknown) { if (typeof value !== "string" || !UUID.test(value)) throw new Error("Identifiant invalide. Actualise le marché."); return value; }
 function integer(value: unknown) { if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new Error("Montant ou quantité invalide."); return value; }
@@ -36,6 +37,15 @@ function onlinePayload(command: unknown, value: unknown): { command: string; pay
     if (!packaging || packaging.formatGrams !== input.formatGrams) throw new Error("L’emballage ne correspond pas au format choisi.");
     payload = { stockId: uuid(input.stockId), formatGrams: input.formatGrams, packagingCode: packaging.code,
       packets: boundedInteger(input.packets, 100_000), packetPriceCents: boundedInteger(input.packetPriceCents, 1_000_000) };
+    if (input.label != null) {
+      const label = normalizeKqShopLabel(input.label);
+      if (!label) throw new Error("Étiquette invalide.");
+      payload.label = label;
+    }
+  } else if (command === "save-label") {
+    const label = normalizeKqShopLabel(input.label);
+    if (!label) throw new Error("Étiquette invalide.");
+    payload = { label };
   } else if (command === "update-listing") {
     payload = { listingId: uuid(input.listingId), packetPriceCents: boundedInteger(input.packetPriceCents, 1_000_000) };
   } else if (["pause-listing", "resume-listing", "close-listing", "discard-listing"].includes(command)) {
@@ -78,6 +88,7 @@ function databaseError(message: string, operation?: string): never {
     processing_work_pending: "La tranche de transformation en cours doit se terminer avant la suivante.",
     processing_work_unavailable: "Ce lot de transformation n’est plus disponible. Actualise l’Atelier.",
     staff_trim_required: "Termine le trim de cette récolte dans l’Atelier avant de la transformer ou de la vendre.",
+    online_label_invalid: "Étiquette invalide.",
     online_invalid_request: "Cette opération de boutique est invalide. Actualise ton commerce.",
     online_packaging_unknown: "Cet emballage n’existe pas dans le catalogue.",
     online_packaging_shortage: "Achète suffisamment d’emballages avant de conditionner ce lot.",
@@ -274,6 +285,12 @@ export async function handleKqCommerceAction(userId: string, body: Record<string
   const requestKey = uuid(body.requestKey);
   if (action === "online") {
     const operation = onlinePayload(body.command, body.payload);
+    if (operation.command === "save-label") {
+      const result = await db.rpc("rpc_kq_online_save_label", { p_user_id: userId,
+        p_label: operation.payload.label, p_request_key: requestKey });
+      if (result.error) databaseError(result.error.message, operation.command);
+      return result.data;
+    }
     await settleKqStaffIfAvailable(userId);
     const result = await db.rpc("rpc_kq_online_command", { p_user_id: userId, p_action: operation.command,
       p_payload: operation.payload, p_request_key: requestKey });

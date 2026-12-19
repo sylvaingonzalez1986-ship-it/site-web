@@ -99,7 +99,7 @@ export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOp
         <div className={styles.tabs} data-lesson={api.isTutorial || undefined}>{primarySections.filter(item => item.code !== "prospecting" || !api.isTutorial).map(item => {
           const Icon = item.icon;
           const active = item.code === activeSection || (item.code === "sales" && activeSection === "demands");
-          return <button key={item.code} type="button" className={retro.sectionSign} data-market-section={item.code} aria-current={active ? "page" : undefined} onClick={() => item.code === "dashboard" ? viewSales() : select(item.code)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button>;
+          return <button key={item.code} type="button" className={retro.sectionSign} data-market-section={item.code} aria-current={active ? "page" : undefined} onClick={() => item.code === "dashboard" ? viewSales() : select(item.code)}><Icon size={18} aria-hidden="true" /><span>{item.code === "dashboard" && !api.isTutorial ? "Ma boutique" : item.label}</span></button>;
         })}</div>
         <button ref={toolsTrigger} type="button" className={styles.menuToggle} data-market-tools aria-expanded={toolsOpen} aria-controls={marketToolsId} onClick={() => setToolsOpen(open => !open)}>
           Outils du commerce <ChevronDown size={16} aria-hidden="true" />

@@ -1200,6 +1200,62 @@ try {
 
 
  }
+
+ // Existing SQL commerce fixture plus the applied label migration, never a remote database.
+ const existingSeries=await prepare(2000,2);
+ const precedingReceiptKey=randomUUID(), precedingPayload={listingId:existingSeries.listing,packetPriceCents:1900};
+ const precedingReceipt=await command(existingSeries.user,'update-listing',precedingPayload,precedingReceiptKey);
+ const labelMigration=await sql('20261219190000_kq_online_shop_labels.sql');
+ await db.exec(labelMigration.replace(/^BEGIN;/,'').replace(/COMMIT;\s*$/,''));
+ // Code deployed before the migration can still publish without a label and settle normally.
+ const transitional=await prepare(1000,10);
+ await backdate(transitional.user);
+ await db.query('SELECT kq_online_settle_until($1,now())',[transitional.user]);
+ const transitionalRead=await state(transitional.user);
+ equal(transitionalRead.listings.find(x=>x.id===transitional.listing).label,null,'old client issuing a series after migration reads the default presentation');
+ equal(transitionalRead.stats.orders>0,true,'normal offline settlement still runs across the schema transition');
+ const transitionalCash=await scalar('SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1',[transitional.user]);
+ equal((await state(transitional.user)).stats,transitionalRead.stats,'reading a transitional series never replays settlement');
+ equal(await scalar('SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1',[transitional.user]),transitionalCash,'no second credit during schema transition');
+ const label={name:'Brin de Côte',noBrand:false,variety:'',weight:null,lineFonts:[2,1],tone:1,mark:4,scene:5,cut:2,font:0,
+  seals:[{mark:4,x:62,y:99,r:12,size:31}]};
+ const newer={...label,name:'Brocéliande',seals:[]};
+ const save=(id,value,key=randomUUID())=>scalar('SELECT rpc_kq_online_save_label($1,$2::jsonb,$3)',[id,JSON.stringify(value),key]);
+ const stockWallet=id=>scalar(`SELECT jsonb_build_array(w.cash_cents,
+   (SELECT sum(remaining_units) FROM kq_commerce_stock WHERE user_id=w.user_id),
+   (SELECT sum(quantity) FROM kq_online_packaging WHERE user_id=w.user_id))
+   FROM kq_equipment_wallets w WHERE w.user_id=$1`,[id]);
+ const labelKey=randomUUID();
+ const beforeLabels=await stockWallet(existingSeries.user);
+ equal((await state(existingSeries.user)).listings.find(x=>x.id===existingSeries.listing).label,null,'legacy series has no fake graphic');
+ equal((await save(existingSeries.user,label,labelKey)).labelAlbum,[label],'album preserves a custom blank and automatic display text');
+ equal((await save(existingSeries.user,newer)).labelAlbum,[newer,label],'second model is stored independently');
+ equal(await save(existingSeries.user,label,labelKey),{action:'save-label',labelAlbum:[newer,label],replayed:true},'album retry keeps newer changes');
+ equal((await save(existingSeries.user,label)).labelAlbum,[newer,label],'distinct requests do not create duplicate photos in the album');
+ await reject(()=>save(existingSeries.user,newer,labelKey),'online_request_mismatch');
+ equal((await state(existingSeries.user)).labelAlbum,[newer,label],'fresh state loads the account album');
+ equal((await state(legacySiteUser)).labelAlbum,[],'other account has no private designs from another player');
+ equal(await stockWallet(existingSeries.user),beforeLabels,'album and replay never affect money, packaging or stock');
+ equal(await command(existingSeries.user,'update-listing',precedingPayload,precedingReceiptKey),{...precedingReceipt,replayed:true},'pre-migration receipt stays stable');
+
+ await command(existingSeries.user,'buy-packaging',{code:'kraft-5',quantity:1});
+ const listingPayload={stockId:existingSeries.stock,formatGrams:5,packagingCode:'kraft-5',packets:1,packetPriceCents:2100,label};
+ const beforePacking=await stockWallet(existingSeries.user), createLabelKey=randomUUID();
+ await reject(()=>command(existingSeries.user,'create-listing',{...listingPayload,label:{...label,scene:6}}),'online_label_invalid');
+ equal(await stockWallet(existingSeries.user),beforePacking,'failed validation rolls back inventory reservation');
+ const frozenReceipt=await command(existingSeries.user,'create-listing',listingPayload,createLabelKey);
+ const afterPacking=await stockWallet(existingSeries.user);
+ equal(await command(existingSeries.user,'create-listing',listingPayload,createLabelKey),{...frozenReceipt,replayed:true},'double issue replays same series receipt');
+ equal(await stockWallet(existingSeries.user),afterPacking,'double issue does not debit packaging, stock or money twice');
+ await command(existingSeries.user,'update-listing',{listingId:frozenReceipt.listingId,packetPriceCents:2200});
+ equal((await state(existingSeries.user)).listings.find(x=>x.id===frozenReceipt.listingId).label,label,'price updates and album changes do not replace frozen label');
+
+ for (const role of ['anon','authenticated','service_role']) {
+  equal(await scalar(`SELECT has_function_privilege($1,'rpc_kq_online_save_label(uuid,jsonb,uuid)','execute')`,[role]),role==='service_role','only trusted service role may call album write');
+ }
+ for (let i=0;i<34;i++) await save(existingSeries.user,{...label,name:`Série ${i}`});
+ const boundedAlbum=(await state(existingSeries.user)).labelAlbum;
+ equal([boundedAlbum.length,boundedAlbum[0].name,boundedAlbum.at(-1).name],[32,'Série 33','Série 2'],'album remains bounded by newest 32 distinct models');
  await db.exec('ROLLBACK');
  console.log(`Online commerce: ${checks} PostgreSQL checks passed.`);
 } catch (error) {

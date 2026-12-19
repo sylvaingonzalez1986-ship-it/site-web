@@ -8,6 +8,8 @@ import type { KqMarketingCampaignCode } from "@/lib/kanab-quest-marketing";
 import { KqProgressMeter } from "./KqVisuals";
 import { KqHelpGrid, KqHelpNote } from "./KqHelpDashboard";
 import styles from "./KqMarketingStatus.module.css";
+import { KqShopPackage } from "./KqShopLabelEditor";
+import { getKqOnlinePackaging } from "@/lib/kanab-quest-online";
 
 export const marketingObjectives = {
   introduction: { name: "Se lancer", purpose: "Tes premiers clients", tradeoff: "Un essai offert, une seule fois." },
@@ -51,6 +53,7 @@ export function KqMarketingStatus({ data, now, onOpenPricing }: {
   const preparing = scheduleKnown && now < launches;
   const awaitingReport = scheduleKnown && now >= ends;
   const listing = campaign && Array.isArray(online.listings) ? online.listings.find(item => item?.id === campaign.listingId) : null;
+  const material = listing ? getKqOnlinePackaging(listing.packagingCode)?.family : undefined;
   const stockKnown = countKnown(listing?.remainingPackets);
   const qualityKnown = typeof listing?.qualityScore === "number" && Number.isFinite(listing.qualityScore) && listing.qualityScore >= 0 && listing.qualityScore <= 10;
   const stockState = !listing ? "Annonce indisponible"
@@ -77,6 +80,7 @@ export function KqMarketingStatus({ data, now, onOpenPricing }: {
     </header>
 
     {campaign ? <>
+      {listing && material ? <div className={styles.campaignPackage}><KqShopPackage material={material} grams={listing.formatGrams} variety={listing.name} label={listing.label} /></div> : null}
       <dl className={styles.keyNumbers}>
         <div><dt>Budget déjà payé</dt><dd>{cash(campaign.costCents)}</dd><small>Aucun nouveau débit au bilan.</small></div>
         <div><dt>Stock du produit</dt><dd>{stockKnown ? `${number(listing!.remainingPackets)} paquets` : "Indisponible"}</dd><small>{stockState}</small></div>
@@ -133,9 +137,12 @@ export function KqMarketingHistory({ data }: { data: KqCommerceSnapshot }) {
       const satisfiedKnown = countKnown(report.results?.satisfiedOrders) && (!countKnown(report.results?.orders) || report.results.satisfiedOrders <= report.results.orders);
       const goalKnown = countKnown(report.goalOrders) && report.goalOrders > 0;
       const followersKnown = countKnown(report.results?.followersEarned) && (!countKnown(report.followersCap) || report.results.followersEarned <= report.followersCap);
+      const listing = data.online?.listings.find(item => item.id === report.listingId);
+      const material = listing ? getKqOnlinePackaging(listing.packagingCode)?.family : undefined;
       const goalReached = satisfiedKnown && goalKnown ? report.results.satisfiedOrders >= report.goalOrders : null;
       return <article key={report.id} tabIndex={-1} data-marketing-report={report.id} aria-label={`Bilan ${campaignName(report.code)}`}>
         <header><div><strong>{campaignName(report.code)}</strong><span>{report.listingName || "Produit indisponible"} · {date(report.completedAt)}</span></div><span className={styles.outcome} data-success={goalReached ?? undefined}>{goalReached === null ? "Objectif indisponible" : goalReached ? "Objectif atteint" : "Objectif partiel"}</span></header>
+        {listing && material ? <div className={styles.campaignPackage}><KqShopPackage material={material} grams={listing.formatGrams} variety={listing.name} label={listing.label} /></div> : null}
         <dl>
           <div><dt>Budget payé</dt><dd>{cash(report.costCents)}</dd></div>
           <div><dt>Commandes satisfaisantes</dt><dd>{satisfiedKnown ? count(report.results?.satisfiedOrders) : "Indisponible"} / {goalKnown ? count(report.goalOrders) : "objectif indisponible"}</dd></div>

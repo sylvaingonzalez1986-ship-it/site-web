@@ -47,7 +47,7 @@ function ShopIdentity({ name, canCreate, busy, onAsk }: { name: string | null; c
   </form>;
 }
 
-export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComputer, onPrepareStock, onViewSales, view: controlledView, onViewChange, initialView = "site", initialUpgradeView = "site", businessDetails, advertising }: { data: KqCommerceSnapshot; busy: boolean; now: number; onAsk: Ask; onOpenShop: () => void; onBuyComputer?: () => void; onPrepareStock?: () => void; onViewSales?: (listingId?: string) => void; view?: KqOnlineBusinessTab; onViewChange?: (view: KqOnlineBusinessTab) => void; initialView?: KqOnlineBusinessView; initialUpgradeView?: KqOnlineUpgradeView; businessDetails?: ReactNode; advertising?: ReactNode }) {
+export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComputer, onPrepareStock, onViewSales, view: controlledView, onViewChange, initialView = "site", initialUpgradeView = "site", businessDetails, advertising, listingId }: { data: KqCommerceSnapshot; busy: boolean; now: number; onAsk: Ask; onOpenShop: () => void; onBuyComputer?: () => void; onPrepareStock?: () => void; onViewSales?: (listingId?: string) => void; view?: KqOnlineBusinessTab; onViewChange?: (view: KqOnlineBusinessTab) => void; initialView?: KqOnlineBusinessView; initialUpgradeView?: KqOnlineUpgradeView; businessDetails?: ReactNode; advertising?: ReactNode; listingId?: string }) {
   const id = useId();
   const router = useRouter();
   const availableViews = views;
@@ -148,7 +148,7 @@ export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComp
         }}>Réactiver · {hostingPrice}</button>
         {!canReactivate ? <p className={styles.hostingWarning}>{hostingCents === null || !cashKnown ? "Actualise les données pour vérifier le tarif et ta trésorerie." : `Il manque ${formatKqCash(hostingCents - data.cashCents)} dans ta trésorerie.`}</p> : null}
       </section> : null}
-      <KqOnlineSiteProgression online={online} cashCents={data.cashCents} currentHostingCents={hostingCents} shopName={shop.name ?? "Ma boutique"} busy={busy} onAsk={onAsk} onOpenBrand={() => develop("brand")} onOpenMarketing={() => develop("marketing")} />
+      <KqOnlineSiteProgression listingId={listingId} online={online} cashCents={data.cashCents} currentHostingCents={hostingCents} shopName={shop.name ?? "Ma boutique"} busy={busy} onAsk={onAsk} onOpenBrand={() => develop("brand")} onOpenMarketing={() => develop("marketing")} />
       {businessDetails ? <details className={styles.rename}><summary>Calendrier et suivi du commerce</summary>{businessDetails}</details> : null}
     </section>
 

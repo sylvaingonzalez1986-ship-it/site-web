@@ -172,3 +172,15 @@
 .salesSummary .stats > div { padding: 12px 0; border: 0; border-bottom: 1px solid #17292340; border-image: none; }
 .dashboard .preparation { margin-top: 18px; }
 .dashboard > [data-kq-chapter] { padding: 0 0 14px; background: transparent; }
+.myLot { display:grid; justify-items:center; gap:5px; background:#e9dfbc; margin-block:12px; padding:10px; text-align:center; }
+.myLot h3 { font:900 1.4rem/1.1 var(--font-display),sans-serif; margin:0; }
+.store .lotPackage { border:0; background:none; padding:0; width:min(172px,100%); display:block; line-height:0; }
+.store .realLot { margin:0; font-size:.86rem; overflow-wrap:anywhere; }
+.listingPackage { width:64px; display:block !important; }
+.priceHelp { margin-block:10px; color:#27473b; }
+.priceHelp summary { display:flex; align-items:center; min-height:44px; cursor:pointer; font-weight:700; }
+.buyer { width:47px;height:53px;display:inline-block;flex:none;border-radius:8px;
+  background:#e9dfbc url("/placard/boutique/vitrine/acheteuse.webp") 50% 50%/300% auto no-repeat; }
+.satisfaction[data-tone="satisfied"] .buyer { background-position:100% 50%; }
+.satisfaction[data-tone="disappointed"] .buyer { background-position:0 50%; }
+@media(max-width:430px) { .buyer { width:39px;height:46px; } .satisfaction { gap:4px; font-size:.72rem; } .satisfaction>svg{display:none} }

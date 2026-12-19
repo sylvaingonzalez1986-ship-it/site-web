@@ -1,3 +1,4 @@
+import type { KqShopLabel } from "./kq-shop-label";
 import type { KqMarketRouteCode } from "./kanab-quest-market";
 import type { KqMerchSnapshot } from "./kanab-quest-merch";
 import { getKqStudioFlowerMultiplier, type KqStudioSnapshot } from "./kanab-quest-studio";
@@ -49,6 +50,8 @@ export const KQ_ONLINE_MARKETING_ANGLES = [
 export type KqOnlineMarketingAngle = typeof KQ_ONLINE_MARKETING_ANGLES[number]["code"];
 export type KqOnlineListingStatus = "active" | "paused" | "closed" | "sold-out" | "quality-blocked" | "discarded";
 export type KqOnlineListing = {
+  /** Frozen cosmetic design; legacy series have no stored design. */
+  label?: KqShopLabel | null;
   varietyCode?: string;
   id: string; stockId: string; name: string; route: KqMarketRouteCode;
   /** Actual batch input mass per product unit, retained after all bulk is packed. */
@@ -71,6 +74,7 @@ export type KqOnlineSnapshot = {
   upgrades: Record<KqOnlineUpgradeCode, boolean>; confidence: number; followers: number;
   packaging: Array<{ code: KqOnlinePackagingCode; quantity: number; unitCostCents: number }>;
   listings: KqOnlineListing[];
+  labelAlbum?: KqShopLabel[];
   marketing: { version?: 2; active: KqOnlineMarketingCampaign | null; completedCodes: string[]; cooldowns: Record<string, string>;
     history?: Array<KqOnlineMarketingCampaign & { completedAt: string }> };
   stats: { visitors: number; orders: number; revenueCents: number; netRevenueCents: number; feesCents: number; packagingCostCents: number; soldGrams: number };

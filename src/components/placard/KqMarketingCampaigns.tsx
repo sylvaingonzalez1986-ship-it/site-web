@@ -10,6 +10,8 @@ import type { KqOnlineMarketingAngle } from "@/lib/kanab-quest-online";
 import { KQ_MARKETING_BUDGETS, KQ_MARKETING_CAMPAIGNS, type KqMarketingBudgetCode, type KqMarketingCampaignCode } from "@/lib/kanab-quest-marketing";
 import { KqMarketingHistory, KqMarketingStatus, marketingAudiences, marketingObjectives } from "./KqMarketingStatus";
 import { getKqMarketingView } from "./kq-marketing-view";
+import { KqShopPackage } from "./KqShopLabelEditor";
+import { getKqOnlinePackaging } from "@/lib/kanab-quest-online";
 import { KqBarChart, KqProgressMeter } from "./KqVisuals";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { useKqPlayerActionTime } from "./KqPlayerActionTime";
@@ -17,20 +19,21 @@ import { KqHelpDashboard, KqHelpGrid, KqHelpNote, KqHelpSteps } from "./KqHelpDa
 import styles from "./KqMarketingCampaigns.module.css";
 
 type Ask = (title: string, description: string, body: Record<string, unknown>, cost?: number) => void;
-type Props = { data: KqCommerceSnapshot; now: number; busy: boolean; onAsk: Ask; onOpenPricing: (listingId?: string) => void; onPrepareStock?: () => void; advertising?: ReactNode };
+type Props = { data: KqCommerceSnapshot; now: number; busy: boolean; onAsk: Ask; onOpenPricing: (listingId?: string) => void; onPrepareStock?: () => void; advertising?: ReactNode; initialListingId?: string };
 const number = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 const cashKnown = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
-function CampaignPlanner({ data, busy, onAsk, onOpenPricing, onPrepareStock }: Omit<Props, "now" | "advertising">) {
+function CampaignPlanner({ data, busy, onAsk, onOpenPricing, onPrepareStock, initialListingId }: Omit<Props, "now" | "advertising">) {
   const id = useId(), api = useKqTutorialApi();
   const actionTime = useKqPlayerActionTime("online", "start-marketing");
   const completed = Array.isArray(data.online?.marketing?.completedCodes) ? data.online.marketing.completedCodes : [];
   const [code, setCode] = useState<KqMarketingCampaignCode>(() => completed.includes("introduction") ? "harvest" : "introduction");
-  const [listingId, setListingId] = useState("");
+  const [listingId, setListingId] = useState(initialListingId ?? "");
   const [angle, setAngle] = useState<KqOnlineMarketingAngle>("craft");
   const [budgetCode, setBudgetCode] = useState<KqMarketingBudgetCode>("local");
   const view = getKqMarketingView({ data, code, angle, listingId, budgetCode });
   const { preview, definition, listing, listings, selectedCode, selectedBudget, costCents } = view;
+  const material = listing ? getKqOnlinePackaging(listing.packagingCode)?.family : undefined;
   const audience = marketingAudiences.find(item => item.code === angle)!;
   const reference = preview?.referencePacketCents;
   const audienceDescription = reference === undefined ? audience.description : angle === "value"
@@ -54,7 +57,7 @@ function CampaignPlanner({ data, busy, onAsk, onOpenPricing, onPrepareStock }: O
     <div className={styles.brief}>
       <div className={styles.field}><label htmlFor={`${id}-objective`}>Objectif de campagne</label><div className={styles.selectControl}><select id={`${id}-objective`} data-marketing-objective value={selectedCode} disabled={busy} onChange={event => setCode(event.target.value as KqMarketingCampaignCode)}>{KQ_MARKETING_CAMPAIGNS.map(item => <option key={item.code} value={item.code} disabled={item.code === "introduction" && completed.includes("introduction")}>{marketingObjectives[item.code].name}{item.code === "introduction" ? completed.includes("introduction") ? " · déjà utilisé" : " · offert" : ""}</option>)}</select><ChevronDown className={styles.selectChevron} size={17} aria-hidden="true" /></div><p className={styles.hint}>{marketingObjectives[selectedCode].tradeoff}</p></div>
       <div className={styles.field}><label htmlFor={`${id}-listing`}>Produit à promouvoir</label><div className={styles.selectControl}><select id={`${id}-listing`} data-marketing-listing value={listing?.id ?? ""} disabled={busy || !listings?.length} onChange={event => setListingId(event.target.value)}>{!listings?.length ? <option value="">{listings === null ? "Stock à confirmer" : "Aucun paquet en vente"}</option> : listings.map(item => <option key={item.id} value={item.id}>{item.name} · {item.formatGrams} g · {item.remainingPackets} paquets</option>)}</select><ChevronDown className={styles.selectChevron} size={17} aria-hidden="true" /></div>
-        {listing ? <><dl className={styles.productFacts}><div data-marketing-stock><dt>En vente</dt><dd>{listing.remainingPackets} paquets de {listing.formatGrams} g</dd></div><div><dt>Prix par paquet</dt><dd>{formatKqCash(listing.packetPriceCents)}</dd></div><div><dt>Qualité</dt><dd>{number(listing.qualityScore)} / 10</dd></div></dl><button type="button" className={styles.secondary} onClick={() => onOpenPricing(listing.id)}>Ajuster mon prix<ArrowRight size={15} aria-hidden="true" /></button></> : listings !== null ? <Link prefetch={false} className={styles.secondary} href="/arene/placard?view=market&section=sales" onClick={event => { if (onPrepareStock) { event.preventDefault(); onPrepareStock(); } }}>Préparer des paquets<ArrowRight size={16} aria-hidden="true" /></Link> : null}
+        {listing ? <>{material ? <div className={styles.campaignPackage}><KqShopPackage material={material} grams={listing.formatGrams} variety={listing.name} label={listing.label} /></div> : null}<dl className={styles.productFacts}><div data-marketing-stock><dt>En vente</dt><dd>{listing.remainingPackets} paquets de {listing.formatGrams} g</dd></div><div><dt>Prix par paquet</dt><dd>{formatKqCash(listing.packetPriceCents)}</dd></div><div><dt>Qualité</dt><dd>{number(listing.qualityScore)} / 10</dd></div></dl><button type="button" className={styles.secondary} onClick={() => onOpenPricing(listing.id)}>Ajuster mon prix<ArrowRight size={15} aria-hidden="true" /></button></> : listings !== null ? <Link prefetch={false} className={styles.secondary} href="/arene/placard?view=market&section=sales" onClick={event => { if (onPrepareStock) { event.preventDefault(); onPrepareStock(); } }}>Préparer des paquets<ArrowRight size={16} aria-hidden="true" /></Link> : null}
       </div>
       <div className={styles.field}><label htmlFor={`${id}-audience`}>Public visé</label><div className={styles.selectControl}><select id={`${id}-audience`} data-marketing-audience value={angle} disabled={busy} onChange={event => setAngle(event.target.value as KqOnlineMarketingAngle)}>{marketingAudiences.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select><ChevronDown className={styles.selectChevron} size={17} aria-hidden="true" /></div><p className={styles.hint}>{audienceDescription}</p>{preview ? <p className={styles.fit} data-fit={preview.fit >= 1}>{preview.fit >= 1 ? <Check size={16} aria-hidden="true" /> : <Target size={16} aria-hidden="true" />}{preview.fit >= 1 ? "Public adapté à cette offre" : "Public peu adapté à cette offre"}</p> : null}</div>
       {selectedCode !== "introduction" ? <fieldset className={styles.budget}><legend>Budget total de campagne</legend><div>{KQ_MARKETING_BUDGETS.map(item => <label key={item.code} data-selected={selectedBudget === item.code}><input type="radio" data-marketing-budget={item.code} name={`${id}-budget`} value={item.code} checked={selectedBudget === item.code} disabled={busy} onChange={() => setBudgetCode(item.code)} /><span><span>{item.name}</span><strong>{formatKqCash(item.costCents)}</strong><small>{number(item.visitorsPerDay * definition.trafficMultiplier)} visites/j</small></span></label>)}</div><p className={styles.hint}>Visites ciblées prévues par jour {api.isTutorial ? "fictif" : "réel"}, avant adéquation avec le public.</p></fieldset> : null}
@@ -92,13 +95,13 @@ function CampaignPlanner({ data, busy, onAsk, onOpenPricing, onPrepareStock }: O
   </form>;
 }
 
-export function KqMarketingCampaigns({ data, now, busy, onAsk, onOpenPricing, onPrepareStock, advertising }: Props) {
+export function KqMarketingCampaigns({ data, now, busy, onAsk, onOpenPricing, onPrepareStock, advertising, initialListingId }: Props) {
   if (!data.online) return null;
   const active = data.online.marketing?.active;
   const freeSlot = active === null;
   return <div className={styles.campaigns} data-marketing-campaigns>
     <header className={styles.heading}><h3>Campagnes</h3><p>{active ? "Une campagne en cours · créneau occupé" : freeSlot ? "Un créneau disponible" : "Créneau à confirmer"}</p></header>
-    {active ? <KqMarketingStatus data={data} now={now} onOpenPricing={onOpenPricing} /> : freeSlot ? <CampaignPlanner data={data} busy={busy} onAsk={onAsk} onOpenPricing={onOpenPricing} onPrepareStock={onPrepareStock} /> : <p className={styles.notice}>L’état des campagnes est indisponible. Actualise la boutique avant de préparer un lancement.</p>}
+    {active ? <KqMarketingStatus data={data} now={now} onOpenPricing={onOpenPricing} /> : freeSlot ? <CampaignPlanner key={initialListingId ?? "none"} initialListingId={initialListingId} data={data} busy={busy} onAsk={onAsk} onOpenPricing={onOpenPricing} onPrepareStock={onPrepareStock} /> : <p className={styles.notice}>L’état des campagnes est indisponible. Actualise la boutique avant de préparer un lancement.</p>}
     <KqMarketingHistory data={data} />
     {advertising}
   </div>;

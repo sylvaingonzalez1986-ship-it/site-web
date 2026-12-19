@@ -17,6 +17,10 @@ import { KqChapterHeading } from "./KqChapterHeading";
 import { KqPriceSlider } from "./KqPriceSlider";
 import { hasKqPriceLoyaltyRisk } from "./kq-price-slider";
 import { KqListingPricing } from "./KqListingPricing";
+import { KqShopLabelEditor, KqShopPackage } from "./KqShopLabelEditor";
+import { createClientRequestKey } from "@/lib/client-request-key";
+import { normalizeKqShopLabel, type KqShopLabel } from "@/lib/kq-shop-label";
+import { kqOnlineLabelDraftKey, readKqOnlineLabelDraft, writeKqOnlineLabelDraft, type KqOnlineLabelDraft } from "./kq-online-label-draft";
 import { KqBuddieFlavors } from "./KqBuddieFlavors";
 import styles from "./KqOnlineStore.module.css";
 
@@ -32,7 +36,7 @@ const statusLabels: Record<KqOnlineListingViewState, string> = { active: "En ven
 
 function Satisfaction({ label }: { label: "satisfied" | "neutral" | "disappointed" }) {
   const Icon = label === "satisfied" ? Smile : label === "neutral" ? Meh : Frown;
-  return <span className={styles.satisfaction} data-tone={label}><Icon size={18} aria-hidden="true" />{label === "satisfied" ? "Bon rapport qualité-prix" : label === "neutral" ? "Rapport qualité-prix correct" : "Risque de déception"}</span>;
+  return <span className={styles.satisfaction} data-tone={label}><i className={styles.buyer} aria-hidden="true" /><Icon size={18} aria-hidden="true" />{label === "satisfied" ? "Bon rapport qualité-prix" : label === "neutral" ? "Rapport qualité-prix correct" : "Risque de déception"}</span>;
 }
 
 function ListingCard({ listing, data, busy, onAsk, initialEditing = false }: { listing: Listing; data: KqCommerceSnapshot; busy: boolean; onAsk: Ask; initialEditing?: boolean }) {
@@ -54,7 +58,7 @@ function ListingCard({ listing, data, busy, onAsk, initialEditing = false }: { l
   const ordersPerDay = (listing.offer?.ordersPerDay ?? forecast.ordersPerDay) * getKqOnlineClock(online.serverNow, data.gameClockCutoverAt).dailyFactor;
   const command = (title: string, description: string, name: string, payload: Record<string, unknown>) => onAsk(title, description, { action: "online", command: name, payload }, 0);
   return <li ref={card} tabIndex={-1} className={styles.listing} data-online-listing={listing.id}>
-    <div className={styles.listingHeader}>{pack ? <Image src={pack.image} width={64} height={74} sizes="64px" alt="" /> : <PackageOpen size={32} aria-hidden="true" />}<div><strong>{listing.name}</strong><small>{listing.formatGrams} g · {pack?.name ?? "Emballage"} · qualité {number(listing.qualityScore, 2)}/10</small></div><span className={styles.status} data-state={viewState === "active" ? "active" : viewState === "blocked" ? "attention" : "paused"}>{viewState === "active" ? <Globe2 size={13} aria-hidden="true" /> : viewState === "discarded" ? <Trash2 size={13} aria-hidden="true" /> : finished ? <Check size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}{statusLabels[viewState]}</span></div>
+    <div className={styles.listingHeader}>{pack ? <div className={styles.listingPackage}><KqShopPackage material={pack.family} grams={listing.formatGrams} variety={listing.name} label={listing.label} /></div> : <PackageOpen size={32} aria-hidden="true" />}<div><strong>{listing.name}</strong><small>{listing.formatGrams} g · {pack?.name ?? "Emballage"} · qualité {number(listing.qualityScore, 2)}/10</small></div><span className={styles.status} data-state={viewState === "active" ? "active" : viewState === "blocked" ? "attention" : "paused"}>{viewState === "active" ? <Globe2 size={13} aria-hidden="true" /> : viewState === "discarded" ? <Trash2 size={13} aria-hidden="true" /> : finished ? <Check size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}{statusLabels[viewState]}</span></div>
     <dl className={styles.listingNumbers}><div><dt>Prix TTC / paquet</dt><dd>{formatKqCash(listing.packetPriceCents)} <small>· {formatKqCash(Math.round(listing.packetPriceCents / listing.formatGrams))}/g</small></dd></div><div><dt>Paquets restants</dt><dd>{number(listing.remainingPackets, 0)} / {number(listing.initialPackets, 0)} <small>· {number(listing.remainingPackets * listing.formatGrams)} g</small></dd></div><div><dt>Ventes réalisées</dt><dd>{number(listing.soldPackets, 0)} paquet{listing.soldPackets > 1 ? "s" : ""}</dd></div></dl>
     {!blocked && listing.varietyCode ? <KqBuddieFlavors varietyCode={listing.varietyCode} compact /> : null}
     {!finished ? <>
@@ -73,7 +77,7 @@ function ListingCard({ listing, data, busy, onAsk, initialEditing = false }: { l
   </li>;
 }
 
-export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenBusiness, onOpenShop }: { data: KqCommerceSnapshot; selectedStockId?: string; now?: number; busy: boolean; onAsk: Ask; onOpenBusiness?: () => void; onOpenShop: () => void }) {
+export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenBusiness, onOpenShop, onSaveLabel, labelOwner }: { data: KqCommerceSnapshot; selectedStockId?: string; now?: number; busy: boolean; onAsk: Ask; onOpenBusiness?: () => void; onOpenShop: () => void; onSaveLabel?: (label: KqShopLabel, key: string) => Promise<void>; labelOwner?: string | null }) {
   const id = useId();
   const [stockId, setStockId] = useState(selectedStockId ?? "");
   const [formatGrams, setFormatGrams] = useState<5 | 10>(5);
@@ -82,11 +86,36 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
   const quantityInput = useRef<HTMLInputElement>(null);
   const [price, setPrice] = useState("");
   const [purchases, setPurchases] = useState<Record<string, string>>({});
+  const [editorScope, setEditorScope] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, KqOnlineLabelDraft | null>>({});
+  const labelButton = useRef<HTMLButtonElement>(null);
+  const printRequest = useRef<{ scope: string; tag: string; key: string } | null>(null);
   const online = data.online;
-  if (!online) return null;
   const availableStocks = data.stocks.filter(stock => stock.route !== "biomass" && stock.remainingUnits >= 50);
   const stock = selectedStockId ? data.stocks.find(item => item.id === selectedStockId) : availableStocks.find(item => item.id === stockId) ?? availableStocks[0];
   const packaging = KQ_ONLINE_PACKAGING.find(item => item.family === family && item.formatGrams === formatGrams)!;
+  const storageKey = stock ? kqOnlineLabelDraftKey(labelOwner, stock.id, packaging.code) : null;
+  const draftScope = storageKey ?? (stock ? JSON.stringify([stock.id, packaging.code]) : "");
+  const draft = drafts[draftScope] ?? null;
+  useEffect(() => {
+    if (!draftScope || !storageKey || !onSaveLabel) return;
+    const frame = requestAnimationFrame(() => {
+      const recovered = readKqOnlineLabelDraft(storageKey);
+      if (recovered) setDrafts(previous => draftScope in previous ? previous : { ...previous, [draftScope]: recovered });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [draftScope, storageKey, onSaveLabel]);
+  function updateDraft(working: KqShopLabel | null, printed: KqShopLabel | null) {
+    if (!draftScope) return;
+    const value: KqOnlineLabelDraft = { version: 1, working, printed, updatedAt: Date.now() };
+    writeKqOnlineLabelDraft(storageKey, value);
+    setDrafts(previous => ({ ...previous, [draftScope]: value }));
+  }
+  function closeEditor() {
+    setEditorScope(null);
+    requestAnimationFrame(() => labelButton.current?.focus({ preventScroll: true }));
+  }
+  if (!online) return null;
   const inventory = online.packaging.find(item => item.code === packaging.code)?.quantity ?? 0;
   const maxPackets = stock ? Math.floor(stock.remainingUnits / (formatGrams * 10)) : 0;
   const count = Number(packets);
@@ -129,8 +158,27 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
   return <section className={styles.store} aria-label="Préparer des paquets pour la vente en ligne">
     <header className={styles.heading}><div><span className={styles.eyebrow}><Globe2 size={16} aria-hidden="true" /> Vente en ligne</span><h2 id={`${id}-title`}>Préparer mes paquets</h2><p>Ventes progressives, même hors connexion.</p></div><span className={styles.status} data-state={online.site.active ? "active" : "paused"}>{online.site.active ? <><Check size={14} aria-hidden="true" />Boutique ouverte</> : online.site.createdAt ? "Boutique suspendue" : "Boutique à ouvrir"}</span></header>
     <div className={styles.actions}><Link className={styles.secondary} href="/arene/placard?view=market&section=management" prefetch={false} onClick={event => { if (onOpenBusiness) { event.preventDefault(); onOpenBusiness(); } }}><Settings2 size={16} aria-hidden="true" />Développer ma boutique<ArrowRight size={15} aria-hidden="true" /></Link></div>
-    {stock?.route === "raw" ? <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>Repères indoor : <strong>7 €/g</strong> en bonne qualité, <strong>8 €/g</strong> en premium dès 8,5/10, <strong>10 €/g</strong> pour un lot exceptionnel dès 9,5/10. Un arôme recherché donne un bonus de demande ; deux donnent le bonus complet. Tu fixes toujours ton prix et peux vendre sans correspondance.</p></div> : null}
+    {stock?.route === "raw" ? <details className={styles.priceHelp}><summary>Repères de prix</summary><p><strong>7 €/g</strong> en bonne qualité, <strong>8 €/g</strong> en premium dès 8,5/10, <strong>10 €/g</strong> pour un lot exceptionnel dès 9,5/10. Un arôme recherché donne un bonus de demande ; deux donnent le bonus complet. Tu fixes toujours ton prix et peux vendre sans correspondance.</p></details> : null}
 
+    {stock && onSaveLabel ? <section className={styles.myLot} aria-label="Mon lot" data-shop-my-lot>
+      <h3>Mon lot</h3>
+      <button ref={labelButton} type="button" className={styles.lotPackage} disabled={busy} onClick={() => setEditorScope(draftScope)} aria-label={draft?.working ? "Reprendre le brouillon de l’étiquette" : "Personnaliser mon étiquette"}>
+        <KqShopPackage material={family} grams={formatGrams} variety={stock.name} label={draft?.printed} />
+      </button>
+      <p className={styles.realLot}><strong>{stock.name}</strong> · {formatGrams} g par paquet</p>
+      <button type="button" className={styles.secondary} disabled={busy} onClick={() => setEditorScope(draftScope)}>{draft?.working ? "Reprendre le brouillon" : "Mon étiquette"}<ArrowRight size={16} aria-hidden="true" /></button>
+      {editorScope === draftScope ? <KqShopLabelEditor key={draftScope}
+        initial={draft?.working ?? draft?.printed ?? normalizeKqShopLabel({ name: data.business?.shop.name ?? "", seals: [] })!}
+        album={online.labelAlbum ?? []} material={family} grams={formatGrams} variety={stock.name}
+        onDraftChange={label => updateDraft(label, draft?.printed ?? null)} onClose={closeEditor} onApply={async label => {
+          const tag = JSON.stringify(label);
+          if (printRequest.current?.scope !== draftScope || printRequest.current.tag !== tag) printRequest.current = { scope: draftScope, tag, key: createClientRequestKey() };
+          await onSaveLabel(label, printRequest.current.key);
+          printRequest.current = null;
+          updateDraft(null, label);
+          closeEditor();
+        }} /> : null}
+    </section> : null}
     <section className={styles.preparation} aria-labelledby={`${id}-prepare`}><div className={styles.sectionHeading}><h3 id={`${id}-prepare`}><span className={styles.benchNumber} aria-hidden="true">01</span>Préparer une annonce</h3><small>Les emballages sont consommés à la préparation.</small></div>
       <div className={styles.form}>
         <div className={styles.formGrid}>{selectedStockId ? <div className={styles.field}><span>Le lot à conditionner</span><strong className={styles.selectedLot}>{stock ? `${stock.name} · ${number(stock.remainingUnits / 10)} g en vrac` : "Ce lot n’a plus assez de vrac disponible."}</strong><small className={styles.help}>{stock ? `Qualité actuelle : ${number(quality, 2)}/10 · Les grammes mis en rayon sont séparés de ce stock.` : "Reviens au choix des lots pour préparer une autre annonce."}</small></div> : <label>Le lot à conditionner<select value={stock?.id ?? ""} disabled={busy || !availableStocks.length} onChange={event => { setStockId(event.target.value); setPrice(""); }}><option value="" disabled>Aucun lot préparé disponible</option>{availableStocks.map(item => <option key={item.id} value={item.id}>{item.name} · {number(item.remainingUnits / 10)} g en vrac</option>)}</select><small>{stock ? `Qualité actuelle : ${number(quality, 2)}/10 · Les grammes mis en rayon sont séparés de ce stock.` : "Transforme une récolte ou prépare des fleurs entières dans Commerce → Vendre."}</small></label>}<fieldset className={styles.formats}><legend>Format d’un paquet</legend><div>{([5, 10] as const).map(format => <label key={format}><input type="radio" name={`${id}-format`} checked={formatGrams === format} value={format} disabled={busy} onChange={() => { setFormatGrams(format); setPrice(""); }} />{format} g</label>)}</div></fieldset></div>
@@ -160,7 +208,7 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
         {reason ? <p className={styles.error} role="status">{reason}</p> : null}
         <button className={styles.primary} disabled={busy || Boolean(reason)} onClick={() => {
           if (!stock || reason) return;
-          command("Préparer et mettre en vente", `${stock.name} : ${count} paquets de ${formatGrams} g dans ${packaging.name}. ${count * formatGrams} g quittent le vrac et ${count} emballages sont consommés. Prix libre : ${formatKqCash(cents)} TTC par paquet. Les ventes seront progressives, même hors connexion. La mise en pause conserve les paquets préparés.`, "create-listing", { stockId: stock.id, formatGrams, packagingCode: packaging.code, packets: count, packetPriceCents: cents });
+          command("Préparer et mettre en vente", `${stock.name} : ${count} paquets de ${formatGrams} g dans ${packaging.name}. ${count * formatGrams} g quittent le vrac et ${count} emballages sont consommés. Prix libre : ${formatKqCash(cents)} TTC par paquet. Les ventes seront progressives, même hors connexion. La mise en pause conserve les paquets préparés.`, "create-listing", { stockId: stock.id, formatGrams, packagingCode: packaging.code, packets: count, packetPriceCents: cents, ...(onSaveLabel && draft?.printed ? { label: draft.printed } : {}) });
         }}><ShoppingBag size={18} aria-hidden="true" />Préparer {validCount ? `${count} paquet${count > 1 ? "s" : ""}` : "les paquets"} et mettre en vente<ArrowRight size={17} aria-hidden="true" /></button>
         <small className={styles.help}>Le conditionnement préserve la qualité actuelle ; il ne rajeunit pas le lot. Les paquets restent préparés si tu mets l’annonce en pause.</small>
       </div>
@@ -217,6 +265,7 @@ export function KqOnlineDashboard({ data, busy, onAsk, onOpenBusiness, onOpenMer
   const online = data.online;
   if (!online) return null;
   const currentListings = online.listings.filter(listing => listing.remainingPackets > 0 && listing.status !== "sold-out" && listing.status !== "discarded");
+  const finishedListings = online.listings.filter(listing => !currentListings.includes(listing));
   const groups = Object.fromEntries(listingFilters.map(item => [item.code, currentListings.filter(listing => item.code === "all" || listingGroup(listing, online.site.active) === item.code)])) as Record<ListingFilter, Listing[]>;
   const sumPackets = (listings: Listing[]) => listings.reduce((sum, listing) => sum + listing.remainingPackets, 0);
   const soldPackets = online.listings.reduce((sum, listing) => sum + listing.soldPackets, 0);
@@ -277,6 +326,11 @@ export function KqOnlineDashboard({ data, busy, onAsk, onOpenBusiness, onOpenMer
       </dl>
       <p className={styles.ledgerNote}>Les paquets restants comprennent ceux en vente, en pause ou bloqués. Ils continuent de vieillir. La pause conserve le produit et l’emballage.{discardedPackets > 0 ? ` ${number(discardedPackets, 0)} paquet${discardedPackets > 1 ? "s ont" : " a"} été jeté${discardedPackets > 1 ? "s" : ""} définitivement.` : ""}</p>
     </section>
+
+    {finishedListings.length ? <details className={styles.salesSummary}>
+      <summary>Séries terminées<span>{number(finishedListings.length, 0)}</span></summary>
+      <ul className={styles.listings}>{finishedListings.map(listing => <ListingCard key={listing.id} listing={listing} data={data} busy={busy} onAsk={onAsk} />)}</ul>
+    </details> : null}
 
     <section className={styles.results} aria-labelledby={`${id}-results`}>
       <div className={styles.sectionHeading}><h3 id={`${id}-results`}>Fleurs et extraits · depuis l’ouverture</h3><small>Ventes réellement enregistrées, même hors connexion.</small></div>

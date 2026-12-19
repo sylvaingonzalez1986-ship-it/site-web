@@ -87,3 +87,5 @@
   .budget strong { font-size:18px; }
   .rules { grid-template-columns:1fr; }
 }
+
+.campaignPackage { inline-size:min(120px,100%); margin:6px auto; }

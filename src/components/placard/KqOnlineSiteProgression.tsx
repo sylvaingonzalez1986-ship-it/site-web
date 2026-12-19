@@ -4,13 +4,15 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import { ArrowRight, Camera, Check, ChevronRight, CircleAlert, Globe2, Leaf, LockKeyhole, Paintbrush, ShoppingBag, Sparkles, Trophy } from "lucide-react";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
-import { KQ_ONLINE_FEE_PERCENT, KQ_ONLINE_SITE_TIERS, KQ_ONLINE_UPGRADES, getKqOnlineSiteTier, getKqOnlineTierEligibility, type KqOnlineSiteTier, type KqOnlineSnapshot } from "@/lib/kanab-quest-online";
+import { KQ_ONLINE_FEE_PERCENT, KQ_ONLINE_SITE_TIERS, KQ_ONLINE_UPGRADES, getKqOnlineSiteTier, getKqOnlineTierEligibility, type KqOnlineSiteTier, type KqOnlineSnapshot, type KqOnlineListing } from "@/lib/kanab-quest-online";
 import { KqBarChart, KqProgressMeter } from "./KqVisuals";
 import { getKqStudioStyle, type KqStudioStyle } from "@/lib/kanab-quest-studio";
+import { useKqLanguage } from "./KqLanguage";
+import { getKqShowcaseListingName, getKqShowcaseListings, KqShowcasePackage } from "./KqShopShowcase";
 import styles from "./KqOnlineSiteProgression.module.css";
 
 type Ask = (title: string, description: string, body: Record<string, unknown>, cost?: number) => void;
-type Props = { online: KqOnlineSnapshot; cashCents: number; currentHostingCents?: number | null; shopName: string; busy: boolean; onAsk: Ask; onOpenBrand: () => void; onOpenMarketing: () => void };
+type Props = { online: KqOnlineSnapshot; cashCents: number; currentHostingCents?: number | null; shopName: string; listingId?: string; busy: boolean; onAsk: Ask; onOpenBrand: () => void; onOpenMarketing: () => void };
 const known = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const number = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 const labels: Record<KqOnlineSiteTier, string> = { basic: "Base", improved: "Améliorée", pro: "Pro", studio: "Créateur", signature: "Signature", flagship: "Référence" };
@@ -19,29 +21,39 @@ const subtitles: Record<KqOnlineSiteTier, string> = {
   studio: "Le produit au premier plan", signature: "Une marque reconnaissable", flagship: "La maison des belles récoltes",
 };
 
-/** A design preview, deliberately separate from inventory and real shop results. */
-function SitePreview({ tier, name, direction }: { tier: KqOnlineSiteTier; name: string; direction?: KqStudioStyle }) {
+const englishSubtitles: Record<KqOnlineSiteTier, string> = {
+  basic: "First harvests", improved: "A shop taking shape", pro: "A business finding its feet",
+  studio: "The product takes centre stage", signature: "A recognisable brand", flagship: "A home for fine harvests",
+};
+
+/** A design preview using the currently selected real listing without any mutations. */
+function SitePreview({ tier, name, direction, listing }: { tier: KqOnlineSiteTier; name: string; direction?: KqStudioStyle; listing?: KqOnlineListing }) {
+  const { lang } = useKqLanguage();
+  const en = lang === "en";
   const level = getKqOnlineSiteTier(tier).level;
-  const packaging = level >= 5 ? "printed" : level >= 3 ? "glass" : "kraft";
-  return <figure className={styles.preview} data-online-site-preview={tier}>
+  const empty = en ? "No available listings" : "Aucune annonce disponible";
+  const displayedDirection = direction === "clear" ? (en ? "Clear" : "Clair") : direction === "craft" ? (en ? "Workshop" : "Atelier") : "Signature";
+  const price = listing ? (en ? new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(listing.packetPriceCents / 100) : formatKqCash(listing.packetPriceCents)) : null;
+  return <figure className={styles.preview} translate="no" data-online-site-preview={tier}>
     <div className={styles.browser} data-level={level} data-direction={direction} aria-hidden="true">
-      <div className={styles.browserBar}><span><i /><i /><i /></span><Globe2 size={12} />Ma boutique</div>
+      <div className={styles.browserBar}><span><i /><i /><i /></span><Globe2 size={12} />{en ? "My shop" : "Ma boutique"}</div>
       <div className={styles.mockBrand}><Leaf size={level >= 5 ? 27 : 19} /><strong>{name}</strong>{level >= 3 && <ShoppingBag size={18} />}</div>
       <div className={styles.mockHero}>
-        <div><small>{level >= 5 ? "Une maison, une signature" : "De notre atelier à ta porte"}</small><strong>{subtitles[tier]}</strong></div>
+        <div><small>{level >= 5 ? (en ? "A house style" : "Une maison, une signature") : (en ? "From our workshop to your door" : "De notre atelier à ta porte")}</small><strong>{(en ? englishSubtitles : subtitles)[tier]}</strong></div>
         {level >= 2 && <Image src={level >= 4 ? "/placard/market-brand-studio-sylvain-v3.webp" : "/placard/channel-online-sylvain-v2.webp"} alt="" width={480} height={320} sizes="(max-width: 600px) 240px, 320px" />}
       </div>
-      <div className={styles.mockProducts}>{Array.from({ length: level === 1 ? 1 : level === 2 ? 2 : 3 }, (_, index) => <div key={index}>
-        <Image src={`/placard/equipment-sylvain-v1/packaging-${packaging}.webp`} alt="" width={96} height={96} sizes="70px" />
-        <span /><i />
-      </div>)}</div>
-      {level >= 4 && <div className={styles.mockSignature}><Sparkles size={13} />{level >= 6 ? "Le soin du détail, de l’atelier à la vitrine" : "Le savoir-faire de notre atelier"}</div>}
+      <div className={styles.mockProducts}>{listing ? <div data-online-site-preview-listing={listing.id}>
+        <div className={styles.mockPackage}><KqShowcasePackage listing={listing} /></div>
+        <strong>{getKqShowcaseListingName(listing)}</strong>
+        <small>{listing.formatGrams} g · {price}</small>
+      </div> : <p>{empty}.</p>}</div>
+      {level >= 4 && <div className={styles.mockSignature}><Sparkles size={13} />{level >= 6 ? (en ? "Attention to detail, from workshop to storefront" : "Le soin du détail, de l’atelier à la vitrine") : (en ? "Crafted in our workshop" : "Le savoir-faire de notre atelier")}</div>}
     </div>
-    <figcaption>Aperçu de présentation · niveau {level}{direction ? ` · direction ${direction === "clear" ? "Clair" : direction === "craft" ? "Atelier" : "Signature"}` : ""}</figcaption>
+    <figcaption>{en ? "Design preview · level" : "Aperçu de présentation · niveau"} {level}{listing ? ` · ${getKqShowcaseListingName(listing)} · ${listing.formatGrams} g · ${price}` : ` · ${empty}`}{direction ? ` · ${displayedDirection}` : ""}</figcaption>
   </figure>;
 }
 
-export function KqOnlineSiteProgression({ online, cashCents, currentHostingCents, shopName, busy, onAsk, onOpenBrand, onOpenMarketing }: Props) {
+export function KqOnlineSiteProgression({ online, cashCents, currentHostingCents, shopName, listingId, busy, onAsk, onOpenBrand, onOpenMarketing }: Props) {
   const panelId = useId();
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const current = getKqOnlineSiteTier(online.site.tier);
@@ -50,6 +62,8 @@ export function KqOnlineSiteProgression({ online, cashCents, currentHostingCents
   const selectedTier = selection?.from === current.code ? selection.tier : null;
   const target = getKqOnlineSiteTier(selectedTier ?? next?.code ?? current.code);
   const eligibility = getKqOnlineTierEligibility(online, target.code, cashCents);
+  const visibleListings = getKqShowcaseListings(online);
+  const previewListing = visibleListings.find(listing => listing.id === listingId) ?? visibleListings[0];
   const acquired = target.level <= current.level;
   const installed = target.code === current.code;
   const unavailable = eligibility.blockers.some(item => item.code === "unavailable");
@@ -155,7 +169,7 @@ export function KqOnlineSiteProgression({ online, cashCents, currentHostingCents
           </details>}
         </> : <div className={styles.acquired}><Check size={20} aria-hidden="true" /><strong>{installed ? next ? "Ce niveau est installé" : "Niveau maximal atteint" : "Ce niveau est déjà acquis"}</strong><p>{installed ? online.site.active ? "Ses effets sont pris en compte dans tes estimations de vente." : "L’hébergement est suspendu. Réactive-le pour reprendre les ventes." : "Ton site actuel conserve cet investissement. Aucun retour à ce niveau n’est nécessaire."}</p>{next && <button type="button" className={styles.textAction} onClick={() => setSelection({ from: current.code, tier: next.code })}>Voir le prochain niveau<ChevronRight size={16} aria-hidden="true" /></button>}</div>}
       </div>
-      <details className={styles.previewDetails} data-online-preview-details><summary>Voir l’aperçu du niveau {target.level}</summary><p>{target.description}</p><SitePreview tier={target.code} name={shopName} direction={online.studio?.version === 1 ? getKqStudioStyle(online) : undefined} /></details>
+      <details className={styles.previewDetails} data-online-preview-details><summary>Voir l’aperçu du niveau {target.level}</summary><p>{target.description}</p><SitePreview tier={target.code} name={shopName} listing={previewListing} direction={online.studio?.version === 1 ? getKqStudioStyle(online) : undefined} /></details>
     </div>
     <p className={styles.note}>Le site aide les visiteurs à acheter. La qualité, les prix et le stock déterminent toujours les ventes. Frais par vente : {number(KQ_ONLINE_FEE_PERCENT)} %.</p>
     <details className={styles.comparison}><summary>Comparer les six niveaux</summary><div>

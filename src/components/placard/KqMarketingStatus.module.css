@@ -75,3 +75,5 @@
   .history > summary span { flex-basis: 100%; }
   .action { width: 100%; }
 }
+
+.campaignPackage { inline-size:min(124px,100%); margin:8px auto; }
