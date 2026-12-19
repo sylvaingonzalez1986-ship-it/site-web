@@ -3636,5 +3636,12 @@
     ],
     "preview": "http://127.0.0.1:3248/arene/placard?view=school&section=learn&passage=library-theme-terpenes",
     "nextBoundedTask": "Recueillir le retour sur les cartes illustrées avant toute autre rubrique ; ne pas relancer un audit général."
+  },
+  "entrepotAppareils20261219": {
+    "base": "8bd172e5",
+    "livraison": "Dans la partie normale, Climat et Pilotage se posent sur une case libre. Seul le bac crée une zone de culture. Les lampes ciblent un bac existant. Les anciens appareils restent récupérables.",
+    "verification": "Sur des parties locales, les six modèles se posent sans nouvelle surface. Le Meaco seul coûte 289,99 € au lieu de 409,99 €. Test de la réserve à 0 €, du rechargement et du bac seul à 320, 390, 844 et 1440 px. Inspection de deux appareils voisins à 320, 667 et 844 px.",
+    "reproduction": "node scripts/audit-warehouse-shop-first.mjs --climate-control-only",
+    "suite": "Contrôler la sélection de deux appareils voisins dans Safari sur iPhone."
   }
 }

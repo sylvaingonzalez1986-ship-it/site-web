@@ -360,8 +360,10 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
     const location = markerOffsets.map(([x, y]) => ({ x: center.x + x, y: center.y + y })).find(point =>
       point.x >= 22 && point.x <= size.width - 22 && point.y >= 22 && point.y <= size.height - 22
       && labels.every(label => Math.abs(label.x - point.x) >= 44 || Math.abs(label.y - 8 - point.y) >= 44)
-      && hitTargets.every(hit => hit.item.id === item.id || roomMarkerIds.has(hit.item.id)
-        || Math.abs(hit.center.x - point.x) >= 44 || Math.abs(hit.center.y - point.y) >= 44)
+      // The visible 23 × 30 px device is above the shortcut. Keep its centre clear of other devices.
+      && hitTargets.every(hit => hit.item.id === item.id || (roomMarkerIds.has(hit.item.id)
+        ? Math.abs(hit.center.x - point.x) >= 17 || Math.abs(hit.center.y - point.y) >= 20
+        : Math.abs(hit.center.x - point.x) >= 44 || Math.abs(hit.center.y - point.y) >= 44))
       && [...roomHotspots.values()].every(other => Math.abs(other.x - point.x) >= 44 || Math.abs(other.y - point.y) >= 44));
     if (location) roomHotspots.set(item.id, location);
   }

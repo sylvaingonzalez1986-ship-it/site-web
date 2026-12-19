@@ -199,7 +199,7 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
     const target = start.x === end.x && start.y === end.y ? zoneAt(start) : undefined;
     if (editor.existingZoneOnly && (!target || !editor.targetZoneIds?.includes(target.id))) {
       setPending(null);
-      setNotice("Sélectionne un bac existant pour lui ajouter cet éclairage.");
+      setNotice("Choisis un bac existant à équiper.");
       return;
     }
     if (target && !editor.targetZoneIds?.includes(target.id)) setNotice("Choisis une zone disponible du même type ou une case libre.");
@@ -292,7 +292,8 @@ export function useGrowRoomWarehouseEditor(editor: KqGrowRoomWarehouseEditor | u
     }
     if (key !== "Enter" && key !== " ") return false;
     if (drawing) {
-      if (anchor) stageDraw(anchor, keyboardCell);
+      if (editor.existingZoneOnly) stageDraw(keyboardCell, keyboardCell);
+      else if (anchor) stageDraw(anchor, keyboardCell);
       else { setNotice(""); setAnchor(keyboardCell); }
     } else if (activeTool === "inspect" && selected && !cursor && !editor.onChooseCell) editor.onOpenZoneMenu(selected.id);
     else if (activeTool === "inspect") inspect(keyboardCell);

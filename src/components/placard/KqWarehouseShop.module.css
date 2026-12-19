@@ -35,6 +35,7 @@
 }
 
 .header { border-bottom: 2px solid var(--ink); }
+.header > [data-kq-chapter] { flex-shrink: 1; }
 .footer { border-top: 2px solid var(--ink); }
 
 .dialog button {

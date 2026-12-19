@@ -122,7 +122,7 @@ function clickedBackdrop(event: MouseEvent<HTMLDialogElement>) {
 
 export function KqWarehouseShop({
   open, onClose, state, installedState, handlingCartConversion, handling, initialDepartment = "substrate", initialEquipmentCode, locked,
-  cashCents, migrationCreditCents, onChooseProduct, planReview, onPaid, cultureEquipment = false, onInstallCentral, potTarget, onWorkshopChange, equipmentZone, supplyRegister, roomEquipmentTrial = false,
+  cashCents, migrationCreditCents, onChooseProduct, planReview, onPaid, cultureEquipment = false, onInstallCentral, potTarget, onWorkshopChange, equipmentZone, supplyRegister,
 }: {
   open: boolean;
   onClose: () => void;
@@ -139,7 +139,6 @@ export function KqWarehouseShop({
   onPaid?: (cashCents: number) => void;
   cultureEquipment?: boolean;
   equipmentZone?: KqWarehouseShopZone;
-  roomEquipmentTrial?: boolean;
   supplyRegister?: ReturnType<typeof useWarehousePreparations>;
   potTarget?: { id: string; name: string } | null;
   onInstallCentral?: () => void;
@@ -153,8 +152,7 @@ export function KqWarehouseShop({
   const [cameraPlacement, setCameraPlacement] = useState(false);
   const target = getKqWarehouseShopTarget(initialEquipmentCode);
   const targetedCode = target?.kind === "catalog" || target?.kind === "storage-climate" ? target.code : undefined;
-  const scopedDepartments = equipmentZone && getKqWarehouseZoneShopDepartments(equipmentZone.kind)
-    .filter(code => !roomEquipmentTrial || (code !== "climate" && code !== "control"));
+  const scopedDepartments = equipmentZone && getKqWarehouseZoneShopDepartments(equipmentZone.kind);
   const departments = DEPARTMENTS.filter(item => scopedDepartments ? scopedDepartments.includes(item.code) : item.code === "nutrition" ? !!supplyRegister : item.code !== "water" || cultureEquipment);
   const [department, setDepartment] = useState<KqWarehouseDepartment>(() => {
     const requested = target?.kind === "catalog" ? target.department : target?.kind === "storage-climate" ? "storage"
@@ -240,7 +238,7 @@ export function KqWarehouseShop({
         {open && department === "hygiene" && <KqWarehouseSupplies initialCode={targetedCode} onPaid={onPaid} />}
         {open && department === "security" && <KqWarehouseSecurity onChanged={onPaid} onPlacementChange={setCameraPlacement} />}
         {zoneDevices && <details className={styles.fittingCosts}><summary>Comment se calcule le devis ?</summary>
-          <p>{roomEquipmentTrial ? "Pose l’appareil sur une case libre de l’Entrepôt. Sa portée est visible sur le plan. Le devis utilise d’abord les appareils en réserve." : `Choisis une zone sur le plan. Le devis compte les appareils entiers nécessaires à sa surface et utilise d’abord la réserve. La préparation du sol coûte ${formatKqCash(KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2)}/m² supplémentaire à aménager.`}</p>
+          <p>Un appareil occupe une case libre. Le plan montre sa portée. Le devis utilise d’abord la réserve.</p>
         </details>}
         {products.length > 0 && !zoneDevices && department !== "logistics" && department !== "hygiene" && <details className={styles.fittingCosts}><summary>Préparation du sol · {formatKqCash(KQ_WAREHOUSE_SIMULATION.preparationCentsPerM2)}/m² neuf · pose {KQ_WAREHOUSE_SIMULATION.installationPercent} %</summary>
           <p>Seule la surface supplémentaire à préparer est facturée. Les équipements communs de manutention et les articles repris de la réserve sont dispensés de frais de pose.</p>
@@ -278,6 +276,7 @@ export function KqWarehouseShop({
           const price = station ? station.priceCents : isModule ? product.unitPriceCents : product.priceCents;
           const artwork = getKqWarehouseProductArtwork(product.code);
           const stock = reserve?.get(product.code) ?? 0;
+          const needsBed = !isModule && product.kind === "lighting" && !state.zones.length;
           const needsStorage = !isModule && product.kind === "climate" && !state.serviceZones?.some(zone => zone.kind === "storage");
           const chosen = handlingOwned || handlingPlanned || !!sasPlaced;
           return <article className={styles.product} key={product.code} tabIndex={-1} data-warehouse-shop-product={product.code}
@@ -317,9 +316,9 @@ export function KqWarehouseShop({
               {handlingCartConversion.unknownBasisQuantity > 0 && <p>Prix inconnu pour {number(handlingCartConversion.unknownBasisQuantity)} {handlingCartConversion.unknownBasisQuantity === 1 ? "doublon archivé" : "doublons archivés"} sans crédit.</p>}
             </details>}
             <div className={styles.productActions}>
-              <button type="button" data-warehouse-shop-choose={product.code} data-sylvain-target={isModule ? "install-support" : product.kind === "lighting" ? "install-lighting" : undefined} disabled={locked || legacyHandling || needsStorage || sasPlaced}
+              <button type="button" data-warehouse-shop-choose={product.code} data-sylvain-target={isModule ? "install-support" : product.kind === "lighting" ? "install-lighting" : undefined} disabled={locked || legacyHandling || needsBed || needsStorage || sasPlaced}
                 onClick={() => onChooseProduct(product.code)}>
-                {handlingCode ? location ? "Déplacer" : handlingOwned ? "Placer" : legacyHandling ? "Conversion en attente" : "Choisir et placer" : sasPlaced ? "Sas déjà placé" : needsStorage ? "Rangement à placer d’abord" : !isModule && product.kind === "climate" ? "Équiper le stockage" : stock > 0 ? "Placer" : "Choisir et placer"}
+                {handlingCode ? location ? "Déplacer" : handlingOwned ? "Placer" : legacyHandling ? "Conversion en attente" : "Choisir et placer" : sasPlaced ? "Sas déjà placé" : needsBed ? "Place d’abord un bac" : needsStorage ? "Rangement à placer d’abord" : !isModule && product.kind === "climate" ? "Équiper le stockage" : zoneDevice ? "Placer sur le sol" : stock > 0 ? "Placer" : "Choisir et placer"}
                 {!chosen && <ArrowRight size={16} aria-hidden="true" />}
               </button>
             </div>
@@ -339,9 +338,9 @@ export function KqWarehouseShop({
         </article>}
         </div>
         {legacyReserve.length > 0 && <details className={styles.fittingCosts}><summary>Anciens modules disponibles en réserve</summary>
-          <p>Tu peux réaffecter la surface déjà payée à une zone.</p>
+          <p>Pour réutiliser la surface déjà payée, choisis un bac existant.</p>
           {legacyReserve.map(([code, quantity]) => <div key={code} className={styles.productActions}>
-            <button type="button" disabled={locked} data-warehouse-shop-reuse={code} onClick={() => onChooseProduct(code)}>
+            <button type="button" disabled={locked || !state.zones.length} data-warehouse-shop-reuse={code} onClick={() => onChooseProduct(code)}>
               Placer · {getKqWarehouseOption(code)?.description.split(". ")[0]} · {number(quantity)} m² disponibles
             </button>
           </div>)}

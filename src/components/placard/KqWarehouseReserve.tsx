@@ -3,6 +3,7 @@ import type { KqWarehouseDevice } from "@/lib/kanab-quest-warehouse-catalog";
 import { KQ_WAREHOUSE_OPTION_FAMILIES } from "@/lib/kanab-quest-warehouse-options";
 import type { KqWarehouseSummary } from "@/lib/kanab-quest-warehouse";
 import type { KqWarehouseCondition } from "@/lib/kanab-quest-warehouse-condition";
+import { getKqRoomEquipmentOffer } from "@/lib/kq-warehouse-room-equipment";
 import { getKqWarehouseReserveView, type KqWarehouseReserveWearGroup } from "@/lib/kanab-quest-warehouse-reserve-view";
 import { WarehouseBars } from "./KqWarehouseCharts";
 import styles from "./KqWarehouseReserve.module.css";
@@ -63,7 +64,7 @@ export function KqWarehouseReserve({ summary, condition, mode = "current", onPla
           <ul className={styles.register}>{hardware.map(item => <li key={item.code} data-warehouse-reserve-model={item.code}>
             <div className={styles.modelHeading}><strong>{item.name}</strong><span>{units(item.quantity, "appareil")}</span></div>
             <WearGroups groups={item.wearGroups} />
-            {item.kind && ["lighting", "air", "drying", "storage"].includes(item.kind) && place(item.code, item.name)}
+            {(getKqRoomEquipmentOffer(item.code) || item.kind && ["lighting", "air", "drying", "storage"].includes(item.kind)) && place(item.code, item.name)}
           </li>)}</ul>
           <details className={styles.details}><summary>Répartition par type<ChevronDown size={17} aria-hidden="true" /></summary><WarehouseBars label="Nombre d’appareils en réserve par type" rows={hardwareRows} /></details>
         </> : <p className={styles.empty}>{mode === "current" ? "Aucun appareil en réserve. Tu peux conserver ici le matériel retiré d’une zone." : "Aucun appareil ne restera en réserve après installation."}</p>}

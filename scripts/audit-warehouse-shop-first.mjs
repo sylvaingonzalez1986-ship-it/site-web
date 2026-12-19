@@ -12,7 +12,8 @@ const repairLighting = process.argv.includes('--room-light-life');
 const repairOnly = repairFan || repairLighting || process.argv.includes('--room-life-repair');
 const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-only');
 const roomRaysOnly = process.argv.includes('--room-rays-only');
-const climateControlOnly = roomEquipmentOnly || roomRaysOnly || process.argv.includes('--climate-control-only');
+const standardPlacement = process.argv.includes('--climate-control-only');
+const climateControlOnly = roomEquipmentOnly || roomRaysOnly || standardPlacement;
 const preview = process.argv.includes('--fresh');
 const recoveryOnly = process.argv.includes('--recovery-only');
 const resetAudit = process.argv.includes('--reset-audit') || recoveryOnly;
@@ -36,9 +37,10 @@ const fixture = (repairOnly ? `import { warehouseRepairWitness } from ${JSON.str
     Object.assign(window.__snapshot, {
       state: createKqWarehouseEmpty(), cashCents: KQ_STARTING_CASH_CENTS, activeRuns: [], completedRuns: [], stockGrams: 0, storageReservedGrams: 0,
     });
-    if (query.has('limitedBudget')) window.__snapshot.cashCents = 100_000;
+    if (query.has('limitedBudget')) window.__snapshot.cashCents = 80_000;
     if (${lightingOnly && !fresh}) window.__snapshot.cashCents = 500_000;
-    if (${climateControlOnly}) {
+    if (${climateControlOnly}) window.__snapshot.cashCents = 4000000;
+    if (${climateControlOnly} && !query.has('emptyFloor')) {
       const zone = { active: false, lightingCode: 'UNLIT', airCode: 'SIM-AIR-01', optionCodes: ['SIM-SUBSTRATE-01'] };
       window.__snapshot.state = getKqWarehouseQuote({ ...createKqWarehouseEmpty(), zones: [
         { ...zone, id: 'north', name: 'Zone nord', x: 0, y: 0, width: 7, height: 3 },
@@ -58,7 +60,6 @@ const fixture = (repairOnly ? `import { warehouseRepairWitness } from ${JSON.str
           {id:'fixture-secours',assetId:'life-backup',code:${repairFan} ? 'SJ-DF16E350' : 'SIM-CLIMATE-UNIT-01',x:8,y:8},
         ]};
       }
-      window.__snapshot.cashCents = 4000000;
     }`)
   .replace("import {KqWarehouse} from '/src/components/placard/KqWarehouse';", `
     import {KqWarehouse} from '/src/components/placard/KqWarehouse';
@@ -79,7 +80,7 @@ const fixture = (repairOnly ? `import { warehouseRepairWitness } from ${JSON.str
     } : undefined;
     function Fixture(){
   `)
-  .replace("<KqWarehouse embedded=", `<KqWarehouse roomLife={roomLife} workspaceNavigation={${repairLighting} || (${roomRaysOnly} && query.has('inputProbe'))} roomEquipmentTrial={${roomEquipmentOnly || roomRaysOnly}} onOpenPostHarvest={${roomRaysOnly} ? (kind, flowerId, code) => { window.__postHarvestRoute = { kind, flowerId, code }; } : undefined} draftOwnerId={${JSON.stringify(fresh ? 'warehouse-preview' : undefined)}}
+  .replace("<KqWarehouse embedded=", `<KqWarehouse roomLife={roomLife} workspaceNavigation={${standardPlacement} || ${repairLighting} || (${roomRaysOnly} && query.has('inputProbe'))} roomEquipmentTrial={${roomEquipmentOnly || roomRaysOnly}} onOpenPostHarvest={${roomRaysOnly} ? (kind, flowerId, code) => { window.__postHarvestRoute = { kind, flowerId, code }; } : undefined} draftOwnerId={${JSON.stringify(fresh ? 'warehouse-preview' : undefined)}}
     initialShopOpen={${fresh} && (query.get('rayon') === 'nutrition' || isKqWarehouseInputCode(query.get('equipment') ?? ''))}
     initialShopDepartment={${fresh} && query.get('rayon') === 'nutrition' ? 'nutrition' : undefined}
     initialEquipmentCode={${fresh} ? query.get('equipment') : undefined} embedded=`)
@@ -179,8 +180,9 @@ const repairLighting = process.argv.includes('--room-light-life');
 const repairOnly = repairFan || repairLighting || process.argv.includes('--room-life-repair');
 const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-only');
   const roomRaysOnly = process.argv.includes('--room-rays-only');
-  for (const width of roomRaysOnly ? [844] : roomEquipmentOnly ? [667, 844, 320] : [1440, 320]) {
-    const touch = roomEquipmentOnly || roomRaysOnly || width === 320;
+  const standardPlacement = process.argv.includes('--climate-control-only');
+  for (const width of standardPlacement ? [390, 320, 844, 1440] : roomRaysOnly ? [844] : roomEquipmentOnly ? [667, 844, 320] : [1440, 320]) {
+    const touch = roomEquipmentOnly || roomRaysOnly || width === 320 || standardPlacement && width !== 1440;
     const page = await browser.newPage();
     let fallbackScript;
     const witness = repairOnly ? await warehouseRepairWitness(repairFan,repairLighting) : null;
@@ -271,7 +273,7 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
       } finally { await session.detach(); }
     };
     const openDepartment = async department => {
-      const inactive = '[data-warehouse-mode="arrangement"][aria-pressed="false"]';
+      const inactive = standardPlacement ? '[data-plan-edit-toggle][aria-pressed="false"]' : '[data-warehouse-mode="arrangement"][aria-pressed="false"]';
       if (await page.$(inactive)) await activate(inactive);
       await activate(openShop + ':not([data-warehouse-mode])');
       const tab = shop + ' [data-warehouse-shop-category="' + department + '"]';
@@ -414,96 +416,138 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
     };
     async function climateControlScenario(initial) {
       const offers = ${JSON.stringify(Object.fromEntries(Object.entries(retail).filter(([code]) => /^SIM-(?:CLIMATE|CONTROL)-UNIT-0[123]$/.test(code)).map(([code, item]) => [code, item.unitPriceCents])))};
-      const paid = [];
-      const costs = [];
-      let receipt = initial;
-      const openCategory = async department => {
-        const inactiveArrangement = '[data-warehouse-mode="arrangement"][aria-pressed="false"]';
-        if (await page.$(inactiveArrangement)) {
-          await activate(inactiveArrangement);
-          await page.waitForSelector('[data-warehouse-mode="arrangement"][aria-pressed="true"]');
-        }
-        await activate(openShop + ':not([data-warehouse-mode])');
-        await activate(shop + ' [data-warehouse-shop-category="' + department + '"]');
+      const original = await area();
+      const empty = width === 320;
+      assert.equal(initial.state.zones.length, empty ? 0 : 2);
+      const confirmFixture = '[data-warehouse-confirm-placement]';
+      const expectFixture = async code => {
+        await page.waitForSelector('[data-fixture-placement="' + code + '"]', { visible: true });
+        await waitForMap();
+        assert.equal(await page.$('[data-warehouse-build-target], [data-warehouse-build-floor], [data-warehouse-confirm-zone]'), null);
+        assert.deepEqual(await area(), original);
       };
-      const chooseDevice = async code => {
-        await activate(product(code));
-        await page.waitForFunction(code => document.activeElement.dataset.warehousePlacement === code, {}, code);
+      const verifyOnlyDevices = async (before, code, cents) => {
+        await activate(confirmFixture);
+        await page.waitForSelector(plan);
+        assert.equal(await number(plan+' [data-warehouse-plan-payable-cents]', 'data-warehouse-plan-payable-cents'), cents);
+        assert.equal(await page.$('[data-warehouse-plan-zone-change]'), null);
+        assert.deepEqual(await saved(), before);
+        await commitPlan(before.revision + 1, cents === 0);
+        const installed = await saved();
+        assert.deepEqual(installed.state.zones, initial.state.zones);
+        assert.equal(installed.state.preparedAreaM2, initial.state.preparedAreaM2);
+        assert.equal(installed.cashCents, before.cashCents - cents);
+        assert.equal(installed.state.roomEquipment.filter(item => item.code === code).length, 1);
+        assert.equal(installed.state.optionInventory.find(item => item.code === code).quantity, 1);
+        assert.equal(installed.state.roomEquipment.length, (before.state.roomEquipment?.length ?? 0) + 1);
+        assert.deepEqual((await requests()).at(-1).state.zones, initial.state.zones);
+        return installed;
       };
-      async function confirmDevice(code, zoneId, cost, ownedQuantity = 1) {
-        const before = receipt;
-        await chooseDevice(code);
-        await page.waitForSelector(target(zoneId));
-        assert.deepEqual(await saved(), before);
-        await activate(target(zoneId));
-        await page.waitForFunction(selector => document.activeElement === document.querySelector(selector), {}, plan);
-        assert.equal(await number(plan + ' [data-warehouse-plan-payable-cents]', 'data-warehouse-plan-payable-cents'), cost);
-        assert.deepEqual(await saved(), before);
-        assert.equal((await requests()).length, costs.length);
-        await commitPlan(before.revision + 1, cost === 0);
-        receipt = await saved();
-        assert.equal(receipt.cashCents, before.cashCents - cost);
-        assert.ok(receipt.state.zones.find(zone => zone.id === zoneId).optionCodes.includes(code));
-        assert.equal(receipt.state.optionInventory.find(item => item.code === code)?.quantity, ownedQuantity);
-        costs.push(cost);
-        assert.deepEqual((await requests()).map(request => request.expectedCostCents), costs);
-      }
-      for (const department of ['climate', 'control']) {
-        const codes = ['01', '02', '03'].map(tier => 'SIM-' + department.toUpperCase() + '-UNIT-' + tier);
-        await openCategory(department);
-        const models = await page.$$eval(shop + ' [data-warehouse-shop-product]', cards => cards.map(card => ({
-          code: card.dataset.warehouseShopProduct,
-          title: card.querySelector('h4').innerText,
-          price: Number(card.querySelector('[data-warehouse-shop-price]').dataset.warehouseShopPrice),
-          unit: card.querySelector('[data-warehouse-shop-price]').parentElement.innerText,
-          action: card.querySelector('[data-warehouse-shop-choose]').innerText.trim(),
-          reference: card.textContent,
-          supplierLink: card.querySelector('a[href^="https://"]') !== null,
-        })));
-        assert.deepEqual(models.map(model => model.code), codes);
-        assert.equal(new Set(models.map(model => model.title)).size, 3);
-        for (const model of models) {
-          assert.equal(model.price, offers[model.code]);
-          assert.match(model.unit, /TTC\s*\/\s*appareil/i);
-          assert.doesNotMatch(model.unit, /m²/);
-          assert.doesNotMatch(model.reference, /Référence et prix public TTC|Relevé le/i);
-          assert.equal(model.supplierLink, false);
-          assert.equal(model.action, 'Acheter');
-        }
-        const card = shop + ' [data-warehouse-shop-product="' + codes[0] + '"]';
-        await scroll(card);
-        assert.ok(await page.$eval(shop, dialog => dialog.scrollWidth <= dialog.clientWidth + 1));
-        await screenshot(department === 'climate' ? 'climat' : 'pilotage');
-        await chooseDevice(codes[0]);
+      await openDepartment('lighting');
+      assert.equal(await page.$eval(product('MH-TS1000'), node => node.disabled), empty);
+      if (empty) await activate(shop+' button[aria-label="Fermer le catalogue"]');
+      else {
+        await activate(product('MH-TS1000'));
         await page.waitForSelector(target('north'));
+        assert.equal(await page.$('[data-warehouse-build-floor]'), null);
         await activate('[data-warehouse-placement-cancel]');
-        assert.deepEqual(await saved(), receipt);
-        assert.equal((await requests()).length, costs.length);
-        for (const code of codes) {
-          const price = offers[code];
-          const quantity = code.endsWith('01') ? (department === 'climate' ? 2 : 3) : 1;
-          const installation = code.endsWith('01') ? 0 : Math.round(price * quantity * .15);
-          await openCategory(department);
-          await confirmDevice(code, 'north', price * quantity + installation, quantity);
-          paid.push({ code, quantity, price, installation });
-        }
-        // The second model has returned to reserve after the third replaced it.
-        await activate('[data-warehouse-action="bilan"],[data-warehouse-action="reserve"]');
-        await activate('[data-warehouse-summary-tab="reserve"]');
-        const reserved = '[data-warehouse-reserve-mode="current"] [data-warehouse-reserve-model="' + codes[1] + '"]';
-        await page.waitForSelector(reserved);
-        assert.doesNotMatch(await page.$eval(reserved, row => row.innerText), /m²/);
-        await activate('[aria-label="Fermer le bilan"]');
-        await page.waitForSelector('[data-warehouse-dashboard]',{hidden:true});
-        await openCategory(department);
-        assert.equal((await page.$eval(product(codes[1]), node => node.innerText)).trim(), 'Placer');
-        await confirmDevice(codes[1], 'south', 0);
       }
-      await page.reload({ waitUntil: 'domcontentloaded' });
+      const paid = [];
+      let receipt = initial;
+      for (const department of ['climate', 'control']) {
+        const codes = ['01','02','03'].map(id => 'SIM-' + department.toUpperCase() + '-UNIT-' + id);
+        await openDepartment(department);
+        const cards = await page.$$eval(shop+' [data-warehouse-shop-product]', nodes => nodes.map(node => ({
+          code: node.dataset.warehouseShopProduct, title: node.querySelector('h4').innerText,
+          price: Number(node.querySelector('[data-warehouse-shop-price]').dataset.warehouseShopPrice),
+          unit: node.querySelector('[data-warehouse-shop-price]').parentElement.innerText,
+          action: node.querySelector('[data-warehouse-shop-choose]').innerText.trim(),
+          reference: node.textContent, supplierLink: !!node.querySelector('a[href^="https://"]'),
+        })));
+        assert.deepEqual(cards.map(card=>card.code), codes);
+        assert.equal(new Set(cards.map(card=>card.title)).size, 3);
+        for (const card of cards) {
+          assert.equal(card.price, offers[card.code]);
+          assert.match(card.unit, /TTC\s*\/\s*appareil/i);
+          assert.doesNotMatch(card.unit, /m²/);
+          assert.doesNotMatch(card.reference, /Référence et prix public TTC|Relevé le/i);
+          assert.equal(card.supplierLink, false);
+          assert.equal(card.action, 'Placer sur le sol');
+        }
+        assert.ok(await page.$eval(shop, dialog => dialog.scrollWidth <= dialog.clientWidth + 1));
+        await screenshot('rayon-' + department);
+        await activate(product(codes[0]));
+        await expectFixture(codes[0]);
+        await activate('[data-irrigation-suggest-location]');
+        await page.waitForSelector('[data-room-equipment-preview]');
+        await activate('[data-fixture-cancel]');
+        assert.deepEqual(await saved(), receipt);
+        assert.equal((await requests()).length, paid.length);
+        for (const code of codes) {
+          await chooseProduct(department, code);
+          await expectFixture(code);
+          if (code === 'SIM-CLIMATE-UNIT-01') {
+            await scroll(map);
+            await press('ArrowRight');
+            if (!empty) {
+              await press('Enter');
+              assert.ok(await page.$eval(confirmFixture, button => button.disabled));
+              for (let i=0;i<4;i++) await press('ArrowDown');
+            } else await press('ArrowDown');
+            if (touch) await cursorTap(); else await press('Enter');
+          } else await activate('[data-irrigation-suggest-location]');
+          await page.waitForSelector('[data-room-equipment-preview]');
+          if (code === 'SIM-CLIMATE-UNIT-01') await screenshot('portee-climat');
+          const price = offers[code];
+          const installation = code.endsWith('01') ? 0 : Math.round(price * .15);
+          receipt = await verifyOnlyDevices(receipt, code, price + installation);
+          paid.push({ code, price, installation });
+        }
+      }
+      assert.equal((await requests()).length, paid.length);
+      await page.reload({waitUntil:'domcontentloaded'});
       await enter();
       assert.deepEqual(await saved(), receipt);
+      await page.waitForSelector('[data-room-equipment-marker]');
+      assert.equal((await page.$$('[data-room-equipment-marker]')).length, 6);
+      assert.deepEqual(await area(), original);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-      return { width, touch, passed: true, paid, requestCount: costs.length, reserveReinstallations: 2, cashAfterCents: receipt.cashCents };
+      await activate('[data-plan-edit-toggle][aria-pressed="false"]');
+      const inventory = '[data-room-equipment-inventory]';
+      await activate(inventory + ' > summary');
+      await activate(inventory + ' > section:first-of-type button:last-child');
+      await commitPlan(receipt.revision + 1, true);
+      const stored = await saved();
+      assert.equal(stored.cashCents, receipt.cashCents);
+      assert.equal(stored.state.roomEquipment.length, 5);
+      assert.deepEqual(stored.state.zones, initial.state.zones);
+      if (width === 390) {
+        const toggle = '[data-plan-edit-toggle][aria-pressed="false"]';
+        if (await page.$(toggle)) await activate(toggle);
+        await activate('[data-warehouse-action="shop"] + button');
+        await activate('[data-warehouse-context-action="reserve"]');
+        await activate('[data-warehouse-reserve-mode="current"] [data-warehouse-reserve-model="SIM-CLIMATE-UNIT-01"] button');
+      } else await chooseProduct('climate','SIM-CLIMATE-UNIT-01');
+      await expectFixture('SIM-CLIMATE-UNIT-01');
+      await activate('[data-irrigation-suggest-location]');
+      receipt = await verifyOnlyDevices(stored, 'SIM-CLIMATE-UNIT-01', 0);
+      // A separate bed purchase must add one unlit bed and leave the six appliances in place.
+      await chooseProduct('substrate', 'SIM-SUBSTRATE-01');
+      await waitForMap();
+      await scroll(map);
+      for (let i=0;i<7;i++) { await press('ArrowRight'); await press('ArrowDown'); }
+      if (touch) await cursorTap(); else { await press('Enter'); await press('Enter'); }
+      await activate('[data-warehouse-confirm-zone]');
+      await activate(plan+' [data-warehouse-action="save"]');
+      await page.waitForFunction(revision => window.__snapshot.revision === revision, {}, receipt.revision + 1);
+      const withBed = await saved();
+      assert.equal(withBed.state.zones.length, original.length + 1);
+      const bed = withBed.state.zones.at(-1);
+      assert.deepEqual(bed.optionCodes, ['SIM-SUBSTRATE-01']);
+      assert.equal(bed.lightingCode,'UNLIT');
+      assert.equal(bed.width * bed.height, 1);
+      assert.deepEqual(withBed.state.roomEquipment, receipt.state.roomEquipment);
+      return { width, touch, passed: true, paid, originalZones:original.length, reloaded:true, reserveCharge:0, addedBeds:1 };
     }
     async function lightingScenario(initial) {
       assert.equal(initial.cashCents, 500000);
@@ -569,7 +613,7 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
     }
     try {
       const limitedBudget = !lightingOnly && !process.argv.includes('--handling-only') && !process.argv.includes('--climate-control-only') && !roomEquipmentOnly && !roomRaysOnly;
-      const url = origin + '/?compact&persist=' + (lightingOnly ? 'lighting-' : 'shop-first-') + Date.now() + (limitedBudget ? '&limitedBudget' : '');
+      const url = origin + '/?compact&persist=' + (lightingOnly ? 'lighting-' : 'shop-first-') + Date.now() + (limitedBudget ? '&limitedBudget' : '') + (standardPlacement && width === 320 ? '&emptyFloor' : '');
       await page.goto(url, { waitUntil: 'domcontentloaded' });
       await enter();
       const initial = await saved();
@@ -824,29 +868,32 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
         assert.equal(await page.$(reach(control.id)), null);
         assert.equal(await page.$eval(hit(climate.id), el => el.getAttribute('aria-pressed')), 'true');
         await page.waitForSelector('[data-room-machine-detail]');
+        await press('Escape');
+        await page.waitForSelector('[data-room-machine-detail]', {hidden:true});
         await activate(hit(control.id));
         await page.waitForSelector(reach(control.id));
         assert.equal(await page.$(reach(climate.id)), null);
-        await activate(hit(control.id));
-        assert.equal(await page.$('[data-room-effect-cell]'), null, 'second tap clears the effect area');
+        await press('Escape');
+        await page.waitForSelector('[data-room-machine-detail]', {hidden:true});
+        assert.equal(await page.$('[data-room-effect-cell]'), null, 'closing the sheet clears the effect area');
         await activate(hit(climate.id));
         await page.waitForSelector(reach(climate.id));
-        await activate('[data-room-machine-detail] button');
-        assert.equal(await page.$('[data-room-machine-detail]'), null);
+        await press('Escape');
+        await page.waitForSelector('[data-room-machine-detail]', {hidden:true});
         assert.equal((await requests()).length, requestsBeforeInspection, 'equipment inspection cannot change a save');
         checks.push({width,touch,passed:true,charges:choices.map(x=>x.cost), unchangedZones:original.length,reloaded:true,focusOnly:true});
         continue;
       }
       if (process.argv.includes('--climate-control-only')) { checks.push(await climateControlScenario(initial)); continue; }
-      assert.equal(initial.cashCents, 100000);
+      assert.equal(initial.cashCents, 80000);
       assert.equal(initial.state.zones.length + initial.state.serviceZones.length + initial.state.airPlacements.length + initial.state.equipment.length, 0);
-      assert.match(await page.$eval(openShop, node => node.closest('[aria-label="Actions du plan"]').parentElement.innerText), /Budget\s*·\s*1\s*000/);
       assert.deepEqual(await area(), []);
       assert.equal((await requests()).length, 0);
       await scroll(map);
       await page.waitForSelector(map + ':not([data-renderer="loading"])');
       await screenshot('entrepot-vide');
-      await activate(openShop);
+      await openDepartment('substrate');
+      assert.match(await page.$eval(shop, node => node.innerText), /800/);
       assert.equal(await page.$eval(shop + ' [data-warehouse-shop-category="substrate"]', node => node.getAttribute('aria-selected')), 'true');
       assert.equal(await page.$(target('starter')), null);
       await screenshot('boutique-support');
@@ -857,22 +904,30 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
       await press('ArrowRight'); await press('ArrowDown');
       if (touch) await cursorTap();
       else { await press('Enter'); await press('Enter'); }
+      await activate('[data-warehouse-confirm-zone]');
       await page.waitForSelector(zones);
       const [first] = await area();
       assert.deepEqual([first.width, first.depth], [1, 1]);
 
-      await chooseProduct('substrate', 'SIM-SUBSTRATE-02');
-      await activate('[data-warehouse-build-floor]');
+      await chooseProduct('substrate', 'SIM-SUBSTRATE-01');
       await scroll(map);
       await waitForMap();
       for (let step = 0; step < 5; step++) await press('ArrowRight');
       await press('ArrowDown');
       if (touch) await cursorTap();
       else { await press('Enter'); await press('Enter'); }
+      await activate('[data-warehouse-confirm-zone]');
       await page.waitForFunction(selector => document.querySelectorAll(selector).length === 2, {}, zones);
       const [, second] = await area();
       assert.ok(second.id && first.id !== second.id);
       assert.deepEqual(await saved(), initial);
+
+      await page.waitForSelector('[data-warehouse-tool="resize"]:enabled');
+      await activate('[data-warehouse-tool="resize"]');
+      if (touch) { await scroll(map); await resizeTouch(second.id); }
+      else { await page.focus(map); await press('ArrowRight'); }
+      await activate('[data-warehouse-confirm-zone]');
+      await page.waitForFunction((selector, id) => [...document.querySelectorAll(selector)].some(node => node.dataset.growFootprint === id && node.dataset.width === '2'), {}, zones, second.id);
 
       await chooseProduct('lighting', 'SIM-LIGHT-02');
       await page.waitForSelector(target(first.id));
@@ -885,14 +940,9 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
       await screenshot('cibles-eclairage');
       await activate(target(first.id));
       await chooseProduct('control', 'SIM-CONTROL-UNIT-01');
-      await page.waitForSelector(target(first.id));
-      await page.waitForSelector(target(second.id));
-      await activate(target(second.id));
-      await page.waitForSelector('[data-warehouse-tool="resize"]:enabled');
-      await activate('[data-warehouse-tool="resize"]');
-      if (touch) { await scroll(map); await resizeTouch(second.id); }
-      else { await page.focus(map); await press('ArrowRight'); }
-      await page.waitForFunction((selector, id) => [...document.querySelectorAll(selector)].some(node => node.dataset.growFootprint === id && node.dataset.width === '2'), {}, zones, second.id);
+      assert.equal(await page.$('[data-warehouse-build-target]'), null);
+      await activate('[data-irrigation-suggest-location]');
+      await activate('[data-warehouse-confirm-placement]');
       assert.deepEqual(await saved(), initial, 'Le tracé, les équipements et l’agrandissement restent au brouillon');
       assert.deepEqual(await requests(), []);
       await page.waitForSelector(plan);
@@ -922,7 +972,8 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
       assert.equal(firstZone.lightingCode, 'SIM-LIGHT-02');
       assert.ok(firstZone.optionCodes.includes('SIM-SUBSTRATE-01'));
       assert.ok(!firstZone.optionCodes.includes('SIM-CONTROL-UNIT-01'));
-      assert.ok(secondZone.optionCodes.includes('SIM-SUBSTRATE-02') && secondZone.optionCodes.includes('SIM-CONTROL-UNIT-01'));
+      assert.deepEqual(secondZone.optionCodes, ['SIM-SUBSTRATE-01']);
+      assert.deepEqual(receipt.state.roomEquipment.map(item => item.code), ['SIM-CONTROL-UNIT-01']);
       assert.equal(secondZone.width * secondZone.height, 2);
       assert.equal(secondZone.lightingCode, 'UNLIT', 'Un support seul ne fournit pas d’éclairage');
       await page.goto(url, { waitUntil: 'domcontentloaded' });
@@ -942,7 +993,7 @@ const roomEquipmentOnly = repairOnly || process.argv.includes('--room-equipment-
     } finally { await page.close().catch(() => {}); }
   }
 } finally {
-  const passed = checks.length === (process.argv.includes('--room-rays-only') ? 1 : (process.argv.includes('--room-equipment-only') || process.argv.includes('--room-life-repair') || process.argv.includes('--room-air-life') || process.argv.includes('--room-light-life')) ? 3 : 2) && checks.every(item => item.passed) && !errors.length && !blocked.length;
+  const passed = checks.length === (process.argv.includes('--climate-control-only') ? 4 : process.argv.includes('--room-rays-only') ? 1 : (process.argv.includes('--room-equipment-only') || process.argv.includes('--room-life-repair') || process.argv.includes('--room-air-life') || process.argv.includes('--room-light-life')) ? 3 : 2) && checks.every(item => item.passed) && !errors.length && !blocked.length;
   await writeFile(resolve(output, 'rapport.json'), JSON.stringify({ passed, checks, errors, blocked }, null, 2));
   console.log(JSON.stringify({ passed, checks, errors, blocked }, null, 2));
   if (!passed) process.exitCode = 1;
