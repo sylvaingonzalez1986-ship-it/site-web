@@ -1,4 +1,5 @@
 import type { KqCultureCycle } from "./kanab-quest-culture-cycle";
+import { isKqBedResources } from "./kq-bed-resources";
 import type { KqRootNitrogen } from "./kq-root-nitrogen";
 
 export const KQ_DIAL_MINERALS = [
@@ -22,6 +23,12 @@ export const KQ_DIAL_STATUS = {
 export function getKqDialReadings(cycle: KqCultureCycle | undefined, running: boolean): KqDialReadings {
   const event = running ? cycle?.events.find(item => item.kind === cycle.stage) : undefined;
   return { n: event?.rootNitrogen, p: event?.rootPK?.p, k: event?.rootPK?.k, mg: event?.rootMg };
+}
+
+export function getKqDialSoilStock(readings: KqDialReadings, resources: unknown) {
+  if (KQ_DIAL_MINERALS.some(({id}) => readings[id] !== undefined)) return null;
+  if (!isKqBedResources(resources)) return null;
+  return {available: resources.available, projected: resources.projected === true};
 }
 
 export function getKqDialAttention(readings: KqDialReadings) {

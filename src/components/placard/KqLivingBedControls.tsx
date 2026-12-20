@@ -786,7 +786,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
    </div>
    <KqBedDashboard water={habitat?.water} air={habitat?.airIndex} waterAlert={habitat?.active&&habitat.dryNow}
     airAlert={habitat?.active&&habitat.airNow} lifeAlert={lifeAlerts.length>0} nutritionAlert={!!nutritionAttention||readiness.available===0}
-    colonies={colonies} readings={dialReadings} reserveLabel={`Réserve ${readiness.available}/4${readiness.pending?" · Apport en cours":""}`} heading={<h4 ref={lifeHeading} tabIndex={-1} data-bed-life-title className="sr-only">Tableau du bac</h4>}
+    colonies={colonies} readings={dialReadings} resources={bed.resources} reserveLabel={`Réserve ${readiness.available}/4${readiness.pending?" · Apport en cours":""}`} heading={<h4 ref={lifeHeading} tabIndex={-1} data-bed-life-title className="sr-only">Tableau du bac</h4>}
     controls={{
      water:(renderCare&&zone.running||!zone.running&&habitat?.restWaterMinutes!=null||view.zoneOllas?.[zoneId]||view.olla?.zones.some(z=>z.id===zoneId))?{onClick:()=>setRequestedPanel("water"),disabled:disabled||busy||!!offer,dialog:true}:undefined,
      air:{onClick:()=>setRequestedPanel("air"),disabled:disabled||busy||!!offer,dialog:true},

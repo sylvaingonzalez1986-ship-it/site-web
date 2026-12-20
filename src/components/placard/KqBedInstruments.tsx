@@ -1,7 +1,8 @@
 import type {ReactNode} from "react";
 import sheet from "./KqLivingBedControls.module.css";
 import {KQ_BED_WORM_GUILDS,type KqBedColonies} from "@/lib/kq-medium-recipes";
-import { KQ_DIAL_MINERALS, KQ_DIAL_STATUS, type KqDialReadings } from "@/lib/kq-bed-nutrient-dial";
+import { KQ_DIAL_MINERALS, KQ_DIAL_STATUS, getKqDialSoilStock, type KqDialReadings } from "@/lib/kq-bed-nutrient-dial";
+import type {KqBedResources} from "@/lib/kq-bed-resources";
 import styles from "./KqBedInstruments.module.css";
 
 export function KqBedHabitatInstruments({ water, air, waterAlert, airAlert, controls }: {
@@ -28,12 +29,16 @@ export function KqBedHabitatInstruments({ water, air, waterAlert, airAlert, cont
   </>;
 }
 
-export function KqBedMiniNutrition({ readings }: { readings:KqDialReadings }) {
+export function KqBedMiniNutrition({ readings, resources }: { readings:KqDialReadings; resources?:KqBedResources }) {
+  const soil=getKqDialSoilStock(readings,resources);
+  const label=soil
+    ? `${soil.projected?"Stock du sol disponible":"Stock du sol au dernier relevé"} · ${KQ_DIAL_MINERALS.map(item=>`${item.name} : ${soil.available[item.id]} points de jeu`).join(" ; ")}`
+    : KQ_DIAL_MINERALS.map(item=>`${item.name} : ${KQ_DIAL_STATUS[readings[item.id]?.status??"unknown"]}`).join(" ; ");
   return <svg className={styles.miniDial} viewBox="0 0 80 80" role="img"
-    aria-label={KQ_DIAL_MINERALS.map(item=>`${item.name} : ${KQ_DIAL_STATUS[readings[item.id]?.status??"unknown"]}`).join(" ; ")}>
+    aria-label={label} data-stock-mode={soil ? "soil" : undefined}>
     <circle className={styles.miniScale} pathLength="32" cx="40" cy="40" r="37"/>
     {KQ_DIAL_MINERALS.map(({id,symbol,angle},index)=>{
-      const state=readings[id]?.status??"unknown";
+      const state=soil ? (soil.available[id]===0?"soil-empty":"soil-present") : readings[id]?.status??"unknown";
       return <g key={id} data-mini-nutrient={id} data-state={state}>
         <path key={state} className={styles.miniArc} transform={`rotate(${angle} 40 40)`} d="M 46 8 A 33 33 0 0 1 72 34"/>
         <text x={index===0||index===3?27:53} y={index<2?32:53}>{symbol}</text>
@@ -73,9 +78,9 @@ type KqBedDialControl={onClick:()=>void;disabled?:boolean;expanded?:boolean;cont
 type DialKey="water"|"air"|"life"|"reserve";
 const dialProps=(control:KqBedDialControl)=>({type:"button" as const,onClick:control.onClick,disabled:control.disabled,
  "aria-expanded":control.expanded,"aria-controls":control.controls,"aria-haspopup":control.dialog?"dialog" as const:undefined,"data-sylvain-target":control.tutorial});
-export function KqBedDashboard({water,air,waterAlert,airAlert,lifeAlert,nutritionAlert,notice,reserveLabel,colonies,readings,controls,heading,children}:{
+export function KqBedDashboard({water,air,waterAlert,airAlert,lifeAlert,nutritionAlert,notice,reserveLabel,colonies,readings,resources,controls,heading,children}:{
  water?:number|null;air?:number|null;waterAlert?:boolean;airAlert?:boolean;lifeAlert?:boolean;nutritionAlert?:boolean;notice?:string;reserveLabel?:string;
- colonies?:KqBedColonies;readings:KqDialReadings;controls:Partial<Record<DialKey,KqBedDialControl>>;heading?:ReactNode;children?:ReactNode;
+ colonies?:KqBedColonies;readings:KqDialReadings;resources?:KqBedResources;controls:Partial<Record<DialKey,KqBedDialControl>>;heading?:ReactNode;children?:ReactNode;
 }) {
  const life=controls.life, nutrition=controls.reserve;
  return <section aria-label="Tableau du bac" className={sheet.dashboard} data-bed-dashboard>
@@ -86,7 +91,7 @@ export function KqBedDashboard({water,air,waterAlert,airAlert,lifeAlert,nutritio
     <KqBedLifeDial colonies={colonies}/><span>Habitants</span>
    </button>}
    {nutrition&&<button {...dialProps(nutrition)} className={sheet.gaugeControl} data-bed-panel="reserve" data-warning={nutritionAlert||undefined}>
-    <KqBedMiniNutrition readings={readings}/><span>Nutrition</span>{reserveLabel&&<span className="sr-only">{reserveLabel}</span>}
+    <KqBedMiniNutrition readings={readings} resources={resources}/><span>Nutrition</span>{reserveLabel&&<span className="sr-only">{reserveLabel}</span>}
    </button>}
   </div>
   {notice&&<p className={sheet.dashboardNotice} data-bed-dashboard-notice>{notice}</p>}

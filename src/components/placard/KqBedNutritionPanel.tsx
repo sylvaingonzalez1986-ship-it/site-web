@@ -1,4 +1,5 @@
 "use client";
+import {getKqDialSoilStock} from "@/lib/kq-bed-nutrient-dial";
 import {kqLiquidAdvice} from "@/lib/kq-bed-liquid-advice";
 
 import {useLayoutEffect,useRef,useState,type ReactNode} from "react";
@@ -71,6 +72,7 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
  const maySuggest=need?.nutritionStatus==="due"&&!!(advice.correction||advice.both);
  const waiting=progress!==undefined&&progress<100;
  const stockRI=preparations?.state?.items.find(i=>i.code===inoculant)?.availableQuantity;
+ const soilStock=getKqDialSoilStock(readings,bed.resources);
  const cover=bed.mulch?KQ_MULCH_LABELS[bed.mulch.code]:bed.covered?"En place":"Sol nu";
  const showMyco=!!(living.mycorrhizaAvailable&&preparations);
  const mycoProgress=fungi&&fungi.state!=="ended"?<div data-bed-mycorrhiza-status={fungi.state}>
@@ -107,6 +109,10 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
     <strong>{page==="compost"&&!preparations?"Réserve du bac":titles[page]}</strong>
   </div>}
   <div className={css.content}>
+  {page==="menu"&&soilStock&&<p data-bed-current-mineral-stock>
+   {soilStock.projected?"Stock disponible":"Stock au dernier relevé"} · points de jeu<br/>
+   N {soilStock.available.n} · P {soilStock.available.p} · K {soilStock.available.k} · Mg {soilStock.available.mg}
+  </p>}
   <KqBedNutritionLedger bed={bed} stage={stage} readings={readings}
    mode={page==="menu"?"menu":page==="report"?"report":"action"} onHabitat={links.air}
    renderActions={(next,focus)=>{

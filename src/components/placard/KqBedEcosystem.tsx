@@ -1399,7 +1399,7 @@ export function KqBedEcosystem(props:BedProps){
     </footer>}
     {renderActions&&<div className={css.cutawayDashboard} data-cutaway-dashboard>
       <KqBedDashboard water={habitat?.water} air={habitat?.airIndex} waterAlert={lowWater||habitat?.dryNow}
-       airAlert={habitat?.airNow} colonies={bed.colonies} readings={getKqDialReadings(props.cycle,running)}
+       airAlert={habitat?.airNow} colonies={bed.colonies} readings={getKqDialReadings(props.cycle,running)} resources={bed.resources}
        lifeAlert={!!bed.colonies&&[bed.colonies.worms,bed.colonies.springtails,bed.colonies.woodlice].some(c=>c?.status==="low"||c?.status==="excess")}
        nutritionAlert={!!nutritionAttention} notice={replay!==null?"Cadrans : état actuel du bac":nutritionAttention}
        controls={{

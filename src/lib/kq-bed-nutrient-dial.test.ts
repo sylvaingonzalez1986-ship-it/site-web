@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {getKqDialAttention,getKqDialReadings} from "./kq-bed-nutrient-dial";
+import {getKqDialAttention,getKqDialReadings,getKqDialSoilStock} from "./kq-bed-nutrient-dial";
 import type {KqRootNitrogen} from "./kq-root-nitrogen";
 import type {KqCultureCycle} from "./kanab-quest-culture-cycle";
 
@@ -23,5 +23,23 @@ describe("Instruments du bac",()=>{
   expect(getKqDialAttention(getKqDialReadings(cycle,true))).toBeNull();
   expect(getKqDialReadings(cycle,false)).toEqual({n:undefined,p:undefined,k:undefined,mg:undefined});
   expect(getKqDialAttention(getKqDialReadings(undefined,true))).toBeNull();
+ });
+});
+
+describe("Stock du sol sans bilan des racines",()=>{
+ const z={n:0,p:0,k:0,mg:0};
+ const available={n:4,p:0,k:3,mg:2};
+ const stock={version:1,legacy:false,available,opening:available,slow:z,inputs:z,plant:z,exports:z,
+  observed:{p:0,k:0},nextStep:0,mycoTakenP:0,savedN:0,surfaceTakenN:0,compostSteps:0};
+ it("distingue un zéro réel d’un relevé absent ou invalide",()=>{
+  expect(getKqDialSoilStock({},stock)).toEqual({available,projected:false});
+  expect(getKqDialSoilStock({},undefined)).toBeNull();
+  expect(getKqDialSoilStock({},{...stock,available:{...available,p:1}})).toBeNull();
+ });
+ it("distingue le solde disponible du dernier relevé",()=>{
+  expect(getKqDialSoilStock({n:undefined},{...stock,projected:true})).toEqual({available,projected:true});
+ });
+ it("préserve le bilan des racines quand un stade est relevé",()=>{
+  expect(getKqDialSoilStock({p:status("access-limited")},stock)).toBeNull();
  });
 });
