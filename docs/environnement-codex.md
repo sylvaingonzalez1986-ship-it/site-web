@@ -1,6 +1,41 @@
 # Travailler sur Les Chanvriers Bretons avec Codex
 
-Ouvrir la racine du dépôt dans VS Code et démarrer une conversation dans ce projet déjà approuvé. Le binaire de l’extension fournit `codex` dans le terminal de cette session. Sous Windows, utiliser PowerShell et `npm.cmd`. La configuration du projet sélectionne Astra pour le fil principal et Sol pour l’exécution, avec un effort moyen et jusqu’à trois spécialistes indépendants. Vérifier la sélection affichée lorsqu’un fil a déjà un modèle choisi. [Configuration locale](../.codex/config.toml) · [Sous-agents Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents) · [Découverte des skills](https://learn.chatgpt.com/docs/build-skills)
+Ouvrir la racine du dépôt dans VS Code et démarrer une conversation dans ce projet déjà approuvé. Le binaire de l’extension fournit `codex` dans le terminal de cette session. Sous Windows, utiliser PowerShell et `npm.cmd`. La configuration choisit Astra 6.3 pour la coordination et Sol 6.2 pour les tâches ciblées. Trois spécialistes au plus travaillent simultanément. La seconde lecture sensible utilise Astra 6.3 avec un effort élevé. Vérifier la sélection affichée lorsqu’un fil a déjà un modèle choisi. [Configuration locale](../.codex/config.toml) · [Sous-agents Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents) · [Découverte des skills](https://learn.chatgpt.com/docs/build-skills)
+
+## Profils de travail
+
+La configuration s’applique aux nouveaux fils Codex du projet approuvé. Les réglages de l’application mobile restent propres à la conversation. La vitesse demandée est Standard. La connexion à ChatGPT pour Astra 6.3 demande une CLI au moins en version 0.177.1. Pour le mode persistant, utiliser une version compatible, par exemple 0.178.0 ou ultérieure, et vérifier le catalogue du compte.
+
+| Depuis la racine du dépôt | Usage | Modèle et effort |
+| --- | --- | --- |
+| `node scripts/codex-session.mjs simple` | Travail délimité | Sol 6.2, moyen |
+| `node scripts/codex-session.mjs projet` | Mission ordinaire | Astra 6.3, moyen |
+| `node scripts/codex-session.mjs audit` | Analyse transversale | Astra 6.3, élevé |
+| `node scripts/codex-session.mjs long` | Essais successifs jusqu’à un résultat vérifiable | Astra 6.3, persistant |
+
+Ajouter `--check` pour contrôler la connexion et le catalogue sans lancer de génération. Le lanceur interactif ne choisit pas de modèle de secours. Vérifier le modèle et l’effort au démarrage avec `/status`. Une mission persistante peut consommer sensiblement plus de quota. L’activation des objectifs par `features.goals` ne sélectionne pas à elle seule le mode persistant. Dans un fil compatible, utiliser `/persistent` ou choisir Astra 6.3 et le bouton ∞ dans l’application de bureau après activation de Persistent mode dans les réglages généraux.
+
+Exemple de mission longue sur une copie de travail dédiée
+
+> Reproduis un double comptage avec un duel fictif. Corrige en local. Vérifie le refus, la perte de réponse et la reconnexion. Termine quand le score, l’historique et le classement concordent après la seconde lecture, ou à la limite de temps convenue. Ne publie rien.
+
+## Protéger les chantiers simultanés
+
+Examiner `git status --short --branch` et `git worktree list` avant de travailler. Pour une nouvelle mission indépendante, `node scripts/codex-worktree.mjs arene` crée la branche `codex/arene` depuis HEAD et une copie de travail dans un dossier frère. Une référence locale ou un commit complet peuvent être fournis en deuxième argument. Aucune actualisation réseau implicite. Ne pas réutiliser le nom d’un autre chantier.
+
+Ouvrir cette copie avant de lancer Codex. Les modifications non validées et fichiers ignorés restent dans la copie d’origine. Si un correctif dépend de changements non validés, identifier leur propriétaire et attendre leur intégration ou coordonner une reprise ciblée. Ne jamais recopier les secrets. Comparer les changements à une base vérifiée et tester le résultat réuni avant toute intégration autorisée.
+
+## Preuve vidéo
+
+Utiliser la vidéo originale quand la lecture est disponible. Pour examiner un instant précis sur un poste équipé de FFmpeg 5.1 ou ultérieur, utiliser `node scripts/codex-video.mjs capture.mp4 3.24`. Le script accepte un fichier local MP4, MOV ou WebM. Il crée un répertoire temporaire privé avec un manifeste et jusqu’à 21 images horodatées sur environ une seconde de part et d’autre du geste. Utiliser un dossier temporaire hors dépôt. Les secondes sont comptées depuis le début de la vidéo.
+
+Lire les images désignées par le manifeste, relever les instants, noter les limites de l’échantillonnage et rejouer le geste sur le même état fictif. Une image manquante ou un geste invisible restent incertains. L’extraction ne traite pas le son. Supprimer uniquement le répertoire temporaire de cet essai une fois les preuves utiles conservées en privé. Ne jamais publier les captures brutes.
+
+## Vérification de l’environnement
+
+Exécuter `node scripts/check-codex-environment.mjs` depuis le projet approuvé pour contrôler les choix effectifs, le registre et les modèles proposés. Le contrôle seul ne prouve aucune génération. Lancer `node --test scripts/codex-worktree.test.mjs scripts/codex-video.test.mjs` pour vérifier l’isolation et les extraits sur des données fictives. Les tests de décodage sont ignorés si FFmpeg est absent.
+
+[Modèles](https://learn.chatgpt.com/docs/models) · [Travail prolongé](https://learn.chatgpt.com/docs/long-running-work) · [Copies Git](https://learn.chatgpt.com/docs/environments/git-worktrees) · [Configuration](https://learn.chatgpt.com/docs/config-file/config-reference)
 
 ## Choisir un intervenant
 
@@ -12,6 +47,7 @@ Ouvrir la racine du dépôt dans VS Code et démarrer une conversation dans ce p
 | Progression, inventaire, économie ou récompense du jeu | `lcb-game-systems` | Exemple chiffré, règle serveur et effet sur une sauvegarde fictive |
 | Visage, bâtiment, matériau ou animation dans le village | `lcb-game-art` | Rendu du composant joué et mesure sur le matériel ou l’émulation indiqués |
 | Page producteur, voix d’un PNJ, leçon ou quiz | `lcb-editorial` | Texte sourcé ou fiction identifiée, prêt pour relecture |
+| Changement sensible après les premiers tests | `contre_verification` | Avis indépendant sur la même version et contre-exemple recherché |
 | Recette indépendante ciblée | `lcb-quality` | Critère, procédure, résultat et limites |
 | Comprendre abandon, ventes ou retour joueur | `lcb-analytics` | Source, période, définition, dénominateur et limites |
 
@@ -27,7 +63,7 @@ L’orchestrateur choisit le rôle métier ou un spécialiste existant selon le 
 
 ## Capacités locales
 
-L’extension VS Code a fourni Codex CLI `0.171.0-alpha.13.2` lors de la recette du 27 novembre 2026. Depuis cette racine, `node scripts/check-codex-environment.mjs` relit la configuration effective, recharge les skills via l’App Server et interroge le catalogue des modèles du compte. Le contrôle fonctionne depuis le terminal ayant accès au projet approuvé et à la session Codex. Lancer un rôle dans une nouvelle conversation permet de contrôler aussi l’exécution par nom.
+L’extension VS Code a fourni Codex CLI `0.171.0-alpha.13.2` lors de la recette du 27 novembre 2026. Depuis cette racine, `node scripts/check-codex-environment.mjs` relit la configuration effective, recharge les skills via l’App Server et interroge le catalogue des modèles du compte. Le contrôle fonctionne depuis le terminal ayant accès au projet approuvé et à la session Codex. Le catalogue confirme les noms proposés. Pour vérifier le démarrage effectif, suivre le [contrôle dans VS Code](bete-de-concours/equipe-codex.md#vérifier-dans-vs-code).
 
 Dans la session de recette, Pencil et les connecteurs Codex Apps étaient proposés par l’hôte, notamment Pages, Sites, Runway, Gmail et la gestion des plugins. ImageGen était exposé comme outil. La CLI autonome a retourné une liste MCP vide. Aucun de ces constats n’établit une connexion à Search Console, à Vercel, aux paiements ou à la production. Chrome local et Puppeteer servent aux diagnostics visuels. L’utilisation d’un service facturé requiert l’accord de Sylvain.
 
