@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
 import { notFound } from "next/navigation";
 import { BlogCommentSection } from "@/components/blog/BlogCommentSection";
+import { BlogBuyingGuides } from "@/components/blog/BlogBuyingGuides";
 import { BlogRelatedPosts } from "@/components/blog/BlogRelatedPosts";
 import { BlogShareButtons } from "@/components/blog/BlogShareButtons";
 import { BlogStarRating } from "@/components/blog/BlogStarRating";
@@ -181,6 +182,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                 ))}
               </div>
             </div>
+
+            <BlogBuyingGuides />
 
             <div className="mt-8">
               <BlogRelatedPosts currentPostId={post.id} currentCategory={post.category} posts={store.blog} />

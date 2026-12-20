@@ -68,12 +68,11 @@ async function findProduct(
   const store = await readProductCatalog();
   const catalogProduct = store.products.find((p) => p.id === slug);
   if (!catalogProduct) return null;
-  const product = withProductDetailDescription(catalogProduct);
-
   const ownProducer = getOwnProducer(store.content.boutique);
-  const producer = isOwnProduct(product)
+  const producer = isOwnProduct(catalogProduct)
     ? ownProducer
-    : store.producers.find((pr) => pr.id === product.producerId);
+    : store.producers.find((pr) => pr.id === catalogProduct.producerId);
+  const product = withProductDetailDescription(catalogProduct, producer?.name);
 
   // Build same-category product list (deduplicated, stable order)
   const seen = new Set<string>();
@@ -289,9 +288,13 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
                       {product.category === "fleurs"
                         ? (isOwnProduct(product) ? "Référence maison · " : "Producteur partenaire · ")
                         : "Par "}
-                      <span className="text-ink">
+                      <Link
+                        href={`/boutique?selection=all&producteur=${encodeURIComponent(producer.id)}#producteurs`}
+                        className="text-ink underline underline-offset-4"
+                        aria-label={`Découvrir ${brandName} et ses produits`}
+                      >
                         {brandName}
-                      </span>
+                      </Link>
                     </p>
                   )}
                   {showCultureBadge && (
@@ -373,6 +376,9 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
         <nav aria-label="Conseils avant de choisir" className="mt-6 flex flex-wrap gap-4 text-sm font-bold text-ink">
           <Link href="/cbd-pas-cher" className="underline underline-offset-4">Comparer les prix du CBD</Link>
           <Link href="/cbd-naturel" className="underline underline-offset-4">Comprendre l’origine et la composition</Link>
+          {product.category === "fleurs" && (
+            <Link href="/cbd-breton" className="underline underline-offset-4">Vérifier l’origine bretonne d’une fleur</Link>
+          )}
         </nav>
 
         {tastingSummary ? (

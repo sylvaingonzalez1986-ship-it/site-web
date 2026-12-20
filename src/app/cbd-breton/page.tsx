@@ -10,6 +10,10 @@ import {
 } from "@/components/JsonLd";
 import { ProductCard } from "@/components/ProductCard";
 import { readPublicStoreByBackend } from "@/lib/data-backend";
+import {
+  CBD_BRETON_LAST_REVIEWED as LAST_REVIEWED,
+  formatEditorialDate,
+} from "@/lib/editorial-dates";
 import { isRenderableImageSource } from "@/lib/image-source";
 import { bretonCities } from "@/lib/local-seo-data";
 import { getOwnProducer, isOwnProduct } from "@/lib/own-producer";
@@ -18,7 +22,6 @@ import { getSiteUrl } from "@/lib/site-url";
 
 const PAGE_SLUG = "cbd-breton";
 const FIRST_PUBLISHED = "2026-08-23";
-const LAST_REVIEWED = "2026-12-06";
 
 const PUBLIC_SOURCES = [
   {
@@ -211,7 +214,7 @@ export default async function CbdBretonPage() {
           </p>
           <p className="mt-4 text-sm text-charcoal">
             Publié par <Link href="/mentions-legales" className="underline hover:text-ink">Les Chanvriers Bretons</Link>
-            {" · "}<time dateTime={LAST_REVIEWED}>Mis à jour le 6 décembre 2026</time>
+            {" · "}<time dateTime={LAST_REVIEWED}>Mis à jour le {formatEditorialDate(LAST_REVIEWED)}</time>
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Link href="#nos-recoltes" className="btn-cartoon btn-primary inline-flex items-center px-5 py-3 text-sm">Voir nos récoltes</Link>

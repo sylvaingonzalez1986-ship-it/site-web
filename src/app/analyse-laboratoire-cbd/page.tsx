@@ -5,11 +5,14 @@ import {
   BreadcrumbJsonLd,
   FaqJsonLd,
 } from "@/components/JsonLd";
+import {
+  CBD_LAB_ANALYSIS_LAST_REVIEWED as LAST_REVIEWED,
+  formatEditorialDate,
+} from "@/lib/editorial-dates";
 import { getSiteUrl } from "@/lib/site-url";
 import seoContent from "./seo-content.json";
 
 const PAGE_SLUG = "analyse-laboratoire-cbd";
-const LAST_REVIEWED = "2026-08-22";
 const selectedVariants: readonly string[] = seoContent.variants;
 
 const FAQ_ITEMS = [
@@ -135,7 +138,7 @@ export default function CbdAnalysisGuidePage() {
           </p>
           <p className="mt-4 text-sm text-charcoal">
             Publié par <Link href="/mentions-legales" className="underline hover:text-ink">Les Chanvriers Bretons</Link>
-            {" · "}<time dateTime={LAST_REVIEWED}>Vérifié le 22 août 2026</time>
+            {" · "}<time dateTime={LAST_REVIEWED}>Vérifié le {formatEditorialDate(LAST_REVIEWED)}</time>
           </p>
         </article>
 
