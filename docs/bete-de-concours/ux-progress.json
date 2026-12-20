@@ -4,6 +4,12 @@
     "verification": "105 tests ciblés, 12 contrôles du titre de Mon bac et contrôle TypeScript des modules touchés. 60 états sur trois formats Chromium, puis 108 états dans la démo hors ligne sur quatre formats. Une à quatre pointes contrôlées sans effeuillage sur parties fictives. Coupe basse latérale vérifiée dans Mon bac sur quatre formats. Essai hors ligne au toucher et au clavier.",
     "suite": "Vérifier sur Safari iPhone après intégration, avec une plante sans geste et une ancienne sauvegarde de conduite."
   },
+  "absorptionRacines20261220": {
+    "livraison": "Mon bac. Les symboles N, P, K et Mg illustrent le prélèvement du stade enregistré pour la culture. Le trajet rejoint une racine dessinée, puis le pied de la tige. Toucher une pastille ou la racine ouvre le bilan. Les éléments inconnus ou sans prélèvement restent sans animation. Les plantes compagnes gardent leur lecture d’eau. Le journal et les sauvegardes restent inchangés.",
+    "verification": "Base c0532d19. TypeScript et 76 tests ciblés réussis. Essais de Mon bac en émulation tactile Chromium à 320 × 568, 390 × 680 et 844 × 390 sur données fictives. Contrôle du mouvement, de la pause, du mode réduit, de la rotation et des quantités. Cas partiel, bloqué, ancien, futur, sans mesure, au repos et en récolte vérifiés.",
+    "integration": "Le bilan tactile reprend les quantités du cadran Nutrition. Un relevé passé ne rejoue pas le flux du stade courant. L’animation maintient sa cadence à l’affichage sans modifier l’horloge de jeu ; une pression initiale sur une pastille reste reconnue au relâchement. Aucun calcul agronomique ni changement de sauvegarde.",
+    "suite": "Vérifier sur Safari iPhone les symboles au contact de l’olla et le bilan tactile."
+  },
   "plantesCompagnes20261219": {
     "livraison": "Mon bac, Habitants, Plantes compagnes. Portrait par stade, repère dans le bac et trois jauges. Détails et résidus dépliables. Confirmation sous la plante ciblée. Le choix tactile de l’emplacement ne ferme plus le semis.",
     "verification": "39 tests ciblés réussis. Recette des fiches sous Chromium sur quatre formats, en français et en anglais, avec des données fictives. Placement tactile vérifié sur trois formats, sans envoi à l’annulation ni double semis, et ciblage de deux alyssons distincts. Les règles et les sauvegardes restent inchangées.",

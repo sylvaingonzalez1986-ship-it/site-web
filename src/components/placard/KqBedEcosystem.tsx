@@ -1,6 +1,7 @@
 "use client";
 import {useKqBedCare,type KqBedCareRenderer} from "./useKqBedCare";
 import type {useWarehousePreparations} from "./useWarehousePreparations";
+import {kqBedUptake} from "./kq-bed-uptake";
 import {drawMineralisation} from "./kq-bed-meals";
 import {drawZoneOlla} from "./drawZoneOlla";
 import type {KqZoneOlla} from "@/lib/kq-medium-recipes";
@@ -276,8 +277,9 @@ export function KqBedEcosystem(props:BedProps){
  const playedWater=useRef<string|undefined>(undefined);
  const wormFrame=useRef<KqEcosystemHit|null>(null);
  const noteBody=useRef<HTMLDivElement>(null);
+ const uptakeTargets=useRef<Array<Point&{radius:number}>>([]);
  const hits=useRef<KqEcosystemHit[]>([]), moving=useRef<Map<number,Point>>(new Map()), transform=useRef({scale:1,x:0,y:0}), lastCam=useRef(initial);
- const gesture=useRef<{start:Point;cam:Camera;span:number;changed:boolean}|null>(null);
+ const gesture=useRef<{start:Point;cam:Camera;span:number;changed:boolean;mineral?:boolean}|null>(null);
  const clayRef=useRef<HTMLImageElement|null>(null);
  const moisture=bed.colonies?.habitat?.waterExact??bed.colonies?.habitat?.water;
  const diffusing=running&&!!bed.colonies?.habitat?.active&&moisture!=null&&moisture<72;
@@ -297,14 +299,20 @@ export function KqBedEcosystem(props:BedProps){
  },[hasOlla]);
  const pattern=useMemo(()=>kqBedLeafPattern(cycle,running),[cycle,running]);
  const {trained,onSaved}=usePlantCanopy(props.plantRunId,zoneId,active,pattern,observedAt);
- const liveScene=useMemo(()=>({...latest.scene,trained,...(previewMulch?{mulch:previewMulch,decay:0}:{})}),[latest.scene,previewMulch,trained]);
+ // Live illustration only. Never copy today's uptake into a saved observation or a mulch preview.
+ const uptake=useMemo(()=>kqBedUptake(cycle,running,latest.observedAt),[cycle,running,latest.observedAt]);
+ const liveScene=useMemo(()=>({...latest.scene,trained,ollaX:props.olla?.x,
+  ...(previewMulch?{mulch:previewMulch,decay:0}:{uptake:uptake.filter(r=>r.taken>0)})}),
+  [latest.scene,previewMulch,trained,props.olla?.x,uptake]);
  // The candidate cover is a paint-only preview. Recorded readings still use latest.scene.
  useEffect(()=>{
   const target=preview.current,ctx=target?.getContext("2d",{alpha:false});
   if(!target||!ctx)return;
   const renderPreview=()=>{
-   renderer.draw(ctx,liveScene,kqBedObservationSeconds(Date.now()));
+   const time=kqBedObservationSeconds(Date.now());
+   renderer.draw(ctx,liveScene,time);
    if(props.olla)drawZoneOlla(ctx,props.olla,clay,diffusing,still||!animatePreview?0:performance.now()/1000);
+   renderer.drawUptake(ctx,liveScene,time);
   };
   const renderer=createKqEcosystemRenderer(renderPreview);
   ctx.setTransform(target.width/W,0,0,target.height/H,0,0);
@@ -444,7 +452,7 @@ export function KqBedEcosystem(props:BedProps){
   el.focus({preventScroll:true});
   const renderer=createKqEcosystemRenderer(()=>wake());
   resolveOrigin.current=renderer.pickPbiOrigin;
-  let seconds:number|undefined,last=0,raf=0,lastWetFrom=-Infinity,lastRootFrom=-Infinity,lastTextAt=0,lastText="";
+  let seconds:number|undefined,uptakeSeconds:number|undefined,last=0,raf=0,lastWetFrom=-Infinity,lastRootFrom=-Infinity,lastTextAt=0,lastText="";
   let previousRootFlow:Reading["rootFlow"],previousMinimum=-1;
   const wake=()=>{if(!raf&&!document.hidden)raf=requestAnimationFrame(loop);};
   const refresh=()=>{
@@ -459,6 +467,7 @@ export function KqBedEcosystem(props:BedProps){
   const loop=(t:number)=>{
    raf=0;if(document.hidden)return;
    seconds??=kqBedObservationSeconds(Date.now());
+   uptakeSeconds??=seconds;
    const f=focused.current,next=current.current;
    const recent=next.recentWater;
    const waterKey=recent?`${observationOwner??""}:${zoneId}:${recent}`:undefined;
@@ -467,7 +476,13 @@ export function KqBedEcosystem(props:BedProps){
    if(root?.run===previousRootFlow?.run&&root&&previousRootFlow&&root.points>previousRootFlow.points&&!f.paused&&!still)lastRootFrom=seconds;
    if(!root||root.run!==previousRootFlow?.run||f.paused||still)lastRootFrom=-Infinity;
    previousRootFlow=root;
-   if(last&&!f.paused&&!still)seconds+=Math.min(.055,(t-last)/1000);
+   if(last&&!f.paused&&!still){
+    const elapsed=(t-last)/1000;
+    seconds+=Math.min(.055,elapsed);
+    // Keep the decorative uptake cycle readable even on a slow frame.
+    // Pausing, reduced motion and tab visibility still stop this clock.
+    uptakeSeconds+=Math.min(.25,elapsed);
+   }
    last=t;
    // Only frame the first live position until the player takes over the camera.
    const target=f.tracked?hits.current.find(x=>x.id===f.tracked):f.picked?.kind==="worms"&&!f.clean&&wormFrame.current?.id===f.picked.id?wormFrame.current:null;
@@ -527,6 +542,8 @@ export function KqBedEcosystem(props:BedProps){
     route:path.route,phase:path.phase,progress:still||f.paused?1:clamp((t-path.start)/KQ_BED_FLOW_PHASE_MS,0,1)
    }:undefined);
    if(f.olla)drawZoneOlla(ctx,f.olla,clayRef.current,f.diffusing,seconds);
+   uptakeTargets.current=!path&&!f.overlay&&!f.pin&&(!f.picked||f.picked.kind==="roots")
+    ?renderer.drawUptake(ctx,visual,uptakeSeconds):[];
    const departure=departingCut.current;
    if(departure){
     if(t-departure.started>=PRUNED_DEPARTURE_MS){
@@ -590,7 +607,7 @@ export function KqBedEcosystem(props:BedProps){
   requestDraw.current=wake;
   refresh();wake();
   document.addEventListener("visibilitychange",visibility);
-  return ()=>{requestDraw.current=()=>{};resolveOrigin.current=null;cancelAnimationFrame(raf);rect.disconnect();renderer.dispose();hits.current=[];document.removeEventListener("visibilitychange",visibility);};
+  return ()=>{requestDraw.current=()=>{};resolveOrigin.current=null;cancelAnimationFrame(raf);rect.disconnect();renderer.dispose();hits.current=[];uptakeTargets.current=[];document.removeEventListener("visibilitychange",visibility);};
  },[active,still,observationOwner,zoneId]);
  // The parent requests a return only after it has closed the watering view.
  // On a remount the dialog is rendered after the bed's new reading arrives.
@@ -653,6 +670,9 @@ export function KqBedEcosystem(props:BedProps){
   if(next===before.zoom)return;
   setPrevious(before);update({zoom:next,x:center?center.x+(before.x-center.x)*before.zoom/next:before.x,y:center?center.y+(before.y-center.y)*before.zoom/next:before.y});
  }
+ function mineralAt({x,y}:Point){
+  return uptakeTargets.current.some(p=>Math.hypot(p.x-x,p.y-y)<=p.radius);
+ }
  function pointerStart(e:PointerEvent<HTMLCanvasElement>){
   if(e.pointerType==="mouse"&&e.button!==0)return;
   if(trainingVisible&&props.visualFreeCutTrial&&trainingMode==="tie"){
@@ -678,7 +698,7 @@ export function KqBedEcosystem(props:BedProps){
   e.currentTarget.setPointerCapture(e.pointerId);
   const p=fromClient(e.clientX,e.clientY);moving.current.set(e.pointerId,p);
   const [a,b]=moving.current.values();
-  gesture.current=b?{start:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},cam:lastCam.current,span:Math.hypot(a.x-b.x,a.y-b.y),changed:true}:{start:p,cam:lastCam.current,span:0,changed:false};
+  gesture.current=b?{start:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},cam:lastCam.current,span:Math.hypot(a.x-b.x,a.y-b.y),changed:true}:{start:p,cam:lastCam.current,span:0,changed:false,mineral:mineralAt(world(p))};
  }
  function pointerMove(e:PointerEvent<HTMLCanvasElement>){
   const finger=bendFinger.current;
@@ -755,7 +775,8 @@ export function KqBedEcosystem(props:BedProps){
    setTrainingPick(mark?.id??null);
    return;
   }
-  const targets=hits.current.map(h=>({h,d:h.body||h.sample
+  const onMineral=replay===null&&!previewMulch&&(g.mineral||mineralAt({x,y}));
+  const targets=hits.current.map(h=>({h,d:onMineral&&h.kind==="roots"?0:h.body||h.sample
    ?(h.body??h.sample!).reduce((best,p)=>Math.min(best,Math.hypot(p.x-x,p.y-y)),Infinity)
    :Math.hypot(h.x-x,h.y-y)})).sort((a,b)=>a.d-b.d);
   // Very small animals get a modest tap margin in overview, but nearby
@@ -763,7 +784,7 @@ export function KqBedEcosystem(props:BedProps){
   const canvasScale=transform.current.scale;
   const pixels=canvas.current!.width/canvas.current!.getBoundingClientRect().width;
   const nearActor=targets.find(a=>(isFamily(a.h.kind)||a.h.kind==="pbi")&&a.d<Math.min(38,(12*pixels)/canvasScale));
-  const nearest=nearActor??targets[0];
+  const nearest=(onMineral?targets.find(a=>a.h.kind==="roots"):nearActor)??targets[0];
   if(nearest&&(nearActor||nearest.d<28/lastCam.current.zoom)){wormFrame.current=nearest.h.kind==="worms"?nearest.h:null;setInterventions(false);setPicked(nearest.h);setTracked(null);setCell(null);return;}
   if(x>=0&&x<=W&&y>=125&&y<=H){setInterventions(false);setCell(kqBedLayerAt(y)*8+clamp(Math.floor(x/W*8),0,7));setOverlay(true);setPicked(null);}
  }
@@ -1114,6 +1135,10 @@ export function KqBedEcosystem(props:BedProps){
         {picked.kind!=="fungi"&&picked.kind!=="bacteria"&&<p data-kq-habitat-live><b>{paused||still?"À l’arrêt":"En ce moment"} :</b> {live?.id===picked.id?live.action:picked.action}</p>}
         {pickedPopulation&&<p data-kq-population><b>{populationStatus[pickedPopulation.status]}.</b> {pickedPopulation.points} / {pickedPopulation.capacity} points de colonie, pas un nombre d’individus.</p>}
         {isFamily(picked.kind)&&!pickedPopulation&&<p>Population non renseignée dans ce relevé.</p>}
+        {picked.kind==="roots"&&replay===null&&!previewMulch&&uptake.length>0&&<p data-bed-root-uptake>
+         <b>Prélèvement du stade, en points de jeu</b><br/>
+         {uptake.map(r=>r.symbol+" "+r.taken+"/"+r.demand).join(" · ")}
+        </p>}
         {picked.kind==="roots"&&(chosen.scene.rootAssociation??0)>0&&<p data-bed-root-network>Les filaments turquoise montrent l’installation des mycorhizes, pas ce que la plante a absorbé. Les points en mouvement signalent un prélèvement de phosphore dans la réserve lente.</p>}
         {picked.kind==="fungi"&&Number(chosen.scene.feeding?.fungi?.[Number(picked.id.slice(6))])>0&&<p>Les filaments éclairés absorbent la matière décomposée.</p>}
         {picked.kind==="fungi"&&<p><b>{chosen.spatial.fungi?fungalStatus[chosen.spatial.fungi]:"Activité non renseignée"}.</b></p>}

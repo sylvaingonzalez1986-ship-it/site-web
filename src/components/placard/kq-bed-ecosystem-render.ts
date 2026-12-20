@@ -1,3 +1,4 @@
+import {kqBedUptakePaths,paintKqBedUptake,type kqBedUptake} from "./kq-bed-uptake";
 import {createMealPainter} from "./kq-bed-meals";
 import {drawYoungCutSpecimen,paintPrunedDeparture,type PrunedDeparture} from "./kq-bed-cut-specimen";
 import type {PlantCut,PlantCutState} from "./kq-bed-cut-graph";
@@ -47,6 +48,8 @@ export type KqEcosystemScene = {
   rootPulse?:number;
   plant?:KqBedCanopy;
   // Derived live drawing only, never persisted in observation history.
+  uptake?:ReturnType<typeof kqBedUptake>;
+  ollaX?:number;
   trained?:{image:HTMLCanvasElement;perches:KqBotanicalSprite["perches"];revision:number;tick:number};
   visualTraining?:KqBedTraining;
   visualFreeCut?:{state:PlantCutState;preview:PlantCut|null;loss:readonly string[];gains:readonly string[];retained:readonly string[];strip?:{line:number;after:PlantCutState};guides?:{selected:string|null;before:PlantCutState}};
@@ -248,10 +251,11 @@ export function kqBedRootGeometry(s:Pick<KqEcosystemScene,"roots"|"branches"|"se
 function rootNetwork(c:Pen,s:KqEcosystemScene,hits:KqEcosystemHit[]){
   const {collar,paths}=kqBedRootGeometry(s);
   const pivot=paths.at(-1);
-  if(!pivot)return {threads:[],nutrientTargets:[]};
+  if(!pivot)return {threads:[],nutrientTargets:[],uptakePaths:[]};
   const focus=pivot.pts[min(24,Math.ceil((pivot.pts.length-1)*.68))];
   const action="Leur extension illustre le stade de la plante.";
-  hits.push({...focus,id:"roots-0",kind:"roots",label:"Racines",action,detail:action});
+  hits.push({...focus,id:"roots-0",kind:"roots",label:"Racines",action,detail:action,
+    sample:paths.flatMap(axis=>axis.order<=1?axis.pts:[])});
   // Young roots are pale cylinders with a short tapered tip. A broad shadow
   // or a continuous gold highlight would make a new root look like a tuber.
   for(const {pts,width,order} of paths){
@@ -308,7 +312,7 @@ function rootNetwork(c:Pen,s:KqEcosystemScene,hits:KqEcosystemHit[]){
     if(nutrientTargets.every(p=>Math.hypot(p.x-point.x,p.y-point.y)>26))nutrientTargets.push(point);
   }
   if(!nutrientTargets.length&&paths.length)nutrientTargets.push(paths.at(-1)!.pts.at(-1)!);
-  return {threads:rootThreads,nutrientTargets};
+  return {threads:rootThreads,nutrientTargets,uptakePaths:kqBedUptakePaths(paths,s.ollaX)};
 }
 const leafX=315;
 function leaf(c:Pen,x:number,y:number,angle:number,size:number,r:Random,decay:number,green=false){
@@ -1013,7 +1017,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
   }
   const paintNutrients=createNutrientPainter();
   const paintMeals=createMealPainter();
-  let roots:ReturnType<typeof rootNetwork>={threads:[],nutrientTargets:[]};
+  let roots:ReturnType<typeof rootNetwork>={threads:[],nutrientTargets:[],uptakePaths:[]};
   const stationaryHits:KqEcosystemHit[]=[];
   let wormIds:readonly string[]|undefined,sample:readonly string[]=[],choice:string|undefined;
   function dispose(){
@@ -1032,7 +1036,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
   }
   function draw(ctx:Pen,scene:KqEcosystemScene,seconds:number,zoom=1,selected?:string,nutrients?:{route:KqBedNutrientRoute;phase:KqBedNutrientPhase;progress:number}):KqEcosystemHit[]{
     // Pulse is transient; do not invalidate two large rasters on each frame.
-    const next=scene===last?key:JSON.stringify({...scene, feeding:undefined, trained:undefined,foliageTone:undefined,rootPulse:undefined,wetPulse:undefined,wetBands:undefined,actorMotion:undefined,actorScale:undefined,actorOrigins:undefined,depositMarkers:undefined,plant:undefined,visualTraining:undefined,visualLightTrial:undefined,visualFreeCut:undefined,
+    const next=scene===last?key:JSON.stringify({...scene, uptake:undefined, feeding:undefined, trained:undefined,foliageTone:undefined,rootPulse:undefined,wetPulse:undefined,wetBands:undefined,actorMotion:undefined,actorScale:undefined,actorOrigins:undefined,depositMarkers:undefined,plant:undefined,visualTraining:undefined,visualLightTrial:undefined,visualFreeCut:undefined,
       shoot:Math.round((scene.shoot??0)*500),roots:Math.round((scene.roots??0)*500),
       branches:Math.round((scene.branches??0)*500)});
     last=scene;
@@ -1167,5 +1171,10 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
    const origin={medium,x:Math.round(lane?.x??x),y:Math.round(lane?.y??y)};
    return isKqPbiPlacement(origin)?origin:null;
   }
-  return {drawPruned,draw,dispose,pickPbiOrigin};
+  // Draw above the wet soil so the water halo cannot darken the mineral symbols.
+  function drawUptake(ctx:Pen,scene:KqEcosystemScene,seconds:number){
+    if(!canopy||!scene.uptake?.length||scene.visualTraining)return [];
+    return paintKqBedUptake(ctx,roots.uptakePaths,scene.uptake,canopy.base.y-canopy.tip.y,seconds,scene.ollaX);
+  }
+  return {drawPruned,draw,drawUptake,dispose,pickPbiOrigin};
 }
