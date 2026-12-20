@@ -328,7 +328,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
       {tab === "hall" ? <KqCompetitionHall onChoose={station => station === "competition-table" ? showModes() : showDuels()} />
         : tab === "modes" ? <section className={styles.sheet} aria-labelledby="competition-modes-heading" data-loic-arena-modes>
           <h3 ref={modeHeading} tabIndex={-1} id="competition-modes-heading">Table de dés</h3>
-          <button type="button" className={styles.primary} aria-describedby="kq-v9-note" onClick={() => window.location.assign("/kanab-quest/arene-v9/index.html")}>Championnat V9 · Bêta</button>
+          <button type="button" className={styles.primary} aria-describedby="kq-v9-note" onClick={() => window.location.assign("/kanab-quest/arene-v9/index.html")}>Championnat V9.1 · Bêta</button>
           <p id="kq-v9-note">Prépare ton deck et joue avant 21 h. Tes duels se lancent dès que les autres joueurs terminent. Replays, revanches et classement indépendant, hors lots.</p>
           <div className={styles.modes}>
             <div><button type="button" className={styles.primary} aria-describedby="kq-practice-note" data-loic-dice-control="practice" disabled={blocked} onClick={() => chooseMode("practice")}>Entraînement</button>

@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0e302b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Arène V9"><meta name="robots" content="noindex"><title>Kanab Quest · Championnat V9 · Bêta</title><style>@font-face{font-display:swap;font-family:Baloo;src:url(/placard/typography/baloo2-latin.woff2) format("woff2");font-weight:600 800}@font-face{font-display:swap;font-family:B;src:url(/kanab-quest/arene-v8/fonts/BarlowCondensed-Latin-ExtraBold.woff2) format("woff2");font-weight:800}@font-face{font-display:swap;font-family:S;src:url(/kanab-quest/arene-v8/fonts/SpaceGrotesk-Latin-Variable.woff2) format("woff2");font-weight:300 700}:root{--g:url(/placard/ui/control-gold-v2.webp);--p:url(/placard/ui/control-paper-v2.webp);--k:url(/placard/ui/control-ink-v2.webp);--a:url(/placard/ui/control-apricot-v2.webp);--t:url(/placard/ui/control-teal-v2.webp);--panel:url(/placard/ui/panel-paper-v1.webp);--back:url(/placard/ui/competition/arene-estran-plein-air-v2.webp);}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0e302b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Arène V9.1"><meta name="robots" content="noindex"><title>Kanab Quest · Championnat V9.1 · Bêta</title><style>@font-face{font-display:swap;font-family:Baloo;src:url(/placard/typography/baloo2-latin.woff2) format("woff2");font-weight:600 800}@font-face{font-display:swap;font-family:B;src:url(/kanab-quest/arene-v8/fonts/BarlowCondensed-Latin-ExtraBold.woff2) format("woff2");font-weight:800}@font-face{font-display:swap;font-family:S;src:url(/kanab-quest/arene-v8/fonts/SpaceGrotesk-Latin-Variable.woff2) format("woff2");font-weight:300 700}:root{--g:url(/placard/ui/control-gold-v2.webp);--p:url(/placard/ui/control-paper-v2.webp);--k:url(/placard/ui/control-ink-v2.webp);--a:url(/placard/ui/control-apricot-v2.webp);--t:url(/placard/ui/control-teal-v2.webp);--panel:url(/placard/ui/panel-paper-v1.webp);--back:url(/placard/ui/competition/arene-estran-plein-air-v2.webp);}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--ink:#142e27;--cream:#fff5da;--honey:#ffd260;--mint:#9ae5c5;--pad:clamp(10px,2.6vw,24px)}
 body{margin:0;color:var(--cream);background:#102e27;font:500 16px/1.32 S,system-ui,sans-serif;overscroll-behavior-y:contain}
 body:before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,#031815e0,#0a2e24b8 42%,#041e19e8),var(--back) center 45%/cover;z-index:-1}
@@ -1277,6 +1277,83 @@ button.flat.tie8{display:block;color:#154e43;text-align:center;padding:5px 2px 0
 .league8 .wait8 .wide{margin:10px 0 2px}
 @media(max-width:370px){.r8 .portrait{display:none}.league8 .r8 div{justify-content:center}.league8 .r8 small{font-size:11px}.league8 .r8 strong{font-size:18px}}
 
+.league8 button.flat.suspense9 {text-align:center;justify-content:center;min-height:44px;background:transparent;font-size:13px;border:0;text-decoration:underline;text-underline-offset:3px;margin:0;color:#d7e9dd}
+.league8 :is(.next10>div,.chrono10,.head10,.acts10){display:flex;align-items:center;gap:10px}
+.league8 .chrono10{font:600 14px/1.3 S;justify-content:space-between;padding:0 4px;color:#e5f4e3}
+.league8 .chrono10 b{color:var(--honey)}
+.league8 .waiting10,.match10{padding:16px;border:1px solid #659991;box-shadow:0 4px 1px #041e18;background:linear-gradient(135deg,#175046,#0a352f);border-radius:16px}
+.league8 .waiting10 b{font-size:23px;margin-bottom:8px}
+.foot10{border-top:1px solid #589083;padding-top:10px;margin-top:12px;color:#bae8d6;font-size:14px}
+.league8 .next10{margin-top:16px;text-align:center}
+.league8 .next10 small{display:block;color:#ceefdf;margin-bottom:12px}
+.league8 .next10 .wide{font-size:23px;min-height:51px}
+.league8 :is(.acts10,.next10>div) button{flex:1}
+.match10{padding:12px;margin-bottom:6px}
+.match10.revanche9{border:2px solid #ffdc79}
+.head10 small{font:700 13px/1.1 S;display:block;color:#c5e1d4}
+.head10 strong,.score10{font:800 23px/1.1 B;display:block}
+.head10 .win10{color:#aeffc3}.head10 .lose10{color:#ffb596}
+.head10 .score10{margin-left:auto;text-align:center;white-space:nowrap;font-size:24px}
+.match10 p{margin:9px 0 11px;font:550 14px/1.32 S;color:#e5ffed}
+.league8 .acts10 button{padding-inline:7px;font-size:17px}
+.league8 .me8 span{white-space:normal}
+@media(max-width:365px){.head10 strong{font-size:20px}.league8 .chrono10{font-size:13px}.league8 .acts10 button{font-size:16px}.league8 .me8 small,.league8 .me8 span{font-size:11.5px}}
+
+.guide10 details{margin:.5rem 0;border-radius:10px;background:#edd8a3;padding:0 12px;color:#113e35}
+.guide10 summary{font:800 17px/1.2 B;cursor:pointer;padding:13px 0}
+.guide10 details[open]{padding-bottom:10px}
+.guide10 li{margin:9px 0}
+.solo10.hands,.solo10.report{display:grid;grid-template-columns:1fr;gap:4px;min-width:0}
+.play7 .solo10 .hand7.self{display:grid;grid-template-columns:1fr;gap:5px;padding-bottom:7px}
+.play7 .solo10 .self button.showCard{display:grid;grid-template-columns:32% 1fr;grid-template-areas:'head head' 'photo caption' 'photo condition';gap:5px 10px}
+.solo10 .self .sideLabel{grid-area:head}
+.play7 .solo10 .self .cardBody{display:contents}
+.play7 .solo10 .self .cardBody .print{width:calc(100% - 8px);max-width:115px;grid-area:photo;justify-self:center;align-self:center;margin-left:6px}
+.play7 .solo10 .self .summary7{grid-area:caption;align-self:end;gap:6px;padding:4px 8px 0 0}
+.play7 .solo10 .self .summary7 b{font:800 22px/1 B}
+.play7 .solo10 .self .summary7>span{font-size:17px}
+.play7 .solo10 .self .law{grid-area:condition;align-self:start;font-size:15px;line-height:1.15;padding:6px 6px 3px 0;min-height:0}
+.solo10 .compare10{color:#fff3cb;font:700 14px/1.15 S;min-height:34px;text-decoration:underline;text-underline-offset:3px}
+.solo10.report .summaryCard .print{width:30%;max-width:92px}
+.solo10.report .summary7 b{font-size:21px}
+.progress10>div{display:grid;grid-template-columns:minmax(0,1.55fr) 1fr .93fr 1fr;align-items:center;text-align:right;font-size:15px;min-height:51px;gap:2px}
+.progress10>div:first-child{min-height:28px;color:#5d5c48;font-size:13px}
+.progress10>div:not(:first-child) b{font:700 13px/1 S;color:#04684d}
+.progress10>div:nth-child(even){background:#6d46000b}
+.progress10>div>:first-child{text-align:left}
+.progress10>div>strong:first-child{border-left:4px solid var(--c);padding-left:4px}
+.play7 .dieSide .after9 small{font-size:12px}
+@media(max-height:780px),(max-width:368px){
+ .play7 .hands.solo10 .self .cardBody .print{max-width:83px}
+ .play7 .solo10 .self .summary7 b{font-size:19px}
+ .play7 .solo10 .self .summary7>span,.play7 .solo10 .self .law{font-size:14px}
+ .progress10>div{font-size:13px;min-height:44px}
+ .progress10>div:not(:first-child) b{font-size:11px}
+}
+@media(max-width:352px){.progress10>div{font-size:12px}.progress10.paper{padding-inline:9px}.home .tools.dkTools .mini{font-size:13px}}
+
+.play7 .hands.solo10 .self .cardBody .print{max-width:97px}
+.play7 .hands.solo10 .self .law{text-align:left}
+.play7 .hands.solo10 .compare10{text-align:center}
+@media(min-width:700px) and (min-height:555px){.play7 .hands.solo10 .self .cardBody .print{max-width:140px}}
+@media(max-height:760px){.play7 .hands.solo10 .self .cardBody .print{max-width:77px}}
+@media(max-height:480px){.play7 .hands.solo10 .self .cardBody .print{max-width:68px}.play7 .hands.solo10 .self .summary7 b{font-size:17px}.play7 .hands.solo10 .self .summary7>span,.play7 .hands.solo10 .self .law{font-size:13px}}
+
+.play7 .dpos .extra9{font-size:13px;font-variant-numeric:tabular-nums}
+.play7 .dpos:has(.extra9){gap:2px}
+@media(max-width:368px){.play7 .dpos .extra9{font-size:12px;padding:2px}}
+
+.progress10.paper{padding:9px 11px 6px}
+.progress10>div{grid-template-columns:minmax(0,1.63fr) 1fr .95fr 1fr}
+.progress10>div>strong:first-child{padding-left:0;border-left:none}
+@media(min-width:369px) and (max-width:415px){.progress10>div{font-size:14px}}
+@media(max-width:368px){.progress10.paper{padding-inline:8px}.progress10>div{font-size:12px}}
+@media(min-height:760px) and (max-height:870px) and (max-width:600px){
+ .play7 .hands.solo10 .self .cardBody .print{max-width:86px}
+ .play7:has(.solo10) .playGrid{row-gap:5px}
+ .play7:has(.solo10) .hint{margin-block:0;min-height:27px}
+}
+
 /* Replay du championnat. Le joueur de gauche reste à gauche, même au jury. */
 .rp8{max-width:570px;--rpSpace:9px;--rpDie:35px;--rpArt:clamp(91px,14svh,148px);--rpRow:clamp(47px,6svh,61px);--rpPhoto:44px}
 .rp8 header{margin:0 3px var(--rpSpace)}
@@ -1490,4 +1567,4 @@ dialog:has(.rpWho) h2{overflow-wrap:anywhere}
 }
 </style></head>
 <body><main id="app"></main><dialog id="modal"></dialog><div class="sr" role="status" id="speak"></div><noscript>Ouvre ce fichier dans un navigateur avec JavaScript pour jouer.</noscript>
-<script src="./championnat-48aadcfe1830.js"></script></body></html>
+<script src="./championnat-cb2d32d0c0cf.js"></script></body></html>
