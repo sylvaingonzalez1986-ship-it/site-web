@@ -13,8 +13,8 @@ export const LOIC_POINT_PATHS = [
   {
     id: "arena",
     title: "Jouer à l’Arène",
-    intro: "Joue tes six étapes en solo ; en classé, ton résultat affronte ceux des autres.",
-    detail: "À la Table de dés, choisis ton Buddie et tes cartes, puis joue tes six étapes seul, à ton rythme. Entraînement : aucun effet sur le classement. Quand les inscriptions classées sont ouvertes, termine ta partie et inscris toi-même ton score avant la clôture affichée. Les adversaires n’ont pas besoin d’être connectés en même temps. Le tableau de l’Arène montre les verdicts et le classement des duels : il est distinct du Général.",
+    intro: "Joue tes six étapes en solo. Ton résultat affronte ensuite ceux des autres joueurs.",
+    detail: "À la Table de dés, choisis Partie du jour, ton Buddie et tes Bottes. Valide les six étapes avant 21 h, heure de Paris. Les duels se lancent dès que les autres joueurs terminent, même si tu as quitté le jeu. Le classement du championnat est distinct du Général. L’entraînement reste hors classement.",
     action: "Essayer la Table de dés",
     destination: { view: "competition", href: "/arene/placard?view=competition&guide=loic-dice" },
   },
@@ -237,7 +237,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   arenaBoard: {
     title: "Retrouver les résultats des duels",
     instruction: "Ouvre le Classement des duels depuis le tableau de l’Arène.",
-    body: "Après les duels, le tableau montre les victoires et les confrontations. Deux manches gagnées sur trois donnent la victoire : la moyenne sur 10 ne décide pas à elle seule. Le classement regarde d’abord les victoires, puis le taux de victoire sur les sept dernières journées closes. Tu peux consulter le tableau sans t’inscrire.",
+    body: "Après les six étapes, Aujourd’hui affiche ton rang provisoire. Dans Cette semaine, tes cinq meilleurs scores sur les sept dernières journées closes comptent sur 500. Ouvre Mes duels pour revoir le critère décisif, ou Ma division pour suivre ta qualification. Tu peux consulter la semaine et ta division avant de jouer.",
     action: "Repérer le tableau de l’Arène", targets: ["arena-board"], destination: { view: "competition" },
   },
   generalPoints: {

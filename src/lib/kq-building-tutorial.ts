@@ -80,8 +80,8 @@ export const BUILDING_TUTORIALS = {
  competition: {name:"L’Arène",purpose:"La Table de dés sert à jouer. Le tableau sert à lire tes duels et ton classement.",
   moves:[
    {label:"Repérer la Table de dés",tip:"Ouvre la Table de dés. En entraînement, joue tes six étapes avec un Buddie et tes cartes, sans effet sur le classement.",result:"L’entraînement ne modifie ni tes stocks, ni la progression de ta ferme.",target:"[data-arena-station=competition-table]"},
-   {label:"Comprendre l’inscription",tip:"Quand le classé est ouvert, joue tes six étapes seul, puis utilise « Inscrire ce score au duel » avant la clôture affichée. Ton adversaire joue de son côté.",result:"Un résultat terminé ne s’inscrit pas tout seul. Choisir un mode ne lance pas de partie.",target:"[data-arena-station=competition-table]"},
-   {label:"Voir ses résultats",tip:"Touche « Classement des duels » sur le tableau. Retrouve tes confrontations et le détail des manches.",result:"Tu peux consulter le classement sans t’inscrire.",target:"[data-arena-station=competition-board]"},
+   {label:"Jouer la partie du jour",tip:"Quand le classé est ouvert, choisis « Partie du jour ». Termine tes six étapes avant 21 h, heure de Paris.",result:"Après le séchage, un duel se lance automatiquement avec chaque autre joueur qui termine. Tu peux quitter le jeu.",target:"[data-arena-station=competition-table]"},
+   {label:"Voir ses résultats",tip:"Touche « Classement des duels » sur le tableau. Après ta partie, consulte ton rang du jour et ouvre « Mes duels » pour les replays.",result:"Tu peux consulter la semaine et ta division sans t’inscrire.",target:"[data-arena-station=competition-board]"},
  ]},
  school: {name:"L’École",purpose:"Retrouve les ressources pour apprendre. Pour jouer aux cartes et aux dés, va à l’Arène.",
   moves:[

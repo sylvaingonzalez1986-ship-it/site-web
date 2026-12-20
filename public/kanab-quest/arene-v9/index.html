@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0e302b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Arène V9.1"><meta name="robots" content="noindex"><title>Kanab Quest · Championnat V9.1 · Bêta</title><style>@font-face{font-display:swap;font-family:Baloo;src:url(/placard/typography/baloo2-latin.woff2) format("woff2");font-weight:600 800}@font-face{font-display:swap;font-family:B;src:url(/kanab-quest/arene-v8/fonts/BarlowCondensed-Latin-ExtraBold.woff2) format("woff2");font-weight:800}@font-face{font-display:swap;font-family:S;src:url(/kanab-quest/arene-v8/fonts/SpaceGrotesk-Latin-Variable.woff2) format("woff2");font-weight:300 700}:root{--g:url(/placard/ui/control-gold-v2.webp);--p:url(/placard/ui/control-paper-v2.webp);--k:url(/placard/ui/control-ink-v2.webp);--a:url(/placard/ui/control-apricot-v2.webp);--t:url(/placard/ui/control-teal-v2.webp);--panel:url(/placard/ui/panel-paper-v1.webp);--back:url(/placard/ui/competition/arene-estran-plein-air-v2.webp);}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0e302b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Arène V9.1"><meta name="robots" content="noindex"><title>Kanab Quest · Championnat V9.1</title><style>@font-face{font-display:swap;font-family:Baloo;src:url(/placard/typography/baloo2-latin.woff2) format("woff2");font-weight:600 800}@font-face{font-display:swap;font-family:B;src:url(/kanab-quest/arene-v8/fonts/BarlowCondensed-Latin-ExtraBold.woff2) format("woff2");font-weight:800}@font-face{font-display:swap;font-family:S;src:url(/kanab-quest/arene-v8/fonts/SpaceGrotesk-Latin-Variable.woff2) format("woff2");font-weight:300 700}:root{--g:url(/placard/ui/control-gold-v2.webp);--p:url(/placard/ui/control-paper-v2.webp);--k:url(/placard/ui/control-ink-v2.webp);--a:url(/placard/ui/control-apricot-v2.webp);--t:url(/placard/ui/control-teal-v2.webp);--panel:url(/placard/ui/panel-paper-v1.webp);--back:url(/placard/ui/competition/arene-estran-plein-air-v2.webp);}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--ink:#142e27;--cream:#fff5da;--honey:#ffd260;--mint:#9ae5c5;--pad:clamp(10px,2.6vw,24px)}
 body{margin:0;color:var(--cream);background:#102e27;font:500 16px/1.32 S,system-ui,sans-serif;overscroll-behavior-y:contain}
 body:before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,#031815e0,#0a2e24b8 42%,#041e19e8),var(--back) center 45%/cover;z-index:-1}
@@ -1354,6 +1354,62 @@ button.flat.tie8{display:block;color:#154e43;text-align:center;padding:5px 2px 0
  .play7:has(.solo10) .hint{margin-block:0;min-height:27px}
 }
 
+/* Tableau de l’arène. Même accès depuis la salle et le championnat. */
+.league8 h1{font-size:clamp(26px,7vw,37px);line-height:1.04;text-wrap:balance}
+.league8 .nav91{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 14px}
+.league8 .nav91 button{font:800 clamp(16px,4.7vw,20px)/1.07 B;min-height:46px;padding:7px 5px 9px}
+.league8 .nav91 [aria-pressed=true]{color:#102a20}
+.myWeek91,.division91,.weekly91,.empty91{border:1px solid #87b995;background:linear-gradient(140deg,#164d40,#082f2b);border-radius:16px;box-shadow:0 4px 0 #041714}
+.myWeek91,.myWeek91>div,.leagueTitle91,.progress91{display:flex;gap:12px;align-items:center}
+.myWeek91,.progress91{justify-content:space-between}
+.myWeek91{padding:9px 13px;color:#0f362f;background:linear-gradient(135deg,#fff3cb,#ffd88e);border-color:#f5bc46}
+.myWeek91 b{font:800 25px/1.1 B;white-space:nowrap;display:block}
+.myWeek91 small,.division91 small{font:700 14px/1.2 S}
+.myWeek91 b small{font-size:13px}
+.myWeek91 .portrait{width:44px;height:53px}
+.weekly91,.empty91{padding:12px 14px;line-height:1.35;font-size:15px;margin-bottom:12px}
+.division91{padding:15px 17px;color:#fff4d8}
+.leagueTitle91{border-bottom:1px solid #addabc50;padding-bottom:12px}
+.leagueTitle91 svg{width:51px;height:51px;flex-shrink:0}
+.leagueTitle91 h2{color:#ffdc81;font:800 28px/1.14 B;margin:0}
+.progress91{margin:16px 0 6px}
+.progress91 strong{color:#ffda76;font:800 20px/1.1 B}
+.steps91{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.steps91 i{height:11px;background:#082720;border:1px solid #81b3a5;border-radius:20px}
+.steps91 .done{background:#ffcf61;border-color:#ffe2a6}
+.division91 p{font-size:15px;line-height:1.35;margin:8px 0}
+.division91 .move91,.division91 .today91{font-weight:700;color:#a6f1c8}
+.division91 details{border-top:1px solid #addabc50;margin-top:12px}
+.division91 summary{cursor:pointer;color:#ffdc81;font-weight:700;padding-top:12px;min-height:44px}
+.league8 .r8 b{overflow-wrap:anywhere;min-width:0}
+.league8 .r8 div{min-width:0}
+.league8 .r8 .portrait{flex-shrink:0}
+.league8 .r8>span{overflow-wrap:break-word}
+.league8 .side8>.base{gap:4px}
+@media(max-width:370px),(max-height:430px){
+ .league8 .nav91 button{font-size:16px;min-height:43px}
+ .league8 .side8>.base .link{font-size:12px;padding-inline:3px}
+ .league8 h1{font-size:25px}
+ .myWeek91{padding:9px}.myWeek91 b{font-size:21px}
+ .league8 .r8 div{font-size:16px}
+ .division91{padding:13px}
+}
+
+/* Garder les boutons au même endroit quand le contenu change. */
+main:has(> .league8){align-items:start}
+section.league8{margin-block:0}
+@media(min-height:660px) and (min-width:740px){section.league8{margin-top:5svh}}
+@media(max-width:739px) and (orientation:portrait),(max-width:619px){
+ .league8{row-gap:10px}
+ .league8 .side8,.league8 .playing8{display:contents}
+ .league8 header{grid-row:1}
+ .league8 .nav91{grid-row:2;margin:0}
+ .league8 .chrono10{grid-row:3}
+ .league8 .side8>.base{order:10}
+ .league8 .playing8>.suspense9{margin-top:0}
+ .league8 .today91{font-size:14px}
+}
+
 /* Replay du championnat. Le joueur de gauche reste à gauche, même au jury. */
 .rp8{max-width:570px;--rpSpace:9px;--rpDie:35px;--rpArt:clamp(91px,14svh,148px);--rpRow:clamp(47px,6svh,61px);--rpPhoto:44px}
 .rp8 header{margin:0 3px var(--rpSpace)}
@@ -1567,4 +1623,4 @@ dialog:has(.rpWho) h2{overflow-wrap:anywhere}
 }
 </style></head>
 <body><main id="app"></main><dialog id="modal"></dialog><div class="sr" role="status" id="speak"></div><noscript>Ouvre ce fichier dans un navigateur avec JavaScript pour jouer.</noscript>
-<script src="./championnat-cb2d32d0c0cf.js"></script></body></html>
+<script src="./championnat-56b9b5a41725.js"></script></body></html>

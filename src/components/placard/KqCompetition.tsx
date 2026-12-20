@@ -18,6 +18,25 @@ import styles from "./KqCompetition.module.css";
 import { getLoicDiceProof, getLoicDiceStep } from "./kq-competition-loic";
 import { canReplaceLoicDiceExample, readLoicDiceExample, restoreLoicDiceExample, serializeLoicDiceExample, startLoicDiceExample, stepLoicDiceExample, type LoicDiceExample, type TrialSize } from "./kq-competition-loic-example";
 
+const championship = "/kanab-quest/arene-v9/index.html";
+const standings = championship + "?vue=classement";
+
+function OpenChampionshipBoard({ shortcut, onBack }: { shortcut: boolean; onBack: () => void }) {
+  // The shortcut already added a history entry. Avoid reopening it on Back.
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) onBack(); };
+    window.addEventListener("pageshow", restore);
+    if (shortcut) window.location.replace(standings);
+    else window.location.assign(standings);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [shortcut, onBack]);
+  return <section className={styles.sheet} data-loic-arena-board>
+    <h3>Classement des duels</h3>
+    <p role="status">Ouverture du championnat…</p>
+    <a href={standings}>Accéder au tableau des duels</a>
+  </section>;
+}
+
 const modes = { practice: "Entraînement", ranked: "Duel classé" } as const;
 const buddyRanks = ["Commun", "Argent", "Or", "Épique", "Légendaire"] as const;
 const stats: Record<string, string> = { appearance: "Aspect", aroma: "Arôme", vigor: "Vigueur", mastery: "Maîtrise", regularity: "Régularité", cannabinoids: "Cannabinoïdes" };
@@ -77,6 +96,8 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
   onTutorialPracticeComplete?: (attemptId: string, source: "example" | "practice") => void;
 }) {
   const [tutorial, setTutorial] = useState(initialTutorial);
+  // Only the guided exercise and old results depend on the former Table API.
+  const [legacy, setLegacy] = useState(initialTutorial);
   const arena = useRef<HTMLElement>(null);
   const helpButton = useRef<HTMLButtonElement>(null);
   const [pointedControl, setPointedControl] = useState<HTMLButtonElement | null>(null);
@@ -134,13 +155,14 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
   }, [initialTutorial]);
 
   useEffect(() => {
+    if (!legacy) return;
     const controller = new AbortController();
     void refresh(controller.signal, true);
     return () => controller.abort();
-  }, [refresh]);
+  }, [legacy, refresh]);
 
   async function send(command: CompetitionAction) {
-    if (inFlight.current) return;
+    if (inFlight.current || (command.action === "start" && command.mode === "ranked")) return;
     inFlight.current = true;
     pending.current = command;
     setBusy(true);
@@ -199,10 +221,20 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
     hallReturn.current = "competition-table";
     setTab("modes");
   };
-  const returnToHall = () => {
+  const returnToHall = useCallback(() => {
     setSelectedDuel(null);
+    setLegacy(false);
+    setTutorial(false);
     returning.current = true;
     setTab("hall");
+  }, []);
+  const openLegacy = (guide: boolean) => {
+    hallReturn.current = "competition-table";
+    setMode("practice");
+    setTutorial(guide);
+    setLegacy(true);
+    setSelectedDuel(null);
+    setTab(guide ? "modes" : "duels");
   };
   useEffect(() => {
     if (tab === "modes") modeHeading.current?.focus();
@@ -259,7 +291,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
   };
 
   const proof = getLoicDiceProof(attempt);
-  const lesson = board && tutorial ? getLoicDiceStep({
+  const lesson = legacy && board && tutorial ? getLoicDiceStep({
     tab, mode, attempt, choosing, busy, unknown,
     canChooseBuddie: board.buddies.some(item => mode === "practice" || item.available),
     visibleBuddyAvailable: !!visibleBuddy && (mode === "practice" || visibleBuddy.available),
@@ -283,15 +315,47 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
   };
   useEffect(() => {
     const id = proof.practiceAttemptId;
-    if (tutorial && tab === "play" && !choosing && id && onTutorialPracticeComplete && reportedPractice.current !== id) {
+    if (legacy && tutorial && tab === "play" && !choosing && id && onTutorialPracticeComplete && reportedPractice.current !== id) {
       reportedPractice.current = id;
       onTutorialPracticeComplete(id, isExample ? "example" : "practice");
     }
-  }, [tutorial, tab, choosing, isExample, proof.practiceAttemptId, onTutorialPracticeComplete]);
+  }, [legacy, tutorial, tab, choosing, isExample, proof.practiceAttemptId, onTutorialPracticeComplete]);
+
+  if (!legacy) return <section ref={arena} className={styles.arena} data-kq-skin="estran" data-kq-competition data-competition-ready="true" data-competition-in-play="false" aria-label="Arène des cartes et des dés">
+    <KqChapterHeading title="L’Arène" level={onReturn ? 2 : 1} compact actions={onReturn && <button type="button" onClick={onReturn}>Retour au quartier</button>}>
+      <p>Joue tes six étapes à la table. Retrouve tes duels et tes replays sur le tableau.</p>
+    </KqChapterHeading>
+    {tab === "duels" ? <OpenChampionshipBoard shortcut={initialTab === "duels"} onBack={returnToHall} />
+      : tab === "hall" ? <KqCompetitionHall onChoose={station => {
+          hallReturn.current = station;
+          setTab(station === "competition-table" ? "modes" : "duels");
+        }} />
+      : <>
+        <nav className={styles.nav} aria-label="Dans l’Arène">
+          <button type="button" onClick={returnToHall}>Retour à l’intérieur</button>
+        </nav>
+        <section className={styles.sheet} aria-labelledby="competition-modes-heading" data-loic-arena-modes>
+          <h3 ref={modeHeading} tabIndex={-1} id="competition-modes-heading">Table de dés</h3>
+          <div className={styles.modes}>
+            <div><button type="button" className={styles.primary} aria-describedby="kq-day-note" onClick={() => window.location.assign(championship)}>Partie du jour</button>
+              <p id="kq-day-note">Une partie avant 21 h, heure de Paris. Après le séchage, tu affrontes automatiquement chaque joueur qui a terminé.</p></div>
+            <div><button type="button" aria-describedby="kq-board-note" onClick={() => setTab("duels")}>Classement des duels</button>
+              <p id="kq-board-note">Tes scores du jour, la semaine sur 500 points, les replays et ta division.</p></div>
+            <div><button type="button" aria-describedby="kq-training-note" onClick={() => window.location.assign(championship + "?vue=entrainement")}>Entraînement</button>
+              <p id="kq-training-note">Joue seul ou à deux sur le même appareil. Ta partie classée reste intacte.</p></div>
+          </div>
+          <p>Le championnat des dés est indépendant du Général, des lots et des stocks de ta ferme.</p>
+        </section>
+      </>}
+    {tab !== "duels" && <nav className={styles.nav} aria-label="Ancienne table de dés">
+      <button type="button" onClick={() => openLegacy(true)}>Entraînement guidé avec Loïc</button>
+      <button type="button" onClick={() => openLegacy(false)}>Historique de l’ancienne table</button>
+    </nav>}
+  </section>;
 
   return <section ref={arena} className={styles.arena} data-loic-dice-current={lesson?.target} data-kq-skin="estran" data-kq-competition data-competition-ready={Boolean(board)} data-competition-in-play={!!attempt && !choosing} aria-label="Compétition de cartes et de dés">
-    <KqChapterHeading title="L’Arène" level={onReturn ? 2 : 1} compact actions={onReturn && <button type="button" onClick={onReturn}>Retour au quartier</button>}>
-      <p>Six étapes en solo. En classé, ton score affronte ceux des autres. Rien n’est ajouté aux stocks de ta ferme.</p>
+    <KqChapterHeading title={tutorial ? "Entraînement de Loïc" : "Ancienne table de dés"} level={onReturn ? 2 : 1} compact actions={<button type="button" onClick={returnToHall}>Retour à l’arène</button>}>
+      <p>Les résultats de cette table restent séparés du championnat actuel.</p>
     </KqChapterHeading>
     {board && !tutorial && <button ref={helpButton} type="button" className={styles.guideOpen} onClick={showGuide}>Aide de Loïc pour la Table</button>}
     {lesson && <aside className={styles.loicDiceGuide} data-loic-dice-guide aria-labelledby="loic-dice-lesson">
@@ -321,23 +385,19 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
     </div>}
     {!board ? (!problem && <KqGameLoading>Ouverture de l’Arène…</KqGameLoading>) : <>
       {tab !== "hall" && <nav className={styles.nav} aria-label="Dans l’Arène">
-        <button type="button" onClick={returnToHall}>Retour à l’intérieur</button>
+        <button type="button" onClick={() => window.location.assign(standings)}>Classement des duels actuel</button>
         {tab === "play" && <button type="button" onClick={showModes}>Changer de mode</button>}
         {tab === "play" && isExample && <button type="button" onClick={exitExample}>Quitter l’essai</button>}
       </nav>}
       {tab === "hall" ? <KqCompetitionHall onChoose={station => station === "competition-table" ? showModes() : showDuels()} />
         : tab === "modes" ? <section className={styles.sheet} aria-labelledby="competition-modes-heading" data-loic-arena-modes>
           <h3 ref={modeHeading} tabIndex={-1} id="competition-modes-heading">Table de dés</h3>
-          <button type="button" className={styles.primary} aria-describedby="kq-v9-note" onClick={() => window.location.assign("/kanab-quest/arene-v9/index.html")}>Championnat V9.1 · Bêta</button>
-          <p id="kq-v9-note">Prépare ton deck et joue avant 21 h. Tes duels se lancent dès que les autres joueurs terminent. Replays, revanches et classement indépendant, hors lots.</p>
           <div className={styles.modes}>
             <div><button type="button" className={styles.primary} aria-describedby="kq-practice-note" data-loic-dice-control="practice" disabled={blocked} onClick={() => chooseMode("practice")}>Entraînement</button>
               <p id="kq-practice-note">{board.practice && !board.practice.expired && board.practice.phase !== "complete" ? "Reprends ta tentative en cours, hors classement." : "Joue seul, sans effet sur le classement."}</p></div>
-            <div><button type="button" disabled aria-describedby="kq-friendly-note">Duel amical</button>
-              <p id="kq-friendly-note">Comparer deux parties hors classement. Pas encore disponible.</p></div>
-            <div><button type="button" aria-describedby="kq-ranked-note"
-              disabled={blocked || (!board.rankedOpen && !board.ranked)} onClick={() => chooseMode("ranked")}>{modes.ranked}</button>
-              <p id="kq-ranked-note">{board.rankedOpen ? "Classement de la Table uniquement. Inscris ton score avant la clôture. Il faut au moins un adversaire." : "Les inscriptions classées sont fermées."}</p></div>
+            {board.ranked && !board.ranked.expired && !board.ranked.submitted &&
+              <div><button type="button" disabled={blocked} onClick={() => chooseMode("ranked")}>Reprendre mon ancienne partie</button>
+                <p>Seul l’ancien tableau recevra ce résultat.</p></div>}
           </div>
           <PracticeHands blocked={blocked} onChoose={beginExample} />
           <details><summary>Et pour le Général ou les missions de duel ?</summary>
@@ -348,8 +408,8 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
           setSelectedDuel(null);
           requestAnimationFrame(()=>duelOpener.current === null ? duelsHeading.current?.focus() : document.getElementById(`competition-duel-open-${duelOpener.current}`)?.focus());
         }} /> : <>
-        <h3 ref={duelsHeading} tabIndex={-1}>Classement des sept dernières journées closes</h3>
-        <p>Table de dés uniquement. Une journée se termine à 21 h, heure de Paris.</p>
+        <h3 ref={duelsHeading} tabIndex={-1}>Historique des sept dernières journées closes</h3>
+        <p>Ces résultats appartiennent à l’ancienne table de dés.</p>
         <details><summary>Comment se décide le rang ?</summary>
           <p>Le jury compare cinq axes. Deux manches gagnées sur trois donnent la victoire, quelle que soit la moyenne sur 10. Le classement cumule les victoires, puis départage au taux de victoire. Les jours de forte affluence offrent davantage de duels et de victoires possibles.</p>
         </details>
@@ -428,7 +488,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
             <p>Exemple local avec un Buddie prêté. Rien n’est ajouté à ta partie ou au classement.</p>
             <button type="button" data-loic-dice-control="example" onClick={() => beginExample(0)} disabled={blocked}>Essayer ou reprendre avec un Buddie prêté</button>
           </div>}
-          <button type="button" data-loic-dice-control="start" className={styles.primary} disabled={blocked || !playableBuddy || (mode === "ranked" && !board.rankedOpen)}
+          <button type="button" data-loic-dice-control="start" className={styles.primary} disabled={blocked || !playableBuddy || mode === "ranked"}
             onClick={() => void send({ action: "start", mode, buddieCode: buddie, deck, key: crypto.randomUUID() })}>Commencer {mode === "ranked" ? "ma tentative classée" : "l’entraînement"}</button>
         </section> : attempt && <section ref={preparation} tabIndex={-1} className={styles.sheet} aria-label="Partie actuelle" aria-busy={busy}>
           {isExample && <p><strong>Exemple local</strong>{example.size > 0 && ` · ${example.size} cartes prêtées`} · rien n’est inscrit en jeu.</p>}
@@ -447,7 +507,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
               : attempt.expired ? <p>Le cycle est clos. Ce score ne sera pas inscrit.</p>
               : attempt.result && <button className={styles.primary} type="button" disabled={blocked || !board.rankedOpen} onClick={() => act("submit")}>Inscrire ce score au duel</button>
               : <div className={styles.nav}><button type="button" className={styles.primary} disabled={blocked} onClick={() => { if (isExample) beginExample(example.size, false); else { setNewAttempt(true); setBuddie(""); } }}>{isExample ? "Recommencer l’exemple" : "Nouvel entraînement"}</button>
-                <button type="button" data-loic-dice-control="ranking" disabled={blocked} onClick={showDuels}>Voir le classement de la Table</button></div>}
+                <button type="button" data-loic-dice-control="ranking" disabled={blocked} onClick={showDuels}>Voir l’historique de la Table</button></div>}
           </> : <>
             {attempt.situation && (() => {
               const { situation } = attempt;
@@ -494,9 +554,6 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
               {attempt.phase === "resolved" && <button type="button" className={styles.primary} data-loic-dice-control="next" disabled={blocked} onClick={() => act("next")}>{attempt.stageIndex === 5 ? "Voir mon score" : "Étape suivante"}</button>}
             </div>
           </>}
-          {mode === "ranked" && attempt.day !== board.day && board.rankedOpen &&
-            <button type="button" className={styles.primary} disabled={blocked}
-              onClick={() => { setNewAttempt(true); setBuddie(""); }}>Préparer la nouvelle tentative</button>}
           {!!attempt.notices.length && <ul aria-live="polite">{attempt.notices.map((notice, i) => <li key={i}>{notice}</li>)}</ul>}
           {!!attempt.cards.length && <details ref={handDetails} open={attempt.phase === "prepare" || attempt.phase === "rolled"}><summary>Ma main{!attempt.expired && (attempt.phase === "prepare" || attempt.phase === "rolled") && (playable ? ` · ${playable} jouable${playable > 1 ? "s" : ""}` : " · aucune carte jouable")}</summary>
             <KqCompetitionBotteCarousel key={attempt.id+":"+attempt.stageIndex+":"+attempt.phase} mode="hand" cards={attempt.cards} showPlayableFirst={isExample}
