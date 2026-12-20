@@ -35,6 +35,10 @@ try {
     await page.setViewport({ width, height, isMobile: width < 1000, hasTouch: width < 1000 });
     if(width===1440) await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
     const faults = [];
+    const tableDa = process.argv.includes("--table-da");
+    let boardReads = 0;
+    let boardWrites = 0;
+    let requiresLogin = false;
     page.on("pageerror", error => faults.push(error.stack ?? error.message));
     const stages = ["Germination", "Enracinement", "Croissance", "Floraison", "Récolte", "Séchage & affinage"];
     const card = {code:"BOTTE-018",stages:["Germination","Floraison","Récolte"],name:"Thermomètre infrarouge",rarity:"Peu commune",timing:"Après les dés",description:"Relance le dé le plus faible. Récupère 1 XP si sa valeur augmente.",xp:2};
@@ -47,6 +51,16 @@ try {
     await page.setRequestInterception(true);
     page.on("request", async request => {
       if (!request.url().startsWith(origin + "/")) return request.abort();
+      if(tableDa && new URL(request.url()).pathname === "/compte/connexion") return request.respond({status:200,body:"Connexion témoin"});
+      if (tableDa && new URL(request.url()).pathname === "/api/arena/placard/competition-v8") {
+        if (request.method() !== "GET") { boardWrites++; return request.abort(); }
+        boardReads++;
+        if(requiresLogin) return request.respond({status:401,contentType:"application/json",body:JSON.stringify({error:"Non connecté"})});
+        return request.respond({status:200,contentType:"application/json",body:JSON.stringify({
+          me:{id:"fixture",name:"Buddie témoin"},owned:[1],rest:[],game:{id:"partie-du-jour-en-cours"},entries:[],now:Date.now(),
+          endsAt:Date.now()+3600000,day:"2026-12-20",liveDay:"2026-12-20",edition:9,total:0,
+        })});
+      }
       if (!request.url().endsWith("/api/arena/placard/competition")) return request.continue();
       const ok = data => request.respond({status:200,contentType:"application/json",body:JSON.stringify(data)});
       if (request.method() === "GET") return ok(board);
@@ -86,6 +100,112 @@ try {
     const wait = needle => page.waitForFunction(text => document.body.innerText.includes(text), { timeout: loic ? 25_000 : 5_000 }, needle).catch(async () => { throw new Error(JSON.stringify({ needle, body: await page.evaluate(() => document.body.innerText), retries, faults })); });
     const assertFit = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
     await page.goto(origin);
+    if (tableDa) {
+      const station = await page.waitForSelector('[data-arena-station="competition-table"]',{visible:true});
+      if (width < 1000) await station.tap();
+      else { await station.focus(); await page.keyboard.press("Enter"); }
+      await page.waitForSelector("[data-arena-table-art]",{visible:true});
+      await page.waitForFunction(()=>document.activeElement?.id==="competition-modes-heading");
+      assert.ok(await assertFit());
+      assert.ok(await page.$eval("[data-arena-table-art]",el=>getComputedStyle(el).backgroundImage.includes("table-joueur-estran-v1.webp")));
+      await page.evaluate(async () => {
+        const response = await fetch("/kanab-quest/arene-v9/table-joueur-estran-v1.webp");
+        if (!response.ok || !(await createImageBitmap(await response.blob())).width) throw new Error("Illustration manquante");
+      });
+      const day = await page.evaluate(()=>[...document.querySelectorAll("button")].find(el=>el.textContent.trim()==="Partie du jour")?.getBoundingClientRect().toJSON());
+      assert.ok(day && day.height>=44);
+      if(height>=640) assert.ok(day.bottom<=height,JSON.stringify(day));
+      assert.ok(await page.$("[data-loic-arena-modes] details:not([open])"));
+      assert.deepEqual(await page.$$eval("[data-loic-arena-modes] button", nodes=>nodes.map(n=>n.textContent.trim())),["Partie du jour","Classement des duels","Mes cartes","Duel à deux","Entraînement"]);
+      assert.equal(retries.length,0);
+      await page.screenshot({path:resolve(out,`table-da-${width}x${height}.png`),fullPage:true});
+      await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose("Entraînement")]);
+      assert.equal(new URL(page.url()).searchParams.get("vue"),"entrainement");
+      await page.waitForSelector('[data-act="solo"]',{visible:true});
+      await choose("Contre l’ordinateur");
+      await page.waitForSelector(".table.play7 > header.stage",{visible:true});
+      assert.ok(await assertFit());
+      assert.equal(await page.$$(".table.play7 [data-act^=slot-]").then(nodes=>nodes.length),4);
+      assert.ok(await page.$eval(".table.play7 > header.stage",el=>getComputedStyle(el).backgroundImage.includes("table-joueur-estran-v1.webp")));
+      await page.screenshot({path:resolve(out,`joueur-da-${width}x${height}.png`),fullPage:true});
+      const press = async selector => {
+        // The real table ignores repeat advance/confirm gestures for 310 ms.
+        if (selector.includes('data-act="lock"') || selector.includes('data-act="next"')) {
+          await new Promise(resolve => setTimeout(resolve, 330));
+        }
+        const button = await page.waitForSelector(selector,{visible:true});
+        if(width<1000 && process.env.KQ_COMPETITION_TOUCH==="1") await button.tap();
+        else { await button.focus(); await page.keyboard.press("Enter"); }
+      };
+      await press('.table.play7 [data-act="slot-0"]');
+      await page.waitForSelector('.table.play7 [data-act="slot-0"][aria-pressed="true"]');
+      await press('.table.play7 [data-act="slot-1"]');
+      await page.waitForFunction(()=>![...document.querySelectorAll(".table.play7 .lane")].some(el=>el.getAttribute("aria-pressed")==="true"));
+      for(let stage=0; stage<6; stage++) {
+        await press('.table.play7 [data-act="lock"]:not(:disabled)');
+        await page.waitForSelector(".table.revealed > header.stage",{visible:true});
+        assert.ok(await assertFit(),`Verdict ${stage+1} : débordement à ${width}px`);
+        assert.ok(await page.$eval(".table.revealed > header.stage",el=>getComputedStyle(el).backgroundImage.includes("table-joueur-estran-v1.webp")));
+        if(stage===0 || stage===5) await page.screenshot({path:resolve(out,`verdict-${stage+1}-da-${width}x${height}.png`),fullPage:true});
+        if(stage<5) {
+          await press('.table.revealed [data-act="next"]');
+          await page.waitForSelector(".table.play7 > header.stage",{visible:true});
+        }
+      }
+      assert.ok(await page.$('.table.revealed [data-act="fresh"]'));
+      assert.equal(boardReads,1);
+      if (width===390) {
+        const openTable = async () => {
+          await page.goto(origin);
+          await press('[data-arena-station="competition-table"]');
+          await page.waitForSelector("[data-arena-table-art]",{visible:true});
+        };
+        await openTable();
+        await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose("Mes cartes")]);
+        assert.equal(new URL(page.url()).pathname,"/kanab-quest/bottes-v10/index.html");
+        await openTable();
+        await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose("Duel à deux")]);
+        const duoUrl=page.url();
+        assert.equal(new URL(duoUrl).searchParams.get("vue"),"duel-local");
+        await choose("Préparer le deuxième deck");
+        await choose("Valider et passer");
+        for(let stage=0; stage<6; stage++) {
+          await new Promise(resolve=>setTimeout(resolve,330));
+          await choose("Je suis le joueur 1");
+          await new Promise(resolve=>setTimeout(resolve,330));
+          await choose("Valider et passer");
+          await new Promise(resolve=>setTimeout(resolve,330));
+          await choose("Je suis le joueur 2");
+          await press('.table.play7 [data-act="lock"]:not(:disabled)');
+          await page.waitForSelector(".table.revealed > header.stage",{visible:true});
+          assert.ok(await assertFit());
+          if(stage<5) await press('.table.revealed [data-act="next"]');
+        }
+        assert.ok(await page.$('.table.revealed [data-act="fresh"]'));
+        assert.equal(boardWrites,0,"Le duel local ne doit jamais écrire au championnat");
+        requiresLogin=true;
+        await page.goto(duoUrl);
+        await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose("Me connecter")]);
+        const login=new URL(page.url());
+        assert.equal(login.pathname,"/compte/connexion");
+        assert.ok(login.searchParams.get("next")?.endsWith("?vue=duel-local"));
+        await openTable();
+        await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose("Classement des duels")]);
+        assert.equal(new URL(page.url()).searchParams.get("vue"),"classement");
+        await openTable();
+        await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose("Partie du jour")]);
+        assert.equal(new URL(page.url()).pathname,"/kanab-quest/arene-v9/index.html");
+        assert.equal(new URL(page.url()).searchParams.get("vue"),null);
+        await wait("Connexion au jeu");
+        assert.equal(boardWrites,0);
+      }
+      assert.equal(boardWrites,0);
+      assert.equal(retries.length,0);
+      assert.deepEqual(faults,[]);
+      console.log(JSON.stringify({width,height,tableIllustree:true,partieVisible:day.bottom<=height,entrainementEtapes:6,serverWrites:0}));
+      await context.close();
+      continue;
+    }
     if (loic) {
       await page.waitForSelector('[data-competition-ready="true"] [data-loic-dice-guide]', {timeout:45_000});
       await wait("Choisir l’entraînement");

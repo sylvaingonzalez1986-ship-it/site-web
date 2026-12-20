@@ -1655,6 +1655,28 @@ dialog:has(.rpWho) h2{overflow-wrap:anywhere}
 
 .artCard .b10,.focusCard .b10{white-space:normal;text-wrap:balance}
 .preview .b10{font-size:14px}
+/* The stage artwork adds atmosphere without entering the dice/control columns. */
+:is(.table.play7, .table.revealed) > header.stage {
+  position:relative; isolation:isolate; min-height:76px;
+  padding:7px clamp(6px,2.4vw,16px);
+  border:1px solid #aa8b52; border-radius:12px;
+  background:linear-gradient(90deg,#0b2925 0%,#0b2925f0 36%,#092520bb 64%,#071d19b0 100%),
+    #123832 url("./table-joueur-estran-v1.webp") center 49% / cover no-repeat;
+  box-shadow:inset 0 0 0 2px #09241c,0 3px 0 #031814;
+  gap:clamp(6px,2vw,14px);
+}
+:is(.table.play7, .table.revealed) > header.stage > div { min-width:0; }
+:is(.table.play7, .table.revealed) > header.stage h1 { text-wrap:balance; overflow-wrap:anywhere; }
+:is(.table.play7, .table.revealed) > header.stage img { box-shadow:0 2px 6px #0007; flex:none; }
+:is(.table.play7, .table.revealed) > header.stage > button { flex:none; }
+.table.play7 .dieSide .paper.mat { filter:drop-shadow(0 3px 2px #091c16a0); }
+@media(max-width:425px) {
+ :is(.table.play7, .table.revealed) > header.stage { min-height:64px; }
+ :is(.table.play7, .table.revealed) > header.stage h1 { font-size:clamp(1.14rem,5.6vw,1.45rem); }
+}
+@media(orientation:landscape) and (max-height:450px) {
+ :is(.table.play7, .table.revealed) > header.stage { min-height:48px; padding-block:4px; }
+}
 </style></head>
 <body><main id="app"></main><dialog id="modal"></dialog><div class="sr" role="status" id="speak"></div><noscript>Ouvre ce fichier dans un navigateur avec JavaScript pour jouer.</noscript>
-<script src="./championnat-659d74b2ebcc.js"></script></body></html>
+<script src="./championnat-d5f5f0987f21.js"></script></body></html>

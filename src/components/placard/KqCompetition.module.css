@@ -149,3 +149,29 @@
   .steps { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .45rem .15rem; }
   .steps li { font-size: .78rem; }
 }
+
+
+/* Table du jour : illustration dédiée, commandes sur papier, texte HTML lisible. */
+.tableMenu { min-inline-size:0; border:11px solid transparent; border-image:var(--game-panel-paper,url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch; }
+.tableBanner { display:grid; align-items:end; min-block-size:clamp(7.5rem,32vw,12rem); padding:.45rem clamp(.55rem,3vw,1.3rem); color:#fff5da; border:1px solid #2e574d; border-radius:.4rem; background:linear-gradient(0deg,#071d19f7 0%,#071d195c 47%,#071d1900 72%),#163e36 url("/kanab-quest/arene-v9/table-joueur-estran-v1.webp") center 58% / cover no-repeat; }
+.tableBanner h3 { margin:.12rem 0; width:fit-content; font-size:clamp(1.32rem,5vw,2.1rem); line-height:1.04; color:inherit; }
+.arena .tableBanner :focus-visible { outline-color:#fff0b6; }
+.matchChoices { display:grid; gap:.68rem; padding:.45rem clamp(.22rem,2.35vw,.9rem) .3rem; }
+.matchDay { display:grid; gap:.36rem; }
+.matchDay p { margin:0; display:grid; gap:.15rem; }
+.matchDay p strong { font-size:.92rem; }
+.matchDay p span { font-size:.87rem; line-height:1.28; }
+.matchDay button { justify-self:stretch; }
+.matchSecondary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
+.matchSecondary > div { min-inline-size:0; display:grid; align-content:start; }
+.arena .matchDay button, .arena .matchSecondary button { grid-template-columns:1.38rem minmax(0,auto); column-gap:.33rem; align-items:center; min-block-size:48px; }
+.arena .matchSecondary button { min-block-size:54px; padding-inline:.2rem; font-size:clamp(.83rem,3.8vw,1rem); line-height:1.1; text-wrap:balance; }
+.matchSecondary p { margin:.18rem .15rem 0; font-size:.78rem; line-height:1.25; text-align:center; }
+.matchStamp { width:1.38rem; height:1.38rem; }
+.tableRules { border-block-start:1px solid #64817868; font-size:.85rem; }
+.tableRules summary { min-block-size:44px; padding-inline:.1rem; }
+@media (max-width:380px) {
+  .arena .matchSecondary button { grid-template-columns:minmax(0,1fr); justify-items:center; gap:0; }
+  .matchSecondary .matchStamp { width:1.15rem; height:1.15rem; }
+}
+@media (orientation:landscape) and (max-height:450px) { .tableBanner { min-block-size:6.25rem; } }

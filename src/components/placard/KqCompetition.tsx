@@ -6,6 +6,7 @@ import { KqCompetitionBotteCarousel } from "./KqCompetitionBotteCarousel";
 import { KqCompetitionDuelReveal } from "./KqCompetitionDuelReveal";
 import { KqCompetitionCardArt } from "./KqCompetitionCardArt";
 import { KqChapterHeading } from "./KqChapterHeading";
+import { KqEmblem } from "./KqEmblem";
 import { KqTutorialHand } from "./KqTutorialHand";
 import { KqGameLoading } from "./KqGameLoading";
 import { KQ_COMPETITION_API, KQ_COMPETITION_DECK_LIMIT, type CompetitionAction, type CompetitionBoard, type CompetitionDuel, type CompetitionEntry, type CompetitionMode } from "@/lib/kq-competition-contract";
@@ -334,17 +335,37 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
         <nav className={styles.nav} aria-label="Dans l’Arène">
           <button type="button" onClick={returnToHall}>Retour à l’intérieur</button>
         </nav>
-        <section className={styles.sheet} aria-labelledby="competition-modes-heading" data-loic-arena-modes>
-          <h3 ref={modeHeading} tabIndex={-1} id="competition-modes-heading">Table de dés</h3>
-          <div className={styles.modes}>
-            <div><button type="button" className={styles.primary} aria-describedby="kq-day-note" onClick={() => window.location.assign(championship)}>Partie du jour</button>
-              <p id="kq-day-note">Une partie avant 21 h, heure de Paris. Après le séchage, tu affrontes automatiquement chaque joueur qui a terminé.</p></div>
-            <div><button type="button" aria-describedby="kq-board-note" onClick={() => setTab("duels")}>Classement des duels</button>
-              <p id="kq-board-note">Tes scores du jour, la semaine sur 500 points, les replays et ta division.</p></div>
-            <div><button type="button" aria-describedby="kq-training-note" onClick={() => window.location.assign(championship + "?vue=entrainement")}>Entraînement</button>
-              <p id="kq-training-note">Joue seul ou à deux sur le même appareil. Ta partie classée reste intacte.</p></div>
+        <section className={styles.tableMenu} aria-labelledby="competition-modes-heading" data-loic-arena-modes>
+          <div className={styles.tableBanner} data-arena-table-art>
+            <h3 ref={modeHeading} tabIndex={-1} id="competition-modes-heading">Table de dés</h3>
           </div>
-          <p>Le championnat des dés est indépendant du Général, des lots et des stocks de ta ferme.</p>
+          <div className={styles.matchChoices}>
+            <div className={styles.matchDay}>
+              <p id="kq-day-note"><strong>Duel en ligne · avant 21 h, heure de Paris</strong><span>Joue tes six étapes. Le jeu compare ensuite ton résultat à celui des autres joueurs ayant terminé.</span></p>
+              <button type="button" className={styles.primary} aria-describedby="kq-day-note" onClick={() => window.location.assign(championship)}>
+                <KqEmblem kind="dice" className={styles.matchStamp} /> <span>Partie du jour</span>
+              </button>
+            </div>
+            <div className={styles.matchSecondary}>
+              <div><button type="button" aria-describedby="kq-board-note" onClick={() => setTab("duels")}>
+                <KqEmblem kind="arena" className={styles.matchStamp} /> <span>Classement des duels</span>
+              </button><p id="kq-board-note">Scores, division et replays.</p></div>
+              <div><button type="button" aria-describedby="kq-cards-note" onClick={() => window.location.assign("/kanab-quest/bottes-v10/index.html")}>
+                <KqEmblem kind="award" className={styles.matchStamp} /> <span>Mes cartes</span>
+              </button><p id="kq-cards-note">Ta collection de Bottes.</p></div>
+              <div><button type="button" aria-describedby="kq-duo-note" onClick={() => window.location.assign(championship + "?vue=duel-local")}>
+                <KqEmblem kind="staff" className={styles.matchStamp} /> <span>Duel à deux</span>
+              </button><p id="kq-duo-note">Sur le même appareil, hors classement.</p></div>
+              <div><button type="button" aria-describedby="kq-training-note" onClick={() => window.location.assign(championship + "?vue=entrainement")}>
+                <KqEmblem kind="dice" className={styles.matchStamp} /> <span>Entraînement</span>
+              </button><p id="kq-training-note">Contre l’ordinateur, hors classement.</p></div>
+            </div>
+            <details className={styles.tableRules}>
+              <summary>Comment fonctionne le championnat ?</summary>
+              <p>Après le séchage, ta partie du jour affronte automatiquement celles des autres joueurs ayant terminé avant la clôture. Le tableau affiche tes scores du jour, ta semaine sur 500 points, les replays et ta division.</p>
+              <p>Le championnat des dés est indépendant du Général, des lots et des stocks de ta ferme. L’entraînement ne modifie pas ta partie classée.</p>
+            </details>
+          </div>
         </section>
       </>}
     {tab !== "duels" && <nav className={styles.nav} aria-label="Ancienne table de dés">
