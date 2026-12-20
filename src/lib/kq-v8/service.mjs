@@ -1,6 +1,7 @@
 // Le transport vérifie la session et charge la collection. Le client ne fournit
 // ni identité, ni résultats, ni horaire. La base arbitre les écritures concurrentes.
 import * as A from './arbitre.mjs';
+import {divisions} from './divisions.mjs';
 import Cup from './championnat.mjs';
 
 function fail(status, message) {
@@ -50,12 +51,12 @@ function publication({id, name, edition, buddie, skill, deck, plays}) {
   return {id, name, edition, buddie, skill, deck, plays};
 }
 
-async function closedBoards(db, dates, until, requested) {
+async function closedBoards(db, dates, until) {
   const grouped = typeof db.period === 'function' ? await db.period(dates[0], until) : null;
   return Promise.all(dates.map(async day => {
     const raw = grouped ? grouped[day] ?? [] : await db.entries(day);
     const entries = raw.map(publication);
-    return {day, rows: A.table(entries), entries: day === requested ? entries : null};
+    return {day, rows: A.table(entries), entries};
   }));
 }
 
@@ -72,14 +73,29 @@ async function board(db, me, day, liveDay, owned, now) {
   // Chaque journée close compte dans la fenêtre, même sans confrontation.
   const [rest, closed, today] = await Promise.all([
     resting(db, me.owner, liveDay, owned),
-    closedBoards(db, dates, liveDay, day),
+    closedBoards(db, dates, liveDay),
     current && complete ? db.entries(day) : []
   ]);
 
-  const history = [];
+  const history = [], encounters = [];
+  const league = await divisions(db,liveDay,closed,A.table,A.week);
+  const closedSinceSunday=(new Date(liveDay+'T00:00:00Z').getUTCDay()+6)%7;
+  const qualifiers=new Map();
+  for(const past of closed.slice(closed.length-closedSinceSunday)){
+    if(past.rows.length>=4)for(const r of past.rows)qualifiers.set(r.id,(qualifiers.get(r.id)||0)+1);
+  }
+  league.progress=qualifiers.get(me.id)||0;
+  league.qualified=[...qualifiers.values()].filter(n=>n>=3).length;
   for (const past of closed) {
     const row = past.rows.find(r => r.id === me.id);
-    if (row) history.unshift({day: past.day, rank: row.rank, pts: row.pts});
+    if (row) {
+      history.unshift({day: past.day, rank: row.rank, pts: row.pts});
+      const own = past.entries.find(e => e.id===me.id);
+      for(const e of past.entries)if(e.id!==me.id){
+        const m=A.match(own,e);
+        encounters.push({day:past.day,id:e.id,winner:m.winner,points:m.points});
+      }
+    }
   }
   const weekly = A.week(closed.map(d => d.rows.filter(r => r.pts !== null)));
   let entries = [], rows = [], loic = null;
@@ -90,7 +106,7 @@ async function board(db, me, day, liveDay, owned, now) {
     loic = publication(Cup.witness(saved.state));
   }
   return {
-    now, day, liveDay, endsAt: A.cycle(Date.parse(day + 'T12:00:00Z')).endsAt,
+    now, day, liveDay, edition:Cup.formatFor(day), league, encounters, endsAt: A.cycle(Date.parse(day + 'T12:00:00Z')).endsAt,
     me: {id: me.id, name: me.name}, owned, rest,
     game: saved && !complete ? A.view(saved.state) : null,
     revision: saved?.revision ?? null, entries, rows, loic, weekly, history
@@ -130,7 +146,7 @@ async function run(db, me, cmd, now = Date.now()) {
     const rest = await resting(db, me.owner, day, owned);
     if (rest.includes(cmd.buddie)) fail(409, 'Ce Buddie se repose. Choisis-en un autre.');
     const seed = await db.seed(day);
-    state = checkedMove(() => A.init(seed, cmd.deck, cmd.buddie, cmd.skill));
+    state = checkedMove(() => A.init(seed, cmd.deck, cmd.buddie, cmd.skill, Cup.formatFor(day)));
     expected = null;
   } else {
     if (!previous || previous.revision !== cmd.revision || previous.entry || previous.state.over) {

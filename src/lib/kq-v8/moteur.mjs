@@ -184,16 +184,20 @@ function lock(g,i,d,n=0,boost=-1){
  if(!o)throw Error('Condition non remplie');
  return o;
 }
-function jury([a,b]){
+function jury([a,b],edition=9){
  const signs=a.map((x,i)=>Math.sign(x-b[i]));
  const points=[signs.filter(x=>x>0).length,signs.filter(x=>x<0).length];
  const verdict=Math.sign(points[0]-points[1]);
  const floor=[Math.min(...a),Math.min(...b)];
- return {signs,points,verdict,floor,winner:verdict||Math.sign(floor[0]-floor[1])};
+ // La première différence gagne, sans jamais inverser un verdict V8.
+ const sorted=[a,b].map(row=>row.slice().sort((x,y)=>x-y));
+ const tieIndex=verdict?-1:sorted[0].findIndex((n,i)=>(edition!==8||i===0)&&n!==sorted[1][i]);
+ const winner=verdict||(tieIndex<0?0:Math.sign(sorted[0][tieIndex]-sorted[1][tieIndex]));
+ return {signs,points,verdict,floor,winner,tieIndex,sorted};
 }
 function resolve(g,first,second){
  const a=lock(g,0,first.dice,first.id,first.boost), b=lock(g,1,second.dice,second.id,second.boost);
- const at=g.at,result=jury([a.total,b.total]);
+ const at=g.at,result=jury([a.total,b.total],g.edition);
  const targets=[-1,-1],saved=[a.save,b.save];
  if(at===2&&g.buddies[0]){
   for(const [i,input,play] of [[0,first,a],[1,second,b]]){

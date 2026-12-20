@@ -27,11 +27,11 @@ function cycle(now = Date.now()) {
   return {day: new Date(target).toISOString().slice(0, 10), endsAt: target - offset};
 }
 
-function init(seed, deck, buddie, skill) {
+function init(seed, deck, buddie, skill, edition = Cup.edition) {
   check(Number.isInteger(buddie) && buddie >= 1 && buddie <= 52, 'Buddie invalide');
   check(Number.isInteger(skill) && K.pool(buddie).includes(skill), 'Pouvoir indisponible');
   check(K.deckOK(deck), 'Deck incomplet ou carte hors étape');
-  return Cup.start(seed, deck, buddie, skill);
+  return Cup.start(seed, deck, buddie, skill, edition);
 }
 
 function view(g) {
@@ -85,7 +85,7 @@ function entry(g, numericId, name) {
 // tirages communs sans exposer la graine de cette journée dans les replays.
 function series(a) {
   identity(a.id, a.name);
-  check(a.edition === Cup.edition && a.seed === undefined &&
+  check([8,9].includes(a.edition) && a.seed === undefined &&
     Array.isArray(a.plays) && a.plays.length === 6 && [0,1,2].includes(a.plays[2]?.aim),
     'Parcours incompatible');
   return a.plays.map(o => o.dice.slice().sort().join('')).join('/');
@@ -110,20 +110,25 @@ function table(entries) {
     } else players.set(e.id, e);
   }
   const all = [...players.values()];
-  const rows = all.map(({id, name, buddie, skill}) => ({id, name, buddie, skill, w:0, d:0, l:0, pts:null}));
+  const edition = all[0]?.edition;
+  check(all.every(e => e.edition === edition), 'Éditions incompatibles');
+  const rows = all.map(({id, name, buddie, skill}) => ({id, name, buddie, skill, edition, balance:0, w:0, d:0, l:0, pts:null}));
   const outcomes = all.map(() => []);
   for (let i=0; i<all.length; i++) {
     for (let j=i+1; j<all.length; j++) {
       const a = all[i], b = all[j], x = b.plays[2].aim, y = a.plays[2].aim;
-      let winner;
+      let result;
       if (outcomes[i][x] && outcomes[j][y]) {
-        winner = K.jury([outcomes[i][x], outcomes[j][y]]).winner;
+        result = K.jury([outcomes[i][x], outcomes[j][y]], edition);
       } else {
         const battle = Cup.match(a,b);
         outcomes[i][x] = battle.totals[0];
         outcomes[j][y] = battle.totals[1];
-        winner = battle.winner;
+        result = battle;
       }
+      const {winner,points} = result;
+      rows[i].balance += points[0]-points[1];
+      rows[j].balance += points[1]-points[0];
       rows[i][winner === 1 ? 'w' : winner === -1 ? 'l' : 'd']++;
       rows[j][winner === -1 ? 'w' : winner === 1 ? 'l' : 'd']++;
     }
@@ -131,12 +136,14 @@ function table(entries) {
   if (all.length > 1) {
     for (const row of rows) row.pts = Math.round((2*row.w + row.d)*500/(all.length-1))/10;
   }
-  rows.sort((a,b) => b.pts - a.pts || a.id - b.id);
+  const compare = (a,b) => edition === 8 ? b.pts - a.pts
+    : (2*b.w+b.d)-(2*a.w+a.d) || b.balance-a.balance;
+  rows.sort((a,b) => compare(a,b) || a.id-b.id);
   let rank = 0, last;
   for (const row of rows) {
-    if (row.pts !== last) rank++;
+    if (!last || compare(row,last)) rank++;
     row.rank = row.pts === null ? null : rank;
-    last = row.pts;
+    last = row;
   }
   return rows;
 }

@@ -1,7 +1,13 @@
 // Cet adaptateur reste côté serveur. Les identifiants proviennent de la
 // session vérifiée, et les entrées sont toujours calculées par l'arbitre.
 import {randomBytes} from 'node:crypto';
+import Cup from './championnat.mjs';
 const PAGE = 200;
+// La contrainte SQL protège le format du journal V8, toujours identique.
+// L’édition du jury est liée à la journée, jamais à l’appareil ni au compte.
+function fromLog(day,entry) {
+  return entry && {...entry,edition:Cup.formatFor(day)};
+}
 
 function dataOf(result) {
   if (result.error) throw new Error('Stockage du championnat indisponible.', {cause: result.error});
@@ -25,14 +31,15 @@ function createStore(client) {
   }
 
   async function get(owner, day) {
-    return dataOf(await attempts().select('state,revision,entry')
+    const row = dataOf(await attempts().select('state,revision,entry')
       .eq('owner_id',owner).eq('day',day).maybeSingle());
+    return row && {...row,state:{...row.state,edition:Cup.formatFor(day)},entry:fromLog(day,row.entry)};
   }
 
   async function save(owner, day, expectedRevision, state, entry) {
     const write = expectedRevision === null
       ? attempts().insert({owner_id:owner, day, revision:0, buddie:state.buddies[0], state})
-      : attempts().update({revision:expectedRevision+1, state, entry})
+      : attempts().update({revision:expectedRevision+1, state, entry:entry && {...entry,edition:8}})
           .eq('owner_id',owner).eq('day',day).eq('revision',expectedRevision).is('submitted_at',null);
     const result = await write.select('revision').maybeSingle();
     if (['23505','P8001','P8002'].includes(result.error?.code)) return false;
@@ -66,7 +73,7 @@ function createStore(client) {
       if (!Number.isSafeInteger(result.count)) throw new Error('Classement incomplet.');
       end = Math.min(end, result.count);
       if (!rows.length && offset < end) throw new Error('Page de classement indisponible.');
-      for (const {day,entry} of rows) (grouped[day] ??= []).push(entry);
+      for (const {day,entry} of rows) (grouped[day] ??= []).push(fromLog(day,entry));
       offset += rows.length;
     } while (offset < end);
     return grouped;
@@ -81,7 +88,20 @@ function createStore(client) {
     return collect(() => submitted().gte('day',fromDay).lt('day',untilExclusiveDay));
   }
 
-  return {seed,get,save,recent,entries,count,period};
+  const weeks=()=>client.from('kq_v9_divisions');
+  async function latestDivision(day) {
+    return dataOf(await weeks().select('day,roster').lte('day',day)
+      .order('day',{ascending:false}).limit(1).maybeSingle());
+  }
+  async function storeDivision(day,roster) {
+    const saved=await weeks().insert({day,roster}).select('roster').single();
+    if(saved.error?.code==='23505'){
+      const row=await latestDivision(day);
+      if(row?.day===day)return row.roster;
+    }
+    return dataOf(saved).roster;
+  }
+  return {seed,get,save,recent,entries,count,period,latestDivision,storeDivision};
 }
 
 export {createStore};

@@ -91,19 +91,22 @@ function player(seed,id,variant=id) {
 }
 // Énumérer tous les replays et attribuer les scores sans cache de totaux.
 function counts(entries) {
-  const rec=entries.map(e=>({id:e.id,w:0,l:0,d:0}));
+  const rec=entries.map(e=>({id:e.id,w:0,l:0,d:0,balance:0}));
   for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
     const a=entries[i], b=entries[j], m=Cup.match(a,b);
     assert.deepEqual(A.match(a,b),m);
     assert.equal(A.match(b,a).winner+m.winner,0);
+    rec[i].balance+=m.points[0]-m.points[1];
+    rec[j].balance+=m.points[1]-m.points[0];
     rec[i][['l','d','w'][m.winner+1]]++;
     rec[j][['w','d','l'][m.winner+1]]++;
   }
   for(const row of rec){
     row.pts=Math.round(1000*(row.w+.5*row.d)/(entries.length-1))/10;
   }
-  for(const row of rec)row.rank=1+new Set(rec.filter(other=>other.pts>row.pts).map(r=>r.pts)).size;
-  return rec.sort((a,b)=>b.pts-a.pts||a.id-b.id);
+  const cmp=(a,b)=>b.pts-a.pts||b.balance-a.balance;
+  for(const row of rec)row.rank=1+new Set(rec.filter(other=>cmp(other,row)<0).map(r=>[r.pts,r.balance].join('/'))).size;
+  return rec.sort((a,b)=>cmp(a,b)||a.id-b.id);
 }
 function multiplayer() {
   const entries = Array.from({length:42},(_,i)=>player(431,1001+37*i));
@@ -120,7 +123,7 @@ function multiplayer() {
   assert.throws(()=>A.table([a,{...b,seed:431}]));
   const before=copy(entries), rank=A.table(entries);
   assert.deepEqual(rank,A.table([...entries].reverse()));
-  assert.deepEqual(rank.map(({id,w,l,d,pts,rank})=>({id,w,l,d,pts,rank})),counts(entries));
+  assert.deepEqual(rank.map(({id,w,l,d,pts,rank,balance})=>({id,w,l,d,pts,rank,balance})),counts(entries));
   assert.deepEqual(entries,before);
   const tie=A.table([a,{...a,id:1,name:'Autre'}]);
   assert.deepEqual(tie.map(r=>[r.rank,r.pts,r.d]),[[1,50,1],[1,50,1]]);
@@ -135,6 +138,28 @@ function multiplayer() {
   assert.equal(w[0].pts,115);
   assert.equal(A.week([A.table([a])])[0].rank,null);
 }
+function newJury() {
+  const match=[[22,6,19,17],[6,23,21,14]];
+  assert.equal(K.jury(match,8).winner,0);
+  assert.equal(K.jury(match).winner,1);
+  assert.equal(K.jury(match).tieIndex,1);
+  assert.equal(K.jury([[22,6,19,12],match[1]]).winner,-1);
+  assert.equal(K.jury([[16,19,20,15],[19,15,16,20]]).winner,0);
+  assert.equal(K.jury([[16,21,0,22],[18,0,25,16]]).tieIndex,2);
+  assert.equal(K.jury([[1,2,4,3],[2,1,3,5]]).tieIndex,3);
+  assert.equal(K.jury([[21,20,19,1],[20,19,18,40]]).winner,1);
+  const a=player(903,121),b=player(903,126);
+  assert.throws(()=>A.match(a,{...b,edition:8}));
+  const row=(id,w,l,balance)=>({id,w,l,d:0,edition:9,balance,pts:Math.round(1000*w/(w+l))/10});
+  const first=Array.from({length:5},(_,i)=>[i<3?row(1,2,1,0):row(1,1,1,0),i<3?row(2,1,0,0):row(2,0,1,0)]);
+  assert.deepEqual(A.week(first).map(r=>[r.rank,r.pts]),[[1,300],[1,300]]);
+  first[0][0].balance=1;
+  assert.deepEqual(A.week(first).map(r=>r.rank),[1,2]);
+  assert.equal(A.week(first)[0].average,0.07);
+  const picked=A.week([...first,[row(1,1,1,2)]]);
+  assert.equal(picked[0].average,0.27);
+}
+newJury();
 dates();
 placings();
 multiplayer();
