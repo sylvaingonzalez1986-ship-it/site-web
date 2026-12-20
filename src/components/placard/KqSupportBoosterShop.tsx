@@ -7,7 +7,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { VillageNightContext } from "./world/VillageNightContext";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useCart } from "@/context/CartContext";
-import { getKqCardArtwork } from "@/lib/kanab-quest-artwork";
+import { getKqCardArtwork, KQ_CARD_ILLUSTRATIONS } from "@/lib/kanab-quest-artwork";
 import { openKqSupportBooster, KQ_SUPPORT_RARITY_WEIGHTS } from "@/lib/kanab-quest-booster";
 import { getKqCardRarityLabel } from "@/lib/kanab-quest-card-guide";
 import { createClientRequestKey } from "@/lib/client-request-key";
@@ -19,11 +19,14 @@ import styles from "./KqSupportBoosterShop.module.css";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote } from "./KqHelpDashboard";
 import { KqAllocationBar } from "./KqVisuals";
 
+const arenaPacks = "/kanab-quest/bottes-v10/index.html";
+
 type ShopSection = "botte" | "buddies";
 type ShopPayload = {
   collectionActive: boolean; costPerPack: number; spendablePoints: number;
   availableEntitlements: Array<{ id: string; source: string; cardCount: number; createdAt: string }>;
   welcomeClaimed: boolean;
+  v101?: { available: number; compensation: number; weekPacks: number; days: number };
 };
 type ShopEntitlement = ShopPayload["availableEntitlements"][number];
 
@@ -108,12 +111,18 @@ function KqSupportBoosterCounter({
   }, [api]);
   useEffect(() => {
     setLocalPreview(["localhost", "127.0.0.1"].includes(window.location.hostname));
-    const unsubscribe = api.subscribe(["kq:boosters-updated"], () => {
+    const update = () => {
       if (!actionLock.current) void refresh().catch(() => setNotice("Impossible d’actualiser les packs."));
-    });
+    };
+    const unsubscribe = api.subscribe(["kq:boosters-updated"], update);
+    const onReturn = (event: PageTransitionEvent) => { if (event.persisted) update(); };
+    if (!api.isTutorial) window.addEventListener("pageshow", onReturn);
     void refresh().catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Boutique indisponible."))
       .finally(() => setPending(null));
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      window.removeEventListener("pageshow", onReturn);
+    };
   }, [refresh, api]);
 
   const purchase = async () => {
@@ -142,7 +151,7 @@ function KqSupportBoosterCounter({
       saveSupportPackPurchaseKey(userId, null);
       setPurchaseRetry(false);
       api.notify("kq:boosters-updated");
-      setNotice("Ton pack est prêt à ouvrir.");
+      setNotice(api.isTutorial ? "Ton pack est prêt à ouvrir." : "Tes 2 packs de 5 cartes sont prêts à ouvrir.");
     } catch (error) {
       setPurchaseRetry(purchaseKey.current !== null);
       setNotice(purchaseKey.current ? "Achat à confirmer. Vérifie cet achat avant d’en lancer un autre." : error instanceof Error ? error.message : "Achat impossible.");
@@ -171,7 +180,7 @@ function KqSupportBoosterCounter({
   }, [shop, welcomeChecked, autoClaimWelcome, section]);
 
   const openEntitlement = async (entitlement?: ShopEntitlement) => {
-    if (!entitlement || actionLock.current) return;
+    if (!api.isTutorial || !entitlement || actionLock.current) return;
     actionLock.current = true;
     setPending("open");
     setNotice("");
@@ -195,7 +204,9 @@ function KqSupportBoosterCounter({
   };
   const { duelRewards, shopPacks } = splitShopEntitlements(shop?.availableEntitlements ?? []);
   const canAct = !!shop?.collectionActive && pending === null && (api.isTutorial || userId !== null);
-  const availableCount = shopPacks.length + duelRewards.length;
+  // The server total already includes remaining split packs, replacements and weekly rewards.
+  const arena = api.isTutorial ? undefined : shop?.v101;
+  const availableCount = arena?.available ?? (shopPacks.length + duelRewards.length);
   const welcomeAvailable = Boolean(shop?.collectionActive && !shop.welcomeClaimed);
   const primaryPack = getKqNextShopEntitlement(shopPacks, duelRewards);
   const primaryIsDuel = primaryPack?.source === "pvp_win";
@@ -203,7 +214,7 @@ function KqSupportBoosterCounter({
     <div className={styles.wallet}><span>Mes points</span><strong>{shop ? shop.spendablePoints.toLocaleString("fr-FR") : "…"}</strong></div>
     <button type="button" data-support-pack-purchase data-support-pack-verify={purchaseRetry || undefined}
       className={styles.primary} disabled={!canAct || (!purchaseRetry && (shop?.spendablePoints ?? 0) < (shop?.costPerPack ?? Infinity))} onClick={() => void purchase()}>
-      {pending === "buy" ? "Vérification…" : purchaseRetry ? "Vérifier l’achat" : <>Acheter un pack{shop && <small>{shop.costPerPack} points · 10 cartes</small>}</>}
+      {pending === "buy" ? "Vérification…" : purchaseRetry ? "Vérifier l’achat" : <>{api.isTutorial ? "Acheter un pack" : "Acheter 2 packs"}{shop && <small>{shop.costPerPack} points · {api.isTutorial ? "10 cartes" : "2 × 5 cartes"}</small>}</>}
     </button>
     {shop && shop.spendablePoints < shop.costPerPack && !purchaseRetry ? <p className={styles.hint}>Points insuffisants.</p> : null}
   </>;
@@ -216,7 +227,7 @@ function KqSupportBoosterCounter({
       <span>Ouvrir la boutique <PackageOpen aria-hidden="true" /></span>
     </button> : null}
     {shopOpen ? <div className={styles.backdrop} data-embedded={embedded || undefined} onClick={embedded ? undefined : closeShop}>
-      <section ref={dialogRef} data-arena-tour-surface="shop" data-guide-pack-count={shop ? shop.availableEntitlements.length : undefined} data-arena-tour-blocked={busy || undefined} tabIndex={-1}
+      <section ref={dialogRef} data-arena-tour-surface="shop" data-guide-pack-count={shop ? availableCount : undefined} data-arena-tour-blocked={busy || undefined} tabIndex={-1}
         role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="kq-shop-title"
         className={styles.shopDialog} onClick={event => event.stopPropagation()} onKeyDown={event => {
           if (embedded || event.key !== "Tab" || document.querySelector("dialog[open]")
@@ -244,15 +255,33 @@ function KqSupportBoosterCounter({
             <div className={styles.counter}>
               <div className={styles.presentation}>
                 <div className={styles.cardFan} aria-hidden="true">
-                  {["BOTTE-017", "BOTTE-006", "BOTTE-034"].map(code => <Image key={code} src={getKqCardArtwork(code)!} alt="" width={150} height={225} sizes="150px" />)}
-                  <span>10 cartes</span>
+                  {["BOTTE-017", api.isTutorial ? "BOTTE-006" : "BOTTE-042", "BOTTE-034"].map(code =>
+                    <Image key={code} src={api.isTutorial ? getKqCardArtwork(code)! : KQ_CARD_ILLUSTRATIONS[code]} alt="" width={150} height={225} sizes="150px" />
+                  )}
+                  <span>{api.isTutorial ? 10 : 5} cartes</span>
                 </div>
-                <div className={styles.intro}><h3>Botte du Chanvrier</h3><p>Des coups de pouce pour tes cultures.</p>
-                  <strong className={styles.price}>{shop ? shop.costPerPack + " points" : "…"}<small>le pack de 10 cartes</small></strong>
+                <div className={styles.intro}><h3>Botte du Chanvrier</h3><p>{api.isTutorial ? "Des coups de pouce pour tes cultures." : "24 cartes à collectionner. Aucune carte consommée en duel."}</p>
+                  <strong className={styles.price}>{shop ? shop.costPerPack + " points" : "…"}<small>{api.isTutorial ? "le pack de 10 cartes" : "les 2 packs de 5 cartes"}</small></strong>
                 </div>
               </div>
               <div className={styles.actions}>
-                {openingRetry ? <button type="button" className={styles.primary} disabled={pending !== null} onClick={() => void openEntitlement(openingRetry)}>Retrouver mon pack</button>
+                {!api.isTutorial ? <>
+                  <div className={styles.ready} data-cards-next={availableCount ? "open" : "album"}>
+                    <span aria-live="polite"><PackageOpen size={20} aria-hidden="true" /><strong>{shop ? availableCount : "…"}</strong> pack{availableCount === 1 ? "" : "s"} à ouvrir</span>
+                    <button type="button" data-support-pack-open disabled={busy} onClick={() => window.location.assign(arenaPacks)}>
+                      {availableCount ? "Ouvrir un pack" : "Mes packs de l’Arène"}
+                    </button>
+                  </div>
+                  {arena && arena.compensation > 0 ? <p className={styles.notice}>
+                    <strong>Dont {arena.compensation} à repiocher</strong> pour tes anciens packs ouverts. Tu gardes tes cartes de culture.
+                  </p> : null}
+                  {arena ? <p className={styles.hint}>
+                    Championnat · {arena.weekPacks}/2 packs gagnés cette semaine.
+                    {arena.weekPacks < 2 ? ` Prochain pack à ${arena.weekPacks === 0 ? 2 : 4} journées (${arena.days} terminée${arena.days > 1 ? "s" : ""}).` : ""}
+                  </p> : null}
+                  {welcomeAvailable ? <button type="button" className={styles.welcome} disabled={!canAct} onClick={() => void claimWelcome()}><Gift size={17} aria-hidden="true" />Pack de bienvenue · 5 cartes offertes</button> : null}
+                  <button type="button" className={styles.welcome} disabled={busy} onClick={() => window.location.assign(arenaPacks + "?vue=album")}><BookOpen size={17} aria-hidden="true" />Album de l’Arène</button>
+                </> : openingRetry ? <button type="button" className={styles.primary} disabled={pending !== null} onClick={() => void openEntitlement(openingRetry)}>Retrouver mon pack</button>
                   : primaryPack ? <div className={styles.ready} data-cards-next="open">
                     <span><PackageOpen size={20} aria-hidden="true" /><strong>{availableCount}</strong> pack{availableCount === 1 ? "" : "s"} à ouvrir</span>
                     <button type="button" data-support-pack-open={primaryIsDuel ? undefined : true} disabled={!canAct}
@@ -261,11 +290,11 @@ function KqSupportBoosterCounter({
                   : welcomeAvailable ? <button type="button" className={styles.primary} disabled={pending !== null} onClick={() => void claimWelcome()}><Gift size={17} aria-hidden="true" />Mon pack de bienvenue</button>
                   : shop ? <div className={styles.ready} data-cards-next="album"><span>Aucun pack à ouvrir.</span>
                     {onOpenCollection ? <button type="button" disabled={busy} onClick={() => onOpenCollection("botte")}>Voir mes cartes</button> : null}</div> : null}
-                {!primaryIsDuel && !openingRetry && duelRewards.length > 0 ? <details className={styles.secondary}>
+                {api.isTutorial && !primaryIsDuel && !openingRetry && duelRewards.length > 0 ? <details className={styles.secondary}>
                   <summary><Trophy size={17} aria-hidden="true" /> Packs gagnés en duel ({duelRewards.length})</summary>
                   <button type="button" className={styles.welcome} disabled={!canAct} onClick={() => void openEntitlement(duelRewards[0])}>Ouvrir mon pack de duel</button>
                 </details> : null}
-                {primaryPack && welcomeAvailable ? <button type="button" className={styles.welcome} disabled={pending !== null} onClick={() => void claimWelcome()}><Gift size={17} aria-hidden="true" />Mon pack de bienvenue</button> : null}
+                {api.isTutorial && primaryPack && welcomeAvailable ? <button type="button" className={styles.welcome} disabled={pending !== null} onClick={() => void claimWelcome()}><Gift size={17} aria-hidden="true" />Mon pack de bienvenue</button> : null}
                 {embedded && !purchaseRetry ? <details className={styles.secondary} data-cards-buy-options>
                   <summary>Acheter des packs</summary><div className={styles.actions}>{purchaseControls}</div>
                 </details> : purchaseControls}
@@ -276,14 +305,23 @@ function KqSupportBoosterCounter({
               </div>
               <footer className={styles.footer}>
                 <details className={styles.packOdds}><summary>Raretés des packs</summary><KqHelpDashboard>
-                  <KqHelpGrid art="collection" items={[{ label: "Première carte", value: "Commune garantie" }]} />
-                  <KqAllocationBar label="Probabilités de chaque emplacement suivant" items={Object.entries(KQ_SUPPORT_RARITY_WEIGHTS).map(([rarity, weight]) => ({ label: getKqCardRarityLabel(rarity), value: weight, displayValue: `${weight} %` }))} />
-                  <KqHelpNote>Doublons possibles. Une seule épique jouée par culture.</KqHelpNote>
+                  {api.isTutorial ? <>
+                    <KqHelpGrid art="collection" items={[{ label: "Première carte", value: "Commune garantie" }]} />
+                    <KqAllocationBar label="Probabilités de chaque emplacement suivant" items={Object.entries(KQ_SUPPORT_RARITY_WEIGHTS).map(([rarity, weight]) => ({ label: getKqCardRarityLabel(rarity), value: weight, displayValue: `${weight} %` }))} />
+                    <KqHelpNote>Doublons possibles. Une seule épique jouée par culture.</KqHelpNote>
+                  </> : <>
+                    <KqHelpGrid art="collection" items={[
+                      { label: "Cartes 1 à 4", value: "65 % Commune", detail: "25 % Argent · 7 % Or · 2,8 % Épique · 0,2 % Légendaire" },
+                      { label: "5ᵉ carte", value: "65 % Argent", detail: "24 % Or · 10 % Épique · 1 % Légendaire" },
+                    ]} />
+                    <KqHelpNote>Doublons possibles. Si les 5 cartes sont des doublons, le prochain pack garantit une nouvelle carte tant que ton album est incomplet.</KqHelpNote>
+                    <KqHelpNote>Les packs de la boutique remplissent aussi ton stock de culture. Les repioches et les packs de championnat vont uniquement dans ton album de l’Arène.</KqHelpNote>
+                  </>}
                 </KqHelpDashboard></details>
-                {onOpenCollection && (!shop || primaryPack || welcomeAvailable) ? <button type="button" disabled={busy} onClick={() => onOpenCollection("botte")}><BookOpen size={17} aria-hidden="true" />Mon album</button> : null}
+                {onOpenCollection && (!api.isTutorial || !shop || primaryPack || welcomeAvailable) ? <button type="button" disabled={busy} onClick={() => onOpenCollection("botte")}><BookOpen size={17} aria-hidden="true" />{api.isTutorial ? "Mon album" : "Stock de culture"}</button> : null}
               </footer>
             </div>
-            {!shop?.collectionActive && localPreview ? <button type="button" className={styles.preview} onClick={() => {
+            {api.isTutorial && !shop?.collectionActive && localPreview ? <button type="button" className={styles.preview} onClick={() => {
               setOpenedConfirmed(false);
               setOpenedCards(openKqSupportBooster(Date.now()).map(card => ({ code: card.code, name: card.name, rarity: card.rarity, imageUrl: getKqCardArtwork(card.code) ?? undefined })));
               setNotice("Aperçu local : aucun point débité, aucune carte enregistrée.");

@@ -62,7 +62,14 @@ export function KqSupportRecovery({ inventory, onReturnToCards, onOpenDestinatio
   }, [api, readEnabled, revision]);
   useEffect(() => {
     if (!lowStock) return;
-    return api.subscribe(["kq:boosters-updated", "kq:collection-updated", "arena:progress-updated"], () => { if (!lock.current) refresh(); });
+    const update = () => { if (!lock.current) refresh(); };
+    const unsubscribe = api.subscribe(["kq:boosters-updated", "kq:collection-updated", "arena:progress-updated"], update);
+    const onReturn = (event: PageTransitionEvent) => { if (event.persisted) update(); };
+    if (!api.isTutorial) window.addEventListener("pageshow", onReturn);
+    return () => {
+      window.removeEventListener("pageshow", onReturn);
+      unsubscribe();
+    };
   }, [api, lowStock, refresh]);
 
   const continuity = getKqSupportContinuity({ inventory, boosters, missions });
@@ -78,6 +85,10 @@ export function KqSupportRecovery({ inventory, onReturnToCards, onOpenDestinatio
 
   async function openPack(target: { id: string; cardCount: number }) {
     if (lock.current) return;
+    if (!api.isTutorial) {
+      window.location.assign(`/kanab-quest/bottes-v10/index.html#lot=${encodeURIComponent(target.id)}`);
+      return;
+    }
     lock.current = true; setOperation("pack"); setPack(target); setPackError(""); setCards([]);
     try {
       const received = await requestKqSupportPackOpening(api.request, target.id);
@@ -128,7 +139,7 @@ export function KqSupportRecovery({ inventory, onReturnToCards, onOpenDestinatio
 
   // A refresh that fills the album must not dismiss an open pack or its receipt.
   if (!lowStock && !pack && missionTrack === null) return null;
-  const title = action?.kind === "pack" ? `${action.availablePacks} pack${action.availablePacks > 1 ? "s" : ""} déjà disponible${action.availablePacks > 1 ? "s" : ""}`
+  const title = action?.kind === "pack" ? `${action.availablePacks} ${api.isTutorial ? "pack" : "lot"}${action.availablePacks > 1 ? "s" : ""} déjà disponible${action.availablePacks > 1 ? "s" : ""}`
     : action?.kind === "welcome" ? "Ton pack de bienvenue t’attend"
       : missionCopy ? missionCopy.title : continuity.status === "closed" ? "Récompenses momentanément fermées"
         : continuity.status === "pending" ? "Recherche de tes récompenses…"
@@ -140,12 +151,12 @@ export function KqSupportRecovery({ inventory, onReturnToCards, onOpenDestinatio
       <div className={styles.content}>
         <small className={styles.stock} data-support-stock>{stock.copies} copie{stock.copies === 1 ? "" : "s"} de soutien en stock · {stock.varieties} référence{stock.varieties === 1 ? "" : "s"}</small>
         <h3>{title}</h3>
-        {action?.kind === "pack" ? <p>Le prochain contient {action.cardCount} carte{action.cardCount > 1 ? "s" : ""}. Aucun achat nécessaire.</p>
-          : action?.kind === "welcome" ? <p>Récupère ton pack offert, puis découvre ses cartes ici.</p>
-            : mission && missionCopy ? <><p>{action?.kind === "mission-reward" ? "Objectif atteint · " : "À gagner · "}{getKqMissionRewardLabel(mission.reward)}</p>
+        {action?.kind === "pack" ? <p>{api.isTutorial ? `Le prochain contient ${action.cardCount} carte${action.cardCount > 1 ? "s" : ""}.` : "Ouvre un pack de 5 cartes pour compléter ton stock de culture."} Aucun achat nécessaire.</p>
+          : action?.kind === "welcome" ? <p>{api.isTutorial ? "Récupère ton pack offert, puis découvre ses cartes ici." : "Récupère ton pack de bienvenue de 5 cartes."}</p>
+            : mission && missionCopy ? <><p>{action?.kind === "mission-reward" ? "Objectif atteint · " : "À gagner · "}{api.isTutorial && mission.reward.kind === "pack" ? `Pack de ${mission.reward.cardCount} cartes` : getKqMissionRewardLabel(mission.reward)}</p>
               {action?.kind === "mission-goal" ? <KqProgressMeter label={missionCopy.progressLabel} value={mission.progress} max={mission.target} valueLabel={`${mission.progress.toLocaleString("fr-FR")} / ${mission.target.toLocaleString("fr-FR")}`} /> : null}</>
               : continuity.status === "unavailable" ? <p>Impossible de confirmer les packs et objectifs disponibles.</p>
-                : continuity.status === "ready" ? <p>Aucun pack à ouvrir ni récompense de cartes à récupérer pour le moment. Consulte les autres objectifs à ton rythme.</p>
+                : continuity.status === "ready" ? <p>{api.isTutorial ? "Aucun pack à ouvrir ni récompense de cartes à récupérer pour le moment." : "Aucune récompense de culture à récupérer pour le moment."} Consulte les autres objectifs à ton rythme.</p>
                   : continuity.status === "closed" ? <p>Tes droits restent enregistrés. Tu peux poursuivre ta culture.</p> : null}
         <div className={styles.actions}>
           {action?.kind === "pack" ? <button type="button" data-support-recovery-action="pack" disabled={operation !== null} onClick={() => void openPack({ id: action.entitlementId, cardCount: action.cardCount })}>Ouvrir mon pack<ArrowRight size={16} aria-hidden="true" /></button>

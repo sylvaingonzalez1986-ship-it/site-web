@@ -2311,10 +2311,11 @@ export function ContestHubClient({
         const response = await fetch("/api/arena/placard/boosters", { cache: "no-store", signal });
         if (!response.ok) return;
         const payload = await response.json() as {
+          v101?: { available?: number };
           availableEntitlements?: Array<{ cardCount?: number }>;
         };
         setAvailableBottePackCount(
-          (payload.availableEntitlements ?? []).filter((item) => Number(item.cardCount) === 10).length,
+          payload.v101?.available ?? (payload.availableEntitlements ?? []).length,
         );
       } catch (error) {
         if (!(error instanceof DOMException && error.name === "AbortError")) {

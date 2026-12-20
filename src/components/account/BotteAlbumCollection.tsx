@@ -235,15 +235,19 @@ export function BotteAlbumCollection({ isAuthenticated, gameOpen }: { isAuthenti
           Botte du Chanvrier
         </h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-charcoal">
-          Les cartes Botte du Chanvrier sont consommées quand tu les joues. Les Héritages restent dans ton
-          album et peuvent accompagner plusieurs cultures.
+          En culture, jouer une Botte consomme un exemplaire. Les Héritages sont réutilisables.
+          En duel, tu gardes toutes les cartes de ton album de l’Arène.
         </p>
+        {isAuthenticated && gameOpen ? <a
+          href="/kanab-quest/bottes-v10/index.html?vue=album"
+          className="mt-3 inline-flex min-h-12 items-center justify-center border-2 border-ink bg-green px-5 text-sm font-black uppercase text-white shadow-[4px_4px_0_#1a1a1a]"
+        >Album de l’Arène</a> : null}
       </header>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Progression Botte du Chanvrier">
         <div data-ui-account="fill-ffffff" data-ui-shape="panel" className="border-2 border-ink bg-white p-3 shadow-[3px_3px_0_#1a1a1a]">
           <strong className="font-display text-2xl text-ink">{supportOwned}/{KQ_CARDS.length}</strong>
-          <span className="block text-xs text-charcoal">Cartes Botte du Chanvrier découvertes</span>
+          <span className="block text-xs text-charcoal">Cartes de culture en stock</span>
         </div>
         <div data-ui-account="fill-ffffff" data-ui-shape="panel" className="border-2 border-ink bg-white p-3 shadow-[3px_3px_0_#1a1a1a]">
           <strong className="font-display text-2xl text-ink">{heritageOwned}/{heritageCards.filter((card) => card.isActive).length}</strong>

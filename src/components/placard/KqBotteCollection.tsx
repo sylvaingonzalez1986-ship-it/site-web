@@ -39,7 +39,7 @@ export function KqBotteCardDetail({ card, copies, onClose }: { card: KqSupportCa
         <section className={styles.effect}><h3>Ce qu’elle t’apporte</h3><p>{guide.benefit}</p></section>
         <section className={styles.limit}><h3>Sa limite</h3><p>{guide.risk}</p></section>
         {card.rarity === "epic" ? <p className={styles.epicLimit}>Une seule carte épique peut être jouée par culture.</p> : null}
-        <p className={styles.consumable}>Une carte jouée consomme un exemplaire.</p>
+        <p className={styles.consumable}>En culture, jouer une carte consomme un exemplaire.</p>
         <button type="button" className={styles.return} onClick={onClose}>Revenir aux cartes</button>
       </section>
     </div>
@@ -114,7 +114,13 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
         </div>
         <div className={styles.albumPanel} hidden={album !== "botte"} role="tabpanel" id="collection-panel-botte" aria-labelledby="collection-tab-botte" data-collection-panel="botte"
           data-sylvain-target="cards" data-sylvain-seen={!api.isTutorial && inventory && !loading && !error ? "cards" : undefined} tabIndex={-1}>
-        <KqAlbumSummary label="Cartes différentes en stock" owned={inventory ? owned : null} total={KQ_CARDS.length} quantity={inventory ? copies : null} quantityLabel="Exemplaires disponibles" />
+        {!api.isTutorial ? <div className={styles.footer}>
+          <span>En duel, tu gardes toutes tes cartes.</span>
+          <button type="button" className={styles.shopLink} onClick={() => window.location.assign("/kanab-quest/bottes-v10/index.html?vue=album")}>
+            <BookOpen size={18} aria-hidden="true" /><span>Album de l’Arène <small>24 cartes à collectionner</small></span>
+          </button>
+        </div> : null}
+        <KqAlbumSummary label={api.isTutorial ? "Cartes différentes en stock" : "Cartes de culture en stock"} owned={inventory ? owned : null} total={KQ_CARDS.length} quantity={inventory ? copies : null} quantityLabel="Exemplaires disponibles" />
         <div className={styles.filters}>
           <nav aria-label="Afficher les cartes"><button type="button" aria-pressed={ownership === "owned"} disabled={!inventory} onClick={() => setOwnership("owned")}>Mes cartes <b>{inventory ? owned : "…"}</b></button><button type="button" aria-pressed={ownership === "all"} onClick={() => setOwnership("all")}>Album complet <b>{KQ_CARDS.length}</b></button><button type="button" aria-pressed={ownership === "missing"} disabled={!inventory} onClick={() => setOwnership("missing")}>Manquantes <b>{inventory ? KQ_CARDS.length - owned : "…"}</b></button></nav>
           <KqAlbumSearch active={Boolean(query.trim()) || utility !== "all" || rarity !== "all"} matches={inventory ? visible.length : null}>
@@ -134,7 +140,7 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
             </button>;
           })}</div>{visible.length === 0 ? <p className={styles.empty}>{ownership === "owned" && owned === 0 ? "Tu n’as pas encore de carte en stock. Gagne des packs avec tes objectifs ou retrouve-les dans la boutique." : ownership === "missing" && owned === KQ_CARDS.length ? "Tu possèdes toutes les cartes Botte du Chanvrier !" : "Aucune carte ne correspond à ces filtres."}<button type="button" onClick={() => { setOwnership("all"); setUtility("all"); setRarity("all"); setQuery(""); }}>Voir l’album complet</button></p> : null}</> : null}
         </div>
-        <footer className={styles.footer}><span>Une carte jouée consomme un exemplaire. Les cartes conservées restent dans ta collection.</span>{onOpenShop ? <button type="button" className={styles.shopLink} onClick={() => onOpenShop("botte")}><ShoppingBag size={18} aria-hidden="true" /><span>La Boutique <small>Packs et nouvelles cartes</small></span></button> : null}</footer>
+        <footer className={styles.footer}><span>{api.isTutorial ? "Une carte jouée consomme un exemplaire. Les cartes conservées restent dans ta collection." : "En culture, jouer une carte consomme un exemplaire. Ton album de l’Arène reste intact."}</span>{onOpenShop ? <button type="button" className={styles.shopLink} onClick={() => onOpenShop("botte")}><ShoppingBag size={18} aria-hidden="true" /><span>La Boutique <small>Packs et nouvelles cartes</small></span></button> : null}</footer>
         </div>
         <KqBuddiesCollection active={album === "buddies"} initialBuddyCode={initialBuddyCode} onLearnWithBuddy={onLearnWithBuddy} onCloseBuddy={onCloseBuddy} onOpenShop={onOpenShop ? () => onOpenShop("buddies") : undefined} />
       </div>

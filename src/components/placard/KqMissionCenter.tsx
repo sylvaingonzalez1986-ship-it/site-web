@@ -44,6 +44,9 @@ function missionReward(mission: { reward?: KqMissionReward; cardCount: number })
 
 export function KqMissionCenter({ embedded = false, onOpen, initialSection = "challenges", initialTrack = "all", focusInitialTrack = false }: { embedded?: boolean; onOpen: (view: KqMissionDestination, missionCode?: KqMissionCode) => void; initialSection?: "community" | "challenges"; initialTrack?: KqMissionTrack | "all"; focusInitialTrack?: boolean }) {
   const api = useKqTutorialApi();
+  const rewardLabel = (reward: KqMissionReward) => api.isTutorial && reward.kind === "pack"
+    ? `Pack de ${reward.cardCount} cartes`
+    : getKqMissionRewardLabel(reward);
   const pinnedCode = useKqPinnedMissionCode();
   const [section, setSection] = useState(initialSection);
   const [selectedTrack, setSelectedTrack] = useState<KqMissionTrack | "all" | "ready" | "focus">(initialTrack === "all" && !api.isTutorial ? "focus" : initialTrack);
@@ -88,7 +91,10 @@ export function KqMissionCenter({ embedded = false, onOpen, initialSection = "ch
     void refresh();
     const update = () => { if (!claiming.current && !openingLock.current) void refresh(); };
     const unsubscribe = api.subscribe(["focus", "kq:market-updated", "kq:boosters-updated", "kq:storage-updated", "arena:progress-updated", "kq:staff-updated", "kq:social-updated", "kq:collection-updated", "kq:treasury-updated"], update);
+    const onReturn = (event: PageTransitionEvent) => { if (event.persisted) update(); };
+    if (!api.isTutorial) window.addEventListener("pageshow", onReturn);
     return () => {
+      window.removeEventListener("pageshow", onReturn);
       mounted.current = false;
       invalidateRequests();
       unsubscribe();
@@ -135,6 +141,10 @@ export function KqMissionCenter({ embedded = false, onOpen, initialSection = "ch
 
   async function openPack(pack: MissionPack) {
     if (openingLock.current || openedEntitlements.includes(pack.entitlementId)) return;
+    if (!api.isTutorial) {
+      window.location.assign(`/kanab-quest/bottes-v10/index.html#lot=${encodeURIComponent(pack.entitlementId)}`);
+      return;
+    }
     openingLock.current = true;
     setActivePack(pack); setOpening(true); setPackCards([]); setPackError("");
     try {
@@ -182,7 +192,9 @@ export function KqMissionCenter({ embedded = false, onOpen, initialSection = "ch
   const progression = isKqMissionProgression(data?.progression) ? data.progression : null;
   const levelRewardsReady = progression?.rewards.filter(item => item.claimable && !item.claimed && !isRewardUnavailable(item, data?.collectionActive === true)).length ?? 0;
   const availableMissions = [...(data?.missions ?? []), ...(progression?.rewards ?? [])].filter((mission) => mission.packAvailable && mission.entitlementId && !openedEntitlements.includes(mission.entitlementId));
+  // A mission grants one lot. It may still contain one or two 5-card packs.
   const availablePacks = availableMissions.length;
+  const availableLabel = `${availablePacks} ${api.isTutorial ? "pack" : "lot"}${availablePacks > 1 ? "s" : ""}`;
   const nextPack = availableMissions[0];
   const receivedReward = reward ? missionReward(reward) : null;
   const rewardOpened = reward?.entitlementId ? packIsOpened(reward.entitlementId) : false;
@@ -192,10 +204,12 @@ export function KqMissionCenter({ embedded = false, onOpen, initialSection = "ch
   const nextCopy = nextMission ? KQ_MISSION_COPY[nextMission.code] : null;
   const nextRewardUnavailable = nextMission ? isRewardUnavailable(nextMission, data?.collectionActive === true) : false;
   const rewardTitle = reward && receivedReward ? receivedReward.kind === "cash"
-    ? `${getKqMissionRewardLabel(receivedReward)} ${reward.replayed ? "déjà crédités" : "crédités"} !`
+    ? `${rewardLabel(receivedReward)} ${reward.replayed ? "déjà crédités" : "crédités"} !`
     : receivedReward.kind === "card" || receivedReward.kind === "buddie"
-      ? `${receivedReward.name ?? getKqMissionRewardLabel(receivedReward)} ${reward.replayed ? "a déjà été reçu" : "rejoint ta collection"} !`
-      : rewardOpened ? "Ton pack est ouvert." : reward.replayed ? "Ton pack est déjà récupéré." : `Bravo ! Un pack de ${reward.cardCount} cartes gagné.`
+      ? `${receivedReward.name ?? rewardLabel(receivedReward)} ${reward.replayed ? "a déjà été reçu" : "rejoint ta collection"} !`
+      : api.isTutorial
+        ? rewardOpened ? "Ton pack est ouvert." : reward.replayed ? "Ton pack est déjà récupéré." : `Bravo ! Un pack de ${reward.cardCount} cartes gagné.`
+        : rewardOpened ? "Récompense ouverte." : reward.replayed ? "Récompense déjà récupérée." : `Bravo ! ${rewardLabel(receivedReward)} à ouvrir.`
     : "";
 
   const trackControls = <>
@@ -214,19 +228,19 @@ export function KqMissionCenter({ embedded = false, onOpen, initialSection = "ch
   return <main className={styles.center} data-sylvain-target="missions" data-embedded={embedded || undefined}
     data-sylvain-seen={!api.isTutorial && section === "challenges" && overview && !loading && !error && total > 0 ? "missions" : undefined} tabIndex={-1}>
     {!embedded && section === "challenges" && <KqChapterHeading title="Mes missions" level={1} compact />}
-    <nav className={styles.sections} aria-label="Parcours des missions"><button className={retro.sectionSign} type="button" aria-pressed={section === "challenges"} onClick={() => setSection("challenges")}><Trophy size={18} aria-hidden="true" />Mes défis{availablePacks > 0 ? <span>{availablePacks} pack{availablePacks > 1 ? "s" : ""}</span> : null}</button><button className={retro.sectionSign} type="button" aria-pressed={section === "community"} onClick={() => setSection("community")}><Users size={18} aria-hidden="true" />Communauté</button></nav>
+    <nav className={styles.sections} aria-label="Parcours des missions"><button className={retro.sectionSign} type="button" aria-pressed={section === "challenges"} onClick={() => setSection("challenges")}><Trophy size={18} aria-hidden="true" />Mes défis{availablePacks > 0 ? <span>{availableLabel}</span> : null}</button><button className={retro.sectionSign} type="button" aria-pressed={section === "community"} onClick={() => setSection("community")}><Users size={18} aria-hidden="true" />Communauté</button></nav>
     {section === "community" ? <>{!embedded && <CommunityMissionWelcome />}<CommunityMissionsBoard /></> : <>
     {error ? <div className={styles.error} role="alert"><p>{error}</p>{signedOut ? <Link href="/compte/connexion?next=%2Farene%2Fplacard%3Fview%3Dmissions">Me connecter</Link> : <button type="button" disabled={loading || busy !== null} onClick={() => void refresh()}>Réessayer</button>}</div> : null}
-    {nextPack?.entitlementId && !(receiptPack && !rewardOpened) ? <div className={styles.packs} data-mission-packs><button type="button" disabled={opening || busy !== null || loading || !!error} onClick={() => void openPack({ entitlementId: nextPack.entitlementId!, cardCount: nextPack.cardCount, code: nextPack.code })}><Gift size={19} aria-hidden="true" />{availablePacks} pack{availablePacks > 1 ? "s" : ""} de mission à ouvrir<ArrowRight size={18} aria-hidden="true" /></button></div> : null}
+    {nextPack?.entitlementId && !(receiptPack && !rewardOpened) ? <div className={styles.packs} data-mission-packs><button type="button" disabled={opening || busy !== null || loading || !!error} onClick={() => void openPack({ entitlementId: nextPack.entitlementId!, cardCount: nextPack.cardCount, code: nextPack.code })}><Gift size={19} aria-hidden="true" />{availableLabel} de mission à ouvrir<ArrowRight size={18} aria-hidden="true" /></button></div> : null}
     {reward && receivedReward ? <section className={styles.receipt} aria-label="Ta récompense et la suite" data-mission-receipt data-receipt-fresh={reward.replayed === false || undefined}>
-      <div role="status"><h2 ref={receiptHeading} tabIndex={-1}>{rewardTitle}</h2><p>{receivedReward.kind === "cash" ? "Ta trésorerie du jeu est à jour." : receivedReward.kind === "buddie" ? "Ton Buddie est disponible dans ta collection." : receivedReward.kind === "card" ? "Ta carte rare est disponible dans ta collection." : rewardOpened ? "Tes cartes ont rejoint ta collection." : "Ton pack est prêt à ouvrir."}</p>{!reward.replayed && (reward.xpAwarded ?? 0) > 0 ? <strong>+{reward.xpAwarded} XP</strong> : null}</div>
-      {receiptPack && !rewardOpened ? <button type="button" disabled={opening || busy !== null} onClick={() => void openPack(receiptPack)}>Ouvrir mon pack<ArrowRight size={18} aria-hidden="true" /></button> : <div className={styles.continuation} data-mission-continuation>
+      <div role="status"><h2 ref={receiptHeading} tabIndex={-1}>{rewardTitle}</h2><p>{receivedReward.kind === "cash" ? "Ta trésorerie du jeu est à jour." : receivedReward.kind === "buddie" ? "Ton Buddie est disponible dans ta collection." : receivedReward.kind === "card" ? "Ta carte rare est disponible dans ta collection." : rewardOpened ? "Tes cartes ont rejoint ta collection." : api.isTutorial ? "Ton pack est prêt à ouvrir." : "Retrouve ta récompense dans les packs de l’Arène."}</p>{!reward.replayed && (reward.xpAwarded ?? 0) > 0 ? <strong>+{reward.xpAwarded} XP</strong> : null}</div>
+      {receiptPack && !rewardOpened ? <button type="button" disabled={opening || busy !== null} onClick={() => void openPack(receiptPack)}>{api.isTutorial ? "Ouvrir mon pack" : "Voir mes packs"}<ArrowRight size={18} aria-hidden="true" /></button> : <div className={styles.continuation} data-mission-continuation>
         {!isKqMissionCode(reward.code) ? <><button type="button" onClick={chooseAnotherTrack}>Retrouver mes défis<ArrowRight size={18} aria-hidden="true" /></button></> : nextMission && nextCopy ? <>
           <div className={styles.continuationHeading}><small>Ton prochain objectif · {TRACK_TITLES[nextMission.track]}</small><h3>{nextCopy.title}</h3><p>{nextCopy.description}</p></div>
           <KqProgressMeter label={nextCopy.progressLabel} value={nextMission.progress} max={nextMission.target}
             valueLabel={`${nextMission.progress.toLocaleString("fr-FR")} / ${nextMission.target.toLocaleString("fr-FR")}`}
             tone={nextMission.claimable ? "gold" : "teal"} />
-          <p className={styles.continuationReward}><Gift size={17} aria-hidden="true" /><span>{nextMission.claimable ? "Objectif atteint · " : "À gagner · "}<strong>{getKqMissionRewardLabel(missionReward(nextMission))}</strong></span></p>
+          <p className={styles.continuationReward}><Gift size={17} aria-hidden="true" /><span>{nextMission.claimable ? "Objectif atteint · " : "À gagner · "}<strong>{rewardLabel(missionReward(nextMission))}</strong></span></p>
           {nextMission.claimable ? <button type="button" disabled={nextRewardUnavailable || busy !== null || opening || loading || !!error} onClick={() => void claim(nextMission)}>Récupérer cette récompense<ArrowRight size={18} aria-hidden="true" /></button>
             : <button type="button" disabled={busy !== null || opening} onClick={() => onOpen(nextCopy.destination, nextMission.code)}>{nextCopy.action}<ArrowRight size={18} aria-hidden="true" /></button>}
           <KqMissionPinButton mission={nextMission} disabled={busy !== null || opening || loading || !!error} />
@@ -260,14 +274,14 @@ export function KqMissionCenter({ embedded = false, onOpen, initialSection = "ch
               {current && copy && currentReward ? <>
                 <div className={styles.stepHeading}><span className={styles.eyebrow}>Étape {current.step} / {missions.length}</span><span className={styles.difficulty} data-level={copy.difficulty}>{typeof current.xp === "number" ? `+${current.xp} XP` : KQ_MISSION_DIFFICULTIES[copy.difficulty]}</span></div>
                 <h2 ref={track === initialTrack ? entryHeading : undefined} tabIndex={-1}>{copy.title}</h2>
-                {state === "locked" ? <p className={styles.unavailable}>Étape verrouillée. Récupère la récompense précédente pour la débloquer.</p> : current.claimable ? <span className={styles.reached}><Check size={16} aria-hidden="true" />{rewardUnavailable ? "Objectif atteint · récompense indisponible" : `À récupérer · ${getKqMissionRewardLabel(currentReward)}`}</span> : null}
-                {state === "locked" ? null : current.claimable ? <button type="button" data-mission-claim={current.code} className={styles.claim} disabled={rewardUnavailable || busy !== null || loading || opening || !!error} onClick={() => void claim(current)}><Gift size={18} aria-hidden="true" />{busy === current.code ? "Récupération…" : currentReward.kind === "pack" ? "Récupérer mon pack" : currentReward.kind === "card" ? "Récupérer ma carte" : "Récupérer ma récompense"}</button>
+                {state === "locked" ? <p className={styles.unavailable}>Étape verrouillée. Récupère la récompense précédente pour la débloquer.</p> : current.claimable ? <span className={styles.reached}><Check size={16} aria-hidden="true" />{rewardUnavailable ? "Objectif atteint · récompense indisponible" : `À récupérer · ${rewardLabel(currentReward)}`}</span> : null}
+                {state === "locked" ? null : current.claimable ? <button type="button" data-mission-claim={current.code} className={styles.claim} disabled={rewardUnavailable || busy !== null || loading || opening || !!error} onClick={() => void claim(current)}><Gift size={18} aria-hidden="true" />{busy === current.code ? "Récupération…" : currentReward.kind === "pack" ? !api.isTutorial && currentReward.cardCount === 10 ? "Récupérer mes 2 packs" : "Récupérer mon pack" : currentReward.kind === "card" ? "Récupérer ma carte" : "Récupérer ma récompense"}</button>
                   : <button type="button" className={styles.action} disabled={busy !== null || opening || loading || !!error} onClick={() => onOpen(copy.destination, current.code)}>{copy.action}<ArrowRight size={18} aria-hidden="true" /></button>}
                 <p className={styles.description}>{copy.description}</p>
                 <div className={styles.missionMeter}><KqProgressMeter label={copy.progressLabel} value={current.progress} max={current.target}
                   valueLabel={`${current.progress.toLocaleString("fr-FR")} / ${current.target.toLocaleString("fr-FR")}`}
                   tone={current.claimable ? "gold" : "teal"} /></div>
-                <div className={styles.reward} data-kind={currentReward.kind}><RewardArtwork reward={currentReward} /><span><small>{current.claimable ? "Récompense" : "À gagner"}</small><strong>{getKqMissionRewardLabel(currentReward)}</strong></span></div>
+                <div className={styles.reward} data-kind={currentReward.kind}><RewardArtwork reward={currentReward} /><span><small>{current.claimable ? "Récompense" : "À gagner"}</small><strong>{rewardLabel(currentReward)}</strong></span></div>
                 <KqMissionPinButton mission={current} disabled={busy !== null || opening || loading || !!error} />
                 {current.claimable && rewardUnavailable ? <p className={styles.unavailable}>Récompense temporairement indisponible. Ton objectif reste enregistré.</p> : null}
               </> : <div className={styles.complete}><Trophy size={38} aria-hidden="true" /><h2 ref={track === initialTrack ? entryHeading : undefined} tabIndex={-1}>Parcours terminé !</h2><p>Tu as remporté toutes les récompenses de ce parcours.</p></div>}
@@ -275,7 +289,7 @@ export function KqMissionCenter({ embedded = false, onOpen, initialSection = "ch
                 const missionCopy = KQ_MISSION_COPY[mission.code];
                 return <li key={mission.code} aria-current={mission.code === current?.code ? "step" : undefined} data-complete={mission.claimed || undefined}>
                   {mission.claimed ? <Check size={16} aria-label="Accomplie" /> : mission.unlocked ? <span>{mission.step}</span> : <LockKeyhole size={16} aria-label="À débloquer" />}
-                  <div><strong>{missionCopy.title}</strong><small>{KQ_MISSION_DIFFICULTIES[missionCopy.difficulty]} · Étape {mission.step}</small><p>{missionCopy.description}</p><small className={styles.journeyReward}>{getKqMissionRewardLabel(missionReward(mission))}</small><small className={styles.journeyStatus}>{mission.claimed ? "Récompense récupérée" : mission.claimable ? "À récupérer" : mission.unlocked ? `${mission.progress} / ${mission.target} · En cours` : "Récupère la récompense précédente pour débloquer cette étape"}</small></div>
+                  <div><strong>{missionCopy.title}</strong><small>{KQ_MISSION_DIFFICULTIES[missionCopy.difficulty]} · Étape {mission.step}</small><p>{missionCopy.description}</p><small className={styles.journeyReward}>{rewardLabel(missionReward(mission))}</small><small className={styles.journeyStatus}>{mission.claimed ? "Récompense récupérée" : mission.claimable ? "À récupérer" : mission.unlocked ? `${mission.progress} / ${mission.target} · En cours` : "Récupère la récompense précédente pour débloquer cette étape"}</small></div>
                 </li>;
               })}</ol></details>
             </div>

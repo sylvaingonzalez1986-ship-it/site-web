@@ -1621,6 +1621,40 @@ dialog:has(.rpWho) h2{overflow-wrap:anywhere}
  .rp8-end .rpJury{padding:3px 0}
  .rp8-end .rpStory{min-height:0}
 }
+
+/* Les étoiles jaunes de priorité restent au-dessus de l'illustration. */
+.b10{display:inline-block;font:800 14px/1.1 B,sans-serif;letter-spacing:normal;color:#102823;background:var(--b10);border:1px solid #163b30;border-radius:5px;padding:2px 6px;text-shadow:none;white-space:nowrap;vertical-align:middle}
+.b10-0{--b10:#bdeacb}.b10-1{--b10:#d5ecff}.b10-2{--b10:#ffcd62}.b10-3{--b10:#e3c0ff;color:#361450}.b10-4{--b10:#ffb882;color:#441605}
+.b10.detail10{font-size:15px;margin-top:5px}
+.face>.b10{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);box-shadow:0 1px 5px #06191090;padding:2px 4px;line-height:1}
+.b10.or10{box-shadow:0 0 0 1.5px #ffdb69,0 0 6px #ffc22c}
+.face:has(.or10):before,.tall:has(+.or10):after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 3px #ffd556,inset 0 0 14px 2px #ffc640aa;pointer-events:none}
+.artCard .b10{display:block;width:100%;margin:0 0 5px;border:0;border-radius:0;font-size:15px}
+.artCard .b10.or10{box-shadow:inset 0 -2px #e2960c}
+.b10Legend{font:600 13px/1.25 S,sans-serif;text-align:center;margin:8px 0 0;color:#ffe9b8}
+.b10Summary{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:9px 0}
+.b10Summary .notice{font-size:15px;text-align:left;margin:0}
+.b10Summary button{flex-shrink:0}
+.home .base.b10Base button{flex:1;min-width:0;font-size:17px;padding-inline:8px}
+.home .base.b10Base button[data-act=packs10]{flex:1.15}
+.home .base.b10Base button[data-act=book]{order:initial}
+@media(max-width:425px),(orientation:landscape) and (max-width:970px){
+ .home .base.b10Base{gap:4px}
+ .home .base.b10Base button{font-size:16px;padding-inline:7px}
+ .artCard .b10{font-size:14px;padding-inline:2px}
+ .face>.b10{font-size:13px;padding:2px 3px}
+ .b10Legend{font-size:12px}
+ .b10Summary{gap:6px;flex-wrap:wrap}
+ .b10Summary .notice{font-size:14px;flex:1;min-width:140px}
+}
+@media(max-width:350px),(orientation:landscape) and (max-width:799px){
+ .home .base.b10Base button{font-size:14px;padding-inline:6px}
+ .artCard .b10{font-size:13px}
+ .face>.b10{font-size:12px}
+}
+
+.artCard .b10,.focusCard .b10{white-space:normal;text-wrap:balance}
+.preview .b10{font-size:14px}
 </style></head>
 <body><main id="app"></main><dialog id="modal"></dialog><div class="sr" role="status" id="speak"></div><noscript>Ouvre ce fichier dans un navigateur avec JavaScript pour jouer.</noscript>
-<script src="./championnat-56b9b5a41725.js"></script></body></html>
+<script src="./championnat-659d74b2ebcc.js"></script></body></html>

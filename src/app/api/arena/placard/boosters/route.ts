@@ -1,3 +1,5 @@
+import { getBotteCounts } from "@/lib/supabase/kq-bottes-v101";
+import { isKqSameOriginRequest } from "@/lib/kanab-quest-request-origin";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { NextResponse } from "next/server";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
@@ -40,11 +42,17 @@ export async function GET() {
   const context = await getContext();
   if (!context) return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
   try {
-    const shop = await getKqSupportBoosterShopSnapshot(context.session.customerId);
-    return NextResponse.json({ ...shop, spendablePoints: context.loyalty.spendablePoints });
+    const [shop, v101] = await Promise.all([
+      getKqSupportBoosterShopSnapshot(context.session.customerId),
+      getBotteCounts(context.session.customerId),
+    ]);
+    return NextResponse.json({
+      ...shop, v101, spendablePoints: context.loyalty.spendablePoints,
+      availableEntitlements: shop.availableEntitlements.map(row => ({ ...row, cardCount: 5 })),
+    }, { headers: { "Cache-Control": "private, no-store", "Vary": "Cookie" } });
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Boutique Botte du Chanvrier indisponible." },
+      { error: "Boutique Botte du Chanvrier indisponible." },
       { status: 500 },
     );
   }
@@ -84,6 +92,7 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  if (!isKqSameOriginRequest(request)) return NextResponse.json({ error: "Origine non autorisée." }, { status: 403 });
   if (!await isKqGameRequestEnabled()) return NextResponse.json({ error: "Introuvable." }, { status: 404 });
   const context = await getContext();
   if (!context) return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
@@ -106,6 +115,7 @@ export async function PUT(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!isKqSameOriginRequest(request)) return NextResponse.json({ error: "Origine non autorisée." }, { status: 403 });
   if (!await isKqGameRequestEnabled()) return NextResponse.json({ error: "Introuvable." }, { status: 404 });
   const context = await getContext();
   if (!context) return NextResponse.json({ error: "Non autorisé." }, { status: 401 });

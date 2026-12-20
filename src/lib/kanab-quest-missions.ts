@@ -221,5 +221,5 @@ export function getKqMissionRewardLabel(reward: KqMissionReward): string {
     const rarity = { common: "Commun", silver: "Argent", gold: "Or", epic: "Épique", legendary: "Légendaire" }[reward.rarity];
     return `${reward.name ? `${reward.name} · ` : ""}Buddie ${rarity}`;
   }
-  return `Pack de ${reward.cardCount} cartes`;
+  return reward.cardCount > 5 ? "2 packs de 5 cartes" : "Pack de 5 cartes";
 }
