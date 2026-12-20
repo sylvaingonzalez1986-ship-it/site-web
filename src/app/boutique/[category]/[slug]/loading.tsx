@@ -11,10 +11,10 @@ export default function ProductDetailLoading() {
           <div className={`${styles.shell} mt-6`}>
             <div className={styles.grid}>
             <div className={styles.gallery}>
-              <div className="aspect-square w-full animate-pulse border-3 border-ink bg-[#d8d0c3]" />
-              <div className="mt-4 flex gap-2">
+              <div className="aspect-[4/3] w-full animate-pulse min-[901px]:aspect-square border-3 border-ink bg-[#d8d0c3]" />
+              <div className="mt-4 flex gap-2 overflow-hidden">
                 {Array.from({ length: 4 }).map((_, index) => (
-                  <div key={index} className="h-16 w-16 animate-pulse border-2 border-ink bg-[#d8d0c3]" />
+                  <div key={index} className="h-16 w-16 shrink-0 animate-pulse border-2 border-ink bg-[#d8d0c3]" />
                 ))}
               </div>
             </div>

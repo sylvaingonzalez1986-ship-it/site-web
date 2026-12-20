@@ -1,4 +1,5 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
+import styles from "./StorefrontFrame.module.css";
 
 export const metadata: Metadata = {
   title: "Boutique CBD naturel | Origine et producteurs identifiés",
@@ -18,5 +19,7 @@ export const metadata: Metadata = {
 export default function BoutiqueLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  // Keep the footer below the first viewport even before the streamed
+  // catalogue (or its loading boundary) has arrived.
+  return <div className={styles.frame} data-storefront-frame>{children}</div>;
 }

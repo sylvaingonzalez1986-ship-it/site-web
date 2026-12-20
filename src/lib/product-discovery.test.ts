@@ -35,13 +35,28 @@ describe("catalogue price discovery", () => {
 });
 
 describe("product detail description", () => {
-  it("adds a factual fallback only for Small Bud Mix when blank", () => {
+  it("keeps the existing Small Bud Mix fallback and never replaces an editorial description", () => {
     const product = flower({ id: "product-1775333841673", description: " " });
     expect(withProductDetailDescription(product).description).toContain("mélange de petites têtes");
     expect(product.description).toBe(" ");
     const updated = { ...product, description: "Nouvelle description du catalogue" };
     expect(withProductDetailDescription(updated)).toBe(updated);
-    const another = flower({ description: "" });
-    expect(withProductDetailDescription(another)).toBe(another);
+  });
+
+  it("fills a blank flower description with its published name, culture and attribution only", () => {
+    const product = flower({ name: "Small Bud Vrac Indoor", description: " ", cultureMode: "indoor" });
+    const result = withProductDetailDescription(product, "Les Chanvriers Bretons");
+    expect(result.description).toBe("Small Bud Vrac Indoor : fleurs de chanvre de culture indoor. Référence proposée par Les Chanvriers Bretons.");
+    expect(product.description).toBe(" ");
+    expect(result.description).not.toMatch(/cultiv[ée].*Bretagne|bio|terpène|citron|THC|%|analys/i);
+    expect(withProductDetailDescription({ ...product, description: "Description du producteur" }, "Partenaire").description)
+      .toBe("Description du producteur");
+  });
+
+  it("does not infer culture or producer and leaves packs and non-flower products to the editor", () => {
+    expect(withProductDetailDescription(flower({ description: "" })).description).toBe("Fleur : fleurs de chanvre.");
+    for (const product of [flower({ description: "", isPack: true }), flower({ description: "", category: "huiles" })]) {
+      expect(withProductDetailDescription(product, "Partenaire")).toBe(product);
+    }
   });
 });

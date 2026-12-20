@@ -1,0 +1,6 @@
+@media (max-width: 767px) {
+  .frame {
+    min-block-size: 100vh;
+    min-block-size: 100svh;
+  }
+}

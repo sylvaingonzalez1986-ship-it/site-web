@@ -10,10 +10,10 @@ export default function BoutiqueCategoryLoading() {
             <div className="mt-4 h-10 w-1/2 animate-pulse rounded bg-[#e8e3da]" />
             <div className="mt-3 h-4 w-4/5 animate-pulse rounded bg-[#e8e3da]" />
           </div>
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="card-cartoon overflow-hidden bg-cream p-5">
-                <div className="h-44 w-full animate-pulse rounded bg-[#e8e3da]" />
+              <div key={index} className="card-cartoon overflow-hidden bg-cream p-3 sm:p-5">
+                <div className="aspect-square w-full animate-pulse rounded bg-[#e8e3da]" />
                 <div className="mt-4 h-6 w-2/3 animate-pulse rounded bg-[#e8e3da]" />
                 <div className="mt-3 h-4 w-full animate-pulse rounded bg-[#e8e3da]" />
               </div>

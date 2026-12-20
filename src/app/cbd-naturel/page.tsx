@@ -16,6 +16,10 @@ import {
 } from "@/lib/catalog-transparency";
 import { CBD_NATUREL_CANONICAL_ANSWER } from "@/lib/cbd-natural-answer";
 import { readPublicStoreByBackend } from "@/lib/data-backend";
+import {
+  CBD_NATUREL_LAST_REVIEWED as LAST_REVIEWED,
+  formatEditorialDate,
+} from "@/lib/editorial-dates";
 import { dedupeProducts } from "@/lib/product-dedup";
 import { isProductInStock } from "@/lib/product-stock";
 import { getOwnProducer, resolveProductProducer, sortOwnProductsFirst } from "@/lib/own-producer";
@@ -25,7 +29,6 @@ import type { Producer } from "@/types/store";
 
 const PAGE_SLUG = "cbd-naturel";
 const FIRST_PUBLISHED = "2026-08-22";
-const LAST_REVIEWED = "2026-11-19";
 
 const PUBLIC_SOURCES = [
   {
@@ -322,7 +325,7 @@ export default async function CbdNaturelPage() {
             <Link href="/mentions-legales" className="underline hover:text-ink">
               Les Chanvriers Bretons
             </Link>{" "}
-            · Parcours de traçabilité mis à jour le <time dateTime={LAST_REVIEWED}>19 novembre 2026</time>
+            · Parcours de traçabilité mis à jour le <time dateTime={LAST_REVIEWED}>{formatEditorialDate(LAST_REVIEWED)}</time>
           </p>
         </div>
 

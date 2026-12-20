@@ -38,13 +38,79 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("sitemap metadata", () => {
+  it("keeps the attested guide review dates when the catalog is older", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    readPosts.mockResolvedValue([]);
+    readCmsPages.mockResolvedValue([]);
+    readStore.mockResolvedValue({
+      products: [{ id: "fleur-test", category: "fleurs", createdAt: "2026-09-11" }],
+    });
+
+    const entries = await sitemap();
+
+    expect(entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        url: `${CANONICAL_SITE_URL}/cbd-breton`,
+        lastModified: new Date("2026-12-06T00:00:00.000Z"),
+      }),
+      expect.objectContaining({
+        url: `${CANONICAL_SITE_URL}/cbd-naturel`,
+        lastModified: new Date("2026-11-19T00:00:00.000Z"),
+      }),
+      expect.objectContaining({
+        url: `${CANONICAL_SITE_URL}/glossaire-cbd`,
+        lastModified: new Date("2026-08-23T00:00:00.000Z"),
+      }),
+      expect.objectContaining({
+        url: `${CANONICAL_SITE_URL}/analyse-laboratoire-cbd`,
+        lastModified: new Date("2026-08-22T00:00:00.000Z"),
+      }),
+    ]));
+  });
+
+  it.each([
+    { createdAt: "2026-12-10T09:00:00.000Z", updatedAt: "2026-12-12T10:00:00.000Z", expected: "2026-12-12T10:00:00.000Z" },
+    { createdAt: "2026-12-10T09:00:00.000Z", updatedAt: undefined, expected: "2026-12-10T09:00:00.000Z" },
+  ])("retains newer catalog dates ($expected) for collection pages", async ({ createdAt, updatedAt, expected }) => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    readPosts.mockResolvedValue([]);
+    readCmsPages.mockResolvedValue([]);
+    readStore.mockResolvedValue({
+      products: [{ id: "fleur-test", category: "fleurs", createdAt, updatedAt }],
+    });
+
+    const entries = await sitemap();
+
+    for (const path of ["/boutique", "/cbd-naturel", "/cbd-pas-cher", "/boutique/fleurs-cbd", "/boutique/fleurs-cbd/fleur-test"]) {
+      expect(entries.find(({ url }) => url === `${CANONICAL_SITE_URL}${path}`)?.lastModified)
+        .toEqual(new Date(expected));
+    }
+    expect(entries.find(({ url }) => url === `${CANONICAL_SITE_URL}/cbd-breton`)?.lastModified)
+      .toEqual(new Date("2026-12-06T00:00:00.000Z"));
+  });
+
   it("includes the guide and local pages on an isolated Vercel preview", async () => {
     vi.stubEnv("VERCEL_ENV", "preview");
 
     const entries = await sitemap();
 
     expect(entries).toEqual(expect.arrayContaining([
-      expect.objectContaining({ url: `${CANONICAL_SITE_URL}/analyse-laboratoire-cbd` }),
+      expect.objectContaining({
+        url: `${CANONICAL_SITE_URL}/analyse-laboratoire-cbd`,
+        lastModified: new Date("2026-08-22T00:00:00.000Z"),
+      }),
+      expect.objectContaining({
+        url: `${CANONICAL_SITE_URL}/cbd-breton`,
+        lastModified: new Date("2026-12-06T00:00:00.000Z"),
+      }),
+      expect.objectContaining({
+        url: `${CANONICAL_SITE_URL}/cbd-naturel`,
+        lastModified: new Date("2026-11-19T00:00:00.000Z"),
+      }),
+      expect.objectContaining({
+        url: `${CANONICAL_SITE_URL}/glossaire-cbd`,
+        lastModified: new Date("2026-08-23T00:00:00.000Z"),
+      }),
       expect.objectContaining({ url: `${CANONICAL_SITE_URL}/cbd-rennes` }),
     ]));
     expect(entries.find(({ url }) => url === `${CANONICAL_SITE_URL}/boutique`)?.lastModified)
