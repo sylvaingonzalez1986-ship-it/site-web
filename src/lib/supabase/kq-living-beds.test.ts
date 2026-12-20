@@ -4862,7 +4862,7 @@ it("migre les paillages en place sans verser à nouveau de matière ou de minér
  await resting.advance(2);
  await db.query("UPDATE kq_runs SET status='completed' WHERE id=$1",[resting.run]);
  await resting.advance(2);
- const existing=async()=>(await db.query(`SELECT b.user_id,b.zone_id,b.active_run,b.resource_ledger,b.mulch_since,b.mulch_until,
+ const existing=async()=>(await db.query<{active_run:string|null}>(`SELECT b.user_id,b.zone_id,b.active_run,b.resource_ledger,b.mulch_since,b.mulch_until,
   b.companion_mineral_at,kq_bed_mulch_release(b,fixture_storage_now()) layer,
   kq_bed_mulch_matter(b,fixture_storage_now()) matter,kq_bed_mulch_nutrients(b,fixture_storage_now()) totals
   FROM kq_living_beds b WHERE b.user_id IN ($1,$2) AND b.mulch_code IS NOT NULL ORDER BY b.user_id,b.zone_id`,
