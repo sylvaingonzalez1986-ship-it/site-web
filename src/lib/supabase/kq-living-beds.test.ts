@@ -4737,3 +4737,108 @@ it("ollas par zone · surface, devis, pose, débit fini et complément sans doub
  await db.exec("UPDATE fixture_storage_clock SET at_time=at_time+interval '100 hours'");
  expect((await readZone()).zoneOllas!.bac.installed!.remainingMl).toBe(0);
 },60000);
+
+it("débite la réserve commune à partir de la vraie croissance au repos, puis la conserve au semis",async()=>{
+ const migration="20261220123806_kq_shared_mineral_rest";
+ await db.exec(read(migration));
+ await db.exec(read("20261220131635_kq_companion_mineral_root_order"));
+ await db.exec(read("20261220132025_kq_companion_mineral_retained_growth"));
+ await db.exec(read("20261220132208_kq_companion_minerals_rest_worker"));
+ await db.exec(read("20261220132816_kq_companion_mineral_cutover"));
+ await db.exec(read("20261220132923_kq_companion_mineral_credit_order"));
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ const anchor=new Date(Date.now()-10*86_400_000).toISOString();
+ const next=(n:number)=>db.query<{t:string}>(`select public.kq_game_elapsed_deadline($1,$2*14400,
+   public.rpc_kq_game_clock_cutover())::text t`,[anchor,n]).then(r=>r.rows[0].t);
+ const owner=randomUUID(), buddy=randomUUID(), oldRun=randomUUID(), basil=randomUUID(), pot=randomUUID();
+ const snapshot=()=>db.query<{j:import("../kq-bed-resources").KqBedResources}>(
+  "SELECT resource_ledger j FROM kq_living_beds WHERE user_id=$1 AND zone_id='bac'",[owner]).then(r=>r.rows[0].j);
+ const settle=(t:string,session=db)=>session.query<{v:{status:string;ticks:number}}>(
+  "SELECT kq_settle_rest_companion_minerals_v1($1,'bac',$2) v",[owner,t]).then(r=>r.rows[0].v);
+ async function clock(t:string){await db.query("UPDATE fixture_storage_clock SET at_time=$1",[t]);}
+ const setBuddie=()=>db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[buddy,"companion-mineral-recipe"]);
+ const runState=(plantedAt:string)=>({stageIndex:1,phase:"prepare",varietyCode:"companion-mineral-recipe",
+   warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},
+   warehousePreparations:{bac:{used:{}}},cultureCycle:{rootNitrogenVersion:1,rootPKVersion:1,rootMgVersion:1,plantedAt,
+   events:Array.from({length:5},()=>({status:"upcoming"}))}});
+ const start=(id:string,t:string)=>db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,
+   started_at,warehouse_water_percent,warehouse_water_at) VALUES($1,$2,'bac',$3,$4,$5,70,$5)`,[id,owner,buddy,runState(t),t]);
+ const greenery={id:basil,species:"basil",position:0,container:"bed",plantedAt:anchor,age:1,biomass:17,water:null,
+  stage:"seedling",flowers:0,cover:15,roots:14};
+ try{
+  await clock(anchor); await setBuddie();
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,250000)",[owner]);
+  await db.query("INSERT INTO kq_warehouse_layouts VALUES($1,$2)",[owner,
+   {...layout,zones:[{...zones[0],buddieCode:"companion-mineral-recipe"},zones[1]]}]);
+  await db.query("INSERT INTO kq_living_beds(user_id,zone_id,reserve,area) VALUES($1,'bac',4,1)",[owner]);
+  await start(oldRun,anchor);
+  await db.query("UPDATE kq_runs SET status='completed' WHERE id=$1",[oldRun]);
+  await db.query(`UPDATE kq_bed_habitat_history SET closed_at=$2,rest_anchor_at=$2,rest_slot=0,rest_anchor_slot=0,
+   water_last=70,air_last=58,pockets='{"water":[70,70,70]}' WHERE user_id=$1 AND zone_id='bac'`,[owner,anchor]);
+  await db.query(`UPDATE kq_living_beds SET companion_state=$2,companion_mineral_at=$3 WHERE user_id=$1 AND zone_id='bac'`,
+   [owner,{at:anchor,sharedWater:70,sharedAir:58,fresh:0,processed:0,fragments:0,plants:[greenery,
+    {...greenery,id:pot,container:"pot",position:1,water:70}]},anchor]);
+  const firstDay=await next(1);
+  const startedAt=new Date((Date.parse(anchor)+Date.parse(firstDay))/2).toISOString();
+  await db.query("UPDATE kq_living_beds SET companion_mineral_started_at=$2 WHERE user_id=$1 AND zone_id='bac'",[owner,startedAt]);
+  const startStock=await snapshot(), target=await next(3);
+  await clock(target);
+  const a=await settle(target);
+  expect(a).toMatchObject({status:"ok",ticks:3});
+  const after=await snapshot();
+  expect(after.companionUptake!.n).toBeGreaterThan(0);
+  expect(after.available.n+after.companionUptake!.n).toBe(startStock.available.n);
+  const {rows:[receipts]}=await db.query<{r:{plants:{id:string}[]}[]}>(`SELECT jsonb_agg(receipt ORDER BY at_time) r
+   FROM kq_bed_companion_mineral_receipts WHERE user_id=$1`,[owner]);
+  expect(receipts.r.flatMap(x=>x.plants).every(x=>x.id===basil)).toBe(true);
+  expect(receipts.r[0].plants).toEqual([]);
+  if(native){
+   const concurrentAt=await next(4);
+   await clock(concurrentAt);
+   const otherSession=concurrent();
+   const paired=await Promise.all([settle(concurrentAt),settle(concurrentAt,otherSession)]);
+   expect(paired.map(x=>x.ticks).sort()).toEqual([0,1]);
+  }else expect(await settle(target)).toMatchObject({status:"ok",ticks:0});
+  const planted=await next(5), run=randomUUID();
+  await clock(planted);
+  await settle(planted);
+  const sealed=await snapshot();
+  await db.query("UPDATE kq_living_beds SET care_due=false,residue_pending=false WHERE user_id=$1",[owner]);
+  await start(run,planted);
+  await db.query(`WITH guard AS MATERIALIZED(SELECT set_config('kq.culture_cycle_settling',$1::text,true))
+    UPDATE kq_runs SET state=jsonb_set(state,'{cultureCycle,events,0}',$2) FROM guard WHERE id=$1::uuid`,
+    [run,{status:"available",openedAt:planted,irrigation:{runId:run,zoneId:"bac",waterPercent:70}}]);
+  const {rows:[first]}=await db.query<{n:{availableBefore:number}}>(`SELECT state#>'{cultureCycle,events,0,rootNitrogen}' n
+    FROM kq_runs WHERE id=$1`,[run]);
+  expect(first.n.availableBefore).toBe(sealed.available.n);
+  expect((await snapshot()).companionUptake).toEqual(sealed.companionUptake);
+  const watered=await next(6);
+  await clock(watered);
+  await db.query("UPDATE kq_runs SET warehouse_water_percent=73,warehouse_water_at=$2 WHERE id=$1",[run,watered]);
+  const {rows:[queued]}=await db.query<{seen:boolean}>(`SELECT
+   companion_state->'mineralIntervals' ? extract(epoch FROM $2::timestamptz)::text seen
+   FROM kq_living_beds WHERE user_id=$1 AND zone_id='bac'`,[owner,watered]);
+  expect(queued.seen).toBe(true);
+  const growing=await next(7);
+  await clock(growing);
+  const openNext=()=>db.query(`WITH guard AS MATERIALIZED(SELECT set_config('kq.culture_cycle_settling',$1::text,true))
+    UPDATE kq_runs SET state=jsonb_set(state,'{cultureCycle,events,1}',$2) FROM guard WHERE id=$1::uuid`,
+    [run,{status:"available",openedAt:growing,irrigation:{runId:run,zoneId:"bac",waterPercent:70}}]);
+  await openNext();
+  const active=await snapshot();
+  const {rows:[reports]}=await db.query<{past:{availableBefore:number}; current:{availableBefore:number}}>(`SELECT
+   state#>'{cultureCycle,events,0,rootNitrogen}' past,state#>'{cultureCycle,events,1,rootNitrogen}' current
+   FROM kq_runs WHERE id=$1`,[run]);
+  expect(reports.past).toEqual(first.n);
+  expect(active.companionUptake!.n).toBeGreaterThan(sealed.companionUptake!.n);
+  expect(reports.current.availableBefore).toBeLessThan(sealed.available.n);
+  await openNext();
+  expect(await snapshot()).toEqual(active);
+  if(process.env.KQ_MINERAL_ACTIVATION_WITNESS){
+   // Synthetic record only; no owner, zone or run identifiers are included.
+   writeFileSync(process.env.KQ_MINERAL_ACTIVATION_WITNESS,JSON.stringify({
+    resting:startStock, beforeSowing:sealed, active, earlierRoot:reports.past, activeRoot:reports.current,
+   },null,2)+"\n");
+  }
+ }finally{await clock(saved);}
+},60000);

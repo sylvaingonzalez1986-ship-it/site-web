@@ -3,6 +3,9 @@ import {readFile,mkdir,writeFile,rm} from "node:fs/promises";
 import assert from "node:assert/strict";
 import {resolve} from "node:path";
 const out=resolve("output/kq-warehouse-immersion");
+const mineralWitness=process.env.KQ_MINERAL_ACTIVATION_WITNESS
+ ? JSON.parse(await readFile(process.env.KQ_MINERAL_ACTIVATION_WITNESS,"utf8")).active : null;
+
 const companionPlacementOnly=process.argv.includes("--companion-placement");
 if(companionPlacementOnly&&!process.argv.includes("--placements"))process.argv.push("--placements");
 await mkdir(out,{recursive:true});
@@ -43,8 +46,17 @@ source=source.replace("const fetchOriginal=window.fetch.bind(window);", `
        wormLife:{epigeic:{animals:[individual(id,0,81)]},endogeic:{animals:[individual(id+1,1,69)]},anecic:{animals:[individual(id+2,2,91)]}},
        arthropodLife:{springtails:{animals:[{...individual(id+3,0,70),activity:"refuge"}]},woodlice:{animals:[{...individual(id+4,0,61),activity:"fragment"}]}}}}});
     const lifeCase=query.get("faunaCase");
+    const mineralFixture=query.has("mineralStock");
+
     const displayBed=(id)=>{
       const state=bed(id);
+
+      if(mineralFixture&&id===1){
+        const z={n:0,p:0,k:0,mg:0};
+        state.resources=${JSON.stringify(mineralWitness)}||{version:1,legacy:false,projected:true,opening:{n:6,p:2,k:3,mg:2},
+          available:{n:4,p:0,k:3,mg:2},companionUptake:{n:2,p:2,k:0,mg:0},
+          slow:z,inputs:z,plant:z,exports:z,observed:{p:0,k:0},nextStep:0,mycoTakenP:0,savedN:0,surfaceTakenN:0,compostSteps:0};
+      }
       if(!lifeCase||id!==1)return state;
       const habitat=state.colonies.habitat;
       habitat.active=false;habitat.restSamples=3;
@@ -357,7 +369,37 @@ try{
    await page.close();
   }
  }else
- for(const [width,height] of [[390,844],[844,390],[667,375],[320,640]]){
+
+ if(process.argv.includes("--mineral-stock")){
+  for(const [width,height] of [[320,640],[390,844],[844,390]]){
+   const page=await browser.newPage(),errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.setViewport({width,height,hasTouch:true,isMobile:true});
+   const tap=async(sel)=>{await (await page.waitForSelector(sel,{visible:true,timeout:18000})).tap();};
+   await page.goto(origin+"/?compact&companions&mineralStock",{waitUntil:"domcontentloaded",timeout:110000});
+   await tap("[data-plan-access-list] > summary");
+   await tap('[data-grow-pick="starter"]');
+   await tap('dialog[data-warehouse-unified-zone="starter"][open] [data-zone-section=soil]');
+   await tap('[data-living-bed="starter"] [data-bed-ecosystem-open]');
+   const dialog='dialog[data-bed-ecosystem][open]';
+   const dial=dialog+' [data-cutaway-dashboard] [data-bed-panel="reserve"]';
+   await page.waitForSelector(dial+' [data-stock-mode="soil"]',{visible:true});
+   const expected=mineralWitness?.available??{n:4,p:0,k:3,mg:2};
+   assert.equal(await page.$eval(dial+' [data-mini-nutrient="p"]',e=>e.dataset.state),expected.p===0?"soil-empty":"soil-present");
+   await tap(dial);
+   assert((await page.$eval('[data-bed-current-mineral-stock]',e=>e.innerText)).includes(
+    `N ${expected.n} · P ${expected.p} · K ${expected.k} · Mg ${expected.mg}`));
+   await tap('[data-nutrition-tab="stocks"]');
+   const stock=await page.waitForSelector('[data-bed-resources]',{visible:true});
+   assert.match(await stock.evaluate(e=>e.innerText),/Prélevé par les compagnes/);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+   assert.equal(await page.evaluate(()=>window.__mediumWrites),0);
+   assert.deepEqual(errors,[]);
+   await page.screenshot({path:resolve(out,`nutrition-stock-${width}x${height}.png`)});
+   console.log(`${width}×${height}: Entrepôt → bac au repos → Nutrition → Sol, aucun changement de partie`);
+   await page.close();
+  }
+ }else for(const [width,height] of [[390,844],[844,390],[667,375],[320,640]]){
   const page=await browser.newPage(),errors=[];
   page.on("pageerror",err=>errors.push(err.message));
   console.log("Début",width,height);

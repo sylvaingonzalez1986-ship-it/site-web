@@ -9,6 +9,8 @@ export type KqBedResources = {
   slow: ResourcePoints;
   inputs: ResourcePoints;
   plant: ResourcePoints;
+  /** Cumulative transfer into companion biomass, not current live biomass. */
+  companionUptake?: ResourcePoints;
   exports: ResourcePoints;
   observed: Pick<ResourcePoints, "p" | "k">;
   nextStep: number;
@@ -31,7 +33,8 @@ export function isKqBedResources(raw: unknown): raw is KqBedResources {
     && r.nextStep <= 3 && r.savedN % 12 === 0 && r.compostSteps % 2 === 0
     && (["n", "p", "k", "mg"] as const).every(i => {
       if (![r.opening, r.inputs, r.available, r.slow, r.plant, r.exports].every(v => points(v?.[i]))) return false;
+      if (r.companionUptake !== undefined && !points(r.companionUptake?.[i])) return false;
       const total = r.opening[i] + r.inputs[i];
-      return points(total) && total === r.available[i] + r.slow[i] + r.plant[i] + r.exports[i] + (i === "n" ? r.savedN : 0);
+      return points(total) && total === r.available[i] + r.slow[i] + r.plant[i] + r.exports[i] + (r.companionUptake?.[i] ?? 0) + (i === "n" ? r.savedN : 0);
     }) && r.surfaceTakenN + r.savedN <= r.inputs.n;
 }

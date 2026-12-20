@@ -62,6 +62,8 @@ export function KqBedResourceReading({bed, panel}: {bed: Bed; panel: "reserve" |
       <tbody>{accounts.map(([key,label]) => <tr key={key}>
         <th scope="row">{label}</th>{elements.map(i => <td key={i}>{r[key][i]}</td>)}
       </tr>)}
+        {r.companionUptake&&<tr><th scope="row">Prélevé par les compagnes (cumul)</th>
+          {elements.map(i=><td key={i}>{r.companionUptake?.[i]}</td>)}</tr>}
         <tr><th scope="row">Entretien</th><td>{r.savedN}</td><td>0</td><td>0</td><td>0</td></tr>
       </tbody>
     </table>
