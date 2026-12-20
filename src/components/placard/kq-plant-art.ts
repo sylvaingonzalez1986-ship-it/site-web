@@ -1,5 +1,7 @@
 import {parts,trunkLeaves,baseLeaves,type Point,type Branch,type Study} from "./kq-four-study";
 
+import {drawFoot, drawShoot, drawAxil} from "./kq-plant-habit-art";
+import {natural} from "./kq-plant-habit";
 import {createFanPainter} from "./kq-plant-fans";
 import {paintFlowerStigmas,paintSpike} from "./kq-plant-spikes";
 import type {KqLeafPattern} from "@/lib/kq-bed-leaf-pattern";
@@ -14,16 +16,16 @@ export function branchCode(key:string){
 
 // Registration, detached leaves and branch transforms are shared by the live
 // crop and the standalone study. Keep the 2D layers local to this atlas.
-export function createPlantArt(atlas:HTMLImageElement,flowers:readonly (HTMLImageElement|undefined)[]=[]){
+export function createPlantArt(atlas:HTMLImageElement|undefined,flowers:readonly (HTMLImageElement|undefined)[]=[]){
  const paintFan=createFanPainter();
  const frame=document.createElement("canvas"),pieces:Layer[]=[],leaves:Layer[][]=[],fans:Layer[]=[];
  const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(v,b));
- const art=[[8,181],[635,181],[8,749],[635,749]].map(([x,y])=>cropAt(x,y));
+ const art=atlas?[[8,181],[635,181],[8,749],[635,749]].map(([x,y])=>cropAt(atlas,x,y)):[];
 function path(c:Pen,points:Point[]){c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p);c.closePath();}
-function cropAt(x:number,y:number){
+function cropAt(source:HTMLImageElement,x:number,y:number){
  const c=document.createElement("canvas");c.width=720;c.height=581;
  const brush=c.getContext("2d",{willReadFrequently:true})!;
- brush.drawImage(atlas,x,y,610,445,0,55,720,526);
+ brush.drawImage(source,x,y,610,445,0,55,720,526);
  // Matte the olive backdrop during composition. Cached once per pose.
  const data=brush.getImageData(0,0,c.width,c.height);
  for(let i=0;i<data.data.length;i+=4){
@@ -118,11 +120,12 @@ function drawBranch(ctx:Pen,b:Branch,pick:string,removed=false,whole=false,look?
  ctx.restore();
 }
 
- compose();
+ if(atlas)compose();
  const textures=new Map<string,HTMLCanvasElement>();
  function draw(ctx:Pen,state:Study,list:Branch[],pick="",thin="",look?:KqLeafPattern){
-  ctx.drawImage(frame,0,0);
-  for(const l of baseLeaves(state)){
+  if(natural(state))drawFoot(ctx,state,pick,look);
+  else ctx.drawImage(frame,0,0);
+  if(!natural(state))for(const l of baseLeaves(state)){
    const layer=fans[l.index];
    if(l.id===pick)ctx.drawImage(layer.gold,0,0);
    else paintFan(ctx,layer.art,l.mask,look,[1,.89,.73][l.index],l.index);
@@ -131,12 +134,16 @@ function drawBranch(ctx:Pen,b:Branch,pick:string,removed=false,whole=false,look?
    const lower=pick.endsWith(":0")?pick.slice(0,-2):"";
    const upperLoss=lower&&list.find(branch=>branch.key===lower)?.nodes.some(n=>n.level===1&&(n.childKey===b.key||b.key.startsWith(n.childKey+":")));
    const whole=!!upperLoss||!!thin&&(b.key===thin||b.key.startsWith(thin+":"));
-   drawBranch(ctx,b,pick,false,whole,look);
+   if(b.pose)drawShoot(ctx,b,pick,whole,look);
+   else drawBranch(ctx,b,pick,false,whole,look);
    for(const node of b.nodes){
     ctx.save();ctx.beginPath();ctx.moveTo(...b.joins[node.level]);ctx.lineTo(...node.p);
     ctx.strokeStyle=node.status==="removed"?"#d1a353":"#7e993a";
     ctx.lineWidth=4*b.scale;ctx.lineCap="round";ctx.stroke();ctx.restore();
     if(node.status==="removed")continue;
+    if(b.pose){
+     drawAxil(ctx,b,node,whole||(pick===b.key+":0"&&node.level===1));continue;
+    }
     ctx.save();ctx.translate(...node.p);ctx.rotate(b.angle+node.side*.52);
     ctx.scale(b.scale,b.scale);
     // Stipule remains visible at the axil as the lateral grows.

@@ -85,3 +85,7 @@
 .panel [data-plant-confirm]{width:100%}
 .leafActions{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:.45rem;overflow-wrap:anywhere;align-items:stretch}
 .leafActions button{scroll-margin-block:1rem}
+
+.apical{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.3rem}
+.sheet.sheet .apical button{width:100%;text-transform:none;overflow-wrap:anywhere}
+.panel :is([data-apical-light],[data-plant-opening]){font-weight:750;color:#16543d}

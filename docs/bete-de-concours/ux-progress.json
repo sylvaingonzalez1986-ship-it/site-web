@@ -1,4 +1,9 @@
 {
+  "tailleApicale20261220": {
+    "livraison": "Mon bac et Conduire. Cime intacte sans geste. Taille apicale facultative. Coupe basse ou haute sur la tige choisie, y compris les latérales. Aperçu doré, loupe et recoupes indépendantes. Feuillage courbé et cadrage d’ouverture adapté à la hauteur. Les deux bourgeons sous chaque coupe reprennent progressivement. Effeuillage limité au bas dans le menu. Âge et progression du cycle dans Mon bac uniquement.",
+    "verification": "105 tests ciblés, 12 contrôles du titre de Mon bac et contrôle TypeScript des modules touchés. 60 états sur trois formats Chromium, puis 108 états dans la démo hors ligne sur quatre formats. Une à quatre pointes contrôlées sans effeuillage sur parties fictives. Coupe basse latérale vérifiée dans Mon bac sur quatre formats. Essai hors ligne au toucher et au clavier.",
+    "suite": "Vérifier sur Safari iPhone après intégration, avec une plante sans geste et une ancienne sauvegarde de conduite."
+  },
   "plantesCompagnes20261219": {
     "livraison": "Mon bac, Habitants, Plantes compagnes. Portrait par stade, repère dans le bac et trois jauges. Détails et résidus dépliables. Confirmation sous la plante ciblée. Le choix tactile de l’emplacement ne ferme plus le semis.",
     "verification": "39 tests ciblés réussis. Recette des fiches sous Chromium sur quatre formats, en français et en anglais, avec des données fictives. Placement tactile vérifié sur trois formats, sans envoi à l’annulation ni double semis, et ciblage de deux alyssons distincts. Les règles et les sauvegardes restent inchangées.",

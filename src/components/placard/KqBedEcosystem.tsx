@@ -11,6 +11,8 @@ import {kqBedFaunaSize,kqBedReleaseOrigin,kqBedReleasePoint} from "@/lib/kq-bed-
 import {useEffect,useId,useMemo,useRef,useState,type PointerEvent,type KeyboardEvent,type ReactNode} from "react";
 import {KQ_BED_WORM_GUILDS,KQ_BED_WORM_LABELS,type KqBedColony,type KqBedGallerySegment,type KqBedPopulationGroup,type KqLivingBed,type KqBedWorm} from "@/lib/kq-medium-recipes";
 import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
+import {openingPlantFrame} from "./kq-plant-habit-frame";
+import {KqBedPlantAge} from "./KqBedPlantAge";
 import {KqPlantCare,usePlantCanopy} from "./KqPlantCare";
 import {kqBedCanopyFrame,kqBedCanopyLayout} from "./kq-bed-canopy";
 import {kqCutawayBounds,kqCutawayMinimum,kqCutawayPreset,kqCutawayScale,kqCutawayTrainingPreset,type KqCutawayCamera,type KqCutawayView} from "./kq-bed-cutaway-camera";
@@ -226,6 +228,7 @@ export function KqBedEcosystem(props:BedProps){
    document.removeEventListener("visibilitychange",watcher.onVisibility);
   };
  },[active,onRefresh]);
+ const openingView=useRef<Camera|null>(null);
  const [view,setView]=useState(initial),[previous,setPrevious]=useState<Camera|null>(null),[minimumZoom,setMinimumZoom]=useState(1);
  const [interventions,setInterventions]=useState(false);
  const [actionPanel,setActionPanel]=useState<InternalBedPanel|null>(null);
@@ -451,6 +454,7 @@ export function KqBedEcosystem(props:BedProps){
   };
   const rect=new ResizeObserver(refresh);
   rect.observe(el);
+  let framedPlant:KqEcosystemScene["plant"],frameHeight=0;
   let followStart:number|undefined,origin:Camera|undefined,focus:Camera|undefined,foundActor=false;
   const loop=(t:number)=>{
    raf=0;if(document.hidden)return;
@@ -474,6 +478,16 @@ export function KqBedEcosystem(props:BedProps){
    const actorId=path?.phase==="matter"?path.route.matter?.[0]?.id:undefined;
    const actor=actorId?(hits.current.find(a=>a.id===actorId)??next.scene.actorOrigins?.[actorId]):undefined;
    let routeView=f.view;
+   // Refit on a new growth reading or rotation only until the first
+   // player gesture. Explicit zoom, exploration and tracking take priority.
+   if(f.view===openingView.current&&next.scene.trained&&next.scene.plant&&!target&&!path){
+    if(framedPlant!==next.scene.plant){
+     framedPlant=next.scene.plant;
+     const shape=kqBedCanopyLayout(framedPlant,next.scene.shoot);
+     frameHeight=shape?shape.base.y-shape.tip.y:0;
+    }
+    routeView=openingPlantFrame(el,frameHeight);
+   }
    if(path?.automatic&&!gesture.current){
     if(!origin||!focus||followStart!==path.start){
      origin=lastCam.current;followStart=path.start;
@@ -595,7 +609,8 @@ export function KqBedEcosystem(props:BedProps){
   const el=dialog.current;if(!el||el.open)return;
   el.showModal();
   setPrevious(null);setTracked(null);setPicked(null);
-  setView(kqCutawayPreset("surface",{width:el.clientWidth||window.innerWidth,height:el.clientHeight||window.innerHeight},canExplore));
+  openingView.current=kqCutawayPreset("surface",{width:el.clientWidth||window.innerWidth,height:el.clientHeight||window.innerHeight},canExplore);
+  setView(openingView.current);
   setActive(true);
  };
  useEffect(()=>{
@@ -920,7 +935,7 @@ export function KqBedEcosystem(props:BedProps){
      onWheel={e=>{if(e.ctrlKey||!e.deltaY||actionLocked)return;const cam=lastCam.current;const ratio=e.deltaMode===1?17:e.deltaMode===2?180:1;update({...cam,y:cam.y+clamp(e.deltaY*ratio,-200,200)*canvas.current!.width/canvas.current!.clientWidth/transform.current.scale});}}/>
     {!clean&&<div inert={care.visible} className={css.chrome} data-air-menu={airOpen||undefined} data-bed-menu={dashboardOpen||undefined}>
     <header className={css.top}>
-     <div><h2 id={titleId}>Mon bac</h2><p>{replay===null?(chosen.phase??"Sol en repos"):"Relevé passé"}{replay===null&&previewMulch?` · Aperçu non posé : ${KQ_MULCH_LABELS[previewMulch]}`:chosen.spatial.cover? ` · ${KQ_MULCH_LABELS[chosen.spatial.cover]}`:""}</p>{replay===null&&activeIncidentNotices.length>0&&<p data-bed-incident-clue>{activeIncidentNotices.length} signe{activeIncidentNotices.length>1?"s":""} à surveiller · Relevés</p>}{canExplore&&chosen.foliageLabel&&<p data-bed-foliage={chosen.scene.foliageTone}>{chosen.foliageLabel}</p>}</div>
+     <div><h2 id={titleId}>Mon bac{replay===null&&running&&<> <KqBedPlantAge cycle={cycle} now={serverNow??observedAt}/></>}</h2><p>{replay===null?(chosen.phase??"Sol en repos"):"Relevé passé"}{replay===null&&previewMulch?` · Aperçu non posé : ${KQ_MULCH_LABELS[previewMulch]}`:chosen.spatial.cover? ` · ${KQ_MULCH_LABELS[chosen.spatial.cover]}`:""}</p>{replay===null&&activeIncidentNotices.length>0&&<p data-bed-incident-clue>{activeIncidentNotices.length} signe{activeIncidentNotices.length>1?"s":""} à surveiller · Relevés</p>}{canExplore&&chosen.foliageLabel&&<p data-bed-foliage={chosen.scene.foliageTone}>{chosen.foliageLabel}</p>}</div>
      <div className={css.topActions}><button type="button" onClick={()=>setClean(true)} disabled={!!locating||!!actionLocked||pbiOpen} aria-label="Masquer les commandes">Vue seule</button><button type="button" onClick={close} disabled={actionLocked||pbiBusy} className={css.exit}>Fermer <span aria-hidden="true">×</span></button></div>
     </header>
     {freshness==="unavailable"&&replay===null&&<p className={css.freshness} role="status">Dernier relevé conservé. Nouvelle tentative automatique.</p>}

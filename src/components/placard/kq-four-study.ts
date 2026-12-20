@@ -1,5 +1,7 @@
 // Pure simulation shared by the authoritative replay and the 2D study. Coordinates are registration marks in atlas.png.
 // Each path component after the original stem is a side, never a list index.
+import {naturalRays} from "./kq-plant-habit-light";
+import {basalFans, growAxis, natural, leader, type FanPose, type ShootPose} from "./kq-plant-habit";
 export type Point = [number, number];
 type Cut = { level: number; readings: number; frozen?: number; modern?:true; recut?:true };
 const lamps=["center","left","right","off"] as const;
@@ -36,6 +38,7 @@ export const trunkLeaves=[
   [907,1143],[880,1166],[879,1120]]),
 ].map((leaf,index)=>({...leaf,index,id:"base@"+index}));
 export function baseLeaves(state:Study){
+ if(natural(state))return basalFans(state);
  return trunkLeaves.filter(leaf=>!state.removed.includes(leaf.id));
 }
 function blade(name:string,tier:number,p:Point,outline:Point[]):Blade {
@@ -85,7 +88,8 @@ export type Branch = {
  nodes:Axil[]; induction:number; quality:number; weak:boolean; maturity:number;
  key:string; index:number; name:string; j:Point; angle:number; scale:number;
  tip:Point; extent:Point; points:Point[]; joins:Point[]; ready:boolean; cut?:Cut; canCut:boolean;
- leaves:{id:string; index:number; p:Point; name:string}[];
+ pose?:ShootPose;
+ leaves:{id:string; index:number; p:Point; name:string; tier?:number; pose?:FanPose}[];
  removed:number[]; severed:number[]; progress:number; bloom:number;
 };
 const scales=[0,.10,.17,.24,.31,.39,.47,.54];
@@ -97,6 +101,7 @@ function growth(age:number) {
 // tips interpolate. A cut locks the parent to its own age, even if its twin grows.
 export function branches(state:Study, ages:Record<string,number>={},includeDormant=false):Branch[] {
  const result:Branch[]=[];
+ const live=natural(state);
  const stripped=new Set(state.removed),lost=new Set(state.thinned);
  function append(key:string,index:number,name:string,j:Point,rotation:number,age:number,depth:number,legacy=false) {
   const part=parts[index],cut=state.cuts[key];
@@ -141,6 +146,7 @@ export function branches(state:Study, ages:Record<string,number>={},includeDorma
   const quality=bloom?(state.fill[key]??bloom)/bloom:0;
   const weak=depth>0&&progress>0&&!cut&&age>=4&&progress<Math.min(age*.45,3);
   result.push({nodes,induction,quality,weak,maturity:bloom,progress,bloom,leaves,removed,severed,canCut:ready&&(!cut||cut.level>0),key,index,name,j,angle,scale,points,joins,extent:local(part.tip),tip:cut?points[cut.level]:local(part.tip),ready,cut});
+  if(live)growAxis(result[result.length-1],state,depth,j,rotation);
  }
  parts.forEach((p,i)=>append(String(i),i,p.name,p.base,0,lastReading,0));
  for(const b of result){
@@ -150,7 +156,7 @@ export function branches(state:Study, ages:Record<string,number>={},includeDorma
    const direction=Math.atan2(parts[b.index].points[level][0]-parts[b.index].joins[level][0],
      parts[b.index].joins[level][1]-parts[b.index].points[level][1]);
    append(key,side===1?2:1,b.name+(side===1?" › D":" › G")+(level?"↑":"↓"),p,
-     b.angle+direction*(b.key.includes(":") ? .16 : .60)+side*.13,
+     live?b.angle*.62+side*.045:b.angle+direction*(b.key.includes(":") ? .16 : .60)+side*.13,
      state.ages[key]??(legacy?b.cut!.readings:0),key.split(":").length-1,legacy);
   }
  }
@@ -162,7 +168,8 @@ export function canSection(b:Branch,level:number){
 }
 export function cutImpact(b:Branch,level:number){
  if(!canSection(b,level))return 0;
- return b.leaves.filter(l=>parts[b.index].leaves[l.index].tier>level).length;
+ const lastTier=level===1&&b.pose?b.pose.upper:level;
+ return b.leaves.filter(l=>(l.tier??parts[b.index].leaves[l.index].tier)>lastTier).length;
 }
 export function defoliate(state:Study,id:string):Study {
  if(state.stage!==3)return state;
@@ -290,6 +297,11 @@ function shape(state:Study){
  for(const b of axes){
   if(!b.scale)continue;
   const part=parts[b.index],cs=Math.cos(b.angle),sn=Math.sin(b.angle);
+  if(b.pose){
+   for(const l of b.leaves)if(l.pose)blades.push({id:l.id,p:l.p,poly:l.pose.mask});
+   stems.push({id:b.key,open:true,poly:b.pose.line});
+   continue;
+  }
   for(const {index,id,p} of b.leaves){
    const poly=part.leaves[index].mask.map(([x,y]):Point=>{
     const dx=x-part.base[0],dy=y-part.base[1];
@@ -303,10 +315,10 @@ function shape(state:Study){
 }
 // Shared by the simulation and the overlay. Disc positions are UI only.
 export const probes=[-4,-2,0,2,4] as const;
-function lightSampler(shapes:Obstacle[],on:boolean){
- const ray=lightMap(shapes,0);
+function lightSampler(shapes:Obstacle[],on:boolean,naturalRay?:ReturnType<typeof naturalRays>){
+ const ray=naturalRay?null:lightMap(shapes,0);
  return (p:Point,id:string)=>{
-  const stops=probes.map(dx=>ray([p[0]+dx,p[1]],id));
+  const stops=probes.map(dx=>naturalRay?naturalRay(p,dx,id):ray!([p[0]+dx,p[1]],id));
   const mask=stops.map(hit=>on&&hit===null);
   const direct=mask.filter(Boolean).length/probes.length;
   return {field:Number(on),direct,light:on?.25+.75*direct:0,mask,stops};
@@ -321,8 +333,19 @@ function baselineDirect(){
 }
 export function exposure(state:Study,vigor=1){
  const {axes,blades,stems}=shape(state);
- const lightAt=lightSampler([...blades,...stems],state.lamp!=="off");
- const baseline=baselineDirect();
+ const live=natural(state);
+ const lightAt=lightSampler([...blades,...stems],state.lamp!=="off",live?naturalRays(state,axes):undefined);
+ // Compare with the same internode lengths and intact foliage. A change
+ // of height must not be attributed to an earlier gesture on another floor.
+ const trained=Object.keys(state.angles).length>0||state.removed.length>0;
+ let baseline:Map<string,number>|undefined;
+ if(!live)baseline=baselineDirect();
+ else if(trained){
+  const intact={...state,angles:{},removed:[]};
+  const reference=branches(intact,{},true);
+  const sample=lightSampler([],true,naturalRays(intact,reference));
+  baseline=new Map(reference.flatMap(b=>b.nodes.map(n=>[n.childKey,sample(n.p,b.key).direct])));
+ }
  const leaves=blades.map(({id,p,poly})=>({id,p,...lightAt(p,id),surface:area(poly)/unitArea}));
  const capture=leaves.reduce((sum,l)=>sum+l.surface*l.light,0);
  // The first intact apex inhibits its axils. A sustained bend can release
@@ -338,7 +361,7 @@ export function exposure(state:Study,vigor=1){
   // illumination but is not a second tie on every descendant.
   const bend=Math.max(0,Math.min(1,(Math.abs(state.angles[b.key]??0)-.38)/.58));
   const remembered=state.lightHistory?.[n.childKey];
-  const first=remembered?.first??baseline.get(n.childKey)??light.direct;
+  const first=(live?undefined:remembered?.first)??baseline?.get(n.childKey)??light.direct;
   const brightening=light.direct>=.6-1e-8&&light.direct-first>=.2-1e-8;
   const streak=brightening?Math.min(2,(remembered?.streak??0)+1):0;
   // A cut releases the axils immediately; a bend or light gain only
@@ -380,7 +403,10 @@ export function exposure(state:Study,vigor=1){
   // Flowering sites can begin filling while an established axis finishes
   // elongating; both uses draw from the very same gain for this reading.
   const reproductive=state.flowering&&t.progress>=floralReadiness&&t.bloom<1;
-  const length=Math.min(lastReading-t.progress,gain*(reproductive?.28:1));
+  // Main growth and axillary release use the same light and injury budget.
+  // Primary axes start as small shoots and elongate over the growth window.
+  const rate=live&&!t.key.includes(":")?(t.key===leader?.31:state.cuts[leader]?.72:.48):1;
+  const length=Math.min(lastReading-t.progress,gain*(reproductive?.28:rate));
   const floral=reproductive?gain-length:0;
   const induce=Math.min(1-t.induction,floral);
   const fill=t.induction===1?Math.min(1-t.bloom,floral/4):0;
@@ -414,7 +440,12 @@ export function exposure(state:Study,vigor=1){
  const forks=axes.filter(b=>!b.key.includes(":")).map(b=>({key:b.key,p:b.j,...lightAt(b.j,b.key)}));
  // Extra attachment marks do not create sites or compete for plant supply.
  const joins=axes.flatMap(b=>{
-  if(b.cut||b.progress<1||b.scale<=0)return [];
+  if(b.progress<1||b.scale<=0)return [];
+  if(b.pose){
+   const p=b.pose.endPair;
+   return p?[{key:b.key,p,...lightAt(p,b.key)}]:[];
+  }
+  if(b.cut)return [];
   const part=parts[b.index],fans=part.leaves.filter(l=>l.tier===2);
   if(!fans.length)return [];
   const [x0,y0]=part.points[1],[x1,y1]=part.tip;
@@ -424,7 +455,7 @@ export function exposure(state:Study,vigor=1){
   const p:Point=[b.j[0]+b.scale*(cs*dx-sn*dy),b.j[1]+b.scale*(sn*dx+cs*dy)];
   return [{key:b.key,p,...lightAt(p,b.key)}];
  });
- const basal:Point=[(parts[1].base[0]+parts[2].base[0])/2,trunkLeaves[2].p[1]];
+ const basal:Point=live?[360,507]:[(parts[1].base[0]+parts[2].base[0])/2,trunkLeaves[2].p[1]];
  joins.push({key:"trunk",p:basal,...lightAt(basal,"trunk")});
  return {joins,forks,tips,leaves,nodes,capture,factor,demand,floretDemand,budget,spent,health,quality,uniformity,mass,allocation,starts,lateral};
 }
@@ -444,7 +475,7 @@ export function advance(state:Study,vigor=1):Study {
   if(n.status!=="removed"&&!n.floretInduction&&n.status!=="growing"){
    const old=lightHistory[n.childKey];
    const streak=factor>0?n.streak:0;
-   if((factor>0&&!old)||(old&&old.streak!==streak)){
+   if((factor>0&&(!old||(natural(state)&&old.first!==n.first)))||(old&&old.streak!==streak)){
     lightHistory[n.childKey]={first:n.first,streak};changed=true;
    }
   }

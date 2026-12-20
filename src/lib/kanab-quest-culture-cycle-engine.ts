@@ -17,11 +17,12 @@ const foliarSurface = (study: Study) => exposure(study).leaves.reduce((total, le
 
 function rootDemandAt(state: KqGameState, cycle: KqCultureCycle, index: number, at: number) {
   if (index < 1 || index > 3 || !state.plantCare || !supportsKqPlantCare(state)) return undefined;
-  const baseline = getKqPlantView(cycle, at);
-  if (state.plantCare.checkpoint.tick > baseline.tick) return undefined;
-  const witness = foliarSurface(baseline.study);
+  // Use the matched control, including for crops started under the older geometry.
+  const view = getKqPlantView(cycle, at, state.plantCare);
+  if (state.plantCare.checkpoint.tick > view.scheduled) return undefined;
+  const witness = foliarSurface(view.control);
   if (!(witness > 0)) return undefined;
-  const current = foliarSurface(getKqPlantView(cycle, at, state.plantCare).study);
+  const current = foliarSurface(view.study);
   // Use geometric surface, not captured light. A tie does not change demand
   // instantly; only eventual new growth does. The floor is maintenance.
   return Math.max(250, Math.min(1250, Math.round(1000 * current / witness)));

@@ -1,3 +1,4 @@
+import { naturalStudy, natural } from "../components/placard/kq-plant-habit";
 import { advance, defoliate, exposure, flower, illuminate, initialStudy, maxAngle, orient, section, thin, type Study } from "../components/placard/kq-four-study";
 import type { KqCultureCycle } from "./kanab-quest-culture-cycle";
 import type { KqGameState } from "./kanab-quest-game";
@@ -73,7 +74,7 @@ function readingAt(cycle:KqCultureCycle,tick:number) {
   return tick<=flowering?start+Math.ceil(tick*(bloom-start)/flowering):
     bloom+Math.ceil((tick-flowering)*(finish-bloom)/(harvest-flowering));
 }
-function makePlant():Study { return {...initialStudy(),stage:3,lamp:"center"}; }
+function makePlant():Study { return naturalStudy(initialStudy()); }
 function directAt(study:Study,cycle:KqCultureCycle,at:number,powerOutage:boolean) {
   // Instantaneous illumination only affects the preview, not accumulated work.
   return illuminate(study,powerOutage||kqPlantEnvironment(cycle,at).directLight===false?"off":"center");
@@ -111,7 +112,7 @@ export function getKqPlantView(cycle: KqCultureCycle, serverNow: number, plantCa
   const tick = Math.max(scheduled,previousTick ?? 0);
   const canAct = activeClock && !cycle.migratedAt && !cycle.harvestedAt && serverNow >= start && serverNow < finish;
   const reached=checkpointAt(cycle,plantCare,tick);
-  return {study:directAt(reached.study,cycle,serverNow,powerOutage), tick, canAct, revision};
+  return {study:directAt(reached.study,cycle,serverNow,powerOutage), control:reached.control, tick, scheduled, canAct, revision};
 }
 export function supportsKqPlantCare(state: KqGameState) {
   return state.rulesVersion === 3 && state.warehouse?.version === 2 && !!state.warehouse.zoneId
@@ -169,6 +170,10 @@ function isStudy(study:unknown):study is Study {
     const map=study[name];
     if(!record(map)||Object.entries(map).some(([key,value])=>!axis.test(key)||!number(value)))return false;
   }
+  // Legacy saves never stored elongation on any of the four primary axes.
+  // Reject partial tuples. An intact axis must never silently disappear.
+  const roots=["0","1","2","3"].map(id=>(study.progress as Record<string,number>)[id]);
+  if(roots.some(v=>v!==undefined)&&!roots.every(v=>v>=1&&v<=7))return false;
   if(!record(study.angles)||Object.entries(study.angles).some(([key,value])=>
     !axis.test(key)||typeof value!=="number"||!Number.isFinite(value)||Math.abs(value)>maxAngle))return false;
   if(!record(study.cuts)||Object.entries(study.cuts).some(([key,value])=>
@@ -189,7 +194,8 @@ export function isKqPlantCheckpoint(raw:unknown):raw is KqPlantCheckpoint {
   return record(raw)&&Object.keys(raw).length===5&&raw.version===2&&typeof raw.zoneId==="string"
     &&!!raw.zoneId.trim()&&raw.zoneId.length<=80&&integer(raw.revision,Number.MAX_SAFE_INTEGER)&&raw.revision>0
     &&isEntry(raw.last)&&record(raw.checkpoint)&&Object.keys(raw.checkpoint).length===3
-    &&raw.checkpoint.tick===raw.last.tick&&isStudy(raw.checkpoint.study)&&isStudy(raw.checkpoint.control);
+    &&raw.checkpoint.tick===raw.last.tick&&isStudy(raw.checkpoint.study)&&isStudy(raw.checkpoint.control)
+    &&natural(raw.checkpoint.study)===natural(raw.checkpoint.control);
 }
 export function isKqPlantSave(state: KqGameState) {
   const care = state.plantCare;
