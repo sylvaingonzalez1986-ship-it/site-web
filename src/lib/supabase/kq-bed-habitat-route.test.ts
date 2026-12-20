@@ -12,6 +12,8 @@ import {GET,POST} from "@/app/api/arena/placard/warehouse/medium/route";
 import {KQ_MEDIUM_ACCOUNT} from "@/lib/kq-medium-recipes";
 
 const url="http://localhost/api/arena/placard/warehouse/medium";
+const topUp={action:"bed-mulch-topup",origin:"buy",material:"leaves",expectedCents:500,expectedMinutes:30,
+ expectedSince:"2026-12-19T10:00:00.123456+00:00",expectedArea:1,expectedPercent:40};
 describe("remise à jour des relevés du bac",()=>{
  beforeEach(()=>{
    vi.resetAllMocks();deps.rate.mockResolvedValue({allowed:true});deps.session.mockResolvedValue({customerId:"owner"});
@@ -28,6 +30,7 @@ describe("remise à jour des relevés du bac",()=>{
  it.each([
    {action:"bed-olla-install",litres:6,x:450,expectedCents:2600},
    {action:"bed-olla-refill"},
+   topUp,
    {action:"bed-topdress",origin:"collect",material:"garden-greens",expectedCents:0,expectedMinutes:90}
  ])("règle les arrosages avant $action et ne relance pas le calcul des cycles",async fields=>{
    const requestKey="4cbce7ad-f7d2-48c3-85ce-f215b4439772";
@@ -43,6 +46,26 @@ describe("remise à jour des relevés du bac",()=>{
    expect(deps.care.mock.invocationCallOrder[0]).toBeLessThan(deps.rpc.mock.invocationCallOrder[0]);
    expect(deps.cycles).not.toHaveBeenCalled();
    expect(deps.rpc).toHaveBeenCalledWith("rpc_kq_medium",{p_user_id:"owner",p_request_key:requestKey,p_command:command});
+ });
+ it("verrouille le compte et le devis du complément avant les soins et explique les refus du serveur",async()=>{
+   const command={...topUp,zoneId:"bac",expectedRevision:2,requestKey:"4cbce7ad-f7d2-48c3-85ce-f215b4439772"};
+   const post=(changes:object,account="owner")=>POST(new Request(url,{method:"POST",
+    headers:{"Content-Type":"application/json",[KQ_MEDIUM_ACCOUNT]:account},body:JSON.stringify({...command,...changes})}));
+   expect((await post({},"other")).status).toBe(409);
+   for(const changed of [{expectedSince:undefined},{expectedSince:"2026"},{expectedSince:"hier"},{material:"jute"},
+    {expectedPercent:0},{expectedPercent:101},{expectedPercent:2.5},{expectedArea:0},{expectedMinutes:1},
+    {expectedCents:-1},{expectedRevision:undefined},{origin:"free"},{quantity:200}]){
+    expect((await post(changed)).status).toBe(400);
+   }
+   expect(deps.care).not.toHaveBeenCalled();expect(deps.rpc).not.toHaveBeenCalled();
+   for(const [code,label] of [["kq_bed_mulch_full","paillage est plein"],["kq_bed_mulch_changed","quantité"],
+     ["kq_bed_mulch_root_pending","relevé racinaire est en attente. Actualise le bac"],
+     ["kq_bed_mulch_unavailable","ne peut plus être complété"],["kq_medium_stock","stock libre"]]){
+    deps.rpc.mockResolvedValueOnce({data:null,error:{message:code}});
+    const response=await post({});
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toContain(label);
+   }
  });
  it("sert le journal à deux lecteurs, sans régler la prochaine échéance de culture",async()=>{
    const snapshot={cashCents:10000,livingSoil:{beds:{bac:{timeline:{events:[{kind:"sow",at:"2026-12-14T08:30:00Z"}]}}}}};

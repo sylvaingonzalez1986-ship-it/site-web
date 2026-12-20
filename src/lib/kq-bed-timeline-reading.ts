@@ -4,7 +4,7 @@ import {formatKqBedWaterIndex,KQ_BED_WATER_LAYER_NAMES} from "./kq-bed-water-rea
 import type {KqBedTimeline,KqBedTimelineCheckpoint,KqBedTimelineEvent} from "./kq-medium-recipes";
 
 const dateFormat=new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Paris"});
-const knownKind=new Set(["mulch","remove","water","sow","close","introduce","relocate","bed-companion-plant","bed-companion-prune","bed-companion-remove","bed-companion-water","basil-arrival-blocked"]);
+const knownKind=new Set(["mulch","mulch-topup","remove","water","sow","close","introduce","relocate","bed-companion-plant","bed-companion-prune","bed-companion-remove","bed-companion-water","basil-arrival-blocked"]);
 export const kqBedDate=(value:unknown)=>typeof value==="string"&&Number.isFinite(Date.parse(value))?dateFormat.format(new Date(value)):null;
 const count=(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0;
 const point=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&n<=100;
@@ -36,6 +36,7 @@ export function describeKqBedTimelineEvent(e:KqBedTimelineEvent) {
    return moved?`${relocatedLabels[moved[1]]} nº ${moved[2]} déplacé hors du bac`:"Excédent de population réduit";
   }
   case "introduce": return e.detail&&own(introLabels,e.detail)?introLabels[e.detail]:"Habitants introduits";
+  case "mulch-topup": return e.detail&&own(KQ_MULCH_LABELS,e.detail)?`Paillage complété · ${KQ_MULCH_LABELS[e.detail as KqMulchCode]}`:"Paillage complété";
   case "mulch": return e.detail&&own(KQ_MULCH_LABELS,e.detail)?KQ_MULCH_LABELS[e.detail as KqMulchCode]+" : paillage posé":"Paillage modifié";
  }
 }

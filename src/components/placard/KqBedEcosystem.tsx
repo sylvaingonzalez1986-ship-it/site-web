@@ -1198,7 +1198,8 @@ export function KqBedEcosystem(props:BedProps){
       {Object.entries(bed.faunaPlacements??{}).length>0&&<p data-bed-release-sites>Dépôts enregistrés : {Object.entries(bed.faunaPlacements??{}).map(([kind,p])=>
        `${kind==="springtails"?"Collemboles":kind==="woodlice"?"Cloportes":KQ_BED_WORM_LABELS[kind as typeof KQ_BED_WORM_GUILDS[number]].name} · ${KQ_BED_WATER_LAYER_NAMES[p.layer]} à ${Math.round(p.x/10)} %`).join(" ; ")}.</p>}
       {bed.companionLitter?.fragments!==undefined&&<p data-bed-food-chain>Litière des compagnes : {bed.companionLitter.fresh} fraîche · {bed.companionLitter.fragments} fragmentée · {bed.companionLitter.processed} transformée. <small>Seule la matière transformée peut restituer de l’azote.</small></p>}
-      {chosen.spatial.decay!==null&&<p>Paillage transformé : {Math.round(chosen.spatial.decay*100)} % · indice de jeu.</p>}
+      {chosen.spatial.remainingPercent!=null?<p>Paillage restant · {chosen.spatial.remainingPercent} % d’une couche.</p>
+       :chosen.spatial.decay!==null&&<p>Paillage transformé : {Math.round(chosen.spatial.decay*100)} % · indice de jeu.</p>}
       {chosen.scene.galleryDepths&&<p data-bed-observed-galleries>Galeries (surface · milieu · fond) : {chosen.scene.galleryDepths.join(" · ")} · indices de jeu.</p>}
       {chosen.scene.gallerySegments&&<p data-bed-gallery-segments>{chosen.scene.gallerySegments.length} segments relevés · {chosen.scene.gallerySegments.filter(g=>g.open>0).length} ouverts au moins en partie.</p>}
       <p>Réserve : {chosen.reserve}/4{chosen.pending?` · ${chosen.pending==="residues"?"Résidus":"Lombricompost"} en transformation`:""}</p></div><div className={css.noteActions}>

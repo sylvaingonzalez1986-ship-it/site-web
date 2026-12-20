@@ -38,15 +38,17 @@ describe("Lecture de la coupe",()=>{
     expect(svg).not.toContain('data-gallery-layer="deep"');
   });
   it("montre moins de fragments quand le vrai bilan du paillage avance",()=>{
-    const fragments=(decomposedPercent:number,reactive=true)=> {
+    const fragments=(decomposedPercent:number,reactive=true,addedPercent=0)=> {
       const bed=observed({});
       bed.mulch={code:"leaves",active:true,since:"2026-01-01",until:"2026-01-10"};
       bed.mulchNutrients={returned:{n:0,p:0,k:0},layer:{reactive,decomposedPercent,
         released:{n:0,p:0,k:0},remaining:{n:1,p:1,k:1}}};
+      if(addedPercent)bed.mulchTopUp={remainingPercent:100,addedPercent,reason:"full"};
       return (renderToStaticMarkup(createElement(KqBedAquarium,{bed,running:true})).match(/data-mulch-fragment/g)??[]).length;
     };
     expect(fragments(0)).toBe(117);
     expect(fragments(50)).toBeLessThan(117);
+    expect(fragments(50,true,50)).toBe(117);
     expect(fragments(100)).toBe(0);
     expect(fragments(100,false)).toBe(117);
   });

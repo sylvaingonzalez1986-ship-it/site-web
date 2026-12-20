@@ -3,6 +3,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {expect,it} from "vitest";
 import type {KqBedHabitat,KqLivingBed,KqMediumSnapshot} from "@/lib/kq-medium-recipes";
 import {getKqBedLitterActivity} from "@/lib/kq-bed-litter-activity";
+import {projectBedSpatial} from "@/lib/kq-bed-spatial";
 import {getKqBedNutrientRoute} from "@/lib/kq-bed-nutrient-route";
 import {KqBedMulchPanel} from "./KqBedMulchPanel";
 import {KQ_MULCH_LABELS,KQ_TERRALBA_SURFACE,getKqMulchQuote,type KqMulchCode,type KqMulchOption} from "@/lib/kq-bed-mulch";
@@ -14,11 +15,60 @@ const active:KqBedHabitat={active:true,pressure:"none",dry:0,air:0,balanced:0,sa
 const colony={points:0,capacity:3,status:"absent"} as const;
 const bare:KqLivingBed={area:1,volumeMl:250000,revision:1,cycles:0,covered:false,springtails:false,careDue:false,
  feedReadyAt:null,reserve:2,colonies:{worms:colony,springtails:colony,recycleSteady:false,fastCompost:false,canRelocate:false,habitat:active}};
-const page=(bed:KqLivingBed,startLive=true,minutes=720,options=mulchOptions)=>{
+const page=(bed:KqLivingBed,startLive=true,minutes=720,options=mulchOptions,leaves=0,cash=9000)=>{
  const living:NonNullable<KqMediumSnapshot["livingSoil"]>={mlPerM2:250000,springtailPriceCents:450,compostFree:0,beds:{bac:bed},
-  mulchOptions:options,mulchDuringCulture:startLive,mulchWorkMinutes:minutes};
- return renderToStaticMarkup(createElement(KqBedMulchPanel,{bed,living,zoneId:"bac",running:true,cash:9000,busy:false,choose:()=>{},refresh:()=>{}}));
+  mulchOptions:options,mulchDuringCulture:startLive,mulchWorkMinutes:minutes,mulchStock:{leaves}};
+ return renderToStaticMarkup(createElement(KqBedMulchPanel,{bed,living,zoneId:"bac",running:true,cash,busy:false,choose:()=>{},refresh:()=>{}}));
 };
+
+const leaves:KqLivingBed={...bare,mulch:{code:"leaves",active:true,since:"2026-12-10T12:00:00Z",until:"2026-12-20T12:00:00Z"},
+ mulchNutrients:{layer:{reactive:true,decomposedPercent:19,released:{n:0,p:0,k:3},remaining:{n:6,p:3,k:4}},returned:{n:0,p:0,k:3}},
+ mulchTopUp:{remainingPercent:81,addedPercent:0,percent:19,quantity:.19,units:1,
+  offers:{buy:{cents:500,minutes:30},collect:{cents:0,minutes:150},stock:{cents:0,minutes:30}}}};
+
+it("affiche le reliquat des feuilles puis l’ajout, les devis du serveur et le retrait distinct",()=>{
+ const html=page(leaves).replace(/\s+/g," ");
+ expect(html).toMatch(/role="meter" aria-label="Feuilles mortes".*aria-valuenow="81".*81 % restants.*Compléter le paillage.*19 % d’une couche.*0,19 m².*Acheter 1 m².*5\s€ · 30 min.*0,81 m² à garder en réserve.*0\s€ · 2 h 30.*Retirer le paillage.*Actualiser le bac/);
+ expect(html).toContain("Même matière uniquement");
+ expect(html).toContain("Aucun nutriment immédiat");
+ expect(html).not.toMatch(/Un seul dépôt|Retire l’ancien|Choisir la matière/);
+ expect(html).toMatch(/data-mulch-topup-origin="stock"[^>]*disabled.*Stock insuffisant/);
+ expect(html).not.toMatch(/data-mulch-topup-origin="buy"[^>]*disabled/);
+ const limited=page(leaves,true,30,mulchOptions,.19,499).replace(/\s+/g," ");
+ expect(limited).toMatch(/data-mulch-topup-origin="stock".*0,19 m² en réserve.*data-mulch-topup-origin="buy"[^>]*disabled.*Budget insuffisant.*data-mulch-topup-origin="collect"[^>]*disabled.*Temps insuffisant/);
+ expect(limited).not.toMatch(/data-mulch-topup-origin="stock"[^>]*disabled/);
+});
+
+it("dessine la couverture complétée en conservant la décomposition de la couche initiale",()=>{
+ const full:KqLivingBed={...leaves,mulchTopUp:{remainingPercent:100,addedPercent:19,reason:"full"}};
+ expect(projectBedSpatial(leaves).decay).toBe(.19);
+ expect(projectBedSpatial(full)).toMatchObject({decay:0,remainingPercent:100});
+ const html=page(full);
+ expect(html).toContain("100 % restants");
+ expect(html).toContain("Décomposition de la couche initiale · 19 %");
+ expect(html).toContain("Déjà ajouté · 19 %");
+ expect(html).toContain("Attends que la décomposition libère de la place");
+ expect(html).not.toContain("data-mulch-topup-origin");
+ expect(html).toContain("data-mulch-remove");
+});
+
+it("explique chaque refus, y compris les anciens relevés et la jute, sans inventer de devis",()=>{
+ for(const [bed,label] of [
+  [{...leaves,careDue:true},"Remets d’abord le bac"],
+  [{...leaves,mulchTopUp:{reason:"limit",remainingPercent:52,addedPercent:100}},"limite pour cette pose"],
+  [{...leaves,mulchTopUp:undefined},"Actualise le bac"],
+  [{...leaves,mulchTopUp:undefined,mulchNutrients:undefined},"couvert ancien"],
+  [{...leaves,mulch:{...leaves.mulch!,active:false}},"La protection est terminée"],
+  [{...leaves,mulch:{...leaves.mulch!,code:"jute"},mulchTopUp:null,mulchNutrients:undefined},"toile de jute ne se décompose pas"]
+ ] as const){
+  const html=page(bed);
+  expect(html).toMatch(/data-mulch-topup="true"[^>]*disabled[^>]*aria-describedby/);
+  expect(html).toContain(label);
+  expect(html).not.toContain("data-mulch-topup-origin");
+ }
+ expect(page(leaves,false)).toContain("entre deux cultures");
+ expect(page({...leaves,mulchTopUp:null,mulchNutrients:undefined})).not.toContain('role="meter"');
+});
 
 it("propose le paillage et son coût sur une culture manuelle prise en charge",()=>{
  const html=page(bare);

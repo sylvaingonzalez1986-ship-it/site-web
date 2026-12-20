@@ -11,6 +11,8 @@ const root=process.cwd(), output=resolve(root,"output/bed-active-worms"),port=Nu
 await mkdir(output,{recursive:true});
 const mediumPort=Number(process.env.KQ_TEST_MEDIUM_LOOPBACK_PORT)||0;
 assert.ok(!mediumPort||Number.isInteger(mediumPort)&&mediumPort>1024&&mediumPort<65536);
+const mulchWidth=Number(process.env.KQ_TEST_MULCH_WIDTH)||0;
+assert.ok(!mulchWidth||mediumPort&&[320,390].includes(mulchWidth));
 const mediumPath="/api/arena/placard/warehouse/medium";
 const server=await createServer({root,cacheDir:resolve(output,"cache"),configFile:false,define:{"process.env.NODE_ENV":JSON.stringify("development")},optimizeDeps:{include:["lucide-react"],exclude:["next/image"]},resolve:{alias:{"@":resolve(root,"src")},dedupe:["react","react-dom"]},server:{watch:null,fs:{allow:[root,resolve(root,"node_modules")]},host:"127.0.0.1",port,strictPort:true,proxy:mediumPort?{[mediumPath]:`http://127.0.0.1:${mediumPort}`}:undefined},plugins:[{
  enforce:"pre",name:"bed-active-worms",configureServer(s){s.middlewares.use((req,res,next)=>{if(!req.url.match(/^\/(\?|$)/))return next();res.setHeader("Content-Type","text/html");res.end('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;background:#143731;color:#fdf1d5;font:16px system-ui}</style><div id="root"></div><script type="module" src="/scripts/fixtures/kq-active-bed-worms.jsx"></script>');});},
@@ -23,7 +25,7 @@ try{
  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
  // Safari toolbars and landscape use a smaller visible area than the nominal screen.
  const compact=process.env.KQ_TEST_COMPACT_PHONE==="1";
- const formats=mediumPort?[[390,664]]:compact?[[320,502],[390,664],[430,736],[844,320]]:[[320,640],[390,844],[844,390]];
+ const formats=mulchWidth?[[mulchWidth,mulchWidth===320?502:664]]:mediumPort?[[390,664]]:compact?[[320,502],[390,664],[430,736],[844,320]]:[[320,640],[390,844],[844,390]];
  if(process.env.KQ_TEST_CUTAWAY==="1")formats.push([1440,900]);
  for(const [width,height] of formats){
   const page=await browser.newPage();
@@ -32,6 +34,58 @@ try{
   const wait=selector=>page.waitForSelector(selector,{visible:true,timeout:14000});
   const act=async selector=>{const el=await wait(selector);await el.evaluate(async e=>{e.scrollIntoView({block:"center"});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const box=e.getBoundingClientRect();const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);if(!e.contains(hit))throw new Error("Target covered: "+e.innerText+" by "+hit?.outerHTML.slice(0,200));});await el.tap();};
   const button=(label)=>"::-p-xpath(//dialog[@open]//button[normalize-space(.)='"+label+"'])";
+  if(mulchWidth){
+   // The SQL fixture owns the account, clock and prices, including the lost first reply.
+   const panel="dialog[open] [data-cutaway-panel=mulch]";
+   const summary=panel+" summary[data-mulch-topup]",source=panel+" [data-mulch-topup-origin=buy]";
+   const confirm=panel+" [data-bed-confirmation]",submit=confirm+" [data-primary]";
+   const enter=async viaShop=>{
+    await act("[data-bed-ecosystem-open]");
+    if(viaShop){
+     await selectKqBedCarouselCommand(page,"shop",act);
+     await act("[data-zone-open]");await act(button("Paillage"));
+    }else{
+     await act("[data-cutaway-dashboard] [data-bed-panel=reserve]");
+     await act("dialog[open] [data-bed-organic-mulch]");
+    }
+    await wait(panel+" [data-mulch-current]");
+   };
+   const check=async name=>{
+    const layout=await page.$eval(panel,p=>({
+     overflow:Math.max(p.scrollWidth-p.clientWidth,document.documentElement.scrollWidth-innerWidth),
+     short:[...p.querySelectorAll("[data-mulch-topup],[data-mulch-topup-origin],[data-mulch-remove],[data-bed-confirmation] button")]
+      .filter(el=>el.offsetWidth&&el.getBoundingClientRect().height<44).map(el=>el.innerText),
+    }));
+    assert.ok(layout.overflow<=1,`${width} px · débordement de ${layout.overflow} px`);
+    assert.deepEqual(layout.short,[]);
+    await page.screenshot({path:resolve(output,`${width}-paillage-${name}.png`)});
+   };
+   const requests=[];
+   page.on("request",r=>{if(r.method()==="POST"&&new URL(r.url()).pathname===mediumPath)requests.push(JSON.parse(r.postData()));});
+   await page.goto(`http://127.0.0.1:${port}/?organique&http-medium`);
+   await enter(width===320);
+   await wait(panel+' [role=meter][aria-valuenow="81"]');
+   await check("avant");
+   await page.focus(summary);await page.keyboard.press("Enter");
+   await wait(source);await act(source);await wait(confirm);
+   assert.match(await page.$eval(confirm,el=>el.textContent),/5\s€.*30 min.*19 %.*0,19 m².*feuilles mortes.*0,81 m²/);
+   await check("devis");await act(confirm+" button:last-child");
+   await page.waitForFunction(s=>document.activeElement?.matches(s),{},source);
+   assert.deepEqual(requests,[]);
+   await act(source);await wait(submit);
+   await page.$eval(submit,el=>el.addEventListener("click",()=>queueMicrotask(()=>el.click()),{once:true}));
+   await act(submit);await wait(confirm+" [role=alert]");
+   assert.equal(requests.length,1);
+   assert.match(await page.$eval(confirm,el=>el.textContent),/Réponse perdue/);
+   await act(submit);await wait(panel+' [role=meter][aria-valuenow="100"]');
+   await page.waitForFunction(()=>document.activeElement?.hasAttribute("data-mulch-current"));
+   assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);
+   await check("apres");await page.reload();await enter(width!==320);
+   await wait(panel+' [role=meter][aria-valuenow="100"]');
+   await wait(panel+" [data-mulch-topup]:disabled");await wait(panel+" [data-mulch-remove]:enabled");
+   assert.equal(requests.length,2);assert.deepEqual(errors,[]);
+   await page.close();continue;
+  }
   if(process.env.KQ_TEST_FOUR_MENUS==="1"){
    const visit=async (mode="installed")=>{
     await page.goto(`http://127.0.0.1:${port}/?four&air-menu&trefle&grown&individu&canopy=veg&feeding&ollas&myco&organique&pbi&depot&${mode}`);

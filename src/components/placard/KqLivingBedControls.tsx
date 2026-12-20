@@ -304,6 +304,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
    {error&&<p role="alert">{error}</p>}
    <div className={mixStyles.bedActions}>
     <button type="button" className={board.control} data-primary data-sylvain-target={offer.command.action==="bed-mix"||offer.command.action==="bed-fill"?"prepare-bed-confirm":undefined} disabled={busy} onClick={async()=>{
+      const mulch=offer.command.action==="bed-mulch-topup"?confirmHeading.current?.closest<HTMLElement>("[data-bed-mulch]"):null;
       const companions=confirmHeading.current?.closest<HTMLElement>("[data-bed-companions]");
       if(await load({cmd:offer.command})){
        setNotice(offer.result);setOffer(null);
@@ -312,6 +313,12 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
        if(offer.reprice){await load({cmd:offer.reprice});return;}
        const filled=offer.command.action==="bed-fill"||offer.command.action==="bed-mix";
        requestAnimationFrame(()=>{
+        if(mulch?.isConnected){
+         const current=mulch.querySelector<HTMLElement>("[data-mulch-current]");
+         current?.focus({preventScroll:true});
+         current?.scrollIntoView({block:"nearest"});
+         return;
+        }
         if(companions?.isConnected){
          const command=offer.command;
          const rows=Array.from(companions.querySelectorAll<HTMLElement>("[data-bed-companion]"));
@@ -536,7 +543,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
     sow:"Le bac est prêt pour le semis.",
    }[readiness.action]}</p>
    {reserveActions}
-   {offer&&(!colonies||!["bed-worms","bed-fauna","bed-woodlice","bed-relocate-fauna","bed-water-rest","bed-arthropod-reseed","bed-fauna-reseed","bed-fauna-reinforce","bed-mycorrhiza-inoculate"].includes(offer.command.action))&&!["bed-mulch","bed-mulch-store","bed-mulch-remove","bed-remove","bed-fauna"].includes(offer.command.action)&&confirm}
+   {offer&&(!colonies||!["bed-worms","bed-fauna","bed-woodlice","bed-relocate-fauna","bed-water-rest","bed-arthropod-reseed","bed-fauna-reseed","bed-fauna-reinforce","bed-mycorrhiza-inoculate"].includes(offer.command.action))&&!["bed-mulch","bed-mulch-store","bed-mulch-remove","bed-mulch-topup","bed-remove","bed-fauna"].includes(offer.command.action)&&confirm}
    </div>
 </>;
  }
@@ -559,7 +566,8 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
  }
  function renderMulch(chooseAction:typeof choose,confirm:ReactNode,inside=false){
   if(!zone||!living||!view||!bed)return null;
-  return <>    <KqBedMulchPanel embedded key={zoneId} bed={bed} living={living} zoneId={zoneId} running={zone.running} busy={disabled||busy||!!offer} cash={view.cashCents} choose={chooseAction} onPreview={setPreviewMulch} onSeeCutaway={inside?undefined:showCutaway} refresh={()=>void load({refreshDue:true})}/>
+  return <>
+    <KqBedMulchPanel embedded key={zoneId} topUpConfirmation={offer?.command.action==="bed-mulch-topup"?confirm:null} bed={bed} living={living} zoneId={zoneId} running={zone.running} busy={disabled||busy||!!offer} cash={view.cashCents} choose={chooseAction} onPreview={setPreviewMulch} onSeeCutaway={inside?undefined:showCutaway} refresh={()=>void load({refreshDue:true})}/>
     {!living.mulchOptions&&<p>{coverLabel} · Aucun changement de paillage disponible ici.</p>}
     {offer&&["bed-mulch","bed-mulch-store","bed-mulch-remove"].includes(offer.command.action)&&confirm}
 </>;

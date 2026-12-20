@@ -133,7 +133,7 @@ export function KqBedAquarium({bed,running,stage,cycle,serverNow,compact=false}:
  const hasFungi=mycelium?mycelium.some(Boolean):!!fungi&&fungi!=="absent";
  const cover=bed.mulch?.code??(bed.covered?"residues":null);
  const mulchWork=bed.mulchNutrients?.layer;
- const decomposed=mulchWork?.reactive?mulchWork.decomposedPercent:undefined;
+ const decomposed=bed.mulchTopUp?100-bed.mulchTopUp.remainingPercent:mulchWork?.reactive?mulchWork.decomposedPercent:undefined;
 
  const frame=kqBedVisualGrowth(running,cycle,serverNow,stage);
  const sceneTop=frame&&frame.phase>=2 ? Math.min(0,Math.floor(223-(frame.phase>=3?382:356)*(.12+.88*frame.shoot)-26)) : 0;

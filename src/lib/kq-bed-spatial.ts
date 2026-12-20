@@ -52,7 +52,10 @@ export function projectBedSpatial(bed: KqLivingBed, zoneId = "bac") {
   const active = bed.mulch?.active ?? bed.covered;
   const pct = bed.mulch && cover !== "jute"
     ? percent(bed.mulchNutrients?.layer?.decomposedPercent) : null;
-  const decay = pct === null ? null : pct / 100;
+  // The original deposit keeps its own progress. Only the drawing uses
+  // the total remaining cover after a top-up.
+  const remainingPercent = percent(bed.mulchTopUp?.remainingPercent);
+  const decay = remainingPercent !== null ? (100 - remainingPercent) / 100 : pct === null ? null : pct / 100;
   const fungi = c?.decomposers?.fungi ?? null;
   // Only depicts the remaining organic cover. Existing compost/reserve and
   // credited nutrients are deliberately separate, never fed back as resources.
@@ -97,7 +100,7 @@ export function projectBedSpatial(bed: KqLivingBed, zoneId = "bac") {
     ...(cell.activity === null ? {} : {activity: cell.activity}),
   }));
   return {
-    seed, water, waterReading, waterByLayer, air, bonus, decay, cover, active, fungi, counts, cells, zones,
+    seed, water, waterReading, waterByLayer, air, bonus, decay, remainingPercent, cover, active, fungi, counts, cells, zones,
     ...(observed.length ? {activity: mean(observed)} : {}),
   };
 }

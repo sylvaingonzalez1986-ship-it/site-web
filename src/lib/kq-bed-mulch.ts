@@ -6,6 +6,11 @@ export const KQ_MULCH_LABELS = {
 } as const;
 export type KqMulchCode = keyof typeof KQ_MULCH_LABELS;
 export type KqMulchOrigin = "stock"|"collect"|"buy";
+/** Quantities are in m² of game coverage. Only the server quotes a top-up. */
+export type KqMulchTopUp = {remainingPercent:number;addedPercent:number} & (
+ | {reason:"full"|"limit"|"expired"|"care"}
+ | {percent:number;quantity:number;units:number;offers:Partial<Record<KqMulchOrigin,{cents:number;minutes:number}>>}
+);
 export type KqMulchNutrients = {n:number;p:number;k:number};
 export type KqMulchOption = {priceCents:number|null;collectMinutes:number|null;days:number;slow:number;matter:number;food:number;nutrients?:KqMulchNutrients};
 export const KQ_MULCH_DESCRIPTIONS: Record<KqMulchCode,string> = {

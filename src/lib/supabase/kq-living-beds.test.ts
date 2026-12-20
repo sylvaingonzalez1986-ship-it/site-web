@@ -21,6 +21,7 @@ import { getKqBuddieCultivationProfile } from "../kanab-quest-buddie-cultivation
 import { kqSoloDryingTransferReadyAt } from "../kq-drying-method";
 import { createKqCultureCycle } from "../kanab-quest-culture-cycle";
 import { kqBedFoliage } from "../kq-bed-foliage";
+import { isKqBedResources,type KqBedResources } from "../kq-bed-resources";
 import { createKqWarehouseStarter,getKqWarehouseQuote,getKqWarehouseRunSnapshot } from "../kanab-quest-warehouse";
 
 const rehearsal=vi.hoisted(()=>({client:vi.fn(),session:vi.fn(),now:""}));
@@ -4457,14 +4458,6 @@ it("une famille déplacée au complet ne renaît pas sans apport et se réintrod
  const initial=await readBed();
  expect(initial.livingSoil).toHaveProperty("canVacateFauna",true);
  if(process.env.KQ_TEST_HABITANTS_HTTP_BROWSER==="1"){
-  const {createServer}=await import("node:http");
-  const {spawn}=await import("node:child_process");
-  const {createRequire}=await import("node:module");
-  const {once}=createRequire(import.meta.url)("node:events") as {
-   once:(emitter:NodeJS.EventEmitter,event:string)=>Promise<unknown[]>;
-  };
-  const writes:{action:string;key:string|null;status:number}[]=[];
-  const endpoint="/api/arena/placard/warehouse/medium";
   rehearsal.now=at;
   rehearsal.session.mockResolvedValue({customerId:owner,customer:{email:"fauna-fixture@example.test"}});
   rehearsal.client.mockReturnValue({
@@ -4484,40 +4477,9 @@ it("une famille déplacée au complet ne renaît pas sans apport et se réintrod
     return query;
    },
   });
-  const server=createServer(async(req,res)=>{
-   try{
-    if(new URL(req.url??"/","http://127.0.0.1").pathname!==endpoint||!["GET","POST"].includes(req.method??"")){
-     res.writeHead(404).end();return;
-    }
-    const write=req.method==="POST",chunks:Buffer[]=[];
-    let size=0;
-    for await(const c of req){size+=c.length;if(size>4096){res.writeHead(413).end();return;}chunks.push(c);}
-    const body=write?Buffer.concat(chunks).toString():undefined;
-    const cmd=body?JSON.parse(body):null;
-    if(write&&!["bed-fauna-relocate-one","bed-fauna-reseed"].includes(cmd?.action)){res.writeHead(400).end();return;}
-    const headers=new Headers();
-    for(const [k,v] of Object.entries(req.headers))if(typeof v==="string")headers.set(k,v);
-    const request=new Request("http://127.0.0.1"+req.url,{method:req.method,headers,body});
-    const result=await (write?postMedium(request):getMedium(request));
-    if(write)writes.push({action:cmd.action,key:cmd.requestKey,status:result.status});
-    // Lose the first response only after the actual route has committed the mutation.
-    if(write&&writes.length===1&&result.ok){
-     res.writeHead(503,{"Content-Type":"application/json"}).end(JSON.stringify({error:"Réponse perdue (test)"}));return;
-    }
-    res.writeHead(result.status,Object.fromEntries(result.headers)).end(await result.text());
-   }catch(error){console.error("Local browser bridge:",error);res.writeHead(500).end();}
-  });
   await db.exec("BEGIN");
   try{
-   server.listen(0,"127.0.0.1");await once(server,"listening");
-   const address=server.address();
-   if(!address||typeof address==="string")throw Error("No isolated loopback port");
-   const child=spawn(process.execPath,["scripts/audit-kq-active-bed-worms.mjs"],{
-    env:{...process.env,KQ_TEST_MEDIUM_LOOPBACK_PORT:String(address.port),KQ_TEST_BED_PORT:"3705",KQ_TEST_VACATE_ONLY:"1"},
-    stdio:"inherit",
-   });
-   const deadline=setTimeout(()=>child.kill(),45_000);
-   try{const [code]=await once(child,"exit");expect(code).toBe(0);}finally{clearTimeout(deadline);}
+   const writes=await exerciseMediumOnPhone(["bed-fauna-relocate-one","bed-fauna-reseed"],{KQ_TEST_VACATE_ONLY:"1"});
    expect(writes.map(x=>[x.action,x.status])).toEqual([["bed-fauna-relocate-one",200],["bed-fauna-relocate-one",200],["bed-fauna-reseed",200]]);
    expect(writes[0].key).toBe(writes[1].key);
    expect(writes[2].key).not.toBe(writes[0].key);
@@ -4528,7 +4490,6 @@ it("une famille déplacée au complet ne renaît pas sans apport et se réintrod
     habitat:{gallerySegments:gallery,wormLife:{epigeic:{animals:[{id:8},{id:9}],serial:9,deaths:0}}}});
    console.log("Habitants téléphone → route HTTP → SQL : 30 min une seule fois, 7,50 € de jeu à la réintroduction, galeries et historique conservés.");
   }finally{
-   await new Promise<void>(resolve=>{server.close(()=>resolve());server.closeAllConnections();});
    await db.exec("ROLLBACK");
   }
  }
@@ -4841,4 +4802,549 @@ it("débite la réserve commune à partir de la vraie croissance au repos, puis 
    },null,2)+"\n");
   }
  }finally{await clock(saved);}
+},60000);
+
+// Local browser rehearsal only. Both gestures use the same lost-response test against the actual route.
+async function exerciseMediumOnPhone(allowed:string[],flags:Record<string,string>){
+ const {createServer}=await import("node:http");
+ const {spawn}=await import("node:child_process");
+ const {createRequire}=await import("node:module");
+ const {once}=createRequire(import.meta.url)("node:events") as {
+  once:(emitter:NodeJS.EventEmitter,event:string)=>Promise<unknown[]>;
+ };
+ const writes:{action:string;key:string|null;status:number}[]=[];
+ const endpoint="/api/arena/placard/warehouse/medium";
+ const server=createServer(async(req,res)=>{
+  try{
+   if(new URL(req.url??"/","http://127.0.0.1").pathname!==endpoint||!["GET","POST"].includes(req.method??"")){
+    res.writeHead(404).end();return;
+   }
+   const write=req.method==="POST",chunks:Buffer[]=[];
+   let size=0;
+   for await(const c of req){size+=c.length;if(size>4096){res.writeHead(413).end();return;}chunks.push(c);}
+   const body=write?Buffer.concat(chunks).toString():undefined;
+   const cmd=body?JSON.parse(body):null;
+   if(write&&!allowed.includes(cmd?.action)){res.writeHead(400).end();return;}
+   const headers=new Headers();
+   for(const [k,v] of Object.entries(req.headers))if(typeof v==="string")headers.set(k,v);
+   const request=new Request("http://127.0.0.1"+req.url,{method:req.method,headers,body});
+   const result=await (write?postMedium(request):getMedium(request));
+   if(write)writes.push({action:cmd.action,key:cmd.requestKey,status:result.status});
+   // Lose the first response only after the actual route has committed the mutation.
+   if(write&&writes.length===1&&result.ok){
+    res.writeHead(503,{"Content-Type":"application/json"}).end(JSON.stringify({error:"Réponse perdue (test)"}));return;
+   }
+   res.writeHead(result.status,Object.fromEntries(result.headers)).end(await result.text());
+  }catch(error){console.error("Local browser bridge:",error);res.writeHead(500).end();}
+ });
+ try{
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  const address=server.address();
+  if(!address||typeof address==="string")throw Error("No isolated loopback port");
+  const child=spawn(process.execPath,["scripts/audit-kq-active-bed-worms.mjs"],{
+   env:{...process.env,KQ_TEST_MEDIUM_LOOPBACK_PORT:String(address.port),KQ_TEST_BED_PORT:"3705",...flags},
+   stdio:"inherit",
+  });
+  const deadline=setTimeout(()=>child.kill(),45_000);
+  try{const [code]=await once(child,"exit");expect(code).toBe(0);}finally{clearTimeout(deadline);}
+  return writes;
+ }finally{
+  await new Promise<void>(resolve=>{server.close(()=>resolve());server.closeAllConnections();});
+ }
+}
+
+// These scenarios intentionally run after the real shared-mineral migrations.
+it("migre les paillages en place sans verser à nouveau de matière ou de minéraux",async()=>{
+ // Compare a controlled active and resting bed at the same timestamp.
+ // Scanning all earlier scenarios projects months of unrelated history.
+ const active=await mulchTrial();
+ const resting=await mulchTrial();
+ await resting.advance(2);
+ await db.query("UPDATE kq_runs SET status='completed' WHERE id=$1",[resting.run]);
+ await resting.advance(2);
+ const existing=async()=>(await db.query(`SELECT b.user_id,b.zone_id,b.active_run,b.resource_ledger,b.mulch_since,b.mulch_until,
+  b.companion_mineral_at,kq_bed_mulch_release(b,fixture_storage_now()) layer,
+  kq_bed_mulch_matter(b,fixture_storage_now()) matter,kq_bed_mulch_nutrients(b,fixture_storage_now()) totals
+  FROM kq_living_beds b WHERE b.user_id IN ($1,$2) AND b.mulch_code IS NOT NULL ORDER BY b.user_id,b.zone_id`,
+  [active.owner,resting.owner])).rows;
+ const before=await existing();
+ expect(before).toHaveLength(2);
+ expect(before.map(row=>row.active_run).sort()).toEqual([active.run,null].sort());
+ await db.exec(read("20261220163000_kq_bed_mulch_topup"));
+ expect(await existing()).toEqual(before);
+ expect((await db.query(`SELECT has_function_privilege('service_role','rpc_kq_medium(uuid,uuid,jsonb)','execute') api,
+  has_function_privilege('authenticated','rpc_kq_medium(uuid,uuid,jsonb)','execute') direct,
+  has_function_privilege('service_role','kq_medium_before_mulch_topup(uuid,uuid,jsonb)','execute') bypass,
+  has_function_privilege('service_role','kq_bed_mulch_topup_quote(kq_living_beds,jsonb,timestamptz)','execute') quote,
+  has_table_privilege('service_role','kq_bed_mulch_stock','update') stock`)).rows[0])
+  .toEqual({api:true,direct:false,bypass:false,quote:false,stock:false});
+ // Only substitute the fixture's wall clock after testing the unmodified SQL.
+ await db.exec(`DO $$ DECLARE fn regprocedure; BEGIN
+  FOREACH fn IN ARRAY ARRAY['public.rpc_kq_medium(uuid,uuid,jsonb)'::regprocedure,
+   'public.kq_bed_gallery_before_care()'::regprocedure,'public.kq_living_bed_snapshot(uuid)'::regprocedure,
+   'public.kq_living_bed_snapshot_before_companions(uuid)'::regprocedure] LOOP
+    EXECUTE replace(replace(pg_get_functiondef(fn),'clock_timestamp()','public.fixture_storage_now()'),
+     'statement_timestamp()','public.fixture_storage_now()');
+  END LOOP;
+ END $$;
+ CREATE TABLE fixture_mulch_expenses(owner_id uuid,ref text PRIMARY KEY,cents bigint);
+ CREATE OR REPLACE FUNCTION kq_treasury_pair(uuid,text,text,timestamptz,text,text,bigint,text DEFAULT NULL)
+ RETURNS void LANGUAGE sql AS $$ INSERT INTO public.fixture_mulch_expenses VALUES($1,$3,$7) $$;`);
+},60000);
+
+async function mulchTrial({shared=false,legacyClock=false,area=1,plantId=randomUUID(),firstOpensAt="2026-12-24T12:00:00Z"}={}){
+ const owner=randomUUID(),run=randomUUID(),card=randomUUID();
+ const at="2026-12-10T12:00:00Z";
+ const advance=async(n:number)=>db.query(`UPDATE fixture_storage_clock SET at_time=
+   kq_game_elapsed_deadline(at_time,$1*21600,rpc_kq_game_clock_cutover())`,[n]);
+ const now=async()=>(await db.query<{at:string}>("SELECT fixture_storage_now()::text at")).rows[0].at;
+ const read=()=>call(undefined,null,owner);
+ const current=async()=>(await read()).livingSoil!.beds.bac;
+ const water=async(percent:number)=>db.query("UPDATE kq_runs SET warehouse_water_percent=$2,warehouse_water_at=fixture_storage_now() WHERE id=$1",[run,percent]);
+ const open=async(i:number,openedAt?:string)=>db.query(`WITH guard AS MATERIALIZED(SELECT set_config('kq.culture_cycle_settling',$1::text,true))
+  UPDATE kq_runs SET state=jsonb_set(state,$2,$3) FROM guard WHERE id=$1::uuid`,
+  [run,["cultureCycle","events",String(i)],{status:"available",openedAt:openedAt??await now(),irrigation:{runId:run,zoneId:"bac",waterPercent:70}}]);
+ await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+ await db.query("UPDATE fixture_cutover SET at_time=$1",[legacyClock?"2027-01-01T00:00:00Z":"2026-12-09T00:00:00Z"]);
+ await db.query("INSERT INTO lottery_card_definitions VALUES($1,'eco-feuilles')",[card]);
+ await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+ await db.query("INSERT INTO kq_warehouse_layouts VALUES($1,$2)",[owner,
+  {...layout,zones:[{...zones[0],width:area,buddieCode:"eco-feuilles"}]}]);
+ await call({...fill,expectedArea:area,expectedCents:12900*area},undefined,owner);
+ if(shared){
+  const plant={id:plantId,species:"basil",position:0,container:"bed",plantedAt:at,age:1,biomass:17,water:null,
+   stage:"seedling",flowers:0,cover:15,roots:14};
+  await db.query("UPDATE kq_living_beds SET companion_state=$2,companion_mineral_at=$3 WHERE user_id=$1",
+   [owner,{at,sharedWater:70,sharedAir:58,fresh:0,processed:0,fragments:0,plants:[plant]},at]);
+ }
+ const state={warehouse:{version:2,zoneId:"bac",activeAreaM2:area,preparationVersion:2},
+  warehousePreparations:{bac:{used:{}}},stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:"eco-feuilles",
+  cultureCycle:{rootNitrogenVersion:1,rootPKVersion:1,rootMgVersion:1,plantedAt:at,
+   events:Array.from({length:5},(_,i)=>({status:"upcoming",opensAt:i?`2026-12-${24+i}T12:00:00Z`:firstOpensAt}))}};
+ await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+  VALUES($1,$2,'bac',$3,$4,$5,80,$5)`,[run,owner,card,state,at]);
+ await call({action:"bed-mulch",zoneId:"bac",expectedRevision:(await current()).revision,material:"leaves",
+  origin:"buy",expectedCents:500*area,expectedMinutes:30*Math.ceil((area+1)/2)},undefined,owner);
+ const command=async(origin:"buy"|"collect"|"stock"="buy")=>{
+  const b=await current(),q=b.mulchTopUp;
+  if(!q||!("offers" in q)||!q.offers[origin])throw Error("Pas de devis "+JSON.stringify(q));
+  return {action:"bed-mulch-topup" as const,zoneId:"bac",expectedRevision:b.revision,expectedSince:b.mulch!.since,
+   expectedArea:b.area,expectedPercent:q.percent,material:b.mulch!.code,origin,expectedCents:q.offers[origin].cents,expectedMinutes:q.offers[origin].minutes};
+ };
+ type Protection={resource_ledger:KqBedResources;state:{cultureCycle:{events:{rootNitrogen?:{surfaceTaken:number};rootPK?:object;rootMg?:object}[]}}};
+ const protectedState=async()=>(await db.query<Protection>(`SELECT b.resource_ledger,b.companion_mineral_at,b.companion_mineral_carry,
+  b.companion_mineral_credit_fences,b.companion_state,b.nitrogen_floor,b.nitrogen_sealed,b.nitrogen_absorbed,b.mulch_pk_changed_at,
+  b.mulch_n_returned,b.mulch_p_returned,b.mulch_k_returned,b.mulch_since,b.mulch_until,b.mulch_breakdown_until,
+  b.topdress_since,b.topdress_until,b.topdress_n_sealed,b.topdress_count,b.reserve,r.state,r.warehouse_water_at,r.warehouse_water_percent,
+  (SELECT count(*) FROM kq_bed_companion_mineral_receipts WHERE user_id=b.user_id) receipts
+  FROM kq_living_beds b JOIN kq_runs r ON r.id=b.active_run WHERE b.user_id=$1`,[owner])).rows[0];
+ return {owner,run,read,current,advance,open,water,protectedState,command};
+}
+
+it("attend le relevé racinaire à la borne et après son échéance, puis accepte la même clé",async()=>{
+ const firstOpensAt="2026-12-10T16:00:00Z"; // 12 h de jeu après le semis
+ const {owner,advance,command,read,open,protectedState}=await mulchTrial({firstOpensAt,shared:true});
+ const key=randomUUID();
+ const history=async()=>(await db.query(`SELECT h.slot,h.mulch_work,b.mulch_topups,
+   EXISTS(SELECT FROM kq_medium_receipts WHERE user_id=$1 AND request_key=$2) paid
+   FROM kq_bed_habitat_history h JOIN kq_living_beds b USING(user_id,zone_id) WHERE h.user_id=$1`,[owner,key])).rows[0];
+ await advance(2);
+ for(const delay of [0,1]){
+  await advance(delay);
+  const cmd=await command(),before=await read(),sealed=await protectedState(),cursor=await history();
+  await expect(call(cmd,key,owner)).rejects.toThrow("kq_bed_mulch_root_pending");
+  expect(await history()).toEqual(cursor);
+  expect(await protectedState()).toEqual(sealed);
+  expect(await read()).toEqual(before);
+ }
+ await open(0,firstOpensAt);
+ const first=(await protectedState()).state.cultureCycle.events[0];
+ expect(first).toMatchObject({rootNitrogen:expect.any(Object),rootPK:expect.any(Object),rootMg:expect.any(Object)});
+ const cmd=await command(),paid=await call(cmd,key,owner);
+ expect(await history()).toMatchObject({slot:3,paid:true});
+ expect(await call(cmd,key,owner)).toEqual(paid);
+ expect((await protectedState()).state.cultureCycle.events[0]).toEqual(first);
+},60000);
+
+it("ne compte pas la quantité d’un complément dans un relevé antérieur à sa pose",async()=>{
+ const {owner,advance,command}=await mulchTrial();
+ await advance(2);
+ await call(await command(),undefined,owner);
+ const {rows:[result]}=await db.query<{past:Record<string,unknown>;now:Record<string,unknown>}>(`
+  SELECT kq_bed_mulch_release(b,(b.mulch_topups->0->>'at')::timestamptz-interval '1 microsecond') past,
+         kq_bed_mulch_release(b,(b.mulch_topups->0->>'at')::timestamptz) now
+  FROM kq_living_beds b WHERE user_id=$1`,[owner]);
+ expect(result.now.addedPercent).toBeGreaterThan(0);
+ expect(result.past.addedPercent).toBe(0);
+ expect(result.now.remainingPercent).toBeGreaterThan(Number(result.past.remainingPercent));
+ expect(result.past.released).toEqual(result.now.released);
+},60000);
+
+it("préserve 12 h de croissance et la demande minérale ultérieure du témoin en culture et au repos",async()=>{
+ for(const rest of [false,true]){
+  const plantId=randomUUID();
+  const trial=async(topup:boolean)=>{
+   const {owner,run,advance,command,current,open}=await mulchTrial({shared:true,plantId,firstOpensAt:"2026-12-10T20:00:00Z"});
+   if(rest){
+    await finish(run);
+    await call({action:"bed-tidy",zoneId:"bac",expectedRevision:(await current()).revision,cover:false},undefined,owner);
+   }
+   // The first four-hour interval precedes the first six-hour habitat sample.
+   await db.query(`UPDATE kq_bed_habitat_history SET water_last=70,air_last=58,
+    pockets=coalesce(pockets,'{}')||'{"water":[70,70,70]}'::jsonb WHERE user_id=$1`,[owner]);
+   const balance=async()=>(await db.query<{resource_ledger:KqBedResources;receipts:{plants:{demand:{n:number}}[];after:{n:number}}[]}>(
+    `SELECT resource_ledger,companion_mineral_at,companion_mineral_carry,
+     coalesce((SELECT jsonb_agg(receipt||jsonb_build_object('at',at_time) ORDER BY at_time)
+      FROM kq_bed_companion_mineral_receipts WHERE user_id=$1),'[]') receipts
+     FROM kq_living_beds WHERE user_id=$1`,[owner])).rows[0];
+   await advance(2);
+   const {rows:[before]}=await db.query<{mass:number;projected:{mineralIntervals:Record<string,{increase:number}[]>}}>(
+    `SELECT (companion_state#>>'{plants,0,biomass}')::int mass,
+      kq_bed_companion_project(companion_state,fixture_storage_now(),b) projected
+     FROM kq_living_beds b WHERE user_id=$1`,[owner]);
+   expect(before.mass).toBe(17);
+   const witnesses=Object.values(before.projected.mineralIntervals);
+   expect(witnesses).toHaveLength(3);
+   expect(witnesses[0][0].increase).toBeGreaterThan(0);
+   if(topup){
+    const stock=await balance();
+    expect(stock.receipts).toHaveLength(0);
+    await call(await command(),undefined,owner);
+    const {rows:[saved]}=await db.query(`SELECT companion_state,CASE WHEN active_run IS NULL THEN rest_slot ELSE slot END cursor_slot
+     FROM kq_living_beds JOIN kq_bed_habitat_history USING(user_id,zone_id) WHERE user_id=$1`,[owner]);
+    expect(saved).toEqual({companion_state:before.projected,cursor_slot:2});
+    expect(await balance()).toEqual(stock);
+   }
+   await advance(2);
+   if(rest)await db.query("SELECT kq_settle_rest_companion_minerals_v1($1,'bac',fixture_storage_now())",[owner]);
+   else await open(0);
+   const result=await balance();
+   expect(result.receipts).toHaveLength(6);
+   expect(result.receipts[0].plants[0].demand.n).toBeGreaterThan(0);
+   if(!rest){
+    const {rows:[root]}=await db.query<{n:number}>(`SELECT (state#>>'{cultureCycle,events,0,rootNitrogen,availableBefore}')::int n
+     FROM kq_runs WHERE id=$1`,[run]);
+    expect(root.n).toBe(result.receipts[5].after.n);
+   }
+   return result;
+  };
+  const control=await trial(false);
+  expect(await trial(true)).toEqual(control);
+ }
+},60000);
+
+function installMulchRouteFixture(owner:string){
+ rehearsal.session.mockResolvedValue({customerId:owner});
+ rehearsal.client.mockReturnValue({rpc:async(name:string,args:{p_user_id:string;p_request_key:string;p_command:object})=>{
+  if(args.p_user_id!==owner)throw Error("Compte de test inattendu");
+  if(name==="rpc_kq_warehouse_care_orders")return {data:(await db.query<{x:unknown}>(
+   "SELECT rpc_kq_warehouse_care_orders($1,$2) x",[owner,args.p_command])).rows[0].x,error:null};
+  if(name!=="rpc_kq_medium")throw Error("RPC inattendue");
+  return {data:await call(args.p_command,args.p_request_key,owner),error:null};
+ }});
+}
+
+it("complète par la route du bac, garde les racines, le dépôt solide et l’horloge commune après reconnexion",async()=>{
+ const {owner,read,current,advance,open,water,protectedState,command}=await mulchTrial({shared:true,legacyClock:true});
+ await call({action:"bed-topdress",zoneId:"bac",expectedRevision:(await current()).revision,material:"garden-greens",
+  origin:"collect",expectedCents:0,expectedMinutes:90},undefined,owner);
+ await advance(3);await water(78);await advance(3);await open(0);
+ const before=await read(),initial=before.livingSoil!.beds.bac;
+ const sealed=await protectedState();
+ const firstRoot=sealed.state.cultureCycle.events[0];
+ expect(firstRoot).toMatchObject({rootNitrogen:expect.any(Object),rootPK:expect.any(Object),rootMg:expect.any(Object)});
+ expect(isKqBedResources(sealed.resource_ledger)).toBe(true);
+ expect(initial.resources!.companionUptake!.n).toBeGreaterThan(0);
+ expect(initial.topdress?.code).toBe("garden-greens");
+ expect(initial.mulchNutrients!.returned.k).toBeGreaterThan(0);
+ const cmd=await command(),key=randomUUID();
+ expect(cmd.expectedPercent).toBe(initial.mulchNutrients!.layer!.decomposedPercent);
+ expect(cmd).toMatchObject({expectedCents:500,expectedMinutes:30});
+ installMulchRouteFixture(owner);
+ const post=async()=>{
+  const response=await postMedium(new Request("http://fixture.test/api/arena/placard/warehouse/medium",{method:"POST",
+   headers:{"Content-Type":"application/json",[KQ_MEDIUM_ACCOUNT]:owner},body:JSON.stringify({...cmd,requestKey:key})}));
+  const result=await response.json();
+  expect(response.status,JSON.stringify(result)).toBe(200);
+  return result as KqMediumSnapshot;
+ };
+ const paid=await post(),b=paid.livingSoil!.beds.bac;
+ expect(await protectedState()).toEqual(sealed);
+ expect(b).toMatchObject({revision:initial.revision+1,mulch:initial.mulch,topdress:initial.topdress,nitrogen:initial.nitrogen,
+  resources:initial.resources,mulchMatter:initial.mulchMatter,mulchNutrients:{returned:initial.mulchNutrients!.returned,
+   layer:{released:initial.mulchNutrients!.layer!.released,decomposedPercent:cmd.expectedPercent}},
+  mulchTopUp:{remainingPercent:100,addedPercent:cmd.expectedPercent,reason:"full"}});
+ expect(b.colonies?.habitat?.foodWeb).toEqual(initial.colonies?.habitat?.foodWeb);
+ expect(paid.cashCents).toBe(before.cashCents-500);
+ expect(paid.livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes!-30);
+ expect(paid.livingSoil!.mulchStock!.leaves).toBe((100-cmd.expectedPercent)/100);
+ await db.close();db=native?concurrent():new PGlite(database);
+ expect(await post()).toEqual(paid);
+ expect(await protectedState()).toEqual(sealed);
+ expect((await db.query("SELECT cents::int FROM fixture_mulch_expenses WHERE ref=$1",["warehouse-mulch:"+key])).rows).toEqual([{cents:500}]);
+ expect((await current()).timeline!.events.filter(e=>e.kind==="mulch-topup")).toHaveLength(1);
+ await water(80);await advance(3);await open(1);
+ const later=await protectedState();
+ expect(later.state.cultureCycle.events[0]).toEqual(firstRoot);
+ expect(later.state.cultureCycle.events[1]).toMatchObject({rootNitrogen:expect.any(Object),rootPK:expect.any(Object),rootMg:expect.any(Object)});
+ expect(isKqBedResources(later.resource_ledger)).toBe(true);
+ await open(1);
+ expect(await protectedState()).toEqual(later);
+ expect((await post()).livingSoil!.beds.bac).toEqual(await current());
+ expect(await protectedState()).toEqual(later);
+},60000);
+
+it("refuse une couche pleine et tout devis périmé, falsifié ou sans budget, sans laisser de débit",async()=>{
+ const {owner,read,current,advance,command}=await mulchTrial();
+ const fresh=await current();
+ expect(fresh.mulchTopUp).toEqual({remainingPercent:100,addedPercent:0,reason:"full"});
+ await expect(call({action:"bed-mulch-topup",zoneId:"bac",expectedSince:fresh.mulch!.since,material:"leaves",
+  origin:"buy",expectedArea:1,expectedRevision:fresh.revision,expectedPercent:1,expectedCents:500,expectedMinutes:30},
+  undefined,owner)).rejects.toThrow("kq_bed_mulch_full");
+ await advance(1);
+ const stale=await command();
+ await advance(2);
+ const cmd=await command(),before=await read();
+ expect(stale.expectedRevision).toBe(cmd.expectedRevision);
+ expect(stale.expectedPercent).toBeLessThan(cmd.expectedPercent);
+ for(const [changes,reason] of [
+  [stale,"kq_bed_mulch_changed"],[{material:"straw"},"kq_bed_mulch_changed"],
+  [{expectedSince:"2026-12-10T12:00:00.000001+00:00"},"kq_bed_mulch_changed"],
+  [{expectedPercent:cmd.expectedPercent+1},"kq_bed_mulch_changed"],[{expectedArea:2},"kq_bed_plan_changed"],
+  [{expectedRevision:0},"kq_bed_plan_changed"],[{expectedCents:0},"kq_medium_price"],
+  [{expectedMinutes:60},"kq_medium_price"],[{origin:"stock",expectedCents:0},"kq_medium_stock"],
+  [{quantity:100},"kq_medium_invalid"]
+ ] as const)await expect(call({...cmd,...changes},undefined,owner)).rejects.toThrow(reason);
+ expect(await read()).toEqual(before);
+ await db.query("UPDATE kq_equipment_wallets SET cash_cents=499 WHERE user_id=$1",[owner]);
+ await expect(call(cmd,undefined,owner)).rejects.toThrow("kq_medium_cash");
+ await db.query("UPDATE kq_equipment_wallets SET cash_cents=$2 WHERE user_id=$1",[owner,before.cashCents]);
+ await db.query("SELECT kq_player_work_charge($1,$2)",[owner,before.livingSoil!.mulchWorkMinutes!/60]);
+ const spent=await read();
+ expect(spent.livingSoil!.mulchWorkMinutes).toBe(0);
+ await expect(call(cmd,undefined,owner)).rejects.toThrow("player_work_exhausted");
+ expect(await read()).toEqual(spent);
+ expect((await db.query("SELECT 1 FROM kq_medium_receipts WHERE user_id=$1 AND command->>'action'='bed-mulch-topup'",[owner])).rows).toEqual([]);
+},60000);
+
+it("ne facture qu’un complément pour deux appuis simultanés, avec la même clé ou deux clés",async()=>{
+ // PGlite serialises calls. The same promises use independent connections on isolated native PostgreSQL.
+ const second=native?concurrent():db;
+ try{
+  for(const sameKey of [true,false]){
+   const {owner,read,current,advance,command}=await mulchTrial();
+   await advance(6);
+   const before=await read(),cmd=await command(),a=randomUUID(),b=sameKey?a:randomUUID();
+   const outcomes=await Promise.allSettled([call(cmd,a,owner),call(cmd,b,owner,second)]);
+   expect(outcomes.filter(o=>o.status==="fulfilled")).toHaveLength(sameKey?2:1);
+   const after=await read();
+   for(const result of outcomes){
+    if(result.status==="fulfilled")expect(result.value).toEqual(after);
+    else expect(String(result.reason)).toContain("kq_bed_plan_changed");
+   }
+   expect(after.cashCents).toBe(before.cashCents-500);
+   expect(after.livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes!-30);
+   expect(after.livingSoil!.mulchStock!.leaves).toBe((100-cmd.expectedPercent)/100);
+   expect((await current()).revision).toBe(cmd.expectedRevision+1);
+   const receipts=(await db.query<{key:string}>(`SELECT r.request_key::text key FROM kq_medium_receipts r
+    JOIN fixture_mulch_expenses e ON e.owner_id=r.user_id AND e.ref='warehouse-mulch:'||r.request_key::text
+    WHERE r.user_id=$1 AND r.command->>'action'='bed-mulch-topup'`,[owner])).rows;
+   expect(receipts).toHaveLength(1);
+   await expect(call({...cmd,expectedPercent:1},receipts[0].key,owner)).rejects.toThrow("kq_medium_replay");
+   expect(await read()).toEqual(after);
+  }
+ }finally{if(native)await second.close();}
+},60000);
+
+it("borne les compléments, consomme les fractions de réserve et ne crédite que le travail ultérieur",async()=>{
+ const {owner,run,read,current,advance,command,water}=await mulchTrial();
+ await advance(6);
+ const initial=await current(),cash=(await read()).cashCents;
+ expect(initial.mulchTopUp).toMatchObject({remainingPercent:81,percent:19,quantity:.19,units:1});
+ let total=0;
+ const add=async(origin:"buy"|"collect"|"stock")=>{
+  const before=await read(),b=before.livingSoil!.beds.bac;
+  const cmd=await command(origin);
+  expect(cmd.expectedPercent).toBe(Math.min(100-total,100-b.mulchTopUp!.remainingPercent));
+  expect(cmd.expectedMinutes).toBe(origin==="collect"?150:30);
+  const key=randomUUID();
+  const paid=await call(cmd,key,owner),after=paid.livingSoil!.beds.bac;
+  total+=cmd.expectedPercent;
+  expect(total).toBeLessThanOrEqual(100);
+  expect(paid.cashCents).toBe(cash-500);
+  expect(paid.livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes!-cmd.expectedMinutes);
+  const stock=Math.round((before.livingSoil!.mulchStock!.leaves??0)*100);
+  expect(paid.livingSoil!.mulchStock!.leaves).toBe((stock+(origin==="stock"?0:100)-cmd.expectedPercent)/100);
+  expect(after.mulchTopUp).toMatchObject({remainingPercent:b.mulchTopUp!.remainingPercent+cmd.expectedPercent,addedPercent:total});
+  expect(after.mulch).toEqual(initial.mulch);
+  expect(after.mulchNutrients!.returned).toEqual(b.mulchNutrients!.returned);
+  expect(after.mulchMatter).toBe(b.mulchMatter);
+  expect(after.nitrogen).toEqual(b.nitrogen);
+  expect(after.resources).toEqual(b.resources);
+  expect(after.colonies!.habitat!.foodWeb).toEqual(b.colonies!.habitat!.foodWeb);
+  expect(await call(cmd,key,owner)).toEqual(paid);
+  return cmd;
+ };
+ const first=await add("buy");
+ expect((await read()).livingSoil!.mulchStock!.leaves).toBe(.81);
+ await advance(2);
+ const dry=await current();
+ expect(dry.mulchTopUp).toMatchObject({remainingPercent:100,addedPercent:19,reason:"full"});
+ expect(dry.mulchNutrients!.returned).toEqual(initial.mulchNutrients!.returned);
+ expect(dry.colonies!.habitat!.foodWeb!.inputs).toBe(initial.colonies!.habitat!.foodWeb!.inputs+Math.floor(480*.19));
+ expect(dry.colonies!.habitat!.foodWeb).not.toHaveProperty("topupC");
+ for(let i=0;i<10&&total<100;i++){
+  await water(80);await advance(3);
+  await add(i===2?"collect":"stock");
+ }
+ expect(total).toBe(100);
+ await water(80);await advance(3);
+ const capped=await current();
+ expect(capped.mulchTopUp).toMatchObject({reason:"limit",addedPercent:100});
+ expect(capped.mulchTopUp!.remainingPercent).toBeLessThan(100);
+ await expect(call({...first,expectedRevision:capped.revision},undefined,owner)).rejects.toThrow("kq_bed_mulch_unavailable");
+ const inputs=capped.colonies!.habitat!.foodWeb!.inputs;
+ for(let i=0;i<20;i++){await water(80);await advance(3);}
+ const done=await current();
+ expect(done.mulchTopUp).toEqual({remainingPercent:0,addedPercent:100,reason:"expired"});
+ expect(done.mulchNutrients!.returned).toEqual({n:12,p:6,k:14});
+ expect(done.mulchNutrients!.layer).toMatchObject({decomposedPercent:100,remaining:{n:0,p:0,k:0}});
+ expect(done.mulchMatter).toBe(4);
+ expect(done.colonies!.habitat!.foodWeb!.inputs).toBe(inputs);
+ expect((await read()).livingSoil!.mulchStock!.leaves).toBe(1);
+ // At a qualifying harvest, the existing trigger must be able to seal all 12 points, once.
+ await db.query("UPDATE kq_living_beds SET reserve=1 WHERE user_id=$1",[owner]);
+ await db.query(`UPDATE kq_runs SET state=state||'{"stageIndex":4,"phase":"resolved"}' WHERE id=$1`,[run]);
+ await db.query(`UPDATE kq_bed_habitat_history SET closed_at=fixture_storage_now(),flower_tracked=true,flower_fit=8
+  WHERE run_id=$1`,[run]);
+ await finish(run);
+ const harvested=await current();
+ expect(harvested.nitrogen).toMatchObject({available:0,absorbed:12,lastSaved:true});
+ expect(isKqBedResources(harvested.resources)).toBe(true);
+ expect(harvested.resources!.savedN).toBe(12);
+ await finish(run);
+ expect((await current()).resources).toEqual(harvested.resources);
+ await call({action:"bed-tidy",zoneId:"bac",cover:false,expectedRevision:harvested.revision},undefined,owner);
+ const remove={action:"bed-mulch-remove",zoneId:"bac",expectedRevision:(await current()).revision,expectedCents:0,expectedMinutes:30};
+ const key=randomUUID(),removed=await call(remove,key,owner),bare=removed.livingSoil!.beds.bac;
+ expect(bare.mulchTopUp).toBeFalsy();
+ expect(bare.mulchNutrients!.layer).toBeNull();
+ expect(bare.mulchNutrients!.returned).toEqual(done.mulchNutrients!.returned);
+ expect(bare.nitrogen).toMatchObject({released:12,absorbed:12,available:0});
+ expect(bare.mulchMatter).toBe(4);
+ expect(await call(remove,key,owner)).toEqual(removed);
+ const next=await call({action:"bed-mulch",zoneId:"bac",material:"leaves",expectedRevision:bare.revision,
+  origin:"stock",expectedCents:0,expectedMinutes:30},undefined,owner);
+ expect(next.livingSoil!.mulchStock!.leaves).toBe(0);
+ expect(next.livingSoil!.beds.bac.mulchTopUp).toEqual({remainingPercent:100,addedPercent:0,reason:"full"});
+ expect(next.livingSoil!.beds.bac.mulchNutrients!.returned).toEqual(done.mulchNutrients!.returned);
+},60000);
+
+it("ne remet pas à disposition l’azote déjà prélevé et ne rejoue ni P ni K au retrait précoce",async()=>{
+ const {owner,current,advance,command,open,water,protectedState}=await mulchTrial();
+ // A depleted fictional bed. Transfer the opening available N to exports to keep the account balanced.
+ await db.query(`UPDATE kq_living_beds SET resource_ledger=jsonb_set(jsonb_set(resource_ledger,
+   '{exports,n}',resource_ledger#>'{available,n}'),'{available,n}','0') WHERE user_id=$1`,[owner]);
+ for(let i=0;i<6;i++){await water(80);await advance(3);}
+ await open(0);
+ const before=await current(),sealed=await protectedState(),first=sealed.state.cultureCycle.events[0];
+ expect(isKqBedResources(sealed.resource_ledger)).toBe(true);
+ expect(first.rootNitrogen!.surfaceTaken).toBe(2);
+ expect(before.nitrogen).toMatchObject({released:3,available:1,absorbed:2});
+ expect(before.nitrogen!.absorbed).toBe(first.rootNitrogen!.surfaceTaken);
+ expect(sealed.resource_ledger.surfaceTakenN).toBe(before.nitrogen!.absorbed);
+ const {p,k}=before.mulchNutrients!.returned;
+ expect(p).toBeGreaterThan(0);expect(k).toBeGreaterThan(0);
+ expect(sealed.resource_ledger.observed).toEqual({p,k});
+ const cmd=await command(),key=randomUUID();
+ const top=(await call(cmd,key,owner)).livingSoil!.beds.bac;
+ expect(top.nitrogen).toEqual(before.nitrogen);
+ expect(await protectedState()).toEqual(sealed);
+ const bare=(await call({action:"bed-mulch-remove",zoneId:"bac",expectedRevision:top.revision,
+  expectedCents:0,expectedMinutes:30},undefined,owner)).livingSoil!.beds.bac;
+ expect(bare.mulchNutrients!.returned).toEqual(before.mulchNutrients!.returned);
+ expect(bare.nitrogen).toMatchObject({available:before.nitrogen!.available,absorbed:before.nitrogen!.absorbed});
+ expect(bare.mulchMatter).toBe(before.mulchMatter);
+ expect((await call(cmd,key,owner)).livingSoil!.beds.bac).toEqual(bare);
+ await water(80);await advance(3);await open(1);
+ const later=await protectedState();
+ expect(later.state.cultureCycle.events[0]).toEqual(first);
+ expect(later.resource_ledger.observed).toEqual({p,k});
+ // Only the single point released but not yet used at removal is still spendable.
+ expect(later.state.cultureCycle.events[1].rootNitrogen!.surfaceTaken).toBe(before.nitrogen!.available);
+ expect(later.resource_ledger.inputs).toEqual({...sealed.resource_ledger.inputs,n:before.nitrogen!.released});
+ expect(later.resource_ledger.surfaceTakenN).toBe(before.nitrogen!.released);
+ expect((await current()).nitrogen).toMatchObject({released:3,absorbed:3,available:0});
+ await advance(1);await open(2);
+ const exhausted=await protectedState();
+ expect(exhausted.state.cultureCycle.events[2].rootNitrogen!.surfaceTaken).toBe(0);
+ expect(exhausted.resource_ledger.inputs).toEqual(later.resource_ledger.inputs);
+ expect(isKqBedResources(later.resource_ledger)).toBe(true);
+ expect((await current()).mulchNutrients!.returned).toEqual(before.mulchNutrients!.returned);
+},60000);
+
+it("garde les fractions au repos et au semis suivant, bloque le complément pendant l’entretien",async()=>{
+ const {owner,run,current,advance,command,water}=await mulchTrial();
+ await advance(3);
+ const cmd=await command();
+ const applied=(await call(cmd,undefined,owner)).livingSoil!.beds.bac;
+ await water(80);await advance(3);await finish(run);
+ const closed=await current();
+ expect(closed.careDue).toBe(true);
+ expect(closed.mulchTopUp).toMatchObject({reason:"care",addedPercent:cmd.expectedPercent});
+ await expect(call({...cmd,expectedRevision:closed.revision},undefined,owner)).rejects.toThrow("kq_bed_mulch_unavailable");
+ const tidy=await call({action:"bed-tidy",zoneId:"bac",expectedRevision:closed.revision,cover:false},undefined,owner);
+ expect(tidy.livingSoil!.mulchStock!.residues).toBe(1);
+ expect(tidy.livingSoil!.beds.bac.mulch).toEqual(applied.mulch);
+ await advance(2);
+ const rest=await current(),add=await command("stock");
+ const topped=(await call(add,undefined,owner)).livingSoil!.beds.bac;
+ expect(topped.mulchNutrients!.returned).toEqual(rest.mulchNutrients!.returned);
+ expect(topped.mulchTopUp).toMatchObject({addedPercent:cmd.expectedPercent+add.expectedPercent,remainingPercent:100});
+ await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+  SELECT $2,user_id,warehouse_zone_id,buddie_card_definition_id,state,fixture_storage_now(),70,fixture_storage_now()
+  FROM kq_runs WHERE id=$1`,[run,randomUUID()]);
+ const resown=await current();
+ expect(resown.mulch).toEqual(applied.mulch);
+ expect(resown.mulchTopUp).toEqual(topped.mulchTopUp);
+ expect(resown.mulchNutrients).toEqual(topped.mulchNutrients);
+ expect(isKqBedResources(resown.resources)).toBe(true);
+},60000);
+
+it("valide la quantité sur toute la surface et annule même un échec tardif de comptabilisation",async()=>{
+ const {owner,advance,current,read,command}=await mulchTrial({area:6});
+ await advance(6);
+ const b=await current(),before=await read(),cmd=await command(),key=randomUUID();
+ expect(b.mulchTopUp).toMatchObject({percent:19,quantity:1.14,units:2});
+ expect(cmd).toMatchObject({expectedCents:1000,expectedMinutes:60,expectedArea:6});
+ // Inject a late failure after work, spare stock and the wallet would have changed.
+ const ref="warehouse-mulch:"+key;
+ await db.query("INSERT INTO fixture_mulch_expenses VALUES($1,$2,0)",[owner,ref]);
+ await expect(call(cmd,key,owner)).rejects.toThrow("fixture_mulch_expenses_pkey");
+ expect(await read()).toEqual(before);
+ await db.query("DELETE FROM fixture_mulch_expenses WHERE owner_id=$1 AND ref=$2",[owner,ref]);
+ const paid=await call(cmd,key,owner);
+ expect(paid.cashCents).toBe(before.cashCents-1000);
+ expect(paid.livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes!-60);
+ expect(paid.livingSoil!.mulchStock!.leaves).toBe(.86);
+ expect(paid.livingSoil!.beds.bac.mulchTopUp).toMatchObject({remainingPercent:100,addedPercent:19});
+},60000);
+
+if(process.env.KQ_TEST_MULCH_HTTP_BROWSER==="1")it.each([320,390])("complète par le vrai panneau à %i px avec perte de réponse",async width=>{
+ const {owner,advance,read,protectedState,command}=await mulchTrial();
+ await advance(6);
+ installMulchRouteFixture(owner);
+ const initial=await read(),before=await protectedState(),expected=await command();
+ const writes=await exerciseMediumOnPhone(["bed-mulch-topup"],{KQ_TEST_MULCH_WIDTH:String(width)});
+ expect(writes).toHaveLength(2);
+ expect(writes[0]).toMatchObject({key:expect.any(String),action:"bed-mulch-topup",status:200});
+ expect(writes[1]).toEqual(writes[0]);
+ expect((await db.query("SELECT command FROM kq_medium_receipts WHERE user_id=$1 AND request_key=$2",
+  [owner,writes[0].key])).rows).toEqual([{command:expected}]);
+ const after=await read();
+ expect(after.cashCents).toBe(initial.cashCents-500);
+ expect(after.livingSoil!.mulchWorkMinutes).toBe(initial.livingSoil!.mulchWorkMinutes!-30);
+ expect(after.livingSoil!.mulchStock!.leaves).toBe(.81);
+ expect(after.livingSoil!.beds.bac.mulchTopUp).toEqual({remainingPercent:100,addedPercent:19,reason:"full"});
+ expect(await protectedState()).toEqual(before);
 },60000);

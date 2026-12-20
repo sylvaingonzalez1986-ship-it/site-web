@@ -49,7 +49,11 @@ const feedback:Record<string,string>={
  kq_bed_no_colony_excess:"La population a changé : il n’y a plus d’excédent à retirer.",
  kq_bed_recycle_unavailable:"Les vers ne peuvent pas lancer ce recyclage. Vérifie les résidus, le couvert et l’apport en cours.",
  kq_bed_mulch_empty:"Ce bac n’a plus de paillage à retirer.",
- kq_bed_mulch_present:"Remets le bac en état ou retire le couvert précédent avant de pailler.",
+ kq_bed_mulch_present:"Un paillage est déjà en place ou le bac demande un entretien. Actualise le bac.",
+ kq_bed_mulch_full:"Le paillage est plein. Attends que la décomposition libère de la place.",
+ kq_bed_mulch_root_pending:"Un relevé racinaire est en attente. Actualise le bac, puis réessaie de compléter le paillage.",
+ kq_bed_mulch_changed:"Le paillage ou la quantité à ajouter a changé. Actualise le bac avant de confirmer.",
+ kq_bed_mulch_unavailable:"Ce paillage ne peut plus être complété. Actualise le bac pour vérifier son état.",
  kq_bed_topdress_present:"Attends la fin de la décomposition du dépôt en cours.",
  kq_bed_mulch_origin:"Cette façon d’obtenir le paillage n’est pas disponible.",
  player_tour_busy:"Ton personnage est en déplacement pour une tournée.",
@@ -108,7 +112,7 @@ async function requestMedium(request?:Request,refreshHabitat=false) {
   const observation=refreshHabitat||movedIndividual||withdrawnGroup?await getKqWarehouseCareWithClock(account):undefined;
   if(withdrawnGroup&&observation)await settleKqIncidents(account,observation.clock);
   // Care already settles the cultivation clock before applying due water orders.
-  if(!refreshHabitat&&(action?.startsWith("bed-olla-")||action?.startsWith("bed-companion-")||action==="bed-mulch"||action==="bed-topdress"||action==="bed-mulch-remove"||action==="bed-water-rest"||action==="bed-arthropod-reseed"||action==="bed-fauna-reseed"||action==="bed-fauna-reinforce"||action==="bed-mycorrhiza-inoculate"))await getKqWarehouseCare(account);
+  if(!refreshHabitat&&(action?.startsWith("bed-olla-")||action?.startsWith("bed-companion-")||action==="bed-mulch"||action==="bed-mulch-topup"||action==="bed-topdress"||action==="bed-mulch-remove"||action==="bed-water-rest"||action==="bed-arthropod-reseed"||action==="bed-fauna-reseed"||action==="bed-fauna-reinforce"||action==="bed-mycorrhiza-inoculate"))await getKqWarehouseCare(account);
   if(action==="fill-olla"||action==="repot")await settleKqCultureCycles(account);
   const {data,error}=await createSupabaseServiceClient().rpc("rpc_kq_medium",{p_user_id:account,p_request_key:received?.requestKey??null,p_command:received?.command??null});
   if(error){

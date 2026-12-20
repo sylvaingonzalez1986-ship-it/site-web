@@ -128,7 +128,7 @@ export async function exerciseReactiveTopdress(db:PGlite,layout:object) {
   from kq_living_beds where user_id=$1)`,[owner]);
  expect(await layer()).toBe(100);
  await deposit();
- expect((await db.query("select topdress_returned_n n,topdress_returned_p p,topdress_returned_k k from kq_living_beds where user_id=$1",[owner])).rows[0])
+ expect((await db.query("select topdress_returned_n::int n,topdress_returned_p::int p,topdress_returned_k::int k from kq_living_beds where user_id=$1",[owner])).rows[0])
   .toEqual({n:5,p:4,k:8});
  // Seven previously sealed points and the five from the old deposit.
  await db.query("update kq_living_beds set nitrogen_sealed=nitrogen_sealed+7 where user_id=$1",[owner]);

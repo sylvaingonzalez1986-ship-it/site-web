@@ -8,6 +8,9 @@ describe("Journal du bac : faits datés et différences observées",()=>{
   expect(getKqBedTimelineEvents({events})[0].water).toBe(19);
   expect(getKqBedTimelineEvents(undefined)).toEqual([]);
   expect(describeKqBedTimelineEvent({kind:"mulch",at:events[0].at,detail:"leaves"})).toContain("Feuilles");
+  const topUp={kind:"mulch-topup" as const,at:events[0].at,detail:"leaves"};
+  expect(getKqBedTimelineEvents({events:[topUp]})).toEqual([topUp]);
+  expect(describeKqBedTimelineEvent(topUp)).toBe("Paillage complété · Feuilles mortes");
  });
  it("ne transforme pas un reçu de prévention en diagnostic d’espèce",()=>{
   const text=describeKqBedTimelineEvent({kind:"basil-arrival-blocked",at:"2026-12-15T12:00:00Z"});
