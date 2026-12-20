@@ -393,10 +393,11 @@ try{
    await page.waitForSelector(dlg+" canvas[role=img]",{visible:true});
    const sample=()=>page.$eval(dlg+" canvas[role=img]",c=>c.toDataURL());
    const motion=()=>new Promise(r=>setTimeout(r,350));
-   const btn=()=>page.$eval(dlg+' footer button',x=>x.textContent);
-   if(width===320){assert.equal(await btn(),"Animer");const a=await sample();await motion();assert.equal(await sample(),a);await tap(dlg+" footer button");}
+   const playback=dlg+' [data-bed-playback]';
+   const btn=()=>page.$eval(playback,x=>x.dataset.bedPlayback);
+   if(width===320){assert.equal(await btn(),"paused");const a=await sample();await motion();assert.equal(await sample(),a);await tap(playback);}
    const a=await sample();await motion();assert.notEqual(await sample(),a);
-   await tap(dlg+" footer button");await motion();
+   await tap(playback);await motion();
    const b=await sample();await motion();assert.equal(await sample(),b);
    if(id==="east"){
     const selectRing=async value=>{

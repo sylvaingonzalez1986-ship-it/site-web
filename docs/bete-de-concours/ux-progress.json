@@ -4,6 +4,14 @@
     "verification": "105 tests ciblés, 12 contrôles du titre de Mon bac et contrôle TypeScript des modules touchés. 60 états sur trois formats Chromium, puis 108 états dans la démo hors ligne sur quatre formats. Une à quatre pointes contrôlées sans effeuillage sur parties fictives. Coupe basse latérale vérifiée dans Mon bac sur quatre formats. Essai hors ligne au toucher et au clavier.",
     "suite": "Vérifier sur Safari iPhone après intégration, avec une plante sans geste et une ancienne sauvegarde de conduite."
   },
+  "lectureCoupeBac20261220": {
+    "livraison": "Dans Mon bac, le bouton d’animation passe sur la coupe, sous Fermer et hors du carrousel. Le triangle relance et les deux barres mettent en pause. Le geste préserve le cadrage et ne modifie ni l’horloge de jeu ni la sauvegarde.",
+    "accessibilite": "Cible de 44 px, libellé de l’action, focus visible et préférence de mouvement réduit conservée."
+  },
+  "carrouselCommandesBac20261220": {
+    "livraison": "Dans la coupe Mon bac, Aménager, Indices et Journal partagent un véritable bouton doré encadré par deux flèches. Les flèches font défiler les libellés sans ouvrir les actions. Pause, Soins et les quatre cadrans restent indépendants.",
+    "acces": "Cycle avant et arrière au toucher et au clavier, restitution du focus à la fermeture du Journal. Dans un relevé passé, Aménager reste masqué. Aucun changement de simulation ou de sauvegarde."
+  },
   "absorptionRacines20261220": {
     "livraison": "Mon bac. Les symboles N, P, K et Mg illustrent le prélèvement du stade enregistré pour la culture. Le trajet rejoint une racine dessinée, puis le pied de la tige. Toucher une pastille ou la racine ouvre le bilan. Les éléments inconnus ou sans prélèvement restent sans animation. Les plantes compagnes gardent leur lecture d’eau. Le journal et les sauvegardes restent inchangés.",
     "verification": "Base c0532d19. TypeScript et 76 tests ciblés réussis. Essais de Mon bac en émulation tactile Chromium à 320 × 568, 390 × 680 et 844 × 390 sur données fictives. Contrôle du mouvement, de la pause, du mode réduit, de la rotation et des quantités. Cas partiel, bloqué, ancien, futur, sans mesure, au repos et en récolte vérifiés.",

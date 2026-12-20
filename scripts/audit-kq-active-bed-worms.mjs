@@ -1,5 +1,6 @@
 /** Real dashboard and dialog; scoped read-only and writes simulated in the browser fixture. Run kq-living-beds.test.ts for the real SQL. */
 import assert from "node:assert/strict";
+import {selectKqBedCarouselCommand} from "./fixtures/kq-bed-carousel-navigation.mjs";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
 import {createServer} from "vite";
@@ -368,6 +369,7 @@ try{
     window.dispatchEvent(new Event("focus"));
    });
    assert.equal(await page.evaluate(()=>window.kqActiveBed.habitatReads),1);
+   await selectKqBedCarouselCommand(page,"journal",act);
    await act("[data-bed-open-readings]");
    await wait("[data-bed-timeline-changes]");
    const changes=await page.$eval("[data-bed-timeline-changes]",el=>el.textContent);
@@ -684,6 +686,7 @@ try{
    await page.goto(`http://127.0.0.1:${port}/?canopy=full&depot`);
    await act("[data-bed-ecosystem-open]");
    await wait("[data-bed-incident-clue]");
+   await selectKqBedCarouselCommand(page,"journal",act);
    await act("dialog[open] [data-bed-open-readings]");
    await wait("[data-bed-incident-notices]");
    await act('button[aria-label="Fermer le journal"]');

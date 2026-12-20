@@ -1,5 +1,6 @@
 /** Real dashboard and dialog; scoped read-only and writes simulated in the browser fixture. Run kq-living-beds.test.ts for the real SQL. */
 import assert from "node:assert/strict";
+import {selectKqBedCarouselCommand} from "./fixtures/kq-bed-carousel-navigation.mjs";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {createServer} from "vite";
@@ -28,6 +29,7 @@ try{
   const wait=s=>page.waitForSelector(s,{visible:true,timeout:8500});
   const press=async s=>{const el=await wait(s);if(reduced){await el.focus();await page.keyboard.press("Enter");}else await el.tap();};
   await press("[data-bed-ecosystem-open]");
+  await selectKqBedCarouselCommand(page,"journal",press);
   await press("[data-bed-open-readings]");
   await wait("[data-bed-timeline]");
   assert.equal(await page.$("[data-bed-nutrient-open]"),null);
@@ -60,6 +62,7 @@ try{
   await page.goto(`http://127.0.0.1:${port}/?final=1`);
   await press("[data-bed-ecosystem-open]");
   assert.equal(await page.$("[data-bed-nutrient-route]"),null,"reload should not start a replay");
+  await selectKqBedCarouselCommand(page,"journal",press);
   await press("[data-bed-open-readings]");
   await wait("[data-bed-nutrient-open]");
   await press('[aria-label="Fermer le journal"]');
@@ -108,6 +111,7 @@ try{
    }else{
     await new Promise(r=>setTimeout(r,520));
     assert.equal(await page.$('[data-bed-auto-flow]'),null);
+    await selectKqBedCarouselCommand(page,"journal",press);
     await press('[data-bed-open-readings]');await press('[data-bed-nutrient-open]');
     await wait('[data-bed-nutrient-route="matter"]');
     assert.match(await txt('[data-bed-nutrient-summary]'),/Cloportes/);
@@ -161,6 +165,7 @@ try{
    await wait('[data-bed-auto-flow="absorb"]');
    await page.screenshot({path:resolve(output,`${width}-sauvegarde-preleve.png`)});
    await page.waitForSelector("[data-bed-auto-flow]",{hidden:true,timeout:6500});
+   await selectKqBedCarouselCommand(page,"journal",press);
    await press("[data-bed-open-readings]");
    await press("[data-bed-nutrient-open]");
    await press('[data-bed-flow-phase="absorb"]');

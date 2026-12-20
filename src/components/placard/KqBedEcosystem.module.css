@@ -351,9 +351,37 @@
  .chrome:has([data-cutaway-panel=reserve]:not([hidden])){row-gap:.14rem}
  .dock:has([data-cutaway-panel=reserve]:not([hidden])){gap:.24rem}
 }
-.dialog .bottom:has([data-zone-open]) button{border-image:none;border:0;border-radius:0;background:transparent;box-shadow:none;padding-inline:.35rem;font-size:clamp(.76rem,3.55vw,.96rem);text-shadow:0 1px 3px #000}
-.dialog .bottom:has([data-zone-open]) [data-zone-open]{color:#ffda8b}
-.dialog .bottom:has([data-zone-open]) button:is(:hover,[aria-pressed=true]){color:#ffda8b;text-decoration:underline}
+/* Playback belongs to the scene chrome, not to the bed command carousel. */
+.topActions[data-bed-playback-actions]{display:grid;grid-template-columns:repeat(2,auto)}
+.dialog .topActions > button.playback{
+ grid-column:2;justify-self:end;display:grid;place-items:center;
+ inline-size:44px;block-size:44px;padding:0;touch-action:manipulation;
+}
+.dialog .topActions > button.playback[data-bed-playback=paused]{
+ --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+ color:var(--kq-ink,#162f27);
+}
+@media (forced-colors:active){
+ .dialog .topActions > button.playback[data-bed-playback]{color:ButtonText;background:ButtonFace}
+}
+/* Keep the health shortcut quiet; the carousel uses real game plates. */
+.dialog .bottom[data-bed-carousel-footer] > button{border-image:none;border:0;border-radius:0;background:transparent;box-shadow:none;padding-inline:.35rem;font-size:clamp(.76rem,3.55vw,.96rem);text-shadow:0 1px 3px #000}
+.dialog .bottom[data-bed-carousel-footer] > button:is(:hover,[aria-pressed=true]){color:#ffda8b;text-decoration:underline}
+.commandCarousel{display:grid;grid-template-columns:44px minmax(112px,1fr) 44px;gap:.22rem;max-width:100%;min-width:0}
+.dialog .commandCarousel > button{
+ --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+ display:grid;place-items:center;min-height:44px;min-width:44px;padding-inline:.4rem;border:1px solid transparent;
+ border-radius:0;box-shadow:none;background:transparent;color:var(--kq-paper,#fff4d8);
+ border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
+}
+.dialog .commandCarousel > button[data-bed-command-action]{
+ --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+ background:transparent;border-color:transparent;color:var(--kq-ink,#162f27);text-shadow:none;
+}
+.dialog .commandCarousel > button[data-bed-command-action][aria-pressed=true]{background:transparent;text-decoration:underline;text-underline-offset:.2em}
+@media (forced-colors:active){
+ .dialog .commandCarousel > button,.dialog .commandCarousel > button[data-bed-command-action]{border-image:none;border-color:ButtonText;color:ButtonText;background:ButtonFace}
+}
 .dialog .actionPanel:is([data-cutaway-panel=shop],[data-cutaway-panel=olla]){max-height:calc(100dvh - 13rem)}
 @media(max-height:500px){
  .dialog .dock:has(.cutawayDashboard) .actionPanel:is([data-cutaway-panel=shop],[data-cutaway-panel=olla]){max-height:65dvh}
@@ -495,7 +523,7 @@
 .dialog .bottom [data-bed-open-care]{color:#ffda8b}
 @media (max-width:374px),(max-height:390px){
  .dialog .bottom:has([data-bed-open-care]){gap:.1rem}
- .dialog .bottom:has([data-bed-open-care]) button{padding-inline:.2rem;font-size:.74rem}
+ .dialog .bottom:has([data-bed-open-care]) > button{padding-inline:.2rem;font-size:.74rem}
 }
 .note[data-bed-pbi-placement]:not(:has([data-bed-pbi-quote])){width:min(100%,25rem);max-height:49dvh}
 .note[data-bed-pbi-placement]:has([data-bed-pbi-restock]){max-height:48dvh}
