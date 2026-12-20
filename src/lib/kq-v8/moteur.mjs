@@ -1,7 +1,6 @@
-
-'use strict';
+import BUDDIES from './profils.json' with {type:'json'};
 const KQ=(()=>{
-const profiles=typeof module!=='undefined'?require('./profils.json'):BUDDIES;
+const profiles=BUDDIES;
 const profile=id=>profiles[id-1];
 
 const shieldBonus=3;
@@ -100,7 +99,7 @@ function deckOK(d){return Array.isArray(d)&&d.length===6&&stages.slice(0,6).ever
 function rng(seed){let s=seed>>>0;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}}
 function jets(seed){
  const r=rng(seed);
- return Array.from({length:6},(_,i)=>{
+ return Array.from({length:6},()=>{
 
   const a=[1,2,3,4,5,6];
   return Array.from({length:3},()=>a.splice(Math.floor(r()*a.length),1)[0]);
@@ -212,4 +211,4 @@ function resolve(g,first,second){
 }
 return {profile,pool,skill,shieldBonus,moves,enabled,aim,axes,stages,C,models,unit,game,legal,deckOK,rng,jets,lays,option,options,jury,lock,resolve}
 })();
-if(typeof module!=='undefined')module.exports=KQ;
+export default KQ;

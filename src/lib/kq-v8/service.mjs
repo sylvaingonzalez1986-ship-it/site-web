@@ -1,8 +1,7 @@
-'use strict';
 // Le transport vérifie la session et charge la collection. Le client ne fournit
 // ni identité, ni résultats, ni horaire. La base arbitre les écritures concurrentes.
-const A = require('./arbitre.cjs');
-const Cup = require('./championnat.js');
+import * as A from './arbitre.mjs';
+import Cup from './championnat.mjs';
 
 function fail(status, message) {
   throw Object.assign(new Error(message), {status});
@@ -156,4 +155,4 @@ async function run(db, me, cmd, now = Date.now()) {
     game: state.over ? null : A.view(state), finished: state.over};
 }
 
-module.exports = {run};
+export {run};

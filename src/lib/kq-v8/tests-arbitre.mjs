@@ -1,9 +1,8 @@
-'use strict';
-// Exécuter avec node tests-arbitre.cjs. Données locales, aucun compte ni réseau.
-const assert = require('node:assert/strict');
-const A = require('./arbitre.cjs');
-const K = require('./moteur.js');
-const Cup = require('./championnat.js');
+// Exécuter avec node tests-arbitre.mjs. Données locales, aucun compte ni réseau.
+import assert from 'node:assert/strict';
+import * as A from './arbitre.mjs';
+import K from './moteur.mjs';
+import Cup from './championnat.mjs';
 const copy = v => JSON.parse(JSON.stringify(v));
 const deck = K.models[0][1];
 

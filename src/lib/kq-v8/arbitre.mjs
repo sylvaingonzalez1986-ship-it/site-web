@@ -1,8 +1,7 @@
-'use strict';
 // Le serveur choisit la graine et le joueur authentifié. Seul le serveur
 // conserve la partie complète. Le navigateur propose des placements.
-const K = require('./moteur.js');
-const Cup = require('./championnat.js');
+import K from './moteur.mjs';
+import Cup from './championnat.mjs';
 const paris = new Intl.DateTimeFormat('fr-FR', {
   timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit',
   day: '2-digit', hour: '2-digit', hourCycle: 'h23'
@@ -148,4 +147,4 @@ function week(days) {
   return Cup.week(days);
 }
 
-module.exports = {cycle, init, view, step, relance, entry, match, table, week};
+export {cycle, init, view, step, relance, entry, match, table, week};

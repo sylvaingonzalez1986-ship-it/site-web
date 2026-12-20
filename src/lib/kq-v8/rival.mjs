@@ -1,4 +1,4 @@
-'use strict';
+import KQ from './moteur.mjs';
 const Rival=((K)=>{
 // Aucun coup en attente ni lancer futur dans la vue du joueur automatique.
 // Les deux réserves de dés et les cibles de l'attaque ont déjà été révélées.
@@ -71,5 +71,5 @@ function play(g,side,r,naif=false){
  return finish(mine[mine.length-1]);
 }
 return {play};
-})(typeof module!=='undefined'?require('./moteur.js'):KQ);
-if(typeof module!=='undefined')module.exports=Rival;
+})(KQ);
+export default Rival;

@@ -1,3 +1,4 @@
+'use strict';
 const ART={"1": "/app/kanab-quest/cards/botte-001-terreau-universel-v1.webp", "2": "/app/kanab-quest/cards/botte-002-chrysope-affamee-v1.webp", "3": "/app/kanab-quest/cards/botte-003-petit-ventilateur-v1.webp", "4": "/app/kanab-quest/cards/botte-004-loupe-inspection-v1.webp", "5": "/app/kanab-quest/cards/botte-005-arrosage-mesure-v1.webp", "6": "/app/kanab-quest/cards/botte-006-deuxieme-chance-v2.webp", "7": "/app/kanab-quest/cards/botte-007-hydroponie-recirculante-v2.webp", "8": "/app/kanab-quest/cards/botte-008-aeroponie-haute-pression-v2.webp", "9": "/app/kanab-quest/cards/botte-009-terre-vivante-v1.webp", "10": "/app/kanab-quest/cards/botte-010-coccinelle-sept-points-v1.webp", "11": "/app/kanab-quest/cards/botte-011-amblyseius-swirskii-v1.webp", "12": "/app/kanab-quest/cards/botte-012-aphidius-colemani-v1.webp", "13": "/app/kanab-quest/cards/botte-013-voile-ombrage-v1.webp", "14": "/app/kanab-quest/cards/botte-014-hygrometre-vintage-v1.webp", "15": "/app/kanab-quest/cards/botte-015-palissage-doux-v1.webp", "16": "/app/kanab-quest/cards/botte-016-sechage-patient-v1.webp", "17": "./art/V4-017.webp", "18": "/app/kanab-quest/cards/botte-018-thermometre-infrarouge-v1.webp", "19": "/app/kanab-quest/cards/botte-019-minuteur-recale-v1.webp", "20": "/app/kanab-quest/cards/botte-020-nettoyage-placard-v1.webp", "21": "/app/kanab-quest/cards/botte-021-diagnostic-croise-v1.webp", "22": "/app/kanab-quest/cards/botte-022-phytoseiulus-persimilis-v1.webp", "23": "/app/kanab-quest/cards/botte-023-orius-laevigatus-v1.webp", "24": "/app/kanab-quest/cards/botte-024-reserve-eau-secours-v1.webp", "25": "/app/kanab-quest/cards/botte-025-plaque-engluee-suivi-v2.webp", "26": "/app/kanab-quest/cards/botte-026-extracteur-bien-regle-v2.webp", "27": "/app/kanab-quest/cards/botte-027-papiers-en-regle-v3.webp", "28": "/app/kanab-quest/cards/botte-028-branchement-illegal-v3.webp", "29": "/app/kanab-quest/cards/botte-029-effeuillage-mesure-v1.webp", "30": "./art/V4-030.webp", "31": "/app/kanab-quest/cards/botte-031-charge-repartie-sylvain-v4.webp", "32": "/app/kanab-quest/cards/botte-032-loupe-trichomes-v2.webp", "33": "/app/kanab-quest/cards/botte-033-recolte-frais-v2.webp", "34": "/app/kanab-quest/cards/botte-034-gros-molosse-v3.webp", "35": "/app/kanab-quest/cards/botte-035-recolte-lots-v2.webp", "36": "/app/kanab-quest/cards/botte-036-secateur-propre-v2.webp", "37": "/app/kanab-quest/cards/botte-037-reprise-delicate-sylvain-v2.webp", "38": "./art/V4-038.webp", "39": "./art/V3-039.webp", "40": "./art/V4-040.webp", "41": "/app/kanab-quest/cards/botte-041-equipe-recolte-sylvain-v2.webp", "42": "./art/V4-042.webp"},SCENES=["/app/kanab-quest/situations/situation-SIT-001-depart-hesitant-v3.webp", "/app/kanab-quest/situations/situation-SIT-008-reserve-irreguliere-v3.webp", "/app/kanab-quest/situations/situation-SIT-023-branches-chargees-v3.webp", "/app/kanab-quest/situations/situation-SIT-010-canopee-trop-dense-v3.webp", "/app/kanab-quest/situations/situation-SIT-029-plateau-surcharge-sylvain-v2.webp", "/app/kanab-quest/situations/situation-SIT-050-poussiere-sechoir-v1.webp", "/app/kanab-quest/situations/situation-SIT-024-controle-ddtm-v3.webp"];
 const PORTRAITS={"1": "/app/kanab-quest/buddies/hh2026-001-scene-v2.webp", "2": "/app/kanab-quest/buddies/hh2026-002-scene-v2.webp", "3": "/app/kanab-quest/buddies/hh2026-003-scene-v2.webp", "4": "/app/kanab-quest/buddies/hh2026-004-scene-v2.webp", "5": "/app/kanab-quest/buddies/hh2026-005-scene-v2.webp", "6": "/app/kanab-quest/buddies/hh2026-006-scene-v2.webp", "7": "/app/kanab-quest/buddies/hh2026-007-scene-v2.webp", "8": "/app/kanab-quest/buddies/hh2026-008-scene-v2.webp", "9": "/app/kanab-quest/buddies/hh2026-009-scene-v2.webp", "10": "/app/kanab-quest/buddies/hh2026-010-scene-v2.webp", "11": "/app/kanab-quest/buddies/hh2026-011-scene-v2.webp", "12": "/app/kanab-quest/buddies/hh2026-012-scene-v2.webp", "13": "/app/kanab-quest/buddies/hh2026-013-scene-v2.webp", "14": "/app/kanab-quest/buddies/hh2026-014-scene-v2.webp", "15": "/app/kanab-quest/buddies/hh2026-015-scene-v2.webp", "16": "/app/kanab-quest/buddies/hh2026-016-scene-v2.webp", "17": "/app/kanab-quest/buddies/hh2026-017-scene-v2.webp", "18": "/app/kanab-quest/buddies/hh2026-018-scene-v2.webp", "19": "/app/kanab-quest/buddies/hh2026-019-scene-v2.webp", "20": "/app/kanab-quest/buddies/hh2026-020-scene-v2.webp", "21": "/app/kanab-quest/buddies/hh2026-021-scene-v2.webp", "22": "/app/kanab-quest/buddies/hh2026-022-scene-v2.webp", "23": "/app/kanab-quest/buddies/hh2026-023-scene-v2.webp", "24": "/app/kanab-quest/buddies/hh2026-024-scene-v2.webp", "25": "/app/kanab-quest/buddies/hh2026-025-scene-v2.webp", "26": "/app/kanab-quest/buddies/hh2026-026-scene-v2.webp", "27": "/app/kanab-quest/buddies/hh2026-027-scene-v2.webp", "28": "/app/kanab-quest/buddies/hh2026-028-scene-v2.webp", "29": "/app/kanab-quest/buddies/hh2026-029-scene-v2.webp", "30": "/app/kanab-quest/buddies/hh2026-030-scene-v2.webp", "31": "/app/kanab-quest/buddies/hh2026-031-scene-v2.webp", "32": "/app/kanab-quest/buddies/hh2026-032-scene-v2.webp", "33": "/app/kanab-quest/buddies/hh2026-033-scene-v2.webp", "34": "/app/kanab-quest/buddies/hh2026-034-scene-v2.webp", "35": "/app/kanab-quest/buddies/hh2026-035-scene-v2.webp", "36": "/app/kanab-quest/buddies/hh2026-036-scene-v2.webp", "37": "/app/kanab-quest/buddies/hh2026-037-scene-v2.webp", "38": "/app/kanab-quest/buddies/hh2026-038-scene-v2.webp", "39": "/app/kanab-quest/buddies/hh2026-039-scene-v2.webp", "40": "/app/kanab-quest/buddies/hh2026-040-scene-v2.webp", "41": "/app/kanab-quest/buddies/hh2026-041-scene-v2.webp", "42": "/app/kanab-quest/buddies/hh2026-042-scene-v2.webp", "43": "/app/kanab-quest/buddies/hh2026-043-scene-v2.webp", "44": "/app/kanab-quest/buddies/hh2026-044-scene-v2.webp", "45": "/app/kanab-quest/buddies/hh2026-045-scene-v2.webp", "46": "/app/kanab-quest/buddies/hh2026-046-scene-v2.webp", "47": "/app/kanab-quest/buddies/hh2026-047-scene-v2.webp", "48": "/app/kanab-quest/buddies/hh2026-048-scene-v2.webp", "49": "/app/kanab-quest/buddies/hh2026-049-scene-v2.webp", "50": "/app/kanab-quest/buddies/hh2026-050-scene-v2.webp", "51": "/app/kanab-quest/buddies/hh2026-051-scene-v2.webp", "52": "/app/kanab-quest/buddies/hh2026-052-scene-v2.webp"},BUDDIES=[
   {
@@ -1389,9 +1390,8 @@ const PORTRAITS={"1": "/app/kanab-quest/buddies/hh2026-001-scene-v2.webp", "2": 
 "42":["Redessiner", "Le jardinier qui inspecte une branche suspendue fait doublon avec la 016.", "Dessiner le séchoir en coupe, sans personnage, avec un flux turquoise et deux cadrans en zone verte."]
 }
 ,OLDART={"17": "/app/kanab-quest/cards/botte-017-main-verte-v1.webp", "30": "/app/kanab-quest/cards/botte-030-sonde-humidite-v2.webp", "38": "/app/kanab-quest/cards/botte-038-humidite-reequilibree-sylvain-v2.webp", "40": "/app/kanab-quest/cards/botte-040-reglage-urgence-sylvain-v2.webp", "42": "/app/kanab-quest/cards/botte-042-sechage-controle-sylvain-v2.webp"};
-'use strict';
 const KQ=(()=>{
-const profiles=typeof module!=='undefined'?require('./profils.json'):BUDDIES;
+const profiles=BUDDIES;
 const profile=id=>profiles[id-1];
 
 const shieldBonus=3;
@@ -1490,7 +1490,7 @@ function deckOK(d){return Array.isArray(d)&&d.length===6&&stages.slice(0,6).ever
 function rng(seed){let s=seed>>>0;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}}
 function jets(seed){
  const r=rng(seed);
- return Array.from({length:6},(_,i)=>{
+ return Array.from({length:6},()=>{
 
   const a=[1,2,3,4,5,6];
   return Array.from({length:3},()=>a.splice(Math.floor(r()*a.length),1)[0]);
@@ -1602,9 +1602,8 @@ function resolve(g,first,second){
 }
 return {profile,pool,skill,shieldBonus,moves,enabled,aim,axes,stages,C,models,unit,game,legal,deckOK,rng,jets,lays,option,options,jury,lock,resolve}
 })();
-if(typeof module!=='undefined')module.exports=KQ;
 
-'use strict';
+
 const Rival=((K)=>{
 // Aucun coup en attente ni lancer futur dans la vue du joueur automatique.
 // Les deux réserves de dés et les cibles de l'attaque ont déjà été révélées.
@@ -1677,11 +1676,10 @@ function play(g,side,r,naif=false){
  return finish(mine[mine.length-1]);
 }
 return {play};
-})(typeof module!=='undefined'?require('./moteur.js'):KQ);
-if(typeof module!=='undefined')module.exports=Rival;
+})(KQ);
 
 
-'use strict';
+
 // Le témoin hors concours est commun. Le résultat de deux dépôts ne dépend pas de leur ordre.
 const Cup=((K,R)=>{
  const edition=8;
@@ -1758,8 +1756,8 @@ const Cup=((K,R)=>{
   }))
  }
  return {edition,start,step,entry,witness,match,week}
-})(typeof module!=='undefined'?require('./moteur.js'):KQ,typeof module!=='undefined'?require('./rival.js'):Rival);
-if(typeof module!=='undefined')module.exports=Cup;
+})(KQ,Rival);
+
 
 const FR={common:'Commune',silver:'Argent',gold:'Or',epic:'Épique',legendary:'Légendaire'};
 const ARCH={yield:'Rendement',expression:'Expression',balanced:'Équilibre'};
@@ -1784,7 +1782,7 @@ function selectBuddy(id,k){
  if(!edit)try{localStorage.setItem(keyB,String(id));localStorage.setItem(keyB+'skill',String(k))}catch{}
  setup()
 }
-let sortB='number',rarB='all',filterText='',boost=-1,bookPage='all',albumPos=0,filterSkill=0;
+let sortB='number',rarB='all',filterText='',boost=-1,bookPage='all',filterSkill=0;
 function banner(id){
  const k=skills[edit];
  return `<div class="buddyBanner ${pp(id).rarity}">${btn('buddy-'+id,portrait(id)+`<div class="identity">${chip(id)}<b>${bname(id)}</b><span>Pouvoir · ${pow(k)}</span></div>`,'mybuddy')}<div class="pickBuddy">${btn('album',edit?'52 Buddies':'Mes Buddies','mini paperbtn')}</div></div>`
@@ -1813,7 +1811,7 @@ function bDetails(id,k=preset(id)){
 
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
 function album(){
- if(screen!=='album')albumPos=0;
+
  screen='album';
  const opt=(key,name,val)=>`<option value="${key}" ${val===key?'selected':''}>${name}</option>`;
  paint(`<section class="shelf"><header class="row"><div><div class="eyebrow">KANAB QUEST · ARÈNE</div><h1 tabindex="-1">Les Buddies</h1></div>${btn('toDeck','Mon deck','mini')}</header>
@@ -1864,7 +1862,6 @@ function artInfo(n){
  ${btn('close','Retour aux cartes','wide paperbtn')}`)
 }
 
-'use strict';
 const signs6=[
  '',
  '<path d="M4 10a8 8 0 0 1 13.8-3.8L20 9m-4.8 0H20V4m0 10a8 8 0 0 1-13.8 3.8L4 15m4.8 0H4v5"/>',
@@ -2000,7 +1997,6 @@ window.addEventListener('pagehide',killFX);
 
 
 
-'use strict';
 let trial=null;
 const trialNames=['','Relance un dé','Retourne un dé','Ajoute 4 à un dé','Duplique un dé','Garde un dé','Bloque l’attaque','Joue une Botte en plus'];
 const trialHints=['','Tu obtiens un 4, un 5 ou un 6. Tu peux retomber sur la même face.','Le dé montre sa face opposée. Le 1 devient 6, le 2 devient 5 et le 3 devient 4.','Le dé gagne 4 points sans dépasser 6.','La copie remplit ta case libre. Elle vaut 4 au maximum. L’original reste en place.','Ton dé compte ce tour. Sa copie vaut 4 au maximum et joue au tour suivant.','Ton rival attaque le Visuel. Bloque la perte et gagne 3 crans, soit 6 points de visuel.','Brassage ajusté ajoute 0,1 point de terpènes et 2 en visuel sans dépenser de jeton.'];
@@ -2104,7 +2100,6 @@ function labAction(a,i){
 
 
 
-'use strict';
 let targeting=false,aimPick=0;
 const rerolled=()=>g.skills[side]===1&&boost!==-1;
 const awaitingAttack=()=>g.cup===true&&g.at===3;
@@ -2195,7 +2190,6 @@ function stageHint(t,p){
  return stages[t][2]
 }
 
-'use strict';
 // Les faces changent avec les pouvoirs. Les conditions sont lues après ces changements.
 const fiche={
  5:['+2 visuel · +5 g','Un dé en Visuel et un en Rendement.'],
@@ -2325,7 +2319,6 @@ function botteFX(o){
  })
 }
 
-'use strict';
 const endpoint9='/api/arena/placard/competition-v8';
 const home9='/arene/placard?view=competition',public9='/kanab-quest/arene-v8/index.html';
 let ligue=null,busy9=false,next9=0,offset9=0,offline9=false,pending9=0,weekView=false,page9=0,tablePage9=0,watchFrom9=false;
@@ -2569,7 +2562,6 @@ function leagueAction(a,i,v){
  return true
 }
 
-'use strict';
 // Le replay est une lecture du journal résolu. Aucun nouveau tirage, aucun débit.
 const replay8=(()=>{
  const keys=['a','b'];
@@ -2856,20 +2848,19 @@ function stopReplay(){replay8.stop()}
 function replayAction(a,i,v){return replay8.act(a,i,v)}
 
 
-'use strict';
 const {C,models,unit,stages,axes}=KQ;
 const notes=['0,1 point de %','0,2 point de %','2 points','5 g'];
 const storage='kanab.arene.v6.local';
 let deck=models[0][1].slice(),other=models[1][1].slice(),undo=null;
 try{const d=JSON.parse(localStorage.getItem(storage));if(KQ.deckOK(d))deck=d}catch{}
 let lastLock=-1000;
-let g,side=0,duo=false,edit=0,screen='setup',draw=null,dice,pick=-1,on=false,held=[],prior;
+let g,side=0,duo=false,edit=0,screen='setup',draw=null,dice,pick=-1,on=false,held=[];
 const el=id=>document.getElementById(id);
 const app=el('app'),modal=el('modal');
 const btn=(a,t,c='')=>`<button type="button" class="${c}" data-act="${a}">${t}</button>`;
 const img=(id,alt='')=>`<img decoding="async" loading="lazy" src="${ART[id]}" alt="${alt}">`;
 const title=i=>stages[i][0];
-const number=i=>String(i+1).padStart(2,'0');
+
 const who=i=>duo?'Joueur '+(i+1):i?g?.cup?'Loïc':'Rival':'Toi';
 function die(x){
  return x?`<i class="cube n${x}" aria-label="Dé ${x}" role="img">${[0,1,2,3,4,5,6,7,8].map(y=>`<u class="p${y}"></u>`).join('')}</i>`:'<i class="cube hole" aria-label="Sans dé" role="img">+</i>';

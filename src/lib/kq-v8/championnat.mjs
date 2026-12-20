@@ -1,5 +1,5 @@
-
-'use strict';
+import KQ from './moteur.mjs';
+import Rival from './rival.mjs';
 // Le témoin hors concours est commun. Le résultat de deux dépôts ne dépend pas de leur ordre.
 const Cup=((K,R)=>{
  const edition=8;
@@ -76,5 +76,5 @@ const Cup=((K,R)=>{
   }))
  }
  return {edition,start,step,entry,witness,match,week}
-})(typeof module!=='undefined'?require('./moteur.js'):KQ,typeof module!=='undefined'?require('./rival.js'):Rival);
-if(typeof module!=='undefined')module.exports=Cup;
+})(KQ,Rival);
+export default Cup;

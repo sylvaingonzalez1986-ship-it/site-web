@@ -1,9 +1,8 @@
-'use strict';
-// Exécuter avec node tests-service.cjs. Aucune connexion et aucune donnée réelle.
-const assert = require('node:assert/strict');
-const {run} = require('./service.cjs');
-const K = require('./moteur.js');
-const A = require('./arbitre.cjs');
+// Exécuter avec node tests-service.mjs. Aucune connexion et aucune donnée réelle.
+import assert from 'node:assert/strict';
+import {run} from './service.mjs';
+import K from './moteur.mjs';
+import * as A from './arbitre.mjs';
 
 const noon = d => Date.parse(d + 'T12:00:00Z');
 const alice = {id: 101, owner: 'prive-A', name: 'Joueuse A', owned: [1,1,2,3,4]};

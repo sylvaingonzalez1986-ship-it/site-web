@@ -1,7 +1,6 @@
-'use strict';
 // Cet adaptateur reste côté serveur. Les identifiants proviennent de la
 // session vérifiée, et les entrées sont toujours calculées par l'arbitre.
-const {randomBytes} = require('node:crypto');
+import {randomBytes} from 'node:crypto';
 const PAGE = 200;
 
 function dataOf(result) {
@@ -85,4 +84,4 @@ function createStore(client) {
   return {seed,get,save,recent,entries,count,period};
 }
 
-module.exports = {createStore};
+export {createStore};

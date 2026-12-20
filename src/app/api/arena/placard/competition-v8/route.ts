@@ -6,8 +6,8 @@ import { arenaPublicPlayerKey } from "@/lib/arena-public-player-key";
 import { getRequestIp, hitRateLimit } from "@/lib/security-rate-limit";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { getKqPlayerOwnedBuddies } from "@/lib/supabase/kanab-quest-backend";
-import { createStore } from "@/lib/kq-v8/depot.cjs";
-import { run } from "@/lib/kq-v8/service.cjs";
+import { createStore } from "@/lib/kq-v8/depot.mjs";
+import { run } from "@/lib/kq-v8/service.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
