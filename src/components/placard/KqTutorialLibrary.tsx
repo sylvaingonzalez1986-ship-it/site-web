@@ -64,10 +64,10 @@ const exercises = {
   },
   arena: {
     title: "Une décision avant les dés",
-    question: "Tu as 2 XP et 1 de pression. Aucune préparation jouée. Comment ramener la pression à zéro avant le lancer ?",
+    question: "Ta Botte coûte un jeton et sa condition n’est pas remplie. Comment peux-tu quand même terminer cette étape ?",
     options: [
-      ["Garder mes XP", "Tu conserves tes points pour la suite, mais la pression reste à 1."],
-      ["Stabiliser", "Oui. Tu dépenses 2 XP et la pression tombe à zéro. Tu ne peux plus jouer de carte de préparation à cette étape."],
+      ["Valider mes dés sans Botte", "Oui. Tu peux valider ton placement sans jouer la Botte et conserver ton jeton."],
+      ["Dépenser le jeton quand même", "Il faut remplir la condition de la Botte avant de pouvoir l’activer."],
     ],
   },
   tasting: {

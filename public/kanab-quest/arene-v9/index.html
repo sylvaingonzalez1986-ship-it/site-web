@@ -1677,6 +1677,32 @@ dialog:has(.rpWho) h2{overflow-wrap:anywhere}
 @media(orientation:landscape) and (max-height:450px) {
  :is(.table.play7, .table.revealed) > header.stage { min-height:48px; padding-block:4px; }
 }
+
+/* Same printed sheet, portraits and controls as the rest of the table. */
+.prep9{max-width:620px;padding:clamp(14px,4vw,25px);overflow-wrap:anywhere}
+.prep9 h1{color:var(--ink);text-shadow:none;font-size:clamp(26px,5.5vw,39px);line-height:1.04}
+.prep9 header p,.prep9-note{font-size:14px;margin:9px 0 12px}
+.prep9-profile{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-block:1px solid #15372e55}
+.prep9-profile .portrait{width:clamp(59px,22%,100px);height:auto;flex:none;border:2px solid var(--ink);border-radius:8px}
+.prep9-fields{flex:1;min-width:0;display:grid;gap:8px}
+.prep9 label,.prep9-card span{display:grid;min-width:0;gap:3px;font-size:14px;font-weight:700}
+.prep9 select{width:100%;margin:1px 0 3px}
+.prep9 :is(summary,select):focus-visible{outline:3px solid #08786d;outline-offset:2px}
+.prep9-effect,.prep9-card small{font-size:14px;font-weight:500;line-height:1.35;margin:0}
+.prep9-cards{border-bottom:1px solid #15372e55;margin:5px 0 12px}
+.prep9-cards summary{cursor:pointer;min-height:44px;padding:12px 2px;font-weight:800}
+.prep9-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;max-width:320px;margin:9px 0 2px}
+.prep9-strip img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:4px}
+.prep9-cards[open] .prep9-strip{display:none}
+.prep9 .prep9-card{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:start;gap:10px;padding:9px 0;border-top:1px solid #15372e33}
+.prep9-card img{width:42px;border-radius:4px}
+.prep9-actions{display:grid;gap:8px;margin-top:12px}
+.prep9-actions button{width:100%;white-space:normal;line-height:1.12}
+.loicTurn9{padding:9px 12px;border-left:3px solid var(--honey);font-size:14px;line-height:1.35;color:var(--cream)}
+.loicLoan9{display:flex;align-items:center;text-align:left;gap:12px}
+.loicLoan9 .portrait{width:64px;border-radius:6px;border:1px solid var(--honey)}
+.loicLoan9 p{margin:4px 0}
+.pass .prep9-strip{margin:12px auto}
 </style></head>
 <body><main id="app"></main><dialog id="modal"></dialog><div class="sr" role="status" id="speak"></div><noscript>Ouvre ce fichier dans un navigateur avec JavaScript pour jouer.</noscript>
-<script src="./championnat-d5f5f0987f21.js"></script></body></html>
+<script src="./championnat-a5b650468823.js"></script></body></html>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { KqLoicTable } from "./KqLoicTable";
 import { KqCompetitionHall } from "./KqCompetitionHall";
 import { KqCompetitionBotteCarousel } from "./KqCompetitionBotteCarousel";
 import { KqCompetitionDuelReveal } from "./KqCompetitionDuelReveal";
@@ -97,8 +98,9 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
   onTutorialPracticeComplete?: (attemptId: string, source: "example" | "practice") => void;
 }) {
   const [tutorial, setTutorial] = useState(initialTutorial);
-  // Only the guided exercise and old results depend on the former Table API.
-  const [legacy, setLegacy] = useState(initialTutorial);
+  const [showLoicV9, setShowLoicV9] = useState(false);
+  // Only the archived Table still depends on its former API.
+  const [legacy, setLegacy] = useState(false);
   const arena = useRef<HTMLElement>(null);
   const helpButton = useRef<HTMLButtonElement>(null);
   const [pointedControl, setPointedControl] = useState<HTMLButtonElement | null>(null);
@@ -322,6 +324,8 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
     }
   }, [legacy, tutorial, tab, choosing, isExample, proof.practiceAttemptId, onTutorialPracticeComplete]);
 
+  if (initialTutorial || showLoicV9) return <KqLoicTable owner={tutorialOwnerId} onBack={showLoicV9 ? () => setShowLoicV9(false) : undefined} />;
+
   if (!legacy) return <section ref={arena} className={styles.arena} data-kq-skin="estran" data-kq-competition data-competition-ready="true" data-competition-in-play="false" aria-label="Arène des cartes et des dés">
     <KqChapterHeading title="L’Arène" level={onReturn ? 2 : 1} compact actions={onReturn && <button type="button" onClick={onReturn}>Retour au quartier</button>}>
       <p>Joue tes six étapes à la table. Retrouve tes duels et tes replays sur le tableau.</p>
@@ -368,8 +372,8 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
           </div>
         </section>
       </>}
-    {tab !== "duels" && <nav className={styles.nav} aria-label="Ancienne table de dés">
-      <button type="button" onClick={() => openLegacy(true)}>Entraînement guidé avec Loïc</button>
+    {tab !== "duels" && <nav className={styles.nav} aria-label="Guide et historique">
+      <button type="button" onClick={() => setShowLoicV9(true)}>Entraînement guidé avec Loïc</button>
       <button type="button" onClick={() => openLegacy(false)}>Historique de l’ancienne table</button>
     </nav>}
   </section>;
