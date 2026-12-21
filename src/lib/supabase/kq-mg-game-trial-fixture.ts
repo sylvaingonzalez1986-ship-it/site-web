@@ -6,13 +6,13 @@ import type {KqBedResources} from "../kq-bed-resources";
 
 type Reading={at:number;wanted:number;taken:number};
 export async function exerciseMgGameTrial(db:PGlite,layout:object,anchor:string,
- day:(n:number)=>Promise<string>,clock:(t:string)=>Promise<void>,server=false){
+ day:(n:number)=>Promise<string>,clock:(t:string)=>Promise<void>,server=false,singleBedTrial=false){
  if(!server)await db.exec(readFileSync("specs/bac-magnesium-provenance/recette-rangement.sql","utf8"));
  const basil=randomUUID();
  const tidySql=server?"SELECT public.rpc_kq_medium($1,$2,$3)":"SELECT mg_game_trial.tidy($1,$2,$3)";
  const layoutWithDryer={...layout,postHarvestLayout:1,dryingClimate:{heat:false,dehumidify:false,airflow:true},
   serviceZones:[{id:"filet",kind:"drying",deviceCode:"SJ-DRYIT90",x:1,y:1,width:1,height:1}]};
- const setup=async(cover:boolean,tracked=true)=>{
+ const setup=async(cover:boolean,tracked=true,enrol?:"new"|"already-planted")=>{
   await clock(anchor);
   const owner=randomUUID(),crop=randomUUID();
   await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,250000)",[owner]);
@@ -25,6 +25,12 @@ export async function exerciseMgGameTrial(db:PGlite,layout:object,anchor:string,
   await db.query(`UPDATE kq_living_beds SET resource_ledger=
    jsonb_set(jsonb_set(jsonb_set(resource_ledger,'{opening,mg}','8'),'{available,mg}','0'),'{plant,mg}','8')
    WHERE user_id=$1 AND zone_id='bac' AND active_run=$2`,[owner,crop]);
+  if(enrol){
+   const cutoff=new Date(Date.parse(anchor)+(enrol==="new"?-1:1)*3600000).toISOString();
+   const expiry=new Date(Date.now()+86400000).toISOString();
+   await db.query("DELETE FROM public.kq_mg_residue_trial_bed");
+   await db.query("INSERT INTO public.kq_mg_residue_trial_bed(user_id,zone_id,starts_at,expires_at) VALUES($1,'bac',$2,$3)",[owner,cutoff,expiry]);
+  }
   if(server){
    const initial={stageIndex:4,phase:"resolved",warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2,estimatedHarvestGrams:250},
     warehousePreparations:{bac:{used:{}}}};
@@ -77,6 +83,33 @@ export async function exerciseMgGameTrial(db:PGlite,layout:object,anchor:string,
     coalesce((receipt#>>'{plants,0,taken,mg}')::int,0) taken
   FROM public.kq_bed_companion_mineral_receipts WHERE user_id=$1 ORDER BY at_time`,[owner])).rows
   .map<Reading>(r=>({...r,at:Date.parse(r.at)}));
+ if(singleBedTrial){
+  const disabled=await setup(true);
+  expect(await lot(disabled.crop)).toBeUndefined();
+  const old=await setup(true,true,"already-planted");
+  expect(await lot(old.crop)).toBeUndefined();
+  const selected=await setup(true,true,"new");
+  const pending=await lot(selected.crop);
+  expect(pending).toMatchObject({disposition:"kept"});
+  const other=await setup(true);
+  expect(await lot(other.crop)).toBeUndefined();
+  const cutoff=async(owner:string,zone:string)=>(await db.query<{v:string|null}>(
+   "SELECT public.rpc_kq_mg_residue_trial_cutoff($1,$2)::text v",[owner,zone])).rows[0].v;
+  expect(await cutoff(selected.owner,"bac")).toBeTruthy();
+  expect(await cutoff(selected.owner,"autre")).toBeNull();
+  expect(await cutoff(other.owner,"bac")).toBeNull();
+  await expect(db.query(`INSERT INTO public.kq_mg_residue_trial_bed(user_id,zone_id,starts_at,expires_at)
+   VALUES($1,'bac',now(),now()+interval '1 day')`,[other.owner])).rejects.toThrow("kq_mg_residue_trial_bed_pkey");
+  const last=await day(12);
+  await run(selected.owner,last);
+  expect(await lot(selected.crop)).toMatchObject({disposition:"released"});
+  const cooked=await ledger(selected.owner);
+  expect(cooked.exports.mg).toBe(6);
+  expect(cooked.available.mg+(cooked.companionUptake?.mg??0)).toBe(2);
+  expect((await history(selected.owner)).filter(r=>r.at<Date.parse(pending.deadline!)).every(r=>r.taken===0)).toBe(true);
+  expect((await ledger(other.owner)).exports.mg).toBe(8);
+  return;
+ }
  const frequent=await setup(true), offline=await setup(true), packed=await setup(false), legacy=await setup(true,false);
  const removed=server?await setup(true):undefined;
  if(removed){

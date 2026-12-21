@@ -2902,12 +2902,21 @@ export async function applyKqPlayerRunAction(
     && nextState.cultureCycle?.harvestedAt) {
     nextState = { ...nextState, farmObservationVersion: 1, harvestMassReceiptPending: 1 };
   }
-  // Ship the receipt machinery first. An environment variable alone cannot
-  // admit a cohort until a separately reviewed release opens this switch.
-  const mgResiduePilotReleased: boolean = false;
-  const mgResidueCandidate = mgResiduePilotReleased && action === "advance" && state.stageIndex === 4 && state.phase === "resolved"
+  let mgResidueCandidate: ReturnType<typeof kqHarvestMgCandidate>;
+  const magnesiumZone = nextState.warehouse?.zoneId;
+  if (action === "advance" && state.stageIndex === 4 && state.phase === "resolved"
     && options?.dryingMethod && nextState.stageIndex === 5 && nextState.phase === "prepare"
-    ? kqHarvestMgCandidate(nextState, process.env.KQ_MG_RESIDUE_PILOT_FROM) : undefined;
+    && nextState.plantCare && !nextState.campaign && magnesiumZone) {
+    // Lack of pilot availability must not block a normal harvest. SQL
+    // rechecks the cohort and the saved run date inside the dryer transaction.
+    const cutoff = await supabase.rpc("rpc_kq_mg_residue_trial_cutoff", {
+      p_user_id: ownerId, p_zone_id: magnesiumZone,
+    });
+    if (!cutoff.error && typeof cutoff.data === "string") {
+      const ms = Date.parse(cutoff.data);
+      if (Number.isFinite(ms)) mgResidueCandidate = kqHarvestMgCandidate(nextState, new Date(ms).toISOString());
+    }
+  }
   const flower = nextState.phase === "complete" && !isKqCultureDead(nextState) ? createKqFlower(nextState) : null;
   const flowerPayload = (memberState: KqGameState, memberFlower: KqFlowerCard | null) => memberFlower ? {
     varietyCode: memberState.varietyCode, varietyName: memberFlower.variety, quality: memberState.quality,

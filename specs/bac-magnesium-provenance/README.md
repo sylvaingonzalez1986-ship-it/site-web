@@ -137,3 +137,14 @@ Ce déploiement transporte le calcul, mais le verrou de création côté serveur
 reste explicitement fermé dans le code : une valeur d'environnement ne suffit
 pas à l'ouvrir. L'activation ultérieure exige sa propre révision et une date
 de semis UTC. On n'efface pas un reçu si l'on désactive les nouvelles entrées.
+
+## Pilote à un bac, en préparation
+
+L'activation n'est possible que pour une seule paire compte–bac explicitement
+enregistrée dans un registre privé. Un contrôle serveur filtre la préparation
+du reçu et un second contrôle, dans la transaction du Séchoir, vérifie le
+même bac et la date réelle du nouveau semis. Une échéance de fin est
+obligatoire (au plus 30 jours). Aucun bac n'est inscrit par la migration.
+Sans accès au réglage, le semis et la récolte normaux restent inchangés.
+Le contrôle d'une culture finie en recette doit précéder toute ouverture
+plus large. Les reçus déjà ouverts gardent leur devenir quand le pilote ferme.

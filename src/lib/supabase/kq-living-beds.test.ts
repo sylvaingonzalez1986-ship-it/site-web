@@ -5384,3 +5384,20 @@ it("crée le reçu Mg au vrai passage au séchoir et le restitue dans l’ordre 
  has_table_privilege('service_role','public.kq_bed_magnesium_residue_receipts','select') service`)).rows[0])
   .toEqual({player:false,service:false});
 },60000);
+
+it("n’autorise le pilote Mg que sur son bac de recette et sur une nouvelle culture",async()=>{
+ await db.exec(read("20261221135000_kq_mg_residue_trial_bed"));
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ const anchor=new Date(Date.now()-10*86_400_000).toISOString();
+ const next=(n:number)=>db.query<{t:string}>(`select public.kq_game_elapsed_deadline($1,$2*14400,
+   public.rpc_kq_game_clock_cutover())::text t`,[anchor,n]).then(r=>r.rows[0].t);
+ const clock=async(t:string)=>{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[t]);};
+ const {exerciseMgGameTrial}=await import("./kq-mg-game-trial-fixture");
+ try{await exerciseMgGameTrial(db,layout,anchor,next,clock,true,true);}
+ finally{await clock(saved);}
+ expect((await db.query(`select
+  has_table_privilege('authenticated','public.kq_mg_residue_trial_bed','select') as reader,
+  has_table_privilege('service_role','public.kq_mg_residue_trial_bed','insert') as writer,
+  has_function_privilege('service_role','public.rpc_kq_mg_residue_trial_cutoff(uuid,text)','execute') as service`)).rows[0])
+  .toEqual({reader:false,writer:false,service:true});
+},60000);
