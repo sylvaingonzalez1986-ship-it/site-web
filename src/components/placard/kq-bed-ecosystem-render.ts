@@ -1,3 +1,4 @@
+import {kqGalleryPoint,kqWormGalleryRoute,kqWormGalleryBody,kqWormGalleryGrowth,type KqGalleryGrowth} from "./kq-bed-worm-route";
 import {kqBedUptakePaths,paintKqBedUptake,paintKqBedCompanionUptake,type kqBedUptake,type kqBedCompanionUptake} from "./kq-bed-uptake";
 import {createMealPainter} from "./kq-bed-meals";
 import {drawYoungCutSpecimen,paintPrunedDeparture,type PrunedDeparture} from "./kq-bed-cut-specimen";
@@ -38,7 +39,7 @@ export type KqEcosystemScene = {
   actorIds?:Partial<Record<"worms"|"springtails"|"woodlice",readonly string[]>>;
   actorMotion?:Readonly<Record<string,number>>;
   actorRefuge?:Readonly<Record<string,boolean>>;
-  actorTunnels?:Readonly<Record<string,KqBedGallerySegment>>;
+  actorWater?:Readonly<Record<string,number|undefined>>;
   actorScale?:Readonly<Record<string,number>>;
   actorOrigins?:Readonly<Record<string,KqBedReleaseOrigin>>;
   depositMarkers?:Readonly<Record<string,KqBedReleaseOrigin>>;
@@ -64,6 +65,7 @@ export type KqEcosystemScene = {
 export type KqEcosystemHit = Point & { id:string; kind:'worms'|'springtails'|'woodlice'|'fungi'|'bacteria'|'roots'|'mulch'|'gallery'|'companion'|'pbi';
   label:string; action:string; detail:string; meal?:string; deposit?:Point&{progress:number}; foodPaths?:Point[][]; mineralPaths?:Point[][]; body?:Point[]; sample?:Point[]; mouth?:Point };
 const {cos, sin, PI, floor, max, min, atan2, abs} = Math;
+const distance2=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const tau=2*PI;
 const unit=(x:number)=>max(0,min(1,x));
 const smooth=(x:number)=>unit(x)**2*(3-2*unit(x));
@@ -546,9 +548,6 @@ export function kqBedActorDrawingIndex(id:string|undefined,fallback:number){
   for(let i=0;i<id.length;i++)hash=Math.imul(hash^id.charCodeAt(i),16777619);
   return (hash>>>0)%89;
 }
-function tunnelPoint(g:KqBedGallerySegment,t:number):Point{
-  return {x:(g.x1+(g.x2-g.x1)*t)*1000,y:125+(g.y1+(g.y2-g.y1)*t)*395};
-}
 const companionTints={basil:["#49794b","#7caa63","#e8e3cb"],alyssum:["#456b45","#77995c","#ffead0"],thyme:["#547361","#819269","#d4a3b6"],marigold:["#4c7644","#719156","#f3ab41"],"white-clover":["#365536","#729950","#f1ead7"]};
 const companionSize={basil:81,alyssum:38,thyme:51,marigold:87,"white-clover":24} as const;
 function drawCompanion(c:Pen,p:KqBedCompanion,sprite?:KqCompanionSprite):KqEcosystemHit{
@@ -638,7 +637,7 @@ function drawCompanion(c:Pen,p:KqBedCompanion,sprite?:KqCompanionSprite):KqEcosy
   return {x,y:y-height*.67,foodPaths,mineralPaths,id:"companion:"+p.id,kind:"companion",label:KQ_BED_COMPANION_NAMES[p.species],action,detail:action};
 }
 function drawGallery(c:Pen,g:KqBedGallerySegment):KqEcosystemHit{
-  const a=tunnelPoint(g,0),b=tunnelPoint(g,g.progress),o=tunnelPoint(g,g.open);
+  const a=kqGalleryPoint(g,0),b=kqGalleryPoint(g,g.progress),o=kqGalleryPoint(g,g.open);
   line(c,a.x,a.y,b.x,b.y,"#392821bb",8);
   line(c,a.x,a.y,b.x,b.y,"#a377503c",3);
   if(g.open>0){
@@ -646,7 +645,7 @@ function drawGallery(c:Pen,g:KqBedGallerySegment):KqEcosystemHit{
     line(c,a.x,a.y,o.x,o.y,"#140c09cc",3.9);
   }
   const action=g.open<g.progress?"Une partie du passage s’est comblée.":g.inherited?"Ce passage existait déjà.":"Passage ouvert dans ce relevé.";
-  return {...tunnelPoint(g,g.progress*.58),id:"gallery:"+g.id,kind:"gallery",label:g.inherited?"Galerie héritée":"Galerie du bac",action,detail:action};
+  return {...kqGalleryPoint(g,g.progress*.58),id:"gallery:"+g.id,kind:"gallery",label:g.inherited?"Galerie héritée":"Galerie du bac",action,detail:action};
 }
 function movement(s:KqEcosystemScene,species:"worms"|"springtails"|"woodlice",i:number){
   const key=s.actorIds?.[species]?.[i];
@@ -659,56 +658,68 @@ const wormTints={
   endogeic:['#485143','#7d845e','#606a50','#d1c791','#a4a675','#fff1c4','#d8d1a1'],
   anecic:['#533545','#926171','#704c63','#d29e9a','#aa778e','#ffdbb7','#dfb4ba'],
 } as const;
-function worm(c:Pen,s:KqEcosystemScene,i:number,time:number,zoom:number){
+type WormRoutes=ReadonlyMap<string,NonNullable<ReturnType<typeof kqWormGalleryRoute>>>;
+type WormGrowth=ReadonlyMap<string,{head:number;active:boolean}>;
+
+function worm(c:Pen,s:KqEcosystemScene,i:number,time:number,zoom:number,routes:WormRoutes,growth:WormGrowth){
   const id=s.actorIds?.worms?.[i],layer=id?s.actorLayers?.[id]:undefined;
   const laneId=kqBedActorDrawingIndex(id,i);
   const palette=id?.startsWith('endogeic:')?wormTints.endogeic:id?.startsWith('anecic:')?wormTints.anecic:wormTints.epigeic;
-  const travel=id?s.actorTunnels?.[id]:undefined;
+  const travel=id?routes.get(id):undefined;
+  const advancing=id?growth.get(id):undefined;
   const release=id?s.actorOrigins?.[id]:undefined;
   const size=id?s.actorScale?.[id]??1:1;
-  const anchor=travel?tunnelPoint(travel,travel.open*.8):release?{x:release.x,y:release.layer===layer?release.y:inLayer(layer??release.layer,55)}:lane(s,laneId,.35,layer);
-  const speed=activity(s,anchor.x,anchor.y)*movement(s,"worms",i),z=time;
+  const anchor=travel?travel.edges[0].from:release?{x:release.x,y:release.layer===layer?release.y:inLayer(layer??release.layer,55)}:lane(s,laneId,.35,layer);
+  const water=id?s.actorWater?.[id]:undefined;
+  const resting=water!==undefined&&(water<42||water>88);
+  const speed=resting?0:activity(s,anchor.x,anchor.y)*movement(s,"worms",i),z=resting?0:time;
   const phase=z*(.128+(laneId%11)*.008)+laneId*2.8+.16*sin(.36*z+laneId*3.7);
   const t=.5-.39*(.20+.80*speed)*cos(phase);
   const motion=abs(sin(phase));
-  const n=zoom>1.8?80:48,points:Point[]=[];
-  for(let j=0;j<=n;j++){
-    const u=j/n;
-    const f=t+(.5-u)*(.19+.018*sin(z*2.66-u*6))+.004*sin(z*3-u*7);
-    if(travel)points.push(tunnelPoint(travel,travel.open*(.58+unit(f)*.40)));
-    else if(release){
-      const shape=lane(s,laneId,unit(f),layer),mid=lane(s,laneId,t,layer),walk=mid.x-lane(s,laneId,.5,layer).x;
-      points.push({x:max(18,min(982,anchor.x+(shape.x-mid.x)*.72+walk*.3)),
-        y:inLayer(layer??release.layer,anchor.y-125-(layer??release.layer)*layerHeight+(shape.y-mid.y)*.46)});
-    }else points.push(lane(s,laneId,unit(f),layer));
-  }
-  const center={...points[n/2]},pose=kqBedReleasePose(release,center,time,9);
-  for(const p of points){p.x=pose.x+(p.x-center.x)*size;p.y=pose.y+(p.y-center.y)*size;}
-  // A gallery segment describes travel, not the length of an animal.
-  // Keep the release midpoint and extend the body along the local tangent.
-  const dx=points[0].x-points[n].x,dy=points[0].y-points[n].y;
-  const span=Math.hypot(dx,dy),length=(46+3*sin(z*2.6+laneId))*size;
-  if(span<length){
-    const tangent=span>.01?atan2(dy,dx):.24*sin(laneId);
-    // Flatten near the surface and bottom so that a vertical passage
-    // cannot pull half the worm out of the bed.
-    const clearance=max(0,min(pose.y-131,514-pose.y));
-    const tilt=Math.asin(min(abs(sin(tangent)),2*clearance/length))*Math.sign(sin(tangent));
-    const angle=cos(tangent)<0?PI-tilt:tilt;
-    const blend=travel?1:smooth((length-span)/(length*.42));
-    for(let j=0;j<=n;j++){
-      const u=.5-j/n;
-      const bend=(travel?2.3:4.2)*size*sin(u*4.8)*cos(z*1.7+u*4+laneId);
-      const x=pose.x+u*length*cos(angle)-bend*sin(angle);
-      const y=pose.y+u*length*sin(angle)+bend*cos(angle);
-      points[j].x+=(x-points[j].x)*blend;
-      points[j].y+=(y-points[j].y)*blend;
+  const samples=zoom>1.8?80:48;
+  const length=(46+3*sin(z*2.6+laneId))*size;
+  let points:Point[];
+  if(travel){
+    const cycle=.5-.5*cos(phase*2.4);
+    const start=min(length*.7,travel.length*.65);
+    const head=advancing?.head??(resting?max(start,travel.length*.8):start+(travel.length-start)*(.12+(.28+.60*speed)*cycle));
+    points=kqWormGalleryBody(travel,head,length,samples);
+  }else{
+    points=[];
+    for(let j=0;j<=samples;j++){
+      const u=j/samples;
+      const f=t+(.5-u)*(.19+.018*sin(z*2.66-u*6))+.004*sin(z*3-u*7);
+      if(release){
+        const shape=lane(s,laneId,unit(f),layer),mid=lane(s,laneId,t,layer),walk=mid.x-lane(s,laneId,.5,layer).x;
+        points.push({x:max(18,min(982,anchor.x+(shape.x-mid.x)*.72+walk*.3)),
+          y:inLayer(layer??release.layer,anchor.y-125-(layer??release.layer)*layerHeight+(shape.y-mid.y)*.46)});
+      }else points.push(lane(s,laneId,unit(f),layer));
+    }
+    const center={...points[samples/2]},pose=kqBedReleasePose(release,center,time,9);
+    for(const p of points){p.x=pose.x+(p.x-center.x)*size;p.y=pose.y+(p.y-center.y)*size;}
+    const dx=points[0].x-points[samples].x,dy=points[0].y-points[samples].y;
+    const span=Math.hypot(dx,dy);
+    if(span<length){
+      const tangent=span>.01?atan2(dy,dx):.24*sin(laneId);
+      const clearance=max(0,min(pose.y-131,514-pose.y));
+      const tilt=Math.asin(min(abs(sin(tangent)),2*clearance/length))*Math.sign(sin(tangent));
+      const angle=cos(tangent)<0?PI-tilt:tilt;
+      const blend=smooth((length-span)/(length*.42));
+      for(let j=0;j<=samples;j++){
+        const u=.5-j/samples;
+        const bend=4.2*size*sin(u*4.8)*cos(z*1.7+u*4+laneId);
+        const x=pose.x+u*length*cos(angle)-bend*sin(angle);
+        const y=pose.y+u*length*sin(angle)+bend*cos(angle);
+        points[j].x+=(x-points[j].x)*blend;
+        points[j].y+=(y-points[j].y)*blend;
+      }
     }
   }
+  const n=points.length-1;
   path(c,points);c.strokeStyle='#170805';c.lineWidth=6.9*size;c.stroke();
   c.strokeStyle=palette[0];c.lineWidth=4.9*size;c.stroke();
   for(let j=0;j<=n;j++){
-    const p=points[j],q=points[j<n?j+1:j-1],v=j/n;
+    const p=points[j],q=points[j<n?j+1:max(0,j-1)],v=n?j/n:0;
     const k=sin(v*PI)**.4,r=(1.34+1.68*k)*(.96+.12*sin(v*12-z*2.6))*size;
     const a=atan2(q.y-p.y,q.x-p.x),band=v>.21&&v<.35;
     oval(c,p.x,p.y,r*.93,r+(.24*(+band))*size,band?palette[1]:palette[2],a);
@@ -717,7 +728,7 @@ function worm(c:Pen,s:KqEcosystemScene,i:number,time:number,zoom:number){
     if(j%2===0&&zoom>1.8)line(c,p.x+cos(a+PI/2)*r,p.y+sin(a+PI/2)*r,p.x-cos(a+PI/2)*r,p.y-sin(a+PI/2)*r,'#6933256a',.26);
   }
   // The head stays at the same end even when the worm backs up.
-  return {...points[n/2],body:points,mouth:points[0],moving:motion>.16&&speed>.18,inGallery:!!travel};
+  return {...points[floor(n/2)],body:points,mouth:points[0],moving:!resting&&(advancing?.active||motion>.16&&speed>.18),inGallery:!!travel,resting,advancing:!!advancing?.active};
 }
 function woodlouse(c:Pen,x:number,y:number,angle:number,step:number,size:number){
   c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size);
@@ -826,7 +837,7 @@ export function kqBedWormSample(ids:readonly string[],requested?:string){
   }
   return sample;
 }
-function populate(c:Pen,s:KqEcosystemScene,time:number,zoom:number,fungi:KqEcosystemHit[]){
+function populate(c:Pen,s:KqEcosystemScene,time:number,zoom:number,fungi:KqEcosystemHit[],routes:WormRoutes,growth:WormGrowth){
   const hits:KqEcosystemHit[]=[];
   function hit(kind:KqEcosystemHit['kind'],i:number,x:number,y:number,label:string,action:string,mouth?:Point,body?:Point[]){
     const id=(kind==="worms"||kind==="springtails"||kind==="woodlice"?s.actorIds?.[kind]?.[i]:null)??kind+'-'+i;
@@ -836,8 +847,8 @@ function populate(c:Pen,s:KqEcosystemScene,time:number,zoom:number,fungi:KqEcosy
     s.decay==null?'Couverture en surface.':s.decay>.9?'La couverture arrive en fin de cycle.':s.decay>.14?'Des fragments se détachent de la couverture.':'La matière recouvre le sol.');
   hits.push(...fungi);
   for(let i=0;i<min(6,s.worms);i++){
-    const p=worm(c,s,i,time,zoom);
-    hit('worms',i,p.x,p.y,'Ver de compost',p.inGallery?'Il est représenté dans un passage ouvert.':p.moving?'Il se contracte pour avancer.':'Il ralentit.',p.mouth,p.body);
+    const p=worm(c,s,i,time,zoom,routes,growth);
+    hit('worms',i,p.x,p.y,'Ver de compost',p.resting?'À l’arrêt dans cette couche.':p.advancing?'Il avance dans le nouveau passage relevé.':p.inGallery?'Il suit un passage ouvert.':p.moving?'Il se contracte pour avancer.':'Il ralentit.',p.mouth,p.body);
   }
   for(let i=0;i<min(10,s.woodlice);i++){
     const id=s.actorIds?.woodlice?.[i],layer=id?s.actorLayers?.[id]??0:0;
@@ -1024,6 +1035,10 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
   let roots:ReturnType<typeof rootNetwork>={threads:[],nutrientTargets:[],uptakePaths:[]};
   const stationaryHits:KqEcosystemHit[]=[];
   let wormIds:readonly string[]|undefined,sample:readonly string[]=[],choice:string|undefined;
+  let cachedGrowing="";
+  let routeSegments:KqEcosystemScene["gallerySegments"],routeIds:KqEcosystemScene["actorIds"],routeLayers:KqEcosystemScene["actorLayers"];
+  let routes=new Map<string,NonNullable<ReturnType<typeof kqWormGalleryRoute>>>();
+  let growth=new Map<string,KqGalleryGrowth>(),previousLive:KqEcosystemScene["gallerySegments"];
   function dispose(){
     if(background)background.width=background.height=0;
     if(front)front.width=front.height=0;
@@ -1038,13 +1053,52 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
   function drawPruned(ctx:Pen,event:PrunedDeparture,t:number,reduced:boolean){
     return trialArt?paintPrunedDeparture(ctx,trialArt,event,t,reduced):false;
   }
-  function draw(ctx:Pen,scene:KqEcosystemScene,seconds:number,zoom=1,selected?:string,nutrients?:{route:KqBedNutrientRoute;phase:KqBedNutrientPhase;progress:number}):KqEcosystemHit[]{
+  function draw(ctx:Pen,scene:KqEcosystemScene,seconds:number,zoom=1,selected?:string,nutrients?:{route:KqBedNutrientRoute;phase:KqBedNutrientPhase;progress:number},galleryLive=false):KqEcosystemHit[]{
+    if(scene.gallerySegments!==routeSegments||scene.actorIds!==routeIds||scene.actorLayers!==routeLayers){
+      routeSegments=scene.gallerySegments;routeIds=scene.actorIds;routeLayers=scene.actorLayers;
+      routes=new Map((routeIds?.worms??[]).flatMap(id=>{
+        const route=kqWormGalleryRoute(routeSegments??[],id,routeLayers?.[id]);
+        return route?[[id,route] as const]:[];
+      }));
+    }
+    if(!galleryLive){growth.clear();previousLive=undefined;}
+    else if(previousLive!==scene.gallerySegments){
+      const before=previousLive;
+      growth=new Map(before?Array.from(routes).flatMap(([id,route])=>{
+        const water=scene.actorWater?.[id];
+        if(water!==undefined&&(water<42||water>88))return [];
+        const delta=kqWormGalleryGrowth(before,route,seconds);
+        if(delta)return [[id,delta] as const];
+        // An identical reread while the animation is playing is not a new
+        // excavation or a reason to interrupt the one already presented.
+        const running=growth.get(id),tip=route.edges[route.edges.length-1].segment;
+        const old=running?.segment;
+        return running&&old&&tip.id===old.id&&tip.open===old.open&&tip.progress===old.progress&&
+          tip.x1===old.x1&&tip.x2===old.x2&&tip.y1===old.y1&&tip.y2===old.y2?[[id,running] as const]:[];
+      }):[]);
+      previousLive=scene.gallerySegments;
+    }
+    // A confirmed extension is shown once. The entire historic path is
+    // left static. This shares the pausable canvas clock, never a game timer.
+    const tips=new Map<string,KqBedGallerySegment>(),advancing=new Map<string,{head:number;active:boolean}>();
+    for(const [id,g] of growth){
+      const t=unit((seconds-g.start)/2.3);
+      if(t>=1){growth.delete(id);continue;}
+      const route=routes.get(id);
+      if(!route)continue;
+      const open=g.before+(g.opening-g.before)*smooth(t);
+      const advance=distance2(kqGalleryPoint(g.segment,g.opening),kqGalleryPoint(g.segment,open));
+      tips.set(g.segment.id,{...g.segment,open,progress:max(g.beforeProgress,open)});
+      advancing.set(id,{head:route.length-advance,active:true});
+    }
+    const growingKey=Array.from(tips.keys()).join("/");
     // Pulse is transient; do not invalidate two large rasters on each frame.
-    const next=scene===last?key:JSON.stringify({...scene, uptake:undefined, feeding:undefined, trained:undefined,foliageTone:undefined,rootPulse:undefined,wetPulse:undefined,wetBands:undefined,actorMotion:undefined,actorScale:undefined,actorOrigins:undefined,depositMarkers:undefined,plant:undefined,visualTraining:undefined,visualLightTrial:undefined,visualFreeCut:undefined,
+    const next=scene===last?key:JSON.stringify({...scene, uptake:undefined, feeding:undefined, trained:undefined,foliageTone:undefined,rootPulse:undefined,wetPulse:undefined,wetBands:undefined,actorMotion:undefined,actorWater:undefined,actorScale:undefined,actorOrigins:undefined,depositMarkers:undefined,plant:undefined,visualTraining:undefined,visualLightTrial:undefined,visualFreeCut:undefined,
       shoot:Math.round((scene.shoot??0)*500),roots:Math.round((scene.roots??0)*500),
       branches:Math.round((scene.branches??0)*500)});
     last=scene;
-    if(!background||!front||key!==next||spriteRevision!==sprites.revision()){
+    if(!background||!front||key!==next||cachedGrowing!==growingKey||spriteRevision!==sprites.revision()){
+      cachedGrowing=growingKey;
       spriteRevision=sprites.revision();
       const size=1.25;
       background??=document.createElement('canvas');front??=document.createElement('canvas');
@@ -1056,7 +1110,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
       humus(c,scene,rng(seed+187),size);minerals(c,scene,rng(seed+235));
       stationaryHits.length=0;
       if(scene.gallerySegments){
-        for(const g of scene.gallerySegments)stationaryHits.push(drawGallery(c,g));
+        for(const g of scene.gallerySegments)if(!tips.has(g.id))stationaryHits.push(drawGallery(c,g));
       }else for(let i=0;i<3;i++)burrow(c,scene,i);
       coverLayer(c,scene,rng(seed+52));
       if(scene.topdress)coverLayer(c,{...scene,mulch:scene.topdress.code,decay:scene.topdress.decay},rng(seed+431),true);
@@ -1097,6 +1151,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
     ctx.fillStyle="#1a3935";ctx.fillRect(0,-1600,1000,1600+SKY_TEXTURE_TOP);
     ctx.drawImage(sky,0,SKY_TEXTURE_TOP,1000,177-SKY_TEXTURE_TOP);
     ctx.drawImage(background,0,0,1000,520);
+    const dynamicGalleries=Array.from(tips.values()).filter(g=>g.open>0).map(g=>drawGallery(ctx,g));
     const frame=canopy&&botanical?{sprite:botanical,layout:kqBotanicalPlacement(botanical,canopy)}:undefined;
     const trained=scene.trained;
     const height=canopy?canopy.base.y-canopy.tip.y:0;
@@ -1146,7 +1201,8 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
     const visibleSample=matterWorm&&wormIds?.includes(matterWorm)&&!sample.includes(matterWorm)
       ? [matterWorm,...sample].slice(0,6):sample;
     const visible=wormIds?{...scene,actorIds:{...scene.actorIds,worms:visibleSample},worms:visibleSample.length}:scene;
-    const points=populate(ctx,visible,seconds,zoom,stationaryHits);
+    const points=populate(ctx,visible,seconds,zoom,stationaryHits,routes,advancing);
+    points.push(...dynamicGalleries);
     if(scene.mulch==='leaves'){
       const d=unit(scene.decay??0);
       if(d<.97)leaf(ctx,leafX,116,-.14,1.04-.5*d,rng(scene.seed+42),d);

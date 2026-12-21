@@ -50,29 +50,55 @@ describe("Identités et couches de la coupe Canvas",()=>{
    renderer.dispose();
   }finally{vi.unstubAllGlobals();}
  });
- it("garde un corps adulte visible dans une galerie courte, même à l’arrêt",()=>{
-  // Stub Canvas operations, not the renderer or its hit targets. No pixels here.
+ it("fait suivre deux tronçons réels sans déborder, y compris au joint et à sec",()=>{
   const noop=()=>{};
   const ctx=new Proxy({}, {get:(target,key)=>Reflect.get(target,key)??(
    key==="createImageData"?(width:number,height:number)=>({data:new Uint8ClampedArray(width*height*4)}):
    String(key).includes("Gradient")?()=>({addColorStop:noop}):noop)}) as CanvasRenderingContext2D;
   vi.stubGlobal("document",{createElement:()=>({getContext:()=>ctx})});
   try{
-   const renderer=createKqEcosystemRenderer();
-   const id="epigeic:1";
-   const tunnel={id:"A",guild:"epigeic" as const,actorId:1,inherited:false,x1:.57,x2:.50,y1:.18,y2:.15,open:.7,progress:1};
-   function span(age:number,t:number){
-    const scene:KqEcosystemScene={seed:314,activity:.64,worms:1,woodlice:0,springtails:0,
-     actorIds:{worms:[id]},actorLayers:{[id]:0},actorTunnels:{[id]:tunnel},gallerySegments:[tunnel],
-     actorScale:{[id]:kqBedFaunaSize("epigeic",age)}};
-    const body=renderer.draw(ctx,scene,t,6).find(h=>h.id===id)!.body!;
-    const head=body[0],tail=body[body.length-1];
-    return Math.hypot(head.x-tail.x,head.y-tail.y);
+   const renderer=createKqEcosystemRenderer(),id="epigeic:1";
+   const a={id:"A",guild:"epigeic" as const,actorId:1,inherited:false,x1:.25,x2:.32,y1:.10,y2:.10,open:1,progress:1};
+   const b={...a,id:"B",x1:a.x2,x2:.38,y1:a.y2,y2:.16};
+   const c={...b,id:"C",x1:b.x2,x2:.44,y1:b.y2,y2:.2};
+   const scene:KqEcosystemScene={seed:314,activity:1,worms:1,woodlice:0,springtails:0,
+    actorIds:{worms:[id]},actorLayers:{[id]:0},gallerySegments:[a,b],actorScale:{[id]:kqBedFaunaSize("epigeic",23)}};
+   const head= (state:KqEcosystemScene,time:number,live=false)=>renderer.draw(ctx,state,time,6,id,undefined,live).find(h=>h.id===id)!;
+   const frames=Array.from({length:241},(_,i)=>head(scene,i/8));
+   expect(Math.min(...frames.map(q=>q.mouth!.x))).toBeLessThan(305);
+   expect(Math.max(...frames.map(q=>q.mouth!.x))).toBeGreaterThan(350);
+   for(const hit of frames){
+    for(const point of hit.body!){
+     expect(point.x).toBeGreaterThanOrEqual(250-1e-6);
+     expect(point.x).toBeLessThanOrEqual(380+1e-6);
+     const expected=164.5+Math.max(0,point.x-320)*.395;
+     expect(point.y).toBeCloseTo(expected,6);
+    }
+    const body=hit.body!;
+    if(body[0].x>320&&body.at(-1)!.x<320)expect(body.some(p=>Math.abs(p.x-320)<1e-6)).toBe(true);
    }
-   for(const time of [0,1.5,30_000_000]){
-    expect(span(23,time)).toBeGreaterThan(40);
-    expect(span(0,time)).toBeLessThan(20);
-   }
+   const short={...scene,gallerySegments:[{...a,open:1/3,progress:1/3},b]};
+   for(let i=0;i<241;i++)for(const p of head(short,i/8).body!)
+    expect(p.x).toBeLessThanOrEqual(250+70/3+1e-6);
+   const dry={...scene,actorWater:{[id]:29}};
+   expect(head(dry,1).body).toEqual(head(dry,29).body);
+   expect(head(dry,29).action).toMatch(/arrêt/);
+   head(scene,40,true);
+   const newSample={...scene,gallerySegments:[a,b,c]};
+   expect(head(newSample,40.1,true).mouth!.x).toBeCloseTo(380);
+   const midway=head(newSample,41.25,true);
+   expect(midway.mouth!.x).toBeGreaterThan(400);
+   const tip=renderer.draw(ctx,newSample,41.25,6,id,undefined,true).find(h=>h.id==="gallery:C")!;
+   expect(tip.x).toBeLessThan(midway.mouth!.x);
+   expect(head({...newSample,gallerySegments:[{...a},{...b},{...c}]},41.25,true).mouth).toEqual(midway.mouth);
+   expect(head(newSample,43,true).action).not.toMatch(/nouveau/);
+   head(scene,50,false);
+   head(scene,51,true);
+   const archive={...scene,gallerySegments:[a,b,{...c,inherited:true}]};
+   expect(head(archive,52,true).action).not.toMatch(/nouveau/);
+   head(scene,60,false);
+   expect(head(newSample,61,false).action).not.toMatch(/nouveau/);
+   renderer.dispose();
   }finally{vi.unstubAllGlobals();}
  });
  it("ne déplace pas un survivant dans la vraie fonction de dessin à phase égale",()=>{

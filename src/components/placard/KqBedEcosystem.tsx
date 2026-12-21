@@ -10,7 +10,7 @@ import {getKqBedNutrientRoute,kqBedFlowPhases,KQ_BED_FLOW_PHASE_MS,type KqBedNut
 import {isKqBedFoodWeb,kqMicrobialActivity} from "@/lib/kq-bed-food-web";
 import {kqBedFaunaSize,kqBedReleaseOrigin,kqBedReleasePoint} from "@/lib/kq-bed-fauna-visual";
 import {useEffect,useId,useMemo,useRef,useState,type PointerEvent,type KeyboardEvent,type ReactNode} from "react";
-import {KQ_BED_WORM_GUILDS,KQ_BED_WORM_LABELS,type KqBedColony,type KqBedGallerySegment,type KqBedPopulationGroup,type KqLivingBed,type KqBedWorm} from "@/lib/kq-medium-recipes";
+import {KQ_BED_WORM_GUILDS,KQ_BED_WORM_LABELS,type KqBedColony,type KqBedPopulationGroup,type KqLivingBed,type KqBedWorm} from "@/lib/kq-medium-recipes";
 import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
 import {openingPlantFrame} from "./kq-plant-habit-frame";
 import {KqBedPlantAge} from "./KqBedPlantAge";
@@ -73,7 +73,7 @@ export type KqCutawayTools={open:(panel:InternalBedPanel)=>void;locate:(surface:
 type BedCommand = "shop"|"indices"|"journal";
 type BedProps={renderCare?:KqBedCareRenderer;pbiRegister?:ReturnType<typeof useWarehousePreparations>;olla?:KqZoneOlla|null;plantRunId?:string;visualFreeCutTrial?:boolean;visualLightTrial?:boolean;visualTrainingTrial?:boolean;onVisualTrainingObservation?:()=>void;onWithdrawPbi?:(releaseKey:string,label:string,day:number,total?:number)=>void; onRelocateIndividual?:(kind:KqBedPopulationGroup,id:number,last:boolean)=>void; canVacateFauna?:boolean; relocationWorkAvailable?:boolean; pbiPrevention?:ReactNode;nutritionAttention?:string;lowWater?:boolean;requestedPanel?:KqBedEntry|null;onPanelOpened?:()=>void;onNutrition?:(code?:KqWarehouseNutritionCode)=>void;pbiRunId?:string;renderActions?:(panel:Exclude<InternalBedPanel,"air">,tools:KqCutawayTools)=>ReactNode; actionLocked?:boolean; onCancelAction?:()=>void; actionNotice?:string; onCutawayExit?:()=>void;previewMulch?:KqMulchCode|null;animatePreview?:boolean;bed:KqLivingBed;zoneId:string;running:boolean;stage?:string;cycle?:KqCultureCycle;serverNow?:number;observedAt?:number;onRefresh?:()=>Promise<boolean>;observationOwner?:string;companionActions?:boolean;onPanel?:(name:"life"|"mulch"|"reserve"|"mix"|"companions")=>void;onWater?:()=>void;onResume?:()=>void;onHealth?:()=>void;disabled?:boolean};
 type Actor=KqBedWorm&{key:string;kind:Family;group:KqBedPopulationGroup;label:string;role:string;activity?:string;refuge?:boolean};
-type Reading={key:string;nutrients?:KqBedNutrientReading;foliageLabel:string|null;rootDiagnosis?:KqRootDiagnosis|null;actors:Actor[];populations?:Partial<Record<Family,KqBedColony>>;pressure?:string|null;scene:KqEcosystemScene;spatial:ReturnType<typeof kqBedSpatial>;cycleCount:number;reserve:number;pending:KqLivingBed["feedSource"];phase:string|null;observedAt:number;recentWater?:string;wetBands?:readonly number[];rootFlow?:{run:string;points:number}};
+type Reading={key:string;nutrients?:KqBedNutrientReading;foliageLabel:string|null;rootDiagnosis?:KqRootDiagnosis|null;actors:Actor[];populations?:Partial<Record<Family,KqBedColony>>;pressure?:string|null;scene:KqEcosystemScene;spatial:ReturnType<typeof kqBedSpatial>;cycleCount:number;reserve:number;pending:KqLivingBed["feedSource"];phase:string|null;observedAt:number;recentWater?:string;wetBands?:readonly number[];rootFlow?:{run:string;points:number};galleryLive?:boolean};
 const pbiDensity=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2});
 function perSquareMetre(total:number,area:number){
  const density=total/area;
@@ -122,12 +122,7 @@ function reading(props:BedProps):Reading{
  const ids={worms:habitat?.wormLife||observation?trackedIds("worms"):undefined,springtails:habitat?.arthropodLife?.springtails||observation?.springtails?trackedIds("springtails"):undefined,woodlice:habitat?.arthropodLife?.woodlice||observation?.woodlice?trackedIds("woodlice"):undefined};
  const fungal=habitat?.mycelium?Math.max(...habitat.mycelium)/24:spatial.fungi==="active"?1:spatial.fungi==="forming"?.52:spatial.fungi==="slowed"?.28:0;
  const gallerySegments=habitat?.gallerySegments?.slice(0,24);
- const actorTunnels:Record<string,KqBedGallerySegment>={};
- for(const g of gallerySegments??[]){
-  if(g.actorId===undefined||g.open<.33)continue;
-  const id=`${g.guild}:${g.actorId}`,actor=actors.find(a=>a.key===id);
-  if(actor&&actor.layer===kqBedLayerAt(125+(g.y1+(g.y2-g.y1)*g.open*.85)*395))actorTunnels[id]=g;
- }
+ const actorWater=Object.fromEntries(actors.filter(a=>a.kind==="worms").map(a=>[a.key,habitat?.pockets?.water?.[a.layer]]));
  const explicitGroups=new Set(actors.filter(a=>a.release).map(a=>a.group));
  const depositMarkers=Object.fromEntries(Object.entries(bed.faunaPlacements??{}).map(([group,p])=>[group,kqBedReleaseOrigin(p)]));
  const actorOrigins=Object.fromEntries(actors.flatMap(a=>a.release?[[a.key,kqBedReleaseOrigin(a.release)]]:
@@ -140,7 +135,7 @@ function reading(props:BedProps):Reading{
    actorRefuge:Object.fromEntries(actors.filter(a=>a.refuge).map(a=>[a.key,true])),
    actorMotion:Object.fromEntries(actors.map(a=>[a.key,Math.max(.22,a.health/100)])),
    feeding:web?.feeding,bacteria:web?.bacteria,bacterialRespiration:web?.bacterialRespiration,
-   gallerySegments,actorTunnels,companions:bed.companions,pbi:bed.pbi?.status==="current"?bed.pbi.releases:undefined,
+   gallerySegments,actorWater,companions:bed.companions,pbi:bed.pbi?.status==="current"?bed.pbi.releases:undefined,
    actorScale:Object.fromEntries(actors.map(a=>[a.key,kqBedFaunaSize(a.group,a.age)])),
    actorOrigins,depositMarkers,
    galleryDepths:habitat?.galleries?[habitat.galleries.top,habitat.galleries.mid,habitat.galleries.deep]:undefined,
@@ -440,7 +435,7 @@ export function KqBedEcosystem(props:BedProps){
   const frame=requestAnimationFrame(()=>{setPicked(null);setTracked(null);});
   return ()=>cancelAnimationFrame(frame);
  },[latest,picked,replay,bed.colonies?.habitat?.mycelium]);
- useEffect(()=>{clayRef.current=clay;focused.current={diffusing,olla:replay===null?props.olla:null,view,tracked,overlay,cell,picked,paused,clean,pin:interventions&&(actionLocked||pbiOpen)?pin:null};current.current={...chosen,scene:shownScene,wetBands,rootFlow:replay===null?chosen.rootFlow:undefined,recentWater:replay===null&&kqBedRecentWater(bed.timeline,Date.now())===chosen.recentWater?chosen.recentWater:undefined};requestDraw.current();},[diffusing,clay,props.olla,view,tracked,overlay,cell,picked,paused,chosen,shownScene,clean,replay,bed.timeline,wetBands,interventions,actionLocked,pbiOpen,pin]);
+ useEffect(()=>{clayRef.current=clay;focused.current={diffusing,olla:replay===null?props.olla:null,view,tracked,overlay,cell,picked,paused,clean,pin:interventions&&(actionLocked||pbiOpen)?pin:null};current.current={...chosen,scene:shownScene,wetBands,galleryLive:replay===null&&!previewMulch&&!renderTraining,rootFlow:replay===null?chosen.rootFlow:undefined,recentWater:replay===null&&kqBedRecentWater(bed.timeline,Date.now())===chosen.recentWater?chosen.recentWater:undefined};requestDraw.current();},[diffusing,clay,props.olla,view,tracked,overlay,cell,picked,paused,chosen,shownScene,clean,replay,bed.timeline,wetBands,interventions,actionLocked,pbiOpen,pin,previewMulch,renderTraining]);
  useEffect(()=>{
   if(!active||!playingHistory||replay===null)return;
   if(replay>=history.length-1)return;
@@ -546,7 +541,7 @@ export function KqBedEcosystem(props:BedProps){
     wetBands:waterMotion?next.wetBands:undefined,rootPulse:rootMotion?clamp((seconds-lastRootFrom)/2.4,0,1):undefined}:next.scene;
    hits.current=renderer.draw(ctx,visual,seconds,camera.zoom,f.picked?.id,path?{
     route:path.route,phase:path.phase,progress:still||f.paused?1:clamp((t-path.start)/KQ_BED_FLOW_PHASE_MS,0,1)
-   }:undefined);
+   }:undefined,!!next.galleryLive&&!still);
    if(f.olla)drawZoneOlla(ctx,f.olla,clayRef.current,f.diffusing,seconds);
    if(!path&&!f.overlay&&!f.pin&&(!f.picked||f.picked.kind==="roots"||f.picked.kind==="companion"))
     renderer.drawCompanionUptake(ctx,visual,uptakeSeconds,f.picked?.kind==="companion"?f.picked.id:undefined);

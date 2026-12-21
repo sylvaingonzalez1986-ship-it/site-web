@@ -46,10 +46,21 @@ source=source.replace("const fetchOriginal=window.fetch.bind(window);", `
        wormLife:{epigeic:{animals:[individual(id,0,81)]},endogeic:{animals:[individual(id+1,1,69)]},anecic:{animals:[individual(id+2,2,91)]}},
        arthropodLife:{springtails:{animals:[{...individual(id+3,0,70),activity:"refuge"}]},woodlice:{animals:[{...individual(id+4,0,61),activity:"fragment"}]}}}}});
     const lifeCase=query.get("faunaCase");
+    const wormRoute=query.has("wormRoute");
     const mineralFixture=query.has("mineralStock");
 
     const displayBed=(id)=>{
       const state=bed(id);
+
+      if(wormRoute&&id===1){
+        const h=state.colonies.habitat;
+        h.wormLife={epigeic:{animals:[individual(1,0,81)]}};
+        h.pockets.water=[62,62,62];
+        h.gallerySegments=[
+          {id:"0-0",x1:.25,y1:.10,x2:.32,y2:.10,open:1,progress:1,guild:"epigeic",actorId:1,inherited:false},
+          {id:"0-1",x1:.32,y1:.10,x2:.38,y2:.16,open:1,progress:1,guild:"epigeic",actorId:1,inherited:false}
+        ];
+      }
 
       if(mineralFixture&&id===1){
         const z={n:0,p:0,k:0,mg:0};
@@ -378,6 +389,47 @@ try{
   }
  }else
 
+ if(process.argv.includes("--worm-routes")){
+  for(const [width,height] of [[320,640],[390,844]]){
+   const page=await browser.newPage(),errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.setViewport({width,height,hasTouch:true,isMobile:true});
+   const tap=async(sel)=>{await (await page.waitForSelector(sel,{visible:true,timeout:18000})).tap();};
+   await page.evaluateOnNewDocument(()=>{
+    window.__wormRoutes=[];
+    const proto=CanvasRenderingContext2D.prototype,begin=proto.beginPath,move=proto.moveTo,line=proto.lineTo,stroke=proto.stroke;
+    const paths=new WeakMap();
+    proto.beginPath=function(){paths.set(this,[]);return begin.call(this);};
+    proto.moveTo=function(x,y){paths.get(this)?.push({x,y});return move.call(this,x,y);};
+    proto.lineTo=function(x,y){paths.get(this)?.push({x,y});return line.call(this,x,y);};
+    proto.stroke=function(){
+      if(this.strokeStyle==="#170805"&&this.canvas.closest("dialog[data-bed-ecosystem][open]")&&window.__wormRoutes.length<180){
+        window.__wormRoutes.push(paths.get(this)??[]);
+      }
+      return stroke.call(this);
+    };
+   });
+   await page.goto(origin+"/?compact&wormRoute",{waitUntil:"domcontentloaded",timeout:110000});
+   await tap("[data-plan-access-list] > summary");
+   await tap('[data-grow-pick="starter"]');
+   await tap('dialog[data-warehouse-unified-zone="starter"][open] [data-zone-section=soil]');
+   await tap('[data-living-bed="starter"] [data-bed-ecosystem-open]');
+   await page.waitForFunction(()=>window.__wormRoutes.length>=20);
+   const bodies=await page.evaluate(()=>window.__wormRoutes);
+   for(const body of bodies)for(const {x,y} of body){
+     assert(x>=250-1e-6&&x<=380+1e-6);
+     assert(Math.abs(y-(164.5+Math.max(0,x-320)*.395))<1e-5);
+   }
+   assert(new Set(bodies.map(b=>b[0]?.x)).size>1,"animation actually advances");
+   const playback='dialog[data-bed-ecosystem][open] [data-bed-playback]';
+   await tap(playback);await page.waitForSelector(playback+'[data-bed-playback="paused"]');
+   await tap(playback);await page.waitForSelector(playback+'[data-bed-playback="playing"]');
+   assert.equal(await page.evaluate(()=>window.__mediumWrites),0);
+   assert.deepEqual(errors,[]);
+   console.log(width+"×"+height+": déplacement confiné à la galerie reliée, pause/reprise et aucune écriture");
+   await page.close();
+  }
+ }else
  if(process.argv.includes("--companion-flow")){
   for(const [width,height,empty] of [[320,640,false],[390,844,false],[390,844,true]]){
    const page=await browser.newPage(),errors=[];
