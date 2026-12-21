@@ -85,6 +85,14 @@ source=source.replace("const fetchOriginal=window.fetch.bind(window);", `
       const b=medium.livingSoil.beds[z1.id];
       b.companions=[{id:"00000000-0000-4000-8000-000000000022",species:"alyssum",position:2,container:"pot",stage:"flowering",water:38,roots:38,cover:52,biomass:60,flowers:60}];
       b.companions.push({id:"00000000-0000-4000-8000-000000000033",species:"basil",position:1,container:"bed",stage:"growing",water:37,roots:46,cover:52,biomass:54,flowers:0,rootLayer:1});
+      if(query.has("companionFlow")){
+        const basil=b.companions[1],thyme={...basil,id:"00000000-0000-4000-8000-000000000044",species:"thyme",position:3};
+        b.companions.push(thyme);
+        b.companionMineralReading={at:"2026-12-13T16:55:00.000Z",plants:[
+          {id:basil.id,taken:{n:2,p:0,k:0,mg:0}},{id:thyme.id,taken:{n:0,p:0,k:1,mg:0}},
+          {id:b.companions[0].id,taken:{n:0,p:1,k:0,mg:0}},
+        ].map(x=>query.has("emptyCompanionFlow")?{...x,taken:{n:0,p:0,k:0,mg:0}}:x)};
+      }
       b.companionLitter={fresh:12,fragments:4,processed:18,nitrogenCredited:1};
       if(query.has("photoAll")){
         Object.assign(b.companions[1],{stage:"flowering",flowers:55,biomass:72});
@@ -370,6 +378,50 @@ try{
   }
  }else
 
+ if(process.argv.includes("--companion-flow")){
+  for(const [width,height,empty] of [[320,640,false],[390,844,false],[390,844,true]]){
+   const page=await browser.newPage(),errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.setViewport({width,height,hasTouch:true,isMobile:true});
+   const tap=async(sel)=>{await (await page.waitForSelector(sel,{visible:true,timeout:18000})).tap();};
+   await page.evaluateOnNewDocument(()=>{
+    window.__companionDots={};
+    for(const shape of ["arc","ellipse"]){
+      const draw=CanvasRenderingContext2D.prototype[shape];
+      CanvasRenderingContext2D.prototype[shape]=function(x,y,...args){
+        const color=this.fillStyle;
+        if(this.canvas.closest("dialog[data-bed-ecosystem][open]")&&["#b5f579","#ffc363","#e0afff","#51caff"].includes(color)){
+          const d=window.__companionDots[color]??={minX:x,maxX:x,minY:y,maxY:y};
+          d.minX=Math.min(d.minX,x);d.maxX=Math.max(d.maxX,x);
+          d.minY=Math.min(d.minY,y);d.maxY=Math.max(d.maxY,y);
+        }
+        return draw.call(this,x,y,...args);
+      };
+    }
+   });
+   await page.goto(origin+"/?compact&companions&companionFlow"+(empty?"&emptyCompanionFlow":""),{waitUntil:"domcontentloaded",timeout:110000});
+   await tap("[data-plan-access-list] > summary");
+   await tap('[data-grow-pick="starter"]');
+   await tap('dialog[data-warehouse-unified-zone="starter"][open] [data-zone-section=soil]');
+   await tap('[data-living-bed="starter"] [data-bed-ecosystem-open]');
+   await page.waitForFunction(()=>window.__companionDots["#51caff"]?.maxY-window.__companionDots["#51caff"]?.minY>5);
+   if(!empty)await page.waitForFunction(()=>["#b5f579","#e0afff"].every(c=>window.__companionDots[c]?.maxY-window.__companionDots[c]?.minY>15));
+   const dots=await page.evaluate(()=>window.__companionDots);
+   assert.ok(!dots["#ffc363"],"no shared nutrients for a potted companion");
+   if(empty)assert.ok(!dots["#b5f579"]&&!dots["#e0afff"],"no mineral animation without a debit");
+   else {
+    assert.ok(Math.abs(dots["#b5f579"].minX-dots["#e0afff"].minX)>100,"two distinct rooted paths");
+    const playback='dialog[data-bed-ecosystem][open] [data-bed-playback]';
+    await tap(playback);await page.waitForSelector(playback+'[data-bed-playback="paused"]');
+    await tap(playback);await page.waitForSelector(playback+'[data-bed-playback="playing"]');
+   }
+   assert.equal(await page.evaluate(()=>window.__mediumWrites),0);
+   assert.deepEqual(errors,[]);
+   if(!empty)await page.screenshot({path:resolve(out,"companion-minerals-"+width+".png")});
+   console.log(width+"×"+height+": "+(empty?"zéro débit, eau seule":"deux chemins minéraux distincts, eau conservée, pause/reprise"));
+   await page.close();
+  }
+ }else
  if(process.argv.includes("--mineral-stock")){
   for(const [width,height] of [[320,640],[390,844],[844,390]]){
    const page=await browser.newPage(),errors=[];

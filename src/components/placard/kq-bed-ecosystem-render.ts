@@ -1,4 +1,4 @@
-import {kqBedUptakePaths,paintKqBedUptake,type kqBedUptake} from "./kq-bed-uptake";
+import {kqBedUptakePaths,paintKqBedUptake,paintKqBedCompanionUptake,type kqBedUptake,type kqBedCompanionUptake} from "./kq-bed-uptake";
 import {createMealPainter} from "./kq-bed-meals";
 import {drawYoungCutSpecimen,paintPrunedDeparture,type PrunedDeparture} from "./kq-bed-cut-specimen";
 import type {PlantCut,PlantCutState} from "./kq-bed-cut-graph";
@@ -49,6 +49,7 @@ export type KqEcosystemScene = {
   plant?:KqBedCanopy;
   // Derived live drawing only, never persisted in observation history.
   uptake?:ReturnType<typeof kqBedUptake>;
+  companionUptake?:ReturnType<typeof kqBedCompanionUptake>;
   ollaX?:number;
   trained?:{image:HTMLCanvasElement;perches:KqBotanicalSprite["perches"];revision:number;tick:number};
   visualTraining?:KqBedTraining;
@@ -61,7 +62,7 @@ export type KqEcosystemScene = {
   zones?:ReadonlyArray<Patch>;
 };
 export type KqEcosystemHit = Point & { id:string; kind:'worms'|'springtails'|'woodlice'|'fungi'|'bacteria'|'roots'|'mulch'|'gallery'|'companion'|'pbi';
-  label:string; action:string; detail:string; meal?:string; deposit?:Point&{progress:number}; foodPaths?:Point[][]; body?:Point[]; sample?:Point[]; mouth?:Point };
+  label:string; action:string; detail:string; meal?:string; deposit?:Point&{progress:number}; foodPaths?:Point[][]; mineralPaths?:Point[][]; body?:Point[]; sample?:Point[]; mouth?:Point };
 const {cos, sin, PI, floor, max, min, atan2, abs} = Math;
 const tau=2*PI;
 const unit=(x:number)=>max(0,min(1,x));
@@ -564,7 +565,7 @@ function drawCompanion(c:Pen,p:KqBedCompanion,sprite?:KqCompanionSprite):KqEcosy
     c.strokeStyle="#402b24";c.lineWidth=1.5;c.stroke();
     oval(c,x,y,23,5.9,"#a16c4e");oval(c,x,y,20,4.2,"#362419");
   }
-  const foodPaths:Point[][]=[];
+  const foodPaths:Point[][]=[],mineralPaths:Point[][]=[];
   const fullness=unit(p.roots/100);
   const length=p.roots>0&&!inPot&&p.rootLayer!==undefined
     ? Math.max(12,(395/3)*(p.rootLayer+.24+.36*fullness)+125-y)
@@ -576,9 +577,12 @@ function drawCompanion(c:Pen,p:KqBedCompanion,sprite?:KqCompanionSprite):KqEcosy
       const drift=(R()-.5)*(23+64*fullness),bend=(R()-.5)*12;
       const tail=length*(i===0?1:.27+R()*.7), tone=i%2?"#c3a47794":"#e0c591b3";
       const strand=(t:number)=>({x:x+drift*t+(sin(t*8+i)-sin(i))*bend*t,y:y+tail*t});
-      if(i<3&&!inPot&&p.stage!=="senescent"&&p.rootLayer!==undefined&&(p.water??0)>0){
-        const tip=strand(1);
-        foodPaths.push([{x:tip.x+(i%2?14:-14),y:tip.y+5},...Array.from({length:8},(_,j)=>strand(1-j/7))]);
+      if(i<3&&!inPot&&p.stage!=="senescent"){
+        const route=Array.from({length:8},(_,j)=>strand(1-j/7));
+        const tip=route[0];
+        mineralPaths.push([{x:tip.x+(i%2?-8:8),y:tip.y+8},...route,{x,y:y-5}]);
+        if(p.rootLayer!==undefined&&(p.water??0)>0)
+          foodPaths.push([{x:tip.x+(i%2?14:-14),y:tip.y+5},...route]);
       }
       c.beginPath();c.moveTo(x,y);
       for(let j=1;j<=7;j++){const pos=strand(j/7);c.lineTo(pos.x,pos.y);}
@@ -631,7 +635,7 @@ function drawCompanion(c:Pen,p:KqBedCompanion,sprite?:KqCompanionSprite):KqEcosy
     if(p.flowers>0)for(let i=-1;i<=1;i++)oval(c,x+i*4.4,y-height+Math.abs(i)*2,3.8,3.5,flower);
   }
   const action=KQ_BED_COMPANION_STAGES[p.stage]+(inPot?" · Pot séparé.":" · Racines dans le bac.");
-  return {x,y:y-height*.67,foodPaths,id:"companion:"+p.id,kind:"companion",label:KQ_BED_COMPANION_NAMES[p.species],action,detail:action};
+  return {x,y:y-height*.67,foodPaths,mineralPaths,id:"companion:"+p.id,kind:"companion",label:KQ_BED_COMPANION_NAMES[p.species],action,detail:action};
 }
 function drawGallery(c:Pen,g:KqBedGallerySegment):KqEcosystemHit{
   const a=tunnelPoint(g,0),b=tunnelPoint(g,g.progress),o=tunnelPoint(g,g.open);
@@ -1176,5 +1180,13 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
     if(!canopy||!scene.uptake?.length||scene.visualTraining)return [];
     return paintKqBedUptake(ctx,roots.uptakePaths,scene.uptake,canopy.base.y-canopy.tip.y,seconds,scene.ollaX);
   }
-  return {drawPruned,draw,drawUptake,dispose,pickPbiOrigin};
+  function drawCompanionUptake(ctx:Pen,scene:KqEcosystemScene,seconds:number,selected?:string){
+    if(!scene.companionUptake||scene.visualTraining)return;
+    for(const hit of stationaryHits){
+      if(hit.kind!=="companion"||!hit.mineralPaths||selected&&hit.id!==selected)continue;
+      const active=scene.companionUptake[hit.id];
+      if(active?.length)paintKqBedCompanionUptake(ctx,hit.mineralPaths,active,seconds,scene.ollaX);
+    }
+  }
+  return {drawPruned,draw,drawUptake,drawCompanionUptake,dispose,pickPbiOrigin};
 }

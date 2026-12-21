@@ -1,4 +1,5 @@
 import {getKqDialReadings,KQ_DIAL_MINERALS,type KqDialMineral} from "@/lib/kq-bed-nutrient-dial";
+import type {KqLivingBed} from "@/lib/kq-medium-recipes";
 import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
 
 type Point={x:number;y:number};
@@ -25,6 +26,48 @@ export function kqBedUptake(cycle:KqCultureCycle|undefined,running:boolean,at:nu
    ||r.demand<=0||r.taken<0||r.taken>r.demand||r.status==="access-limited"&&r.taken!==0)return [];
   return [{symbol,taken:r.taken,demand:r.demand}];
  });
+}
+
+// The newest sealed sample is a transfer, not a rate. Never infer which
+// plant absorbed from the cumulative balance, or from the water illustration.
+export function kqBedCompanionUptake(bed:Pick<KqLivingBed,"companions"|"companionMineralReading">,at:number){
+ const result:Record<string,KqDialMineral["symbol"][]>={};
+ const reading=bed.companionMineralReading;
+ const stamp=Date.parse(reading?.at??"");
+ if(!Number.isFinite(stamp)||!Number.isFinite(at)||stamp>at||!Array.isArray(reading?.plants))return result;
+ for(const p of bed.companions?.slice(0,4)??[]){
+  if(p.container!=="bed"||p.stage==="senescent"||p.roots<=0)continue;
+  const rows=reading.plants.filter(row=>row?.id===p.id);
+  if(rows.length!==1)continue;
+  const active=KQ_DIAL_MINERALS.flatMap(({id,symbol})=>{
+   const n=rows[0].taken?.[id];
+   return typeof n==="number"&&Number.isSafeInteger(n)&&n>0?[symbol]:[];
+  });
+  if(active.length)result["companion:"+p.id]=active;
+ }
+ return result;
+}
+
+export function paintKqBedCompanionUptake(c:CanvasRenderingContext2D,paths:readonly Point[][],active:readonly KqDialMineral["symbol"][],seconds:number,ollaX?:number){
+ if(!paths.length||!active.length)return;
+ const scale=c.getTransform().a*(c.canvas.clientWidth||c.canvas.width)/c.canvas.width;
+ const px=1/Math.max(.25,scale);
+ c.save();
+ if(ollaX!==undefined){
+  c.beginPath();c.rect(0,-400,1000,920);c.rect(ollaX-48,82,96,176);c.clip("evenodd");
+ }
+ for(let i=0;i<active.length;i++){
+  const path=paths[i%paths.length];
+  const phase=seconds/3+i*.27;
+  const t=phase-Math.floor(phase),u=t*(path.length-1);
+  const a=path[Math.floor(u)],b=path[Math.floor(u)+1]??a,f=u-Math.floor(u);
+  const x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f,col=colors[active[i]];
+  c.globalAlpha=.27*Math.sin(Math.PI*t);c.fillStyle=col;
+  c.beginPath();c.arc(x,y,3.8*px,0,Math.PI*2);c.fill();
+  c.globalAlpha=.96*Math.sin(Math.PI*t);
+  c.beginPath();c.arc(x,y,1.8*px,0,Math.PI*2);c.fill();
+ }
+ c.restore();
 }
 
 // The pivot and first-order laterals share their junction by reference.

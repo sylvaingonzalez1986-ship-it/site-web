@@ -1,7 +1,7 @@
 "use client";
 import {useKqBedCare,type KqBedCareRenderer} from "./useKqBedCare";
 import type {useWarehousePreparations} from "./useWarehousePreparations";
-import {kqBedUptake} from "./kq-bed-uptake";
+import {kqBedUptake,kqBedCompanionUptake} from "./kq-bed-uptake";
 import {drawMineralisation} from "./kq-bed-meals";
 import {drawZoneOlla} from "./drawZoneOlla";
 import type {KqZoneOlla} from "@/lib/kq-medium-recipes";
@@ -304,9 +304,11 @@ export function KqBedEcosystem(props:BedProps){
  const {trained,onSaved}=usePlantCanopy(props.plantRunId,zoneId,active,pattern,observedAt);
  // Live illustration only. Never copy today's uptake into a saved observation or a mulch preview.
  const uptake=useMemo(()=>kqBedUptake(cycle,running,latest.observedAt),[cycle,running,latest.observedAt]);
+ const companionUptake=useMemo(()=>kqBedCompanionUptake(bed,latest.observedAt),
+  [bed,latest.observedAt]);
  const liveScene=useMemo(()=>({...latest.scene,trained,ollaX:props.olla?.x,
-  ...(previewMulch?{mulch:previewMulch,decay:0}:{uptake:uptake.filter(r=>r.taken>0)})}),
-  [latest.scene,previewMulch,trained,props.olla?.x,uptake]);
+  ...(previewMulch?{mulch:previewMulch,decay:0}:{uptake:uptake.filter(r=>r.taken>0),companionUptake})}),
+  [latest.scene,previewMulch,trained,props.olla?.x,uptake,companionUptake]);
  // The candidate cover is a paint-only preview. Recorded readings still use latest.scene.
  useEffect(()=>{
   const target=preview.current,ctx=target?.getContext("2d",{alpha:false});
@@ -316,6 +318,7 @@ export function KqBedEcosystem(props:BedProps){
    renderer.draw(ctx,liveScene,time);
    if(props.olla)drawZoneOlla(ctx,props.olla,clay,diffusing,still||!animatePreview?0:performance.now()/1000);
    renderer.drawUptake(ctx,liveScene,time);
+   renderer.drawCompanionUptake(ctx,liveScene,time);
   };
   const renderer=createKqEcosystemRenderer(renderPreview);
   ctx.setTransform(target.width/W,0,0,target.height/H,0,0);
@@ -545,6 +548,8 @@ export function KqBedEcosystem(props:BedProps){
     route:path.route,phase:path.phase,progress:still||f.paused?1:clamp((t-path.start)/KQ_BED_FLOW_PHASE_MS,0,1)
    }:undefined);
    if(f.olla)drawZoneOlla(ctx,f.olla,clayRef.current,f.diffusing,seconds);
+   if(!path&&!f.overlay&&!f.pin&&(!f.picked||f.picked.kind==="roots"||f.picked.kind==="companion"))
+    renderer.drawCompanionUptake(ctx,visual,uptakeSeconds,f.picked?.kind==="companion"?f.picked.id:undefined);
    uptakeTargets.current=!path&&!f.overlay&&!f.pin&&(!f.picked||f.picked.kind==="roots")
     ?renderer.drawUptake(ctx,visual,uptakeSeconds):[];
    const departure=departingCut.current;

@@ -1,7 +1,8 @@
 import {describe,expect,it} from "vitest";
+import type {KqLivingBed} from "@/lib/kq-medium-recipes";
 import type {KqCultureCycle,KqCultureEvent} from "@/lib/kanab-quest-culture-cycle";
 import {kqBedRootGeometry} from "./kq-bed-ecosystem-render";
-import {kqBedUptake,kqBedUptakePaths,kqBedUptakePoint} from "./kq-bed-uptake";
+import {kqBedCompanionUptake,kqBedUptake,kqBedUptakePaths,kqBedUptakePoint} from "./kq-bed-uptake";
 
 const at="2026-12-20T08:00:00Z",now=Date.parse(at);
 const recorded={at,demand:4,availableBefore:4,credited:0,taken:4,remaining:0,shortStreak:0,
@@ -58,5 +59,26 @@ describe("Prélèvement du stade dans Mon bac",()=>{
     }
    }
   }
+ });
+});
+
+describe("Prélèvement des plantes compagnes dans la coupe",()=>{
+ const a={id:"a",container:"bed",stage:"growing",roots:30} as const;
+ const companions=[a,{...a,id:"b"},{...a,id:"pot",container:"pot"},{...a,id:"sleep",stage:"senescent"}] as NonNullable<KqLivingBed["companions"]>;
+ const nutrients={n:1,p:0,k:0,mg:0};
+ const bed={companions,companionMineralReading:{at,plants:[
+  {id:"a",taken:nutrients},{id:"b",taken:{...nutrients,n:0,mg:2}},
+  {id:"pot",taken:nutrients},{id:"sleep",taken:nutrients},{id:"gone",taken:nutrients}
+ ]}};
+ it("rattache chaque élément débité à sa vraie racine, sans plant principal",()=>{
+  expect(kqBedCompanionUptake(bed,now)).toEqual({"companion:a":["N"],"companion:b":["Mg"]});
+ });
+ it("n'invente aucun transfert si le reçu manque, est futur, vide ou nul",()=>{
+  expect(kqBedCompanionUptake({companions},now)).toEqual({});
+  expect(kqBedCompanionUptake(bed,now-1)).toEqual({});
+  expect(kqBedCompanionUptake({...bed,companionMineralReading:{at,plants:[]}},now)).toEqual({});
+  expect(kqBedCompanionUptake({...bed,companionMineralReading:{at,plants:[
+   {id:"a",taken:{n:0,p:-1,k:1.2,mg:0}}
+  ]}},now)).toEqual({});
  });
 });

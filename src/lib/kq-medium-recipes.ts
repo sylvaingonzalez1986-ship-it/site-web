@@ -1,5 +1,5 @@
 import type {KqBedFoodWeb} from "./kq-bed-food-web";
-import type {KqBedResources} from "./kq-bed-resources";
+import type {KqBedResources,ResourcePoints} from "./kq-bed-resources";
 import type {KqCultureCycle} from "./kanab-quest-culture-cycle";
 import type {KqBedIncidentNotice,KqBedPbiReading} from "./kq-bed-pbi-reading";
 import type {KqBedPlacement} from "./kq-bed-companions";
@@ -90,6 +90,7 @@ const TOPDRESS_MATERIALS: ReadonlySet<string> = new Set(["kitchen-compost","gard
  "terralba-alfalfa","terralba-nettle","terralba-horsetail","terralba-comfrey"]);
 export type KqLivingBed = { pbi?:KqBedPbiReading; incidentNotices?:KqBedIncidentNotice[]; area:number; volumeMl:number; revision:number; cycles:number; covered:boolean;
  resources?:KqBedResources;
+ companionMineralReading?:{at:string;plants:{id:string;taken:ResourcePoints}[]};
  cultureObservation?:KqBedCultureObservation;
  mulchTopUp?:KqMulchTopUp|null;
  mulch?:{code:KqMulchCode;since:string;until:string;active:boolean}|null; mulchMatter?:number;

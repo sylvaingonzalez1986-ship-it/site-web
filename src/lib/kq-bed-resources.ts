@@ -1,4 +1,4 @@
-type ResourcePoints = Record<"n" | "p" | "k" | "mg", number>;
+export type ResourcePoints = Record<"n" | "p" | "k" | "mg", number>;
 
 export type KqBedResources = {
   version: 1;

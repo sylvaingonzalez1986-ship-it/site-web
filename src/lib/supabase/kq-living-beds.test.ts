@@ -4707,6 +4707,7 @@ it("débite la réserve commune à partir de la vraie croissance au repos, puis 
  await db.exec(read("20261220132208_kq_companion_minerals_rest_worker"));
  await db.exec(read("20261220132816_kq_companion_mineral_cutover"));
  await db.exec(read("20261220132923_kq_companion_mineral_credit_order"));
+ await db.exec(read("20261221111000_kq_companion_uptake_reading"));
  const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
  const anchor=new Date(Date.now()-10*86_400_000).toISOString();
  const next=(n:number)=>db.query<{t:string}>(`select public.kq_game_elapsed_deadline($1,$2*14400,
@@ -4753,6 +4754,24 @@ it("débite la réserve commune à partir de la vraie croissance au repos, puis 
    FROM kq_bed_companion_mineral_receipts WHERE user_id=$1`,[owner]);
   expect(receipts.r.flatMap(x=>x.plants).every(x=>x.id===basil)).toBe(true);
   expect(receipts.r[0].plants).toEqual([]);
+  const visual=async(id:string)=>(await db.query<{v:import("../kq-medium-recipes").KqLivingBed["companionMineralReading"]}>(`
+   SELECT (public.kq_living_bed_snapshot($1)#>'{beds,bac,companionMineralReading}') v`,[id])).rows[0].v;
+  const observed=await visual(owner);
+  expect(Date.parse(observed!.at)).toBe(Date.parse(target));
+  expect(observed!.plants).toEqual(receipts.r.at(-1)!.plants.map(p=>({id:p.id,taken:(p as {taken?:unknown}).taken})));
+  expect(observed!.plants.some(p=>p.id===pot)).toBe(false);
+  expect(await visual(randomUUID())).toBeNull();
+  const access=(await db.query<{player:boolean;service:boolean;table_read:boolean}>(`
+    SELECT has_function_privilege('authenticated','public.kq_living_bed_snapshot(uuid)','EXECUTE') player,
+     has_function_privilege('service_role','public.rpc_kq_medium(uuid,uuid,jsonb)','EXECUTE') service,
+     has_table_privilege('service_role','public.kq_bed_companion_mineral_receipts','SELECT') table_read`)).rows[0];
+  expect(access).toEqual({player:false,service:true,table_read:false});
+  // A later sealed empty sample suppresses the previous positive animation.
+  const emptyAt=new Date(Date.parse(target)+1000).toISOString();
+  await db.query("INSERT INTO kq_bed_companion_mineral_receipts VALUES($1,'bac',$2,$3)",[owner,emptyAt,{version:1,plants:[]}]);
+  expect((await visual(owner))?.plants).toEqual([]);
+  await db.query("DELETE FROM kq_bed_companion_mineral_receipts WHERE user_id=$1 AND at_time=$2",[owner,emptyAt]);
+  expect(await snapshot()).toEqual(after);
   if(native){
    const concurrentAt=await next(4);
    await clock(concurrentAt);
