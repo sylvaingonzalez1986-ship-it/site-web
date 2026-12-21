@@ -26,7 +26,7 @@ const activate=async(page,sel,touch=true)=>{
 const openBed=async(page,touch=true)=>{
   try{
     await activate(page,'button[data-plan-crop-hit="starter"]',touch);
-  }catch(error){
+  }catch{
     const details='[data-plan-access-list]';
     console.log("Fallback liste",await page.evaluate(()=>[...document.querySelectorAll('[data-grow-pick]')].map(e=>[e.dataset.growPick,e.textContent])));
     await activate(page,details+' > summary',touch);

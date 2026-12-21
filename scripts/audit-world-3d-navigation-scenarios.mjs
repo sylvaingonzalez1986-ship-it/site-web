@@ -176,7 +176,6 @@ export async function auditQuarterMenu({page, visit, setScenario, assertNoOverfl
     page.setDefaultTimeout(16000);
     await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
     const toolbar='nav[aria-label="Commandes du quartier"]';
-    const rank='button[aria-haspopup="dialog"]';
     const hudGeometry=()=>page.$eval(toolbar, nav => [...nav.querySelectorAll(':scope > :is(button,a)')].map(button=>{
       const r=button.getBoundingClientRect(), style=getComputedStyle(button);
       const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);

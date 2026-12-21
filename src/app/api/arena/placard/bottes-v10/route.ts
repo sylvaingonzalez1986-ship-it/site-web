@@ -2,7 +2,7 @@ import { readRequestBody } from "@/lib/body-size-guard";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqPlayerIdentityEnabled } from "@/lib/kanab-quest-player-request-access";
 import { isKqSameOriginRequest } from "@/lib/kanab-quest-request-origin";
-import { getRequestIp, hitRateLimit } from "@/lib/security-rate-limit";
+import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
 import { getBotteState } from "@/lib/supabase/kq-bottes-v101";
 
 export const runtime = "nodejs";
@@ -11,8 +11,8 @@ const headers = { "Cache-Control": "private, no-store, max-age=0", "Vary": "Cook
 const isId = (id: unknown): id is string =>
   typeof id === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
 
-function fail(status: number, error: string) {
-  return Response.json({ error }, { status, headers });
+function fail(status: number, error: string, extraHeaders?: Record<string, string>) {
+  return Response.json({ error }, { status, headers: { ...headers, ...extraHeaders } });
 }
 
 async function serve(request: Request, write: boolean) {
@@ -36,10 +36,14 @@ async function serve(request: Request, write: boolean) {
     const gild = cmd.action === "gild" && Number.isInteger(cmd.card) && cmd.card >= 1 && cmd.card <= 42
       && Object.keys(cmd).length === 2;
     if (!open && !gild) return fail(400, "Demande incorrecte.");
-    const rate = await hitRateLimit({
-      key: "kq:bottes-v101:" + owner + ":" + getRequestIp(request), windowSeconds: 60, maxHits: 45,
-    });
-    if (!rate.allowed) return fail(429, "Patiente un instant puis réessaie.");
+    const ip = getRequestIp(request);
+    const policy = { key: `kq:bottes-v101:${owner}:${ip}`, windowSeconds: 60, maxHits: 45 };
+    const rate = await hitRateLimit(policy);
+    if (!rate.allowed) {
+      logRateLimitRejection({ ...policy, endpoint: "POST /api/arena/placard/bottes-v10", ip,
+        retryAfterSeconds: rate.retryAfterSeconds });
+      return fail(429, "Patiente un instant puis réessaie.", { "Retry-After": String(rate.retryAfterSeconds) });
+    }
     const result = await getBotteState(owner, open
       ? { action: "open", packId: cmd.packId, lot: cmd.lot }
       : { action: "gild", card: cmd.card });

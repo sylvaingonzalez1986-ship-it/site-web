@@ -60,11 +60,18 @@ describe("Kanab Quest player session ownership policy", () => {
     expect(playerRouteFiles.length).toBeGreaterThanOrEqual(10);
     for (const route of playerRouteFiles) {
       const source = playerPolicySource(route);
-      // Summary and staff use the same policy with the already verified identity,
-      // avoiding profile creation. Their route tests cover rejection.
-      const identityGateRoutes = ["summary", "staff"].map((segment) => join(playerRouteRoot, segment, "route.ts"));
+      // The named routes use the common check on the verified identity,
+      // not a second profile lookup. Route tests exercise denial before RPCs.
+      const identityGateRoutes = ["summary", "staff", "bottes-v10", "competition", "competition-v8", "warehouse/room-life"]
+        .map((segment) => join(playerRouteRoot, segment, "route.ts"));
       let gate = "!await isKqGameRequestEnabled()";
-      if (identityGateRoutes.includes(route)) gate = "!await isKqPlayerIdentityEnabled(session)";
+      if (identityGateRoutes.includes(route)) {
+        const sessionIndex = source.indexOf('getCurrentCustomerSessionByBackend("identity")');
+        expect(sessionIndex, route).toBeGreaterThanOrEqual(0);
+        const verifiedIdentity = route === join(playerRouteRoot, "warehouse", "room-life", "route.ts") ? "identity" : "session";
+        expect(source.indexOf(`await isKqPlayerIdentityEnabled(${verifiedIdentity})`), route).toBeGreaterThan(sessionIndex);
+        continue;
+      }
       if (route === join(playerRouteRoot, "rankings", "route.ts")) gate = "!await isArenaRankingRequestEnabled()";
       expect(source, route).toContain(gate);
     }
@@ -102,7 +109,7 @@ describe("Kanab Quest player session ownership policy", () => {
 
   it("rate limits every player mutation after authentication", () => {
     const mutationRoutes = playerRouteFiles.filter((route) =>
-      /export async function (POST|PUT|PATCH|DELETE)\(/.test(readFileSync(route, "utf8")));
+      /export (?:async )?function (POST|PUT|PATCH|DELETE)\(/.test(readFileSync(route, "utf8")));
     expect(mutationRoutes.length).toBeGreaterThanOrEqual(5);
     for (const route of mutationRoutes) {
       const source = playerPolicySource(route);

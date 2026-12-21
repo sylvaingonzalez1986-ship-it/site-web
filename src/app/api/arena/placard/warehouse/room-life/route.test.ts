@@ -2,10 +2,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { makeRoomLifeDb } from "../../../../../../../scripts/fixtures/warehouse-room-life-db.mjs";
 
-const mocks = vi.hoisted(() => ({ identity:vi.fn(), allowed:vi.fn(), rpc:vi.fn(), limit:vi.fn() }));
+const mocks = vi.hoisted(() => ({ identity:vi.fn(), allowed:vi.fn(), rpc:vi.fn(), limit:vi.fn(), logRejection:vi.fn() }));
 vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend:mocks.identity }));
 vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqPlayerIdentityEnabled:mocks.allowed }));
-vi.mock("@/lib/security-rate-limit", () => ({ getRequestIp:() => "127.0.0.1", hitRateLimit:mocks.limit }));
+vi.mock("@/lib/security-rate-limit", () => ({ getRequestIp:() => "127.0.0.1", hitRateLimit:mocks.limit, logRateLimitRejection:mocks.logRejection }));
 vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient:() => ({rpc:mocks.rpc}) }));
 import { GET, POST } from "./route";
 
@@ -32,6 +32,22 @@ it("n’accède jamais à la base si l’environnement est fermé ou si l’iden
   mocks.limit.mockResolvedValue({allowed:true});
   expect((await POST(req({...repair,userId:other}))).status).toBe(400);
   expect((await POST(req({...repair,assetId:"x".repeat(2200)}))).status).toBe(400);
+  expect(mocks.rpc).not.toHaveBeenCalled();
+});
+
+it("freine les réparations répétées avant toute écriture et annonce le délai",async()=>{
+  vi.stubEnv("KQ_ROOM_LIFE_SANDBOX","1");
+  vi.stubEnv("VERCEL_ENV","preview");
+  mocks.identity.mockResolvedValue(identity());
+  mocks.allowed.mockResolvedValue(true);
+  mocks.limit.mockResolvedValue({allowed:false,retryAfterSeconds:28});
+  const result = await POST(req(repair));
+  expect(result.status).toBe(429);
+  expect(result.headers.get("Retry-After")).toBe("28");
+  expect(mocks.logRejection).toHaveBeenCalledExactlyOnceWith({
+    endpoint:"POST /api/arena/placard/warehouse/room-life",key:`kq_room_life:${owner}:127.0.0.1`,ip:"127.0.0.1",
+    retryAfterSeconds:28,maxHits:20,windowSeconds:60,
+  });
   expect(mocks.rpc).not.toHaveBeenCalled();
 });
 

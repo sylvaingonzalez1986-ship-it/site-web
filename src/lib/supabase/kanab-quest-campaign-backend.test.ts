@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({ client: vi.fn(), warehouse: vi.fn(), equipment
 vi.mock("./admin", () => ({ createSupabaseServiceClient: mocks.client }));
 vi.mock("./kanab-quest-warehouse-backend", () => ({ getKqWarehouseRunSnapshot: mocks.warehouse }));
 vi.mock("./kanab-quest-equipment-backend", () => ({ getKqEquipmentShopSnapshot: mocks.equipment }));
-import { applyKqPlayerRunAction, getKqPlayerRunsSnapshot, startKqPlayerRun } from "./kanab-quest-backend";
+import { applyKqPlayerRunAction, getKqPlayerActiveRun, getKqPlayerRunsSnapshot, startKqPlayerRun } from "./kanab-quest-backend";
 import { advanceKqStage, isKqCultureDead, resolveKqStage, rollKqDice, startKqGame, type KqGameState } from "../kanab-quest-game";
 import { getKqCampaignMemberState, getKqCampaignParticipants, getKqCampaignTotals } from "../kanab-quest-campaign";
 import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot } from "../kanab-quest-warehouse";
@@ -49,7 +49,7 @@ function row(index: number, state = game(), status = "active", userId = owner): 
   return { id: ids[index], state: getKqCampaignMemberState(state, members[index]), status, user_id: userId,
     started_at: "2026-10-13T12:00:00Z", updated_at: "2026-10-13T12:00:00Z" };
 }
-function database(options: { runs?: Row[]; flowers?: Row[]; replay?: unknown; error?: string } = {}) {
+function database(options: { runs?: Row[]; flowers?: Row[]; replay?: unknown; error?: string; archiveOnFullRead?: string } = {}) {
   const reads: Array<{ table: string; columns: string; filters: Array<[string, unknown]>; returnedRows: number }> = [];
   const rpc = vi.fn().mockImplementation(async (name: string, args: Record<string, unknown> = {}) => {
     if (name === "rpc_kq_campaign_receipt") return { data: options.replay ?? null, error: null };
@@ -77,7 +77,10 @@ function database(options: { runs?: Row[]; flowers?: Row[]; replay?: unknown; er
       then: (resolve: (value: unknown) => unknown) => {
         read.returnedRows = Array.isArray(data) ? data.length : data ? 1 : 0;
         const projected = read.columns.includes("campaign_leader_id:") && Array.isArray(data)
-          ? data.map(entry => ({ id: entry.id, campaign_leader_id: (entry.state as KqGameState)?.campaign?.leaderRunId ?? null })) : data;
+          ? data.map(entry => ({ id: entry.id, campaign_leader_id: (entry.state as KqGameState)?.campaign?.leaderRunId ?? null,
+            beta_reset_archived: entry.beta_reset_archived }))
+          : read.table === "kq_runs" && options.archiveOnFullRead && Array.isArray(data)
+            ? data.map(entry => entry.id === options.archiveOnFullRead ? { ...entry, beta_reset_archived: true } : entry) : data;
         return Promise.resolve({ data: single && Array.isArray(projected) ? projected[0] ?? null : projected, error: null }).then(resolve);
       },
     }; return query;
@@ -154,13 +157,26 @@ describe("shared campaign backend", () => {
     expect(snapshot.activeRuns).toHaveLength(1);
     const runReads = rpc.reads.filter(read => read.table === "kq_runs");
     expect(runReads.map(read => [read.columns, read.returnedRows])).toEqual([
-      ["id,campaign_leader_id:state->campaign->>leaderRunId", 52], ["id,state,started_at,updated_at", 1],
+      ["id,campaign_leader_id:state->campaign->>leaderRunId,beta_reset_archived", 52], ["id,state,started_at,updated_at,beta_reset_archived", 1],
     ]);
     expect(runReads.every(read => read.filters.some(([key, value]) => key === "user_id" && value === owner))).toBe(true);
     const optimizedBytes = Buffer.byteLength(JSON.stringify(snapshot));
     const previousBytes = Buffer.byteLength(JSON.stringify({ activeRun: runs[0], activeRuns: runs }));
     expect(optimizedBytes).toBeLessThan(previousBytes / 20);
     console.info(`Campaign 52-zone read: ${previousBytes} -> ${optimizedBytes} bytes; ${elapsed} ms; 1 full state.`);
+  });
+  it("ignores a bookmarked archived member without reading a full state", async () => {
+    const rpc = database({ runs: [row(0), { ...row(1, game(), "abandoned"), beta_reset_archived: true }] });
+    expect(await getKqPlayerActiveRun(owner, { runId: ids[1] })).toBeNull();
+    const runReads = rpc.reads.filter(read => read.table === "kq_runs");
+    expect(runReads.map(read => [read.columns, read.returnedRows])).toEqual([
+      ["id,campaign_leader_id:state->campaign->>leaderRunId,beta_reset_archived", 1],
+    ]);
+  });
+  it("does not resurrect a leader archived between routing and the full read", async () => {
+    const rpc = database({ runs: [row(0), row(1)], archiveOnFullRead: ids[0] });
+    expect(await getKqPlayerActiveRun(owner, { runId: ids[1] })).toBeNull();
+    expect(rpc.reads.some(read => read.table === "kq_card_burn_receipts")).toBe(false);
   });
   it("keeps historical individual runs while collapsing a shared campaign", async () => {
     const historicalId = "33000000-0000-4000-8000-000000000090";

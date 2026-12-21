@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { makeRoomLifeDb } from "../../../../../../../scripts/fixtures/warehouse-room-life-db.mjs";
 
-const mocks = vi.hoisted(() => ({ identity:vi.fn(), admin:vi.fn(), rpc:vi.fn(), limit:vi.fn() }));
+const mocks = vi.hoisted(() => ({ identity:vi.fn(), playerAccess:vi.fn(), rpc:vi.fn(), limit:vi.fn() }));
 vi.mock("@/lib/customer-backend", () => ({ getCurrentCustomerSessionByBackend:mocks.identity }));
-vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqMaintenanceAdminIdentity:mocks.admin }));
+vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqPlayerIdentityEnabled:mocks.playerAccess }));
 vi.mock("@/lib/security-rate-limit", () => ({ getRequestIp:() => "127.0.0.1", hitRateLimit:mocks.limit }));
 vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient:() => ({rpc:mocks.rpc}) }));
 import { GET, POST } from "./route";
@@ -33,9 +33,24 @@ function authorize() {
   vi.stubEnv("KQ_ROOM_LIFE_SANDBOX","1");
   vi.stubEnv("VERCEL_ENV","preview");
   mocks.identity.mockResolvedValue(identity());
-  mocks.admin.mockReturnValue(true);
+  mocks.playerAccess.mockResolvedValue(true);
   mocks.limit.mockResolvedValue({allowed:true});
 }
+
+it.each(["anonyme","joueur sans accès"] as const)("refuse la lecture et la réparation : %s",async(profile)=>{
+  authorize();
+  const session = profile === "anonyme" ? null : identity();
+  mocks.identity.mockResolvedValue(session);
+  mocks.playerAccess.mockResolvedValue(false);
+  expect((await view(12)).status).toBe(404);
+  expect((await repair(12,101,9666)).status).toBe(404);
+  if (session) {
+    expect(mocks.playerAccess).toHaveBeenCalledTimes(2);
+    expect(mocks.playerAccess).toHaveBeenCalledWith(session);
+  } else expect(mocks.playerAccess).not.toHaveBeenCalled();
+  expect(mocks.limit).not.toHaveBeenCalled();
+  expect(mocks.rpc).not.toHaveBeenCalled();
+});
 
 it("refuse les identifiants invalides et ne confirme pas de reçu sans la bonne opération",async()=>{
   authorize();
@@ -45,6 +60,9 @@ it("refuse les identifiants invalides et ne confirme pas de reçu sans la bonne 
   mocks.rpc.mockResolvedValue({data:{assetId:label(1),revision:2,usedSeconds:0,remainingSeconds:2628000,
     usableSeconds:2628000,operational:true,paidCents:10,repairCents:10,cashCents:90,requestKey:id(3)}});
   expect((await repair(1,2,10)).status).toBe(503);
+  expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("rpc_kq_postharvest_life_repair",{
+    p_user_id:owner,p_asset_id:id(1),p_revision:1,p_expected_cost_cents:10,p_request_key:id(2),
+  });
 });
 
 it("répare uniquement l’exemplaire installé, au prix payé, en atomisant compteur, reçu et journal",async()=>{
@@ -69,23 +87,25 @@ it("répare uniquement l’exemplaire installé, au prix payé, en atomisant com
     await db.exec(definition("20261214063700_kq_dryer_service_segments","kq_dryer_outages"));
     await db.exec(definition("20261214063700_kq_dryer_service_segments","kq_dryer_failed_codes"));
     await db.exec(sql("20261214063950_kq_postharvest_life_report"));
+    await db.exec(sql("20261219143000_kq_equipment_players"));
     const fan = "KQ-DRY-FAN", cooler = "SIM-STORAGE-CLIMATE-01";
     const plan = {floor:{columns:10,rows:10},zones:[],storageClimateCode:cooler,dryingApplianceLayout:1,
       dryingClimate:{airflow:true},serviceZones:[
-        {id:"rack",kind:"storage",width:1,height:1},
-        {id:"fan",kind:"drying",deviceCode:fan,width:1,height:1}]};
+        {id:"rack",kind:"storage",x:2,y:4,width:1,height:1},
+        {id:"fan",kind:"drying",deviceCode:fan,x:3,y:4,width:1,height:1}]};
     for (const [user,strength,base] of [[owner,"merchant",10],[other,"handyperson",20]] as const) {
       await db.query("INSERT INTO auth.users VALUES($1)",[user]);
       await db.query("INSERT INTO public.kq_equipment_wallets VALUES($1)",[user]);
       await db.query("INSERT INTO public.kq_commerce_accounts VALUES($1)",[user]);
       await db.query("INSERT INTO public.arena_chanvrier_profiles(user_id,nickname,gender,clothing,skin,strength) VALUES($1,'temoin','male','teal','honey',$2)",[user,strength]);
-      await db.query("INSERT INTO public.kq_room_life_preview_accounts VALUES($1)",[user]);
       for(const [offset,code,paid] of [[1,fan,1999],[2,cooler,28999],[3,cooler,29999]] as const){
         await db.query(`INSERT INTO public.kq_postharvest_assets(user_id,id,code,paid_cents,purchase_request,unit_ordinal,acquired_at)
           VALUES($1,$2,$3,$4,$5,$6,public.kq_room_life_now())`,[user,id(base+offset),code,paid,id(100+base),offset]);
       }
       await db.query("INSERT INTO public.kq_warehouse_layouts VALUES($1,$2,'[]')",[user,plan]);
     }
+    expect((await db.query("SELECT user_id FROM public.kq_room_life_preview_accounts ORDER BY user_id")).rows)
+      .toEqual([owner,other].sort().map(user_id => ({user_id})));
     const tick = (seconds:number) => db.query("UPDATE public.test_clock SET t=t+$1 * interval '1 second'",[seconds]);
     const roomReport = async () => (await db.query<{ report:unknown }>(
       "SELECT public.rpc_kq_postharvest_service_read($1) report",[owner])).rows[0].report;
@@ -124,6 +144,11 @@ it("répare uniquement l’exemplaire installé, au prix payé, en atomisant com
       "storage:SIM-STORAGE-CLIMATE-01":{assetId:id(12),failed:true,seconds:10512000,usableSeconds:10512000}
     }});
     expect(await (await view(11)).json()).toMatchObject({operational:true,usedSeconds:0});
+    const movedPlan = {...plan,serviceZones:plan.serviceZones.map(zone =>
+      zone.id === "fan" ? {...zone,x:5,y:2} : zone)};
+    await db.query("UPDATE public.kq_warehouse_layouts SET state=$2 WHERE user_id=$1",[owner,movedPlan]);
+    expect(await (await view(11)).json()).toMatchObject({assetId:label(11),revision:1,operational:true,usedSeconds:0});
+    expect(await roomReport()).toMatchObject({assets:{"dry:fan":{assetId:id(11),failed:false,seconds:0}}});
     expect((await view(13)).status).toBe(404); // same model, in reserve
     expect((await view(22)).status).toBe(404); // another account
     expect((await repair(22,101,0)).status).toBe(404);

@@ -1,14 +1,16 @@
-const {PGlite}=require('@electric-sql/pglite');
-const fs=require('fs'),path=require('node:path'),assert=require('node:assert/strict');
+async function run(){
+const [{PGlite},{readFileSync},{join},{default:assert}]=await Promise.all([
+  import('@electric-sql/pglite'), import('node:fs'), import('node:path'), import('node:assert/strict'),
+]);
 // Base en mémoire uniquement. Aucun accès à un compte ou à la production.
 const db=new PGlite();
-const sql=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261220151500_kq_bottes_v101.sql'),'utf8');
+try {
+const sql=readFileSync(join(__dirname,'../supabase/migrations/20261220151500_kq_bottes_v101.sql'),'utf8');
 const uuid=i=>'11111111-2222-4333-8444-'+String(i).padStart(12,'0');
 const q=async(t,p=[])=> (await db.query(t,p)).rows;
 const f=async(t,p=[])=>Object.values((await q(t,p))[0])[0];
 const read=(owner,act='read',id=null,n=null,lot=null)=>f('select public.rpc_kq_bottes_v101($1,$2,$3,$4,$5)',[owner,act,id,n,lot]);
 const owner=uuid(1), other=uuid(2),solo=uuid(3),blank=uuid(4);
-async function run(){
 await db.exec(`create role anon;create role authenticated;create role service_role;
 create schema auth;create table auth.users(id uuid primary key);
 create table public.kq_support_booster_entitlements(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id),ticket_id uuid,source text,reward_key text,status text default 'available',created_at timestamptz not null default now(),opened_at timestamptz,card_count int not null default 10,check ((status='opened')=(opened_at is not null)));
@@ -75,7 +77,7 @@ await db.exec(`insert into kq_support_booster_entitlements(user_id,source) selec
 for(let i=0;i<100;i++){const w=await read(other),p=await read(other,'open',w.nextId);assert.equal(p.pack.length,5);assert([14,15,18,20,26,35,16,30,32,39,40,41,42,34].includes(p.pack[4]));assert.equal(p.copies+p.album.length,5*(i+1));if(w.protect)assert(p.isNew.includes(true));}
 assert.equal((await read(other)).album.length,24);
 console.log('OK 100 packs SQL, cinquième Argent ou mieux, conservation des copies, 24 illustrations.');
-await db.close();
+} finally { await db.close(); }
 }
 run().catch(e=>{console.error(e.message,e.detail,e.where,e.position,e.stack?.slice(0,450));process.exit(1)});
 

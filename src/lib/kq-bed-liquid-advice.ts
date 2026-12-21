@@ -26,10 +26,22 @@ export function kqLiquidAdvice(readings:KqDialReadings,evidence:Evidence={}):Adv
 }
 
 export function kqZoneLiquidAdvice(cycle:KqCultureCycle|undefined,need:KqWarehouseCareNeed|undefined,lastNutritionAt?:string|null){
- const advice=kqLiquidAdvice(getKqDialReadings(cycle,true),{
+ const readings=getKqDialReadings(cycle,true);
+ const advice=kqLiquidAdvice(readings,{
    lastNutritionAt,waterBlocked:need?.status==="care"||need?.status==="excess",
    pending:!!need?.pending||need?.nutritionStatus==="recent",
  });
  const actionable=need?.nutritionStatus==="due"&&!!(advice.correction||advice.both);
- return {...advice,actionable};
+ // A real shortfall is still an observation when an irrigation order makes
+ // liquid nutrition unavailable. It is not permission to order another dose.
+ const measured=kqLiquidAdvice({
+   n:readings.n?.status==="deficient"?readings.n:undefined,
+   mg:readings.mg?.status==="deficient"?readings.mg:undefined,
+ },{lastNutritionAt});
+ const observedLabel=measured.correction||measured.both ? measured.label : undefined;
+ const delivered=Date.parse(lastNutritionAt??"");
+ const reportedAfterDelivery=[readings.n,readings.mg].some(reading=>reading&&Date.parse(reading.at)>delivered);
+ const awaitingNutrition=measured.label==="Attendre le bilan"
+   ||(need?.nutritionStatus==="recent"&&!reportedAfterDelivery);
+ return {...advice,actionable,observedLabel,awaitingNutrition};
 }

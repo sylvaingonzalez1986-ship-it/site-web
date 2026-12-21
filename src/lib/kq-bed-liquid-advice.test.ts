@@ -24,6 +24,10 @@ describe("Conseils d’apport dans Mon bac",()=>{
  it("donne priorité à l’eau, à l’air et à l’effet encore attendu",()=>{
   for(const status of ["excess","care"] as const)expect(kqZoneLiquidAdvice(cycle,{...due,status}).actionable).toBe(false);
   expect(kqLiquidAdvice({mg:deficit,n:reading("access-limited")}).correction).toBeUndefined();
+  const mixed={...cycle,events:[{kind:"growth",rootNitrogen:reading("access-limited"),rootMg:deficit}]} as unknown as KqCultureCycle;
+  expect(kqZoneLiquidAdvice(mixed,due)).toMatchObject({actionable:false, observedLabel:"Manque de Mg"});
+  expect(kqZoneLiquidAdvice(cycle,{...due,nutritionStatus:"recent"},"2026-12-19T12:00:00Z"))
+    .toMatchObject({actionable:false, observedLabel:"Manque d’azote", awaitingNutrition:false});
   expect(kqZoneLiquidAdvice(cycle,{...due,nutritionStatus:"recent"}).actionable).toBe(false);
   expect(kqZoneLiquidAdvice(cycle,due,"2026-12-19T14:00:00Z").actionable).toBe(false);
   expect(kqZoneLiquidAdvice(cycle,due,"2026-12-19T12:00:00Z").actionable).toBe(true);

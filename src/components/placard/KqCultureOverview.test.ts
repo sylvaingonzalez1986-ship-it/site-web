@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { getKqBuddieCultivationProfile } from "@/lib/kanab-quest-buddie-cultivation";
 import { createKqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
+import type { KqRootNitrogen } from "@/lib/kq-root-nitrogen";
 import { startKqGame } from "@/lib/kanab-quest-game";
 import { KqCultureOverview } from "./KqCultureOverview";
 
@@ -13,13 +14,20 @@ const runId = "lot-1";
 const zoneId = "zone-1";
 const buddieCode = "HH2026-005";
 const startedAt = "2026-03-01T10:00:00Z";
-function renderOverview(clock?: number, available = false) {
+function renderOverview(clock?: number, available = false, nitrogen?: "covered" | "deficient") {
   const state = startKqGame(1, { varietyCode: buddieCode });
   state.cultureCycle = createKqCultureCycle({
     profile: getKqBuddieCultivationProfile(buddieCode, 2),
     businessStartedAt: startedAt, plantedAt: Date.parse(startedAt),
   });
   if (available) state.cultureCycle.events[0].status = "available";
+  if (nitrogen) {
+    const taken = nitrogen === "covered" ? 6 : 3;
+    const reading: KqRootNitrogen = { at: startedAt, status: nitrogen, taken,
+      demand: 6, availableBefore: taken, credited: 0, remaining: 0,
+      shortStreak: nitrogen === "covered" ? 0 : 2, deficiencyActive: nitrogen === "deficient" };
+    state.cultureCycle.events[0].rootNitrogen = reading;
+  }
   return renderToStaticMarkup(createElement(KqCultureOverview, {
     serverNowMs: clock, artwork: {}, onOpen: vi.fn(), onOpenPilotage: vi.fn(),
     runs: [{ runId, zoneId, buddieCode, startedAt, updatedAt: startedAt, burnReceipts: [], state }],
@@ -32,11 +40,12 @@ describe("aperçu d’un lot", () => {
       needs: [{ zoneId, runId, status: "care", nutritionStatus: "due" }],
       missions: [], programs: [], serverNow: startedAt,
     } });
-    const html = renderOverview();
+    const html = renderOverview(undefined, false, "deficient");
     expect(html).toContain("data-culture-dashboard");
     expect(html).not.toContain("<details");
     expect(html).toContain("Arrosage conseillé");
-    expect(html).toContain("Apport nutritif à prévoir");
+    expect(html).toContain("Manque d’azote");
+    expect(html).toContain("Eau et air d’abord");
     expect(html).toContain("data-culture-progress");
     expect(html).toContain("data-culture-pilot");
     expect(html).toContain("data-culture-variety");
@@ -59,12 +68,42 @@ describe("aperçu d’un lot", () => {
       missions: [{ id: "arrosage", zoneId, runId, kind: "water", status: "working", endsAt: null }],
       programs: [], serverNow: startedAt,
     } });
-    const html = renderOverview();
+    const html = renderOverview(undefined, false, "deficient");
     expect(html).toContain("Arrosage en cours");
-    expect(html).toContain("Apport nutritif à prévoir");
+    expect(html).toContain("Manque d’azote");
+    expect(html).toContain("Après le relevé d’arrosage");
     expect(html).not.toContain("Arrosage conseillé");
     expect(html).toContain("Nutrition et réglages");
-    expect(html).toContain("Ouvrir la zone · ACDC");
+    expect(html).toContain("Suivre la culture · ACDC");
+  });
+
+  it.each([
+    { title: "eau seule, lecture nutritive absente", water: "care", nitrogen: undefined, waterAlert: true, nutritionAlert: false },
+    { title: "eau seule, nutrition couverte", water: "care", nitrogen: "covered", waterAlert: true, nutritionAlert: false },
+    { title: "nutrition seule", water: "good", nitrogen: "deficient", waterAlert: false, nutritionAlert: true },
+    { title: "aucun besoin", water: "good", nitrogen: "covered", waterAlert: false, nutritionAlert: false },
+  ] as const)("affiche les observations sans en inventer : $title", ({water,nitrogen,waterAlert,nutritionAlert})=>{
+    readCare.mockReturnValue({ state: {
+      needs: [{ zoneId, runId, status: water, nutritionStatus: "due", pending:null }], missions: [], programs: [], serverNow: startedAt,
+    } });
+    const html = renderOverview(undefined,false,nitrogen);
+    expect(html.includes('data-culture-notice="water"')).toBe(waterAlert);
+    expect(html.includes('data-culture-notice="nutrition"')).toBe(nutritionAlert);
+    if(nutritionAlert){
+      expect(html).toContain("Nutrition et réglages");
+      expect(html).toContain("Ouvrir la zone · ACDC");
+    }
+  });
+
+  it("après livraison, attend un nouveau bilan sans répéter une ancienne alerte nutritive",()=>{
+    readCare.mockReturnValue({ state: {
+      needs: [{zoneId,runId,status:"good",nutritionStatus:"recent",pending:null}],
+      missions: [],programs:[],serverNow:startedAt,
+    } });
+    const html=renderOverview(undefined,false,"deficient");
+    expect(html).toContain("Nutrition · bilan à venir");
+    expect(html).not.toContain('data-culture-notice="nutrition"');
+    expect(html).not.toContain("Manque d’azote");
   });
 
   it("garde le lot consultable si le suivi des soins et l’heure serveur sont indisponibles", () => {

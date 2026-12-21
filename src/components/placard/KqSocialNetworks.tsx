@@ -252,11 +252,12 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
     } catch (error) { if (mounted.current) setActionError(error instanceof Error ? error.message : "Ton choix n’a pas pu être confirmé."); }
     finally { inFlight.current = false; if (mounted.current) { setMutating(false); if (!receivedSnapshot) void load(); } }
   }
+  const hasFilSpotlight = !!(snapshot?.filEnabled && spotlightId && snapshot.history.some(e => e.id === spotlightId && e.filIntegrated));
   useEffect(() => {
-    if (!snapshot?.filEnabled || !spotlightId || !snapshot.history.some(e=>e.id===spotlightId && e.filIntegrated)) return;
+    if (!hasFilSpotlight) return;
     const pend = [2500, 6500, 12500, 19000].map(wait=>window.setTimeout(()=>void load(),wait));
     return () => pend.forEach(timer=>window.clearTimeout(timer));
-  }, [spotlightId, snapshot?.filEnabled, load]);
+  }, [spotlightId, hasFilSpotlight, load]);
   if (!snapshot) return <section className={styles.social} aria-label="Réseaux sociaux" aria-busy={loading} data-social-networks><header className={styles.header}><div><h3>Dans le fil.</h3></div></header>{loading ? <KqGameLoading>Ton fil se prépare…</KqGameLoading> : <div className={styles.error} role="alert"><p>{loadError}</p><button type="button" className={styles.secondary} disabled={refreshing} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" />{refreshing ? "Chargement…" : "Réessayer"}</button></div>}</section>;
   const availableAdventure = getKqSocialAdventure(snapshot, platform);
   const adventure = subjectSelection?.sceneId === availableAdventure.scene.id && availableAdventure.subjects.some(subject => subject.id === subjectSelection.subjectId)

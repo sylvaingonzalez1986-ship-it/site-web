@@ -50,7 +50,7 @@ export async function GET() {
       ...shop, v101, spendablePoints: context.loyalty.spendablePoints,
       availableEntitlements: shop.availableEntitlements.map(row => ({ ...row, cardCount: 5 })),
     }, { headers: { "Cache-Control": "private, no-store", "Vary": "Cookie" } });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { error: "Boutique Botte du Chanvrier indisponible." },
       { status: 500 },

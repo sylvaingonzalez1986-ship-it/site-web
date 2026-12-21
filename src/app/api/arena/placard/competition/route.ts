@@ -2,7 +2,7 @@ import { readRequestBody } from "@/lib/body-size-guard";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqPlayerIdentityEnabled } from "@/lib/kanab-quest-player-request-access";
 import { isKqSameOriginRequest } from "@/lib/kanab-quest-request-origin";
-import { getRequestIp, hitRateLimit } from "@/lib/security-rate-limit";
+import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
 import { KQ_COMPETITION_DECK_LIMIT, type CompetitionAction } from "@/lib/kq-competition-contract";
 import { CompetitionConflict, getCompetitionBoard, runCompetitionAction } from "@/lib/supabase/kq-competition";
 
@@ -29,14 +29,14 @@ function parse(data: unknown): CompetitionAction | null {
 
 async function identity() {
   const session = await getCurrentCustomerSessionByBackend("identity");
-  return session && await isKqPlayerIdentityEnabled(session) ? session.customerId : null;
+  return session && await isKqPlayerIdentityEnabled(session) ? session : null;
 }
 
 export async function GET() {
-  const owner = await identity();
-  if (!owner) return Response.json({ error: "Arène inaccessible." }, { status: 403, headers });
   try {
-    return Response.json(await getCompetitionBoard(owner), { headers });
+    const session = await identity();
+    if (!session) return Response.json({ error: "Arène inaccessible." }, { status: 403, headers });
+    return Response.json(await getCompetitionBoard(session.customerId), { headers });
   } catch {
     return Response.json({ error: "L’arène ne répond pas pour le moment." }, { status: 503, headers });
   }
@@ -44,16 +44,23 @@ export async function GET() {
 
 export async function POST(request: Request) {
   if (!isKqSameOriginRequest(request)) return Response.json({ error: "Origine non autorisée." }, { status: 403, headers });
-  const owner = await identity();
-  if (!owner) return Response.json({ error: "Arène inaccessible." }, { status: 403, headers });
-  const body = await readRequestBody(request, 4096);
-  if (!body.ok) return body.response;
-  const cmd = await body.body.json().then(parse).catch(() => null);
-  if (!cmd) return Response.json({ error: "Action incorrecte." }, { status: 400, headers });
-  const limit = await hitRateLimit({ key: `kq:competition:${owner}:${getRequestIp(request)}`, windowSeconds: 60, maxHits: 45 });
-  if (!limit.allowed) return Response.json({ error: "Attends un instant puis réessaie la même action." },
-    { status: 429, headers: { ...headers, "Retry-After": String(limit.retryAfterSeconds) } });
   try {
+    const session = await identity();
+    if (!session) return Response.json({ error: "Arène inaccessible." }, { status: 403, headers });
+    const body = await readRequestBody(request, 4096);
+    if (!body.ok) return body.response;
+    const cmd = await body.body.json().then(parse).catch(() => null);
+    if (!cmd) return Response.json({ error: "Action incorrecte." }, { status: 400, headers });
+    const owner = session.customerId;
+    const ip = getRequestIp(request);
+    const policy = { key: `kq:competition:${owner}:${ip}`, windowSeconds: 60, maxHits: 45 };
+    const limit = await hitRateLimit(policy);
+    if (!limit.allowed) {
+      logRateLimitRejection({ ...policy, endpoint: "POST /api/arena/placard/competition", ip,
+        retryAfterSeconds: limit.retryAfterSeconds });
+      return Response.json({ error: "Attends un instant puis réessaie la même action." },
+        { status: 429, headers: { ...headers, "Retry-After": String(limit.retryAfterSeconds) } });
+    }
     return Response.json(await runCompetitionAction(owner, cmd), { headers });
   } catch (error) {
     if (error instanceof CompetitionConflict) return Response.json({ error: error.message }, { status: 409, headers });

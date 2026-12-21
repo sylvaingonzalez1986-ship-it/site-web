@@ -1,6 +1,6 @@
 /** Assemble a private static comparative Gallery; only pair identical viewports. */
 import { mkdir, readFile, writeFile, copyFile, cp, stat } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import sharp from "sharp";
 const root=process.cwd();
 const dist=resolve(process.argv[2]??'output/estran-review/site');

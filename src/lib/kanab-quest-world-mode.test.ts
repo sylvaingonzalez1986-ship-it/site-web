@@ -19,7 +19,7 @@ describe("village links", () => {
     expect(buildingForActivity("workshop")).toBeUndefined();
   });
   it("resumes old room bookmarks at their activity", () => {
-    const destinations = { warehouse: "workshop", bank: "treasury", office: "staff", market: "market", missions: "missions", arena: "arena", collection: "school", shop: "shop" };
+    const destinations = { warehouse: "workshop", bank: "treasury", office: "staff", market: "market", missions: "missions", arena: "arena", collection: "competition", shop: "shop" };
     for (const [room, view] of Object.entries(destinations)) {
       expect(normalizeKqVillageLocation(`?world=3d&room=${room}`)).toBe(`?world=3d&view=${view}`);
     }
@@ -29,6 +29,13 @@ describe("village links", () => {
     expect(normalizeKqVillageLocation("?room=unknown")).toBe("");
   });
 
+  it("routes the retired room to the Dice Table without swallowing an explicit Encyclopedia bookmark", () => {
+    expect(normalizeKqVillageLocation("?view=hub&room=collection")).toBe("?view=hub");
+    expect(normalizeKqVillageLocation("?room=collection")).toBe("?view=competition");
+    const lesson = normalizeKqVillageLocation("?view=school&section=learn&module=atelier&from=hub&room=collection");
+    expect(lesson).toBe("?view=school&section=learn&module=atelier&from=hub");
+    expect(normalizeKqVillageLocation(lesson)).toBe(lesson);
+  });
   it("opens bookmarked accounts in Personnel and returns to the new office", () => {
     const query = normalizeKqVillageLocation("?view=treasury&pole=accounting&fromRoom=bank&guide=1");
     expect(Object.fromEntries(new URLSearchParams(query))).toEqual({ view: "staff", section: "accounting", fromRoom: "office", guide: "1" });

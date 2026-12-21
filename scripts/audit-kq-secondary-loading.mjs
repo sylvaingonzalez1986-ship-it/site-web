@@ -96,8 +96,7 @@ try {
   await server.listen();
   browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:["--no-sandbox","--disable-gpu"]});
   let page;
-  const loader="[data-culture-loader]", sprout="[data-culture-sprout]", stem="[data-sprout-ready] [data-sprout-image]";
-  const ready="[data-culture-view]";
+  const sprout="[data-culture-sprout]", stem="[data-sprout-ready] [data-sprout-image]";
   const open=async(speed,width,height,motion="no-preference",extra="",blockAtlas=false)=>{
     await page?.close();
     page=await browser.newPage();

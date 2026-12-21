@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
-import { getRequestIp, hitRateLimit } from "@/lib/security-rate-limit";
+import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { settleKqCultureCycles } from "@/lib/supabase/kanab-quest-culture-cycle-backend";
 import { encodeKqSave, parseKqGameSave } from "@/lib/kanab-quest-persistence";
@@ -26,9 +26,15 @@ async function handle(request: Request, context: Context, write: boolean) {
   const owner = session.customerId;
   const {runId} = await context.params;
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(runId)) return fail(400,"Culture invalide.");
-  const limit = await hitRateLimit({key:"kq_plant:"+owner+":"+getRequestIp(request),windowSeconds:60,maxHits:60});
-  if (!limit.allowed) return NextResponse.json({error:"Trop d’actions rapprochées."},
-    {status:429,headers:{...headers,"Retry-After":String(limit.retryAfterSeconds)}});
+  const ip = getRequestIp(request);
+  const policy = {key:`kq_plant:${owner}:${ip}`,windowSeconds:60,maxHits:60};
+  const limit = await hitRateLimit(policy);
+  if (!limit.allowed) {
+    logRateLimitRejection({...policy,endpoint:`${write ? "POST" : "GET"} /api/arena/placard/runs/[runId]/plant`,ip,
+      retryAfterSeconds:limit.retryAfterSeconds});
+    return NextResponse.json({error:"Trop d’actions rapprochées."},
+      {status:429,headers:{...headers,"Retry-After":String(limit.retryAfterSeconds)}});
+  }
   let command;
   if (write) {
     const body = await readRequestBody(request,1024);

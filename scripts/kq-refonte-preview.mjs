@@ -9,7 +9,6 @@ import { pathToFileURL } from 'node:url';
 
 const edition = process.argv.find(arg => arg.startsWith('--edition='))?.split('=')[1] ?? 'avant';
 assert.ok(['avant','apres'].includes(edition));
-const buildMode = process.argv.includes('--build');
 const out = resolve('output/estran-review');
 await mkdir(out, { recursive: true });
 const roomAudit = await readFile('scripts/audit-kq-room-navigation.mjs', 'utf8');

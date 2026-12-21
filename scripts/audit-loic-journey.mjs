@@ -833,6 +833,9 @@ async function auditLoicLibrary(browser, origin, output) {
     const viewport = { width, height, deviceScaleFactor: 1, hasTouch: mobile, isMobile: mobile };
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error' && /Encountered two children with the same key/.test(message.text())) errors.push(message.text());
+    });
     await page.setViewport(viewport);
     page.setDefaultTimeout(90000);
     if (mobile) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
@@ -866,6 +869,8 @@ async function auditLoicLibrary(browser, origin, output) {
         await act(book + ' [data-loic-path-detail=' + id + '] summary');
         const details = book + ' [data-loic-path-detail=' + id + '] details[open]';
         await wait(details);
+        assert.deepEqual(await page.$$eval(book + ' [data-loic-path-detail]', nodes => nodes.map(node => node.dataset.loicPathDetail)), [id]);
+        assert.deepEqual(await page.$$eval(book + ' [data-loic-example]', nodes => nodes.map(node => node.dataset.loicExample)), [id]);
         assert.equal(await page.$eval(book + ' [data-loic-path-detail=' + id + '] button', el => el.getBoundingClientRect().height >= 44), true);
       }
       await snapshot('parcours-expliques');

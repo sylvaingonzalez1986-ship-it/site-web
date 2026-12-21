@@ -118,7 +118,17 @@ function getCareNotices(state: KqGameState, runId: string, zoneId: string | unde
   if (need?.status === "care") notices.push({ id: "water", text: waterHandled ? "Besoin en eau" : "Arrosage conseillé", icon: Droplet, kind: "need", actionable: !waterHandled });
   if (need?.status === "excess") notices.push({ id: "water", text: "Drainage à vérifier", icon: Droplet, kind: "need", actionable: !waterHandled });
   const liquid=kqZoneLiquidAdvice(state.cultureCycle,need,snapshot?.network?.zones.find(z=>z.zoneId===zoneId)?.lastNutritionAt);
-  if (liquid.actionable) notices.push({ id: "nutrition", text: liquid.label, icon: Leaf, kind: "need", actionable: !nutritionHandled });
+  if (liquid.awaitingNutrition && !nutritionHandled) {
+    notices.push({ id: "nutrition-reading", text: "Nutrition · bilan à venir", icon: Leaf, kind: "ongoing" });
+  } else if (liquid.observedLabel && !liquid.awaitingNutrition) {
+    notices.push({
+      id: "nutrition", text: liquid.observedLabel, icon: Leaf, kind: "need",
+      actionable: liquid.actionable && !nutritionHandled,
+      detail: nutritionHandled ? undefined
+        : liquid.label === "Eau et air d’abord" ? liquid.label
+        : !liquid.actionable && waterHandled ? "Après le relevé d’arrosage" : undefined,
+    });
+  }
   if (state.powerOutage) notices.push({ id: "power", text: "Coupure de courant", icon: Zap, kind: "alert" });
   if (roomCare?.attention === "À surveiller" && !roomCare.investigation) notices.push({ id: "health", text: "Santé à surveiller", icon: CircleAlert, kind: "alert" });
   for (const [mission, label] of interventions) {
@@ -328,13 +338,13 @@ export function KqCultureOverview({ runs, warehouse, artwork, serverNowMs, onOpe
         const cultureText = careFirst ? "Ouvrir la zone" : action.button ?? "Suivre la culture";
         const label = `${cultureText} · ${name} · ${zoneLabel}`;
         const attention = notices.filter(notice => notice.kind !== "ongoing" &&
-          !(notice.kind === "need" && !notice.actionable && notice.text !== "Drainage à vérifier"));
+          !(notice.id === "water" && !notice.actionable && notice.text !== "Drainage à vérifier"));
         const ongoing = notices.filter(notice => notice.kind === "ongoing");
         const nearby = nearbyWarning({ run, runId, zoneId });
         const unavailable = !usableCare && !api.isTutorial;
         const waterGood = usableCare?.needs.some(need => need.runId === runId && need.zoneId === zoneId && need.status === "good");
         const statusList = (label: string, items: CareNotice[]) => <ul className={styles.status} aria-label={label}>
-          {items.map(notice => <li key={notice.id} className={styles.care} data-culture-care={notice.kind}>
+          {items.map(notice => <li key={notice.id} className={styles.care} data-culture-care={notice.kind} data-culture-notice={notice.id}>
             <notice.icon size={16} aria-hidden="true" /><span><strong>{notice.text}</strong>{notice.detail && <small>{notice.detail}</small>}</span>
           </li>)}
         </ul>;

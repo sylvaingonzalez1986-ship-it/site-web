@@ -64,6 +64,8 @@ jobs:
       - run: npm run test:harvest-tiers:sql
       - run: npm run test:harvest-tiers:campaigns
       - run: node --test scripts/seo-release/policy.test.mjs
+      - run: node --test src/lib/kq-v8/tests-arbitre.mjs src/lib/kq-v8/tests-divisions.mjs src/lib/kq-v8/tests-service.mjs
+      - run: node scripts/audit-kq-bottes-v101.cjs
       - run: npm run test:ci
 
   audit:

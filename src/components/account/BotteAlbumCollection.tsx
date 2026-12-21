@@ -238,10 +238,11 @@ export function BotteAlbumCollection({ isAuthenticated, gameOpen }: { isAuthenti
           En culture, jouer une Botte consomme un exemplaire. Les Héritages sont réutilisables.
           En duel, tu gardes toutes les cartes de ton album de l’Arène.
         </p>
-        {isAuthenticated && gameOpen ? <a
+        {isAuthenticated && gameOpen ? <Link
           href="/kanab-quest/bottes-v10/index.html?vue=album"
+          prefetch={false}
           className="mt-3 inline-flex min-h-12 items-center justify-center border-2 border-ink bg-green px-5 text-sm font-black uppercase text-white shadow-[4px_4px_0_#1a1a1a]"
-        >Album de l’Arène</a> : null}
+        >Album de l’Arène</Link> : null}
       </header>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Progression Botte du Chanvrier">

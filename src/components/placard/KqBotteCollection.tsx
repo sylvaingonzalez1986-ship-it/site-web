@@ -3,6 +3,7 @@
 import { useKqLanguage } from "@/components/placard/KqLanguage";
 import { KqGameLoading } from "./KqGameLoading";
 import Image from "next/image";
+import Link from "@/components/navigation/NavigationLink";
 import { BookOpen, Check, Leaf, Search, ShoppingBag, X, ZoomIn } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -116,9 +117,9 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
           data-sylvain-target="cards" data-sylvain-seen={!api.isTutorial && inventory && !loading && !error ? "cards" : undefined} tabIndex={-1}>
         {!api.isTutorial ? <div className={styles.footer}>
           <span>En duel, tu gardes toutes tes cartes.</span>
-          <button type="button" className={styles.shopLink} onClick={() => window.location.assign("/kanab-quest/bottes-v10/index.html?vue=album")}>
+          <Link href="/kanab-quest/bottes-v10/index.html?vue=album" prefetch={false} className={styles.shopLink}>
             <BookOpen size={18} aria-hidden="true" /><span>Album de l’Arène <small>24 cartes à collectionner</small></span>
-          </button>
+          </Link>
         </div> : null}
         <KqAlbumSummary label={api.isTutorial ? "Cartes différentes en stock" : "Cartes de culture en stock"} owned={inventory ? owned : null} total={KQ_CARDS.length} quantity={inventory ? copies : null} quantityLabel="Exemplaires disponibles" />
         <div className={styles.filters}>

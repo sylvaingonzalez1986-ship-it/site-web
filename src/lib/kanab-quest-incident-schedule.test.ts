@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { getKqHarvestBreakdown, advanceKqStage, startKqGame, getKqRunProjection, resolveKqStage, rollKqDice } from "./kanab-quest-game";
 import { publicKqIncidentRun, kqDay, kqIncidentSector } from "./kanab-quest-incident-run";
 import { KQ_LIVE_INCIDENT_CAUSES, kqSettledIncidentRuns, type KqLiveIncidentRun } from "./kanab-quest-incident-schedule";
-import { bindKqIncidentDecisionRoll, createKqIncidentState, getKqIncidentZoneImpact, seedKqIncident, queueKqIncidentIntervention, queueKqUnfocusedIntervention } from "./kanab-quest-incidents";
+import { bindKqIncidentDecisionRoll, closeKqIncidentsAtHarvest, createKqIncidentState, getKqIncidentZoneImpact, seedKqIncident, queueKqIncidentIntervention, queueKqUnfocusedIntervention } from "./kanab-quest-incidents";
 import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot } from "./kanab-quest-warehouse";
 import { encodeKqSave, parseKqGameSave } from "./kanab-quest-persistence";
-import { getKqCannabinoidReport, getKqTerpeneReport } from "./kanab-quest-care";
+import { getKqCannabinoidReport, getKqCareProduct, getKqTerpeneReport } from "./kanab-quest-care";
 import { getKqBuddieCultivationProfile } from "./kanab-quest-buddie-cultivation";
 import { isKqRunSector } from "./kanab-quest-care-spatial";
 
@@ -212,12 +212,12 @@ describe("incidents des cultures indépendantes", () => {
     expect(view?.pendingSectors).toEqual([]);
     expect(parseKqGameSave(encodeKqSave(dried))?.incidentSimulation).toEqual(dried.incidentSimulation);
   });
-  it("compare les quatre décisions au même jour, puis vérifie la récolte persistée", () => {
+  it("compare cinq décisions au même jour, puis vérifie la récolte persistée", () => {
     const runs = fixture();
     const compare = (label: string, wait: number, action?: string) => {
       const atDecision = wait > 1 ? slices(runs, wait) : runs;
       const treated = action ? queueKqIncidentIntervention(atDecision[0].simulation, {
-        id: "dose", incidentId: "a1", action, roll: "critical",
+        id: "00000000-0000-4000-8000-000000000221:a1", incidentId: "a1", action, roll: "critical",
       }) : atDecision[0].simulation;
       const fromCare = atDecision.map((r, i) => ({
         ...runs[i], simulation: i === 0 ? treated : r.simulation,
@@ -225,15 +225,34 @@ describe("incidents des cultures indépendantes", () => {
       const base = fromCare[0];
       const atHarvest = slices(fromCare, 9);
       const last = atHarvest[0].simulation;
-      const state = { ...base.state, incidentSimulation: last, stageIndex: 5, phase: "resolved" as const, quality: 20,
+      // Resolve the same six stages with the same seed. The save parser
+      // requires a genuine stage history, even on a synthetic harvest.
+      let prepared = base.state;
+      for (let stage = 0; stage <= 5; stage++) {
+        prepared = resolveKqStage(rollKqDice(prepared));
+        if (stage < 5) prepared = advanceKqStage(prepared, undefined, undefined, { completeAllStages:true });
+      }
+      const state = { ...prepared, incidentSimulation: closeKqIncidentsAtHarvest(last), quality: 20,
         cultivationProfile: getKqBuddieCultivationProfile(base.state.varietyCode, 2) };
       const estimate = getKqRunProjection(state);
-      const done = advanceKqStage(state);
-      const breakdown = getKqHarvestBreakdown(publicKqIncidentRun(done));
+      const done = advanceKqStage(state, undefined, undefined, { completeAllStages:true });
+      const restored = parseKqGameSave(encodeKqSave(done));
+      expect(restored?.incidentSimulation).toEqual(done.incidentSimulation);
+      if (action === "CARE-PHYTOSEIULUS") {
+        expect(restored?.incidentSimulation?.pbiCohorts).toHaveLength(1);
+        const prior = last.pbiCohorts?.[0];
+        expect(prior?.version).toBe(2);
+        expect(restored?.incidentSimulation?.pbiCohorts?.[0]).toMatchObject({
+          version:2, endedDay:prior?.endedDay ?? 9, endReason:prior?.endReason ?? "harvest",
+        });
+      }
+      const breakdown = getKqHarvestBreakdown(publicKqIncidentRun(restored!));
       expect(breakdown.finalHarvestGrams).toBe(estimate.harvestGrams);
       expect(breakdown.finalQuality).toBe(estimate.projectedQuality);
       return {
         label, decisionDay: action ? wait : null, commonDay: last.day,
+        usedCharges: last.interventions.length,
+        catalogCostCents: action ? getKqCareProduct(action)!.priceCents : 0,
         activePressure: last.incidents[0].pressure,
         ...getKqIncidentZoneImpact(last,"A"),
         harvestGrams: breakdown.finalHarvestGrams, quality: breakdown.finalQuality,
@@ -243,10 +262,10 @@ describe("incidents des cultures indépendantes", () => {
         terpeneTotalPercent: getKqTerpeneReport(done)?.totalPercent,
       };
     };
-    const early = compare("A",1,"CARE-PHYTOSEIULUS"), late = compare("B",6,"CARE-PHYTOSEIULUS"),
-      wrong = compare("C",1,"CARE-IRON"), nothing = compare("D",1);
+    const early = compare("A",1,"CARE-PHYTOSEIULUS"), mid = compare("B",3,"CARE-PHYTOSEIULUS"),
+      late = compare("C",6,"CARE-PHYTOSEIULUS"), wrong = compare("D",1,"CARE-IRON"), nothing = compare("E",1);
     if (process.env.KQ_INCIDENT_REVIEW) console.log("KQ_INCIDENT_COMPARISON", JSON.stringify({ fixture:"3 zones A-B-C",cause:"MITES",seed:500,
-      initialDay:1,initialPressure:19,roll:"Réussite parfaite", commonDay:9, rows:[early,late,wrong,nothing] }));
+      initialDay:1,initialPressure:19,roll:"Réussite parfaite", commonDay:9, rows:[early,mid,late,wrong,nothing] }));
     expect(early.zones).toEqual(["A"]);
     expect(late.zones.length).toBeGreaterThan(early.zones.length);
     expect(early.harvestGrams).toBeGreaterThan(late.harvestGrams);
@@ -254,7 +273,18 @@ describe("incidents des cultures indépendantes", () => {
     expect(early.activePressure).toBeLessThan(late.activePressure);
     expect(late.yieldLoss).toBeGreaterThan(0);
     expect(late.activePressure).toBeLessThan(nothing.activePressure);
-    expect(wrong).toMatchObject({ ...nothing, label:"C",decisionDay:1,intervention:"unmatched" });
+    expect(wrong).toMatchObject({ ...nothing, label:"D",decisionDay:1,intervention:"unmatched",
+      usedCharges:1,catalogCostCents:getKqCareProduct("CARE-IRON")!.priceCents });
+    expect([early,mid,late].map(r=>r.usedCharges)).toEqual([1,1,1]);
+    expect(early.catalogCostCents).toBeGreaterThan(0);
+    expect(mid.catalogCostCents).toBe(early.catalogCostCents);
+    expect(late.catalogCostCents).toBe(early.catalogCostCents);
+    expect(wrong.catalogCostCents).toBeGreaterThan(0);
+    expect(early.yieldLoss).toBeLessThan(mid.yieldLoss);
+    expect(mid.yieldLoss).toBeLessThan(late.yieldLoss);
+    expect(mid.harvestGrams).toBeGreaterThan(late.harvestGrams);
+    expect(early.harvestGrams).toBeGreaterThan(mid.harvestGrams);
+    expect([early,mid,late,wrong,nothing].map(r=>r.commonDay)).toEqual([9,9,9,9,9]);
     expect(nothing.cbdTotalPercent).toBe(early.cbdTotalPercent);
     expect(nothing.terpeneTotalPercent).toBe(early.terpeneTotalPercent);
   });

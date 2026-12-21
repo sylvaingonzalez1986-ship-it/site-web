@@ -2,7 +2,7 @@ import { isKqRoomLifeHostEnabled } from "@/lib/kq-room-life-release";
 import { NextResponse } from "next/server";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqPlayerIdentityEnabled } from "@/lib/kanab-quest-player-request-access";
-import { getRequestIp, hitRateLimit } from "@/lib/security-rate-limit";
+import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { isRoomLifeAssetId, isRoomLifeCommand, isRoomLifeReport, isRoomLifeReplacement, isRoomLifeReplacementReceipt, type RoomLifeReplacement, type RoomLifeCommand } from "@/lib/kq-room-life-contract";
 
@@ -91,8 +91,15 @@ export async function POST(request: Request) {
     if (!user) return fail("Introuvable.", 404);
     if (request.headers.get("origin") !== new URL(request.url).origin) return fail("Réparation non autorisée.", 403);
     if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") return fail("Demande illisible.", 400);
-    const limit = await hitRateLimit({ key: `kq_room_life:${user}:${getRequestIp(request)}`, windowSeconds: 60, maxHits: 20 });
-    if (!limit.allowed) return fail("Trop de demandes. Réessaie dans un instant.", 429);
+    const ip = getRequestIp(request);
+    const policy = { key: `kq_room_life:${user}:${ip}`, windowSeconds: 60, maxHits: 20 };
+    const limit = await hitRateLimit(policy);
+    if (!limit.allowed) {
+      logRateLimitRejection({ ...policy, endpoint: "POST /api/arena/placard/warehouse/room-life", ip,
+        retryAfterSeconds: limit.retryAfterSeconds });
+      return NextResponse.json({ error: "Trop de demandes. Réessaie dans un instant." },
+        { status: 429, headers: { ...headers, "Retry-After": String(limit.retryAfterSeconds) } });
+    }
     const command = await readCommand(request);
     if (!command) return fail("Demande illisible.", 400);
     return await apply(user, command.assetId, command);

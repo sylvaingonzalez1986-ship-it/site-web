@@ -145,7 +145,7 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
           {choice.id === "farm" ? "Ferme" : choice.id === "arena" ? "Table" : "Carnet"}
         </button>)}
       </div>
-      <div key={path.id} className={styles.pathways} data-loic-path-detail={path.id}>
+      <div key={`details:${path.id}`} className={styles.pathways} data-loic-path-detail={path.id}>
         <div className={styles.pathIntroduction}>
           <strong aria-live="polite">{path.title}</strong>
           <span>{path.intro}</span>
@@ -170,7 +170,7 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
           <p>{path.detail}</p>
         </details>
       </div>
-      <PathExercise key={path.id} path={path.id} />
+      <PathExercise key={`exercise:${path.id}`} path={path.id} />
     </section>
     {guide.pastFirstCulture && <p data-loic-first-culture-past>Première culture déjà réalisée. Les lectures anciennes restent à revoir, sans rien acheter ni ressemer.</p>}
     {!guide.pastFirstCulture && (history === "ready" || guide.completed > 0) && <>

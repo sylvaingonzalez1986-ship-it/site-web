@@ -3,7 +3,7 @@ import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqPlayerIdentityEnabled } from "@/lib/kanab-quest-player-request-access";
 import { isKqSameOriginRequest } from "@/lib/kanab-quest-request-origin";
 import { arenaPublicPlayerKey } from "@/lib/arena-public-player-key";
-import { getRequestIp, hitRateLimit } from "@/lib/security-rate-limit";
+import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { getKqPlayerOwnedBuddies } from "@/lib/supabase/kanab-quest-backend";
 import { createStore } from "@/lib/kq-v8/depot.mjs";
@@ -12,8 +12,8 @@ import { run } from "@/lib/kq-v8/service.mjs";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0", "Vary": "Cookie" };
-function fail(status: number, error: string) {
-  return Response.json({ error }, { status, headers });
+function fail(status: number, error: string, extraHeaders?: Record<string, string>) {
+  return Response.json({ error }, { status, headers: { ...headers, ...extraHeaders } });
 }
 
 async function serve(request: Request, write: boolean) {
@@ -29,8 +29,14 @@ async function serve(request: Request, write: boolean) {
       if (!body.ok) return body.response;
       cmd = await body.body.json().catch(() => null);
       if (!cmd || !["start", "step", "reroll"].includes(cmd.action)) return fail(400, "Coup incorrect.");
-      const limit = await hitRateLimit({ key: "kq:v8:" + owner + ":" + getRequestIp(request), windowSeconds: 60, maxHits: 45 });
-      if (!limit.allowed) return fail(429, "Attends quelques instants avant de réessayer.");
+      const ip = getRequestIp(request);
+      const policy = { key: `kq:v8:${owner}:${ip}`, windowSeconds: 60, maxHits: 45 };
+      const limit = await hitRateLimit(policy);
+      if (!limit.allowed) {
+        logRateLimitRejection({ ...policy, endpoint: "POST /api/arena/placard/competition-v8", ip,
+          retryAfterSeconds: limit.retryAfterSeconds });
+        return fail(429, "Attends quelques instants avant de réessayer.", { "Retry-After": String(limit.retryAfterSeconds) });
+      }
     } else {
       const params = new URL(request.url).searchParams;
       const action = params.get("action") || "board";

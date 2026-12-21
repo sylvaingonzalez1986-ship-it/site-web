@@ -9,23 +9,31 @@ import { startKqGame } from "@/lib/kanab-quest-game";
 import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
 import { GET, POST } from "./route";
 
-const {session,client,clock,limit}=vi.hoisted(()=>({session:vi.fn(),client:vi.fn(),clock:vi.fn(),limit:vi.fn()}));
+const {session,client,clock,limit,logRejection}=vi.hoisted(()=>({session:vi.fn(),client:vi.fn(),clock:vi.fn(),limit:vi.fn(),logRejection:vi.fn()}));
 vi.mock("@/lib/customer-backend",()=>({getCurrentCustomerSessionByBackend:session}));
 vi.mock("@/lib/kanab-quest-player-request-access",()=>({isKqGameRequestEnabled:()=>true}));
-vi.mock("@/lib/security-rate-limit",()=>({getRequestIp:()=>"127.0.0.1",hitRateLimit:limit}));
+vi.mock("@/lib/security-rate-limit",()=>({getRequestIp:()=>"127.0.0.1",hitRateLimit:limit,logRateLimitRejection:logRejection}));
 vi.mock("@/lib/supabase/admin",()=>({createSupabaseServiceClient:client}));
 vi.mock("@/lib/supabase/kanab-quest-culture-cycle-backend",()=>({settleKqCultureCycles:clock}));
 
 const owner=randomUUID(),runId=randomUUID(),context={params:Promise.resolve({runId})};
+const identity={customerId:owner,customer:{email:"player@example.test"}};
 const url="http://localhost/api/arena/placard/runs/"+runId+"/plant";
 const post=(body:unknown)=>POST(new Request(url,{method:"POST",body:JSON.stringify(body)}),context);
 const command={expectedZoneId:"starter",expectedStageIndex:1,expectedTick:0,expectedRevision:0,expectedGeneration:"beta-tested",command:{kind:"orient",key:"0",angle:.2}};
 
 it("refuse avant la lecture du profil les requêtes anonymes, trop fréquentes, volumineuses ou enrichies",async()=>{
-  session.mockResolvedValueOnce(null).mockResolvedValue({customerId:owner});
+  session.mockResolvedValueOnce(null).mockResolvedValue(identity);
   limit.mockResolvedValueOnce({allowed:false,retryAfterSeconds:30}).mockResolvedValue({allowed:true});
   expect((await post(command)).status).toBe(401);
-  expect((await post(command)).status).toBe(429);
+  const refused=await post(command);
+  expect(refused.status).toBe(429);
+  expect(refused.headers.get("Retry-After")).toBe("30");
+  expect(logRejection).toHaveBeenCalledExactlyOnceWith({
+    endpoint:"POST /api/arena/placard/runs/[runId]/plant",key:`kq_plant:${owner}:127.0.0.1`,ip:"127.0.0.1",
+    retryAfterSeconds:30,maxHits:60,windowSeconds:60,
+  });
+  expect(client).not.toHaveBeenCalled();
   expect((await post("a".repeat(1024))).status).toBe(413);
   expect((await post({...command,expectedTick:undefined})).status).toBe(400);
   expect((await post({...command,plantCare:{}})).status).toBe(400);
@@ -72,7 +80,7 @@ it("dépasse 100 gestes et l’ancienne taille de journal dans la route et les v
         args.p_user_id,args.p_run_id,args.p_expected_updated_at,args.p_generation,args.p_zone_id,args.p_expected_revision,
         args.p_stage,args.p_tick,JSON.stringify(args.p_command),args.p_care===null?null:JSON.stringify(args.p_care)
       ])).rows[0].r;
-    session.mockResolvedValue({customerId:owner});
+    session.mockResolvedValue(identity);
     limit.mockResolvedValue({allowed:true});
     clock.mockResolvedValue({serverNow});
     const filter={eq:vi.fn().mockReturnThis(),maybeSingle:async()=>({data:await read()})};

@@ -1,6 +1,6 @@
 /** Real cutaway components with fixture data only; no request leaves localhost. */
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import {resolve} from "node:path";
 import { createServer, transformWithOxc } from "vite";
 import puppeteer from "puppeteer-core";
