@@ -4579,7 +4579,7 @@ it("une famille déplacée au complet ne renaît pas sans apport et se réintrod
 it("conserve les quatre ressources du bac au fil des cultures", async () => {
  await db.exec(read("20261218091000_kq_bed_resource_ledger"));
  const { exerciseResourceLedger } = await import("./kq-resource-ledger-fixture");
- await exerciseResourceLedger(db,layout);
+ await exerciseResourceLedger(db,layout,native ? concurrent : undefined);
 },60000);
 
 it("relie le carbone des deux apports, la litière, les organismes et le coût de la symbiose",async()=>{
@@ -4814,6 +4814,8 @@ it("débite la réserve commune à partir de la vraie croissance au repos, puis 
   expect(reports.current.availableBefore).toBeLessThan(sealed.available.n);
   await openNext();
   expect(await snapshot()).toEqual(active);
+  const {exerciseMgGameTrial}=await import("./kq-mg-game-trial-fixture");
+  await exerciseMgGameTrial(db,layout,anchor,next,clock);
   if(process.env.KQ_MINERAL_ACTIVATION_WITNESS){
    // Synthetic record only; no owner, zone or run identifiers are included.
    writeFileSync(process.env.KQ_MINERAL_ACTIVATION_WITNESS,JSON.stringify({
@@ -5366,4 +5368,19 @@ if(process.env.KQ_TEST_MULCH_HTTP_BROWSER==="1")it.each([320,390])("complète pa
  expect(after.livingSoil!.mulchStock!.leaves).toBe(.81);
  expect(after.livingSoil!.beds.bac.mulchTopUp).toEqual({remainingPercent:100,addedPercent:19,reason:"full"});
  expect(await protectedState()).toEqual(before);
+},60000);
+
+it("crée le reçu Mg au vrai passage au séchoir et le restitue dans l’ordre des compagnes",async()=>{
+ await db.exec(read("20261221125000_kq_mg_residue_receipts").replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+ const saved=(await db.query<{t:string}>("SELECT at_time::text t FROM fixture_storage_clock")).rows[0].t;
+ const anchor=new Date(Date.now()-10*86_400_000).toISOString();
+ const next=(n:number)=>db.query<{t:string}>(`select public.kq_game_elapsed_deadline($1,$2*14400,
+   public.rpc_kq_game_clock_cutover())::text t`,[anchor,n]).then(r=>r.rows[0].t);
+ const clock=async(t:string)=>{await db.query("UPDATE fixture_storage_clock SET at_time=$1",[t]);};
+ const {exerciseMgGameTrial}=await import("./kq-mg-game-trial-fixture");
+ try{await exerciseMgGameTrial(db,layout,anchor,next,clock,true);}
+ finally{await clock(saved);}
+ expect((await db.query(`SELECT has_table_privilege('authenticated','public.kq_bed_magnesium_residue_receipts','select') player,
+ has_table_privilege('service_role','public.kq_bed_magnesium_residue_receipts','select') service`)).rows[0])
+  .toEqual({player:false,service:false});
 },60000);

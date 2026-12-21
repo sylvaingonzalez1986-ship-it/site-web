@@ -218,6 +218,10 @@ function snapshot(habitat=false){
  const zoneOllas=parameters.has("ollas")?{bac:{offers:[3,6,9,12].map((litres,i)=>({litres,units:[10,5,3,2][i],coverage:[.5,1,2,3][i],priceCents:[16000,13000,12900,11800][i]})),
   installed:parameters.has("installed")?{litres:6,x:450,units:5,remainingMl:12000}:null}}:undefined;
  if(parameters.has("four")){
+  const zero={n:0,p:0,k:0,mg:0};
+  b.resources={version:1,legacy:false,projected:true,opening:{...zero,mg:9},inputs:zero,
+   available:{...zero,mg:7},slow:{...zero,mg:2},exports:zero,plant:zero,
+   mycoTakenP:0,surfaceTakenN:0,compostSteps:0,savedN:0,nextStep:1,observed:{p:0,k:0}};
   b.covered=true;
   const water=parameters.has("wet")?75:34;
   Object.assign(h,{water,waterExact:water,dryNow:water<40,airIndex:water>65?46:61,pockets:{water:water>65?[82,75,68]:[26,34,42],worms:[2,0,0],springtails:[0,0,0],woodlice:[0,0,0]}});

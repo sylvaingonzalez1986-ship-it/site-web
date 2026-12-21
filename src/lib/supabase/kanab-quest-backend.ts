@@ -1,3 +1,4 @@
+import { kqHarvestMgCandidate } from "@/lib/kq-harvest-magnesium";
 import type { KqRoomCropAdjustment } from "@/lib/kq-room-life-crop";
 import { readKqHarvestRoomCrop, resolveKqHarvestMassReceipt } from "./kq-harvest-mass-receipt-backend";
 import { applyKqBedFlowerProfile } from "@/lib/kq-bed-flower-profile";
@@ -2901,6 +2902,12 @@ export async function applyKqPlayerRunAction(
     && nextState.cultureCycle?.harvestedAt) {
     nextState = { ...nextState, farmObservationVersion: 1, harvestMassReceiptPending: 1 };
   }
+  // Ship the receipt machinery first. An environment variable alone cannot
+  // admit a cohort until a separately reviewed release opens this switch.
+  const mgResiduePilotReleased: boolean = false;
+  const mgResidueCandidate = mgResiduePilotReleased && action === "advance" && state.stageIndex === 4 && state.phase === "resolved"
+    && options?.dryingMethod && nextState.stageIndex === 5 && nextState.phase === "prepare"
+    ? kqHarvestMgCandidate(nextState, process.env.KQ_MG_RESIDUE_PILOT_FROM) : undefined;
   const flower = nextState.phase === "complete" && !isKqCultureDead(nextState) ? createKqFlower(nextState) : null;
   const flowerPayload = (memberState: KqGameState, memberFlower: KqFlowerCard | null) => memberFlower ? {
     varietyCode: memberState.varietyCode, varietyName: memberFlower.variety, quality: memberState.quality,
@@ -2935,7 +2942,7 @@ export async function applyKqPlayerRunAction(
       }) : await supabase.rpc("rpc_kq_update_run_state", {
         p_user_id: ownerId, p_run_id: runId, p_expected_updated_at: runResult.data.updated_at,
         p_action: action, p_next_state: options?.dryingMethod && nextState.stageIndex === 5 && nextState.phase === "prepare"
-          ? { ...nextState, requestedDryingMethod: options.dryingMethod } : nextState,
+          ? { ...nextState, requestedDryingMethod: options.dryingMethod, ...(mgResidueCandidate ? {mgResidueCandidate} : {}) } : nextState,
         p_flower: flower ? {
           varietyCode: nextState.varietyCode,
           varietyName: flower.variety,

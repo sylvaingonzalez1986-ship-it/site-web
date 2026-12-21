@@ -122,6 +122,13 @@ try{
     await act('[data-life-tab="microbes"]');await wait("[data-bed-microbes]");
     await act('[data-life-tab="auxiliaries"]');await wait('[data-life-tab="auxiliaries"][aria-pressed=true]');
     await act(dial("reserve"));await wait('[data-nutrition-tab="report"]');await screenshot("reserve");
+    await act('[data-nutrition-tab="stocks"]');
+    await act("[data-bed-magnesium-sources] summary");
+    const magnesium=await page.$eval("[data-bed-magnesium-sources]",el=>el.innerText);
+    assert.match(magnesium,/Disponible\s+7 pts/);
+    assert.match(magnesium,/En réserve lente\s+2 pts/);
+    assert.match(magnesium,/Provenance non journalisée/);
+    await screenshot("reserve");
     await act('[data-nutrition-tab="report"]');await act('[data-nutrient-select="mg"]');
     await act(dial("water"));await wait("[data-water-manual]");
     for(const [selector,task] of [["manual","manual"],["liquid","products"]]){

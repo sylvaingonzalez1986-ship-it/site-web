@@ -1,6 +1,8 @@
 import {isKqBedFoodWeb} from "@/lib/kq-bed-food-web";
 import {getKqBedNitrogenReading} from "@/lib/kq-bed-nitrogen-reading";
 import {isKqBedResources} from "@/lib/kq-bed-resources";
+import {KQ_DIAL_STATUS} from "@/lib/kq-bed-nutrient-dial";
+import type {KqDialReadings} from "@/lib/kq-bed-nutrient-dial";
 import type {KqLivingBed} from "@/lib/kq-medium-recipes";
 import css from "./KqBedResourceReading.module.css";
 
@@ -18,7 +20,7 @@ const accounts = [
 ] as const;
 const elements = ["n", "p", "k", "mg"] as const;
 
-export function KqBedResourceReading({bed, panel}: {bed: Bed; panel: "reserve" | "life"}) {
+export function KqBedResourceReading({bed, panel, magnesium}: {bed: Bed; panel: "reserve" | "life"; magnesium?: KqDialReadings["mg"]}) {
   if (panel === "life") {
     const web = bed.colonies?.habitat?.foodWeb;
     if (web === undefined) return null;
@@ -55,6 +57,18 @@ export function KqBedResourceReading({bed, panel}: {bed: Bed; panel: "reserve" |
   const {n,p,k,mg} = r.available;
   return <section className={css.reading} data-bed-resources>
     <strong>{r.projected ? "Disponible" : "Dernier relevé"} · {n} N · {p} P · {k} K · {mg} Mg</strong>
+    <details data-bed-magnesium-sources>
+      <summary>Magnésium · d’où vient-il ?</summary>
+      <dl>
+        <div><dt>{r.projected ? "Disponible" : "Disponible au dernier relevé"}</dt><dd>{mg} pts</dd></div>
+        <div><dt>En réserve lente</dt><dd>{r.slow.mg} pts</dd></div>
+        {magnesium && <div><dt>Absorption au relevé de la plante</dt><dd>{KQ_DIAL_STATUS[magnesium.status]}</dd></div>}
+        <div><dt>Dernière entrée de Mg</dt><dd>Provenance non journalisée</dd></div>
+      </dl>
+      {magnesium && magnesium.credited > 0 && <p>Au relevé de la plante : +{magnesium.credited} pts de complément reconnus. Ce relevé ne date pas la dernière entrée du bac.</p>}
+      <p>Le substrat fournit le stock de départ. Après une culture terminée, une part de la réserve lente peut devenir disponible : le bac ne gagne pas de Mg.</p>
+      <p>Le lombricompost acheté, une fois mûr, et le complément livré sont les seuls apports extérieurs de Mg suivis. Le paillage générique, les vers et les résidus sans reçu ne créent pas de Mg.</p>
+    </details>
     <p>Azote de surface à part · {surface ? `${surface.available} N` : "non relevé"}</p>
     <table>
       <caption>Points de jeu pour la surface cultivée</caption>

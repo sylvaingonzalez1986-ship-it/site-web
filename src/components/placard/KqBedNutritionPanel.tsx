@@ -158,7 +158,7 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
    {links.route&&<button type="button" onClick={links.route}>Voir le trajet des nutriments</button>}
   </div>}
   {page==="stocks"&&<div className={css.reading}>
-   {bed.resources?<KqBedResourceReading bed={bed} panel="reserve"/>:<p>Pas encore de bilan des stocks minéraux.</p>}
+   {bed.resources?<KqBedResourceReading bed={bed} panel="reserve" magnesium={running ? readings.mg : undefined}/>:<p>Pas encore de bilan des stocks minéraux.</p>}
    {litter&&<p data-bed-litter-ledger>Litière · indices de jeu<br/>Fraîche {litter.fresh} · fragmentée {litter.fragments??"—"} · transformée {litter.processed}</p>}
    {savedReserve&&<p data-bed-reserve-saved>Le paillage a préservé 1 point de réserve à la dernière récolte.</p>}
   </div>}

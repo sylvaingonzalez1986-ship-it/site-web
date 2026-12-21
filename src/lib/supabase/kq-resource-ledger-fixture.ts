@@ -2,8 +2,9 @@ import type { PGlite } from "@electric-sql/pglite";
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import { isKqBedResources, type KqBedResources } from "../kq-bed-resources";
+import {exerciseMgResidueTrial} from "./kq-mg-residue-trial-fixture";
 
-export async function exerciseResourceLedger(db: PGlite, layout: object) {
+export async function exerciseResourceLedger(db: PGlite, layout: object, otherSession?:()=>PGlite) {
  const owner=randomUUID();
  const read=async()=> {
   const {rows:[{ledger}]}=await db.query<{ledger:KqBedResources}>(
@@ -40,11 +41,19 @@ export async function exerciseResourceLedger(db: PGlite, layout: object) {
    await open(i);
    expect(await read()).toEqual(sealed);
   }
+  if(c===0) await exerciseMgResidueTrial(db,await read(),otherSession);
   await db.query("UPDATE kq_runs SET status='completed' WHERE id=$1",[run]);
  }
  expect(await read()).toMatchObject({available:zero,slow:zero,plant:zero,inputs:zero,exports:initial.opening});
  const projected=async()=>(await db.query<{j:KqBedResources}>(
   "select kq_living_bed_snapshot($1)#>'{beds,bac,resources}' j",[owner])).rows[0].j;
+ await db.query("update kq_living_beds set feed_ready_at=now()-interval '1 hour', feed_credit=1 where user_id=$1",[owner]);
+ const residueBefore=await read();
+ expect(await projected()).toMatchObject({available:zero,inputs:zero});
+ expect(await projected()).toMatchObject({available:zero,inputs:zero});
+ expect(await read()).toEqual(residueBefore);
+ await db.query("update kq_living_beds set feed_ready_at=null where user_id=$1",[owner]);
+ expect(await read()).toEqual(residueBefore);
  await db.query("update kq_living_beds set feed_ready_at=now()-interval '1 hour', feed_credit=2 where user_id=$1",[owner]);
  const settled=await read();
  const compost={n:12,p:6,k:10,mg:4};

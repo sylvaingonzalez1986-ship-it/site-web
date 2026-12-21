@@ -18,8 +18,9 @@ const web: KqBedFoodWeb = {
   respired:0, host:0, symbiosis:0, exports:0, accessP:0, grazed:12, deaths:4, droppings:4,
 };
 const mycorrhiza = {state:"established", runId:"crop", appliedAt:"2026-01-01", progress:8, mobilizedP:7} as const;
-const render = (bed: Partial<KqLivingBed>, panel:"reserve"|"life"="reserve") =>
-  renderToStaticMarkup(createElement(KqBedResourceReading,{bed,panel}));
+const render = (bed: Partial<KqLivingBed>, panel:"reserve"|"life"="reserve",
+ magnesium?: Parameters<typeof KqBedResourceReading>[0]["magnesium"]) =>
+  renderToStaticMarkup(createElement(KqBedResourceReading,{bed,panel,magnesium}));
 const life = (foodWeb: KqBedFoodWeb) => render({colonies:{habitat:{foodWeb}} as KqLivingBed["colonies"]},"life");
 
 it("distingue le solde courant, les sorties des cultures passées et le N de surface",()=>{
@@ -82,4 +83,26 @@ it("débite l’entretien du bilan N sans ajouter de points disponibles",()=>{
   expect(text).toContain("Entretien</th><td>12</td><td>0</td><td>0</td><td>0</td>");
   expect(text).toContain("Disponible · 9 N");
   expect(render({resources:{...resources,savedN:12}})).toContain("indisponibles");
+});
+
+it("explique les sources du Mg au repos sans inventer sa dernière entrée",()=>{
+  const text=render({resources});
+  expect(text).toContain("Disponible</dt><dd>2 pts");
+  expect(text).toContain("En réserve lente</dt><dd>2 pts");
+  expect(text).toContain("Dernière entrée de Mg</dt><dd>Provenance non journalisée");
+  expect(text).not.toContain("Absorption au relevé");
+  expect(text).not.toContain("complément reconnus");
+  expect(render({resources:{...resources,projected:undefined}})).toContain("Disponible au dernier relevé</dt>");
+});
+
+it("sépare le stock du blocage racinaire et le complément reconnu de la dernière entrée",()=>{
+  const text=render({resources},"reserve",{
+    at:"2026-12-21T12:00:00Z",status:"access-limited",taken:0,demand:2,
+    availableBefore:2,credited:3,remaining:5,shortStreak:0,deficiencyActive:false,
+  });
+  expect(text).toContain("Absorption freinée");
+  expect(text).toContain("Disponible</dt><dd>2 pts");
+  expect(text).toContain("+3 pts de complément reconnus");
+  expect(text).toContain("Provenance non journalisée");
+  expect(text).not.toContain("Carence simulée");
 });

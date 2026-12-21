@@ -217,3 +217,82 @@ it("une coupe attend le nouvel aperçu si les fleurs ont évolué sans changemen
   expect(prepareKqPlantCommand({...b,plantCare:saved},at(21),cut)).toEqual({plantCare:saved,replayed:true});
   expect(prepareKqPlantCommand(b,at(21),{...cut,expectedTick:21})?.plantCare.last.tick).toBe(21);
 });
+
+function magnesiumHarvest(state:KqGameState){
+ const at=Date.parse(cycle.events[4].closesAt)+86400000;
+ const cut=until(state,at);
+ return recordKqCultureCycleAction(cut,advanceKqStage(cut),"advance",at);
+}
+
+it("attribue le Mg aux tissus encore présents au même bilan, sans modifier la récolte",async()=>{
+ const {previewKqHarvestMagnesium}=await import("./kq-harvest-magnesium");
+ const state=magnesiumHarvest({...open,plantCare:care});
+ expect(state.stageIndex).toBeGreaterThanOrEqual(5);
+ const before=JSON.stringify(state);
+ const evidence={zoneId:"starter",taken:8,retainLeaves:true};
+ const result=previewKqHarvestMagnesium(state,evidence)!;
+ expect(result).toBeDefined();
+ expect(result.tissues.leaves).toBeGreaterThan(0);
+ expect(result.tissues.flowers).toBeGreaterThan(0);
+ expect(result.retained).toBeGreaterThan(0);
+ expect(result.retained).toBeLessThan(8);
+ expect(result.retained+result.notReturned).toBe(8);
+ expect(previewKqHarvestMagnesium(state,{...evidence,retainLeaves:false})).toMatchObject({retained:0,notReturned:8});
+ expect(previewKqHarvestMagnesium(state,{...evidence,taken:0})).toMatchObject({retained:0,notReturned:0});
+ expect(previewKqHarvestMagnesium(restore(state)!,evidence)).toEqual(result);
+ expect(JSON.stringify(state)).toBe(before);
+ expect(previewKqHarvestMagnesium(state,{...evidence,zoneId:"autre-bac"})).toBeUndefined();
+ expect(previewKqHarvestMagnesium(state,{...evidence,taken:2.5})).toBeUndefined();
+ expect(previewKqHarvestMagnesium({...state,cultureDead:true},evidence)).toBeUndefined();
+ expect(previewKqHarvestMagnesium({...state,plantCare:undefined},evidence)).toBeUndefined();
+ expect(previewKqHarvestMagnesium(open,evidence)).toBeUndefined();
+});
+
+it("ne compte pas les feuilles retirées avant le bilan",async()=>{
+ const {previewKqHarvestMagnesium}=await import("./kq-harvest-magnesium");
+ const grown=until({...open,plantCare:care},lateCut);
+ const view=getKqPlantView(grown.cultureCycle!,lateCut,grown.plantCare);
+ const leaves=baseLeaves(view.study).slice(0,3);
+ expect(leaves.length).toBeGreaterThan(0);
+ const pruned=withGestures(grown,lateCut,leaves.map(leaf=>({kind:"defoliate",id:leaf.id})));
+ const evidence={zoneId:"starter",taken:16,retainLeaves:true};
+ const control=previewKqHarvestMagnesium(magnesiumHarvest(grown),evidence)!;
+ const after=previewKqHarvestMagnesium(magnesiumHarvest(pruned),evidence)!;
+ expect(after.tissues.leaves).toBeLessThan(control.tissues.leaves);
+ expect(after.retained).toBeLessThanOrEqual(control.retained);
+ expect(after.retained+after.notReturned).toBe(16);
+});
+
+it("fait circuler vers le sol la part calculée, sans toucher au bilan botanique",async()=>{
+ const {previewKqHarvestMagnesium}=await import("./kq-harvest-magnesium");
+ const state=magnesiumHarvest({...open,plantCare:care});
+ const result=previewKqHarvestMagnesium(state,{zoneId:"starter",taken:8,retainLeaves:true})!;
+ expect(result.retained).toBeGreaterThan(0);
+ const db=new PGlite();
+ try{
+  await db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;");
+  await db.exec(readFileSync("specs/bac-magnesium-provenance/recette-recyclage.sql","utf8"));
+  const run=randomUUID();
+  await db.query("INSERT INTO mg_trial.beds(id,active_run,opening,available,slow,crop,exported,companions,last_at) VALUES($1,$2,8,0,0,8,0,0,'2026-01-01')",[result.zoneId,run]);
+  const close=()=>db.query("SELECT * FROM mg_trial.harvest($1,$2,$3,'2026-01-02','2026-01-05')",[result.zoneId,run,result.retained]);
+  expect((await close()).rows[0]).toMatchObject({kept:result.retained,exported_at_harvest:result.notReturned});
+  expect((await close()).rows[0]).toMatchObject({kept:result.retained,exported_at_harvest:result.notReturned});
+  const read=(day:number)=>db.query("SELECT * FROM mg_trial.settle($1,$2)",[result.zoneId,`2026-01-0${day}`]).then(r=>r.rows[0]);
+  expect(await read(4)).toMatchObject({available:0,waiting:result.retained,exported:result.notReturned});
+  expect(await read(5)).toMatchObject({available:result.retained,waiting:0,exported:result.notReturned});
+  expect(await read(6)).toMatchObject({available:result.retained,waiting:0,exported:result.notReturned});
+  expect(state.plantReceipt).toEqual(settleKqPlantCare(care,state.cultureCycle));
+ }finally{await db.close();}
+});
+
+it("réserve le reçu Mg aux nouvelles cultures d’un pilote explicitement daté",async()=>{
+ const {kqHarvestMgCandidate}=await import("./kq-harvest-magnesium");
+ const dry=magnesiumHarvest({...open,plantCare:care});
+ expect(kqHarvestMgCandidate(dry,undefined)).toBeUndefined();
+ expect(kqHarvestMgCandidate(dry,"2027-01-01T00:00:00Z")).toBeUndefined();
+ expect(kqHarvestMgCandidate(dry,"2026-01-02")).toBeUndefined();
+ const candidate=kqHarvestMgCandidate(dry,origin)!;
+ expect(candidate.version).toBe(1);
+ expect(candidate.leaves).toBeGreaterThan(0);
+ expect(candidate.total).toBeGreaterThan(candidate.leaves);
+});

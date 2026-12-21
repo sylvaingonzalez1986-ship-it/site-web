@@ -114,6 +114,15 @@ export function getKqPlantView(cycle: KqCultureCycle, serverNow: number, plantCa
   const reached=checkpointAt(cycle,plantCare,tick);
   return {study:directAt(reached.study,cycle,serverNow,powerOutage), control:reached.control, tick, scheduled, canAct, revision};
 }
+// Read the same end-of-cycle architecture as the botanical receipt, without
+// touching its format or advance rules. The balance caller must bind the run.
+export function getKqHarvestStudyForResidues(state:KqGameState):Study|undefined {
+  const {cultureCycle,plantCare,plantReceipt,warehouse}=state;
+  if (!supportsKqPlantCare(state)||!cultureCycle||!plantCare||plantCare.zoneId!==warehouse?.zoneId
+    ||state.stageIndex<5||state.cultureDead||!plantReceipt||!(plantReceipt.mass>0)) return;
+  return checkpointAt(cultureCycle,plantCare,harvest).study;
+}
+
 export function supportsKqPlantCare(state: KqGameState) {
   return state.rulesVersion === 3 && state.warehouse?.version === 2 && !!state.warehouse.zoneId
     && !state.campaign && !!state.cultureCycle && !state.cultureCycle.migratedAt && !state.cultureCycle.legacyStartedAt;
