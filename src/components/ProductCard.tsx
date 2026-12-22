@@ -52,6 +52,7 @@ export type ShopCardOrigin = Omit<ShopOrigin, "entry" | "resume">;
 type ProductCardProps = {
   product: Product;
   producer?: Producer;
+  onShowProducer?: () => void;
   addButtonLabel?: string;
   lowStockThresholdGrams?: number;
   imagePriority?: boolean;
@@ -63,6 +64,7 @@ type ProductCardProps = {
 export function ProductCard({
   product,
   producer,
+  onShowProducer,
   addButtonLabel = "Ajouter",
   lowStockThresholdGrams = 0,
   imagePriority = false,
@@ -71,6 +73,10 @@ export function ProductCard({
   compactMarket = false,
 }: ProductCardProps) {
   const onShelf = listOrigin?.surface === "home";
+  const isNewArrival = product.featuredInPopup === true &&
+    ((compactMarket && listOrigin?.surface === "market") || listOrigin?.surface === "region");
+  const photoBadge = isNewArrival && /^(nouveaut[ée]|nouveau)$/iu.test(product.badge?.trim() ?? "")
+    ? undefined : product.badge;
   const imageSizes = onShelf ? "(max-width: 899px) 46vw, 23vw" : IMAGE_SIZES;
   const allImages = product.images?.length ? product.images : [product.image];
   const firstImage = allImages[0];
@@ -85,6 +91,7 @@ export function ProductCard({
     : "";
   const productHref = `/boutique/${categorySlugs[product.category] ?? `${product.category}-cbd`}/${product.id}`;
   const origin = listOrigin ? { ...listOrigin, entry: product.id } : undefined;
+  const locationId = producerLocation && origin ? `${shopCardId(origin)}-territory` : undefined;
   const showCultureBadge =
     isProductCultureModeEligible(product.category) && Boolean(product.cultureMode);
   const tastingEntry = tastingSummary?.entry;
@@ -105,9 +112,12 @@ export function ProductCard({
       : 0;
 
   const cultureOnPhoto = onShelf && !hasMultipleImages && !safeBonusPoints;
+  const newLabel = isNewArrival && <span className={styles.newArrival} data-market-new-arrival>Nouveauté</span>;
+  const labelByCulture = isNewArrival && compactMarket && product.category === "fleurs";
   const category = (
     <div className={styles.categoryRow}>
-      {!onShelf && <p className={styles.category}>{categoryLabels[product.category]}</p>}
+      {!onShelf && <p className={labelByCulture ? "sr-only" : styles.category}>{categoryLabels[product.category]}</p>}
+      {labelByCulture && newLabel}
       {showCultureBadge && (
         <ProductCultureBadge
           cultureMode={product.cultureMode!}
@@ -129,12 +139,20 @@ export function ProductCard({
           />
         </div>
       )}
-      <div className="min-w-0">
-        <p className={compactMarket ? styles.farmName : "truncate text-[11px] font-black uppercase tracking-[0.08em] text-ink"}>{producer.name}</p>
-        {(!compactMarket || producerLocation) && (
-          <p className={compactMarket ? styles.farmLocation : "mt-0.5 truncate text-[11px] text-charcoal"}>{producerLocation}</p>
-        )}
-      </div>
+      {onShowProducer ? (
+        <button type="button" className={styles.producerLink} onClick={onShowProducer}
+          aria-haspopup="dialog" aria-label={`Découvrir ${producer.name}`} aria-describedby={locationId}>
+          <span className={styles.farmName}>{producer.name}</span>
+          {producerLocation && <span id={locationId} className={styles.farmLocation}>{producerLocation}</span>}
+        </button>
+      ) : (
+        <div className="min-w-0">
+          <p className={compactMarket ? styles.farmName : "truncate text-[11px] font-black uppercase tracking-[0.08em] text-ink"}>{producer.name}</p>
+          {(!compactMarket || producerLocation) && (
+            <p className={compactMarket ? styles.farmLocation : "mt-0.5 truncate text-[11px] text-charcoal"}>{producerLocation}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 
@@ -145,7 +163,7 @@ export function ProductCard({
         <ProductImageCarousel
           images={allImages}
           alt={product.name}
-          badge={product.badge}
+          badge={photoBadge}
           bonusPoints={product.bonusPoints}
           promoText={hasPromo ? `Moins ${product.promoPercent}%` : undefined}
           priority={imagePriority}
@@ -166,9 +184,9 @@ export function ProductCard({
           </div>
           <ProductImageZoom src={firstImage} productName={product.name} />
           {cultureOnPhoto && category}
-          {product.badge && (
+          {photoBadge && (
             <span className="pointer-events-none absolute left-3 top-4 z-10 border-2 border-[#1a1a1a] bg-[#f7f4ee] px-3 py-1 text-xs font-black uppercase tracking-wide">
-              {product.badge}
+              {photoBadge}
             </span>
           )}
           {hasPromo && (
@@ -192,6 +210,7 @@ export function ProductCard({
               {product.name}
             </ShopProductLink>
           </h3>
+          {!labelByCulture && newLabel}
           {!compactMarket && !inStock && (
             <span className={`${styles.status} bg-[#f8d7da] text-[#7f1d1d]`}>
               {getUnavailableProductLabel(product)}

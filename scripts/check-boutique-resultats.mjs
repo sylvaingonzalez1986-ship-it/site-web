@@ -56,7 +56,7 @@ try {
     await page.waitForSelector(cardSelector);
     await page.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Tout refuser")?.click());
     await wait(3200);
-    await page.evaluate(() => document.querySelector('[data-new-products-popup] button[aria-label="Fermer"]')?.click());
+    if (await page.$('[data-new-products-popup]')) throw new Error("Fenêtre de nouveautés inattendue");
     await page.waitForFunction(sel => document.querySelectorAll(sel).length >= 2, {}, cardSelector);
     const before = await page.evaluate(({ cardSelector, viewSelector }) => {
       const cards = [...document.querySelectorAll(cardSelector)];
@@ -128,7 +128,7 @@ try {
     await page.waitForSelector(back);
     await restore();
     await page.waitForSelector(cardSelector);
-    const other = await page.$('[data-tutorial="tab-mes-voisins"]');
+    const other = await page.$('[aria-controls="market-filters"]');
     await other.focus();
     await page.keyboard.press("Shift");
     await wait(1800);

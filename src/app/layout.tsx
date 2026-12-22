@@ -7,7 +7,6 @@ import {
   OrganizationJsonLd,
   WebSiteJsonLd,
 } from "@/components/JsonLd";
-import { NewProductsPopup } from "@/components/NewProductsPopup";
 import { Navbar } from "@/components/Navbar";
 import { isContestFeatureEnabledServer } from "@/lib/contest-feature";
 import { SupabaseRecoveryRedirect } from "@/components/SupabaseRecoveryRedirect";
@@ -258,7 +257,6 @@ export default async function RootLayout({
               <main id="main-content" tabIndex={-1} className="relative z-0">{children}</main>
               <Footer />
             </div>
-            <NewProductsPopup />
           </CookieConsentProvider>
         </CartProvider>
         </NavigationFeedbackProvider>

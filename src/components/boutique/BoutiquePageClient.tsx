@@ -4,11 +4,12 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
 import { useSearchParams } from "next/navigation";
-import { Fragment, useMemo } from "react";
-import { ArrowRight } from "lucide-react";
+import { useMemo } from "react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { CustomSection } from "@/components/CustomSection";
 import { ProductCard, type ShopCardOrigin } from "@/components/ProductCard";
+import { MarketShipping } from "@/components/boutique/MarketShipping";
 import { ProducerBar } from "@/components/boutique/ProducerBar";
 import { ShopPriceSortControl } from "@/components/boutique/ShopPriceSortControl";
 import { focusShopResults, REGION_RESULTS_ID, ShopResultsRestore } from "@/components/boutique/ShopResultsRestore";
@@ -23,9 +24,11 @@ import {
 } from "@/data/products";
 import { resolveProductProducer } from "@/lib/own-producer";
 import { hasActiveProductPromo } from "@/lib/product-promo";
-import { mergeUniqueProductsById, shopProductsShortcutLabel } from "@/lib/boutique-helpers";
+import { isProductInStock } from "@/lib/product-stock";
+import { isPrintfulProduct, mergeUniqueProductsById, shopProductsShortcutLabel } from "@/lib/boutique-helpers";
 import { buildRegionCatalogue } from "@/lib/region-catalogue";
 import { rotateProductsForDay } from "@/lib/product-rotation";
+import type { ShippingPricingConfig } from "@/lib/shipping";
 import { changeShopUrl } from "@/lib/shop-panel-history";
 import { getShopMarketSelection, getShopPriceSort, type ShopMarketSelection } from "@/lib/shop-origin";
 import { sortShopProductsByPrice } from "@/lib/shop-price-sort";
@@ -91,6 +94,7 @@ function getDisplayedProducts(products: Product[], accessories: Product[], filte
 
 type BoutiquePageClientProps = {
   initialSearch: string;
+  shippingConfig: ShippingPricingConfig;
   rotationDay: number;
   boutique: PublicStoreResponse["content"]["boutique"];
   producers: Producer[];
@@ -107,6 +111,7 @@ type BoutiquePageClientProps = {
 
 export function BoutiquePageClient({
   initialSearch,
+  shippingConfig,
   rotationDay,
   boutique,
   producers,
@@ -126,7 +131,7 @@ export function BoutiquePageClient({
   const priceSort = getShopPriceSort(search.get("tri"));
   const setFilter = (value: Filter) => changeShopUrl({ categorie: value === "all" ? null : value, producteur: null });
   const setCultureFilter = (value: CultureFilter) => changeShopUrl({ culture: value === "all" ? null : value, producteur: null });
-  const setShowcaseMode = (value: ShopMarketSelection) => changeShopUrl({ selection: value, region: null, producteur: null, filtres: value === "regions" ? null : search.get("filtres") });
+  const setShowcaseMode = (value: ShopMarketSelection) => changeShopUrl({ selection: value, region: null, producteur: null, ferme: null, filtres: value === "regions" ? null : search.get("filtres") });
   const selectedProducerId = search.get("producteur");
   const isRegionMode = showcaseMode === "regions";
   const selectedRegion = isRegionMode ? FRENCH_REGIONS.find(region => region === search.get("region")) ?? null : null;
@@ -190,9 +195,7 @@ export function BoutiquePageClient({
     effectiveFilter === "promos" ||
     isProductCultureModeEligible(effectiveFilter);
   const effectiveCultureFilter = showCultureFilter ? cultureFilter : "all";
-  const listOrigin: ShopCardOrigin = { surface: "market", selection: showcaseMode, categorie: effectiveFilter, culture: effectiveCultureFilter, filtersOpen, priceSort };
-
-  const displayedProducts = sortShopProductsByPrice(
+  const sortedProducts = sortShopProductsByPrice(
     getDisplayedProducts(modeProducts, globalAccessoriesProducts, effectiveFilter, effectiveCultureFilter, showcaseMode, rotationDay),
     priceSort,
   );
@@ -202,28 +205,57 @@ export function BoutiquePageClient({
     [producers],
   );
 
+  // Keep the farm available when a second filter yields no results.
+  const modeProductIds = new Set(modeProducts.filter(p => !isPrintfulProduct(p)).map(p => p.id));
+  const farmIds = new Set(modeProducts.filter(p => modeProductIds.has(p.id))
+    .map(p => resolveProductProducer(p, producersById, ownProducer)?.id));
+  const farms = [ownProducer, ...producers.filter(p => p.id !== ownProducer.id)].filter(p => farmIds.has(p.id));
+  const farm = !isRegionMode ? farms.find(p => p.id === search.get("ferme")) : undefined;
+  const displayedProducts = farm
+    ? sortedProducts.filter(p => modeProductIds.has(p.id) && resolveProductProducer(p, producersById, ownProducer)?.id === farm.id)
+    : sortedProducts;
+  const listOrigin: ShopCardOrigin = {
+    surface: "market", selection: showcaseMode, categorie: effectiveFilter,
+    culture: effectiveCultureFilter, filtersOpen, priceSort, farm: farm?.id,
+  };
+  const resetFilters = () => changeShopUrl({
+    selection: "all", culture: null, categorie: null, region: null, producteur: null, ferme: null, tri: null, filtres: null,
+  });
   const resultCount = displayedProducts.length;
+  const stockCount = displayedProducts.filter(isProductInStock).length;
+  const flowersOnly = resultCount > 0 && displayedProducts.every(product => product.category === "fleurs");
   const regionalProductCount = regionCatalogue?.selectedProducts.length ?? 0;
   const shortcutLabel = selectedRegion
     ? regionalProductCount > 0 ? shopProductsShortcutLabel(regionalProductCount) : "Voir la région"
     : showcaseMode === "regions" ? "Voir la carte des producteurs" : shopProductsShortcutLabel(resultCount);
   const hasResultsSection = boutiqueSections.some(section => section.type === "products");
   const resultLabel = effectiveFilter === "all" ? null : effectiveFilter === "promos" ? "Promotions" : categoryLabels[effectiveFilter];
-  const sortLabel = priceSort === "prix-croissant" ? "Prix croissant" : priceSort === "prix-decroissant" ? "Prix décroissant" : null;
-  const filterLabels = [resultLabel, effectiveCultureFilter !== "all" ? PRODUCT_CULTURE_LABELS[effectiveCultureFilter] : null, sortLabel].filter(Boolean);
+  const filtered = Boolean(farm || resultLabel || showcaseMode !== "all" || effectiveCultureFilter !== "all" || priceSort);
+  const title = showcaseMode === "all" ? resultLabel ?? (flowersOnly ? "Les fleurs" : RESULTS_TITLE.all) : RESULTS_TITLE[showcaseMode];
+  const originControls = (
+    <div className={styles.navigation} role="group" aria-label="Origine des produits">
+      {marketTabs.map(({ mode, label, tutorial }) => (
+        <button key={mode} type="button" data-ui-commerce="shop-tab" data-ui-shape="control"
+          data-tutorial={tutorial} aria-pressed={showcaseMode === mode} className={styles.shopTab}
+          disabled={(mode === "neighbors" && !voisinProducts.length) || (mode === "copains" && !copainsProducts.length)}
+          onClick={() => setShowcaseMode(mode)}
+        >{label}</button>
+      ))}
+    </div>
+  );
   const resultsHeading = (
     <div className={styles.catalogueHeading}>
-      <h2 id="boutique-resultats" tabIndex={-1}>{RESULTS_TITLE[showcaseMode]}</h2>
+      <h2 id="boutique-resultats" tabIndex={-1}>{title}</h2>
       {showcaseMode !== "regions" && (
         <span aria-live="polite" aria-atomic="true">
-          {resultLabel && `${resultLabel} · `}{resultCount} produit{resultCount > 1 ? "s" : ""}
+          {stockCount} en stock sur {resultCount}
         </span>
       )}
     </div>
   );
 
   const renderBoutiqueSection = (section: BoutiqueSection, index: number) => {
-    const spacingClass = index === 0 ? "" : "mt-8";
+    const spacingClass = index === 0 ? "" : section.type === "products" ? styles.results : "mt-8";
 
     switch (section.type) {
       case "header":
@@ -235,78 +267,84 @@ export function BoutiquePageClient({
           >
             <div className={styles.heroIntro}>
               <h1 className={styles.heroTitle}>LE MARCHÉ</h1>
-              <p className={styles.heroDescription}>
-                {boutique.description.trim() || "Notre chanvre breton et les récoltes de producteurs français. Prix juste dès 1 g pour les fleurs."}
-              </p>
-              <Link href="/cbd-breton" className={styles.originGuide}>Notre chanvre cultivé en Bretagne</Link>
+              <p className={styles.heroDescription}>Direct producteurs · Fleurs dès 1 g</p>
             </div>
             <div className={styles.heroCharacter}>
-              <Image src="/mascots/boutique-market.png" alt="" fill
-                sizes="(max-width: 639px) 25vw, (max-width: 1180px) 28vw, 320px" />
+              <Image src="/mascots/boutique-market.png" alt="" fill sizes="(max-width: 639px) 16vw, 128px" />
             </div>
             <div className={styles.heroCatalogue}>
-              <div className={styles.navigation} role="group" aria-label="Origine des produits">
-                {marketTabs.map(({ mode, label, tutorial }) => (
-                  <button key={mode} type="button" data-ui-commerce="shop-tab" data-ui-shape="control"
-                    data-tutorial={tutorial} aria-pressed={showcaseMode === mode} className={styles.shopTab}
-                    disabled={(mode === "neighbors" && !voisinProducts.length) || (mode === "copains" && !copainsProducts.length)}
-                    onClick={() => setShowcaseMode(mode)}
-                  >{label}</button>
-                ))}
-              </div>
-              <div className={styles.tools}>
-                {!isRegionMode && (
-                  <button type="button" className={styles.filterToggle}
-                    aria-expanded={filtersOpen} aria-controls="market-filters"
-                    onClick={() => changeShopUrl({ filtres: filtersOpen ? null : "ouverts" })}
-                  >
-                    <span aria-hidden="true">{filtersOpen ? "▾" : "▸"}</span> Filtres{filterLabels.length > 0 && ` · ${filterLabels.join(" · ")}`}
-                  </button>
-                )}
-                {hasResultsSection && (
-                  <div className={styles.resultsAction}>
-                    {showcaseMode === "regions" || resultCount > 0 ? (
-                      <>
-                        <button type="button" onClick={() => {
-                          if (!selectedRegion || !focusShopResults(REGION_RESULTS_ID)) goToResults();
-                        }} aria-controls={selectedRegion ? REGION_RESULTS_ID : "boutique-resultats"} className={styles.resultsButton}>
-                          {shortcutLabel}
+              {isRegionMode ? originControls : (
+                <>
+                  {showCultureFilter && (
+                    <div className={styles.cultureOptions} role="group" aria-label="Type de culture">
+                      {CULTURE_FILTERS.map(culture => (
+                        <button key={culture} type="button" data-ui-commerce="shop-filter" data-ui-shape="control"
+                          aria-pressed={effectiveCultureFilter === culture} onClick={() => setCultureFilter(culture)}>
+                          {culture === "all" ? "Tout" : PRODUCT_CULTURE_LABELS[culture]}
                         </button>
-                        {selectedRegion && regionalProductCount === 0 && <p role="status">Aucun produit dans cette région actuellement.</p>}
-                      </>
-                    ) : (
-                      <p role="status">Aucun produit pour cette sélection.</p>
+                      ))}
+                    </div>
+                  )}
+                  <div className={styles.tools}>
+                    <button type="button" className={styles.filterToggle}
+                      aria-expanded={filtersOpen} aria-controls="market-filters"
+                      onClick={() => changeShopUrl({ filtres: filtersOpen ? null : "ouverts" })}>
+                      <span aria-hidden="true">{filtersOpen ? "▾" : "▸"}</span> Filtres
+                    </button>
+                    {farms.length > 0 && (
+                      <label className={styles.quickSelect}>
+                        <span aria-hidden="true">Par producteur <ChevronDown size={14} /></span>
+                        <select aria-label="Filtrer par producteur" value={farm?.id ?? ""}
+                          onChange={event => changeShopUrl({ ferme: event.currentTarget.value || null, producteur: null })}>
+                          <option value="">Tous les producteurs</option>
+                          {farms.map(producer => {
+                            const place = producer.department || producer.region || producer.location;
+                            return <option key={producer.id} value={producer.id}>{producer.name.trim()}{place && ` · ${place}`}</option>;
+                          })}
+                        </select>
+                      </label>
                     )}
+                    <ShopPriceSortControl value={priceSort} compactClassName={styles.quickSelect} />
                   </div>
-                )}
-              </div>
-            </div>
-            {!isRegionMode && (
-              <div id="market-filters" className={styles.filters} hidden={!filtersOpen}>
-                <ShopPriceSortControl value={priceSort} />
-                {availableFilters.length > 1 && <fieldset className={styles.filterGroup}>
-                  <legend>Catégorie</legend>
-                  <CategoryFilter selected={effectiveFilter} filters={availableFilters} onChange={setFilter} />
-                </fieldset>}
-                {showCultureFilter && <fieldset className={styles.filterGroup}>
-                  <legend>Type de culture</legend>
-                  <div className={styles.cultureOptions}>
-                    {CULTURE_FILTERS.map((culture) => (
-                      <button key={culture} type="button" data-ui-commerce="shop-filter" data-ui-shape="control"
-                        aria-pressed={effectiveCultureFilter === culture} onClick={() => setCultureFilter(culture)}>
-                        {culture === "all" ? "Toutes les cultures" : PRODUCT_CULTURE_LABELS[culture]}
+                  {filtered && (
+                    <div className={styles.active}>
+                      <span>{[farm?.name, showcaseMode !== "all" && RESULTS_TITLE[showcaseMode], resultLabel,
+                        effectiveCultureFilter !== "all" && PRODUCT_CULTURE_LABELS[effectiveCultureFilter],
+                        priceSort && (priceSort === "prix-croissant" ? "Prix croissant" : "Prix décroissant")].filter(Boolean).join(" · ")}</span>
+                      <button type="button" onClick={resetFilters}>Tout effacer</button>
+                    </div>
+                  )}
+                  <div id="market-filters" className={styles.filters} hidden={!filtersOpen}>
+                    {originControls}
+                    {availableFilters.length > 1 && <fieldset className={styles.filterGroup}>
+                      <legend>Catégorie</legend>
+                      <CategoryFilter selected={effectiveFilter} filters={availableFilters} onChange={setFilter} />
+                    </fieldset>}
+                  </div>
+                </>
+              )}
+              {hasResultsSection && (isRegionMode || filtersOpen) && (
+                <div className={styles.resultsAction}>
+                  {isRegionMode || resultCount > 0 ? (
+                    <>
+                      <button type="button" onClick={() => {
+                        if (!selectedRegion || !focusShopResults(REGION_RESULTS_ID)) goToResults();
+                      }} aria-controls={selectedRegion ? REGION_RESULTS_ID : "boutique-resultats"} className={styles.resultsButton}>
+                        {shortcutLabel}
                       </button>
-                    ))}
-                  </div>
-                </fieldset>}
-              </div>
-            )}
+                      {selectedRegion && regionalProductCount === 0 && <p role="status">Aucun produit dans cette région actuellement.</p>}
+                    </>
+                  ) : <p role="status">Aucun produit pour cette sélection.</p>}
+                </div>
+              )}
+            </div>
           </header>
         );
       case "products": {
         if (regionCatalogue) {
           return (
             <div key={section.id} id="producteurs" className={spacingClass}>
+              <MarketShipping config={shippingConfig} />
               {resultsHeading}
               <RegionProducerShowcase
                 originFilters={{ categorie: filter, culture: cultureFilter, priceSort }}
@@ -327,25 +365,29 @@ export function BoutiquePageClient({
 
         // Accessories and promotions can span the whole shop. A portrait must
         // still belong to the producer group selected in this URL.
-        const modeProductIds = new Set(modeProducts.map(product => product.id));
         const productsForPortraits = displayedProducts.filter(product => modeProductIds.has(product.id));
         return (
           <div key={section.id} className={spacingClass}>
+            {stockCount > 0 && <MarketShipping config={shippingConfig} />}
             {resultsHeading}
-            <div data-shop-list-view="market" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4">
-              {displayedProducts.map((product, index) => (
-                <ProductCard
-                  key={product.id}
-                  compactMarket
-                  product={product}
-                  origin={listOrigin}
-                  producer={resolveProductProducer(product, producersById, ownProducer)}
-                  addButtonLabel={boutique.addButtonLabel}
-                  lowStockThresholdGrams={boutique.lowStockThresholdGrams}
-                  imagePriority={index === 0}
-                  tastingSummary={tastingSummariesByProductId[product.id]}
-                />
-              ))}
+            <div data-shop-list-view="market" className={`${styles.grid} grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4`}>
+              {displayedProducts.map((product, index) => {
+                const producer = resolveProductProducer(product, producersById, ownProducer);
+                return (
+                  <ProductCard
+                    key={product.id}
+                    compactMarket
+                    product={product}
+                    origin={listOrigin}
+                    producer={producer}
+                    onShowProducer={producer && modeProductIds.has(product.id) ? () => setProducer(producer.id) : undefined}
+                    addButtonLabel={boutique.addButtonLabel}
+                    lowStockThresholdGrams={boutique.lowStockThresholdGrams}
+                    imagePriority={index === 0}
+                    tastingSummary={tastingSummariesByProductId[product.id]}
+                  />
+                );
+              })}
             </div>
             {productsForPortraits.length > 0 && (
               <ProducerBar
@@ -406,7 +448,7 @@ export function BoutiquePageClient({
     }
   };
 
-  const headingIndex = boutiqueSections.findIndex(section => section.type === "header");
+  const hasHeader = boutiqueSections.some(section => section.type === "header");
   const tastingInvite = showTastingInvite ? (
     <aside className={styles.tastingInvite} aria-labelledby="market-tasting-title" data-market-tasting-invite>
       <div className={styles.tastingCopy}>
@@ -425,13 +467,15 @@ export function BoutiquePageClient({
     <section data-ui-commerce="shop" className={`section-band paper-grain pt-32 ${styles.page}`}>
       <ShopResultsRestore />
       <div className="retro-container">
-        {headingIndex === -1 ? tastingInvite : null}
-        {boutiqueSections.map((section, index) => (
-          <Fragment key={section.id}>
-            {renderBoutiqueSection(section, index)}
-            {index === headingIndex ? tastingInvite : null}
-          </Fragment>
-        ))}
+        {boutiqueSections.map(renderBoutiqueSection)}
+        {hasHeader && (
+          <div className={styles.provenance}>
+            <p>{boutique.description.trim() || "Notre chanvre breton et les récoltes de producteurs français. Prix juste dès 1 g pour les fleurs."}</p>
+            <Link href="/cbd-breton" className={styles.originGuide}>Notre chanvre cultivé en Bretagne</Link>
+            <Link href="/analyse-laboratoire-cbd" className={styles.originGuide}>Comprendre les analyses de laboratoire</Link>
+          </div>
+        )}
+        {tastingInvite}
       </div>
     </section>
   );

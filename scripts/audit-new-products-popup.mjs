@@ -1,4 +1,4 @@
-/** Real popup/dialog/history/styles, isolated fixture CMS and navigation. No backend calls. */
+/** Product cards replace the automatic popup. Real components with isolated CMS and cart fixtures. No backend calls. */
 import { createServer } from 'vite';
 import ts from 'typescript';
 import tailwindcss from '@tailwindcss/postcss';
@@ -11,28 +11,39 @@ import assert from 'node:assert/strict';
 const root = process.cwd();
 const output = resolve(root, 'output/new-products-popup');
 const port = 3277;
-const storageKey = 'lcb_new_products_popup';
 const products = [
-  { id: 'fleur-demo', name: 'Fleur bretonne de démonstration', category: 'fleurs', cultureMode: 'indoor', price: 12.5, image: '/product_flower.jpg' },
-  { id: 'resine-demo', name: 'Résine du marché', category: 'resines', price: 8.9, image: '/product_resin.jpg' },
+  { id: 'fleur-demo', badge: 'Nouveauté', promoPercent: 50, originalPrice: 25, analysisPdf: '/demo.pdf', name: 'Fleur bretonne de démonstration', category: 'fleurs', cultureMode: 'indoor', price: 12.5, image: '/product_flower.jpg' },
+  { id: 'resine-demo', images: ['/product_resin.jpg', '/product_flower.jpg'], bonusPoints: 5, name: 'Résine du marché', category: 'resines', price: 8.9, image: '/product_resin.jpg' },
   { id: 'tisane-demo', name: 'Tisane des longues soirées', category: 'alimentaire', price: 14, image: '/product_tea.jpg' },
   { id: 'accessoire-demo', name: 'Accessoire au nom particulièrement long pour vérifier sa lisibilité', category: 'accessoires', price: 1234.56, image: '/mascots/boutique-market.png' },
 ].map(product => ({ ...product, featuredInPopup: true, description: 'Description de démonstration pour vérifier le texte, le prix et le bouton sans données de production.' }));
-const signature = products.map(product => product.id).sort().join(',');
 const modules = {
   'popup-preview.tsx': `
     import React from 'react'; import {createRoot} from 'react-dom/client';
     import '/src/app/globals.css'; import '/src/app/site-ui-preview.css';
-    import {NewProductsPopup} from '/src/components/NewProductsPopup'; import {usePathname} from 'next/navigation';
-    function Preview(){const path=usePathname();return <><main id="fixture-main" data-path={path} style={{padding:'80px 24px',minHeight:'100vh',background:'#f6f0e6'}}><h1>Le marché</h1><p>Les nouveautés sélectionnées pour vous.</p><button id="outside-button" style={{minHeight:44}}>Continuer la visite</button></main><NewProductsPopup/></>}
+    import "/src/components/site-preview/quartier-commerce.css";
+    import {ProductCard} from '/src/components/ProductCard';
+    import {SiteUiMaterials} from '/src/components/site-preview/SiteUiMaterials';
+    const products = ${JSON.stringify(products)};
+    const producer = {name:'Ferme de démonstration', department:'Morbihan', region:'Bretagne', image:'/product_flower.jpg'};
+    const surface = new URLSearchParams(location.search).get('surface') || 'market';
+    const origin = {surface, selection:surface === 'region' ? 'regions' : surface === 'home' ? 'featured' : 'all'};
+    function Preview() {
+      return <><SiteUiMaterials/><main className="retro-container grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+        {[...products, {...products[2],id:'ordinary',featuredInPopup:false}].map(product =>
+          <ProductCard key={product.id} product={product} producer={producer} origin={origin}
+            onShowProducer={surface==='market' ? () => {window.__producerId=product.id} : undefined}
+            compactMarket={surface === 'market' || surface === 'home'} />)}
+      </main></>;
+    }
     createRoot(document.getElementById('root')).render(<React.StrictMode><Preview/></React.StrictMode>);
   `,
-  'preview-store': `const store=window.__popupFixture.store; export const useCmsStore=()=>({store,loading:false});`,
-  'preview-consent': `const consent={essential:true,analytics:false,marketing:false};export const useCookieConsent=()=>({consent,showBanner:false});`,
+  'preview-cart': `export const useCart=()=>({cartLoading:false,addToCart:(product)=>{window.__cartProduct=product.id;return {ok:true}}})`,
+  'next/dynamic': `import React from 'react';export default function dynamic(loader){const Component=React.lazy(()=>loader().then(m=>({default:m.default||m})));return props=>React.createElement(React.Suspense,{fallback:null},React.createElement(Component,props))}`,
   'preview-navigation': `export {useRouter} from 'next/navigation';export const NavigationPending=()=>null;`,
   'next/image': `import React from 'react';export default function Image({src,fill,priority,preload,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return React.createElement('img',{...props,src:typeof src==='string'?src:src.src,style:{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}})}`,
-  'next/link': `import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,onClick,onNavigate,...props}){return React.createElement('a',{...props,onClick:e=>{onClick?.(e);if(!e.defaultPrevented&&typeof props.href==='string'&&props.href.startsWith('/')){e.preventDefault();window.__navigate(props.href,replace);}}})}`,
-  'next/navigation': `import {useSyncExternalStore} from 'react';const subscribe=fn=>{window.addEventListener('popstate',fn);return()=>window.removeEventListener('popstate',fn)};window.__navigate=(path,replace=false)=>{history[replace?'replaceState':'pushState']({},'',path);window.dispatchEvent(new PopStateEvent('popstate'));};export const usePathname=()=>useSyncExternalStore(subscribe,()=>location.pathname);const router={push:path=>window.__navigate(path),replace:path=>window.__navigate(path,true),back:()=>history.back(),refresh:()=>{}};export const useRouter=()=>router;`,
+  'next/link': `import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,onNavigate,...props}){return React.createElement('a',props)}`,
+  'next/navigation': `export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);export const useRouter=()=>({push(){}});`,
 };
 const server = await createServer({
   configFile: false, envDir: false, root, cacheDir: resolve(output, 'vite-cache'),
@@ -43,7 +54,7 @@ const server = await createServer({
   plugins: [{
     name: 'isolated-new-products-popup', enforce: 'pre',
     resolveId(id) {
-      for (const [suffix, stub] of [['/hooks/useCmsStore', 'preview-store'], ['/cookies/CookieConsentProvider', 'preview-consent'], ['/NavigationFeedback', 'preview-navigation']]) if (id.endsWith(suffix)) return '\0' + stub;
+      for (const [suffix, stub] of [['/context/CartContext', 'preview-cart'], ['/NavigationFeedback', 'preview-navigation']]) if (id.endsWith(suffix)) return '\0' + stub;
       if (id in modules) return '\0' + id;
     },
     load(id) {
@@ -52,7 +63,7 @@ const server = await createServer({
     },
     configureServer(vite) {
       vite.middlewares.use((req, res, next) => {
-        if (!['/', '/boutique', '/boutique/fleurs-cbd', '/boutique/accessoires-cbd/accessoire-demo', '/blog', '/compte/connexion'].includes(req.url?.split('?')[0])) return next();
+        if (!['/boutique'].includes(req.url?.split('?')[0])) return next();
         res.setHeader('Content-Type', 'text/html');
         res.end(`<!doctype html><html lang="fr" data-site-ui="quartier"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Audit nouveautés du marché</title><style>@font-face{font-family:Display;src:url('/src/app/fonts/BarlowCondensed-Latin-Black.woff2');font-weight:900}@font-face{font-family:Body;src:url('/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2');font-weight:300 700}:root{--font-display:Display;--font-body:Body;--font-sans:Body}body{margin:0}</style><div id="root"></div><script type="module" src="/@id/__x00__popup-preview.tsx"></script></html>`);
       });
@@ -65,94 +76,68 @@ let browser;
 const results = [], errors = [];
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const record = (test, data = {}) => { results.push({ test, passed: true, ...data }); console.log('PASS', test); };
-const selector = '[data-new-products-popup][open]';
+const badge = '[data-market-new-arrival]';
 try {
   await mkdir(output, { recursive: true }); await server.listen();
-  browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu'] });
-  async function fixture({ path = '/boutique', stored, fixtureProducts = products, updatedAt = 'fixture-v1', blocked = false, viewport = { width: 390, height: 844 } } = {}) {
-    const context = await browser.createBrowserContext();
-    const page = await context.newPage(); await page.setViewport(viewport);
-    page.on('pageerror', error => errors.push(error.message));
-    await page.setRequestInterception(true);
-    page.on('request', request => { const url = new URL(request.url()); void (url.protocol === 'data:' || (url.hostname === '127.0.0.1' && url.port === String(port) && !url.pathname.startsWith('/api/')) ? request.continue() : request.abort()); });
-    await page.evaluateOnNewDocument(({ stored, store, blocked, storageKey }) => {
-      window.__popupFixture = { store };
-      if (stored !== undefined) localStorage.setItem(storageKey, stored);
-      if (blocked) { Storage.prototype.getItem = () => { throw new DOMException('Blocked', 'SecurityError'); }; Storage.prototype.setItem = () => { throw new DOMException('Blocked', 'SecurityError'); }; }
-    }, { stored, store: { products: fixtureProducts, updatedAt }, blocked, storageKey });
-    await page.goto(`http://127.0.0.1:${port}${path}`, { waitUntil: 'networkidle0', timeout: 60000 });
-    return { page, close: () => context.close() };
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const page = await browser.newPage();
+  page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
+  await page.setRequestInterception(true);
+  page.on('request', request => {
+    const url = new URL(request.url());
+    void (url.protocol === 'data:' || (url.hostname === '127.0.0.1' && url.port === String(port) && !url.pathname.startsWith('/api/')) ? request.continue() : request.abort());
+  });
+  async function visit(surface) {
+    await page.goto(`http://127.0.0.1:${port}/boutique?surface=${surface}`, { waitUntil: 'networkidle0' });
+    await page.waitForSelector('article.product-card', { timeout: 8000 });
+    await page.evaluate(() => document.fonts.ready);
   }
-  const shown = page => page.waitForSelector(selector, { timeout: 12000 });
-  async function absent(page) { await pause(2700); assert.equal(await page.$(selector), null); }
-  async function navigate(page, path) { await page.evaluate(path => window.__navigate(path), path); await page.waitForFunction(path => document.querySelector('#fixture-main')?.dataset.path === path, {}, path); }
-
-  const visual = await fixture(); await shown(visual.page);
-  for (const [width, height] of [[320, 568], [390, 844], [768, 900], [1440, 900], [844, 390], [568, 320]]) {
-    const page = visual.page; await page.setViewport({ width, height });
-    await page.$eval('[data-app-dialog-body]', element => { element.scrollTop = 0; });
-    await page.evaluate(() => document.fonts.ready); await pause(150);
-    const metrics = await page.evaluate(() => {
-      const dialog = document.querySelector('[data-new-products-popup]'); const body = dialog.querySelector('[data-app-dialog-body]');
-      const rect = dialog.getBoundingClientRect(); const close = dialog.querySelector('[aria-label="Fermer"]').getBoundingClientRect();
-      return {
-        viewport: [innerWidth, innerHeight], documentOverflow: document.documentElement.scrollWidth > innerWidth + 1,
-        dialogFits: rect.left >= 0 && rect.right <= innerWidth + 1 && rect.top >= 0 && rect.bottom <= innerHeight + 1,
-        contentFits: body.scrollWidth <= body.clientWidth + 1 && [...dialog.querySelectorAll('article')].every(node => node.scrollWidth <= node.clientWidth + 1),
-        closeVisible: close.top >= 0 && close.bottom <= innerHeight,
-        controls: [...dialog.querySelectorAll('button,a[href]')].map(node => { const r = node.getBoundingClientRect(); return { label: node.getAttribute('aria-label'), width: r.width, height: r.height }; }),
-        photosLoaded: [...dialog.querySelectorAll('[data-product-photo] img')].every(node => node.complete && node.naturalWidth > 0),
-        title: dialog.querySelector('[data-kq-chapter] h2')?.textContent,
-        titleImages: dialog.querySelectorAll('[data-kq-chapter] img').length,
-        panelMaterial: getComputedStyle(dialog).borderImageSource,
-      };
-    });
-    assert.equal(metrics.documentOverflow, false); assert(metrics.dialogFits); assert(metrics.contentFits); assert(metrics.closeVisible);
-    assert(metrics.photosLoaded); assert.equal(metrics.title, 'Nouveautés du marché'); assert.equal(metrics.titleImages, 0); assert.equal(metrics.controls.length, 5);
-    assert(metrics.controls.every(control => control.width >= 44 && control.height >= 44)); assert.match(metrics.panelMaterial, /panel-paper-v1/);
-    await page.screenshot({ path: resolve(output, `popup-${width}x${height}.png`) });
-    await page.$eval('[data-app-dialog-body]', element => { element.scrollTop = element.scrollHeight; });
-    assert(await page.$eval('[aria-label="Fermer"]', element => { const r = element.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
-    await page.screenshot({ path: resolve(output, `popup-scrolled-${width}x${height}.png`) });
-    record(`Responsive four-product popup ${width}x${height}`, metrics);
+  await visit('market');
+  await pause(2500);
+  assert.equal(await page.$('[data-new-products-popup]'), null);
+  assert.deepEqual(await page.$$eval(badge, items => items.map(el => el.closest('article').dataset.shopProductId)), products.map(p => p.id));
+  assert.equal(await page.$$eval('article:first-child span', items => items.filter(el => el.textContent === 'Nouveauté').length), 1);
+  assert(await page.$('article:first-child .promo-banner'));
+  assert(await page.$('article:first-child [data-ui-commerce="analysis-control"]'));
+  assert(await page.$('article:nth-child(2) [aria-label="Photo suivante"]'));
+  record('Sélection du CMS, absence de doublon et maintien des commandes produit');
+  for (const [width, height] of [[320, 568], [390, 844], [768, 900], [1440, 900]]) {
+    await page.setViewport({ width, height });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const layout = await page.$$eval(badge, labels => labels.every(label => {
+      const card = label.closest('article');
+      const box = label.getBoundingClientRect();
+      const bounds = card.getBoundingClientRect();
+      if (box.width <= 0 || box.left < bounds.left || box.right > bounds.right) return false;
+      return [...card.querySelectorAll('button,a,[data-product-photo],.promo-banner')].every(control => {
+        const rect = control.getBoundingClientRect();
+        return rect.bottom <= box.top || rect.top >= box.bottom || rect.right <= box.left || rect.left >= box.right;
+      });
+    }));
+    assert(layout, 'Badge hors cadre ou en collision à ' + width + ' px');
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.screenshot({path:resolve(output,`market-${width}.png`),fullPage:true});
+    record('Badges lisibles à ' + width + ' px');
   }
-  await visual.page.focus('[aria-label="Fermer"]'); await visual.page.keyboard.down('Shift'); await visual.page.keyboard.press('Tab'); await visual.page.keyboard.up('Shift');
-  assert.equal(await visual.page.evaluate(() => document.activeElement === document.querySelector('[data-new-products-popup] article:last-child a')), true);
-  await visual.page.keyboard.press('Tab'); assert.equal(await visual.page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Fermer');
-  for (let index = 0; index < 8; index++) { await visual.page.keyboard.press('Tab'); assert(await visual.page.evaluate(() => !!document.activeElement?.closest('[data-new-products-popup]'))); }
-  await visual.page.keyboard.press('Escape'); await visual.page.waitForFunction(() => !document.querySelector('[data-new-products-popup]'));
-  assert.equal(await visual.page.evaluate(() => location.pathname), '/boutique'); assert.notEqual(await visual.page.evaluate(() => document.body.style.overflow), 'hidden');
-  record('Keyboard focus cycles within popup; Escape closes and restores scrolling'); await visual.close();
-
-  for (const [name, options, expected] of [
-    ['No selected products', { fixtureProducts: [] }, false],
-    ['Malformed localStorage JSON', { stored: '{broken-json' }, true],
-    ['Recent same selection after unrelated CMS update', { stored: JSON.stringify({ signature, dismissedAt: Date.now() - 60000 }), updatedAt: 'unrelated-edit-v2' }, false],
-    ['Recently dismissed selection with a changed featured ID', { stored: JSON.stringify({ signature: 'previous-product', dismissedAt: Date.now() - 60000 }) }, true],
-    ['Same selection after 24-hour expiry', { stored: JSON.stringify({ signature, dismissedAt: Date.now() - 25 * 60 * 60 * 1000 }) }, true],
-  ]) {
-    const test = await fixture(options); if (expected) await shown(test.page); else await absent(test.page); record(name); await test.close();
+  const producer = 'article:first-child [aria-label="Découvrir Ferme de démonstration"]';
+  await page.focus(producer); await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => window.__producerId), products[0].id);
+  assert.equal(await page.$eval(producer, el => document.getElementById(el.getAttribute('aria-describedby'))?.textContent), 'Morbihan, Bretagne');
+  await page.click('article:first-child [data-product-image-zoom]');
+  await page.waitForSelector('[data-product-image-dialog][open]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-product-image-dialog]', {hidden:true});
+  await page.click('article:first-child button[data-ui-commerce="primary"]');
+  assert.equal(await page.evaluate(() => window.__cartProduct), products[0].id);
+  record('Producteur au clavier, zoom et panier fictif');
+  for (const surface of ['region', 'home', 'category']) {
+    await visit(surface);
+    assert.equal((await page.$$(badge)).length, surface === 'region' ? products.length : 0);
   }
-  const blocked = await fixture({ blocked: true }); await shown(blocked.page); await blocked.page.click('[aria-label="Fermer"]');
-  await blocked.page.waitForFunction(() => !document.querySelector('[data-new-products-popup]')); await pause(100);
-  await navigate(blocked.page, '/blog'); await navigate(blocked.page, '/boutique'); await absent(blocked.page);
-  record('Blocked localStorage still dismisses and remembers dismissal after client return'); await blocked.close();
-
-  for (const path of ['/', '/blog', '/boutique/fleurs-cbd', '/boutique/accessoires-cbd/accessoire-demo', '/compte/connexion']) {
-    const test = await fixture({ path }); await absent(test.page); record('No popup outside market entry: ' + path); await test.close();
-  }
-  const navigation = await fixture({ path: '/blog' }); await navigate(navigation.page, '/boutique'); await pause(200); await navigate(navigation.page, '/blog'); await absent(navigation.page);
-  await navigate(navigation.page, '/boutique'); await shown(navigation.page); record('Leaving cancels delayed open; next client entry can open');
-  await navigation.page.click('[data-new-products-popup] article:last-child a');
-  await navigation.page.waitForFunction(() => location.pathname === '/boutique/accessoires-cbd/accessoire-demo');
-  assert.equal(await navigation.page.$(selector), null); await navigation.page.goBack();
-  await navigation.page.waitForFunction(() => location.pathname === '/boutique'); await absent(navigation.page);
-  record('Product link cleans overlay history; Back returns to market without reopening'); await navigation.close();
+  record('Badges limités au marché et à sa sélection régionale');
   assert.deepEqual(errors, []);
-} catch (error) {
-  errors.push(error.stack || String(error)); process.exitCode = 1; console.error(error);
+  await writeFile(resolve(output, 'report.json'), JSON.stringify({ results, errors }, null, 2));
 } finally {
-  await writeFile(resolve(output, 'report.json'), JSON.stringify({ results, errors, scope: 'Real NewProductsPopup, AppDialog, overlay history, chapter heading, globals.css and site-ui-preview.css; simulated CMS, consent and navigation; all external/API requests blocked.' }, null, 2));
-  await browser?.close(); await server.close();
+  await browser?.close();
+  await server.close();
 }
-console.log(`New-products popup audit: ${results.length} checks passed, ${errors.length} errors.`);

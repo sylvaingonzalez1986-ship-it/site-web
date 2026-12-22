@@ -7,6 +7,8 @@ const filters: ShopOrigin = { surface: "market", selection: "neighbors", culture
 describe("shop list origin", () => {
   it.each<ShopOrigin>([
     filters,
+    { ...filters, farm: "ferme-b", priceSort: "prix-croissant" },
+    { surface: "producer", selection: "all", farm: "ferme-b", producer: "ferme-b", entry: "fleur-a" },
     { surface: "market", selection: "all", entry: "fleur-a" },
     { surface: "market", selection: "products", filtersOpen: true, entry: "fleur-a" },
     { ...filters, priceSort: "prix-croissant", filtersOpen: true },
@@ -61,6 +63,9 @@ describe("shop list origin", () => {
 
   it.each([
     "depuis=marche&entree=a&selection=wrong",
+    "depuis=marche&entree=a&ferme=../autre",
+    "depuis=marche&entree=a&ferme=a&ferme=b",
+    "depuis=accueil&entree=a&ferme=ferme-b",
     "depuis=marche&entree=first&entree=second",
     "depuis=producteur&entree=a",
     "depuis=region&entree=a&selection=regions&region=absente",

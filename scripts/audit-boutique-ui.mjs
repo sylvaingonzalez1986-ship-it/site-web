@@ -26,17 +26,10 @@ try {
     await page.evaluate(() => {
       [...document.querySelectorAll("button")].find(button => button.textContent?.trim() === "Tout refuser")?.click();
     });
-    if (width === 320) {
-      const popupClose = await page.waitForSelector('[data-new-products-popup] button[aria-label="Fermer"]', { visible: true, timeout: 6000 }).catch(error => {
-        if (error.name !== "TimeoutError") throw error;
-        return null;
-      });
-      if (popupClose) {
-        await popupClose.click();
-        await page.waitForSelector("[data-new-products-popup]", { hidden: true });
-      }
-    }
+    if (await page.$("[data-new-products-popup]")) throw new Error("Fenêtre de nouveautés inattendue");
     await new Promise(resolve => setTimeout(resolve, 400));
+    await page.click('[aria-controls="market-filters"][aria-expanded="false"]');
+    await page.waitForSelector("#market-filters:not([hidden])");
     for (const mode of ["mes-produits", "mes-voisins", "les-copains"]) {
       const button = await page.$(`[data-tutorial="tab-${mode}"]`);
       if (!button || await button.evaluate(el => el.disabled)) continue;

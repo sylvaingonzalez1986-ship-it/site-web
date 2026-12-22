@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "@/data/products";
+import { DEFAULT_OWN_PRODUCER } from "./own-producer";
+import { buildRegionCatalogue } from "./region-catalogue";
 import { getShopCardPrice, sortShopProductsByPrice } from "./shop-price-sort";
 
 function offer(id: string, price: number, overrides?: Partial<Product>): Product {
@@ -35,6 +37,41 @@ describe("le prix affiché des offres du Marché", () => {
 });
 
 describe("le tri du Marché par prix", () => {
+  it("place les ruptures en dernier dans les deux sens en tenant compte des formats", () => {
+    const products = [
+      offer("épuisé", 1, { trackStock: true, stockQuantity: 0 }),
+      offer("format-disponible", 20, {
+        variantOptions: [
+          { id: "sold", label: "1 g", price: 1, stockQuantity: 0 },
+          { id: "large", label: "5 g", price: 10, stockQuantity: 1 },
+        ],
+      }),
+      offer("désactivé", 15, { variantOptions: [{ id: "off", label: "1 g", price: 1, enabled: false }] }),
+      offer("simple", 5, { trackStock: false, stockQuantity: 0 }),
+      offer("réassort", 30, { trackStock: true, stockQuantity: 0, stockNotice: "restocking" }),
+    ];
+    expect(sortShopProductsByPrice(products, "prix-croissant").map(product => product.id))
+      .toEqual(["simple", "format-disponible", "épuisé", "réassort", "désactivé"]);
+    expect(sortShopProductsByPrice(products, "prix-decroissant").map(product => product.id))
+      .toEqual(["format-disponible", "simple", "réassort", "épuisé", "désactivé"]);
+  });
+
+  it.each(["prix-croissant", "prix-decroissant"] as const)("garde les ruptures après le stock par région et par producteur en %s", sort => {
+    const partner = { ...DEFAULT_OWN_PRODUCER, id: "partenaire" };
+    const sold = { trackStock: true, stockQuantity: 0 };
+    const partners = [
+      offer("rupture-partenaire", 1, { ...sold, producerId: partner.id }),
+      offer("partenaire", 8, { producerId: partner.id }),
+    ];
+    const own = [offer("rupture-maison", 15, sold), offer("maison", 6)];
+    const region = buildRegionCatalogue("Bretagne", [partner], partners, DEFAULT_OWN_PRODUCER, own, 20_000, sort);
+    expect(region.selectedProducts.map(product => product.id)).toEqual(sort === "prix-croissant"
+      ? ["maison", "partenaire", "rupture-partenaire", "rupture-maison"]
+      : ["partenaire", "maison", "rupture-maison", "rupture-partenaire"]);
+    expect(region.selectedProductsByProducerId.get(partner.id)).toEqual([partners[1], partners[0]]);
+    expect(region.selectedProductsByProducerId.get(DEFAULT_OWN_PRODUCER.id)).toEqual([own[1], own[0]]);
+  });
+
   it("trie dans les deux sens et garde les égalités dans l’ordre initial, sans modifier la liste", () => {
     const products = [
       offer("aucun-prix", NaN),

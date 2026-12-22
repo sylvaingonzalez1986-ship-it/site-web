@@ -5,10 +5,10 @@
 }
 .hero {
   --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
-  --hero-padding: clamp(16px, 2.4vw, 30px);
+  --hero-padding: clamp(12px, 1.5vw, 20px);
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) min(28vw, 320px);
+  grid-template-columns: minmax(0, 1fr) min(15vw, 144px);
   grid-template-areas: "intro character" "catalogue character";
   column-gap: clamp(12px, 3vw, 44px);
   padding: var(--hero-padding);
@@ -21,26 +21,31 @@
 .heroIntro { grid-area: intro; }
 .heroTitle {
   margin: 0;
-  font: 900 clamp(40px, 5vw, 72px)/.95 var(--font-display), sans-serif;
+  font: 900 clamp(32px, 5vw, 52px)/.95 var(--font-display), sans-serif;
   color: var(--market-green);
 }
 .heroDescription {
   max-width: 64ch;
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: var(--market-dark);
-  font: 500 clamp(.875rem, 1.5vw, 1rem)/1.45 var(--font-body), sans-serif;
+  font: 500 clamp(.8rem, 1.5vw, 1rem)/1.35 var(--font-body), sans-serif;
 }
 .heroCharacter { grid-area: character; position: relative; margin-block: calc(0px - var(--hero-padding)); pointer-events: none; }
 .heroCharacter img { object-fit: contain; }
 @media (max-width: 767px) {
   .page[data-ui-commerce="shop"] { padding-block-start: calc(5.5rem + env(safe-area-inset-top, 0px)); }
 }
-.heroCatalogue { grid-area: catalogue; margin-top: 12px; padding-top: 12px; border-top: 1px solid #087b7040; }
+.heroCatalogue { grid-area: catalogue; margin-top: 8px; padding-top: 6px; border-top: 1px solid #087b7040; }
 .navigation, .tools, .cultureOptions { display: flex; flex-wrap: wrap; gap: 6px; }
-.tools { align-items: center; margin-top: 8px; }
+.tools { align-items: center; }
+.heroCatalogue { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; min-width: 0; }
+.cultureOptions { display: grid; grid-template-columns: .75fr 1fr 1.25fr .88fr; flex: 1 1 350px; max-width: 520px; }
+.cultureOptions button { padding: 4px; }
+.filters[hidden] { display: none; }
 .filters {
-  grid-column: 1;
-  margin-top: 12px;
+  flex-basis: 100%;
+  min-width: 0;
+  margin-top: 4px;
   padding-top: 12px;
   border-top: 1px solid #087b7040;
 }
@@ -48,7 +53,7 @@
 .filters > * + .filterGroup { margin-top: 12px; }
 .filterGroup legend { margin-bottom: 6px; color: var(--market-dark); font-weight: 700; }
 .filterGroup button, .filterToggle { padding: 6px 14px; }
-.page .hero button {
+.page .hero button, .quickSelect {
   --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
   min-height: 44px;
   border: 2px solid transparent;
@@ -60,6 +65,40 @@
   font: 700 .75rem/1.4 var(--font-body), sans-serif;
   letter-spacing: .025em;
 }
+.quickSelect {
+  --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+}
+.quickSelect span { display: inline-flex; align-items: center; gap: 2px; }
+.quickSelect select { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 16px; opacity: 0; cursor: pointer; }
+.quickSelect:focus-within { outline: 3px solid var(--market-green); outline-offset: 2px; }
+.quickSelect:hover { text-decoration: underline; }
+.active {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-size: .85rem;
+  font-weight: 700;
+}
+.active span { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.active button { padding-inline: 14px; }
+.results { margin-top: 3px; }
+.grid { --market-body-gap: 3px; --market-photo-ratio: 1.75; }
+.grid > article:only-child {
+  grid-column: 1 / -1;
+  width: min(100%, 310px);
+  justify-self: center;
+  --market-photo-ratio: 2.45;
+}
+.provenance { margin-top: 24px; padding: 12px 0; border-top: 1px solid #087b7060; }
+.provenance p { margin: 0; }
+.provenance a { margin-right: 1.25rem; }
 /* This frame uses the original textured artwork, without the site's recolouring layer. */
 :global(html) .page .hero button[data-ui-shape]::before { content: none; }
 .page .hero button[aria-pressed="true"] {
@@ -102,25 +141,44 @@
     color: var(--market-paper);
   }
 }
+@media (max-width: 959px) {
+  .heroCatalogue { flex-flow: column nowrap; align-items: stretch; gap: 4px; }
+  .cultureOptions, .filters, .active { width: 100%; flex: none; }
+  .tools { justify-content: flex-start; }
+}
 @media (max-width: 639px) {
   .hero {
-    --hero-padding: 14px;
-    grid-template-columns: minmax(0, 1fr) 25%;
+    --hero-padding: 12px;
+    grid-template-columns: minmax(0, 1fr) max(55px, 15vw);
+    column-gap: 4px;
     grid-template-areas: "intro character" "catalogue catalogue";
   }
-  .heroCharacter { margin-block: 0; }
-  .filters { grid-column: 1 / -1; }
+  .heroCharacter { margin-block: -6px; }
+  .cultureOptions, .tools { gap: 3px; }
+  .page .hero .cultureOptions button {
+    padding: 3px 1px;
+    font-size: clamp(.68rem, 3.2vw, .81rem);
+    letter-spacing: 0;
+  }
+  .quickSelect { padding-inline: 11px; }
+  .tools > * { flex: auto; }
+  .heroDescription { font-size: clamp(.76rem, 3.2vw, .875rem); }
   .page .hero .shopTab { padding-inline: 12px; font-size: .72rem; text-transform: none; }
   .page .hero .resultsButton, .page .hero .filterToggle { padding-inline: 12px; font-size: .78rem; }
 }
-.catalogueHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--market-green); }
+@media (max-width: 369px) {
+  .hero { --hero-padding: 9px; }
+  .page .hero .tools > * { padding-inline: 6px; font-size: .7rem; letter-spacing: 0; }
+  .grid { --market-photo-ratio: 1.9; }
+}
+.catalogueHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin: 0 0 9px; padding-bottom: 4px; border-bottom: 2px solid var(--market-green); }
 .catalogueHeading h2 { scroll-margin-top: 112px; color: var(--market-green); font-family: var(--font-display); font-size: clamp(25px, 3vw, 38px); text-transform: uppercase; }
 .catalogueHeading h2:focus-visible { outline: 2px solid var(--market-green); outline-offset: 4px; }
 .catalogueHeading span { padding: .4rem .6rem; border: 1px solid var(--market-green); background: var(--market-paper); color: var(--market-green); font: 800 .7rem/1.4 ui-monospace, monospace; }
 @media (max-width: 640px) {
   .page { background-size: 40px 40px; }
   .catalogueHeading span { font-size: .6rem; }
-  .catalogueHeading { gap: 8px; margin: 0 0 12px; }
+  .catalogueHeading { gap: 4px; margin: 0 0 7px; }
 }
 
 .originGuide {

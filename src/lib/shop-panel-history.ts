@@ -1,6 +1,6 @@
 import { getShopMarketSelection } from "./shop-origin";
 
-type ShopParameter = "selection" | "categorie" | "culture" | "region" | "producteur" | "filtres" | "tri";
+type ShopParameter = "selection" | "categorie" | "culture" | "region" | "ferme" | "producteur" | "filtres" | "tri";
 type PanelAction = "open" | "switch" | "close";
 
 const PARENT = "lcbShopPanelParent";

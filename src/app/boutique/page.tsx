@@ -3,6 +3,7 @@ import { dedupeProducts } from "@/lib/product-dedup";
 import Link from "@/components/navigation/NavigationLink";
 import { getActiveCatalogCategories } from "@/lib/catalog-categories";
 import { BreadcrumbJsonLd, CollectionPageJsonLd } from "@/components/JsonLd";
+import { getShippingPricingConfig } from "@/lib/shipping";
 import { getSiteUrl } from "@/lib/site-url";
 import { getOwnProducer, isOwnProduct } from "@/lib/own-producer";
 import { readPublicStoreByBackend } from "@/lib/data-backend";
@@ -22,7 +23,11 @@ export default async function BoutiquePage({ searchParams }: PageProps<"/boutiqu
     searchParams,
   ]);
   const boutique = store.content.boutique;
-  const uniqueProducts = dedupeProducts(store.products);
+  // Keep the four CMS picks in editorial order, independent of filters or rotation.
+  const featuredIds = new Set(store.products.filter(p => p.featuredInPopup).slice(0, 4).map(p => p.id));
+  const uniqueProducts = dedupeProducts(store.products).map(product =>
+    product.featuredInPopup && !featuredIds.has(product.id) ? { ...product, featuredInPopup: false } : product,
+  );
   const tastingSummariesByProductId = await getProductCardTastingSummaries(
     uniqueProducts.map((product) => product.id),
   );
@@ -62,8 +67,9 @@ export default async function BoutiquePage({ searchParams }: PageProps<"/boutiqu
     <BoutiquePageClient
       initialSearch={shopSearchParams({
         selection: query.selection, categorie: query.categorie, culture: query.culture,
-        region: query.region, producteur: query.producteur, filtres: query.filtres, tri: query.tri,
+        region: query.region, ferme: query.ferme, producteur: query.producteur, filtres: query.filtres, tri: query.tri,
       }).toString()}
+      shippingConfig={getShippingPricingConfig()}
       rotationDay={rotationDay}
       boutique={boutique}
       producers={store.producers}

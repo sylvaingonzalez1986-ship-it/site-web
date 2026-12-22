@@ -231,10 +231,11 @@
   .media > span:nth-of-type(2):not(:global(.bottom-3)) { top: 38px; }
 }
 
-.compactMarket .media { aspect-ratio: 4 / 3 !important; }
+.compactMarket .media { aspect-ratio: var(--market-photo-ratio, 4 / 3) !important; }
+.card[id^="shop-card-market-"] .media img { object-fit: contain; }
 
 .compactMarket .body {
-  gap: 6px;
+  gap: var(--market-body-gap, 6px);
   padding: clamp(8px, 4.5cqi, 16px);
 }
 
@@ -263,10 +264,41 @@
 
 .farmName { color: var(--ink); font-weight: 700; }
 
+.producerLink {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  max-width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.producerLink .farmName { text-decoration: underline; text-underline-offset: .14em; }
+.producerLink:hover .farmName { color: var(--market-green); }
+.producerLink:focus-visible { outline: 3px solid var(--market-green); outline-offset: 2px; }
+
+/* Keep the label away from the photo controls and promotional banners. */
+.newArrival {
+  padding: 3px 7px;
+  border: 1px solid var(--market-dark);
+  border-radius: 2px 6px;
+  background: var(--market-yellow);
+  color: var(--market-dark);
+  font-size: .65rem;
+  font-weight: 800;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
 .compactMarket .categoryRow {
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: 4px 6px;
+}
+
+.compactMarket .categoryRow .newArrival {
+  padding: 2px 4px;
+  min-height: 19px;
+  font-size: 9px;
 }
 
 .compactMarket .categoryRow :global(.product-culture-badge) {

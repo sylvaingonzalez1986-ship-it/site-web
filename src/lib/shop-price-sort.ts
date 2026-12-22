@@ -1,5 +1,5 @@
 import type { Product } from "@/data/products";
-import { getSelectableVariantOptions } from "./product-stock";
+import { getSelectableVariantOptions, isProductInStock } from "./product-stock";
 import type { ShopPriceSort } from "./shop-origin";
 
 /** TTC amount shown for a unit or for the least expensive available format. */
@@ -16,8 +16,9 @@ export function sortShopProductsByPrice(products: Product[], sort?: ShopPriceSor
 
   const direction = sort === "prix-croissant" ? 1 : -1;
   return products
-    .map(product => ({ product, price: getShopCardPrice(product) }))
+    .map(product => ({ product, inStock: isProductInStock(product), price: getShopCardPrice(product) }))
     .sort((left, right) => {
+      if (left.inStock !== right.inStock) return left.inStock ? -1 : 1;
       if (left.price === right.price) return 0;
       if (left.price === null) return 1;
       if (right.price === null) return -1;

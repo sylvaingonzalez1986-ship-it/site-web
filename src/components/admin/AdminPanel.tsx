@@ -2460,7 +2460,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                           updateProduct(index, "featuredInPopup", event.target.checked)
                         }
                       />
-                      Popup nouveautes
+                      Badge Nouveauté du marché (4 premiers produits cochés)
                     </label>
                     <label className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-charcoal">
                       <input
@@ -2964,7 +2964,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                                     updateProduct(index, "featuredInPopup", event.target.checked)
                                   }
                                 />
-                                Popup nouveautes
+                                Badge Nouveauté du marché (4 premiers produits cochés)
                               </label>
                               <label className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-charcoal">
                                 <input
