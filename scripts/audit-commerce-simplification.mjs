@@ -86,10 +86,12 @@ function App(){
 createRoot(document.getElementById('root')).render(<App/>);`,
   'next/image': `import React from 'react';export default function Image({src,fill,priority,preload,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return <img {...props} src={src} style={{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}}/>;}`,
   'next/link': `import React from 'react';export default function Link({prefetch,scroll,replace,...props}){return <a {...props}/>;}`,
+  'next/dynamic': `import React from 'react';export default function dynamic(loader,options={}){const Component=React.lazy(()=>loader().then(m=>({default:m.default||m})));return props=><React.Suspense fallback={options.loading?<options.loading/>:null}><Component {...props}/></React.Suspense>}`,
+  '@vercel/analytics/react': `export function Analytics(){return null} export function track(){}`,
   'next/navigation': `export const useRouter=()=>({push:()=>{},replace:()=>{},refresh:()=>{}});export const usePathname=()=>'/arene/placard';export const useSearchParams=()=>new URLSearchParams(location.search);`,
 };
 const server=await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,'vite-cache'),publicDir:resolve(root,'public'),
- optimizeDeps:{include:['react','react-dom','react-dom/client','lucide-react']},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom']},
+ optimizeDeps:{include:['react','react/jsx-runtime','react-dom','react-dom/client','lucide-react']},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom']},
  plugins:[{name:'commerce-simplification',enforce:'pre',resolveId(id){if(id in modules)return '\0'+id},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code},
  configureServer(vite){vite.middlewares.use((req,res,next)=>{if(req.url?.split('?')[0]!=='/')return next();res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Commerce simplifié</title><style>:root{--font-display:Impact;--font-body:Arial;--font-sans:Arial}body{margin:0}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}</style><div id="root"></div><script type="module" src="/@id/__x00__entry"></script></html>')})}}],
  server:{host:'127.0.0.1',port,strictPort:true,hmr:false,watch:null}});
@@ -112,7 +114,7 @@ try{
  const fit=async(label)=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.visualViewport.width+1),false,label+' fits viewport');
  const shot=async(name)=>{await page.evaluate(async()=>{await Promise.allSettled(document.getAnimations().filter(animation=>animation.effect?.getComputedTiming().iterations!==Infinity).map(animation=>animation.finished))});await page.screenshot({path:resolve(output,name+'.png'),fullPage:true})};
  if(!motionOnly&&!workspaceOnly)for(const width of [320,390,1440]){
-  await page.setViewport({width,height:900,isMobile:width<700,hasTouch:width<700});await page.goto(origin,{waitUntil:'networkidle0',timeout:60000});await page.waitForSelector('[data-shop-overview]');await settled();
+  await page.setViewport({width,height:900,isMobile:width<700,hasTouch:width<700});await page.goto(origin,{waitUntil:'networkidle0',timeout:60000});await page.waitForSelector('[data-shop-overview]').catch(async error=>{console.log(JSON.stringify({errors,body:await page.evaluate(()=>document.body.textContent.slice(0,6000)),url:page.url()}));throw error});await settled();
   assert.equal(await page.$$eval('[data-market-section]',items=>items.filter(item=>item.getClientRects().length).length),width < 700 ? 2 : 3,'Keep selling and listed stock visible on mobile');
   assert.equal(await page.$$eval('[data-shop-overview] [aria-label="Les chiffres de ma boutique"] > *',items=>items.length),3,'Overview has three figures');
   assert.equal(await page.$('[data-shop-analysis]'),null,'No empty analysis panel');
@@ -158,7 +160,7 @@ try{
  }
  if(workspaceOnly)for(const width of [320,390,1440]){
   await page.setViewport({width,height:900,isMobile:width<700,hasTouch:width<700});await page.goto(origin+'?workspaces=1',{waitUntil:'networkidle0',timeout:60000});
-  await page.waitForSelector('[data-shop-overview]');await settled();await fit('Commerce overview');
+  await page.waitForSelector('[data-shop-overview]').catch(async error=>{console.log(JSON.stringify({errors,body:await page.evaluate(()=>document.body.textContent.slice(0,6000)),url:page.url()}));throw error});await settled();await fit('Commerce overview');
   assert.equal(await page.$$eval('[data-commerce-space]',nodes=>nodes.length),6);
   assert.equal(await page.$eval('[data-commerce-space][aria-current="page"]',node=>node.dataset.commerceSpace),'home');
   await page.click('[data-commerce-space="prospecting"]');await page.waitForSelector('[data-commerce-prospecting]');await page.waitForSelector('[aria-label="Organiser la prospection"]');await fit('Prospection');

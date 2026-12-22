@@ -99,7 +99,7 @@ export function KqBrandStudio(props: Props) {
   function purchase() {
     if (busy || !allowed || !eligibility.costCents) return;
     const legacy = !supported && target.level === 1 && target.track !== "editorial";
-    onAsk(`${target.name} · niveau ${target.level}`, `${formatKqCash(target.costCents)} pour ce palier, sans abonnement. ${benefit} Les bonus indiqués sont ceux de ce niveau, pas un ajout aux bonus précédents. Les niveaux précédents restent acquis.${supported ? ` La direction ${kqStudioStyleLabels[currentStyle]} reste appliquée.` : ""} Aucun visiteur ni point de qualité n’est ajouté.${online.workVersion === 1 ? " Prestation réalisée en 8 h de jeu : les avantages commencent à la fin." : ""}`, { action: "online", command: legacy ? "buy-upgrade" : "buy-studio-level", payload: legacy ? { code: target.track } : { track: target.track, level: target.level } }, target.costCents);
+    onAsk(`${target.name} · niveau ${target.level}`, `${formatKqCash(target.costCents)} pour ce palier, sans abonnement. ${benefit} Les bonus indiqués sont ceux de ce niveau, pas un ajout aux bonus précédents. Les niveaux précédents restent acquis.${supported ? ` La direction ${kqStudioStyleLabels[currentStyle]} reste appliquée.` : ""} Aucun visiteur ni point de qualité n’est ajouté.${online?.workVersion === 1 ? " Prestation réalisée en 8 h de jeu : les avantages commencent à la fin." : ""}`, { action: "online", command: legacy ? "buy-upgrade" : "buy-studio-level", payload: legacy ? { code: target.track } : { track: target.track, level: target.level } }, target.costCents);
   }
 
   return <section className={styles.studio} data-brand-studio aria-label="Atelier photo et identité de marque">
