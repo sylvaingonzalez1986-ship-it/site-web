@@ -29,6 +29,7 @@ import {kqBedSpatial} from "@/lib/kq-bed-spatial";
 import {compareKqBedTimelineCheckpoint,describeKqBedTimelineEvent,getKqBedTimelineEvents,getKqBedWaterPassage,kqBedDate} from "@/lib/kq-bed-timeline-reading";
 import {KQ_MULCH_LABELS,type KqMulchCode} from "@/lib/kq-bed-mulch";
 import {createKqEcosystemRenderer,kqBedLayerAt,type KqEcosystemScene,type KqEcosystemHit} from "./kq-bed-ecosystem-render";
+import {KqBedHealthBadge} from "./KqBedHealthBadge";
 import {KqBedPbiPlacement} from "./KqBedPbiPlacement";
 import type {KqPbiPlacement} from "@/lib/kq-pbi-placement";
 import {KQ_PBI_STAGES} from "@/lib/kq-pbi-cohort";
@@ -998,7 +999,7 @@ export function KqBedEcosystem(props:BedProps){
      onWheel={e=>{if(e.ctrlKey||!e.deltaY||actionLocked)return;const cam=lastCam.current;const ratio=e.deltaMode===1?17:e.deltaMode===2?180:1;update({...cam,y:cam.y+clamp(e.deltaY*ratio,-200,200)*canvas.current!.width/canvas.current!.clientWidth/transform.current.scale});}}/>
     {!clean&&<div inert={care.visible} className={css.chrome} data-air-menu={airOpen||undefined} data-bed-menu={dashboardOpen||undefined}>
     <header className={css.top}>
-     <div><h2 id={titleId}>Mon bac{replay===null&&running&&<> <KqBedPlantAge cycle={cycle} now={serverNow??observedAt}/></>}</h2><p>{replay===null?(chosen.phase??"Sol en repos"):"Relevé passé"}{replay===null&&previewMulch?` · Aperçu non posé : ${KQ_MULCH_LABELS[previewMulch]}`:chosen.spatial.cover? ` · ${KQ_MULCH_LABELS[chosen.spatial.cover]}`:""}</p>{replay===null&&activeIncidentNotices.length>0&&<p data-bed-incident-clue>{activeIncidentNotices.length} signe{activeIncidentNotices.length>1?"s":""} à surveiller · Relevés</p>}{canExplore&&chosen.foliageLabel&&<p data-bed-foliage={chosen.scene.foliageTone}>{chosen.foliageLabel}</p>}</div>
+     <div><h2 id={titleId}>Mon bac{replay===null&&running&&<> <KqBedPlantAge cycle={cycle} now={serverNow??observedAt}/></>}</h2><p>{replay===null?(chosen.phase??"Sol en repos"):"Relevé passé"}{replay===null&&previewMulch?` · Aperçu non posé : ${KQ_MULCH_LABELS[previewMulch]}`:chosen.spatial.cover? ` · ${KQ_MULCH_LABELS[chosen.spatial.cover]}`:""}</p>{replay===null&&activeIncidentNotices.length>0&&<p data-bed-incident-clue>{activeIncidentNotices.length} signe{activeIncidentNotices.length>1?"s":""} à surveiller · Relevés</p>}{canExplore&&chosen.foliageLabel&&<p data-bed-foliage={chosen.scene.foliageTone}>{chosen.foliageLabel}</p>}{active&&running&&replay===null&&pbiRunId&&props.renderCare&&onHealth&&<KqBedHealthBadge runId={pbiRunId} zoneId={zoneId} refreshKey={`${bed.revision}:${Math.floor((observedAt??0)/60000)}`} onOpen={openHealth} disabled={disabled||commandsLocked} paused={care.visible}/>}</div>
      {shownScene.suppressPlantFallback&&!trained&&<div className={css.canopyLoading}>
       <p role="status">{canopyFailed?"Plante indisponible pour le moment.":"Chargement de ta plante…"}</p>
       {canopyFailed&&<button type="button" onClick={retryCanopy}>Réessayer</button>}
@@ -1408,7 +1409,7 @@ export function KqBedEcosystem(props:BedProps){
        <p>Aucun lâcher enregistré pour cette culture.</p>}
     </details>}
     {showBedFooter&&<footer className={css.bottom} data-bed-carousel-footer={!!renderActions||undefined}>
-     {props.renderCare&&onHealth&&running&&replay===null&&<button type="button" data-bed-open-care disabled={disabled||commandsLocked} onClick={openHealth}>Soins</button>}
+     {props.renderCare&&onHealth&&running&&replay===null&&!pbiRunId&&<button type="button" data-bed-open-care disabled={disabled||commandsLocked} onClick={openHealth}>Soins</button>}
      {!renderActions&&<button className={css.motion} type="button" data-bed-playback={motionStopped?"paused":"playing"} onClick={toggleMotion} aria-pressed={motionStopped}>{still?"Animer":paused?"Reprendre":"Pause"}</button>}
      {renderActions?<div className={css.commandCarousel} role="group" aria-label="Commandes du bac" data-bed-command-carousel
       data-bed-command={activeBedCommand}

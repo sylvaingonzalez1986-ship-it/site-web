@@ -638,10 +638,10 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     onNavigate={guideNavigate} onActiveChange={updateGuideActive} />;
   const showTourReturn = !panelOpen && guideShown === false && !isTutorial && !!draftOwnerId && !!tourReturn && tourReturn.at > seenAt;
   const buildingLesson = supportOpen ? null : tutorialForLocation({ view: warehouseView ? "workshop" : view, room, warehouse: warehouseSection, school: schoolSection, harvest: harvestSection });
-  function renderWarehouseCulture(selection: { zoneId?: string; runId?: string; focusCare?: boolean; focusVariety?: boolean }, controls: { close: () => void; openCare?: () => void; openHealth?: () => void; openEquipment?: () => void; onBusyChange?: (busy: boolean) => void }) {
+  function renderWarehouseCulture(selection: { zoneId?: string; runId?: string; focusCare?: boolean; focusVariety?: boolean }, controls: { close: () => void; openCare?: () => void; openHealth?: () => void; healthInBed?: boolean; openEquipment?: () => void; onBusyChange?: (busy: boolean) => void }) {
     const { zoneId, runId } = selection;
     return <KanabQuestDicePrototype viewMode="game" apiScope="player" showWarehouseNavigation={false}
-      inWarehouseZone={!!zoneId} onZoneActionBusy={controls.onBusyChange} onOpenZoneHealth={controls.openHealth}
+      inWarehouseZone={!!zoneId} onZoneActionBusy={controls.onBusyChange} onOpenZoneHealth={controls.openHealth} healthInBed={controls.healthInBed}
       initialZoneId={zoneId} initialRunId={runId} initialCampaign={unifiedCulture ? requestedCampaign : !runId}
       chooseVariety={selection.focusVariety || unifiedCulture && chooseVariety} focusCare={selection.focusCare || unifiedCulture && params.get("focus") === "care"}
       cultureSection={!runId && unifiedCulture ? cultureSection : undefined}

@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [cart, surface, auxiliaires, mobile-conduire, conduire-resilience, conduire-impact, conduire-receipt, canopy-opening]
+        scenario: [cart, surface, auxiliaires, mobile-conduire, conduire-resilience, conduire-impact, conduire-receipt, canopy-opening, bilan-culture, sante-bac]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -69,6 +69,8 @@ jobs:
             cart) node scripts/audit-cart-theme.mjs ;;
             surface) node scripts/audit-kq-bed-warehouse-immersion.mjs --soil-note ;;
             auxiliaires) KQ_TEST_PBI_DEPOT=1 KQ_TEST_COMPACT_PHONE=1 KQ_TEST_CUTAWAY=1 KQ_TEST_PBI_ONLY=1 node scripts/audit-kq-active-bed-worms.mjs ;;
+            bilan-culture) KQ_DICE_RESULT_WIDTHS=320,390,844,1440 node scripts/audit-placard-journey-continuity.mjs --farm-observation ;;
+            sante-bac) KQ_HEALTH_WIDTHS=320,390,844 node scripts/audit-placard-journey-continuity.mjs --health-in-bed ;;
             *) node scripts/audit-kq-plant-care.mjs "--$SCENARIO" ;;
           esac
 

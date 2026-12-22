@@ -8,13 +8,14 @@ import { getKqCultureFollowup, getKqCultureHealthGauge, getKqCultureVisibleClue 
 import type { KqGameState } from "@/lib/kanab-quest-game";
 import { KqLivingIncidentPanel, type KqCareObservationSelection, type KqObservationActions } from "./KqLivingIncidentPanel";
 import { KqCareFieldGuide } from "./KqCareFieldGuide";
+import { KqSimulationAlerts } from "./KqSimulationJournal";
 import { KqIncidentTreatment } from "./KqIncidentTreatment";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import styles from "./KqCultureCare.module.css";
 import healthStyles from "./KanabQuestDicePrototype.module.css";
 
-export function KqZoneIncidentCare({ runId, zoneId, label, onChange, onOpenCulture, onOpenPbi, after, observationActions, overview, observationSelection, onCheckoutBusyChange }: {
-  runId: string; zoneId: string; label: string; onChange?: () => void; onOpenCulture?: () => void;
+export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChange, onOpenCulture, onOpenPbi, after, observationActions, overview, observationSelection, onCheckoutBusyChange }: {
+  runId: string; zoneId: string; label: string; inBed?: boolean; onChange?: () => void; onOpenCulture?: () => void;
   observationActions?: (state: KqGameState, reload: () => Promise<void>) => KqObservationActions;
   overview?: { open: boolean; onToggle: () => void };
   observationSelection?: KqCareObservationSelection;
@@ -93,10 +94,10 @@ export function KqZoneIncidentCare({ runId, zoneId, label, onChange, onOpenCultu
   };
   if (loading && !run) return <KqGameLoading>Chargement du suivi du bac…</KqGameLoading>;
   if (loadError) return <div><p role="status">{loadError}</p><button type="button" className={styles.basicCare} onClick={() => void reload()}>Actualiser le suivi</button></div>;
-  const followup = overview && run ? getKqCultureFollowup(run.state) : null;
+  const followup = (overview || inBed) && run ? getKqCultureFollowup(run.state) : null;
   const gauge = followup && getKqCultureHealthGauge(followup.vitality);
   const clue = followup?.action === "Examiner" && getKqCultureVisibleClue(run?.state.incidentView);
-  const summary = overview && <section className={healthStyles.cultureSheet + " " + healthStyles.zoneFollowup}
+  const summary = (overview || inBed) && <section className={healthStyles.cultureSheet + " " + healthStyles.zoneFollowup}
     data-zone-health-summary data-tone={followup?.tone} aria-labelledby={overviewId + "-heading"}>
     <div className={healthStyles.zoneFollowupSummary}>
       <div className={healthStyles.zoneFollowupHealth}>
@@ -111,7 +112,7 @@ export function KqZoneIncidentCare({ runId, zoneId, label, onChange, onOpenCultu
           <span aria-hidden="true">{gauge.label}</span>
         </div> : <p>Aucun relevé de vitalité disponible.</p>}
       </div>
-      {(run?.state.incidentView || onOpenCulture) && <button className={healthStyles.zoneFollowupToggle} type="button"
+      {overview && (run?.state.incidentView || onOpenCulture) && <button className={healthStyles.zoneFollowupToggle} type="button"
         data-zone-health-toggle data-sylvain-target="care" aria-expanded={overview.open} aria-controls={overviewId}
         disabled={loading || checkoutBusy} onClick={() => {
           overview.onToggle();
@@ -134,8 +135,9 @@ export function KqZoneIncidentCare({ runId, zoneId, label, onChange, onOpenCultu
         reserveError={reserveError} disabled={loading} onLoad={() => { void loadReserve(); }} onOrder={order} onPendingChange={setPending} />
     </details>
   </div>;
+  const mineralAlerts = inBed && run ? <KqSimulationAlerts state={run.state} mineralsOnly /> : null;
   const receipt = notice && <p role="status" data-incident-treatment-receipt>{notice}</p>;
-  if (!run?.state.incidentView) return <>{summary}{receipt}{inventory}<div id={overview ? overviewId : undefined} ref={overviewDetails} tabIndex={-1} hidden={!details}>
+  if (!run?.state.incidentView) return <>{summary}{mineralAlerts}{receipt}{inventory}<div id={overview ? overviewId : undefined} ref={overviewDetails} tabIndex={-1} hidden={!details}>
     <p>Ce bac ne dispose pas d’une enquête de culture sur ce plan.</p>
     {onOpenCulture && !onOpenPbi && <button className={styles.qualityLink} type="button" onClick={onOpenCulture}>Voir le suivi dans Culture</button>}
   </div></>;
@@ -143,7 +145,7 @@ export function KqZoneIncidentCare({ runId, zoneId, label, onChange, onOpenCultu
   const canAct = !run.state.cultureDead && run.state.phase !== "complete" && run.state.stageIndex < 5;
   const openPbi = canAct && run.state.incidentVersion === 1 && !run.state.campaign ? onOpenPbi : undefined;
   const labelSector = (sector: KqCareSector) => getKqCareSectorLabel(run.state, sector);
-  return <>{summary}{receipt}{inventory}<div id={overview ? overviewId : undefined} ref={overviewDetails} tabIndex={-1} hidden={!details}>
+  return <>{summary}{mineralAlerts}{receipt}{inventory}<div id={overview ? overviewId : undefined} ref={overviewDetails} tabIndex={-1} hidden={!details}>
     <KqLivingIncidentPanel view={view} canAct={canAct}
       busy={loading || checkoutBusy} labelZone={label} labelSector={labelSector} observationSelection={observationSelection}
       renderObservationActions={observationActions?.(run.state, reload)}

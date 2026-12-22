@@ -173,7 +173,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   embedded?: boolean; workspaceNavigation?: boolean; roomEquipmentTrial?: boolean; roomLife?: RoomLifeAdapter; roomLinks?: Partial<Record<KqFarmRoomId, string>>; draftOwnerId?: string; initialSection?: "equipment" | "storage" | "processing" | "irrigation" | "drying"; initialWorkshopTab?: "trim" | "machines"; initialFlowerId?: string; capacityForDryingLot?: string; initialEmployeeId?: string; initialEquipmentCode?: string | null; initialZoneId?: string | null; initialCareOverview?: boolean; initialShopOpen?: boolean; initialStorageEquipmentOpen?: boolean; onClose: () => void;
   draftStore?: { read: (revision: number) => KqWarehouseState | null; write: (state: KqWarehouseState) => void };
   initialShopDepartment?: KqWarehouseDepartment;
-  renderZoneCulture?: (selection: { zoneId?: string; runId?: string; focusCare?: boolean; focusVariety?: boolean }, controls: { close: () => void; openCare?: () => void; openHealth?: () => void; openEquipment?: () => void; onBusyChange?: (busy: boolean) => void }) => ReactNode;
+  renderZoneCulture?: (selection: { zoneId?: string; runId?: string; focusCare?: boolean; focusVariety?: boolean }, controls: { close: () => void; openCare?: () => void; openHealth?: () => void; healthInBed?: boolean; openEquipment?: () => void; onBusyChange?: (busy: boolean) => void }) => ReactNode;
   initialCultureOpen?: boolean;
   initialCultureCare?: boolean;
   initialCultureRunId?: string;
@@ -1772,7 +1772,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           const zoneLabel=getKqZoneIdentity(snapshot.state,bed.id)?.label??bed.name;
           if(task==="health")return renderZoneHealth
             ? renderZoneHealth(bed.id,refreshZone)
-            : <KqZoneIncidentCare key={run.runId} runId={run.runId} zoneId={bed.id} label={zoneLabel}
+            : <KqZoneIncidentCare inBed key={run.runId} runId={run.runId} zoneId={bed.id} label={zoneLabel}
                 observationSelection={careObservationSelection(run.runId)} onChange={refreshZone}
                 onCheckoutBusyChange={onBusy} onOpenPbi={release}/>;
           return <KqWarehouseCareOrders compact insideBed target={target} plan={snapshot.state}
@@ -3184,6 +3184,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
               }, {
                 close: closeZoneMenu,
                 openCare: selectedRun && selectedRun.stageIndex < 5 ? () => careInsideCutaway?openZoneCutaway(menuZone.id):openZoneCare(menuZone.id, "details") : undefined,
+                healthInBed: careInsideCutaway,
                 openHealth: selectedRun && selectedRun.stageIndex < 5 && !selectedRun.campaignId && !focusCropHealth ? () => {
                   if(careInsideCutaway){openZoneCutaway(menuZone.id);return;}
                   openZoneCare(menuZone.id, "details");

@@ -22,7 +22,7 @@ export function KqSimulationJournal({state}:{state:KqGameState}){
   })}</ol>:<p>Aucun relevé de culture enregistré pour le moment.</p>}
  </section>;
 }
-export function KqSimulationAlerts({state,archive,onCare}:{state:KqGameState;archive?:boolean;onCare?:()=>void}){
+export function KqSimulationAlerts({state,archive,onCare,mineralsOnly=false}:{state:KqGameState;archive?:boolean;onCare?:()=>void;mineralsOnly?:boolean}){
  const incidents=state.incidentView?.observations??[];
  const nitrogen=archive?undefined:state.cultureCycle?.events[state.stageIndex]?.rootNitrogen;
  const pk=archive?undefined:state.cultureCycle?.events[state.stageIndex]?.rootPK;
@@ -31,17 +31,17 @@ export function KqSimulationAlerts({state,archive,onCare}:{state:KqGameState;arc
  const mg=archive?undefined:state.cultureCycle?.events[state.stageIndex]?.rootMg;
  const mgAlert=mg&&mg.status!=="covered"&&mg.status!=="access-limited"?mg:undefined;
  const zoneId=state.warehouse?.zoneId;
- const rows=incidents.filter(o=>(!zoneId||zoneId===o.zoneId)&&(archive||o.stage!=="controlled"))
+ const rows=(mineralsOnly?[]:incidents).filter(o=>(!zoneId||zoneId===o.zoneId)&&(archive||o.stage!=="controlled"))
   .sort((a,b)=>b.appearedDay-a.appearedDay).slice(0,archive?12:3);
  if(!rows.length&&!nitrogenAlert&&!pkAlerts.length&&!mgAlert)return null;
- return <section className={styles.cultureSheet} aria-label="Événements de la simulation" data-simulation-alerts>
-  <h3>{archive?"Incidents relevés dans la zone":"Signes à surveiller"}</h3>
-  {nitrogenAlert&&<KqRootNitrogenStatus reading={nitrogenAlert}/>}
-  {pkAlerts.map(mineral=><KqRootNitrogenStatus key={mineral} reading={pk![mineral]} mineral={mineral}/>)}
-  {mgAlert&&<KqRootNitrogenStatus reading={mgAlert} mineral="mg"/>}
+ return <section className={`${styles.cultureSheet} ${!archive?styles.farmAlerts:""}`} aria-label="Événements de la simulation" data-simulation-alerts>
+  <h3>{archive?"Incidents relevés dans la zone":mineralsOnly?"Signes nutritifs":"Signes à surveiller"}</h3>
+  {nitrogenAlert&&<KqRootNitrogenStatus reading={nitrogenAlert} visual={!archive}/>}
+  {pkAlerts.map(mineral=><KqRootNitrogenStatus key={mineral} reading={pk![mineral]} mineral={mineral} visual={!archive}/>)}
+  {mgAlert&&<KqRootNitrogenStatus reading={mgAlert} mineral="mg" visual={!archive}/>}
   {rows.length>0&&<ul>{rows.map(o=><li key={o.id}><strong>Jour {o.appearedDay}</strong> · {o.symptoms.at(-1)??"Signe à examiner."}
    {o.awaitingEffect&&<small> · Soin en cours</small>}{o.stage==="controlled"&&<small> · Incident maîtrisé</small>}
   </li>)}</ul>}
-  {onCare&&<button type="button" className={styles.turnOptionsLink} onClick={onCare}>Voir les soins</button>}
+  {onCare&&<button type="button" className={styles.primaryButton} onClick={onCare}>Voir les soins</button>}
  </section>;
 }

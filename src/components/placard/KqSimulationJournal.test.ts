@@ -33,6 +33,29 @@ describe("suivi de la simulation sans scénarios d’Arène",()=>{
   expect(history).toContain("0/8 points de jeu");
   expect(history).not.toContain("Contrôle DDTM");
  });
+ it("présente la mesure nutritive sans confondre le détail avec l’avancement du cycle",()=>{
+  const reading={at:"2026-12-16T12:00:00Z",demand:2,availableBefore:1,credited:0,taken:1,remaining:0,
+   status:"short",shortStreak:1,deficiencyActive:false,observedReturn:0};
+  const crop={...state,stageIndex:0,cultureCycle:{events:[{kind:"growth",rootMg:reading}]}} as unknown as KqGameState;
+  const html=renderToStaticMarkup(createElement(KqSimulationAlerts,{state:crop,onCare:()=>{}}));
+  expect(html).toContain('data-root-mineral="mg"');
+  expect(html).toContain("1/2 points de jeu");
+  expect(html).toMatch(/role="meter".*aria-valuemax="2".*aria-valuenow="1"/);
+  expect(html).toContain("<summary>Comprendre le relevé</summary>");
+  expect(html).toContain("Détails du prélèvement");
+  expect(html).toContain("Voir les soins");
+  expect(html).not.toContain("<summary>Voir le bilan</summary>");
+ });
+ it("sépare les signes nutritifs du diagnostic des incidents dans Mon bac",()=>{
+  const at="2026-12-16T12:00:00Z";
+  const reading={at,demand:2,availableBefore:1,credited:0,taken:1,remaining:0,status:"short",shortStreak:1,deficiencyActive:false,observedReturn:0};
+  const crop={...state,stageIndex:0,cultureCycle:{events:[{kind:"growth",rootMg:reading}]}} as unknown as KqGameState;
+  const html=renderToStaticMarkup(createElement(KqSimulationAlerts,{state:crop,mineralsOnly:true}));
+  expect(html).toContain("Signes nutritifs");
+  expect(html).toContain("1/2 points de jeu");
+  expect(html).not.toContain(projectKqBedIncidentNotices("bac",record)[0].sign);
+  expect(renderToStaticMarkup(createElement(KqSimulationAlerts,{state,mineralsOnly:true}))).toBe("");
+ });
  it("conserve le signe issu de la simulation dans la culture et le bac, sans exposer de cause cachée",()=>{
   const html=renderToStaticMarkup(createElement(KqSimulationAlerts,{state}));
   const projected=projectKqBedIncidentNotices("bac",record);
