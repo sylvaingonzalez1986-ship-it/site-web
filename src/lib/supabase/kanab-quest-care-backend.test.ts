@@ -105,6 +105,26 @@ describe("server-authoritative care transitions", () => {
     });
     expect(mocks.rpc).toHaveBeenLastCalledWith("rpc_kq_apply_care", expect.objectContaining({ p_next_state: applyKqCareProduct(state, productCode, target) }));
   });
+  it("applies an unfocused stocked input once and replays its saved receipt without another write", async () => {
+    const state = { ...startKqGame(31, { warehouse: getKqWarehouseRunSnapshot(createKqWarehouseStarter(), 0, "starter"), careInvestigations: true }),
+      incidentVersion: 1 as const, incidentSimulation: createKqIncidentState(9) };
+    const target = { zoneId: "starter", x: 0, y: 0 };
+    const command = { ...input, productCode: "CARE-TERRALBA-EPSOM", target };
+    mocks.maybeSingle.mockResolvedValue({ data: { state, status: "active", updated_at: "revision" }, error: null });
+    let applied = false;
+    const receipt = { state, inventory: [{ productCode: command.productCode, quantity: 9 }], replayed: true };
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name === "rpc_kq_care_intervention_receipt") return { data: applied ? receipt : null, error: null };
+      if (name === "rpc_kq_apply_incident_care") { applied = true; return { data: { ...receipt, replayed: false }, error: null }; }
+      throw Error("Unexpected RPC " + name);
+    });
+    await expect(applyKqPlayerCare({ ...command, target: { ...target, zoneId: "foreign" } })).rejects.toThrow(/case/);
+    expect(applied).toBe(false);
+    await expect(applyKqPlayerCare(command)).resolves.toMatchObject({ replayed: false });
+    await expect(applyKqPlayerCare(command)).resolves.toMatchObject({ replayed: true });
+    expect(mocks.rpc.mock.calls.filter(([name]) => name === "rpc_kq_apply_incident_care")).toHaveLength(1);
+    expect(mocks.rpc).toHaveBeenCalledWith("rpc_kq_apply_incident_care", expect.objectContaining({ p_user_id: userId, p_target: target, p_request_key: requestKey }));
+  });
   it("returns a matching receipt committed between the initial lookup and run read", async () => {
     const target = { zoneId: "starter", x: 0, y: 0 };
     const saved = { state: startKqGame(31), inventory: [], replayed: true };
