@@ -120,6 +120,11 @@ const reserveRows=()=>reserveOrderKey?[{productCode:'CARE-ORGANIC-FEED',quantity
 const workshopScenario=scenario==='workshop',staffGuideScenario=scenario==='staff-guide',staffPlanScenario=scenario==='staff-plan',storageScenario=${trimJourneyOnly}||scenario.startsWith('storage')||workshopScenario||staffPlanScenario;
 if(!${financialSupportOnly}&&!new URLSearchParams(location.search).has('view'))history.replaceState(null,'','?scenario='+scenario+'&view='+(storageScenario?'harvests':'game&campaign=1'));
 let production=createKqReleveProduction();const act=action=>production=applyKqReleveProductionAction(production,action);
+if(${healthInBedOnly}){
+ const inputs={"CARE-COMPOST-TEA":20,"CARE-TERRALBA-FRASS-N":10,"CARE-TERRALBA-EPSOM":10,"CARE-TERRALBA-K51":10};
+ production.careAreaInventory={...production.careAreaInventory,...inputs};
+ for(const code of Object.keys(inputs))production.careInventory[code]=0;
+}
 const badgeCase=new URLSearchParams(location.search).get('badgeCase');
 act({type:'draft',warehouse:suggestKqRelevePlan(production,sowingTarget||cutawayWaterScenario?2:1,badgeCase==='target-input'||scenario==='resume-care-two-foci'?2:1)});act({type:'save-plan'});
 for(let index=0;index<3;index++)act({type:'reveal-buddie'});
@@ -376,7 +381,7 @@ const request=async(input,init={})=>{
     options:quoteKqMarketRoutes({juryScore:9,harvestGrams:lot.harvestGrams,equipmentCodes:[]}),
   }))});
  }
- const permittedPlay=allowPlay&&method==='POST'&&(path.endsWith('/runs')||/\\/runs\\/[^/]+\\/actions$/.test(path)||(${cultureBadgesOnly}&&(path.endsWith('/care')||/\\/runs\\/[^/]+\\/cards$/.test(path))));
+ const permittedPlay=allowPlay&&method==='POST'&&(path.endsWith('/runs')||/\\/runs\\/[^/]+\\/actions$/.test(path)||(${cultureBadgesOnly || healthInBedOnly}&&(path.endsWith('/care')||/\\/runs\\/[^/]+\\/cards$/.test(path))));
  if(bedDashboardScenario&&method==='GET'&&path==='/api/arena/placard/runs/'+production.game.campaign.leaderRunId+'/plant'){
   const {cultureCycle,stageIndex,warehouse,plantCare}=production.game;
   return response({serverNow:new Date(production.clock).toISOString(),cycle:cultureCycle,stageIndex,zoneId:warehouse.zoneId,plantCare:plantCare??null});
@@ -1169,7 +1174,41 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       assert.equal(await page.$(dialog+' [data-zone-care-panel]'),null);
       assert.equal((await mutations()).length,0,'Examen et retour sans mutation automatique');
       await layout();
-      results.push({width,healthOnlyInBed:true,verifiedReading:100,localCare:true,mutations:0});
+      // Re-open the exact in-bac reserve shown on iPhone and apply one stocked input.
+      await press(badge);
+      const reserve=ecosystem+' [data-bed-care=health] [data-zone-care-reserve]';
+      await press(reserve+' > details > summary');
+      await press(reserve+' [data-incident-category=input]');
+      const products=['CARE-COMPOST-TEA','CARE-TERRALBA-FRASS-N','CARE-TERRALBA-EPSOM','CARE-TERRALBA-K51'];
+      for(const code of products){
+        const button=await page.waitForSelector(reserve+' [data-reserve-use="'+code+'"]',{visible:true});
+        assert.match(await button.evaluate(el=>el.textContent),/Utiliser.*1 charge/);
+      }
+      const code='CARE-TERRALBA-EPSOM', row=reserve+' [data-incident-stock-row="'+code+'"]';
+      if(await page.$(row+' select')){
+        const available=await page.$eval(row+' select',el=>[...el.options].find(option=>option.value&&!option.disabled)?.value);
+        assert.ok(available,'At least one valid cultivated square');
+        await page.select(row+' select',available);
+      }
+      const before=(await fixture()).production.careAreaInventory[code];
+      await page.waitForSelector(row+' [data-reserve-use]:enabled',{visible:true});
+      await press(row+' [data-reserve-use]');
+      const confirm=reserve+' [data-incident-treatment-confirm]';
+      await page.waitForSelector(confirm+':enabled',{visible:true});
+      assert.equal((await mutations()).length,0,'Opening the quote does not consume stock');
+      await screenshot('sante-reserve-soin-'+width);
+      await page.evaluate(()=>window.__control.allowPlay(true));
+      await page.$eval(confirm,el=>{el.click();el.click();});
+      await page.waitForFunction((code,before)=>window.__fixture().production.careAreaInventory[code]===before-1,{},code,before);
+      await page.waitForSelector(ecosystem+' [data-incident-treatment-receipt]',{visible:true});
+      const requests=await mutations();
+      assert.equal(requests.length,1,'Rapid double confirmation sends a single targeted mutation');
+      assert.equal(requests[0].method,'POST');
+      assert.equal(requests[0].body.productCode,code);
+      assert.equal(requests[0].body.target.zoneId,bed.id);
+      assert.equal((await fixture()).production.careAreaInventory[code],before-1);
+      await layout();
+      results.push({width,healthOnlyInBed:true,verifiedReading:100,localCare:true,readOnlyExamination:true,stockedInputs:products.length,chargesConsumed:1,mutations:requests.length});
     }
   } else if (cutawayWaterOnly) {
     const dialog='dialog[data-warehouse-unified-zone][open]';
