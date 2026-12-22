@@ -2,7 +2,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { KqGameState } from "@/lib/kanab-quest-game";
-import { KqIncidentTreatment } from "./KqIncidentTreatment";
+import { startKqGame } from "@/lib/kanab-quest-game";
+import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
+import { KqIncidentTreatment, KqReserveInputAction } from "./KqIncidentTreatment";
 
 function render(area: number, pending = false, inBed = true) {
   const sector = { zoneId: "zone", x: 0, y: area > 1 ? 1 : 0 };
@@ -38,5 +40,29 @@ describe("Choix du soin dans Mon bac", () => {
     const html = render(1, false, false);
     expect(html).not.toContain("data-bed-care-pbi");
     expect(html).toContain('data-incident-category="pbi"');
+  });
+});
+
+describe("Intrants disponibles dans la réserve du bac", () => {
+  const inventory = { "CARE-COMPOST-TEA": 20, "CARE-TERRALBA-FRASS-N": 10, "CARE-TERRALBA-EPSOM": 10, "CARE-TERRALBA-K51": 10 };
+  const state = startKqGame(31, { warehouse: getKqWarehouseRunSnapshot(createKqWarehouseStarter(), 0, "starter"), careInvestigations: true });
+  const control = (code: string, zoneId = "starter", stock = inventory) =>
+    renderToStaticMarkup(createElement(KqReserveInputAction, { state, zoneId, code, reserve: { inventory: stock, prices: {}, cashCents: 0 },
+      disabled: false, onChoose() {} }));
+  it.each(Object.keys(inventory))("affiche Utiliser pour %s en stock et une case cultivée", code => {
+    const html = control(code);
+    expect(html).toContain(`data-reserve-use="${code}"`);
+    expect(html).toContain("Utiliser · 1 charge");
+    expect(html).not.toContain('disabled=""');
+  });
+  it("explique l’absence de case dans un autre bac", () => {
+    const html = control("CARE-TERRALBA-EPSOM", "autre-bac");
+    expect(html).toContain('disabled=""');
+    expect(html).toContain("Aucune case cultivée");
+  });
+  it("n'autorise pas de charge absente", () => {
+    const html = control("CARE-TERRALBA-EPSOM", "starter", { ...inventory, "CARE-TERRALBA-EPSOM": 0 });
+    expect(html).toContain('disabled=""');
+    expect(html).toContain("Aucune charge disponible");
   });
 });
