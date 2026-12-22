@@ -170,7 +170,7 @@ try{
   await page.click('[data-commerce-space="studio"]');await page.waitForSelector('[aria-label="Studio photo et identité"]:not([hidden])');await fit('Studio');
   await page.click('[data-commerce-space="collections"]');await page.waitForSelector('[aria-label="Nom et collections de produits dérivés"]:not([hidden])');await fit('Collections');
   await page.click('[data-commerce-space="communication"]');await page.waitForSelector('[data-social-networks]');await page.waitForSelector('[data-social-view="story"]');await fit('Réseaux');
-  await page.click('[data-communication-section="partnerships"]');await page.waitForSelector('[data-social-networks]');assert.match(await page.$eval('[data-social-networks]',node=>node.textContent),/Partenariats/);await fit('Partenariats');
+  await page.click('[data-communication-section="partnerships"]');await page.waitForSelector('[data-social-networks]');await page.waitForSelector('[data-social-locked-offers]');assert.match(await page.$eval('[data-social-networks]',node=>node.textContent),/Partenariats/);assert.equal(await page.$eval('[data-communication-section="partnerships"]',node=>node.getAttribute('aria-current')),'page');await fit('Partenariats');
   await page.click('[data-communication-section="campaigns"]');await page.waitForSelector('[aria-label="Faire connaître ma boutique"]:not([hidden])');await fit('Campagnes');
   assert.deepEqual(await page.evaluate(()=>window.posts),[],'Workspace navigation is read-only');
   results.push({width,sixSpaces:true,realSections:true,communication:true,readOnly:true});
