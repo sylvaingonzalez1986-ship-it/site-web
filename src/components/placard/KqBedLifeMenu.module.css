@@ -1,5 +1,5 @@
 .menu{--line:#d1b87b;--green:#113e32;--soft:#435944;min-width:0;line-height:1.15;font:600 clamp(15px,4.1vw,17px)/1.16 "KQ Baloo 2",system-ui,sans-serif;color:var(--green)}
-.menu nav{display:grid;grid-template-columns:.94fr 1.12fr 1.35fr;padding:5px 5px 7px;gap:3px;background:#103b32;border-bottom:2px solid #dcb357;position:sticky;top:0;z-index:1}
+.menu nav{display:grid;grid-template-columns:1fr 1.4fr .7fr;padding:5px 5px 7px;gap:3px;background:#103b32;border-bottom:2px solid #dcb357;position:sticky;top:0;z-index:1}
 .content{padding:10px 15px}
 .menu[data-life-view=fauna] .extras [data-bed-food-web],.menu[data-life-view=microbes] .extras>:not([data-bed-food-web]){display:none}
 .pbi:empty::before{content:"Pas de relevé des auxiliaires pour ce bac."}
@@ -94,3 +94,9 @@
 .menu.menu .overview[data-expanded] button:is(.worms,.row){--art:39px;padding-block:2px;gap:8px}
 .overview[data-expanded] .worms b{font-size:1.16em}
 .overview[data-expanded] .worms small{font-size:.87em}
+
+.menu .soilNav{display:flex;gap:6px;margin-bottom:8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.menu.menu .soilNav button{flex:1;min-width:0;min-height:44px;background:transparent;color:var(--green);border:1px solid var(--line);border-radius:8px;font:inherit;box-shadow:none;padding:5px}
+.menu.menu .soilNav button[aria-pressed=true]{background:#e2eccb;border-color:#789168}
+.menu.menu .overview[data-expanded] .row small{display:block}
+.menu.menu nav button{overflow-wrap:normal;white-space:normal}

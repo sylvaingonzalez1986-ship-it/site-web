@@ -50,9 +50,11 @@ export function KqBedFaunaOverview({colonies,selected,change,disabled,controls,s
     const hint=family==="springtails"?"Recyclent les débris":family==="woodlice"?"Broient les feuilles":"Décompose la litière";
     const value=family==="springtails"&&available&&bed.covered&&springtailPrice!=null?formatKqCash(springtailPrice):
      family==="woodlice"&&available&&colonies.decomposers?.canIntroduce?"30 min":row.info;
+    const alive=family!=="fungi"&&row.state==="tracked"
+     ?colonies.habitat?.arthropodLife?.[family]?.animals.filter(a=>a.health>0).length:undefined;
     return <button type="button" key={family} className={menu.row} {...props(family)}>
       <i className={menu.sprite} data-art={family} aria-hidden="true"/>
-      <span><b>{families[family]}</b><small>{hint}</small></span>
+      <span><b>{families[family]}</b><small>{alive!==undefined?`${alive}/m² · ≈ ${alive*bed.area} dans le bac`:hint}</small></span>
       <strong>{value}</strong><ChevronRight size={18} aria-hidden="true"/>
     </button>;
    })}

@@ -7,14 +7,14 @@ import {createServer} from "vite";
 import puppeteer from "puppeteer-core";
 import {Launcher} from "chrome-launcher";
 
-const root=process.cwd(), output=resolve(root,"output/bed-active-worms"),port=Number(process.env.KQ_TEST_BED_PORT)||3681;
+const root=process.cwd(), output=process.env.KQ_TEST_OUTPUT||resolve(root,"output/bed-active-worms"),port=Number(process.env.KQ_TEST_BED_PORT)||3681;
 await mkdir(output,{recursive:true});
 const mediumPort=Number(process.env.KQ_TEST_MEDIUM_LOOPBACK_PORT)||0;
 assert.ok(!mediumPort||Number.isInteger(mediumPort)&&mediumPort>1024&&mediumPort<65536);
 const mulchWidth=Number(process.env.KQ_TEST_MULCH_WIDTH)||0;
 assert.ok(!mulchWidth||mediumPort&&[320,390].includes(mulchWidth));
 const mediumPath="/api/arena/placard/warehouse/medium";
-const server=await createServer({root,cacheDir:resolve(output,"cache"),configFile:false,define:{"process.env.NODE_ENV":JSON.stringify("development")},optimizeDeps:{include:["lucide-react"],exclude:["next/image"]},resolve:{alias:{"@":resolve(root,"src")},dedupe:["react","react-dom"]},server:{watch:null,fs:{allow:[root,resolve(root,"node_modules")]},host:"127.0.0.1",port,strictPort:true,proxy:mediumPort?{[mediumPath]:`http://127.0.0.1:${mediumPort}`}:undefined},plugins:[{
+const server=await createServer({root,cacheDir:resolve(output,"cache"),configFile:false,define:{"process.env.NODE_ENV":JSON.stringify("development")},optimizeDeps:{include:["lucide-react"],exclude:["next/image"]},resolve:{alias:{"@":resolve(root,"src")},dedupe:["react","react-dom"]},server:{watch:null,fs:{allow:[root,resolve(root,"node_modules"),...(process.env.KQ_TEST_LINKED_DEPS?[process.env.KQ_TEST_LINKED_DEPS]:[])]},host:"127.0.0.1",port,strictPort:true,proxy:mediumPort?{[mediumPath]:`http://127.0.0.1:${mediumPort}`}:undefined},plugins:[{
  enforce:"pre",name:"bed-active-worms",configureServer(s){s.middlewares.use((req,res,next)=>{if(!req.url.match(/^\/(\?|$)/))return next();res.setHeader("Content-Type","text/html");res.end('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;background:#143731;color:#fdf1d5;font:16px system-ui}</style><div id="root"></div><script type="module" src="/scripts/fixtures/kq-active-bed-worms.jsx"></script>');});},
  resolveId(id){if(id==="next/image")return "\0kq-test-next-image";},
  load(id){if(id==="\0kq-test-next-image")return 'import {createElement} from "react"; export default p=>createElement("img",p);';}
@@ -583,6 +583,43 @@ try{
    console.log(`PASS ${width}×${height}: seul l’individu 2 déplacé, même reçu au rejeu, nº 1 encore là après rechargement`);
    await page.close();
    continue;
+  }
+  if(process.env.KQ_TEST_HABITANTS_TABS==="1"){
+   await page.goto(`http://127.0.0.1:${port}/?habitants&trefle&grown&individu&pbi&ollas&depot`);
+   await act("[data-bed-ecosystem-open]");await openLife();
+   await wait('[data-fauna-family="woodlice"]');
+   assert.match(await page.$eval('[data-fauna-family="woodlice"]',e=>e.innerText),/3\/m².*15 dans le bac/);
+   assert.match(await page.$eval('[data-fauna-family="springtails"]',e=>e.innerText),/5\/m².*25 dans le bac/);
+   await page.screenshot({path:resolve(output,`${width}-habitants-faune.png`)});
+   await act('[data-life-tab="microbes"]');await wait("[data-bed-microbes]");
+   await act('[data-life-tab="companions"]');await wait("[data-bed-companions]");
+   await page.screenshot({path:resolve(output,`${width}-habitants-compagnes.png`)});
+   await act('[data-life-tab="auxiliaries"]');await wait('[data-bed-pbi-place]');
+   await page.screenshot({path:resolve(output,`${width}-habitants-pbi.png`)});
+   await act('[data-life-tab="fauna"]');await act('[data-fauna-family="woodlice"]');
+   const remove='[data-bed-remove-excess="woodlice"]',confirm='[data-cutaway-panel="life"] [data-bed-confirmation]';
+   await act(remove);await wait(confirm);
+   assert.match(await page.$eval(confirm,e=>e.textContent),/1 h de travail.*0 €/);
+   await page.screenshot({path:resolve(output,`${width}-habitants-confirmer.png`)});
+   await act(confirm+" button:last-child");
+   assert.equal(await page.evaluate(()=>window.kqActiveBed.posts.length),0);
+   await act(remove);await act(confirm+" [data-primary]");
+   await page.waitForFunction(()=>document.querySelector('[data-fauna-family="woodlice"]')?.textContent.includes("1/m²"),{timeout:8000}).catch(async e=>{console.log(await page.evaluate(()=>({posts:window.kqActiveBed.posts,content:document.querySelector("[data-cutaway-panel=life]")?.innerText})));throw e;});
+   assert.match(await page.$eval('[data-fauna-family="springtails"]',e=>e.innerText),/5\/m²/);
+   assert.deepEqual(await page.evaluate(()=>window.kqActiveBed.posts.filter(p=>p.action==="bed-fauna-remove-excess").map(p=>p.expectedRemoval)),[2]);
+   // Exercise a real existing companion action through the new tab.
+   await page.reload();await act("[data-bed-ecosystem-open]");await openLife();
+   await act('[data-life-tab="companions"]');
+   await act(button("Couper et laisser"));await wait(confirm);
+   await act(confirm+" button:last-child");
+   assert.equal(await page.evaluate(()=>window.kqActiveBed.posts.length),0);
+   await act(button("Couper et laisser"));await act(confirm+" [data-primary]");
+   await page.waitForFunction(()=>document.querySelector('[data-bed-companion-litter]')?.textContent.includes("22"));
+   assert.deepEqual(await page.evaluate(()=>window.kqActiveBed.posts.map(p=>p.action)),["bed-companion-prune"]);
+   const layout=await page.$eval('[data-cutaway-panel=life]',e=>e.scrollWidth-e.clientWidth);
+   assert.ok(layout<=1);assert.deepEqual(errors,[]);
+   console.log(`PASS ${width}×${height}: intercalaires, comptages, confirmation, retrait ciblé fictif`);
+   await page.close();continue;
   }
   if(process.env.KQ_TEST_EXCESS_ONLY==="1"){
    await page.goto(`http://127.0.0.1:${port}/?exces`);

@@ -1349,13 +1349,12 @@ export function KqBedEcosystem(props:BedProps){
         extras={<>
        {<KqBedResourceReading bed={bed} panel={actionPanel}/>}
        {props.onRelocateIndividual&&!actionLocked&&<div className={css.panelShortcuts} data-bed-individual-picker>
-        {observePicker}<small>Touche un habitant dans le bac ou choisis-le ici.</small>
+        <strong>Observer un habitant</strong>{observePicker}<small>Touche un habitant dans le bac ou choisis-le ici.</small>
        </div>}
         </>}
+        companions={companionActions?renderActions("companions",{open:direct,locate,openMulch:()=>direct("mulch")}):undefined}
         fauna={renderActions("life",{open:direct,locate,openMulch:()=>direct("mulch"),lifeShortcuts:
-        <div className={css.panelShortcuts}>{!props.onRelocateIndividual&&observePicker}
-         {companionActions&&<button type="button" disabled={actionLocked} onClick={()=>direct("companions")}>Plantes compagnes</button>}
-        </div>})}
+        !props.onRelocateIndividual?<div className={css.panelShortcuts}>{observePicker}</div>:undefined})}
        />:
        renderActions(actionPanel,{open:direct,locate,
         manual:running&&(props.renderCare||onWater)?openWater:undefined,

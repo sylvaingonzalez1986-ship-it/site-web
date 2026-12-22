@@ -107,7 +107,7 @@ async function requestMedium(request?:Request,refreshHabitat=false) {
   // The explicit habitat view uses the same offline catch-up as Irrigation.
   // Settle already-authorized water orders before interpreting dry intervals.
   const action=received?.command.action;
-  const movedIndividual=received?.command.action==="bed-fauna-relocate-one"?received.command:undefined;
+  const movedIndividual=received?.command.action==="bed-fauna-relocate-one"||received?.command.action==="bed-fauna-remove-excess"?received.command:undefined;
   const withdrawnGroup=received?.command.action==="bed-pbi-withdraw"?received.command:undefined;
   const observation=refreshHabitat||movedIndividual||withdrawnGroup?await getKqWarehouseCareWithClock(account):undefined;
   if(withdrawnGroup&&observation)await settleKqIncidents(account,observation.clock);
@@ -119,7 +119,8 @@ async function requestMedium(request?:Request,refreshHabitat=false) {
     const token=error.message.split(/[^a-z_]/).find(x=>Object.hasOwn(feedback,x));
     const ollaMessage=action?.startsWith("bed-olla-")&&token==="kq_olla_owned"?"Cette zone est déjà équipée d’ollas.":
       action?.startsWith("bed-olla-")&&token==="kq_olla_water"?"Réserve pleine ou relevé en attente. Actualise le bac.":undefined;
-    const message=withdrawnGroup&&token==="kq_bed_plan_changed"
+    const changedExcess=action==="bed-fauna-remove-excess"&&token==="kq_bed_plan_changed";
+    const message=changedExcess?"Le nombre d’habitants a changé. Annule, actualise le bac et confirme le nouveau relevé.":withdrawnGroup&&token==="kq_bed_plan_changed"
       ?"Le relevé du bac a changé. Actualise-le, puis sélectionne de nouveau ce groupe." :ollaMessage??(token?feedback[token]:undefined);
     return message?respond({error:message},409,account):respond({error:"Atelier momentanément indisponible."},503,account);
   }

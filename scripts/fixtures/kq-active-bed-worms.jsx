@@ -126,6 +126,15 @@ function snapshot(habitat=false){
    cashCents-=returned.expectedCents;
   }
  }
+ if(parameters.has("habitants")){
+  b.springtails=true;b.colonies.observation.springtails="tracked";b.colonies.observation.woodlice="tracked";
+  b.colonies.springtails=colony(7,"excess");b.colonies.woodlice=colony(7,"excess");b.colonies.canRelocate=true;
+  const population=(n)=>({animals:Array.from({length:n},(_,i)=>({id:i+1,age:30,stage:"adult",layer:i%3,health:90,activity:"refuge"})),births:2,deaths:0});
+  h.arthropodLife={springtails:population(5),woodlice:population(3)};
+  if(bench.posts.some(p=>p.action==="bed-fauna-remove-excess"&&p.kind==="woodlice")){
+   b.colonies.woodlice=colony(4,"steady");h.arthropodLife.woodlice=population(1);mulchWorkMinutes=0;
+  }
+ }
  if(parameters.has("exces")){
    b.colonies.observation.epigeic="tracked";
    b.colonies.worms=colony(7,"excess");
@@ -179,6 +188,7 @@ function snapshot(habitat=false){
    b.colonies.observation[cmd.kind]="tracked";
    cashCents-=cmd.expectedCents;continue;
   }
+  if(cmd.action==="bed-fauna-remove-excess")continue;
   const k=cmd.action==="bed-fauna-reinforce"?cmd.kind:cmd.action==="bed-worms"?"endogeic":cmd.action==="bed-fauna"?"springtails":"woodlice";
   const release={...cmd.placement,introducedAt:bench.times[i]};
   const introduced={id:1,age:24,stage:"adult",layer:cmd.placement.layer,health:76,release};
@@ -230,7 +240,7 @@ function snapshot(habitat=false){
     installed:parameters.has("installed")?{litres:6,x:450,units:1,remainingMl:bench.posts.some(p=>p.action==="bed-olla-refill")?6000:4000}:null};
  }
  return {zones:[z],zoneOllas,cashCents,inventory:{},rules:{ingredients:{}},
- livingSoil:{topdressAvailable:parameters.has("four"),beds:{bac:b},requiredZoneIds:["bac"],mycorrhizaAvailable:myco,mlPerM2:250000,wormPriceCents:750,springtailPriceCents:450,compostFree:1,activeFaunaPlacement,activeFaunaReseed:reseed,individualFaunaRelocation:relocation,canVacateFauna:vacate,pbiWithdrawal,mulchWorkMinutes,
+ livingSoil:{topdressAvailable:parameters.has("four"),beds:{bac:b},requiredZoneIds:["bac"],mycorrhizaAvailable:myco,mlPerM2:250000,wormPriceCents:750,springtailPriceCents:450,compostFree:1,activeFaunaPlacement,activeFaunaReseed:reseed,individualFaunaRelocation:relocation,canVacateFauna:vacate,faunaBulkRemoval:parameters.has("habitants"),pbiWithdrawal,mulchWorkMinutes,
  ...(clover?{companionOptions:{potCents:300,prices:{basil:500,"white-clover":250}}}:{}),
  ...(organic?{mulchOptions,mulchDuringCulture:true,mulchStock:{leaves:2}}:{}),
  ...(reinforcement?{faunaReinforcementCentsPerM2:{epigeic:750,endogeic:750,anecic:750,springtails:450,woodlice:500},faunaReinforcementCaps:{epigeic:3,endogeic:6,anecic:6,springtails:6,woodlice:5}}:{})}};

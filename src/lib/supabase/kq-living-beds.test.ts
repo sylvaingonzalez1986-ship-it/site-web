@@ -5401,3 +5401,50 @@ it("n’autorise le pilote Mg que sur son bac de recette et sur une nouvelle cul
   has_function_privilege('service_role','public.rpc_kq_mg_residue_trial_cutoff(uuid,text)','execute') as service`)).rows[0])
   .toEqual({reader:false,writer:false,service:true});
 },60000);
+
+it("retire seulement l’excédent d'une famille en une heure, avec un reçu unique",async()=>{
+ const migration=read("20261222111500_kq_bed_remove_excess");
+ await db.exec(migration);await db.exec(migration);
+ const owner=randomUUID(),card=randomUUID(),run=randomUUID();
+ const at=new Date().toISOString(),code="bulk-removal-fixture";
+ await db.query("UPDATE fixture_storage_clock SET at_time=$1",[at]);
+ await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
+ await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[owner]);
+ await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,
+  {...layout,zones:[{...zones[0],buddieCode:code},zones[1]]}]);
+ await call(fill,undefined,owner);
+ await db.query(`INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at)
+    VALUES($1,$2,'bac',$3,$4,public.fixture_storage_now(),70,public.fixture_storage_now())`,[run,owner,card,{
+  warehouse:{version:2,zoneId:"bac",activeAreaM2:1,preparationVersion:2},warehousePreparations:{bac:{used:{}}},
+  stageIndex:1,phase:"prepare",rulesVersion:3,varietyCode:code}]);
+ const group=(first:number)=>({animals:[0,1,2,3].map(i=>({id:first+i,age:30,stage:"adult",layer:i%3,health:90,activity:"refuge"})),serial:first+3,births:2,deaths:0,cooldown:3});
+ const springtails=group(6),woodlice=group(12);
+ await db.query(`UPDATE kq_bed_habitat_history SET arthropod_life=$2,since=$3,water_last=68,
+  pockets='{"water":[66,67,68],"worms":[0,0,0],"springtails":[2,1,1],"woodlice":[2,1,1]}' WHERE run_id=$1`,
+  [run,{springtails,woodlice},at]);
+ await db.query("UPDATE kq_living_beds SET spring_points=9,woodlouse_points=9 WHERE user_id=$1",[owner]);
+ const snap=()=>call(undefined,null,owner);
+ const before=await snap(),bed=before.livingSoil!.beds.bac;
+ expect(before.livingSoil!.faunaBulkRemoval).toBe(true);
+ expect(bed.colonies?.woodlice?.status).toBe("excess");
+ const command={action:"bed-fauna-remove-excess",zoneId:"bac",expectedRevision:bed.revision,kind:"woodlice",expectedRemoval:3};
+ const key=randomUUID();
+ expect(parseKqMediumRequest({...command,requestKey:key})).toMatchObject({command,requestKey:key});
+ expect(parseKqMediumRequest({...command,kind:"anecic",requestKey:key})).toBeNull();
+ expect(parseKqMediumRequest({...command,individualId:12,requestKey:key})).toBeNull();
+ await expect(call({...command,zoneId:"table"},undefined,owner)).rejects.toThrow("kq_bed_unavailable");
+ await expect(call({...command,expectedRemoval:0},undefined,owner)).rejects.toThrow("kq_bed_plan_changed");
+ expect((await snap()).livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes);
+ const after=await call(command,key,owner);
+ expect(after.livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes!-60);
+ expect(after.cashCents).toBe(before.cashCents);
+ expect(after.livingSoil!.beds.bac.colonies?.woodlice?.points).toBe(bed.colonies?.woodlice?.capacity);
+ const raw=(await db.query<{life:Record<string,typeof woodlice>}>(`SELECT arthropod_life life FROM kq_bed_habitat_history WHERE run_id=$1`,[run])).rows[0].life;
+ expect(raw.springtails).toEqual(springtails);
+ expect(raw.woodlice).toEqual({...woodlice,animals:[woodlice.animals[0]]});
+ expect((await call(command,key,owner)).livingSoil!.mulchWorkMinutes).toBe(after.livingSoil!.mulchWorkMinutes);
+ await expect(call(command,randomUUID(),owner)).rejects.toThrow("kq_bed_plan_changed");
+ await expect(call({...command,expectedRevision:after.livingSoil!.beds.bac.revision},randomUUID(),owner)).rejects.toThrow("kq_bed_no_colony_excess");
+ expect((await db.query<{n:number}>(`SELECT count(*)::int n FROM kq_bed_timeline CROSS JOIN LATERAL jsonb_array_elements(events) e
+ WHERE user_id=$1 AND zone_id='bac' AND e->>'detail'='woodlice:excess'`,[owner])).rows[0].n).toBe(1);
+},60000);

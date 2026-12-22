@@ -129,6 +129,7 @@ export type KqMediumCommand =
  | { action:"bed-mycorrhiza-inoculate"; zoneId:string; expectedRevision:number }
  | { action:"bed-fauna-reinforce"; zoneId:string; expectedRevision:number; kind:KqBedPopulationGroup; expectedCents:number; placement?:KqBedPlacement }
  | { action:"bed-pbi-withdraw"; zoneId:string; expectedRevision:number; releaseKey:string }
+ | { action:"bed-fauna-remove-excess"; zoneId:string; expectedRevision:number; kind:"epigeic"|"springtails"|"woodlice"; expectedRemoval:number }
  | { action:"bed-fauna-relocate-one"; zoneId:string; expectedRevision:number; kind:KqBedPopulationGroup; individualId:number }
  | { action:"bed-fauna-reseed"; zoneId:string; expectedRevision:number; kind:KqBedPopulationGroup; expectedCents:number; expectedMinutes:number; placement?:KqBedPlacement }
  | { action:"bed-arthropod-reseed"; zoneId:string; expectedRevision:number; kind:KqBedArthropodKind; expectedCents:number; expectedMinutes:number; placement?:KqBedPlacement }
@@ -162,7 +163,7 @@ export function formatKqMediumIngredientQuantity(count:number,ingredient?:KqMedi
 export type KqMediumSnapshot = {
  zoneOllas?:Record<string,{offers:{litres:number;units:number;priceCents:number;coverage:number}[];installed:KqZoneOlla|null}>;
  cashCents:number;
- livingSoil?:{ mlPerM2:number; springtailPriceCents:number; wormPriceCents?:number; faunaPricesPerM2?:boolean; activeFaunaPlacement?:boolean; activeFaunaReseed?:boolean; individualFaunaRelocation?:boolean; canVacateFauna?:boolean; pbiWithdrawal?:boolean; mycorrhizaAvailable?:boolean; faunaReinforcementCentsPerM2?:Record<KqBedPopulationGroup,number>; faunaReinforcementCaps?:Record<KqBedPopulationGroup,number>; compostFree:number; companionOptions?:KqBedCompanionOptions; requiredZoneIds?:string[]; mixCapacity?:KqBedMixCapacity; mulchOptions?:Record<KqMulchCode,KqMulchOption>; mulchStock?:Partial<Record<KqMulchCode,number>>; mulchWorkMinutes?:number; mulchDuringCulture?:boolean; topdressAvailable?:boolean; beds:Record<string,KqLivingBed> };
+ livingSoil?:{ mlPerM2:number; springtailPriceCents:number; wormPriceCents?:number; faunaPricesPerM2?:boolean; activeFaunaPlacement?:boolean; activeFaunaReseed?:boolean; individualFaunaRelocation?:boolean; canVacateFauna?:boolean; faunaBulkRemoval?:boolean; pbiWithdrawal?:boolean; mycorrhizaAvailable?:boolean; faunaReinforcementCentsPerM2?:Record<KqBedPopulationGroup,number>; faunaReinforcementCaps?:Record<KqBedPopulationGroup,number>; compostFree:number; companionOptions?:KqBedCompanionOptions; requiredZoneIds?:string[]; mixCapacity?:KqBedMixCapacity; mulchOptions?:Record<KqMulchCode,KqMulchOption>; mulchStock?:Partial<Record<KqMulchCode,number>>; mulchWorkMinutes?:number; mulchDuringCulture?:boolean; topdressAvailable?:boolean; beds:Record<string,KqLivingBed> };
  repot?:{zones:{id:string;name:string;sourceModel:string;quantity:number;workHours:number;seedRecipe:string;mediumRate:number}[];
    blendOptions:Record<string,{recipe:string;mediumRate:number}>;
    history:{zoneId:string;destModel:string;addedMl:number;workHours:number;at:string}[]};
@@ -192,7 +193,7 @@ const id=(v:unknown):v is string=>typeof v==="string"&&v.trim().length>0&&v.leng
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 export function parseKqMediumRequest(value:unknown):{requestKey:string; command:KqMediumCommand}|null {
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
- const {requestKey,action,litres,x,code,expectedCents,recipe,batches,expectedRecipeRevision,zoneId,lotId,expectedArea,model,offer,expectedSource,expectedRevision,cover,dosage,quoteKey,expectedMinutes,material,origin,quantity,guild,kind,species,container,position,expectedPriceCents,companionId,individualId,releaseKey,placement:rawPlacement}=value as Record<string,unknown>;
+ const {requestKey,action,litres,x,code,expectedCents,recipe,batches,expectedRecipeRevision,zoneId,lotId,expectedArea,model,offer,expectedSource,expectedRevision,cover,dosage,quoteKey,expectedMinutes,material,origin,quantity,guild,kind,species,container,position,expectedPriceCents,companionId,individualId,expectedRemoval,releaseKey,placement:rawPlacement}=value as Record<string,unknown>;
  if(!isUuid(requestKey))return null;
  let placement:KqBedPlacement|undefined;
  if(rawPlacement!==undefined){
@@ -249,6 +250,9 @@ export function parseKqMediumRequest(value:unknown):{requestKey:string; command:
   if(action==="bed-pbi-withdraw"&&isUuid(releaseKey)
    &&Object.keys(value).every(key=>["requestKey","action","zoneId","expectedRevision","releaseKey"].includes(key)))
    return {requestKey,command:{action,zoneId,expectedRevision,releaseKey:releaseKey.toLowerCase()}};
+  if(action==="bed-fauna-remove-excess"&&(kind==="epigeic"||kind==="springtails"||kind==="woodlice")
+   &&int(expectedRemoval,0,1000)&&Object.keys(value).every(key=>["requestKey","action","zoneId","expectedRevision","kind","expectedRemoval"].includes(key)))
+   return {requestKey,command:{action,zoneId,expectedRevision,kind,expectedRemoval}};
   if(action==="bed-fauna-relocate-one"&&int(individualId,1,2147483647)
    &&(kind==="epigeic"||kind==="endogeic"||kind==="anecic"||kind==="springtails"||kind==="woodlice")
    &&Object.keys(value).every(key=>["requestKey","action","zoneId","expectedRevision","kind","individualId"].includes(key)))

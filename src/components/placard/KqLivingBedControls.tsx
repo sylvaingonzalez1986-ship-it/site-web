@@ -209,7 +209,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
  const faunaLife=habitat?.arthropodLife;
  const observation=colonies?.observation;
  const faunaGroup=(label:string)=>label==="Collemboles"?faunaLife?.springtails:label==="Cloportes"?faunaLife?.woodlice:undefined;
- const faunaCount=(group:{animals:unknown[]})=>group.animals.length===0?"Colonie éteinte":bed&&bed.area>1?`${group.animals.length} / m² · ≈ ${group.animals.length*bed.area} sur la zone`:`${group.animals.length} en observation`;
+ const faunaCount=(group:{animals:{health:number}[]})=>{const n=group.animals.filter(a=>a.health>0).length;return n===0?"Colonie éteinte":`${n} / m² · ≈ ${n*(bed?.area??1)} sur la zone`;};
  const describeArthropod=(kind:"springtails"|"woodlice")=>{
   const state=observation?.[kind],group=faunaLife?.[kind];
   if(state==="introduced")return "Colonie installée · premier relevé en attente";
@@ -362,6 +362,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
  };
  function reinforce(kind:KqBedPopulationGroup,label:string,chooseAction:typeof choose,inside:boolean){
   if(!inside||!bed||!view||!living||!zone?.running)return null;
+  if((kind==="epigeic"?colonies?.worms:kind==="springtails"||kind==="woodlice"?colonies?.[kind]:undefined)?.status==="excess")return null;
   const rate=living.faunaReinforcementCentsPerM2?.[kind],cap=living.faunaReinforcementCaps?.[kind];
   if(rate===undefined||cap===undefined)return null;
   const animals=(kind==="springtails"||kind==="woodlice"?faunaLife?.[kind]:habitat?.wormLife?.[kind])?.animals;
@@ -383,6 +384,23 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
     {view.cashCents<total?`Budget insuffisant · ${cost}`:`Renforcer · ${cost}`}
    </button>
   </>;
+ }
+ function removeExcess(kind:"epigeic"|"springtails"|"woodlice",chooseAction:typeof choose){
+  if(!living?.faunaBulkRemoval||!bed||!colonies||bed.careDue)return null;
+  const colony=kind==="epigeic"?colonies.worms:colonies[kind];
+  const roster=kind==="epigeic"?habitat?.wormLife?.epigeic:faunaLife?.[kind];
+  const n=roster?.animals.filter(a=>a.health>0).length??0;
+  if(colony?.status!=="excess"||n<1||colony.points<=colony.capacity)return null;
+  const remaining=Math.max(1,Math.min(n-1,Math.floor(n*colony.capacity/colony.points)));
+  const work=(living.mulchWorkMinutes??0)>=60;
+  const name={epigeic:"vers épigés",springtails:"collemboles",woodlice:"cloportes"}[kind];
+  return <><small>{n>1?`${n-remaining} / m² en excédent · ≈ ${(n-remaining)*bed.area} à déplacer`:"Indice en excédent · un seul individu suivi à conserver."}</small>
+   <button type="button" className={board.control} data-bed-remove-excess={kind}
+    disabled={disabled||busy||!!offer||!work}
+    onClick={()=>chooseAction({action:"bed-fauna-remove-excess",zoneId,expectedRevision:bed.revision,kind,expectedRemoval:n-remaining},
+    n>1?`Retirer l’excédent de ${name} ? Environ ${(n-remaining)*bed.area} habitants déplacés hors du bac, 1 h de travail, 0 €. La colonie restante et les autres familles sont conservées.`:
+    `Rééquilibrer l’indice des ${name} ? 1 h de travail, 0 €. L’unique habitant suivi et les autres familles sont conservés.`,
+    n>1?"Excédent retiré. La colonie restante est conservée.":"Indice rééquilibré. L’habitant est conservé.")}>{work?(n>1?"Retirer l’excédent · 1 h":"Rééquilibrer l’indice · 1 h"):"Temps de travail insuffisant · 1 h"}</button></>;
  }
  function renderLife(chooseAction:typeof choose,confirm:ReactNode,inside=false,shortcuts?:ReactNode){
   if(!zone||!living||!view||!bed||!readiness)return null;
@@ -421,6 +439,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
            `${name} : ajout confirmé. ${arrival}`)}>
           {view.cashCents<wormPrice?`Budget insuffisant · ${formatKqCash(wormPrice)}`:`${extinct?"Réintroduire":"Introduire"} · ${formatKqCash(wormPrice)}`}
          </button>}
+         {guild==="epigeic"&&removeExcess(guild,chooseAction)}
          {present&&!canReseed&&reinforce(guild,name,chooseAction,inside)}
         </li>;
        })}</ul>
@@ -443,6 +462,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
         disabled={faunaUnavailable||!!offer||view.cashCents<springtailPrice}
         onClick={()=>chooseAction({action:"bed-fauna",zoneId,expectedRevision:bed.revision,expectedCents:springtailPrice},`Introduire des collemboles dans ce bac pour ${formatKqCash(springtailPrice)} de jeu ?`,`Collemboles : dépôt confirmé. ${arrival}`)}>
         {view.cashCents<springtailPrice?`Budget insuffisant · ${formatKqCash(springtailPrice)}`:`Introduire des collemboles · ${formatKqCash(springtailPrice)}`}</button>}
+      {removeExcess("springtails",chooseAction)}
       {reinforce("springtails","Collemboles",chooseAction,inside)}
      </li>
      {woodlice&&<li data-fauna-choice="woodlice" data-bed-vacated-family={observation?.woodlice==="vacated"?"woodlice":undefined} tabIndex={observation?.woodlice==="vacated"?-1:undefined} data-woodlice={woodlice.status}>
@@ -453,6 +473,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
        :<button type="button" className={board.control} data-bed-woodlice disabled={disabled||busy||!!offer||(living.mulchWorkMinutes??0)<30}
         onClick={()=>chooseAction({action:"bed-woodlice",zoneId,expectedRevision:bed.revision},"Installer des cloportes dans ce bac ? 30 min de travail, 0 €.", `Cloportes : dépôt confirmé. ${arrival}`)}>
         {(living.mulchWorkMinutes??0)<30?"Temps de travail insuffisant":"Installer des cloportes · 30 min"}</button>}
+      {removeExcess("woodlice",chooseAction)}
       {reinforce("woodlice","Cloportes",chooseAction,inside)}
      </li>}
      {decomposers&&<li data-fauna-choice="fungi" data-fungi={decomposers.fungi}>
@@ -786,7 +807,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
       return panel==="life"?<>
        {careInsideCutaway&&legacyRelocate&&<button type="button" disabled={disabled||busy||!!offer} data-bed-relocate
          onClick={()=>action({action:"bed-relocate-fauna",zoneId,expectedRevision:bed.revision},`Réduire l’excédent dans « ${zone.name} » ? 30 min de travail, 0 €. Les individus suivis restent en place.`,"Excédent réduit. Les individus suivis restent dans le bac.")}>{living.individualFaunaRelocation?"Équilibrer l’indice · 30 min":"Réduire l’excédent · 30 min"}</button>}
-       {(offer?.command.action==="bed-relocate-fauna"||offer?.command.action==="bed-fauna-relocate-one"||offer?.command.action==="bed-pbi-withdraw")&&confirm}
+       {(offer?.command.action==="bed-relocate-fauna"||offer?.command.action==="bed-fauna-remove-excess"||offer?.command.action==="bed-fauna-relocate-one"||offer?.command.action==="bed-pbi-withdraw")&&confirm}
        {renderLife(action,confirm,true,tools.lifeShortcuts)}
       </>:panel==="mulch"?renderMulch(action,confirm,true):
        panel==="reserve"?renderReserve(action,confirm,true,tools):panel==="mix"?renderMix(action,confirm):renderCompanions(action,confirm,tools);
@@ -823,7 +844,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
     {careInsideCutaway&&canRelocate&&!showWater&&<button type="button" disabled={disabled||busy||!!offer} onClick={()=>setRequestedPanel("life")}>Voir les habitants</button>}
     {showWater&&!careInsideCutaway&&<button type="button" disabled={disabled||busy||!!offer} data-bed-open-water onClick={()=>onOpenWater?.()}>Voir l’arrosage</button>}
    </div>}
-   {!careInsideCutaway&&offer?.command.action==="bed-relocate-fauna"&&confirmation}
+   {!careInsideCutaway&&(offer?.command.action==="bed-relocate-fauna"||offer?.command.action==="bed-fauna-remove-excess")&&confirmation}
    {!careInsideCutaway&&<>{living.companionOptions&&<div id={dashboardId+"-companions"} hidden={dashboard!=="companions"} className={mixStyles.dashboardDetail}>
     {renderCompanions(choose,offer?.inCutaway?null:offerCard)}
    </div>}
