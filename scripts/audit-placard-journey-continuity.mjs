@@ -1176,8 +1176,7 @@ if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit 
       await layout();
       // Re-open the exact in-bac reserve shown on iPhone and apply one stocked input.
       await press(badge);
-      const reserve=ecosystem+' [data-bed-care=health] [data-zone-care-reserve]';
-      await press(reserve+' > details > summary');
+      const reserve=ecosystem+' [data-bed-care=health] [data-care-stock-only]';
       await press(reserve+' [data-incident-category=input]');
       const products=['CARE-COMPOST-TEA','CARE-TERRALBA-FRASS-N','CARE-TERRALBA-EPSOM','CARE-TERRALBA-K51'];
       for(const code of products){
