@@ -34,6 +34,17 @@
       "warehouse-v2.webp"
     ]
   },
+  "mobileJournal": {
+    "date": "2026-12-22",
+    "generator": "OpenAI ImageGen",
+    "sourceSha256": "3950242f82c750a6f9f37c5a709382f62aaca995897e423b918356a3ea02f996",
+    "usage": "Le Journal dans le menu mobile des Chanvriers Bretons. Journal plié aux initiales LCB. Le carnet de Kanab Quest reste inchangé.",
+    "processing": "Export WebP transparent de 112 × 112 pixels avec Sharp, qualité 93, alpha 100.",
+    "directory": "/placard/ui/navigation/",
+    "assets": [
+      "newspaper-v2.webp"
+    ]
+  },
   "quarterMenu": {
     "date": "2026-11-23",
     "directory": "/placard/ui/navigation/",
