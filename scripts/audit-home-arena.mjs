@@ -28,8 +28,8 @@ const modules = {
   'preview-pages': `export const useCmsPages=()=>({pages:location.search.includes('long')?Array.from({length:5},(_,i)=>({slug:'page-'+i,title:'Une histoire de chanvre et de producteurs '+i,navLabel:'',showInNav:true,position:i})):[]});`,
   'preview-store': `export const useCmsStore=()=>({store:{content:{profile:{}}}});`,
   'preview-drawer': `import React from 'react';export function CartDrawer({open,onClose}){return open?React.createElement('div',{role:'dialog','data-cart-preview':true},React.createElement('button',{onClick:onClose},'Fermer le panier')):null}`,
-  'next/image': `import React from 'react'; export default function Image({src,fill,priority,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}) {return React.createElement('img',{...props,src:typeof src==='string'?src:src.src,style:{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}})}`,
-  'next/link': `import React from 'react'; export const useLinkStatus=()=>({pending:false}); export default function Link({prefetch,scroll,replace,...props}){return React.createElement('a',props)}`,
+  'next/image': `import React from 'react'; export default function Image({src,fill,priority,preload,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}) {return React.createElement('img',{...props,src:typeof src==='string'?src:src.src,style:{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}})}`,
+  'next/link': `import React from 'react'; export const useLinkStatus=()=>({pending:false}); export default function Link({prefetch,scroll,replace,onNavigate,...props}){return React.createElement('a',props)}`,
   'next/dynamic': `import React from 'react'; export default function dynamic(loader){const Component=React.lazy(()=>loader().then(m=>({default:m.default||m})));return props=>React.createElement(React.Suspense,{fallback:null},React.createElement(Component,props))}`,
   'preview-navigation': `export const NavigationPending=()=>null; export const useRouter=()=>({push:()=>{},replace:()=>{},refresh:()=>{}});`,
   'next/navigation': `export const usePathname=()=>location.search.includes('inner')?'/boutique':location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);export const useRouter=()=>({push:()=>{},replace:()=>{},refresh:()=>{}});`,
@@ -50,12 +50,23 @@ try {
     await page.setViewport({width,height:1000});await page.goto('http://127.0.0.1:3225/',{waitUntil:'networkidle0'});
     await page.waitForSelector('#products article');await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.$$eval('h1',items=>items.length),1);
-    assert.equal(await page.$$eval('#products article',items=>items.length),3);
+    assert.equal(await page.$$eval('#products article',items=>items.length),4);
+    assert.match(await page.$eval('h1',item=>item.textContent), /En direct des producteurs/);
+    assert(await page.$eval('img[src="/etal-breton.webp"]',img=>img.naturalWidth>0));
+    const shelf='#etal-produits', pair='button[aria-controls="etal-produits"]';
+    if(width<900){
+      await page.click(pair);
+      await page.waitForFunction(selector=>{const row=document.querySelector(selector);return row.scrollLeft>0 && row.scrollLeft+row.clientWidth>=row.scrollWidth-1;},{},shelf);
+      await page.click(pair);
+      await page.waitForFunction(selector=>document.querySelector(selector).scrollLeft===0,{},shelf);
+    }else{
+      assert(await page.$eval(shelf,el=>el.scrollWidth<=el.clientWidth+1));
+    }
     assert.equal(await page.$$eval('#badge-fidelite-home [data-badge-tone]',items=>items.length),5);
     assert.equal(await page.$eval('[data-tutorial="home-hero"]',el=>getComputedStyle(el).backgroundColor),'rgb(255, 250, 241)');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflow '+width);
     assert(await page.$$eval('[class*="heroActions"] a',links=>links.every(link=>link.getBoundingClientRect().height>=44)));
-    if(width===1440)assert.equal(await page.$eval('header .game-brand',el=>getComputedStyle(el).color),'rgb(255, 250, 241)');
+    if(width===1440)assert.equal(await page.$eval('header .game-brand',el=>getComputedStyle(el).color),'rgb(0, 63, 48)');
     await page.screenshot({path:resolve(output,`home-${width}.png`),fullPage:true});
     for(const section of ['badge-fidelite-home','cultures-saison'])await (await page.$('#'+section)).screenshot({path:resolve(output,`${section}-${width}.png`)});
     await (await page.$('[data-tutorial="home-hero"]')).screenshot({path:resolve(output,`hero-${width}.png`)});
@@ -86,5 +97,5 @@ try {
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   assert(await page.$eval('[class*="primaryCta"]',el=>parseFloat(getComputedStyle(el).transitionDuration)<=.001));
   assert.deepEqual(videoRequests,[]);
-  assert.deepEqual(errors,[]);console.log(JSON.stringify(layout));console.log('Home passed: 320/390/768/1440px, three stock cards, compact loyalty emblems, cart, photo, anchors, mobile menu, empty/hidden/long CMS content, guest/member links and reduced motion; no video requested.');
+  assert.deepEqual(errors,[]);console.log(JSON.stringify(layout));console.log('Home passed: 320/390/768/1440px, four stock cards, compact loyalty emblems, cart, photo, anchors, mobile menu, empty/hidden/long CMS content, guest/member links and reduced motion; no video requested.');
 }finally{await browser?.close();await server.close();}

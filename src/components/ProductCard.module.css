@@ -311,3 +311,22 @@
     transition: none;
   }
 }
+
+/* The illustrated shelf keeps the shop's controls and stock information. */
+.card[data-home-featured] .media { aspect-ratio: 1.75 !important; }
+.card[data-home-featured] .body { padding: 6px clamp(8px, 5cqi, 16px) 10px; gap: 4px; }
+.card[data-home-featured] .title { color: #006a59; font-size: clamp(18px, 10.7cqi, 28px); letter-spacing: -.025em; }
+.card[data-home-featured] .actions { margin-top: auto; }
+.card[data-home-featured] .media img { object-fit: contain; }
+.card[data-home-featured] .categoryRow { gap: 2px 6px; }
+.card[data-home-featured] .media .categoryRow {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 3;
+  pointer-events: none;
+}
+@media (max-width: 480px) {
+  .card[data-home-featured] .media { aspect-ratio: 1.92 !important; }
+  .card[data-home-featured] .body { padding-block: 4px 8px; gap: 3px; }
+}

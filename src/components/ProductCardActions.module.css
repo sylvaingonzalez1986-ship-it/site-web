@@ -61,3 +61,63 @@
 @container (max-width: 240px) {
   .compactPurchase .controls > div { grid-template-columns: 44px minmax(0, 1fr) 44px; }
 }
+
+/* On the home shelf keep price, availability and both actions in view. */
+[data-home-featured] .compactPurchase {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 4px;
+  padding-top: 4px;
+}
+[data-home-featured] .stock { margin: 0; font-size: .69rem; }
+[data-home-featured] .controls {
+  margin-top: 2px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 3px;
+  align-items: stretch;
+}
+[data-home-featured] .controls > div:not(.compactSecondary) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(36px, 44px) minmax(0, 1fr) minmax(36px, 44px);
+  gap: 2px;
+}
+[data-home-featured] .controls > div :is(input, button) { width: 100%; height: 44px; min-width: 0; }
+[data-home-featured] .controls > :is(a, button) {
+  font-size: clamp(.65rem, 5cqi, .81rem);
+  gap: 2px;
+  letter-spacing: 0;
+  padding: .35rem .2rem;
+  overflow-wrap: anywhere;
+}
+[data-home-featured] .controls > a:only-child { grid-column: 1 / -1; }
+[data-home-featured] .controls:has(.compactSecondary) {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, .86fr) minmax(0, 1.3fr);
+}
+[data-home-featured] .controls .compactSecondary {
+  display: contents;
+}
+[data-home-featured] .controls .compactSecondary button {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  padding: .3rem .1rem;
+  font-size: .73rem;
+  letter-spacing: 0;
+}
+[data-home-featured] .compactSecondary button:nth-child(2) { grid-column: 1 / -1; }
+@container (max-width: 240px) {
+  [data-home-featured] .controls:has(.compactSecondary) :is(a, button:not([data-ui-commerce="quantity-control"])) {
+    font: 800 clamp(.71rem, 8cqi, 1rem)/1.1 var(--font-display), sans-serif;
+    padding-inline: 1px;
+    --site-ui-edge: 7px;
+  }
+  [data-home-featured] .controls > button svg { display: none; }
+}
+@container (max-width: 164px) {
+  [data-home-featured] .controls > div:not(.compactSecondary) { grid-template-columns: 35px minmax(0, 1fr) 35px; }
+}

@@ -21,11 +21,11 @@ function flowers(count: number): Product[] {
 }
 
 describe("home featured products", () => {
-  it("pins the actual Small Bud product first without altering its price, and rotates both flower cards", () => {
+  it("pins the actual Small Bud product first without altering its price, and rotates three other flowers", () => {
     const products = [...flowers(7), smallBud];
     const today = getHomeFeaturedProducts(products, day);
     const tomorrow = getHomeFeaturedProducts(products, day + 1);
-    expect(today).toHaveLength(3);
+    expect(today).toHaveLength(4);
     expect(today[0]).toBe(smallBud);
     expect(tomorrow[0]).toBe(smallBud);
     expect(today[0].price).toBe(1);
@@ -40,18 +40,33 @@ describe("home featured products", () => {
     expect(rotation("2026-12-05T23:00:00Z")).not.toEqual(rotation("2026-12-05T22:59:59Z"));
   });
 
-  it.each([5, 6, 7, 8])("gives all %i available flowers equal exposure", count => {
+  it.each([3, 4, 5, 6, 7, 8, 9, 12])("gives all %i rotating flowers equal exposure in every slot", count => {
     const selection = flowers(count);
-    const appearances = new Map(selection.map(product => [product.id, 0]));
+    const appearances = [new Set<Product>(), new Set<Product>(), new Set<Product>()];
     for (let offset = 0; offset < count; offset++) {
       const current = getHomeFeaturedProducts([smallBud, ...selection], day + offset);
-      expect(current).toHaveLength(3);
+      expect(current).toHaveLength(4);
+      expect(new Set(current).size).toBe(4);
       expect(current[0]).toBe(smallBud);
-      for (const product of current.slice(1)) {
-        appearances.set(product.id, appearances.get(product.id)! + 1);
-      }
+      current.slice(1).forEach((product, slot) => appearances[slot].add(product));
     }
-    expect([...appearances.values()]).toEqual(selection.map(() => 2));
+    for (const slot of appearances) expect(slot).toEqual(new Set(selection));
+  });
+
+  it("fills all four slots when Small Bud is sold out and rotates both mobile positions fairly", () => {
+    const selection = flowers(8);
+    const products = [...selection, { ...smallBud, stockQuantity: 0 }];
+    const cycle = selection.map((_, offset) => getHomeFeaturedProducts(products, day + offset));
+    for (const current of cycle) expect(current).toHaveLength(4);
+    expect(cycle[1].every(product => !cycle[0].includes(product))).toBe(true);
+    for (const slot of [0, 1]) {
+      expect(new Set(cycle.map(current => current[slot]))).toEqual(new Set(selection));
+    }
+  });
+
+  it("handles an empty catalogue and a single pinned product", () => {
+    expect(getHomeFeaturedProducts([], day)).toEqual([]);
+    expect(getHomeFeaturedProducts([smallBud], day)).toEqual([smallBud]);
   });
 
   it("does not display a sold-out featured product or use non-flowers and packs to fill gaps", () => {
@@ -78,11 +93,11 @@ describe("home featured products", () => {
     ], day)).toEqual([smallBud, available]);
   });
 
-  it("shows a different pair when only three other flowers are available", () => {
-    const products = [smallBud, ...flowers(3)];
+  it("changes as many cards as possible when only four other flowers are available", () => {
+    const products = [smallBud, ...flowers(4)];
     const today = getHomeFeaturedProducts(products, day);
     const tomorrow = getHomeFeaturedProducts(products, day + 1);
-    expect(tomorrow).toHaveLength(3);
+    expect(tomorrow).toHaveLength(4);
     expect(tomorrow.slice(1).filter(product => !today.includes(product))).toHaveLength(1);
   });
 });

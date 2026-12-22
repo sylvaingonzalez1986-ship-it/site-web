@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
-import { Award, Truck } from "lucide-react";
+import { ArrowRight, Award, Truck } from "lucide-react";
 import { LoyaltyBadgeIllustration } from "@/components/account/LoyaltyBadgeIllustration";
 import { buildEmptyLoyaltySummary } from "@/lib/loyalty";
 import styles from "./HomeEditorialExperience.module.css";
+import rewards from "./HomeRewardsSection.module.css";
 
 import { useCart } from "@/context/CartContext";
 
@@ -20,22 +22,25 @@ export function HomeBadgePromoBand({ zIndex, compact = false }: HomeBadgePromoBa
   const badgeCtaHref = !authLoading && isAuthenticated ? "/profil?tab=fidelite" : "/fidelite";
 
   if (compact) return (
-    <div id="badge-fidelite-home" data-tutorial="badge-promo-band" className={styles.loyaltyCompact}>
-      <Award size={20} aria-hidden="true" />
-      <div>
-        <h4>Fidélité</h4>
-        <p><strong>1 € dépensé = 1 point.</strong> Des remises et des avantages de livraison selon ton palier.</p>
-        <ol className={styles.loyaltyCompactMedals} aria-label="Les cinq paliers de fidélité">
-          {loyaltyBadges.map((badge) => (
-            <li key={badge.id} title={badge.label}>
-              <LoyaltyBadgeIllustration badgeId={badge.id} unlocked size="xs" />
-              <span className="sr-only">{badge.label}</span>
-            </li>
-          ))}
-        </ol>
-        <Link href={badgeCtaHref}>Voir les paliers</Link>
-      </div>
-    </div>
+    <article id="badge-fidelite-home" aria-labelledby="home-loyalty-title" data-tutorial="badge-promo-band"
+      className={`${rewards.card} ${rewards.loyalty}`}>
+      <Image className={rewards.mascot} src="/mascots/loyalty-progress.png" alt="" width={210} height={210} sizes="210px" />
+      <p className={rewards.kicker}><Award size={17} aria-hidden="true" /> Fidélité</p>
+      <h3 id="home-loyalty-title">Mes avantages</h3>
+      <p className={rewards.rate}>1 € dépensé = 1 point</p>
+      <ol className={rewards.medals} aria-label="Les cinq paliers de fidélité">
+        {loyaltyBadges.map((badge) => (
+          <li key={badge.id} title={badge.label}>
+            <LoyaltyBadgeIllustration badgeId={badge.id} unlocked size="xs" />
+            <span className="sr-only">{badge.label}</span>
+          </li>
+        ))}
+      </ol>
+      <p className={rewards.description}>Des remises et des avantages de livraison selon ton palier.</p>
+      <Link href={badgeCtaHref} className={rewards.action}>
+        Voir les paliers <ArrowRight size={17} aria-hidden="true" />
+      </Link>
+    </article>
   );
 
   return (

@@ -4,7 +4,7 @@ import { SMALL_BUD_MIX_ID } from "./product-discovery";
 import { rotateProductsForDay } from "./product-rotation";
 import { isProductInStock } from "./product-stock";
 
-const ROTATING_SLOTS = 2;
+const FEATURED_SLOTS = 4;
 
 export function getHomeFeaturedProducts(products: Product[], day: number): Product[] {
   const availableFlowers = products.filter(product =>
@@ -16,11 +16,13 @@ export function getHomeFeaturedProducts(products: Product[], day: number): Produ
     product.id !== SMALL_BUD_MIX_ID && getProductDedupKey(product) !== pinnedKey,
   ));
 
-  // Advance by two when possible so both cards change at midnight in Paris.
-  // With fewer than four candidates, change as much of the pair as stock allows.
-  const dayOffset = day * (rotatingFlowers.length >= 2 * ROTATING_SLOTS ? ROTATING_SLOTS : 1);
-  const dailyFlowers = rotateProductsForDay(rotatingFlowers, dayOffset, "home:featured")
-    .slice(0, ROTATING_SLOTS);
+  // Advance by one so every flower reaches the first mobile row. Space the
+  // picks evenly so the entire rotating selection changes when stock allows.
+  const rotated = rotateProductsForDay(rotatingFlowers, day, "home:featured");
+  const slots = Math.min(FEATURED_SLOTS - (smallBud ? 1 : 0), rotated.length);
+  const dailyFlowers = Array.from({ length: slots }, (_, index) =>
+    rotated[Math.floor(index * rotated.length / slots)],
+  );
 
   return smallBud ? [smallBud, ...dailyFlowers] : dailyFlowers;
 }

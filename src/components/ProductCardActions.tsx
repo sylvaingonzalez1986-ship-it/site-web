@@ -107,6 +107,7 @@ export function ProductCardActions({
       )}
     </>
   );
+  const onShelf = compactMarket && origin?.surface === "home";
   const analysis = getProductAnalysisPublication(product);
   const analysisUrl = analysis.matchUnverified ? null : analysis.url;
   const secondaryControls = (analysisUrl || product.videoUrl) && (
@@ -202,11 +203,12 @@ export function ProductCardActions({
             {inStock ? addButtonLabel : getUnavailableProductLabel(product)}
           </button>}
           {compactMarket && viewProduct}
+          {onShelf && secondaryControls}
         </div>
       </div>
 
       {compactMarket && feedback}
-      {compactMarket && secondaryControls}
+      {compactMarket && !onShelf && secondaryControls}
 
       {analysisUrl && (
         <ProductAnalysisModal

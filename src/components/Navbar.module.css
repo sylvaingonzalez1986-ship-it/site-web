@@ -30,7 +30,7 @@
 @media (min-width: 768px) {
   .header:global(.game-navbar) { padding: calc(12px + env(safe-area-inset-top, 0px)) 0 12px; }
   .header:global(.game-navbar)[data-announcement] { padding-top: 12px; }
-  .header[data-announcement]:not(:global(.is-scrolled)) :global(.game-brand) { color: #fffaf1; }
+  .header[data-announcement]:not(:global(.is-scrolled)) :global(.game-brand) { color: #003f30; }
   .header .bar { gap: 12px; }
   .header .desktopNav { gap: 2px; min-width: 0; }
   .desktopNav :global(.nav-link), .moreMenu summary { min-height: 44px; padding: .5rem .55rem; font-size: .78rem; letter-spacing: .015em; }
@@ -101,4 +101,18 @@
   letter-spacing: .08em;
   text-align: center;
   text-transform: uppercase;
+}
+
+/* Only the homepage has the announcement above its navigation. */
+@media (max-width: 767px) {
+  .header:global(.game-navbar)[data-announcement] .bar:global(.retro-container) {
+    min-height: 60px;
+    padding-block: 6px;
+  }
+}
+@media (min-width: 768px) {
+  .header:global(.game-navbar)[data-announcement]:not(:global(.is-scrolled)) {
+    background: #fffaf1;
+    border-bottom: 2px solid #003f30;
+  }
 }

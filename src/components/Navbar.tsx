@@ -24,7 +24,7 @@ const baseLinks = [
   { href: "/blog", label: "Le Journal" },
 ];
 
-const announcementMessage = "Du chanvre. Des copains. Des origines claires.";
+const announcementMessage = "Du chanvre, des origines claires, 100 % naturel";
 
 function AnnouncementBanner() {
   return <aside className="announcement-banner"><p className={styles.announcementStatic}>{announcementMessage}</p></aside>;

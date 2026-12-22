@@ -6,6 +6,7 @@ import { ContactEmailButton } from "@/components/ContactEmailButton";
 import { CustomSection } from "@/components/CustomSection";
 import { ProductCard } from "@/components/ProductCard";
 import { ShopResultsRestore } from "@/components/boutique/ShopResultsRestore";
+import { HomeProductShelf } from "./HomeProductShelf";
 import { HomeRewardsSection } from "@/components/home/HomeRewardsSection";
 import { CBD_NATUREL_CANONICAL_ANSWER } from "@/lib/cbd-natural-answer";
 import { getOwnProducer, resolveProductProducer } from "@/lib/own-producer";
@@ -52,67 +53,32 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
         <ShopResultsRestore fallbackHeadingId={showFeaturedProducts ? "produits-title" : "accueil-titre"} />
       </Suspense>
       <section className={styles.hero} data-tutorial="home-hero">
-        <div className={styles.heroNoise} aria-hidden="true" />
+        <div className={styles.cover}>
+          <Image
+            src="/etal-breton.webp"
+            alt="Sylvain à l’étal, devant ses cultures de chanvre en Bretagne"
+            fill
+            sizes="(max-width: 650px) 125vw, 100vw"
+            preload
+          />
+        </div>
         <div className={`retro-container ${styles.heroGrid}`}>
           <div className={styles.heroCopy}>
-            <p className={styles.eyebrow} data-ui-shape="panel"><Sprout size={16} aria-hidden="true" /> De la graine au marché</p>
+            <p className={styles.eyebrow} data-ui-shape="panel">
+              <Sprout size={16} aria-hidden="true" /> Chanvre CBD naturel
+            </p>
             <h1 id="accueil-titre" tabIndex={-1} className={styles.heroTitle}>
-              Du CBD vrai.
-              <span>Au prix juste.</span>
+              En direct des <span>producteurs.</span>
             </h1>
-
-            <p className={styles.heroLead}>Notre récolte bretonne et celles des copains cultivateurs. Un prix juste, dès le premier gramme.</p>
-            <div className={styles.heroRule} aria-hidden="true" />
-
-            <div className={styles.mobileHeroStage} data-ui-shape="panel" aria-hidden="true">
-              <span className={styles.mobileSun} />
-              <span className={styles.mobilePriceStamp} data-ui-shape="panel">
-                <strong>CBD</strong>
-                <small>origine identifiée</small>
-              </span>
-              <Image
-                src="/mascots/home-welcome.png"
-                alt=""
-                width={1122}
-                height={1402}
-                sizes="112px"
-                className={styles.mobileHeroMascot}
-              />
-            </div>
-
+            <p className={styles.heroLead}>Notre récolte bretonne et celles des copains cultivateurs.</p>
             <div className={styles.heroActions}>
               <Link href="/boutique" className={styles.primaryCta} data-ui-shape="control">
-                {shopLabel}
-                <ArrowRight aria-hidden="true" />
+                {shopLabel} <ArrowRight aria-hidden="true" />
               </Link>
               <Link href="#ticket-grattage-home" className={styles.heroRewardsLink}>
-                Jeux &amp; avantages
-                <ArrowDownRight aria-hidden="true" />
+                Jeux &amp; récompenses <ArrowDownRight aria-hidden="true" />
               </Link>
             </div>
-
-            <ul className={styles.heroProofs} aria-label="Nos engagements essentiels">
-              <li><Check aria-hidden="true" /> Direct producteur</li>
-              <li><Check aria-hidden="true" /> Analyses disponibles</li>
-              <li><Check aria-hidden="true" /> Livraison France</li>
-            </ul>
-          </div>
-
-          <div className={styles.heroStage} data-ui-shape="panel" aria-label="Sylvain, producteur de chanvre breton">
-            <span className={styles.priceStamp} data-ui-shape="panel">
-              <strong>CBD</strong>
-              <small>origine identifiée</small>
-            </span>
-            <span className={styles.sun} aria-hidden="true" />
-            <Image
-              src="/mascots/home-welcome.png"
-              alt="Sylvain, producteur de CBD naturel en Bretagne"
-              width={1122}
-              height={1402}
-              priority
-              sizes="(max-width: 767px) 82vw, 42vw"
-              className={styles.heroMascot}
-            />
           </div>
         </div>
       </section>
@@ -120,42 +86,45 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
       {showFeaturedProducts && (
         <section id="products" className={styles.products} aria-labelledby="produits-title">
           <div className="retro-container">
-            <div className={styles.productsHeader}>
-              <div>
+            <HomeProductShelf count={featuredProducts.length} heading={
+              <>
                 <h2 id="produits-title" tabIndex={-1} className={styles.sectionTitle}>
                   Sur <span>l’étal.</span>
                 </h2>
-              </div>
-              <Link href="/boutique" className={styles.textLink} data-ui-shape="control">
-                Voir tout le Marché <ArrowRight aria-hidden="true" />
-              </Link>
-            </div>
-
-            {featuredProducts.length > 0 ? (
-              <div className={styles.productGrid}>
-                {featuredProducts.map((product, index) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    compactMarket
-                    producer={resolveProductProducer(product, producerById, ownProducer)}
-                    addButtonLabel={home.productsAddButtonLabel.trim() || "Ajouter au panier"}
-                    lowStockThresholdGrams={content.boutique.lowStockThresholdGrams}
-                    imagePriority={index === 0}
-                    origin={{ surface: "home", selection: "featured" }}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className={styles.emptyProducts} data-ui-shape="panel">
-                Les récoltes arrivent bientôt. En attendant, découvre toute notre démarche.
-              </div>
-            )}
+                <Link href="/boutique" className={styles.textLink} data-ui-shape="control">
+                  Tout le marché <ArrowRight aria-hidden="true" />
+                </Link>
+              </>
+            }>
+              {featuredProducts.length > 0 ? featuredProducts.map((product, index) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  compactMarket
+                  producer={resolveProductProducer(product, producerById, ownProducer)}
+                  addButtonLabel={home.productsAddButtonLabel.trim() || "Ajouter au panier"}
+                  lowStockThresholdGrams={content.boutique.lowStockThresholdGrams}
+                  imagePriority={index === 0}
+                  origin={{ surface: "home", selection: "featured" }}
+                />
+              )) : (
+                <div className={styles.emptyProducts} data-ui-shape="panel">
+                  Les récoltes arrivent bientôt. En attendant, découvre toute notre démarche.
+                </div>
+              )}
+            </HomeProductShelf>
           </div>
         </section>
       )}
 
       <HomeRewardsSection gameOpen={gameOpen} seasonPrizesOpen={seasonPrizesOpen} />
+
+      <ul className={`retro-container ${styles.heroProofs}`} aria-label="Nos engagements essentiels">
+        <li><Check aria-hidden="true" /> Direct producteur</li>
+        <li><Check aria-hidden="true" /> Prix juste dès 1 g</li>
+        <li><Check aria-hidden="true" /> Analyses disponibles</li>
+        <li><Check aria-hidden="true" /> Livraison France</li>
+      </ul>
 
       <section id="notre-philosophie" className={styles.farm} aria-labelledby="philosophie-title">
         <div className={`retro-container ${styles.farmGrid}${seasonPhoto ? "" : ` ${styles.farmNoPhoto}`}`}>

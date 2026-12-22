@@ -70,6 +70,8 @@ export function ProductCard({
   origin: listOrigin,
   compactMarket = false,
 }: ProductCardProps) {
+  const onShelf = listOrigin?.surface === "home";
+  const imageSizes = onShelf ? "(max-width: 899px) 46vw, 23vw" : IMAGE_SIZES;
   const allImages = product.images?.length ? product.images : [product.image];
   const firstImage = allImages[0];
   const hasMultipleImages = allImages.length > 1;
@@ -102,9 +104,10 @@ export function ProductCard({
       ? Math.floor(Number(product.bonusPoints))
       : 0;
 
+  const cultureOnPhoto = onShelf && !hasMultipleImages && !safeBonusPoints;
   const category = (
     <div className={styles.categoryRow}>
-      <p className={styles.category}>{categoryLabels[product.category]}</p>
+      {!onShelf && <p className={styles.category}>{categoryLabels[product.category]}</p>}
       {showCultureBadge && (
         <ProductCultureBadge
           cultureMode={product.cultureMode!}
@@ -136,7 +139,7 @@ export function ProductCard({
   );
 
   return (
-    <article id={origin ? shopCardId(origin) : undefined} data-shop-product-id={product.id} data-ui-commerce="product-card" data-ui-shape="panel" className={`product-card group ${styles.card}${compactMarket ? ` ${styles.compactMarket}` : ""}`} data-world="market">
+    <article id={origin ? shopCardId(origin) : undefined} data-shop-product-id={product.id} data-home-featured={onShelf || undefined} data-ui-commerce="product-card" data-ui-shape="panel" className={`product-card group ${styles.card}${compactMarket ? ` ${styles.compactMarket}` : ""}`} data-world="market">
       {/* Keep the single photo server-rendered; its zoom trigger is interactive. */}
       {hasMultipleImages ? (
         <ProductImageCarousel
@@ -147,7 +150,7 @@ export function ProductCard({
           promoText={hasPromo ? `Moins ${product.promoPercent}%` : undefined}
           priority={imagePriority}
           className={`${styles.media} ${photoStyles.frame}`}
-          sizes={IMAGE_SIZES}
+          sizes={imageSizes}
         />
       ) : (
         <div className={`${styles.media} ${photoStyles.frame}`} data-product-photo="single">
@@ -156,12 +159,13 @@ export function ProductCard({
               src={firstImage}
               alt={product.name}
               fill
-              sizes={IMAGE_SIZES}
+              sizes={imageSizes}
               preload={imagePriority}
               className={`object-cover transition-transform duration-300 group-hover:scale-105 ${photoStyles.image}`}
             />
           </div>
           <ProductImageZoom src={firstImage} productName={product.name} />
+          {cultureOnPhoto && category}
           {product.badge && (
             <span className="pointer-events-none absolute left-3 top-4 z-10 border-2 border-[#1a1a1a] bg-[#f7f4ee] px-3 py-1 text-xs font-black uppercase tracking-wide">
               {product.badge}
@@ -204,7 +208,7 @@ export function ProductCard({
             </span>
           )}
         </div>
-        {compactMarket ? <>{producerInfo}{category}<ProductAromas product={product} compact /></> : <div className={styles.description}>{product.description}</div>}
+        {compactMarket ? <>{producerInfo}{!cultureOnPhoto && category}{!onShelf && <ProductAromas product={product} compact />}</> : <div className={styles.description}>{product.description}</div>}
 
         {!compactMarket && tastingSummary && tastingEntry ? (
           <details data-ui-commerce="paper" data-ui-shape="panel" className={styles.tasting}>
