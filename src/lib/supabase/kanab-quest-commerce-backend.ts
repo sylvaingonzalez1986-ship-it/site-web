@@ -100,6 +100,7 @@ function databaseError(message: string, operation?: string): never {
     online_computer_required: "Achète d’abord l’ordinateur dans la boutique.",
     online_cash: "Trésorerie insuffisante pour cette opération.",
     online_listing_unknown: "Cette annonce n’existe plus ou ne t’appartient pas.",
+    online_work_pending: "Ce travail a été payé. Attends son échéance dans ton commerce avant de modifier cette opération.",
     online_listing_inactive: "Cette annonce ne peut pas être modifiée dans son état actuel.",
     online_tier_unknown: "Cette formule de site n’existe pas.",
     online_progression_required: operation === "start-marketing" ? "Cette campagne n’est pas encore disponible : respecte son délai et ses commandes requises. Une récolte et le lancement de marque se présentent une seule fois." : "Développe encore ton commerce avant cette amélioration.",
@@ -197,7 +198,7 @@ async function getProspectedShops(userId: string) {
   const value = result.data;
   if (!value || typeof value.prospecting !== "object" || !value.prospecting || !Array.isArray(value.used)
     || !value.used.every((id: unknown) => typeof id === "string")) return undefined;
-  return { contacts: getKqProspectedShops(value.prospecting, value.used), pricing: value.pricingVersion === 1 };
+  return { contacts: getKqProspectedShops(value.prospecting, value.used, value.relationVersion === 1 && value.relations && typeof value.relations === "object" ? value.relations : undefined), pricing: value.pricingVersion === 1 };
 }
 
 export async function getKqCommerceSnapshot(userId: string, shopOnly = false) {

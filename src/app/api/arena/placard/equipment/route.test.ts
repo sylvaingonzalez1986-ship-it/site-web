@@ -136,6 +136,12 @@ describe("individual tent equipment endpoints", () => {
     expect(await response.json()).toMatchObject({ storageCapacity: { freeUnits: 1000, totalUnits: 2000 },
       businessClock: { startedAt: "2026-10-10T12:00:00Z", serverNow: "2026-10-10T16:00:00Z" } });
   });
+  it("returns the same trusted clock cutover as storage for the village", async () => {
+    const gameClockCutoverAt = "2026-10-10T14:00:00Z";
+    mocks.storage.mockResolvedValueOnce({ capacity: { freeUnits: 1000, totalUnits: 2000 }, businessStartedAt: "2026-10-10T12:00:00Z", serverNow: "2026-10-10T16:00:00Z", gameClockCutoverAt });
+    const response = await GET(new Request("http://localhost/api/arena/placard/equipment"));
+    expect(await response.json()).toMatchObject({ businessClock: { startedAt: "2026-10-10T12:00:00Z", serverNow: "2026-10-10T16:00:00Z", gameClockCutoverAt } });
+  });
   it("keeps equipment available with an explicit missing storage estimate", async () => {
     mocks.storage.mockRejectedValueOnce(new Error("storage unavailable"));
     const response = await GET(new Request("http://localhost/api/arena/placard/equipment"));

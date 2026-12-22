@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { ArrowRight, Check, LockKeyhole, Package, Paintbrush, Store } from "lucide-react";
 import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
+import { formatKqCommerceWorkRemaining, getKqCommerceWorkOrders } from "@/lib/kanab-quest-commerce-work";
 import { kqGameElapsedMs } from "@/lib/kanab-quest-game-clock";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_MERCH_MODULES, KQ_MERCH_PRODUCTS, getKqMerchModuleEligibility, getKqMerchSlots } from "@/lib/kanab-quest-merch";
@@ -40,6 +41,8 @@ export function KqMerchProductEditor({ data, online, product, inventoryReady, bu
   const owned = modulesReady && merch.modules.includes(collection.code);
   const cashCents = Number.isSafeInteger(data.cashCents) && data.cashCents >= 0 ? data.cashCents : null;
   const stockQuantity = ready ? entry?.quantity ?? 0 : null;
+  const pending = getKqCommerceWorkOrders(online).filter(order => order.kind === "merch" && order.target === product.code);
+  const pendingUnits = pending.reduce((sum, order) => sum + (order.quantity ?? 0), 0);
   const level = KQ_ONLINE_SITE_TIERS.find(tier => tier.code === online.site.tier)?.level ?? null;
   const slots = getKqMerchSlots(online);
   const otherActive = activity.active?.filter(item => item.code !== product.code).length ?? null;
@@ -69,7 +72,7 @@ export function KqMerchProductEditor({ data, online, product, inventoryReady, bu
             : !brandingKnown ? "Identité de marque indisponible : actualise la boutique."
               : online.upgrades?.branding !== true ? "Crée ton identité de marque avant de fabriquer."
             : !validQuantity || stockCostCents === null ? "Choisis une quantité entre 1 et 500 articles."
-              : stockQuantity + quantity > 500 ? `Maximum 500 articles par référence : il reste ${number(Math.max(0, 500 - stockQuantity))} places.`
+              : stockQuantity + pendingUnits + quantity > 500 ? `Maximum 500 articles par référence, fabrication comprise : il reste ${number(Math.max(0, 500 - stockQuantity - pendingUnits))} places.`
                 : cashCents === null ? "Trésorerie indisponible : actualise la boutique."
                   : cashCents < stockCostCents ? `Il manque ${formatKqCash(stockCostCents - cashCents)} pour cette série.` : null;
   // The activity reader validates audience and studio inputs before returning a forecast.
@@ -83,7 +86,7 @@ export function KqMerchProductEditor({ data, online, product, inventoryReady, bu
   const fees = validPrice ? Math.round(priceCents * .025) : null;
   const margin = fees === null ? null : priceCents - product.unitCostCents - fees;
   const stage = !ready ? "unavailable" : !owned ? "locked" : !stockQuantity ? "stock" : row?.active ? "active" : "offer";
-  const status = !ready ? "État indisponible" : !stockQuantity ? "À fabriquer" : row?.active ? online.site.active === false ? "En vitrine · ventes suspendues" : online.site.active !== true ? "En vitrine · état du site indisponible" : "En vitrine" : "En réserve";
+  const status = !ready ? "État indisponible" : !stockQuantity ? pendingUnits > 0 ? "En fabrication" : "À fabriquer" : row?.active ? online.site.active === false ? "En vitrine · ventes suspendues" : online.site.active !== true ? "En vitrine · état du site indisponible" : "En vitrine" : "En réserve";
   const order = (title: string, description: string, command: string, payload: Record<string, unknown>, cost = 0) => onAsk(title, description, { action: "online", command, payload }, cost);
   const prerequisites = [
     { label: `Site niveau ${collection.minimumLevel}`, known: level !== null, met: level !== null && level >= collection.minimumLevel },
@@ -100,11 +103,12 @@ export function KqMerchProductEditor({ data, online, product, inventoryReady, bu
       <label htmlFor={`${id}-quantity`}>Quantité<select id={`${id}-quantity`} data-merch-quantity value={quantity} onChange={event => setQuantity(Number(event.target.value))} disabled={busy || !ready || !owned}>{[1, 5, 10, 25, 50, 100].map(amount => <option key={amount} value={amount}>{amount} article{amount > 1 ? "s" : ""}</option>)}</select></label>
       <div><small>{formatKqCash(product.unitCostCents)} / article</small><strong data-merch-stock-cost>{stockCostCents === null ? "—" : formatKqCash(stockCostCents)}</strong><small>à payer maintenant</small></div>
     </div>
-    <p className={styles.hint}>Trésorerie disponible : {cashCents === null ? "indisponible" : formatKqCash(cashCents)}. Stock livré immédiatement.</p>
+    <p className={styles.hint}>Trésorerie disponible : {cashCents === null ? "indisponible" : formatKqCash(cashCents)}. {online.workVersion === 1 ? "Livraison après 2 jours de jeu." : "Stock livré immédiatement."}</p>
+    {pending.map(order => <p key={order.id} data-merch-work-pending className={styles.hint}>{number(order.quantity ?? 0)} article(s) déjà commandé(s) · {formatKqCommerceWorkRemaining(order, online.serverNow, data.gameClockCutoverAt)}.</p>)}
     {buyBlock ? <p className={styles.warning} data-merch-stock-blocker>{buyBlock}</p> : null}
     <button type="button" className={styles.primary} data-merch-buy-stock disabled={busy || Boolean(buyBlock)} onClick={() => {
       if (busy || buyBlock || stockCostCents === null) return;
-      order(`Fabriquer ${quantity} × ${product.name}`, `${quantity} articles à ${formatKqCash(product.unitCostCents)}, soit ${formatKqCash(stockCostCents)} débités maintenant. Stock disponible immédiatement ; aucun rachat des invendus. ${row?.active ? "La référence reste en vitrine au prix actuel." : "Choisis ensuite ton prix et mets la référence en vitrine."}`, "buy-merch-stock", { code: product.code, quantity }, stockCostCents);
+      order(`Fabriquer ${quantity} × ${product.name}`, `${quantity} articles à ${formatKqCash(product.unitCostCents)}, soit ${formatKqCash(stockCostCents)} débités maintenant. ${online.workVersion === 1 ? "Livraison après 2 jours de jeu" : "Stock disponible immédiatement"} ; aucun rachat des invendus. ${row?.active ? "La référence reste en vitrine au prix actuel." : "Choisis ensuite ton prix et mets la référence en vitrine."}`, "buy-merch-stock", { code: product.code, quantity }, stockCostCents);
     }}>Fabriquer{stockCostCents === null ? "" : ` · ${formatKqCash(stockCostCents)}`}<ArrowRight size={16} aria-hidden="true" /></button>
     <p className={styles.hint}>Fabrication payée d’avance, sans rachat des invendus. {stockQuantity === 0 ? "Ensuite : choisis ton prix et mets l’article en vitrine." : row?.active ? "Le prix en vitrine reste inchangé." : "Le nouveau stock restera en réserve."}</p>
   </section>;

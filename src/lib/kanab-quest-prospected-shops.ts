@@ -7,7 +7,7 @@ const profiles = [
   ["Boutique spécialisée", 400, 8, 30],
   ["Boutique indépendante", 600, 7, 6],
 ] as const;
-export type KqProspectedShop = { id: string; name: string; city: string; profile: string; capacityUnits: number; minimumQuality: number; served: boolean };
+export type KqProspectedShop = { id: string; name: string; city: string; profile: string; capacityUnits: number; minimumQuality: number; served: boolean; remainingUnits?: number; nextAvailableAt?: string };
 
 export function getKqProspectedShopName(id: string | null | undefined) {
   if (!id || !/^[a-z-]+:(?:[1-9]|10)$/.test(id)) return undefined;
@@ -15,14 +15,19 @@ export function getKqProspectedShopName(id: string | null | undefined) {
   return KQ_SHOP_CATALOG.find(row => row.id === cityId)?.names[Number(ordinal) - 1];
 }
 
-export function getKqProspectedShops(prospecting: Record<string, unknown>, used: string[]): KqProspectedShop[] {
+export function getKqProspectedShops(prospecting: Record<string, unknown>, used: string[], relations?: Record<string, unknown>): KqProspectedShop[] {
   return KQ_SHOP_CATALOG.flatMap(city => {
     const n = prospecting[city.id];
     if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 1) return [];
     return Array.from({ length: Math.min(n, city.names.length) }, (_, index) => {
       const [profile, capacityUnits, minimumQuality] = profiles[index % profiles.length];
       const id = `${city.id}:${index + 1}`;
-      return { id, name: city.names[index], city: city.city, profile, capacityUnits, minimumQuality, served: used.includes(id) };
+      const data = relations?.[id] as {remainingUnits?: unknown; nextAvailableAt?: unknown} | null | undefined;
+      const remaining = typeof data?.remainingUnits === "number" && Number.isSafeInteger(data.remainingUnits)
+        ? Math.max(0, Math.min(capacityUnits, data.remainingUnits)) : relations ? (used.includes(id) ? 0 : capacityUnits) : undefined;
+      const next = typeof data?.nextAvailableAt === "string" && Number.isFinite(Date.parse(data.nextAvailableAt)) ? data.nextAvailableAt : undefined;
+      return { id, name: city.names[index], city: city.city, profile, capacityUnits, minimumQuality,
+        served: used.includes(id), ...(remaining !== undefined ? {remainingUnits: remaining} : {}), ...(next ? {nextAvailableAt: next} : {}) };
     });
   });
 }
@@ -55,9 +60,10 @@ export function getKqShopPriceCeiling(shop: KqProspectedShop, quality: number, r
 }
 
 function getKqShopRejection(state: KqCommerceState, stock: KqCommerceStock, shop: KqProspectedShop, ask?: number) {
-  return shop.served ? "Cette boutique a déjà été livrée sur ce cycle."
+  return shop.served ? shop.remainingUnits !== undefined && shop.remainingUnits > 0 && shop.nextAvailableAt
+    ? "Cette boutique attend son prochain réapprovisionnement." : "Cette boutique a déjà été livrée sur ce cycle."
     : stock.route !== "raw" ? "Cette boutique reprend uniquement des fleurs entières."
-    : stock.juryScore < shop.minimumQuality ? `Il faut une note du jury d’au moins ${shop.minimumQuality.toLocaleString("fr-FR")}/10 pour cette boutique.`
+    : getKqCommerceStockQuality(stock) < shop.minimumQuality ? `Il faut une qualité actuelle d’au moins ${shop.minimumQuality.toLocaleString("fr-FR")}/10 pour cette boutique.`
     : ask !== undefined && (!state.online || state.online.version !== 1 || !isKqShopAskPrice(ask)) ? "Ce prix ne peut pas être utilisé pour ce lot."
     : ask !== undefined && ask > getKqShopPriceCeiling(shop, getKqCommerceStockQuality(stock), state.reputation)
       ? "Cette boutique ne reprend pas ce lot au prix proposé." : null;
@@ -65,10 +71,11 @@ function getKqShopRejection(state: KqCommerceState, stock: KqCommerceStock, shop
 
 export function quoteKqProspectedShop(state: KqCommerceState, stock: KqCommerceStock, shop: KqProspectedShop, units?: number, now?: number, ask?: number): KqCommerceOffer {
   const reason = getKqShopRejection(state, stock, shop, ask);
-  const offer = quoteKqCommerce(state, stock, "cbd-shop", "advised", reason ? 0 : Math.min(units ?? shop.capacityUnits, shop.capacityUnits), now,
+  const capacity = shop.remainingUnits ?? shop.capacityUnits;
+  const offer = quoteKqCommerce(state, stock, "cbd-shop", "advised", reason ? 0 : Math.min(units ?? capacity, capacity), now,
     reason ? undefined : ask);
   return reason || offer.reason ? {...offer, reason: offer.reason ?? reason, units:0, maxUnits:0, payoutCents:0}
-    : {...offer, ...(ask !== undefined ? {shopAskCentsPerGram:ask} : {}), maxUnits:Math.min(offer.maxUnits, shop.capacityUnits)};
+    : {...offer, ...(ask !== undefined ? {shopAskCentsPerGram:ask} : {}), maxUnits:Math.min(offer.maxUnits, capacity)};
 }
 
 export function previewKqShopNetwork(state: KqCommerceState, stock: KqCommerceStock, shops: KqProspectedShop[], ask: number, now?: number) {
@@ -76,6 +83,6 @@ export function previewKqShopNetwork(state: KqCommerceState, stock: KqCommerceSt
   const interested = base.reason ? [] : shops.filter(shop => !getKqShopRejection(state, stock, shop, ask));
   return {
     interested,
-    maxUnits: Math.min(base.maxUnits, interested.reduce((sum, shop) => sum + shop.capacityUnits, 0)),
+    maxUnits: Math.min(base.maxUnits, interested.reduce((sum, shop) => sum + (shop.remainingUnits ?? shop.capacityUnits), 0)),
   };
 }

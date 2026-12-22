@@ -10,6 +10,7 @@ import { getKqAdvertisingMultiplier } from "@/lib/kanab-quest-business";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_ONLINE_PACKAGING, estimateKqOnlineOffer, getKqOnlinePacketsBeforeQualityLimit, getKqOnlineSaleableHours } from "@/lib/kanab-quest-online";
 import { getKqShopActivity } from "@/lib/kanab-quest-shop-activity";
+import { formatKqCommerceGameMinutes, formatKqCommerceWorkRemaining, getKqCommerceWorkOrders, getKqPackingGameMinutes } from "@/lib/kanab-quest-commerce-work";
 import { getKqOnlineListingViewState, type KqOnlineListingViewState } from "@/lib/kanab-quest-online-listing-state";
 import { KqMerchActivity } from "./KqMerchActivity";
 import { KqOnlineSalesJournal } from "./KqOnlineSalesJournal";
@@ -48,8 +49,9 @@ function ListingCard({ listing, data, busy, onAsk, initialEditing = false }: { l
   }, [initialEditing]);
   const online = data.online!;
   const pack = KQ_ONLINE_PACKAGING.find(item => item.code === listing.packagingCode);
-  const isActive = listing.status === "active";
-  const resumable = listing.status === "paused" || listing.status === "closed";
+  const pending = getKqCommerceWorkOrders(online).find(order => order.kind === "pack" && order.listingId === listing.id);
+  const isActive = listing.status === "active" && !pending;
+  const resumable = !pending && (listing.status === "paused" || listing.status === "closed");
   const minimumQuality = getKqCommerceMinimumQuality(listing.route, "online")!;
   const viewState = getKqOnlineListingViewState(listing, online.site.active);
   const blocked = viewState === "blocked";
@@ -58,10 +60,11 @@ function ListingCard({ listing, data, busy, onAsk, initialEditing = false }: { l
   const ordersPerDay = (listing.offer?.ordersPerDay ?? forecast.ordersPerDay) * getKqOnlineClock(online.serverNow, data.gameClockCutoverAt).dailyFactor;
   const command = (title: string, description: string, name: string, payload: Record<string, unknown>) => onAsk(title, description, { action: "online", command: name, payload }, 0);
   return <li ref={card} tabIndex={-1} className={styles.listing} data-online-listing={listing.id}>
-    <div className={styles.listingHeader}>{pack ? <div className={styles.listingPackage}><KqShopPackage material={pack.family} grams={listing.formatGrams} variety={listing.name} label={listing.label} /></div> : <PackageOpen size={32} aria-hidden="true" />}<div><strong>{listing.name}</strong><small>{listing.formatGrams} g · {pack?.name ?? "Emballage"} · qualité {number(listing.qualityScore, 2)}/10</small></div><span className={styles.status} data-state={viewState === "active" ? "active" : viewState === "blocked" ? "attention" : "paused"}>{viewState === "active" ? <Globe2 size={13} aria-hidden="true" /> : viewState === "discarded" ? <Trash2 size={13} aria-hidden="true" /> : finished ? <Check size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}{statusLabels[viewState]}</span></div>
+    <div className={styles.listingHeader}>{pack ? <div className={styles.listingPackage}><KqShopPackage material={pack.family} grams={listing.formatGrams} variety={listing.name} label={listing.label} /></div> : <PackageOpen size={32} aria-hidden="true" />}<div><strong>{listing.name}</strong><small>{listing.formatGrams} g · {pack?.name ?? "Emballage"} · qualité {number(listing.qualityScore, 2)}/10</small></div><span className={styles.status} data-state={viewState === "active" ? "active" : viewState === "blocked" ? "attention" : "paused"}>{viewState === "active" ? <Globe2 size={13} aria-hidden="true" /> : viewState === "discarded" ? <Trash2 size={13} aria-hidden="true" /> : finished ? <Check size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}{pending ? "En préparation" : statusLabels[viewState]}</span></div>
     <dl className={styles.listingNumbers}><div><dt>Prix TTC / paquet</dt><dd>{formatKqCash(listing.packetPriceCents)} <small>· {formatKqCash(Math.round(listing.packetPriceCents / listing.formatGrams))}/g</small></dd></div><div><dt>Paquets restants</dt><dd>{number(listing.remainingPackets, 0)} / {number(listing.initialPackets, 0)} <small>· {number(listing.remainingPackets * listing.formatGrams)} g</small></dd></div><div><dt>Ventes réalisées</dt><dd>{number(listing.soldPackets, 0)} paquet{listing.soldPackets > 1 ? "s" : ""}</dd></div></dl>
     {!blocked && listing.varietyCode ? <KqBuddieFlavors varietyCode={listing.varietyCode} compact /> : null}
-    {!finished ? <>
+    {pending ? <p className={styles.help} data-online-packing-pending>Paquets et emballages réservés. {formatKqCommerceWorkRemaining(pending, online.serverNow, data.gameClockCutoverAt)}. Mise en vente après préparation, même hors connexion.</p> : null}
+    {!finished && !pending ? <>
       {viewState === "active" && forecast.customerDemand ? <p><strong>{forecast.customerDemand.matchedFlavorCount} arôme{forecast.customerDemand.matchedFlavorCount > 1 ? "s" : ""} en commun · repère +{number(forecast.customerDemand.bonusPercent)} %.</strong> Ton prix choisi reste inchangé ; le bonus de demande est temporaire et limité en quantité.</p> : null}
       {viewState === "active" ? <p>{number(ordersPerDay)} commande{ordersPerDay > 1 ? "s" : ""} / jour réel estimée{ordersPerDay > 1 ? "s" : ""}. {forecast.priceLabel} La demande est partagée entre tes annonces.</p> : blocked ? <div className={styles.blockedListing} data-online-quality-block>
         <Info size={19} aria-hidden="true" /><div>
@@ -205,10 +208,11 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
         {hasKqPriceLoyaltyRisk(!reason, forecast) ? <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>À ce prix, des acheteurs déçus pourraient ne pas revenir. Rien ne change tant qu’ils n’achètent pas.</p></div> : null}
         {forecast?.customerDemand ? <div className={styles.notice}><Info size={19} aria-hidden="true" /><p><strong>{forecast.customerDemand.matchedFlavorCount} arôme{forecast.customerDemand.matchedFlavorCount > 1 ? "s" : ""} en commun · repère +{number(forecast.customerDemand.bonusPercent)} %.</strong> Le repère affiché comprend ce bonus temporaire, sur le volume encore demandé. Ton prix choisi reste libre et ne changera pas à la fin de la demande.</p></div> : null}
 
+        {online.workVersion === 1 && validCount ? <p className={styles.help}>Préparation : {formatKqCommerceGameMinutes(getKqPackingGameMinutes(count))}. Les paquets sont réservés maintenant et ne reçoivent aucune commande avant la fin.</p> : null}
         {reason ? <p className={styles.error} role="status">{reason}</p> : null}
         <button className={styles.primary} disabled={busy || Boolean(reason)} onClick={() => {
           if (!stock || reason) return;
-          command("Préparer et mettre en vente", `${stock.name} : ${count} paquets de ${formatGrams} g dans ${packaging.name}. ${count * formatGrams} g quittent le vrac et ${count} emballages sont consommés. Prix libre : ${formatKqCash(cents)} TTC par paquet. Les ventes seront progressives, même hors connexion. La mise en pause conserve les paquets préparés.`, "create-listing", { stockId: stock.id, formatGrams, packagingCode: packaging.code, packets: count, packetPriceCents: cents, ...(onSaveLabel && draft?.printed ? { label: draft.printed } : {}) });
+          command("Préparer et mettre en vente", `${stock.name} : ${count} paquets de ${formatGrams} g dans ${packaging.name}. ${count * formatGrams} g quittent le vrac et ${count} emballages sont consommés. Prix libre : ${formatKqCash(cents)} TTC par paquet. Les ventes seront progressives, même hors connexion. ${online.workVersion === 1 ? `Préparation : ${formatKqCommerceGameMinutes(getKqPackingGameMinutes(count))} avant la mise en vente.` : "La mise en pause conserve les paquets préparés."}`, "create-listing", { stockId: stock.id, formatGrams, packagingCode: packaging.code, packets: count, packetPriceCents: cents, ...(onSaveLabel && draft?.printed ? { label: draft.printed } : {}) });
         }}><ShoppingBag size={18} aria-hidden="true" />Préparer {validCount ? `${count} paquet${count > 1 ? "s" : ""}` : "les paquets"} et mettre en vente<ArrowRight size={17} aria-hidden="true" /></button>
         <small className={styles.help}>Le conditionnement préserve la qualité actuelle ; il ne rajeunit pas le lot. Les paquets restent préparés si tu mets l’annonce en pause.</small>
       </div>
@@ -324,7 +328,7 @@ export function KqOnlineDashboard({ data, busy, onAsk, onOpenBusiness, onOpenMer
         <div><dt>En pause / suspendus</dt><dd>{number(sumPackets(groups.paused), 0)}</dd><small>conservés sans vente</small></div>
         <div><dt>Qualité insuffisante</dt><dd>{number(sumPackets(groups.blocked), 0)}</dd><small>vente bloquée</small></div>
       </dl>
-      <p className={styles.ledgerNote}>Les paquets restants comprennent ceux en vente, en pause ou bloqués. Ils continuent de vieillir. La pause conserve le produit et l’emballage.{discardedPackets > 0 ? ` ${number(discardedPackets, 0)} paquet${discardedPackets > 1 ? "s ont" : " a"} été jeté${discardedPackets > 1 ? "s" : ""} définitivement.` : ""}</p>
+      <p className={styles.ledgerNote}>Les paquets restants comprennent ceux en vente, en préparation, en pause ou bloqués. Ils continuent de vieillir. La pause conserve le produit et l’emballage.{discardedPackets > 0 ? ` ${number(discardedPackets, 0)} paquet${discardedPackets > 1 ? "s ont" : " a"} été jeté${discardedPackets > 1 ? "s" : ""} définitivement.` : ""}</p>
     </section>
 
     {finishedListings.length ? <details className={styles.salesSummary}>

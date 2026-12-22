@@ -12,6 +12,14 @@ describe("named shop contacts", () => {
     expect(shops.filter(s=>s.served).map(s=>s.id)).toEqual(["rennes:1"]);
     expect(getKqProspectedShops({rennes:3},[])[0].name).toBe(shops[0].name);
   });
+  it("preserves nominal ceilings while exposing a durable recontact remainder", () => {
+    const next = "2026-12-22T23:15:00Z";
+    const shops = getKqProspectedShops({rennes: 2}, ["rennes:1"], {"rennes:1": {remainingUnits:150, nextAvailableAt:next}});
+    expect(shops[0]).toMatchObject({capacityUnits:250, remainingUnits:150, nextAvailableAt:next, served:true});
+    expect(shops[1]).toMatchObject({capacityUnits:800, remainingUnits:800, served:false});
+    expect(getKqProspectedShops({rennes: 1}, [], {"rennes:1":{remainingUnits:9999}})[0].remainingUnits).toBe(250);
+    expect(getKqProspectedShops({rennes: 1}, ["rennes:1"])[0].remainingUnits).toBeUndefined();
+  });
   it("ignores malformed or unavailable contacts", () => {
     expect(getKqProspectedShops({rennes:"1",brest:-1,vannes:1.5},[])).toEqual([]);
   });

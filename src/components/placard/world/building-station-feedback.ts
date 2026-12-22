@@ -36,6 +36,31 @@ export function createStationHalo(object: InteriorObject) {
   return group;
 }
 
+/** Merchant stations light their own geometry, not an overlaid badge. The art
+ * builder gives each station its own material batch; shared textures are never
+ * changed. Keep the original emission (notably brass) exactly when leaving. */
+export function bindStationObjectHighlight(furniture: THREE.Group) {
+  const originals = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; intensity: number }>();
+  const gold = new THREE.Color(0xffcc66);
+  furniture.traverse(child => {
+    if (!(child instanceof THREE.Mesh)) return;
+    for (const material of Array.isArray(child.material) ? child.material : [child.material]) {
+      if (material instanceof THREE.MeshStandardMaterial && !originals.has(material)) {
+        originals.set(material, { color: material.emissive.clone(), intensity: material.emissiveIntensity });
+      }
+    }
+  });
+  let previous = 0;
+  return (strength: number) => {
+    if (previous === strength) return;
+    previous = strength;
+    for (const [material, original] of originals) {
+      material.emissive.copy(strength ? gold : original.color);
+      material.emissiveIntensity = strength ? Math.max(original.intensity, strength) : original.intensity;
+    }
+  };
+}
+
 function createContactShadowMaterial() {
   const size = 32;
   const pixels = new Uint8Array(size * size * 4);

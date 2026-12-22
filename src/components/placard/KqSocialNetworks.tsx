@@ -70,8 +70,8 @@ function JournalDetail({ label, children }: { label: string; children: ReactNode
     <summary>{label}</summary>{open && children}
   </details>;
 }
-type Props = { busy?: boolean; initialTutorialResultId?: string; onTutorialResultRead?: (entryId: string) => Promise<void>; onTutorialPartnershipRead?: (sponsorId: string) => Promise<void> };
-export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResultId, onTutorialResultRead, onTutorialPartnershipRead }: Props) {
+type Props = { embeddedView?: "story" | "sponsors"; onOpenEmbeddedSponsors?: () => void; busy?: boolean; initialTutorialResultId?: string; onTutorialResultRead?: (entryId: string) => Promise<void>; onTutorialPartnershipRead?: (sponsorId: string) => Promise<void> };
+export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResultId, onTutorialResultRead, onTutorialPartnershipRead, embeddedView, onOpenEmbeddedSponsors }: Props) {
   const api = useKqTutorialApi(), id = useId(), timeKind = api.isTutorial ? "fictives" : "réelles";
   const filPostTime = useKqPlayerActionTime("social", "fil-publish");
   const sponsorTime = useKqPlayerActionTime("social", "sponsor-post");
@@ -86,7 +86,12 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   const [subjectSelection, setSubjectSelection] = useState<{ sceneId: string; subjectId: string } | null>(null);
   const [filTopicId, setFilTopicId] = useState("");
   const [filDrafts, setFilDrafts] = useState<ReadonlyMap<string, string>>(() => new Map());
-  const [view, setView] = useState<"story" | "sponsors" | "report">("story");
+  const [localView, setLocalView] = useState<"story" | "sponsors" | "report">("story");
+  const view = embeddedView === "sponsors" ? "sponsors" : embeddedView === "story" && localView === "sponsors" ? "story" : localView;
+  function setView(next: "story" | "sponsors" | "report") {
+    if (embeddedView && next === "sponsors") { onOpenEmbeddedSponsors?.(); return; }
+    setLocalView(next);
+  }
   const [composerOpen, setComposerOpen] = useState(false);
   const initialPlatformSet = useRef(false);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -316,7 +321,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
   }
   const followup = scenario.followups?.some(item => state.memory[item.fromScenarioId] === item.fromChoiceId);
   const baseCommand = () => ({ modelVersion: 2 as const, requestKey: createClientRequestKey(), expectedRevision: snapshot.revision });
-  const openSponsors = () => { setView("sponsors"); sponsorsRef.current?.focus(); };
+  const openSponsors = () => { setView("sponsors"); if (!embeddedView) sponsorsRef.current?.focus(); };
   function start(command: KqSocialCommand, title: string, description = "", facts: string[] = [], risk = "", confirm = false) {
     if (disabled || inFlight.current) return;
     const sentText = command.action === "fil-publish" ? command.text : command.action === "choose" ? command.filText : undefined;
@@ -356,11 +361,11 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
     {notice ? <p className={styles.notice} role="status"><Check size={17} aria-hidden="true" />{notice}</p> : null}
     {actionError && !confirmationOpen ? <p className={styles.error} role="alert">{actionError}</p> : null}
     {pending && !confirmationOpen ? <div className={styles.notice}><p>{mutating ? "Ton choix est en cours d’enregistrement." : "Le résultat reste à vérifier. Reprendre cette action ne la compte pas une seconde fois."}</p><button type="button" className={styles.secondary} disabled={mutating || parentBusy || !!accountIssue} onClick={() => void execute(pending)} data-social-retry>{mutating ? "Enregistrement…" : "Vérifier le résultat"}</button></div> : null}
-    <div className={styles.modes} data-compact={!api.isTutorial || undefined} role="group" aria-label="Explorer les réseaux">
+    {embeddedView !== "sponsors" ? <div className={styles.modes} data-compact={!api.isTutorial || undefined} role="group" aria-label="Explorer les réseaux">
       <button type="button" aria-pressed={view === "story"} onClick={() => setView("story")} data-social-view="story"><KqDeskStamp kind="story" size={23} />{api.isTutorial ? "L’aventure" : "Fil"}</button>
-      <button type="button" ref={sponsorsRef} aria-pressed={view === "sponsors"} onClick={() => setView("sponsors")} data-social-view="sponsors"><KqDeskStamp kind="sponsors" size={23} />Partenariats{availableOffers || active ? <span className={styles.modeCount}>{availableOffers + (active ? 1 : 0)}</span> : null}</button>
+      {!embeddedView ? <button type="button" ref={sponsorsRef} aria-pressed={view === "sponsors"} onClick={() => setView("sponsors")} data-social-view="sponsors"><KqDeskStamp kind="sponsors" size={23} />Partenariats{availableOffers || active ? <span className={styles.modeCount}>{availableOffers + (active ? 1 : 0)}</span> : null}</button> : null}
       {!api.isTutorial && <button type="button" aria-pressed={view === "report"} onClick={() => setView("report")} data-social-view="report"><KqDeskStamp kind="overview" size={23} />Bilan</button>}
-    </div>
+    </div> : null}
     {api.isTutorial && spotlight ? <section ref={resultRef} tabIndex={-1} className={styles.result} aria-label="Conséquences de ton choix" data-social-result data-social-result-id={spotlight.id} data-social-result-platform={spotlight.platform ?? undefined}><div className={styles.resultHeader}><Check size={18} aria-hidden="true" />Ce que ton choix a changé</div><p>{spotlight.outcome}</p><Changes entry={spotlight} />{!spotlight.filIntegrated ? <KqSocialPublishedPost entry={spotlight} player={player} /> : null}{spotlight.reasons?.length ? <ul className={styles.reasons}>{spotlight.reasons.map((reason, i) => <li key={i}>{reason}</li>)}</ul> : null}<div className={styles.resultActions}><small>Résultat enregistré · {date(spotlight.createdAt)}</small><button type="button" className={styles.secondary} disabled={reading || parentBusy} data-social-result-continue onClick={continueResult}>Continuer<ArrowRight size={15} aria-hidden="true" /></button></div></section> : null}
     {!api.isTutorial && view !== "story" && spotlight && !spotlight.filIntegrated &&
       <div className={styles.shortResult} role="status" data-social-result><span>{spotlight.outcome}</span><Changes entry={spotlight} /></div>}

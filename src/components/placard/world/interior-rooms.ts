@@ -28,7 +28,14 @@ const furniture: Record<Exclude<BuildingInteriorId, "warehouse">, InteriorObject
     obj("recruitment", "board", "Recruter", -2.95, .8, 2.35, .55, "view=staff&section=candidates", "Consulter les candidatures"),
     obj("accounts", "desk", "Ma comptabilité", 3.34, 1.57, 2.35, 1.95, "view=staff&section=accounting", "Factures et comptes"),
   ],
-  market: [obj("sales", "counter", "Préparer mes ventes", -3.1, -1.6, 2.8, 1.15, "view=market&section=sales", "Formats, prix et débouchés"), obj("stock", "storage", "Mon stock en vente", 2.7, -1.3, 2.2, 1.15, "view=market&section=dashboard", "Paquets, annonces et commandes"), obj("business", "desk", "Développer mon commerce", -2.9, 1.5, 2.1, 1, "view=market&section=management"), obj("communication", "board", "Communiquer", 2.7, -3.45, 2.3, .45, "view=social")],
+  market: [
+    obj("commerce-overview", "counter", "Accueil", 3.25, 2.45, 2.9, 1.45, "view=market&section=overview", "Caisse, commandes et trésorerie"),
+    obj("commerce-prospect", "workbench", "Prospection", -3.2, -2.95, 2.65, 3.8, "view=market&section=prospecting", "Le combi, les tournées et contacts"),
+    obj("commerce-boutique", "counter", "Boutique", -3.15, 2.0, 4.0, 1.7, "view=market&section=showcase", "Vitrine, stock actif, prix et annonces"),
+    obj("commerce-studio", "workbench", "Studio", 3.9, -3.8, 2.55, 1.35, "view=market&section=management&business=brand", "Photos, identité et étiquettes"),
+    obj("commerce-collections", "workbench", "Collections", 3.9, -1.7, 2.65, 1.3, "view=market&section=management&business=merch", "Fabrication et produits dérivés"),
+    obj("communication", "board", "Communication", .35, -4.7, 2.0, .6, "view=market&section=management&business=marketing", "Réseaux, partenariats et campagnes"),
+  ],
   missions: [
     obj("missions", "board", "Mes défis", -2.2, -2.1, 4, .65, "view=missions", "Objectifs et récompenses"),
     obj("community", "board", "Missions de la communauté", 2.6, -.85, 3.35, .65, "view=missions&section=community", "Retrouver les missions collectives"),
@@ -40,7 +47,7 @@ const furniture: Record<Exclude<BuildingInteriorId, "warehouse">, InteriorObject
 
 export function createInteriorRoom(id: BuildingInteriorId, snapshot: KqWarehouseViewSnapshot | null = null, postHarvest: KqPostHarvestRoomView | null = null): InteriorRoom {
   const name = isPostHarvestRoom(id) ? POST_HARVEST_ROOMS[id] : VILLAGE_PLACES.find(place => place.id === id)!.name;
-  let width = 11, depth = 9;
+  let width = id === "market" ? 12 : 11, depth = id === "market" ? 11 : 9;
   let objects: InteriorObject[];
   let workArea: InteriorRoom["workArea"];
   if (id === "warehouse") {

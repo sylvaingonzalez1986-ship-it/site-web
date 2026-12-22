@@ -32,6 +32,7 @@ import retro from "../contest/ArenaRetro.module.css";
 import styles from "./PlacardPlayerShell.module.css";
 import { KQ_BANK_DESK_LABELS, isKqBankDesk, type KqBankDesk } from "@/lib/kanab-quest-bank-navigation";
 import type { KqMarketSection } from "./KqMarketHub";
+import { isKqMarketSection, resolveKqMarketSection } from "./kq-commerce-workspace";
 import type { KqOnlineBusinessTab } from "./KqOnlineBusiness";
 import { kqPreparationStorage, readKqPreparationDraft, writeKqPreparationDraft } from "@/lib/kanab-quest-preparation-draft";
 import type { KqPreparationSelection } from "@/lib/kanab-quest-preparation-selection";
@@ -113,7 +114,7 @@ function businessTab(value: string | null): KqOnlineBusinessTab {
 }
 
 function sourceSection(value: string | null): KqMarketSection | "storage" | "processing" | undefined {
-  return value === "overview" || value === "demands" || value === "sales" || value === "dashboard" || value === "prospecting" || value === "management" || value === "storage" || value === "processing" ? value : undefined;
+  return isKqMarketSection(value) || value === "storage" || value === "processing" ? value : undefined;
 }
 
 const getPlacardLocation = () => window.location.search;
@@ -235,10 +236,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const staffSection = guideSection === "team" || guideSection === "candidates" || guideSection === "accounting" ? guideSection : "overview";
   const harvestMission = params.get("missionTrack") === "culture" && !isTutorial;
   const missionSection = guideSection === "community" ? "community" : "challenges";
-  const marketSection: KqMarketSection = legacyManagement || params.get("section") === "management" ? "management"
-    : params.get("section") === "prospecting" ? "prospecting"
-    : params.get("section") === "dashboard" || (!params.get("section") && params.get("listing")) ? "dashboard" : params.get("section") === "demands" ? "demands"
-      : params.get("section") === "overview" ? "overview" : params.get("section") === "sales" || params.get("flower") || params.get("lot") ? "sales" : "overview";
+  const marketSection = resolveKqMarketSection({ section: params.get("section"), hasListing: params.has("listing"), hasLot: params.has("flower") || params.has("lot"), legacyManagement });
   const managementView = businessTab(params.get("business"));
   const collectionOpen = view === "shop" && (legacyCollection || params.get("tab") === "collection");
   const [progressOpen, setProgressOpen] = useState(false);
@@ -292,10 +290,8 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   const fromListingId = params.get("fromListing") ?? undefined;
   const fromBusinessView = params.has("fromBusiness") ? businessTab(params.get("fromBusiness")) : undefined;
   const shopReturnView: PlacardView = from === "market" && params.get("fromSection") === "social" ? "social" : isPlacardView(from) && from !== "shop" ? from : "hub";
-  const shopReturnMarketSection: KqMarketSection = params.get("fromSection") === "management" ? "management"
-    : params.get("fromSection") === "prospecting" ? "prospecting"
-    : params.get("fromSection") === "dashboard" ? "dashboard" : params.get("fromSection") === "sales" ? "sales"
-      : params.get("fromSection") === "demands" ? "demands" : "overview";
+  const returnMarketSection = params.get("fromSection");
+  const shopReturnMarketSection: KqMarketSection = isKqMarketSection(returnMarketSection) ? returnMarketSection : "overview";
 
   const surfaceRef = useGameViewport<HTMLDivElement>(`${view}:${guideSection ?? ""}`, { restoreOnBack: true });
   useKqPress(surfaceRef);
@@ -658,7 +654,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
           warehouseSection: station === "irrigation" ? "irrigation" : station === "postHarvest" ? "drying" : undefined, catalog: station === "equipment" });
       }}
       onOpenMissionDestination={(destination, code) => {
-        const target = code ? getKqMissionTarget(code) : { view: destination };
+        const target = code ? getKqMissionTarget(code, isTutorial) : { view: destination };
         if (target.view === "collection") openCollection("buddies");
         else openView(target.view, { ...target.options, from: "game" });
       }}
@@ -694,7 +690,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
         {view === "hub" ? (
           <KqPlacardLobby onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && guideShown === false && !resumeDismissed && !showTourReturn ? objectiveHost : null} onFollowObjective={dismissResume} visitOwnerId={panelOpen ? draftOwnerId : undefined}
             teamPanel={panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} /> : undefined}>
-            <KqPinnedMission onChoose={() => openView("missions")} onContinue={code => { const target = getKqMissionTarget(code); if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, target.options); }} />
+            <KqPinnedMission onChoose={() => openView("missions")} onContinue={code => { const target = getKqMissionTarget(code, isTutorial); if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, target.options); }} />
             {panelOpen && draftOwnerId && <KqVillageProgression owner={draftOwnerId} onDuel={() => openView("arena")} onShop={openEquipmentCatalog} />}
           </KqPlacardLobby>
         ) : view === "harvests" ? (
@@ -743,7 +739,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
             onOpenHarvests={flowerId => trimStorageReturn?.flowerId === flowerId ? returnToParent() : openView("harvests", { harvestSection: flowerId && warehouseSection === "processing" ? undefined : "storage", flowerId })} onOpenStaff={() => openView("staff")} />
         ) : view === "missions" ? (
           <>
-            <KqMissionCenter embedded key={harvestMission ? "harvest" : missionSection} initialTrack={harvestMission ? "culture" : "all"} focusInitialTrack={harvestMission} initialSection={missionSection} onOpen={(next, code) => { const target = code ? getKqMissionTarget(code) : { view: next }; if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, { ...target.options, from: "missions" }); }} />
+            <KqMissionCenter embedded key={harvestMission ? "harvest" : missionSection} initialTrack={harvestMission ? "culture" : "all"} focusInitialTrack={harvestMission} initialSection={missionSection} onOpen={(next, code) => { const target = code ? getKqMissionTarget(code, isTutorial) : { view: next }; if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, { ...target.options, from: "missions" }); }} />
             <details className={styles.progress} open={progressOpen} onToggle={event => setProgressOpen(event.currentTarget.open)}>
               <summary>Mes objectifs d’atelier <span>Investissements, filières et réputation</span></summary>
               {progressOpen ? <KqPlacardHud mode="progression" onOpenShop={openEquipmentCatalog} onOpenGame={() => openView("game")} onOpenStorage={() => openView("workshop", { warehouseSection: "storage" })} onOpenArena={() => openView("arena")} onOpenMarket={() => openView("market")} /> : null}
@@ -769,7 +765,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
         ) : (
           <>{view === "arena" && !isTutorial && !draftOwnerId && <KqRank />}
           <KanabQuestDicePrototype key={view} apiScope="player" viewMode={view === "arena" ? "arena" : "game"} showWarehouseNavigation={false} initialFlowerId={requestedFlowerId}
-            onOpenMissionDestination={(destination, code) => { const target = code ? getKqMissionTarget(code) : { view: destination }; if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, { ...target.options, from: view }); }}
+            onOpenMissionDestination={(destination, code) => { const target = code ? getKqMissionTarget(code, isTutorial) : { view: destination }; if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, { ...target.options, from: view }); }}
             initialZoneId={requestedZoneId} initialRunId={requestedRunId} initialCampaign={requestedCampaign} chooseVariety={chooseVariety} focusCare={params.get("focus") === "care"}
             cultureSection={cultureSection} focusedRunId={cultureFocus?.runId} focusedAction={cultureFocus?.action}
             onCultureSection={section => {

@@ -139,7 +139,7 @@ describe('isolated online shop exercise', () => {
     expect(prepared.trial.commerce.cashCents).toBe(cash - 8000);
     expect(run(prepared, 'start-marketing', payload, 'paid-campaign')).toBe(prepared);
     expect(() => run(prepared, 'start-marketing', payload, 'second-campaign')).toThrow('atelier');
-    expect(prepared.trial.commerce.online!.marketing.active).toMatchObject({ version: 2, costCents: 8000, results: { orders: 0, followersEarned: 0 } });
+    expect(prepared.trial.commerce.online!.marketing.active).toMatchObject({ version: 2, fitVersion: 1, costCents: 8000, results: { orders: 0, followersEarned: 0 } });
     initial = run(initial, 'advance-online-time', { hours: 12 });
     prepared = run(prepared, 'advance-online-time', { hours: 12 });
     expect(prepared.trial.commerce.online!.stats.orders).toBe(initial.trial.commerce.online!.stats.orders);

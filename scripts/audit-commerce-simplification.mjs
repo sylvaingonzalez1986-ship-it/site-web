@@ -8,12 +8,15 @@ import puppeteer from 'puppeteer-core';
 
 const root = process.cwd(), output = resolve(root, 'output/commerce-simplification');
 const port = Number(process.env.KQ_COMMERCE_SIMPLIFICATION_PORT ?? 3416), origin = `http://127.0.0.1:${port}`;
-const motionOnly = process.argv.includes('--motion-only');
+const motionOnly = process.argv.includes('--motion-only'), workspaceOnly = process.argv.includes('--workspaces');
 const modules = {
   entry: `import React from 'react';
 import {createRoot} from 'react-dom/client';
 import '/src/app/globals.css';
 import {KqMarketHub} from '/src/components/placard/KqMarketHub';
+import {KqStaffRecoveryProvider} from '/src/components/placard/KqStaffRecoveryContext';
+import {KQ_SOCIAL_OWNER_HEADER} from '/src/lib/kq-social-account';
+import {createKqStaffState,projectKqStaffSnapshot} from '/src/lib/kanab-quest-staff';
 import {LegacyKqMarketDesk} from '/src/components/placard/KqMarketDesk';
 import {quoteKqMarketRoutes} from '/src/lib/kanab-quest-market';
 import {KqTutorialApiProvider,createKqTutorialApi} from '/src/components/placard/KqTutorialApiContext';
@@ -26,7 +29,8 @@ const source=state.trial.commerce.stocks[0];
 execute({action:'online',command:'buy-packaging',payload:{code:'kraft-5',quantity:4}});
 execute({action:'online',command:'create-listing',payload:{stockId:source.id,formatGrams:5,packagingCode:'kraft-5',packets:4,packetPriceCents:913}});
 const baseline=structuredClone(state),listingId=state.trial.commerce.online.listings[0].id;
-let scenario='empty';window.posts=[];window.navigation=[];window.fixtureListing=listingId;
+const workspaceMode=new URLSearchParams(location.search).has('workspaces');
+let scenario=workspaceMode?'active':'empty';window.posts=[];window.navigation=[];window.fixtureListing=listingId;
 window.legacyPosts=[];window.legacyFail=false;
 const legacyCodes=['TENT-080-STARTER','SIFT-TRAY'];
 const legacyOptions=quoteKqMarketRoutes({juryScore:7.5,harvestGrams:150,equipmentCodes:legacyCodes,marketContext:{window:Math.floor(Date.parse('2026-11-07T12:00:00Z')/21600000),reputation:10000,marketVolumes:{},routeSales:{},recentSales:{}}});
@@ -49,6 +53,12 @@ const api=createKqTutorialApi(async(input,init={})=>{
  if(!url.pathname.startsWith('/api/arena/placard/'))throw new Error('Unexpected request');
  const body=typeof init.body==='string'?JSON.parse(init.body):undefined;
  if(method!=='GET')window.posts.push(body);
+ if(workspaceMode && url.pathname==='/api/arena/placard/staff' && method==='GET') {
+  const now=new Date(2026,11,22,12,30).toISOString();
+  const context={businessStartedAt:now,gameClockCutoverAt:now,reputation:0,instagramFollowers:0,shopPartners:2,activeRuns:[],processingBatches:[],supplierInvoices:[],tourBookingVersion:1};
+  const staff=createKqStaffState(now);staff.prospecting={rennes:2};
+  return Response.json(projectKqStaffSnapshot({state:staff,revision:0,serverNow:now,cashCents:500000,context}));
+ }
  if(scenario==='processing-error'&&method==='GET')return Response.json({error:'Lecture du stock indisponible.'},{status:503});
  try{const result=applyKqOperationsRequest(state,{path:url.pathname+url.search,method,body});state=result.state;
   const payload=result.payload;
@@ -60,16 +70,18 @@ const api=createKqTutorialApi(async(input,init={})=>{
     payload.rawLots=[];payload.stocks=[{...payload.stocks[0],route:'dry-sift',batchRoute:'dry-sift',remainingUnits:270,initialUnits:270,processingReadyAt:new Date(now+(scenario==='processing-ready'?-60000:300000)).toISOString()}];
    }
   }
-  return Response.json(payload);
+  return Response.json(payload, workspaceMode&&url.pathname==='/api/arena/placard/social'?{headers:{[KQ_SOCIAL_OWNER_HEADER]:'fictitious-workspace'}}:undefined);
  }catch(error){return Response.json({error:error.message},{status:400})}
 });
+const workspaceApi={...api,isTutorial:false};
 function App(){
+ const [business,setBusiness]=React.useState('site');
  const [section,setSection]=React.useState('overview'),[epoch,setEpoch]=React.useState(0),[flower,setFlower]=React.useState(),[listing,setListing]=React.useState();
  window.mount=(name,entry='overview',target)=>{scenario=name;state=structuredClone(name==='lots'?rawState:baseline);window.posts=[];window.navigation=[];setSection(entry);setFlower(target==='flower'?raw.flowerId:undefined);setListing(target==='listing'?listingId:undefined);setEpoch(value=>value+1)};
  window.setListingEntry=id=>{setListing(id);setSection('dashboard')};
  window.processingState=name=>{scenario=name;api.notify('kq:storage-updated')};
  if(new URLSearchParams(location.search).has('legacy'))return <LegacyKqMarketDesk onOpenShop={()=>{}}/>;
- return <KqTutorialApiProvider api={api}><KqMarketHub key={epoch} section={section} initialFlowerId={flower} initialListingId={listing} onSectionChange={(next,id)=>{window.navigation.push({section:next,listingId:id});setSection(next);setListing(id)}} onOpenShop={()=>window.navigation.push('equipment')} onOpenCulture={()=>window.navigation.push('culture')} /></KqTutorialApiProvider>;
+ return <KqTutorialApiProvider api={workspaceMode?workspaceApi:api}><KqStaffRecoveryProvider ownerId={workspaceMode?'fictitious-workspace':undefined}><KqMarketHub key={epoch} section={section} managementView={workspaceMode?business:undefined} initialFlowerId={flower} initialListingId={listing} onSectionChange={(next,id,businessView)=>{window.navigation.push({section:next,listingId:id,businessView});setSection(next);setListing(id);if(businessView)setBusiness(businessView)}} onManagementViewChange={workspaceMode?setBusiness:undefined} onOpenShop={()=>window.navigation.push('equipment')} onOpenCulture={()=>window.navigation.push('culture')} /></KqStaffRecoveryProvider></KqTutorialApiProvider>;
 }
 createRoot(document.getElementById('root')).render(<App/>);`,
   'next/image': `import React from 'react';export default function Image({src,fill,priority,preload,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return <img {...props} src={src} style={{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}}/>;}`,
@@ -81,6 +93,11 @@ const server=await createServer({root,configFile:false,envDir:false,cacheDir:res
  plugins:[{name:'commerce-simplification',enforce:'pre',resolveId(id){if(id in modules)return '\0'+id},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code},
  configureServer(vite){vite.middlewares.use((req,res,next)=>{if(req.url?.split('?')[0]!=='/')return next();res.setHeader('Content-Type','text/html');res.end('<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Commerce simplifié</title><style>:root{--font-display:Impact;--font-body:Arial;--font-sans:Arial}body{margin:0}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}</style><div id="root"></div><script type="module" src="/@id/__x00__entry"></script></html>')})}}],
  server:{host:'127.0.0.1',port,strictPort:true,hmr:false,watch:null}});
+if(process.argv.includes('--serve')) {
+ await mkdir(output,{recursive:true}); await server.listen(); console.log(origin+'?workspaces=1');
+ await new Promise(resolve=>{process.once('SIGINT',resolve);process.once('SIGTERM',resolve)});
+ await server.close(); process.exit(0);
+}
 let browser;
 const results=[],errors=[];
 let holdReceiptArt=false,heldReceiptArt;
@@ -94,7 +111,7 @@ try{
  const mount=async(name,entry='overview',target)=>{await page.evaluate(({name,entry,target})=>window.mount(name,entry,target),{name,entry,target});await settled()};
  const fit=async(label)=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.visualViewport.width+1),false,label+' fits viewport');
  const shot=async(name)=>{await page.evaluate(async()=>{await Promise.allSettled(document.getAnimations().filter(animation=>animation.effect?.getComputedTiming().iterations!==Infinity).map(animation=>animation.finished))});await page.screenshot({path:resolve(output,name+'.png'),fullPage:true})};
- if(!motionOnly)for(const width of [320,390,1440]){
+ if(!motionOnly&&!workspaceOnly)for(const width of [320,390,1440]){
   await page.setViewport({width,height:900,isMobile:width<700,hasTouch:width<700});await page.goto(origin,{waitUntil:'networkidle0',timeout:60000});await page.waitForSelector('[data-shop-overview]');await settled();
   assert.equal(await page.$$eval('[data-market-section]',items=>items.filter(item=>item.getClientRects().length).length),width < 700 ? 2 : 3,'Keep selling and listed stock visible on mobile');
   assert.equal(await page.$$eval('[data-shop-overview] [aria-label="Les chiffres de ma boutique"] > *',items=>items.length),3,'Overview has three figures');
@@ -138,6 +155,23 @@ try{
   await click('Produits dérivés');await click('Gérer mes produits dérivés','[data-merch-activity]');await page.waitForSelector('[data-shop-view="merch"][aria-selected="true"]');assert.equal(await page.evaluate(()=>document.querySelector('[data-shop-view="site"]').getAttribute('aria-selected')),'false','Leaving a targeted listing preserves the merch destination');
   await page.evaluate(()=>window.setListingEntry(window.fixtureListing));await page.waitForSelector('[data-online-listing] form');await page.evaluate(()=>window.setListingEntry(undefined));await page.waitForFunction(()=>!document.querySelector('[data-online-listing] form'));await page.evaluate(()=>window.setListingEntry(window.fixtureListing));await page.waitForSelector('[data-online-listing] form');
   results.push({width,emptyHeight,visibleNavigation:true,legacyDestinations:true,targetedListing:true,priceConfirmation:true,unknownData:true});
+ }
+ if(workspaceOnly)for(const width of [320,390,1440]){
+  await page.setViewport({width,height:900,isMobile:width<700,hasTouch:width<700});await page.goto(origin+'?workspaces=1',{waitUntil:'networkidle0',timeout:60000});
+  await page.waitForSelector('[data-shop-overview]');await settled();await fit('Commerce overview');
+  assert.equal(await page.$$eval('[data-commerce-space]',nodes=>nodes.length),6);
+  assert.equal(await page.$eval('[data-commerce-space][aria-current="page"]',node=>node.dataset.commerceSpace),'home');
+  await page.click('[data-commerce-space="prospecting"]');await page.waitForSelector('[data-commerce-prospecting]');await page.waitForSelector('[aria-label="Organiser la prospection"]');await fit('Prospection');
+  await click('Contacts','[aria-label="Organiser la prospection"]');await page.waitForSelector('[aria-label="Contacts obtenus"]');assert.match(await page.$eval('[aria-label="Contacts obtenus"]',node=>node.textContent),/Proposer un lot/);
+  await click('Suivre','[aria-label="Organiser la prospection"]');assert.match(await page.$eval('[data-commerce-prospecting]',node=>node.textContent),/Aucune tournée/);
+  await page.click('[data-commerce-space="boutique"]');await page.waitForSelector('[data-shop-workspace-tab="vitrine"][aria-selected="true"]');await fit('Vitrine');
+  await page.click('[data-commerce-space="studio"]');await page.waitForSelector('[aria-label="Studio photo et identité"]:not([hidden])');await fit('Studio');
+  await page.click('[data-commerce-space="collections"]');await page.waitForSelector('[aria-label="Nom et collections de produits dérivés"]:not([hidden])');await fit('Collections');
+  await page.click('[data-commerce-space="communication"]');await page.waitForSelector('[data-social-networks]');await page.waitForSelector('[data-social-view="story"]');await fit('Réseaux');
+  await page.click('[data-communication-section="partnerships"]');await page.waitForSelector('[data-social-networks]');assert.match(await page.$eval('[data-social-networks]',node=>node.textContent),/Partenariats/);await fit('Partenariats');
+  await page.click('[data-communication-section="campaigns"]');await page.waitForSelector('[aria-label="Faire connaître ma boutique"]:not([hidden])');await fit('Campagnes');
+  assert.deepEqual(await page.evaluate(()=>window.posts),[],'Workspace navigation is read-only');
+  results.push({width,sixSpaces:true,realSections:true,communication:true,readOnly:true});
  }
  if(motionOnly)for(const width of [320,390,1440]){
   await page.setViewport({width,height:900,isMobile:width<700,hasTouch:width<700});await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);

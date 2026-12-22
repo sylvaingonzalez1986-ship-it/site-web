@@ -73,6 +73,53 @@ describe("Prepared marketing campaigns", () => {
     expect(preview.netAfterCampaignCents).toBe(-18000);
   });
 
+
+  it("smooths new campaign audience fit without changing old contracts", () => {
+    expect(getKqMarketingFit("value", 8, 1, 1)).toBeCloseTo(1.15);
+    expect(getKqMarketingFit("value", 8, 1.05, 1)).toBeCloseTo(.75);
+    expect(getKqMarketingFit("value", 8, 1.10, 1)).toBeCloseTo(.35);
+    for (let cent = 100; cent < 110; cent++) {
+      const current = getKqMarketingFit("value", 8, cent / 100, 1);
+      const next = getKqMarketingFit("value", 8, (cent + 1) / 100, 1);
+      expect(current - next).toBeCloseTo(.08);
+    }
+    expect(getKqMarketingFit("craft", 7.5, 1, 1)).toBeCloseTo(.8);
+    expect(getKqMarketingFit("craft", 8, 1.30, 1)).toBeCloseTo(.8);
+    expect(getKqMarketingFit("premium", 8.5, 1.25, 1)).toBeCloseTo(.725);
+    expect(getKqMarketingFit("premium", 9, 1.00, 1)).toBeCloseTo(.725);
+    expect(getKqMarketingFit("premium", 9, 1.50, 1)).toBeCloseTo(.725);
+    expect(getKqMarketingFit("premium", 9, 1.55, 1)).toBeCloseTo(.3);
+    const data = state();
+    data.online!.marketing.fitVersion = undefined;
+    const legacy = getKqMarketingPreview({ data, code: "behind-scenes", angle: "craft", listingId: "listing", budgetCode: "local" });
+    expect(legacy.fit).toBe(1.15);
+    data.online!.marketing.fitVersion = 1;
+    data.online!.listings[0].qualityScore = 7.5;
+    const modern = getKqMarketingPreview({ data, code: "behind-scenes", angle: "craft", listingId: "listing", budgetCode: "local" });
+    expect(modern.fit).toBeGreaterThan(.45);
+    expect(modern.fit).toBeLessThan(1.15);
+  });
+
+  it("uses the same game elapsed time as settlement, including expiry across cutover", () => {
+    const data = state();
+    const input = { data, code: "harvest" as const, angle: "value" as const, listingId: "listing", budgetCode: "local" as const };
+    data.online!.site = { ...data.online!.site, tier: "improved", paidUntil: new Date(NOW + 2 * HOUR).toISOString() };
+    expect(getKqMarketingPreview(input).projectedOrders).toBe(0);
+    data.gameClockCutoverAt = new Date(NOW - HOUR).toISOString();
+    const fast = getKqMarketingPreview(input);
+    expect(fast.projectedOrders).toBeGreaterThan(0);
+    // Four game hours of preparation take 80 civil minutes; 40 minutes
+    // left until expiry are two game hours of diffusion.
+    expect(fast.projectedOrders).toBeCloseTo(fast.ordersPerDay / 12, 6);
+    data.gameClockCutoverAt = undefined;
+    data.online!.site.paidUntil = new Date(NOW + 6 * HOUR).toISOString();
+    const slow = getKqMarketingPreview(input);
+    expect(fast.projectedOrders).toBeCloseTo(slow.projectedOrders, 6);
+    data.gameClockCutoverAt = new Date(NOW + HOUR).toISOString();
+    data.online!.site.paidUntil = new Date(NOW + 2 * HOUR + 2 * HOUR / 3).toISOString();
+    expect(getKqMarketingPreview(input).projectedOrders).toBeCloseTo(slow.projectedOrders, 6);
+  });
+
   it("previews incremental contribution after the campaign bill without changing state", () => {
     const data = state(), before = structuredClone(data);
     const preview = getKqMarketingPreview({ data, code: "behind-scenes", angle: "craft", listingId: "listing", budgetCode: "regional" });
@@ -155,7 +202,7 @@ describe("Prepared marketing campaigns", () => {
     const data = state();
     data.online!.listings[0].qualityScore = 7.51;
     const preview = getKqMarketingPreview({ data, code: "behind-scenes", angle: "craft", listingId: "listing", budgetCode: "local" });
-    expect(preview.fit).toBe(.45);
+    expect(preview.fit).toBeCloseTo(.772, 8);
     data.online!.listings.push({ ...data.online!.listings[0], id: "expired", qualityScore: 5.7 });
     expect(offer(data).ordersPerDay).toBeCloseTo(estimateKqOnlineOffer({ ...data.online!.listings[0], quality: 7.51, online: data.online!, reputation: 0, clients: 0, activeListingCount: 1 }).ordersPerDay, 8);
   });

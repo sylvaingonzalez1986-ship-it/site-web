@@ -3,7 +3,7 @@
 import { KQ_BANK_INVOICES_HREF } from "@/lib/kanab-quest-bank-navigation";
 import { KqGameLoading } from "../KqGameLoading";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, DoorOpen, Pause, Play } from "lucide-react";
+import { ArrowRight, ChevronDown, DoorOpen, Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan } from "lucide-react";
 import { isPostHarvestRoom, type IsometricBuilding } from "@/lib/kanab-quest-world-mode";
 import type { KqPostHarvestRoomView } from "@/lib/kanab-quest-post-harvest-room";
 import { useKqTutorialApi } from "../KqTutorialApiContext";
@@ -19,7 +19,7 @@ const ROOM_DESCRIPTIONS: Record<IsometricBuilding, string> = {
   storage: "La salle de stockage et son panneau de pilotage.",
   bank: "Le banquier reçoit les demandes de prêt. Une tirelire cochon repose sur son bureau, un panneau CAC 40 est accroché au mur et un ordinateur affiche le signe Bitcoin.",
   office: "Le personnel dispose d’un bureau, d’un plan de travail et d’un panneau de recrutement. Le comptable tient son registre près de la machine à calculer.",
-  market: "Entre les herbes suspendues et les rayonnages de bocaux, Loïc prépare un colis. La réserve et le bureau de vente bordent son comptoir.",
+  market: "Boutique à l’avant, camionnette et garage à l’arrière, comptoir, studio, collections et communication. Chaque objet ouvre son activité.",
   missions: "Deux tableaux à toit de bois présentent les défis et les missions de la communauté. Loïc accueille le joueur près du coffre aux packs.",
   arena: "Sous les fanions et les lanternes du kiosque, le juge examine trois bocaux sur une nappe rayée. La caisse de Fleurs se trouve à droite de l’estrade.",
   shop: "Dans la boutique de Loïc, les packs et l’album ouvert entourent le comptoir, sous la fenêtre en arcade et le drapeau breton.",
@@ -29,7 +29,7 @@ const ROOM_FIRST_ACTION: Partial<Record<IsometricBuilding, { object: string; lab
   drying: { object: "drying-controls" },
   storage: { object: "storage-controls" },
   office: { object: "team", label: "Voir mon équipe" },
-  market: { object: "sales" },
+  // Commerce exposes all six stations immediately on narrow screens.
   missions: { object: "missions" },
   arena: { object: "jury" },
   shop: { object: "collection" },
@@ -71,6 +71,14 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
   const canvas = useRef<HTMLCanvasElement>(null);
   const runtime = useRef<ReturnType<typeof createBuildingIsometricRenderer> | null>(null);
   const [paused, setPaused] = useState(false);
+  const [sceneView, setSceneView] = useState({ angle: 0, zoom: 1 });
+  const sceneViewRef = useRef(sceneView);
+  const changeSceneView = (angle: number, zoom: number) => {
+    const next = { angle: ((angle % 360) + 360) % 360, zoom: Math.min(1.35, Math.max(.85, Math.round(zoom * 100) / 100)) };
+    sceneViewRef.current = next;
+    setSceneView(next);
+    runtime.current?.setView(next.angle, next.zoom);
+  };
   const playback = useRef(true);
   const nightRef = useRef(night);
   useEffect(() => {
@@ -89,39 +97,54 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
     let mounted = true;
     const section = entry.current;
     let highlighted: HTMLElement | null = null;
-    const hover = (id: string | null) => {
+    const highlight = (id: string | null) => {
       if (!section) return;
-      section.dataset.roomHover = id ?? "";
+      section.dataset.roomHighlight = id ?? "";
       highlighted?.removeAttribute("data-highlighted");
       highlighted = id ? section.querySelector(`[data-building-object="${CSS.escape(id)}"]`) : null;
       highlighted?.setAttribute("data-highlighted", "");
     };
-    const unavailable = () => { node.dataset.live = "false"; hover(null); };
+    const hover = (objectId: string | null) => {
+      if (section) section.dataset.roomHover = objectId ?? "";
+      if (id !== "market") highlight(objectId);
+    };
+    const unavailable = () => { node.dataset.live = "false"; hover(null); highlight(null); };
     void import("./building-isometric-renderer").then(({ createBuildingIsometricRenderer }) => {
       if (!mounted) return;
       runtime.current = createBuildingIsometricRenderer(node, room, {
         ready: () => { node.dataset.live = "true"; },
         unavailable,
         hover,
+        highlight: id === "market" ? highlight : undefined,
         choose: objectId => {
           const href = objectId === "exit" ? VILLAGE_HREF : destinations.find(object => object.id === objectId)?.href;
           if (href) onNavigate(href);
         },
       });
       runtime.current.setMotion(playback.current);
+      runtime.current.setView(sceneViewRef.current.angle, sceneViewRef.current.zoom);
       runtime.current.setNight(nightRef.current);
       runtime.current.setOutside(outdoorRef.current);
       runtime.current.setFocus(section?.querySelector<HTMLElement>("a:focus-visible")?.dataset.buildingObject ?? null);
     }).catch(() => { if (mounted) unavailable(); });
     return () => { mounted = false; runtime.current?.dispose(); runtime.current = null; unavailable(); };
-  }, [room, destinations, onNavigate]);
+  }, [id, room, destinations, onNavigate]);
 
+  const focusStation = (objectId: string | null) => {
+    runtime.current?.setFocus(objectId);
+    // The accessible links are also the fallback controls. The poster uses the
+    // same geometry captured with the matching station lit, rather than a marker.
+    if (id !== "market" || canvas.current?.dataset.live === "true" || !entry.current) return;
+    entry.current.dataset.roomHighlight = objectId ?? "";
+    entry.current.querySelector("[data-highlighted]")?.removeAttribute("data-highlighted");
+    if (objectId) entry.current.querySelector(`[data-building-object="${CSS.escape(objectId)}"]`)?.setAttribute("data-highlighted", "");
+  };
   const renderSign = (object: (typeof destinations)[number], emphasis?: string) =>
     <a className={styles.sign} key={object.id} href={object.href} data-building-object={object.id} data-room-primary={emphasis !== undefined || undefined}
-      onFocus={() => runtime.current?.setFocus(object.id)} onBlur={() => runtime.current?.setFocus(null)}
-      onPointerEnter={event => { if (event.pointerType === "mouse") runtime.current?.setFocus(object.id); }}
-      onPointerLeave={event => { if (!event.currentTarget.matches(":focus-visible")) runtime.current?.setFocus(null); }}
-      onPointerDown={() => runtime.current?.activate(object.id)}
+      onFocus={() => focusStation(object.id)} onBlur={() => focusStation(null)}
+      onPointerEnter={event => { if (event.pointerType === "mouse") focusStation(object.id); }}
+      onPointerLeave={event => { if (!event.currentTarget.matches(":focus-visible")) focusStation(null); }}
+      onPointerDown={() => { if (id === "market") focusStation(object.id); runtime.current?.activate(object.id); }}
       onKeyDown={event => { if (event.key === "Enter") runtime.current?.activate(object.id); }}>
       <span><strong>{emphasis ?? object.label}</strong>{object.detail && <small>{object.detail}</small>}</span><ArrowRight size={18} aria-hidden="true" />
     </a>;
@@ -153,9 +176,20 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
           </button>
         </div>
       </nav>
+      <div className={styles.scene}>
       <div className={styles.stage} role="img" aria-label={night ? `${room.name} · le comptoir de nuit` : ROOM_DESCRIPTIONS[id]}>
-        {!isPostHarvestRoom(id) && <div className={styles.poster} style={{ backgroundImage: `url("/placard/building-rooms/${id}${night ? "-night" : ""}.webp")` }} />}
+        {!isPostHarvestRoom(id) && <div className={styles.poster} style={{ backgroundImage: `url("/placard/building-rooms/${id === "market" ? "market-commerce-overview" : id + (night ? "-night" : "")}.webp")` }} />}
         <canvas ref={canvas} aria-hidden="true" data-live="false" />
+      </div>
+      {id === "market" && <p className={styles.sceneFallback}>Vue de secours · illustration de jour. Les six espaces restent accessibles par leurs boutons.</p>}
+      {id === "market" && <div className={styles.sceneControls} role="group" aria-label="Commandes de la scène 3D">
+        <button type="button" className={styles.exit} aria-label="Faire pivoter à gauche" onClick={() => changeSceneView(sceneView.angle - 45, sceneView.zoom)}><RotateCcw size={17} aria-hidden="true" /></button>
+        <button type="button" className={styles.exit} aria-label="Faire pivoter à droite" onClick={() => changeSceneView(sceneView.angle + 45, sceneView.zoom)}><RotateCw size={17} aria-hidden="true" /></button>
+        <span className={styles.sceneView} aria-live="polite">{sceneView.angle}° · {Math.round(sceneView.zoom * 100)} %</span>
+        <button type="button" className={styles.exit} aria-label="Réduire le zoom" disabled={sceneView.zoom <= .85} onClick={() => changeSceneView(sceneView.angle, sceneView.zoom - .15)}><Minus size={17} aria-hidden="true" /></button>
+        <button type="button" className={styles.exit} aria-label="Agrandir le zoom" disabled={sceneView.zoom >= 1.35} onClick={() => changeSceneView(sceneView.angle, sceneView.zoom + .15)}><Plus size={17} aria-hidden="true" /></button>
+        <button type="button" className={styles.exit} aria-label="Recentrer la scène" onClick={() => changeSceneView(0, 1)}><Scan size={17} aria-hidden="true" /></button>
+      </div>}
       </div>
     </div>
   </section>;

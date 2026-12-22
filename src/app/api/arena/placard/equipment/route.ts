@@ -41,7 +41,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ ...equipment.value,
       storageCapacity: storageSnapshot?.capacity ?? null,
       businessClock: storageSnapshot?.businessStartedAt
-        ? { startedAt: storageSnapshot.businessStartedAt, serverNow: storageSnapshot.serverNow } : null,
+        ? { startedAt: storageSnapshot.businessStartedAt, serverNow: storageSnapshot.serverNow,
+          ...(storageSnapshot.gameClockCutoverAt ? { gameClockCutoverAt: storageSnapshot.gameClockCutoverAt } : {}) } : null,
     });
   } catch (error) {
     const failure = publicEquipmentError(error, "Catalogue matériel indisponible.");

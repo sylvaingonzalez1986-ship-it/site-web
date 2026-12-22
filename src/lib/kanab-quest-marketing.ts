@@ -2,6 +2,8 @@ import { getKqAdvertisingMultiplier } from "./kanab-quest-business";
 import { isKqCommerceStockMature, type KqCommerceSnapshot } from "./kanab-quest-commerce";
 import { estimateKqOnlineOffer, getKqOnlinePackaging, type KqOnlineMarketingAngle, type KqOnlineMarketingCode } from "./kanab-quest-online";
 
+import { getKqOnlineClock, KQ_ONLINE_HOUR_MS as HOUR, KQ_ONLINE_DAY_MS as DAY, KQ_ONLINE_QUALITY_TICK_MS as QUALITY_TICK } from "./kanab-quest-online-clock";
+
 export type KqMarketingCampaignCode = KqOnlineMarketingCode;
 export const KQ_MARKETING_BUDGETS = [
   { code: "local", name: "Local", costCents: 3000, visitorsPerDay: 75 },
@@ -18,14 +20,24 @@ export const KQ_MARKETING_CAMPAIGNS = [
 
 export type KqMarketingCampaignResults = { orders: number; satisfiedOrders: number; revenueCents: number; netRevenueCents: number; followersEarned: number };
 export type KqMarketingCampaignActive = {
-  version: 2; id: string; code: KqMarketingCampaignCode; angle: KqOnlineMarketingAngle;
+  version: 2; fitVersion?: 1; id: string; code: KqMarketingCampaignCode; angle: KqOnlineMarketingAngle;
   listingId: string; listingName: string; budgetCode: KqMarketingBudgetCode; costCents: number;
   visitorsPerDay: number; followersPerOrder: number; goalOrders: number; followersCap: number;
   startedAt: string; launchesAt: string; endsAt: string; results: KqMarketingCampaignResults;
 };
 export type KqMarketingCampaignReport = KqMarketingCampaignActive & { completedAt: string };
 
-export function getKqMarketingFit(angle: KqOnlineMarketingAngle, quality: number, priceRatio: number) {
+const ramp = (value: number) => Math.max(0, Math.min(1, value));
+
+export function getKqMarketingFit(angle: KqOnlineMarketingAngle, quality: number, priceRatio: number, fitVersion?: 1) {
+  // Existing signed campaigns retain their exact economics. Only a new
+  // campaign planned by a server advertising fitVersion=1 uses interpolation.
+  if (fitVersion === 1) {
+    if (angle === "value") return .35 + .8 * ramp((1.10 - priceRatio) / .10);
+    if (angle === "premium") return .3 + .85 * Math.min(ramp((quality - 8.25) / .50),
+      ramp((priceRatio - .95) / .10), ramp((1.55 - priceRatio) / .10));
+    return .45 + .7 * Math.min(ramp((quality - 7.25) / .50), ramp((1.35 - priceRatio) / .10));
+  }
   if (angle === "value") return priceRatio <= 1.05 ? 1.15 : .35;
   if (angle === "premium") return quality >= 8.5 && priceRatio >= 1 && priceRatio <= 1.5 ? 1.15 : .3;
   return quality >= 7.5 && priceRatio <= 1.3 ? 1.15 : .45;
@@ -41,12 +53,13 @@ export function getKqMarketingPreview(input: { data: KqCommerceSnapshot; code: K
   const budget = KQ_MARKETING_BUDGETS.find(item => item.code === (input.code === "introduction" ? "local" : input.budgetCode))!;
   const online = data.online;
   const listing = online?.listings.find(item => item.id === input.listingId);
-  const now = online ? Date.parse(online.serverNow) : 0;
-  const HOUR = 3_600_000;
+  const clock = getKqOnlineClock(online?.serverNow ?? new Date(0).toISOString(), data.gameClockCutoverAt);
+  const now = clock.at;
+  const cutoverAt = Date.parse(data.gameClockCutoverAt ?? "");
   const costCents = input.code === "introduction" ? 0 : budget.costCents;
   const visitorsPerDay = input.code === "introduction" ? 35 : budget.visitorsPerDay * definition.trafficMultiplier;
-  const launches = now + definition.preparationHours * HOUR;
-  const ends = launches + definition.durationHours * HOUR;
+  const launches = clock.deadline(now, definition.preparationHours * HOUR);
+  const ends = clock.deadline(launches, definition.durationHours * HOUR);
   const blockingReasons: string[] = [];
   const warnings: string[] = [];
   if (online?.marketing.version !== 2) blockingReasons.push("Le nouvel atelier de campagne n’est pas encore disponible sur ce serveur.");
@@ -68,7 +81,7 @@ export function getKqMarketingPreview(input: { data: KqCommerceSnapshot; code: K
   }
   const expiry = online && online.site.tier !== "basic" ? online.site.paidUntil ? Date.parse(online.site.paidUntil) : now : Infinity;
   if (expiry < ends) warnings.push("L’hébergement payé expire avant la fin : la prévision s’arrête à cette échéance, sans supposer de renouvellement.");
-  const active: KqMarketingCampaignActive = { version: 2, id: "campaign-preview", code: input.code, angle, listingId: input.listingId,
+  const active: KqMarketingCampaignActive = { version: 2, fitVersion: online?.marketing.fitVersion, id: "campaign-preview", code: input.code, angle, listingId: input.listingId,
     listingName: listing?.name ?? "", budgetCode: budget.code, costCents, visitorsPerDay, followersPerOrder: definition.followersPerOrder,
     goalOrders: definition.goalOrders, followersCap: definition.followersCap, startedAt: new Date(now).toISOString(), launchesAt: new Date(launches).toISOString(), endsAt: new Date(ends).toISOString(), results: createKqMarketingResults() };
   const activeCount = Math.max(1, online?.listings.filter(row => row.status === "active" && row.remainingPackets > 0 && row.qualityScore >= 5.8).length ?? 1);
@@ -79,7 +92,7 @@ export function getKqMarketingPreview(input: { data: KqCommerceSnapshot; code: K
   const qualityAt = (at: number) => {
     if (!listing) return 0;
     const created = Date.parse(listing.createdAt);
-    const ticks = Math.floor(Math.max(0, at - created) / (4 * HOUR)) - Math.floor(Math.max(0, now - created) / (4 * HOUR));
+    const ticks = Math.floor(clock.elapsed(created, at) / QUALITY_TICK) - Math.floor(clock.elapsed(created, now) / QUALITY_TICK);
     return Math.max(0, Math.round((listing.qualityScore - ticks * .01 * (getKqOnlinePackaging(listing.packagingCode)?.protectionRate ?? 1)) * 1e8) / 1e8);
   };
   const offer = (at: number, campaign: KqMarketingCampaignActive | null, demand = data.customerDemand) => {
@@ -103,12 +116,12 @@ export function getKqMarketingPreview(input: { data: KqCommerceSnapshot; code: K
   // are deliberately held constant, rather than promising unearned growth.
   let at = now;
   while (at < Math.min(ends, expiry) && remaining + baselineRemaining > 0) {
-    let next = Math.min(at + HOUR, ends, expiry);
+    let next = Math.min(clock.deadline(at, HOUR), ends, expiry);
     if (listing) {
       const created = Date.parse(listing.createdAt);
-      next = Math.min(next, created + (Math.floor(Math.max(0, at - created) / (4 * HOUR)) + 1) * 4 * HOUR);
+      next = Math.min(next, clock.deadline(created, (Math.floor(clock.elapsed(created, at) / QUALITY_TICK) + 1) * QUALITY_TICK));
     }
-    for (const boundary of [launches, Date.parse(data.customerDemand?.endsAt ?? ""), Date.parse(data.business?.advertising?.endsAt ?? "")]) {
+    for (const boundary of [launches, cutoverAt, Date.parse(data.customerDemand?.endsAt ?? ""), Date.parse(data.business?.advertising?.endsAt ?? "")]) {
       if (boundary > at) next = Math.min(next, boundary);
     }
     const campaignOffer = offer(at, active, campaignDemand), organicOffer = offer(at, null, baselineDemand);
@@ -116,9 +129,9 @@ export function getKqMarketingPreview(input: { data: KqCommerceSnapshot; code: K
     for (const [forecast, demand, stock] of [[campaignOffer, campaignDemand, remaining], [organicOffer, baselineDemand, baselineRemaining]] as const) {
       if (!forecast?.customerDemand || forecast.ordersPerDay <= 0 || stock <= 0) continue;
       const allowance = demand?.requests.find(request => request.id === forecast.customerDemand!.id)?.remainingUnits ?? 0;
-      if (allowance > 1e-8) next = Math.min(next, at + allowance / (forecast.ordersPerDay * packetUnits) * 24 * HOUR);
+      if (allowance > 1e-8) next = Math.min(next, clock.deadline(at, allowance / (forecast.ordersPerDay * packetUnits) * DAY));
     }
-    const days = (next - at) / (24 * HOUR);
+    const days = clock.elapsed(at, next) / DAY;
     if (!(days > 0)) break;
     const packets = Math.min(remaining, (campaignOffer?.ordersPerDay ?? 0) * days);
     const organic = Math.min(baselineRemaining, (organicOffer?.ordersPerDay ?? 0) * days);
@@ -134,7 +147,7 @@ export function getKqMarketingPreview(input: { data: KqCommerceSnapshot; code: K
     }
     at = next;
   }
-  const fit = launchOffer && listing ? getKqMarketingFit(angle, qualityAt(launches), launchOffer.priceRatio) : 0;
+  const fit = launchOffer && listing ? getKqMarketingFit(angle, qualityAt(launches), launchOffer.priceRatio, active.fitVersion) : 0;
   if (fit > 0 && fit < 1) warnings.push("Le public choisi correspond mal au prix ou à la qualité de ce produit : une partie du budget attirera peu d’acheteurs.");
   if (launchOffer && launchOffer.satisfaction < 75) warnings.push("Au prix actuel, les commandes risquent de ne pas être assez satisfaisantes pour rapporter des abonnés.");
   const contributionPerPacketCents = launchOffer?.netBeforeProductionCents ?? 0;

@@ -19,6 +19,19 @@ function state(): KqCommerceSnapshot {
 const input = (data = state()) => ({ data, code: "behind-scenes" as const, angle: "craft" as const, listingId: "listing", budgetCode: "regional" as const });
 
 describe("Marketing planning presentation", () => {
+
+  it("shows a real diffusion window in the planning screen under the shared game clock", () => {
+    const data = state();
+    data.gameClockCutoverAt = new Date(NOW - 1).toISOString();
+    data.online!.site = { ...data.online!.site, tier: "improved", paidUntil: new Date(NOW + 2 * 3_600_000).toISOString() };
+    const request = { ...input(data), code: "harvest" as const };
+    const view = getKqMarketingView(request);
+    expect(view.canLaunch).toBe(true);
+    expect(view.preview?.projectedOrders).toBeGreaterThan(0);
+    expect(view.preview?.projectedOrders).toBeCloseTo(view.preview!.ordersPerDay / 12, 6);
+    expect(view.preview?.warnings.join(" ")).toContain("hébergement");
+  });
+
   it("retains the domain estimate, exact debit and immutable snapshot", () => {
     const request = input(), before = structuredClone(request.data);
     const view = getKqMarketingView(request);

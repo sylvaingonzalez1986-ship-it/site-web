@@ -10,7 +10,7 @@ const roomActivities = {
     crypto: 'view=treasury&pole=bank&section=crypto',
   },
   office: {team: 'view=staff', 'team-register': 'view=staff&section=team', recruitment: 'view=staff&section=candidates', accounts: 'view=staff&section=accounting'},
-  market: {sales: 'view=market&section=sales', stock: 'view=market&section=dashboard', business: 'view=market&section=management', communication: 'view=social'},
+  market: {'commerce-overview': 'view=market&section=overview', 'commerce-prospect': 'view=market&section=prospecting', 'commerce-boutique': 'view=market&section=showcase', 'commerce-studio': 'view=market&section=management&business=brand', 'commerce-collections': 'view=market&section=management&business=merch', communication: 'view=market&section=management&business=marketing'},
   missions: {missions: 'view=missions', community: 'view=missions&section=community'},
   arena: {jury: 'view=arena', 'arena-storage': 'view=harvests&section=storage'},
   shop: {packs: 'view=shop', collection: 'view=shop&tab=collection', buddies: 'view=shop&section=buddies'},
@@ -23,7 +23,7 @@ const roomSelector = id => `[data-building-room="${id}"]`;
 const link = query => `a[href="${path}?${query}"]`;
 const fromRoom = (id, query) => `${query}&fromRoom=${id}`;
 const liveCanvas = 'canvas[data-live="true"]';
-const firstRoomAction = {office: 'team', market: 'sales', missions: 'missions', arena: 'jury', shop: 'collection'};
+const firstRoomAction = {office: 'team', missions: 'missions', arena: 'jury', shop: 'collection'};
 const expandRoomActions = async (page, id) => {
   const selector = `${roomSelector(id)} [data-room-more]`;
   const disclosure = await page.$(selector);
@@ -124,7 +124,8 @@ export async function auditNightBuildingRooms({page, visit, results, output, exp
     await visit('starter', nightRoomQuery('bank'));
     for (const [id, destinations] of Object.entries(roomActivities)) {
       await openNightRoom(id);
-      const poster = `${roomSelector(id)} [style*="${id}-night.webp"]`;
+      const poster = `${roomSelector(id)} [style*="${id === "market" ? "market-commerce-overview" : id + "-night"}.webp"]`;
+      if (id === "market") assert(await page.$eval(roomSelector(id), node => node.textContent.includes("illustration de jour")));
       await page.waitForSelector(poster, {visible: true});
       await page.$eval(poster, async node => {
         const image = new Image();
@@ -527,7 +528,7 @@ export async function auditBuildingRooms({page, visit, click, assertNoOverflow, 
         const image = new Image();
         image.src = new URL(background, location.href).href;
         await image.decode();
-        return node.checkVisibility() && new URL(image.src).pathname === `/placard/building-rooms/${id}.webp` && image.naturalWidth > 0;
+        return node.checkVisibility() && new URL(image.src).pathname === `/placard/building-rooms/${id === "market" ? "market-commerce-overview" : id}.webp` && image.naturalWidth > 0;
       }, id), true, `${id}: static room poster is available`);
       const keyboardFurniture = await visitFurnitureByKeyboard(id, room, activities);
       results.push({scenario: 'isometric-building-room-without-webgl', room: id, width: 320, keyboardFurniture, visibleFocus: true, reload: id === 'bank', activities, activityBack: true});

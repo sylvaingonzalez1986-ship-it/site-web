@@ -156,6 +156,8 @@ export type KqStaffPostHarvestLot = {
 export type KqDryingTransferReceipt = { flowerId: string; units: number; transferredAt: string; replayed?: boolean };
 import type {KqIndividualJuryReceipt} from "./kanab-quest-storage";
 export type KqStorageSnapshot = {
+  /** Same authoritative simulated-clock cutover as the farm and personnel. */
+  gameClockCutoverAt?: string;
   dryingTransfers?: KqDryingTransfer[];
   staffPostHarvest?: KqStaffPostHarvestLot[];
   /** Optional on older servers. Do not infer packet status from capacity.usedUnits. */

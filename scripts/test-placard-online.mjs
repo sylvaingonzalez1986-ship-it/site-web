@@ -126,6 +126,14 @@ try {
  await db.exec("CREATE TABLE kq_staff_accounts(user_id UUID PRIMARY KEY REFERENCES auth.users(id), state JSONB)");
  await db.exec(await sql('20261204000200_kq_prospected_shop_sales.sql'));
  await db.exec(await sql('20261204000400_kq_named_shop_pricing.sql'));
+ // Use the real post-harvest quality projection for the named buyer fixture.
+ const qualitySql=await sql('20261018000500_kq_postharvest_quality.sql');
+ for (const name of ['kq_storage_settle','kq_storage_condition']) {
+  const definition=qualitySql.match(new RegExp(`CREATE OR REPLACE FUNCTION public\\.${name}\\([\\s\\S]*?\\$\\$;`));
+  assert.ok(definition,`production definition for ${name}`);
+  await db.exec(definition[0]);
+ }
+ await db.exec(await sql('20261222225900_kq_named_shop_current_quality.sql'));
  await db.exec('BEGIN');
  const now = await scalar('SELECT now()');
  async function player() {
@@ -348,7 +356,7 @@ try {
  const {previewKqBusinessPayment}=await vite.ssrLoadModule('/src/lib/kanab-quest-business.ts');
  const {getKqProspectedShops,quoteKqProspectedShop,previewKqShopNetwork,getKqShopPriceCeiling,parseKqShopAskPrice}=await vite.ssrLoadModule('/src/lib/kanab-quest-prospected-shops.ts');
  const contactSnapshot=user=>scalar('SELECT rpc_kq_prospected_shop_snapshot($1)',[user]);
- const contacts=async user=>{const row=await contactSnapshot(user);return getKqProspectedShops(row.prospecting,row.used);};
+ const contacts=async user=>{const row=await contactSnapshot(user);return getKqProspectedShops(row.prospecting,row.used,row.relations);};
  const namedSell=(user,quote,key=randomUUID(),expected=quote.offer.payoutCents)=>scalar('SELECT rpc_kq_sell_with_prospected_shop($1,$2::jsonb,$3)',[user,JSON.stringify({quoteId:quote.quoteId,expectedPayoutCents:expected}),key]);
  async function storedQuote(account,channel,units,partner,ask) {
   const snapshot=await scalar('SELECT rpc_kq_commerce_state($1)',[account.user]);
@@ -467,6 +475,53 @@ try {
  await db.query("UPDATE kq_commerce_quotes SET offer=offer||$2::jsonb WHERE id=$1",[general.quoteId,JSON.stringify({prospectedShopId:"caen:2"})]);
  await reject(()=>namedSell(lowGrade.user,general),'commerce_offer_changed');
  equal((await contactSnapshot(lowGrade.user)).used,[],'SQL independently protects the named shop’s minimum quality');
+ // At the same instant, the actual lot condition can cross the specialist's
+ // quality threshold in either direction. Keep the historical jury unchanged.
+ for (const [jury,delta,current] of [[8.2,-1,7.2],[7.7,.4,8.1]]) {
+  const account=await player();
+  await db.query("INSERT INTO kq_staff_accounts VALUES($1,$2::jsonb)",[account.user,JSON.stringify({prospecting:{rennes:3}})]);
+  await db.query("UPDATE kq_market_lots SET jury_score=$2 WHERE flower_id=$1",[account.flower,jury]);
+  const profile={dryingQualityBonus:Math.max(0,delta),storageQualityBonus:0,climateQualityBonus:0,
+   containerQualityBonus:0,aromaRateFactor:100,chemistryRateFactor:100,curingBonusWeightedMs:0};
+  const exposure={aromaWeightedMs:delta<0?25*15*14400000*100:0,chemistryWeightedMs:0};
+  await db.query(`UPDATE kq_storage_lots SET state=state||jsonb_build_object(
+   'lastSettledAt',now(),'postHarvest',$2::jsonb,'exposure',$3::jsonb,
+   'baseline',jsonb_set(state->'baseline','{aroma}',to_jsonb(80)))
+   WHERE flower_id=$1`,[account.flower,JSON.stringify(profile),JSON.stringify(exposure)]);
+  const snapshot=await scalar('SELECT rpc_kq_commerce_state($1)',[account.user]);
+  const raw=snapshot.stocks.find(s=>s.id===account.stock);
+  const projected={...raw,storage:projectKqStorageLot(raw.storageState,Date.parse(now),raw.juryScore)};
+  equal(projected.storage.conditionScore,current,'client projects actual quality after storage');
+  equal((await scalar('SELECT kq_storage_condition(state,$2,now()) FROM kq_storage_lots WHERE flower_id=$1',[account.flower,jury])).conditionScore,current,'SQL projects same quality');
+  const specialist=(await contacts(account.user)).find(x=>x.id==='rennes:3');
+  equal(specialist.minimumQuality,8,'specialist needs actual 8/10');
+  const preview=previewKqShopNetwork(snapshot,projected,[specialist],300,Date.parse(now));
+  const offer=await storedQuote(account,'cbd-shop',100,specialist);
+  const cash=await scalar('SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1',[account.user]);
+  if(current<8) {
+   equal(offer.offer.units,0,'specialist rejects deteriorated stock');
+   equal(preview.interested.length,0,'network excludes deteriorated lot');
+   // Simulate a quote from a stale or tampered selection: the sell RPC must
+   // independently refuse before reserving a buyer, debit or credit.
+   const generic=await storedQuote(account,'cbd-shop',100);
+   equal(generic.offer.reason,null,'generic buyer still accepts the lot');
+   await db.query("UPDATE kq_commerce_quotes SET offer=offer||$2::jsonb WHERE id=$1",[generic.quoteId,JSON.stringify({prospectedShopId:specialist.id})]);
+   await reject(()=>namedSell(account.user,generic),'commerce_offer_changed');
+   equal(await scalar('SELECT remaining_units FROM kq_commerce_stock WHERE id=$1',[account.stock]),1000,'rejection leaves stock intact');
+   equal(await scalar('SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1',[account.user]),cash,'rejection leaves treasury intact');
+   equal((await contactSnapshot(account.user)).used,[],'rejection leaves contact intact');
+  } else {
+   equal(offer.offer.reason,null,'specialist accepts improved condition');
+   equal(preview.interested.length,1,'network includes improved lot');
+   const key=randomUUID();
+   const receipt=await namedSell(account.user,offer,key);
+   equal(receipt.prospectedShopId,specialist.id,'improved lot is actually sold to specialist');
+   equal(await namedSell(account.user,offer,key),{...receipt,replayed:true},'replay preserves receipt without duplicate payment');
+   equal(await scalar('SELECT remaining_units FROM kq_commerce_stock WHERE id=$1',[account.stock]),900,'only one delivery from improved lot');
+   equal(await scalar('SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1',[account.user]),cash+receipt.netPayoutCents,'only one payment for improved lot');
+  }
+  equal(Number(await scalar('SELECT jury_score FROM kq_market_lots WHERE flower_id=$1',[account.flower])),jury,'sale preserves historical jury score');
+ }
  equal(await scalar("SELECT has_function_privilege('authenticated','rpc_kq_prospected_shop_snapshot(uuid)','EXECUTE')"),false,'browser roles cannot impersonate a shop owner');
  equal(await scalar("SELECT has_table_privilege('service_role','kq_prospected_shop_sales','SELECT,INSERT')"),false,'table inaccessible through direct API');
  const trader=await prepare(1000,10);
@@ -1256,6 +1311,179 @@ try {
  for (let i=0;i<34;i++) await save(existingSeries.user,{...label,name:`Série ${i}`});
  const boundedAlbum=(await state(existingSeries.user)).labelAlbum;
  equal([boundedAlbum.length,boundedAlbum[0].name,boundedAlbum.at(-1).name],[32,'Série 33','Série 2'],'album remains bounded by newest 32 distinct models');
+ // Smooth fit is opt-in for newly signed campaigns only. Apply the actual
+ // migration against the complete existing fixture, without remote writes.
+ const beforeFit = await prepare(4000,10);
+ await command(beforeFit.user,'start-marketing',campaignInput(beforeFit));
+ const oldFitAccount=await accountFacts(beforeFit.user);
+ const oldFitOffer=await quote(beforeFit,beforeFit.listing,12);
+ await db.exec((await sql('20261222221000_kq_marketing_smooth_fit.sql')).replace(/^BEGIN;/,'').replace(/COMMIT;\s*$/,''));
+ equal(await accountFacts(beforeFit.user),oldFitAccount,'smooth fit migration never modifies an existing signed campaign or account');
+ equal(await quote(beforeFit,beforeFit.listing,12),oldFitOffer,'old signed campaign economics stay unchanged');
+ const {getKqMarketingFit}=await vite.ssrLoadModule('/src/lib/kanab-quest-marketing.ts');
+ for(const angle of ['value','craft','premium']) {
+  for(const [quality,ratio] of [[7.24,1],[7.5,1.3],[7.75,1.35],[8.25,.95],[8.5,1.5],[8.75,1.55],...[100,101,102,103,104,105,106,107,108,109,110].map(c=>[9,c/100])]) {
+   near(Number(await scalar('SELECT public.kq_marketing_smooth_fit($1,$2,$3)',[angle,quality,ratio])),getKqMarketingFit(angle,quality,ratio,1),angle+' fit parity '+quality+'/'+ratio);
+  }
+ }
+ const smoothFit = await prepare(4000,10);
+ // A submitted version marker is never authoritative; the server freezes it.
+ const smoothPay=await money(smoothFit.user), smoothKey=randomUUID(), smoothPayload={...campaignInput(smoothFit,'introduction','local','value'),fitVersion:0};
+ const smoothReceipt=await command(smoothFit.user,'start-marketing',smoothPayload,smoothKey);
+ const smoothState=await state(smoothFit.user);
+ equal([smoothState.marketing.fitVersion,smoothState.marketing.active.fitVersion],[1,1],'server and new signed campaign advertise smooth fit');
+ equal(await money(smoothFit.user),smoothPay,'free introduction does not debit cash');
+ equal(await command(smoothFit.user,'start-marketing',smoothPayload,smoothKey),{...smoothReceipt,replayed:true},'versioned campaign retries retain the original receipt');
+ const smoothReference=(await quote(smoothFit)).referencePacketCents;
+ await db.query('UPDATE kq_online_listings SET packet_price_cents=$2 WHERE id=$1',[smoothFit.listing,Math.round(smoothReference*1.05)]);
+ const smoothQuote=await quote(smoothFit);
+ await db.query('UPDATE kq_online_accounts SET marketing=NULL WHERE user_id=$1',[smoothFit.user]);
+ const noFitQuote=await quote(smoothFit);
+ near(smoothQuote.visitorsPerDay-noFitQuote.visitorsPerDay,35*getKqMarketingFit('value',smoothQuote.qualityScore,smoothQuote.valueRatio,1),'authoritative offer applies interpolated fit to target audience only');
+ for(const role of ['anon','authenticated','service_role']) equal(await scalar("SELECT has_function_privilege($1,'kq_marketing_smooth_fit(text,numeric,numeric)','EXECUTE')",[role]),false,'fit helper stays private');
+ {
+ // The owner-only recontact pilot is disabled by default and preserves old one-shot reservations.
+ await db.exec((await sql('20261222230100_kq_named_shop_relationship_pilot.sql')).replace(/^BEGIN;/,'').replace(/COMMIT;\s*$/,''));
+ equal((await contactSnapshot(localMerchant.user)).relationVersion,undefined,'migration does not activate recontacts');
+ await db.query("INSERT INTO kq_commerce_v7_pilots(user_id,named_shop_recontact) VALUES($1,true)",[localMerchant.user]);
+ equal((await contacts(localMerchant.user)).find(x=>x.id===first.id).remainingUnits,0,'legacy contacts remain fully served');
+ equal((await namedSell(localMerchant.user,early,namedKey)).replayed,true,'old receipt still replays after changing ledger key');
+ const merchantPilot=await player();
+ await db.query("INSERT INTO kq_staff_accounts VALUES($1,'{\"prospecting\":{\"rennes\":1}}')",[merchantPilot.user]);
+ await db.query("INSERT INTO kq_commerce_v7_pilots(user_id,named_shop_recontact) VALUES($1,true)",[merchantPilot.user]);
+ const pilotShop=(await contacts(merchantPilot.user))[0];
+ equal([pilotShop.remainingUnits,pilotShop.served],[250,false],'pilot starts with the existing 25g capacity');
+ const firstPartial=await storedQuote(merchantPilot,'cbd-shop',100,pilotShop,300),partialKey=randomUUID(),pilotBalance=await money(merchantPilot.user);
+ equal(firstPartial.offer.units,100,'partial delivery keeps native decigram units');
+ await namedSell(merchantPilot.user,firstPartial,partialKey);
+ const pilotRelation=(await contacts(merchantPilot.user))[0];
+ equal([pilotRelation.remainingUnits,pilotRelation.served],[150,true],'10g delivered and 15g waits for recontact');
+ const saleAt=new Date(await scalar('SELECT delivered_at FROM kq_prospected_shop_sales WHERE user_id=$1',[merchantPilot.user])).getTime();
+ equal(Date.parse(pilotRelation.nextAvailableAt)-saleAt,7*4800000,'seven game days at the common fast clock');
+ equal(await money(merchantPilot.user),pilotBalance+2500,'partial sale pays exactly once');
+ equal((await namedSell(merchantPilot.user,firstPartial,partialKey)).replayed,true,'pilot sale retry bypasses cooldown with original receipt');
+ const forged=await storedQuote(merchantPilot,'cbd-shop',50,pilotShop,300);
+ await reject(()=>namedSell(merchantPilot.user,forged),'commerce_offer_changed');
+ equal(await money(merchantPilot.user),pilotBalance+2500,'fresh forbidden offer cannot pay during cooldown');
+ const pilotCampaign=await scalar('SELECT current_run_id FROM kq_commerce_accounts WHERE user_id=$1',[merchantPilot.user]);
+ const freshEpoch=await scalar('SELECT kq_named_shop_relation($1,$2,$3,now())',[merchantPilot.user,randomUUID(),pilotShop.id]);
+ equal([freshEpoch.remainingUnits,freshEpoch.available],[250,false],'an epoch change cannot erase the contact cooldown');
+ await db.query("UPDATE kq_prospected_shop_sales SET delivered_at=now()-interval '9 hours 19 minutes 59 seconds' WHERE user_id=$1",[merchantPilot.user]);
+ equal((await contacts(merchantPilot.user))[0].served,true,'one real second before cutoff is not eligible');
+ await db.query("UPDATE kq_prospected_shop_sales SET delivered_at=now()-interval '9 hours 20 minutes' WHERE user_id=$1",[merchantPilot.user]);
+ const remainder=(await contacts(merchantPilot.user))[0];
+ equal([remainder.remainingUnits,remainder.served],[150,false],'same quota reopens at exact cutoff');
+ const rest=await storedQuote(merchantPilot,'cbd-shop',250,remainder,300);
+ equal(rest.offer.units,150,'server quote caps at actual remainder');
+ await namedSell(merchantPilot.user,rest);
+ equal((await contacts(merchantPilot.user))[0].remainingUnits,0,'quota consumed in two deliveries, no new volume');
+ equal(await scalar('SELECT sum(delivered_units)::int FROM kq_prospected_shop_sales WHERE user_id=$1 AND campaign_id=$2',[merchantPilot.user,pilotCampaign]),250,'persistent sum never exceeds nominal contact capacity');
+ equal(await scalar('SELECT remaining_units FROM kq_commerce_stock WHERE id=$1',[merchantPilot.stock]),750,'exactly 25g removed across both deliveries');
+ equal(await money(merchantPilot.user),pilotBalance+6250,'same total payment as one full sale');
+ for(const role of ['anon','authenticated','service_role']) {
+  equal(await scalar("SELECT has_table_privilege($1,'kq_commerce_v7_pilots','SELECT,INSERT,UPDATE')",[role]),false,'pilot activation cannot be manipulated through API');
+  equal(await scalar("SELECT has_function_privilege($1,'kq_named_shop_relation(uuid,uuid,text,timestamptz)','EXECUTE')",[role]),false,'private contact state helper is not a public RPC');
+ }
+ }
+ {
+ // Production scheduling is explicitly gated, and never rewrites an old order or installed investment.
+ await db.exec((await sql('20261222230200_kq_online_work_orders_pilot.sql')).replace(/^BEGIN;/,'').replace(/COMMIT;\s*$/,''));
+ const scheduledPack=await player();
+ equal((await state(scheduledPack.user)).workVersion,null,'no activation from migrating');
+ await db.query("INSERT INTO kq_commerce_v7_pilots(user_id,commerce_work_orders) VALUES($1,true)",[scheduledPack.user]);
+ await command(scheduledPack.user,'buy-packaging',{code:'kraft-5',quantity:8});
+ const payload={stockId:scheduledPack.stock,formatGrams:5,packagingCode:'kraft-5',packets:8,packetPriceCents:2500};
+ const packKey=randomUUID(),packWallet=await money(scheduledPack.user);
+ const packed=await command(scheduledPack.user,'create-listing',payload,packKey);
+ const reservedListing=(await state(scheduledPack.user)).listings.find(x=>x.id===packed.listingId);
+ equal([reservedListing.status,reservedListing.remainingPackets,reservedListing.soldPackets],['paused',8,0],'packaged stock is reserved but unsaleable before work');
+ equal(await scalar('SELECT remaining_units FROM kq_commerce_stock WHERE id=$1',[scheduledPack.stock]),600,'40g reserved at order, not at delivery');
+ equal((await state(scheduledPack.user)).packaging.find(x=>x.code==='kraft-5').quantity,0,'all eight already paid packaging units reserved');
+ await reject(()=>command(scheduledPack.user,'start-marketing',{...campaignInput(scheduledPack),listingId:packed.listingId}),'online_listing_inactive');
+ equal(await command(scheduledPack.user,'create-listing',payload,packKey),{...packed,replayed:true},'pack order replay cannot duplicate work');
+ equal(await money(scheduledPack.user),packWallet,'packing uses prepaid packaging instead of charging it twice');
+ await reject(()=>command(scheduledPack.user,'resume-listing',{listingId:packed.listingId}),'online_work_pending');
+ const packWork=(await state(scheduledPack.user)).workOrders[0];
+ equal([packWork.kind,packWork.quantity,packWork.listingId],['pack',8,packed.listingId],'authoritative snapshot exposes queued packs');
+ assert(Math.abs(Date.parse(packWork.readyAt)-Date.parse(packWork.startedAt)-700000/3)<1.5,'1h10 game packing uses fast shared clock');checks++;
+ const studioKey=randomUUID(),studioPayload={track:'branding',level:1},studioWallet=await money(scheduledPack.user);
+ const paidStudio=await command(scheduledPack.user,'buy-studio-level',studioPayload,studioKey);
+ let pendingStudio=(await state(scheduledPack.user));
+ equal([paidStudio.paidCents,pendingStudio.upgrades.branding,pendingStudio.studio.levels.branding],[70000,false,0],'studio debit does not grant early upgrade');
+ equal(await money(scheduledPack.user),studioWallet-70000,'studio debit occurs exactly once');
+ equal(await command(scheduledPack.user,'buy-studio-level',studioPayload,studioKey),{...paidStudio,replayed:true},'studio replay preserves original receipt');
+ await reject(()=>command(scheduledPack.user,'buy-studio-level',studioPayload),'online_work_pending');
+ await reject(()=>command(scheduledPack.user,'buy-upgrade',{code:'branding'}),'online_work_pending');
+ const studioWork=pendingStudio.workOrders.find(x=>x.kind==='studio');
+ assert(Math.abs(Date.parse(studioWork.readyAt)-Date.parse(studioWork.startedAt)-1600000)<1.5,'8 game hours on the fast clock');checks++;
+ await db.query("UPDATE kq_equipment_wallets SET cash_cents=0 WHERE user_id=$1",[scheduledPack.user]);
+ await reject(()=>command(scheduledPack.user,'buy-studio-level',{track:'photography',level:1}),'online_cash');
+ equal((await state(scheduledPack.user)).workOrders.length,2,'failed debit rolls back new work order');
+ await db.query('UPDATE kq_equipment_wallets SET cash_cents=$2 WHERE user_id=$1',[scheduledPack.user,studioWallet-70000]);
+ const merchandisePilot=await merchPlayer();
+ await command(merchandisePilot.user,'buy-merch-module',{code:'paper'});
+ await db.query("INSERT INTO kq_commerce_v7_pilots(user_id,commerce_work_orders) VALUES($1,true)",[merchandisePilot.user]);
+ const merchPayload={code:'stickers',quantity:10},merchKey=randomUUID(),merchWallet=await money(merchandisePilot.user);
+ const assetBefore=Number(await scalar('SELECT kq_treasury_stock_cost($1)',[merchandisePilot.user]));
+ const paidMerch=await command(merchandisePilot.user,'buy-merch-stock',merchPayload,merchKey);
+ equal([paidMerch.paidCents,(await state(merchandisePilot.user)).merch.inventory[0].quantity],[800,0],'10 stickers paid at production but not in stock yet');
+ equal(await money(merchandisePilot.user),merchWallet-800,'merch production charges once');
+ equal(Number(await scalar('SELECT kq_treasury_stock_cost($1)',[merchandisePilot.user])),assetBefore+800,'pending goods retain their exact cost in stock valuation');
+ await reject(()=>command(merchandisePilot.user,'update-merch',{code:'stickers',priceCents:400,active:true}),'online_merch_stock_required');
+ await reject(()=>command(merchandisePilot.user,'buy-merch-stock',{code:'stickers',quantity:491}),'online_merch_stock_limit');
+ equal(await command(merchandisePilot.user,'buy-merch-stock',merchPayload,merchKey),{...paidMerch,replayed:true},'merch replay cannot duplicate deliveries');
+ const merchWork=(await state(merchandisePilot.user)).workOrders[0];
+ assert(Math.abs(Date.parse(merchWork.readyAt)-Date.parse(merchWork.startedAt)-9600000)<1.5,'2 game days fabrication uses the same fast clock');checks++;
+
+ // Rewind only the private test fixture; exercise canonical chronology, not a browser timer.
+ await db.query("UPDATE kq_online_accounts SET settled_until=now()-interval '2 hours' WHERE user_id=$1",[scheduledPack.user]);
+ await db.query("UPDATE kq_online_work_orders SET started_at=now()-interval '1 hour' WHERE user_id=$1",[scheduledPack.user]);
+ const orderedDue=await scalar('SELECT kq_online_work_next($1)',[scheduledPack.user]);
+ const beforeDue=new Date(new Date(orderedDue).getTime()-1).toISOString();
+ await scalar('SELECT kq_online_settle_until($1,$2)',[scheduledPack.user,beforeDue]);
+ equal(await scalar('SELECT status FROM kq_online_listings WHERE id=$1',[packed.listingId]),'paused','one millisecond before work completion listing is paused');
+ equal(await scalar('SELECT count(*)::int FROM kq_online_sales WHERE user_id=$1',[scheduledPack.user]),0,'no sales earned in the preparation interval');
+ await scalar('SELECT kq_online_settle_until($1,$2)',[scheduledPack.user,orderedDue]);
+ equal(await scalar('SELECT status FROM kq_online_listings WHERE id=$1',[packed.listingId]),'active','listing opens at the exact shared clock deadline');
+ equal(Number(await scalar('SELECT order_progress FROM kq_online_listings WHERE id=$1',[packed.listingId])),0,'no inherited demand credit from preparation');
+ equal(await scalar('SELECT branding FROM kq_online_accounts WHERE user_id=$1',[scheduledPack.user]),false,'studio still in preparation at the pack deadline');
+ // Disabling the pilot does not remove a paid job already in flight.
+ await db.query('UPDATE kq_commerce_v7_pilots SET commerce_work_orders=false WHERE user_id=$1',[scheduledPack.user]);
+ const ready=await state(scheduledPack.user);
+ equal([ready.workOrders.length,ready.studio.levels.branding,ready.upgrades.branding],[0,1,true],'offline catch-up completes paid studio exactly once despite disabled gate');
+ equal(await scalar("SELECT count(*)::int FROM kq_online_work_orders WHERE user_id=$1 AND completed_at IS NOT NULL",[scheduledPack.user]),2,'both work completion receipts persist');
+ await state(scheduledPack.user);
+ equal(await scalar("SELECT count(*)::int FROM kq_online_work_orders WHERE user_id=$1 AND completed_at IS NOT NULL",[scheduledPack.user]),2,'reloading cannot duplicate delivery');
+ await db.query("UPDATE kq_online_accounts SET settled_until=now()-interval '3 hours' WHERE user_id=$1",[merchandisePilot.user]);
+ await db.query("UPDATE kq_online_work_orders SET started_at=now()-interval '2 hours 40 minutes' WHERE user_id=$1",[merchandisePilot.user]);
+ const arrived=(await state(merchandisePilot.user));
+ equal([arrived.workOrders.length,arrived.merch.inventory[0].quantity,arrived.merch.inventory[0].active],[0,10,false],'offline manufacturing delivery becomes available, not automatically published');
+ equal(Number(await scalar('SELECT kq_treasury_stock_cost($1)',[merchandisePilot.user])),assetBefore+800,'valuation transfers pending goods to inventory without doubling');
+ equal((await state(merchandisePilot.user)).merch.inventory[0].quantity,10,'reload does not add more stock');
+ const oldPlayer=await prepare(4000,10), oldOrders=(await state(oldPlayer.user)).listings;
+ await db.query("INSERT INTO kq_commerce_v7_policy(singleton,named_shop_recontact,commerce_work_orders) VALUES(true,true,true)");
+ equal((await state(oldPlayer.user)).listings,oldOrders,'global rollout affects future actions, never retroactively delays existing stock');
+ const newPlayer=await player();
+ equal((await state(newPlayer.user)).workVersion,1,'global default can be enabled by explicit owner rollout');
+ equal((await contactSnapshot(newPlayer.user)).relationVersion,1,'global recontact uses existing quota');
+ await command(newPlayer.user,'buy-packaging',{code:'kraft-5',quantity:1});
+ const futurePack=await command(newPlayer.user,'create-listing',{stockId:newPlayer.stock,formatGrams:5,packagingCode:'kraft-5',packets:1,packetPriceCents:2500});
+ equal((await state(newPlayer.user)).listings.find(x=>x.id===futurePack.listingId).status,'paused','new global order actually schedules packaging work');
+ const futureStudio=await command(newPlayer.user,'buy-upgrade',{code:'photography'});
+ equal([futureStudio.paidCents,Boolean(futureStudio.readyAt),(await state(newPlayer.user)).upgrades.photography],[30000,true,false],'legacy purchase endpoint also schedules only future global studio work');
+ await db.query("INSERT INTO kq_staff_accounts VALUES($1,'{\"prospecting\":{\"rennes\":1}}')",[newPlayer.user]);
+ const enabledContact=(await contacts(newPlayer.user))[0];
+ const globalPartial=await storedQuote(newPlayer,'cbd-shop',100,enabledContact,300);
+ await namedSell(newPlayer.user,globalPartial);
+ equal([(await contacts(newPlayer.user))[0].remainingUnits,(await contacts(newPlayer.user))[0].served],[150,true],'new global contact sale is actually fractioned and cooldown persisted');
+ equal((await state(scheduledPack.user)).workVersion,null,'explicit per-account override survives global rollout');
+ await db.query('DELETE FROM kq_commerce_v7_policy');
+ for(const role of ['anon','authenticated','service_role']) {
+  equal(await scalar("SELECT has_table_privilege($1,'kq_commerce_v7_policy','SELECT,INSERT,UPDATE')",[role]),false,'rollout policy is not client-writable');
+  equal(await scalar("SELECT has_table_privilege($1,'kq_online_work_orders','SELECT,INSERT,UPDATE')",[role]),false,'paid work table cannot be manipulated through API');
+  equal(await scalar("SELECT has_function_privilege($1,'kq_online_work_complete(uuid,timestamptz)','EXECUTE')",[role]),false,'clients cannot finish work manually');
+ }
+ }
  await db.exec('ROLLBACK');
  console.log(`Online commerce: ${checks} PostgreSQL checks passed.`);
 } catch (error) {

@@ -17,6 +17,7 @@ const PAINT = {
   green: "#497a4e", leaf: "#6f9952", earth: "#514537", red: "#ba604b",
   skin: "#edbd89", blue: "#386899", glass: "#a4d3c3",
   apricot: "#e7ab72", roseGlaze: "#f1939c",
+  marketVanCream: "#e9c66e", marketVanRoof: "#5c9985", marketVanRib: "#bc954e", marketVanMetal: "#9baea0",
   brass: "#d29b3e", bronze: "#8c5a27", iron: "#4e6267", forgedIron: "#293e43",
   velvet: "#185851", leather: "#93614a", walnut: "#835634", limestone: "#d4c1a0",
   windowGlass: "#b8ddcf", suit: "#20594a",
@@ -31,6 +32,10 @@ type Surface = "timber" | "plaster" | "granite" | "paper" | "cloth" | "metal" | 
 export type InteriorTextures = Map<string, THREE.DataTexture>;
 
 const finishByPaint: Partial<Record<Pigment, { surface: Surface; roughness: number; metalness?: number }>> = {
+  marketVanCream: { surface: "metal", roughness: 0.65, metalness: 0.07 },
+  marketVanRoof: { surface: "metal", roughness: 0.62, metalness: 0.07 },
+  marketVanRib: { surface: "metal", roughness: 0.72, metalness: 0.05 },
+  marketVanMetal: { surface: "metal", roughness: 0.58, metalness: 0.2 },
   wood: { surface: "timber", roughness: 0.76 },
   honey: { surface: "timber", roughness: 0.76 },
   walnut: { surface: "timber", roughness: 0.76 },

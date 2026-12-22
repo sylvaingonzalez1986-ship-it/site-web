@@ -10,3 +10,8 @@
 .register > ul { margin: 4px 0; padding: 0; list-style: none; }
 .register > ul > li { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-block: 9px; align-items: center; justify-content: space-between; border-bottom: 1px solid #17292322; }
 .register li small { display: block; }
+
+.panes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+.panes button { padding-inline: 5px; font-size: .79rem; min-width: 0; text-align:center; }
+.panes button svg { flex-shrink:0; }
+@media (max-width: 440px) { .panes button { flex-direction: column; font-size:.72rem; gap:3px; } }
