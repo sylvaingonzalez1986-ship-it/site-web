@@ -170,7 +170,7 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
           return state;
         } finally { onCheckoutBusyChange?.(false); }
       }} />
-    {openPbi && !view.observations.some(o => o.stage !== "controlled") &&
+    {(inBed && run.state.incidentVersion === 1 || openPbi && !view.observations.some(o => o.stage !== "controlled")) &&
       <KqIncidentTreatment state={run.state} zoneId={zoneId} reserve={reserve} loading={reserveLoading}
         reserveError={reserveError} disabled={loading} onLoad={() => { void loadReserve(); }}
         onOpenPbi={openPbi} onOrder={order} onPendingChange={setPending}
